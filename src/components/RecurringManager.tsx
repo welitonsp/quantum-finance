@@ -5,13 +5,22 @@ import { useRecurring } from '../hooks/useRecurring';
 import { logSanitizedFirebaseError } from '../shared/lib/firebaseErrorHandling';
 import { formatCurrency } from '../utils/formatters';
 import toast from 'react-hot-toast';
-import type { RecurringTask } from '../shared/types/transaction';
+import type { Account, BusinessDayRule, RecurringTask } from '../shared/types/transaction';
 import { fromCentavos, toCentavos } from '../shared/types/money';
 interface Props {
   uid: string;
+  /** Contas do usuário: a recorrente pode lançar direto numa conta de ativo. */
+  accounts?: Account[];
 }
 
-export default function RecurringManager({ uid }: Props) {
+const BUSINESS_DAY_LABEL: Record<BusinessDayRule, string> = {
+  nenhum:    'Manter a data',
+  postergar: 'Próximo dia útil',
+  antecipar: 'Dia útil anterior',
+};
+const ASSET_ACCOUNT_TYPES = new Set<Account['type']>(['corrente', 'poupanca', 'investimento']);
+
+export default function RecurringManager({ uid, accounts = [] }: Props) {
   const fieldId = useId();
   const { recurringTasks, loading, addRecurring, updateRecurring, removeRecurring } = useRecurring(uid);
   const now = new Date();
@@ -27,6 +36,10 @@ export default function RecurringManager({ uid }: Props) {
   const [newFrequency,   setNewFrequency]   = useState<'mensal' | 'anual'>('mensal');
   const [newDueDay,      setNewDueDay]      = useState(1);
   const [newDueMonth,    setNewDueMonth]    = useState(1);
+  const [newAccountId,   setNewAccountId]   = useState('');
+  const [newDayRule,     setNewDayRule]     = useState<BusinessDayRule>('nenhum');
+  const assetAccounts = useMemo(() => accounts.filter(a => ASSET_ACCOUNT_TYPES.has(a.type)), [accounts]);
+  const accountName = useMemo(() => new Map(accounts.map(a => [a.id, a.name])), [accounts]);
 
   const { totalMensal, totalAnual, itensAtivos } = useMemo(() => {
     let mensal = new Decimal(0);
@@ -71,12 +84,14 @@ export default function RecurringManager({ uid }: Props) {
         frequency:   newFrequency,
         dueDay:      newDueDay,
         ...(newFrequency === 'anual' ? { dueMonth: newDueMonth } : {}),
+        accountId:       newAccountId || null,
+        businessDayRule: newDayRule,
         active:      true,
       });
       toast.success('Despesa fixa registrada!');
       setIsAddModalOpen(false);
       setNewDescription(''); setNewValue(''); setNewCategory('Moradia'); setNewFrequency('mensal');
-      setNewDueDay(1); setNewDueMonth(1);
+      setNewDueDay(1); setNewDueMonth(1); setNewAccountId(''); setNewDayRule('nenhum');
     } catch (err) {
       logSanitizedFirebaseError('recurring_create', err);
       toast.error('Erro na criptografia da despesa.');
@@ -214,6 +229,12 @@ export default function RecurringManager({ uid }: Props) {
                               : item.frequency === 'mensal'
                                 ? `Mensal · dia ${item.dueDay}`
                                 : item.frequency}
+                            {item.businessDayRule && item.businessDayRule !== 'nenhum'
+                              ? ` · ${BUSINESS_DAY_LABEL[item.businessDayRule].toLowerCase()}`
+                              : ''}
+                            {item.accountId && accountName.get(item.accountId)
+                              ? ` · ${accountName.get(item.accountId)}`
+                              : ''}
                           </span>
                         </div>
                       </div>
@@ -307,6 +328,26 @@ export default function RecurringManager({ uid }: Props) {
                     </select>
                   </div>
                 )}
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label htmlFor={`${fieldId}-account`} className="block text-[10px] font-bold text-quantum-fgMuted uppercase tracking-widest mb-2">Conta</label>
+                  <select id={`${fieldId}-account`} value={newAccountId} onChange={e => setNewAccountId(e.target.value)} className="w-full bg-quantum-bg border border-quantum-border rounded-xl px-4 py-3 text-sm text-quantum-fg focus:outline-none focus:border-cyan-500 transition-colors">
+                    <option value="">Sem conta</option>
+                    {assetAccounts.map(a => (
+                      <option key={a.id} value={a.id}>{a.name}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor={`${fieldId}-dayrule`} className="block text-[10px] font-bold text-quantum-fgMuted uppercase tracking-widest mb-2">Fim de semana ou feriado</label>
+                  <select id={`${fieldId}-dayrule`} value={newDayRule} onChange={e => setNewDayRule(e.target.value as BusinessDayRule)} className="w-full bg-quantum-bg border border-quantum-border rounded-xl px-4 py-3 text-sm text-quantum-fg focus:outline-none focus:border-cyan-500 transition-colors">
+                    {(Object.keys(BUSINESS_DAY_LABEL) as BusinessDayRule[]).map(r => (
+                      <option key={r} value={r}>{BUSINESS_DAY_LABEL[r]}</option>
+                    ))}
+                  </select>
+                </div>
               </div>
 
               <div className="pt-4">

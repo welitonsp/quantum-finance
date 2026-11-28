@@ -4,7 +4,7 @@ import { useCallback } from 'react';
 import { getSupabase } from '../../shared/api/supabase/client';
 import { logSanitizedFirebaseError } from '../../shared/lib/firebaseErrorHandling';
 import { toCentavos, fromCentavos } from '../../shared/types/money';
-import type { RecurringTask, TransactionType } from '../../shared/types/transaction';
+import type { BusinessDayRule, RecurringTask, TransactionType } from '../../shared/types/transaction';
 import type { UseRecurringReturn } from '../useRecurring';
 import { centsFromBigint } from './useAccountsSupabase';
 import { useSupabaseTable } from './useSupabaseTable';
@@ -20,6 +20,13 @@ export interface RecurringRow {
   due_month: number | null;
   active: boolean | null;
   last_executed_month: string | null;
+  account_id?: string | null;
+  business_day_rule?: string | null;
+}
+
+const BUSINESS_DAY_RULES: readonly BusinessDayRule[] = ['nenhum', 'antecipar', 'postergar'];
+function parseBusinessDayRule(value: unknown): BusinessDayRule {
+  return BUSINESS_DAY_RULES.includes(value as BusinessDayRule) ? (value as BusinessDayRule) : 'nenhum';
 }
 
 export function mapRecurringRow(row: RecurringRow): RecurringTask {
@@ -34,6 +41,8 @@ export function mapRecurringRow(row: RecurringRow): RecurringTask {
     active: row.active !== false,
     type: (row.type === 'entrada' ? 'entrada' : 'saida') as TransactionType,
     frequency: row.frequency === 'anual' ? 'anual' : 'mensal',
+    accountId: row.account_id ?? null,
+    businessDayRule: parseBusinessDayRule(row.business_day_rule),
   };
   if (row.due_month !== null) task.dueMonth = row.due_month;
   if (row.last_executed_month) task.lastExecutedMonth = row.last_executed_month;
@@ -56,12 +65,14 @@ export function toRecurringColumns(data: Partial<RecurringTask>): Record<string,
   if (data.dueMonth !== undefined) cols['due_month'] = data.dueMonth;
   if (data.active !== undefined) cols['active'] = data.active;
   if (data.lastExecutedMonth !== undefined) cols['last_executed_month'] = data.lastExecutedMonth;
+  if (data.accountId !== undefined) cols['account_id'] = data.accountId || null;
+  if (data.businessDayRule !== undefined) cols['business_day_rule'] = parseBusinessDayRule(data.businessDayRule);
   return cols;
 }
 
 const RECURRING_OPTIONS = {
   table: 'recurring_tasks',
-  columns: 'id, description, value_cents, category, type, frequency, due_day, due_month, active, last_executed_month',
+  columns: 'id, description, value_cents, category, type, frequency, due_day, due_month, active, last_executed_month, account_id, business_day_rule',
   orderBy: 'due_day',
   map: mapRecurringRow,
   loadOp: 'recurring_load',

@@ -81,7 +81,17 @@ export interface RecurringTask {
   dueMonth?: number;
   /** Formato YYYY-MM — último mês em que esta tarefa foi materializada automaticamente. */
   lastExecutedMonth?: string;
+  /** Conta de onde sai (ou onde entra) o lançamento automático. null = sem conta. */
+  accountId?: string | null;
+  /**
+   * Vencimento em sábado, domingo ou feriado nacional (Supabase):
+   * 'nenhum' mantém; 'postergar' vai ao próximo dia útil; 'antecipar' ao anterior.
+   * Nos dois casos sem trocar de mês.
+   */
+  businessDayRule?: BusinessDayRule;
 }
+
+export type BusinessDayRule = 'nenhum' | 'antecipar' | 'postergar';
 
 export interface Account {
   id: string;
