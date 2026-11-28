@@ -6,6 +6,7 @@ import { getTransactionAbsCentavos } from '../utils/transactionUtils';
 import { generateHash } from '../utils/hashGenerator';
 import { fromCentavos } from '../shared/types/money';
 import type { ForecastResult, ForecastHealth, ForecastPoint } from '../utils/forecastEngine';
+import type { ForecastEvent } from '../features/simulation/forecastMonteCarlo';
 
 // Re-export deterministic types for backward compatibility
 export type { ForecastResult, ForecastHealth, ForecastPoint };
@@ -74,12 +75,24 @@ function isIncomeTx(tx: Transaction): boolean {
   return checkIncomeStr(tx.type);
 }
 
-export function computeMCInputs(transactions: Transaction[], now: Date = new Date()): MCInputs {
+/**
+ * Com `excludeScheduled`, a média diária fica só com o gasto variável: saem os
+ * lançamentos de recorrentes, os pagamentos de fatura e as compras no cartão
+ * (que só saem da conta na fatura). Esses entram como eventos datados.
+ */
+export function computeMCInputs(
+  transactions: Transaction[],
+  now: Date = new Date(),
+  opts: { excludeScheduled?: boolean } = {},
+): MCInputs {
   const nowMs   = now.getTime();
   const cutoff  = new Date(nowMs - 30 * 86_400_000).toISOString().slice(0, 10);
   const today   = new Date(nowMs).toISOString().slice(0, 10);
 
-  const recent  = transactions.filter(tx => tx.date && tx.date > cutoff && tx.date <= today);
+  const recent  = transactions.filter(tx =>
+    tx.date && tx.date > cutoff && tx.date <= today &&
+    !(opts.excludeScheduled && (tx.isRecurring === true || Boolean(tx.cardId) || Boolean(tx.paidInvoiceMonth))),
+  );
 
   const dailyExp = new Map<string, number>();
   const dailyInc = new Map<string, number>();
@@ -164,6 +177,7 @@ interface WorkerRequest {
   burnRate:       number;
   expectedIncome: number;
   volatility:     number;
+  events?:        ForecastEvent[];
 }
 
 interface WorkerResponse {
@@ -195,7 +209,10 @@ export function useForecast(
   transactions: Transaction[],
   currentBalance: number,
   days = 30,
+  /** Eventos datados (recorrentes, faturas). Presentes → a média diária fica só com o variável. */
+  events?: ForecastEvent[],
 ): UseForecastResult {
+  const eventsKey = events ? JSON.stringify(events) : '';
   // Stable content hash — recalculates only when id/value/date change
   const txHash = useMemo(
     () => generateHash(transactions.map(t => t.id + String(t.value_cents ?? '') + (t.date ?? ''))),
@@ -210,10 +227,11 @@ export function useForecast(
   );
 
   // Monte Carlo inputs — recalculate only when transaction content changes
+  const hasEvents = events !== undefined;
   const mcInputs: MCInputs = useMemo(
-    () => computeMCInputs(transactions),
+    () => computeMCInputs(transactions, new Date(), { excludeScheduled: hasEvents }),
      
-    [txHash],
+    [txHash, hasEvents],
   );
 
   const [mcStats, setMcStats] = useState<MCStats>(DEFAULT_MC);
@@ -313,6 +331,7 @@ export function useForecast(
         burnRate:       mcInputs.burnRate,
         expectedIncome: mcInputs.expectedIncome,
         volatility:     mcInputs.volatility,
+        ...(events ? { events } : {}),
       };
       workerRef.current.postMessage(req);
     }, 400);
@@ -320,7 +339,7 @@ export function useForecast(
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
-  }, [currentBalance, mcInputs, txHash]);
+  }, [currentBalance, mcInputs, txHash, eventsKey]);
 
   return {
     ...deterministic,

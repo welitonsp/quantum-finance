@@ -11,6 +11,7 @@
 /// <reference lib="webworker" />
 
 import { runMonteCarloSimulation as runForecast30d } from '../forecastMonteCarlo';
+import type { ForecastEvent } from '../forecastMonteCarlo';
 
 // Dedicated Worker global scope
 const ctx = self as unknown as DedicatedWorkerGlobalScope;
@@ -172,6 +173,7 @@ export interface ForecastMonteCarloRequest {
   burnRate:       number;       // daily average expense
   expectedIncome: number;       // daily average income
   volatility:     number;       // daily std-dev of expenses
+  events?:        ForecastEvent[];
 }
 
 export interface ForecastMonteCarloResult {
@@ -183,8 +185,8 @@ export interface ForecastMonteCarloResult {
   p50:             number;
   p90:             number;
   p95:             number;
-  survivalRate:    number;      // % of sims ending > 0
-  ruinProbability: number;      // % of sims ending ≤ 0
+  survivalRate:    number;      // % of sims never negative in 30 days
+  ruinProbability: number;      // % of sims negative on some day
   error?:          string;
 }
 
@@ -197,6 +199,7 @@ function runForecastMonteCarlo(
     burnRate:       req.burnRate,
     expectedIncome: req.expectedIncome,
     volatility:     req.volatility,
+    ...(req.events ? { events: req.events } : {}),
   });
 }
 

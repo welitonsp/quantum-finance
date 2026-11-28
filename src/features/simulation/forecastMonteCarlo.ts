@@ -1,11 +1,23 @@
 // ─── Pure Monte Carlo engine — no Worker / DOM / Firebase dependencies ────────
 // Importável em testes Node puros e no Web Worker sem alteração.
+import { fromCentavos } from '../../shared/types/money';
+
+/**
+ * Movimento com data conhecida (salário, recorrente, fatura): `day` é o
+ * deslocamento a partir de hoje (0 = hoje … 29), `amount` em reais com sinal
+ * (+ entra, − sai). Entra na trajetória no dia certo em vez de diluído na média.
+ */
+export interface ForecastEvent {
+  day:    number;
+  amount: number;
+}
 
 export interface ForecastMCInput {
   currentBalance: number;
-  burnRate:       number;   // média diária de despesas
-  expectedIncome: number;   // média diária de receitas
+  burnRate:       number;   // média diária de despesas (só o variável quando há eventos)
+  expectedIncome: number;   // média diária de receitas (só o variável quando há eventos)
   volatility:     number;   // desvio-padrão diário das despesas
+  events?:        ForecastEvent[];
 }
 
 export interface ForecastMCResult {
@@ -15,8 +27,21 @@ export interface ForecastMCResult {
   p50:             number;
   p90:             number;
   p95:             number;
-  survivalRate:    number;   // % de simulações com saldo final > 0
+  survivalRate:    number;   // % de simulações que nunca ficam negativas nos 30 dias
   ruinProbability: number;   // 100 - survivalRate
+}
+
+const SIM_DAYS = 30;
+
+/** Soma dos eventos por dia (0..29), ignorando dias fora da janela e valores inválidos. */
+function eventsByDay(events: ForecastEvent[] | undefined): number[] {
+  const perDay = new Array<number>(SIM_DAYS).fill(0);
+  for (const ev of events ?? []) {
+    if (!Number.isInteger(ev.day) || ev.day < 0 || ev.day >= SIM_DAYS) continue;
+    if (!Number.isFinite(ev.amount)) continue;
+    perDay[ev.day] = (perDay[ev.day] ?? 0) + ev.amount;
+  }
+  return perDay;
 }
 
 // ─── Seeded PRNG — Lehmer MINSTD, período ≈ 2.1 B ────────────────────────────
@@ -43,10 +68,14 @@ function makeNormalClamped(rnd: () => number): () => number {
 
 /**
  * Simula 1 000 trajetórias de 30 dias com PRNG determinístico (seed = 42).
- * Retorna percentis P5/P10/P50/P90/P95, survivalRate e ruinProbability.
+ * Retorna percentis P5/P10/P50/P90/P95 do saldo final, survivalRate e
+ * ruinProbability. Sobrevive a trajetória que não fica negativa em NENHUM dia:
+ * quem recebe no dia 5 e paga o aluguel no dia 3 fica negativo no meio do mês
+ * mesmo terminando positivo.
  */
 export function runMonteCarloSimulation(input: ForecastMCInput): ForecastMCResult {
   const { currentBalance, burnRate, expectedIncome, volatility } = input;
+  const scheduled = eventsByDay(input.events);
 
   // Volatilidade nunca pode ser 0 — colapsaria a distribuição
   const finalVol = volatility === 0 ? 10 : volatility;
@@ -56,15 +85,19 @@ export function runMonteCarloSimulation(input: ForecastMCInput): ForecastMCResul
   const normalClamped = makeNormalClamped(rnd);
 
   const finals: number[] = [];
+  let survivors = 0;
 
   for (let sim = 0; sim < 1_000; sim++) {
     let balance = currentBalance;
-    for (let day = 0; day < 30; day++) {
+    let neverNegative = balance > 0;
+    for (let day = 0; day < SIM_DAYS; day++) {
       const expense = burnRate + normalClamped() * finalVol;
-      balance += expectedIncome - expense;
+      balance += expectedIncome - expense + (scheduled[day] ?? 0);
+      if (balance <= 0) neverNegative = false;
     }
     if (Number.isFinite(balance) && !Number.isNaN(balance)) {
       finals.push(balance);
+      if (neverNegative) survivors += 1;
     }
   }
 
@@ -82,7 +115,6 @@ export function runMonteCarloSimulation(input: ForecastMCInput): ForecastMCResul
   const n   = finals.length;
   const pct = (p: number): number => finals[Math.min(Math.floor(n * p), n - 1)] ?? 0;
 
-  const survivors    = finals.filter(v => v > 0).length;
   const survivalRate = Math.round((survivors / n) * 100);
 
   return {
@@ -95,4 +127,65 @@ export function runMonteCarloSimulation(input: ForecastMCInput): ForecastMCResul
     survivalRate,
     ruinProbability: 100 - survivalRate,
   };
+}
+
+// ─── Eventos datados a partir de recorrentes e faturas ───────────────────────
+
+export interface ForecastRecurringLike {
+  active:             boolean;
+  type?:              string | undefined;
+  frequency?:         'mensal' | 'anual' | undefined;
+  dueDay:             number;
+  dueMonth?:          number | undefined;
+  lastExecutedMonth?: string | undefined;
+  value_cents?:       number | undefined;
+}
+
+export interface ForecastCardLike {
+  metrics: { faturaCents: number; daysUntilDue: number };
+}
+
+function ym(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+
+/**
+ * Próximos 30 dias: cada recorrente ativa ainda não lançada no mês (o lançamento
+ * já entra no saldo de hoje quando acontece) e a fatura aberta de cada cartão no
+ * vencimento. Valores em reais com sinal. Dia 31 vira o último dia do mês.
+ */
+export function buildForecastEvents(
+  recurring: ForecastRecurringLike[],
+  cards: ForecastCardLike[],
+  today: Date = new Date(),
+): ForecastEvent[] {
+  const events: ForecastEvent[] = [];
+  const start = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+
+  for (const task of recurring) {
+    if (!task.active || !Number.isSafeInteger(task.value_cents) || (task.value_cents ?? 0) <= 0) continue;
+    const sign = task.type === 'entrada' ? 1 : -1;
+    // mês corrente e o seguinte cobrem a janela de 30 dias
+    for (let offset = 0; offset <= 1; offset++) {
+      const monthStart = new Date(start.getFullYear(), start.getMonth() + offset, 1);
+      if (task.frequency === 'anual' && task.dueMonth !== monthStart.getMonth() + 1) continue;
+      if (task.lastExecutedMonth && task.lastExecutedMonth >= ym(monthStart)) continue;
+      const lastDay = new Date(monthStart.getFullYear(), monthStart.getMonth() + 1, 0).getDate();
+      const due = new Date(monthStart.getFullYear(), monthStart.getMonth(), Math.min(task.dueDay, lastDay));
+      let day = Math.round((due.getTime() - start.getTime()) / 86_400_000);
+      // venceu neste mês e ainda não foi lançada: conta como saída de hoje
+      if (day < 0 && offset === 0) day = 0;
+      if (day < 0 || day >= SIM_DAYS) continue;
+      events.push({ day, amount: sign * fromCentavos(task.value_cents ?? 0) });
+    }
+  }
+
+  for (const card of cards) {
+    const { faturaCents, daysUntilDue } = card.metrics;
+    if (faturaCents > 0 && Number.isInteger(daysUntilDue) && daysUntilDue >= 0 && daysUntilDue < SIM_DAYS) {
+      events.push({ day: daysUntilDue, amount: -fromCentavos(faturaCents) });
+    }
+  }
+
+  return events.sort((a, b) => a.day - b.day);
 }
