@@ -12,6 +12,7 @@ import type { SavingsGoal } from '../shared/types/transaction';
 import type { Centavos } from '../shared/types/money';
 import { DATA_BACKEND } from '../shared/config/backend';
 import { useGoalStoreSupabase } from './supabase/useGoalsSupabase';
+import { inflateCents } from '../lib/inflation';
 
 export type GoalCreateInput = Omit<SavingsGoal, 'id' | 'createdAt' | 'updatedAt'>;
 export type GoalUpdateInput = Partial<GoalCreateInput>;
@@ -22,6 +23,13 @@ export interface EnrichedGoal extends SavingsGoal {
   monthlyContributionNeeded: Centavos;
   /** Dias restantes até o prazo. null se sem prazo. Negativo se expirado. */
   daysRemaining: number | null;
+  /**
+   * Alvo corrigido pelo IPCA de referência até o prazo (centavos): o valor digitado
+   * é lido em reais de hoje. Igual a targetCents sem prazo ou com prazo vencido.
+   */
+  inflatedTargetCents: Centavos;
+  /** Contribuição mensal para chegar ao alvo corrigido no prazo. 0 se sem prazo/expirado/atingida. */
+  monthlyContributionNeededReal: Centavos;
 }
 
 interface UseGoalsReturn {
@@ -38,6 +46,8 @@ interface UseGoalsReturn {
 export function enrichGoal(goal: SavingsGoal, todayMs: number = Date.now()): EnrichedGoal {
   let daysRemaining: number | null = null;
   let monthlyContributionNeeded: Centavos = 0 as Centavos;
+  let inflatedTargetCents: Centavos = goal.targetCents;
+  let monthlyContributionNeededReal: Centavos = 0 as Centavos;
 
   if (goal.deadline) {
     const deadlineMs = new Date(goal.deadline).getTime();
@@ -53,9 +63,18 @@ export function enrichGoal(goal: SavingsGoal, todayMs: number = Date.now()): Enr
         monthlyContributionNeeded = perMonth.toNumber() as Centavos;
       }
     }
+    if (daysRemaining > 0) {
+      const monthsLeft = new Decimal(daysRemaining).div('30.4375');
+      inflatedTargetCents = inflateCents(goal.targetCents, monthsLeft);
+      const realShortfall = new Decimal(inflatedTargetCents).minus(goal.currentCents);
+      if (realShortfall.greaterThan(0)) {
+        monthlyContributionNeededReal = realShortfall
+          .div(monthsLeft).toDecimalPlaces(0, Decimal.ROUND_CEIL).toNumber() as Centavos;
+      }
+    }
   }
 
-  return { ...goal, daysRemaining, monthlyContributionNeeded };
+  return { ...goal, daysRemaining, monthlyContributionNeeded, inflatedTargetCents, monthlyContributionNeededReal };
 }
 
 /** Camada de armazenamento das metas (Firebase ou Supabase, escolhida no build). */

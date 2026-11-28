@@ -10,6 +10,7 @@ import type { Centavos } from '../shared/types/money';
 import { logSanitizedFirebaseError } from '../shared/lib/firebaseErrorHandling';
 import EmergencyFundCalculator from '../features/goals/EmergencyFundCalculator';
 import { formatPercent } from '../utils/formatters';
+import { formatReferenceIpca } from '../lib/inflation';
 
 interface Props {
   uid: string;
@@ -146,6 +147,16 @@ function GoalCard({
                   /mês para atingir a meta
                 </span>
               </div>
+            )}
+            {!done && goal.inflatedTargetCents > goal.targetCents && (
+              <p className="text-[10px] text-quantum-fgMuted" title={`IPCA de referência de ${formatReferenceIpca()} ao ano; não é previsão.`}>
+                Em valores de hoje: no prazo, a meta vai custar{' '}
+                <span className="font-bold text-amber-400">{formatBRL(goal.inflatedTargetCents)}</span>
+                {goal.currentCents < goal.inflatedTargetCents && goal.monthlyContributionNeededReal > 0 && (
+                  <> · {formatBRL(goal.monthlyContributionNeededReal)}/mês</>
+                )}
+                {' '}(IPCA {formatReferenceIpca()} a.a.)
+              </p>
             )}
           </motion.div>
         )}
