@@ -5,7 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { X, CreditCard, CheckCircle, Clock, Trash2, AlertTriangle } from 'lucide-react';
 import type { Transaction } from '../../../shared/types/transaction';
 import { FirestoreService } from '../../../shared/services/FirestoreService';
-import { formatBRL, fromCentavos } from '../../../shared/types/money';
+import { formatBRL } from '../../../shared/types/money';
 import { getTransactionAbsCentavos } from '../../../utils/transactionUtils';
 import { logSanitizedFirebaseError } from '../../../shared/lib/firebaseErrorHandling';
 
@@ -146,7 +146,7 @@ export default function InstallmentGroupDrawer({ uid, groupId, onClose, onCancel
 
                     <div className="flex items-center gap-2 shrink-0">
                       <span className="font-mono text-sm font-bold text-quantum-fg">
-                        {formatBRL(fromCentavos(cents))}
+                        {formatBRL(cents)}
                       </span>
 
                       {future && (
