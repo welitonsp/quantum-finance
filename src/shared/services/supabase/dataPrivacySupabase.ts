@@ -27,6 +27,7 @@ export const EXPORTABLE_TABLES: ReadonlyArray<{ table: string; order: string }> 
   { table: 'price_observations', order: 'id' },
   { table: 'push_tokens', order: 'token' },
   { table: 'ai_decisions', order: 'id' },
+  { table: 'account_reconciliations', order: 'id' },
 ];
 
 const EXPORT_CHUNK = 1000;

@@ -1,6 +1,6 @@
 // src/features/transactions/AccountsManager.tsx
 import { useState, useMemo, useId, useCallback, useEffect, useRef } from 'react';
-import { Plus, Building2, PiggyBank, TrendingUp, CreditCard, Landmark, Trash2, Wallet, Pencil, Check, X } from 'lucide-react';
+import { Plus, Building2, PiggyBank, TrendingUp, CreditCard, Landmark, Trash2, Wallet, Pencil, Check, X, ClipboardCheck } from 'lucide-react';
 import { useAccounts } from '../../hooks/useAccounts';
 import { logSanitizedFirebaseError } from '../../shared/lib/firebaseErrorHandling';
 import Decimal from 'decimal.js';
@@ -8,6 +8,12 @@ import { formatCurrency } from '../../utils/formatters';
 import { fromCentavos } from '../../shared/schemas/financialSchemas';
 import { toCentavos } from '../../shared/types/money';
 import type { Account } from '../../shared/types/transaction';
+import { DATA_BACKEND } from '../../shared/config/backend';
+import ReconcileAccountDialog from './ReconcileAccountDialog';
+
+// Fechamento do mês só existe no Supabase (RPC reconcile_account), para contas de ativo.
+const CAN_RECONCILE = DATA_BACKEND === 'supabase';
+const RECONCILABLE_TYPES = new Set<Account['type']>(['corrente', 'poupanca', 'investimento']);
 
 /**
  * Lê o valor de um <input type="number">. O navegador sempre entrega esse
@@ -45,6 +51,7 @@ export default function AccountsManager({ uid }: Props) {
   const fieldId = useId();
   const [isModalOpen,     setIsModalOpen]     = useState(false);
   const [accountToDelete, setAccountToDelete] = useState<Account | null>(null);
+  const [accountToReconcile, setAccountToReconcile] = useState<Account | null>(null);
   const [editingId,       setEditingId]       = useState<string | null>(null);
   const [editName,        setEditName]        = useState('');
   const [editBalance,     setEditBalance]     = useState('');
@@ -263,6 +270,9 @@ export default function AccountsManager({ uid }: Props) {
                     </>
                   ) : (
                     <>
+                      {CAN_RECONCILE && RECONCILABLE_TYPES.has(acc.type) && acc.openingDate && (
+                        <button onClick={() => setAccountToReconcile(acc)} className="p-1.5 text-quantum-fgMuted hover:text-emerald-400 hover:bg-emerald-500/10 rounded-lg transition-colors" title="Fechar o mês" aria-label={`Fechar o mês de ${acc.name}`}><ClipboardCheck className="w-3.5 h-3.5" /></button>
+                      )}
                       <button onClick={() => openEdit(acc)} className="p-1.5 text-quantum-fgMuted hover:text-blue-400 hover:bg-blue-500/10 rounded-lg transition-colors" title="Editar"><Pencil className="w-3.5 h-3.5" /></button>
                       <button onClick={() => setAccountToDelete(acc)} className="p-1.5 text-quantum-fgMuted hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 rounded-lg transition-colors" title="Apagar Conta"><Trash2 className="w-4 h-4" /></button>
                     </>
@@ -304,6 +314,10 @@ export default function AccountsManager({ uid }: Props) {
             </div>
           ))}
         </div>
+      )}
+
+      {accountToReconcile && (
+        <ReconcileAccountDialog account={accountToReconcile} onClose={() => setAccountToReconcile(null)} />
       )}
 
       {isModalOpen && (

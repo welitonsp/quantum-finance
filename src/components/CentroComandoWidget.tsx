@@ -3,7 +3,7 @@ import {
   AlertTriangle, CreditCard, Repeat, CheckCircle2, Zap,
 } from 'lucide-react';
 import { useNavigation } from '../contexts/NavigationContext';
-import { formatBRL } from '../shared/types/money';
+import { formatBRL, toCentavos } from '../shared/types/money';
 import { formatCurrency, formatPercent } from '../utils/formatters';
 import type { RecurringTask, CreditCard as CreditCardType } from '../shared/types/transaction';
 import type { DashboardBudgetAlert } from '../utils/dashboardUtils';
@@ -114,7 +114,9 @@ export default function CentroComandoWidget({ budgetAlerts, recurringTasks, card
           id:        `rec-${task.id}`,
           tipo:      'recorrente',
           titulo:    `Despesa fixa em ${dias === 0 ? 'hoje' : `${dias}d`}: ${task.description}`,
-          descricao: task.value !== null && task.value !== undefined ? formatBRL(task.value as number) : task.description,
+          descricao: task.value_cents !== undefined
+            ? formatBRL(task.value_cents)
+            : task.value !== null && task.value !== undefined ? formatBRL(toCentavos(task.value)) : task.description,
           urgencia:  dias === 0 ? 'critica' : dias <= 2 ? 'alta' : 'media',
           navTarget: 'recurring',
         });
