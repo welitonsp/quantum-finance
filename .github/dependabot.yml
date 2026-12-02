@@ -1,3 +1,8 @@
+# Dependabot — configuração "silenciosa":
+# - um único PR semanal por ecossistema (npm e GitHub Actions);
+# - correções de segurança também chegam juntas, num único PR por ecossistema;
+# - majors ficam de fora (exigem migração manual);
+# - functions/ (backend Firebase legado, fora de produção) não é mais monitorada.
 version: 2
 updates:
   - package-ecosystem: npm
@@ -7,43 +12,20 @@ updates:
       day: monday
       time: "09:00"
       timezone: America/Sao_Paulo
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 2
     ignore:
       - dependency-name: "*"
         update-types:
           - version-update:semver-major
     groups:
-      frontend-production:
-        dependency-type: production
-        update-types:
-          - patch
-          - minor
-      frontend-development:
-        dependency-type: development
-        update-types:
-          - patch
-          - minor
-
-  - package-ecosystem: npm
-    directory: "/functions"
-    schedule:
-      interval: weekly
-      day: monday
-      time: "10:00"
-      timezone: America/Sao_Paulo
-    open-pull-requests-limit: 5
-    ignore:
-      - dependency-name: "*"
-        update-types:
-          - version-update:semver-major
-    groups:
-      functions-production:
-        dependency-type: production
-        update-types:
-          - patch
-          - minor
-      functions-development:
-        dependency-type: development
+      npm-seguranca:
+        applies-to: security-updates
+        patterns:
+          - "*"
+      npm-semanal:
+        applies-to: version-updates
+        patterns:
+          - "*"
         update-types:
           - patch
           - minor
@@ -53,15 +35,20 @@ updates:
     schedule:
       interval: weekly
       day: monday
-      time: "11:00"
+      time: "09:30"
       timezone: America/Sao_Paulo
-    open-pull-requests-limit: 3
+    open-pull-requests-limit: 1
     ignore:
       - dependency-name: "*"
         update-types:
           - version-update:semver-major
     groups:
-      github-actions:
+      actions-seguranca:
+        applies-to: security-updates
+        patterns:
+          - "*"
+      actions-semanal:
+        applies-to: version-updates
         patterns:
           - "*"
         update-types:
