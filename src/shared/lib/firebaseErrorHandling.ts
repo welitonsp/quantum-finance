@@ -105,6 +105,7 @@ export const FIREBASE_ERROR_OPERATIONS = [
   'invoice_payment',
   'agent_action_execute',
   'account_reconcile',
+  'account_statement_balance',
 ] as const;
 
 export type FirebaseErrorOperation = typeof FIREBASE_ERROR_OPERATIONS[number];
