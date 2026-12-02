@@ -13,7 +13,7 @@ describe('EmergencyFundCalculator', () => {
         onCreateGoal={vi.fn()}
       />,
     );
-    const norm = (s: string | null) => (s ?? '').replace(/ /g, ' ');
+    const norm = (s: string | null) => (s ?? '').replace(/\u00a0/g, ' ');
     const texts = screen.getAllByText(/R\$/).map(el => norm(el.textContent));
     expect(texts).toEqual(expect.arrayContaining(['R$ 12.000,00', 'R$ 3.000,00', 'R$ 9.000,00']));
   });
