@@ -71,6 +71,23 @@ describe('enrichGoal', () => {
     expect(r.monthlyContributionNeeded).toBe(0);
   });
 
+  it('IPCA: alvo corrigido até o prazo e contribuição para o alvo corrigido', () => {
+    // 365 dias ≈ 11,99 meses → alvo ~1,045× ; contribuição real > nominal
+    const r = enrichGoal(goal({ targetCents: 1_200_000, currentCents: 0, deadline: '2027-01-01' }), TODAY);
+    expect(r.inflatedTargetCents).toBeGreaterThan(1_250_000);
+    expect(r.inflatedTargetCents).toBeLessThan(1_254_001);
+    expect(r.monthlyContributionNeededReal).toBeGreaterThan(r.monthlyContributionNeeded);
+    expect(Number.isSafeInteger(r.inflatedTargetCents)).toBe(true);
+  });
+
+  it('IPCA: sem prazo ou vencida, alvo corrigido = alvo e contribuição real 0', () => {
+    const semPrazo = enrichGoal(goal({ deadline: undefined }), TODAY);
+    expect(semPrazo.inflatedTargetCents).toBe(100000);
+    expect(semPrazo.monthlyContributionNeededReal).toBe(0);
+    const vencida = enrichGoal(goal({ deadline: '2025-12-01' }), TODAY);
+    expect(vencida.inflatedTargetCents).toBe(100000);
+  });
+
   it('meta já atingida → contribuição 0 mesmo com prazo futuro', () => {
     const r = enrichGoal(goal({ targetCents: 100000, currentCents: 120000, deadline: '2026-06-01' }), TODAY);
     expect(r.monthlyContributionNeeded).toBe(0);

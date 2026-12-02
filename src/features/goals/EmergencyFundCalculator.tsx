@@ -4,7 +4,7 @@ import { useState, useMemo, useId } from 'react';
 import { motion } from 'framer-motion';
 import { ShieldCheck, ShieldAlert, ShieldX, Plus } from 'lucide-react';
 import Decimal from 'decimal.js';
-import { formatBRL, fromCentavos } from '../../shared/types/money';
+import { formatBRL } from '../../shared/types/money';
 import type { Centavos } from '../../shared/types/money';
 import type { GoalCreateInput } from '../../hooks/useGoals';
 
@@ -201,16 +201,16 @@ export default function EmergencyFundCalculator({
           <div className="grid grid-cols-3 gap-2">
             <div className="bg-quantum-card/60 rounded-xl p-2.5 text-center">
               <p className="text-[9px] text-quantum-fgMuted uppercase tracking-wider mb-0.5">Meta</p>
-              <p className="text-xs font-black text-quantum-fg">{formatBRL(fromCentavos(targetCents))}</p>
+              <p className="text-xs font-black text-quantum-fg">{formatBRL(targetCents)}</p>
             </div>
             <div className="bg-quantum-card/60 rounded-xl p-2.5 text-center">
               <p className="text-[9px] text-quantum-fgMuted uppercase tracking-wider mb-0.5">Atual</p>
-              <p className="text-xs font-black text-quantum-fg">{formatBRL(fromCentavos(currentSavingsCents))}</p>
+              <p className="text-xs font-black text-quantum-fg">{formatBRL(currentSavingsCents)}</p>
             </div>
             <div className={`rounded-xl p-2.5 text-center ${shortfallCents > 0 ? 'bg-red-500/10' : 'bg-emerald-500/10'}`}>
               <p className="text-[9px] text-quantum-fgMuted uppercase tracking-wider mb-0.5">Falta</p>
               <p className={`text-xs font-black ${shortfallCents > 0 ? 'text-red-400' : 'text-emerald-400'}`}>
-                {shortfallCents > 0 ? formatBRL(fromCentavos(shortfallCents)) : '—'}
+                {shortfallCents > 0 ? formatBRL(shortfallCents) : '—'}
               </p>
             </div>
           </div>
