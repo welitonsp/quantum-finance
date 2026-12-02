@@ -34,7 +34,8 @@
     "@istanbuljs/load-nyc-config": {
       "js-yaml": ">=3.15.0"
     },
-    "websocket-driver": "0.7.5",
+    "websocket-driver": "^0.8.3",
+    "cross-spawn": "^7.1.2",
     "qs": "^6.16.2",
     "@jest/reporters": {
       "glob": "^14.0.6"
