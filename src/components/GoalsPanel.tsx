@@ -126,12 +126,12 @@ function GoalCard({
           <motion.div key="info" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-1">
             <div className="flex items-center justify-between text-[10px] text-quantum-fgMuted">
               <span>
-                <span className="font-bold text-quantum-fg">{formatBRL(fromCentavos(goal.currentCents))}</span>
+                <span className="font-bold text-quantum-fg">{formatBRL(goal.currentCents)}</span>
                 {' / '}
-                {formatBRL(fromCentavos(goal.targetCents))}
+                {formatBRL(goal.targetCents)}
               </span>
               <span className={`font-bold ${done ? 'text-emerald-400' : ''}`}>
-                {done ? '✓ Concluída' : `Faltam ${formatBRL(fromCentavos(remaining))}`}
+                {done ? '✓ Concluída' : `Faltam ${formatBRL(remaining)}`}
               </span>
               <span className="font-mono font-bold">{formatPercent(pct, 0)}</span>
             </div>
@@ -141,7 +141,7 @@ function GoalCard({
                 <span>
                   Economize{' '}
                   <span className="font-bold text-blue-400">
-                    {formatBRL(fromCentavos(goal.monthlyContributionNeeded))}
+                    {formatBRL(goal.monthlyContributionNeeded)}
                   </span>
                   /mês para atingir a meta
                 </span>
@@ -283,7 +283,7 @@ export default function GoalsPanel({ uid, ativosCents, monthlyExpensesCents }: P
             <p className="text-[11px] text-quantum-fgMuted">
               {goals.length === 0 ? 'Nenhuma meta definida' : `${goals.length} meta${goals.length > 1 ? 's' : ''}`}
               {ativosCents !== undefined && ativosCents > 0 && (
-                <> · Base: {formatBRL(fromCentavos(ativosCents))}</>
+                <> · Base: {formatBRL(ativosCents)}</>
               )}
             </p>
           </div>
