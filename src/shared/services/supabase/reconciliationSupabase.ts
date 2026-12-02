@@ -56,3 +56,59 @@ export async function reconcileAccountSupabase(
   if (!parsed) throw new Error('Não foi possível conferir o extrato agora.');
   return parsed;
 }
+
+// ─── Saldo do extrato importado (RPC apply_statement_balance) ─────────────────
+
+export interface StatementBalanceResult {
+  /** Nova data de abertura da conta (dia anterior ao primeiro lançamento do extrato). */
+  openingDate: string;
+  openingCents: Centavos;
+  /** Lançamentos OFX sem conta que passaram para a conta escolhida. */
+  linkedCount: number;
+  /** Quanto o saldo de abertura mudou para bater com o banco. */
+  adjustmentCents: Centavos;
+}
+
+export function parseStatementBalance(data: unknown): StatementBalanceResult | null {
+  const row = Array.isArray(data) ? data[0] : data;
+  if (!row || typeof row !== 'object') return null;
+  const r = row as Record<string, unknown>;
+  if (typeof r['opening_date'] !== 'string') return null;
+  const linked = Number(r['linked_count']);
+  return {
+    openingDate: r['opening_date'],
+    openingCents: centsFromBigint(r['opening_cents']),
+    linkedCount: Number.isSafeInteger(linked) && linked >= 0 ? linked : 0,
+    adjustmentCents: centsFromBigint(r['adjustment_cents']),
+  };
+}
+
+/**
+ * Depois de importar um OFX: liga os lançamentos do período à conta escolhida
+ * e ajusta o saldo de abertura para que o saldo do app na data do extrato seja
+ * o saldo informado pelo banco.
+ */
+export async function applyStatementBalanceSupabase(
+  accountId: string,
+  statementDate: string,
+  statementCents: Centavos,
+  firstDate: string,
+): Promise<StatementBalanceResult> {
+  const { data, error } = await getSupabase().rpc('apply_statement_balance', {
+    p_account_id: accountId,
+    p_statement_date: statementDate,
+    p_statement_cents: statementCents,
+    p_first_date: firstDate,
+  });
+  if (error) {
+    logSanitizedFirebaseError('account_statement_balance', error);
+    throw new Error(
+      error.message?.includes('duas etapas')
+        ? 'Confirme a verificação em duas etapas e tente de novo.'
+        : 'Não foi possível ajustar o saldo da conta agora.',
+    );
+  }
+  const parsed = parseStatementBalance(data);
+  if (!parsed) throw new Error('Não foi possível ajustar o saldo da conta agora.');
+  return parsed;
+}
