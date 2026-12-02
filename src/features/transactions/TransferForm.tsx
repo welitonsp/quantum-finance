@@ -124,7 +124,7 @@ export default function TransferForm({ uid, accounts, onClose, initialValues }: 
         <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} aria-hidden="true" />
 
         <motion.div
-          className="relative w-full max-w-md bg-quantum-bg border border-quantum-border rounded-2xl shadow-2xl overflow-hidden"
+          className="relative w-full max-w-md bg-quantum-bg border border-quantum-border rounded-2xl shadow-2xl max-h-[92dvh] overflow-y-auto overscroll-contain"
           variants={panelVariants}
           initial="hidden"
           animate="visible"

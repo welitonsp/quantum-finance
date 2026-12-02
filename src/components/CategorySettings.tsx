@@ -190,7 +190,7 @@ export default function CategorySettings({ uid, onClose }: Props) {
                     </div>
                     <button
                       onClick={() => void handleDeleteRule(rule.id)}
-                      className="p-2 text-quantum-fgMuted hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-all opacity-0 group-hover:opacity-100"
+                      className="p-2 text-quantum-fgMuted hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-all opacity-100 md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100 min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 flex items-center justify-center"
                       title="Apagar Regra"
                     >
                       <Trash2 className="w-4 h-4" />
