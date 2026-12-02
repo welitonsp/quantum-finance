@@ -68,3 +68,93 @@ describe('runMonteCarloSimulation', () => {
     expect(r.survivalRate).toBeLessThanOrEqual(5);
   });
 });
+
+import { buildForecastEvents } from '../forecastMonteCarlo';
+import { computeMCInputs } from '../../../hooks/useForecast';
+import type { Transaction } from '../../../shared/types/transaction';
+import type { Centavos } from '../../../shared/types/money';
+
+describe('eventos datados', () => {
+  it('aluguel antes do salário: termina positivo, mas fica negativo no meio do mês', () => {
+    const semVariavel = { currentBalance: 500, burnRate: 0, expectedIncome: 0, volatility: 0.01 };
+    const r = runMonteCarloSimulation({
+      ...semVariavel,
+      events: [{ day: 3, amount: -1500 }, { day: 5, amount: 5000 }],
+    });
+    expect(r.p50).toBeGreaterThan(3900);
+    expect(r.survivalRate).toBe(0);
+    expect(r.ruinProbability).toBe(100);
+  });
+
+  it('salário antes do aluguel: sobrevive', () => {
+    const r = runMonteCarloSimulation({
+      currentBalance: 500, burnRate: 0, expectedIncome: 0, volatility: 0.01,
+      events: [{ day: 3, amount: 5000 }, { day: 5, amount: -1500 }],
+    });
+    expect(r.survivalRate).toBe(100);
+  });
+
+  it('ignora eventos fora da janela ou inválidos', () => {
+    const base = { currentBalance: 1000, burnRate: 0, expectedIncome: 0, volatility: 0.01 };
+    const r = runMonteCarloSimulation({
+      ...base,
+      events: [{ day: 30, amount: -99999 }, { day: -1, amount: -99999 }, { day: 2, amount: Number.NaN }],
+    });
+    expect(r).toEqual(runMonteCarloSimulation(base));
+  });
+});
+
+describe('buildForecastEvents', () => {
+  const today = new Date(2026, 1, 20); // 20/02/2026
+
+  it('recorrentes do mês ainda não lançadas e as do mês seguinte, com sinal', () => {
+    const ev = buildForecastEvents([
+      { active: true, type: 'saida',   frequency: 'mensal', dueDay: 25, value_cents: 150000 },
+      { active: true, type: 'entrada', frequency: 'mensal', dueDay: 5,  value_cents: 500000, lastExecutedMonth: '2026-02' },
+      { active: false, type: 'saida',  frequency: 'mensal', dueDay: 22, value_cents: 999 },
+    ], [], today);
+    // aluguel 25/02 (dia 5) e 25/03 (fora: dia 33); salário 05/03 (dia 13)
+    expect(ev).toEqual([{ day: 5, amount: -1500 }, { day: 13, amount: 5000 }]);
+  });
+
+  it('vencida no mês e não lançada conta como hoje; anual só no mês dela; dia 31 vira fim do mês', () => {
+    const ev = buildForecastEvents([
+      { active: true, type: 'saida', frequency: 'mensal', dueDay: 10, value_cents: 1000, lastExecutedMonth: '2026-01' },
+      { active: true, type: 'saida', frequency: 'anual',  dueDay: 1,  dueMonth: 3, value_cents: 90000, lastExecutedMonth: '2025-03' },
+      { active: true, type: 'saida', frequency: 'anual',  dueDay: 1,  dueMonth: 7, value_cents: 50000 },
+      { active: true, type: 'saida', frequency: 'mensal', dueDay: 31, value_cents: 2000, lastExecutedMonth: '2026-01' },
+    ], [], today);
+    expect(ev).toContainEqual({ day: 0, amount: -10 });       // dia 10 vencido
+    expect(ev).toContainEqual({ day: 9, amount: -900 });      // IPVA 01/03
+    expect(ev).toContainEqual({ day: 8, amount: -20 });       // 31 → 28/02
+    expect(ev).toContainEqual({ day: 18, amount: -10 });      // dia 10 de março
+    expect(ev.filter(e => e.amount === -20)).toHaveLength(1); // 31/03 fica fora da janela
+    expect(ev.find(e => e.amount === -500)).toBeUndefined();  // anual de julho
+  });
+
+  it('fatura aberta no vencimento', () => {
+    const ev = buildForecastEvents([], [
+      { metrics: { faturaCents: 80000, daysUntilDue: 12 } },
+      { metrics: { faturaCents: 0,     daysUntilDue: 3 } },
+      { metrics: { faturaCents: 5000,  daysUntilDue: 45 } },
+    ], today);
+    expect(ev).toEqual([{ day: 12, amount: -800 }]);
+  });
+});
+
+describe('computeMCInputs com eventos', () => {
+  const now = new Date('2026-02-20T12:00:00Z');
+  const tx = (over: Partial<Transaction>): Transaction =>
+    ({ id: Math.random().toString(), description: 'x', type: 'saida', category: 'Outros', date: '2026-02-10', value: 0, value_cents: 3000, ...over }) as Transaction;
+
+  it('tira recorrentes, faturas e compras no cartão da média diária', () => {
+    const txs = [
+      tx({}),
+      tx({ isRecurring: true, value_cents: 150000 as Centavos }),
+      tx({ cardId: 'c1', value_cents: 60000 as Centavos }),
+      tx({ cardId: 'c1', paidInvoiceMonth: '2026-01', value_cents: 60000 as Centavos }),
+    ];
+    expect(computeMCInputs(txs, now, { excludeScheduled: true }).burnRate).toBe(1);
+    expect(computeMCInputs(txs, now).burnRate).toBeGreaterThan(1);
+  });
+});

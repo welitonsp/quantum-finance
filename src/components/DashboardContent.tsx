@@ -50,6 +50,7 @@ import type { TimeRange } from '../hooks/useFinancialData';
 import type { UserCategory } from '../shared/schemas/categorySchemas';
 import { DashboardHero } from './dashboard/DashboardHero';
 import { useSpendingPower } from '../hooks/useSpendingPower';
+import { buildForecastEvents } from '../features/simulation/forecastMonteCarlo';
 import { SpendingPowerBadge } from './dashboard/SpendingPowerBadge';
 import { DailyBriefingCard, type BudgetProposalPresentation } from './dashboard/DailyBriefingCard';
 import { ActionConfirmationSheet } from '../features/ai-agent/ActionConfirmationSheet';
@@ -146,8 +147,15 @@ export default function DashboardContent({
     accounts.length > 0 || txSet.length > 0 ? 'ready' : loading ? 'loading' : 'empty';
   const hasFinancialData = financialDataStatus === 'ready';
 
+  // Saldo de caixa: salário, recorrentes e faturas entram no Monte Carlo no dia
+  // em que acontecem (em vez de diluídos na média diária).
+  const forecastEvents = useMemo(
+    () => (saldoIsCash ? buildForecastEvents(recurringTasks, creditCards) : undefined),
+    [saldoIsCash, recurringTasks, creditCards],
+  );
+
   // Forecast driven by the full transaction set and live balance
-  const forecast = useForecast(txSet, saldo);
+  const forecast = useForecast(txSet, saldo, 30, forecastEvents);
 
   // Budget insights — lifted here so ProactiveBriefing and BudgetWidget share one subscription
   const { budgets, insights: budgetInsights, loading: budgetsLoading } = useBudgets(user?.uid ?? '', txSet);
