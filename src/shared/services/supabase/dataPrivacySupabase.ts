@@ -28,6 +28,7 @@ export const EXPORTABLE_TABLES: ReadonlyArray<{ table: string; order: string }> 
   { table: 'push_tokens', order: 'token' },
   { table: 'ai_decisions', order: 'id' },
   { table: 'account_reconciliations', order: 'id' },
+  { table: 'nfce_tributos', order: 'id' },
 ];
 
 const EXPORT_CHUNK = 1000;
