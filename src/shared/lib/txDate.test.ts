@@ -9,8 +9,8 @@ describe('parseTxDate', () => {
   beforeAll(() => { process.env.TZ = 'America/Sao_Paulo'; });
   afterAll(() => { process.env.TZ = originalTz; });
 
-  it('YYYY-MM-DD vira meia-noite local, não meia-noite UTC', () => {
-    expect(parseTxDate('2026-12-01').getTime()).toBe(new Date(2026, 11, 1).getTime());
+  it('YYYY-MM-DD vira meio-dia local, não meia-noite UTC', () => {
+    expect(parseTxDate('2026-12-01').getTime()).toBe(new Date(2026, 11, 1, 12).getTime());
   });
 
   it('YYYY-MM-DD fica no mesmo dia e mês no fuso local', () => {
