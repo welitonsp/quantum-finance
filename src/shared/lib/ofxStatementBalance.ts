@@ -1,0 +1,91 @@
+// Saldo informado pelo banco no arquivo OFX (<LEDGERBAL>: <BALAMT> + <DTASOF>).
+//
+// O extrato traz só os lançamentos do período; o saldo que existia antes do
+// primeiro lançamento não aparece como linha. Sem esse número o app começa a
+// conta do zero e, se no período saiu mais do que entrou, mostra saldo
+// negativo mesmo com dinheiro na conta. O OFX informa o saldo final: com ele o
+// servidor ajusta o saldo de abertura da conta para bater com o banco.
+import Decimal from 'decimal.js';
+import type { Centavos } from '../types/money';
+
+export interface OFXStatementBalance {
+  /** Saldo da conta em `date`, em centavos (pode ser negativo: cheque especial). */
+  cents: Centavos;
+  /** Data do saldo (YYYY-MM-DD). */
+  date: string;
+}
+
+function tagValue(block: string, tag: string): string | null {
+  const m = block.match(new RegExp(`<${tag}>([^<\\r\\n]+)`, 'i'));
+  return m?.[1]?.trim() || null;
+}
+
+function ofxDate(raw: string | null): string | null {
+  if (!raw) return null;
+  const d = raw.replace(/\[.*$/, '').replace(/\D/g, '');
+  if (d.length < 8) return null;
+  const iso = `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}`;
+  const dt = new Date(`${iso}T12:00:00Z`);
+  return !Number.isNaN(dt.getTime()) && dt.toISOString().slice(0, 10) === iso ? iso : null;
+}
+
+/** OFX usa ponto decimal; alguns bancos brasileiros mandam vírgula. */
+function ofxAmountCents(raw: string | null): Centavos | null {
+  if (!raw) return null;
+  let s = raw.replace(/\s+/g, '');
+  if (s.includes(',') && s.includes('.')) s = s.replace(/\./g, '');
+  s = s.replace(',', '.');
+  if (!/^[+-]?\d+(\.\d+)?$/.test(s)) return null;
+  const cents = new Decimal(s).times(100);
+  if (!cents.isInteger()) return null;
+  const n = cents.toNumber();
+  return Number.isSafeInteger(n) ? (n as Centavos) : null;
+}
+
+/**
+ * Lê o saldo final do extrato. Devolve null quando o arquivo não traz o saldo,
+ * traz valor ou data inválidos, ou tem mais de uma conta (não dá para saber a
+ * qual conta o saldo pertence).
+ */
+export function extractOFXStatementBalance(text: string): OFXStatementBalance | null {
+  const blocks = text.match(/<LEDGERBAL>[\s\S]*?(?:<\/LEDGERBAL>|(?=<AVAILBAL>)|(?=<\/STMTRS>)|$)/gi);
+  if (!blocks || blocks.length !== 1) return null;
+  const block = blocks[0] ?? '';
+  const cents = ofxAmountCents(tagValue(block, 'BALAMT'));
+  const date = ofxDate(tagValue(block, 'DTASOF'));
+  if (cents === null || date === null) return null;
+  return { cents, date };
+}
+
+/** Valor do seletor de conta da importação que cria uma conta corrente nova. */
+export const NEW_IMPORT_ACCOUNT = '__nova_conta__';
+
+/** Contas onde um extrato bancário pode cair (não cartão nem dívida). */
+export function bankAccountsForImport<A extends { type: string }>(accounts: readonly A[]): A[] {
+  return accounts.filter(a => a.type === 'corrente' || a.type === 'poupanca' || a.type === 'investimento');
+}
+
+/**
+ * Conta sugerida para a importação: a única conta bancária, se houver uma só;
+ * sem conta bancária e com saldo no extrato, criar uma nova; senão, nenhuma
+ * (o usuário escolhe).
+ */
+export function defaultImportAccount(
+  accounts: ReadonlyArray<{ id: string; type: string }>,
+  hasStatementBalance: boolean,
+): string {
+  const banks = bankAccountsForImport(accounts);
+  if (banks.length === 1) return banks[0]!.id;
+  if (banks.length === 0 && hasStatementBalance) return NEW_IMPORT_ACCOUNT;
+  return '';
+}
+
+/** Data do primeiro lançamento (YYYY-MM-DD) ou null sem datas válidas. */
+export function earliestDate(txs: ReadonlyArray<{ date?: string | null }>): string | null {
+  let min: string | null = null;
+  for (const t of txs) {
+    const d = (t.date ?? '').slice(0, 10);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(d) && (min === null || d < min)) min = d;
+  }
+  return min;
+}

@@ -115,4 +115,27 @@ describe('NfceImportPanel', () => {
     expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/1 item/));
     expect(onClose).not.toHaveBeenCalled();
   });
+
+  it('mostra os impostos que a nota informa (aproximados, CBS e IBS)', async () => {
+    setup();
+    await pasteAndAnalyze(XML_FIXTURE.replace(
+      '<total><ICMSTot><vNF>49.62</vNF></ICMSTot></total>',
+      '<total><ICMSTot><vNF>49.62</vNF><vTotTrib>9.92</vTotTrib></ICMSTot>'
+        + '<IBSCBSTot><gIBS><vIBS>0.05</vIBS></gIBS><gCBS><vCBS>0.45</vCBS></gCBS></IBSCBSTot></total>',
+    ));
+
+    const box = await screen.findByTestId('nfce-tributos');
+    expect(box).toHaveTextContent(/impostos nesta compra/i);
+    expect(box).toHaveTextContent(/9,92/);
+    expect(box).toHaveTextContent(/20% do total/);
+    expect(box).toHaveTextContent(/CBS\s*R\$\s*0,45/);
+    expect(box).toHaveTextContent(/IBS\s*R\$\s*0,05/);
+  });
+
+  it('avisa quando a nota não informa impostos', async () => {
+    setup();
+    await pasteAndAnalyze(XML_FIXTURE);
+    expect(await screen.findByTestId('nfce-tributos-ausentes')).toBeInTheDocument();
+    expect(screen.queryByTestId('nfce-tributos')).not.toBeInTheDocument();
+  });
 });
