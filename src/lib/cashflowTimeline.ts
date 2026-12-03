@@ -89,43 +89,58 @@ function nextRecurringDate(task: RecurringTask, fromDate: string): string | null
   return null;
 }
 
+const WINDOW_DAYS = 90;
+
+/** Dias entre duas datas YYYY-MM-DD (b − a), por aritmética UTC. */
+function daysBetween(a: string, b: string): number {
+  const [ay, am, ad] = parseDateParts(a);
+  const [by, bm, bd] = parseDateParts(b);
+  return Math.round((Date.UTC(by, bm - 1, bd) - Date.UTC(ay, am - 1, ad)) / 86_400_000);
+}
+
+const normDesc = (d: string | undefined) => (d ?? '').toLowerCase().trim();
+
 /**
- * Computes the average income per day over the last 3 months from `today`.
+ * Médias diárias de receitas e despesas VARIÁVEIS dos últimos 90 dias.
+ *
+ * Fica de fora o que a projeção já lança como evento datado, para não contar
+ * duas vezes: lançamentos gerados por recorrentes (isRecurring ou descrição
+ * igual à de uma recorrente ativa) e parcelas. Transferências e pagamentos de
+ * fatura não são receita nem despesa (a compra no cartão já conta como gasto).
+ * Com menos de 90 dias de histórico, divide pelos dias que existem (mínimo 30).
  */
-function computeAvgDailyIncomeCents(
+function computeAvgDailyFlowsCents(
   transactions: Transaction[],
   today: string,
+  recurringDescriptions: ReadonlySet<string>,
   scenario: IncomeScenario,
-): number {
-  const [ty, tm, td] = parseDateParts(today);
-  // 90 days ago
-  const cutoffMs = Date.UTC(ty, tm - 1, td - 90);
-  const cutoffDt = new Date(cutoffMs);
-  const cutoff = formatDate(
-    cutoffDt.getUTCFullYear(),
-    cutoffDt.getUTCMonth() + 1,
-    cutoffDt.getUTCDate(),
-  );
+): { incomeCents: number; expenseCents: number } {
+  const cutoff = addDays(today, -WINDOW_DAYS);
 
-  let totalIncomeCents = 0;
+  let income = 0;
+  let expense = 0;
+  let earliest: string | null = null;
   for (const tx of transactions) {
-    if (!tx.date || tx.date < cutoff || tx.date > today) continue;
+    if (!tx.date || tx.date <= cutoff || tx.date > today) continue;
     if (tx.isDeleted || tx.deletedAt) continue;
     if (tx.type === 'transferencia') continue;
-    if (tx.type === 'entrada' || tx.type === 'receita') {
-      totalIncomeCents += tx.value_cents ?? 0;
-    }
+    if (earliest === null || tx.date < earliest) earliest = tx.date;
+    if (tx.paidInvoiceMonth !== undefined) continue;
+    if (tx.installmentGroupId) continue;
+    if (tx.isRecurring === true || recurringDescriptions.has(normDesc(tx.description))) continue;
+    const v = Math.abs(tx.value_cents ?? 0);
+    if (tx.type === 'entrada' || tx.type === 'receita') income += v;
+    else if (tx.type === 'saida' || tx.type === 'despesa') expense += v;
   }
+  if (earliest === null) return { incomeCents: 0, expenseCents: 0 };
 
-  const dailyAvg = totalIncomeCents / 90;
-
-  const scenarioMultiplier: Record<IncomeScenario, number> = {
-    pessimistic: 0.75,
-    median:      1.00,
-    optimistic:  1.25,
+  const span = Math.min(WINDOW_DAYS, Math.max(30, daysBetween(earliest, today) + 1));
+  const incomeMultiplier: Record<IncomeScenario, number> = { pessimistic: 0.75, median: 1, optimistic: 1.25 };
+  const expenseMultiplier: Record<IncomeScenario, number> = { pessimistic: 1.15, median: 1, optimistic: 0.9 };
+  return {
+    incomeCents: Math.round((income / span) * incomeMultiplier[scenario]),
+    expenseCents: Math.round((expense / span) * expenseMultiplier[scenario]),
   };
-
-  return Math.round(dailyAvg * scenarioMultiplier[scenario]);
 }
 
 /**
@@ -227,7 +242,11 @@ export function computeCashflowTimeline(params: {
   }
 
   // Compute daily income projection (divided equally per day)
-  const dailyIncomeCents = computeAvgDailyIncomeCents(transactions, today, incomeScenario);
+  const recurringDescriptions = new Set(
+    recurringTasks.filter(t => t.active !== false).map(t => normDesc(t.description)),
+  );
+  const { incomeCents: dailyIncomeCents, expenseCents: dailyExpenseCents } =
+    computeAvgDailyFlowsCents(transactions, today, recurringDescriptions, incomeScenario);
 
   // Build the timeline
   const result: DailyBalance[] = [];
@@ -252,6 +271,15 @@ export function computeCashflowTimeline(params: {
         description: 'Renda projetada',
         amountCents: dailyIncomeCents as Centavos,
         direction:   'in',
+      });
+    }
+
+    if (dailyExpenseCents > 0) {
+      dayEvents.push({
+        type:        'projection',
+        description: 'Gastos do dia a dia (média)',
+        amountCents: dailyExpenseCents as Centavos,
+        direction:   'out',
       });
     }
 
