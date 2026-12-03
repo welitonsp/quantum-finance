@@ -3,7 +3,7 @@ import {
   FileText, Download, TrendingUp, TrendingDown, Minus,
   AlertCircle, ChevronDown, ChevronUp, Info,
 } from 'lucide-react';
-import { useTransactions } from '../../hooks/useTransactions';
+import { useAllTransactions } from '../../hooks/useAllTransactions';
 import { gerarInformeIR, anosDisponiveis, exportarInformeCSV, classeLabel } from '../../lib/irEngine';
 import { formatBRL } from '../../shared/types/money';
 import { formatPercent } from '../../utils/formatters';
@@ -14,7 +14,8 @@ interface Props {
 }
 
 export default function IRPage({ uid }: Props) {
-  const { transactions } = useTransactions(uid);
+  // Histórico inteiro: o preço médio depende de compras de anos anteriores.
+  const { transactions, loading, error, reload } = useAllTransactions(uid);
   const [anoSelecionado, setAnoSelecionado] = useState<number>(() => new Date().getFullYear() - 1);
   const [showGanhos, setShowGanhos] = useState(false);
 
@@ -61,7 +62,7 @@ export default function IRPage({ uid }: Props) {
             ))}
           </select>
 
-          {temDados && (
+          {temDados && !loading && !error && (
             <button
               onClick={handleExport}
               className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 transition-colors"
@@ -86,7 +87,22 @@ export default function IRPage({ uid }: Props) {
         </div>
       </div>
 
-      {!temDados ? (
+      {loading ? (
+        <p role="status" className="p-8 text-center text-sm text-gray-500">
+          Carregando todo o seu histórico de lançamentos…
+        </p>
+      ) : error ? (
+        <div role="alert" className="flex flex-col items-center gap-3 p-8 text-center text-sm text-red-700 bg-red-50 border border-red-200 rounded-xl">
+          <p>Não foi possível carregar o histórico. O informe não foi calculado para não sair incompleto.</p>
+          <button
+            type="button"
+            onClick={reload}
+            className="px-4 py-2 min-h-[44px] bg-red-600 text-white text-sm font-medium rounded-lg hover:bg-red-700 transition-colors"
+          >
+            Tentar de novo
+          </button>
+        </div>
+      ) : !temDados ? (
         <EmptyState ano={anoSelecionado} />
       ) : (
         <>

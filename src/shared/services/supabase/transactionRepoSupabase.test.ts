@@ -37,6 +37,7 @@ import {
   mapTransactionRow,
   toTransactionColumns,
   transactionRepoSupabase as repo,
+  FULL_HISTORY_BLOCK,
   type TransactionRow,
 } from './transactionRepoSupabase';
 
@@ -103,6 +104,25 @@ describe('transactionRepoSupabase', () => {
     expect(txs).toHaveLength(1);
     expect(calls).toContainEqual({ op: 'is', args: ['deleted_at', null] });
     expect(calls).toContainEqual({ op: 'order', args: ['created_at', { ascending: false }] });
+  });
+
+  it('getTransactions lê o histórico inteiro em blocos, sem parar no limite do servidor', async () => {
+    const bloco = (n: number, off: number) =>
+      Array.from({ length: n }, (_, i) => ({ ...baseRow, id: `t${off + i}` }));
+    results = [
+      { data: bloco(FULL_HISTORY_BLOCK, 0), error: null },
+      { data: bloco(FULL_HISTORY_BLOCK, FULL_HISTORY_BLOCK), error: null },
+      { data: bloco(3, 2 * FULL_HISTORY_BLOCK), error: null },
+    ];
+    const txs = await repo.getTransactions('u1');
+    expect(txs).toHaveLength(2 * FULL_HISTORY_BLOCK + 3);
+    const ranges = calls.filter(c => c.op === 'range').map(c => c.args);
+    expect(ranges).toEqual([
+      [0, FULL_HISTORY_BLOCK - 1],
+      [FULL_HISTORY_BLOCK, 2 * FULL_HISTORY_BLOCK - 1],
+      [2 * FULL_HISTORY_BLOCK, 3 * FULL_HISTORY_BLOCK - 1],
+    ]);
+    expect(calls).toContainEqual({ op: 'order', args: ['id', { ascending: false }] });
   });
 
   it('cria transação validada e sem user_id', async () => {
