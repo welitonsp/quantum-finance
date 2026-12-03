@@ -166,3 +166,22 @@ describe('useSpendingPower', () => {
     expect(result.current.zone).toBe('danger');
   });
 });
+
+describe('useSpendingPower — recorrentes anuais', () => {
+  it('anual entra no mês do vencimento e fica fora nos outros meses', () => {
+    const ipva = task({ id: 'ipva', description: 'IPVA', frequency: 'anual', dueMonth: 1, value_cents: 150000 as Centavos });
+    const run = (mes: string) => renderHook(() =>
+      useSpendingPower({ saldo: 5000, recurringTasks: [ipva], cardInvoiceCents: 0 as Centavos, currentYYYYMM: mes }),
+    ).result.current.pendingCommitmentsCents;
+    expect(run('2027-01')).toBe(150000);
+    expect(run('2027-02')).toBe(0);
+  });
+
+  it('anual já lançada no mês não é descontada de novo', () => {
+    const ipva = task({ id: 'ipva', frequency: 'anual', dueMonth: 1, value_cents: 150000 as Centavos, lastExecutedMonth: '2027-01' });
+    const { result } = renderHook(() =>
+      useSpendingPower({ saldo: 5000, recurringTasks: [ipva], cardInvoiceCents: 0 as Centavos, currentYYYYMM: '2027-01' }),
+    );
+    expect(result.current.pendingCommitmentsCents).toBe(0);
+  });
+});
