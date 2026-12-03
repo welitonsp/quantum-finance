@@ -1,18 +1,16 @@
 /**
  * competencia.ts — Fonte canônica do cálculo de competência (YYYY-MM) de uma
- * cobrança/parcela de cartão de crédito.
+ * cobrança/parcela de cartão de crédito, rotulada pelo mês de FECHAMENTO.
  *
- * Regra de negócio única: o dia de fechamento (`closingDay`) é o último dia
- * incluído na fatura corrente. Uma compra feita EXATAMENTE no dia de fechamento
- * permanece na fatura atual; apenas compras com `dia > closingDay` caem na
- * próxima fatura. Para parcelas, soma-se `installmentIndex` meses à competência
- * base.
+ * Regra de mercado: no dia do fechamento a fatura já fechou, então a compra
+ * feita nesse dia vai para a PRÓXIMA fatura ("melhor dia de compra"). Só
+ * `dia < fechamento` fica na fatura que fecha no mês da compra. Fechamento em
+ * 29–31 num mês mais curto acontece no último dia do mês.
  *
- * Esta função substitui as duas implementações divergentes anteriores
- * (`resolveCompetencia` em firestoreCore e `computeCompetencia` em
- * purchaseSimulator), que discordavam no dia exato do fechamento. Como o
- * `installmentRepo` persiste a competência real com a regra `dia > closingDay`,
- * ela é adotada como canônica para todo o sistema.
+ * É a mesma regra de `invoiceCompetenciaForDate` (cardProjection), que rotula
+ * a mesma fatura pelo mês de INÍCIO da janela: as duas diferem sempre em
+ * exatamente 1 mês, inclusive no dia do fechamento. Para parcelas, soma-se
+ * `installmentIndex` meses à competência base.
  *
  * Zero I/O, zero dependências — 100% testável.
  */
@@ -38,7 +36,9 @@ export function computeCompetencia(
   let baseMonth = m; // 1-based
 
   if (closingDay !== undefined && closingDay >= 1 && closingDay <= 31) {
-    if (d > closingDay) {
+    const diasNoMes = new Date(y, m, 0).getDate();
+    const fechamentoEfetivo = Math.min(closingDay, diasNoMes);
+    if (d >= fechamentoEfetivo) {
       baseMonth += 1;
       if (baseMonth > 12) { baseMonth = 1; baseYear += 1; }
     }

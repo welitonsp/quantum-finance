@@ -21,8 +21,17 @@ describe('computeCompetencia — contrato canônico de competência', () => {
       expect(computeCompetencia('2026-03-05', 10, 0)).toBe('2026-03');
     });
 
-    it('compra EXATAMENTE no dia de fechamento fica na fatura corrente (boundary)', () => {
-      expect(computeCompetencia('2026-03-10', 10, 0)).toBe('2026-03');
+    it('compra EXATAMENTE no dia de fechamento já vai para a próxima fatura (boundary)', () => {
+      expect(computeCompetencia('2026-03-10', 10, 0)).toBe('2026-04');
+    });
+
+    it('compra na véspera do fechamento fica na fatura corrente', () => {
+      expect(computeCompetencia('2026-03-09', 10, 0)).toBe('2026-03');
+    });
+
+    it('fechamento 31 em fevereiro fecha no último dia do mês', () => {
+      expect(computeCompetencia('2027-02-27', 31, 0)).toBe('2027-02');
+      expect(computeCompetencia('2027-02-28', 31, 0)).toBe('2027-03');
     });
 
     it('compra DEPOIS do fechamento cai na próxima fatura', () => {

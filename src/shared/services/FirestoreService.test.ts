@@ -1791,8 +1791,8 @@ describe('resolveCompetencia', () => {
     expect(resolveCompetencia('2026-06-15', 20, 0)).toBe('2026-06');
   });
 
-  it('compra NO DIA do fechamento: competência = mês atual (≤ fecha)', () => {
-    expect(resolveCompetencia('2026-06-20', 20, 0)).toBe('2026-06');
+  it('compra NO DIA do fechamento: competência = mês seguinte (a fatura já fechou)', () => {
+    expect(resolveCompetencia('2026-06-20', 20, 0)).toBe('2026-07');
   });
 
   it('compra APÓS fechamento: competência = mês seguinte', () => {

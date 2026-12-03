@@ -69,7 +69,7 @@
 - **`paidInvoiceMonth`** (YYYY-MM) identifica pagamentos de fatura de cartão em transações `saida`; ausência classifica como cobrança normal do cartão em `calcCardMetrics`.
 - **Divisão de parcelas:** proibido `Math.floor(total / n)` — usar padrão modulo-safe: `remainder = total % n; perInstallment = (total - remainder) / n; last = perInstallment + remainder`.
 - **Limite efetivo de cartão:** `cardProjection.ts` é o motor puro canônico. `effectiveAvailableCents = max(0, limite − (fatura atual + parcelas futuras))`. Parcelas canceladas (soft-delete) não comprometem o limite.
-- **Competência canônica:** `src/shared/lib/competencia.ts` (`computeCompetencia`, regra `dia > closingDay`). **Atenção a duas convenções:** `computeCompetencia` rotula pelo mês de **fechamento/cobrança**; `invoiceCompetenciaForDate` (em `cardProjection.ts`) e `paidInvoiceMonth` rotulam pelo mês de **início** da janela — diferem em 1 mês.
+- **Competência canônica:** `src/shared/lib/competencia.ts` (`computeCompetencia`, regra de mercado `dia >= fechamento`: a compra do dia do fechamento já vai para a próxima fatura; fechamento 29–31 limitado ao fim do mês). **Atenção a duas convenções:** `computeCompetencia` rotula pelo mês de **fechamento/cobrança**; `invoiceCompetenciaForDate` (em `cardProjection.ts`) e `paidInvoiceMonth` rotulam pelo mês de **início** da janela — diferem sempre em exatamente 1 mês, inclusive no dia do fechamento.
 - **Modelo A obrigatório:** todo UPDATE de `transactions/{txId}` exige `_lastOpId` + `history/{_lastOpId}` no mesmo `writeBatch`. Validado por `existsAfter` nas Firestore Rules.
 - `importHash` permanece na transação real. **Proibido** em `audit_logs`, `before`/`after` e history.
 - Logs sanitizados obrigatoriamente em `src/` — `console.*` cru bloqueado por `consoleLoggingPolicy.test.ts`.
@@ -305,7 +305,7 @@ Todas sob `/users/{userId}/`:
 | `src/hooks/useDebts.ts` | CRUD de `debts` + `calcMonthlyPaymentCents` (amortização PV/r/n) |
 | `src/lib/insightsEngine.ts` | Motor unificado de insights |
 | `src/lib/cardProjection.ts` | Motor de projeção de faturas e limite efetivo |
-| `src/shared/lib/competencia.ts` | `computeCompetencia` — regra canônica `dia > closingDay` |
+| `src/shared/lib/competencia.ts` | `computeCompetencia` — regra canônica `dia >= fechamento` |
 | `src/features/debts/DebtModule.tsx` | Módulo de dívidas |
 | `src/features/simulation/PurchaseSimulator.tsx` | UI do simulador de compra com veredito |
 | `src/features/calendar/CalendarPage.tsx` | Calendário mensal: recorrentes, faturas, metas |
