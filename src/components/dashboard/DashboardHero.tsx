@@ -58,7 +58,7 @@ export function DashboardHero({
       )}
 
       <div className="relative z-10 flex flex-col xl:flex-row gap-8">
-        <div className="flex items-start gap-6 flex-1">
+        <div className="flex flex-col sm:flex-row items-start gap-6 flex-1 min-w-0">
           {hasScore ? (
             <HealthGauge score={score} color={color} />
           ) : (
@@ -70,10 +70,10 @@ export function DashboardHero({
               <span className="text-[8px] font-bold tracking-[0.12em] uppercase text-quantum-fgMuted">{scoreLoading ? 'Carregando' : 'Sem dados'}</span>
             </div>
           )}
-          <div className="flex-1">
+          <div className="flex-1 min-w-0 w-full">
             <p className="text-quantum-fgMuted font-bold uppercase text-xs tracking-wider mb-1">Saldo em Caixa</p>
             <div className="flex flex-wrap items-baseline gap-3 mb-3">
-              <h1 className="text-4xl md:text-5xl font-black text-quantum-fg tracking-tighter font-mono">
+              <h1 className="text-3xl sm:text-4xl md:text-5xl font-black text-quantum-fg tracking-tighter font-mono break-all">
                 <CountUp end={saldo} duration={2} separator="." decimal="," decimals={2} prefix="R$ " />
               </h1>
               {hasScore && (
