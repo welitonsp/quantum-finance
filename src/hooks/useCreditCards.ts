@@ -6,7 +6,7 @@ import { db } from '../shared/api/firebase/index';
 import { logSanitizedFirebaseError } from '../shared/lib/firebaseErrorHandling';
 import { toCentavos, fromCentavos } from '../shared/schemas/financialSchemas';
 import { transactionRepo } from '../shared/services/transactionRepo';
-import { projectCardInvoices, invoiceCompetenciaForDate } from '../lib/cardProjection';
+import { projectCardInvoices, invoiceCompetenciaForDate, invoiceCompetenciaToPay } from '../lib/cardProjection';
 
 import type { CreditCard, CreditCardWithMetrics, CardMetrics, Transaction } from '../shared/types/transaction';
 import type { MoneyInput, Centavos } from '../shared/types/money';
@@ -73,9 +73,12 @@ function calcCardMetrics(card: CreditCard, transactions: Transaction[]): CardMet
     limitCents,
     transactions,
     referenceDateISO: localYMD(hoje),
+    dueDay:           card.dueDay,
   });
   const committedFutureCents = projection.committedFutureCents;
-  const openTotalCents = (faturaCents + committedFutureCents) as Centavos;
+  // A fatura fechada que ainda vai vencer também ocupa o limite.
+  const closedInvoiceCents = projection.closedInvoiceCents;
+  const openTotalCents = (closedInvoiceCents + faturaCents + committedFutureCents) as Centavos;
   const effectiveAvailableCents = Math.max(0, limitCents - openTotalCents) as Centavos;
 
   return {
@@ -92,13 +95,15 @@ function calcCardMetrics(card: CreditCard, transactions: Transaction[]): CardMet
     committedFutureCents,
     openTotalCents,
     effectiveAvailableCents,
+    closedInvoiceCents,
+    closedDueDateISO: closedInvoiceCents > 0 ? projection.closedDueDateISO : null,
     futureInvoices: projection.futureInvoices.map(f => ({ competencia: f.competencia, netCents: f.netCents })),
   };
 }
 
 interface UseCreditCardsReturn {
   cards: CreditCardWithMetrics[];
-  /** Soma das faturas líquidas (cobranças − pagamentos) de todos os cartões em centavos inteiros. */
+  /** Soma das faturas a pagar (fechada ainda não vencida + aberta), líquidas, de todos os cartões, em centavos. */
   totalFaturaCents: import('../shared/types/money').Centavos;
   loading: boolean;
   addCard: (data: CreditCardWriteInput) => Promise<string>;
@@ -204,10 +209,18 @@ export function useCreditCards(uid: string, transactions: Transaction[] = []): U
     const card = cards.find(c => c.id === cardId);
     const cardName = card?.name ?? 'Cartão';
 
-    // Calcula o YYYY-MM do período de faturamento atual para este cartão.
+    // Quem paga entre o fechamento e o vencimento está quitando a fatura
+    // FECHADA; fora dessa janela, a aberta.
     const hoje = new Date();
     const closingDay = card?.closingDay ?? 1;
-    const invoiceMonth = invoiceCompetenciaForDate(localYMD(hoje), closingDay);
+    const invoiceMonth = invoiceCompetenciaToPay({
+      cardId,
+      closingDay,
+      limitCents: (card?.limit ?? 0) as Centavos,
+      transactions,
+      referenceDateISO: localYMD(hoje),
+      ...(card?.dueDay !== undefined ? { dueDay: card.dueDay } : {}),
+    });
 
     await transactionRepo.createManualTransactionWithHistory(uid, {
       description:      `Pagamento fatura ${cardName}`,
@@ -221,11 +234,12 @@ export function useCreditCards(uid: string, transactions: Transaction[] = []): U
       paidInvoiceMonth: invoiceMonth,
       isRecurring:      false,
     });
-  }, [uid, cards]);
+  }, [uid, cards, transactions]);
 
   const totalFaturaCents = useMemo(
     () => cardsWithMetrics.reduce(
-      (sum, c) => (sum + c.metrics.faturaCents) as import('../shared/types/money').Centavos,
+      // fatura fechada a pagar + fatura aberta: tudo o que ainda vai sair da conta
+      (sum, c) => (sum + (c.metrics.closedInvoiceCents ?? 0) + c.metrics.faturaCents) as import('../shared/types/money').Centavos,
       0 as import('../shared/types/money').Centavos,
     ),
     [cardsWithMetrics],
