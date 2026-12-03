@@ -52,4 +52,9 @@ describe('botões flutuantes no celular', () => {
     }
     expect(offenders).toEqual([]);
   });
+
+  it('o botão da IA some com o menu lateral aberto (o menu fica sob ele)', () => {
+    const app = readFileSync(resolve(SRC, 'App.tsx'), 'utf8');
+    expect(app).toMatch(/\{!isMobileMenuOpen && \(\s*<button[^>]*?\s+onClick=\{\(\) => setIsAIChatOpen\(true\)\}/s);
+  });
 });

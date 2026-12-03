@@ -596,7 +596,7 @@ export default function DashboardContent({
       )}
 
       {/* ── FAB MOBILE ──────────────────────────────────────────
-          Acima da barra inferior (z-40) e do botão da IA (bottom-20), e abaixo
+          Acima da barra inferior (z-40) e do botão da IA (5rem + área segura), e abaixo
           do menu lateral aberto: antes cobria o item "Mais" da barra. */}
       <button
         onClick={() => setIsFormOpen(true)}
