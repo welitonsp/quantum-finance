@@ -227,16 +227,32 @@ async function updateWithOrigin(
   return { error };
 }
 
+/** Linhas por bloco ao ler o histórico completo (= max-rows padrão do Supabase). */
+export const FULL_HISTORY_BLOCK = 1000;
+
 export const transactionRepoSupabase = {
+  /**
+   * Histórico COMPLETO das transações ativas (IR, relatórios). O PostgREST
+   * corta cada resposta no limite de linhas do projeto (1000 no Supabase), então
+   * lê em blocos com ordem estável (id desempata) até um bloco vir incompleto.
+   */
   async getTransactions(uid: string): Promise<Transaction[]> {
     if (!uid) return [];
-    const { data, error } = await getSupabase()
-      .from('transactions')
-      .select(TRANSACTION_COLUMNS)
-      .is('deleted_at', null)
-      .order('created_at', { ascending: false });
-    if (error) fail('firestore_query', error, 'Não foi possível carregar as transações.');
-    return ((data ?? []) as unknown as TransactionRow[]).map(mapTransactionRow);
+    const rows: TransactionRow[] = [];
+    for (let from = 0; ; from += FULL_HISTORY_BLOCK) {
+      const { data, error } = await getSupabase()
+        .from('transactions')
+        .select(TRANSACTION_COLUMNS)
+        .is('deleted_at', null)
+        .order('created_at', { ascending: false })
+        .order('id', { ascending: false })
+        .range(from, from + FULL_HISTORY_BLOCK - 1);
+      if (error) fail('firestore_query', error, 'Não foi possível carregar as transações.');
+      const chunk = (data ?? []) as unknown as TransactionRow[];
+      rows.push(...chunk);
+      if (chunk.length < FULL_HISTORY_BLOCK) break;
+    }
+    return rows.map(mapTransactionRow);
   },
 
   /**
