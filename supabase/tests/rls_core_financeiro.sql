@@ -131,16 +131,33 @@ begin
   t2 := public.create_transfer('10000000-0000-0000-0000-00000000000a', '10000000-0000-0000-0000-0000000000a2',
                                99999, '2026-11-11', 'Reserva', 'idem-transfer-0001');
   if t1 <> t2 then raise exception 'FALHA: replay criou outra transferência'; end if;
-  if (select balance_cents from public.accounts where id = '10000000-0000-0000-0000-00000000000a') <> 150000 - 99999
-     or (select balance_cents from public.accounts where id = '10000000-0000-0000-0000-0000000000a2') <> 99999 then
-    raise exception 'FALHA: saldos não moveram exatamente uma vez';
+  -- transferência é lançamento datado: o saldo de abertura não muda
+  if (select balance_cents from public.accounts where id = '10000000-0000-0000-0000-00000000000a') <> 150000
+     or (select balance_cents from public.accounts where id = '10000000-0000-0000-0000-0000000000a2') <> 0 then
+    raise exception 'FALHA: transferência mexeu no saldo de abertura';
   end if;
-  if (select count(*) from public.account_history where action = 'TRANSFER') <> 2 then
-    raise exception 'FALHA: histórico das contas não registrou a transferência';
+  if (select count(*) from public.transactions where idempotency_key = 'idem-transfer-0001') <> 1 then
+    raise exception 'FALHA: transferência gravada mais de uma vez';
   end if;
+  -- o dono corrige valor e data, mas não troca as contas nem o tipo
+  update public.transactions set value_cents = 99998, date = '2026-11-12' where id = t1;
+  if not found then raise exception 'FALHA: dono não corrigiu a transferência'; end if;
   begin
-    update public.transactions set value_cents = 1 where id = t1;
-    if found then raise exception 'FALHA: cliente alterou transferência'; end if;
+    update public.transactions set to_account_id = '10000000-0000-0000-0000-00000000000a',
+                                   from_account_id = '10000000-0000-0000-0000-0000000000a2' where id = t1;
+    raise exception 'FALHA: cliente trocou as contas da transferência';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    update public.transactions set type = 'saida' where id = t1;
+    raise exception 'FALHA: cliente trocou o tipo da transferência';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    update public.transactions set type = 'transferencia'
+     where user_id = '00000000-0000-0000-0000-00000000000a' and type = 'saida';
+    if found then raise exception 'FALHA: cliente transformou lançamento em transferência'; end if;
+  exception when insufficient_privilege then null;
   end;
 end $$;
 insert into public.transactions (description, value_cents, type, category, date, paid_invoice_month)
