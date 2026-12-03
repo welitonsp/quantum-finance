@@ -21,6 +21,7 @@ import {
   parseNfceXml,
   type NfceItem,
   type NfceParseResult,
+  type NfceTributos,
 } from './nfceParser';
 
 /** Converte valor em formato BRL ("1.234,56", "R$ 42,90") em centavos, fail-closed. */
@@ -38,6 +39,15 @@ export function brlToCents(raw: string, field: string): Centavos {
     throw new NfceParseError('valor_monetario_invalido', `Valor BRL não-integral em ${field}.`);
   }
   return cents.toNumber() as Centavos;
+}
+
+/** Como brlToCents, mas fail-soft: malformado → null. */
+function optionalBrlToCents(raw: string): Centavos | null {
+  try {
+    return brlToCents(raw, 'tributo');
+  } catch {
+    return null;
+  }
 }
 
 function textContent(el: Element | null | undefined): string {
@@ -98,13 +108,19 @@ export function parseNfceHtml(html: string): NfceParseResult {
   }
 
   // Total da nota: "Valor total R$" preferido; "Valor a pagar R$" como fallback.
+  // Tributos (informativos, fail-soft): "Tributos Totais Incidentes (Lei
+  // Federal 12.741/2012)" e, quando a UF já exibe, linhas de IBS e CBS.
   let totalNotaCents: Centavos | null = null;
   let valorAPagar: Centavos | null = null;
+  const tributos: NfceTributos = { aproximadoCents: null, ibsCents: null, cbsCents: null };
   for (const linha of Array.from(doc.querySelectorAll('#totalNota #linhaTotal, #linhaTotal'))) {
     const label = textContent(linha.querySelector('label')).toLowerCase();
     const num = linha.querySelector('.totalNumb');
     if (!num) continue;
-    if (label.includes('valor total')) totalNotaCents = brlToCents(textContent(num), 'valor total');
+    if (label.includes('tributo')) tributos.aproximadoCents ??= optionalBrlToCents(textContent(num));
+    else if (/\bibs\b/.test(label)) tributos.ibsCents ??= optionalBrlToCents(textContent(num));
+    else if (/\bcbs\b/.test(label)) tributos.cbsCents ??= optionalBrlToCents(textContent(num));
+    else if (label.includes('valor total')) totalNotaCents = brlToCents(textContent(num), 'valor total');
     else if (label.includes('valor a pagar')) valorAPagar = brlToCents(textContent(num), 'valor a pagar');
   }
   const total = totalNotaCents ?? valorAPagar;
@@ -133,6 +149,7 @@ export function parseNfceHtml(html: string): NfceParseResult {
     itens,
     totalNotaCents: total,
     somaItensCents,
+    tributos,
   };
 }
 

@@ -213,3 +213,62 @@ describe('parseNfceXml', () => {
     expect(JSON.stringify(result)).not.toContain('COMPRADOR');
   });
 });
+
+describe('parseNfceXml — tributos da nota', () => {
+  const ITEM_COM_IBSCBS = `
+    <det nItem="1">
+      <prod>
+        <cProd>001</cProd>
+        <cEAN>SEM GTIN</cEAN>
+        <xProd>ARROZ</xProd>
+        <uCom>UN</uCom>
+        <qCom>1.0000</qCom>
+        <vUnCom>100.00</vUnCom>
+        <vProd>100.00</vProd>
+      </prod>
+      <imposto>
+        <vTotTrib>99.99</vTotTrib>
+        <IBSCBS><gIBSCBS><gIBS><vIBS>77.77</vIBS></gIBS><gCBS><vCBS>88.88</vCBS></gCBS></gIBSCBS></IBSCBS>
+      </imposto>
+    </det>`;
+
+  function withTotal(total: string): string {
+    return buildXml({ itens: ITEM_COM_IBSCBS, vNF: '100.00' }).replace(
+      /<total>[\s\S]*<\/total>/,
+      `<total>${total}</total>`,
+    );
+  }
+
+  it('extrai tributos aproximados, IBS e CBS dos totais (não dos itens)', () => {
+    const xml = withTotal(`
+      <ICMSTot><vNF>100.00</vNF><vTotTrib>31.45</vTotTrib></ICMSTot>
+      <IBSCBSTot>
+        <vBCIBSCBS>100.00</vBCIBSCBS>
+        <gIBS>
+          <gIBSUF><vIBSUF>0.05</vIBSUF></gIBSUF>
+          <gIBSMun><vIBSMun>0.05</vIBSMun></gIBSMun>
+          <vIBS>0.10</vIBS>
+        </gIBS>
+        <gCBS><vCBS>0.90</vCBS></gCBS>
+      </IBSCBSTot>`);
+    expect(parseNfceXml(xml).tributos).toEqual({
+      aproximadoCents: 3145,
+      ibsCents: 10,
+      cbsCents: 90,
+    });
+  });
+
+  it('nota sem tributos informados → todos null', () => {
+    const xml = withTotal('<ICMSTot><vNF>100.00</vNF></ICMSTot>');
+    expect(parseNfceXml(xml).tributos).toEqual({ aproximadoCents: null, ibsCents: null, cbsCents: null });
+  });
+
+  it('tributo malformado vira null sem derrubar a leitura (fail-soft)', () => {
+    const xml = withTotal(`
+      <ICMSTot><vNF>100.00</vNF><vTotTrib>abc</vTotTrib></ICMSTot>
+      <IBSCBSTot><gIBS><vIBS>1.234</vIBS></gIBS><gCBS><vCBS>0.90</vCBS></gCBS></IBSCBSTot>`);
+    const result = parseNfceXml(xml);
+    expect(result.itens).toHaveLength(1);
+    expect(result.tributos).toEqual({ aproximadoCents: null, ibsCents: null, cbsCents: 90 });
+  });
+});
