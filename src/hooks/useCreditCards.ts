@@ -6,40 +6,32 @@ import { db } from '../shared/api/firebase/index';
 import { logSanitizedFirebaseError } from '../shared/lib/firebaseErrorHandling';
 import { toCentavos, fromCentavos } from '../shared/schemas/financialSchemas';
 import { transactionRepo } from '../shared/services/transactionRepo';
-import { projectCardInvoices } from '../lib/cardProjection';
+import { projectCardInvoices, invoiceCompetenciaForDate } from '../lib/cardProjection';
+
 import type { CreditCard, CreditCardWithMetrics, CardMetrics, Transaction } from '../shared/types/transaction';
 import type { MoneyInput, Centavos } from '../shared/types/money';
 import { getTransactionAbsCentavos, isExpense } from '../utils/transactionUtils';
 import { DATA_BACKEND } from '../shared/config/backend';
 import { useCreditCardStoreSupabase } from './supabase/useCreditCardsSupabase';
 
+const localYMD = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
 function calcCardMetrics(card: CreditCard, transactions: Transaction[]): CardMetrics {
   const hoje     = new Date();
   const diaHoje  = hoje.getDate();
 
-  let inicioFatura: Date, fimFatura: Date;
-  if (diaHoje < card.closingDay) {
-    inicioFatura = new Date(hoje.getFullYear(), hoje.getMonth() - 1, card.closingDay);
-    fimFatura    = new Date(hoje.getFullYear(), hoje.getMonth(), card.closingDay - 1);
-  } else {
-    inicioFatura = new Date(hoje.getFullYear(), hoje.getMonth(), card.closingDay);
-    fimFatura    = new Date(hoje.getFullYear(), hoje.getMonth() + 1, card.closingDay - 1);
-  }
-
-  const toYMD = (d: Date) =>
-    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  const inicioStr = toYMD(inicioFatura);
-  const fimStr    = toYMD(fimFatura);
-
-  // YYYY-MM do início do período de faturamento atual — usado para identificar pagamentos deste período.
-  const currentInvoiceMonth = `${inicioFatura.getFullYear()}-${String(inicioFatura.getMonth() + 1).padStart(2, '0')}`;
+  // Mesma regra do motor canônico (cardProjection): a fatura atual é a
+  // competência de hoje, e cada compra cai na competência da sua data.
+  // Rótulo YYYY-MM do início do período — também identifica os pagamentos.
+  const currentInvoiceMonth = invoiceCompetenciaForDate(localYMD(hoje), card.closingDay);
 
   const billingTxs = transactions.filter(tx => {
     if (tx.cardId !== card.id) return false;
     if (!isExpense(tx.type)) return false;
     if (tx.paidInvoiceMonth !== undefined) return false; // pagamentos não são cobranças
     const txDate = String(tx.date || tx.createdAt).slice(0, 10);
-    return txDate >= inicioStr && txDate <= fimStr;
+    return invoiceCompetenciaForDate(txDate, card.closingDay) === currentInvoiceMonth;
   });
 
   const chargesCents = billingTxs.reduce(
@@ -80,7 +72,7 @@ function calcCardMetrics(card: CreditCard, transactions: Transaction[]): CardMet
     closingDay:       card.closingDay,
     limitCents,
     transactions,
-    referenceDateISO: toYMD(hoje),
+    referenceDateISO: localYMD(hoje),
   });
   const committedFutureCents = projection.committedFutureCents;
   const openTotalCents = (faturaCents + committedFutureCents) as Centavos;
@@ -214,15 +206,8 @@ export function useCreditCards(uid: string, transactions: Transaction[] = []): U
 
     // Calcula o YYYY-MM do período de faturamento atual para este cartão.
     const hoje = new Date();
-    const diaHoje = hoje.getDate();
     const closingDay = card?.closingDay ?? 1;
-    let invYear = hoje.getFullYear();
-    let invMonth = hoje.getMonth() + 1;
-    if (diaHoje < closingDay) {
-      invMonth -= 1;
-      if (invMonth < 1) { invMonth = 12; invYear -= 1; }
-    }
-    const invoiceMonth = `${invYear}-${String(invMonth).padStart(2, '0')}`;
+    const invoiceMonth = invoiceCompetenciaForDate(localYMD(hoje), closingDay);
 
     await transactionRepo.createManualTransactionWithHistory(uid, {
       description:      `Pagamento fatura ${cardName}`,

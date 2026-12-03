@@ -2,6 +2,7 @@
 import { defineConfig, loadEnv, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
+import path from 'node:path';
 function normalizePath(id: string): string {
   return id.replace(/\\/g, '/');
 }
@@ -37,9 +38,39 @@ function supabaseKeyGuard(): Plugin {
   };
 }
 
+
+/**
+ * Build Supabase (VITE_AUTH_PROVIDER=supabase): o Firebase nunca é inicializado
+ * (FIREBASE_ENABLED=false), mas os imports estáticos de `firebase/*` ainda
+ * colocavam ~244 KB (76 KB gzip) de SDK no carregamento inicial de todo celular.
+ * Neste build cada `firebase/*` vira src/shared/api/firebase/firebaseDesligado.ts:
+ * qualquer nome importado existe, mas FALHA ALTO se for chamado (nenhum caminho
+ * Firebase deve rodar nesse build). Dev, testes e E2E (Firebase/emulador) não mudam.
+ */
+const FIREBASE_STUB = normalizePath(path.resolve(process.cwd(), 'src/shared/api/firebase/firebaseDesligado.ts'));
+
+function firebaseOffInSupabaseBuild(): Plugin {
+  let enabled = false;
+  return {
+    name: 'firebase-off-in-supabase-build',
+    apply: 'build',
+    enforce: 'pre',
+    config(_config, { mode }) {
+      const env = loadEnv(mode, process.cwd(), 'VITE_');
+      enabled = env.VITE_AUTH_PROVIDER === 'supabase' && mode !== 'test';
+    },
+    resolveId(source) {
+      if (!enabled || !/^firebase\//.test(source)) return null;
+      // Nomes importados que o módulo não declara viram propriedades de __firebaseDesligado.
+      return { id: FIREBASE_STUB, syntheticNamedExports: '__firebaseDesligado' };
+    },
+  };
+}
+
 export default defineConfig({
   plugins: [
     supabaseKeyGuard(),
+    firebaseOffInSupabaseBuild(),
     react(),
     VitePWA({
       // injectManifest: SW customizado em src/sw.ts — necessário para FCM
@@ -160,6 +191,17 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
     globals: true,
+    // Valores falsos para o SDK Firebase legado inicializar nos testes (o CI já
+    // os define em ci.yml). Sem eles, `npm test` local quebrava 10 suítes —
+    // inclusive testes do Supabase que importam o Firebase de forma indireta.
+    env: {
+      VITE_FIREBASE_API_KEY: 'test-api-key',
+      VITE_FIREBASE_AUTH_DOMAIN: 'test.firebaseapp.com',
+      VITE_FIREBASE_PROJECT_ID: 'demo-test',
+      VITE_FIREBASE_STORAGE_BUCKET: 'demo-test.appspot.com',
+      VITE_FIREBASE_MESSAGING_SENDER_ID: '123456789',
+      VITE_FIREBASE_APP_ID: '1:123456789:web:test',
+    },
     css: false,
 
     include: [

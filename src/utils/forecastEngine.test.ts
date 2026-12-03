@@ -52,6 +52,20 @@ describe('calculateForecast - determinismo e imutabilidade', () => {
   });
 });
 
+describe('calculateForecast - transferências e faturas', () => {
+  it('transferência entre contas e pagamento de fatura não mudam a projeção', () => {
+    const base = [1, 2, 3, 4, 5].map(i => tx('saida', 2000, `2026-04-${String(i).padStart(2, '0')}`));
+    const extra: Transaction[] = [
+      { ...tx('saida', 300000, '2026-04-06', 'transf'), type: 'transferencia' },
+      { ...tx('saida', 50000, '2026-04-07', 'fatura'), paidInvoiceMonth: '2026-03' },
+    ];
+    const semExtras = calculateForecast(base, 1000, 30, FIXED_DATE);
+    const comExtras = calculateForecast([...base, ...extra], 1000, 30, FIXED_DATE);
+    expect(comExtras.finalBalance).toBe(semExtras.finalBalance);
+    expect(comExtras.health).toBe(semExtras.health);
+  });
+});
+
 describe('calculateForecast - health assessment', () => {
   it('health = warning quando saldo cai mas permanece positivo', () => {
     // 5 despesas recentes → run rate negativo, mas saldo 1000 aguenta

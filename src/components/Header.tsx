@@ -9,6 +9,7 @@ import { usePrivacy } from '../contexts/PrivacyContext';
 import type { Transaction } from '../shared/types/transaction';
 import { getTransactionAbsCentavos, isIncome, isExpense, isInvoicePayment } from '../utils/transactionUtils';
 import { fromCentavos } from '../shared/types/money';
+import { parseTxDate } from '../shared/lib/txDate';
 
 const PAGE_TITLES: Record<string, string> = {
   dashboard:          'Hoje',
@@ -53,7 +54,7 @@ function BurnRateHUD({ transactions, currentMonth, currentYear }: BurnRateProps)
     const despesasMes = transactions
       .filter(tx => {
         if (!isExpense(tx.type) || isInvoicePayment(tx)) return false;
-        const d = new Date((tx.date ?? tx.createdAt) as string);
+        const d = parseTxDate((tx.date ?? tx.createdAt) as string);
         return d.getMonth() + 1 === currentMonth && d.getFullYear() === currentYear;
       })
       .reduce((acc, tx) => acc + getTransactionAbsCentavos(tx), 0);
@@ -134,7 +135,7 @@ function SurvivalKPIs({ transactions, currentMonth, currentYear }: SurvivalKPIsP
     const despesasMes = transactions
       .filter(tx => {
         if (!isExpense(tx.type) || isInvoicePayment(tx)) return false;
-        const d = new Date((tx.date ?? tx.createdAt) as string);
+        const d = parseTxDate((tx.date ?? tx.createdAt) as string);
         return d.getMonth() + 1 === currentMonth && d.getFullYear() === currentYear;
       })
       .reduce((acc, tx) => acc + getTransactionAbsCentavos(tx), 0);
@@ -264,7 +265,7 @@ export default function Header({
   const pageTitle = PAGE_TITLES[currentPage] ?? 'Quantum Finance';
 
   return (
-    <header className="h-20 border-b border-quantum-border bg-quantum-bg/80 backdrop-blur-xl flex items-center justify-between px-4 lg:px-8 flex-shrink-0 transition-all z-40 relative shadow-[0_1px_0_rgba(0,230,138,0.04)]">
+    <header className="h-20 box-content pt-[env(safe-area-inset-top)] border-b border-quantum-border bg-quantum-bg/80 backdrop-blur-xl flex items-center justify-between px-4 lg:px-8 flex-shrink-0 transition-all z-40 relative shadow-[0_1px_0_rgba(0,230,138,0.04)]">
       {/* Esquerda */}
       <div className="flex items-center gap-4">
         <button
