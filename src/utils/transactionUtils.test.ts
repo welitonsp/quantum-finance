@@ -12,6 +12,7 @@ import {
   isReconciledTransaction,
   isTransfer,
   isInvoicePayment,
+  isInvestmentMovement,
   isConsumptionExpense,
 } from './transactionUtils';
 
@@ -314,5 +315,27 @@ describe('calculateRunningBalances — transferencia neutra', () => {
     expect(balances['income']).toBe(10000);
     expect(balances['transfer']).toBe(10000);
     expect(balances['expense']).toBe(8000);
+  });
+});
+
+describe('isInvestmentMovement', () => {
+  const t = (type: string, description: string, category = 'Diversos') =>
+    ({ type, description, category }) as unknown as Transaction;
+
+  it('reconhece aplicação e resgate dos extratos', () => {
+    expect(isInvestmentMovement(t('saida', 'APLIC AUT MAIS'))).toBe(true);
+    expect(isInvestmentMovement(t('entrada', 'RES APLIC AUT MAIS'))).toBe(true);
+    expect(isInvestmentMovement(t('entrada', 'Resgate RDB'))).toBe(true);
+    expect(isInvestmentMovement(t('saida', 'Aplicação CDB Liquidez'))).toBe(true);
+  });
+
+  it('saída na categoria Investimento é aporte', () => {
+    expect(isInvestmentMovement(t('saida', 'Tesouro Selic', 'Investimento'))).toBe(true);
+  });
+
+  it('rendimento, aplicativo e entrada comum de Investimento não são movimentação', () => {
+    expect(isInvestmentMovement(t('entrada', 'REND PAGO APLIC AUT MAIS'))).toBe(false);
+    expect(isInvestmentMovement(t('saida', 'UBER APLICATIVO'))).toBe(false);
+    expect(isInvestmentMovement(t('entrada', 'Dividendos ITSA4', 'Investimento'))).toBe(false);
   });
 });
