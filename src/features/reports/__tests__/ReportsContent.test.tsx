@@ -39,3 +39,29 @@ describe('ReportsContent — filtro temporal do Pareto', () => {
     expect(screen.getAllByText(/Mercado/).length).toBeGreaterThan(0);
   });
 });
+
+function localKey(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+describe('ReportsContent — parcelas futuras fora do período', () => {
+  it('não conta lançamentos com data depois de hoje, mas conta os de hoje', () => {
+    const hoje = new Date();
+    const emDuasSemanas = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() + 14);
+    const deHoje  = expense({ id: 'tx-hoje', category: 'Mercado', date: localKey(hoje), value_cents: cents(80000) });
+    const lazer   = expense({ id: 'tx-lazer', category: 'Lazer', date: localKey(hoje), value_cents: cents(20000) });
+    const parcela = expense({
+      id: 'tx-parcela',
+      category: 'Eletrônicos',
+      date: localKey(emDuasSemanas),
+      value_cents: cents(900000),
+      installmentIndex: 3,
+      installmentCount: 10,
+    });
+
+    render(<ReportsContent transactions={[deHoje, lazer, parcela]} />);
+
+    expect(screen.queryByText(/Eletrônicos/)).toBeNull();
+    expect(screen.getAllByText(/Mercado/).length).toBeGreaterThan(0);
+  });
+});
