@@ -85,6 +85,27 @@ export function filterByMonth(transactions: Transaction[], year: number, month: 
   });
 }
 
+/**
+ * Períodos comparáveis para a tendência. No mês corrente, compara o mês até
+ * hoje com o mês anterior até o mesmo dia: comparar 2 dias de dezembro com
+ * novembro inteiro gerava "Receita 100% menor que o mês anterior" todo início
+ * de mês. Lançamentos agendados para depois de hoje também ficam de fora.
+ */
+export function comparablePeriods(
+  transactions: Transaction[],
+  year: number,
+  month: number,
+  today: { y: number; m: number; d: number } = { y: new Date().getFullYear(), m: new Date().getMonth() + 1, d: new Date().getDate() },
+): { current: Transaction[]; previous: Transaction[] } {
+  const prevMonth = month === 1 ? 12 : month - 1;
+  const prevYear  = month === 1 ? year - 1 : year;
+  const current  = filterByMonth(transactions, year, month);
+  const previous = filterByMonth(transactions, prevYear, prevMonth);
+  if (year !== today.y || month !== today.m) return { current, previous };
+  const upToToday = (tx: Transaction) => { const d = txDate(tx); return d !== null && d.getDate() <= today.d; };
+  return { current: current.filter(upToToday), previous: previous.filter(upToToday) };
+}
+
 export function computeTopExpenses(transactions: Transaction[], topN = 5): CategorySpend[] {
   const expenses = transactions.filter(isConsumptionExpenseTx);
   const totals = new Map<string, { cents: Decimal; count: number }>();
@@ -247,14 +268,11 @@ export function useInsightsEngine(
   month: number,
 ): InsightsResult {
   return useMemo(() => {
-    const prevMonth = month === 1 ? 12 : month - 1;
-    const prevYear  = month === 1 ? year - 1 : year;
-
-    const current  = filterByMonth(allTransactions, year, month);
-    const previous = filterByMonth(allTransactions, prevYear, prevMonth);
+    const current = filterByMonth(allTransactions, year, month);
+    const periods = comparablePeriods(allTransactions, year, month);
 
     const topExpenses = computeTopExpenses(current);
-    const trend       = computeTrend(current, previous);
+    const trend       = computeTrend(periods.current, periods.previous);
     const anomalies   = detectAnomalies(current);
     const suggestions = buildSuggestions(topExpenses, trend, anomalies);
 
