@@ -6,6 +6,7 @@ import type { Centavos } from '../../shared/types/money';
 import type { ShoppingList } from '../../shared/types/shopping';
 import { useShoppingLists } from './hooks/useShoppingLists';
 import { usePriceObservations } from './hooks/usePriceObservations';
+import { useNfceTributos, type ResumoMensalTributos } from './hooks/useNfceTributos';
 import ShoppingListForm from './components/ShoppingListForm';
 import ShoppingListView from './components/ShoppingListView';
 import PriceHistoryPanel from './components/PriceHistoryPanel';
@@ -33,6 +34,7 @@ const STATUS_ICON: Record<ShoppingList['status'], React.ReactNode> = {
 export default function ShoppingPage({ uid }: Props) {
   const { lists, loading, createList, deleteList, addItem, checkItem, removeItem, finishList } = useShoppingLists(uid);
   const { observations, forProduct, addObservation } = usePriceObservations(uid);
+  const { resumoMensal, salvar: salvarTributos } = useNfceTributos(uid);
   const [showForm, setShowForm] = useState(false);
   const [showNfceImport, setShowNfceImport] = useState(false);
   const [selectedListId, setSelectedListId] = useState<string | null>(null);
@@ -152,6 +154,8 @@ export default function ShoppingPage({ uid }: Props) {
         </div>
       )}
 
+      <ImpostosDasComprasCard resumo={resumoMensal} />
+
       {/* Radar de Compras — sinal acionável (economia + altas) sobre notas reais */}
       <ShoppingRadarCard
         observations={observations}
@@ -269,6 +273,7 @@ export default function ShoppingPage({ uid }: Props) {
         <NfceImportPanel
           onClose={() => setShowNfceImport(false)}
           onRecordObservation={addObservation}
+          onRecordTributos={salvarTributos}
         />
       )}
       {priceHistoryProduct && (
@@ -279,5 +284,43 @@ export default function ShoppingPage({ uid }: Props) {
         />
       )}
     </div>
+  );
+}
+
+const NOMES_MES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+
+function rotuloMes(mes: string): string {
+  const [ano, m] = mes.split('-');
+  return `${NOMES_MES[Number(m) - 1] ?? m}/${ano}`;
+}
+
+/** Impostos pagos nas compras, por mês, somando o que as NFC-e informam. */
+function ImpostosDasComprasCard({ resumo }: { resumo: ResumoMensalTributos[] }) {
+  if (resumo.length === 0) return null;
+  return (
+    <section className="bg-quantum-card border border-quantum-border rounded-xl p-4 space-y-3" data-testid="impostos-das-compras">
+      <div>
+        <h2 className="text-sm font-semibold text-quantum-fg">Impostos nas suas compras</h2>
+        <p className="text-xs text-quantum-muted">Soma dos valores informados nas notas fiscais importadas.</p>
+      </div>
+      <ul className="divide-y divide-quantum-border">
+        {resumo.slice(0, 6).map((r) => (
+          <li key={r.mes} className="py-2 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-sm">
+            <span className="text-quantum-fg font-medium w-20">{rotuloMes(r.mes)}</span>
+            <span className="text-xs text-quantum-muted">
+              {r.notas} {r.notas === 1 ? 'nota' : 'notas'} · {formatBRL(r.comprasCents)} em compras
+            </span>
+            <span className="text-xs text-quantum-muted ml-auto">
+              Tributos <span className="font-mono text-quantum-fg">{formatBRL(r.aproximadoCents)}</span>
+              {r.percentualAproximado !== null && <> ({r.percentualAproximado}%)</>}
+              {(r.cbsCents > 0 || r.ibsCents > 0) && (
+                <> · CBS <span className="font-mono text-quantum-fg">{formatBRL(r.cbsCents)}</span>
+                {' '}· IBS <span className="font-mono text-quantum-fg">{formatBRL(r.ibsCents)}</span></>
+              )}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
