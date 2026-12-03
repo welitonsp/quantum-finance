@@ -79,6 +79,17 @@ describe('computeMCInputs', () => {
     expect(r.expectedIncome).toBe(3);  // 9000/30 = 300 centavos = R$3
     expect(r.volatility).toBeGreaterThan(0);
   });
+
+  it('transferência entre contas e pagamento de fatura não viram gasto', () => {
+    const txs = [
+      tx({ date: '2026-06-15', type: 'saida', value_cents: 3000 }),
+      tx({ date: '2026-06-16', type: 'transferencia', value_cents: 300000 }),
+      tx({ date: '2026-06-20', type: 'saida', value_cents: 50000, paidInvoiceMonth: '2026-05' }),
+    ];
+    const r = computeMCInputs(txs, NOW);
+    expect(r.burnRate).toBe(1); // só os 3000 centavos de consumo
+    expect(r.expectedIncome).toBe(0);
+  });
 });
 
 describe('useForecast (hook)', () => {
