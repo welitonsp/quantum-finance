@@ -35,6 +35,25 @@ export interface NfceItem {
   descontoCents: Centavos;
 }
 
+/**
+ * Tributos informados na própria NFC-e. Informativo e opcional: um valor
+ * ausente ou malformado vira null e NUNCA derruba a leitura dos itens.
+ */
+export interface NfceTributos {
+  /** Valor aproximado total dos tributos (Lei 12.741/2012): ICMSTot/vTotTrib
+   *  no XML ou a linha "Tributos Totais Incidentes" da consulta. */
+  aproximadoCents: Centavos | null;
+  /** IBS total da nota (Reforma Tributária, grupo IBSCBSTot/gIBS/vIBS). */
+  ibsCents: Centavos | null;
+  /** CBS total da nota (Reforma Tributária, grupo IBSCBSTot/gCBS/vCBS). */
+  cbsCents: Centavos | null;
+}
+
+/** true quando a nota traz ao menos um valor de tributo. */
+export function temTributos(t: NfceTributos): boolean {
+  return t.aproximadoCents !== null || t.ibsCents !== null || t.cbsCents !== null;
+}
+
 export interface NfceParseResult {
   /** Chave de acesso (44 dígitos) extraída de infNFe@Id, já validada por DV. */
   chaveAcesso: string;
@@ -50,6 +69,8 @@ export interface NfceParseResult {
   totalNotaCents: Centavos;
   /** Soma de totalCents dos itens (conferência; difere de vNF com descontos globais). */
   somaItensCents: Centavos;
+  /** Tributos que a nota informa (aproximados, IBS e CBS). */
+  tributos: NfceTributos;
 }
 
 export type NfceParseErrorCode =
@@ -116,6 +137,40 @@ function fiscalToCents(raw: string, field: string): Centavos {
     throw new NfceParseError('valor_monetario_invalido', `Valor fiscal não-integral em ${field}.`);
   }
   return cents.toNumber() as Centavos;
+}
+
+/** Como fiscalToCents, mas fail-soft: ausente ou malformado → null. */
+function optionalFiscalToCents(raw: string | null): Centavos | null {
+  if (raw === null) return null;
+  try {
+    return fiscalToCents(raw, 'tributo');
+  } catch {
+    return null;
+  }
+}
+
+/** Primeiro filho DIRETO de `parent` com a tag (não desce nos itens). */
+function childOf(parent: Element | null | undefined, tag: string): Element | null {
+  if (!parent) return null;
+  for (const child of Array.from(parent.children)) {
+    if (child.localName === tag) return child;
+  }
+  return null;
+}
+
+/**
+ * Tributos do bloco <total>. Lê só os totais da nota (filhos diretos), nunca
+ * os grupos por item (det/imposto), para não somar nem confundir valores.
+ */
+export function extractTributosXml(infNFe: Element): NfceTributos {
+  const total = childOf(infNFe, 'total');
+  const icmsTot = childOf(total, 'ICMSTot');
+  const ibsCbsTot = childOf(total, 'IBSCBSTot');
+  return {
+    aproximadoCents: optionalFiscalToCents(childOf(icmsTot, 'vTotTrib')?.textContent?.trim() ?? null),
+    ibsCents: optionalFiscalToCents(childOf(childOf(ibsCbsTot, 'gIBS'), 'vIBS')?.textContent?.trim() ?? null),
+    cbsCents: optionalFiscalToCents(childOf(childOf(ibsCbsTot, 'gCBS'), 'vCBS')?.textContent?.trim() ?? null),
+  };
 }
 
 function textOf(parent: Element, tag: string): string | null {
@@ -197,5 +252,6 @@ export function parseNfceXml(xml: string): NfceParseResult {
     itens,
     totalNotaCents: fiscalToCents(requireText(icmsTot, 'vNF'), 'vNF'),
     somaItensCents,
+    tributos: extractTributosXml(infNFe),
   };
 }
