@@ -9,14 +9,14 @@
 // callable server-trusted recordPriceObservation.
 
 import { useMemo, useState } from 'react';
-import { ClipboardPaste, X, AlertTriangle, CheckCircle2 } from 'lucide-react';
+import { ClipboardPaste, X, AlertTriangle, CheckCircle2, Landmark } from 'lucide-react';
 import toast from 'react-hot-toast';
 import Decimal from 'decimal.js';
 import { formatBRL } from '../../../shared/types/money';
 import type { Centavos } from '../../../shared/types/money';
 import type { PriceObservationCreateInput } from '../../../shared/schemas/shoppingSchemas';
 import { parseNfceDocument } from '../lib/nfceHtmlParser';
-import { NfceParseError, type NfceParseResult } from '../lib/nfceParser';
+import { NfceParseError, temTributos, type NfceParseResult } from '../lib/nfceParser';
 
 interface Props {
   onClose: () => void;
@@ -219,6 +219,8 @@ export default function NfceImportPanel({ onClose, onRecordObservation }: Props)
               )}
             </div>
 
+            <TributosResumo parsed={parsed} />
+
             <div className="space-y-2">
               {items.map((item, i) => (
                 <div key={i} className={`border rounded-xl p-3 space-y-2 ${item.include ? 'border-quantum-border' : 'border-quantum-border/40 opacity-50'}`}>
@@ -292,6 +294,48 @@ export default function NfceImportPanel({ onClose, onRecordObservation }: Props)
           </>
         )}
       </div>
+    </div>
+  );
+}
+
+/**
+ * Impostos que a própria nota informa. Só exibe o que veio na NFC-e: nada é
+ * estimado nem calculado aqui, e a ausência é dita com clareza.
+ */
+function TributosResumo({ parsed }: { parsed: NfceParseResult }) {
+  const { aproximadoCents, ibsCents, cbsCents } = parsed.tributos;
+  if (!temTributos(parsed.tributos)) {
+    return (
+      <p className="text-xs text-quantum-muted flex items-center gap-1" data-testid="nfce-tributos-ausentes">
+        <Landmark size={12} />
+        Esta nota não informa os impostos pagos.
+      </p>
+    );
+  }
+  const percentual = aproximadoCents !== null && parsed.totalNotaCents > 0
+    ? new Decimal(aproximadoCents).dividedBy(parsed.totalNotaCents).times(100).toDecimalPlaces(1).toString().replace('.', ',')
+    : null;
+  return (
+    <div className="bg-quantum-bg border border-quantum-border rounded-xl p-3 text-sm space-y-1" data-testid="nfce-tributos">
+      <p className="text-quantum-fg font-medium flex items-center gap-2">
+        <Landmark size={14} className="text-violet-400" />
+        Impostos nesta compra
+      </p>
+      {aproximadoCents !== null && (
+        <p className="text-xs text-quantum-muted">
+          Tributos aproximados: <span className="font-mono text-quantum-fg">{formatBRL(aproximadoCents)}</span>
+          {percentual !== null && <> ({percentual}% do total)</>}
+        </p>
+      )}
+      {(ibsCents !== null || cbsCents !== null) && (
+        <p className="text-xs text-quantum-muted">
+          Reforma tributária:
+          {cbsCents !== null && <> CBS <span className="font-mono text-quantum-fg">{formatBRL(cbsCents)}</span></>}
+          {ibsCents !== null && cbsCents !== null && ' · '}
+          {ibsCents !== null && <> IBS <span className="font-mono text-quantum-fg">{formatBRL(ibsCents)}</span></>}
+        </p>
+      )}
+      <p className="text-[11px] text-quantum-muted/80">Valores informados pela loja na nota fiscal.</p>
     </div>
   );
 }
