@@ -11,6 +11,7 @@ import Decimal from 'decimal.js';
 import type { Transaction, Account } from '../shared/types/transaction';
 import { fromCentavos, type Centavos } from '../shared/types/money';
 import { getTransactionCentavos, isInvoicePayment } from '../utils/transactionUtils';
+import { parseTxDate } from '../shared/lib/txDate';
 
 // ─── Public types ─────────────────────────────────────────────────────────────
 
@@ -72,7 +73,7 @@ function txMonthKey(tx: Transaction): string | null {
   const rawDate = tx.date || tx.createdAt;
   if (!rawDate) return null;
   if (typeof rawDate === 'string' && /^\d{4}-\d{2}/.test(rawDate)) return rawDate.slice(0, 7);
-  const d = rawDate instanceof Date ? rawDate : new Date(String(rawDate));
+  const d = rawDate instanceof Date ? rawDate : parseTxDate(String(rawDate));
   if (Number.isNaN(d.getTime())) return null;
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 }
@@ -157,7 +158,7 @@ function txMatchesPeriod(tx: Transaction, currentMonth?: number, currentYear?: n
   const rawDate = tx.date || tx.createdAt;
   if (!rawDate) return false;
 
-  const txDate = rawDate instanceof Date ? rawDate : new Date(String(rawDate));
+  const txDate = rawDate instanceof Date ? rawDate : parseTxDate(String(rawDate));
   if (Number.isNaN(txDate.getTime())) return false;
 
   return txDate.getMonth() + 1 === currentMonth && txDate.getFullYear() === currentYear;

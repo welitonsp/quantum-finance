@@ -10,6 +10,7 @@ import { toCentavos } from '../../shared/types/money';
 import type { Account } from '../../shared/types/transaction';
 import { DATA_BACKEND } from '../../shared/config/backend';
 import ReconcileAccountDialog from './ReconcileAccountDialog';
+import { computeAccountsNetWorth } from './accountsNetWorth';
 
 // Fechamento do mês só existe no Supabase (RPC reconcile_account), para contas de ativo.
 const CAN_RECONCILE = DATA_BACKEND === 'supabase';
@@ -44,9 +45,13 @@ function formatIsoDateBR(iso: string): string {
 
 interface Props {
   uid: string;
+  /** Faturas abertas dos cartões (centavos) — passivo, vem do App. */
+  cardInvoiceCents?: number;
+  /** Saldo restante das dívidas ativas (centavos) — passivo, vem do App. */
+  debtsRemainingCents?: number;
 }
 
-export default function AccountsManager({ uid }: Props) {
+export default function AccountsManager({ uid, cardInvoiceCents = 0, debtsRemainingCents = 0 }: Props) {
   const { accounts, loadingAccounts, addAccount, updateAccount, removeAccount } = useAccounts(uid);
   const fieldId = useId();
   const [isModalOpen,     setIsModalOpen]     = useState(false);
@@ -112,26 +117,13 @@ export default function AccountsManager({ uid }: Props) {
     }
   };
 
-  const { totalAtivos, totalPassivos, patrimonioLiquido } = useMemo(() => {
-    let ativos    = new Decimal(0);
-    let passivos  = new Decimal(0);
-
-    accounts.forEach(acc => {
-      // balance vem em CENTAVOS — converte para reais ANTES de somar com Decimal
-      const valReais = new Decimal(fromCentavos(acc.balance ?? 0));
-      if (['corrente', 'poupanca', 'investimento'].includes(acc.type)) {
-        ativos = ativos.plus(valReais);
-      } else if (['cartao', 'divida'].includes(acc.type)) {
-        passivos = passivos.plus(valReais.abs());
-      }
-    });
-
-    return {
-      totalAtivos:        ativos.toNumber(),
-      totalPassivos:      passivos.toNumber(),
-      patrimonioLiquido:  ativos.minus(passivos).toNumber(),
-    };
-  }, [accounts]);
+  // Passivos = contas de cartão/dívida + faturas abertas + dívidas ativas.
+  // Antes só as contas entravam: com dívida e fatura cadastradas, a tela
+  // mostrava passivo zero e patrimônio maior que o real.
+  const { totalAtivos, totalPassivos, patrimonioLiquido, passivosExtrasCents } = useMemo(
+    () => computeAccountsNetWorth(accounts, cardInvoiceCents, debtsRemainingCents),
+    [accounts, cardInvoiceCents, debtsRemainingCents],
+  );
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -226,6 +218,11 @@ export default function AccountsManager({ uid }: Props) {
         <div className="bg-white dark:bg-quantum-card/50 p-5 rounded-2xl border border-slate-200 dark:border-quantum-border shadow-sm">
           <p className="text-xs font-bold text-quantum-fgMuted uppercase tracking-wider mb-1">Total de Passivos</p>
           <p className="text-2xl font-black text-quantum-fg">{formatCurrency(totalPassivos)}</p>
+          {passivosExtrasCents > 0 && (
+            <p className="text-[11px] text-quantum-fgMuted mt-1">
+              Inclui {formatCurrency(fromCentavos(cardInvoiceCents))} em faturas e {formatCurrency(fromCentavos(debtsRemainingCents))} em dívidas
+            </p>
+          )}
         </div>
       </div>
 
@@ -262,19 +259,19 @@ export default function AccountsManager({ uid }: Props) {
                     <p className="text-[10px] uppercase font-bold text-quantum-fgMuted tracking-wider mt-0.5">{acc.type}</p>
                   </div>
                 </div>
-                <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-all">
+                <div className="flex items-center gap-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100 transition-all">
                   {editingId === acc.id ? (
                     <>
-                      <button onClick={() => void saveEdit(acc)} className="p-1.5 text-emerald-400 hover:bg-emerald-500/10 rounded-lg transition-colors" title="Salvar"><Check className="w-3.5 h-3.5" /></button>
-                      <button onClick={() => setEditingId(null)} className="p-1.5 text-quantum-fgMuted hover:text-quantum-fg rounded-lg transition-colors" title="Cancelar"><X className="w-3.5 h-3.5" /></button>
+                      <button onClick={() => void saveEdit(acc)} className="p-2.5 md:p-1.5 text-emerald-400 hover:bg-emerald-500/10 rounded-lg transition-colors" title="Salvar"><Check className="w-3.5 h-3.5" /></button>
+                      <button onClick={() => setEditingId(null)} className="p-2.5 md:p-1.5 text-quantum-fgMuted hover:text-quantum-fg rounded-lg transition-colors" title="Cancelar"><X className="w-3.5 h-3.5" /></button>
                     </>
                   ) : (
                     <>
                       {CAN_RECONCILE && RECONCILABLE_TYPES.has(acc.type) && acc.openingDate && (
-                        <button onClick={() => setAccountToReconcile(acc)} className="p-1.5 text-quantum-fgMuted hover:text-emerald-400 hover:bg-emerald-500/10 rounded-lg transition-colors" title="Fechar o mês" aria-label={`Fechar o mês de ${acc.name}`}><ClipboardCheck className="w-3.5 h-3.5" /></button>
+                        <button onClick={() => setAccountToReconcile(acc)} className="p-2.5 md:p-1.5 text-quantum-fgMuted hover:text-emerald-400 hover:bg-emerald-500/10 rounded-lg transition-colors" title="Fechar o mês" aria-label={`Fechar o mês de ${acc.name}`}><ClipboardCheck className="w-3.5 h-3.5" /></button>
                       )}
-                      <button onClick={() => openEdit(acc)} className="p-1.5 text-quantum-fgMuted hover:text-blue-400 hover:bg-blue-500/10 rounded-lg transition-colors" title="Editar"><Pencil className="w-3.5 h-3.5" /></button>
-                      <button onClick={() => setAccountToDelete(acc)} className="p-1.5 text-quantum-fgMuted hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 rounded-lg transition-colors" title="Apagar Conta"><Trash2 className="w-4 h-4" /></button>
+                      <button onClick={() => openEdit(acc)} className="p-2.5 md:p-1.5 text-quantum-fgMuted hover:text-blue-400 hover:bg-blue-500/10 rounded-lg transition-colors" title="Editar"><Pencil className="w-3.5 h-3.5" /></button>
+                      <button onClick={() => setAccountToDelete(acc)} className="p-2.5 md:p-1.5 text-quantum-fgMuted hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 rounded-lg transition-colors" title="Apagar Conta"><Trash2 className="w-4 h-4" /></button>
                     </>
                   )}
                 </div>

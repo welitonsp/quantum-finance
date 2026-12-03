@@ -9,6 +9,16 @@ vi.mock('../shared/lib/firebaseErrorHandling', () => ({
   logSanitizedFirebaseError: (...args: unknown[]) => logSpy(...args),
 }));
 
+const reloadSpy = vi.fn();
+vi.mock('../shared/lib/chunkReload', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../shared/lib/chunkReload')>();
+  return { ...real, reloadOnceForChunkError: () => reloadSpy() };
+});
+
+function ChunkBomb(): never {
+  throw new TypeError('Failed to fetch dynamically imported module: /assets/Page-old.js');
+}
+
 /** Lança durante o render conforme a prop `boom`. */
 function Bomb({ boom }: { boom: boolean }) {
   if (boom) throw new Error('kaboom');
@@ -96,5 +106,18 @@ describe('ErrorBoundary', () => {
     );
     expect(screen.getByTestId('safe-child')).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Anomalia Detectada' })).not.toBeInTheDocument();
+  });
+
+  it('erro ao baixar módulo (app atualizado): recarrega uma vez e oferece "Atualizar app"', () => {
+    reloadSpy.mockClear();
+    render(
+      <ErrorBoundary label="Metas">
+        <ChunkBomb />
+      </ErrorBoundary>,
+    );
+    expect(screen.getByRole('heading', { name: 'O app foi atualizado' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Atualizar app' })).toBeInTheDocument();
+    expect(screen.queryByText('Reiniciar Módulo')).not.toBeInTheDocument();
+    expect(reloadSpy).toHaveBeenCalledTimes(1);
   });
 });

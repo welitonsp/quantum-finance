@@ -5,6 +5,7 @@ import { fromCentavos, toCentavos } from '../../shared/types/money';
 import {
   getTransactionAbsCentavos,
   isIncome as checkIncome,
+  isExpense as checkExpense,
 } from '../../utils/transactionUtils';
 
 // ─── Tipos exportados ─────────────────────────────────────────────────────────
@@ -32,8 +33,9 @@ export function calculateTransactionTotalsCents(transactions: TransactionTotalSo
 
   transactions.forEach(tx => {
     const cents = getTransactionAbsCentavos(tx);
-    if (checkIncome(tx.type)) totalInCents  += cents;
-    else                      totalOutCents += cents;
+    // Transferência entre contas próprias não é entrada nem saída.
+    if (checkIncome(tx.type))       totalInCents  += cents;
+    else if (checkExpense(tx.type)) totalOutCents += cents;
   });
 
   return { totalInCents, totalOutCents, netCents: totalInCents - totalOutCents };
