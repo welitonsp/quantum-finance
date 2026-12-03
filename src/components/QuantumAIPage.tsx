@@ -38,10 +38,16 @@ function txAmountReais(tx: Transaction): number {
   return fromCentavos(getTransactionAbsCentavos(tx));
 }
 
-function groupByCategory(transactions: Transaction[]): CatTotal[] {
+/**
+ * Gastos por categoria, do maior para o menor. Lançamentos com data depois de
+ * hoje (parcelas futuras do mês) ainda não aconteceram e ficam de fora.
+ */
+export function groupByCategory(transactions: Transaction[], now: Date = new Date()): CatTotal[] {
+  const fimDeHoje = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime();
   const map: Record<string, number> = {};
   transactions.forEach(tx => {
     if (!isExpense(tx.type) || isInvoicePayment(tx)) return;
+    if (parseTxDate(tx.date).getTime() >= fimDeHoje) return;
     const cat = tx.category ?? 'Outros';
     map[cat] = (map[cat] ?? 0) + txAmountReais(tx);
   });
