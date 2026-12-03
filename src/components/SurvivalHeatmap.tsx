@@ -5,6 +5,7 @@ import { usePrivacy } from '../contexts/PrivacyContext';
 import type { Transaction } from '../shared/types/transaction';
 import { getTransactionAbsCentavos, isExpense } from '../utils/transactionUtils';
 import { fromCentavos } from '../shared/types/money';
+import { parseTxDate } from '../shared/lib/txDate';
 
 interface RiskLevel {
   key: string;
@@ -102,7 +103,7 @@ export default function SurvivalHeatmap({ transactions, currentMonth, currentYea
 
     (transactions ?? []).forEach(tx => {
       if (!isExpense(tx.type)) return;
-      const d = new Date((tx.date ?? tx.createdAt) as string);
+      const d = parseTxDate((tx.date ?? tx.createdAt) as string);
       if (d.getMonth() + 1 !== currentMonth || d.getFullYear() !== currentYear) return;
       const key = d.getDate();
       spendByDay[key] = (spendByDay[key] ?? 0) + fromCentavos(getTransactionAbsCentavos(tx));

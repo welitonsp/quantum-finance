@@ -16,6 +16,14 @@ import type { Transaction } from '../../shared/types/transaction';
 import type { AllowedCategory } from '../../shared/schemas/financialSchemas';
 import { isExpense } from '../../utils/transactionUtils';
 import { findImportCandidateTransactions } from './importCandidateSearch';
+import { useAccounts } from '../../hooks/useAccounts';
+import { DATA_BACKEND } from '../../shared/config/backend';
+import { formatBRL } from '../../shared/types/money';
+import { applyStatementBalanceSupabase } from '../../shared/services/supabase/reconciliationSupabase';
+import {
+  NEW_IMPORT_ACCOUNT, bankAccountsForImport, defaultImportAccount, earliestDate,
+  type OFXStatementBalance,
+} from '../../shared/lib/ofxStatementBalance';
 
 import type { ImportStatus, CrossPageStatus, ParsedTransaction, ColMapState, ImportStats, LoadingStatus, ParseError } from './import/importTypes';
 import {
@@ -70,12 +78,21 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
   const [pdfPasswordFile,              setPdfPasswordFile]              = useState<File | null>(null);
   const [pdfPasswordWrong,             setPdfPasswordWrong]             = useState(false);
 
+  // Saldo final do extrato (OFX) e conta onde os lançamentos caem: sem isso o
+  // app começa a conta do zero e mostra negativo com saldo positivo no banco.
+  const [statementBalance, setStatementBalance] = useState<OFXStatementBalance | null>(null);
+  const [fileFirstDate,    setFileFirstDate]    = useState<string | null>(null);
+  const [targetAccount,    setTargetAccount]    = useState('');
+
   const fileInputRef   = useRef<HTMLInputElement>(null);
   const triggerRef     = useRef<HTMLButtonElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const modalRef       = useRef<HTMLDivElement>(null);
 
   const { categories: userCategories } = useCategories(uid ?? '');
+  const { accounts, addAccount } = useAccounts(uid ?? '');
+  const bankAccounts = bankAccountsForImport(accounts);
+  const canApplyBalance = statementBalance !== null && fileFirstDate !== null;
   const { parseFile, parseFileWithMapping } = useParserWorker();
 
   const deduplicate = useCallback((parsed: ParsedTransaction[]) => {
@@ -138,6 +155,9 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
     setCrossPageMatchedFingerprints(new Set());
     setPdfPasswordFile(null);
     setPdfPasswordWrong(false);
+    setStatementBalance(null);
+    setFileFirstDate(null);
+    setTargetAccount('');
     if (fileInputRef.current) fileInputRef.current.value = '';
     setTimeout(() => triggerRef.current?.focus(), 0);
   };
@@ -181,11 +201,12 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
     setErrorMessage('');
 
     try {
-      let parsed: ParsedTransaction[];
+      type ParsedWithBalance = ParsedTransaction[] & { statementBalance?: OFXStatementBalance | null };
+      let parsed: ParsedWithBalance;
       try {
         parsed = customMapping
-          ? await parseFileWithMapping(file, customMapping) as ParsedTransaction[]
-          : await parseFile(file, pdfPassword ? { password: pdfPassword } : {}) as ParsedTransaction[];
+          ? await parseFileWithMapping(file, customMapping) as ParsedWithBalance
+          : await parseFile(file, pdfPassword ? { password: pdfPassword } : {}) as ParsedWithBalance;
       } catch (rawErr) {
         const err = rawErr as ParseError;
         if (err.code === 'COLUMNS_NOT_FOUND') {
@@ -209,8 +230,22 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
 
       if (!parsed || parsed.length === 0) throw new Error('Nenhuma transação válida encontrada no arquivo.');
 
+      // O ajuste pelo saldo do banco existe só no Supabase (RPC apply_statement_balance).
+      const balance = DATA_BACKEND === 'supabase' ? (parsed.statementBalance ?? null) : null;
+      setStatementBalance(balance);
+      setFileFirstDate(earliestDate(parsed));
+      setTargetAccount(defaultImportAccount(accounts, balance !== null));
+
       const { fresh, duplicates } = deduplicate(parsed);
       const parsedStats = buildImportStats(parsed, file, duplicates, fresh.length);
+      if (fresh.length === 0 && balance !== null) {
+        // Reimportar o mesmo extrato: nada novo, mas ainda dá para ligar os
+        // lançamentos à conta e ajustar o saldo pelo saldo do banco.
+        setStats(parsedStats);
+        setPreview([]);
+        setStatus('preview');
+        return;
+      }
       if (fresh.length === 0) {
         toast('Todos os registros já existem no Cofre.', { icon: '🛡️' });
         setStats(parsedStats);
@@ -273,13 +308,49 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
       setErrorMessage(getUserFriendlyErrorMessage(rawErr, 'import_parse'));
       setStatus('error');
     }
-  }, [deduplicate, parseFile, parseFileWithMapping, uid]);
+  }, [deduplicate, parseFile, parseFileWithMapping, uid, accounts]);
+
+  /** Conta escolhida no seletor; cria a conta corrente nova quando pedido. */
+  const resolveTargetAccount = useCallback(async (): Promise<string | null> => {
+    if (!targetAccount) return null;
+    if (targetAccount !== NEW_IMPORT_ACCOUNT) return targetAccount;
+    const id = await addAccount({ name: 'Conta corrente', type: 'corrente', balance: 0 });
+    setTargetAccount(id);
+    return id;
+  }, [targetAccount, addAccount]);
+
+  /** Ajusta o saldo da conta pelo saldo do extrato. Falha aqui não desfaz a importação. */
+  const applyBalance = useCallback(async (accountId: string | null): Promise<void> => {
+    if (!accountId || !statementBalance || !fileFirstDate) return;
+    try {
+      await applyStatementBalanceSupabase(accountId, statementBalance.date, statementBalance.cents, fileFirstDate);
+      toast.success(`Saldo da conta ajustado para ${formatBRL(statementBalance.cents)}, como no banco.`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Não foi possível ajustar o saldo da conta agora.');
+    }
+  }, [statementBalance, fileFirstDate]);
+
+  const handleApplyBalanceOnly = useCallback(async () => {
+    setStatus('importing');
+    try {
+      await applyBalance(await resolveTargetAccount());
+      setStatus('success');
+      setTimeout(() => closeModal(), 3000);
+    } catch (rawErr) {
+      logSanitizedFirebaseError('account_statement_balance', rawErr);
+      setErrorMessage('Não foi possível ajustar o saldo da conta agora.');
+      setStatus('error');
+    }
+  }, [applyBalance, resolveTargetAccount]);
 
   const handleConfirmImport = useCallback(async (selectedTxs: ParsedTransaction[]) => {
     setStatus('importing');
     try {
+      const accountId = await resolveTargetAccount();
+      const txs = accountId ? selectedTxs.map(tx => ({ ...tx, accountId })) : selectedTxs;
       const { added, reconciledCount, invalidCount, duplicates, validCount } =
-        await processResolvedImportBatch(uid, selectedTxs, onImportTransactions, existingTransactions);
+        await processResolvedImportBatch(uid, txs, onImportTransactions, existingTransactions);
+      await applyBalance(accountId);
 
       if (invalidCount > 0) {
         toast.error(`${invalidCount} transação(ões) inválida(s) ignorada(s).`);
@@ -300,7 +371,7 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
       setErrorMessage(getUserFriendlyErrorMessage(rawErr, 'import_reconcile'));
       setStatus('error');
     }
-  }, [uid, onImportTransactions, existingTransactions]);
+  }, [uid, onImportTransactions, existingTransactions, resolveTargetAccount, applyBalance]);
 
   const handleApplyMapping = useCallback((mapping: { dateIdx: number; descIdx: number; valueIdx: number }) => {
     if (colMapState?.file) void processFile(colMapState.file, mapping);
@@ -420,6 +491,48 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
 
                     {status === 'preview' && (
                       <motion.div key="preview" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+                        {(bankAccounts.length > 0 || canApplyBalance) && (
+                          <div className="mb-4 p-3 rounded-2xl border border-quantum-border bg-quantum-bg/60 space-y-2">
+                            <label htmlFor="import-target-account" className="block text-xs font-bold text-quantum-fgMuted uppercase tracking-wider">
+                              Conta do extrato
+                            </label>
+                            <select
+                              id="import-target-account"
+                              value={targetAccount}
+                              onChange={e => setTargetAccount(e.target.value)}
+                              className="w-full bg-quantum-bg border border-quantum-border rounded-xl px-3 py-2.5 text-sm text-quantum-fg"
+                            >
+                              <option value="">Sem conta</option>
+                              {bankAccounts.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
+                              {canApplyBalance && <option value={NEW_IMPORT_ACCOUNT}>Criar conta corrente nova</option>}
+                            </select>
+                            {canApplyBalance && statementBalance && (
+                              <p className="text-xs text-quantum-fgMuted">
+                                O banco informa saldo de <strong className="text-quantum-fg">{formatBRL(statementBalance.cents)}</strong> em{' '}
+                                {statementBalance.date.split('-').reverse().join('/')}.{' '}
+                                {targetAccount
+                                  ? 'Ao confirmar, o saldo da conta passa a bater com esse valor.'
+                                  : 'Escolha a conta para o saldo do app bater com o banco.'}
+                              </p>
+                            )}
+                          </div>
+                        )}
+                        {preview.length === 0 ? (
+                          <div className="space-y-4">
+                            <p className="text-sm text-quantum-fg">Todos os lançamentos deste extrato já estão no Cofre.</p>
+                            <div className="flex gap-3 justify-end">
+                              <button type="button" onClick={closeModal} className="btn-quantum-secondary">Cancelar</button>
+                              <button
+                                type="button"
+                                disabled={!targetAccount}
+                                onClick={() => void handleApplyBalanceOnly()}
+                                className="btn-quantum-primary disabled:opacity-50"
+                              >
+                                Ajustar saldo
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
                         <PreviewPanel
                           transactions={preview}
                           onConfirm={txs => void handleConfirmImport(txs)}
@@ -429,6 +542,7 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
                           crossPageMatchCount={crossPageMatchCount}
                           categories={userCategories}
                         />
+                        )}
                       </motion.div>
                     )}
 

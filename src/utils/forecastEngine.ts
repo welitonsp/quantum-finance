@@ -1,6 +1,6 @@
 // Forecast Engine — Deterministic, immutable, UTC-strict, float-safe
 import type { Transaction } from '../shared/types/transaction';
-import { isIncome as isIncomeStr } from './transactionUtils';
+import { isIncome as isIncomeStr, isConsumptionExpense } from './transactionUtils';
 import { addCentavos, absCentavos, fromCentavos, toCentavos, type Centavos } from '../shared/types/money';
 
 // ─── Public types ─────────────────────────────────────────────────────────────
@@ -145,8 +145,9 @@ export function calculateForecast(
   recent.forEach(tx => {
     const v = txCentavos(tx);
     if (v === null) return;
-    if (isIncome(tx)) incomeVals.push(v);
-    else              expenseVals.push(v);
+    // Transferências e pagamentos de fatura ficam de fora (ver isConsumptionExpense).
+    if (isIncome(tx))                    incomeVals.push(v);
+    else if (isConsumptionExpense(tx))   expenseVals.push(v);
   });
 
   // Anomaly filter — only if median > 0

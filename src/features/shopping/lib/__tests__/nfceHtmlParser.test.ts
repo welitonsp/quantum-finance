@@ -158,3 +158,39 @@ describe('parseNfceDocument (roteador colado)', () => {
     expect(result.emitidoEm).toBe('2026-07-04T10:30:00-03:00');
   });
 });
+
+describe('parseNfceHtml — tributos da nota', () => {
+  it('lê "Tributos Totais Incidentes" sem confundir com o valor total', () => {
+    const result = parseNfceHtml(buildHtml({
+      totais: `
+        <div id="totalNota">
+          <div id="linhaTotal"><label>Valor total R$:</label><span class="totalNumb">49,62</span></div>
+          <div id="linhaTotal"><label>Informação dos Tributos Totais Incidentes (Lei Federal 12.741/2012) R$</label><span class="totalNumb txtObs">12,34</span></div>
+          <div id="linhaTotal"><label>Valor IBS R$:</label><span class="totalNumb">0,05</span></div>
+          <div id="linhaTotal"><label>Valor CBS R$:</label><span class="totalNumb">0,45</span></div>
+        </div>`,
+    }));
+    expect(result.totalNotaCents).toBe(4962);
+    expect(result.tributos).toEqual({ aproximadoCents: 1234, ibsCents: 5, cbsCents: 45 });
+  });
+
+  it('página sem tributos → todos null', () => {
+    expect(parseNfceHtml(buildHtml()).tributos).toEqual({
+      aproximadoCents: null,
+      ibsCents: null,
+      cbsCents: null,
+    });
+  });
+
+  it('tributo malformado vira null sem derrubar a leitura', () => {
+    const result = parseNfceHtml(buildHtml({
+      totais: `
+        <div id="totalNota">
+          <div id="linhaTotal"><label>Valor total R$:</label><span class="totalNumb">49,62</span></div>
+          <div id="linhaTotal"><label>Tributos Totais Incidentes</label><span class="totalNumb">--</span></div>
+        </div>`,
+    }));
+    expect(result.totalNotaCents).toBe(4962);
+    expect(result.tributos.aproximadoCents).toBeNull();
+  });
+});

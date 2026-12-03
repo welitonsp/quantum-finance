@@ -1,0 +1,44 @@
+// Garante que os headers de segurança da Vercel continuam coerentes com o index.html:
+// o script inline de tema só roda se o hash dele estiver na CSP.
+import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+interface VercelHeader { key: string; value: string }
+interface VercelConfig { headers: { source: string; headers: VercelHeader[] }[] }
+
+const root = resolve(__dirname, '../..');
+const config = JSON.parse(readFileSync(resolve(root, 'vercel.json'), 'utf8')) as VercelConfig;
+const global = config.headers.find((h) => h.source === '/(.*)');
+const header = (key: string) => global?.headers.find((h) => h.key === key)?.value ?? '';
+
+describe('vercel.json — headers de segurança', () => {
+  it('a CSP autoriza exatamente os scripts inline do index.html (por hash)', () => {
+    const html = readFileSync(resolve(root, 'index.html'), 'utf8');
+    const inline = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1] ?? '');
+    expect(inline.length).toBeGreaterThan(0);
+    const csp = header('Content-Security-Policy');
+    for (const code of inline) {
+      const hash = createHash('sha256').update(code).digest('base64');
+      expect(csp).toContain(`'sha256-${hash}'`);
+    }
+    expect(csp).not.toMatch(/script-src[^;]*'unsafe-(inline|eval)'/);
+  });
+
+  it('bloqueia iframe, plugins e base/form para outros sites', () => {
+    const csp = header('Content-Security-Policy');
+    expect(csp).toContain("frame-ancestors 'none'");
+    expect(csp).toContain("object-src 'none'");
+    expect(csp).toContain("base-uri 'self'");
+    expect(csp).toContain("form-action 'self'");
+    expect(header('X-Frame-Options')).toBe('DENY');
+  });
+
+  it('liga HSTS, nosniff, Referrer-Policy e Permissions-Policy', () => {
+    expect(header('Strict-Transport-Security')).toMatch(/max-age=\d{8,}/);
+    expect(header('X-Content-Type-Options')).toBe('nosniff');
+    expect(header('Referrer-Policy')).toBe('strict-origin-when-cross-origin');
+    expect(header('Permissions-Policy')).toContain('camera=()');
+  });
+});

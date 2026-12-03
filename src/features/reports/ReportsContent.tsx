@@ -9,6 +9,7 @@ import { fromCentavos } from '../../shared/types/money';
 import { calcPareto, calcPatrimonyEvolution } from '../../utils/reportEngine';
 import { normalizeCategoryName, type UserCategory } from '../../shared/schemas/categorySchemas';
 import { TopTabs, ContextualAIButton, EmptyState } from '../../shared/components/ui';
+import { parseTxDate } from '../../shared/lib/txDate';
 
 interface Props {
   transactions: Transaction[];
@@ -68,7 +69,7 @@ export default function ReportsContent({ transactions, accounts, categories = []
 
     transactions.forEach(t => {
       if (isExpense(t.type) && !isInvoicePayment(t)) {
-        const txDate = new Date(t.date ?? (t as Transaction & { createdAt?: string }).createdAt ?? '');
+        const txDate = parseTxDate(t.date ?? (t as Transaction & { createdAt?: string }).createdAt ?? '');
         const diffDias = (agora.getTime() - txDate.getTime()) / (1000 * 60 * 60 * 24);
 
         // Transação sem data válida produz `diffDias = NaN`. Como `NaN > limite` é
