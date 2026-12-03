@@ -1,0 +1,64 @@
+import type { Centavos } from '../shared/types/money';
+import { toCentavos } from '../shared/types/money';
+import type { RecurringTask } from '../shared/types/transaction';
+
+/**
+ * Resumo das recorrentes ativas, em centavos inteiros.
+ *
+ * Receitas fixas (salário, aluguel recebido) ficam fora do impacto das
+ * despesas: antes o salário entrava no "Impacto mensal" da tela Despesas Fixas
+ * e aparecia como "Despesa fixa" nos alertas do painel.
+ *
+ * Anual entra no mensal como 1/12 (resto da divisão vai para o anual, que é
+ * exato). Sem float: usa `value_cents` e, só na falta dele, converte `value`.
+ */
+export interface RecurringSummary {
+  /** Despesas fixas por mês (mensais + anuais/12, arredondado para baixo). */
+  despesaMensalCents: Centavos;
+  /** Despesas fixas por ano (mensais×12 + anuais), exato. */
+  despesaAnualCents: Centavos;
+  /** Receitas fixas por mês (mensais + anuais/12). */
+  receitaMensalCents: Centavos;
+  despesasAtivas: number;
+  receitasAtivas: number;
+}
+
+export function recurringCents(task: Pick<RecurringTask, 'value_cents' | 'value'>): Centavos {
+  if (typeof task.value_cents === 'number') return task.value_cents;
+  return toCentavos(task.value ?? 0);
+}
+
+export function isRecurringIncome(task: Pick<RecurringTask, 'type'>): boolean {
+  return task.type === 'entrada';
+}
+
+export function summarizeRecurring(tasks: readonly RecurringTask[] | null | undefined): RecurringSummary {
+  let despesaMensal = 0;
+  let despesaAnual = 0;
+  let receitaMensal = 0;
+  let despesasAtivas = 0;
+  let receitasAtivas = 0;
+
+  for (const task of tasks ?? []) {
+    if (task.active === false) continue;
+    const cents = recurringCents(task);
+    const anual = task.frequency === 'anual';
+    const mensalCents = anual ? (cents - (cents % 12)) / 12 : cents;
+    if (isRecurringIncome(task)) {
+      receitasAtivas++;
+      receitaMensal += mensalCents;
+    } else {
+      despesasAtivas++;
+      despesaMensal += mensalCents;
+      despesaAnual += anual ? cents : cents * 12;
+    }
+  }
+
+  return {
+    despesaMensalCents: despesaMensal as Centavos,
+    despesaAnualCents: despesaAnual as Centavos,
+    receitaMensalCents: receitaMensal as Centavos,
+    despesasAtivas,
+    receitasAtivas,
+  };
+}

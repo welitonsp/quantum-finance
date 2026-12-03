@@ -1,0 +1,61 @@
+/**
+ * Recuperação de "arquivo do app não encontrado" depois de um deploy.
+ *
+ * Cada deploy na Vercel troca os nomes (hash) dos arquivos JS. Uma aba aberta
+ * antes do deploy ainda roda o index antigo; ao abrir um módulo carregado sob
+ * demanda, ela pede um arquivo que não existe mais e o import falha. A saída é
+ * recarregar a página (que busca o index novo) — uma vez só, para não entrar em
+ * loop se o problema for outro (ex.: sem rede).
+ */
+
+const RELOAD_KEY = 'qf_chunk_reload_at';
+/** Janela em que não recarregamos de novo (evita loop). */
+const RELOAD_GUARD_MS = 30_000;
+
+const CHUNK_ERROR_PATTERNS = [
+  /Failed to fetch dynamically imported module/i,
+  /error loading dynamically imported module/i,
+  /Importing a module script failed/i,
+  /Unable to preload CSS/i,
+  /Loading (CSS )?chunk [\w-]+ failed/i,
+  /'text\/html' is not a valid JavaScript MIME type/i,
+];
+
+export function isChunkLoadError(error: unknown): boolean {
+  if (!error) return false;
+  const name = (error as { name?: unknown }).name;
+  if (name === 'ChunkLoadError') return true;
+  const message = String((error as { message?: unknown }).message ?? error);
+  return CHUNK_ERROR_PATTERNS.some((re) => re.test(message));
+}
+
+function readLastReload(storage: Storage): number {
+  const raw = Number(storage.getItem(RELOAD_KEY));
+  return Number.isFinite(raw) ? raw : 0;
+}
+
+/**
+ * Recarrega a página se não recarregou por este motivo nos últimos 30 s.
+ * Devolve true quando pediu o reload.
+ */
+export function reloadOnceForChunkError(
+  win: Pick<Window, 'location' | 'sessionStorage'> = window,
+  now: number = Date.now(),
+): boolean {
+  try {
+    if (now - readLastReload(win.sessionStorage) < RELOAD_GUARD_MS) return false;
+    win.sessionStorage.setItem(RELOAD_KEY, String(now));
+  } catch {
+    // sessionStorage indisponível (modo privado antigo): recarrega mesmo assim,
+    // o próprio reload limpa o estado da página.
+  }
+  win.location.reload();
+  return true;
+}
+
+/** Liga a recuperação automática para falhas de preload do Vite. */
+export function installChunkReloadHandler(win: Window = window): void {
+  win.addEventListener('vite:preloadError', (event) => {
+    if (reloadOnceForChunkError(win)) event.preventDefault();
+  });
+}
