@@ -287,6 +287,20 @@ describe('computeForecast', () => {
     expect(result.projectedExpenseCents).toBe(9000 + 22000); // 31000
   });
 
+  it('soma receitas recorrentes ainda por cair à receita e ao saldo projetados', () => {
+    const base: InsightContext = {
+      ...BASE_CTX,
+      transactions: [
+        tx({ value_cents: 9000, type: 'saida', date: '2026-07-05', category: 'Lazer' }),
+      ],
+    };
+    const sem = computeForecast(base);
+    const com = computeForecast({ ...base, pendingRecurringIncomeCents: 500000 as Centavos });
+    expect(com.projectedIncomeCents).toBe(sem.projectedIncomeCents + 500000);
+    expect(com.projectedBalanceCents).toBe(sem.projectedBalanceCents + 500000);
+    expect(com.projectedExpenseCents).toBe(sem.projectedExpenseCents);
+  });
+
   it('projectedIncomeCents soma apenas receitas do mês corrente', () => {
     const ctx: InsightContext = {
       ...BASE_CTX,

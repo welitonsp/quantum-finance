@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { renderHook } from '@testing-library/react';
 import { computeKPIs, useFinancialKPIs } from './useFinancialKPIs';
 import type { Transaction } from '../shared/types/transaction';
+import type { Centavos } from '../shared/types/money';
 
 // Dia 15 de abril de 2026 (30 dias no mês)
 const FIXED_DATE = new Date('2026-04-15T12:00:00Z');
@@ -78,5 +79,15 @@ describe('useFinancialKPIs hook', () => {
     const { result } = renderHook(() => useFinancialKPIs(txs, now));
     expect(result.current.totalIncome).toBe(0);
     expect(result.current.totalExpense).toBe(0);
+  });
+});
+
+describe('computeKPIs — receitas recorrentes pendentes', () => {
+  it('somam à projeção, não ao saldo atual', () => {
+    const txs = [tx('entrada', 3000), tx('saida', 1500)];
+    const sem = computeKPIs(txs, FIXED_DATE);
+    const com = computeKPIs(txs, FIXED_DATE, 500000 as Centavos);
+    expect(com.balance).toBe(sem.balance);
+    expect(com.projectedBalance).toBeCloseTo(sem.projectedBalance + 5000, 10);
   });
 });

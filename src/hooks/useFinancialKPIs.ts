@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import type { Transaction } from '../shared/types/transaction';
 import { getTransactionAbsCentavos, isIncome } from '../utils/transactionUtils';
 import { fromCentavos } from '../shared/types/money';
+import type { Centavos } from '../shared/types/money';
 
 // ─── ViewModel ────────────────────────────────────────────────────────────────
 
@@ -15,7 +16,16 @@ export interface FinancialKPIs {
 
 // ─── Pure computation (exported for deterministic testing) ────────────────────
 
-export function computeKPIs(transactions: Transaction[], now: Date): FinancialKPIs {
+/**
+ * @param pendingIncomeCents receitas recorrentes que ainda caem no mês e não
+ *   estão nos lançamentos (ver `pendingRecurringIncomeCents`). Entram só na
+ *   projeção: o saldo atual continua sendo o realizado.
+ */
+export function computeKPIs(
+  transactions: Transaction[],
+  now: Date,
+  pendingIncomeCents: Centavos = 0 as Centavos,
+): FinancialKPIs {
   let totalIncome  = 0;
   let totalExpense = 0;
 
@@ -32,7 +42,7 @@ export function computeKPIs(transactions: Transaction[], now: Date): FinancialKP
   const daysRemaining = daysInMonth - daysPassed;
 
   const burnRate         = totalExpense / daysPassed;
-  const projectedBalance = balance - burnRate * daysRemaining;
+  const projectedBalance = balance + fromCentavos(pendingIncomeCents) - burnRate * daysRemaining;
 
   return { totalIncome, totalExpense, balance, burnRate, projectedBalance };
 }
@@ -42,11 +52,15 @@ export function computeKPIs(transactions: Transaction[], now: Date): FinancialKP
 /**
  * @param transactions Transações do período
  * @param now Data de referência — injectável para testes. Default: new Date()
+ * @param pendingIncomeCents Receitas recorrentes ainda por cair no mês (projeção)
  */
-export function useFinancialKPIs(transactions: Transaction[], now?: Date): FinancialKPIs {
+export function useFinancialKPIs(
+  transactions: Transaction[],
+  now?: Date,
+  pendingIncomeCents: Centavos = 0 as Centavos,
+): FinancialKPIs {
   return useMemo(
-    () => computeKPIs(transactions, now ?? new Date()),
-     
-    [transactions, now],
+    () => computeKPIs(transactions, now ?? new Date(), pendingIncomeCents),
+    [transactions, now, pendingIncomeCents],
   );
 }
