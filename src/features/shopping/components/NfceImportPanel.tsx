@@ -17,10 +17,13 @@ import type { Centavos } from '../../../shared/types/money';
 import type { PriceObservationCreateInput } from '../../../shared/schemas/shoppingSchemas';
 import { parseNfceDocument } from '../lib/nfceHtmlParser';
 import { NfceParseError, temTributos, type NfceParseResult } from '../lib/nfceParser';
+import type { SalvarTributosResultado } from '../hooks/useNfceTributos';
 
 interface Props {
   onClose: () => void;
   onRecordObservation: (payload: PriceObservationCreateInput) => Promise<string>;
+  /** Guarda os impostos da nota para o resumo mensal (opcional). */
+  onRecordTributos?: (parsed: NfceParseResult) => Promise<SalvarTributosResultado>;
 }
 
 interface ReviewItem {
@@ -89,7 +92,7 @@ function parseBrlInput(raw: string): Centavos | null {
   return cents.isInteger() ? (cents.toNumber() as Centavos) : null;
 }
 
-export default function NfceImportPanel({ onClose, onRecordObservation }: Props) {
+export default function NfceImportPanel({ onClose, onRecordObservation, onRecordTributos }: Props) {
   const [rawInput, setRawInput] = useState('');
   const [parsed, setParsed] = useState<NfceParseResult | null>(null);
   const [items, setItems] = useState<ReviewItem[]>([]);
@@ -136,6 +139,14 @@ export default function NfceImportPanel({ onClose, onRecordObservation }: Props)
       return;
     }
     setSaving(true);
+    if (onRecordTributos && temTributos(parsed.tributos)) {
+      try {
+        const resultado = await onRecordTributos(parsed);
+        if (resultado === 'ja_registrada') toast('Os impostos desta nota já estavam registrados.');
+      } catch {
+        toast.error('Não foi possível guardar os impostos desta nota.');
+      }
+    }
     const observedAt = parsed.emitidoEm?.slice(0, 10) ?? new Date().toISOString().slice(0, 10);
     const store = parsed.emitenteNome.slice(0, 80);
     let ok = 0;
