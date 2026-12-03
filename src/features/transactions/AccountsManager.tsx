@@ -262,19 +262,19 @@ export default function AccountsManager({ uid }: Props) {
                     <p className="text-[10px] uppercase font-bold text-quantum-fgMuted tracking-wider mt-0.5">{acc.type}</p>
                   </div>
                 </div>
-                <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-all">
+                <div className="flex items-center gap-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100 transition-all">
                   {editingId === acc.id ? (
                     <>
-                      <button onClick={() => void saveEdit(acc)} className="p-1.5 text-emerald-400 hover:bg-emerald-500/10 rounded-lg transition-colors" title="Salvar"><Check className="w-3.5 h-3.5" /></button>
-                      <button onClick={() => setEditingId(null)} className="p-1.5 text-quantum-fgMuted hover:text-quantum-fg rounded-lg transition-colors" title="Cancelar"><X className="w-3.5 h-3.5" /></button>
+                      <button onClick={() => void saveEdit(acc)} className="p-2.5 md:p-1.5 text-emerald-400 hover:bg-emerald-500/10 rounded-lg transition-colors" title="Salvar"><Check className="w-3.5 h-3.5" /></button>
+                      <button onClick={() => setEditingId(null)} className="p-2.5 md:p-1.5 text-quantum-fgMuted hover:text-quantum-fg rounded-lg transition-colors" title="Cancelar"><X className="w-3.5 h-3.5" /></button>
                     </>
                   ) : (
                     <>
                       {CAN_RECONCILE && RECONCILABLE_TYPES.has(acc.type) && acc.openingDate && (
-                        <button onClick={() => setAccountToReconcile(acc)} className="p-1.5 text-quantum-fgMuted hover:text-emerald-400 hover:bg-emerald-500/10 rounded-lg transition-colors" title="Fechar o mês" aria-label={`Fechar o mês de ${acc.name}`}><ClipboardCheck className="w-3.5 h-3.5" /></button>
+                        <button onClick={() => setAccountToReconcile(acc)} className="p-2.5 md:p-1.5 text-quantum-fgMuted hover:text-emerald-400 hover:bg-emerald-500/10 rounded-lg transition-colors" title="Fechar o mês" aria-label={`Fechar o mês de ${acc.name}`}><ClipboardCheck className="w-3.5 h-3.5" /></button>
                       )}
-                      <button onClick={() => openEdit(acc)} className="p-1.5 text-quantum-fgMuted hover:text-blue-400 hover:bg-blue-500/10 rounded-lg transition-colors" title="Editar"><Pencil className="w-3.5 h-3.5" /></button>
-                      <button onClick={() => setAccountToDelete(acc)} className="p-1.5 text-quantum-fgMuted hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 rounded-lg transition-colors" title="Apagar Conta"><Trash2 className="w-4 h-4" /></button>
+                      <button onClick={() => openEdit(acc)} className="p-2.5 md:p-1.5 text-quantum-fgMuted hover:text-blue-400 hover:bg-blue-500/10 rounded-lg transition-colors" title="Editar"><Pencil className="w-3.5 h-3.5" /></button>
+                      <button onClick={() => setAccountToDelete(acc)} className="p-2.5 md:p-1.5 text-quantum-fgMuted hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 rounded-lg transition-colors" title="Apagar Conta"><Trash2 className="w-4 h-4" /></button>
                     </>
                   )}
                 </div>
