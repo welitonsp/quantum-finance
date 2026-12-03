@@ -8,6 +8,13 @@ import { computeCompetencia } from '../shared/lib/competencia';
 
 export { computeCompetencia };
 
+/**
+ * CDI mensal de referência: Selic de 13,75% a.a. (Copom de 04/11/2026), CDI
+ * ≈ 13,65% a.a. → (1,1365)^(1/12) − 1 ≈ 1,07% a.m. Revisar a cada Copom.
+ */
+export const DEFAULT_CDI_MONTHLY = 0.0107;
+export const DEFAULT_CDI_REFERENCIA = 'Selic 13,75% (Copom 04/11/2026)';
+
 // ─── Tipos públicos ───────────────────────────────────────────────────────────
 
 export interface PurchaseSimulatorInput {
@@ -31,7 +38,7 @@ export interface PurchaseSimulatorInput {
   /** Desconto para pagamento à vista, ex: 0.05 = 5% (default 0) */
   cashDiscountPct?: number;
 
-  /** Taxa CDI mensal, ex: 0.0083 = 0,83% a.m. (default 0.0083) */
+  /** Taxa CDI mensal, ex: 0.0107 = 1,07% a.m. (default: DEFAULT_CDI_MONTHLY) */
   cdiMonthlyRate?: number;
 
   /** Limite efetivo real do cartão em centavos (FASE D-2).
@@ -90,7 +97,7 @@ export function simulatePurchase(input: PurchaseSimulatorInput): PurchaseSimulat
     monthlyIncomeCents,
     commitmentLimitPct = 0.30,
     currentCommittedCents = 0 as Centavos,
-    cdiMonthlyRate = 0.0083,
+    cdiMonthlyRate = DEFAULT_CDI_MONTHLY,
     cardEffectiveLimitCents,
     cashDiscountPct = 0,
   } = input;

@@ -12,7 +12,10 @@ import {
 import { toCentavos, formatBRL } from '../../shared/types/money';
 import type { Centavos } from '../../shared/types/money';
 import { formatPercent } from '../../utils/formatters';
-import { simulatePurchase } from '../../lib/purchaseSimulator';
+import { simulatePurchase, DEFAULT_CDI_MONTHLY, DEFAULT_CDI_REFERENCIA } from '../../lib/purchaseSimulator';
+
+/** "1,07" — padrão do campo CDI mensal (%) no formato brasileiro. */
+const DEFAULT_CDI_MONTHLY_STR = (DEFAULT_CDI_MONTHLY * 100).toFixed(2).replace('.', ',');
 import type { PurchaseSimulatorResult, VerdictColor } from '../../lib/purchaseSimulator';
 import { usePrivacy } from '../../contexts/PrivacyContext';
 import type { Transaction, ModuleBalances, CreditCardWithMetrics } from '../../shared/types/transaction';
@@ -112,7 +115,7 @@ export default function PurchaseSimulator({ balances, onRegisterPurchase, credit
   const [purchaseDate, setPurchaseDate]   = useState(() => new Date().toISOString().slice(0, 10));
   const [incomeRaw, setIncomeRaw]         = useState('');
   const [committedRaw, setCommittedRaw]   = useState('');
-  const [cdiRateStr, setCdiRateStr]       = useState('0,83');
+  const [cdiRateStr, setCdiRateStr]       = useState(DEFAULT_CDI_MONTHLY_STR);
   const [discountStr, setDiscountStr]     = useState('');
   const [commitLimitPct, setCommitLimitPct] = useState(30);
   const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
@@ -161,7 +164,7 @@ export default function PurchaseSimulator({ balances, onRegisterPurchase, credit
       ...(monthlyIncome !== undefined ? { monthlyIncomeCents: monthlyIncome } : {}),
       commitmentLimitPct:    commitLimitPct / 100,
       currentCommittedCents: committed,
-      cdiMonthlyRate:        cdi !== null && cdi > 0 ? cdi : 0.0083,
+      cdiMonthlyRate:        cdi !== null && cdi > 0 ? cdi : DEFAULT_CDI_MONTHLY,
       cashDiscountPct:       discount,
       ...(cardEffectiveLimitCents !== undefined ? { cardEffectiveLimitCents } : {}),
     });
@@ -436,11 +439,12 @@ export default function PurchaseSimulator({ balances, onRegisterPurchase, credit
                 id={`${fieldId}-cdi`}
                 type="text"
                 inputMode="decimal"
-                placeholder="0,83"
+                placeholder={DEFAULT_CDI_MONTHLY_STR}
                 value={cdiRateStr}
                 onChange={e => setCdiRateStr(e.target.value)}
                 className="w-full bg-quantum-card/60 border border-quantum-border rounded-xl px-3 py-2.5 text-sm text-quantum-fg placeholder-quantum-fgMuted focus:outline-none focus:border-violet-500/60 transition-colors"
               />
+              <p className="text-[11px] text-quantum-fgMuted">Padrão: {DEFAULT_CDI_REFERENCIA}</p>
             </div>
           </div>
           <div className="space-y-1.5">
