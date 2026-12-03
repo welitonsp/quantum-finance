@@ -385,8 +385,8 @@ export default function DashboardContent({
               <GoalsPanel
                 uid={user?.uid ?? ''}
                 {...(metrics ? { ativosCents: metrics.ativosCents } : {})}
-                {...(metrics && metrics.despesa > 0
-                  ? { monthlyExpensesCents: toCentavos(metrics.despesa) as Centavos }
+                {...(metrics?.custoEssencialMensal && metrics.custoEssencialMensal > 0
+                  ? { monthlyExpensesCents: toCentavos(metrics.custoEssencialMensal) as Centavos }
                   : {})}
               />
             </motion.div>

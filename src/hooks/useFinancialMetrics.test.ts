@@ -38,8 +38,9 @@ describe('computeFinancialMetrics - centavos canônicos', () => {
 
     expect(metrics.receita).toBe(5000);
     expect(metrics.despesa).toBe(1500);
-    expect(metrics.ativos).toBe(5000);
-    expect(metrics.passivos).toBe(1500);
+    // sem contas: ativos = líquido acumulado (5.000 − 1.500)
+    expect(metrics.ativos).toBe(3500);
+    expect(metrics.passivos).toBe(0);
     expect(metrics.taxaPoupanca).toBe(70);
   });
 
@@ -199,5 +200,32 @@ describe('computeFinancialMetrics — reserva de emergência e dívidas', () => 
     expect(m.passivos).toBe(40100);
     expect(m.patrimonioLiquido).toBe(-30200);
     expect(m.endividamento).toBeCloseTo(80.2, 1);
+  });
+});
+
+describe('computeFinancialMetrics — sem contas cadastradas', () => {
+  it('não usa as receitas do mês como ativos nem as despesas como passivos', () => {
+    const txs: Transaction[] = [
+      mkTx({ id: 'a', value_cents: c(500000), type: 'entrada', date: '2026-10-05' }),
+      mkTx({ id: 'b', value_cents: c(450000), type: 'saida', date: '2026-10-15' }),
+      mkTx({ id: 'c', value_cents: c(500000), type: 'entrada', date: '2026-11-05' }),
+      mkTx({ id: 'd', value_cents: c(100000), type: 'saida', date: '2026-11-10' }),
+    ];
+    const m = computeFinancialMetrics(txs, [], 11, 2026);
+    // acumulado: 10.000 − 5.500 = 4.500 (não os 5.000 de receita de novembro)
+    expect(m.ativos).toBe(4500);
+    expect(m.passivos).toBe(0);
+    expect(m.endividamento).toBe(0);
+  });
+
+  it('acumulado negativo vira passivo', () => {
+    const txs: Transaction[] = [
+      mkTx({ id: 'a', value_cents: c(10000), type: 'entrada' }),
+      mkTx({ id: 'b', value_cents: c(30000), type: 'saida' }),
+    ];
+    const m = computeFinancialMetrics(txs);
+    expect(m.ativos).toBe(0);
+    expect(m.passivos).toBe(200);
+    expect(m.reservaMeses).toBe(0);
   });
 });
