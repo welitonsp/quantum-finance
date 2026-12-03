@@ -9,6 +9,7 @@ import { usePrivacy } from '../contexts/PrivacyContext';
 import type { Transaction } from '../shared/types/transaction';
 import { getTransactionAbsCentavos, isIncome, isExpense, isInvoicePayment } from '../utils/transactionUtils';
 import { fromCentavos } from '../shared/types/money';
+import { parseTxDate } from '../shared/lib/txDate';
 
 const PAGE_TITLES: Record<string, string> = {
   dashboard:          'Hoje',
@@ -53,7 +54,7 @@ function BurnRateHUD({ transactions, currentMonth, currentYear }: BurnRateProps)
     const despesasMes = transactions
       .filter(tx => {
         if (!isExpense(tx.type) || isInvoicePayment(tx)) return false;
-        const d = new Date((tx.date ?? tx.createdAt) as string);
+        const d = parseTxDate((tx.date ?? tx.createdAt) as string);
         return d.getMonth() + 1 === currentMonth && d.getFullYear() === currentYear;
       })
       .reduce((acc, tx) => acc + getTransactionAbsCentavos(tx), 0);
@@ -134,7 +135,7 @@ function SurvivalKPIs({ transactions, currentMonth, currentYear }: SurvivalKPIsP
     const despesasMes = transactions
       .filter(tx => {
         if (!isExpense(tx.type) || isInvoicePayment(tx)) return false;
-        const d = new Date((tx.date ?? tx.createdAt) as string);
+        const d = parseTxDate((tx.date ?? tx.createdAt) as string);
         return d.getMonth() + 1 === currentMonth && d.getFullYear() === currentYear;
       })
       .reduce((acc, tx) => acc + getTransactionAbsCentavos(tx), 0);
