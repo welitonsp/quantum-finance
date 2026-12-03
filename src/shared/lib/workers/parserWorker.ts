@@ -4,6 +4,7 @@ import * as pdfjsLib  from 'pdfjs-dist';
 import pdfjsWorkerUrl from 'pdfjs-dist/build/pdf.worker.mjs?url';
 import { fromCentavos, toCentavos, type Centavos } from '../../types/money';
 import { parseImportedMoneyToCentavos } from '../importMoneyParser';
+import { extractOFXStatementBalance, type OFXStatementBalance } from '../ofxStatementBalance';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfjsWorkerUrl;
 
@@ -202,7 +203,7 @@ function parseOFXDate(raw: string | null): string | null {
   return isNaN(dt.getTime()) ? null : `${d.slice(0,4)}-${d.slice(4,6)}-${d.slice(6,8)}`;
 }
 
-function parseOFXBuffer(buffer: ArrayBuffer): ParsedTx[] {
+function parseOFXBuffer(buffer: ArrayBuffer): { transactions: ParsedTx[]; statementBalance: OFXStatementBalance | null } {
   let text: string;
   try { text=new TextDecoder('windows-1252').decode(buffer); } catch { text=new TextDecoder('utf-8').decode(buffer); }
   if (!text.includes('OFXHEADER')&&!text.includes('<OFX>')) throw new Error('Formato inválido. O arquivo não é um OFX reconhecido.');
@@ -236,7 +237,7 @@ function parseOFXBuffer(buffer: ArrayBuffer): ParsedTx[] {
       source:'ofx',
     });
   }
-  return transactions;
+  return { transactions, statementBalance: extractOFXStatementBalance(text) };
 }
 
 // ─── PDF ─────────────────────────────────────────────────────────────────────
@@ -333,18 +334,19 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
 
   try {
     let transactions: ParsedTx[];
+    let statementBalance: OFXStatementBalance | null = null;
 
     if (type === 'csv') {
       transactions = parseCSVBuffer(buffer, mapping ?? null);
     } else if (type === 'ofx') {
-      transactions = parseOFXBuffer(buffer);
+      ({ transactions, statementBalance } = parseOFXBuffer(buffer));
     } else if (type === 'pdf') {
       transactions = await parsePDFBuffer(buffer, password);
     } else {
       throw new Error(`Tipo de arquivo não suportado: "${type}". Use csv, ofx ou pdf.`);
     }
 
-    self.postMessage({ id, success: true, transactions });
+    self.postMessage({ id, success: true, transactions, statementBalance });
   } catch (err: unknown) {
     const e = err as WorkerError;
     const payload: Record<string, unknown> = { id, success: false, error: e.message };
