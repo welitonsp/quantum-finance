@@ -1,6 +1,6 @@
 // src/features/transactions/ImportButton.tsx
 // Fluxo de estados: idle → parsing → [col_mapping] → ai_processing → preview → importing → success | error | reconciliation
-import React, { useState, useRef, useCallback, useEffect } from 'react';
+import React, { useState, useRef, useCallback, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { UploadCloud, X, FileUp } from 'lucide-react';
@@ -17,6 +17,8 @@ import type { AllowedCategory } from '../../shared/schemas/financialSchemas';
 import { isExpense } from '../../utils/transactionUtils';
 import { findImportCandidateTransactions } from './importCandidateSearch';
 import { useAccounts } from '../../hooks/useAccounts';
+import { useCreditCards } from '../../hooks/useCreditCards';
+import { detectInvoicePayments, paidInvoiceMonthForPayment } from './import/invoicePaymentMatch';
 import { DATA_BACKEND } from '../../shared/config/backend';
 import { formatBRL } from '../../shared/types/money';
 import { applyStatementBalanceSupabase } from '../../shared/services/supabase/reconciliationSupabase';
@@ -94,6 +96,18 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
   const bankAccounts = bankAccountsForImport(accounts);
   const canApplyBalance = statementBalance !== null && fileFirstDate !== null;
   const { parseFile, parseFileWithMapping } = useParserWorker();
+
+  // Pagamento de fatura no extrato: liga ao cartão para não contar o gasto
+  // duas vezes (nas compras do cartão e no pagamento). txId → cardId ('' = não ligar).
+  const { cards } = useCreditCards(uid ?? '', existingTransactions);
+  const invoiceSuggestions = useMemo(
+    () => (status === 'preview' ? detectInvoicePayments(preview, cards, existingTransactions) : []),
+    [status, preview, cards, existingTransactions],
+  );
+  const [invoiceLinks, setInvoiceLinks] = useState<Record<string, string>>({});
+  useEffect(() => {
+    setInvoiceLinks(Object.fromEntries(invoiceSuggestions.map(s => [s.txId, s.cardId ?? ''])));
+  }, [invoiceSuggestions]);
 
   const deduplicate = useCallback((parsed: ParsedTransaction[]) => {
     const existingHashes = new Set<string>();
@@ -347,7 +361,13 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
     setStatus('importing');
     try {
       const accountId = await resolveTargetAccount();
-      const txs = accountId ? selectedTxs.map(tx => ({ ...tx, accountId })) : selectedTxs;
+      const linked = selectedTxs.map(tx => {
+        const card = cards.find(c => c.id === invoiceLinks[tx.id]);
+        return card
+          ? { ...tx, cardId: card.id, paidInvoiceMonth: paidInvoiceMonthForPayment(tx.date, card.closingDay) }
+          : tx;
+      });
+      const txs = accountId ? linked.map(tx => ({ ...tx, accountId })) : linked;
       const { added, reconciledCount, invalidCount, duplicates, validCount } =
         await processResolvedImportBatch(uid, txs, onImportTransactions, existingTransactions);
       await applyBalance(accountId);
@@ -371,7 +391,7 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
       setErrorMessage(getUserFriendlyErrorMessage(rawErr, 'import_reconcile'));
       setStatus('error');
     }
-  }, [uid, onImportTransactions, existingTransactions, resolveTargetAccount, applyBalance]);
+  }, [uid, onImportTransactions, existingTransactions, resolveTargetAccount, applyBalance, cards, invoiceLinks]);
 
   const handleApplyMapping = useCallback((mapping: { dateIdx: number; descIdx: number; valueIdx: number }) => {
     if (colMapState?.file) void processFile(colMapState.file, mapping);
@@ -515,6 +535,39 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
                                   : 'Escolha a conta para o saldo do app bater com o banco.'}
                               </p>
                             )}
+                          </div>
+                        )}
+                        {invoiceSuggestions.length > 0 && (
+                          <div className="mb-4 p-3 rounded-2xl border border-quantum-border bg-quantum-bg/60 space-y-2">
+                            <p className="text-xs font-bold text-quantum-fgMuted uppercase tracking-wider">
+                              Pagamento de fatura ({invoiceSuggestions.length})
+                            </p>
+                            <p className="text-xs text-quantum-fgMuted">
+                              Ligado ao cartão, o pagamento abate a fatura e não conta como gasto de novo.
+                            </p>
+                            {invoiceSuggestions.map(sug => {
+                              const tx = preview.find(p => p.id === sug.txId);
+                              if (!tx) return null;
+                              const selectId = `invoice-link-${sug.txId}`;
+                              return (
+                                <div key={sug.txId} className="flex flex-col sm:flex-row sm:items-center gap-2">
+                                  <label htmlFor={selectId} className="flex-1 text-sm text-quantum-fg truncate">
+                                    {tx.description} · {String(tx.date).split('-').reverse().join('/')} · {formatBRL(tx.value_cents ?? 0)}
+                                  </label>
+                                  <select
+                                    id={selectId}
+                                    value={invoiceLinks[sug.txId] ?? ''}
+                                    onChange={e => setInvoiceLinks(prev => ({ ...prev, [sug.txId]: e.target.value }))}
+                                    className="bg-quantum-bg border border-quantum-border rounded-xl px-3 py-2 text-sm text-quantum-fg"
+                                  >
+                                    <option value="">Não é pagamento de fatura</option>
+                                    {cards.filter(c => c.active !== false).map(c => (
+                                      <option key={c.id} value={c.id}>Fatura do {c.name}</option>
+                                    ))}
+                                  </select>
+                                </div>
+                              );
+                            })}
                           </div>
                         )}
                         {preview.length === 0 ? (
