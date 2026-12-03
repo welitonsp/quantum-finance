@@ -260,4 +260,39 @@ describe('useCreditCards - limite em centavos', () => {
 
     unmount();
   });
+
+  it('regressão: fechamento 31 em 1º de março não zera a fatura nem ignora o pagamento', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2027, 2, 1, 12, 0, 0)); // 01/03/2027, horário local
+    try {
+      mockOnSnapshot.mockImplementation((_q: unknown, onNext: (snap: { docs: Array<{ id: string; data: () => Record<string, unknown> }> }) => void) => {
+        onNext({
+          docs: [{
+            id: 'card-31',
+            data: () => ({
+              name: 'Card 31', limit: 100000, closingDay: 31, dueDay: 10,
+              color: '#ff0000', active: true,
+            }),
+          }],
+        });
+        return vi.fn();
+      });
+
+      const { result, unmount } = renderHook(() => useCreditCards('uid-1', [
+        // Fecha 28/02: esta é da fatura anterior (fev/27 rotulada 2027-01)
+        { id: 'antes', cardId: 'card-31', type: 'saida', value_cents: 1000, date: '2027-02-27' },
+        // Fatura atual: 28/02 a 30/03
+        { id: 'a', cardId: 'card-31', type: 'saida', value_cents: 20000, date: '2027-02-28' },
+        { id: 'b', cardId: 'card-31', type: 'saida', value_cents: 30000, date: '2027-03-01' },
+        { id: 'pg', cardId: 'card-31', type: 'saida', value_cents: 10000, date: '2027-03-01', paidInvoiceMonth: '2027-02' },
+      ] as never));
+
+      await waitFor(() => expect(result.current.cards).toHaveLength(1));
+      // 200,00 + 300,00 − 100,00 de pagamento = 400,00
+      expect(result.current.cards[0]?.metrics.faturaCents).toBe(40000);
+      unmount();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
