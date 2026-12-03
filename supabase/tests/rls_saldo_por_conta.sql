@@ -1,6 +1,7 @@
 -- Testes do saldo por conta (cash_position): abertura + lançamentos da conta
 -- depois da abertura e até hoje; compra no cartão só sai quando a fatura é paga;
--- transferência já está no saldo de abertura; cada usuário só vê o seu.
+-- transferência conta pela data (sai da origem e entra no destino quando a
+-- data chega) e pode ser excluída pelo dono; cada usuário só vê o seu.
 -- Rodar: psql -v ON_ERROR_STOP=1 -f supabase/tests/rls_saldo_por_conta.sql
 \set QUIET on
 begin;
@@ -67,13 +68,47 @@ begin
     raise exception 'FALHA: saldo da corrente em abril % (esperado 595000)', v_corrente;
   end if;
 
-  -- transferência pela RPC: move o saldo de abertura, sem contar duas vezes
+  -- transferência pela RPC: entra no saldo pela data, sem mexer na abertura
   perform public.create_transfer('00000000-0000-0000-0000-00000000b0f1', '00000000-0000-0000-0000-00000000b0f2',
                                  100000, '2026-03-20', 'Para poupança', 'teste-saldo-conta-1');
   select balance_cents into v_corrente from public.cash_position('2026-03-31') where account_id = '00000000-0000-0000-0000-00000000b0f1';
   select balance_cents into v_poupanca from public.cash_position('2026-03-31') where account_id = '00000000-0000-0000-0000-00000000b0f2';
   if v_corrente <> 525000 or v_poupanca <> 100000 then
     raise exception 'FALHA: transferência mudou saldos para % e % (esperado 525000 e 100000)', v_corrente, v_poupanca;
+  end if;
+  if (select balance_cents from public.accounts where id = '00000000-0000-0000-0000-00000000b0f1') <> 300000 then
+    raise exception 'FALHA: transferência mexeu no saldo de abertura';
+  end if;
+
+  -- transferência com data futura só conta quando a data chega
+  perform public.create_transfer('00000000-0000-0000-0000-00000000b0f1', '00000000-0000-0000-0000-00000000b0f2',
+                                 50000, '2026-04-10', 'Agendada', 'teste-saldo-conta-2');
+  select balance_cents into v_corrente from public.cash_position('2026-03-31') where account_id = '00000000-0000-0000-0000-00000000b0f1';
+  if v_corrente <> 525000 then
+    raise exception 'FALHA: transferência futura já saiu: %', v_corrente;
+  end if;
+  select balance_cents into v_corrente from public.cash_position('2026-04-30') where account_id = '00000000-0000-0000-0000-00000000b0f1';
+  select balance_cents into v_poupanca from public.cash_position('2026-04-30') where account_id = '00000000-0000-0000-0000-00000000b0f2';
+  if v_corrente <> 445000 or v_poupanca <> 150000 then
+    raise exception 'FALHA: em abril % e % (esperado 445000 e 150000)', v_corrente, v_poupanca;
+  end if;
+
+  -- transferência com data antes da abertura já está no saldo de abertura
+  perform public.create_transfer('00000000-0000-0000-0000-00000000b0f1', '00000000-0000-0000-0000-00000000b0f2',
+                                 7777, '2026-02-15', 'Antiga', 'teste-saldo-conta-3');
+  select balance_cents into v_corrente from public.cash_position('2026-03-31') where account_id = '00000000-0000-0000-0000-00000000b0f1';
+  if v_corrente <> 525000 then
+    raise exception 'FALHA: transferência antes da abertura contou: %', v_corrente;
+  end if;
+
+  -- o dono exclui a transferência de março: o saldo volta
+  update public.transactions set deleted_at = now()
+   where idempotency_key = 'teste-saldo-conta-1';
+  if not found then raise exception 'FALHA: dono não excluiu a transferência'; end if;
+  select balance_cents into v_corrente from public.cash_position('2026-03-31') where account_id = '00000000-0000-0000-0000-00000000b0f1';
+  select balance_cents into v_poupanca from public.cash_position('2026-03-31') where account_id = '00000000-0000-0000-0000-00000000b0f2';
+  if v_corrente <> 625000 or v_poupanca <> 0 then
+    raise exception 'FALHA: depois de excluir % e % (esperado 625000 e 0)', v_corrente, v_poupanca;
   end if;
 
   -- só as próprias contas (2) + a linha sem conta
