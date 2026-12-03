@@ -24,6 +24,7 @@ import { useForecast } from '../hooks/useForecast';
 import { useBudgets } from '../hooks/useBudgets';
 const BudgetWidget     = lazy(() => import('./BudgetWidget'));
 import { IntelStrip } from './IntelStrip';
+import { pendingRecurringIncomeCents } from '../lib/recurringIncome';
 import KPICards from './KPICards';
 import type { Transaction, ModuleBalances, CategoryDataPoint, Account, RecurringTask } from '../shared/types/transaction';
 import { toCentavos, type Centavos } from '../shared/types/money';
@@ -180,6 +181,13 @@ export default function DashboardContent({
     const today = new Date();
     return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
   }, []);
+
+  // Salário e outras receitas fixas que ainda vão cair neste mês: sem isso a
+  // projeção de fim de mês só via o gasto e ficava pessimista (achado de QA).
+  const pendingIncomeCents = useMemo(
+    () => pendingRecurringIncomeCents(recurringTasks, todayYYYYMM),
+    [recurringTasks, todayYYYYMM],
+  );
 
   const remainingDays = useMemo(() => {
     const today = new Date();
@@ -366,6 +374,7 @@ export default function DashboardContent({
                 cardOpenInvoicesCents={totalFaturaCents}
                 currentMonth={todayYYYYMM}
                 budgets={budgets}
+                pendingRecurringIncomeCents={pendingIncomeCents}
                 onNavigate={setCurrentPage}
                 onPropose={handleInsightPropose}
               />
@@ -506,7 +515,10 @@ export default function DashboardContent({
 
       {/* KPIs de período — receita, despesa, saldo, projeção */}
       <motion.div variants={itemVariants}>
-        <KPICards transactions={transactions} />
+        <KPICards
+          transactions={transactions}
+          pendingIncomeCents={currentYYYYMM === todayYYYYMM ? pendingIncomeCents : undefined}
+        />
       </motion.div>
 
       {/* KPIs + Gráficos com filtro de tempo */}

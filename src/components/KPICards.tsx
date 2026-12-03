@@ -4,11 +4,14 @@ import { TrendingUp, TrendingDown, Wallet, CalendarClock } from 'lucide-react';
 import { useFinancialKPIs } from '../hooks/useFinancialKPIs';
 import { formatCurrency } from '../utils/formatters';
 import type { Transaction } from '../shared/types/transaction';
+import type { Centavos } from '../shared/types/money';
 
 // ─── Props ────────────────────────────────────────────────────────────────────
 
 interface Props {
   transactions: Transaction[];
+  /** Receitas recorrentes ainda por cair no mês (entram só na projeção). */
+  pendingIncomeCents?: Centavos | undefined;
 }
 
 // ─── Tipos internos ───────────────────────────────────────────────────────────
@@ -25,9 +28,9 @@ interface CardDef {
 
 // ─── Componente ───────────────────────────────────────────────────────────────
 
-export default function KPICards({ transactions }: Props) {
+export default function KPICards({ transactions, pendingIncomeCents }: Props) {
   const { totalIncome, totalExpense, balance, burnRate, projectedBalance } =
-    useFinancialKPIs(transactions);
+    useFinancialKPIs(transactions, undefined, pendingIncomeCents);
 
   const balPositive  = balance          >= 0;
   const projPositive = projectedBalance >= 0;

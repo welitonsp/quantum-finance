@@ -36,6 +36,11 @@ export interface InsightContext {
    * diretamente, pois as parcelas já constam em transações futuras.
    */
   futureInstallmentsCents?: Centavos;
+  /**
+   * Receitas recorrentes que ainda caem no mês corrente e não estão nos
+   * lançamentos (ver `pendingRecurringIncomeCents`). Somadas só à projeção.
+   */
+  pendingRecurringIncomeCents?: Centavos | undefined;
 }
 
 // ─── Result types ─────────────────────────────────────────────────────────────
@@ -375,11 +380,12 @@ export function computeForecast(ctx: InsightContext): ForecastResult {
   const dailyBurnCents      = daysPassed > 0 ? expenseCents.dividedBy(daysPassed) : new Decimal(0);
   const projectedExtraSpend = dailyBurnCents.times(daysRemaining);
   const projectedExpense    = expenseCents.plus(projectedExtraSpend);
-  const projectedBalance    = incomeCents.minus(projectedExpense);
+  const projectedIncome     = incomeCents.plus(ctx.pendingRecurringIncomeCents ?? 0);
+  const projectedBalance    = projectedIncome.minus(projectedExpense);
 
   return {
     projectedBalanceCents:  projectedBalance.toDecimalPlaces(0, Decimal.ROUND_FLOOR).toNumber() as Centavos,
-    projectedIncomeCents:   incomeCents.toDecimalPlaces(0, Decimal.ROUND_FLOOR).toNumber() as Centavos,
+    projectedIncomeCents:   projectedIncome.toDecimalPlaces(0, Decimal.ROUND_FLOOR).toNumber() as Centavos,
     projectedExpenseCents:  projectedExpense.toDecimalPlaces(0, Decimal.ROUND_FLOOR).toNumber() as Centavos,
     daysRemaining,
   };

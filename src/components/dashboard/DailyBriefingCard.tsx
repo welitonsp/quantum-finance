@@ -26,6 +26,8 @@ interface Props {
   cardOpenInvoicesCents: Centavos;
   currentMonth: string; // YYYY-MM format
   budgets: Budget[];
+  /** Receitas recorrentes ainda por cair no mês (entram na previsão do saldo). */
+  pendingRecurringIncomeCents?: Centavos | undefined;
   /** Optional navigation callback — if provided, each item shows a CTA link. */
   onNavigate?: (page: string) => void;
   /** Optional — when set, anomaly items show a "Criar orçamento" CTA. */
@@ -61,12 +63,15 @@ export function DailyBriefingCard({
   cardOpenInvoicesCents,
   currentMonth,
   budgets,
+  pendingRecurringIncomeCents,
   onNavigate,
   onPropose,
 }: Props): JSX.Element | null {
   const { items, forecast } = useMemo(() => {
     const today = localDateKey(); // YYYY-MM-DD local
-    const ctx: InsightContext = { transactions, accounts, today, currentMonth, cardOpenInvoicesCents };
+    const ctx: InsightContext = {
+      transactions, accounts, today, currentMonth, cardOpenInvoicesCents, pendingRecurringIncomeCents,
+    };
 
     const anomalies = computeAnomalies(ctx);
     const kpis = computeKPIs(ctx);
