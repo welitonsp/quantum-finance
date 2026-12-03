@@ -527,14 +527,19 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
         </ErrorBoundary>
       </AppShell>
 
-      <button
-        onClick={() => setIsAIChatOpen(true)}
-        aria-label="Abrir assistente Quantum AI"
-        data-testid="ai-chat-fab"
-        className="fixed bottom-20 right-6 lg:bottom-8 lg:right-8 w-14 h-14 bg-cyan-600 hover:bg-cyan-500 rounded-2xl flex items-center justify-center shadow-lg z-50 group border border-white/20"
-      >
-        <BrainCircuit className="w-7 h-7 text-white group-hover:animate-pulse" />
-      </button>
+      {/* Botão da IA: some com o menu lateral aberto (o menu vive dentro do
+          AppShell, que é z-10, então nenhum z-index interno o põe acima deste
+          botão) e fica acima da barra inferior contando a área segura do iPhone. */}
+      {!isMobileMenuOpen && (
+        <button
+          onClick={() => setIsAIChatOpen(true)}
+          aria-label="Abrir assistente Quantum AI"
+          data-testid="ai-chat-fab"
+          className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] right-6 lg:bottom-8 lg:right-8 w-14 h-14 bg-cyan-600 hover:bg-cyan-500 rounded-2xl flex items-center justify-center shadow-lg z-30 group border border-white/20"
+        >
+          <BrainCircuit className="w-7 h-7 text-white group-hover:animate-pulse" />
+        </button>
+      )}
 
       {isSettingsOpen && (
         <ErrorBoundary label="Configurações">
