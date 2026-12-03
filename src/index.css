@@ -217,6 +217,16 @@
     background: var(--q-input-bg);
     border: 1px solid var(--q-input-border);
   }
+  /* Safari do iPhone dá zoom ao focar campo com fonte < 16px; no celular
+     todo campo usa 16px (text-base), no desktop volta ao tamanho do design. */
+  @media (max-width: 639px) {
+    input:not([type='checkbox']):not([type='radio']):not([type='range']),
+    select,
+    textarea,
+    .input-quantum {
+      font-size: 16px;
+    }
+  }
   .input-quantum:focus {
     border-color: rgba(0, 230, 138, 0.4);
     box-shadow: 0 0 0 3px rgba(0, 230, 138, 0.08), 0 0 15px rgba(0, 230, 138, 0.05);

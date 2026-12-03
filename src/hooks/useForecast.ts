@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import type { Transaction } from '../shared/types/transaction';
 import { calculateForecast } from '../utils/forecastEngine';
-import { isIncome as checkIncomeStr } from '../utils/transactionUtils';
+import { isIncome as checkIncomeStr, isConsumptionExpense } from '../utils/transactionUtils';
 import { getTransactionAbsCentavos } from '../utils/transactionUtils';
 import { generateHash } from '../utils/hashGenerator';
 import { fromCentavos } from '../shared/types/money';
@@ -101,8 +101,10 @@ export function computeMCInputs(
     if (!tx.date) continue;
     if (tx.value_cents === undefined) continue;
     const v = getTransactionAbsCentavos(tx);
-    if (isIncomeTx(tx)) dailyInc.set(tx.date, (dailyInc.get(tx.date) ?? 0) + v);
-    else                 dailyExp.set(tx.date, (dailyExp.get(tx.date) ?? 0) + v);
+    // Transferência entre contas próprias não é gasto nem renda; pagamento de
+    // fatura quita compras que já entraram como despesa (não contar duas vezes).
+    if (isIncomeTx(tx))                dailyInc.set(tx.date, (dailyInc.get(tx.date) ?? 0) + v);
+    else if (isConsumptionExpense(tx)) dailyExp.set(tx.date, (dailyExp.get(tx.date) ?? 0) + v);
   }
 
   // Build 30-point daily expense vector (0 for empty days)

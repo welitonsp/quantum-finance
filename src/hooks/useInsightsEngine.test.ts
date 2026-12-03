@@ -6,6 +6,7 @@ import {
   computeTrend,
   detectAnomalies,
   buildSuggestions,
+  comparablePeriods,
 } from './useInsightsEngine';
 import type { Transaction } from '../shared/types/transaction';
 import type { Centavos } from '../shared/types/money';
@@ -156,5 +157,32 @@ describe('buildSuggestions', () => {
     };
     const suggestions = buildSuggestions([], trend, []);
     expect(suggestions.some(s => s.priority === 'high')).toBe(true);
+  });
+});
+
+describe('comparablePeriods', () => {
+  const txs = [
+    makeTx({ id: 'd1', type: 'entrada', date: '2026-12-01' }),
+    makeTx({ id: 'd20', type: 'entrada', date: '2026-12-20' }),   // agendado
+    makeTx({ id: 'n1', type: 'entrada', date: '2026-11-02' }),
+    makeTx({ id: 'n15', type: 'entrada', date: '2026-11-15' }),
+  ];
+
+  it('mês corrente: compara até o mesmo dia nos dois meses', () => {
+    const r = comparablePeriods(txs, 2026, 12, { y: 2026, m: 12, d: 2 });
+    expect(r.current.map(t => t.id)).toEqual(['d1']);
+    expect(r.previous.map(t => t.id)).toEqual(['n1']);
+  });
+
+  it('mês passado: compara meses inteiros', () => {
+    const r = comparablePeriods(txs, 2026, 12, { y: 2027, m: 1, d: 5 });
+    expect(r.current.map(t => t.id)).toEqual(['d1', 'd20']);
+    expect(r.previous.map(t => t.id)).toEqual(['n1', 'n15']);
+  });
+
+  it('não acusa queda de receita no início do mês quando o ritmo é igual', () => {
+    const r = comparablePeriods(txs, 2026, 12, { y: 2026, m: 12, d: 2 });
+    const trend = computeTrend(r.current, r.previous);
+    expect(trend?.type).not.toBe('income_down');
   });
 });

@@ -160,6 +160,17 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
     globals: true,
+    // Valores falsos para o SDK Firebase legado inicializar nos testes (o CI já
+    // os define em ci.yml). Sem eles, `npm test` local quebrava 10 suítes —
+    // inclusive testes do Supabase que importam o Firebase de forma indireta.
+    env: {
+      VITE_FIREBASE_API_KEY: 'test-api-key',
+      VITE_FIREBASE_AUTH_DOMAIN: 'test.firebaseapp.com',
+      VITE_FIREBASE_PROJECT_ID: 'demo-test',
+      VITE_FIREBASE_STORAGE_BUCKET: 'demo-test.appspot.com',
+      VITE_FIREBASE_MESSAGING_SENDER_ID: '123456789',
+      VITE_FIREBASE_APP_ID: '1:123456789:web:test',
+    },
     css: false,
 
     include: [

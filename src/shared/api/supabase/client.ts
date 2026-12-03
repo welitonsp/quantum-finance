@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { createResilientFetch } from './resilientFetch';
 
 /**
  * Cliente Supabase do navegador (migração Firebase → Supabase, etapa 1).
@@ -79,6 +80,8 @@ export function getSupabase(): SupabaseClient {
       autoRefreshToken: true,
       detectSessionInUrl: true,
     },
+    // Tempo limite + nova tentativa em leitura (rede móvel instável).
+    global: { fetch: createResilientFetch() },
   });
   return _client;
 }

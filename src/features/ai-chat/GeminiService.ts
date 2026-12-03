@@ -14,6 +14,7 @@ import type { Transaction } from '../../shared/types/transaction';
 import type { RecurringTask } from '../../shared/types/transaction';
 import { getTransactionAbsCentavos } from '../../utils/transactionUtils';
 import { fromCentavos, toCentavos } from '../../shared/types/money';
+import { parseTxDate } from '../../shared/lib/txDate';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 interface FinancialContext {
@@ -233,7 +234,7 @@ export class GeminiService {
       const byMonth: Record<string, Record<string, number>> = {};
       historicalTxs.forEach(tx => {
         if (tx.type !== 'saida' && tx.type !== 'despesa') return;
-        const d   = new Date(tx.date ?? '');
+        const d   = parseTxDate(tx.date ?? '');
         const key = `${d.getFullYear()}-${d.getMonth()}`;
         if (!byMonth[key]) byMonth[key] = {};
         const cat = tx.category ?? 'Outros';

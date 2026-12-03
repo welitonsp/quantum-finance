@@ -455,6 +455,9 @@ function windowPage(rows: TransactionRow[], q: WindowQuery, offset: number, exte
 
 let channelSeq = 0;
 
+/** Espera após o último evento em tempo real antes de recarregar a janela. */
+export const REALTIME_DEBOUNCE_MS = 400;
+
 export const transactionGatewaySupabase: TransactionGateway = {
   subscribeWindow(uid, q, onNext, onError) {
     let active = true;
@@ -481,16 +484,30 @@ export const transactionGatewaySupabase: TransactionGateway = {
       onNext({ ...windowPage(rows, q, 0, extent), coversLoaded: true, exhausted });
     };
 
+    // Agrupa rajadas de eventos (ex.: importação de 1.000 linhas = 1.000 eventos)
+    // numa recarga só, REALTIME_DEBOUNCE_MS depois do último evento.
+    let debounceTimer: ReturnType<typeof setTimeout> | null = null;
+    const schedule = (): void => {
+      if (debounceTimer !== null) clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(() => { debounceTimer = null; void run(); }, REALTIME_DEBOUNCE_MS);
+    };
+    // Voltou a conexão (rede móvel): eventos perdidos enquanto offline → recarrega.
+    const onOnline = (): void => schedule();
+    if (typeof window !== 'undefined') window.addEventListener('online', onOnline);
+
     void run();
     const channel = getSupabase()
       .channel(`transactions:${uid}:${++channelSeq}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'transactions', filter: `user_id=eq.${uid}` },
-        () => { void run(); })
-      // Recarrega quando o canal entra: cobre mudanças entre a consulta inicial e a assinatura.
+        () => { schedule(); })
+      // Recarrega quando o canal entra (ou reentra após queda): cobre mudanças
+      // entre a consulta inicial e a assinatura.
       .subscribe((status: string) => { if (status === 'SUBSCRIBED') void run(); });
 
     return () => {
       active = false;
+      if (debounceTimer !== null) clearTimeout(debounceTimer);
+      if (typeof window !== 'undefined') window.removeEventListener('online', onOnline);
       void getSupabase().removeChannel(channel);
     };
   },

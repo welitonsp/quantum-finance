@@ -6,6 +6,7 @@ import toast from 'react-hot-toast';
 import {
   useDebts,
   calcMonthlyPaymentCents,
+  calcRemainingAfterPaymentCents,
   daysUntilDue,
   type Debt,
   type DebtCategory,
@@ -481,8 +482,7 @@ export default function DebtModule({ uid }: Props) {
     setProcessingId(debt.id);
     try {
       const newPaid      = debt.paidInstallments + 1;
-      const installmentCents = calcMonthlyPaymentCents(debt.remainingCents, debt.interestRate, remaining);
-      const newRemaining = Math.max(0, debt.remainingCents - installmentCents) as Centavos;
+      const newRemaining = calcRemainingAfterPaymentCents(debt.remainingCents, debt.interestRate, remaining);
       const isNowPaid    = newPaid >= debt.installments;
       await updateDebt(debt.id, {
         paidInstallments: newPaid,

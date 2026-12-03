@@ -595,10 +595,12 @@ export default function DashboardContent({
         />
       )}
 
-      {/* ── FAB MOBILE ────────────────────────────────────────── */}
+      {/* ── FAB MOBILE ──────────────────────────────────────────
+          Acima da barra inferior (z-40) e do botão da IA (bottom-20), e abaixo
+          do menu lateral aberto: antes cobria o item "Mais" da barra. */}
       <button
         onClick={() => setIsFormOpen(true)}
-        className="fixed bottom-6 right-6 lg:hidden w-14 h-14 bg-gradient-to-br from-cyan-500 to-violet-500 rounded-full flex items-center justify-center shadow-2xl shadow-cyan-500/50 z-50 active:scale-95 transition-transform"
+        className="fixed bottom-[calc(9.5rem+env(safe-area-inset-bottom))] right-6 lg:hidden w-14 h-14 bg-gradient-to-br from-cyan-500 to-violet-500 rounded-full flex items-center justify-center shadow-2xl shadow-cyan-500/50 z-30 active:scale-95 transition-transform"
         aria-label="Nova transação"
       >
         <ArrowRightLeft className="w-6 h-6 text-quantum-fg" />
