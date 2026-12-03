@@ -105,7 +105,7 @@ export default function CentroComandoWidget({ budgetAlerts, recurringTasks, card
       }
     }
 
-    // 3. Despesas fixas vencendo em ≤5 dias
+    // 3. Recorrentes vencendo em ≤5 dias (receita fixa não é chamada de despesa)
     const ativas = recurringTasks.filter(t => t.active);
     for (const task of ativas) {
       const dias = diasParaRecorrente(task);
@@ -113,7 +113,7 @@ export default function CentroComandoWidget({ budgetAlerts, recurringTasks, card
         items.push({
           id:        `rec-${task.id}`,
           tipo:      'recorrente',
-          titulo:    `Despesa fixa em ${dias === 0 ? 'hoje' : `${dias}d`}: ${task.description}`,
+          titulo:    `${task.type === 'entrada' ? 'Receita fixa' : 'Despesa fixa'} em ${dias === 0 ? 'hoje' : `${dias}d`}: ${task.description}`,
           descricao: task.value_cents !== undefined
             ? formatBRL(task.value_cents)
             : task.value !== null && task.value !== undefined ? formatBRL(toCentavos(task.value)) : task.description,
