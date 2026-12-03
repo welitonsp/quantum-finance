@@ -11,6 +11,7 @@ import { getTransactionAbsCentavos, isExpense, isInvoicePayment } from '../utils
 import { fromCentavos } from '../shared/types/money';
 import { computeBurnRate, localToday, type BurnRate } from '../lib/burnRate';
 import { formatCurrency, formatPercent } from '../utils/formatters';
+import { parseTxDate } from '../shared/lib/txDate';
 
 interface Props {
   transactions?: Transaction[];
@@ -115,7 +116,7 @@ function AnomaliesPanel({ transactions, currentMonth, currentYear }: AnomaliesPa
     const catAtual: Record<string, number> = {};
     transactions.forEach(tx => {
       if (!isExpense(tx.type) || isInvoicePayment(tx)) return;
-      const d = new Date((tx.date ?? tx.createdAt) as string);
+      const d = parseTxDate((tx.date ?? tx.createdAt) as string);
       if (d.getMonth() + 1 !== currentMonth || d.getFullYear() !== currentYear) return;
       const cat = tx.category ?? 'Outros';
       catAtual[cat] = (catAtual[cat] ?? 0) + txAmountReais(tx);
@@ -125,7 +126,7 @@ function AnomaliesPanel({ transactions, currentMonth, currentYear }: AnomaliesPa
     mesesAnteriores.forEach(({ month, year }) => {
       transactions.forEach(tx => {
         if (!isExpense(tx.type) || isInvoicePayment(tx)) return;
-        const d = new Date((tx.date ?? tx.createdAt) as string);
+        const d = parseTxDate((tx.date ?? tx.createdAt) as string);
         if (d.getMonth() + 1 !== month || d.getFullYear() !== year) return;
         const cat = tx.category ?? 'Outros';
         catMedia[cat] = (catMedia[cat] ?? 0) + txAmountReais(tx);

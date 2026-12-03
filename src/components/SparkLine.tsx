@@ -2,6 +2,7 @@ import { useMemo, memo } from 'react';
 import type { Transaction } from '../shared/types/transaction';
 import { getTransactionAbsCentavos, isIncome } from '../utils/transactionUtils';
 import { fromCentavos } from '../shared/types/money';
+import { parseTxDate } from '../shared/lib/txDate';
 
 interface Props {
   transactions: Transaction[];
@@ -16,7 +17,7 @@ export const SparkLine = memo(({ transactions, months = 6 }: Props) => {
       return { m: d.getMonth(), y: d.getFullYear(), net: 0 };
     });
     (transactions || []).forEach(t => {
-      const d = new Date(String(t.date || t.createdAt));
+      const d = parseTxDate(String(t.date || t.createdAt));
       const b = buckets.find(b => b.m === d.getMonth() && b.y === d.getFullYear());
       if (b) {
         const value = fromCentavos(getTransactionAbsCentavos(t));
