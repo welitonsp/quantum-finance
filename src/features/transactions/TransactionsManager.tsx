@@ -9,6 +9,7 @@ import type { Transaction } from '../../shared/types/transaction';
 import type { BulkUpdate } from '../../hooks/useTransactions';
 import { useCategories } from '../../hooks/useCategories';
 import { useAccounts } from '../../hooks/useAccounts';
+import { transactionRepo } from '../../shared/services/transactionRepo';
 import { auth } from '../../shared/api/firebase/auth';
 import AuditTimeline from '../../components/AuditTimeline';
 import TransactionHistoryDrawer from '../../components/TransactionHistoryDrawer';
@@ -359,6 +360,7 @@ export default function TransactionsManager({
         onOpenAudit={() => setAuditOpen(true)}
         filtered={filtered}
         transactions={transactions}
+        {...(effectiveUid ? { loadReportTransactions: () => transactionRepo.getTransactions(effectiveUid) } : {})}
         accountNames={accountNames}
         reportPickerOpen={reportPickerOpen}
         setReportPickerOpen={setReportPickerOpen}

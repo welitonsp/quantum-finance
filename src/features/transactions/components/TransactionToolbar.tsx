@@ -1,6 +1,7 @@
 // src/features/transactions/components/TransactionToolbar.tsx
 // Barra de filtros, busca, ordenação, tabs e exportação
-import { useId, type RefObject } from 'react';
+import { useId, useState, type RefObject } from 'react';
+import toast from 'react-hot-toast';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Search, Filter, X, SlidersHorizontal,
@@ -84,6 +85,8 @@ interface TransactionToolbarProps {
   // Export
   filtered: Transaction[];
   transactions: Transaction[];
+  /** Histórico completo para o relatório mensal (a lista da tela é só uma janela). */
+  loadReportTransactions?: () => Promise<Transaction[]>;
   /** Nome de cada conta por id, para a coluna Conta do CSV. */
   accountNames?: ReadonlyMap<string, string>;
 
@@ -152,6 +155,7 @@ export function TransactionToolbar({
   filtered,
   accountNames,
   transactions,
+  loadReportTransactions,
   reportPickerOpen,
   setReportPickerOpen,
   reportYear,
@@ -161,6 +165,23 @@ export function TransactionToolbar({
   searchRef,
 }: TransactionToolbarProps) {
   const fieldId = useId();
+  const [generatingReport, setGeneratingReport] = useState(false);
+
+  async function handleMonthlyReport(): Promise<void> {
+    const pad = (n: number) => String(n).padStart(2, '0');
+    setGeneratingReport(true);
+    try {
+      const source = loadReportTransactions ? await loadReportTransactions() : transactions;
+      const csv = generateMonthlyReportCSV(source, reportYear, reportMonth);
+      downloadCSV(`relatorio-${reportYear}-${pad(reportMonth)}.csv`, csv);
+      setReportPickerOpen(false);
+    } catch {
+      // Sem o histórico completo o relatório sairia incompleto em silêncio.
+      toast.error('Não foi possível carregar todos os lançamentos. O relatório não foi gerado.');
+    } finally {
+      setGeneratingReport(false);
+    }
+  }
   const hasAdvancedFilter =
     filtersOpen || !!filterCat || !!dateFrom || !!dateTo || !!valueMin || !!valueMax || !!filterOrigin || filterReconciliationStatus !== 'all';
 
@@ -329,16 +350,13 @@ export function TransactionToolbar({
                     </div>
                   </div>
                   <button
-                    onClick={() => {
-                      const pad = (n: number) => String(n).padStart(2, '0');
-                      const csv = generateMonthlyReportCSV(transactions, reportYear, reportMonth);
-                      downloadCSV(`relatorio-${reportYear}-${pad(reportMonth)}.csv`, csv);
-                      setReportPickerOpen(false);
-                    }}
-                    className="w-full flex items-center justify-center gap-2 py-2 rounded-xl text-xs font-bold bg-quantum-accent/15 border border-quantum-accent/30 text-quantum-accent hover:bg-quantum-accent/25 transition-colors"
+                    onClick={() => { void handleMonthlyReport(); }}
+                    disabled={generatingReport}
+                    aria-busy={generatingReport}
+                    className="w-full flex items-center justify-center gap-2 py-2 rounded-xl text-xs font-bold bg-quantum-accent/15 border border-quantum-accent/30 text-quantum-accent hover:bg-quantum-accent/25 transition-colors disabled:opacity-60 disabled:cursor-wait"
                   >
                     <Download className="w-3.5 h-3.5" />
-                    Baixar CSV
+                    {generatingReport ? 'Gerando…' : 'Baixar CSV'}
                   </button>
                 </motion.div>
               )}
