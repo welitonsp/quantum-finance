@@ -2,13 +2,15 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { parseTxDate } from './txDate';
 
 describe('parseTxDate', () => {
-  // O erro só aparece fora de UTC: roda no fuso de São Paulo (UTC-3).
+  // O erro só aparece fora de UTC: tenta rodar no fuso de São Paulo (UTC-3).
+  // Com --pool=threads (coverage) o TZ não muda em runtime, então as
+  // asserções abaixo não dependem do fuso efetivo.
   const originalTz = process.env.TZ;
   beforeAll(() => { process.env.TZ = 'America/Sao_Paulo'; });
   afterAll(() => { process.env.TZ = originalTz; });
 
-  it('confirma o fuso de teste: o parser padrão erra o dia', () => {
-    expect(new Date('2026-12-01').getDate()).toBe(30);
+  it('YYYY-MM-DD vira meia-noite local, não meia-noite UTC', () => {
+    expect(parseTxDate('2026-12-01').getTime()).toBe(new Date(2026, 11, 1).getTime());
   });
 
   it('YYYY-MM-DD fica no mesmo dia e mês no fuso local', () => {
