@@ -177,6 +177,29 @@ export function calcMonthlyPaymentCents(
 }
 
 /**
+ * Saldo devedor depois de pagar UMA parcela (Tabela Price).
+ *
+ * A parcela paga juros do mês e amortiza o resto:
+ *   novoSaldo = saldo + juros(saldo × r) − parcela
+ * Abater a parcela inteira do saldo (sem os juros) fazia as parcelas
+ * seguintes encolherem e a dívida "acabar" antes da hora.
+ * Na última parcela o saldo zera (resíduo de arredondamento incluído).
+ */
+export function calcRemainingAfterPaymentCents(
+  remainingCents: Centavos,
+  interestRate: number,
+  remainingInstallments: number,
+): Centavos {
+  if (remainingInstallments <= 1 || remainingCents <= 0) return 0 as Centavos;
+  const payment  = calcMonthlyPaymentCents(remainingCents, interestRate, remainingInstallments);
+  const interest = new Decimal(remainingCents)
+    .times(new Decimal(interestRate.toString()))
+    .toDecimalPlaces(0, Decimal.ROUND_HALF_UP)
+    .toNumber();
+  return Math.max(0, remainingCents + interest - payment) as Centavos;
+}
+
+/**
  * Returns next due date (YYYY-MM-DD) for a debt based on dueDayOfMonth.
  * If that day has already passed this month, returns next month's date.
  */
