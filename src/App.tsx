@@ -257,7 +257,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
   }, [togglePrivacy, setIsFormOpen, setIsAIChatOpen, setTransactionToDelete]);
 
   return (
-    <div className="flex h-screen overflow-hidden font-sans transition-colors duration-500 relative">
+    <div className="flex h-screen h-[100dvh] overflow-hidden font-sans transition-colors duration-500 relative">
       <Toaster position="bottom-right" />
       <OfflineIndicator />
       <ConfirmDeleteModal
