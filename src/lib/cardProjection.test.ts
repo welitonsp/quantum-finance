@@ -30,6 +30,24 @@ function charge(spec: ChargeSpec): Transaction {
 
 // ─── invoiceCompetenciaForDate ────────────────────────────────────────────────
 describe('invoiceCompetenciaForDate', () => {
+  it('fechamento 31 em fevereiro fecha no último dia do mês', () => {
+    expect(invoiceCompetenciaForDate('2027-02-27', 31)).toBe('2027-01');
+    expect(invoiceCompetenciaForDate('2027-02-28', 31)).toBe('2027-02');
+    expect(invoiceCompetenciaForDate('2027-03-01', 31)).toBe('2027-02');
+    expect(invoiceCompetenciaForDate('2027-03-30', 31)).toBe('2027-02');
+    expect(invoiceCompetenciaForDate('2027-03-31', 31)).toBe('2027-03');
+  });
+
+  it('fechamento 30 em fevereiro de ano bissexto fecha no dia 29', () => {
+    expect(invoiceCompetenciaForDate('2028-02-28', 30)).toBe('2028-01');
+    expect(invoiceCompetenciaForDate('2028-02-29', 30)).toBe('2028-02');
+  });
+
+  it('fechamento 31 em mês de 30 dias fecha no dia 30', () => {
+    expect(invoiceCompetenciaForDate('2027-04-29', 31)).toBe('2027-03');
+    expect(invoiceCompetenciaForDate('2027-04-30', 31)).toBe('2027-04');
+  });
+
   it('dia < closingDay → janela aberta no mês anterior', () => {
     expect(invoiceCompetenciaForDate('2025-03-05', 10)).toBe('2025-02');
   });

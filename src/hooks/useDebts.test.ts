@@ -38,7 +38,7 @@ vi.mock('../shared/api/firebase/index', () => ({ db: { _isMock: true } }));
 vi.mock('../shared/lib/firebaseErrorHandling', () => ({ logSanitizedFirebaseError: mockLog }));
 
 import {
-  useDebts, calcMonthlyPaymentCents, nextDueDateStr, daysUntilDue,
+  useDebts, calcMonthlyPaymentCents, calcRemainingAfterPaymentCents, nextDueDateStr, daysUntilDue,
 } from './useDebts';
 import type { Centavos } from '../shared/types/money';
 
@@ -70,6 +70,36 @@ describe('calcMonthlyPaymentCents', () => {
     expect(pmt).toBeGreaterThan(Math.round(100000 / 12));
     expect(pmt).toBeLessThan(100000);
     expect(Number.isInteger(pmt)).toBe(true);
+  });
+});
+
+describe('calcRemainingAfterPaymentCents (Tabela Price)', () => {
+  const c = (n: number) => n as Centavos;
+
+  it('a 1ª parcela paga os juros do mês e só amortiza o resto', () => {
+    // R$ 10.000 a 5% a.m. em 12x: parcela R$ 1.128,25; juros R$ 500
+    expect(calcMonthlyPaymentCents(c(1_000_000), 0.05, 12)).toBe(112_825);
+    expect(calcRemainingAfterPaymentCents(c(1_000_000), 0.05, 12)).toBe(937_175);
+  });
+
+  it('a parcela fica constante e a dívida zera exatamente na última', () => {
+    let saldo = c(1_000_000);
+    const parcelas: number[] = [];
+    for (let restantes = 12; restantes >= 1; restantes--) {
+      parcelas.push(calcMonthlyPaymentCents(saldo, 0.05, restantes));
+      saldo = calcRemainingAfterPaymentCents(saldo, 0.05, restantes);
+    }
+    expect(saldo).toBe(0);
+    for (const p of parcelas) expect(Math.abs(p - 112_825)).toBeLessThanOrEqual(1);
+  });
+
+  it('sem juros, abate a parcela simples', () => {
+    expect(calcRemainingAfterPaymentCents(c(120_000), 0, 12)).toBe(110_000);
+  });
+
+  it('última parcela ou saldo zero → 0', () => {
+    expect(calcRemainingAfterPaymentCents(c(5_000), 0.05, 1)).toBe(0);
+    expect(calcRemainingAfterPaymentCents(c(0), 0.05, 5)).toBe(0);
   });
 });
 

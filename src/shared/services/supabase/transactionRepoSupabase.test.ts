@@ -35,8 +35,10 @@ import {
   mapSupabaseErrorCode,
   transactionGatewaySupabase as gateway,
   mapTransactionRow,
+  REALTIME_DEBOUNCE_MS,
   toTransactionColumns,
   transactionRepoSupabase as repo,
+  FULL_HISTORY_BLOCK,
   type TransactionRow,
 } from './transactionRepoSupabase';
 
@@ -103,6 +105,25 @@ describe('transactionRepoSupabase', () => {
     expect(txs).toHaveLength(1);
     expect(calls).toContainEqual({ op: 'is', args: ['deleted_at', null] });
     expect(calls).toContainEqual({ op: 'order', args: ['created_at', { ascending: false }] });
+  });
+
+  it('getTransactions lê o histórico inteiro em blocos, sem parar no limite do servidor', async () => {
+    const bloco = (n: number, off: number) =>
+      Array.from({ length: n }, (_, i) => ({ ...baseRow, id: `t${off + i}` }));
+    results = [
+      { data: bloco(FULL_HISTORY_BLOCK, 0), error: null },
+      { data: bloco(FULL_HISTORY_BLOCK, FULL_HISTORY_BLOCK), error: null },
+      { data: bloco(3, 2 * FULL_HISTORY_BLOCK), error: null },
+    ];
+    const txs = await repo.getTransactions('u1');
+    expect(txs).toHaveLength(2 * FULL_HISTORY_BLOCK + 3);
+    const ranges = calls.filter(c => c.op === 'range').map(c => c.args);
+    expect(ranges).toEqual([
+      [0, FULL_HISTORY_BLOCK - 1],
+      [FULL_HISTORY_BLOCK, 2 * FULL_HISTORY_BLOCK - 1],
+      [2 * FULL_HISTORY_BLOCK, 3 * FULL_HISTORY_BLOCK - 1],
+    ]);
+    expect(calls).toContainEqual({ op: 'order', args: ['id', { ascending: false }] });
   });
 
   it('cria transação validada e sem user_id', async () => {
@@ -252,13 +273,19 @@ describe('transactionGatewaySupabase', () => {
     const onChange = channel.on.mock.calls[channel.on.mock.calls.length - 1]?.[2] as () => void;
     const subCalls = channel.subscribe.mock.calls;
     const onStatus = subCalls[subCalls.length - 1]?.[0] as (s: string) => void;
+    vi.useFakeTimers();
     onChange();
+    await vi.advanceTimersByTimeAsync(REALTIME_DEBOUNCE_MS);
+    vi.useRealTimers();
     await flush();
     onStatus('SUBSCRIBED');
     await flush();
     expect(pages).toHaveLength(3);
     stop();
+    vi.useFakeTimers();
     onChange();
+    await vi.advanceTimersByTimeAsync(REALTIME_DEBOUNCE_MS);
+    vi.useRealTimers();
     await flush();
     expect(pages).toHaveLength(3);
   });
@@ -299,11 +326,57 @@ describe('transactionGatewaySupabase', () => {
       { data: [{ ...baseRow, id: 'w499' }, { ...baseRow, id: 'old1' }, { ...baseRow, id: 'old2' }], error: null },
     ];
     const onChange = channel.on.mock.calls[channel.on.mock.calls.length - 1]?.[2] as () => void;
+    vi.useFakeTimers();
     onChange();
+    await vi.advanceTimersByTimeAsync(REALTIME_DEBOUNCE_MS);
+    vi.useRealTimers();
     await flush();
     expect(calls.filter(c => c.op === 'range').map(c => c.args)).toEqual([[0, 499], [500, 999]]);
     expect(pages[pages.length - 1]).toMatchObject({ rawCount: 503, coversLoaded: true, exhausted: true });
     stop();
+  });
+
+  it('rajada de eventos em tempo real (importação) vira UMA recarga só', async () => {
+    results = [{ data: [baseRow], error: null }];
+    const pages: unknown[] = [];
+    const stop = gateway.subscribeWindow('u1', {}, p => pages.push(p), () => {});
+    await flush();
+    const onChange = channel.on.mock.calls[channel.on.mock.calls.length - 1]?.[2] as () => void;
+
+    calls.length = 0;
+    results = [{ data: [baseRow], error: null }];
+    vi.useFakeTimers();
+    for (let i = 0; i < 50; i++) onChange();
+    await vi.advanceTimersByTimeAsync(REALTIME_DEBOUNCE_MS - 1);
+    expect(calls.filter(c => c.op === 'range')).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(1);
+    vi.useRealTimers();
+    await flush();
+    expect(calls.filter(c => c.op === 'range')).toHaveLength(1);
+    stop();
+  });
+
+  it('ao voltar a conexão, recarrega a janela; ao parar, deixa de ouvir', async () => {
+    results = [{ data: [baseRow], error: null }];
+    const pages: unknown[] = [];
+    const stop = gateway.subscribeWindow('u1', {}, p => pages.push(p), () => {});
+    await flush();
+    expect(pages).toHaveLength(1);
+    results = [{ data: [baseRow], error: null }];
+    vi.useFakeTimers();
+    window.dispatchEvent(new Event('online'));
+    await vi.advanceTimersByTimeAsync(REALTIME_DEBOUNCE_MS);
+    vi.useRealTimers();
+    await flush();
+    expect(pages).toHaveLength(2);
+
+    stop();
+    vi.useFakeTimers();
+    window.dispatchEvent(new Event('online'));
+    await vi.advanceTimersByTimeAsync(REALTIME_DEBOUNCE_MS);
+    vi.useRealTimers();
+    await flush();
+    expect(pages).toHaveLength(2);
   });
 
   it('fetchOne, create idempotente e newId uuid', async () => {

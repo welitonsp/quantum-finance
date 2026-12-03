@@ -4,7 +4,7 @@ import { ListChecks, TrendingUp, TrendingDown, Scale, type LucideIcon } from 'lu
 import TransactionsManager from '../features/transactions/TransactionsManager';
 import type { Transaction } from '../shared/types/transaction';
 import type { BulkUpdate } from '../hooks/useTransactions';
-import { getTransactionAbsCentavos, isIncome } from '../utils/transactionUtils';
+import { calculateTransactionTotalsCents } from '../features/transactions/transactionGroupUtils';
 import { fromCentavos } from '../shared/types/money';
 import type { UserCategory } from '../shared/schemas/categorySchemas';
 
@@ -87,14 +87,15 @@ export default function HistoryPage({
   onServerCategoryFilter,
   onAddNew,
 }: Props) {
+  // Soma em centavos; transferência entre contas próprias fica fora de entradas e saídas.
   const stats = useMemo(() => {
-    let totalIn = 0, totalOut = 0;
-    transactions.forEach(tx => {
-      const v = fromCentavos(getTransactionAbsCentavos(tx));
-      if (isIncome(tx.type)) totalIn += v;
-      else                   totalOut += v;
-    });
-    return { count: transactions.length, totalIn, totalOut, net: totalIn - totalOut };
+    const t = calculateTransactionTotalsCents(transactions);
+    return {
+      count:    transactions.length,
+      totalIn:  fromCentavos(t.totalInCents),
+      totalOut: fromCentavos(t.totalOutCents),
+      net:      fromCentavos(t.netCents),
+    };
   }, [transactions]);
 
   const netPositive = stats.net >= 0;

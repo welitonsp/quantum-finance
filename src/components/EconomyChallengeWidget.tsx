@@ -7,6 +7,7 @@ import { useChallenges, computeChallengeProgress, XP_MILESTONES, type Challenge,
 import { isExpense as checkExpense } from '../utils/transactionUtils';
 import { getTransactionCentavos } from '../utils/transactionUtils';
 import { formatCurrency } from '../utils/formatters';
+import { parseTxDate } from '../shared/lib/txDate';
 
 interface Props {
   uid:          string;
@@ -33,7 +34,7 @@ function computeBaseline(transactions: Transaction[], category: string): number 
   for (const tx of transactions) {
     if (!checkExpense(tx.type) || tx.category !== category || !tx.date) continue;
     const mk = tx.date.slice(0, 7);
-    const txDate = new Date(tx.date);
+    const txDate = parseTxDate(tx.date);
     const monthsAgo = (now.getFullYear() - txDate.getFullYear()) * 12 + (now.getMonth() - txDate.getMonth());
     if (monthsAgo < 0 || monthsAgo > 3) continue;
     months.add(mk);

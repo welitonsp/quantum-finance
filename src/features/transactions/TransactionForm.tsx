@@ -335,7 +335,7 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
     >
       <motion.div
         variants={panelVariants} initial="hidden" animate="visible" exit="exit"
-        className="relative w-full sm:max-w-lg bg-quantum-card border border-quantum-border rounded-t-3xl sm:rounded-2xl shadow-2xl overflow-hidden"
+        className="relative w-full sm:max-w-lg bg-quantum-card border border-quantum-border rounded-t-3xl sm:rounded-2xl shadow-2xl max-h-[92dvh] overflow-y-auto overscroll-contain pb-[env(safe-area-inset-bottom)]"
         style={{ boxShadow: '0 0 60px rgba(0,230,138,0.08), 0 25px 50px rgba(0,0,0,0.6)' }}
         onClick={e => e.stopPropagation()}
       >
