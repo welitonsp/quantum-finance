@@ -43,18 +43,29 @@ export interface CardProjectionInput {
   transactions: Transaction[];
   /** Data de referência (hoje) no formato YYYY-MM-DD. */
   referenceDateISO: string;
+  /** Dia de vencimento (1–31). Sem ele, a fatura fechada a pagar não é calculada. */
+  dueDay?: number;
 }
 
 export interface CardProjectionResult {
   /** Competência da fatura atual (YYYY-MM). */
   currentCompetencia: string;
-  /** Fatura atual líquida em centavos. */
+  /** Fatura atual (aberta) líquida em centavos. */
   currentInvoiceCents: Centavos;
+  /** Competência da fatura fechada mais recente (YYYY-MM): a anterior à aberta. */
+  closedCompetencia: string;
+  /**
+   * Fatura fechada que ainda vai vencer (entre o fechamento e o vencimento),
+   * líquida dos pagamentos, em centavos. 0 depois do vencimento ou sem dueDay.
+   */
+  closedInvoiceCents: Centavos;
+  /** Vencimento da fatura fechada (YYYY-MM-DD), ou null sem dueDay. */
+  closedDueDateISO: string | null;
   /** Faturas futuras com saldo líquido > 0, ordenadas por competência crescente. */
   futureInvoices: CardInvoicePeriod[];
   /** Total comprometido em faturas futuras (soma dos líquidos) em centavos. */
   committedFutureCents: Centavos;
-  /** Total em aberto = fatura atual + comprometido futuro, em centavos. */
+  /** Total em aberto = fatura fechada a pagar + fatura atual + comprometido futuro, em centavos. */
   openTotalCents: Centavos;
   /** Limite efetivo disponível = max(0, limite − total em aberto), em centavos. */
   effectiveAvailableCents: Centavos;
@@ -87,6 +98,30 @@ export function invoiceCompetenciaForDate(dateISO: string, closingDay: number): 
     if (labelMonth < 1) { labelMonth = 12; labelYear -= 1; }
   }
   return `${labelYear}-${String(labelMonth).padStart(2, '0')}`;
+}
+
+function shiftMonth(ym: string, delta: number): string {
+  const [y, m] = ym.split('-').map(Number) as [number, number];
+  const total = y * 12 + (m - 1) + delta;
+  return `${Math.floor(total / 12)}-${String((total % 12) + 1).padStart(2, '0')}`;
+}
+
+function clampedDate(ym: string, day: number): string {
+  const [y, m] = ym.split('-').map(Number) as [number, number];
+  const d = Math.min(day, new Date(y, m, 0).getDate());
+  return `${ym}-${String(d).padStart(2, '0')}`;
+}
+
+/**
+ * Vencimento da fatura que FECHOU no início da janela `currentCompetencia`.
+ * O fechamento cai no dia `closingDay` do mês `currentCompetencia`; o
+ * vencimento é no mesmo mês quando `dueDay > closingDay` (fecha 5, vence 15) e
+ * no mês seguinte quando não (fecha 25, vence 5). Dias 29–31 são limitados ao
+ * fim do mês.
+ */
+export function closedInvoiceDueDate(currentCompetencia: string, closingDay: number, dueDay: number): string {
+  const dueMonth = dueDay > closingDay ? currentCompetencia : shiftMonth(currentCompetencia, 1);
+  return clampedDate(dueMonth, dueDay);
 }
 
 function txDateYMD(tx: Transaction): string {
@@ -134,6 +169,19 @@ export function projectCardInvoices(input: CardProjectionInput): CardProjectionR
 
   const currentInvoiceCents = buildPeriod(currentCompetencia).netCents;
 
+  // Fatura fechada: entre o fechamento e o vencimento ela ainda vai sair da
+  // conta e continua ocupando o limite. Depois do vencimento o app assume que
+  // foi paga (muitos pagamentos são feitos fora do app e não ficam ligados ao
+  // cartão), para não travar o limite com faturas antigas.
+  const closedCompetencia = shiftMonth(currentCompetencia, -1);
+  const validDue = input.dueDay !== undefined && input.dueDay >= 1 && input.dueDay <= 31;
+  const closedDueDateISO = validDue
+    ? closedInvoiceDueDate(currentCompetencia, closingDay, input.dueDay as number)
+    : null;
+  const closedInvoiceCents = (closedDueDateISO !== null && referenceDateISO.slice(0, 10) <= closedDueDateISO
+    ? buildPeriod(closedCompetencia).netCents
+    : 0) as Centavos;
+
   const futureInvoices = [...chargesByComp.keys()]
     .filter(comp => comp > currentCompetencia)
     .sort()
@@ -145,15 +193,28 @@ export function projectCardInvoices(input: CardProjectionInput): CardProjectionR
     0 as Centavos,
   );
 
-  const openTotalCents = (currentInvoiceCents + committedFutureCents) as Centavos;
+  const openTotalCents = (closedInvoiceCents + currentInvoiceCents + committedFutureCents) as Centavos;
   const effectiveAvailableCents = Math.max(0, limitCents - openTotalCents) as Centavos;
 
   return {
     currentCompetencia,
     currentInvoiceCents,
+    closedCompetencia,
+    closedInvoiceCents,
+    closedDueDateISO,
     futureInvoices,
     committedFutureCents,
     openTotalCents,
     effectiveAvailableCents,
   };
+}
+
+/**
+ * Competência que um pagamento feito em `referenceDateISO` quita: a fatura
+ * fechada, se ainda houver saldo dela antes do vencimento; senão a aberta.
+ * Quem paga entre o fechamento e o vencimento está pagando a fatura fechada.
+ */
+export function invoiceCompetenciaToPay(input: CardProjectionInput): string {
+  const p = projectCardInvoices(input);
+  return p.closedInvoiceCents > 0 ? p.closedCompetencia : p.currentCompetencia;
 }

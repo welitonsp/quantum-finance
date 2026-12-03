@@ -159,7 +159,11 @@ export interface CardMetrics {
   alertLevel: 'safe' | 'warning' | 'critical';
   /** Total comprometido em parcelas/faturas futuras em centavos inteiros (FASE C). */
   committedFutureCents: Centavos;
-  /** Total em aberto = fatura atual + comprometido futuro, em centavos (FASE C). */
+  /** Fatura fechada que ainda vai vencer, líquida dos pagamentos, em centavos (0 fora da janela). */
+  closedInvoiceCents?: Centavos;
+  /** Vencimento da fatura fechada (YYYY-MM-DD) quando há saldo a pagar; senão null. */
+  closedDueDateISO?: string | null;
+  /** Total em aberto = fatura fechada a pagar + fatura atual + comprometido futuro, em centavos. */
   openTotalCents: Centavos;
   /** Limite EFETIVO = max(0, limite − total em aberto), em centavos (FASE C). */
   effectiveAvailableCents: Centavos;

@@ -149,6 +149,9 @@ function PayInvoiceModal({ card, accounts, onClose, onPay }: PayInvoiceModalProp
   }, [onClose]);
 
   const payableAccounts = accounts.filter(a => a.type !== 'cartao');
+  // Entre o fechamento e o vencimento, a fatura a pagar é a FECHADA.
+  const payingClosed = (card.metrics.closedInvoiceCents ?? 0) > 0;
+  const amountToPay = payingClosed ? (card.metrics.closedInvoiceCents ?? card.metrics.faturaCents) : card.metrics.faturaCents;
   const canSubmit = Boolean(fromAccountId) && !isSubmitting;
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -156,7 +159,7 @@ function PayInvoiceModal({ card, accounts, onClose, onPay }: PayInvoiceModalProp
     if (!canSubmit) return;
     setIsSubmitting(true);
     try {
-      await onPay(card.id, card.metrics.faturaCents, fromAccountId);
+      await onPay(card.id, amountToPay, fromAccountId);
       toast.success('Pagamento registrado!');
       onClose();
     } catch (err) {
@@ -196,9 +199,13 @@ function PayInvoiceModal({ card, accounts, onClose, onPay }: PayInvoiceModalProp
 
         <form onSubmit={(e) => void handleSubmit(e)} className="px-5 pb-5 pt-4 space-y-4">
           <div className="flex justify-between items-center p-3 bg-quantum-bgSecondary rounded-xl">
-            <span className="text-xs text-quantum-fgMuted">Valor da fatura</span>
+            <span className="text-xs text-quantum-fgMuted">
+              {payingClosed && card.metrics.closedDueDateISO
+                ? `Fatura fechada · vence ${formatDiaMes(card.metrics.closedDueDateISO)}`
+                : 'Valor da fatura'}
+            </span>
             <span className="text-sm font-bold text-quantum-red font-mono">
-              {formatBRL(card.metrics.faturaCents)}
+              {formatBRL(amountToPay)}
             </span>
           </div>
 
@@ -232,6 +239,11 @@ function PayInvoiceModal({ card, accounts, onClose, onPay }: PayInvoiceModalProp
       </motion.div>
     </motion.div>
   );
+}
+
+/** "2026-12-15" → "15/12" (sem Date, sem fuso). */
+function formatDiaMes(iso: string): string {
+  return `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 }
 
 // ─── CardForm ─────────────────────────────────────────────────────────────────
@@ -473,7 +485,7 @@ export default function CreditCardManager({ uid, transactions = [], accounts = [
 
                   <div className="grid grid-cols-3 gap-2 text-center">
                     <div className="bg-quantum-bgSecondary rounded-xl p-2.5">
-                      <p className="text-[9px] text-quantum-fgMuted uppercase tracking-wider mb-1">Fatura</p>
+                      <p className="text-[9px] text-quantum-fgMuted uppercase tracking-wider mb-1">Atual</p>
                       <p className="text-xs font-bold text-quantum-red font-mono">{formatCurrency(fromCentavos(card.metrics.faturaCents))}</p>
                     </div>
                     <div className="bg-quantum-bgSecondary rounded-xl p-2.5">
@@ -485,6 +497,13 @@ export default function CreditCardManager({ uid, transactions = [], accounts = [
                       <p className="text-xs font-bold text-quantum-fg">Dia {card.closingDay}</p>
                     </div>
                   </div>
+
+                  {(card.metrics.closedInvoiceCents ?? 0) > 0 && card.metrics.closedDueDateISO && (
+                    <div className="flex items-center justify-between bg-red-500/10 border border-red-500/20 rounded-xl p-2.5" data-testid="fatura-fechada">
+                      <span className="text-[11px] text-quantum-fg">Fatura fechada · vence {formatDiaMes(card.metrics.closedDueDateISO)}</span>
+                      <span className="text-xs font-bold text-quantum-red font-mono">{formatCurrency(fromCentavos(card.metrics.closedInvoiceCents ?? 0))}</span>
+                    </div>
+                  )}
 
                   {card.metrics.futureInvoices.length > 0 && (
                     <div className="bg-quantum-bgSecondary/60 rounded-xl p-2.5 space-y-1.5">
@@ -507,7 +526,7 @@ export default function CreditCardManager({ uid, transactions = [], accounts = [
                   )}
 
                   <div className="flex gap-2">
-                    {card.metrics.faturaCents > 0 && (
+                    {(card.metrics.faturaCents > 0 || (card.metrics.closedInvoiceCents ?? 0) > 0) && (
                       <button
                         onClick={() => setPayingCard(card)}
                         className="flex-1 flex items-center justify-center gap-1.5 py-2 bg-blue-500/10 border border-blue-500/20 rounded-xl text-xs text-blue-400 hover:text-blue-300 hover:border-blue-400/40 transition-all"
