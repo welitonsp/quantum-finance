@@ -2,6 +2,7 @@
 import type { Transaction } from '../shared/types/transaction';
 import { getTransactionAbsCentavos, isExpense } from './transactionUtils';
 import { fromCentavos } from '../shared/types/money';
+import { parseTxDate } from '../shared/lib/txDate';
 
 interface ChartDataPoint {
   dia:       string;
@@ -31,7 +32,7 @@ export function calculateForecast(
 
   const gastosPorDia = Array<number>(diasNoMes).fill(0);
   despesas.forEach(tx => {
-    const dataTx = new Date(tx.date ?? (tx as Transaction & { createdAt?: string }).createdAt ?? '');
+    const dataTx = parseTxDate(tx.date ?? (tx as Transaction & { createdAt?: string }).createdAt ?? '');
     const dia    = dataTx.getDate();
     if (dia >= 1 && dia <= diasNoMes) {
       gastosPorDia[dia - 1] = (gastosPorDia[dia - 1] ?? 0) + getTransactionAbsCentavos(tx);
