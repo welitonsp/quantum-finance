@@ -180,7 +180,7 @@ describe('detectarTarifas — ordenação', () => {
 });
 
 describe('detectarTarifas — frequência alta e fallback de valor', () => {
-  it('adiciona razão de meses consecutivos quando frequência ≥ 6', () => {
+  it('adiciona razão com o número de meses quando frequência ≥ 6', () => {
     // 6 meses distintos dentro da janela (dez/2024 – maio/2025)
     const meses = ['2024-12', '2025-01', '2025-02', '2025-03', '2025-04', '2025-05'];
     const txs = meses.map((ym) =>
@@ -193,7 +193,7 @@ describe('detectarTarifas — frequência alta e fallback de valor', () => {
     const r = detectarTarifas(txs);
     expect(r.tarifas[0]!.frequencia).toBe(6);
     expect(r.tarifas[0]!.risco).toBe('alto');
-    expect(r.tarifas[0]!.razoes.some((rz) => rz.includes('6 meses consecutivos'))).toBe(true);
+    expect(r.tarifas[0]!.razoes.some((rz) => rz.includes('Aparece em 6 meses'))).toBe(true);
   });
 
   it('usa value legado quando value_cents está ausente', () => {
@@ -244,5 +244,55 @@ describe('detectarTarifas — janela de tempo', () => {
     // Janela de 1 mês: apenas maio → frequencia=1 → não detecta
     const r = detectarTarifas(txs, 1);
     expect(r.tarifas).toHaveLength(0);
+  });
+});
+
+describe('detectarTarifas — extrato real', () => {
+  // FIXED_NOW está em 2025; usa os 5 meses anteriores
+  const meses = ['2024-12', '2025-01', '2025-02', '2025-03', '2025-04'];
+  function extrato(): Transaction[] {
+    const out: Transaction[] = [];
+    for (const ym of meses) {
+      const mm = ym.slice(5);
+      out.push(makeTx({ description: `TAR PACOTE ITAU ${mm}/25`, value_cents: 4590 as Centavos, date: `${ym}-02`, category: 'Tarifas Bancárias' }));
+      out.push(makeTx({ description: 'JUROS LIMITE DA CONTA', value_cents: 12000 as Centavos, date: `${ym}-03`, category: 'Outros' }));
+      out.push(makeTx({ description: 'UBER TRIP', value_cents: 2500 as Centavos, date: `${ym}-04`, category: 'Transporte' }));
+      out.push(makeTx({ description: 'PADARIA PAO QUENTE', value_cents: 1800 as Centavos, date: `${ym}-06`, category: 'Alimentação' }));
+    }
+    return out;
+  }
+
+  it('agrupa a tarifa mesmo com mês/ano na descrição', () => {
+    const r = detectarTarifas(extrato());
+    const pacote = r.tarifas.find((t) => t.descricaoNormalizada === 'tar pacote itau');
+    expect(pacote?.frequencia).toBe(5);
+    expect(pacote?.risco).toBe('alto');
+  });
+
+  it('juros acima de R$ 80 entram', () => {
+    const r = detectarTarifas(extrato());
+    const juros = r.tarifas.find((t) => t.descricaoNormalizada === 'juros limite da conta');
+    expect(juros?.risco).toBe('alto');
+  });
+
+  it('consumo repetido (Uber, padaria) não é tarifa', () => {
+    const r = detectarTarifas(extrato());
+    expect(r.tarifas.map((t) => t.descricaoNormalizada)).toEqual(
+      expect.not.arrayContaining(['uber trip', 'padaria pao quente']),
+    );
+    expect(r.tarifas).toHaveLength(2);
+  });
+
+  it('custo anual soma só alto e médio risco', () => {
+    const r = detectarTarifas(extrato());
+    // (4590 + 12000) × 12
+    expect(r.totalEstimadoAnualCents).toBe(199080);
+  });
+
+  it('"tar" só casa como palavra inteira', () => {
+    const txs = meses.slice(0, 3).map((ym) =>
+      makeTx({ description: 'GUITARRA AULA', value_cents: 5000 as Centavos, date: `${ym}-10`, category: 'Diversos' }));
+    const r = detectarTarifas(txs);
+    expect(r.tarifas.every((t) => t.risco !== 'alto')).toBe(true);
   });
 });

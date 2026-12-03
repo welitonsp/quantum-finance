@@ -90,7 +90,9 @@ export default function AntiTarifaPage({ uid }: Props) {
       <p className="text-xs text-quantum-fgMuted">
         Analisadas <strong>{relatorio.transacoesAnalisadas}</strong> transações de saída nos últimos{' '}
         <strong>{relatorio.periodoAnalisadoMeses} meses</strong>.
-        Cobranças acima de R$ 80,00 ou que aparecem em apenas 1 mês são excluídas automaticamente.
+        Ficam de fora cobranças que aparecem em apenas 1 mês, compras de consumo (mercado, transporte, restaurante)
+        e valores acima de R$ 80,00, exceto juros, IOF, encargos e o que está na categoria Tarifas Bancárias.
+        O custo anual soma só alto e médio risco.
       </p>
 
       {relatorio.tarifas.length === 0 ? (
