@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { parseBRLToCents } from './transactionGroupUtils';
+import { parseBRLToCents, calculateTransactionTotalsCents } from './transactionGroupUtils';
+import type { Transaction } from '../../shared/types/transaction';
 
 describe('parseBRLToCents', () => {
   it('converte "10,50" para 1050', () => {
@@ -36,5 +37,21 @@ describe('parseBRLToCents', () => {
 
   it('retorna null para formato US (ponto como decimal)', () => {
     expect(parseBRLToCents('1,234.56')).toBeNull();
+  });
+});
+
+describe('calculateTransactionTotalsCents', () => {
+  const tx = (type: string, value_cents: number) =>
+    ({ type, value_cents, value: value_cents / 100, schemaVersion: 2 }) as unknown as Transaction;
+
+  it('transferência entre contas próprias não conta como saída nem entrada', () => {
+    const t = calculateTransactionTotalsCents([tx('saida', 50000), tx('transferencia', 10000), tx('entrada', 20000)]);
+    expect(t.totalOutCents).toBe(50000);
+    expect(t.totalInCents).toBe(20000);
+    expect(t.netCents).toBe(-30000);
+  });
+
+  it('só transferências: tudo zero', () => {
+    expect(calculateTransactionTotalsCents([tx('transferencia', 10000)])).toEqual({ totalInCents: 0, totalOutCents: 0, netCents: 0 });
   });
 });

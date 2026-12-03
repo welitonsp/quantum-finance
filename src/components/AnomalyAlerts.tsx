@@ -5,6 +5,7 @@ import { AlertTriangle, TrendingDown, TrendingUp } from 'lucide-react';
 import { GeminiService } from '../features/ai-chat/GeminiService';
 import type { Transaction } from '../shared/types/transaction';
 import { formatBRL } from '../shared/types/money';
+import { parseTxDate } from '../shared/lib/txDate';
 
 interface Props {
   transactions: Transaction[];
@@ -16,12 +17,12 @@ function getMonthRange(tx: Transaction[]): { current: Transaction[]; historical:
   const m = now.getMonth();
 
   const current    = tx.filter(t => {
-    const d = new Date(t.date ?? '');
+    const d = parseTxDate(t.date ?? '');
     return d.getFullYear() === y && d.getMonth() === m;
   });
 
   const historical = tx.filter(t => {
-    const d = new Date(t.date ?? '');
+    const d = parseTxDate(t.date ?? '');
     const tYear = d.getFullYear();
     const tMonth = d.getMonth();
     return tYear < y || (tYear === y && tMonth < m);

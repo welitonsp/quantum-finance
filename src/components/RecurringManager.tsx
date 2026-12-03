@@ -1,12 +1,12 @@
 import { useState, useMemo, useId } from 'react';
 import { Plus, Trash2, Repeat, AlertTriangle, Wallet, Calendar, X, CheckCircle2, Pause, Play, Clock } from 'lucide-react';
-import Decimal from 'decimal.js';
 import { useRecurring } from '../hooks/useRecurring';
 import { logSanitizedFirebaseError } from '../shared/lib/firebaseErrorHandling';
 import { formatCurrency } from '../utils/formatters';
 import toast from 'react-hot-toast';
 import type { Account, BusinessDayRule, RecurringTask } from '../shared/types/transaction';
-import { fromCentavos, toCentavos } from '../shared/types/money';
+import { formatBRL, fromCentavos, toCentavos } from '../shared/types/money';
+import { isRecurringIncome, recurringCents, summarizeRecurring } from '../lib/recurringSummary';
 interface Props {
   uid: string;
   /** Contas do usuário: a recorrente pode lançar direto numa conta de ativo. */
@@ -41,27 +41,9 @@ export default function RecurringManager({ uid, accounts = [] }: Props) {
   const assetAccounts = useMemo(() => accounts.filter(a => ASSET_ACCOUNT_TYPES.has(a.type)), [accounts]);
   const accountName = useMemo(() => new Map(accounts.map(a => [a.id, a.name])), [accounts]);
 
-  const { totalMensal, totalAnual, itensAtivos } = useMemo(() => {
-    let mensal = new Decimal(0);
-    let anual  = new Decimal(0);
-    let ativos = 0;
-
-    const tasks = recurringTasks ?? [];
-    tasks.forEach(item => {
-      if (item.active !== false) {
-        ativos++;
-        const val = new Decimal(item.value ?? 0);
-        if (item.frequency === 'mensal') {
-          mensal = mensal.plus(val);
-          anual  = anual.plus(val.times(12));
-        } else if (item.frequency === 'anual') {
-          anual  = anual.plus(val);
-          mensal = mensal.plus(val.dividedBy(12));
-        }
-      }
-    });
-    return { totalMensal: mensal.toNumber(), totalAnual: anual.toNumber(), itensAtivos: ativos };
-  }, [recurringTasks]);
+  // Receitas fixas (ex.: salário) não somam no impacto das despesas.
+  const resumo = useMemo(() => summarizeRecurring(recurringTasks), [recurringTasks]);
+  const itensAtivos = resumo.despesasAtivas + resumo.receitasAtivas;
 
   const handleAddRecurring = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -148,7 +130,10 @@ export default function RecurringManager({ uid, accounts = [] }: Props) {
             <Wallet className="w-4 h-4 text-red-400" />
             <span className="text-[10px] font-bold uppercase tracking-widest">Impacto Mensal</span>
           </div>
-          <span className="font-mono text-3xl font-black text-quantum-fg tracking-tight">{formatCurrency(totalMensal)}</span>
+          <span className="font-mono text-3xl font-black text-quantum-fg tracking-tight">{formatBRL(resumo.despesaMensalCents)}</span>
+          {resumo.receitasAtivas > 0 && (
+            <p className="text-xs text-emerald-500 mt-1">+ {formatBRL(resumo.receitaMensalCents)} em receitas fixas (fora do impacto)</p>
+          )}
         </div>
 
         <div className="bg-quantum-card/40 backdrop-blur-md border border-quantum-border rounded-3xl p-6 shadow-xl transition-all hover:-translate-y-1">
@@ -156,7 +141,7 @@ export default function RecurringManager({ uid, accounts = [] }: Props) {
             <Calendar className="w-4 h-4 text-amber-400" />
             <span className="text-[10px] font-bold uppercase tracking-widest">Projeção Anual</span>
           </div>
-          <span className="font-mono text-3xl font-black text-quantum-fg tracking-tight">{formatCurrency(totalAnual)}</span>
+          <span className="font-mono text-3xl font-black text-quantum-fg tracking-tight">{formatBRL(resumo.despesaAnualCents)}</span>
         </div>
 
         <div className="bg-quantum-card/40 backdrop-blur-md border border-quantum-border rounded-3xl p-6 shadow-xl flex items-center justify-between">
@@ -205,6 +190,11 @@ export default function RecurringManager({ uid, accounts = [] }: Props) {
                       <div>
                         <div className="flex items-center gap-2">
                           <h3 className="text-sm font-bold text-quantum-fg">{item.description}</h3>
+                          {isRecurringIncome(item) && (
+                            <span className="text-[9px] font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-500 border border-emerald-500/25 px-2 py-0.5 rounded-full">
+                              Receita
+                            </span>
+                          )}
                           {isActive && executedThisMonth && (
                             <span className="text-[9px] font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-400 border border-emerald-500/25 px-2 py-0.5 rounded-full flex items-center gap-1">
                               <CheckCircle2 className="w-2.5 h-2.5" /> Executado
@@ -240,7 +230,9 @@ export default function RecurringManager({ uid, accounts = [] }: Props) {
                       </div>
                     </div>
                     <div className="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-end">
-                      <span className="font-mono text-base font-bold text-quantum-fg">{formatCurrency(item.value_cents !== undefined ? fromCentavos(item.value_cents) : item.value)}</span>
+                      <span className={`font-mono text-base font-bold ${isRecurringIncome(item) ? 'text-emerald-500' : 'text-quantum-fg'}`}>
+                        {isRecurringIncome(item) ? '+ ' : ''}{formatBRL(recurringCents(item))}
+                      </span>
                       <div className="flex items-center gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-all">
                         <button
                           onClick={() => void handleToggleActive(item)}
