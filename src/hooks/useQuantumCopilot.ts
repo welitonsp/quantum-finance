@@ -4,6 +4,7 @@ import { formatBRL, toCentavos } from '../shared/types/money';
 import type { Centavos } from '../shared/types/money';
 import { getTransactionCentavos, isInvoicePayment } from '../utils/transactionUtils';
 import type { TimeRange } from './useFinancialData';
+import { parseTxDate } from '../shared/lib/txDate';
 
 export type InsightSeverity = 'critical' | 'warning' | 'info' | 'positive';
 
@@ -73,7 +74,7 @@ export function computeCopilotInsights(
   const daysInMonth = new Date(curYear, curMonth + 1, 0).getDate();
 
   const thisMonthTxs = transactions.filter(tx => {
-    const d = new Date(tx.date ?? '');
+    const d = parseTxDate(tx.date ?? '');
     return d.getMonth() === curMonth && d.getFullYear() === curYear;
   });
 
@@ -114,7 +115,7 @@ export function computeCopilotInsights(
 
   // ── 2. Spike de categoria (vs. média dos 3 meses anteriores) ───────────────
   const prevMonthsTxs = transactions.filter(tx => {
-    const d = new Date(tx.date ?? '');
+    const d = parseTxDate(tx.date ?? '');
     const age = (curYear - d.getFullYear()) * 12 + (curMonth - d.getMonth());
     return age >= 1 && age <= 3;
   });
@@ -178,8 +179,8 @@ export function computeCopilotInsights(
   const prevDate = new Date(now.getTime() - 7 * 86400000);
   const prevWeek = isoWeek(prevDate);
 
-  const curWeekTxs  = transactions.filter(tx => isoWeek(new Date(tx.date ?? '')) === curWeek  && isExpense(tx));
-  const prevWeekTxs = transactions.filter(tx => isoWeek(new Date(tx.date ?? '')) === prevWeek && isExpense(tx));
+  const curWeekTxs  = transactions.filter(tx => isoWeek(parseTxDate(tx.date ?? '')) === curWeek  && isExpense(tx));
+  const prevWeekTxs = transactions.filter(tx => isoWeek(parseTxDate(tx.date ?? '')) === prevWeek && isExpense(tx));
 
   const curWeekCents  = curWeekTxs.reduce((s, tx) => s + txCents(tx), 0);
   const prevWeekCents = prevWeekTxs.reduce((s, tx) => s + txCents(tx), 0);
