@@ -7,8 +7,9 @@ import {
 } from 'lucide-react';
 import { GeminiService } from '../features/ai-chat/GeminiService';
 import type { Transaction, ModuleBalances } from '../shared/types/transaction';
-import { getTransactionAbsCentavos, isExpense, isIncome, isInvoicePayment } from '../utils/transactionUtils';
+import { getTransactionAbsCentavos, isExpense, isInvoicePayment } from '../utils/transactionUtils';
 import { fromCentavos } from '../shared/types/money';
+import { computeBurnRate, localToday, type BurnRate } from '../lib/burnRate';
 import { formatCurrency, formatPercent } from '../utils/formatters';
 
 interface Props {
@@ -28,6 +29,7 @@ interface BurnMetrics {
   saldoProjectado: number;
   diasRestantes: number;
   percentualMes: number;
+  base: BurnRate['base'];
 }
 interface Anomaly { cat: string; totalAtual: number; mediaHist: number; desvio: number }
 
@@ -46,32 +48,19 @@ function groupByCategory(transactions: Transaction[]): CatTotal[] {
 }
 
 function calcBurnMetrics(transactions: Transaction[], currentMonth: number, currentYear: number): BurnMetrics {
-  const hoje      = new Date();
-  const diaAtual  = hoje.getDate();
-  const diasNoMes = new Date(currentYear, currentMonth, 0).getDate();
-
-  const filterByPredicate = (predicate: (type: string) => boolean) =>
-    transactions
-      .filter(tx => {
-        if (!predicate(tx.type ?? '')) return false;
-        const d = new Date((tx.date ?? tx.createdAt) as string);
-        return d.getMonth() + 1 === currentMonth && d.getFullYear() === currentYear;
-      })
-      .reduce((acc, tx) => acc + txAmountReais(tx), 0);
-
-  const despesasMes   = filterByPredicate(isExpense);
-  const receitasMes   = filterByPredicate(isIncome);
-  const ritmoDiario   = diaAtual > 0 ? despesasMes / diaAtual : 0;
-  const projecaoFinal = ritmoDiario * diasNoMes;
-
+  // Motor puro em centavos (src/lib/burnRate.ts): sem desvio de fuso, sem
+  // fatura/transferência/parcela futura e sem extrapolar os 2 primeiros dias.
+  const r = computeBurnRate(transactions, currentMonth, currentYear, localToday());
+  const dim = new Date(currentYear, currentMonth, 0).getDate();
   return {
-    despesasMes,
-    receitasMes,
-    ritmoDiario,
-    projecaoFinal,
-    saldoProjectado: receitasMes - projecaoFinal,
-    diasRestantes:   diasNoMes - diaAtual,
-    percentualMes:   Math.round((diaAtual / diasNoMes) * 100),
+    despesasMes:     fromCentavos(r.gastoAteHojeCents),
+    receitasMes:     fromCentavos(r.receitasMesCents),
+    ritmoDiario:     fromCentavos(r.ritmoDiarioCents),
+    projecaoFinal:   fromCentavos(r.projecaoFimMesCents),
+    saldoProjectado: fromCentavos(r.saldoProjetadoCents),
+    diasRestantes:   r.diasRestantes,
+    percentualMes:   Math.round(((dim - r.diasRestantes) / dim) * 100),
+    base:            r.base,
   };
 }
 
@@ -344,8 +333,8 @@ export default function QuantumAIPage({
       </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <KpiCard icon={Flame}       label="Ritmo Diário"         value={formatCurrency(burn.ritmoDiario)}    sub={`${burn.diasRestantes} dias restantes`}        color={burnColor  as KpiColor} glow />
-        <KpiCard icon={TrendingDown} label="Projeção Fim do Mês" value={formatCurrency(burn.projecaoFinal)}  sub={`Gasto atual: ${formatCurrency(burn.despesasMes)}`}        color={riscoColor as KpiColor} glow />
+        <KpiCard icon={Flame}       label="Ritmo Diário"         value={formatCurrency(burn.ritmoDiario)}    sub={burn.base === 'historico' ? 'Média dos 3 meses anteriores' : burn.base === 'fechado' ? 'Mês encerrado' : `${burn.diasRestantes} dias restantes`}        color={burnColor  as KpiColor} glow />
+        <KpiCard icon={TrendingDown} label="Projeção Fim do Mês" value={formatCurrency(burn.projecaoFinal)}  sub={`Gasto até hoje: ${formatCurrency(burn.despesasMes)}`}        color={riscoColor as KpiColor} glow />
         <KpiCard icon={Target}      label="Receitas do Mês"      value={formatCurrency(burn.receitasMes)}    sub="Total entradas"                                 color="green" />
         <KpiCard icon={burn.saldoProjectado >= 0 ? TrendingUp : TrendingDown}
           label="Saldo Projetado" value={formatCurrency(burn.saldoProjectado)}
