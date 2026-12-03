@@ -229,3 +229,18 @@ describe('computeFinancialMetrics — sem contas cadastradas', () => {
     expect(m.reservaMeses).toBe(0);
   });
 });
+
+describe('computeFinancialMetrics — aplicação e resgate', () => {
+  it('aplicar não reduz a taxa de poupança e resgatar não infla a receita', () => {
+    const txs: Transaction[] = [
+      mkTx({ id: 's', value_cents: c(500000), type: 'entrada', category: 'Salário', date: '2026-11-05' }),
+      mkTx({ id: 'g', value_cents: c(300000), type: 'saida', category: 'Moradia', date: '2026-11-06' }),
+      mkTx({ id: 'ap', value_cents: c(100000), type: 'saida', category: 'Investimento', description: 'Tesouro Selic', date: '2026-11-07' }),
+      mkTx({ id: 'rs', value_cents: c(1000000), type: 'entrada', category: 'Investimento', description: 'Resgate CDB', date: '2026-11-08' }),
+    ];
+    const m = computeFinancialMetrics(txs, [], 11, 2026);
+    expect(m.receita).toBe(5000);
+    expect(m.despesa).toBe(3000);
+    expect(m.taxaPoupanca).toBe(40);
+  });
+});

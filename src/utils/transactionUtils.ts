@@ -23,6 +23,24 @@ export const isInvoicePayment = (tx: Pick<Transaction, 'paidInvoiceMonth'>): boo
   tx.paidInvoiceMonth !== undefined;
 
 /**
+ * Aplicação ou resgate de investimento: o dinheiro só muda de lugar (conta
+ * corrente ↔ investimento), não é receita nem despesa. Reconhece:
+ * - saída na categoria Investimento (aporte);
+ * - descrição com "resgate", "res aplic" ou "aplic"/"aplicação" (extratos
+ *   Itaú, Nubank, Inter…), exceto quando fala de rendimento ("rend pago
+ *   aplic aut" é rendimento de verdade).
+ */
+export function isInvestmentMovement(tx: Pick<Transaction, 'type' | 'category' | 'description'>): boolean {
+  if (isExpense(tx.type) && (tx.category ?? '').trim().toLowerCase() === 'investimento') return true;
+  const d = (tx.description ?? '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+  if (/\brend/.test(d)) return false;
+  return /\bresgate\b|\bres aplic|\baplic(?:acao|acoes|\b)/.test(d);
+}
+
+/**
  * Returns true for real consumption expenses, excluding invoice payments.
  * Use this — not `isExpense`/`isExpenseTx` — in spending, budget, and category analytics.
  */

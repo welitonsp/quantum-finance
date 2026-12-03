@@ -219,3 +219,13 @@ describe('csvText', () => {
     expect(csvText('-10')).toBe('"\'-10"');
   });
 });
+
+describe('gerarInformeIR — resgate de investimento', () => {
+  it('resgate devolve o principal e não entra como rendimento', () => {
+    const informe = gerarInformeIR([
+      makeTx({ value_cents: c(1_000_000), category: 'Investimento', description: 'Resgate CDB Banco X' }),
+      makeTx({ value_cents: c(12_000), category: 'Investimento', description: 'Rendimento CDB' }),
+    ], 2024);
+    expect(informe.totalExclusivaCents).toBe(12_000);
+  });
+});
