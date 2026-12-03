@@ -361,7 +361,9 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                       activeTab={currentPage}
                       onTabChange={setCurrentPage}
                     />
-                    {currentPage === 'accounts'  && <AccountsManager uid={safeUID} />}
+                    {currentPage === 'accounts'  && (
+                      <AccountsManager uid={safeUID} cardInvoiceCents={totalFaturaCents} debtsRemainingCents={debtsRemainingCents} />
+                    )}
                     {currentPage === 'cards'     && (
                       <CreditCardManager
                         uid={safeUID}

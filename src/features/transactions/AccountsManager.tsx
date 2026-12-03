@@ -10,6 +10,7 @@ import { toCentavos } from '../../shared/types/money';
 import type { Account } from '../../shared/types/transaction';
 import { DATA_BACKEND } from '../../shared/config/backend';
 import ReconcileAccountDialog from './ReconcileAccountDialog';
+import { computeAccountsNetWorth } from './accountsNetWorth';
 
 // Fechamento do mês só existe no Supabase (RPC reconcile_account), para contas de ativo.
 const CAN_RECONCILE = DATA_BACKEND === 'supabase';
@@ -44,9 +45,13 @@ function formatIsoDateBR(iso: string): string {
 
 interface Props {
   uid: string;
+  /** Faturas abertas dos cartões (centavos) — passivo, vem do App. */
+  cardInvoiceCents?: number;
+  /** Saldo restante das dívidas ativas (centavos) — passivo, vem do App. */
+  debtsRemainingCents?: number;
 }
 
-export default function AccountsManager({ uid }: Props) {
+export default function AccountsManager({ uid, cardInvoiceCents = 0, debtsRemainingCents = 0 }: Props) {
   const { accounts, loadingAccounts, addAccount, updateAccount, removeAccount } = useAccounts(uid);
   const fieldId = useId();
   const [isModalOpen,     setIsModalOpen]     = useState(false);
@@ -112,26 +117,13 @@ export default function AccountsManager({ uid }: Props) {
     }
   };
 
-  const { totalAtivos, totalPassivos, patrimonioLiquido } = useMemo(() => {
-    let ativos    = new Decimal(0);
-    let passivos  = new Decimal(0);
-
-    accounts.forEach(acc => {
-      // balance vem em CENTAVOS — converte para reais ANTES de somar com Decimal
-      const valReais = new Decimal(fromCentavos(acc.balance ?? 0));
-      if (['corrente', 'poupanca', 'investimento'].includes(acc.type)) {
-        ativos = ativos.plus(valReais);
-      } else if (['cartao', 'divida'].includes(acc.type)) {
-        passivos = passivos.plus(valReais.abs());
-      }
-    });
-
-    return {
-      totalAtivos:        ativos.toNumber(),
-      totalPassivos:      passivos.toNumber(),
-      patrimonioLiquido:  ativos.minus(passivos).toNumber(),
-    };
-  }, [accounts]);
+  // Passivos = contas de cartão/dívida + faturas abertas + dívidas ativas.
+  // Antes só as contas entravam: com dívida e fatura cadastradas, a tela
+  // mostrava passivo zero e patrimônio maior que o real.
+  const { totalAtivos, totalPassivos, patrimonioLiquido, passivosExtrasCents } = useMemo(
+    () => computeAccountsNetWorth(accounts, cardInvoiceCents, debtsRemainingCents),
+    [accounts, cardInvoiceCents, debtsRemainingCents],
+  );
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -226,6 +218,11 @@ export default function AccountsManager({ uid }: Props) {
         <div className="bg-white dark:bg-quantum-card/50 p-5 rounded-2xl border border-slate-200 dark:border-quantum-border shadow-sm">
           <p className="text-xs font-bold text-quantum-fgMuted uppercase tracking-wider mb-1">Total de Passivos</p>
           <p className="text-2xl font-black text-quantum-fg">{formatCurrency(totalPassivos)}</p>
+          {passivosExtrasCents > 0 && (
+            <p className="text-[11px] text-quantum-fgMuted mt-1">
+              Inclui {formatCurrency(fromCentavos(cardInvoiceCents))} em faturas e {formatCurrency(fromCentavos(debtsRemainingCents))} em dívidas
+            </p>
+          )}
         </div>
       </div>
 
