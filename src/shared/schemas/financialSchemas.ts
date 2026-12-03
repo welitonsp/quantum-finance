@@ -85,6 +85,8 @@ const transactionBaseSchema = z.object({
   account: z.string().trim().min(1).max(120).optional(),
   accountId: z.string().trim().min(1).max(120).optional(),
   cardId: z.string().trim().min(1).max(120).optional(),
+  /** Pagamento da fatura do cartão (mês de início da janela, YYYY-MM). */
+  paidInvoiceMonth: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Mês da fatura inválido.').optional(),
   fitId: z.string().trim().min(1).max(160).nullable().optional(),
   tags: tagsSchema,
   isRecurring: z.boolean().optional(),
