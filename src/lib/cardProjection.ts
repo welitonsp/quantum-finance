@@ -78,7 +78,11 @@ export function invoiceCompetenciaForDate(dateISO: string, closingDay: number): 
 
   let labelYear = y;
   let labelMonth = m;
-  if (closingDay >= 1 && closingDay <= 31 && d < closingDay) {
+  // Fechamento em 29–31 num mês mais curto acontece no último dia do mês
+  // (ex.: fechamento 31 em fevereiro fecha no dia 28/29).
+  const diasNoMes = new Date(y, m, 0).getDate();
+  const fechamentoEfetivo = Math.min(closingDay, diasNoMes);
+  if (closingDay >= 1 && closingDay <= 31 && d < fechamentoEfetivo) {
     labelMonth -= 1;
     if (labelMonth < 1) { labelMonth = 12; labelYear -= 1; }
   }
