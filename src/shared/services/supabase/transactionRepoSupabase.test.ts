@@ -39,6 +39,7 @@ import {
   toTransactionColumns,
   transactionRepoSupabase as repo,
   FULL_HISTORY_BLOCK,
+  listTransactionsInPeriodForDedupe,
   type TransactionRow,
 } from './transactionRepoSupabase';
 
@@ -216,6 +217,36 @@ describe('transactionRepoSupabase', () => {
     const inserted = calls.find(c => c.op === 'insert')!.args[0] as Array<Record<string, unknown>>;
     expect(inserted.map(r => r['import_hash'])).toEqual(['h2']);
     expect(inserted[0]).toMatchObject({ source: 'csv' });
+  });
+
+  it('reimportar o OFX com conta não duplica: FITID já gravado (com outro hash) é pulado', async () => {
+    results = [
+      { data: [], error: null },                                                          // hashes novos (a conta mudou o hash)
+      { data: [{ fit_id: 'F1', value_cents: '15232', type: 'saida' }], error: null },     // F1 já existe
+      { data: [{ id: 'n1' }], error: null },                                              // insere só F2
+    ];
+    const ofx = (fitId: string, cents: number) => ({
+      description: 'DA DEMAE', value_cents: cents as never, type: 'saida' as const, category: 'Outros',
+      date: '2026-02-20', source: 'ofx' as const, fitId, accountId: 'acc-1',
+    });
+    const res = await repo.saveAllTransactions('u1', [ofx('F1', 15232), ofx('F2', 999)]);
+    expect(res).toEqual({ added: 1, duplicates: 1, invalid: 0 });
+    expect(calls).toContainEqual({ op: 'in', args: ['fit_id', ['F1', 'F2']] });
+    const inserted = calls.find(c => c.op === 'insert')!.args[0] as Array<Record<string, unknown>>;
+    expect(inserted.map(r => r['fit_id'])).toEqual(['F2']);
+  });
+
+  it('mesmo FITID com outro valor não é tratado como duplicado', async () => {
+    results = [
+      { data: [], error: null },
+      { data: [{ fit_id: 'F1', value_cents: '100', type: 'saida' }], error: null },
+      { data: [{ id: 'n1' }], error: null },
+    ];
+    const res = await repo.saveAllTransactions('u1', [{
+      description: 'Tarifa', value_cents: 200 as never, type: 'saida' as const, category: 'Outros',
+      date: '2026-02-20', source: 'ofx' as const, fitId: 'F1',
+    }]);
+    expect(res).toEqual({ added: 1, duplicates: 0, invalid: 0 });
   });
 
   it('sem importHash calcula o mesmo hash estável do importador Firebase (reimportar não duplica)', async () => {
@@ -417,5 +448,28 @@ describe('mapSupabaseErrorCode', () => {
     await expect(gateway.create('u1', {
       description: 'Mercado', value_cents: 100, type: 'saida', category: 'Lazer', date: '2026-11-10',
     } as never, 'idem-key-1234')).rejects.toMatchObject({ code: 'invalid-argument' });
+  });
+});
+
+describe('listTransactionsInPeriodForDedupe', () => {
+  it('percorre todas as páginas do período (não para nos 500 da tela)', async () => {
+    const page = (n: number, offset: number) => Array.from({ length: n }, (_, i) => ({ ...baseRow, id: `t${offset + i}` }));
+    results = [
+      { data: page(1000, 0), error: null },
+      { data: page(3, 1000), error: null },
+    ];
+    const txs = await listTransactionsInPeriodForDedupe('2024-12-04', '2026-11-23');
+    expect(txs).toHaveLength(1003);
+    expect(calls).toContainEqual({ op: 'gte', args: ['date', '2024-12-04'] });
+    expect(calls).toContainEqual({ op: 'lte', args: ['date', '2026-11-23'] });
+    expect(calls.filter(c => c.op === 'range').map(c => c.args)).toEqual([[0, 999], [1000, 1999]]);
+    expect(calls).not.toContainEqual({ op: 'is', args: ['deleted_at', null] });
+  });
+
+  it('período inválido não consulta; erro devolve lista vazia', async () => {
+    expect(await listTransactionsInPeriodForDedupe('2026-12-01', '2026-11-01')).toEqual([]);
+    expect(calls).toHaveLength(0);
+    results = [{ data: null, error: { message: 'x' } }];
+    expect(await listTransactionsInPeriodForDedupe('2026-11-01', '2026-11-30')).toEqual([]);
   });
 });
