@@ -52,6 +52,36 @@ describe('calculateTransactionTotalsCents', () => {
   });
 
   it('só transferências: tudo zero', () => {
-    expect(calculateTransactionTotalsCents([tx('transferencia', 10000)])).toEqual({ totalInCents: 0, totalOutCents: 0, netCents: 0 });
+    expect(calculateTransactionTotalsCents([tx('transferencia', 10000)])).toEqual({ totalInCents: 0, totalOutCents: 0, investedCents: 0, netCents: 0 });
+  });
+});
+
+describe('calculateTransactionTotalsCents — aplicação e resgate à parte', () => {
+  const tx = (type: string, value_cents: number, description: string, category = 'Diversos') =>
+    ({ type, value_cents, schemaVersion: 2, description, category }) as unknown as Transaction;
+
+  it('aplicação não é saída e resgate não é entrada; ficam em "Investido" e o saldo é o do caixa', () => {
+    const r = calculateTransactionTotalsCents([
+      tx('entrada', 1100000, 'TED SALARIO'),
+      tx('saida', 450000, 'APLICACAO OPLONGBI'),
+      tx('entrada', 100000, 'RESGATE CDB'),
+      tx('saida', 300000, 'DA CLARO'),
+    ]);
+    expect(r.totalInCents).toBe(1100000);
+    expect(r.totalOutCents).toBe(300000);
+    expect(r.investedCents).toBe(350000);
+    expect(r.netCents).toBe(1100000 + 100000 - 450000 - 300000);
+  });
+
+  it('rendimento da aplicação automática continua como entrada', () => {
+    const r = calculateTransactionTotalsCents([tx('entrada', 8, 'REND PAGO APLIC AUT MAIS')]);
+    expect(r.totalInCents).toBe(8);
+    expect(r.investedCents).toBe(0);
+  });
+
+  it('saída na categoria Investimento é aporte', () => {
+    const r = calculateTransactionTotalsCents([tx('saida', 20000, 'Corretora', 'Investimento')]);
+    expect(r.totalOutCents).toBe(0);
+    expect(r.investedCents).toBe(20000);
   });
 });

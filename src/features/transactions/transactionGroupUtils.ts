@@ -6,11 +6,13 @@ import {
   getTransactionAbsCentavos,
   isIncome as checkIncome,
   isExpense as checkExpense,
+  isInvestmentMovement,
 } from '../../utils/transactionUtils';
 
 // ─── Tipos exportados ─────────────────────────────────────────────────────────
 
-export type TransactionTotalSource = Pick<Transaction, 'type' | 'value_cents' | 'value' | 'schemaVersion'>;
+export type TransactionTotalSource = Pick<Transaction, 'type' | 'value_cents' | 'value' | 'schemaVersion'>
+  & Partial<Pick<Transaction, 'category' | 'description'>>;
 
 export interface Group {
   key:           string;
@@ -19,6 +21,8 @@ export interface Group {
   count:         number;
   totalInCents:  number;
   totalOutCents: number;
+  /** Aplicações menos resgates de investimento (fora de entradas e saídas). */
+  investedCents: number;
   netCents:      number;
 }
 
@@ -30,15 +34,23 @@ export const RUNNING_BALANCE_HELP =
 export function calculateTransactionTotalsCents(transactions: TransactionTotalSource[]) {
   let totalInCents  = 0;
   let totalOutCents = 0;
+  let investedCents = 0;
 
   transactions.forEach(tx => {
     const cents = getTransactionAbsCentavos(tx);
+    // Aplicação e resgate: o dinheiro só muda de lugar, não é entrada nem saída.
+    // Fica numa linha própria ("Investido"); o saldo continua sendo o do caixa.
+    if (isInvestmentMovement({ type: tx.type, category: tx.category ?? '', description: tx.description ?? '' })) {
+      if (checkExpense(tx.type)) investedCents += cents;
+      else if (checkIncome(tx.type)) investedCents -= cents;
+      return;
+    }
     // Transferência entre contas próprias não é entrada nem saída.
     if (checkIncome(tx.type))       totalInCents  += cents;
     else if (checkExpense(tx.type)) totalOutCents += cents;
   });
 
-  return { totalInCents, totalOutCents, netCents: totalInCents - totalOutCents };
+  return { totalInCents, totalOutCents, investedCents, netCents: totalInCents - totalOutCents - investedCents };
 }
 
 export function calculateTransactionTotals(transactions: TransactionTotalSource[]) {

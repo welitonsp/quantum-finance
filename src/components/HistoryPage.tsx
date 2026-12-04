@@ -1,6 +1,6 @@
 import { useId, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
-import { ListChecks, TrendingUp, TrendingDown, Scale, CalendarRange, type LucideIcon } from 'lucide-react';
+import { ListChecks, TrendingUp, TrendingDown, Scale, CalendarRange, PiggyBank, type LucideIcon } from 'lucide-react';
 import TransactionsManager from '../features/transactions/TransactionsManager';
 import type { Transaction } from '../shared/types/transaction';
 import type { BulkUpdate } from '../hooks/useTransactions';
@@ -145,6 +145,7 @@ export default function HistoryPage({
       count:    transactions.length,
       totalIn:  fromCentavos(t.totalInCents),
       totalOut: fromCentavos(t.totalOutCents),
+      invested: fromCentavos(t.investedCents),
       net:      fromCentavos(t.netCents),
     };
   }, [transactions]);
@@ -177,6 +178,9 @@ export default function HistoryPage({
             <StatPill icon={ListChecks} label="Total"    value={`${stats.count} lançamentos`}              colorClass="border-quantum-border" />
             <StatPill icon={TrendingUp} label="Entradas" value={fmt(stats.totalIn)}                         colorClass="border-emerald-500/20 text-emerald-400" />
             <StatPill icon={TrendingDown} label="Saídas" value={fmt(stats.totalOut)}                        colorClass="border-red-500/20 text-red-400" />
+            {stats.invested !== 0 && (
+              <StatPill icon={PiggyBank} label="Investido" value={fmt(stats.invested)} colorClass="border-quantum-border" />
+            )}
             <StatPill
               icon={Scale}
               label="Saldo"
