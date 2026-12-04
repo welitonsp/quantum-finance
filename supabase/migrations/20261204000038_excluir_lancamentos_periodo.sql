@@ -1,8 +1,9 @@
 -- =============================================================================
--- Quantum Finance — excluir todos os lançamentos de uma vez (pelo próprio usuário)
+-- Quantum Finance — excluir lançamentos de uma vez, por período (pelo próprio usuário)
 --
--- Apaga de verdade (não é soft-delete) todas as transações do usuário, para ele
--- poder começar do zero e reimportar o extrato: a importação deduplica também
+-- Apaga de verdade (não é soft-delete) as transações do usuário com data entre
+-- p_from e p_to (inclusive; nulo = sem limite daquele lado, os dois nulos =
+-- tudo), para ele limpar um ano inteiro de uma vez e reimportar o extrato: a importação deduplica também
 -- contra lançamentos apagados, então um soft-delete faria a reimportação pular
 -- tudo. O histórico de cada transação vai junto (on delete cascade).
 --
@@ -14,7 +15,7 @@
 -- Devolve quantos lançamentos foram apagados. Sem DROP.
 -- =============================================================================
 
-create or replace function public.delete_all_my_transactions()
+create or replace function public.delete_my_transactions(p_from date default null, p_to date default null)
 returns integer
 language plpgsql
 security definer
@@ -31,6 +32,9 @@ begin
   if not public.mfa_ok() then
     raise exception 'verificação em duas etapas necessária' using errcode = '42501';
   end if;
+  if p_from is not null and p_to is not null and p_from > p_to then
+    raise exception 'período inválido' using errcode = '22023';
+  end if;
 
   select max((m ->> 'timestamp')::bigint)
     into v_last_auth
@@ -43,11 +47,14 @@ begin
     raise exception 'confirme a senha para excluir os lançamentos' using errcode = 'QF401';
   end if;
 
-  delete from public.transactions where user_id = v_uid;
+  delete from public.transactions
+   where user_id = v_uid
+     and (p_from is null or date >= p_from)
+     and (p_to   is null or date <= p_to);
   get diagnostics v_count = row_count;
   return v_count;
 end;
 $$;
 
-revoke all on function public.delete_all_my_transactions() from public, anon;
-grant execute on function public.delete_all_my_transactions() to authenticated;
+revoke all on function public.delete_my_transactions(date, date) from public, anon;
+grant execute on function public.delete_my_transactions(date, date) to authenticated;
