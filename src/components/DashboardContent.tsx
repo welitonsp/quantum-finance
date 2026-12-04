@@ -310,7 +310,7 @@ export default function DashboardContent({
       variants={containerVariants}
       initial="hidden"
       animate="visible"
-      className="max-w-[1800px] mx-auto px-4 md:px-6 py-8 space-y-6"
+      className="max-w-[1440px] mx-auto px-4 md:px-6 py-5 md:py-8 space-y-5 md:space-y-6"
     >
       {/* ════════════════════════════════════════════════════════
           ACIMA DA DOBRA — 4 elementos fixos
