@@ -7,9 +7,9 @@ import { motion } from 'framer-motion';
 import ImportButton from '../features/transactions/ImportButton';
 import { usePrivacy } from '../contexts/PrivacyContext';
 import type { Transaction } from '../shared/types/transaction';
-import { getTransactionAbsCentavos, isIncome, isExpense, isInvoicePayment } from '../utils/transactionUtils';
 import { fromCentavos } from '../shared/types/money';
-import { parseTxDate } from '../shared/lib/txDate';
+import { computeTopBarMetrics, type TopBarMetrics } from '../lib/topBarMetrics';
+import { localToday } from '../lib/burnRate';
 
 const PAGE_TITLES: Record<string, string> = {
   dashboard:          'Hoje',
@@ -35,34 +35,10 @@ const PAGE_TITLES: Record<string, string> = {
 };
 
 // ─── HUD de Burn Rate ──────────────────────────────────────────────────────────
-interface BurnRateProps {
-  transactions: Transaction[];
-  currentMonth: number;
-  currentYear: number;
-}
-
-function BurnRateHUD({ transactions, currentMonth, currentYear }: BurnRateProps) {
+function BurnRateHUD({ metrics }: { metrics: TopBarMetrics }) {
   const { isPrivacyMode } = usePrivacy();
-
-  const { burnRate, percentDoMes } = useMemo(() => {
-    if (!transactions || transactions.length === 0) return { burnRate: 0, percentDoMes: 0 };
-
-    const today      = new Date();
-    const diaAtual   = today.getDate();
-    const diasNoMes  = new Date(currentYear, currentMonth, 0).getDate();
-
-    const despesasMes = transactions
-      .filter(tx => {
-        if (!isExpense(tx.type) || isInvoicePayment(tx)) return false;
-        const d = parseTxDate((tx.date ?? tx.createdAt) as string);
-        return d.getMonth() + 1 === currentMonth && d.getFullYear() === currentYear;
-      })
-      .reduce((acc, tx) => acc + getTransactionAbsCentavos(tx), 0);
-
-    const ritmoDiario = diaAtual > 0 ? fromCentavos(Math.round(despesasMes / diaAtual)) : 0;
-    const pct         = Math.round((diaAtual / diasNoMes) * 100);
-    return { burnRate: ritmoDiario, percentDoMes: pct };
-  }, [transactions, currentMonth, currentYear]);
+  const burnRate = fromCentavos(metrics.burnRateCents);
+  const percentDoMes = metrics.percentDoMes;
 
   if (burnRate === 0) return null;
 
@@ -77,7 +53,7 @@ function BurnRateHUD({ transactions, currentMonth, currentYear }: BurnRateProps)
     : `R$ ${burnRate.toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}/dia`;
 
   return (
-    <div className="hidden lg:flex items-center gap-3 px-4 py-2 bg-quantum-card/60 backdrop-blur-sm border border-quantum-border rounded-xl" title="Burn Rate diário do mês atual">
+    <div className="hidden lg:flex items-center gap-3 px-4 py-2 bg-quantum-card/60 backdrop-blur-sm border border-quantum-border rounded-xl" title="Gasto médio por dia no mês escolhido no topo">
       <div className={`p-1.5 rounded-lg bg-quantum-bgSecondary ${color.text}`}>
         <Flame className="w-3.5 h-3.5" />
       </div>
@@ -110,46 +86,10 @@ const kpiItem = {
   show:   { opacity: 1, y: 0, transition: { type: 'spring' as const, stiffness: 300, damping: 24 } },
 };
 
-interface SurvivalKPIsProps {
-  transactions: Transaction[];
-  currentMonth: number;
-  currentYear: number;
-}
-
-function SurvivalKPIs({ transactions, currentMonth, currentYear }: SurvivalKPIsProps) {
+function SurvivalKPIs({ metrics }: { metrics: TopBarMetrics }) {
   const { isPrivacyMode } = usePrivacy();
-
-  const { d2z, liberdadeDiaria } = useMemo(() => {
-    if (!transactions || transactions.length === 0) return { d2z: null, liberdadeDiaria: null };
-
-    const today          = new Date();
-    const diaAtual       = today.getDate();
-    const diasNoMes      = new Date(currentYear, currentMonth, 0).getDate();
-    const diasRestantes  = Math.max(diasNoMes - diaAtual, 1);
-
-    const saldoTotal = transactions.reduce((acc, tx) => {
-      const val = getTransactionAbsCentavos(tx);
-      return isIncome(tx.type) ? acc + val : acc - val;
-    }, 0);
-
-    const despesasMes = transactions
-      .filter(tx => {
-        if (!isExpense(tx.type) || isInvoicePayment(tx)) return false;
-        const d = parseTxDate((tx.date ?? tx.createdAt) as string);
-        return d.getMonth() + 1 === currentMonth && d.getFullYear() === currentYear;
-      })
-      .reduce((acc, tx) => acc + getTransactionAbsCentavos(tx), 0);
-
-    const ritmoDiario  = diaAtual > 0 ? Math.round(despesasMes / diaAtual) : 0;
-    const d2zVal: number | null = ritmoDiario > 0
-      ? Math.floor(saldoTotal / ritmoDiario)
-      : saldoTotal > 0 ? Infinity : null;
-
-    const safeDias      = diasRestantes > 0 ? diasRestantes : 1;
-    const liberdadeVal  = fromCentavos(Math.round(saldoTotal / safeDias));
-
-    return { d2z: d2zVal, liberdadeDiaria: liberdadeVal };
-  }, [transactions, currentMonth, currentYear]);
+  const d2z = metrics.diasParaZero;
+  const liberdadeDiaria = metrics.liberdadeDiariaCents === null ? null : fromCentavos(metrics.liberdadeDiariaCents);
 
   if (d2z === null && liberdadeDiaria === null) return null;
 
@@ -180,7 +120,7 @@ function SurvivalKPIs({ transactions, currentMonth, currentYear }: SurvivalKPIsP
         <motion.div
           variants={kpiItem}
           className="flex items-center gap-2.5 px-3.5 py-2 bg-quantum-card/60 backdrop-blur-sm border border-quantum-border rounded-xl"
-          title="Dias até o saldo chegar a zero no ritmo atual"
+          title="Dias até o saldo em caixa chegar a zero no ritmo de gasto de hoje"
         >
           <div className={`p-1.5 rounded-lg bg-quantum-bgSecondary ${d2zColor.text}`}>
             <CalendarClock className="w-3.5 h-3.5" />
@@ -234,6 +174,10 @@ interface HeaderProps {
   onOpenTransferForm?: () => void;
   user: { uid?: string } | null;
   transactions: Transaction[];
+  /** Histórico completo (não só a janela carregada) para o ritmo de gasto. */
+  allTransactions?: Transaction[];
+  /** Saldo em caixa em centavos, o mesmo do card "Saldo em Caixa". */
+  saldoCents?: number | null;
   handleImport: (txs: Partial<Transaction>[]) => Promise<unknown> | void;
   userRules?: import('../hooks/useCategoryRules').UserCategoryRule[];
   onOpenCommandPalette?: () => void;
@@ -257,11 +201,18 @@ export default function Header({
   onOpenTransferForm,
   user,
   transactions,
+  allTransactions,
+  saldoCents = null,
   handleImport,
   userRules,
   onOpenCommandPalette,
 }: HeaderProps) {
   const { isPrivacyMode, togglePrivacy } = usePrivacy();
+  const historyTx = allTransactions ?? transactions;
+  const metrics = useMemo(
+    () => computeTopBarMetrics(historyTx, saldoCents, currentMonth, currentYear, localToday()),
+    [historyTx, saldoCents, currentMonth, currentYear],
+  );
   const pageTitle = PAGE_TITLES[currentPage] ?? 'Quantum Finance';
 
   return (
@@ -292,8 +243,8 @@ export default function Header({
       <div className="flex items-center gap-3">
         {(currentPage === 'dashboard' || currentPage === 'history' || currentPage === 'reports') && (
           <>
-            <SurvivalKPIs transactions={transactions} currentMonth={currentMonth} currentYear={currentYear} />
-            <BurnRateHUD  transactions={transactions} currentMonth={currentMonth} currentYear={currentYear} />
+            <SurvivalKPIs metrics={metrics} />
+            <BurnRateHUD  metrics={metrics} />
           </>
         )}
 
