@@ -375,6 +375,8 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                     {currentPage === 'history'   && (
                       <HistoryPage
                         transactions={displayedTransactions}
+                        allTransactions={allTransactions}
+                        currentYear={currentYear}
                         loading={loading}
                         onEdit={openEditTransaction}
                         onDeleteRequest={setTransactionToDelete}
