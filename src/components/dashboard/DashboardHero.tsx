@@ -13,6 +13,8 @@ interface DashboardHeroProps {
   saldo: number;
   receitas: number;
   despesas: number;
+  /** Aplicações menos resgates do mês, em reais (fora de entradas e saídas). */
+  investido?: number;
   incomeDelta: number;
   /** null = conta sem dados financeiros: exibe estado neutro, sem score/diagnóstico. */
   score: number | null;
@@ -37,6 +39,7 @@ export function DashboardHero({
   saldo,
   receitas,
   despesas,
+  investido = 0,
   incomeDelta,
   score,
   scoreLoading = false,
@@ -146,6 +149,14 @@ export function DashboardHero({
               </p>
             </div>
           </div>
+          {investido !== 0 && (
+            <div className="w-full bg-quantum-card border border-quantum-border rounded-xl p-3 text-center" title="Aplicações menos resgates: não contam como entrada nem saída">
+              <p className="text-[9px] uppercase text-quantum-fgMuted mb-1">Investido (Mês)</p>
+              <p className="text-sm font-bold text-quantum-fg font-mono">
+                {formatCurrency(investido)}
+              </p>
+            </div>
+          )}
         </div>
       </div>
     </motion.div>
