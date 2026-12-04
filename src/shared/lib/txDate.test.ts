@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { parseTxDate } from './txDate';
+import { parseTxDate, todayLocalISO } from './txDate';
 
 describe('parseTxDate', () => {
   // O erro só aparece fora de UTC: tenta rodar no fuso de São Paulo (UTC-3).
@@ -32,5 +32,16 @@ describe('parseTxDate', () => {
   it('vazio ou inválido devolve data inválida (NaN), como antes', () => {
     expect(Number.isNaN(parseTxDate(undefined).getTime())).toBe(true);
     expect(Number.isNaN(parseTxDate('abc').getTime())).toBe(true);
+  });
+});
+
+describe('todayLocalISO', () => {
+  it('usa o dia do aparelho, não o de UTC (gasto lançado às 22h fica no dia certo)', () => {
+    // 3 de dezembro, 22h no horário local: em UTC-3 já seria dia 4.
+    expect(todayLocalISO(new Date(2026, 11, 3, 22, 30))).toBe('2026-12-03');
+  });
+
+  it('completa mês e dia com zero', () => {
+    expect(todayLocalISO(new Date(2026, 0, 5, 9))).toBe('2026-01-05');
   });
 });

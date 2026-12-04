@@ -14,3 +14,16 @@ export function parseTxDate(value: string | null | undefined): Date {
   if (m) return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12, 0, 0, 0);
   return new Date(value ?? '');
 }
+
+const pad2 = (n: number) => String(n).padStart(2, '0');
+
+/**
+ * Hoje (YYYY-MM-DD) no fuso do aparelho.
+ *
+ * `new Date().toISOString().slice(0, 10)` dá a data em **UTC**: no Brasil,
+ * depois das 21h já é o dia seguinte. Um gasto lançado à noite ficava com a
+ * data de amanhã e não entrava no saldo de hoje.
+ */
+export function todayLocalISO(now: Date = new Date()): string {
+  return `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
+}

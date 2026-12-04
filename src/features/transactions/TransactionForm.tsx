@@ -11,6 +11,7 @@ import { isIncome } from '../../utils/transactionUtils';
 import { useCategories } from '../../hooks/useCategories';
 import { normalizeCategoryName, type UserCategory } from '../../shared/schemas/categorySchemas';
 import { getCategoryMeta } from '../../shared/lib/categoryStyles';
+import { todayLocalISO } from '../../shared/lib/txDate';
 import { FirestoreService } from '../../shared/services/FirestoreService';
 
 function formatCurrencyDisplay(raw: string): string | null {
@@ -157,7 +158,7 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
     value:       '',
     type:        'saida',
     category:    ALLOWED_CATEGORIES[0],
-    date:        new Date().toISOString().substring(0, 10),
+    date:        todayLocalISO(),
   });
 
   const [newCatMode,  setNewCatMode]  = useState(false);
@@ -213,7 +214,7 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
         category:    cat,
         date:        typeof editingTransaction.date === 'string'
           ? editingTransaction.date.substring(0, 10)
-          : new Date().toISOString().substring(0, 10),
+          : todayLocalISO(),
       });
     }
   }, [editingTransaction]);
