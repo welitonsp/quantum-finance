@@ -4,7 +4,11 @@ import type { Centavos } from '../../../shared/types/money';
 import type { Account } from '../../../shared/types/transaction';
 
 const mockUpdateAccount = vi.fn();
+const mockRemoveAccount = vi.fn();
 const mockUseAccounts = vi.fn();
+const { toastSuccess, toastError } = vi.hoisted(() => ({ toastSuccess: vi.fn(), toastError: vi.fn() }));
+
+vi.mock('react-hot-toast', () => ({ default: Object.assign(vi.fn(), { success: toastSuccess, error: toastError }) }));
 
 vi.mock('../../../hooks/useAccounts', () => ({
   useAccounts: (...args: unknown[]) => mockUseAccounts(...args),
@@ -30,25 +34,29 @@ function account(overrides: Partial<Account> = {}): Account {
 describe('AccountsManager', () => {
   beforeEach(() => {
     mockUpdateAccount.mockReset();
+    mockRemoveAccount.mockReset();
+    toastSuccess.mockReset();
+    toastError.mockReset();
     mockUseAccounts.mockReturnValue({
       accounts: [account()],
       loadingAccounts: false,
       addAccount: vi.fn(),
       updateAccount: mockUpdateAccount,
-      removeAccount: vi.fn(),
+      removeAccount: mockRemoveAccount,
     });
   });
 
   it('mantem saldo negativo ao editar passivo com valor positivo', async () => {
     render(<AccountsManager uid="uid-test" />);
 
-    fireEvent.click(screen.getByTitle('Editar'));
+    fireEvent.click(screen.getByRole('button', { name: /^Editar / }));
     fireEvent.change(screen.getByDisplayValue('-1000.00'), { target: { value: '1000' } });
-    fireEvent.click(screen.getByTitle('Salvar'));
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar alterações' }));
 
     await waitFor(() => {
       expect(mockUpdateAccount).toHaveBeenCalledWith('acc-card', {
         name: 'Cartao Teste',
+        type: 'cartao',
         balance: -1000,
       });
     });
@@ -56,32 +64,83 @@ describe('AccountsManager', () => {
   it('salva saldo com centavos sem multiplicar o valor', async () => {
     mockUseAccounts.mockReturnValue({
       accounts: [account({ id: 'acc-cc', name: 'Conta', type: 'corrente', balance: cents(0) })],
-      loadingAccounts: false, addAccount: vi.fn(), updateAccount: mockUpdateAccount, removeAccount: vi.fn(),
+      loadingAccounts: false, addAccount: vi.fn(), updateAccount: mockUpdateAccount, removeAccount: mockRemoveAccount,
     });
     render(<AccountsManager uid="uid-test" />);
 
-    fireEvent.click(screen.getByTitle('Editar'));
+    fireEvent.click(screen.getByRole('button', { name: /^Editar / }));
     fireEvent.change(screen.getByDisplayValue('0.00'), { target: { value: '1500.50' } });
-    fireEvent.click(screen.getByTitle('Salvar'));
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar alterações' }));
 
     await waitFor(() => {
-      expect(mockUpdateAccount).toHaveBeenCalledWith('acc-cc', { name: 'Conta', balance: 1500.5 });
+      expect(mockUpdateAccount).toHaveBeenCalledWith('acc-cc', { name: 'Conta', type: 'corrente', balance: 1500.5 });
     });
   });
 
   it('salvar edição sem mudar o saldo preserva o valor', async () => {
     mockUseAccounts.mockReturnValue({
       accounts: [account({ id: 'acc-cc', name: 'Conta', type: 'corrente', balance: cents(123456) })],
-      loadingAccounts: false, addAccount: vi.fn(), updateAccount: mockUpdateAccount, removeAccount: vi.fn(),
+      loadingAccounts: false, addAccount: vi.fn(), updateAccount: mockUpdateAccount, removeAccount: mockRemoveAccount,
     });
     render(<AccountsManager uid="uid-test" />);
 
-    fireEvent.click(screen.getByTitle('Editar'));
+    fireEvent.click(screen.getByRole('button', { name: /^Editar / }));
     expect(screen.getByDisplayValue('1234.56')).toBeInTheDocument();
-    fireEvent.click(screen.getByTitle('Salvar'));
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar alterações' }));
 
     await waitFor(() => {
-      expect(mockUpdateAccount).toHaveBeenCalledWith('acc-cc', { name: 'Conta', balance: 1234.56 });
+      expect(mockUpdateAccount).toHaveBeenCalledWith('acc-cc', { name: 'Conta', type: 'corrente', balance: 1234.56 });
     });
+  });
+
+  it('Editar e Excluir ficam visíveis em cada conta', () => {
+    render(<AccountsManager uid="uid-test" />);
+    expect(screen.getByRole('button', { name: 'Editar Cartao Teste' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Excluir Cartao Teste' })).toBeVisible();
+  });
+
+  it('edita nome, tipo e data de abertura no formulário', async () => {
+    mockUseAccounts.mockReturnValue({
+      accounts: [account({ id: 'acc-cc', name: 'Itau', type: 'corrente', balance: cents(50000), openingBalance: cents(10000), openingDate: '2026-01-01' })],
+      loadingAccounts: false, addAccount: vi.fn(), updateAccount: mockUpdateAccount, removeAccount: mockRemoveAccount,
+    });
+    render(<AccountsManager uid="uid-test" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Editar Itau' }));
+
+    expect(screen.getByRole('heading', { name: 'Editar conta' })).toBeInTheDocument();
+    expect(screen.getByDisplayValue('100.00')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Nome da Instituição'), { target: { value: 'Itaú Personnalité' } });
+    fireEvent.change(screen.getByLabelText('Tipo'), { target: { value: 'poupanca' } });
+    fireEvent.change(screen.getByLabelText('Data do saldo'), { target: { value: '2026-02-01' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar alterações' }));
+
+    await waitFor(() => {
+      expect(mockUpdateAccount).toHaveBeenCalledWith('acc-cc', {
+        name: 'Itaú Personnalité', type: 'poupanca', balance: 100, openingDate: '2026-02-01',
+      });
+    });
+    expect(toastSuccess).toHaveBeenCalledWith('Conta atualizada.');
+    expect(screen.queryByRole('heading', { name: 'Editar conta' })).not.toBeInTheDocument();
+  });
+
+  it('excluir pede confirmação e avisa o resultado', async () => {
+    mockRemoveAccount.mockResolvedValue(undefined);
+    render(<AccountsManager uid="uid-test" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Excluir Cartao Teste' }));
+    expect(screen.getByText(/não são apagados/)).toBeInTheDocument();
+    expect(mockRemoveAccount).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Excluir conta' }));
+    await waitFor(() => expect(mockRemoveAccount).toHaveBeenCalledWith('acc-card'));
+    expect(toastSuccess).toHaveBeenCalledWith('Conta "Cartao Teste" excluída.');
+  });
+
+  it('erro ao excluir mantém a confirmação aberta e mostra o aviso', async () => {
+    mockRemoveAccount.mockRejectedValue(new Error('falhou'));
+    render(<AccountsManager uid="uid-test" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Excluir Cartao Teste' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Excluir conta' }));
+    await waitFor(() => expect(toastError).toHaveBeenCalled());
+    expect(screen.getByRole('button', { name: 'Excluir conta' })).toBeInTheDocument();
   });
 });
