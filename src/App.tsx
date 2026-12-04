@@ -305,6 +305,8 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
             onOpenTransferForm={() => setIsTransferFormOpen(true)}
             user={user}
             transactions={transactions}
+            allTransactions={allTransactions}
+            saldoCents={moduleBalances?.geral ? toBalanceCents(moduleBalances.geral.saldo) : null}
             handleImport={handleImport}
             userRules={userCategoryRules}
             onOpenCommandPalette={() => setIsCommandPaletteOpen(true)}
