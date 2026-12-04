@@ -230,6 +230,45 @@ async function updateWithOrigin(
 /** Linhas por bloco ao ler o histórico completo (= max-rows padrão do Supabase). */
 export const FULL_HISTORY_BLOCK = 1000;
 
+const DEDUPE_PAGE = 1000;
+const DEDUPE_MAX_ROWS = 20000;
+
+/**
+ * Tudo o que já está gravado entre duas datas, para a deduplicação da
+ * importação. A lista da tela só tem os 500 lançamentos mais recentes, então
+ * um extrato longo reimportado aparecia inteiro como "novo". Percorre todas as
+ * páginas e inclui os apagados, como o índice único de import_hash.
+ * Falha devolve [] e a importação segue: a gravação ainda barra repetidos.
+ */
+export async function listTransactionsInPeriodForDedupe(periodStart: string, periodEnd: string): Promise<Transaction[]> {
+  if (!periodStart || !periodEnd || periodStart > periodEnd) return [];
+  const all: Transaction[] = [];
+  try {
+    for (let from = 0; from < DEDUPE_MAX_ROWS; from += DEDUPE_PAGE) {
+      const { data, error } = await getSupabase()
+        .from('transactions')
+        .select(TRANSACTION_COLUMNS)
+        .gte('date', periodStart)
+        .lte('date', periodEnd)
+        .order('id', { ascending: true })
+        .range(from, from + DEDUPE_PAGE - 1);
+      if (error) throw error;
+      const rows = (data ?? []) as unknown as TransactionRow[];
+      all.push(...rows.map(mapTransactionRow));
+      if (rows.length < DEDUPE_PAGE) break;
+    }
+  } catch (error) {
+    logSanitizedFirebaseError('import_candidate_search', error);
+    return [];
+  }
+  return all;
+}
+
+/** Chave de um lançamento de extrato pelo FITID do banco, com valor e tipo. */
+function fitKey(fitId: string | null, valueCents: number | string, type: string): string {
+  return `${fitId ?? ''}|${String(valueCents)}|${type}`;
+}
+
 export const transactionRepoSupabase = {
   /**
    * Histórico COMPLETO das transações ativas (IR, relatórios). O PostgREST
@@ -410,6 +449,29 @@ export const transactionRepoSupabase = {
         seen.add(h);
         return true;
       });
+
+      // O import_hash inclui a conta: o mesmo lançamento do OFX importado antes
+      // sem conta e agora com conta geraria outro hash. O FITID do banco (com
+      // valor e tipo) identifica o lançamento independentemente da conta.
+      const fitIds = [...new Set(chunk.map(r => r['fit_id']).filter((f): f is string => typeof f === 'string' && f !== ''))];
+      if (fitIds.length) {
+        const { data, error } = await getSupabase()
+          .from('transactions')
+          .select('fit_id, value_cents, type')
+          .in('fit_id', fitIds);
+        if (error) fail('transaction_import', error, 'Não foi possível importar as transações.');
+        const known = new Set(
+          ((data ?? []) as Array<{ fit_id: string | null; value_cents: number | string; type: string }>)
+            .map(r => fitKey(r.fit_id, r.value_cents, r.type)),
+        );
+        chunk = chunk.filter(r => {
+          if (typeof r['fit_id'] !== 'string' || r['fit_id'] === '') return true;
+          const k = fitKey(r['fit_id'], r['value_cents'] as number | string, String(r['type']));
+          if (known.has(k)) { duplicates += 1; return false; }
+          known.add(k);
+          return true;
+        });
+      }
       if (!chunk.length) continue;
 
       const { data, error } = await getSupabase().from('transactions').insert(chunk).select('id');

@@ -22,6 +22,7 @@ import { detectInvoicePayments, paidInvoiceMonthForPayment } from './import/invo
 import { DATA_BACKEND } from '../../shared/config/backend';
 import { formatBRL } from '../../shared/types/money';
 import { applyStatementBalanceSupabase } from '../../shared/services/supabase/reconciliationSupabase';
+import { listTransactionsInPeriodForDedupe } from '../../shared/services/supabase/transactionRepoSupabase';
 import {
   NEW_IMPORT_ACCOUNT, bankAccountsForImport, defaultImportAccount, earliestDate,
   type OFXStatementBalance,
@@ -109,9 +110,9 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
     setInvoiceLinks(Object.fromEntries(invoiceSuggestions.map(s => [s.txId, s.cardId ?? ''])));
   }, [invoiceSuggestions]);
 
-  const deduplicate = useCallback((parsed: ParsedTransaction[]) => {
+  const deduplicate = useCallback((parsed: ParsedTransaction[], storedInPeriod: Transaction[] = []) => {
     const existingHashes = new Set<string>();
-    existingTransactions.forEach(t => {
+    [...existingTransactions, ...storedInPeriod].forEach(t => {
       existingHashes.add(buildImportDedupeFingerprint(t));
     });
 
@@ -250,7 +251,13 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
       setFileFirstDate(earliestDate(parsed));
       setTargetAccount(defaultImportAccount(accounts, balance !== null));
 
-      const { fresh, duplicates } = deduplicate(parsed);
+      // A lista da tela só tem os 500 lançamentos mais recentes: compara também
+      // com tudo o que já está gravado no período do arquivo.
+      const dates = parsed.map(tx => (tx.date ?? '').substring(0, 10)).filter(Boolean).sort();
+      const storedInPeriod = DATA_BACKEND === 'supabase' && uid && dates.length
+        ? await listTransactionsInPeriodForDedupe(dates[0]!, dates[dates.length - 1]!)
+        : [];
+      const { fresh, duplicates } = deduplicate(parsed, storedInPeriod);
       const parsedStats = buildImportStats(parsed, file, duplicates, fresh.length);
       if (fresh.length === 0 && balance !== null) {
         // Reimportar o mesmo extrato: nada novo, mas ainda dá para ligar os
