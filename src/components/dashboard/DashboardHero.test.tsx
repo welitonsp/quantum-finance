@@ -68,4 +68,19 @@ describe('DashboardHero — retenção arredondada', () => {
     expect(screen.queryByText(/retidos/)).not.toBeInTheDocument();
     expect(screen.getByText('Sem dados ainda:')).toBeInTheDocument();
   });
+
+  it('mostra o investido do mês à parte quando houver aplicação', () => {
+    render(
+      <DashboardHero saldo={0} receitas={11000} despesas={3000} investido={4500} incomeDelta={72.7} score={70}
+        color="emerald" status="Saudável" rec="ok" glowColor="" badgeColor="" StatusIcon={Activity}
+        txSet={[]} onNewTransaction={() => {}} />,
+    );
+    expect(screen.getByText('Investido (Mês)')).toBeInTheDocument();
+    expect(screen.getByText(/R\$\s?4\.500,00/)).toBeInTheDocument();
+  });
+
+  it('sem aplicação não mostra a linha de investido', () => {
+    renderHero(10);
+    expect(screen.queryByText('Investido (Mês)')).not.toBeInTheDocument();
+  });
 });
