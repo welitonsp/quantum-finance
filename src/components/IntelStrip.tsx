@@ -26,7 +26,9 @@ export const IntelStrip = memo(({ savingsRate, debtRatio, goalProgress, savingsG
     const debt    = roundForDisplay(debtRatio, 0);
     const prog    = roundForDisplay(goalProgress, 0);
     return [
-      savings < 10
+      savings < 0
+        ? { c: 'red',     Icon: TrendingDown, title: 'Gasto Acima da Receita', body: 'As saídas do mês passaram das entradas' }
+        : savings < 10
         ? { c: 'red',     Icon: TrendingDown, title: 'Poupança Crítica',     body: `Apenas ${formatPercent(savings, 1)} retidos — meta mínima: ${formatPercent(goal, 0)}` }
         : savings >= goal
           ? { c: 'emerald', Icon: TrendingUp,   title: 'Poupança Sólida',      body: `${formatPercent(savings, 1)} da renda preservada mensalmente` }

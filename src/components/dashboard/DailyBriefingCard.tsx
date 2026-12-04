@@ -124,14 +124,26 @@ export function DailyBriefingCard({
     if (kpis.monthlyIncomeCents > 0) {
       // Severidade pelo mesmo valor arredondado que o texto exibe (19,96 → "20,0%" = ok).
       const savingsShown = roundForDisplay(kpis.savingsRatePct, 1);
-      built.push({
-        id: 'savings',
-        Icon: PiggyBank,
-        title: 'Taxa de poupança do mês',
-        value: formatPercent(savingsShown, 1),
-        severity: savingsShown >= 20 ? 'ok' : savingsShown >= 5 ? 'warn' : 'critical',
-        navTarget: 'planning',
-      });
+      // Gasto acima da receita: o percentual negativo ficava absurdo com pouca
+      // receita (−90.525,0%). Mostra quanto passou, em reais.
+      const deficitCents = kpis.monthlyExpenseCents - kpis.monthlyIncomeCents;
+      built.push(savingsShown < 0 && deficitCents > 0
+        ? {
+            id: 'savings',
+            Icon: PiggyBank,
+            title: 'Gasto acima da receita do mês',
+            value: formatBRL(deficitCents as Centavos),
+            severity: 'critical',
+            navTarget: 'planning',
+          }
+        : {
+            id: 'savings',
+            Icon: PiggyBank,
+            title: 'Taxa de poupança do mês',
+            value: formatPercent(savingsShown, 1),
+            severity: savingsShown >= 20 ? 'ok' : savingsShown >= 5 ? 'warn' : 'critical',
+            navTarget: 'planning',
+          });
     }
 
     // C. Forecast
