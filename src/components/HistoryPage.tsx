@@ -1,12 +1,22 @@
-import { useMemo } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
-import { ListChecks, TrendingUp, TrendingDown, Scale, type LucideIcon } from 'lucide-react';
+import { ListChecks, TrendingUp, TrendingDown, Scale, CalendarRange, type LucideIcon } from 'lucide-react';
 import TransactionsManager from '../features/transactions/TransactionsManager';
 import type { Transaction } from '../shared/types/transaction';
 import type { BulkUpdate } from '../hooks/useTransactions';
 import { calculateTransactionTotalsCents } from '../features/transactions/transactionGroupUtils';
 import { fromCentavos } from '../shared/types/money';
 import type { UserCategory } from '../shared/schemas/categorySchemas';
+import { filterTransactionsByPeriod, periodBounds, type HistoryPeriod } from '../features/transactions/historyPeriod';
+
+type PeriodKind = HistoryPeriod['kind'];
+
+const PERIOD_OPTIONS: Array<{ kind: PeriodKind; label: string }> = [
+  { kind: 'month', label: 'Mês do topo' },
+  { kind: 'year',  label: 'Ano inteiro' },
+  { kind: 'range', label: 'De / até' },
+  { kind: 'all',   label: 'Tudo' },
+];
 
 interface StatPillProps {
   icon: LucideIcon;
@@ -36,7 +46,12 @@ function fmt(n: number): string {
 }
 
 interface Props {
+  /** Lançamentos do mês escolhido no topo. */
   transactions?: Transaction[];
+  /** Todos os lançamentos carregados, para ver um ano ou um período de uma vez. */
+  allTransactions?: Transaction[];
+  /** Ano do topo, ponto de partida do filtro "Ano inteiro". */
+  currentYear?: number;
   loading: boolean;
   onEdit: (tx: Transaction) => void;
   onDeleteRequest: (tx: Transaction | null) => void;
@@ -64,7 +79,9 @@ interface Props {
 }
 
 export default function HistoryPage({
-  transactions = [],
+  transactions: monthTransactions = [],
+  allTransactions,
+  currentYear = new Date().getFullYear(),
   loading,
   onEdit,
   onDeleteRequest,
@@ -87,6 +104,40 @@ export default function HistoryPage({
   onServerCategoryFilter,
   onAddNew,
 }: Props) {
+  const [periodKind, setPeriodKind] = useState<PeriodKind>('month');
+  const [periodYear, setPeriodYear] = useState(currentYear);
+  const [rangeFrom,  setRangeFrom]  = useState('');
+  const [rangeTo,    setRangeTo]    = useState('');
+  const yearId = useId();
+  const fromId = useId();
+  const toId   = useId();
+
+  const period = useMemo<HistoryPeriod>(() => (periodKind === 'year'
+    ? { kind: 'year', year: periodYear }
+    : periodKind === 'range'
+      ? { kind: 'range', from: rangeFrom, to: rangeTo }
+      : { kind: periodKind }), [periodKind, periodYear, rangeFrom, rangeTo]);
+  const invalidRange = periodKind === 'range' && periodBounds(period) === null;
+
+  // Sem a lista completa (testes antigos), o filtro de período cai no mês.
+  const transactions = useMemo(
+    () => (period.kind === 'month' || !allTransactions
+      ? monthTransactions
+      : filterTransactionsByPeriod(allTransactions, period)),
+    [period, allTransactions, monthTransactions],
+  );
+
+  const years = useMemo(() => {
+    const set = new Set<number>([currentYear, new Date().getFullYear()]);
+    (allTransactions ?? []).forEach(tx => {
+      const y = Number((tx.date ?? '').slice(0, 4));
+      if (y >= 1990 && y <= 2100) set.add(y);
+    });
+    return [...set].sort((a, b) => b - a);
+  }, [allTransactions, currentYear]);
+
+  const selectCls = 'px-3 py-1.5 rounded-lg bg-quantum-bgSecondary border border-quantum-border text-quantum-fg text-sm focus:outline-none focus:ring-1 focus:ring-quantum-accent';
+
   // Soma em centavos; transferência entre contas próprias fica fora de entradas e saídas.
   const stats = useMemo(() => {
     const t = calculateTransactionTotalsCents(transactions);
@@ -135,6 +186,51 @@ export default function HistoryPage({
           </motion.div>
         )}
       </div>
+
+      {allTransactions && (
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Período">
+          <CalendarRange className="w-4 h-4 text-quantum-fgMuted" aria-hidden="true" />
+          {PERIOD_OPTIONS.map(opt => (
+            <button
+              key={opt.kind}
+              type="button"
+              aria-pressed={periodKind === opt.kind}
+              onClick={() => setPeriodKind(opt.kind)}
+              className={`px-3 py-1.5 rounded-lg text-sm font-medium border transition-colors ${
+                periodKind === opt.kind
+                  ? 'bg-quantum-accent/15 border-quantum-accent/40 text-quantum-accent'
+                  : 'border-quantum-border text-quantum-fgMuted hover:bg-quantum-bgSecondary'
+              }`}
+            >
+              {opt.label}
+            </button>
+          ))}
+          {periodKind === 'year' && (
+            <>
+              <label htmlFor={yearId} className="sr-only">Ano</label>
+              <select id={yearId} value={periodYear} onChange={e => setPeriodYear(Number(e.target.value))} className={selectCls}>
+                {years.map(y => <option key={y} value={y}>{y}</option>)}
+              </select>
+            </>
+          )}
+          {periodKind === 'range' && (
+            <>
+              <label htmlFor={fromId} className="text-sm text-quantum-fgMuted">De</label>
+              <input id={fromId} type="date" value={rangeFrom} onChange={e => setRangeFrom(e.target.value)} className={selectCls} />
+              <label htmlFor={toId} className="text-sm text-quantum-fgMuted">Até</label>
+              <input id={toId} type="date" value={rangeTo} onChange={e => setRangeTo(e.target.value)} className={selectCls} />
+            </>
+          )}
+          {invalidRange && (
+            <p role="alert" className="w-full text-sm text-red-400">A data inicial precisa ser antes da final.</p>
+          )}
+          {periodKind !== 'month' && hasMoreTransactions && (
+            <p className="w-full text-xs text-quantum-fgMuted">
+              Mostrando os lançamentos já carregados. Use "Carregar mais" no fim da lista para trazer os mais antigos.
+            </p>
+          )}
+        </div>
+      )}
 
       <motion.div
         className="flex-1 glass-card-quantum rounded-2xl overflow-hidden"
