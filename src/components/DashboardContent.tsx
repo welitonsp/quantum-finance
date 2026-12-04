@@ -27,7 +27,8 @@ import { IntelStrip } from './IntelStrip';
 import { pendingRecurringIncomeCents } from '../lib/recurringIncome';
 import KPICards from './KPICards';
 import type { Transaction, ModuleBalances, CategoryDataPoint, Account, RecurringTask } from '../shared/types/transaction';
-import { toCentavos, type Centavos } from '../shared/types/money';
+import { fromCentavos, toCentavos, type Centavos } from '../shared/types/money';
+import { getTransactionAbsCentavos, isExpense, isIncome, isInvestmentMovement } from '../utils/transactionUtils';
 import { useFinancialMetrics } from '../hooks/useFinancialMetrics';
 import type { CreditCardWithMetrics } from '../shared/types/transaction';
 import QuantumInsights from './QuantumInsights';
@@ -136,6 +137,19 @@ export default function DashboardContent({
 
   // Shared transaction set used by both forecast and budgets
   const txSet = allTransactions.length > 0 ? allTransactions : transactions;
+
+  // Aplicações menos resgates do mês escolhido: fora de entradas e saídas,
+  // mostrado à parte no hero (decisão de 04/12/2026).
+  const investidoMes = useMemo(() => {
+    const prefix = `${currentYear}-${String(currentMonth).padStart(2, '0')}`;
+    let cents = 0;
+    for (const tx of txSet) {
+      if (!(tx.date ?? '').startsWith(prefix) || !isInvestmentMovement(tx)) continue;
+      if (isExpense(tx.type)) cents += getTransactionAbsCentavos(tx);
+      else if (isIncome(tx.type)) cents -= getTransactionAbsCentavos(tx);
+    }
+    return fromCentavos(cents);
+  }, [txSet, currentMonth, currentYear]);
 
   // Estado dos dados financeiros (mesma condição do OnboardingWizard: 0 contas e
   // 0 transações). 'empty' só depois do primeiro snapshot — enquanto carrega não
@@ -318,6 +332,7 @@ export default function DashboardContent({
         saldo={saldo}
         receitas={receitas}
         despesas={despesas}
+        investido={investidoMes}
         incomeDelta={incomeDelta}
         score={hasFinancialData ? canonicalScore : null}
         scoreLoading={financialDataStatus === 'loading'}
