@@ -2,6 +2,8 @@ import { useState, useEffect, useCallback, useId } from 'react';
 import { Download, Trash2, Loader2, ShieldCheck, Clock } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { exportAllUserData, deleteUserAccount } from '../../shared/services/DataPrivacyService';
+import { DATA_BACKEND } from '../../shared/config/backend';
+import DeleteTransactionsSection from './DeleteTransactionsSection';
 import { getUserConsents, saveUserConsents, type UserConsents } from '../../shared/services/UserConsentsService';
 import {
   getDataProcessingLog,
@@ -372,6 +374,7 @@ export default function DataPrivacyPanel({ uid }: Props) {
             </div>
           </div>
         )}
+        {DATA_BACKEND === 'supabase' && !showDeleteConfirm && <DeleteTransactionsSection uid={uid} />}
       </section>
 
     </div>
