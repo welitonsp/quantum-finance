@@ -23,21 +23,21 @@ export function MetricCard({ label, value, deltaPct, invertDelta = false, icon: 
   const positive = hasDelta ? (invertDelta ? deltaShown < 0 : deltaShown >= 0) : true;
 
   return (
-    <div className={`bg-quantum-card/50 backdrop-blur-sm border border-quantum-border rounded-2xl p-4 flex flex-col gap-1 ${className}`}>
+    <div className={`bg-quantum-card border border-quantum-border rounded-2xl p-4 flex flex-col gap-1 ${className}`}>
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[10px] font-bold text-quantum-fgMuted uppercase tracking-widest truncate">{label}</span>
+        <span className="text-xs font-medium text-quantum-fgMuted break-words min-w-0">{label}</span>
         {Icon && <Icon className="w-4 h-4 text-quantum-fgMuted shrink-0" />}
       </div>
       <div className="flex items-baseline gap-2 flex-wrap">
         <span className="text-xl font-black text-quantum-fg font-mono tabular-nums">{value}</span>
         {hasDelta && (
-          <span className={`inline-flex items-center gap-0.5 text-xs font-bold ${positive ? 'text-quantum-accent' : 'text-red-400'}`}>
+          <span className={`inline-flex items-center gap-0.5 text-xs font-bold ${positive ? 'text-[var(--q-badge-success-fg)]' : 'text-[var(--q-badge-danger-fg)]'}`}>
             {positive ? <TrendingUp className="w-3 h-3" /> : <TrendingDown className="w-3 h-3" />}
             {formatPercent(Math.abs(deltaShown), 1)}
           </span>
         )}
       </div>
-      {hint && <span className="text-[10px] text-quantum-fgMuted">{hint}</span>}
+      {hint && <span className="text-xs text-quantum-fgMuted">{hint}</span>}
     </div>
   );
 }
