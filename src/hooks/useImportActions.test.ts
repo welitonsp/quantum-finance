@@ -4,7 +4,7 @@ import type { User } from 'firebase/auth';
 
 const { mockSaveAll, mockToast, mockLog, mockGetMsg } = vi.hoisted(() => ({
   mockSaveAll: vi.fn(),
-  mockToast: { loading: vi.fn(() => 'toast-id'), success: vi.fn(), error: vi.fn() },
+  mockToast: Object.assign(vi.fn(), { loading: vi.fn(() => 'toast-id'), success: vi.fn(), error: vi.fn() }),
   mockLog: vi.fn(),
   mockGetMsg: vi.fn(() => 'Erro genérico'),
 }));
@@ -19,7 +19,7 @@ vi.mock('../shared/lib/firebaseErrorHandling', () => ({
 }));
 vi.mock('../shared/lib/aiFeedbackToast', () => ({ showAIFeedbackBatch: vi.fn() }));
 
-import { useImportActions } from './useImportActions';
+import { importResultMessage, useImportActions } from './useImportActions';
 import type { Transaction, ImportResult } from '../shared/types/transaction';
 
 const user = { uid: 'u1' } as unknown as User;
@@ -34,7 +34,43 @@ beforeEach(() => {
   mockGetMsg.mockReturnValue('Erro genérico');
 });
 
+describe('importResultMessage', () => {
+  it('diz quantas entraram e quantas já existiam', () => {
+    expect(importResultMessage({ added: 3, duplicates: 2, invalid: 0 }))
+      .toBe('3 transações adicionadas ao cofre. 2 já existiam e não foram gravadas de novo.');
+    expect(importResultMessage({ added: 1, duplicates: 1, invalid: 1 }))
+      .toBe('1 transação adicionada ao cofre. 1 já existia e não foi gravada de novo. 1 linha inválida ignorada.');
+  });
+
+  it('nada novo: deixa claro que todas já estavam gravadas', () => {
+    expect(importResultMessage({ added: 0, duplicates: 287, invalid: 0 }))
+      .toBe('Nenhuma transação nova. 287 já existiam e não foram gravadas de novo.');
+    expect(importResultMessage({ added: 0, duplicates: 0, invalid: 0 })).toBe('0 transações adicionadas ao cofre.');
+  });
+});
+
 describe('useImportActions', () => {
+  it('tudo repetido: aviso neutro e demorado, sem toast de sucesso', async () => {
+    mockSaveAll.mockResolvedValue({ added: 0, duplicates: 287, invalid: 0 });
+    const { result } = renderHook(() => useImportActions(user));
+    await result.current.handleImport([{ value: 10 } as Partial<Transaction>]);
+    expect(mockToast.success).not.toHaveBeenCalled();
+    expect(mockToast).toHaveBeenCalledWith(
+      'Nenhuma transação nova. 287 já existiam e não foram gravadas de novo.',
+      { id: 'toast-id', icon: '🛡️', duration: 8000 },
+    );
+  });
+
+  it('parte repetida: sucesso com o resumo e mais tempo na tela', async () => {
+    mockSaveAll.mockResolvedValue({ added: 5, duplicates: 3, invalid: 0 });
+    const { result } = renderHook(() => useImportActions(user));
+    await result.current.handleImport([{ value: 10 } as Partial<Transaction>]);
+    expect(mockToast.success).toHaveBeenCalledWith(
+      '5 transações adicionadas ao cofre. 3 já existiam e não foram gravadas de novo.',
+      { id: 'toast-id', duration: 6000 },
+    );
+  });
+
   it('user null: erro e retorna undefined sem salvar', async () => {
     const { result } = renderHook(() => useImportActions(null));
     const out = await result.current.handleImport([{ value: 10 } as Partial<Transaction>]);
@@ -69,7 +105,7 @@ describe('useImportActions', () => {
     expect(dataArg[1]!.value_cents).toBe(2000);
     expect(mockToast.success).toHaveBeenCalledWith(
       '2 transações adicionadas ao cofre.',
-      { id: 'toast-id' },
+      { id: 'toast-id', duration: 4000 },
     );
     expect(out).toEqual(importResult(2));
   });
@@ -80,7 +116,7 @@ describe('useImportActions', () => {
     await result.current.handleImport([{ value: 10 } as Partial<Transaction>]);
     expect(mockToast.success).toHaveBeenCalledWith(
       '1 transação adicionada ao cofre.',
-      { id: 'toast-id' },
+      { id: 'toast-id', duration: 4000 },
     );
   });
 
