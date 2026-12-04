@@ -8,12 +8,12 @@ vi.mock('../HealthGauge', () => ({ HealthGauge: () => <div data-testid="gauge" /
 
 import { DashboardHero } from './DashboardHero';
 
-function renderHero(incomeDelta: number, score: number | null = 70) {
+function renderHero(incomeDelta: number, score: number | null = 70, receitas = 100, despesas = 100 - incomeDelta) {
   return render(
     <DashboardHero
       saldo={0}
-      receitas={0}
-      despesas={0}
+      receitas={receitas}
+      despesas={despesas}
       incomeDelta={incomeDelta}
       score={score}
       color="emerald"
@@ -38,11 +38,23 @@ describe('DashboardHero — retenção arredondada', () => {
     expect(badge().className).not.toContain('text-red-400');
   });
 
-  it('retenção negativa real fica vermelha, sem sinal duplicado', () => {
+  it('gasto acima da receita mostra o déficit em reais, vermelho', () => {
     renderHero(-12.34);
-    expect(badge().textContent).toContain('12,3%');
-    expect(badge().textContent).not.toContain('-');
-    expect(badge().className).toContain('text-red-400');
+    const el = screen.getByText(/a mais do que entrou/);
+    expect(el.textContent).toMatch(/Gastou R\$\s?12,34 a mais do que entrou/);
+    expect(el.className).toContain('text-red-400');
+    expect(screen.queryByText(/retidos/)).not.toBeInTheDocument();
+  });
+
+  it('receita quase zero não vira percentual absurdo (90.525%)', () => {
+    renderHero(-90525, 70, 0.08, 72.5);
+    expect(screen.queryByText(/%/)).not.toBeInTheDocument();
+    expect(screen.getByText(/a mais do que entrou/).textContent).toMatch(/R\$\s?72,42/);
+  });
+
+  it('sem receita e sem despesa não mostra o selo', () => {
+    renderHero(0, 70, 0, 0);
+    expect(screen.queryByText(/retidos|a mais do que entrou/)).not.toBeInTheDocument();
   });
 
   it('99,96% aparece como 100,0%', () => {
