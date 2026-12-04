@@ -4,6 +4,7 @@ import CountUp from 'react-countup';
 import Decimal from 'decimal.js';
 import { ArrowRightLeft, TrendingDown, TrendingUp } from 'lucide-react';
 
+import { Button } from '../../shared/components/ui/Button';
 import { HealthGauge } from '../HealthGauge';
 import { SparkLine } from '../SparkLine';
 import type { Transaction } from '../../shared/types/transaction';
@@ -46,7 +47,6 @@ export function DashboardHero({
   color,
   status,
   rec,
-  glowColor,
   badgeColor,
   StatusIcon,
   txSet,
@@ -65,13 +65,10 @@ export function DashboardHero({
         ? { tone: 'down', text: `Gastou ${formatCurrency(deficit)} a mais do que entrou` }
         : null;
   return (
-    <motion.div variants={heroVariants} className="relative bg-quantum-card/40 backdrop-blur-xl border border-quantum-border rounded-3xl p-6 md:p-8 overflow-hidden transition-all hover:shadow-2xl">
-      {hasScore && (
-        <div className={`absolute top-0 right-0 w-[500px] h-[500px] blur-[100px] opacity-20 rounded-full ${glowColor} -translate-y-1/2 translate-x-1/3 animate-slow-rotate`} />
-      )}
+    <motion.div variants={heroVariants} className="relative bg-quantum-card border border-quantum-border rounded-2xl p-4 sm:p-6 overflow-hidden">
 
-      <div className="relative z-10 flex flex-col xl:flex-row gap-8">
-        <div className="flex flex-col sm:flex-row items-start gap-6 flex-1 min-w-0">
+      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_minmax(280px,0.65fr)] gap-6">
+        <div className="flex flex-col-reverse sm:flex-row-reverse items-start gap-5 min-w-0">
           {hasScore ? (
             <HealthGauge score={score} color={color} />
           ) : (
@@ -84,9 +81,9 @@ export function DashboardHero({
             </div>
           )}
           <div className="flex-1 min-w-0 w-full">
-            <p className="text-quantum-fgMuted font-bold uppercase text-xs tracking-wider mb-1">Saldo em Caixa</p>
+            <p className="text-quantum-fgMuted font-medium text-sm mb-2">Saldo em Caixa</p>
             <div className="flex flex-wrap items-baseline gap-3 mb-3">
-              <h1 className="text-3xl sm:text-4xl md:text-5xl font-black text-quantum-fg tracking-tighter font-mono break-all">
+              <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-quantum-fg tracking-tight font-mono tabular-nums break-words [overflow-wrap:anywhere]">
                 <CountUp end={saldo} duration={2} separator="." decimal="," decimals={2} prefix="R$ " />
               </h1>
               {hasScore && savingsBadge && (
@@ -120,39 +117,32 @@ export function DashboardHero({
           </div>
         </div>
 
-        <div className="flex flex-col items-end gap-3 xl:min-w-[260px]">
-          <div className="flex flex-col items-end gap-1">
-            <span className="text-[9px] font-bold text-quantum-fgMuted uppercase tracking-wider">Tendência 6M</span>
+        <div className="flex flex-col gap-3 min-w-0">
+          <div className="flex flex-col items-start gap-2">
+            <span className="text-xs font-medium text-quantum-fgMuted">Tendência 6M</span>
             <SparkLine transactions={txSet} />
           </div>
-          <motion.button
-            whileHover={{ scale: 1.02 }}
-            whileTap={{ scale: 0.98 }}
-            onClick={onNewTransaction}
-            aria-label="Nova transação"
-            className="w-full flex items-center justify-center gap-2 px-5 py-3 bg-gradient-to-r from-cyan-600 to-cyan-500 hover:from-cyan-500 hover:to-cyan-400 rounded-xl font-bold text-white text-sm transition-shadow focus:outline-none focus:ring-2 focus:ring-cyan-500/50 shadow-lg shadow-cyan-500/20"
-          >
-            <ArrowRightLeft className="w-4 h-4" />
+          <Button variant="primary" size="lg" icon={ArrowRightLeft} onClick={onNewTransaction} aria-label="Nova transação" className="w-full">
             Nova Movimentação
-          </motion.button>
+          </Button>
           <div className="grid grid-cols-2 gap-3 w-full">
-            <div className="bg-quantum-card border border-quantum-border rounded-xl p-3 text-center">
-              <p className="text-[9px] uppercase text-quantum-fgMuted mb-1">Entradas (Mês)</p>
-              <p className="text-sm font-bold text-emerald-400 font-mono">
+            <div className="bg-quantum-bgSecondary border border-quantum-border rounded-xl p-3 min-w-0">
+              <p className="text-xs font-medium text-quantum-fgMuted mb-2">Entradas (Mês)</p>
+              <p className="text-base font-semibold text-[var(--q-badge-success-fg)] font-mono tabular-nums [overflow-wrap:anywhere]">
                 <CountUp end={receitas} duration={2} separator="." decimal="," decimals={2} prefix="R$ " />
               </p>
             </div>
-            <div className="bg-quantum-card border border-quantum-border rounded-xl p-3 text-center">
-              <p className="text-[9px] uppercase text-quantum-fgMuted mb-1">Saídas (Mês)</p>
-              <p className="text-sm font-bold text-red-400 font-mono">
+            <div className="bg-quantum-bgSecondary border border-quantum-border rounded-xl p-3 min-w-0">
+              <p className="text-xs font-medium text-quantum-fgMuted mb-2">Saídas (Mês)</p>
+              <p className="text-base font-semibold text-[var(--q-badge-danger-fg)] font-mono tabular-nums [overflow-wrap:anywhere]">
                 <CountUp end={despesas} duration={2} separator="." decimal="," decimals={2} prefix="R$ " />
               </p>
             </div>
           </div>
           {investido !== 0 && (
-            <div className="w-full bg-quantum-card border border-quantum-border rounded-xl p-3 text-center" title="Aplicações menos resgates: não contam como entrada nem saída">
-              <p className="text-[9px] uppercase text-quantum-fgMuted mb-1">Investido (Mês)</p>
-              <p className="text-sm font-bold text-quantum-fg font-mono">
+            <div className="w-full bg-quantum-bgSecondary border border-quantum-border rounded-xl p-3 min-w-0" title="Aplicações menos resgates: não contam como entrada nem saída">
+              <p className="text-xs font-medium text-quantum-fgMuted mb-2">Investido (Mês)</p>
+              <p className="text-base font-semibold text-quantum-fg font-mono tabular-nums [overflow-wrap:anywhere]">
                 {formatCurrency(investido)}
               </p>
             </div>
