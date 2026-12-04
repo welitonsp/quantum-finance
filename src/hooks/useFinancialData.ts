@@ -1,7 +1,7 @@
 import { useState, useMemo } from 'react';
 import Decimal from 'decimal.js';
 import type { Transaction, Account, ModuleBalances, CategoryDataPoint } from '../shared/types/transaction';
-import { isIncome as checkIncome, isExpense as checkExpense, isInvoicePayment, isTransfer } from '../utils/transactionUtils';
+import { isIncome as checkIncome, isExpense as checkExpense, isInvoicePayment, isInvestmentMovement, isTransfer } from '../utils/transactionUtils';
 import type { DashboardTotals } from './supabase/useDashboardTotalsSupabase';
 import { getTransactionCentavos } from '../utils/transactionUtils';
 import { fromCentavos, type Centavos } from '../shared/types/money';
@@ -110,7 +110,10 @@ export function useFinancialData(
       const rawDate = tx.date || tx.createdAt;
       if (rawDate) {
         const txDate = resolveDate(rawDate);
-        if (txDate && txDate.getMonth() + 1 === currentMonth && txDate.getFullYear() === currentYear) {
+        // Aplicação e resgate não são receita nem despesa do mês (mesma regra do
+        // dashboard_totals); o saldo acumulado acima continua contando o caixa.
+        if (txDate && txDate.getMonth() + 1 === currentMonth && txDate.getFullYear() === currentYear
+          && !isInvestmentMovement(tx)) {
           if (isIncome)         receitasMes = receitasMes.plus(val);
           else if (!isInvPay)   despesasMes = despesasMes.plus(val);
         }
