@@ -204,6 +204,18 @@ export default function ReconciliationEngine({
     advance('left', tx, tx);
   }, [queue, advance]);
 
+  // Aprova de uma vez tudo o que ainda está na fila, como lançamentos novos.
+  // A gravação continua exigindo o clique em "Salvar" na tela final.
+  const handleApproveAll = useCallback(() => {
+    if (queue.length === 0) return;
+    const pending = queue;
+    exitDirRef.current = 'left';
+    setStats(s => ({ ...s, approved: s.approved + pending.length }));
+    setResolved(prev => [...prev, ...pending]);
+    setQueue([]);
+    setIsDone(true);
+  }, [queue]);
+
   const mergeCandidate = useMemo(
     () => {
       const tx = queue[0] ?? null;
@@ -537,6 +549,17 @@ export default function ReconciliationEngine({
               <kbd className="hidden sm:inline text-[9px] text-cyan-600 font-mono">→</kbd>
             </motion.button>
           </motion.div>
+        )}
+
+        {!isDone && card && remaining > 1 && (
+          <button
+            type="button"
+            onClick={handleApproveAll}
+            className="w-full flex items-center justify-center gap-2 py-2.5 px-4 bg-emerald-500/5 hover:bg-emerald-500/15 border border-emerald-500/25 rounded-2xl text-emerald-400 text-xs font-bold transition-all"
+          >
+            <CheckCircle2 className="w-4 h-4" />
+            Aprovar todas ({remaining} restantes)
+          </button>
         )}
 
         {!isDone && (

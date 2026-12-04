@@ -246,6 +246,48 @@ describe('ReconciliationEngine — ações sobre a fila', () => {
   });
 });
 
+describe('ReconciliationEngine — aprovar todas', () => {
+  it('não mostra "Aprovar todas" quando só resta uma transação', () => {
+    renderEngine([tx()]);
+    expect(screen.queryByRole('button', { name: /Aprovar todas/ })).not.toBeInTheDocument();
+  });
+
+  it('aprova a fila inteira de uma vez e leva à tela final', () => {
+    const onComplete = vi.fn();
+    renderEngine([
+      tx({ id: 'a', description: 'Salário' }),
+      tx({ id: 'b', description: 'Freelance' }),
+      tx({ id: 'c', description: 'Aluguel', type: 'saida' }),
+    ], [], onComplete);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Aprovar todas (3 restantes)' }));
+
+    expect(screen.getByText('Aprovadas').closest('div')).toHaveTextContent('3');
+    expect(onComplete).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: /Salvar 3 transações/ }));
+    const [resolved] = onComplete.mock.calls[0] as [Transaction[]];
+    expect(resolved.map(t => t.id)).toEqual(['a', 'b', 'c']);
+  });
+
+  it('mantém as decisões já tomadas e aprova só o que falta', () => {
+    const onComplete = vi.fn();
+    renderEngine([
+      tx({ id: 'a', description: 'Salário' }),
+      tx({ id: 'b', description: 'Freelance' }),
+      tx({ id: 'c', description: 'Aluguel' }),
+    ], [], onComplete);
+
+    fireEvent.click(screen.getByTitle(/Ignorar/));
+    fireEvent.click(screen.getByRole('button', { name: 'Aprovar todas (2 restantes)' }));
+
+    expect(screen.getByText('Descartadas').closest('div')).toHaveTextContent('1');
+    fireEvent.click(screen.getByRole('button', { name: /Salvar 2 transações/ }));
+    const [resolved] = onComplete.mock.calls[0] as [Transaction[]];
+    expect(resolved.map(t => t.id)).toEqual(['b', 'c']);
+  });
+});
+
 describe('ReconciliationEngine — teclado', () => {
   beforeEach(() => { vi.useFakeTimers(); });
   afterEach(() => { vi.useRealTimers(); });
