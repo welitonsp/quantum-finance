@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { Activity } from 'lucide-react';
 
@@ -27,6 +27,15 @@ function renderHero(incomeDelta: number, score: number | null = 70, receitas = 1
     />,
   );
 }
+
+it('preserva a ação principal de nova movimentação', () => {
+  const onNewTransaction = vi.fn();
+  render(<DashboardHero saldo={0} receitas={0} despesas={0} incomeDelta={0} score={null}
+    color="emerald" status="" rec="" glowColor="" badgeColor="" StatusIcon={Activity}
+    txSet={[]} onNewTransaction={onNewTransaction} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Nova transação' }));
+  expect(onNewTransaction).toHaveBeenCalledTimes(1);
+});
 
 const badge = () => screen.getByText(/retidos/);
 
