@@ -24,6 +24,8 @@ import {
   todayInSaoPaulo,
 } from './prompt.ts';
 
+import { classifyGateError } from './gateError.ts';
+
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
@@ -157,14 +159,9 @@ Deno.serve(async (req: Request): Promise<Response> => {
   // Consentimento + limite diário (fail-closed): nada vai ao provedor de IA sem passar aqui.
   const gate = await db.rpc('consume_ai_call');
   if (gate.error) {
-    const code = gate.error.code;
-    if (code === 'QF401') return fail('unauthenticated', 'Acesso negado.');
-    if (code === '42501') {
-      return fail('permission-denied', 'Consentimento de uso de IA não concedido. Ative-o em Configurações › Privacidade.', 'ai_consent_required');
-    }
-    if (code === 'QF429') return fail('resource-exhausted', 'Limite diário de 50 chamadas de IA atingido.');
-    logError(request.op, 'gate_failed');
-    return fail('internal', 'Não foi possível validar o limite de uso da IA. Tente novamente em instantes.');
+    const failure = classifyGateError(gate.error);
+    if (failure.code === 'internal') logError(request.op, 'gate_failed');
+    return fail(failure.code, failure.message, failure.reason);
   }
 
   const callAi = pickProvider();

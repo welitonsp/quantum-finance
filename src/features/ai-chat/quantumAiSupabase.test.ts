@@ -56,6 +56,16 @@ describe('callQuantumAiSupabase', () => {
     expect(err.reason).toBe('ai_consent_required');
   });
 
+  it('preserva o motivo MFA vindo da Edge Function', async () => {
+    invoke.mockResolvedValue({
+      data: null,
+      error: httpError(403, { error: { code: 'permission-denied', message: 'Conclua a verificação em duas etapas.', reason: 'mfa_required' } }),
+    });
+    const err = await rejected(callQuantumAiSupabase('chatWithQuantumAI', {}, 60));
+    expect(err.code).toBe('permission-denied');
+    expect(err.reason).toBe('mfa_required');
+  });
+
   it('erro de rede ou código desconhecido vira unavailable', async () => {
     invoke.mockResolvedValue({ data: null, error: { name: 'FunctionsFetchError', message: 'Failed to fetch', context: {} } });
     const err = await rejected(callQuantumAiSupabase('chatWithQuantumAI', {}, 60));
