@@ -1,7 +1,7 @@
 import { useMemo, useCallback, useState, lazy, Suspense } from 'react';
 import { motion } from 'framer-motion';
 import {
-  ArrowRightLeft, AlertTriangle,
+  AlertTriangle,
   CheckCircle2, Activity, Landmark, Info, Target,
 } from 'lucide-react';
 
@@ -621,17 +621,6 @@ export default function DashboardContent({
           successMessage="Orçamento criado com sucesso."
         />
       )}
-
-      {/* ── FAB MOBILE ──────────────────────────────────────────
-          Acima da barra inferior (z-40) e do botão da IA (5rem + área segura), e abaixo
-          do menu lateral aberto: antes cobria o item "Mais" da barra. */}
-      <button
-        onClick={() => setIsFormOpen(true)}
-        className="fixed bottom-[calc(9.5rem+env(safe-area-inset-bottom))] right-6 lg:hidden w-14 h-14 bg-gradient-to-br from-cyan-500 to-violet-500 rounded-full flex items-center justify-center shadow-2xl shadow-cyan-500/50 z-30 active:scale-95 transition-transform"
-        aria-label="Nova transação"
-      >
-        <ArrowRightLeft className="w-6 h-6 text-quantum-fg" />
-      </button>
 
       <style>{`
         @keyframes slowRotate { 0% { transform: translate(-30%, -30%) rotate(0deg); } 100% { transform: translate(-30%, -30%) rotate(360deg); } }
