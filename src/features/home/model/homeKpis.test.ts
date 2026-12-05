@@ -56,6 +56,20 @@ describe('Home Hoje: caixa é posição, não resultado do mês', () => {
     })).toThrow(/integer cents/);
   });
 
+  it('não confunde caixa atual negativo com fechamento diário negativo', () => {
+    const result = calculateCash('2026-12-05', { ...position, clearedCents: 62_000 }, {
+      coverage: 'complete', unmodeledFutureCentsPerDay: 0,
+      events: [
+        { id: 'today-pay', date: '2026-12-05', cents: 20_000, kind: 'inflow', state: 'confirmed' },
+        { id: 'later-rent', date: '2026-12-12', cents: 20_000, kind: 'obligation', state: 'open' },
+      ],
+    });
+    expect(result.available).toEqual({ state: 'ready', value: -10_000 });
+    expect(result.closing).toEqual({ state: 'ready', value: {
+      mode: 'projection', closingCents: -10_000, firstNegativeDate: '2026-12-12',
+    } });
+  });
+
   it('fecha fevereiro bissexto sem cruzar mês e não aplica ritmo no dia atual', () => {
     const result = calculateCash('2028-02-28', position, {
       coverage: 'complete', unmodeledFutureCentsPerDay: 500,
