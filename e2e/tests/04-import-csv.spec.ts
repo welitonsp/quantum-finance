@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { dismissOnboardingIfPresent } from '../helpers/onboarding';
-import { countAgentTransactions } from '../helpers/emulator';
+import { clearEmulatorData, countAgentTransactions } from '../helpers/emulator';
 
 /**
  * Fluxo: importação de arquivo CSV via modal "Ingestão Quântica".
@@ -47,6 +47,7 @@ test.describe('Importação CSV', () => {
 
 test('conferência mensal no celular não duplica o extrato reimportado', async ({ page }) => {
   test.setTimeout(60_000);
+  await clearEmulatorData();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
   await dismissOnboardingIfPresent(page);
