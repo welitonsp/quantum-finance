@@ -22,7 +22,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      SUPABASE_EXPERIMENTAL_STACK: '0'
+      SUPABASE_EXPERIMENTAL_STACK: '1'
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -44,11 +44,15 @@ jobs:
         run: |
           "$SUPABASE_BIN" init
           # Não há nenhum projeto vinculado nem segredo externo no job.
-          "$SUPABASE_BIN" start > "$RUNNER_TEMP/qf-supabase-start.log" 2>&1 || {
-            grep -iE 'error|failed|hint|migration' "$RUNNER_TEMP/qf-supabase-start.log" | cut -c1-300 | tail -35
+          export SUPABASE_HOME="$RUNNER_TEMP/qf-supabase-home"
+          echo "SUPABASE_HOME=$SUPABASE_HOME" >> "$GITHUB_ENV"
+          "$SUPABASE_BIN" start --runtime native --preparation on-demand --output-format json > "$RUNNER_TEMP/qf-local-supabase.json" 2> "$RUNNER_TEMP/qf-supabase-start.log" || {
+            grep -iE 'error|failed|hint|migration' "$RUNNER_TEMP/qf-supabase-start.log" | cut -c1-600 | tail -35
             exit 1
           }
       - name: Conferir saldo com banco e eventos de verdade
+        env:
+          QF_SUPABASE_STATUS_FILE: ${{ runner.temp }}/qf-local-supabase.json
         run: bash e2e/local-supabase/run-manual-cash.sh
       - name: Parar instância de teste
         if: always() && env.SUPABASE_BIN != ''

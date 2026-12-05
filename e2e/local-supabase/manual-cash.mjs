@@ -42,7 +42,7 @@ try {
   await page.waitForFunction(() => typeof window.signInSyntheticCashUser === 'function');
   await page.evaluate(c => window.signInSyntheticCashUser(c), credentials);
   // A primeira carga não comprova que o canal já terminou de assinar.
-  await expect.poll(() => subscribed, { timeout: 25000 }).toBe(true);
+  await expect.poll(() => subscribed, { timeout: 90000 }).toBe(true);
   assert(websocketMessages.some(s => s.includes('accounts:')));
   const panel = page.getByRole('region', { name: 'Conferência de caixa' });
   const open = panel.getByRole('button', { name: 'Conferir saldo disponível (teste local)' });
