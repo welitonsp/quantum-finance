@@ -16,7 +16,9 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
       await dismissOnboardingIfPresent(page);
       const balance = page.getByText('Saldo em Caixa', { exact: true }).first();
       await expect(balance).toBeVisible({ timeout: 20_000 });
-      const cta = page.getByRole('button', { name: 'Nova transação', exact: true });
+      // O botão flutuante no mobile tem o mesmo nome acessível; medir somente o CTA do Dashboard.
+      const cta = page.getByRole('button', { name: 'Nova transação', exact: true })
+        .filter({ hasText: 'Nova Movimentação' });
       await expect(cta).toBeVisible();
       await expect.poll(() => page.locator('html').evaluate(el => el.classList.contains('dark'))).toBe(theme === 'dark');
       await page.evaluate(() => document.fonts.ready);
