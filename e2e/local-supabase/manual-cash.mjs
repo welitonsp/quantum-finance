@@ -30,20 +30,34 @@ try {
   assert(bank);
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   const websocketMessages = [];
-  let subscribed = false;
+  let postgresSubscribed = false;
+  let postgresError = false;
+  let observedChangeFrames = 0;
   page.on('websocket', socket => {
     socket.on('framesent', ({ payload }) => websocketMessages.push(String(payload)));
     socket.on('framereceived', ({ payload }) => {
       const decoded = String(payload);
-      if (decoded.includes('phx_reply') && decoded.includes('postgres_changes') && decoded.includes('"ok"')) subscribed = true;
+      if (decoded.includes('system') && decoded.includes('postgres_changes')) {
+        if (decoded.includes('Subscribed to PostgreSQL') && decoded.includes('"ok"')) postgresSubscribed = true;
+        if (decoded.includes('"error"')) postgresError = true;
+      }
+      if (!decoded.includes('system') && !decoded.includes('phx_reply') && decoded.includes('postgres_changes')) {
+        observedChangeFrames += 1;
+      }
     });
   });
   await page.goto('http://127.0.0.1:4186/e2e/local-supabase/manual-cash.html');
   await page.waitForFunction(() => typeof window.signInSyntheticCashUser === 'function');
   await page.evaluate(c => window.signInSyntheticCashUser(c), credentials);
   // A primeira carga não comprova que o canal já terminou de assinar.
-  await expect.poll(() => subscribed, { timeout: 90000 }).toBe(true);
+  try {
+    await expect.poll(() => postgresSubscribed, { timeout: 90000 }).toBe(true);
+  } catch (error) {
+    console.error(`Realtime status: canal de contas enviado=${websocketMessages.some(s => s.includes('accounts:'))}; erro da inscrição Postgres=${postgresError}.`);
+    throw error;
+  }
   assert(websocketMessages.some(s => s.includes('accounts:')));
+  console.log('PASS: servidor confirmou inscrição no Postgres Changes, não só abertura do canal.');
   const panel = page.getByRole('region', { name: 'Conferência de caixa' });
   const open = panel.getByRole('button', { name: 'Conferir saldo disponível (teste local)' });
   const receipt = panel.getByText(/850,00 disponíveis/);
@@ -61,7 +75,12 @@ try {
     description: 'Movimentação fictícia', value_cents: 2000, type: 'saida',
     category: 'Teste', date: new Date().toISOString().slice(0, 10), account_id: bank.id,
   }).select('id').single(), 'Inserir movimentação no Postgres real');
-  await expect(receipt).toHaveCount(0, { timeout: 15000 });
+  try {
+    await expect(receipt).toHaveCount(0, { timeout: 15000 });
+  } catch (error) {
+    console.error(`Realtime status após lançamento: inscrição Postgres confirmada=${postgresSubscribed}; quadros de alteração recebidos=${observedChangeFrames}.`);
+    throw error;
+  }
   console.log('PASS: lançamento real no Supabase local invalida a confirmação via Realtime.');
 
   await confirm();
