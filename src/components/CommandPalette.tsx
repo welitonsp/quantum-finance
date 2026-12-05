@@ -96,7 +96,7 @@ function buildCommands({ navigate, togglePrivacy, isPrivacyMode }: BuildCommands
     {
       id:          'toggle-privacy',
       label:       isPrivacyMode ? 'Desativar Modo Privacidade' : 'Ativar Modo Privacidade',
-      description: isPrivacyMode ? 'Mostrar valores reais' : 'Ocultar todos os valores',
+      description: isPrivacyMode ? 'Voltar a exibir os dados ocultos' : 'Ocultar dados nas áreas compatíveis',
       icon:        isPrivacyMode ? Eye : EyeOff,
       shortcut:    'Alt+P',
       group:       'Preferências',
