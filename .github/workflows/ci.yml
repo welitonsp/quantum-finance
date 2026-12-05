@@ -160,7 +160,7 @@ jobs:
         run: firebase emulators:exec --only auth,firestore,functions --project demo-quantum-finance "npm run test:e2e"
 
       - name: Upload Playwright report
-        if: failure()
+        if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: playwright-report
