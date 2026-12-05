@@ -307,7 +307,7 @@ export default function Header({
           {resolvedTheme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
         </button>
 
-        {currentPage === 'dashboard' && (
+        {currentPage === 'dashboard' && !isPrivacyMode && (
           <>
             <div className="hidden xl:block">
               <ImportButton onImportTransactions={async (txs) => { await handleImport(txs as Partial<Transaction>[]); }} uid={user?.uid} existingTransactions={transactions} userRules={userRules} />

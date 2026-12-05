@@ -8,6 +8,7 @@ import { BrainCircuit, AlertTriangle, Loader2, X } from 'lucide-react';
 import toast, { Toaster } from 'react-hot-toast';
 
 import { useTheme } from './contexts/ThemeContext';
+import { PrivateMoneyWorkspace, privateMoneyWorkspaceTitle } from './components/PrivateMoneyWorkspace';
 import { usePrivacy } from './contexts/PrivacyContext';
 import { NavigationProvider, useNavigation } from './contexts/NavigationContext';
 import { useTransactions } from './hooks/useTransactions';
@@ -186,12 +187,13 @@ interface AuthenticatedAppProps {
 }
 const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
   const { theme, resolvedTheme, toggleTheme } = useTheme();
-  const { togglePrivacy }        = usePrivacy();
+  const { isPrivacyMode, togglePrivacy } = usePrivacy();
   const {
     currentPage, setCurrentPage, currentMonth, currentYear,
     activeModule, setActiveModule,
     handlePrevMonth, handleNextMonth,
   } = useNavigation();
+  const privateWorkspaceTitle = isPrivacyMode ? privateMoneyWorkspaceTitle(currentPage) : undefined;
 
   const [isSidebarCollapsed,     setIsSidebarCollapsed]     = useState(() => safeStorageGet('quantum_sidebar_collapsed', false));
   const [monthlyGoal,            setMonthlyGoal]            = useState(() => Number(safeStorageGet('quantum_monthly_goal', 0)));
@@ -297,7 +299,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
       const target = e.target as HTMLElement;
       if (['INPUT', 'TEXTAREA'].includes(target.tagName)) return;
       if (e.altKey && e.key?.toLowerCase() === 'p') { e.preventDefault(); togglePrivacy(); }
-      if (e.altKey && e.key?.toLowerCase() === 'n') { e.preventDefault(); setIsFormOpen(true); }
+      if (e.altKey && e.key?.toLowerCase() === 'n') { e.preventDefault(); if (!isPrivacyMode) setIsFormOpen(true); }
       if (e.key === 'Escape') {
         setIsCommandPaletteOpen(false);
         setIsFormOpen(false);
@@ -308,14 +310,14 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [togglePrivacy, setIsFormOpen, setIsAIChatOpen, setTransactionToDelete, isAIChatOpen, aiConsentLoading, aiConsentGranted, closeChat]);
+  }, [isPrivacyMode, togglePrivacy, setIsFormOpen, setIsAIChatOpen, setTransactionToDelete, isAIChatOpen, aiConsentLoading, aiConsentGranted, closeChat]);
 
   return (
     <div className="flex h-screen h-[100dvh] overflow-hidden font-sans transition-colors duration-500 relative">
       <Toaster position="bottom-right" />
       <OfflineIndicator />
       <ConfirmDeleteModal
-        transaction={transactionToDelete}
+        transaction={isPrivacyMode ? null : transactionToDelete}
         onCancel={() => setTransactionToDelete(null)}
         onConfirm={confirmDelete}
       />
@@ -409,7 +411,9 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                     saldoIsCash={unassignedCashCents !== undefined}
                   />
                 )}
-                {(['history', 'accounts', 'cards', 'recurring'] as const).some(t => t === currentPage) && (
+                {privateWorkspaceTitle ? (
+                  <PrivateMoneyWorkspace title={privateWorkspaceTitle} />
+                ) : (['history', 'accounts', 'cards', 'recurring'] as const).some(t => t === currentPage) && (
                   <>
                     {currentPage === 'accounts'  && (
                       <AccountsManager uid={safeUID} cardInvoiceCents={totalFaturaCents} debtsRemainingCents={debtsRemainingCents} />
@@ -631,7 +635,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
           />
         </Suspense>
       </ErrorBoundary>
-      {isFormOpen && (
+      {!isPrivacyMode && isFormOpen && (
         <TransactionForm
           uid={safeUID}
           onSave={handleSaveTransaction}
@@ -640,7 +644,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
           creditCards={creditCards}
         />
       )}
-      {isTransferFormOpen && (
+      {!isPrivacyMode && isTransferFormOpen && (
         <TransferForm
           uid={safeUID}
           accounts={accounts}
