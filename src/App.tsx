@@ -442,6 +442,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                         onDeleteRequest={setTransactionToDelete}
                         onBatchDelete={handleBatchDelete}
                         onBatchImport={handleImport}
+                        importRules={userCategoryRules}
                         onBulkUpdate={bulkUpdateTransactions}
                         isBulkUpdating={isBulkUpdating}
                         undoLastBulkUpdate={undoLastBulkUpdate}
