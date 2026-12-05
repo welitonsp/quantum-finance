@@ -30,6 +30,7 @@ import Header from './components/Header';
 import { AppShell } from './shared/components/layout/AppShell';
 import { MobileBottomNav } from './shared/components/layout/MobileBottomNav';
 import { TopTabs } from './shared/components/layout/TopTabs';
+import { LoadingPage } from './shared/components/ui';
 import OfflineIndicator from './shared/components/OfflineIndicator';
 import LoginScreen from './components/LoginScreen';
 import QuantumBackground from './components/QuantumBackground';
@@ -181,7 +182,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
       ? { category: serverCategoryFilter }
       : undefined;
   const {
-    transactions, loading, add, remove, removeBatch, update,
+    transactions, loading, error: transactionsError, add, remove, removeBatch, update,
     bulkUpdateTransactions, isBulkUpdating,
     undoLastBulkUpdate, isUndoing, hasUndoSnapshot, clearBulkSnapshot,
     hasMoreTransactions, isLoadingMore, loadedCount, loadMoreTransactions,
@@ -411,30 +412,45 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                   <>
                     <TopTabs
                       tabs={[
-                        { id: 'copilot',     label: 'Copilot IA'        },
+                        { id: 'copilot',     label: 'Análises locais'    },
                         { id: 'quantum',     label: 'Quantum AI'         },
                         { id: 'anti-tarifa', label: 'Agente Anti-Tarifa' },
                       ]}
                       activeTab={currentPage}
                       onTabChange={setCurrentPage}
                     />
-                    <AiConsentGate
-                      aiGranted={aiConsentGranted}
-                      loading={aiConsentLoading}
-                      onOpenPrivacy={() => setCurrentPage('cofre')}
-                    >
-                      {currentPage === 'copilot'     && <CopilotPage uid={safeUID} />}
-                      {currentPage === 'quantum'     && (
-                        <QuantumAIPage
-                          transactions={displayedTransactions}
-                          allTransactions={allTransactions}
-                          balances={moduleBalances}
-                          currentMonth={currentMonth}
-                          currentYear={currentYear}
-                        />
-                      )}
-                      {currentPage === 'anti-tarifa' && <AntiTarifaPage uid={safeUID} />}
-                    </AiConsentGate>
+                    {currentPage === 'copilot' ? (
+                      <CopilotPage
+                        localData={{
+                          transactions,
+                          loading,
+                          error: transactionsError,
+                          hasMore: hasMoreTransactions,
+                          filtered: serverSearch !== undefined,
+                        }}
+                        aiGranted={aiConsentGranted}
+                        aiLoading={aiConsentLoading}
+                      />
+                    ) : aiConsentLoading ? (
+                      <LoadingPage label="Verificando consentimento de IA..." />
+                    ) : (
+                      <AiConsentGate
+                        aiGranted={aiConsentGranted}
+                        loading={false}
+                        onOpenPrivacy={() => setCurrentPage('cofre')}
+                      >
+                        {currentPage === 'quantum' && (
+                          <QuantumAIPage
+                            transactions={displayedTransactions}
+                            allTransactions={allTransactions}
+                            balances={moduleBalances}
+                            currentMonth={currentMonth}
+                            currentYear={currentYear}
+                          />
+                        )}
+                        {currentPage === 'anti-tarifa' && <AntiTarifaPage uid={safeUID} />}
+                      </AiConsentGate>
+                    )}
                   </>
                 )}
                 {(['reports', 'timeline', 'calendar', 'ir'] as const).some(t => t === currentPage) && (
