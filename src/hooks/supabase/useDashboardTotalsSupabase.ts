@@ -6,7 +6,6 @@ import { useEffect, useState } from 'react';
 import { getSupabase } from '../../shared/api/supabase/client';
 import { DATA_BACKEND } from '../../shared/config/backend';
 import type { Centavos } from '../../shared/types/money';
-import { centsFromBigint } from './useAccountsSupabase';
 
 export interface DashboardTotals {
   /** Receitas do mês, em centavos. */
@@ -25,15 +24,26 @@ export function monthRange(month: number, year: number): { from: string; to: str
   return { from: `${year}-${pad(month)}-01`, to: `${year}-${pad(month)}-${pad(lastDay)}` };
 }
 
+function parseTotal(value: unknown): Centavos {
+  const cents = typeof value === 'string' && /^-?\d+$/.test(value) ? Number(value) : value;
+  if (typeof cents !== 'number' || !Number.isSafeInteger(cents)) {
+    throw new Error('Resposta inválida ao consultar os totais do painel.');
+  }
+  return cents as Centavos;
+}
+
 export async function fetchDashboardTotals(month: number, year: number): Promise<DashboardTotals> {
   const { from, to } = monthRange(month, year);
   const { data, error } = await getSupabase().rpc('dashboard_totals', { p_from: from, p_to: to });
   if (error) throw error;
+  if (Array.isArray(data) && data.length !== 1) {
+    throw new Error('Quantidade inesperada de linhas nos totais do painel.');
+  }
   const row = (Array.isArray(data) ? data[0] : data) as Record<string, unknown> | null | undefined;
   return {
-    incomeCents:  centsFromBigint(row?.income_cents),
-    expenseCents: centsFromBigint(row?.expense_cents),
-    netAllCents:  centsFromBigint(row?.net_all_cents),
+    incomeCents:  parseTotal(row?.income_cents),
+    expenseCents: parseTotal(row?.expense_cents),
+    netAllCents:  parseTotal(row?.net_all_cents),
   };
 }
 

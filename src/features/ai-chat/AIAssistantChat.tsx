@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { X, Send, BrainCircuit, User, ChevronDown, AlertTriangle, Mic, MicOff } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Markdown, { type Components } from 'react-markdown';
+import { CHAT_PANEL_POSITION, CHAT_PANEL_TOP } from './chatPanelLayout';
 import { GeminiService } from './GeminiService';
 import { ConversationMemory } from './ConversationMemory';
 import { logSanitizedFirebaseError } from '../../shared/lib/firebaseErrorHandling';
@@ -284,6 +285,10 @@ export const AIAssistantChat = ({ uid = '', transactions, balances, accounts = [
       text: 'Olá! Sou sua assistente financeira. Como posso ajudar hoje?',
     },
   ]);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (isOpen) closeButtonRef.current?.focus({ preventScroll: true });
+  }, [isOpen]);
   const [inputMessage, setInputMessage] = useState('');
   const { isListening, isSupported: isVoiceSupported, startListening, stopListening } = useSpeechRecognition(
     useCallback((transcript: string) => setInputMessage(transcript), []),
@@ -630,10 +635,18 @@ export const AIAssistantChat = ({ uid = '', transactions, balances, accounts = [
           animate={{ opacity: 1, y: 0,  scale: 1    }}
           exit={{   opacity: 0, y: 24,  scale: 0.96 }}
           transition={{ type: 'spring', stiffness: 380, damping: 30 }}
-          className="fixed bottom-24 right-6 md:right-8 w-[90vw] md:w-[420px] h-[560px] bg-quantum-card/95 backdrop-blur-xl border border-quantum-accent/20 rounded-3xl shadow-[0_0_40px_rgba(0,230,138,0.1)] flex flex-col z-50 overflow-hidden"
+          role="dialog"
+          aria-label="Assistente Quantum AI"
+          onKeyDown={event => {
+            if (event.key === 'Escape' && !confirmOpen) {
+              event.stopPropagation();
+              onClose();
+            }
+          }}
+          className={`${CHAT_PANEL_POSITION} ${CHAT_PANEL_TOP} flex min-w-0 flex-col overflow-hidden rounded-2xl border border-quantum-accent/20 bg-quantum-card shadow-2xl`}
         >
           {/* Header */}
-          <div className="p-4 bg-quantum-bg/80 border-b border-quantum-border flex items-center justify-between relative z-10">
+          <div className="shrink-0 p-2 sm:p-4 bg-quantum-bg/80 border-b border-quantum-border flex items-center justify-between relative z-10">
             <div className="flex items-center gap-3">
               <div className="p-2 bg-quantum-accent/15 rounded-xl border border-quantum-accent/20 shadow-[0_0_12px_rgba(0,230,138,0.2)]">
                 <BrainCircuit className="w-5 h-5 text-quantum-accent" />
@@ -647,15 +660,18 @@ export const AIAssistantChat = ({ uid = '', transactions, balances, accounts = [
               </div>
             </div>
             <button
+              ref={closeButtonRef}
+              type="button"
+              aria-label="Fechar assistente"
               onClick={onClose}
-              className="p-2 text-quantum-fgMuted hover:text-quantum-fg hover:bg-quantum-bgSecondary rounded-xl transition-colors"
+              className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-quantum-fgMuted hover:bg-quantum-bgSecondary hover:text-quantum-fg focus-visible:outline focus-visible:outline-2 focus-visible:outline-quantum-accent"
             >
               <X className="w-5 h-5" />
             </button>
           </div>
 
           {/* Messages */}
-          <div className="flex-1 overflow-y-auto p-4 space-y-4 custom-scrollbar relative z-10">
+          <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain p-3 space-y-4 custom-scrollbar relative z-10">
             <AnimatePresence initial={false}>
               {messages.map((msg, idx) => (
                 <motion.div
@@ -714,7 +730,7 @@ export const AIAssistantChat = ({ uid = '', transactions, balances, accounts = [
 
           {/* Suggested question chips */}
           {!isLoading && messages.length <= 2 && (
-            <div className="px-4 pb-2 flex flex-wrap gap-2 relative z-10">
+            <div className="relative z-10 flex max-h-24 shrink-0 flex-wrap gap-2 overflow-y-auto overscroll-contain px-3 pb-2 [@media(max-height:520px)]:hidden">
               {suggestedQuestions.map(q => (
                 <button
                   key={q}
@@ -731,16 +747,17 @@ export const AIAssistantChat = ({ uid = '', transactions, balances, accounts = [
           {/* Input */}
           <form
             onSubmit={handleSendMessage}
-            className="p-4 bg-quantum-bg/80 border-t border-quantum-border flex flex-col gap-2 relative z-10"
+            className="shrink-0 p-2 sm:p-4 bg-quantum-bg/80 border-t border-quantum-border flex flex-col gap-2 relative z-10"
           >
             <div className="flex gap-2">
               <input
                 type="text"
+                aria-label="Mensagem para o assistente"
                 value={inputMessage}
                 onChange={e => setInputMessage(e.target.value)}
                 placeholder={rateLimitReached ? 'Limite atingido. Tente novamente em breve.' : 'Pergunte sobre seu saldo, gastos, metas...'}
                 disabled={isLoading || rateLimitReached}
-                className="flex-1 bg-quantum-bgSecondary border border-quantum-border rounded-xl px-4 py-2.5 text-sm text-quantum-fg placeholder:text-quantum-fgMuted focus:outline-none focus:border-quantum-accent/50 focus:shadow-[0_0_0_2px_rgba(0,230,138,0.1)] transition-all disabled:opacity-50"
+                className="min-h-11 min-w-0 flex-1 bg-quantum-bgSecondary border border-quantum-border rounded-xl px-3 py-2 text-base lg:text-sm text-quantum-fg placeholder:text-quantum-fgMuted focus:outline-none focus:border-quantum-accent/50 focus:shadow-[0_0_0_2px_rgba(0,230,138,0.1)] transition-all disabled:opacity-50"
               />
               {isVoiceSupported && (
                 <button
@@ -748,7 +765,7 @@ export const AIAssistantChat = ({ uid = '', transactions, balances, accounts = [
                   onClick={isListening ? stopListening : startListening}
                   aria-label={isListening ? 'Parar gravação' : 'Gravar mensagem por voz'}
                   title={isListening ? 'Parar' : 'Gravar por voz (Chrome)'}
-                  className={`flex-shrink-0 p-2.5 rounded-xl border transition-all ${
+                  className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl border transition-all ${
                     isListening
                       ? 'bg-red-500/20 border-red-500/40 text-red-400 animate-pulse'
                       : 'bg-quantum-bgSecondary border-quantum-border text-quantum-fgMuted hover:text-quantum-fg hover:border-quantum-accent/40'
@@ -759,8 +776,9 @@ export const AIAssistantChat = ({ uid = '', transactions, balances, accounts = [
               )}
               <button
                 type="submit"
+                aria-label="Enviar mensagem"
                 disabled={isLoading || !inputMessage.trim() || rateLimitReached}
-                className="p-2.5 bg-quantum-accent/90 hover:bg-quantum-accent text-quantum-bg rounded-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-[0_0_15px_rgba(0,230,138,0.25)] hover:shadow-[0_0_20px_rgba(0,230,138,0.4)] active:scale-95"
+                className="grid h-11 w-11 shrink-0 place-items-center bg-quantum-accent/90 hover:bg-quantum-accent text-quantum-bg rounded-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-[0_0_15px_rgba(0,230,138,0.25)] hover:shadow-[0_0_20px_rgba(0,230,138,0.4)] active:scale-95"
               >
                 <Send className="w-5 h-5" />
               </button>

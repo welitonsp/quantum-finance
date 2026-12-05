@@ -22,7 +22,6 @@
   },
   "devDependencies": {
     "@types/node": "^24.13.3",
-    "firebase-functions-test": "^3.5.0",
     "typescript": "^6.0.3"
   },
   "private": true,
@@ -30,21 +29,8 @@
     "form-data": ">=2.5.6",
     "uuid": ">=11.1.1",
     "teeny-request": ">=10.1.0",
-    "ts-deepmerge": ">=8.0.0",
-    "@istanbuljs/load-nyc-config": {
-      "js-yaml": ">=3.15.0"
-    },
     "websocket-driver": "^0.8.3",
     "cross-spawn": "^7.1.2",
-    "qs": "^6.16.2",
-    "@jest/reporters": {
-      "glob": "^14.0.6"
-    },
-    "jest-config": {
-      "glob": "^14.0.6"
-    },
-    "jest-runtime": {
-      "glob": "^14.0.6"
-    }
+    "qs": "^6.16.2"
   }
 }

@@ -1,9 +1,6 @@
 const assert = require('node:assert/strict');
 const { after, beforeEach, describe, it } = require('node:test');
 
-const firebaseFunctionsTest = require('firebase-functions-test');
-
-const testEnv = firebaseFunctionsTest();
 const adminModulePath = require.resolve('firebase-admin');
 const originalAdminModule = require.cache[adminModulePath];
 
@@ -114,11 +111,9 @@ require.cache[adminFirestoreModulePath] = {
 };
 
 const { createTransfer, accountBalanceCents } = require('../lib/index');
-const wrappedCreateTransfer = testEnv.wrap(createTransfer);
+const wrappedCreateTransfer = (request) => createTransfer.run(request);
 
 after(() => {
-  testEnv.cleanup();
-
   if (originalAdminModule) {
     require.cache[adminModulePath] = originalAdminModule;
   } else {

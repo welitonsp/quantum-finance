@@ -127,7 +127,7 @@ export default function DataPrivacyPanel({ uid }: Props) {
     try {
       await exportAllUserData(uid);
       await logDataProcessingEvent(uid, 'export_requested');
-      toast.success('Seus dados foram exportados com sucesso!');
+      toast.success('Arquivo de portabilidade baixado. Confira as coleções indisponíveis no JSON.');
       await loadData();
     } catch {
       toast.error('Não foi possível exportar seus dados. Tente novamente.');
@@ -299,8 +299,8 @@ export default function DataPrivacyPanel({ uid }: Props) {
         <h2 className="text-lg font-semibold text-quantum-fg">Meus Dados (LGPD)</h2>
         <p className="text-sm text-quantum-fgMuted">
           Pela Lei Geral de Proteção de Dados (LGPD), você tem direito à portabilidade dos seus dados.
-          Clique abaixo para baixar uma cópia completa de todas as suas movimentações, contas, categorias,
-          orçamentos, histórico de auditoria e demais dados associados à sua conta.
+          Baixe em JSON os dados que o aplicativo conseguiu ler. O arquivo identifica as coleções que ficaram indisponíveis.
+          Ele contém dados financeiros: guarde-o em local seguro. É uma exportação de portabilidade, não um backup restaurável pelo app.
         </p>
         <button
           onClick={() => void handleExport()}

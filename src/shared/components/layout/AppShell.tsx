@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
 
 interface Props {
   /** Navigation Rail / Sidebar (slot lateral) */
@@ -7,6 +7,8 @@ interface Props {
   header: ReactNode;
   /** Conteúdo da página (o switch `currentPage`) */
   children: ReactNode;
+  /** Identidade da página, para não herdar a rolagem da tela anterior. */
+  pageKey?: string;
   /** Slot opcional para navegação inferior no mobile (PR 6) */
   bottomNav?: ReactNode;
 }
@@ -19,17 +21,22 @@ interface Props {
  * conteúdo continua sendo decidido pelo switch `currentPage`/`NavigationContext`
  * e é passado como `children`. Fundação para o MobileBottomNav (PR 6) via `bottomNav`.
  *
- * Mantém as mesmas classes do shell original para não alterar o layout.
+ * No celular, a barra inferior ocupa sua própria linha e não cobre a área rolável.
  */
-export function AppShell({ sidebar, header, children, bottomNav }: Props) {
+export function AppShell({ sidebar, header, children, bottomNav, pageKey }: Props) {
+  const main = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    if (main.current) main.current.scrollTop = 0;
+  }, [pageKey]);
+
   return (
     <div className="relative z-10 flex w-full h-full pointer-events-none">
       <div className="pointer-events-auto">{sidebar}</div>
 
-      <div className="flex-1 flex flex-col w-full overflow-hidden pointer-events-auto bg-quantum-bg/80 backdrop-blur-sm">
+      <div className="flex-1 min-w-0 flex flex-col w-full overflow-hidden pointer-events-auto bg-quantum-bg/80 backdrop-blur-sm">
         {header}
 
-        <main className={`flex-1 overflow-y-auto custom-scrollbar p-4 md:p-6 lg:p-12 ${bottomNav ? 'pb-[calc(6rem+env(safe-area-inset-bottom))] lg:pb-12' : ''}`}>
+        <main ref={main} className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain custom-scrollbar p-4 md:p-6 lg:p-12">
           {children}
         </main>
 

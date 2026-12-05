@@ -31,6 +31,30 @@ describe('fetchDashboardTotals', () => {
     expect(rpc).toHaveBeenCalledWith('dashboard_totals', { p_from: '2026-03-01', p_to: '2026-03-31' });
   });
 
+  it('preserva zeros devolvidos explicitamente pelo servidor', async () => {
+    rpc.mockResolvedValue({ data: [{ income_cents: '0', expense_cents: 0, net_all_cents: '0' }], error: null });
+    await expect(fetchDashboardTotals(3, 2026)).resolves.toEqual({
+      incomeCents: 0, expenseCents: 0, netAllCents: 0,
+    });
+  });
+
+  it.each([
+    { label: 'nenhuma linha', data: [] },
+    { label: 'resposta nula', data: null },
+    { label: 'campo ausente', data: [{ income_cents: 0, expense_cents: 0 }] },
+    { label: 'campo nulo', data: [{ income_cents: 0, expense_cents: null, net_all_cents: 0 }] },
+    { label: 'centavos fracionários', data: [{ income_cents: 0, expense_cents: 0, net_all_cents: '1.5' }] },
+    { label: 'inteiro fora da faixa segura', data: [{ income_cents: 0, expense_cents: 0, net_all_cents: '9007199254740993' }] },
+    { label: 'texto vazio', data: [{ income_cents: '', expense_cents: 0, net_all_cents: 0 }] },
+    { label: 'múltiplas linhas', data: [
+      { income_cents: 0, expense_cents: 0, net_all_cents: 0 },
+      { income_cents: 0, expense_cents: 0, net_all_cents: 0 },
+    ] },
+  ])('rejeita $label na resposta', async ({ data }) => {
+    rpc.mockResolvedValue({ data, error: null });
+    await expect(fetchDashboardTotals(3, 2026)).rejects.toThrow();
+  });
+
   it('propaga o erro da RPC', async () => {
     rpc.mockResolvedValue({ data: null, error: { code: '42883' } });
     await expect(fetchDashboardTotals(3, 2026)).rejects.toEqual({ code: '42883' });
