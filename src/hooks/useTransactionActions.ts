@@ -89,8 +89,8 @@ export function useTransactionActions({
         const editPayload = buildEditPayload(transactionToEdit, payload);
         if (Object.keys(editPayload).length > 0) {
           await update(transactionToEdit.id, editPayload);
+          toast('Alteração aguardando sincronização.');
         }
-        toast.success('Movimentação atualizada com sucesso!');
       } else {
         await add(payload);
         toast.success('Nova movimentação registrada!');
@@ -100,7 +100,7 @@ export function useTransactionActions({
     } catch (error) {
       const operation = transactionToEdit ? 'transaction_update' : 'transaction_add';
       logSanitizedFirebaseError(operation, error);
-      toast.error(getUserFriendlyErrorMessage(error, operation));
+      throw new Error(getUserFriendlyErrorMessage(error, operation));
     }
   }, [transactionToEdit, update, add, setIsFormOpen, setTransactionToEdit]);
 

@@ -66,19 +66,33 @@ async function readSubcollection(
 
 // ─── Public API ───────────────────────────────────────────────────────────────
 
+export function buildUserExportPayload(
+  uidHash: string,
+  collections: Record<string, unknown[]>,
+  unavailableCollections: readonly string[],
+  now = new Date(),
+) {
+  return {
+    formatVersion: 1,
+    purpose: 'data_portability',
+    unavailableCollections,
+    exportedAt: now.toISOString(),
+    uid_hash: uidHash,
+    collections,
+  };
+}
+
 /**
  * Monta o JSON exportado e dispara o download (Firebase e Supabase). O uid nunca
  * vai em texto: só os 8 primeiros hex do SHA-256 dele.
  */
-export async function downloadUserExport(uid: string, collections: Record<string, unknown[]>): Promise<void> {
+export async function downloadUserExport(
+  uid: string, collections: Record<string, unknown[]>, unavailableCollections: readonly string[],
+): Promise<void> {
   const uidHash = await shortUidHash(uid);
-  const today = new Date().toISOString().slice(0, 10);
-
-  const payload = {
-    exportedAt: new Date().toISOString(),
-    uid_hash: uidHash,
-    collections,
-  };
+  const now = new Date();
+  const today = now.toISOString().slice(0, 10);
+  const payload = buildUserExportPayload(uidHash, collections, unavailableCollections, now);
 
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
@@ -98,6 +112,7 @@ export async function downloadUserExport(uid: string, collections: Record<string
  */
 async function exportAllUserDataFirebase(uid: string): Promise<void> {
   const collections: Record<string, unknown[]> = {};
+  const unavailableCollections: string[] = [];
 
   for (const name of EXPORTABLE_SUBCOLLECTIONS) {
     try {
@@ -105,6 +120,7 @@ async function exportAllUserDataFirebase(uid: string): Promise<void> {
     } catch (err) {
       logSanitizedFirebaseError('data_export', err);
       collections[name] = [];
+      unavailableCollections.push(name);
     }
   }
 
@@ -117,9 +133,10 @@ async function exportAllUserDataFirebase(uid: string): Promise<void> {
   } catch (err) {
     logSanitizedFirebaseError('data_export', err);
     collections['usage_ai_calls'] = [];
+    unavailableCollections.push('usage_ai_calls');
   }
 
-  await downloadUserExport(uid, collections);
+  await downloadUserExport(uid, collections, unavailableCollections);
 }
 
 /**

@@ -1,6 +1,6 @@
 # P14 — Home “Hoje”: especificação de produto e homologação
 
-**Status:** proposta documentada, implementação não iniciada. O checklist de retomada e o estado das entregas ficam em [Pendências](../PENDENCIAS.md#retomada-do-projeto--2026-12-05). A versão de referência é a [Home publicada no ciclo P9](https://github.com/welitonsp/quantum-finance/blob/1f21fa2a4cace651df1a22aef1c917319b4fe5fb/src/components/DashboardContent.tsx); não tratar esta especificação como descrição do aplicativo atual.
+**Status:** especificação aprovada para execução em etapas. Modelo puro e protótipo têm PRs isolados; a Home publicada ainda não foi substituída. O checklist de retomada e o estado das entregas ficam em [Pendências](../PENDENCIAS.md#retomada-do-projeto--2026-12-05). A versão de referência é a [Home publicada no ciclo P9](https://github.com/welitonsp/quantum-finance/blob/1f21fa2a4cace651df1a22aef1c917319b4fe5fb/src/components/DashboardContent.tsx); não tratar esta especificação como descrição do aplicativo atual.
 
 ## Decisão de produto
 

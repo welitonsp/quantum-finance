@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { dismissOnboardingIfPresent } from '../helpers/onboarding';
+import { clearEmulatorData, countAgentTransactions } from '../helpers/emulator';
 
 /**
  * Fluxo: importação de arquivo CSV via modal "Ingestão Quântica".
@@ -42,4 +43,46 @@ test.describe('Importação CSV', () => {
     // Input de arquivo deve estar presente dentro do dialog
     await expect(dialog.locator('input[type="file"]').first()).toBeAttached({ timeout: 5_000 });
   });
+});
+
+test('conferência mensal no celular não duplica o extrato reimportado', async ({ page }) => {
+  test.setTimeout(60_000);
+  await clearEmulatorData();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await dismissOnboardingIfPresent(page);
+  await page.getByRole('navigation', { name: 'Navegação principal' })
+    .getByRole('button', { name: 'Movimentações', exact: true }).click();
+  const main = page.getByRole('main');
+  const start = main.getByRole('region', { name: 'Conferência mensal' })
+    .getByRole('button', { name: 'Importar arquivo de extrato', exact: true });
+  const importDialog = page.getByRole('dialog', { name: 'Ingestão Quântica' });
+  const now = new Date();
+  const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
+  const statement = {
+    name: 'extrato-ficticio.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(`date,description,amount\n${date},Supermercado ficticio conferencia,-17.25\n`),
+  };
+
+  await start.click();
+  await importDialog.locator('input[type="file"]').setInputFiles(statement);
+  const reconcile = page.getByRole('dialog', { name: 'Reconciliação' });
+  await reconcile.getByRole('button', { name: /^Aprovar/ }).click();
+  await reconcile.getByRole('button', { name: /Salvar 1 transa/ }).click();
+  await importDialog.getByRole('button', { name: 'Importar 1 transação' }).click();
+  await expect(importDialog.getByText('Ingestão Concluída', { exact: true })).toBeVisible({ timeout: 15_000 });
+  await expect(importDialog).toHaveCount(0);
+  const summary = main.getByRole('region', { name: 'Resumo do período' });
+  await expect(summary.getByText('1 lançamento', { exact: true })).toBeVisible();
+  await expect(summary.getByText(/17,25/).first()).toBeVisible();
+  await expect.poll(countAgentTransactions).toBe(1);
+
+  await start.click();
+  await importDialog.locator('input[type="file"]').setInputFiles(statement);
+  await expect(page.getByText('Todos os registros já existem no Cofre.', { exact: true })).toBeVisible();
+  await expect(importDialog).toHaveCount(0);
+  await expect(summary.getByText('1 lançamento', { exact: true })).toBeVisible();
+  await expect(summary.getByText(/17,25/).first()).toBeVisible();
+  expect(await countAgentTransactions()).toBe(1);
 });
