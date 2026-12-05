@@ -1,3 +1,4 @@
+import { TEST_MANUAL_CASH } from '../../shared/config/manualCashReview';
 // Contas no Supabase (tabela public.accounts, RLS por auth.uid()).
 // balance_cents é o saldo de ABERTURA em opening_date. O saldo de hoje de cada
 // conta vem da função cash_position (abertura + lançamentos até hoje) e é o que
@@ -17,6 +18,7 @@ import { reloadWhenVisible } from './useSupabaseTable';
 const ACCOUNT_TYPES: ReadonlySet<Account['type']> = new Set([
   'corrente', 'poupanca', 'investimento', 'cartao', 'divida',
 ]);
+
 
 const ACCOUNT_COLUMNS = 'id, name, type, balance_cents, opening_date, created_at, updated_at';
 
@@ -99,12 +101,14 @@ export function useAccountsSupabase(uid: string): UseAccountsReturn {
   // Só a resposta da consulta mais recente vale: evita que uma resposta atrasada
   // (ex.: de outro usuário, após troca de sessão) sobrescreva a lista atual.
   const latestRequest = useRef(0);
+  const [review, setReview] = useState<{ uid: string; revision: string } | null>(null);
 
   const refresh = useCallback(async (): Promise<void> => {
+    if (TEST_MANUAL_CASH) setReview(null);
     const request = ++latestRequest.current;
     const supabase = getSupabase();
-    const [{ data, error }, position] = await Promise.all([
-      supabase.from('accounts').select(ACCOUNT_COLUMNS).order('name', { ascending: true }),
+    const [{ data, error, count }, position] = await Promise.all([
+      supabase.from('accounts').select(ACCOUNT_COLUMNS, TEST_MANUAL_CASH ? { count: 'exact' } : undefined).order('name', { ascending: true }),
       supabase.rpc('cash_position', { p_today: todayISO() }),
     ]);
     if (request !== latestRequest.current) return;
@@ -121,11 +125,18 @@ export function useAccountsSupabase(uid: string): UseAccountsReturn {
       return today === undefined ? acc : { ...acc, balance: today };
     }));
     setUnassignedCashCents(cash ? cash.unassignedCents : (0 as Centavos));
-  }, []);
+    if (TEST_MANUAL_CASH && Array.isArray(data) && data.length === count
+      && data.every((r: AccountRow) => r && typeof r.id === 'string' && r.id.trim()
+        && ACCOUNT_TYPES.has(r.type as Account['type']))
+      && new Set(data.map((r: AccountRow) => r.id)).size === count) {
+      setReview({ uid, revision: String(request) });
+    }
+  }, [uid]);
 
   useEffect(() => {
     if (!uid) {
       latestRequest.current += 1;
+      if (TEST_MANUAL_CASH) setReview(null);
       setAccounts([]);
       setUnassignedCashCents(0 as Centavos);
       setLoadingAccounts(false);
@@ -154,12 +165,14 @@ export function useAccountsSupabase(uid: string): UseAccountsReturn {
 
     return () => {
       active = false;
+      latestRequest.current += 1;
       stopVisible();
       leaveChannel();
     };
   }, [uid, refresh]);
 
   const addAccount = useCallback(async (data: AddAccountInput): Promise<string> => {
+    if (TEST_MANUAL_CASH) setReview(null);
     if (!uid) throw new Error('Utilizador não autenticado.');
     const { data: row, error } = await getSupabase()
       .from('accounts')
@@ -181,6 +194,7 @@ export function useAccountsSupabase(uid: string): UseAccountsReturn {
 
   const updateAccount = useCallback(async (id: string, data: UpdateAccountInput): Promise<void> => {
     if (!uid || !id) return;
+    if (TEST_MANUAL_CASH) setReview(null);
     const patch: Record<string, unknown> = {};
     if (typeof data.name === 'string')    patch['name'] = data.name;
     if (typeof data.type === 'string')    patch['type'] = data.type;
@@ -197,6 +211,7 @@ export function useAccountsSupabase(uid: string): UseAccountsReturn {
 
   const removeAccount = useCallback(async (id: string): Promise<void> => {
     if (!uid || !id) return;
+    if (TEST_MANUAL_CASH) setReview(null);
     const { error } = await getSupabase().from('accounts').delete().eq('id', id);
     if (error) {
       logSanitizedFirebaseError('account_delete', error);
@@ -205,5 +220,8 @@ export function useAccountsSupabase(uid: string): UseAccountsReturn {
     await refresh();
   }, [uid, refresh]);
 
-  return { accounts, loadingAccounts, addAccount, updateAccount, removeAccount, unassignedCashCents };
+  return {
+    accounts, loadingAccounts, addAccount, updateAccount, removeAccount, unassignedCashCents,
+    manualCashReviewRevision: review?.uid === uid ? review.revision : undefined,
+  };
 }

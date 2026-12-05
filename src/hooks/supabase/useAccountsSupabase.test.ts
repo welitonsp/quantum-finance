@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, waitFor, act } from '@testing-library/react';
 
 const calls: Array<{ op: string; args: unknown[] }> = [];
-let selectResult: { data: unknown; error: unknown } = { data: [], error: null };
+let selectResult: { data: unknown; error: unknown; count?: number } = { data: [], error: null };
 let writeResult: { data: unknown; error: unknown } = { data: { id: 'new-id' }, error: null };
 let rpcResult: { data: unknown; error: unknown } = { data: [], error: null };
 
@@ -32,6 +32,7 @@ const client = {
   removeChannel: vi.fn(() => Promise.resolve()),
 };
 
+vi.mock('../../shared/config/manualCashReview', () => ({ TEST_MANUAL_CASH: true }));
 vi.mock('../../shared/api/supabase/client', () => ({ getSupabase: () => client }));
 vi.mock('../../shared/lib/firebaseErrorHandling', () => ({ logSanitizedFirebaseError: vi.fn() }));
 
@@ -219,5 +220,39 @@ describe('useAccountsSupabase', () => {
     await act(async () => { releaseOld(undefined); await Promise.resolve(); });
     expect(result.current.accounts.map(a => a.id)).toEqual(['new']);
     client.from.mockImplementation(() => builder());
+  });
+});
+
+
+describe('escopo para a conferência manual', () => {
+  it('requer a lista completa e remove a revisão quando uma atualização observada falha', async () => {
+    const valid = { id: 'a1', name: 'Teste', type: 'corrente', balance_cents: 300000, created_at: null, updated_at: null };
+    selectResult = { data: [valid], error: null, count: 1 };
+    const { result } = renderHook(() => useAccountsSupabase('u1'));
+    await waitFor(() => expect(result.current.manualCashReviewRevision).toBeDefined());
+    expect(calls).toContainEqual({ op: 'select', args: [expect.any(String), { count: 'exact' }] });
+    const change = channel.on.mock.calls.find(args => args[1]?.table === 'transactions')?.[2];
+    expect(change).toBeTypeOf('function');
+
+    selectResult = { data: [valid], error: null, count: 2 };
+    await act(async () => { change(); });
+    expect(result.current.manualCashReviewRevision).toBeUndefined();
+
+    selectResult = { data: [{ ...valid, type: 'desconhecida' }], error: null, count: 1 };
+    await act(async () => { change(); });
+    expect(result.current.manualCashReviewRevision).toBeUndefined();
+
+    selectResult = { data: [valid], error: null, count: 1 };
+    await act(async () => { change(); });
+    const revision = result.current.manualCashReviewRevision;
+    expect(revision).toBeDefined();
+
+    await act(async () => { change(); });
+    expect(result.current.manualCashReviewRevision).toBeDefined();
+    expect(result.current.manualCashReviewRevision).not.toBe(revision);
+
+    selectResult = { data: null, error: { code: 'unavailable' }, count: 1 };
+    await act(async () => { change(); });
+    expect(result.current.manualCashReviewRevision).toBeUndefined();
   });
 });

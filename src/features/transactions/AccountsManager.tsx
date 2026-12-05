@@ -1,3 +1,4 @@
+import { TEST_MANUAL_CASH } from '../../shared/config/manualCashReview';
 // src/features/transactions/AccountsManager.tsx
 import { useState, useMemo, useId, useEffect, useRef } from 'react';
 import toast from 'react-hot-toast';
@@ -13,6 +14,7 @@ import { DATA_BACKEND } from '../../shared/config/backend';
 import { FinanceWorkspaceHeader } from './components/FinanceWorkspaceHeader';
 import ReconcileAccountDialog from './ReconcileAccountDialog';
 import { computeAccountsNetWorth } from './accountsNetWorth';
+import ManualCashReview from './ManualCashReview';
 
 // Fechamento do mês só existe no Supabase (RPC reconcile_account), para contas de ativo.
 const CAN_RECONCILE = DATA_BACKEND === 'supabase';
@@ -54,7 +56,7 @@ interface Props {
 }
 
 export default function AccountsManager({ uid, cardInvoiceCents = 0, debtsRemainingCents = 0 }: Props) {
-  const { accounts, loadingAccounts, addAccount, updateAccount, removeAccount } = useAccounts(uid);
+  const { accounts, loadingAccounts, addAccount, updateAccount, removeAccount, manualCashReviewRevision } = useAccounts(uid);
   const fieldId = useId();
   const [isModalOpen,     setIsModalOpen]     = useState(false);
   const [accountToDelete, setAccountToDelete] = useState<Account | null>(null);
@@ -223,6 +225,14 @@ export default function AccountsManager({ uid, cardInvoiceCents = 0, debtsRemain
           </button>
         )}
       />
+
+      {TEST_MANUAL_CASH && CAN_RECONCILE && uid && (
+        <section className="rounded-2xl border border-quantum-border bg-quantum-card p-4" aria-label="Conferência de caixa">
+          {manualCashReviewRevision !== undefined && !isSaving && !isDeleting && !accountToReconcile
+            ? <ManualCashReview key={JSON.stringify([uid, manualCashReviewRevision])} accounts={accounts} revision={manualCashReviewRevision} />
+            : <p role="status">Saldo não confirmado. Aguardando lista completa de contas.</p>}
+        </section>
+      )}
 
       <section aria-label="Resumo das contas" className="grid grid-cols-1 gap-3 md:grid-cols-3">
         <div className="min-w-0 rounded-2xl border border-quantum-border bg-quantum-card p-4">
