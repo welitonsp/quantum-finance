@@ -188,12 +188,12 @@ interface AuthenticatedAppProps {
 const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
   const { theme, resolvedTheme, toggleTheme } = useTheme();
   const { isPrivacyMode, togglePrivacy } = usePrivacy();
-  const privateWorkspaceTitle = isPrivacyMode ? privateMoneyWorkspaceTitle(currentPage) : undefined;
   const {
     currentPage, setCurrentPage, currentMonth, currentYear,
     activeModule, setActiveModule,
     handlePrevMonth, handleNextMonth,
   } = useNavigation();
+  const privateWorkspaceTitle = isPrivacyMode ? privateMoneyWorkspaceTitle(currentPage) : undefined;
 
   const [isSidebarCollapsed,     setIsSidebarCollapsed]     = useState(() => safeStorageGet('quantum_sidebar_collapsed', false));
   const [monthlyGoal,            setMonthlyGoal]            = useState(() => Number(safeStorageGet('quantum_monthly_goal', 0)));
