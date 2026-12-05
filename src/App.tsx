@@ -45,6 +45,39 @@ import { AiConsentGate } from './components/AiConsentGate';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import type { Transaction } from './shared/types/transaction';
 
+// Keep navigation outside the lazy content boundary so loading another tab
+// does not hide the focused tab or prevent switching again.
+const WORKSPACE_TABS = [
+  [
+    { id: 'history', label: 'Movimentações' },
+    { id: 'accounts', label: 'Contas' },
+    { id: 'cards', label: 'Cartões' },
+    { id: 'recurring', label: 'Despesas Fixas' },
+  ],
+  [
+    { id: 'copilot', label: 'Análises locais' },
+    { id: 'quantum', label: 'Quantum AI' },
+    { id: 'anti-tarifa', label: 'Agente Anti-Tarifa' },
+  ],
+  [
+    { id: 'reports', label: 'BI & Relatórios' },
+    { id: 'timeline', label: 'Timeline Financeira' },
+    { id: 'calendar', label: 'Calendário Financeiro' },
+    { id: 'ir', label: 'Módulo IR' },
+  ],
+  [
+    { id: 'planning', label: 'Planejamento' },
+    { id: 'debts', label: 'Dívidas' },
+    { id: 'gemelo', label: 'Gêmeo' },
+    { id: 'simulation', label: 'Simulação Monte Carlo' },
+    { id: 'purchase-simulator', label: 'Simulador de Compra' },
+  ],
+  [
+    { id: 'cofre', label: 'Cofre & Governança' },
+    { id: 'shared-finance', label: 'Finanças Compartilhadas' },
+  ],
+];
+
 // ─── Lazy-loaded pages ───────────────────────────────────────────────────────
 const ReportsContent    = lazy(() => import('./features/reports/ReportsContent'));
 const AIAssistantChat   = lazy(() =>
@@ -222,6 +255,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
     handleImport, handleSaveTransaction, confirmDelete, handleBatchDelete,
   } = useAppLogic(user, update, add, remove, removeBatch);
 
+  const pageTabs = WORKSPACE_TABS.find(tabs => tabs.some(tab => tab.id === currentPage));
   const chatTriggerRef = useRef<HTMLButtonElement>(null);
   const openChat = useCallback((trigger: HTMLButtonElement) => {
     chatTriggerRef.current = trigger;
@@ -343,6 +377,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
           />
         }
       >
+        {pageTabs && <TopTabs tabs={pageTabs} activeTab={currentPage} onTabChange={setCurrentPage} />}
         <ErrorBoundary label={pageGroupLabel(currentPage)} resetKey={currentPage}>
           <Suspense fallback={<QuantumLoader />}>
                 {currentPage === 'dashboard' && (
@@ -376,16 +411,6 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                 )}
                 {(['history', 'accounts', 'cards', 'recurring'] as const).some(t => t === currentPage) && (
                   <>
-                    <TopTabs
-                      tabs={[
-                        { id: 'history',   label: 'Movimentações' },
-                        { id: 'accounts',  label: 'Contas'        },
-                        { id: 'cards',     label: 'Cartões'       },
-                        { id: 'recurring', label: 'Despesas Fixas' },
-                      ]}
-                      activeTab={currentPage}
-                      onTabChange={setCurrentPage}
-                    />
                     {currentPage === 'accounts'  && (
                       <AccountsManager uid={safeUID} cardInvoiceCents={totalFaturaCents} debtsRemainingCents={debtsRemainingCents} />
                     )}
@@ -430,15 +455,6 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                 )}
                 {(['copilot', 'quantum', 'anti-tarifa'] as const).some(t => t === currentPage) && (
                   <>
-                    <TopTabs
-                      tabs={[
-                        { id: 'copilot',     label: 'Análises locais'    },
-                        { id: 'quantum',     label: 'Quantum AI'         },
-                        { id: 'anti-tarifa', label: 'Agente Anti-Tarifa' },
-                      ]}
-                      activeTab={currentPage}
-                      onTabChange={setCurrentPage}
-                    />
                     {currentPage === 'copilot' ? (
                       <CopilotPage
                         localData={{
@@ -476,16 +492,6 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                 )}
                 {(['reports', 'timeline', 'calendar', 'ir'] as const).some(t => t === currentPage) && (
                   <>
-                    <TopTabs
-                      tabs={[
-                        { id: 'reports',  label: 'BI & Relatórios'      },
-                        { id: 'timeline', label: 'Timeline Financeira'   },
-                        { id: 'calendar', label: 'Calendário Financeiro' },
-                        { id: 'ir',       label: 'Módulo IR'             },
-                      ]}
-                      activeTab={currentPage}
-                      onTabChange={setCurrentPage}
-                    />
                     {currentPage === 'reports'  && (
                       <ReportsContent
                         transactions={displayedTransactions}
@@ -505,17 +511,6 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                 )}
                 {(['planning', 'debts', 'simulation', 'gemelo', 'purchase-simulator'] as const).some(t => t === currentPage) && (
                   <>
-                    <TopTabs
-                      tabs={[
-                        { id: 'planning',           label: 'Planejamento'          },
-                        { id: 'debts',              label: 'Dívidas'               },
-                        { id: 'gemelo',             label: 'Gêmeo'                 },
-                        { id: 'simulation',         label: 'Simulação Monte Carlo' },
-                        { id: 'purchase-simulator', label: 'Simulador de Compra'   },
-                      ]}
-                      activeTab={currentPage}
-                      onTabChange={setCurrentPage}
-                    />
                     {currentPage === 'planning'           && <PlanningPage uid={safeUID} />}
                     {currentPage === 'debts'              && <DebtModule uid={safeUID} />}
                     {currentPage === 'gemelo'             && (
@@ -552,14 +547,6 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                 {currentPage === 'patrimonio' && <PatrimonioPage uid={safeUID} />}
                 {(['cofre', 'shared-finance'] as const).some(t => t === currentPage) && (
                   <>
-                    <TopTabs
-                      tabs={[
-                        { id: 'cofre',          label: 'Cofre & Governança'      },
-                        { id: 'shared-finance', label: 'Finanças Compartilhadas' },
-                      ]}
-                      activeTab={currentPage}
-                      onTabChange={setCurrentPage}
-                    />
                     {currentPage === 'cofre'          && <GovernancePage uid={safeUID} onOpenCategories={() => setIsSettingsOpen(true)} />}
                     {currentPage === 'shared-finance' && (
                       <SharedFinancePage uid={safeUID} displayName={user?.displayName ?? 'Você'} {...(user?.email ? { email: user.email } : {})} />
