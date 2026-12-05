@@ -14,8 +14,8 @@ header.site{border-bottom:1px solid var(--line);background:var(--surface)}.bar,m
 <header class="site"><div class="bar"><span class="brand">Quantum Finance <small>Protótipo · dados fictícios</small></span>
 <div class="row"><button id="theme" type="button" aria-pressed="false">Tema escuro</button><button id="privacy" type="button" aria-pressed="false">Modo privacidade</button></div></div></header>
 <main>
-<div class="top"><div><div class="eyebrow">Visão financeira</div><h1>Hoje</h1><p class="muted">Dezembro de 2026 · posição em 05/12</p></div>
-<label>Exemplo <select id="scenario"><option value="normal">Mês sem alerta</option><option value="risk">Falta de caixa antes do fim do mês</option><option value="missing">Cobertura incompleta</option></select></label></div>
+<div class="top"><div><div class="eyebrow">Visão financeira</div><h1>Hoje</h1><p class="muted" id="reference">Dezembro de 2026 · posição em 05/12</p></div>
+<label>Exemplo <select id="scenario"><option value="normal">Mês sem alerta</option><option value="risk">Falta de caixa antes do fim do mês</option><option value="missing">Cobertura incompleta</option><option value="stale">Posição desatualizada</option></select></label></div>
 <div id="live" aria-live="polite"></div>
 <div id="content"></div>
 <dialog id="details" aria-labelledby="detailsTitle"><h2 id="detailsTitle">Como foi calculado</h2><p id="formula"></p><form method="dialog" class="close"><button autofocus>Fechar</button></form></dialog>
@@ -26,21 +26,24 @@ const about='A projeção soma entradas futuras confirmadas, desconta as contas 
 let hidden=false, trigger=null;
 function render(){
   if(hidden){live.textContent='';content.innerHTML='<p class="private">Modo privacidade ativo. Os valores e as tendências não são exibidos.</p>';return}
-  const risk=scenario.value==='risk', missing=scenario.value==='missing';
+  const risk=scenario.value==='risk', missing=scenario.value==='missing', stale=scenario.value==='stale';
+  const noCurrentData=missing||stale;
+  document.querySelector('#reference').textContent=stale?'Dezembro de 2026 · última posição em 03/12':missing?'Dezembro de 2026 · cobertura incompleta':'Dezembro de 2026 · posição em 05/12';
+  const metric=(label, value, note, span='')=>'<article class="card '+span+'"><h2>'+label+'</h2><p class="metric">'+(noCurrentData?'Indisponível':value)+'</p><p class="muted">'+(noCurrentData?'Aguardando dados suficientes e atualizados':note)+'</p></article>';
   live.innerHTML=risk?'<p class="alert">Atenção: falta caixa em 12/12, mesmo com fechamento positivo. <a href="#vencimentos">Ver compromissos</a></p>':'';
-  const amount=missing?'Sem dados atualizados':'R$ 4.280,00';
-  const forecast=missing?'Projeção indisponível: confirme a posição das contas':('Fim do mês: '+(risk?'R$ 2.150,00':'R$ 2.840,00'));
+  const amount=stale?'Posição desatualizada':missing?'Cobertura incompleta':'R$ 4.280,00';
+  const forecast=noCurrentData?'Projeção indisponível: confirme a posição das contas':('Fim do mês: '+(risk?'R$ 2.150,00':'R$ 2.840,00'));
   content.innerHTML='<section class="grid" aria-label="Cinco indicadores da Home">'
    + '<article class="card hero"><h2>Caixa livre hoje</h2><p class="metric">'+amount+'</p><p>'+forecast+'</p><div><button id="explain" type="button">Como foi calculado</button></div></article>'
-   + '<article class="card"><h2>Fluxo do mês</h2><p class="metric">+R$ 1.240,00</p><p class="muted">Antes de aportes</p></article>'
-   + '<article class="card"><h2>Taxa de poupança</h2><p class="metric">18%</p><p class="muted">Da renda líquida</p></article>'
-   + '<article class="card wide"><h2>Reserva e compromissos</h2><p class="metric">3,4 meses</p><p class="muted">42% da renda comprometida</p></article>'
-   + '<article class="card wide"><h2>Patrimônio líquido</h2><p class="metric">R$ 78.600,00</p><p class="muted">+1,2% no último fechamento</p></article></section>'
+   + metric('Fluxo do mês','+R$ 1.240,00','Antes de aportes')
+   + metric('Taxa de poupança','18%','Da renda líquida')
+   + metric('Reserva e compromissos','3,4 meses','42% da renda comprometida','wide')
+   + metric('Patrimônio líquido','R$ 78.600,00','+1,2% no último fechamento','wide') + '</section>'
    + '<section class="section"><h2>Tendência e ritmo</h2><div class="lower"><article class="card plot"><h3>Caixa diário</h3>'
-   + (missing?'<p class="muted">Não há dados suficientes para traçar a previsão.</p>':'<svg viewBox="0 0 420 120" role="img" aria-label="Ilustração: caixa diário cai antes de se recuperar no fim do mês"><line x1="1" y1="90" x2="419" y2="90"/><polyline points="3,52 64,45 127,48 190,41"/><polyline class="forecast" points="'+(risk?'190,41 244,105 308,33 371,53 417,61':'190,41 244,65 308,35 371,53 417,61')+'"/></svg><p class="muted">Linha cheia: realizado. Tracejada: projeção.</p>')
-   + '</article><article class="card pace"><h3>Ritmo de gastos</h3><p class="metric">R$ 72/dia</p><p class="muted">Referência: R$ 81/dia pelo orçamento restante</p></article></div></section>'
-   + '<section class="section" id="vencimentos"><h2>Próximos vencimentos</h2><div class="lower"><article class="card wide"><h3>Pagamentos cadastrados</h3><ul><li>12/12 · Compromisso fictício · '+(risk?'R$ 5.000,00':'R$ 1.450,00')+'</li><li>15/12 · Entrada confirmada · R$ 3.000,00</li></ul></article><article class="card wide"><h3>Ações previstas</h3><p>Registrar despesa · Importar extrato · Conferir mês</p><p class="muted">O protótipo não grava dados.</p></article></div></section>';
-  document.querySelector('#explain').onclick=(e)=>{trigger=e.currentTarget;document.querySelector('#formula').textContent=missing?'A posição não está atualizada. Nenhum valor de caixa é estimado.':about;details.showModal()};
+   + (noCurrentData?'<p class="muted">Não há dados suficientes e atualizados para traçar a previsão.</p>':'<svg viewBox="0 0 420 120" role="img" aria-label="Ilustração: caixa diário cai antes de se recuperar no fim do mês"><line x1="1" y1="90" x2="419" y2="90"/><polyline points="3,52 64,45 127,48 190,41"/><polyline class="forecast" points="'+(risk?'190,41 244,105 308,33 371,53 417,61':'190,41 244,65 308,35 371,53 417,61')+'"/></svg><p class="muted">Linha cheia: realizado. Tracejada: projeção.</p>')
+   + '</article><article class="card pace"><h3>Ritmo de gastos</h3>'+(noCurrentData?'<p class="muted">Sem base atualizada.</p>':'<p class="metric">R$ 72/dia</p><p class="muted">Referência: R$ 81/dia pelo orçamento restante</p>')+'</article></div></section>'
+   + '<section class="section" id="vencimentos"><h2>Próximos vencimentos</h2><div class="lower"><article class="card wide"><h3>Pagamentos cadastrados</h3>'+(noCurrentData?'<p class="muted">Não foi possível confirmar os vencimentos.</p>':'<ul><li>12/12 · Compromisso fictício · '+(risk?'R$ 5.000,00':'R$ 1.450,00')+'</li><li>15/12 · Entrada confirmada · R$ 3.000,00</li></ul>')+'</article><article class="card wide"><h3>Ações previstas</h3><p>Registrar despesa · Importar extrato · Conferir mês</p><p class="muted">O protótipo não grava dados.</p></article></div></section>';
+  document.querySelector('#explain').onclick=(e)=>{trigger=e.currentTarget;document.querySelector('#formula').textContent=stale?'A última posição disponível é de 03/12. Nenhum valor de hoje foi estimado.':missing?'A cobertura é incompleta. Nenhum valor de caixa foi estimado.':about;details.showModal()};
 }
 details.addEventListener('close',()=>{if(trigger?.isConnected)trigger.focus()});
 scenario.addEventListener('change',render);
