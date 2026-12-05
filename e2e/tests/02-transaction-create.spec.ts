@@ -126,3 +126,38 @@ test.describe('Criação manual de transação', () => {
     await expect(page.getByPlaceholder('Ex: Supermercado Extra')).not.toBeVisible({ timeout: 5_000 });
   });
 });
+
+test('nova transação pela busca não conserva valores de uma edição aberta', async ({ page, request }) => {
+  const loggedIn = page.waitForResponse(response => response.ok()
+    && response.url().includes('127.0.0.1:9099') && response.url().includes('accounts:signUp'));
+  await page.goto('/');
+  const { localId } = await (await loggedIn).json() as { localId: string };
+  expect(localId).toBeTruthy();
+  await dismissOnboardingIfPresent(page);
+  const project = process.env.VITE_FIREBASE_PROJECT_ID ?? 'demo-quantum-finance';
+  const today = new Date();
+  const date = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-01`;
+  const seeded = await request.patch(
+    `http://127.0.0.1:8080/v1/projects/${project}/databases/(default)/documents/users/${localId}/transactions/edit-to-new`,
+    { headers: { Authorization: 'Bearer owner' }, data: { fields: {
+      description: { stringValue: 'Despesa a editar' }, category: { stringValue: 'Outros' },
+      type: { stringValue: 'saida' }, date: { stringValue: date },
+      value_cents: { integerValue: '43210' }, schemaVersion: { integerValue: '2' },
+      createdAt: { timestampValue: today.toISOString() },
+    } } },
+  );
+  expect(seeded.ok()).toBeTruthy();
+  await page.getByRole('navigation', { name: 'Módulos do sistema' })
+    .getByRole('button', { name: 'Movimentações', exact: true }).click();
+  await page.getByRole('button', { name: 'Editar movimentação Despesa a editar' }).click();
+  const description = page.getByPlaceholder('Ex: Supermercado Extra');
+  await expect(description).toHaveValue('Despesa a editar');
+  await page.keyboard.press('Control+k');
+  const search = page.getByRole('searchbox', { name: 'Paleta de Comandos' });
+  await expect(search).toBeFocused();
+  await search.fill('Nova Transação');
+  await page.keyboard.press('Enter');
+  await expect(description).toBeFocused();
+  await expect(description).toHaveValue('');
+  await expect(page.getByPlaceholder('0,00').first()).toHaveValue('');
+});
