@@ -17,6 +17,9 @@
 | P8 · Experiência móvel | [#677](https://github.com/welitonsp/quantum-finance/pull/677); [CI pós-merge com 51 E2E](https://github.com/welitonsp/quantum-finance/actions/runs/47523767237). |
 | P9 · Auditoria visual | Versão `1f21fa2`: 35 cenários Chromium e 5 WebKit com dados fictícios. WebKit emulado, não iPhone físico. Encontrou cobertura incompleta do modo privacidade em três telas. |
 | P10 · Privacidade | [#678](https://github.com/welitonsp/quantum-finance/pull/678), [CI](https://github.com/welitonsp/quantum-finance/actions/runs/47529314808), SHA `d3b2f5c` confirmado em [produção](https://quantum-finance-pi.vercel.app/). As três telas deixam de renderizar informações com o modo ligado, inclusive no DOM. Não implica cobertura global. |
+| P11 · Lançamento rápido | [#680](https://github.com/welitonsp/quantum-finance/pull/680), [CI](https://github.com/welitonsp/quantum-finance/actions/runs/47532904087), SHA `3b98b5b` confirmado em produção. Atalho abre nova transação sem reaproveitar a edição; confirmação exige resposta de gravação. |
+| P12 · Conferência mensal | [#681](https://github.com/welitonsp/quantum-finance/pull/681), [CI](https://github.com/welitonsp/quantum-finance/actions/runs/47534970862), SHA `5609cd6` confirmado em produção. Entrada em Movimentações no celular; reimportar o mesmo CSV preservou a contagem e o total nos testes com dados fictícios. |
+| P13 · Portabilidade | [#679](https://github.com/welitonsp/quantum-finance/pull/679), [CI](https://github.com/welitonsp/quantum-finance/actions/runs/47536514545), SHA `5ea2c78` confirmado em produção. O JSON indica a versão e o que ficou de fora; não é backup completo. O ensaio sintético recuperou conta, cartão e lançamento, mas não o histórico interno. |
 
 **Etapas abertas:** consulte [Pendências](PENDENCIAS.md#retomada-do-projeto--2026-12-05). Esta tabela registra apenas marcos concluídos.
 
