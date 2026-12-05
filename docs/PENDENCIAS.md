@@ -8,6 +8,25 @@
 
 ---
 
+
+## Retomada do projeto — 2026-12-05
+
+**Agora:** fechar o ciclo de uso pessoal P11–P13 sem furar revisão nem CI. **Depois:** iniciar o contrato da Home “Hoje” (P14.1). Não iniciar implementação visual da Home só porque a especificação foi escrita.
+
+**Publicado no domínio oficial:** [P10, privacidade](https://github.com/welitonsp/quantum-finance/pull/678), SHA [`d3b2f5c`](https://github.com/welitonsp/quantum-finance/commit/d3b2f5cda73c4f0eeaf09a180e9b5fa1900bed0d); ver [histórico recente](HISTORICO-FASES.md#ciclo-visual-e-uso-pessoal--2026-12-05). P10 protege Movimentações, Contas e Cartões; não é garantia de mascaramento em todo o aplicativo.
+
+| Etapa | Status | Para concluir |
+|---|---|---|
+| **P11 · Lançamento rápido** [#680](https://github.com/welitonsp/quantum-finance/pull/680) | **Em revisão, não publicado.** [CI inicial aprovado](https://github.com/welitonsp/quantum-finance/actions/runs/47529927100). | Garantir que “Nova Transação” não reaproveite campos de uma edição já aberta; testar a transição, resolver a revisão, rodar CI no novo HEAD e verificar produção. |
+| **P12 · Conferência mensal** [#681](https://github.com/welitonsp/quantum-finance/pull/681) | **Em validação, não publicado.** CSV repetido passou isoladamente; [CI da suíte completa falhou](https://github.com/welitonsp/quantum-finance/actions/runs/47529930145). | Isolar a criação e a contagem de documentos no emulador; provar que reimportar preserva quantidade e total, revalidar no HEAD e verificar produção. Depende de P11. |
+| **P13 · Portabilidade** [#679](https://github.com/welitonsp/quantum-finance/pull/679) | **Em validação, não publicado.** Ensaio sintético restaurou o núcleo financeiro em ambiente separado; [CI da suíte completa falhou](https://github.com/welitonsp/quantum-finance/actions/runs/47529898635). | Semear os registros no usuário ativo do teste, revalidar e verificar produção. O export não recuperou o histórico interno; não equivale a backup restaurável nem certifica recuperação em produção. |
+| **P14 · Home “Hoje”** | **Especificada; não implementada.** | Seguir [contrato, layout e checklist P14.1–P14.5](product/P14-HOME-HOJE.md#checklist-de-execução-e-saída): fórmulas → protótipo → teste de 5 segundos → código → homologação. |
+
+**Como manter o registro:** antes de trabalhar, conferir o estado atual do PR e do domínio, não só a data deste texto. Em cada handoff, registrar o que mudou, o que falta, PR e SHA, teste com resultado/link e a próxima ação. Separar **em revisão**, **mesclado** e **publicado**: só encerrar após comprovar o deploy exato. Ao concluir, mover o marco para o [histórico](HISTORICO-FASES.md) e manter aqui o próximo passo. Não duplicar o backlog em outros arquivos.
+
+**Ambiente e limites:** produção usa Supabase + Vercel; E2E com Firebase Emulator não equivale a prova no Supabase de produção. Somente dados fictícios nos testes, sem novas despesas, sem migrations em produção. Os PRs de MFA [#669](https://github.com/welitonsp/quantum-finance/pull/669) e [#671](https://github.com/welitonsp/quantum-finance/pull/671) não fazem parte deste ciclo.
+
+
 ## 1. Executável por agente (código, ordem sugerida)
 
 | # | Item | Origem | Escopo | Status |

@@ -4,6 +4,23 @@
 
 ---
 
+
+## Ciclo visual e uso pessoal — 2026-12-05
+
+| Marco | Entrega publicada ou evidência |
+|---|---|
+| P3 · Dashboard | [#672](https://github.com/welitonsp/quantum-finance/pull/672) |
+| P4 · Navegação responsiva | [#673](https://github.com/welitonsp/quantum-finance/pull/673) |
+| P5 · Gráficos acessíveis | [#674](https://github.com/welitonsp/quantum-finance/pull/674) |
+| P6 · Quantum Intelligence | [#675](https://github.com/welitonsp/quantum-finance/pull/675) |
+| P7 · Movimentações, Contas e Cartões | [#676](https://github.com/welitonsp/quantum-finance/pull/676) |
+| P8 · Experiência móvel | [#677](https://github.com/welitonsp/quantum-finance/pull/677); [CI pós-merge com 51 E2E](https://github.com/welitonsp/quantum-finance/actions/runs/47523767237). |
+| P9 · Auditoria visual | Versão `1f21fa2`: 35 cenários Chromium e 5 WebKit com dados fictícios. WebKit emulado, não iPhone físico. Encontrou cobertura incompleta do modo privacidade em três telas. |
+| P10 · Privacidade | [#678](https://github.com/welitonsp/quantum-finance/pull/678), [CI](https://github.com/welitonsp/quantum-finance/actions/runs/47529314808), SHA `d3b2f5c` confirmado em [produção](https://quantum-finance-pi.vercel.app/). As três telas deixam de renderizar informações com o modo ligado, inclusive no DOM. Não implica cobertura global. |
+
+**Etapas abertas:** consulte [Pendências](PENDENCIAS.md#retomada-do-projeto--2026-12-05). Esta tabela registra apenas marcos concluídos.
+
+
 ## Estado Consolidado — Auditorias 2026-07 (Big Four + Externa) + Fases NFC-e/Cesta/FCM/Radar (#346–#430) (2026-07-14)
 
 > Bloco movido do `CLAUDE.md` em 2026-07-14 (consolidação de docs). Tudo abaixo está **CONCLUÍDO**; pendências residuais foram para `docs/PENDENCIAS.md`.

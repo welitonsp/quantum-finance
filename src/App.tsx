@@ -645,6 +645,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
       </ErrorBoundary>
       {!isPrivacyMode && isFormOpen && (
         <TransactionForm
+          key={transactionToEdit ? `edit:${transactionToEdit.id ?? 'prefill'}` : 'new'}
           uid={safeUID}
           onSave={handleSaveTransaction}
           editingTransaction={transactionToEdit}
