@@ -553,9 +553,9 @@ export default function CreditCardManager({ uid, transactions = [], accounts = [
                         type="button"
                         onClick={() => setDeletingId(card.id)}
                         aria-label={`Excluir cartão ${card.name}`}
-                        className="min-h-11 min-w-11 p-2 bg-quantum-bgSecondary border border-quantum-border rounded-xl text-quantum-fgMuted hover:text-quantum-red hover:border-quantum-red/30 transition-all"
+                        className="flex min-h-11 basis-full items-center justify-center gap-1.5 rounded-xl border border-quantum-border bg-quantum-bgSecondary px-3 py-2 text-xs text-quantum-fgMuted transition-colors hover:border-red-500/40 hover:text-quantum-fg focus-visible:outline focus-visible:outline-2 focus-visible:outline-quantum-accent sm:basis-auto"
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
+                        <Trash2 aria-hidden="true" className="h-3.5 w-3.5" /> Excluir
                       </button>
                     )}
                   </div>
