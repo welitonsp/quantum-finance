@@ -27,12 +27,12 @@ export function OnboardingWizard({ onCreateAccount, onCreateTransaction, onDismi
       aria-labelledby="onboarding-wizard-title"
       className="fixed inset-0 z-[100] flex items-center justify-center bg-quantum-bg/80 backdrop-blur-sm p-4 animate-in fade-in duration-200"
     >
-      <div className="relative bg-quantum-card w-full max-w-md rounded-3xl p-6 shadow-2xl border border-quantum-border zoom-in-95">
+      <div className="relative max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto overscroll-contain rounded-3xl border border-quantum-border bg-quantum-card p-4 shadow-2xl sm:p-6">
         <button
           type="button"
           onClick={onDismiss}
           aria-label="Fechar"
-          className="absolute top-4 right-4 p-1.5 rounded-lg text-quantum-fgMuted hover:text-quantum-fg hover:bg-quantum-bgSecondary transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-quantum-accent/50"
+          className="absolute right-2 top-2 grid h-11 w-11 place-items-center rounded-lg text-quantum-fgMuted hover:text-quantum-fg hover:bg-quantum-bgSecondary transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-quantum-accent/50"
         >
           <X className="w-4 h-4" />
         </button>
@@ -77,7 +77,7 @@ export function OnboardingWizard({ onCreateAccount, onCreateTransaction, onDismi
         <button
           type="button"
           onClick={onDismiss}
-          className="w-full text-center text-xs font-bold text-quantum-fgMuted hover:text-quantum-fg mt-5 transition-colors"
+          className="mt-3 min-h-11 w-full rounded-lg text-center text-xs font-bold text-quantum-fgMuted transition-colors hover:text-quantum-fg focus-visible:outline focus-visible:outline-2 focus-visible:outline-quantum-accent"
         >
           Pular por agora
         </button>

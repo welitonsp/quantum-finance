@@ -37,12 +37,46 @@ import QuantumBackground from './components/QuantumBackground';
 import DashboardContent from './components/DashboardContent';
 import TransactionForm from './features/transactions/TransactionForm';
 import TransferForm from './features/transactions/TransferForm';
+import { CHAT_NOTICE_HEIGHT, CHAT_PANEL_POSITION } from './features/ai-chat/chatPanelLayout';
 import { ConversationMemory } from './features/ai-chat/ConversationMemory';
 import CategorySettings from './components/CategorySettings';
 import { OnboardingWizard } from './components/onboarding/OnboardingWizard';
 import { AiConsentGate } from './components/AiConsentGate';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import type { Transaction } from './shared/types/transaction';
+
+// Keep navigation outside the lazy content boundary so loading another tab
+// does not hide the focused tab or prevent switching again.
+const WORKSPACE_TABS = [
+  [
+    { id: 'history', label: 'Movimentações' },
+    { id: 'accounts', label: 'Contas' },
+    { id: 'cards', label: 'Cartões' },
+    { id: 'recurring', label: 'Despesas Fixas' },
+  ],
+  [
+    { id: 'copilot', label: 'Análises locais' },
+    { id: 'quantum', label: 'Quantum AI' },
+    { id: 'anti-tarifa', label: 'Agente Anti-Tarifa' },
+  ],
+  [
+    { id: 'reports', label: 'BI & Relatórios' },
+    { id: 'timeline', label: 'Timeline Financeira' },
+    { id: 'calendar', label: 'Calendário Financeiro' },
+    { id: 'ir', label: 'Módulo IR' },
+  ],
+  [
+    { id: 'planning', label: 'Planejamento' },
+    { id: 'debts', label: 'Dívidas' },
+    { id: 'gemelo', label: 'Gêmeo' },
+    { id: 'simulation', label: 'Simulação Monte Carlo' },
+    { id: 'purchase-simulator', label: 'Simulador de Compra' },
+  ],
+  [
+    { id: 'cofre', label: 'Cofre & Governança' },
+    { id: 'shared-finance', label: 'Finanças Compartilhadas' },
+  ],
+];
 
 // ─── Lazy-loaded pages ───────────────────────────────────────────────────────
 const ReportsContent    = lazy(() => import('./features/reports/ReportsContent'));
@@ -221,6 +255,21 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
     handleImport, handleSaveTransaction, confirmDelete, handleBatchDelete,
   } = useAppLogic(user, update, add, remove, removeBatch);
 
+  const pageTabs = WORKSPACE_TABS.find(tabs => tabs.some(tab => tab.id === currentPage));
+  const chatTriggerRef = useRef<HTMLButtonElement>(null);
+  const openChat = useCallback((trigger: HTMLButtonElement) => {
+    chatTriggerRef.current = trigger;
+    setIsAIChatOpen(true);
+  }, [setIsAIChatOpen]);
+  const closeChat = useCallback(() => {
+    setIsAIChatOpen(false);
+    const trigger = chatTriggerRef.current;
+    if (trigger?.isConnected) trigger.focus({ preventScroll: true });
+  }, [setIsAIChatOpen]);
+  const focusConsentClose = useCallback((button: HTMLButtonElement | null) => {
+    button?.focus({ preventScroll: true });
+  }, []);
+
   // setActiveModule é gerido pela Sidebar; não deve ser tocado pelo fluxo de edição
   void setActiveModule;
 
@@ -241,6 +290,10 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
         setIsCommandPaletteOpen(prev => !prev);
         return;
       }
+      if (e.key === 'Escape' && isAIChatOpen && !aiConsentLoading && !aiConsentGranted) {
+        closeChat();
+        return;
+      }
       const target = e.target as HTMLElement;
       if (['INPUT', 'TEXTAREA'].includes(target.tagName)) return;
       if (e.altKey && e.key?.toLowerCase() === 'p') { e.preventDefault(); togglePrivacy(); }
@@ -255,7 +308,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [togglePrivacy, setIsFormOpen, setIsAIChatOpen, setTransactionToDelete]);
+  }, [togglePrivacy, setIsFormOpen, setIsAIChatOpen, setTransactionToDelete, isAIChatOpen, aiConsentLoading, aiConsentGranted, closeChat]);
 
   return (
     <div className="flex h-screen h-[100dvh] overflow-hidden font-sans transition-colors duration-500 relative">
@@ -276,6 +329,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
       <QuantumBackground />
 
       <AppShell
+        pageKey={currentPage}
         sidebar={
           <Sidebar
             user={user}
@@ -323,6 +377,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
           />
         }
       >
+        {pageTabs && <TopTabs tabs={pageTabs} activeTab={currentPage} onTabChange={setCurrentPage} />}
         <ErrorBoundary label={pageGroupLabel(currentPage)} resetKey={currentPage}>
           <Suspense fallback={<QuantumLoader />}>
                 {currentPage === 'dashboard' && (
@@ -356,16 +411,6 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                 )}
                 {(['history', 'accounts', 'cards', 'recurring'] as const).some(t => t === currentPage) && (
                   <>
-                    <TopTabs
-                      tabs={[
-                        { id: 'history',   label: 'Movimentações' },
-                        { id: 'accounts',  label: 'Contas'        },
-                        { id: 'cards',     label: 'Cartões'       },
-                        { id: 'recurring', label: 'Despesas Fixas' },
-                      ]}
-                      activeTab={currentPage}
-                      onTabChange={setCurrentPage}
-                    />
                     {currentPage === 'accounts'  && (
                       <AccountsManager uid={safeUID} cardInvoiceCents={totalFaturaCents} debtsRemainingCents={debtsRemainingCents} />
                     )}
@@ -410,15 +455,6 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                 )}
                 {(['copilot', 'quantum', 'anti-tarifa'] as const).some(t => t === currentPage) && (
                   <>
-                    <TopTabs
-                      tabs={[
-                        { id: 'copilot',     label: 'Análises locais'    },
-                        { id: 'quantum',     label: 'Quantum AI'         },
-                        { id: 'anti-tarifa', label: 'Agente Anti-Tarifa' },
-                      ]}
-                      activeTab={currentPage}
-                      onTabChange={setCurrentPage}
-                    />
                     {currentPage === 'copilot' ? (
                       <CopilotPage
                         localData={{
@@ -430,6 +466,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                         }}
                         aiGranted={aiConsentGranted}
                         aiLoading={aiConsentLoading}
+                        onOpenChat={openChat}
                       />
                     ) : aiConsentLoading ? (
                       <LoadingPage label="Verificando consentimento de IA..." />
@@ -455,16 +492,6 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                 )}
                 {(['reports', 'timeline', 'calendar', 'ir'] as const).some(t => t === currentPage) && (
                   <>
-                    <TopTabs
-                      tabs={[
-                        { id: 'reports',  label: 'BI & Relatórios'      },
-                        { id: 'timeline', label: 'Timeline Financeira'   },
-                        { id: 'calendar', label: 'Calendário Financeiro' },
-                        { id: 'ir',       label: 'Módulo IR'             },
-                      ]}
-                      activeTab={currentPage}
-                      onTabChange={setCurrentPage}
-                    />
                     {currentPage === 'reports'  && (
                       <ReportsContent
                         transactions={displayedTransactions}
@@ -484,17 +511,6 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                 )}
                 {(['planning', 'debts', 'simulation', 'gemelo', 'purchase-simulator'] as const).some(t => t === currentPage) && (
                   <>
-                    <TopTabs
-                      tabs={[
-                        { id: 'planning',           label: 'Planejamento'          },
-                        { id: 'debts',              label: 'Dívidas'               },
-                        { id: 'gemelo',             label: 'Gêmeo'                 },
-                        { id: 'simulation',         label: 'Simulação Monte Carlo' },
-                        { id: 'purchase-simulator', label: 'Simulador de Compra'   },
-                      ]}
-                      activeTab={currentPage}
-                      onTabChange={setCurrentPage}
-                    />
                     {currentPage === 'planning'           && <PlanningPage uid={safeUID} />}
                     {currentPage === 'debts'              && <DebtModule uid={safeUID} />}
                     {currentPage === 'gemelo'             && (
@@ -531,14 +547,6 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                 {currentPage === 'patrimonio' && <PatrimonioPage uid={safeUID} />}
                 {(['cofre', 'shared-finance'] as const).some(t => t === currentPage) && (
                   <>
-                    <TopTabs
-                      tabs={[
-                        { id: 'cofre',          label: 'Cofre & Governança'      },
-                        { id: 'shared-finance', label: 'Finanças Compartilhadas' },
-                      ]}
-                      activeTab={currentPage}
-                      onTabChange={setCurrentPage}
-                    />
                     {currentPage === 'cofre'          && <GovernancePage uid={safeUID} onOpenCategories={() => setIsSettingsOpen(true)} />}
                     {currentPage === 'shared-finance' && (
                       <SharedFinancePage uid={safeUID} displayName={user?.displayName ?? 'Você'} {...(user?.email ? { email: user.email } : {})} />
@@ -549,17 +557,17 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
         </ErrorBoundary>
       </AppShell>
 
-      {/* Botão da IA: some com o menu lateral aberto (o menu vive dentro do
-          AppShell, que é z-10, então nenhum z-index interno o põe acima deste
-          botão) e fica acima da barra inferior contando a área segura do iPhone. */}
+      {/* No celular o acesso fica dentro de IA, sem botão flutuando sobre ações. */}
       {!isMobileMenuOpen && (
         <button
-          onClick={() => setIsAIChatOpen(true)}
+          type="button"
+          onClick={event => openChat(event.currentTarget)}
           aria-label="Abrir assistente Quantum AI"
+          aria-haspopup="dialog"
           data-testid="ai-chat-fab"
-          className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] right-6 lg:bottom-8 lg:right-8 w-14 h-14 bg-cyan-600 hover:bg-cyan-500 rounded-2xl flex items-center justify-center shadow-lg z-30 group border border-white/20"
+          className="fixed bottom-8 right-8 z-30 hidden h-14 w-14 items-center justify-center rounded-2xl border border-white/20 bg-cyan-600 shadow-lg hover:bg-cyan-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-quantum-accent lg:flex"
         >
-          <BrainCircuit className="w-7 h-7 text-white group-hover:animate-pulse" />
+          <BrainCircuit aria-hidden="true" className="h-7 w-7 text-white" />
         </button>
       )}
 
@@ -569,12 +577,17 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
         </ErrorBoundary>
       )}
       {isAIChatOpen && !aiConsentLoading && !aiConsentGranted ? (
-        <div className="fixed bottom-24 right-6 md:right-8 w-[90vw] md:w-[420px] z-50" role="dialog" aria-label="Consentimento de IA necessário">
+        <div
+          className={`${CHAT_PANEL_POSITION} ${CHAT_NOTICE_HEIGHT} rounded-3xl bg-quantum-card shadow-2xl`}
+          role="dialog"
+          aria-label="Consentimento de IA necessário"
+        >
           <button
             type="button"
-            onClick={() => setIsAIChatOpen(false)}
+            ref={focusConsentClose}
+            onClick={closeChat}
             aria-label="Fechar aviso de consentimento"
-            className="absolute top-3 right-3 z-10 p-1.5 rounded-full text-quantum-fgMuted hover:text-quantum-fg hover:bg-quantum-bgSecondary transition-colors"
+            className="absolute right-2 top-2 z-10 grid h-11 w-11 place-items-center rounded-xl text-quantum-fgMuted hover:bg-quantum-bgSecondary hover:text-quantum-fg focus-visible:outline focus-visible:outline-2 focus-visible:outline-quantum-accent"
           >
             <X className="w-4 h-4" />
           </button>
@@ -595,8 +608,8 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
               balances={moduleBalances}
               accounts={accounts}
               recurringTasks={recurringTasks}
-              isOpen={isAIChatOpen}
-              onClose={() => setIsAIChatOpen(false)}
+              isOpen={isAIChatOpen && !aiConsentLoading}
+              onClose={closeChat}
               onRegisterPurchase={(prefill) => {
                 setTransactionToEdit(prefill as Transaction);
                 setIsFormOpen(true);
