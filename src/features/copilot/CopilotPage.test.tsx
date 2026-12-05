@@ -26,7 +26,7 @@ function sample() {
   return [expense('this', 43210, 0), expense('last', 12345, -1)];
 }
 function view(aiGranted = false, aiLoading = false) {
-  return <CopilotPage localData={state.data()} aiGranted={aiGranted} aiLoading={aiLoading} />;
+  return <CopilotPage localData={state.data()} onOpenChat={vi.fn()} aiGranted={aiGranted} aiLoading={aiLoading} />;
 }
 
 describe('Quantum Intelligence', () => {

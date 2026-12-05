@@ -1,7 +1,6 @@
-import { useEffect, useRef } from 'react';
+import { useRef } from 'react';
 
 export interface Tab {
-  /** id de página (`currentPage`/NavigationContext) ou identificador de aba */
   id: string;
   label: string;
 }
@@ -12,36 +11,17 @@ interface Props {
   onTabChange: (id: string) => void;
 }
 
-/**
- * Primitivo de abas de topo para páginas-mãe (consolidação de navegação, F-12).
- * Agrupa features irmãs numa única área de conteúdo sem que nenhuma feature
- * morra — o `activeTab` continua sendo o valor de `currentPage`. Sem border-box,
- * fundo transparente; underline `quantum-accent` na aba ativa. Teclado: Arrow
- * Left/Right navega entre abas (`role="tablist"`/`role="tab"`/`aria-selected`).
- */
+/** Related destinations stay visible in a two-column grid on narrow screens. */
 export function TopTabs({ tabs, activeTab, onTabChange }: Props) {
   const listRef = useRef<HTMLDivElement>(null);
-
-  // No celular as abas rolam na horizontal: leva a ativa para a área visível
-  // (antes os rótulos quebravam em 2 linhas e a última aba saía cortada).
-  useEffect(() => {
-    const el = listRef.current?.querySelector<HTMLElement>('[aria-selected="true"]');
-    if (el && typeof el.scrollIntoView === 'function') el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  }, [activeTab]);
-
-  const go = (id: string) => {
-    onTabChange(id);
-    // Teclado: o foco acompanha a aba escolhida (padrão WAI-ARIA de abas).
-    requestAnimationFrame(() => listRef.current?.querySelector<HTMLElement>(`[data-tab-id="${CSS.escape(id)}"]`)?.focus());
-  };
 
   return (
     <div
       ref={listRef}
       role="tablist"
-      className="flex gap-1 mb-6 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden shadow-[inset_0_-1px_0_0_rgb(var(--q-border-rgb))]"
+      className="mb-5 grid min-w-0 grid-cols-2 gap-1.5 rounded-xl border border-quantum-border bg-quantum-card/50 p-1.5 md:flex md:flex-wrap md:rounded-none md:border-0 md:border-b md:bg-transparent md:p-0"
     >
-      {tabs.map((tab) => (
+      {tabs.map((tab, index) => (
         <button
           key={tab.id}
           data-tab-id={tab.id}
@@ -50,20 +30,25 @@ export function TopTabs({ tabs, activeTab, onTabChange }: Props) {
           aria-selected={activeTab === tab.id}
           tabIndex={activeTab === tab.id ? 0 : -1}
           onClick={() => onTabChange(tab.id)}
-          onKeyDown={(e) => {
-            const idx = tabs.findIndex((t) => t.id === tab.id);
-            if (e.key === 'ArrowRight') {
-              const next = tabs[(idx + 1) % tabs.length];
-              if (next) go(next.id);
-            }
-            if (e.key === 'ArrowLeft') {
-              const prev = tabs[(idx - 1 + tabs.length) % tabs.length];
-              if (prev) go(prev.id);
-            }
+          onKeyDown={(event) => {
+            let target: Tab | undefined;
+            if (event.key === 'ArrowRight') target = tabs[(index + 1) % tabs.length];
+            if (event.key === 'ArrowLeft') target = tabs[(index - 1 + tabs.length) % tabs.length];
+            if (event.key === 'Home') target = tabs[0];
+            if (event.key === 'End') target = tabs[tabs.length - 1];
+            if (!target) return;
+
+            event.preventDefault();
+            const nextId = target.id;
+            onTabChange(nextId);
+            const buttons = listRef.current?.querySelectorAll<HTMLButtonElement>('button');
+            Array.from(buttons ?? []).find(button => button.dataset.tabId === nextId)?.focus();
           }}
-          className={`shrink-0 whitespace-nowrap px-4 py-2.5 text-sm font-semibold border-b-2 transition-colors ${
+          className={`min-h-11 min-w-0 break-words rounded-lg border px-2 py-1.5 text-xs font-semibold leading-tight transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-quantum-accent md:rounded-none md:border-0 md:border-b-2 md:px-4 md:text-sm ${
+            tabs.length % 2 !== 0 && index === tabs.length - 1 ? 'col-span-2' : ''
+          } ${
             activeTab === tab.id
-              ? 'border-quantum-accent text-quantum-fg'
+              ? 'border-quantum-accent/60 bg-quantum-accent/10 text-quantum-fg md:border-quantum-accent md:bg-transparent'
               : 'border-transparent text-quantum-fgMuted hover:text-quantum-fg'
           }`}
         >

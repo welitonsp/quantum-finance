@@ -111,7 +111,12 @@ function LocalInsights({ transactions, loading, error, hasMore, filtered }: Loca
   );
 }
 
-export default function CopilotPage({ localData, aiGranted, aiLoading }: { localData: LocalData; aiGranted: boolean; aiLoading: boolean }) {
+export default function CopilotPage({ localData, aiGranted, aiLoading, onOpenChat }: {
+  localData: LocalData;
+  aiGranted: boolean;
+  aiLoading: boolean;
+  onOpenChat: (trigger: HTMLButtonElement) => void;
+}) {
   const { setCurrentPage } = useNavigation();
   const { isPrivacyMode } = usePrivacy();
 
@@ -125,6 +130,14 @@ export default function CopilotPage({ localData, aiGranted, aiLoading }: { local
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-quantum-fgMuted">
           Veja o que mudou nas suas finanças e explore as ferramentas de análise. Você decide o próximo passo.
         </p>
+        <button
+          type="button"
+          onClick={event => onOpenChat(event.currentTarget)}
+          aria-haspopup="dialog"
+          className={`btn-quantum-primary mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 sm:w-auto ${focusRing}`}
+        >
+          <BrainCircuit aria-hidden="true" className="h-4 w-4 shrink-0" /> Abrir assistente Quantum AI
+        </button>
       </header>
 
       <section aria-labelledby="local-insights-heading" className="space-y-3">
