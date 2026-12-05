@@ -158,7 +158,7 @@ export default function HistoryPage({
   const netPositive = stats.net >= 0;
 
   return (
-    <div className="space-y-5 animate-in fade-in duration-500 relative z-10 flex flex-col h-full">
+    <div className="space-y-5 animate-in fade-in duration-500 relative z-10 min-w-0">
 
       <FinanceWorkspaceHeader
         title="Movimentações"
@@ -255,7 +255,7 @@ export default function HistoryPage({
       )}
 
       <motion.div
-        className="flex-1 glass-card-quantum rounded-2xl overflow-hidden"
+        className="min-w-0 glass-card-quantum rounded-2xl overflow-hidden"
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.05 }}
