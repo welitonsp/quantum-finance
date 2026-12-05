@@ -280,6 +280,12 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
     setIsFormOpen(true);
   }, [setTransactionToEdit, setIsFormOpen]);
 
+  const openNewTransaction = useCallback(() => {
+    if (isPrivacyMode) return;
+    setTransactionToEdit(null);
+    setIsFormOpen(true);
+  }, [isPrivacyMode, setTransactionToEdit, setIsFormOpen]);
+
   const handleCloseForm = useCallback(() => {
     setIsFormOpen(false);
     setTransactionToEdit(null);
@@ -299,7 +305,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
       const target = e.target as HTMLElement;
       if (['INPUT', 'TEXTAREA'].includes(target.tagName)) return;
       if (e.altKey && e.key?.toLowerCase() === 'p') { e.preventDefault(); togglePrivacy(); }
-      if (e.altKey && e.key?.toLowerCase() === 'n') { e.preventDefault(); if (!isPrivacyMode) setIsFormOpen(true); }
+      if (e.altKey && e.key?.toLowerCase() === 'n') { e.preventDefault(); openNewTransaction(); }
       if (e.key === 'Escape') {
         setIsCommandPaletteOpen(false);
         setIsFormOpen(false);
@@ -310,7 +316,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isPrivacyMode, togglePrivacy, setIsFormOpen, setIsAIChatOpen, setTransactionToDelete, isAIChatOpen, aiConsentLoading, aiConsentGranted, closeChat]);
+  }, [openNewTransaction, togglePrivacy, setIsFormOpen, setIsAIChatOpen, setTransactionToDelete, isAIChatOpen, aiConsentLoading, aiConsentGranted, closeChat]);
 
   return (
     <div className="flex h-screen h-[100dvh] overflow-hidden font-sans transition-colors duration-500 relative">
@@ -632,6 +638,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
           <CommandPalette
             isOpen={isCommandPaletteOpen}
             onClose={() => setIsCommandPaletteOpen(false)}
+            onNewTransaction={openNewTransaction}
           />
         </Suspense>
       </ErrorBoundary>

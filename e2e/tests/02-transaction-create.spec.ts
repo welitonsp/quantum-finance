@@ -25,6 +25,18 @@ test.describe('Criação manual de transação', () => {
     await expect(page.getByPlaceholder('Ex: Supermercado Extra')).toBeVisible({ timeout: 5_000 });
   });
 
+  test('busca de comandos abre o formulário sem trocar de tela', async ({ page }) => {
+    const nav = page.getByRole('navigation', { name: 'Módulos do sistema' });
+    await nav.getByRole('button', { name: 'Movimentações', exact: true }).click();
+    await page.keyboard.press('Control+k');
+    const search = page.getByRole('searchbox', { name: 'Paleta de Comandos' });
+    await expect(search).toBeFocused();
+    await search.fill('Nova Transação');
+    await page.keyboard.press('Enter');
+    await expect(page.getByPlaceholder('Ex: Supermercado Extra')).toBeFocused();
+    await expect(page.getByRole('tab', { name: 'Movimentações', exact: true })).toHaveAttribute('aria-selected', 'true');
+  });
+
   test('formulário tem campos obrigatórios visíveis', async ({ page }) => {
     await page.getByText('Nova Movimentação').first().click();
 
@@ -69,6 +81,39 @@ test.describe('Criação manual de transação', () => {
         // passando só via retry do Playwright). Ver investigação em roadmap_checklist.
         await expect(page.getByPlaceholder('Ex: Supermercado Extra')).not.toBeVisible({ timeout: 20_000 });
       });
+  });
+
+  test('aguarda confirmação e preserva o preenchimento se a gravação falhar', async ({ page }) => {
+    let release!: () => void;
+    const reply = new Promise<void>(resolve => { release = resolve; });
+    await page.route('**/createTransaction', async route => {
+      const cors = { 'Access-Control-Allow-Origin': '*',
+        'Access-Control-Allow-Headers': 'authorization,content-type,x-firebase-appcheck' };
+      if (route.request().method() === 'OPTIONS') {
+        await route.fulfill({ status: 204, headers: cors });
+        return;
+      }
+      await reply;
+      await route.fulfill({
+        status: 400, headers: cors,
+        json: { error: { status: 'INVALID_ARGUMENT', message: 'Falha simulada de gravação' } },
+      });
+    });
+    await page.getByText('Nova Movimentação').first().click();
+    const description = page.getByPlaceholder('Ex: Supermercado Extra');
+    await description.fill('Despesa com envio interrompido');
+    await page.getByPlaceholder('0,00').first().fill('17,25');
+    await page.getByRole('button', { name: 'Salvar', exact: true }).click();
+    try {
+      await expect(page.getByText(/Aguardando confirmação/)).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Salvando...', exact: true })).toBeDisabled();
+    } finally {
+      release();
+    }
+    await expect(page.getByRole('alert').filter({ hasText: /não|inválid|erro|falha/i }).first()).toBeVisible();
+    await expect(description).toHaveValue('Despesa com envio interrompido');
+    await expect(page.getByRole('button', { name: 'Salvar', exact: true })).toBeEnabled();
+    await expect(page.getByText(/Nova movimentação registrada|Guardado!/i)).toHaveCount(0);
   });
 
   test('fechar o formulário com o botão X cancela sem salvar', async ({ page }) => {
