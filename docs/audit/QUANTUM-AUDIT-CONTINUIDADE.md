@@ -43,3 +43,11 @@ A [comparação de migrations](quantum-audit-migrations.csv) registra 31 corresp
 Próxima validação de segurança é executar o fluxo Auth/RPC do #671 em stack Supabase isolada, com usuários sintéticos. O C04 pode avançar em paralelo no #690. Em C03/C07, a função `create_transfer` no baseline recupera uma transferência anterior pela chave e pelo tipo. A equivalência do conteúdo precisa ser testada antes de alterar o contrato de repetição.
 
 Mudanças passam por branch isolada e testes sintéticos. Merge exige autorização aplicável. Nenhuma migration em produção, contratação de serviços ou uso de dados financeiros reais.
+
+## Atualização após a primeira homologação
+
+- [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).
+- [#690](https://github.com/welitonsp/quantum-finance/pull/690) integrado em `995130d`. O painel sinaliza entradas e saídas mensais parciais e oculta valores indisponíveis. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/AL7YzDnj7PMxnxzCWQRuqgBjukcT).
+- [#692](https://github.com/welitonsp/quantum-finance/pull/692) e [#693](https://github.com/welitonsp/quantum-finance/pull/693) integrados somente à branch do #671. O CI validou Auth real, TOTP, recusa AAL1, transferência AAL2, isolamento do saldo e as recusas HTTP por MFA e consentimento da Edge Function. O #671 segue em rascunho até validar o restante da matriz de RPCs e a base atual.
+- Em leitura dos catálogos do Supabase, foram observadas as assinaturas de `cash_position`, `create_transfer`, `execute_agent_action`, `delete_my_account` e `delete_my_transactions`. O gatilho e a função específicos de transferência do baseline não apareceram sob os nomes esperados. As constraints de tamanho para os nomes de conta/cartão e a pergunta de IA correspondem ao Git. O índice redundante não apareceu e não foram observados grants de mutação na linha do tempo para o papel autenticado. A equivalência semântica dos demais objetos segue em análise.
+- Os trechos recuperados do histórico confirmam que 387 era uma contagem preliminar. O ledger individual dos achados segue pendente.

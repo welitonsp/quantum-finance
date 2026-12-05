@@ -8,12 +8,13 @@ vi.mock('../HealthGauge', () => ({ HealthGauge: () => <div data-testid="gauge" /
 
 import { DashboardHero } from './DashboardHero';
 
-function renderHero(incomeDelta: number, score: number | null = 70, receitas = 100, despesas = 100 - incomeDelta) {
+function renderHero(incomeDelta: number, score: number | null = 70, receitas = 100, despesas = 100 - incomeDelta, monthlyTotalsStatus?: 'partial' | 'unavailable') {
   return render(
     <DashboardHero
       saldo={0}
       receitas={receitas}
       despesas={despesas}
+      monthlyTotalsStatus={monthlyTotalsStatus}
       incomeDelta={incomeDelta}
       score={score}
       color="emerald"
@@ -35,6 +36,20 @@ it('preserva a ação principal de nova movimentação', () => {
     txSet={[]} onNewTransaction={onNewTransaction} />);
   fireEvent.click(screen.getByRole('button', { name: 'Nova transação' }));
   expect(onNewTransaction).toHaveBeenCalledTimes(1);
+});
+
+it('identifica totais mensais parciais sem exibir a retenção', () => {
+  renderHero(10, 70, 100, 90, 'partial');
+  expect(screen.getByRole('status')).toHaveTextContent('Totais do mês parciais');
+  expect(screen.getByText('100')).toBeInTheDocument();
+  expect(screen.queryByText(/retidos/)).not.toBeInTheDocument();
+});
+
+it('oculta valores mensais indisponíveis', () => {
+  renderHero(10, 70, 100, 90, 'unavailable');
+  expect(screen.getByRole('status')).toHaveTextContent('Totais do mês indisponíveis');
+  expect(screen.queryByText('100')).not.toBeInTheDocument();
+  expect(screen.getAllByText('—')).toHaveLength(2);
 });
 
 const badge = () => screen.getByText(/retidos/);
