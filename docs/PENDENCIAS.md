@@ -11,15 +11,15 @@
 
 ## Retomada do projeto — 2026-12-05
 
-**Agora:** concluir as bases da Home “Hoje” em PRs isolados. **A Home atual continua em produção.** O [histórico do ciclo](HISTORICO-FASES.md#ciclo-visual-e-uso-pessoal--2026-12-05) separa marcos publicados de trabalho em andamento. P10 protege Movimentações, Contas e Cartões, não todo o aplicativo.
+**Agora:** comprovar a origem e a cobertura dos números da Home “Hoje” e validar a compreensão com o protótipo. **A Home atual continua em produção.** O [histórico do ciclo](HISTORICO-FASES.md#ciclo-visual-e-uso-pessoal--2026-12-05) separa marcos publicados de trabalho em andamento. P10 protege Movimentações, Contas e Cartões, não todo o aplicativo.
 
 | Etapa | Estado | Próxima ação e critério |
 |---|---|---|
-| **P14.1 · Contrato e fórmulas** [#683](https://github.com/welitonsp/quantum-finance/pull/683) | Modelo independente da interface; [CI original aprovado](https://github.com/welitonsp/quantum-finance/actions/runs/47533707390) no SHA `d37bcd9`. | Conferir o estado atual do PR e validar o HEAD sobre a main; integrar sem ligar à Home. |
-| **P14.2 · Protótipo** [#684](https://github.com/welitonsp/quantum-finance/pull/684) | Protótipo sintético verificado em desktop e celular em navegador, sem dados de conta. | Homologar PR atualizado sem alterar a interface publicada. Manter rótulos explícitos para alertas, ausência de base e privacidade. |
-| **P14.3 · Compreensão** [protocolo no #684](https://github.com/welitonsp/quantum-finance/blob/ced1c4c3e749a7f9acc780b63f4950e5ade1855b/docs/product/P14.3-TESTE-CINCO-SEGUNDOS.md) | Protocolo escrito; teste humano ainda não realizado. | Com leitura de cinco segundos, atingir 80% de acerto nas três perguntas, separadamente no celular e no desktop. Registrar amostra e contagens. |
-| **P14.4 · Integração de dados** [#685](https://github.com/welitonsp/quantum-finance/pull/685) | Rascunho do adaptador de saldo, sem chamada de produção; testes com dados fictícios. | Integrar apenas quando o contrato refletir as fontes canônicas, sem usar saldo inicial como posição atual. Tratar cobertura e proveniência nos demais indicadores; não conectar ao app até comprovar. |
+| **P14.3 · Compreensão** [protocolo](product/P14.3-TESTE-CINCO-SEGUNDOS.md) | Protocolo escrito; teste humano ainda não realizado. | Com leitura de cinco segundos, atingir 80% de acerto nas três perguntas, separadamente no celular e no desktop. Registrar amostra e contagens. |
+| **P14.4 · Integração de dados** [#685](https://github.com/welitonsp/quantum-finance/pull/685) | Adaptador de saldo em rascunho e desconectado; 15 testes sintéticos locais. | Comprovar quais contas têm saldo disponível, identificar reservas e bloqueios e reconciliar faturas e períodos. Em falhas de leitura, o sistema atual pode usar saldo de abertura, o que não prova caixa de hoje. Não conectar a nova Home até validar as fontes. |
 | **P14.5 · Homologação e publicação** | Não iniciada; sem nova Home no domínio oficial. | [Especificação e condições de saída](product/P14-HOME-HOJE.md#checklist-de-execução-e-saída): fechar dados, compreensão, privacidade, acessibilidade, desempenho e regressões; comparar o SHA publicado com o esperado. |
+
+**Bases integradas:** [contrato e fórmulas](product/P14.1-CONTRATO-DADOS-HOME.md) e [protótipo sintético](product/prototypes/p14-hoje.html). Integração na `main` não significa ativação da Home.
 
 **Como manter o registro:** antes de trabalhar, conferir o estado atual do PR e do domínio, não só a data deste texto. Em cada handoff, registrar o que mudou, o que falta, PR e SHA, teste com resultado/link e a próxima ação. Separar **em revisão**, **mesclado** e **publicado**: só encerrar após comprovar o deploy exato. Ao concluir, mover o marco para o [histórico](HISTORICO-FASES.md) e manter aqui o próximo passo. Não duplicar o backlog em outros arquivos.
 

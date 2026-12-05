@@ -1,6 +1,6 @@
 # P14 — Home “Hoje”: especificação de produto e homologação
 
-**Status:** especificação aprovada para execução em etapas. Modelo puro e protótipo têm PRs isolados; a Home publicada ainda não foi substituída. O checklist de retomada e o estado das entregas ficam em [Pendências](../PENDENCIAS.md#retomada-do-projeto--2026-12-05). A versão de referência é a [Home publicada no ciclo P9](https://github.com/welitonsp/quantum-finance/blob/1f21fa2a4cace651df1a22aef1c917319b4fe5fb/src/components/DashboardContent.tsx); não tratar esta especificação como descrição do aplicativo atual.
+**Status:** especificação aprovada para execução em etapas. Modelo puro e protótipo isolado foram integrados; a Home publicada ainda não foi substituída. O checklist de retomada e o estado das entregas ficam em [Pendências](../PENDENCIAS.md#retomada-do-projeto--2026-12-05). A versão de referência é a [Home publicada no ciclo P9](https://github.com/welitonsp/quantum-finance/blob/1f21fa2a4cace651df1a22aef1c917319b4fe5fb/src/components/DashboardContent.tsx); não tratar esta especificação como descrição do aplicativo atual.
 
 ## Decisão de produto
 
@@ -28,8 +28,8 @@ A primeira tela pós-login é **Hoje**, não Extrato, Categorias ou um score. Em
 
 ## Checklist de execução e saída
 
-- [ ] **P14.1 — Contrato de dados:** identificar fonte canônica e lacunas no Supabase de produção e nos testes Firebase; montar fixtures sintéticas e reconciliar valores por conta, data e natureza contábil.
-- [ ] **P14.2 — Protótipo:** primeira dobra desktop e celular. Score, metas, IA e recomendações ficam em detalhe. Validar estados vazio, negativo, desatualizado e privado.
+- [x] **P14.1 — Contrato de dados:** identificar fonte canônica e lacunas no Supabase de produção e nos testes Firebase; montar fixtures sintéticas e reconciliar valores por conta, data e natureza contábil.
+- [x] **P14.2 — Protótipo:** primeira dobra desktop e celular. Score, metas, IA e recomendações ficam em detalhe. Validar estados vazio, negativo, desatualizado e privado.
 - [ ] **P14.3 — Compreensão:** em teste de cinco segundos, ocultar a tela e perguntar caixa disponível, se fecha positivo e se exige ação antes do fechamento. Meta de projeto: pelo menos 80% acertam as três; registrar tamanho da amostra e resultados desktop e celular. Não declarar a meta atingida sem medição.
 - [ ] **P14.4 — Implementação:** só após contrato e protótipo validados. Cobrir cartão/fatura e estorno, transferência interna, aporte e resgate, renda zero, virada/fuso, saldo negativo temporário, patrimônio cruzando zero, eventos sem cobertura e mascaramento real.
 - [ ] **P14.5 — Homologação:** validar sem perda de funcionalidades, teclado/touch, tema claro/escuro, layout móvel, 1440 × 900 e orçamento de bundle. E2E e CI no HEAD, Segurança e preview aprovados; depois verificar o SHA que chegou ao domínio oficial.
