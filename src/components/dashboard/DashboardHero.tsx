@@ -14,6 +14,7 @@ interface DashboardHeroProps {
   saldo: number;
   receitas: number;
   despesas: number;
+  monthlyTotalsStatus?: 'partial' | 'unavailable' | undefined;
   /** Aplicações menos resgates do mês, em reais (fora de entradas e saídas). */
   investido?: number;
   incomeDelta: number;
@@ -40,6 +41,7 @@ export function DashboardHero({
   saldo,
   receitas,
   despesas,
+  monthlyTotalsStatus,
   investido = 0,
   incomeDelta,
   score,
@@ -86,7 +88,7 @@ export function DashboardHero({
               <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-quantum-fg tracking-tight font-mono tabular-nums break-words [overflow-wrap:anywhere]">
                 <CountUp end={saldo} duration={2} separator="." decimal="," decimals={2} prefix="R$ " />
               </h1>
-              {hasScore && savingsBadge && (
+              {hasScore && !monthlyTotalsStatus && savingsBadge && (
                 <div className={`flex items-center gap-1 text-sm font-bold px-3 py-1.5 rounded-xl ${savingsBadge.tone === 'up' ? 'bg-emerald-500/20 text-emerald-400' : 'bg-red-500/20 text-red-400'}`}>
                   {savingsBadge.tone === 'up' ? <TrendingUp className="w-4 h-4" aria-hidden="true" /> : <TrendingDown className="w-4 h-4" aria-hidden="true" />}
                   {savingsBadge.text}
@@ -125,17 +127,24 @@ export function DashboardHero({
           <Button variant="primary" size="lg" icon={ArrowRightLeft} onClick={onNewTransaction} aria-label="Nova transação" className="w-full">
             Nova Movimentação
           </Button>
+          {monthlyTotalsStatus && (
+            <p role="status" className="text-sm text-quantum-fgMuted">
+              {monthlyTotalsStatus === 'partial'
+                ? 'Totais do mês parciais com base nas transações carregadas.'
+                : 'Totais do mês indisponíveis.'}
+            </p>
+          )}
           <div className="grid grid-cols-2 gap-3 w-full">
             <div className="bg-quantum-bgSecondary border border-quantum-border rounded-xl p-3 min-w-0">
               <p className="text-xs font-medium text-quantum-fgMuted mb-2">Entradas (Mês)</p>
               <p className="text-base font-semibold text-[var(--q-badge-success-fg)] font-mono tabular-nums [overflow-wrap:anywhere]">
-                <CountUp end={receitas} duration={2} separator="." decimal="," decimals={2} prefix="R$ " />
+                {monthlyTotalsStatus === 'unavailable' ? '—' : <CountUp end={receitas} duration={2} separator="." decimal="," decimals={2} prefix="R$ " />}
               </p>
             </div>
             <div className="bg-quantum-bgSecondary border border-quantum-border rounded-xl p-3 min-w-0">
               <p className="text-xs font-medium text-quantum-fgMuted mb-2">Saídas (Mês)</p>
               <p className="text-base font-semibold text-[var(--q-badge-danger-fg)] font-mono tabular-nums [overflow-wrap:anywhere]">
-                <CountUp end={despesas} duration={2} separator="." decimal="," decimals={2} prefix="R$ " />
+                {monthlyTotalsStatus === 'unavailable' ? '—' : <CountUp end={despesas} duration={2} separator="." decimal="," decimals={2} prefix="R$ " />}
               </p>
             </div>
           </div>
