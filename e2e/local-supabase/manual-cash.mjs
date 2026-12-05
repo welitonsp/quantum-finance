@@ -103,13 +103,17 @@ try {
     await route.fulfill({
       response, json: complete.slice(0, 1), headers: { ...response.headers(), 'content-range': '0-0/3' },
     });
-  });
-  // Perda simulada de linhas entre a API local real e o navegador.
+  }, { times: 1 });
+  // Espere a resposta realmente truncada, não apenas o estado de carregamento.
+  const truncated = page.waitForResponse(response =>
+    accountsRequest(new URL(response.url())) && response.headers()['content-range'] === '0-0/3');
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  const injected = await truncated;
+  assert.equal(await injected.finished(), null);
   await expect(panel.getByRole('status')).toHaveText('Saldo não confirmado. Aguardando lista completa de contas.');
   await expect(receipt).toHaveCount(0);
+  await expect(open).toHaveCount(0);
   console.log('PASS: com resposta truncada injetada, a tela não mostra total nem permite confirmar.');
-  await page.unroute(accountsRequest);
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await open.waitFor();
 
