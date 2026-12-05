@@ -1,13 +1,10 @@
-import { useMemo } from 'react';
 import {
-  LineChart, Line, PieChart, Pie, Cell,
-  XAxis, YAxis, CartesianGrid, Tooltip, Legend,
-  ResponsiveContainer,
+  LineChart, Line, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
 } from 'recharts';
-import { TrendingUp, Wallet } from 'lucide-react';
-import { useTheme } from '../contexts/ThemeContext';
-import { formatCurrency } from '../utils/formatters';
-import { EmptyState } from '../shared/components/ui';
+import { EyeOff, TrendingUp, Wallet } from 'lucide-react';
+import { usePrivacy } from '../contexts/PrivacyContext';
+import { formatCompactCurrency, formatCurrency } from '../utils/formatters';
+import { ChartCard, EmptyState } from '../shared/components/ui';
 import type { TimelineDataPoint, CategoryChartPoint } from '../hooks/useFinancialData';
 
 interface Props {
@@ -15,158 +12,139 @@ interface Props {
   categoryData: CategoryChartPoint[];
 }
 
-function getCssVar(name: string): string {
-  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const incomeColor = 'var(--q-badge-success-fg)';
+const expenseColor = 'var(--q-badge-danger-fg)';
+const categoryColors = [incomeColor, expenseColor, '#7c3aed', '#b45309', '#2563eb', '#0e7490'];
+const tooltipStyle = {
+  background: 'var(--q-card)',
+  border: '1px solid var(--q-border)',
+  borderRadius: 12,
+  color: 'var(--q-fg)',
+};
+const disclosureClass = 'cursor-pointer rounded-lg px-2 py-2.5 text-sm font-semibold text-quantum-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-quantum-accent';
+const formatTooltip = (value: unknown) => typeof value === 'number' ? formatCurrency(value) : '—';
+
+function formatPeriodDay(value: string, withYear = false): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  return match ? `${match[3]}/${match[2]}${withYear ? `/${match[1]}` : ''}` : value;
 }
 
-const PIE_FALLBACK_COLORS = [
-  '#00E68A', '#FF4757', '#A855F7', '#F59E0B',
-  '#3B82F6', '#06B6D4', '#F43F5E', '#10B981',
-];
+function TimelineDetails({ data }: { data: TimelineDataPoint[] }) {
+  return (
+    <details className="mt-3 border-t border-quantum-border pt-1">
+      <summary className={disclosureClass}>Ver valores por dia</summary>
+      <table className="w-full table-fixed text-left text-xs leading-5 tabular-nums text-quantum-fg sm:text-sm">
+        <caption className="sr-only">Receitas e despesas por dia</caption>
+        <thead className="text-quantum-fgMuted">
+          <tr><th scope="col" className="py-2">Data</th><th scope="col" className="py-2 text-right">Receitas</th><th scope="col" className="py-2 text-right">Despesas</th></tr>
+        </thead>
+        <tbody className="[overflow-wrap:anywhere]">
+          {data.map(({ date, income, expense }) => (
+            <tr key={date} className="border-t border-quantum-border">
+              <th scope="row" className="py-2 font-medium">{formatPeriodDay(date, true)}</th>
+              <td className="py-2 pl-1 text-right">{formatCurrency(income)}</td>
+              <td className="py-2 pl-1 text-right">{formatCurrency(expense)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </details>
+  );
+}
+
+function CategoryDetails({ data }: { data: Array<CategoryChartPoint & { color: string }> }) {
+  return (
+    <details open className="mt-3 border-t border-quantum-border pt-1">
+      <summary className={disclosureClass}>Valores por categoria</summary>
+      <ul aria-label="Valores por categoria" className="max-h-44 divide-y divide-quantum-border overflow-y-auto text-sm">
+        {data.map(({ name, value, color }) => (
+          <li key={name} className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1 py-2">
+            <span className="inline-flex min-w-0 items-center gap-2 text-quantum-fg [overflow-wrap:anywhere]">
+              <span aria-hidden="true" className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ backgroundColor: color }} />
+              {name}
+            </span>
+            <span className="font-semibold tabular-nums text-quantum-fg">{formatCurrency(value)}</span>
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
 
 export default function DashboardCharts({ timelineData, categoryData }: Props) {
-  const { theme } = useTheme();
-
-  const colors = useMemo(() => ({
-    success: getCssVar('--q-success') || '#00E68A',
-    danger:  getCssVar('--q-danger')  || '#FF4757',
-    fgMuted: getCssVar('--q-fg-muted') || '#6B7A94',
-    card:    getCssVar('--q-card')    || '#131A2A',
-    border:  getCssVar('--q-border')  || '#1E2A3F',
-  }), [theme]);
-
-  const pieColors = useMemo(
-    () => [colors.success, colors.danger, ...PIE_FALLBACK_COLORS.slice(2)],
-    [colors],
-  );
-
-  const hasTimeline   = timelineData.length > 0;
+  const { isPrivacyMode } = usePrivacy();
+  const hasTimeline = timelineData.length > 0;
   const hasCategories = categoryData.length > 0;
 
-  if (!hasTimeline && !hasCategories) {
+  if (isPrivacyMode) {
     return (
-      <div className="glass-card-quantum">
-        <EmptyState
-          icon={Wallet}
-          title="Nenhuma transação no período selecionado."
-          description="Ajuste o filtro ou adicione transações."
-        />
+      <div className="rounded-2xl border border-quantum-border bg-quantum-card">
+        <EmptyState icon={EyeOff} title="Gráficos ocultos no modo privacidade." description="Desative o modo privacidade para ver os dados." />
       </div>
     );
   }
 
-  return (
-    <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-      {/* ── Evolução (LineChart) ────────────────────────────── */}
-      <div className="glass-card-quantum p-6 flex flex-col">
-        <div className="flex items-center gap-2 mb-5">
-          <TrendingUp className="w-5 h-5 text-quantum-fgMuted" />
-          <h3 className="text-sm font-bold text-quantum-fg uppercase tracking-wider">
-            Evolução do Período
-          </h3>
-        </div>
-
-        {hasTimeline ? (
-          <ResponsiveContainer width="100%" height={280}>
-            <LineChart data={timelineData} margin={{ top: 4, right: 8, bottom: 0, left: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke={colors.border} />
-              <XAxis
-                dataKey="date"
-                tick={{ fill: colors.fgMuted, fontSize: 11 }}
-                tickFormatter={(d: string) => d.slice(5)}
-              />
-              <YAxis
-                tick={{ fill: colors.fgMuted, fontSize: 11 }}
-                tickFormatter={(v: number) => formatCurrency(v)}
-                width={90}
-              />
-              <Tooltip
-                contentStyle={{
-                  background:   colors.card,
-                  border:       `1px solid ${colors.border}`,
-                  borderRadius: 12,
-                  color:        colors.fgMuted,
-                }}
-                formatter={(value) => formatCurrency(Number(value ?? 0))}
-              />
-              <Legend wrapperStyle={{ fontSize: 12, color: colors.fgMuted }} />
-              <Line
-                type="monotone"
-                dataKey="income"
-                name="Receitas"
-                stroke={colors.success}
-                strokeWidth={2}
-                dot={false}
-                activeDot={{ r: 4 }}
-              />
-              <Line
-                type="monotone"
-                dataKey="expense"
-                name="Despesas"
-                stroke={colors.danger}
-                strokeWidth={2}
-                dot={false}
-                activeDot={{ r: 4 }}
-              />
-            </LineChart>
-          </ResponsiveContainer>
-        ) : (
-          <div className="flex-1 flex items-center justify-center">
-            <EmptyState title="Sem dados de evolução neste período." className="py-0" />
-          </div>
-        )}
+  if (!hasTimeline && !hasCategories) {
+    return (
+      <div className="rounded-2xl border border-quantum-border bg-quantum-card">
+        <EmptyState icon={Wallet} title="Nenhuma transação no período selecionado." description="Ajuste o filtro ou adicione transações." />
       </div>
+    );
+  }
 
-      {/* ── Categorias (PieChart) ───────────────────────────── */}
-      <div className="glass-card-quantum p-6 flex flex-col">
-        <div className="flex items-center gap-2 mb-5">
-          <Wallet className="w-5 h-5 text-quantum-fgMuted" />
-          <h3 className="text-sm font-bold text-quantum-fg uppercase tracking-wider">
-            Distribuição por Categoria
-          </h3>
-        </div>
+  const categories = categoryData.map((point, index) => ({
+    ...point, color: point.color ?? categoryColors[index % categoryColors.length]!,
+  }));
 
+  return (
+    <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+      <ChartCard
+        title="Evolução do período"
+        subtitle="Receitas e despesas por dia"
+        icon={TrendingUp}
+        summary={hasTimeline ? 'Receitas em linha contínua e despesas em linha tracejada. Consulte os valores por dia após o gráfico.' : 'Sem valores no período.'}
+        details={hasTimeline && <TimelineDetails data={timelineData} />}
+        className="min-w-0 !p-3 sm:!p-5"
+      >
+        {hasTimeline ? (
+          <>
+            <div className="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-xs font-medium text-quantum-fg">
+              <span className="inline-flex items-center gap-2"><span className="w-4 border-t-2" style={{ borderColor: incomeColor }} />Receitas</span>
+              <span className="inline-flex items-center gap-2"><span className="w-4 border-t-2 border-dashed" style={{ borderColor: expenseColor }} />Despesas</span>
+            </div>
+            <ResponsiveContainer width="100%" height={248} minWidth={1}>
+              <LineChart data={timelineData} margin={{ top: 8, right: 12, bottom: 0, left: 0 }} accessibilityLayer={false}>
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--q-border)" vertical={false} />
+                <XAxis dataKey="date" tick={{ fill: 'var(--q-fg-muted)', fontSize: 11 }} tickFormatter={value => formatPeriodDay(value)} minTickGap={18} tickLine={false} />
+                <YAxis tick={{ fill: 'var(--q-fg-muted)', fontSize: 11 }} tickFormatter={formatCompactCurrency} width={72} tickLine={false} axisLine={false} />
+                <Tooltip contentStyle={tooltipStyle} labelFormatter={value => formatPeriodDay(String(value), true)} formatter={formatTooltip} />
+                <Line type="monotone" dataKey="income" name="Receitas" stroke={incomeColor} strokeWidth={2.5} dot={timelineData.length === 1} activeDot={{ r: 4 }} isAnimationActive={false} />
+                <Line type="monotone" dataKey="expense" name="Despesas" stroke={expenseColor} strokeWidth={2.5} strokeDasharray="5 3" dot={timelineData.length === 1} activeDot={{ r: 4 }} isAnimationActive={false} />
+              </LineChart>
+            </ResponsiveContainer>
+          </>
+        ) : <EmptyState title="Sem dados de evolução neste período." />}
+      </ChartCard>
+
+      <ChartCard
+        title="Despesas por categoria"
+        subtitle="Distribuição no período selecionado"
+        icon={Wallet}
+        summary={hasCategories ? 'Distribuição das despesas. Consulte os valores por categoria após o gráfico.' : 'Sem despesas no período.'}
+        details={hasCategories && <CategoryDetails data={categories} />}
+        className="min-w-0 !p-3 sm:!p-5"
+      >
         {hasCategories ? (
-          <ResponsiveContainer width="100%" height={280}>
-            <PieChart>
-              <Pie
-                data={categoryData}
-                dataKey="value"
-                nameKey="name"
-                cx="50%"
-                cy="50%"
-                innerRadius={60}
-                outerRadius={105}
-                paddingAngle={2}
-                isAnimationActive
-              >
-                {categoryData.map((entry, idx) => (
-                  <Cell
-                    key={`cell-${idx}`}
-                    fill={entry.color ?? pieColors[idx % pieColors.length] ?? colors.success}
-                    stroke={colors.card}
-                    strokeWidth={2}
-                  />
-                ))}
+          <ResponsiveContainer width="100%" height={270} minWidth={1}>
+            <PieChart accessibilityLayer={false}>
+              <Pie data={categories} dataKey="value" nameKey="name" innerRadius="47%" outerRadius="78%" paddingAngle={2} isAnimationActive={false}>
+                {categories.map(({ name, color }) => <Cell key={name} fill={color} stroke="var(--q-card)" strokeWidth={2} />)}
               </Pie>
-              <Tooltip
-                contentStyle={{
-                  background:   colors.card,
-                  border:       `1px solid ${colors.border}`,
-                  borderRadius: 12,
-                  color:        colors.fgMuted,
-                }}
-                formatter={(value) => formatCurrency(Number(value ?? 0))}
-              />
-              <Legend wrapperStyle={{ fontSize: 12, color: colors.fgMuted }} />
+              <Tooltip contentStyle={tooltipStyle} formatter={formatTooltip} />
             </PieChart>
           </ResponsiveContainer>
-        ) : (
-          <div className="flex-1 flex items-center justify-center">
-            <EmptyState title="Sem despesas no período selecionado." className="py-0" />
-          </div>
-        )}
-      </div>
+        ) : <EmptyState title="Sem despesas no período selecionado." />}
+      </ChartCard>
     </div>
   );
 }

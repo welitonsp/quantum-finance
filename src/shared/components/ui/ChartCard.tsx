@@ -9,6 +9,8 @@ interface Props {
   actions?: ReactNode;
   /** Alternativa textual do gráfico para leitores de tela (acessibilidade) */
   summary?: string;
+  /** Conteúdo legível por teclado e leitores de tela, fora do gráfico. */
+  details?: ReactNode;
   children: ReactNode;
   className?: string;
 }
@@ -18,7 +20,7 @@ interface Props {
  * e expõe o conteúdo do gráfico como `role="img"` com `aria-label`/`summary`,
  * cobrindo o gap de "gráficos sem alternativa textual". Não renderiza dados — só envolve.
  */
-export function ChartCard({ title, subtitle, icon: Icon, actions, summary, children, className = '' }: Props) {
+export function ChartCard({ title, subtitle, icon: Icon, actions, summary, details, children, className = '' }: Props) {
   const id = useId();
   return (
     <figure className={`bg-quantum-card border border-quantum-border rounded-2xl p-5 m-0 ${className}`}>
@@ -40,6 +42,7 @@ export function ChartCard({ title, subtitle, icon: Icon, actions, summary, child
         {children}
       </div>
       {summary && <p id={`${id}-summary`} className="sr-only">{summary}</p>}
+      {details}
     </figure>
   );
 }
