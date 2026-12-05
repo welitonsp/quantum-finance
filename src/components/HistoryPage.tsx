@@ -1,6 +1,7 @@
 import { useId, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import { ListChecks, TrendingUp, TrendingDown, Scale, CalendarRange, PiggyBank, type LucideIcon } from 'lucide-react';
+import { FinanceWorkspaceHeader } from '../features/transactions/components/FinanceWorkspaceHeader';
 import TransactionsManager from '../features/transactions/TransactionsManager';
 import type { Transaction } from '../shared/types/transaction';
 import type { BulkUpdate } from '../hooks/useTransactions';
@@ -30,12 +31,12 @@ function StatPill({ icon: Icon, label, value, colorClass }: StatPillProps) {
     <motion.div
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      className={`flex items-center gap-2.5 px-4 py-2.5 rounded-xl border bg-quantum-card/60 backdrop-blur-sm ${colorClass}`}
+      className={`flex min-w-0 items-center gap-2 px-3 py-2.5 rounded-xl border bg-quantum-card/60 backdrop-blur-sm ${colorClass}`}
     >
       <Icon className="w-4 h-4 shrink-0" />
       <div className="min-w-0">
         <p className="text-[10px] font-bold uppercase tracking-widest text-quantum-fgMuted leading-none mb-0.5">{label}</p>
-        <p className="text-sm font-bold text-quantum-fg truncate">{value}</p>
+        <p className="break-words text-sm font-bold tabular-nums text-quantum-fg">{value}</p>
       </div>
     </motion.div>
   );
@@ -136,7 +137,7 @@ export default function HistoryPage({
     return [...set].sort((a, b) => b - a);
   }, [allTransactions, currentYear]);
 
-  const selectCls = 'px-3 py-1.5 rounded-lg bg-quantum-bgSecondary border border-quantum-border text-quantum-fg text-sm focus:outline-none focus:ring-1 focus:ring-quantum-accent';
+  const selectCls = 'min-h-11 min-w-0 max-w-full px-3 py-1.5 rounded-lg bg-quantum-bgSecondary border border-quantum-border text-quantum-fg text-sm focus:outline-none focus:ring-1 focus:ring-quantum-accent';
 
   // Soma em centavos; transferência entre contas próprias fica fora de entradas e saídas.
   const stats = useMemo(() => {
@@ -155,27 +156,23 @@ export default function HistoryPage({
   return (
     <div className="space-y-5 animate-in fade-in duration-500 relative z-10 flex flex-col h-full">
 
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2 mb-1">
-            <div className="w-8 h-8 rounded-lg bg-quantum-accent/15 flex items-center justify-center">
-              <ListChecks className="w-4 h-4 text-quantum-accent" />
-            </div>
-            <h1 className="text-2xl font-bold text-quantum-fg tracking-tight">Movimentações</h1>
-          </div>
-          <p className="text-sm text-quantum-fgMuted ml-10">
-            Gestão completa e auditoria de todos os seus lançamentos financeiros.
-          </p>
-        </div>
+      <FinanceWorkspaceHeader
+        title="Movimentações"
+        icon={ListChecks}
+        description="Revise seus lançamentos, filtre o histórico e exporte os resultados."
+      />
 
-        {!loading && stats.count > 0 && (
+      {!loading && stats.count > 0 && (
+        <section aria-label="Resumo do período" className="min-w-0 space-y-2">
+          <h2 className="text-sm font-bold text-quantum-fg">Resumo do período</h2>
+          <p className="text-xs text-quantum-fgMuted">Considera os lançamentos carregados do período, antes dos filtros da lista.</p>
           <motion.div
-            className="flex flex-wrap gap-2 sm:gap-2.5"
+            className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-5"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ delay: 0.1 }}
           >
-            <StatPill icon={ListChecks} label="Total"    value={`${stats.count} lançamentos`}              colorClass="border-quantum-border" />
+            <StatPill icon={ListChecks} label="Total"    value={`${stats.count} ${stats.count === 1 ? "lançamento" : "lançamentos"}`}              colorClass="border-quantum-border" />
             <StatPill icon={TrendingUp} label="Entradas" value={fmt(stats.totalIn)}                         colorClass="border-emerald-500/20 text-emerald-400" />
             <StatPill icon={TrendingDown} label="Saídas" value={fmt(stats.totalOut)}                        colorClass="border-red-500/20 text-red-400" />
             {stats.invested !== 0 && (
@@ -188,11 +185,11 @@ export default function HistoryPage({
               colorClass={netPositive ? 'border-emerald-500/30 text-emerald-300' : 'border-red-500/30 text-red-300'}
             />
           </motion.div>
-        )}
-      </div>
+        </section>
+      )}
 
       {allTransactions && (
-        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Período">
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-quantum-border bg-quantum-card/50 p-2" role="group" aria-label="Período">
           <CalendarRange className="w-4 h-4 text-quantum-fgMuted" aria-hidden="true" />
           {PERIOD_OPTIONS.map(opt => (
             <button
@@ -200,9 +197,9 @@ export default function HistoryPage({
               type="button"
               aria-pressed={periodKind === opt.kind}
               onClick={() => setPeriodKind(opt.kind)}
-              className={`px-3 py-1.5 rounded-lg text-sm font-medium border transition-colors ${
+              className={`min-h-11 px-3 py-1.5 rounded-lg text-sm font-medium border transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-quantum-accent ${
                 periodKind === opt.kind
-                  ? 'bg-quantum-accent/15 border-quantum-accent/40 text-quantum-accent'
+                  ? 'bg-quantum-accent/15 border-quantum-accent/40 text-quantum-fg'
                   : 'border-quantum-border text-quantum-fgMuted hover:bg-quantum-bgSecondary'
               }`}
             >
