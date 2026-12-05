@@ -58,15 +58,17 @@ async function readTable(table: string, order: string): Promise<Record<string, u
 
 export async function exportAllUserDataSupabase(uid: string): Promise<void> {
   const collections: Record<string, unknown[]> = {};
+  const unavailableCollections: string[] = [];
   for (const { table, order } of EXPORTABLE_TABLES) {
     try {
       collections[table] = await readTable(table, order);
     } catch (err) {
       logSanitizedFirebaseError('data_export', err);
       collections[table] = [];
+      unavailableCollections.push(table);
     }
   }
-  await downloadUserExport(uid, collections);
+  await downloadUserExport(uid, collections, unavailableCollections);
 }
 
 /**

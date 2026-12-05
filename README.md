@@ -2,6 +2,10 @@
 
 > Aplicação de gestão financeira pessoal com precisão contábil, auditoria completa e IA assistiva.
 
+## Onde retomar o projeto
+
+Comece pelo [checklist de retomada](docs/PENDENCIAS.md#retomada-do-projeto--2026-12-05): entregas recentes, PRs em validação e próxima etapa. Consulte o [histórico](docs/HISTORICO-FASES.md#ciclo-visual-e-uso-pessoal--2026-12-05) para marcos concluídos.
+
 ## Visão Geral
 
 Quantum Finance é uma aplicação web voltada para pessoas físicas que precisam de controle financeiro rigoroso.

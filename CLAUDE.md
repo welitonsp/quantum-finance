@@ -3,6 +3,10 @@
 > Este arquivo é o ponto de entrada de contexto para qualquer agente de IA (Claude, Codex, etc.) que trabalhe no projeto. Mantenha-o atualizado a cada marco relevante. Não use este arquivo para guardar credenciais ou dados sensíveis.
 > **Histórico de fases/PRs:** [docs/HISTORICO-FASES.md](docs/HISTORICO-FASES.md) · **Decisões arquiteturais:** [docs/DECISOES-ARQUITETURA.md](docs/DECISOES-ARQUITETURA.md)
 
+## Comece pelo checklist vivo
+
+Antes de abrir ou retomar um PR, leia [onde estamos e o que vem a seguir](docs/PENDENCIAS.md#retomada-do-projeto--2026-12-05). Essa seção tem prioridade sobre os resumos históricos abaixo. Para a Home, siga a [especificação P14](docs/product/P14-HOME-HOJE.md).
+
 ## Quantum Intelligence (P6)
 
 - A aba IA separa análises locais de ferramentas com consentimento. Os cartões usam lançamentos disponíveis no dispositivo, identificam período e fontes, e não enviam informações ao provedor de IA. O modo privacidade remove os cartões e os detalhes acessíveis.
