@@ -3,9 +3,6 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { after, beforeEach, describe, it } = require('node:test');
 
-const firebaseFunctionsTest = require('firebase-functions-test');
-
-const testEnv = firebaseFunctionsTest();
 const adminModulePath = require.resolve('firebase-admin');
 const originalAdminModule = require.cache[adminModulePath];
 
@@ -117,11 +114,9 @@ require.cache[adminFirestoreModulePath] = {
 };
 
 const { createTransaction } = require('../lib/index');
-const wrappedCreateTransaction = testEnv.wrap(createTransaction);
+const wrappedCreateTransaction = (request) => createTransaction.run(request);
 
 after(() => {
-  testEnv.cleanup();
-
   if (originalAdminModule) {
     require.cache[adminModulePath] = originalAdminModule;
   } else {
