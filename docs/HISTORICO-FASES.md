@@ -20,6 +20,8 @@
 | P11 · Lançamento rápido | [#680](https://github.com/welitonsp/quantum-finance/pull/680), [CI](https://github.com/welitonsp/quantum-finance/actions/runs/47532904087), SHA `3b98b5b` confirmado em produção. Atalho abre nova transação sem reaproveitar a edição; confirmação exige resposta de gravação. |
 | P12 · Conferência mensal | [#681](https://github.com/welitonsp/quantum-finance/pull/681), [CI](https://github.com/welitonsp/quantum-finance/actions/runs/47534970862), SHA `5609cd6` confirmado em produção. Entrada em Movimentações no celular; reimportar o mesmo CSV preservou a contagem e o total nos testes com dados fictícios. |
 | P13 · Portabilidade | [#679](https://github.com/welitonsp/quantum-finance/pull/679), [CI](https://github.com/welitonsp/quantum-finance/actions/runs/47536514545), SHA `5ea2c78` confirmado em produção. O JSON indica a versão e o que ficou de fora; não é backup completo. O ensaio sintético recuperou conta, cartão e lançamento, mas não o histórico interno. |
+| P14.1 · Bases da Home | [#683](https://github.com/welitonsp/quantum-finance/pull/683), SHA `5792c92`, [CI](https://github.com/welitonsp/quantum-finance/actions/runs/47539847186). Contrato e fórmulas integrados, sem uso na tela publicada. |
+| P14.2 · Protótipo isolado | [#684](https://github.com/welitonsp/quantum-finance/pull/684), SHA `782a79f`, [CI](https://github.com/welitonsp/quantum-finance/actions/runs/47541631079). Protótipo fictício e protocolo integrados; 32 cenários técnicos no Chromium, sem teste humano e sem mudança na Home publicada. |
 
 **Etapas abertas:** consulte [Pendências](PENDENCIAS.md#retomada-do-projeto--2026-12-05). Esta tabela registra apenas marcos concluídos.
 
