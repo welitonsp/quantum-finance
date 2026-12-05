@@ -1,0 +1,55 @@
+name: Supabase local (conferência de caixa)
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/supabase-manual-cash.yml
+      - e2e/local-supabase/**
+      - src/features/home/model/manualCashConfirmation*
+      - src/features/transactions/ManualCashReview.tsx
+      - src/features/transactions/AccountsManager.tsx
+      - src/hooks/supabase/useAccountsSupabase.ts
+      - src/shared/api/supabase/**
+      - src/shared/config/manualCashReview.ts
+      - supabase/migrations/**
+
+permissions:
+  contents: read
+
+jobs:
+  local-supabase:
+    name: Contas + Auth + REST + Realtime
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SUPABASE_EXPERIMENTAL_STACK: '0'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Instalar Supabase CLI
+        run: |
+          cli="$RUNNER_TEMP/qf-supabase-cli"
+          mkdir -p "$cli"
+          echo '{"private":true,"allowScripts":{"supabase":true}}' > "$cli/package.json"
+          npm install --prefix "$cli" --no-audit --no-fund supabase@3.5.0
+          echo "SUPABASE_BIN=$cli/node_modules/.bin/supabase" >> "$GITHUB_ENV"
+      - name: Subir Supabase descartável
+        run: |
+          "$SUPABASE_BIN" init
+          # Não há nenhum projeto vinculado nem segredo externo no job.
+          "$SUPABASE_BIN" start > "$RUNNER_TEMP/qf-supabase-start.log" 2>&1 || {
+            grep -iE 'error|failed|hint|migration' "$RUNNER_TEMP/qf-supabase-start.log" | cut -c1-300 | tail -35
+            exit 1
+          }
+      - name: Conferir saldo com banco e eventos de verdade
+        run: bash e2e/local-supabase/run-manual-cash.sh
+      - name: Parar instância de teste
+        if: always() && env.SUPABASE_BIN != ''
+        run: '"$SUPABASE_BIN" stop > /dev/null 2>&1 || true'

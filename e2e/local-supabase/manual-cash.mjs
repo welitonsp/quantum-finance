@@ -1,0 +1,105 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { createClient } from '@supabase/supabase-js';
+import { chromium, expect } from '@playwright/test';
+
+const { API_URL, ANON_KEY, SERVICE_ROLE_KEY } = JSON.parse(process.env.QF_LOCAL_SUPABASE ?? '{}');
+if (!/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(API_URL ?? '') || !ANON_KEY || !SERVICE_ROLE_KEY) {
+  throw new Error('A homologação exige uma instância Supabase de loopback e chaves somente locais.');
+}
+const auth = { autoRefreshToken: false, persistSession: false };
+const admin = createClient(API_URL, SERVICE_ROLE_KEY, { auth });
+const credentials = { email: `caixa-${randomUUID()}@example.com`, password: randomUUID() };
+function check({ data, error }, step) {
+  if (error) throw new Error(`${step}: ${error.code ?? error.status ?? 'erro'} ${error.message}`);
+  return data;
+}
+const { user } = check(await admin.auth.admin.createUser({ ...credentials, email_confirm: true }), 'Criar usuário fictício');
+const owner = createClient(API_URL, ANON_KEY, { auth });
+const browser = await chromium.launch(process.env.QF_CHROMIUM ? {
+  executablePath: process.env.QF_CHROMIUM, args: ['--no-sandbox'],
+} : {});
+try {
+  check(await owner.auth.signInWithPassword(credentials), 'Entrar como usuário fictício');
+  const rows = check(await owner.from('accounts').insert([
+    { name: 'Corrente fictícia', type: 'corrente', balance_cents: 130000 },
+    { name: 'Reserva fictícia', type: 'poupanca', balance_cents: 500000 },
+    { name: 'Cartão fictício', type: 'cartao', balance_cents: -15000 },
+  ]).select('id, type'), 'Cadastrar três contas fictícias');
+  const bank = rows.find(a => a.type === 'corrente');
+  assert(bank);
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  const websocketMessages = [];
+  let subscribed = false;
+  page.on('websocket', socket => {
+    socket.on('framesent', ({ payload }) => websocketMessages.push(String(payload)));
+    socket.on('framereceived', ({ payload }) => {
+      const decoded = String(payload);
+      if (decoded.includes('phx_reply') && decoded.includes('postgres_changes') && decoded.includes('"ok"')) subscribed = true;
+    });
+  });
+  await page.goto('http://127.0.0.1:4186/e2e/local-supabase/manual-cash.html');
+  await page.waitForFunction(() => typeof window.signInSyntheticCashUser === 'function');
+  await page.evaluate(c => window.signInSyntheticCashUser(c), credentials);
+  // A primeira carga não comprova que o canal já terminou de assinar.
+  await expect.poll(() => subscribed, { timeout: 25000 }).toBe(true);
+  assert(websocketMessages.some(s => s.includes('accounts:')));
+  const panel = page.getByRole('region', { name: 'Conferência de caixa' });
+  const open = panel.getByRole('button', { name: 'Conferir saldo disponível (teste local)' });
+  const receipt = panel.getByText(/850,00 disponíveis/);
+  async function confirm() {
+    await open.click();
+    await panel.getByRole('group', { name: 'Corrente fictícia' }).getByRole('combobox').selectOption('daily-cash');
+    await panel.getByRole('group', { name: 'Reserva fictícia' }).getByRole('combobox').selectOption('excluded');
+    await panel.getByLabel('Disponível no banco (R$)').fill('850,00');
+    await panel.getByRole('checkbox').check();
+    await panel.getByRole('button', { name: 'Confirmar caixa' }).click();
+    await expect(receipt).toBeVisible();
+  }
+  await confirm();
+  const tx = check(await owner.from('transactions').insert({
+    description: 'Movimentação fictícia', value_cents: 2000, type: 'saida',
+    category: 'Teste', date: new Date().toISOString().slice(0, 10), account_id: bank.id,
+  }).select('id').single(), 'Inserir movimentação no Postgres real');
+  await expect(receipt).toHaveCount(0, { timeout: 15000 });
+  console.log('PASS: lançamento real no Supabase local invalida a confirmação via Realtime.');
+
+  await confirm();
+  check(await owner.from('accounts').update({ balance_cents: 125000 }).eq('id', bank.id), 'Alterar conta');
+  await expect(receipt).toHaveCount(0, { timeout: 15000 });
+  console.log('PASS: atualização de conta invalida a confirmação.');
+
+  await confirm();
+  check(await owner.from('transactions').update({ deleted_at: new Date().toISOString() }).eq('id', tx.id), 'Excluir movimentação logicamente');
+  await expect(receipt).toHaveCount(0, { timeout: 15000 });
+  console.log('PASS: exclusão lógica de movimentação também invalida a confirmação.');
+
+  await confirm();
+  const accountsRequest = url => url.pathname === '/rest/v1/accounts';
+  await page.route(accountsRequest, async route => {
+    const response = await route.fetch();
+    assert(response.ok());
+    const complete = await response.json();
+    assert(complete.length === 3);
+    await route.fulfill({
+      response, json: complete.slice(0, 1), headers: { ...response.headers(), 'content-range': '0-0/3' },
+    });
+  });
+  // Perda simulada de linhas entre a API local real e o navegador.
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect(panel.getByRole('status')).toHaveText('Saldo não confirmado. Aguardando lista completa de contas.');
+  await expect(receipt).toHaveCount(0);
+  console.log('PASS: com resposta truncada injetada, a tela não mostra total nem permite confirmar.');
+  await page.unroute(accountsRequest);
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await open.waitFor();
+
+  await confirm();
+  await page.context().setOffline(true);
+  await expect(receipt).toHaveCount(0);
+  await page.context().setOffline(false);
+  console.log('PASS: perda de conexão descarta a confirmação.');
+} finally {
+  await browser.close();
+  await admin.auth.admin.deleteUser(user.id);
+}
