@@ -299,6 +299,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
             toggleTheme={toggleTheme}
             isSidebarCollapsed={isSidebarCollapsed}
             setIsSidebarCollapsed={setIsSidebarCollapsed}
+            isMobileMenuOpen={isMobileMenuOpen}
             setIsMobileMenuOpen={setIsMobileMenuOpen}
             isFormOpen={isFormOpen}
             setIsFormOpen={setIsFormOpen}
@@ -316,6 +317,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
           <MobileBottomNav
             currentPage={currentPage}
             onNavigate={setCurrentPage}
+            isMenuOpen={isMobileMenuOpen}
             onOpenMenu={() => setIsMobileMenuOpen(true)}
           />
         }

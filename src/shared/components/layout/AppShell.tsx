@@ -26,7 +26,7 @@ export function AppShell({ sidebar, header, children, bottomNav }: Props) {
     <div className="relative z-10 flex w-full h-full pointer-events-none">
       <div className="pointer-events-auto">{sidebar}</div>
 
-      <div className="flex-1 flex flex-col w-full overflow-hidden pointer-events-auto bg-quantum-bg/80 backdrop-blur-sm">
+      <div className="flex-1 min-w-0 flex flex-col w-full overflow-hidden pointer-events-auto bg-quantum-bg/80 backdrop-blur-sm">
         {header}
 
         <main className={`flex-1 overflow-y-auto custom-scrollbar p-4 md:p-6 lg:p-12 ${bottomNav ? 'pb-[calc(6rem+env(safe-area-inset-bottom))] lg:pb-12' : ''}`}>

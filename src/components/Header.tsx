@@ -168,6 +168,7 @@ interface HeaderProps {
   toggleTheme: () => void;
   isSidebarCollapsed: boolean;
   setIsSidebarCollapsed: (v: boolean) => void;
+  isMobileMenuOpen: boolean;
   setIsMobileMenuOpen: (v: boolean) => void;
   isFormOpen: boolean;
   setIsFormOpen: (v: boolean) => void;
@@ -195,6 +196,7 @@ export default function Header({
   toggleTheme,
   isSidebarCollapsed,
   setIsSidebarCollapsed,
+  isMobileMenuOpen,
   setIsMobileMenuOpen,
   isFormOpen,
   setIsFormOpen,
@@ -214,45 +216,52 @@ export default function Header({
     [historyTx, saldoCents, currentMonth, currentYear],
   );
   const pageTitle = PAGE_TITLES[currentPage] ?? 'Quantum Finance';
+  const focusRing = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-quantum-accent focus-visible:ring-offset-2 focus-visible:ring-offset-quantum-bg';
+  const iconControl = `inline-flex h-11 min-w-11 shrink-0 items-center justify-center rounded-xl border transition-colors motion-reduce:transition-none ${focusRing}`;
+  const neutralControl = 'border-quantum-border bg-quantum-card text-quantum-fgMuted hover:bg-quantum-cardHover hover:text-quantum-fg';
 
   return (
-    <header className="h-20 box-content pt-[env(safe-area-inset-top)] border-b border-quantum-border bg-quantum-bg/80 backdrop-blur-xl flex items-center justify-between px-4 lg:px-8 flex-shrink-0 transition-all z-40 relative shadow-[0_1px_0_rgba(0,230,138,0.04)]">
+    <header className="grid min-w-0 shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-2 border-b border-quantum-border bg-quantum-card/90 px-3 pb-2 pt-[calc(0.5rem+env(safe-area-inset-top))] backdrop-blur-xl z-40 relative sm:px-4 2xl:grid-cols-[minmax(0,1fr)_auto_auto] 2xl:gap-x-4 xl:px-6 xl:pb-3 xl:pt-[calc(0.75rem+env(safe-area-inset-top))]">
       {/* Esquerda */}
-      <div className="flex items-center gap-4">
+      <div className="col-start-1 row-start-1 flex min-w-0 items-center gap-2 xl:gap-3">
         <button
           onClick={() => setIsMobileMenuOpen(true)}
-          className="lg:hidden p-2 bg-quantum-card rounded-xl text-quantum-fg border border-quantum-border"
+          className={`${iconControl} ${neutralControl} lg:hidden`}
           aria-label="Abrir menu mobile"
+          aria-controls="quantum-sidebar"
+          aria-expanded={isMobileMenuOpen}
         >
           <Menu className="w-5 h-5" />
         </button>
 
         <button
           onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
-          className="hidden lg:flex p-2 bg-quantum-card hover:bg-quantum-cardHover rounded-xl text-quantum-fgMuted hover:text-quantum-fg border border-quantum-border transition-all"
+          className={`${iconControl} ${neutralControl} hidden lg:flex`}
           title={isSidebarCollapsed ? 'Expandir Menu' : 'Recolher Menu'}
           aria-label={isSidebarCollapsed ? 'Expandir Menu' : 'Recolher Menu'}
+          aria-controls="quantum-sidebar"
+          aria-expanded={!isSidebarCollapsed}
         >
           <Menu className="w-5 h-5" />
         </button>
 
-        <h2 className="text-lg md:text-xl font-black text-quantum-fg tracking-wide hidden sm:block">{pageTitle}</h2>
+        <h2 className="min-w-0 truncate text-sm font-semibold text-quantum-fg sm:text-base xl:text-lg" title={pageTitle}>{pageTitle}</h2>
       </div>
 
       {/* Centro */}
-      <div className="flex items-center gap-3">
+      <div className="col-span-2 row-start-2 flex min-w-0 items-center gap-3 2xl:col-span-1 2xl:col-start-2 2xl:row-start-1">
         {(currentPage === 'dashboard' || currentPage === 'history' || currentPage === 'reports') && (
-          <>
+          <div className="hidden items-center gap-2 lg:flex">
             <SurvivalKPIs metrics={metrics} />
-            <BurnRateHUD  metrics={metrics} />
-          </>
+            <BurnRateHUD metrics={metrics} />
+          </div>
         )}
 
-        <div className="flex items-center gap-1 bg-quantum-card/80 p-1.5 rounded-2xl border border-quantum-border shadow-inner">
-          <button onClick={handlePrevMonth} className="p-2 hover:bg-quantum-cardHover rounded-xl text-quantum-fgMuted hover:text-quantum-fg transition-colors" aria-label="Mês anterior">
+        <div className="inline-flex w-full items-center justify-between gap-1 rounded-xl border border-quantum-border bg-quantum-bgSecondary/60 px-1 sm:w-auto">
+          <button onClick={handlePrevMonth} className={`grid h-11 w-11 shrink-0 place-items-center rounded-lg text-quantum-fgMuted transition-colors hover:bg-quantum-cardHover hover:text-quantum-fg ${focusRing}`} aria-label="Mês anterior">
             <ChevronLeft className="w-4 md:w-5 h-4 md:h-5" />
           </button>
-          <div className="flex flex-col items-center justify-center w-24 md:w-36" aria-live="polite">
+          <div className="flex min-w-[4rem] flex-col items-center justify-center px-1 xl:min-w-[5.5rem]" aria-live="polite">
             <span className="text-xs md:text-sm font-bold text-quantum-fg uppercase tracking-wider">
               {nomeMeses && currentMonth ? nomeMeses[currentMonth - 1] : 'MÊS'}
             </span>
@@ -260,29 +269,29 @@ export default function Header({
               {currentYear || new Date().getFullYear()}
             </span>
           </div>
-          <button onClick={handleNextMonth} className="p-2 hover:bg-quantum-cardHover rounded-xl text-quantum-fgMuted hover:text-quantum-fg transition-colors" aria-label="Próximo mês">
+          <button onClick={handleNextMonth} className={`grid h-11 w-11 shrink-0 place-items-center rounded-lg text-quantum-fgMuted transition-colors hover:bg-quantum-cardHover hover:text-quantum-fg ${focusRing}`} aria-label="Próximo mês">
             <ChevronRight className="w-4 md:w-5 h-4 md:h-5" />
           </button>
         </div>
       </div>
 
       {/* Direita */}
-      <div className="flex items-center gap-2 md:gap-3">
+      <div className="col-start-2 row-start-1 flex shrink-0 items-center gap-1 sm:gap-2 2xl:col-start-3">
         {onOpenCommandPalette && (
           <button
             onClick={onOpenCommandPalette}
-            className="hidden md:flex items-center gap-1.5 px-3 py-2 bg-quantum-card hover:bg-quantum-cardHover rounded-xl text-quantum-fgMuted hover:text-quantum-fg border border-quantum-border transition-all group"
+            className={`${iconControl} ${neutralControl} hidden gap-1.5 px-2 lg:flex`}
             title="Palete de Comandos (Ctrl+K)"
             aria-label="Abrir palete de comandos"
           >
             <Command className="w-3.5 h-3.5" />
-            <span className="text-xs font-mono text-quantum-fgMuted group-hover:text-quantum-fg/70 transition-colors">⌘K</span>
+            <span className="text-xs font-mono text-quantum-fgMuted">⌘K</span>
           </button>
         )}
 
         <button
           onClick={togglePrivacy}
-          className={`p-2.5 rounded-xl border transition-all ${isPrivacyMode ? 'bg-indigo-500/15 text-indigo-400 border-indigo-500/30 shadow-[0_0_12px_rgba(99,102,241,0.2)]' : 'bg-quantum-card text-quantum-fgMuted border-quantum-border hover:text-quantum-fg hover:border-quantum-accent/30'}`}
+          className={`${iconControl} ${isPrivacyMode ? 'border-quantum-accent/40 bg-quantum-accent/10 text-quantum-fg' : neutralControl}`}
           title="Modo Privacidade (Alt + P)"
           aria-label={isPrivacyMode ? 'Desativar modo privacidade' : 'Ativar modo privacidade'}
         >
@@ -291,7 +300,7 @@ export default function Header({
 
         <button
           onClick={toggleTheme}
-          className="p-2.5 bg-quantum-card hover:bg-quantum-cardHover rounded-xl text-quantum-fgMuted hover:text-quantum-accent border border-quantum-border transition-all"
+          className={`${iconControl} ${neutralControl}`}
           title={theme === 'system' ? 'Tema do sistema ativo' : resolvedTheme === 'dark' ? 'Ativar Modo Claro' : 'Ativar Modo Sistema'}
           aria-label={theme === 'system' ? 'Tema do sistema ativo' : resolvedTheme === 'dark' ? 'Ativar Modo Claro' : 'Ativar Modo Sistema'}
         >
@@ -306,22 +315,22 @@ export default function Header({
             {onOpenTransferForm && (
               <button
                 onClick={onOpenTransferForm}
-                className="flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-semibold border border-blue-500/40 text-blue-300 hover:bg-blue-500/10 transition-colors"
+                className={`${iconControl} ${neutralControl} gap-2 2xl:px-3`}
                 title="Nova Transferência"
                 aria-label="Registrar transferência entre contas"
               >
                 <ArrowRightLeft className="w-4 h-4" />
-                <span className="hidden md:inline">Transferência</span>
+                <span className="hidden text-sm font-semibold 2xl:inline">Transferência</span>
               </button>
             )}
             <button
               onClick={() => setIsFormOpen(!isFormOpen)}
-              className="btn-quantum-primary flex items-center gap-2"
+              className={`btn-quantum-primary inline-flex h-11 min-w-11 shrink-0 items-center justify-center gap-2 !px-2 xl:!px-3 ${focusRing}`}
               title="Nova Transação (Alt + N)"
               aria-label="Adicionar nova transação"
             >
               <Plus className="w-4 h-4" />
-              <span className="hidden md:inline text-sm">Nova Transação</span>
+              <span className="hidden whitespace-nowrap text-sm xl:inline">Nova Transação</span>
             </button>
           </>
         )}

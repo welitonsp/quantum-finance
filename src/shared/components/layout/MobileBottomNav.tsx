@@ -13,6 +13,7 @@ interface Props {
   onNavigate: (page: string) => void;
   /** Abre o menu completo (Sidebar mobile) — item "Mais" */
   onOpenMenu: () => void;
+  isMenuOpen?: boolean;
   /** Itens principais (default: 4 atalhos essenciais) */
   items?: MobileNavItem[];
 }
@@ -30,9 +31,9 @@ const DEFAULT_ITEMS: MobileNavItem[] = [
  * Reusa o roteamento por `currentPage` (sem react-router). Inclui o item "Mais"
  * que abre o menu completo (Sidebar mobile). Acessível: `<nav>` + `aria-current`.
  */
-export function MobileBottomNav({ currentPage, onNavigate, onOpenMenu, items = DEFAULT_ITEMS }: Props) {
+export function MobileBottomNav({ currentPage, onNavigate, onOpenMenu, isMenuOpen = false, items = DEFAULT_ITEMS }: Props) {
   const cell =
-    'flex flex-col items-center justify-center gap-0.5 flex-1 min-w-0 py-2 ' +
+    'flex flex-col items-center justify-center gap-0.5 flex-1 min-w-0 min-h-11 py-2 ' +
     'text-[10px] font-bold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-quantum-accent/50 rounded-lg';
 
   return (
@@ -60,6 +61,8 @@ export function MobileBottomNav({ currentPage, onNavigate, onOpenMenu, items = D
         onClick={onOpenMenu}
         className={`${cell} text-quantum-fgMuted hover:text-quantum-fg`}
         aria-label="Abrir menu completo"
+        aria-controls="quantum-sidebar"
+        aria-expanded={isMenuOpen}
       >
         <Menu className="w-5 h-5 shrink-0" />
         <span>Mais</span>
