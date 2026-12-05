@@ -69,11 +69,13 @@ describe('exportAllUserDataSupabase', () => {
       .toEqual([[0, 999], [1000, 1999]]);
   });
 
-  it('tabela com erro vira lista vazia e registra log', async () => {
+  it('sinaliza tabela indisponível sem confundir com uma tabela vazia', async () => {
     tableError = { goals: { code: '42501' } };
     await exportAllUserDataSupabase('u1');
-    const [, collections] = mockDownload.mock.calls[0] as unknown as [string, Record<string, unknown[]>];
+    const [, collections, unavailable] = mockDownload.mock.calls[0] as unknown as [string, Record<string, unknown[]>, string[]];
     expect(collections['goals']).toEqual([]);
+    expect(collections['accounts']).toEqual([]);
+    expect(unavailable).toEqual(['goals']);
     expect(mockLog).toHaveBeenCalledWith('data_export', { code: '42501' });
   });
 });
