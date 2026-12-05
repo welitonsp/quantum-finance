@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useMemo } from 'react';
+import { useEffect, useRef, useState, useMemo, useCallback } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import toast from 'react-hot-toast';
 import {
@@ -68,11 +68,15 @@ interface BuildCommandsArgs {
   navigate: (page: string) => void;
   togglePrivacy: () => void;
   isPrivacyMode: boolean;
+  onNewTransaction: () => void;
 }
 
-function buildCommands({ navigate, togglePrivacy, isPrivacyMode }: BuildCommandsArgs): CommandItem[] {
+function buildCommands({ navigate, togglePrivacy, isPrivacyMode, onNewTransaction }: BuildCommandsArgs): CommandItem[] {
   return [
-    { id: 'new-transaction',       label: 'Nova Transação',            description: 'Adicionar receita ou despesa',              icon: Plus,         shortcut: 'Alt+N', group: 'Ações',    action: () => { toast.success('Abrindo formulário de transação…'); navigate('dashboard'); } },
+    ...(isPrivacyMode ? [] : [{
+      id: 'new-transaction', label: 'Nova Transação', description: 'Adicionar receita ou despesa',
+      icon: Plus, shortcut: 'Alt+N', group: 'Ações', action: onNewTransaction,
+    }]),
     { id: 'go-dashboard',         label: 'Início',                    description: 'Ir para o painel principal',                icon: TrendingUp,   shortcut: null,    group: 'Navegar',  action: () => { navigate('dashboard');          toast.success('Início'); } },
     { id: 'go-history',           label: 'Movimentações',             description: 'Histórico completo de transações',           icon: Clock,        shortcut: null,    group: 'Navegar',  action: () => { navigate('history');            toast.success('Movimentações'); } },
     { id: 'go-reports',           label: 'BI & Relatórios',           description: 'Gráficos e análises financeiras',            icon: BarChart2,    shortcut: null,    group: 'Navegar',  action: () => { navigate('reports');            toast.success('BI & Relatórios'); } },
@@ -108,10 +112,10 @@ function buildCommands({ navigate, togglePrivacy, isPrivacyMode }: BuildCommands
 interface Props {
   isOpen: boolean;
   onClose: () => void;
-  onNewTransaction?: () => void;
+  onNewTransaction: () => void;
 }
 
-export default function CommandPalette({ isOpen, onClose }: Props) {
+export default function CommandPalette({ isOpen, onClose, onNewTransaction }: Props) {
   const [query,    setQuery]    = useState('');
   const [focusIdx, setFocusIdx] = useState(0);
   const inputRef               = useRef<HTMLInputElement>(null);
@@ -120,13 +124,13 @@ export default function CommandPalette({ isOpen, onClose }: Props) {
   const { togglePrivacy, isPrivacyMode } = usePrivacy();
   const { setCurrentPage }               = useNavigation();
 
-  const navigate = (page: string) => { setCurrentPage(page); onClose(); };
+  const navigate = useCallback((page: string) => { setCurrentPage(page); onClose(); }, [setCurrentPage, onClose]);
 
   const allCommands = useMemo<CommandItem[]>(() => {
-    const base = buildCommands({ navigate, togglePrivacy, isPrivacyMode });
+    const base = buildCommands({ navigate, togglePrivacy, isPrivacyMode, onNewTransaction });
     return [...QUICK_ACTION_COMMANDS, ...base];
 
-  }, [isPrivacyMode]);
+  }, [navigate, togglePrivacy, isPrivacyMode, onNewTransaction]);
 
   const filtered = useMemo<CommandItem[]>(() => {
     if (!query.trim()) return allCommands;
