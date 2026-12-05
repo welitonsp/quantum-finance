@@ -37,6 +37,24 @@ jobs:
       - name: Subir Supabase descartável
         run: |
           "$SUPABASE_BIN" init
+          python3 - <<'PYTHON'
+          from pathlib import Path
+          import re
+          import tomllib
+
+          path = Path("supabase/config.toml")
+          config = path.read_text()
+          totp = "[auth.mfa.totp]\nenroll_enabled = true\nverify_enabled = true\n"
+          config, count = re.subn(
+              r"(?ms)^\[auth\.mfa\.totp\][^\n]*\n.*?(?=^\[|\Z)",
+              lambda _: totp + "\n",
+              config,
+          )
+          if not count:
+              config = config.rstrip() + "\n\n" + totp
+          assert tomllib.loads(config)["auth"]["mfa"]["totp"]["verify_enabled"]
+          path.write_text(config)
+          PYTHON
           # Não há nenhum projeto vinculado nem segredo externo no job.
           export SUPABASE_HOME="$RUNNER_TEMP/qf-supabase-home"
           echo "SUPABASE_HOME=$SUPABASE_HOME" >> "$GITHUB_ENV"
