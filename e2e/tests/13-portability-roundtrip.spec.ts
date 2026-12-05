@@ -1,17 +1,19 @@
 import { expect, test } from '@playwright/test';
 import { dismissOnboardingIfPresent } from '../helpers/onboarding';
-import { getAnonUsers } from '../helpers/emulator';
 
 test('portabilidade preserva o núcleo financeiro mas não o histórico interno, em emulador', async ({ page, request }) => {
   test.setTimeout(70_000);
+  const loggedIn = page.waitForResponse(response => response.ok()
+    && response.url().includes('127.0.0.1:9099') && response.url().includes('accounts:signUp'));
   await page.goto('/');
+  const { localId } = await (await loggedIn).json() as { localId: string };
+  expect(localId).toBeTruthy();
   await dismissOnboardingIfPresent(page);
-  const user = (await getAnonUsers()).find(u => u.project === 'demo-quantum-finance')!;
-  expect(user).toBeTruthy();
+  const sourceProject = process.env.VITE_FIREBASE_PROJECT_ID ?? 'demo-quantum-finance';
   const headers = { Authorization: 'Bearer owner' };
   const root = 'http://127.0.0.1:8080/v1/projects';
-  const source = `${root}/demo-quantum-finance/databases/(default)/documents/users/${user.uid}`;
-  const destination = `${root}/demo-quantum-finance-restore/databases/(default)/documents/users/fictitious-restore-${user.uid}`;
+  const source = `${root}/${sourceProject}/databases/(default)/documents/users/${localId}`;
+  const destination = `${root}/demo-quantum-finance-restore/databases/(default)/documents/users/fictitious-restore-${localId}`;
   const stringValue = (v: string) => ({ stringValue: v });
   const integerValue = (v: number) => ({ integerValue: String(v) });
   const fixture = [
@@ -50,7 +52,7 @@ test('portabilidade preserva o núcleo financeiro mas não o histórico interno,
     const [collection, id] = path.split('/');
     expect(result.unavailableCollections).not.toContain(collection);
     const row = result.collections[collection!]!.find(item => item.id === id);
-    expect(row).toBeDefined();
+    expect(row, `registro fictício ausente em ${path}`).toBeDefined();
     const fields = Object.fromEntries(Object.entries(schema).map(([key, field]) => {
       const value = row![key];
       if ('integerValue' in field) return [key, integerValue(value as number)];
