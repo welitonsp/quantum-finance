@@ -2,7 +2,7 @@ import type { CashPositionInput, DateISO } from './homeKpis';
 
 /** Policy belongs to the caller. Cash/investment type names alone do not prove availability. */
 export type AccountCashPolicy =
-  | { id: string; treatment: 'spendable'; encumberedCents: number }
+  | { id: string; treatment: 'spendable'; openingDate: DateISO; encumberedCents: number }
   | { id: string; treatment: 'excluded' | 'unknown' };
 
 export type CashPositionSource =
@@ -12,8 +12,14 @@ export type CashPositionSource =
 export type NormalizedPosition =
   | { state: 'ready'; position: CashPositionInput & { coverage: 'complete' } }
   | { state: 'stale'; reason: 'different-business-date' }
-  | { state: 'partial'; reason: 'account-scope-incomplete' | 'account-policy-unknown' | 'cash-rows-incomplete' }
+  | { state: 'partial'; reason: 'account-scope-incomplete' | 'account-policy-unknown' | 'cash-rows-incomplete' | 'opening-after-business-date' }
   | { state: 'unavailable'; reason: 'not-a-settled-position' | 'invalid-source-data' };
+
+function civilDate(date: unknown): date is DateISO {
+  if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
+  const ms = Date.parse(date + 'T00:00:00Z');
+  return Number.isFinite(ms) && new Date(ms).toISOString().slice(0, 10) === date;
+}
 
 function safeCents(raw: unknown): number | null {
   const cents = typeof raw === 'number' ? raw : typeof raw === 'string' && /^-?\d+$/.test(raw) ? Number(raw) : NaN;
@@ -33,6 +39,9 @@ export function normalizeSettledCash({
   accounts: readonly AccountCashPolicy[];
 }): NormalizedPosition {
   if (snapshot.source !== 'cash-position-rpc') return { state: 'unavailable', reason: 'not-a-settled-position' };
+  if (!civilDate(businessDate) || !civilDate(snapshot.observedDate)) {
+    return { state: 'unavailable', reason: 'invalid-source-data' };
+  }
   if (snapshot.observedDate !== businessDate) return { state: 'stale', reason: 'different-business-date' };
   if (!accountsComplete) return { state: 'partial', reason: 'account-scope-incomplete' };
   if (!Array.isArray(snapshot.rows)) return { state: 'unavailable', reason: 'invalid-source-data' };
@@ -67,6 +76,10 @@ export function normalizeSettledCash({
   for (const [id, policy] of policies) {
     if (policy.treatment === 'unknown') return { state: 'partial', reason: 'account-policy-unknown' };
     if (policy.treatment !== 'spendable') continue;
+    // The RPC can still return the opening amount if queried before its date.
+    // Refuse to present it as usable cash on that earlier date.
+    if (!civilDate(policy.openingDate)) return { state: 'unavailable', reason: 'invalid-source-data' };
+    if (policy.openingDate > businessDate) return { state: 'partial', reason: 'opening-after-business-date' };
     const cents = positions.get(id)!; // Full row coverage above.
     const held = safeCents(policy.encumberedCents);
     if (held === null || held < 0 || held > Math.max(0, cents)) return { state: 'unavailable', reason: 'invalid-source-data' };

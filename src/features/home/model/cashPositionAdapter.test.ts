@@ -4,7 +4,7 @@ import { calculateCash } from './homeKpis';
 
 const businessDate = '2026-12-05';
 const accounts: AccountCashPolicy[] = [
-  { id: 'corrente', treatment: 'spendable', encumberedCents: 72_000 },
+  { id: 'corrente', treatment: 'spendable', openingDate: '2026-12-01', encumberedCents: 72_000 },
   { id: 'reserva-separada', treatment: 'excluded' },
 ];
 const rows = [
@@ -43,12 +43,22 @@ describe('adaptação da posição de caixa Supabase a partir de resposta sinté
       .toEqual({ state: 'ready', position: { coverage: 'complete', clearedCents: 0, encumberedCents: 0 } });
   });
 
+  it('não conta como caixa disponível uma abertura posterior à data consultada', () => {
+    const policy = { id: 'corrente', treatment: 'spendable', encumberedCents: 72_000 } as const;
+    expect(normalizeSettledCash({ ...good, accounts: [{ ...policy, openingDate: '2026-12-06' }, accounts[1]!] }))
+      .toEqual({ state: 'partial', reason: 'opening-after-business-date' });
+    expect(normalizeSettledCash({ ...good, accounts: [{ ...policy, openingDate: businessDate }, accounts[1]!] }).state)
+      .toBe('ready');
+    expect(normalizeSettledCash({ ...good, accounts: [{ ...policy, openingDate: '2026-02-30' }, accounts[1]!] }))
+      .toEqual({ state: 'unavailable', reason: 'invalid-source-data' });
+  });
+
   it('rejeita centavos inválidos, duplicatas e bloqueios maiores que o saldo', () => {
     expect(normalizeSettledCash({ ...good, snapshot: { ...snapshot, rows: [...rows, rows[0]] } }))
       .toEqual({ state: 'unavailable', reason: 'invalid-source-data' });
     expect(normalizeSettledCash({ ...good, snapshot: { ...snapshot, rows: [{ ...rows[0], balance_cents: '0.29' }, ...rows.slice(1)] } }))
       .toEqual({ state: 'unavailable', reason: 'invalid-source-data' });
-    expect(normalizeSettledCash({ ...good, accounts: [{ id: 'corrente', treatment: 'spendable', encumberedCents: 500_001 }, accounts[1]!] }))
+    expect(normalizeSettledCash({ ...good, accounts: [{ id: 'corrente', treatment: 'spendable', openingDate: '2026-12-01', encumberedCents: 500_001 }, accounts[1]!] }))
       .toEqual({ state: 'unavailable', reason: 'invalid-source-data' });
   });
 });
