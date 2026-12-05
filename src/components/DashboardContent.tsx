@@ -92,6 +92,7 @@ interface Props {
   debtsRemainingCents?: Centavos;
   /** true quando o saldo é o de caixa de hoje (cash_position); a fatura aberta ainda vai sair dele. */
   saldoIsCash?: boolean;
+  monthlyTotalsStatus?: 'partial' | 'unavailable' | undefined;
 }
 
 const containerVariants = {
@@ -128,6 +129,7 @@ export default function DashboardContent({
   totalFaturaCents,
   debtsRemainingCents,
   saldoIsCash = false,
+  monthlyTotalsStatus,
 }: Props) {
   const { currentMonth, currentYear, setCurrentPage } = useNavigation();
   // ── Hero metrics from existing moduleBalances prop ────────────────────────
@@ -332,6 +334,7 @@ export default function DashboardContent({
         saldo={saldo}
         receitas={receitas}
         despesas={despesas}
+        monthlyTotalsStatus={monthlyTotalsStatus}
         investido={investidoMes}
         incomeDelta={incomeDelta}
         score={hasFinancialData ? canonicalScore : null}

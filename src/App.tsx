@@ -13,6 +13,7 @@ import { usePrivacy } from './contexts/PrivacyContext';
 import { NavigationProvider, useNavigation } from './contexts/NavigationContext';
 import { useTransactions } from './hooks/useTransactions';
 import { useFinancialData } from './hooks/useFinancialData';
+import { DATA_BACKEND } from './shared/config/backend';
 import { useDashboardTotals } from './hooks/supabase/useDashboardTotalsSupabase';
 import { useAccounts } from './hooks/useAccounts';
 import { useRecurring } from './hooks/useRecurring';
@@ -415,6 +416,11 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                     totalFaturaCents={totalFaturaCents}
                     debtsRemainingCents={debtsRemainingCents}
                     saldoIsCash={unassignedCashCents !== undefined}
+                    monthlyTotalsStatus={
+                      DATA_BACKEND === 'supabase' && (activeModule !== 'geral' || !serverTotals)
+                        ? (transactions.length > 0 && !transactionsError ? 'partial' : 'unavailable')
+                        : undefined
+                    }
                   />
                 )}
                 {privateWorkspaceTitle ? (
