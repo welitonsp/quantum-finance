@@ -96,3 +96,27 @@ assert.equal(rows.find((row) => row.account_id === to)?.balance_cents, 250);
 const otherRows = requireData('Consultar saldo da segunda conta', await outsider.app.rpc('cash_position', { p_today: '2026-02-11' }));
 assert.deepEqual(otherRows.filter((row) => row.account_id !== null), []);
 console.log('Auth TOTP, autorização de transferência e isolamento de saldo aprovados.');
+
+async function assertEdgeRejection(app, reason) {
+  const { session } = requireData('Ler sessão para a Edge Function', await app.auth.getSession());
+  assert.ok(session?.access_token, 'Sessão de teste ausente');
+  const response = await fetch(API_URL + '/functions/v1/quantum-ai', {
+    method: 'POST',
+    headers: {
+      apikey: ANON_KEY,
+      Authorization: 'Bearer ' + session.access_token,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ op: 'chat', prompt: 'Teste sintético do gate de autorização.' }),
+    signal: AbortSignal.timeout(120_000),
+  });
+  assert.equal(response.status, 403, 'A Edge Function deve recusar antes de consultar o provedor de IA');
+  const data = await response.json();
+  assert.equal(data.error?.code, 'permission-denied');
+  assert.equal(data.error?.reason, reason);
+  assert.deepEqual(Object.keys(data.error).sort(), ['code', 'message', 'reason']);
+}
+
+await assertEdgeRejection(aal1, 'mfa_required');
+await assertEdgeRejection(owner.app, 'ai_consent_required');
+console.log('Edge Function diferencia recusa de MFA e ausência de consentimento por HTTP.');
