@@ -9,8 +9,10 @@ const state = vi.hoisted(() => ({
   privacy: false,
   data: vi.fn(),
   navigate: vi.fn(),
+  month: 0,
+  year: 0,
 }));
-vi.mock('../../contexts/NavigationContext', () => ({ useNavigation: () => ({ setCurrentPage: state.navigate }) }));
+vi.mock('../../contexts/NavigationContext', () => ({ useNavigation: () => ({ setCurrentPage: state.navigate, currentMonth: state.month, currentYear: state.year }) }));
 vi.mock('../../contexts/PrivacyContext', () => ({ usePrivacy: () => ({ isPrivacyMode: state.privacy }) }));
 
 function expense(id: string, cents: number, monthOffset: number): Transaction {
@@ -29,6 +31,9 @@ function view(aiGranted = false, aiLoading = false) {
 
 describe('Quantum Intelligence', () => {
   beforeEach(() => {
+    const now = new Date();
+    state.month = now.getMonth() + 1;
+    state.year = now.getFullYear();
     state.privacy = false;
     state.navigate.mockReset();
     state.data.mockReset().mockReturnValue({ transactions: sample(), loading: false, error: null, hasMore: false, filtered: false });
@@ -46,6 +51,15 @@ describe('Quantum Intelligence', () => {
     await user.click(source);
     expect(source).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByText('Lançamentos carregados até hoje e até o mesmo dia do mês anterior')).toBeVisible();
+  });
+
+  it('usa o período da navegação em vez de fixar o mês atual', () => {
+    const previous = new Date(state.year, state.month - 2, 1);
+    state.month = previous.getMonth() + 1;
+    state.year = previous.getFullYear();
+    render(view());
+    expect(screen.queryByText(/432,10/)).not.toBeInTheDocument();
+    expect(screen.getByText('Concentração de despesas')).toBeVisible();
   });
 
   it('remove valores, categorias e fontes do DOM no modo privacidade sem montar a análise', () => {

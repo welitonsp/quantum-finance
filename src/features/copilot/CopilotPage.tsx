@@ -17,7 +17,7 @@ const agents = [
 const monthFormatter = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' });
 const focusRing = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-quantum-accent';
 
-function makeInsights({ trend, anomalies, suggestions }: InsightsResult): Insight[] {
+function makeInsights({ trend, anomalies, suggestions }: InsightsResult, isCurrentPeriod: boolean): Insight[] {
   const items: Insight[] = [];
   if (trend) {
     const spending = trend.type === 'spending_up' || trend.type === 'spending_down';
@@ -27,9 +27,11 @@ function makeInsights({ trend, anomalies, suggestions }: InsightsResult): Insigh
       id: 'trend',
       type: reviewPlanning ? 'acao' : 'insight',
       confidence: Math.abs(trend.ratio) > 0.3 ? 'alta' : 'media',
-      dataSources: ['Lançamentos carregados até hoje e até o mesmo dia do mês anterior'],
+      dataSources: [isCurrentPeriod
+        ? 'Lançamentos carregados até hoje e até o mesmo dia do mês anterior'
+        : 'Lançamentos carregados do mês selecionado e do mês anterior'],
       title: spending ? 'Variação nos gastos' : 'Variação nas receitas',
-      description: `Neste mês: ${formatBRL(trend.currentCents)}. No mesmo intervalo do mês anterior: ${formatBRL(trend.previousCents)}. Variação de ${formatPercent(Math.abs(trend.ratio) * 100, 0)} ${direction} do período anterior.`,
+      description: `No período selecionado: ${formatBRL(trend.currentCents)}. ${isCurrentPeriod ? "No mesmo intervalo do mês anterior" : "No mês anterior"}: ${formatBRL(trend.previousCents)}. Variação de ${formatPercent(Math.abs(trend.ratio) * 100, 0)} ${direction} do período anterior.`,
       reviewPlanning,
     });
   }
@@ -67,17 +69,19 @@ interface LocalData {
 }
 
 function LocalInsights({ transactions, loading, error, hasMore, filtered }: LocalData) {
-  const { setCurrentPage } = useNavigation();
+  const { setCurrentPage, currentMonth, currentYear } = useNavigation();
   const now = new Date();
-  const result = useInsightsEngine(transactions, now.getFullYear(), now.getMonth() + 1);
+  const period = new Date(currentYear, currentMonth - 1, 1);
+  const isCurrentPeriod = currentYear === now.getFullYear() && currentMonth === now.getMonth() + 1;
+  const result = useInsightsEngine(transactions, currentYear, currentMonth);
   if (loading) return <LoadingPage label="Carregando análises locais..." />;
   if (error) return <p role="status" className="text-sm text-quantum-fgMuted">Não foi possível carregar os lançamentos para a análise local.</p>;
 
-  const insights = makeInsights(result);
+  const insights = makeInsights(result, isCurrentPeriod);
   return (
     <>
       <p className="text-sm text-quantum-fgMuted">
-        Período: {monthFormatter.format(now)}. A análise considera os lançamentos já carregados.
+        Período: {monthFormatter.format(period)}. A análise considera os lançamentos já carregados.
       </p>
       {filtered && (
         <p className="text-sm text-quantum-fgMuted">A busca ou o filtro de Movimentações limita os lançamentos analisados.</p>

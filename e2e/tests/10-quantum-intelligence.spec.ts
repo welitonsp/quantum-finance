@@ -67,6 +67,12 @@ for (const { width, theme } of [{ width: 320, theme: 'dark' }, { width: 1440, th
       contentType: 'image/png',
     });
 
+    const header = page.getByRole('banner');
+    await header.getByRole('button', { name: 'Mês anterior' }).click();
+    await expect(local.getByText('Nenhum destaque neste período')).toBeVisible();
+    await header.getByRole('button', { name: 'Próximo mês' }).click();
+    await expect(local.getByText(/Categoria fictícia P6/)).toBeVisible();
+
     const before = await countAgentTransactions();
     expect(before).toBeGreaterThan(0);
     await page.getByRole('banner').getByRole('button', { name: 'Ativar modo privacidade', exact: true }).click();
