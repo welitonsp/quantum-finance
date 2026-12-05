@@ -37,6 +37,8 @@ export interface TotpEnrollmentStart {
 export type AuthStage =
   | { kind: 'signed_out' }
   | { kind: 'needs_mfa'; user: User }
+  /** Conta sem fator TOTP verificado: precisa cadastrar o autenticador antes de ver dados. */
+  | { kind: 'needs_enrollment'; user: User }
   | { kind: 'signed_in'; user: User };
 
 /** Erro com código estável; a mensagem nunca carrega dado do usuário. */
@@ -147,6 +149,9 @@ export async function resolveAuthStage(
   if (data.nextLevel === 'aal2' && data.currentLevel !== 'aal2') {
     return { kind: 'needs_mfa', user: session.user };
   }
+  // Verificação em duas etapas obrigatória (decisão do dono, 04/12/2026):
+  // sem fator verificado a sessão fica em aal1 e o app pede o cadastro.
+  if (data.currentLevel !== 'aal2') return { kind: 'needs_enrollment', user: session.user };
   return { kind: 'signed_in', user: session.user };
 }
 
@@ -194,7 +199,10 @@ export async function startTotpEnrollment(client: SupabaseClient = getSupabase()
   if (error || !data) fail('enroll_failed');
   return {
     factorId: data.id,
-    qrCodeSvg: data.totp.qr_code,
+    // O supabase-js já devolve o QR como "data:image/svg+xml;utf-8,<svg…>".
+    // A tela monta o data URI de novo (com encode), então aqui fica só o SVG;
+    // sem isso o QR code aparecia quebrado.
+    qrCodeSvg: data.totp.qr_code.replace(/^data:image\/svg\+xml;[^,]*,/, ''),
     secretKey: data.totp.secret,
     otpauthUrl: data.totp.uri,
   };

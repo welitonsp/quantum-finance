@@ -60,6 +60,14 @@ describe('useSupabaseAuth', () => {
     expect(result.current.appUser).toBeNull();
   });
 
+  it('needs_enrollment: sem fator cadastrado, NÃO entrega usuário ao app', () => {
+    const c = controllableSubscribe();
+    const { result } = renderHook(() => useSupabaseAuth(c.subscribe));
+    c.emit({ kind: 'needs_enrollment', user });
+    expect(result.current.stage).toBe('needs_enrollment');
+    expect(result.current.appUser).toBeNull();
+  });
+
   it('signed_in: entrega AppUser e mantém a mesma referência entre renders', () => {
     const c = controllableSubscribe();
     const { result, rerender } = renderHook(() => useSupabaseAuth(c.subscribe));
