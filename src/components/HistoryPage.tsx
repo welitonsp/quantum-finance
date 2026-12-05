@@ -1,9 +1,10 @@
+import ImportButton from '../features/transactions/ImportButton';
 import { useId, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import { ListChecks, TrendingUp, TrendingDown, Scale, CalendarRange, PiggyBank, type LucideIcon } from 'lucide-react';
 import { FinanceWorkspaceHeader } from '../features/transactions/components/FinanceWorkspaceHeader';
 import TransactionsManager from '../features/transactions/TransactionsManager';
-import type { Transaction } from '../shared/types/transaction';
+import type { ImportResult, Transaction } from '../shared/types/transaction';
 import type { BulkUpdate } from '../hooks/useTransactions';
 import { calculateTransactionTotalsCents } from '../features/transactions/transactionGroupUtils';
 import { fromCentavos } from '../shared/types/money';
@@ -57,7 +58,8 @@ interface Props {
   onEdit: (tx: Transaction) => void;
   onDeleteRequest: (tx: Transaction | null) => void;
   onBatchDelete: (ids: string[]) => Promise<void>;
-  onBatchImport?: (txs: Partial<Transaction>[]) => Promise<unknown> | void;
+  onBatchImport?: (txs: Partial<Transaction>[]) => Promise<ImportResult | undefined>;
+  importRules?: import('../hooks/useCategoryRules').UserCategoryRule[];
   onBulkUpdate?: (ids: string[], updates: BulkUpdate) => Promise<void>;
   isBulkUpdating?: boolean;
   undoLastBulkUpdate?: () => Promise<void>;
@@ -87,6 +89,8 @@ export default function HistoryPage({
   onEdit,
   onDeleteRequest,
   onBatchDelete,
+  onBatchImport,
+  importRules,
   onBulkUpdate,
   isBulkUpdating = false,
   undoLastBulkUpdate,
@@ -161,6 +165,23 @@ export default function HistoryPage({
         icon={ListChecks}
         description="Revise seus lançamentos, filtre o histórico e exporte os resultados."
       />
+
+      {onBatchImport && uid && (
+        <section aria-label="Conferência mensal" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-quantum-border bg-quantum-card p-4">
+          <div className="min-w-0 max-w-prose">
+            <h2 className="text-sm font-bold text-quantum-fg">Conferência mensal</h2>
+            <p className="mt-1 text-xs leading-relaxed text-quantum-fgMuted">
+              Importe o extrato e revise os lançamentos. Depois, na aba Contas, compare com o saldo do banco usando “Fechar o mês”, se disponível na conta.
+            </p>
+          </div>
+          <ImportButton
+            uid={uid}
+            existingTransactions={allTransactions ?? monthTransactions}
+            userRules={importRules}
+            onImportTransactions={onBatchImport}
+          />
+        </section>
+      )}
 
       {!loading && stats.count > 0 && (
         <section aria-label="Resumo do período" className="min-w-0 space-y-2">
