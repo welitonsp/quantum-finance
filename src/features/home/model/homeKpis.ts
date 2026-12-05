@@ -107,7 +107,7 @@ export function calculateCash(
   const burn = forecast.unmodeledFutureCentsPerDay;
   if (burn !== null) unsigned(burn);
   let running = available;
-  let firstNegativeDate: DateISO | null = available < 0 ? asOf : null;
+  let firstNegativeDate: DateISO | null = null; // only closing balances, after all movements of the day
   for (let day = start; day <= end; day++) {
     running = integer(running + (daily.get(day) ?? 0) - (day === start ? 0 : burn ?? 0));
     if (running < 0 && firstNegativeDate === null) firstNegativeDate = isoFromDay(day);
