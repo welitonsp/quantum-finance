@@ -16,14 +16,14 @@
 | Etapa | Estado | Próxima ação e critério |
 |---|---|---|
 | **P14.3 · Compreensão** [protocolo](product/P14.3-TESTE-CINCO-SEGUNDOS.md) | Protocolo escrito; teste humano ainda não realizado. | Com leitura de cinco segundos, atingir 80% de acerto nas três perguntas, separadamente no celular e no desktop. Registrar amostra e contagens. |
-| **P14.4 · Integração de dados** [#685](https://github.com/welitonsp/quantum-finance/pull/685) | Adaptador #685 em rascunho; [conferência manual](product/P14.4-CONFERENCIA-MANUAL.md) validada isoladamente; [integração à tela Contas](product/P14.4-CONFERENCIA-EM-CONTAS.md) disponível somente em homologação local, sem ativação da Home. | Homologar o fluxo com Supabase isolado, confirmar eventos de alteração e reconciliar faturas e períodos. Em falhas de leitura, o sistema atual pode usar saldo de abertura, o que não prova caixa de hoje. Não conectar a nova Home até validar as fontes. |
+| **P14.4 · Integração de dados** [#685](https://github.com/welitonsp/quantum-finance/pull/685) | Adaptador defensivo integrado em `96720f6`, com 16 testes, mas desconectado; [conferência manual](product/P14.4-CONFERENCIA-MANUAL.md) validada isoladamente. | Comprovar saldo liquidado, bloqueios e cobertura por conta; reconciliar faturas e períodos. Não conectar a nova Home enquanto a fonte puder cair em saldo de abertura ou posição não liquidada. |
 | **P14.5 · Homologação e publicação** | Não iniciada; sem nova Home no domínio oficial. | [Especificação e condições de saída](product/P14-HOME-HOJE.md#checklist-de-execução-e-saída): fechar dados, compreensão, privacidade, acessibilidade, desempenho e regressões; comparar o SHA publicado com o esperado. |
 
 **Bases integradas:** [contrato e fórmulas](product/P14.1-CONTRATO-DADOS-HOME.md) e [protótipo sintético](product/prototypes/p14-hoje.html). Integração na `main` não significa ativação da Home.
 
 **Como manter o registro:** antes de trabalhar, conferir o estado atual do PR e do domínio, não só a data deste texto. Em cada handoff, registrar o que mudou, o que falta, PR e SHA, teste com resultado/link e a próxima ação. Separar **em revisão**, **mesclado** e **publicado**: só encerrar após comprovar o deploy exato. Ao concluir, mover o marco para o [histórico](HISTORICO-FASES.md) e manter aqui o próximo passo. Não duplicar o backlog em outros arquivos.
 
-**Ambiente e limites:** produção usa Supabase + Vercel; E2E com Firebase Emulator não equivale a prova no Supabase de produção. Somente dados fictícios nos testes, sem novas despesas, sem migrations em produção. Os PRs de MFA [#669](https://github.com/welitonsp/quantum-finance/pull/669) e [#671](https://github.com/welitonsp/quantum-finance/pull/671) não fazem parte deste ciclo.
+**Ambiente e limites:** o frontend publicado continua selecionando Firebase por configuração; o código de autenticação Supabase está presente, mas não ativo. E2E com Firebase Emulator não equivale a prova no Supabase hospedado. Somente dados fictícios nos testes, sem novas despesas e sem migrations em produção. Os PRs [#669](https://github.com/welitonsp/quantum-finance/pull/669) e [#671](https://github.com/welitonsp/quantum-finance/pull/671) foram integrados, porém a ativação Supabase MFA e a aplicação hospedada da migration continuam pendentes controladas.
 
 
 ## 1. Executável por agente (código, ordem sugerida)

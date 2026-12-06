@@ -1,6 +1,6 @@
 # Continuidade da auditoria Quantum Finance
 
-Verificação em 5 de dezembro de 2026. Baseline e ponta verificada da `main` em `f5cd770c6dc1bdde5af29c040eae94d21d27d660`.
+Atualizado em 6 de dezembro de 2026. O baseline da auditoria permanece em `f5cd770c6dc1bdde5af29c040eae94d21d27d660`; a ponta homologada e publicada da `main` é `96720f6f2a642e83111c220018da9dcc32210992`.
 
 ## Evidência recuperada e cobertura
 
@@ -12,12 +12,12 @@ A [matriz de cobertura](quantum-audit-coverage.csv) contém os 755 caminhos com 
 
 | Item | Estado | Evidência pendente |
 |---|---|---|
-| [#669](https://github.com/welitonsp/quantum-finance/pull/669) MFA obrigatório na interface | Aberto. CI e Security aprovados na ponta `37aab1e`. | Fluxo completo com Auth local e política do banco para contas sem fator. |
-| [#671](https://github.com/welitonsp/quantum-finance/pull/671) proteção de RPCs | Rascunho. CI, Security e Supabase SQL aprovados em `ad8757e`. | SQL usa autenticação simulada. Validar TOTP, sessões AAL1/AAL2, isolamento e contrato de erro via HTTP em stack isolada. Revalidar após atualização da base. |
-| [#685](https://github.com/welitonsp/quantum-finance/pull/685) adaptador de caixa | Rascunho empilhado no #683. Consulta de workflows por SHA não retornou execuções. | Validar a base, contrato e cobertura das fontes antes de integrar. |
-| [#689](https://github.com/welitonsp/quantum-finance/pull/689) conferência manual | Aberto. CI, Security e Supabase local aprovados em `27af1dd`. | Revisar o escopo local e confirmar o comportamento com atualização de dados em stack isolada. |
-| [#690](https://github.com/welitonsp/quantum-finance/pull/690) totais incompletos | Rascunho. Security aprovado em `95ac96a`. Suíte local com 2.771 testes aprovados e 227 ignorados. Typecheck, lint e build aprovados. | Verificar o [CI](https://github.com/welitonsp/quantum-finance/actions/runs/47579069415) e sinalizar a qualidade do fallback. |
-| [Vercel](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/4VBeqnwCa4GuTmE9KC4fjfD2sG4Z) | Deployment de produção mais recente READY no baseline. | A consulta verificou metadados do deployment. |
+| [#669](https://github.com/welitonsp/quantum-finance/pull/669) MFA obrigatório na interface Supabase | Integrado em `7d0ffd3`. Auth local e navegador real validaram inscrição obrigatória, aviso de erro e novo login TOTP; CI, Security, E2E e Vercel passaram. | A produção ainda usa o provedor Firebase por configuração. Não ligar `VITE_AUTH_PROVIDER=supabase` antes de concluir a paridade da camada de dados. |
+| [#671](https://github.com/welitonsp/quantum-finance/pull/671) proteção de RPCs | Integrado em `3f6ae20`. Auth real validou TOTP, recusa AAL1, transferência AAL2, isolamento e erros HTTP de MFA/consentimento. | A migration está no Git, mas não foi aplicada ao Supabase hospedado. Exige janela controlada, backup e plano de reversão. |
+| [#685](https://github.com/welitonsp/quantum-finance/pull/685) adaptador de caixa | Integrado em `96720f6` após reconstrução limpa sobre a `main`; 16 testes, TypeScript, lint, CI, Security, revisão e Vercel aprovados. | Continua propositalmente desconectado. Falta comprovar saldo liquidado, bloqueios e cobertura por conta antes de alimentar a Home. |
+| [#689](https://github.com/welitonsp/quantum-finance/pull/689) conferência manual | Integrado em `fdd8f83`; CI, Security, Supabase local e deployment aprovados. | A conferência é manual e não substitui conciliação bancária canônica. |
+| [#690](https://github.com/welitonsp/quantum-finance/pull/690) totais incompletos | Integrado em `995130d`; valores parciais ou indisponíveis não são apresentados como totais completos. | Ampliar a cobertura das fontes; não transformar ausência de dado em zero. |
+| [Vercel](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/J8bvfQwMSPiN7pKeM8FYMTUfCrv9) | Produção `READY` no commit `96720f6`. | O deployment confirma o artefato publicado, não a ativação do fluxo Supabase MFA. |
 | Supabase | Projeto quantum-finance ACTIVE_HEALTHY, PostgreSQL 17, região São Paulo. 31 registros de migration. | Comparar objetos e permissões por definição. O teste SQL do #671 roda em PostgreSQL 16. |
 
 A [comparação de migrations](quantum-audit-migrations.csv) registra 31 correspondências por nome com versões diferentes e oito nomes presentes apenas no Git. Entre os oito estão `transferencia_datada` e `excluir_lancamentos_periodo`. Verificar as definições efetivas das funções, gatilhos e permissões antes de concluir equivalência ou ausência em produção. A comparação foi somente leitura.
@@ -40,7 +40,7 @@ A [comparação de migrations](quantum-audit-migrations.csv) registra 31 corresp
 | C12 Paginação e Realtime | P1 | Cursor estável, cancelamento e concorrência verificados. |
 | C13 Legado Firebase | P2 | Demonstrar paridade antes de desativar serviços. |
 
-Próxima validação de segurança é executar o fluxo Auth/RPC do #671 em stack Supabase isolada, com usuários sintéticos. O C04 pode avançar em paralelo no #690. Em C03/C07, a função `create_transfer` no baseline recupera uma transferência anterior pela chave e pelo tipo. A equivalência do conteúdo precisa ser testada antes de alterar o contrato de repetição.
+O fluxo Auth/RPC isolado foi concluído. A próxima atividade crítica é fechar a estratégia de autenticação da produção: tornar o MFA obrigatório no provedor Firebase atual ou concluir a paridade de dados Supabase e fazer uma troca controlada. Em paralelo, a migration de proteção das RPCs precisa de ensaio de upgrade/reversão antes de qualquer aplicação hospedada. Em C03/C07, a equivalência do conteúdo em repetição concorrente ainda precisa ser comprovada.
 
 Mudanças passam por branch isolada e testes sintéticos. Merge exige autorização aplicável. Nenhuma migration em produção, contratação de serviços ou uso de dados financeiros reais.
 
@@ -48,6 +48,8 @@ Mudanças passam por branch isolada e testes sintéticos. Merge exige autorizaç
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).
 - [#690](https://github.com/welitonsp/quantum-finance/pull/690) integrado em `995130d`. O painel sinaliza entradas e saídas mensais parciais e oculta valores indisponíveis. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/AL7YzDnj7PMxnxzCWQRuqgBjukcT).
-- [#692](https://github.com/welitonsp/quantum-finance/pull/692) e [#693](https://github.com/welitonsp/quantum-finance/pull/693) integrados somente à branch do #671. O CI validou Auth real, TOTP, recusa AAL1, transferência AAL2, isolamento do saldo e as recusas HTTP por MFA e consentimento da Edge Function. O #671 segue em rascunho até validar o restante da matriz de RPCs e a base atual.
+- [#692](https://github.com/welitonsp/quantum-finance/pull/692), [#693](https://github.com/welitonsp/quantum-finance/pull/693) e [#694](https://github.com/welitonsp/quantum-finance/pull/694) foram incorporados ao #671; o conjunto foi homologado e integrado à `main` em `3f6ae20`.
+- [#669](https://github.com/welitonsp/quantum-finance/pull/669) foi integrado em `7d0ffd3` e publicado. A configuração Vercel consultada contém variáveis Firebase e não contém o seletor/configuração pública Supabase; por isso o fluxo novo não está ativo no domínio oficial.
+- [#685](https://github.com/welitonsp/quantum-finance/pull/685) foi reconstruído sem o empilhamento antigo, reduzido a três arquivos e integrado em `96720f6`. O adaptador não foi conectado à Home.
 - Em leitura dos catálogos do Supabase, foram observadas as assinaturas de `cash_position`, `create_transfer`, `execute_agent_action`, `delete_my_account` e `delete_my_transactions`. O gatilho e a função específicos de transferência do baseline não apareceram sob os nomes esperados. As constraints de tamanho para os nomes de conta/cartão e a pergunta de IA correspondem ao Git. O índice redundante não apareceu e não foram observados grants de mutação na linha do tempo para o papel autenticado. A equivalência semântica dos demais objetos segue em análise.
 - Os trechos recuperados do histórico confirmam que 387 era uma contagem preliminar. O ledger individual dos achados segue pendente.
