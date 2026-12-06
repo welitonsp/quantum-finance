@@ -5,6 +5,11 @@ on:
     paths:
       - .github/workflows/supabase-mfa-local.yml
       - e2e/local-supabase/mfa.mjs
+      - e2e/local-supabase/mfa-ui.mjs
+      - src/components/LoginScreen.tsx
+      - src/features/settings/MfaPanelSupabase.tsx
+      - src/shared/api/supabase/auth.ts
+      - src/shared/auth/**
       - supabase/migrations/**
       - supabase/functions/quantum-ai/**
 
@@ -27,6 +32,8 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
+      - name: Instalar Chromium para o fluxo MFA no navegador
+        run: npx playwright install --with-deps chromium
       - name: Instalar Supabase CLI
         run: |
           cli="$RUNNER_TEMP/qf-supabase-cli"
@@ -57,6 +64,26 @@ jobs:
         env:
           QF_SUPABASE_STATUS_FILE: ${{ runner.temp }}/qf-local-supabase.json
         run: node e2e/local-supabase/mfa.mjs
+      - name: Validar inscrição e novo login MFA no navegador
+        env:
+          QF_SUPABASE_STATUS_FILE: ${{ runner.temp }}/qf-local-supabase.json
+          QF_APP_URL: http://127.0.0.1:4174
+        run: |
+          export VITE_SUPABASE_URL="$(node -e "const s=require(process.env.QF_SUPABASE_STATUS_FILE);process.stdout.write(s.env.API_URL)")"
+          export VITE_SUPABASE_ANON_KEY="$(node -e "const s=require(process.env.QF_SUPABASE_STATUS_FILE);process.stdout.write(s.env.ANON_KEY)")"
+          export VITE_AUTH_PROVIDER=supabase
+          npm run dev -- --host 127.0.0.1 --port 4174 > "$RUNNER_TEMP/qf-vite.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/qf-vite.pid"
+          for attempt in $(seq 1 30); do
+            curl --fail --silent "$QF_APP_URL" > /dev/null && break
+            if [ "$attempt" = 30 ]; then tail -80 "$RUNNER_TEMP/qf-vite.log"; exit 1; fi
+            sleep 1
+          done
+          node e2e/local-supabase/mfa-ui.mjs
+      - name: Parar frontend de teste
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/qf-vite.pid" ]; then kill "$(cat "$RUNNER_TEMP/qf-vite.pid")" 2>/dev/null || true; fi
       - name: Parar instância de teste
         if: always() && env.SUPABASE_BIN != ''
         run: '"$SUPABASE_BIN" stop > /dev/null 2>&1 || true'
