@@ -8,6 +8,7 @@ interface Stats {
   count: number;
   totalInCents: number;
   totalOutCents: number;
+  investedCents?: number;
   netCents: number;
 }
 
@@ -87,6 +88,14 @@ export function TransactionSummaryBar({
       <span className="text-quantum-fgMuted shrink-0">
         Saídas: <span className="font-bold text-quantum-red">{formatCurrency(stats.totalOutCents, { cents: true })}</span>
       </span>
+      {(stats.investedCents ?? 0) !== 0 && (
+        <>
+          <div className="w-px h-3 bg-quantum-border shrink-0" />
+          <span className="text-quantum-fgMuted shrink-0" title="Aplicações menos resgates: não contam como entrada nem saída">
+            Investido: <span className="font-bold text-quantum-fg">{formatCurrency(stats.investedCents ?? 0, { cents: true })}</span>
+          </span>
+        </>
+      )}
       <div className="w-px h-3 bg-quantum-border shrink-0" />
       <span className="text-quantum-fgMuted shrink-0">
         Saldo: <span className={`font-black ${stats.netCents >= 0 ? 'text-quantum-accent' : 'text-quantum-red'}`}>

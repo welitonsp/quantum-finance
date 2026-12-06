@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { Target, BookMarked } from 'lucide-react';
 import { useTransactions } from '../../hooks/useTransactions';
 import { useFinancialMetrics } from '../../hooks/useFinancialMetrics';
+import { useAccounts } from '../../hooks/useAccounts';
 import BudgetWidget from '../../components/BudgetWidget';
 import GoalsPanel from '../../components/GoalsPanel';
 import { LoadingPage } from '../../shared/components/ui';
@@ -15,10 +16,18 @@ interface Props {
 export default function PlanningPage({ uid }: Props) {
   const { transactions, loading } = useTransactions(uid);
 
-  const { metrics } = useFinancialMetrics(uid, transactions);
+  const { accounts } = useAccounts(uid);
+  const hoje = new Date();
+  // Mês corrente + contas: sem isso as métricas somavam o histórico inteiro
+  // como "despesa mensal" e as receitas como "dinheiro guardado".
+  const { metrics } = useFinancialMetrics(uid, transactions, accounts, hoje.getMonth() + 1, hoje.getFullYear());
 
+  // Reserva de emergência: custo de vida ESSENCIAL médio dos últimos meses
+  // fechados (mesma base do Score), não o gasto do mês até hoje.
   const monthlyExpensesCents = useMemo(
-    () => (metrics && metrics.despesa > 0 ? toCentavos(metrics.despesa) as Centavos : undefined),
+    () => (metrics?.custoEssencialMensal && metrics.custoEssencialMensal > 0
+      ? toCentavos(metrics.custoEssencialMensal) as Centavos
+      : undefined),
     [metrics],
   );
 

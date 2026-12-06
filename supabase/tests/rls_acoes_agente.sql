@@ -7,10 +7,16 @@ begin;
 insert into auth.users (id) values
   ('00000000-0000-0000-0000-0000000000b1'),
   ('00000000-0000-0000-0000-0000000000b2');
+insert into auth.mfa_factors (user_id, status)
+select id, 'verified' from auth.users
+where id in (
+  '00000000-0000-0000-0000-0000000000b1',
+  '00000000-0000-0000-0000-0000000000b2'
+);
 
 create function pg_temp.login(uid text) returns void language sql as $$
   select set_config('request.jwt.claim.sub', uid, true),
-         set_config('request.jwt.claims', json_build_object('sub', uid)::text, true);
+         set_config('request.jwt.claims', json_build_object('sub', uid, 'aal', 'aal2')::text, true);
 $$;
 grant execute on function pg_temp.login(text) to authenticated;
 
@@ -112,13 +118,19 @@ begin
     raise exception 'FALHA: receita não gravada como entrada';
   end if;
 
-  -- transferência move os dois saldos; conta alheia é recusada
+  -- transferência vira lançamento datado (o saldo de abertura não muda; o
+  -- cash_position soma pela data); conta alheia é recusada
   r := public.execute_agent_action(pg_temp.req('register_transfer', jsonb_build_object(
     'fromAccountId', (select v from ids where k = 'c1'), 'toAccountId', (select v from ids where k = 'c2'),
     'amountCents', 2500, 'date', '2026-11-21')));
-  if (select balance_cents from public.accounts where id = (select v from ids where k = 'c1')) <> 7500
-     or (select balance_cents from public.accounts where id = (select v from ids where k = 'c2')) <> 2500 then
-    raise exception 'FALHA: transferência não moveu os saldos';
+  if (select balance_cents from public.accounts where id = (select v from ids where k = 'c1')) <> 10000
+     or (select balance_cents from public.accounts where id = (select v from ids where k = 'c2')) <> 0 then
+    raise exception 'FALHA: transferência mexeu no saldo de abertura';
+  end if;
+  if not exists (select 1 from public.transactions where id = (r ->> 'id')::uuid and type = 'transferencia'
+                  and from_account_id = (select v from ids where k = 'c1')
+                  and to_account_id = (select v from ids where k = 'c2') and date = '2026-11-21') then
+    raise exception 'FALHA: transferência do assistente não gravada';
   end if;
   if exists (select 1 from public.account_history where origin <> 'ai' and action = 'UPDATE') then
     raise exception 'FALHA: histórico da conta sem origem ai';

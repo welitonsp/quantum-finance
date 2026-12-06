@@ -1,12 +1,24 @@
-import { useMemo } from 'react';
+import ImportButton from '../features/transactions/ImportButton';
+import { useId, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
-import { ListChecks, TrendingUp, TrendingDown, Scale, type LucideIcon } from 'lucide-react';
+import { ListChecks, TrendingUp, TrendingDown, Scale, CalendarRange, PiggyBank, type LucideIcon } from 'lucide-react';
+import { FinanceWorkspaceHeader } from '../features/transactions/components/FinanceWorkspaceHeader';
 import TransactionsManager from '../features/transactions/TransactionsManager';
-import type { Transaction } from '../shared/types/transaction';
+import type { ImportResult, Transaction } from '../shared/types/transaction';
 import type { BulkUpdate } from '../hooks/useTransactions';
 import { calculateTransactionTotalsCents } from '../features/transactions/transactionGroupUtils';
 import { fromCentavos } from '../shared/types/money';
 import type { UserCategory } from '../shared/schemas/categorySchemas';
+import { filterTransactionsByPeriod, periodBounds, type HistoryPeriod } from '../features/transactions/historyPeriod';
+
+type PeriodKind = HistoryPeriod['kind'];
+
+const PERIOD_OPTIONS: Array<{ kind: PeriodKind; label: string }> = [
+  { kind: 'month', label: 'Mês do topo' },
+  { kind: 'year',  label: 'Ano inteiro' },
+  { kind: 'range', label: 'De / até' },
+  { kind: 'all',   label: 'Tudo' },
+];
 
 interface StatPillProps {
   icon: LucideIcon;
@@ -20,12 +32,12 @@ function StatPill({ icon: Icon, label, value, colorClass }: StatPillProps) {
     <motion.div
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      className={`flex items-center gap-2.5 px-4 py-2.5 rounded-xl border bg-quantum-card/60 backdrop-blur-sm ${colorClass}`}
+      className={`flex min-w-0 items-center gap-2 px-3 py-2.5 rounded-xl border bg-quantum-card/60 backdrop-blur-sm ${colorClass}`}
     >
       <Icon className="w-4 h-4 shrink-0" />
       <div className="min-w-0">
         <p className="text-[10px] font-bold uppercase tracking-widest text-quantum-fgMuted leading-none mb-0.5">{label}</p>
-        <p className="text-sm font-bold text-quantum-fg truncate">{value}</p>
+        <p className="break-words text-sm font-bold tabular-nums text-quantum-fg">{value}</p>
       </div>
     </motion.div>
   );
@@ -36,12 +48,18 @@ function fmt(n: number): string {
 }
 
 interface Props {
+  /** Lançamentos do mês escolhido no topo. */
   transactions?: Transaction[];
+  /** Todos os lançamentos carregados, para ver um ano ou um período de uma vez. */
+  allTransactions?: Transaction[];
+  /** Ano do topo, ponto de partida do filtro "Ano inteiro". */
+  currentYear?: number;
   loading: boolean;
   onEdit: (tx: Transaction) => void;
   onDeleteRequest: (tx: Transaction | null) => void;
   onBatchDelete: (ids: string[]) => Promise<void>;
-  onBatchImport?: (txs: Partial<Transaction>[]) => Promise<unknown> | void;
+  onBatchImport?: (txs: Partial<Transaction>[]) => Promise<ImportResult | undefined>;
+  importRules?: import('../hooks/useCategoryRules').UserCategoryRule[];
   onBulkUpdate?: (ids: string[], updates: BulkUpdate) => Promise<void>;
   isBulkUpdating?: boolean;
   undoLastBulkUpdate?: () => Promise<void>;
@@ -64,11 +82,15 @@ interface Props {
 }
 
 export default function HistoryPage({
-  transactions = [],
+  transactions: monthTransactions = [],
+  allTransactions,
+  currentYear = new Date().getFullYear(),
   loading,
   onEdit,
   onDeleteRequest,
   onBatchDelete,
+  onBatchImport,
+  importRules,
   onBulkUpdate,
   isBulkUpdating = false,
   undoLastBulkUpdate,
@@ -87,6 +109,40 @@ export default function HistoryPage({
   onServerCategoryFilter,
   onAddNew,
 }: Props) {
+  const [periodKind, setPeriodKind] = useState<PeriodKind>('month');
+  const [periodYear, setPeriodYear] = useState(currentYear);
+  const [rangeFrom,  setRangeFrom]  = useState('');
+  const [rangeTo,    setRangeTo]    = useState('');
+  const yearId = useId();
+  const fromId = useId();
+  const toId   = useId();
+
+  const period = useMemo<HistoryPeriod>(() => (periodKind === 'year'
+    ? { kind: 'year', year: periodYear }
+    : periodKind === 'range'
+      ? { kind: 'range', from: rangeFrom, to: rangeTo }
+      : { kind: periodKind }), [periodKind, periodYear, rangeFrom, rangeTo]);
+  const invalidRange = periodKind === 'range' && periodBounds(period) === null;
+
+  // Sem a lista completa (testes antigos), o filtro de período cai no mês.
+  const transactions = useMemo(
+    () => (period.kind === 'month' || !allTransactions
+      ? monthTransactions
+      : filterTransactionsByPeriod(allTransactions, period)),
+    [period, allTransactions, monthTransactions],
+  );
+
+  const years = useMemo(() => {
+    const set = new Set<number>([currentYear, new Date().getFullYear()]);
+    (allTransactions ?? []).forEach(tx => {
+      const y = Number((tx.date ?? '').slice(0, 4));
+      if (y >= 1990 && y <= 2100) set.add(y);
+    });
+    return [...set].sort((a, b) => b - a);
+  }, [allTransactions, currentYear]);
+
+  const selectCls = 'min-h-11 min-w-0 max-w-full px-3 py-1.5 rounded-lg bg-quantum-bgSecondary border border-quantum-border text-quantum-fg text-sm focus:outline-none focus:ring-1 focus:ring-quantum-accent';
+
   // Soma em centavos; transferência entre contas próprias fica fora de entradas e saídas.
   const stats = useMemo(() => {
     const t = calculateTransactionTotalsCents(transactions);
@@ -94,6 +150,7 @@ export default function HistoryPage({
       count:    transactions.length,
       totalIn:  fromCentavos(t.totalInCents),
       totalOut: fromCentavos(t.totalOutCents),
+      invested: fromCentavos(t.investedCents),
       net:      fromCentavos(t.netCents),
     };
   }, [transactions]);
@@ -101,31 +158,47 @@ export default function HistoryPage({
   const netPositive = stats.net >= 0;
 
   return (
-    <div className="space-y-5 animate-in fade-in duration-500 relative z-10 flex flex-col h-full">
+    <div className="space-y-5 animate-in fade-in duration-500 relative z-10 min-w-0">
 
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2 mb-1">
-            <div className="w-8 h-8 rounded-lg bg-quantum-accent/15 flex items-center justify-center">
-              <ListChecks className="w-4 h-4 text-quantum-accent" />
-            </div>
-            <h1 className="text-2xl font-bold text-quantum-fg tracking-tight">Movimentações</h1>
+      <FinanceWorkspaceHeader
+        title="Movimentações"
+        icon={ListChecks}
+        description="Revise seus lançamentos, filtre o histórico e exporte os resultados."
+      />
+
+      {onBatchImport && uid && (
+        <section aria-label="Conferência mensal" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-quantum-border bg-quantum-card p-4">
+          <div className="min-w-0 max-w-prose">
+            <h2 className="text-sm font-bold text-quantum-fg">Conferência mensal</h2>
+            <p className="mt-1 text-xs leading-relaxed text-quantum-fgMuted">
+              Importe o extrato e revise os lançamentos. Depois, na aba Contas, compare com o saldo do banco usando “Fechar o mês”, se disponível na conta.
+            </p>
           </div>
-          <p className="text-sm text-quantum-fgMuted ml-10">
-            Gestão completa e auditoria de todos os seus lançamentos financeiros.
-          </p>
-        </div>
+          <ImportButton
+            uid={uid}
+            existingTransactions={allTransactions ?? monthTransactions}
+            userRules={importRules}
+            onImportTransactions={onBatchImport}
+          />
+        </section>
+      )}
 
-        {!loading && stats.count > 0 && (
+      {!loading && stats.count > 0 && (
+        <section aria-label="Resumo do período" className="min-w-0 space-y-2">
+          <h2 className="text-sm font-bold text-quantum-fg">Resumo do período</h2>
+          <p className="text-xs text-quantum-fgMuted">Considera os lançamentos carregados do período, antes dos filtros da lista.</p>
           <motion.div
-            className="flex flex-wrap gap-2 sm:gap-2.5"
+            className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-5"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ delay: 0.1 }}
           >
-            <StatPill icon={ListChecks} label="Total"    value={`${stats.count} lançamentos`}              colorClass="border-quantum-border" />
+            <StatPill icon={ListChecks} label="Total"    value={`${stats.count} ${stats.count === 1 ? "lançamento" : "lançamentos"}`}              colorClass="border-quantum-border" />
             <StatPill icon={TrendingUp} label="Entradas" value={fmt(stats.totalIn)}                         colorClass="border-emerald-500/20 text-emerald-400" />
             <StatPill icon={TrendingDown} label="Saídas" value={fmt(stats.totalOut)}                        colorClass="border-red-500/20 text-red-400" />
+            {stats.invested !== 0 && (
+              <StatPill icon={PiggyBank} label="Investido" value={fmt(stats.invested)} colorClass="border-quantum-border" />
+            )}
             <StatPill
               icon={Scale}
               label="Saldo"
@@ -133,11 +206,56 @@ export default function HistoryPage({
               colorClass={netPositive ? 'border-emerald-500/30 text-emerald-300' : 'border-red-500/30 text-red-300'}
             />
           </motion.div>
-        )}
-      </div>
+        </section>
+      )}
+
+      {allTransactions && (
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-quantum-border bg-quantum-card/50 p-2" role="group" aria-label="Período">
+          <CalendarRange className="w-4 h-4 text-quantum-fgMuted" aria-hidden="true" />
+          {PERIOD_OPTIONS.map(opt => (
+            <button
+              key={opt.kind}
+              type="button"
+              aria-pressed={periodKind === opt.kind}
+              onClick={() => setPeriodKind(opt.kind)}
+              className={`min-h-11 px-3 py-1.5 rounded-lg text-sm font-medium border transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-quantum-accent ${
+                periodKind === opt.kind
+                  ? 'bg-quantum-accent/15 border-quantum-accent/40 text-quantum-fg'
+                  : 'border-quantum-border text-quantum-fgMuted hover:bg-quantum-bgSecondary'
+              }`}
+            >
+              {opt.label}
+            </button>
+          ))}
+          {periodKind === 'year' && (
+            <>
+              <label htmlFor={yearId} className="sr-only">Ano</label>
+              <select id={yearId} value={periodYear} onChange={e => setPeriodYear(Number(e.target.value))} className={selectCls}>
+                {years.map(y => <option key={y} value={y}>{y}</option>)}
+              </select>
+            </>
+          )}
+          {periodKind === 'range' && (
+            <>
+              <label htmlFor={fromId} className="text-sm text-quantum-fgMuted">De</label>
+              <input id={fromId} type="date" value={rangeFrom} onChange={e => setRangeFrom(e.target.value)} className={selectCls} />
+              <label htmlFor={toId} className="text-sm text-quantum-fgMuted">Até</label>
+              <input id={toId} type="date" value={rangeTo} onChange={e => setRangeTo(e.target.value)} className={selectCls} />
+            </>
+          )}
+          {invalidRange && (
+            <p role="alert" className="w-full text-sm text-red-400">A data inicial precisa ser antes da final.</p>
+          )}
+          {periodKind !== 'month' && hasMoreTransactions && (
+            <p className="w-full text-xs text-quantum-fgMuted">
+              Mostrando os lançamentos já carregados. Use "Carregar mais" no fim da lista para trazer os mais antigos.
+            </p>
+          )}
+        </div>
+      )}
 
       <motion.div
-        className="flex-1 glass-card-quantum rounded-2xl overflow-hidden"
+        className="min-w-0 glass-card-quantum rounded-2xl overflow-hidden"
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.05 }}

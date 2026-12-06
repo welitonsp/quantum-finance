@@ -53,13 +53,21 @@ export interface AntiTarifaRelatorio {
 // ──────────────────────────────────────────────
 
 const KEYWORDS_ALTO_RISCO = [
-  'tarifa', 'manutenção', 'manutencao', 'mensalidade conta',
-  'pacote serviços', 'pacote servicos', 'anuidade',
+  'tarifa', 'tar ', 'manutenção', 'manutencao', 'mensalidade conta',
+  'pacote serviços', 'pacote servicos', 'pacote', 'cesta', 'anuidade',
   'seguro prestamista', 'seguro saldo', 'seguro cartao',
   'cobrança bancária', 'cobranca bancaria',
   'taxa adm', 'taxa administração', 'taxa administracao',
-  'iof financiamento', 'cpmf', 'ted banco',
+  'iof', 'juros', 'encargo', 'mora', 'cheque especial', 'limite da conta',
+  'rotativo', 'cpmf', 'ted banco',
 ];
+
+/**
+ * Juros, IOF e encargos não têm valor "típico": juros do cheque especial de
+ * R$ 300 é exatamente o que o usuário mais precisa ver. Para esses, o teto de
+ * valor não vale.
+ */
+const KEYWORDS_SEM_TETO = ['iof', 'juros', 'encargo', 'mora', 'cheque especial', 'limite da conta', 'rotativo'];
 
 const KEYWORDS_MEDIO_RISCO = [
   'seguro', 'proteção', 'protecao', 'cobertura',
@@ -67,6 +75,19 @@ const KEYWORDS_MEDIO_RISCO = [
   'débito automático banco', 'debito automatico banco',
   'extrato', 'compensação', 'compensacao',
 ];
+
+/** Categoria que o próprio usuário (ou a categorização) já marcou como tarifa. */
+const CATEGORIA_TARIFA = 'tarifas bancárias';
+
+/**
+ * Categorias de consumo: compra repetida de padaria, Uber ou iFood não é
+ * tarifa. Só entram se a descrição tiver um termo forte de tarifa.
+ */
+const CATEGORIAS_CONSUMO = new Set([
+  'alimentação', 'restaurantes', 'transporte', 'lazer', 'vestuário', 'viagem',
+  'pets', 'cuidados pessoais', 'saúde', 'educação', 'filhos', 'presentes/doações',
+  'moradia', 'contas da casa',
+]);
 
 // Valor máximo considerado típico de tarifa: R$ 80,00
 const LIMIAR_TARIFA_CENTS = 8000 as Centavos;
@@ -84,7 +105,9 @@ function normalizarDescricao(desc: string): string {
     .toLowerCase()
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
-    .replace(/[^a-z0-9 ]/g, ' ')
+    // números (datas, mês/ano, ids) mudam todo mês: "TAR PACOTE 11/26"
+    // e "TAR PACOTE 12/26" são a mesma cobrança
+    .replace(/[^a-z ]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -93,10 +116,10 @@ function getYearMonth(date: string): string {
   return date.slice(0, 7); // YYYY-MM
 }
 
-function mesesAtras(meses: number): string {
-  const d = new Date();
-  d.setMonth(d.getMonth() - meses);
-  return d.toISOString().slice(0, 7);
+/** YYYY-MM de `meses` meses atrás, no fuso local (sem toISOString/UTC). */
+function mesesAtras(meses: number, hoje: Date = new Date()): string {
+  const total = hoje.getFullYear() * 12 + hoje.getMonth() - meses;
+  return `${Math.floor(total / 12)}-${String((total % 12) + 1).padStart(2, '0')}`;
 }
 
 function canonicalCents(tx: Transaction): Centavos {
@@ -105,20 +128,31 @@ function canonicalCents(tx: Transaction): Centavos {
 }
 
 function contemKeyword(desc: string, keywords: string[]): boolean {
-  return keywords.some((kw) => desc.includes(kw));
+  // espaço nas pontas: "tar " casa com "TAR PACOTE" mas não com "guitarra"
+  const padded = ` ${desc} `;
+  return keywords.some((kw) => padded.includes(kw.startsWith(' ') || kw.endsWith(' ') ? ` ${kw.trim()} ` : kw));
+}
+
+function categoriaNorm(tx: Transaction): string {
+  return (tx.category ?? '').trim().toLowerCase();
 }
 
 function classificarRisco(
   descNorm: string,
   frequencia: number,
   valorCents: Centavos,
+  categoriaTarifa: boolean,
 ): { risco: TarifaRisco; razoes: string[] } {
   const razoes: string[] = [];
   let pontos = 0;
 
+  if (categoriaTarifa) {
+    pontos += 3;
+    razoes.push('Lançamento está na categoria Tarifas Bancárias');
+  }
   if (contemKeyword(descNorm, KEYWORDS_ALTO_RISCO)) {
     pontos += 3;
-    razoes.push('Descrição contém termo típico de tarifa bancária');
+    razoes.push('Descrição contém termo típico de tarifa, juros ou encargo bancário');
   } else if (contemKeyword(descNorm, KEYWORDS_MEDIO_RISCO)) {
     pontos += 1;
     razoes.push('Descrição contém termo suspeito de cobrança');
@@ -126,7 +160,7 @@ function classificarRisco(
 
   if (frequencia >= 6) {
     pontos += 2;
-    razoes.push(`Aparece em ${frequencia} meses consecutivos`);
+    razoes.push(`Aparece em ${frequencia} meses`);
   } else if (frequencia >= 3) {
     pontos += 1;
     razoes.push(`Aparece em ${frequencia} meses`);
@@ -134,7 +168,7 @@ function classificarRisco(
 
   if (valorCents <= LIMIAR_TARIFA_CENTS) {
     pontos += 1;
-    razoes.push('Valor compatível com tarifas bancárias (abaixo de R$ 80)');
+    razoes.push('Valor compatível com tarifas bancárias (até R$ 80)');
   }
 
   const risco: TarifaRisco = pontos >= 4 ? 'alto' : pontos >= 2 ? 'medio' : 'baixo';
@@ -147,6 +181,10 @@ function classificarRisco(
 
 interface Agrupado {
   descricaoExemplo: string;
+  /** Algum lançamento do grupo está na categoria Tarifas Bancárias. */
+  categoriaTarifa: boolean;
+  /** Todos os lançamentos do grupo são de categorias de consumo. */
+  soConsumo: boolean;
   meses: Set<string>;
   totalCents: Centavos;
   ultimoValorCents: Centavos;
@@ -176,9 +214,14 @@ export function detectarTarifas(
     const norm = normalizarDescricao(tx.description);
     const ym = getYearMonth(tx.date);
     const cents = canonicalCents(tx);
+    const cat = categoriaNorm(tx);
+    const ehTarifa = cat === CATEGORIA_TARIFA;
+    const ehConsumo = CATEGORIAS_CONSUMO.has(cat);
 
     const existing = grupos.get(norm);
     if (existing) {
+      existing.categoriaTarifa ||= ehTarifa;
+      existing.soConsumo &&= ehConsumo;
       existing.meses.add(ym);
       existing.totalCents = addCentavos(existing.totalCents, cents);
       if (tx.date > existing.ultimaData) {
@@ -188,6 +231,8 @@ export function detectarTarifas(
     } else {
       grupos.set(norm, {
         descricaoExemplo: tx.description,
+        categoriaTarifa: ehTarifa,
+        soConsumo: ehConsumo,
         meses: new Set([ym]),
         totalCents: cents,
         ultimoValorCents: cents,
@@ -201,9 +246,16 @@ export function detectarTarifas(
   for (const [norm, grupo] of grupos.entries()) {
     const frequencia = grupo.meses.size;
     if (frequencia < MIN_FREQUENCIA) continue;
-    if (grupo.ultimoValorCents > LIMIAR_TARIFA_CENTS) continue;
+    if (!norm) continue;
 
-    const { risco, razoes } = classificarRisco(norm, frequencia, grupo.ultimoValorCents);
+    const termoForte = contemKeyword(norm, KEYWORDS_ALTO_RISCO);
+    // padaria, Uber, iFood: consumo repetido não é tarifa
+    if (grupo.soConsumo && !termoForte && !grupo.categoriaTarifa) continue;
+    // acima de R$ 80 só entram juros/IOF/encargos ou o que já está na categoria
+    const semTeto = grupo.categoriaTarifa || contemKeyword(norm, KEYWORDS_SEM_TETO);
+    if (grupo.ultimoValorCents > LIMIAR_TARIFA_CENTS && !semTeto) continue;
+
+    const { risco, razoes } = classificarRisco(norm, frequencia, grupo.ultimoValorCents, grupo.categoriaTarifa);
 
     // Projeção anual: valor médio × 12 meses
     const valorMedioCents = new Decimal(grupo.totalCents)
@@ -235,7 +287,8 @@ export function detectarTarifas(
     return dr !== 0 ? dr : b.projecaoAnualCents - a.projecaoAnualCents;
   });
 
-  const totalEstimadoAnualCents = tarifas.reduce(
+  // O custo estimado soma só o que provavelmente é tarifa (alto e médio).
+  const totalEstimadoAnualCents = tarifas.filter((t) => t.risco !== 'baixo').reduce(
     (acc, t) => addCentavos(acc, t.projecaoAnualCents),
     0 as Centavos,
   );

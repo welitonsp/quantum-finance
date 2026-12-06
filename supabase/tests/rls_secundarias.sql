@@ -7,9 +7,16 @@ begin;
 insert into auth.users (id) values
   ('00000000-0000-0000-0000-0000000000d1'),
   ('00000000-0000-0000-0000-0000000000d2');
+insert into auth.mfa_factors (user_id, status)
+select id, 'verified' from auth.users
+where id in (
+  '00000000-0000-0000-0000-0000000000d1',
+  '00000000-0000-0000-0000-0000000000d2'
+);
 
 create function pg_temp.login(uid text) returns void language sql as $$
-  select set_config('request.jwt.claim.sub', uid, true);
+  select set_config('request.jwt.claim.sub', uid, true),
+         set_config('request.jwt.claims', json_build_object('sub', uid, 'aal', 'aal2')::text, true);
 $$;
 grant execute on function pg_temp.login(text) to authenticated;
 
@@ -23,7 +30,9 @@ select pg_temp.login('00000000-0000-0000-0000-0000000000d1') \g /dev/null
 
 insert into public.user_consents (ai, analytics) values (true, false);
 insert into public.shopping_lists (id, name, items, created_at)
-values ('50000000-0000-0000-0000-000000000001', 'Mercado', '[{"id":"i1","productName":"arroz"}]', '2000-01-01');
+values ('50000000-0000-0000-0000-000000000001', 'Mercado',
+        '[{"id":"i1","productName":"arroz","quantity":"1,5","unit":"kg","estimatedUnitPriceCents":2390,"estimatedTotalCents":3585,"checked":false,"createdAt":"2026-11-10T12:00:00.000Z"}]',
+        '2000-01-01');
 select public.record_price_observation('arroz', 'Atacadão', 2390, '1,5', 'kg', '2026-11-10') \g /dev/null
 insert into public.challenges (category, target_pct, baseline_cents, deadline_days, start_date, end_date)
 values ('Lazer', 20, 50000, 30, '2026-11-01', '2026-12-01');

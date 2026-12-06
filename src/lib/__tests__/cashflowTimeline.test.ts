@@ -395,3 +395,60 @@ describe('firstNegativeDate', () => {
     expect(firstNegativeDate(timeline)).toBe('2026-07-12');
   });
 });
+
+describe('computeCashflowTimeline — médias sem dupla contagem', () => {
+  // 3 meses: salário de R$ 5.000 (gerado pela recorrente) e R$ 4.500 de mercado
+  function historico(): Transaction[] {
+    const out: Transaction[] = [];
+    for (const m of ['09', '10', '11']) {
+      out.push(tx({ date: `2026-${m}-05`, type: 'entrada', value_cents: 500000, description: 'Salário', category: 'Salário' }));
+      out.push(tx({ date: `2026-${m}-15`, type: 'saida', value_cents: 450000, description: 'Supermercado', category: 'Alimentação' }));
+    }
+    return out;
+  }
+  const salario = recurringTask({ description: 'Salário', type: 'entrada', value_cents: 500000, dueDay: 5 });
+
+  it('salário recorrente não entra também na média diária e o gasto variável é projetado', () => {
+    const tl = computeCashflowTimeline({
+      currentBalanceCents: cents(100000),
+      transactions: historico(),
+      recurringTasks: [salario],
+      today: '2026-12-03',
+      daysAhead: 90,
+    });
+    const final = tl[tl.length - 1]!.balanceCents;
+    // realista: 1.000 + 3 × 5.000 − 90 dias de mercado (≈ 4.500/30 por dia) ≈ 2.500
+    expect(final).toBeGreaterThan(150000);
+    expect(final).toBeLessThan(350000);
+    expect(tl[0]!.events.some(e => e.description === 'Renda projetada')).toBe(false);
+    expect(tl[0]!.events.some(e => e.direction === 'out' && e.type === 'projection')).toBe(true);
+  });
+
+  it('lançamento marcado como recorrente fica fora da média', () => {
+    const txs = [tx({ date: '2026-11-10', type: 'saida', value_cents: 300000, isRecurring: true, description: 'Aluguel nov' })];
+    const tl = computeCashflowTimeline({
+      currentBalanceCents: cents(0), transactions: txs, recurringTasks: [], today: '2026-12-03', daysAhead: 1,
+    });
+    expect(tl[0]!.events.some(e => e.type === 'projection')).toBe(false);
+  });
+
+  it('pagamento de fatura e parcelas passadas não viram gasto médio', () => {
+    const txs = [
+      tx({ date: '2026-11-10', type: 'saida', value_cents: 300000, paidInvoiceMonth: '2026-10' }),
+      tx({ date: '2026-11-12', type: 'saida', value_cents: 50000, installmentGroupId: 'g1' }),
+    ];
+    const tl = computeCashflowTimeline({
+      currentBalanceCents: cents(0), transactions: txs, recurringTasks: [], today: '2026-12-03', daysAhead: 1,
+    });
+    expect(tl[0]!.balanceCents).toBe(0);
+  });
+
+  it('cenário pessimista também aumenta os gastos', () => {
+    const txs = [tx({ date: '2026-11-10', type: 'saida', value_cents: 90000 })];
+    const run = (incomeScenario: 'pessimistic' | 'median') => computeCashflowTimeline({
+      currentBalanceCents: cents(0), transactions: txs, recurringTasks: [], today: '2026-12-03', daysAhead: 30, incomeScenario,
+    });
+    const last = (tl: DailyBalance[]) => tl[tl.length - 1]!.balanceCents;
+    expect(last(run('pessimistic'))).toBeLessThan(last(run('median')));
+  });
+});

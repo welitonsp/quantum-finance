@@ -15,14 +15,25 @@ function Harness({ onChange }: { onChange?: (id: string) => void }) {
 }
 
 describe('TopTabs (layout)', () => {
-  it('rótulos não quebram linha e a lista rola na horizontal no celular', () => {
+  it('mostra todas as abas na ordem e mantém só a ativa na sequência de Tab', () => {
     render(<Harness />);
-    const list = screen.getByRole('tablist');
-    expect(list.className).toContain('overflow-x-auto');
-    for (const tab of screen.getAllByRole('tab')) {
-      expect(tab.className).toContain('whitespace-nowrap');
-      expect(tab.className).toContain('shrink-0');
-    }
+    const [history, accounts, recurring] = screen.getAllByRole('tab');
+    expect(history).toHaveAttribute('tabindex', '0');
+    expect(accounts).toHaveAttribute('tabindex', '-1');
+    expect(recurring).toHaveAttribute('tabindex', '-1');
+    expect(history).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('Home e End mudam a seleção e o foco', () => {
+    render(<Harness />);
+    const history = screen.getByRole('tab', { name: 'Movimentações' });
+    const last = screen.getByRole('tab', { name: 'Despesas Fixas' });
+    fireEvent.keyDown(history, { key: 'End' });
+    expect(last).toHaveFocus();
+    expect(last).toHaveAttribute('aria-selected', 'true');
+    fireEvent.keyDown(last, { key: 'Home' });
+    expect(history).toHaveFocus();
+    expect(history).toHaveAttribute('aria-selected', 'true');
   });
 
   it('seta para a direita troca de aba e leva o foco junto', async () => {

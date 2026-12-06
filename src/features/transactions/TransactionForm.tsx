@@ -11,6 +11,7 @@ import { isIncome } from '../../utils/transactionUtils';
 import { useCategories } from '../../hooks/useCategories';
 import { normalizeCategoryName, type UserCategory } from '../../shared/schemas/categorySchemas';
 import { getCategoryMeta } from '../../shared/lib/categoryStyles';
+import { todayLocalISO } from '../../shared/lib/txDate';
 import { FirestoreService } from '../../shared/services/FirestoreService';
 
 function formatCurrencyDisplay(raw: string): string | null {
@@ -157,7 +158,7 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
     value:       '',
     type:        'saida',
     category:    ALLOWED_CATEGORIES[0],
-    date:        new Date().toISOString().substring(0, 10),
+    date:        todayLocalISO(),
   });
 
   const [newCatMode,  setNewCatMode]  = useState(false);
@@ -213,7 +214,7 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
         category:    cat,
         date:        typeof editingTransaction.date === 'string'
           ? editingTransaction.date.substring(0, 10)
-          : new Date().toISOString().substring(0, 10),
+          : todayLocalISO(),
       });
     }
   }, [editingTransaction]);
@@ -373,6 +374,7 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
               initial={{ opacity: 0, height: 0, marginBottom: 0 }}
               animate={{ opacity: 1, height: 'auto', marginBottom: 12 }}
               exit={{ opacity: 0, height: 0, marginBottom: 0 }}
+              role="alert"
               className="mx-6 px-4 py-3 bg-red-500/10 border border-red-500/30 rounded-xl flex items-center gap-2.5 text-red-400 text-sm overflow-hidden"
             >
               <AlertCircle className="w-4 h-4 shrink-0" />{error}
@@ -548,6 +550,11 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
             </AnimatePresence>
           </div>
 
+          {isSubmitting && (
+            <p role="status" className="text-sm text-quantum-fgMuted">
+              Aguardando confirmação. Se a conexão cair, o envio pode demorar.
+            </p>
+          )}
           <div className="flex gap-3 pt-2">
             <button type="button" onClick={onCancelEdit} className="btn-quantum-secondary flex-1 py-3 text-sm">Cancelar</button>
             <button type="submit" disabled={isSubmitting}

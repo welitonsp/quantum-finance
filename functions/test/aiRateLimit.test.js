@@ -1,9 +1,6 @@
 const assert = require('node:assert/strict');
 const { after, beforeEach, describe, it } = require('node:test');
 
-const firebaseFunctionsTest = require('firebase-functions-test');
-
-const testEnv = firebaseFunctionsTest();
 const adminModulePath = require.resolve('firebase-admin');
 const originalAdminModule = require.cache[adminModulePath];
 
@@ -113,10 +110,9 @@ require.cache[adminFirestoreModulePath] = {
 };
 
 const { checkAndIncrementRateLimit, chatWithQuantumAI } = require('../lib/index');
-const wrappedChat = testEnv.wrap(chatWithQuantumAI);
+const wrappedChat = (request) => chatWithQuantumAI.run(request);
 
 after(() => {
-  testEnv.cleanup();
   if (originalAdminModule) {
     require.cache[adminModulePath] = originalAdminModule;
   } else {

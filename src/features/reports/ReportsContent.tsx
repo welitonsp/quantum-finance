@@ -66,6 +66,9 @@ export default function ReportsContent({ transactions, accounts, categories = []
     const catTotalsCents: Record<string, number> = {};
     let grandTotalCents = 0;
     const agora = new Date();
+    // Fim de hoje (meia-noite local de amanhã): parcelas e lançamentos agendados
+    // para depois de hoje ainda não aconteceram e não entram no período.
+    const fimDeHoje = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate() + 1);
 
     transactions.forEach(t => {
       if (isExpense(t.type) && !isInvoicePayment(t)) {
@@ -77,6 +80,7 @@ export default function ReportsContent({ transactions, accounts, categories = []
         // poluiria os relatórios de 30/90/180 dias. Descarta explicitamente nas
         // janelas datadas; em 'all' (sem recorte temporal) ela permanece.
         if (timeFilter !== 'all' && Number.isNaN(diffDias)) return;
+        if (txDate.getTime() >= fimDeHoje.getTime()) return;
 
         if (timeFilter === '30d'  && diffDias > 30)  return;
         if (timeFilter === '90d'  && diffDias > 90)  return;

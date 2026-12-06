@@ -3,7 +3,7 @@ import {
   ShieldAlert, ShieldCheck, ShieldQuestion,
   TrendingDown, ChevronDown, ChevronUp, AlertTriangle,
 } from 'lucide-react';
-import { useTransactions } from '../../hooks/useTransactions';
+import { useAllTransactions } from '../../hooks/useAllTransactions';
 import { detectarTarifas } from '../../lib/antiTarifaEngine';
 import { formatBRL } from '../../shared/types/money';
 import type { TarifaDetectada, TarifaRisco } from '../../lib/antiTarifaEngine';
@@ -13,7 +13,9 @@ interface Props {
 }
 
 export default function AntiTarifaPage({ uid }: Props) {
-  const { transactions } = useTransactions(uid);
+  // Histórico inteiro: a lista da tela traz só os 500 mais recentes, o que
+  // pode não cobrir os 12 meses e esconder tarifas antigas.
+  const { transactions, loading, error, reload } = useAllTransactions(uid);
   const [janela, setJanela] = useState(12);
   const [expandido, setExpandido] = useState<string | null>(null);
 
@@ -46,6 +48,23 @@ export default function AntiTarifaPage({ uid }: Props) {
         </select>
       </div>
 
+      {loading ? (
+        <p role="status" className="p-8 text-center text-sm text-quantum-fgMuted">
+          Carregando todo o seu histórico de lançamentos…
+        </p>
+      ) : error ? (
+        <div role="alert" className="flex flex-col items-center gap-3 p-8 text-center text-sm text-red-700 dark:text-red-300 bg-red-500/10 border border-red-500/20 rounded-xl">
+          <p>Não foi possível carregar o histórico. A análise não foi feita para não sair incompleta.</p>
+          <button
+            type="button"
+            onClick={reload}
+            className="px-4 py-2 min-h-[44px] bg-red-600 text-white text-sm font-medium rounded-lg hover:bg-red-700 transition-colors"
+          >
+            Tentar de novo
+          </button>
+        </div>
+      ) : (
+      <>
       {/* Resumo */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="bg-red-500/10 border border-red-500/20 rounded-xl p-4" data-testid="anti-tarifa-card-alto">
@@ -71,7 +90,9 @@ export default function AntiTarifaPage({ uid }: Props) {
       <p className="text-xs text-quantum-fgMuted">
         Analisadas <strong>{relatorio.transacoesAnalisadas}</strong> transações de saída nos últimos{' '}
         <strong>{relatorio.periodoAnalisadoMeses} meses</strong>.
-        Cobranças acima de R$ 80,00 ou que aparecem em apenas 1 mês são excluídas automaticamente.
+        Ficam de fora cobranças que aparecem em apenas 1 mês, compras de consumo (mercado, transporte, restaurante)
+        e valores acima de R$ 80,00, exceto juros, IOF, encargos e o que está na categoria Tarifas Bancárias.
+        O custo anual soma só alto e médio risco.
       </p>
 
       {relatorio.tarifas.length === 0 ? (
@@ -106,6 +127,8 @@ export default function AntiTarifaPage({ uid }: Props) {
             />
           )}
         </div>
+      )}
+      </>
       )}
     </div>
   );

@@ -53,7 +53,8 @@ export function useSpendingPower({
       .filter(t =>
         t.active &&
         !isIncome(t.type ?? '') &&
-        t.frequency !== 'anual' &&
+        // anual só pesa no mês do vencimento (IPVA, IPTU, seguro do carro)
+        (t.frequency !== 'anual' || t.dueMonth === Number(currentYYYYMM.slice(5, 7))) &&
         t.lastExecutedMonth !== currentYYYYMM,
       )
       .reduce((sum, t) => sum + (t.value_cents ?? toCentavos(t.value)), 0) as Centavos;

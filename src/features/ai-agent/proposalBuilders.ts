@@ -12,6 +12,7 @@ import {
   type ActionKind,
 } from '../../shared/schemas/agentSchemas';
 import type { Centavos } from '../../shared/types/money';
+import { todayLocalISO } from '../../shared/lib/txDate';
 
 export type Slots = Record<string, unknown>;
 
@@ -30,10 +31,10 @@ function ymdOr(v: unknown, fallback: string): string {
   return typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : fallback;
 }
 export function today(): string {
-  return new Date().toISOString().slice(0, 10);
+  return todayLocalISO();
 }
 export function currentCompetencia(): string {
-  return new Date().toISOString().slice(0, 7);
+  return todayLocalISO().slice(0, 7);
 }
 
 /** Valida a proposta montada; converte falha de schema em issue genérica. */

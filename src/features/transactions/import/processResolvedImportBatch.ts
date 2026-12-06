@@ -65,6 +65,7 @@ export async function processResolvedImportBatch(
     if (parsedData.account     !== undefined) validData.account     = parsedData.account;
     if (parsedData.accountId   !== undefined) validData.accountId   = parsedData.accountId;
     if (parsedData.cardId      !== undefined) validData.cardId      = parsedData.cardId;
+    if (parsedData.paidInvoiceMonth !== undefined) validData.paidInvoiceMonth = parsedData.paidInvoiceMonth;
     if (parsedData.fitId       !== undefined) validData.fitId       = parsedData.fitId;
     if (parsedData.tags        !== undefined) validData.tags        = parsedData.tags;
     if (parsedData.isRecurring !== undefined) validData.isRecurring = parsedData.isRecurring;
@@ -104,8 +105,11 @@ export async function processResolvedImportBatch(
   let duplicates: number | undefined;
   if (toImport.length > 0) {
     const result = await onImportTransactions(toImport as ParsedTransaction[]);
-    added      = result?.added      ?? toImport.length;
-    duplicates = result?.duplicates ?? undefined;
+    if (typeof result?.added !== 'number') {
+      throw new Error('A importação não recebeu confirmação da gravação.');
+    }
+    added = result.added;
+    duplicates = result.duplicates;
   }
 
   return {

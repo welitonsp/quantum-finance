@@ -79,17 +79,14 @@ describe('processResolvedImportBatch — importação (toImport)', () => {
     expect(result.invalidCount).toBe(0);
   });
 
-  it('added cai para toImport.length quando o callback retorna void', async () => {
+  it('não confirma gravação quando o callback não retorna um resultado', async () => {
     const onImport = vi.fn<(txs: ParsedTransaction[]) => Promise<void>>().mockResolvedValue(undefined);
 
-    const result = await processResolvedImportBatch(
+    await expect(processResolvedImportBatch(
       'u1',
       [parsed({ id: '__temp_1' }), parsed({ id: '__temp_2' })],
       onImport,
-    );
-
-    expect(result.added).toBe(2);
-    expect(result.duplicates).toBeUndefined();
+    )).rejects.toThrow('não recebeu confirmação');
   });
 
   it('propaga duplicates vindos do resultado', async () => {

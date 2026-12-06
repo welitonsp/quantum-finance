@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react';
-import toast from 'react-hot-toast';
+import toast, { Toaster } from 'react-hot-toast';
 import LoginScreen from '../../components/LoginScreen';
+import MfaPanelSupabase from '../../features/settings/MfaPanelSupabase';
 import { useSupabaseAuth } from './useSupabaseAuth';
 import type { AppUser } from './appUser';
 
 interface Props {
-  /** Renderiza o app autenticado; só é chamado com sessão aal2 (ou sem MFA inscrito). */
+  /** Renderiza o app autenticado; só é chamado com sessão aal2. */
   children: (user: AppUser, logout: () => Promise<void>) => ReactNode;
 }
 
@@ -22,6 +23,36 @@ export default function SupabaseAuthGate({ children }: Props) {
       <div className="flex min-h-screen items-center justify-center bg-quantum-bg text-cyan-400 font-bold animate-pulse uppercase">
         A inicializar o Quantum Finance...
       </div>
+    );
+  }
+
+  if (stage === 'needs_enrollment') {
+    // Verificação em duas etapas obrigatória: sem fator verificado, nenhum dado
+    // abre. Ao confirmar o código a sessão vira aal2 e o gate libera sozinho.
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-quantum-bg p-4">
+        <Toaster
+          position="bottom-right"
+          toastOptions={{ style: { background: '#1e293b', color: '#fff', borderRadius: '12px' } }}
+        />
+        <div className="w-full max-w-md space-y-4 rounded-2xl border border-quantum-border bg-quantum-bgSecondary p-6">
+          <h1 className="text-lg font-bold text-quantum-fg">Proteja sua conta para continuar</h1>
+          <p className="text-sm text-quantum-fgMuted">
+            O Quantum Finance guarda dados bancários, por isso exige um código do app
+            autenticador do celular a cada login. Leva um minuto e é feito uma vez só.
+          </p>
+          <MfaPanelSupabase />
+          <button
+            type="button"
+            onClick={() => {
+              void logout().catch(() => toast.error('Erro ao sair.'));
+            }}
+            className="text-xs text-quantum-fgMuted underline hover:text-quantum-fg"
+          >
+            Sair e entrar com outra conta
+          </button>
+        </div>
+      </main>
     );
   }
 

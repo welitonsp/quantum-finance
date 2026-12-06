@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Centavos } from '../../../shared/types/money';
 import type { AntiTarifaRelatorio, TarifaDetectada } from '../../../lib/antiTarifaEngine';
 import AntiTarifaPage from '../AntiTarifaPage';
@@ -32,8 +32,12 @@ const relatorio: AntiTarifaRelatorio = {
   transacoesAnalisadas: 42,
 };
 
-vi.mock('../../../hooks/useTransactions', () => ({
-  useTransactions: () => ({ transactions: [] }),
+const historico = vi.hoisted(() => ({
+  state: { transactions: [] as unknown[], loading: false, error: false, reload: () => {} },
+}));
+
+vi.mock('../../../hooks/useAllTransactions', () => ({
+  useAllTransactions: () => historico.state,
 }));
 
 vi.mock('../../../lib/antiTarifaEngine', () => ({
@@ -76,5 +80,28 @@ describe('AntiTarifaPage — tema claro/escuro', () => {
     fireEvent.click(screen.getByRole('button', { name: /TARIFA PACOTE SERVICOS/ }));
     expect(screen.getByText(/O que fazer:/)).toBeInTheDocument();
     expect(lightOnlyElements(container)).toEqual([]);
+  });
+});
+
+describe('AntiTarifaPage — histórico completo', () => {
+  afterEach(() => {
+    historico.state = { transactions: [], loading: false, error: false, reload: () => {} };
+  });
+
+  it('mostra carregamento e não exibe análise enquanto o histórico chega', () => {
+    historico.state = { ...historico.state, loading: true };
+    render(<AntiTarifaPage uid="u1" />);
+    expect(screen.getByRole('status')).toHaveTextContent('Carregando todo o seu histórico');
+    expect(screen.queryByTestId('anti-tarifa-card-alto')).not.toBeInTheDocument();
+  });
+
+  it('em erro, não mostra análise incompleta e permite tentar de novo', () => {
+    const reload = vi.fn();
+    historico.state = { ...historico.state, error: true, reload };
+    render(<AntiTarifaPage uid="u1" />);
+    expect(screen.getByRole('alert')).toHaveTextContent('Não foi possível carregar o histórico');
+    expect(screen.queryByTestId('anti-tarifa-card-alto')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+    expect(reload).toHaveBeenCalledTimes(1);
   });
 });

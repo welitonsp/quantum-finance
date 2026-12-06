@@ -1,7 +1,7 @@
 import { useMemo, useCallback, useState, lazy, Suspense } from 'react';
 import { motion } from 'framer-motion';
 import {
-  ArrowRightLeft, AlertTriangle,
+  AlertTriangle,
   CheckCircle2, Activity, Landmark, Info, Target,
 } from 'lucide-react';
 
@@ -24,9 +24,11 @@ import { useForecast } from '../hooks/useForecast';
 import { useBudgets } from '../hooks/useBudgets';
 const BudgetWidget     = lazy(() => import('./BudgetWidget'));
 import { IntelStrip } from './IntelStrip';
+import { pendingRecurringIncomeCents } from '../lib/recurringIncome';
 import KPICards from './KPICards';
 import type { Transaction, ModuleBalances, CategoryDataPoint, Account, RecurringTask } from '../shared/types/transaction';
-import { toCentavos, type Centavos } from '../shared/types/money';
+import { fromCentavos, toCentavos, type Centavos } from '../shared/types/money';
+import { getTransactionAbsCentavos, isExpense, isIncome, isInvestmentMovement } from '../utils/transactionUtils';
 import { useFinancialMetrics } from '../hooks/useFinancialMetrics';
 import type { CreditCardWithMetrics } from '../shared/types/transaction';
 import QuantumInsights from './QuantumInsights';
@@ -90,6 +92,7 @@ interface Props {
   debtsRemainingCents?: Centavos;
   /** true quando o saldo é o de caixa de hoje (cash_position); a fatura aberta ainda vai sair dele. */
   saldoIsCash?: boolean;
+  monthlyTotalsStatus?: 'partial' | 'unavailable' | undefined;
 }
 
 const containerVariants = {
@@ -126,6 +129,7 @@ export default function DashboardContent({
   totalFaturaCents,
   debtsRemainingCents,
   saldoIsCash = false,
+  monthlyTotalsStatus,
 }: Props) {
   const { currentMonth, currentYear, setCurrentPage } = useNavigation();
   // ── Hero metrics from existing moduleBalances prop ────────────────────────
@@ -135,6 +139,19 @@ export default function DashboardContent({
 
   // Shared transaction set used by both forecast and budgets
   const txSet = allTransactions.length > 0 ? allTransactions : transactions;
+
+  // Aplicações menos resgates do mês escolhido: fora de entradas e saídas,
+  // mostrado à parte no hero (decisão de 04/12/2026).
+  const investidoMes = useMemo(() => {
+    const prefix = `${currentYear}-${String(currentMonth).padStart(2, '0')}`;
+    let cents = 0;
+    for (const tx of txSet) {
+      if (!(tx.date ?? '').startsWith(prefix) || !isInvestmentMovement(tx)) continue;
+      if (isExpense(tx.type)) cents += getTransactionAbsCentavos(tx);
+      else if (isIncome(tx.type)) cents -= getTransactionAbsCentavos(tx);
+    }
+    return fromCentavos(cents);
+  }, [txSet, currentMonth, currentYear]);
 
   // Estado dos dados financeiros (mesma condição do OnboardingWizard: 0 contas e
   // 0 transações). 'empty' só depois do primeiro snapshot — enquanto carrega não
@@ -180,6 +197,13 @@ export default function DashboardContent({
     const today = new Date();
     return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
   }, []);
+
+  // Salário e outras receitas fixas que ainda vão cair neste mês: sem isso a
+  // projeção de fim de mês só via o gasto e ficava pessimista (achado de QA).
+  const pendingIncomeCents = useMemo(
+    () => pendingRecurringIncomeCents(recurringTasks, todayYYYYMM),
+    [recurringTasks, todayYYYYMM],
+  );
 
   const remainingDays = useMemo(() => {
     const today = new Date();
@@ -288,7 +312,7 @@ export default function DashboardContent({
       variants={containerVariants}
       initial="hidden"
       animate="visible"
-      className="max-w-[1800px] mx-auto px-4 md:px-6 py-8 space-y-6"
+      className="max-w-[1440px] mx-auto px-4 md:px-6 py-5 md:py-8 space-y-5 md:space-y-6"
     >
       {/* ════════════════════════════════════════════════════════
           ACIMA DA DOBRA — 4 elementos fixos
@@ -310,6 +334,8 @@ export default function DashboardContent({
         saldo={saldo}
         receitas={receitas}
         despesas={despesas}
+        monthlyTotalsStatus={monthlyTotalsStatus}
+        investido={investidoMes}
         incomeDelta={incomeDelta}
         score={hasFinancialData ? canonicalScore : null}
         scoreLoading={financialDataStatus === 'loading'}
@@ -366,6 +392,7 @@ export default function DashboardContent({
                 cardOpenInvoicesCents={totalFaturaCents}
                 currentMonth={todayYYYYMM}
                 budgets={budgets}
+                pendingRecurringIncomeCents={pendingIncomeCents}
                 onNavigate={setCurrentPage}
                 onPropose={handleInsightPropose}
               />
@@ -376,8 +403,8 @@ export default function DashboardContent({
               <GoalsPanel
                 uid={user?.uid ?? ''}
                 {...(metrics ? { ativosCents: metrics.ativosCents } : {})}
-                {...(metrics && metrics.despesa > 0
-                  ? { monthlyExpensesCents: toCentavos(metrics.despesa) as Centavos }
+                {...(metrics?.custoEssencialMensal && metrics.custoEssencialMensal > 0
+                  ? { monthlyExpensesCents: toCentavos(metrics.custoEssencialMensal) as Centavos }
                   : {})}
               />
             </motion.div>
@@ -506,7 +533,10 @@ export default function DashboardContent({
 
       {/* KPIs de período — receita, despesa, saldo, projeção */}
       <motion.div variants={itemVariants}>
-        <KPICards transactions={transactions} />
+        <KPICards
+          transactions={transactions}
+          pendingIncomeCents={currentYYYYMM === todayYYYYMM ? pendingIncomeCents : undefined}
+        />
       </motion.div>
 
       {/* KPIs + Gráficos com filtro de tempo */}
@@ -594,17 +624,6 @@ export default function DashboardContent({
           successMessage="Orçamento criado com sucesso."
         />
       )}
-
-      {/* ── FAB MOBILE ──────────────────────────────────────────
-          Acima da barra inferior (z-40) e do botão da IA (bottom-20), e abaixo
-          do menu lateral aberto: antes cobria o item "Mais" da barra. */}
-      <button
-        onClick={() => setIsFormOpen(true)}
-        className="fixed bottom-[calc(9.5rem+env(safe-area-inset-bottom))] right-6 lg:hidden w-14 h-14 bg-gradient-to-br from-cyan-500 to-violet-500 rounded-full flex items-center justify-center shadow-2xl shadow-cyan-500/50 z-30 active:scale-95 transition-transform"
-        aria-label="Nova transação"
-      >
-        <ArrowRightLeft className="w-6 h-6 text-quantum-fg" />
-      </button>
 
       <style>{`
         @keyframes slowRotate { 0% { transform: translate(-30%, -30%) rotate(0deg); } 100% { transform: translate(-30%, -30%) rotate(360deg); } }

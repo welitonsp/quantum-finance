@@ -5,6 +5,7 @@ import { formatBRL, toCentavos } from '../../../shared/types/money';
 import type { Centavos } from '../../../shared/types/money';
 import type { ShoppingUnit } from '../../../shared/types/shopping';
 import type { AddItemPayload } from '../hooks/useShoppingLists';
+import { shoppingListItemCreateSchema } from '../../../shared/schemas/shoppingSchemas';
 
 const UNITS: { value: ShoppingUnit; label: string }[] = [
   { value: 'un',  label: 'Unidade' },
@@ -42,6 +43,56 @@ function calcTotal(qty: string, unitPrice: string): Centavos | null {
   }
 }
 
+type DraftResult = { ok: true; payload: AddItemPayload } | { ok: false; error: string };
+
+/**
+ * Converte o rascunho no item que vai para o banco e o valida com o MESMO schema
+ * do hook (`shoppingListItemCreateSchema`). Antes, quantidade "abc"/"0" ou preço
+ * ilegível passavam pelo formulário e só falhavam ao salvar, depois de a lista
+ * já ter sido criada — sobrava lista pela metade.
+ */
+export function draftToPayload(draft: DraftItem): DraftResult {
+  const productName = draft.productName.trim();
+  if (!productName) return { ok: false, error: 'Informe o nome do produto.' };
+  if (productName.length > 120) return { ok: false, error: 'Nome do produto muito longo (máx. 120 caracteres).' };
+
+  const quantity = draft.quantity.trim();
+  if (!/^\d+([.,]\d+)?$/.test(quantity) || new Decimal(quantity.replace(',', '.')).lte(0)) {
+    return { ok: false, error: 'Quantidade inválida. Use um número maior que zero, como 2 ou 1,5.' };
+  }
+
+  let unitPriceCents: Centavos;
+  try {
+    unitPriceCents = toCentavos(draft.estimatedUnitPrice.trim());
+  } catch {
+    return { ok: false, error: 'Preço estimado inválido. Use um valor como 12,50.' };
+  }
+  if (!Number.isSafeInteger(unitPriceCents) || unitPriceCents <= 0) {
+    return { ok: false, error: 'Informe o preço estimado.' };
+  }
+
+  const store = draft.store.trim();
+  if (store.length > 80) return { ok: false, error: 'Nome da loja muito longo (máx. 80 caracteres).' };
+  const notes = draft.notes.trim();
+  if (notes.length > 200) return { ok: false, error: 'Observação muito longa (máx. 200 caracteres).' };
+
+  const payload: AddItemPayload = {
+    productName,
+    quantity,
+    unit: draft.unit,
+    estimatedUnitPriceCents: unitPriceCents,
+    estimatedTotalCents: calcTotal(quantity, draft.estimatedUnitPrice) ?? unitPriceCents,
+    checked: false,
+  };
+  if (store) payload.store = store;
+  if (notes) payload.notes = notes;
+
+  if (!shoppingListItemCreateSchema.safeParse(payload).success) {
+    return { ok: false, error: 'Item inválido. Confira nome, quantidade e preço.' };
+  }
+  return { ok: true, payload };
+}
+
 interface Props {
   onSave: (name: string, scheduledDate: string | undefined, items: AddItemPayload[]) => Promise<void>;
   onClose: () => void;
@@ -57,10 +108,8 @@ export default function ShoppingListForm({ onSave, onClose }: Props) {
   const [error, setError] = useState('');
 
   function addDraftItem() {
-    if (!draft.productName.trim()) { setError('Informe o nome do produto.'); return; }
-    if (!draft.estimatedUnitPrice || parseFloat(draft.estimatedUnitPrice.replace(',', '.')) <= 0) {
-      setError('Informe o preço estimado.'); return;
-    }
+    const result = draftToPayload(draft);
+    if (!result.ok) { setError(result.error); return; }
     setError('');
     setItems((prev) => [...prev, { ...draft, id: crypto.randomUUID() }]);
     setDraft(emptyDraft());
@@ -74,23 +123,13 @@ export default function ShoppingListForm({ onSave, onClose }: Props) {
     if (!listName.trim()) { setError('Informe o nome da lista.'); return; }
     setSaving(true);
     try {
-      const payloads: AddItemPayload[] = items.map((it) => {
-        const unitPriceCents = toCentavos(it.estimatedUnitPrice);
-        const total = calcTotal(it.quantity, it.estimatedUnitPrice) ?? unitPriceCents;
-        const payload: AddItemPayload = {
-          productName: it.productName.trim(),
-          quantity: it.quantity,
-          unit: it.unit,
-          estimatedUnitPriceCents: unitPriceCents,
-          estimatedTotalCents: total,
-          checked: false,
-        };
-        const store = it.store.trim();
-        if (store) payload.store = store;
-        const notes = it.notes.trim();
-        if (notes) payload.notes = notes;
-        return payload;
-      });
+      // Revalida tudo antes de criar a lista: nada de lista pela metade.
+      const payloads: AddItemPayload[] = [];
+      for (const it of items) {
+        const result = draftToPayload(it);
+        if (!result.ok) { setError(`"${it.productName.trim()}": ${result.error}`); return; }
+        payloads.push(result.payload);
+      }
       await onSave(listName.trim(), scheduledDate || undefined, payloads);
       onClose();
     } catch {

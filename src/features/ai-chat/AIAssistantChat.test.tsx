@@ -88,7 +88,7 @@ describe('AIAssistantChat — intent router wiring', () => {
 
     await waitFor(() => expect(h.adviceMock).toHaveBeenCalled());
     expect(h.classifyMock).not.toHaveBeenCalled();
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('dialog', { name: /^(Registrar |Contribuir |Criar )/ })).toBeNull();
   });
 
   it('flag ON + proposta: abre o sheet de confirmação (sem chamar advice)', async () => {
@@ -101,7 +101,7 @@ describe('AIAssistantChat — intent router wiring', () => {
     const { container } = renderChat();
     sendMessage(container, 'comprar um notebook de 4000');
 
-    const dialog = await screen.findByRole('dialog');
+    const dialog = await screen.findByRole('dialog', { name: /^(Registrar |Contribuir |Criar )/ });
     expect(within(dialog).getByRole('heading', { name: 'Registrar compra' })).toBeTruthy();
     expect(within(dialog).getAllByText(/4\.000,00/).length).toBeGreaterThan(0);
     expect(h.adviceMock).not.toHaveBeenCalled();
@@ -118,7 +118,7 @@ describe('AIAssistantChat — intent router wiring', () => {
     sendMessage(container, 'quero comprar um notebook');
 
     await waitFor(() => expect(screen.getByText(/preciso saber o valor/i)).toBeTruthy());
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('dialog', { name: /^(Registrar |Contribuir |Criar )/ })).toBeNull();
     expect(h.adviceMock).not.toHaveBeenCalled();
   });
 
@@ -129,7 +129,7 @@ describe('AIAssistantChat — intent router wiring', () => {
     sendMessage(container, 'sei lá');
 
     await waitFor(() => expect(h.adviceMock).toHaveBeenCalled());
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('dialog', { name: /^(Registrar |Contribuir |Criar )/ })).toBeNull();
   });
 
   it('confirmar a proposta dispara runAction e registra a confirmação no chat', async () => {
@@ -142,7 +142,7 @@ describe('AIAssistantChat — intent router wiring', () => {
     const { container } = renderChat();
     sendMessage(container, 'comprar notebook 4000');
 
-    const dialog = await screen.findByRole('dialog');
+    const dialog = await screen.findByRole('dialog', { name: /^(Registrar |Contribuir |Criar )/ });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Registrar compra' }));
 
     await waitFor(() => expect(h.runActionMock).toHaveBeenCalledTimes(1));
@@ -159,7 +159,7 @@ describe('AIAssistantChat — confirmação determinística de mutação (flag O
     const { container } = renderChat();
     sendMessage(container, 'Registre uma despesa de 35 reais no mercado hoje.');
 
-    const dialog = await screen.findByRole('dialog');
+    const dialog = await screen.findByRole('dialog', { name: /^(Registrar |Contribuir |Criar )/ });
     expect(within(dialog).getByRole('heading', { name: 'Registrar compra' })).toBeTruthy();
     // A pergunta aparece no chat e também dentro do sheet de confirmação.
     expect(
@@ -175,7 +175,7 @@ describe('AIAssistantChat — confirmação determinística de mutação (flag O
     vi.stubEnv('VITE_ENABLE_AGENT_ROUTER', 'true');
     const { container } = renderChat();
     sendMessage(container, 'Registre uma despesa de 35 reais no mercado hoje.');
-    await screen.findByRole('dialog');
+    await screen.findByRole('dialog', { name: /^(Registrar |Contribuir |Criar )/ });
 
     sendMessage(container, 'confirmar');
     await waitFor(() => expect(h.runActionMock).toHaveBeenCalledTimes(1));
@@ -189,7 +189,7 @@ describe('AIAssistantChat — confirmação determinística de mutação (flag O
     vi.stubEnv('VITE_ENABLE_AGENT_ROUTER', 'true');
     const { container } = renderChat();
     sendMessage(container, 'Registre uma despesa de 35 reais no mercado hoje.');
-    await screen.findByRole('dialog');
+    await screen.findByRole('dialog', { name: /^(Registrar |Contribuir |Criar )/ });
 
     sendMessage(container, 'cancelar');
     await waitFor(() => expect(screen.getByText('Ok, cancelei. Nada foi registrado.')).toBeTruthy());
@@ -202,7 +202,7 @@ describe('AIAssistantChat — confirmação determinística de mutação (flag O
     sendMessage(container, 'Registre uma receita de 1000 de salário hoje.');
 
     // Mesma cadeia segura da despesa: abre a sheet de confirmação, nada executa ainda.
-    await screen.findByRole('dialog');
+    await screen.findByRole('dialog', { name: /^(Registrar |Contribuir |Criar )/ });
     expect(h.runActionMock).not.toHaveBeenCalled();
     expect(h.adviceMock).not.toHaveBeenCalled();
 
@@ -228,7 +228,7 @@ describe('AIAssistantChat — confirmação determinística de mutação (flag O
       />,
     );
     sendMessage(container, 'Registre uma despesa de 35 reais no mercado hoje.');
-    const dialog = await screen.findByRole('dialog');
+    const dialog = await screen.findByRole('dialog', { name: /^(Registrar |Contribuir |Criar )/ });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Registrar compra' }));
 
     await waitFor(() => expect(onExec).toHaveBeenCalledWith({ id: 'tx1', decisionId: null }));
@@ -239,7 +239,7 @@ describe('AIAssistantChat — confirmação determinística de mutação (flag O
     h.runActionMock.mockRejectedValueOnce({ code: 'internal', message: 'falha' });
     const { container } = renderChat();
     sendMessage(container, 'Registre uma despesa de 35 reais no mercado hoje.');
-    const dialog = await screen.findByRole('dialog');
+    const dialog = await screen.findByRole('dialog', { name: /^(Registrar |Contribuir |Criar )/ });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Registrar compra' }));
 
     await waitFor(() => expect(h.runActionMock).toHaveBeenCalled());
@@ -264,7 +264,7 @@ describe('AIAssistantChat — confirmação determinística de mutação (flag O
     );
     sendMessage(container, 'transfere 500 da poupança para a corrente');
 
-    const dialog = await screen.findByRole('dialog');
+    const dialog = await screen.findByRole('dialog', { name: /^(Registrar |Contribuir |Criar )/ });
     expect(within(dialog).getByRole('heading', { name: 'Registrar transferência' })).toBeTruthy();
     // Display hints: a sheet mostra os NOMES das contas, nunca os IDs crus.
     expect(within(dialog).getAllByText('Poupança').length).toBeGreaterThan(0);

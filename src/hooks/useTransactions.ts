@@ -16,6 +16,7 @@ import {
 } from '../shared/lib/firebaseErrorHandling';
 import { generateSafeOperationId } from '../shared/lib/operationTrace';
 import { outboxPut, outboxDelete, outboxList } from '../shared/lib/offlineOutbox';
+import { todayLocalISO } from '../shared/lib/txDate';
 import toast from 'react-hot-toast';
 import {
   normalizeTransaction,
@@ -609,7 +610,7 @@ export function useTransactions(
       value_cents: optimisticCentavos,
       type:        'saida',
       category:    'Outros',
-      date:        new Date().toISOString().slice(0, 10),
+      date:        todayLocalISO(),
       ...enriched,
       id:        tempId,
       uid,
@@ -670,7 +671,7 @@ export function useTransactions(
       const cents  = getTxCentavos(entry.data) ?? (0 as Centavos);
       const optimistic = {
         description: '', value: fromCentavos(cents), value_cents: cents,
-        type: 'saida', category: 'Outros', date: new Date().toISOString().slice(0, 10),
+        type: 'saida', category: 'Outros', date: todayLocalISO(),
         ...entry.data, id: tempId, uid, createdAt: now, updatedAt: now,
       } as Transaction;
       pendingAdds.current.set(tempId, optimistic);
@@ -758,7 +759,7 @@ export function useTransactions(
         value_cents: optimisticCentavos,
         type:        'saida',
         category:    'Outros',
-        date:        new Date().toISOString().slice(0, 10),
+        date:        todayLocalISO(),
         ...enriched,
         id:        tempId,
         uid,

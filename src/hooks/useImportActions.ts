@@ -10,6 +10,30 @@ import {
   logSanitizedFirebaseError,
 } from '../shared/lib/firebaseErrorHandling';
 
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/**
+ * Resumo da gravação para o usuário: quantas entraram, quantas já existiam
+ * (deduplicadas na gravação por import_hash/FITID) e quantas eram inválidas.
+ */
+export function importResultMessage({ added, duplicates, invalid }: ImportResult): string {
+  const parts: string[] = [];
+  if (added > 0) {
+    parts.push(`${plural(added, 'transação adicionada', 'transações adicionadas')} ao cofre.`);
+  } else if (duplicates > 0) {
+    parts.push('Nenhuma transação nova.');
+  } else {
+    parts.push('0 transações adicionadas ao cofre.');
+  }
+  if (duplicates > 0) {
+    parts.push(`${plural(duplicates, 'já existia e não foi gravada', 'já existiam e não foram gravadas')} de novo.`);
+  }
+  if (invalid > 0) {
+    parts.push(`${plural(invalid, 'linha inválida ignorada', 'linhas inválidas ignoradas')}.`);
+  }
+  return parts.join(' ');
+}
+
 interface UseImportActionsReturn {
   handleImport: (parsedData: Partial<Transaction>[]) => Promise<ImportResult | undefined>;
 }
@@ -36,8 +60,13 @@ export function useImportActions(
       }));
       const result = await FirestoreService.saveAllTransactions(uid, withCentavos);
 
-      const added = result.added;
-      toast.success(`${added} transaç${added === 1 ? 'ão adicionada' : 'ões adicionadas'} ao cofre.`, { id: toastId });
+      const message = importResultMessage(result);
+      if (result.added > 0) {
+        toast.success(message, { id: toastId, duration: result.duplicates > 0 ? 6000 : 4000 });
+      } else {
+        // Nada gravado: aviso neutro e mais demorado, para não parecer que falhou calado.
+        toast(message, { id: toastId, icon: '🛡️', duration: 8000 });
+      }
 
       // AI feedback toast (até 3 amostras com categoria conhecida)
       const sample = parsedData

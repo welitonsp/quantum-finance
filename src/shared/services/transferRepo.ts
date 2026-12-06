@@ -54,9 +54,11 @@ const transferRepoFirebase = {
 };
 
 /**
- * Supabase: a RPC create_transfer (security definer, migrações 0001/0003) grava a
- * transação 'transferencia' e move os saldos das duas contas na mesma transação
- * SQL, com idempotência por chave e histórico por trigger.
+ * Supabase: a RPC create_transfer (security definer) grava a transação
+ * 'transferencia' com idempotência por chave e histórico por trigger. Desde a
+ * migração 0037 ela não mexe no saldo de abertura: o cash_position soma a
+ * transferência pela data (sai da origem e entra no destino quando a data
+ * chega), e o dono pode excluir ou corrigir valor, data e descrição.
  */
 export const transferRepoSupabase: typeof transferRepoFirebase = {
   async createTransferWithHistory(uid: string, data: TransferCreateDTO): Promise<string> {

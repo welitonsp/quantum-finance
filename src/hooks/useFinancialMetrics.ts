@@ -10,7 +10,7 @@ import { logSanitizedFirebaseError } from '../shared/lib/firebaseErrorHandling';
 import Decimal from 'decimal.js';
 import type { Transaction, Account } from '../shared/types/transaction';
 import { fromCentavos, type Centavos } from '../shared/types/money';
-import { getTransactionCentavos, isInvoicePayment } from '../utils/transactionUtils';
+import { getTransactionCentavos, isInvoicePayment, isInvestmentMovement } from '../utils/transactionUtils';
 import { parseTxDate } from '../shared/lib/txDate';
 
 // ─── Public types ─────────────────────────────────────────────────────────────
@@ -196,6 +196,9 @@ export function computeFinancialMetrics(
 
   for (const tx of transactions) {
     if (!txMatchesPeriod(tx, currentMonth, currentYear)) continue;
+    // Aplicar não é gastar e resgatar não é ganhar: o aporte fica como
+    // poupança na taxa (sai da despesa) e o resgate não infla a receita.
+    if (isInvestmentMovement(tx)) continue;
 
     const amount = getTxCentavos(tx);
     const rawVal = Number(amount);
@@ -226,9 +229,19 @@ export function computeFinancialMetrics(
       }
     }
   } else {
-    // Fallback legado: usa soma de transações (preserva contratos antigos)
-    ativos   = receita;
-    passivos = despesa;
+    // Sem contas cadastradas: o patrimônio é o líquido acumulado de TODOS os
+    // lançamentos (não só os do mês filtrado). Antes usava as receitas do mês
+    // como "ativos" e as despesas do mês como "passivos", o que inventava
+    // endividamento de ~50% e meses de reserva que não existem.
+    let liquido = new Decimal(0);
+    for (const tx of transactions) {
+      const raw = Number(getTxCentavos(tx));
+      if (!Number.isFinite(raw) || isInvestmentMovement(tx)) continue;
+      if (isIncome(tx.type)) liquido = liquido.plus(Math.abs(raw));
+      else if (isExpense(tx.type) && !isInvoicePayment(tx)) liquido = liquido.minus(Math.abs(raw));
+    }
+    ativos   = Decimal.max(liquido, 0);
+    passivos = Decimal.max(liquido.negated(), 0);
   }
 
   // ── 2b. Faturas abertas de cartões (fonte: useCreditCards.totalFaturaCents) ──

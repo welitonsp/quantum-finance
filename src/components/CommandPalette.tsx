@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useMemo } from 'react';
+import { useEffect, useRef, useState, useMemo, useCallback } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import toast from 'react-hot-toast';
 import {
@@ -68,11 +68,15 @@ interface BuildCommandsArgs {
   navigate: (page: string) => void;
   togglePrivacy: () => void;
   isPrivacyMode: boolean;
+  onNewTransaction: () => void;
 }
 
-function buildCommands({ navigate, togglePrivacy, isPrivacyMode }: BuildCommandsArgs): CommandItem[] {
+function buildCommands({ navigate, togglePrivacy, isPrivacyMode, onNewTransaction }: BuildCommandsArgs): CommandItem[] {
   return [
-    { id: 'new-transaction',       label: 'Nova Transação',            description: 'Adicionar receita ou despesa',              icon: Plus,         shortcut: 'Alt+N', group: 'Ações',    action: () => { toast.success('Abrindo formulário de transação…'); navigate('dashboard'); } },
+    ...(isPrivacyMode ? [] : [{
+      id: 'new-transaction', label: 'Nova Transação', description: 'Adicionar receita ou despesa',
+      icon: Plus, shortcut: 'Alt+N', group: 'Ações', action: onNewTransaction,
+    }]),
     { id: 'go-dashboard',         label: 'Início',                    description: 'Ir para o painel principal',                icon: TrendingUp,   shortcut: null,    group: 'Navegar',  action: () => { navigate('dashboard');          toast.success('Início'); } },
     { id: 'go-history',           label: 'Movimentações',             description: 'Histórico completo de transações',           icon: Clock,        shortcut: null,    group: 'Navegar',  action: () => { navigate('history');            toast.success('Movimentações'); } },
     { id: 'go-reports',           label: 'BI & Relatórios',           description: 'Gráficos e análises financeiras',            icon: BarChart2,    shortcut: null,    group: 'Navegar',  action: () => { navigate('reports');            toast.success('BI & Relatórios'); } },
@@ -90,13 +94,13 @@ function buildCommands({ navigate, togglePrivacy, isPrivacyMode }: BuildCommands
     { id: 'go-timeline',          label: 'Timeline Financeira',       description: 'Passado registrado + futuro projetado 90d',  icon: CalendarRange, shortcut: null,    group: 'Navegar',  action: () => { navigate('timeline');           toast.success('Timeline Financeira'); } },
     { id: 'go-planning',          label: 'Planejamento',              description: 'Orçamentos por categoria e metas de poupança', icon: Target,       shortcut: null,    group: 'Navegar',  action: () => { navigate('planning');           toast.success('Planejamento'); } },
     { id: 'go-patrimonio',        label: 'Patrimônio & Objetivos',    description: 'Visão consolidada de ativos, passivos e metas', icon: Wallet,       shortcut: null,    group: 'Navegar',  action: () => { navigate('patrimonio');         toast.success('Patrimônio & Objetivos'); } },
-    { id: 'go-copilot',           label: 'Copilot IA',                description: 'Insights locais com fonte, confiança e confirmação', icon: BrainCircuit, shortcut: null,    group: 'Navegar',  action: () => { navigate('copilot');            toast.success('Copilot IA'); } },
+    { id: 'go-copilot',           label: 'Quantum Intelligence',                description: 'Análises locais e ferramentas de IA', icon: BrainCircuit, shortcut: null,    group: 'Navegar',  action: () => { navigate('copilot');            toast.success('Quantum Intelligence'); } },
     { id: 'go-cofre',             label: 'Cofre & Governança',        description: 'LGPD, auditoria, permissões IA e histórico',         icon: ShieldCheck,  shortcut: null,    group: 'Navegar',  action: () => { navigate('cofre');              toast.success('Cofre & Governança'); } },
     { id: 'go-calendar',          label: 'Calendário Financeiro',     description: 'Vencimentos, fechamentos de cartão e prazos de metas', icon: CalendarDays, shortcut: null,    group: 'Navegar',  action: () => { navigate('calendar');           toast.success('Calendário Financeiro'); } },
     {
       id:          'toggle-privacy',
       label:       isPrivacyMode ? 'Desativar Modo Privacidade' : 'Ativar Modo Privacidade',
-      description: isPrivacyMode ? 'Mostrar valores reais' : 'Ocultar todos os valores',
+      description: isPrivacyMode ? 'Voltar a exibir os dados ocultos' : 'Ocultar dados nas áreas compatíveis',
       icon:        isPrivacyMode ? Eye : EyeOff,
       shortcut:    'Alt+P',
       group:       'Preferências',
@@ -108,10 +112,10 @@ function buildCommands({ navigate, togglePrivacy, isPrivacyMode }: BuildCommands
 interface Props {
   isOpen: boolean;
   onClose: () => void;
-  onNewTransaction?: () => void;
+  onNewTransaction: () => void;
 }
 
-export default function CommandPalette({ isOpen, onClose }: Props) {
+export default function CommandPalette({ isOpen, onClose, onNewTransaction }: Props) {
   const [query,    setQuery]    = useState('');
   const [focusIdx, setFocusIdx] = useState(0);
   const inputRef               = useRef<HTMLInputElement>(null);
@@ -120,13 +124,13 @@ export default function CommandPalette({ isOpen, onClose }: Props) {
   const { togglePrivacy, isPrivacyMode } = usePrivacy();
   const { setCurrentPage }               = useNavigation();
 
-  const navigate = (page: string) => { setCurrentPage(page); onClose(); };
+  const navigate = useCallback((page: string) => { setCurrentPage(page); onClose(); }, [setCurrentPage, onClose]);
 
   const allCommands = useMemo<CommandItem[]>(() => {
-    const base = buildCommands({ navigate, togglePrivacy, isPrivacyMode });
+    const base = buildCommands({ navigate, togglePrivacy, isPrivacyMode, onNewTransaction });
     return [...QUICK_ACTION_COMMANDS, ...base];
 
-  }, [isPrivacyMode]);
+  }, [navigate, togglePrivacy, isPrivacyMode, onNewTransaction]);
 
   const filtered = useMemo<CommandItem[]>(() => {
     if (!query.trim()) return allCommands;

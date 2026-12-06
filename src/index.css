@@ -9,6 +9,10 @@
   /* ─── Tokens de Tema (Light) ─── */
   :root {
     color-scheme: light;
+    --q-badge-success-fg: #047857;
+    --q-badge-danger-fg: #B91C1C;
+    --q-badge-warning-fg: #92400E;
+    --q-focus: #047857;
     --q-bg:           #F8FAFC;
     --q-bg-rgb:      248 250 252;
     --q-bg-sec:       #F1F5F9;
@@ -28,13 +32,13 @@
     --q-danger:       #FF4757;
 
     /* Glass surfaces — light */
-    --q-glass-bg:          rgba(255, 255, 255, 0.72);
-    --q-glass-bg-elite:    linear-gradient(135deg, rgba(255,255,255,0.92) 0%, rgba(241,245,249,0.96) 100%);
+    --q-glass-bg:          var(--q-card);
+    --q-glass-bg-elite:    var(--q-card);
     --q-glass-border:      rgba(226, 232, 240, 0.85);
-    --q-glass-shadow:      0 4px 24px rgba(15,23,42,0.08), inset 0 1px 0 rgba(255,255,255,0.9);
-    --q-glass-shadow-h:    0 4px 32px rgba(15,23,42,0.12), 0 0 20px rgba(0,230,138,0.07), inset 0 1px 0 rgba(255,255,255,0.95);
-    --q-glass-elite-sh:    0 8px 32px rgba(15,23,42,0.10), 0 0 0 1px rgba(0,230,138,0.06), inset 0 1px 0 rgba(255,255,255,0.8);
-    --q-glass-elite-sh-h:  0 8px 40px rgba(15,23,42,0.15), inset 0 1px 0 rgba(255,255,255,0.9);
+    --q-glass-shadow: 0 1px 3px rgba(15,23,42,0.08);
+    --q-glass-shadow-h: 0 4px 12px rgba(15,23,42,0.10);
+    --q-glass-elite-sh: 0 2px 8px rgba(15,23,42,0.08);
+    --q-glass-elite-sh-h: 0 4px 16px rgba(15,23,42,0.12);
 
     /* Inputs — light */
     --q-input-bg:     rgba(241, 245, 249, 0.85);
@@ -55,6 +59,10 @@
   /* ─── Tokens de Tema (Dark) ─── */
   .dark {
     color-scheme: dark;
+    --q-badge-success-fg: #00E68A;
+    --q-badge-danger-fg: #FF7B87;
+    --q-badge-warning-fg: #FFB800;
+    --q-focus: #00E68A;
     --q-bg:           #0A0E17;
     --q-bg-rgb:      10 14 23;
     --q-bg-sec:       #0F1520;
@@ -67,20 +75,20 @@
     --q-border-rgb:  30 42 63;
     --q-fg:           #E8ECF4;
     --q-fg-rgb:      232 236 244;
-    --q-fg-muted:     #6B7A94;
-    --q-fg-muted-rgb: 107 122 148;
+    --q-fg-muted:     #9CAAC0;
+    --q-fg-muted-rgb: 156 170 192;
     --q-success:      #00E68A;
     --q-warning:      #F59E0B;
     --q-danger:       #FF4757;
 
     /* Glass surfaces — dark */
-    --q-glass-bg:          rgba(19, 26, 42, 0.72);
-    --q-glass-bg-elite:    linear-gradient(135deg, rgba(19,26,42,0.92) 0%, rgba(15,21,32,0.96) 100%);
+    --q-glass-bg:          var(--q-card);
+    --q-glass-bg-elite:    var(--q-card);
     --q-glass-border:      rgba(30, 42, 63, 0.85);
-    --q-glass-shadow:      0 4px 24px rgba(0,0,0,0.30), inset 0 1px 0 rgba(255,255,255,0.04);
-    --q-glass-shadow-h:    0 4px 32px rgba(0,0,0,0.40), 0 0 20px rgba(0,230,138,0.06), inset 0 1px 0 rgba(255,255,255,0.06);
-    --q-glass-elite-sh:    0 8px 32px rgba(0,0,0,0.40), 0 0 0 1px rgba(0,230,138,0.05), inset 0 1px 0 rgba(255,255,255,0.05);
-    --q-glass-elite-sh-h:  0 8px 40px rgba(0,0,0,0.50), inset 0 1px 0 rgba(255,255,255,0.07);
+    --q-glass-shadow: 0 1px 3px rgba(15,23,42,0.08);
+    --q-glass-shadow-h: 0 4px 12px rgba(15,23,42,0.10);
+    --q-glass-elite-sh: 0 2px 8px rgba(15,23,42,0.08);
+    --q-glass-elite-sh-h: 0 4px 16px rgba(15,23,42,0.12);
 
     /* Inputs — dark */
     --q-input-bg:     rgba(15, 21, 32, 0.85);
@@ -129,12 +137,10 @@
     @apply relative overflow-hidden rounded-2xl transition-all duration-300;
     background: var(--q-glass-bg);
     border: 1px solid var(--q-glass-border);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
     box-shadow: var(--q-glass-shadow);
   }
   .glass-card-quantum:hover {
-    border-color: rgba(255, 255, 255, 0.15);
+    border-color: var(--q-border);
     box-shadow: var(--q-glass-shadow-h);
   }
 
@@ -143,8 +149,6 @@
     @apply relative overflow-hidden rounded-2xl transition-all duration-300;
     background: var(--q-glass-bg-elite);
     border: 1px solid rgba(0, 230, 138, 0.15);
-    backdrop-filter: blur(24px);
-    -webkit-backdrop-filter: blur(24px);
     box-shadow: var(--q-glass-elite-sh);
   }
   .glass-card-elite:hover {
@@ -182,7 +186,7 @@
   .btn-quantum-danger {
     @apply px-5 py-2.5 rounded-xl font-bold text-sm transition-all duration-200 active:scale-95;
     background: rgba(255, 71, 87, 0.15);
-    color: #FF4757;
+    color: var(--q-badge-danger-fg);
     border: 1px solid rgba(255, 71, 87, 0.3);
     box-shadow: 0 0 12px rgba(255, 71, 87, 0.1);
   }
@@ -195,7 +199,7 @@
   .badge-quantum-green {
     @apply text-xs font-bold px-2.5 py-1 rounded-lg;
     background: rgba(0, 230, 138, 0.12);
-    color: #00E68A;
+    color: var(--q-badge-success-fg);
     border: 1px solid rgba(0, 230, 138, 0.2);
   }
   .badge-quantum-red {
@@ -207,7 +211,7 @@
   .badge-quantum-gold {
     @apply text-xs font-bold px-2.5 py-1 rounded-lg;
     background: rgba(255, 184, 0, 0.12);
-    color: #FFB800;
+    color: var(--q-badge-warning-fg);
     border: 1px solid rgba(255, 184, 0, 0.2);
   }
 
@@ -245,5 +249,28 @@
     @apply h-full rounded-full transition-all duration-700 ease-out;
     background: linear-gradient(90deg, #00E68A, #00B86E);
     box-shadow: 0 0 8px rgba(0, 230, 138, 0.4);
+  }
+}
+
+@layer base {
+  :where(button, a, input, select, textarea, [tabindex]):focus-visible {
+    outline: 2px solid var(--q-focus);
+    outline-offset: 3px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shimmer-text {
+    animation: none;
+    background: none;
+    -webkit-text-fill-color: currentColor;
+  }
+  .glass-card-quantum, .glass-card-elite, .btn-quantum-primary,
+  .btn-quantum-secondary, .btn-quantum-danger, .progress-quantum-fill {
+    transition: none;
+    transform: none;
+  }
+  .glass-card-elite:hover, .btn-quantum-primary:hover {
+    transform: none;
   }
 }
