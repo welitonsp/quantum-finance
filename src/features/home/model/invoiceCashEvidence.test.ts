@@ -56,6 +56,14 @@ describe('faturas no caixa da Home', () => {
     expect(predict([{ ...invoice, dueDate: '2026-02-30' }]).closing).toEqual({ state: 'partial' });
   });
 
+  it('classifica conflito acima de desatualização, independentemente da ordem', () => {
+    const stale = { ...invoice, observedOn: '2026-12-05' };
+    const conflicting = { ...invoice, openCents: 0 };
+    for (const rows of [[stale, conflicting], [conflicting, stale]]) {
+      expect(invoiceCashObligations(today, 'complete', rows)).toEqual({ coverage: 'partial', events: [] });
+    }
+  });
+
   it('não debita novamente uma fatura confirmadamente quitada', () => {
     expect(predict([{ ...invoice, openCents: 0 }]).closing).toEqual({
       state: 'ready', value: { mode: 'known-bills-only', closingCents: 40000, firstNegativeDate: null },

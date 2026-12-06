@@ -33,6 +33,7 @@ export function invoiceCashObligations(
   if (!isCivilDate(asOf)) return { coverage: 'unavailable', events: [] };
 
   const events = new Map<string, Extract<CashEvent, { kind: 'obligation' }>>();
+  let hasStaleEvidence = false;
   for (const invoice of invoices) {
     if (invoice.source !== 'issuer-reconciled'
       || !invoice.cardId || invoice.cardId !== invoice.cardId.trim()
@@ -42,7 +43,9 @@ export function invoiceCashObligations(
       || invoice.openCents < 0) {
       return { coverage: 'partial', events: [] };
     }
-    if (invoice.observedOn < asOf) return { coverage: 'stale', events: [] };
+    // Continue validating the complete set so malformed or conflicting rows
+    // always take precedence over staleness, regardless of input ordering.
+    if (invoice.observedOn < asOf) hasStaleEvidence = true;
 
     const id = invoiceId(invoice.cardId, invoice.period);
     const previous = events.get(id);
@@ -57,6 +60,7 @@ export function invoiceCashObligations(
       state: invoice.openCents === 0 ? 'settled' : 'open',
     });
   }
+  if (hasStaleEvidence) return { coverage: 'stale', events: [] };
   return { coverage: 'complete', events: [...events.values()] };
 }
 
