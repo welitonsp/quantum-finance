@@ -7,10 +7,17 @@ insert into auth.users (id) values
   ('00000000-0000-0000-0000-0000000000a1'),  -- dono
   ('00000000-0000-0000-0000-0000000000a2'),  -- convidado
   ('00000000-0000-0000-0000-0000000000a3');  -- estranho
+insert into auth.mfa_factors (user_id, status)
+select id, 'verified' from auth.users
+where id in (
+  '00000000-0000-0000-0000-0000000000a1',
+  '00000000-0000-0000-0000-0000000000a2',
+  '00000000-0000-0000-0000-0000000000a3'
+);
 
 create function pg_temp.login(uid text, email text) returns void language sql as $$
   select set_config('request.jwt.claim.sub', uid, true),
-         set_config('request.jwt.claims', json_build_object('sub', uid, 'email', email)::text, true);
+         set_config('request.jwt.claims', json_build_object('sub', uid, 'email', email, 'aal', 'aal2')::text, true);
 $$;
 grant execute on function pg_temp.login(text, text) to authenticated;
 
