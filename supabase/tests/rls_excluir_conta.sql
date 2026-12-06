@@ -6,11 +6,18 @@ begin;
 insert into auth.users (id) values
   ('00000000-0000-0000-0000-0000000000f1'),
   ('00000000-0000-0000-0000-0000000000f2');
+insert into auth.mfa_factors (user_id, status)
+select id, 'verified' from auth.users
+where id in (
+  '00000000-0000-0000-0000-0000000000f1',
+  '00000000-0000-0000-0000-0000000000f2'
+);
 
 create function pg_temp.login(uid text, auth_age_seconds int) returns void language sql as $$
   select set_config('request.jwt.claim.sub', uid, true),
          set_config('request.jwt.claims', json_build_object(
            'sub', uid,
+           'aal', 'aal2',
            'amr', json_build_array(json_build_object(
              'method', 'password',
              'timestamp', extract(epoch from now())::bigint - auth_age_seconds))
@@ -67,7 +74,7 @@ exception when sqlstate 'QF401' then null;
 end $$;
 
 -- sem claim amr também é recusado
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000f1"}', true) \g /dev/null
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000f1","aal":"aal2"}', true) \g /dev/null
 do $$ begin
   perform public.delete_my_account();
   raise exception 'FALHA: excluiu conta sem amr';

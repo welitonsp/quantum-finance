@@ -8,11 +8,19 @@ insert into auth.users (id) values
   ('00000000-0000-0000-0000-0000000000c1'),  -- consentiu
   ('00000000-0000-0000-0000-0000000000c2'),  -- sem linha de consentimento
   ('00000000-0000-0000-0000-0000000000c3');  -- consentimento com ai = false
+insert into auth.mfa_factors (user_id, status)
+select id, 'verified' from auth.users
+where id in (
+  '00000000-0000-0000-0000-0000000000c1',
+  '00000000-0000-0000-0000-0000000000c2',
+  '00000000-0000-0000-0000-0000000000c3'
+);
 insert into public.user_consents (user_id, ai) values
   ('00000000-0000-0000-0000-0000000000c1', true),
   ('00000000-0000-0000-0000-0000000000c3', false);
 
 set local role authenticated;
+select set_config('request.jwt.claims', '{"aal":"aal2"}', true) \g /dev/null
 
 -- sem login → QF401
 do $$ begin
