@@ -19,7 +19,7 @@ function fakeClient(over: Record<string, AnyFn> = {}) {
     signOut: vi.fn(async () => ({ error: null })),
     onAuthStateChange: vi.fn(() => ({ data: { subscription: { unsubscribe: vi.fn() } } })),
     mfa: {
-      getAuthenticatorAssuranceLevel: vi.fn(async () => ({ data: { currentLevel: 'aal1', nextLevel: 'aal1' }, error: null })),
+      getAuthenticatorAssuranceLevel: vi.fn(async () => ({ data: { currentLevel: 'aal2', nextLevel: 'aal2' }, error: null })),
       listFactors: vi.fn(async () => ({ data: { totp: [] }, error: null })),
       enroll: vi.fn(),
       challengeAndVerify: vi.fn(async () => ({ data: {}, error: null })),
@@ -50,8 +50,17 @@ describe('supabase auth', () => {
     expect(await resolveAuthStage(null, client)).toEqual({ kind: 'signed_out' });
   });
 
-  it('sem MFA inscrito: entra direto', async () => {
-    const { client } = fakeClient();
+  it('sem MFA inscrito: pede o cadastro do autenticador, não entra', async () => {
+    const { client } = fakeClient({
+      getAuthenticatorAssuranceLevel: async () => ({ data: { currentLevel: 'aal1', nextLevel: 'aal1' }, error: null }),
+    });
+    expect((await resolveAuthStage(session, client)).kind).toBe('needs_enrollment');
+  });
+
+  it('com MFA verificado em aal2: entra', async () => {
+    const { client } = fakeClient({
+      getAuthenticatorAssuranceLevel: async () => ({ data: { currentLevel: 'aal2', nextLevel: 'aal2' }, error: null }),
+    });
     expect((await resolveAuthStage(session, client)).kind).toBe('signed_in');
   });
 
@@ -120,6 +129,13 @@ describe('supabase auth', () => {
       enroll: async () => ({ data: { id: 'f9', totp: { qr_code: '<svg/>', secret: 'ABC', uri: 'otpauth://x' } }, error: null }),
     });
     expect(await startTotpEnrollment(client)).toEqual({ factorId: 'f9', qrCodeSvg: '<svg/>', secretKey: 'ABC', otpauthUrl: 'otpauth://x' });
+  });
+
+  it('QR já vem como data URI do supabase-js: devolve só o SVG (sem prefixo duplicado)', async () => {
+    const { client } = fakeClient({
+      enroll: async () => ({ data: { id: 'f9', totp: { qr_code: 'data:image/svg+xml;utf-8,<svg/>', secret: 'ABC', uri: 'otpauth://x' } }, error: null }),
+    });
+    expect((await startTotpEnrollment(client)).qrCodeSvg).toBe('<svg/>');
   });
 
   it('confirma inscrição com código normalizado e recusa formato inválido', async () => {
