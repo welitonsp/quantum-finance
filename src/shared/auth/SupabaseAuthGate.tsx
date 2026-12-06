@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import toast from 'react-hot-toast';
+import toast, { Toaster } from 'react-hot-toast';
 import LoginScreen from '../../components/LoginScreen';
 import MfaPanelSupabase from '../../features/settings/MfaPanelSupabase';
 import { useSupabaseAuth } from './useSupabaseAuth';
@@ -31,6 +31,10 @@ export default function SupabaseAuthGate({ children }: Props) {
     // abre. Ao confirmar o código a sessão vira aal2 e o gate libera sozinho.
     return (
       <main className="flex min-h-screen items-center justify-center bg-quantum-bg p-4">
+        <Toaster
+          position="bottom-right"
+          toastOptions={{ style: { background: '#1e293b', color: '#fff', borderRadius: '12px' } }}
+        />
         <div className="w-full max-w-md space-y-4 rounded-2xl border border-quantum-border bg-quantum-bgSecondary p-6">
           <h1 className="text-lg font-bold text-quantum-fg">Proteja sua conta para continuar</h1>
           <p className="text-sm text-quantum-fgMuted">
