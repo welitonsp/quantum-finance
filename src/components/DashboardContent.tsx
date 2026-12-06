@@ -1,7 +1,7 @@
 import { useMemo, useCallback, useState, lazy, Suspense } from 'react';
 import { motion } from 'framer-motion';
 import {
-  ArrowRightLeft, AlertTriangle,
+  AlertTriangle,
   CheckCircle2, Activity, Landmark, Info, Target,
 } from 'lucide-react';
 
@@ -92,6 +92,7 @@ interface Props {
   debtsRemainingCents?: Centavos;
   /** true quando o saldo é o de caixa de hoje (cash_position); a fatura aberta ainda vai sair dele. */
   saldoIsCash?: boolean;
+  monthlyTotalsStatus?: 'partial' | 'unavailable' | undefined;
 }
 
 const containerVariants = {
@@ -128,6 +129,7 @@ export default function DashboardContent({
   totalFaturaCents,
   debtsRemainingCents,
   saldoIsCash = false,
+  monthlyTotalsStatus,
 }: Props) {
   const { currentMonth, currentYear, setCurrentPage } = useNavigation();
   // ── Hero metrics from existing moduleBalances prop ────────────────────────
@@ -310,7 +312,7 @@ export default function DashboardContent({
       variants={containerVariants}
       initial="hidden"
       animate="visible"
-      className="max-w-[1800px] mx-auto px-4 md:px-6 py-8 space-y-6"
+      className="max-w-[1440px] mx-auto px-4 md:px-6 py-5 md:py-8 space-y-5 md:space-y-6"
     >
       {/* ════════════════════════════════════════════════════════
           ACIMA DA DOBRA — 4 elementos fixos
@@ -332,6 +334,7 @@ export default function DashboardContent({
         saldo={saldo}
         receitas={receitas}
         despesas={despesas}
+        monthlyTotalsStatus={monthlyTotalsStatus}
         investido={investidoMes}
         incomeDelta={incomeDelta}
         score={hasFinancialData ? canonicalScore : null}
@@ -621,17 +624,6 @@ export default function DashboardContent({
           successMessage="Orçamento criado com sucesso."
         />
       )}
-
-      {/* ── FAB MOBILE ──────────────────────────────────────────
-          Acima da barra inferior (z-40) e do botão da IA (5rem + área segura), e abaixo
-          do menu lateral aberto: antes cobria o item "Mais" da barra. */}
-      <button
-        onClick={() => setIsFormOpen(true)}
-        className="fixed bottom-[calc(9.5rem+env(safe-area-inset-bottom))] right-6 lg:hidden w-14 h-14 bg-gradient-to-br from-cyan-500 to-violet-500 rounded-full flex items-center justify-center shadow-2xl shadow-cyan-500/50 z-30 active:scale-95 transition-transform"
-        aria-label="Nova transação"
-      >
-        <ArrowRightLeft className="w-6 h-6 text-quantum-fg" />
-      </button>
 
       <style>{`
         @keyframes slowRotate { 0% { transform: translate(-30%, -30%) rotate(0deg); } 100% { transform: translate(-30%, -30%) rotate(360deg); } }

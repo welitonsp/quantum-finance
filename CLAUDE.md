@@ -3,6 +3,15 @@
 > Este arquivo é o ponto de entrada de contexto para qualquer agente de IA (Claude, Codex, etc.) que trabalhe no projeto. Mantenha-o atualizado a cada marco relevante. Não use este arquivo para guardar credenciais ou dados sensíveis.
 > **Histórico de fases/PRs:** [docs/HISTORICO-FASES.md](docs/HISTORICO-FASES.md) · **Decisões arquiteturais:** [docs/DECISOES-ARQUITETURA.md](docs/DECISOES-ARQUITETURA.md)
 
+## Comece pelo checklist vivo
+
+Antes de abrir ou retomar um PR, leia [onde estamos e o que vem a seguir](docs/PENDENCIAS.md#retomada-do-projeto--2026-12-05). Essa seção tem prioridade sobre os resumos históricos abaixo. Para a Home, siga a [especificação P14](docs/product/P14-HOME-HOJE.md).
+
+## Quantum Intelligence (P6)
+
+- A aba IA separa análises locais de ferramentas com consentimento. Os cartões usam lançamentos disponíveis no dispositivo, identificam período e fontes, e não enviam informações ao provedor de IA. O modo privacidade remove os cartões e os detalhes acessíveis.
+- Consultar análises ou navegar para Planejamento não grava nem gera evento de auditoria. O contrato de consentimento, confirmação humana e auditoria das ferramentas existentes permanece inalterado no servidor.
+
 ## Estado Atual — 2026-07-15 (F-12 e F-13 fechados; pronto p/ re-auditoria)
 
 - **2026-11-21 — virada para Supabase + Vercel:** produção roda com `VITE_AUTH_PROVIDER=supabase` (`.env.production`); o Firebase não é inicializado nesse build. Banco/RLS/RPCs em `supabase/migrations/` (testes em `supabase/tests/`), IA na função de borda `supabase/functions/quantum-ai` (secret `GEMINI_API_KEY`), recorrentes pelo pg_cron (`run_due_recurring_tasks`, 04:00 UTC). Login: e-mail e senha ou Google + TOTP. Push FCM desligado no Supabase. Código Firebase (`functions/`, `firestore.rules`, hooks `*Firebase`) segue no repositório até a limpeza; as seções abaixo sobre Cloud Functions/Firestore descrevem o legado.

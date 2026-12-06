@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quantum Finance · Conferência manual de saldo</title>
+<style>
+:root{font:16px/1.5 system-ui,sans-serif;color:#16233a;background:#f6f8fb}
+main{max-width:36rem;margin:2rem auto;padding:1rem}
+section{background:#fff;border:1px solid #cbd5e1;border-radius:1rem;padding:clamp(1rem,4vw,2rem)}
+h1,p{margin-top:0}h1{line-height:1.2}form{display:grid;gap:1rem}
+label:not(.check){display:grid;gap:.25rem}input:not([type=checkbox]),select,button{font:inherit;padding:.45rem .65rem;border:1px solid #64748b;border-radius:.5rem;background:#fff;color:inherit}
+input,select{min-width:0;width:100%;box-sizing:border-box}.check{display:flex;align-items:flex-start;gap:.5rem}
+button{cursor:pointer}button[type=submit]{color:white;background:#173d71}.actions{display:flex;gap:.5rem;flex-wrap:wrap}
+#result{margin:1rem 0;padding:1rem;border-radius:.5rem;background:#eaf0f8;font-variant-numeric:tabular-nums}
+:focus-visible{outline:3px solid #2563eb;outline-offset:3px}[hidden]{display:none!important}
+</style>
+<main>
+<section aria-labelledby="title">
+<p>Quantum Finance · protótipo com dados fictícios</p>
+<h1 id="title">Conferir saldo</h1>
+<p>Use números fictícios. O protótipo não salva valores, não pede extrato e não conecta ao banco. Ele simula uma conta de uso diário.</p>
+<form id="confirm" autocomplete="off">
+<label>Qual número está no extrato?
+<select id="kind"><option value="available-after-holds">Disponível, já descontados os bloqueios</option><option value="settled-before-holds">Liquidado, antes de descontar os bloqueios</option></select>
+</label>
+<label>Valor em reais<input id="amount" inputmode="decimal" placeholder="850,00" required></label>
+<label id="hold-field" hidden>Valor bloqueado em reais<input id="hold" inputmode="decimal" placeholder="150,00" disabled></label>
+<label class="check"><input id="no-credit" type="checkbox">O valor não inclui cheque especial nem outro limite de crédito.</label>
+<label class="check"><input id="read-now" type="checkbox">Conferi esse saldo agora, não em um extrato antigo.</label>
+<div class="actions"><button type="submit">Conferir saldo</button><button type="button" id="invalidate">Simular novo lançamento</button><button type="reset">Limpar valores</button></div>
+</form>
+<p id="result" role="status">Saldo não confirmado.</p>
+</section>
+</main>
+<script type="module">
+import { evaluateManualCash, parseManualBRL } from '/src/features/home/model/manualCashConfirmation.ts';
+const el = (id) => document.getElementById(id);
+const form = el('confirm'), kind = el('kind'), amount = el('amount'), hold = el('hold'), noCredit = el('no-credit'), result = el('result');
+let confirmed = null, revision = 0;
+const timeZone = 'America/Sao_Paulo';
+const money = new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
+const when = new Intl.DateTimeFormat('pt-BR',{timeZone,dateStyle:'short',timeStyle:'short'});
+function toggleHold(){
+  const gross = kind.value === 'settled-before-holds';
+  el('hold-field').hidden = !gross; hold.disabled = !gross; hold.required = gross;
+  if(!gross) hold.value = '';
+}
+function show(message){ if(result.textContent !== message) result.textContent = message; }
+function render(){
+  const decision = evaluateManualCash({
+    scope:{state:'complete',accounts:[{id:'exemplo',use:'daily-cash',revision:String(revision)}]},
+    confirmations:confirmed ? [confirmed] : [], now:new Date().toISOString(), timeZone,
+  });
+  if(decision.state === 'confirmed'){
+    show('Conferido manualmente em '+when.format(new Date(decision.oldestAt))+': '+money.format(decision.cents/100)+'. Não é saldo em tempo real.');
+    return;
+  }
+  const reason = {changed:'Há um lançamento posterior. Confira novamente.',expired:'A confirmação é de outro dia. Confira novamente.', 'includes-credit':'Confirme um valor sem limite de crédito.', invalid:'Confira o valor e o bloqueio informado.'}[decision.reason];
+  show('Saldo não confirmado.'+(reason?' '+reason:''));
+}
+kind.addEventListener('change',toggleHold);
+form.addEventListener('input',()=>{confirmed=null;render();});
+form.addEventListener('submit',(event)=>{
+  event.preventDefault();
+  if(!el('read-now').checked){confirmed=null;show('Saldo não confirmado. Informe apenas uma posição conferida agora.');return;}
+  const cents = parseManualBRL(amount.value), gross = kind.value === 'settled-before-holds';
+  const holdCents = gross ? parseManualBRL(hold.value) : 0;
+  if(cents === null || holdCents === null){ confirmed=null; show('Saldo não confirmado. Digite valores em reais, como 850,00.');return; }
+  confirmed={
+    source:'manual-statement',accountId:'exemplo',observedAt:new Date().toISOString(),revision:String(revision),
+    currency:'BRL',excludesCredit:noCredit.checked,
+    amount:gross?{kind:'settled-before-holds',cents,holdCents}:{kind:'available-after-holds',cents},
+  };
+  render();
+});
+el('invalidate').addEventListener('click',()=>{revision++;render();});
+form.addEventListener('reset',()=>{confirmed=null;show('Saldo não confirmado.');setTimeout(toggleHold,0);});
+window.addEventListener('focus',render);
+setInterval(()=>{if(confirmed)render();},15_000);
+toggleHold();
+</script>
+</html>

@@ -21,23 +21,23 @@ describe('CommandPalette — foco do input ao abrir', () => {
   });
 
   it('input recebe foco quando a paleta abre', async () => {
-    const { rerender } = render(<CommandPalette isOpen={false} onClose={vi.fn()} />);
+    const { rerender } = render(<CommandPalette onNewTransaction={vi.fn()} isOpen={false} onClose={vi.fn()} />);
     expect(screen.queryByRole('searchbox')).toBeNull();
 
-    rerender(<CommandPalette isOpen onClose={vi.fn()} />);
+    rerender(<CommandPalette onNewTransaction={vi.fn()} isOpen onClose={vi.fn()} />);
     const input = screen.getByRole('searchbox', { name: 'Paleta de Comandos' });
     await waitFor(() => expect(input).toHaveFocus());
   });
 
   it('input tem foco quando já monta aberta (carregamento lazy com isOpen=true)', async () => {
-    render(<CommandPalette isOpen onClose={vi.fn()} />);
+    render(<CommandPalette onNewTransaction={vi.fn()} isOpen onClose={vi.fn()} />);
     await waitFor(() => expect(screen.getByRole('searchbox')).toHaveFocus());
   });
 
   it('limpa rAF e timeout ao desmontar', () => {
     const cancelSpy = vi.spyOn(window, 'cancelAnimationFrame');
     const clearSpy  = vi.spyOn(window, 'clearTimeout');
-    const { unmount } = render(<CommandPalette isOpen onClose={vi.fn()} />);
+    const { unmount } = render(<CommandPalette onNewTransaction={vi.fn()} isOpen onClose={vi.fn()} />);
     unmount();
     expect(cancelSpy).toHaveBeenCalled();
     expect(clearSpy).toHaveBeenCalled();

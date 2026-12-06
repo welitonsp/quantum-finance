@@ -1,3 +1,4 @@
+import { TEST_MANUAL_CASH } from '../../shared/config/manualCashReview';
 // src/features/transactions/AccountsManager.tsx
 import { useState, useMemo, useId, useEffect, useRef } from 'react';
 import toast from 'react-hot-toast';
@@ -10,8 +11,10 @@ import { fromCentavos } from '../../shared/schemas/financialSchemas';
 import { toCentavos } from '../../shared/types/money';
 import type { Account } from '../../shared/types/transaction';
 import { DATA_BACKEND } from '../../shared/config/backend';
+import { FinanceWorkspaceHeader } from './components/FinanceWorkspaceHeader';
 import ReconcileAccountDialog from './ReconcileAccountDialog';
 import { computeAccountsNetWorth } from './accountsNetWorth';
+import ManualCashReview from './ManualCashReview';
 
 // Fechamento do mês só existe no Supabase (RPC reconcile_account), para contas de ativo.
 const CAN_RECONCILE = DATA_BACKEND === 'supabase';
@@ -53,7 +56,7 @@ interface Props {
 }
 
 export default function AccountsManager({ uid, cardInvoiceCents = 0, debtsRemainingCents = 0 }: Props) {
-  const { accounts, loadingAccounts, addAccount, updateAccount, removeAccount } = useAccounts(uid);
+  const { accounts, loadingAccounts, addAccount, updateAccount, removeAccount, manualCashReviewRevision } = useAccounts(uid);
   const fieldId = useId();
   const [isModalOpen,     setIsModalOpen]     = useState(false);
   const [accountToDelete, setAccountToDelete] = useState<Account | null>(null);
@@ -208,40 +211,50 @@ export default function AccountsManager({ uid, cardInvoiceCents = 0, debtsRemain
         </div>
       )}
 
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <h2 className="text-xl font-black text-quantum-fg tracking-tight">Suas Contas</h2>
-          <p className="text-xs text-quantum-fgMuted dark:text-quantum-fgMuted mt-1">Gerencie seu patrimônio e acompanhe sua evolução real.</p>
-        </div>
-        <button
-          onClick={openCreate}
-          className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold rounded-xl transition-all flex items-center gap-2 shadow-lg shadow-indigo-500/30 hover:scale-105 active:scale-95"
-        >
-          <Plus className="w-4 h-4" /> Nova Conta
-        </button>
-      </div>
+      <FinanceWorkspaceHeader
+        title="Suas Contas"
+        icon={Wallet}
+        description="Acompanhe o saldo das suas contas, os ativos e as obrigações."
+        action={(
+          <button
+            type="button"
+            onClick={openCreate}
+            className="btn-quantum-primary flex min-h-11 w-full items-center justify-center gap-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-quantum-accent sm:w-auto"
+          >
+            <Plus aria-hidden="true" className="h-4 w-4" /> Nova Conta
+          </button>
+        )}
+      />
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="bg-white dark:bg-quantum-card/50 p-5 rounded-2xl border border-slate-200 dark:border-quantum-border shadow-sm">
+      {TEST_MANUAL_CASH && CAN_RECONCILE && uid && (
+        <section className="rounded-2xl border border-quantum-border bg-quantum-card p-4" aria-label="Conferência de caixa">
+          {manualCashReviewRevision !== undefined && !isSaving && !isDeleting && !accountToReconcile
+            ? <ManualCashReview key={JSON.stringify([uid, manualCashReviewRevision])} accounts={accounts} revision={manualCashReviewRevision} />
+            : <p role="status">Saldo não confirmado. Aguardando lista completa de contas.</p>}
+        </section>
+      )}
+
+      <section aria-label="Resumo das contas" className="grid grid-cols-1 gap-3 md:grid-cols-3">
+        <div className="min-w-0 rounded-2xl border border-quantum-border bg-quantum-card p-4">
           <p className="text-xs font-bold text-quantum-fgMuted uppercase tracking-wider mb-1">Patrimônio Líquido</p>
-          <p className={`text-2xl font-black ${patrimonioLiquido >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}`}>
+          <p className={`break-words text-xl font-black tabular-nums sm:text-2xl ${patrimonioLiquido >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}`}>
             {formatCurrency(patrimonioLiquido)}
           </p>
         </div>
-        <div className="bg-white dark:bg-quantum-card/50 p-5 rounded-2xl border border-slate-200 dark:border-quantum-border shadow-sm">
+        <div className="min-w-0 rounded-2xl border border-quantum-border bg-quantum-card p-4">
           <p className="text-xs font-bold text-quantum-fgMuted uppercase tracking-wider mb-1">Total de Ativos</p>
-          <p className="text-2xl font-black text-quantum-fg">{formatCurrency(totalAtivos)}</p>
+          <p className="break-words text-xl font-black tabular-nums sm:text-2xl text-quantum-fg">{formatCurrency(totalAtivos)}</p>
         </div>
-        <div className="bg-white dark:bg-quantum-card/50 p-5 rounded-2xl border border-slate-200 dark:border-quantum-border shadow-sm">
+        <div className="min-w-0 rounded-2xl border border-quantum-border bg-quantum-card p-4">
           <p className="text-xs font-bold text-quantum-fgMuted uppercase tracking-wider mb-1">Total de Passivos</p>
-          <p className="text-2xl font-black text-quantum-fg">{formatCurrency(totalPassivos)}</p>
+          <p className="break-words text-xl font-black tabular-nums sm:text-2xl text-quantum-fg">{formatCurrency(totalPassivos)}</p>
           {passivosExtrasCents > 0 && (
             <p className="text-[11px] text-quantum-fgMuted mt-1">
               Inclui {formatCurrency(fromCentavos(cardInvoiceCents))} em faturas e {formatCurrency(fromCentavos(debtsRemainingCents))} em dívidas
             </p>
           )}
         </div>
-      </div>
+      </section>
 
       {loadingAccounts ? (
         <div className="text-center py-10 text-quantum-fgMuted animate-pulse font-bold">Carregando contas...</div>
@@ -254,17 +267,17 @@ export default function AccountsManager({ uid, cardInvoiceCents = 0, debtsRemain
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {accounts.map(acc => (
-            <div key={acc.id} className="bg-white dark:bg-quantum-card/60 p-5 rounded-2xl border border-slate-200 dark:border-quantum-border shadow-sm hover:border-indigo-500/30 transition-colors group relative overflow-hidden">
+            <div key={acc.id} className="bg-white dark:bg-quantum-card/60 p-5 rounded-2xl border border-slate-200 dark:border-quantum-border shadow-sm hover:border-quantum-accent/40 transition-colors group relative overflow-hidden">
               <div className={`absolute -right-6 -bottom-6 w-24 h-24 rounded-full blur-2xl opacity-10 pointer-events-none ${
                 ['cartao','divida'].includes(acc.type) ? 'bg-red-500' : 'bg-emerald-500'
               }`} />
               <div className="flex justify-between items-start mb-4 relative z-10">
-                <div className="flex items-center gap-3">
-                  <div className="p-2.5 bg-slate-50 dark:bg-quantum-bgSecondary rounded-xl border border-slate-100 dark:border-quantum-border">
+                <div className="flex min-w-0 items-center gap-3">
+                  <div className="shrink-0 p-2.5 bg-slate-50 dark:bg-quantum-bgSecondary rounded-xl border border-slate-100 dark:border-quantum-border">
                     {getIcon(acc.type)}
                   </div>
                   <div>
-                    <h4 className="font-bold text-quantum-fg text-sm leading-tight">{acc.name}</h4>
+                    <h4 className="break-words font-bold text-quantum-fg text-sm leading-tight">{acc.name}</h4>
                     <p className="text-[10px] uppercase font-bold text-quantum-fgMuted tracking-wider mt-0.5">{acc.type}</p>
                   </div>
                 </div>
@@ -272,7 +285,7 @@ export default function AccountsManager({ uid, cardInvoiceCents = 0, debtsRemain
               <div className="relative z-10 mt-2">
                   <>
                     <p className="text-xs text-quantum-fgMuted mb-1">{acc.openingDate ? 'Saldo hoje' : 'Saldo Atual'}</p>
-                    <p className={`text-xl font-black tracking-tight ${acc.balance < 0 ? 'text-red-500 dark:text-red-400' : 'text-quantum-fg'}`}>
+                    <p className={`break-words text-xl font-black tabular-nums tracking-tight ${acc.balance < 0 ? 'text-red-500 dark:text-red-400' : 'text-quantum-fg'}`}>
                       {formatCurrency(fromCentavos(acc.balance))}
                     </p>
                     {acc.openingDate && acc.openingBalance !== undefined && (
@@ -287,7 +300,7 @@ export default function AccountsManager({ uid, cardInvoiceCents = 0, debtsRemain
                   type="button"
                   onClick={() => openEdit(acc)}
                   aria-label={`Editar ${acc.name}`}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold text-quantum-fgMuted border border-slate-200 dark:border-quantum-border hover:text-blue-400 hover:border-blue-500/40 hover:bg-blue-500/10 transition-colors"
+                  className="inline-flex min-h-11 items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold text-quantum-fgMuted border border-slate-200 dark:border-quantum-border hover:text-blue-400 hover:border-blue-500/40 hover:bg-blue-500/10 transition-colors"
                 >
                   <Pencil className="w-3.5 h-3.5" /> Editar
                 </button>
@@ -295,7 +308,7 @@ export default function AccountsManager({ uid, cardInvoiceCents = 0, debtsRemain
                   type="button"
                   onClick={() => setAccountToDelete(acc)}
                   aria-label={`Excluir ${acc.name}`}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold text-quantum-fgMuted border border-slate-200 dark:border-quantum-border hover:text-red-500 hover:border-red-500/40 hover:bg-red-500/10 transition-colors"
+                  className="inline-flex min-h-11 items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold text-quantum-fgMuted border border-slate-200 dark:border-quantum-border hover:text-red-500 hover:border-red-500/40 hover:bg-red-500/10 transition-colors"
                 >
                   <Trash2 className="w-3.5 h-3.5" /> Excluir
                 </button>
@@ -304,7 +317,7 @@ export default function AccountsManager({ uid, cardInvoiceCents = 0, debtsRemain
                     type="button"
                     onClick={() => setAccountToReconcile(acc)}
                     aria-label={`Fechar o mês de ${acc.name}`}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold text-quantum-fgMuted border border-slate-200 dark:border-quantum-border hover:text-emerald-400 hover:border-emerald-500/40 hover:bg-emerald-500/10 transition-colors"
+                    className="inline-flex min-h-11 items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold text-quantum-fgMuted border border-slate-200 dark:border-quantum-border hover:text-emerald-400 hover:border-emerald-500/40 hover:bg-emerald-500/10 transition-colors"
                   >
                     <ClipboardCheck className="w-3.5 h-3.5" /> Fechar o mês
                   </button>
@@ -322,7 +335,7 @@ export default function AccountsManager({ uid, cardInvoiceCents = 0, debtsRemain
       {isModalOpen && (
         <div className="fixed inset-0 z-[200] flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-quantum-card/60 backdrop-blur-sm" onClick={closeModal} aria-hidden="true" />
-          <div className="bg-white dark:bg-quantum-card w-full max-w-md rounded-3xl p-6 relative z-10 shadow-2xl border dark:border-quantum-border animate-in zoom-in-95 duration-200">
+          <div className="bg-white dark:bg-quantum-card max-h-[85dvh] w-full max-w-md overflow-y-auto rounded-3xl p-4 sm:p-6 relative z-10 shadow-2xl border dark:border-quantum-border animate-in zoom-in-95 duration-200">
             <h3 className="text-lg font-bold text-quantum-fg mb-6">{editing ? 'Editar conta' : 'Nova Conta'}</h3>
             <form onSubmit={e => void handleSave(e)} className="space-y-4">
               <div>
@@ -335,7 +348,7 @@ export default function AccountsManager({ uid, cardInvoiceCents = 0, debtsRemain
                   className="w-full bg-slate-50 dark:bg-quantum-bgSecondary border border-slate-200 dark:border-quantum-border rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none dark:text-quantum-fg"
                 />
               </div>
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <label htmlFor={`${fieldId}-type`} className="block text-xs font-bold text-quantum-fgMuted uppercase tracking-wider mb-2">Tipo</label>
                   <select
@@ -371,7 +384,7 @@ export default function AccountsManager({ uid, cardInvoiceCents = 0, debtsRemain
                   Use o saldo do extrato nesse dia. Lançamentos com data depois dele entram no saldo da conta; os anteriores não contam de novo.
                 </p>
               </div>
-              <div className="flex justify-end gap-3 mt-8">
+              <div className="mt-6 flex flex-wrap justify-end gap-2">
                 <button type="button" onClick={closeModal} className="px-5 py-2.5 rounded-xl font-bold text-quantum-fgMuted hover:bg-slate-100 dark:hover:bg-quantum-bgSecondary transition-colors text-sm">Cancelar</button>
                 <button type="submit" disabled={isSaving} className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold bg-indigo-600 text-white hover:bg-indigo-700 transition-colors text-sm disabled:opacity-60">
                   {isSaving && <Loader2 className="w-4 h-4 animate-spin" />}

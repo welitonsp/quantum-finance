@@ -5,16 +5,14 @@ import type { Centavos } from '../shared/types/money';
 import type { Transaction } from '../shared/types/transaction';
 import { useTransactionActions } from './useTransactionActions';
 
-const { mockToastSuccess, mockToastError } = vi.hoisted(() => ({
+const { mockToastSuccess, mockToastError, mockToast } = vi.hoisted(() => ({
   mockToastSuccess: vi.fn(),
   mockToastError: vi.fn(),
+  mockToast: vi.fn(),
 }));
 
 vi.mock('react-hot-toast', () => ({
-  default: {
-    success: mockToastSuccess,
-    error: mockToastError,
-  },
+  default: Object.assign(mockToast, { success: mockToastSuccess, error: mockToastError }),
 }));
 
 describe('useTransactionActions', () => {
@@ -94,7 +92,15 @@ describe('useTransactionActions', () => {
     expect(add).not.toHaveBeenCalled();
     expect(setIsFormOpen).toHaveBeenCalledWith(false);
     expect(setTransactionToEdit).toHaveBeenCalledWith(null);
-    expect(mockToastSuccess).toHaveBeenCalledWith('Movimentação atualizada com sucesso!');
+    expect(mockToast).toHaveBeenCalledWith('Alteração aguardando sincronização.');
+  });
+
+  it('não confirma lançamento nem fecha o formulário quando o servidor rejeita', async () => {
+    const { result, add, setIsFormOpen } = setup(null);
+    add.mockRejectedValueOnce(new Error('payload interno de teste'));
+    await expect(result.current.handleSaveTransaction({ description: 'Despesa de teste' })).rejects.toThrow();
+    expect(mockToastSuccess).not.toHaveBeenCalled();
+    expect(setIsFormOpen).not.toHaveBeenCalled();
   });
 
   it('soft-delete real chama remove pelo id selecionado', async () => {

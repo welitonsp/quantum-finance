@@ -6,6 +6,7 @@ import {
   AlertTriangle, ShieldAlert, Banknote, X, Save,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { FinanceWorkspaceHeader } from './components/FinanceWorkspaceHeader';
 import { useCreditCards } from '../../hooks/useCreditCards';
 import { logSanitizedFirebaseError } from '../../shared/lib/firebaseErrorHandling';
 import { fromCentavos } from '../../shared/schemas/financialSchemas';
@@ -58,7 +59,7 @@ function CardVisual({ card }: { card: CreditCardWithMetrics }) {
 
   return (
     <div
-      className="relative w-full aspect-[1.586] rounded-2xl p-5 overflow-hidden select-none"
+      className="relative w-full rounded-2xl p-4 sm:p-5 overflow-hidden select-none"
       style={{
         background:  `linear-gradient(135deg, rgba(19,26,42,0.95) 0%, rgba(10,14,23,0.99) 100%)`,
         border:      `1px solid ${color}30`,
@@ -74,13 +75,13 @@ function CardVisual({ card }: { card: CreditCardWithMetrics }) {
         </svg>
       </div>
 
-      <div className="relative z-10 h-full flex flex-col justify-between">
-        <div className="flex items-start justify-between">
-          <div>
-            <p className="text-[10px] uppercase tracking-widest font-medium" style={{ color: `${color}99` }}>
+      <div className="relative z-10 flex min-w-0 flex-col gap-3">
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <p className="text-[10px] uppercase tracking-widest font-medium text-slate-300">
               Quantum Finance
             </p>
-            <p className="text-base font-black text-quantum-fg mt-0.5">{card.name}</p>
+            <p className="break-words text-base font-black text-white mt-0.5">{card.name}</p>
           </div>
           <div className="p-2 rounded-xl" style={{ background: `${color}20`, border: `1px solid ${color}30` }}>
             <CreditCard className="w-5 h-5" style={{ color }} />
@@ -95,7 +96,7 @@ function CardVisual({ card }: { card: CreditCardWithMetrics }) {
 
         <div>
           <div className="flex justify-between text-xs mb-1.5">
-            <span className="text-white/40">Usado</span>
+            <span className="text-slate-300">Usado</span>
             <span className={`font-bold font-mono ${ac.text}`}>{formatPercent(metrics.compromisso, 1)}</span>
           </div>
           <div className="w-full h-1.5 rounded-full overflow-hidden mb-3" style={{ background: 'rgba(255,255,255,0.08)' }}>
@@ -109,14 +110,14 @@ function CardVisual({ card }: { card: CreditCardWithMetrics }) {
           </div>
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <p className="text-[9px] uppercase tracking-widest text-white/30 mb-0.5">Disponível</p>
-              <p className="text-sm font-black font-mono text-quantum-fg">
+              <p className="text-[9px] uppercase tracking-widest text-slate-300 mb-0.5">Disponível</p>
+              <p className="break-words text-sm font-black font-mono text-white">
                 {formatCurrency(fromCentavos(metrics.effectiveAvailableCents))}
               </p>
             </div>
             <div className="text-right">
-              <p className="text-[9px] uppercase tracking-widest text-white/30 mb-0.5">Limite Total</p>
-              <p className="text-sm font-bold font-mono" style={{ color: `${color}CC` }}>
+              <p className="text-[9px] uppercase tracking-widest text-slate-300 mb-0.5">Limite Total</p>
+              <p className="break-words text-sm font-bold font-mono text-white">
                 {formatCurrency(fromCentavos(metrics.limitCents))}
               </p>
             </div>
@@ -247,7 +248,10 @@ function formatDiaMes(iso: string): string {
 }
 
 // ─── CardForm ─────────────────────────────────────────────────────────────────
-const CARD_COLORS = ['#00E68A', '#A855F7', '#06B6D4', '#FFB800', '#FF4757', '#3B82F6', '#F43F5E'];
+const CARD_COLORS = [
+  ['#00E68A', 'Verde'], ['#A855F7', 'Roxo'], ['#06B6D4', 'Ciano'], ['#FFB800', 'Amarelo'],
+  ['#FF4757', 'Vermelho'], ['#3B82F6', 'Azul'], ['#F43F5E', 'Rosa'],
+] as const;
 
 interface CardFormProps {
   initial?: CreditCardWithMetrics | null;
@@ -308,7 +312,7 @@ function CardForm({ initial, onSave, onCancel }: CardFormProps) {
           required min="1" step="0.01"
         />
       </div>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div>
           <label htmlFor={`${fieldId}-closing`} className="text-xs text-quantum-fgMuted uppercase tracking-wider mb-1.5 block">Dia de Fecho</label>
           <input
@@ -332,24 +336,25 @@ function CardForm({ initial, onSave, onCancel }: CardFormProps) {
       </div>
       <div>
         <span className="text-xs text-quantum-fgMuted uppercase tracking-wider mb-2 block">Cor do Cartão</span>
-        <div className="flex gap-2 flex-wrap">
-          {CARD_COLORS.map(c => (
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Cor do cartão">
+          {CARD_COLORS.map(([c, label]) => (
             <button
               key={c}
               type="button"
+              aria-label={label}
+              aria-pressed={form.color === c}
               onClick={() => set('color', c)}
-              className="w-8 h-8 rounded-lg transition-all border-2"
+              className="h-11 w-11 rounded-lg border-2 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-quantum-accent"
               style={{
                 background:  c,
                 borderColor: form.color === c ? 'white' : 'transparent',
                 boxShadow:   form.color === c ? `0 0 12px ${c}80` : 'none',
-                transform:   form.color === c ? 'scale(1.15)' : 'scale(1)',
               }}
             />
           ))}
         </div>
       </div>
-      <div className="flex gap-3 pt-2">
+      <div className="flex flex-wrap gap-2 pt-2">
         <button type="button" onClick={onCancel} className="flex-1 py-2.5 bg-quantum-bgSecondary border border-quantum-border text-quantum-fgMuted rounded-xl text-sm font-bold hover:text-quantum-fg transition-colors">
           Cancelar
         </button>
@@ -405,24 +410,20 @@ export default function CreditCardManager({ uid, transactions = [], accounts = [
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-xl font-black text-quantum-fg flex items-center gap-3">
-            <div className="p-2 bg-quantum-accentDim rounded-xl border border-quantum-accent/20">
-              <CreditCard className="w-5 h-5 text-quantum-accent" />
-            </div>
-            Cartões de Crédito
-          </h2>
-          <p className="text-sm text-quantum-fgMuted ml-12 mt-0.5">Monitoramento de limites e faturas em tempo real</p>
-        </div>
-        <button
-          onClick={() => { setEditingCard(null); setShowForm(true); }}
-          className="btn-quantum-primary flex items-center gap-2"
-        >
-          <Plus className="w-4 h-4" />
-          <span className="hidden sm:inline">Novo Cartão</span>
-        </button>
-      </div>
+      <FinanceWorkspaceHeader
+        title="Cartões de Crédito"
+        icon={CreditCard}
+        description="Veja o limite disponível, o vencimento e o que já está comprometido nas próximas faturas."
+        action={(
+          <button
+            type="button"
+            onClick={() => { setEditingCard(null); setShowForm(true); }}
+            className="btn-quantum-primary flex min-h-11 w-full items-center justify-center gap-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-quantum-accent sm:w-auto"
+          >
+            <Plus aria-hidden="true" className="h-4 w-4" /> Novo Cartão
+          </button>
+        )}
+      />
 
       <AnimatePresence>
         {(showForm || editingCard) && (
@@ -466,7 +467,7 @@ export default function CreditCardManager({ uid, transactions = [], accounts = [
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, scale: 0.9 }}
                 transition={{ delay: i * 0.07 }}
-                className="space-y-3"
+                className="min-w-0 space-y-3"
               >
                 <CardVisual card={card} />
 
@@ -483,17 +484,17 @@ export default function CreditCardManager({ uid, transactions = [], accounts = [
                     <span className="text-xs text-quantum-fgMuted">Vence em {card.metrics.daysUntilDue}d</span>
                   </div>
 
-                  <div className="grid grid-cols-3 gap-2 text-center">
+                  <div className="grid grid-cols-2 gap-2 text-center sm:grid-cols-3">
                     <div className="bg-quantum-bgSecondary rounded-xl p-2.5">
-                      <p className="text-[9px] text-quantum-fgMuted uppercase tracking-wider mb-1">Atual</p>
-                      <p className="text-xs font-bold text-quantum-red font-mono">{formatCurrency(fromCentavos(card.metrics.faturaCents))}</p>
+                      <p className="text-[9px] text-quantum-fgMuted uppercase tracking-wider mb-1">Fatura atual</p>
+                      <p className="break-words text-xs font-bold text-quantum-fg font-mono">{formatCurrency(fromCentavos(card.metrics.faturaCents))}</p>
                     </div>
                     <div className="bg-quantum-bgSecondary rounded-xl p-2.5">
-                      <p className="text-[9px] text-quantum-fgMuted uppercase tracking-wider mb-1">Livre</p>
-                      <p className="text-xs font-bold text-quantum-accent font-mono">{formatCurrency(fromCentavos(card.metrics.effectiveAvailableCents))}</p>
+                      <p className="text-[9px] text-quantum-fgMuted uppercase tracking-wider mb-1">Limite livre</p>
+                      <p className="break-words text-xs font-bold text-quantum-fg font-mono">{formatCurrency(fromCentavos(card.metrics.effectiveAvailableCents))}</p>
                     </div>
                     <div className="bg-quantum-bgSecondary rounded-xl p-2.5">
-                      <p className="text-[9px] text-quantum-fgMuted uppercase tracking-wider mb-1">Fecho</p>
+                      <p className="text-[9px] text-quantum-fgMuted uppercase tracking-wider mb-1">Fechamento</p>
                       <p className="text-xs font-bold text-quantum-fg">Dia {card.closingDay}</p>
                     </div>
                   </div>
@@ -501,7 +502,7 @@ export default function CreditCardManager({ uid, transactions = [], accounts = [
                   {(card.metrics.closedInvoiceCents ?? 0) > 0 && card.metrics.closedDueDateISO && (
                     <div className="flex items-center justify-between bg-red-500/10 border border-red-500/20 rounded-xl p-2.5" data-testid="fatura-fechada">
                       <span className="text-[11px] text-quantum-fg">Fatura fechada · vence {formatDiaMes(card.metrics.closedDueDateISO)}</span>
-                      <span className="text-xs font-bold text-quantum-red font-mono">{formatCurrency(fromCentavos(card.metrics.closedInvoiceCents ?? 0))}</span>
+                      <span className="break-words text-xs font-bold text-quantum-fg font-mono">{formatCurrency(fromCentavos(card.metrics.closedInvoiceCents ?? 0))}</span>
                     </div>
                   )}
 
@@ -525,33 +526,36 @@ export default function CreditCardManager({ uid, transactions = [], accounts = [
                     </div>
                   )}
 
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
                     {(card.metrics.faturaCents > 0 || (card.metrics.closedInvoiceCents ?? 0) > 0) && (
                       <button
                         onClick={() => setPayingCard(card)}
-                        className="flex-1 flex items-center justify-center gap-1.5 py-2 bg-blue-500/10 border border-blue-500/20 rounded-xl text-xs text-blue-400 hover:text-blue-300 hover:border-blue-400/40 transition-all"
+                        className="flex min-h-11 flex-1 basis-auto items-center justify-center gap-1.5 px-2 py-2 bg-blue-500/10 border border-blue-500/20 rounded-xl text-xs text-blue-400 hover:text-blue-300 hover:border-blue-400/40 transition-all"
                       >
                         <Banknote className="w-3.5 h-3.5" /> Pagar fatura
                       </button>
                     )}
                     <button
                       onClick={() => { setEditingCard(card); setShowForm(false); }}
-                      className="flex-1 flex items-center justify-center gap-1.5 py-2 bg-quantum-bgSecondary border border-quantum-border rounded-xl text-xs text-quantum-fgMuted hover:text-quantum-fg hover:border-quantum-accent/30 transition-all"
+                      className="flex min-h-11 flex-1 basis-auto items-center justify-center gap-1.5 px-2 py-2 bg-quantum-bgSecondary border border-quantum-border rounded-xl text-xs text-quantum-fgMuted hover:text-quantum-fg hover:border-quantum-accent/30 transition-all"
                     >
                       <Edit2 className="w-3.5 h-3.5" /> Editar
                     </button>
 
                     {deletingId === card.id ? (
-                      <div className="flex gap-1.5 flex-1">
-                        <button onClick={() => setDeletingId(null)} className="flex-1 py-2 bg-quantum-bgSecondary border border-quantum-border rounded-xl text-xs text-quantum-fgMuted hover:text-quantum-fg transition-all">Não</button>
-                        <button onClick={() => void handleDelete(card.id)} className="flex-1 py-2 bg-quantum-redDim border border-quantum-red/30 rounded-xl text-xs text-quantum-red font-bold hover:bg-quantum-red/20 transition-all">Confirmar</button>
+                      <div role="group" aria-label={`Excluir cartão ${card.name}?`} className="flex min-w-0 basis-full flex-wrap gap-2">
+                        <p className="basis-full break-words text-xs text-quantum-fg">Excluir o cartão {card.name}?</p>
+                        <button type="button" onClick={() => setDeletingId(null)} className="min-h-11 flex-1 rounded-xl border border-quantum-border bg-quantum-bgSecondary px-2 text-xs text-quantum-fgMuted hover:text-quantum-fg">Cancelar</button>
+                        <button type="button" onClick={() => void handleDelete(card.id)} className="min-h-11 flex-1 rounded-xl border border-red-500/40 bg-quantum-redDim px-2 text-xs font-bold text-quantum-fg hover:bg-quantum-red/20">Excluir cartão</button>
                       </div>
                     ) : (
                       <button
+                        type="button"
                         onClick={() => setDeletingId(card.id)}
-                        className="p-2 bg-quantum-bgSecondary border border-quantum-border rounded-xl text-quantum-fgMuted hover:text-quantum-red hover:border-quantum-red/30 transition-all"
+                        aria-label={`Excluir cartão ${card.name}`}
+                        className="flex min-h-11 basis-full items-center justify-center gap-1.5 rounded-xl border border-quantum-border bg-quantum-bgSecondary px-3 py-2 text-xs text-quantum-fgMuted transition-colors hover:border-red-500/40 hover:text-quantum-fg focus-visible:outline focus-visible:outline-2 focus-visible:outline-quantum-accent sm:basis-auto"
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
+                        <Trash2 aria-hidden="true" className="h-3.5 w-3.5" /> Excluir
                       </button>
                     )}
                   </div>

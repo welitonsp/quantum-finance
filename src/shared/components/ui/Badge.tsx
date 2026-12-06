@@ -10,20 +10,20 @@ interface Props {
 }
 
 const VARIANT_CLASSES: Record<Variant, string> = {
-  default: 'bg-cyan-500/10 text-cyan-400 border-cyan-500/20',
-  success: 'bg-quantum-accent/10 text-quantum-accent border-quantum-accent/20',
-  warning: 'bg-yellow-500/10 text-yellow-400 border-yellow-500/20',
-  danger:  'bg-red-500/10 text-red-400 border-red-500/20',
-  info:    'bg-blue-500/10 text-blue-400 border-blue-500/20',
+  default: 'bg-cyan-500/10 text-cyan-800 dark:text-cyan-300 border-cyan-500/20',
+  success: 'bg-quantum-accent/10 text-[var(--q-badge-success-fg)] border-quantum-accent/20',
+  warning: 'bg-yellow-500/10 text-[var(--q-badge-warning-fg)] border-yellow-500/20',
+  danger:  'bg-red-500/10 text-[var(--q-badge-danger-fg)] border-red-500/20',
+  info:    'bg-blue-500/10 text-blue-800 dark:text-blue-300 border-blue-500/20',
   muted:   'bg-quantum-bgSecondary text-quantum-fgMuted border-quantum-border',
 };
 
 export function Badge({ label, variant = 'default', icon: Icon, className = '' }: Props) {
   return (
     <span
-      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border ${VARIANT_CLASSES[variant]} ${className}`}
+      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold border ${VARIANT_CLASSES[variant]} ${className}`}
     >
-      {Icon && <Icon className="w-3 h-3" />}
+      {Icon && <Icon aria-hidden="true" className="w-3 h-3" />}
       {label}
     </span>
   );

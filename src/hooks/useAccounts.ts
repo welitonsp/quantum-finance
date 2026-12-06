@@ -29,6 +29,8 @@ export interface UseAccountsReturn {
    * cartão), em centavos. Só no Supabase; ausente no Firebase.
    */
   unassignedCashCents?: Centavos;
+  /** Revisão da lista integral de contas, apenas na homologação local. */
+  manualCashReviewRevision?: string | undefined;
 }
 
 export interface AddAccountInput {
