@@ -7,6 +7,12 @@ begin;
 insert into auth.users (id) values
   ('00000000-0000-0000-0000-0000000000d1'),
   ('00000000-0000-0000-0000-0000000000d2');
+insert into auth.mfa_factors (user_id, status)
+select id, 'verified' from auth.users
+where id in (
+  '00000000-0000-0000-0000-0000000000d1',
+  '00000000-0000-0000-0000-0000000000d2'
+);
 
 create temp table ids (k text primary key, v uuid);
 grant all on ids to authenticated;
@@ -28,6 +34,7 @@ with t as (
 ) insert into ids select 'tx_outro', id from t;
 
 set local role authenticated;
+select set_config('request.jwt.claims', '{"aal":"aal2"}', true) \g /dev/null
 
 do $$
 declare
