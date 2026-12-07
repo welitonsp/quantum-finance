@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-type Result = { data: unknown; error: unknown };
+type Result = { data: unknown; error: unknown; status?: number };
 const calls: Array<{ op: string; args: unknown[] }> = [];
 let results: Result[] = [];
 const next = (): Promise<Result> => Promise.resolve(results.shift() ?? { data: [], error: null });
@@ -110,11 +110,19 @@ describe('transferRepoSupabase', () => {
   });
 
   it('falha de rede repete uma vez com a MESMA chave de idempotência', async () => {
-    results = [{ data: null, error: { message: 'fetch failed' } }, { data: 't9', error: null }];
+    results = [{ data: null, status: 0, error: { code: '', message: 'fetch failed' } }, { data: 't9', error: null }];
     expect(await transferRepoSupabase.createTransferWithHistory('u1', dto)).toBe('t9');
     const rpcs = calls.filter(c => c.op === 'rpc').map(c => (c.args[1] as Record<string, unknown>)['p_idempotency_key']);
     expect(rpcs).toHaveLength(2);
     expect(rpcs[0]).toBe(rpcs[1]);
+  });
+
+  it('orienta conferir o extrato após duas respostas perdidas', async () => {
+    const failure = { data: null, status: 0, error: { code: '', message: 'fetch failed' } };
+    results = [failure, failure];
+    await expect(transferRepoSupabase.createTransferWithHistory('u1', dto))
+      .rejects.toThrow('Confira Movimentações antes de tentar novamente.');
+    expect(client.rpc).toHaveBeenCalledTimes(2);
   });
 
   it('erro do banco (com código) não repete', async () => {

@@ -60,6 +60,13 @@ const transferRepoFirebase = {
  * transferência pela data (sai da origem e entra no destino quando a data
  * chega), e o dono pode excluir ou corrigir valor, data e descrição.
  */
+export class TransferOutcomeUnknownError extends Error {
+  constructor() {
+    super('Não foi possível confirmar a transferência. Confira Movimentações antes de tentar novamente.');
+    this.name = 'TransferOutcomeUnknownError';
+  }
+}
+
 export const transferRepoSupabase: typeof transferRepoFirebase = {
   async createTransferWithHistory(uid: string, data: TransferCreateDTO): Promise<string> {
     if (!uid) throw new Error('Usuário não autenticado.');
@@ -78,14 +85,18 @@ export const transferRepoSupabase: typeof transferRepoFirebase = {
       p_description: description?.trim() || null,
       p_idempotency_key: crypto.randomUUID(),
     };
-    let result = await getSupabase().rpc('create_transfer', args).then(r => r, (err: unknown) => ({ data: null, error: err }));
-    const isNetworkFailure = (e: unknown) => !!e && typeof (e as { code?: unknown }).code !== 'string';
-    if (result.error && isNetworkFailure(result.error)) {
-      result = await getSupabase().rpc('create_transfer', args).then(r => r, (err: unknown) => ({ data: null, error: err }));
+    const send = () => getSupabase().rpc('create_transfer', args)
+      .then(response => response, (error: unknown) => ({ data: null, error, status: 0 }));
+    let result = await send();
+    // PostgREST representa falhas de transporte com status 0 e code vazio.
+    const responseLost = result.status === 0;
+    if (responseLost) {
+      result = await send();
     }
     const { data: id, error } = result;
     if (error || typeof id !== 'string' || id.length === 0) {
       logSanitizedFirebaseError('transaction_add', error);
+      if (responseLost) throw new TransferOutcomeUnknownError();
       throw new Error('Não foi possível concluir a transferência.');
     }
     return id;

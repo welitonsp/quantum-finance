@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { X, Save, ArrowRightLeft, AlertCircle, CheckCircle } from 'lucide-react';
 import { toCentavos, fromCentavos, formatBRL, type Centavos } from '../../shared/types/money';
 import { FirestoreService, type TransferCreateDTO } from '../../shared/services/FirestoreService';
+import { TransferOutcomeUnknownError } from '../../shared/services/transferRepo';
 import type { Account } from '../../shared/types/transaction';
 
 const backdropVariants = { hidden: { opacity: 0 }, visible: { opacity: 1 } };
@@ -103,7 +104,9 @@ export default function TransferForm({ uid, accounts, onClose, initialValues }: 
         onClose();
       }, 1200);
     } catch (err) {
-      setError('Erro ao registrar transferência. Tente novamente.');
+      setError(err instanceof TransferOutcomeUnknownError
+        ? err.message
+        : 'Erro ao registrar transferência. Tente novamente.');
       if (import.meta.env.DEV) {
         console.warn('[TransferForm] createTransferWithHistory:', err);
       }
