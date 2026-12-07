@@ -7,7 +7,7 @@
 //
 // Motor puro, sem I/O. Centavos inteiros.
 import type { CreditCard, Transaction } from '../../../shared/types/transaction';
-import { invoiceCompetenciaForDate, projectCardInvoices } from '../../../lib/cardProjection';
+import { projectCardInvoices } from '../../../lib/cardProjection';
 import type { Centavos } from '../../../shared/types/money';
 
 export interface InvoicePaymentSuggestion {
@@ -36,18 +36,51 @@ export function looksLikeInvoicePayment(description: string): boolean {
   return INVOICE_PATTERNS.some(p => p.test(d));
 }
 
-function shiftMonth(ym: string, delta: number): string {
-  const [y, m] = ym.split('-').map(Number) as [number, number];
-  const total = y * 12 + (m - 1) + delta;
-  return `${Math.floor(total / 12)}-${String((total % 12) + 1).padStart(2, '0')}`;
+type ImportCard = Pick<CreditCard, 'id' | 'name' | 'closingDay' | 'dueDay' | 'limit'> & { active?: boolean };
+
+export interface ImportInvoiceTarget {
+  key: string;
+  cardId: string;
+  cardName: string;
+  competencia: string;
+  closingDateISO: string;
+  dueDateISO: string | null;
 }
 
-/**
- * Fatura que um pagamento feito em `dateISO` quita: a última que fechou antes
- * dele. Rotulada pelo mês de início da janela, como paidInvoiceMonth.
- */
-export function paidInvoiceMonthForPayment(dateISO: string, closingDay: number): string {
-  return shiftMonth(invoiceCompetenciaForDate(dateISO, closingDay), -1);
+/** A data do pagamento delimita o histórico exibido, mas nunca escolhe a fatura. */
+export function listImportInvoiceTargets(
+  dateISO: string,
+  cards: readonly ImportCard[],
+  existing: Transaction[],
+): ImportInvoiceTarget[] {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateISO)) return [];
+  return cards.filter(card => card.active !== false).flatMap(card => {
+    const projection = projectCardInvoices({
+      cardId: card.id, closingDay: card.closingDay, dueDay: card.dueDay, limitCents: 0 as Centavos,
+      transactions: existing, referenceDateISO: dateISO,
+    });
+    return projection.invoicePaymentOptions.map(option => ({
+      key: JSON.stringify([card.id, option.competencia]),
+      cardId: card.id,
+      cardName: card.name,
+      competencia: option.competencia,
+      closingDateISO: option.closingDateISO,
+      dueDateISO: option.dueDateISO,
+    }));
+  });
+}
+
+/** Uma opção desaparecida exige nova escolha, em vez de trocar o destino. */
+export function applyConfirmedInvoiceTarget<T extends Pick<Transaction, 'cardId' | 'paidInvoiceMonth'>>(
+  transaction: T,
+  selectedKey: string,
+  targets: readonly ImportInvoiceTarget[],
+): T {
+  if (!selectedKey) return transaction;
+  const target = targets.find(option => option.key === selectedKey);
+  if (!target) throw new Error('A fatura selecionada mudou. Revise o vínculo antes de importar.');
+  if (transaction.paidInvoiceMonth !== undefined) return transaction;
+  return { ...transaction, cardId: target.cardId, paidInvoiceMonth: target.competencia };
 }
 
 function nameTokens(name: string): string[] {
@@ -62,15 +95,15 @@ function nameTokens(name: string): string[] {
  * e nome do cartão na descrição; com um cartão só, ele mesmo.
  */
 export function detectInvoicePayments(
-  imported: ReadonlyArray<Pick<Transaction, 'type' | 'description' | 'date' | 'value_cents'> & { id: string }>,
-  cards: ReadonlyArray<Pick<CreditCard, 'id' | 'name' | 'closingDay' | 'dueDay' | 'limit'> & { active?: boolean }>,
+  imported: ReadonlyArray<Pick<Transaction, 'type' | 'description' | 'date' | 'value_cents' | 'paidInvoiceMonth'> & { id: string }>,
+  cards: readonly ImportCard[],
   existing: Transaction[],
 ): InvoicePaymentSuggestion[] {
   const activeCards = cards.filter(c => c.active !== false);
   if (activeCards.length === 0) return [];
   const out: InvoicePaymentSuggestion[] = [];
   for (const tx of imported) {
-    if (tx.type !== 'saida' || !looksLikeInvoicePayment(tx.description ?? '')) continue;
+    if (tx.type !== 'saida' || tx.paidInvoiceMonth !== undefined || !looksLikeInvoicePayment(tx.description ?? '')) continue;
     const desc = normalize(tx.description ?? '');
     const date = String(tx.date ?? '').slice(0, 10);
     let best: string | null = null;
@@ -90,6 +123,7 @@ export function detectInvoicePayments(
         if (p.closedInvoiceCents > 0 && p.closedInvoiceCents === tx.value_cents) score += 2;
       }
       if (score > bestScore) { bestScore = score; best = card.id; }
+      else if (score > 0 && score === bestScore) best = null;
     }
     if (best === null && activeCards.length === 1) best = activeCards[0]!.id;
     out.push({ txId: tx.id, cardId: best });
