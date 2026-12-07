@@ -45,7 +45,7 @@ test.describe('Importação CSV', () => {
   });
 });
 
-test('conferência mensal no celular não duplica o extrato reimportado', async ({ page }) => {
+test('no celular, recusa OFX misto e não duplica o CSV reimportado', async ({ page }) => {
   test.setTimeout(60_000);
   await clearEmulatorData();
   await page.setViewportSize({ width: 390, height: 844 });
@@ -65,7 +65,22 @@ test('conferência mensal no celular não duplica o extrato reimportado', async 
     buffer: Buffer.from(`date,description,amount\n${date},Supermercado ficticio conferencia,-17.25\n`),
   };
 
+  const ofxSection = (account: string, amount: string) => `
+    <STMTRS><BANKACCTFROM><ACCTID>${account}</BANKACCTFROM>
+      <BANKTRANLIST><STMTTRN><DTPOSTED>20261201<TRNAMT>${amount}
+      <FITID>REUTILIZADO<MEMO>Movimento sintético</STMTTRN></BANKTRANLIST>
+    </STMTRS>`;
   await start.click();
+  await importDialog.locator('input[type="file"]').setInputFiles({
+    name: 'duas-contas-ficticias.ofx',
+    mimeType: 'application/x-ofx',
+    buffer: Buffer.from(`OFXHEADER:100
+<OFX>${ofxSection('A-TESTE', '-2.00')}${ofxSection('B-TESTE', '-3.00')}</OFX>`),
+  });
+  await expect(importDialog.getByRole('alert')).toContainText('Exporte um arquivo separado por conta');
+  await expect(importDialog.getByLabel('Conta do extrato')).toHaveCount(0);
+  expect(await countAgentTransactions()).toBe(0);
+  await importDialog.getByRole('button', { name: 'Tentar Novamente' }).click();
   await importDialog.locator('input[type="file"]').setInputFiles(statement);
   await importDialog.getByRole('button', { name: 'Conferir extrato' }).click();
   const reconcile = page.getByRole('dialog', { name: 'Reconciliação' });

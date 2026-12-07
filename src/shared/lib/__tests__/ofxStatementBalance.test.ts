@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  extractOFXStatementBalance, defaultImportAccount, bankAccountsForImport, earliestDate, NEW_IMPORT_ACCOUNT,
+  extractOFXStatementBalance, hasMultipleOFXStatements, defaultImportAccount, bankAccountsForImport, earliestDate, NEW_IMPORT_ACCOUNT,
 } from '../ofxStatementBalance';
 
 const wrap = (body: string) => `OFXHEADER:100
@@ -77,5 +77,33 @@ describe('conta e período da importação', () => {
   it('earliestDate acha o primeiro dia e ignora datas inválidas', () => {
     expect(earliestDate([{ date: '2025-01-10' }, { date: '2024-12-04' }, { date: 'x' }, { date: null }])).toBe('2024-12-04');
     expect(earliestDate([])).toBeNull();
+  });
+});
+
+describe('escopo de um extrato OFX', () => {
+  it.each([
+    '<STMTRS></STMTRS><CCSTMTRS></CCSTMTRS>',
+    '<STMTRS><BANKACCTFROM/><CCACCTFROM/></STMTRS>',
+    '<BANKTRANLIST/><ofx:BANKTRANLIST id="outro"/>',
+    '<bankacctfrom/><bankacctfrom/>',
+    '<LEDGERBAL/><LEDGERBAL/>',
+  ])('reconhece seções múltiplas em %s', body => {
+    expect(hasMultipleOFXStatements(`<OFX>${body}</OFX>`)).toBe(true);
+  });
+
+  it('aceita um extrato com várias linhas e ignora comentários e CDATA', () => {
+    const ofx = '<OFX><!-- <STMTRS><LEDGERBAL> --><STMTRS><BANKACCTFROM/>' +
+      '<BANKTRANLIST><STMTTRN/><STMTTRN/></BANKTRANLIST><![CDATA[<STMTRS>]]>' +
+      '<LEDGERBAL><BALAMT>120.05<DTASOF>20261201</LEDGERBAL></STMTRS></OFX>';
+    expect(hasMultipleOFXStatements(ofx)).toBe(false);
+    expect(extractOFXStatementBalance(ofx)).toEqual({ cents: 12005, date: '2026-12-01' });
+  });
+
+  it('não oferece saldo de um extrato quando outro bloco não informa saldo', () => {
+    const mixed = '<OFX><STMTRS><BANKACCTFROM><ACCTID>A</BANKACCTFROM>' +
+      '<LEDGERBAL><BALAMT>120.05<DTASOF>20261201</LEDGERBAL></STMTRS>' +
+      '<STMTRS><BANKACCTFROM><ACCTID>B</BANKACCTFROM></STMTRS></OFX>';
+    expect(extractOFXStatementBalance(mixed)).toBeNull();
+    expect(extractOFXStatementBalance('<OFX><!--<LEDGERBAL><BALAMT>1<DTASOF>20261201</LEDGERBAL>--></OFX>')).toBeNull();
   });
 });
