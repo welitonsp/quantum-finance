@@ -2,7 +2,8 @@
 set -euo pipefail
 umask 077
 
-[[ "${CI:-}" == true && "${PGHOST:-}" == localhost && -z "${PGHOSTADDR:-}" && -z "${PGSERVICE:-}" ]] || {
+[[ "${CI:-}" == true && "${PGHOST:-}" == localhost && -z "${PGHOSTADDR:-}" && -z "${PGSERVICE:-}" &&
+   "${QF_POSTGRES_CONTAINER:-}" =~ ^[a-f0-9]{64}$ ]] || {
   echo 'Este ensaio requer o PostgreSQL descartável do CI em localhost.' >&2
   exit 1
 }
@@ -31,10 +32,11 @@ SQL
 }
 
 before=$(fingerprint "$base")
-pg_dump --format=custom --file="$archive" --dbname="$base"
+# Use os clientes da imagem do serviço para que a versão seja a mesma do servidor.
+docker exec -i "$QF_POSTGRES_CONTAINER" pg_dump -U postgres --format=custom --dbname="$base" > "$archive"
 test -s "$archive"
 createdb --maintenance-db=postgres --template=template0 "$restored"
-pg_restore --exit-on-error --single-transaction --dbname="$restored" "$archive"
+docker exec -i "$QF_POSTGRES_CONTAINER" pg_restore -U postgres --exit-on-error --single-transaction --dbname="$restored" < "$archive"
 after=$(fingerprint "$restored")
 [[ "$before" =~ ^[a-f0-9]{32}$ && "$before" == "$after" ]]
 
