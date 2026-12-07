@@ -181,7 +181,7 @@ export default function LoginScreen({ onLogin, emailAuth, mfaPending = false, on
 
             {emailAuth && (
               confirmationSent ? (
-                <p role="status" className="mt-6 text-sm text-emerald-300">
+                <p role="status" className="mt-6 text-sm text-[var(--q-badge-success-fg)]">
                   Conta criada. Abra o e-mail que enviamos, clique no link de confirmação e depois entre aqui com e-mail e senha.
                 </p>
               ) : (
