@@ -31,6 +31,7 @@ vi.mock('../../../shared/services/FirestoreService', () => ({
 }));
 
 import TransferForm from '../TransferForm';
+import { TransferOutcomeUnknownError } from '../../../shared/services/transferRepo';
 
 const cents = (value: number): Centavos => value as Centavos;
 
@@ -157,6 +158,37 @@ describe('TransferForm', () => {
 
     await waitFor(() => expect(screen.getByText(/Erro ao registrar transferência/)).toBeTruthy());
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('reenvia o mesmo pedido após confirmação perdida e usa chave nova após concluir', async () => {
+    mockCreateTransfer.mockRejectedValueOnce(new TransferOutcomeUnknownError());
+    // Mesmo um erro posterior não encerra o pedido cujo primeiro resultado é incerto.
+    mockCreateTransfer.mockRejectedValueOnce(new Error('sessão encerrada'));
+    function fill() {
+      fireEvent.change(screen.getByLabelText('Valor'), { target: { value: '10,00' } });
+      fireEvent.change(screen.getByLabelText('Conta de origem'), { target: { value: 'acc-corrente' } });
+      fireEvent.change(screen.getByLabelText('Conta de destino'), { target: { value: 'acc-poup' } });
+    }
+    const view = render(<TransferForm uid="uid-test" accounts={ACCOUNTS} onClose={vi.fn()} />);
+    fill();
+    fireEvent.click(screen.getByRole('button', { name: /Registrar transferência/ }));
+    const retry = await screen.findByRole('button', { name: 'Confirmar mesma transferência' });
+    expect(screen.getByLabelText('Valor')).toBeDisabled();
+    fireEvent.click(retry);
+    await waitFor(() => expect(retry).toBeEnabled());
+    fireEvent.click(retry);
+    await screen.findByText('Transferência registrada!');
+    expect(mockCreateTransfer.mock.calls).toHaveLength(3);
+    expect(mockCreateTransfer.mock.calls[1]).toEqual(mockCreateTransfer.mock.calls[0]);
+    expect(mockCreateTransfer.mock.calls[2]).toEqual(mockCreateTransfer.mock.calls[0]);
+
+    view.unmount();
+    setup();
+    fill();
+    fireEvent.click(screen.getByRole('button', { name: /Registrar transferência/ }));
+    await screen.findByText('Transferência registrada!');
+    expect(mockCreateTransfer.mock.calls[3]?.slice(0, 2)).toEqual(mockCreateTransfer.mock.calls[0]?.slice(0, 2));
+    expect(mockCreateTransfer.mock.calls[3]?.[2]).not.toBe(mockCreateTransfer.mock.calls[0]?.[2]);
   });
 
   it('mostra sucesso e fecha após o timer', async () => {
