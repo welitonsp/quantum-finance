@@ -13,6 +13,7 @@ $$;
 grant execute on function pg_temp.login(text) to authenticated;
 
 set local role authenticated;
+set local request.jwt.claims = '{"aal":"aal2"}';
 
 -- usuário e1: uma conta e uma meta (os gatilhos gravam o histórico)
 select pg_temp.login('00000000-0000-0000-0000-0000000000e1') \g /dev/null

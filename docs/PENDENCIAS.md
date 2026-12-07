@@ -11,7 +11,7 @@
 
 ## Retomada do projeto — 2026-12-05
 
-**Agora:** comprovar a origem e a cobertura dos números da Home “Hoje” e validar a compreensão com o protótipo. **A Home atual continua em produção.** O [histórico do ciclo](HISTORICO-FASES.md#ciclo-visual-e-uso-pessoal--2026-12-05) separa marcos publicados de trabalho em andamento. P10 protege Movimentações, Contas e Cartões, não todo o aplicativo.
+**Agora:** fechar o MFA obrigatório no provedor Supabase ativo e, depois, retomar a comprovação da Home “Hoje”. O código fail-closed e o [runbook de implantação](security/MFA_OBRIGATORIO_2026-12-07.md) estão em preparação; nenhuma migration nova foi aplicada no banco hospedado. **A Home atual continua em produção.** O [histórico do ciclo](HISTORICO-FASES.md#ciclo-visual-e-uso-pessoal--2026-12-05) separa marcos publicados de trabalho em andamento. P10 protege Movimentações, Contas e Cartões, não todo o aplicativo.
 
 | Etapa | Estado | Próxima ação e critério |
 |---|---|---|
@@ -23,7 +23,7 @@
 
 **Como manter o registro:** antes de trabalhar, conferir o estado atual do PR e do domínio, não só a data deste texto. Em cada handoff, registrar o que mudou, o que falta, PR e SHA, teste com resultado/link e a próxima ação. Separar **em revisão**, **mesclado** e **publicado**: só encerrar após comprovar o deploy exato. Ao concluir, mover o marco para o [histórico](HISTORICO-FASES.md) e manter aqui o próximo passo. Não duplicar o backlog em outros arquivos.
 
-**Ambiente e limites:** o frontend publicado continua selecionando Firebase por configuração; o código de autenticação Supabase está presente, mas não ativo. E2E com Firebase Emulator não equivale a prova no Supabase hospedado. Somente dados fictícios nos testes, sem novas despesas e sem migrations em produção. Os PRs [#669](https://github.com/welitonsp/quantum-finance/pull/669) e [#671](https://github.com/welitonsp/quantum-finance/pull/671) foram integrados, porém a ativação Supabase MFA e a aplicação hospedada da migration continuam pendentes controladas.
+**Ambiente e limites.** O frontend publicado seleciona Supabase para login e dados. Os PRs [#669](https://github.com/welitonsp/quantum-finance/pull/669) e [#671](https://github.com/welitonsp/quantum-finance/pull/671) foram integrados. O estado das migrations hospedadas e a homologação pendente constam no [runbook de MFA](security/MFA_OBRIGATORIO_2026-12-07.md). Os testes usam dados fictícios.
 
 
 ## 1. Executável por agente (código, ordem sugerida)
@@ -41,7 +41,7 @@
 
 | # | Item | Origem | O que falta | Status |
 |---|------|--------|-------------|--------|
-| 7 | **M-03 — verificações reais em dispositivo** — MFA TOTP ponta a ponta, FCM push em background, NFC-e real por QR/colagem. Roteiro passo a passo: `docs/audit/M03_CHECKLIST_VERIFICACOES_REAIS.md`. Código/unit já verdes; falta só a prova em ambiente real. | Big Four M-03 | owner + dispositivo | ⬜ |
+| 7 | **M-03 — verificações reais em dispositivo** — MFA TOTP ponta a ponta, FCM push em background, NFC-e real por QR/colagem. O domínio usa Supabase; enrollment/challenge local e gates automatizados estão cobertos. Falta aplicar a migration fail-closed em janela controlada e produzir a prova hospedada conforme o [runbook](security/MFA_OBRIGATORIO_2026-12-07.md), além das provas FCM/NFC-e. | Big Four M-03 | owner + dispositivo | 🔄 |
 | 8 | **F-09 restante — proteção de custo/DoS global** — `maxInstances: 20` já aplicado (#409); faltam billing alerts, quotas de projeto e paginação de scans (console GCP/Firebase). | Ext. F-09 | owner/infra | ⬜ |
 | 9 | **F-15 — observabilidade** — métricas estruturadas, SLOs e alertas de falha/custo para scheduled functions e callables (hoje jobs só logam contadores). | Ext. F-15 | infra | ⬜ |
 | 10 | **L-05 — APM/tracing distribuído** — gap vs. Big Tech, explicitamente aceitável no estágio atual. Evolução: Web-Vitals RUM + budgets por rota (follow-up do F-14). | Big Four L-05 | infra | ⬜ |

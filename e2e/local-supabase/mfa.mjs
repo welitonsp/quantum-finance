@@ -93,8 +93,10 @@ const rows = requireData('Consultar saldo do titular', await owner.app.rpc('cash
 assert.equal(rows.find((row) => row.account_id === from)?.balance_cents, 9750);
 assert.equal(rows.find((row) => row.account_id === to)?.balance_cents, 250);
 
-const otherRows = requireData('Consultar saldo da segunda conta', await outsider.app.rpc('cash_position', { p_today: '2026-02-11' }));
-assert.deepEqual(otherRows.filter((row) => row.account_id !== null), []);
+const outsiderDenied = await outsider.app.rpc('cash_position', { p_today: '2026-02-11' });
+assert.equal(outsiderDenied.error?.code, '42501', 'Conta sem enrollment não pode contornar o MFA pela API');
+assert.ok(outsiderDenied.error?.details === 'mfa_required' ||
+  outsiderDenied.error?.message === 'verificação em duas etapas necessária', 'Motivo de MFA ausente para conta sem fator');
 console.log('Auth TOTP, autorização de transferência e isolamento de saldo aprovados.');
 
 async function assertEdgeRejection(app, reason) {

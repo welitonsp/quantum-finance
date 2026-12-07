@@ -49,7 +49,7 @@ try {
   await page.getByRole('button', { name: 'Entrar com e-mail' }).click();
 
   await page.getByRole('heading', { name: 'Proteja sua conta para continuar' }).waitFor();
-  await page.getByRole('button', { name: 'Ativar verificação em duas etapas' }).click();
+  await page.getByRole('button', { name: 'Configurar app autenticador' }).click();
   const secret = (await page.locator('code').textContent())?.trim();
   assert.ok(secret, 'Chave TOTP não apareceu na inscrição');
 

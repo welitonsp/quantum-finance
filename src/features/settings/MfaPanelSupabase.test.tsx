@@ -26,7 +26,7 @@ describe('MfaPanelSupabase', () => {
     api.finalizeTotpEnrollment.mockResolvedValue(undefined);
 
     render(<MfaPanelSupabase />);
-    fireEvent.click(await screen.findByText('Ativar verificação em duas etapas'));
+    fireEvent.click(await screen.findByText('Configurar app autenticador'));
     expect(await screen.findByText('ABC123')).toBeInTheDocument();
     expect(screen.getByAltText('QR code para o app autenticador')).toBeInTheDocument();
 
@@ -42,7 +42,7 @@ describe('MfaPanelSupabase', () => {
     api.unenrollTotpFactor.mockResolvedValue(undefined);
 
     render(<MfaPanelSupabase />);
-    fireEvent.click(await screen.findByText('Ativar verificação em duas etapas'));
+    fireEvent.click(await screen.findByText('Configurar app autenticador'));
     await screen.findByText('K');
     fireEvent.change(screen.getByLabelText('Código do app autenticador'), { target: { value: '12' } });
     fireEvent.click(screen.getByText('Confirmar'));
@@ -50,6 +50,15 @@ describe('MfaPanelSupabase', () => {
 
     fireEvent.click(screen.getByText('Cancelar'));
     await waitFor(() => expect(api.unenrollTotpFactor).toHaveBeenCalledWith('f9'));
-    expect(await screen.findByText('Ativar verificação em duas etapas')).toBeInTheDocument();
+    expect(await screen.findByText('Configurar app autenticador')).toBeInTheDocument();
+  });
+
+  it('não oferece desativação quando o MFA é obrigatório', async () => {
+    api.listTotpFactors.mockResolvedValue([{ id: 'f1', friendlyName: 'App autenticador' }]);
+    render(<MfaPanelSupabase mandatory />);
+
+    expect(await screen.findByText('App autenticador')).toBeInTheDocument();
+    expect(screen.getByText(/verificação é obrigatória/i)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Desativar' })).not.toBeInTheDocument();
   });
 });

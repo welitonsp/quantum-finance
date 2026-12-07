@@ -35,6 +35,7 @@ insert into public.transactions (user_id, description, value_cents, type, catego
   ('00000000-0000-0000-0000-0000000000f1', 'Futura sem conta',   5000,  'saida',   'Outros',  '2026-05-01', null, null, null, null);
 
 set local role authenticated;
+set local request.jwt.claims = '{"aal":"aal2"}';
 
 do $$
 declare

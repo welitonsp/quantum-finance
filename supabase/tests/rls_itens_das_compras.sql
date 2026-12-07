@@ -10,6 +10,7 @@ $$;
 grant execute on function pg_temp.login(text) to authenticated;
 
 set local role authenticated;
+set local request.jwt.claims = '{"aal":"aal2"}';
 select pg_temp.login('00000000-0000-0000-0000-0000000000e1') \g /dev/null
 
 -- item válido entra (e um item marcado com valores reais também)

@@ -10,6 +10,7 @@ insert into auth.users (id) values
   ('00000000-0000-0000-0000-0000000000f2');
 
 set local role authenticated;
+set local request.jwt.claims = '{"aal":"aal2"}';
 
 do $$
 declare
