@@ -45,7 +45,7 @@ function ScoreSparkline({ history }: { history: ScoreHistoryEntry[] }) {
   const lastScore  = scores[scores.length - 1] ?? 0;
   const prevScore  = scores[scores.length - 2] ?? 0;
   const trend      = lastScore >= prevScore ? '↑' : '↓';
-  const trendColor = lastScore >= prevScore ? '#2F7A55' : '#B5534A';
+  const trendColor = lastScore >= prevScore ? 'var(--q-success)' : 'var(--q-danger)';
 
   return (
     <div className="flex items-end gap-3">
