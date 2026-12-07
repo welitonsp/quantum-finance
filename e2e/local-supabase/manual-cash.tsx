@@ -11,8 +11,8 @@ if (!TEST_MANUAL_CASH || !['localhost', '127.0.0.1'].includes(location.hostname)
 const root = createRoot(document.getElementById('root')!);
 
 Object.assign(window, {
-  async signInSyntheticCashUser(credentials: { email: string; password: string }) {
-    const { data, error } = await getSupabase().auth.signInWithPassword(credentials);
+  async signInSyntheticCashUser(tokens: { access_token: string; refresh_token: string }) {
+    const { data, error } = await getSupabase().auth.setSession(tokens);
     if (error || !data.user) throw new Error('Falha no login local do usuário fictício.');
     root.render(<AccountsManager uid={data.user.id} />);
   },
