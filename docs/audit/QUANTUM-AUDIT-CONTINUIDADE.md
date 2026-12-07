@@ -109,7 +109,7 @@ Mudanças passam por branch isolada e testes sintéticos. Merge exige autorizaç
 
 ### C05 · Faturas e pagamentos
 
-A tela de Cartões usa o motor de projeção também para o valor da fatura corrente. O motor exclui compras e pagamentos com `isDeleted` ou `deletedAt` e usa a data de criação como referência para registros antigos sem data de lançamento. Uma compra fictícia de R$ 60,00 e um pagamento de R$ 10,00 geram uma fatura de R$ 50,00 mesmo com compras já excluídas no histórico. A exclusão do pagamento restabelece R$ 60,00. O reconhecimento de faturas vencidas e a destinação de pagamentos em atraso seguem como itens do C05.
+A tela de Cartões usa o motor de projeção também para o valor da fatura corrente. O motor exclui compras e pagamentos com `isDeleted` ou `deletedAt` e usa a data de criação como referência para registros antigos sem data de lançamento. Uma compra fictícia de R$ 60,00 e um pagamento de R$ 10,00 geram uma fatura de R$ 50,00 mesmo com compras já excluídas no histórico. A exclusão do pagamento restabelece R$ 60,00 e sua restauração volta a R$ 50,00, tanto com o sinalizador de exclusão do Firebase quanto com a data de exclusão do Supabase. Próximo passo do C05: distinguir fatura vencida com saldo confirmado de fatura sem confirmação, e exigir a competência correta ao registrar um pagamento em atraso. O vencimento sozinho não comprova quitação nem inadimplência.
 
 ## Atualização após a primeira homologação
 

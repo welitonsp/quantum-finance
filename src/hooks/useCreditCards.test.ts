@@ -221,9 +221,19 @@ describe('useCreditCards - limite em centavos', () => {
     expect(result.current.totalFaturaCents).toBe(5000);
     expect(result.current.cards[0]?.metrics).toMatchObject({ faturaCents: 5000, effectiveAvailableCents: 5000 });
 
-    rerender({ transactions: [...charges, { ...payment, isDeleted: true }] });
-    expect(result.current.totalFaturaCents).toBe(6000);
-    expect(result.current.cards[0]?.metrics).toMatchObject({ faturaCents: 6000, effectiveAvailableCents: 4000 });
+    for (const inactivePayment of [
+      { ...payment, isDeleted: true },
+      { ...payment, deletedAt: `${today}T10:00:00.000Z` },
+    ]) {
+      rerender({ transactions: [...charges, inactivePayment] });
+      expect(result.current.totalFaturaCents).toBe(6000);
+      expect(result.current.cards[0]?.metrics).toMatchObject({ faturaCents: 6000, effectiveAvailableCents: 4000 });
+
+      // A restauração deve contar o pagamento uma única vez.
+      rerender({ transactions: [...charges, payment] });
+      expect(result.current.totalFaturaCents).toBe(5000);
+      expect(result.current.cards[0]?.metrics).toMatchObject({ faturaCents: 5000, effectiveAvailableCents: 5000 });
+    }
   });
 
   it('calcCardMetrics alertLevel warning quando compromisso 70-89%', async () => {
