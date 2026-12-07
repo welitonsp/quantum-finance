@@ -8,8 +8,8 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['Space Grotesk', 'Inter', 'sans-serif'],
-        mono: ['JetBrains Mono', 'monospace'],
+        sans: ['Inter', 'system-ui', 'sans-serif'],
+        mono: ['JetBrains Mono', 'ui-monospace', 'monospace'],
       },
       colors: {
         quantum: {
@@ -20,21 +20,25 @@ export default {
           border:      'rgb(var(--q-border-rgb) / <alpha-value>)',
           fg:          'rgb(var(--q-fg-rgb) / <alpha-value>)',
           fgMuted:     'rgb(var(--q-fg-muted-rgb) / <alpha-value>)',
-          accent:      '#00E68A',
-          accentDim:   'rgba(0, 230, 138, 0.15)',
-          accentGlow:  'rgba(0, 230, 138, 0.3)',
-          gold:        '#FFB800',
-          goldDim:     'rgba(255, 184, 0, 0.15)',
-          red:         '#FF4757',
-          redDim:      'rgba(255, 71, 87, 0.15)',
+          // Acento e semânticos variam com o tema (ver --q-*-rgb em index.css):
+          // verde-esmeralda sóbrio no lugar do neon, legível no claro e no escuro.
+          accent:      'rgb(var(--q-accent-rgb) / <alpha-value>)',
+          accentDim:   'rgb(var(--q-accent-dim-rgb) / <alpha-value>)',
+          accentGlow:  'rgb(var(--q-accent-glow-rgb) / <alpha-value>)',
+          gold:        'rgb(var(--q-warning-rgb) / <alpha-value>)',
+          goldDim:     'rgb(var(--q-warning-dim-rgb) / <alpha-value>)',
+          red:         'rgb(var(--q-danger-rgb) / <alpha-value>)',
+          redDim:      'rgb(var(--q-danger-dim-rgb) / <alpha-value>)',
           purple:      '#A855F7',
           purpleDim:   'rgba(138, 43, 226, 0.15)',
         }
       },
       animation: {
-        'float':         'float 4s ease-in-out infinite',
-        'shimmer':       'shimmer 3s linear infinite',
-        'quantumPulse':  'quantumPulse 2s ease-in-out infinite',
+        // Loops decorativos desligados (redesign Unslop): nada pulsa ou flutua
+        // sem estar vivo. As classes ficam para não quebrar quem ainda as usa.
+        'float':         'none',
+        'shimmer':       'none',
+        'quantumPulse':  'none',
         'tickerScroll':  'tickerScroll 30s linear infinite',
       },
       keyframes: {

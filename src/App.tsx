@@ -35,7 +35,6 @@ import { TopTabs } from './shared/components/layout/TopTabs';
 import { LoadingPage } from './shared/components/ui';
 import OfflineIndicator from './shared/components/OfflineIndicator';
 import LoginScreen from './components/LoginScreen';
-import QuantumBackground from './components/QuantumBackground';
 import DashboardContent from './components/DashboardContent';
 import TransactionForm from './features/transactions/TransactionForm';
 import TransferForm from './features/transactions/TransferForm';
@@ -335,7 +334,6 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
           onDismiss={() => setOnboardingDismissed(true)}
         />
       )}
-      <QuantumBackground />
 
       <AppShell
         pageKey={currentPage}
