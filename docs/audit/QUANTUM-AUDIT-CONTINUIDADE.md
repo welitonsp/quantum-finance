@@ -115,7 +115,9 @@ A tela de Cartões usa o motor de projeção também para o valor da fatura corr
 
 ### C06 · Importação e atribuição de pagamentos
 
-A importação antes atribuía o pagamento à última fatura fechada pela data do débito e pré-selecionava o cartão sugerido pela descrição/valor. A prévia passa a exigir a escolha do cartão e do ciclo, com as datas de fechamento e vencimento; sem escolha, mantém o lançamento sem vínculo com fatura. Preserva vínculos existentes. A simulação de ponta a ponta do formulário usou um extrato fictício com pagamento em dezembro referente a fatura fechada em novembro, sem abater a fatura seguinte. A deduplicação de extratos por conta segue como frente separada do C06.
+A importação antes atribuía o pagamento à última fatura fechada pela data do débito e pré-selecionava o cartão sugerido pela descrição/valor. A prévia passa a exigir a escolha do cartão e do ciclo, com as datas de fechamento e vencimento; sem escolha, mantém o lançamento sem vínculo com fatura. Preserva vínculos existentes. A simulação de ponta a ponta do formulário usou um extrato fictício com pagamento em dezembro referente a fatura fechada em novembro, sem abater a fatura seguinte.
+
+**Deduplicação por conta.** A conta de destino é escolhida antes da conferência de repetições ou da conciliação. A prévia, a busca no período e a checagem de FITID no Supabase não descartam um lançamento só porque existe outro com os mesmos dados em uma conta diferente. Antes de salvar a conciliação, o cliente confere se o registro ainda está ativo na conta escolhida em seu histórico. Extratos antigos sem conta não são movidos automaticamente; vincular o registro original antes de reimportar quando for a mesma operação. A confirmação da origem bancária de arquivos mistos e a distinção de repetições sem identificador dentro do mesmo extrato seguem em aberto.
 
 ## Atualização após a primeira homologação
 
