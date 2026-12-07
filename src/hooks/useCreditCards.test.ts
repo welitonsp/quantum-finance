@@ -38,6 +38,7 @@ vi.mock('../shared/api/firebase/index', () => ({
 }));
 
 import { useCreditCards } from './useCreditCards';
+import type { Transaction } from '../shared/types/transaction';
 
 function cardInput(limit: string) {
   return {
@@ -195,6 +196,44 @@ describe('useCreditCards - limite em centavos', () => {
     expect(result.current.cards[0]?.metrics.alertLevel).toBe('critical');
 
     unmount();
+  });
+
+  it('calcula fatura e limite só com cobranças e pagamentos ativos', () => {
+    const cardId = 'card-1';
+    mockOnSnapshot.mockImplementation((_query: unknown, onNext: (snap: {
+      docs: Array<{ id: string; data: () => Record<string, unknown> }>;
+    }) => void) => {
+      onNext({ docs: [{ id: cardId, data: () => ({ ...cardInput('100'), limit: 10000, closingDay: 1 }) }] });
+      return vi.fn();
+    });
+    const today = new Date().toLocaleDateString('sv-SE');
+    const charge = { id: 'compra', cardId, type: 'saida', date: '', createdAt: today, value_cents: 6000 } as Transaction;
+    const payment = { ...charge, id: 'pagamento', value_cents: 1000, paidInvoiceMonth: today.slice(0, 7) } as Transaction;
+    const charges = [
+      charge,
+      { ...charge, id: 'excluida-firebase', isDeleted: true },
+      { ...charge, id: 'excluida-supabase', deletedAt: `${today}T10:00:00.000Z` },
+    ];
+    const { result, rerender } = renderHook(({ transactions }) => useCreditCards('uid-1', transactions), {
+      initialProps: { transactions: [...charges, payment] },
+    });
+
+    expect(result.current.totalFaturaCents).toBe(5000);
+    expect(result.current.cards[0]?.metrics).toMatchObject({ faturaCents: 5000, effectiveAvailableCents: 5000 });
+
+    for (const inactivePayment of [
+      { ...payment, isDeleted: true },
+      { ...payment, deletedAt: `${today}T10:00:00.000Z` },
+    ]) {
+      rerender({ transactions: [...charges, inactivePayment] });
+      expect(result.current.totalFaturaCents).toBe(6000);
+      expect(result.current.cards[0]?.metrics).toMatchObject({ faturaCents: 6000, effectiveAvailableCents: 4000 });
+
+      // A restauração deve contar o pagamento uma única vez.
+      rerender({ transactions: [...charges, payment] });
+      expect(result.current.totalFaturaCents).toBe(5000);
+      expect(result.current.cards[0]?.metrics).toMatchObject({ faturaCents: 5000, effectiveAvailableCents: 5000 });
+    }
   });
 
   it('calcCardMetrics alertLevel warning quando compromisso 70-89%', async () => {
