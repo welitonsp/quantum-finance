@@ -100,7 +100,7 @@ function drawShareCard(score: number, status: string, pillars: Pillar[], month: 
   ctx.fillRect(0, 0, W, H);
 
   // Border glow
-  ctx.strokeStyle = score >= 85 ? '#2F7A5533' : score >= 60 ? '#3B82F633' : '#F59E0B33';
+  ctx.strokeStyle = score >= 85 ? '#5FBF8F33' : score >= 60 ? '#3B82F633' : '#F59E0B33';
   ctx.lineWidth = 2;
   ctx.roundRect(1, 1, W - 2, H - 2, 24);
   ctx.stroke();
@@ -113,7 +113,7 @@ function drawShareCard(score: number, status: string, pillars: Pillar[], month: 
   ctx.lineWidth = 12;
   ctx.stroke();
 
-  const scoreColor = score >= 85 ? '#2F7A55' : score >= 60 ? '#3B82F6' : score >= 35 ? '#F59E0B' : '#B5534A';
+  const scoreColor = score >= 85 ? '#5FBF8F' : score >= 60 ? '#3B82F6' : score >= 35 ? '#F59E0B' : '#E8877E';
   const angle = (score / 100) * Math.PI * 2 - Math.PI / 2;
   ctx.beginPath();
   ctx.arc(cx, cy, r, -Math.PI / 2, angle);
@@ -152,7 +152,7 @@ function drawShareCard(score: number, status: string, pillars: Pillar[], month: 
   pillars.forEach((p, i) => {
     const x = colX[i % 2 as 0 | 1];
     const y = rowY[Math.floor(i / 2) as 0 | 1];
-    const pc = p.score >= 22 ? '#2F7A55' : p.score >= 15 ? '#3B82F6' : p.score >= 8 ? '#F59E0B' : '#B5534A';
+    const pc = p.score >= 22 ? '#5FBF8F' : p.score >= 15 ? '#3B82F6' : p.score >= 8 ? '#F59E0B' : '#E8877E';
 
     ctx.fillStyle = '#1A2540';
     ctx.beginPath();
