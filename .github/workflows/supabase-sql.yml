@@ -38,6 +38,7 @@ jobs:
         run: |
           for f in supabase/migrations/*.sql; do
             if [ "${f##*/}" = "20261203000037_transferencia_datada.sql" ]; then
+              bash supabase/tests/backup_transferencia_logico.sh
               psql -v ON_ERROR_STOP=1 -q -f supabase/tests/upgrade_transferencia_datada.sql
             fi
             echo "→ $f"
