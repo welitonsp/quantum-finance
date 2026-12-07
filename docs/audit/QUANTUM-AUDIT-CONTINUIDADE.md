@@ -48,7 +48,60 @@ Em 7 de dezembro, a leitura do catálogo hospedado confirmou que `create_transfe
 
 Os testes sintéticos cobrem a véspera e o dia da transferência, a reversão dos dois saldos com exclusão, a restauração e duas chamadas concorrentes com a mesma chave e os mesmos dados. Uma repetição após a exclusão deve retornar o ID original e preservar a exclusão.
 
-O CI ensaia a migration 37 partindo do esquema legado do Git, com contas abertas em datas distintas e transferências anteriores, intermediárias e futuras. A fixture e o ensaio de DDL são revertidos ao final. Em C02/C03, resta comprovar que a versão hospedada é equivalente à base legada do ensaio e reconciliar a trilha de migrations antes de planejar a implantação. Em C07, o contrato para uma mesma chave com dados diferentes continua pendente. O código atual retorna o ID da transferência anterior e permite editar o lançamento, por isso comparar a repetição com os campos editáveis seria insuficiente.
+O CI ensaia a migration 37 partindo do esquema legado do Git, com contas abertas em datas distintas e transferências anteriores, intermediárias e futuras. A fixture e o ensaio de DDL são revertidos ao final. Em C07, o contrato para uma mesma chave com dados diferentes continua pendente. O código atual retorna o ID da transferência anterior e permite editar o lançamento, por isso comparar a repetição com os campos editáveis seria insuficiente.
+
+#### Comparação com o Supabase hospedado
+
+Em 7 de dezembro de 2026, a comparação somente leitura usou o commit `1c694fb0499b6ab62b9a61e1818d69dd23779d67` (PR #701). A base legada foi reconstruída em PostgreSQL 17.12 com as 36 migrations anteriores a `transferencia_datada`. Os 94 itens dessa base coincidiram com o catálogo hospedado. A única diferença no recorte foi a função adicional `delete_my_transactions(date,date)`, cuja definição e permissões coincidiram com a migration 38 do Git, embora ela não conste por nome no histórico hospedado.
+
+Com a função adicional instalada na base legada isolada, os 95 itens coincidiram. A comparação usou hashes de metadados ordenados por nome.
+
+| Recorte de catálogo | Itens coincidentes |
+|---|---:|
+| Colunas e defaults de contas e transações | 36 |
+| Constraints de contas e transações | 28 |
+| Funções de transferência, saldo, extrato, MFA e exclusão | 7 |
+| Políticas de acesso das duas tabelas | 9 |
+| Configuração de RLS das duas tabelas | 2 |
+| Gatilhos e corpos normalizados das funções de gatilho | 8 |
+| Índices únicos das duas tabelas | 5 |
+
+O ensaio `upgrade_transferencia_datada.sql` passou em PostgreSQL 17.12 tanto na base legada original quanto com a migration 38 já presente. O teste `rls_saldo_por_conta.sql` também passou após as migrations 37 e 38 em ambiente isolado. O catálogo hospedado mantém o fluxo de transferência imediata e o registro hospedado contém 31 migrations.
+
+Essa equivalência cobre os metadados selecionados, com comparação de tipos, defaults, restrições, RLS, índices, gatilhos e, para as funções listadas, corpo normalizado, assinatura, parâmetros de execução e acesso de `anon`/`authenticated`. A leitura do catálogo não verifica a origem ou a composição dos saldos existentes. Antes de uma eventual implantação em C02/C03, reconciliar o histórico com o catálogo, ensaiar backup e restauração e definir como validar os saldos de abertura que serão recalculados pela migration 37. O ajuste em lote depende de execução única. Nenhuma migration foi aplicada em produção.
+
+#### Reconciliação do histórico e ensaio de restauração
+
+Inventário em 7 de dezembro de 2026. Dos 41 arquivos de migration no Git e 31 registros hospedados, 31 nomes coincidem, todos com versões diferentes, e 10 nomes aparecem apenas no Git. A correspondência por nome não prova que todos os comandos executados foram iguais. Na verificação dos 10 nomes sem registro, o catálogo mostrou a seguinte situação.
+
+| Migration no Git | Evidência no catálogo hospedado |
+|---|---|
+| 05 · Índice redundante de cartão | O índice está ausente, como previsto. |
+| 08 · Nome de conta e cartão | As duas restrições aceitam de 1 a 100 caracteres após trim. |
+| 14 · Quantidade com vírgula | A função hospedada coincide com a definição legada efetiva após a migration 16, que substituiu a 14. |
+| 17 · Pergunta de IA | A restrição aceita até 2.000 caracteres. |
+| 19 · Linha do tempo somente leitura | O papel autenticado não tem privilégios de mutação. |
+| 20 · Exclusão da conta | A função hospedada coincide com a definição legada efetiva da migration 34, que substituiu a 20. |
+| 37 · Transferência datada | A RPC ainda altera o saldo imediatamente e o gatilho do modelo datado está ausente. |
+| 38 · Exclusão por período | A assinatura, definição e permissões da função coincidem. |
+| 90 · MFA nas RPCs | As definições hospedadas de transferência e ação do assistente ainda não contêm a verificação interna desta migration. |
+| AAL2 obrigatório · PR #700 | A versão hospedada ainda usa a política condicional por fator cadastrado. |
+
+O levantamento esclarece os efeitos dos 10 nomes sem registro no recorte consultado. O histórico hospedado permanece intacto. Não usar o conjunto de diferenças de nomes ou versões como fila automática de execução ou de reparo do histórico.
+
+**Restauração sintética em PostgreSQL 17.12.** O ensaio partiu da base legada com a migration 38 presente, duas contas fictícias e três transferências. O cluster inteiro foi arquivado desligado. A migration 37 alterou a cópia de origem. O arquivo de 10.169.265 bytes foi extraído em outro diretório e montado com a mesma versão do PostgreSQL. O SHA-256 do arquivo foi `08330774bb5cdf02d41d64971bd5d16e76c86371fc75d686c49660fa4438e8cc`.
+
+A impressão digital de contas, transações, histórico e três definições de funções foi igual antes do upgrade e após a restauração (`21eee6754b14f950d5033d0a7d1249c5`). Uma sessão sintética AAL2 leu os saldos legados esperados e os três lançamentos. Em seguida, o upgrade passou sobre a cópia restaurada e o rollback do ensaio preservou a mesma impressão digital.
+
+#### Preparação para implantação sem custo
+
+O painel do Quantum Finance confirmou que o plano gratuito não inclui backups agendados. O plano de recuperação prevê exportação lógica manual, mantida de forma privada e cifrada. O ensaio físico acima comprova a recuperação da fixture no laboratório.
+
+O ensaio lógico `supabase/tests/backup_transferencia_logico.sh` roda no PostgreSQL descartável do CI antes da migration 37. Ele cria dois bancos separados, arquiva o primeiro com `pg_dump`, restaura o segundo com `pg_restore` e confere os dados, históricos, políticas RLS, privilégios e saldos. Os papéis do stub de Auth já existem no cluster do ensaio. Em um ambiente gerenciado separado, será necessário verificar papéis, Auth, segredos e serviços conforme o destino. Objetos do Storage, se utilizados, exigem proteção separada. Nenhum arquivo com dados hospedados foi exportado.
+
+**Conferência dos saldos.** O ensaio de upgrade calcula o saldo esperado por conta, em centavos, antes do ajuste. A comparação verifica valor e data de abertura, contas ausentes e contas inesperadas. A validação passou em PostgreSQL 17.12 com três contas sintéticas. O controle negativo detectou dois desvios opostos de um centavo, embora o total continuasse igual. A conta sem transferências permaneceu inalterada.
+
+Antes de agendar eventual implantação, preparar e verificar uma cópia do ambiente hospedado, mediante autorização, em destino privado indicado pelo responsável. Na janela, suspender gravações, capturar a referência antes do ajuste, executar a migration 37 uma única vez em uma transação e exigir zero divergências por conta antes do commit. Evitar que IDs ou valores reais sejam copiados para logs ou para o Git. Referências: [PostgreSQL: pg_dump](https://www.postgresql.org/docs/16/app-pgdump.html), [PostgreSQL 17: backup no sistema de arquivos](https://www.postgresql.org/docs/17/backup-file.html) e [Supabase: backups](https://supabase.com/docs/guides/platform/backups).
 
 Mudanças passam por branch isolada e testes sintéticos. Merge exige autorização aplicável. Nenhuma migration em produção, contratação de serviços ou uso de dados financeiros reais.
 
