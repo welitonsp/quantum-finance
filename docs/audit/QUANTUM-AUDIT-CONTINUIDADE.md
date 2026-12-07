@@ -1,6 +1,6 @@
 # Continuidade da auditoria Quantum Finance
 
-Atualizado em 6 de dezembro de 2026. O baseline da auditoria permanece em `f5cd770c6dc1bdde5af29c040eae94d21d27d660`; a ponta homologada e publicada da `main` é `96720f6f2a642e83111c220018da9dcc32210992`.
+Atualizado em 7 de dezembro de 2026. O baseline da auditoria permanece em `f5cd770c6dc1bdde5af29c040eae94d21d27d660`. A base usada para verificar transferências é `3cd55f048743656606a55e24360b4d49ebde079b` (PR #700).
 
 ## Evidência recuperada e cobertura
 
@@ -17,7 +17,7 @@ A [matriz de cobertura](quantum-audit-coverage.csv) contém os 755 caminhos com 
 | [#685](https://github.com/welitonsp/quantum-finance/pull/685) adaptador de caixa | Integrado em `96720f6` após reconstrução limpa sobre a `main`; 16 testes, TypeScript, lint, CI, Security, revisão e Vercel aprovados. | Continua propositalmente desconectado. Falta comprovar saldo liquidado, bloqueios e cobertura por conta antes de alimentar a Home. |
 | [#689](https://github.com/welitonsp/quantum-finance/pull/689) conferência manual | Integrado em `fdd8f83`; CI, Security, Supabase local e deployment aprovados. | A conferência é manual e não substitui conciliação bancária canônica. |
 | [#690](https://github.com/welitonsp/quantum-finance/pull/690) totais incompletos | Integrado em `995130d`; valores parciais ou indisponíveis não são apresentados como totais completos. | Ampliar a cobertura das fontes; não transformar ausência de dado em zero. |
-| [Vercel](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/J8bvfQwMSPiN7pKeM8FYMTUfCrv9) | Produção `READY` no commit `96720f6`. | O deployment confirma o artefato publicado, não a ativação do fluxo Supabase MFA. |
+| [#700](https://github.com/welitonsp/quantum-finance/pull/700) MFA obrigatório no banco | Mesclado em `3cd55f0`. SQL, segurança, CI, MFA e conferência de caixa passaram. A Vercel publicou o frontend desse commit. | O Supabase hospedado mantém a política anterior. A implantação da migration segue pendente. |
 | Supabase | Projeto quantum-finance ACTIVE_HEALTHY, PostgreSQL 17, região São Paulo. 31 registros de migration. | Comparar objetos e permissões por definição. O teste SQL do #671 roda em PostgreSQL 16. |
 
 A [comparação de migrations](quantum-audit-migrations.csv) registra 31 correspondências por nome com versões diferentes e oito nomes presentes apenas no Git. Entre os oito estão `transferencia_datada` e `excluir_lancamentos_periodo`. Verificar as definições efetivas das funções, gatilhos e permissões antes de concluir equivalência ou ausência em produção. A comparação foi somente leitura.
@@ -40,7 +40,15 @@ A [comparação de migrations](quantum-audit-migrations.csv) registra 31 corresp
 | C12 Paginação e Realtime | P1 | Cursor estável, cancelamento e concorrência verificados. |
 | C13 Legado Firebase | P2 | Demonstrar paridade antes de desativar serviços. |
 
-O fluxo Auth/RPC isolado foi concluído. A próxima atividade crítica é fechar a estratégia de autenticação da produção: tornar o MFA obrigatório no provedor Firebase atual ou concluir a paridade de dados Supabase e fazer uma troca controlada. Em paralelo, a migration de proteção das RPCs precisa de ensaio de upgrade/reversão antes de qualquer aplicação hospedada. Em C03/C07, a equivalência do conteúdo em repetição concorrente ainda precisa ser comprovada.
+O domínio oficial usa Supabase. O fluxo Auth/RPC isolado foi homologado. A implantação das migrations de MFA segue pendente conforme o [runbook](../security/MFA_OBRIGATORIO_2026-12-07.md).
+
+### Transferências e idempotência
+
+Em 7 de dezembro, a leitura do catálogo hospedado confirmou que `create_transfer` ainda atualiza `accounts.balance_cents`, que `cash_position` não contabiliza transferências como lançamentos por data e que o gatilho `transactions_guard_transfer` não está instalado. O Git contém a migration `20261203000037_transferencia_datada.sql`, que calcula os dois lados por data e permite excluir e restaurar o lançamento. A verificação hospedada consultou apenas definições e metadados.
+
+Os testes sintéticos cobrem a véspera e o dia da transferência, a reversão dos dois saldos com exclusão, a restauração e duas chamadas concorrentes com a mesma chave e os mesmos dados. Uma repetição após a exclusão deve retornar o ID original e preservar a exclusão.
+
+O CI ensaia a migration 37 partindo do esquema legado do Git, com contas abertas em datas distintas e transferências anteriores, intermediárias e futuras. A fixture e o ensaio de DDL são revertidos ao final. Em C02/C03, resta comprovar que a versão hospedada é equivalente à base legada do ensaio e reconciliar a trilha de migrations antes de planejar a implantação. Em C07, o contrato para uma mesma chave com dados diferentes continua pendente. O código atual retorna o ID da transferência anterior e permite editar o lançamento, por isso comparar a repetição com os campos editáveis seria insuficiente.
 
 Mudanças passam por branch isolada e testes sintéticos. Merge exige autorização aplicável. Nenhuma migration em produção, contratação de serviços ou uso de dados financeiros reais.
 
