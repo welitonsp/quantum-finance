@@ -58,7 +58,10 @@
     "jsdom": {
       "undici": "7.30.5"
     },
-    "websocket-driver": "0.8.3"
+    "websocket-driver": "0.8.3",
+    "workbox-build": {
+      "glob": "15.0.0"
+    }
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
