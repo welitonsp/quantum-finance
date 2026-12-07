@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  detectInvoicePayments, looksLikeInvoicePayment, paidInvoiceMonthForPayment,
+  detectInvoicePayments, looksLikeInvoicePayment, listImportInvoiceTargets, applyConfirmedInvoiceTarget,
 } from './invoicePaymentMatch';
 import type { Transaction } from '../../../shared/types/transaction';
 import type { Centavos } from '../../../shared/types/money';
@@ -34,12 +34,27 @@ describe('looksLikeInvoicePayment', () => {
   });
 });
 
-describe('paidInvoiceMonthForPayment', () => {
-  it('pagamento no vencimento quita a fatura que fechou antes (rótulo pelo início da janela)', () => {
-    // fechamento 5: pagamento em 12/03 quita a fatura de 05/02–04/03 → 2026-02
-    expect(paidInvoiceMonthForPayment('2026-03-12', 5)).toBe('2026-02');
-    // fechamento 25, vencimento 2: pagamento em 02/04 quita 25/02–24/03 → 2026-02
-    expect(paidInvoiceMonthForPayment('2026-04-02', 25)).toBe('2026-02');
+describe('confirmação da fatura do extrato', () => {
+  const december = compra(itau.id, '2026-12-10', 5000);
+  const november = compra(itau.id, '2026-11-15', 20000);
+  const october = compra(itau.id, '2026-10-15', 10000);
+  const targets = listImportInvoiceTargets('2026-12-29', [itau], [december, november, october]);
+  const payment: ReturnType<typeof linha> & Pick<Transaction, 'cardId' | 'paidInvoiceMonth'> =
+    linha('pag', 'PAGTO FATURA', '2026-12-29', 10000);
+
+  it('não cria vínculo sem escolher e preserva a competência de um ciclo antigo', () => {
+    expect(applyConfirmedInvoiceTarget(payment, '', targets)).toBe(payment);
+    const selected = targets.find(target => target.competencia === '2026-10')!;
+    expect(selected.closingDateISO).toBe('2026-11-05');
+    expect(applyConfirmedInvoiceTarget(payment, selected.key, targets)).toMatchObject({
+      cardId: itau.id,
+      paidInvoiceMonth: '2026-10',
+      value_cents: 10000,
+    });
+  });
+
+  it('rejeita opção que não é mais elegível, sem cair na fatura mais recente', () => {
+    expect(() => applyConfirmedInvoiceTarget(payment, targets[0]!.key, [])).toThrow('selecionada mudou');
   });
 });
 

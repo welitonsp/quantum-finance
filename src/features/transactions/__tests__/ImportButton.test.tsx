@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // ─── Mock framer-motion — AnimatePresence remove imediatamente (sem animação) ──
@@ -17,7 +17,7 @@ vi.mock('framer-motion', async () => {
       return createElement(tag, { ...props, ref: ref as React.Ref<never> }, children);
     });
   return {
-    motion:          { div: makeEl('div'), button: makeEl('button'), span: makeEl('span') },
+    motion:          { div: makeEl('div'), button: makeEl('button'), span: makeEl('span'), tr: makeEl('tr') },
     AnimatePresence: ({ children }: { children?: React.ReactNode }) =>
       createElement(React.Fragment, null, children),
   };
@@ -25,12 +25,29 @@ vi.mock('framer-motion', async () => {
 
 // ─── Mocks de dependências externas ──────────────────────────────────────────
 
+const { parseMock, cardsMock } = vi.hoisted(() => ({ parseMock: vi.fn(), cardsMock: vi.fn<() => unknown[]>(() => []) }));
+
 vi.mock('../../../shared/lib/useParserWorker', () => ({
   useParserWorker: () => ({
-    parseFile:            vi.fn(),
+    parseFile:            parseMock,
     parseFileWithMapping: vi.fn(),
   }),
 }));
+
+vi.mock('../../../hooks/useCreditCards', () => ({
+  useCreditCards: () => ({ cards: cardsMock() }),
+}));
+
+vi.mock('../ReconciliationEngine', () => ({
+  default: ({ queue, onComplete }: { queue: unknown[]; onComplete: (rows: unknown[]) => void }) =>
+    <button onClick={() => onComplete(queue)}>Revisar vínculos</button>,
+}));
+
+vi.mock('../../../hooks/useAccounts', () => ({
+  useAccounts: () => ({ accounts: [], addAccount: vi.fn() }),
+}));
+
+vi.mock('../../../shared/config/backend', () => ({ DATA_BACKEND: 'firebase' }));
 
 vi.mock('../../../hooks/useCategories', () => ({
   useCategories: () => ({ categories: [] }),
@@ -56,6 +73,7 @@ vi.mock('react-hot-toast', () => ({
 // ─── Import após mocks ────────────────────────────────────────────────────────
 
 import ImportButton from '../ImportButton';
+import type { Transaction } from '../../../shared/types/transaction';
 
 // ─── Factory ──────────────────────────────────────────────────────────────────
 
@@ -181,5 +199,40 @@ describe('ImportButton — acessibilidade da drop zone', () => {
     const input  = dialog.querySelector('input[type="file"]');
     expect(input).toBeInTheDocument();
     expect(input).toHaveAttribute('accept', '.csv,.ofx,.pdf');
+  });
+});
+
+describe('ImportButton — confirmação do pagamento de fatura', () => {
+  it.each([false, true])('só grava o vínculo com confirmação explícita (%s)', async (confirm) => {
+    const card = { id: 'c1', name: 'Cartão teste', closingDay: 5, dueDay: 12, limit: 50000, active: true };
+    cardsMock.mockReturnValue([card]);
+    const row = { id: 'pagamento', description: 'PAGTO FATURA', value_cents: 5000, type: 'saida', category: 'Outros', date: '2026-12-29', source: 'csv' };
+    parseMock.mockResolvedValue([row]);
+    const txs = [
+      { ...row, id: 'nov', description: 'Compra anterior', date: '2026-10-15', cardId: 'c1' },
+      { ...row, id: 'dez', description: 'Compra recente', date: '2026-11-15', cardId: 'c1' },
+    ] as Transaction[];
+    const onImport = vi.fn().mockResolvedValue({ added: 1, duplicates: 0 });
+    render(<ImportButton uid="uid-test" existingTransactions={txs} onImportTransactions={onImport} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Importar arquivo de extrato' }));
+    fireEvent.drop(screen.getByRole('button', { name: 'Importar arquivo de extrato bancário' }), {
+      dataTransfer: { files: [new File(['relatório fictício'], 'ficticio.csv', { type: 'text/csv' })] },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Revisar vínculos' }));
+    const selection = screen.getByRole('combobox', { name: /PAGTO FATURA/ });
+    expect(selection).toHaveValue('');
+    if (confirm) {
+      const older = within(selection).getByRole('option', { name: /fechamento 05\/11\/2026/ }) as HTMLOptionElement;
+      fireEvent.change(selection, { target: { value: older.value } });
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Importar 1 transação' }));
+    await waitFor(() => expect(onImport).toHaveBeenCalledOnce());
+    const saved = onImport.mock.calls[0]?.[0]?.[0];
+    if (confirm) {
+      expect(saved).toMatchObject({ cardId: 'c1', paidInvoiceMonth: '2026-10', value_cents: 5000 });
+    } else {
+      expect(saved).not.toHaveProperty('paidInvoiceMonth');
+      expect(saved).not.toHaveProperty('cardId');
+    }
   });
 });

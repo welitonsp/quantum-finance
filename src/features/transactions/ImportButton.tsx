@@ -18,7 +18,7 @@ import { isExpense } from '../../utils/transactionUtils';
 import { findImportCandidateTransactions } from './importCandidateSearch';
 import { useAccounts } from '../../hooks/useAccounts';
 import { useCreditCards } from '../../hooks/useCreditCards';
-import { detectInvoicePayments, paidInvoiceMonthForPayment } from './import/invoicePaymentMatch';
+import { detectInvoicePayments, listImportInvoiceTargets, applyConfirmedInvoiceTarget, type ImportInvoiceTarget } from './import/invoicePaymentMatch';
 import { DATA_BACKEND } from '../../shared/config/backend';
 import { formatBRL } from '../../shared/types/money';
 import { applyStatementBalanceSupabase } from '../../shared/services/supabase/reconciliationSupabase';
@@ -99,16 +99,23 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
   const { parseFile, parseFileWithMapping } = useParserWorker();
 
   // Pagamento de fatura no extrato: liga ao cartão para não contar o gasto
-  // duas vezes (nas compras do cartão e no pagamento). txId → cardId ('' = não ligar).
+  // duas vezes. A sugestão não grava vínculo; a pessoa escolhe cartão e ciclo.
   const { cards } = useCreditCards(uid ?? '', existingTransactions);
   const invoiceSuggestions = useMemo(
     () => (status === 'preview' ? detectInvoicePayments(preview, cards, existingTransactions) : []),
     [status, preview, cards, existingTransactions],
   );
   const [invoiceLinks, setInvoiceLinks] = useState<Record<string, string>>({});
-  useEffect(() => {
-    setInvoiceLinks(Object.fromEntries(invoiceSuggestions.map(s => [s.txId, s.cardId ?? ''])));
-  }, [invoiceSuggestions]);
+  const invoiceTargetsByDate = useMemo(() => {
+    const suggestedIds = new Set(invoiceSuggestions.map(suggestion => suggestion.txId));
+    const byDate = new Map<string, ImportInvoiceTarget[]>();
+    for (const tx of preview) {
+      if (!suggestedIds.has(tx.id)) continue;
+      const date = String(tx.date).slice(0, 10);
+      if (!byDate.has(date)) byDate.set(date, listImportInvoiceTargets(date, cards, existingTransactions));
+    }
+    return byDate;
+  }, [preview, cards, existingTransactions, invoiceSuggestions]);
 
   const deduplicate = useCallback((parsed: ParsedTransaction[], storedInPeriod: Transaction[] = []) => {
     const existingHashes = new Set<string>();
@@ -173,6 +180,7 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
     setStatementBalance(null);
     setFileFirstDate(null);
     setTargetAccount('');
+    setInvoiceLinks({});
     if (fileInputRef.current) fileInputRef.current.value = '';
     setTimeout(() => triggerRef.current?.focus(), 0);
   };
@@ -214,6 +222,7 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
   const processFile = useCallback(async (file: File, customMapping: { dateIdx: number; descIdx: number; valueIdx: number } | null = null, pdfPassword: string | null = null): Promise<void> => {
     setStatus('parsing');
     setErrorMessage('');
+    setInvoiceLinks({});
 
     try {
       type ParsedWithBalance = ParsedTransaction[] & { statementBalance?: OFXStatementBalance | null };
@@ -367,13 +376,19 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
   const handleConfirmImport = useCallback(async (selectedTxs: ParsedTransaction[]) => {
     setStatus('importing');
     try {
+      let linked: ParsedTransaction[];
+      try {
+        linked = selectedTxs.map(tx => applyConfirmedInvoiceTarget(
+          tx,
+          invoiceLinks[tx.id] ?? '',
+          invoiceTargetsByDate.get(String(tx.date).slice(0, 10)) ?? [],
+        ));
+      } catch {
+        toast.error('A fatura selecionada mudou. Confira a escolha antes de importar.');
+        setStatus('preview');
+        return;
+      }
       const accountId = await resolveTargetAccount();
-      const linked = selectedTxs.map(tx => {
-        const card = cards.find(c => c.id === invoiceLinks[tx.id]);
-        return card
-          ? { ...tx, cardId: card.id, paidInvoiceMonth: paidInvoiceMonthForPayment(tx.date, card.closingDay) }
-          : tx;
-      });
       const txs = accountId ? linked.map(tx => ({ ...tx, accountId })) : linked;
       const { added, reconciledCount, invalidCount, duplicates, validCount } =
         await processResolvedImportBatch(uid, txs, onImportTransactions, existingTransactions);
@@ -398,7 +413,7 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
       setErrorMessage(getUserFriendlyErrorMessage(rawErr, 'import_reconcile'));
       setStatus('error');
     }
-  }, [uid, onImportTransactions, existingTransactions, resolveTargetAccount, applyBalance, cards, invoiceLinks]);
+  }, [uid, onImportTransactions, existingTransactions, resolveTargetAccount, applyBalance, invoiceTargetsByDate, invoiceLinks]);
 
   const handleApplyMapping = useCallback((mapping: { dateIdx: number; descIdx: number; valueIdx: number }) => {
     if (colMapState?.file) void processFile(colMapState.file, mapping);
@@ -550,16 +565,19 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
                               Pagamento de fatura ({invoiceSuggestions.length})
                             </p>
                             <p className="text-xs text-quantum-fgMuted">
-                              Ligado ao cartão, o pagamento abate a fatura e não conta como gasto de novo.
+                              Confira no emissor qual fatura foi paga. Sem confirmação, o lançamento fica sem vínculo com cartão.
                             </p>
                             {invoiceSuggestions.map(sug => {
                               const tx = preview.find(p => p.id === sug.txId);
                               if (!tx) return null;
                               const selectId = `invoice-link-${sug.txId}`;
+                              const targets = invoiceTargetsByDate.get(String(tx.date).slice(0, 10)) ?? [];
+                              const cardSuggestion = cards.find(card => card.id === sug.cardId)?.name;
                               return (
-                                <div key={sug.txId} className="flex flex-col sm:flex-row sm:items-center gap-2">
+                                <div key={sug.txId} className="flex flex-col gap-1.5">
                                   <label htmlFor={selectId} className="flex-1 text-sm text-quantum-fg truncate">
                                     {tx.description} · {String(tx.date).split('-').reverse().join('/')} · {formatBRL(tx.value_cents ?? 0)}
+                                    {cardSuggestion ? ` · cartão sugerido: ${cardSuggestion}` : ''}
                                   </label>
                                   <select
                                     id={selectId}
@@ -567,9 +585,12 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
                                     onChange={e => setInvoiceLinks(prev => ({ ...prev, [sug.txId]: e.target.value }))}
                                     className="bg-quantum-bg border border-quantum-border rounded-xl px-3 py-2 text-sm text-quantum-fg"
                                   >
-                                    <option value="">Não é pagamento de fatura</option>
-                                    {cards.filter(c => c.active !== false).map(c => (
-                                      <option key={c.id} value={c.id}>Fatura do {c.name}</option>
+                                    <option value="">Sem vínculo com fatura</option>
+                                    {targets.map(target => (
+                                      <option key={target.key} value={target.key}>
+                                        {target.cardName} · fechamento {target.closingDateISO.split('-').reverse().join('/')}
+                                        {target.dueDateISO ? ` · venc. ${target.dueDateISO.split('-').reverse().join('/')}` : ''}
+                                      </option>
                                     ))}
                                   </select>
                                 </div>
