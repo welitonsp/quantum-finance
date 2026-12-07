@@ -135,7 +135,7 @@ export default function ReportsContent({ transactions, accounts, categories = []
     <div className="space-y-6 md:space-y-8 animate-in fade-in duration-500 relative z-10">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h2 className="text-xl font-black text-quantum-fg tracking-tight">Business Intelligence</h2>
+          <h2 className="text-xl font-semibold text-quantum-fg tracking-tight">Business Intelligence</h2>
           <p className="text-xs text-quantum-fgMuted mt-1">Análises profundas para otimização de património.</p>
         </div>
       </div>
@@ -157,7 +157,7 @@ export default function ReportsContent({ transactions, accounts, categories = []
               <div className="flex items-start gap-4">
                 <div className="p-3 bg-quantum-accent/10 rounded-2xl"><Filter className="w-6 h-6 text-quantum-accent" /></div>
                 <div>
-                  <h3 className="text-lg font-bold text-quantum-fg">Regra 80/20 (Princípio de Pareto)</h3>
+                  <h3 className="text-lg font-semibold text-quantum-fg">Regra 80/20 (Princípio de Pareto)</h3>
                   <p className="text-sm text-quantum-fgMuted mt-1 max-w-lg">Identifique os ralos de dinheiro com precisão matemática.</p>
                 </div>
               </div>
@@ -165,7 +165,7 @@ export default function ReportsContent({ transactions, accounts, categories = []
               <div className="flex flex-wrap items-center gap-3 bg-quantum-card/50 p-2 rounded-2xl border border-quantum-border">
                 <div className="flex items-center gap-1 bg-quantum-bg/50 p-1 rounded-xl border border-quantum-border">
                   <Calendar className="w-4 h-4 text-quantum-fgMuted ml-2" />
-                  <select value={timeFilter} onChange={e => setTimeFilter(e.target.value as TimeFilter)} className="bg-transparent text-xs font-bold text-quantum-fg px-2 py-1.5 focus:outline-none cursor-pointer">
+                  <select value={timeFilter} onChange={e => setTimeFilter(e.target.value as TimeFilter)} className="bg-transparent text-xs font-semibold text-quantum-fg px-2 py-1.5 focus:outline-none cursor-pointer">
                     <option value="30d">Últimos 30 Dias</option>
                     <option value="90d">Últimos 3 Meses</option>
                     <option value="180d">Últimos 6 Meses</option>
@@ -174,7 +174,7 @@ export default function ReportsContent({ transactions, accounts, categories = []
                 </div>
                 <div className="flex items-center gap-1 bg-quantum-bg/50 p-1 rounded-xl border border-quantum-border">
                   <Scissors className="w-4 h-4 text-quantum-fgMuted ml-2" />
-                  <select value={expenseFilter} onChange={e => setExpenseFilter(e.target.value as ExpenseFilter)} className="bg-transparent text-xs font-bold text-quantum-fg px-2 py-1.5 focus:outline-none cursor-pointer">
+                  <select value={expenseFilter} onChange={e => setExpenseFilter(e.target.value as ExpenseFilter)} className="bg-transparent text-xs font-semibold text-quantum-fg px-2 py-1.5 focus:outline-none cursor-pointer">
                     <option value="all">Todas as Despesas</option>
                     <option value="variables">Apenas Variáveis (Cortáveis)</option>
                   </select>
@@ -189,7 +189,7 @@ export default function ReportsContent({ transactions, accounts, categories = []
                     <ul className="space-y-3 text-sm text-quantum-fg">
                       {aiInsights.map((insight, i) => (
                         <li key={i} className="flex gap-3">
-                          <span className="text-violet-400 mt-0.5">•</span>
+                          <span className="text-quantum-fgMuted mt-0.5">•</span>
                           <span>{insight}</span>
                         </li>
                       ))}
@@ -222,7 +222,7 @@ export default function ReportsContent({ transactions, accounts, categories = []
                 </div>
 
                 <div>
-                  <h4 className="text-sm font-bold text-quantum-fg mb-4 flex items-center gap-2">
+                  <h4 className="text-sm font-semibold text-quantum-fg mb-4 flex items-center gap-2">
                     <AlertTriangle className="w-4 h-4 text-red-500" />
                     TOP RALOS FINANCEIROS ({topCategoriesCount} categorias = {formatCurrency(top80Value)})
                   </h4>
@@ -230,11 +230,11 @@ export default function ReportsContent({ transactions, accounts, categories = []
                     {paretoData.filter(d => d.isTop80).map((item, idx) => (
                       <div key={idx} className="flex justify-between items-center bg-quantum-card/50 p-4 rounded-xl border border-red-500/20 hover:border-red-500/40 transition-colors">
                         <div>
-                          <span className="font-bold text-quantum-fg text-sm">#{item.rank} {item.name}</span>
+                          <span className="font-semibold text-quantum-fg text-sm">#{item.rank} {item.name}</span>
                           <p className="text-xs text-red-400 mt-0.5">{item.pctAcumulada}% acumulado</p>
                         </div>
                         <div className="text-right">
-                          <p className="font-mono font-bold text-quantum-fg text-sm">{formatCurrency(item.valor)}</p>
+                          <p className="font-mono font-semibold text-quantum-fg text-sm">{formatCurrency(item.valor)}</p>
                           <p className="text-xs text-quantum-fgMuted mt-0.5">{item.pctIndividual}% do total</p>
                         </div>
                       </div>
@@ -258,7 +258,7 @@ export default function ReportsContent({ transactions, accounts, categories = []
       {activeTab === 'tendencias' && (
         <div role="tabpanel" id="tabpanel-tendencias" aria-labelledby="tab-tendencias" className="space-y-6 animate-in slide-in-from-bottom-4">
           <div className="bg-quantum-card p-5 rounded-2xl border border-quantum-border">
-            <h3 className="text-sm font-bold uppercase tracking-wider text-quantum-fgMuted mb-4">
+            <h3 className="text-sm font-semibold text-quantum-fgMuted mb-4">
               Evolução Patrimonial (6 meses)
             </h3>
             {patrimonyData.length > 0 ? (
@@ -278,7 +278,7 @@ export default function ReportsContent({ transactions, accounts, categories = []
           </div>
 
           <div className="bg-quantum-card p-5 rounded-2xl border border-quantum-border">
-            <h3 className="text-sm font-bold uppercase tracking-wider text-quantum-fgMuted mb-4">
+            <h3 className="text-sm font-semibold text-quantum-fgMuted mb-4">
               Pareto 80/20 — Despesas
             </h3>
             {reportParetoData.length > 0 ? (

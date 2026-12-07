@@ -220,7 +220,7 @@ export function TransactionToolbar({
               onClick={() => setFilterType(v)}
               aria-pressed={filterType === v}
               aria-label={label}
-              className={`flex min-h-11 min-w-0 items-center gap-1.5 rounded-lg px-2 py-1.5 text-left text-xs font-bold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-quantum-accent ${
+              className={`flex min-h-11 min-w-0 items-center gap-1.5 rounded-lg px-2 py-1.5 text-left text-xs font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-quantum-accent ${
                 filterType === v
                   ? v === 'entrada'       ? 'bg-quantum-accentDim text-quantum-accent border border-quantum-accent/20'
                   : v === 'saida'         ? 'bg-quantum-redDim   text-quantum-red    border border-quantum-red/20'
@@ -244,7 +244,7 @@ export function TransactionToolbar({
               onClick={() => setFilterReconciliationStatus(v)}
               aria-pressed={filterReconciliationStatus === v}
               aria-label={label}
-              className={`flex min-h-11 min-w-0 items-center gap-1.5 rounded-lg px-2 py-1.5 text-left text-xs font-bold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-quantum-accent ${
+              className={`flex min-h-11 min-w-0 items-center gap-1.5 rounded-lg px-2 py-1.5 text-left text-xs font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-quantum-accent ${
                 filterReconciliationStatus === v
                   ? v === 'reconciled'   ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
                   : v === 'unreconciled' ? 'bg-amber-500/10   text-amber-400   border border-amber-500/20'
@@ -278,7 +278,7 @@ export function TransactionToolbar({
           <button
             onClick={onOpenAudit}
             aria-label="Histórico de ações"
-            className="flex min-h-11 min-w-11 items-center justify-center gap-1.5 px-2.5 py-2.5 rounded-xl border border-quantum-border bg-quantum-bgSecondary text-quantum-fgMuted hover:text-quantum-fg hover:border-quantum-accent/20 transition-all text-xs font-bold"
+            className="flex min-h-11 min-w-11 items-center justify-center gap-1.5 px-2.5 py-2.5 rounded-xl border border-quantum-border bg-quantum-bgSecondary text-quantum-fgMuted hover:text-quantum-fg hover:border-quantum-accent/20 transition-colors text-xs font-semibold"
             title="Histórico de ações"
           >
             <History className="w-4 h-4" />
@@ -292,7 +292,7 @@ export function TransactionToolbar({
               downloadCSV(`quantum-finance-transacoes-${date}.csv`, csv);
             }}
             aria-label="Exportar CSV"
-            className="flex min-h-11 min-w-11 items-center justify-center gap-2 px-2.5 py-2 bg-quantum-card border border-quantum-border rounded-xl text-xs font-bold text-quantum-fgMuted hover:text-quantum-fg hover:border-quantum-accent/40 transition-all"
+            className="flex min-h-11 min-w-11 items-center justify-center gap-2 px-2.5 py-2 bg-quantum-card border border-quantum-border rounded-xl text-xs font-semibold text-quantum-fgMuted hover:text-quantum-fg hover:border-quantum-accent/40 transition-colors"
             title="Exportar transações filtradas como CSV"
           >
             <Download className="w-3.5 h-3.5" />
@@ -307,7 +307,7 @@ export function TransactionToolbar({
               aria-controls={`${fieldId}-report`}
               onClick={() => setReportPickerOpen(o => !o)}
               aria-label="Relatório mensal"
-              className="flex min-h-11 min-w-11 items-center justify-center gap-2 px-2.5 py-2 bg-quantum-card border border-quantum-border rounded-xl text-xs font-bold text-quantum-fgMuted hover:text-quantum-fg hover:border-quantum-accent/40 transition-all"
+              className="flex min-h-11 min-w-11 items-center justify-center gap-2 px-2.5 py-2 bg-quantum-card border border-quantum-border rounded-xl text-xs font-semibold text-quantum-fgMuted hover:text-quantum-fg hover:border-quantum-accent/40 transition-colors"
               title="Baixar relatório mensal em CSV"
             >
               <Layers className="w-3.5 h-3.5" />
@@ -324,10 +324,10 @@ export function TransactionToolbar({
                   className="absolute inset-x-0 top-full z-50 mt-2 rounded-2xl border border-quantum-border bg-quantum-card p-3 shadow-2xl sm:left-auto sm:w-60"
                   onClick={e => e.stopPropagation()}
                 >
-                  <p className="text-[10px] font-bold text-quantum-fgMuted uppercase tracking-widest mb-3">Período do Relatório</p>
+                  <p className="text-[11px] font-semibold text-quantum-fgMuted mb-3">Período do Relatório</p>
                   <div className="grid grid-cols-2 gap-2 mb-3">
                     <div>
-                      <label htmlFor={`${fieldId}-month`} className="text-[10px] text-quantum-fgMuted">Mês</label>
+                      <label htmlFor={`${fieldId}-month`} className="text-[11px] text-quantum-fgMuted">Mês</label>
                       <select
                         id={`${fieldId}-month`}
                         value={reportMonth}
@@ -342,7 +342,7 @@ export function TransactionToolbar({
                       </select>
                     </div>
                     <div>
-                      <label htmlFor={`${fieldId}-year`} className="text-[10px] text-quantum-fgMuted">Ano</label>
+                      <label htmlFor={`${fieldId}-year`} className="text-[11px] text-quantum-fgMuted">Ano</label>
                       <select
                         id={`${fieldId}-year`}
                         value={reportYear}
@@ -359,7 +359,7 @@ export function TransactionToolbar({
                     onClick={() => { void handleMonthlyReport(); }}
                     disabled={generatingReport}
                     aria-busy={generatingReport}
-                    className="w-full flex items-center justify-center gap-2 py-2 rounded-xl text-xs font-bold bg-quantum-accent/15 border border-quantum-accent/30 text-quantum-accent hover:bg-quantum-accent/25 transition-colors disabled:opacity-60 disabled:cursor-wait"
+                    className="w-full flex items-center justify-center gap-2 py-2 rounded-xl text-xs font-semibold bg-quantum-accent/15 border border-quantum-accent/30 text-quantum-accent hover:bg-quantum-accent/25 transition-colors disabled:opacity-60 disabled:cursor-wait"
                   >
                     <Download className="w-3.5 h-3.5" />
                     {generatingReport ? 'Gerando…' : 'Baixar CSV'}
@@ -399,7 +399,7 @@ export function TransactionToolbar({
 
                 {onServerCategoryFilter && (
                   <div className="relative">
-                    <span className="pointer-events-none absolute -top-1.5 left-2 z-10 rounded bg-quantum-bgSecondary px-1 text-[9px] font-bold uppercase text-blue-400">
+                    <span className="pointer-events-none absolute -top-1.5 left-2 z-10 rounded bg-quantum-bgSecondary px-1 text-[11px] font-semibold text-blue-400">
                       Servidor
                     </span>
                     <Tag className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-blue-400/70" />
@@ -433,7 +433,7 @@ export function TransactionToolbar({
                 </div>
 
                 <div className="relative">
-                  <span className="pointer-events-none absolute -top-1.5 left-2 z-10 rounded bg-quantum-bgSecondary px-1 text-[9px] font-bold uppercase text-quantum-fgMuted">
+                  <span className="pointer-events-none absolute -top-1.5 left-2 z-10 rounded bg-quantum-bgSecondary px-1 text-[11px] font-semibold text-quantum-fgMuted">
                     Conciliação
                   </span>
                   <Check className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-quantum-fgMuted" />
@@ -450,7 +450,7 @@ export function TransactionToolbar({
                 </div>
 
                 <div className="relative">
-                  <span className="pointer-events-none absolute -top-1.5 left-2 z-10 rounded bg-quantum-bgSecondary px-1 text-[9px] font-bold uppercase text-quantum-fgMuted">
+                  <span className="pointer-events-none absolute -top-1.5 left-2 z-10 rounded bg-quantum-bgSecondary px-1 text-[11px] font-semibold text-quantum-fgMuted">
                     Risco
                   </span>
                   <select
@@ -498,7 +498,7 @@ export function TransactionToolbar({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label htmlFor="filter-date-from" className="block text-[10px] text-quantum-fgMuted uppercase tracking-wider mb-1">
+                  <label htmlFor="filter-date-from" className="block text-[11px] text-quantum-fgMuted mb-1">
                     Data início
                   </label>
                   <input
@@ -512,7 +512,7 @@ export function TransactionToolbar({
                   />
                 </div>
                 <div>
-                  <label htmlFor="filter-date-to" className="block text-[10px] text-quantum-fgMuted uppercase tracking-wider mb-1">
+                  <label htmlFor="filter-date-to" className="block text-[11px] text-quantum-fgMuted mb-1">
                     Data fim
                   </label>
                   <input
@@ -529,7 +529,7 @@ export function TransactionToolbar({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label htmlFor="filter-value-min" className="block text-[10px] text-quantum-fgMuted uppercase tracking-wider mb-1">
+                  <label htmlFor="filter-value-min" className="block text-[11px] text-quantum-fgMuted mb-1">
                     Valor mínimo
                   </label>
                   <input
@@ -543,7 +543,7 @@ export function TransactionToolbar({
                   />
                 </div>
                 <div>
-                  <label htmlFor="filter-value-max" className="block text-[10px] text-quantum-fgMuted uppercase tracking-wider mb-1">
+                  <label htmlFor="filter-value-max" className="block text-[11px] text-quantum-fgMuted mb-1">
                     Valor máximo
                   </label>
                   <input
@@ -590,11 +590,11 @@ export function TransactionToolbar({
             exit={{ opacity: 0 }}
             className="flex flex-wrap items-center gap-1.5 rounded-lg border border-quantum-border bg-quantum-bgSecondary/50 px-2.5 py-2"
           >
-            <span className="text-[10px] text-quantum-fgMuted uppercase tracking-wider">Filtros aplicados:</span>
+            <span className="text-[11px] text-quantum-fgMuted">Filtros aplicados:</span>
             {activeFilters.map((f) => (
               <FilterChip key={f.id} label={f.label} onRemove={f.clear} />
             ))}
-            <button onClick={clearAllFilters} aria-label="Limpar todos os filtros" className="text-[10px] text-quantum-fgMuted hover:text-quantum-red transition-colors inline-flex items-center gap-1">
+            <button onClick={clearAllFilters} aria-label="Limpar todos os filtros" className="text-[11px] text-quantum-fgMuted hover:text-quantum-red transition-colors inline-flex items-center gap-1">
               <RotateCcw className="w-3 h-3" aria-hidden="true" /> Limpar tudo
             </button>
           </motion.div>

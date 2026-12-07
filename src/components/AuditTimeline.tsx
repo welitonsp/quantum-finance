@@ -39,9 +39,9 @@ function TimelineItem({ log, index }: { log: AuditView; index: number }) {
 
       {/* Card */}
       <div className="flex-1 min-w-0 bg-quantum-bgSecondary/60 border border-quantum-border rounded-xl p-3 hover:border-quantum-accent/20 transition-colors">
-        <p className="text-xs font-bold text-quantum-fg leading-tight">{log.title}</p>
+        <p className="text-xs font-semibold text-quantum-fg leading-tight">{log.title}</p>
         <p className="text-[11px] text-quantum-fgMuted mt-1 leading-relaxed">{log.subtitle}</p>
-        <p className="text-[10px] text-quantum-fgMuted/50 font-mono mt-2">
+        <p className="text-[11px] text-quantum-fgMuted/50 font-mono mt-2">
           {new Date(log.timestamp).toLocaleString('pt-BR')}
         </p>
       </div>
@@ -129,14 +129,14 @@ function Drawer({ uid, onClose }: { uid: string; onClose: () => void }) {
               <History className="w-4 h-4 text-quantum-accent" />
             </div>
             <div>
-              <h2 className="text-sm font-black text-quantum-fg">Histórico de Ações</h2>
-              <p className="text-[10px] text-quantum-fgMuted">Operações registradas</p>
+              <h2 className="text-sm font-semibold text-quantum-fg">Histórico de Ações</h2>
+              <p className="text-[11px] text-quantum-fgMuted">Operações registradas</p>
             </div>
           </div>
           <button
             ref={closeButtonRef}
             onClick={onClose}
-            className="p-2 text-quantum-fgMuted hover:text-quantum-fg hover:bg-quantum-bgSecondary rounded-lg transition-all"
+            className="p-2 text-quantum-fgMuted hover:text-quantum-fg hover:bg-quantum-bgSecondary rounded-lg transition-colors"
             aria-label="Fechar histórico"
           >
             <X className="w-4 h-4" />
@@ -189,7 +189,7 @@ function Drawer({ uid, onClose }: { uid: string; onClose: () => void }) {
         {/* Rodapé */}
         {!loading && logs.length > 0 && (
           <div className="px-5 py-3 border-t border-quantum-border shrink-0 space-y-2">
-            <p className="text-[10px] text-quantum-fgMuted/50 text-center">
+            <p className="text-[11px] text-quantum-fgMuted/50 text-center">
               {logs.length} registro{logs.length !== 1 ? 's' : ''} carregado{logs.length !== 1 ? 's' : ''}
             </p>
             {hasMoreLogs && (
@@ -197,7 +197,7 @@ function Drawer({ uid, onClose }: { uid: string; onClose: () => void }) {
                 type="button"
                 onClick={() => { void loadMoreLogs(); }}
                 disabled={isLoadingMore}
-                className="w-full inline-flex items-center justify-center gap-2 rounded-lg border border-quantum-border bg-quantum-bgSecondary px-3 py-2 text-xs font-bold text-quantum-fgMuted hover:text-quantum-fg hover:border-quantum-accent/30 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                className="w-full inline-flex items-center justify-center gap-2 rounded-lg border border-quantum-border bg-quantum-bgSecondary px-3 py-2 text-xs font-semibold text-quantum-fgMuted hover:text-quantum-fg hover:border-quantum-accent/30 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
               >
                 <ChevronDown className="w-3.5 h-3.5" />
                 {isLoadingMore ? 'Carregando...' : 'Carregar mais'}

@@ -36,8 +36,8 @@ function StatPill({ icon: Icon, label, value, colorClass }: StatPillProps) {
     >
       <Icon className="w-4 h-4 shrink-0" />
       <div className="min-w-0">
-        <p className="text-[10px] font-bold uppercase tracking-widest text-quantum-fgMuted leading-none mb-0.5">{label}</p>
-        <p className="break-words text-sm font-bold tabular-nums text-quantum-fg">{value}</p>
+        <p className="text-[11px] font-semibold text-quantum-fgMuted leading-none mb-0.5">{label}</p>
+        <p className="break-words text-sm font-semibold tabular-nums text-quantum-fg">{value}</p>
       </div>
     </motion.div>
   );
@@ -169,7 +169,7 @@ export default function HistoryPage({
       {onBatchImport && uid && (
         <section aria-label="Conferência mensal" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-quantum-border bg-quantum-card p-4">
           <div className="min-w-0 max-w-prose">
-            <h2 className="text-sm font-bold text-quantum-fg">Conferência mensal</h2>
+            <h2 className="text-sm font-semibold text-quantum-fg">Conferência mensal</h2>
             <p className="mt-1 text-xs leading-relaxed text-quantum-fgMuted">
               Importe o extrato e revise os lançamentos. Depois, na aba Contas, compare com o saldo do banco usando “Fechar o mês”, se disponível na conta.
             </p>
@@ -185,7 +185,7 @@ export default function HistoryPage({
 
       {!loading && stats.count > 0 && (
         <section aria-label="Resumo do período" className="min-w-0 space-y-2">
-          <h2 className="text-sm font-bold text-quantum-fg">Resumo do período</h2>
+          <h2 className="text-sm font-semibold text-quantum-fg">Resumo do período</h2>
           <p className="text-xs text-quantum-fgMuted">Considera os lançamentos carregados do período, antes dos filtros da lista.</p>
           <motion.div
             className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-5"

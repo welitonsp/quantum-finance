@@ -57,7 +57,7 @@ export const TransactionRow = React.memo(function TransactionRow({
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, x: -20 }}
       transition={{ duration: 0.15 }}
-      className={`group flex items-center gap-3 p-3 rounded-xl border transition-all duration-150 ${
+      className={`group flex items-center gap-3 p-3 rounded-xl border transition-colors duration-150 ${
         isSelected
           ? 'bg-quantum-accent/5 border-quantum-accent/25'
           : 'bg-quantum-bgSecondary/50 border-quantum-border hover:border-quantum-accent/20 hover:bg-quantum-bgSecondary'
@@ -89,7 +89,7 @@ export const TransactionRow = React.memo(function TransactionRow({
 
       <div className="flex-1 min-w-0">
         <p
-          className="text-sm font-bold text-quantum-fg truncate leading-tight cursor-copy select-text"
+          className="text-sm font-semibold text-quantum-fg truncate leading-tight cursor-copy select-text"
           title="Duplo clique para copiar"
           onDoubleClick={() => {
             if (!tx.description) return;
@@ -99,14 +99,14 @@ export const TransactionRow = React.memo(function TransactionRow({
           }}
         >{tx.description}</p>
         <div className="flex flex-wrap items-center gap-2 mt-1">
-          <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md border ${cs.bg} ${cs.text} ${cs.border}`}>
+          <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-md border ${cs.bg} ${cs.text} ${cs.border}`}>
             {tx.category ?? 'Diversos'}
           </span>
 
           <div className="flex items-center gap-1.5 border-l border-quantum-border pl-2">
             {isTransfer && (
               <span
-                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/25 text-blue-400 text-[9px] font-black uppercase tracking-wider"
+                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/25 text-blue-400 text-[11px] font-semibold"
                 title="Transferência entre contas"
               >
                 <ArrowRightLeft className="w-2.5 h-2.5" />
@@ -118,7 +118,7 @@ export const TransactionRow = React.memo(function TransactionRow({
               <button
                 type="button"
                 onClick={e => { e.stopPropagation(); onInstallmentClick?.(tx); }}
-                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-purple-500/10 border border-purple-500/25 text-purple-400 text-[9px] font-black uppercase tracking-wider hover:bg-purple-500/20 transition-colors"
+                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-quantum-bgSecondary border border-quantum-border text-quantum-fgMuted text-[11px] font-semibold hover:bg-quantum-bgSecondary transition-colors"
                 title={`Parcela ${tx.installmentIndex} de ${tx.installmentCount} — clique para gerir`}
               >
                 <CreditCard className="w-2.5 h-2.5" />
@@ -128,7 +128,7 @@ export const TransactionRow = React.memo(function TransactionRow({
 
             {isReconciledTransaction(tx) && (
               <span
-                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-emerald-500/10 border border-emerald-500/25 text-emerald-400 text-[9px] font-black uppercase tracking-wider"
+                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-emerald-500/10 border border-emerald-500/25 text-emerald-400 text-[11px] font-semibold"
                 title="Transação conciliada com extrato"
               >
                 <Check className="w-2.5 h-2.5" />
@@ -138,7 +138,7 @@ export const TransactionRow = React.memo(function TransactionRow({
 
             {isImportedUnreconciledTransaction(tx) && (
               <span
-                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-amber-500/10 border border-amber-500/25 text-amber-400 text-[9px] font-black uppercase tracking-wider"
+                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-amber-500/10 border border-amber-500/25 text-amber-400 text-[11px] font-semibold"
                 title="Importada do extrato bancário (não conciliada)"
               >
                 <AlertTriangle className="w-2.5 h-2.5" />
@@ -147,7 +147,7 @@ export const TransactionRow = React.memo(function TransactionRow({
             )}
 
             <span
-              className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border text-[9px] font-bold uppercase tracking-wider ${
+              className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border text-[11px] font-semibold ${
                 isImportedTransaction(tx)
                   ? 'bg-quantum-accent/10 border-quantum-accent/25 text-quantum-accent'
                   : 'bg-quantum-bgSecondary border-quantum-border text-quantum-fgMuted'
@@ -162,7 +162,7 @@ export const TransactionRow = React.memo(function TransactionRow({
 
             {tx.riskScore === 'anomalous' && (
               <span
-                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-red-500/10 border border-red-500/25 text-red-400 text-[9px] font-black uppercase tracking-wider"
+                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-red-500/10 border border-red-500/25 text-red-400 text-[11px] font-semibold"
                 title="Valor muito acima da média desta categoria"
               >
                 🔴 Anômala
@@ -170,7 +170,7 @@ export const TransactionRow = React.memo(function TransactionRow({
             )}
             {tx.riskScore === 'elevated' && (
               <span
-                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-amber-500/10 border border-amber-500/25 text-amber-400 text-[9px] font-black uppercase tracking-wider"
+                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-amber-500/10 border border-amber-500/25 text-amber-400 text-[11px] font-semibold"
                 title="Valor acima da média desta categoria"
               >
                 🟡 Elevada
@@ -178,14 +178,14 @@ export const TransactionRow = React.memo(function TransactionRow({
             )}
           </div>
 
-          <span className="text-[10px] text-quantum-fgMuted font-mono border-l border-quantum-border pl-2">
+          <span className="text-[11px] text-quantum-fgMuted font-mono border-l border-quantum-border pl-2">
             {formatDateShort(tx.date)}
           </span>
         </div>
       </div>
 
       <div className="flex flex-col items-end gap-0.5 shrink-0 min-w-[118px]">
-        <p className={`font-mono font-black text-sm leading-tight ${
+        <p className={`font-mono font-semibold text-sm leading-tight ${
           isTransfer
             ? 'text-blue-400'
             : isIncome
@@ -200,9 +200,9 @@ export const TransactionRow = React.memo(function TransactionRow({
             title={RUNNING_BALANCE_HELP}
             aria-label={`Acumulado visível. ${RUNNING_BALANCE_HELP}`}
           >
-            <p className="text-[9px] text-quantum-fgMuted uppercase tracking-wide">Acumulado visível</p>
+            <p className="text-[11px] text-quantum-fgMuted">Acumulado visível</p>
             <span className="sr-only">{RUNNING_BALANCE_HELP}</span>
-            <p className={`text-[10px] font-mono font-bold ${runningIsPositive ? 'text-quantum-accent' : 'text-quantum-red'}`}>
+            <p className={`text-[11px] font-mono font-semibold ${runningIsPositive ? 'text-quantum-accent' : 'text-quantum-red'}`}>
               {runningIsPositive ? '+' : ''}{formatCurrency(runningBalanceCents, { cents: true })}
             </p>
           </div>
@@ -212,7 +212,7 @@ export const TransactionRow = React.memo(function TransactionRow({
       <div className="flex items-center gap-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100 md:has-[:focus-visible]:opacity-100 transition-opacity shrink-0">
         <button
           onClick={e => { e.stopPropagation(); onHistory(tx); }}
-          className="p-1.5 text-quantum-fgMuted hover:text-quantum-accent hover:bg-quantum-accentDim rounded-lg transition-all"
+          className="p-1.5 text-quantum-fgMuted hover:text-quantum-accent hover:bg-quantum-accentDim rounded-lg transition-colors"
           title="Histórico"
           aria-label={`Ver histórico da movimentação ${tx.description || 'sem descrição'}`}
         >
@@ -220,7 +220,7 @@ export const TransactionRow = React.memo(function TransactionRow({
         </button>
         <button
           onClick={e => { e.stopPropagation(); onEdit(tx); }}
-          className="p-1.5 text-quantum-fgMuted hover:text-quantum-accent hover:bg-quantum-accentDim rounded-lg transition-all"
+          className="p-1.5 text-quantum-fgMuted hover:text-quantum-accent hover:bg-quantum-accentDim rounded-lg transition-colors"
           title="Editar (E)"
           aria-label={`Editar movimentação ${tx.description || 'sem descrição'}`}
         >
@@ -228,7 +228,7 @@ export const TransactionRow = React.memo(function TransactionRow({
         </button>
         <button
           onClick={e => { e.stopPropagation(); onDelete(tx); }}
-          className="p-1.5 text-quantum-fgMuted hover:text-quantum-red hover:bg-quantum-redDim rounded-lg transition-all"
+          className="p-1.5 text-quantum-fgMuted hover:text-quantum-red hover:bg-quantum-redDim rounded-lg transition-colors"
           title="Apagar (Del)"
           aria-label={`Excluir movimentação ${tx.description || 'sem descrição'}`}
         >

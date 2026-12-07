@@ -31,10 +31,10 @@ export default function WealthKPIs({ kpis, loading }: Props) {
           key={item.label}
           className="bg-quantum-card border border-quantum-border rounded-2xl p-5 transition-colors"
         >
-          <p className="text-[10px] font-bold text-quantum-fgMuted uppercase tracking-wider mb-2">
+          <p className="text-[11px] font-semibold text-quantum-fgMuted mb-2">
             {item.label}
           </p>
-          <p className={`text-2xl font-black font-mono ${item.colorClass}`}>
+          <p className={`text-2xl font-semibold font-mono ${item.colorClass}`}>
             <CountUp end={item.value} duration={1.2} formattingFn={formatCurrency} />
           </p>
         </div>

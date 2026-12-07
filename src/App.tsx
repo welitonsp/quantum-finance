@@ -109,7 +109,7 @@ const CalendarPage      = lazy(() => import('./features/calendar/CalendarPage'))
 const QuantumLoader = () => (
   <div className="flex flex-col items-center justify-center h-64 gap-4">
     <Loader2 className="w-10 h-10 text-quantum-accent animate-spin" />
-    <span className="text-xs text-quantum-fgMuted uppercase tracking-widest animate-pulse">Carregando módulo...</span>
+    <span className="text-xs text-quantum-fgMuted animate-pulse">Carregando módulo...</span>
   </div>
 );
 
@@ -149,16 +149,16 @@ const ConfirmDeleteModal = ({ transaction, onCancel, onConfirm }: ConfirmDeleteM
         <div className="flex items-center gap-4 mb-4">
           <div className="p-3 bg-red-500/20 text-red-500 rounded-2xl"><AlertTriangle /></div>
           <div>
-            <h3 className="text-lg font-bold text-quantum-fg">Apagar Registo?</h3>
+            <h3 className="text-lg font-semibold text-quantum-fg">Apagar Registo?</h3>
             <p className="text-sm text-quantum-fgMuted">Esta ação não pode ser desfeita.</p>
           </div>
         </div>
         <div className="bg-quantum-bg p-3 rounded-xl mb-6 border border-quantum-border">
-          <p className="text-sm font-bold truncate text-quantum-fg">"{transaction.description}"</p>
+          <p className="text-sm font-semibold truncate text-quantum-fg">"{transaction.description}"</p>
         </div>
         <div className="flex justify-end gap-3">
-          <button ref={cancelRef} onClick={onCancel} className="px-5 py-2.5 rounded-xl font-bold text-quantum-fgMuted hover:text-quantum-fg hover:bg-quantum-bgSecondary transition-colors">Cancelar</button>
-          <button onClick={onConfirm} className="px-5 py-2.5 rounded-xl font-bold bg-red-600 text-white hover:bg-red-700 transition-colors shadow-lg shadow-red-500/20">Apagar</button>
+          <button ref={cancelRef} onClick={onCancel} className="px-5 py-2.5 rounded-xl font-semibold text-quantum-fgMuted hover:text-quantum-fg hover:bg-quantum-bgSecondary transition-colors">Cancelar</button>
+          <button onClick={onConfirm} className="px-5 py-2.5 rounded-xl font-semibold bg-red-600 text-white hover:bg-red-700 transition-colors shadow-lg shadow-red-500/20">Apagar</button>
         </div>
       </div>
     </div>
@@ -580,7 +580,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
           aria-label="Abrir assistente Quantum AI"
           aria-haspopup="dialog"
           data-testid="ai-chat-fab"
-          className="fixed bottom-8 right-8 z-30 hidden h-14 w-14 items-center justify-center rounded-2xl border border-white/20 bg-cyan-600 shadow-lg hover:bg-cyan-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-quantum-accent lg:flex"
+          className="fixed bottom-8 right-8 z-30 hidden h-14 w-14 items-center justify-center rounded-2xl border border-white/20 bg-quantum-accent shadow-lg hover:bg-quantum-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-quantum-accent lg:flex"
         >
           <BrainCircuit aria-hidden="true" className="h-7 w-7 text-white" />
         </button>
@@ -769,7 +769,7 @@ function FirebaseApp() {
 
   if (!authReady) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-quantum-bg text-cyan-400 font-bold animate-pulse uppercase">
+      <div className="flex min-h-screen items-center justify-center bg-quantum-bg text-quantum-accent font-semibold animate-pulse">
         A inicializar o Quantum Finance...
       </div>
     );

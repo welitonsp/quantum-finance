@@ -78,7 +78,7 @@ export function TransactionList({
             <Filter className="w-10 h-10 text-quantum-fgMuted" />
           </div>
           <div>
-            <p className="font-bold text-quantum-fg mb-1">
+            <p className="font-semibold text-quantum-fg mb-1">
               {activeFiltersCount > 0
                 ? 'Nenhuma movimentação encontrada para os filtros atuais.'
                 : 'Nenhum resultado encontrado'}
@@ -209,7 +209,7 @@ function LoadMoreButton({
       <button
         onClick={() => void onLoad()}
         disabled={isLoading || !onLoad}
-        className="flex items-center gap-2 px-4 py-2.5 bg-quantum-bgSecondary border border-quantum-border rounded-xl text-sm font-bold text-quantum-fgMuted hover:text-quantum-fg hover:border-quantum-accent/30 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+        className="flex items-center gap-2 px-4 py-2.5 bg-quantum-bgSecondary border border-quantum-border rounded-xl text-sm font-semibold text-quantum-fgMuted hover:text-quantum-fg hover:border-quantum-accent/30 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
       >
         {isLoading ? (
           <>
@@ -224,7 +224,7 @@ function LoadMoreButton({
         )}
       </button>
       {loadedCount !== undefined && (
-        <span className="text-[10px] text-quantum-fgMuted font-mono">
+        <span className="text-[11px] text-quantum-fgMuted font-mono">
           {loadedCount} movimentações carregadas
         </span>
       )}

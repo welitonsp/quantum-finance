@@ -63,11 +63,11 @@ export function TransactionBulkActions({
             <div className="flex flex-wrap items-center gap-2">
               <div className="flex items-center gap-2">
                 <CheckSquare className="w-4 h-4 text-quantum-accent" />
-                <span aria-live="polite" aria-atomic="true" className="text-sm font-black text-quantum-fg">
+                <span aria-live="polite" aria-atomic="true" className="text-sm font-semibold text-quantum-fg">
                   {selected.size} selecionada{selected.size > 1 ? 's' : ''}
                 </span>
                 {allTransactionsSelected && (
-                  <span className="text-[10px] px-2 py-0.5 bg-quantum-accent/20 border border-quantum-accent/30 text-quantum-accent rounded-full font-bold">
+                  <span className="text-[11px] px-2 py-0.5 bg-quantum-accent/20 border border-quantum-accent/30 text-quantum-accent rounded-full font-semibold">
                     TODOS os {transactions.length}
                   </span>
                 )}
@@ -76,7 +76,7 @@ export function TransactionBulkActions({
               <div className="flex flex-wrap gap-2 ml-2">
                 <button
                   onClick={() => { setBatchAction('delete'); setConfirmDelete(true); }}
-                  className="flex items-center gap-1.5 px-3 py-1.5 bg-quantum-redDim border border-quantum-red/30 text-quantum-red rounded-xl text-xs font-bold hover:bg-quantum-red/20 transition-all"
+                  className="flex items-center gap-1.5 px-3 py-1.5 bg-quantum-redDim border border-quantum-red/30 text-quantum-red rounded-xl text-xs font-semibold hover:bg-quantum-red/20 transition-colors"
                 >
                   <Trash2 className="w-3.5 h-3.5" /> Apagar {selected.size}
                 </button>
@@ -84,7 +84,7 @@ export function TransactionBulkActions({
                 <button
                   onClick={() => setBatchAction(a => a === 'recategorize' ? null : 'recategorize')}
                   disabled={isBulkUpdating || isUndoing}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 border rounded-xl text-xs font-bold transition-all disabled:opacity-50 disabled:cursor-not-allowed ${
+                  className={`flex items-center gap-1.5 px-3 py-1.5 border rounded-xl text-xs font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
                     batchAction === 'recategorize'
                       ? 'bg-quantum-goldDim border-quantum-gold/30 text-quantum-gold'
                       : 'bg-quantum-bgSecondary border-quantum-border text-quantum-fgMuted hover:text-quantum-fg hover:border-quantum-accent/30'
@@ -95,7 +95,7 @@ export function TransactionBulkActions({
 
                 <button
                   onClick={onClearSelected}
-                  className="flex items-center gap-1.5 px-3 py-1.5 bg-quantum-bgSecondary border border-quantum-border text-quantum-fgMuted rounded-xl text-xs font-bold hover:text-quantum-fg transition-all"
+                  className="flex items-center gap-1.5 px-3 py-1.5 bg-quantum-bgSecondary border border-quantum-border text-quantum-fgMuted rounded-xl text-xs font-semibold hover:text-quantum-fg transition-colors"
                 >
                   <X className="w-3.5 h-3.5" /> Limpar
                 </button>
@@ -118,7 +118,7 @@ export function TransactionBulkActions({
                     </span>
                     <button
                       onClick={onSelectAllTransactions}
-                      className="flex items-center gap-1.5 px-3 py-1.5 bg-quantum-accentDim border border-quantum-accent/30 text-quantum-accent rounded-lg text-xs font-black hover:bg-quantum-accent/20 transition-all shrink-0"
+                      className="flex items-center gap-1.5 px-3 py-1.5 bg-quantum-accentDim border border-quantum-accent/30 text-quantum-accent rounded-lg text-xs font-semibold hover:bg-quantum-accent/20 transition-colors shrink-0"
                     >
                       <CheckSquare className="w-3.5 h-3.5" />
                       Selecionar todos os {transactions.length} lançamentos
@@ -145,7 +145,7 @@ export function TransactionBulkActions({
                     <AlertTriangle className={`w-4 h-4 shrink-0 mt-0.5 ${allTransactionsSelected ? 'text-red-400' : 'text-quantum-red'}`} />
                     <div className="flex-1 min-w-0">
                       {allTransactionsSelected ? (
-                        <p className="text-xs text-red-300 font-bold leading-relaxed">
+                        <p className="text-xs text-red-300 font-semibold leading-relaxed">
                           ⚠️ Atenção! Vai apagar <strong className="text-red-200">TODOS os {selected.size} lançamentos</strong> da sua conta permanentemente.
                         </p>
                       ) : (
@@ -158,13 +158,13 @@ export function TransactionBulkActions({
                   <div className="flex gap-2 justify-end">
                     <button
                       onClick={() => { setBatchAction(null); setConfirmDelete(false); }}
-                      className="px-3 py-1.5 bg-quantum-bgSecondary border border-quantum-border rounded-lg text-xs text-quantum-fgMuted hover:text-quantum-fg font-bold"
+                      className="px-3 py-1.5 bg-quantum-bgSecondary border border-quantum-border rounded-lg text-xs text-quantum-fgMuted hover:text-quantum-fg font-semibold"
                     >
                       Cancelar
                     </button>
                     <button
                       onClick={() => void onBatchDelete()}
-                      className={`flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-black transition-colors ${
+                      className={`flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
                         allTransactionsSelected
                           ? 'bg-red-600 hover:bg-red-500 text-white'
                           : 'bg-quantum-red hover:bg-red-600 text-white'
@@ -202,13 +202,13 @@ export function TransactionBulkActions({
                     ))}
                   </select>
                   <div className="flex gap-2 shrink-0">
-                    <button onClick={() => setBatchAction(null)} className="px-3 py-1.5 bg-quantum-bgSecondary border border-quantum-border rounded-lg text-xs text-quantum-fgMuted font-bold hover:text-quantum-fg">
+                    <button onClick={() => setBatchAction(null)} className="px-3 py-1.5 bg-quantum-bgSecondary border border-quantum-border rounded-lg text-xs text-quantum-fgMuted font-semibold hover:text-quantum-fg">
                       Cancelar
                     </button>
                     <button
                       onClick={onApplyRecategorize}
                       disabled={isBulkUpdating || isUndoing || !hasOnBulkUpdate}
-                      className="flex items-center gap-1.5 px-3 py-1.5 bg-quantum-gold text-quantum-bg rounded-lg text-xs font-black hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed"
+                      className="flex items-center gap-1.5 px-3 py-1.5 bg-quantum-gold text-quantum-bg rounded-lg text-xs font-semibold hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       {(isBulkUpdating || isUndoing)
                         ? <><span className="w-3.5 h-3.5 border-2 border-quantum-bg/40 border-t-quantum-bg rounded-full animate-spin inline-block" /> A processar...</>

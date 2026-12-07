@@ -123,23 +123,23 @@ function DoneScreen({ stats, onConfirm, onCancel }: DoneScreenProps) {
       className="flex flex-col items-center gap-6 text-center max-w-sm"
     >
       <div className="relative">
-        <div className="absolute inset-0 bg-emerald-500/20 rounded-full blur-3xl animate-pulse" />
+        <div className="hidden absolute inset-0 bg-emerald-500/20 rounded-full blur-3xl animate-pulse" />
         <CheckCircle2 className="w-20 h-20 text-emerald-400 relative z-10" />
       </div>
       <div>
-        <h2 className="text-2xl font-black text-quantum-fg mb-2">Reconciliação Concluída</h2>
+        <h2 className="text-2xl font-semibold text-quantum-fg mb-2">Reconciliação Concluída</h2>
         <p className="text-sm text-quantum-fgMuted">Todas as transações foram classificadas.</p>
       </div>
 
       <div className="grid grid-cols-3 gap-3 w-full">
         {([
           { label: 'Aprovadas',   value: stats.approved,  color: 'text-emerald-400 border-emerald-500/25 bg-emerald-500/8' },
-          { label: 'Conciliadas', value: stats.merged,    color: 'text-cyan-400    border-cyan-500/25    bg-cyan-500/8'    },
+          { label: 'Conciliadas', value: stats.merged,    color: 'text-quantum-accent    border-quantum-accent/25    bg-quantum-accent/8'    },
           { label: 'Descartadas', value: stats.discarded, color: 'text-quantum-fgMuted   border-quantum-border       bg-white/4'       },
         ] as const).map(({ label, value, color }) => (
           <div key={label} className={`rounded-2xl border p-4 ${color}`}>
-            <p className="text-2xl font-black font-mono">{value}</p>
-            <p className="text-[10px] uppercase tracking-wider mt-1 opacity-80">{label}</p>
+            <p className="text-2xl font-semibold font-mono">{value}</p>
+            <p className="text-[11px] mt-1 opacity-80">{label}</p>
           </div>
         ))}
       </div>
@@ -150,7 +150,7 @@ function DoneScreen({ stats, onConfirm, onCancel }: DoneScreenProps) {
           whileHover={{ scale: 1.02 }}
           whileTap={{ scale: 0.98 }}
           onClick={onConfirm}
-          className="w-full flex items-center justify-center gap-2 py-3.5 bg-gradient-to-r from-cyan-600 to-cyan-500 hover:from-cyan-500 hover:to-cyan-400 rounded-2xl font-black text-white text-sm shadow-lg shadow-cyan-500/25 transition-all"
+          className="w-full flex items-center justify-center gap-2 py-3.5 bg-quantum-accent text-[var(--q-on-accent)] hover:bg-quantum-accent/90 rounded-2xl font-semibold text-[var(--q-on-accent)] text-sm shadow-lg transition-colors"
         >
           <Zap className="w-4 h-4" />
           Salvar {stats.approved + stats.merged} transações no Cofre
@@ -318,19 +318,19 @@ export default function ReconciliationEngine({
       className="fixed inset-0 z-[60] bg-quantum-bg/90 backdrop-blur-2xl flex flex-col items-center justify-center p-4 overflow-hidden"
     >
       <div className="absolute inset-0 pointer-events-none overflow-hidden" aria-hidden="true">
-        <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-cyan-500/5 rounded-full blur-[100px]" />
-        <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-violet-500/5 rounded-full blur-[100px]" />
+        <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-quantum-accent/5 rounded-full blur-[100px]" />
+        <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-quantum-bgSecondary rounded-full blur-[100px]" />
       </div>
 
       <div className="relative z-10 w-full max-w-sm flex flex-col items-center gap-6">
         <div className="w-full space-y-2">
           <div className="flex items-center justify-between text-xs">
             <div className="flex items-center gap-2">
-              <ShieldCheck className="w-4 h-4 text-cyan-400" />
-              <span id="recon-title" className="font-black text-quantum-fg uppercase tracking-widest text-[10px]">Reconciliação</span>
+              <ShieldCheck className="w-4 h-4 text-quantum-accent" />
+              <span id="recon-title" className="font-semibold text-quantum-fg text-[11px]">Reconciliação</span>
             </div>
             <span className="font-mono text-quantum-fgMuted">
-              <span className="text-quantum-fg font-bold">{done}</span> / {total.current}
+              <span className="text-quantum-fg font-semibold">{done}</span> / {total.current}
             </span>
           </div>
           <div
@@ -342,7 +342,7 @@ export default function ReconciliationEngine({
             aria-valuenow={progressNow}
           >
             <motion.div
-              className="h-full bg-gradient-to-r from-cyan-500 to-cyan-400 rounded-full"
+              className="h-full bg-quantum-accent rounded-full"
               animate={{ width: `${progress}%` }}
               transition={{ type: 'spring', stiffness: 200, damping: 28 }}
             />
@@ -360,7 +360,7 @@ export default function ReconciliationEngine({
 
           <AnimatePresence>
             {hint === 'left'  && <motion.div key="hint-left"  aria-hidden="true" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="absolute inset-0 rounded-3xl border-2 border-emerald-400/60 bg-emerald-500/5 pointer-events-none z-20" />}
-            {hint === 'right' && <motion.div key="hint-right" aria-hidden="true" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="absolute inset-0 rounded-3xl border-2 border-cyan-400/60    bg-cyan-500/5    pointer-events-none z-20" />}
+            {hint === 'right' && <motion.div key="hint-right" aria-hidden="true" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="absolute inset-0 rounded-3xl border-2 border-quantum-accent/60    bg-quantum-accent/5    pointer-events-none z-20" />}
             {hint === 'down'  && <motion.div key="hint-down"  aria-hidden="true" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="absolute inset-0 rounded-3xl border-2 border-red-400/60     bg-red-500/5     pointer-events-none z-20" />}
           </AnimatePresence>
 
@@ -375,12 +375,12 @@ export default function ReconciliationEngine({
               >
                 <div className="flex items-center justify-between mb-5">
                   <div className="flex items-center gap-2">
-                    <span className={`inline-flex items-center gap-1 px-3 py-1 rounded-xl border text-[11px] font-black uppercase tracking-wider ${catClass(card.category)}`}>
+                    <span className={`inline-flex items-center gap-1 px-3 py-1 rounded-xl border text-[11px] font-semibold ${catClass(card.category)}`}>
                       {card.category ?? 'Diversos'}
                     </span>
                     {card._aiCategorized && (
                       <span
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-quantum-accent/10 border border-quantum-accent/25 text-quantum-accent text-[9px] font-bold uppercase tracking-wider"
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-quantum-accent/10 border border-quantum-accent/25 text-quantum-accent text-[11px] font-semibold"
                         title="Categoria sugerida pela IA"
                       >
                         <Sparkles className="w-2.5 h-2.5" />
@@ -388,30 +388,30 @@ export default function ReconciliationEngine({
                       </span>
                     )}
                   </div>
-                  <span className="text-[10px] font-mono text-quantum-fgMuted uppercase">
+                  <span className="text-[11px] font-mono text-quantum-fgMuted">
                     {(card as ImportTransaction & { source?: string }).source?.toUpperCase() ?? 'IMPORT'}
                   </span>
                 </div>
                 <div className="mb-3">
-                  <p className="text-xl font-black text-quantum-fg leading-tight line-clamp-3" title={card.description}>
+                  <p className="text-xl font-semibold text-quantum-fg leading-tight line-clamp-3" title={card.description}>
                     {card.description}
                   </p>
                 </div>
 
                 {mergeCandidate ? (
                   <div
-                    className="mb-4 rounded-2xl border border-cyan-500/20 bg-cyan-500/5 p-3 space-y-1.5"
+                    className="mb-4 rounded-2xl border border-quantum-accent/20 bg-quantum-accent/5 p-3 space-y-1.5"
                     aria-label={`Correspondência encontrada: ${mergeCandidate.transaction.description}, confiança ${mergeCandidate.confidenceLabel}`}
                   >
                     <div className="flex items-center justify-between">
-                      <span className="text-[10px] font-black uppercase tracking-wider text-cyan-400">
+                      <span className="text-[11px] font-semibold text-quantum-accent">
                         Correspondência
                       </span>
-                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-lg border ${
+                      <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-lg border ${
                         mergeCandidate.confidenceLabel === 'Exato'
                           ? 'text-emerald-400 border-emerald-500/30 bg-emerald-500/10'
                           : mergeCandidate.confidenceLabel === 'Alto'
-                          ? 'text-cyan-400    border-cyan-500/30    bg-cyan-500/10'
+                          ? 'text-quantum-accent    border-quantum-accent/30    bg-quantum-accent/10'
                           : 'text-amber-400   border-amber-500/30   bg-amber-500/10'
                       }`}>
                         {mergeCandidate.confidenceLabel}
@@ -433,7 +433,7 @@ export default function ReconciliationEngine({
                       {mergeCandidate.reasons.map(r => (
                         <span
                           key={r}
-                          className="text-[9px] px-1.5 py-0.5 rounded-md bg-quantum-bgSecondary border border-quantum-border text-quantum-fgMuted"
+                          className="text-[11px] px-1.5 py-0.5 rounded-md bg-quantum-bgSecondary border border-quantum-border text-quantum-fgMuted"
                         >
                           {r}
                         </span>
@@ -453,13 +453,13 @@ export default function ReconciliationEngine({
 
                 <div className="flex flex-wrap items-end justify-between gap-y-3 gap-x-2 mt-2">
                   <div className="shrink-0">
-                    <p className="text-[10px] text-quantum-fgMuted uppercase tracking-wider mb-1">Data</p>
-                    <p className="text-sm font-mono font-bold text-quantum-fg">{fmtDate(card.date)}</p>
+                    <p className="text-[11px] text-quantum-fgMuted mb-1">Data</p>
+                    <p className="text-sm font-mono font-semibold text-quantum-fg">{fmtDate(card.date)}</p>
                   </div>
                   <div className="text-right">
-                    <p className="text-[10px] text-quantum-fgMuted uppercase tracking-wider mb-1">Valor</p>
+                    <p className="text-[11px] text-quantum-fgMuted mb-1">Valor</p>
                     <p
-                      className={`text-xl sm:text-2xl font-black font-mono leading-none pb-1 pr-1 ${isIncome ? 'text-emerald-400' : 'text-red-400'}`}
+                      className={`text-xl sm:text-2xl font-semibold font-mono leading-none pb-1 pr-1 ${isIncome ? 'text-emerald-400' : 'text-red-400'}`}
                       style={{ textShadow: isIncome ? '0 0 20px rgba(52,211,153,0.5)' : '0 0 20px rgba(248,113,113,0.5)' }}
                     >
                       {`${isIncome ? '+' : '-'}${fmtBRL(fromCentavos(getTransactionAbsCentavos(card)))}`}
@@ -472,7 +472,7 @@ export default function ReconciliationEngine({
 
           {queue.length === 0 && !isDone && (
             <div className="absolute inset-0 flex items-center justify-center">
-              <div className="w-8 h-8 border-2 border-cyan-500/40 border-t-cyan-400 rounded-full animate-spin" />
+              <div className="w-8 h-8 border-2 border-quantum-accent/40 border-t-quantum-accent/30 rounded-full animate-spin" />
             </div>
           )}
         </div>
@@ -513,12 +513,12 @@ export default function ReconciliationEngine({
               onMouseEnter={() => setHint('left')}
               onMouseLeave={() => setHint(null)}
               aria-keyshortcuts="ArrowLeft"
-              className="flex-1 min-w-0 flex flex-col items-center gap-1.5 py-3.5 px-2 sm:px-5 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/25 rounded-2xl text-emerald-400 transition-all"
+              className="flex-1 min-w-0 flex flex-col items-center gap-1.5 py-3.5 px-2 sm:px-5 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/25 rounded-2xl text-emerald-400 transition-colors"
               title="Aprovar como Nova (←)"
             >
               <ArrowLeft className="w-5 h-5" />
-              <span className="truncate w-full text-center text-[10px] font-black uppercase tracking-wider">Aprovar</span>
-              <kbd className="hidden sm:inline text-[9px] text-emerald-600 font-mono">←</kbd>
+              <span className="truncate w-full text-center text-[11px] font-semibold">Aprovar</span>
+              <kbd className="hidden sm:inline text-[11px] text-emerald-600 font-mono">←</kbd>
             </motion.button>
 
             <motion.button
@@ -527,12 +527,12 @@ export default function ReconciliationEngine({
               onMouseEnter={() => setHint('down')}
               onMouseLeave={() => setHint(null)}
               aria-keyshortcuts="Delete Backspace"
-              className="flex flex-col items-center gap-1.5 py-3.5 px-3 sm:px-5 bg-quantum-bgSecondary/60 hover:bg-red-500/10 border border-white/8 hover:border-red-500/25 rounded-2xl text-quantum-fgMuted hover:text-red-400 transition-all"
+              className="flex flex-col items-center gap-1.5 py-3.5 px-3 sm:px-5 bg-quantum-bgSecondary/60 hover:bg-red-500/10 border border-white/8 hover:border-red-500/25 rounded-2xl text-quantum-fgMuted hover:text-red-400 transition-colors"
               title="Ignorar / Descartar (Del)"
             >
               <Trash2 className="w-4 h-4" />
-              <span className="truncate w-full text-center text-[10px] font-black uppercase tracking-wider">Ignorar</span>
-              <kbd className="hidden sm:inline text-[9px] font-mono opacity-50">Del</kbd>
+              <span className="truncate w-full text-center text-[11px] font-semibold">Ignorar</span>
+              <kbd className="hidden sm:inline text-[11px] font-mono opacity-50">Del</kbd>
             </motion.button>
 
             <motion.button
@@ -541,12 +541,12 @@ export default function ReconciliationEngine({
               onMouseEnter={() => setHint('right')}
               onMouseLeave={() => setHint(null)}
               aria-keyshortcuts="ArrowRight"
-              className="flex-1 min-w-0 flex flex-col items-center gap-1.5 py-3.5 px-2 sm:px-5 bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/25 rounded-2xl text-cyan-400 transition-all"
+              className="flex-1 min-w-0 flex flex-col items-center gap-1.5 py-3.5 px-2 sm:px-5 bg-quantum-accent/10 hover:bg-quantum-accent/20 border border-quantum-accent/25 rounded-2xl text-quantum-accent transition-colors"
               title="Merge / Conciliar (→)"
             >
               <GitMerge className="w-5 h-5" />
-              <span className="truncate w-full text-center text-[10px] font-black uppercase tracking-wider">Conciliar</span>
-              <kbd className="hidden sm:inline text-[9px] text-cyan-600 font-mono">→</kbd>
+              <span className="truncate w-full text-center text-[11px] font-semibold">Conciliar</span>
+              <kbd className="hidden sm:inline text-[11px] text-quantum-accent font-mono">→</kbd>
             </motion.button>
           </motion.div>
         )}
@@ -555,7 +555,7 @@ export default function ReconciliationEngine({
           <button
             type="button"
             onClick={handleApproveAll}
-            className="w-full flex items-center justify-center gap-2 py-2.5 px-4 bg-emerald-500/5 hover:bg-emerald-500/15 border border-emerald-500/25 rounded-2xl text-emerald-400 text-xs font-bold transition-all"
+            className="w-full flex items-center justify-center gap-2 py-2.5 px-4 bg-emerald-500/5 hover:bg-emerald-500/15 border border-emerald-500/25 rounded-2xl text-emerald-400 text-xs font-semibold transition-colors"
           >
             <CheckCircle2 className="w-4 h-4" />
             Aprovar todas ({remaining} restantes)

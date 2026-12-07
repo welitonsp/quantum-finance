@@ -31,31 +31,31 @@ export function showAIFeedbackToast(description: string, category: string, durat
           flex flex-col gap-2 max-w-xs w-full
           bg-quantum-card/95 border border-quantum-border backdrop-blur-xl
           rounded-2xl px-4 py-3 shadow-2xl shadow-black/50
-          transition-all duration-300
+          transition-colors duration-300
           ${t.visible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2'}
         `}
       >
         <div className="flex items-start gap-2.5">
           <span className="text-base leading-none mt-0.5" aria-hidden="true">🤖</span>
           <div className="flex-1 min-w-0">
-            <p className="text-[11px] font-bold text-white/60 uppercase tracking-wider mb-0.5">IA aprendeu</p>
+            <p className="text-[11px] font-semibold text-white/60 mb-0.5">IA aprendeu</p>
             <p className="text-xs text-quantum-fg font-medium leading-snug">
               <span className="text-quantum-fg font-mono">{shortDesc}</span>
               <span className="text-quantum-fgMuted mx-1">→</span>
-              <span className="text-cyan-400 font-bold">{category}</span>
+              <span className="text-quantum-accent font-semibold">{category}</span>
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-2 pt-1 border-t border-white/8">
-          <span className="text-[10px] text-quantum-fgMuted flex-1">Esta categorização está correcta?</span>
+          <span className="text-[11px] text-quantum-fgMuted flex-1">Esta categorização está correcta?</span>
           <button
             onClick={() => {
               logFeedback(description, category, 'positive');
               toast.dismiss(toastId);
               toast.success('Obrigado! IA reforçada ✓', { duration: 2000, icon: '🧠' });
             }}
-            className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/30 text-emerald-400 text-xs font-bold transition-colors border border-emerald-500/20"
+            className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/30 text-emerald-400 text-xs font-semibold transition-colors border border-emerald-500/20"
           >
             👍
           </button>
@@ -65,7 +65,7 @@ export function showAIFeedbackToast(description: string, category: string, durat
               toast.dismiss(toastId);
               toast.error('Registado. A IA irá melhorar.', { duration: 2000, icon: '📝' });
             }}
-            className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-red-500/15 hover:bg-red-500/30 text-red-400 text-xs font-bold transition-colors border border-red-500/20"
+            className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-red-500/15 hover:bg-red-500/30 text-red-400 text-xs font-semibold transition-colors border border-red-500/20"
           >
             👎
           </button>

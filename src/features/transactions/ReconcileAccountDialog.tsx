@@ -63,7 +63,7 @@ export default function ReconcileAccountDialog({ account, onClose }: Props) {
       <div className="absolute inset-0 bg-quantum-card/60 backdrop-blur-sm" onClick={onClose} aria-hidden="true" />
       <div className="bg-white dark:bg-quantum-card w-full max-w-md rounded-3xl p-6 relative z-10 shadow-2xl border dark:border-quantum-border">
         <div className="flex items-center justify-between mb-4">
-          <h3 id={`${fieldId}-title`} className="text-lg font-bold text-quantum-fg">Fechar o mês · {account.name}</h3>
+          <h3 id={`${fieldId}-title`} className="text-lg font-semibold text-quantum-fg">Fechar o mês · {account.name}</h3>
           <button onClick={onClose} className="p-1.5 text-quantum-fgMuted hover:text-quantum-fg rounded-lg" aria-label="Fechar"><X className="w-4 h-4" /></button>
         </div>
         <p className="text-xs text-quantum-fgMuted mb-4">
@@ -73,7 +73,7 @@ export default function ReconcileAccountDialog({ account, onClose }: Props) {
         <form onSubmit={e => void submit(e)} className="space-y-4">
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label htmlFor={`${fieldId}-month`} className="block text-xs font-bold text-quantum-fgMuted uppercase tracking-wider mb-2">Mês</label>
+              <label htmlFor={`${fieldId}-month`} className="block text-xs font-semibold text-quantum-fgMuted mb-2">Mês</label>
               <input
                 id={`${fieldId}-month`} type="month" required value={month} max={thisMonth}
                 onChange={e => setMonth(e.target.value)}
@@ -81,7 +81,7 @@ export default function ReconcileAccountDialog({ account, onClose }: Props) {
               />
             </div>
             <div>
-              <label htmlFor={`${fieldId}-statement`} className="block text-xs font-bold text-quantum-fgMuted uppercase tracking-wider mb-2">Saldo do extrato (R$)</label>
+              <label htmlFor={`${fieldId}-statement`} className="block text-xs font-semibold text-quantum-fgMuted mb-2">Saldo do extrato (R$)</label>
               <input
                 id={`${fieldId}-statement`} type="text" inputMode="decimal" required placeholder="0,00" value={statement}
                 onChange={e => setStatement(e.target.value)}
@@ -89,7 +89,7 @@ export default function ReconcileAccountDialog({ account, onClose }: Props) {
               />
             </div>
           </div>
-          <button type="submit" disabled={busy} className="w-full bg-quantum-accent text-white font-bold py-3 rounded-xl disabled:opacity-50">
+          <button type="submit" disabled={busy} className="w-full bg-quantum-accent text-[var(--q-on-accent)] font-semibold py-3 rounded-xl disabled:opacity-50">
             {busy ? 'Conferindo...' : 'Conferir'}
           </button>
         </form>
@@ -98,7 +98,7 @@ export default function ReconcileAccountDialog({ account, onClose }: Props) {
 
         {result && (
           <div role="status" className={`mt-4 rounded-2xl border p-4 ${closed ? 'border-emerald-500/30 bg-emerald-500/10' : 'border-amber-500/30 bg-amber-500/10'}`}>
-            <p className={`flex items-center gap-2 text-sm font-bold ${closed ? 'text-emerald-500' : 'text-amber-500'}`}>
+            <p className={`flex items-center gap-2 text-sm font-semibold ${closed ? 'text-emerald-500' : 'text-amber-500'}`}>
               {closed ? <CheckCircle2 className="w-4 h-4" /> : <AlertTriangle className="w-4 h-4" />}
               {closed ? 'Mês fechado: o saldo bate com o extrato.' : `Diferença de ${formatBRL(Math.abs(result.differenceCents))}`}
             </p>

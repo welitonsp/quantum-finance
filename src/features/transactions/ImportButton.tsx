@@ -452,7 +452,7 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
                 animate={{ opacity: 1, scale: 1, y: 0 }}
                 exit={{ opacity: 0, scale: 0.95, y: 20 }}
                 transition={{ type: 'spring', stiffness: 380, damping: 30 }}
-                className={`bg-quantum-card w-full max-h-[90vh] rounded-3xl border border-quantum-border shadow-[0_0_60px_rgba(0,0,0,0.6)] flex flex-col ${
+                className={`bg-quantum-card w-full max-h-[90vh] rounded-3xl border border-quantum-border flex flex-col ${
                   status === 'preview' ? 'max-w-2xl' : 'max-w-lg'
                 }`}
               >
@@ -462,8 +462,8 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
                       <UploadCloud className="w-5 h-5 text-quantum-accent" />
                     </div>
                     <div>
-                      <h3 id="import-dialog-title" className="font-black text-quantum-fg text-sm tracking-wide">Ingestão Quântica</h3>
-                      <p className="text-[10px] text-quantum-fgMuted">CSV · OFX · PDF · IA Categorization</p>
+                      <h3 id="import-dialog-title" className="font-semibold text-quantum-fg text-sm">Ingestão Quântica</h3>
+                      <p className="text-[11px] text-quantum-fgMuted">CSV · OFX · PDF · IA Categorization</p>
                     </div>
                   </div>
                   {!(['parsing','ai_processing','importing'] as ImportStatus[]).includes(status) && (
@@ -520,7 +520,7 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
                       <motion.div key="preview" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
                         {(bankAccounts.length > 0 || canApplyBalance) && (
                           <div className="mb-4 p-3 rounded-2xl border border-quantum-border bg-quantum-bg/60 space-y-2">
-                            <label htmlFor="import-target-account" className="block text-xs font-bold text-quantum-fgMuted uppercase tracking-wider">
+                            <label htmlFor="import-target-account" className="block text-xs font-semibold text-quantum-fgMuted">
                               Conta do extrato
                             </label>
                             <select
@@ -546,7 +546,7 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
                         )}
                         {invoiceSuggestions.length > 0 && (
                           <div className="mb-4 p-3 rounded-2xl border border-quantum-border bg-quantum-bg/60 space-y-2">
-                            <p className="text-xs font-bold text-quantum-fgMuted uppercase tracking-wider">
+                            <p className="text-xs font-semibold text-quantum-fgMuted">
                               Pagamento de fatura ({invoiceSuggestions.length})
                             </p>
                             <p className="text-xs text-quantum-fgMuted">

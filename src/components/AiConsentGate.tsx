@@ -26,7 +26,7 @@ export function AiConsentGate({ aiGranted, loading, onOpenPrivacy, children }: P
       <div className="p-4 rounded-2xl bg-quantum-accent/15 border border-quantum-accent/20">
         <ShieldCheck className="w-8 h-8 text-quantum-accent" />
       </div>
-      <h2 className="font-bold text-lg text-quantum-fg">IA desativada por privacidade</h2>
+      <h2 className="font-semibold text-lg text-quantum-fg">IA desativada por privacidade</h2>
       <p className="text-sm text-quantum-fgMuted max-w-sm">
         Nenhum dado é enviado ao operador de IA sem o seu consentimento (LGPD). O bloqueio é
         aplicado no servidor. Ative o consentimento para usar os recursos de inteligência artificial.

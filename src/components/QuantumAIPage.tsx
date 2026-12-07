@@ -101,8 +101,8 @@ function KpiCard({ icon: Icon, label, value, sub, color, glow }: KpiCardProps) {
       <div className="flex items-start justify-between mb-3">
         <div className={`p-2.5 rounded-xl ${c.bg} ${c.text}`}><Icon className="w-5 h-5" /></div>
       </div>
-      <p className="text-xs text-quantum-fgMuted uppercase tracking-wider mb-1">{label}</p>
-      <p className={`text-2xl font-black font-mono ${c.text}`} style={{ textShadow: glow ? `0 0 20px ${c.shadow}` : 'none' }}>{value}</p>
+      <p className="text-xs text-quantum-fgMuted mb-1">{label}</p>
+      <p className={`text-2xl font-semibold font-mono ${c.text}`} style={{ textShadow: glow ? `0 0 20px ${c.shadow}` : 'none' }}>{value}</p>
       {sub && <p className="text-xs text-quantum-fgMuted mt-1">{sub}</p>}
     </motion.div>
   );
@@ -167,12 +167,12 @@ function AnomaliesPanel({ transactions, currentMonth, currentYear }: AnomaliesPa
           <div className="flex items-center gap-3">
             <AlertTriangle className="w-4 h-4 text-quantum-red shrink-0" />
             <div>
-              <p className="text-sm font-bold text-quantum-fg">{a.cat}</p>
+              <p className="text-sm font-semibold text-quantum-fg">{a.cat}</p>
               <p className="text-xs text-quantum-fgMuted">Média 3 meses: {formatCurrency(a.mediaHist)}</p>
             </div>
           </div>
           <div className="text-right">
-            <p className="text-sm font-bold text-quantum-red">{formatCurrency(a.totalAtual)}</p>
+            <p className="text-sm font-semibold text-quantum-red">{formatCurrency(a.totalAtual)}</p>
             <p className="text-xs text-quantum-red font-mono">+{a.desvio}%</p>
           </div>
         </motion.div>
@@ -195,31 +195,31 @@ function FixedExpensesRisk({ balances, recurringTotal }: FixedExpensesRiskProps)
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-2">
           <ShieldAlert className={`w-5 h-5 text-${color}`} />
-          <h4 className="text-sm font-bold text-quantum-fg">Risco de Comprometimento Fixo</h4>
+          <h4 className="text-sm font-semibold text-quantum-fg">Risco de Comprometimento Fixo</h4>
         </div>
         <span className={`badge-quantum-${riskPct < 35 ? 'green' : riskPct < 60 ? 'gold' : 'red'}`}>{level}</span>
       </div>
       <div className="mb-3">
         <div className="flex justify-between text-xs text-quantum-fgMuted mb-1.5">
           <span>Despesas Fixas vs Receitas</span>
-          <span className={`font-bold text-${color}`}>{formatPercent(riskPct)}</span>
+          <span className={`font-semibold text-${color}`}>{formatPercent(riskPct)}</span>
         </div>
         <div className="progress-quantum">
           <motion.div
             initial={{ width: 0 }} animate={{ width: `${riskPct}%` }} transition={{ duration: 1, ease: 'easeOut' }}
             className="h-full rounded-full"
-            style={{ background: riskPct < 35 ? 'linear-gradient(90deg,#00E68A,#00B86E)' : riskPct < 60 ? 'linear-gradient(90deg,#FFB800,#FF8C00)' : 'linear-gradient(90deg,#FF4757,#CC1A28)' }}
+            style={{ background: riskPct < 35 ? 'var(--q-accent)' : riskPct < 60 ? 'var(--q-warning)' : 'var(--q-danger)' }}
           />
         </div>
       </div>
       <div className="grid grid-cols-2 gap-3 text-sm">
         <div className="bg-quantum-bgSecondary rounded-xl p-3">
           <p className="text-xs text-quantum-fgMuted mb-1">Fixas/Mês</p>
-          <p className="font-bold font-mono text-quantum-fg">{formatCurrency(recurringTotal)}</p>
+          <p className="font-semibold font-mono text-quantum-fg">{formatCurrency(recurringTotal)}</p>
         </div>
         <div className="bg-quantum-bgSecondary rounded-xl p-3">
           <p className="text-xs text-quantum-fgMuted mb-1">Receitas/Mês</p>
-          <p className="font-bold font-mono text-quantum-fg">{formatCurrency(receitas)}</p>
+          <p className="font-semibold font-mono text-quantum-fg">{formatCurrency(receitas)}</p>
         </div>
       </div>
     </div>
@@ -264,12 +264,12 @@ function AuditReportPanel({ transactions, balances, currentMonth, currentYear }:
             <BrainCircuit className="w-5 h-5 text-quantum-purple" />
           </div>
           <div>
-            <h4 className="text-sm font-bold text-quantum-fg">Auditoria Automática</h4>
+            <h4 className="text-sm font-semibold text-quantum-fg">Auditoria Automática</h4>
             <p className="text-xs text-quantum-fgMuted">Relatório CFO gerado por Gemini AI</p>
           </div>
         </div>
         <button onClick={() => void generateReport()} disabled={loading}
-          className="flex items-center gap-2 px-3 py-2 bg-quantum-purpleDim border border-quantum-purple/30 text-quantum-purple rounded-xl text-xs font-bold hover:bg-quantum-purple/20 transition-all disabled:opacity-50">
+          className="flex items-center gap-2 px-3 py-2 bg-quantum-purpleDim border border-quantum-purple/30 text-quantum-purple rounded-xl text-xs font-semibold hover:bg-quantum-purple/20 transition-colors disabled:opacity-50">
           {loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
           {generated ? 'Regenerar' : 'Gerar Auditoria'}
         </button>
@@ -283,7 +283,7 @@ function AuditReportPanel({ transactions, balances, currentMonth, currentYear }:
               <BrainCircuit className="w-10 h-10 text-quantum-purple animate-pulse" />
               <div className="absolute inset-0 bg-quantum-purple/20 rounded-full blur-xl animate-ping" />
             </div>
-            <p className="text-xs text-quantum-fgMuted animate-pulse uppercase tracking-widest">Auditando dados financeiros...</p>
+            <p className="text-xs text-quantum-fgMuted animate-pulse">Auditando dados financeiros...</p>
           </motion.div>
         )}
         {!loading && report && (
@@ -325,7 +325,7 @@ export default function QuantumAIPage({
     <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }} className="space-y-6 relative z-10">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-black text-quantum-fg mb-1 flex items-center gap-3">
+          <h1 className="text-2xl font-semibold text-quantum-fg mb-1 flex items-center gap-3">
             <div className="p-2 bg-quantum-purpleDim rounded-xl border border-quantum-purple/20">
               <BrainCircuit className="w-6 h-6 text-quantum-purple" />
             </div>
@@ -335,7 +335,7 @@ export default function QuantumAIPage({
         </div>
         <div className="flex items-center gap-2">
           <span className="w-2 h-2 rounded-full bg-quantum-accent animate-pulse" />
-          <span className="text-xs text-quantum-accent font-medium uppercase tracking-wider">Motor Ativo</span>
+          <span className="text-xs text-quantum-accent font-medium">Motor Ativo</span>
         </div>
       </div>
 
@@ -353,7 +353,7 @@ export default function QuantumAIPage({
         <div className="glass-card-quantum p-5">
           <div className="flex items-center gap-2 mb-4">
             <Zap className="w-5 h-5 text-quantum-red" />
-            <h3 className="text-sm font-bold text-quantum-fg">Anomalias Detectadas</h3>
+            <h3 className="text-sm font-semibold text-quantum-fg">Anomalias Detectadas</h3>
             <span className="text-xs text-quantum-fgMuted ml-auto">vs. média 3 meses</span>
           </div>
           <AnomaliesPanel transactions={allTransactions} currentMonth={month} currentYear={year} />
@@ -362,7 +362,7 @@ export default function QuantumAIPage({
         <div className="glass-card-quantum p-5">
           <div className="flex items-center gap-2 mb-4">
             <BarChart3 className="w-5 h-5 text-quantum-accent" />
-            <h3 className="text-sm font-bold text-quantum-fg">Top Categorias do Mês</h3>
+            <h3 className="text-sm font-semibold text-quantum-fg">Top Categorias do Mês</h3>
           </div>
           <div className="space-y-3">
             {topCats.length === 0 ? (
@@ -374,7 +374,7 @@ export default function QuantumAIPage({
                 <motion.div key={c.cat} initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * 0.05 }}>
                   <div className="flex justify-between text-xs mb-1">
                     <span className="text-quantum-fg font-medium">{c.cat}</span>
-                    <span className="text-quantum-accent font-mono font-bold">{formatCurrency(c.total)}</span>
+                    <span className="text-quantum-accent font-mono font-semibold">{formatCurrency(c.total)}</span>
                   </div>
                   <div className="progress-quantum">
                     <motion.div initial={{ width: 0 }} animate={{ width: `${pct}%` }} transition={{ duration: 0.8, delay: i * 0.05 }} className="progress-quantum-fill" />

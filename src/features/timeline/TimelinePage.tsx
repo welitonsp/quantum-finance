@@ -52,7 +52,7 @@ function EventRow({ event }: { event: TimelineEvent }) {
           variant={event.type === 'recurring' ? 'warning' : event.type === 'installment' ? 'info' : 'muted'}
         />
       </div>
-      <span className={`text-xs font-bold font-mono shrink-0 ${isIn ? 'text-emerald-400' : 'text-red-400'}`}>
+      <span className={`text-xs font-semibold font-mono shrink-0 ${isIn ? 'text-emerald-400' : 'text-red-400'}`}>
         {isIn ? '+' : '-'}{formatBRL(event.amountCents)}
       </span>
     </div>
@@ -65,9 +65,9 @@ function DayRow({ day, isToday }: { day: DailyBalance; isToday: boolean }) {
   const isNeg = day.balanceCents < 0;
 
   return (
-    <div className={`rounded-xl border transition-all ${
+    <div className={`rounded-xl border transition-colors ${
       isToday
-        ? 'border-cyan-500/40 bg-cyan-500/5'
+        ? 'border-quantum-accent/40 bg-quantum-accent/5'
         : hasEvents
         ? 'border-quantum-border bg-quantum-card/30 hover:border-quantum-border/70'
         : 'border-quantum-border/30 bg-transparent opacity-50'
@@ -80,20 +80,20 @@ function DayRow({ day, isToday }: { day: DailyBalance; isToday: boolean }) {
       >
         <div className="flex items-center gap-3">
           {isToday && (
-            <span className="text-[9px] font-black uppercase text-cyan-400 tracking-widest bg-cyan-500/15 border border-cyan-500/30 px-2 py-0.5 rounded-full">
+            <span className="text-[11px] font-semibold text-quantum-accent bg-quantum-accent/15 border border-quantum-accent/30 px-2 py-0.5 rounded-full">
               Hoje
             </span>
           )}
-          <span className="text-xs font-bold text-quantum-fgMuted">{formatDisplayDate(day.date)}</span>
+          <span className="text-xs font-semibold text-quantum-fgMuted">{formatDisplayDate(day.date)}</span>
           {hasEvents && (
-            <span className="text-[10px] text-quantum-fgMuted">
+            <span className="text-[11px] text-quantum-fgMuted">
               {day.events.length} evento{day.events.length > 1 ? 's' : ''}
             </span>
           )}
         </div>
 
         <div className="flex items-center gap-3">
-          <span className={`text-sm font-black font-mono ${isNeg ? 'text-red-400' : 'text-quantum-fg'}`}>
+          <span className={`text-sm font-semibold font-mono ${isNeg ? 'text-red-400' : 'text-quantum-fg'}`}>
             {formatBRL(day.balanceCents)}
           </span>
           {hasEvents && (
@@ -172,11 +172,11 @@ export default function TimelinePage({ uid, currentBalanceCents }: Props) {
     <div className="max-w-5xl mx-auto space-y-6 py-4">
       {/* Cabeçalho */}
       <div className="flex items-center gap-3">
-        <div className="w-10 h-10 rounded-2xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center">
-          <CalendarRange className="w-5 h-5 text-cyan-400" />
+        <div className="w-10 h-10 rounded-2xl bg-quantum-accent/10 border border-quantum-accent/30 flex items-center justify-center">
+          <CalendarRange className="w-5 h-5 text-quantum-accent" />
         </div>
         <div>
-          <h1 className="text-xl font-black text-quantum-fg">Timeline Financeira</h1>
+          <h1 className="text-xl font-semibold text-quantum-fg">Timeline Financeira</h1>
           <p className="text-xs text-quantum-fgMuted">Passado registrado + futuro projetado em 90 dias</p>
         </div>
       </div>
@@ -187,14 +187,14 @@ export default function TimelinePage({ uid, currentBalanceCents }: Props) {
           { label: 'Saldo atual', value: currentBalanceCents, icon: CreditCard, color: currentBalanceCents >= 0 ? 'text-quantum-fg' : 'text-red-400' },
           { label: 'Saídas previstas', value: totalOutCents, icon: TrendingDown, color: 'text-red-400' },
           { label: 'Entradas previstas', value: totalInCents, icon: TrendingUp, color: 'text-emerald-400' },
-          { label: 'Eventos futuros', value: null, icon: Repeat, color: 'text-cyan-400', text: `${upcomingCount} itens` },
+          { label: 'Eventos futuros', value: null, icon: Repeat, color: 'text-quantum-accent', text: `${upcomingCount} itens` },
         ].map(({ label, value, icon: Icon, color, text }) => (
           <div key={label} className="bg-quantum-card/50 border border-quantum-border rounded-xl p-4">
             <div className="flex items-center gap-2 mb-2">
               <Icon className={`w-4 h-4 ${color}`} />
-              <span className="text-[10px] text-quantum-fgMuted uppercase tracking-wider">{label}</span>
+              <span className="text-[11px] text-quantum-fgMuted">{label}</span>
             </div>
-            <p className={`text-lg font-black font-mono ${color}`}>
+            <p className={`text-lg font-semibold font-mono ${color}`}>
               {text ?? formatBRL(value!)}
             </p>
           </div>
@@ -215,9 +215,9 @@ export default function TimelinePage({ uid, currentBalanceCents }: Props) {
             <button
               key={key}
               onClick={() => setEventFilter(key)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
                 eventFilter === key
-                  ? 'bg-cyan-500/20 text-cyan-400 border border-cyan-500/30'
+                  ? 'bg-quantum-accent/20 text-quantum-accent border border-quantum-accent/30'
                   : 'text-quantum-fgMuted hover:text-quantum-fg'
               }`}
             >
@@ -228,9 +228,9 @@ export default function TimelinePage({ uid, currentBalanceCents }: Props) {
 
         <button
           onClick={() => setShowPast(p => !p)}
-          className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border transition-all ${
+          className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border transition-colors ${
             showPast
-              ? 'bg-indigo-500/15 text-indigo-400 border-indigo-500/30'
+              ? 'bg-quantum-bgSecondary text-quantum-fgMuted border-quantum-border'
               : 'bg-quantum-card/60 text-quantum-fgMuted border-quantum-border hover:text-quantum-fg'
           }`}
         >

@@ -23,7 +23,7 @@ export default function OfflineIndicator() {
     <div
       role="status"
       aria-live="polite"
-      className="fixed top-0 inset-x-0 z-[200] flex items-center justify-center gap-2 bg-amber-500 px-4 py-2 text-sm font-bold text-slate-900 shadow-lg"
+      className="fixed top-0 inset-x-0 z-[200] flex items-center justify-center gap-2 bg-amber-500 px-4 py-2 text-sm font-semibold text-slate-900 shadow-lg"
     >
       <WifiOff className="w-4 h-4 shrink-0" />
       Sem conexão — operando em modo offline

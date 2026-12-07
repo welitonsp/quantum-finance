@@ -59,16 +59,16 @@ function BurnRateHUD({ metrics }: { metrics: TopBarMetrics }) {
       </div>
       <div className="flex flex-col gap-1 min-w-[120px]">
         <div className="flex items-center justify-between">
-          <span className="text-[10px] text-quantum-fgMuted uppercase tracking-wider font-medium">Burn Rate</span>
-          <span className={`text-[10px] font-bold font-mono ${color.text}`}>{percentDoMes}% do mês</span>
+          <span className="text-[11px] text-quantum-fgMuted font-medium">Burn Rate</span>
+          <span className={`text-[11px] font-semibold font-mono ${color.text}`}>{percentDoMes}% do mês</span>
         </div>
         <div className="w-full h-1 bg-quantum-border rounded-full overflow-hidden">
           <div
-            className={`h-full rounded-full transition-all duration-1000 ${color.bar}`}
+            className={`h-full rounded-full transition-colors duration-1000 ${color.bar}`}
             style={{ width: `${Math.min(percentDoMes, 100)}%`, boxShadow: `0 0 6px ${color.glow}` }}
           />
         </div>
-        <span className={`text-xs font-bold font-mono ${color.text}`}>
+        <span className={`text-xs font-semibold font-mono ${color.text}`}>
           {formatted}
         </span>
       </div>
@@ -126,8 +126,8 @@ function SurvivalKPIs({ metrics }: { metrics: TopBarMetrics }) {
             <CalendarClock className="w-3.5 h-3.5" />
           </div>
           <div className="flex flex-col">
-            <span className="text-[10px] text-quantum-fgMuted uppercase tracking-wider font-medium leading-none mb-1">Dias p/ Zero</span>
-            <span className={`text-xs font-bold font-mono leading-none ${d2zColor.text}`}>
+            <span className="text-[11px] text-quantum-fgMuted font-medium leading-none mb-1">Dias p/ Zero</span>
+            <span className={`text-xs font-semibold font-mono leading-none ${d2zColor.text}`}>
               {d2zDisplay}
             </span>
           </div>
@@ -144,8 +144,8 @@ function SurvivalKPIs({ metrics }: { metrics: TopBarMetrics }) {
             <Wind className="w-3.5 h-3.5" />
           </div>
           <div className="flex flex-col">
-            <span className="text-[10px] text-quantum-fgMuted uppercase tracking-wider font-medium leading-none mb-1">Liberdade Diária</span>
-            <span className={`text-xs font-bold font-mono leading-none ${libColor.text}`}>
+            <span className="text-[11px] text-quantum-fgMuted font-medium leading-none mb-1">Liberdade Diária</span>
+            <span className={`text-xs font-semibold font-mono leading-none ${libColor.text}`}>
               {fmtCurrency(liberdadeDiaria)}
             </span>
           </div>
@@ -262,10 +262,10 @@ export default function Header({
             <ChevronLeft className="w-4 md:w-5 h-4 md:h-5" />
           </button>
           <div className="flex min-w-[4rem] flex-col items-center justify-center px-1 xl:min-w-[5.5rem]" aria-live="polite">
-            <span className="text-xs md:text-sm font-bold text-quantum-fg uppercase tracking-wider">
+            <span className="text-xs md:text-sm font-semibold text-quantum-fg">
               {nomeMeses && currentMonth ? nomeMeses[currentMonth - 1] : 'MÊS'}
             </span>
-            <span className="text-[10px] md:text-xs font-mono text-quantum-accent">
+            <span className="text-[11px] md:text-xs font-mono text-quantum-accent">
               {currentYear || new Date().getFullYear()}
             </span>
           </div>

@@ -28,7 +28,7 @@ interface UpcomingEvent {
 
 const KIND_CFG = {
   recurring: { Icon: CalendarClock, border: 'border-amber-500/30', bg: 'bg-amber-500/5', icon: 'text-amber-400', label: 'Recorrente' },
-  'card-closing': { Icon: CreditCard, border: 'border-violet-500/30', bg: 'bg-violet-500/5', icon: 'text-violet-400', label: 'Fechamento' },
+  'card-closing': { Icon: CreditCard, border: 'border-quantum-border', bg: 'bg-quantum-bgSecondary', icon: 'text-quantum-fgMuted', label: 'Fechamento' },
   'card-due': { Icon: Wallet, border: 'border-red-500/30', bg: 'bg-red-500/5', icon: 'text-red-400', label: 'Vencimento' },
 } as const;
 
@@ -190,7 +190,7 @@ export function UpcomingEventsStrip({
 
   return (
     <div className="space-y-2">
-      <p className="text-[10px] font-bold uppercase tracking-wider text-quantum-fgMuted px-0.5">
+      <p className="text-[11px] font-semibold text-quantum-fgMuted px-0.5">
         Próximos 7 dias
       </p>
       <div className="flex gap-2 overflow-x-auto pb-1 -mx-0.5 px-0.5">
@@ -203,12 +203,12 @@ export function UpcomingEventsStrip({
             >
               <div className="flex items-center gap-1.5 mb-1">
                 <cfg.Icon className={`h-3 w-3 ${cfg.icon}`} />
-                <span className={`text-[9px] font-bold uppercase tracking-wide ${cfg.icon}`}>{cfg.label}</span>
-                <span className="ml-auto text-[9px] text-quantum-fgMuted font-medium">{relLabel(ev.daysFromNow)}</span>
+                <span className={`text-[11px] font-semibold ${cfg.icon}`}>{cfg.label}</span>
+                <span className="ml-auto text-[11px] text-quantum-fgMuted font-medium">{relLabel(ev.daysFromNow)}</span>
               </div>
-              <p className="text-xs font-bold text-quantum-fg truncate">{ev.label}</p>
+              <p className="text-xs font-semibold text-quantum-fg truncate">{ev.label}</p>
               {ev.valueCents > 0 && (
-                <p className={`text-[10px] font-bold ${cfg.icon}`}>{formatBRL(ev.valueCents)}</p>
+                <p className={`text-[11px] font-semibold ${cfg.icon}`}>{formatBRL(ev.valueCents)}</p>
               )}
             </div>
           );

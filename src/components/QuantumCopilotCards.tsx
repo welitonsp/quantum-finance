@@ -58,10 +58,10 @@ function InsightCard({ insight, index }: { insight: CopilotInsight; index: numbe
       <div className="flex items-start justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
           <span className="text-xl leading-none" aria-hidden="true">{insight.emoji}</span>
-          <p className="text-sm font-black text-quantum-fg leading-tight">{insight.title}</p>
+          <p className="text-sm font-semibold text-quantum-fg leading-tight">{insight.title}</p>
         </div>
         {insight.metric && (
-          <span className={`shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full border ${s.badge}`}>
+          <span className={`shrink-0 text-[11px] font-semibold px-2 py-0.5 rounded-full border ${s.badge}`}>
             {insight.metric}
           </span>
         )}
@@ -71,7 +71,7 @@ function InsightCard({ insight, index }: { insight: CopilotInsight; index: numbe
 
       <div className="flex items-center gap-1.5 mt-auto pt-1">
         <SeverityIcon severity={insight.severity} className={`w-3 h-3 shrink-0 ${s.icon}`} />
-        <span className={`text-[10px] font-bold uppercase tracking-wide ${s.icon}`}>
+        <span className={`text-[11px] font-semibold ${s.icon}`}>
           {insight.severity === 'critical' ? 'Alerta Crítico'
             : insight.severity === 'warning' ? 'Atenção'
             : insight.severity === 'positive' ? 'Positivo'
@@ -109,8 +109,8 @@ export default function QuantumCopilotCards({ insights, loading }: Props) {
           <Zap className={`w-4 h-4 ${headerTone}`} />
         </div>
         <div className="flex-1 min-w-0">
-          <h2 className="text-sm font-black text-quantum-fg">Quantum Copilot</h2>
-          <p className="text-[10px] text-quantum-fgMuted">
+          <h2 className="text-sm font-semibold text-quantum-fg">Quantum Copilot</h2>
+          <p className="text-[11px] text-quantum-fgMuted">
             {loading ? 'Analisando padrões…' : `${insights.length} insight${insights.length !== 1 ? 's' : ''} proativo${insights.length !== 1 ? 's' : ''}`}
           </p>
         </div>

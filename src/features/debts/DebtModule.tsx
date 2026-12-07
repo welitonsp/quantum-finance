@@ -144,7 +144,7 @@ function AddDebtModal({ onClose, onSave }: AddDebtModalProps) {
 
   const field = (id: string, label: string, placeholder: string, type = 'text') => (
     <div>
-      <label htmlFor={id} className="block text-xs font-bold text-quantum-fgMuted mb-1 uppercase tracking-wide">{label}</label>
+      <label htmlFor={id} className="block text-xs font-semibold text-quantum-fgMuted mb-1">{label}</label>
       <input
         id={id}
         type={type}
@@ -152,7 +152,7 @@ function AddDebtModal({ onClose, onSave }: AddDebtModalProps) {
         value={form[id as keyof typeof form] as string}
         maxLength={id === 'name' || id === 'creditor' ? MAX_TEXT : undefined}
         onChange={e => setForm(f => ({ ...f, [id]: e.target.value }))}
-        className="w-full bg-quantum-bg border border-quantum-border rounded-xl px-3 py-2 text-sm text-quantum-fg placeholder-quantum-fgMuted focus:outline-none focus:border-cyan-500/50"
+        className="w-full bg-quantum-bg border border-quantum-border rounded-xl px-3 py-2 text-sm text-quantum-fg placeholder-quantum-fgMuted focus:outline-none focus:border-quantum-accent/50"
       />
       {errors[id] && <p className="text-xs text-red-400 mt-1">{errors[id]}</p>}
     </div>
@@ -166,7 +166,7 @@ function AddDebtModal({ onClose, onSave }: AddDebtModalProps) {
       className="fixed inset-0 z-[100] flex items-center justify-center bg-quantum-bg/80 backdrop-blur-sm p-4 animate-in fade-in duration-200"
     >
       <div className="bg-quantum-card w-full max-w-lg rounded-3xl p-6 shadow-2xl border border-quantum-border overflow-y-auto max-h-[90vh]">
-        <h2 className="text-lg font-bold text-quantum-fg mb-5">Nova Dívida</h2>
+        <h2 className="text-lg font-semibold text-quantum-fg mb-5">Nova Dívida</h2>
         <form onSubmit={handleSubmit} noValidate className="space-y-4">
           {field('name',          'Nome da dívida',      'Ex: Empréstimo pessoal Caixa')}
           {field('creditor',      'Credor',              'Ex: Banco Caixa')}
@@ -177,12 +177,12 @@ function AddDebtModal({ onClose, onSave }: AddDebtModalProps) {
           {field('startDate',     'Data de início',      '', 'date')}
 
           <div>
-            <label htmlFor="category" className="block text-xs font-bold text-quantum-fgMuted mb-1 uppercase tracking-wide">Categoria</label>
+            <label htmlFor="category" className="block text-xs font-semibold text-quantum-fgMuted mb-1">Categoria</label>
             <select
               id="category"
               value={form.category}
               onChange={e => setForm(f => ({ ...f, category: e.target.value as DebtCategory }))}
-              className="w-full bg-quantum-bg border border-quantum-border rounded-xl px-3 py-2 text-sm text-quantum-fg focus:outline-none focus:border-cyan-500/50"
+              className="w-full bg-quantum-bg border border-quantum-border rounded-xl px-3 py-2 text-sm text-quantum-fg focus:outline-none focus:border-quantum-accent/50"
             >
               {CATEGORY_OPTIONS.map(c => (
                 <option key={c} value={c}>{CATEGORY_LABELS[c]}</option>
@@ -194,14 +194,14 @@ function AddDebtModal({ onClose, onSave }: AddDebtModalProps) {
             <button
               type="button"
               onClick={onClose}
-              className="px-5 py-2.5 rounded-xl font-bold text-quantum-fgMuted hover:text-quantum-fg hover:bg-quantum-bgSecondary transition-colors"
+              className="px-5 py-2.5 rounded-xl font-semibold text-quantum-fgMuted hover:text-quantum-fg hover:bg-quantum-bgSecondary transition-colors"
             >
               Cancelar
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="px-5 py-2.5 rounded-xl font-bold bg-cyan-600 hover:bg-cyan-500 text-white transition-colors shadow-lg shadow-cyan-500/20 disabled:opacity-50 flex items-center gap-2"
+              className="px-5 py-2.5 rounded-xl font-semibold bg-quantum-accent hover:bg-quantum-accent text-[var(--q-on-accent)] transition-colors shadow-lg disabled:opacity-50 flex items-center gap-2"
             >
               {saving && <Loader2 className="w-4 h-4 animate-spin" />}
               Salvar
@@ -217,8 +217,8 @@ function AddDebtModal({ onClose, onSave }: AddDebtModalProps) {
 function SummaryCard({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
     <div className="bg-quantum-card border border-quantum-border rounded-2xl p-5 flex flex-col gap-1">
-      <p className="text-xs font-bold text-quantum-fgMuted uppercase tracking-widest">{label}</p>
-      <p className="text-2xl font-black text-quantum-fg">{value}</p>
+      <p className="text-xs font-semibold text-quantum-fgMuted">{label}</p>
+      <p className="text-2xl font-semibold text-quantum-fg">{value}</p>
       {sub && <p className="text-xs text-quantum-fgMuted">{sub}</p>}
     </div>
   );
@@ -250,16 +250,16 @@ function DebtRow({ debt, onMarkPaid, onDelete, isProcessing }: DebtRowProps) {
   const isPaid    = debt.paidInstallments >= debt.installments;
 
   return (
-    <div className={`rounded-2xl border p-4 ${STATUS_CLASSES[color]} transition-all`}>
+    <div className={`rounded-2xl border p-4 ${STATUS_CLASSES[color]} transition-colors`}>
       <div className="flex items-start justify-between gap-3 flex-wrap">
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 mb-0.5 flex-wrap">
-            <span className="font-bold text-quantum-fg truncate">{debt.name}</span>
-            <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${BADGE_CLASSES[color]}`}>
+            <span className="font-semibold text-quantum-fg truncate">{debt.name}</span>
+            <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${BADGE_CLASSES[color]}`}>
               {CATEGORY_LABELS[debt.category]}
             </span>
             {isPaid && (
-              <span className="text-xs font-bold px-2 py-0.5 rounded-full text-green-400 bg-green-500/10">
+              <span className="text-xs font-semibold px-2 py-0.5 rounded-full text-green-400 bg-green-500/10">
                 Quitado
               </span>
             )}
@@ -272,7 +272,7 @@ function DebtRow({ debt, onMarkPaid, onDelete, isProcessing }: DebtRowProps) {
               onClick={() => onMarkPaid(debt)}
               disabled={isProcessing}
               title="Registrar pagamento"
-              className="p-2 rounded-xl text-cyan-400 hover:bg-cyan-500/10 transition-colors disabled:opacity-50"
+              className="p-2 rounded-xl text-quantum-accent hover:bg-quantum-accent/10 transition-colors disabled:opacity-50"
             >
               <CheckCircle2 className="w-4 h-4" />
             </button>
@@ -296,7 +296,7 @@ function DebtRow({ debt, onMarkPaid, onDelete, isProcessing }: DebtRowProps) {
         </div>
         <div className="h-1.5 bg-quantum-border rounded-full overflow-hidden">
           <div
-            className="h-full rounded-full bg-gradient-to-r from-cyan-500 to-cyan-400 transition-all duration-500"
+            className="h-full rounded-full bg-quantum-accent"
             style={{ width: `${Math.min(progress * 100, 100)}%` }}
           />
         </div>
@@ -305,15 +305,15 @@ function DebtRow({ debt, onMarkPaid, onDelete, isProcessing }: DebtRowProps) {
       {/* Details row */}
       <div className="mt-3 flex flex-wrap gap-3 text-xs text-quantum-fgMuted">
         <span>
-          <span className="text-quantum-fg font-bold">{formatBRL(debt.remainingCents)}</span> restante
+          <span className="text-quantum-fg font-semibold">{formatBRL(debt.remainingCents)}</span> restante
         </span>
         <span>
-          Parcela: <span className="text-quantum-fg font-bold">{formatBRL(monthlyPaymentCents)}</span>
+          Parcela: <span className="text-quantum-fg font-semibold">{formatBRL(monthlyPaymentCents)}</span>
         </span>
         <span>
-          Juros: <span className="text-quantum-fg font-bold">{formatPercent(debt.interestRate * 100, 2)} a.m.</span>
+          Juros: <span className="text-quantum-fg font-semibold">{formatPercent(debt.interestRate * 100, 2)} a.m.</span>
         </span>
-        <span className={color === 'red' ? 'text-red-400 font-bold' : ''}>
+        <span className={color === 'red' ? 'text-red-400 font-semibold' : ''}>
           {dueLabel} (dia {debt.dueDayOfMonth})
         </span>
       </div>
@@ -338,11 +338,11 @@ function monthsLabel(months: number): string {
 
 function StrategyCard({ result, isRecommended }: { result: DebtStrategyResult; isRecommended: boolean }) {
   return (
-    <div className={`rounded-2xl border p-4 space-y-2 ${isRecommended ? 'border-cyan-500/50 bg-cyan-500/5' : 'border-quantum-border bg-quantum-bg'}`}>
+    <div className={`rounded-2xl border p-4 space-y-2 ${isRecommended ? 'border-quantum-accent/50 bg-quantum-accent/5' : 'border-quantum-border bg-quantum-bg'}`}>
       <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-bold text-quantum-fg">{STRATEGY_LABELS[result.strategy]}</span>
+        <span className="text-xs font-semibold text-quantum-fg">{STRATEGY_LABELS[result.strategy]}</span>
         {isRecommended && (
-          <span className="text-[10px] font-black px-2 py-0.5 rounded-full text-cyan-400 bg-cyan-500/10 uppercase tracking-wide">
+          <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full text-quantum-accent bg-quantum-accent/10">
             Recomendada
           </span>
         )}
@@ -351,15 +351,15 @@ function StrategyCard({ result, isRecommended }: { result: DebtStrategyResult; i
         <>
           <div className="flex items-baseline justify-between">
             <span className="text-xs text-quantum-fgMuted">Prazo de quitação</span>
-            <span className="text-sm font-black text-quantum-fg">{monthsLabel(result.months)}</span>
+            <span className="text-sm font-semibold text-quantum-fg">{monthsLabel(result.months)}</span>
           </div>
           <div className="flex items-baseline justify-between">
             <span className="text-xs text-quantum-fgMuted">Juros totais</span>
-            <span className="text-sm font-bold text-quantum-fg">{formatBRL(result.totalInterestCents)}</span>
+            <span className="text-sm font-semibold text-quantum-fg">{formatBRL(result.totalInterestCents)}</span>
           </div>
           <div className="flex items-baseline justify-between">
             <span className="text-xs text-quantum-fgMuted">Total desembolsado</span>
-            <span className="text-sm font-bold text-quantum-fg">{formatBRL(result.totalPaidCents)}</span>
+            <span className="text-sm font-semibold text-quantum-fg">{formatBRL(result.totalPaidCents)}</span>
           </div>
           {result.order.length > 0 && (
             <p className="text-[11px] text-quantum-fgMuted pt-1 border-t border-quantum-border/60">
@@ -408,12 +408,12 @@ function PayoffPlanner({ debts, defaultBudgetCents }: { debts: Debt[]; defaultBu
   return (
     <div className="bg-quantum-card border border-quantum-border rounded-2xl p-5 space-y-4">
       <div className="flex items-center gap-2">
-        <Target className="w-4 h-4 text-cyan-400" />
-        <span className="text-xs font-black text-quantum-fg uppercase tracking-widest">Plano de Quitação</span>
+        <Target className="w-4 h-4 text-quantum-accent" />
+        <span className="text-xs font-semibold text-quantum-fg">Plano de Quitação</span>
       </div>
 
       <div className="space-y-1.5">
-        <label htmlFor="payoff-budget" className="block text-xs font-bold text-quantum-fgMuted">
+        <label htmlFor="payoff-budget" className="block text-xs font-semibold text-quantum-fgMuted">
           Orçamento mensal para dívidas (R$)
         </label>
         <input
@@ -423,7 +423,7 @@ function PayoffPlanner({ debts, defaultBudgetCents }: { debts: Debt[]; defaultBu
           placeholder={formatBRL(defaultBudgetCents).replace('R$', '').trim()}
           value={budgetRaw}
           onChange={e => setBudgetRaw(e.target.value)}
-          className="w-full bg-quantum-bg border border-quantum-border rounded-xl px-3 py-2 text-sm text-quantum-fg placeholder-quantum-fgMuted focus:outline-none focus:border-cyan-500/50"
+          className="w-full bg-quantum-bg border border-quantum-border rounded-xl px-3 py-2 text-sm text-quantum-fg placeholder-quantum-fgMuted focus:outline-none focus:border-quantum-accent/50"
         />
         <p className="text-[11px] text-quantum-fgMuted">
           Vazio usa o mínimo estimado ({formatBRL(defaultBudgetCents)}). Aumente para acelerar a quitação.
@@ -436,11 +436,11 @@ function PayoffPlanner({ debts, defaultBudgetCents }: { debts: Debt[]; defaultBu
       </div>
 
       {bothFeasible && comparison.interestSavingsCents > 0 && (
-        <div className="flex items-start gap-2 text-xs bg-cyan-500/5 border border-cyan-500/20 rounded-xl p-3">
-          <TrendingDown className="w-4 h-4 text-cyan-400 shrink-0 mt-0.5" />
+        <div className="flex items-start gap-2 text-xs bg-quantum-accent/5 border border-quantum-accent/20 rounded-xl p-3">
+          <TrendingDown className="w-4 h-4 text-quantum-accent shrink-0 mt-0.5" />
           <span className="text-quantum-fg">
-            A estratégia <span className="font-bold">avalanche</span> economiza{' '}
-            <span className="font-black text-cyan-400">{formatBRL(comparison.interestSavingsCents)}</span> em juros
+            A estratégia <span className="font-semibold">avalanche</span> economiza{' '}
+            <span className="font-semibold text-quantum-accent">{formatBRL(comparison.interestSavingsCents)}</span> em juros
             {comparison.monthsDifference !== 0 && (
               <> e {comparison.monthsDifference > 0 ? 'antecipa' : 'atrasa'} a quitação em{' '}
                 {Math.abs(comparison.monthsDifference)} {Math.abs(comparison.monthsDifference) === 1 ? 'mês' : 'meses'}</>
@@ -526,13 +526,13 @@ export default function DebtModule({ uid }: Props) {
             <TrendingDown className="w-6 h-6 text-red-400" />
           </div>
           <div>
-            <h1 className="text-xl font-black text-quantum-fg">Controle de Dívidas</h1>
+            <h1 className="text-xl font-semibold text-quantum-fg">Controle de Dívidas</h1>
             <p className="text-xs text-quantum-fgMuted">Gerencie e acompanhe todas as suas dívidas</p>
           </div>
         </div>
         <button
           onClick={() => setIsAddOpen(true)}
-          className="flex items-center gap-2 px-4 py-2.5 bg-cyan-600 hover:bg-cyan-500 text-white rounded-xl font-bold text-sm transition-colors shadow-lg shadow-cyan-500/20"
+          className="flex items-center gap-2 px-4 py-2.5 bg-quantum-accent hover:bg-quantum-accent text-[var(--q-on-accent)] rounded-xl font-semibold text-sm transition-colors shadow-lg"
         >
           <PlusCircle className="w-4 h-4" />
           Adicionar Dívida
@@ -569,14 +569,14 @@ export default function DebtModule({ uid }: Props) {
           <div className="p-4 bg-quantum-card border border-quantum-border rounded-3xl">
             <CreditCard className="w-10 h-10 text-quantum-fgMuted" />
           </div>
-          <p className="font-bold text-quantum-fg">Nenhuma dívida ativa</p>
+          <p className="font-semibold text-quantum-fg">Nenhuma dívida ativa</p>
           <p className="text-sm text-quantum-fgMuted">Adicione uma dívida para começar o controle.</p>
         </div>
       ) : (
         <div className="space-y-3">
           <div className="flex items-center gap-2 mb-1">
             <AlertCircle className="w-4 h-4 text-quantum-fgMuted" />
-            <span className="text-xs text-quantum-fgMuted uppercase tracking-widest font-bold">Dívidas Ativas</span>
+            <span className="text-xs text-quantum-fgMuted font-semibold">Dívidas Ativas</span>
           </div>
           {activeDebts.map(debt => (
             <DebtRow
@@ -595,7 +595,7 @@ export default function DebtModule({ uid }: Props) {
         <div className="space-y-3">
           <div className="flex items-center gap-2 mb-1">
             <CheckCircle2 className="w-4 h-4 text-green-400" />
-            <span className="text-xs text-quantum-fgMuted uppercase tracking-widest font-bold">Quitadas</span>
+            <span className="text-xs text-quantum-fgMuted font-semibold">Quitadas</span>
           </div>
           {debts.filter(d => !d.active).map(debt => (
             <DebtRow

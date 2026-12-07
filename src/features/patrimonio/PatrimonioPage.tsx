@@ -104,7 +104,7 @@ export default function PatrimonioPage({ uid }: Props) {
           <Wallet className="w-5 h-5 text-quantum-accent" />
         </div>
         <div>
-          <h1 className="text-xl font-black text-quantum-fg">Patrimônio & Objetivos</h1>
+          <h1 className="text-xl font-semibold text-quantum-fg">Patrimônio & Objetivos</h1>
           <p className="text-xs text-quantum-fgMuted">Visão consolidada de ativos, passivos e metas</p>
         </div>
       </div>
@@ -112,24 +112,24 @@ export default function PatrimonioPage({ uid }: Props) {
       {/* Net Worth KPIs */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="bg-quantum-card/50 border border-quantum-border rounded-2xl p-5">
-          <p className="text-[10px] text-quantum-fgMuted uppercase tracking-wider mb-2">Total de Ativos</p>
-          <p className="text-2xl font-black font-mono text-emerald-400">{formatBRL(totalAssetsCents)}</p>
+          <p className="text-[11px] text-quantum-fgMuted mb-2">Total de Ativos</p>
+          <p className="text-2xl font-semibold font-mono text-emerald-400">{formatBRL(totalAssetsCents)}</p>
           <p className="text-xs text-quantum-fgMuted mt-1">{accounts.length} conta{accounts.length !== 1 ? 's' : ''}</p>
         </div>
         <div className="bg-quantum-card/50 border border-quantum-border rounded-2xl p-5">
-          <p className="text-[10px] text-quantum-fgMuted uppercase tracking-wider mb-2">Total de Passivos</p>
-          <p className="text-2xl font-black font-mono text-red-400">{formatBRL(totalLiabilitiesCents)}</p>
+          <p className="text-[11px] text-quantum-fgMuted mb-2">Total de Passivos</p>
+          <p className="text-2xl font-semibold font-mono text-red-400">{formatBRL(totalLiabilitiesCents)}</p>
           <p className="text-xs text-quantum-fgMuted mt-1">Cartões + dívidas ativas</p>
         </div>
         <div className={`rounded-2xl p-5 border ${isPositive ? 'bg-emerald-500/5 border-emerald-500/25' : 'bg-red-500/5 border-red-500/25'}`}>
-          <p className="text-[10px] text-quantum-fgMuted uppercase tracking-wider mb-2">Patrimônio Líquido</p>
-          <p className={`text-2xl font-black font-mono ${isPositive ? 'text-emerald-400' : 'text-red-400'}`}>
+          <p className="text-[11px] text-quantum-fgMuted mb-2">Patrimônio Líquido</p>
+          <p className={`text-2xl font-semibold font-mono ${isPositive ? 'text-emerald-400' : 'text-red-400'}`}>
             {formatBRL(netWorthCents)}
           </p>
           {!isPositive && (
             <div className="flex items-center gap-1 mt-1">
               <AlertCircle className="w-3 h-3 text-red-400 shrink-0" />
-              <p className="text-[10px] text-red-400">Passivos superam ativos</p>
+              <p className="text-[11px] text-red-400">Passivos superam ativos</p>
             </div>
           )}
           {isPositive && activeGoals.length > 0 && (
@@ -142,21 +142,21 @@ export default function PatrimonioPage({ uid }: Props) {
 
       {/* Módulos */}
       <section aria-label="Módulos de patrimônio">
-        <p className="text-[10px] text-quantum-fgMuted uppercase tracking-wider font-bold mb-4">Módulos</p>
+        <p className="text-[11px] text-quantum-fgMuted font-semibold mb-4">Módulos</p>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           {modules.map(({ id, icon: Icon, label, color, bg, border, summary, detail }) => (
             <button
               key={id}
               onClick={() => setCurrentPage(id)}
-              className={`text-left flex items-start gap-4 p-5 rounded-2xl border ${border} ${bg} hover:brightness-110 transition-all group`}
+              className={`text-left flex items-start gap-4 p-5 rounded-2xl border ${border} ${bg} hover:brightness-110 transition-colors group`}
               aria-label={`Ir para ${label}`}
             >
               <div className={`p-3 rounded-xl bg-quantum-bgSecondary ${color} shrink-0`}>
                 <Icon className="w-5 h-5" />
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-sm font-black text-quantum-fg group-hover:text-white transition-colors">{label}</p>
-                <p className="text-xs font-bold text-quantum-fgMuted mt-0.5">{summary}</p>
+                <p className="text-sm font-semibold text-quantum-fg group-hover:text-white transition-colors">{label}</p>
+                <p className="text-xs font-semibold text-quantum-fgMuted mt-0.5">{summary}</p>
                 <p className="text-[11px] text-quantum-fgMuted mt-1 truncate">{detail}</p>
               </div>
               <ArrowUpRight className="w-4 h-4 text-quantum-fgMuted group-hover:text-white transition-colors shrink-0 mt-1" />

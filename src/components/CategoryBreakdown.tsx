@@ -60,7 +60,7 @@ export const CategoryBreakdown = memo(({ transactions, categories = [] }: Props)
 
   const renderCategoryList = (categories: CategoryEntry[], title: string, type: 'income' | 'expense') => (
     <div className="flex-1">
-      <h3 className={`text-sm font-bold mb-4 ${type === 'income' ? 'text-emerald-400' : 'text-red-400'} uppercase tracking-wider`}>{title}</h3>
+      <h3 className={`text-sm font-semibold mb-4 ${type === 'income' ? 'text-emerald-400' : 'text-red-400'}`}>{title}</h3>
       {categories.length === 0 ? (
         <p className="text-quantum-fgMuted text-sm text-center py-4">Nenhuma {type === 'income' ? 'receita' : 'despesa'} registrada</p>
       ) : (
@@ -75,11 +75,11 @@ export const CategoryBreakdown = memo(({ transactions, categories = [] }: Props)
                 </div>
                 <div className="flex gap-3 items-baseline">
                   <span className="text-xs text-quantum-fgMuted font-mono">{formatCurrency(cat.value)}</span>
-                  <span className="text-sm font-bold text-quantum-fg font-mono">{formatPercent(cat.pct, 0)}</span>
+                  <span className="text-sm font-semibold text-quantum-fg font-mono">{formatPercent(cat.pct, 0)}</span>
                 </div>
               </div>
               <div className="h-2 bg-quantum-bgSecondary rounded-full overflow-hidden">
-                <div className="h-full rounded-full transition-all duration-700" style={{ width: `${cat.pct}%`, background: cat.color }} />
+                <div className="h-full rounded-full transition-colors duration-700" style={{ width: `${cat.pct}%`, background: cat.color }} />
               </div>
             </div>
           ))}
@@ -91,8 +91,8 @@ export const CategoryBreakdown = memo(({ transactions, categories = [] }: Props)
   return (
     <div className="bg-quantum-card/40 backdrop-blur-sm rounded-2xl p-6 border border-quantum-border">
       <div className="flex items-center gap-2 mb-5">
-        <BarChart2 className="w-5 h-5 text-cyan-400" />
-        <h2 className="text-sm font-bold text-quantum-fg uppercase tracking-widest">Distribuição por Categoria</h2>
+        <BarChart2 className="w-5 h-5 text-quantum-accent" />
+        <h2 className="text-sm font-semibold text-quantum-fg">Distribuição por Categoria</h2>
         <span title="Divisão de receitas e despesas por categoria."><Info className="w-4 h-4 text-quantum-fgMuted cursor-help" /></span>
       </div>
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">

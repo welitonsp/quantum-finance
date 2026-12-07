@@ -256,14 +256,14 @@ function OneTouchActionsCard({ uid, recurringTasks }: Props) {
   return (
     <section
       aria-label="Ações de 1 Toque"
-      className="rounded-2xl border border-amber-500/20 bg-gradient-to-br from-amber-950/25 to-quantum-card p-5 space-y-4"
+      className="rounded-2xl border border-quantum-border bg-quantum-card p-5 space-y-4"
     >
       <div className="flex items-center gap-2">
         <div className="w-8 h-8 rounded-xl bg-amber-500/10 flex items-center justify-center shrink-0">
           <Zap size={17} className="text-amber-400" />
         </div>
         <div className="min-w-0">
-          <h2 className="text-sm font-black text-quantum-fg">Ação de 1 Toque</h2>
+          <h2 className="text-sm font-semibold text-quantum-fg">Ação de 1 Toque</h2>
           <p className="text-[11px] text-quantum-muted">Recorrentes a vencer — confirme em 1 toque</p>
         </div>
       </div>
@@ -277,19 +277,19 @@ function OneTouchActionsCard({ uid, recurringTasks }: Props) {
               className="flex items-center gap-3 rounded-lg px-3 py-2 hover:bg-quantum-bg transition-colors"
             >
               <span
-                className={`text-[10px] font-bold px-2 py-0.5 rounded-full border shrink-0 ${badgeClass(daysUntilDue)}`}
+                className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border shrink-0 ${badgeClass(daysUntilDue)}`}
               >
                 {dueLabel(daysUntilDue)}
               </span>
               <span className="text-sm text-quantum-fg truncate flex-1 min-w-0">
                 {task.description}
               </span>
-              <span className="text-sm font-mono font-bold text-quantum-fg shrink-0">
+              <span className="text-sm font-mono font-semibold text-quantum-fg shrink-0">
                 {formatBRL(amountCents)}
               </span>
               <button
                 onClick={() => handleRegister(task)}
-                className="text-xs font-bold px-3 py-1 rounded-lg border border-amber-500/30 text-amber-400 hover:bg-amber-500/10 transition-colors shrink-0"
+                className="text-xs font-semibold px-3 py-1 rounded-lg border border-amber-500/30 text-amber-400 hover:bg-amber-500/10 transition-colors shrink-0"
               >
                 Registrar
               </button>

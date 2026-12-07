@@ -59,7 +59,7 @@ export function TopTabs({ tabs, activeId, onChange, ariaLabel = 'Seções', clas
             tabIndex={active ? 0 : -1}
             onClick={() => onChange(t.id)}
             onKeyDown={(e) => handleKey(e, i)}
-            className={`inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-bold whitespace-nowrap border-b-2 -mb-px transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-quantum-accent/50 rounded-t-lg ${
+            className={`inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-semibold whitespace-nowrap border-b-2 -mb-px transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-quantum-accent/50 rounded-t-lg ${
               active
                 ? 'border-quantum-accent text-quantum-accent'
                 : 'border-transparent text-quantum-fgMuted hover:text-quantum-fg'
