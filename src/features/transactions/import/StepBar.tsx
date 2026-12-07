@@ -3,7 +3,7 @@ import type { ImportStatus } from './importTypes';
 
 const STEPS = ['Arquivo', 'Categorizar', 'Pré-visualizar', 'Importar'];
 const STEP_MAP: Partial<Record<ImportStatus, number>> = {
-  parsing: 0, col_mapping: 0, ai_processing: 1, preview: 2, importing: 3,
+  parsing: 0, col_mapping: 0, account_selection: 0, ai_processing: 1, preview: 2, importing: 3,
 };
 
 export function StepBar({ current }: { current: ImportStatus }) {

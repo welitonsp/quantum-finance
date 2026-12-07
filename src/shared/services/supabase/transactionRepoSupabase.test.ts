@@ -219,10 +219,10 @@ describe('transactionRepoSupabase', () => {
     expect(inserted[0]).toMatchObject({ source: 'csv' });
   });
 
-  it('reimportar o OFX com conta não duplica: FITID já gravado (com outro hash) é pulado', async () => {
+  it('reimportar o OFX na mesma conta não duplica mesmo com hash diferente', async () => {
     results = [
-      { data: [], error: null },                                                          // hashes novos (a conta mudou o hash)
-      { data: [{ fit_id: 'F1', value_cents: '15232', type: 'saida' }], error: null },     // F1 já existe
+      { data: [], error: null },                                                          // hashes novos (metadados diferentes)
+      { data: [{ account_id: 'acc-1', fit_id: 'F1', value_cents: '15232', type: 'saida' }], error: null },     // F1 já existe
       { data: [{ id: 'n1' }], error: null },                                              // insere só F2
     ];
     const ofx = (fitId: string, cents: number) => ({
@@ -234,6 +234,26 @@ describe('transactionRepoSupabase', () => {
     expect(calls).toContainEqual({ op: 'in', args: ['fit_id', ['F1', 'F2']] });
     const inserted = calls.find(c => c.op === 'insert')!.args[0] as Array<Record<string, unknown>>;
     expect(inserted.map(r => r['fit_id'])).toEqual(['F2']);
+  });
+
+  it('não perde um lançamento se FITID, valor e tipo forem iguais em outra conta', async () => {
+    results = [
+      { data: [], error: null },
+      { data: [
+        { account_id: 'acc-1', fit_id: 'F1', value_cents: '15232', type: 'saida' },
+        { account_id: null, fit_id: 'F1', value_cents: '15232', type: 'saida' },
+      ], error: null },
+      { data: [{ id: 'n2' }, { id: 'n3' }], error: null },
+    ];
+    const tx = (accountId: string) => ({
+      description: 'Compra', value_cents: 15232 as never, type: 'saida' as const, category: 'Outros',
+      date: '2026-02-20', source: 'ofx' as const, fitId: 'F1', accountId,
+    });
+    expect(await repo.saveAllTransactions('u1', [tx('acc-2'), tx('acc-3')]))
+      .toEqual({ added: 2, duplicates: 0, invalid: 0 });
+    const inserted = calls.find(c => c.op === 'insert')!.args[0] as Array<Record<string, unknown>>;
+    expect(inserted.map(r => r['account_id'])).toEqual(['acc-2', 'acc-3']);
+    expect(inserted[0]!['import_hash']).not.toBe(inserted[1]!['import_hash']);
   });
 
   it('mesmo FITID com outro valor não é tratado como duplicado', async () => {
@@ -458,8 +478,9 @@ describe('listTransactionsInPeriodForDedupe', () => {
       { data: page(1000, 0), error: null },
       { data: page(3, 1000), error: null },
     ];
-    const txs = await listTransactionsInPeriodForDedupe('2024-12-04', '2026-11-23');
+    const txs = await listTransactionsInPeriodForDedupe('2024-12-04', '2026-11-23', 'a1');
     expect(txs).toHaveLength(1003);
+    expect(calls.filter(c => c.op === 'eq')).toEqual(Array(2).fill({ op: 'eq', args: ['account_id', 'a1'] }));
     expect(calls).toContainEqual({ op: 'gte', args: ['date', '2024-12-04'] });
     expect(calls).toContainEqual({ op: 'lte', args: ['date', '2026-11-23'] });
     expect(calls.filter(c => c.op === 'range').map(c => c.args)).toEqual([[0, 999], [1000, 1999]]);
@@ -467,9 +488,10 @@ describe('listTransactionsInPeriodForDedupe', () => {
   });
 
   it('período inválido não consulta; erro devolve lista vazia', async () => {
-    expect(await listTransactionsInPeriodForDedupe('2026-12-01', '2026-11-01')).toEqual([]);
+    expect(await listTransactionsInPeriodForDedupe('2026-12-01', '2026-11-01', null)).toEqual([]);
     expect(calls).toHaveLength(0);
     results = [{ data: null, error: { message: 'x' } }];
-    expect(await listTransactionsInPeriodForDedupe('2026-11-01', '2026-11-30')).toEqual([]);
+    expect(await listTransactionsInPeriodForDedupe('2026-11-01', '2026-11-30', null)).toEqual([]);
+    expect(calls).toContainEqual({ op: 'is', args: ['account_id', null] });
   });
 });

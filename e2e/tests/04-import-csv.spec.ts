@@ -67,6 +67,7 @@ test('conferência mensal no celular não duplica o extrato reimportado', async 
 
   await start.click();
   await importDialog.locator('input[type="file"]').setInputFiles(statement);
+  await importDialog.getByRole('button', { name: 'Conferir extrato' }).click();
   const reconcile = page.getByRole('dialog', { name: 'Reconciliação' });
   await reconcile.getByRole('button', { name: /^Aprovar/ }).click();
   await reconcile.getByRole('button', { name: /Salvar 1 transa/ }).click();
@@ -80,6 +81,7 @@ test('conferência mensal no celular não duplica o extrato reimportado', async 
 
   await start.click();
   await importDialog.locator('input[type="file"]').setInputFiles(statement);
+  await importDialog.getByRole('button', { name: 'Conferir extrato' }).click();
   await expect(page.getByText('Todos os registros já existem no Cofre.', { exact: true })).toBeVisible();
   await expect(importDialog).toHaveCount(0);
   await expect(summary.getByText('1 lançamento', { exact: true })).toBeVisible();
