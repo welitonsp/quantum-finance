@@ -17,6 +17,7 @@ grant execute on function pg_temp.login(text) to anon, authenticated;
 
 -- Usuário A cria conta, cartão e transação ----------------------------------
 set local role authenticated;
+set local request.jwt.claims = '{"aal":"aal2"}';
 select pg_temp.login('00000000-0000-0000-0000-00000000000a') \g /dev/null
 
 insert into public.accounts (id, name, type, balance_cents)

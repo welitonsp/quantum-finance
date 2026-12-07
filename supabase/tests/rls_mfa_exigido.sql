@@ -1,5 +1,5 @@
--- Testes do TOTP exigido pelo banco: com fator verificado, sessão aal1 não lê
--- nem grava; aal2 lê e grava; sem fator, aal1 segue funcionando.
+-- Testes do TOTP obrigatório no banco: toda sessão aal1, inclusive de conta
+-- ainda sem fator, não lê nem grava; somente aal2 passa.
 -- Rodar: psql -v ON_ERROR_STOP=1 -f supabase/tests/rls_mfa_exigido.sql
 \set QUIET on
 begin;
@@ -39,11 +39,21 @@ begin
   if n <> 1 then raise exception 'FALHA: aal2 viu % contas (esperado 1)', n; end if;
   insert into public.accounts (name, type) values ('Nova', 'corrente');
 
-  -- d2 só com fator não verificado: aal1 continua funcionando
+  -- d2 ainda sem fator verificado: cliente customizado em aal1 também é negado
   perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000d2', true);
   perform set_config('request.jwt.claims', '{"aal":"aal1"}', true);
   select count(*) into n from public.accounts;
-  if n <> 1 then raise exception 'FALHA: sem TOTP viu % contas (esperado 1)', n; end if;
+  if n <> 0 then raise exception 'FALHA: aal1 sem TOTP viu % contas', n; end if;
+  begin
+    insert into public.accounts (name, type) values ('Bypass', 'corrente');
+    raise exception 'FALHA: aal1 sem TOTP gravou conta';
+  exception when insufficient_privilege then null;
+  end;
+
+  -- depois do enrollment/challenge, a mesma conta em aal2 passa
+  perform set_config('request.jwt.claims', '{"aal":"aal2"}', true);
+  select count(*) into n from public.accounts;
+  if n <> 1 then raise exception 'FALHA: aal2 sem fixture de fator viu % contas (esperado 1)', n; end if;
 
   -- toda tabela com RLS tem a política restritiva
   select string_agg(c.relname, ', ') into sem_politica

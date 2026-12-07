@@ -1,6 +1,6 @@
 -- Testes do TOTP nas funções: com fator verificado, sessão aal1 não chama
--- nenhuma /rpc/ (exceto mfa_ok) nem exclui a conta; aal2 e quem não tem
--- fator seguem funcionando.
+-- nenhuma /rpc/ (exceto mfa_ok) nem exclui a conta; somente aal2 passa,
+-- inclusive para contas que ainda não concluíram o enrollment.
 -- Rodar: psql -v ON_ERROR_STOP=1 -f supabase/tests/rls_mfa_funcoes.sql
 \set QUIET on
 begin;
@@ -53,9 +53,17 @@ begin
   perform set_config('request.path', '/rpc/create_transfer', true);
   perform public.api_pre_request();
 
-  -- e2 sem fator: aal1 segue funcionando
+  -- e2 sem fator: aal1 também falha fechado (não pode contornar a UI)
   perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000e2', true);
   perform set_config('request.jwt.claims', '{"aal":"aal1"}', true);
+  begin
+    perform public.api_pre_request();
+    raise exception 'FALHA: aal1 sem fator passou na RPC';
+  exception when insufficient_privilege then null;
+  end;
+
+  -- após o challenge TOTP, aal2 passa normalmente
+  perform set_config('request.jwt.claims', '{"aal":"aal2"}', true);
   perform public.api_pre_request();
 end $$;
 

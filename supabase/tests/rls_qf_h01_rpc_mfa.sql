@@ -49,8 +49,12 @@ begin
   perform set_config('request.jwt.claims','{"aal":"aal1"}',true);
   begin
     perform public.create_transfer(null,null,null,null,null,null);
-    raise exception 'expected validation error';
-  exception when invalid_parameter_value then null;
+    raise exception 'QF-H01: AAL1 accepted for account without a verified factor';
+  exception when insufficient_privilege then
+    get stacked diagnostics detail_text = PG_EXCEPTION_DETAIL;
+    if detail_text is distinct from 'mfa_required' then
+      raise exception 'QF-H01: wrong rejection for account without a factor: %', detail_text;
+    end if;
   end;
 end $$;
 rollback;
