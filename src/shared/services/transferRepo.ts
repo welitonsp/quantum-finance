@@ -101,7 +101,11 @@ export const transferRepoSupabase: typeof transferRepoFirebase = {
     const { data: id, error } = result;
     if (error || typeof id !== 'string' || id.length === 0) {
       logSanitizedFirebaseError('transaction_add', error);
-      if (responseLost) throw new TransferOutcomeUnknownError();
+      // Um timeout, um erro de servidor ou uma resposta sem ID pode chegar
+      // depois da gravação. A confirmação manual deve reutilizar a chave.
+      if (responseLost || result.status === 408 || result.status >= 500 || !error) {
+        throw new TransferOutcomeUnknownError();
+      }
       throw new Error('Não foi possível concluir a transferência.');
     }
     return id;

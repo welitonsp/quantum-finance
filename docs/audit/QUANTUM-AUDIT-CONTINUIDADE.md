@@ -48,6 +48,8 @@ Em 7 de dezembro, a leitura do catálogo hospedado confirmou que `create_transfe
 
 Os testes sintéticos cobrem a véspera e o dia da transferência, a reversão dos dois saldos com exclusão, a restauração e duas chamadas concorrentes com a mesma chave e os mesmos dados. Uma repetição após a exclusão deve retornar o ID original e preservar a exclusão.
 
+O [PR #705](https://github.com/welitonsp/quantum-finance/pull/705) preserva a chave e os dados de uma transferência cuja confirmação se perdeu enquanto o formulário continua aberto. O cliente também deve manter essa confirmação pendente quando recebe HTTP 408, HTTP 5xx ou uma resposta de sucesso sem ID. O formulário permite confirmar o mesmo pedido. Ao sair da tela, o aviso orienta conferir Movimentações antes de registrar outra transferência.
+
 O CI ensaia a migration 37 partindo do esquema legado do Git, com contas abertas em datas distintas e transferências anteriores, intermediárias e futuras. A fixture e o ensaio de DDL são revertidos ao final. Em C07, o contrato para uma mesma chave com dados diferentes continua pendente. O código atual retorna o ID da transferência anterior e permite editar o lançamento, por isso comparar a repetição com os campos editáveis seria insuficiente.
 
 #### Comparação com o Supabase hospedado
