@@ -22,7 +22,7 @@ vi.mock('../../api/supabase/client', () => ({ getSupabase: () => client }));
 vi.mock('../../lib/firebaseErrorHandling', () => ({ logSanitizedFirebaseError: vi.fn() }));
 
 import { installmentRepoSupabase as repo } from './installmentRepoSupabase';
-import { transferRepoSupabase } from '../transferRepo';
+import { TransferOutcomeUnknownError, transferRepoSupabase } from '../transferRepo';
 import { buildInstallmentPlan } from '../firestoreCore';
 
 beforeEach(() => {
@@ -104,9 +104,24 @@ describe('transferRepoSupabase', () => {
     expect(String(args['p_idempotency_key'])).toMatch(/^[0-9a-f-]{36}$/);
   });
 
-  it('erro ou resposta vazia vira mensagem amigável', async () => {
-    results = [{ data: null, error: { code: '42501' } }];
+  it('recusa de permissão vira mensagem amigável', async () => {
+    results = [{ data: null, status: 403, error: { code: '42501' } }];
     await expect(transferRepoSupabase.createTransferWithHistory('u1', dto)).rejects.toThrow('Não foi possível concluir a transferência.');
+  });
+
+  it.each([
+    { status: 408, data: null, error: { code: '' } },
+    { status: 502, data: null, error: { code: '' } },
+    { status: 504, data: null, error: { code: '' } },
+    { status: 204, data: null, error: null },
+  ])('preserva a confirmação manual quando HTTP $status chega sem ID', async (response) => {
+    results = [response, { status: 200, data: 't9', error: null }];
+    const key = crypto.randomUUID();
+    await expect(transferRepoSupabase.createTransferWithHistory('u1', dto, key))
+      .rejects.toBeInstanceOf(TransferOutcomeUnknownError);
+    expect(client.rpc).toHaveBeenCalledTimes(1);
+    expect(await transferRepoSupabase.createTransferWithHistory('u1', dto, key)).toBe('t9');
+    expect(client.rpc.mock.calls[1]).toEqual(client.rpc.mock.calls[0]);
   });
 
   it('falha de rede repete uma vez com a MESMA chave de idempotência', async () => {
