@@ -14,7 +14,7 @@ const ThemeContext = createContext<ThemeContextValue | undefined>(undefined);
 
 function readStoredTheme(): ThemePreference {
   const stored = localStorage.getItem('theme');
-  return stored === 'light' || stored === 'dark' || stored === 'system' ? stored : 'system';
+  return stored === 'light' || stored === 'dark' || stored === 'system' ? stored : 'light';
 }
 
 function resolveTheme(preference: ThemePreference): ResolvedTheme {

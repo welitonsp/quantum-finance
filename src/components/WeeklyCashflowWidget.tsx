@@ -45,8 +45,8 @@ function CashflowBars({ weeks }: { weeks: WeekBucket[] }) {
               width={singleW}
               height={incH}
               rx={3}
-              fill={w.isForecast ? '#1A9E6F66' : '#1A9E6F'}
-              stroke={w.isForecast ? '#1A9E6F' : 'none'}
+              fill={w.isForecast ? '#2F7A5566' : '#2F7A55'}
+              stroke={w.isForecast ? '#2F7A55' : 'none'}
               strokeWidth={w.isForecast ? 1 : 0}
               strokeDasharray={w.isForecast ? '3 2' : 'none'}
             />
@@ -57,8 +57,8 @@ function CashflowBars({ weeks }: { weeks: WeekBucket[] }) {
               width={singleW}
               height={expH}
               rx={3}
-              fill={w.isForecast ? '#E5484D66' : '#E5484D'}
-              stroke={w.isForecast ? '#E5484D' : 'none'}
+              fill={w.isForecast ? '#B5534A66' : '#B5534A'}
+              stroke={w.isForecast ? '#B5534A' : 'none'}
               strokeWidth={w.isForecast ? 1 : 0}
               strokeDasharray={w.isForecast ? '3 2' : 'none'}
             />

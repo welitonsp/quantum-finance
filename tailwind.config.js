@@ -9,7 +9,8 @@ export default {
     extend: {
       fontFamily: {
         sans: ['Inter', 'system-ui', 'sans-serif'],
-        mono: ['JetBrains Mono', 'ui-monospace', 'monospace'],
+        // Valores usam Inter com algarismos tabulares (ver .font-mono em index.css).
+        mono: ['Inter', 'system-ui', 'sans-serif'],
       },
       colors: {
         quantum: {
@@ -21,7 +22,7 @@ export default {
           fg:          'rgb(var(--q-fg-rgb) / <alpha-value>)',
           fgMuted:     'rgb(var(--q-fg-muted-rgb) / <alpha-value>)',
           // Acento e semânticos variam com o tema (ver --q-*-rgb em index.css):
-          // verde-esmeralda sóbrio no lugar do neon, legível no claro e no escuro.
+          // verde de marca escuro no claro e verde suave no escuro.
           accent:      'rgb(var(--q-accent-rgb) / <alpha-value>)',
           accentDim:   'rgb(var(--q-accent-dim-rgb) / <alpha-value>)',
           accentGlow:  'rgb(var(--q-accent-glow-rgb) / <alpha-value>)',

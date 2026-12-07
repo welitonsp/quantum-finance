@@ -3,55 +3,55 @@
 @tailwind utilities;
 
 /*
- * Direção visual (redesign Unslop, 2026-12): calmo, exato, de confiança.
- * Mundo: o caderno de contas e o extrato em papel. Superfícies em grafite
- * neutro, um único acento verde-esmeralda sóbrio, profundidade por degraus de
- * superfície e linhas finas (sem brilho, vidro ou gradiente de cor).
+ * Direção visual (2026-12, proposta escolhida pelo owner): banco sério e claro.
+ * Fundo papel (#F6F7F3), tinta verde-escura, um verde de marca (#096446),
+ * cartões brancos com linhas finas, valores em Inter com algarismos tabulares.
+ * O tema escuro é o equivalente esverdeado. Sem brilho, vidro ou neon.
  */
 
 @layer base {
 
-  /* ─── Tokens de Tema (Light) — rampa grafite ─── */
+  /* ─── Tokens de Tema (Light) — papel e verde ─── */
   :root {
     color-scheme: light;
-    --q-bg:           #FAFAFA;
-    --q-bg-rgb:      250 250 250;
-    --q-bg-sec:       #F4F4F5;
-    --q-bg-sec-rgb:  244 244 245;
+    --q-bg:           #F6F7F3;
+    --q-bg-rgb:      246 247 243;
+    --q-bg-sec:       #EAF0E8;
+    --q-bg-sec-rgb:  234 240 232;
     --q-card:         #FFFFFF;
     --q-card-rgb:    255 255 255;
-    --q-card-hover:   #F4F4F5;
-    --q-card-hover-rgb: 244 244 245;
-    --q-border:       #E6E6E8;
-    --q-border-rgb:  230 230 232;
-    --q-fg:           #171717;
-    --q-fg-rgb:      23 23 23;
-    --q-fg-muted:     #67676D;
-    --q-fg-muted-rgb: 103 103 109;
+    --q-card-hover:   #F0F5EF;
+    --q-card-hover-rgb: 240 245 239;
+    --q-border:       #DCE3DA;
+    --q-border-rgb:  220 227 218;
+    --q-fg:           #192B26;
+    --q-fg-rgb:      25 43 38;
+    --q-fg-muted:     #57685F;
+    --q-fg-muted-rgb: 87 104 95;
 
     /* Acento e semânticos (contraste ≥ 4.5:1 sobre o card) */
-    --q-accent:       #0F7F58;
-    --q-accent-rgb:  15 127 88;
+    --q-accent:       #096446;
+    --q-accent-rgb:  9 100 70;
     --q-on-accent:    #FFFFFF;
-    --q-badge-success-fg: #0F7F58;
-    --q-badge-danger-fg:  #B91C1C;
-    --q-badge-warning-fg: #92400E;
-    --q-focus:            #0F7F58;
-    --q-success:      #15803D;
-    --q-warning:      #B45309;
-    --q-warning-rgb: 180 83 9;
-    --q-danger:       #DC2626;
-    --q-danger-rgb:  220 38 38;
+    --q-badge-success-fg: #096446;
+    --q-badge-danger-fg:  #A3443B;
+    --q-badge-warning-fg: #715017;
+    --q-focus:            #BC781E;
+    --q-success:      #096446;
+    --q-warning:      #8F5A0F;
+    --q-warning-rgb: 143 90 15;
+    --q-danger:       #A3443B;
+    --q-danger-rgb:  163 68 59;
     /* Tons suaves já misturados sobre o card (aceitam /alpha no Tailwind) */
-    --q-accent-dim-rgb: 226 240 235;
-    --q-accent-glow-rgb: 207 229 222;
-    --q-warning-dim-rgb: 246 234 225;
-    --q-danger-dim-rgb: 251 229 229;
+    --q-accent-dim-rgb: 225 243 228;
+    --q-accent-glow-rgb: 212 231 214;
+    --q-warning-dim-rgb: 255 245 218;
+    --q-danger-dim-rgb: 246 230 228;
 
     /* Superfícies (nomes "glass" mantidos por compatibilidade; agora sólidas) */
     --q-glass-bg:          #FFFFFF;
     --q-glass-bg-elite:    #FFFFFF;
-    --q-glass-border:      #E6E6E8;
+    --q-glass-border:      #DCE3DA;
     --q-glass-shadow:      0 1px 2px rgba(0, 0, 0, 0.05);
     --q-glass-shadow-h:    0 1px 2px rgba(0, 0, 0, 0.06);
     --q-glass-elite-sh:    0 1px 2px rgba(0, 0, 0, 0.05);
@@ -59,82 +59,88 @@
 
     /* Inputs — light */
     --q-input-bg:     #FFFFFF;
-    --q-input-border: #DCDCDF;
+    --q-input-border: #BACBBB;
 
     /* Buttons secondary — light */
-    --q-btn-sec-bg:       #F4F4F5;
-    --q-btn-sec-fg:       #171717;
-    --q-btn-sec-border:   #E6E6E8;
-    --q-btn-sec-bg-h:     #EBEBED;
-    --q-btn-sec-fg-h:     #171717;
+    --q-btn-sec-bg:       #FFFFFF;
+    --q-btn-sec-fg:       #192B26;
+    --q-btn-sec-border:   #CED8CD;
+    --q-btn-sec-bg-h:     #F0F5EF;
+    --q-btn-sec-fg-h:     #192B26;
 
     /* Misc */
-    --q-scrollbar:    #D4D4D8;
-    --q-progress-bg:  #EBEBED;
+    --q-scrollbar:    #CFDBCE;
+    --q-progress-bg:  #E2E8DF;
   }
 
-  /* ─── Tokens de Tema (Dark) — rampa grafite ─── */
+  /* ─── Tokens de Tema (Dark) — verde-escuro ─── */
   .dark {
     color-scheme: dark;
-    --q-bg:           #141415;
-    --q-bg-rgb:      20 20 21;
-    --q-bg-sec:       #0F0F10;
-    --q-bg-sec-rgb:  15 15 16;
-    --q-card:         #19191B;
-    --q-card-rgb:    25 25 27;
-    --q-card-hover:   #232325;
-    --q-card-hover-rgb: 35 35 37;
-    --q-border:       #2A2A2D;
-    --q-border-rgb:  42 42 45;
-    --q-fg:           #EDEDED;
-    --q-fg-rgb:      237 237 237;
-    --q-fg-muted:     #8E8E94;
-    --q-fg-muted-rgb: 142 142 148;
+    --q-bg:           #0F1714;
+    --q-bg-rgb:      15 23 20;
+    --q-bg-sec:       #0B110F;
+    --q-bg-sec-rgb:  11 17 15;
+    --q-card:         #15201C;
+    --q-card-rgb:    21 32 28;
+    --q-card-hover:   #1C2A25;
+    --q-card-hover-rgb: 28 42 37;
+    --q-border:       #26352F;
+    --q-border-rgb:  38 53 47;
+    --q-fg:           #E6EEE9;
+    --q-fg-rgb:      230 238 233;
+    --q-fg-muted:     #93A39A;
+    --q-fg-muted-rgb: 147 163 154;
 
-    --q-accent:       #4CC38A;
-    --q-accent-rgb:  76 195 138;
-    --q-on-accent:    #0F0F10;
-    --q-badge-success-fg: #4CC38A;
-    --q-badge-danger-fg:  #FF7B80;
-    --q-badge-warning-fg: #E5A43A;
-    --q-focus:            #4CC38A;
-    --q-success:      #4CC38A;
-    --q-warning:      #E5A43A;
-    --q-warning-rgb: 229 164 58;
-    --q-danger:       #E5484D;
-    --q-danger-rgb:  229 72 77;
-    --q-accent-dim-rgb: 31 45 40;
-    --q-accent-glow-rgb: 35 59 49;
-    --q-warning-dim-rgb: 49 42 31;
-    --q-danger-dim-rgb: 49 31 33;
+    --q-accent:       #5FBF8F;
+    --q-accent-rgb:  95 191 143;
+    --q-on-accent:    #0B110F;
+    --q-badge-success-fg: #5FBF8F;
+    --q-badge-danger-fg:  #E8877E;
+    --q-badge-warning-fg: #E2B25A;
+    --q-focus:            #E2A94B;
+    --q-success:      #5FBF8F;
+    --q-warning:      #E2B25A;
+    --q-warning-rgb: 226 178 90;
+    --q-danger:       #E07A70;
+    --q-danger-rgb:  224 122 112;
+    --q-accent-dim-rgb: 25 46 37;
+    --q-accent-glow-rgb: 31 60 47;
+    --q-warning-dim-rgb: 46 40 26;
+    --q-danger-dim-rgb: 50 30 28;
 
-    --q-glass-bg:          #19191B;
-    --q-glass-bg-elite:    #19191B;
-    --q-glass-border:      #2A2A2D;
+    --q-glass-bg:          #15201C;
+    --q-glass-bg-elite:    #15201C;
+    --q-glass-border:      #26352F;
     --q-glass-shadow:      none;
     --q-glass-shadow-h:    none;
     --q-glass-elite-sh:    inset 0 1px 0 rgba(255, 255, 255, 0.04);
     --q-glass-elite-sh-h:  inset 0 1px 0 rgba(255, 255, 255, 0.06);
 
     /* Inputs — dark */
-    --q-input-bg:     #0F0F10;
-    --q-input-border: #2A2A2D;
+    --q-input-bg:     #0B110F;
+    --q-input-border: #33453D;
 
     /* Buttons secondary — dark */
-    --q-btn-sec-bg:       #232325;
-    --q-btn-sec-fg:       #EDEDED;
-    --q-btn-sec-border:   #2A2A2D;
-    --q-btn-sec-bg-h:     #2A2A2D;
-    --q-btn-sec-fg-h:     #EDEDED;
+    --q-btn-sec-bg:       #1C2A25;
+    --q-btn-sec-fg:       #E6EEE9;
+    --q-btn-sec-border:   #26352F;
+    --q-btn-sec-bg-h:     #26352F;
+    --q-btn-sec-fg-h:     #E6EEE9;
 
     /* Misc */
-    --q-scrollbar:    #2A2A2D;
-    --q-progress-bg:  #232325;
+    --q-scrollbar:    #26352F;
+    --q-progress-bg:  #1C2A25;
   }
 
   body {
     @apply bg-quantum-bg text-quantum-fg font-sans overflow-x-hidden antialiased;
     font-feature-settings: 'cv11', 'ss01';
+  }
+
+  /* Valores monetários: Inter com algarismos tabulares e alinhados. */
+  .font-mono {
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.01em;
   }
 
   /* ─── Scrollbar ─── */

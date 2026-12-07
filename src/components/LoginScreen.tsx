@@ -103,7 +103,7 @@ export default function LoginScreen({ onLogin, emailAuth, mfaPending = false, on
   };
 
   return (
-    <div className="dark min-h-screen bg-quantum-bg text-quantum-fg flex flex-col items-center justify-center relative overflow-hidden font-sans">
+    <div className="min-h-screen bg-quantum-bg text-quantum-fg flex flex-col items-center justify-center relative overflow-hidden font-sans">
       <Toaster position="bottom-right" toastOptions={{ style: { background: '#232325', color: '#ededed', borderRadius: '10px' } }} />
 
       <div className="hidden fixed inset-0 opacity-40 pointer-events-none z-0" aria-hidden="true">
@@ -132,7 +132,7 @@ export default function LoginScreen({ onLogin, emailAuth, mfaPending = false, on
               onKeyDown={(e) => { if (e.key === 'Enter') void handleMfaSubmit(); }}
               placeholder="000000"
               aria-label="Código do app autenticador"
-              className="w-full text-center text-2xl font-mono bg-slate-900/80 border border-slate-700 rounded-xl px-4 py-3 mb-4 focus:outline-none focus:border-quantum-accent/30"
+              className="w-full text-center text-2xl font-mono bg-quantum-bg border border-quantum-border placeholder:text-quantum-fgMuted rounded-xl px-4 py-3 mb-4 focus:outline-none focus:border-quantum-accent/30"
             />
 
             <button
@@ -161,7 +161,7 @@ export default function LoginScreen({ onLogin, emailAuth, mfaPending = false, on
             <button
               onClick={() => void handleLogin()}
               disabled={isLoading}
-              className="w-full flex items-center justify-center gap-3 bg-white text-slate-900 font-semibold px-6 py-4 rounded-xl hover:bg-slate-200 transition-colors shadow-lg disabled:opacity-70 disabled:cursor-not-allowed"
+              className="w-full flex items-center justify-center gap-3 bg-white text-slate-900 font-semibold px-6 py-4 rounded-xl border border-quantum-border hover:bg-slate-100 transition-colors disabled:opacity-70 disabled:cursor-not-allowed"
             >
               {isLoading ? (
                 <svg className="w-5 h-5 animate-spin" viewBox="0 0 24 24" fill="none">
@@ -181,7 +181,7 @@ export default function LoginScreen({ onLogin, emailAuth, mfaPending = false, on
 
             {emailAuth && (
               confirmationSent ? (
-                <p role="status" className="mt-6 text-sm text-emerald-300">
+                <p role="status" className="mt-6 text-sm text-[var(--q-badge-success-fg)]">
                   Conta criada. Abra o e-mail que enviamos, clique no link de confirmação e depois entre aqui com e-mail e senha.
                 </p>
               ) : (
@@ -197,7 +197,7 @@ export default function LoginScreen({ onLogin, emailAuth, mfaPending = false, on
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="seu@email.com"
                     aria-label="E-mail"
-                    className="w-full bg-slate-900/80 border border-slate-700 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-quantum-accent/30"
+                    className="w-full bg-quantum-bg border border-quantum-border placeholder:text-quantum-fgMuted rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-quantum-accent/30"
                   />
                   <input
                     type="password"
@@ -206,7 +206,7 @@ export default function LoginScreen({ onLogin, emailAuth, mfaPending = false, on
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder={signUpMode ? 'Crie uma senha (mín. 8 caracteres)' : 'Senha'}
                     aria-label="Senha"
-                    className="w-full bg-slate-900/80 border border-slate-700 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-quantum-accent/30"
+                    className="w-full bg-quantum-bg border border-quantum-border placeholder:text-quantum-fgMuted rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-quantum-accent/30"
                   />
                   <button
                     type="submit"

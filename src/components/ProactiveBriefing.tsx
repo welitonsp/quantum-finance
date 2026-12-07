@@ -302,9 +302,9 @@ export default function ProactiveBriefing({
                             <span
                               className="font-semibold"
                               style={{
-                                color: monteCarloData.riskLevel === 'safe'      ? '#1A9E6F'
-                                     : monteCarloData.riskLevel === 'attention' ? '#F59E0B'
-                                     : '#E5484D',
+                                color: monteCarloData.riskLevel === 'safe'      ? 'var(--q-success)'
+                                     : monteCarloData.riskLevel === 'attention' ? 'var(--q-warning)'
+                                     : 'var(--q-danger)',
                               }}
                             >
                               {monteCarloData.survivalRate}%

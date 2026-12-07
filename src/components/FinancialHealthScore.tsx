@@ -45,7 +45,7 @@ function ScoreSparkline({ history }: { history: ScoreHistoryEntry[] }) {
   const lastScore  = scores[scores.length - 1] ?? 0;
   const prevScore  = scores[scores.length - 2] ?? 0;
   const trend      = lastScore >= prevScore ? '↑' : '↓';
-  const trendColor = lastScore >= prevScore ? '#1A9E6F' : '#E5484D';
+  const trendColor = lastScore >= prevScore ? 'var(--q-success)' : 'var(--q-danger)';
 
   return (
     <div className="flex items-end gap-3">
@@ -54,14 +54,14 @@ function ScoreSparkline({ history }: { history: ScoreHistoryEntry[] }) {
         <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} className="overflow-visible">
           <defs>
             <linearGradient id="scoreGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#1A9E6F" stopOpacity="0.3" />
-              <stop offset="100%" stopColor="#1A9E6F" stopOpacity="0" />
+              <stop offset="0%" stopColor="#2F7A55" stopOpacity="0.3" />
+              <stop offset="100%" stopColor="#2F7A55" stopOpacity="0" />
             </linearGradient>
           </defs>
           <path d={area} fill="url(#scoreGrad)" />
-          <path d={path} fill="none" stroke="#1A9E6F" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+          <path d={path} fill="none" stroke="#2F7A55" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
           {points.map(([x, y], i) => (
-            <circle key={i} cx={x} cy={y} r="2.5" fill={i === points.length - 1 ? '#1A9E6F' : '#1A9E6F88'} />
+            <circle key={i} cx={x} cy={y} r="2.5" fill={i === points.length - 1 ? '#2F7A55' : '#2F7A5588'} />
           ))}
           {/* Month labels */}
           {history.map((h, i) => {
@@ -100,7 +100,7 @@ function drawShareCard(score: number, status: string, pillars: Pillar[], month: 
   ctx.fillRect(0, 0, W, H);
 
   // Border glow
-  ctx.strokeStyle = score >= 85 ? '#1A9E6F33' : score >= 60 ? '#3B82F633' : '#F59E0B33';
+  ctx.strokeStyle = score >= 85 ? '#5FBF8F33' : score >= 60 ? '#3B82F633' : '#F59E0B33';
   ctx.lineWidth = 2;
   ctx.roundRect(1, 1, W - 2, H - 2, 24);
   ctx.stroke();
@@ -113,7 +113,7 @@ function drawShareCard(score: number, status: string, pillars: Pillar[], month: 
   ctx.lineWidth = 12;
   ctx.stroke();
 
-  const scoreColor = score >= 85 ? '#1A9E6F' : score >= 60 ? '#3B82F6' : score >= 35 ? '#F59E0B' : '#E5484D';
+  const scoreColor = score >= 85 ? '#5FBF8F' : score >= 60 ? '#3B82F6' : score >= 35 ? '#F59E0B' : '#E8877E';
   const angle = (score / 100) * Math.PI * 2 - Math.PI / 2;
   ctx.beginPath();
   ctx.arc(cx, cy, r, -Math.PI / 2, angle);
@@ -152,7 +152,7 @@ function drawShareCard(score: number, status: string, pillars: Pillar[], month: 
   pillars.forEach((p, i) => {
     const x = colX[i % 2 as 0 | 1];
     const y = rowY[Math.floor(i / 2) as 0 | 1];
-    const pc = p.score >= 22 ? '#1A9E6F' : p.score >= 15 ? '#3B82F6' : p.score >= 8 ? '#F59E0B' : '#E5484D';
+    const pc = p.score >= 22 ? '#5FBF8F' : p.score >= 15 ? '#3B82F6' : p.score >= 8 ? '#F59E0B' : '#E8877E';
 
     ctx.fillStyle = '#1A2540';
     ctx.beginPath();
