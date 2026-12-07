@@ -305,7 +305,7 @@ export default function DataPrivacyPanel({ uid }: Props) {
         <button
           onClick={() => void handleExport()}
           disabled={isExporting}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-60 disabled:cursor-not-allowed text-white text-sm font-medium transition-colors"
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-quantum-accent hover:bg-quantum-accent disabled:opacity-60 disabled:cursor-not-allowed text-[var(--q-on-accent)] text-sm font-medium transition-colors"
         >
           {isExporting
             ? <Loader2 className="w-4 h-4 animate-spin" />
@@ -340,7 +340,7 @@ export default function DataPrivacyPanel({ uid }: Props) {
         {showDeleteConfirm && (
           <div className="space-y-3 pt-1">
             <p className="text-sm text-red-300">
-              Para confirmar, digite <span className="font-mono font-bold">EXCLUIR</span> no campo abaixo:
+              Para confirmar, digite <span className="font-mono font-semibold">EXCLUIR</span> no campo abaixo:
             </p>
             <input
               type="text"

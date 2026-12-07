@@ -149,7 +149,7 @@ export default function CentroComandoWidget({ budgetAlerts, recurringTasks, card
       <div className="flex items-center gap-3 px-5 py-4 bg-quantum-accent/5 border border-quantum-accent/20 rounded-2xl">
         <CheckCircle2 className="w-5 h-5 text-quantum-accent shrink-0" />
         <div>
-          <p className="text-sm font-bold text-quantum-fg">Alertas — Tudo sob controle</p>
+          <p className="text-sm font-semibold text-quantum-fg">Alertas — Tudo sob controle</p>
           <p className="text-xs text-quantum-fgMuted">Sem alertas críticos, faturas próximas ou despesas vencendo.</p>
         </div>
       </div>
@@ -182,15 +182,15 @@ export default function CentroComandoWidget({ budgetAlerts, recurringTasks, card
             <Zap className="w-4 h-4" />
           </div>
           <div>
-            <h2 className="text-sm font-black text-quantum-fg">Alertas</h2>
-            <p className="text-[10px] text-quantum-fgMuted">
+            <h2 className="text-sm font-semibold text-quantum-fg">Alertas</h2>
+            <p className="text-[11px] text-quantum-fgMuted">
               {criticas > 0
                 ? `${criticas} ação${criticas > 1 ? 'ões' : ''} crítica${criticas > 1 ? 's' : ''} — atenção imediata`
                 : `${actionItems.length} item${actionItems.length > 1 ? 's' : ''} para sua atenção`}
             </p>
           </div>
         </div>
-        <span className="text-[10px] text-quantum-fgMuted font-mono">{actionItems.length} item{actionItems.length > 1 ? 's' : ''}</span>
+        <span className="text-[11px] text-quantum-fgMuted font-mono">{actionItems.length} item{actionItems.length > 1 ? 's' : ''}</span>
       </div>
 
       {/* Lista de ações */}
@@ -208,7 +208,7 @@ export default function CentroComandoWidget({ budgetAlerts, recurringTasks, card
             <button
               key={item.id}
               onClick={() => item.navTarget && setCurrentPage(item.navTarget)}
-              className={`text-left flex flex-col p-4 rounded-xl border ${cfg.border} ${cfg.bg} hover:brightness-110 transition-all group`}
+              className={`text-left flex flex-col p-4 rounded-xl border ${cfg.border} ${cfg.bg} hover:brightness-110 transition-colors group`}
               aria-label={item.titulo}
             >
               <div className="flex items-start gap-3 w-full">
@@ -216,12 +216,12 @@ export default function CentroComandoWidget({ budgetAlerts, recurringTasks, card
                   <Icon className="w-4 h-4" />
                 </div>
                 <div className="min-w-0">
-                  <p className="text-sm font-bold text-quantum-fg truncate group-hover:text-white transition-colors">
+                  <p className="text-sm font-semibold text-quantum-fg truncate group-hover:text-white transition-colors">
                     {item.titulo}
                   </p>
                   <p className="text-xs text-quantum-fgMuted mt-0.5 truncate">{item.descricao}</p>
                 </div>
-                <span className={`ml-auto shrink-0 text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${cfg.badge}`}>
+                <span className={`ml-auto shrink-0 text-[11px] font-semibold px-2 py-0.5 rounded-full border ${cfg.badge}`}>
                   {item.urgencia === 'critica' ? 'Urgente' : item.urgencia === 'alta' ? 'Hoje' : 'Esta semana'}
                 </span>
               </div>
@@ -235,7 +235,7 @@ export default function CentroComandoWidget({ budgetAlerts, recurringTasks, card
                     />
                   </div>
                   <div className="mt-2 flex items-baseline justify-between gap-3 text-[11px] w-full">
-                    <span className="font-mono font-bold text-quantum-fg">
+                    <span className="font-mono font-semibold text-quantum-fg">
                       {formatCurrency(item.spentCents, { cents: true })}
                     </span>
                     <span className="text-quantum-fgMuted">

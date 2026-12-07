@@ -137,9 +137,9 @@ export default function Sidebar({
   };
 
   const sidebarClasses = `fixed inset-y-0 left-0 z-[60] flex max-w-[calc(100vw-2rem)] shrink-0
-    flex-col border-r border-quantum-border bg-quantum-card shadow-xl backdrop-blur-xl
-    transition-transform duration-200 ease-out motion-reduce:transition-none
-    lg:visible lg:static lg:translate-x-0 lg:shadow-none
+    flex-col border-r border-quantum-border bg-quantum-bgSecondary shadow-xl
+    transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none
+    lg:visible lg:static lg:h-full lg:translate-x-0 lg:shadow-none
     ${isMobileMenuOpen ? 'visible translate-x-0' : 'invisible -translate-x-full'}
     ${compact ? 'w-20' : 'w-64'}`;
 
@@ -147,7 +147,7 @@ export default function Sidebar({
     <>
       {isMobileMenuOpen && (
         <div
-          className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 lg:hidden"
+          className="fixed inset-0 bg-black/50 z-50 lg:hidden"
           onClick={() => setIsMobileMenuOpen(false)}
           aria-hidden="true"
         />
@@ -163,21 +163,18 @@ export default function Sidebar({
       >
         {/* Logo */}
         <div className={`px-4 py-4 flex shrink-0 items-center ${compact ? 'justify-center' : 'justify-between'}`}>
-          {!compact && (
-            <div className="flex items-center gap-2">
-              <div className="h-9 w-9 shrink-0 rounded-xl bg-quantum-accent/10 border border-quantum-accent/25 flex items-center justify-center">
-                <BrainCircuit className="w-5 h-5 text-quantum-fg" />
-              </div>
-              <span className="text-lg font-semibold text-quantum-fg tracking-tight">
-                Quantum
-              </span>
-            </div>
-          )}
-          {compact && (
-            <div className="h-9 w-9 rounded-xl bg-quantum-accent/10 border border-quantum-accent/25 flex items-center justify-center">
-              <BrainCircuit className="w-5 h-5 text-quantum-fg" />
-            </div>
-          )}
+          {/* Marca plana: glifo em cor sólida + nome na fonte da interface */}
+          <div className="flex items-center gap-2.5">
+            <span
+              aria-hidden="true"
+              className="h-6 w-6 shrink-0 rounded-md bg-quantum-accent text-[var(--q-on-accent)] flex items-center justify-center text-[13px] font-semibold leading-none"
+            >
+              Q
+            </span>
+            {!compact && (
+              <span className="text-base font-semibold text-quantum-fg">Quantum</span>
+            )}
+          </div>
           <button
             ref={closeButtonRef}
             type="button"
@@ -195,11 +192,11 @@ export default function Sidebar({
             <button
               type="button"
               onClick={() => { setIsMobileMenuOpen(false); onOpenCommandPalette(); }}
-              className={`flex min-h-11 w-full items-center gap-2 rounded-xl border border-quantum-border bg-quantum-bgSecondary/50 px-3 text-sm text-quantum-fgMuted hover:text-quantum-fg ${navControl}`}
+              className={`flex min-h-11 w-full items-center gap-2 rounded-lg border border-quantum-border bg-quantum-card px-3 text-sm text-quantum-fgMuted hover:text-quantum-fg transition-colors ${navControl}`}
             >
-              <Search className="w-3.5 h-3.5 flex-shrink-0" />
-              <span className="flex-1 text-left">Buscar…</span>
-              <kbd className="text-[10px] font-mono opacity-60">⌘K</kbd>
+              <Search strokeWidth={1.5} className="w-4 h-4 flex-shrink-0" />
+              <span className="flex-1 text-left">Buscar</span>
+              <kbd className="text-[11px] font-mono px-1 rounded border border-quantum-border">⌘K</kbd>
             </button>
           </div>
         )}
@@ -214,7 +211,7 @@ export default function Sidebar({
                   aria-expanded={openGroups.has(group.title)}
                   aria-controls={`nav-group-${group.title}`}
                   onClick={() => toggleGroup(group.title)}
-                  className={`mb-1 flex min-h-11 w-full items-center justify-between rounded-lg px-2 text-xs font-semibold text-quantum-fgMuted hover:text-quantum-fg ${navControl}`}
+                  className={`mb-1 flex min-h-11 w-full items-center justify-between rounded-lg px-2 text-xs font-medium text-quantum-fgMuted hover:text-quantum-fg ${navControl}`}
                 >
                   <span>{group.title}</span>
                   <ChevronRight
@@ -225,7 +222,7 @@ export default function Sidebar({
               <div
                 id={!compact ? `nav-group-${group.title}` : undefined}
                 hidden={!compact && !openGroups.has(group.title)}
-                className="space-y-1"
+                className="space-y-0.5"
               >
                 {group.items.map((item) => {
                   const Icon = item.icon;
@@ -239,17 +236,18 @@ export default function Sidebar({
                       aria-current={isActive ? 'page' : undefined}
                       className={`w-full flex items-center ${
                         compact ? 'justify-center px-0' : 'px-4'
-                      } min-h-11 rounded-xl transition-colors motion-reduce:transition-none ${navControl} ${
+                      } min-h-11 rounded-lg transition-colors motion-reduce:transition-none ${navControl} ${
                         isActive
-                          ? 'border border-quantum-accent/25 bg-quantum-accent/10 text-quantum-fg'
-                          : 'text-quantum-fgMuted hover:bg-quantum-bgSecondary hover:text-quantum-fg border border-transparent'
+                          ? 'border border-quantum-border bg-quantum-card text-quantum-fg shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]'
+                          : 'text-quantum-fgMuted hover:bg-quantum-card/60 hover:text-quantum-fg border border-transparent'
                       }`}
                     >
                       <Icon
-                        className={`w-4 h-4 flex-shrink-0 ${compact ? '' : 'mr-3'} ${isActive ? 'text-quantum-fg' : 'text-quantum-fgMuted'}`}
+                        strokeWidth={1.5}
+                        className={`w-[18px] h-[18px] flex-shrink-0 ${compact ? '' : 'mr-2.5'} ${isActive ? 'text-quantum-accent' : 'text-quantum-fgMuted'}`}
                       />
                       {!compact && (
-                        <span className="font-semibold text-sm truncate">{item.label}</span>
+                        <span className="font-medium text-sm truncate">{item.label}</span>
                       )}
                     </button>
                   );
@@ -267,10 +265,10 @@ export default function Sidebar({
             aria-label="Configurações"
             className={`w-full flex items-center ${
               compact ? 'justify-center px-0' : 'px-4'
-            } min-h-11 ${navControl} text-quantum-fgMuted hover:bg-quantum-bgSecondary hover:text-quantum-fg rounded-xl transition-colors border border-transparent`}
+            } min-h-11 ${navControl} text-quantum-fgMuted hover:bg-quantum-card/60 hover:text-quantum-fg rounded-lg transition-colors border border-transparent`}
           >
-            <Settings className={`w-4 h-4 flex-shrink-0 ${compact ? '' : 'mr-3'}`} />
-            {!compact && <span className="font-semibold text-sm">Configurações</span>}
+            <Settings strokeWidth={1.5} className={`w-[18px] h-[18px] flex-shrink-0 ${compact ? '' : 'mr-2.5'}`} />
+            {!compact && <span className="font-medium text-sm">Configurações</span>}
           </button>
 
           <button
@@ -279,10 +277,10 @@ export default function Sidebar({
             aria-label="Sair do sistema"
             className={`w-full flex items-center ${
               compact ? 'justify-center px-0' : 'px-4'
-            } min-h-11 ${navControl} text-[var(--q-badge-danger-fg)] hover:bg-red-500/10 rounded-xl transition-colors border border-transparent`}
+            } min-h-11 ${navControl} text-quantum-fgMuted hover:bg-quantum-red/10 hover:text-[var(--q-badge-danger-fg)] rounded-lg transition-colors border border-transparent`}
           >
-            <LogOut className={`w-4 h-4 flex-shrink-0 ${compact ? '' : 'mr-3'}`} />
-            {!compact && <span className="font-semibold text-sm">Sair</span>}
+            <LogOut strokeWidth={1.5} className={`w-[18px] h-[18px] flex-shrink-0 ${compact ? '' : 'mr-2.5'}`} />
+            {!compact && <span className="font-medium text-sm">Sair</span>}
           </button>
         </div>
       </div>

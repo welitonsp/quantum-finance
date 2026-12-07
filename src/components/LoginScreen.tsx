@@ -103,22 +103,22 @@ export default function LoginScreen({ onLogin, emailAuth, mfaPending = false, on
   };
 
   return (
-    <div className="dark min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 text-quantum-fg flex flex-col items-center justify-center relative overflow-hidden font-sans">
-      <Toaster position="bottom-right" toastOptions={{ style: { background: '#1e293b', color: '#fff', borderRadius: '12px' } }} />
+    <div className="dark min-h-screen bg-quantum-bg text-quantum-fg flex flex-col items-center justify-center relative overflow-hidden font-sans">
+      <Toaster position="bottom-right" toastOptions={{ style: { background: '#232325', color: '#ededed', borderRadius: '10px' } }} />
 
-      <div className="fixed inset-0 opacity-40 pointer-events-none z-0">
-        <div className="absolute top-0 left-1/4 w-96 h-96 bg-indigo-500/20 rounded-full blur-3xl animate-float" />
-        <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-cyan-500/20 rounded-full blur-3xl animate-float" style={{ animationDelay: '1s' }} />
-        <div className="absolute top-1/2 right-0 w-96 h-96 bg-purple-500/20 rounded-full blur-3xl animate-float" style={{ animationDelay: '2s' }} />
+      <div className="hidden fixed inset-0 opacity-40 pointer-events-none z-0" aria-hidden="true">
+        <div className="hidden absolute top-0 left-1/4 w-96 h-96 bg-quantum-bgSecondary rounded-full blur-3xl" />
+        <div className="hidden absolute bottom-1/4 right-1/4 w-96 h-96 bg-quantum-accent/20 rounded-full blur-3xl" style={{ animationDelay: '1s' }} />
+        <div className="hidden absolute top-1/2 right-0 w-96 h-96 bg-quantum-bgSecondary rounded-full blur-3xl" style={{ animationDelay: '2s' }} />
       </div>
 
-      <div className="glass-card-dark p-10 max-w-md w-full mx-4 text-center relative z-10 border-t-4 border-t-cyan-500 shadow-2xl shadow-cyan-500/20">
+      <div className="glass-card-dark p-10 max-w-md w-full mx-4 text-center relative z-10 rounded-2xl border border-quantum-border bg-quantum-card">
         {mfaPending ? (
           <>
-            <div className="w-20 h-20 mx-auto rounded-2xl bg-gradient-to-br from-indigo-500 to-cyan-500 flex items-center justify-center shadow-lg shadow-indigo-500/20 mb-6">
-              <ShieldCheck className="w-10 h-10 text-quantum-fg" />
+            <div className="w-12 h-12 mx-auto rounded-xl bg-quantum-bgSecondary border border-quantum-border flex items-center justify-center mb-6">
+              <ShieldCheck strokeWidth={1.5} className="w-6 h-6 text-quantum-accent" />
             </div>
-            <h1 className="text-2xl font-black gradient-text tracking-wide uppercase mb-2">Verificação em duas etapas</h1>
+            <h1 className="text-2xl font-semibold gradient-text mb-2">Verificação em duas etapas</h1>
             <p className="text-sm text-quantum-fgMuted mb-6">Digite o código de 6 dígitos do seu app autenticador para concluir o acesso.</p>
 
             <input
@@ -132,13 +132,13 @@ export default function LoginScreen({ onLogin, emailAuth, mfaPending = false, on
               onKeyDown={(e) => { if (e.key === 'Enter') void handleMfaSubmit(); }}
               placeholder="000000"
               aria-label="Código do app autenticador"
-              className="w-full text-center text-2xl tracking-[0.5em] font-mono bg-slate-900/80 border border-slate-700 rounded-xl px-4 py-3 mb-4 focus:outline-none focus:border-cyan-500"
+              className="w-full text-center text-2xl font-mono bg-slate-900/80 border border-slate-700 rounded-xl px-4 py-3 mb-4 focus:outline-none focus:border-quantum-accent/30"
             />
 
             <button
               onClick={() => void handleMfaSubmit()}
               disabled={isLoading}
-              className="w-full bg-gradient-to-r from-indigo-500 to-cyan-500 text-white font-bold px-6 py-4 rounded-xl hover:opacity-90 transition-opacity shadow-lg disabled:opacity-70 disabled:cursor-not-allowed mb-3"
+              className="w-full btn-quantum-primary px-6 py-3 disabled:opacity-70 disabled:cursor-not-allowed mb-3"
             >
               {isLoading ? 'Verificando...' : 'Verificar código'}
             </button>
@@ -152,16 +152,16 @@ export default function LoginScreen({ onLogin, emailAuth, mfaPending = false, on
           </>
         ) : (
           <>
-            <div className="w-20 h-20 mx-auto rounded-2xl bg-gradient-to-br from-indigo-500 to-cyan-500 flex items-center justify-center shadow-lg shadow-indigo-500/20 mb-6 animate-float">
-              <Wallet className="w-10 h-10 text-quantum-fg" />
+            <div className="w-12 h-12 mx-auto rounded-xl bg-quantum-accent flex items-center justify-center mb-6">
+              <Wallet strokeWidth={1.5} className="w-6 h-6 text-[var(--q-on-accent)]" />
             </div>
-            <h1 className="text-3xl font-black gradient-text tracking-wide uppercase mb-2">Quantum Finance</h1>
-            <p className="text-sm text-quantum-fgMuted mb-8">Inteligência Artificial para suas finanças. Entre para acessar seu cofre seguro.</p>
+            <h1 className="text-2xl font-medium text-quantum-fg mb-2">Quantum Finance</h1>
+            <p className="text-sm text-quantum-fgMuted mb-8">Suas contas, gastos e metas em um só lugar</p>
 
             <button
               onClick={() => void handleLogin()}
               disabled={isLoading}
-              className="w-full flex items-center justify-center gap-3 bg-white text-slate-900 font-bold px-6 py-4 rounded-xl hover:bg-slate-200 transition-colors shadow-lg disabled:opacity-70 disabled:cursor-not-allowed"
+              className="w-full flex items-center justify-center gap-3 bg-white text-slate-900 font-semibold px-6 py-4 rounded-xl hover:bg-slate-200 transition-colors shadow-lg disabled:opacity-70 disabled:cursor-not-allowed"
             >
               {isLoading ? (
                 <svg className="w-5 h-5 animate-spin" viewBox="0 0 24 24" fill="none">
@@ -189,7 +189,7 @@ export default function LoginScreen({ onLogin, emailAuth, mfaPending = false, on
                   className="mt-6 space-y-3 text-left"
                   onSubmit={(e) => { e.preventDefault(); void handleEmailSubmit(); }}
                 >
-                  <p className="text-center text-xs uppercase tracking-wider text-quantum-fgMuted">ou com e-mail</p>
+                  <p className="text-center text-xs text-quantum-fgMuted">ou com e-mail</p>
                   <input
                     type="email"
                     autoComplete="email"
@@ -197,7 +197,7 @@ export default function LoginScreen({ onLogin, emailAuth, mfaPending = false, on
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="seu@email.com"
                     aria-label="E-mail"
-                    className="w-full bg-slate-900/80 border border-slate-700 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-cyan-500"
+                    className="w-full bg-slate-900/80 border border-slate-700 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-quantum-accent/30"
                   />
                   <input
                     type="password"
@@ -206,12 +206,12 @@ export default function LoginScreen({ onLogin, emailAuth, mfaPending = false, on
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder={signUpMode ? 'Crie uma senha (mín. 8 caracteres)' : 'Senha'}
                     aria-label="Senha"
-                    className="w-full bg-slate-900/80 border border-slate-700 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-cyan-500"
+                    className="w-full bg-slate-900/80 border border-slate-700 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-quantum-accent/30"
                   />
                   <button
                     type="submit"
                     disabled={isLoading}
-                    className="w-full bg-gradient-to-r from-indigo-500 to-cyan-500 text-white font-bold px-6 py-3 rounded-xl hover:opacity-90 transition-opacity disabled:opacity-70 disabled:cursor-not-allowed"
+                    className="w-full btn-quantum-primary px-6 py-3 disabled:opacity-70 disabled:cursor-not-allowed"
                   >
                     {signUpMode ? 'Criar conta' : 'Entrar com e-mail'}
                   </button>

@@ -37,21 +37,21 @@ const SEVERITY_CONFIG: Record<Severity, SeverityConfig> = {
     icon:       AlertTriangle,
     iconClass:  'text-red-400',
     badgeClass: 'bg-red-500/10 border-red-500/30 text-red-400',
-    barClass:   'from-red-600 to-red-400',
+    barClass:   'bg-red-600',
     label:      'Alerta Crítico',
   },
   warning: {
     icon:       AlertCircle,
     iconClass:  'text-amber-400',
     badgeClass: 'bg-amber-500/10 border-amber-500/30 text-amber-400',
-    barClass:   'from-amber-500 to-yellow-400',
+    barClass:   'bg-amber-500',
     label:      'Atenção Necessária',
   },
   ok: {
     icon:       ShieldCheck,
     iconClass:  'text-emerald-400',
     badgeClass: 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400',
-    barClass:   'from-emerald-500 to-teal-400',
+    barClass:   'bg-emerald-500',
     label:      'Finanças Estáveis',
   },
 };
@@ -200,7 +200,7 @@ export default function ProactiveBriefing({
       style={{ backdropFilter: 'blur(12px)' }}
     >
       {/* Accent bar */}
-      <div className={`h-[2px] w-full bg-gradient-to-r ${aiLoading ? 'from-quantum-accent/60 to-cyan-400/60 animate-pulse' : cfg.barClass} opacity-70`} />
+      <div className={`h-[2px] w-full ${aiLoading ? 'bg-quantum-accent/60' : cfg.barClass} opacity-70`} />
 
       {/* Header row */}
       <div
@@ -219,16 +219,16 @@ export default function ProactiveBriefing({
 
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-sm font-black text-quantum-fg">Briefing IA</span>
+            <span className="text-sm font-semibold text-quantum-fg">Briefing IA</span>
             {!aiLoading && briefing && (
-              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${cfg.badgeClass}`}>
+              <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${cfg.badgeClass}`}>
                 <SevIcon className="inline w-3 h-3 mr-1 -mt-0.5" />
                 {cfg.label}
               </span>
             )}
           </div>
           {aiLoading && (
-            <p className="text-[10px] text-quantum-accent animate-pulse mt-0.5">
+            <p className="text-[11px] text-quantum-accent animate-pulse mt-0.5">
               Quantum AI a analisar padrões…
             </p>
           )}
@@ -239,7 +239,7 @@ export default function ProactiveBriefing({
             <button
               onClick={e => { e.stopPropagation(); void fetchBriefing(true); }}
               title="Regenerar briefing"
-              className="p-1.5 rounded-lg text-quantum-fgMuted hover:text-quantum-accent hover:bg-quantum-accentDim transition-all"
+              className="p-1.5 rounded-lg text-quantum-fgMuted hover:text-quantum-accent hover:bg-quantum-accentDim transition-colors"
             >
               <RefreshCw className="w-3.5 h-3.5" />
             </button>
@@ -247,7 +247,7 @@ export default function ProactiveBriefing({
           <button
             onClick={e => { e.stopPropagation(); setDismissed(true); }}
             title="Dispensar"
-            className="p-1.5 rounded-lg text-quantum-fgMuted hover:text-quantum-fg hover:bg-quantum-bgSecondary transition-all"
+            className="p-1.5 rounded-lg text-quantum-fgMuted hover:text-quantum-fg hover:bg-quantum-bgSecondary transition-colors"
           >
             <X className="w-3.5 h-3.5" />
           </button>
@@ -290,7 +290,7 @@ export default function ProactiveBriefing({
                       </p>
                     ) : monteCarloData.insight ? (
                       <div className="rounded-xl border border-quantum-border/60 bg-quantum-bg/40 p-3 space-y-2">
-                        <p className="text-[10px] uppercase font-bold text-quantum-fgMuted tracking-wider">
+                        <p className="text-[11px] font-semibold text-quantum-fgMuted">
                           Previsão Monte Carlo · 30 dias
                         </p>
                         <p className="text-sm text-quantum-fg leading-relaxed">
@@ -300,11 +300,11 @@ export default function ProactiveBriefing({
                           <span>
                             Sobrevivência:{' '}
                             <span
-                              className="font-bold"
+                              className="font-semibold"
                               style={{
-                                color: monteCarloData.riskLevel === 'safe'      ? '#00E68A'
+                                color: monteCarloData.riskLevel === 'safe'      ? '#1A9E6F'
                                      : monteCarloData.riskLevel === 'attention' ? '#F59E0B'
-                                     : '#FF4757',
+                                     : '#E5484D',
                               }}
                             >
                               {monteCarloData.survivalRate}%
@@ -312,7 +312,7 @@ export default function ProactiveBriefing({
                           </span>
                           <span>
                             Risco de negativo:{' '}
-                            <span className="font-bold text-red-400">
+                            <span className="font-semibold text-red-400">
                               {monteCarloData.ruinProbability}%
                             </span>
                           </span>

@@ -53,11 +53,11 @@ export const IntelStrip = memo(({ savingsRate, debtRatio, goalProgress, savingsG
   return (
     <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
       {items.map((item, idx) => (
-        <div key={idx} className={`border-l-3 rounded-xl p-4 flex flex-col gap-2 transition-all hover:scale-[1.02] ${colorClasses[item.c]}`}
+        <div key={idx} className={`border-l-3 rounded-xl p-4 flex flex-col gap-2 transition-colors hover:scale-[1.02] ${colorClasses[item.c]}`}
              style={{ borderLeftWidth: '3px', borderLeftColor: 'currentColor' }}>
           <div className="flex items-center gap-2">
             <item.Icon className="w-4 h-4" />
-            <span className="text-xs font-bold uppercase tracking-wide">{item.title}</span>
+            <span className="text-xs font-semibold">{item.title}</span>
           </div>
           <p className="text-sm text-quantum-fg leading-relaxed">{item.body}</p>
         </div>

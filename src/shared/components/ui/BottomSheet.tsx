@@ -52,7 +52,7 @@ export function BottomSheet({ open, onClose, title, children, className = '' }: 
             className={`relative w-full sm:max-w-lg bg-quantum-card border-t sm:border border-quantum-border rounded-t-3xl sm:rounded-3xl p-5 max-h-[85vh] overflow-y-auto focus:outline-none ${className}`}
           >
             <div className="flex items-center justify-between gap-3 mb-3">
-              {title ? <h2 className="text-base font-bold text-quantum-fg">{title}</h2> : <span />}
+              {title ? <h2 className="text-base font-semibold text-quantum-fg">{title}</h2> : <span />}
               <button
                 type="button"
                 onClick={onClose}

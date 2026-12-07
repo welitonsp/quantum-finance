@@ -73,8 +73,8 @@ export default function QuantumInsights({ metrics, loading }: Props) {
   if (insights.length === 0) {
     insights.push({
       icon:  Info,
-      color: 'text-cyan-400',
-      bg:    'bg-cyan-500/10',
+      color: 'text-quantum-accent',
+      bg:    'bg-quantum-accent/10',
       title: 'Alimentando o Motor Quântico',
       desc:  'Continue registrando suas contas, transações e despesas fixas para a Inteligência Artificial gerar diagnósticos precisos.',
     });
@@ -83,14 +83,14 @@ export default function QuantumInsights({ metrics, loading }: Props) {
   return (
     <div className="relative mt-6 animate-in fade-in slide-in-from-bottom-4 duration-700">
       <div className="bg-quantum-card border border-quantum-border rounded-3xl p-6 relative overflow-hidden shadow-lg">
-        <div className="absolute top-0 right-0 w-64 h-64 bg-quantum-purple/10 rounded-full blur-3xl pointer-events-none" />
+        <div className="hidden absolute top-0 right-0 w-64 h-64 bg-quantum-purple/10 rounded-full blur-3xl pointer-events-none" />
 
         <div className="flex items-center gap-4 mb-6 relative z-10">
-          <div className="w-12 h-12 rounded-2xl bg-quantum-purple/20 flex items-center justify-center border border-quantum-purple/30 shadow-[0_0_15px_rgba(168,85,247,0.2)]">
+          <div className="w-12 h-12 rounded-2xl bg-quantum-purple/20 flex items-center justify-center border border-quantum-purple/30">
             <BrainCircuit className="w-6 h-6 text-quantum-purple" />
           </div>
           <div>
-            <h3 className="text-xl font-black text-quantum-fg tracking-tight">Diagnóstico Quântico</h3>
+            <h3 className="text-xl font-semibold text-quantum-fg tracking-tight">Diagnóstico Quântico</h3>
             <p className="text-xs text-quantum-fgMuted mt-1">Análise em tempo real do seu perfil financeiro.</p>
           </div>
         </div>
@@ -102,7 +102,7 @@ export default function QuantumInsights({ metrics, loading }: Props) {
                 <item.icon className="w-5 h-5" />
               </div>
               <div>
-                <h4 className="text-sm font-bold text-quantum-fg mb-1.5">{item.title}</h4>
+                <h4 className="text-sm font-semibold text-quantum-fg mb-1.5">{item.title}</h4>
                 <p className="text-xs text-quantum-fgMuted leading-relaxed">{item.desc}</p>
               </div>
             </div>

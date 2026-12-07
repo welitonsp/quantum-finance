@@ -39,21 +39,21 @@ const STATUS_CFG: Record<CoverageStatus, {
   danger: {
     icon:       ShieldX,
     iconColor:  'text-red-400',
-    barColor:   'from-red-600 to-red-400',
+    barColor:   'bg-red-600',
     badgeClass: 'bg-red-500/10 border-red-500/30 text-red-400',
     label:      'Crítico',
   },
   warning: {
     icon:       ShieldAlert,
     iconColor:  'text-amber-400',
-    barColor:   'from-amber-500 to-yellow-400',
+    barColor:   'bg-amber-500',
     badgeClass: 'bg-amber-500/10 border-amber-500/30 text-amber-400',
     label:      'Insuficiente',
   },
   ok: {
     icon:       ShieldCheck,
     iconColor:  'text-emerald-400',
-    barColor:   'from-emerald-500 to-teal-400',
+    barColor:   'bg-emerald-500',
     badgeClass: 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400',
     label:      'Adequada',
   },
@@ -141,10 +141,10 @@ export default function EmergencyFundCalculator({
           <Icon className={`w-4.5 h-4.5 ${cfg.iconColor}`} />
         </div>
         <div className="flex-1 min-w-0">
-          <p className="text-sm font-black text-quantum-fg">Reserva de Emergência</p>
-          <p className="text-[10px] text-quantum-fgMuted">Proteção para imprevistos</p>
+          <p className="text-sm font-semibold text-quantum-fg">Reserva de Emergência</p>
+          <p className="text-[11px] text-quantum-fgMuted">Proteção para imprevistos</p>
         </div>
-        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${cfg.badgeClass}`}>
+        <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${cfg.badgeClass}`}>
           {cfg.label}
         </span>
       </div>
@@ -158,10 +158,10 @@ export default function EmergencyFundCalculator({
           {/* Months slider */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <label htmlFor={`${fieldId}-months`} className="text-[10px] font-bold uppercase tracking-wider text-quantum-fgMuted">
+              <label htmlFor={`${fieldId}-months`} className="text-[11px] font-semibold text-quantum-fgMuted">
                 Meses de cobertura desejados
               </label>
-              <span className="text-xs font-black text-quantum-accent">{targetMonths} meses</span>
+              <span className="text-xs font-semibold text-quantum-accent">{targetMonths} meses</span>
             </div>
             <input
               id={`${fieldId}-months`}
@@ -174,7 +174,7 @@ export default function EmergencyFundCalculator({
               className="w-full accent-quantum-accent h-1.5 rounded-full cursor-pointer"
               aria-label="Meses de cobertura"
             />
-            <div className="flex justify-between text-[9px] text-quantum-fgMuted font-mono">
+            <div className="flex justify-between text-[11px] text-quantum-fgMuted font-mono">
               <span>3</span><span>6</span><span>9</span><span>12</span>
             </div>
           </div>
@@ -183,7 +183,7 @@ export default function EmergencyFundCalculator({
           <div className="space-y-1.5">
             <div className="flex items-center justify-between text-[11px]">
               <span className="text-quantum-fgMuted">Cobertura atual</span>
-              <span className="font-black text-quantum-fg">
+              <span className="font-semibold text-quantum-fg">
                 {coverageMonths.toFixed(1)} / {targetMonths} meses
               </span>
             </div>
@@ -192,7 +192,7 @@ export default function EmergencyFundCalculator({
                 initial={{ width: 0 }}
                 animate={{ width: `${progress * 100}%` }}
                 transition={{ duration: 0.6, ease: 'easeOut' }}
-                className={`h-full rounded-full bg-gradient-to-r ${cfg.barColor}`}
+                className={`h-full rounded-full ${cfg.barColor}`}
               />
             </div>
           </div>
@@ -200,16 +200,16 @@ export default function EmergencyFundCalculator({
           {/* Stats row */}
           <div className="grid grid-cols-3 gap-2">
             <div className="bg-quantum-card/60 rounded-xl p-2.5 text-center">
-              <p className="text-[9px] text-quantum-fgMuted uppercase tracking-wider mb-0.5">Meta</p>
-              <p className="text-xs font-black text-quantum-fg">{formatBRL(targetCents)}</p>
+              <p className="text-[11px] text-quantum-fgMuted mb-0.5">Meta</p>
+              <p className="text-xs font-semibold text-quantum-fg">{formatBRL(targetCents)}</p>
             </div>
             <div className="bg-quantum-card/60 rounded-xl p-2.5 text-center">
-              <p className="text-[9px] text-quantum-fgMuted uppercase tracking-wider mb-0.5">Atual</p>
-              <p className="text-xs font-black text-quantum-fg">{formatBRL(currentSavingsCents)}</p>
+              <p className="text-[11px] text-quantum-fgMuted mb-0.5">Atual</p>
+              <p className="text-xs font-semibold text-quantum-fg">{formatBRL(currentSavingsCents)}</p>
             </div>
             <div className={`rounded-xl p-2.5 text-center ${shortfallCents > 0 ? 'bg-red-500/10' : 'bg-emerald-500/10'}`}>
-              <p className="text-[9px] text-quantum-fgMuted uppercase tracking-wider mb-0.5">Falta</p>
-              <p className={`text-xs font-black ${shortfallCents > 0 ? 'text-red-400' : 'text-emerald-400'}`}>
+              <p className="text-[11px] text-quantum-fgMuted mb-0.5">Falta</p>
+              <p className={`text-xs font-semibold ${shortfallCents > 0 ? 'text-red-400' : 'text-emerald-400'}`}>
                 {shortfallCents > 0 ? formatBRL(shortfallCents) : '—'}
               </p>
             </div>
@@ -220,7 +220,7 @@ export default function EmergencyFundCalculator({
             <button
               onClick={() => void handleCreateGoal()}
               disabled={busy}
-              className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-bold bg-quantum-accent/15 border border-quantum-accent/30 text-quantum-accent hover:bg-quantum-accent/25 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-semibold bg-quantum-accent/15 border border-quantum-accent/30 text-quantum-accent hover:bg-quantum-accent/25 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {busy
                 ? <span className="w-4 h-4 border-2 border-quantum-accent/40 border-t-quantum-accent rounded-full animate-spin" />
@@ -230,7 +230,7 @@ export default function EmergencyFundCalculator({
             </button>
           )}
           {created && (
-            <p className="text-center text-xs text-emerald-400 font-bold py-1">
+            <p className="text-center text-xs text-emerald-400 font-semibold py-1">
               ✓ Meta criada com sucesso!
             </p>
           )}

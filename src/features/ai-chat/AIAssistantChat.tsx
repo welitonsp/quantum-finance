@@ -648,11 +648,11 @@ export const AIAssistantChat = ({ uid = '', transactions, balances, accounts = [
           {/* Header */}
           <div className="shrink-0 p-2 sm:p-4 bg-quantum-bg/80 border-b border-quantum-border flex items-center justify-between relative z-10">
             <div className="flex items-center gap-3">
-              <div className="p-2 bg-quantum-accent/15 rounded-xl border border-quantum-accent/20 shadow-[0_0_12px_rgba(0,230,138,0.2)]">
+              <div className="p-2 bg-quantum-accent/15 rounded-xl border border-quantum-accent/20">
                 <BrainCircuit className="w-5 h-5 text-quantum-accent" />
               </div>
               <div>
-                <h3 className="font-bold text-quantum-fg leading-none tracking-wide">Quantum AI</h3>
+                <h3 className="font-semibold text-quantum-fg leading-none">Quantum AI</h3>
                 <div className="flex items-center gap-1.5 mt-0.5">
                   <span className="w-1.5 h-1.5 rounded-full bg-quantum-accent animate-pulse" />
                   <span className="text-xs text-quantum-accent font-medium">Auditora Ativa</span>
@@ -684,8 +684,8 @@ export const AIAssistantChat = ({ uid = '', transactions, balances, accounts = [
                   <div
                     className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 shadow-lg ${
                       msg.role === 'user'
-                        ? 'bg-indigo-600 shadow-indigo-500/20'
-                        : 'bg-quantum-accent/20 border border-quantum-accent/30 shadow-[0_0_10px_rgba(0,230,138,0.15)]'
+                        ? 'bg-quantum-accent'
+                        : 'bg-quantum-accent/20 border border-quantum-accent/30'
                     }`}
                   >
                     {msg.role === 'user'
@@ -696,7 +696,7 @@ export const AIAssistantChat = ({ uid = '', transactions, balances, accounts = [
                   <div
                     className={`p-3 rounded-2xl max-w-[78%] text-sm leading-relaxed ${
                       msg.role === 'user'
-                        ? 'bg-indigo-600 text-white rounded-tr-none whitespace-pre-wrap'
+                        ? 'bg-quantum-accent text-[var(--q-on-accent)] rounded-tr-none whitespace-pre-wrap'
                         : 'bg-quantum-bgSecondary text-quantum-fg rounded-tl-none border border-quantum-border'
                     }`}
                   >
@@ -757,7 +757,7 @@ export const AIAssistantChat = ({ uid = '', transactions, balances, accounts = [
                 onChange={e => setInputMessage(e.target.value)}
                 placeholder={rateLimitReached ? 'Limite atingido. Tente novamente em breve.' : 'Pergunte sobre seu saldo, gastos, metas...'}
                 disabled={isLoading || rateLimitReached}
-                className="min-h-11 min-w-0 flex-1 bg-quantum-bgSecondary border border-quantum-border rounded-xl px-3 py-2 text-base lg:text-sm text-quantum-fg placeholder:text-quantum-fgMuted focus:outline-none focus:border-quantum-accent/50 focus:shadow-[0_0_0_2px_rgba(0,230,138,0.1)] transition-all disabled:opacity-50"
+                className="min-h-11 min-w-0 flex-1 bg-quantum-bgSecondary border border-quantum-border rounded-xl px-3 py-2 text-base lg:text-sm text-quantum-fg placeholder:text-quantum-fgMuted focus:outline-none focus:border-quantum-accent/50 transition-colors disabled:opacity-50"
               />
               {isVoiceSupported && (
                 <button
@@ -765,7 +765,7 @@ export const AIAssistantChat = ({ uid = '', transactions, balances, accounts = [
                   onClick={isListening ? stopListening : startListening}
                   aria-label={isListening ? 'Parar gravação' : 'Gravar mensagem por voz'}
                   title={isListening ? 'Parar' : 'Gravar por voz (Chrome)'}
-                  className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl border transition-all ${
+                  className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl border transition-colors ${
                     isListening
                       ? 'bg-red-500/20 border-red-500/40 text-red-400 animate-pulse'
                       : 'bg-quantum-bgSecondary border-quantum-border text-quantum-fgMuted hover:text-quantum-fg hover:border-quantum-accent/40'
@@ -778,7 +778,7 @@ export const AIAssistantChat = ({ uid = '', transactions, balances, accounts = [
                 type="submit"
                 aria-label="Enviar mensagem"
                 disabled={isLoading || !inputMessage.trim() || rateLimitReached}
-                className="grid h-11 w-11 shrink-0 place-items-center bg-quantum-accent/90 hover:bg-quantum-accent text-quantum-bg rounded-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-[0_0_15px_rgba(0,230,138,0.25)] hover:shadow-[0_0_20px_rgba(0,230,138,0.4)] active:scale-95"
+                className="grid h-11 w-11 shrink-0 place-items-center bg-quantum-accent/90 hover:bg-quantum-accent text-quantum-bg rounded-xl transition-colors disabled:opacity-50 disabled:cursor-not-allowed active:scale-95"
               >
                 <Send className="w-5 h-5" />
               </button>

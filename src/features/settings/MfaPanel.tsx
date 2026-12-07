@@ -117,7 +117,7 @@ export default function MfaPanel() {
         {enrolled
           ? <ShieldCheck className="w-5 h-5 text-emerald-400" aria-hidden />
           : <ShieldOff className="w-5 h-5 text-amber-400" aria-hidden />}
-        <h3 className="text-sm font-bold uppercase tracking-wider text-quantum-fg">
+        <h3 className="text-sm font-semibold text-quantum-fg">
           Verificação em duas etapas (TOTP)
         </h3>
       </div>
@@ -130,7 +130,7 @@ export default function MfaPanel() {
           {factors.map((f) => (
             <div key={f.uid} className="flex items-center justify-between bg-slate-900/60 border border-quantum-border/50 rounded-lg px-3 py-2">
               <span className="text-xs text-quantum-fg flex items-center gap-2">
-                <KeyRound className="w-4 h-4 text-cyan-400" aria-hidden />
+                <KeyRound className="w-4 h-4 text-quantum-accent" aria-hidden />
                 {f.displayName ?? 'App autenticador'}
               </span>
               <button
@@ -152,7 +152,7 @@ export default function MfaPanel() {
           <button
             onClick={() => void handleStart()}
             disabled={busy}
-            className="text-xs font-bold uppercase tracking-wider bg-cyan-500/15 text-cyan-300 border border-cyan-500/40 rounded-lg px-4 py-2 hover:bg-cyan-500/25 transition-colors disabled:opacity-60"
+            className="text-xs font-semibold bg-quantum-accent/15 text-quantum-accent border border-quantum-accent/40 rounded-lg px-4 py-2 hover:bg-quantum-accent/25 transition-colors disabled:opacity-60"
           >
             {busy ? 'A preparar…' : 'Ativar verificação em duas etapas'}
           </button>
@@ -177,7 +177,7 @@ export default function MfaPanel() {
           </div>
           <a
             href={state.otpauthUrl}
-            className="inline-block text-xs text-cyan-400 hover:text-cyan-300 underline"
+            className="inline-block text-xs text-quantum-accent hover:text-quantum-accent underline"
           >
             Abrir no app autenticador
           </a>
@@ -193,12 +193,12 @@ export default function MfaPanel() {
               onKeyDown={(e) => { if (e.key === 'Enter') void handleConfirm(); }}
               placeholder="000000"
               aria-label="Código do app autenticador"
-              className="w-32 text-center font-mono tracking-[0.3em] bg-slate-900/80 border border-quantum-border/50 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-cyan-500"
+              className="w-32 text-center font-mono bg-slate-900/80 border border-quantum-border/50 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-quantum-accent/30"
             />
             <button
               onClick={() => void handleConfirm()}
               disabled={busy}
-              className="text-xs font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 rounded-lg px-4 py-2 hover:bg-emerald-500/25 transition-colors disabled:opacity-60"
+              className="text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 rounded-lg px-4 py-2 hover:bg-emerald-500/25 transition-colors disabled:opacity-60"
             >
               {busy ? 'A confirmar…' : 'Confirmar'}
             </button>

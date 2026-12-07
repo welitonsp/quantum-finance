@@ -122,11 +122,11 @@ export default function CopilotPage({ localData, aiGranted, aiLoading, onOpenCha
 
   return (
     <div className="mx-auto max-w-5xl space-y-8 pb-6">
-      <header className="rounded-3xl border border-quantum-border bg-gradient-to-br from-quantum-accent/10 to-quantum-card px-4 py-6 sm:px-8 sm:py-8">
+      <header className="rounded-3xl border border-quantum-border bg-quantum-card px-4 py-6 sm:px-8 sm:py-8">
         <span className="inline-flex items-center gap-2 text-sm font-semibold text-quantum-fg">
           <BrainCircuit aria-hidden="true" className="h-5 w-5" /> Copiloto financeiro
         </span>
-        <h1 className="mt-2 text-2xl font-black text-quantum-fg sm:text-4xl">Quantum Intelligence</h1>
+        <h1 className="mt-2 text-2xl font-semibold text-quantum-fg sm:text-4xl">Quantum Intelligence</h1>
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-quantum-fgMuted">
           Veja o que mudou nas suas finanças e explore as ferramentas de análise. Você decide o próximo passo.
         </p>
@@ -141,7 +141,7 @@ export default function CopilotPage({ localData, aiGranted, aiLoading, onOpenCha
       </header>
 
       <section aria-labelledby="local-insights-heading" className="space-y-3">
-        <h2 id="local-insights-heading" className="text-lg font-bold text-quantum-fg">Análises locais</h2>
+        <h2 id="local-insights-heading" className="text-lg font-semibold text-quantum-fg">Análises locais</h2>
         <p className="flex items-start gap-2 text-sm text-quantum-fgMuted">
           <ShieldCheck aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
           Calculadas no dispositivo, sem enviar dados ao provedor de IA.
@@ -154,7 +154,7 @@ export default function CopilotPage({ localData, aiGranted, aiLoading, onOpenCha
       </section>
 
       <section aria-labelledby="agents-heading" className="space-y-3">
-        <h2 id="agents-heading" className="text-lg font-bold text-quantum-fg">Ferramentas de IA</h2>
+        <h2 id="agents-heading" className="text-lg font-semibold text-quantum-fg">Ferramentas de IA</h2>
         <p className="text-sm text-quantum-fgMuted">
           {aiLoading ? 'Verificando o consentimento de IA…'
             : aiGranted ? 'Consentimento ativo. Qualquer alteração financeira exige sua confirmação.'
@@ -171,7 +171,7 @@ export default function CopilotPage({ localData, aiGranted, aiLoading, onOpenCha
               >
                 <Icon aria-hidden="true" className="h-5 w-5 shrink-0 text-quantum-fg" />
                 <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-bold text-quantum-fg">{label}</span>
+                  <span className="block text-sm font-semibold text-quantum-fg">{label}</span>
                   <span className="mt-1 block text-sm text-quantum-fgMuted">{desc}</span>
                 </span>
                 <ArrowUpRight aria-hidden="true" className="h-4 w-4 shrink-0 text-quantum-fgMuted" />

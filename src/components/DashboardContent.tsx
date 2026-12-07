@@ -428,7 +428,7 @@ export default function DashboardContent({
       {financialDataStatus === 'empty' && (
         <motion.div variants={itemVariants}>
           <div role="status" className="rounded-2xl border border-quantum-border bg-quantum-card/40 p-5 text-center">
-            <p className="text-sm font-bold text-quantum-fg">Sem dados ainda</p>
+            <p className="text-sm font-semibold text-quantum-fg">Sem dados ainda</p>
             <p className="text-xs text-quantum-fgMuted mt-1">
               Registre ou importe suas transações para ver sua saúde financeira.
             </p>
@@ -543,12 +543,12 @@ export default function DashboardContent({
       <motion.div variants={itemVariants} className="space-y-4">
         {/* Seletor de período */}
         <div className="flex items-center gap-2 flex-wrap">
-          <span className="text-xs font-bold text-quantum-fgMuted uppercase tracking-wider mr-1">Período:</span>
+          <span className="text-xs font-semibold text-quantum-fgMuted mr-1">Período:</span>
           {TIME_RANGE_LABELS.map(({ value, label }) => (
             <button
               key={value}
               onClick={() => setTimeRange(value)}
-              className={`px-4 py-1.5 rounded-xl text-xs font-bold transition-all border ${
+              className={`px-4 py-1.5 rounded-xl text-xs font-semibold transition-colors border ${
                 timeRange === value
                   ? 'bg-quantum-accent/20 text-quantum-accent border-quantum-accent/40'
                   : 'bg-quantum-card text-quantum-fgMuted border-quantum-border hover:border-quantum-accent/30 hover:text-quantum-fg'
@@ -583,8 +583,8 @@ export default function DashboardContent({
       <motion.div variants={itemVariants} className="grid grid-cols-1 gap-6">
         <div className="flex flex-col gap-2">
           <div className="flex items-center gap-2">
-            <Landmark className="w-5 h-5 text-cyan-400" />
-            <h2 className="text-sm font-bold text-quantum-fg uppercase tracking-widest">Projeção de Fluxo de Caixa</h2>
+            <Landmark className="w-5 h-5 text-quantum-accent" />
+            <h2 className="text-sm font-semibold text-quantum-fg">Projeção de Fluxo de Caixa</h2>
             <span title="Projeção de fluxo de caixa baseada nas suas transações atuais e despesas fixas."><Info className="w-4 h-4 text-quantum-fgMuted cursor-help" /></span>
           </div>
           <div className="bg-quantum-card/40 backdrop-blur-sm rounded-2xl p-5 border border-quantum-border min-h-[400px]">

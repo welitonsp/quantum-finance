@@ -44,7 +44,7 @@ export default function IRPage({ uid }: Props) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <FileText className="w-6 h-6 text-blue-600" />
-          <h1 className="text-xl font-bold text-gray-900">Módulo IR</h1>
+          <h1 className="text-xl font-semibold text-gray-900">Módulo IR</h1>
         </div>
 
         <div className="flex items-center gap-3">
@@ -159,7 +159,7 @@ export default function IRPage({ uid }: Props) {
               {showGanhos && (
                 <div className="bg-white border border-gray-200 rounded-xl overflow-x-auto">
                   <table className="w-full text-sm">
-                    <thead className="bg-gray-50 text-gray-500 text-xs uppercase">
+                    <thead className="bg-gray-50 text-gray-500 text-xs">
                       <tr>
                         <th className="text-left px-4 py-3">Mês</th>
                         <th className="text-left px-4 py-3">Ativo</th>
@@ -186,7 +186,7 @@ export default function IRPage({ uid }: Props) {
               <h2 id="darfs-titulo" className="text-base font-semibold text-gray-800 mb-3">DARFs estimadas</h2>
               <div className="bg-white border border-gray-200 rounded-xl overflow-x-auto">
                 <table className="w-full text-sm">
-                  <thead className="bg-gray-50 text-gray-500 text-xs uppercase">
+                  <thead className="bg-gray-50 text-gray-500 text-xs">
                     <tr>
                       <th className="text-left px-4 py-3">Mês</th>
                       <th className="text-left px-4 py-3">Código</th>
@@ -245,8 +245,8 @@ function SummaryCard({
   };
   return (
     <div className={`rounded-xl border p-4 ${colorMap[color]}`}>
-      <p className="text-xs font-medium uppercase tracking-wide opacity-70">{label}</p>
-      <p className="text-2xl font-bold mt-1">{value}</p>
+      <p className="text-xs font-medium opacity-70">{label}</p>
+      <p className="text-2xl font-semibold mt-1">{value}</p>
       {hint && <p className="text-xs mt-1 opacity-75">{hint}</p>}
     </div>
   );
@@ -276,7 +276,7 @@ function GanhoCapitalRow({ ganho }: { ganho: IRGanhoCapital }) {
     <tr className="hover:bg-gray-50 transition-colors">
       <td className="px-4 py-3 text-gray-600 whitespace-nowrap">{mesBR(ganho.competencia)}</td>
       <td className="px-4 py-3 font-medium text-gray-800">
-        <span className="uppercase">{ganho.assetDescription}</span>
+        <span className="">{ganho.assetDescription}</span>
         <span className="block text-xs text-gray-400">{classeLabel(ganho.assetClass)}</span>
       </td>
       <td className="px-4 py-3 text-right text-gray-600">{formatBRL(ganho.costCents)}</td>

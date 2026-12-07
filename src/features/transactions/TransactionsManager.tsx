@@ -278,7 +278,7 @@ export default function TransactionsManager({
                       toast.error(getUserFriendlyErrorMessage(error, 'transaction_bulk_undo'), { id: undoId });
                     });
                 }}
-                className="shrink-0 px-2.5 py-1 bg-quantum-accent/15 border border-quantum-accent/30 text-quantum-accent rounded-lg text-xs font-black hover:bg-quantum-accent/25 transition-colors"
+                className="shrink-0 px-2.5 py-1 bg-quantum-accent/15 border border-quantum-accent/30 text-quantum-accent rounded-lg text-xs font-semibold hover:bg-quantum-accent/25 transition-colors"
               >
                 DESFAZER
               </button>
@@ -474,7 +474,7 @@ export default function TransactionsManager({
             </div>
           ))}
           {subscriptionAlerts.length > 3 && (
-            <p className="text-[10px] text-amber-400/70">+{subscriptionAlerts.length - 3} outros alertas</p>
+            <p className="text-[11px] text-amber-400/70">+{subscriptionAlerts.length - 3} outros alertas</p>
           )}
         </div>
       )}

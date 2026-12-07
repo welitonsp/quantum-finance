@@ -112,7 +112,7 @@ export default function ShoppingPage({ uid }: Props) {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-quantum-fg flex items-center gap-2">
+          <h1 className="text-2xl font-semibold text-quantum-fg flex items-center gap-2">
             <ShoppingCart className="text-blue-400" size={26} />
             Compras Inteligentes
           </h1>
@@ -141,15 +141,15 @@ export default function ShoppingPage({ uid }: Props) {
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
           <div className="bg-quantum-card border border-quantum-border rounded-xl p-4">
             <p className="text-xs text-quantum-muted">Listas ativas</p>
-            <p className="text-2xl font-bold text-blue-400 mt-1">{openCount}</p>
+            <p className="text-2xl font-semibold text-blue-400 mt-1">{openCount}</p>
           </div>
           <div className="bg-quantum-card border border-quantum-border rounded-xl p-4">
             <p className="text-xs text-quantum-muted">Estimado (ativas)</p>
-            <p className="text-2xl font-bold text-quantum-fg mt-1 font-mono">{formatBRL(totalEstimated)}</p>
+            <p className="text-2xl font-semibold text-quantum-fg mt-1 font-mono">{formatBRL(totalEstimated)}</p>
           </div>
           <div className="bg-quantum-card border border-quantum-border rounded-xl p-4 hidden sm:block">
             <p className="text-xs text-quantum-muted">Preços registrados</p>
-            <p className="text-2xl font-bold text-quantum-fg mt-1">{observations.length}</p>
+            <p className="text-2xl font-semibold text-quantum-fg mt-1">{observations.length}</p>
           </div>
         </div>
       )}
@@ -200,7 +200,7 @@ export default function ShoppingPage({ uid }: Props) {
                 role="button"
                 tabIndex={0}
                 aria-label={`Abrir lista ${list.name}`}
-                className={`bg-quantum-card border rounded-xl p-4 cursor-pointer hover:border-blue-500/40 transition-all group focus:outline-none focus-visible:ring-2 focus-visible:ring-quantum-accent/50 ${
+                className={`bg-quantum-card border rounded-xl p-4 cursor-pointer hover:border-blue-500/40 transition-colors group focus:outline-none focus-visible:ring-2 focus-visible:ring-quantum-accent/50 ${
                   list.status === 'done' ? 'border-quantum-border/50 opacity-70' : 'border-quantum-border'
                 }`}
                 onClick={() => setSelectedListId(list.id)}
@@ -231,7 +231,7 @@ export default function ShoppingPage({ uid }: Props) {
                       <div className="mt-2">
                         <div className="w-full bg-quantum-bg rounded-full h-1.5">
                           <div
-                            className="bg-blue-500 h-1.5 rounded-full transition-all"
+                            className="bg-blue-500 h-1.5 rounded-full transition-colors"
                             style={{ width: `${totalItems > 0 ? (checkedCount / totalItems) * 100 : 0}%` }}
                           />
                         </div>

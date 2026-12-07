@@ -51,7 +51,7 @@ function CustomTooltip({ active, payload, label }: RechartsTooltipProps) {
   if (!active || !payload?.length) return null;
   return (
     <div className="bg-quantum-card/95 border border-quantum-border p-3 rounded-xl shadow-2xl backdrop-blur-xl z-50">
-      <p className="text-quantum-fg text-xs font-bold mb-2 uppercase">{label as string}</p>
+      <p className="text-quantum-fg text-xs font-semibold mb-2">{label as string}</p>
       {payload.map((entry, index: number) => (
         <div key={index} className="flex items-center gap-2 text-sm font-mono">
           <span className="w-2 h-2 rounded-full" style={{ backgroundColor: (entry.color ?? (entry.payload as { fill?: string })?.fill) as string }} />
@@ -98,13 +98,13 @@ export default function ReportsDashboard({ transactions, balances, categories = 
 
         <div className="glass-card-quantum p-6 gradient-border-indigo flex flex-col justify-center">
           <div className="flex items-center gap-2 mb-2">
-            <Target className="w-5 h-5 text-indigo-400" />
-            <h3 className="text-xs font-bold text-quantum-fgMuted uppercase tracking-widest">Taxa de Poupança</h3>
+            <Target className="w-5 h-5 text-quantum-fgMuted" />
+            <h3 className="text-xs font-semibold text-quantum-fgMuted">Taxa de Poupança</h3>
           </div>
-          <p className={`text-3xl font-black font-mono ${savingsRate >= 20 ? 'text-emerald-400' : savingsRate > 0 ? 'text-amber-400' : 'text-red-400'}`}>
+          <p className={`text-3xl font-semibold font-mono ${savingsRate >= 20 ? 'text-emerald-400' : savingsRate > 0 ? 'text-amber-400' : 'text-red-400'}`}>
             {formatPercent(savingsRate, 1)}
           </p>
-          <p className="text-[10px] text-quantum-fgMuted uppercase mt-2">
+          <p className="text-[11px] text-quantum-fgMuted mt-2">
             {savingsRate >= 20 ? 'Excelente capacidade de retenção' : 'Atenção aos gastos excessivos'}
           </p>
         </div>
@@ -112,18 +112,18 @@ export default function ReportsDashboard({ transactions, balances, categories = 
         <div className="glass-card-quantum p-6 border-t-4 border-quantum-border flex flex-col justify-center">
           <div className="flex items-center gap-2 mb-2">
             <TrendingDown className="w-5 h-5 text-quantum-fgMuted" />
-            <h3 className="text-xs font-bold text-quantum-fgMuted uppercase tracking-widest">Custo de Vida</h3>
+            <h3 className="text-xs font-semibold text-quantum-fgMuted">Custo de Vida</h3>
           </div>
-          <p className="text-3xl font-black font-mono text-quantum-fg">
+          <p className="text-3xl font-semibold font-mono text-quantum-fg">
             {formatCurrency(despesas)}
           </p>
-          <p className="text-[10px] text-quantum-fgMuted uppercase mt-2">Total queimado neste mês</p>
+          <p className="text-[11px] text-quantum-fgMuted mt-2">Total queimado neste mês</p>
         </div>
 
-        <div className="glass-card-quantum p-6 lg:col-span-2 bg-indigo-500/5 border border-indigo-500/20">
+        <div className="glass-card-quantum p-6 lg:col-span-2 bg-quantum-bgSecondary border border-quantum-border">
           <div className="flex items-center gap-2 mb-3">
-            <BrainCircuit className="w-5 h-5 text-indigo-400" />
-            <h3 className="text-xs font-bold text-indigo-400 uppercase tracking-widest">Quantum Insights</h3>
+            <BrainCircuit className="w-5 h-5 text-quantum-fgMuted" />
+            <h3 className="text-xs font-semibold text-quantum-fgMuted">Quantum Insights</h3>
           </div>
           <div className="space-y-2">
             {savingsRate < 10 && (
@@ -144,7 +144,7 @@ export default function ReportsDashboard({ transactions, balances, categories = 
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="glass-card-quantum p-6 h-[400px] flex flex-col">
-          <h2 className="text-sm font-bold uppercase tracking-widest text-quantum-fg mb-6">Receitas vs Despesas</h2>
+          <h2 className="text-sm font-semibold text-quantum-fg mb-6">Receitas vs Despesas</h2>
           <div className="flex-1 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={cashflowData} margin={{ top: 0, right: 0, left: -20, bottom: 0 }}>
@@ -161,7 +161,7 @@ export default function ReportsDashboard({ transactions, balances, categories = 
         </div>
 
         <div className="glass-card-quantum p-6 h-[400px] flex flex-col">
-          <h2 className="text-sm font-bold uppercase tracking-widest text-quantum-fg mb-6">Distribuição de Gastos</h2>
+          <h2 className="text-sm font-semibold text-quantum-fg mb-6">Distribuição de Gastos</h2>
           {categoryData.length > 0 ? (
             <div className="flex-1 w-full relative">
               <ResponsiveContainer width="100%" height="100%">
@@ -174,8 +174,8 @@ export default function ReportsDashboard({ transactions, balances, categories = 
                 </PieChart>
               </ResponsiveContainer>
               <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none pb-10">
-                <span className="text-[10px] text-quantum-fgMuted uppercase tracking-widest">Total Gasto</span>
-                <span className="text-xl font-bold font-mono text-quantum-fg">{formatCurrency(despesas)}</span>
+                <span className="text-[11px] text-quantum-fgMuted">Total Gasto</span>
+                <span className="text-xl font-semibold font-mono text-quantum-fg">{formatCurrency(despesas)}</span>
               </div>
             </div>
           ) : (

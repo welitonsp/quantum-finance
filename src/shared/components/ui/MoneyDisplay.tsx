@@ -30,7 +30,7 @@ export function MoneyDisplay({ cents, hidden = false, colorize = false, classNam
   const display = hidden ? '••••' : formatBRL(cents);
 
   return (
-    <span className={`font-mono font-bold tabular-nums ${SIZE_CLASS[size]} ${colorClass} ${className}`}>
+    <span className={`font-mono font-semibold tabular-nums ${SIZE_CLASS[size]} ${colorClass} ${className}`}>
       {display}
     </span>
   );

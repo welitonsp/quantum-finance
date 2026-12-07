@@ -24,12 +24,12 @@ export function SpendingPowerBadge({ power, remainingDays }: Props) {
   return (
     <div className={`rounded-2xl border p-4 ${cfg.bg} ${cfg.border}`}>
       <div className="flex items-center justify-between mb-3">
-        <p className="text-[10px] font-bold text-quantum-fgMuted uppercase tracking-wider">Posso gastar hoje?</p>
-        <span className={`text-[9px] font-bold px-2 py-0.5 rounded-full border ${cfg.border} ${cfg.bg} ${cfg.text}`}>
+        <p className="text-[11px] font-semibold text-quantum-fgMuted">Posso gastar hoje?</p>
+        <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${cfg.border} ${cfg.bg} ${cfg.text}`}>
           {cfg.label}
         </span>
       </div>
-      <p className={`text-3xl font-black font-mono ${cfg.text}`}>
+      <p className={`text-3xl font-semibold font-mono ${cfg.text}`}>
         {isNegative && <span className="mr-0.5">−</span>}
         <CountUp
           end={displayBRL}
@@ -41,22 +41,22 @@ export function SpendingPowerBadge({ power, remainingDays }: Props) {
         />
       </p>
       {remainingDays && remainingDays > 0 && power.availableCents > 0 && (
-        <p className="text-[10px] text-quantum-fgMuted mt-1">
+        <p className="text-[11px] text-quantum-fgMuted mt-1">
           {formatBRL(Math.floor(power.availableCents / remainingDays) as Centavos)}/dia por {remainingDays} dias restantes
         </p>
       )}
       <div className="flex items-center gap-3 mt-2.5">
-        <span className="text-[10px] text-quantum-fgMuted">
-          Saldo <span className="font-bold text-quantum-fg">{formatBRL(power.saldoCents)}</span>
+        <span className="text-[11px] text-quantum-fgMuted">
+          Saldo <span className="font-semibold text-quantum-fg">{formatBRL(power.saldoCents)}</span>
         </span>
         {power.pendingCommitmentsCents > 0 && (
-          <span className="text-[10px] text-quantum-fgMuted">
-            Fixos <span className="font-bold text-red-400">−{formatBRL(power.pendingCommitmentsCents)}</span>
+          <span className="text-[11px] text-quantum-fgMuted">
+            Fixos <span className="font-semibold text-red-400">−{formatBRL(power.pendingCommitmentsCents)}</span>
           </span>
         )}
         {power.cardInvoiceCents > 0 && (
-          <span className="text-[10px] text-quantum-fgMuted">
-            Fatura <span className="font-bold text-red-400">−{formatBRL(power.cardInvoiceCents)}</span>
+          <span className="text-[11px] text-quantum-fgMuted">
+            Fatura <span className="font-semibold text-red-400">−{formatBRL(power.cardInvoiceCents)}</span>
           </span>
         )}
       </div>

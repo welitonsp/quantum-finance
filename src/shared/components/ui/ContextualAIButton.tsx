@@ -30,10 +30,10 @@ export function ContextualAIButton({
 }: Props) {
   const [open, setOpen] = useState(false);
 
-  const base = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-500/50';
+  const base = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-quantum-border';
   const styles = variant === 'solid'
-    ? 'bg-violet-500/15 text-violet-300 border border-violet-500/30 hover:bg-violet-500/25'
-    : 'text-violet-300 hover:bg-violet-500/10 border border-transparent';
+    ? 'bg-quantum-bgSecondary text-quantum-fgMuted border border-quantum-border hover:bg-quantum-bgSecondary'
+    : 'text-quantum-fgMuted hover:bg-quantum-bgSecondary border border-transparent';
 
   return (
     <>
