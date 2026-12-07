@@ -176,7 +176,7 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
     <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4" role="dialog" aria-label="Importar NFC-e">
       <div className="bg-quantum-card border border-quantum-border rounded-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6 space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-bold text-quantum-fg flex items-center gap-2">
+          <h2 className="text-lg font-semibold text-quantum-fg flex items-center gap-2">
             <ClipboardPaste size={20} className="text-blue-400" />
             Importar nota fiscal (NFC-e)
           </h2>
@@ -329,7 +329,7 @@ function TributosResumo({ parsed }: { parsed: NfceParseResult }) {
   return (
     <div className="bg-quantum-bg border border-quantum-border rounded-xl p-3 text-sm space-y-1" data-testid="nfce-tributos">
       <p className="text-quantum-fg font-medium flex items-center gap-2">
-        <Landmark size={14} className="text-violet-400" />
+        <Landmark size={14} className="text-quantum-fgMuted" />
         Impostos nesta compra
       </p>
       {aproximadoCents !== null && (

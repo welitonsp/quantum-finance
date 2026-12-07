@@ -31,13 +31,13 @@ export function PasswordPanel({ file, wrongPassword, onSubmit, onCancel }: Passw
       <div className="flex items-start gap-3 p-3.5 bg-quantum-bgSecondary border border-quantum-border rounded-xl">
         <AlertTriangle className="w-4 h-4 text-quantum-gold shrink-0 mt-0.5" aria-hidden="true" />
         <div className="text-xs text-quantum-fg leading-relaxed">
-          <p className="font-bold mb-0.5">PDF Protegido por Senha</p>
+          <p className="font-semibold mb-0.5">PDF Protegido por Senha</p>
           <p className="text-quantum-fgMuted truncate max-w-xs" title={file.name}>{file.name}</p>
         </div>
       </div>
 
       <div>
-        <label htmlFor="pdf-password-input" className="block text-xs font-bold uppercase tracking-wider text-quantum-fgMuted mb-1.5">
+        <label htmlFor="pdf-password-input" className="block text-xs font-semibold text-quantum-fgMuted mb-1.5">
           Senha do PDF
         </label>
         <input

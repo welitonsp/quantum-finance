@@ -48,13 +48,13 @@ export class ErrorBoundary extends React.Component<
   render() {
     if (this.state.hasError && this.state.isChunkError) {
       return (
-        <div role="alert" className="p-8 m-4 bg-quantum-card/80 border border-cyan-500/30 rounded-3xl flex flex-col items-center justify-center text-center backdrop-blur-md">
-          <RefreshCw className="w-12 h-12 text-cyan-400 mb-4" aria-hidden="true" />
-          <h2 className="text-xl font-bold text-quantum-fg mb-2">O app foi atualizado</h2>
+        <div role="alert" className="p-8 m-4 bg-quantum-card/80 border border-quantum-accent/30 rounded-3xl flex flex-col items-center justify-center text-center backdrop-blur-md">
+          <RefreshCw className="w-12 h-12 text-quantum-accent mb-4" aria-hidden="true" />
+          <h2 className="text-xl font-semibold text-quantum-fg mb-2">O app foi atualizado</h2>
           <p className="text-sm text-quantum-fgMuted mb-4">Recarregue para abrir {this.props.label ?? 'esta tela'} na versão nova.</p>
           <button
             onClick={() => window.location.reload()}
-            className="min-h-[44px] px-6 py-3 bg-cyan-600 hover:bg-cyan-700 text-white rounded-xl text-sm font-bold transition-all"
+            className="min-h-[44px] px-6 py-3 bg-quantum-accent hover:bg-quantum-accent text-[var(--q-on-accent)] rounded-xl text-sm font-semibold transition-colors"
           >
             Atualizar app
           </button>
@@ -66,10 +66,10 @@ export class ErrorBoundary extends React.Component<
       return (
         <div className="p-8 m-4 bg-quantum-card/80 border border-red-500/30 rounded-3xl flex flex-col items-center justify-center text-center backdrop-blur-md">
           <AlertTriangle className="w-16 h-16 text-red-500 mb-4 animate-pulse" />
-          <h2 className="text-xl font-bold text-quantum-fg mb-2">{heading}</h2>
+          <h2 className="text-xl font-semibold text-quantum-fg mb-2">{heading}</h2>
           <button
             onClick={() => this.setState({ hasError: false, isChunkError: false })}
-            className="px-6 py-3 bg-red-600 hover:bg-red-700 text-white rounded-xl text-sm font-bold transition-all shadow-lg shadow-red-500/20"
+            className="px-6 py-3 bg-red-600 hover:bg-red-700 text-white rounded-xl text-sm font-semibold transition-colors shadow-lg shadow-red-500/20"
           >
             Reiniciar Módulo
           </button>

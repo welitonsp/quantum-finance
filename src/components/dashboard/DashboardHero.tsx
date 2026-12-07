@@ -78,18 +78,18 @@ export function DashboardHero({
               className="relative w-32 h-32 flex-shrink-0 rounded-full border-[7px] border-quantum-border flex flex-col items-center justify-center gap-0.5"
               aria-label={scoreLoading ? 'Score de saúde financeira: carregando' : 'Score de saúde financeira: sem dados ainda'}
             >
-              <span className="font-mono text-3xl font-bold text-quantum-fgMuted leading-none">{scoreLoading ? '…' : '—'}</span>
-              <span className="text-[8px] font-bold tracking-[0.12em] uppercase text-quantum-fgMuted">{scoreLoading ? 'Carregando' : 'Sem dados'}</span>
+              <span className="font-mono text-3xl font-semibold text-quantum-fgMuted leading-none">{scoreLoading ? '…' : '—'}</span>
+              <span className="text-[11px] font-semibold text-quantum-fgMuted">{scoreLoading ? 'Carregando' : 'Sem dados'}</span>
             </div>
           )}
           <div className="flex-1 min-w-0 w-full">
             <p className="text-quantum-fgMuted font-medium text-sm mb-2">Saldo em Caixa</p>
             <div className="flex flex-wrap items-baseline gap-3 mb-3">
-              <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-quantum-fg tracking-tight font-mono tabular-nums break-words [overflow-wrap:anywhere]">
+              <h1 className="text-2xl sm:text-3xl lg:text-4xl font-semibold text-quantum-fg tracking-tight font-mono tabular-nums break-words [overflow-wrap:anywhere]">
                 <CountUp end={saldo} duration={2} separator="." decimal="," decimals={2} prefix="R$ " />
               </h1>
               {hasScore && !monthlyTotalsStatus && savingsBadge && (
-                <div className={`flex items-center gap-1 text-sm font-bold px-3 py-1.5 rounded-xl ${savingsBadge.tone === 'up' ? 'bg-emerald-500/20 text-emerald-400' : 'bg-red-500/20 text-red-400'}`}>
+                <div className={`flex items-center gap-1 text-sm font-semibold px-3 py-1.5 rounded-xl ${savingsBadge.tone === 'up' ? 'bg-emerald-500/20 text-emerald-400' : 'bg-red-500/20 text-red-400'}`}>
                   {savingsBadge.tone === 'up' ? <TrendingUp className="w-4 h-4" aria-hidden="true" /> : <TrendingDown className="w-4 h-4" aria-hidden="true" />}
                   {savingsBadge.text}
                 </div>
@@ -99,20 +99,20 @@ export function DashboardHero({
             {hasScore ? (
               <>
                 <div className="flex flex-wrap items-center gap-3 mb-4">
-                  <div className={`flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-bold border ${badgeColor}`}>
+                  <div className={`flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold border ${badgeColor}`}>
                     <StatusIcon className="w-4 h-4" />
                     {status}
                   </div>
                 </div>
 
                 <div className={`p-3 bg-quantum-bg/80 border border-quantum-border rounded-xl border-l-4 ${color === 'emerald' ? 'border-l-emerald-500' : color === 'amber' ? 'border-l-amber-500' : 'border-l-red-500'}`}>
-                  <span className="font-bold text-quantum-fg uppercase text-[10px] tracking-wider mr-2">Status Operacional:</span>
+                  <span className="font-semibold text-quantum-fg text-[11px] mr-2">Status Operacional:</span>
                   <span className="text-quantum-fg text-sm">{rec}</span>
                 </div>
               </>
             ) : scoreLoading ? null : (
               <div className="p-3 bg-quantum-bg/80 border border-quantum-border rounded-xl border-l-4 border-l-quantum-border">
-                <span className="font-bold text-quantum-fg uppercase text-[10px] tracking-wider mr-2">Sem dados ainda:</span>
+                <span className="font-semibold text-quantum-fg text-[11px] mr-2">Sem dados ainda:</span>
                 <span className="text-quantum-fgMuted text-sm">Registre ou importe suas transações para ver seu diagnóstico.</span>
               </div>
             )}

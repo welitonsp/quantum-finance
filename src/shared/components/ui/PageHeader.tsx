@@ -21,7 +21,7 @@ export function PageHeader({ title, subtitle, icon: Icon, actions, className = '
           </div>
         )}
         <div className="min-w-0">
-          <h1 className="text-xl font-black text-quantum-fg tracking-tight truncate">{title}</h1>
+          <h1 className="text-xl font-semibold text-quantum-fg tracking-tight truncate">{title}</h1>
           {subtitle && <p className="text-xs text-quantum-fgMuted">{subtitle}</p>}
         </div>
       </div>

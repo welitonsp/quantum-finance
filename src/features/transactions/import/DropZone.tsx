@@ -28,7 +28,7 @@ export function DropZone({ onFile, fileInputRef }: DropZoneProps) {
         role="button"
         tabIndex={0}
         aria-label="Importar arquivo de extrato bancário"
-        className={`border-2 border-dashed rounded-2xl p-10 flex flex-col items-center text-center cursor-pointer transition-all duration-300 ${
+        className={`border-2 border-dashed rounded-2xl p-10 flex flex-col items-center text-center cursor-pointer transition-colors duration-300 ${
           dragging
             ? 'border-quantum-accent bg-quantum-accent/5 scale-[1.01]'
             : 'border-quantum-border hover:border-quantum-accent/40 hover:bg-quantum-bgSecondary'
@@ -45,7 +45,7 @@ export function DropZone({ onFile, fileInputRef }: DropZoneProps) {
         >
           <UploadCloud className={`w-8 h-8 transition-colors ${dragging ? 'text-quantum-accent' : 'text-quantum-fgMuted'}`} />
         </motion.div>
-        <p className="font-bold text-quantum-fg mb-1.5">
+        <p className="font-semibold text-quantum-fg mb-1.5">
           {dragging ? 'Largar aqui!' : 'Arraste o seu extrato'}
         </p>
         <p className="text-xs text-quantum-fgMuted max-w-xs leading-relaxed">
@@ -56,7 +56,7 @@ export function DropZone({ onFile, fileInputRef }: DropZoneProps) {
         </p>
         <div className="mt-5 flex gap-2">
           {['CSV','OFX','PDF'].map(f => (
-            <span key={f} className="text-[10px] font-mono font-bold px-2.5 py-1 bg-quantum-bgSecondary border border-quantum-border rounded-lg text-quantum-fgMuted">
+            <span key={f} className="text-[11px] font-mono font-semibold px-2.5 py-1 bg-quantum-bgSecondary border border-quantum-border rounded-lg text-quantum-fgMuted">
               .{f.toLowerCase()}
             </span>
           ))}

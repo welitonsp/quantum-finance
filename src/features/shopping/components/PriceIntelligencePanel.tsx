@@ -70,7 +70,7 @@ export default function PriceIntelligencePanel({ observations, activeList, onSho
       {/* Comparação da cesta da lista ativa */}
       {basketComparison && activeList && (
         <div className="bg-quantum-card border border-quantum-border rounded-xl p-4 space-y-3">
-          <h2 className="text-sm font-bold text-quantum-fg flex items-center gap-2">
+          <h2 className="text-sm font-semibold text-quantum-fg flex items-center gap-2">
             <Store size={16} className="text-blue-400" />
             Onde comprar &ldquo;{activeList.name}&rdquo;
           </h2>
@@ -114,7 +114,7 @@ export default function PriceIntelligencePanel({ observations, activeList, onSho
       {/* Movimentos de preço */}
       {movers.length > 0 && (
         <div className="bg-quantum-card border border-quantum-border rounded-xl p-4 space-y-3">
-          <h2 className="text-sm font-bold text-quantum-fg">Movimentos de preço</h2>
+          <h2 className="text-sm font-semibold text-quantum-fg">Movimentos de preço</h2>
           <div className="space-y-1.5">
             {movers.map((product) => {
               const rising = product.trendBps! > 0;

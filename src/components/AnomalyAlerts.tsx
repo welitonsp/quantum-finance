@@ -52,7 +52,7 @@ export default function AnomalyAlerts({ transactions }: Props) {
           <AlertTriangle className="w-5 h-5 text-amber-400" />
         </div>
         <div>
-          <h3 className="text-base font-black text-quantum-fg">Alertas de Anomalia</h3>
+          <h3 className="text-base font-semibold text-quantum-fg">Alertas de Anomalia</h3>
           <p className="text-[11px] text-quantum-fgMuted">
             {anomalies.length} categoria{anomalies.length > 1 ? 's' : ''} com gasto atípico este mês
           </p>
@@ -79,18 +79,18 @@ export default function AnomalyAlerts({ transactions }: Props) {
                     ? <TrendingUp  className="w-4 h-4 text-red-400 shrink-0" />
                     : <TrendingDown className="w-4 h-4 text-emerald-400 shrink-0" />
                   }
-                  <span className="text-sm font-bold text-quantum-fg truncate">{a.cat}</span>
+                  <span className="text-sm font-semibold text-quantum-fg truncate">{a.cat}</span>
                 </div>
                 <div className="flex items-center gap-4 shrink-0 ml-3">
                   <div className="text-right hidden sm:block">
-                    <p className="text-[10px] text-quantum-fgMuted">Média</p>
-                    <p className="text-xs font-bold text-quantum-fg">{formatBRL(a.avg)}</p>
+                    <p className="text-[11px] text-quantum-fgMuted">Média</p>
+                    <p className="text-xs font-semibold text-quantum-fg">{formatBRL(a.avg)}</p>
                   </div>
                   <div className="text-right">
-                    <p className="text-[10px] text-quantum-fgMuted">Este mês</p>
-                    <p className="text-xs font-bold text-quantum-fg">{formatBRL(a.current)}</p>
+                    <p className="text-[11px] text-quantum-fgMuted">Este mês</p>
+                    <p className="text-xs font-semibold text-quantum-fg">{formatBRL(a.current)}</p>
                   </div>
-                  <span className={`text-sm font-black w-16 text-right ${color}`}>
+                  <span className={`text-sm font-semibold w-16 text-right ${color}`}>
                     {isUp ? '+' : ''}{a.delta}%
                   </span>
                 </div>

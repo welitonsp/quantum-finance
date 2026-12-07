@@ -113,45 +113,45 @@ export default function RecurringManager({ uid, accounts = [] }: Props) {
   };
 
   if (loading) {
-    return <div className="p-8 text-center text-cyan-500 animate-pulse font-mono uppercase tracking-widest text-xs mt-10">Carregando contratos...</div>;
+    return <div className="p-8 text-center text-quantum-accent animate-pulse font-mono text-xs mt-10">Carregando contratos...</div>;
   }
 
   return (
     <div className="space-y-6 animate-in fade-in duration-500 relative z-10 flex flex-col h-full w-full max-w-[1600px] mx-auto pb-12">
 
       <div>
-        <h1 className="text-2xl font-bold text-quantum-fg mb-1">Despesas Fixas</h1>
+        <h1 className="text-2xl font-semibold text-quantum-fg mb-1">Despesas Fixas</h1>
         <p className="text-sm text-quantum-fgMuted">Motor de gestão de contratos, assinaturas e compromissos recorrentes.</p>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="bg-quantum-card/40 backdrop-blur-md border border-quantum-border rounded-3xl p-6 shadow-xl transition-all hover:-translate-y-1">
+        <div className="bg-quantum-card/40 backdrop-blur-md border border-quantum-border rounded-3xl p-6 shadow-xl transition-colors hover:-translate-y-1">
           <div className="flex items-center gap-2 text-quantum-fgMuted mb-2">
             <Wallet className="w-4 h-4 text-red-400" />
-            <span className="text-[10px] font-bold uppercase tracking-widest">Impacto Mensal</span>
+            <span className="text-[11px] font-semibold">Impacto Mensal</span>
           </div>
-          <span className="font-mono text-3xl font-black text-quantum-fg tracking-tight">{formatBRL(resumo.despesaMensalCents)}</span>
+          <span className="font-mono text-3xl font-semibold text-quantum-fg tracking-tight">{formatBRL(resumo.despesaMensalCents)}</span>
           {resumo.receitasAtivas > 0 && (
             <p className="text-xs text-emerald-500 mt-1">+ {formatBRL(resumo.receitaMensalCents)} em receitas fixas (fora do impacto)</p>
           )}
         </div>
 
-        <div className="bg-quantum-card/40 backdrop-blur-md border border-quantum-border rounded-3xl p-6 shadow-xl transition-all hover:-translate-y-1">
+        <div className="bg-quantum-card/40 backdrop-blur-md border border-quantum-border rounded-3xl p-6 shadow-xl transition-colors hover:-translate-y-1">
           <div className="flex items-center gap-2 text-quantum-fgMuted mb-2">
             <Calendar className="w-4 h-4 text-amber-400" />
-            <span className="text-[10px] font-bold uppercase tracking-widest">Projeção Anual</span>
+            <span className="text-[11px] font-semibold">Projeção Anual</span>
           </div>
-          <span className="font-mono text-3xl font-black text-quantum-fg tracking-tight">{formatBRL(resumo.despesaAnualCents)}</span>
+          <span className="font-mono text-3xl font-semibold text-quantum-fg tracking-tight">{formatBRL(resumo.despesaAnualCents)}</span>
         </div>
 
         <div className="bg-quantum-card/40 backdrop-blur-md border border-quantum-border rounded-3xl p-6 shadow-xl flex items-center justify-between">
           <div>
-            <span className="text-[10px] font-bold text-quantum-fgMuted uppercase tracking-widest block mb-2">Contratos Ativos</span>
-            <span className="font-mono text-3xl font-black text-cyan-400">{itensAtivos}</span>
+            <span className="text-[11px] font-semibold text-quantum-fgMuted block mb-2">Contratos Ativos</span>
+            <span className="font-mono text-3xl font-semibold text-quantum-accent">{itensAtivos}</span>
           </div>
           <button
             onClick={() => setIsAddModalOpen(true)}
-            className="w-14 h-14 bg-cyan-600 hover:bg-cyan-500 rounded-full flex items-center justify-center text-white transition-all shadow-[0_0_20px_rgba(8,145,178,0.4)] hover:scale-105 active:scale-95"
+            className="w-14 h-14 bg-quantum-accent hover:bg-quantum-accent rounded-full flex items-center justify-center text-[var(--q-on-accent)] transition-colors active:scale-95"
             title="Novo Contrato Fixo"
           >
             <Plus className="w-6 h-6" />
@@ -161,8 +161,8 @@ export default function RecurringManager({ uid, accounts = [] }: Props) {
 
       <div className="flex-1 bg-quantum-card/40 backdrop-blur-md border border-quantum-border rounded-3xl overflow-hidden shadow-xl flex flex-col">
         <div className="p-6 border-b border-quantum-border/50 bg-quantum-bg/30 flex justify-between items-center">
-          <h2 className="text-xs font-black text-quantum-fg uppercase tracking-[0.2em] flex items-center gap-2">
-            <Repeat className="w-4 h-4 text-cyan-400" /> Lista de Contratos
+          <h2 className="text-xs font-semibold text-quantum-fg flex items-center gap-2">
+            <Repeat className="w-4 h-4 text-quantum-accent" /> Lista de Contratos
           </h2>
         </div>
 
@@ -189,31 +189,31 @@ export default function RecurringManager({ uid, accounts = [] }: Props) {
                       </div>
                       <div>
                         <div className="flex items-center gap-2">
-                          <h3 className="text-sm font-bold text-quantum-fg">{item.description}</h3>
+                          <h3 className="text-sm font-semibold text-quantum-fg">{item.description}</h3>
                           {isRecurringIncome(item) && (
-                            <span className="text-[9px] font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-500 border border-emerald-500/25 px-2 py-0.5 rounded-full">
+                            <span className="text-[11px] font-semibold bg-emerald-500/15 text-emerald-500 border border-emerald-500/25 px-2 py-0.5 rounded-full">
                               Receita
                             </span>
                           )}
                           {isActive && executedThisMonth && (
-                            <span className="text-[9px] font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-400 border border-emerald-500/25 px-2 py-0.5 rounded-full flex items-center gap-1">
+                            <span className="text-[11px] font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/25 px-2 py-0.5 rounded-full flex items-center gap-1">
                               <CheckCircle2 className="w-2.5 h-2.5" /> Executado
                             </span>
                           )}
                           {isActive && !executedThisMonth && (
-                            <span className="text-[9px] font-bold uppercase tracking-wider bg-amber-500/15 text-amber-400 border border-amber-500/25 px-2 py-0.5 rounded-full flex items-center gap-1">
+                            <span className="text-[11px] font-semibold bg-amber-500/15 text-amber-400 border border-amber-500/25 px-2 py-0.5 rounded-full flex items-center gap-1">
                               <Clock className="w-2.5 h-2.5" /> Pendente
                             </span>
                           )}
                           {!isActive && (
-                            <span className="text-[9px] font-bold uppercase tracking-wider bg-quantum-bgSecondary text-quantum-fgMuted border border-quantum-border px-2 py-0.5 rounded-full">
+                            <span className="text-[11px] font-semibold bg-quantum-bgSecondary text-quantum-fgMuted border border-quantum-border px-2 py-0.5 rounded-full">
                               Pausado
                             </span>
                           )}
                         </div>
                         <div className="flex items-center gap-2 mt-1.5">
-                          <span className="text-[9px] font-bold uppercase tracking-wider bg-quantum-bgSecondary text-quantum-fg px-2 py-0.5 rounded border border-quantum-border">{item.category}</span>
-                          <span className="text-[9px] font-bold uppercase tracking-wider bg-cyan-900/30 text-cyan-400 border border-cyan-800/50 px-2 py-0.5 rounded">
+                          <span className="text-[11px] font-semibold bg-quantum-bgSecondary text-quantum-fg px-2 py-0.5 rounded border border-quantum-border">{item.category}</span>
+                          <span className="text-[11px] font-semibold bg-quantum-accent/30 text-quantum-accent border border-quantum-accent/50 px-2 py-0.5 rounded">
                             {item.frequency === 'anual' && item.dueMonth
                               ? `Anual · ${['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'][(item.dueMonth - 1)] ?? ''} dia ${item.dueDay}`
                               : item.frequency === 'mensal'
@@ -230,20 +230,20 @@ export default function RecurringManager({ uid, accounts = [] }: Props) {
                       </div>
                     </div>
                     <div className="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-end">
-                      <span className={`font-mono text-base font-bold ${isRecurringIncome(item) ? 'text-emerald-500' : 'text-quantum-fg'}`}>
+                      <span className={`font-mono text-base font-semibold ${isRecurringIncome(item) ? 'text-emerald-500' : 'text-quantum-fg'}`}>
                         {isRecurringIncome(item) ? '+ ' : ''}{formatBRL(recurringCents(item))}
                       </span>
-                      <div className="flex items-center gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-all">
+                      <div className="flex items-center gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-colors">
                         <button
                           onClick={() => void handleToggleActive(item)}
-                          className={`p-2.5 rounded-xl transition-all ${isActive ? 'text-quantum-fgMuted hover:text-amber-400 hover:bg-amber-500/10' : 'text-quantum-fgMuted hover:text-emerald-400 hover:bg-emerald-500/10'}`}
+                          className={`p-2.5 rounded-xl transition-colors ${isActive ? 'text-quantum-fgMuted hover:text-amber-400 hover:bg-amber-500/10' : 'text-quantum-fgMuted hover:text-emerald-400 hover:bg-emerald-500/10'}`}
                           title={isActive ? 'Pausar' : 'Reativar'}
                         >
                           {isActive ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
                         </button>
                         <button
                           onClick={() => setItemToDelete(item)}
-                          className="p-2.5 text-quantum-fgMuted hover:text-red-400 hover:bg-red-500/10 rounded-xl transition-all"
+                          className="p-2.5 text-quantum-fgMuted hover:text-red-400 hover:bg-red-500/10 rounded-xl transition-colors"
                           title="Remover"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -263,7 +263,7 @@ export default function RecurringManager({ uid, accounts = [] }: Props) {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-quantum-bg/80 backdrop-blur-sm animate-in fade-in duration-200">
           <div className="bg-quantum-card border border-quantum-border rounded-3xl w-full max-w-md shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200">
             <div className="p-6 border-b border-quantum-border flex justify-between items-center bg-quantum-bg/50">
-              <h3 className="text-sm font-bold text-quantum-fg uppercase tracking-widest">Novo Contrato Fixo</h3>
+              <h3 className="text-sm font-semibold text-quantum-fg">Novo Contrato Fixo</h3>
               <button onClick={() => setIsAddModalOpen(false)} className="text-quantum-fgMuted hover:text-quantum-fg transition-colors bg-quantum-bgSecondary/50 hover:bg-quantum-bgSecondary p-2 rounded-full">
                 <X className="w-4 h-4" />
               </button>
@@ -271,29 +271,29 @@ export default function RecurringManager({ uid, accounts = [] }: Props) {
 
             <form onSubmit={(e) => void handleAddRecurring(e)} className="p-6 space-y-5">
               <div>
-                <label htmlFor={`${fieldId}-desc`} className="block text-[10px] font-bold text-quantum-fgMuted uppercase tracking-widest mb-2">Descrição</label>
+                <label htmlFor={`${fieldId}-desc`} className="block text-[11px] font-semibold text-quantum-fgMuted mb-2">Descrição</label>
                 <input id={`${fieldId}-desc`} type="text" value={newDescription} onChange={e => setNewDescription(e.target.value)} required placeholder="Ex: Aluguel, Internet..."
-                  className="w-full bg-quantum-bg border border-quantum-border rounded-xl px-4 py-3 text-sm text-quantum-fg focus:outline-none focus:border-cyan-500 transition-colors placeholder:text-quantum-fgMuted" />
+                  className="w-full bg-quantum-bg border border-quantum-border rounded-xl px-4 py-3 text-sm text-quantum-fg focus:outline-none focus:border-quantum-accent/30 transition-colors placeholder:text-quantum-fgMuted" />
               </div>
 
               <div>
-                <label htmlFor={`${fieldId}-value`} className="block text-[10px] font-bold text-quantum-fgMuted uppercase tracking-widest mb-2">Valor Fixo (R$)</label>
+                <label htmlFor={`${fieldId}-value`} className="block text-[11px] font-semibold text-quantum-fgMuted mb-2">Valor Fixo (R$)</label>
                 <input id={`${fieldId}-value`} type="text" inputMode="decimal" value={newValue} onChange={e => setNewValue(e.target.value)} required placeholder="0,00"
-                  className="w-full bg-quantum-bg border border-quantum-border rounded-xl px-4 py-3 text-sm text-quantum-fg focus:outline-none focus:border-cyan-500 font-mono transition-colors placeholder:text-quantum-fgMuted" />
+                  className="w-full bg-quantum-bg border border-quantum-border rounded-xl px-4 py-3 text-sm text-quantum-fg focus:outline-none focus:border-quantum-accent/30 font-mono transition-colors placeholder:text-quantum-fgMuted" />
               </div>
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label htmlFor={`${fieldId}-cat`} className="block text-[10px] font-bold text-quantum-fgMuted uppercase tracking-widest mb-2">Categoria</label>
-                  <select id={`${fieldId}-cat`} value={newCategory} onChange={e => setNewCategory(e.target.value)} className="w-full bg-quantum-bg border border-quantum-border rounded-xl px-4 py-3 text-sm text-quantum-fg focus:outline-none focus:border-cyan-500 transition-colors">
+                  <label htmlFor={`${fieldId}-cat`} className="block text-[11px] font-semibold text-quantum-fgMuted mb-2">Categoria</label>
+                  <select id={`${fieldId}-cat`} value={newCategory} onChange={e => setNewCategory(e.target.value)} className="w-full bg-quantum-bg border border-quantum-border rounded-xl px-4 py-3 text-sm text-quantum-fg focus:outline-none focus:border-quantum-accent/30 transition-colors">
                     {['Moradia','Transporte','Assinaturas','Saúde','Educação','Outros'].map(c => (
                       <option key={c} value={c}>{c}</option>
                     ))}
                   </select>
                 </div>
                 <div>
-                  <label htmlFor={`${fieldId}-freq`} className="block text-[10px] font-bold text-quantum-fgMuted uppercase tracking-widest mb-2">Frequência</label>
-                  <select id={`${fieldId}-freq`} value={newFrequency} onChange={e => setNewFrequency(e.target.value as 'mensal' | 'anual')} className="w-full bg-quantum-bg border border-quantum-border rounded-xl px-4 py-3 text-sm text-quantum-fg focus:outline-none focus:border-cyan-500 transition-colors">
+                  <label htmlFor={`${fieldId}-freq`} className="block text-[11px] font-semibold text-quantum-fgMuted mb-2">Frequência</label>
+                  <select id={`${fieldId}-freq`} value={newFrequency} onChange={e => setNewFrequency(e.target.value as 'mensal' | 'anual')} className="w-full bg-quantum-bg border border-quantum-border rounded-xl px-4 py-3 text-sm text-quantum-fg focus:outline-none focus:border-quantum-accent/30 transition-colors">
                     <option value="mensal">Mensal</option>
                     <option value="anual">Anual</option>
                   </select>
@@ -302,18 +302,18 @@ export default function RecurringManager({ uid, accounts = [] }: Props) {
 
               <div className={`grid gap-4 ${newFrequency === 'anual' ? 'grid-cols-2' : 'grid-cols-1'}`}>
                 <div>
-                  <label htmlFor={`${fieldId}-dueday`} className="block text-[10px] font-bold text-quantum-fgMuted uppercase tracking-widest mb-2">Dia de Vencimento</label>
+                  <label htmlFor={`${fieldId}-dueday`} className="block text-[11px] font-semibold text-quantum-fgMuted mb-2">Dia de Vencimento</label>
                   <input
                     id={`${fieldId}-dueday`}
                     type="number" min={1} max={31} value={newDueDay}
                     onChange={e => setNewDueDay(Math.min(31, Math.max(1, Number(e.target.value))))}
-                    className="w-full bg-quantum-bg border border-quantum-border rounded-xl px-4 py-3 text-sm text-quantum-fg focus:outline-none focus:border-cyan-500 transition-colors"
+                    className="w-full bg-quantum-bg border border-quantum-border rounded-xl px-4 py-3 text-sm text-quantum-fg focus:outline-none focus:border-quantum-accent/30 transition-colors"
                   />
                 </div>
                 {newFrequency === 'anual' && (
                   <div>
-                    <label htmlFor={`${fieldId}-duemonth`} className="block text-[10px] font-bold text-quantum-fgMuted uppercase tracking-widest mb-2">Mês de Vencimento</label>
-                    <select id={`${fieldId}-duemonth`} value={newDueMonth} onChange={e => setNewDueMonth(Number(e.target.value))} className="w-full bg-quantum-bg border border-quantum-border rounded-xl px-4 py-3 text-sm text-quantum-fg focus:outline-none focus:border-cyan-500 transition-colors">
+                    <label htmlFor={`${fieldId}-duemonth`} className="block text-[11px] font-semibold text-quantum-fgMuted mb-2">Mês de Vencimento</label>
+                    <select id={`${fieldId}-duemonth`} value={newDueMonth} onChange={e => setNewDueMonth(Number(e.target.value))} className="w-full bg-quantum-bg border border-quantum-border rounded-xl px-4 py-3 text-sm text-quantum-fg focus:outline-none focus:border-quantum-accent/30 transition-colors">
                       {['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'].map((m, i) => (
                         <option key={m} value={i + 1}>{m}</option>
                       ))}
@@ -324,8 +324,8 @@ export default function RecurringManager({ uid, accounts = [] }: Props) {
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label htmlFor={`${fieldId}-account`} className="block text-[10px] font-bold text-quantum-fgMuted uppercase tracking-widest mb-2">Conta</label>
-                  <select id={`${fieldId}-account`} value={newAccountId} onChange={e => setNewAccountId(e.target.value)} className="w-full bg-quantum-bg border border-quantum-border rounded-xl px-4 py-3 text-sm text-quantum-fg focus:outline-none focus:border-cyan-500 transition-colors">
+                  <label htmlFor={`${fieldId}-account`} className="block text-[11px] font-semibold text-quantum-fgMuted mb-2">Conta</label>
+                  <select id={`${fieldId}-account`} value={newAccountId} onChange={e => setNewAccountId(e.target.value)} className="w-full bg-quantum-bg border border-quantum-border rounded-xl px-4 py-3 text-sm text-quantum-fg focus:outline-none focus:border-quantum-accent/30 transition-colors">
                     <option value="">Sem conta</option>
                     {assetAccounts.map(a => (
                       <option key={a.id} value={a.id}>{a.name}</option>
@@ -333,8 +333,8 @@ export default function RecurringManager({ uid, accounts = [] }: Props) {
                   </select>
                 </div>
                 <div>
-                  <label htmlFor={`${fieldId}-dayrule`} className="block text-[10px] font-bold text-quantum-fgMuted uppercase tracking-widest mb-2">Fim de semana ou feriado</label>
-                  <select id={`${fieldId}-dayrule`} value={newDayRule} onChange={e => setNewDayRule(e.target.value as BusinessDayRule)} className="w-full bg-quantum-bg border border-quantum-border rounded-xl px-4 py-3 text-sm text-quantum-fg focus:outline-none focus:border-cyan-500 transition-colors">
+                  <label htmlFor={`${fieldId}-dayrule`} className="block text-[11px] font-semibold text-quantum-fgMuted mb-2">Fim de semana ou feriado</label>
+                  <select id={`${fieldId}-dayrule`} value={newDayRule} onChange={e => setNewDayRule(e.target.value as BusinessDayRule)} className="w-full bg-quantum-bg border border-quantum-border rounded-xl px-4 py-3 text-sm text-quantum-fg focus:outline-none focus:border-quantum-accent/30 transition-colors">
                     {(Object.keys(BUSINESS_DAY_LABEL) as BusinessDayRule[]).map(r => (
                       <option key={r} value={r}>{BUSINESS_DAY_LABEL[r]}</option>
                     ))}
@@ -343,7 +343,7 @@ export default function RecurringManager({ uid, accounts = [] }: Props) {
               </div>
 
               <div className="pt-4">
-                <button type="submit" disabled={isProcessing} className="w-full bg-cyan-600 hover:bg-cyan-500 text-white font-bold py-3.5 rounded-xl transition-all shadow-[0_0_15px_rgba(8,145,178,0.3)] disabled:opacity-50 active:scale-[0.98]">
+                <button type="submit" disabled={isProcessing} className="w-full bg-quantum-accent hover:bg-quantum-accent text-[var(--q-on-accent)] font-semibold py-3.5 rounded-xl transition-colors disabled:opacity-50 active:scale-[0.98]">
                   {isProcessing ? 'Processando...' : 'Salvar Compromisso'}
                 </button>
               </div>
@@ -361,19 +361,19 @@ export default function RecurringManager({ uid, accounts = [] }: Props) {
                 <AlertTriangle className="w-6 h-6" />
               </div>
               <div>
-                <h3 className="text-lg font-bold text-quantum-fg">Excluir Contrato?</h3>
+                <h3 className="text-lg font-semibold text-quantum-fg">Excluir Contrato?</h3>
                 <p className="text-xs text-quantum-fgMuted mt-1">Ação irreversível.</p>
               </div>
             </div>
 
             <div className="bg-quantum-bg p-4 rounded-xl mb-6 border border-quantum-border">
-              <p className="text-sm font-bold truncate text-quantum-fg">"{itemToDelete.description}"</p>
+              <p className="text-sm font-semibold truncate text-quantum-fg">"{itemToDelete.description}"</p>
               <p className="text-xs font-mono text-red-400 mt-1">{formatCurrency(itemToDelete.value_cents !== undefined ? fromCentavos(itemToDelete.value_cents) : itemToDelete.value)}</p>
             </div>
 
             <div className="flex gap-3">
-              <button onClick={() => setItemToDelete(null)} className="flex-1 bg-quantum-bgSecondary hover:bg-slate-700 text-quantum-fg font-bold py-3 rounded-xl transition-colors">Cancelar</button>
-              <button onClick={() => void handleDelete()} className="flex-1 bg-red-600 hover:bg-red-500 text-white font-bold py-3 rounded-xl transition-colors shadow-[0_0_15px_rgba(239,68,68,0.3)]">Excluir</button>
+              <button onClick={() => setItemToDelete(null)} className="flex-1 bg-quantum-bgSecondary hover:bg-slate-700 text-quantum-fg font-semibold py-3 rounded-xl transition-colors">Cancelar</button>
+              <button onClick={() => void handleDelete()} className="flex-1 bg-red-600 hover:bg-red-500 text-white font-semibold py-3 rounded-xl transition-colors">Excluir</button>
             </div>
           </div>
         </div>

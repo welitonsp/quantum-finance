@@ -48,7 +48,7 @@ function TypeToggle({ value, onChange }: TypeToggleProps) {
       ]).map(({ val, label, Icon, active }) => (
         <button
           key={val} type="button" onClick={() => onChange(val)}
-          className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg text-sm font-bold transition-all duration-200 border ${value === val ? `${active} shadow-sm` : 'border-transparent text-quantum-fgMuted hover:text-quantum-fg'}`}
+          className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg text-sm font-semibold transition-colors duration-200 border ${value === val ? `${active} shadow-sm` : 'border-transparent text-quantum-fgMuted hover:text-quantum-fg'}`}
         >
           <Icon className="w-4 h-4" />{label}
         </button>
@@ -107,7 +107,7 @@ function CategoryPicker({ value, onChange, categories, search, onSearchChange }:
             return (
               <button
                 key={cat.id ?? cat.normalizedName} type="button" onClick={() => onChange(cat.name)}
-                className={`flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-semibold border transition-all duration-150 bg-gradient-to-br ${meta.color} ${isActive ? 'ring-2 ring-offset-1 ring-offset-slate-900 ring-white/20 scale-[1.03] shadow-md' : 'opacity-60 hover:opacity-90'}`}
+                className={`flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-semibold border transition-colors duration-150 ${meta.color} ${isActive ? 'ring-2 ring-offset-1 ring-offset-slate-900 ring-white/20 scale-[1.03] shadow-md' : 'opacity-60 hover:opacity-90'}`}
               >
                 <span className="text-sm leading-none">{icon}</span>
                 <span className="truncate">{cat.name}</span>
@@ -337,13 +337,9 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
       <motion.div
         variants={panelVariants} initial="hidden" animate="visible" exit="exit"
         className="relative w-full sm:max-w-lg bg-quantum-card border border-quantum-border rounded-t-3xl sm:rounded-2xl shadow-2xl max-h-[92dvh] overflow-y-auto overscroll-contain pb-[env(safe-area-inset-bottom)]"
-        style={{ boxShadow: '0 0 60px rgba(0,230,138,0.08), 0 25px 50px rgba(0,0,0,0.6)' }}
+        style={{ boxShadow: '0 8px 24px rgba(0,0,0,0.24)' }}
         onClick={e => e.stopPropagation()}
       >
-        <div
-          className="absolute top-0 left-0 right-0 h-[2px]"
-          style={{ background: isReceita ? 'linear-gradient(90deg,transparent,#00E68A,transparent)' : 'linear-gradient(90deg,transparent,#ef4444,transparent)' }}
-        />
 
         <div className="flex justify-center pt-3 pb-1 sm:hidden">
           <div className="w-10 h-1 rounded-full bg-quantum-border" />
@@ -355,7 +351,7 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
               {isReceita ? <TrendingUp className="w-5 h-5 text-emerald-400" /> : <TrendingDown className="w-5 h-5 text-red-400" />}
             </div>
             <div>
-              <h2 className="text-base font-bold text-quantum-fg leading-tight">{isEditing ? 'Editar Transação' : 'Nova Transação'}</h2>
+              <h2 className="text-base font-semibold text-quantum-fg leading-tight">{isEditing ? 'Editar Transação' : 'Nova Transação'}</h2>
               {displayAmount && (
                 <span className={`text-sm font-semibold ${isReceita ? 'text-emerald-400' : 'text-red-400'}`}>
                   {isReceita ? '+' : '-'}{displayAmount}
@@ -363,7 +359,7 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
               )}
             </div>
           </div>
-          <button type="button" onClick={onCancelEdit} className="w-8 h-8 rounded-lg flex items-center justify-center text-quantum-fgMuted hover:text-quantum-fg hover:bg-quantum-bgSecondary transition-all">
+          <button type="button" onClick={onCancelEdit} className="w-8 h-8 rounded-lg flex items-center justify-center text-quantum-fgMuted hover:text-quantum-fg hover:bg-quantum-bgSecondary transition-colors">
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -384,12 +380,12 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
 
         <form onSubmit={(e) => void handleSubmit(e)} className="px-6 pb-6 space-y-5">
           <div>
-            <span className="block text-[10px] font-bold text-quantum-fgMuted uppercase tracking-widest mb-2">Tipo</span>
+            <span className="block text-[11px] font-semibold text-quantum-fgMuted mb-2">Tipo</span>
             <TypeToggle value={formData.type} onChange={handleTypeChange} />
           </div>
 
           <div>
-            <label className="flex items-center justify-between text-[10px] font-bold text-quantum-fgMuted uppercase tracking-widest mb-2">
+            <label className="flex items-center justify-between text-[11px] font-semibold text-quantum-fgMuted mb-2">
               <span className="flex items-center gap-1.5"><FileText className="w-3 h-3" /> Descrição</span>
               <span className={descLen > 80 ? 'text-amber-400' : 'text-quantum-fgMuted'}>{descLen}/100</span>
             </label>
@@ -399,7 +395,7 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label htmlFor={`${fieldId}-value`} className="flex items-center gap-1.5 text-[10px] font-bold text-quantum-fgMuted uppercase tracking-widest mb-2">
+              <label htmlFor={`${fieldId}-value`} className="flex items-center gap-1.5 text-[11px] font-semibold text-quantum-fgMuted mb-2">
                 <DollarSign className="w-3 h-3" /> Valor (R$)
               </label>
               <div className="relative">
@@ -409,7 +405,7 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
               </div>
             </div>
             <div>
-              <label htmlFor={`${fieldId}-date`} className="flex items-center gap-1.5 text-[10px] font-bold text-quantum-fgMuted uppercase tracking-widest mb-2">
+              <label htmlFor={`${fieldId}-date`} className="flex items-center gap-1.5 text-[11px] font-semibold text-quantum-fgMuted mb-2">
                 <Calendar className="w-3 h-3" /> Data
               </label>
               <input id={`${fieldId}-date`} type="date" name="date" value={formData.date} onChange={handleChange} className="input-quantum w-full" />
@@ -426,7 +422,7 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
               >
                 <CreditCard className="w-3.5 h-3.5 shrink-0" />
                 Parcelado?
-                <span className={`ml-auto text-[10px] font-bold uppercase tracking-wide ${installmentMode ? 'text-blue-300' : 'text-quantum-fgMuted'}`}>
+                <span className={`ml-auto text-[11px] font-semibold ${installmentMode ? 'text-blue-300' : 'text-quantum-fgMuted'}`}>
                   {installmentMode ? 'Ativo' : 'Não'}
                 </span>
               </button>
@@ -440,7 +436,7 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
                     className="overflow-hidden"
                   >
                     <div className="mt-2 flex items-center gap-3">
-                      <label htmlFor={`${fieldId}-installments`} className="text-[10px] font-bold text-quantum-fgMuted uppercase tracking-widest whitespace-nowrap">
+                      <label htmlFor={`${fieldId}-installments`} className="text-[11px] font-semibold text-quantum-fgMuted whitespace-nowrap">
                         Nº de parcelas
                       </label>
                       <input
@@ -473,9 +469,9 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
           )}
 
           <div>
-            <label className="flex items-center gap-1.5 text-[10px] font-bold text-quantum-fgMuted uppercase tracking-widest mb-2">
+            <label className="flex items-center gap-1.5 text-[11px] font-semibold text-quantum-fgMuted mb-2">
               <Tag className="w-3 h-3" /> Categoria
-              <span className="ml-auto text-quantum-fgMuted normal-case text-[10px]">
+              <span className="ml-auto text-quantum-fgMuted normal-case text-[11px]">
                 {loadingCategories ? 'Carregando…' : `${getCategoryMeta(formData.category).emoji} ${formData.category}`}
               </span>
             </label>
@@ -487,7 +483,7 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
               onSearchChange={setCategorySearch}
             />
             {categoriesError && (
-              <p className="mt-1.5 text-[10px] text-amber-400">
+              <p className="mt-1.5 text-[11px] text-amber-400">
                 Não foi possível carregar categorias salvas. Usando categorias padrão.
               </p>
             )}
@@ -542,7 +538,7 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
                   animate={{ opacity: 1 }}
                   type="button"
                   onClick={() => setNewCatMode(true)}
-                  className="mt-1.5 flex items-center gap-1 text-[10px] text-quantum-accent hover:underline font-bold"
+                  className="mt-1.5 flex items-center gap-1 text-[11px] text-quantum-accent hover:underline font-semibold"
                 >
                   <Plus className="w-3 h-3" /> Nova categoria
                 </motion.button>
@@ -558,7 +554,7 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
           <div className="flex gap-3 pt-2">
             <button type="button" onClick={onCancelEdit} className="btn-quantum-secondary flex-1 py-3 text-sm">Cancelar</button>
             <button type="submit" disabled={isSubmitting}
-              className={`flex-[2] flex items-center justify-center gap-2 py-3 rounded-xl font-bold text-sm transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed ${saved ? 'bg-emerald-500/20 border border-emerald-500/50 text-emerald-300' : 'btn-quantum-primary'}`}>
+              className={`flex-[2] flex items-center justify-center gap-2 py-3 rounded-xl font-semibold text-sm transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed ${saved ? 'bg-emerald-500/20 border border-emerald-500/50 text-emerald-300' : 'btn-quantum-primary'}`}>
               {saved ? (
                 <><CheckCircle className="w-4 h-4" /> Guardado!</>
               ) : isSubmitting ? (
@@ -569,7 +565,7 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
             </button>
           </div>
 
-          <p className="text-center text-[10px] text-quantum-fgMuted -mt-2">
+          <p className="text-center text-[11px] text-quantum-fgMuted -mt-2">
             Pressione <kbd className="px-1 py-0.5 bg-quantum-bgSecondary rounded text-quantum-fgMuted">Esc</kbd> para fechar
           </p>
         </form>

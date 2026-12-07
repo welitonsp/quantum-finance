@@ -72,12 +72,12 @@ export default function KPICards({ transactions, pendingIncomeCents }: Props) {
       label:       'Projeção (fim do mês)',
       value:       projectedBalance,
       sub:         projPositive ? 'Tendência positiva' : 'Atenção ao gasto diário',
-      value_class: projPositive ? 'text-cyan-400' : 'text-amber-400',
+      value_class: projPositive ? 'text-quantum-accent' : 'text-amber-400',
       card_class:  projPositive
-        ? 'border-cyan-500/15 hover:border-cyan-500/30'
+        ? 'border-quantum-accent/15 hover:border-quantum-accent/30'
         : 'border-amber-500/20 hover:border-amber-500/35',
       icon_class:  projPositive
-        ? 'bg-cyan-500/10 text-cyan-400'
+        ? 'bg-quantum-accent/10 text-quantum-accent'
         : 'bg-amber-500/10 text-amber-400',
     },
   ];
@@ -95,7 +95,7 @@ export default function KPICards({ transactions, pendingIncomeCents }: Props) {
             className={`bg-quantum-card border rounded-2xl p-4 flex flex-col gap-3 transition-colors ${card.card_class}`}
           >
             <div className="flex items-start justify-between gap-2">
-              <p className="text-[10px] font-bold text-quantum-fgMuted uppercase tracking-wider leading-tight">
+              <p className="text-[11px] font-semibold text-quantum-fgMuted leading-tight">
                 {card.label}
               </p>
               <div className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${card.icon_class}`}>
@@ -104,7 +104,7 @@ export default function KPICards({ transactions, pendingIncomeCents }: Props) {
             </div>
 
             <div>
-              <p className={`text-lg sm:text-xl font-black font-mono leading-none ${card.value_class}`}>
+              <p className={`text-lg sm:text-xl font-semibold font-mono leading-none ${card.value_class}`}>
                 <CountUp
                   end={card.value}
                   duration={1.4}
@@ -119,7 +119,7 @@ export default function KPICards({ transactions, pendingIncomeCents }: Props) {
                 />
               </p>
               {card.sub && (
-                <p className="text-[10px] text-quantum-fgMuted mt-1.5 leading-tight">{card.sub}</p>
+                <p className="text-[11px] text-quantum-fgMuted mt-1.5 leading-tight">{card.sub}</p>
               )}
             </div>
           </motion.div>

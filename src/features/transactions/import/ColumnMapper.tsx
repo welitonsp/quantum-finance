@@ -52,7 +52,7 @@ export function ColumnMapper({ headers, previewRows, autoMap, onApply, onCancel 
   };
 
   const FIELDS: { key: keyof typeof mapping; label: string; color: string }[] = [
-    { key: 'dateIdx',  label: 'Coluna de Data',      color: 'text-cyan-400'       },
+    { key: 'dateIdx',  label: 'Coluna de Data',      color: 'text-quantum-accent'       },
     { key: 'descIdx',  label: 'Coluna de Descrição',  color: 'text-quantum-fg'     },
     { key: 'valueIdx', label: 'Coluna de Valor',      color: 'text-quantum-accent' },
   ];
@@ -67,7 +67,7 @@ export function ColumnMapper({ headers, previewRows, autoMap, onApply, onCancel 
       </div>
 
       <div className="space-y-3 rounded-xl border border-quantum-border bg-quantum-bgSecondary/40 p-3.5">
-        <h4 className="text-xs font-bold uppercase tracking-wider text-quantum-fg">Sugestões de mapeamento</h4>
+        <h4 className="text-xs font-semibold text-quantum-fg">Sugestões de mapeamento</h4>
         <div className="flex flex-col gap-2 sm:flex-row">
           <select
             value={selectedSuggestion}
@@ -99,7 +99,7 @@ export function ColumnMapper({ headers, previewRows, autoMap, onApply, onCancel 
       <div className="space-y-3">
         {FIELDS.map(({ key, label, color }) => (
           <div key={key}>
-            <label className={`text-xs font-bold uppercase tracking-wider mb-1.5 block ${color}`}>{label}</label>
+            <label className={`text-xs font-semibold mb-1.5 block ${color}`}>{label}</label>
             <select
               value={mapping[key]}
               onChange={e => set(key, e.target.value === '' ? '' : Number(e.target.value))}
@@ -117,7 +117,7 @@ export function ColumnMapper({ headers, previewRows, autoMap, onApply, onCancel 
 
       {previewRows.length > 0 && (
         <div>
-          <p className="text-xs text-quantum-fgMuted uppercase tracking-wider mb-2">
+          <p className="text-xs text-quantum-fgMuted mb-2">
             Pré-visualização (primeiras {previewRows.length} linhas)
           </p>
           <div className="overflow-x-auto rounded-xl border border-quantum-border">
@@ -125,8 +125,8 @@ export function ColumnMapper({ headers, previewRows, autoMap, onApply, onCancel 
               <thead>
                 <tr className="bg-quantum-bgSecondary">
                   {headers.map((h, i) => (
-                    <th key={i} scope="col" className={`px-3 py-2 text-left font-bold border-b border-quantum-border truncate max-w-[100px] ${
-                      i === Number(mapping.dateIdx)  ? 'text-cyan-400' :
+                    <th key={i} scope="col" className={`px-3 py-2 text-left font-semibold border-b border-quantum-border truncate max-w-[100px] ${
+                      i === Number(mapping.dateIdx)  ? 'text-quantum-accent' :
                       i === Number(mapping.descIdx)  ? 'text-quantum-fg' :
                       i === Number(mapping.valueIdx) ? 'text-quantum-accent' :
                       'text-quantum-fgMuted'
@@ -139,7 +139,7 @@ export function ColumnMapper({ headers, previewRows, autoMap, onApply, onCancel 
                   <tr key={ri} className="border-b border-quantum-border/50 last:border-0">
                     {row.map((cell, ci) => (
                       <td key={ci} className={`px-3 py-2 truncate max-w-[100px] ${
-                        ci === Number(mapping.dateIdx)  ? 'text-cyan-400  font-mono' :
+                        ci === Number(mapping.dateIdx)  ? 'text-quantum-accent  font-mono' :
                         ci === Number(mapping.descIdx)  ? 'text-quantum-fg' :
                         ci === Number(mapping.valueIdx) ? 'text-quantum-accent font-mono' :
                         'text-quantum-fgMuted'

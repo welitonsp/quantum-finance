@@ -32,14 +32,14 @@ export default function ShoppingRadarCard({ observations, onShowPriceHistory }: 
   return (
     <section
       aria-label="Radar de Compras"
-      className="rounded-2xl border border-emerald-500/20 bg-gradient-to-br from-emerald-950/25 to-quantum-card p-5 space-y-4"
+      className="rounded-2xl border border-quantum-border bg-quantum-card p-5 space-y-4"
     >
       <div className="flex items-center gap-2">
         <div className="w-8 h-8 rounded-xl bg-emerald-500/10 flex items-center justify-center shrink-0">
           <Radar size={17} className="text-emerald-400" />
         </div>
         <div className="min-w-0">
-          <h2 className="text-sm font-black text-quantum-fg">Radar de Compras</h2>
+          <h2 className="text-sm font-semibold text-quantum-fg">Radar de Compras</h2>
           <p className="text-[11px] text-quantum-muted">Derivado das suas notas fiscais reais</p>
         </div>
       </div>
@@ -47,7 +47,7 @@ export default function ShoppingRadarCard({ observations, onShowPriceHistory }: 
       {hasSavings && (
         <div className="flex items-baseline gap-2">
           <PiggyBank size={18} className="text-emerald-400 shrink-0 self-center" />
-          <span className="text-2xl font-black text-emerald-400 font-mono">
+          <span className="text-2xl font-semibold text-emerald-400 font-mono">
             {formatBRL(radar.totalPotentialSavingsCents)}
           </span>
           <span className="text-xs text-quantum-muted">
@@ -71,7 +71,7 @@ export default function ShoppingRadarCard({ observations, onShowPriceHistory }: 
                 <span className="flex items-center gap-1.5 text-xs shrink-0 ml-2">
                   <span className="text-quantum-muted truncate max-w-[7rem]">{o.cheapestStore}</span>
                   <ArrowRight size={12} className="text-emerald-400 shrink-0" />
-                  <span className="font-mono font-bold text-emerald-400">
+                  <span className="font-mono font-semibold text-emerald-400">
                     −{formatBRL(o.savingsCents)}
                   </span>
                 </span>
@@ -84,7 +84,7 @@ export default function ShoppingRadarCard({ observations, onShowPriceHistory }: 
       {/* Alertas de alta */}
       {radar.alerts.length > 0 && (
         <div className="pt-1 border-t border-quantum-border/60 space-y-1.5">
-          <p className="text-[10px] uppercase font-bold text-quantum-muted tracking-wider pt-2">
+          <p className="text-[11px] font-semibold text-quantum-muted pt-2">
             Subiram de preço
           </p>
           {radar.alerts.map((a) => (

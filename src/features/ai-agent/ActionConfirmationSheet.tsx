@@ -74,7 +74,7 @@ function ImpactPreview({ currentBalanceCents, amountCents, direction }: ImpactPr
 
   return (
     <div className="rounded-2xl border border-quantum-border bg-quantum-card/50 px-4 py-3 space-y-2">
-      <p className="flex items-center gap-2 text-xs font-bold text-quantum-fgMuted">
+      <p className="flex items-center gap-2 text-xs font-semibold text-quantum-fgMuted">
         <Wallet className="w-3.5 h-3.5 shrink-0 text-quantum-accent" />
         Impacto no saldo
       </p>
@@ -89,7 +89,7 @@ function ImpactPreview({ currentBalanceCents, amountCents, direction }: ImpactPr
       <div className="flex items-center justify-between gap-3">
         <span className="text-xs text-quantum-fgMuted">Depois</span>
         <span className="flex items-center justify-end gap-2 text-right">
-          <span className={`font-mono text-base font-bold ${afterColor}`}>
+          <span className={`font-mono text-base font-semibold ${afterColor}`}>
             {formatBRL(afterCents)}
           </span>
           <span className={`flex items-center gap-0.5 font-mono text-[11px] ${afterColor}`}>
@@ -172,7 +172,7 @@ export function ActionConfirmationSheet({
             <div key={label} className="flex items-center justify-between gap-3 px-4 py-2.5">
               <span className="text-xs text-quantum-fgMuted">{label}</span>
               <span
-                className={`text-right font-mono font-bold ${
+                className={`text-right font-mono font-semibold ${
                   emphasis ? 'text-base text-quantum-fg' : 'text-sm text-quantum-fg'
                 }`}
               >
@@ -231,7 +231,7 @@ export function ActionConfirmationSheet({
         {succeeded && (
           <p
             role="status"
-            className="flex items-center gap-2 text-sm text-emerald-300 font-bold"
+            className="flex items-center gap-2 text-sm text-emerald-300 font-semibold"
           >
             <CheckCircle2 className="w-4 h-4 shrink-0" />
             {successMessage ?? 'Ação registrada com sucesso.'}

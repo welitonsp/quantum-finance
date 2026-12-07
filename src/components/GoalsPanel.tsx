@@ -41,7 +41,7 @@ function GoalCard({
   const remaining = Math.max(goal.targetCents - goal.currentCents, 0) as Centavos;
   const days      = daysLeft(goal.deadline);
   const done      = pct >= 100;
-  const barColor  = done ? 'bg-emerald-500' : pct >= 66 ? 'bg-blue-500' : pct >= 33 ? 'bg-amber-500' : 'bg-purple-500';
+  const barColor  = done ? 'bg-emerald-500' : pct >= 66 ? 'bg-blue-500' : pct >= 33 ? 'bg-amber-500' : 'bg-quantum-accent';
 
   const [editing, setEditing] = useState(false);
   const [editVal, setEditVal] = useState('');
@@ -70,9 +70,9 @@ function GoalCard({
         <div className="flex items-center gap-2">
           <span className="text-xl">{goal.emoji ?? '🎯'}</span>
           <div>
-            <p className="text-sm font-bold text-quantum-fg leading-tight">{goal.name}</p>
+            <p className="text-sm font-semibold text-quantum-fg leading-tight">{goal.name}</p>
             {days !== null && (
-              <p className={`text-[10px] flex items-center gap-1 mt-0.5 ${days < 30 ? 'text-red-400' : 'text-quantum-fgMuted'}`}>
+              <p className={`text-[11px] flex items-center gap-1 mt-0.5 ${days < 30 ? 'text-red-400' : 'text-quantum-fgMuted'}`}>
                 <Calendar className="w-2.5 h-2.5" />
                 {days > 0 ? `${days} dias restantes` : days === 0 ? 'Prazo hoje!' : 'Prazo expirado'}
               </p>
@@ -81,7 +81,7 @@ function GoalCard({
         </div>
         <div className="flex items-center gap-1 shrink-0">
           {done && <Check className="w-4 h-4 text-emerald-400 mr-1" />}
-          <button onClick={openEdit} title="Atualizar progresso" className="p-1 rounded-lg text-quantum-fgMuted hover:text-purple-400 hover:bg-purple-500/10 transition-colors">
+          <button onClick={openEdit} title="Atualizar progresso" className="p-1 rounded-lg text-quantum-fgMuted hover:text-quantum-fgMuted hover:bg-quantum-bgSecondary transition-colors">
             <Pencil className="w-3.5 h-3.5" />
           </button>
           <button onClick={() => onDelete(goal.id)} className="p-1 rounded-lg text-quantum-fgMuted hover:text-red-400 hover:bg-red-500/10 transition-colors" aria-label={`Remover meta ${goal.name}`}>
@@ -115,8 +115,8 @@ function GoalCard({
                   className="input-quantum w-full pl-7 text-sm py-1.5"
                 />
               </div>
-              <button onClick={() => void saveEdit()} disabled={saving} className="p-1.5 rounded-lg bg-purple-500/20 border border-purple-500/40 text-purple-300 hover:bg-purple-500/30 transition-colors disabled:opacity-50">
-                {saving ? <span className="w-3.5 h-3.5 border-2 border-purple-400/40 border-t-purple-400 rounded-full animate-spin block" /> : <Check className="w-3.5 h-3.5" />}
+              <button onClick={() => void saveEdit()} disabled={saving} className="p-1.5 rounded-lg bg-quantum-bgSecondary border border-quantum-border text-quantum-fgMuted hover:bg-quantum-bgSecondary transition-colors disabled:opacity-50">
+                {saving ? <span className="w-3.5 h-3.5 border-2 border-quantum-border border-t-quantum-border rounded-full animate-spin block" /> : <Check className="w-3.5 h-3.5" />}
               </button>
               <button onClick={() => setEditing(false)} className="p-1.5 rounded-lg text-quantum-fgMuted hover:text-quantum-fg bg-quantum-bgSecondary border border-quantum-border transition-colors">
                 <X className="w-3.5 h-3.5" />
@@ -125,23 +125,23 @@ function GoalCard({
           </motion.div>
         ) : (
           <motion.div key="info" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-1">
-            <div className="flex items-center justify-between text-[10px] text-quantum-fgMuted">
+            <div className="flex items-center justify-between text-[11px] text-quantum-fgMuted">
               <span>
-                <span className="font-bold text-quantum-fg">{formatBRL(goal.currentCents)}</span>
+                <span className="font-semibold text-quantum-fg">{formatBRL(goal.currentCents)}</span>
                 {' / '}
                 {formatBRL(goal.targetCents)}
               </span>
-              <span className={`font-bold ${done ? 'text-emerald-400' : ''}`}>
+              <span className={`font-semibold ${done ? 'text-emerald-400' : ''}`}>
                 {done ? '✓ Concluída' : `Faltam ${formatBRL(remaining)}`}
               </span>
-              <span className="font-mono font-bold">{formatPercent(pct, 0)}</span>
+              <span className="font-mono font-semibold">{formatPercent(pct, 0)}</span>
             </div>
             {!done && goal.monthlyContributionNeeded > 0 && (
-              <div className="flex items-center gap-1 text-[10px] text-quantum-fgMuted">
+              <div className="flex items-center gap-1 text-[11px] text-quantum-fgMuted">
                 <TrendingUp className="w-3 h-3 shrink-0 text-blue-400" />
                 <span>
                   Economize{' '}
-                  <span className="font-bold text-blue-400">
+                  <span className="font-semibold text-blue-400">
                     {formatBRL(goal.monthlyContributionNeeded)}
                   </span>
                   /mês para atingir a meta
@@ -149,9 +149,9 @@ function GoalCard({
               </div>
             )}
             {!done && goal.inflatedTargetCents > goal.targetCents && (
-              <p className="text-[10px] text-quantum-fgMuted" title={`IPCA de referência de ${formatReferenceIpca()} ao ano; não é previsão.`}>
+              <p className="text-[11px] text-quantum-fgMuted" title={`IPCA de referência de ${formatReferenceIpca()} ao ano; não é previsão.`}>
                 Em valores de hoje: no prazo, a meta vai custar{' '}
-                <span className="font-bold text-amber-400">{formatBRL(goal.inflatedTargetCents)}</span>
+                <span className="font-semibold text-amber-400">{formatBRL(goal.inflatedTargetCents)}</span>
                 {goal.currentCents < goal.inflatedTargetCents && goal.monthlyContributionNeededReal > 0 && (
                   <> · {formatBRL(goal.monthlyContributionNeededReal)}/mês</>
                 )}
@@ -199,7 +199,7 @@ function NewGoalForm({ onSave, onCancel }: NewGoalFormProps) {
   };
 
   return (
-    <div className="bg-quantum-bgSecondary/80 border border-purple-500/30 rounded-2xl p-4 space-y-3">
+    <div className="bg-quantum-bgSecondary/80 border border-quantum-border rounded-2xl p-4 space-y-3">
       {error && (
         <div className="flex items-center gap-2 text-red-400 text-xs">
           <AlertCircle className="w-3.5 h-3.5 shrink-0" />{error}
@@ -210,7 +210,7 @@ function NewGoalForm({ onSave, onCancel }: NewGoalFormProps) {
         {GOAL_EMOJIS.map(e => (
           <button
             key={e} type="button" onClick={() => setEmoji(e)}
-            className={`text-xl p-1.5 rounded-lg transition-colors ${emoji === e ? 'bg-purple-500/20 ring-1 ring-purple-500/50' : 'hover:bg-quantum-bgSecondary'}`}
+            className={`text-xl p-1.5 rounded-lg transition-colors ${emoji === e ? 'bg-quantum-bgSecondary ring-1 ring-quantum-border' : 'hover:bg-quantum-bgSecondary'}`}
           >
             {e}
           </button>
@@ -242,9 +242,9 @@ function NewGoalForm({ onSave, onCancel }: NewGoalFormProps) {
       <div className="flex gap-2">
         <button
           type="button" onClick={() => void handleSave()} disabled={saving}
-          className="flex-1 flex items-center justify-center gap-2 py-2 rounded-xl text-sm font-bold bg-purple-500/20 border border-purple-500/40 text-purple-300 hover:bg-purple-500/30 transition-colors disabled:opacity-50"
+          className="flex-1 flex items-center justify-center gap-2 py-2 rounded-xl text-sm font-semibold bg-quantum-bgSecondary border border-quantum-border text-quantum-fgMuted hover:bg-quantum-bgSecondary transition-colors disabled:opacity-50"
         >
-          {saving ? <span className="w-4 h-4 border-2 border-purple-400/40 border-t-purple-400 rounded-full animate-spin" /> : <Check className="w-4 h-4" />}
+          {saving ? <span className="w-4 h-4 border-2 border-quantum-border border-t-quantum-border rounded-full animate-spin" /> : <Check className="w-4 h-4" />}
           Criar Meta
         </button>
         <button type="button" onClick={onCancel} className="px-3 py-2 rounded-xl text-sm text-quantum-fgMuted hover:text-quantum-fg bg-quantum-bgSecondary border border-quantum-border transition-colors">
@@ -286,11 +286,11 @@ export default function GoalsPanel({ uid, ativosCents, monthlyExpensesCents }: P
     >
       <div className="flex items-center justify-between mb-5">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-purple-500/15 flex items-center justify-center border border-purple-500/25">
-            <Target className="w-5 h-5 text-purple-400" />
+          <div className="w-10 h-10 rounded-xl bg-quantum-bgSecondary flex items-center justify-center border border-quantum-border">
+            <Target className="w-5 h-5 text-quantum-fgMuted" />
           </div>
           <div>
-            <h3 className="text-base font-black text-quantum-fg">Metas de Poupança</h3>
+            <h3 className="text-base font-semibold text-quantum-fg">Metas de Poupança</h3>
             <p className="text-[11px] text-quantum-fgMuted">
               {goals.length === 0 ? 'Nenhuma meta definida' : `${goals.length} meta${goals.length > 1 ? 's' : ''}`}
               {ativosCents !== undefined && ativosCents > 0 && (
@@ -302,7 +302,7 @@ export default function GoalsPanel({ uid, ativosCents, monthlyExpensesCents }: P
         {!adding && (
           <button
             onClick={() => setAdding(true)}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border border-purple-500/40 text-purple-300 hover:bg-purple-500/10 transition-colors"
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border border-quantum-border text-quantum-fgMuted hover:bg-quantum-bgSecondary transition-colors"
           >
             <Plus className="w-3.5 h-3.5" /> Nova meta
           </button>
@@ -335,7 +335,7 @@ export default function GoalsPanel({ uid, ativosCents, monthlyExpensesCents }: P
           <p className="text-quantum-fgMuted text-sm">Defina uma meta para acompanhar seu progresso.</p>
           <button
             onClick={() => setAdding(true)}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold bg-purple-500/15 border border-purple-500/30 text-purple-300 hover:bg-purple-500/25 transition-colors"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold bg-quantum-bgSecondary border border-quantum-border text-quantum-fgMuted hover:bg-quantum-bgSecondary transition-colors"
           >
             <Plus className="w-4 h-4" /> Criar primeira meta
           </button>

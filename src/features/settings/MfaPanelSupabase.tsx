@@ -120,7 +120,7 @@ export default function MfaPanelSupabase({ mandatory = true }: Props = {}) {
         {enrolled
           ? <ShieldCheck className="w-5 h-5 text-emerald-400" aria-hidden />
           : <ShieldOff className="w-5 h-5 text-amber-400" aria-hidden />}
-        <h3 className="text-sm font-bold uppercase tracking-wider text-quantum-fg">
+        <h3 className="text-sm font-semibold text-quantum-fg">
           Verificação em duas etapas (TOTP)
         </h3>
       </div>
@@ -134,7 +134,7 @@ export default function MfaPanelSupabase({ mandatory = true }: Props = {}) {
           {factors.map((f) => (
             <div key={f.id} className="flex items-center justify-between bg-quantum-bgSecondary border border-quantum-border rounded-lg px-3 py-2">
               <span className="text-xs text-quantum-fg flex items-center gap-2">
-                <KeyRound className="w-4 h-4 text-cyan-400" aria-hidden />
+                <KeyRound className="w-4 h-4 text-quantum-accent" aria-hidden />
                 {f.friendlyName ?? 'App autenticador'}
               </span>
               {!mandatory && (
@@ -158,7 +158,7 @@ export default function MfaPanelSupabase({ mandatory = true }: Props = {}) {
           <button
             onClick={() => void handleStart()}
             disabled={busy}
-            className="text-xs font-bold uppercase tracking-wider bg-cyan-500/15 text-cyan-300 border border-cyan-500/40 rounded-lg px-4 py-2 hover:bg-cyan-500/25 transition-colors disabled:opacity-60"
+            className="text-xs font-semibold bg-quantum-accent/15 text-quantum-accent border border-quantum-accent/40 rounded-lg px-4 py-2 hover:bg-quantum-accent/25 transition-colors disabled:opacity-60"
           >
             {busy ? 'A preparar…' : mandatory ? 'Configurar app autenticador' : 'Ativar verificação em duas etapas'}
           </button>
@@ -197,12 +197,12 @@ export default function MfaPanelSupabase({ mandatory = true }: Props = {}) {
               onKeyDown={(e) => { if (e.key === 'Enter') void handleConfirm(); }}
               placeholder="000000"
               aria-label="Código do app autenticador"
-              className="w-32 text-center font-mono tracking-[0.3em] bg-quantum-bgSecondary border border-quantum-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-cyan-500"
+              className="w-32 text-center font-mono bg-quantum-bgSecondary border border-quantum-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-quantum-accent/30"
             />
             <button
               onClick={() => void handleConfirm()}
               disabled={busy}
-              className="text-xs font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 rounded-lg px-4 py-2 hover:bg-emerald-500/25 transition-colors disabled:opacity-60"
+              className="text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 rounded-lg px-4 py-2 hover:bg-emerald-500/25 transition-colors disabled:opacity-60"
             >
               {busy ? 'A confirmar…' : 'Confirmar'}
             </button>

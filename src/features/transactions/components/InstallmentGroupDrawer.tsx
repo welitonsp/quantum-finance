@@ -75,8 +75,6 @@ export default function InstallmentGroupDrawer({ uid, groupId, onClose, onCancel
           className="relative w-full sm:max-w-lg bg-quantum-card border border-quantum-border rounded-t-3xl sm:rounded-2xl shadow-2xl overflow-hidden max-h-[90vh] flex flex-col"
           onClick={e => e.stopPropagation()}
         >
-          {/* Top bar */}
-          <div className="absolute top-0 left-0 right-0 h-[2px]" style={{ background: 'linear-gradient(90deg,transparent,#a855f7,transparent)' }} />
 
           <div className="flex justify-center pt-3 pb-1 sm:hidden">
             <div className="w-10 h-1 rounded-full bg-quantum-border" />
@@ -84,17 +82,17 @@ export default function InstallmentGroupDrawer({ uid, groupId, onClose, onCancel
 
           <div className="flex items-center justify-between px-6 pt-5 pb-4 shrink-0">
             <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-purple-500/15 flex items-center justify-center">
-                <CreditCard className="w-5 h-5 text-purple-400" />
+              <div className="w-9 h-9 rounded-xl bg-quantum-bgSecondary flex items-center justify-center">
+                <CreditCard className="w-5 h-5 text-quantum-fgMuted" />
               </div>
               <div>
-                <h2 className="text-base font-bold text-quantum-fg leading-tight">Parcelamento</h2>
+                <h2 className="text-base font-semibold text-quantum-fg leading-tight">Parcelamento</h2>
                 <p className="text-[11px] text-quantum-fgMuted">
                   {total} parcelas · {totalCents > 0 ? formatBRL(totalCents) : '—'} total
                 </p>
               </div>
             </div>
-            <button onClick={onClose} className="w-8 h-8 rounded-lg flex items-center justify-center text-quantum-fgMuted hover:text-quantum-fg hover:bg-quantum-bgSecondary transition-all">
+            <button onClick={onClose} className="w-8 h-8 rounded-lg flex items-center justify-center text-quantum-fgMuted hover:text-quantum-fg hover:bg-quantum-bgSecondary transition-colors">
               <X className="w-4 h-4" />
             </button>
           </div>
@@ -135,17 +133,17 @@ export default function InstallmentGroupDrawer({ uid, groupId, onClose, onCancel
                         : 'bg-emerald-500/5 border-emerald-500/15'
                     }`}
                   >
-                    <div className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${future ? 'bg-purple-500/15 text-purple-400' : 'bg-emerald-500/15 text-emerald-400'}`}>
+                    <div className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${future ? 'bg-quantum-bgSecondary text-quantum-fgMuted' : 'bg-emerald-500/15 text-emerald-400'}`}>
                       {future ? <Clock className="w-3.5 h-3.5" /> : <CheckCircle className="w-3.5 h-3.5" />}
                     </div>
 
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-semibold text-quantum-fg truncate">{tx.description}</p>
-                      <p className="text-[10px] text-quantum-fgMuted">{tx.date} · Parcela {idx}/{total}</p>
+                      <p className="text-[11px] text-quantum-fgMuted">{tx.date} · Parcela {idx}/{total}</p>
                     </div>
 
                     <div className="flex items-center gap-2 shrink-0">
-                      <span className="font-mono text-sm font-bold text-quantum-fg">
+                      <span className="font-mono text-sm font-semibold text-quantum-fg">
                         {formatBRL(cents)}
                       </span>
 
@@ -155,14 +153,14 @@ export default function InstallmentGroupDrawer({ uid, groupId, onClose, onCancel
                             <button
                               onClick={() => void handleCancel(idx - 1)}
                               disabled={canceling}
-                              className="text-[10px] font-bold px-2 py-1 rounded-lg bg-red-500/20 border border-red-500/40 text-red-300 hover:bg-red-500/30 transition-colors disabled:opacity-50"
+                              className="text-[11px] font-semibold px-2 py-1 rounded-lg bg-red-500/20 border border-red-500/40 text-red-300 hover:bg-red-500/30 transition-colors disabled:opacity-50"
                             >
                               {canceling ? '…' : 'Confirmar'}
                             </button>
                             <button
                               onClick={() => setConfirmFrom(null)}
                               disabled={canceling}
-                              className="text-[10px] font-bold px-2 py-1 rounded-lg bg-quantum-bgSecondary border border-quantum-border text-quantum-fgMuted hover:text-quantum-fg transition-colors"
+                              className="text-[11px] font-semibold px-2 py-1 rounded-lg bg-quantum-bgSecondary border border-quantum-border text-quantum-fgMuted hover:text-quantum-fg transition-colors"
                             >
                               Não
                             </button>
@@ -188,11 +186,11 @@ export default function InstallmentGroupDrawer({ uid, groupId, onClose, onCancel
           {!loading && installments.length > 0 && (
             <div className="shrink-0 border-t border-quantum-border px-6 py-4 flex items-center justify-between gap-4 bg-quantum-bgSecondary/30">
               <div className="text-[11px] text-quantum-fgMuted">
-                <span className="text-emerald-400 font-bold">{paidTxs.length} pagas</span>
-                {futureTxs.length > 0 && <span className="ml-2 text-purple-400 font-bold">{futureTxs.length} futuras</span>}
+                <span className="text-emerald-400 font-semibold">{paidTxs.length} pagas</span>
+                {futureTxs.length > 0 && <span className="ml-2 text-quantum-fgMuted font-semibold">{futureTxs.length} futuras</span>}
               </div>
               {futureTxs.length > 0 && (
-                <p className="text-[10px] text-quantum-fgMuted">
+                <p className="text-[11px] text-quantum-fgMuted">
                   Clique em <Trash2 className="inline w-3 h-3" /> numa parcela futura para cancelar ela e as seguintes.
                 </p>
               )}

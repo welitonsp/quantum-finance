@@ -31,7 +31,7 @@ const KIND_CFG: Record<EventKind, {
   income:       { dot: 'bg-emerald-400', badge: 'bg-emerald-500/10 border-emerald-500/25 text-emerald-400', text: 'text-emerald-400', icon: Repeat,     name: 'Receita Fixa'    },
   'bill-due':   { dot: 'bg-blue-400',    badge: 'bg-blue-500/10 border-blue-500/25 text-blue-400',        text: 'text-blue-400',    icon: CreditCard, name: 'Venc. Fatura'    },
   'bill-closing': { dot: 'bg-amber-400', badge: 'bg-amber-500/10 border-amber-500/25 text-amber-400',     text: 'text-amber-400',   icon: CreditCard, name: 'Fechamento'      },
-  goal:         { dot: 'bg-purple-400',  badge: 'bg-purple-500/10 border-purple-500/25 text-purple-400',  text: 'text-purple-400',  icon: Target,     name: 'Prazo de Meta'   },
+  goal:         { dot: 'bg-quantum-accent',  badge: 'bg-quantum-bgSecondary border-quantum-border text-quantum-fgMuted',  text: 'text-quantum-fgMuted',  icon: Target,     name: 'Prazo de Meta'   },
 };
 
 const MESES = [
@@ -135,7 +135,7 @@ export default function CalendarPage({ uid }: Props) {
           <CalendarDays className="w-5 h-5 text-quantum-accent" />
         </div>
         <div>
-          <h1 className="text-xl font-black text-quantum-fg">Calendário Financeiro</h1>
+          <h1 className="text-xl font-semibold text-quantum-fg">Calendário Financeiro</h1>
           <p className="text-xs text-quantum-fgMuted">Vencimentos, fechamentos de cartão e prazos de metas</p>
         </div>
       </div>
@@ -145,15 +145,15 @@ export default function CalendarPage({ uid }: Props) {
         <button
           onClick={prevMonth}
           aria-label="Mês anterior"
-          className="p-2 rounded-xl bg-quantum-card border border-quantum-border hover:border-quantum-accent/40 text-quantum-fgMuted hover:text-quantum-fg transition-all"
+          className="p-2 rounded-xl bg-quantum-card border border-quantum-border hover:border-quantum-accent/40 text-quantum-fgMuted hover:text-quantum-fg transition-colors"
         >
           <ChevronLeft className="w-5 h-5" />
         </button>
-        <h2 className="text-lg font-black text-quantum-fg">{MESES[month]} {year}</h2>
+        <h2 className="text-lg font-semibold text-quantum-fg">{MESES[month]} {year}</h2>
         <button
           onClick={nextMonth}
           aria-label="Próximo mês"
-          className="p-2 rounded-xl bg-quantum-card border border-quantum-border hover:border-quantum-accent/40 text-quantum-fgMuted hover:text-quantum-fg transition-all"
+          className="p-2 rounded-xl bg-quantum-card border border-quantum-border hover:border-quantum-accent/40 text-quantum-fgMuted hover:text-quantum-fg transition-colors"
         >
           <ChevronRight className="w-5 h-5" />
         </button>
@@ -164,7 +164,7 @@ export default function CalendarPage({ uid }: Props) {
         {(Object.entries(KIND_CFG) as [EventKind, (typeof KIND_CFG)[EventKind]][]).map(([kind, cfg]) => (
           <div key={kind} className="flex items-center gap-1.5">
             <div className={`w-2.5 h-2.5 rounded-full ${cfg.dot}`} />
-            <span className="text-[10px] text-quantum-fgMuted font-medium">{cfg.name}</span>
+            <span className="text-[11px] text-quantum-fgMuted font-medium">{cfg.name}</span>
           </div>
         ))}
       </div>
@@ -175,7 +175,7 @@ export default function CalendarPage({ uid }: Props) {
           {/* Cabeçalho dos dias da semana */}
           <div className="grid grid-cols-7 border-b border-quantum-border">
             {DIAS_SEMANA.map(d => (
-              <div key={d} className="py-2.5 text-center text-[10px] font-bold text-quantum-fgMuted uppercase tracking-wider">
+              <div key={d} className="py-2.5 text-center text-[11px] font-semibold text-quantum-fgMuted">
                 {d}
               </div>
             ))}
@@ -196,14 +196,14 @@ export default function CalendarPage({ uid }: Props) {
                   onClick={() => isValid && setSelectedDay(prev => prev === day ? null : day)}
                   disabled={!isValid}
                   className={[
-                    'relative min-h-[72px] p-1.5 border-b border-r border-quantum-border/30 flex flex-col items-start transition-all',
+                    'relative min-h-[72px] p-1.5 border-b border-r border-quantum-border/30 flex flex-col items-start transition-colors',
                     !isValid    ? 'cursor-default' : 'cursor-pointer hover:bg-quantum-bgSecondary/50',
                     isSelected  ? 'bg-quantum-accent/5 border-l-2 border-l-quantum-accent' : '',
                   ].join(' ')}
                 >
                   {isValid && (
                     <>
-                      <span className={`text-xs font-bold w-6 h-6 flex items-center justify-center rounded-full mb-1 ${
+                      <span className={`text-xs font-semibold w-6 h-6 flex items-center justify-center rounded-full mb-1 ${
                         todayDay
                           ? 'bg-quantum-accent text-quantum-bg'
                           : isSelected
@@ -217,7 +217,7 @@ export default function CalendarPage({ uid }: Props) {
                           <div key={evt.id} className={`w-1.5 h-1.5 rounded-full ${KIND_CFG[evt.kind].dot}`} />
                         ))}
                         {events.length > 3 && (
-                          <span className="text-[8px] text-quantum-fgMuted font-bold">+{events.length - 3}</span>
+                          <span className="text-[11px] text-quantum-fgMuted font-semibold">+{events.length - 3}</span>
                         )}
                       </div>
                     </>
@@ -233,7 +233,7 @@ export default function CalendarPage({ uid }: Props) {
           {selectedDay !== null ? (
             <div>
               <div className="flex items-center gap-2 mb-4">
-                <div className={`w-8 h-8 rounded-xl flex items-center justify-center text-sm font-black ${
+                <div className={`w-8 h-8 rounded-xl flex items-center justify-center text-sm font-semibold ${
                   isToday(selectedDay)
                     ? 'bg-quantum-accent text-quantum-bg'
                     : 'bg-quantum-bgSecondary text-quantum-fg'
@@ -241,10 +241,10 @@ export default function CalendarPage({ uid }: Props) {
                   {selectedDay}
                 </div>
                 <div>
-                  <p className="text-sm font-black text-quantum-fg">
+                  <p className="text-sm font-semibold text-quantum-fg">
                     {String(selectedDay).padStart(2, '0')}/{String(month + 1).padStart(2, '0')}/{year}
                   </p>
-                  <p className="text-[10px] text-quantum-fgMuted">
+                  <p className="text-[11px] text-quantum-fgMuted">
                     {selectedEvents.length} evento{selectedEvents.length !== 1 ? 's' : ''}
                   </p>
                 </div>
@@ -261,7 +261,7 @@ export default function CalendarPage({ uid }: Props) {
                       <div key={evt.id} className={`flex items-center gap-3 p-3 rounded-xl border ${cfg.badge}`}>
                         <Icon className="w-4 h-4 shrink-0" />
                         <div className="min-w-0 flex-1">
-                          <p className="text-xs font-bold truncate">{evt.label}</p>
+                          <p className="text-xs font-semibold truncate">{evt.label}</p>
                           {evt.amountCents > 0 && (
                             <MoneyDisplay
                               cents={evt.amountCents}
