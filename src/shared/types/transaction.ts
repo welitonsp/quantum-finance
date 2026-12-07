@@ -140,6 +140,15 @@ export interface CardFutureInvoice {
   netCents: Centavos;
 }
 
+/** Saldo calculado pelos lançamentos locais; não confirma saldo no emissor. */
+export interface CardInvoicePaymentOption {
+  competencia: string;
+  netCents: Centavos;
+  closingDateISO: string;
+  dueDateISO: string | null;
+  status: 'open' | 'closed' | 'past-due-date';
+}
+
 export interface CardMetrics {
   /** @deprecated use limitCents + formatBRL for display */
   limitVal: number;
@@ -169,6 +178,7 @@ export interface CardMetrics {
   effectiveAvailableCents: Centavos;
   /** Faturas futuras já comprometidas, por competência (FASE C). */
   futureInvoices: CardFutureInvoice[];
+  invoicePaymentOptions: CardInvoicePaymentOption[];
 }
 
 export interface CreditCardWithMetrics extends CreditCard {
