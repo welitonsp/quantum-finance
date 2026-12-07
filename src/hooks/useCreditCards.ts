@@ -6,7 +6,7 @@ import { db } from '../shared/api/firebase/index';
 import { logSanitizedFirebaseError } from '../shared/lib/firebaseErrorHandling';
 import { toCentavos, fromCentavos } from '../shared/schemas/financialSchemas';
 import { transactionRepo } from '../shared/services/transactionRepo';
-import { projectCardInvoices, invoiceCompetenciaToPay } from '../lib/cardProjection';
+import { projectCardInvoices } from '../lib/cardProjection';
 
 import type { CreditCard, CreditCardWithMetrics, CardMetrics, Transaction } from '../shared/types/transaction';
 import type { MoneyInput, Centavos } from '../shared/types/money';
@@ -59,6 +59,7 @@ function calcCardMetrics(card: CreditCard, transactions: Transaction[]): CardMet
     effectiveAvailableCents: projection.effectiveAvailableCents,
     closedInvoiceCents: projection.closedInvoiceCents,
     closedDueDateISO: projection.closedInvoiceCents > 0 ? projection.closedDueDateISO : null,
+    invoicePaymentOptions: projection.invoicePaymentOptions,
     futureInvoices: projection.futureInvoices.map(f => ({ competencia: f.competencia, netCents: f.netCents })),
   };
 }
@@ -72,7 +73,7 @@ interface UseCreditCardsReturn {
   updateCard: (id: string, data: CreditCardUpdateInput) => Promise<void>;
   removeCard: (id: string) => Promise<void>;
   /** Registra o pagamento da fatura de um cartão a partir de uma conta bancária. */
-  payInvoice: (cardId: string, amountCents: Centavos, fromAccountId: string) => Promise<void>;
+  payInvoice: (cardId: string, amountCents: Centavos, fromAccountId: string, invoiceMonth: string) => Promise<void>;
 }
 
 export type CreditCardWriteInput = Omit<CreditCard, 'id' | 'limit'> & {
@@ -164,32 +165,36 @@ export function useCreditCards(uid: string, transactions: Transaction[] = []): U
     cardId: string,
     amountCents: Centavos,
     fromAccountId: string,
+    invoiceMonth: string,
   ): Promise<void> => {
     if (!uid) throw new Error('Utilizador não autenticado.');
-    if (amountCents <= 0) throw new Error('Valor de pagamento deve ser positivo.');
+    if (!Number.isSafeInteger(amountCents) || amountCents <= 0 || !fromAccountId) {
+      throw new Error('Escolha a conta de origem e informe um valor válido.');
+    }
 
     const card = cards.find(c => c.id === cardId);
-    const cardName = card?.name ?? 'Cartão';
-
-    // Quem paga entre o fechamento e o vencimento está quitando a fatura
-    // FECHADA; fora dessa janela, a aberta.
+    if (!card) throw new Error('Cartão indisponível.');
     const hoje = new Date();
-    const closingDay = card?.closingDay ?? 1;
-    const invoiceMonth = invoiceCompetenciaToPay({
+    const projection = projectCardInvoices({
       cardId,
-      closingDay,
-      limitCents: (card?.limit ?? 0) as Centavos,
+      closingDay: card.closingDay,
+      limitCents: card.limit as Centavos,
       transactions,
       referenceDateISO: localYMD(hoje),
-      ...(card?.dueDay !== undefined ? { dueDay: card.dueDay } : {}),
+      dueDay: card.dueDay,
     });
+    const target = projection.invoicePaymentOptions.find(option => option.competencia === invoiceMonth);
+    // Não troca a competência nem grava o valor exibido se o saldo mudou.
+    if (!target || target.netCents !== amountCents) {
+      throw new Error('O saldo da fatura mudou. Confira os valores antes de continuar.');
+    }
 
     await transactionRepo.createManualTransactionWithHistory(uid, {
-      description:      `Pagamento fatura ${cardName}`,
+      description:      `Pagamento fatura ${card.name}`,
       value_cents:      amountCents,
       type:             'saida',
       category:         'Outros',
-      date:             hoje.toLocaleDateString('sv-SE'),
+      date:             localYMD(hoje),
       source:           'manual',
       cardId,
       accountId:        fromAccountId,

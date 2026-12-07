@@ -17,7 +17,7 @@
  * a convenção de início é o que permite o abatimento correto de pagamentos.
  */
 import type { Centavos } from '../shared/types/money';
-import type { Transaction } from '../shared/types/transaction';
+import type { CardInvoicePaymentOption, Transaction } from '../shared/types/transaction';
 import { getTransactionAbsCentavos, isExpense } from '../utils/transactionUtils';
 
 // ─── Tipos públicos ───────────────────────────────────────────────────────────
@@ -63,6 +63,8 @@ export interface CardProjectionResult {
   closedDueDateISO: string | null;
   /** Faturas futuras com saldo líquido > 0, ordenadas por competência crescente. */
   futureInvoices: CardInvoicePeriod[];
+  /** Escolhas para registrar saldo local; não integram o limite nem a previsão da Home. */
+  invoicePaymentOptions: CardInvoicePaymentOption[];
   /** Total comprometido em faturas futuras (soma dos líquidos) em centavos. */
   committedFutureCents: Centavos;
   /** Total em aberto = fatura fechada a pagar + fatura atual + comprometido futuro, em centavos. */
@@ -193,6 +195,29 @@ export function projectCardInvoices(input: CardProjectionInput): CardProjectionR
     0 as Centavos,
   );
 
+  const invoicePaymentOptions = [...chargesByComp.keys()]
+    .filter(comp => comp <= currentCompetencia && /^\d{4}-(0[1-9]|1[0-2])$/.test(comp))
+    .sort((a, b) => b.localeCompare(a))
+    .map(buildPeriod)
+    .filter(period => period.netCents > 0)
+    .map((period): CardInvoicePaymentOption => {
+      const closingMonth = shiftMonth(period.competencia, 1);
+      const dueDateISO = validDue
+        ? closedInvoiceDueDate(closingMonth, closingDay, input.dueDay as number)
+        : null;
+      return {
+        competencia: period.competencia,
+        netCents: period.netCents,
+        closingDateISO: clampedDate(closingMonth, closingDay),
+        dueDateISO,
+        status: period.competencia === currentCompetencia
+          ? 'open'
+          : dueDateISO !== null && referenceDateISO.slice(0, 10) > dueDateISO
+            ? 'past-due-date'
+            : 'closed',
+      };
+    });
+
   const openTotalCents = (closedInvoiceCents + currentInvoiceCents + committedFutureCents) as Centavos;
   const effectiveAvailableCents = Math.max(0, limitCents - openTotalCents) as Centavos;
 
@@ -203,18 +228,9 @@ export function projectCardInvoices(input: CardProjectionInput): CardProjectionR
     closedInvoiceCents,
     closedDueDateISO,
     futureInvoices,
+    invoicePaymentOptions,
     committedFutureCents,
     openTotalCents,
     effectiveAvailableCents,
   };
-}
-
-/**
- * Competência que um pagamento feito em `referenceDateISO` quita: a fatura
- * fechada, se ainda houver saldo dela antes do vencimento; senão a aberta.
- * Quem paga entre o fechamento e o vencimento está pagando a fatura fechada.
- */
-export function invoiceCompetenciaToPay(input: CardProjectionInput): string {
-  const p = projectCardInvoices(input);
-  return p.closedInvoiceCents > 0 ? p.closedCompetencia : p.currentCompetencia;
 }

@@ -133,13 +133,15 @@ interface PayInvoiceModalProps {
   card:        CreditCardWithMetrics;
   accounts:    Account[];
   onClose:     () => void;
-  onPay:       (cardId: string, amountCents: Centavos, fromAccountId: string) => Promise<void>;
+  onPay:       (cardId: string, amountCents: Centavos, fromAccountId: string, invoiceMonth: string) => Promise<void>;
 }
 
 function PayInvoiceModal({ card, accounts, onClose, onPay }: PayInvoiceModalProps) {
   const [fromAccountId, setFromAccountId] = useState('');
+  const [invoiceMonth, setInvoiceMonth] = useState('');
   const [isSubmitting,  setIsSubmitting]  = useState(false);
   const selectRef = useRef<HTMLSelectElement>(null);
+  const requestPending = useRef(false);
 
   useEffect(() => { selectRef.current?.focus(); }, []);
 
@@ -150,23 +152,23 @@ function PayInvoiceModal({ card, accounts, onClose, onPay }: PayInvoiceModalProp
   }, [onClose]);
 
   const payableAccounts = accounts.filter(a => a.type !== 'cartao');
-  // Entre o fechamento e o vencimento, a fatura a pagar é a FECHADA.
-  const payingClosed = (card.metrics.closedInvoiceCents ?? 0) > 0;
-  const amountToPay = payingClosed ? (card.metrics.closedInvoiceCents ?? card.metrics.faturaCents) : card.metrics.faturaCents;
-  const canSubmit = Boolean(fromAccountId) && !isSubmitting;
+  const selectedInvoice = card.metrics.invoicePaymentOptions.find(option => option.competencia === invoiceMonth);
+  const canSubmit = Boolean(fromAccountId && selectedInvoice) && !isSubmitting;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!canSubmit) return;
+    if (!canSubmit || !selectedInvoice || requestPending.current) return;
+    requestPending.current = true;
     setIsSubmitting(true);
     try {
-      await onPay(card.id, amountToPay, fromAccountId);
+      await onPay(card.id, selectedInvoice.netCents, fromAccountId, selectedInvoice.competencia);
       toast.success('Pagamento registrado!');
       onClose();
     } catch (err) {
       logSanitizedFirebaseError('invoice_payment', err);
-      toast.error('Erro ao registrar pagamento.');
+      toast.error('Não foi possível registrar. Confira a fatura e a conta selecionadas.');
     } finally {
+      requestPending.current = false;
       setIsSubmitting(false);
     }
   };
@@ -199,16 +201,42 @@ function PayInvoiceModal({ card, accounts, onClose, onPay }: PayInvoiceModalProp
         </div>
 
         <form onSubmit={(e) => void handleSubmit(e)} className="px-5 pb-5 pt-4 space-y-4">
-          <div className="flex justify-between items-center p-3 bg-quantum-bgSecondary rounded-xl">
-            <span className="text-xs text-quantum-fgMuted">
-              {payingClosed && card.metrics.closedDueDateISO
-                ? `Fatura fechada · vence ${formatDiaMes(card.metrics.closedDueDateISO)}`
-                : 'Valor da fatura'}
-            </span>
-            <span className="text-sm font-semibold text-quantum-red font-mono">
-              {formatBRL(amountToPay)}
-            </span>
+          <div>
+            <label htmlFor="pi-invoice" className="block text-xs font-medium text-quantum-fgMuted mb-1.5">
+              Qual fatura você pagou?
+            </label>
+            <select
+              id="pi-invoice"
+              ref={selectRef}
+              value={selectedInvoice?.competencia ?? ''}
+              onChange={e => setInvoiceMonth(e.target.value)}
+              aria-describedby="pi-invoice-help"
+              disabled={isSubmitting}
+              required
+              className="w-full px-3 py-2.5 bg-quantum-card border border-quantum-border rounded-xl text-sm text-quantum-fg focus:outline-none focus:ring-2 focus:ring-blue-500/50"
+            >
+              <option value="">Selecione a fatura</option>
+              {card.metrics.invoicePaymentOptions.map(option => (
+                <option key={option.competencia} value={option.competencia}>
+                  {option.status === 'open' ? 'Aberta · fecha em' : 'Fechada em'} {formatDataFatura(option.closingDateISO)}
+                  {option.dueDateISO ? ` · venc. ${formatDataFatura(option.dueDateISO)}` : ''}
+                  {option.status === 'past-due-date' ? ' · confira com o emissor' : ''}
+                </option>
+              ))}
+            </select>
+            <p id="pi-invoice-help" className="mt-2 text-xs text-quantum-fgMuted">
+              Confira a data e o valor no emissor. O Quantum registra o pagamento, mas não envia dinheiro.
+            </p>
           </div>
+
+          {selectedInvoice && (
+            <div className="flex justify-between items-center p-3 bg-quantum-bgSecondary rounded-xl">
+              <span className="text-xs text-quantum-fgMuted">Saldo pelos lançamentos</span>
+              <output className="text-sm font-semibold text-quantum-red font-mono">
+                {formatBRL(selectedInvoice.netCents)}
+              </output>
+            </div>
+          )}
 
           <div>
             <label className="block text-xs font-medium text-quantum-fgMuted mb-1.5" htmlFor="pi-from">
@@ -216,7 +244,7 @@ function PayInvoiceModal({ card, accounts, onClose, onPay }: PayInvoiceModalProp
             </label>
             <select
               id="pi-from"
-              ref={selectRef}
+              disabled={isSubmitting}
               value={fromAccountId}
               onChange={e => setFromAccountId(e.target.value)}
               className="w-full px-3 py-2.5 bg-quantum-card border border-quantum-border rounded-xl text-sm text-quantum-fg focus:outline-none focus:ring-2 focus:ring-blue-500/50"
@@ -243,6 +271,10 @@ function PayInvoiceModal({ card, accounts, onClose, onPay }: PayInvoiceModalProp
 }
 
 /** "2026-12-15" → "15/12" (sem Date, sem fuso). */
+function formatDataFatura(iso: string): string {
+  return `${formatDiaMes(iso)}/${iso.slice(0, 4)}`;
+}
+
 function formatDiaMes(iso: string): string {
   return `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 }
@@ -372,7 +404,8 @@ export default function CreditCardManager({ uid, transactions = [], accounts = [
   const [showForm,    setShowForm]    = useState(false);
   const [editingCard, setEditingCard] = useState<CreditCardWithMetrics | null>(null);
   const [deletingId,  setDeletingId]  = useState<string | null>(null);
-  const [payingCard,  setPayingCard]  = useState<CreditCardWithMetrics | null>(null);
+  const [payingCardId, setPayingCardId] = useState<string | null>(null);
+  const payingCard = cards.find(card => card.id === payingCardId);
 
   const handleSave = async (data: CreditCardFormPayload) => {
     try {
@@ -527,9 +560,9 @@ export default function CreditCardManager({ uid, transactions = [], accounts = [
                   )}
 
                   <div className="flex flex-wrap gap-2">
-                    {(card.metrics.faturaCents > 0 || (card.metrics.closedInvoiceCents ?? 0) > 0) && (
+                    {card.metrics.invoicePaymentOptions.length > 0 && (
                       <button
-                        onClick={() => setPayingCard(card)}
+                        onClick={() => setPayingCardId(card.id)}
                         className="flex min-h-11 flex-1 basis-auto items-center justify-center gap-1.5 px-2 py-2 bg-blue-500/10 border border-blue-500/20 rounded-xl text-xs text-blue-400 hover:text-blue-300 hover:border-blue-400/40 transition-colors"
                       >
                         <Banknote className="w-3.5 h-3.5" /> Pagar fatura
@@ -569,10 +602,10 @@ export default function CreditCardManager({ uid, transactions = [], accounts = [
       <AnimatePresence>
         {payingCard && (
           <PayInvoiceModal
-            key="pay-invoice-modal"
+            key={payingCard.id}
             card={payingCard}
             accounts={accounts}
-            onClose={() => setPayingCard(null)}
+            onClose={() => setPayingCardId(null)}
             onPay={payInvoice}
           />
         )}

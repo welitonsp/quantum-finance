@@ -111,6 +111,8 @@ Mudanças passam por branch isolada e testes sintéticos. Merge exige autorizaç
 
 A tela de Cartões usa o motor de projeção também para o valor da fatura corrente. O motor exclui compras e pagamentos com `isDeleted` ou `deletedAt` e usa a data de criação como referência para registros antigos sem data de lançamento. Uma compra fictícia de R$ 60,00 e um pagamento de R$ 10,00 geram uma fatura de R$ 50,00 mesmo com compras já excluídas no histórico. A exclusão do pagamento restabelece R$ 60,00 e sua restauração volta a R$ 50,00, tanto com o sinalizador de exclusão do Firebase quanto com a data de exclusão do Supabase. Próximo passo do C05: distinguir fatura vencida com saldo confirmado de fatura sem confirmação, e exigir a competência correta ao registrar um pagamento em atraso. O vencimento sozinho não comprova quitação nem inadimplência.
 
+**Registro de pagamentos por fatura.** Em Cartões, a escolha é explícita mesmo quando há apenas uma opção. A lista mostra faturas abertas e fechadas com saldo nos lançamentos locais, inclusive após a data cadastrada de vencimento. O ciclo aparece pelas datas de fechamento e vencimento (não pelo rótulo interno da competência). O registro conserva a competência escolhida e rejeita opções removidas ou valores atualizados antes de salvar. Sem mudanças em limite, previsão de caixa, banco, nem afirmação de inadimplência; ainda falta comprovar o saldo pelo emissor.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).

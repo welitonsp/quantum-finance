@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { projectCardInvoices, invoiceCompetenciaForDate, closedInvoiceDueDate, invoiceCompetenciaToPay } from './cardProjection';
+import { projectCardInvoices, invoiceCompetenciaForDate, closedInvoiceDueDate } from './cardProjection';
 import type { Centavos } from '../shared/types/money';
 import type { Transaction } from '../shared/types/transaction';
 
@@ -281,9 +281,6 @@ describe('fatura fechada a pagar', () => {
   });
 
   it('pagamento feito antes do vencimento quita a fatura fechada, não a aberta', () => {
-    const input = { ...base, transactions: [novembro, dezembro], referenceDateISO: '2026-12-10' };
-    expect(invoiceCompetenciaToPay(input)).toBe('2026-11');
-
     const pagamento = { ...charge({ id: 'pag', date: '2026-12-10', value_cents: 300_000 }), paidInvoiceMonth: '2026-11' } as Transaction;
     const depoisDeCompra = charge({ id: 'dez2', date: '2026-12-20', value_cents: 200_000 });
     const p = projectCardInvoices({ ...base, transactions: [novembro, dezembro, pagamento, depoisDeCompra], referenceDateISO: '2026-12-21' });
@@ -299,10 +296,28 @@ describe('fatura fechada a pagar', () => {
     expect(p.closedInvoiceCents).toBe(200_000);
   });
 
-  it('sem fatura fechada a pagar, o pagamento vai para a aberta', () => {
-    const input = { ...base, transactions: [dezembro], referenceDateISO: '2026-12-10' };
-    expect(invoiceCompetenciaToPay(input)).toBe('2026-12');
-    expect(invoiceCompetenciaToPay({ ...base, transactions: [novembro], referenceDateISO: '2026-12-20' })).toBe('2026-12');
+  it('lista fatura passada com resíduo local, sem somá-la à fatura atual ou ao limite', () => {
+    const referenceDateISO = '2026-12-20';
+    const partial = {
+      ...charge({ id: 'pag', date: '2026-12-18', value_cents: 100_000 }),
+      paidInvoiceMonth: '2026-11',
+    };
+    const future = charge({ id: 'fut', date: '2027-01-06', value_cents: 5000 });
+    const result = projectCardInvoices({ ...base, transactions: [novembro, dezembro, partial, future], referenceDateISO });
+    expect(result.invoicePaymentOptions).toEqual([
+      { competencia: '2026-12', netCents: 5_000, closingDateISO: '2027-01-05', dueDateISO: '2027-01-15', status: 'open' },
+      { competencia: '2026-11', netCents: 200_000, closingDateISO: '2026-12-05', dueDateISO: '2026-12-15', status: 'past-due-date' },
+    ]);
+    expect(result.closedInvoiceCents).toBe(0);
+    expect(result.openTotalCents).toBe(10_000);
+    expect(result.effectiveAvailableCents).toBe(490_000);
+  });
+
+  it('um pagamento tardio vinculado à fatura antiga não abate a fatura atual', () => {
+    const paid = { ...charge({ id: 'pag', date: '2026-12-18', value_cents: 300_000 }), paidInvoiceMonth: '2026-11' };
+    const result = projectCardInvoices({ ...base, transactions: [novembro, dezembro, paid], referenceDateISO: '2026-12-20' });
+    expect(result.currentInvoiceCents).toBe(5_000);
+    expect(result.invoicePaymentOptions.map(option => option.competencia)).toEqual(['2026-12']);
   });
 
   it('fecha 25 e vence 5: no dia 3 do mês seguinte a fatura fechada ainda está a pagar', () => {
