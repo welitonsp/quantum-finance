@@ -48,7 +48,27 @@ Em 7 de dezembro, a leitura do catálogo hospedado confirmou que `create_transfe
 
 Os testes sintéticos cobrem a véspera e o dia da transferência, a reversão dos dois saldos com exclusão, a restauração e duas chamadas concorrentes com a mesma chave e os mesmos dados. Uma repetição após a exclusão deve retornar o ID original e preservar a exclusão.
 
-O CI ensaia a migration 37 partindo do esquema legado do Git, com contas abertas em datas distintas e transferências anteriores, intermediárias e futuras. A fixture e o ensaio de DDL são revertidos ao final. Em C02/C03, resta comprovar que a versão hospedada é equivalente à base legada do ensaio e reconciliar a trilha de migrations antes de planejar a implantação. Em C07, o contrato para uma mesma chave com dados diferentes continua pendente. O código atual retorna o ID da transferência anterior e permite editar o lançamento, por isso comparar a repetição com os campos editáveis seria insuficiente.
+O CI ensaia a migration 37 partindo do esquema legado do Git, com contas abertas em datas distintas e transferências anteriores, intermediárias e futuras. A fixture e o ensaio de DDL são revertidos ao final. Em C07, o contrato para uma mesma chave com dados diferentes continua pendente. O código atual retorna o ID da transferência anterior e permite editar o lançamento, por isso comparar a repetição com os campos editáveis seria insuficiente.
+
+#### Comparação com o Supabase hospedado
+
+Em 7 de dezembro de 2026, a comparação somente leitura usou o commit `1c694fb0499b6ab62b9a61e1818d69dd23779d67` (PR #701). A base legada foi reconstruída em PostgreSQL 17.12 com as 36 migrations anteriores a `transferencia_datada`. Os 94 itens dessa base coincidiram com o catálogo hospedado. A única diferença no recorte foi a função adicional `delete_my_transactions(date,date)`, cuja definição e permissões coincidiram com a migration 38 do Git, embora ela não conste por nome no histórico hospedado.
+
+Com a função adicional instalada na base legada isolada, os 95 itens coincidiram. A comparação usou hashes de metadados ordenados por nome.
+
+| Recorte de catálogo | Itens coincidentes |
+|---|---:|
+| Colunas e defaults de contas e transações | 36 |
+| Constraints de contas e transações | 28 |
+| Funções de transferência, saldo, extrato, MFA e exclusão | 7 |
+| Políticas de acesso das duas tabelas | 9 |
+| Configuração de RLS das duas tabelas | 2 |
+| Gatilhos e corpos normalizados das funções de gatilho | 8 |
+| Índices únicos das duas tabelas | 5 |
+
+O ensaio `upgrade_transferencia_datada.sql` passou em PostgreSQL 17.12 tanto na base legada original quanto com a migration 38 já presente. O teste `rls_saldo_por_conta.sql` também passou após as migrations 37 e 38 em ambiente isolado. O catálogo hospedado mantém o fluxo de transferência imediata e o registro hospedado contém 31 migrations.
+
+Essa equivalência cobre os metadados selecionados, com comparação de tipos, defaults, restrições, RLS, índices, gatilhos e, para as funções listadas, corpo normalizado, assinatura, parâmetros de execução e acesso de `anon`/`authenticated`. A leitura do catálogo não verifica a origem ou a composição dos saldos existentes. Antes de uma eventual implantação em C02/C03, reconciliar o histórico com o catálogo, ensaiar backup e restauração e definir como validar os saldos de abertura que serão recalculados pela migration 37. O ajuste em lote depende de execução única. Nenhuma migration foi aplicada em produção.
 
 Mudanças passam por branch isolada e testes sintéticos. Merge exige autorização aplicável. Nenhuma migration em produção, contratação de serviços ou uso de dados financeiros reais.
 
