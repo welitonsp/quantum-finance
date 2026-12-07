@@ -125,7 +125,7 @@ export function closedInvoiceDueDate(currentCompetencia: string, closingDay: num
 }
 
 function txDateYMD(tx: Transaction): string {
-  return String(tx.date ?? tx.createdAt ?? '').slice(0, 10);
+  return String(tx.date || tx.createdAt || '').slice(0, 10);
 }
 
 function isActive(tx: Transaction): boolean {
