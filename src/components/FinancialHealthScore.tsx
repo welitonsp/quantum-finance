@@ -45,23 +45,23 @@ function ScoreSparkline({ history }: { history: ScoreHistoryEntry[] }) {
   const lastScore  = scores[scores.length - 1] ?? 0;
   const prevScore  = scores[scores.length - 2] ?? 0;
   const trend      = lastScore >= prevScore ? '↑' : '↓';
-  const trendColor = lastScore >= prevScore ? '#00E68A' : '#FF4757';
+  const trendColor = lastScore >= prevScore ? '#1A9E6F' : '#E5484D';
 
   return (
     <div className="flex items-end gap-3">
       <div>
-        <p className="text-[9px] font-bold text-quantum-fgMuted uppercase tracking-wider mb-1">Histórico 6M</p>
+        <p className="text-[11px] font-semibold text-quantum-fgMuted mb-1">Histórico 6M</p>
         <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} className="overflow-visible">
           <defs>
             <linearGradient id="scoreGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#00E68A" stopOpacity="0.3" />
-              <stop offset="100%" stopColor="#00E68A" stopOpacity="0" />
+              <stop offset="0%" stopColor="#1A9E6F" stopOpacity="0.3" />
+              <stop offset="100%" stopColor="#1A9E6F" stopOpacity="0" />
             </linearGradient>
           </defs>
           <path d={area} fill="url(#scoreGrad)" />
-          <path d={path} fill="none" stroke="#00E68A" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+          <path d={path} fill="none" stroke="#1A9E6F" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
           {points.map(([x, y], i) => (
-            <circle key={i} cx={x} cy={y} r="2.5" fill={i === points.length - 1 ? '#00E68A' : '#00E68A88'} />
+            <circle key={i} cx={x} cy={y} r="2.5" fill={i === points.length - 1 ? '#1A9E6F' : '#1A9E6F88'} />
           ))}
           {/* Month labels */}
           {history.map((h, i) => {
@@ -77,8 +77,8 @@ function ScoreSparkline({ history }: { history: ScoreHistoryEntry[] }) {
         </svg>
       </div>
       <div className="pb-2 text-right shrink-0">
-        <p className="text-[10px] font-black" style={{ color: trendColor }}>{trend} {Math.abs(lastScore - prevScore)}pts</p>
-        <p className="text-[9px] text-quantum-fgMuted">vs mês anterior</p>
+        <p className="text-[11px] font-semibold" style={{ color: trendColor }}>{trend} {Math.abs(lastScore - prevScore)}pts</p>
+        <p className="text-[11px] text-quantum-fgMuted">vs mês anterior</p>
       </div>
     </div>
   );
@@ -100,7 +100,7 @@ function drawShareCard(score: number, status: string, pillars: Pillar[], month: 
   ctx.fillRect(0, 0, W, H);
 
   // Border glow
-  ctx.strokeStyle = score >= 85 ? '#00E68A33' : score >= 60 ? '#3B82F633' : '#F59E0B33';
+  ctx.strokeStyle = score >= 85 ? '#1A9E6F33' : score >= 60 ? '#3B82F633' : '#F59E0B33';
   ctx.lineWidth = 2;
   ctx.roundRect(1, 1, W - 2, H - 2, 24);
   ctx.stroke();
@@ -113,7 +113,7 @@ function drawShareCard(score: number, status: string, pillars: Pillar[], month: 
   ctx.lineWidth = 12;
   ctx.stroke();
 
-  const scoreColor = score >= 85 ? '#00E68A' : score >= 60 ? '#3B82F6' : score >= 35 ? '#F59E0B' : '#FF4757';
+  const scoreColor = score >= 85 ? '#1A9E6F' : score >= 60 ? '#3B82F6' : score >= 35 ? '#F59E0B' : '#E5484D';
   const angle = (score / 100) * Math.PI * 2 - Math.PI / 2;
   ctx.beginPath();
   ctx.arc(cx, cy, r, -Math.PI / 2, angle);
@@ -152,7 +152,7 @@ function drawShareCard(score: number, status: string, pillars: Pillar[], month: 
   pillars.forEach((p, i) => {
     const x = colX[i % 2 as 0 | 1];
     const y = rowY[Math.floor(i / 2) as 0 | 1];
-    const pc = p.score >= 22 ? '#00E68A' : p.score >= 15 ? '#3B82F6' : p.score >= 8 ? '#F59E0B' : '#FF4757';
+    const pc = p.score >= 22 ? '#1A9E6F' : p.score >= 15 ? '#3B82F6' : p.score >= 8 ? '#F59E0B' : '#E5484D';
 
     ctx.fillStyle = '#1A2540';
     ctx.beginPath();
@@ -236,24 +236,24 @@ export default function FinancialHealthScore({ metrics, loading, history = [] }:
             <Star className="w-5 h-5 text-yellow-400" />
           </div>
           <div>
-            <h3 className="text-base font-black text-quantum-fg">Score de Saúde Financeira</h3>
+            <h3 className="text-base font-semibold text-quantum-fg">Score de Saúde Financeira</h3>
             <p className="text-[11px] text-quantum-fgMuted">Decomposição por pilar · máximo 100 pts</p>
           </div>
         </div>
 
         <div className="flex items-center gap-3 flex-wrap">
           <div className="text-right">
-            <p className={`text-3xl font-black font-mono ${oc.text}`}>{totalScore}</p>
-            <p className="text-[10px] text-quantum-fgMuted">/ 100</p>
+            <p className={`text-3xl font-semibold font-mono ${oc.text}`}>{totalScore}</p>
+            <p className="text-[11px] text-quantum-fgMuted">/ 100</p>
           </div>
-          <span className={`text-[10px] font-black uppercase tracking-wider px-2 py-1 rounded-lg border ${oc.badge}`}>
+          <span className={`text-[11px] font-semibold px-2 py-1 rounded-lg border ${oc.badge}`}>
             {STATUS_LABEL[overallStatus]}
           </span>
           <div className="flex gap-2">
             <button
               onClick={handleExport}
               title="Exportar card como PNG"
-              className="p-2 rounded-xl text-quantum-fgMuted hover:text-quantum-accent hover:bg-quantum-accent/10 border border-quantum-border transition-all"
+              className="p-2 rounded-xl text-quantum-fgMuted hover:text-quantum-accent hover:bg-quantum-accent/10 border border-quantum-border transition-colors"
             >
               <Download className="w-4 h-4" />
             </button>
@@ -263,7 +263,7 @@ export default function FinancialHealthScore({ metrics, loading, history = [] }:
                 void navigator.clipboard?.writeText(text).then(() => toast.success('Texto copiado para a área de transferência!'));
               }}
               title="Copiar para partilhar"
-              className="p-2 rounded-xl text-quantum-fgMuted hover:text-quantum-accent hover:bg-quantum-accent/10 border border-quantum-border transition-all"
+              className="p-2 rounded-xl text-quantum-fgMuted hover:text-quantum-accent hover:bg-quantum-accent/10 border border-quantum-border transition-colors"
             >
               <Share2 className="w-4 h-4" />
             </button>
@@ -298,14 +298,14 @@ export default function FinancialHealthScore({ metrics, loading, history = [] }:
               <div className="flex items-center justify-between mb-2">
                 <div className="flex items-center gap-2">
                   <p.icon className={`w-4 h-4 ${c.text}`} />
-                  <span className="text-xs font-bold text-quantum-fg">{p.label}</span>
+                  <span className="text-xs font-semibold text-quantum-fg">{p.label}</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className={`text-[10px] font-black uppercase px-1.5 py-0.5 rounded-md border ${c.badge}`}>
+                  <span className={`text-[11px] font-semibold px-1.5 py-0.5 rounded-md border ${c.badge}`}>
                     {STATUS_LABEL[p.status]}
                   </span>
-                  <span className={`text-sm font-black font-mono ${c.text}`}>
-                    {p.score}<span className="text-quantum-fgMuted font-normal text-[10px]">/{p.maxScore}</span>
+                  <span className={`text-sm font-semibold font-mono ${c.text}`}>
+                    {p.score}<span className="text-quantum-fgMuted font-normal text-[11px]">/{p.maxScore}</span>
                   </span>
                 </div>
               </div>
@@ -318,8 +318,8 @@ export default function FinancialHealthScore({ metrics, loading, history = [] }:
                 />
               </div>
               <div className="flex items-center justify-between">
-                <p className="text-[10px] text-quantum-fgMuted leading-snug">{p.tip}</p>
-                <span className={`text-[11px] font-bold ml-3 shrink-0 ${c.text}`}>{p.value}</span>
+                <p className="text-[11px] text-quantum-fgMuted leading-snug">{p.tip}</p>
+                <span className={`text-[11px] font-semibold ml-3 shrink-0 ${c.text}`}>{p.value}</span>
               </div>
             </div>
           );

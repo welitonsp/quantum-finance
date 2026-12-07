@@ -57,7 +57,7 @@ function HeatTooltip({ day, spent, label, isPrivacyMode, anchorRect, containerRe
   return (
     <div className="absolute z-50 pointer-events-none -translate-x-1/2 -translate-y-full" style={{ left, top }}>
       <div className="bg-quantum-card/95 border border-white/15 backdrop-blur-xl rounded-xl px-3 py-2 shadow-2xl shadow-black/50 whitespace-nowrap">
-        <p className="text-[11px] font-bold text-quantum-fg">{day}</p>
+        <p className="text-[11px] font-semibold text-quantum-fg">{day}</p>
         <p className="text-[11px] text-quantum-fg font-mono">{formattedValue}</p>
         <div className="flex items-center gap-1 mt-0.5">
           <div className={`w-2 h-2 rounded-sm ${
@@ -66,7 +66,7 @@ function HeatTooltip({ day, spent, label, isPrivacyMode, anchorRect, containerRe
             label === 'Normal'    ? 'bg-green-400'   :
             label === 'Médio'     ? 'bg-yellow-400'  : 'bg-red-500'
           }`} />
-          <span className="text-[10px] text-quantum-fgMuted">{label}</span>
+          <span className="text-[11px] text-quantum-fgMuted">{label}</span>
         </div>
         <div className="absolute left-1/2 -translate-x-1/2 bottom-[-5px] w-2.5 h-2.5 bg-quantum-card/95 border-r border-b border-white/15 rotate-45" />
       </div>
@@ -143,11 +143,11 @@ export default function SurvivalHeatmap({ transactions, currentMonth, currentYea
             <Flame className="w-4 h-4" />
           </div>
           <div>
-            <h3 className="text-sm font-bold text-quantum-fg">Mapa de Calor Financeiro</h3>
-            <p className="text-[10px] text-quantum-fgMuted uppercase tracking-wider">Padrão de gastos — mês actual</p>
+            <h3 className="text-sm font-semibold text-quantum-fg">Mapa de Calor Financeiro</h3>
+            <p className="text-[11px] text-quantum-fgMuted">Padrão de gastos — mês actual</p>
           </div>
         </div>
-        <div className="hidden sm:flex items-center gap-2 text-[10px] text-quantum-fgMuted">
+        <div className="hidden sm:flex items-center gap-2 text-[11px] text-quantum-fgMuted">
           <span>Menos</span>
           {['bg-slate-700/80','bg-emerald-500/80','bg-green-400/80','bg-yellow-400/80','bg-red-500/80'].map((c, i) => (
             <div key={i} className={`w-3 h-3 rounded-sm ${c}`} />
@@ -158,7 +158,7 @@ export default function SurvivalHeatmap({ transactions, currentMonth, currentYea
 
       <div className="grid grid-cols-7 gap-1 mb-1 px-0.5">
         {weekLabels.map((l, i) => (
-          <div key={i} className="text-center text-[9px] font-bold text-quantum-fgMuted uppercase">{l}</div>
+          <div key={i} className="text-center text-[11px] font-semibold text-quantum-fgMuted">{l}</div>
         ))}
       </div>
 
@@ -177,7 +177,7 @@ export default function SurvivalHeatmap({ transactions, currentMonth, currentYea
               variants={cellVariants}
               initial="hidden"
               animate="show"
-              className={`aspect-square rounded-sm border cursor-default transition-transform hover:scale-125 hover:z-10 relative ${isFuture ? 'opacity-25' : ''} ${color} ${border} ${isToday ? 'ring-1 ring-white/60 ring-offset-1 ring-offset-slate-900' : ''}`}
+              className={`aspect-square rounded-sm border cursor-default transition-transform hover:z-10 relative ${isFuture ? 'opacity-25' : ''} ${color} ${border} ${isToday ? 'ring-1 ring-white/60 ring-offset-1 ring-offset-slate-900' : ''}`}
               onMouseEnter={(e) => {
                 const rect = e.currentTarget.getBoundingClientRect();
                 const mm   = currentMonth < 10 ? `0${currentMonth}` : String(currentMonth);
@@ -200,7 +200,7 @@ export default function SurvivalHeatmap({ transactions, currentMonth, currentYea
         />
       )}
 
-      <div className="flex items-center justify-between mt-4 pt-3 border-t border-quantum-border text-[10px] text-quantum-fgMuted">
+      <div className="flex items-center justify-between mt-4 pt-3 border-t border-quantum-border text-[11px] text-quantum-fgMuted">
         <span>
           {days.filter(d => d.spent > 0).length} dias com gastos ·{' '}
           {days.filter(d => d.spent === 0 && d.day <= (todayDay ?? days.length)).length} dias limpos

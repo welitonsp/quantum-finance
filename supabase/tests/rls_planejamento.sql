@@ -10,6 +10,7 @@ $$;
 grant execute on function pg_temp.login(text) to authenticated;
 
 set local role authenticated;
+set local request.jwt.claims = '{"aal":"aal2"}';
 select pg_temp.login('00000000-0000-0000-0000-00000000000a') \g /dev/null
 
 insert into public.categories (name, normalized_name, type, color) values ('Pets', 'pets', 'saida', '#f00');

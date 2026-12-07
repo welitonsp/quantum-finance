@@ -25,9 +25,9 @@ export default function ForecastWidget({ transactions, currentBalance }: Props) 
   } = useForecast(transactions, currentBalance);
 
   const colors = useMemo(() => ({
-    success: getCssVar('--q-success') || '#00E68A',
+    success: getCssVar('--q-success') || '#1A9E6F',
     warning: getCssVar('--q-warning') || '#F59E0B',
-    danger:  getCssVar('--q-danger')  || '#FF4757',
+    danger:  getCssVar('--q-danger')  || '#E5484D',
     fg:      getCssVar('--q-fg')       || '#E8ECF4',
     fgMuted: getCssVar('--q-fg-muted') || '#6B7A94',
     card:    getCssVar('--q-card')    || '#131A2A',
@@ -61,22 +61,22 @@ export default function ForecastWidget({ transactions, currentBalance }: Props) 
       {/* ── Header row ───────────────────────────────────────────── */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="text-[10px] uppercase font-bold text-quantum-fgMuted tracking-wider mb-0.5">Saldo em 30 dias</p>
-          <p className="text-2xl font-black font-mono text-quantum-fg">
+          <p className="text-[11px] font-semibold text-quantum-fgMuted mb-0.5">Saldo em 30 dias</p>
+          <p className="text-2xl font-semibold font-mono text-quantum-fg">
             <CountUp end={finalBalance} duration={1.2} formattingFn={formatCurrency} />
           </p>
         </div>
 
         <div className="flex items-center gap-2">
           <div
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold ${healthConfig.cls}`}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold ${healthConfig.cls}`}
           >
             <HealthIcon className="w-3.5 h-3.5" />
             {healthConfig.label}
           </div>
 
           <div
-            className="flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold"
+            className="flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold"
             style={{ color: deltaColor }}
           >
             <DeltaIcon className="w-3.5 h-3.5" />
@@ -87,7 +87,7 @@ export default function ForecastWidget({ transactions, currentBalance }: Props) 
 
       {/* ── Danger alert ─────────────────────────────────────────── */}
       {minBalance < 0 && (
-        <div className="flex items-center gap-2 px-3 py-2.5 rounded-xl border border-quantum-danger/30 bg-quantum-danger/10 text-quantum-danger text-xs font-bold animate-pulse">
+        <div className="flex items-center gap-2 px-3 py-2.5 rounded-xl border border-quantum-danger/30 bg-quantum-danger/10 text-quantum-danger text-xs font-semibold animate-pulse">
           <AlertTriangle className="w-4 h-4 shrink-0" />
           Saldo mínimo projetado: {formatCurrency(minBalance)} — risco de caixa negativo.
         </div>
@@ -150,11 +150,11 @@ export default function ForecastWidget({ transactions, currentBalance }: Props) 
         mcLoading ? (
           <Skeleton className="w-2/5" />
         ) : (
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[10px] text-quantum-fgMuted border-t border-quantum-border pt-2">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-quantum-fgMuted border-t border-quantum-border pt-2">
             <span>
               Sobrevivência:{' '}
               <span
-                className="font-bold font-mono"
+                className="font-semibold font-mono"
                 style={{
                   color: riskLevel === 'safe' ? colors.success
                        : riskLevel === 'attention' ? colors.warning
@@ -173,10 +173,10 @@ export default function ForecastWidget({ transactions, currentBalance }: Props) 
 
       {/* ── Min balance footer ───────────────────────────────────── */}
       {chartData.length > 0 && (
-        <div className="flex items-center justify-between text-[10px] text-quantum-fgMuted border-t border-quantum-border pt-2">
+        <div className="flex items-center justify-between text-[11px] text-quantum-fgMuted border-t border-quantum-border pt-2">
           <span>Saldo mínimo projetado</span>
           <span
-            className="font-bold font-mono"
+            className="font-semibold font-mono"
             style={{ color: minBalance < 0 ? colors.danger : colors.fgMuted }}
           >
             {formatCurrency(minBalance)}

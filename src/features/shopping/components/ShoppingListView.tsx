@@ -96,7 +96,7 @@ export default function ShoppingListView({ list, onBack, onCheckItem, onRemoveIt
             <ChevronLeft size={20} />
           </button>
           <div>
-            <h2 className="text-xl font-bold text-quantum-fg">{list.name}</h2>
+            <h2 className="text-xl font-semibold text-quantum-fg">{list.name}</h2>
             <div className="flex items-center gap-3 mt-0.5">
               <span className={`text-xs font-medium ${STATUS_COLOR[list.status]}`}>{STATUS_LABEL[list.status]}</span>
               {list.scheduledDate && (
@@ -131,7 +131,7 @@ export default function ShoppingListView({ list, onBack, onCheckItem, onRemoveIt
           </div>
           <div className="w-full bg-quantum-bg rounded-full h-2">
             <div
-              className="bg-blue-500 h-2 rounded-full transition-all"
+              className="bg-blue-500 h-2 rounded-full transition-colors"
               style={{ width: totalItems > 0 ? `${(checkedCount / totalItems) * 100}%` : '0%' }}
             />
           </div>
@@ -160,7 +160,7 @@ export default function ShoppingListView({ list, onBack, onCheckItem, onRemoveIt
         {list.items.map((item) => (
           <div
             key={item.id}
-            className={`border rounded-xl p-3 transition-all ${
+            className={`border rounded-xl p-3 transition-colors ${
               item.checked ? 'bg-green-500/5 border-green-500/20' : 'bg-quantum-card border-quantum-border'
             }`}
           >

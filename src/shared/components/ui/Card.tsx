@@ -8,7 +8,7 @@ interface Props {
 
 export function Card({ children, className = '', glow = false, onClick }: Props) {
   const base = 'bg-quantum-card rounded-2xl border border-quantum-border p-4';
-  const glowClass = glow ? 'shadow-[0_0_20px_rgba(0,230,138,0.07)]' : '';
+  const glowClass = glow ? '' : '';
   const interactiveClass = onClick ? 'cursor-pointer hover:border-quantum-accent/30 hover:bg-quantum-cardHover transition-colors' : '';
 
   if (onClick) {

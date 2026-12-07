@@ -15,12 +15,10 @@
     
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <!-- Sintaxe de range (wght@100..900) faz o Google Fonts servir o arquivo de fonte
-         variável de verdade (eixo contínuo de peso), em vez de 4 instâncias estáticas
-         discretas. Renderização padrão (400/500/600/700) permanece idêntica; habilita
-         pesos intermediários para microinterações futuras (UI premium — tipografia
-         variável — item P3 do hardening de 2026-07-02, concluído). -->
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&family=Space+Grotesk:wght@100..900&display=swap" rel="stylesheet">
+    <!-- Fonte única de carregamento das fontes (o index.css não importa mais).
+         Inter (interface, eixo variável) + JetBrains Mono (valores e meta).
+         Space Grotesk saiu no redesign Unslop (2026-12). -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 
     <!-- Aplica o tema antes da primeira pintura (evita flash do tema errado).
          Espelha readStoredTheme/resolveTheme de src/contexts/ThemeContext.tsx.

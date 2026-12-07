@@ -33,10 +33,15 @@ begin
     or public.is_group_owner(g) is distinct from false then
     raise exception 'QF-H01: unrelated user accessed group';
   end if;
-  g2 := public.create_group('Grupo fictício sem MFA', null, 'Fixture');
+  perform set_config('request.jwt.claims','{"aal":"aal2","email":"fixture2@example.invalid"}',true);
+  if public.is_group_member(g) is distinct from false
+    or public.is_group_owner(g) is distinct from false then
+    raise exception 'QF-H01: unrelated AAL2 user accessed group';
+  end if;
+  g2 := public.create_group('Segundo grupo fictício', null, 'Fixture');
   if g2 is null or public.is_group_member(g2) is distinct from true
     or public.is_group_owner(g2) is distinct from true then
-    raise exception 'QF-H01: non-enrolled user cannot create or access own group';
+    raise exception 'QF-H01: second AAL2 user cannot create or access own group';
   end if;
 end $$;
 rollback;

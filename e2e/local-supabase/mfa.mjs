@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { createHmac, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
+import { stableTotp } from './totp.mjs';
 import { readFileSync } from 'node:fs';
 import { createClient } from '@supabase/supabase-js';
 
@@ -15,21 +16,6 @@ const client = (key = ANON_KEY) => createClient(API_URL, key, {
 function requireData(label, { data, error }) {
   assert.equal(error, null, label + ': ' + (error?.code ?? error?.name ?? ''));
   return data;
-}
-
-function totp(secret) {
-  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
-  const bits = Array.from(secret.replace(/=+$/, '').toUpperCase(), (char) => {
-    const index = alphabet.indexOf(char);
-    assert.ok(index >= 0, 'Secret TOTP inválido');
-    return index.toString(2).padStart(5, '0');
-  }).join('');
-  const key = Buffer.from((bits.match(/.{8}/g) ?? []).map((byte) => Number.parseInt(byte, 2)));
-  const counter = Buffer.alloc(8);
-  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000)));
-  const hash = createHmac('sha1', key).update(counter).digest();
-  const offset = hash.at(-1) & 15;
-  return String((hash.readUInt32BE(offset) & 0x7fffffff) % 1_000_000).padStart(6, '0');
 }
 
 for (let attempt = 0; attempt < 12; attempt += 1) {
@@ -63,10 +49,8 @@ requireData('Preparar contas sintéticas', await admin.from('accounts').insert([
 ]));
 
 const factor = requireData('Inscrever TOTP', await owner.app.auth.mfa.enroll({ factorType: 'totp' }));
-const remaining = 30_000 - Date.now() % 30_000;
-if (remaining < 5000) await new Promise((resolve) => setTimeout(resolve, remaining + 250));
 requireData('Confirmar TOTP', await owner.app.auth.mfa.challengeAndVerify({
-  factorId: factor.id, code: totp(factor.totp.secret),
+  factorId: factor.id, code: await stableTotp(factor.totp.secret),
 }));
 assert.equal(requireData('Consultar AAL2', await owner.app.auth.mfa.getAuthenticatorAssuranceLevel()).currentLevel, 'aal2');
 
@@ -87,13 +71,33 @@ assert.equal(denied.error?.code, '42501', 'A sessão AAL1 deve receber recusa');
 assert.ok(denied.error?.details === 'mfa_required' ||
   denied.error?.message === 'verificação em duas etapas necessária', 'Motivo de MFA ausente');
 
-const transactionId = requireData('Criar transferência com AAL2', await owner.app.rpc('create_transfer', transfer));
+const [firstAttempt, retry] = await Promise.all([
+  owner.app.rpc('create_transfer', transfer),
+  owner.app.rpc('create_transfer', transfer),
+]);
+const transactionId = requireData('Criar transferência com AAL2', firstAttempt);
 assert.match(transactionId, /^[0-9a-f-]{36}$/i);
+assert.equal(requireData('Criar transferência com a mesma chave em paralelo', retry), transactionId);
+const movements = requireData('Consultar o lançamento da transferência',
+  await owner.app.from('transactions').select('id').eq('idempotency_key', transfer.p_idempotency_key));
+assert.deepEqual(movements, [{ id: transactionId }]);
+
+const before = requireData('Consultar saldo na véspera', await owner.app.rpc('cash_position', { p_today: '2026-02-10' }));
+assert.equal(before.find((row) => row.account_id === from)?.balance_cents, 10000);
+assert.equal(before.find((row) => row.account_id === to)?.balance_cents, 0);
 const rows = requireData('Consultar saldo do titular', await owner.app.rpc('cash_position', { p_today: '2026-02-11' }));
 assert.equal(rows.find((row) => row.account_id === from)?.balance_cents, 9750);
 assert.equal(rows.find((row) => row.account_id === to)?.balance_cents, 250);
 
-const otherRows = requireData('Consultar saldo da segunda conta', await outsider.app.rpc('cash_position', { p_today: '2026-02-11' }));
+const outsiderDenied = await outsider.app.rpc('cash_position', { p_today: '2026-02-11' });
+assert.equal(outsiderDenied.error?.code, '42501', 'Conta sem enrollment não pode contornar o MFA pela API');
+assert.ok(outsiderDenied.error?.details === 'mfa_required' ||
+  outsiderDenied.error?.message === 'verificação em duas etapas necessária', 'Motivo de MFA ausente para conta sem fator');
+const outsiderFactor = requireData('Inscrever segundo titular', await outsider.app.auth.mfa.enroll({ factorType: 'totp' }));
+requireData('Verificar segundo titular', await outsider.app.auth.mfa.challengeAndVerify({
+  factorId: outsiderFactor.id, code: await stableTotp(outsiderFactor.totp.secret),
+}));
+const otherRows = requireData('Consultar saldo do segundo titular com AAL2', await outsider.app.rpc('cash_position', { p_today: '2026-02-11' }));
 assert.deepEqual(otherRows.filter((row) => row.account_id !== null), []);
 console.log('Auth TOTP, autorização de transferência e isolamento de saldo aprovados.');
 

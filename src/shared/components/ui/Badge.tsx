@@ -10,7 +10,7 @@ interface Props {
 }
 
 const VARIANT_CLASSES: Record<Variant, string> = {
-  default: 'bg-cyan-500/10 text-cyan-800 dark:text-cyan-300 border-cyan-500/20',
+  default: 'bg-quantum-accent/10 text-quantum-accent dark:text-quantum-accent border-quantum-accent/20',
   success: 'bg-quantum-accent/10 text-[var(--q-badge-success-fg)] border-quantum-accent/20',
   warning: 'bg-yellow-500/10 text-[var(--q-badge-warning-fg)] border-yellow-500/20',
   danger:  'bg-red-500/10 text-[var(--q-badge-danger-fg)] border-red-500/20',

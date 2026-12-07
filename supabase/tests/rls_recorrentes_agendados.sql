@@ -56,6 +56,7 @@ end $$;
 
 -- cliente não chama o agendador
 set local role authenticated;
+set local request.jwt.claims = '{"aal":"aal2"}';
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000c1', true) \g /dev/null
 do $$ begin
   perform public.run_due_recurring_tasks('2026-04-30');

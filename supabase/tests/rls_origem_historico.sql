@@ -13,6 +13,7 @@ $$;
 grant execute on function pg_temp.login(text) to authenticated;
 
 set local role authenticated;
+set local request.jwt.claims = '{"aal":"aal2"}';
 select pg_temp.login('00000000-0000-0000-0000-0000000000c1') \g /dev/null
 
 insert into public.transactions (id, description, value_cents, type, category, date) values

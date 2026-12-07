@@ -35,6 +35,16 @@ jobs:
       - name: Stub mínimo do Supabase (roles + auth)
         run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/local_auth_stub.sql
       - name: Aplicar migrations em ordem
-        run: for f in supabase/migrations/*.sql; do echo "→ $f"; psql -v ON_ERROR_STOP=1 -q -f "$f"; done
+        env:
+          QF_POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          for f in supabase/migrations/*.sql; do
+            if [ "${f##*/}" = "20261203000037_transferencia_datada.sql" ]; then
+              bash supabase/tests/backup_transferencia_logico.sh
+              psql -v ON_ERROR_STOP=1 -q -f supabase/tests/upgrade_transferencia_datada.sql
+            fi
+            echo "→ $f"
+            psql -v ON_ERROR_STOP=1 -q -f "$f"
+          done
       - name: Testes de RLS
         run: for f in supabase/tests/rls_*.sql; do echo "→ $f"; psql -v ON_ERROR_STOP=1 -q -f "$f"; done

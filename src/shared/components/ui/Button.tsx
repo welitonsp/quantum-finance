@@ -21,8 +21,8 @@ interface Props {
 
 const VARIANT_CLASSES: Record<Variant, string> = {
   primary:   'btn-quantum-primary',
-  secondary: 'bg-quantum-card hover:bg-quantum-cardHover text-quantum-fg border border-quantum-border hover:border-quantum-accent/30 transition-all',
-  danger:    'bg-red-500/10 hover:bg-red-500/20 text-[var(--q-badge-danger-fg)] border border-red-500/30 transition-all',
+  secondary: 'bg-quantum-card hover:bg-quantum-cardHover text-quantum-fg border border-quantum-border hover:border-quantum-accent/30 transition-colors',
+  danger:    'bg-red-500/10 hover:bg-red-500/20 text-[var(--q-badge-danger-fg)] border border-red-500/30 transition-colors',
   ghost:     'hover:bg-quantum-bgSecondary text-quantum-fgMuted hover:text-quantum-fg border border-transparent transition-colors',
 };
 

@@ -43,7 +43,7 @@ export function FinancialCard({
       <div className="flex items-baseline gap-2 flex-wrap">
         <MoneyDisplay cents={cents} hidden={hidden} colorize={colorize} size="xl" />
         {hasDelta && (
-          <span className={`inline-flex items-center gap-0.5 text-xs font-bold ${positive ? 'text-[var(--q-badge-success-fg)]' : 'text-[var(--q-badge-danger-fg)]'}`}>
+          <span className={`inline-flex items-center gap-0.5 text-xs font-semibold ${positive ? 'text-[var(--q-badge-success-fg)]' : 'text-[var(--q-badge-danger-fg)]'}`}>
             {positive ? <TrendingUp className="w-3 h-3" /> : <TrendingDown className="w-3 h-3" />}
             {formatPercent(Math.abs(deltaShown), 1)}
           </span>

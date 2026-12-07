@@ -157,7 +157,7 @@ function HistoryItem({ event, index }: { event: TransactionHistoryView; index: n
       </div>
 
       <div className="flex-1 min-w-0 bg-quantum-bgSecondary/60 border border-quantum-border rounded-xl p-3">
-        <p className="text-xs font-bold text-quantum-fg leading-tight">{getHistoryActionLabel(event)}</p>
+        <p className="text-xs font-semibold text-quantum-fg leading-tight">{getHistoryActionLabel(event)}</p>
         {details.length > 0 && (
           <div className="mt-1 space-y-0.5">
             {details.map(detail => (
@@ -165,7 +165,7 @@ function HistoryItem({ event, index }: { event: TransactionHistoryView; index: n
             ))}
           </div>
         )}
-        <p className="text-[10px] text-quantum-fgMuted/50 font-mono mt-2">{formatDate(event.timestamp)}</p>
+        <p className="text-[11px] text-quantum-fgMuted/50 font-mono mt-2">{formatDate(event.timestamp)}</p>
       </div>
     </motion.li>
   );
@@ -249,8 +249,8 @@ function Drawer({ uid, transaction, onClose }: Omit<Props, 'isOpen'>) {
               <History className="w-4 h-4 text-quantum-accent" />
             </div>
             <div className="min-w-0">
-              <h2 className="text-sm font-black text-quantum-fg">Histórico da movimentação</h2>
-              <p className="text-[10px] text-quantum-fgMuted truncate">
+              <h2 className="text-sm font-semibold text-quantum-fg">Histórico da movimentação</h2>
+              <p className="text-[11px] text-quantum-fgMuted truncate">
                 {transaction?.description ?? 'Movimentação selecionada'}
               </p>
             </div>
@@ -258,7 +258,7 @@ function Drawer({ uid, transaction, onClose }: Omit<Props, 'isOpen'>) {
           <button
             ref={closeButtonRef}
             onClick={onClose}
-            className="p-2 text-quantum-fgMuted hover:text-quantum-fg hover:bg-quantum-bgSecondary rounded-lg transition-all"
+            className="p-2 text-quantum-fgMuted hover:text-quantum-fg hover:bg-quantum-bgSecondary rounded-lg transition-colors"
             aria-label="Fechar histórico da movimentação"
           >
             <X className="w-4 h-4" />

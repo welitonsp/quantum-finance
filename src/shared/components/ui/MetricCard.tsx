@@ -29,9 +29,9 @@ export function MetricCard({ label, value, deltaPct, invertDelta = false, icon: 
         {Icon && <Icon className="w-4 h-4 text-quantum-fgMuted shrink-0" />}
       </div>
       <div className="flex items-baseline gap-2 flex-wrap">
-        <span className="text-xl font-black text-quantum-fg font-mono tabular-nums">{value}</span>
+        <span className="text-xl font-semibold text-quantum-fg font-mono tabular-nums">{value}</span>
         {hasDelta && (
-          <span className={`inline-flex items-center gap-0.5 text-xs font-bold ${positive ? 'text-[var(--q-badge-success-fg)]' : 'text-[var(--q-badge-danger-fg)]'}`}>
+          <span className={`inline-flex items-center gap-0.5 text-xs font-semibold ${positive ? 'text-[var(--q-badge-success-fg)]' : 'text-[var(--q-badge-danger-fg)]'}`}>
             {positive ? <TrendingUp className="w-3 h-3" /> : <TrendingDown className="w-3 h-3" />}
             {formatPercent(Math.abs(deltaShown), 1)}
           </span>

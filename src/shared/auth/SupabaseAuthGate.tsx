@@ -20,7 +20,7 @@ export default function SupabaseAuthGate({ children }: Props) {
 
   if (!ready) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-quantum-bg text-cyan-400 font-bold animate-pulse uppercase">
+      <div className="flex min-h-screen items-center justify-center bg-quantum-bg text-quantum-accent font-semibold animate-pulse">
         A inicializar o Quantum Finance...
       </div>
     );
@@ -36,7 +36,7 @@ export default function SupabaseAuthGate({ children }: Props) {
           toastOptions={{ style: { background: '#1e293b', color: '#fff', borderRadius: '12px' } }}
         />
         <div className="w-full max-w-md space-y-4 rounded-2xl border border-quantum-border bg-quantum-bgSecondary p-6">
-          <h1 className="text-lg font-bold text-quantum-fg">Proteja sua conta para continuar</h1>
+          <h1 className="text-lg font-semibold text-quantum-fg">Proteja sua conta para continuar</h1>
           <p className="text-sm text-quantum-fgMuted">
             O Quantum Finance guarda dados bancários, por isso exige um código do app
             autenticador do celular a cada login. Leva um minuto e é feito uma vez só.

@@ -37,7 +37,7 @@ export function OnboardingWizard({ onCreateAccount, onCreateTransaction, onDismi
           <X className="w-4 h-4" />
         </button>
 
-        <h2 id="onboarding-wizard-title" className="text-lg font-bold text-quantum-fg mb-1.5 pr-8">
+        <h2 id="onboarding-wizard-title" className="text-lg font-semibold text-quantum-fg mb-1.5 pr-8">
           Bem-vindo ao Quantum Finance
         </h2>
         <p className="text-sm text-quantum-fgMuted mb-6">
@@ -48,13 +48,13 @@ export function OnboardingWizard({ onCreateAccount, onCreateTransaction, onDismi
           <button
             type="button"
             onClick={onCreateAccount}
-            className="w-full flex items-center gap-3 p-4 rounded-2xl border border-quantum-border bg-quantum-bg/50 hover:border-quantum-accent/40 hover:bg-quantum-bgSecondary transition-all text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-quantum-accent"
+            className="w-full flex items-center gap-3 p-4 rounded-2xl border border-quantum-border bg-quantum-bg/50 hover:border-quantum-accent/40 hover:bg-quantum-bgSecondary transition-colors text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-quantum-accent"
           >
             <div className="p-2.5 rounded-xl bg-quantum-accent/10">
               <Landmark className="w-5 h-5 text-quantum-accent" />
             </div>
             <div>
-              <p className="font-bold text-quantum-fg text-sm">Criar minha primeira conta</p>
+              <p className="font-semibold text-quantum-fg text-sm">Criar minha primeira conta</p>
               <p className="text-xs text-quantum-fgMuted mt-0.5">Corrente, poupança, cartão ou dívida</p>
             </div>
           </button>
@@ -62,13 +62,13 @@ export function OnboardingWizard({ onCreateAccount, onCreateTransaction, onDismi
           <button
             type="button"
             onClick={onCreateTransaction}
-            className="w-full flex items-center gap-3 p-4 rounded-2xl border border-quantum-border bg-quantum-bg/50 hover:border-quantum-accent/40 hover:bg-quantum-bgSecondary transition-all text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-quantum-accent"
+            className="w-full flex items-center gap-3 p-4 rounded-2xl border border-quantum-border bg-quantum-bg/50 hover:border-quantum-accent/40 hover:bg-quantum-bgSecondary transition-colors text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-quantum-accent"
           >
             <div className="p-2.5 rounded-xl bg-quantum-accent/10">
               <Receipt className="w-5 h-5 text-quantum-accent" />
             </div>
             <div>
-              <p className="font-bold text-quantum-fg text-sm">Registrar uma transação</p>
+              <p className="font-semibold text-quantum-fg text-sm">Registrar uma transação</p>
               <p className="text-xs text-quantum-fgMuted mt-0.5">Uma despesa ou receita recente</p>
             </div>
           </button>
@@ -77,7 +77,7 @@ export function OnboardingWizard({ onCreateAccount, onCreateTransaction, onDismi
         <button
           type="button"
           onClick={onDismiss}
-          className="mt-3 min-h-11 w-full rounded-lg text-center text-xs font-bold text-quantum-fgMuted transition-colors hover:text-quantum-fg focus-visible:outline focus-visible:outline-2 focus-visible:outline-quantum-accent"
+          className="mt-3 min-h-11 w-full rounded-lg text-center text-xs font-semibold text-quantum-fgMuted transition-colors hover:text-quantum-fg focus-visible:outline focus-visible:outline-2 focus-visible:outline-quantum-accent"
         >
           Pular por agora
         </button>

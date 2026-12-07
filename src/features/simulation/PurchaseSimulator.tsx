@@ -246,12 +246,12 @@ export default function PurchaseSimulator({ balances, onRegisterPurchase, credit
     >
       {/* Cabeçalho */}
       <div className="flex items-center gap-3">
-        <div className="p-3 rounded-2xl bg-violet-500/10 border border-violet-500/20 text-violet-400">
+        <div className="p-3 rounded-2xl bg-quantum-bgSecondary border border-quantum-border text-quantum-fgMuted">
           <ShoppingCart className="w-6 h-6" />
         </div>
         <div>
-          <h1 className="text-xl font-black text-quantum-fg tracking-tight">Simulador de Compra</h1>
-          <p className="text-xs text-quantum-fgMuted uppercase tracking-wider font-medium">
+          <h1 className="text-xl font-semibold text-quantum-fg tracking-tight">Simulador de Compra</h1>
+          <p className="text-xs text-quantum-fgMuted font-medium">
             Posso comprar isso agora?
           </p>
         </div>
@@ -260,21 +260,21 @@ export default function PurchaseSimulator({ balances, onRegisterPurchase, credit
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         {/* ── Painel de entrada ─────────────────────────────────────── */}
         <div className="bg-quantum-bg/90 backdrop-blur-2xl border border-white/8 rounded-2xl p-5 space-y-4">
-          <h3 className="text-[10px] font-black text-quantum-fgMuted uppercase tracking-widest pb-2 border-b border-quantum-border flex items-center gap-2">
+          <h3 className="text-[11px] font-semibold text-quantum-fgMuted pb-2 border-b border-quantum-border flex items-center gap-2">
             <CreditCard className="w-3.5 h-3.5" /> Dados da Compra
           </h3>
 
           {/* Seletor de cartão — visível apenas se houver cartões cadastrados */}
           {creditCards && creditCards.length > 0 && (
             <div className="space-y-1.5">
-              <label htmlFor={`${fieldId}-card`} className="text-xs font-bold text-quantum-fg flex items-center gap-1">
+              <label htmlFor={`${fieldId}-card`} className="text-xs font-semibold text-quantum-fg flex items-center gap-1">
                 <CreditCard className="w-3 h-3" /> Cartão de crédito
               </label>
               <select
                 id={`${fieldId}-card`}
                 value={selectedCardId ?? ''}
                 onChange={e => setSelectedCardId(e.target.value || null)}
-                className="w-full bg-quantum-card/60 border border-quantum-border rounded-xl px-3 py-2.5 text-sm text-quantum-fg focus:outline-none focus:border-violet-500/60 transition-colors"
+                className="w-full bg-quantum-card/60 border border-quantum-border rounded-xl px-3 py-2.5 text-sm text-quantum-fg focus:outline-none focus:border-quantum-border transition-colors"
               >
                 <option value="">Manual (sem cartão)</option>
                 {creditCards.map(card => (
@@ -284,7 +284,7 @@ export default function PurchaseSimulator({ balances, onRegisterPurchase, credit
                 ))}
               </select>
               {selectedCard && (
-                <p className="text-[10px] text-cyan-400 flex items-center gap-1">
+                <p className="text-[11px] text-quantum-accent flex items-center gap-1">
                   <Info className="w-3 h-3" />
                   Dados reais · fechamento dia {selectedCard.closingDay} · comprometido futuro {isPrivacyMode ? mask : formatBRL(selectedCard.metrics.committedFutureCents)}
                 </p>
@@ -294,7 +294,7 @@ export default function PurchaseSimulator({ balances, onRegisterPurchase, credit
 
           {/* Valor */}
           <div className="space-y-1.5">
-            <label htmlFor={`${fieldId}-price`} className="text-xs font-bold text-quantum-fg">Valor da compra (R$)</label>
+            <label htmlFor={`${fieldId}-price`} className="text-xs font-semibold text-quantum-fg">Valor da compra (R$)</label>
             <input
               id={`${fieldId}-price`}
               type="text"
@@ -302,44 +302,44 @@ export default function PurchaseSimulator({ balances, onRegisterPurchase, credit
               placeholder="0,00"
               value={priceRaw}
               onChange={e => setPriceRaw(e.target.value)}
-              className="w-full bg-quantum-card/60 border border-quantum-border rounded-xl px-3 py-2.5 text-sm text-quantum-fg placeholder-quantum-fgMuted focus:outline-none focus:border-violet-500/60 transition-colors"
+              className="w-full bg-quantum-card/60 border border-quantum-border rounded-xl px-3 py-2.5 text-sm text-quantum-fg placeholder-quantum-fgMuted focus:outline-none focus:border-quantum-border transition-colors"
             />
           </div>
 
           {/* Descrição e categoria (usados ao registrar) */}
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <label htmlFor={`${fieldId}-desc`} className="text-xs font-bold text-quantum-fg">Descrição</label>
+              <label htmlFor={`${fieldId}-desc`} className="text-xs font-semibold text-quantum-fg">Descrição</label>
               <input
                 id={`${fieldId}-desc`}
                 type="text"
                 placeholder="ex: Notebook"
                 value={description}
                 onChange={e => setDescription(e.target.value)}
-                className="w-full bg-quantum-card/60 border border-quantum-border rounded-xl px-3 py-2.5 text-sm text-quantum-fg placeholder-quantum-fgMuted focus:outline-none focus:border-violet-500/60 transition-colors"
+                className="w-full bg-quantum-card/60 border border-quantum-border rounded-xl px-3 py-2.5 text-sm text-quantum-fg placeholder-quantum-fgMuted focus:outline-none focus:border-quantum-border transition-colors"
               />
             </div>
             <div className="space-y-1.5">
-              <label htmlFor={`${fieldId}-cat`} className="text-xs font-bold text-quantum-fg">Categoria</label>
+              <label htmlFor={`${fieldId}-cat`} className="text-xs font-semibold text-quantum-fg">Categoria</label>
               <input
                 id={`${fieldId}-cat`}
                 type="text"
                 placeholder="Outros"
                 value={category}
                 onChange={e => setCategory(e.target.value)}
-                className="w-full bg-quantum-card/60 border border-quantum-border rounded-xl px-3 py-2.5 text-sm text-quantum-fg placeholder-quantum-fgMuted focus:outline-none focus:border-violet-500/60 transition-colors"
+                className="w-full bg-quantum-card/60 border border-quantum-border rounded-xl px-3 py-2.5 text-sm text-quantum-fg placeholder-quantum-fgMuted focus:outline-none focus:border-quantum-border transition-colors"
               />
             </div>
           </div>
 
           {/* Parcelas */}
           <div className="space-y-1.5">
-            <label htmlFor={`${fieldId}-inst`} className="text-xs font-bold text-quantum-fg">Parcelas</label>
+            <label htmlFor={`${fieldId}-inst`} className="text-xs font-semibold text-quantum-fg">Parcelas</label>
             <select
               id={`${fieldId}-inst`}
               value={installments}
               onChange={e => setInstallments(Number(e.target.value))}
-              className="w-full bg-quantum-card/60 border border-quantum-border rounded-xl px-3 py-2.5 text-sm text-quantum-fg focus:outline-none focus:border-violet-500/60 transition-colors"
+              className="w-full bg-quantum-card/60 border border-quantum-border rounded-xl px-3 py-2.5 text-sm text-quantum-fg focus:outline-none focus:border-quantum-border transition-colors"
             >
               {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(n => (
                 <option key={n} value={n}>{n === 1 ? 'À vista' : `${n}x`}</option>
@@ -350,7 +350,7 @@ export default function PurchaseSimulator({ balances, onRegisterPurchase, credit
           {/* Data e fechamento */}
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <label htmlFor={`${fieldId}-pdate`} className="text-xs font-bold text-quantum-fg flex items-center gap-1">
+              <label htmlFor={`${fieldId}-pdate`} className="text-xs font-semibold text-quantum-fg flex items-center gap-1">
                 <CalendarDays className="w-3 h-3" /> Data da compra
               </label>
               <input
@@ -358,11 +358,11 @@ export default function PurchaseSimulator({ balances, onRegisterPurchase, credit
                 type="date"
                 value={purchaseDate}
                 onChange={e => setPurchaseDate(e.target.value)}
-                className="w-full bg-quantum-card/60 border border-quantum-border rounded-xl px-3 py-2.5 text-sm text-quantum-fg focus:outline-none focus:border-violet-500/60 transition-colors"
+                className="w-full bg-quantum-card/60 border border-quantum-border rounded-xl px-3 py-2.5 text-sm text-quantum-fg focus:outline-none focus:border-quantum-border transition-colors"
               />
             </div>
             <div className="space-y-1.5">
-              <label htmlFor={`${fieldId}-closing`} className="text-xs font-bold text-quantum-fg">
+              <label htmlFor={`${fieldId}-closing`} className="text-xs font-semibold text-quantum-fg">
                 Dia de fechamento{selectedCard ? ' (cartão)' : ''}
               </label>
               <input
@@ -373,19 +373,19 @@ export default function PurchaseSimulator({ balances, onRegisterPurchase, credit
                 value={selectedCard?.closingDay ?? closingDay}
                 onChange={e => setClosingDay(Math.max(1, Math.min(31, Number(e.target.value))))}
                 readOnly={!!selectedCard}
-                className={`w-full bg-quantum-card/60 border border-quantum-border rounded-xl px-3 py-2.5 text-sm text-quantum-fg focus:outline-none transition-colors ${selectedCard ? 'opacity-60 cursor-not-allowed' : 'focus:border-violet-500/60'}`}
+                className={`w-full bg-quantum-card/60 border border-quantum-border rounded-xl px-3 py-2.5 text-sm text-quantum-fg focus:outline-none transition-colors ${selectedCard ? 'opacity-60 cursor-not-allowed' : 'focus:border-quantum-border'}`}
               />
             </div>
           </div>
 
-          <h3 className="text-[10px] font-black text-quantum-fgMuted uppercase tracking-widest pb-2 pt-1 border-b border-quantum-border flex items-center gap-2">
+          <h3 className="text-[11px] font-semibold text-quantum-fgMuted pb-2 pt-1 border-b border-quantum-border flex items-center gap-2">
             <Info className="w-3.5 h-3.5" /> Contexto Financeiro (opcional)
           </h3>
 
           {/* Renda e já comprometido */}
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <label htmlFor={`${fieldId}-income`} className="text-xs font-bold text-quantum-fg">Renda mensal (R$)</label>
+              <label htmlFor={`${fieldId}-income`} className="text-xs font-semibold text-quantum-fg">Renda mensal (R$)</label>
               <input
                 id={`${fieldId}-income`}
                 type="text"
@@ -393,15 +393,15 @@ export default function PurchaseSimulator({ balances, onRegisterPurchase, credit
                 placeholder="ex: 5000"
                 value={incomeRaw}
                 onChange={e => setIncomeRaw(e.target.value)}
-                className="w-full bg-quantum-card/60 border border-quantum-border rounded-xl px-3 py-2.5 text-sm text-quantum-fg placeholder-quantum-fgMuted focus:outline-none focus:border-violet-500/60 transition-colors"
+                className="w-full bg-quantum-card/60 border border-quantum-border rounded-xl px-3 py-2.5 text-sm text-quantum-fg placeholder-quantum-fgMuted focus:outline-none focus:border-quantum-border transition-colors"
               />
             </div>
             <div className="space-y-1.5">
-              <label htmlFor={`${fieldId}-committed`} className="text-xs font-bold text-quantum-fg">Parcelas por mês já assumidas (R$)</label>
+              <label htmlFor={`${fieldId}-committed`} className="text-xs font-semibold text-quantum-fg">Parcelas por mês já assumidas (R$)</label>
               {selectedCard ? (
                 <div className="flex items-center justify-between bg-quantum-card/40 border border-quantum-border rounded-xl px-3 py-2.5">
-                  <span className="text-[10px] text-quantum-fgMuted">Maior fatura futura</span>
-                  <span className="text-sm font-mono font-bold text-violet-300">
+                  <span className="text-[11px] text-quantum-fgMuted">Maior fatura futura</span>
+                  <span className="text-sm font-mono font-semibold text-quantum-fgMuted">
                     {isPrivacyMode ? mask : formatBRL(largestFutureInvoiceCents(selectedCard.metrics.futureInvoices))}
                   </span>
                 </div>
@@ -413,7 +413,7 @@ export default function PurchaseSimulator({ balances, onRegisterPurchase, credit
                   placeholder="ex: 800"
                   value={committedRaw}
                   onChange={e => setCommittedRaw(e.target.value)}
-                  className="w-full bg-quantum-card/60 border border-quantum-border rounded-xl px-3 py-2.5 text-sm text-quantum-fg placeholder-quantum-fgMuted focus:outline-none focus:border-violet-500/60 transition-colors"
+                  className="w-full bg-quantum-card/60 border border-quantum-border rounded-xl px-3 py-2.5 text-sm text-quantum-fg placeholder-quantum-fgMuted focus:outline-none focus:border-quantum-border transition-colors"
                 />
               )}
             </div>
@@ -422,7 +422,7 @@ export default function PurchaseSimulator({ balances, onRegisterPurchase, credit
           {/* Limite % e CDI */}
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <label htmlFor={`${fieldId}-limitpct`} className="text-xs font-bold text-quantum-fg">Limite comprometimento (%)</label>
+              <label htmlFor={`${fieldId}-limitpct`} className="text-xs font-semibold text-quantum-fg">Limite comprometimento (%)</label>
               <input
                 id={`${fieldId}-limitpct`}
                 type="number"
@@ -430,11 +430,11 @@ export default function PurchaseSimulator({ balances, onRegisterPurchase, credit
                 max={80}
                 value={commitLimitPct}
                 onChange={e => setCommitLimitPct(Math.max(5, Math.min(80, Number(e.target.value))))}
-                className="w-full bg-quantum-card/60 border border-quantum-border rounded-xl px-3 py-2.5 text-sm text-quantum-fg focus:outline-none focus:border-violet-500/60 transition-colors"
+                className="w-full bg-quantum-card/60 border border-quantum-border rounded-xl px-3 py-2.5 text-sm text-quantum-fg focus:outline-none focus:border-quantum-border transition-colors"
               />
             </div>
             <div className="space-y-1.5">
-              <label htmlFor={`${fieldId}-cdi`} className="text-xs font-bold text-quantum-fg">CDI mensal (%)</label>
+              <label htmlFor={`${fieldId}-cdi`} className="text-xs font-semibold text-quantum-fg">CDI mensal (%)</label>
               <input
                 id={`${fieldId}-cdi`}
                 type="text"
@@ -442,13 +442,13 @@ export default function PurchaseSimulator({ balances, onRegisterPurchase, credit
                 placeholder={DEFAULT_CDI_MONTHLY_STR}
                 value={cdiRateStr}
                 onChange={e => setCdiRateStr(e.target.value)}
-                className="w-full bg-quantum-card/60 border border-quantum-border rounded-xl px-3 py-2.5 text-sm text-quantum-fg placeholder-quantum-fgMuted focus:outline-none focus:border-violet-500/60 transition-colors"
+                className="w-full bg-quantum-card/60 border border-quantum-border rounded-xl px-3 py-2.5 text-sm text-quantum-fg placeholder-quantum-fgMuted focus:outline-none focus:border-quantum-border transition-colors"
               />
               <p className="text-[11px] text-quantum-fgMuted">Padrão: {DEFAULT_CDI_REFERENCIA}</p>
             </div>
           </div>
           <div className="space-y-1.5">
-            <label htmlFor={`${fieldId}-discount`} className="text-xs font-bold text-quantum-fg">Desconto à vista (%)</label>
+            <label htmlFor={`${fieldId}-discount`} className="text-xs font-semibold text-quantum-fg">Desconto à vista (%)</label>
             <input
               id={`${fieldId}-discount`}
               type="text"
@@ -456,7 +456,7 @@ export default function PurchaseSimulator({ balances, onRegisterPurchase, credit
               placeholder="ex: 5"
               value={discountStr}
               onChange={e => setDiscountStr(e.target.value)}
-              className="w-full bg-quantum-card/60 border border-quantum-border rounded-xl px-3 py-2.5 text-sm text-quantum-fg placeholder-quantum-fgMuted focus:outline-none focus:border-violet-500/60 transition-colors"
+              className="w-full bg-quantum-card/60 border border-quantum-border rounded-xl px-3 py-2.5 text-sm text-quantum-fg placeholder-quantum-fgMuted focus:outline-none focus:border-quantum-border transition-colors"
             />
           </div>
 
@@ -465,14 +465,14 @@ export default function PurchaseSimulator({ balances, onRegisterPurchase, credit
             {selectedCard ? (
               <>
                 <span>Limite efetivo do cartão</span>
-                <span className="font-mono font-bold text-violet-300">
+                <span className="font-mono font-semibold text-quantum-fgMuted">
                   {isPrivacyMode ? mask : formatBRL(selectedCard.metrics.effectiveAvailableCents)}
                 </span>
               </>
             ) : (
               <>
                 <span>Saldo disponível atual</span>
-                <span className="font-mono font-bold text-cyan-400">
+                <span className="font-mono font-semibold text-quantum-accent">
                   {isPrivacyMode ? mask : formatBRL(balanceCents)}
                 </span>
               </>
@@ -510,7 +510,7 @@ export default function PurchaseSimulator({ balances, onRegisterPurchase, credit
                     <div className={`rounded-2xl border ${meta.bg} ${meta.border} p-5 space-y-3`}>
                       <div className={`flex items-center gap-3 ${meta.text}`}>
                         {meta.icon}
-                        <span className="text-base font-black">{meta.label}</span>
+                        <span className="text-base font-semibold">{meta.label}</span>
                       </div>
                       <ul className="space-y-1.5">
                         {result.verdictReasons.map((r, i) => (
@@ -526,7 +526,7 @@ export default function PurchaseSimulator({ balances, onRegisterPurchase, credit
 
                 {/* Métricas */}
                 <div className="bg-quantum-bg/90 backdrop-blur-2xl border border-white/8 rounded-2xl p-5 space-y-3">
-                  <h3 className="text-[10px] font-black text-quantum-fgMuted uppercase tracking-widest pb-2 border-b border-quantum-border">
+                  <h3 className="text-[11px] font-semibold text-quantum-fgMuted pb-2 border-b border-quantum-border">
                     Resumo Financeiro
                   </h3>
                   {[
@@ -565,10 +565,10 @@ export default function PurchaseSimulator({ balances, onRegisterPurchase, credit
                     <div key={label} className="flex items-center justify-between gap-2">
                       <span className="text-xs text-quantum-fgMuted">{label}</span>
                       <div className="text-right">
-                        <span className={`text-sm font-mono font-bold ${highlight ? 'text-emerald-400' : 'text-quantum-fg'}`}>
+                        <span className={`text-sm font-mono font-semibold ${highlight ? 'text-emerald-400' : 'text-quantum-fg'}`}>
                           {value}
                         </span>
-                        {sub && <span className="text-[10px] text-quantum-fgMuted ml-1">{sub}</span>}
+                        {sub && <span className="text-[11px] text-quantum-fgMuted ml-1">{sub}</span>}
                       </div>
                     </div>
                   ))}
@@ -577,7 +577,7 @@ export default function PurchaseSimulator({ balances, onRegisterPurchase, credit
                 {/* Impacto nas faturas */}
                 {result.invoiceImpact.length > 0 && (
                   <div className="bg-quantum-bg/90 backdrop-blur-2xl border border-white/8 rounded-2xl p-5 space-y-3">
-                    <h3 className="text-[10px] font-black text-quantum-fgMuted uppercase tracking-widest pb-2 border-b border-quantum-border flex items-center gap-2">
+                    <h3 className="text-[11px] font-semibold text-quantum-fgMuted pb-2 border-b border-quantum-border flex items-center gap-2">
                       <TrendingUp className="w-3.5 h-3.5" /> Impacto nas Faturas
                     </h3>
                     <div className="flex flex-wrap gap-2">
@@ -586,10 +586,10 @@ export default function PurchaseSimulator({ balances, onRegisterPurchase, credit
                           key={competencia}
                           className="flex flex-col items-center bg-quantum-card/60 border border-quantum-border rounded-xl px-3 py-2 min-w-[80px]"
                         >
-                          <span className="text-[10px] text-quantum-fgMuted font-bold uppercase tracking-wider">
+                          <span className="text-[11px] text-quantum-fgMuted font-semibold">
                             {formatCompetencia(competencia)}
                           </span>
-                          <span className="text-xs font-mono font-black text-violet-300 mt-0.5">
+                          <span className="text-xs font-mono font-semibold text-quantum-fgMuted mt-0.5">
                             {isPrivacyMode ? mask : `+ ${formatBRL(additionalCents)}`}
                           </span>
                         </div>
@@ -605,7 +605,7 @@ export default function PurchaseSimulator({ balances, onRegisterPurchase, credit
                       type="button"
                       onClick={openAgentConfirm}
                       disabled={!canUseAgent}
-                      className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-violet-500/20 hover:bg-violet-500/30 border border-violet-500/40 text-violet-200 font-bold text-sm transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+                      className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-quantum-bgSecondary hover:bg-quantum-bgSecondary border border-quantum-border text-quantum-fgMuted font-semibold text-sm transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                       <Sparkles className="w-4 h-4" />
                       {installments > 1 ? 'Registrar compra parcelada' : 'Registrar com o Assistente'}
@@ -613,13 +613,13 @@ export default function PurchaseSimulator({ balances, onRegisterPurchase, credit
                     <button
                       type="button"
                       onClick={handleRegisterViaForm}
-                      className="w-full flex items-center justify-center gap-2 py-2 rounded-xl bg-transparent hover:bg-quantum-bgSecondary border border-quantum-border text-quantum-fgMuted hover:text-quantum-fg font-medium text-xs transition-all"
+                      className="w-full flex items-center justify-center gap-2 py-2 rounded-xl bg-transparent hover:bg-quantum-bgSecondary border border-quantum-border text-quantum-fgMuted hover:text-quantum-fg font-medium text-xs transition-colors"
                     >
                       <ShoppingCart className="w-3.5 h-3.5" />
                       Registrar pelo formulário
                     </button>
                     {!canUseAgent && installments === 1 && (
-                      <p className="text-[10px] text-quantum-fgMuted text-center">
+                      <p className="text-[11px] text-quantum-fgMuted text-center">
                         Informe uma descrição para registrar com o assistente.
                       </p>
                     )}
@@ -631,7 +631,7 @@ export default function PurchaseSimulator({ balances, onRegisterPurchase, credit
         </div>
       </div>
 
-      <p className="text-[10px] text-quantum-fgMuted text-center px-4 leading-relaxed">
+      <p className="text-[11px] text-quantum-fgMuted text-center px-4 leading-relaxed">
         Simulação baseada nos dados inseridos · Não constitui aconselhamento financeiro.
         CDI estimado em {cdiRateStr}% a.m. (confira a taxa atual) · rendimento com IR regressivo · Saldo via dados do sistema.
       </p>

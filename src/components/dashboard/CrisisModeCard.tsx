@@ -26,10 +26,10 @@ export function CrisisModeCard({ availableCents, onNavigate }: Props): JSX.Eleme
       <div className="flex items-center gap-2">
         <AlertTriangle className="h-4 w-4 text-red-400 shrink-0" />
         <div>
-          <p className="text-xs font-bold text-red-400">
+          <p className="text-xs font-semibold text-red-400">
             {isNegative ? 'Saldo comprometido' : 'Atenção: limite crítico'}
           </p>
-          <p className="text-[10px] text-quantum-fgMuted">
+          <p className="text-[11px] text-quantum-fgMuted">
             {isNegative
               ? `Gastos fixos superam o saldo em ${formatBRL(Math.abs(availableCents) as Centavos)}`
               : 'Disponível abaixo do limite seguro — tome uma ação agora'}
@@ -46,7 +46,7 @@ export function CrisisModeCard({ availableCents, onNavigate }: Props): JSX.Eleme
           >
             <Icon className="h-3.5 w-3.5 text-red-400 shrink-0" />
             <span className="text-xs text-quantum-fg">{label}</span>
-            {onNavigate && <span className="ml-auto text-[10px] text-red-400">→</span>}
+            {onNavigate && <span className="ml-auto text-[11px] text-red-400">→</span>}
           </button>
         ))}
       </div>

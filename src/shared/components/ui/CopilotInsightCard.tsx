@@ -21,7 +21,7 @@ interface Props extends CopilotInsightData {
 }
 
 const TYPE_CFG = {
-  insight:     { icon: Lightbulb, label: 'Insight',       color: 'text-quantum-fg',    bg: 'bg-cyan-500/10',   border: 'border-cyan-500/20'   },
+  insight:     { icon: Lightbulb, label: 'Insight',       color: 'text-quantum-fg',    bg: 'bg-quantum-accent/10',   border: 'border-quantum-accent/20'   },
   recomendacao:{ icon: Target,    label: 'Recomendação',   color: 'text-quantum-fg',   bg: 'bg-amber-500/10',  border: 'border-amber-500/20'  },
   acao:        { icon: Zap,       label: 'Ação',           color: 'text-quantum-fg', bg: 'bg-quantum-accent/10', border: 'border-quantum-accent/20' },
 } as const;
@@ -55,12 +55,12 @@ export function CopilotInsightCard({ type, confidence, dataSources, title, descr
         </div>
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap mb-1">
-            <span className={`text-[10px] font-black uppercase tracking-wider ${typeCfg.color}`}>{typeCfg.label}</span>
-            <span className={`text-[9px] font-bold px-2 py-0.5 rounded-full border ${confidenceCfg.chip}`}>
+            <span className={`text-[11px] font-semibold ${typeCfg.color}`}>{typeCfg.label}</span>
+            <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${confidenceCfg.chip}`}>
               {confidenceCfg.label}
             </span>
           </div>
-          <p className="text-sm font-bold text-quantum-fg break-words">{title}</p>
+          <p className="text-sm font-semibold text-quantum-fg break-words">{title}</p>
           <p className="text-sm text-quantum-fgMuted mt-1 break-words leading-relaxed">{description}</p>
         </div>
       </div>
@@ -82,7 +82,7 @@ export function CopilotInsightCard({ type, confidence, dataSources, title, descr
           <div id={sourcesId} hidden={!showSources}>
             <div className="flex flex-wrap gap-1.5 pb-2">
               {dataSources.map(src => (
-                <span key={src} className="text-[10px] px-2 py-0.5 rounded-full border border-quantum-border bg-quantum-card/60 text-quantum-fgMuted">
+                <span key={src} className="text-[11px] px-2 py-0.5 rounded-full border border-quantum-border bg-quantum-card/60 text-quantum-fgMuted">
                   {src}
                 </span>
               ))}
@@ -98,7 +98,7 @@ export function CopilotInsightCard({ type, confidence, dataSources, title, descr
             <button
               type="button"
               onClick={() => setConfirming(true)}
-              className={`min-h-11 text-xs font-bold px-4 py-1.5 rounded-xl border ${typeCfg.border} ${typeCfg.color} hover:brightness-110 transition-all`}
+              className={`min-h-11 text-xs font-semibold px-4 py-1.5 rounded-xl border ${typeCfg.border} ${typeCfg.color} hover:brightness-110 transition-colors`}
             >
               {action.label}
             </button>
@@ -108,14 +108,14 @@ export function CopilotInsightCard({ type, confidence, dataSources, title, descr
               <button
                 type="button"
                 onClick={handleConfirm}
-                className="flex min-h-11 items-center gap-1 text-xs font-bold px-3 py-1.5 rounded-xl bg-emerald-500/15 text-quantum-fg border border-emerald-500/30 hover:brightness-110 transition-all"
+                className="flex min-h-11 items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-xl bg-emerald-500/15 text-quantum-fg border border-emerald-500/30 hover:brightness-110 transition-colors"
               >
                 <Check className="w-3 h-3" /> Confirmar
               </button>
               <button
                 type="button"
                 onClick={() => setConfirming(false)}
-                className="flex min-h-11 items-center gap-1 text-xs font-bold px-3 py-1.5 rounded-xl bg-red-500/10 text-quantum-fg border border-red-500/25 hover:brightness-110 transition-all"
+                className="flex min-h-11 items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-xl bg-red-500/10 text-quantum-fg border border-red-500/25 hover:brightness-110 transition-colors"
               >
                 <X className="w-3 h-3" /> Cancelar
               </button>

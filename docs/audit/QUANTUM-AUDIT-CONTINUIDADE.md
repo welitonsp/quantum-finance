@@ -1,6 +1,6 @@
 # Continuidade da auditoria Quantum Finance
 
-Atualizado em 6 de dezembro de 2026. O baseline da auditoria permanece em `f5cd770c6dc1bdde5af29c040eae94d21d27d660`; a ponta homologada e publicada da `main` é `96720f6f2a642e83111c220018da9dcc32210992`.
+Atualizado em 7 de dezembro de 2026. O baseline da auditoria permanece em `f5cd770c6dc1bdde5af29c040eae94d21d27d660`. A base usada para verificar transferências é `3cd55f048743656606a55e24360b4d49ebde079b` (PR #700).
 
 ## Evidência recuperada e cobertura
 
@@ -12,12 +12,12 @@ A [matriz de cobertura](quantum-audit-coverage.csv) contém os 755 caminhos com 
 
 | Item | Estado | Evidência pendente |
 |---|---|---|
-| [#669](https://github.com/welitonsp/quantum-finance/pull/669) MFA obrigatório na interface Supabase | Integrado em `7d0ffd3`. Auth local e navegador real validaram inscrição obrigatória, aviso de erro e novo login TOTP; CI, Security, E2E e Vercel passaram. | A produção ainda usa o provedor Firebase por configuração. Não ligar `VITE_AUTH_PROVIDER=supabase` antes de concluir a paridade da camada de dados. |
+| [#669](https://github.com/welitonsp/quantum-finance/pull/669) MFA obrigatório na interface Supabase | Integrado em `7d0ffd3`. Auth local e navegador real validaram inscrição obrigatória, aviso de erro e novo login TOTP; CI, Security, E2E e Vercel passaram. | Verificação de 2026-12-07: o domínio já usa `VITE_AUTH_PROVIDER=supabase`. A interface é obrigatória, mas a função hospedada `mfa_ok()` ainda permite AAL1 antes do enrollment; fechamento fail-closed preparado em `docs/security/MFA_OBRIGATORIO_2026-12-07.md`. |
 | [#671](https://github.com/welitonsp/quantum-finance/pull/671) proteção de RPCs | Integrado em `3f6ae20`. Auth real validou TOTP, recusa AAL1, transferência AAL2, isolamento e erros HTTP de MFA/consentimento. | A migration está no Git, mas não foi aplicada ao Supabase hospedado. Exige janela controlada, backup e plano de reversão. |
 | [#685](https://github.com/welitonsp/quantum-finance/pull/685) adaptador de caixa | Integrado em `96720f6` após reconstrução limpa sobre a `main`; 16 testes, TypeScript, lint, CI, Security, revisão e Vercel aprovados. | Continua propositalmente desconectado. Falta comprovar saldo liquidado, bloqueios e cobertura por conta antes de alimentar a Home. |
 | [#689](https://github.com/welitonsp/quantum-finance/pull/689) conferência manual | Integrado em `fdd8f83`; CI, Security, Supabase local e deployment aprovados. | A conferência é manual e não substitui conciliação bancária canônica. |
 | [#690](https://github.com/welitonsp/quantum-finance/pull/690) totais incompletos | Integrado em `995130d`; valores parciais ou indisponíveis não são apresentados como totais completos. | Ampliar a cobertura das fontes; não transformar ausência de dado em zero. |
-| [Vercel](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/J8bvfQwMSPiN7pKeM8FYMTUfCrv9) | Produção `READY` no commit `96720f6`. | O deployment confirma o artefato publicado, não a ativação do fluxo Supabase MFA. |
+| [#700](https://github.com/welitonsp/quantum-finance/pull/700) MFA obrigatório no banco | Mesclado em `3cd55f0`. SQL, segurança, CI, MFA e conferência de caixa passaram. A Vercel publicou o frontend desse commit. | O Supabase hospedado mantém a política anterior. A implantação da migration segue pendente. |
 | Supabase | Projeto quantum-finance ACTIVE_HEALTHY, PostgreSQL 17, região São Paulo. 31 registros de migration. | Comparar objetos e permissões por definição. O teste SQL do #671 roda em PostgreSQL 16. |
 
 A [comparação de migrations](quantum-audit-migrations.csv) registra 31 correspondências por nome com versões diferentes e oito nomes presentes apenas no Git. Entre os oito estão `transferencia_datada` e `excluir_lancamentos_periodo`. Verificar as definições efetivas das funções, gatilhos e permissões antes de concluir equivalência ou ausência em produção. A comparação foi somente leitura.
@@ -40,7 +40,68 @@ A [comparação de migrations](quantum-audit-migrations.csv) registra 31 corresp
 | C12 Paginação e Realtime | P1 | Cursor estável, cancelamento e concorrência verificados. |
 | C13 Legado Firebase | P2 | Demonstrar paridade antes de desativar serviços. |
 
-O fluxo Auth/RPC isolado foi concluído. A próxima atividade crítica é fechar a estratégia de autenticação da produção: tornar o MFA obrigatório no provedor Firebase atual ou concluir a paridade de dados Supabase e fazer uma troca controlada. Em paralelo, a migration de proteção das RPCs precisa de ensaio de upgrade/reversão antes de qualquer aplicação hospedada. Em C03/C07, a equivalência do conteúdo em repetição concorrente ainda precisa ser comprovada.
+O domínio oficial usa Supabase. O fluxo Auth/RPC isolado foi homologado. A implantação das migrations de MFA segue pendente conforme o [runbook](../security/MFA_OBRIGATORIO_2026-12-07.md).
+
+### Transferências e idempotência
+
+Em 7 de dezembro, a leitura do catálogo hospedado confirmou que `create_transfer` ainda atualiza `accounts.balance_cents`, que `cash_position` não contabiliza transferências como lançamentos por data e que o gatilho `transactions_guard_transfer` não está instalado. O Git contém a migration `20261203000037_transferencia_datada.sql`, que calcula os dois lados por data e permite excluir e restaurar o lançamento. A verificação hospedada consultou apenas definições e metadados.
+
+Os testes sintéticos cobrem a véspera e o dia da transferência, a reversão dos dois saldos com exclusão, a restauração e duas chamadas concorrentes com a mesma chave e os mesmos dados. Uma repetição após a exclusão deve retornar o ID original e preservar a exclusão.
+
+O CI ensaia a migration 37 partindo do esquema legado do Git, com contas abertas em datas distintas e transferências anteriores, intermediárias e futuras. A fixture e o ensaio de DDL são revertidos ao final. Em C07, o contrato para uma mesma chave com dados diferentes continua pendente. O código atual retorna o ID da transferência anterior e permite editar o lançamento, por isso comparar a repetição com os campos editáveis seria insuficiente.
+
+#### Comparação com o Supabase hospedado
+
+Em 7 de dezembro de 2026, a comparação somente leitura usou o commit `1c694fb0499b6ab62b9a61e1818d69dd23779d67` (PR #701). A base legada foi reconstruída em PostgreSQL 17.12 com as 36 migrations anteriores a `transferencia_datada`. Os 94 itens dessa base coincidiram com o catálogo hospedado. A única diferença no recorte foi a função adicional `delete_my_transactions(date,date)`, cuja definição e permissões coincidiram com a migration 38 do Git, embora ela não conste por nome no histórico hospedado.
+
+Com a função adicional instalada na base legada isolada, os 95 itens coincidiram. A comparação usou hashes de metadados ordenados por nome.
+
+| Recorte de catálogo | Itens coincidentes |
+|---|---:|
+| Colunas e defaults de contas e transações | 36 |
+| Constraints de contas e transações | 28 |
+| Funções de transferência, saldo, extrato, MFA e exclusão | 7 |
+| Políticas de acesso das duas tabelas | 9 |
+| Configuração de RLS das duas tabelas | 2 |
+| Gatilhos e corpos normalizados das funções de gatilho | 8 |
+| Índices únicos das duas tabelas | 5 |
+
+O ensaio `upgrade_transferencia_datada.sql` passou em PostgreSQL 17.12 tanto na base legada original quanto com a migration 38 já presente. O teste `rls_saldo_por_conta.sql` também passou após as migrations 37 e 38 em ambiente isolado. O catálogo hospedado mantém o fluxo de transferência imediata e o registro hospedado contém 31 migrations.
+
+Essa equivalência cobre os metadados selecionados, com comparação de tipos, defaults, restrições, RLS, índices, gatilhos e, para as funções listadas, corpo normalizado, assinatura, parâmetros de execução e acesso de `anon`/`authenticated`. A leitura do catálogo não verifica a origem ou a composição dos saldos existentes. Antes de uma eventual implantação em C02/C03, reconciliar o histórico com o catálogo, ensaiar backup e restauração e definir como validar os saldos de abertura que serão recalculados pela migration 37. O ajuste em lote depende de execução única. Nenhuma migration foi aplicada em produção.
+
+#### Reconciliação do histórico e ensaio de restauração
+
+Inventário em 7 de dezembro de 2026. Dos 41 arquivos de migration no Git e 31 registros hospedados, 31 nomes coincidem, todos com versões diferentes, e 10 nomes aparecem apenas no Git. A correspondência por nome não prova que todos os comandos executados foram iguais. Na verificação dos 10 nomes sem registro, o catálogo mostrou a seguinte situação.
+
+| Migration no Git | Evidência no catálogo hospedado |
+|---|---|
+| 05 · Índice redundante de cartão | O índice está ausente, como previsto. |
+| 08 · Nome de conta e cartão | As duas restrições aceitam de 1 a 100 caracteres após trim. |
+| 14 · Quantidade com vírgula | A função hospedada coincide com a definição legada efetiva após a migration 16, que substituiu a 14. |
+| 17 · Pergunta de IA | A restrição aceita até 2.000 caracteres. |
+| 19 · Linha do tempo somente leitura | O papel autenticado não tem privilégios de mutação. |
+| 20 · Exclusão da conta | A função hospedada coincide com a definição legada efetiva da migration 34, que substituiu a 20. |
+| 37 · Transferência datada | A RPC ainda altera o saldo imediatamente e o gatilho do modelo datado está ausente. |
+| 38 · Exclusão por período | A assinatura, definição e permissões da função coincidem. |
+| 90 · MFA nas RPCs | As definições hospedadas de transferência e ação do assistente ainda não contêm a verificação interna desta migration. |
+| AAL2 obrigatório · PR #700 | A versão hospedada ainda usa a política condicional por fator cadastrado. |
+
+O levantamento esclarece os efeitos dos 10 nomes sem registro no recorte consultado. O histórico hospedado permanece intacto. Não usar o conjunto de diferenças de nomes ou versões como fila automática de execução ou de reparo do histórico.
+
+**Restauração sintética em PostgreSQL 17.12.** O ensaio partiu da base legada com a migration 38 presente, duas contas fictícias e três transferências. O cluster inteiro foi arquivado desligado. A migration 37 alterou a cópia de origem. O arquivo de 10.169.265 bytes foi extraído em outro diretório e montado com a mesma versão do PostgreSQL. O SHA-256 do arquivo foi `08330774bb5cdf02d41d64971bd5d16e76c86371fc75d686c49660fa4438e8cc`.
+
+A impressão digital de contas, transações, histórico e três definições de funções foi igual antes do upgrade e após a restauração (`21eee6754b14f950d5033d0a7d1249c5`). Uma sessão sintética AAL2 leu os saldos legados esperados e os três lançamentos. Em seguida, o upgrade passou sobre a cópia restaurada e o rollback do ensaio preservou a mesma impressão digital.
+
+#### Preparação para implantação sem custo
+
+O painel do Quantum Finance confirmou que o plano gratuito não inclui backups agendados. O plano de recuperação prevê exportação lógica manual, mantida de forma privada e cifrada. O ensaio físico acima comprova a recuperação da fixture no laboratório.
+
+O ensaio lógico `supabase/tests/backup_transferencia_logico.sh` roda no PostgreSQL descartável do CI antes da migration 37. Ele cria dois bancos separados, arquiva o primeiro com `pg_dump`, restaura o segundo com `pg_restore` e confere os dados, históricos, políticas RLS, privilégios e saldos. Os papéis do stub de Auth já existem no cluster do ensaio. Em um ambiente gerenciado separado, será necessário verificar papéis, Auth, segredos e serviços conforme o destino. Objetos do Storage, se utilizados, exigem proteção separada. Nenhum arquivo com dados hospedados foi exportado.
+
+**Conferência dos saldos.** O ensaio de upgrade calcula o saldo esperado por conta, em centavos, antes do ajuste. A comparação verifica valor e data de abertura, contas ausentes e contas inesperadas. A validação passou em PostgreSQL 17.12 com três contas sintéticas. O controle negativo detectou dois desvios opostos de um centavo, embora o total continuasse igual. A conta sem transferências permaneceu inalterada.
+
+Antes de agendar eventual implantação, preparar e verificar uma cópia do ambiente hospedado, mediante autorização, em destino privado indicado pelo responsável. Na janela, suspender gravações, capturar a referência antes do ajuste, executar a migration 37 uma única vez em uma transação e exigir zero divergências por conta antes do commit. Evitar que IDs ou valores reais sejam copiados para logs ou para o Git. Referências: [PostgreSQL: pg_dump](https://www.postgresql.org/docs/16/app-pgdump.html), [PostgreSQL 17: backup no sistema de arquivos](https://www.postgresql.org/docs/17/backup-file.html) e [Supabase: backups](https://supabase.com/docs/guides/platform/backups).
 
 Mudanças passam por branch isolada e testes sintéticos. Merge exige autorização aplicável. Nenhuma migration em produção, contratação de serviços ou uso de dados financeiros reais.
 

@@ -30,6 +30,7 @@ begin
 end $$;
 
 set local role authenticated;
+set local request.jwt.claims = '{"aal":"aal2"}';
 
 do $$
 declare

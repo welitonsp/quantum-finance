@@ -57,8 +57,8 @@ export default function TradeModal({ isOpen, onClose, assetSymbol }: Props) {
       <div className="bg-quantum-card w-full max-w-md rounded-3xl p-6 shadow-2xl border border-quantum-border animate-in zoom-in-95">
 
         <div className="flex items-center justify-between mb-6">
-          <h2 className="text-xl font-bold text-quantum-fg flex items-center gap-2">
-            <TrendingUp className="w-5 h-5 text-cyan-400" />
+          <h2 className="text-xl font-semibold text-quantum-fg flex items-center gap-2">
+            <TrendingUp className="w-5 h-5 text-quantum-accent" />
             Negociar {assetSymbol ?? 'Ativo'}
           </h2>
           <button onClick={onClose} className="p-1.5 bg-quantum-bgSecondary text-quantum-fgMuted rounded-full hover:bg-slate-700 hover:text-quantum-fg transition-colors">
@@ -68,14 +68,14 @@ export default function TradeModal({ isOpen, onClose, assetSymbol }: Props) {
 
         <form onSubmit={(e) => void handleTrade(e)} className="space-y-5">
           <div>
-            <label htmlFor={`${fieldId}-qty`} className="block text-xs font-bold text-quantum-fgMuted uppercase tracking-wider mb-1.5 ml-1">Quantidade Simétrica</label>
+            <label htmlFor={`${fieldId}-qty`} className="block text-xs font-semibold text-quantum-fgMuted mb-1.5 ml-1">Quantidade Simétrica</label>
             <input
               ref={quantityRef}
               id={`${fieldId}-qty`}
               type="number" step="0.0001" min="0"
               value={quantity} onChange={e => setQuantity(e.target.value)}
               placeholder="Ex: 0.5"
-              className="w-full px-4 py-3 bg-quantum-bg border border-quantum-border rounded-xl text-quantum-fg font-mono focus:outline-none focus:border-cyan-500 transition-all"
+              className="w-full px-4 py-3 bg-quantum-bg border border-quantum-border rounded-xl text-quantum-fg font-mono focus:outline-none focus:border-quantum-accent/30 transition-colors"
             />
           </div>
 
@@ -88,7 +88,7 @@ export default function TradeModal({ isOpen, onClose, assetSymbol }: Props) {
 
           <button
             type="submit" disabled={isSubmitting || !quantity}
-            className="w-full py-3.5 font-bold rounded-xl transition-all shadow-lg bg-cyan-600 text-white hover:bg-cyan-500 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="w-full py-3.5 font-semibold rounded-xl transition-colors shadow-lg bg-quantum-accent text-[var(--q-on-accent)] hover:bg-quantum-accent disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {isSubmitting ? 'A Processar...' : 'Confirmar Ordem Fictícia'}
           </button>

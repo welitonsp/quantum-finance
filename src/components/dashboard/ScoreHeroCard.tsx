@@ -75,15 +75,15 @@ export function ScoreHeroCard({ metrics, loading, history, selectedMonth }: Prop
                 strokeDasharray={`${(score / 100) * 125.66} 125.66`}
               />
             </svg>
-            <span className={`absolute inset-0 flex items-center justify-center text-sm font-black ${colors.text}`}>
+            <span className={`absolute inset-0 flex items-center justify-center text-sm font-semibold ${colors.text}`}>
               {score}
             </span>
           </div>
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-wider text-quantum-fgMuted">Score de Saúde</p>
+            <p className="text-[11px] font-semibold text-quantum-fgMuted">Score de Saúde</p>
             <div className="flex items-center gap-1.5 mt-0.5">
               {delta !== null && (
-                <span className={`text-xs font-bold flex items-center gap-0.5 ${delta > 0 ? 'text-emerald-400' : delta < 0 ? 'text-red-400' : 'text-quantum-fgMuted'}`}>
+                <span className={`text-xs font-semibold flex items-center gap-0.5 ${delta > 0 ? 'text-emerald-400' : delta < 0 ? 'text-red-400' : 'text-quantum-fgMuted'}`}>
                   {delta > 0 ? <TrendingUp className="h-3 w-3" /> : delta < 0 ? <TrendingDown className="h-3 w-3" /> : <Minus className="h-3 w-3" />}
                   {delta > 0 ? `+${delta}` : delta}
                 </span>
@@ -94,8 +94,8 @@ export function ScoreHeroCard({ metrics, loading, history, selectedMonth }: Prop
         </div>
         {/* Right: próximo nível badge */}
         <div className="max-w-[160px] text-right">
-          <p className="text-[9px] font-bold uppercase tracking-wide text-quantum-fgMuted mb-0.5">Próximo nível</p>
-          <p className="text-[10px] text-quantum-fgMuted leading-tight">{hint}</p>
+          <p className="text-[11px] font-semibold text-quantum-fgMuted mb-0.5">Próximo nível</p>
+          <p className="text-[11px] text-quantum-fgMuted leading-tight">{hint}</p>
         </div>
       </div>
     </div>

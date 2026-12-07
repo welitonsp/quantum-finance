@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 import { chromium, expect } from '@playwright/test';
+import { stableTotp } from './totp.mjs';
 
 const { API_URL, ANON_KEY, SERVICE_ROLE_KEY } = JSON.parse(process.env.QF_LOCAL_SUPABASE ?? '{}');
 if (!/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(API_URL ?? '') || !ANON_KEY || !SERVICE_ROLE_KEY) {
@@ -21,6 +22,12 @@ const browser = await chromium.launch(process.env.QF_CHROMIUM ? {
 } : {});
 try {
   check(await owner.auth.signInWithPassword(credentials), 'Entrar como usuário fictício');
+  const factor = check(await owner.auth.mfa.enroll({ factorType: 'totp' }), 'Inscrever fator fictício');
+  check(await owner.auth.mfa.challengeAndVerify({
+    factorId: factor.id, code: await stableTotp(factor.totp.secret),
+  }), 'Verificar fator fictício');
+  const { session } = check(await owner.auth.getSession(), 'Ler sessão local');
+  assert(session);
   const rows = check(await owner.from('accounts').insert([
     { name: 'Corrente fictícia', type: 'corrente', balance_cents: 130000 },
     { name: 'Reserva fictícia', type: 'poupanca', balance_cents: 500000 },
@@ -48,7 +55,9 @@ try {
   });
   await page.goto('http://127.0.0.1:4186/e2e/local-supabase/manual-cash.html');
   await page.waitForFunction(() => typeof window.signInSyntheticCashUser === 'function');
-  await page.evaluate(c => window.signInSyntheticCashUser(c), credentials);
+  await page.evaluate(tokens => window.signInSyntheticCashUser(tokens), {
+    access_token: session.access_token, refresh_token: session.refresh_token,
+  });
   // A primeira carga não comprova que o canal já terminou de assinar.
   try {
     await expect.poll(() => postgresSubscribed, { timeout: 90000 }).toBe(true);

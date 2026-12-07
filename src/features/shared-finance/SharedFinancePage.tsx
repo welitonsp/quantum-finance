@@ -116,12 +116,12 @@ export default function SharedFinancePage({ uid, displayName, email }: Props) {
       <aside className="w-full md:w-64 flex-shrink-0 space-y-2">
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-center gap-2">
-            <Users className="w-5 h-5 text-indigo-600" />
-            <h1 className="text-base font-bold text-gray-900">Grupos</h1>
+            <Users className="w-5 h-5 text-quantum-fgMuted" />
+            <h1 className="text-base font-semibold text-gray-900">Grupos</h1>
           </div>
           <button
             onClick={() => setShowCreateGroup((v) => !v)}
-            className="p-1.5 rounded-lg hover:bg-gray-100 transition-colors text-gray-500 hover:text-indigo-600"
+            className="p-1.5 rounded-lg hover:bg-gray-100 transition-colors text-gray-500 hover:text-quantum-fgMuted"
             aria-label="Criar grupo"
           >
             <Plus className="w-4 h-4" />
@@ -137,11 +137,11 @@ export default function SharedFinancePage({ uid, displayName, email }: Props) {
               value={newGroupName}
               onChange={(e) => setNewGroupName(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && handleCreateGroup()}
-              className="flex-1 text-sm border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+              className="flex-1 text-sm border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-quantum-border focus:outline-none"
             />
             <button
               onClick={handleCreateGroup}
-              className="px-3 py-2 bg-indigo-600 text-white text-sm rounded-lg hover:bg-indigo-700"
+              className="px-3 py-2 bg-quantum-accent text-[var(--q-on-accent)] text-sm rounded-lg hover:bg-quantum-accent"
             >
               Criar
             </button>
@@ -175,18 +175,18 @@ export default function SharedFinancePage({ uid, displayName, email }: Props) {
           )}
 
           {joinInvite ? (
-            <div className="bg-indigo-50 border border-indigo-200 rounded-xl p-3 space-y-2">
-              <p className="text-xs text-indigo-800 font-medium">
+            <div className="bg-quantum-bgSecondary border border-quantum-border rounded-xl p-3 space-y-2">
+              <p className="text-xs text-quantum-fgMuted font-medium">
                 Convite para <strong>{joinInvite.groupName}</strong>
               </p>
-              <p className="text-xs text-indigo-600">
+              <p className="text-xs text-quantum-fgMuted">
                 Convidado por {joinInvite.inviterDisplayName}
               </p>
               <div className="flex gap-2">
                 <button
                   onClick={handleAcceptInvite}
                   disabled={joinLoading}
-                  className="flex-1 py-1.5 bg-indigo-600 text-white text-xs rounded-lg hover:bg-indigo-700 disabled:opacity-50"
+                  className="flex-1 py-1.5 bg-quantum-accent text-[var(--q-on-accent)] text-xs rounded-lg hover:bg-quantum-accent disabled:opacity-50"
                 >
                   Aceitar
                 </button>
@@ -207,7 +207,7 @@ export default function SharedFinancePage({ uid, displayName, email }: Props) {
                 value={joinGroupId}
                 onChange={(e) => { setJoinGroupId(e.target.value); setJoinError(''); setJoinSuccess(''); }}
                 onKeyDown={(e) => e.key === 'Enter' && handleCheckInvite()}
-                className="w-full text-sm border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                className="w-full text-sm border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-quantum-border focus:outline-none"
               />
               <button
                 onClick={handleCheckInvite}
@@ -262,7 +262,7 @@ function GroupItem({
   return (
     <div
       className={`flex items-center justify-between px-3 py-2.5 rounded-xl cursor-pointer transition-colors ${
-        selected ? 'bg-indigo-50 border border-indigo-200' : 'hover:bg-gray-50 border border-transparent'
+        selected ? 'bg-quantum-bgSecondary border border-quantum-border' : 'hover:bg-gray-50 border border-transparent'
       }`}
       onClick={onSelect}
       role="button"
@@ -270,7 +270,7 @@ function GroupItem({
       onKeyDown={(e) => e.key === 'Enter' && onSelect()}
     >
       <div className="flex items-center gap-2 min-w-0">
-        <Users className="w-4 h-4 text-indigo-500 flex-shrink-0" />
+        <Users className="w-4 h-4 text-quantum-fgMuted flex-shrink-0" />
         <span className="text-sm font-medium text-gray-800 truncate">{group.name}</span>
       </div>
       <div className="flex items-center gap-1 flex-shrink-0">
@@ -354,7 +354,7 @@ function GroupDetail({
       {/* Cabeçalho do grupo */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-bold text-gray-900">{group.name}</h2>
+          <h2 className="text-lg font-semibold text-gray-900">{group.name}</h2>
           <p className="text-xs text-gray-400">{group.memberUids.length} membros · {expenses.length} despesas</p>
           {isOwner && (
             <p className="text-xs text-gray-400 mt-0.5">
@@ -382,7 +382,7 @@ function GroupDetail({
           )}
           <button
             onClick={() => setShowForm(true)}
-            className="flex items-center gap-1.5 px-3 py-2 bg-indigo-600 text-white text-sm rounded-lg hover:bg-indigo-700 transition-colors"
+            className="flex items-center gap-1.5 px-3 py-2 bg-quantum-accent text-[var(--q-on-accent)] text-sm rounded-lg hover:bg-quantum-accent transition-colors"
           >
             <Plus className="w-4 h-4" />
             Despesa
@@ -392,8 +392,8 @@ function GroupDetail({
 
       {/* Formulário de convite */}
       {isOwner && showInviteForm && (
-        <div className="bg-indigo-50 border border-indigo-200 rounded-xl p-4 space-y-3">
-          <p className="text-sm font-medium text-indigo-800">Convidar por e-mail</p>
+        <div className="bg-quantum-bgSecondary border border-quantum-border rounded-xl p-4 space-y-3">
+          <p className="text-sm font-medium text-quantum-fgMuted">Convidar por e-mail</p>
           <div className="flex gap-2">
             <input
               ref={inviteEmailRef}
@@ -402,25 +402,25 @@ function GroupDetail({
               value={inviteEmail}
               onChange={(e) => setInviteEmail(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && handleSendInvite()}
-              className="flex-1 text-sm border border-indigo-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none bg-white"
+              className="flex-1 text-sm border border-quantum-border rounded-lg px-3 py-2 focus:ring-2 focus:ring-quantum-border focus:outline-none bg-white"
             />
             <button
               onClick={handleSendInvite}
               disabled={inviteLoading || !inviteEmail.trim()}
-              className="px-4 py-2 bg-indigo-600 text-white text-sm rounded-lg hover:bg-indigo-700 disabled:opacity-50"
+              className="px-4 py-2 bg-quantum-accent text-[var(--q-on-accent)] text-sm rounded-lg hover:bg-quantum-accent disabled:opacity-50"
             >
               {inviteLoading ? 'Enviando…' : 'Enviar'}
             </button>
           </div>
-          {inviteMsg && <p className="text-xs text-indigo-700">{inviteMsg}</p>}
+          {inviteMsg && <p className="text-xs text-quantum-fgMuted">{inviteMsg}</p>}
 
           {/* Convites pendentes */}
           {invites.length > 0 && (
-            <div className="pt-2 border-t border-indigo-200">
-              <p className="text-xs text-indigo-600 font-medium mb-1.5">Convites pendentes</p>
+            <div className="pt-2 border-t border-quantum-border">
+              <p className="text-xs text-quantum-fgMuted font-medium mb-1.5">Convites pendentes</p>
               <div className="space-y-1">
                 {invites.map((inv) => (
-                  <div key={inv.id} className="flex items-center gap-2 text-xs text-indigo-700">
+                  <div key={inv.id} className="flex items-center gap-2 text-xs text-quantum-fgMuted">
                     <Clock className="w-3 h-3 flex-shrink-0" />
                     <span className="truncate">{inv.inviteeEmail}</span>
                   </div>
@@ -433,19 +433,19 @@ function GroupDetail({
 
       {/* Resumo */}
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-        <div className="bg-indigo-50 border border-indigo-100 rounded-xl p-3">
-          <p className="text-xs text-indigo-500 uppercase tracking-wide">Total despesas</p>
-          <p className="text-xl font-bold text-indigo-700 mt-0.5">{formatBRL(totalDespesas)}</p>
+        <div className="bg-quantum-bgSecondary border border-quantum-border rounded-xl p-3">
+          <p className="text-xs text-quantum-fgMuted">Total despesas</p>
+          <p className="text-xl font-semibold text-quantum-fgMuted mt-0.5">{formatBRL(totalDespesas)}</p>
         </div>
         <div className="bg-amber-50 border border-amber-100 rounded-xl p-3">
-          <p className="text-xs text-amber-500 uppercase tracking-wide">Pendentes</p>
-          <p className="text-xl font-bold text-amber-700 mt-0.5">
+          <p className="text-xs text-amber-500">Pendentes</p>
+          <p className="text-xl font-semibold text-amber-700 mt-0.5">
             {expenses.filter((e) => e.shares.some((s) => !s.paid && s.uid === uid)).length}
           </p>
         </div>
         <div className="bg-green-50 border border-green-100 rounded-xl p-3">
-          <p className="text-xs text-green-500 uppercase tracking-wide">Quitadas</p>
-          <p className="text-xl font-bold text-green-700 mt-0.5">
+          <p className="text-xs text-green-500">Quitadas</p>
+          <p className="text-xl font-semibold text-green-700 mt-0.5">
             {expenses.filter((e) => e.shares.every((s) => s.paid)).length}
           </p>
         </div>
@@ -533,7 +533,7 @@ function ExpenseCard({
           </p>
         </div>
         <div className="flex items-center gap-2 flex-shrink-0">
-          <span className="text-sm font-bold text-gray-700">{formatBRL(expense.totalCents)}</span>
+          <span className="text-sm font-semibold text-gray-700">{formatBRL(expense.totalCents)}</span>
           <button onClick={onDelete} className="text-gray-300 hover:text-red-500 transition-colors" aria-label="Excluir despesa">
             <Trash2 className="w-4 h-4" />
           </button>
@@ -557,7 +557,7 @@ function ExpenseCard({
             {!share.paid && share.uid === currentUid && (
               <button
                 onClick={() => onMarkPaid(share.uid)}
-                className="ml-1 text-indigo-500 hover:text-indigo-700 font-medium"
+                className="ml-1 text-quantum-fgMuted hover:text-quantum-fgMuted font-medium"
               >
                 Pagar
               </button>
@@ -631,7 +631,7 @@ function AddExpenseModal({
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40" role="dialog" aria-modal="true" aria-label="Adicionar despesa">
       <div className="bg-white rounded-2xl shadow-xl w-full max-w-md p-6 space-y-4">
         <div className="flex items-center justify-between">
-          <h3 className="text-base font-bold text-gray-900">Nova Despesa Compartilhada</h3>
+          <h3 className="text-base font-semibold text-gray-900">Nova Despesa Compartilhada</h3>
           <button onClick={onClose} className="text-gray-400 hover:text-gray-600"><X className="w-5 h-5" /></button>
         </div>
 
@@ -643,7 +643,7 @@ function AddExpenseModal({
             placeholder="Descrição"
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            className="w-full text-sm border border-gray-300 rounded-lg px-3 py-2.5 focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+            className="w-full text-sm border border-gray-300 rounded-lg px-3 py-2.5 focus:ring-2 focus:ring-quantum-border focus:outline-none"
           />
           <div className="flex gap-2">
             <input
@@ -652,19 +652,19 @@ function AddExpenseModal({
               placeholder="Valor (R$)"
               value={totalStr}
               onChange={(e) => setTotalStr(e.target.value)}
-              className="flex-1 text-sm border border-gray-300 rounded-lg px-3 py-2.5 focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+              className="flex-1 text-sm border border-gray-300 rounded-lg px-3 py-2.5 focus:ring-2 focus:ring-quantum-border focus:outline-none"
             />
             <input
               type="date"
               value={date}
               onChange={(e) => setDate(e.target.value)}
-              className="flex-1 text-sm border border-gray-300 rounded-lg px-3 py-2.5 focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+              className="flex-1 text-sm border border-gray-300 rounded-lg px-3 py-2.5 focus:ring-2 focus:ring-quantum-border focus:outline-none"
             />
           </div>
           <select
             value={category}
             onChange={(e) => setCategory(e.target.value)}
-            className="w-full text-sm border border-gray-300 rounded-lg px-3 py-2.5 focus:ring-2 focus:ring-indigo-500 focus:outline-none bg-white"
+            className="w-full text-sm border border-gray-300 rounded-lg px-3 py-2.5 focus:ring-2 focus:ring-quantum-border focus:outline-none bg-white"
           >
             {ALLOWED_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
           </select>
@@ -677,7 +677,7 @@ function AddExpenseModal({
                   onClick={() => setSplitMethod(m)}
                   className={`flex-1 text-sm py-2 rounded-lg border capitalize transition-colors ${
                     splitMethod === m
-                      ? 'bg-indigo-600 text-white border-indigo-600'
+                      ? 'bg-quantum-accent text-[var(--q-on-accent)] border-quantum-border'
                       : 'border-gray-200 text-gray-600 hover:bg-gray-50'
                   }`}
                 >
@@ -691,7 +691,7 @@ function AddExpenseModal({
         <button
           onClick={handleSubmit}
           disabled={submitting}
-          className="w-full py-2.5 bg-indigo-600 text-white text-sm font-medium rounded-lg hover:bg-indigo-700 disabled:opacity-50 transition-colors"
+          className="w-full py-2.5 bg-quantum-accent text-[var(--q-on-accent)] text-sm font-medium rounded-lg hover:bg-quantum-accent disabled:opacity-50 transition-colors"
         >
           {submitting ? 'Salvando…' : 'Salvar Despesa'}
         </button>

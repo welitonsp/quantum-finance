@@ -41,7 +41,7 @@ export default function PlanningPage({ uid }: Props) {
           <Target className="w-5 h-5 text-quantum-accent" />
         </div>
         <div>
-          <h1 className="text-xl font-black text-quantum-fg">Planejamento</h1>
+          <h1 className="text-xl font-semibold text-quantum-fg">Planejamento</h1>
           <p className="text-xs text-quantum-fgMuted">Orçamentos por categoria + metas de poupança</p>
         </div>
       </div>
@@ -50,7 +50,7 @@ export default function PlanningPage({ uid }: Props) {
       <section aria-labelledby="budgets-heading">
         <div className="flex items-center gap-2 mb-4">
           <BookMarked className="w-4 h-4 text-quantum-fgMuted" />
-          <h2 id="budgets-heading" className="text-sm font-bold text-quantum-fgMuted uppercase tracking-wider">
+          <h2 id="budgets-heading" className="text-sm font-semibold text-quantum-fgMuted">
             Orçamentos por Categoria
           </h2>
         </div>
@@ -61,7 +61,7 @@ export default function PlanningPage({ uid }: Props) {
       <section aria-labelledby="goals-heading">
         <div className="flex items-center gap-2 mb-4">
           <Target className="w-4 h-4 text-quantum-fgMuted" />
-          <h2 id="goals-heading" className="text-sm font-bold text-quantum-fgMuted uppercase tracking-wider">
+          <h2 id="goals-heading" className="text-sm font-semibold text-quantum-fgMuted">
             Metas de Poupança
           </h2>
         </div>
