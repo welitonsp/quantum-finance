@@ -70,6 +70,31 @@ O ensaio `upgrade_transferencia_datada.sql` passou em PostgreSQL 17.12 tanto na 
 
 Essa equivalência cobre os metadados selecionados, com comparação de tipos, defaults, restrições, RLS, índices, gatilhos e, para as funções listadas, corpo normalizado, assinatura, parâmetros de execução e acesso de `anon`/`authenticated`. A leitura do catálogo não verifica a origem ou a composição dos saldos existentes. Antes de uma eventual implantação em C02/C03, reconciliar o histórico com o catálogo, ensaiar backup e restauração e definir como validar os saldos de abertura que serão recalculados pela migration 37. O ajuste em lote depende de execução única. Nenhuma migration foi aplicada em produção.
 
+#### Reconciliação do histórico e ensaio de restauração
+
+Inventário em 7 de dezembro de 2026. Dos 41 arquivos de migration no Git e 31 registros hospedados, 31 nomes coincidem, todos com versões diferentes, e 10 nomes aparecem apenas no Git. A correspondência por nome não prova que todos os comandos executados foram iguais. Na verificação dos 10 nomes sem registro, o catálogo mostrou a seguinte situação.
+
+| Migration no Git | Evidência no catálogo hospedado |
+|---|---|
+| 05 · Índice redundante de cartão | O índice está ausente, como previsto. |
+| 08 · Nome de conta e cartão | As duas restrições aceitam de 1 a 100 caracteres após trim. |
+| 14 · Quantidade com vírgula | A função hospedada coincide com a definição legada efetiva após a migration 16, que substituiu a 14. |
+| 17 · Pergunta de IA | A restrição aceita até 2.000 caracteres. |
+| 19 · Linha do tempo somente leitura | O papel autenticado não tem privilégios de mutação. |
+| 20 · Exclusão da conta | A função hospedada coincide com a definição legada efetiva da migration 34, que substituiu a 20. |
+| 37 · Transferência datada | A RPC ainda altera o saldo imediatamente e o gatilho do modelo datado está ausente. |
+| 38 · Exclusão por período | A assinatura, definição e permissões da função coincidem. |
+| 90 · MFA nas RPCs | As definições hospedadas de transferência e ação do assistente ainda não contêm a verificação interna desta migration. |
+| AAL2 obrigatório · PR #700 | A versão hospedada ainda usa a política condicional por fator cadastrado. |
+
+O levantamento esclarece os efeitos dos 10 nomes sem registro no recorte consultado. O histórico hospedado permanece intacto. Não usar o conjunto de diferenças de nomes ou versões como fila automática de execução ou de reparo do histórico.
+
+**Restauração sintética em PostgreSQL 17.12.** O ensaio partiu da base legada com a migration 38 presente, duas contas fictícias e três transferências. O cluster inteiro foi arquivado desligado. A migration 37 alterou a cópia de origem. O arquivo de 10.169.265 bytes foi extraído em outro diretório e montado com a mesma versão do PostgreSQL. O SHA-256 do arquivo foi `08330774bb5cdf02d41d64971bd5d16e76c86371fc75d686c49660fa4438e8cc`.
+
+A impressão digital de contas, transações, histórico e três definições de funções foi igual antes do upgrade e após a restauração (`21eee6754b14f950d5033d0a7d1249c5`). Uma sessão sintética AAL2 leu os saldos legados esperados e os três lançamentos. Em seguida, o upgrade passou sobre a cópia restaurada e o rollback do ensaio preservou a mesma impressão digital.
+
+Antes de agendar eventual implantação, confirmar a disponibilidade e a forma de recuperação do backup gerenciado no plano existente. Definir a janela de suspensão de gravações, a validação dos saldos de abertura afetados e os critérios de reversão. Aplicar o ajuste da migration 37 uma única vez em uma transação, com verificações antes de liberar gravações. O teste local demonstra a recuperação da fixture e não mede o tempo de indisponibilidade nem comprova o backup do Supabase hospedado. Referências: [PostgreSQL 17: backup no sistema de arquivos](https://www.postgresql.org/docs/17/backup-file.html) e [Supabase: backups](https://supabase.com/docs/guides/platform/backups).
+
 Mudanças passam por branch isolada e testes sintéticos. Merge exige autorização aplicável. Nenhuma migration em produção, contratação de serviços ou uso de dados financeiros reais.
 
 ## Atualização após a primeira homologação
