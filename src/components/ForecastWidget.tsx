@@ -25,9 +25,9 @@ export default function ForecastWidget({ transactions, currentBalance }: Props) 
   } = useForecast(transactions, currentBalance);
 
   const colors = useMemo(() => ({
-    success: getCssVar('--q-success') || '#1A9E6F',
+    success: getCssVar('--q-success') || '#2F7A55',
     warning: getCssVar('--q-warning') || '#F59E0B',
-    danger:  getCssVar('--q-danger')  || '#E5484D',
+    danger:  getCssVar('--q-danger')  || '#B5534A',
     fg:      getCssVar('--q-fg')       || '#E8ECF4',
     fgMuted: getCssVar('--q-fg-muted') || '#6B7A94',
     card:    getCssVar('--q-card')    || '#131A2A',

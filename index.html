@@ -18,13 +18,13 @@
     <!-- Fonte única de carregamento das fontes (o index.css não importa mais).
          Inter (interface, eixo variável) + JetBrains Mono (valores e meta).
          Space Grotesk saiu no redesign Unslop (2026-12). -->
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&display=swap" rel="stylesheet">
 
     <!-- Aplica o tema antes da primeira pintura (evita flash do tema errado).
          Espelha readStoredTheme/resolveTheme de src/contexts/ThemeContext.tsx.
          Se o conteúdo deste script mudar, recalcule o hash sha256 caso uma CSP
          sem 'unsafe-inline' passe a ser servida. -->
-    <script>(function(){try{var t=localStorage.getItem('theme');if(t!=='light'&&t!=='dark')t='system';var d=t==='dark'||(t==='system'&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',d);}catch(e){}})();</script>
+    <script>(function(){try{var t=localStorage.getItem('theme');if(t!=='light'&&t!=='dark'&&t!=='system')t='light';var d=t==='dark'||(t==='system'&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',d);}catch(e){}})();</script>
 
     <title>Quantum Finance</title>
   </head>
