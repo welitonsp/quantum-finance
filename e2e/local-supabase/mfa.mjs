@@ -71,8 +71,20 @@ assert.equal(denied.error?.code, '42501', 'A sessão AAL1 deve receber recusa');
 assert.ok(denied.error?.details === 'mfa_required' ||
   denied.error?.message === 'verificação em duas etapas necessária', 'Motivo de MFA ausente');
 
-const transactionId = requireData('Criar transferência com AAL2', await owner.app.rpc('create_transfer', transfer));
+const [firstAttempt, retry] = await Promise.all([
+  owner.app.rpc('create_transfer', transfer),
+  owner.app.rpc('create_transfer', transfer),
+]);
+const transactionId = requireData('Criar transferência com AAL2', firstAttempt);
 assert.match(transactionId, /^[0-9a-f-]{36}$/i);
+assert.equal(requireData('Criar transferência com a mesma chave em paralelo', retry), transactionId);
+const movements = requireData('Consultar o lançamento da transferência',
+  await owner.app.from('transactions').select('id').eq('idempotency_key', transfer.p_idempotency_key));
+assert.deepEqual(movements, [{ id: transactionId }]);
+
+const before = requireData('Consultar saldo na véspera', await owner.app.rpc('cash_position', { p_today: '2026-02-10' }));
+assert.equal(before.find((row) => row.account_id === from)?.balance_cents, 10000);
+assert.equal(before.find((row) => row.account_id === to)?.balance_cents, 0);
 const rows = requireData('Consultar saldo do titular', await owner.app.rpc('cash_position', { p_today: '2026-02-11' }));
 assert.equal(rows.find((row) => row.account_id === from)?.balance_cents, 9750);
 assert.equal(rows.find((row) => row.account_id === to)?.balance_cents, 250);

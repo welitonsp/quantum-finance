@@ -43,6 +43,7 @@ declare
   v_poupanca bigint;
   v_sem      bigint;
   v_rows     int;
+  v_transfer uuid;
 begin
   perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000f1', true);
 
@@ -70,7 +71,7 @@ begin
   end if;
 
   -- transferência pela RPC: entra no saldo pela data, sem mexer na abertura
-  perform public.create_transfer('00000000-0000-0000-0000-00000000b0f1', '00000000-0000-0000-0000-00000000b0f2',
+  v_transfer := public.create_transfer('00000000-0000-0000-0000-00000000b0f1', '00000000-0000-0000-0000-00000000b0f2',
                                  100000, '2026-03-20', 'Para poupança', 'teste-saldo-conta-1');
   select balance_cents into v_corrente from public.cash_position('2026-03-31') where account_id = '00000000-0000-0000-0000-00000000b0f1';
   select balance_cents into v_poupanca from public.cash_position('2026-03-31') where account_id = '00000000-0000-0000-0000-00000000b0f2';
@@ -110,6 +111,23 @@ begin
   select balance_cents into v_poupanca from public.cash_position('2026-03-31') where account_id = '00000000-0000-0000-0000-00000000b0f2';
   if v_corrente <> 625000 or v_poupanca <> 0 then
     raise exception 'FALHA: depois de excluir % e % (esperado 625000 e 0)', v_corrente, v_poupanca;
+  end if;
+
+  -- Repetir a criação não deve desfazer uma exclusão posterior.
+  if public.create_transfer('00000000-0000-0000-0000-00000000b0f1', '00000000-0000-0000-0000-00000000b0f2',
+                            100000, '2026-03-20', 'Para poupança', 'teste-saldo-conta-1') is distinct from v_transfer
+     or not exists (select from public.transactions where id = v_transfer and deleted_at is not null)
+     or (select count(*) from public.transactions where idempotency_key = 'teste-saldo-conta-1') <> 1 then
+    raise exception 'FALHA: repetição mudou ou duplicou transferência excluída';
+  end if;
+
+  -- Restaurar explicitamente reaplica o débito e o crédito uma única vez.
+  update public.transactions set deleted_at = null where id = v_transfer;
+  if not found then raise exception 'FALHA: dono não restaurou a transferência'; end if;
+  select balance_cents into v_corrente from public.cash_position('2026-03-31') where account_id = '00000000-0000-0000-0000-00000000b0f1';
+  select balance_cents into v_poupanca from public.cash_position('2026-03-31') where account_id = '00000000-0000-0000-0000-00000000b0f2';
+  if v_corrente is distinct from 525000 or v_poupanca is distinct from 100000 then
+    raise exception 'FALHA: depois de restaurar % e % (esperado 525000 e 100000)', v_corrente, v_poupanca;
   end if;
 
   -- só as próprias contas (2) + a linha sem conta
