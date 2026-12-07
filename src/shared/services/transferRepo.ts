@@ -24,6 +24,7 @@ const transferRepoFirebase = {
   async createTransferWithHistory(
     uid: string,
     data: TransferCreateDTO,
+    idempotencyKey: string = crypto.randomUUID(),
   ): Promise<string> {
     if (!uid) throw new Error('[Firestore][createTransferWithHistory] UID ausente.');
     const parsed = TransferCreateDTOSchema.safeParse(data);
@@ -42,7 +43,7 @@ const transferRepoFirebase = {
       date,
       ...(trimmedDescription ? { description: trimmedDescription } : {}),
       // Idempotência server-side: retries da mesma operação não duplicam a transferência.
-      idempotencyKey: crypto.randomUUID(),
+      idempotencyKey,
     });
 
     const payload = result.data as { id?: unknown } | null;
@@ -60,8 +61,19 @@ const transferRepoFirebase = {
  * transferência pela data (sai da origem e entra no destino quando a data
  * chega), e o dono pode excluir ou corrigir valor, data e descrição.
  */
+export class TransferOutcomeUnknownError extends Error {
+  constructor() {
+    super('Não foi possível confirmar a transferência. Use Confirmar mesma transferência para tentar com segurança. Se sair da tela, confira Movimentações antes de registrar outra.');
+    this.name = 'TransferOutcomeUnknownError';
+  }
+}
+
 export const transferRepoSupabase: typeof transferRepoFirebase = {
-  async createTransferWithHistory(uid: string, data: TransferCreateDTO): Promise<string> {
+  async createTransferWithHistory(
+    uid: string,
+    data: TransferCreateDTO,
+    idempotencyKey: string = crypto.randomUUID(),
+  ): Promise<string> {
     if (!uid) throw new Error('Usuário não autenticado.');
     const parsed = TransferCreateDTOSchema.safeParse(data);
     if (!parsed.success) {
@@ -76,16 +88,20 @@ export const transferRepoSupabase: typeof transferRepoFirebase = {
       p_value_cents: Math.abs(value_cents),
       p_date: date,
       p_description: description?.trim() || null,
-      p_idempotency_key: crypto.randomUUID(),
+      p_idempotency_key: idempotencyKey,
     };
-    let result = await getSupabase().rpc('create_transfer', args).then(r => r, (err: unknown) => ({ data: null, error: err }));
-    const isNetworkFailure = (e: unknown) => !!e && typeof (e as { code?: unknown }).code !== 'string';
-    if (result.error && isNetworkFailure(result.error)) {
-      result = await getSupabase().rpc('create_transfer', args).then(r => r, (err: unknown) => ({ data: null, error: err }));
+    const send = () => getSupabase().rpc('create_transfer', args)
+      .then(response => response, (error: unknown) => ({ data: null, error, status: 0 }));
+    let result = await send();
+    // PostgREST representa falhas de transporte com status 0 e code vazio.
+    const responseLost = result.status === 0;
+    if (responseLost) {
+      result = await send();
     }
     const { data: id, error } = result;
     if (error || typeof id !== 'string' || id.length === 0) {
       logSanitizedFirebaseError('transaction_add', error);
+      if (responseLost) throw new TransferOutcomeUnknownError();
       throw new Error('Não foi possível concluir a transferência.');
     }
     return id;
