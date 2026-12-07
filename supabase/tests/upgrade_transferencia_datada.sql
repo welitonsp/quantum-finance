@@ -5,7 +5,8 @@ begin;
 insert into auth.users (id) values ('00000000-0000-0000-0000-000000000b37');
 insert into public.accounts (id, user_id, name, type, balance_cents, opening_date) values
   ('00000000-0000-0000-0000-000000001b37', '00000000-0000-0000-0000-000000000b37', 'Origem fictícia', 'corrente', 10000, '2026-02-01'),
-  ('00000000-0000-0000-0000-000000002b37', '00000000-0000-0000-0000-000000000b37', 'Destino fictício', 'poupanca', 1000, '2026-02-10');
+  ('00000000-0000-0000-0000-000000002b37', '00000000-0000-0000-0000-000000000b37', 'Destino fictício', 'poupanca', 1000, '2026-02-10'),
+  ('00000000-0000-0000-0000-000000003b37', '00000000-0000-0000-0000-000000000b37', 'Sem transferências', 'corrente', 300, '2026-02-01');
 
 set local role authenticated;
 set local request.jwt.claim.sub = '00000000-0000-0000-0000-000000000b37';
@@ -26,7 +27,66 @@ begin
 end $$;
 
 reset role;
+
+-- Calcula o resultado esperado ainda na base legada, por conta. Calcula cada
+-- lado separadamente porque a data de abertura pode diferir entre as contas.
+create temporary table expected_transfer_openings on commit drop as
+select a.id, a.opening_date,
+       a.balance_cents
+       + coalesce(sum(t.value_cents) filter (where t.from_account_id = a.id), 0)
+       - coalesce(sum(t.value_cents) filter (where t.to_account_id = a.id), 0) as expected_cents
+from public.accounts a
+left join public.transactions t
+  on t.user_id = a.user_id
+ and t.type = 'transferencia'
+ and t.deleted_at is null
+ and t.date > a.opening_date
+ and a.id in (t.from_account_id, t.to_account_id)
+group by a.id, a.opening_date, a.balance_cents;
+
+create function pg_temp.transfer_opening_mismatches()
+returns bigint
+language sql
+stable
+as $$
+  select count(*)
+  from pg_temp.expected_transfer_openings expected
+  full join public.accounts actual using (id)
+  where expected.id is null or actual.id is null
+     or expected.opening_date is distinct from actual.opening_date
+     or expected.expected_cents is distinct from actual.balance_cents;
+$$;
+
 \ir ../migrations/20261203000037_transferencia_datada.sql
+
+do $$
+declare
+  total_before numeric;
+begin
+  if (select count(*) from pg_temp.expected_transfer_openings) <> 3
+     or pg_temp.transfer_opening_mismatches() <> 0 then
+    raise exception 'A conferência por conta deve aprovar os três saldos de abertura';
+  end if;
+
+  select sum(balance_cents) into total_before from public.accounts;
+  begin
+    -- Controle negativo: dois desvios opostos de um centavo mantêm a soma.
+    update public.accounts
+       set balance_cents = balance_cents + case
+         when id = '00000000-0000-0000-0000-000000001b37' then 1 else -1 end
+     where id in ('00000000-0000-0000-0000-000000001b37', '00000000-0000-0000-0000-000000002b37');
+    if (select sum(balance_cents) from public.accounts) is distinct from total_before
+       or pg_temp.transfer_opening_mismatches() <> 2 then
+      raise exception 'A conferência deve detectar dois desvios que se anulam no total';
+    end if;
+    raise sqlstate 'QF083';
+  exception when sqlstate 'QF083' then null;
+  end;
+  if pg_temp.transfer_opening_mismatches() <> 0 then
+    raise exception 'O controle negativo deve ser revertido antes dos próximos testes';
+  end if;
+end $$;
+
 set local role authenticated;
 
 do $$
