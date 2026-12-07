@@ -24,6 +24,7 @@ const transferRepoFirebase = {
   async createTransferWithHistory(
     uid: string,
     data: TransferCreateDTO,
+    idempotencyKey: string = crypto.randomUUID(),
   ): Promise<string> {
     if (!uid) throw new Error('[Firestore][createTransferWithHistory] UID ausente.');
     const parsed = TransferCreateDTOSchema.safeParse(data);
@@ -42,7 +43,7 @@ const transferRepoFirebase = {
       date,
       ...(trimmedDescription ? { description: trimmedDescription } : {}),
       // Idempotência server-side: retries da mesma operação não duplicam a transferência.
-      idempotencyKey: crypto.randomUUID(),
+      idempotencyKey,
     });
 
     const payload = result.data as { id?: unknown } | null;
@@ -62,13 +63,17 @@ const transferRepoFirebase = {
  */
 export class TransferOutcomeUnknownError extends Error {
   constructor() {
-    super('Não foi possível confirmar a transferência. Confira Movimentações antes de tentar novamente.');
+    super('Não foi possível confirmar a transferência. Use Confirmar mesma transferência para tentar com segurança. Se sair da tela, confira Movimentações antes de registrar outra.');
     this.name = 'TransferOutcomeUnknownError';
   }
 }
 
 export const transferRepoSupabase: typeof transferRepoFirebase = {
-  async createTransferWithHistory(uid: string, data: TransferCreateDTO): Promise<string> {
+  async createTransferWithHistory(
+    uid: string,
+    data: TransferCreateDTO,
+    idempotencyKey: string = crypto.randomUUID(),
+  ): Promise<string> {
     if (!uid) throw new Error('Usuário não autenticado.');
     const parsed = TransferCreateDTOSchema.safeParse(data);
     if (!parsed.success) {
@@ -83,7 +88,7 @@ export const transferRepoSupabase: typeof transferRepoFirebase = {
       p_value_cents: Math.abs(value_cents),
       p_date: date,
       p_description: description?.trim() || null,
-      p_idempotency_key: crypto.randomUUID(),
+      p_idempotency_key: idempotencyKey,
     };
     const send = () => getSupabase().rpc('create_transfer', args)
       .then(response => response, (error: unknown) => ({ data: null, error, status: 0 }));

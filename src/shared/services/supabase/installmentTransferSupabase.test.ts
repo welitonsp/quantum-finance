@@ -121,8 +121,32 @@ describe('transferRepoSupabase', () => {
     const failure = { data: null, status: 0, error: { code: '', message: 'fetch failed' } };
     results = [failure, failure];
     await expect(transferRepoSupabase.createTransferWithHistory('u1', dto))
-      .rejects.toThrow('Confira Movimentações antes de tentar novamente.');
+      .rejects.toThrow('confira Movimentações antes de registrar outra.');
     expect(client.rpc).toHaveBeenCalledTimes(2);
+  });
+
+  it('não duplica se a RPC gravou antes de duas respostas se perderem e o usuário reenviar', async () => {
+    const recorded = new Map<string, string>();
+    const send = (_fn: string, args: unknown) => {
+      const key = (args as { p_idempotency_key: string }).p_idempotency_key;
+      if (!recorded.has(key)) recorded.set(key, `t${recorded.size + 1}`);
+      return recorded.get(key);
+    };
+    const lost = (_fn: string, args: unknown) => {
+      send(_fn, args);
+      return Promise.resolve({ data: null, status: 0, error: { code: '' } });
+    };
+    const ok = (_fn: string, args: unknown) =>
+      Promise.resolve({ data: send(_fn, args), error: null });
+    client.rpc.mockImplementationOnce(lost).mockImplementationOnce(lost)
+      .mockImplementationOnce(ok).mockImplementationOnce(ok);
+    const key = crypto.randomUUID();
+    await expect(transferRepoSupabase.createTransferWithHistory('u1', dto, key))
+      .rejects.toThrow('Não foi possível confirmar');
+    expect(await transferRepoSupabase.createTransferWithHistory('u1', dto, key)).toBe('t1');
+    expect(recorded.size).toBe(1);
+    expect(await transferRepoSupabase.createTransferWithHistory('u1', dto, crypto.randomUUID())).toBe('t2');
+    expect(recorded.size).toBe(2);
   });
 
   it('erro do banco (com código) não repete', async () => {
