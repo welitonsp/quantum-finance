@@ -343,7 +343,7 @@ describe('DashboardContent — conta sem dados', () => {
         accounts={accounts}
         recurringTasks={[]}
         briefingAllowed
-        briefingHistoryCoverage={loading ? 'loading' : 'complete'}
+        historyCoverage={loading ? 'loading' : 'complete'}
         categories={[]}
         creditCards={[]}
         totalFaturaCents={cents(0)}

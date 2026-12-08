@@ -138,6 +138,9 @@ test('Central Quantum AI e Briefing IA aguardam histórico completo', async ({ p
   await page.getByRole('button', { name: 'Expandir Saúde Financeira' }).click();
   await expect(page.getByRole('status').filter({ hasText: /Briefing IA pausado.*Carregue os lançamentos/ })).toBeVisible();
   expect(briefingExpenses).toEqual([]);
+  await page.getByRole('button', { name: 'Expandir Análises & Projeções' }).click();
+  await expect(page.getByRole('status').filter({ hasText: /Indicadores do mês pausados.*restante do histórico/ })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Indicadores do mês' })).toHaveCount(0);
   await nav.getByRole('button', { name: 'IA', exact: true }).click();
   await page.getByRole('tab', { name: 'Quantum AI', exact: true }).click();
   const main = page.getByRole('main');

@@ -10,6 +10,7 @@ import type { Centavos } from '../shared/types/money';
 
 interface Props {
   transactions: Transaction[];
+  currentPeriod: boolean;
   /** Receitas recorrentes ainda por cair no mês (entram só na projeção). */
   pendingIncomeCents?: Centavos | undefined;
 }
@@ -28,11 +29,12 @@ interface CardDef {
 
 // ─── Componente ───────────────────────────────────────────────────────────────
 
-export default function KPICards({ transactions, pendingIncomeCents }: Props) {
+export default function KPICards({ transactions, currentPeriod, pendingIncomeCents }: Props) {
   const { totalIncome, totalExpense, balance, burnRate, projectedBalance } =
     useFinancialKPIs(transactions, undefined, pendingIncomeCents);
 
   const balPositive  = balance          >= 0;
+  const showProjection = currentPeriod && (totalIncome > 0 || totalExpense > 0 || (pendingIncomeCents ?? 0) > 0);
   const projPositive = projectedBalance >= 0;
 
   const cards: CardDef[] = [
@@ -49,14 +51,14 @@ export default function KPICards({ transactions, pendingIncomeCents }: Props) {
       icon:        TrendingDown,
       label:       'Despesa do Mês',
       value:       totalExpense,
-      sub:         `${formatCurrency(burnRate)}/dia`,
+      sub:         currentPeriod && totalExpense > 0 ? `${formatCurrency(burnRate)}/dia` : null,
       value_class: 'text-red-400',
       card_class:  'border-red-500/15 hover:border-red-500/30',
       icon_class:  'bg-red-500/10 text-red-400',
     },
     {
       icon:        Wallet,
-      label:       'Saldo Atual',
+      label:       'Resultado do mês',
       value:       balance,
       sub:         null,
       value_class: balPositive ? 'text-quantum-fg' : 'text-red-400',
@@ -69,9 +71,9 @@ export default function KPICards({ transactions, pendingIncomeCents }: Props) {
     },
     {
       icon:        CalendarClock,
-      label:       'Projeção (fim do mês)',
+      label:       'Resultado projetado (fim do mês)',
       value:       projectedBalance,
-      sub:         projPositive ? 'Tendência positiva' : 'Atenção ao gasto diário',
+      sub:         'Estimativa pelo ritmo de despesas',
       value_class: projPositive ? 'text-quantum-accent' : 'text-amber-400',
       card_class:  projPositive
         ? 'border-quantum-accent/15 hover:border-quantum-accent/30'
@@ -83,8 +85,8 @@ export default function KPICards({ transactions, pendingIncomeCents }: Props) {
   ];
 
   return (
-    <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
-      {cards.map((card, i) => {
+    <section aria-label="Indicadores do mês" className="grid grid-cols-2 xl:grid-cols-4 gap-3">
+      {(showProjection ? cards : cards.slice(0, 3)).map((card, i) => {
         const Icon = card.icon;
         return (
           <motion.div
@@ -125,6 +127,6 @@ export default function KPICards({ transactions, pendingIncomeCents }: Props) {
           </motion.div>
         );
       })}
-    </div>
+    </section>
   );
 }

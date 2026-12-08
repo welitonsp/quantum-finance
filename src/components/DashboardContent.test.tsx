@@ -89,7 +89,7 @@ function budget(overrides: Partial<Budget>): Budget {
 
 function renderDashboard(
   transactions: Transaction[] = [],
-  briefing: Pick<Parameters<typeof DashboardContent>[0], 'briefingAllowed' | 'briefingHistoryCoverage'> = {},
+  briefing: Pick<Parameters<typeof DashboardContent>[0], 'briefingAllowed' | 'historyCoverage'> = {},
 ) {
   const moduleBalances: ModuleBalances = {
     geral: {
@@ -172,7 +172,7 @@ describe('DashboardContent budget alerts', () => {
     ['unavailable', 'O histórico está indisponível'],
     ['complete', null],
   ] as const)('protege o briefing quando a cobertura é %s', async (coverage, notice) => {
-    renderDashboard([transaction({ value_cents: cents(8500) })], { briefingAllowed: true, briefingHistoryCoverage: coverage });
+    renderDashboard([transaction({ value_cents: cents(8500) })], { briefingAllowed: true, historyCoverage: coverage });
     fireEvent.click(screen.getByRole('button', { name: 'Expandir Saúde Financeira' }));
     if (coverage === 'complete') {
       expect(await screen.findByTestId('proactive-briefing')).toBeInTheDocument();
@@ -184,7 +184,7 @@ describe('DashboardContent budget alerts', () => {
   });
 
   it('não monta briefing sem permissão mesmo com histórico completo', () => {
-    renderDashboard([transaction({ value_cents: cents(8500) })], { briefingAllowed: false, briefingHistoryCoverage: 'complete' });
+    renderDashboard([transaction({ value_cents: cents(8500) })], { briefingAllowed: false, historyCoverage: 'complete' });
     fireEvent.click(screen.getByRole('button', { name: 'Expandir Saúde Financeira' }));
     expect(screen.queryByTestId('proactive-briefing')).not.toBeInTheDocument();
   });

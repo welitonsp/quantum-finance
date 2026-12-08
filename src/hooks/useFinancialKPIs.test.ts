@@ -56,6 +56,20 @@ describe('computeKPIs — cálculos financeiros', () => {
     expect(Number.isFinite(kpis.burnRate)).toBe(true);
   });
 
+  it('usa resultado orçamentário, não soma transferências, fatura ou principal de investimento', () => {
+    const renda = tx('entrada', 1260.07);
+    const gasto = tx('saida', 310.42);
+    const rendimentos = { ...tx('entrada', 20.25), description: 'REND PAGO APLIC AUT MAIS' };
+    const transfer = { ...tx('saida', 450), type: 'transferencia' as const };
+    const fatura = { ...tx('saida', 75), paidInvoiceMonth: '2026-03' };
+    const aporte = { ...tx('saida', 500), description: 'Aplicação CDB', category: 'Investimento' };
+    const resgate = { ...tx('entrada', 350), description: 'Resgate CDB' };
+
+    const monthly = computeKPIs([renda, gasto, rendimentos, transfer, fatura, aporte, resgate], FIXED_DATE);
+    expect(monthly).toEqual(computeKPIs([renda, gasto, rendimentos], FIXED_DATE));
+    expect(monthly).toMatchObject({ totalIncome: 1280.32, totalExpense: 310.42, balance: 969.9 });
+  });
+
   it('totalIncome e totalExpense usam valor absoluto', () => {
     const txs = [tx('saida', -500)];   // valor negativo deve ser tratado como 500
     const kpis = computeKPIs(txs, FIXED_DATE);

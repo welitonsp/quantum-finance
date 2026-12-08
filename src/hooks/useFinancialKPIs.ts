@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import type { Transaction } from '../shared/types/transaction';
-import { getTransactionAbsCentavos, isIncome } from '../utils/transactionUtils';
+import { getTransactionAbsCentavos, budgetFlowDirection } from '../utils/transactionUtils';
 import { fromCentavos } from '../shared/types/money';
 import type { Centavos } from '../shared/types/money';
 
@@ -19,23 +19,25 @@ export interface FinancialKPIs {
 /**
  * @param pendingIncomeCents receitas recorrentes que ainda caem no mês e não
  *   estão nos lançamentos (ver `pendingRecurringIncomeCents`). Entram só na
- *   projeção: o saldo atual continua sendo o realizado.
+ *   projeção: o resultado do orçamento usa só receitas e despesas registradas.
  */
 export function computeKPIs(
   transactions: Transaction[],
   now: Date,
   pendingIncomeCents: Centavos = 0 as Centavos,
 ): FinancialKPIs {
-  let totalIncome  = 0;
-  let totalExpense = 0;
+  let incomeCents = 0;
+  let expenseCents = 0;
 
   for (const tx of transactions) {
-    const val = fromCentavos(getTransactionAbsCentavos(tx));
-    if (isIncome(tx.type)) totalIncome  += val;
-    else                   totalExpense += val;
+    const direction = budgetFlowDirection(tx);
+    if (direction === 'income') incomeCents += getTransactionAbsCentavos(tx);
+    else if (direction === 'expense') expenseCents += getTransactionAbsCentavos(tx);
   }
 
-  const balance = totalIncome - totalExpense;
+  const totalIncome = fromCentavos(incomeCents);
+  const totalExpense = fromCentavos(expenseCents);
+  const balance = fromCentavos(incomeCents - expenseCents);
 
   const daysPassed    = Math.max(now.getDate(), 1);                                        // ≥ 1 evita divisão por 0
   const daysInMonth   = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();

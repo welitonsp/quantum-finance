@@ -416,7 +416,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                     debtsRemainingCents={debtsRemainingCents}
                     saldoIsCash={unassignedCashCents !== undefined}
                     briefingAllowed={!isPrivacyMode && !aiConsentLoading && aiConsentGranted}
-                    briefingHistoryCoverage={historyCoverage}
+                    historyCoverage={historyCoverage}
                     monthlyTotalsStatus={
                       DATA_BACKEND === 'supabase' && (activeModule !== 'geral' || !serverTotals)
                         ? (transactions.length > 0 && !transactionsError ? 'partial' : 'unavailable')

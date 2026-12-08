@@ -211,6 +211,12 @@ O Briefing IA existente só é montado com histórico carregado, sem filtros, se
 
 Totais de receita/despesa, evolução diária e categorias nas análises da tela Hoje e no contexto histórico do Briefing IA usam a mesma base. Transferências internas, pagamentos de fatura identificados e movimentos de principal de investimentos ficam fora do resultado do orçamento; rendimentos permanecem como receita. O movimento líquido acumulado continua contando aporte/resgate como movimento, exclui transferências internas e fatura identificada, e não se apresenta como saldo bancário. O briefing não informa taxa de retenção sem receita. Sem alteração no saldo das contas, motor de previsão, demais painéis, banco ou lançamentos registrados.
 
+**Publicação dos totais por período.** [PR #730](https://github.com/welitonsp/quantum-finance/pull/730) em produção no domínio oficial, SHA `27c52d8e548524e401348703e9f2370dd079c0cc`. [63 testes de navegador](https://github.com/welitonsp/quantum-finance/actions/runs/48104115585/job/147617303461) aprovados, incluindo a soma dos gráficos nos temas claro e escuro.
+
+### C04 · Cartões de resultado mensal
+
+Os cartões em Análises & Projeções usam a mesma classificação orçamentária dos gráficos: excluem transferência interna, fatura paga identificada e aporte/resgate de principal. O resultado registrado é receita menos despesa, não saldo atual. Ritmo diário e resultado projetado só aparecem no mês corrente quando há base; a projeção continua sendo estimativa, não caixa bancário. Sem histórico completo os cartões explicam a lacuna em vez de apresentar um total local parcial. Sem mudança no saldo das contas, banco, demais previsões ou redesenho da Home.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).

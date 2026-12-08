@@ -94,7 +94,7 @@ interface Props {
   saldoIsCash?: boolean;
   monthlyTotalsStatus?: 'partial' | 'unavailable' | undefined;
   briefingAllowed?: boolean;
-  briefingHistoryCoverage?: 'loading' | 'partial' | 'filtered' | 'unavailable' | 'complete';
+  historyCoverage?: 'loading' | 'partial' | 'filtered' | 'unavailable' | 'complete';
 }
 
 const containerVariants = {
@@ -133,7 +133,7 @@ export default function DashboardContent({
   saldoIsCash = false,
   monthlyTotalsStatus,
   briefingAllowed = false,
-  briefingHistoryCoverage = 'loading',
+  historyCoverage = 'loading',
 }: Props) {
   const { currentMonth, currentYear, setCurrentPage } = useNavigation();
   // ── Hero metrics from existing moduleBalances prop ────────────────────────
@@ -503,17 +503,17 @@ export default function DashboardContent({
         <AnomalyAlerts transactions={allTransactions} />
       </motion.div>
 
-      {hasFinancialData && briefingAllowed && briefingHistoryCoverage !== 'loading' && briefingHistoryCoverage !== 'complete' && (
+      {hasFinancialData && briefingAllowed && historyCoverage !== 'loading' && historyCoverage !== 'complete' && (
         <p role="status" className="text-sm text-quantum-fgMuted">
-          {briefingHistoryCoverage === 'partial'
+          {historyCoverage === 'partial'
             ? 'Briefing IA pausado. Carregue os lançamentos restantes em Movimentações.'
-            : briefingHistoryCoverage === 'filtered'
+            : historyCoverage === 'filtered'
               ? 'Briefing IA pausado. Remova os filtros em Movimentações.'
               : 'Briefing IA pausado. O histórico está indisponível.'}
         </p>
       )}
 
-      {hasFinancialData && briefingAllowed && briefingHistoryCoverage === 'complete' && (
+      {hasFinancialData && briefingAllowed && historyCoverage === 'complete' && (
       <motion.div variants={itemVariants}>
         <ProactiveBriefing
           key={`${user?.uid ?? ''}:${timeRange}`}
@@ -546,13 +546,23 @@ export default function DashboardContent({
         <div className="space-y-6 pt-2">
         <Suspense fallback={<div className="py-10 flex justify-center"><Spinner /></div>}>
 
-      {/* KPIs de período — receita, despesa, saldo, projeção */}
-      <motion.div variants={itemVariants}>
-        <KPICards
-          transactions={transactions}
-          pendingIncomeCents={currentYYYYMM === todayYYYYMM ? pendingIncomeCents : undefined}
-        />
-      </motion.div>
+      {/* Os cartões somam lançamentos locais, não o resultado consolidado do servidor. */}
+      {historyCoverage === 'complete' ? (
+        <motion.div variants={itemVariants}>
+          <KPICards
+            transactions={transactions}
+            currentPeriod={currentYYYYMM === todayYYYYMM}
+            pendingIncomeCents={currentYYYYMM === todayYYYYMM ? pendingIncomeCents : undefined}
+          />
+        </motion.div>
+      ) : (
+        <p role="status" className="text-sm text-quantum-fgMuted">
+          {historyCoverage === 'loading' ? 'Carregando indicadores do mês…'
+            : historyCoverage === 'filtered' ? 'Indicadores do mês pausados. Remova os filtros em Movimentações.'
+            : historyCoverage === 'partial' ? 'Indicadores do mês pausados. Carregue o restante do histórico em Movimentações.'
+            : 'Indicadores do mês indisponíveis. O histórico não pôde ser carregado.'}
+        </p>
+      )}
 
       {/* KPIs + Gráficos com filtro de tempo */}
       <motion.div variants={itemVariants} className="space-y-4">
