@@ -175,6 +175,12 @@ Patrimônio, ativos e passivos só apresentam totais no Supabase quando a contag
 
 **Publicação C04 (resumo de Contas).** O [PR #723](https://github.com/welitonsp/quantum-finance/pull/723) está no domínio oficial, SHA `d79a27ad392e412a45fdb760da84ed40c6c750fe`. Os [58 testes de navegador](https://github.com/welitonsp/quantum-finance/actions/runs/48068686340/job/147490593692) passaram. A [homologação isolada](https://github.com/welitonsp/quantum-finance/actions/runs/48068685952/job/147485403843) confirmou que os três totais somem com lista truncada e que a comparação individual continua sem gravar saldo.
 
+**Publicação C06 (revisão de extratos).** O [PR #724](https://github.com/welitonsp/quantum-finance/pull/724) está no domínio oficial, SHA `82816a2ccafd5affb54b11cc2efa85e28686cc2e`. Os [59 testes de navegador](https://github.com/welitonsp/quantum-finance/actions/runs/48073232975/job/147505537182) passaram, incluindo reimportação do mesmo CSV e sobreposição entre dois arquivos, sem nova gravação.
+
+### C11 · Cobertura do histórico no chat financeiro
+
+O chat distingue carregamento, erro, filtro e paginação. Nesses estados ele informa por que não pode analisar e não envia a pergunta ao modelo nem usa o saldo parcial para sugerir conclusões. Quando há páginas restantes, o próprio chat permite carregá-las. Comandos de registro explícitos reconhecidos localmente continuam sujeitos à mesma confirmação; uma base incompleta não recebe estimativa de impacto no saldo. Com a consulta pronta, o chat identifica o mês selecionado e, se houver mais de 50 lançamentos no recorte, rotula os detalhes como amostra. A revisão não altera modelos, permissões ou regras do backend e não cobre outros relatórios gerados por IA.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).

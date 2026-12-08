@@ -1,4 +1,5 @@
 import React from 'react';
+import type { Transaction } from '../../shared/types/transaction';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 
@@ -53,9 +54,9 @@ vi.mock('../../hooks/useAgentAction', () => ({
 
 import { AIAssistantChat, preserveLineBreaks } from './AIAssistantChat';
 
-function renderChat() {
+function renderChat(coverage: React.ComponentProps<typeof AIAssistantChat>['historyCoverage'] = 'complete') {
   return render(
-    <AIAssistantChat uid="u1" transactions={[]} balances={null} isOpen onClose={() => {}} />,
+    <AIAssistantChat uid="u1" transactions={[]} balances={null} historyCoverage={coverage} isOpen onClose={() => {}} />,
   );
 }
 
@@ -78,6 +79,63 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllEnvs();
+});
+
+describe('AIAssistantChat — cobertura de histórico', () => {
+  it.each([
+    ['partial', /histórico financeiro está incompleto/],
+    ['filtered', /histórico financeiro está filtrado/],
+    ['loading', /histórico financeiro ainda está carregando/],
+    ['unavailable', /histórico financeiro está indisponível/],
+  ] as const)('não chama IA com histórico %s', (coverage, notice) => {
+    vi.stubEnv('VITE_ENABLE_AGENT_ROUTER', 'true');
+    const { container } = renderChat(coverage);
+    expect(screen.getByRole('status')).toHaveTextContent(notice);
+    sendMessage(container, 'Quanto gastei no mês?');
+    expect(screen.getAllByText(notice)).toHaveLength(2);
+    expect(h.classifyMock).not.toHaveBeenCalled();
+    expect(h.adviceMock).not.toHaveBeenCalled();
+  });
+
+  it('libera a análise quando termina de carregar o histórico', async () => {
+    vi.stubEnv('VITE_ENABLE_AGENT_ROUTER', 'false');
+    const { container, rerender } = renderChat('partial');
+    sendMessage(container, 'Quanto gastei no mês?');
+    expect(h.adviceMock).not.toHaveBeenCalled();
+    rerender(<AIAssistantChat uid="u1" transactions={[]} balances={null} historyCoverage="complete"
+      isOpen onClose={() => {}} />);
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    sendMessage(container, 'Quanto gastei no mês?');
+    expect(await screen.findByText('resposta do chat')).toBeVisible();
+    expect(h.adviceMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('mantém o comando explícito pendente de confirmação mesmo com histórico parcial', async () => {
+    vi.stubEnv('VITE_ENABLE_AGENT_ROUTER', 'true');
+    const { container } = renderChat('partial');
+    sendMessage(container, 'Registre uma despesa de 35 reais no mercado hoje.');
+    expect(await screen.findByRole('dialog', { name: 'Registrar compra' })).toBeVisible();
+    expect(h.runActionMock).not.toHaveBeenCalled();
+    expect(h.adviceMock).not.toHaveBeenCalled();
+  });
+
+  it('envia mês selecionado e identifica quando os detalhes do contexto são uma amostra', async () => {
+    vi.stubEnv('VITE_ENABLE_AGENT_ROUTER', 'false');
+    const transactions = Array.from({ length: 51 }, (_, n) => ({
+      id: String(n), date: '2026-10-01', type: 'saida', description: 'Despesa sintética', value_cents: 100,
+    })) as Transaction[];
+    const { container } = render(
+      <AIAssistantChat uid="u1" transactions={transactions} balances={null} historyCoverage="complete"
+        period={{ month: 10, year: 2026 }} isOpen onClose={() => {}} />,
+    );
+    sendMessage(container, 'Quanto gastei no mês?');
+    expect(await screen.findByText(/Detalhes baseados em até 50 lançamentos/)).toBeVisible();
+    const [prompt, payload] = h.adviceMock.mock.calls[0]!;
+    expect(prompt).toContain('10/2026');
+    expect(prompt).toContain('50 linhas são uma amostra de 51');
+    expect(payload).toMatchObject({ currentMonth: 10, currentYear: 2026 });
+    expect(payload.transactions).toHaveLength(50);
+  });
 });
 
 describe('AIAssistantChat — intent router wiring', () => {
@@ -219,6 +277,7 @@ describe('AIAssistantChat — confirmação determinística de mutação (flag O
     const onExec = vi.fn();
     const { container } = render(
       <AIAssistantChat
+        historyCoverage="complete"
         uid="u1"
         transactions={[]}
         balances={null}
@@ -254,6 +313,7 @@ describe('AIAssistantChat — confirmação determinística de mutação (flag O
     ];
     const { container } = render(
       <AIAssistantChat
+        historyCoverage="complete"
         uid="u1"
         transactions={[]}
         balances={null}
