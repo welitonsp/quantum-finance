@@ -2,16 +2,20 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Transaction, ModuleBalances } from '../shared/types/transaction';
 import type { Budget } from '../hooks/useBudgets';
+import type { FinancialMetrics } from '../hooks/useFinancialMetrics';
 import type { Centavos } from '../shared/types/money';
 
 const mockUseBudgets = vi.fn();
+const mockScoreHistory = vi.fn().mockReturnValue({ history: [], loading: false });
+const mockUseFinancialMetrics = vi.fn().mockReturnValue({ metrics: null, loadingMetrics: false });
+let navigationMonth = { currentMonth: 5, currentYear: 2026 };
 
 vi.mock('react-countup', () => ({
   default: ({ end, prefix = '' }: { end: number; prefix?: string }) => <span>{prefix}{end}</span>,
 }));
 
 vi.mock('../contexts/NavigationContext', () => ({
-  useNavigation: () => ({ currentMonth: 5, currentYear: 2026, setCurrentPage: vi.fn() }),
+  useNavigation: () => ({ ...navigationMonth, setCurrentPage: vi.fn() }),
 }));
 
 vi.mock('../hooks/useFinancialData', () => ({
@@ -36,8 +40,13 @@ vi.mock('../hooks/useForecast', () => ({
 }));
 
 vi.mock('../hooks/useFinancialMetrics', () => ({
-  useFinancialMetrics: () => ({ metrics: null, loadingMetrics: false }),
+  useFinancialMetrics: () => mockUseFinancialMetrics(),
 }));
+
+vi.mock('../hooks/useScoreHistory', () => ({
+  useScoreHistory: (...args: unknown[]) => mockScoreHistory(...args),
+}));
+vi.mock('./dashboard/PatrimonioHeroCard', () => ({ PatrimonioHeroCard: () => <div data-testid="patrimonio-hero" /> }));
 
 vi.mock('../hooks/useBudgets', () => ({
   useBudgets: (...args: unknown[]) => mockUseBudgets(...args),
@@ -93,7 +102,7 @@ function budget(overrides: Partial<Budget>): Budget {
 
 function renderDashboard(
   transactions: Transaction[] = [],
-  briefing: Pick<Parameters<typeof DashboardContent>[0], 'briefingAllowed' | 'historyCoverage' | 'historyLoadingMore' | 'onLoadMoreHistory' | 'cashForecastBalanceReady' | 'spendingCommitmentsStatus' | 'saldoIsCash' | 'monthlyTotalsStatus'> = {},
+  briefing: Pick<Parameters<typeof DashboardContent>[0], 'briefingAllowed' | 'historyCoverage' | 'historyLoadingMore' | 'onLoadMoreHistory' | 'cashForecastBalanceReady' | 'spendingCommitmentsStatus' | 'saldoIsCash' | 'monthlyTotalsStatus' | 'healthDebtStatus'> = {},
 ) {
   const moduleBalances: ModuleBalances = {
     geral: {
@@ -133,6 +142,8 @@ function renderDashboard(
 describe('DashboardContent budget alerts', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    navigationMonth = { currentMonth: 5, currentYear: 2026 };
+    mockUseFinancialMetrics.mockReturnValue({ metrics: null, loadingMetrics: false });
     mockUseBudgets.mockReturnValue({
       budgets: [],
       insights: [],
@@ -204,7 +215,7 @@ describe('DashboardContent budget alerts', () => {
     } else {
       expect(screen.queryByTestId('proactive-briefing')).not.toBeInTheDocument();
     }
-    if (notice) expect(await within(screen.getByRole('region', { name: 'Saúde Financeira' })).findByText(new RegExp(notice))).toBeInTheDocument();
+    if (notice) expect(await within(screen.getByRole('region', { name: 'Saúde Financeira' })).findByText(new RegExp(`^Briefing IA pausado.*${notice}`))).toBeInTheDocument();
     else expect(screen.queryByText(/Briefing IA pausado/)).not.toBeInTheDocument();
   });
 
@@ -266,6 +277,44 @@ describe('DashboardContent budget alerts', () => {
     renderDashboard(entries, { historyCoverage: 'complete' });
     expect(await screen.findByText('Briefing de Hoje')).toBeInTheDocument();
     expect(screen.getByText('Taxa de poupança do mês')).toBeInTheDocument();
+  });
+
+  const sampleMetrics: FinancialMetrics = {
+    receita: 100, despesa: 80, ativos: 1000, ativosCents: 100000, passivos: 100,
+    patrimonioLiquido: 900, custoFixoMensal: 25, taxaPoupanca: 20,
+    endividamento: 10, comprometimento: 25, reservaMeses: 4,
+  };
+
+  it.each([
+    [{ historyCoverage: 'partial' }, /Ainda faltam lançamentos/],
+    [{ cashForecastBalanceReady: false }, /saldo atual não foi confirmado/],
+    [{ healthDebtStatus: 'unavailable' }, /dívidas estão indisponíveis/],
+  ] as const)('não mostra nem grava Saúde Financeira sem cobertura: %o', (availability, notice) => {
+    mockUseFinancialMetrics.mockReturnValue({ metrics: sampleMetrics, loadingMetrics: false });
+    renderDashboard([transaction({ value_cents: cents(8500) })], availability);
+    fireEvent.click(screen.getByRole('button', { name: 'Expandir Saúde Financeira' }));
+    const health = within(screen.getByRole('region', { name: 'Saúde Financeira' }));
+    expect(health.getByRole('status')).toHaveTextContent(notice);
+    expect(health.queryByTestId('intel-strip')).not.toBeInTheDocument();
+    expect(health.queryByTestId('patrimonio-hero')).not.toBeInTheDocument();
+    expect(mockScoreHistory).toHaveBeenLastCalledWith('uid-dashboard', null);
+  });
+
+  it('mostra mês anterior sem gravá-lo no score do mês atual', () => {
+    const now = new Date();
+    const earlier = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+    navigationMonth = { currentMonth: earlier.getMonth() + 1, currentYear: earlier.getFullYear() };
+    const metrics = sampleMetrics;
+    mockUseFinancialMetrics.mockReturnValue({ metrics, loadingMetrics: false });
+    const past = renderDashboard([transaction({ value_cents: cents(8500) })], { historyCoverage: 'complete' });
+    fireEvent.click(screen.getByRole('button', { name: 'Expandir Saúde Financeira' }));
+    expect(screen.getByTestId('intel-strip')).toBeInTheDocument();
+    expect(mockScoreHistory).toHaveBeenLastCalledWith('uid-dashboard', null);
+    past.unmount();
+
+    navigationMonth = { currentMonth: now.getMonth() + 1, currentYear: now.getFullYear() };
+    renderDashboard([transaction({ value_cents: cents(8500) })], { historyCoverage: 'complete' });
+    expect(mockScoreHistory).toHaveBeenLastCalledWith('uid-dashboard', metrics);
   });
 
   it('não monta briefing sem permissão mesmo com histórico completo', () => {

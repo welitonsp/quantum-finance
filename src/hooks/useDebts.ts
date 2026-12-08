@@ -44,6 +44,7 @@ export type DebtUpdateDTO = Partial<Omit<Debt, 'id' | 'uid' | 'createdAt'>>;
 export interface UseDebtsReturn {
   debts:       Debt[];
   loading:     boolean;
+  error:       Error | null;
   addDebt:     (data: DebtCreateDTO) => Promise<string>;
   updateDebt:  (id: string, data: DebtUpdateDTO) => Promise<void>;
   deleteDebt:  (id: string) => Promise<void>;
@@ -84,9 +85,12 @@ function mapDocToDebt(id: string, r: Record<string, unknown>): Debt {
 function useDebtsFirebase(uid: string): UseDebtsReturn {
   const [debts,   setDebts]   = useState<Debt[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<Error | null>(null);
 
   useEffect(() => {
+    setError(null);
     if (!uid) { setLoading(false); return; }
+    setLoading(true);
 
     const col = collection(db, 'users', uid, 'debts');
     const q   = query(col, orderBy('createdAt', 'desc'));
@@ -94,11 +98,13 @@ function useDebtsFirebase(uid: string): UseDebtsReturn {
     const unsub = onSnapshot(
       q,
       snap => {
+        setError(null);
         setDebts(snap.docs.map(d => mapDocToDebt(d.id, d.data() as Record<string, unknown>)));
         setLoading(false);
       },
       err => {
         logSanitizedFirebaseError('debt_load', err);
+        setError(new Error('Não foi possível carregar as dívidas.'));
         setLoading(false);
       },
     );
@@ -133,7 +139,7 @@ function useDebtsFirebase(uid: string): UseDebtsReturn {
     await batch.commit();
   }, [uid]);
 
-  return { debts, loading, addDebt, updateDebt, deleteDebt };
+  return { debts, loading, error, addDebt, updateDebt, deleteDebt };
 }
 
 /** Escolhido no build: o mesmo hook em todas as renderizações. */
