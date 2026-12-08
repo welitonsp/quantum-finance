@@ -152,6 +152,10 @@ test('Central Quantum AI e Briefing IA aguardam histórico completo', async ({ p
   const health = page.getByRole('region', { name: 'Saúde Financeira' });
   await expect(health.getByRole('status').filter({ hasText: /Saúde Financeira pausada.*Ainda faltam lançamentos/ })).toBeVisible();
   await expect(health.getByText('Score de Saúde', { exact: true })).toHaveCount(0);
+  const weeklyCashflow = health.getByRole('region', { name: 'Fluxo de Caixa Semanal' });
+  await expect(weeklyCashflow.getByRole('status').filter({ hasText: 'Ainda faltam lançamentos' })).toBeVisible();
+  await expect(weeklyCashflow.getByLabel('Fluxo de caixa semanal')).toHaveCount(0);
+  await expect(weeklyCashflow.getByText('Resultado estimado em 2 semanas')).toHaveCount(0);
   const scoreMonth = `http://127.0.0.1:8080/v1/${root}/users/${owner.uid}/scoreHistory/${date.slice(0, 7)}`;
   const getScore = () => request.get(scoreMonth, { headers: { Authorization: 'Bearer owner' } });
   expect((await getScore()).status()).toBe(404);
@@ -196,6 +200,8 @@ test('Central Quantum AI e Briefing IA aguardam histórico completo', async ({ p
   await expect(main.getByText('Resumo sintético do Playwright.')).toBeVisible();
   expect(briefingExpenses).toContain(501);
   await expect(health.getByText('Score de Saúde', { exact: true })).toBeVisible();
+  await expect(weeklyCashflow.getByLabel('Fluxo de caixa semanal')).toBeVisible();
+  await expect(weeklyCashflow.getByText('Resultado estimado em 2 semanas')).toBeVisible();
   await expect.poll(async () => (await getScore()).status()).toBe(200);
   if (now.getDate() < new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate()) {
     await expect(main.getByText(/Resultado previsto do mês/)).toBeVisible();
