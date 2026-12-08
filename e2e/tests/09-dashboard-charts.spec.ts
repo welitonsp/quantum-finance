@@ -47,6 +47,11 @@ for (const theme of ['light', 'dark'] as const) {
     await page.reload();
     await dismissOnboardingIfPresent(page);
     await page.getByRole('button', { name: 'Expandir Análises & Projeções' }).click();
+    const monthly = page.getByRole('region', { name: 'Indicadores do mês' });
+    await expect(monthly.getByText('Resultado do mês', { exact: true })).toBeVisible();
+    await expect(monthly).toContainText(/1\.260,07/);
+    await expect(monthly).toContainText(/310,42/);
+    await expect(monthly).toContainText(/949,65/);
     const trends = page.locator('figure').filter({ has: page.getByRole('heading', { name: 'Evolução do período' }) });
     const categories = page.locator('figure').filter({ has: page.getByRole('heading', { name: 'Despesas por categoria' }) });
     await expect(trends.locator('svg.recharts-surface')).toBeVisible({ timeout: 15_000 });
@@ -73,5 +78,9 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(page.getByText('Gráficos ocultos no modo privacidade.')).toBeVisible();
     await expect(trends).toHaveCount(0);
     await expect(categories).toHaveCount(0);
+
+    await page.getByRole('banner').getByRole('button', { name: 'Mês anterior' }).click();
+    await expect(monthly.getByText('Resultado do mês', { exact: true })).toBeVisible();
+    await expect(monthly.getByText('Resultado projetado (fim do mês)', { exact: true })).toHaveCount(0);
   });
 }

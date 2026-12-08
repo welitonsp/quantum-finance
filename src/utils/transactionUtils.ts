@@ -40,6 +40,13 @@ export function isInvestmentMovement(tx: Pick<Transaction, 'type' | 'category' |
   return /\bresgate\b|\bres aplic|\baplic(?:acao|acoes|\b)/.test(d);
 }
 
+/** Classificação do orçamento; não usar para conciliar os saldos das contas. */
+export function budgetFlowDirection(tx: Transaction): 'income' | 'expense' | null {
+  if (isTransfer(tx.type) || isInvoicePayment(tx) || isInvestmentMovement(tx)) return null;
+  if (isIncome(tx.type)) return 'income';
+  return isExpense(tx.type) ? 'expense' : null;
+}
+
 /**
  * Returns true for real consumption expenses, excluding invoice payments.
  * Use this — not `isExpense`/`isExpenseTx` — in spending, budget, and category analytics.

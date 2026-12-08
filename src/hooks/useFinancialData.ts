@@ -1,7 +1,7 @@
 import { useState, useMemo } from 'react';
 import Decimal from 'decimal.js';
 import type { Transaction, Account, ModuleBalances, CategoryDataPoint } from '../shared/types/transaction';
-import { isIncome as checkIncome, isExpense as checkExpense, isInvoicePayment, isInvestmentMovement, isTransfer } from '../utils/transactionUtils';
+import { budgetFlowDirection, isIncome as checkIncome, isExpense as checkExpense, isInvoicePayment, isInvestmentMovement, isTransfer } from '../utils/transactionUtils';
 import type { DashboardTotals } from './supabase/useDashboardTotalsSupabase';
 import { getTransactionCentavos } from '../utils/transactionUtils';
 import { fromCentavos, type Centavos } from '../shared/types/money';
@@ -262,8 +262,7 @@ export function useDashboardData(
   // de principal de investimento não são renda ou consumo. Use a mesma base
   // para totais, evolução e categorias, sem mudar os lançamentos gravados.
   const budgetFlow = useMemo(() => filtered.flatMap(tx => {
-    if (isTransfer(tx.type) || isInvoicePayment(tx) || isInvestmentMovement(tx)) return [];
-    const direction: 'income' | 'expense' | null = checkIncome(tx.type) ? 'income' : checkExpense(tx.type) ? 'expense' : null;
+    const direction = budgetFlowDirection(tx);
     return direction ? [{ tx, direction, cents: Math.abs(txValueCents(tx)) }] : [];
   }), [filtered]);
 
