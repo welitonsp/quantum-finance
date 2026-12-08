@@ -208,6 +208,20 @@ describe('DashboardContent budget alerts', () => {
     else expect(screen.queryByText(/Briefing IA pausado/)).not.toBeInTheDocument();
   });
 
+  it('pausa o Briefing de Hoje até completar o histórico', async () => {
+    const month = new Date().toLocaleDateString('sv-SE').slice(0, 7);
+    const entries = [transaction({ type: 'entrada', value_cents: cents(100000), date: `${month}-01` })];
+    const first = renderDashboard(entries, { historyCoverage: 'partial' });
+    expect(await screen.findByText(/Briefing de Hoje pausado.*Ainda faltam lançamentos/)).toBeInTheDocument();
+    expect(screen.queryByText('Taxa de poupança do mês')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Criar orçamento' })).not.toBeInTheDocument();
+    first.unmount();
+
+    renderDashboard(entries, { historyCoverage: 'complete' });
+    expect(await screen.findByText('Briefing de Hoje')).toBeInTheDocument();
+    expect(screen.getByText('Taxa de poupança do mês')).toBeInTheDocument();
+  });
+
   it('não monta briefing sem permissão mesmo com histórico completo', () => {
     renderDashboard([transaction({ value_cents: cents(8500) })], { briefingAllowed: false, historyCoverage: 'complete' });
     fireEvent.click(screen.getByRole('button', { name: 'Expandir Saúde Financeira' }));

@@ -247,6 +247,12 @@ No Supabase, a tela Hoje só usa o saldo para previsão (cartão e risco no Brie
 
 Alertas de orçamento e Orçamentos Quânticos aguardam histórico completo, sem exibir percentuais, sugestões do widget ou o “Tudo sob controle” com histórico incompleto. Lembretes de faturas e recorrências continuam baseados nas respectivas fontes. O painel distingue carregamento, recorte filtrado, páginas faltantes e falha; a paginação existente restaura a avaliação. Não muda fórmulas, dados, permissões, planejamento fora de Hoje ou outras análises do briefing diário.
 
+**Publicação da proteção dos alertas de orçamento.** [PR #736](https://github.com/welitonsp/quantum-finance/pull/736) no domínio oficial, SHA `29151aaf0d89916097486642c75249a4268cf163`. Os [63 testes de navegador](https://github.com/welitonsp/quantum-finance/actions/runs/48133822982/job/147720769000) passaram. O alerta de R$ 501,00 contra o limite de R$ 500,50 só apareceu depois de carregar o 501º lançamento.
+
+### C04 · Cobertura do Briefing de Hoje
+
+O resumo diário local aguarda histórico completo antes de apresentar anomalias, taxa de poupança, estimativa ou sugestão de criar orçamento. Qualquer confirmação de orçamento em aberto é descartada se a cobertura deixa de ser completa. A estimativa é identificada como resultado do mês (receitas estimadas menos despesas), não saldo da conta; sem movimento do mês não vira uma projeção de R$ 0. O resultado recalcula quando mudam as receitas recorrentes pendentes. Não modifica o Briefing IA, as fórmulas ou o banco.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).

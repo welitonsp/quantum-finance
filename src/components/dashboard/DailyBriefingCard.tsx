@@ -147,11 +147,11 @@ export function DailyBriefingCard({
     }
 
     // C. Forecast
-    if (fc.daysRemaining > 0) {
+    if (fc.daysRemaining > 0 && (kpis.monthlyIncomeCents > 0 || kpis.monthlyExpenseCents > 0)) {
       built.push({
         id: 'forecast',
         Icon: CalendarDays,
-        title: `Projeção — ${fc.daysRemaining} dias restantes`,
+        title: `Resultado previsto do mês (${fc.daysRemaining} dias restantes)`,
         value: formatBRL(Math.abs(fc.projectedBalanceCents) as Centavos),
         severity:
           fc.projectedBalanceCents < 0
@@ -164,7 +164,7 @@ export function DailyBriefingCard({
     }
 
     return { items: built.slice(0, 3), forecast: fc };
-  }, [transactions, accounts, cardOpenInvoicesCents, currentMonth, budgets]);
+  }, [transactions, accounts, cardOpenInvoicesCents, currentMonth, budgets, pendingRecurringIncomeCents]);
 
   if (items.length === 0) return null;
 
