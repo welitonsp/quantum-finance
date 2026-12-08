@@ -17,7 +17,6 @@ vi.mock('../shared/lib/firebaseErrorHandling', () => ({
   logSanitizedFirebaseError: mockLog,
   getUserFriendlyErrorMessage: mockGetMsg,
 }));
-vi.mock('../shared/lib/aiFeedbackToast', () => ({ showAIFeedbackBatch: vi.fn() }));
 
 import { importResultMessage, useImportActions } from './useImportActions';
 import type { Transaction, ImportResult } from '../shared/types/transaction';

@@ -8,6 +8,41 @@
 import Decimal from 'decimal.js';
 import type { Centavos } from '../types/money';
 
+export const OFX_MULTIPLE_STATEMENTS = 'OFX_MULTIPLE_STATEMENTS';
+export const OFX_MULTIPLE_STATEMENTS_MESSAGE =
+  'Este OFX tem mais de uma seção de extrato. Exporte um arquivo separado por conta e importe um de cada vez. Nenhum lançamento foi importado.';
+
+/**
+ * A revisão do Quantum aponta para uma única conta. Mais de um bloco de
+ * extrato, origem ou lista de movimentações torna o destino ambíguo, mesmo
+ * quando só um dos blocos traz saldo ou os identificadores foram omitidos.
+ */
+export function hasMultipleOFXStatements(text: string): boolean {
+  // Ignora comentários e CDATA; aceita os marcadores de abertura em SGML/XML.
+  // IDs e outros campos do banco não saem do parser.
+  const markers = /<!--[\s\S]*?-->|<!\[CDATA\[[\s\S]*?\]\]>|<(?:[\w.-]+:)?(STMTRS|CCSTMTRS|INVSTMTRS|BANKACCTFROM|CCACCTFROM|INVACCTFROM|BANKTRANLIST|INVTRANLIST|LEDGERBAL)(?=[\s/>])/gi;
+  let statements = 0;
+  let origins = 0;
+  let lists = 0;
+  let balances = 0;
+  for (const match of text.matchAll(markers)) {
+    switch (match[1]?.toUpperCase()) {
+      case 'STMTRS': case 'CCSTMTRS': case 'INVSTMTRS': statements++; break;
+      case 'BANKACCTFROM': case 'CCACCTFROM': case 'INVACCTFROM': origins++; break;
+      case 'BANKTRANLIST': case 'INVTRANLIST': lists++; break;
+      case 'LEDGERBAL': balances++; break;
+    }
+    if (statements > 1 || origins > 1 || lists > 1 || balances > 1) return true;
+  }
+  return false;
+}
+
+export function assertSingleOFXStatement(text: string): void {
+  if (hasMultipleOFXStatements(text)) {
+    throw Object.assign(new Error(OFX_MULTIPLE_STATEMENTS_MESSAGE), { code: OFX_MULTIPLE_STATEMENTS });
+  }
+}
+
 export interface OFXStatementBalance {
   /** Saldo da conta em `date`, em centavos (pode ser negativo: cheque especial). */
   cents: Centavos;
@@ -48,7 +83,9 @@ function ofxAmountCents(raw: string | null): Centavos | null {
  * qual conta o saldo pertence).
  */
 export function extractOFXStatementBalance(text: string): OFXStatementBalance | null {
-  const blocks = text.match(/<LEDGERBAL>[\s\S]*?(?:<\/LEDGERBAL>|(?=<AVAILBAL>)|(?=<\/STMTRS>)|$)/gi);
+  if (hasMultipleOFXStatements(text)) return null;
+  const markup = text.replace(/<!--[\s\S]*?-->|<!\[CDATA\[[\s\S]*?\]\]>/g, '');
+  const blocks = markup.match(/<LEDGERBAL>[\s\S]*?(?:<\/LEDGERBAL>|(?=<AVAILBAL>)|(?=<\/STMTRS>)|$)/gi);
   if (!blocks || blocks.length !== 1) return null;
   const block = blocks[0] ?? '';
   const cents = ofxAmountCents(tagValue(block, 'BALAMT'));

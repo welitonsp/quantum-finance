@@ -2,13 +2,14 @@ import type { Transaction } from '../../../shared/types/transaction';
 
 export type ImportStatus =
   | 'idle' | 'parsing' | 'col_mapping' | 'ai_processing'
-  | 'preview' | 'importing' | 'success' | 'error' | 'reconciliation'
+  | 'account_selection' | 'preview' | 'importing' | 'success' | 'error' | 'reconciliation'
   | 'password_required';
 
 export type CrossPageStatus = 'idle' | 'loading' | 'success' | 'skipped' | 'failed';
 
 export interface ParsedTransaction extends Omit<Transaction, 'id'> {
   id:              string;
+  _importOccurrence?: number;
   _selected?:      boolean;
   _aiCategorized?: boolean;
   _reconciled?:    boolean;
@@ -26,6 +27,7 @@ export interface ImportStats {
   total:          number;
   added:          number;
   duplicates:     number;
+  overlaps:       number;
   importable:     number;
   reconciled:     number;
   invalid:        number;

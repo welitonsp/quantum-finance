@@ -16,6 +16,13 @@ import { useAccountsSupabase } from './supabase/useAccountsSupabase';
 
 // ─── Public API ───────────────────────────────────────────────────────────────
 
+export interface AccountBalanceSnapshot {
+  date: string;
+  revision: number;
+  completeAccountList: boolean;
+  byAccount: ReadonlyMap<string, Centavos>;
+}
+
 export interface UseAccountsReturn {
   accounts:        Account[];
   loadingAccounts: boolean;
@@ -29,6 +36,8 @@ export interface UseAccountsReturn {
    * cartão), em centavos. Só no Supabase; ausente no Firebase.
    */
   unassignedCashCents?: Centavos;
+  /** Leitura calculada por conta; null é indisponível, undefined é backend legado. */
+  accountBalanceSnapshot?: AccountBalanceSnapshot | null;
   /** Revisão da lista integral de contas, apenas na homologação local. */
   manualCashReviewRevision?: string | undefined;
 }
@@ -196,7 +205,7 @@ function useAccountsFirebase(uid: string): UseAccountsReturn {
 }
 
 /** Escolhido no build: o mesmo hook em todas as renderizações (regras de hooks ok). */
-export const useAccounts: (uid: string) => UseAccountsReturn =
+export const useAccounts: (uid: string, verifyBalanceCoverage?: boolean) => UseAccountsReturn =
   DATA_BACKEND === 'supabase' ? useAccountsSupabase : useAccountsFirebase;
 
 // ─── Internal helpers ─────────────────────────────────────────────────────────

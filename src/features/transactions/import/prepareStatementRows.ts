@@ -1,0 +1,70 @@
+import {
+  normalizeImportTransaction, transactionImportIdentity, transactionToLedgerInput,
+} from '../../../shared/services/LedgerService';
+import type { Transaction } from '../../../shared/types/transaction';
+import { NEW_IMPORT_ACCOUNT } from '../../../shared/lib/ofxStatementBalance';
+import { buildImportDedupeFingerprint, scopeImportHistory } from './importConstants';
+import type { ParsedTransaction } from './importTypes';
+
+/** Repetições no arquivo não provam que são a mesma operação, nem operações distintas. */
+function overlapFingerprint(tx: ParsedTransaction | Transaction): string {
+  // CSV, OFX e PDF podem representar o mesmo movimento sem compartilhar
+  // identificador. O cruzamento só gera revisão, nunca prova de identidade.
+  const source = tx.source === 'csv' || tx.source === 'ofx' || tx.source === 'pdf' ? undefined : tx.source;
+  const { fitId: _fitId, source: _source, ...details } = tx;
+  return buildImportDedupeFingerprint(source ? { ...details, source } : details);
+}
+
+export function prepareStatementRows(
+  parsed: readonly ParsedTransaction[],
+  history: readonly Transaction[],
+  accountId: string,
+): { fresh: ParsedTransaction[]; duplicates: number; repeatedIds: Set<string>; overlaps: ParsedTransaction[] } {
+  const historyForAccount = scopeImportHistory(history, accountId, true);
+  const sameId = new Set(historyForAccount.filter(tx => tx.fitId?.trim()).map(buildImportDedupeFingerprint));
+  const historyDetails = new Set(historyForAccount.filter(tx => tx.source !== 'manual').map(overlapFingerprint));
+  const historyWithoutId = new Set(historyForAccount.filter(tx => tx.source !== 'manual' && !tx.fitId?.trim()).map(overlapFingerprint));
+  const overlaps: ParsedTransaction[] = [];
+  const fresh: ParsedTransaction[] = [];
+  let duplicates = 0;
+  const occurrences = new Map<string, number>();
+  const firstIds = new Map<string, string>();
+  const repeatedIds = new Set<string>();
+  for (const tx of parsed) {
+    const fingerprint = buildImportDedupeFingerprint(tx);
+    const hasId = !!tx.fitId?.trim();
+    if (hasId && sameId.has(fingerprint)) {
+      duplicates++;
+      continue;
+    }
+    if ((hasId ? historyWithoutId : historyDetails).has(overlapFingerprint(tx))) {
+      overlaps.push(tx);
+      continue;
+    }
+    if (hasId) {
+      sameId.add(fingerprint);
+      fresh.push(tx);
+      continue;
+    }
+    const payload = normalizeImportTransaction(transactionToLedgerInput({
+      ...tx,
+      ...(accountId && accountId !== NEW_IMPORT_ACCOUNT ? { accountId } : {}),
+    }));
+    if (!payload) {
+      fresh.push(tx);
+      continue;
+    }
+    const key = transactionImportIdentity('', payload);
+    const occurrence = (occurrences.get(key) ?? 0) + 1;
+    occurrences.set(key, occurrence);
+    if (occurrence === 1) {
+      firstIds.set(key, tx.id);
+      fresh.push(tx);
+    } else {
+      repeatedIds.add(firstIds.get(key)!);
+      repeatedIds.add(tx.id);
+      fresh.push({ ...tx, _importOccurrence: occurrence });
+    }
+  }
+  return { fresh, duplicates, repeatedIds, overlaps };
+}

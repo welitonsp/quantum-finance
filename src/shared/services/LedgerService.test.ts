@@ -115,6 +115,19 @@ describe('LedgerService hash de importação', () => {
     expect(h1).toMatch(/^[a-f0-9]{64}$/);
   });
 
+  it('só muda a chave de ocorrências adicionais quando não há FITID', async () => {
+    const tx = normalizeImportTransaction({ ...baseInput, fitId: null })!;
+    const legacy = await generateTransactionImportHash('uid1', tx);
+    const second = await generateTransactionImportHash('uid1', tx, 2);
+    expect(second).not.toBe(legacy);
+    await expect(generateTransactionImportHash('uid1', tx, 1)).resolves.toBe(legacy);
+    await expect(generateTransactionImportHash('uid1', tx, 2)).resolves.toBe(second);
+    await expect(generateTransactionImportHash('uid1', tx, 3)).resolves.not.toBe(second);
+    const withId = { ...tx, fitId: 'id-externo' };
+    await expect(generateTransactionImportHash('uid1', withId, 2))
+      .resolves.toBe(await generateTransactionImportHash('uid1', withId));
+  });
+
   it('altera hash quando fitId muda', async () => {
     const tx1 = normalizeImportTransaction(baseInput);
     const tx2 = normalizeImportTransaction({ ...baseInput, fitId: 'FIT-2' });
@@ -190,6 +203,21 @@ describe('LedgerService.importTransactions', () => {
       importHash: expect.any(String),
       createdAt: { _serverTimestamp: true },
     }));
+  });
+
+  it('ocorrência confirmada cria outro documento em Firebase sem persistir o índice', async () => {
+    const tx = { ...baseInput, fitId: null };
+    const extra = { ...tx, _importOccurrence: 2 };
+    await expect(LedgerService.importTransactions('uid1', [tx, extra]))
+      .resolves.toEqual({ added: 2, duplicates: 0, invalid: 0 });
+    const first = mockTransactionSet.mock.calls[0]?.[1] as Record<string, unknown>;
+    const second = mockTransactionSet.mock.calls[3]?.[1] as Record<string, unknown>;
+    expect(first['importHash']).not.toBe(second['importHash']);
+    expect(second).not.toHaveProperty('_importOccurrence');
+    mockTransactionGet.mockResolvedValue({ exists: () => true });
+    await expect(LedgerService.importTransactions('uid1', [tx, extra]))
+      .resolves.toEqual({ added: 0, duplicates: 2, invalid: 0 });
+    expect(mockTransactionSet).toHaveBeenCalledTimes(6);
   });
 
   it('compartilha correlationId de lote entre histories da mesma importação', async () => {

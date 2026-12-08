@@ -125,6 +125,7 @@ describe('useAccountsSupabase', () => {
     await waitFor(() => expect(result.current.accounts[0]?.balance).toBe(625000));
     expect(result.current.accounts[0]?.openingBalance).toBe(300000);
     expect(result.current.unassignedCashCents).toBe(18500);
+    expect(result.current.accountBalanceSnapshot?.byAccount.get('a1')).toBe(625000);
     expect(client.rpc).toHaveBeenCalledWith('cash_position', { p_today: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) });
   });
 
@@ -135,6 +136,47 @@ describe('useAccountsSupabase', () => {
     await waitFor(() => expect(result.current.accounts).toHaveLength(1));
     expect(result.current.accounts[0]?.balance).toBe(300000);
     expect(result.current.unassignedCashCents).toBe(0);
+    expect(result.current.accountBalanceSnapshot).toBeNull();
+  });
+
+  it('comparação mantém zero explícito, mas rejeita saldo ausente, inválido ou duplicado', async () => {
+    rpcResult = { data: [
+      { account_id: 'zero', balance_cents: '0' },
+      { account_id: 'invalid', balance_cents: null },
+      { account_id: 'duplicate', balance_cents: 100 },
+      { account_id: 'duplicate', balance_cents: 200 },
+    ], error: null };
+    const { result } = renderHook(() => useAccountsSupabase('u1'));
+    await waitFor(() => expect(result.current.loadingAccounts).toBe(false));
+    expect(result.current.accountBalanceSnapshot?.byAccount).toEqual(new Map([['zero', 0]]));
+  });
+
+  it('só confirma a lista para o resumo quando contagem exata coincide com IDs únicos', async () => {
+    const a1 = { id: 'a1', name: 'A1', type: 'corrente', balance_cents: 100, created_at: null, updated_at: null };
+    selectResult = { data: [a1], error: null, count: 2 };
+    rpcResult = { data: [{ account_id: 'a1', balance_cents: 100 }], error: null };
+    const { result } = renderHook(() => useAccountsSupabase('u1', true));
+    await waitFor(() => expect(result.current.accountBalanceSnapshot?.completeAccountList).toBe(false));
+    expect(calls.find(c => c.op === 'select')?.args[1]).toEqual({ count: 'exact' });
+    const refresh = () => {
+      const spy = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+      act(() => { document.dispatchEvent(new Event('visibilitychange')); });
+      spy.mockRestore();
+    };
+    selectResult = { data: [a1, a1], error: null, count: 2 };
+    refresh();
+    await waitFor(() => expect(result.current.accountBalanceSnapshot?.completeAccountList).toBe(false));
+    selectResult = { data: [a1], error: null, count: 1 };
+    refresh();
+    await waitFor(() => expect(result.current.accountBalanceSnapshot?.completeAccountList).toBe(true));
+  });
+
+  it('resposta nula sem erro não comprova saldo calculado', async () => {
+    selectResult = { data: [], error: null, count: 0 };
+    rpcResult = { data: null, error: null };
+    const { result } = renderHook(() => useAccountsSupabase('u1', true));
+    await waitFor(() => expect(result.current.loadingAccounts).toBe(false));
+    expect(result.current.accountBalanceSnapshot).toBeNull();
   });
 
   it('assina contas e lançamentos do usuário', async () => {

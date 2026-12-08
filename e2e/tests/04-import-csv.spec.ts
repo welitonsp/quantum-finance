@@ -45,7 +45,7 @@ test.describe('Importação CSV', () => {
   });
 });
 
-test('conferência mensal no celular não duplica o extrato reimportado', async ({ page }) => {
+test('no celular, recusa OFX misto e não duplica o CSV reimportado', async ({ page }) => {
   test.setTimeout(60_000);
   await clearEmulatorData();
   await page.setViewportSize({ width: 390, height: 844 });
@@ -65,8 +65,24 @@ test('conferência mensal no celular não duplica o extrato reimportado', async 
     buffer: Buffer.from(`date,description,amount\n${date},Supermercado ficticio conferencia,-17.25\n`),
   };
 
+  const ofxSection = (account: string, amount: string) => `
+    <STMTRS><BANKACCTFROM><ACCTID>${account}</BANKACCTFROM>
+      <BANKTRANLIST><STMTTRN><DTPOSTED>20261201<TRNAMT>${amount}
+      <FITID>REUTILIZADO<MEMO>Movimento sintético</STMTTRN></BANKTRANLIST>
+    </STMTRS>`;
   await start.click();
+  await importDialog.locator('input[type="file"]').setInputFiles({
+    name: 'duas-contas-ficticias.ofx',
+    mimeType: 'application/x-ofx',
+    buffer: Buffer.from(`OFXHEADER:100
+<OFX>${ofxSection('A-TESTE', '-2.00')}${ofxSection('B-TESTE', '-3.00')}</OFX>`),
+  });
+  await expect(importDialog.getByRole('alert')).toContainText('Exporte um arquivo separado por conta');
+  await expect(importDialog.getByLabel('Conta do extrato')).toHaveCount(0);
+  expect(await countAgentTransactions()).toBe(0);
+  await importDialog.getByRole('button', { name: 'Tentar Novamente' }).click();
   await importDialog.locator('input[type="file"]').setInputFiles(statement);
+  await importDialog.getByRole('button', { name: 'Conferir extrato' }).click();
   const reconcile = page.getByRole('dialog', { name: 'Reconciliação' });
   await reconcile.getByRole('button', { name: /^Aprovar/ }).click();
   await reconcile.getByRole('button', { name: /Salvar 1 transa/ }).click();
@@ -80,9 +96,54 @@ test('conferência mensal no celular não duplica o extrato reimportado', async 
 
   await start.click();
   await importDialog.locator('input[type="file"]').setInputFiles(statement);
-  await expect(page.getByText('Todos os registros já existem no Cofre.', { exact: true })).toBeVisible();
+  await importDialog.getByRole('button', { name: 'Conferir extrato' }).click();
+  await expect(importDialog.getByRole('region', { name: 'Possíveis duplicatas para revisão' })).toContainText('1 linha para revisar');
+  await expect(importDialog.getByRole('button', { name: /^Importar [1-9]/ })).toHaveCount(0);
+  await importDialog.getByRole('button', { name: 'Cancelar', exact: true }).click();
   await expect(importDialog).toHaveCount(0);
   await expect(summary.getByText('1 lançamento', { exact: true })).toBeVisible();
   await expect(summary.getByText(/17,25/).first()).toBeVisible();
   expect(await countAgentTransactions()).toBe(1);
+});
+
+test('confirma duas compras iguais sem FITID e separa extrato sobreposto sem gravar', async ({ page }) => {
+  test.setTimeout(60_000);
+  await clearEmulatorData();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await dismissOnboardingIfPresent(page);
+  await page.getByRole('navigation', { name: 'Navegação principal' })
+    .getByRole('button', { name: 'Movimentações', exact: true }).click();
+  const start = page.getByRole('main').getByRole('region', { name: 'Conferência mensal' })
+    .getByRole('button', { name: 'Importar arquivo de extrato', exact: true });
+  const dialog = page.getByRole('dialog', { name: 'Ingestão Quântica' });
+  const now = new Date();
+  const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
+  const line = `${date},Supermercado ficticio repetido,-12.50`;
+  const statement = {
+    name: 'compras-iguais.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(`date,description,amount\n${line}\n${line}\n`),
+  };
+  const openReview = async (file = statement) => {
+    await start.click();
+    await dialog.locator('input[type="file"]').setInputFiles(file);
+    await dialog.getByRole('button', { name: 'Conferir extrato' }).click();
+  };
+  await openReview();
+  await expect(dialog.getByRole('note')).toContainText('linhas iguais sem identificador');
+  await expect(dialog.getByRole('button', { name: 'Importar 1 transação' })).toBeEnabled();
+  await dialog.getByRole('button', { name: /Selecionar transação.*linha igual 2/ }).click();
+  await dialog.getByRole('button', { name: 'Importar 2 transações' }).click();
+  await expect(dialog.getByText('Ingestão Concluída', { exact: true })).toBeVisible();
+  await expect.poll(countAgentTransactions).toBe(2);
+  await expect(dialog).toHaveCount(0);
+
+  await openReview({
+    ...statement, name: 'periodo-sobreposto.csv',
+    buffer: Buffer.from(`date,description,amount\n${line}\n`),
+  });
+  await expect(dialog.getByRole('region', { name: 'Possíveis duplicatas para revisão' })).toContainText('1 linha para revisar');
+  await expect(dialog.getByRole('button', { name: /^Importar [1-9]/ })).toHaveCount(0);
+  expect(await countAgentTransactions()).toBe(2);
 });

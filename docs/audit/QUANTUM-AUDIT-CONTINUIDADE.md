@@ -107,6 +107,74 @@ Antes de agendar eventual implantação, preparar e verificar uma cópia do ambi
 
 Mudanças passam por branch isolada e testes sintéticos. Merge exige autorização aplicável. Nenhuma migration em produção, contratação de serviços ou uso de dados financeiros reais.
 
+### C05 · Faturas e pagamentos
+
+A tela de Cartões usa o motor de projeção também para o valor da fatura corrente. O motor exclui compras e pagamentos com `isDeleted` ou `deletedAt` e usa a data de criação como referência para registros antigos sem data de lançamento. Uma compra fictícia de R$ 60,00 e um pagamento de R$ 10,00 geram uma fatura de R$ 50,00 mesmo com compras já excluídas no histórico. A exclusão do pagamento restabelece R$ 60,00 e sua restauração volta a R$ 50,00, tanto com o sinalizador de exclusão do Firebase quanto com a data de exclusão do Supabase. Próximo passo do C05: distinguir fatura vencida com saldo confirmado de fatura sem confirmação, e exigir a competência correta ao registrar um pagamento em atraso. O vencimento sozinho não comprova quitação nem inadimplência.
+
+**Registro de pagamentos por fatura.** Em Cartões, a escolha é explícita mesmo quando há apenas uma opção. A lista mostra faturas abertas e fechadas com saldo nos lançamentos locais, inclusive após a data cadastrada de vencimento. O ciclo aparece pelas datas de fechamento e vencimento (não pelo rótulo interno da competência). O registro conserva a competência escolhida e rejeita opções removidas ou valores atualizados antes de salvar. Sem mudanças em limite, previsão de caixa, banco, nem afirmação de inadimplência; ainda falta comprovar o saldo pelo emissor.
+
+### C06 · Importação e atribuição de pagamentos
+
+A importação antes atribuía o pagamento à última fatura fechada pela data do débito e pré-selecionava o cartão sugerido pela descrição/valor. A prévia passa a exigir a escolha do cartão e do ciclo, com as datas de fechamento e vencimento; sem escolha, mantém o lançamento sem vínculo com fatura. Preserva vínculos existentes. A simulação de ponta a ponta do formulário usou um extrato fictício com pagamento em dezembro referente a fatura fechada em novembro, sem abater a fatura seguinte.
+
+**Deduplicação por conta.** A conta de destino é escolhida antes da conferência de repetições ou da conciliação. A prévia, a busca no período e a checagem de FITID no Supabase não descartam um lançamento só porque existe outro com os mesmos dados em uma conta diferente. Antes de salvar a conciliação, o cliente confere se o registro ainda está ativo na conta escolhida em seu histórico. Extratos antigos sem conta não são movidos automaticamente; vincular o registro original antes de reimportar quando for a mesma operação. As semelhanças sem identificador não provam que dois extratos representam a mesma operação.
+
+**OFX com múltiplos blocos.** A importação aceita um extrato por arquivo. O parser direto e o worker recusam OFX com mais de um bloco de extrato, origem, lista de transações ou saldo antes de montar a prévia. A extração de saldo também não oferece referência se o arquivo for ambíguo, mesmo que só uma das seções informe saldo. O aviso orienta exportar um arquivo por conta. Não há separação automática nem confirmação do emissor pelo sistema.
+
+**Linhas idênticas sem FITID no mesmo arquivo.** A prévia sinaliza cada ocorrência adicional e deixa sua seleção desligada; a seleção em bloco não inclui essas linhas. Gravação em ambos os backends usa a ordem dentro do grupo para gerar chaves distintas e determinísticas, sem alterar a chave legada da primeira linha nem gravar o índice como campo de transação. A reconciliação não vincula automaticamente as linhas do grupo, e o ajuste de saldo OFX fica suspenso enquanto houver extras para revisar. Não se infere identidade entre arquivos diferentes com movimentos indistinguíveis; a revisão de sobreposição segue o recorte abaixo.
+
+**Extratos sobrepostos sem identidade confirmada.** Quando data, descrição normalizada, valor e direção coincidem com lançamentos de importação no histórico da conta e falta identificador em pelo menos um dos lados, a prévia separa as linhas para revisão. Não as conta como duplicatas confirmadas, não as envia à conciliação nem permite ajuste de saldo OFX com essa pendência. As linhas não ambíguas podem ser importadas; se a pessoa comprovar que a linha separada é uma operação distinta, registra manualmente. A comparação considera CSV, OFX e PDF; dois FITIDs distintos não são classificados como sobreposição e o fluxo manual de conciliação permanece separado. O hash sem FITID evita regravação, mas não identifica qual operação já entrou. O recorte não introduz um identificador por arquivo nem promete correspondência entre descrições distintas.
+
+**Histórico indisponível na importação Supabase.** Erro, timeout ou período acima do limite de conferência não equivalem a histórico vazio. A importação volta à escolha da conta com o arquivo preservado, sem gravar lançamentos nem ajustar saldo. A consulta pagina por ID até uma página vazia, incluindo os excluídos para respeitar as chaves originais. Para excedentes, a tela orienta exportar períodos menores. A leitura paginada não é uma fotografia transacional do banco.
+
+**Ajuste de saldo OFX é opcional e exige cobertura do extrato.** Não é acionado por importação normal sem marcar a opção. A interface não oferece o ajuste quando há linhas descartadas na conciliação, ocorrências iguais em revisão ou correspondência apenas com registros excluídos. Seleção parcial, linhas inválidas e gravação não confirmada também impedem o ajuste. Reimportação sem novidades tem ação separada. A interface avisa que a RPC existente também pode vincular OFX sem conta no mesmo período; restringir essa RPC por identidade do extrato continua pendente.
+
+**Publicação C06.** O [PR #716](https://github.com/welitonsp/quantum-finance/pull/716) está no domínio oficial, SHA `47dca396b66f05f58f1ff10222775c882436bd6e`. Ajuste de saldo requer ação explícita. A restrição do vínculo legado na RPC permanece pendente de uma mudança controlada no banco.
+
+### C04 · Cobertura em Relatórios
+
+Os filtros do Pareto usam todo o histórico carregado, não apenas o mês selecionado na navegação. Durante carregamento, erro ou busca global filtrada, os relatórios não exibem números possivelmente enganosos. Enquanto há páginas por carregar, a interface identifica os gráficos de despesas como parciais, permite carregar mais e oculta recomendações e evolução dos saldos. A evolução é uma estimativa derivada dos saldos cadastrados, não uma medida de patrimônio líquido. Operações datadas após hoje ficam fora dos gráficos de tendências. Nada foi alterado na Home.
+
+**Publicação C04.** O [PR #717](https://github.com/welitonsp/quantum-finance/pull/717) está no domínio oficial, SHA `bbd61c51832c4654688dd0f150eb02f7c95ffac5`. O navegador validou a inclusão de despesas de outro mês no recorte de três meses.
+
+### C10 · Privacidade em Análises
+
+O modo privacidade substitui Análises pela tela de dados ocultos já usada em Movimentações, Contas e Cartões. Os painéis Pareto e Tendências deixam de ser renderizados, em vez de esconder apenas valores. Não altera as demais telas nem conclui a limpeza de sessão no logout.
+
+**Publicação C10 (Análises).** O [PR #718](https://github.com/welitonsp/quantum-finance/pull/718) está no domínio oficial, SHA `c787da2139e18e135c8952d7b7e7f824195d305b`, com 58 casos aprovados no navegador, incluindo Pareto e Tendências no modo privacidade.
+
+### C10 · Isolamento no logout e na troca de conta
+
+A árvore autenticada (incluindo navegação, formulários e dados em memória dos hooks) é remontada quando o UID muda, nos dois provedores. A meta mensal local usa provedor e UID. A chave antiga, sem dono comprovável, fica preservada mas não é exibida nem copiada para nenhuma conta. Preferências do navegador, como tema e privacidade, não são apagadas. O teste de logout usa duas identidades fictícias do emulador; não conclui uma auditoria de todos os caches persistentes.
+
+**Publicação C10 (sessão).** O [PR #719](https://github.com/welitonsp/quantum-finance/pull/719) está no domínio oficial, SHA `c7cd5091e2b6c21248bb1a3388da2becc70c13f8`. Os 59 casos de navegador passaram, incluindo a troca entre contas fictícias com metas separadas.
+
+### C10 · Dados locais do feedback de importação
+
+A confirmação de importação mantém o resumo de registros adicionados, repetidos e inválidos. O aviso experimental com descrições e categorias foi removido: as reações apenas acumulavam cópias locais, sem alimentar categorização ou aprendizado. Ao iniciar, o app limpa somente esse cache obsoleto; a base de lançamentos, regras de categorias, consentimentos e preferências continuam intactos.
+
+**Publicação C10 (importação).** O [PR #720](https://github.com/welitonsp/quantum-finance/pull/720) está no domínio oficial, SHA `0e086935e79c60489b720f506a8767ae50681515`. Os 59 casos de navegador passaram, incluindo importação e remoção do cache obsoleto.
+
+### C12 · Paginação da Linha do Tempo no Supabase
+
+A lista de auditoria consulta a mesma view autorizada, com filtro explícito da conta autenticada, ordenação por timestamp e ID, e cursor após o último item exibido. Busca 50 registros mais um para detectar se há outra página, sem depender da posição dos novos eventos. Ao voltar à aba, revalida a extensão já aberta em lotes limitados; a consulta antiga é cancelada e não altera o estado da nova. Os testes simulam empate de timestamp, consultas concorrentes, erros e troca de usuário. Não é uma fotografia transacional do histórico nem uma alteração no Firebase, em Realtime ou no banco hospedado.
+
+**Publicação C12.** O [PR #721](https://github.com/welitonsp/quantum-finance/pull/721) está no domínio oficial, SHA `eab70d9cad2cb5edc0e653ec3f8c2cf93dfe2fe5`. Testes focados de paginação aprovados; o navegador geral passou com repetição de um caso de formulário não relacionado. A consulta Supabase foi testada com dados simulados, não na base hospedada.
+
+### C04/C06 · Comparação manual por conta
+
+Em Contas, corrente e poupança podem comparar o saldo digitado do extrato com o saldo calculado na mesma data. O cálculo da diferença é em centavos, é local e não grava ajustes. Falha, saldo ausente ou ambíguo, abertura posterior à referência e resultado desatualizado não são usados como saldo atual. A abertura permanece identificada separadamente; o fluxo de fechamento e o protótipo de caixa agregado não são alterados. A comparação não prova liquidez ou confirmação do banco.
+
+**Referências de produto selecionadas.** Actual Budget e Maybe orientam a conferência por conta; Firefly inspira os testes de transferências sem inflar receita/despesa; Salt, Skyfall e Blueberry orientam estados de valor legíveis e acessíveis; Portfolio Performance e Ghostfolio orientam a futura separação entre aporte, resgate e rendimento. São padrões de produto, não dependências. Redesign da Home, cobrança, processamento de pagamentos, trading e animações decorativas ficam fora desta entrega.
+
+**Publicação C04/C06.** O [PR #722](https://github.com/welitonsp/quantum-finance/pull/722) está no domínio oficial, SHA `4e2ba3685412c4b95a18af41d9ce016544b1ee11`. O Supabase descartável e o navegador demonstraram R$ 1.310 calculados, R$ 1.360 no extrato, diferença de R$ 50 e nenhum ajuste gravado. Os 59 testes gerais de navegador passaram.
+
+### C04 · Cobertura do resumo em Contas
+
+Patrimônio, ativos e passivos só apresentam totais no Supabase quando a contagem exata de contas coincide com IDs únicos e tipos reconhecidos e há saldo calculado na data atual para cada conta. Em carregamento, cobertura parcial ou indisponibilidade, aparecem traços e o estado é explicado sem inventar zeros. Aberturas continuam visíveis por conta, mas não substituem o saldo no resumo. A comparação individual continua disponível quando a conta selecionada tem saldo válido. Este recorte não altera Home, Firebase nem amplia a cobertura das fontes de faturas e dívidas.
+
+**Publicação C04 (resumo de Contas).** O [PR #723](https://github.com/welitonsp/quantum-finance/pull/723) está no domínio oficial, SHA `d79a27ad392e412a45fdb760da84ed40c6c750fe`. Os [58 testes de navegador](https://github.com/welitonsp/quantum-finance/actions/runs/48068686340/job/147490593692) passaram. A [homologação isolada](https://github.com/welitonsp/quantum-finance/actions/runs/48068685952/job/147485403843) confirmou que os três totais somem com lista truncada e que a comparação individual continua sem gravar saldo.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).

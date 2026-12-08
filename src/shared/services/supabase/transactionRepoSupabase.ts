@@ -232,41 +232,55 @@ export const FULL_HISTORY_BLOCK = 1000;
 
 const DEDUPE_PAGE = 1000;
 const DEDUPE_MAX_ROWS = 20000;
+const DEDUPE_TIMEOUT_MS = 15_000;
 
-/**
- * Tudo o que já está gravado entre duas datas, para a deduplicação da
- * importação. A lista da tela só tem os 500 lançamentos mais recentes, então
- * um extrato longo reimportado aparecia inteiro como "novo". Percorre todas as
- * páginas e inclui os apagados, como o índice único de import_hash.
- * Falha devolve [] e a importação segue: a gravação ainda barra repetidos.
- */
-export async function listTransactionsInPeriodForDedupe(periodStart: string, periodEnd: string): Promise<Transaction[]> {
-  if (!periodStart || !periodEnd || periodStart > periodEnd) return [];
+export type ImportHistoryResult =
+  | { status: 'complete'; rows: Transaction[] }
+  | { status: 'unavailable' | 'too_many' };
+
+export async function listTransactionsInPeriodForDedupe(
+  periodStart: string,
+  periodEnd: string,
+  accountId: string | null,
+): Promise<ImportHistoryResult> {
+  if (!periodStart || !periodEnd || periodStart > periodEnd) return { status: 'unavailable' };
   const all: Transaction[] = [];
+  let lastId: string | undefined;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), DEDUPE_TIMEOUT_MS);
   try {
-    for (let from = 0; from < DEDUPE_MAX_ROWS; from += DEDUPE_PAGE) {
-      const { data, error } = await getSupabase()
-        .from('transactions')
-        .select(TRANSACTION_COLUMNS)
-        .gte('date', periodStart)
-        .lte('date', periodEnd)
-        .order('id', { ascending: true })
-        .range(from, from + DEDUPE_PAGE - 1);
-      if (error) throw error;
-      const rows = (data ?? []) as unknown as TransactionRow[];
+    while (all.length <= DEDUPE_MAX_ROWS) {
+      const query = getSupabase().from('transactions').select(TRANSACTION_COLUMNS)
+        .gte('date', periodStart).lte('date', periodEnd);
+      const scoped = accountId === null ? query.is('account_id', null) : query.eq('account_id', accountId);
+      const afterCursor = lastId === undefined ? scoped : scoped.gt('id', lastId);
+      const { data, error } = await afterCursor.order('id', { ascending: true })
+        .limit(Math.min(DEDUPE_PAGE, DEDUPE_MAX_ROWS + 1 - all.length))
+        .abortSignal(controller.signal);
+      if (error || controller.signal.aborted || !Array.isArray(data)) {
+        throw error ?? new Error('import_history_unavailable');
+      }
+      const rows = data as unknown as TransactionRow[];
+      // Uma página curta pode ser apenas o limite configurado no servidor.
+      if (rows.length === 0) return { status: 'complete', rows: all };
+      if (rows.length + all.length > DEDUPE_MAX_ROWS) return { status: 'too_many' };
+      const cursor = rows[rows.length - 1]?.id;
+      if (!cursor || cursor === lastId) throw new Error('import_history_cursor_invalid');
       all.push(...rows.map(mapTransactionRow));
-      if (rows.length < DEDUPE_PAGE) break;
+      lastId = cursor;
     }
+    return { status: 'too_many' };
   } catch (error) {
     logSanitizedFirebaseError('import_candidate_search', error);
-    return [];
+    return { status: 'unavailable' };
+  } finally {
+    clearTimeout(timeout);
   }
-  return all;
 }
 
 /** Chave de um lançamento de extrato pelo FITID do banco, com valor e tipo. */
-function fitKey(fitId: string | null, valueCents: number | string, type: string): string {
-  return `${fitId ?? ''}|${String(valueCents)}|${type}`;
+function fitKey(accountId: string | null, fitId: string | null, valueCents: number | string, type: string): string {
+  return JSON.stringify([accountId, fitId, String(valueCents), type]);
 }
 
 export const transactionRepoSupabase = {
@@ -416,10 +430,11 @@ export const transactionRepoSupabase = {
     const rows: Record<string, unknown>[] = [];
     let invalid = 0;
     for (const tx of transactions) {
-      const payload = normalizeImportTransaction(transactionToLedgerInput(tx));
+      const input = transactionToLedgerInput(tx);
+      const payload = normalizeImportTransaction(input);
       if (!payload) { invalid += 1; continue; }
       const cols = toTransactionColumns(payload as unknown as Record<string, unknown>);
-      cols['import_hash'] = tx.importHash ?? await generateTransactionImportHash(uid, payload);
+      cols['import_hash'] = tx.importHash ?? await generateTransactionImportHash(uid, payload, input._importOccurrence);
       rows.push(cols);
     }
 
@@ -450,23 +465,23 @@ export const transactionRepoSupabase = {
         return true;
       });
 
-      // O import_hash inclui a conta: o mesmo lançamento do OFX importado antes
-      // sem conta e agora com conta geraria outro hash. O FITID do banco (com
-      // valor e tipo) identifica o lançamento independentemente da conta.
+      // O FITID pode se repetir em extratos de contas diferentes. Sem conta
+      // identificada, não se pode presumir que seja o mesmo lançamento de uma conta cadastrada.
       const fitIds = [...new Set(chunk.map(r => r['fit_id']).filter((f): f is string => typeof f === 'string' && f !== ''))];
       if (fitIds.length) {
         const { data, error } = await getSupabase()
           .from('transactions')
-          .select('fit_id, value_cents, type')
+          .select('account_id, fit_id, value_cents, type')
           .in('fit_id', fitIds);
         if (error) fail('transaction_import', error, 'Não foi possível importar as transações.');
         const known = new Set(
-          ((data ?? []) as Array<{ fit_id: string | null; value_cents: number | string; type: string }>)
-            .map(r => fitKey(r.fit_id, r.value_cents, r.type)),
+          ((data ?? []) as Array<{ account_id: string | null; fit_id: string | null; value_cents: number | string; type: string }>)
+            .map(r => fitKey(r.account_id ?? null, r.fit_id, r.value_cents, r.type)),
         );
         chunk = chunk.filter(r => {
           if (typeof r['fit_id'] !== 'string' || r['fit_id'] === '') return true;
-          const k = fitKey(r['fit_id'], r['value_cents'] as number | string, String(r['type']));
+          const accountId = typeof r['account_id'] === 'string' ? r['account_id'] : null;
+          const k = fitKey(accountId, r['fit_id'], r['value_cents'] as number | string, String(r['type']));
           if (known.has(k)) { duplicates += 1; return false; }
           known.add(k);
           return true;

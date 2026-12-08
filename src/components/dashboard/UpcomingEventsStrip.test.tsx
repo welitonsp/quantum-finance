@@ -46,6 +46,7 @@ function card(overrides: Partial<CreditCardWithMetrics>): CreditCardWithMetrics 
       openTotalCents: cents(10_000),
       effectiveAvailableCents: cents(90_000),
       futureInvoices: [],
+      invoicePaymentOptions: [],
     },
     ...overrides,
   };

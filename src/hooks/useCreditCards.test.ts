@@ -1,5 +1,5 @@
-import { act, renderHook, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const {
   mockAddDoc,
@@ -37,7 +37,16 @@ vi.mock('../shared/api/firebase/index', () => ({
   functions: { _isMock: true },
 }));
 
+const { mockRegisterTransaction } = vi.hoisted(() => ({ mockRegisterTransaction: vi.fn() }));
+vi.mock('../shared/services/transactionRepo', () => ({
+  transactionRepo: { createManualTransactionWithHistory: mockRegisterTransaction },
+}));
+
+import { createElement } from 'react';
+import CreditCardManager from '../features/transactions/CreditCardManager';
 import { useCreditCards } from './useCreditCards';
+import type { Account, Transaction } from '../shared/types/transaction';
+import type { Centavos } from '../shared/types/money';
 
 function cardInput(limit: string) {
   return {
@@ -197,6 +206,44 @@ describe('useCreditCards - limite em centavos', () => {
     unmount();
   });
 
+  it('calcula fatura e limite só com cobranças e pagamentos ativos', () => {
+    const cardId = 'card-1';
+    mockOnSnapshot.mockImplementation((_query: unknown, onNext: (snap: {
+      docs: Array<{ id: string; data: () => Record<string, unknown> }>;
+    }) => void) => {
+      onNext({ docs: [{ id: cardId, data: () => ({ ...cardInput('100'), limit: 10000, closingDay: 1 }) }] });
+      return vi.fn();
+    });
+    const today = new Date().toLocaleDateString('sv-SE');
+    const charge = { id: 'compra', cardId, type: 'saida', date: '', createdAt: today, value_cents: 6000 } as Transaction;
+    const payment = { ...charge, id: 'pagamento', value_cents: 1000, paidInvoiceMonth: today.slice(0, 7) } as Transaction;
+    const charges = [
+      charge,
+      { ...charge, id: 'excluida-firebase', isDeleted: true },
+      { ...charge, id: 'excluida-supabase', deletedAt: `${today}T10:00:00.000Z` },
+    ];
+    const { result, rerender } = renderHook(({ transactions }) => useCreditCards('uid-1', transactions), {
+      initialProps: { transactions: [...charges, payment] },
+    });
+
+    expect(result.current.totalFaturaCents).toBe(5000);
+    expect(result.current.cards[0]?.metrics).toMatchObject({ faturaCents: 5000, effectiveAvailableCents: 5000 });
+
+    for (const inactivePayment of [
+      { ...payment, isDeleted: true },
+      { ...payment, deletedAt: `${today}T10:00:00.000Z` },
+    ]) {
+      rerender({ transactions: [...charges, inactivePayment] });
+      expect(result.current.totalFaturaCents).toBe(6000);
+      expect(result.current.cards[0]?.metrics).toMatchObject({ faturaCents: 6000, effectiveAvailableCents: 4000 });
+
+      // A restauração deve contar o pagamento uma única vez.
+      rerender({ transactions: [...charges, payment] });
+      expect(result.current.totalFaturaCents).toBe(5000);
+      expect(result.current.cards[0]?.metrics).toMatchObject({ faturaCents: 5000, effectiveAvailableCents: 5000 });
+    }
+  });
+
   it('calcCardMetrics alertLevel warning quando compromisso 70-89%', async () => {
     mockOnSnapshot.mockImplementation((_q: unknown, onNext: (snap: { docs: Array<{ id: string; data: () => Record<string, unknown> }> }) => void) => {
       onNext({
@@ -294,5 +341,50 @@ describe('useCreditCards - limite em centavos', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('registrar pagamento com fatura escolhida', () => {
+  const current = { id: 'dez', cardId: 'c1', type: 'saida', value_cents: 5000, date: '2026-12-07' } as Transaction;
+  const previous = { ...current, id: 'nov', value_cents: 20000, date: '2026-11-20' } as Transaction;
+  const account = { id: 'a1', type: 'corrente', name: 'Conta teste' } as Account;
+
+  beforeEach(() => {
+    vi.setSystemTime(new Date(2026, 11, 20, 12));
+    mockRegisterTransaction.mockReset().mockResolvedValue('payment');
+    mockOnSnapshot.mockImplementation((_q, onNext) => {
+      onNext({ docs: [{ id: 'c1', data: () => ({ ...cardInput('1000'), limit: 100000 }) }] });
+      return vi.fn();
+    });
+  });
+
+  afterEach(() => vi.useRealTimers());
+
+  it('exige selecionar a fatura no formulário e grava novembro mesmo após vencer', async () => {
+    render(createElement(CreditCardManager, {
+      uid: 'uid-1', transactions: [current, previous], accounts: [account],
+    }));
+    fireEvent.click(screen.getByRole('button', { name: 'Pagar fatura' }));
+    fireEvent.change(screen.getByLabelText('Conta de origem'), { target: { value: 'a1' } });
+    const submit = screen.getByRole('button', { name: 'Confirmar pagamento' });
+    expect(submit).toBeDisabled();
+    expect(mockRegisterTransaction).not.toHaveBeenCalled();
+
+    const invoice = screen.getByLabelText('Qual fatura você pagou?');
+    expect(screen.getByRole('option', { name: /Fechada.*05\/12\/2026.*15\/12\/2026/ })).toBeInTheDocument();
+    fireEvent.change(invoice, { target: { value: '2026-11' } });
+    expect(screen.getByRole('status')).toHaveTextContent(/200,00/);
+    fireEvent.click(submit);
+    await waitFor(() => expect(mockRegisterTransaction).toHaveBeenCalledOnce());
+    expect(mockRegisterTransaction).toHaveBeenCalledWith('uid-1', expect.objectContaining({
+      cardId: 'c1', accountId: 'a1', paidInvoiceMonth: '2026-11', value_cents: 20000, date: '2026-12-20',
+    }));
+  });
+
+  it('recusa competência ausente e saldo desatualizado em vez de escolher a fatura aberta', async () => {
+    const { result } = renderHook(() => useCreditCards('uid-1', [current, previous]));
+    await expect(result.current.payInvoice('c1', 20000 as Centavos, 'a1', '2026-10')).rejects.toThrow('saldo da fatura mudou');
+    await expect(result.current.payInvoice('c1', 10000 as Centavos, 'a1', '2026-11')).rejects.toThrow('saldo da fatura mudou');
+    expect(mockRegisterTransaction).not.toHaveBeenCalled();
   });
 });

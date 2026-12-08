@@ -1,3 +1,4 @@
+import { NEW_IMPORT_ACCOUNT } from '../../../shared/lib/ofxStatementBalance';
 import { getTransactionAbsCentavos, isIncome, isExpense } from '../../../utils/transactionUtils';
 import type { Transaction } from '../../../shared/types/transaction';
 import type {
@@ -286,6 +287,7 @@ export const EMPTY_IMPORT_STATS: ImportStats = {
   total:         0,
   added:         0,
   duplicates:    0,
+  overlaps:      0,
   importable:    0,
   reconciled:    0,
   invalid:       0,
@@ -376,4 +378,14 @@ export function buildImportDedupeFingerprint(tx: Pick<Transaction, 'date' | 'des
   const date        = (tx.date ?? '').substring(0, 10);
   const description = normalizeImportDescriptionForDedupe(tx.description ?? '');
   return ['tx', date, valueCents, type, source, description].join('|');
+}
+
+/** Uma conta nova não tem histórico; "Sem conta" não consulta contas cadastradas. */
+export function scopeImportHistory<T extends Pick<Transaction, 'accountId' | 'isDeleted' | 'deletedAt'>>(
+  rows: readonly T[],
+  accountId: string,
+  includeDeleted = false,
+): T[] {
+  if (accountId === NEW_IMPORT_ACCOUNT) return [];
+  return rows.filter(row => (row.accountId || '') === accountId && (includeDeleted || (row.isDeleted !== true && !row.deletedAt)));
 }

@@ -25,17 +25,18 @@ export function PreviewPanel({
   transactions, onConfirm, onCancel,
   crossPageStatus, crossPageMatchedFingerprints, crossPageMatchCount, categories,
 }: PreviewPanelProps) {
-  const [items,     setItems]     = useState<PreviewItem[]>(() => transactions.map(tx => ({ ...tx, _selected: true })));
+  const [items,     setItems]     = useState<PreviewItem[]>(() => transactions.map(tx => ({ ...tx, _selected: !tx._importOccurrence })));
   const [editingId, setEditingId] = useState<string | null>(null);
   const editSelectRef = useRef<HTMLSelectElement>(null);
 
   useEffect(() => { if (editingId) editSelectRef.current?.focus(); }, [editingId]);
 
   const selected   = items.filter(t => t._selected);
-  const allChecked = selected.length === items.length;
+  const ordinaryItems = items.filter(t => !t._importOccurrence);
+  const allChecked = selected.length > 0 && ordinaryItems.every(t => t._selected);
 
   const toggle    = (id: string) => setItems(prev => prev.map(t => t.id === id ? { ...t, _selected: !t._selected } : t));
-  const toggleAll = () => setItems(prev => prev.map(t => ({ ...t, _selected: !allChecked })));
+  const toggleAll = () => setItems(prev => prev.map(t => ({ ...t, _selected: !allChecked && !t._importOccurrence })));
   const setCat    = (id: string, cat: string) => setItems(prev => prev.map(t => t.id === id ? { ...t, category: cat } : t));
 
   const { totEntry, totExit } = calculatePreviewTotals(selected);
@@ -87,11 +88,17 @@ export function PreviewPanel({
         </div>
       )}
 
+      {items.some(tx => tx._importOccurrence) && (
+        <p role="note" className="text-xs text-quantum-fgMuted">
+          Há linhas iguais sem identificador no arquivo. Marque cada linha adicional apenas se ela for outro lançamento.
+        </p>
+      )}
+
       <div>
         <div className="flex items-center justify-between mb-2">
-          <button onClick={toggleAll} aria-pressed={allChecked} className="flex items-center gap-2 text-xs text-quantum-fgMuted hover:text-quantum-fg transition-colors">
+          <button onClick={toggleAll} disabled={!allChecked && ordinaryItems.length === 0} aria-pressed={allChecked} className="flex items-center gap-2 text-xs text-quantum-fgMuted hover:text-quantum-fg transition-colors">
             {allChecked ? <CheckSquare className="w-4 h-4 text-quantum-accent" /> : <Square className="w-4 h-4" />}
-            {allChecked ? 'Desmarcar tudo' : 'Selecionar tudo'}
+            {allChecked ? 'Desmarcar tudo' : ordinaryItems.length === items.length ? 'Selecionar tudo' : 'Selecionar sem revisão'}
           </button>
           <span className="text-xs text-quantum-fgMuted">
             <span className="text-quantum-accent font-semibold">{selected.length}</span> / {items.length} selecionadas
@@ -122,7 +129,7 @@ export function PreviewPanel({
                     }`}
                   >
                     <td className="px-3 py-2">
-                      <button onClick={() => toggle(tx.id)} aria-label={`${tx._selected ? 'Desmarcar' : 'Selecionar'} transação ${tx.description || 'sem descrição'}`} className="flex items-center justify-center w-full">
+                      <button onClick={() => toggle(tx.id)} aria-pressed={tx._selected} aria-label={`${tx._selected ? 'Desmarcar' : 'Selecionar'} transação ${tx.description || 'sem descrição'}${tx._importOccurrence ? ` (linha igual ${tx._importOccurrence})` : ''}`} className="flex items-center justify-center w-full">
                         {tx._selected
                           ? <CheckSquare className="w-3.5 h-3.5 text-quantum-accent" />
                           : <Square      className="w-3.5 h-3.5 text-quantum-fgMuted" />
@@ -132,6 +139,9 @@ export function PreviewPanel({
                     <td className="px-3 py-2 font-mono text-quantum-fgMuted whitespace-nowrap">{tx.date}</td>
                     <td className="px-3 py-2 text-quantum-fg max-w-[140px]" title={tx.description}>
                       <span className="truncate block">{tx.description}</span>
+                      {tx._importOccurrence && (
+                        <span className="block text-quantum-gold">Linha igual {tx._importOccurrence} · confira no extrato</span>
+                      )}
                       {crossPageMatchedFingerprints?.has(buildImportDedupeFingerprint(tx)) && (
                         <span
                           aria-label="Duplicata provável no histórico"
