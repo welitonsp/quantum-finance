@@ -295,6 +295,12 @@ O card filtra despesas recorrentes antes de limitar a cinco itens, soma apenas o
 
 Histórico incompleto ou filtrado não inicia novos desafios nem monta a lógica que calcula progresso, concede XP ou encerra desafios. Após restaurar a cobertura, o módulo reavalia com os lançamentos disponíveis. Sem apagar desafios, reverter pontuações antigas nem mudar fórmulas de metas e XP.
 
+**Publicação da cobertura do desafio.** [PR #744](https://github.com/welitonsp/quantum-finance/pull/744) em produção, SHA `2111ea13b907b7de8db1d1674ae3615a16842090`. [Regressão de XP](https://github.com/welitonsp/quantum-finance/actions/runs/48169700785/job/147844022379) e [63 testes de navegador](https://github.com/welitonsp/quantum-finance/actions/runs/48169700785/job/147847875061) aprovados.
+
+### C04 · Resultado final do Desafio de Economia
+
+O cartão mantém marcos intermediários, mas só grava vitória após o prazo. No encerramento, grava status e XP juntos e não reduz XP confirmado. Desafios já encerrados não recebem nova atualização automática. Sem alteração de datas, esquema ou permissões. **Pendente:** excluir liquidação de fatura e outros movimentos que não sejam consumo; preservar a mesma regra na base e no progresso. Não reinterpretar desafios com base histórica persistida sem uma forma segura de distinguir as regras aplicadas.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).

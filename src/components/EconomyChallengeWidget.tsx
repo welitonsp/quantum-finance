@@ -211,7 +211,7 @@ interface ChallengeCardProps {
   challenge:    Challenge;
   transactions: Transaction[];
   onDelete:     () => void;
-  onXPUpdate:   (xp: number, status: Challenge['status']) => void;
+  onXPUpdate:   (xp: number, status: Challenge['status']) => Promise<void>;
 }
 
 function ChallengeCard({ challenge, transactions, onDelete, onXPUpdate }: ChallengeCardProps) {
@@ -223,21 +223,39 @@ function ChallengeCard({ challenge, transactions, onDelete, onXPUpdate }: Challe
   const { progressPct, currentReductionPct, xpEarned, nextMilestone, isExpired } =
     computeChallengeProgress(challenge, spentCents);
 
-  const prevXPRef = useRef(challenge.xp);
+  const [savingProgress, setSavingProgress] = useState(false);
+  const savedXPRef = useRef(0);
+  const lastRequestedRef = useRef<{ xp: number; status: Challenge['status'] } | null>(null);
 
-  // Fire XP update when new milestone is reached
   useEffect(() => {
-    if (xpEarned > prevXPRef.current) {
-      prevXPRef.current = xpEarned;
-      const newStatus: Challenge['status'] = progressPct >= 100 ? 'won' : 'active';
-      onXPUpdate(xpEarned, newStatus);
-      const milestone = XP_MILESTONES.find(m => m.xp === xpEarned);
+    if (savingProgress || challenge.status !== 'active') return;
+
+    // O troféu (100%) é definitivo apenas depois da janela de avaliação.
+    const provisionalXP = XP_MILESTONES.reduce<number>(
+      (current, milestone) => milestone.pct < 100 && progressPct >= milestone.pct ? milestone.xp : current,
+      0,
+    );
+    const confirmedXP = Math.max(challenge.xp, savedXPRef.current);
+    const xp = Math.max(confirmedXP, isExpired ? xpEarned : provisionalXP);
+    const status = isExpired ? (progressPct >= 100 ? 'won' : 'lost') : 'active';
+    if (status === 'active' && xp === challenge.xp) return;
+
+    const last = lastRequestedRef.current;
+    if (last && (last.status !== 'active' || (status === 'active' && last.xp >= xp))) return;
+    const update = { xp, status } as const;
+    lastRequestedRef.current = update;
+    setSavingProgress(true);
+
+    // XP e resultado final vão juntos; não sobrescreva uma vitória com o XP antigo.
+    void Promise.resolve(onXPUpdate(xp, status)).then(() => {
+      savedXPRef.current = Math.max(savedXPRef.current, xp);
+      if (xp <= confirmedXP) return;
+      const milestone = XP_MILESTONES.find(m => m.xp === xp);
       if (milestone) toast.success(`${milestone.badge} ${milestone.label} — +${milestone.xp} XP`);
-    }
-    if (isExpired && challenge.status === 'active') {
-      onXPUpdate(challenge.xp, progressPct >= 100 ? 'won' : 'lost');
-    }
-  }, [xpEarned, isExpired, challenge.status, challenge.xp, progressPct, onXPUpdate]);
+    }).catch(() => {
+      toast.error('Não foi possível salvar o progresso. Reabra a seção para tentar novamente.');
+    }).finally(() => setSavingProgress(false));
+  }, [xpEarned, isExpired, challenge.status, challenge.xp, progressPct, onXPUpdate, savingProgress]);
 
   const statusColor =
     challenge.status === 'won'  ? 'text-emerald-400 border-emerald-500/25 bg-emerald-500/10' :
@@ -260,7 +278,7 @@ function ChallengeCard({ challenge, transactions, onDelete, onXPUpdate }: Challe
           <p className="text-sm font-semibold text-quantum-fg">{challenge.category}</p>
           <p className="text-[11px] text-quantum-fgMuted">
             {challenge.status === 'active'
-              ? `${remaining} dias restantes · meta: -${challenge.targetPct}%`
+              ? `${remaining} dias restantes · meta: -${challenge.targetPct}% · resultado final após o prazo`
               : challenge.status === 'won' ? '🏆 Desafio vencido!'
               : '❌ Prazo encerrado'}
           </p>
@@ -393,7 +411,7 @@ export default function EconomyChallengeWidget({ uid, transactions, loading = fa
                     challenge={c}
                     transactions={transactions}
                     onDelete={() => void deleteChallenge(c.id)}
-                    onXPUpdate={(xp, status) => void updateXP(c.id, xp, status)}
+                    onXPUpdate={(xp, status) => updateXP(c.id, xp, status)}
                   />
                 ))}
               </>
@@ -407,7 +425,7 @@ export default function EconomyChallengeWidget({ uid, transactions, loading = fa
                     challenge={c}
                     transactions={transactions}
                     onDelete={() => void deleteChallenge(c.id)}
-                    onXPUpdate={(xp, status) => void updateXP(c.id, xp, status)}
+                    onXPUpdate={(xp, status) => updateXP(c.id, xp, status)}
                   />
                 ))}
               </>
