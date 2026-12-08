@@ -29,12 +29,16 @@ try {
   const { session } = check(await owner.auth.getSession(), 'Ler sessão local');
   assert(session);
   const rows = check(await owner.from('accounts').insert([
-    { name: 'Corrente fictícia', type: 'corrente', balance_cents: 130000 },
-    { name: 'Reserva fictícia', type: 'poupanca', balance_cents: 500000 },
-    { name: 'Cartão fictício', type: 'cartao', balance_cents: -15000 },
+    { name: 'Corrente fictícia', type: 'corrente', balance_cents: 130000, opening_date: '2020-01-01' },
+    { name: 'Reserva fictícia', type: 'poupanca', balance_cents: 500000, opening_date: '2020-01-01' },
+    { name: 'Cartão fictício', type: 'cartao', balance_cents: -15000, opening_date: '2020-01-01' },
   ]).select('id, type'), 'Cadastrar três contas fictícias');
   const bank = rows.find(a => a.type === 'corrente');
   assert(bank);
+  check(await owner.from('transactions').insert({
+    description: 'Entrada fictícia para a comparação', value_cents: 1000, type: 'entrada',
+    category: 'Teste', date: new Date().toLocaleDateString('sv-SE'), account_id: bank.id,
+  }).select('id').single(), 'Criar entrada para distinguir saldo calculado de abertura');
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   const websocketMessages = [];
   let postgresSubscribed = false;
@@ -67,6 +71,18 @@ try {
   }
   assert(websocketMessages.some(s => s.includes('accounts:')));
   console.log('PASS: servidor confirmou inscrição no Postgres Changes, não só abertura do canal.');
+  await page.getByRole('button', { name: 'Comparar extrato de Corrente fictícia' }).click();
+  const compare = page.getByRole('form', { name: 'Comparação de saldo de Corrente fictícia' });
+  const accountDate = await page.evaluate(() => new Date().toLocaleDateString('sv-SE'));
+  await compare.getByLabel('Data do extrato').fill(accountDate);
+  await compare.getByLabel('Saldo do extrato (R$)').fill('1.360,00');
+  await compare.getByRole('button', { name: 'Comparar saldos' }).click();
+  await expect(compare.getByRole('status')).toContainText(/Calculado:.*1.310,00/);
+  await expect(compare.getByRole('status')).toContainText(/Diferença a conferir.*50,00/);
+  const original = check(await owner.from('accounts').select('balance_cents').eq('id', bank.id).single(), 'Conferir saldo original da conta');
+  assert.equal(Number(original.balance_cents), 130000);
+  await page.getByRole('button', { name: 'Fechar comparação de Corrente fictícia' }).click();
+  console.log('PASS: comparação com extrato usa o saldo calculado, mostra a diferença e não grava saldo.');
   const panel = page.getByRole('region', { name: 'Conferência de caixa' });
   const open = panel.getByRole('button', { name: 'Conferir saldo disponível (teste local)' });
   const receipt = panel.getByText(/850,00 disponíveis/);

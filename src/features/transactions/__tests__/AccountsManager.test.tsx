@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Centavos } from '../../../shared/types/money';
 import type { Account } from '../../../shared/types/transaction';
@@ -44,6 +44,47 @@ describe('AccountsManager', () => {
       updateAccount: mockUpdateAccount,
       removeAccount: mockRemoveAccount,
     });
+  });
+
+  it('compara o extrato na data do cálculo sem gravar nem alterar o saldo', () => {
+    const date = new Date().toLocaleDateString('sv-SE');
+    const current = account({ id: 'a1', name: 'Corrente fictícia', type: 'corrente',
+      openingBalance: cents(100000), openingDate: '2026-01-01', balance: cents(245000) });
+    const state = {
+      accounts: [current], loadingAccounts: false, addAccount: vi.fn(),
+      updateAccount: mockUpdateAccount, removeAccount: mockRemoveAccount,
+      accountBalanceSnapshot: { date, revision: 1, byAccount: new Map([['a1', cents(245000)]]) },
+    };
+    mockUseAccounts.mockReturnValue(state);
+    const { rerender } = render(<AccountsManager uid="uid-test" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Comparar extrato de Corrente fictícia' }));
+    const form = within(screen.getByRole('form', { name: 'Comparação de saldo de Corrente fictícia' }));
+    fireEvent.change(form.getByLabelText('Saldo do extrato (R$)'), { target: { value: '2.500,00' } });
+    fireEvent.change(form.getByLabelText('Data do extrato'), { target: { value: '2026-01-01' } });
+    fireEvent.click(form.getByRole('button', { name: 'Comparar saldos' }));
+    expect(form.getByRole('alert')).toHaveTextContent('mesma data do saldo calculado');
+    expect(form.queryByText(/Diferença a conferir/)).not.toBeInTheDocument();
+    fireEvent.change(form.getByLabelText('Data do extrato'), { target: { value: date } });
+    fireEvent.click(form.getByRole('button', { name: 'Comparar saldos' }));
+    expect(form.getByRole('status')).toHaveTextContent(/Diferença a conferir.*50,00/);
+    expect(mockUpdateAccount).not.toHaveBeenCalled();
+    expect(state.addAccount).not.toHaveBeenCalled();
+    mockUseAccounts.mockReturnValue({ ...state, accountBalanceSnapshot: { ...state.accountBalanceSnapshot, revision: 2 } });
+    rerender(<AccountsManager uid="uid-test" />);
+    expect(screen.queryByText(/Diferença a conferir/)).not.toBeInTheDocument();
+  });
+
+  it('não substitui saldo calculado indisponível por abertura ou zero', () => {
+    mockUseAccounts.mockReturnValue({
+      accounts: [account({ name: 'Conta sem cálculo', type: 'corrente', balance: cents(50000),
+        openingBalance: cents(50000), openingDate: '2026-01-01' })],
+      loadingAccounts: false, addAccount: vi.fn(), updateAccount: mockUpdateAccount,
+      removeAccount: mockRemoveAccount, accountBalanceSnapshot: null,
+    });
+    render(<AccountsManager uid="uid-test" />);
+    expect(screen.getByText('Indisponível')).toBeVisible();
+    expect(screen.getByText(/Abertura:.*500,00/)).toBeVisible();
+    expect(screen.queryByRole('button', { name: /Comparar extrato/ })).not.toBeInTheDocument();
   });
 
   it('mantem saldo negativo ao editar passivo com valor positivo', async () => {

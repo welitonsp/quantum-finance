@@ -157,6 +157,14 @@ A confirmação de importação mantém o resumo de registros adicionados, repet
 
 A lista de auditoria consulta a mesma view autorizada, com filtro explícito da conta autenticada, ordenação por timestamp e ID, e cursor após o último item exibido. Busca 50 registros mais um para detectar se há outra página, sem depender da posição dos novos eventos. Ao voltar à aba, revalida a extensão já aberta em lotes limitados; a consulta antiga é cancelada e não altera o estado da nova. Os testes simulam empate de timestamp, consultas concorrentes, erros e troca de usuário. Não é uma fotografia transacional do histórico nem uma alteração no Firebase, em Realtime ou no banco hospedado.
 
+**Publicação C12.** O [PR #721](https://github.com/welitonsp/quantum-finance/pull/721) está no domínio oficial, SHA `eab70d9cad2cb5edc0e653ec3f8c2cf93dfe2fe5`. Testes focados de paginação aprovados; o navegador geral passou com repetição de um caso de formulário não relacionado. A consulta Supabase foi testada com dados simulados, não na base hospedada.
+
+### C04/C06 · Comparação manual por conta
+
+Em Contas, corrente e poupança podem comparar o saldo digitado do extrato com o saldo calculado na mesma data. O cálculo da diferença é em centavos, é local e não grava ajustes. Falha, saldo ausente ou ambíguo, abertura posterior à referência e resultado desatualizado não são usados como saldo atual. A abertura permanece identificada separadamente; o fluxo de fechamento e o protótipo de caixa agregado não são alterados. A comparação não prova liquidez ou confirmação do banco.
+
+**Referências de produto selecionadas.** Actual Budget e Maybe orientam a conferência por conta; Firefly inspira os testes de transferências sem inflar receita/despesa; Salt, Skyfall e Blueberry orientam estados de valor legíveis e acessíveis; Portfolio Performance e Ghostfolio orientam a futura separação entre aporte, resgate e rendimento. São padrões de produto, não dependências. Redesign da Home, cobrança, processamento de pagamentos, trading e animações decorativas ficam fora desta entrega.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).

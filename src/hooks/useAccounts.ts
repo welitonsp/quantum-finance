@@ -16,6 +16,12 @@ import { useAccountsSupabase } from './supabase/useAccountsSupabase';
 
 // ─── Public API ───────────────────────────────────────────────────────────────
 
+export interface AccountBalanceSnapshot {
+  date: string;
+  revision: number;
+  byAccount: ReadonlyMap<string, Centavos>;
+}
+
 export interface UseAccountsReturn {
   accounts:        Account[];
   loadingAccounts: boolean;
@@ -29,6 +35,8 @@ export interface UseAccountsReturn {
    * cartão), em centavos. Só no Supabase; ausente no Firebase.
    */
   unassignedCashCents?: Centavos;
+  /** Leitura calculada por conta; null é indisponível, undefined é backend legado. */
+  accountBalanceSnapshot?: AccountBalanceSnapshot | null;
   /** Revisão da lista integral de contas, apenas na homologação local. */
   manualCashReviewRevision?: string | undefined;
 }

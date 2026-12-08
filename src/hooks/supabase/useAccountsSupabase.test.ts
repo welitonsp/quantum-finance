@@ -125,6 +125,7 @@ describe('useAccountsSupabase', () => {
     await waitFor(() => expect(result.current.accounts[0]?.balance).toBe(625000));
     expect(result.current.accounts[0]?.openingBalance).toBe(300000);
     expect(result.current.unassignedCashCents).toBe(18500);
+    expect(result.current.accountBalanceSnapshot?.byAccount.get('a1')).toBe(625000);
     expect(client.rpc).toHaveBeenCalledWith('cash_position', { p_today: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) });
   });
 
@@ -135,6 +136,19 @@ describe('useAccountsSupabase', () => {
     await waitFor(() => expect(result.current.accounts).toHaveLength(1));
     expect(result.current.accounts[0]?.balance).toBe(300000);
     expect(result.current.unassignedCashCents).toBe(0);
+    expect(result.current.accountBalanceSnapshot).toBeNull();
+  });
+
+  it('comparação mantém zero explícito, mas rejeita saldo ausente, inválido ou duplicado', async () => {
+    rpcResult = { data: [
+      { account_id: 'zero', balance_cents: '0' },
+      { account_id: 'invalid', balance_cents: null },
+      { account_id: 'duplicate', balance_cents: 100 },
+      { account_id: 'duplicate', balance_cents: 200 },
+    ], error: null };
+    const { result } = renderHook(() => useAccountsSupabase('u1'));
+    await waitFor(() => expect(result.current.loadingAccounts).toBe(false));
+    expect(result.current.accountBalanceSnapshot?.byAccount).toEqual(new Map([['zero', 0]]));
   });
 
   it('assina contas e lançamentos do usuário', async () => {
