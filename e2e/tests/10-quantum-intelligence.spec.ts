@@ -120,6 +120,17 @@ test('Central Quantum AI e Briefing IA aguardam histórico completo', async ({ p
     expect(res.ok()).toBeTruthy();
   }
 
+  const budget = await request.patch(
+    `http://127.0.0.1:8080/v1/${root}/users/${owner.uid}/budgets/qf-budget-coverage`,
+    { headers: { Authorization: 'Bearer owner' }, data: { fields: {
+      category: { stringValue: 'Outros' },
+      month: { stringValue: date.slice(0, 7) },
+      targetAmount: { integerValue: '50050' },
+      createdAt: { timestampValue: now.toISOString() },
+    } } },
+  );
+  expect(budget.ok()).toBeTruthy();
+
   await page.route(/\/generateAuditReport(?:\?|$)/, route => route.abort());
   const briefingExpenses: number[] = [];
   await page.route(/\/chatWithQuantumAI(?:\?|$)/, route => {
@@ -143,6 +154,11 @@ test('Central Quantum AI e Briefing IA aguardam histórico completo', async ({ p
   await expect(page.getByRole('button', { name: 'Carregar mais lançamentos', exact: true })).toBeEnabled();
   await expect(page.getByRole('heading', { name: 'Evolução do período', exact: true })).toHaveCount(0);
   await expect(page.getByRole('region', { name: 'Indicadores do mês' })).toHaveCount(0);
+  const alerts = page.getByRole('region', { name: 'Alertas e ações urgentes' });
+  const budgets = page.getByRole('region', { name: 'Orçamentos Quânticos' });
+  await expect(alerts.getByRole('status')).toContainText('Ainda faltam lançamentos');
+  await expect(alerts.getByRole('button', { name: 'Orçamento em atenção: Outros' })).toHaveCount(0);
+  await expect(budgets.getByRole('status')).toContainText('Ainda faltam lançamentos');
   const cashForecast = page.getByRole('region', { name: 'Projeção de Fluxo de Caixa' });
   await expect(cashForecast.getByRole('status')).toContainText('Ainda faltam lançamentos');
   await expect(cashForecast.getByText('Saldo em 30 dias', { exact: true })).toHaveCount(0);
@@ -168,6 +184,10 @@ test('Central Quantum AI e Briefing IA aguardam histórico completo', async ({ p
   await expect(main.getByRole('heading', { name: 'Evolução do período', exact: true })).toBeVisible();
   await expect(main.getByRole('list', { name: 'Valores por categoria' })).toContainText(/501,00/);
   await expect(cashForecast.getByText('Saldo em 30 dias', { exact: true })).toBeVisible();
+  const overBudget = alerts.getByRole('button', { name: 'Orçamento estourado: Outros' });
+  await expect(overBudget).toContainText(/501,00/);
+  await expect(overBudget).toContainText(/500,50/);
+  await expect(budgets.getByText(/1 categoria/)).toBeVisible();
   const requestsBeforePrivacy = briefingExpenses.length;
 
   await page.getByRole('banner').getByRole('button', { name: 'Ativar modo privacidade', exact: true }).click();

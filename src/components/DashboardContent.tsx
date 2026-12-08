@@ -194,9 +194,14 @@ export default function DashboardContent({
 
   // Budget insights — lifted here so ProactiveBriefing and BudgetWidget share one subscription
   const { budgets, insights: budgetInsights, loading: budgetsLoading } = useBudgets(user?.uid ?? '', txSet);
+  const budgetCoverageNotice = historyCoverage === 'loading' ? 'Carregando lançamentos para conferir os orçamentos…'
+    : historyCoverage === 'filtered' ? 'Orçamentos pausados. Remova os filtros em Movimentações.'
+    : historyCoverage === 'partial' ? 'Orçamentos pausados. Ainda faltam lançamentos no histórico.'
+    : historyCoverage === 'unavailable' ? 'Orçamentos indisponíveis. O histórico não pôde ser carregado.'
+    : null;
   const budgetAlerts = useMemo(
-    () => calculateBudgetAlerts(budgets, txSet),
-    [budgets, txSet],
+    () => budgetCoverageNotice === null ? calculateBudgetAlerts(budgets, txSet) : [],
+    [budgets, txSet, budgetCoverageNotice],
   );
 
   const patrimonio = moduleBalances?.geral?.patrimonio ?? saldo;
@@ -341,6 +346,7 @@ export default function DashboardContent({
       <motion.div variants={itemVariants}>
         <CentroComandoWidget
           budgetAlerts={budgetAlerts}
+          budgetCoverageNotice={budgetCoverageNotice}
           recurringTasks={recurringTasks}
           cards={creditCards}
           loading={budgetsLoading}
@@ -618,10 +624,13 @@ export default function DashboardContent({
 
       {/* ── ORÇAMENTOS QUÂNTICOS ─────────────────────────────── */}
       <motion.div variants={itemVariants}>
-        <BudgetWidget
-          uid={user?.uid ?? ''}
-          transactions={txSet}
-        />
+        <section aria-label="Orçamentos Quânticos">
+          {budgetCoverageNotice === null ? (
+            <BudgetWidget uid={user?.uid ?? ''} transactions={txSet} />
+          ) : (
+            <p role="status" className="text-sm text-quantum-fgMuted">{budgetCoverageNotice}</p>
+          )}
+        </section>
       </motion.div>
 
       {/* ── PROJEÇÃO QUÂNTICA ─────────────────────────────────── */}

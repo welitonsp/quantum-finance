@@ -124,6 +124,7 @@ function renderDashboard(
       categories={[]}
       creditCards={[]}
       totalFaturaCents={cents(0)}
+      historyCoverage="complete"
       {...briefing}
     />,
   );
@@ -170,6 +171,26 @@ describe('DashboardContent budget alerts', () => {
   });
 
   it.each([
+    ['loading', /Carregando lançamentos para conferir os orçamentos/],
+    ['partial', /Orçamentos pausados.*Ainda faltam lançamentos/],
+    ['filtered', /Orçamentos pausados.*Remova os filtros/],
+    ['unavailable', /Orçamentos indisponíveis/],
+  ] as const)('não avalia orçamento quando o histórico está %s', async (historyCoverage, notice) => {
+    mockUseBudgets.mockReturnValue({ budgets: [budget({})], insights: [], loading: false });
+    renderDashboard([transaction({ category: 'Alimentação', value_cents: cents(8500), date: '2026-05-10' })], {
+      historyCoverage,
+    });
+    const alerts = within(screen.getByRole('region', { name: 'Alertas e ações urgentes' }));
+    expect(alerts.getByRole('status')).toHaveTextContent(notice);
+    expect(alerts.queryByRole('button', { name: 'Orçamento em atenção: Alimentação' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Alertas — Tudo sob controle')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Expandir Análises & Projeções' }));
+    const budgets = within(await screen.findByRole('region', { name: 'Orçamentos Quânticos' }));
+    expect(budgets.getByRole('status')).toHaveTextContent(notice);
+    expect(budgets.queryByTestId('budget-widget')).not.toBeInTheDocument();
+  });
+
+  it.each([
     ['loading', null],
     ['partial', 'Carregue os lançamentos restantes'],
     ['filtered', 'Remova os filtros'],
@@ -183,7 +204,7 @@ describe('DashboardContent budget alerts', () => {
     } else {
       expect(screen.queryByTestId('proactive-briefing')).not.toBeInTheDocument();
     }
-    if (notice) expect(await screen.findByText(new RegExp(notice))).toBeInTheDocument();
+    if (notice) expect(await within(screen.getByRole('region', { name: 'Saúde Financeira' })).findByText(new RegExp(notice))).toBeInTheDocument();
     else expect(screen.queryByText(/Briefing IA pausado/)).not.toBeInTheDocument();
   });
 

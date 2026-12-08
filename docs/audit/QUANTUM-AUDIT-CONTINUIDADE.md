@@ -241,6 +241,12 @@ Corrigir o tipo do lançamento ou vinculá-lo a uma fatura recalcula a previsão
 
 No Supabase, a tela Hoje só usa o saldo para previsão (cartão e risco no Briefing IA) quando a consulta do dia da sessão atual cobre a lista exata de contas e devolve um saldo em centavos por conta, mais o saldo explícito dos lançamentos sem conta. Zero explícito é válido; erro, ausência, duplicação ou truncamento suspendem a previsão, sem impedir a leitura do briefing histórico, com indicação neutra no lugar do selo “Finanças Estáveis”. O filtro por conta não é tratado como caixa consolidado. Sem alterar a RPC, as permissões, as fórmulas ou os outros indicadores que ainda usam a abertura como fallback. Não comprova conciliação com banco nem cobre as outras superfícies de projeção.
 
+**Publicação da proteção do saldo de referência.** [PR #735](https://github.com/welitonsp/quantum-finance/pull/735) no domínio oficial, SHA `bcc8c3866c53941a3e86fc63181a2fcaa340303a`. Os [63 testes gerais de navegador](https://github.com/welitonsp/quantum-finance/actions/runs/48129328272/job/147706939559), a [validação da recuperação após falha de saldo](https://github.com/welitonsp/quantum-finance/actions/runs/48129328225/job/147700930641) e a [conferência de Contas](https://github.com/welitonsp/quantum-finance/actions/runs/48129328357/job/147700930985) no Supabase local passaram.
+
+### C04 · Cobertura dos alertas de orçamento em Hoje
+
+Alertas de orçamento e Orçamentos Quânticos aguardam histórico completo, sem exibir percentuais, sugestões do widget ou o “Tudo sob controle” com histórico incompleto. Lembretes de faturas e recorrências continuam baseados nas respectivas fontes. O painel distingue carregamento, recorte filtrado, páginas faltantes e falha; a paginação existente restaura a avaliação. Não muda fórmulas, dados, permissões, planejamento fora de Hoje ou outras análises do briefing diário.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).
