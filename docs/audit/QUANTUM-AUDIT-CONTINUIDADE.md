@@ -235,6 +235,12 @@ O cartão Projeção de Fluxo de Caixa em Análises & Projeções não roda nem 
 
 Corrigir o tipo do lançamento ou vinculá-lo a uma fatura recalcula a previsão mesmo com o mesmo ID, valor e data. A simulação probabilística aguarda os novos parâmetros, cancela o cálculo anterior e ignora mensagens atrasadas; re-renderizações com os mesmos parâmetros não iniciam outro cálculo. As fórmulas, o saldo de origem e o banco não mudam. O item C04 continua aberto para comprovar a cobertura do saldo de referência e das outras previsões.
 
+**Publicação do recálculo da previsão.** [PR #734](https://github.com/welitonsp/quantum-finance/pull/734) no domínio oficial, SHA `e82a0c357ca7fb0d199a979dd5016c6440fbe667`. As três regressões e os [63 testes de navegador](https://github.com/welitonsp/quantum-finance/actions/runs/48124204763/job/147688781359) passaram.
+
+### C04 · Saldo de referência para a projeção
+
+No Supabase, a tela Hoje só usa o saldo para previsão (cartão e risco no Briefing IA) quando a consulta do dia da sessão atual cobre a lista exata de contas e devolve um saldo em centavos por conta, mais o saldo explícito dos lançamentos sem conta. Zero explícito é válido; erro, ausência, duplicação ou truncamento suspendem a previsão, sem impedir a leitura do briefing histórico, com indicação neutra no lugar do selo “Finanças Estáveis”. O filtro por conta não é tratado como caixa consolidado. Sem alterar a RPC, as permissões, as fórmulas ou os outros indicadores que ainda usam a abertura como fallback. Não comprova conciliação com banco nem cobre as outras superfícies de projeção.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).

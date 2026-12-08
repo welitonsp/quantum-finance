@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { stableTotp } from './totp.mjs';
 import { readFileSync } from 'node:fs';
-import { chromium } from '@playwright/test';
+import { chromium, expect } from '@playwright/test';
 import { createClient } from '@supabase/supabase-js';
 
 const status = JSON.parse(readFileSync(process.env.QF_SUPABASE_STATUS_FILE, 'utf8'));
@@ -57,6 +57,40 @@ try {
   await page.getByRole('button', { name: 'Verificar código' }).click();
   await page.getByRole('heading', { name: 'Verificação em duas etapas' }).waitFor({ state: 'detached' });
   console.log('Inscrição obrigatória, feedback visível e novo login TOTP aprovados no navegador.');
+
+  const userId = created.data.user.id;
+  const account = await admin.from('accounts').insert({
+    user_id: userId, name: 'Conta fictícia para projeção', type: 'corrente',
+    balance_cents: 50000, opening_date: '2020-01-01',
+  }).select('id').single();
+  assert.equal(account.error, null);
+  const movement = await admin.from('transactions').insert({
+    user_id: userId, account_id: account.data.id, description: 'Despesa fictícia para projeção',
+    type: 'saida', category: 'Teste', value_cents: 9000, date: new Date().toLocaleDateString('sv-SE'),
+  });
+  assert.equal(movement.error, null);
+
+  const cashRequest = url => url.pathname === '/rest/v1/rpc/cash_position';
+  const rejectCashRequest = route => route.fulfill({
+    status: 503, headers: { 'access-control-allow-origin': '*' },
+    json: { code: 'TEST_CASH_UNAVAILABLE', message: 'Falha simulada da consulta local' },
+  });
+  await page.route(cashRequest, rejectCashRequest);
+  const failed = page.waitForResponse(response => cashRequest(new URL(response.url())) && response.status() === 503);
+  await page.reload();
+  await failed;
+  const projections = page.getByRole('button', { name: 'Expandir Análises & Projeções' });
+  await projections.click();
+  const forecast = page.getByRole('region', { name: 'Projeção de Fluxo de Caixa' });
+  await expect(forecast.getByRole('status')).toContainText('Não foi possível confirmar o saldo de referência');
+  await expect(forecast.getByText('Saldo em 30 dias', { exact: true })).toHaveCount(0);
+
+  await page.unroute(cashRequest, rejectCashRequest);
+  await page.reload();
+  await projections.click();
+  await expect(forecast.getByText('Saldo em 30 dias', { exact: true })).toBeVisible();
+  console.log('PASS: projeção não usa saldo de abertura quando a consulta falha e volta após recuperar o saldo atual.');
+
 } finally {
   await browser.close();
   if (created.data.user) await admin.auth.admin.deleteUser(created.data.user.id);

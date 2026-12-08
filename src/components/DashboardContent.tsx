@@ -92,6 +92,7 @@ interface Props {
   debtsRemainingCents?: Centavos;
   /** true quando o saldo é o de caixa de hoje (cash_position); a fatura aberta ainda vai sair dele. */
   saldoIsCash?: boolean;
+  cashForecastBalanceReady?: boolean;
   monthlyTotalsStatus?: 'partial' | 'unavailable' | undefined;
   briefingAllowed?: boolean;
   historyCoverage?: 'loading' | 'partial' | 'filtered' | 'unavailable' | 'complete';
@@ -133,6 +134,7 @@ export default function DashboardContent({
   totalFaturaCents,
   debtsRemainingCents,
   saldoIsCash = false,
+  cashForecastBalanceReady = true,
   monthlyTotalsStatus,
   briefingAllowed = false,
   historyCoverage = 'loading',
@@ -176,6 +178,7 @@ export default function DashboardContent({
     : historyCoverage === 'partial' ? 'Projeção de caixa pausada. Ainda faltam lançamentos no histórico.'
     : historyCoverage === 'unavailable' ? 'Projeção de caixa indisponível. O histórico não pôde ser carregado.'
     : txSet.length === 0 ? 'Sem lançamentos para estimar o fluxo de caixa.'
+    : !cashForecastBalanceReady ? 'Projeção de caixa pausada. Não foi possível confirmar o saldo de referência.'
     : null;
 
   // Saldo de caixa: salário, recorrentes e faturas entram no Monte Carlo no dia
@@ -186,7 +189,8 @@ export default function DashboardContent({
   );
 
   // Forecast driven by the full transaction set and live balance
-  const forecast = useForecast(txSet, saldo, 30, forecastEvents);
+  const briefingForecastAvailable = historyCoverage === 'complete' && cashForecastBalanceReady;
+  const forecast = useForecast(txSet, saldo, 30, forecastEvents, briefingAllowed && briefingForecastAvailable);
 
   // Budget insights — lifted here so ProactiveBriefing and BudgetWidget share one subscription
   const { budgets, insights: budgetInsights, loading: budgetsLoading } = useBudgets(user?.uid ?? '', txSet);
@@ -532,15 +536,17 @@ export default function DashboardContent({
           categoryData={dashCategoryData}
           timeRange={timeRange}
           dataLoading={dashLoading}
-          forecast={forecast}
           budgets={budgetInsights}
-          monteCarloData={{
-            survivalRate:    forecast.survivalRate,
-            ruinProbability: forecast.ruinProbability,
-            riskLevel:       forecast.riskLevel,
-            insight:         forecast.insight,
-            mcLoading:       forecast.mcLoading,
-          }}
+          {...(briefingForecastAvailable ? {
+            forecast,
+            monteCarloData: {
+              survivalRate:    forecast.survivalRate,
+              ruinProbability: forecast.ruinProbability,
+              riskLevel:       forecast.riskLevel,
+              insight:         forecast.insight,
+              mcLoading:       forecast.mcLoading,
+            },
+          } : {})}
         />
       </motion.div>
       )}

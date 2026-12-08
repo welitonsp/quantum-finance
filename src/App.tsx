@@ -222,7 +222,8 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
     undoLastBulkUpdate, isUndoing, hasUndoSnapshot, clearBulkSnapshot,
     hasMoreTransactions, isLoadingMore, loadedCount, loadMoreTransactions,
   } = useTransactions(safeUID, userCategoryRules, undefined, serverSearch);
-  const { accounts, loadingAccounts, unassignedCashCents } = useAccounts(safeUID);
+  const { accounts, loadingAccounts, unassignedCashCents, cashPositionReady } =
+    useAccounts(safeUID, DATA_BACKEND === 'supabase');
   const historyCoverage = loading || loadingAccounts ? 'loading' : transactionsError ? 'unavailable'
     : serverSearch ? 'filtered' : hasMoreTransactions ? 'partial' : 'complete';
   const { recurringTasks, loading: recurringLoading, error: recurringError } = useRecurring(safeUID);
@@ -415,6 +416,8 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                     totalFaturaCents={totalFaturaCents}
                     debtsRemainingCents={debtsRemainingCents}
                     saldoIsCash={unassignedCashCents !== undefined}
+                    cashForecastBalanceReady={DATA_BACKEND !== 'supabase'
+                      || (activeModule === 'geral' && cashPositionReady === true)}
                     briefingAllowed={!isPrivacyMode && !aiConsentLoading && aiConsentGranted}
                     historyCoverage={historyCoverage}
                     historyLoadingMore={isLoadingMore}

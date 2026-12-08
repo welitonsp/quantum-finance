@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   BrainCircuit, ChevronDown, ChevronUp, RefreshCw,
-  AlertTriangle, ShieldCheck, AlertCircle, X, type LucideIcon,
+  AlertTriangle, ShieldCheck, AlertCircle, Info, X, type LucideIcon,
 } from 'lucide-react';
 import { GeminiService } from '../features/ai-chat/GeminiService';
 import type { DashboardKPIs, CategoryChartPoint, TimeRange } from '../hooks/useFinancialData';
@@ -22,7 +22,7 @@ const safe = (v: unknown): number => (Number.isFinite(Number(v)) ? Number(v) : 0
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-type Severity = 'critical' | 'warning' | 'ok';
+type Severity = 'critical' | 'warning' | 'ok' | 'unavailable';
 
 interface SeverityConfig {
   icon:       LucideIcon;
@@ -47,6 +47,13 @@ const SEVERITY_CONFIG: Record<Severity, SeverityConfig> = {
     barClass:   'bg-amber-500',
     label:      'Atenção Necessária',
   },
+  unavailable: {
+    icon:       Info,
+    iconClass:  'text-quantum-fgMuted',
+    badgeClass: 'bg-quantum-bgSecondary border-quantum-border text-quantum-fgMuted',
+    barClass:   'bg-quantum-border',
+    label:      'Projeção indisponível',
+  },
   ok: {
     icon:       ShieldCheck,
     iconClass:  'text-emerald-400',
@@ -61,7 +68,7 @@ function calcSeverity(forecast: ForecastResult | undefined, riskLevel?: MonteCar
   if (forecast?.health === 'warning') return 'warning';
   if (riskLevel === 'critical') return 'critical';
   if (riskLevel === 'attention') return 'warning';
-  return 'ok';
+  return forecast || riskLevel === 'safe' ? 'ok' : 'unavailable';
 }
 
 // ─── Props ────────────────────────────────────────────────────────────────────
@@ -183,7 +190,7 @@ export default function ProactiveBriefing({
   if (errored)   return null;  // silent failure — don't break UX
   if (!aiLoading && !briefing && !hasMCContent) return null;
 
-  const severity = calcSeverity(forecast, monteCarloData?.riskLevel);
+  const severity = calcSeverity(forecast, monteCarloData?.mcLoading ? undefined : monteCarloData?.riskLevel);
   const cfg      = SEVERITY_CONFIG[severity];
   const SevIcon  = cfg.icon;
 
@@ -198,7 +205,9 @@ export default function ProactiveBriefing({
           ? 'border-red-500/20 bg-red-950/20'
           : severity === 'warning'
           ? 'border-amber-500/20 bg-amber-950/15'
-          : 'border-emerald-500/15 bg-emerald-950/10'
+          : severity === 'ok'
+          ? 'border-emerald-500/15 bg-emerald-950/10'
+          : 'border-quantum-border bg-quantum-card'
       }`}
       style={{ backdropFilter: 'blur(12px)' }}
     >

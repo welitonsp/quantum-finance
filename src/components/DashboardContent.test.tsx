@@ -45,7 +45,11 @@ vi.mock('../hooks/useBudgets', () => ({
 }));
 
 vi.mock('./ForecastWidget', () => ({ default: () => <div data-testid="forecast-widget" /> }));
-vi.mock('./ProactiveBriefing', () => ({ default: () => <div data-testid="proactive-briefing" /> }));
+vi.mock('./ProactiveBriefing', () => ({
+  default: (props: { forecast?: unknown; monteCarloData?: unknown }) => (
+    <div data-testid="proactive-briefing" data-projection={Boolean(props.forecast || props.monteCarloData)} />
+  ),
+}));
 vi.mock('./SurvivalHeatmap', () => ({ default: () => <div data-testid="survival-heatmap" /> }));
 vi.mock('./WealthKPIs', () => ({ default: () => <div data-testid="wealth-kpis" /> }));
 vi.mock('./DashboardCharts', () => ({ default: () => <div data-testid="dashboard-charts" /> }));
@@ -89,7 +93,7 @@ function budget(overrides: Partial<Budget>): Budget {
 
 function renderDashboard(
   transactions: Transaction[] = [],
-  briefing: Pick<Parameters<typeof DashboardContent>[0], 'briefingAllowed' | 'historyCoverage' | 'historyLoadingMore' | 'onLoadMoreHistory'> = {},
+  briefing: Pick<Parameters<typeof DashboardContent>[0], 'briefingAllowed' | 'historyCoverage' | 'historyLoadingMore' | 'onLoadMoreHistory' | 'cashForecastBalanceReady'> = {},
 ) {
   const moduleBalances: ModuleBalances = {
     geral: {
@@ -248,4 +252,16 @@ describe('DashboardContent budget alerts', () => {
     expect(await populated.findByTestId('forecast-widget')).toBeInTheDocument();
     expect(populated.queryByRole('status')).not.toBeInTheDocument();
   });
+  it('não mostra projeção nem risco no briefing quando falta o saldo de referência', async () => {
+    renderDashboard([transaction({ value_cents: cents(8500) })], {
+      historyCoverage: 'complete', briefingAllowed: true, cashForecastBalanceReady: false,
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Expandir Análises & Projeções' }));
+    const region = within(await screen.findByRole('region', { name: 'Projeção de Fluxo de Caixa' }));
+    expect(region.getByRole('status')).toHaveTextContent('Não foi possível confirmar o saldo de referência');
+    expect(region.queryByTestId('forecast-widget')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Expandir Saúde Financeira' }));
+    expect(await screen.findByTestId('proactive-briefing')).toHaveAttribute('data-projection', 'false');
+  });
+
 });

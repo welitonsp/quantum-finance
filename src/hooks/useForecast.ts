@@ -209,16 +209,17 @@ export function useForecast(
   days = 30,
   /** Eventos datados (recorrentes, faturas). Presentes → a média diária fica só com o variável. */
   events?: ForecastEvent[],
+  enabled = true,
 ): UseForecastResult {
   const deterministic = useMemo(
-    () => calculateForecast(transactions, currentBalance, days),
-    [transactions, currentBalance, days],
+    () => calculateForecast(enabled ? transactions : [], enabled ? currentBalance : 0, days),
+    [transactions, currentBalance, days, enabled],
   );
 
   const hasEvents = events !== undefined;
   const { burnRate, expectedIncome, volatility } = useMemo(
-    () => computeMCInputs(transactions, new Date(), { excludeScheduled: hasEvents }),
-    [transactions, hasEvents],
+    () => computeMCInputs(enabled ? transactions : [], new Date(), { excludeScheduled: hasEvents }),
+    [transactions, hasEvents, enabled],
   );
   // Compare only the data sent to the Worker, not arrays recreated by callers.
   const eventsKey = events ? JSON.stringify(events.map(({ day, amount }) => ({ day, amount }))) : '';
@@ -230,6 +231,7 @@ export function useForecast(
   const [settled, setSettled] = useState<{ input: typeof input; stats: MCStats } | null>(null);
 
   useEffect(() => {
+    if (!enabled) return;
     let active = true;
     let worker: Worker | undefined;
     const stopWorker = () => {
@@ -290,11 +292,11 @@ export function useForecast(
       clearTimeout(timer);
       stopWorker();
     };
-  }, [input]);
+  }, [input, enabled]);
 
   return {
     ...deterministic,
-    ...(settled?.input === input ? settled.stats : DEFAULT_MC),
+    ...(enabled && settled?.input === input ? settled.stats : DEFAULT_MC),
     burnRate,
     expectedIncome,
     volatility,

@@ -14,6 +14,21 @@ const kpis = { totalBalance: 0, totalIncome: 100, totalExpense: 100 };
 beforeEach(() => generate.mockReset());
 
 describe('Briefing IA', () => {
+  it('mantém o resumo sem atestar estabilidade quando falta a projeção', async () => {
+    generate.mockResolvedValue('Resumo histórico fictício');
+    const { rerender } = render(<ProactiveBriefing {...base} kpis={kpis} />);
+    expect(await screen.findByText('Resumo histórico fictício')).toBeInTheDocument();
+    expect(screen.queryByText('Finanças Estáveis')).not.toBeInTheDocument();
+    expect(screen.getByText('Projeção indisponível')).toBeInTheDocument();
+    expect(generate.mock.calls[0]?.[3]).toBeUndefined();
+
+    const forecast = { points: [], finalBalance: 120, minBalance: 100, health: 'good' as const };
+    rerender(<ProactiveBriefing {...base} kpis={kpis} forecast={forecast} />);
+    expect(await screen.findByText('Finanças Estáveis')).toBeInTheDocument();
+    expect(screen.queryByText('Projeção indisponível')).not.toBeInTheDocument();
+    expect(generate.mock.calls[1]?.[3]).toEqual({ projectedBalance: 120, minBalance: 100, health: 'good' });
+  });
+
   it('descarta a resposta antiga quando duas solicitações terminam fora de ordem', async () => {
     let resolveOld!: (text: string) => void;
     generate.mockImplementationOnce(() => new Promise(resolve => { resolveOld = resolve; }));
