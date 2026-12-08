@@ -217,6 +217,12 @@ Totais de receita/despesa, evolução diária e categorias nas análises da tela
 
 Os cartões em Análises & Projeções usam a mesma classificação orçamentária dos gráficos: excluem transferência interna, fatura paga identificada e aporte/resgate de principal. O resultado registrado é receita menos despesa, não saldo atual. Ritmo diário e resultado projetado só aparecem no mês corrente quando há base; a projeção continua sendo estimativa, não caixa bancário. Sem histórico completo os cartões explicam a lacuna em vez de apresentar um total local parcial. Sem mudança no saldo das contas, banco, demais previsões ou redesenho da Home.
 
+**Publicação dos cartões mensais.** [PR #731](https://github.com/welitonsp/quantum-finance/pull/731) em produção no domínio oficial, SHA `f21f9e65a7e4808c90b575d39840037b6cdf9849`. [63 testes de navegador](https://github.com/welitonsp/quantum-finance/actions/runs/48108496039/job/147631594354) aprovados: R$ 949,65 de resultado nos temas claro e escuro, sem projeção no mês anterior e sem cartões com histórico parcial.
+
+### C04 · Cobertura em indicadores e gráficos por período
+
+Na seção Análises & Projeções da tela Hoje, os cartões mensais, totais por período e gráficos só aparecem quando termina a leitura do histórico sem filtros, erros ou páginas restantes. Um aviso comum informa o motivo e permite carregar a próxima página no próprio painel, sem mudar o período escolhido. A regra é conservadora mesmo em recortes curtos, pois o acumulado depende do histórico inteiro. Não muda o consolidado do servidor, os outros widgets (incluindo mapa de calor, orçamentos e previsão de caixa), o saldo bancário ou o banco.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).
