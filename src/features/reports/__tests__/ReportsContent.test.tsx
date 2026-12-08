@@ -1,5 +1,5 @@
-import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
 import type { Centavos } from '../../../shared/types/money';
 import type { Transaction } from '../../../shared/types/transaction';
 import ReportsContent from '../ReportsContent';
@@ -63,5 +63,33 @@ describe('ReportsContent — parcelas futuras fora do período', () => {
 
     expect(screen.queryByText(/Eletrônicos/)).toBeNull();
     expect(screen.getAllByText(/Mercado/).length).toBeGreaterThan(0);
+  });
+});
+
+describe('ReportsContent — cobertura do histórico', () => {
+  it.each(['loading', 'unavailable', 'filtered'] as const)('não apresenta gráficos nem estado vazio se a cobertura estiver %s', coverage => {
+    render(<ReportsContent transactions={[expense()]} coverage={coverage} />);
+    expect(screen.getByRole('status')).toBeVisible();
+    expect(screen.queryByRole('tabpanel')).not.toBeInTheDocument();
+    expect(screen.queryByText('Sem dados para este filtro')).not.toBeInTheDocument();
+  });
+
+  it('sinaliza dados parciais, oferece carregar mais e omite recomendações e série histórica', () => {
+    const load = vi.fn();
+    const rows = [
+      expense({ id: 'a', date: localKey(new Date()), category: 'Mercado', value_cents: cents(7500) }),
+      expense({ id: 'b', date: localKey(new Date()), category: 'Lazer', value_cents: cents(2500) }),
+    ];
+    const { rerender } = render(<ReportsContent transactions={rows} coverage="partial" onLoadMore={load} />);
+    expect(screen.getByRole('status')).toHaveTextContent('Histórico parcial');
+    expect(screen.getAllByText(/Mercado/).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('button', { name: 'Ver Dicas da IA' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Carregar mais lançamentos' }));
+    expect(load).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole('tab', { name: 'Tendências' }));
+    expect(screen.getByText('Evolução indisponível enquanto o histórico estiver parcial.')).toBeVisible();
+    rerender(<ReportsContent transactions={rows} coverage="complete" />);
+    expect(screen.queryByText(/Histórico parcial/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Evolução indisponível/)).not.toBeInTheDocument();
   });
 });

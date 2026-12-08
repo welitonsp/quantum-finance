@@ -15,6 +15,9 @@ interface Props {
   transactions: Transaction[];
   accounts?:    Account[];
   categories?:  UserCategory[];
+  coverage?: 'complete' | 'loading' | 'unavailable' | 'filtered' | 'partial';
+  loadingMore?: boolean;
+  onLoadMore?: () => void;
 }
 
 interface ParetoItem {
@@ -55,10 +58,19 @@ function isLowCuttableCategory(category: string | undefined, categories: UserCat
   return LOW_CUTTABLE_DEFAULT_CATEGORIES.has(normalizedName);
 }
 
-export default function ReportsContent({ transactions, accounts, categories = [] }: Props) {
+export default function ReportsContent({ transactions, accounts, categories = [], coverage = 'complete', loadingMore, onLoadMore }: Props) {
   const [activeTab,      setActiveTab]      = useState<'pareto' | 'tendencias'>('pareto');
   const [timeFilter,     setTimeFilter]     = useState<TimeFilter>('30d');
   const [expenseFilter,  setExpenseFilter]  = useState<ExpenseFilter>('all');
+  const complete = coverage === 'complete';
+  const canShow = complete || coverage === 'partial';
+  const coverageMessage = {
+    loading: 'Carregando lançamentos para os relatórios.',
+    unavailable: 'Não foi possível carregar os lançamentos. Os relatórios estão indisponíveis.',
+    filtered: 'Limpe a busca e o filtro de categoria em Movimentações para consultar os relatórios.',
+    partial: 'Histórico parcial. Os gráficos de despesas consideram só os lançamentos carregados.',
+    complete: '',
+  }[coverage];
 
   const paretoData = useMemo<ParetoItem[]>(() => {
     if (!transactions || transactions.length === 0) return [];
@@ -125,10 +137,18 @@ export default function ReportsContent({ transactions, accounts, categories = []
     ];
   }, [paretoData, topCategoriesCount, top80Value]);
 
-  const reportParetoData = useMemo(() => calcPareto(transactions), [transactions]);
+  const throughToday = useMemo(() => {
+    const now = new Date();
+    const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+    return transactions.filter(tx => {
+      const date = parseTxDate(tx.date ?? '');
+      return Number.isFinite(date.getTime()) && date < tomorrow;
+    });
+  }, [transactions]);
+  const reportParetoData = useMemo(() => calcPareto(throughToday), [throughToday]);
   const patrimonyData    = useMemo(
-    () => calcPatrimonyEvolution(transactions, accounts ?? [], new Date()),
-    [transactions, accounts],
+    () => complete ? calcPatrimonyEvolution(throughToday, accounts ?? [], new Date()) : [],
+    [complete, throughToday, accounts],
   );
 
   return (
@@ -140,17 +160,30 @@ export default function ReportsContent({ transactions, accounts, categories = []
         </div>
       </div>
 
-      <TopTabs
-        ariaLabel="Análises"
-        activeId={activeTab}
-        onChange={(id) => setActiveTab(id as 'pareto' | 'tendencias')}
-        tabs={[
-          { id: 'pareto',     label: 'Análise Pareto (80/20)' },
-          { id: 'tendencias', label: 'Tendências' },
-        ]}
-      />
+      {!complete && (
+        <div className="bg-quantum-card border border-quantum-border rounded-2xl p-4">
+          <p role="status" className="text-sm text-quantum-fgMuted">{coverageMessage}</p>
+          {coverage === 'partial' && onLoadMore && (
+            <button type="button" className="btn-quantum-secondary mt-2" onClick={onLoadMore} disabled={loadingMore}>
+              {loadingMore ? 'Carregando lançamentos…' : 'Carregar mais lançamentos'}
+            </button>
+          )}
+        </div>
+      )}
 
-      {activeTab === 'pareto' && (
+      {canShow && (
+        <TopTabs
+          ariaLabel="Análises"
+          activeId={activeTab}
+          onChange={(id) => setActiveTab(id as 'pareto' | 'tendencias')}
+          tabs={[
+            { id: 'pareto',     label: 'Análise Pareto (80/20)' },
+            { id: 'tendencias', label: 'Tendências' },
+          ]}
+        />
+      )}
+
+      {canShow && activeTab === 'pareto' && (
         <div role="tabpanel" id="tabpanel-pareto" aria-labelledby="tab-pareto" className="space-y-6 animate-in slide-in-from-bottom-4">
           <div className="bg-quantum-card border border-quantum-border rounded-3xl p-6 shadow-lg relative overflow-hidden">
             <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6 mb-8">
@@ -158,14 +191,14 @@ export default function ReportsContent({ transactions, accounts, categories = []
                 <div className="p-3 bg-quantum-accent/10 rounded-2xl"><Filter className="w-6 h-6 text-quantum-accent" /></div>
                 <div>
                   <h3 className="text-lg font-semibold text-quantum-fg">Regra 80/20 (Princípio de Pareto)</h3>
-                  <p className="text-sm text-quantum-fgMuted mt-1 max-w-lg">Identifique os ralos de dinheiro com precisão matemática.</p>
+                  <p className="text-sm text-quantum-fgMuted mt-1 max-w-lg">Veja quais categorias mais pesam nas despesas.</p>
                 </div>
               </div>
 
               <div className="flex flex-wrap items-center gap-3 bg-quantum-card/50 p-2 rounded-2xl border border-quantum-border">
                 <div className="flex items-center gap-1 bg-quantum-bg/50 p-1 rounded-xl border border-quantum-border">
                   <Calendar className="w-4 h-4 text-quantum-fgMuted ml-2" />
-                  <select value={timeFilter} onChange={e => setTimeFilter(e.target.value as TimeFilter)} className="bg-transparent text-xs font-semibold text-quantum-fg px-2 py-1.5 focus:outline-none cursor-pointer">
+                  <select aria-label="Período das despesas" value={timeFilter} onChange={e => setTimeFilter(e.target.value as TimeFilter)} className="bg-transparent text-xs font-semibold text-quantum-fg px-2 py-1.5 focus:outline-none cursor-pointer">
                     <option value="30d">Últimos 30 Dias</option>
                     <option value="90d">Últimos 3 Meses</option>
                     <option value="180d">Últimos 6 Meses</option>
@@ -174,7 +207,7 @@ export default function ReportsContent({ transactions, accounts, categories = []
                 </div>
                 <div className="flex items-center gap-1 bg-quantum-bg/50 p-1 rounded-xl border border-quantum-border">
                   <Scissors className="w-4 h-4 text-quantum-fgMuted ml-2" />
-                  <select value={expenseFilter} onChange={e => setExpenseFilter(e.target.value as ExpenseFilter)} className="bg-transparent text-xs font-semibold text-quantum-fg px-2 py-1.5 focus:outline-none cursor-pointer">
+                  <select aria-label="Tipo de despesa" value={expenseFilter} onChange={e => setExpenseFilter(e.target.value as ExpenseFilter)} className="bg-transparent text-xs font-semibold text-quantum-fg px-2 py-1.5 focus:outline-none cursor-pointer">
                     <option value="all">Todas as Despesas</option>
                     <option value="variables">Apenas Variáveis (Cortáveis)</option>
                   </select>
@@ -184,7 +217,7 @@ export default function ReportsContent({ transactions, accounts, categories = []
 
             {paretoData.length > 0 ? (
               <>
-                <div className="flex justify-end mb-4">
+                {complete && <div className="flex justify-end mb-4">
                   <ContextualAIButton label="Ver Dicas da IA" title="Recomendações Quânticas da IA" variant="solid">
                     <ul className="space-y-3 text-sm text-quantum-fg">
                       {aiInsights.map((insight, i) => (
@@ -195,7 +228,7 @@ export default function ReportsContent({ transactions, accounts, categories = []
                       ))}
                     </ul>
                   </ContextualAIButton>
-                </div>
+                </div>}
 
                 <div className="h-[400px] w-full mb-8">
                   <ResponsiveContainer width="100%" height="100%">
@@ -246,8 +279,8 @@ export default function ReportsContent({ transactions, accounts, categories = []
               <div className="border-2 border-dashed border-quantum-border rounded-2xl">
                 <EmptyState
                   icon={AlertCircle}
-                  title="Sem dados para este filtro"
-                  description="Tente alargar o período ou mudar o tipo de despesa."
+                  title={complete ? "Sem dados para este filtro" : "Nenhuma despesa neste filtro entre os lançamentos carregados"}
+                  description={complete ? "Tente ampliar o período ou mudar o tipo de despesa." : "Carregue mais lançamentos para continuar a busca."}
                 />
               </div>
             )}
@@ -255,11 +288,11 @@ export default function ReportsContent({ transactions, accounts, categories = []
         </div>
       )}
 
-      {activeTab === 'tendencias' && (
+      {canShow && activeTab === 'tendencias' && (
         <div role="tabpanel" id="tabpanel-tendencias" aria-labelledby="tab-tendencias" className="space-y-6 animate-in slide-in-from-bottom-4">
           <div className="bg-quantum-card p-5 rounded-2xl border border-quantum-border">
             <h3 className="text-sm font-semibold text-quantum-fgMuted mb-4">
-              Evolução Patrimonial (6 meses)
+              Evolução estimada dos saldos (6 meses)
             </h3>
             {patrimonyData.length > 0 ? (
               <ResponsiveContainer width="100%" height={300}>
@@ -272,7 +305,7 @@ export default function ReportsContent({ transactions, accounts, categories = []
               </ResponsiveContainer>
             ) : (
               <div className="h-[300px] flex items-center justify-center">
-                <EmptyState icon={TrendingUp} title="Sem histórico patrimonial suficiente." />
+                <EmptyState icon={TrendingUp} title={complete ? "Sem histórico de saldos suficiente." : "Evolução indisponível enquanto o histórico estiver parcial."} />
               </div>
             )}
           </div>
@@ -293,7 +326,7 @@ export default function ReportsContent({ transactions, accounts, categories = []
               </ResponsiveContainer>
             ) : (
               <div className="h-[300px] flex items-center justify-center">
-                <EmptyState icon={BarChart3} title="Sem despesas para gerar o Pareto." />
+                <EmptyState icon={BarChart3} title={complete ? "Sem despesas para gerar o Pareto." : "Sem despesas entre os lançamentos carregados."} />
               </div>
             )}
           </div>
