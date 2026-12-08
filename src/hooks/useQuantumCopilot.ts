@@ -21,9 +21,10 @@ interface Params {
   uid:            string;
   transactions:   Transaction[];
   recurringTasks: RecurringTask[];
-  balance:        number;
+  balance:        number | null;
   timeRange:      TimeRange;
-  loading:        boolean;
+  historyReady:   boolean;
+  recurringReady: boolean;
   /** Financial health score 0–100 from useFinancialMetrics (optional). */
   healthScore?:   number;
 }
@@ -63,7 +64,7 @@ function isoWeek(date: Date): string {
 export function computeCopilotInsights(
   transactions: Transaction[],
   recurringTasks: RecurringTask[],
-  balance: number,
+  balance: number | null,
   healthScore?: number,
 ): CopilotInsight[] {
   const insights: CopilotInsight[] = [];
@@ -82,8 +83,8 @@ export function computeCopilotInsights(
   const totalExpenseCents = thisMonthTxs.filter(isExpense).reduce((s, tx) => s + txCents(tx), 0);
   if (totalExpenseCents > 0 && dayOfMonth > 3) {
     const dailyBurnCents = totalExpenseCents / dayOfMonth;
-    const reservaCents   = toCentavos(balance);
-    const daysLeft       = reservaCents > 0 ? Math.floor(reservaCents / dailyBurnCents) : 0;
+    const cashCents      = balance === null ? 0 : toCentavos(balance);
+    const daysLeft       = cashCents > 0 ? Math.floor(cashCents / dailyBurnCents) : 0;
     const projectedEnd   = totalExpenseCents / dayOfMonth * daysInMonth;
 
     if (daysLeft > 0 && daysLeft <= 60) {
@@ -91,8 +92,8 @@ export function computeCopilotInsights(
         id:       'burn-rate',
         severity: daysLeft <= 15 ? 'critical' : daysLeft <= 30 ? 'warning' : 'info',
         emoji:    '🔥',
-        title:    'Burn Rate da Reserva',
-        body:     `Ao ritmo atual de ${formatBRL(Math.round(dailyBurnCents) as Centavos)}/dia, sua reserva esgota em ${daysLeft} dias.`,
+        title:    'Ritmo de uso do caixa',
+        body:     `Ao ritmo observado de ${formatBRL(Math.round(dailyBurnCents) as Centavos)}/dia, o saldo atual cobriria cerca de ${daysLeft} dias sem novas entradas.`,
         metric:   `${daysLeft}d restantes`,
       });
     } else if (projectedEnd > 0) {
@@ -274,13 +275,19 @@ export function useQuantumCopilot({
   recurringTasks,
   balance,
   timeRange,
-  loading,
+  historyReady,
+  recurringReady,
   healthScore,
 }: Params): { insights: CopilotInsight[]; hasInsights: boolean } {
   const insights = useMemo(() => {
-    if (!uid || loading || transactions.length === 0) return [];
-    return computeCopilotInsights(transactions, recurringTasks, balance, healthScore);
-  }, [uid, loading, transactions, recurringTasks, balance, timeRange, healthScore]); // timeRange triggers refresh
+    if (!uid) return [];
+    return computeCopilotInsights(
+      historyReady ? transactions : [],
+      recurringReady ? recurringTasks : [],
+      historyReady ? balance : null,
+      historyReady ? healthScore : undefined,
+    );
+  }, [uid, historyReady, recurringReady, transactions, recurringTasks, balance, timeRange, healthScore]); // timeRange triggers refresh
 
   return { insights, hasInsights: insights.length > 0 };
 }

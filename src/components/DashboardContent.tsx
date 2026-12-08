@@ -94,7 +94,7 @@ interface Props {
   saldoIsCash?: boolean;
   cashForecastBalanceReady?: boolean;
   spendingCommitmentsStatus?: 'loading' | 'unavailable' | 'ready';
-  weeklyRecurringStatus?: 'loading' | 'unavailable' | 'ready';
+  recurringStatus?: 'loading' | 'unavailable' | 'ready';
   healthDebtStatus?: 'loading' | 'unavailable' | 'ready';
   monthlyTotalsStatus?: 'partial' | 'unavailable' | undefined;
   briefingAllowed?: boolean;
@@ -139,7 +139,7 @@ export default function DashboardContent({
   saldoIsCash = false,
   cashForecastBalanceReady = true,
   spendingCommitmentsStatus = 'ready',
-  weeklyRecurringStatus = 'ready',
+  recurringStatus = 'ready',
   healthDebtStatus = 'ready',
   monthlyTotalsStatus,
   briefingAllowed = false,
@@ -333,13 +333,25 @@ export default function DashboardContent({
   const currentScoreMetrics = heroDiagnosisReady && currentYYYYMM === todayYYYYMM ? metrics : null;
   const { history: scoreHistory } = useScoreHistory(user?.uid ?? '', currentScoreMetrics);
 
+  const copilotCoverageNotice = [
+    historyCoverage === 'loading' ? 'Carregando histórico.'
+      : historyCoverage === 'partial' ? 'Histórico incompleto: avaliações de gastos pausadas.'
+      : historyCoverage === 'filtered' ? 'Histórico filtrado: avaliações de gastos pausadas.'
+      : historyCoverage === 'unavailable' ? 'Histórico indisponível: avaliações de gastos pausadas.'
+      : '',
+    historyReady && !heroBalanceReady ? 'Saldo atual não confirmado: ritmo de uso do caixa indisponível.' : '',
+    recurringStatus === 'loading' ? 'Carregando recorrências.'
+      : recurringStatus === 'unavailable' ? 'Recorrências indisponíveis: assinaturas não avaliadas.'
+      : '',
+  ].filter(Boolean).join(' ');
   const { insights: copilotInsights } = useQuantumCopilot({
-    uid:            user?.uid ?? '',
-    transactions:   allTransactions,
+    uid: user?.uid ?? '',
+    transactions: allTransactions,
     recurringTasks,
-    balance:        saldo,
+    balance: heroBalanceReady ? saldo : null,
     timeRange,
-    loading,
+    historyReady,
+    recurringReady: recurringStatus === 'ready',
   });
 
   const challengeCoverageNotice = historyCoverage === 'loading' ? 'Carregando histórico para o Desafio de Economia…'
@@ -351,8 +363,8 @@ export default function DashboardContent({
     : historyCoverage === 'partial' ? 'Ainda faltam lançamentos. Histórico semanal e estimativa pausados.'
     : historyCoverage === 'unavailable' ? 'Não foi possível carregar o histórico semanal.'
     : undefined;
-  const weeklyRecurringNotice = weeklyRecurringStatus === 'loading' ? 'Carregando recorrências para a estimativa…'
-    : weeklyRecurringStatus === 'unavailable' ? 'Estimativa pausada. Não foi possível carregar as recorrências.'
+  const weeklyRecurringNotice = recurringStatus === 'loading' ? 'Carregando recorrências para a estimativa…'
+    : recurringStatus === 'unavailable' ? 'Estimativa pausada. Não foi possível carregar as recorrências.'
     : undefined;
   const { weeks: cashflowWeeks, futureEvents } = useWeeklyCashflow(allTransactions, recurringTasks);
 
@@ -601,9 +613,9 @@ export default function DashboardContent({
         )}
       </motion.div>
 
-      {copilotInsights.length > 0 && (
+      {(copilotInsights.length > 0 || copilotCoverageNotice) && (
         <motion.div variants={itemVariants}>
-          <QuantumCopilotCards insights={copilotInsights} loading={loading} />
+          <QuantumCopilotCards insights={copilotInsights} coverageNotice={copilotCoverageNotice} />
         </motion.div>
       )}
 

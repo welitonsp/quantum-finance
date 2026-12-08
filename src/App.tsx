@@ -421,7 +421,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                       || (activeModule === 'geral' && cashPositionReady === true)}
                     spendingCommitmentsStatus={creditCardsLoading || recurringLoading ? 'loading'
                       : !creditCardsReady || recurringError ? 'unavailable' : 'ready'}
-                    weeklyRecurringStatus={recurringLoading ? 'loading' : recurringError ? 'unavailable' : 'ready'}
+                    recurringStatus={recurringLoading ? 'loading' : recurringError ? 'unavailable' : 'ready'}
                     healthDebtStatus={debtsLoading ? 'loading' : debtsError ? 'unavailable' : 'ready'}
                     briefingAllowed={!isPrivacyMode && !aiConsentLoading && aiConsentGranted}
                     historyCoverage={historyCoverage}

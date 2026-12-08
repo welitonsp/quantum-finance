@@ -4,7 +4,7 @@ import type { CopilotInsight, InsightSeverity } from '../hooks/useQuantumCopilot
 
 interface Props {
   insights: CopilotInsight[];
-  loading:  boolean;
+  coverageNotice?: string;
 }
 
 const SEVERITY_STYLES: Record<InsightSeverity, { border: string; bg: string; badge: string; icon: string }> = {
@@ -82,28 +82,15 @@ function InsightCard({ insight, index }: { insight: CopilotInsight; index: numbe
   );
 }
 
-function SkeletonCard({ i }: { i: number }) {
-  return (
-    <div key={i} className="rounded-2xl border border-quantum-border bg-quantum-bgSecondary/30 p-4 space-y-3 animate-pulse">
-      <div className="flex items-center gap-2">
-        <div className="w-6 h-6 rounded bg-quantum-border/60" />
-        <div className="h-3.5 bg-quantum-border/60 rounded-full w-2/3" />
-      </div>
-      <div className="h-3 bg-quantum-border/40 rounded-full w-full" />
-      <div className="h-3 bg-quantum-border/40 rounded-full w-4/5" />
-    </div>
-  );
-}
-
-export default function QuantumCopilotCards({ insights, loading }: Props) {
-  if (!loading && insights.length === 0) return null;
+export default function QuantumCopilotCards({ insights, coverageNotice = '' }: Props) {
+  if (insights.length === 0 && !coverageNotice) return null;
 
   const hasNegative = insights.some(i => i.severity === 'critical' || i.severity === 'warning');
   const TrendIcon   = hasNegative ? TrendingDown : TrendingUp;
   const headerTone  = hasNegative ? 'text-amber-400' : 'text-quantum-accent';
 
   return (
-    <section className="bg-quantum-card/40 border border-quantum-border backdrop-blur-sm rounded-3xl overflow-hidden">
+    <section aria-label="Quantum Copilot" className="bg-quantum-card/40 border border-quantum-border backdrop-blur-sm rounded-3xl overflow-hidden">
       <div className="flex items-center gap-3 px-5 py-4 border-b border-quantum-border">
         <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${hasNegative ? 'bg-amber-500/10 border border-amber-500/25' : 'bg-quantum-accent/10 border border-quantum-accent/20'}`}>
           <Zap className={`w-4 h-4 ${headerTone}`} />
@@ -111,18 +98,15 @@ export default function QuantumCopilotCards({ insights, loading }: Props) {
         <div className="flex-1 min-w-0">
           <h2 className="text-sm font-semibold text-quantum-fg">Quantum Copilot</h2>
           <p className="text-[11px] text-quantum-fgMuted">
-            {loading ? 'Analisando padrões…' : `${insights.length} insight${insights.length !== 1 ? 's' : ''} proativo${insights.length !== 1 ? 's' : ''}`}
+            {insights.length > 0 ? `${insights.length} insight${insights.length !== 1 ? 's' : ''} proativo${insights.length !== 1 ? 's' : ''}` : 'Aguardando dados'}
           </p>
         </div>
         <TrendIcon className={`w-4 h-4 ${headerTone} shrink-0`} />
       </div>
 
       <div className="p-5">
-        {loading ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
-            {[0, 1, 2].map(i => <SkeletonCard key={i} i={i} />)}
-          </div>
-        ) : (
+        {coverageNotice && <p role="status" className="text-xs text-quantum-fgMuted mb-3">{coverageNotice}</p>}
+        {insights.length > 0 && (
           <AnimatePresence initial={false}>
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
               {insights.map((insight, i) => (
