@@ -15,6 +15,7 @@ import { FinanceWorkspaceHeader } from './components/FinanceWorkspaceHeader';
 import ReconcileAccountDialog from './ReconcileAccountDialog';
 import { computeAccountsNetWorth } from './accountsNetWorth';
 import ManualCashReview from './ManualCashReview';
+import StatementBalanceCompare from './StatementBalanceCompare';
 
 // Fechamento do mês só existe no Supabase (RPC reconcile_account), para contas de ativo.
 const CAN_RECONCILE = DATA_BACKEND === 'supabase';
@@ -56,7 +57,7 @@ interface Props {
 }
 
 export default function AccountsManager({ uid, cardInvoiceCents = 0, debtsRemainingCents = 0 }: Props) {
-  const { accounts, loadingAccounts, addAccount, updateAccount, removeAccount, manualCashReviewRevision } = useAccounts(uid);
+  const { accounts, loadingAccounts, addAccount, updateAccount, removeAccount, manualCashReviewRevision, accountBalanceSnapshot } = useAccounts(uid);
   const fieldId = useId();
   const [isModalOpen,     setIsModalOpen]     = useState(false);
   const [accountToDelete, setAccountToDelete] = useState<Account | null>(null);
@@ -72,6 +73,13 @@ export default function AccountsManager({ uid, cardInvoiceCents = 0, debtsRemain
   const [openingDate, setOpeningDate] = useState(todayISO);
 
   const modalFirstInputRef = useRef<HTMLInputElement>(null);
+  const currentDate = todayISO();
+  const snapshotDate = accountBalanceSnapshot?.date;
+  const calculatedBalance = (acc: Account) => (
+    accountBalanceSnapshot && snapshotDate === currentDate && acc.openingDate && acc.openingDate <= snapshotDate
+      ? accountBalanceSnapshot.byAccount.get(acc.id) : undefined
+  );
+  const balancesIncomplete = accountBalanceSnapshot !== undefined && accounts.some(acc => calculatedBalance(acc) === undefined);
 
   useEffect(() => {
     if (isModalOpen) modalFirstInputRef.current?.focus();
@@ -255,6 +263,11 @@ export default function AccountsManager({ uid, cardInvoiceCents = 0, debtsRemain
           )}
         </div>
       </section>
+      {balancesIncomplete && (
+        <p role="status" className="text-xs text-quantum-fgMuted">
+          Resumo estimado: nem todos os saldos calculados estão disponíveis.
+        </p>
+      )}
 
       {loadingAccounts ? (
         <div className="text-center py-10 text-quantum-fgMuted animate-pulse font-semibold">Carregando contas...</div>
@@ -266,7 +279,10 @@ export default function AccountsManager({ uid, cardInvoiceCents = 0, debtsRemain
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {accounts.map(acc => (
+          {accounts.map(acc => {
+            const calculated = calculatedBalance(acc);
+            const canCompare = acc.type === 'corrente' || acc.type === 'poupanca';
+            return (
             <div key={acc.id} className="bg-white dark:bg-quantum-card/60 p-5 rounded-2xl border border-slate-200 dark:border-quantum-border shadow-sm hover:border-quantum-accent/40 transition-colors group relative overflow-hidden">
               <div className={`hidden absolute -right-6 -bottom-6 w-24 h-24 rounded-full blur-2xl opacity-10 pointer-events-none ${
                 ['cartao','divida'].includes(acc.type) ? 'bg-red-500' : 'bg-emerald-500'
@@ -284,10 +300,19 @@ export default function AccountsManager({ uid, cardInvoiceCents = 0, debtsRemain
               </div>
               <div className="relative z-10 mt-2">
                   <>
-                    <p className="text-xs text-quantum-fgMuted mb-1">{acc.openingDate ? 'Saldo hoje' : 'Saldo Atual'}</p>
-                    <p className={`break-words text-xl font-semibold tabular-nums tracking-tight ${acc.balance < 0 ? 'text-red-500 dark:text-red-400' : 'text-quantum-fg'}`}>
-                      {formatCurrency(fromCentavos(acc.balance))}
+                    <p className="text-xs text-quantum-fgMuted mb-1">
+                      {accountBalanceSnapshot === undefined ? (acc.openingDate ? 'Saldo hoje' : 'Saldo Atual') : 'Saldo calculado'}
                     </p>
+                    {accountBalanceSnapshot !== undefined && calculated === undefined ? (
+                      <p className="text-sm font-semibold text-quantum-fgMuted">Indisponível</p>
+                    ) : (
+                      <>
+                        <p className={`break-words text-xl font-semibold tabular-nums tracking-tight ${(calculated ?? acc.balance) < 0 ? 'text-red-500 dark:text-red-400' : 'text-quantum-fg'}`}>
+                          {formatCurrency(fromCentavos(calculated ?? acc.balance))}
+                        </p>
+                        {snapshotDate && <p className="text-[11px] text-quantum-fgMuted">Referência: {formatIsoDateBR(snapshotDate)}</p>}
+                      </>
+                    )}
                     {acc.openingDate && acc.openingBalance !== undefined && (
                       <p className="text-[11px] text-quantum-fgMuted mt-1">
                         Abertura: {formatCurrency(fromCentavos(acc.openingBalance))} em {formatIsoDateBR(acc.openingDate)}
@@ -323,8 +348,13 @@ export default function AccountsManager({ uid, cardInvoiceCents = 0, debtsRemain
                   </button>
                 )}
               </div>
+              {canCompare && snapshotDate && calculated !== undefined && accountBalanceSnapshot && (
+                <StatementBalanceCompare key={`${uid}:${acc.id}:${accountBalanceSnapshot.revision}`}
+                  accountName={acc.name} date={snapshotDate} calculatedCents={calculated} />
+              )}
             </div>
-          ))}
+            );
+          })}
         </div>
       )}
 

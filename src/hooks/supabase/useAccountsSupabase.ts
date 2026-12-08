@@ -12,7 +12,7 @@ import { logSanitizedFirebaseError } from '../../shared/lib/firebaseErrorHandlin
 import { toCentavos } from '../../shared/schemas/financialSchemas';
 import type { Account } from '../../shared/types/transaction';
 import type { Centavos } from '../../shared/types/money';
-import type { AddAccountInput, UpdateAccountInput, UseAccountsReturn } from '../useAccounts';
+import type { AccountBalanceSnapshot, AddAccountInput, UpdateAccountInput, UseAccountsReturn } from '../useAccounts';
 import { reloadWhenVisible } from './useSupabaseTable';
 
 const ACCOUNT_TYPES: ReadonlySet<Account['type']> = new Set([
@@ -33,13 +33,17 @@ export interface AccountRow {
 }
 
 /** bigint do Postgres chega como number ou string de dígitos — nunca float. */
-export function centsFromBigint(value: unknown): Centavos {
+function validCents(value: unknown): Centavos | undefined {
   if (typeof value === 'number' && Number.isSafeInteger(value)) return value as Centavos;
   if (typeof value === 'string' && /^-?\d+$/.test(value)) {
     const n = Number.parseInt(value, 10);
     if (Number.isSafeInteger(n)) return n as Centavos;
   }
-  return 0 as Centavos;
+  return undefined;
+}
+
+export function centsFromBigint(value: unknown): Centavos {
+  return validCents(value) ?? (0 as Centavos);
 }
 
 function millisOrNull(iso: string | null): number | null {
@@ -88,6 +92,25 @@ export function parseCashPosition(data: unknown): CashPosition {
   return { byAccount, unassignedCents };
 }
 
+/** Não use fallback, zero inferido ou uma linha ambígua na comparação com extrato. */
+function safeBalancesForComparison(data: unknown): Map<string, Centavos> {
+  const balances = new Map<string, Centavos>();
+  const seen = new Set<string>();
+  for (const raw of Array.isArray(data) ? data : []) {
+    const row = raw as { account_id?: unknown; balance_cents?: unknown } | null;
+    if (typeof row?.account_id !== 'string' || !row.account_id) continue;
+    const id = row.account_id;
+    if (seen.has(id)) {
+      balances.delete(id);
+      continue;
+    }
+    seen.add(id);
+    const cents = validCents(row.balance_cents);
+    if (cents !== undefined) balances.set(id, cents);
+  }
+  return balances;
+}
+
 /** Data de hoje (YYYY-MM-DD) no fuso do aparelho. */
 function todayISO(): string {
   return new Date().toLocaleDateString('sv-SE');
@@ -101,15 +124,18 @@ export function useAccountsSupabase(uid: string): UseAccountsReturn {
   // Só a resposta da consulta mais recente vale: evita que uma resposta atrasada
   // (ex.: de outro usuário, após troca de sessão) sobrescreva a lista atual.
   const latestRequest = useRef(0);
+  const [balanceSnapshot, setBalanceSnapshot] = useState<(AccountBalanceSnapshot & { uid: string }) | null>(null);
   const [review, setReview] = useState<{ uid: string; revision: string } | null>(null);
 
   const refresh = useCallback(async (): Promise<void> => {
     if (TEST_MANUAL_CASH) setReview(null);
+    setBalanceSnapshot(null);
     const request = ++latestRequest.current;
+    const date = todayISO();
     const supabase = getSupabase();
     const [{ data, error, count }, position] = await Promise.all([
       supabase.from('accounts').select(ACCOUNT_COLUMNS, TEST_MANUAL_CASH ? { count: 'exact' } : undefined).order('name', { ascending: true }),
-      supabase.rpc('cash_position', { p_today: todayISO() }),
+      supabase.rpc('cash_position', { p_today: date }),
     ]);
     if (request !== latestRequest.current) return;
     if (error) {
@@ -124,6 +150,9 @@ export function useAccountsSupabase(uid: string): UseAccountsReturn {
       const today = cash?.byAccount.get(acc.id);
       return today === undefined ? acc : { ...acc, balance: today };
     }));
+    if (cash && date === todayISO()) {
+      setBalanceSnapshot({ uid, date, revision: request, byAccount: safeBalancesForComparison(position.data) });
+    }
     setUnassignedCashCents(cash ? cash.unassignedCents : (0 as Centavos));
     if (TEST_MANUAL_CASH && Array.isArray(data) && data.length === count
       && data.every((r: AccountRow) => r && typeof r.id === 'string' && r.id.trim()
@@ -135,6 +164,7 @@ export function useAccountsSupabase(uid: string): UseAccountsReturn {
 
   useEffect(() => {
     if (!uid) {
+      setBalanceSnapshot(null);
       latestRequest.current += 1;
       if (TEST_MANUAL_CASH) setReview(null);
       setAccounts([]);
@@ -222,6 +252,7 @@ export function useAccountsSupabase(uid: string): UseAccountsReturn {
 
   return {
     accounts, loadingAccounts, addAccount, updateAccount, removeAccount, unassignedCashCents,
+    accountBalanceSnapshot: balanceSnapshot?.uid === uid ? balanceSnapshot : null,
     manualCashReviewRevision: review?.uid === uid ? review.revision : undefined,
   };
 }
