@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { clearEmulatorData, getAnonUsers } from '../helpers/emulator';
 import { dismissOnboardingIfPresent } from '../helpers/onboarding';
 
-test('Análises dos últimos 3 meses inclui despesas de outro mês', async ({ page, request }) => {
+test('Análises inclui outros meses e não renderiza gráficos no modo privacidade', async ({ page, request }) => {
   await clearEmulatorData();
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
@@ -36,4 +36,21 @@ test('Análises dos últimos 3 meses inclui despesas de outro mês', async ({ pa
   await expect(reports.getByText('Sem dados para este filtro')).toBeVisible();
   await reports.getByLabel('Período das despesas').selectOption('90d');
   await expect(reports.getByText('#1 Mercado fictício anterior', { exact: true })).toBeVisible();
+
+  const main = page.getByRole('main');
+  await page.getByRole('button', { name: 'Ativar modo privacidade', exact: true }).click();
+  await expect(main.getByText(/Dados ocultos pelo modo privacidade/)).toBeVisible();
+  await expect(main.getByRole('heading', { name: 'Análises', exact: true })).toBeVisible();
+  await expect(main.getByRole('tabpanel', { includeHidden: true })).toHaveCount(0);
+  await expect(main.getByText(/Mercado fictício anterior|75,00/)).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Desativar modo privacidade', exact: true }).click();
+  await reports.getByLabel('Período das despesas').selectOption('90d');
+  await expect(reports.getByText('#1 Mercado fictício anterior', { exact: true })).toBeVisible();
+
+  await page.getByRole('tab', { name: 'Tendências' }).click();
+  await expect(main.getByRole('heading', { name: 'Evolução estimada dos saldos (6 meses)' })).toBeVisible();
+  await page.getByRole('button', { name: 'Ativar modo privacidade', exact: true }).click();
+  await expect(main.getByRole('tabpanel', { includeHidden: true })).toHaveCount(0);
+  await expect(main.getByText(/Evolução estimada dos saldos/)).toHaveCount(0);
 });
