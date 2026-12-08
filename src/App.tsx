@@ -706,6 +706,12 @@ function SupabaseApp() {
 }
 
 export default function App() {
+  useEffect(() => {
+    // Remove apenas o log antigo de avaliações, que guardava descrições de
+    // importações sem ser lido pelo app. Não é o histórico de transações.
+    try { localStorage.removeItem('quantum_ai_feedback_log'); } catch { /* armazenamento indisponível */ }
+  }, []);
+
   return AUTH_PROVIDER === 'supabase' ? <SupabaseApp /> : <FirebaseApp />;
 }
 

@@ -1,6 +1,5 @@
 import { useCallback } from 'react';
 import toast from 'react-hot-toast';
-import { showAIFeedbackBatch } from '../shared/lib/aiFeedbackToast';
 import { toCentavos } from '../shared/types/money';
 import type { Transaction, ImportResult } from '../shared/types/transaction';
 import { FirestoreService } from '../shared/services/FirestoreService';
@@ -67,13 +66,6 @@ export function useImportActions(
         // Nada gravado: aviso neutro e mais demorado, para não parecer que falhou calado.
         toast(message, { id: toastId, icon: '🛡️', duration: 8000 });
       }
-
-      // AI feedback toast (até 3 amostras com categoria conhecida)
-      const sample = parsedData
-        .filter(tx => tx.category && tx.category !== 'Importado' && tx.category !== 'Diversos')
-        .slice(0, 3)
-        .map(tx => ({ description: tx.description ?? '', category: tx.category ?? '' }));
-      if (sample.length > 0) showAIFeedbackBatch(sample, 900, 3);
 
       return result;
     } catch (error) {
