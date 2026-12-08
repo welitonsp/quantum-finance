@@ -9,6 +9,7 @@ export type CrossPageStatus = 'idle' | 'loading' | 'success' | 'skipped' | 'fail
 
 export interface ParsedTransaction extends Omit<Transaction, 'id'> {
   id:              string;
+  _importOccurrence?: number;
   _selected?:      boolean;
   _aiCategorized?: boolean;
   _reconciled?:    boolean;

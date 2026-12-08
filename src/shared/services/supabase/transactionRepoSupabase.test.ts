@@ -269,6 +269,20 @@ describe('transactionRepoSupabase', () => {
     expect(res).toEqual({ added: 1, duplicates: 0, invalid: 0 });
   });
 
+  it('grava duas ocorrências confirmadas sem persistir o índice e impede a reimportação', async () => {
+    results = [{ data: [], error: null }, { data: [{ id: 'n1' }, { id: 'n2' }], error: null }];
+    const tx = { description: 'Padaria', value_cents: 1250 as never, type: 'saida' as const, category: 'Alimentação', date: '2026-11-03', source: 'csv' as const };
+    const extra = { ...tx, _importOccurrence: 2 };
+    await expect(repo.saveAllTransactions('u1', [tx, extra]))
+      .resolves.toEqual({ added: 2, duplicates: 0, invalid: 0 });
+    const inserted = calls.find(c => c.op === 'insert')!.args[0] as Array<Record<string, unknown>>;
+    expect(inserted[0]?.['import_hash']).not.toBe(inserted[1]?.['import_hash']);
+    expect(inserted[1]).not.toHaveProperty('_importOccurrence');
+    results = [{ data: inserted.map(r => ({ import_hash: r['import_hash'] })), error: null }];
+    await expect(repo.saveAllTransactions('u1', [tx, extra]))
+      .resolves.toEqual({ added: 0, duplicates: 2, invalid: 0 });
+  });
+
   it('sem importHash calcula o mesmo hash estável do importador Firebase (reimportar não duplica)', async () => {
     results = [
       { data: [], error: null },              // nenhum hash gravado ainda

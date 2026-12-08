@@ -34,6 +34,7 @@ import {
   EMPTY_IMPORT_STATS, CROSS_PAGE_CANDIDATE_TIMEOUT_MS,
   buildImportStats, buildImportDedupeFingerprint, scopeImportHistory,
 } from './import/importConstants';
+import { prepareStatementRows } from './import/prepareStatementRows';
 import { processResolvedImportBatch } from './import/processResolvedImportBatch';
 import { calculatePreviewTotals } from './import/importHelpers';
 import { StepBar }      from './import/StepBar';
@@ -75,6 +76,7 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
   const [preview,             setPreview]             = useState<ParsedTransaction[]>([]);
   const [stats,               setStats]               = useState<ImportStats>(EMPTY_IMPORT_STATS);
   const [colMapState,         setColMapState]         = useState<ColMapState | null>(null);
+  const [repeatedForPreview, setRepeatedForPreview] = useState<ParsedTransaction[]>([]);
   const [reconciliationQueue, setReconciliationQueue] = useState<ParsedTransaction[]>([]);
   const [crossPageStatus,              setCrossPageStatus]              = useState<CrossPageStatus>('idle');
   const [crossPageMatchCount,          setCrossPageMatchCount]          = useState(0);
@@ -128,23 +130,6 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
     return byDate;
   }, [preview, cards, existingTransactions, invoiceSuggestions]);
 
-  const deduplicate = useCallback((parsed: ParsedTransaction[], accountId: string, storedInPeriod: Transaction[]) => {
-    const existingHashes = new Set<string>();
-    scopeImportHistory([...existingTransactions, ...storedInPeriod], accountId, true).forEach(t => {
-      existingHashes.add(buildImportDedupeFingerprint(t));
-    });
-
-    let duplicates = 0;
-    const fresh = parsed.filter(tx => {
-      const hash = buildImportDedupeFingerprint(tx);
-      if (existingHashes.has(hash)) { duplicates++; return false; }
-      existingHashes.add(hash);
-      return true;
-    });
-
-    return { fresh, duplicates };
-  }, [existingTransactions]);
-
   const localCategorize = (txs: ParsedTransaction[]): ParsedTransaction[] => {
     const forAI: ParsedTransaction[] = [];
     txs.forEach(tx => {
@@ -181,6 +166,7 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
     setStatus('idle');
     setPreview([]);
     setReconciliationQueue([]);
+    setRepeatedForPreview([]);
     setColMapState(null);
     setStats(EMPTY_IMPORT_STATS);
     setErrorMessage('');
@@ -308,7 +294,9 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
       const storedInPeriod = DATA_BACKEND === 'supabase' && uid && dates.length && accountId !== NEW_IMPORT_ACCOUNT
         ? await listTransactionsInPeriodForDedupe(dates[0]!, dates[dates.length - 1]!, accountId || null)
         : [];
-      const { fresh, duplicates } = deduplicate(parsed, accountId, storedInPeriod);
+      const { fresh, duplicates, repeatedIds } = await prepareStatementRows(
+        parsed, [...existingTransactions, ...storedInPeriod], accountId, uid,
+      );
       const parsedStats = buildImportStats(parsed, file, duplicates, fresh.length);
       if (fresh.length === 0 && balance !== null) {
         // Reimportar o mesmo extrato: nada novo, mas ainda dá para ligar os
@@ -373,16 +361,20 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
         });
       }
 
-      setReconciliationQueue(fresh);
+      const repeated = fresh.filter(tx => repeatedIds.has(tx.id));
+      const queue = fresh.filter(tx => !repeatedIds.has(tx.id));
+      setRepeatedForPreview(repeated);
+      setReconciliationQueue(queue);
       setStats(parsedStats);
-      setStatus('reconciliation');
+      if (queue.length) setStatus('reconciliation');
+      else { setPreview(repeated); setStatus('preview'); }
 
     } catch (rawErr) {
       logSanitizedFirebaseError('import_parse', rawErr);
       setErrorMessage(getUserFriendlyErrorMessage(rawErr, 'import_parse'));
       setStatus('error');
     }
-  }, [parsedStatement, loadingAccounts, targetAccount, accounts, uid, deduplicate]);
+  }, [parsedStatement, loadingAccounts, targetAccount, accounts, uid, existingTransactions]);
 
   /** Conta escolhida no seletor; cria a conta corrente nova quando pedido. */
   const resolveTargetAccount = useCallback(async (): Promise<string | null> => {
@@ -447,7 +439,9 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
       const txs = accountId ? linked.map(tx => ({ ...tx, accountId })) : linked;
       const { added, reconciledCount, invalidCount, duplicates, validCount } =
         await processResolvedImportBatch(uid, txs, onImportTransactions, existingTransactions);
-      await applyBalance(accountId);
+      if (!preview.some(tx => tx._importOccurrence)) {
+        await applyBalance(accountId);
+      }
 
       if (invalidCount > 0) {
         toast.error(`${invalidCount} transação(ões) inválida(s) ignorada(s).`);
@@ -468,7 +462,7 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
       setErrorMessage(getUserFriendlyErrorMessage(rawErr, 'import_reconcile'));
       setStatus('error');
     }
-  }, [uid, onImportTransactions, existingTransactions, resolveTargetAccount, applyBalance, invoiceTargetsByDate, invoiceLinks, accountHistory]);
+  }, [uid, onImportTransactions, existingTransactions, resolveTargetAccount, applyBalance, invoiceTargetsByDate, invoiceLinks, accountHistory, preview]);
 
   const handleApplyMapping = useCallback((mapping: { dateIdx: number; descIdx: number; valueIdx: number }) => {
     if (colMapState?.file) void processFile(colMapState.file, mapping);
@@ -493,7 +487,7 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
               queue={reconciliationQueue}
               existingTransactions={accountHistory}
               onComplete={(resolvedTxs: Transaction[]) => {
-                setPreview(resolvedTxs as ParsedTransaction[]);
+                setPreview([...resolvedTxs as ParsedTransaction[], ...repeatedForPreview]);
                 setStatus('preview');
               }}
               onCancel={() => {
@@ -624,8 +618,13 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
                           </p>
                           {canApplyBalance && statementBalance && targetAccount && (
                             <p className="text-xs text-quantum-fgMuted">
-                              Ao confirmar, o saldo será ajustado para <strong>{formatBRL(statementBalance.cents)}</strong> em{' '}
-                              {statementBalance.date.split('-').reverse().join('/')}, conforme o extrato.
+
+                              {preview.some(tx => tx._importOccurrence) ? (
+                                'O saldo não será ajustado nesta importação porque há linhas iguais para revisar.'
+                              ) : (
+                                <>Ao confirmar, o saldo será ajustado para <strong>{formatBRL(statementBalance.cents)}</strong> em{' '}
+                                {statementBalance.date.split('-').reverse().join('/')}, conforme o extrato.</>
+                              )}
                             </p>
                           )}
                         </div>

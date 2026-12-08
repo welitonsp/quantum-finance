@@ -103,3 +103,41 @@ test('no celular, recusa OFX misto e não duplica o CSV reimportado', async ({ p
   await expect(summary.getByText(/17,25/).first()).toBeVisible();
   expect(await countAgentTransactions()).toBe(1);
 });
+
+test('confirma duas compras iguais sem FITID e reimporta sem novas gravações', async ({ page }) => {
+  test.setTimeout(60_000);
+  await clearEmulatorData();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await dismissOnboardingIfPresent(page);
+  await page.getByRole('navigation', { name: 'Navegação principal' })
+    .getByRole('button', { name: 'Movimentações', exact: true }).click();
+  const start = page.getByRole('main').getByRole('region', { name: 'Conferência mensal' })
+    .getByRole('button', { name: 'Importar arquivo de extrato', exact: true });
+  const dialog = page.getByRole('dialog', { name: 'Ingestão Quântica' });
+  const now = new Date();
+  const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
+  const line = `${date},Supermercado ficticio repetido,-12.50`;
+  const statement = {
+    name: 'compras-iguais.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(`date,description,amount\n${line}\n${line}\n`),
+  };
+  const openReview = async () => {
+    await start.click();
+    await dialog.locator('input[type="file"]').setInputFiles(statement);
+    await dialog.getByRole('button', { name: 'Conferir extrato' }).click();
+  };
+  await openReview();
+  await expect(dialog.getByRole('note')).toContainText('linhas iguais sem identificador');
+  await expect(dialog.getByRole('button', { name: 'Importar 1 transação' })).toBeEnabled();
+  await dialog.getByRole('button', { name: /Selecionar transação.*linha igual 2/ }).click();
+  await dialog.getByRole('button', { name: 'Importar 2 transações' }).click();
+  await expect(dialog.getByText('Ingestão Concluída', { exact: true })).toBeVisible();
+  await expect.poll(countAgentTransactions).toBe(2);
+  await expect(dialog).toHaveCount(0);
+
+  await openReview();
+  await expect(dialog.getByText('Ingestão Concluída', { exact: true })).toBeVisible();
+  expect(await countAgentTransactions()).toBe(2);
+});

@@ -301,3 +301,35 @@ it('explica como reexportar um OFX misto sem chegar à escolha de conta ou à gr
   expect(reconcileHistoryMock).not.toHaveBeenCalled();
   expect(save).not.toHaveBeenCalled();
 });
+
+it('deixa a segunda compra idêntica para escolha individual e preserva sua ocorrência na gravação', async () => {
+  accountsMock.mockReturnValue([]);
+  cardsMock.mockReturnValue([]);
+  const first = {
+    id: 'linha-1', description: 'Padaria teste', value_cents: 1250, type: 'saida',
+    category: 'Outros', date: '2026-12-04', source: 'csv',
+  };
+  parseMock.mockResolvedValueOnce([first, { ...first, id: 'linha-2' }]);
+  const save = vi.fn().mockResolvedValue({ added: 2, duplicates: 0 });
+  render(<ImportButton uid="uid-test" onImportTransactions={save} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Importar arquivo de extrato' }));
+  fireEvent.drop(screen.getByRole('button', { name: 'Importar arquivo de extrato bancário' }), {
+    dataTransfer: { files: [new File(['fictício'], 'ficticio.csv')] },
+  });
+  fireEvent.click(await screen.findByRole('button', { name: 'Conferir extrato' }));
+  expect(await screen.findByRole('note')).toHaveTextContent(/linhas iguais sem identificador/);
+  const extra = screen.getByRole('button', { name: 'Selecionar transação Padaria teste (linha igual 2)' });
+  expect(extra).toHaveAttribute('aria-pressed', 'false');
+  expect(screen.getByRole('button', { name: 'Importar 1 transação' })).toBeEnabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Desmarcar tudo' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Selecionar sem revisão' }));
+  expect(extra).toHaveAttribute('aria-pressed', 'false');
+  fireEvent.click(extra);
+  fireEvent.click(screen.getByRole('button', { name: 'Importar 2 transações' }));
+  await waitFor(() => expect(save).toHaveBeenCalledOnce());
+  expect(save.mock.calls[0]?.[0]).toEqual([
+    expect.objectContaining({ value_cents: 1250 }),
+    expect.objectContaining({ value_cents: 1250, _importOccurrence: 2 }),
+  ]);
+  expect(save.mock.calls[0]?.[0]?.[0]).not.toHaveProperty('_importOccurrence');
+});

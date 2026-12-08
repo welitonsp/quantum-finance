@@ -19,7 +19,7 @@ export async function processResolvedImportBatch(
   duplicates:      number | undefined;
   validCount:      number;
 }> {
-  const toImport: Partial<Transaction>[] = [];
+  const toImport: Array<Partial<Transaction> & Pick<ParsedTransaction, '_importOccurrence'>> = [];
   const toUpdate: Array<{ id: string; data: Partial<Transaction>; before: Transaction | undefined }> = [];
   const existingTransactionById = new Map(existingTransactions.map(tx => [tx.id, tx]));
   let invalidCount = 0;
@@ -31,6 +31,7 @@ export async function processResolvedImportBatch(
       _selected,
       _aiCategorized,
       _reconciled,
+      _importOccurrence,
       _mergedWith,
       ...rawTx
     } = tx;
@@ -84,7 +85,7 @@ export async function processResolvedImportBatch(
         before: existingTransactionById.get(previewId),
       });
     } else {
-      toImport.push(validData);
+      toImport.push(_importOccurrence === undefined ? validData : { ...validData, _importOccurrence });
     }
   }
 
