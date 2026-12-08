@@ -286,14 +286,26 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
       toast.error('A conta não está mais disponível. Escolha outra para conferir o extrato.');
       return;
     }
+    setErrorMessage('');
     setStatus('parsing');
     try {
       // A lista da tela só tem os 500 lançamentos mais recentes: compara também
       // com tudo o que já está gravado no período do arquivo.
       const dates = parsed.map(tx => (tx.date ?? '').substring(0, 10)).filter(Boolean).sort();
-      const storedInPeriod = DATA_BACKEND === 'supabase' && uid && dates.length && accountId !== NEW_IMPORT_ACCOUNT
-        ? await listTransactionsInPeriodForDedupe(dates[0]!, dates[dates.length - 1]!, accountId || null)
-        : [];
+      let storedInPeriod: Transaction[] = [];
+      if (DATA_BACKEND === 'supabase' && accountId !== NEW_IMPORT_ACCOUNT) {
+        const history = uid && dates.length
+          ? await listTransactionsInPeriodForDedupe(dates[0]!, dates[dates.length - 1]!, accountId || null)
+          : { status: 'unavailable' as const };
+        if (history.status !== 'complete') {
+          setErrorMessage(history.status === 'too_many'
+            ? 'O período tem lançamentos demais para conferir de uma vez. Exporte arquivos de períodos menores. Nada foi importado.'
+            : 'Não foi possível conferir o histórico desta conta. Tente conferir novamente. Nada foi importado.');
+          setStatus('account_selection');
+          return;
+        }
+        storedInPeriod = history.rows;
+      }
       const { fresh, duplicates, repeatedIds } = await prepareStatementRows(
         parsed, [...existingTransactions, ...storedInPeriod], accountId, uid,
       );
@@ -590,7 +602,7 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
                             <select
                               id="import-target-account"
                               value={targetAccount}
-                              onChange={e => setTargetAccount(e.target.value)}
+                              onChange={e => { setTargetAccount(e.target.value); setErrorMessage(''); }}
                               className="w-full bg-quantum-bg border border-quantum-border rounded-xl px-3 py-2.5 text-sm text-quantum-fg"
                             >
                               <option value="">Sem conta</option>
@@ -600,6 +612,9 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
                           <p className="text-xs text-quantum-fgMuted">
                             A conferência procura repetições só na conta escolhida.
                           </p>
+                          {errorMessage && (
+                            <p role="alert" className="text-xs text-quantum-red">{errorMessage}</p>
+                          )}
                           <button type="button" className="btn-quantum-primary" disabled={loadingAccounts} onClick={() => void prepareImport()}>
                             Conferir extrato
                           </button>

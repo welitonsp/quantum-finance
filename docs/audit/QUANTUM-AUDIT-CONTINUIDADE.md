@@ -123,6 +123,8 @@ A importação antes atribuía o pagamento à última fatura fechada pela data d
 
 **Linhas idênticas sem FITID no mesmo arquivo.** A prévia sinaliza cada ocorrência adicional e deixa sua seleção desligada; a seleção em bloco não inclui essas linhas. Gravação em ambos os backends usa a ordem dentro do grupo para gerar chaves distintas e determinísticas, sem alterar a chave legada da primeira linha nem gravar o índice como campo de transação. A reconciliação não vincula automaticamente as linhas do grupo, e o ajuste de saldo OFX fica suspenso enquanto houver extras para revisar. Não se infere identidade entre arquivos diferentes com movimentos indistinguíveis; exportações sobrepostas ainda exigem revisão.
 
+**Histórico indisponível na importação Supabase.** Erro, timeout ou período acima do limite de conferência não equivalem a histórico vazio. A importação volta à escolha da conta com o arquivo preservado, sem gravar lançamentos nem ajustar saldo. A consulta pagina por ID até uma página vazia, incluindo os excluídos para respeitar as chaves originais. Para excedentes, a tela orienta exportar períodos menores. A leitura paginada não é uma fotografia transacional do banco.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).

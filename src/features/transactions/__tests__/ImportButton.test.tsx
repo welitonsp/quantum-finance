@@ -1,6 +1,6 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // ─── Mock framer-motion — AnimatePresence remove imediatamente (sem animação) ──
 
@@ -25,9 +25,10 @@ vi.mock('framer-motion', async () => {
 
 // ─── Mocks de dependências externas ──────────────────────────────────────────
 
-const { parseMock, cardsMock, accountsMock, reconcileHistoryMock } = vi.hoisted(() => ({
+const { parseMock, cardsMock, accountsMock, reconcileHistoryMock, backendMock, historyMock, balanceMock } = vi.hoisted(() => ({
   parseMock: vi.fn(), cardsMock: vi.fn<() => unknown[]>(() => []),
   accountsMock: vi.fn<() => unknown[]>(() => []), reconcileHistoryMock: vi.fn(),
+  backendMock: { value: 'firebase' }, historyMock: vi.fn(), balanceMock: vi.fn(),
 }));
 
 vi.mock('../../../shared/lib/useParserWorker', () => ({
@@ -54,7 +55,19 @@ vi.mock('../../../hooks/useAccounts', () => ({
   useAccounts: () => ({ accounts: accountsMock(), loadingAccounts: false, addAccount: vi.fn() }),
 }));
 
-vi.mock('../../../shared/config/backend', () => ({ DATA_BACKEND: 'firebase' }));
+vi.mock('../../../shared/config/backend', () => ({ get DATA_BACKEND() { return backendMock.value; } }));
+vi.mock('../../../shared/services/supabase/transactionRepoSupabase', () => ({
+  listTransactionsInPeriodForDedupe: historyMock,
+}));
+vi.mock('../../../shared/services/supabase/reconciliationSupabase', () => ({
+  applyStatementBalanceSupabase: balanceMock,
+}));
+
+afterEach(() => {
+  backendMock.value = 'firebase';
+  historyMock.mockReset();
+  balanceMock.mockReset();
+});
 
 vi.mock('../../../hooks/useCategories', () => ({
   useCategories: () => ({ categories: [] }),
@@ -332,4 +345,42 @@ it('deixa a segunda compra idêntica para escolha individual e preserva sua ocor
     expect.objectContaining({ value_cents: 1250, _importOccurrence: 2 }),
   ]);
   expect(save.mock.calls[0]?.[0]?.[0]).not.toHaveProperty('_importOccurrence');
+});
+
+it.each([
+  ['unavailable', 'Não foi possível conferir o histórico desta conta'],
+  ['too_many', 'Exporte arquivos de períodos menores'],
+])('não importa nem ajusta saldo com histórico %s e permite tentar sem reenviar o arquivo', async (status, message) => {
+  backendMock.value = 'supabase';
+  accountsMock.mockReturnValue([{ id: 'acc-a', name: 'Conta fictícia', type: 'corrente' }]);
+  cardsMock.mockReturnValue([]);
+  const row = {
+    id: 'linha', description: 'Compra fictícia', value_cents: 1250, type: 'saida',
+    category: 'Outros', date: '2026-12-04', source: 'ofx', fitId: 'id-ficticio',
+  };
+  parseMock.mockClear();
+  parseMock.mockResolvedValueOnce(Object.assign([row], {
+    statementBalance: { date: '2026-12-04', cents: 99_000 },
+  }));
+  historyMock.mockResolvedValueOnce({ status }).mockResolvedValueOnce({ status: 'complete', rows: [] });
+  const save = vi.fn();
+  render(<ImportButton uid="uid-test" onImportTransactions={save} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Importar arquivo de extrato' }));
+  fireEvent.drop(screen.getByRole('button', { name: 'Importar arquivo de extrato bancário' }), {
+    dataTransfer: { files: [new File(['fictício'], 'ficticio.ofx')] },
+  });
+  fireEvent.change(await screen.findByLabelText('Conta do extrato'), { target: { value: 'acc-a' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Conferir extrato' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent(message);
+  expect(screen.getByLabelText('Conta do extrato')).toHaveValue('acc-a');
+  expect(screen.queryByRole('button', { name: 'Revisar vínculos' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Ajustar saldo' })).not.toBeInTheDocument();
+  expect(save).not.toHaveBeenCalled();
+  expect(balanceMock).not.toHaveBeenCalled();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Conferir extrato' }));
+  expect(await screen.findByRole('button', { name: 'Revisar vínculos' })).toBeVisible();
+  expect(historyMock).toHaveBeenCalledTimes(2);
+  expect(historyMock).toHaveBeenLastCalledWith('2026-12-04', '2026-12-04', 'acc-a');
+  expect(parseMock).toHaveBeenCalledOnce();
 });
