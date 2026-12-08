@@ -311,7 +311,13 @@ O Copilot não faz avaliações de gastos com histórico incompleto ou recortado
 
 ### C04 · Comparação semanal no Quantum Copilot
 
-O Copilot compara as duas últimas semanas encerradas (segunda a domingo, no fuso do aparelho) e exibe os dois recortes de datas. A semana em andamento, inclusive o domingo ainda em curso, não entra na comparação. Aplica a mesma classificação e os mesmos limiares de alerta, com valores em centavos. Não compara sem gastos registrados na semana de referência. **Pendente separadamente:** validar a classificação e a frequência das assinaturas.
+O Copilot compara as duas últimas semanas encerradas (segunda a domingo, no fuso do aparelho) e exibe os dois recortes de datas. A semana em andamento, inclusive o domingo ainda em curso, não entra na comparação. Aplica a mesma classificação e os mesmos limiares de alerta, com valores em centavos. Não compara sem gastos registrados na semana de referência.
+
+**Publicação da comparação semanal.** [PR #747](https://github.com/welitonsp/quantum-finance/pull/747) em produção, SHA `6b4dccd6524a9f7f9232e0e69b9a2caf54ba7a42`. Passaram as [quatro verificações do hook](https://github.com/welitonsp/quantum-finance/actions/runs/48182314143/job/147888250601) e os [63 testes de navegador](https://github.com/welitonsp/quantum-finance/actions/runs/48182314143/job/147893153695).
+
+### C04 · Periodicidade das assinaturas no Copilot
+
+O alerta soma somente assinaturas de despesa ativas e apresenta R$/mês e R$/ano separadamente, sem converter o preço anual em cobrança mensal. Mantém o comportamento legado de mensal quando falta frequência e de saída quando falta tipo. Dá preferência ao valor em centavos e usa o campo legado em reais apenas na ausência de centavos. Mostra valores cadastrados, não vencimentos nem débitos confirmados. Sem alterar cadastros ou armazenamento. **A conferir em separado:** lançamentos futuros podem entrar no ritmo observado do mês e distorcer as estimativas.
 
 ## Atualização após a primeira homologação
 

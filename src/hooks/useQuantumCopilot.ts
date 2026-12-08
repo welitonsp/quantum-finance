@@ -5,6 +5,7 @@ import type { Centavos } from '../shared/types/money';
 import { getTransactionCentavos, isInvoicePayment } from '../utils/transactionUtils';
 import type { TimeRange } from './useFinancialData';
 import { parseTxDate, todayLocalISO } from '../shared/lib/txDate';
+import { recurringCents } from '../lib/recurringSummary';
 
 export type InsightSeverity = 'critical' | 'warning' | 'info' | 'positive';
 
@@ -28,8 +29,6 @@ interface Params {
   /** Financial health score 0–100 from useFinancialMetrics (optional). */
   healthScore?:   number;
 }
-
-const SEC = { 'Assinaturas': true, 'assinaturas': true };
 
 function txCents(tx: Transaction): number {
   return Math.abs(getTransactionCentavos(tx) ?? 0);
@@ -159,22 +158,27 @@ export function computeCopilotInsights(
   }
 
   // ── 3. Assinaturas ativas ───────────────────────────────────────────────────
-  const subTasks = recurringTasks.filter(t =>
-    SEC[t.category as keyof typeof SEC] &&
-    (t as { active?: boolean }).active !== false,
+  const subscriptions = recurringTasks.filter(task =>
+    task.active !== false &&
+    typeof task.category === 'string' &&
+    task.category.trim().toLowerCase() === 'assinaturas' &&
+    (task.type === undefined || task.type === 'saida' || task.type === 'despesa'),
   );
-  if (subTasks.length >= 2) {
-    const totalSubCents = subTasks.reduce((s, t) => {
-      const cents = typeof t.value_cents === 'number' ? t.value_cents : 0;
-      return s + cents;
-    }, 0);
+  if (subscriptions.length >= 2) {
+    const monthly = subscriptions.filter(task => task.frequency !== 'anual');
+    const annual = subscriptions.filter(task => task.frequency === 'anual');
+    const price = (tasks: RecurringTask[]) =>
+      formatBRL(tasks.reduce((sum, task) => sum + recurringCents(task), 0) as Centavos);
+    const amounts = [
+      monthly.length > 0 ? `${price(monthly)} por mês` : '',
+      annual.length > 0 ? `${price(annual)} por ano` : '',
+    ].filter(Boolean).join(' e ');
     insights.push({
       id:       'subscriptions',
-      severity: subTasks.length >= 5 ? 'warning' : 'info',
+      severity: subscriptions.length >= 5 ? 'warning' : 'info',
       emoji:    '📦',
-      title:    `${subTasks.length} Assinaturas Ativas`,
-      body:     `Você tem ${subTasks.length} assinaturas recorrentes totalizando ${formatBRL(totalSubCents as Centavos)}/mês.`,
-      metric:   `${formatBRL(totalSubCents as Centavos)}/mês`,
+      title:    `${subscriptions.length} Assinaturas Ativas`,
+      body:     `Valores cadastrados: ${amounts}.`,
     });
   }
 
