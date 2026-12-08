@@ -95,6 +95,8 @@ interface Props {
   monthlyTotalsStatus?: 'partial' | 'unavailable' | undefined;
   briefingAllowed?: boolean;
   historyCoverage?: 'loading' | 'partial' | 'filtered' | 'unavailable' | 'complete';
+  historyLoadingMore?: boolean;
+  onLoadMoreHistory?: () => Promise<void>;
 }
 
 const containerVariants = {
@@ -134,6 +136,8 @@ export default function DashboardContent({
   monthlyTotalsStatus,
   briefingAllowed = false,
   historyCoverage = 'loading',
+  historyLoadingMore = false,
+  onLoadMoreHistory,
 }: Props) {
   const { currentMonth, currentYear, setCurrentPage } = useNavigation();
   // ── Hero metrics from existing moduleBalances prop ────────────────────────
@@ -546,50 +550,54 @@ export default function DashboardContent({
         <div className="space-y-6 pt-2">
         <Suspense fallback={<div className="py-10 flex justify-center"><Spinner /></div>}>
 
-      {/* Os cartões somam lançamentos locais, não o resultado consolidado do servidor. */}
+      {/* Cartões e gráficos dependem dos lançamentos locais, não dos totais do servidor. */}
       {historyCoverage === 'complete' ? (
-        <motion.div variants={itemVariants}>
-          <KPICards
-            transactions={transactions}
-            currentPeriod={currentYYYYMM === todayYYYYMM}
-            pendingIncomeCents={currentYYYYMM === todayYYYYMM ? pendingIncomeCents : undefined}
-          />
-        </motion.div>
+        <>
+          <motion.div variants={itemVariants}>
+            <KPICards
+              transactions={transactions}
+              currentPeriod={currentYYYYMM === todayYYYYMM}
+              pendingIncomeCents={currentYYYYMM === todayYYYYMM ? pendingIncomeCents : undefined}
+            />
+          </motion.div>
+          <motion.div variants={itemVariants} className="space-y-4">
+            <div className="flex items-center gap-2 flex-wrap" role="group" aria-label="Período dos gráficos">
+              <span className="text-xs font-semibold text-quantum-fgMuted mr-1">Período:</span>
+              {TIME_RANGE_LABELS.map(({ value, label }) => (
+                <button
+                  type="button"
+                  key={value}
+                  onClick={() => setTimeRange(value)}
+                  aria-pressed={timeRange === value}
+                  className={`px-4 py-1.5 rounded-xl text-xs font-semibold transition-colors border ${
+                    timeRange === value
+                      ? 'bg-quantum-accent/20 text-quantum-accent border-quantum-accent/40'
+                      : 'bg-quantum-card text-quantum-fgMuted border-quantum-border hover:border-quantum-accent/30 hover:text-quantum-fg'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <WealthKPIs kpis={kpis} loading={dashLoading} />
+            <DashboardCharts timelineData={timelineData} categoryData={dashCategoryData} />
+          </motion.div>
+        </>
       ) : (
-        <p role="status" className="text-sm text-quantum-fgMuted">
-          {historyCoverage === 'loading' ? 'Carregando indicadores do mês…'
-            : historyCoverage === 'filtered' ? 'Indicadores do mês pausados. Remova os filtros em Movimentações.'
-            : historyCoverage === 'partial' ? 'Indicadores do mês pausados. Carregue o restante do histórico em Movimentações.'
-            : 'Indicadores do mês indisponíveis. O histórico não pôde ser carregado.'}
-        </p>
-      )}
-
-      {/* KPIs + Gráficos com filtro de tempo */}
-      <motion.div variants={itemVariants} className="space-y-4">
-        {/* Seletor de período */}
-        <div className="flex items-center gap-2 flex-wrap">
-          <span className="text-xs font-semibold text-quantum-fgMuted mr-1">Período:</span>
-          {TIME_RANGE_LABELS.map(({ value, label }) => (
-            <button
-              key={value}
-              onClick={() => setTimeRange(value)}
-              className={`px-4 py-1.5 rounded-xl text-xs font-semibold transition-colors border ${
-                timeRange === value
-                  ? 'bg-quantum-accent/20 text-quantum-accent border-quantum-accent/40'
-                  : 'bg-quantum-card text-quantum-fgMuted border-quantum-border hover:border-quantum-accent/30 hover:text-quantum-fg'
-              }`}
-            >
-              {label}
+        <div className="space-y-2">
+          <p role="status" className="text-sm text-quantum-fgMuted">
+            {historyCoverage === 'loading' ? 'Carregando histórico para os indicadores e gráficos…'
+              : historyCoverage === 'filtered' ? 'Indicadores e gráficos pausados. Remova os filtros em Movimentações.'
+              : historyCoverage === 'partial' ? 'Indicadores e gráficos pausados. Ainda faltam lançamentos no histórico.'
+              : 'Indicadores e gráficos indisponíveis. O histórico não pôde ser carregado.'}
+          </p>
+          {historyCoverage === 'partial' && onLoadMoreHistory && (
+            <button type="button" className="btn-quantum-secondary" onClick={() => void onLoadMoreHistory()} disabled={historyLoadingMore}>
+              {historyLoadingMore ? 'Carregando lançamentos…' : 'Carregar mais lançamentos'}
             </button>
-          ))}
+          )}
         </div>
-
-        {/* KPIs agregados */}
-        <WealthKPIs kpis={kpis} loading={dashLoading} />
-
-        {/* Gráficos */}
-        <DashboardCharts timelineData={timelineData} categoryData={dashCategoryData} />
-      </motion.div>
+      )}
 
       {/* ── MAPA DE CALOR ─────────────────────────────────────── */}
       <motion.div variants={itemVariants}>

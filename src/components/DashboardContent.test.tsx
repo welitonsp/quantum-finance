@@ -89,7 +89,7 @@ function budget(overrides: Partial<Budget>): Budget {
 
 function renderDashboard(
   transactions: Transaction[] = [],
-  briefing: Pick<Parameters<typeof DashboardContent>[0], 'briefingAllowed' | 'historyCoverage'> = {},
+  briefing: Pick<Parameters<typeof DashboardContent>[0], 'briefingAllowed' | 'historyCoverage' | 'historyLoadingMore' | 'onLoadMoreHistory'> = {},
 ) {
   const moduleBalances: ModuleBalances = {
     geral: {
@@ -187,5 +187,38 @@ describe('DashboardContent budget alerts', () => {
     renderDashboard([transaction({ value_cents: cents(8500) })], { briefingAllowed: false, historyCoverage: 'complete' });
     fireEvent.click(screen.getByRole('button', { name: 'Expandir Saúde Financeira' }));
     expect(screen.queryByTestId('proactive-briefing')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['loading', /Carregando histórico para os indicadores/],
+    ['filtered', /Indicadores e gráficos pausados.*Remova os filtros/],
+    ['unavailable', /Indicadores e gráficos indisponíveis/],
+  ] as const)('não mostra totais locais se o histórico está %s', async (historyCoverage, notice) => {
+    renderDashboard([transaction({ value_cents: cents(8500) })], { historyCoverage, onLoadMoreHistory: vi.fn() });
+    fireEvent.click(screen.getByRole('button', { name: 'Expandir Análises & Projeções' }));
+    expect(await screen.findByText(notice)).toBeInTheDocument();
+    expect(screen.queryByTestId('kpi-cards')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('wealth-kpis')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('dashboard-charts')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Carregar mais lançamentos' })).not.toBeInTheDocument();
+  });
+
+  it.each([false, true])('oferece paginação exclusiva no histórico parcial (carregando=%s)', async historyLoadingMore => {
+    const onLoadMoreHistory = vi.fn().mockResolvedValue(undefined);
+    renderDashboard([transaction({ value_cents: cents(8500) })], { historyCoverage: 'partial', historyLoadingMore, onLoadMoreHistory });
+    fireEvent.click(screen.getByRole('button', { name: 'Expandir Análises & Projeções' }));
+    const button = await screen.findByRole('button', { name: historyLoadingMore ? 'Carregando lançamentos…' : 'Carregar mais lançamentos' });
+    if (historyLoadingMore) expect(button).toBeDisabled();
+    fireEvent.click(button);
+    expect(onLoadMoreHistory).toHaveBeenCalledTimes(historyLoadingMore ? 0 : 1);
+    expect(screen.queryByTestId('dashboard-charts')).not.toBeInTheDocument();
+  });
+
+  it('libera os gráficos e mostra o período selecionado com histórico completo', async () => {
+    renderDashboard([transaction({ value_cents: cents(8500) })], { historyCoverage: 'complete' });
+    fireEvent.click(screen.getByRole('button', { name: 'Expandir Análises & Projeções' }));
+    expect(await screen.findByTestId('dashboard-charts')).toBeInTheDocument();
+    expect(screen.getByTestId('wealth-kpis')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '30 dias' })).toHaveAttribute('aria-pressed', 'true');
   });
 });
