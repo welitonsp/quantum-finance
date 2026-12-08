@@ -14,7 +14,7 @@ import { useCategories } from '../../hooks/useCategories';
 import ReconciliationEngine from './ReconciliationEngine';
 import type { Transaction } from '../../shared/types/transaction';
 import type { AllowedCategory } from '../../shared/schemas/financialSchemas';
-import { isExpense } from '../../utils/transactionUtils';
+import { getTransactionAbsCentavos, isExpense } from '../../utils/transactionUtils';
 import { findImportCandidateTransactions } from './importCandidateSearch';
 import { useAccounts } from '../../hooks/useAccounts';
 import { useCreditCards } from '../../hooks/useCreditCards';
@@ -76,6 +76,7 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
   const [preview,             setPreview]             = useState<ParsedTransaction[]>([]);
   const [stats,               setStats]               = useState<ImportStats>(EMPTY_IMPORT_STATS);
   const [colMapState,         setColMapState]         = useState<ColMapState | null>(null);
+  const [statementOverlaps, setStatementOverlaps] = useState<ParsedTransaction[]>([]);
   const [repeatedForPreview, setRepeatedForPreview] = useState<ParsedTransaction[]>([]);
   const [reconciliationQueue, setReconciliationQueue] = useState<ParsedTransaction[]>([]);
   const [crossPageStatus,              setCrossPageStatus]              = useState<CrossPageStatus>('idle');
@@ -112,7 +113,7 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
   );
   const canApplyBalance = statementBalance !== null && fileFirstDate !== null;
   const canOfferBalance = canApplyBalance && !!targetAccount && balanceHasActiveCoverage &&
-    preview.length === stats.importable && !preview.some(tx => tx._importOccurrence);
+    statementOverlaps.length === 0 && preview.length === stats.importable && !preview.some(tx => tx._importOccurrence);
   const { parseFile, parseFileWithMapping } = useParserWorker();
 
   // Pagamento de fatura no extrato: liga ao cartão para não contar o gasto
@@ -171,6 +172,7 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
     setPreview([]);
     setReconciliationQueue([]);
     setRepeatedForPreview([]);
+    setStatementOverlaps([]);
     setColMapState(null);
     setStats(EMPTY_IMPORT_STATS);
     setErrorMessage('');
@@ -293,6 +295,7 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
       return;
     }
     setBalanceHasActiveCoverage(false);
+    setStatementOverlaps([]);
     setConfirmBalance(false);
     setErrorMessage('');
     setStatus('parsing');
@@ -314,20 +317,21 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
         }
         storedInPeriod = history.rows;
       }
-      const { fresh, duplicates, repeatedIds } = await prepareStatementRows(
-        parsed, [...existingTransactions, ...storedInPeriod], accountId, uid,
+      const { fresh, duplicates, repeatedIds, overlaps } = prepareStatementRows(
+        parsed, [...existingTransactions, ...storedInPeriod], accountId,
       );
       if (balance && accountId) {
         // O histórico do Supabase é a referência; linhas apagadas continuam
         // deduplicadas, mas não contam como cobertura para ajustar o saldo.
         const active = scopeImportHistory(storedInPeriod, accountId);
         const activeReview = duplicates > 0
-          ? await prepareStatementRows(parsed, active, accountId, uid)
+          ? prepareStatementRows(parsed, active, accountId)
           : null;
         setBalanceHasActiveCoverage(!activeReview || activeReview.duplicates === duplicates);
       }
-      const parsedStats = buildImportStats(parsed, file, duplicates, fresh.length);
-      if (fresh.length === 0 && balance !== null) {
+      setStatementOverlaps(overlaps);
+      const parsedStats = { ...buildImportStats(parsed, file, duplicates, fresh.length), overlaps: overlaps.length };
+      if (fresh.length === 0 && (balance !== null || overlaps.length > 0)) {
         // Reimportar o mesmo extrato: nada novo, mas ainda dá para ligar os
         // lançamentos à conta e ajustar o saldo pelo saldo do banco.
         setStats(parsedStats);
@@ -487,7 +491,7 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
         added,
         reconciled: reconciledCount,
         invalid:    invalidCount,
-        duplicates: duplicates ?? prev.duplicates,
+        duplicates: prev.duplicates + (duplicates ?? 0),
       }));
       setStatus('success');
       setTimeout(() => closeModal(), 3000);
@@ -671,6 +675,27 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
                             )
                           )}
                         </div>
+                        {statementOverlaps.length > 0 && (
+                          <section aria-label="Possíveis duplicatas para revisão" className="mb-4 space-y-2 rounded-2xl border border-quantum-border bg-quantum-bg/60 p-3">
+                            <p className="text-xs font-semibold text-quantum-gold">
+                              {statementOverlaps.length} {statementOverlaps.length === 1 ? 'linha para revisar' : 'linhas para revisar'}
+                            </p>
+                            <p className="text-xs text-quantum-fgMuted">
+                              Há lançamentos parecidos no histórico desta conta, mas falta um identificador para confirmar.
+                              Estas linhas não serão importadas. Se alguma for uma operação diferente, registre-a manualmente após conferir.
+                            </p>
+                            <ul className="max-h-36 space-y-1 overflow-y-auto text-xs text-quantum-fg">
+                              {statementOverlaps.slice(0, 50).map(tx => (
+                                <li key={tx.id} className="break-words">
+                                  {String(tx.date).slice(0, 10).split('-').reverse().join('/')} · {tx.description} · {isExpense(tx.type) ? 'Saída' : 'Entrada'} de {formatBRL(getTransactionAbsCentavos(tx))}
+                                </li>
+                              ))}
+                            </ul>
+                            {statementOverlaps.length > 50 && (
+                              <p className="text-xs text-quantum-fgMuted">Mostrando 50 linhas. Use extratos de períodos menores para conferir as demais.</p>
+                            )}
+                          </section>
+                        )}
                         {invoiceSuggestions.length > 0 && (
                           <div className="mb-4 p-3 rounded-2xl border border-quantum-border bg-quantum-bg/60 space-y-2">
                             <p className="text-xs font-semibold text-quantum-fgMuted">

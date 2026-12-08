@@ -27,6 +27,7 @@ export interface ImportStats {
   total:          number;
   added:          number;
   duplicates:     number;
+  overlaps:       number;
   importable:     number;
   reconciled:     number;
   invalid:        number;

@@ -24,7 +24,11 @@ export function SuccessPanel({ stats }: { stats: ImportStats }) {
       </div>
       <div>
         <h4 className="text-lg font-semibold text-quantum-fg mb-1">Ingestão Concluída</h4>
-        <p className="text-xs text-quantum-fgMuted">O cofre foi atualizado com sucesso.</p>
+        <p className="text-xs text-quantum-fgMuted">
+          {stats.overlaps > 0
+            ? `${stats.overlaps} ${stats.overlaps === 1 ? 'linha ficou' : 'linhas ficaram'} sem importar por semelhança com o histórico.`
+            : 'O cofre foi atualizado com sucesso.'}
+        </p>
       </div>
       <div className="flex gap-3">
         <div className="px-4 py-2.5 bg-quantum-bgSecondary rounded-xl border border-quantum-border text-center">
@@ -36,7 +40,7 @@ export function SuccessPanel({ stats }: { stats: ImportStats }) {
           <p className="text-lg font-semibold text-quantum-accent font-mono">{stats.added}</p>
         </div>
         <div className="px-4 py-2.5 bg-quantum-bgSecondary border border-quantum-border rounded-xl text-center">
-          <p className="text-[11px] text-quantum-fgMuted mb-1">Ignoradas</p>
+          <p className="text-[11px] text-quantum-fgMuted mb-1">Duplicatas</p>
           <p className="text-lg font-semibold text-quantum-fgMuted font-mono">{stats.duplicates}</p>
         </div>
       </div>
