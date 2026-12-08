@@ -10,6 +10,7 @@ import type { DashboardBudgetAlert } from '../utils/dashboardUtils';
 
 interface Props {
   budgetAlerts: DashboardBudgetAlert[];
+  budgetCoverageNotice?: string | null;
   recurringTasks: RecurringTask[];
   cards: CreditCardType[];
   loading?: boolean;
@@ -54,7 +55,7 @@ function diasParaRecorrente(task: RecurringTask): number | null {
   return diff;
 }
 
-export default function CentroComandoWidget({ budgetAlerts, recurringTasks, cards, loading = false }: Props) {
+export default function CentroComandoWidget({ budgetAlerts, budgetCoverageNotice, recurringTasks, cards, loading = false }: Props) {
   const { setCurrentPage } = useNavigation();
 
   const actionItems = useMemo<ActionItem[]>(() => {
@@ -144,6 +145,15 @@ export default function CentroComandoWidget({ budgetAlerts, recurringTasks, card
     );
   }
 
+  if (actionItems.length === 0 && budgetCoverageNotice) {
+    return (
+      <section aria-label="Alertas e ações urgentes" className="rounded-2xl border border-quantum-border bg-quantum-card/40 px-5 py-4">
+        <h2 className="text-sm font-semibold text-quantum-fg">Alertas</h2>
+        <p role="status" className="text-xs text-quantum-fgMuted">{budgetCoverageNotice}</p>
+      </section>
+    );
+  }
+
   if (actionItems.length === 0) {
     return (
       <div className="flex items-center gap-3 px-5 py-4 bg-quantum-accent/5 border border-quantum-accent/20 rounded-2xl">
@@ -192,6 +202,10 @@ export default function CentroComandoWidget({ budgetAlerts, recurringTasks, card
         </div>
         <span className="text-[11px] text-quantum-fgMuted font-mono">{actionItems.length} item{actionItems.length > 1 ? 's' : ''}</span>
       </div>
+
+      {budgetCoverageNotice && (
+        <p role="status" className="px-5 pt-3 text-xs text-quantum-fgMuted">{budgetCoverageNotice}</p>
+      )}
 
       {/* Lista de ações */}
       <div className="p-4 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
