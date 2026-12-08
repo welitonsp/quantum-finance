@@ -275,7 +275,13 @@ Os painéis de taxa de poupança, endividamento, patrimônio, score e recomenda�
 
 ### C04 · Fontes do Fluxo de Caixa Semanal
 
-O gráfico observado depende do histórico sem recortes; a estimativa de duas semanas também precisa das recorrências. A lista de vencimentos cadastrados permanece disponível com recorrências confirmadas, mesmo se o extrato estiver incompleto. Uma falha nas recorrências preserva o gráfico observado, mas não apresenta estimativa ou vencimentos. Sem alterar fórmulas ou banco. **Ainda a conferir:** possível dupla contagem das recorrências na média histórica e coerência de sinal e período nos rótulos; a cobertura de fontes não certifica a estimativa.
+O gráfico observado depende do histórico sem recortes; a estimativa de duas semanas também precisa das recorrências. A lista de vencimentos cadastrados permanece disponível com recorrências confirmadas, mesmo se o extrato estiver incompleto. Uma falha nas recorrências preserva o gráfico observado, mas não apresenta estimativa ou vencimentos. Sem alterar fórmulas ou banco. A cobertura de fontes não certifica a estimativa.
+
+**Publicação da cobertura do fluxo semanal.** [PR #741](https://github.com/welitonsp/quantum-finance/pull/741) em produção, SHA `0dbba6c0f5f263c988c3947f99a2cfa28b5fa20c`, [63 testes de navegador](https://github.com/welitonsp/quantum-finance/actions/runs/48157677918/job/147806127088) aprovados.
+
+### C04 · Comparação e sinal no fluxo semanal
+
+A variação de gastos compara as duas últimas semanas encerradas e mostra as datas comparadas, sem confundir a semana atual parcial com a anterior. O resultado estimado e a variação apresentam o sinal e os centavos; a fórmula de previsão não muda. **Pendente:** conferir a possível dupla contagem de recorrências na média histórica e se a agenda de vencimentos mistura receitas e despesas no total.
 
 ## Atualização após a primeira homologação
 
