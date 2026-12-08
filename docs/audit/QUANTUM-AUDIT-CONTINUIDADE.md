@@ -229,6 +229,12 @@ Na seção Análises & Projeções da tela Hoje, os cartões mensais, totais por
 
 O cartão Projeção de Fluxo de Caixa em Análises & Projeções não roda nem mostra saldo futuro, selo de saúde ou risco enquanto o histórico local estiver parcial, filtrado, carregando, indisponível ou vazio. Na lacuna parcial a paginação fica disponível no mesmo painel. O texto identifica uma estimativa por histórico e saldo de referência, sem afirmar que inclui despesas fixas datadas. Este recorte não recalcula o motor nem valida a reconciliação do saldo inicial ou a cobertura de outras previsões.
 
+**Publicação da proteção da projeção de caixa.** [PR #733](https://github.com/welitonsp/quantum-finance/pull/733) no domínio oficial, SHA `b20926ac090cc9db659750b712e921ae651e7e1b`. Os [63 testes de navegador](https://github.com/welitonsp/quantum-finance/actions/runs/48119507112/job/147671798137) passaram; o saldo em 30 dias só apareceu após carregar o 501º lançamento.
+
+### C04 · Atualização da previsão após editar lançamentos
+
+Corrigir o tipo do lançamento ou vinculá-lo a uma fatura recalcula a previsão mesmo com o mesmo ID, valor e data. A simulação probabilística aguarda os novos parâmetros, cancela o cálculo anterior e ignora mensagens atrasadas; re-renderizações com os mesmos parâmetros não iniciam outro cálculo. As fórmulas, o saldo de origem e o banco não mudam. O item C04 continua aberto para comprovar a cobertura do saldo de referência e das outras previsões.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).
