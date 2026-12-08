@@ -76,9 +76,12 @@ export function computeCopilotInsights(
   const dayOfMonth = now.getDate();
   const daysInMonth = new Date(curYear, curMonth + 1, 0).getDate();
 
+  const monthStart = new Date(curYear, curMonth, 1);
+  // tx.date is a civil date: include all of today in the device's timezone.
+  const tomorrowStart = new Date(curYear, curMonth, dayOfMonth + 1);
   const thisMonthTxs = transactions.filter(tx => {
-    const d = parseTxDate(tx.date ?? '');
-    return d.getMonth() === curMonth && d.getFullYear() === curYear;
+    const date = parseTxDate(tx.date);
+    return date >= monthStart && date < tomorrowStart;
   });
 
   // ── 1. Burn-rate / reserva ──────────────────────────────────────────────────

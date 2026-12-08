@@ -317,7 +317,13 @@ O Copilot compara as duas últimas semanas encerradas (segunda a domingo, no fus
 
 ### C04 · Periodicidade das assinaturas no Copilot
 
-O alerta soma somente assinaturas de despesa ativas e apresenta R$/mês e R$/ano separadamente, sem converter o preço anual em cobrança mensal. Mantém o comportamento legado de mensal quando falta frequência e de saída quando falta tipo. Dá preferência ao valor em centavos e usa o campo legado em reais apenas na ausência de centavos. Mostra valores cadastrados, não vencimentos nem débitos confirmados. Sem alterar cadastros ou armazenamento. **A conferir em separado:** lançamentos futuros podem entrar no ritmo observado do mês e distorcer as estimativas.
+O alerta soma somente assinaturas de despesa ativas e apresenta R$/mês e R$/ano separadamente, sem converter o preço anual em cobrança mensal. Mantém o comportamento legado de mensal quando falta frequência e de saída quando falta tipo. Dá preferência ao valor em centavos e usa o campo legado em reais apenas na ausência de centavos. Mostra valores cadastrados, não vencimentos nem débitos confirmados. Sem alterar cadastros ou armazenamento.
+
+**Publicação da periodicidade das assinaturas.** [PR #748](https://github.com/welitonsp/quantum-finance/pull/748) em produção, SHA `a546be4d0e39226a42816d7a9eab3705583b5373`. Passaram [52 testes direcionados no CI](https://github.com/welitonsp/quantum-finance/actions/runs/48185978616/job/147901010702) e [63 testes de navegador](https://github.com/welitonsp/quantum-finance/actions/runs/48185978616/job/147905697191).
+
+### C04 · Período observado no Quantum Copilot
+
+Na base mensal do Copilot, entradas e saídas só entram do primeiro dia do mês até a data civil de hoje, no fuso do aparelho. Lançamentos futuros do mesmo mês não alteram o ritmo de caixa, o pico por categoria ou a taxa de poupança. O corte não altera lançamentos, outras métricas ou vencimentos. Em teste sintético, adicionar gastos e receitas de amanhã não mudou a estimativa de 20 dias, o alerta por categoria nem os 50% observados. **Próxima conferência:** distinguir aporte/resgate de consumo e renda nos alertas de gastos e sobra, seguindo a classificação de orçamento sem modificar a conciliação do caixa.
 
 ## Atualização após a primeira homologação
 

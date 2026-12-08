@@ -123,3 +123,40 @@ describe('valores cadastrados de assinaturas', () => {
     ])).toBeUndefined();
   });
 });
+
+describe('mês observado pelo Copilot', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('inclui a data civil de hoje, mas receitas e gastos de amanhã não mudam alertas', () => {
+    vi.setSystemTime(new Date(2026, 11, 15, 8)); // antes do meio-dia do parse de datas civis
+    const used = [
+      ...['2026-09-05', '2026-09-06', '2026-10-07', '2026-10-08', '2026-11-09']
+        .map(date => gasto(date, 300)),
+      gasto('2026-12-15', 1500),
+      { ...gasto('2026-12-14', 3000), type: 'entrada' as const },
+    ];
+    const upcoming = [
+      gasto('2026-12-16', 9000),
+      { ...gasto('2026-12-16', 10000), id: 'receita-futura', type: 'receita' as const },
+    ];
+    const baseline = computeCopilotInsights(used, [], 2000);
+    expect(baseline).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: 'burn-rate', metric: '20d restantes' }),
+      expect.objectContaining({ id: 'spike-Outros', metric: '+520% vs média' }),
+      expect.objectContaining({ id: 'savings-rate', metric: '50% poupado' }),
+    ]));
+    expect(computeCopilotInsights([...used, ...upcoming], [], 2000)).toEqual(baseline);
+  });
+
+  it('mantém o último dia do ano observado à noite, sem incluir janeiro nem o mês anterior', () => {
+    vi.setSystemTime(new Date(2026, 11, 31, 23, 50));
+    const result = computeCopilotInsights([
+      gasto('2026-11-30', 8000),
+      gasto('2026-12-31', 310),
+      gasto('2027-01-01', 3000),
+    ], [], 200);
+    expect(result).toEqual([expect.objectContaining({
+      id: 'burn-rate', metric: '20d restantes',
+    })]);
+  });
+});
