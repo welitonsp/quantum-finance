@@ -66,6 +66,42 @@ export function mapAuditTimelineRow(row: AuditTimelineRow): AuditView {
 
 const COLUMNS = 'id, entity, action, origin, label, created_at';
 
+interface AuditCursor {
+  createdAt: string;
+  id: string;
+}
+
+function pageCursor(row: AuditTimelineRow): AuditCursor {
+  // A view usa timestamptz não nulo e concatena um prefixo fixo ao ID inteiro.
+  // Preserva microssegundos e limita os valores usados na sintaxe crua do PostgREST.
+  const timestamp = row.created_at;
+  if (!timestamp || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/.test(timestamp)
+      || !/^(?:tx|acc|plan)-\d+$/.test(row.id)) {
+    throw new Error('Invalid audit timeline cursor');
+  }
+  return { createdAt: timestamp, id: row.id };
+}
+
+async function fetchPage(uid: string, cursor: AuditCursor | null, signal: AbortSignal) {
+  let query = getSupabase()
+    .from('audit_timeline')
+    .select(COLUMNS)
+    .eq('user_id', uid)
+    .order('created_at', { ascending: false })
+    .order('id', { ascending: false });
+  if (cursor) {
+    const { createdAt, id } = cursor;
+    query = query.or(`created_at.lt."${createdAt}",and(created_at.eq."${createdAt}",id.lt.${id})`);
+  }
+  const { data, error } = await query.limit(AUDIT_TIMELINE_PAGE_SIZE + 1).abortSignal(signal);
+  if (error) throw error;
+  const batch = (data ?? []) as AuditTimelineRow[];
+  const rows = batch.slice(0, AUDIT_TIMELINE_PAGE_SIZE);
+  const last = rows[rows.length - 1];
+  const next = last && batch.length > rows.length ? pageCursor(last) : null;
+  return { rows, next };
+}
+
 export function useAuditLogsSupabase(uid: string): UseAuditLogsReturn {
   const [logs, setLogs] = useState<AuditView[]>([]);
   const [loading, setLoading] = useState(true);
@@ -74,77 +110,88 @@ export function useAuditLogsSupabase(uid: string): UseAuditLogsReturn {
   const [isLoadingMore, setIsLoadingMore] = useState(false);
 
   const loadedRef = useRef(0);
-  const isLoadingMoreRef = useRef(false);
-  const latestRequest = useRef(0);
+  const cursorRef = useRef<AuditCursor | null>(null);
+  const requestRef = useRef<AbortController | null>(null);
 
-  const fetchRange = useCallback(async (from: number, to: number) => {
-    return getSupabase()
-      .from('audit_timeline')
-      .select(COLUMNS)
-      .order('created_at', { ascending: false })
-      .order('id', { ascending: false })
-      .range(from, to);
-  }, []);
-
-  /** Recarrega tudo o que já estava carregado (pelo menos uma página). */
+  /** Ao voltar à aba, atualiza pelo menos a extensão já aberta, em páginas limitadas. */
   const reload = useCallback(async () => {
-    const request = ++latestRequest.current;
-    const size = Math.max(loadedRef.current, AUDIT_TIMELINE_PAGE_SIZE);
-    const { data, error: err } = await fetchRange(0, size - 1);
-    if (request !== latestRequest.current) return;
-    if (err) {
+    requestRef.current?.abort();
+    const controller = new AbortController();
+    requestRef.current = controller;
+    const targetSize = Math.max(loadedRef.current, AUDIT_TIMELINE_PAGE_SIZE);
+    setIsLoadingMore(loadedRef.current > 0);
+    try {
+      let cursor: AuditCursor | null = null;
+      const rows: AuditTimelineRow[] = [];
+      do {
+        const page: Awaited<ReturnType<typeof fetchPage>> = await fetchPage(uid, cursor, controller.signal);
+        if (requestRef.current !== controller) return;
+        rows.push(...page.rows);
+        cursor = page.next;
+      } while (cursor && rows.length < targetSize);
+
+      loadedRef.current = rows.length;
+      cursorRef.current = cursor;
+      setLogs(rows.map(mapAuditTimelineRow));
+      setHasMoreLogs(cursor !== null);
+      setError(null);
+    } catch (err) {
+      if (requestRef.current !== controller) return;
       logSanitizedFirebaseError('audit_logs_load', err);
       setError('Não foi possível carregar o histórico.');
-    } else {
-      const rows = (data ?? []) as AuditTimelineRow[];
-      loadedRef.current = rows.length;
-      setError(null);
-      setLogs(rows.map(mapAuditTimelineRow));
-      setHasMoreLogs(rows.length >= size);
+    } finally {
+      if (requestRef.current === controller) {
+        requestRef.current = null;
+        setLoading(false);
+        setIsLoadingMore(false);
+      }
     }
-    setLoading(false);
-  }, [fetchRange]);
+  }, [uid]);
 
   useEffect(() => {
-    latestRequest.current += 1;
     loadedRef.current = 0;
-    isLoadingMoreRef.current = false;
+    cursorRef.current = null;
     setLogs([]);
     setHasMoreLogs(false);
     setIsLoadingMore(false);
     setError(null);
-    if (!uid) { setLoading(false); return; }
-    setLoading(true);
+    setLoading(Boolean(uid));
+    if (!uid) return;
     void reload();
-    return reloadWhenVisible(() => { void reload(); });
+    const stop = reloadWhenVisible(() => { void reload(); });
+    return () => {
+      stop();
+      const pending = requestRef.current;
+      requestRef.current = null;
+      pending?.abort();
+    };
   }, [uid, reload]);
 
   const loadMoreLogs = useCallback(async (): Promise<void> => {
-    if (!uid || isLoadingMoreRef.current || !hasMoreLogs) return;
-    isLoadingMoreRef.current = true;
+    const cursor = cursorRef.current;
+    if (!uid || requestRef.current || !cursor) return;
+    const controller = new AbortController();
+    requestRef.current = controller;
     setIsLoadingMore(true);
-    const request = latestRequest.current;
     try {
-      const from = loadedRef.current;
-      const { data, error: err } = await fetchRange(from, from + AUDIT_TIMELINE_PAGE_SIZE - 1);
-      if (request !== latestRequest.current) return;
-      if (err) {
-        logSanitizedFirebaseError('audit_logs_load_more', err);
-        setError('Não foi possível carregar mais histórico.');
-        return;
-      }
-      const rows = (data ?? []) as AuditTimelineRow[];
-      loadedRef.current = from + rows.length;
-      setLogs((prev) => {
-        const seen = new Set(prev.map((l) => l.id));
-        return [...prev, ...rows.map(mapAuditTimelineRow).filter((l) => !seen.has(l.id))];
-      });
-      setHasMoreLogs(rows.length >= AUDIT_TIMELINE_PAGE_SIZE);
+      const { rows, next } = await fetchPage(uid, cursor, controller.signal);
+      if (requestRef.current !== controller) return;
+      loadedRef.current += rows.length;
+      cursorRef.current = next;
+      setLogs((prev) => [...prev, ...rows.map(mapAuditTimelineRow)]);
+      setHasMoreLogs(next !== null);
+      setError(null);
+    } catch (err) {
+      if (requestRef.current !== controller) return;
+      logSanitizedFirebaseError('audit_logs_load_more', err);
+      setError('Não foi possível carregar mais histórico.');
     } finally {
-      isLoadingMoreRef.current = false;
-      setIsLoadingMore(false);
+      if (requestRef.current === controller) {
+        requestRef.current = null;
+        setIsLoadingMore(false);
+      }
     }
-  }, [uid, hasMoreLogs, fetchRange]);
+  }, [uid]);
 
   return { logs, loading, error, hasMoreLogs, isLoadingMore, loadMoreLogs };
 }
