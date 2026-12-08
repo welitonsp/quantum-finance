@@ -335,6 +335,7 @@ describe('DashboardContent budget alerts', () => {
       const copilot = openCopilot({ historyCoverage: 'partial' });
       expect(copilot.getByRole('status')).toHaveTextContent('Histórico incompleto');
       expect(copilot.getByText('2 Assinaturas Ativas')).toBeInTheDocument();
+      expect(copilot.getByText(/Valores cadastrados: R\$\s*50,00 por mês/)).toBeInTheDocument();
       expect(copilot.queryByText('Ritmo de uso do caixa')).not.toBeInTheDocument();
     });
 

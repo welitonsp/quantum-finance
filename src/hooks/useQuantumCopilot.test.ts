@@ -1,6 +1,6 @@
 import { renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Transaction } from '../shared/types/transaction';
+import type { RecurringTask, Transaction } from '../shared/types/transaction';
 import { toCentavos } from '../shared/types/money';
 import { computeCopilotInsights, useQuantumCopilot } from './useQuantumCopilot';
 
@@ -73,5 +73,53 @@ describe('comparação entre semanas encerradas', () => {
       metric: '+40%',
     });
     expect(weeklyInsight([gasto('2026-06-21', 140), gasto('2026-06-22', 1)])).toBeUndefined();
+  });
+});
+
+
+function subscription(id: string, overrides: Partial<RecurringTask> = {}): RecurringTask {
+  return { id, description: 'Assinatura fictícia', value: 30, category: 'Assinaturas',
+    dueDay: 10, active: true, ...overrides };
+}
+
+function subscriptionInsight(tasks: RecurringTask[]) {
+  return computeCopilotInsights([], tasks, null).find(insight => insight.id === 'subscriptions');
+}
+
+describe('valores cadastrados de assinaturas', () => {
+  it('separa preços mensais e anuais e não conta receitas, transferências ou inativas', () => {
+    const insight = subscriptionInsight([
+      subscription('mensal', { frequency: 'mensal', type: 'saida', value_cents: toCentavos(29.90) }),
+      subscription('anual', { frequency: 'anual', type: 'despesa', value_cents: toCentavos(120.05) }),
+      subscription('receita', { type: 'entrada' }),
+      subscription('receita-legada', { type: 'receita' }),
+      subscription('transferência', { type: 'transferencia' }),
+      subscription('inativa', { active: false }),
+      subscription('outra', { category: 'constructor' }),
+    ]);
+    expect(insight).toMatchObject({
+      title: '2 Assinaturas Ativas', severity: 'info',
+      body: expect.stringMatching(/R\$\s*29,90 por mês e R\$\s*120,05 por ano/),
+    });
+    expect(insight?.metric).toBeUndefined();
+  });
+
+  it('mostra só o total anual quando não há mensais', () => {
+    const insight = subscriptionInsight([
+      subscription('anual-1', { frequency: 'anual', value: 120.05 }),
+      subscription('anual-2', { frequency: 'anual', value: 89.94 }),
+    ]);
+    expect(insight?.body).toMatch(/R\$\s*209,99 por ano/);
+    expect(insight?.body).not.toContain('por mês');
+  });
+
+  it('mantém a recorrência legada sem frequência como mensal e usa reais só sem centavos', () => {
+    expect(subscriptionInsight([
+      subscription('legada', { category: 'assinaturas', value: 25.55 }),
+      subscription('centavos', { value: 999, value_cents: toCentavos(29.90) }),
+    ])?.body).toMatch(/R\$\s*55,45 por mês/);
+    expect(subscriptionInsight([
+      subscription('avulsa'), subscription('receita', { type: 'entrada' }),
+    ])).toBeUndefined();
   });
 });
