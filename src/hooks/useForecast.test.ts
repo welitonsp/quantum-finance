@@ -1,5 +1,5 @@
-import { renderHook } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { act, renderHook } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { generateInsight, computeMCInputs, useForecast } from './useForecast';
 import type { Transaction } from '../shared/types/transaction';
 
@@ -112,5 +112,92 @@ describe('useForecast (hook)', () => {
     const { result } = renderHook(() => useForecast([], 0, 30));
     expect(result.current.burnRate).toBe(0);
     expect(result.current.expectedIncome).toBe(0);
+  });
+});
+
+describe('useForecast após edição', () => {
+  class FakeWorker {
+    static instances: FakeWorker[] = [];
+    onmessage: ((event: MessageEvent) => void) | null = null;
+    onerror: (() => void) | null = null;
+    postMessage = vi.fn<(request: { jobId: string }) => void>();
+    terminate = vi.fn();
+    constructor() { FakeWorker.instances.push(this); }
+    complete(p50: number) {
+      this.onmessage?.(new MessageEvent('message', { data: {
+        type: 'forecast', jobId: this.postMessage.mock.calls[0]?.[0].jobId, success: true,
+        p5: p50, p10: p50, p50, p90: p50, p95: p50, survivalRate: 98, ruinProbability: 2,
+      } }));
+    }
+  }
+
+  beforeEach(() => {
+    FakeWorker.instances = [];
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-06-30T12:00:00Z'));
+    vi.stubGlobal('Worker', FakeWorker);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  it('reclassifica uma saída em entrada sem mudar id, data ou valor', () => {
+    const expense = tx({ date: '2026-06-15', value_cents: 3000 });
+    const { result, rerender } = renderHook(
+      ({ entry }) => useForecast([entry], 100),
+      { initialProps: { entry: expense } },
+    );
+    expect(result.current.finalBalance).toBe(70);
+    expect(result.current.burnRate).toBe(1);
+    rerender({ entry: { ...expense, type: 'entrada' } });
+    expect(result.current.finalBalance).toBe(130);
+    expect(result.current.burnRate).toBe(0);
+    expect(result.current.expectedIncome).toBe(1);
+  });
+
+  it('tira do consumo o lançamento vinculado a uma fatura', () => {
+    const expense = tx({ date: '2026-06-15', value_cents: 3000 });
+    const { result, rerender } = renderHook(
+      ({ entry }) => useForecast([entry], 100),
+      { initialProps: { entry: expense } },
+    );
+    expect(result.current.burnRate).toBe(1);
+    rerender({ entry: { ...expense, paidInvoiceMonth: '2026-05' } });
+    expect(result.current.finalBalance).toBe(100);
+    expect(result.current.burnRate).toBe(0);
+  });
+
+  it('cancela cálculo em execução e ignora resposta atrasada; entradas iguais não agendam de novo', () => {
+    const expense = tx({ date: '2026-06-15', value_cents: 3000 });
+    const { result, rerender } = renderHook(
+      ({ entry }) => useForecast([entry], 100, 30, [{ day: 3, amount: -2 }]),
+      { initialProps: { entry: expense } },
+    );
+    act(() => { vi.advanceTimersByTime(400); });
+    const first = FakeWorker.instances[0]!;
+    expect(first.postMessage).toHaveBeenCalledWith(expect.objectContaining({ burnRate: 1 }));
+
+    const income: Transaction = { ...expense, type: 'entrada' };
+    rerender({ entry: income });
+    expect(result.current.mcLoading).toBe(true);
+    act(() => { vi.advanceTimersByTime(400); });
+    const second = FakeWorker.instances[1]!;
+    expect(first.terminate).toHaveBeenCalledTimes(1);
+    expect(second.postMessage).toHaveBeenCalledWith(expect.objectContaining({ burnRate: 0, expectedIncome: 1 }));
+
+    act(() => { second.complete(130); });
+    act(() => { first.complete(70); });
+    expect(result.current.p50).toBe(130);
+    expect(result.current.mcLoading).toBe(false);
+    rerender({ entry: { ...income, category: 'Outra' } });
+    act(() => { vi.advanceTimersByTime(400); });
+    expect(result.current.p50).toBe(130);
+    expect(FakeWorker.instances).toHaveLength(2);
+
+    rerender({ entry: expense });
+    expect(result.current.p50).toBe(0);
+    expect(result.current.mcLoading).toBe(true);
   });
 });

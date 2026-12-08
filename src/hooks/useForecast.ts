@@ -1,9 +1,8 @@
-import { useState, useEffect, useRef, useMemo } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import type { Transaction } from '../shared/types/transaction';
 import { calculateForecast } from '../utils/forecastEngine';
 import { isIncome as checkIncomeStr, isConsumptionExpense } from '../utils/transactionUtils';
 import { getTransactionAbsCentavos } from '../utils/transactionUtils';
-import { generateHash } from '../utils/hashGenerator';
 import { fromCentavos } from '../shared/types/money';
 import type { ForecastResult, ForecastHealth, ForecastPoint } from '../utils/forecastEngine';
 import type { ForecastEvent } from '../features/simulation/forecastMonteCarlo';
@@ -201,11 +200,8 @@ interface WorkerResponse {
  * Combines a synchronous deterministic forecast (for the line chart) with an
  * async Monte Carlo simulation (1 000 paths × 30 days) running in a Web Worker.
  *
- * Execution guarantees:
- * - Worker created once; terminated on unmount
- * - 400 ms debounce prevents bursts on rapid input changes
- * - isRunningRef gate prevents concurrent Worker jobs
- * - jobId comparison discards stale results
+ * Only changed simulation inputs restart the debounced Worker. Cancel obsolete
+ * jobs and never expose a previous job's statistics for new inputs.
  */
 export function useForecast(
   transactions: Transaction[],
@@ -214,140 +210,93 @@ export function useForecast(
   /** Eventos datados (recorrentes, faturas). Presentes → a média diária fica só com o variável. */
   events?: ForecastEvent[],
 ): UseForecastResult {
-  const eventsKey = events ? JSON.stringify(events) : '';
-  // Stable content hash — recalculates only when id/value/date change
-  const txHash = useMemo(
-    () => generateHash(transactions.map(t => t.id + String(t.value_cents ?? '') + (t.date ?? ''))),
-    [transactions],
-  );
-
-  // Deterministic forecast — synchronous, O(n), never blocks
-   
   const deterministic = useMemo(
     () => calculateForecast(transactions, currentBalance, days),
-    [txHash, currentBalance, days],
+    [transactions, currentBalance, days],
   );
 
-  // Monte Carlo inputs — recalculate only when transaction content changes
   const hasEvents = events !== undefined;
-  const mcInputs: MCInputs = useMemo(
+  const { burnRate, expectedIncome, volatility } = useMemo(
     () => computeMCInputs(transactions, new Date(), { excludeScheduled: hasEvents }),
-     
-    [txHash, hasEvents],
+    [transactions, hasEvents],
   );
+  // Compare only the data sent to the Worker, not arrays recreated by callers.
+  const eventsKey = events ? JSON.stringify(events.map(({ day, amount }) => ({ day, amount }))) : '';
+  const input = useMemo(() => ({
+    currentBalance, burnRate, expectedIncome, volatility,
+    ...(eventsKey ? { events: JSON.parse(eventsKey) as ForecastEvent[] } : {}),
+  }), [currentBalance, burnRate, expectedIncome, volatility, eventsKey]);
 
-  const [mcStats, setMcStats] = useState<MCStats>(DEFAULT_MC);
+  const [settled, setSettled] = useState<{ input: typeof input; stats: MCStats } | null>(null);
 
-  // Worker + execution-control refs
-  const workerRef      = useRef<Worker | null>(null);
-  const isRunningRef   = useRef(false);
-  const currentJobRef  = useRef('');
-  const debounceRef    = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const jobSeqRef      = useRef(0);
-
-  // Stable copies so the onmessage closure (set up once) always reads current values
-  const mcInputsRef  = useRef<MCInputs>(mcInputs);
-  const balanceRef   = useRef(currentBalance);
-  useEffect(() => { mcInputsRef.current  = mcInputs;       }, [mcInputs]);
-  useEffect(() => { balanceRef.current   = currentBalance; }, [currentBalance]);
-
-  // ── Worker lifecycle — create once, terminate on unmount ─────────────────
   useEffect(() => {
-    let worker: Worker;
-    try {
-      worker = new Worker(
-        new URL('../features/simulation/workers/monteCarloWorker.ts', import.meta.url),
-        { type: 'module' },
-      );
-    } catch {
-      // Worker not available (SSR, old browser) — leave mcLoading: false
-      setMcStats(prev => ({ ...prev, mcLoading: false }));
-      return;
-    }
+    let active = true;
+    let worker: Worker | undefined;
+    const stopWorker = () => {
+      worker?.terminate();
+      worker = undefined;
+    };
+    const finish = (stats: MCStats) => {
+      if (!active) return;
+      active = false;
+      stopWorker();
+      setSettled({ input, stats });
+    };
+    const unavailable = () => finish({ ...DEFAULT_MC, mcLoading: false });
 
-    workerRef.current = worker;
+    const timer = setTimeout(() => {
+      try {
+        worker = new Worker(
+          new URL('../features/simulation/workers/monteCarloWorker.ts', import.meta.url),
+          { type: 'module' },
+        );
+        // A dedicated worker handles exactly one request.
+        const jobId = 'forecast';
+        worker.onmessage = (event: MessageEvent<WorkerResponse>) => {
+          const data = event.data;
+          if (!active || data.type !== 'forecast' || data.jobId !== jobId) return;
+          if (!data.success) {
+            unavailable();
+            return;
+          }
+          finish({
+            p5: data.p5, p10: data.p10, p50: data.p50, p90: data.p90, p95: data.p95,
+            survivalRate: data.survivalRate,
+            ruinProbability: data.ruinProbability,
+            riskLevel: getRiskLevel(data.survivalRate),
+            insight: generateInsight({
+              survivalRate: data.survivalRate,
+              ruinProbability: data.ruinProbability,
+              burnRate: input.burnRate,
+              expectedIncome: input.expectedIncome,
+              balance: input.currentBalance,
+              projectedBalance: data.p50,
+              volatility: input.volatility,
+            }),
+            mcLoading: false,
+          });
+        };
+        worker.onerror = unavailable;
 
-    worker.onmessage = (event: MessageEvent<WorkerResponse>) => {
-      const data = event.data;
-      if (data.type !== 'forecast' || data.jobId !== currentJobRef.current) return;
-
-      isRunningRef.current = false;
-
-      if (!data.success) {
-        setMcStats(prev => ({ ...prev, mcLoading: false }));
-        return;
+        const request: WorkerRequest = { type: 'forecast', jobId, ...input };
+        worker.postMessage(request);
+      } catch {
+        unavailable();
       }
-
-      const insight = generateInsight({
-        survivalRate:     data.survivalRate,
-        ruinProbability:  data.ruinProbability,
-        burnRate:         mcInputsRef.current.burnRate,
-        expectedIncome:   mcInputsRef.current.expectedIncome,
-        balance:          balanceRef.current,
-        projectedBalance: data.p50,
-        volatility:       mcInputsRef.current.volatility,
-      });
-
-      setMcStats({
-        p5:              data.p5,
-        p10:             data.p10,
-        p50:             data.p50,
-        p90:             data.p90,
-        p95:             data.p95,
-        survivalRate:    data.survivalRate,
-        ruinProbability: data.ruinProbability,
-        riskLevel:       getRiskLevel(data.survivalRate),
-        insight,
-        mcLoading:       false,
-      });
-    };
-
-    worker.onerror = () => {
-      isRunningRef.current = false;
-      setMcStats(prev => ({ ...prev, mcLoading: false }));
-    };
-
-    return () => {
-      worker.terminate();
-      workerRef.current = null;
-    };
-  }, []);  
-
-  // ── Debounced trigger — fires 400 ms after inputs settle ─────────────────
-  useEffect(() => {
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-
-    debounceRef.current = setTimeout(() => {
-      if (!workerRef.current || isRunningRef.current) return;
-
-      jobSeqRef.current += 1;
-      const jobId = `${txHash}_${currentBalance}_${jobSeqRef.current}`;
-      currentJobRef.current = jobId;
-      isRunningRef.current  = true;
-      setMcStats(prev => ({ ...prev, mcLoading: true }));
-
-      const req: WorkerRequest = {
-        type:           'forecast',
-        jobId,
-        currentBalance,
-        burnRate:       mcInputs.burnRate,
-        expectedIncome: mcInputs.expectedIncome,
-        volatility:     mcInputs.volatility,
-        ...(events ? { events } : {}),
-      };
-      workerRef.current.postMessage(req);
     }, 400);
 
     return () => {
-      if (debounceRef.current) clearTimeout(debounceRef.current);
+      active = false;
+      clearTimeout(timer);
+      stopWorker();
     };
-  }, [currentBalance, mcInputs, txHash, eventsKey]);
+  }, [input]);
 
   return {
     ...deterministic,
-    ...mcStats,
-    burnRate:       mcInputs.burnRate,
-    expectedIncome: mcInputs.expectedIncome,
-    volatility:     mcInputs.volatility,
+    ...(settled?.input === input ? settled.stats : DEFAULT_MC),
+    burnRate,
+    expectedIncome,
+    volatility,
   };
 }
