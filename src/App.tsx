@@ -495,6 +495,9 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                             transactions={displayedTransactions}
                             allTransactions={allTransactions}
                             balances={moduleBalances}
+                            coverage={historyCoverage}
+                            loadingMore={isLoadingMore}
+                            onLoadMore={loadMoreTransactions}
                             currentMonth={currentMonth}
                             currentYear={currentYear}
                           />

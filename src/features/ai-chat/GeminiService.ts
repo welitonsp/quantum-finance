@@ -49,6 +49,8 @@ const callAiFirebase: AiCall = async (name, data, timeoutSeconds) => {
 
 const callAi: AiCall = DATA_BACKEND === 'supabase' ? callQuantumAiSupabase : callAiFirebase;
 
+export const FINANCIAL_CONTEXT_MAX_ROWS = 50;
+
 export class GeminiService {
 
   // ── MOTOR 1 — Categorização Automática em Batch ───────────────────────────
@@ -86,7 +88,7 @@ export class GeminiService {
       saldo, entradas, saidas,
       currentMonth: currentMonth ?? new Date().getMonth() + 1,
       currentYear:  currentYear  ?? new Date().getFullYear(),
-      transactions:   buildSafePromptRows(transactions.slice(0, 50)),
+      transactions:   buildSafePromptRows(transactions.slice(0, FINANCIAL_CONTEXT_MAX_ROWS)),
       recurringTasks: recurringTasks.map(t => ({
         description: maskPII(t.description ?? ''),
         value_cents: t.value_cents ?? toCentavos(t.value ?? 0),
@@ -121,7 +123,7 @@ export class GeminiService {
       saldo, entradas, saidas,
       currentMonth: currentMonth ?? new Date().getMonth() + 1,
       currentYear:  currentYear  ?? new Date().getFullYear(),
-      transactions:   buildSafePromptRows(transactions.slice(0, 50)),
+      transactions:   buildSafePromptRows(transactions.slice(0, FINANCIAL_CONTEXT_MAX_ROWS)),
       recurringTasks: recurringTasks.map(t => ({
         description: maskPII(t.description ?? ''),
         value_cents: t.value_cents ?? toCentavos(t.value ?? 0),
