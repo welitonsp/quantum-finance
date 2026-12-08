@@ -181,6 +181,10 @@ Patrimônio, ativos e passivos só apresentam totais no Supabase quando a contag
 
 O chat distingue carregamento, erro, filtro e paginação. Nesses estados ele informa por que não pode analisar e não envia a pergunta ao modelo nem usa o saldo parcial para sugerir conclusões. Quando há páginas restantes, o próprio chat permite carregá-las. Comandos de registro explícitos reconhecidos localmente continuam sujeitos à mesma confirmação; uma base incompleta não recebe estimativa de impacto no saldo. Com a consulta pronta, o chat identifica o mês selecionado e, se houver mais de 50 lançamentos no recorte, rotula os detalhes como amostra. A revisão não altera modelos, permissões ou regras do backend e não cobre outros relatórios gerados por IA.
 
+### Movimentações · Busca e seleção no histórico
+
+O campo de busca alimenta diretamente os filtros de descrição e categoria, inclusive ao alternar para Tudo. O termo é comparado por trecho, sem diferença de maiúsculas e minúsculas, ignorando espaços nas pontas. A busca respeita período, tipo e demais filtros. Com termo ativo, marcar todos significa marcar só os resultados; não há opção de ampliar a seleção para registros ocultos. Quando há páginas a carregar, a tela informa que a busca é parcial e oferece Carregar mais mesmo com zero resultados. Não houve mudança no banco nem busca remota em registros ainda não carregados.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).

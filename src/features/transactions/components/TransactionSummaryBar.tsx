@@ -43,6 +43,7 @@ export function TransactionSummaryBar({
     <div className="flex items-center gap-3 px-4 md:px-5 py-3 bg-quantum-bg/20 border-b border-quantum-border text-xs overflow-x-auto custom-scrollbar">
       <button
         onClick={allFilteredSelected ? onClearSelected : onSelectAll}
+        aria-label={allFilteredSelected ? 'Desmarcar resultados' : 'Marcar todos os resultados'}
         title={allFilteredSelected ? 'Desmarcar tudo' : `Marcar todos os ${filtered.length} visíveis`}
         className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border font-semibold transition-colors shrink-0 ${
           allFilteredSelected
@@ -59,7 +60,7 @@ export function TransactionSummaryBar({
           : <Square       className="w-3.5 h-3.5" />
         }
         <span className="hidden sm:inline">
-          {allFilteredSelected ? 'Desmarcar' : 'Marcar Todos'}
+          {allFilteredSelected ? 'Desmarcar' : 'Marcar resultados'}
         </span>
         <span className={`px-1.5 py-0.5 rounded-md text-[11px] font-semibold ${
           allFilteredSelected ? 'bg-quantum-accent/20 text-quantum-accent' : 'bg-quantum-border/60 text-quantum-fgMuted'

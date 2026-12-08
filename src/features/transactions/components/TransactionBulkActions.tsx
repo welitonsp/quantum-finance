@@ -14,6 +14,7 @@ interface TransactionBulkActionsProps {
   categoryOptions: string[];
   allFilteredSelected: boolean;
   allTransactionsSelected: boolean;
+  canExpandSelection: boolean;
   batchAction: 'delete' | 'recategorize' | null;
   setBatchAction: (a: 'delete' | 'recategorize' | null | ((prev: 'delete' | 'recategorize' | null) => 'delete' | 'recategorize' | null)) => void;
   confirmDelete: boolean;
@@ -36,6 +37,7 @@ export function TransactionBulkActions({
   categoryOptions,
   allFilteredSelected,
   allTransactionsSelected,
+  canExpandSelection,
   batchAction,
   setBatchAction,
   confirmDelete,
@@ -104,7 +106,7 @@ export function TransactionBulkActions({
 
             {/* Select all banner */}
             <AnimatePresence>
-              {allFilteredSelected && !allTransactionsSelected && transactions.length > filtered.length && (
+              {canExpandSelection && allFilteredSelected && !allTransactionsSelected && transactions.length > filtered.length && (
                 <motion.div
                   initial={{ opacity: 0, height: 0 }}
                   animate={{ opacity: 1, height: 'auto' }}
