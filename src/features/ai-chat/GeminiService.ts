@@ -159,8 +159,8 @@ export class GeminiService {
     const periodo = rangeLabel[timeRange] ?? timeRange;
 
     const retencao = kpis.totalIncome > 0
-      ? (((kpis.totalIncome - kpis.totalExpense) / kpis.totalIncome) * 100).toFixed(1)
-      : '0.0';
+      ? `${(((kpis.totalIncome - kpis.totalExpense) / kpis.totalIncome) * 100).toFixed(1)}%`
+      : 'indisponível (sem receita registrada)';
 
     const topCats = categoryData.slice(0, 5)
       .map(c => `${c.name} (R$ ${c.value.toFixed(2)})`)
@@ -188,10 +188,10 @@ export class GeminiService {
       `Analise os dados financeiros reais do utilizador referentes aos ${periodo}:`,
       ``,
       `DADOS HISTÓRICOS DO PERÍODO:`,
-      `• Saldo total acumulado: R$ ${kpis.totalBalance.toFixed(2)}`,
+      `• Movimento líquido acumulado dos lançamentos (não é saldo bancário): R$ ${kpis.totalBalance.toFixed(2)}`,
       `• Receitas no período:   R$ ${kpis.totalIncome.toFixed(2)}`,
       `• Despesas no período:   R$ ${kpis.totalExpense.toFixed(2)}`,
-      `• Taxa de retenção:      ${retencao}%`,
+      `• Taxa de retenção:      ${retencao}`,
       `• Maiores categorias de gasto: ${topCats}`,
       ...forecastBlock,
       ...budgetBlock,

@@ -205,6 +205,12 @@ O cartão usa as recorrências de despesa ativas hoje, com o mesmo equivalente m
 
 O Briefing IA existente só é montado com histórico carregado, sem filtros, sem falha de leitura e sem páginas restantes, com consentimento confirmado e modo privacidade desligado. Em histórico parcial, filtrado ou indisponível, mostra o motivo sem disparar a IA. Perder a elegibilidade descarta o briefing anterior. Sem receita ou despesa não se força a geração; respostas antigas não substituem as de uma nova solicitação. Este recorte não redesenha a Home, não altera o modelo nem recalcula outros widgets ou a projeção subjacente.
 
+**Publicação da proteção do Briefing IA.** [PR #729](https://github.com/welitonsp/quantum-finance/pull/729) em produção no domínio oficial, SHA `e721443a0ccc6ae6a9b49d319153cbec30ddae99`. [63 testes de navegador](https://github.com/welitonsp/quantum-finance/actions/runs/48100007894/job/147600600393) aprovados, incluindo 501 lançamentos, chamada só após a paginação e ocultação em modo privacidade.
+
+### C04/C11 · Classificação nas análises por período
+
+Totais de receita/despesa, evolução diária e categorias nas análises da tela Hoje e no contexto histórico do Briefing IA usam a mesma base. Transferências internas, pagamentos de fatura identificados e movimentos de principal de investimentos ficam fora do resultado do orçamento; rendimentos permanecem como receita. O movimento líquido acumulado continua contando aporte/resgate como movimento, exclui transferências internas e fatura identificada, e não se apresenta como saldo bancário. O briefing não informa taxa de retenção sem receita. Sem alteração no saldo das contas, motor de previsão, demais painéis, banco ou lançamentos registrados.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).
