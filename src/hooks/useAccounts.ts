@@ -19,6 +19,7 @@ import { useAccountsSupabase } from './supabase/useAccountsSupabase';
 export interface AccountBalanceSnapshot {
   date: string;
   revision: number;
+  completeAccountList: boolean;
   byAccount: ReadonlyMap<string, Centavos>;
 }
 
@@ -204,7 +205,7 @@ function useAccountsFirebase(uid: string): UseAccountsReturn {
 }
 
 /** Escolhido no build: o mesmo hook em todas as renderizações (regras de hooks ok). */
-export const useAccounts: (uid: string) => UseAccountsReturn =
+export const useAccounts: (uid: string, verifyBalanceCoverage?: boolean) => UseAccountsReturn =
   DATA_BACKEND === 'supabase' ? useAccountsSupabase : useAccountsFirebase;
 
 // ─── Internal helpers ─────────────────────────────────────────────────────────
