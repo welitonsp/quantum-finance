@@ -87,6 +87,8 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
   // Saldo final do extrato (OFX) e conta onde os lançamentos caem: sem isso o
   // app começa a conta do zero e mostra negativo com saldo positivo no banco.
   const [statementBalance, setStatementBalance] = useState<OFXStatementBalance | null>(null);
+  const [balanceHasActiveCoverage, setBalanceHasActiveCoverage] = useState(false);
+  const [confirmBalance, setConfirmBalance] = useState(false);
   const [fileFirstDate,    setFileFirstDate]    = useState<string | null>(null);
   const [targetAccount,    setTargetAccount]    = useState('');
   const [parsedStatement, setParsedStatement] = useState<{
@@ -109,6 +111,8 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
     [existingTransactions, targetAccount],
   );
   const canApplyBalance = statementBalance !== null && fileFirstDate !== null;
+  const canOfferBalance = canApplyBalance && !!targetAccount && balanceHasActiveCoverage &&
+    preview.length === stats.importable && !preview.some(tx => tx._importOccurrence);
   const { parseFile, parseFileWithMapping } = useParserWorker();
 
   // Pagamento de fatura no extrato: liga ao cartão para não contar o gasto
@@ -176,6 +180,8 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
     setPdfPasswordFile(null);
     setPdfPasswordWrong(false);
     setStatementBalance(null);
+    setBalanceHasActiveCoverage(false);
+    setConfirmBalance(false);
     setFileFirstDate(null);
     setTargetAccount('');
     setParsedStatement(null);
@@ -286,6 +292,8 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
       toast.error('A conta não está mais disponível. Escolha outra para conferir o extrato.');
       return;
     }
+    setBalanceHasActiveCoverage(false);
+    setConfirmBalance(false);
     setErrorMessage('');
     setStatus('parsing');
     try {
@@ -309,6 +317,15 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
       const { fresh, duplicates, repeatedIds } = await prepareStatementRows(
         parsed, [...existingTransactions, ...storedInPeriod], accountId, uid,
       );
+      if (balance && accountId) {
+        // O histórico do Supabase é a referência; linhas apagadas continuam
+        // deduplicadas, mas não contam como cobertura para ajustar o saldo.
+        const active = scopeImportHistory(storedInPeriod, accountId);
+        const activeReview = duplicates > 0
+          ? await prepareStatementRows(parsed, active, accountId, uid)
+          : null;
+        setBalanceHasActiveCoverage(!activeReview || activeReview.duplicates === duplicates);
+      }
       const parsedStats = buildImportStats(parsed, file, duplicates, fresh.length);
       if (fresh.length === 0 && balance !== null) {
         // Reimportar o mesmo extrato: nada novo, mas ainda dá para ligar os
@@ -402,20 +419,23 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
   }, [targetAccount, accounts, addAccount]);
 
   /** Ajusta o saldo da conta pelo saldo do extrato. Falha aqui não desfaz a importação. */
-  const applyBalance = useCallback(async (accountId: string | null): Promise<void> => {
-    if (!accountId || !statementBalance || !fileFirstDate) return;
+  const applyBalance = useCallback(async (accountId: string | null): Promise<boolean> => {
+    if (!accountId || !statementBalance || !fileFirstDate) return false;
     try {
       await applyStatementBalanceSupabase(accountId, statementBalance.date, statementBalance.cents, fileFirstDate);
       toast.success(`Saldo da conta ajustado para ${formatBRL(statementBalance.cents)}, como no banco.`);
+      return true;
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Não foi possível ajustar o saldo da conta agora.');
+      return false;
     }
   }, [statementBalance, fileFirstDate]);
 
   const handleApplyBalanceOnly = useCallback(async () => {
+    if (!canOfferBalance || preview.length !== 0) return;
     setStatus('importing');
     try {
-      await applyBalance(await resolveTargetAccount());
+      if (!await applyBalance(await resolveTargetAccount())) { setStatus('preview'); return; }
       setStatus('success');
       setTimeout(() => closeModal(), 3000);
     } catch (rawErr) {
@@ -423,7 +443,7 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
       setErrorMessage('Não foi possível ajustar o saldo da conta agora.');
       setStatus('error');
     }
-  }, [applyBalance, resolveTargetAccount]);
+  }, [applyBalance, resolveTargetAccount, canOfferBalance, preview.length]);
 
   const handleConfirmImport = useCallback(async (selectedTxs: ParsedTransaction[]) => {
     setStatus('importing');
@@ -449,10 +469,13 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
       }
       const accountId = await resolveTargetAccount();
       const txs = accountId ? linked.map(tx => ({ ...tx, accountId })) : linked;
-      const { added, reconciledCount, invalidCount, duplicates, validCount } =
+      const { added, reconciledCount, invalidCount, duplicates } =
         await processResolvedImportBatch(uid, txs, onImportTransactions, existingTransactions);
-      if (!preview.some(tx => tx._importOccurrence)) {
-        await applyBalance(accountId);
+      if (confirmBalance && canOfferBalance) {
+        const committed = selectedTxs.length === preview.length &&
+          invalidCount === 0 && added + reconciledCount === selectedTxs.length;
+        if (committed) await applyBalance(accountId);
+        else toast('Saldo mantido: nem todos os lançamentos do extrato foram confirmados.');
       }
 
       if (invalidCount > 0) {
@@ -466,7 +489,6 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
         invalid:    invalidCount,
         duplicates: duplicates ?? prev.duplicates,
       }));
-      void validCount;
       setStatus('success');
       setTimeout(() => closeModal(), 3000);
     } catch (rawErr) {
@@ -474,7 +496,7 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
       setErrorMessage(getUserFriendlyErrorMessage(rawErr, 'import_reconcile'));
       setStatus('error');
     }
-  }, [uid, onImportTransactions, existingTransactions, resolveTargetAccount, applyBalance, invoiceTargetsByDate, invoiceLinks, accountHistory, preview]);
+  }, [uid, onImportTransactions, existingTransactions, resolveTargetAccount, applyBalance, invoiceTargetsByDate, invoiceLinks, accountHistory, preview.length, canOfferBalance, confirmBalance]);
 
   const handleApplyMapping = useCallback((mapping: { dateIdx: number; descIdx: number; valueIdx: number }) => {
     if (colMapState?.file) void processFile(colMapState.file, mapping);
@@ -632,15 +654,21 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
                             </strong>
                           </p>
                           {canApplyBalance && statementBalance && targetAccount && (
-                            <p className="text-xs text-quantum-fgMuted">
-
-                              {preview.some(tx => tx._importOccurrence) ? (
-                                'O saldo não será ajustado nesta importação porque há linhas iguais para revisar.'
-                              ) : (
-                                <>Ao confirmar, o saldo será ajustado para <strong>{formatBRL(statementBalance.cents)}</strong> em{' '}
-                                {statementBalance.date.split('-').reverse().join('/')}, conforme o extrato.</>
-                              )}
-                            </p>
+                            canOfferBalance ? (
+                              <div className="space-y-1 text-xs text-quantum-fgMuted">
+                                {preview.length > 0 ? (
+                                  <label className="flex items-start gap-2">
+                                    <input type="checkbox" checked={confirmBalance} onChange={e => setConfirmBalance(e.target.checked)} />
+                                    <span>Ajustar saldo para {formatBRL(statementBalance.cents)} em {statementBalance.date.split('-').reverse().join('/')}, se todos os lançamentos forem confirmados.</span>
+                                  </label>
+                                ) : (
+                                  <p>Saldo no extrato: {formatBRL(statementBalance.cents)} em {statementBalance.date.split('-').reverse().join('/')}.</p>
+                                )}
+                                <p>O ajuste também pode vincular à conta lançamentos OFX sem conta no mesmo período.</p>
+                              </div>
+                            ) : (
+                              <p className="text-xs text-quantum-fgMuted">O saldo não será ajustado porque nem todos os lançamentos do extrato estão confirmados.</p>
+                            )
                           )}
                         </div>
                         {invoiceSuggestions.length > 0 && (
@@ -684,17 +712,16 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
                         )}
                         {preview.length === 0 ? (
                           <div className="space-y-4">
-                            <p className="text-sm text-quantum-fg">Todos os lançamentos deste extrato já estão no Cofre.</p>
+                            <p className="text-sm text-quantum-fg">{canOfferBalance
+                              ? 'Não há lançamentos novos para importar.'
+                              : 'Não há lançamentos selecionados para importar.'}</p>
                             <div className="flex gap-3 justify-end">
                               <button type="button" onClick={closeModal} className="btn-quantum-secondary">Cancelar</button>
-                              <button
-                                type="button"
-                                disabled={!targetAccount}
-                                onClick={() => void handleApplyBalanceOnly()}
-                                className="btn-quantum-primary disabled:opacity-50"
-                              >
-                                Ajustar saldo
-                              </button>
+                              {canOfferBalance && (
+                                <button type="button" onClick={() => void handleApplyBalanceOnly()} className="btn-quantum-primary">
+                                  Ajustar saldo
+                                </button>
+                              )}
                             </div>
                           </div>
                         ) : (
