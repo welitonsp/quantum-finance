@@ -230,7 +230,8 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
   // Espelho realtime do consentimento de IA (gate real é server-trusted, fail-closed).
   const { aiGranted: aiConsentGranted, loading: aiConsentLoading } = useAiConsent(safeUID);
   // totalFaturaCents: faturas abertas de cartões — passivo corrente para o net worth
-  const { totalFaturaCents, cards: creditCards } = useCreditCards(safeUID, transactions);
+  const { totalFaturaCents, cards: creditCards, loading: creditCardsLoading, readyForEstimates: creditCardsReady } =
+    useCreditCards(safeUID, transactions);
   const { debts } = useDebts(safeUID);
   // Saldo restante das dívidas ativas: passivo do patrimônio e do endividamento.
   const debtsRemainingCents = useMemo(
@@ -418,6 +419,8 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                     saldoIsCash={unassignedCashCents !== undefined}
                     cashForecastBalanceReady={DATA_BACKEND !== 'supabase'
                       || (activeModule === 'geral' && cashPositionReady === true)}
+                    spendingCommitmentsStatus={creditCardsLoading || recurringLoading ? 'loading'
+                      : !creditCardsReady || recurringError ? 'unavailable' : 'ready'}
                     briefingAllowed={!isPrivacyMode && !aiConsentLoading && aiConsentGranted}
                     historyCoverage={historyCoverage}
                     historyLoadingMore={isLoadingMore}

@@ -10,7 +10,7 @@ interface Props {
 }
 
 const ZONE_CONFIG = {
-  safe:    { bg: 'bg-emerald-500/10', border: 'border-emerald-500/25', text: 'text-emerald-400', label: 'Zona segura'  },
+  safe:    { bg: 'bg-emerald-500/10', border: 'border-emerald-500/25', text: 'text-emerald-400', label: 'Estimativa disponível'  },
   caution: { bg: 'bg-amber-500/10',   border: 'border-amber-500/25',   text: 'text-amber-400',   label: 'Atenção'      },
   danger:  { bg: 'bg-red-500/10',     border: 'border-red-500/25',     text: 'text-red-400',     label: 'Comprometido' },
 } as const;
@@ -45,6 +45,7 @@ export function SpendingPowerBadge({ power, remainingDays }: Props) {
           {formatBRL(Math.floor(power.availableCents / remainingDays) as Centavos)}/dia por {remainingDays} dias restantes
         </p>
       )}
+      <p className="mt-2 text-[11px] text-quantum-fgMuted">Estimativa com base no saldo e nos compromissos registrados.</p>
       <div className="flex items-center gap-3 mt-2.5">
         <span className="text-[11px] text-quantum-fgMuted">
           Saldo <span className="font-semibold text-quantum-fg">{formatBRL(power.saldoCents)}</span>

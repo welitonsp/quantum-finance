@@ -93,6 +93,7 @@ interface Props {
   /** true quando o saldo é o de caixa de hoje (cash_position); a fatura aberta ainda vai sair dele. */
   saldoIsCash?: boolean;
   cashForecastBalanceReady?: boolean;
+  spendingCommitmentsStatus?: 'loading' | 'unavailable' | 'ready';
   monthlyTotalsStatus?: 'partial' | 'unavailable' | undefined;
   briefingAllowed?: boolean;
   historyCoverage?: 'loading' | 'partial' | 'filtered' | 'unavailable' | 'complete';
@@ -135,6 +136,7 @@ export default function DashboardContent({
   debtsRemainingCents,
   saldoIsCash = false,
   cashForecastBalanceReady = true,
+  spendingCommitmentsStatus = 'ready',
   monthlyTotalsStatus,
   briefingAllowed = false,
   historyCoverage = 'loading',
@@ -239,6 +241,14 @@ export default function DashboardContent({
     return Math.max(0, daysInMonth - today.getDate());
   }, []);
 
+  const spendingPowerNotice = historyCoverage === 'loading' ? 'Carregando lançamentos para calcular a estimativa…'
+    : historyCoverage === 'partial' ? 'Ainda faltam lançamentos para calcular a estimativa.'
+    : historyCoverage === 'filtered' ? 'Remova os filtros em Movimentações para calcular a estimativa.'
+    : historyCoverage === 'unavailable' ? 'O histórico não pôde ser carregado.'
+    : !cashForecastBalanceReady ? 'Não foi possível confirmar o saldo atual.'
+    : spendingCommitmentsStatus === 'loading' ? 'Carregando faturas e despesas fixas…'
+    : spendingCommitmentsStatus === 'unavailable' ? 'Não foi possível conferir faturas ou despesas fixas.'
+    : null;
   const spendingPower = useSpendingPower({
     saldo,
     recurringTasks,
@@ -384,7 +394,7 @@ export default function DashboardContent({
       />
 
       {/* Modo crise — condicional, substitui/complementa SpendingPower em danger */}
-      {hasFinancialData && spendingPower.zone === 'danger' && (
+      {hasFinancialData && spendingPowerNotice === null && spendingPower.zone === 'danger' && (
         <motion.div variants={itemVariants}>
           <CrisisModeCard
             availableCents={spendingPower.availableCents}
@@ -396,7 +406,16 @@ export default function DashboardContent({
       {/* 3. Posso gastar hoje? */}
       {hasFinancialData && (
         <motion.div variants={itemVariants}>
-          <SpendingPowerBadge power={spendingPower} remainingDays={remainingDays} />
+          <section aria-label="Posso gastar hoje?">
+            {spendingPowerNotice === null ? (
+              <SpendingPowerBadge power={spendingPower} remainingDays={remainingDays} />
+            ) : (
+              <div className="rounded-2xl border border-quantum-border bg-quantum-card/40 p-4">
+                <p className="text-[11px] font-semibold text-quantum-fgMuted">Posso gastar hoje?</p>
+                <p role="status" className="mt-2 text-sm text-quantum-fgMuted">{spendingPowerNotice}</p>
+              </div>
+            )}
+          </section>
         </motion.div>
       )}
 

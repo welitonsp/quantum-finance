@@ -82,6 +82,9 @@ try {
   const projections = page.getByRole('button', { name: 'Expandir Análises & Projeções' });
   await projections.click();
   const forecast = page.getByRole('region', { name: 'Projeção de Fluxo de Caixa' });
+  const spending = page.getByRole('region', { name: 'Posso gastar hoje?' });
+  await expect(spending.getByRole('status')).toContainText('Não foi possível confirmar o saldo atual');
+  await expect(spending.getByText(/R\$/)).toHaveCount(0);
   await expect(forecast.getByRole('status')).toContainText('Não foi possível confirmar o saldo de referência');
   await expect(forecast.getByText('Saldo em 30 dias', { exact: true })).toHaveCount(0);
 
@@ -89,7 +92,29 @@ try {
   await page.reload();
   await projections.click();
   await expect(forecast.getByText('Saldo em 30 dias', { exact: true })).toBeVisible();
+  await expect(spending.getByText(/Estimativa com base no saldo/)).toBeVisible();
+  console.log('PASS: Posso gastar não usa a abertura e volta após recuperar o saldo atual.');
   console.log('PASS: projeção não usa saldo de abertura quando a consulta falha e volta após recuperar o saldo atual.');
+
+  const cardsRequest = url => url.pathname === '/rest/v1/credit_cards';
+  const rejectCardsRequest = route => route.fulfill({
+    status: 503, headers: { 'access-control-allow-origin': '*' },
+    json: { code: 'TEST_CARDS_UNAVAILABLE', message: 'Falha simulada dos cartões no ambiente local' },
+  });
+  await page.route(cardsRequest, rejectCardsRequest);
+  const failedCards = page.waitForResponse(response => cardsRequest(new URL(response.url())) && response.status() === 503);
+  await page.reload();
+  await failedCards;
+  await expect(spending.getByRole('status')).toBeVisible();
+  await expect(spending.getByText(/R\$/)).toHaveCount(0);
+  // O GET 503 é repetido com backoff pela SDK. Espere o estado terminal
+  // sem exigir que apareça enquanto as tentativas ainda estão em curso.
+  await expect(spending.getByRole('status')).toContainText('Não foi possível conferir faturas ou despesas fixas', { timeout: 20_000 });
+  await expect(spending.getByText(/R\$/)).toHaveCount(0);
+  await page.unroute(cardsRequest, rejectCardsRequest);
+  await page.reload();
+  await expect(spending.getByText(/Estimativa com base no saldo/)).toBeVisible();
+  console.log('PASS: Posso gastar não interpreta falha de cartões como nenhuma fatura; volta com lista vazia confirmada.');
 
 } finally {
   await browser.close();

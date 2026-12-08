@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, waitFor, act } from '@testing-library/react';
 
 const calls: Array<{ op: string; args: unknown[] }> = [];
-let selectResult: { data: unknown; error: unknown } = { data: [], error: null };
+let selectResult: { data: unknown; error: unknown; count?: number } = { data: [], error: null };
 let writeResult: { data: unknown; error: unknown } = { data: { id: 'new-id' }, error: null };
 
 function builder() {
@@ -70,6 +70,19 @@ describe('useCreditCardStoreSupabase', () => {
     expect(client.channel).toHaveBeenCalledWith('credit_cards:u1');
     unmount();
     expect(client.removeChannel).toHaveBeenCalled();
+  });
+
+  it.each([
+    [null, { code: '57014' }, 0, false],
+    [[{ id: 'c1' }], null, 2, false],
+    [[], null, 0, true],
+    [[{ id: 'c1' }], null, 1, true],
+  ] as const)('distingue lista de cartões indisponível, truncada e confirmada: %o', async (data, error, count, ready) => {
+    selectResult = { data, error, count };
+    const { result } = renderHook(() => useCreditCardStoreSupabase('u1'));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.readyForEstimates).toBe(ready);
+    expect(calls.find(call => call.op === 'select')?.args[1]).toEqual({ count: 'exact' });
   });
 
   it('addCard grava limite em centavos e active padrão true', async () => {

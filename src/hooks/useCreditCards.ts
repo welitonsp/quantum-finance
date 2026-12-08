@@ -69,6 +69,7 @@ interface UseCreditCardsReturn {
   /** Soma das faturas a pagar (fechada ainda não vencida + aberta), líquidas, de todos os cartões, em centavos. */
   totalFaturaCents: import('../shared/types/money').Centavos;
   loading: boolean;
+  readyForEstimates: boolean;
   addCard: (data: CreditCardWriteInput) => Promise<string>;
   updateCard: (id: string, data: CreditCardUpdateInput) => Promise<void>;
   removeCard: (id: string) => Promise<void>;
@@ -88,6 +89,7 @@ export type CreditCardUpdateInput = Partial<Omit<CreditCard, 'limit'>> & {
 export interface CreditCardStore {
   cards: CreditCard[];
   loading: boolean;
+  readyForEstimates: boolean;
   addCard: (data: CreditCardWriteInput) => Promise<string>;
   updateCard: (id: string, data: CreditCardUpdateInput) => Promise<void>;
   removeCard: (id: string) => Promise<void>;
@@ -96,8 +98,10 @@ export interface CreditCardStore {
 function useCreditCardStoreFirebase(uid: string): CreditCardStore {
   const [cards, setCards]     = useState<CreditCard[]>([]);
   const [loading, setLoading] = useState(true);
+  const [readyUid, setReadyUid] = useState<string | null>(null);
 
   useEffect(() => {
+    setReadyUid(null);
     if (!uid) { setCards([]); setLoading(false); return; }
 
     setLoading(true);
@@ -113,9 +117,10 @@ function useCreditCardStoreFirebase(uid: string): CreditCardStore {
         }));
         data.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
         setCards(data);
+        setReadyUid(uid);
         setLoading(false);
       },
-      (err) => { logSanitizedFirebaseError('credit_cards_load', err); setLoading(false); }
+      (err) => { logSanitizedFirebaseError('credit_cards_load', err); setReadyUid(null); setLoading(false); }
     );
 
     return () => unsub();
@@ -148,14 +153,14 @@ function useCreditCardStoreFirebase(uid: string): CreditCardStore {
     await deleteDoc(doc(db, 'users', uid, 'creditCards', id));
   }, [uid]);
 
-  return { cards, loading, addCard, updateCard, removeCard };
+  return { cards, loading, readyForEstimates: readyUid === uid, addCard, updateCard, removeCard };
 }
 
 const useCreditCardStore: (uid: string) => CreditCardStore =
   DATA_BACKEND === 'supabase' ? useCreditCardStoreSupabase : useCreditCardStoreFirebase;
 
 export function useCreditCards(uid: string, transactions: Transaction[] = []): UseCreditCardsReturn {
-  const { cards, loading, addCard, updateCard, removeCard } = useCreditCardStore(uid);
+  const { cards, loading, readyForEstimates, addCard, updateCard, removeCard } = useCreditCardStore(uid);
 
   const cardsWithMetrics = useMemo((): CreditCardWithMetrics[] => {
     return cards.map(card => ({ ...card, metrics: calcCardMetrics(card, transactions) }));
@@ -212,5 +217,5 @@ export function useCreditCards(uid: string, transactions: Transaction[] = []): U
     [cardsWithMetrics],
   );
 
-  return { cards: cardsWithMetrics, totalFaturaCents, loading, addCard, updateCard, removeCard, payInvoice };
+  return { cards: cardsWithMetrics, totalFaturaCents, loading, readyForEstimates, addCard, updateCard, removeCard, payInvoice };
 }

@@ -253,6 +253,12 @@ Alertas de orçamento e Orçamentos Quânticos aguardam histórico completo, sem
 
 O resumo diário local aguarda histórico completo antes de apresentar anomalias, taxa de poupança, estimativa ou sugestão de criar orçamento. Qualquer confirmação de orçamento em aberto é descartada se a cobertura deixa de ser completa. A estimativa é identificada como resultado do mês (receitas estimadas menos despesas), não saldo da conta; sem movimento do mês não vira uma projeção de R$ 0. O resultado recalcula quando mudam as receitas recorrentes pendentes. Não modifica o Briefing IA, as fórmulas ou o banco.
 
+**Publicação do Briefing de Hoje.** [PR #737](https://github.com/welitonsp/quantum-finance/pull/737) em produção, SHA `d96c521d12c8ec6275e5bac8965f928f9874cc84`. Os [63 testes de navegador](https://github.com/welitonsp/quantum-finance/actions/runs/48139096652/job/147740515081) passaram, com a estimativa de volta após a paginação.
+
+### C04 · Fontes do cartão “Posso gastar hoje?”
+
+O cartão e o modo crise aguardam histórico completo e as leituras de saldo, cartões e recorrências. Na tela Hoje com Supabase, não usam abertura ou consulta de cartões com erro ou truncada; zero cartões confirmado não equivale a uma falha. O cartão rotula o valor como estimativa com base no saldo e nos compromissos registrados, não garantia de disponibilidade bancária. A fórmula permanece a mesma e o recorte não confirma obrigações não registradas, faturas com o emissor ou completude de outras superfícies.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).

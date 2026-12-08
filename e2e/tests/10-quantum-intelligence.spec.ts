@@ -156,6 +156,9 @@ test('Central Quantum AI e Briefing IA aguardam histórico completo', async ({ p
   await expect(page.getByRole('button', { name: 'Carregar mais lançamentos', exact: true })).toBeEnabled();
   await expect(page.getByRole('heading', { name: 'Evolução do período', exact: true })).toHaveCount(0);
   await expect(page.getByRole('region', { name: 'Indicadores do mês' })).toHaveCount(0);
+  const spending = page.getByRole('region', { name: 'Posso gastar hoje?' });
+  await expect(spending.getByRole('status')).toContainText('Ainda faltam lançamentos');
+  await expect(spending.getByText(/R\$/)).toHaveCount(0);
   const alerts = page.getByRole('region', { name: 'Alertas e ações urgentes' });
   const budgets = page.getByRole('region', { name: 'Orçamentos Quânticos' });
   await expect(alerts.getByRole('status')).toContainText('Ainda faltam lançamentos');
@@ -192,6 +195,7 @@ test('Central Quantum AI e Briefing IA aguardam histórico completo', async ({ p
   const overBudget = alerts.getByRole('button', { name: 'Orçamento estourado: Outros' });
   await expect(overBudget).toContainText(/501,00/);
   await expect(overBudget).toContainText(/500,50/);
+  await expect(spending.getByText(/Estimativa com base no saldo/)).toBeVisible();
   await expect(budgets.getByText(/1 categoria/)).toBeVisible();
   const requestsBeforePrivacy = briefingExpenses.length;
 
