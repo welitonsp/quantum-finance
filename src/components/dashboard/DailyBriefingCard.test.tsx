@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { DailyBriefingCard } from './DailyBriefingCard';
 import type { Centavos } from '../../shared/types/money';
@@ -38,5 +38,29 @@ describe('DailyBriefingCard — poupança do mês', () => {
     renderCard([tx('a', 'entrada', 100000, `${month()}-01`), tx('b', 'saida', 75000, `${month()}-01`)]);
     expect(screen.getByText('Taxa de poupança do mês')).toBeInTheDocument();
     expect(screen.getByText('25,0%')).toBeInTheDocument();
+  });
+});
+
+describe('DailyBriefingCard — resultado do mês', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('mostra resultado mensal, não saldo de conta, e recalcula quando muda a receita prevista', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 0, 10, 12));
+    const props = {
+      transactions: [tx('despesa', 'saida', 10000, '2026-01-01')],
+      accounts: [], cardOpenInvoicesCents: 0 as Centavos, currentMonth: '2026-01', budgets: [],
+    };
+    const { rerender } = render(<DailyBriefingCard {...props} />);
+    expect(screen.getByText(/Resultado previsto do mês/)).toBeInTheDocument();
+    expect(screen.getByText(/R\$\s?310,00/)).toBeInTheDocument();
+    rerender(<DailyBriefingCard {...props} pendingRecurringIncomeCents={50000 as Centavos} />);
+    expect(screen.getByText(/R\$\s?190,00/)).toBeInTheDocument();
+    expect(screen.queryByText(/R\$\s?310,00/)).not.toBeInTheDocument();
+  });
+
+  it('não mostra projeção a partir de histórico vazio', () => {
+    renderCard([]);
+    expect(screen.queryByText('Briefing de Hoje')).not.toBeInTheDocument();
   });
 });

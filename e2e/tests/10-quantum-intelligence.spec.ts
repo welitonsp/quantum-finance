@@ -149,6 +149,8 @@ test('Central Quantum AI e Briefing IA aguardam histórico completo', async ({ p
   await page.getByRole('button', { name: 'Expandir Saúde Financeira' }).click();
   await expect(page.getByRole('status').filter({ hasText: /Briefing IA pausado.*Carregue os lançamentos/ })).toBeVisible();
   expect(briefingExpenses).toEqual([]);
+  await expect(page.getByRole('status').filter({ hasText: /Briefing de Hoje pausado.*Ainda faltam lançamentos/ })).toBeVisible();
+  await expect(page.getByText(/Resultado previsto do mês/)).toHaveCount(0);
   await page.getByRole('button', { name: 'Expandir Análises & Projeções' }).click();
   await expect(page.getByRole('status').filter({ hasText: /Indicadores e gráficos pausados.*Ainda faltam lançamentos/ })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Carregar mais lançamentos', exact: true })).toBeEnabled();
@@ -180,6 +182,9 @@ test('Central Quantum AI e Briefing IA aguardam histórico completo', async ({ p
   await page.getByRole('button', { name: 'Expandir Saúde Financeira' }).click();
   await expect(main.getByText('Resumo sintético do Playwright.')).toBeVisible();
   expect(briefingExpenses).toContain(501);
+  if (now.getDate() < new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate()) {
+    await expect(main.getByText(/Resultado previsto do mês/)).toBeVisible();
+  }
   await page.getByRole('button', { name: 'Expandir Análises & Projeções' }).click();
   await expect(main.getByRole('heading', { name: 'Evolução do período', exact: true })).toBeVisible();
   await expect(main.getByRole('list', { name: 'Valores por categoria' })).toContainText(/501,00/);

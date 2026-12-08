@@ -1,4 +1,4 @@
-import { useMemo, useCallback, useState, lazy, Suspense } from 'react';
+import { useMemo, useCallback, useEffect, useState, lazy, Suspense } from 'react';
 import { motion } from 'framer-motion';
 import {
   AlertTriangle,
@@ -194,6 +194,11 @@ export default function DashboardContent({
 
   // Budget insights — lifted here so ProactiveBriefing and BudgetWidget share one subscription
   const { budgets, insights: budgetInsights, loading: budgetsLoading } = useBudgets(user?.uid ?? '', txSet);
+  const dailyBriefingNotice = historyCoverage === 'loading' ? 'Carregando histórico para o Briefing de Hoje…'
+    : historyCoverage === 'filtered' ? 'Briefing de Hoje pausado. Remova os filtros em Movimentações.'
+    : historyCoverage === 'partial' ? 'Briefing de Hoje pausado. Ainda faltam lançamentos no histórico.'
+    : historyCoverage === 'unavailable' ? 'Briefing de Hoje indisponível. O histórico não pôde ser carregado.'
+    : null;
   const budgetCoverageNotice = historyCoverage === 'loading' ? 'Carregando lançamentos para conferir os orçamentos…'
     : historyCoverage === 'filtered' ? 'Orçamentos pausados. Remova os filtros em Movimentações.'
     : historyCoverage === 'partial' ? 'Orçamentos pausados. Ainda faltam lançamentos no histórico.'
@@ -314,21 +319,26 @@ export default function DashboardContent({
 
   const { status: insightAgentStatus, error: insightAgentError, runAction: runInsightAction, reset: resetInsightAgent } = useAgentAction();
 
+  useEffect(() => {
+    if (dailyBriefingNotice !== null) setInsightProposal(null);
+  }, [dailyBriefingNotice]);
+
   const handleInsightPropose = useCallback((
     proposal: ActionProposal,
     pres: BudgetProposalPresentation,
   ) => {
+    if (dailyBriefingNotice !== null) return;
     resetInsightAgent();
     setInsightProposal({ proposal, ...pres });
-  }, [resetInsightAgent]);
+  }, [dailyBriefingNotice, resetInsightAgent]);
 
   const handleInsightConfirm = useCallback(async () => {
-    if (!insightProposal || !user?.uid) return;
+    if (dailyBriefingNotice !== null || !insightProposal || !user?.uid) return;
     await runInsightAction(insightProposal.proposal, {
       intent: 'create_budget_proposal',
       question: insightProposal.question,
     });
-  }, [insightProposal, user?.uid, runInsightAction]);
+  }, [dailyBriefingNotice, insightProposal, user?.uid, runInsightAction]);
 
   return (
     <motion.div
@@ -410,16 +420,20 @@ export default function DashboardContent({
 
             {/* Briefing diário — top 3 insights determinísticos */}
             <motion.div variants={itemVariants}>
-              <DailyBriefingCard
-                transactions={txSet}
-                accounts={accounts}
-                cardOpenInvoicesCents={totalFaturaCents}
-                currentMonth={todayYYYYMM}
-                budgets={budgets}
-                pendingRecurringIncomeCents={pendingIncomeCents}
-                onNavigate={setCurrentPage}
-                onPropose={handleInsightPropose}
-              />
+              {dailyBriefingNotice === null ? (
+                <DailyBriefingCard
+                  transactions={txSet}
+                  accounts={accounts}
+                  cardOpenInvoicesCents={totalFaturaCents}
+                  currentMonth={todayYYYYMM}
+                  budgets={budgets}
+                  pendingRecurringIncomeCents={pendingIncomeCents}
+                  onNavigate={setCurrentPage}
+                  onPropose={handleInsightPropose}
+                />
+              ) : (
+                <p role="status" className="text-sm text-quantum-fgMuted">{dailyBriefingNotice}</p>
+              )}
             </motion.div>
 
             {/* Metas de poupança */}
@@ -665,7 +679,7 @@ export default function DashboardContent({
       </DashboardSection>
 
       {/* ── CONFIRMAÇÃO DE ORÇAMENTO VIA INSIGHT ─────────────── */}
-      {insightProposal && (
+      {dailyBriefingNotice === null && insightProposal && (
         <ActionConfirmationSheet
           open={!!insightProposal}
           onClose={() => { setInsightProposal(null); resetInsightAgent(); }}
