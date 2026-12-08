@@ -258,21 +258,32 @@ export function useDashboardData(
     });
   }, [transactions, timeRange]);
 
+  // Resultado do orçamento: transferências, quitação de fatura e movimentos
+  // de principal de investimento não são renda ou consumo. Use a mesma base
+  // para totais, evolução e categorias, sem mudar os lançamentos gravados.
+  const budgetFlow = useMemo(() => filtered.flatMap(tx => {
+    if (isTransfer(tx.type) || isInvoicePayment(tx) || isInvestmentMovement(tx)) return [];
+    const direction: 'income' | 'expense' | null = checkIncome(tx.type) ? 'income' : checkExpense(tx.type) ? 'expense' : null;
+    return direction ? [{ tx, direction, cents: Math.abs(txValueCents(tx)) }] : [];
+  }), [filtered]);
+
   const kpis = useMemo((): DashboardKPIs => {
     let totalBalance = new Decimal(0);
     let totalIncome  = new Decimal(0);
     let totalExpense = new Decimal(0);
 
+    // Líquido dos lançamentos, não o saldo bancário: mantém aporte/resgate
+    // como movimento, mas não lança transferência interna nem fatura em dobro.
     transactions.forEach(tx => {
+      if (isTransfer(tx.type) || isInvoicePayment(tx)) return;
       const val = new Decimal(Math.abs(txValueCents(tx)));
-      if (checkIncome(tx.type))         totalBalance = totalBalance.plus(val);
-      else if (!isInvoicePayment(tx))   totalBalance = totalBalance.minus(val);
+      if (checkIncome(tx.type)) totalBalance = totalBalance.plus(val);
+      else if (checkExpense(tx.type)) totalBalance = totalBalance.minus(val);
     });
 
-    filtered.forEach(tx => {
-      const val = new Decimal(Math.abs(txValueCents(tx)));
-      if (checkIncome(tx.type))         totalIncome  = totalIncome.plus(val);
-      else if (!isInvoicePayment(tx))   totalExpense = totalExpense.plus(val);
+    budgetFlow.forEach(({ direction, cents }) => {
+      if (direction === 'income') totalIncome = totalIncome.plus(cents);
+      else totalExpense = totalExpense.plus(cents);
     });
 
     return {
@@ -280,19 +291,17 @@ export function useDashboardData(
       totalIncome:  fromCentavos(totalIncome.toNumber()),
       totalExpense: fromCentavos(totalExpense.toNumber()),
     };
-  }, [transactions, filtered]);
+  }, [transactions, budgetFlow]);
 
   const timelineData = useMemo((): TimelineDataPoint[] => {
     const map = new Map<string, { income: Decimal; expense: Decimal }>();
 
-    filtered.forEach(tx => {
+    budgetFlow.forEach(({ tx, direction, cents }) => {
       const d = resolveDate(tx.date || tx.createdAt);
       if (!d) return;
       const key   = d.toISOString().slice(0, 10);
       const entry = map.get(key) ?? { income: new Decimal(0), expense: new Decimal(0) };
-      const val   = new Decimal(Math.abs(txValueCents(tx)));
-      if (checkIncome(tx.type))         entry.income  = entry.income.plus(val);
-      else if (!isInvoicePayment(tx))   entry.expense = entry.expense.plus(val);
+      entry[direction] = entry[direction].plus(cents);
       map.set(key, entry);
     });
 
@@ -303,16 +312,16 @@ export function useDashboardData(
         expense: fromCentavos(expense.toNumber()),
       }))
       .sort((a, b) => a.date.localeCompare(b.date));
-  }, [filtered]);
+  }, [budgetFlow]);
 
   const categoryData = useMemo((): CategoryChartPoint[] => {
     const map = new Map<string, Decimal>();
 
-    filtered.forEach(tx => {
-      if (!checkExpense(tx.type) || isInvoicePayment(tx)) return;
+    budgetFlow.forEach(({ tx, direction, cents }) => {
+      if (direction !== 'expense') return;
       const cat = tx.category || 'Diversos';
       map.set(cat, (map.get(cat) ?? new Decimal(0)).plus(
-        new Decimal(Math.abs(txValueCents(tx)))
+        cents
       ));
     });
 
@@ -323,7 +332,7 @@ export function useDashboardData(
         color: categoryColor(name, categories, index),
       }))
       .sort((a, b) => b.value - a.value);
-  }, [categories, filtered]);
+  }, [categories, budgetFlow]);
 
   return { kpis, timelineData, categoryData, timeRange, setTimeRange, loading };
 }

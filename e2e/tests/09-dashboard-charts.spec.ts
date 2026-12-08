@@ -3,7 +3,7 @@ import { dismissOnboardingIfPresent } from '../helpers/onboarding';
 import { getAnonUsers, seedAccounts } from '../helpers/emulator';
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`gráficos com valores sintéticos e privacidade no tema ${theme}`, async ({ page, request }, testInfo) => {
+  test(`gráficos excluem transferências e principal de investimentos no tema ${theme}`, async ({ page, request }, testInfo) => {
     await page.setViewportSize(theme === 'dark' ? { width: 390, height: 844 } : { width: 1440, height: 900 });
     await page.addInitScript((value) => localStorage.setItem('theme', value), theme);
     await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
@@ -15,18 +15,26 @@ for (const theme of ['light', 'dark'] as const) {
     const now = new Date().toISOString();
     const date = now.slice(0, 10);
     for (const { project, uid } of users) {
-      for (const { type, cents } of [{ type: 'entrada', cents: 126007 }, { type: 'saida', cents: 31042 }]) {
-        const response = await request.patch(`http://127.0.0.1:8080/v1/projects/${project}/databases/(default)/documents/users/${uid}/transactions/chart-fixture-${type}`, {
+      for (const [id, type, cents, description, category, invoiceMonth] of [
+        ['renda', 'entrada', 126007, 'Renda fictícia', 'Renda fictícia', ''],
+        ['despesa', 'saida', 31042, 'Gasto fictício', 'Alimentação fictícia', ''],
+        ['aporte', 'saida', 50000, 'Aplicação CDB', 'Investimento', ''],
+        ['resgate', 'entrada', 35000, 'Resgate CDB', 'Investimento', ''],
+        ['transferencia', 'transferencia', 20000, 'Transferência interna', 'Transferência fictícia', ''],
+        ['fatura', 'saida', 10000, 'Liquidação de fatura', 'Fatura fictícia', date.slice(0, 7)],
+      ] as const) {
+        const response = await request.patch(`http://127.0.0.1:8080/v1/projects/${project}/databases/(default)/documents/users/${uid}/transactions/chart-fixture-${id}`, {
           headers: { Authorization: 'Bearer owner' },
           data: {
             fields: {
               title: { stringValue: 'Movimentação fictícia P5' },
-              description: { stringValue: 'Movimentação fictícia P5' },
+              description: { stringValue: description },
               accountId: { stringValue: 'chart-demo' },
               date: { stringValue: date },
               createdAt: { timestampValue: now },
               type: { stringValue: type },
-              category: { stringValue: 'Alimentação fictícia' },
+              category: { stringValue: category },
+              ...(invoiceMonth ? { paidInvoiceMonth: { stringValue: invoiceMonth } } : {}),
               value_cents: { integerValue: String(cents) },
               schemaVersion: { integerValue: '2' },
             },
@@ -50,6 +58,7 @@ for (const theme of ['light', 'dark'] as const) {
     const list = categories.getByRole('list', { name: 'Valores por categoria' });
     await expect(list).toContainText('Alimentação fictícia');
     await expect(list).toContainText(/310,42/);
+    await expect(list.getByRole('listitem')).toHaveCount(1);
     for (const figure of [trends, categories]) {
       const box = await figure.boundingBox();
       expect(box).not.toBeNull();

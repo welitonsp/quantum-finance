@@ -19,7 +19,7 @@ export default function WealthKPIs({ kpis, loading }: Props) {
   }
 
   const items = [
-    { label: 'Saldo Total', value: kpis.totalBalance, colorClass: 'text-quantum-fg'  },
+    { label: 'Movimento líquido acumulado', value: kpis.totalBalance, colorClass: 'text-quantum-fg'  },
     { label: 'Receitas',    value: kpis.totalIncome,  colorClass: 'text-emerald-400' },
     { label: 'Despesas',    value: kpis.totalExpense, colorClass: 'text-red-400'     },
   ] as const;

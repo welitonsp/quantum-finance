@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { renderHook } from '@testing-library/react';
+import { act, renderHook } from '@testing-library/react';
 
-import { useFinancialData } from './useFinancialData';
+import { useDashboardData, useFinancialData } from './useFinancialData';
 import type { Transaction } from '../shared/types/transaction';
 import type { Centavos } from '../shared/types/money';
 
@@ -58,5 +58,48 @@ describe('useFinancialData — saldo e totais do mês', () => {
     expect(g.receitas).toBe(9000);
     expect(g.patrimonio).toBe(5250);
     expect(g.dividas).toBe(2000);
+  });
+});
+
+describe('useDashboardData — resultado do orçamento e movimento líquido', () => {
+  it('alinha totais, categorias e evolução sem tratar aportes ou transferências como consumo', () => {
+    const rows = [
+      tx({ type: 'entrada', description: 'Salário', value_cents: c(126007) }),
+      tx({ type: 'saida', category: 'Alimentação', value_cents: c(31042) }),
+      tx({ type: 'entrada', description: 'REND PAGO APLIC AUT MAIS', value_cents: c(2025) }),
+      tx({ type: 'saida', description: 'Aplicação CDB', category: 'Investimento', value_cents: c(50000) }),
+      tx({ type: 'entrada', description: 'Resgate CDB', category: 'Investimento', value_cents: c(35000) }),
+      tx({ type: 'transferencia', category: 'Transferência', value_cents: c(20000) }),
+      tx({ type: 'saida', paidInvoiceMonth: '2026-02', value_cents: c(10000) }),
+    ];
+    const { result } = renderHook(() => ({
+      dashboard: useDashboardData(rows, false),
+      month: useFinancialData(rows, 'geral', 3, 2026),
+    }));
+    act(() => result.current.dashboard.setTimeRange('all'));
+
+    expect(result.current.dashboard.kpis).toEqual({
+      totalIncome: 1280.32, totalExpense: 310.42, totalBalance: 819.9,
+    });
+    expect(result.current.dashboard.timelineData).toEqual([
+      { date: expect.any(String), income: 1280.32, expense: 310.42 },
+    ]);
+    expect(result.current.dashboard.categoryData).toMatchObject([{ name: 'Alimentação', value: 310.42 }]);
+    expect(result.current.dashboard.categoryData).toHaveLength(1);
+    expect(result.current.month.moduleBalances.geral).toMatchObject({
+      receitas: 1280.32, despesas: 310.42, saldo: 819.9,
+    });
+  });
+
+  it('sem consumo ou renda, não cria dias ou categorias artificiais', () => {
+    const rows = [
+      tx({ type: 'transferencia', value_cents: c(10000) }),
+      tx({ type: 'saida', category: 'Investimento', value_cents: c(20000) }),
+    ];
+    const { result } = renderHook(() => useDashboardData(rows, false));
+    act(() => result.current.setTimeRange('all'));
+    expect(result.current.kpis).toEqual({ totalIncome: 0, totalExpense: 0, totalBalance: -200 });
+    expect(result.current.timelineData).toEqual([]);
+    expect(result.current.categoryData).toEqual([]);
   });
 });
