@@ -4,7 +4,7 @@ import { formatBRL, toCentavos } from '../shared/types/money';
 import type { Centavos } from '../shared/types/money';
 import { getTransactionCentavos, isInvoicePayment } from '../utils/transactionUtils';
 import type { TimeRange } from './useFinancialData';
-import { parseTxDate } from '../shared/lib/txDate';
+import { parseTxDate, todayLocalISO } from '../shared/lib/txDate';
 
 export type InsightSeverity = 'critical' | 'warning' | 'info' | 'positive';
 
@@ -52,13 +52,16 @@ function groupByCat(txs: Transaction[]): Record<string, number> {
   return map;
 }
 
-function isoWeek(date: Date): string {
-  const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
-  const day = d.getUTCDay() || 7;
-  d.setUTCDate(d.getUTCDate() + 4 - day);
-  const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
-  const wn = Math.ceil((((d.getTime() - yearStart.getTime()) / 86400000) + 1) / 7);
-  return `${d.getUTCFullYear()}-W${String(wn).padStart(2, '0')}`;
+function closedWeekBoundaries(now: Date) {
+  const monday = now.getDate() - (now.getDay() + 6) % 7;
+  const atDay = (offset: number) => new Date(now.getFullYear(), now.getMonth(), monday + offset);
+  return { olderStart: atDay(-14), latestStart: atDay(-7), currentStart: atDay(0) };
+}
+
+function weekRangeLabel(start: Date) {
+  const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 6);
+  const label = (date: Date) => todayLocalISO(date).split('-').reverse().join('/');
+  return `${label(start)} a ${label(end)}`;
 }
 
 export function computeCopilotInsights(
@@ -175,30 +178,29 @@ export function computeCopilotInsights(
     });
   }
 
-  // ── 4. Semana atual vs semana anterior ─────────────────────────────────────
-  const curWeek  = isoWeek(now);
-  const prevDate = new Date(now.getTime() - 7 * 86400000);
-  const prevWeek = isoWeek(prevDate);
+  // ── 4. Duas semanas encerradas (segunda a domingo) ─────────────────────────
+  const { olderStart, latestStart, currentStart } = closedWeekBoundaries(now);
+  let latestWeekCents = 0;
+  let olderWeekCents = 0;
+  for (const tx of transactions) {
+    if (!isExpense(tx)) continue;
+    const date = parseTxDate(tx.date);
+    if (date >= latestStart && date < currentStart) latestWeekCents += txCents(tx);
+    else if (date >= olderStart && date < latestStart) olderWeekCents += txCents(tx);
+  }
 
-  const curWeekTxs  = transactions.filter(tx => isoWeek(parseTxDate(tx.date ?? '')) === curWeek  && isExpense(tx));
-  const prevWeekTxs = transactions.filter(tx => isoWeek(parseTxDate(tx.date ?? '')) === prevWeek && isExpense(tx));
-
-  const curWeekCents  = curWeekTxs.reduce((s, tx) => s + txCents(tx), 0);
-  const prevWeekCents = prevWeekTxs.reduce((s, tx) => s + txCents(tx), 0);
-
-  if (prevWeekCents > 0 && curWeekCents > 0) {
-    const weekDelta = ((curWeekCents - prevWeekCents) / prevWeekCents) * 100;
+  if (olderWeekCents > 0 && latestWeekCents > 0) {
+    const weekDelta = ((latestWeekCents - olderWeekCents) / olderWeekCents) * 100;
     if (Math.abs(weekDelta) >= 20) {
       const isUp = weekDelta > 0;
+      const percent = Math.round(Math.abs(weekDelta));
       insights.push({
         id:       'week-delta',
         severity: isUp && weekDelta >= 40 ? 'warning' : isUp ? 'info' : 'positive',
         emoji:    isUp ? '📊' : '✅',
-        title:    isUp ? 'Gastos Semanais Acima' : 'Ótima Semana!',
-        body:     isUp
-          ? `Esta semana você gastou ${Math.round(weekDelta)}% mais que na semana passada (${formatBRL(curWeekCents as Centavos)} vs ${formatBRL(prevWeekCents as Centavos)}).`
-          : `Esta semana você gastou ${Math.round(Math.abs(weekDelta))}% menos que na semana passada — boa contenção!`,
-        metric:   `${isUp ? '+' : '-'}${Math.round(Math.abs(weekDelta))}% semana`,
+        title:    isUp ? 'Gastos aumentaram na última semana fechada' : 'Gastos caíram na última semana fechada',
+        body:     `De ${weekRangeLabel(latestStart)}, você registrou ${formatBRL(latestWeekCents as Centavos)} em gastos, ${percent}% a ${isUp ? 'mais' : 'menos'} que de ${weekRangeLabel(olderStart)} (${formatBRL(olderWeekCents as Centavos)}).`,
+        metric:   `${isUp ? '+' : '-'}${percent}%`,
       });
     }
   }
