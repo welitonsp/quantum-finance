@@ -507,7 +507,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                 )}
                 {(['reports', 'timeline', 'calendar', 'ir'] as const).some(t => t === currentPage) && (
                   <>
-                    {currentPage === 'reports'  && (
+                    {currentPage === 'reports'  && !privateWorkspaceTitle && (
                       <ReportsContent
                         transactions={allTransactions}
                         accounts={accounts}
