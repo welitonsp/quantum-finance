@@ -93,6 +93,8 @@ interface Props {
   /** true quando o saldo é o de caixa de hoje (cash_position); a fatura aberta ainda vai sair dele. */
   saldoIsCash?: boolean;
   monthlyTotalsStatus?: 'partial' | 'unavailable' | undefined;
+  briefingAllowed?: boolean;
+  briefingHistoryCoverage?: 'loading' | 'partial' | 'filtered' | 'unavailable' | 'complete';
 }
 
 const containerVariants = {
@@ -130,6 +132,8 @@ export default function DashboardContent({
   debtsRemainingCents,
   saldoIsCash = false,
   monthlyTotalsStatus,
+  briefingAllowed = false,
+  briefingHistoryCoverage = 'loading',
 }: Props) {
   const { currentMonth, currentYear, setCurrentPage } = useNavigation();
   // ── Hero metrics from existing moduleBalances prop ────────────────────────
@@ -499,9 +503,20 @@ export default function DashboardContent({
         <AnomalyAlerts transactions={allTransactions} />
       </motion.div>
 
-      {hasFinancialData && (
+      {hasFinancialData && briefingAllowed && briefingHistoryCoverage !== 'loading' && briefingHistoryCoverage !== 'complete' && (
+        <p role="status" className="text-sm text-quantum-fgMuted">
+          {briefingHistoryCoverage === 'partial'
+            ? 'Briefing IA pausado. Carregue os lançamentos restantes em Movimentações.'
+            : briefingHistoryCoverage === 'filtered'
+              ? 'Briefing IA pausado. Remova os filtros em Movimentações.'
+              : 'Briefing IA pausado. O histórico está indisponível.'}
+        </p>
+      )}
+
+      {hasFinancialData && briefingAllowed && briefingHistoryCoverage === 'complete' && (
       <motion.div variants={itemVariants}>
         <ProactiveBriefing
+          key={`${user?.uid ?? ''}:${timeRange}`}
           uid={user?.uid ?? ''}
           kpis={kpis}
           categoryData={dashCategoryData}

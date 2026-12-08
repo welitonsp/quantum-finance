@@ -342,6 +342,8 @@ describe('DashboardContent — conta sem dados', () => {
         setTransactionToEdit={vi.fn()}
         accounts={accounts}
         recurringTasks={[]}
+        briefingAllowed
+        briefingHistoryCoverage={loading ? 'loading' : 'complete'}
         categories={[]}
         creditCards={[]}
         totalFaturaCents={cents(0)}

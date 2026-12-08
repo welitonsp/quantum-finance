@@ -199,6 +199,12 @@ A Central não renderiza indicadores, anomalias ou relatório enquanto o histór
 
 O cartão usa as recorrências de despesa ativas hoje, com o mesmo equivalente mensal (anuais/12, em centavos) da tela Despesas Fixas, comparado à receita registrada no mês selecionado. Gastos avulsos, recorrências pausadas e receitas recorrentes não entram no numerador. O indicador não reconstrói obrigações de meses passados nem confirma pagamentos. Sem recorrências de despesa ativas ou receita positiva, ou em carregamento/falha de leitura, não exibe percentual de risco. Quando o gasto supera a receita, o percentual real fica visível; só a barra para em 100%. Sem mudanças de schema, permissões ou dados de produção.
 
+**Publicação do cálculo de despesas fixas.** [PR #728](https://github.com/welitonsp/quantum-finance/pull/728) em produção no domínio oficial, SHA `6462ed26bc4e478bc3738fff950d91bbdd8e0023`. [63 testes de navegador](https://github.com/welitonsp/quantum-finance/actions/runs/48095667323/job/147587123789) aprovados, incluindo R$ 400 de recorrência equivalente sobre R$ 1.000 de receita.
+
+### C11 · Cobertura e consentimento no briefing de IA
+
+O Briefing IA existente só é montado com histórico carregado, sem filtros, sem falha de leitura e sem páginas restantes, com consentimento confirmado e modo privacidade desligado. Em histórico parcial, filtrado ou indisponível, mostra o motivo sem disparar a IA. Perder a elegibilidade descarta o briefing anterior. Sem receita ou despesa não se força a geração; respostas antigas não substituem as de uma nova solicitação. Este recorte não redesenha a Home, não altera o modelo nem recalcula outros widgets ou a projeção subjacente.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).
