@@ -1,6 +1,6 @@
 import { renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { useWeeklyCashflow, formatCents } from './useWeeklyCashflow';
+import { useWeeklyCashflow } from './useWeeklyCashflow';
 import type { Transaction, RecurringTask } from '../shared/types/transaction';
 
 // Segunda-feira → startOfWeek = o próprio dia, semanas alinhadas e determinísticas.
@@ -127,20 +127,13 @@ describe('useWeeklyCashflow — recorrentes e previsão', () => {
     expect(dates).toContain('2026-07-05');
   });
 
-  it('limita a 8 eventos futuros ordenados por data', () => {
+  it('retorna todos os eventos futuros ordenados para filtrar antes do limite visual', () => {
     const tasks = Array.from({ length: 12 }, (_, i) =>
       task({ dueDay: 16 + (i % 12), description: `T${i}` }),
     );
     const r = render([], tasks);
-    expect(r.futureEvents.length).toBeLessThanOrEqual(8);
+    expect(r.futureEvents).toHaveLength(24);
     const sorted = [...r.futureEvents].sort((a, b) => a.date.localeCompare(b.date));
     expect(r.futureEvents).toEqual(sorted);
-  });
-});
-
-describe('formatCents', () => {
-  it('formata em reais inteiros, sempre positivo', () => {
-    expect(formatCents(123456)).toBe('R$ 1235');
-    expect(formatCents(-5000)).toBe('R$ 50');
   });
 });

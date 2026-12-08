@@ -1,6 +1,5 @@
 import { useMemo } from 'react';
 import type { Transaction, RecurringTask } from '../shared/types/transaction';
-import { fromCentavos } from '../shared/types/money';
 import { getTransactionCentavos } from '../utils/transactionUtils';
 import { isIncome as checkIncome, isExpense as checkExpense, isInvoicePayment } from '../utils/transactionUtils';
 
@@ -170,11 +169,7 @@ export function useWeeklyCashflow(
 
     return {
       weeks:        [...weeks, ...forecastBuckets],
-      futureEvents: futureEvents.slice(0, 8),
+      futureEvents, // a lista de vencimentos filtra despesas antes de limitar a exibição
     };
   }, [transactions, recurringTasks]);
-}
-
-export function formatCents(cents: number): string {
-  return `R$ ${fromCentavos(Math.abs(cents)).toFixed(0)}`;
 }

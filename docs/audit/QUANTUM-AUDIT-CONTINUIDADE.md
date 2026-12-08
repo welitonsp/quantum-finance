@@ -281,7 +281,13 @@ O gráfico observado depende do histórico sem recortes; a estimativa de duas se
 
 ### C04 · Comparação e sinal no fluxo semanal
 
-A variação de gastos compara as duas últimas semanas encerradas e mostra as datas comparadas, sem confundir a semana atual parcial com a anterior. O resultado estimado e a variação apresentam o sinal e os centavos; a fórmula de previsão não muda. **Pendente:** conferir a possível dupla contagem de recorrências na média histórica e se a agenda de vencimentos mistura receitas e despesas no total.
+A variação de gastos compara as duas últimas semanas encerradas e mostra as datas comparadas, sem confundir a semana atual parcial com a anterior. O resultado estimado e a variação apresentam o sinal e os centavos; a fórmula de previsão não muda. **Pendente:** conferir a possível dupla contagem de recorrências na média histórica.
+
+**Publicação da comparação entre semanas.** [PR #742](https://github.com/welitonsp/quantum-finance/pull/742) em produção, SHA `a242ead35842c86bc6016d8126fbc2412cee25d5`. [Seis regressões específicas](https://github.com/welitonsp/quantum-finance/actions/runs/48161452962/job/147814757312) e [63 testes de navegador](https://github.com/welitonsp/quantum-finance/actions/runs/48161452962/job/147820185932) aprovados.
+
+### C04 · Vencimentos cadastrados no fluxo semanal
+
+O card filtra despesas recorrentes antes de limitar a cinco itens, soma apenas os itens exibidos, indica quantos ficaram fora e preserva centavos. A agenda representa vencimentos cadastrados na janela atual (mês atual e próximo), não o valor em aberto informado pelo banco nem o saldo projetado. O cálculo da estimativa e a janela permanecem iguais.
 
 ## Atualização após a primeira homologação
 

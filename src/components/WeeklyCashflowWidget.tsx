@@ -1,7 +1,6 @@
 import { motion } from 'framer-motion';
 import { BarChart2, CalendarClock, TrendingDown, TrendingUp } from 'lucide-react';
 import type { WeekBucket, FutureEvent } from '../hooks/useWeeklyCashflow';
-import { formatCents } from '../hooks/useWeeklyCashflow';
 import { formatBRL } from '../shared/types/money';
 
 interface Props {
@@ -106,41 +105,39 @@ function formatEventDate(iso: string): string {
 }
 
 function EventsCallout({ events }: { events: FutureEvent[] }) {
-  if (events.length === 0) return null;
-
-  const totalCents = events.reduce((s, e) => s + e.amountCents, 0);
   const expenseEvents = events.filter(e => e.amountCents < 0);
-  const netLabel      = totalCents >= 0 ? `+${formatCents(totalCents)}` : formatCents(totalCents);
-  const netColor      = totalCents >= 0 ? 'text-emerald-400' : 'text-red-400';
+  if (!expenseEvents.length) return null;
+
+  const visibleEvents = expenseEvents.slice(0, 5);
+  const shownTotal = visibleEvents.reduce((sum, event) => sum - event.amountCents, 0);
+  const remaining = expenseEvents.length - visibleEvents.length;
 
   return (
-    <div className="bg-quantum-bgSecondary/60 border border-quantum-border rounded-2xl p-4 mt-4">
-      <div className="flex items-center justify-between mb-3">
-        <div className="flex items-center gap-2">
-          <CalendarClock className="w-4 h-4 text-amber-400" />
-          <p className="text-xs font-semibold text-quantum-fg">Próximos vencimentos</p>
-        </div>
-        <span className={`text-xs font-semibold font-mono ${netColor}`}>{netLabel}</span>
+    <section aria-label="Próximos vencimentos cadastrados" className="bg-quantum-bgSecondary/60 border border-quantum-border rounded-2xl p-4 mt-4">
+      <div className="flex items-center gap-2 mb-3">
+        <CalendarClock className="w-4 h-4 text-amber-400" aria-hidden="true" />
+        <h4 className="text-xs font-semibold text-quantum-fg">Próximos vencimentos cadastrados</h4>
       </div>
-      <div className="flex flex-col gap-1.5">
-        {expenseEvents.slice(0, 5).map((ev, i) => (
-          <div key={i} className="flex items-center justify-between gap-3">
+      <ul className="flex flex-col gap-1.5">
+        {visibleEvents.map((ev, i) => (
+          <li key={i} className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2 min-w-0">
-              <span className="text-[11px] font-mono text-quantum-fgMuted shrink-0">{formatEventDate(ev.date)}</span>
+              <time dateTime={ev.date} className="text-[11px] font-mono text-quantum-fgMuted shrink-0">{formatEventDate(ev.date)}</time>
               <span className="text-[11px] text-quantum-fg truncate">{ev.description}</span>
             </div>
-            <span className="text-[11px] font-semibold font-mono text-red-400 shrink-0">
-              -{formatCents(Math.abs(ev.amountCents))}
-            </span>
-          </div>
+            <span className="text-[11px] font-semibold font-mono text-red-400 shrink-0">{formatBRL(ev.amountCents)}</span>
+          </li>
         ))}
-        {expenseEvents.length > 5 && (
-          <p className="text-[11px] text-quantum-fgMuted mt-1">
-            +{expenseEvents.length - 5} outros vencimentos
-          </p>
-        )}
-      </div>
-    </div>
+      </ul>
+      <p className="mt-3 text-[11px] text-quantum-fgMuted">
+        Total dos itens exibidos: <span className="font-mono font-semibold text-quantum-fg">{formatBRL(shownTotal)}</span>
+      </p>
+      {remaining > 0 && (
+        <p className="text-[11px] text-quantum-fgMuted mt-1">
+          +{remaining} {remaining === 1 ? 'outro vencimento cadastrado' : 'outros vencimentos cadastrados'}
+        </p>
+      )}
+    </section>
   );
 }
 
