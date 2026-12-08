@@ -94,6 +94,7 @@ interface Props {
   saldoIsCash?: boolean;
   cashForecastBalanceReady?: boolean;
   spendingCommitmentsStatus?: 'loading' | 'unavailable' | 'ready';
+  weeklyRecurringStatus?: 'loading' | 'unavailable' | 'ready';
   healthDebtStatus?: 'loading' | 'unavailable' | 'ready';
   monthlyTotalsStatus?: 'partial' | 'unavailable' | undefined;
   briefingAllowed?: boolean;
@@ -138,6 +139,7 @@ export default function DashboardContent({
   saldoIsCash = false,
   cashForecastBalanceReady = true,
   spendingCommitmentsStatus = 'ready',
+  weeklyRecurringStatus = 'ready',
   healthDebtStatus = 'ready',
   monthlyTotalsStatus,
   briefingAllowed = false,
@@ -340,6 +342,14 @@ export default function DashboardContent({
     loading,
   });
 
+  const weeklyHistoryNotice = historyCoverage === 'loading' ? 'Carregando histórico semanal…'
+    : historyCoverage === 'filtered' ? 'Remova os filtros em Movimentações para ver o fluxo semanal.'
+    : historyCoverage === 'partial' ? 'Ainda faltam lançamentos. Histórico semanal e estimativa pausados.'
+    : historyCoverage === 'unavailable' ? 'Não foi possível carregar o histórico semanal.'
+    : undefined;
+  const weeklyRecurringNotice = weeklyRecurringStatus === 'loading' ? 'Carregando recorrências para a estimativa…'
+    : weeklyRecurringStatus === 'unavailable' ? 'Estimativa pausada. Não foi possível carregar as recorrências.'
+    : undefined;
   const { weeks: cashflowWeeks, futureEvents } = useWeeklyCashflow(allTransactions, recurringTasks);
 
   // ── Insight → ActionProposal (create_budget via DailyBriefingCard) ───────────
@@ -567,7 +577,8 @@ export default function DashboardContent({
         <WeeklyCashflowWidget
           weeks={cashflowWeeks}
           futureEvents={futureEvents}
-          loading={loading}
+          historyNotice={weeklyHistoryNotice}
+          recurringNotice={weeklyRecurringNotice}
         />
       </motion.div>
 

@@ -6,7 +6,8 @@ import { formatCents } from '../hooks/useWeeklyCashflow';
 interface Props {
   weeks:        WeekBucket[];
   futureEvents: FutureEvent[];
-  loading?:     boolean;
+  historyNotice: string | undefined;
+  recurringNotice: string | undefined;
 }
 
 // ─── SVG bar chart ────────────────────────────────────────────────────────────
@@ -144,9 +145,10 @@ function EventsCallout({ events }: { events: FutureEvent[] }) {
 
 // ─── Main widget ──────────────────────────────────────────────────────────────
 
-export default function WeeklyCashflowWidget({ weeks, futureEvents, loading = false }: Props) {
-  const realWeeks     = weeks.filter(w => !w.isForecast);
-  const forecastWeeks = weeks.filter(w => w.isForecast);
+export default function WeeklyCashflowWidget({ weeks, futureEvents, historyNotice, recurringNotice }: Props) {
+  const realWeeks = historyNotice ? [] : weeks.filter(w => !w.isForecast);
+  const forecastWeeks = historyNotice || recurringNotice ? [] : weeks.filter(w => w.isForecast);
+  const visibleWeeks = [...realWeeks, ...forecastWeeks];
 
   const totalIncomeForecast  = forecastWeeks.reduce((s, w) => s + w.incomeCents,  0);
   const totalExpenseForecast = forecastWeeks.reduce((s, w) => s + w.expenseCents, 0);
@@ -159,17 +161,8 @@ export default function WeeklyCashflowWidget({ weeks, futureEvents, loading = fa
     : 0;
   const weekDeltaSign        = weekDelta > 0 ? '+' : '';
 
-  if (loading) {
-    return (
-      <div className="bg-quantum-card border border-quantum-border rounded-3xl p-6 animate-pulse">
-        <div className="h-5 w-48 bg-quantum-bgSecondary rounded mb-4" />
-        <div className="h-28 w-full bg-quantum-bgSecondary rounded" />
-      </div>
-    );
-  }
-
   return (
-    <motion.div
+    <motion.section aria-label="Fluxo de Caixa Semanal"
       initial={{ opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.4 }}
@@ -183,7 +176,7 @@ export default function WeeklyCashflowWidget({ weeks, futureEvents, loading = fa
           </div>
           <div>
             <h3 className="text-base font-semibold text-quantum-fg">Fluxo de Caixa Semanal</h3>
-            <p className="text-[11px] text-quantum-fgMuted">Últimas 4 semanas · previsão 2 semanas</p>
+            <p className="text-[11px] text-quantum-fgMuted">{forecastWeeks.length ? 'Últimas 4 semanas · estimativa para as próximas 2' : 'Entradas e saídas por semana'}</p>
           </div>
         </div>
 
@@ -196,39 +189,46 @@ export default function WeeklyCashflowWidget({ weeks, futureEvents, loading = fa
             <span className={`text-xs font-semibold font-mono ${netForecast >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
               {netForecast >= 0 ? '+' : ''}{formatCents(netForecast)}
             </span>
-            <span className="text-[11px] text-quantum-fgMuted">previsão 2s</span>
+            <span className="text-[11px] text-quantum-fgMuted">Resultado estimado em 2 semanas</span>
           </div>
         )}
       </div>
 
-      {/* Legend */}
-      <div className="flex items-center gap-4 mb-3">
-        <div className="flex items-center gap-1.5">
-          <div className="w-3 h-3 rounded-sm bg-emerald-500" />
-          <span className="text-[11px] text-quantum-fgMuted">Entradas</span>
-        </div>
-        <div className="flex items-center gap-1.5">
-          <div className="w-3 h-3 rounded-sm bg-red-500" />
-          <span className="text-[11px] text-quantum-fgMuted">Saídas</span>
-        </div>
-        <div className="flex items-center gap-1.5">
-          <div className="w-3 h-3 rounded-sm bg-quantum-bgSecondary border border-dashed border-quantum-fgMuted opacity-60" />
-          <span className="text-[11px] text-quantum-fgMuted">Previsão*</span>
-        </div>
-        {weekDelta !== 0 && (
-          <span className={`ml-auto text-[11px] font-mono ${weekDelta > 0 ? 'text-red-400' : 'text-emerald-400'}`}>
-            Gastos semana passada: {weekDeltaSign}{formatCents(weekDelta)} vs anterior
-          </span>
-        )}
-      </div>
+      {historyNotice && <p role="status" className="text-xs text-quantum-fgMuted mb-3">{historyNotice}</p>}
+      {recurringNotice && <p role="status" className="text-xs text-quantum-fgMuted mb-3">{recurringNotice}</p>}
 
-      {/* Bar chart */}
-      <div className="px-1">
-        <CashflowBars weeks={weeks} />
-      </div>
+      {visibleWeeks.length > 0 && (
+        <>
+          {/* Legend */}
+          <div className="flex items-center gap-4 mb-3">
+            <div className="flex items-center gap-1.5">
+              <div className="w-3 h-3 rounded-sm bg-emerald-500" />
+              <span className="text-[11px] text-quantum-fgMuted">Entradas</span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <div className="w-3 h-3 rounded-sm bg-red-500" />
+              <span className="text-[11px] text-quantum-fgMuted">Saídas</span>
+            </div>
+            {forecastWeeks.length > 0 && <div className="flex items-center gap-1.5">
+              <div className="w-3 h-3 rounded-sm bg-quantum-bgSecondary border border-dashed border-quantum-fgMuted opacity-60" />
+              <span className="text-[11px] text-quantum-fgMuted">Estimativa*</span>
+            </div>}
+            {weekDelta !== 0 && (
+              <span className={`ml-auto text-[11px] font-mono ${weekDelta > 0 ? 'text-red-400' : 'text-emerald-400'}`}>
+                Gastos semana passada: {weekDeltaSign}{formatCents(weekDelta)} vs anterior
+              </span>
+            )}
+          </div>
 
-      {/* Future events callout */}
-      <EventsCallout events={futureEvents} />
-    </motion.div>
+          {/* Bar chart */}
+          <div className="px-1">
+            <CashflowBars weeks={visibleWeeks} />
+          </div>
+        </>
+      )}
+
+      {/* A agenda de recorrências independe do histórico de transações. */}
+      {!recurringNotice && <EventsCallout events={futureEvents} />}
+    </motion.section>
   );
 }

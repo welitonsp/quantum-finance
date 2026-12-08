@@ -102,7 +102,7 @@ function budget(overrides: Partial<Budget>): Budget {
 
 function renderDashboard(
   transactions: Transaction[] = [],
-  briefing: Pick<Parameters<typeof DashboardContent>[0], 'briefingAllowed' | 'historyCoverage' | 'historyLoadingMore' | 'onLoadMoreHistory' | 'cashForecastBalanceReady' | 'spendingCommitmentsStatus' | 'saldoIsCash' | 'monthlyTotalsStatus' | 'healthDebtStatus'> = {},
+  briefing: Partial<Pick<Parameters<typeof DashboardContent>[0], 'briefingAllowed' | 'historyCoverage' | 'historyLoadingMore' | 'onLoadMoreHistory' | 'cashForecastBalanceReady' | 'spendingCommitmentsStatus' | 'saldoIsCash' | 'monthlyTotalsStatus' | 'healthDebtStatus' | 'weeklyRecurringStatus' | 'recurringTasks'>> = {},
 ) {
   const moduleBalances: ModuleBalances = {
     geral: {
@@ -279,6 +279,36 @@ describe('DashboardContent budget alerts', () => {
     expect(screen.getByText('Taxa de poupança do mês')).toBeInTheDocument();
   });
 
+  it('preserva vencimentos cadastrados mas não mostra gráfico ou estimativa de histórico parcial', () => {
+    renderDashboard([], {
+      historyCoverage: 'partial',
+      recurringTasks: [{ id: 'internet', description: 'Internet sintética', type: 'saida', active: true,
+        dueDay: 1, value: 89, category: 'Outros', value_cents: cents(8900) }],
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Expandir Saúde Financeira' }));
+    const weekly = within(screen.getByRole('region', { name: 'Fluxo de Caixa Semanal' }));
+    expect(weekly.getByRole('status')).toHaveTextContent('Ainda faltam lançamentos');
+    expect(weekly.queryByLabelText('Fluxo de caixa semanal')).not.toBeInTheDocument();
+    expect(weekly.queryByText('Resultado estimado em 2 semanas')).not.toBeInTheDocument();
+    expect(weekly.getByText('Internet sintética')).toBeInTheDocument();
+  });
+
+  it.each(['loading', 'unavailable'] as const)('não projeta sem recorrentes, mas preserva o histórico (%s)', (weeklyRecurringStatus) => {
+    renderDashboard([], { historyCoverage: 'complete', weeklyRecurringStatus });
+    fireEvent.click(screen.getByRole('button', { name: 'Expandir Saúde Financeira' }));
+    const weekly = within(screen.getByRole('region', { name: 'Fluxo de Caixa Semanal' }));
+    expect(weekly.getByRole('status')).toHaveTextContent('recorrências');
+    expect(weekly.getByLabelText('Fluxo de caixa semanal')).toBeInTheDocument();
+    expect(weekly.queryByText('Resultado estimado em 2 semanas')).not.toBeInTheDocument();
+  });
+
+  it('identifica a estimativa quando as duas fontes estão disponíveis', () => {
+    renderDashboard([], { historyCoverage: 'complete', weeklyRecurringStatus: 'ready' });
+    fireEvent.click(screen.getByRole('button', { name: 'Expandir Saúde Financeira' }));
+    const weekly = within(screen.getByRole('region', { name: 'Fluxo de Caixa Semanal' }));
+    expect(weekly.getByText('Resultado estimado em 2 semanas')).toBeInTheDocument();
+  });
+
   const sampleMetrics: FinancialMetrics = {
     receita: 100, despesa: 80, ativos: 1000, ativosCents: 100000, passivos: 100,
     patrimonioLiquido: 900, custoFixoMensal: 25, taxaPoupanca: 20,
@@ -294,7 +324,7 @@ describe('DashboardContent budget alerts', () => {
     renderDashboard([transaction({ value_cents: cents(8500) })], availability);
     fireEvent.click(screen.getByRole('button', { name: 'Expandir Saúde Financeira' }));
     const health = within(screen.getByRole('region', { name: 'Saúde Financeira' }));
-    expect(health.getByRole('status')).toHaveTextContent(notice);
+    expect(health.getAllByRole('status').find(el => el.textContent?.includes('Saúde Financeira'))).toHaveTextContent(notice);
     expect(health.queryByTestId('intel-strip')).not.toBeInTheDocument();
     expect(health.queryByTestId('patrimonio-hero')).not.toBeInTheDocument();
     expect(mockScoreHistory).toHaveBeenLastCalledWith('uid-dashboard', null);

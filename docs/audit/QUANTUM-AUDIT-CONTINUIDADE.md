@@ -271,6 +271,12 @@ O resumo não exibe abertura (ou saldo calculado sobre histórico legado incompl
 
 Os painéis de taxa de poupança, endividamento, patrimônio, score e recomendações derivadas aguardam histórico, saldo, totais e leituras de compromissos/dívidas adequados. Fluxo semanal, desafio e Briefing IA têm regras próprias e não mudam. O histórico mensal de score não grava quando falta cobertura, nem grava métricas do mês selecionado no registro do mês atual quando eles diferem. Registros anteriores não são apagados ou recalculados. Sem mudanças nas fórmulas, no armazenamento ou na estrutura da tela.
 
+**Publicação do diagnóstico com cobertura.** [PR #740](https://github.com/welitonsp/quantum-finance/pull/740) em produção, SHA `f47ea94b6687b424e6b0a23f962d825b7ffbfc06`. Os [63 testes de navegador](https://github.com/welitonsp/quantum-finance/actions/runs/48153671549/job/147791805151) passaram, incluindo ausência da ficha de score com histórico parcial e gravação no mês correto após recuperação.
+
+### C04 · Fontes do Fluxo de Caixa Semanal
+
+O gráfico observado depende do histórico sem recortes; a estimativa de duas semanas também precisa das recorrências. A lista de vencimentos cadastrados permanece disponível com recorrências confirmadas, mesmo se o extrato estiver incompleto. Uma falha nas recorrências preserva o gráfico observado, mas não apresenta estimativa ou vencimentos. Sem alterar fórmulas ou banco. **Ainda a conferir:** possível dupla contagem das recorrências na média histórica e coerência de sinal e período nos rótulos; a cobertura de fontes não certifica a estimativa.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).
