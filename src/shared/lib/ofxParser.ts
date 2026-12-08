@@ -1,5 +1,6 @@
 import type { ParsedTransaction } from '../types/transaction';
 import { fromCentavos, toCentavos, type Centavos } from '../types/money';
+import { assertSingleOFXStatement } from './ofxStatementBalance';
 
 function readFileAsText(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -45,6 +46,8 @@ export async function parseOFX(file: File): Promise<ParsedTransaction[]> {
   if (!text.includes('OFXHEADER') && !text.includes('<OFX>')) {
     throw new Error('Formato inválido. O arquivo não é um OFX reconhecido.');
   }
+
+  assertSingleOFXStatement(text);
 
   const trnRegex = /<STMTTRN>([\s\S]*?)<\/STMTTRN>/gi;
   const transactions: ParsedTransaction[] = [];

@@ -74,6 +74,16 @@ describe('parseOFX', () => {
     await expect(parseOFX(file)).rejects.toThrow();
   });
 
+  it('recusa o arquivo completo antes de unir duas contas que reutilizam o mesmo FITID', async () => {
+    const row = stmtTrn({ DTPOSTED: '20260715', TRNAMT: '-50.00', FITID: 'REUTILIZADO' });
+    const file = new File([
+      '<OFX><STMTRS><BANKACCTFROM><ACCTID>A</BANKACCTFROM><BANKTRANLIST>', row,
+      '</BANKTRANLIST></STMTRS><STMTRS><BANKACCTFROM><ACCTID>B</BANKACCTFROM><BANKTRANLIST>', row,
+      '</BANKTRANLIST></STMTRS></OFX>',
+    ], 'misto.ofx');
+    await expect(parseOFX(file)).rejects.toMatchObject({ code: 'OFX_MULTIPLE_STATEMENTS' });
+  });
+
   it('parseia múltiplas transações preservando a ordem', async () => {
     const file = makeOFXFile([
       stmtTrn({ DTPOSTED: '20260701', TRNAMT: '-100.00', FITID: 'A', MEMO: 'Primeira' }),

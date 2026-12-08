@@ -284,3 +284,20 @@ describe('ImportButton — conferência por conta de extrato', () => {
     }
   });
 });
+
+it('explica como reexportar um OFX misto sem chegar à escolha de conta ou à gravação', async () => {
+  parseMock.mockRejectedValueOnce(Object.assign(new Error('não exibir pormenor da conta'), {
+    code: 'OFX_MULTIPLE_STATEMENTS',
+  }));
+  reconcileHistoryMock.mockClear();
+  const save = vi.fn();
+  render(<ImportButton uid="uid-test" onImportTransactions={save} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Importar arquivo de extrato' }));
+  fireEvent.drop(screen.getByRole('button', { name: 'Importar arquivo de extrato bancário' }), {
+    dataTransfer: { files: [new File(['ambiente fictício'], 'misto.ofx')] },
+  });
+  expect(await screen.findByRole('alert')).toHaveTextContent(/Exporte um arquivo separado por conta/);
+  expect(screen.queryByLabelText('Conta do extrato')).not.toBeInTheDocument();
+  expect(reconcileHistoryMock).not.toHaveBeenCalled();
+  expect(save).not.toHaveBeenCalled();
+});

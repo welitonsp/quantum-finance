@@ -4,7 +4,7 @@ import * as pdfjsLib  from 'pdfjs-dist';
 import pdfjsWorkerUrl from 'pdfjs-dist/build/pdf.worker.mjs?url';
 import { fromCentavos, toCentavos, type Centavos } from '../../types/money';
 import { parseImportedMoneyToCentavos } from '../importMoneyParser';
-import { extractOFXStatementBalance, type OFXStatementBalance } from '../ofxStatementBalance';
+import { assertSingleOFXStatement, extractOFXStatementBalance, type OFXStatementBalance } from '../ofxStatementBalance';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfjsWorkerUrl;
 
@@ -207,6 +207,7 @@ function parseOFXBuffer(buffer: ArrayBuffer): { transactions: ParsedTx[]; statem
   let text: string;
   try { text=new TextDecoder('windows-1252').decode(buffer); } catch { text=new TextDecoder('utf-8').decode(buffer); }
   if (!text.includes('OFXHEADER')&&!text.includes('<OFX>')) throw new Error('Formato inválido. O arquivo não é um OFX reconhecido.');
+  assertSingleOFXStatement(text);
 
   const trnRegex=/<STMTTRN>([\s\S]*?)<\/STMTTRN>/gi;
   const transactions: ParsedTx[] = [];

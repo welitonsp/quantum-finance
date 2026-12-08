@@ -25,6 +25,7 @@ import { applyStatementBalanceSupabase } from '../../shared/services/supabase/re
 import { listTransactionsInPeriodForDedupe } from '../../shared/services/supabase/transactionRepoSupabase';
 import {
   NEW_IMPORT_ACCOUNT, bankAccountsForImport, defaultImportAccount, earliestDate,
+  OFX_MULTIPLE_STATEMENTS, OFX_MULTIPLE_STATEMENTS_MESSAGE,
   type OFXStatementBalance,
 } from '../../shared/lib/ofxStatementBalance';
 
@@ -236,6 +237,10 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
     setStatus('parsing');
     setErrorMessage('');
     setInvoiceLinks({});
+    setParsedStatement(null);
+    setStatementBalance(null);
+    setFileFirstDate(null);
+    setTargetAccount('');
 
     try {
       type ParsedWithBalance = ParsedTransaction[] & { statementBalance?: OFXStatementBalance | null };
@@ -246,6 +251,11 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
           : await parseFile(file, pdfPassword ? { password: pdfPassword } : {}) as ParsedWithBalance;
       } catch (rawErr) {
         const err = rawErr as ParseError;
+        if (err.code === OFX_MULTIPLE_STATEMENTS) {
+          setErrorMessage(OFX_MULTIPLE_STATEMENTS_MESSAGE);
+          setStatus('error');
+          return;
+        }
         if (err.code === 'COLUMNS_NOT_FOUND') {
           setColMapState({
             headers:     err.headers     ?? [],
