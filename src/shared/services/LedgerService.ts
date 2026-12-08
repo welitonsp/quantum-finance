@@ -15,7 +15,12 @@ import { generateSafeOperationId } from '../lib/operationTrace';
 // 160 imported entries * 3 writes (transaction + history + audit) = 480 writes.
 const IMPORT_CHUNK_SIZE = 160;
 
-export interface LedgerImportInput {
+export interface ImportOccurrence {
+  /** Transitório: altera só a chave de uma linha adicional sem FITID. */
+  _importOccurrence?: number;
+}
+
+export interface LedgerImportInput extends ImportOccurrence {
   description?: string;
   value_cents?: Centavos | number;
   value?: MoneyInput;
@@ -91,10 +96,11 @@ async function sha256Hex(input: string): Promise<string> {
     .join('');
 }
 
-export async function generateTransactionImportHash(
+export function transactionImportIdentity(
   uid: string,
   tx: NormalizedLedgerTransaction,
-): Promise<string> {
+  occurrence?: number,
+): string {
   const hashInput = {
     uid,
     date: tx.date,
@@ -105,9 +111,18 @@ export async function generateTransactionImportHash(
     fitId: tx.fitId ?? null,
     accountId: tx.accountId ?? null,
     account: tx.account ?? null,
+    ...(!tx.fitId?.trim() && occurrence !== undefined && Number.isSafeInteger(occurrence) && occurrence > 1 ? { occurrence } : {}),
   };
 
-  return sha256Hex(stableJson(hashInput));
+  return stableJson(hashInput);
+}
+
+export async function generateTransactionImportHash(
+  uid: string,
+  tx: NormalizedLedgerTransaction,
+  occurrence?: number,
+): Promise<string> {
+  return sha256Hex(transactionImportIdentity(uid, tx, occurrence));
 }
 
 export function normalizeImportTransaction(input: LedgerImportInput): NormalizedLedgerTransaction | null {
@@ -165,7 +180,7 @@ async function prepareImports(uid: string, inputs: LedgerImportInput[]): Promise
       continue;
     }
 
-    const hash = await generateTransactionImportHash(uid, payload);
+    const hash = await generateTransactionImportHash(uid, payload, input._importOccurrence);
     if (seen.has(hash)) {
       duplicateInputHashes++;
       continue;
@@ -285,8 +300,9 @@ export const LedgerService = {
   normalizeLedgerDescription,
 };
 
-export function transactionToLedgerInput(tx: Partial<Transaction>): LedgerImportInput {
+export function transactionToLedgerInput(tx: Partial<Transaction> & ImportOccurrence): LedgerImportInput {
   const input: LedgerImportInput = {};
+  if (tx._importOccurrence !== undefined) input._importOccurrence = tx._importOccurrence;
   if (tx.description !== undefined) input.description = tx.description;
   if (tx.value_cents !== undefined) input.value_cents = tx.value_cents;
   if (tx.value !== undefined) input.value = tx.value;

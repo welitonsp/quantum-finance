@@ -417,10 +417,11 @@ export const transactionRepoSupabase = {
     const rows: Record<string, unknown>[] = [];
     let invalid = 0;
     for (const tx of transactions) {
-      const payload = normalizeImportTransaction(transactionToLedgerInput(tx));
+      const input = transactionToLedgerInput(tx);
+      const payload = normalizeImportTransaction(input);
       if (!payload) { invalid += 1; continue; }
       const cols = toTransactionColumns(payload as unknown as Record<string, unknown>);
-      cols['import_hash'] = tx.importHash ?? await generateTransactionImportHash(uid, payload);
+      cols['import_hash'] = tx.importHash ?? await generateTransactionImportHash(uid, payload, input._importOccurrence);
       rows.push(cols);
     }
 
