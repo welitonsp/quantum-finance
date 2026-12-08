@@ -232,37 +232,50 @@ export const FULL_HISTORY_BLOCK = 1000;
 
 const DEDUPE_PAGE = 1000;
 const DEDUPE_MAX_ROWS = 20000;
+const DEDUPE_TIMEOUT_MS = 15_000;
 
-/**
- * Tudo o que já está gravado entre duas datas, para a deduplicação da
- * importação. A lista da tela só tem os 500 lançamentos mais recentes, então
- * um extrato longo reimportado aparecia inteiro como "novo". Percorre todas as
- * páginas e inclui os apagados, como o índice único de import_hash.
- * Falha devolve [] e a importação segue: a gravação ainda barra repetidos.
- */
+export type ImportHistoryResult =
+  | { status: 'complete'; rows: Transaction[] }
+  | { status: 'unavailable' | 'too_many' };
+
 export async function listTransactionsInPeriodForDedupe(
   periodStart: string,
   periodEnd: string,
   accountId: string | null,
-): Promise<Transaction[]> {
-  if (!periodStart || !periodEnd || periodStart > periodEnd) return [];
+): Promise<ImportHistoryResult> {
+  if (!periodStart || !periodEnd || periodStart > periodEnd) return { status: 'unavailable' };
   const all: Transaction[] = [];
+  let lastId: string | undefined;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), DEDUPE_TIMEOUT_MS);
   try {
-    for (let from = 0; from < DEDUPE_MAX_ROWS; from += DEDUPE_PAGE) {
+    while (all.length <= DEDUPE_MAX_ROWS) {
       const query = getSupabase().from('transactions').select(TRANSACTION_COLUMNS)
         .gte('date', periodStart).lte('date', periodEnd);
       const scoped = accountId === null ? query.is('account_id', null) : query.eq('account_id', accountId);
-      const { data, error } = await scoped.order('id', { ascending: true }).range(from, from + DEDUPE_PAGE - 1);
-      if (error) throw error;
-      const rows = (data ?? []) as unknown as TransactionRow[];
+      const afterCursor = lastId === undefined ? scoped : scoped.gt('id', lastId);
+      const { data, error } = await afterCursor.order('id', { ascending: true })
+        .limit(Math.min(DEDUPE_PAGE, DEDUPE_MAX_ROWS + 1 - all.length))
+        .abortSignal(controller.signal);
+      if (error || controller.signal.aborted || !Array.isArray(data)) {
+        throw error ?? new Error('import_history_unavailable');
+      }
+      const rows = data as unknown as TransactionRow[];
+      // Uma página curta pode ser apenas o limite configurado no servidor.
+      if (rows.length === 0) return { status: 'complete', rows: all };
+      if (rows.length + all.length > DEDUPE_MAX_ROWS) return { status: 'too_many' };
+      const cursor = rows[rows.length - 1]?.id;
+      if (!cursor || cursor === lastId) throw new Error('import_history_cursor_invalid');
       all.push(...rows.map(mapTransactionRow));
-      if (rows.length < DEDUPE_PAGE) break;
+      lastId = cursor;
     }
+    return { status: 'too_many' };
   } catch (error) {
     logSanitizedFirebaseError('import_candidate_search', error);
-    return [];
+    return { status: 'unavailable' };
+  } finally {
+    clearTimeout(timeout);
   }
-  return all;
 }
 
 /** Chave de um lançamento de extrato pelo FITID do banco, com valor e tipo. */
