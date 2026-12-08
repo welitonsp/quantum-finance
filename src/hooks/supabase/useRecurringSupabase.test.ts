@@ -93,6 +93,14 @@ describe('useRecurringSupabase', () => {
     expect(client.channel).toHaveBeenCalledWith('recurring_tasks:u1');
   });
 
+  it('propaga falha da leitura sem confundir com lista vazia', async () => {
+    selectResult = { data: null, error: { code: 'FETCH_ERROR' } };
+    const { result } = renderHook(() => useRecurringSupabase('u1'));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.error).toBe('Não foi possível carregar os dados.');
+    expect(result.current.recurringTasks).toHaveLength(0);
+  });
+
   it('addRecurring insere sem user_id e devolve o id', async () => {
     const { result } = renderHook(() => useRecurringSupabase('u1'));
     await waitFor(() => expect(result.current.loading).toBe(false));

@@ -137,3 +137,65 @@ test('Central Quantum AI oculta projeções e auditoria enquanto houver páginas
   await expect(main.getByRole('button', { name: 'Gerar Auditoria' })).toBeDisabled();
   await expect(main.getByText(/o relatório não será gerado com uma parte dos dados/)).toBeVisible();
 });
+
+test('Central Quantum AI calcula comprometimento só com despesas recorrentes ativas', async ({ page, request }) => {
+  await clearEmulatorData();
+  await page.goto('/');
+  await dismissOnboardingIfPresent(page);
+  await seedAiConsent();
+  const owner = await getAnonUser();
+  if (!owner) throw new Error('Usuário sintético do emulador não encontrado.');
+  const root = `projects/${owner.project}/databases/(default)/documents`;
+  const now = new Date();
+  const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
+  const writes = [
+    ...[
+      { id: 'receita', type: 'entrada', cents: '100000' },
+      { id: 'avulsa', type: 'saida', cents: '99000' },
+    ].map(({ id, type, cents }) => ({ update: {
+      name: `${root}/users/${owner.uid}/transactions/qf-fixed-${id}`,
+      fields: {
+        description: { stringValue: 'Lançamento fictício de teste' },
+        category: { stringValue: 'Outros' },
+        createdAt: { timestampValue: now.toISOString() },
+        date: { stringValue: date },
+        type: { stringValue: type },
+        value_cents: { integerValue: cents },
+        schemaVersion: { integerValue: '2' },
+      },
+    } })),
+    ...[
+      { id: 'mensal', active: true, type: 'saida', frequency: 'mensal', cents: '30000' },
+      { id: 'anual', active: true, type: 'saida', frequency: 'anual', cents: '120000' },
+      { id: 'pausada', active: false, type: 'saida', frequency: 'mensal', cents: '40000' },
+      { id: 'entrada', active: true, type: 'entrada', frequency: 'mensal', cents: '60000' },
+    ].map(({ id, active, type, frequency, cents }) => ({ update: {
+      name: `${root}/users/${owner.uid}/recurringTasks/qf-fixed-${id}`,
+      fields: {
+        description: { stringValue: 'Recorrência fictícia de teste' },
+        category: { stringValue: 'Outros' },
+        type: { stringValue: type },
+        dueDay: { integerValue: '1' },
+        dueMonth: { integerValue: '1' },
+        lastExecutedMonth: { stringValue: date.slice(0, 7) },
+        frequency: { stringValue: frequency },
+        active: { booleanValue: active },
+        value: { integerValue: cents },
+        schemaVersion: { integerValue: '2' },
+      },
+    } })),
+  ];
+  const response = await request.post(`http://127.0.0.1:8080/v1/${root}:commit`, {
+    headers: { Authorization: 'Bearer owner' }, data: { writes },
+  });
+  expect(response.ok()).toBeTruthy();
+  await page.reload();
+  await dismissOnboardingIfPresent(page);
+  await page.getByRole('navigation', { name: 'Módulos do sistema' }).getByRole('button', { name: 'IA', exact: true }).click();
+  await page.getByRole('tab', { name: 'Quantum AI', exact: true }).click();
+
+  const fixed = page.getByRole('region', { name: 'Comprometimento com despesas fixas' });
+  await expect(fixed.getByText('40,0%', { exact: true })).toBeVisible();
+  await expect(fixed.getByText(/R\$\s*400,00/)).toBeVisible();
+  await expect(fixed.getByText('Atenção', { exact: true })).toBeVisible();
+});

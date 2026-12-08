@@ -6,12 +6,13 @@ import {
   CheckCircle, Target, BarChart3, type LucideIcon,
 } from 'lucide-react';
 import { FINANCIAL_CONTEXT_MAX_ROWS, GeminiService } from '../features/ai-chat/GeminiService';
-import type { Transaction, ModuleBalances } from '../shared/types/transaction';
+import type { Transaction, ModuleBalances, RecurringTask } from '../shared/types/transaction';
 import { getTransactionAbsCentavos, isExpense, isInvoicePayment } from '../utils/transactionUtils';
 import { fromCentavos } from '../shared/types/money';
 import { computeBurnRate, localToday, type BurnRate } from '../lib/burnRate';
 import { formatCurrency, formatPercent } from '../utils/formatters';
 import { parseTxDate } from '../shared/lib/txDate';
+import { summarizeRecurring } from '../lib/recurringSummary';
 
 const COVERAGE_NOTICES = {
   loading: 'Carregando histórico financeiro. As análises ainda não estão disponíveis.',
@@ -24,6 +25,8 @@ type Coverage = 'complete' | keyof typeof COVERAGE_NOTICES;
 
 interface Props {
   coverage: Coverage;
+  recurringCoverage?: 'loading' | 'unavailable' | 'complete';
+  recurringTasks?: readonly RecurringTask[];
   loadingMore?: boolean;
   onLoadMore?: () => Promise<void>;
   transactions?: Transaction[];
@@ -206,47 +209,66 @@ function AnomaliesPanel({ transactions, currentMonth, currentYear }: AnomaliesPa
 }
 
 // ─── Fixed Expenses Risk ───────────────────────────────────────────────────────
-interface FixedExpensesRiskProps { balances: Partial<ModuleBalances>; recurringTotal: number }
+type FixedExpensesRiskProps = Pick<Props, 'recurringTasks' | 'recurringCoverage'> & {
+  reportedIncome: number;
+};
 
-function FixedExpensesRisk({ balances, recurringTotal }: FixedExpensesRiskProps) {
-  const receitas = balances?.geral?.receitas ?? 0;
-  const riskPct  = receitas > 0 ? Math.min((recurringTotal / receitas) * 100, 100) : 0;
-  const level    = riskPct < 35 ? 'Seguro' : riskPct < 60 ? 'Atenção' : 'Crítico';
-  const color    = riskPct < 35 ? 'quantum-accent' : riskPct < 60 ? 'quantum-gold' : 'quantum-red';
+function FixedExpensesRisk({ recurringTasks, recurringCoverage, reportedIncome }: FixedExpensesRiskProps) {
+  const summary = recurringCoverage === 'complete' && recurringTasks
+    // Recorrências novas e legadas do Firebase podem não ter tipo.
+    ? summarizeRecurring(recurringTasks.filter(task => isExpense(task.type ?? 'saida')))
+    : null;
+  const fixed = summary ? fromCentavos(summary.despesaMensalCents) : null;
+  const riskPct = fixed !== null && summary?.despesasAtivas && Number.isFinite(reportedIncome) && reportedIncome > 0
+    ? (fixed / reportedIncome) * 100 : null;
+  const status = riskPct === null ? null
+    : riskPct < 35 ? { label: 'Baixo', badge: 'badge-quantum-green', text: 'text-quantum-accent', fill: 'var(--q-accent)' }
+    : riskPct < 60 ? { label: 'Atenção', badge: 'badge-quantum-gold', text: 'text-quantum-gold', fill: 'var(--q-warning)' }
+    : { label: 'Crítico', badge: 'badge-quantum-red', text: 'text-quantum-red', fill: 'var(--q-danger)' };
+  const notice = recurringCoverage === 'loading' ? 'Carregando despesas recorrentes…'
+    : !summary ? 'Despesas recorrentes indisponíveis.'
+    : !summary.despesasAtivas ? 'Nenhuma despesa recorrente ativa cadastrada.'
+    : riskPct === null ? 'Sem receita positiva registrada no mês selecionado para calcular o percentual.'
+    : null;
 
   return (
-    <div className="glass-card-quantum p-5">
-      <div className="flex items-center justify-between mb-4">
+    <section aria-label="Comprometimento com despesas fixas" className="glass-card-quantum p-5">
+      <div className="flex items-center justify-between gap-2 mb-3">
         <div className="flex items-center gap-2">
-          <ShieldAlert className={`w-5 h-5 text-${color}`} />
-          <h4 className="text-sm font-semibold text-quantum-fg">Risco de Comprometimento Fixo</h4>
+          <ShieldAlert aria-hidden="true" className={`w-5 h-5 ${status?.text ?? 'text-quantum-fgMuted'}`} />
+          <h4 className="text-sm font-semibold text-quantum-fg">Comprometimento com despesas fixas</h4>
         </div>
-        <span className={`badge-quantum-${riskPct < 35 ? 'green' : riskPct < 60 ? 'gold' : 'red'}`}>{level}</span>
+        {status && <span className={status.badge}>{status.label}</span>}
       </div>
-      <div className="mb-3">
-        <div className="flex justify-between text-xs text-quantum-fgMuted mb-1.5">
-          <span>Despesas Fixas vs Receitas</span>
-          <span className={`font-semibold text-${color}`}>{formatPercent(riskPct)}</span>
+      <p className="text-xs text-quantum-fgMuted mb-3">
+        Recorrências ativas hoje, com as anuais divididas por 12, comparadas à receita registrada no mês selecionado.
+        Não representa pagamentos realizados nem todas as obrigações.
+      </p>
+      {notice && <p role="status" className="text-sm text-quantum-fgMuted mb-3">{notice}</p>}
+      {status && riskPct !== null && (
+        <div className="mb-3">
+          <div className="flex justify-between text-xs text-quantum-fgMuted mb-1.5">
+            <span>Comprometimento estimado</span>
+            <span className={`font-semibold ${status.text}`}>{formatPercent(riskPct)}</span>
+          </div>
+          <div className="progress-quantum" aria-hidden="true">
+            <div className="h-full rounded-full" style={{ width: `${Math.min(riskPct, 100)}%`, background: status.fill }} />
+          </div>
         </div>
-        <div className="progress-quantum">
-          <motion.div
-            initial={{ width: 0 }} animate={{ width: `${riskPct}%` }} transition={{ duration: 1, ease: 'easeOut' }}
-            className="h-full rounded-full"
-            style={{ background: riskPct < 35 ? 'var(--q-accent)' : riskPct < 60 ? 'var(--q-warning)' : 'var(--q-danger)' }}
-          />
+      )}
+      {fixed !== null && !!summary?.despesasAtivas && (
+        <div className="grid grid-cols-2 gap-3 text-sm">
+          <div className="bg-quantum-bgSecondary rounded-xl p-3">
+            <p className="text-xs text-quantum-fgMuted mb-1">Equivalente mensal</p>
+            <p className="font-semibold font-mono text-quantum-fg">{formatCurrency(fixed)}</p>
+          </div>
+          <div className="bg-quantum-bgSecondary rounded-xl p-3">
+            <p className="text-xs text-quantum-fgMuted mb-1">Receita registrada no mês</p>
+            <p className="font-semibold font-mono text-quantum-fg">{formatCurrency(reportedIncome)}</p>
+          </div>
         </div>
-      </div>
-      <div className="grid grid-cols-2 gap-3 text-sm">
-        <div className="bg-quantum-bgSecondary rounded-xl p-3">
-          <p className="text-xs text-quantum-fgMuted mb-1">Fixas/Mês</p>
-          <p className="font-semibold font-mono text-quantum-fg">{formatCurrency(recurringTotal)}</p>
-        </div>
-        <div className="bg-quantum-bgSecondary rounded-xl p-3">
-          <p className="text-xs text-quantum-fgMuted mb-1">Receitas/Mês</p>
-          <p className="font-semibold font-mono text-quantum-fg">{formatCurrency(receitas)}</p>
-        </div>
-      </div>
-    </div>
+      )}
+    </section>
   );
 }
 
@@ -366,6 +388,8 @@ function QuantumAIAnalysis({
   transactions = [],
   allTransactions = [],
   balances = {},
+  recurringTasks = [],
+  recurringCoverage = 'unavailable',
   currentMonth,
   currentYear,
 }: Omit<Props, 'coverage' | 'loadingMore' | 'onLoadMore'>) {
@@ -427,7 +451,11 @@ function QuantumAIAnalysis({
         </div>
       </div>
 
-      <FixedExpensesRisk balances={balances} recurringTotal={balances?.geral?.despesas ?? 0} />
+      <FixedExpensesRisk
+        recurringTasks={recurringTasks}
+        recurringCoverage={recurringCoverage}
+        reportedIncome={balances.geral?.receitas ?? 0}
+      />
       <AuditReportPanel key={`${year}-${month}`} transactions={transactions} balances={balances} currentMonth={month} currentYear={year} />
     </>
   );

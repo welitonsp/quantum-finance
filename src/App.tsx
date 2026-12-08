@@ -225,7 +225,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
   const { accounts, loadingAccounts, unassignedCashCents } = useAccounts(safeUID);
   const historyCoverage = loading || loadingAccounts ? 'loading' : transactionsError ? 'unavailable'
     : serverSearch ? 'filtered' : hasMoreTransactions ? 'partial' : 'complete';
-  const { recurringTasks } = useRecurring(safeUID);
+  const { recurringTasks, loading: recurringLoading, error: recurringError } = useRecurring(safeUID);
   // Espelho realtime do consentimento de IA (gate real é server-trusted, fail-closed).
   const { aiGranted: aiConsentGranted, loading: aiConsentLoading } = useAiConsent(safeUID);
   // totalFaturaCents: faturas abertas de cartões — passivo corrente para o net worth
@@ -496,6 +496,8 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                             allTransactions={allTransactions}
                             balances={moduleBalances}
                             coverage={historyCoverage}
+                            recurringTasks={recurringTasks}
+                            recurringCoverage={recurringLoading ? 'loading' : recurringError ? 'unavailable' : 'complete'}
                             loadingMore={isLoadingMore}
                             onLoadMore={loadMoreTransactions}
                             currentMonth={currentMonth}

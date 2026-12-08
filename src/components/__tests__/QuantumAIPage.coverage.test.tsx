@@ -1,9 +1,9 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import QuantumAIPage from '../QuantumAIPage';
 import { FINANCIAL_CONTEXT_MAX_ROWS, GeminiService } from '../../features/ai-chat/GeminiService';
 import type { Centavos } from '../../shared/types/money';
-import type { Transaction } from '../../shared/types/transaction';
+import type { RecurringTask, Transaction } from '../../shared/types/transaction';
 
 vi.mock('../../features/ai-chat/GeminiService', async importOriginal => {
   const original = await importOriginal<typeof import('../../features/ai-chat/GeminiService')>();
@@ -78,5 +78,58 @@ describe('Central Quantum AI — cobertura da auditoria', () => {
       active, old, tx('junho', '2026-06-01'), tx('maio', '2026-05-01'),
     ]} currentMonth={8} currentYear={2026} />);
     expect(screen.getByText(/Nenhum aumento acima do limite/)).toBeInTheDocument();
+  });
+});
+
+const recurring = (props: Partial<RecurringTask> = {}): RecurringTask => ({
+  id: 'mensal', category: 'Moradia', description: 'Recorrência fictícia', dueDay: 1,
+  active: true, value: 900, value_cents: 30_000 as Centavos, ...props,
+});
+const balancesFor = (receitas: number) => ({
+  geral: { receitas, despesas: 2_350, saldo: 0, patrimonio: 0, dividas: 0 },
+});
+const fixedCard = () => within(screen.getByRole('region', { name: 'Comprometimento com despesas fixas' }));
+
+describe('Central Quantum AI — despesas fixas', () => {
+  it('usa centavos e o equivalente anual, sem gastos avulsos, pausados, entradas ou transferências', () => {
+    render(<QuantumAIPage coverage="complete" recurringCoverage="complete" balances={balancesFor(1_000)}
+      transactions={[active]} recurringTasks={[
+        recurring(),
+        recurring({ id: 'anual', frequency: 'anual', value_cents: 120_000 as Centavos, dueMonth: 11 }),
+        { id: 'legado', type: 'despesa', value: 10.15, description: 'Legada', category: 'Moradia', dueDay: 1, active: true },
+        recurring({ id: 'pausado', active: false }),
+        recurring({ id: 'salario', type: 'receita' }),
+        recurring({ id: 'transferencia', type: 'transferencia' }),
+      ]} />);
+    expect(fixedCard().getByText(/R\$\s*410,15/)).toBeInTheDocument();
+    expect(fixedCard().getByText('41,0%')).toBeInTheDocument();
+    expect(fixedCard().getByText('Atenção')).toBeInTheDocument();
+  });
+
+  it('mostra comprometimento acima de 100% quando recorrências excedem a receita', () => {
+    render(<QuantumAIPage coverage="complete" recurringCoverage="complete" balances={balancesFor(200)}
+      recurringTasks={[recurring()]} />);
+    expect(fixedCard().getByText('150,0%')).toBeInTheDocument();
+    expect(fixedCard().getByText('Crítico')).toBeInTheDocument();
+  });
+
+  it('sem receita positiva, exibe a base de despesas mas não classifica risco', () => {
+    render(<QuantumAIPage coverage="complete" recurringCoverage="complete" balances={balancesFor(0)}
+      recurringTasks={[recurring()]} />);
+    expect(fixedCard().getByRole('status')).toHaveTextContent('Sem receita positiva');
+    expect(fixedCard().getByText(/R\$\s*300,00/)).toBeInTheDocument();
+    expect(fixedCard().queryByText('Comprometimento estimado')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['loading', [recurring()], 'Carregando despesas recorrentes'],
+    ['unavailable', [recurring()], 'Despesas recorrentes indisponíveis'],
+    ['complete', [recurring({ active: false })], 'Nenhuma despesa recorrente ativa'],
+  ] as const)('não exibe percentual quando as recorrências estão %s sem base válida', (recurringCoverage, recurringTasks, notice) => {
+    render(<QuantumAIPage coverage="complete" recurringCoverage={recurringCoverage} balances={balancesFor(1_000)}
+      recurringTasks={recurringTasks} />);
+    expect(fixedCard().getByRole('status')).toHaveTextContent(notice);
+    expect(fixedCard().queryByText('Comprometimento estimado')).not.toBeInTheDocument();
+    expect(fixedCard().queryByText(/R\$\s*300,00/)).not.toBeInTheDocument();
   });
 });
