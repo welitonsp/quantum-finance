@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Transaction, ModuleBalances } from '../shared/types/transaction';
 import type { Budget } from '../hooks/useBudgets';
@@ -87,7 +87,10 @@ function budget(overrides: Partial<Budget>): Budget {
   };
 }
 
-function renderDashboard(transactions: Transaction[] = []) {
+function renderDashboard(
+  transactions: Transaction[] = [],
+  briefing: Pick<Parameters<typeof DashboardContent>[0], 'briefingAllowed' | 'briefingHistoryCoverage'> = {},
+) {
   const moduleBalances: ModuleBalances = {
     geral: {
       saldo: 1000,
@@ -117,6 +120,7 @@ function renderDashboard(transactions: Transaction[] = []) {
       categories={[]}
       creditCards={[]}
       totalFaturaCents={cents(0)}
+      {...briefing}
     />,
   );
 }
@@ -159,5 +163,29 @@ describe('DashboardContent budget alerts', () => {
     expect(screen.getByRole('button', { name: 'Orçamento em atenção: Alimentação' })).toBeInTheDocument();
     expect(screen.getByText('Alertas')).toBeInTheDocument();
     expect(screen.getByText(/85%/)).toBeInTheDocument();
+  });
+
+  it.each([
+    ['loading', null],
+    ['partial', 'Carregue os lançamentos restantes'],
+    ['filtered', 'Remova os filtros'],
+    ['unavailable', 'O histórico está indisponível'],
+    ['complete', null],
+  ] as const)('protege o briefing quando a cobertura é %s', async (coverage, notice) => {
+    renderDashboard([transaction({ value_cents: cents(8500) })], { briefingAllowed: true, briefingHistoryCoverage: coverage });
+    fireEvent.click(screen.getByRole('button', { name: 'Expandir Saúde Financeira' }));
+    if (coverage === 'complete') {
+      expect(await screen.findByTestId('proactive-briefing')).toBeInTheDocument();
+    } else {
+      expect(screen.queryByTestId('proactive-briefing')).not.toBeInTheDocument();
+    }
+    if (notice) expect(await screen.findByText(new RegExp(notice))).toBeInTheDocument();
+    else expect(screen.queryByText(/Briefing IA pausado/)).not.toBeInTheDocument();
+  });
+
+  it('não monta briefing sem permissão mesmo com histórico completo', () => {
+    renderDashboard([transaction({ value_cents: cents(8500) })], { briefingAllowed: false, briefingHistoryCoverage: 'complete' });
+    fireEvent.click(screen.getByRole('button', { name: 'Expandir Saúde Financeira' }));
+    expect(screen.queryByTestId('proactive-briefing')).not.toBeInTheDocument();
   });
 });

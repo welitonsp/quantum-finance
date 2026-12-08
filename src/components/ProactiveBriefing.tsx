@@ -91,7 +91,7 @@ export default function ProactiveBriefing({
 
   // Anti-spam: only call AI when data key actually changes
   const lastCallKey = useRef<string>('');
-  const abortedRef  = useRef<boolean>(false);
+  const requestVersion = useRef(0);
 
   // Budget hash: only non-success items sorted deterministically by category name.
   // Changes only when a budget crosses a status threshold — keeps anti-spam intact.
@@ -101,16 +101,15 @@ export default function ProactiveBriefing({
     .map(b => `${b.category}:${b.status}`)
     .join('|');
 
-  // Stable key: timeRange + balance + forecast health + budget alert states
-  const dataKey = `${timeRange}|${Math.round(kpis.totalBalance)}|${Math.round(forecast?.minBalance ?? 0)}|${forecast?.health ?? ''}|${budgetHash}`;
+  // Stable key: selected range, totals, forecast health and budget alert states
+  const dataKey = `${timeRange}|${Math.round(kpis.totalBalance)}|${Math.round(kpis.totalIncome)}|${Math.round(kpis.totalExpense)}|${Math.round(forecast?.minBalance ?? 0)}|${forecast?.health ?? ''}|${budgetHash}`;
+
+  const hasData = kpis.totalIncome > 0 || kpis.totalExpense > 0;
 
   const fetchBriefing = useCallback(async (forced = false) => {
-    if (!uid) return;
+    if (!uid || dataLoading || !hasData) return;
 
-    const hasData = kpis.totalIncome > 0 || kpis.totalExpense > 0;
-    if (!hasData && !forced) return;
-
-    abortedRef.current = false;
+    const version = ++requestVersion.current;
     setAiLoading(true);
     setErrored(false);
     if (forced) {
@@ -147,36 +146,40 @@ export default function ProactiveBriefing({
       const text = await GeminiService.generateProactiveBriefing(
         kpis, categoryData, timeRange, forecastPayload, budgetContext,
       );
-      if (abortedRef.current) return;
+      if (version !== requestVersion.current) return;
       setBriefing(text);
       setExpanded(true);
       setDismissed(false);
     } catch {
-      if (abortedRef.current) return;
+      if (version !== requestVersion.current) return;
       setErrored(true);
       setBriefing(null);
     } finally {
-      if (!abortedRef.current) setAiLoading(false);
+      if (version === requestVersion.current) setAiLoading(false);
     }
-  }, [uid, kpis, categoryData, timeRange]);
+  }, [uid, dataLoading, hasData, kpis, categoryData, timeRange, forecast, budgets]);
 
   // Fire when data key changes (timeRange or KPI values) — only after loading finishes
   useEffect(() => {
-    if (dataLoading) return;
+    if (dataLoading || !hasData) {
+      setAiLoading(false);
+      setBriefing(null);
+      return;
+    }
     if (dataKey === lastCallKey.current) return;
 
     lastCallKey.current = dataKey;
     void fetchBriefing(false);
 
-    return () => { abortedRef.current = true; };
+    return () => { requestVersion.current++; lastCallKey.current = ''; };
     // fetchBriefing captured via dataKey dependency chain — stable via useCallback
      
-  }, [dataKey, dataLoading]);
+  }, [dataKey, dataLoading, hasData]);
 
   // ── Render guards ─────────────────────────────────────────────────────────
   const hasMCContent = monteCarloData !== undefined;
 
-  if (dismissed) return null;
+  if (dataLoading || dismissed) return null;
   if (errored)   return null;  // silent failure — don't break UX
   if (!aiLoading && !briefing && !hasMCContent) return null;
 
@@ -235,7 +238,7 @@ export default function ProactiveBriefing({
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          {!aiLoading && (
+          {!aiLoading && hasData && (
             <button
               onClick={e => { e.stopPropagation(); void fetchBriefing(true); }}
               title="Regenerar briefing"
