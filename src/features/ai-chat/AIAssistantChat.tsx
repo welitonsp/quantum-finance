@@ -11,7 +11,6 @@ import { getTransactionAbsCentavos } from '../../utils/transactionUtils';
 import type { Transaction, ModuleBalances, RecurringTask } from '../../shared/types/transaction';
 import { geminiIntentClassifier } from '../ai-agent/geminiIntentClassifier';
 import { routeIntent } from '../ai-agent/intentRouter';
-import { buildQueryContext } from '../ai-agent/queryContextBuilder';
 import { presentProposal, proposalImpact, formatMissingInfoMessage, type PresentationHints } from '../ai-agent/proposalPresentation';
 import { ActionConfirmationSheet } from '../ai-agent/ActionConfirmationSheet';
 import { interpretMutationCommand, parseConfirmationReply } from '../ai-agent/mutationCommandGuard';
@@ -36,12 +35,27 @@ interface Message {
   role:       'ai' | 'user';
   text:       string;
   citations?: CitationTransaction[];
+  sampleLimited?: boolean;
 }
+
+const HISTORY_NOTICES = {
+  loading: 'O histórico financeiro ainda está carregando. Aguarde e tente novamente.',
+  unavailable: 'O histórico financeiro está indisponível. Recarregue a página e tente novamente.',
+  filtered: 'O histórico financeiro está filtrado. Remova a busca ou o filtro em Movimentações antes de pedir uma análise.',
+  partial: 'O histórico financeiro está incompleto. Carregue as movimentações restantes antes de pedir uma análise.',
+} as const;
+
+type HistoryCoverage = 'complete' | keyof typeof HISTORY_NOTICES;
+const ADVICE_ROW_LIMIT = 50;
 
 interface Props {
   uid?:         string;
   transactions: Transaction[];
   balances:     Partial<ModuleBalances> | null;
+  historyCoverage: HistoryCoverage;
+  loadingMore?: boolean;
+  onLoadMore?: () => Promise<void>;
+  period?:      { month: number; year: number };
   /** Contas do usuário — usadas para resolver nomes → IDs em transferências (read-only). */
   accounts?:       AccountRef[];
   /** Tarefas recorrentes — enriquece o contexto enviado ao Gemini. */
@@ -276,7 +290,7 @@ function ChatMarkdown({ text }: { text: string }) {
 
 // ─── Main component ───────────────────────────────────────────────────────────
 
-export const AIAssistantChat = ({ uid = '', transactions, balances, accounts = [], recurringTasks = [], isOpen, onClose, onActionExecuted, onRegisterPurchase }: Props) => {
+export const AIAssistantChat = ({ uid = '', transactions, balances, historyCoverage, loadingMore = false, onLoadMore, period, accounts = [], recurringTasks = [], isOpen, onClose, onActionExecuted, onRegisterPurchase }: Props) => {
   const memory = useMemo(() => new ConversationMemory(uid), [uid]);
 
   const [messages, setMessages] = useState<Message[]>([
@@ -351,8 +365,8 @@ export const AIAssistantChat = ({ uid = '', transactions, balances, accounts = [
   }, [messages]);
 
   const suggestedQuestions = useMemo(
-    () => getSuggestedQuestions(transactions, balances),
-    [transactions, balances]
+    () => historyCoverage === 'complete' ? getSuggestedQuestions(transactions, balances) : [],
+    [transactions, balances, historyCoverage]
   );
 
   /**
@@ -362,10 +376,11 @@ export const AIAssistantChat = ({ uid = '', transactions, balances, accounts = [
    * saldo disponível (balances nulo), o preview simplesmente não renderiza.
    */
   const currentBalanceCents = useMemo<Centavos | undefined>(() => {
+    if (historyCoverage !== 'complete') return undefined;
     const saldo = balances?.geral?.saldo;
     if (saldo === undefined || !Number.isFinite(saldo)) return undefined;
     return toCentavos(saldo);
-  }, [balances]);
+  }, [balances, historyCoverage]);
 
   // Acrescenta uma fala do assistente ao chat e à memória de conversa.
   const pushAiMessage = useCallback((text: string) => {
@@ -527,11 +542,19 @@ export const AIAssistantChat = ({ uid = '', transactions, balances, accounts = [
       // not_mutation → segue para o classificador LLM abaixo.
     }
 
+    // Não envie uma análise financeira, nem peça classificação externa, se a
+    // consulta local ainda não tem cobertura. Comandos explícitos acima
+    // continuam disponíveis apenas com confirmação.
+    if (historyCoverage !== 'complete') {
+      setMessages(prev => [...prev, { role: 'ai', text: HISTORY_NOTICES[historyCoverage] }]);
+      setIsLoading(false);
+      return;
+    }
+
     // ── (3) Intent router LLM (atrás de flag; OFF por padrão) ────────────────────
     // Mesmo com a flag ON, NADA é gravado sem confirmação humana — o pior caso de uma
     // classificação ruim é uma proposta recusada. Read-only / baixa confiança /
     // intenção desconhecida caem no chat normal abaixo.
-    let queryContextPrefix = '';
     if (routerEnabled) {
       try {
         const route = routeIntent(await geminiIntentClassifier({ message: userText }));
@@ -558,11 +581,8 @@ export const AIAssistantChat = ({ uid = '', transactions, balances, accounts = [
           return;
         }
 
-        if (route.type === 'answer') {
-          // Enriquece o prompt com dados financeiros precisos para o intent detectado.
-          queryContextPrefix = buildQueryContext(route.intent, transactions, balances) ?? '';
-        }
-        // low_confidence | unknown_intent → sem enriquecimento, segue no chat normal.
+        // Consultas seguem com os agregados do mês selecionado. Não derive
+        // fluxo de três meses ou fatura de um recorte de um mês.
       } catch {
         // Falha de classificação degrada com segurança para o chat normal.
       }
@@ -580,11 +600,16 @@ export const AIAssistantChat = ({ uid = '', transactions, balances, accounts = [
     const basePrompt = historyPrefix
       ? `[CONTEXTO ANTERIOR DA CONVERSA]\n${historyPrefix}[NOVA PERGUNTA]\n${userText}`
       : userText;
-    const contextualPrompt = queryContextPrefix
-      ? `${queryContextPrefix}\n${basePrompt}`
-      : basePrompt;
-
-    const contextTxs = transactions.slice(0, 50);
+    const contextTxs = transactions.slice(0, ADVICE_ROW_LIMIT);
+    const sampleLimited = transactions.length > contextTxs.length;
+    const scope = period ? `${String(period.month).padStart(2, '0')}/${period.year}` : 'mês selecionado';
+    const contextualPrompt = [
+      `[ESCOPO FINANCEIRO] Receitas e despesas referem-se apenas ao recorte selecionado (${scope}); saldo não é fechamento histórico desse mês. Não afirme totais ou tendências de outros meses e não infira o saldo de fatura pelo recorte.`,
+      ...(sampleLimited ? [
+        `As ${contextTxs.length} linhas são uma amostra de ${transactions.length} no recorte. Não tire conclusões de gasto por categoria, ritmo de gastos, projeções ou ausência de operações a partir dessa amostra. Para os totais de receitas e despesas use apenas os agregados fornecidos.`,
+      ] : []),
+      basePrompt,
+    ].join('\n');
 
     try {
       const aiResponse = await GeminiService.getFinancialAdvice(contextualPrompt, {
@@ -593,6 +618,7 @@ export const AIAssistantChat = ({ uid = '', transactions, balances, accounts = [
         saidas:         balances?.geral?.despesas ?? 0,
         transactions:   contextTxs,
         recurringTasks,
+        ...(period ? { currentMonth: period.month, currentYear: period.year } : {}),
       });
 
       // Derive citations from the top transactions relevant to the query
@@ -601,9 +627,10 @@ export const AIAssistantChat = ({ uid = '', transactions, balances, accounts = [
       recordCall();
       memory.append({ role: 'assistant', content: aiResponse, timestamp: new Date().toISOString() });
 
-      const aiMessage: Message = citations.length
-        ? { role: 'ai', text: aiResponse, citations }
-        : { role: 'ai', text: aiResponse };
+      const aiMessage: Message = {
+        role: 'ai', text: aiResponse, sampleLimited,
+        ...(citations.length ? { citations } : {}),
+      };
       setMessages(prev => [...prev, aiMessage]);
     } catch (error) {
       logSanitizedFirebaseError('ai_chat_advice', error);
@@ -670,6 +697,18 @@ export const AIAssistantChat = ({ uid = '', transactions, balances, accounts = [
             </button>
           </div>
 
+          {historyCoverage !== 'complete' && (
+            <div className="shrink-0 border-b border-quantum-border px-3 py-2 text-xs text-quantum-fgMuted">
+              <p role="status">{HISTORY_NOTICES[historyCoverage]}</p>
+              {historyCoverage === 'partial' && onLoadMore && (
+                <button type="button" disabled={loadingMore} onClick={() => { void onLoadMore(); }}
+                  className="min-h-8 font-medium text-quantum-accent underline disabled:opacity-60">
+                  {loadingMore ? 'Carregando movimentações…' : 'Carregar mais movimentações'}
+                </button>
+              )}
+            </div>
+          )}
+
           {/* Messages */}
           <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain p-3 space-y-4 custom-scrollbar relative z-10">
             <AnimatePresence initial={false}>
@@ -700,6 +739,11 @@ export const AIAssistantChat = ({ uid = '', transactions, balances, accounts = [
                         : 'bg-quantum-bgSecondary text-quantum-fg rounded-tl-none border border-quantum-border'
                     }`}
                   >
+                    {msg.sampleLimited && (
+                      <p className="mb-2 text-xs text-quantum-gold">
+                        Detalhes baseados em até 50 lançamentos, não no histórico inteiro.
+                      </p>
+                    )}
                     {msg.role === 'ai' ? <ChatMarkdown text={msg.text} /> : msg.text}
                     {msg.role === 'ai' && msg.citations && msg.citations.length > 0 && (
                       <CitationDisclosure citations={msg.citations} />

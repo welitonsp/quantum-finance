@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { clearEmulatorData, countAgentTransactions, seedAccounts, seedAiConsent } from '../helpers/emulator';
+import { clearEmulatorData, countAgentTransactions, seedAccounts, seedAiConsent, getAnonUser } from '../helpers/emulator';
 import { dismissOnboardingIfPresent } from '../helpers/onboarding';
 
 /**
@@ -125,6 +125,60 @@ test.describe('Agente — mutação confirmada (propor → confirmar → gravar)
       .toBeVisible({ timeout: 10_000 });
   });
 
+});
+
+test('avisa sobre histórico parcial e libera a análise depois de carregar a página restante', async ({ page }) => {
+  test.setTimeout(70_000);
+  await clearEmulatorData();
+  await bootApp(page);
+  const owner = await getAnonUser();
+  expect(owner).not.toBeNull();
+  if (!owner) throw new Error('Usuário sintético do emulador não encontrado.');
+  const root = `projects/${owner.project}/databases/(default)/documents`;
+  const now = new Date();
+  const date = new Date(now.getFullYear(), now.getMonth(), 1, 12).toISOString().slice(0, 10);
+  const write = (i: number) => ({
+    update: {
+      name: `${root}/users/${owner.uid}/transactions/historico-ficticio-${i}`,
+      fields: {
+        description: { stringValue: 'Compra fictícia para paginação' },
+        category: { stringValue: 'Outros' },
+        type: { stringValue: 'saida' },
+        date: { stringValue: date },
+        createdAt: { timestampValue: new Date(now.getTime() - i * 1000).toISOString() },
+        source: { stringValue: 'manual' },
+        schemaVersion: { integerValue: '2' },
+        value_cents: { integerValue: '100' },
+      },
+    },
+  });
+  for (const [start, end] of [[0, 300], [300, 501]] as const) {
+    const res = await page.request.post(`http://127.0.0.1:8080/v1/${root}:commit`, {
+      headers: { Authorization: 'Bearer owner' },
+      data: { writes: Array.from({ length: end - start }, (_, i) => write(i + start)) },
+    });
+    expect(res.ok()).toBeTruthy();
+  }
+  // Nunca permita um modelo real neste teste, mesmo se a proteção regredir.
+  const modelRequests: string[] = [];
+  await page.route(/\/(chatWithQuantumAI|classifyAgentIntent)(?:\?|$)/, route => {
+    modelRequests.push(route.request().url());
+    return route.abort();
+  });
+  await page.getByTestId('ai-chat-fab').click();
+  const chat = page.getByRole('dialog', { name: 'Assistente Quantum AI' });
+  const notice = chat.getByRole('status').filter({ hasText: /histórico financeiro está incompleto/ });
+  await expect(notice).toBeVisible({ timeout: 20_000 });
+  const input = chat.getByRole('textbox', { name: 'Mensagem para o assistente' });
+  await input.fill('Quanto gastei no mês?');
+  await input.press('Enter');
+  await expect(chat.getByText(/histórico financeiro está incompleto/)).toHaveCount(2);
+  expect(modelRequests).toEqual([]);
+
+  await chat.getByRole('button', { name: 'Carregar mais movimentações' }).click();
+  await expect(notice).toHaveCount(0, { timeout: 20_000 });
+  await expect(chat.getByRole('button', { name: 'Carregar mais movimentações' })).toHaveCount(0);
+  expect(modelRequests).toEqual([]);
 });
 
 // Comando imperativo de RECEITA (caminho determinístico, sem LLM). A guarda extrai

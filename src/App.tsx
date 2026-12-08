@@ -226,6 +226,8 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
     hasMoreTransactions, isLoadingMore, loadedCount, loadMoreTransactions,
   } = useTransactions(safeUID, userCategoryRules, undefined, serverSearch);
   const { accounts, loadingAccounts, unassignedCashCents } = useAccounts(safeUID);
+  const historyCoverage = loading || loadingAccounts ? 'loading' : transactionsError ? 'unavailable'
+    : serverSearch ? 'filtered' : hasMoreTransactions ? 'partial' : 'complete';
   const { recurringTasks } = useRecurring(safeUID);
   // Espelho realtime do consentimento de IA (gate real é server-trusted, fail-closed).
   const { aiGranted: aiConsentGranted, loading: aiConsentLoading } = useAiConsent(safeUID);
@@ -514,8 +516,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                         transactions={allTransactions}
                         accounts={accounts}
                         categories={categories}
-                        coverage={loading || loadingAccounts ? 'loading' : transactionsError ? 'unavailable'
-                          : serverSearch ? 'filtered' : hasMoreTransactions ? 'partial' : 'complete'}
+                        coverage={historyCoverage}
                         loadingMore={isLoadingMore}
                         onLoadMore={() => { void loadMoreTransactions(); }}
                       />
@@ -627,6 +628,10 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
               uid={safeUID}
               transactions={displayedTransactions}
               balances={moduleBalances}
+              historyCoverage={historyCoverage}
+              loadingMore={isLoadingMore}
+              onLoadMore={loadMoreTransactions}
+              period={{ month: currentMonth, year: currentYear }}
               accounts={accounts}
               recurringTasks={recurringTasks}
               isOpen={isAIChatOpen && !aiConsentLoading}
