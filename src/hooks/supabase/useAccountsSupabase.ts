@@ -124,7 +124,7 @@ export function useAccountsSupabase(uid: string, verifyBalanceCoverage = false):
   // Só a resposta da consulta mais recente vale: evita que uma resposta atrasada
   // (ex.: de outro usuário, após troca de sessão) sobrescreva a lista atual.
   const latestRequest = useRef(0);
-  const [balanceSnapshot, setBalanceSnapshot] = useState<(AccountBalanceSnapshot & { uid: string }) | null>(null);
+  const [balanceSnapshot, setBalanceSnapshot] = useState<(AccountBalanceSnapshot & { uid: string; completeCashPosition: boolean }) | null>(null);
   const [review, setReview] = useState<{ uid: string; revision: string } | null>(null);
 
   const refresh = useCallback(async (): Promise<void> => {
@@ -155,9 +155,18 @@ export function useAccountsSupabase(uid: string, verifyBalanceCoverage = false):
         && ACCOUNT_TYPES.has(r.type as Account['type']))
       && new Set(data.map((r: AccountRow) => r.id)).size === count;
     if (!position.error && Array.isArray(position.data) && date === todayISO()) {
+      const byAccount = safeBalancesForComparison(position.data);
+      // A RPC deve devolver exatamente um saldo válido por conta e uma linha
+      // explícita (inclusive zero) para lançamentos sem conta.
+      const unassigned = position.data.filter(row => row?.account_id === null);
+      const completeCashPosition = completeAccountList
+        && byAccount.size === count
+        && data.every((row: AccountRow) => byAccount.has(row.id))
+        && position.data.length === byAccount.size + 1
+        && unassigned.length === 1
+        && validCents(unassigned[0]?.balance_cents) !== undefined;
       setBalanceSnapshot({
-        uid, date, revision: request, completeAccountList,
-        byAccount: safeBalancesForComparison(position.data),
+        uid, date, revision: request, completeAccountList, byAccount, completeCashPosition,
       });
     }
     setUnassignedCashCents(cash ? cash.unassignedCents : (0 as Centavos));
@@ -257,6 +266,8 @@ export function useAccountsSupabase(uid: string, verifyBalanceCoverage = false):
   return {
     accounts, loadingAccounts, addAccount, updateAccount, removeAccount, unassignedCashCents,
     accountBalanceSnapshot: balanceSnapshot?.uid === uid ? balanceSnapshot : null,
+    cashPositionReady: balanceSnapshot?.uid === uid && balanceSnapshot.date === todayISO()
+      && balanceSnapshot.completeCashPosition,
     manualCashReviewRevision: review?.uid === uid ? review.revision : undefined,
   };
 }

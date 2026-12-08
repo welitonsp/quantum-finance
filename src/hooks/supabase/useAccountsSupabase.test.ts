@@ -139,6 +139,23 @@ describe('useAccountsSupabase', () => {
     expect(result.current.accountBalanceSnapshot).toBeNull();
   });
 
+  it.each([
+    ['falha da consulta', null, { code: '57014' }, 1, false],
+    ['conta sem saldo', [{ account_id: null, balance_cents: 0 }], null, 1, false],
+    ['sem linha para lançamentos sem conta', [{ account_id: 'a1', balance_cents: 625000 }], null, 1, false],
+    ['saldo inválido', [{ account_id: 'a1', balance_cents: 625000 }, { account_id: null, balance_cents: null }], null, 1, false],
+    ['linha duplicada', [{ account_id: 'a1', balance_cents: 625000 }, { account_id: null, balance_cents: 0 }, { account_id: null, balance_cents: 0 }], null, 1, false],
+    ['lista truncada', [{ account_id: 'a1', balance_cents: 625000 }, { account_id: null, balance_cents: 0 }], null, 2, false],
+    ['zero confirmado', [{ account_id: 'a1', balance_cents: '0' }, { account_id: null, balance_cents: '0' }], null, 1, true],
+  ] as const)('cobertura da projeção: %s', async (_label, data, error, count, ready) => {
+    selectResult = { data: [{ id: 'a1', name: 'A1', type: 'corrente', balance_cents: 300000, created_at: null, updated_at: null }], error: null, count };
+    rpcResult = { data, error };
+    const { result } = renderHook(() => useAccountsSupabase('u1', true));
+    await waitFor(() => expect(result.current.loadingAccounts).toBe(false));
+    expect(result.current.cashPositionReady).toBe(ready);
+    if (ready) expect(result.current.accounts[0]?.balance).toBe(0);
+  });
+
   it('comparação mantém zero explícito, mas rejeita saldo ausente, inválido ou duplicado', async () => {
     rpcResult = { data: [
       { account_id: 'zero', balance_cents: '0' },

@@ -38,6 +38,8 @@ export interface UseAccountsReturn {
   unassignedCashCents?: Centavos;
   /** Leitura calculada por conta; null é indisponível, undefined é backend legado. */
   accountBalanceSnapshot?: AccountBalanceSnapshot | null;
+  /** Snapshot do dia, da sessão atual, com todas as contas e saldo sem conta válidos. */
+  cashPositionReady?: boolean;
   /** Revisão da lista integral de contas, apenas na homologação local. */
   manualCashReviewRevision?: string | undefined;
 }
