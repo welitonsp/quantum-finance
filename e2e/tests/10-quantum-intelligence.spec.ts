@@ -158,6 +158,8 @@ test('Central Quantum AI e Briefing IA aguardam histórico completo', async ({ p
   await expect(weeklyCashflow.getByText('Resultado estimado em 2 semanas')).toHaveCount(0);
   await expect(health.getByRole('status').filter({ hasText: /Desafio de Economia pausado.*Ainda faltam lançamentos/ })).toBeVisible();
   await expect(health.getByRole('button', { name: 'Novo desafio', exact: true })).toHaveCount(0);
+  const copilot = health.getByRole('region', { name: 'Quantum Copilot' });
+  await expect(copilot.getByRole('status')).toContainText('Histórico incompleto');
   const scoreMonth = `http://127.0.0.1:8080/v1/${root}/users/${owner.uid}/scoreHistory/${date.slice(0, 7)}`;
   const getScore = () => request.get(scoreMonth, { headers: { Authorization: 'Bearer owner' } });
   expect((await getScore()).status()).toBe(404);
@@ -206,6 +208,7 @@ test('Central Quantum AI e Briefing IA aguardam histórico completo', async ({ p
   await expect(weeklyCashflow.getByText('Resultado estimado em 2 semanas')).toBeVisible();
   await expect(health.getByRole('button', { name: 'Novo desafio', exact: true })).toBeVisible();
   await expect.poll(async () => (await getScore()).status()).toBe(200);
+  await expect(copilot.getByText(/Histórico incompleto/)).toHaveCount(0);
   if (now.getDate() < new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate()) {
     await expect(main.getByText(/Resultado previsto do mês/)).toBeVisible();
   }

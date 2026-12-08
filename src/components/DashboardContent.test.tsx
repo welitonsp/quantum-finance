@@ -110,7 +110,7 @@ function budget(overrides: Partial<Budget>): Budget {
 
 function renderDashboard(
   transactions: Transaction[] = [],
-  briefing: Partial<Pick<Parameters<typeof DashboardContent>[0], 'briefingAllowed' | 'historyCoverage' | 'historyLoadingMore' | 'onLoadMoreHistory' | 'cashForecastBalanceReady' | 'spendingCommitmentsStatus' | 'saldoIsCash' | 'monthlyTotalsStatus' | 'healthDebtStatus' | 'weeklyRecurringStatus' | 'recurringTasks'>> = {},
+  briefing: Partial<Pick<Parameters<typeof DashboardContent>[0], 'briefingAllowed' | 'historyCoverage' | 'historyLoadingMore' | 'onLoadMoreHistory' | 'cashForecastBalanceReady' | 'spendingCommitmentsStatus' | 'saldoIsCash' | 'monthlyTotalsStatus' | 'healthDebtStatus' | 'recurringStatus' | 'recurringTasks'>> = {},
 ) {
   const moduleBalances: ModuleBalances = {
     geral: {
@@ -302,8 +302,8 @@ describe('DashboardContent budget alerts', () => {
     expect(weekly.getByText('Internet sintética')).toBeInTheDocument();
   });
 
-  it.each(['loading', 'unavailable'] as const)('não projeta sem recorrentes, mas preserva o histórico (%s)', (weeklyRecurringStatus) => {
-    renderDashboard([], { historyCoverage: 'complete', weeklyRecurringStatus });
+  it.each(['loading', 'unavailable'] as const)('não projeta sem recorrentes, mas preserva o histórico (%s)', (recurringStatus) => {
+    renderDashboard([], { historyCoverage: 'complete', recurringStatus });
     fireEvent.click(screen.getByRole('button', { name: 'Expandir Saúde Financeira' }));
     const weekly = within(screen.getByRole('region', { name: 'Fluxo de Caixa Semanal' }));
     expect(weekly.getByRole('status')).toHaveTextContent('recorrências');
@@ -312,10 +312,37 @@ describe('DashboardContent budget alerts', () => {
   });
 
   it('identifica a estimativa quando as duas fontes estão disponíveis', () => {
-    renderDashboard([], { historyCoverage: 'complete', weeklyRecurringStatus: 'ready' });
+    renderDashboard([], { historyCoverage: 'complete', recurringStatus: 'ready' });
     fireEvent.click(screen.getByRole('button', { name: 'Expandir Saúde Financeira' }));
     const weekly = within(screen.getByRole('region', { name: 'Fluxo de Caixa Semanal' }));
     expect(weekly.getByText('Resultado estimado em 2 semanas')).toBeInTheDocument();
+  });
+
+  describe('fontes do Quantum Copilot', () => {
+    const subscriptions = [
+      { id: 'a', description: 'Vídeo fictício', type: 'saida', category: 'Assinaturas', value: 30, value_cents: cents(3000), active: true, dueDay: 1 },
+      { id: 'b', description: 'Música fictícia', type: 'saida', category: 'Assinaturas', value: 20, value_cents: cents(2000), active: true, dueDay: 2 },
+    ] as const;
+
+    function openCopilot(options: Parameters<typeof renderDashboard>[1]) {
+      const date = new Date().toISOString().slice(0, 10);
+      renderDashboard([transaction({ date, value_cents: cents(300000) })], { recurringTasks: [...subscriptions], ...options });
+      fireEvent.click(screen.getByRole('button', { name: 'Expandir Saúde Financeira' }));
+      return within(screen.getByRole('region', { name: 'Quantum Copilot' }));
+    }
+
+    it('não usa extrato parcial, mas mantém assinaturas confirmadas', () => {
+      const copilot = openCopilot({ historyCoverage: 'partial' });
+      expect(copilot.getByRole('status')).toHaveTextContent('Histórico incompleto');
+      expect(copilot.getByText('2 Assinaturas Ativas')).toBeInTheDocument();
+      expect(copilot.queryByText('Ritmo de uso do caixa')).not.toBeInTheDocument();
+    });
+
+    it('não usa saldo não confirmado nem recorrências indisponíveis', () => {
+      const copilot = openCopilot({ historyCoverage: 'complete', cashForecastBalanceReady: false, recurringStatus: 'unavailable' });
+      expect(copilot.getByRole('status')).toHaveTextContent(/Saldo atual não confirmado.*Recorrências indisponíveis/);
+      expect(copilot.queryByText(/Assinaturas Ativas|Ritmo de uso do caixa/)).not.toBeInTheDocument();
+    });
   });
 
   it('não inicia nem grava pontuação de desafio com histórico parcial, e reavalia com o gasto completo', async () => {

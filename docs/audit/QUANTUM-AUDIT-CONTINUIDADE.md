@@ -301,6 +301,12 @@ Histórico incompleto ou filtrado não inicia novos desafios nem monta a lógica
 
 O cartão mantém marcos intermediários, mas só grava vitória após o prazo. No encerramento, grava status e XP juntos e não reduz XP confirmado. Desafios já encerrados não recebem nova atualização automática. Sem alteração de datas, esquema ou permissões. **Pendente:** excluir liquidação de fatura e outros movimentos que não sejam consumo; preservar a mesma regra na base e no progresso. Não reinterpretar desafios com base histórica persistida sem uma forma segura de distinguir as regras aplicadas.
 
+**Publicação do resultado do desafio.** [PR #745](https://github.com/welitonsp/quantum-finance/pull/745) em produção, SHA `e1ec7689778606a8bfc49934c77d4fdbe18c9897`. [Cinco regressões do widget](https://github.com/welitonsp/quantum-finance/actions/runs/48173302638/job/147856645702) e [63 testes de navegador](https://github.com/welitonsp/quantum-finance/actions/runs/48173302638/job/147861837117) passaram.
+
+### C04 · Cobertura dos alertas locais do Quantum Copilot
+
+O Copilot não faz avaliações de gastos com histórico incompleto ou recortado, nem trata saldo não confirmado ou saldo de abertura como caixa. O ritmo observado é uma estimativa condicional sem novas entradas, não um cálculo de reserva de emergência. As assinaturas têm cobertura independente: não são avaliadas com recorrências indisponíveis; podem aparecer mesmo sem extrato completo. Sem envio a IA, rede, banco ou gravações. **A conferir em separado:** comparação de semana em curso contra semana fechada e classificação/frequência das assinaturas.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).
