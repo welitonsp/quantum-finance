@@ -1,6 +1,7 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Transaction, ModuleBalances } from '../shared/types/transaction';
+import type { Challenge } from '../hooks/useChallenges';
 import type { Budget } from '../hooks/useBudgets';
 import type { FinancialMetrics } from '../hooks/useFinancialMetrics';
 import type { Centavos } from '../shared/types/money';
@@ -9,6 +10,13 @@ const mockUseBudgets = vi.fn();
 const mockScoreHistory = vi.fn().mockReturnValue({ history: [], loading: false });
 const mockUseFinancialMetrics = vi.fn().mockReturnValue({ metrics: null, loadingMetrics: false });
 let navigationMonth = { currentMonth: 5, currentYear: 2026 };
+
+const mockChallenges = vi.fn();
+const updateChallengeXP = vi.fn();
+vi.mock('../hooks/useChallenges', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../hooks/useChallenges')>(),
+  useChallenges: () => mockChallenges(),
+}));
 
 vi.mock('react-countup', () => ({
   default: ({ end, prefix = '' }: { end: number; prefix?: string }) => <span>{prefix}{end}</span>,
@@ -143,6 +151,7 @@ describe('DashboardContent budget alerts', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     navigationMonth = { currentMonth: 5, currentYear: 2026 };
+    mockChallenges.mockReturnValue({ challenges: [], loading: false, updateXP: updateChallengeXP, createChallenge: vi.fn(), deleteChallenge: vi.fn() });
     mockUseFinancialMetrics.mockReturnValue({ metrics: null, loadingMetrics: false });
     mockUseBudgets.mockReturnValue({
       budgets: [],
@@ -307,6 +316,29 @@ describe('DashboardContent budget alerts', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Expandir Saúde Financeira' }));
     const weekly = within(screen.getByRole('region', { name: 'Fluxo de Caixa Semanal' }));
     expect(weekly.getByText('Resultado estimado em 2 semanas')).toBeInTheDocument();
+  });
+
+  it('não inicia nem grava pontuação de desafio com histórico parcial, e reavalia com o gasto completo', async () => {
+    const challenge: Challenge = {
+      id: 'desafio-sintetico', category: 'Outros', targetPct: 20, baselineCents: 10000,
+      deadlineDays: 30, startDate: '2025-01-01', endDate: '2025-01-31',
+      xp: 0, status: 'active', schemaVersion: 1,
+    };
+    mockChallenges.mockReturnValue({ challenges: [challenge], loading: false, updateXP: updateChallengeXP, createChallenge: vi.fn(), deleteChallenge: vi.fn() });
+    const partial = renderDashboard([], { historyCoverage: 'partial' });
+    fireEvent.click(screen.getByRole('button', { name: 'Expandir Saúde Financeira' }));
+    const health = within(screen.getByRole('region', { name: 'Saúde Financeira' }));
+    expect(health.getByText(/^Desafio de Economia pausado/)).toBeInTheDocument();
+    expect(health.queryByRole('button', { name: 'Novo desafio' })).not.toBeInTheDocument();
+    expect(mockChallenges).not.toHaveBeenCalled();
+    expect(updateChallengeXP).not.toHaveBeenCalled();
+    partial.unmount();
+
+    renderDashboard([transaction({ date: '2025-01-15', value_cents: cents(10050) })], { historyCoverage: 'complete' });
+    fireEvent.click(screen.getByRole('button', { name: 'Expandir Saúde Financeira' }));
+    expect(await screen.findByRole('button', { name: 'Novo desafio' })).toBeInTheDocument();
+    await waitFor(() => expect(updateChallengeXP).toHaveBeenCalledWith('desafio-sintetico', 0, 'lost'));
+    expect(updateChallengeXP.mock.calls.every(([, xp, status]) => xp === 0 && status === 'lost')).toBe(true);
   });
 
   const sampleMetrics: FinancialMetrics = {

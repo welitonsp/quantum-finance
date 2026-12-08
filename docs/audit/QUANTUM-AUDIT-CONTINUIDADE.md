@@ -281,13 +281,19 @@ O gráfico observado depende do histórico sem recortes; a estimativa de duas se
 
 ### C04 · Comparação e sinal no fluxo semanal
 
-A variação de gastos compara as duas últimas semanas encerradas e mostra as datas comparadas, sem confundir a semana atual parcial com a anterior. O resultado estimado e a variação apresentam o sinal e os centavos; a fórmula de previsão não muda. **Pendente:** conferir a possível dupla contagem de recorrências na média histórica.
+A variação de gastos compara as duas últimas semanas encerradas e mostra as datas comparadas, sem confundir a semana atual parcial com a anterior. O resultado estimado e a variação apresentam o sinal e os centavos; a fórmula de previsão não muda. **Pendente:** separar a participação de recorrências na média histórica. Supabase e Firebase marcam o lançamento como recorrente, mas os fluxos agendados não identificam nele a regra individual que o gerou; no fluxo de um toque, o marcador também pode ser aplicado a um lançamento prévio. Não fazer pareamento por descrição nem descartar todos os marcados. Mantida a estimativa; falta vínculo rastreável para recalibrar com segurança.
 
 **Publicação da comparação entre semanas.** [PR #742](https://github.com/welitonsp/quantum-finance/pull/742) em produção, SHA `a242ead35842c86bc6016d8126fbc2412cee25d5`. [Seis regressões específicas](https://github.com/welitonsp/quantum-finance/actions/runs/48161452962/job/147814757312) e [63 testes de navegador](https://github.com/welitonsp/quantum-finance/actions/runs/48161452962/job/147820185932) aprovados.
 
 ### C04 · Vencimentos cadastrados no fluxo semanal
 
 O card filtra despesas recorrentes antes de limitar a cinco itens, soma apenas os itens exibidos, indica quantos ficaram fora e preserva centavos. A agenda representa vencimentos cadastrados na janela atual (mês atual e próximo), não o valor em aberto informado pelo banco nem o saldo projetado. O cálculo da estimativa e a janela permanecem iguais.
+
+**Publicação da agenda de vencimentos.** [PR #743](https://github.com/welitonsp/quantum-finance/pull/743) em produção, SHA `48b93c97dd43a53e5a49da3abb7774cc39859058`. [Regressões da agenda](https://github.com/welitonsp/quantum-finance/actions/runs/48165213481/job/147828124842) e [63 testes de navegador](https://github.com/welitonsp/quantum-finance/actions/runs/48165213481/job/147832797816) aprovados.
+
+### C04 · Cobertura do Desafio de Economia
+
+Histórico incompleto ou filtrado não inicia novos desafios nem monta a lógica que calcula progresso, concede XP ou encerra desafios. Após restaurar a cobertura, o módulo reavalia com os lançamentos disponíveis. Sem apagar desafios, reverter pontuações antigas nem mudar fórmulas de metas e XP.
 
 ## Atualização após a primeira homologação
 

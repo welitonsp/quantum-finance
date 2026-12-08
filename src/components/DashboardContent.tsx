@@ -342,6 +342,10 @@ export default function DashboardContent({
     loading,
   });
 
+  const challengeCoverageNotice = historyCoverage === 'loading' ? 'Carregando histórico para o Desafio de Economia…'
+    : historyCoverage === 'filtered' ? 'Desafio de Economia pausado. Remova os filtros em Movimentações.'
+    : historyCoverage === 'partial' ? 'Desafio de Economia pausado. Ainda faltam lançamentos no histórico.'
+    : 'Desafio de Economia indisponível. Não foi possível carregar o histórico.';
   const weeklyHistoryNotice = historyCoverage === 'loading' ? 'Carregando histórico semanal…'
     : historyCoverage === 'filtered' ? 'Remova os filtros em Movimentações para ver o fluxo semanal.'
     : historyCoverage === 'partial' ? 'Ainda faltam lançamentos. Histórico semanal e estimativa pausados.'
@@ -583,11 +587,18 @@ export default function DashboardContent({
       </motion.div>
 
       <motion.div variants={itemVariants}>
-        <EconomyChallengeWidget
-          uid={user?.uid ?? ''}
-          transactions={allTransactions}
-          loading={loading}
-        />
+        {historyReady ? (
+          <EconomyChallengeWidget
+            uid={user?.uid ?? ''}
+            transactions={allTransactions}
+            loading={loading}
+          />
+        ) : (
+          <section aria-label="Desafio de Economia" className="bg-quantum-card border border-quantum-border rounded-3xl p-6">
+            <h3 className="text-base font-semibold text-quantum-fg">Desafio de Economia</h3>
+            <p role="status" className="mt-2 text-sm text-quantum-fgMuted">{challengeCoverageNotice}</p>
+          </section>
+        )}
       </motion.div>
 
       {copilotInsights.length > 0 && (
