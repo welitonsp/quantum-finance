@@ -185,6 +185,14 @@ O chat distingue carregamento, erro, filtro e paginação. Nesses estados ele in
 
 O campo de busca alimenta diretamente os filtros de descrição e categoria, inclusive ao alternar para Tudo. O termo é comparado por trecho, sem diferença de maiúsculas e minúsculas, ignorando espaços nas pontas. A busca respeita período, tipo e demais filtros. Com termo ativo, marcar todos significa marcar só os resultados; não há opção de ampliar a seleção para registros ocultos. Quando há páginas a carregar, a tela informa que a busca é parcial e oferece Carregar mais mesmo com zero resultados. Não houve mudança no banco nem busca remota em registros ainda não carregados.
 
+**Publicação C11 (chat financeiro).** O [PR #725](https://github.com/welitonsp/quantum-finance/pull/725) está no domínio oficial, SHA `3cb92f5b690659e7f2662a47c6bc1b7f85322400`. Os [60 testes de navegador](https://github.com/welitonsp/quantum-finance/actions/runs/48080751555/job/147532536229) passaram, com histórico parcial bloqueando análise até carregar as páginas.
+
+**Publicação de Movimentações.** O [PR #726](https://github.com/welitonsp/quantum-finance/pull/726) está no domínio oficial, SHA `85b4126ad650eaa03862656db26df82fd903b7ef`. Os [61 testes de navegador](https://github.com/welitonsp/quantum-finance/actions/runs/48086536986/job/147553157877) passaram, inclusive busca DEMAE em Tudo e seleção sem incluir lançamentos ocultos.
+
+### C11 · Projeções e auditoria na Central Quantum AI
+
+A Central não renderiza indicadores, anomalias ou relatório enquanto o histórico estiver carregando, indisponível, filtrado ou paginado. O estado parcial permite carregar mais sem sair da Central. A auditoria recebe só as movimentações do recorte apresentado, não é gerada com recorte vazio ou superior ao limite de 50 linhas do contexto e não reaproveita relatório anterior após perder cobertura ou trocar o mês. A comparação de anomalias não afirma estabilidade sem despesas no mês selecionado e nos três meses anteriores. O recorte não revisa a fórmula de despesas fixas, não muda o motor de projeções, a Home, o provedor nem o banco.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).

@@ -5,7 +5,7 @@ import {
   Flame, ShieldAlert, Zap, RefreshCw, Loader2,
   CheckCircle, Target, BarChart3, type LucideIcon,
 } from 'lucide-react';
-import { GeminiService } from '../features/ai-chat/GeminiService';
+import { FINANCIAL_CONTEXT_MAX_ROWS, GeminiService } from '../features/ai-chat/GeminiService';
 import type { Transaction, ModuleBalances } from '../shared/types/transaction';
 import { getTransactionAbsCentavos, isExpense, isInvoicePayment } from '../utils/transactionUtils';
 import { fromCentavos } from '../shared/types/money';
@@ -13,7 +13,19 @@ import { computeBurnRate, localToday, type BurnRate } from '../lib/burnRate';
 import { formatCurrency, formatPercent } from '../utils/formatters';
 import { parseTxDate } from '../shared/lib/txDate';
 
+const COVERAGE_NOTICES = {
+  loading: 'Carregando histórico financeiro. As análises ainda não estão disponíveis.',
+  unavailable: 'Histórico financeiro indisponível. Recarregue a página para tentar novamente.',
+  filtered: 'O histórico financeiro está filtrado. Remova os filtros em Movimentações para liberar as análises.',
+  partial: 'Histórico financeiro incompleto. Carregue as movimentações restantes para liberar as análises.',
+} as const;
+
+type Coverage = 'complete' | keyof typeof COVERAGE_NOTICES;
+
 interface Props {
+  coverage: Coverage;
+  loadingMore?: boolean;
+  onLoadMore?: () => Promise<void>;
   transactions?: Transaction[];
   allTransactions?: Transaction[];
   balances?: Partial<ModuleBalances>;
@@ -112,7 +124,9 @@ function KpiCard({ icon: Icon, label, value, sub, color, glow }: KpiCardProps) {
 interface AnomaliesPanelProps { transactions: Transaction[]; currentMonth: number; currentYear: number }
 
 function AnomaliesPanel({ transactions, currentMonth, currentYear }: AnomaliesPanelProps) {
-  const anomalies = useMemo<Anomaly[]>(() => {
+  const anomalies = useMemo<Anomaly[] | null>(() => {
+    const now = new Date();
+    const endOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime();
     const mesesAnteriores: { month: number; year: number }[] = [];
     for (let i = 1; i <= 3; i++) {
       const d = new Date(currentYear, currentMonth - 1 - i, 1);
@@ -123,21 +137,28 @@ function AnomaliesPanel({ transactions, currentMonth, currentYear }: AnomaliesPa
     transactions.forEach(tx => {
       if (!isExpense(tx.type) || isInvoicePayment(tx)) return;
       const d = parseTxDate((tx.date ?? tx.createdAt) as string);
+      if (d.getTime() >= endOfToday) return;
       if (d.getMonth() + 1 !== currentMonth || d.getFullYear() !== currentYear) return;
       const cat = tx.category ?? 'Outros';
       catAtual[cat] = (catAtual[cat] ?? 0) + txAmountReais(tx);
     });
 
     const catMedia: Record<string, number> = {};
+    let monthsWithExpenses = 0;
     mesesAnteriores.forEach(({ month, year }) => {
+      let hasExpenses = false;
       transactions.forEach(tx => {
         if (!isExpense(tx.type) || isInvoicePayment(tx)) return;
         const d = parseTxDate((tx.date ?? tx.createdAt) as string);
-        if (d.getMonth() + 1 !== month || d.getFullYear() !== year) return;
+        if (d.getTime() >= endOfToday || d.getMonth() + 1 !== month || d.getFullYear() !== year) return;
+        if (txAmountReais(tx) <= 0) return;
+        hasExpenses = true;
         const cat = tx.category ?? 'Outros';
         catMedia[cat] = (catMedia[cat] ?? 0) + txAmountReais(tx);
       });
+      if (hasExpenses) monthsWithExpenses++;
     });
+    if (monthsWithExpenses < 3 || !Object.keys(catAtual).some(cat => (catMedia[cat] ?? 0) > 0)) return null;
 
     const alerts: Anomaly[] = [];
     Object.entries(catAtual).forEach(([cat, totalAtual]) => {
@@ -150,11 +171,14 @@ function AnomaliesPanel({ transactions, currentMonth, currentYear }: AnomaliesPa
     return alerts.sort((a, b) => b.desvio - a.desvio);
   }, [transactions, currentMonth, currentYear]);
 
+  if (anomalies === null) {
+    return <p className="text-sm text-quantum-fgMuted">Sem base suficiente: a comparação precisa de despesas no mês selecionado e nos três meses anteriores, com ao menos uma categoria em comum.</p>;
+  }
   if (anomalies.length === 0) {
     return (
       <div className="flex items-center gap-3 p-4 bg-quantum-accentDim border border-quantum-accent/20 rounded-xl">
         <CheckCircle className="w-5 h-5 text-quantum-accent shrink-0" />
-        <span className="text-sm text-quantum-fg">Nenhuma anomalia detectada. Perfil de gastos estável.</span>
+        <span className="text-sm text-quantum-fg">Nenhum aumento acima do limite de alerta para as categorias comparáveis.</span>
       </div>
     );
   }
@@ -238,8 +262,14 @@ function AuditReportPanel({ transactions, balances, currentMonth, currentYear }:
   const [report,    setReport]    = useState('');
   const [loading,   setLoading]   = useState(false);
   const [generated, setGenerated] = useState(false);
+  const blockedMessage = transactions.length === 0
+    ? 'Não há lançamentos no recorte selecionado para gerar a auditoria.'
+    : transactions.length > FINANCIAL_CONTEXT_MAX_ROWS
+      ? `A auditoria aceita até ${FINANCIAL_CONTEXT_MAX_ROWS} lançamentos por recorte. Este tem ${transactions.length}; o relatório não será gerado com uma parte dos dados.`
+      : null;
 
   const generateReport = useCallback(async () => {
+    if (blockedMessage) return;
     setLoading(true);
     try {
       const text = await GeminiService.generateAuditReport({
@@ -254,7 +284,7 @@ function AuditReportPanel({ transactions, balances, currentMonth, currentYear }:
     } finally {
       setLoading(false);
     }
-  }, [transactions, balances, currentMonth, currentYear]);
+  }, [transactions, balances, currentMonth, currentYear, blockedMessage]);
 
   return (
     <div className="glass-card-quantum p-5">
@@ -268,7 +298,7 @@ function AuditReportPanel({ transactions, balances, currentMonth, currentYear }:
             <p className="text-xs text-quantum-fgMuted">Relatório CFO gerado por Gemini AI</p>
           </div>
         </div>
-        <button onClick={() => void generateReport()} disabled={loading}
+        <button onClick={() => void generateReport()} disabled={loading || !!blockedMessage}
           className="flex items-center gap-2 px-3 py-2 bg-quantum-purpleDim border border-quantum-purple/30 text-quantum-purple rounded-xl text-xs font-semibold hover:bg-quantum-purple/20 transition-colors disabled:opacity-50">
           {loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
           {generated ? 'Regenerar' : 'Gerar Auditoria'}
@@ -276,7 +306,8 @@ function AuditReportPanel({ transactions, balances, currentMonth, currentYear }:
       </div>
 
       <AnimatePresence>
-        {loading && (
+        {blockedMessage && <p role="status" className="text-sm text-quantum-fgMuted">{blockedMessage}</p>}
+        {!blockedMessage && loading && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
             className="flex flex-col items-center py-10 gap-3">
             <div className="relative">
@@ -286,17 +317,17 @@ function AuditReportPanel({ transactions, balances, currentMonth, currentYear }:
             <p className="text-xs text-quantum-fgMuted animate-pulse">Auditando dados financeiros...</p>
           </motion.div>
         )}
-        {!loading && report && (
+        {!blockedMessage && !loading && report && (
           <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
             className="prose prose-invert prose-sm max-w-none text-quantum-fg bg-quantum-bg/50 rounded-xl p-4 border border-quantum-border text-sm leading-relaxed whitespace-pre-wrap">
             {report}
           </motion.div>
         )}
-        {!loading && !report && (
+        {!blockedMessage && !loading && !report && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}
             className="flex flex-col items-center py-8 gap-3 text-center">
             <BarChart3 className="w-10 h-10 text-quantum-fgMuted" />
-            <p className="text-sm text-quantum-fgMuted">Clique em "Gerar Auditoria" para que o Gemini AI analise os seus dados e entregue um relatório CFO completo.</p>
+            <p className="text-sm text-quantum-fgMuted">Clique em "Gerar Auditoria" para analisar os lançamentos do recorte selecionado.</p>
           </motion.div>
         )}
       </AnimatePresence>
@@ -305,13 +336,39 @@ function AuditReportPanel({ transactions, balances, currentMonth, currentYear }:
 }
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
-export default function QuantumAIPage({
+export default function QuantumAIPage({ coverage, loadingMore = false, onLoadMore, ...props }: Props) {
+  return (
+    <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }} className="space-y-6 relative z-10">
+      <div>
+        <h1 className="text-2xl font-semibold text-quantum-fg mb-1 flex items-center gap-3">
+          <span className="p-2 bg-quantum-purpleDim rounded-xl border border-quantum-purple/20">
+            <BrainCircuit className="w-6 h-6 text-quantum-purple" aria-hidden="true" />
+          </span>
+          Central Quantum AI
+        </h1>
+        <p className="text-sm text-quantum-fgMuted ml-14">Análises do período selecionado</p>
+      </div>
+      {coverage === 'complete' ? <QuantumAIAnalysis {...props} /> : (
+        <section aria-label="Cobertura do histórico" className="glass-card-quantum space-y-3 p-5">
+          <p role="status" className="text-sm text-quantum-fgMuted">{COVERAGE_NOTICES[coverage]}</p>
+          {coverage === 'partial' && onLoadMore && (
+            <button type="button" className="btn-quantum-secondary" onClick={() => void onLoadMore()} disabled={loadingMore}>
+              {loadingMore ? 'Carregando movimentações…' : 'Carregar mais movimentações'}
+            </button>
+          )}
+        </section>
+      )}
+    </motion.div>
+  );
+}
+
+function QuantumAIAnalysis({
   transactions = [],
   allTransactions = [],
   balances = {},
   currentMonth,
   currentYear,
-}: Props) {
+}: Omit<Props, 'coverage' | 'loadingMore' | 'onLoadMore'>) {
   const month = currentMonth ?? new Date().getMonth() + 1;
   const year  = currentYear  ?? new Date().getFullYear();
 
@@ -322,23 +379,7 @@ export default function QuantumAIPage({
   const riscoColor = burn.projecaoFinal <= burn.receitasMes ? 'green' : 'red';
 
   return (
-    <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }} className="space-y-6 relative z-10">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold text-quantum-fg mb-1 flex items-center gap-3">
-            <div className="p-2 bg-quantum-purpleDim rounded-xl border border-quantum-purple/20">
-              <BrainCircuit className="w-6 h-6 text-quantum-purple" />
-            </div>
-            Central Quantum AI
-          </h1>
-          <p className="text-sm text-quantum-fgMuted ml-14">Auditor Implacável — Baseado em dados reais</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="w-2 h-2 rounded-full bg-quantum-accent animate-pulse" />
-          <span className="text-xs text-quantum-accent font-medium">Motor Ativo</span>
-        </div>
-      </div>
-
+    <>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <KpiCard icon={Flame}       label="Ritmo Diário"         value={formatCurrency(burn.ritmoDiario)}    sub={burn.base === 'historico' ? 'Média dos 3 meses anteriores' : burn.base === 'fechado' ? 'Mês encerrado' : `${burn.diasRestantes} dias restantes`}        color={burnColor  as KpiColor} glow />
         <KpiCard icon={TrendingDown} label="Projeção Fim do Mês" value={formatCurrency(burn.projecaoFinal)}  sub={`Gasto até hoje: ${formatCurrency(burn.despesasMes)}`}        color={riscoColor as KpiColor} glow />
@@ -387,7 +428,7 @@ export default function QuantumAIPage({
       </div>
 
       <FixedExpensesRisk balances={balances} recurringTotal={balances?.geral?.despesas ?? 0} />
-      <AuditReportPanel transactions={allTransactions} balances={balances} currentMonth={month} currentYear={year} />
-    </motion.div>
+      <AuditReportPanel key={`${year}-${month}`} transactions={transactions} balances={balances} currentMonth={month} currentYear={year} />
+    </>
   );
 }

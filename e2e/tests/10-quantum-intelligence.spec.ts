@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { countAgentTransactions, getAnonUsers, seedAccounts } from '../helpers/emulator';
+import { clearEmulatorData, countAgentTransactions, getAnonUser, getAnonUsers, seedAccounts, seedAiConsent } from '../helpers/emulator';
 import { dismissOnboardingIfPresent } from '../helpers/onboarding';
 
 for (const { width, theme } of [{ width: 320, theme: 'dark' }, { width: 1440, theme: 'light' }] as const) {
@@ -87,3 +87,53 @@ for (const { width, theme } of [{ width: 320, theme: 'dark' }, { width: 1440, th
     expect(await countAgentTransactions()).toBe(before);
   });
 }
+
+test('Central Quantum AI oculta projeções e auditoria enquanto houver páginas a carregar', async ({ page, request }) => {
+  test.setTimeout(70_000);
+  await clearEmulatorData();
+  await page.goto('/');
+  await dismissOnboardingIfPresent(page);
+  await seedAiConsent();
+  const owner = await getAnonUser();
+  if (!owner) throw new Error('Usuário sintético do emulador não encontrado.');
+  const root = `projects/${owner.project}/databases/(default)/documents`;
+  const now = new Date();
+  const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
+  for (const [start, end] of [[0, 300], [300, 501]] as const) {
+    const res = await request.post(`http://127.0.0.1:8080/v1/${root}:commit`, {
+      headers: { Authorization: 'Bearer owner' },
+      data: { writes: Array.from({ length: end - start }, (_, offset) => ({
+        update: {
+          name: `${root}/users/${owner.uid}/transactions/auditoria-ficticia-${start + offset}`,
+          fields: {
+            description: { stringValue: 'Despesa sintética para auditoria' },
+            type: { stringValue: 'saida' },
+            date: { stringValue: date },
+            createdAt: { timestampValue: new Date(now.getTime() - (start + offset) * 1000).toISOString() },
+            category: { stringValue: 'Outros' },
+            schemaVersion: { integerValue: '2' },
+            value_cents: { integerValue: '100' },
+          },
+        },
+      })) },
+    });
+    expect(res.ok()).toBeTruthy();
+  }
+
+  await page.route(/\/generateAuditReport(?:\?|$)/, route => route.abort());
+  await page.reload();
+  await dismissOnboardingIfPresent(page);
+  await page.getByRole('navigation', { name: 'Módulos do sistema' }).getByRole('button', { name: 'IA', exact: true }).click();
+  await page.getByRole('tab', { name: 'Quantum AI', exact: true }).click();
+  const main = page.getByRole('main');
+  const coverage = main.getByRole('region', { name: 'Cobertura do histórico' });
+  await expect(coverage.getByRole('status')).toContainText('Histórico financeiro incompleto', { timeout: 20_000 });
+  await expect(main.getByText('Projeção Fim do Mês', { exact: true })).toHaveCount(0);
+  await expect(main.getByRole('button', { name: 'Gerar Auditoria' })).toHaveCount(0);
+
+  await coverage.getByRole('button', { name: 'Carregar mais movimentações' }).click();
+  await expect(coverage).toHaveCount(0, { timeout: 20_000 });
+  await expect(main.getByText('Projeção Fim do Mês', { exact: true })).toBeVisible();
+  await expect(main.getByRole('button', { name: 'Gerar Auditoria' })).toBeDisabled();
+  await expect(main.getByText(/o relatório não será gerado com uma parte dos dados/)).toBeVisible();
+});
