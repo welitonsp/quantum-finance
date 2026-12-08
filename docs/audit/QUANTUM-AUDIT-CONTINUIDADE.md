@@ -223,6 +223,12 @@ Os cartões em Análises & Projeções usam a mesma classificação orçamentár
 
 Na seção Análises & Projeções da tela Hoje, os cartões mensais, totais por período e gráficos só aparecem quando termina a leitura do histórico sem filtros, erros ou páginas restantes. Um aviso comum informa o motivo e permite carregar a próxima página no próprio painel, sem mudar o período escolhido. A regra é conservadora mesmo em recortes curtos, pois o acumulado depende do histórico inteiro. Não muda o consolidado do servidor, os outros widgets (incluindo mapa de calor, orçamentos e previsão de caixa), o saldo bancário ou o banco.
 
+**Publicação da proteção dos indicadores e gráficos.** [PR #732](https://github.com/welitonsp/quantum-finance/pull/732) em produção no domínio oficial, SHA `bbcd72527d0ba2c0a0eda5e3be51840715c9d890`. [63 testes de navegador](https://github.com/welitonsp/quantum-finance/actions/runs/48113605095/job/147650950197) aprovados; gráfico oculto com 500 de 501 lançamentos e total de R$ 501,00 após a paginação.
+
+### C04 · Cobertura no cartão de projeção de caixa
+
+O cartão Projeção de Fluxo de Caixa em Análises & Projeções não roda nem mostra saldo futuro, selo de saúde ou risco enquanto o histórico local estiver parcial, filtrado, carregando, indisponível ou vazio. Na lacuna parcial a paginação fica disponível no mesmo painel. O texto identifica uma estimativa por histórico e saldo de referência, sem afirmar que inclui despesas fixas datadas. Este recorte não recalcula o motor nem valida a reconciliação do saldo inicial ou a cobertura de outras previsões.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).
