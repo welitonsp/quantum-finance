@@ -193,6 +193,12 @@ O campo de busca alimenta diretamente os filtros de descrição e categoria, inc
 
 A Central não renderiza indicadores, anomalias ou relatório enquanto o histórico estiver carregando, indisponível, filtrado ou paginado. O estado parcial permite carregar mais sem sair da Central. A auditoria recebe só as movimentações do recorte apresentado, não é gerada com recorte vazio ou superior ao limite de 50 linhas do contexto e não reaproveita relatório anterior após perder cobertura ou trocar o mês. A comparação de anomalias não afirma estabilidade sem despesas no mês selecionado e nos três meses anteriores. O recorte não revisa a fórmula de despesas fixas, não muda o motor de projeções, a Home, o provedor nem o banco.
 
+**Publicação da proteção da Central.** [PR #727](https://github.com/welitonsp/quantum-finance/pull/727) em produção no domínio oficial, SHA `feb8dcd062c6d3ea8c5795de0b82eaf12f1880c3`. [62 testes de navegador](https://github.com/welitonsp/quantum-finance/actions/runs/48091122455/job/147569411014) aprovados, incluindo o cenário com 501 lançamentos.
+
+### C11 · Comprometimento com despesas fixas
+
+O cartão usa as recorrências de despesa ativas hoje, com o mesmo equivalente mensal (anuais/12, em centavos) da tela Despesas Fixas, comparado à receita registrada no mês selecionado. Gastos avulsos, recorrências pausadas e receitas recorrentes não entram no numerador. O indicador não reconstrói obrigações de meses passados nem confirma pagamentos. Sem recorrências de despesa ativas ou receita positiva, ou em carregamento/falha de leitura, não exibe percentual de risco. Quando o gasto supera a receita, o percentual real fica visível; só a barra para em 100%. Sem mudanças de schema, permissões ou dados de produção.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).
