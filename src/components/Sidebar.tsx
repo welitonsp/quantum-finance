@@ -141,7 +141,7 @@ export default function Sidebar({
     transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none
     lg:visible lg:static lg:h-full lg:translate-x-0 lg:shadow-none
     ${isMobileMenuOpen ? 'visible translate-x-0' : 'invisible -translate-x-full'}
-    ${compact ? 'w-20' : 'w-64'}`;
+    ${compact ? 'w-20' : 'w-56'}`;
 
   return (
     <>
@@ -163,16 +163,14 @@ export default function Sidebar({
       >
         {/* Logo */}
         <div className={`px-4 py-4 flex shrink-0 items-center ${compact ? 'justify-center' : 'justify-between'}`}>
-          {/* Marca plana: glifo em cor sólida + nome na fonte da interface */}
-          <div className="flex items-center gap-2.5">
-            <span
-              aria-hidden="true"
-              className="h-6 w-6 shrink-0 rounded-md bg-quantum-accent text-[var(--q-on-accent)] flex items-center justify-center text-[13px] font-semibold leading-none"
-            >
-              Q
-            </span>
+          {/* Marca: anel "Q" em traço verde + nome na fonte da interface */}
+          <div className="flex items-center gap-2.5 text-quantum-accent">
+            <svg aria-hidden="true" viewBox="0 0 36 36" className="h-8 w-8 shrink-0">
+              <circle cx="16.4" cy="16" r="11.5" fill="none" stroke="currentColor" strokeWidth="6.3" />
+              <path d="m17 19 6.5-.3L34 30.5h-8.6z" fill="currentColor" />
+            </svg>
             {!compact && (
-              <span className="text-base font-semibold text-quantum-fg">Quantum</span>
+              <span className="text-[22px] font-bold tracking-tight text-quantum-fg">Quantum</span>
             )}
           </div>
           <button
@@ -236,18 +234,21 @@ export default function Sidebar({
                       aria-current={isActive ? 'page' : undefined}
                       className={`w-full flex items-center ${
                         compact ? 'justify-center px-0' : 'px-4'
-                      } min-h-11 rounded-lg transition-colors motion-reduce:transition-none ${navControl} ${
+                      } min-h-11 rounded-[10px] transition-colors motion-reduce:transition-none ${navControl} ${
                         isActive
-                          ? 'border border-quantum-border bg-quantum-card text-quantum-fg shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]'
-                          : 'text-quantum-fgMuted hover:bg-quantum-card/60 hover:text-quantum-fg border border-transparent'
+                          ? 'bg-quantum-accentGlow text-quantum-accent font-semibold'
+                          : 'text-quantum-fgMuted font-medium hover:bg-quantum-border/50 hover:text-quantum-fg'
                       }`}
                     >
                       <Icon
-                        strokeWidth={1.5}
-                        className={`w-[18px] h-[18px] flex-shrink-0 ${compact ? '' : 'mr-2.5'} ${isActive ? 'text-quantum-accent' : 'text-quantum-fgMuted'}`}
+                        strokeWidth={1.7}
+                        className={`w-5 h-5 flex-shrink-0 ${compact ? '' : 'mr-3'}`}
                       />
                       {!compact && (
-                        <span className="font-medium text-sm truncate">{item.label}</span>
+                        <span className="text-[15px] truncate">{item.label}</span>
+                      )}
+                      {!compact && isActive && (
+                        <span aria-hidden="true" className="ml-auto h-1.5 w-1.5 shrink-0 rounded-full bg-quantum-accent" />
                       )}
                     </button>
                   );
@@ -265,7 +266,7 @@ export default function Sidebar({
             aria-label="Configurações"
             className={`w-full flex items-center ${
               compact ? 'justify-center px-0' : 'px-4'
-            } min-h-11 ${navControl} text-quantum-fgMuted hover:bg-quantum-card/60 hover:text-quantum-fg rounded-lg transition-colors border border-transparent`}
+            } min-h-11 ${navControl} text-quantum-fgMuted hover:bg-quantum-border/50 hover:text-quantum-fg rounded-[10px] transition-colors`}
           >
             <Settings strokeWidth={1.5} className={`w-[18px] h-[18px] flex-shrink-0 ${compact ? '' : 'mr-2.5'}`} />
             {!compact && <span className="font-medium text-sm">Configurações</span>}
