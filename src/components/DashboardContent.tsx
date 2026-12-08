@@ -271,6 +271,15 @@ export default function DashboardContent({
   // Status/cor/rec seguem a mesma fonte do score exibido (canônico quando há métricas).
   const { status, color, rec } = metrics ? heroStatusFromScore(canonicalScore) : st;
   const StatusIcon  = status === 'CRÍTICO' ? AlertTriangle : status === 'ATENÇÃO' ? Activity : CheckCircle2;
+  // Caixa consolidado do servidor independe da paginação do extrato; no
+  // modo legado, o saldo calculado usa o extrato local e precisa de cobertura.
+  const historyReady = historyCoverage === 'complete';
+  const heroBalanceReady = cashForecastBalanceReady && (saldoIsCash || historyReady);
+  const heroBalanceNotice = !heroBalanceReady
+    ? (historyCoverage === 'loading' ? 'Carregando saldo atual…' : 'Saldo atual não confirmado.')
+    : undefined;
+  const heroDiagnosisReady = heroBalanceReady && historyReady
+    && !monthlyTotalsStatus && spendingCommitmentsStatus === 'ready';
   const incomeDelta = receitas > 0 ? ((receitas - despesas) / receitas * 100) : 0;
 
   const badgeColor = ({
@@ -379,10 +388,13 @@ export default function DashboardContent({
         receitas={receitas}
         despesas={despesas}
         monthlyTotalsStatus={monthlyTotalsStatus}
-        investido={investidoMes}
+        investido={historyReady ? investidoMes : 0}
         incomeDelta={incomeDelta}
-        score={hasFinancialData ? canonicalScore : null}
-        scoreLoading={financialDataStatus === 'loading'}
+        balanceNotice={heroBalanceNotice}
+        historyReady={historyReady}
+        score={hasFinancialData && heroDiagnosisReady ? canonicalScore : null}
+        scoreLoading={financialDataStatus === 'loading' || historyCoverage === 'loading'}
+        scoreUnavailable={hasFinancialData && !heroDiagnosisReady}
         color={color}
         status={status}
         rec={rec}

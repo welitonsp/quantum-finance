@@ -83,6 +83,10 @@ try {
   await projections.click();
   const forecast = page.getByRole('region', { name: 'Projeção de Fluxo de Caixa' });
   const spending = page.getByRole('region', { name: 'Posso gastar hoje?' });
+  const summary = page.getByRole('region', { name: 'Resumo financeiro' });
+  await expect(summary.getByRole('heading', { level: 1 })).toHaveText('—');
+  await expect(summary.getByRole('status').filter({ hasText: 'Saldo atual não confirmado.' })).toBeVisible();
+  await expect(summary.getByText('Status Operacional:', { exact: true })).toHaveCount(0);
   await expect(spending.getByRole('status')).toContainText('Não foi possível confirmar o saldo atual');
   await expect(spending.getByText(/R\$/)).toHaveCount(0);
   await expect(forecast.getByRole('status')).toContainText('Não foi possível confirmar o saldo de referência');
@@ -93,6 +97,8 @@ try {
   await projections.click();
   await expect(forecast.getByText('Saldo em 30 dias', { exact: true })).toBeVisible();
   await expect(spending.getByText(/Estimativa com base no saldo/)).toBeVisible();
+  await expect(summary.getByRole('heading', { level: 1 })).toHaveText(/410,00/);
+  console.log('PASS: resumo de Hoje não exibe abertura como saldo e volta com R$ 410,00 confirmado.');
   console.log('PASS: Posso gastar não usa a abertura e volta após recuperar o saldo atual.');
   console.log('PASS: projeção não usa saldo de abertura quando a consulta falha e volta após recuperar o saldo atual.');
 
