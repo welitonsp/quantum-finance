@@ -125,6 +125,8 @@ A importação antes atribuía o pagamento à última fatura fechada pela data d
 
 **Histórico indisponível na importação Supabase.** Erro, timeout ou período acima do limite de conferência não equivalem a histórico vazio. A importação volta à escolha da conta com o arquivo preservado, sem gravar lançamentos nem ajustar saldo. A consulta pagina por ID até uma página vazia, incluindo os excluídos para respeitar as chaves originais. Para excedentes, a tela orienta exportar períodos menores. A leitura paginada não é uma fotografia transacional do banco.
 
+**Ajuste de saldo OFX é opcional e exige cobertura do extrato.** Não é acionado por importação normal sem marcar a opção. A interface não oferece o ajuste quando há linhas descartadas na conciliação, ocorrências iguais em revisão ou correspondência apenas com registros excluídos. Seleção parcial, linhas inválidas e gravação não confirmada também impedem o ajuste. Reimportação sem novidades tem ação separada. A interface avisa que a RPC existente também pode vincular OFX sem conta no mesmo período; restringir essa RPC por identidade do extrato continua pendente.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).

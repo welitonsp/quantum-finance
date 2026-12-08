@@ -25,10 +25,11 @@ vi.mock('framer-motion', async () => {
 
 // ─── Mocks de dependências externas ──────────────────────────────────────────
 
-const { parseMock, cardsMock, accountsMock, reconcileHistoryMock, backendMock, historyMock, balanceMock } = vi.hoisted(() => ({
+const { parseMock, cardsMock, accountsMock, reconcileHistoryMock, backendMock, historyMock, balanceMock, reconcileRowsMock } = vi.hoisted(() => ({
   parseMock: vi.fn(), cardsMock: vi.fn<() => unknown[]>(() => []),
   accountsMock: vi.fn<() => unknown[]>(() => []), reconcileHistoryMock: vi.fn(),
   backendMock: { value: 'firebase' }, historyMock: vi.fn(), balanceMock: vi.fn(),
+  reconcileRowsMock: vi.fn((rows: unknown[]) => rows),
 }));
 
 vi.mock('../../../shared/lib/useParserWorker', () => ({
@@ -47,7 +48,7 @@ vi.mock('../ReconciliationEngine', () => ({
     queue: unknown[]; existingTransactions: unknown[]; onComplete: (rows: unknown[]) => void;
   }) => {
     reconcileHistoryMock(existingTransactions);
-    return <button onClick={() => onComplete(queue)}>Revisar vínculos</button>;
+    return <button onClick={() => onComplete(reconcileRowsMock(queue))}>Revisar vínculos</button>;
   },
 }));
 
@@ -67,6 +68,7 @@ afterEach(() => {
   backendMock.value = 'firebase';
   historyMock.mockReset();
   balanceMock.mockReset();
+  reconcileRowsMock.mockReset().mockImplementation(rows => rows);
 });
 
 vi.mock('../../../hooks/useCategories', () => ({
@@ -383,4 +385,76 @@ it.each([
   expect(historyMock).toHaveBeenCalledTimes(2);
   expect(historyMock).toHaveBeenLastCalledWith('2026-12-04', '2026-12-04', 'acc-a');
   expect(parseMock).toHaveBeenCalledOnce();
+});
+
+describe('ImportButton — ajuste de saldo OFX', () => {
+  const first = {
+    id: 'primeira', description: 'Compra fictícia A', value_cents: 1250, type: 'saida',
+    category: 'Outros', date: '2026-12-04', source: 'ofx', fitId: 'ficticio-a',
+  };
+  const second = { ...first, id: 'segunda', description: 'Compra fictícia B', fitId: 'ficticio-b' };
+
+  async function openStatement(rows: typeof first[], history: unknown[], save: () => Promise<{ added: number; duplicates: number }>) {
+    backendMock.value = 'supabase';
+    accountsMock.mockReturnValue([{ id: 'acc-a', name: 'Conta fictícia', type: 'corrente' }]);
+    cardsMock.mockReturnValue([]);
+    parseMock.mockResolvedValueOnce(Object.assign(rows, { statementBalance: { date: '2026-12-04', cents: 99_000 } }));
+    historyMock.mockResolvedValueOnce({ status: 'complete', rows: history });
+    balanceMock.mockResolvedValue(undefined);
+    render(<ImportButton uid="uid-test" onImportTransactions={save} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Importar arquivo de extrato' }));
+    fireEvent.drop(screen.getByRole('button', { name: 'Importar arquivo de extrato bancário' }), {
+      dataTransfer: { files: [new File(['fictício'], 'ficticio.ofx')] },
+    });
+    fireEvent.change(await screen.findByLabelText('Conta do extrato'), { target: { value: 'acc-a' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Conferir extrato' }));
+  }
+
+  it.each([
+    { optIn: true, partial: false, added: 2, adjusts: true },
+    { optIn: false, partial: false, added: 2, adjusts: false },
+    { optIn: true, partial: true, added: 1, adjusts: false },
+    { optIn: true, partial: false, added: 1, adjusts: false },
+  ])('só ajusta com autorização e gravação integral (%j)', async ({ optIn, partial, added, adjusts }) => {
+    const save = vi.fn().mockResolvedValue({ added, duplicates: partial ? 0 : 2 - added });
+    await openStatement([first, second], [], save);
+    fireEvent.click(await screen.findByRole('button', { name: 'Revisar vínculos' }));
+    const checkbox = screen.getByRole('checkbox', { name: /Ajustar saldo para/ });
+    expect(checkbox).not.toBeChecked();
+    expect(screen.getByText(/também pode vincular à conta lançamentos OFX sem conta/)).toBeVisible();
+    if (optIn) fireEvent.click(checkbox);
+    if (partial) fireEvent.click(screen.getByRole('button', { name: 'Desmarcar transação Compra fictícia B' }));
+    fireEvent.click(screen.getByRole('button', { name: partial ? 'Importar 1 transação' : 'Importar 2 transações' }));
+    await screen.findByText('Ingestão Concluída');
+    expect(save).toHaveBeenCalledOnce();
+    if (adjusts) expect(balanceMock).toHaveBeenCalledWith('acc-a', '2026-12-04', 99_000, '2026-12-04');
+    else expect(balanceMock).not.toHaveBeenCalled();
+  });
+
+  it('não oferece ajuste quando uma linha foi descartada na conciliação', async () => {
+    const save = vi.fn().mockResolvedValue({ added: 1, duplicates: 0 });
+    reconcileRowsMock.mockImplementationOnce(rows => rows.slice(0, 1));
+    await openStatement([first, second], [], save);
+    fireEvent.click(await screen.findByRole('button', { name: 'Revisar vínculos' }));
+    expect(screen.getByText(/O saldo não será ajustado/)).toBeVisible();
+    expect(screen.queryByRole('checkbox', { name: /Ajustar saldo para/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Importar 1 transação' }));
+    await screen.findByText('Ingestão Concluída');
+    expect(save).toHaveBeenCalledOnce();
+    expect(balanceMock).not.toHaveBeenCalled();
+  });
+
+  it.each([true, false])('saldo sem novas linhas só com lançamento anterior ativo (%s)', async deleted => {
+    const save = vi.fn();
+    await openStatement([first], [{ ...first, id: 'anterior', accountId: 'acc-a', isDeleted: deleted }], save);
+    if (deleted) {
+      expect(await screen.findByText(/O saldo não será ajustado/)).toBeVisible();
+      expect(screen.queryByRole('button', { name: 'Ajustar saldo' })).not.toBeInTheDocument();
+    } else {
+      fireEvent.click(await screen.findByRole('button', { name: 'Ajustar saldo' }));
+      await waitFor(() => expect(balanceMock).toHaveBeenCalledOnce());
+    }
+    expect(save).not.toHaveBeenCalled();
+    if (deleted) expect(balanceMock).not.toHaveBeenCalled();
+  });
 });
