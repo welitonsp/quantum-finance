@@ -151,6 +151,12 @@ A árvore autenticada (incluindo navegação, formulários e dados em memória d
 
 A confirmação de importação mantém o resumo de registros adicionados, repetidos e inválidos. O aviso experimental com descrições e categorias foi removido: as reações apenas acumulavam cópias locais, sem alimentar categorização ou aprendizado. Ao iniciar, o app limpa somente esse cache obsoleto; a base de lançamentos, regras de categorias, consentimentos e preferências continuam intactos.
 
+**Publicação C10 (importação).** O [PR #720](https://github.com/welitonsp/quantum-finance/pull/720) está no domínio oficial, SHA `0e086935e79c60489b720f506a8767ae50681515`. Os 59 casos de navegador passaram, incluindo importação e remoção do cache obsoleto.
+
+### C12 · Paginação da Linha do Tempo no Supabase
+
+A lista de auditoria consulta a mesma view autorizada, com filtro explícito da conta autenticada, ordenação por timestamp e ID, e cursor após o último item exibido. Busca 50 registros mais um para detectar se há outra página, sem depender da posição dos novos eventos. Ao voltar à aba, revalida a extensão já aberta em lotes limitados; a consulta antiga é cancelada e não altera o estado da nova. Os testes simulam empate de timestamp, consultas concorrentes, erros e troca de usuário. Não é uma fotografia transacional do histórico nem uma alteração no Firebase, em Realtime ou no banco hospedado.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).
