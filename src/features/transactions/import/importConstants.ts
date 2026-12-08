@@ -287,6 +287,7 @@ export const EMPTY_IMPORT_STATS: ImportStats = {
   total:         0,
   added:         0,
   duplicates:    0,
+  overlaps:      0,
   importable:    0,
   reconciled:    0,
   invalid:       0,

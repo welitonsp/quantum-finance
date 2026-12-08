@@ -97,14 +97,16 @@ test('no celular, recusa OFX misto e não duplica o CSV reimportado', async ({ p
   await start.click();
   await importDialog.locator('input[type="file"]').setInputFiles(statement);
   await importDialog.getByRole('button', { name: 'Conferir extrato' }).click();
-  await expect(page.getByText('Todos os registros já existem no Cofre.', { exact: true })).toBeVisible();
+  await expect(importDialog.getByRole('region', { name: 'Possíveis duplicatas para revisão' })).toContainText('1 linha para revisar');
+  await expect(importDialog.getByRole('button', { name: /^Importar [1-9]/ })).toHaveCount(0);
+  await importDialog.getByRole('button', { name: 'Cancelar', exact: true }).click();
   await expect(importDialog).toHaveCount(0);
   await expect(summary.getByText('1 lançamento', { exact: true })).toBeVisible();
   await expect(summary.getByText(/17,25/).first()).toBeVisible();
   expect(await countAgentTransactions()).toBe(1);
 });
 
-test('confirma duas compras iguais sem FITID e reimporta sem novas gravações', async ({ page }) => {
+test('confirma duas compras iguais sem FITID e separa extrato sobreposto sem gravar', async ({ page }) => {
   test.setTimeout(60_000);
   await clearEmulatorData();
   await page.setViewportSize({ width: 390, height: 844 });
@@ -123,9 +125,9 @@ test('confirma duas compras iguais sem FITID e reimporta sem novas gravações',
     mimeType: 'text/csv',
     buffer: Buffer.from(`date,description,amount\n${line}\n${line}\n`),
   };
-  const openReview = async () => {
+  const openReview = async (file = statement) => {
     await start.click();
-    await dialog.locator('input[type="file"]').setInputFiles(statement);
+    await dialog.locator('input[type="file"]').setInputFiles(file);
     await dialog.getByRole('button', { name: 'Conferir extrato' }).click();
   };
   await openReview();
@@ -137,7 +139,11 @@ test('confirma duas compras iguais sem FITID e reimporta sem novas gravações',
   await expect.poll(countAgentTransactions).toBe(2);
   await expect(dialog).toHaveCount(0);
 
-  await openReview();
-  await expect(dialog.getByText('Ingestão Concluída', { exact: true })).toBeVisible();
+  await openReview({
+    ...statement, name: 'periodo-sobreposto.csv',
+    buffer: Buffer.from(`date,description,amount\n${line}\n`),
+  });
+  await expect(dialog.getByRole('region', { name: 'Possíveis duplicatas para revisão' })).toContainText('1 linha para revisar');
+  await expect(dialog.getByRole('button', { name: /^Importar [1-9]/ })).toHaveCount(0);
   expect(await countAgentTransactions()).toBe(2);
 });

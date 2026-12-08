@@ -431,6 +431,23 @@ describe('ImportButton — ajuste de saldo OFX', () => {
     else expect(balanceMock).not.toHaveBeenCalled();
   });
 
+  it('separa a possível duplicata de outro extrato e não ajusta o saldo', async () => {
+    const save = vi.fn().mockResolvedValue({ added: 1, duplicates: 0 });
+    const ambiguous = { ...first, fitId: '' };
+    await openStatement([ambiguous, second], [
+      { ...ambiguous, id: 'csv-anterior', source: 'csv', accountId: 'acc-a' },
+    ], save);
+    fireEvent.click(await screen.findByRole('button', { name: 'Revisar vínculos' }));
+    const review = screen.getByRole('region', { name: 'Possíveis duplicatas para revisão' });
+    expect(review).toHaveTextContent('1 linha para revisar');
+    expect(review).toHaveTextContent('Compra fictícia A');
+    expect(screen.queryByRole('checkbox', { name: /Ajustar saldo para/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Importar 1 transação' }));
+    expect(await screen.findByText('1 linha ficou sem importar por semelhança com o histórico.')).toBeVisible();
+    expect(save).toHaveBeenCalledWith([expect.objectContaining({ description: 'Compra fictícia B' })]);
+    expect(balanceMock).not.toHaveBeenCalled();
+  });
+
   it('não oferece ajuste quando uma linha foi descartada na conciliação', async () => {
     const save = vi.fn().mockResolvedValue({ added: 1, duplicates: 0 });
     reconcileRowsMock.mockImplementationOnce(rows => rows.slice(0, 1));
