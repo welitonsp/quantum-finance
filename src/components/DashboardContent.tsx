@@ -171,6 +171,12 @@ export default function DashboardContent({
   const financialDataStatus: 'loading' | 'empty' | 'ready' =
     accounts.length > 0 || txSet.length > 0 ? 'ready' : loading ? 'loading' : 'empty';
   const hasFinancialData = financialDataStatus === 'ready';
+  const cashForecastNotice = historyCoverage === 'loading' ? 'Carregando histórico para a projeção de caixa…'
+    : historyCoverage === 'filtered' ? 'Projeção de caixa pausada. Remova os filtros em Movimentações.'
+    : historyCoverage === 'partial' ? 'Projeção de caixa pausada. Ainda faltam lançamentos no histórico.'
+    : historyCoverage === 'unavailable' ? 'Projeção de caixa indisponível. O histórico não pôde ser carregado.'
+    : txSet.length === 0 ? 'Sem lançamentos para estimar o fluxo de caixa.'
+    : null;
 
   // Saldo de caixa: salário, recorrentes e faturas entram no Monte Carlo no dia
   // em que acontecem (em vez de diluídos na média diária).
@@ -614,19 +620,20 @@ export default function DashboardContent({
 
       {/* ── PROJEÇÃO QUÂNTICA ─────────────────────────────────── */}
       <motion.div variants={itemVariants} className="grid grid-cols-1 gap-6">
-        <div className="flex flex-col gap-2">
+        <section aria-label="Projeção de Fluxo de Caixa" className="flex flex-col gap-2">
           <div className="flex items-center gap-2">
             <Landmark className="w-5 h-5 text-quantum-accent" />
             <h2 className="text-sm font-semibold text-quantum-fg">Projeção de Fluxo de Caixa</h2>
-            <span title="Projeção de fluxo de caixa baseada nas suas transações atuais e despesas fixas."><Info className="w-4 h-4 text-quantum-fgMuted cursor-help" /></span>
+            <span title="Estimativa baseada no saldo de referência e no histórico de lançamentos."><Info className="w-4 h-4 text-quantum-fgMuted cursor-help" /></span>
           </div>
-          <div className="bg-quantum-card/40 backdrop-blur-sm rounded-2xl p-5 border border-quantum-border min-h-[400px]">
-            <ForecastWidget
-              transactions={txSet}
-              currentBalance={saldo}
-            />
-          </div>
-        </div>
+          {cashForecastNotice ? (
+            <p role="status" className="text-sm text-quantum-fgMuted">{cashForecastNotice}</p>
+          ) : (
+            <div className="bg-quantum-card/40 backdrop-blur-sm rounded-2xl p-5 border border-quantum-border min-h-[400px]">
+              <ForecastWidget transactions={txSet} currentBalance={saldo} />
+            </div>
+          )}
+        </section>
       </motion.div>
 
       {/* ── TIMELINE 90 DIAS ──────────────────────────────────── */}

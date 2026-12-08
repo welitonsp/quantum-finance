@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Transaction, ModuleBalances } from '../shared/types/transaction';
 import type { Budget } from '../hooks/useBudgets';
@@ -220,5 +220,32 @@ describe('DashboardContent budget alerts', () => {
     expect(await screen.findByTestId('dashboard-charts')).toBeInTheDocument();
     expect(screen.getByTestId('wealth-kpis')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '30 dias' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it.each([
+    ['loading', /Carregando histórico para a projeção/],
+    ['partial', /Projeção de caixa pausada.*faltam lançamentos/],
+    ['filtered', /Projeção de caixa pausada.*Remova os filtros/],
+    ['unavailable', /Projeção de caixa indisponível/],
+  ] as const)('não monta a projeção com histórico %s', async (historyCoverage, notice) => {
+    renderDashboard([transaction({ value_cents: cents(8500) })], { historyCoverage });
+    fireEvent.click(screen.getByRole('button', { name: 'Expandir Análises & Projeções' }));
+    const region = within(await screen.findByRole('region', { name: 'Projeção de Fluxo de Caixa' }));
+    expect(region.getByRole('status')).toHaveTextContent(notice);
+    expect(region.queryByTestId('forecast-widget')).not.toBeInTheDocument();
+  });
+
+  it('só monta a previsão com histórico completo e não vazio', async () => {
+    const empty = renderDashboard([], { historyCoverage: 'complete' });
+    fireEvent.click(screen.getByRole('button', { name: 'Expandir Análises & Projeções' }));
+    const region = within(await screen.findByRole('region', { name: 'Projeção de Fluxo de Caixa' }));
+    expect(region.getByRole('status')).toHaveTextContent('Sem lançamentos para estimar o fluxo de caixa.');
+    expect(region.queryByTestId('forecast-widget')).not.toBeInTheDocument();
+    empty.unmount();
+    renderDashboard([transaction({ value_cents: cents(8500) })], { historyCoverage: 'complete' });
+    fireEvent.click(screen.getByRole('button', { name: 'Expandir Análises & Projeções' }));
+    const populated = within(await screen.findByRole('region', { name: 'Projeção de Fluxo de Caixa' }));
+    expect(await populated.findByTestId('forecast-widget')).toBeInTheDocument();
+    expect(populated.queryByRole('status')).not.toBeInTheDocument();
   });
 });
