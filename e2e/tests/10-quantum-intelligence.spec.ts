@@ -149,6 +149,12 @@ test('Central Quantum AI e Briefing IA aguardam histórico completo', async ({ p
   await page.getByRole('button', { name: 'Expandir Saúde Financeira' }).click();
   await expect(page.getByRole('status').filter({ hasText: /Briefing IA pausado.*Carregue os lançamentos/ })).toBeVisible();
   expect(briefingExpenses).toEqual([]);
+  const health = page.getByRole('region', { name: 'Saúde Financeira' });
+  await expect(health.getByRole('status').filter({ hasText: /Saúde Financeira pausada.*Ainda faltam lançamentos/ })).toBeVisible();
+  await expect(health.getByText('Score de Saúde', { exact: true })).toHaveCount(0);
+  const scoreMonth = `http://127.0.0.1:8080/v1/${root}/users/${owner.uid}/scoreHistory/${date.slice(0, 7)}`;
+  const getScore = () => request.get(scoreMonth, { headers: { Authorization: 'Bearer owner' } });
+  expect((await getScore()).status()).toBe(404);
   await expect(page.getByRole('status').filter({ hasText: /Briefing de Hoje pausado.*Ainda faltam lançamentos/ })).toBeVisible();
   await expect(page.getByText(/Resultado previsto do mês/)).toHaveCount(0);
   await page.getByRole('button', { name: 'Expandir Análises & Projeções' }).click();
@@ -189,6 +195,8 @@ test('Central Quantum AI e Briefing IA aguardam histórico completo', async ({ p
   await page.getByRole('button', { name: 'Expandir Saúde Financeira' }).click();
   await expect(main.getByText('Resumo sintético do Playwright.')).toBeVisible();
   expect(briefingExpenses).toContain(501);
+  await expect(health.getByText('Score de Saúde', { exact: true })).toBeVisible();
+  await expect.poll(async () => (await getScore()).status()).toBe(200);
   if (now.getDate() < new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate()) {
     await expect(main.getByText(/Resultado previsto do mês/)).toBeVisible();
   }

@@ -94,6 +94,7 @@ interface Props {
   saldoIsCash?: boolean;
   cashForecastBalanceReady?: boolean;
   spendingCommitmentsStatus?: 'loading' | 'unavailable' | 'ready';
+  healthDebtStatus?: 'loading' | 'unavailable' | 'ready';
   monthlyTotalsStatus?: 'partial' | 'unavailable' | undefined;
   briefingAllowed?: boolean;
   historyCoverage?: 'loading' | 'partial' | 'filtered' | 'unavailable' | 'complete';
@@ -137,6 +138,7 @@ export default function DashboardContent({
   saldoIsCash = false,
   cashForecastBalanceReady = true,
   spendingCommitmentsStatus = 'ready',
+  healthDebtStatus = 'ready',
   monthlyTotalsStatus,
   briefingAllowed = false,
   historyCoverage = 'loading',
@@ -223,10 +225,8 @@ export default function DashboardContent({
   const { score, savingsRate, debtRatio, goalProgress } = st;
 
   const currentYYYYMM = `${currentYear}-${String(currentMonth).padStart(2, '0')}`;
-  const todayYYYYMM = useMemo(() => {
-    const today = new Date();
-    return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
-  }, []);
+  const today = new Date();
+  const todayYYYYMM = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
 
   // Salário e outras receitas fixas que ainda vão cair neste mês: sem isso a
   // projeção de fim de mês só via o gasto e ficava pessimista (achado de QA).
@@ -279,7 +279,7 @@ export default function DashboardContent({
     ? (historyCoverage === 'loading' ? 'Carregando saldo atual…' : 'Saldo atual não confirmado.')
     : undefined;
   const heroDiagnosisReady = heroBalanceReady && historyReady
-    && !monthlyTotalsStatus && spendingCommitmentsStatus === 'ready';
+    && !monthlyTotalsStatus && spendingCommitmentsStatus === 'ready' && healthDebtStatus === 'ready';
   const incomeDelta = receitas > 0 ? ((receitas - despesas) / receitas * 100) : 0;
 
   const badgeColor = ({
@@ -315,7 +315,21 @@ export default function DashboardContent({
   // FIX: single source of truth for transactions
   } = useDashboardData(allTransactions, loading, categories);
 
-  const { history: scoreHistory } = useScoreHistory(user?.uid ?? '', metrics);
+  const healthCoverageNotice = historyCoverage === 'loading' ? 'Carregando histórico para a Saúde Financeira…'
+    : historyCoverage === 'filtered' ? 'Saúde Financeira pausada. Remova os filtros em Movimentações.'
+    : historyCoverage === 'partial' ? 'Saúde Financeira pausada. Ainda faltam lançamentos no histórico.'
+    : historyCoverage === 'unavailable' ? 'Saúde Financeira indisponível. O histórico não pôde ser carregado.'
+    : !heroBalanceReady ? 'Saúde Financeira pausada. O saldo atual não foi confirmado.'
+    : monthlyTotalsStatus ? 'Saúde Financeira pausada. Os totais do mês não foram confirmados.'
+    : healthDebtStatus === 'loading' ? 'Carregando dívidas para a Saúde Financeira…'
+    : healthDebtStatus === 'unavailable' ? 'Saúde Financeira pausada. As dívidas estão indisponíveis.'
+    : spendingCommitmentsStatus === 'loading' ? 'Carregando compromissos para a Saúde Financeira…'
+    : spendingCommitmentsStatus === 'unavailable' ? 'Saúde Financeira pausada. Os compromissos estão indisponíveis.'
+    : null;
+  // O hook grava sob a chave do mês atual. Nunca envie métricas de outro mês
+  // nem números calculados durante carregamento/falha das fontes.
+  const currentScoreMetrics = heroDiagnosisReady && currentYYYYMM === todayYYYYMM ? metrics : null;
+  const { history: scoreHistory } = useScoreHistory(user?.uid ?? '', currentScoreMetrics);
 
   const { insights: copilotInsights } = useQuantumCopilot({
     uid:            user?.uid ?? '',
@@ -505,41 +519,48 @@ export default function DashboardContent({
         </motion.div>
       )}
 
-      {/* KPIs de saúde — taxa poupança, endividamento, metas */}
-      {hasFinancialData && (
-        <motion.div variants={itemVariants}>
-          <IntelStrip
-            savingsRate={savingsRate}
-            debtRatio={debtRatio}
-            goalProgress={goalProgress}
-            savingsGoalPercent={metaEcon}
-          />
-        </motion.div>
+      {healthCoverageNotice && (
+        <p role="status" className="text-sm text-quantum-fgMuted">{healthCoverageNotice}</p>
       )}
+      {!healthCoverageNotice && (
+        <>
+        {/* KPIs de saúde — taxa poupança, endividamento, metas */}
+        {hasFinancialData && (
+          <motion.div variants={itemVariants}>
+            <IntelStrip
+              savingsRate={savingsRate}
+              debtRatio={debtRatio}
+              goalProgress={goalProgress}
+              savingsGoalPercent={metaEcon}
+            />
+          </motion.div>
+        )}
 
-      {/* Score de saúde — ring compacto + trend */}
-      {hasFinancialData && (
+        {/* Score de saúde — ring compacto + trend */}
+        {hasFinancialData && (
+          <motion.div variants={itemVariants}>
+            <ScoreHeroCard
+              metrics={metrics}
+              loading={loadingMetrics}
+              history={scoreHistory}
+              selectedMonth={currentYYYYMM}
+            />
+          </motion.div>
+        )}
+
+        {/* Patrimônio líquido — ativos vs passivos */}
         <motion.div variants={itemVariants}>
-          <ScoreHeroCard
-            metrics={metrics}
-            loading={loadingMetrics}
-            history={scoreHistory}
-            selectedMonth={currentYYYYMM}
-          />
+          <PatrimonioHeroCard metrics={metrics} loading={loadingMetrics} />
         </motion.div>
-      )}
 
-      {/* Patrimônio líquido — ativos vs passivos */}
-      <motion.div variants={itemVariants}>
-        <PatrimonioHeroCard metrics={metrics} loading={loadingMetrics} />
-      </motion.div>
+        <QuantumInsights metrics={metrics} loading={loadingMetrics} />
 
-      <QuantumInsights metrics={metrics} loading={loadingMetrics} />
-
-      {hasFinancialData && (
-        <motion.div variants={itemVariants}>
-          <FinancialHealthScore metrics={metrics} loading={loadingMetrics} history={scoreHistory} />
-        </motion.div>
+        {hasFinancialData && (
+          <motion.div variants={itemVariants}>
+            <FinancialHealthScore metrics={metrics} loading={loadingMetrics} history={scoreHistory} />
+          </motion.div>
+        )}
+        </>
       )}
 
       <motion.div variants={itemVariants}>

@@ -265,6 +265,12 @@ O cartão e o modo crise aguardam histórico completo e as leituras de saldo, ca
 
 O resumo não exibe abertura (ou saldo calculado sobre histórico legado incompleto) como saldo atual. Um saldo consolidado já confirmado pelo Supabase continua disponível mesmo com paginação local. Diagnóstico, retenção, tendência de seis meses e total de investimentos do mês não tratam fontes incompletas como completas. A ação de nova movimentação e os valores mensais com suas regras próprias de cobertura continuam disponíveis. Sem alterar fórmulas, estrutura principal, permissões ou banco; outras seções da tela Hoje permanecem fora deste recorte.
 
+**Publicação do resumo principal com saldo verificado.** [PR #739](https://github.com/welitonsp/quantum-finance/pull/739) em produção, SHA `50e189c1af95789f5bb475adb8f12d2c479030e0`. Os [63 testes de navegador](https://github.com/welitonsp/quantum-finance/actions/runs/48150409153/job/147779729380) passaram; o [Supabase local](https://github.com/welitonsp/quantum-finance/actions/runs/48150409096/job/147775698341) mostrou R$ 410,00 confirmados após a falha, não R$ 500,00 de abertura.
+
+### C04 · Cobertura dos indicadores de Saúde Financeira
+
+Os painéis de taxa de poupança, endividamento, patrimônio, score e recomendações derivadas aguardam histórico, saldo, totais e leituras de compromissos/dívidas adequados. Fluxo semanal, desafio e Briefing IA têm regras próprias e não mudam. O histórico mensal de score não grava quando falta cobertura, nem grava métricas do mês selecionado no registro do mês atual quando eles diferem. Registros anteriores não são apagados ou recalculados. Sem mudanças nas fórmulas, no armazenamento ou na estrutura da tela.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).
