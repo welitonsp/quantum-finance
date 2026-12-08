@@ -212,13 +212,10 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
   // Regras do usuário aplicadas em writes manuais; importação passa pelo LedgerService.
   const { asUserRules: userCategoryRules } = useCategoryRules(safeUID);
   const { categories } = useCategories(safeUID);
-  const [serverSearchTerm, setServerSearchTerm] = useState('');
   const [serverCategoryFilter, setServerCategoryFilter] = useState('');
-  const serverSearch = serverSearchTerm.trim().length >= 2
-    ? { term: serverSearchTerm }
-    : serverCategoryFilter.trim().length > 0
-      ? { category: serverCategoryFilter }
-      : undefined;
+  const serverSearch = serverCategoryFilter.trim()
+    ? { category: serverCategoryFilter }
+    : undefined;
   const {
     transactions, loading, error: transactionsError, add, remove, removeBatch, update,
     bulkUpdateTransactions, isBulkUpdating,
@@ -463,8 +460,6 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                         isLoadingMore={isLoadingMore}
                         loadedCount={loadedCount}
                         loadMoreTransactions={loadMoreTransactions}
-                        serverSearchTerm={serverSearchTerm}
-                        onServerSearch={setServerSearchTerm}
                         serverCategoryFilter={serverCategoryFilter}
                         onServerCategoryFilter={setServerCategoryFilter}
                         onAddNew={() => setIsFormOpen(true)}

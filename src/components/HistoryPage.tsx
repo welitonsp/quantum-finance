@@ -74,8 +74,6 @@ interface Props {
   loadedCount?: number;
   loadMoreTransactions?: () => Promise<void>;
   // ── Busca server-side ────────────────────────────────────────────────────
-  serverSearchTerm?: string;
-  onServerSearch?: (term: string) => void;
   serverCategoryFilter?: string;
   onServerCategoryFilter?: (cat: string) => void;
   onAddNew?: () => void;
@@ -103,8 +101,6 @@ export default function HistoryPage({
   isLoadingMore,
   loadedCount,
   loadMoreTransactions,
-  serverSearchTerm,
-  onServerSearch,
   serverCategoryFilter,
   onServerCategoryFilter,
   onAddNew,
@@ -279,8 +275,6 @@ export default function HistoryPage({
           {...(isLoadingMore !== undefined ? { isLoadingMore } : {})}
           {...(loadedCount !== undefined ? { loadedCount } : {})}
           {...(loadMoreTransactions ? { loadMoreTransactions } : {})}
-          {...(onServerSearch ? { onServerSearch } : {})}
-          {...(serverSearchTerm !== undefined ? { serverSearchTerm } : {})}
           {...(onServerCategoryFilter ? { onServerCategoryFilter } : {})}
           {...(serverCategoryFilter !== undefined ? { serverCategoryFilter } : {})}
           {...(onAddNew ? { onAddNew } : {})}

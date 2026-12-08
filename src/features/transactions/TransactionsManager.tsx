@@ -54,8 +54,6 @@ interface Props {
   loadedCount?: number;
   loadMoreTransactions?: () => Promise<void>;
   // ── Busca server-side ────────────────────────────────────────────────────
-  serverSearchTerm?: string;
-  onServerSearch?: (term: string) => void;
   serverCategoryFilter?: string;
   onServerCategoryFilter?: (cat: string) => void;
   // ── Nova transação ───────────────────────────────────────────────────────
@@ -82,8 +80,6 @@ export default function TransactionsManager({
   isLoadingMore = false,
   loadedCount,
   loadMoreTransactions,
-  serverSearchTerm = '',
-  onServerSearch,
   serverCategoryFilter = '',
   onServerCategoryFilter,
   onAddNew,
@@ -112,27 +108,7 @@ export default function TransactionsManager({
   const undoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const listRef      = useRef<HTMLDivElement>(null);
 
-  // ── Busca server-side com debounce ────────────────────────────────────────
-  const [localSearch, setLocalSearch] = useState(serverSearchTerm);
-  const serverSearchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const handleSearchChange = useCallback((value: string) => {
-    setLocalSearch(value);
-    if (!onServerSearch) return;
-    if (serverSearchDebounceRef.current) clearTimeout(serverSearchDebounceRef.current);
-    serverSearchDebounceRef.current = setTimeout(() => {
-      onServerSearch(value);
-    }, 400);
-  }, [onServerSearch]);
-
-  useEffect(() => {
-    return () => {
-      if (serverSearchDebounceRef.current) clearTimeout(serverSearchDebounceRef.current);
-    };
-  }, []);
-
-  const isServerSearchActive = serverSearchTerm.trim().length >= 2;
-  const isServerCategoryActive = !isServerSearchActive && serverCategoryFilter.trim().length > 0;
+  const isServerCategoryActive = serverCategoryFilter.trim().length > 0;
 
   // ── Filtros e dados derivados (hook extraído) ─────────────────────────────
   const {
@@ -163,14 +139,27 @@ export default function TransactionsManager({
 
   // ── Seleção e ações em lote (hook extraído) ───────────────────────────────
   const {
-    selected, setSelected,
+    selected: selectedIds, setSelected,
     batchAction,   setBatchAction,
     newCat,        setNewCat,
     confirmDelete, setConfirmDelete,
     toggleOne, selectAll, clearSelected, cancelBatch,
     selectByType, selectByCategory, selectAllTransactions,
-    allFilteredSelected, allTransactionsSelected, someSelected,
+    allFilteredSelected, allTransactionsSelected: allLoadedSelected,
   } = useTransactionSelection(transactions, filtered, categoryOptions);
+
+  const searching = search.trim().length > 0;
+  const selected = useMemo(
+    () => searching ? new Set(filtered.filter(tx => selectedIds.has(tx.id)).map(tx => tx.id)) : selectedIds,
+    [filtered, searching, selectedIds],
+  );
+  const allTransactionsSelected = !searching && allLoadedSelected;
+  const someSelected = selected.size > 0 && !allFilteredSelected;
+  const handleSearchChange = (value: string) => {
+    // Não mantenha na seleção itens marcados antes de trocar o texto da busca.
+    clearSelected();
+    setSearch(value);
+  };
 
   // Limpa timer de undo ao desmontar (evita clearBulkSnapshot em componente morto)
   useEffect(() => () => {
@@ -314,18 +303,13 @@ export default function TransactionsManager({
     </div>
   );
 
-  // Unified search value (server or local)
-  const effectiveSearch = onServerSearch ? localSearch : search;
-
   return (
     <div className="flex flex-col h-full">
 
       {/* ═══ BARRA DE FILTROS ═══════════════════════════════════════════════ */}
       <TransactionToolbar
-        localSearch={effectiveSearch}
-        onSearchChange={onServerSearch ? handleSearchChange : setSearch}
-        onServerSearch={onServerSearch}
-        serverSearchTerm={serverSearchTerm}
+        localSearch={search}
+        onSearchChange={handleSearchChange}
         filterType={filterType}
         setFilterType={setFilterType}
         filterReconciliationStatus={filterReconciliationStatus}
@@ -371,19 +355,10 @@ export default function TransactionsManager({
         searchRef={searchRef}
       />
 
-      {/* ═══ SERVER SEARCH BANNER ═══════════════════════════════════════════ */}
-      {isServerSearchActive && (
-        <div className="flex items-center gap-2 px-4 md:px-5 py-2 bg-quantum-accentDim/30 border-b border-quantum-accent/20 text-xs text-quantum-accent">
-          <svg className="w-3.5 h-3.5 shrink-0" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
-          <span>Resultados do servidor para <strong>&quot;{serverSearchTerm}&quot;</strong></span>
-          <button
-            onClick={() => { handleSearchChange(''); onServerSearch?.(''); }}
-            aria-label="Limpar busca no servidor"
-            className="ml-auto flex items-center gap-1 text-quantum-accent/70 hover:text-quantum-accent transition-colors"
-          >
-            <svg className="w-3 h-3" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M18 6 6 18M6 6l12 12"/></svg> Limpar
-          </button>
-        </div>
+      {searching && hasMoreTransactions && filtered.length > 0 && (
+        <p role="status" className="border-b border-quantum-border px-4 py-2 text-xs text-quantum-fgMuted">
+          Busca nos lançamentos carregados. Carregue mais para procurar nas movimentações anteriores.
+        </p>
       )}
 
       {/* ═══ SERVER CATEGORY BANNER ══════════════════════════════════════════ */}
@@ -424,6 +399,7 @@ export default function TransactionsManager({
         categoryOptions={categoryOptions}
         allFilteredSelected={allFilteredSelected}
         allTransactionsSelected={allTransactionsSelected}
+        canExpandSelection={!searching}
         batchAction={batchAction}
         setBatchAction={setBatchAction}
         confirmDelete={confirmDelete}

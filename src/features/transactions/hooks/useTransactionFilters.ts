@@ -96,7 +96,7 @@ export function useTransactionFilters(
     let list = annotated;
 
     if (search.trim()) {
-      const q = search.toLowerCase();
+      const q = search.trim().toLowerCase();
       list = list.filter(tx =>
         (tx.description ?? '').toLowerCase().includes(q) ||
         (tx.category    ?? '').toLowerCase().includes(q)
@@ -191,7 +191,7 @@ export function useTransactionFilters(
   const baseForCategoryCounts = useMemo<Transaction[]>(() => {
     let list = annotated;
     if (search.trim()) {
-      const q = search.toLowerCase();
+      const q = search.trim().toLowerCase();
       list = list.filter(tx =>
         (tx.description ?? '').toLowerCase().includes(q) ||
         (tx.category    ?? '').toLowerCase().includes(q)

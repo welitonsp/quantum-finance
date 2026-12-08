@@ -31,8 +31,6 @@ interface TransactionToolbarProps {
   // Search
   localSearch: string;
   onSearchChange: (value: string) => void;
-  onServerSearch?: ((term: string) => void) | undefined;
-  serverSearchTerm?: string | undefined;
 
   // Type tabs
   filterType: FilterType;
@@ -118,8 +116,6 @@ const QUICK_RECON_FILTERS = [
 export function TransactionToolbar({
   localSearch,
   onSearchChange,
-  onServerSearch,
-  serverSearchTerm: _serverSearchTerm = '',
   filterType,
   setFilterType,
   filterReconciliationStatus,
@@ -195,14 +191,14 @@ export function TransactionToolbar({
             ref={searchRef}
             type="text"
             aria-label="Pesquisar descrição ou categoria"
-            placeholder={onServerSearch ? 'Buscar no servidor... (Alt+F)' : 'Pesquisar descrição ou categoria... (Alt+F)'}
+            placeholder="Pesquisar descrição ou categoria... (Alt+F)"
             value={localSearch}
             onChange={e => onSearchChange(e.target.value)}
             className="input-quantum min-h-11 pl-10 pr-11 py-2.5 text-sm"
           />
           {localSearch && (
             <button
-              onClick={() => { onSearchChange(''); onServerSearch?.(''); }}
+              onClick={() => onSearchChange('')}
               aria-label="Limpar busca"
               className="absolute right-0 top-0 grid min-h-11 min-w-11 place-items-center rounded-xl text-quantum-fgMuted hover:text-quantum-fg focus-visible:outline focus-visible:outline-2 focus-visible:outline-quantum-accent"
             >

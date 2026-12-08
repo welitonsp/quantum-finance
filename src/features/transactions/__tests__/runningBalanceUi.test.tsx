@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { Transaction } from '../../../shared/types/transaction';
 import type { Centavos } from '../../../shared/types/money';
@@ -40,7 +40,7 @@ function tx(overrides: Partial<Transaction>): Transaction {
   } as Transaction;
 }
 
-function renderManager(transactions: Transaction[]) {
+function renderManager(transactions: Transaction[], pagination: { hasMoreTransactions?: boolean; loadMoreTransactions?: () => Promise<void> } = {}) {
   return render(
     <TransactionsManager
       uid="uid-test"
@@ -50,6 +50,7 @@ function renderManager(transactions: Transaction[]) {
       onDeleteRequest={vi.fn()}
       onBatchDelete={vi.fn().mockResolvedValue(undefined)}
       categories={[]}
+      {...pagination}
     />,
   );
 }
@@ -79,6 +80,35 @@ describe('TransactionsManager running balance UI', () => {
 
     expect(screen.getByRole('status')).toBeInTheDocument();
     expect(container.textContent).not.toMatch(/NaN|Infinity/);
+  });
+
+  it('busca DEMAE por trecho e marca apenas resultados, sem selecionar itens ocultos', async () => {
+    renderManager([
+      tx({ id: 'water', description: 'Pagamento DEMAE fictício' }),
+      tx({ id: 'market', description: 'Mercado fictício' }),
+    ]);
+    const input = screen.getByRole('textbox', { name: 'Pesquisar descrição ou categoria' });
+    fireEvent.change(input, { target: { value: ' demae ' } });
+    expect(screen.getByText('Pagamento DEMAE fictício')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText('Mercado fictício')).not.toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: 'Marcar todos os resultados' }));
+    expect(screen.getByRole('button', { name: /^Apagar 1$/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Selecionar todos os 2 lançamentos/ })).not.toBeInTheDocument();
+    fireEvent.change(input, { target: { value: 'mercado' } });
+    await waitFor(() => expect(screen.queryByRole('button', { name: /^Apagar 1$/ })).not.toBeInTheDocument());
+  });
+
+  it('oferece carregar mais páginas quando a busca não acha nada nos registros carregados', () => {
+    const loadMore = vi.fn().mockResolvedValue(undefined);
+    renderManager([tx({ description: 'Mercado fictício' })], {
+      hasMoreTransactions: true, loadMoreTransactions: loadMore,
+    });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Pesquisar descrição ou categoria' }), {
+      target: { value: 'DEMAE' },
+    });
+    expect(screen.getByText('Nenhuma movimentação nos lançamentos carregados.')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Carregar mais movimentações' }));
+    expect(loadMore).toHaveBeenCalledOnce();
   });
 
   it('filtro Importadas nao conciliadas exclui manuais e conciliadas', () => {

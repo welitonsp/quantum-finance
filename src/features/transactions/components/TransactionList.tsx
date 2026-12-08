@@ -79,12 +79,16 @@ export function TransactionList({
           </div>
           <div>
             <p className="font-semibold text-quantum-fg mb-1">
-              {activeFiltersCount > 0
+              {hasMoreTransactions
+                ? 'Nenhuma movimentação nos lançamentos carregados.'
+                : activeFiltersCount > 0
                 ? 'Nenhuma movimentação encontrada para os filtros atuais.'
                 : 'Nenhum resultado encontrado'}
             </p>
             <p className="text-xs text-quantum-fgMuted">
-              {activeFiltersCount > 0
+              {hasMoreTransactions
+                ? 'Carregue mais movimentações para continuar procurando.'
+                : activeFiltersCount > 0
                 ? 'Verifique se o mês selecionado corresponde ao período filtrado ou limpe os filtros.'
                 : 'Tente ajustar os filtros ou importar um extrato bancário.'}
             </p>
@@ -140,12 +144,6 @@ export function TransactionList({
             })}
           </div>
 
-          <LoadMoreButton
-            hasMore={hasMoreTransactions}
-            isLoading={isLoadingMore}
-            loadedCount={loadedCount}
-            onLoad={onLoadMore}
-          />
         </>
       ) : (
         <>
@@ -180,14 +178,14 @@ export function TransactionList({
             ))}
           </AnimatePresence>
 
-          <LoadMoreButton
-            hasMore={hasMoreTransactions}
-            isLoading={isLoadingMore}
-            loadedCount={loadedCount}
-            onLoad={onLoadMore}
-          />
         </>
       )}
+      <LoadMoreButton
+        hasMore={hasMoreTransactions}
+        isLoading={isLoadingMore}
+        loadedCount={loadedCount}
+        onLoad={onLoadMore}
+      />
     </div>
   );
 }
