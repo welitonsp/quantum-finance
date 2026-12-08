@@ -195,17 +195,19 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
   } = useNavigation();
   const privateWorkspaceTitle = isPrivacyMode ? privateMoneyWorkspaceTitle(currentPage) : undefined;
 
+  const safeUID = user.uid;
+  // A meta legada não tem dono verificável; não a atribua à conta ativa.
+  const monthlyGoalKey = `quantum_monthly_goal:${AUTH_PROVIDER}:${safeUID}`;
+
   const [isSidebarCollapsed,     setIsSidebarCollapsed]     = useState(() => safeStorageGet('quantum_sidebar_collapsed', false));
-  const [monthlyGoal,            setMonthlyGoal]            = useState(() => Number(safeStorageGet('quantum_monthly_goal', 0)));
+  const [monthlyGoal,            setMonthlyGoal]            = useState(() => Number(safeStorageGet(monthlyGoalKey, 0)));
   const [isMobileMenuOpen,       setIsMobileMenuOpen]       = useState(false);
   const [isCommandPaletteOpen,   setIsCommandPaletteOpen]   = useState(false);
   const [onboardingDismissed,    setOnboardingDismissed]    = useState(() => safeStorageGet('quantum_onboarding_dismissed', false));
 
   useEffect(() => safeStorageSet('quantum_sidebar_collapsed', isSidebarCollapsed), [isSidebarCollapsed]);
-  useEffect(() => safeStorageSet('quantum_monthly_goal',      monthlyGoal),        [monthlyGoal]);
+  useEffect(() => safeStorageSet(monthlyGoalKey, monthlyGoal), [monthlyGoalKey, monthlyGoal]);
   useEffect(() => safeStorageSet('quantum_onboarding_dismissed', onboardingDismissed), [onboardingDismissed]);
-
-  const safeUID = user.uid;
 
   // Regras do usuário aplicadas em writes manuais; importação passa pelo LedgerService.
   const { asUserRules: userCategoryRules } = useCategoryRules(safeUID);
@@ -685,7 +687,7 @@ function SupabaseApp() {
     <Suspense fallback={<QuantumLoader />}>
       <SupabaseAuthGate>
         {(appUser, logout) => (
-          <NavigationProvider>
+          <NavigationProvider key={appUser.uid}>
             <ErrorBoundary label="Quantum Finance">
               <AuthenticatedApp
                 user={appUser}
@@ -790,7 +792,7 @@ function FirebaseApp() {
   }
 
   return (
-    <NavigationProvider>
+    <NavigationProvider key={appUser.uid}>
       <ErrorBoundary label="Quantum Finance">
         <AuthenticatedApp user={appUser} handleLogout={handleLogout} />
       </ErrorBoundary>

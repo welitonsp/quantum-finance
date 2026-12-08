@@ -139,6 +139,12 @@ Os filtros do Pareto usam todo o histórico carregado, não apenas o mês seleci
 
 O modo privacidade substitui Análises pela tela de dados ocultos já usada em Movimentações, Contas e Cartões. Os painéis Pareto e Tendências deixam de ser renderizados, em vez de esconder apenas valores. Não altera as demais telas nem conclui a limpeza de sessão no logout.
 
+**Publicação C10 (Análises).** O [PR #718](https://github.com/welitonsp/quantum-finance/pull/718) está no domínio oficial, SHA `c787da2139e18e135c8952d7b7e7f824195d305b`, com 58 casos aprovados no navegador, incluindo Pareto e Tendências no modo privacidade.
+
+### C10 · Isolamento no logout e na troca de conta
+
+A árvore autenticada (incluindo navegação, formulários e dados em memória dos hooks) é remontada quando o UID muda, nos dois provedores. A meta mensal local usa provedor e UID. A chave antiga, sem dono comprovável, fica preservada mas não é exibida nem copiada para nenhuma conta. Preferências do navegador, como tema e privacidade, não são apagadas. O teste de logout usa duas identidades fictícias do emulador; não conclui uma auditoria de todos os caches persistentes.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).
