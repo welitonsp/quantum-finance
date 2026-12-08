@@ -509,9 +509,13 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                   <>
                     {currentPage === 'reports'  && (
                       <ReportsContent
-                        transactions={displayedTransactions}
+                        transactions={allTransactions}
                         accounts={accounts}
                         categories={categories}
+                        coverage={loading || loadingAccounts ? 'loading' : transactionsError ? 'unavailable'
+                          : serverSearch ? 'filtered' : hasMoreTransactions ? 'partial' : 'complete'}
+                        loadingMore={isLoadingMore}
+                        onLoadMore={() => { void loadMoreTransactions(); }}
                       />
                     )}
                     {currentPage === 'timeline' && (

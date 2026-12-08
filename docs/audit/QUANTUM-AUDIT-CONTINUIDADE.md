@@ -127,6 +127,12 @@ A importação antes atribuía o pagamento à última fatura fechada pela data d
 
 **Ajuste de saldo OFX é opcional e exige cobertura do extrato.** Não é acionado por importação normal sem marcar a opção. A interface não oferece o ajuste quando há linhas descartadas na conciliação, ocorrências iguais em revisão ou correspondência apenas com registros excluídos. Seleção parcial, linhas inválidas e gravação não confirmada também impedem o ajuste. Reimportação sem novidades tem ação separada. A interface avisa que a RPC existente também pode vincular OFX sem conta no mesmo período; restringir essa RPC por identidade do extrato continua pendente.
 
+**Publicação C06.** O [PR #716](https://github.com/welitonsp/quantum-finance/pull/716) está no domínio oficial, SHA `47dca396b66f05f58f1ff10222775c882436bd6e`. Ajuste de saldo requer ação explícita. A restrição do vínculo legado na RPC permanece pendente de uma mudança controlada no banco.
+
+### C04 · Cobertura em Relatórios
+
+Os filtros do Pareto usam todo o histórico carregado, não apenas o mês selecionado na navegação. Durante carregamento, erro ou busca global filtrada, os relatórios não exibem números possivelmente enganosos. Enquanto há páginas por carregar, a interface identifica os gráficos de despesas como parciais, permite carregar mais e oculta recomendações e evolução dos saldos. A evolução é uma estimativa derivada dos saldos cadastrados, não uma medida de patrimônio líquido. Operações datadas após hoje ficam fora dos gráficos de tendências. Nada foi alterado na Home.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).
