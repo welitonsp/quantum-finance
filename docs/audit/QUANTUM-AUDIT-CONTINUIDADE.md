@@ -259,6 +259,12 @@ O resumo diário local aguarda histórico completo antes de apresentar anomalias
 
 O cartão e o modo crise aguardam histórico completo e as leituras de saldo, cartões e recorrências. Na tela Hoje com Supabase, não usam abertura ou consulta de cartões com erro ou truncada; zero cartões confirmado não equivale a uma falha. O cartão rotula o valor como estimativa com base no saldo e nos compromissos registrados, não garantia de disponibilidade bancária. A fórmula permanece a mesma e o recorte não confirma obrigações não registradas, faturas com o emissor ou completude de outras superfícies.
 
+**Publicação da proteção da estimativa para gastar.** [PR #738](https://github.com/welitonsp/quantum-finance/pull/738) em produção, SHA `872bc2e68b741589d80da3001687691bd1833426`. Os [63 testes de navegador](https://github.com/welitonsp/quantum-finance/actions/runs/48145726399/job/147765093648) e a [recuperação de saldo e cartões no Supabase local](https://github.com/welitonsp/quantum-finance/actions/runs/48145726301/job/147759055598) passaram.
+
+### C04 · Cobertura do resumo principal de Hoje
+
+O resumo não exibe abertura (ou saldo calculado sobre histórico legado incompleto) como saldo atual. Um saldo consolidado já confirmado pelo Supabase continua disponível mesmo com paginação local. Diagnóstico, retenção, tendência de seis meses e total de investimentos do mês não tratam fontes incompletas como completas. A ação de nova movimentação e os valores mensais com suas regras próprias de cobertura continuam disponíveis. Sem alterar fórmulas, estrutura principal, permissões ou banco; outras seções da tela Hoje permanecem fora deste recorte.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).

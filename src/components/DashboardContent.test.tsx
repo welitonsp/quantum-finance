@@ -93,7 +93,7 @@ function budget(overrides: Partial<Budget>): Budget {
 
 function renderDashboard(
   transactions: Transaction[] = [],
-  briefing: Pick<Parameters<typeof DashboardContent>[0], 'briefingAllowed' | 'historyCoverage' | 'historyLoadingMore' | 'onLoadMoreHistory' | 'cashForecastBalanceReady' | 'spendingCommitmentsStatus'> = {},
+  briefing: Pick<Parameters<typeof DashboardContent>[0], 'briefingAllowed' | 'historyCoverage' | 'historyLoadingMore' | 'onLoadMoreHistory' | 'cashForecastBalanceReady' | 'spendingCommitmentsStatus' | 'saldoIsCash' | 'monthlyTotalsStatus'> = {},
 ) {
   const moduleBalances: ModuleBalances = {
     geral: {
@@ -230,6 +230,28 @@ describe('DashboardContent budget alerts', () => {
     const spending = within(screen.getByRole('region', { name: 'Posso gastar hoje?' }));
     expect(spending.getByText('Estimativa disponível')).toBeInTheDocument();
     expect(spending.queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it('não mostra o saldo de abertura ou um diagnóstico quando falta o saldo confirmado', () => {
+    renderDashboard([transaction({ value_cents: cents(8500) })], {
+      saldoIsCash: true, cashForecastBalanceReady: false,
+    });
+    const summary = within(screen.getByRole('region', { name: 'Resumo financeiro' }));
+    expect(summary.getByRole('heading', { level: 1 })).toHaveTextContent('—');
+    expect(summary.getByText('Saldo atual não confirmado.')).toBeInTheDocument();
+    expect(summary.queryByText('Status Operacional:')).not.toBeInTheDocument();
+    expect(summary.getByRole('button', { name: 'Nova transação' })).toBeEnabled();
+  });
+
+  it('preserva saldo confirmado e esconde diagnóstico e tendência sob histórico parcial', () => {
+    renderDashboard([transaction({ value_cents: cents(8500) })], {
+      historyCoverage: 'partial', saldoIsCash: true, cashForecastBalanceReady: true,
+    });
+    const summary = within(screen.getByRole('region', { name: 'Resumo financeiro' }));
+    expect(summary.getByRole('heading', { level: 1 })).toHaveTextContent('R$ 1000');
+    expect(summary.queryByText('Status Operacional:')).not.toBeInTheDocument();
+    expect(summary.queryByTestId('spark-line')).not.toBeInTheDocument();
+    expect(summary.getByText('Aguardando histórico completo.')).toBeInTheDocument();
   });
 
   it('pausa o Briefing de Hoje até completar o histórico', async () => {
