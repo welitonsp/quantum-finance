@@ -76,8 +76,10 @@ test('busca DEMAE em Tudo e marca só as movimentações encontradas', async ({ 
       expect(res.ok()).toBeTruthy();
     }
   }
-  await page.getByRole('navigation', { name: 'Navegação principal' })
-    .getByRole('button', { name: 'Movimentações', exact: true }).click();
+  const movements = page.getByRole('navigation', { name: 'Módulos do sistema' })
+    .getByRole('button', { name: 'Movimentações', exact: true });
+  await expect(movements).toBeVisible();
+  await movements.click();
   const main = page.getByRole('main');
   const input = main.getByRole('textbox', { name: 'Pesquisar descrição ou categoria' });
   await expect(main.getByText('Mercado fictício da busca', { exact: true })).toBeVisible();
