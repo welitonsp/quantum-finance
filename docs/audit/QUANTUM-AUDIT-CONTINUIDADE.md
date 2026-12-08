@@ -239,7 +239,7 @@ Corrigir o tipo do lançamento ou vinculá-lo a uma fatura recalcula a previsão
 
 ### C04 · Saldo de referência para a projeção
 
-No Supabase, a tela Hoje só usa o saldo para previsão (cartão e risco no Briefing IA) quando a consulta do dia da sessão atual cobre a lista exata de contas e devolve um saldo em centavos por conta, mais o saldo explícito dos lançamentos sem conta. Zero explícito é válido; erro, ausência, duplicação ou truncamento suspendem a previsão, sem impedir a leitura do briefing histórico. O filtro por conta não é tratado como caixa consolidado. Sem alterar a RPC, as permissões, as fórmulas ou os outros indicadores que ainda usam a abertura como fallback. Não comprova conciliação com banco nem cobre as outras superfícies de projeção.
+No Supabase, a tela Hoje só usa o saldo para previsão (cartão e risco no Briefing IA) quando a consulta do dia da sessão atual cobre a lista exata de contas e devolve um saldo em centavos por conta, mais o saldo explícito dos lançamentos sem conta. Zero explícito é válido; erro, ausência, duplicação ou truncamento suspendem a previsão, sem impedir a leitura do briefing histórico, com indicação neutra no lugar do selo “Finanças Estáveis”. O filtro por conta não é tratado como caixa consolidado. Sem alterar a RPC, as permissões, as fórmulas ou os outros indicadores que ainda usam a abertura como fallback. Não comprova conciliação com banco nem cobre as outras superfícies de projeção.
 
 ## Atualização após a primeira homologação
 
