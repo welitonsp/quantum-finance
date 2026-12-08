@@ -305,7 +305,13 @@ O cartão mantém marcos intermediários, mas só grava vitória após o prazo. 
 
 ### C04 · Cobertura dos alertas locais do Quantum Copilot
 
-O Copilot não faz avaliações de gastos com histórico incompleto ou recortado, nem trata saldo não confirmado ou saldo de abertura como caixa. O ritmo observado é uma estimativa condicional sem novas entradas, não um cálculo de reserva de emergência. As assinaturas têm cobertura independente: não são avaliadas com recorrências indisponíveis; podem aparecer mesmo sem extrato completo. Sem envio a IA, rede, banco ou gravações. **A conferir em separado:** comparação de semana em curso contra semana fechada e classificação/frequência das assinaturas.
+O Copilot não faz avaliações de gastos com histórico incompleto ou recortado, nem trata saldo não confirmado ou saldo de abertura como caixa. O ritmo observado é uma estimativa condicional sem novas entradas, não um cálculo de reserva de emergência. As assinaturas têm cobertura independente: não são avaliadas com recorrências indisponíveis; podem aparecer mesmo sem extrato completo. Sem envio a IA, rede, banco ou gravações.
+
+**Publicação das fontes de alertas.** [PR #746](https://github.com/welitonsp/quantum-finance/pull/746) em produção, SHA `8e404de42bae5a6cf986e01bf2a4b69475df839e`. Os [63 testes de navegador](https://github.com/welitonsp/quantum-finance/actions/runs/48177567349/job/147883221357) passaram sem repetição, incluindo o aviso com 500 de 501 lançamentos e a retirada do aviso após completar o histórico.
+
+### C04 · Comparação semanal no Quantum Copilot
+
+O Copilot compara as duas últimas semanas encerradas (segunda a domingo, no fuso do aparelho) e exibe os dois recortes de datas. A semana em andamento, inclusive o domingo ainda em curso, não entra na comparação. Aplica a mesma classificação e os mesmos limiares de alerta, com valores em centavos. Não compara sem gastos registrados na semana de referência. **Pendente separadamente:** validar a classificação e a frequência das assinaturas.
 
 ## Atualização após a primeira homologação
 
