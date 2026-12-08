@@ -145,6 +145,12 @@ O modo privacidade substitui Análises pela tela de dados ocultos já usada em M
 
 A árvore autenticada (incluindo navegação, formulários e dados em memória dos hooks) é remontada quando o UID muda, nos dois provedores. A meta mensal local usa provedor e UID. A chave antiga, sem dono comprovável, fica preservada mas não é exibida nem copiada para nenhuma conta. Preferências do navegador, como tema e privacidade, não são apagadas. O teste de logout usa duas identidades fictícias do emulador; não conclui uma auditoria de todos os caches persistentes.
 
+**Publicação C10 (sessão).** O [PR #719](https://github.com/welitonsp/quantum-finance/pull/719) está no domínio oficial, SHA `c7cd5091e2b6c21248bb1a3388da2becc70c13f8`. Os 59 casos de navegador passaram, incluindo a troca entre contas fictícias com metas separadas.
+
+### C10 · Dados locais do feedback de importação
+
+A confirmação de importação mantém o resumo de registros adicionados, repetidos e inválidos. O aviso experimental com descrições e categorias foi removido: as reações apenas acumulavam cópias locais, sem alimentar categorização ou aprendizado. Ao iniciar, o app limpa somente esse cache obsoleto; a base de lançamentos, regras de categorias, consentimentos e preferências continuam intactos.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).
