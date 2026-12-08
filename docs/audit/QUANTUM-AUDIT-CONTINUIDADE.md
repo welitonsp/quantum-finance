@@ -133,6 +133,12 @@ A importação antes atribuía o pagamento à última fatura fechada pela data d
 
 Os filtros do Pareto usam todo o histórico carregado, não apenas o mês selecionado na navegação. Durante carregamento, erro ou busca global filtrada, os relatórios não exibem números possivelmente enganosos. Enquanto há páginas por carregar, a interface identifica os gráficos de despesas como parciais, permite carregar mais e oculta recomendações e evolução dos saldos. A evolução é uma estimativa derivada dos saldos cadastrados, não uma medida de patrimônio líquido. Operações datadas após hoje ficam fora dos gráficos de tendências. Nada foi alterado na Home.
 
+**Publicação C04.** O [PR #717](https://github.com/welitonsp/quantum-finance/pull/717) está no domínio oficial, SHA `bbd61c51832c4654688dd0f150eb02f7c95ffac5`. O navegador validou a inclusão de despesas de outro mês no recorte de três meses.
+
+### C10 · Privacidade em Análises
+
+O modo privacidade substitui Análises pela tela de dados ocultos já usada em Movimentações, Contas e Cartões. Os painéis Pareto e Tendências deixam de ser renderizados, em vez de esconder apenas valores. Não altera as demais telas nem conclui a limpeza de sessão no logout.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).

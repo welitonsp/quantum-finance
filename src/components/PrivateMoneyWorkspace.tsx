@@ -6,6 +6,7 @@ export function privateMoneyWorkspaceTitle(page: string): string | undefined {
     case 'history': return 'Movimentações';
     case 'accounts': return 'Contas';
     case 'cards': return 'Cartões';
+    case 'reports': return 'Análises';
     default: return undefined;
   }
 }
