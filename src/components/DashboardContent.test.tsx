@@ -93,7 +93,7 @@ function budget(overrides: Partial<Budget>): Budget {
 
 function renderDashboard(
   transactions: Transaction[] = [],
-  briefing: Pick<Parameters<typeof DashboardContent>[0], 'briefingAllowed' | 'historyCoverage' | 'historyLoadingMore' | 'onLoadMoreHistory' | 'cashForecastBalanceReady'> = {},
+  briefing: Pick<Parameters<typeof DashboardContent>[0], 'briefingAllowed' | 'historyCoverage' | 'historyLoadingMore' | 'onLoadMoreHistory' | 'cashForecastBalanceReady' | 'spendingCommitmentsStatus'> = {},
 ) {
   const moduleBalances: ModuleBalances = {
     geral: {
@@ -206,6 +206,30 @@ describe('DashboardContent budget alerts', () => {
     }
     if (notice) expect(await within(screen.getByRole('region', { name: 'Saúde Financeira' })).findByText(new RegExp(notice))).toBeInTheDocument();
     else expect(screen.queryByText(/Briefing IA pausado/)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [{ historyCoverage: 'partial' }, /Ainda faltam lançamentos/],
+    [{ historyCoverage: 'filtered' }, /Remova os filtros/],
+    [{ historyCoverage: 'unavailable' }, /O histórico não pôde ser carregado/],
+    [{ cashForecastBalanceReady: false }, /Não foi possível confirmar o saldo atual/],
+    [{ spendingCommitmentsStatus: 'loading' }, /Carregando faturas e despesas fixas/],
+    [{ spendingCommitmentsStatus: 'unavailable' }, /Não foi possível conferir faturas ou despesas fixas/],
+  ] as const)('suspende o valor para gastar quando faltam fontes: %o', (availability, notice) => {
+    renderDashboard([transaction({ value_cents: cents(8500) })], availability);
+    const spending = within(screen.getByRole('region', { name: 'Posso gastar hoje?' }));
+    expect(spending.getByRole('status')).toHaveTextContent(notice);
+    expect(spending.queryByText(/R\$/)).not.toBeInTheDocument();
+    expect(spending.queryByText('Zona segura')).not.toBeInTheDocument();
+  });
+
+  it('mantém o valor estimado quando todas as leituras usadas estão prontas', () => {
+    renderDashboard([transaction({ value_cents: cents(8500) })], {
+      cashForecastBalanceReady: true, spendingCommitmentsStatus: 'ready',
+    });
+    const spending = within(screen.getByRole('region', { name: 'Posso gastar hoje?' }));
+    expect(spending.getByText('Estimativa disponível')).toBeInTheDocument();
+    expect(spending.queryByRole('status')).not.toBeInTheDocument();
   });
 
   it('pausa o Briefing de Hoje até completar o histórico', async () => {

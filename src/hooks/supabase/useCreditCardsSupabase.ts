@@ -59,15 +59,17 @@ export function toCreditCardColumns(data: CreditCardUpdateInput): Record<string,
 export function useCreditCardStoreSupabase(uid: string): CreditCardStore {
   const [cards, setCards]     = useState<CreditCard[]>([]);
   const [loading, setLoading] = useState(true);
+  const [readyUid, setReadyUid] = useState<string | null>(null);
 
   // Só a resposta da consulta mais recente vale (troca de usuário/ordem de chegada).
   const latestRequest = useRef(0);
 
   const refresh = useCallback(async (): Promise<void> => {
     const request = ++latestRequest.current;
-    const { data, error } = await getSupabase()
+    setReadyUid(null);
+    const { data, error, count } = await getSupabase()
       .from('credit_cards')
-      .select(CARD_COLUMNS)
+      .select(CARD_COLUMNS, { count: 'exact' })
       .order('name', { ascending: true });
     if (request !== latestRequest.current) return;
     if (error) {
@@ -75,10 +77,15 @@ export function useCreditCardStoreSupabase(uid: string): CreditCardStore {
       return;
     }
     setCards((data ?? []).map(r => mapCreditCardRow(r as CreditCardRow)));
-  }, []);
+    if (Array.isArray(data) && data.length === count
+      && data.every(row => typeof row.id === 'string' && row.id.length > 0)
+      && new Set(data.map(row => row.id)).size === count) {
+      setReadyUid(uid);
+    }
+  }, [uid]);
 
   useEffect(() => {
-    if (!uid) { latestRequest.current += 1; setCards([]); setLoading(false); return; }
+    if (!uid) { latestRequest.current += 1; setReadyUid(null); setCards([]); setLoading(false); return; }
     let active = true;
     setCards([]);
     setLoading(true);
@@ -98,6 +105,7 @@ export function useCreditCardStoreSupabase(uid: string): CreditCardStore {
 
     return () => {
       active = false;
+      latestRequest.current += 1;
       stopVisible();
       leaveChannel();
     };
@@ -140,5 +148,5 @@ export function useCreditCardStoreSupabase(uid: string): CreditCardStore {
     await refresh();
   }, [uid, refresh]);
 
-  return { cards, loading, addCard, updateCard, removeCard };
+  return { cards, loading, readyForEstimates: readyUid === uid, addCard, updateCard, removeCard };
 }
