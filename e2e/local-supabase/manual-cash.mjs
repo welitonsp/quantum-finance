@@ -71,6 +71,8 @@ try {
   }
   assert(websocketMessages.some(s => s.includes('accounts:')));
   console.log('PASS: servidor confirmou inscrição no Postgres Changes, não só abertura do canal.');
+  const totals = page.getByRole('region', { name: 'Resumo das contas' });
+  await expect(totals.getByText(/6\.160,00/)).toBeVisible();
   await page.getByRole('button', { name: 'Comparar extrato de Corrente fictícia' }).click();
   const compare = page.getByRole('form', { name: 'Comparação de saldo de Corrente fictícia' });
   const accountDate = await page.evaluate(() => new Date().toLocaleDateString('sv-SE'));
@@ -138,6 +140,9 @@ try {
   await expect(panel.getByRole('status')).toHaveText('Saldo não confirmado. Aguardando lista completa de contas.');
   await expect(receipt).toHaveCount(0);
   await expect(open).toHaveCount(0);
+  await expect(totals.getByText('—', { exact: true })).toHaveCount(3);
+  await expect(page.getByText('Cobertura parcial dos saldos. Totais não exibidos.')).toBeVisible();
+  console.log('PASS: resumo em Contas oculta patrimônio, ativos e passivos quando a lista é truncada.');
   console.log('PASS: com resposta truncada injetada, a tela não mostra total nem permite confirmar.');
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await open.waitFor();

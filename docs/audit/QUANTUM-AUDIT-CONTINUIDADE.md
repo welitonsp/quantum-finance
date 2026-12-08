@@ -165,6 +165,12 @@ Em Contas, corrente e poupança podem comparar o saldo digitado do extrato com o
 
 **Referências de produto selecionadas.** Actual Budget e Maybe orientam a conferência por conta; Firefly inspira os testes de transferências sem inflar receita/despesa; Salt, Skyfall e Blueberry orientam estados de valor legíveis e acessíveis; Portfolio Performance e Ghostfolio orientam a futura separação entre aporte, resgate e rendimento. São padrões de produto, não dependências. Redesign da Home, cobrança, processamento de pagamentos, trading e animações decorativas ficam fora desta entrega.
 
+**Publicação C04/C06.** O [PR #722](https://github.com/welitonsp/quantum-finance/pull/722) está no domínio oficial, SHA `4e2ba3685412c4b95a18af41d9ce016544b1ee11`. O Supabase descartável e o navegador demonstraram R$ 1.310 calculados, R$ 1.360 no extrato, diferença de R$ 50 e nenhum ajuste gravado. Os 59 testes gerais de navegador passaram.
+
+### C04 · Cobertura do resumo em Contas
+
+Patrimônio, ativos e passivos só apresentam totais no Supabase quando a contagem exata de contas coincide com IDs únicos e tipos reconhecidos e há saldo calculado na data atual para cada conta. Em carregamento, cobertura parcial ou indisponibilidade, aparecem traços e o estado é explicado sem inventar zeros. Aberturas continuam visíveis por conta, mas não substituem o saldo no resumo. A comparação individual continua disponível quando a conta selecionada tem saldo válido. Este recorte não altera Home, Firebase nem amplia a cobertura das fontes de faturas e dívidas.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).

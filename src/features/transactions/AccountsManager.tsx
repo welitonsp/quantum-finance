@@ -57,7 +57,7 @@ interface Props {
 }
 
 export default function AccountsManager({ uid, cardInvoiceCents = 0, debtsRemainingCents = 0 }: Props) {
-  const { accounts, loadingAccounts, addAccount, updateAccount, removeAccount, manualCashReviewRevision, accountBalanceSnapshot } = useAccounts(uid);
+  const { accounts, loadingAccounts, addAccount, updateAccount, removeAccount, manualCashReviewRevision, accountBalanceSnapshot } = useAccounts(uid, true);
   const fieldId = useId();
   const [isModalOpen,     setIsModalOpen]     = useState(false);
   const [accountToDelete, setAccountToDelete] = useState<Account | null>(null);
@@ -79,7 +79,13 @@ export default function AccountsManager({ uid, cardInvoiceCents = 0, debtsRemain
     accountBalanceSnapshot && snapshotDate === currentDate && acc.openingDate && acc.openingDate <= snapshotDate
       ? accountBalanceSnapshot.byAccount.get(acc.id) : undefined
   );
-  const balancesIncomplete = accountBalanceSnapshot !== undefined && accounts.some(acc => calculatedBalance(acc) === undefined);
+  const showTotals = accountBalanceSnapshot === undefined || (
+    accountBalanceSnapshot?.completeAccountList === true && snapshotDate === currentDate
+    && accounts.every(acc => calculatedBalance(acc) !== undefined)
+  );
+  const totalsStatus = loadingAccounts ? 'Carregando saldos das contas.'
+    : accounts.some(acc => calculatedBalance(acc) !== undefined) ? 'Cobertura parcial dos saldos. Totais não exibidos.'
+      : 'Saldos calculados indisponíveis. Totais não exibidos.';
 
   useEffect(() => {
     if (isModalOpen) modalFirstInputRef.current?.focus();
@@ -245,29 +251,25 @@ export default function AccountsManager({ uid, cardInvoiceCents = 0, debtsRemain
       <section aria-label="Resumo das contas" className="grid grid-cols-1 gap-3 md:grid-cols-3">
         <div className="min-w-0 rounded-2xl border border-quantum-border bg-quantum-card p-4">
           <p className="text-xs font-semibold text-quantum-fgMuted mb-1">Patrimônio Líquido</p>
-          <p className={`break-words text-xl font-semibold tabular-nums sm:text-2xl ${patrimonioLiquido >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}`}>
-            {formatCurrency(patrimonioLiquido)}
+          <p className={`break-words text-xl font-semibold tabular-nums sm:text-2xl ${!showTotals ? 'text-quantum-fgMuted' : patrimonioLiquido >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}`}>
+            {showTotals ? formatCurrency(patrimonioLiquido) : '—'}
           </p>
         </div>
         <div className="min-w-0 rounded-2xl border border-quantum-border bg-quantum-card p-4">
           <p className="text-xs font-semibold text-quantum-fgMuted mb-1">Total de Ativos</p>
-          <p className="break-words text-xl font-semibold tabular-nums sm:text-2xl text-quantum-fg">{formatCurrency(totalAtivos)}</p>
+          <p className="break-words text-xl font-semibold tabular-nums sm:text-2xl text-quantum-fg">{showTotals ? formatCurrency(totalAtivos) : '—'}</p>
         </div>
         <div className="min-w-0 rounded-2xl border border-quantum-border bg-quantum-card p-4">
           <p className="text-xs font-semibold text-quantum-fgMuted mb-1">Total de Passivos</p>
-          <p className="break-words text-xl font-semibold tabular-nums sm:text-2xl text-quantum-fg">{formatCurrency(totalPassivos)}</p>
-          {passivosExtrasCents > 0 && (
+          <p className="break-words text-xl font-semibold tabular-nums sm:text-2xl text-quantum-fg">{showTotals ? formatCurrency(totalPassivos) : '—'}</p>
+          {showTotals && passivosExtrasCents > 0 && (
             <p className="text-[11px] text-quantum-fgMuted mt-1">
               Inclui {formatCurrency(fromCentavos(cardInvoiceCents))} em faturas e {formatCurrency(fromCentavos(debtsRemainingCents))} em dívidas
             </p>
           )}
         </div>
       </section>
-      {balancesIncomplete && (
-        <p role="status" className="text-xs text-quantum-fgMuted">
-          Resumo estimado: nem todos os saldos calculados estão disponíveis.
-        </p>
-      )}
+      {!showTotals && <p role="status" className="text-xs text-quantum-fgMuted">{totalsStatus}</p>}
 
       {loadingAccounts ? (
         <div className="text-center py-10 text-quantum-fgMuted animate-pulse font-semibold">Carregando contas...</div>

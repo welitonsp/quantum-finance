@@ -53,7 +53,7 @@ describe('AccountsManager', () => {
     const state = {
       accounts: [current], loadingAccounts: false, addAccount: vi.fn(),
       updateAccount: mockUpdateAccount, removeAccount: mockRemoveAccount,
-      accountBalanceSnapshot: { date, revision: 1, byAccount: new Map([['a1', cents(245000)]]) },
+      accountBalanceSnapshot: { date, revision: 1, completeAccountList: true, byAccount: new Map([['a1', cents(245000)]]) },
     };
     mockUseAccounts.mockReturnValue(state);
     const { rerender } = render(<AccountsManager uid="uid-test" />);
@@ -83,8 +83,42 @@ describe('AccountsManager', () => {
     });
     render(<AccountsManager uid="uid-test" />);
     expect(screen.getByText('Indisponível')).toBeVisible();
+    expect(screen.getByText('Saldos calculados indisponíveis. Totais não exibidos.')).toBeVisible();
     expect(screen.getByText(/Abertura:.*500,00/)).toBeVisible();
     expect(screen.queryByRole('button', { name: /Comparar extrato/ })).not.toBeInTheDocument();
+  });
+
+  it('oculta totais quando a lista chega truncada, mesmo com saldo nas contas recebidas', () => {
+    const date = new Date().toLocaleDateString('sv-SE');
+    const current = account({ id: 'a1', name: 'Corrente fictícia', type: 'corrente',
+      openingBalance: cents(100000), openingDate: '2020-01-01', balance: cents(245000) });
+    mockUseAccounts.mockReturnValue({
+      accounts: [current], loadingAccounts: false, addAccount: vi.fn(),
+      updateAccount: mockUpdateAccount, removeAccount: mockRemoveAccount,
+      accountBalanceSnapshot: { date, revision: 1, completeAccountList: false, byAccount: new Map([['a1', cents(245000)]]) },
+    });
+    render(<AccountsManager uid="uid-test" />);
+    const summary = within(screen.getByRole('region', { name: 'Resumo das contas' }));
+    expect(summary.getAllByText('—')).toHaveLength(3);
+    expect(screen.getByText('Cobertura parcial dos saldos. Totais não exibidos.')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Comparar extrato de Corrente fictícia' })).toBeVisible();
+    expect(mockUseAccounts).toHaveBeenCalledWith('uid-test', true);
+  });
+
+  it('exibe zero real só quando a lista vazia foi confirmada', () => {
+    const date = new Date().toLocaleDateString('sv-SE');
+    const state = {
+      accounts: [], loadingAccounts: false, addAccount: vi.fn(),
+      updateAccount: mockUpdateAccount, removeAccount: mockRemoveAccount,
+      accountBalanceSnapshot: { date, revision: 1, completeAccountList: false, byAccount: new Map() },
+    };
+    mockUseAccounts.mockReturnValue(state);
+    const { rerender } = render(<AccountsManager uid="uid-test" />);
+    const summary = within(screen.getByRole('region', { name: 'Resumo das contas' }));
+    expect(summary.getAllByText('—')).toHaveLength(3);
+    mockUseAccounts.mockReturnValue({ ...state, accountBalanceSnapshot: { ...state.accountBalanceSnapshot, completeAccountList: true } });
+    rerender(<AccountsManager uid="uid-test" />);
+    expect(summary.getAllByText(/R\$\s*0,00/)).toHaveLength(3);
   });
 
   it('mantem saldo negativo ao editar passivo com valor positivo', async () => {

@@ -116,7 +116,7 @@ function todayISO(): string {
   return new Date().toLocaleDateString('sv-SE');
 }
 
-export function useAccountsSupabase(uid: string): UseAccountsReturn {
+export function useAccountsSupabase(uid: string, verifyBalanceCoverage = false): UseAccountsReturn {
   const [accounts, setAccounts]               = useState<Account[]>([]);
   const [loadingAccounts, setLoadingAccounts] = useState(true);
   const [unassignedCashCents, setUnassignedCashCents] = useState<Centavos>(0 as Centavos);
@@ -134,7 +134,7 @@ export function useAccountsSupabase(uid: string): UseAccountsReturn {
     const date = todayISO();
     const supabase = getSupabase();
     const [{ data, error, count }, position] = await Promise.all([
-      supabase.from('accounts').select(ACCOUNT_COLUMNS, TEST_MANUAL_CASH ? { count: 'exact' } : undefined).order('name', { ascending: true }),
+      supabase.from('accounts').select(ACCOUNT_COLUMNS, TEST_MANUAL_CASH || verifyBalanceCoverage ? { count: 'exact' } : undefined).order('name', { ascending: true }),
       supabase.rpc('cash_position', { p_today: date }),
     ]);
     if (request !== latestRequest.current) return;
@@ -150,17 +150,21 @@ export function useAccountsSupabase(uid: string): UseAccountsReturn {
       const today = cash?.byAccount.get(acc.id);
       return today === undefined ? acc : { ...acc, balance: today };
     }));
-    if (cash && date === todayISO()) {
-      setBalanceSnapshot({ uid, date, revision: request, byAccount: safeBalancesForComparison(position.data) });
-    }
-    setUnassignedCashCents(cash ? cash.unassignedCents : (0 as Centavos));
-    if (TEST_MANUAL_CASH && Array.isArray(data) && data.length === count
+    const completeAccountList = Array.isArray(data) && data.length === count
       && data.every((r: AccountRow) => r && typeof r.id === 'string' && r.id.trim()
         && ACCOUNT_TYPES.has(r.type as Account['type']))
-      && new Set(data.map((r: AccountRow) => r.id)).size === count) {
+      && new Set(data.map((r: AccountRow) => r.id)).size === count;
+    if (!position.error && Array.isArray(position.data) && date === todayISO()) {
+      setBalanceSnapshot({
+        uid, date, revision: request, completeAccountList,
+        byAccount: safeBalancesForComparison(position.data),
+      });
+    }
+    setUnassignedCashCents(cash ? cash.unassignedCents : (0 as Centavos));
+    if (TEST_MANUAL_CASH && completeAccountList) {
       setReview({ uid, revision: String(request) });
     }
-  }, [uid]);
+  }, [uid, verifyBalanceCoverage]);
 
   useEffect(() => {
     if (!uid) {
