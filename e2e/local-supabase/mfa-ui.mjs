@@ -105,7 +105,11 @@ try {
   const failedCards = page.waitForResponse(response => cardsRequest(new URL(response.url())) && response.status() === 503);
   await page.reload();
   await failedCards;
-  await expect(spending.getByRole('status')).toContainText('Não foi possível conferir faturas ou despesas fixas');
+  await expect(spending.getByRole('status')).toBeVisible();
+  await expect(spending.getByText(/R\$/)).toHaveCount(0);
+  // O GET 503 é repetido com backoff pela SDK. Espere o estado terminal
+  // sem exigir que apareça enquanto as tentativas ainda estão em curso.
+  await expect(spending.getByRole('status')).toContainText('Não foi possível conferir faturas ou despesas fixas', { timeout: 20_000 });
   await expect(spending.getByText(/R\$/)).toHaveCount(0);
   await page.unroute(cardsRequest, rejectCardsRequest);
   await page.reload();
