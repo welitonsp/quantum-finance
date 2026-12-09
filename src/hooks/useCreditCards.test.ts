@@ -360,6 +360,32 @@ describe('registrar pagamento com fatura escolhida', () => {
 
   afterEach(() => vi.useRealTimers());
 
+  it('não exibe limite livre nem margem segura com saldo de fatura antiga por conferir', () => {
+    const charge = { ...previous, value_cents: 20003 } as Transaction;
+    const payment = {
+      ...previous, id: 'pagamento-parcial', date: '2026-12-17',
+      value_cents: 3555, paidInvoiceMonth: '2026-11',
+    } as Transaction;
+    const { rerender } = render(createElement(CreditCardManager, {
+      uid: 'uid-1', transactions: [current, charge, payment], accounts: [account],
+    }));
+    expect(screen.getByText('Saldo a conferir em faturas fechadas')).toBeInTheDocument();
+    expect(screen.getByText(/164,48/)).toBeInTheDocument();
+    expect(screen.getAllByText('Não confirmado')).toHaveLength(2);
+    expect(screen.queryByText(/950,00/)).not.toBeInTheDocument();
+    expect(screen.queryByText('Margem Segura')).not.toBeInTheDocument();
+    expect(screen.queryByText(/\b(?:em atraso|inadimplente|quitada)\b/i)).not.toBeInTheDocument();
+
+    rerender(createElement(CreditCardManager, {
+      uid: 'uid-1', transactions: [current, charge, { ...payment, value_cents: 20003 as Centavos }],
+      accounts: [account],
+    }));
+    expect(screen.queryByText('Saldo a conferir em faturas fechadas')).not.toBeInTheDocument();
+    expect(screen.getAllByText('Limite estimado')).toHaveLength(2);
+    expect(screen.getAllByText(/950,00/)).toHaveLength(2);
+    expect(mockRegisterTransaction).not.toHaveBeenCalled();
+  });
+
   it('exige selecionar a fatura no formulário e grava novembro mesmo após vencer', async () => {
     render(createElement(CreditCardManager, {
       uid: 'uid-1', transactions: [current, previous], accounts: [account],

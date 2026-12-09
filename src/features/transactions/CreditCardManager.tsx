@@ -46,7 +46,7 @@ function formatCompetencia(competencia: string): string {
 }
 
 // ─── CardVisual ───────────────────────────────────────────────────────────────
-function CardVisual({ card }: { card: CreditCardWithMetrics }) {
+function CardVisual({ card, limitNeedsReview }: { card: CreditCardWithMetrics; limitNeedsReview: boolean }) {
   const { metrics } = card;
   const color = card.color ?? '#00E68A';
 
@@ -96,7 +96,7 @@ function CardVisual({ card }: { card: CreditCardWithMetrics }) {
 
         <div>
           <div className="flex justify-between text-xs mb-1.5">
-            <span className="text-slate-300">Usado</span>
+            <span className="text-slate-300">Uso da fatura atual</span>
             <span className={`font-semibold font-mono ${ac.text}`}>{formatPercent(metrics.compromisso, 1)}</span>
           </div>
           <div className="w-full h-1.5 rounded-full overflow-hidden mb-3" style={{ background: 'rgba(255,255,255,0.08)' }}>
@@ -110,9 +110,9 @@ function CardVisual({ card }: { card: CreditCardWithMetrics }) {
           </div>
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <p className="text-[11px] text-slate-300 mb-0.5">Disponível</p>
+              <p className="text-[11px] text-slate-300 mb-0.5">Limite estimado</p>
               <p className="break-words text-sm font-semibold font-mono text-white">
-                {formatCurrency(fromCentavos(metrics.effectiveAvailableCents))}
+                {limitNeedsReview ? 'Não confirmado' : formatCurrency(fromCentavos(metrics.effectiveAvailableCents))}
               </p>
             </div>
             <div className="text-right">
@@ -406,6 +406,13 @@ export default function CreditCardManager({ uid, transactions = [], accounts = [
   const [deletingId,  setDeletingId]  = useState<string | null>(null);
   const [payingCardId, setPayingCardId] = useState<string | null>(null);
   const payingCard = cards.find(card => card.id === payingCardId);
+  const cardsToDisplay = cards.map(card => ({
+    card,
+    // O limite estimado não inclui todos os saldos de ciclos fechados.
+    balanceToReview: card.metrics.invoicePaymentOptions
+      .filter(option => option.status === 'past-due-date' || (option.status === 'closed' && !option.dueDateISO))
+      .reduce((sum, option) => sum + option.netCents, 0) as Centavos,
+  }));
 
   const handleSave = async (data: CreditCardFormPayload) => {
     try {
@@ -446,7 +453,7 @@ export default function CreditCardManager({ uid, transactions = [], accounts = [
       <FinanceWorkspaceHeader
         title="Cartões de Crédito"
         icon={CreditCard}
-        description="Veja o limite disponível, o vencimento e o que já está comprometido nas próximas faturas."
+        description="Acompanhe as faturas pelos seus lançamentos. O emissor confirma o limite disponível."
         action={(
           <button
             type="button"
@@ -493,7 +500,7 @@ export default function CreditCardManager({ uid, transactions = [], accounts = [
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
           <AnimatePresence>
-            {cards.map((card, i) => (
+            {cardsToDisplay.map(({ card, balanceToReview }, i) => (
               <motion.div
                 key={card.id}
                 initial={{ opacity: 0, y: 20 }}
@@ -502,16 +509,17 @@ export default function CreditCardManager({ uid, transactions = [], accounts = [
                 transition={{ delay: i * 0.07 }}
                 className="min-w-0 space-y-3"
               >
-                <CardVisual card={card} />
+                <CardVisual card={card} limitNeedsReview={balanceToReview > 0} />
 
                 <div className="glass-card-quantum p-4 space-y-3">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
-                      {alertIcon(card.metrics.alertLevel)}
+                      {alertIcon(balanceToReview > 0 ? 'warning' : card.metrics.alertLevel)}
                       <span className="text-xs font-semibold text-quantum-fg">
-                        {card.metrics.alertLevel === 'critical' ? 'Limite Crítico'
-                          : card.metrics.alertLevel === 'warning' ? 'Atenção'
-                          : 'Margem Segura'}
+                        {balanceToReview > 0 ? 'Limite a conferir'
+                          : card.metrics.alertLevel === 'critical' ? 'Uso muito alto'
+                            : card.metrics.alertLevel === 'warning' ? 'Uso alto'
+                              : 'Uso calculado'}
                       </span>
                     </div>
                     <span className="text-xs text-quantum-fgMuted">Vence em {card.metrics.daysUntilDue}d</span>
@@ -523,14 +531,24 @@ export default function CreditCardManager({ uid, transactions = [], accounts = [
                       <p className="break-words text-xs font-semibold text-quantum-fg font-mono">{formatCurrency(fromCentavos(card.metrics.faturaCents))}</p>
                     </div>
                     <div className="bg-quantum-bgSecondary rounded-xl p-2.5">
-                      <p className="text-[11px] text-quantum-fgMuted mb-1">Limite livre</p>
-                      <p className="break-words text-xs font-semibold text-quantum-fg font-mono">{formatCurrency(fromCentavos(card.metrics.effectiveAvailableCents))}</p>
+                      <p className="text-[11px] text-quantum-fgMuted mb-1">Limite estimado</p>
+                      <p className="break-words text-xs font-semibold text-quantum-fg font-mono">{balanceToReview > 0 ? 'Não confirmado' : formatCurrency(fromCentavos(card.metrics.effectiveAvailableCents))}</p>
                     </div>
                     <div className="bg-quantum-bgSecondary rounded-xl p-2.5">
                       <p className="text-[11px] text-quantum-fgMuted mb-1">Fechamento</p>
                       <p className="text-xs font-semibold text-quantum-fg">Dia {card.closingDay}</p>
                     </div>
                   </div>
+
+                  {balanceToReview > 0 && (
+                    <div className="rounded-xl border border-quantum-border bg-quantum-bgSecondary p-2.5 text-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-1.5">
+                        <span>Saldo a conferir em faturas fechadas</span>
+                        <span className="font-mono font-semibold">{formatCurrency(fromCentavos(balanceToReview))}</span>
+                      </div>
+                      <p className="mt-1 text-quantum-fgMuted">Saldo pelos lançamentos do Quantum. Confira a fatura e o limite no emissor.</p>
+                    </div>
+                  )}
 
                   {(card.metrics.closedInvoiceCents ?? 0) > 0 && card.metrics.closedDueDateISO && (
                     <div className="flex items-center justify-between bg-red-500/10 border border-red-500/20 rounded-xl p-2.5" data-testid="fatura-fechada">
