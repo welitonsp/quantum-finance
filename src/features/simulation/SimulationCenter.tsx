@@ -17,10 +17,9 @@ import MonteCarloWorker from './workers/monteCarloWorker?worker';
 import { usePrivacy } from '../../contexts/PrivacyContext';
 import { useNavigation } from '../../contexts/NavigationContext';
 import type { Transaction } from '../../shared/types/transaction';
-import { budgetFlowDirection, getTransactionAbsCentavos } from '../../utils/transactionUtils';
 import type { Centavos } from '../../shared/types/money';
 import { logSanitizedFirebaseError } from '../../shared/lib/firebaseErrorHandling';
-import { localMonthKey, transactionMonthKey } from './GemeloFinanceiro';
+import { buildSimulationHistory, INVALID_SIMULATION_HISTORY_NOTICE, localMonthKey, type SimulationHistoryStats } from './simulationHistory';
 interface RechartsTooltipPayloadEntry {
   dataKey?: string | number | ((obj: unknown) => unknown);
   name?: string | number;
@@ -35,12 +34,6 @@ interface RechartsTooltipProps {
 }
 
 // ─── Types ────────────────────────────────────────────────────────────────────
-interface SimStats {
-  receitaMensalCents:   number;
-  despesaFixaCents:     number;
-  mediaVariavelCents:   number;
-  desvioVariavelCents:  number;
-}
 
 interface MonteCarloResult {
   success:                    boolean;
@@ -169,11 +162,18 @@ const HISTORY_NOTICES = {
 } as const;
 
 export default function SimulationCenter({ historyCoverage, transactions, startingBalanceCents }: Props) {
-  if (historyCoverage === 'complete' && startingBalanceCents !== null) {
-    return <SimulationCenterWithHistory transactions={transactions} startingBalanceCents={startingBalanceCents} />;
+  const ready = historyCoverage === 'complete' && startingBalanceCents !== null;
+  const currentMonthKey = localMonthKey();
+  const history = useMemo(
+    () => ready ? buildSimulationHistory(transactions, currentMonthKey) : null,
+    [ready, transactions, currentMonthKey],
+  );
+  if (history && history.status !== 'unavailable' && startingBalanceCents !== null) {
+    return <SimulationCenterWithHistory stats={history.stats} startingBalanceCents={startingBalanceCents} />;
   }
 
-  const notice = historyCoverage === 'complete'
+  const notice = history?.status === 'unavailable' ? INVALID_SIMULATION_HISTORY_NOTICE
+    : historyCoverage === 'complete'
     ? 'Saldo de partida indisponível. A simulação volta quando o saldo atual for carregado.'
     : HISTORY_NOTICES[historyCoverage];
 
@@ -185,7 +185,7 @@ export default function SimulationCenter({ historyCoverage, transactions, starti
   );
 }
 
-function SimulationCenterWithHistory({ transactions, startingBalanceCents: saldoCents }: { transactions: Transaction[]; startingBalanceCents: Centavos }) {
+function SimulationCenterWithHistory({ stats, startingBalanceCents: saldoCents }: { stats: SimulationHistoryStats | null; startingBalanceCents: Centavos }) {
   const { isPrivacyMode }             = usePrivacy();
   const { setCurrentPage } = useNavigation();
 
@@ -200,42 +200,6 @@ function SimulationCenterWithHistory({ transactions, startingBalanceCents: saldo
   const workerRef   = useRef<Worker | null>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // null = sem dados para simular. Nunca usar números de exemplo: a simulação
-  // exibiria P10/P50/P90 fictícios como se fossem do usuário.
-  const currentMonthKey = localMonthKey();
-  const stats = useMemo<SimStats | null>(() => {
-    if (!transactions || transactions.length === 0) return null;
-
-    // Um mês em andamento não é comparável a um mês encerrado.
-    // Excluir o mês atual também evita contabilizar lançamentos agendados nele.
-    const byMonth: Record<string, { r: number; d: number }> = {};
-    transactions.forEach(tx => {
-      if (tx.value_cents === undefined) return;
-      const key = transactionMonthKey(tx);
-      if (!key || key >= currentMonthKey) return;
-      const direction = budgetFlowDirection(tx);
-      if (direction === null) return;
-      if (!byMonth[key]) byMonth[key] = { r: 0, d: 0 };
-      const valCents = getTransactionAbsCentavos(tx);
-      if (direction === 'income') byMonth[key]!.r += valCents;
-      else byMonth[key]!.d += valCents;
-    });
-
-    const months = Object.values(byMonth);
-    if (!months.some(m => m.r > 0 || m.d > 0)) return null;
-    const n = Math.max(months.length, 1);
-    const avgReceita = Math.round(months.reduce((s, m) => s + m.r, 0) / n);
-    const avgDespesa = Math.round(months.reduce((s, m) => s + m.d, 0) / n);
-    const variance   = months.reduce((s, m) => s + Math.pow(m.d - avgDespesa, 2), 0) / n;
-    const stddev     = Math.round(Math.sqrt(variance));
-
-    return {
-      receitaMensalCents:  avgReceita,
-      despesaFixaCents:    Math.round(avgDespesa * 0.65),
-      mediaVariavelCents:  Math.round(avgDespesa * 0.35),
-      desvioVariavelCents: Math.max(stddev, Math.round(avgDespesa * 0.08)),
-    };
-  }, [transactions, currentMonthKey]);
 
   useEffect(() => {
     const worker = new MonteCarloWorker() as Worker;
