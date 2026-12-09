@@ -83,6 +83,54 @@ describe('OneTouchActionsCard', () => {
     expect(mark).toHaveBeenCalledTimes(1);
   });
 
+  it('confirma novamente a mesma prévia sem criar um segundo lançamento se a primeira resposta se perde', async () => {
+    const stored = new Map<string | undefined, string>();
+    runAction.mockImplementation(async (_proposal, context: { idempotencyKey?: string }) => {
+      const key = context.idempotencyKey;
+      const existing = key === undefined ? undefined : stored.get(key);
+      if (existing) return { id: existing, decisionId: null };
+      const id = 'lancamento-' + (runAction.mock.calls.length);
+      stored.set(key, id);
+      if (runAction.mock.calls.length === 1) throw new Error('Resposta fictícia perdida após gravar');
+      return { id, decisionId: null };
+    });
+    mark.mockResolvedValue(undefined);
+    render(<PrivacyProvider><Fixture /></PrivacyProvider>);
+    fireEvent.click(screen.getByRole('button', { name: 'Registrar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Confirmar' })).toBeEnabled());
+    expect(runAction).toHaveBeenCalledTimes(1);
+    expect(mark).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar' }));
+    await waitFor(() => expect(mark).toHaveBeenCalledTimes(1));
+    const first = runAction.mock.calls[0];
+    const second = runAction.mock.calls[1];
+    expect(first?.[1].idempotencyKey).toMatch(/^[0-9a-f-]{36}$/);
+    expect(second).toEqual(first);
+    expect(mark.mock.calls[0]?.[1]).toBe('lancamento-1');
+  });
+
+  it('não reenvia a confirmação antiga nem gera outra chave ao expirar a tentativa', async () => {
+    const start = Date.now();
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(start);
+    runAction.mockRejectedValue(new Error('Resposta fictícia perdida'));
+    try {
+      render(<PrivacyProvider><Fixture /></PrivacyProvider>);
+      fireEvent.click(screen.getByRole('button', { name: 'Registrar' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Confirmar' }));
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Confirmar' })).toBeEnabled());
+      clock.mockReturnValue(start + 15 * 60 * 1000);
+      fireEvent.click(screen.getByRole('button', { name: 'Confirmar' }));
+      expect(screen.getByRole('alert')).toHaveTextContent('Confira em Movimentações');
+      expect(screen.getByRole('button', { name: 'Confirmar' })).toBeDisabled();
+      expect(runAction).toHaveBeenCalledTimes(1);
+      expect(mark).not.toHaveBeenCalled();
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
   it('mantém o vínculo do mesmo lançamento já confirmado, sem abrir uma nova proposta', async () => {
     let finishMark!: () => void;
     runAction.mockResolvedValue({ id: 'lancamento-ficticio', decisionId: null });

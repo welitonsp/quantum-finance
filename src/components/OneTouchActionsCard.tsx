@@ -21,6 +21,10 @@ interface Props {
   recurringTasks: RecurringTask[];
 }
 
+// Não reenviar uma solicitação antiga quando já não é seguro confiar na janela
+// de deduplicação do servidor; não trocar a chave silenciosamente.
+const MAX_RETRY_AGE_MS = 15 * 60 * 1000;
+
 interface DueTask {
   task: RecurringTask;
   daysUntilDue: number;
@@ -172,6 +176,8 @@ const markRecurringExecuted = DATA_BACKEND === 'supabase'
 function OneTouchActionsCard({ uid, recurringTasks }: Props) {
   const { isPrivacyMode } = usePrivacy();
   const confirming = useRef(false);
+  const retry = useRef<{ uid: string; proposal: ActionProposal; key: string; firstAttemptAt: number } | null>(null);
+  const [retryExpired, setRetryExpired] = useState(false);
   const [isConfirming, setIsConfirming] = useState(false);
   const [activeEntry, setActiveEntry] = useState<DueTask | null>(null);
   const activeTask = activeEntry?.task ?? null;
@@ -184,6 +190,8 @@ function OneTouchActionsCard({ uid, recurringTasks }: Props) {
 
   useEffect(() => {
     if (!isPrivacyMode) return;
+    retry.current = null;
+    setRetryExpired(false);
     setActiveEntry(null);
     setActiveProposal(null);
     setActiveQuestion('');
@@ -225,6 +233,8 @@ function OneTouchActionsCard({ uid, recurringTasks }: Props) {
       category: task.category,
     });
     if (!result.ok) return;
+    retry.current = null;
+    setRetryExpired(false);
     reset();
     setActiveEntry(entry);
     setActiveProposal(result.proposal);
@@ -235,7 +245,16 @@ function OneTouchActionsCard({ uid, recurringTasks }: Props) {
     if (isPrivacyMode || confirming.current || !activeProposal || !activeEntry) return;
     const { task: activeTask, occurrenceMonth: lastExecutedMonth } = activeEntry;
     const key = occurrenceKey(uid, activeTask.id, lastExecutedMonth);
-    if (unconfirmedLinks.has(key)) return;
+    if (unconfirmedLinks.has(key) || retryExpired) return;
+    const now = Date.now();
+    const previous = retry.current;
+    if (previous && (previous.uid !== uid || previous.proposal !== activeProposal
+      || now < previous.firstAttemptAt || now - previous.firstAttemptAt >= MAX_RETRY_AGE_MS)) {
+      setRetryExpired(true);
+      return;
+    }
+    const attempt = previous ?? { uid, proposal: activeProposal, key: crypto.randomUUID(), firstAttemptAt: now };
+    retry.current = attempt;
     confirming.current = true;
     setIsConfirming(true);
     try {
@@ -243,6 +262,7 @@ function OneTouchActionsCard({ uid, recurringTasks }: Props) {
         intent: activeProposal.kind === 'register_income' ? 'register_income_proposal' : 'cashflow_briefing',
         question: activeQuestion,
         toolsUsed: ['recurring_task_briefing'],
+        idempotencyKey: attempt.key,
       });
       try {
         await markRecurringExecuted(uid, activeTask, actionResult.id, lastExecutedMonth);
@@ -264,6 +284,8 @@ function OneTouchActionsCard({ uid, recurringTasks }: Props) {
 
   const handleClose = () => {
     if (confirming.current) return;
+    retry.current = null;
+    setRetryExpired(false);
     setActiveEntry(null);
     setActiveProposal(null);
     reset();
@@ -346,8 +368,11 @@ function OneTouchActionsCard({ uid, recurringTasks }: Props) {
           title="Registrar recorrente"
           question={activeQuestion}
           rows={rows}
-          status={isConfirming ? 'running' : status}
-          error={error}
+          confirmDisabled={retryExpired}
+          status={isConfirming ? 'running' : retryExpired ? 'error' : status}
+          error={retryExpired
+            ? { code: 'retry-expired', message: 'O prazo para repetir esta confirmação expirou. Confira em Movimentações se o lançamento foi criado antes de registrar de novo.' }
+            : error}
         />
       )}
     </section>

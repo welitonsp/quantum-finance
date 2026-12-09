@@ -121,6 +121,7 @@ interface Props {
   status: AgentActionStatus;
   error?: AgentActionError | null;
   confirmLabel?: string;
+  confirmDisabled?: boolean;
   /** Mensagem de sucesso opcional (quando o consumidor não fecha imediatamente). */
   successMessage?: string;
   /** Rota alternativa para um erro roteável (casa com `error.reason`). */
@@ -143,6 +144,7 @@ export function ActionConfirmationSheet({
   status,
   error = null,
   confirmLabel = 'Confirmar',
+  confirmDisabled = false,
   successMessage,
   route,
   currentBalanceCents,
@@ -249,7 +251,7 @@ export function ActionConfirmationSheet({
               size="md"
               onClick={onConfirm}
               loading={running}
-              disabled={running}
+              disabled={running || confirmDisabled}
               className="flex-1"
             >
               {confirmLabel}
