@@ -75,10 +75,10 @@ function makeSnap(docs: ReturnType<typeof makeDoc>[]) {
 function setup() {
   const transactionsRef = { current: [] as Transaction[] };
   const setTransactions = vi.fn();
-  const { result } = renderHook(() =>
+  const { result, unmount } = renderHook(() =>
     useTransactionsPagination('uid-test', transactionsRef, setTransactions),
   );
-  return { result, transactionsRef, setTransactions };
+  return { result, unmount, transactionsRef, setTransactions };
 }
 
 // ─── Testes ───────────────────────────────────────────────────────────────────
@@ -250,5 +250,62 @@ describe('useTransactionsPagination — resetPagination', () => {
     expect(result.current.olderPagesRef.current).toHaveLength(0);
     expect(result.current.hasMoreTransactions).toBe(false);
     expect(result.current.isLoadingMore).toBe(false);
+  });
+});
+
+describe('useTransactionsPagination — respostas fora da janela atual', () => {
+  it('não aceita a página antiga nem encerra o carregamento da página nova após reset', async () => {
+    let finishOld!: (snapshot: ReturnType<typeof makeSnap>) => void;
+    let finishNew!: (snapshot: ReturnType<typeof makeSnap>) => void;
+    mockGetDocs.mockImplementationOnce(() => new Promise(resolve => { finishOld = resolve; }));
+    mockGetDocs.mockImplementationOnce(() => new Promise(resolve => { finishNew = resolve; }));
+
+    const { result, setTransactions } = setup();
+    let oldRequest!: Promise<void>;
+    let newRequest!: Promise<void>;
+    act(() => {
+      result.current.lastPageDocRef.current = { id: 'cursor-antigo' };
+      oldRequest = result.current.loadMoreTransactions();
+    });
+    act(() => {
+      result.current.resetPagination();
+      result.current.lastPageDocRef.current = { id: 'cursor-novo' };
+      newRequest = result.current.loadMoreTransactions();
+    });
+    await act(async () => {
+      finishOld(makeSnap([makeDoc('tx-antiga')]));
+      await oldRequest;
+    });
+
+    expect(result.current.lastPageDocRef.current).toEqual({ id: 'cursor-novo' });
+    expect(result.current.olderPagesRef.current).toEqual([]);
+    expect(result.current.isLoadingMore).toBe(true);
+    expect(setTransactions).not.toHaveBeenCalled();
+
+    await act(async () => {
+      finishNew(makeSnap([makeDoc('tx-nova')]));
+      await newRequest;
+    });
+    expect(result.current.olderPagesRef.current.map(tx => tx.id)).toEqual(['tx-nova']);
+    expect(result.current.isLoadingMore).toBe(false);
+    expect(setTransactions).toHaveBeenCalledOnce();
+  });
+
+  it('não exibe erro tardio depois de fechar a sessão do histórico', async () => {
+    const toastMock = (await import('react-hot-toast')).default;
+    vi.mocked(toastMock.error).mockClear();
+    let rejectPage!: (error: Error) => void;
+    mockGetDocs.mockImplementationOnce(() => new Promise((_resolve, reject) => { rejectPage = reject; }));
+    const { result, unmount, setTransactions } = setup();
+    let request!: Promise<void>;
+    act(() => {
+      result.current.lastPageDocRef.current = { id: 'cursor' };
+      request = result.current.loadMoreTransactions();
+    });
+    unmount();
+    rejectPage(new Error('Resposta fictícia após sair da tela'));
+    await request;
+    expect(toastMock.error).not.toHaveBeenCalled();
+    expect(setTransactions).not.toHaveBeenCalled();
   });
 });

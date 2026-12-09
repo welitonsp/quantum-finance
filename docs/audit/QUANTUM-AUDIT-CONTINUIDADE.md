@@ -118,6 +118,8 @@ A tela de Cartões usa o motor de projeção também para o valor da fatura corr
 
 **Limite estimado em Cartões.** O cenário sintético com R$ 200,03 carregados de um ciclo fechado e R$ 35,55 de pagamento vinculado reproduziu o rótulo “Margem Segura” e a exibição de R$ 950,00 livres apesar de R$ 164,48 por conferir nesse ciclo. A tela agora diferencia limite estimado e não confirmado. Quando há saldo local em ciclo fechado com vencimento passado ou sem data de vencimento, soma apenas o saldo local dessas faturas e oculta o limite estimado, sem declarar atraso ou quitação. Quando os lançamentos deixam de indicar esse saldo, mostra a estimativa novamente, não uma confirmação do emissor. A apresentação não altera pagamentos, limite armazenado, projeções ou banco. Os testes do motor cobrem exclusão/restauração do pagamento, e a prévia do PDF mantém sinal e centavos de um estorno fictício; isso não prova o vínculo do estorno ao ciclo do emissor.
 
+**Publicação do limite em Cartões.** [PR #761](https://github.com/welitonsp/quantum-finance/pull/761) no domínio oficial, SHA `38d3f73168f992aecd4e73edee1ce7a34689d948`, Vercel `dpl_Ft8Ns93gVQrhwYki8fBZ4VYNcADG`. Os [65 testes de navegador](https://github.com/welitonsp/quantum-finance/actions/runs/48234224267/job/148068432911) passaram na primeira tentativa, incluindo o aviso da fatura fictícia em 320 e 1440 px.
+
 ### C06 · Importação e atribuição de pagamentos
 
 A importação antes atribuía o pagamento à última fatura fechada pela data do débito e pré-selecionava o cartão sugerido pela descrição/valor. A prévia passa a exigir a escolha do cartão e do ciclo, com as datas de fechamento e vencimento; sem escolha, mantém o lançamento sem vínculo com fatura. Preserva vínculos existentes. A simulação de ponta a ponta do formulário usou um extrato fictício com pagamento em dezembro referente a fatura fechada em novembro, sem abater a fatura seguinte.
@@ -165,6 +167,8 @@ A confirmação de importação mantém o resumo de registros adicionados, repet
 A lista de auditoria consulta a mesma view autorizada, com filtro explícito da conta autenticada, ordenação por timestamp e ID, e cursor após o último item exibido. Busca 50 registros mais um para detectar se há outra página, sem depender da posição dos novos eventos. Ao voltar à aba, revalida a extensão já aberta em lotes limitados; a consulta antiga é cancelada e não altera o estado da nova. Os testes simulam empate de timestamp, consultas concorrentes, erros e troca de usuário. Não é uma fotografia transacional do histórico nem uma alteração no Firebase, em Realtime ou no banco hospedado.
 
 **Publicação C12.** O [PR #721](https://github.com/welitonsp/quantum-finance/pull/721) está no domínio oficial, SHA `eab70d9cad2cb5edc0e653ec3f8c2cf93dfe2fe5`. Testes focados de paginação aprovados; o navegador geral passou com repetição de um caso de formulário não relacionado. A consulta Supabase foi testada com dados simulados, não na base hospedada.
+
+**Paginação concorrente de Movimentações.** Em testes com dados fictícios, a página que já estava em trânsito voltava a inserir um lançamento que uma janela completa mais recente não continha, ou trocava o cursor e desligava o carregamento da nova janela; um erro antigo também aparecia depois que a tela foi desmontada. O cliente passa a invalidar a resposta ao reiniciar a janela, ao receber histórico completo ou ao desmontar. O cursor, as linhas e o indicador de carregamento da requisição válida mantêm-se independentes. Não muda consulta, filtros, paginação por posição, permissões ou banco, nem promete abortar a requisição já enviada.
 
 ### C04/C06 · Comparação manual por conta
 
@@ -408,7 +412,7 @@ O teste do Copilot confirmou que o acesso ao chat permanecia à vista em modo pr
 
 A homologação do chat mostrou que “Quanto recebi este mês?” era confundida com um lançamento pelo roteador opcional; “Quanto eu ganhei em novembro de 2026?” e “Quanto foi que recebi por transferência?” têm o mesmo tipo de intenção de leitura. Ao reconhecer a pergunta, o chat não pede um valor para registrar, não abre proposta e não chama o classificador de ações; usa a consulta normal somente com histórico completo. Comandos como “recebi 500 de pix” continuam propondo registro apenas com confirmação. O cenário de navegador de privacidade agora usa a consulta de renda ao reabrir e conserva a checagem de nenhuma gravação. Testes usam transporte simulado; nenhum provedor, banco hospedado ou dado real foi usado.
 
-**Registro de publicação.** [PR #760](https://github.com/welitonsp/quantum-finance/pull/760) integrado em `3954d5a7054d4ad322000074c151c574e88b488b`, confirmado no domínio oficial (Vercel `dpl_HK5pEWjFP`DUu3DtgHfDkBhHrMz`). [65 testes de navegador](https://github.com/welitonsp/quantum-finance/actions/runs/48231794323/job/148059570317) passaram na primeira tentativa.
+**Registro de publicação.** [PR #760](https://github.com/welitonsp/quantum-finance/pull/760) integrado em `3954d5a7054d4ad322000074c151c574e88b488b`, confirmado no domínio oficial (Vercel `dpl_HK5pEWjFPBTDUu3DtgHfDkBhHrMz`). [65 testes de navegador](https://github.com/welitonsp/quantum-finance/actions/runs/48231794323/job/148059570317) passaram na primeira tentativa.
 
 ## Atualização após a primeira homologação
 
