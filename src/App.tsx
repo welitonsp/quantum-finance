@@ -583,7 +583,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                     {currentPage === 'simulation'         && (
                       <SimulationCenter
                         historyCoverage={historyCoverage}
-                        transactions={displayedTransactions}
+                        transactions={allTransactions}
                         startingBalanceCents={simulationStartingBalanceCents}
                       />
                     )}
