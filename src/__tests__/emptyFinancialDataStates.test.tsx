@@ -747,12 +747,14 @@ describe('Convergência do histórico dos simuladores', () => {
   }
 
   const salary = tx({ id: 'closed-salary', type: 'entrada', value_cents: cents(100_000), date: '2026-11-05' });
-  const invalid = tx({ id: 'invalid-v2', type: 'saida', schemaVersion: 2, value_cents: undefined, value: 999, date: '2026-10-05' });
+  const invalid = tx({ id: 'invalid-v2', type: 'saida', schemaVersion: 2, value: 999, date: '2026-10-05' });
+  delete invalid.value_cents;
 
   it.each(['Centro', 'Gêmeo'] as const)('%s usa a conversão canônica de um lançamento legado válido', async kind => {
     vi.setSystemTime(new Date(2026, 11, 9, 12));
     try {
-      const legacy = tx({ id: 'legacy-salary', type: 'receita', schemaVersion: 1, value_cents: undefined, value: 1000, date: '2026-11-05' });
+      const legacy = tx({ id: 'legacy-salary', type: 'receita', schemaVersion: 1, value: 1000, date: '2026-11-05' });
+      delete legacy.value_cents;
       render(simulator(kind, [legacy]));
       await waitFor(() => expect(workerPostMessage).toHaveBeenCalledTimes(1));
       expect(workerPostMessage.mock.calls[0]![0]).toMatchObject({ receitaMensalCents: 100_000 });
