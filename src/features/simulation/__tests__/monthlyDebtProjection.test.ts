@@ -16,7 +16,7 @@ beforeAll(async () => {
   }
 });
 
-beforeEach(() => postMessage.mockClear());
+beforeEach(() => { postMessage.mockClear(); });
 
 function simulate(overrides: Partial<MonteCarloRequest> = {}) {
   if (!workerScope.onmessage) throw new Error('Worker não inicializado');
