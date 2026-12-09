@@ -405,6 +405,9 @@ function SimulationCenterWithHistory({ transactions, startingBalanceCents: saldo
 
           <div className="bg-quantum-bg/90 backdrop-blur-2xl border border-white/8 rounded-2xl p-5 space-y-3">
             <h3 className="text-[11px] font-semibold text-quantum-fgMuted pb-2 border-b border-quantum-border">Base de Cálculo</h3>
+            <p className="text-[11px] text-quantum-fgMuted">
+              Histórico geral, incluindo o mês em curso quando há lançamentos.
+            </p>
             {([
               { label: 'Receita Mensal Média', value: stats.receitaMensalCents,  color: 'text-emerald-400' },
               { label: 'Despesa Fixa Mensal',  value: stats.despesaFixaCents,    color: 'text-red-400'     },
