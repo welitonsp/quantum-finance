@@ -490,6 +490,20 @@ O simulador existente renderizava DNA e Cone de Incerteza com uma amostra de lan
 
 **Histórico do Gêmeo e classificação (em homologação).** Transferências internas, pagamentos de fatura, aportes e resgates ficam fora da base histórica de receitas e despesas, conforme o classificador do orçamento, antes de agrupar por mês. Um mês só com esses movimentos não dilui as médias. Sem movimentos operacionais ou compromissos confirmados, a tela não simula; recorrências, dívidas, cartões, saldo de partida, janela e fórmula mantêm os contratos anteriores.
 
+**Publicação do #781.** [PR #781](https://github.com/welitonsp/quantum-finance/pull/781) mesclado em `32edfb333ee31bc34ec4ac8552abc28d4cc8bb55`. Vercel [READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/6cCKmUFJQvexoBHUp8fHU8YhtdDe), alias `quantum-finance-pi.vercel.app` associado ao SHA. [CI pré-merge](https://github.com/welitonsp/quantum-finance/actions/runs/48377875357) e Security passaram; [CI pós-merge](https://github.com/welitonsp/quantum-finance/actions/runs/48381482734) ainda em execução na consulta, não declarado aprovado.
+
+### Gêmeo e Centro · Convergência da base histórica (em revisão)
+
+Baseline `32edfb3`, branch isolada `fix/simulation-history-convergence`. A leitura de `SimulationCenter.tsx`, `GemeloFinanceiro.tsx`, `useGemeloData.ts` e `workers/monteCarloWorker.ts` confirmou que as telas compartilham o worker mensal e seus controles, mas não o modelo de entrada. Centro estima fixas/variáveis em 65/35 do histórico; Gêmeo prioriza receita recorrente e despesas recorrentes, pagamentos de dívidas e parcelas de cartões, com residual histórico. Não equiparar os resultados quando as premissas são diferentes.
+
+Reprodução sintética em 09/12/2026, com rotinas históricas extraídas do código e conversor substituído apenas para inteiros em reais: receita de R$ 1.000 em novembro e registro v2 de outubro sem `value_cents` (campo legado presente) produziam R$ 1.000 no Centro e R$ 500 no Gêmeo; receita válida de R$ 1.000 em documento legado produzia ausência de projeção no Centro e R$ 1.000 no Gêmeo. A divisão independente de uma despesa média de 10 centavos em 65/35 produzia 7 + 4 = 11 centavos.
+
+A função compartilhada `simulationHistory.ts` usa o classificador do orçamento, meses encerrados e `getTransactionCentavos`; registro operacional relevante sem valor válido pausa as duas telas com aviso, desmontando o simulador e o worker. Zero explícito continua válido; legado é lido pela conversão canônica, v2 inválido não usa o campo legado. Fora da base histórica, o recorte não muda. A divisão estima 65% e atribui o residual à parcela variável (7 + 3 = 10). Não altera saldo inicial, horizonte, execução do worker, fontes de compromissos nem contratos do banco.
+
+**Evidência:** oito ensaios lógicos sintéticos da função proposta passaram (v2 inválido, legado válido, canônico, zero explícito, mês aberto, transferência, centavos e vazio). Dez regressões React/Vitest adicionadas em `src/__tests__/emptyFinancialDataStates.test.tsx`, inclusive desmontagem/recuperação das duas telas e bloqueio do fallback de compromissos com histórico inválido. Suíte completa não executada localmente: ambiente sem checkout completo/dependências e sem acesso de rede ao GitHub; aguarda CI do PR. Não é homologação de interface nem publicação.
+
+**Próximos recortes:** testar receita recorrente parcial versus outras receitas históricas; conferir dupla contagem e duração de dívida/parcelas no horizonte; verificar se cortes e inflação sobre despesas contratuais representam corretamente os cenários. São hipóteses de auditoria, não falhas já corrigidas. Preservar a distinção entre histórico vazio e fonte indisponível, não impor igualdade de P50 sem premissas idênticas. Nenhuma migration, dado real ou contratação.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).
