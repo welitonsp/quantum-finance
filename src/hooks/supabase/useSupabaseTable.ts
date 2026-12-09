@@ -13,6 +13,7 @@ export interface SupabaseTableOptions<TRow, T> {
   ascending?: boolean;
   /** Teto de linhas (as mais recentes pela ordem); sem teto quando ausente. */
   limit?: number;
+  verifyFullCount?: boolean;
   map: (row: TRow) => T;
   loadOp: FirebaseErrorOperation;
 }
@@ -20,6 +21,7 @@ export interface SupabaseTableOptions<TRow, T> {
 export interface SupabaseTableState<T> {
   items: T[];
   loading: boolean;
+  readyForEstimates: boolean;
   /** Falha da última leitura (null quando a leitura funcionou). */
   error: Error | null;
   refresh: () => Promise<void>;
@@ -29,13 +31,14 @@ type Loaded<T> = { uid: string; items: T[] };
 
 export function useSupabaseTable<TRow, T>(
   uid: string,
-  { table, columns, orderBy, ascending = true, limit, map, loadOp }: SupabaseTableOptions<TRow, T>,
+  { table, columns, orderBy, ascending = true, limit, verifyFullCount = false, map, loadOp }: SupabaseTableOptions<TRow, T>,
 ): SupabaseTableState<T> {
   // Os itens guardam de qual usuário vieram: na troca de usuário, nada do
   // anterior é exposto, nem no primeiro render antes do efeito limpar.
   const [loaded, setLoaded]   = useState<Loaded<T>>({ uid: '', items: [] });
   const [loading, setLoading] = useState(true);
   const [error, setError]     = useState<Error | null>(null);
+  const [readyUid, setReadyUid] = useState<string | null>(null);
   const uidRef = useRef(uid);
   uidRef.current = uid;
 
@@ -45,12 +48,12 @@ export function useSupabaseTable<TRow, T>(
   const refresh = useCallback(async (): Promise<void> => {
     const request = ++latestRequest.current;
     const requestUid = uidRef.current;
-    const key = [requestUid, table, columns, orderBy, ascending ? 'asc' : 'desc', limit ?? ''].join('|');
-    const { data, error } = await sharedRead(key, () => {
-      const ordered = getSupabase()
-        .from(table)
-        .select(columns)
-        .order(orderBy, { ascending });
+    if (verifyFullCount) setReadyUid(null);
+    const key = [requestUid, table, columns, orderBy, ascending ? 'asc' : 'desc', limit ?? '', verifyFullCount].join('|');
+    const { data, error, count } = await sharedRead(key, () => {
+      const query = getSupabase().from(table);
+      const selected = verifyFullCount ? query.select(columns, { count: 'exact' }) : query.select(columns);
+      const ordered = selected.order(orderBy, { ascending });
       return limit === undefined ? ordered : ordered.limit(limit);
     });
     if (request !== latestRequest.current) return;
@@ -61,10 +64,16 @@ export function useSupabaseTable<TRow, T>(
     }
     setError(null);
     setLoaded({ uid: requestUid, items: ((data ?? []) as TRow[]).map(map) });
-  }, [table, columns, orderBy, ascending, limit, map, loadOp]);
+    if (verifyFullCount && requestUid && requestUid === uidRef.current && Array.isArray(data) && data.length === count) {
+      const ids = data.map(row => row?.id);
+      if (ids.every(id => typeof id === 'string' && id.length > 0) && new Set(ids).size === count) {
+        setReadyUid(requestUid);
+      }
+    }
+  }, [table, columns, orderBy, ascending, limit, verifyFullCount, map, loadOp]);
 
   useEffect(() => {
-    if (!uid) { latestRequest.current += 1; setLoaded({ uid: '', items: [] }); setError(null); setLoading(false); return; }
+    if (!uid) { latestRequest.current += 1; setReadyUid(null); setLoaded({ uid: '', items: [] }); setError(null); setLoading(false); return; }
     let active = true;
     setLoaded({ uid, items: [] });
     setError(null);
@@ -94,6 +103,7 @@ export function useSupabaseTable<TRow, T>(
     items: (current ? loaded.items : EMPTY) as T[],
     // troca de usuário ainda não processada pelo efeito conta como carregando
     loading: loading || (!!uid && !current),
+    readyForEstimates: !!uid && readyUid === uid,
     error,
     refresh,
   };
@@ -101,7 +111,7 @@ export function useSupabaseTable<TRow, T>(
 
 const EMPTY: never[] = [];
 
-interface ReadResult { data: unknown; error: unknown }
+interface ReadResult { data: unknown; error: unknown; count?: number | null }
 
 const pendingReads = new Map<string, Promise<ReadResult>>();
 
@@ -120,8 +130,8 @@ export function sharedRead(key: string, run: () => PromiseLike<ReadResult>): Pro
   if (pending) return pending;
   const release = () => { if (pendingReads.get(key) === promise) pendingReads.delete(key); };
   const promise: Promise<ReadResult> = (async () => {
-    const { data, error } = await run();
-    return { data, error };
+    const { data, error, count } = await run();
+    return count === undefined ? { data, error } : { data, error, count };
   })();
   pendingReads.set(key, promise);
   setTimeout(release, 0);

@@ -446,6 +446,10 @@ O simulador existente renderizava DNA e Cone de Incerteza com uma amostra de lan
 
 **Estado das fontes de compromissos (em homologação).** O Gêmeo não calcula se recorrências, dívidas ou cartões estiverem no carregamento inicial, se ocorrer falha conhecida na consulta de recorrências/dívidas ou se a lista de cartões não estiver confirmada. Listas vazias com sucesso são válidas. A perda de prontidão desmonta o simulador, termina o worker e limpa o resultado antes do recálculo. Este recorte não muda fórmulas, fontes de receita, a Central de Simulação ou o banco. O recorte não prova completude de listas de recorrências/dívidas sujeitas a limites da API, nem comprova saldo de fatura junto ao emissor.
 
+**Publicação do estado das fontes.** [PR #769](https://github.com/welitonsp/quantum-finance/pull/769), merge `44a719ccc9f324fc10834d564ca47c76f5630eaa`, Vercel `dpl_83hXgbCSc3iwUr7j2iSZTFfBQpUm`. [65 testes de navegador](https://github.com/welitonsp/quantum-finance/actions/runs/48294762099/job/148274483064) passaram sem repetição.
+
+**Cobertura das recorrências (em homologação).** No Supabase, compara a [contagem exata](https://supabase.com/docs/reference/javascript/select) no mesmo pedido com o total de linhas recebidas e os IDs únicos. Durante uma nova leitura ou sem prova de completude, o Gêmeo não calcula. Uma resposta vazia com contagem zero é válida. Outras telas continuam recebendo as recorrências do mesmo modo; o novo sinal só é consumido pelo Gêmeo. Dívidas e comprovação de faturas pelo emissor ficam fora deste recorte.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).

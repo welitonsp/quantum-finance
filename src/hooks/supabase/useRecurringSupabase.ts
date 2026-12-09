@@ -74,12 +74,13 @@ const RECURRING_OPTIONS = {
   table: 'recurring_tasks',
   columns: 'id, description, value_cents, category, type, frequency, due_day, due_month, active, last_executed_month, account_id, business_day_rule',
   orderBy: 'due_day',
+  verifyFullCount: true,
   map: mapRecurringRow,
   loadOp: 'recurring_load',
 } as const;
 
 export function useRecurringSupabase(uid: string): UseRecurringReturn {
-  const { items, loading, error: loadError, refresh } = useSupabaseTable<RecurringRow, RecurringTask>(uid, RECURRING_OPTIONS);
+  const { items, loading, error: loadError, readyForEstimates, refresh } = useSupabaseTable<RecurringRow, RecurringTask>(uid, RECURRING_OPTIONS);
 
   const addRecurring = useCallback(async (data: Omit<RecurringTask, 'id'>): Promise<string | undefined> => {
     if (!uid) return undefined;
@@ -118,5 +119,5 @@ export function useRecurringSupabase(uid: string): UseRecurringReturn {
     await refresh();
   }, [uid, refresh]);
 
-  return { recurringTasks: items, loading, error: loadError?.message ?? null, addRecurring, updateRecurring, removeRecurring };
+  return { recurringTasks: items, loading, error: loadError?.message ?? null, readyForEstimates, addRecurring, updateRecurring, removeRecurring };
 }

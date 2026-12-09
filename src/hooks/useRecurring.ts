@@ -14,6 +14,7 @@ export interface UseRecurringReturn {
   recurringTasks: RecurringTask[];
   loading: boolean;
   error: string | null;
+  readyForEstimates?: boolean;
   addRecurring: (data: Omit<RecurringTask, 'id'>) => Promise<string | undefined>;
   updateRecurring: (id: string, data: Partial<RecurringTask>) => Promise<void>;
   removeRecurring: (id: string) => Promise<void>;
