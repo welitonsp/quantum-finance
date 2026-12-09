@@ -10,11 +10,13 @@ import type { Debt } from '../../hooks/useDebts';
 import { calcMonthlyPaymentCents } from '../../hooks/useDebts';
 import { projectCardInvoices } from '../../lib/cardProjection';
 import { isIncome } from '../../utils/transactionUtils';
+import type { DebtPaymentTerm } from './workers/monteCarloWorker';
 
 export interface GemeloDNA {
   fixedIncomeCents: Centavos;
   fixedExpensesCents: Centavos;
   debtPaymentsCents: Centavos;
+  debtPaymentTerms: DebtPaymentTerm[];
   cardCommittedCents: Centavos;
   discretionaryCents: Centavos;
   netMonthlyCents: Centavos;
@@ -58,11 +60,14 @@ export function useGemeloData({
       .reduce((sum, t) => sum + (t.value_cents ?? toCentavos(t.value)), 0) as Centavos;
 
     const activeDebts = debts.filter(d => d.active);
-    const debtPaymentsCents = activeDebts.reduce((sum, d) => {
-      const remaining = Math.max(0, d.installments - d.paidInstallments);
-      if (remaining === 0) return sum;
-      return sum + calcMonthlyPaymentCents(d.remainingCents, d.interestRate, remaining);
-    }, 0) as Centavos;
+    const debtPaymentTerms: DebtPaymentTerm[] = [];
+    for (const d of activeDebts) {
+      const remainingMonths = Math.max(0, d.installments - d.paidInstallments);
+      if (remainingMonths === 0) continue;
+      const paymentCents = calcMonthlyPaymentCents(d.remainingCents, d.interestRate, remainingMonths);
+      if (paymentCents > 0) debtPaymentTerms.push({ paymentCents, remainingMonths });
+    }
+    const debtPaymentsCents = debtPaymentTerms.reduce((sum, term) => sum + term.paymentCents, 0) as Centavos;
 
     let cardCommittedCents = 0 as Centavos;
     for (const card of creditCards) {
@@ -94,6 +99,7 @@ export function useGemeloData({
       fixedIncomeCents,
       fixedExpensesCents,
       debtPaymentsCents,
+      debtPaymentTerms,
       cardCommittedCents,
       discretionaryCents,
       netMonthlyCents,
