@@ -735,3 +735,105 @@ describe('DashboardContent — conta sem dados', () => {
     expect(screen.getByTestId('score-hero-card')).toBeInTheDocument();
   });
 });
+
+
+describe('Convergência do histórico dos simuladores', () => {
+  function simulator(kind: 'Centro' | 'Gêmeo', transactions: Transaction[], recurringTasks: RecurringTask[] = []) {
+    if (kind === 'Centro') {
+      return <SimulationCenter historyCoverage="complete" transactions={transactions} startingBalanceCents={cents(0)} />;
+    }
+    return <GemeloFinanceiro uid="uid-test" historyCoverage="complete" commitmentCoverage="complete"
+      recurringTasks={recurringTasks} debts={[]} creditCards={[]} transactions={transactions} startingBalanceCents={cents(0)} />;
+  }
+
+  const salary = tx({ id: 'closed-salary', type: 'entrada', value_cents: cents(100_000), date: '2026-11-05' });
+  const invalid = tx({ id: 'invalid-v2', type: 'saida', schemaVersion: 2, value_cents: undefined, value: 999, date: '2026-10-05' });
+
+  it.each(['Centro', 'Gêmeo'] as const)('%s usa a conversão canônica de um lançamento legado válido', async kind => {
+    vi.setSystemTime(new Date(2026, 11, 9, 12));
+    try {
+      const legacy = tx({ id: 'legacy-salary', type: 'receita', schemaVersion: 1, value_cents: undefined, value: 1000, date: '2026-11-05' });
+      render(simulator(kind, [legacy]));
+      await waitFor(() => expect(workerPostMessage).toHaveBeenCalledTimes(1));
+      expect(workerPostMessage.mock.calls[0]![0]).toMatchObject({ receitaMensalCents: 100_000 });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each(['Centro', 'Gêmeo'] as const)('%s invalida o resultado e encerra o worker quando falta valor de mês encerrado', async kind => {
+    vi.setSystemTime(new Date(2026, 11, 9, 12));
+    try {
+      const view = render(simulator(kind, [salary]));
+      await screen.findByText(/R\$\s?22\.222/);
+      expect(workerPostMessage).toHaveBeenCalledTimes(1);
+      view.rerender(simulator(kind, [salary, invalid]));
+      expect(screen.getByRole('status')).toHaveTextContent('sem valor monetário válido');
+      expect(screen.queryByText('Cone de Incerteza')).not.toBeInTheDocument();
+      expect(screen.queryByText(/R\$\s?22\.222/)).not.toBeInTheDocument();
+      expect(workerTerminate).toHaveBeenCalledTimes(1);
+      await new Promise(resolve => setTimeout(resolve, 400));
+      expect(workerPostMessage).toHaveBeenCalledTimes(1);
+      view.rerender(simulator(kind, [salary]));
+      await screen.findByText(/R\$\s?22\.222/);
+      expect(workerPostMessage).toHaveBeenCalledTimes(2);
+      expect(workerPostMessage.mock.calls[1]![0]).toMatchObject({ receitaMensalCents: 100_000 });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each(['Centro', 'Gêmeo'] as const)('%s não bloqueia por valor ausente fora da base histórica', async kind => {
+    vi.setSystemTime(new Date(2026, 11, 9, 12));
+    try {
+      const current = { ...invalid, id: 'current', date: '2026-12-05' };
+      const transfer = { ...invalid, id: 'transfer', type: 'transferencia' as const };
+      render(simulator(kind, [salary, current, transfer]));
+      await waitFor(() => expect(workerPostMessage).toHaveBeenCalledTimes(1));
+      expect(workerPostMessage.mock.calls[0]![0]).toMatchObject({ receitaMensalCents: 100_000 });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each(['Centro', 'Gêmeo'] as const)('%s distingue zero explícito de valor ausente', async kind => {
+    vi.setSystemTime(new Date(2026, 11, 9, 12));
+    try {
+      render(simulator(kind, [salary, { ...invalid, value_cents: cents(0) }]));
+      await waitFor(() => expect(workerPostMessage).toHaveBeenCalledTimes(1));
+      expect(workerPostMessage.mock.calls[0]![0]).toMatchObject({ receitaMensalCents: 50_000 });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('não transforma histórico inválido em simulação apenas de compromissos no Gêmeo', async () => {
+    vi.setSystemTime(new Date(2026, 11, 9, 12));
+    try {
+      const recurring: RecurringTask = {
+        id: 'salary', description: 'Salário', value: 0, value_cents: cents(500_000),
+        category: 'Salário', dueDay: 5, active: true, type: 'entrada', frequency: 'mensal',
+      };
+      render(simulator('Gêmeo', [invalid], [recurring]));
+      expect(screen.getByRole('status')).toHaveTextContent('sem valor monetário válido');
+      expect(screen.queryByText('Cone de Incerteza')).not.toBeInTheDocument();
+      await new Promise(resolve => setTimeout(resolve, 400));
+      expect(workerPostMessage).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('conserva os centavos ao dividir a despesa estimada no Centro', async () => {
+    vi.setSystemTime(new Date(2026, 11, 9, 12));
+    try {
+      render(simulator('Centro', [tx({ id: 'small', value_cents: cents(10), date: '2026-11-05' })]));
+      await waitFor(() => expect(workerPostMessage).toHaveBeenCalledTimes(1));
+      expect(workerPostMessage.mock.calls[0]![0]).toMatchObject({
+        despesaFixaCents: 7, mediaVariavelCents: 3,
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
