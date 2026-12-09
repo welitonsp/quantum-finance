@@ -996,7 +996,7 @@ describe('Gêmeo — programação das faturas futuras', () => {
     vi.setSystemTime(new Date(2026, 11, 20, 12));
     try {
       render(<GemeloFinanceiro uid="uid-test" historyCoverage="complete" commitmentCoverage="complete"
-        recurringTasks={[]} debts={[]} creditCards={[{ ...card, dueDay }]}
+        recurringTasks={[]} debts={[]} creditCards={[{ ...card, dueDay }]} confirmedCashBasis
         transactions={futureCharges} startingBalanceCents={cents(0)} />);
       await waitFor(() => expect(workerPostMessage).toHaveBeenCalledTimes(1));
       expect(workerPostMessage.mock.calls[0]![0]).toMatchObject({
@@ -1006,7 +1006,7 @@ describe('Gêmeo — programação das faturas futuras', () => {
           { month: lastMonth, paymentCents: 200_002 },
         ],
       });
-      expect(screen.getByText(/Faturas atuais e fechadas não integram esta programação/i)).toBeInTheDocument();
+      expect(screen.getByText(/A projeção distribui os saldos líquidos futuros/i)).toBeInTheDocument();
     } finally {
       vi.useRealTimers();
     }
@@ -1016,7 +1016,7 @@ describe('Gêmeo — programação das faturas futuras', () => {
     vi.setSystemTime(new Date(2026, 11, 20, 12));
     try {
       render(<GemeloFinanceiro uid="uid-test" historyCoverage="complete" commitmentCoverage="complete"
-        recurringTasks={[]} debts={[]} creditCards={[card, { ...card, id: 'card-2' }]}
+        recurringTasks={[]} debts={[]} creditCards={[card, { ...card, id: 'card-2' }]} confirmedCashBasis
         transactions={[
           ...futureCharges,
           tx({ id: 'p1', cardId: card.id, date: '2026-12-20', value_cents: cents(30_000), paidInvoiceMonth: '2027-01' }),
@@ -1028,7 +1028,7 @@ describe('Gêmeo — programação das faturas futuras', () => {
       await waitFor(() => expect(workerPostMessage).toHaveBeenCalledTimes(1));
       expect(workerPostMessage.mock.calls[0]![0]).toMatchObject({
         despesaFixaCents: 0,
-        cardInvoicePayments: [{ month: 2, paymentCents: 90_003 }],
+        cardInvoicePayments: [{ month: 1, paymentCents: 40_000 }, { month: 2, paymentCents: 90_003 }],
       });
     } finally {
       vi.useRealTimers();
@@ -1074,7 +1074,7 @@ describe('Gêmeo — programação das faturas futuras', () => {
     }
   });
 
-  it('não acrescenta faturas atuais ou fechadas ao saldo legado', async () => {
+  it('pausa o motor quando parcelas futuras podem já estar descontadas do saldo legado', async () => {
     vi.setSystemTime(new Date(2026, 11, 12, 12));
     try {
       render(<GemeloFinanceiro uid="uid-test" historyCoverage="complete" commitmentCoverage="complete"
@@ -1084,13 +1084,10 @@ describe('Gêmeo — programação das faturas futuras', () => {
           tx({ id: 'current', cardId: card.id, date: '2026-12-10', value_cents: cents(200_000) }),
           ...futureCharges,
         ]} startingBalanceCents={cents(500_000)} />);
-      await waitFor(() => expect(workerPostMessage).toHaveBeenCalledTimes(1));
-      expect(workerPostMessage.mock.calls[0]![0]).toMatchObject({
-        saldoCents: 500_000, cardInvoicePayments: [
-          { month: 2, paymentCents: 100_001 }, { month: 4, paymentCents: 200_002 },
-        ],
-      });
-      expect(screen.getByText(/o saldo legado pode já descontar compras no cartão/i)).toBeInTheDocument();
+      expect(screen.getByRole('status')).toHaveTextContent(/saldo legado pode já descontar parcelas futuras/i);
+      await new Promise(resolve => setTimeout(resolve, 400));
+      expect(workerPostMessage).not.toHaveBeenCalled();
+      expect(screen.queryByTestId('projection-chart-months')).not.toBeInTheDocument();
     } finally {
       vi.useRealTimers();
     }
@@ -1124,6 +1121,50 @@ describe('Gêmeo — programação das faturas futuras', () => {
         transactions={[tx({ id: 'current', cardId: card.id, date: '2026-12-10', value_cents: cents(200_000) })]}
         startingBalanceCents={cents(500_000)} />);
       expect(screen.getByTestId('gemelo-near-term-card-invoices')).toHaveTextContent('•••••');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('desmonta a projeção anterior quando o caixa deixa de ser confirmado e retoma somente após confirmação', async () => {
+    vi.setSystemTime(new Date(2026, 11, 20, 12));
+    try {
+      const view = (confirmedCashBasis: boolean) => <GemeloFinanceiro uid="uid-test"
+        historyCoverage="complete" commitmentCoverage="complete"
+        recurringTasks={[]} debts={[]} creditCards={[card]} confirmedCashBasis={confirmedCashBasis}
+        transactions={futureCharges} startingBalanceCents={cents(500_000)} />;
+      const { rerender } = render(view(true));
+      await waitFor(() => expect(workerPostMessage).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(screen.getByTestId('projection-chart-months')).toBeInTheDocument());
+      rerender(view(false));
+      expect(workerTerminate).toHaveBeenCalled();
+      expect(screen.getByRole('status')).toHaveTextContent(/evitar dupla contagem/i);
+      expect(screen.queryByTestId('projection-chart-months')).not.toBeInTheDocument();
+      await new Promise(resolve => setTimeout(resolve, 400));
+      expect(workerPostMessage).toHaveBeenCalledTimes(1);
+      rerender(view(true));
+      await waitFor(() => expect(workerPostMessage).toHaveBeenCalledTimes(2));
+      expect(workerPostMessage.mock.calls[1]![0]).toMatchObject({
+        saldoCents: 500_000,
+        cardInvoicePayments: [{ month: 2, paymentCents: 100_001 }, { month: 4, paymentCents: 200_002 }],
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('não bloqueia saldo legado sem faturas futuras líquidas', async () => {
+    vi.setSystemTime(new Date(2026, 11, 20, 12));
+    try {
+      render(<GemeloFinanceiro uid="uid-test" historyCoverage="complete" commitmentCoverage="complete"
+        recurringTasks={[]} debts={[]} creditCards={[card]}
+        transactions={[
+          tx({ id: 'income', type: 'entrada', date: '2026-11-01', value_cents: cents(500_000) }),
+          tx({ id: 'current', cardId: card.id, date: '2026-12-12', value_cents: cents(50_000) }),
+        ]} startingBalanceCents={cents(450_000)} />);
+      await waitFor(() => expect(workerPostMessage).toHaveBeenCalledTimes(1));
+      expect(workerPostMessage.mock.calls[0]![0]).toMatchObject({ saldoCents: 450_000, cardInvoicePayments: [] });
+      expect(screen.getByText(/o saldo legado pode já descontar compras no cartão/i)).toBeInTheDocument();
     } finally {
       vi.useRealTimers();
     }
