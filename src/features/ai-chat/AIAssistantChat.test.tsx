@@ -194,6 +194,26 @@ describe('AIAssistantChat — respostas atrasadas', () => {
 });
 
 describe('AIAssistantChat — intent router wiring', () => {
+  it('consulta quanto recebi sem sugerir registro nem usar o classificador de ações', async () => {
+    vi.stubEnv('VITE_ENABLE_AGENT_ROUTER', 'true');
+    const { container } = renderChat();
+    sendMessage(container, 'Quanto recebi este mês?');
+    expect(await screen.findByText('resposta do chat')).toBeVisible();
+    expect(h.adviceMock).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('Quanto recebi'), expect.any(Object));
+    expect(h.classifyMock).not.toHaveBeenCalled();
+    expect(h.runActionMock).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog', { name: /Registrar receita/i })).not.toBeInTheDocument();
+  });
+
+  it('não consulta a renda quando o histórico está incompleto', () => {
+    vi.stubEnv('VITE_ENABLE_AGENT_ROUTER', 'true');
+    const { container } = renderChat('partial');
+    sendMessage(container, 'Quanto recebi este mês?');
+    expect(screen.getAllByText(/histórico financeiro está incompleto/)).toHaveLength(2);
+    expect(h.adviceMock).not.toHaveBeenCalled();
+    expect(h.classifyMock).not.toHaveBeenCalled();
+  });
+
   it('flag OFF: não classifica e segue no chat normal', async () => {
     vi.stubEnv('VITE_ENABLE_AGENT_ROUTER', 'false');
     const { container } = renderChat();

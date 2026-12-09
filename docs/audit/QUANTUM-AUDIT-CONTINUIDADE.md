@@ -52,6 +52,9 @@ O [PR #705](https://github.com/welitonsp/quantum-finance/pull/705) preserva a ch
 
 O CI ensaia a migration 37 partindo do esquema legado do Git, com contas abertas em datas distintas e transferências anteriores, intermediárias e futuras. A fixture e o ensaio de DDL são revertidos ao final. Em C07, o contrato para uma mesma chave com dados diferentes continua pendente. O código atual retorna o ID da transferência anterior e permite editar o lançamento, por isso comparar a repetição com os campos editáveis seria insuficiente.
 
+**Verificação de continuidade C07/C03.** O [CI do #759](https://github.com/welitonsp/quantum-finance/actions/runs/48229862797/job/148050675891) passou os 10 testes do formulário e os 17 do adaptador Supabase, incluindo repetição com a mesma chave depois de perder a confirmação e nova chave depois de concluir. O teste versionado `rls_saldo_por_conta.sql` também cobre repetição idêntica sem reativar uma transferência excluída e restauração explícita com os dois saldos reaplicados uma única vez; esta revisão leu esse SQL, sem reexecutá-lo no banco. Para dados divergentes, a migration 37 compara o tipo, mas não os parâmetros originais. A aceitação fica pendente de uma decisão de banco: guardar variante canônica imutável da solicitação, manter um único efeito para pedido idêntico, rejeitar alteração de origem/destino, valor em centavos, data ou descrição normalizada e manter edição/exclusão/restauração separadas. Ensaiar concorrência e saldo dos dois lados no ambiente isolado antes de implantar. Nenhuma migration foi preparada ou aplicada.
+
+
 #### Comparação com o Supabase hospedado
 
 Em 7 de dezembro de 2026, a comparação somente leitura usou o commit `1c694fb0499b6ab62b9a61e1818d69dd23779d67` (PR #701). A base legada foi reconstruída em PostgreSQL 17.12 com as 36 migrations anteriores a `transferencia_datada`. Os 94 itens dessa base coincidiram com o catálogo hospedado. A única diferença no recorte foi a função adicional `delete_my_transactions(date,date)`, cuja definição e permissões coincidiram com a migration 38 do Git, embora ela não conste por nome no histórico hospedado.
@@ -396,6 +399,12 @@ Com serviços simulados, quatro cenários falharam antes da correção: o chat c
 ### C10 · Chat no modo privacidade
 
 O teste do Copilot confirmou que o acesso ao chat permanecia à vista em modo privacidade. A condição do chat flutuante também não verificava o modo. Agora o modo privacidade remove o chat e seus dois acessos, transfere o foco para o controle de privacidade se o chat estava aberto e não reabre a conversa ao desativar. A desmontagem aciona a proteção de respostas atrasadas do #758. O teste de navegador usa resposta fixa e atraso controlado, confere o conteúdo anterior, a resposta atrasada, o foco e a retomada normal; não chama IA externa nem altera consentimento. A memória anterior da aba não é apagada só por ocultar a interface. O teste do Copilot falhou antes; 41 testes locais passaram após a correção. Próximo recorte executável: C07, repetição de transferências com dados sintéticos.
+
+**Registro de publicação.** [PR #759](https://github.com/welitonsp/quantum-finance/pull/759) integrado em `1f3ed47853786371fa78925b65b23b1341c699a6`, confirmado no domínio oficial (Vercel `dpl_28t4H2fr8o5J1pD1ngPgB2TeRpHj`). [65 testes de navegador](https://github.com/welitonsp/quantum-finance/actions/runs/48229862797/job/148054082512) passaram na primeira tentativa do SHA final.
+
+### C11 · Consulta de renda sem proposta de registro
+
+A homologação do chat mostrou que “Quanto recebi este mês?” era confundida com um lançamento pelo roteador opcional; “Quanto eu ganhei em novembro de 2026?” e “Quanto foi que recebi por transferência?” têm o mesmo tipo de intenção de leitura. Ao reconhecer a pergunta, o chat não pede um valor para registrar, não abre proposta e não chama o classificador de ações; usa a consulta normal somente com histórico completo. Comandos como “recebi 500 de pix” continuam propondo registro apenas com confirmação. O cenário de navegador de privacidade agora usa a consulta de renda ao reabrir e conserva a checagem de nenhuma gravação. Testes usam transporte simulado; nenhum provedor, banco hospedado ou dado real foi usado.
 
 ## Atualização após a primeira homologação
 

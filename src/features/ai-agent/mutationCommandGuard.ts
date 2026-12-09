@@ -28,6 +28,7 @@ export type MutationGuardResult =
       toAccountName: string;
     }
   | { type: 'needs_details'; message: string }
+  | { type: 'income_query' }
   | { type: 'not_mutation' };
 
 // Verbos imperativos de registro (NÃO inclui "comprar"/"posso comprar" — esses são
@@ -36,6 +37,7 @@ const REGISTER_VERB = /\b(registr\w*|lan[çc]\w*|adicion\w*|cadastr\w*|inclu[ai]
 // Verbos de recebimento que, por si só, já são um comando imperativo de receita
 // ("recebi 500 de pix", "ganhei 200 de bônus") — não exigem REGISTER_VERB.
 const INCOME_VERB   = /\b(recebi|ganhei)\b/i;
+const INCOME_QUERY  = /^\s*quanto\s+(?:foi\s+que\s+)?(?:eu\s+)?(?:recebi|ganhei)\b/i;
 // Verbo/substantivo de transferência ("transfere", "transferir", "transfira",
 // "transferência"). \w* não casa acentos (sem flag u), mas o stem já garante o match.
 const TRANSFER_VERB = /\btransfer\w*|\btransfir\w*/i;
@@ -131,6 +133,9 @@ export function interpretMutationCommand(
   accounts: AccountRef[] = [],
 ): MutationGuardResult {
   if (!text) return { type: 'not_mutation' };
+  // "Quanto recebi por transferência?" é consulta, não pedido para registrar
+  // receita ou transferir. Reconheça antes de procurar verbos isolados.
+  if (INCOME_QUERY.test(text)) return { type: 'income_query' };
 
   const isYesterday = /\bontem\b/i.test(text);
   const date = isYesterday
