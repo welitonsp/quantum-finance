@@ -462,6 +462,10 @@ O simulador existente renderizava DNA e Cone de Incerteza com uma amostra de lan
 
 **Saldo de partida do Centro (em homologação).** O Centro deixa de usar R$ 0 quando falta saldo. Centro e Gêmeo compartilham o mesmo critério de saldo geral de partida; no Supabase, exige confirmação em Geral. Cálculo pausa e o resultado anterior é retirado quando o saldo não está disponível; zero explícito e saldo negativo continuam válidos. Não altera a composição do saldo nem o período, o conjunto de lançamentos ou as fórmulas das simulações.
 
+**Publicação do saldo de partida no Centro.** [PR #773](https://github.com/welitonsp/quantum-finance/pull/773), merge `42d1d657f4dfbd072949131c4904ad5afd316052`, Vercel READY `dpl_9DBHNWSStFXTruXzxnR9x2LGki6N`. [65 testes de navegador](https://github.com/welitonsp/quantum-finance/actions/runs/48316473667/job/148353065279) passaram sem repetição.
+
+**Receitas e despesas do Centro (em homologação).** A média da simulação usa a classificação do orçamento: não contabiliza transferência, pagamento de fatura, aporte ou resgate como receita/despesa operacional. Mês com apenas esses movimentos não dilui a média. Um conjunto só com movimentos excluídos não gera projeção. Não altera saldo, modelo, período filtrado, identificação de rendimento nos classificadores compartilhados ou o Gêmeo; a convergência entre as duas telas continua em análise.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).

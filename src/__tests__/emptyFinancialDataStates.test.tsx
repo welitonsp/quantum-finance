@@ -442,6 +442,36 @@ describe('SimulationCenter — estado vazio', () => {
 });
 
 describe('SimulationCenter — buckets de mês', () => {
+  const movementsOutsideBudget: Transaction[] = [
+    tx({ id: 'transfer', type: 'transferencia', value_cents: cents(80_000), date: '2026-04-06' }),
+    tx({ id: 'invoice', type: 'saida', paidInvoiceMonth: '2026-05', value_cents: cents(30_000), date: '2026-05-08' }),
+    tx({ id: 'investment', type: 'saida', category: 'Investimento', value_cents: cents(15_000), date: '2026-05-09' }),
+    tx({ id: 'withdrawal', type: 'entrada', description: 'Resgate de investimento', value_cents: cents(25_000), date: '2026-05-09' }),
+  ];
+
+  it('não soma transferências, quitação de fatura, aportes ou resgates nas médias', async () => {
+    const operating: Transaction[] = [
+      tx({ id: 'salary', type: 'entrada', description: 'Salário', value_cents: cents(100_000), date: '2026-05-05' }),
+      tx({ id: 'expense', type: 'saida', description: 'Compra real', value_cents: cents(10_000), date: '2026-05-10' }),
+    ];
+    render(<SimulationCenter historyCoverage="complete" startingBalanceCents={cents(0)}
+      transactions={[...operating, ...movementsOutsideBudget]} />);
+
+    await waitFor(() => expect(workerPostMessage).toHaveBeenCalledTimes(1));
+    // Abril só contém transferência, então não dilui a média de maio.
+    expect(workerPostMessage.mock.calls[0]![0]).toMatchObject({
+      receitaMensalCents: 100_000, despesaFixaCents: 6_500, mediaVariavelCents: 3_500,
+    });
+  });
+
+  it('não projeta quando só existem movimentações fora do orçamento', async () => {
+    render(<SimulationCenter historyCoverage="complete" startingBalanceCents={cents(0)}
+      transactions={movementsOutsideBudget} />);
+    expect(screen.getByRole('status')).toHaveTextContent('Dados insuficientes para simular');
+    await new Promise(r => setTimeout(r, 400));
+    expect(workerPostMessage).not.toHaveBeenCalled();
+  });
+
   it('ignora datas inválidas e meses futuros nas médias', async () => {
     const noise: Transaction[] = [
       // Parcela/receita futura: antes inflava a média de receita.
