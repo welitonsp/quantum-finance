@@ -72,6 +72,7 @@ interface ChartDataPoint {
 interface Props {
   transactions: Transaction[];
   balances:     Partial<ModuleBalances> | null;
+  historyCoverage: 'loading' | 'partial' | 'filtered' | 'unavailable' | 'complete';
 }
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -161,7 +162,27 @@ function ChartTooltip({ active, payload, label, isPrivacyMode }: ChartTooltipPro
 }
 
 // ─── Componente Principal ─────────────────────────────────────────────────────
-export default function SimulationCenter({ transactions, balances }: Props) {
+const HISTORY_NOTICES = {
+  loading: 'Carregando histórico para simular…',
+  partial: 'Simulação pausada. Ainda faltam lançamentos no histórico.',
+  filtered: 'Simulação pausada. Remova os filtros em Movimentações.',
+  unavailable: 'Simulação indisponível. O histórico não pôde ser carregado.',
+} as const;
+
+export default function SimulationCenter({ historyCoverage, transactions, balances }: Props) {
+  if (historyCoverage === 'complete') {
+    return <SimulationCenterWithHistory transactions={transactions} balances={balances} />;
+  }
+
+  return (
+    <section className="max-w-[1800px] mx-auto px-4 md:px-6 py-8 space-y-4">
+      <h1 className="text-xl font-semibold text-quantum-fg">Centro de Simulação</h1>
+      <p role="status" className="text-sm text-quantum-fgMuted">{HISTORY_NOTICES[historyCoverage]}</p>
+    </section>
+  );
+}
+
+function SimulationCenterWithHistory({ transactions, balances }: Omit<Props, 'historyCoverage'>) {
   const { isPrivacyMode }             = usePrivacy();
   const { currentMonth, currentYear, setCurrentPage } = useNavigation();
 
@@ -225,7 +246,12 @@ export default function SimulationCenter({ transactions, balances }: Props) {
       logSanitizedFirebaseError('simulation_crash', e.message);
     };
     workerRef.current = worker;
-    return () => { worker.terminate(); workerRef.current = null; };
+    return () => {
+      if (debounceRef.current !== null) clearTimeout(debounceRef.current);
+      debounceRef.current = null;
+      worker.terminate();
+      workerRef.current = null;
+    };
   }, []);
 
   const runSimulation = useCallback(() => {

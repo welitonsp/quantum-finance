@@ -454,6 +454,10 @@ O simulador existente renderizava DNA e Cone de Incerteza com uma amostra de lan
 
 **Cobertura das dívidas (em homologação).** O Gêmeo no Supabase passa a exigir contagem das dívidas e linhas com IDs únicos da mesma consulta, como para recorrências. Vazio explícito é válido; falta de cobertura ou troca de conta não reaproveita a projeção anterior. A lista continua visível no módulo de dívidas. Não redefine a projeção, a confirmação de faturas nem os totais de outras telas.
 
+**Publicação da cobertura das dívidas.** [PR #771](https://github.com/welitonsp/quantum-finance/pull/771), merge `43ab27c04dc9a79e7b1702fd6e3f81ccf2215e8f`, Vercel READY `dpl_5Fa9fwfDNr1Vn9B7HifB1mVGCK32`. [65 testes de navegador](https://github.com/welitonsp/quantum-finance/actions/runs/48307985136/job/148321481814) passaram sem repetição.
+
+**Histórico no Centro de Simulação (em homologação).** O Centro recebia lançamentos e podia calcular com histórico parcial, filtrado no servidor, indisponível ou ainda carregando, ao contrário do Gêmeo. Agora espera confirmação do histórico antes de calcular e cancela a simulação pendente se perder cobertura. Recuperação recalcula em vez de reaproveitar a projeção anterior. Não altera o recorte de lançamentos exibidos, o saldo de partida, a classificação de movimentações ou a fórmula; essas premissas ainda requerem comparação.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).
