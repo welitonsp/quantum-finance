@@ -564,9 +564,9 @@ export const transactionGatewaySupabase: TransactionGateway = {
     const run = async (): Promise<void> => {
       const request = ++latest;
       const rows: TransactionRow[] = [];
-      const target = extent.rows;
       let exhausted = false;
-      for (let from = 0; from < target; from += PAGE_SIZE) {
+      // loadOlder pode ampliar a janela enquanto um bloco está em trânsito.
+      for (let from = 0; from < extent.rows; from += PAGE_SIZE) {
         const { data, error } = await windowQueryBuilder(q).range(from, from + PAGE_SIZE - 1);
         if (!active || request !== latest) return;
         if (error) { onError(error); return; }

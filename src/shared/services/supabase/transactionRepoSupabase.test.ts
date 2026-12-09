@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 type Result = { data: unknown; error: unknown };
 const calls: Array<{ op: string; args: unknown[] }> = [];
 /** Respostas consumidas em ordem, uma por consulta concluída. */
-let results: Result[] = [];
+let results: Array<Result | Promise<Result>> = [];
 const next = (): Promise<Result> => Promise.resolve(results.shift() ?? { data: [], error: null });
 
 function builder() {
@@ -399,6 +399,54 @@ describe('transactionGatewaySupabase', () => {
     expect(calls.filter(c => c.op === 'range').map(c => c.args)).toEqual([[0, 499], [500, 999]]);
     expect(pages[pages.length - 1]).toMatchObject({ rawCount: 503, coversLoaded: true, exhausted: true });
     stop();
+  });
+
+  it('inclui a página antiga carregada enquanto a recarga já estava em andamento', async () => {
+    const firstPage = Array.from({ length: 500 }, (_, i) => ({ ...baseRow, id: `janela-${i}` }));
+    const olderPage = Array.from({ length: 500 }, (_, i) => ({ ...baseRow, id: `antiga-${i}` }));
+    results = [{ data: firstPage, error: null }];
+    const onNext = vi.fn();
+    const onError = vi.fn();
+    const stop = gateway.subscribeWindow('u1', {}, onNext, onError);
+    try {
+      await flush();
+      expect(onNext).toHaveBeenCalledTimes(1);
+      const cursor = onNext.mock.calls[0]?.[0].cursor;
+      const subCalls = channel.subscribe.mock.calls;
+      const onStatus = subCalls[subCalls.length - 1]?.[0] as (s: string) => void;
+      calls.length = 0;
+
+      let finishRefresh!: (result: Result) => void;
+      results = [
+        new Promise<Result>(resolve => { finishRefresh = resolve; }),
+        { data: olderPage, error: null },
+        { data: olderPage, error: null },
+      ];
+      onStatus('SUBSCRIBED');
+      await flush();
+      expect(onNext).toHaveBeenCalledTimes(1);
+      expect(calls.filter(c => c.op === 'range').map(c => c.args)).toEqual([[0, 499]]);
+
+      const loaded = await gateway.loadOlder('u1', cursor);
+      expect(loaded.rawCount).toBe(500);
+      finishRefresh({ data: firstPage, error: null });
+      await flush();
+
+      expect(onNext).toHaveBeenCalledTimes(2);
+      expect(onError).not.toHaveBeenCalled();
+      const refreshed = onNext.mock.calls[1]?.[0];
+      expect(refreshed).toMatchObject({
+        rawCount: 1000, coversLoaded: true, exhausted: false, cursor: { offset: 1000 },
+      });
+      expect(refreshed.docs.map((tx: { id: string }) => tx.id)).toEqual(
+        [...firstPage, ...olderPage].map(row => row.id),
+      );
+      expect(calls.filter(c => c.op === 'range').map(c => c.args)).toEqual(
+        [[0, 499], [500, 999], [500, 999]],
+      );
+    } finally {
+      stop();
+    }
   });
 
   it('rajada de eventos em tempo real (importação) vira UMA recarga só', async () => {
