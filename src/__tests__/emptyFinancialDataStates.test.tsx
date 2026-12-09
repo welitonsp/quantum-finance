@@ -340,6 +340,53 @@ describe('GemeloFinanceiro — estado vazio', () => {
     expect(mockSetCurrentPage).toHaveBeenCalledWith('history');
   });
 
+  it('ignora lançamentos do mês em curso na média histórica do Gêmeo', async () => {
+    vi.setSystemTime(new Date(2026, 11, 9, 12));
+    const transactions = [
+      tx({ id: 'closed', type: 'entrada', value_cents: cents(100_000), date: '2026-11-05' }),
+      tx({ id: 'current', type: 'entrada', value_cents: cents(10_000), date: '2026-12-05' }),
+      tx({ id: 'scheduled', type: 'entrada', value_cents: cents(20_000), date: '2026-12-28' }),
+    ];
+    try {
+      renderGemelo(transactions);
+      await waitFor(() => expect(workerPostMessage).toHaveBeenCalledTimes(1));
+      expect(workerPostMessage.mock.calls[0]![0]).toMatchObject({ receitaMensalCents: 100_000 });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('pausa o Gêmeo quando só há mês em curso e não há compromissos', async () => {
+    vi.setSystemTime(new Date(2026, 11, 9, 12));
+    try {
+      renderGemelo([tx({ type: 'entrada', value_cents: cents(10_000), date: '2026-12-05' })]);
+      expect(screen.getByRole('status')).toHaveTextContent(/mês encerrado/i);
+      expect(screen.queryByText('Cone de Incerteza')).not.toBeInTheDocument();
+      await new Promise(resolve => setTimeout(resolve, 400));
+      expect(workerPostMessage).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('usa o salário recorrente sem misturar gastos do mês em curso', async () => {
+    vi.setSystemTime(new Date(2026, 11, 9, 12));
+    const salary = {
+      id: 'confirmed-salary', description: 'Salário', value: 0, value_cents: cents(500_000),
+      category: 'Salário', dueDay: 5, active: true, type: 'entrada', frequency: 'mensal',
+    } as RecurringTask;
+    try {
+      renderGemelo([tx({ type: 'saida', value_cents: cents(20_000), date: '2026-12-05' })], [salary]);
+      await waitFor(() => expect(workerPostMessage).toHaveBeenCalledTimes(1));
+      expect(workerPostMessage.mock.calls[0]![0]).toMatchObject({
+        receitaMensalCents: 500_000, despesaFixaCents: 0, mediaVariavelCents: 0, desvioVariavelCents: 0,
+      });
+      expect(screen.getByText(/usa apenas os compromissos confirmados/i)).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('sem transações mas com salário recorrente simula a partir dos compromissos reais', async () => {
     const salario = {
       id: 'rec-salario',
