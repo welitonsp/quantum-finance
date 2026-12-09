@@ -19,7 +19,7 @@ import type {
   Transaction, RecurringTask, CreditCardWithMetrics,
 } from '../../shared/types/transaction';
 import type { Debt } from '../../hooks/useDebts';
-import { budgetFlowDirection, getTransactionAbsCentavos } from '../../utils/transactionUtils';
+import { buildSimulationHistory, INVALID_SIMULATION_HISTORY_NOTICE, localMonthKey, type SimulationHistoryStats } from './simulationHistory';
 import type { Centavos } from '../../shared/types/money';
 import { logSanitizedFirebaseError } from '../../shared/lib/firebaseErrorHandling';
 
@@ -34,30 +34,6 @@ interface RechartsTooltipProps {
   active?: boolean;
   label?: string | number;
   payload?: ReadonlyArray<RechartsTooltipPayloadEntry>;
-}
-
-interface SimStats {
-  receitaMensalCents:  number;
-  despesaFixaCents:    number;
-  mediaVariavelCents:  number;
-  desvioVariavelCents: number;
-  receitaTotalCents:   number;
-  despesaTotalCents:   number;
-}
-
-export function transactionMonthKey(tx: Transaction): string | null {
-  const rawDate = tx.date ?? (tx as Transaction & { createdAt?: string }).createdAt ?? '';
-  if (typeof rawDate === 'string') {
-    const match = rawDate.match(/^(\d{4})-(\d{2})/);
-    if (match) return `${match[1]}-${match[2]}`;
-  }
-  const date = new Date(rawDate);
-  if (Number.isNaN(date.getTime())) return null;
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
-}
-
-export function localMonthKey(date = new Date()): string {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
 }
 
 interface MonteCarloResult {
@@ -216,12 +192,19 @@ const HISTORY_NOTICES = {
 } as const;
 
 export default function GemeloFinanceiro(props: Props) {
-  const { historyCoverage, startingBalanceCents, commitmentCoverage } = props;
-  if (historyCoverage === 'complete' && startingBalanceCents !== null && commitmentCoverage === 'complete') {
-    return <GemeloFinanceiroComHistorico {...props} startingBalanceCents={startingBalanceCents} />;
+  const { historyCoverage, startingBalanceCents, commitmentCoverage, transactions } = props;
+  const ready = historyCoverage === 'complete' && startingBalanceCents !== null && commitmentCoverage === 'complete';
+  const currentMonthKey = localMonthKey();
+  const history = useMemo(
+    () => ready ? buildSimulationHistory(transactions, currentMonthKey) : null,
+    [ready, transactions, currentMonthKey],
+  );
+  if (history && history.status !== 'unavailable' && startingBalanceCents !== null) {
+    return <GemeloFinanceiroComHistorico {...props} startingBalanceCents={startingBalanceCents} histStats={history.stats} />;
   }
 
-  const notice = historyCoverage !== 'complete' ? HISTORY_NOTICES[historyCoverage]
+  const notice = history?.status === 'unavailable' ? INVALID_SIMULATION_HISTORY_NOTICE
+    : historyCoverage !== 'complete' ? HISTORY_NOTICES[historyCoverage]
     : startingBalanceCents === null ? 'Saldo de partida indisponível. A simulação volta quando o saldo atual for carregado.'
       : commitmentCoverage === 'loading' ? 'Carregando compromissos para simular…'
         : 'Simulação pausada. Não foi possível confirmar os compromissos (recorrências, dívidas e cartões).';
@@ -236,8 +219,8 @@ export default function GemeloFinanceiro(props: Props) {
 }
 
 function GemeloFinanceiroComHistorico({
-  recurringTasks, debts, creditCards, transactions, startingBalanceCents: saldoCents,
-}: Props & { startingBalanceCents: Centavos }) {
+  recurringTasks, debts, creditCards, transactions, startingBalanceCents: saldoCents, histStats,
+}: Props & { startingBalanceCents: Centavos; histStats: SimulationHistoryStats | null }) {
   const { isPrivacyMode }             = usePrivacy();
   const { setCurrentPage } = useNavigation();
 
@@ -252,42 +235,6 @@ function GemeloFinanceiroComHistorico({
   const workerRef   = useRef<Worker | null>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Use apenas meses encerrados no histórico. Os lançamentos do mês aberto
-  // seguem disponíveis para projetar compromissos de cartão no DNA.
-  const currentMonthKey = localMonthKey();
-  const histStats = useMemo<SimStats | null>(() => {
-    if (!transactions || transactions.length === 0) return null;
-
-    const byMonth: Record<string, { r: number; d: number }> = {};
-    transactions.forEach(tx => {
-      const key = transactionMonthKey(tx);
-      if (!key) return;
-      if (key >= currentMonthKey) return;
-      const direction = budgetFlowDirection(tx);
-      if (direction === null) return;
-      if (!byMonth[key]) byMonth[key] = { r: 0, d: 0 };
-      const valCents = getTransactionAbsCentavos(tx);
-      if (direction === 'income') byMonth[key]!.r += valCents;
-      else byMonth[key]!.d += valCents;
-    });
-
-    const months = Object.values(byMonth);
-    if (!months.some(m => m.r > 0 || m.d > 0)) return null;
-    const n = Math.max(months.length, 1);
-    const avgReceita = Math.round(months.reduce((s, m) => s + m.r, 0) / n);
-    const avgDespesa = Math.round(months.reduce((s, m) => s + m.d, 0) / n);
-    const variance   = months.reduce((s, m) => s + Math.pow(m.d - avgDespesa, 2), 0) / n;
-    const stddev     = Math.round(Math.sqrt(variance));
-
-    return {
-      receitaMensalCents:  avgReceita,
-      despesaFixaCents:    Math.round(avgDespesa * 0.65),
-      mediaVariavelCents:  Math.round(avgDespesa * 0.35),
-      desvioVariavelCents: Math.max(stddev, Math.round(avgDespesa * 0.08)),
-      receitaTotalCents:   avgReceita,
-      despesaTotalCents:   avgDespesa,
-    };
-  }, [transactions, currentMonthKey]);
 
   const dna = useGemeloData({
     recurringTasks,
