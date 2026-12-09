@@ -19,7 +19,7 @@ import type {
   Transaction, RecurringTask, CreditCardWithMetrics,
 } from '../../shared/types/transaction';
 import type { Debt } from '../../hooks/useDebts';
-import { getTransactionAbsCentavos, isConsumptionExpense, isIncome } from '../../utils/transactionUtils';
+import { budgetFlowDirection, getTransactionAbsCentavos } from '../../utils/transactionUtils';
 import type { Centavos } from '../../shared/types/money';
 import { logSanitizedFirebaseError } from '../../shared/lib/firebaseErrorHandling';
 
@@ -264,10 +264,12 @@ function GemeloFinanceiroComHistorico({
       const key = transactionMonthKey(tx);
       if (!key) return;
       if (key > currentMonthKey) return;
+      const direction = budgetFlowDirection(tx);
+      if (direction === null) return;
       if (!byMonth[key]) byMonth[key] = { r: 0, d: 0 };
       const valCents = getTransactionAbsCentavos(tx);
-      if (isIncome(tx.type)) byMonth[key]!.r += valCents;
-      else if (isConsumptionExpense(tx)) byMonth[key]!.d += valCents;
+      if (direction === 'income') byMonth[key]!.r += valCents;
+      else byMonth[key]!.d += valCents;
     });
 
     const months = Object.values(byMonth);
