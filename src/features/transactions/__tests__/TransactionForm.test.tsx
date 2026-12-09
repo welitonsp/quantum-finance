@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Centavos } from '../../../shared/types/money';
 import type { CreditCard, Transaction } from '../../../shared/types/transaction';
@@ -85,6 +85,40 @@ describe('TransactionForm', () => {
   beforeEach(() => {
     mockCreateInstallment.mockReset();
     mockCreateInstallment.mockResolvedValue('grp-1');
+  });
+
+  it('não retoma o foco nem fecha a edição enquanto a busca está por cima', () => {
+    vi.useFakeTimers();
+    try {
+      const onCancelEdit = vi.fn();
+      const onSave = vi.fn(() => Promise.resolve());
+      const editingTransaction: Transaction = {
+        id: 'ficticio', description: 'Despesa em edição', type: 'saida',
+        category: 'Mercado', date: '2026-07-01', value_cents: cents(2500),
+      };
+      const view = (keyboardSuspended: boolean) => <>
+        {keyboardSuspended && <input aria-label="Busca de comandos" />}
+        <TransactionForm uid="uid-test" onSave={onSave} onCancelEdit={onCancelEdit}
+          editingTransaction={editingTransaction} creditCards={[]} keyboardSuspended={keyboardSuspended} />
+      </>;
+      const { rerender } = render(view(false));
+      rerender(view(true));
+      const search = screen.getByRole('textbox', { name: 'Busca de comandos' });
+      search.focus();
+      act(() => vi.advanceTimersByTime(150));
+      expect(search).toHaveFocus();
+      fireEvent.keyDown(search, { key: 'Escape' });
+      expect(onCancelEdit).not.toHaveBeenCalled();
+
+      rerender(view(false));
+      act(() => vi.advanceTimersByTime(150));
+      const description = screen.getByPlaceholderText('Ex: Supermercado Extra');
+      expect(description).toHaveFocus();
+      expect(description).toHaveValue('Despesa em edição');
+      expect(onSave).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('exige descrição antes de salvar', async () => {
