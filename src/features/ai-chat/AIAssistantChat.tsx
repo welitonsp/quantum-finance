@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback } from 'react';
 import { X, Send, BrainCircuit, User, ChevronDown, AlertTriangle, Mic, MicOff } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Markdown, { type Components } from 'react-markdown';
@@ -308,6 +308,14 @@ export const AIAssistantChat = ({ uid = '', transactions, balances, historyCover
     useCallback((transcript: string) => setInputMessage(transcript), []),
   );
   const [isLoading,    setIsLoading]    = useState(false);
+  const requestScope = useRef(0);
+  // Limpa o estado antes de pintar o novo recorte, e invalida respostas em
+  // trânsito ao fechar/desmontar o chat, trocar de conta ou perder cobertura.
+  useLayoutEffect(() => {
+    setIsLoading(false);
+    return () => { requestScope.current++; };
+  }, [uid, period?.month, period?.year, historyCoverage, isOpen]);
+
   const [callCount,    setCallCount]    = useState(0);
 
   // ── Intent router → confirmação humana de ação (FASE H, atrás de flag) ─────────
@@ -458,7 +466,11 @@ export const AIAssistantChat = ({ uid = '', transactions, balances, historyCover
 
   const submitMessage = async (text: string) => {
     const userText = text.trim();
-    if (!userText || rateLimitReached) return;
+    if (!isOpen || !userText || isLoading || rateLimitReached) return;
+    const scopeVersion = requestScope.current;
+    const purgeVersion = ConversationMemory.purgeVersion;
+    const isCurrent = () => scopeVersion === requestScope.current
+      && purgeVersion === ConversationMemory.purgeVersion;
 
     setInputMessage('');
     const newMessages: Message[] = [...messages, { role: 'user', text: userText }];
@@ -557,7 +569,12 @@ export const AIAssistantChat = ({ uid = '', transactions, balances, historyCover
     // intenção desconhecida caem no chat normal abaixo.
     if (routerEnabled) {
       try {
-        const route = routeIntent(await geminiIntentClassifier({ message: userText }));
+        const classification = await geminiIntentClassifier({ message: userText });
+        if (!isCurrent()) {
+          if (scopeVersion === requestScope.current) setIsLoading(false);
+          return;
+        }
+        const route = routeIntent(classification);
 
         if (route.type === 'proposal') {
           setPendingAction({
@@ -586,6 +603,11 @@ export const AIAssistantChat = ({ uid = '', transactions, balances, historyCover
       } catch {
         // Falha de classificação degrada com segurança para o chat normal.
       }
+    }
+
+    if (!isCurrent()) {
+      if (scopeVersion === requestScope.current) setIsLoading(false);
+      return;
     }
 
     // Build history context string from memory
@@ -621,6 +643,8 @@ export const AIAssistantChat = ({ uid = '', transactions, balances, historyCover
         ...(period ? { currentMonth: period.month, currentYear: period.year } : {}),
       });
 
+      if (!isCurrent()) return;
+
       // Derive citations from the top transactions relevant to the query
       const citations = pickCitations(userText, contextTxs);
 
@@ -633,13 +657,14 @@ export const AIAssistantChat = ({ uid = '', transactions, balances, historyCover
       };
       setMessages(prev => [...prev, aiMessage]);
     } catch (error) {
+      if (!isCurrent()) return;
       logSanitizedFirebaseError('ai_chat_advice', error);
       setMessages(prev => [
         ...prev,
         { role: 'ai', text: '🚨 Não foi possível conectar ao assistente. Verifique as configurações da API e tente novamente.' },
       ]);
     } finally {
-      setIsLoading(false);
+      if (scopeVersion === requestScope.current) setIsLoading(false);
     }
   };
 

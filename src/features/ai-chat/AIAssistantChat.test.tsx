@@ -1,7 +1,7 @@
 import React from 'react';
 import type { Transaction } from '../../shared/types/transaction';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within, act } from '@testing-library/react';
 
 // ── Mocks ────────────────────────────────────────────────────────────────────────
 // framer-motion: passthrough (AnimatePresence não completa `exit` em jsdom).
@@ -53,6 +53,7 @@ vi.mock('../../hooks/useAgentAction', () => ({
 }));
 
 import { AIAssistantChat, preserveLineBreaks } from './AIAssistantChat';
+import { ConversationMemory } from './ConversationMemory';
 
 function renderChat(coverage: React.ComponentProps<typeof AIAssistantChat>['historyCoverage'] = 'complete') {
   return render(
@@ -71,6 +72,7 @@ beforeEach(() => {
   // jsdom não implementa scrollIntoView (usado no auto-scroll do chat).
   Element.prototype.scrollIntoView = vi.fn();
   localStorage.clear();
+  sessionStorage.clear();
   h.classifyMock.mockReset();
   h.adviceMock.mockReset().mockResolvedValue('resposta do chat');
   h.runActionMock.mockReset().mockResolvedValue({ id: 'tx1', decisionId: null });
@@ -135,6 +137,59 @@ describe('AIAssistantChat — cobertura de histórico', () => {
     expect(prompt).toContain('50 linhas são uma amostra de 51');
     expect(payload).toMatchObject({ currentMonth: 10, currentYear: 2026 });
     expect(payload.transactions).toHaveLength(50);
+  });
+});
+
+describe('AIAssistantChat — respostas atrasadas', () => {
+  const chat = (uid: string, month: number) => (
+    <AIAssistantChat uid={uid} transactions={[]} balances={null} historyCoverage="complete"
+      period={{ month, year: 2026 }} isOpen onClose={() => {}} />
+  );
+
+  it('trocar de mês libera nova pergunta e não exibe nem guarda a resposta anterior', async () => {
+    vi.stubEnv('VITE_ENABLE_AGENT_ROUTER', 'false');
+    let finish!: (answer: string) => void;
+    h.adviceMock.mockImplementationOnce(() => new Promise<string>(resolve => { finish = resolve; }));
+    const { container, rerender } = render(chat('conta-ficticia-a', 10));
+    sendMessage(container, 'Quanto gastei em outubro?');
+    expect(h.adviceMock).toHaveBeenCalledTimes(1);
+    rerender(chat('conta-ficticia-a', 11));
+    sendMessage(container, 'Quanto gastei em novembro?');
+    expect(await screen.findByText('resposta do chat')).toBeVisible();
+    expect(h.adviceMock.mock.calls[1]?.[1]).toMatchObject({ currentMonth: 11 });
+    await act(async () => finish('resposta antiga - outubro'));
+    expect(screen.queryByText('resposta antiga - outubro')).not.toBeInTheDocument();
+    expect(new ConversationMemory('conta-ficticia-a').getHistory().map(turn => turn.content))
+      .not.toContain('resposta antiga - outubro');
+  });
+
+  it.each([false, true])('não recria histórico após logout (desmontou: %s)', async unmountFirst => {
+    vi.stubEnv('VITE_ENABLE_AGENT_ROUTER', 'false');
+    let finish!: (answer: string) => void;
+    h.adviceMock.mockImplementationOnce(() => new Promise<string>(resolve => { finish = resolve; }));
+    const { container, unmount } = render(chat('conta-ficticia-a', 10));
+    sendMessage(container, 'Quanto gastei em outubro?');
+    ConversationMemory.purgeAll();
+    if (unmountFirst) {
+      unmount();
+      render(chat('conta-ficticia-b', 11));
+    }
+    await act(async () => finish('resposta de sessão encerrada'));
+    expect(screen.queryByText('resposta de sessão encerrada')).not.toBeInTheDocument();
+    expect(new ConversationMemory('conta-ficticia-a').getHistory()).toEqual([]);
+    expect(new ConversationMemory('conta-ficticia-b').getHistory()).toEqual([]);
+  });
+
+  it('não passa dados financeiros ao chat após o classificador de um recorte antigo', async () => {
+    vi.stubEnv('VITE_ENABLE_AGENT_ROUTER', 'true');
+    let classify!: (intent: unknown) => void;
+    h.classifyMock.mockImplementationOnce(() => new Promise(resolve => { classify = resolve; }));
+    const { container, rerender } = render(chat('conta-ficticia-a', 10));
+    sendMessage(container, 'Qual o meu saldo?');
+    expect(h.classifyMock).toHaveBeenCalledTimes(1);
+    rerender(chat('conta-ficticia-a', 11));
+    await act(async () => classify({ intent: 'unknown', confidence: 0 }));
+    expect(h.adviceMock).not.toHaveBeenCalled();
   });
 });
 

@@ -36,6 +36,12 @@ function isFresh(turn: ConversationTurn, now: number): boolean {
 
 export class ConversationMemory {
   private readonly storageKey: string;
+  private static purgeCounter = 0;
+
+  /** Permite descartar resultados que começaram antes da limpeza da sessão. */
+  static get purgeVersion(): number {
+    return ConversationMemory.purgeCounter;
+  }
 
   constructor(uid: string) {
     this.storageKey = `${KEY_PREFIX}${uid}`;
@@ -99,6 +105,7 @@ export class ConversationMemory {
    * Chamar no logout e na exclusão de conta (LGPD).
    */
   static purgeAll(): void {
+    ConversationMemory.purgeCounter++;
     for (const getStore of [() => sessionStore(), () => { try { return typeof localStorage !== 'undefined' ? localStorage : null; } catch { return null; } }]) {
       const store = getStore();
       if (!store) continue;
