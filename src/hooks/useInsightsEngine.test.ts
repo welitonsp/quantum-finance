@@ -1,4 +1,5 @@
-import { describe, it, expect } from 'vitest';
+import { renderHook } from '@testing-library/react';
+import { describe, it, expect, vi } from 'vitest';
 import {
   buildYearMonth,
   filterByMonth,
@@ -7,6 +8,7 @@ import {
   detectAnomalies,
   buildSuggestions,
   comparablePeriods,
+  useInsightsEngine,
 } from './useInsightsEngine';
 import type { Transaction } from '../shared/types/transaction';
 import type { Centavos } from '../shared/types/money';
@@ -184,5 +186,45 @@ describe('comparablePeriods', () => {
     const r = comparablePeriods(txs, 2026, 12, { y: 2026, m: 12, d: 2 });
     const trend = computeTrend(r.current, r.previous);
     expect(trend?.type).not.toBe('income_down');
+  });
+});
+
+describe('useInsightsEngine: janela dos alertas locais', () => {
+  const seen = ['01', '02', '03'].map(day =>
+    makeTx({ id: `compra-${day}`, date: `2026-12-${day}`, value_cents: 10101 as Centavos }));
+  const planned = makeTx({ id: 'agendado', date: '2026-12-20', value_cents: 990000 as Centavos });
+  const previous = ['01', '02', '03'].map(day =>
+    makeTx({ id: `anterior-${day}`, date: `2026-11-${day}`, value_cents: 10101 as Centavos }));
+  const txs = [...seen, planned, ...previous];
+
+  it('usa apenas lançamentos até hoje para tendência, categorias e avisos', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date(2026, 11, 3, 12));
+      const { result } = renderHook(() => useInsightsEngine(txs, 2026, 12));
+      expect(result.current).toMatchObject({
+        trend: null,
+        topExpenses: [{ category: 'alimentação', totalCents: 30303, count: 3 }],
+        anomalies: [],
+      });
+      expect(result.current.suggestions.map(s => s.id)).not.toContain('anomaly_agendado');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('preserva o mês selecionado inteiro quando ele já encerrou', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date(2027, 0, 3, 12));
+      const { result } = renderHook(() => useInsightsEngine(txs, 2026, 12));
+      expect(result.current).toMatchObject({
+        trend: { type: 'spending_up', currentCents: 1020303, previousCents: 30303 },
+        topExpenses: [{ category: 'alimentação', totalCents: 1020303, count: 4 }],
+        anomalies: [{ transactionId: 'agendado' }],
+      });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

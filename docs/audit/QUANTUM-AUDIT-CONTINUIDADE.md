@@ -349,6 +349,12 @@ Ao encerrar a leitura ou sair do componente, as solicitações pendentes são ca
 
 O teste `e2e/tests/04-import-pdf.spec.ts` usa o importador e o leitor PDF.js reais com uma fatura sintética de texto em duas colunas. A prévia deve mostrar compra de R$ 1.234,56 em dezembro e estorno de R$ 7,04 em janeiro, sem aceitar 31/02. A consulta ao emulador precisa responder com sucesso e não retornar lançamentos antes da confirmação final nem após fechar a prévia. O cenário não altera as regras monetárias nem comprova suporte a PDF escaneado, protegido ou de outro emissor.
 
+**Publicação da cobertura de PDF.** [PR #753](https://github.com/welitonsp/quantum-finance/pull/753) verificado no domínio oficial, SHA `9946d9b4e0aa6d3f44cc365908fe28ee46e5a404`. [64 testes de navegador passaram](https://github.com/welitonsp/quantum-finance/actions/runs/48208000163/job/147979801682) sem nova tentativa, incluindo a prévia de PDF e a confirmação de que fechar não grava.
+
+### M-01 · Período dos alertas locais do Copilot
+
+O [relatório V8](https://github.com/welitonsp/quantum-finance/actions/runs/48208000163/job/147976710176) do #753 mostrou 94,35% de ramos no motor puro `src/lib/insightsEngine.ts` e 70,83% no hook `src/hooks/useInsightsEngine.ts`. A leitura dos dois detectou um risco concreto no hook da tela Copilot: a tendência usava o mês até hoje, mas a despesa por categoria e as anomalias incluíam lançamentos futuros do mês inteiro. No teste de 3 de dezembro, um gasto fictício de R$ 9.900,00 agendado para dia 20 aparecia como anomalia e elevava R$ 303,03 para R$ 10.203,03, embora a tendência não o usasse. A correção reutiliza o mesmo recorte para todos os alertas; a consulta ao mês já encerrado continua completa. Não altera o motor puro, o Dashboard, o planejador nem o dado gravado. A distinção de consumo em relação a aportes e resgates nos alertas locais deve ser testada separadamente.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).
