@@ -51,6 +51,36 @@ const callAi: AiCall = DATA_BACKEND === 'supabase' ? callQuantumAiSupabase : cal
 
 export const FINANCIAL_CONTEXT_MAX_ROWS = 50;
 
+function buildFinancialPromptContext({
+  saldo = 0,
+  entradas = 0,
+  saidas = 0,
+  transactions = [],
+  recurringTasks = [],
+  currentMonth,
+  currentYear,
+}: FinancialContext) {
+  const now = new Date();
+  return {
+    saldo, entradas, saidas,
+    currentMonth: currentMonth ?? now.getMonth() + 1,
+    currentYear: currentYear ?? now.getFullYear(),
+    // Chat e auditoria não precisam dos IDs usados na categorização em lote.
+    transactions: buildSafePromptRows(transactions.slice(0, FINANCIAL_CONTEXT_MAX_ROWS))
+      .map(({ date, value_cents, type, category, description }) => ({
+        date, value_cents, type, category, description,
+      })),
+    recurringTasks: recurringTasks.slice(0, FINANCIAL_CONTEXT_MAX_ROWS).map(t => ({
+      description: maskPII(t.description ?? ''),
+      value_cents: t.value_cents ?? toCentavos(t.value ?? 0),
+      type: t.type ?? 'saida',
+      category: t.category ?? 'Outros',
+      dueDay: t.dueDay,
+      active: t.active,
+    })),
+  };
+}
+
 export class GeminiService {
 
   // ── MOTOR 1 — Categorização Automática em Batch ───────────────────────────
@@ -74,30 +104,7 @@ export class GeminiService {
     message:          string,
     financialContext: FinancialContext
   ): Promise<string> {
-    const {
-      saldo         = 0,
-      entradas      = 0,
-      saidas        = 0,
-      transactions  = [],
-      recurringTasks = [],
-      currentMonth,
-      currentYear,
-    } = financialContext;
-
-    const maskedContext = {
-      saldo, entradas, saidas,
-      currentMonth: currentMonth ?? new Date().getMonth() + 1,
-      currentYear:  currentYear  ?? new Date().getFullYear(),
-      transactions:   buildSafePromptRows(transactions.slice(0, FINANCIAL_CONTEXT_MAX_ROWS)),
-      recurringTasks: recurringTasks.map(t => ({
-        description: maskPII(t.description ?? ''),
-        value_cents: t.value_cents ?? toCentavos(t.value ?? 0),
-        type: t.type ?? 'saida',
-        category: t.category ?? 'Outros',
-        dueDay: t.dueDay,
-        active: t.active,
-      })),
-    };
+    const maskedContext = buildFinancialPromptContext(financialContext);
 
     try {
       const result = await callAi('chatWithQuantumAI', { prompt: message, financialContext: maskedContext }, 60);
@@ -111,28 +118,7 @@ export class GeminiService {
 
   // ── MOTOR 3 — Relatório de Auditoria Pró-Activa ────────────────────────────
   static async generateAuditReport(financialContext: FinancialContext): Promise<string> {
-    const {
-      transactions   = [],
-      recurringTasks = [],
-      saldo = 0, entradas = 0, saidas = 0,
-      currentMonth,
-      currentYear,
-    } = financialContext;
-
-    const maskedContext = {
-      saldo, entradas, saidas,
-      currentMonth: currentMonth ?? new Date().getMonth() + 1,
-      currentYear:  currentYear  ?? new Date().getFullYear(),
-      transactions:   buildSafePromptRows(transactions.slice(0, FINANCIAL_CONTEXT_MAX_ROWS)),
-      recurringTasks: recurringTasks.map(t => ({
-        description: maskPII(t.description ?? ''),
-        value_cents: t.value_cents ?? toCentavos(t.value ?? 0),
-        type: t.type ?? 'saida',
-        category: t.category ?? 'Outros',
-        dueDay: t.dueDay,
-        active: t.active,
-      })),
-    };
+    const maskedContext = buildFinancialPromptContext(financialContext);
 
     try {
       const result = await callAi('generateAuditReport', { financialContext: maskedContext }, 60);

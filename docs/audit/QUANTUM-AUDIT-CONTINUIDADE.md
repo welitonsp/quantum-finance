@@ -379,6 +379,12 @@ O ensaio prova a cascata estrutural, não a configuração do banco hospedado, a
 
 **Critérios para desbloquear.** Não teste com contas reais. Antes de alterar o banco, definir transição de titularidade e tratamento de vínculos financeiros com dados pessoais removidos, distinguindo sair do grupo de excluir a conta. A primeira proteção no servidor deve impedir perda de histórico quando não houver um caminho seguro; aviso de interface por si só não resolve. Homologar em ambiente descartável: duas identidades do grupo e uma externa, despesas e cotas pagas/abertas, preservação de totais e histórico após exclusão, leitura pelos membros restantes e nenhuma ampliação de acesso. Manter C08 bloqueado sem preparar/aplicar migration neste recorte. Em paralelo, seguir C11 para testar o escopo do contexto do Copilot e consentimento com dados sintéticos.
 
+**Registro no checklist oficial.** [PR #756](https://github.com/welitonsp/quantum-finance/pull/756) integrado no SHA `9ad95f310a49241a8224708affaa281c50da4154`, verificado no domínio oficial, com [64 testes de navegador](https://github.com/welitonsp/quantum-finance/actions/runs/48215271443/job/148003668906) aprovados. Somente documentação; C08 continua bloqueado.
+
+### C11 · Dados enviados no chat e na auditoria
+
+O teste com transporte substituído por um stub mostrou que o cliente enviava identificadores internos de lançamentos no chat e na auditoria, embora os dois servidores não precisem deles para montar esses relatórios. A lista de recorrências do cliente também podia exceder as 50 linhas que os servidores já aceitavam. Chat e auditoria agora compartilham uma projeção sem IDs de linhas, usuário ou conta; continuam enviando os valores em centavos, período e descrições mascaradas, e limitam lançamentos e recorrências a 50 antes do envio. Categorização em lote mantém o ID necessário para associar cada resposta à linha. Não houve envio de dados de teste a provedores, alteração de consentimento, cotas, banco ou Edge Function. A revisão confirmou a presença da barreira de consentimento/cota no código; esta prova não equivale a teste de autorização no ambiente hospedado. Próximo recorte: resposta atrasada após mudança de sessão ou contexto.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).

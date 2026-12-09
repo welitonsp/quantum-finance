@@ -41,7 +41,7 @@
 
 ## 2. Owner / infra (fora do alcance de CI)
 
-**C08 · Grupos: bloqueado para correção no banco.** O ensaio isolado reproduziu perda de histórico e cotas na exclusão da conta no esquema versionado. Não use uma conta real para reproduzir. A correção e a homologação do fluxo de preservação exigem mudança no banco e critérios de retenção; nenhuma migration foi preparada ou executada. [Evidência e critérios de saída](audit/QUANTUM-AUDIT-CONTINUIDADE.md#c08--obrigações-compartilhadas-na-exclusão-da-conta). Próximo recorte executável: C11, provar escopo e consentimento do contexto do Copilot com dados fictícios.
+**C08 · Grupos: bloqueado para correção no banco.** O ensaio isolado reproduziu perda de histórico e cotas na exclusão da conta no esquema versionado. Não use uma conta real para reproduzir. A correção e a homologação do fluxo de preservação exigem mudança no banco e critérios de retenção; nenhuma migration foi preparada ou executada. [Evidência e critérios de saída](audit/QUANTUM-AUDIT-CONTINUIDADE.md#c08--obrigações-compartilhadas-na-exclusão-da-conta). C11: o envio do chat e da auditoria do Copilot limita os dados na origem, sem IDs internos. Falta conferir o descarte de respostas antigas quando muda o contexto ou a sessão, sempre com dados fictícios e sem chamar IA externa.
 
 | # | Item | Origem | O que falta | Status |
 |---|------|--------|-------------|--------|
