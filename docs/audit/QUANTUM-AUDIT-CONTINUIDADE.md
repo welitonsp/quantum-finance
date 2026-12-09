@@ -391,6 +391,12 @@ O teste com transporte substituído por um stub mostrou que o cliente enviava id
 
 Com serviços simulados, quatro cenários falharam antes da correção: o chat continuava bloqueado ao trocar de mês; respostas após a purga voltavam a popular a conversa na aba (reproduzido com e sem desmontagem por troca de sessão); e um classificador atrasado disparava a consulta do recorte anterior. O chat agora invalida respostas pendentes ao mudar mês, conta, cobertura ou visibilidade e consulta a versão da purga para não restaurar a memória ou exibir a resposta de uma sessão encerrada. Uma nova pergunta no mês atual não espera a anterior. A auditoria já separava a montagem por mês; um teste de respostas fora de ordem confirmou que o relatório novo permanece. Foram 54 testes locais com dados fictícios e transporte simulado. Não significa cancelamento da requisição já enviada, prova de autorização no servidor ou validação de privacidade do chat flutuante, que é o próximo recorte.
 
+**Registro de publicação.** [PR #758](https://github.com/welitonsp/quantum-finance/pull/758) integrado em `dface07de9043d4c77a0c1acc2702c42fc27b956`, confirmado no domínio oficial (Vercel `dpl_8Q4maAgRfpTgeQrBvVjDyKZRPSmf`), com [64 testes de navegador](https://github.com/welitonsp/quantum-finance/actions/runs/48219862811/job/148020537196) aprovados na primeira tentativa.
+
+### C10 · Chat no modo privacidade
+
+O teste do Copilot confirmou que o acesso ao chat permanecia à vista em modo privacidade. A condição do chat flutuante também não verificava o modo. Agora o modo privacidade remove o chat e seus dois acessos, transfere o foco para o controle de privacidade se o chat estava aberto e não reabre a conversa ao desativar. A desmontagem aciona a proteção de respostas atrasadas do #758. O teste de navegador usa resposta fixa e atraso controlado, confere o conteúdo anterior, a resposta atrasada, o foco e a retomada normal; não chama IA externa nem altera consentimento. A memória anterior da aba não é apagada só por ocultar a interface. O teste do Copilot falhou antes; 41 testes locais passaram após a correção. Próximo recorte executável: C07, repetição de transferências com dados sintéticos.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).

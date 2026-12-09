@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, lazy, Suspense, useCallback, useMemo } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, lazy, Suspense, useCallback, useMemo } from 'react';
 import { auth } from './shared/api/firebase/index';
 import { onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signOut, signInAnonymously } from 'firebase/auth';
 import type { MultiFactorError, User } from 'firebase/auth';
@@ -262,10 +262,19 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
 
   const pageTabs = WORKSPACE_TABS.find(tabs => tabs.some(tab => tab.id === currentPage));
   const chatTriggerRef = useRef<HTMLButtonElement>(null);
+  const privacyToggleRef = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    if (!isPrivacyMode || !isAIChatOpen) return;
+    setIsAIChatOpen(false);
+    chatTriggerRef.current = null;
+    privacyToggleRef.current?.focus({ preventScroll: true });
+  }, [isPrivacyMode, isAIChatOpen, setIsAIChatOpen]);
+
   const openChat = useCallback((trigger: HTMLButtonElement) => {
+    if (isPrivacyMode) return;
     chatTriggerRef.current = trigger;
     setIsAIChatOpen(true);
-  }, [setIsAIChatOpen]);
+  }, [isPrivacyMode, setIsAIChatOpen]);
   const closeChat = useCallback(() => {
     setIsAIChatOpen(false);
     const trigger = chatTriggerRef.current;
@@ -374,6 +383,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
             allTransactions={allTransactions}
             saldoCents={moduleBalances?.geral ? toBalanceCents(moduleBalances.geral.saldo) : null}
             handleImport={handleImport}
+            privacyToggleRef={privacyToggleRef}
             userRules={userCategoryRules}
             onOpenCommandPalette={() => setIsCommandPaletteOpen(true)}
           />
@@ -592,7 +602,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
       </AppShell>
 
       {/* No celular o acesso fica dentro de IA, sem botão flutuando sobre ações. */}
-      {!isMobileMenuOpen && (
+      {!isPrivacyMode && !isMobileMenuOpen && (
         <button
           type="button"
           onClick={event => openChat(event.currentTarget)}
@@ -610,7 +620,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
           <CategorySettings uid={safeUID} onClose={() => setIsSettingsOpen(false)} />
         </ErrorBoundary>
       )}
-      {isAIChatOpen && !aiConsentLoading && !aiConsentGranted ? (
+      {!isPrivacyMode && (isAIChatOpen && !aiConsentLoading && !aiConsentGranted ? (
         <div
           className={`${CHAT_PANEL_POSITION} ${CHAT_NOTICE_HEIGHT} rounded-3xl bg-quantum-card shadow-2xl`}
           role="dialog"
@@ -660,7 +670,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
             />
           </Suspense>
         </ErrorBoundary>
-      )}
+      ))}
       <ErrorBoundary label="Busca ⌘K">
         <Suspense fallback={null}>
           <CommandPalette
