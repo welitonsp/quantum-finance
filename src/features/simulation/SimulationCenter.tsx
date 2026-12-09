@@ -17,7 +17,7 @@ import MonteCarloWorker from './workers/monteCarloWorker?worker';
 import { usePrivacy } from '../../contexts/PrivacyContext';
 import { useNavigation } from '../../contexts/NavigationContext';
 import type { Transaction } from '../../shared/types/transaction';
-import { getTransactionAbsCentavos, isIncome } from '../../utils/transactionUtils';
+import { budgetFlowDirection, getTransactionAbsCentavos } from '../../utils/transactionUtils';
 import type { Centavos } from '../../shared/types/money';
 import { logSanitizedFirebaseError } from '../../shared/lib/firebaseErrorHandling';
 import { localMonthKey, transactionMonthKey } from './GemeloFinanceiro';
@@ -213,9 +213,11 @@ function SimulationCenterWithHistory({ transactions, startingBalanceCents: saldo
       if (tx.value_cents === undefined) return;
       const key = transactionMonthKey(tx);
       if (!key || key > currentMonthKey) return;
+      const direction = budgetFlowDirection(tx);
+      if (direction === null) return;
       if (!byMonth[key]) byMonth[key] = { r: 0, d: 0 };
       const valCents = getTransactionAbsCentavos(tx);
-      if (isIncome(tx.type)) byMonth[key]!.r += valCents;
+      if (direction === 'income') byMonth[key]!.r += valCents;
       else byMonth[key]!.d += valCents;
     });
 
