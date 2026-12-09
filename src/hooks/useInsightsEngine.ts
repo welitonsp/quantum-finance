@@ -268,12 +268,12 @@ export function useInsightsEngine(
   month: number,
 ): InsightsResult {
   return useMemo(() => {
-    const current = filterByMonth(allTransactions, year, month);
+    // Use o mesmo recorte observado em todos os alertas do mês.
     const periods = comparablePeriods(allTransactions, year, month);
 
-    const topExpenses = computeTopExpenses(current);
+    const topExpenses = computeTopExpenses(periods.current);
     const trend       = computeTrend(periods.current, periods.previous);
-    const anomalies   = detectAnomalies(current);
+    const anomalies   = detectAnomalies(periods.current);
     const suggestions = buildSuggestions(topExpenses, trend, anomalies);
 
     return {
