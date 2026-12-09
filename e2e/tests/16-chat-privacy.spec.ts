@@ -75,11 +75,13 @@ test('modo privacidade desmonta o chat aberto e não deixa uma resposta atrasada
   await expect(fab).toBeVisible();
   await access.click();
   await expect(close).toBeFocused();
-  // Pergunta de leitura, sem os verbos que o guard local trata como registro.\n  await input.fill('Qual é o saldo atual?');
+  // Pergunta de leitura, sem os verbos que o guard local trata como registro.
+  await input.fill('Qual é o saldo atual?');
   await input.press('Enter');
   await expect(dialog.getByText(fresh)).toBeVisible();
   await expect(dialog.getByText(late)).toHaveCount(0);
-  expect(thirdPrompt).toContain('Qual é o saldo atual?');\n  expect(thirdPrompt).not.toContain(late);
+  expect(thirdPrompt).toContain('Qual é o saldo atual?');
+  expect(thirdPrompt).not.toContain(late);
   expect(await page.evaluate(text => Object.keys(sessionStorage).some(
     key => key.startsWith('qf_conversation_') && sessionStorage.getItem(key)?.includes(text),
   ), late)).toBe(false);
