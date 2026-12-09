@@ -85,6 +85,9 @@ const PRESETS = [
 const fmtBRL = (cents: number) =>
   (cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
 
+const fmtIncomeCents = (cents: number) =>
+  (cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+
 const fmtBRLShort = (val: number): string => {
   const abs = Math.abs(val);
   if (abs >= 1_000_000) return `${(val / 1_000_000).toFixed(1)}M`;
@@ -458,12 +461,41 @@ function GemeloFinanceiroComHistorico({
             </div>
           </div>
         </div>
-        <p className="text-[11px] text-quantum-fgMuted">
-          O resultado base vem dos compromissos confirmados.
-          {histStats
-            ? ' As médias usadas na projeção consideram apenas meses encerrados.'
-            : ' Sem lançamentos de meses encerrados, a projeção usa apenas os compromissos confirmados.'}
-        </p>
+        <div className="border-t border-quantum-border pt-3 space-y-2">
+          <h4 className="text-xs font-semibold text-quantum-fg">Base de receita da projeção</h4>
+          <dl className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+            <div>
+              <dt className="text-quantum-fgMuted">Receita mensal usada (antes dos ajustes)</dt>
+              <dd className="font-semibold text-quantum-fg" data-testid="gemelo-projected-income">
+                {isPrivacyMode ? '•••••' : fmtIncomeCents(workerInputs?.receitaMensalCents ?? 0)}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-quantum-fgMuted">Receita média de meses encerrados</dt>
+              <dd className="font-semibold text-quantum-fg" data-testid="gemelo-historical-income">
+                {histStats === null ? 'Sem histórico suficiente' : isPrivacyMode ? '•••••' : fmtIncomeCents(histStats.receitaMensalCents)}
+              </dd>
+            </div>
+          </dl>
+          <p className="text-[11px] text-quantum-fgMuted">
+            O resultado base vem dos compromissos confirmados.
+            {histStats
+              ? ' As médias usadas na projeção consideram apenas meses encerrados.'
+              : ' Sem lançamentos de meses encerrados, a projeção usa apenas os compromissos confirmados.'}
+          </p>
+          {dna.fixedIncomeCents > 0 && histStats !== null ? (
+            <p className="text-xs text-quantum-fgMuted">
+              A projeção usa somente a renda recorrente mensal cadastrada como receita.
+              A média histórica não é somada, pois pode conter os mesmos recebimentos.
+              Receitas complementares podem ficar de fora até ser possível distinguir as fontes.
+            </p>
+          ) : dna.fixedIncomeCents === 0 && histStats !== null ? (
+            <p className="text-xs text-quantum-fgMuted">
+              Sem renda recorrente mensal positiva cadastrada, a projeção usa a média histórica de receitas.
+              Essa média é uma estimativa, não uma confirmação de recebimentos futuros.
+            </p>
+          ) : null}
+        </div>
       </div>
 
       <div className="flex flex-col xl:flex-row gap-5">
