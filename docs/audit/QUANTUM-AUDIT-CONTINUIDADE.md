@@ -33,7 +33,7 @@ A [comparação de migrations](quantum-audit-migrations.csv) registra 31 corresp
 | C05 Faturas e pagamentos | P0 | Validar vencimento, atraso, pagamento e estorno. |
 | C07 Idempotência e atomicidade | P0 | Repetição e concorrência com efeito único. Rejeitar payload divergente. |
 | C04/C06 Conferência bancária, importação e conciliação | P0 | Cobertura explícita, origem e conta identificadas e totais conferidos. |
-| C08 Grupos | P0 | Preservar obrigações compartilhadas ao excluir um usuário. |
+| C08 Grupos | P0 · bloqueado para correção no banco | Cascata reproduzida em esquema isolado: preservar grupo, histórico e cotas antes de liberar a exclusão com vínculos. |
 | C09 CI e recuperação | P0 | Integração Supabase e restauração sintética demonstradas. |
 | C11 IA e cadeia de suprimentos | P1 | Validar contexto, limites, dependências e ausência de segredos no build. |
 | C10 Privacidade e sessões | P1 | Remover dados de sessão anterior no logout ou troca de conta. |
@@ -360,6 +360,24 @@ O [relatório V8](https://github.com/welitonsp/quantum-finance/actions/runs/4820
 ### M-01 · Classificação dos alertas locais do Copilot
 
 A tela Copilot usa a mesma classificação de orçamento dos alertas da Home: aportes, resgates, transferências e pagamento de fatura não alteram gastos, tendências ou anomalias. Salário e rendimentos reconhecidos seguem como receita. Uma compra fictícia de R$ 100,01 continua em R$ 100,01 na categoria mesmo com aporte de R$ 9.900,00; um rendimento de R$ 123,45 entra na comparação como receita. Os testes distinguem um aporte fora do padrão de uma compra fora do padrão. A mudança não altera saldos, lançamentos, conciliação, planejamento ou o motor puro. Este recorte encerra M-01 por risco, sem prometer cobertura de todos os formatos PDF ou ramos. Após a homologação, confira C08 (obrigações de grupos) antes de abrir mudança, sem acesso a dados reais ou aplicação de migrations.
+
+**Publicação da classificação local.** [PR #755](https://github.com/welitonsp/quantum-finance/pull/755) confirmado no domínio oficial no SHA `5b24a4cdd51e33fb5851089c65e10ef5c2a59ee9`. Os 23 testes do hook e [64 de navegador](https://github.com/welitonsp/quantum-finance/actions/runs/48213028793/job/147997581077) passaram. M-01 encerrado no recorte de risco testado.
+
+### C08 · Obrigações compartilhadas na exclusão da conta
+
+**Achado reproduzido com dados fictícios.** O serviço Supabase chama `delete_my_account`, e a função versionada apaga a linha de `auth.users`. As [tabelas de grupos](../../supabase/migrations/20261120000022_grupos.sql) vinculam titular, pagador e cota à conta com exclusão em cascata. O [teste de exclusão](../../supabase/tests/rls_excluir_conta.sql) cobre a conta pessoal; o [teste de grupos](../../supabase/tests/rls_grupos.sql) verifica acesso e operações do grupo, mas não cruza os dois fluxos.
+
+O ensaio em PostgreSQL em memória (PGlite 0.6.3) usou somente as definições versionadas das tabelas de grupos e uma tabela de identidades fictícia. Em três transações revertidas, o estado inicial era um grupo de duas pessoas e uma despesa de R$ 100,01 dividida em R$ 50,01 e R$ 50,00:
+
+| Conta removida | Resultado do esquema versionado |
+|---|---|
+| Titular, com a outra pessoa como pagadora | Grupo, despesa e duas cotas sumiram. |
+| Pagador que não é titular | Grupo permaneceu; despesa e duas cotas sumiram. |
+| Participante que não é titular nem pagador | Despesa de R$ 100,01 permaneceu, mas apenas R$ 50,01 em cotas. |
+
+O ensaio prova a cascata estrutural, não a configuração do banco hospedado, a RPC autenticada ou suas políticas. Nenhum dado real, serviço hospedado ou migration foi usado.
+
+**Critérios para desbloquear.** Não teste com contas reais. Antes de alterar o banco, definir transição de titularidade e tratamento de vínculos financeiros com dados pessoais removidos, distinguindo sair do grupo de excluir a conta. A primeira proteção no servidor deve impedir perda de histórico quando não houver um caminho seguro; aviso de interface por si só não resolve. Homologar em ambiente descartável: duas identidades do grupo e uma externa, despesas e cotas pagas/abertas, preservação de totais e histórico após exclusão, leitura pelos membros restantes e nenhuma ampliação de acesso. Manter C08 bloqueado sem preparar/aplicar migration neste recorte. Em paralelo, seguir C11 para testar o escopo do contexto do Copilot e consentimento com dados sintéticos.
 
 ## Atualização após a primeira homologação
 
