@@ -15,6 +15,8 @@ for (const { width, theme } of [{ width: 320, theme: 'dark' }, { width: 1440, th
     const headers = { Authorization: 'Bearer owner' };
     const now = new Date();
     const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
+    const closed = new Date(now.getFullYear(), now.getMonth() - 2, 1);
+    const closedDate = [closed.getFullYear(), String(closed.getMonth() + 1).padStart(2, '0'), '01'].join('-');
     for (const { project, uid } of users) {
       const root = `http://127.0.0.1:8080/v1/projects/${project}/databases/(default)/documents/users/${uid}`;
       const card = await request.patch(`${root}/creditCards/p7-card`, {
@@ -34,6 +36,15 @@ for (const { width, theme } of [{ width: 320, theme: 'dark' }, { width: 1440, th
         } },
       });
       expect(tx.ok()).toBeTruthy();
+      const oldCharge = await request.patch(`${root}/transactions/p7-closed-charge`, {
+        headers, data: { fields: {
+          title: { stringValue: 'Compra em fatura antiga P7' }, description: { stringValue: 'Compra em fatura antiga P7' },
+          cardId: { stringValue: 'p7-card' }, type: { stringValue: 'saida' }, category: { stringValue: 'Outros' },
+          value_cents: { integerValue: '20003' }, schemaVersion: { integerValue: '2' },
+          date: { stringValue: closedDate }, createdAt: { timestampValue: now.toISOString() },
+        } },
+      });
+      expect(oldCharge.ok()).toBeTruthy();
     }
     const before = await countAgentTransactions();
     expect(before).toBeGreaterThan(0);
@@ -86,6 +97,10 @@ for (const { width, theme } of [{ width: 320, theme: 'dark' }, { width: 1440, th
     await expect(main.getByText('Cartão fictício P7', { exact: true })).toBeVisible();
     await expect(main.getByText(/9\.876,54/).first()).toBeVisible();
     await expect(main.getByText('Fatura atual', { exact: true })).toBeVisible();
+    await expect(main.getByText('Saldo a conferir em faturas fechadas', { exact: true })).toBeVisible();
+    await expect(main.getByText(/200,03/)).toBeVisible();
+    await expect(main.getByText('Não confirmado', { exact: true })).toHaveCount(2);
+    await expect(main.getByText('Margem Segura', { exact: true })).toHaveCount(0);
     const newCard = main.getByRole('button', { name: 'Novo Cartão' });
     await checkTarget(newCard);
     await newCard.click();
