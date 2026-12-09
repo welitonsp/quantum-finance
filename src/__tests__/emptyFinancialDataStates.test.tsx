@@ -897,9 +897,19 @@ describe('Gêmeo — transparência das fontes de receita', () => {
   });
 
   it('distingue ausência de histórico de receita histórica zero', () => {
-    renderIncome([], [recurringSalary]);
-    expect(screen.getByTestId('gemelo-projected-income')).toHaveTextContent(/5\.000,00/);
-    expect(screen.getByTestId('gemelo-historical-income')).toHaveTextContent('Sem histórico suficiente');
+    vi.setSystemTime(new Date(2026, 11, 9, 12));
+    try {
+      const view = renderIncome([], [recurringSalary]);
+      expect(screen.getByTestId('gemelo-projected-income')).toHaveTextContent(/5\.000,00/);
+      expect(screen.getByTestId('gemelo-historical-income')).toHaveTextContent('Sem histórico suficiente');
+      view.rerender(<GemeloFinanceiro uid="uid-test" historyCoverage="complete" commitmentCoverage="complete"
+        recurringTasks={[recurringSalary]} debts={[]} creditCards={[]}
+        transactions={[tx({ id: 'expense', value_cents: cents(1000), date: '2026-11-10' })]}
+        startingBalanceCents={cents(0)} />);
+      expect(screen.getByTestId('gemelo-historical-income')).toHaveTextContent(/R\$\s?0,00/);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('preserva a máscara de privacidade nas duas fontes', () => {
