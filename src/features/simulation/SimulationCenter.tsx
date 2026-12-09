@@ -187,7 +187,7 @@ export default function SimulationCenter({ historyCoverage, transactions, starti
 
 function SimulationCenterWithHistory({ transactions, startingBalanceCents: saldoCents }: { transactions: Transaction[]; startingBalanceCents: Centavos }) {
   const { isPrivacyMode }             = usePrivacy();
-  const { currentMonth, currentYear, setCurrentPage } = useNavigation();
+  const { setCurrentPage } = useNavigation();
 
   const [inflacao,       setInflacao]       = useState(DEFAULTS.inflacao);
   const [corteDespesas,  setCorteDespesas]  = useState(DEFAULTS.corteDespesas);
@@ -291,12 +291,13 @@ function SimulationCenterWithHistory({ transactions, startingBalanceCents: saldo
 
   const chartData = useMemo<ChartDataPoint[]>(() => {
     if (!result?.chartData) return [];
+    // O saldo de partida é de hoje, não do mês selecionado no cabeçalho.
+    const today = new Date();
     return result.chartData.map(d => {
-      const offsetMonth = (currentMonth - 1 + d.month) % 12;
-      const extraYears  = Math.floor((currentMonth - 1 + d.month) / 12);
+      const month = new Date(today.getFullYear(), today.getMonth() + d.month, 1);
       const label = d.month === 0
         ? 'Hoje'
-        : `${MONTH_NAMES[offsetMonth]}/${String(currentYear + extraYears).slice(2)}`;
+        : `${MONTH_NAMES[month.getMonth()]}/${String(month.getFullYear()).slice(2)}`;
       return {
         label,
         p10:        Math.round(d.p10        / 100),
@@ -306,7 +307,7 @@ function SimulationCenterWithHistory({ transactions, startingBalanceCents: saldo
         coneHeight: Math.round(d.coneHeight / 100),
       };
     });
-  }, [result, currentMonth, currentYear]);
+  }, [result]);
 
   const prob = result?.probabilidadeSobrevivencia ?? null;
   const probColor = prob === null

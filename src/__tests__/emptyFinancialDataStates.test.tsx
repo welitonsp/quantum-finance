@@ -16,6 +16,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Account, ModuleBalances, RecurringTask, Transaction } from '../shared/types/transaction';
 import type { Centavos } from '../shared/types/money';
+import type { ReactNode } from 'react';
 
 // ─── Mocks comuns ─────────────────────────────────────────────────────────────
 
@@ -28,12 +29,21 @@ vi.mock('../shared/api/firebase', () => ({
 }));
 
 const mockSetCurrentPage = vi.fn();
+const navigationPeriod = { currentMonth: 5, currentYear: 2026 };
 vi.mock('../contexts/NavigationContext', () => ({
-  useNavigation: () => ({ currentMonth: 5, currentYear: 2026, setCurrentPage: mockSetCurrentPage }),
+  useNavigation: () => ({ ...navigationPeriod, setCurrentPage: mockSetCurrentPage }),
 }));
 
 vi.mock('../contexts/PrivacyContext', () => ({
   usePrivacy: () => ({ isPrivacyMode: false }),
+}));
+
+vi.mock('recharts', async importOriginal => ({
+  ...await importOriginal<typeof import('recharts')>(),
+  ResponsiveContainer: ({ children }: { children: ReactNode }) => <>{children}</>,
+  ComposedChart: ({ data }: { data: Array<{ label: string }> }) => (
+    <div data-testid="projection-chart-months">{data.map(point => point.label).join(' | ')}</div>
+  ),
 }));
 
 vi.mock('react-countup', () => ({
@@ -451,6 +461,25 @@ describe('SimulationCenter — estado vazio', () => {
 
     await new Promise(r => setTimeout(r, 450));
     expect(workerPostMessage).not.toHaveBeenCalled();
+  });
+
+  it('ancora o gráfico em hoje e não desloca os rótulos ao trocar o mês do cabeçalho', async () => {
+    vi.setSystemTime(new Date(2026, 11, 9, 12));
+    const props = { historyCoverage: 'complete' as const, transactions: historyTransactions, startingBalanceCents: cents(0) };
+
+    try {
+      const view = render(<SimulationCenter {...props} />);
+      const chart = await screen.findByTestId('projection-chart-months');
+      expect(chart).toHaveTextContent('Hoje | Jan/27');
+
+      navigationPeriod.currentMonth = 11;
+      view.rerender(<SimulationCenter {...props} />);
+      expect(chart).toHaveTextContent('Hoje | Jan/27');
+      expect(workerPostMessage).toHaveBeenCalledTimes(1);
+    } finally {
+      navigationPeriod.currentMonth = 5;
+      vi.useRealTimers();
+    }
   });
 
   it('com transações renderiza base de cálculo, KPIs e gráfico', async () => {
