@@ -1,17 +1,17 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import QuantumAIPage from '../QuantumAIPage';
 import { FINANCIAL_CONTEXT_MAX_ROWS, GeminiService } from '../../features/ai-chat/GeminiService';
 import type { Centavos } from '../../shared/types/money';
 import type { RecurringTask, Transaction } from '../../shared/types/transaction';
 
-vi.mock('../../features/ai-chat/GeminiService', async importOriginal => {
-  const original = await importOriginal<typeof import('../../features/ai-chat/GeminiService')>();
-  return {
-    ...original,
-    GeminiService: { generateAuditReport: vi.fn() },
-  };
-});
+vi.mock('firebase/functions', () => ({ httpsCallable: vi.fn() }));
+vi.mock('../../shared/api/firebase/index', () => ({ functions: undefined }));
+vi.mock('../../features/ai-chat/quantumAiSupabase', () => ({ callQuantumAiSupabase: vi.fn() }));
+vi.mock('../../features/ai-chat/GeminiService', async importOriginal => ({
+  ...await importOriginal<typeof import('../../features/ai-chat/GeminiService')>(),
+  GeminiService: { generateAuditReport: vi.fn() },
+}));
 
 const report = vi.mocked(GeminiService.generateAuditReport);
 const tx = (id: string, date = '2026-08-01', amount = 1000): Transaction => ({
@@ -55,6 +55,22 @@ describe('Central Quantum AI — cobertura da auditoria', () => {
     rerender(<QuantumAIPage coverage="partial" transactions={[active]} allTransactions={[active, old]}
       currentMonth={8} currentYear={2026} />);
     await waitFor(() => expect(screen.queryByText('Resultado sintético.')).not.toBeInTheDocument());
+  });
+
+  it('não mostra relatório de outro período quando a resposta chega por último', async () => {
+    let finish!: (answer: string) => void;
+    report.mockImplementationOnce(() => new Promise<string>(resolve => { finish = resolve; }));
+    const { rerender } = render(<QuantumAIPage coverage="complete" transactions={[active]}
+      allTransactions={[active, old]} currentMonth={8} currentYear={2026} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Gerar Auditoria' }));
+    expect(report).toHaveBeenCalledTimes(1);
+    rerender(<QuantumAIPage coverage="complete" transactions={[old]}
+      allTransactions={[active, old]} currentMonth={7} currentYear={2026} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Gerar Auditoria' }));
+    expect(await screen.findByText('Resultado sintético.')).toBeInTheDocument();
+    await act(async () => finish('Resultado antigo de agosto.'));
+    expect(screen.queryByText('Resultado antigo de agosto.')).not.toBeInTheDocument();
+    expect(screen.getByText('Resultado sintético.')).toBeInTheDocument();
   });
 
   it('não gera relatório vazio ou com lançamentos que excedem o limite do contexto', () => {
