@@ -282,6 +282,35 @@ describe('GemeloFinanceiro — estado vazio', () => {
     expect(workerPostMessage.mock.calls[1]![0]).toMatchObject({ saldoCents: 0 });
   });
 
+  it.each([
+    ['loading', 'Carregando histórico'],
+    ['partial', 'Ainda faltam lançamentos'],
+    ['filtered', 'Remova os filtros'],
+    ['unavailable', 'O histórico não pôde ser carregado'],
+  ] as const)('não calcula com cobertura %s mesmo quando já há lançamentos', async (historyCoverage, notice) => {
+    const props = { transactions: historyTransactions, balances: emptyBalances, historyCoverage };
+    render(<SimulationCenter {...props} />);
+    expect(screen.getByRole('status')).toHaveTextContent(notice);
+    expect(screen.queryByText('Cone de Incerteza')).not.toBeInTheDocument();
+    await new Promise(r => setTimeout(r, 400));
+    expect(workerPostMessage).not.toHaveBeenCalled();
+  });
+
+  it('descarta o resultado e o worker quando o histórico perde cobertura', async () => {
+    const props = { transactions: historyTransactions, balances: emptyBalances };
+    const view = render(<SimulationCenter {...props} historyCoverage="complete" />);
+    await screen.findByText(/R\$\s?22\.222/);
+    view.rerender(<SimulationCenter {...props} historyCoverage="partial" />);
+    expect(screen.getByRole('status')).toHaveTextContent('Ainda faltam lançamentos');
+    expect(screen.queryByText(/R\$\s?22\.222/)).not.toBeInTheDocument();
+    expect(workerTerminate).toHaveBeenCalledTimes(1);
+
+    view.rerender(<SimulationCenter {...props} historyCoverage="complete" />);
+    expect(screen.queryByText(/R\$\s?22\.222/)).not.toBeInTheDocument();
+    await screen.findByText(/R\$\s?22\.222/);
+    expect(workerPostMessage).toHaveBeenCalledTimes(2);
+  });
+
   it('sem transações mostra estado vazio, sem valores de exemplo nem simulação', async () => {
     renderGemelo([]);
 
@@ -360,7 +389,7 @@ describe('GemeloFinanceiro — estado vazio', () => {
 
 describe('SimulationCenter — estado vazio', () => {
   it('sem transações mostra estado vazio, sem valores de exemplo nem P50', async () => {
-    render(<SimulationCenter transactions={[]} balances={emptyBalances} />);
+    render(<SimulationCenter historyCoverage="complete" transactions={[]} balances={emptyBalances} />);
 
     expect(screen.getByText('Dados insuficientes para simular')).toBeInTheDocument();
     expect(screen.queryByText('Base de Cálculo')).not.toBeInTheDocument();
@@ -373,7 +402,7 @@ describe('SimulationCenter — estado vazio', () => {
   });
 
   it('com transações renderiza base de cálculo, KPIs e gráfico', async () => {
-    render(<SimulationCenter transactions={historyTransactions} balances={emptyBalances} />);
+    render(<SimulationCenter historyCoverage="complete" transactions={historyTransactions} balances={emptyBalances} />);
 
     expect(screen.queryByText('Dados insuficientes para simular')).not.toBeInTheDocument();
     expect(screen.getByText('Base de Cálculo')).toBeInTheDocument();
@@ -396,7 +425,7 @@ describe('SimulationCenter — buckets de mês', () => {
       tx({ id: 'invalid', type: 'saida', value_cents: cents(70000), date: 'not-a-date' }),
     ];
 
-    render(<SimulationCenter transactions={[...historyTransactions, ...noise]} balances={emptyBalances} />);
+    render(<SimulationCenter historyCoverage="complete" transactions={[...historyTransactions, ...noise]} balances={emptyBalances} />);
 
     await waitFor(() => expect(workerPostMessage).toHaveBeenCalledTimes(1));
     // Só abril e maio contam: receita média = (4.000 + 4.000) / 2 = R$ 4.000.
@@ -410,7 +439,7 @@ describe('SimulationCenter — buckets de mês', () => {
       tx({ id: 's-out', type: 'saida', value_cents: cents(5000), date: '2026-05-10' }),
     ];
 
-    render(<SimulationCenter transactions={small} balances={emptyBalances} />);
+    render(<SimulationCenter historyCoverage="complete" transactions={small} balances={emptyBalances} />);
 
     await waitFor(() => expect(workerPostMessage).toHaveBeenCalledTimes(1));
     // Antes: receita forçada a R$ 1.000 e despesa a R$ 500.
