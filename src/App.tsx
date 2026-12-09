@@ -676,6 +676,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
           uid={safeUID}
           onSave={handleSaveTransaction}
           editingTransaction={transactionToEdit}
+          keyboardSuspended={isCommandPaletteOpen}
           onCancelEdit={handleCloseForm}
           creditCards={creditCards}
         />

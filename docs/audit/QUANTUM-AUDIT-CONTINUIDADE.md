@@ -189,6 +189,10 @@ O campo de busca alimenta diretamente os filtros de descrição e categoria, inc
 
 **Publicação de Movimentações.** O [PR #726](https://github.com/welitonsp/quantum-finance/pull/726) está no domínio oficial, SHA `85b4126ad650eaa03862656db26df82fd903b7ef`. Os [61 testes de navegador](https://github.com/welitonsp/quantum-finance/actions/runs/48086536986/job/147553157877) passaram, inclusive busca DEMAE em Tudo e seleção sem incluir lançamentos ocultos.
 
+### Movimentações · Foco da busca global durante edição
+
+O formulário de movimentações suspende o foco e o Escape enquanto a busca global está por cima; não descarta nem salva uma edição ao fechar a busca. Enter em “Nova Transação” abre outro formulário limpo. O teste com temporizador reproduziu o foco roubado antes da correção; o teste de navegador mantém as verificações de foco e campos vazios, além de cobrir a volta à edição por Escape. O PR #749 não foi mesclado após duas execuções em que esse cenário só passou na repetição, embora seus unitários tenham passado.
+
 ### C11 · Projeções e auditoria na Central Quantum AI
 
 A Central não renderiza indicadores, anomalias ou relatório enquanto o histórico estiver carregando, indisponível, filtrado ou paginado. O estado parcial permite carregar mais sem sair da Central. A auditoria recebe só as movimentações do recorte apresentado, não é gerada com recorte vazio ou superior ao limite de 50 linhas do contexto e não reaproveita relatório anterior após perder cobertura ou trocar o mês. A comparação de anomalias não afirma estabilidade sem despesas no mês selecionado e nos três meses anteriores. O recorte não revisa a fórmula de despesas fixas, não muda o motor de projeções, a Home, o provedor nem o banco.

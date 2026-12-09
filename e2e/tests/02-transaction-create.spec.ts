@@ -155,6 +155,11 @@ test('nova transação pela busca não conserva valores de uma edição aberta',
   await page.keyboard.press('Control+k');
   const search = page.getByRole('searchbox', { name: 'Paleta de Comandos' });
   await expect(search).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(search).not.toBeVisible();
+  await expect(description).toHaveValue('Despesa a editar');
+  await page.keyboard.press('Control+k');
+  await expect(search).toBeFocused();
   await search.fill('Nova Transação');
   await page.keyboard.press('Enter');
   await expect(description).toBeFocused();

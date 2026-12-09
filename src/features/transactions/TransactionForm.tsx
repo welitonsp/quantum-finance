@@ -139,11 +139,12 @@ interface Props {
   uid: string;
   onSave: (tx: Partial<Transaction>) => Promise<void>;
   editingTransaction: Transaction | null;
+  keyboardSuspended?: boolean;
   onCancelEdit: () => void;
   creditCards?: CreditCardType[];
 }
 
-export default function TransactionForm({ uid, onSave, editingTransaction, onCancelEdit, creditCards }: Props) {
+export default function TransactionForm({ uid, onSave, editingTransaction, onCancelEdit, creditCards, keyboardSuspended = false }: Props) {
   const isEditing = Boolean(editingTransaction);
   const fieldId = useId();
   const {
@@ -221,22 +222,24 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
 
   // Focus the new-category input whenever the inline form opens
   useEffect(() => {
-    if (newCatMode) {
+    if (newCatMode && !keyboardSuspended) {
       const t = setTimeout(() => newCatRef.current?.focus(), 60);
       return () => clearTimeout(t);
     }
-  }, [newCatMode]);
+  }, [newCatMode, keyboardSuspended]);
 
   useEffect(() => {
+    if (keyboardSuspended || newCatMode) return;
     const t = setTimeout(() => descRef.current?.focus(), 120);
     return () => clearTimeout(t);
-  }, []);
+  }, [keyboardSuspended, newCatMode]);
 
   useEffect(() => {
+    if (keyboardSuspended) return;
     const handler = (e: KeyboardEvent) => { if (e.key === 'Escape') onCancelEdit(); };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [onCancelEdit]);
+  }, [keyboardSuspended, onCancelEdit]);
 
   const setField = useCallback(<K extends keyof FormData>(name: K, val: FormData[K]) => {
     setFormData(prev => ({ ...prev, [name]: val }));
@@ -329,6 +332,7 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
 
   return (
     <motion.div
+      inert={keyboardSuspended}
       variants={backdropVariants} initial="hidden" animate="visible" exit="hidden"
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4"
       style={{ background: 'rgba(2,6,23,0.82)', backdropFilter: 'blur(6px)' }}
