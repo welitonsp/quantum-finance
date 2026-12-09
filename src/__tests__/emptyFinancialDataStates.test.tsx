@@ -34,8 +34,9 @@ vi.mock('../contexts/NavigationContext', () => ({
   useNavigation: () => ({ ...navigationPeriod, setCurrentPage: mockSetCurrentPage }),
 }));
 
+let mockPrivacyMode = false;
 vi.mock('../contexts/PrivacyContext', () => ({
-  usePrivacy: () => ({ isPrivacyMode: false }),
+  usePrivacy: () => ({ isPrivacyMode: mockPrivacyMode }),
 }));
 
 vi.mock('recharts', async importOriginal => ({
@@ -176,6 +177,7 @@ const emptyBalances = { geral: { saldo: 0, receitas: 0, despesas: 0, patrimonio:
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mockPrivacyMode = false;
 });
 
 // ─── Gêmeo Financeiro ────────────────────────────────────────────────────────
@@ -834,6 +836,91 @@ describe('Convergência do histórico dos simuladores', () => {
       expect(workerPostMessage.mock.calls[0]![0]).toMatchObject({
         despesaFixaCents: 7, mediaVariavelCents: 3,
       });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+
+describe('Gêmeo — transparência das fontes de receita', () => {
+  const recurringSalary: RecurringTask = {
+    id: 'salary', description: 'Salário', value: 5000, value_cents: cents(500_000),
+    category: 'Salário', dueDay: 5, active: true, type: 'entrada', frequency: 'mensal',
+  };
+  const salary = tx({
+    id: 'historical-salary', description: 'Salário', category: 'Salário',
+    type: 'entrada', isRecurring: true, value_cents: cents(500_000), date: '2026-11-05',
+  });
+  const extra = tx({
+    id: 'extra', description: 'Serviço avulso', category: 'Outros',
+    type: 'entrada', value_cents: cents(100_000), date: '2026-11-12',
+  });
+
+  function renderIncome(transactions: Transaction[], recurringTasks: RecurringTask[]) {
+    return render(<GemeloFinanceiro uid="uid-test" historyCoverage="complete" commitmentCoverage="complete"
+      recurringTasks={recurringTasks} debts={[]} creditCards={[]} transactions={transactions}
+      startingBalanceCents={cents(0)} />);
+  }
+
+  it.each([
+    ['receita complementar no histórico', [salary, extra], 600_000],
+    ['mesmo salário no histórico', [salary], 500_000],
+    ['salário antigo maior', [{ ...salary, value_cents: cents(600_000) }], 600_000],
+  ] as const)('expõe a política sem somar valores não vinculados: %s', async (_name, transactions, historical) => {
+    vi.setSystemTime(new Date(2026, 11, 9, 12));
+    try {
+      renderIncome([...transactions], [recurringSalary]);
+      const format = (value: number) => (value / 100)
+        .toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+        .replace(/\s+/g, ' ');
+      expect(screen.getByTestId('gemelo-projected-income')).toHaveTextContent(format(500_000));
+      expect(screen.getByTestId('gemelo-historical-income')).toHaveTextContent(format(historical));
+      expect(screen.getByText(/Receitas complementares podem ficar de fora/i)).toBeInTheDocument();
+      await waitFor(() => expect(workerPostMessage).toHaveBeenCalledTimes(1));
+      expect(workerPostMessage.mock.calls[0]![0]).toMatchObject({ receitaMensalCents: 500_000 });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('identifica a média histórica como estimativa quando não há renda recorrente', async () => {
+    vi.setSystemTime(new Date(2026, 11, 9, 12));
+    try {
+      renderIncome([salary, extra], []);
+      expect(screen.getByTestId('gemelo-projected-income')).toHaveTextContent(/6\.000,00/);
+      expect(screen.getByTestId('gemelo-historical-income')).toHaveTextContent(/6\.000,00/);
+      expect(screen.getByText(/Essa média é uma estimativa/i)).toBeInTheDocument();
+      await waitFor(() => expect(workerPostMessage).toHaveBeenCalledTimes(1));
+      expect(workerPostMessage.mock.calls[0]![0]).toMatchObject({ receitaMensalCents: 600_000 });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('distingue ausência de histórico de receita histórica zero', () => {
+    vi.setSystemTime(new Date(2026, 11, 9, 12));
+    try {
+      const view = renderIncome([], [recurringSalary]);
+      expect(screen.getByTestId('gemelo-projected-income')).toHaveTextContent(/5\.000,00/);
+      expect(screen.getByTestId('gemelo-historical-income')).toHaveTextContent('Sem histórico suficiente');
+      view.rerender(<GemeloFinanceiro uid="uid-test" historyCoverage="complete" commitmentCoverage="complete"
+        recurringTasks={[recurringSalary]} debts={[]} creditCards={[]}
+        transactions={[tx({ id: 'expense', value_cents: cents(1000), date: '2026-11-10' })]}
+        startingBalanceCents={cents(0)} />);
+      expect(screen.getByTestId('gemelo-historical-income')).toHaveTextContent(/R\$\s?0,00/);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('preserva a máscara de privacidade nas duas fontes', () => {
+    vi.setSystemTime(new Date(2026, 11, 9, 12));
+    try {
+      mockPrivacyMode = true;
+      renderIncome([salary, extra], [recurringSalary]);
+      expect(screen.getByTestId('gemelo-projected-income')).toHaveTextContent('•••••');
+      expect(screen.getByTestId('gemelo-historical-income')).toHaveTextContent('•••••');
     } finally {
       vi.useRealTimers();
     }
