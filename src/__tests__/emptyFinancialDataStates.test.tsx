@@ -175,6 +175,7 @@ describe('GemeloFinanceiro — estado vazio', () => {
     transactions: Transaction[],
     recurringTasks: RecurringTask[] = [],
     historyCoverage: 'loading' | 'partial' | 'filtered' | 'unavailable' | 'complete' = 'complete',
+    startingBalanceCents: Centavos | null = cents(0),
   ) {
     return render(
       <GemeloFinanceiro
@@ -184,7 +185,7 @@ describe('GemeloFinanceiro — estado vazio', () => {
         debts={[]}
         creditCards={[]}
         transactions={transactions}
-        balances={emptyBalances}
+        startingBalanceCents={startingBalanceCents}
       />,
     );
   }
@@ -210,7 +211,7 @@ describe('GemeloFinanceiro — estado vazio', () => {
 
     view.rerender(
       <GemeloFinanceiro uid="uid-test" historyCoverage="partial" recurringTasks={[]} debts={[]}
-        creditCards={[]} transactions={historyTransactions} balances={emptyBalances} />,
+        creditCards={[]} transactions={historyTransactions} startingBalanceCents={cents(0)} />,
     );
 
     expect(screen.getByRole('status')).toHaveTextContent('Ainda faltam lançamentos');
@@ -220,11 +221,36 @@ describe('GemeloFinanceiro — estado vazio', () => {
 
     view.rerender(
       <GemeloFinanceiro uid="uid-test" historyCoverage="complete" recurringTasks={[]} debts={[]}
-        creditCards={[]} transactions={historyTransactions} balances={emptyBalances} />,
+        creditCards={[]} transactions={historyTransactions} startingBalanceCents={cents(0)} />,
     );
     expect(screen.queryByText(/R\$\s?22\.222/)).not.toBeInTheDocument();
     await screen.findByText(/R\$\s?22\.222/);
     expect(workerPostMessage).toHaveBeenCalledTimes(2);
+  });
+
+  it('pausa sem saldo de partida e descarta o resultado anterior até receber saldo zero explícito', async () => {
+    const view = renderGemelo(historyTransactions, [], 'complete', cents(-1050));
+    await screen.findByText(/R\$\s?22\.222/);
+    expect(workerPostMessage.mock.calls[0]![0]).toMatchObject({ saldoCents: -1050 });
+
+    view.rerender(
+      <GemeloFinanceiro uid="uid-test" historyCoverage="complete" recurringTasks={[]} debts={[]}
+        creditCards={[]} transactions={historyTransactions} startingBalanceCents={null} />,
+    );
+
+    expect(screen.getByRole('status')).toHaveTextContent('Saldo de partida indisponível');
+    expect(screen.queryByText('DNA Financeiro')).not.toBeInTheDocument();
+    expect(screen.queryByText(/R\$\s?22\.222/)).not.toBeInTheDocument();
+    expect(workerTerminate).toHaveBeenCalledTimes(1);
+    expect(workerPostMessage).toHaveBeenCalledTimes(1);
+
+    view.rerender(
+      <GemeloFinanceiro uid="uid-test" historyCoverage="complete" recurringTasks={[]} debts={[]}
+        creditCards={[]} transactions={historyTransactions} startingBalanceCents={cents(0)} />,
+    );
+    await screen.findByText(/R\$\s?22\.222/);
+    expect(workerPostMessage).toHaveBeenCalledTimes(2);
+    expect(workerPostMessage.mock.calls[1]![0]).toMatchObject({ saldoCents: 0 });
   });
 
   it('sem transações mostra estado vazio, sem valores de exemplo nem simulação', async () => {
@@ -278,7 +304,7 @@ describe('GemeloFinanceiro — estado vazio', () => {
     await screen.findByText(/R\$\s?22\.222/);
 
     view.rerender(
-      <GemeloFinanceiro uid="uid-test" historyCoverage="complete" recurringTasks={[]} debts={[]} creditCards={[]} transactions={[]} balances={emptyBalances} />,
+      <GemeloFinanceiro uid="uid-test" historyCoverage="complete" recurringTasks={[]} debts={[]} creditCards={[]} transactions={[]} startingBalanceCents={cents(0)} />,
     );
 
     expect(screen.getByText('Dados insuficientes para simular')).toBeInTheDocument();

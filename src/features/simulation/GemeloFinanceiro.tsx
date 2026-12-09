@@ -16,11 +16,10 @@ import { useGemeloData } from './useGemeloData';
 import { usePrivacy } from '../../contexts/PrivacyContext';
 import { useNavigation } from '../../contexts/NavigationContext';
 import type {
-  Transaction, ModuleBalances, RecurringTask, CreditCardWithMetrics,
+  Transaction, RecurringTask, CreditCardWithMetrics,
 } from '../../shared/types/transaction';
 import type { Debt } from '../../hooks/useDebts';
 import { getTransactionAbsCentavos, isConsumptionExpense, isIncome } from '../../utils/transactionUtils';
-import { toCentavos } from '../../shared/types/money';
 import type { Centavos } from '../../shared/types/money';
 import { logSanitizedFirebaseError } from '../../shared/lib/firebaseErrorHandling';
 
@@ -93,7 +92,7 @@ interface Props {
   debts: Debt[];
   creditCards: CreditCardWithMetrics[];
   transactions: Transaction[];
-  balances: Partial<ModuleBalances> | null;
+  startingBalanceCents: Centavos | null;
   historyCoverage: 'loading' | 'partial' | 'filtered' | 'unavailable' | 'complete';
 }
 
@@ -216,20 +215,27 @@ const HISTORY_NOTICES = {
 } as const;
 
 export default function GemeloFinanceiro(props: Props) {
-  if (props.historyCoverage === 'complete') return <GemeloFinanceiroComHistorico {...props} />;
+  const { historyCoverage, startingBalanceCents } = props;
+  if (historyCoverage === 'complete' && startingBalanceCents !== null) {
+    return <GemeloFinanceiroComHistorico {...props} startingBalanceCents={startingBalanceCents} />;
+  }
+
+  const notice = historyCoverage === 'complete'
+    ? 'Saldo de partida indisponível. A simulação volta quando o saldo atual for carregado.'
+    : HISTORY_NOTICES[historyCoverage];
 
   // Desmontar o simulador invalida o worker e resultados do recorte anterior.
   return (
     <section className="max-w-[1800px] mx-auto px-4 md:px-6 py-8 space-y-4">
       <h1 className="text-xl font-semibold text-quantum-fg">Gêmeo Financeiro</h1>
-      <p role="status" className="text-sm text-quantum-fgMuted">{HISTORY_NOTICES[props.historyCoverage]}</p>
+      <p role="status" className="text-sm text-quantum-fgMuted">{notice}</p>
     </section>
   );
 }
 
 function GemeloFinanceiroComHistorico({
-  recurringTasks, debts, creditCards, transactions, balances,
-}: Props) {
+  recurringTasks, debts, creditCards, transactions, startingBalanceCents: saldoCents,
+}: Props & { startingBalanceCents: Centavos }) {
   const { isPrivacyMode }             = usePrivacy();
   const { currentMonth, currentYear, setCurrentPage } = useNavigation();
 
@@ -288,8 +294,6 @@ function GemeloFinanceiroComHistorico({
     historicalIncomeCents:  (histStats?.receitaTotalCents ?? 0) as Centavos,
     historicalExpenseCents: (histStats?.despesaTotalCents ?? 0) as Centavos,
   });
-
-  const saldoCents = toCentavos(balances?.geral?.saldo ?? 0);
 
   // Compromissos reais (recorrentes, dívidas, parcelas de cartão) bastam para
   // simular, mesmo sem transações; o histórico entra só como fallback.
