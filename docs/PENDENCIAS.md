@@ -26,6 +26,8 @@
 **Ambiente e limites.** O frontend publicado seleciona Supabase para login e dados. Os PRs [#669](https://github.com/welitonsp/quantum-finance/pull/669) e [#671](https://github.com/welitonsp/quantum-finance/pull/671) foram integrados. O estado das migrations hospedadas e a homologação pendente constam no [runbook de MFA](security/MFA_OBRIGATORIO_2026-12-07.md). Os testes usam dados fictícios.
 
 
+**Continuidade da auditoria:** as entregas por componente e as pendências de integridade estão no [registro de continuidade](audit/QUANTUM-AUDIT-CONTINUIDADE.md), com link de PR, testes e SHA do domínio. O [#749](https://github.com/welitonsp/quantum-finance/pull/749) já está publicado: o mês observado pelo Copilot não inclui datas futuras. O próximo recorte do Copilot separa consumo de aporte e resgate; os trabalhos de Home e banco hospedado continuam em trilhas separadas.
+
 ## 1. Executável por agente (código, ordem sugerida)
 
 | # | Item | Origem | Escopo | Status |

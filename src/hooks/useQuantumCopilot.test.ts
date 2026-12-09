@@ -143,7 +143,7 @@ describe('mês observado pelo Copilot', () => {
     expect(baseline).toEqual(expect.arrayContaining([
       expect.objectContaining({ id: 'burn-rate', metric: '20d restantes' }),
       expect.objectContaining({ id: 'spike-Outros', metric: '+520% vs média' }),
-      expect.objectContaining({ id: 'savings-rate', metric: '50% poupado' }),
+      expect.objectContaining({ id: 'savings-rate', metric: '50% de sobra' }),
     ]));
     expect(computeCopilotInsights([...used, ...upcoming], [], 2000)).toEqual(baseline);
   });
@@ -158,5 +158,50 @@ describe('mês observado pelo Copilot', () => {
     expect(result).toEqual([expect.objectContaining({
       id: 'burn-rate', metric: '20d restantes',
     })]);
+  });
+});
+
+describe('gastos e sobra do mês no Copilot', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('pagamento de fatura, transferência, aporte e resgate não mudam gastos ou sobra; rendimento conta', () => {
+    vi.setSystemTime(new Date(2026, 11, 21, 12));
+    const base: Transaction[] = [
+      ...['2026-09-10', '2026-09-11', '2026-10-12', '2026-10-13', '2026-11-14']
+        .map(date => gasto(date, 100)),
+      { ...gasto('2026-12-08', 200), cardId: 'cartao-ficticio' },
+      gasto('2026-12-15', 100),
+      { ...gasto('2026-12-01', 1200), type: 'entrada', description: 'Salário fictício' },
+      { ...gasto('2026-12-16', 100), type: 'receita', description: 'Rendimento de aplicação' },
+    ];
+    const movements: Transaction[] = [
+      { ...gasto('2026-12-14', 900), paidInvoiceMonth: '2026-12' },
+      { ...gasto('2026-12-17', 2000), type: 'transferencia' },
+      { ...gasto('2026-12-18', 3000), category: 'Investimento', description: 'Aporte fictício' },
+      { ...gasto('2026-12-19', 5000), type: 'entrada', description: 'Resgate de aplicação' },
+    ];
+    const budgetInsights = (transactions: Transaction[]) =>
+      computeCopilotInsights(transactions, [], 1000).filter(({ id }) =>
+        id === 'week-delta' || id === 'savings-rate' || id.startsWith('spike-'));
+    const baseline = budgetInsights(base);
+    expect(budgetInsights([...base, ...movements])).toEqual(baseline);
+    expect(baseline).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: 'week-delta', metric: '-50%' }),
+      expect.objectContaining({ id: 'spike-Outros' }),
+      expect.objectContaining({ id: 'savings-rate', title: 'Sobra do mês', metric: '77% de sobra' }),
+    ]));
+  });
+
+  it('não usa aportes ou receitas para completar a amostra mínima de gastos por categoria', () => {
+    vi.setSystemTime(new Date(2026, 11, 15, 12));
+    const insights = computeCopilotInsights([
+      gasto('2026-11-02', 100),
+      { ...gasto('2026-11-03', 2000), type: 'entrada', description: 'Salário fictício' },
+      { ...gasto('2026-11-04', 300), category: 'Investimento' },
+      { ...gasto('2026-11-05', 1000), paidInvoiceMonth: '2026-11' },
+      { ...gasto('2026-11-06', 1000), type: 'transferencia' },
+      gasto('2026-12-10', 300),
+    ], [], null);
+    expect(insights.some(({ id }) => id.startsWith('spike-'))).toBe(false);
   });
 });
