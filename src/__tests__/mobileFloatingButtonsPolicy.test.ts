@@ -53,9 +53,9 @@ describe('botões flutuantes no celular', () => {
     expect(offenders).toEqual([]);
   });
 
-  it('mantém o atalho flutuante de IA só no desktop e fora do menu lateral aberto', () => {
+  it('mantém o atalho flutuante de IA só no desktop, fora do menu aberto e sem o modo privacidade', () => {
     const app = readFileSync(resolve(SRC, 'App.tsx'), 'utf8');
-    const launcher = app.match(/\{!isMobileMenuOpen && \(\s*<button\s[\s\S]*?data-testid="ai-chat-fab"\s+className="([^"]+)"/);
+    const launcher = app.match(/\{!isPrivacyMode && !isMobileMenuOpen && \(\s*<button\s[\s\S]*?data-testid="ai-chat-fab"\s+className="([^"]+)"/);
     expect(launcher).not.toBeNull();
     const classes = launcher?.[1]?.split(/\s+/) ?? [];
     expect(classes).toEqual(expect.arrayContaining(['fixed', 'hidden', 'lg:flex']));

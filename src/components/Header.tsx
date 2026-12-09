@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, type Ref } from 'react';
 import {
   Menu, ChevronLeft, ChevronRight, Sun, Moon, Plus, Eye, EyeOff,
   Flame, CalendarClock, Wind, Command, ArrowRightLeft,
@@ -182,6 +182,7 @@ interface HeaderProps {
   handleImport: (txs: Partial<Transaction>[]) => Promise<ImportResult | undefined>;
   userRules?: import('../hooks/useCategoryRules').UserCategoryRule[];
   onOpenCommandPalette?: () => void;
+  privacyToggleRef?: Ref<HTMLButtonElement>;
 }
 
 export default function Header({
@@ -208,6 +209,7 @@ export default function Header({
   handleImport,
   userRules,
   onOpenCommandPalette,
+  privacyToggleRef,
 }: HeaderProps) {
   const { isPrivacyMode, togglePrivacy } = usePrivacy();
   const historyTx = allTransactions ?? transactions;
@@ -290,6 +292,7 @@ export default function Header({
         )}
 
         <button
+          ref={privacyToggleRef}
           onClick={togglePrivacy}
           className={`${iconControl} ${isPrivacyMode ? 'border-quantum-accent/40 bg-quantum-accent/10 text-quantum-fg' : neutralControl}`}
           title="Modo Privacidade (Alt + P)"
