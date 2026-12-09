@@ -565,7 +565,12 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                         creditCards={creditCards}
                         historyCoverage={historyCoverage}
                         transactions={allTransactions}
-                        balances={moduleBalances}
+                        startingBalanceCents={
+                          typeof moduleBalances?.geral?.saldo === 'number'
+                            && (DATA_BACKEND !== 'supabase' || (activeModule === 'geral' && cashPositionReady === true))
+                            ? toBalanceCents(moduleBalances.geral.saldo)
+                            : null
+                        }
                       />
                     )}
                     {currentPage === 'simulation'         && (

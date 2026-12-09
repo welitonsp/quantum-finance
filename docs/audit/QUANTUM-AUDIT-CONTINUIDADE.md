@@ -438,6 +438,10 @@ A revisão local verificou que o cartão de recorrências e a proposta de orçam
 
 O simulador existente renderizava DNA e Cone de Incerteza com uma amostra de lançamentos, mesmo quando o aplicativo ainda tinha páginas a carregar. O Gêmeo passa a receber o estado de cobertura do aplicativo e não inicia a simulação enquanto os dados estão parciais, filtrados, indisponíveis ou carregando. A perda de cobertura encerra o worker e retira o resultado; a recuperação calcula de novo. Histórico vazio confirmado mantém o fluxo de compromissos reais. Os testes usam transações e worker simulados. Não muda fórmulas nem a Central de Simulação; a confirmação do saldo de partida e dos compromissos não foi avaliada neste recorte.
 
+**Publicação da cobertura do histórico.** [PR #767](https://github.com/welitonsp/quantum-finance/pull/767), SHA `a08ae35240d5ff442b3a9d3f4b4a0b510b629139`, Vercel `dpl_7aWXqCgKtY9MHyGEbcFszKDSQL8w`. [65 testes de navegador](https://github.com/welitonsp/quantum-finance/actions/runs/48288333526/job/148253770942) passaram sem repetição; a suíte de estados vazios passou com 17 testes.
+
+**Saldo de partida.** No Supabase, o Gêmeo só inicia o cálculo a partir do saldo geral quando a leitura do dia cobre todas as contas e a parcela sem conta. Uma falha ou leitura parcial não vira R$ 0 nem usa o saldo de abertura. A simulação e o resultado anterior são retirados até o dado voltar. Saldo explícito zero ou negativo continua válido. O total geral mantém a composição atual de ativos e não é uma medida de dinheiro livre para gastar; reservas, liquidez e compromissos precisam de avaliação própria. Não altera o contrato do Firebase legado, a Central de Simulação ou o banco.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).

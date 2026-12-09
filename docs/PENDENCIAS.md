@@ -59,7 +59,7 @@ Fase 1 (Radar de Compras) entregue (#363). Restam, em ordem:
 | # | Fase | Ideia central | Status |
 |---|------|---------------|--------|
 | 11 | **Ação de 1 Toque** | Recorrências e sugestão de orçamento no Briefing já têm prévia e confirmação. Se o lançamento existe mas falta confirmar o vínculo, a tela avisa e não oferece registrar o mesmo mês de novo enquanto o cartão estiver montado. Com a prévia aberta, repetir a mesma confirmação em até 15 minutos usa a chave original. A recuperação após fechar a prévia, recarregar a página ou trocar de dispositivo continua pendente de conciliação no servidor. | 🔄 fluxo existente em homologação |
-| 12 | **Gêmeo Financeiro** | O simulador já existe. Com histórico parcial, filtrado, indisponível ou carregando, pausa o cálculo e não reaproveita a projeção anterior. Falta verificar separadamente o saldo de partida e a cobertura dos compromissos antes de homologar a unificação dos cenários. | 🔄 fontes em homologação |
+| 12 | **Gêmeo Financeiro** | O simulador já existe. O [#767 publicado](https://github.com/welitonsp/quantum-finance/pull/767) pausa o cálculo com histórico incompleto. No Supabase, a próxima proteção exige saldo atual com cobertura completa e distingue saldo indisponível de R$ 0. Ainda falta verificar a cobertura dos compromissos (recorrências, dívidas e cartões) antes de homologar a unificação dos cenários. | 🔄 fontes em homologação |
 | 13 | **Selo de Integridade** | Painel de verificabilidade para o usuário (rastreabilidade centavo a centavo, IA revalidada, LGPD hard-delete). | ⬜ |
 | 14 | **Copiloto que Cumpre** | Compromissos verificáveis auditados no Diário de Decisões (`/decisions`). | ⬜ |
 
