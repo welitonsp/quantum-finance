@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { clearEmulatorData, getAnonUsers } from '../helpers/emulator';
 import { dismissOnboardingIfPresent } from '../helpers/onboarding';
 
-test('Centro calcula a média com o histórico global, não só o mês visível', async ({ page, request }) => {
+test('Centro usa os meses encerrados do histórico geral, independentemente do mês visível', async ({ page, request }) => {
   await clearEmulatorData();
   await page.goto('/');
   await dismissOnboardingIfPresent(page);
@@ -15,8 +15,9 @@ test('Centro calcula a média com o histórico global, não só o mês visível'
   };
   for (const { project, uid } of users) {
     for (const row of [
-      { id: 'simulation-current', amount: '10000', date: month(0) },
+      { id: 'simulation-current', amount: '30000', date: month(0) },
       { id: 'simulation-previous', amount: '100000', date: month(-1) },
+      { id: 'simulation-older', amount: '10000', date: month(-2) },
     ]) {
       const url = `http://127.0.0.1:8080/v1/projects/${project}/databases/(default)/documents/users/${uid}/transactions/${row.id}`;
       const res = await request.patch(url, {

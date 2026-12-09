@@ -478,7 +478,11 @@ O simulador existente renderizava DNA e Cone de Incerteza com uma amostra de lan
 
 **Publicação das datas do Centro.** [PR #778](https://github.com/welitonsp/quantum-finance/pull/778), merge `10bd74f5ac74dbac4a0f18339db4665f6743b6bf`, Vercel READY `dpl_7X7qoBAMxbyG3dA1NHwePahyVmvT` no domínio oficial. [66 testes de navegador](https://github.com/welitonsp/quantum-finance/actions/runs/48354240054/job/148487458460) passaram sem repetição.
 
-**Datas do gráfico do Gêmeo (em homologação).** Reprodução independente: em dezembro/2026 com maio/2026 no cabeçalho, o gráfico mostrava Jun/26 como primeiro mês futuro. Com o eixo ancorado em hoje, mostra Jan/27 e preserva o rótulo ao navegar pelos meses. Compromissos, saldo, histórico e fórmulas inalterados. O próximo ensaio é comparar a influência do mês em curso na média sem tratar seus totais parciais como um mês encerrado.
+**Datas do gráfico do Gêmeo.** Reprodução independente: em dezembro/2026 com maio/2026 no cabeçalho, o gráfico mostrava Jun/26 como primeiro mês futuro. Com o eixo ancorado em hoje, mostra Jan/27 e preserva o rótulo ao navegar pelos meses. Compromissos, saldo, histórico e fórmulas inalterados.
+
+**Publicação das datas do Gêmeo.** [PR #779](https://github.com/welitonsp/quantum-finance/pull/779), merge `c789a2ace48d42a2de227d3ad6dd819a6c07ba31`, Vercel READY `dpl_29KUMn5iYfi4gRZC1zGggubGmGXz` no domínio oficial. [66 testes de navegador](https://github.com/welitonsp/quantum-finance/actions/runs/48360147029/job/148508334138) passaram sem repetição.
+
+**Mês em curso nas médias do Centro (em homologação).** Em 9/12/2026, R$ 1.000 em novembro, R$ 100 em 5/12 e R$ 200 em 28/12 viravam média de R$ 650. O Centro passa a usar apenas o histórico de meses encerrados (R$ 1.000 no ensaio), sem extrapolar o mês aberto ou somar os lançamentos futuros dele. Sem receitas/despesas de mês encerrado, explica por que não projeta. Não altera filtros do restante do app nem o cálculo do Gêmeo; o comportamento do Gêmeo com compromissos cadastrados exige ensaio separado.
 
 **Histórico do Gêmeo e classificação (em homologação).** Transferências internas, pagamentos de fatura, aportes e resgates ficam fora da base histórica de receitas e despesas, conforme o classificador do orçamento, antes de agrupar por mês. Um mês só com esses movimentos não dilui as médias. Sem movimentos operacionais ou compromissos confirmados, a tela não simula; recorrências, dívidas, cartões, saldo de partida, janela e fórmula mantêm os contratos anteriores.
 
