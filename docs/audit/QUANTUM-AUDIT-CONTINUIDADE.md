@@ -432,6 +432,12 @@ A revisão local verificou que o cartão de recorrências e a proposta de orçam
 
 **Repetição na mesma prévia.** Com transporte simulado, a primeira confirmação cria o lançamento mas não devolve resposta; antes, uma nova confirmação saía sem a chave da primeira e o simulador criava outro. A Ação de 1 Toque preserva em memória a chave UUID da operação, a proposta original e o usuário da confirmação. Só reenvia se o usuário confirmar novamente na mesma prévia em menos de 15 minutos; vencido o prazo, orienta conferir Movimentações e não envia outra chave. O vínculo então usa o ID devolvido pelo servidor. Comportamento dos demais consumidores não muda. Não há armazenamento local de valores ou chaves, nem teste ou mudança no banco hospedado. Fechar a prévia, abrir privacidade, recarregar ou trocar de dispositivo encerra esse mecanismo. A garantia entre sessões segue bloqueada até existir confirmação no servidor por recorrência e competência; não reconciliar lançamentos só por valor e data.
 
+**Publicação do reenvio na mesma prévia.** [PR #766](https://github.com/welitonsp/quantum-finance/pull/766) no domínio oficial, SHA `260e5c89aaaebf6f0a07171c912b1592f63aa9e6`, Vercel `dpl_FkYBYamfyXSKwsEpZkL97AVUhrxt`. [65 testes de navegador](https://github.com/welitonsp/quantum-finance/actions/runs/48285610465/job/148242877311) passaram na primeira tentativa, além de 62 testes focados. Não cobre recarregar a página.
+
+### Gêmeo Financeiro · Cobertura do histórico
+
+O simulador existente renderizava DNA e Cone de Incerteza com uma amostra de lançamentos, mesmo quando o aplicativo ainda tinha páginas a carregar. O Gêmeo passa a receber o estado de cobertura do aplicativo e não inicia a simulação enquanto os dados estão parciais, filtrados, indisponíveis ou carregando. A perda de cobertura encerra o worker e retira o resultado; a recuperação calcula de novo. Histórico vazio confirmado mantém o fluxo de compromissos reais. Os testes usam transações e worker simulados. Não muda fórmulas nem a Central de Simulação; a confirmação do saldo de partida e dos compromissos não foi avaliada neste recorte.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).

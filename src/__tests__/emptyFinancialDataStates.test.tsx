@@ -44,6 +44,7 @@ vi.mock('react-countup', () => ({
 
 // Worker Monte Carlo determinístico: responde a cada postMessage com um resultado fixo.
 const workerPostMessage = vi.fn();
+const workerTerminate = vi.fn();
 const FAKE_RESULT = {
   success: true,
   probabilidadeSobrevivencia: 87,
@@ -63,7 +64,7 @@ vi.mock('../features/simulation/workers/monteCarloWorker?worker', () => ({
       workerPostMessage(data);
       setTimeout(() => this.onmessage?.({ data: FAKE_RESULT } as MessageEvent), 0);
     }
-    terminate() { /* noop */ }
+    terminate() { workerTerminate(); }
   },
 }));
 
@@ -170,10 +171,15 @@ beforeEach(() => {
 // ─── Gêmeo Financeiro ────────────────────────────────────────────────────────
 
 describe('GemeloFinanceiro — estado vazio', () => {
-  function renderGemelo(transactions: Transaction[], recurringTasks: RecurringTask[] = []) {
+  function renderGemelo(
+    transactions: Transaction[],
+    recurringTasks: RecurringTask[] = [],
+    historyCoverage: 'loading' | 'partial' | 'filtered' | 'unavailable' | 'complete' = 'complete',
+  ) {
     return render(
       <GemeloFinanceiro
         uid="uid-test"
+        historyCoverage={historyCoverage}
         recurringTasks={recurringTasks}
         debts={[]}
         creditCards={[]}
@@ -182,6 +188,44 @@ describe('GemeloFinanceiro — estado vazio', () => {
       />,
     );
   }
+
+  it.each([
+    ['loading', 'Carregando histórico para simular…'],
+    ['partial', 'Simulação pausada. Ainda faltam lançamentos no histórico.'],
+    ['filtered', 'Simulação pausada. Remova os filtros em Movimentações.'],
+    ['unavailable', 'Simulação indisponível. O histórico não pôde ser carregado.'],
+  ] as const)('não usa uma amostra atraente quando o histórico é %s', async (coverage, notice) => {
+    renderGemelo(historyTransactions, [], coverage);
+    expect(screen.getByRole('status')).toHaveTextContent(notice);
+    expect(screen.queryByText('DNA Financeiro')).not.toBeInTheDocument();
+    expect(screen.queryByText('Cone de Incerteza')).not.toBeInTheDocument();
+    await new Promise(r => setTimeout(r, 400));
+    expect(workerPostMessage).not.toHaveBeenCalled();
+  });
+
+  it('retira a projeção e encerra o worker se um histórico completo voltar a ficar parcial', async () => {
+    const view = renderGemelo(historyTransactions);
+    await screen.findByText(/R\$\s?22\.222/);
+    expect(workerPostMessage).toHaveBeenCalledTimes(1);
+
+    view.rerender(
+      <GemeloFinanceiro uid="uid-test" historyCoverage="partial" recurringTasks={[]} debts={[]}
+        creditCards={[]} transactions={historyTransactions} balances={emptyBalances} />,
+    );
+
+    expect(screen.getByRole('status')).toHaveTextContent('Ainda faltam lançamentos');
+    expect(screen.queryByText(/R\$\s?22\.222/)).not.toBeInTheDocument();
+    expect(workerTerminate).toHaveBeenCalledTimes(1);
+    expect(workerPostMessage).toHaveBeenCalledTimes(1);
+
+    view.rerender(
+      <GemeloFinanceiro uid="uid-test" historyCoverage="complete" recurringTasks={[]} debts={[]}
+        creditCards={[]} transactions={historyTransactions} balances={emptyBalances} />,
+    );
+    expect(screen.queryByText(/R\$\s?22\.222/)).not.toBeInTheDocument();
+    await screen.findByText(/R\$\s?22\.222/);
+    expect(workerPostMessage).toHaveBeenCalledTimes(2);
+  });
 
   it('sem transações mostra estado vazio, sem valores de exemplo nem simulação', async () => {
     renderGemelo([]);
@@ -234,7 +278,7 @@ describe('GemeloFinanceiro — estado vazio', () => {
     await screen.findByText(/R\$\s?22\.222/);
 
     view.rerender(
-      <GemeloFinanceiro uid="uid-test" recurringTasks={[]} debts={[]} creditCards={[]} transactions={[]} balances={emptyBalances} />,
+      <GemeloFinanceiro uid="uid-test" historyCoverage="complete" recurringTasks={[]} debts={[]} creditCards={[]} transactions={[]} balances={emptyBalances} />,
     );
 
     expect(screen.getByText('Dados insuficientes para simular')).toBeInTheDocument();
