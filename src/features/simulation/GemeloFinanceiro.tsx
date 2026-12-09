@@ -253,7 +253,7 @@ function GemeloFinanceiroComHistorico({
   const hasCommitments = dna.fixedIncomeCents > 0
     || dna.fixedExpensesCents > 0
     || dna.debtPaymentsCents > 0
-    || dna.cardCommittedCents > 0;
+    || dna.cardInvoicePayments.length > 0;
   const canSimulate = histStats !== null || hasCommitments;
 
   const workerInputs = useMemo(() => {
@@ -268,7 +268,8 @@ function GemeloFinanceiroComHistorico({
     );
     return {
       receitaMensalCents,
-      despesaFixaCents: despesaFixaCents - dna.debtPaymentsCents,
+      despesaFixaCents: dna.fixedExpensesCents,
+      cardInvoicePayments: dna.cardInvoicePayments,
       debtPaymentTerms: dna.debtPaymentTerms,
       mediaVariavelCents: Math.max(0, mediaVariavelCents),
       desvioVariavelCents: histStats?.desvioVariavelCents ?? 0,
@@ -319,6 +320,7 @@ function GemeloFinanceiroComHistorico({
         receitaMensalCents:  workerInputs.receitaMensalCents,
         despesaFixaCents:    workerInputs.despesaFixaCents,
         debtPaymentTerms:   workerInputs.debtPaymentTerms,
+        cardInvoicePayments: workerInputs.cardInvoicePayments,
         mediaVariavelCents:  workerInputs.mediaVariavelCents,
         desvioVariavelCents: workerInputs.desvioVariavelCents,
         inflacaoBps:         inflacao       * 100,
@@ -450,7 +452,7 @@ function GemeloFinanceiroComHistorico({
           <DnaCell label="Renda Fixa"       value={dna.fixedIncomeCents}   sign="+" accent="text-emerald-400" isPrivacyMode={isPrivacyMode} Icon={ArrowUpRight} />
           <DnaCell label="Gastos Fixos"     value={dna.fixedExpensesCents} sign="-" accent="text-red-400"     isPrivacyMode={isPrivacyMode} Icon={ArrowDownRight} />
           <DnaCell label="Dívidas (PMT)"    value={dna.debtPaymentsCents}  sign="-" accent="text-orange-400"  isPrivacyMode={isPrivacyMode} Icon={ArrowDownRight} />
-          <DnaCell label="Cartão (parc. futuras)" value={dna.cardCommittedCents} sign="-" accent="text-quantum-fgMuted" isPrivacyMode={isPrivacyMode} Icon={ArrowDownRight} />
+          <DnaCell label="Cartão (média futura)" value={dna.cardCommittedCents} sign="-" accent="text-quantum-fgMuted" isPrivacyMode={isPrivacyMode} Icon={ArrowDownRight} />
           <div className="col-span-2 bg-quantum-card/60 border border-white/8 rounded-xl px-4 py-3 flex flex-col justify-center">
             <span className="text-[11px] font-semibold text-quantum-fgMuted mb-1">Resultado Mensal Base</span>
             <div className="flex items-center gap-2">
@@ -479,6 +481,13 @@ function GemeloFinanceiroComHistorico({
               </dd>
             </div>
           </dl>
+          {dna.cardInvoicePayments.length > 0 && (
+            <p className="text-xs text-quantum-fgMuted">
+              A média das faturas futuras é referência do resultado base e do residual histórico, não uma despesa permanente.
+              A projeção distribui os saldos líquidos futuros pelo mês de vencimento, ou pelo mês de fechamento se o vencimento não estiver cadastrado.
+              Faturas atuais e fechadas não integram esta programação.
+            </p>
+          )}
           {dna.debtPaymentTerms.length > 0 && (
             <p className="text-xs text-quantum-fgMuted">
               As prestações estimadas das dívidas são projetadas a partir do próximo mês, apenas pelo número de parcelas restantes. O resultado mensal base é uma referência inicial, não uma despesa permanente nem um calendário exato de vencimentos.

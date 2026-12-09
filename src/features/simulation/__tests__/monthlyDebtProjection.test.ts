@@ -71,3 +71,40 @@ describe('Monte Carlo mensal — dívidas com prazo', () => {
     ] }).p50Final).toBe(7_000_000);
   });
 });
+
+describe('Monte Carlo mensal — faturas futuras com prazo', () => {
+  const schedule = [
+    { month: 2, paymentCents: 100_000 },
+    { month: 4, paymentCents: 200_000 },
+  ];
+
+  it('preserva lacunas e encerra a despesa após a última fatura', () => {
+    const result = simulate({ cardInvoicePayments: schedule });
+    expect(result.chartData.slice(0, 6).map(point => point.p50))
+      .toEqual([0, 500_000, 900_000, 1_400_000, 1_700_000, 2_200_000]);
+    expect(result.p50Final).toBe(11_700_000);
+  });
+
+  it('exclui faturas além do horizonte', () => {
+    expect(simulate({ meses: 3, cardInvoicePayments: schedule }).p50Final).toBe(1_400_000);
+  });
+
+  it('preserva contrato sem cartão', () => {
+    expect(simulate().p50Final).toBe(12_000_000);
+  });
+
+  it('combina cartão, dívidas finitas e despesas permanentes', () => {
+    expect(simulate({
+      despesaFixaCents: 200_000,
+      debtPaymentTerms: [{ paymentCents: 100_000, remainingMonths: 2 }],
+      cardInvoicePayments: schedule,
+    }).p50Final).toBe(6_700_000);
+  });
+
+  it('soma faturas coincidentes sem perder centavos', () => {
+    expect(simulate({ cardInvoicePayments: [
+      { month: 2, paymentCents: 100_001 },
+      { month: 2, paymentCents: 200_002 },
+    ] }).p50Final).toBe(11_699_997);
+  });
+});

@@ -8,9 +8,9 @@ import type {
 } from '../../shared/types/transaction';
 import type { Debt } from '../../hooks/useDebts';
 import { calcMonthlyPaymentCents } from '../../hooks/useDebts';
-import { projectCardInvoices } from '../../lib/cardProjection';
+import { projectCardInvoices, futureInvoiceDueMonth } from '../../lib/cardProjection';
 import { isIncome } from '../../utils/transactionUtils';
-import type { DebtPaymentTerm } from './workers/monteCarloWorker';
+import type { DebtPaymentTerm, CardInvoicePayment } from './workers/monteCarloWorker';
 
 export interface GemeloDNA {
   fixedIncomeCents: Centavos;
@@ -18,6 +18,7 @@ export interface GemeloDNA {
   debtPaymentsCents: Centavos;
   debtPaymentTerms: DebtPaymentTerm[];
   cardCommittedCents: Centavos;
+  cardInvoicePayments: CardInvoicePayment[];
   discretionaryCents: Centavos;
   netMonthlyCents: Centavos;
   sources: {
@@ -70,6 +71,8 @@ export function useGemeloData({
     const debtPaymentsCents = debtPaymentTerms.reduce((sum, term) => sum + term.paymentCents, 0) as Centavos;
 
     let cardCommittedCents = 0 as Centavos;
+    const cardPaymentsByMonth = new Map<number, number>();
+    const todayMonth = Number(today.slice(0, 4)) * 12 + Number(today.slice(5, 7));
     for (const card of creditCards) {
       const limitCents = card.metrics?.limitCents;
       if (!card.id || !limitCents || !card.closingDay) continue;
@@ -83,8 +86,17 @@ export function useGemeloData({
       if (proj.futureInvoices.length > 0) {
         const avgFuture = Math.round(proj.committedFutureCents / proj.futureInvoices.length);
         cardCommittedCents = (cardCommittedCents + avgFuture) as Centavos;
+        for (const invoice of proj.futureInvoices) {
+          const dueMonth = futureInvoiceDueMonth(invoice.competencia, card.closingDay, card.dueDay);
+          const month = Number(dueMonth.slice(0, 4)) * 12 + Number(dueMonth.slice(5, 7)) - todayMonth;
+          cardPaymentsByMonth.set(month, (cardPaymentsByMonth.get(month) ?? 0) + invoice.netCents);
+        }
       }
     }
+
+    const cardInvoicePayments = [...cardPaymentsByMonth.entries()]
+      .sort(([a], [b]) => a - b)
+      .map(([month, paymentCents]) => ({ month, paymentCents }));
 
     const netMonthlyCents = (
       fixedIncomeCents - fixedExpensesCents - debtPaymentsCents - cardCommittedCents
@@ -101,6 +113,7 @@ export function useGemeloData({
       debtPaymentsCents,
       debtPaymentTerms,
       cardCommittedCents,
+      cardInvoicePayments,
       discretionaryCents,
       netMonthlyCents,
       sources: {
