@@ -450,6 +450,10 @@ O simulador existente renderizava DNA e Cone de Incerteza com uma amostra de lan
 
 **Cobertura das recorrências (em homologação).** No Supabase, compara a [contagem exata](https://supabase.com/docs/reference/javascript/select) no mesmo pedido com o total de linhas recebidas e os IDs únicos. Durante uma nova leitura ou sem prova de completude, o Gêmeo não calcula. Uma resposta vazia com contagem zero é válida. Outras telas continuam recebendo as recorrências do mesmo modo; o novo sinal só é consumido pelo Gêmeo. Dívidas e comprovação de faturas pelo emissor ficam fora deste recorte.
 
+**Publicação da cobertura das recorrências.** [PR #770](https://github.com/welitonsp/quantum-finance/pull/770), merge `7d980b914b216c7b8452c31b15fbd3e67ace06e2`, deploy READY `dpl_HwWt69mEjheoos8ZKPxWgKwHLW7p`. [65 testes de navegador](https://github.com/welitonsp/quantum-finance/actions/runs/48302733114/job/148302546735) passaram sem repetição.
+
+**Cobertura das dívidas (em homologação).** O Gêmeo no Supabase passa a exigir contagem das dívidas e linhas com IDs únicos da mesma consulta, como para recorrências. Vazio explícito é válido; falta de cobertura ou troca de conta não reaproveita a projeção anterior. A lista continua visível no módulo de dívidas. Não redefine a projeção, a confirmação de faturas nem os totais de outras telas.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).

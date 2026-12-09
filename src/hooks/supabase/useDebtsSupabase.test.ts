@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, waitFor, act } from '@testing-library/react';
 
 const calls: Array<{ op: string; args: unknown[] }> = [];
-let selectResult: { data: unknown; error: unknown } = { data: [], error: null };
+let selectResult: { data: unknown; error: unknown; count?: number | null } = { data: [], error: null };
 let writeResult: { data: unknown; error: unknown } = { data: { id: 'new-id' }, error: null };
 
 function builder() {
@@ -84,6 +84,34 @@ describe('useDebtsSupabase', () => {
     expect(result.current.debts[0]?.remainingCents).toBe(4200000);
     expect(calls).toContainEqual({ op: 'order', args: ['created_at', { ascending: false }] });
     expect(client.channel).toHaveBeenCalledWith('debts:u1');
+  });
+
+  it.each([
+    { data: [row], count: 2, ready: false },
+    { data: [row], count: null, ready: false },
+    { data: [row, row], count: 2, ready: false },
+    { data: [], count: 0, ready: true },
+    { data: [row], count: 1, ready: true },
+  ])('confirma dívidas só com contagem exata e IDs válidos ($count, $ready)', async ({ data, count, ready }) => {
+    selectResult = { data, count, error: null };
+    const { result } = renderHook(() => useDebtsSupabase('u1'));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.debts).toHaveLength(data.length);
+    expect(result.current).toHaveProperty('readyForEstimates', ready);
+    expect(calls).toContainEqual({ op: 'select', args: [expect.any(String), { count: 'exact' }] });
+  });
+
+  it('não reaproveita a confirmação de dívidas ao trocar de conta', async () => {
+    selectResult = { data: [row], count: 1, error: null };
+    const { result, rerender } = renderHook(({ uid }) => useDebtsSupabase(uid), { initialProps: { uid: 'u1' } });
+    await waitFor(() => expect(result.current).toHaveProperty('readyForEstimates', true));
+
+    selectResult = { data: [], count: null, error: null };
+    rerender({ uid: 'u2' });
+    expect(result.current).toHaveProperty('readyForEstimates', false);
+    expect(result.current.debts).toEqual([]);
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current).toHaveProperty('readyForEstimates', false);
   });
 
   it('addDebt devolve o id criado', async () => {

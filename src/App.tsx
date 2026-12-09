@@ -232,7 +232,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
   // totalFaturaCents: faturas abertas de cartões — passivo corrente para o net worth
   const { totalFaturaCents, cards: creditCards, loading: creditCardsLoading, readyForEstimates: creditCardsReady } =
     useCreditCards(safeUID, transactions);
-  const { debts, loading: debtsLoading, error: debtsError } = useDebts(safeUID);
+  const { debts, loading: debtsLoading, error: debtsError, readyForEstimates: debtsReady } = useDebts(safeUID);
   // Saldo restante das dívidas ativas: passivo do patrimônio e do endividamento.
   const debtsRemainingCents = useMemo(
     () => debts.reduce((sum, d) => (d.active ? sum + Math.max(0, d.remainingCents) : sum), 0) as Centavos,
@@ -567,7 +567,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                         commitmentCoverage={
                           recurringLoading || debtsLoading || creditCardsLoading ? 'loading'
                             : recurringError !== null || debtsError !== null || !creditCardsReady
-                              || (DATA_BACKEND === 'supabase' && recurringReady !== true) ? 'unavailable'
+                              || (DATA_BACKEND === 'supabase' && (recurringReady !== true || debtsReady !== true)) ? 'unavailable'
                               : 'complete'
                         }
                         transactions={allTransactions}

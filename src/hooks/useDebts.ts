@@ -45,6 +45,7 @@ export interface UseDebtsReturn {
   debts:       Debt[];
   loading:     boolean;
   error:       Error | null;
+  readyForEstimates?: boolean;
   addDebt:     (data: DebtCreateDTO) => Promise<string>;
   updateDebt:  (id: string, data: DebtUpdateDTO) => Promise<void>;
   deleteDebt:  (id: string) => Promise<void>;
