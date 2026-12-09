@@ -174,6 +174,8 @@ A lista de auditoria consulta a mesma view autorizada, com filtro explícito da 
 
 **Ampliação durante a recarga.** Em teste com cliente Supabase simulado, uma busca em andamento descartava 500 linhas que acabavam de chegar pelo botão “Carregar mais”. A recarga agora reavalia a extensão da lista a cada bloco; o cenário passa com as 1.000 linhas fictícias na ordem, cursor em 1.000 e sem terceira faixa desnecessária. Respostas parciais que marcam o fim da lista ainda encerram a leitura. Não altera filtros, ordenação, estratégia por posição, permissões ou banco. Não é teste contra o Supabase hospedado.
 
+**Publicação da ampliação durante a recarga.** [PR #763](https://github.com/welitonsp/quantum-finance/pull/763) no domínio oficial, SHA `8e755979cedc1b19a11943727506f21005a4ace9`, Vercel `dpl_BocPpLKuWFN1aLAHdDM5h9SXEpGu`. Os [65 testes de navegador](https://github.com/welitonsp/quantum-finance/actions/runs/48238711673/job/148083761969) passaram na primeira tentativa; a suíte do adaptador Supabase passou com 38 testes.
+
 ### C04/C06 · Comparação manual por conta
 
 Em Contas, corrente e poupança podem comparar o saldo digitado do extrato com o saldo calculado na mesma data. O cálculo da diferença é em centavos, é local e não grava ajustes. Falha, saldo ausente ou ambíguo, abertura posterior à referência e resultado desatualizado não são usados como saldo atual. A abertura permanece identificada separadamente; o fluxo de fechamento e o protótipo de caixa agregado não são alterados. A comparação não prova liquidez ou confirmação do banco.
@@ -417,6 +419,10 @@ O teste do Copilot confirmou que o acesso ao chat permanecia à vista em modo pr
 A homologação do chat mostrou que “Quanto recebi este mês?” era confundida com um lançamento pelo roteador opcional; “Quanto eu ganhei em novembro de 2026?” e “Quanto foi que recebi por transferência?” têm o mesmo tipo de intenção de leitura. Ao reconhecer a pergunta, o chat não pede um valor para registrar, não abre proposta e não chama o classificador de ações; usa a consulta normal somente com histórico completo. Comandos como “recebi 500 de pix” continuam propondo registro apenas com confirmação. O cenário de navegador de privacidade agora usa a consulta de renda ao reabrir e conserva a checagem de nenhuma gravação. Testes usam transporte simulado; nenhum provedor, banco hospedado ou dado real foi usado.
 
 **Registro de publicação.** [PR #760](https://github.com/welitonsp/quantum-finance/pull/760) integrado em `3954d5a7054d4ad322000074c151c574e88b488b`, confirmado no domínio oficial (Vercel `dpl_HK5pEWjFPBTDUu3DtgHfDkBhHrMz`). [65 testes de navegador](https://github.com/welitonsp/quantum-finance/actions/runs/48231794323/job/148059570317) passaram na primeira tentativa.
+
+### Ação de 1 Toque · Lista de recorrências e prévia
+
+A revisão local verificou que o cartão de recorrências e a proposta de orçamento no Briefing já existem. Neste recorte, o modo privacidade retira a lista de 1 Toque e a prévia da tela; desligar a privacidade não reabre a prévia. Uma ação já confirmada pode terminar no mesmo lançamento: o botão fica indisponível enquanto registro e vínculo estão em curso. Os testes usam o cartão e a confirmação reais no DOM, com gravação e vínculo simulados; não alteram o banco. Falta validar, em um recorte separado, a recuperação quando o lançamento é criado mas a marcação da recorrência falha. Não presumir que é seguro confirmar de novo. A mudança cobre o cartão de recorrências, não todo o Briefing nem as outras áreas da Home.
 
 ## Atualização após a primeira homologação
 

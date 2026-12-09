@@ -1,4 +1,5 @@
-import { useState, useMemo } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { usePrivacy } from '../contexts/PrivacyContext';
 import { Zap } from 'lucide-react';
 import { doc, getDoc, serverTimestamp, writeBatch } from 'firebase/firestore';
 import { formatBRL, toCentavos } from '../shared/types/money';
@@ -164,12 +165,22 @@ const markRecurringExecuted = DATA_BACKEND === 'supabase'
   : markRecurringExecutedFirebase;
 
 function OneTouchActionsCard({ uid, recurringTasks }: Props) {
+  const { isPrivacyMode } = usePrivacy();
+  const confirming = useRef(false);
+  const [isConfirming, setIsConfirming] = useState(false);
   const [activeTask, setActiveTask] = useState<RecurringTask | null>(null);
   const [activeProposal, setActiveProposal] = useState<ActionProposal | null>(null);
   const [activeQuestion, setActiveQuestion] = useState('');
   const [dismissed, setDismissed] = useState<Set<string>>(new Set());
 
   const { status, error, runAction, reset } = useAgentAction();
+
+  useEffect(() => {
+    if (!isPrivacyMode) return;
+    setActiveTask(null);
+    setActiveProposal(null);
+    setActiveQuestion('');
+  }, [isPrivacyMode]);
 
   const dueTasks = useMemo<DueTask[]>(() => {
     const today = todayAtStartOfDay();
@@ -192,9 +203,10 @@ function OneTouchActionsCard({ uid, recurringTasks }: Props) {
     [dueTasks, dismissed],
   );
 
-  if (visibleTasks.length === 0) return null;
+  if (isPrivacyMode || visibleTasks.length === 0) return null;
 
   const handleRegister = (task: RecurringTask) => {
+    if (isPrivacyMode || confirming.current) return;
     const amountCents = task.value_cents ?? toCentavos(task.value);
     const kind = isIncome(task.type ?? '') ? 'register_income' : 'register_purchase';
     const result = buildProposal(kind, {
@@ -204,13 +216,16 @@ function OneTouchActionsCard({ uid, recurringTasks }: Props) {
       category: task.category,
     });
     if (!result.ok) return;
+    reset();
     setActiveTask(task);
     setActiveProposal(result.proposal);
     setActiveQuestion(buildActionQuestion(result.proposal));
   };
 
   const handleConfirm = async () => {
-    if (!activeProposal || !activeTask) return;
+    if (isPrivacyMode || confirming.current || !activeProposal || !activeTask) return;
+    confirming.current = true;
+    setIsConfirming(true);
     try {
       const actionResult = await runAction(activeProposal, {
         intent: activeProposal.kind === 'register_income' ? 'register_income_proposal' : 'cashflow_briefing',
@@ -228,12 +243,15 @@ function OneTouchActionsCard({ uid, recurringTasks }: Props) {
       setActiveProposal(null);
       reset();
     } catch {
-      // Erro já refletido em `status`/`error` do hook; o sheet exibe a mensagem curada.
+      // Falhas do registro chegam ao sheet pelo hook.
+    } finally {
+      confirming.current = false;
+      setIsConfirming(false);
     }
   };
 
   const handleClose = () => {
-    if (status === 'running') return;
+    if (confirming.current) return;
     setActiveTask(null);
     setActiveProposal(null);
     reset();
@@ -289,6 +307,7 @@ function OneTouchActionsCard({ uid, recurringTasks }: Props) {
               </span>
               <button
                 onClick={() => handleRegister(task)}
+                disabled={isConfirming}
                 className="text-xs font-semibold px-3 py-1 rounded-lg border border-amber-500/30 text-amber-400 hover:bg-amber-500/10 transition-colors shrink-0"
               >
                 Registrar
@@ -306,7 +325,7 @@ function OneTouchActionsCard({ uid, recurringTasks }: Props) {
           title="Registrar recorrente"
           question={activeQuestion}
           rows={rows}
-          status={status}
+          status={isConfirming ? 'running' : status}
           error={error}
         />
       )}

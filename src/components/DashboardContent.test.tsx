@@ -5,6 +5,7 @@ import type { Challenge } from '../hooks/useChallenges';
 import type { Budget } from '../hooks/useBudgets';
 import type { FinancialMetrics } from '../hooks/useFinancialMetrics';
 import type { Centavos } from '../shared/types/money';
+import { PrivacyProvider } from '../contexts/PrivacyContext';
 
 const mockUseBudgets = vi.fn();
 const mockScoreHistory = vi.fn().mockReturnValue({ history: [], loading: false });
@@ -144,6 +145,7 @@ function renderDashboard(
       historyCoverage="complete"
       {...briefing}
     />,
+    { wrapper: PrivacyProvider },
   );
 }
 

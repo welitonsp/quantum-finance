@@ -9,14 +9,16 @@
 ---
 
 
-## Retomada do projeto — 2026-12-05
+## Retomada do projeto — 2026-12-09
 
-**Agora:** fechar o MFA obrigatório no provedor Supabase ativo e, depois, retomar a comprovação da Home “Hoje”. O código fail-closed e o [runbook de implantação](security/MFA_OBRIGATORIO_2026-12-07.md) estão em preparação; nenhuma migration nova foi aplicada no banco hospedado. **A Home atual continua em produção.** O [histórico do ciclo](HISTORICO-FASES.md#ciclo-visual-e-uso-pessoal--2026-12-05) separa marcos publicados de trabalho em andamento. P10 protege Movimentações, Contas e Cartões, não todo o aplicativo.
+**Agora:** manter as correções de integridade validadas no GitHub e no domínio oficial. A próxima frente de produto é homologar a Ação de 1 Toque que já existe, sem criar outro fluxo de confirmação. Movimentações preserva páginas abertas durante a atualização ([#763 publicado](https://github.com/welitonsp/quantum-finance/pull/763)).
+
+**Pausados:** revisão da Home “Hoje”, backup real e migrations no banco hospedado. O MFA obrigatório no banco continua sem homologação hospedada; retomar somente com os critérios do [runbook de implantação](security/MFA_OBRIGATORIO_2026-12-07.md) e em janela autorizada. A Home atual permanece em produção. P10 protege Movimentações, Contas e Cartões, não todo o aplicativo.
 
 | Etapa | Estado | Próxima ação e critério |
 |---|---|---|
 | **P14.3 · Compreensão** [protocolo](product/P14.3-TESTE-CINCO-SEGUNDOS.md) | Protocolo escrito; teste humano ainda não realizado. | Com leitura de cinco segundos, atingir 80% de acerto nas três perguntas, separadamente no celular e no desktop. Registrar amostra e contagens. |
-| **P14.4 · Integração de dados** [#685](https://github.com/welitonsp/quantum-finance/pull/685) | Adaptador defensivo integrado em `96720f6`, com 16 testes, mas desconectado. Conferência manual em Contas [#689](https://github.com/welitonsp/quantum-finance/pull/689) mesclada e validada com dados fictícios em Supabase isolado. A conciliação de faturas e Contas a Pagar está em homologação no [#695](https://github.com/welitonsp/quantum-finance/pull/695), sem ativação da Home. | Comprovar na aplicação a fonte do saldo em aberto reconhecido pelo emissor, o vínculo explícito por cartão/competência e a cobertura de saldos liquidados, reservas e bloqueios. Nunca usar saldo de abertura ou limite de crédito como prova de caixa ou quitação; sem cobertura suficiente, não mostrar projeção. |
+| **P14.4 · Integração de dados** [#685](https://github.com/welitonsp/quantum-finance/pull/685) | Adaptador defensivo integrado em `96720f6`, com 16 testes, mas desconectado. Conferência manual em Contas [#689](https://github.com/welitonsp/quantum-finance/pull/689) mesclada e validada com dados fictícios em Supabase isolado. A proteção da projeção de faturas foi integrada no [#695](https://github.com/welitonsp/quantum-finance/pull/695), sem ativação da Home. | Comprovar na aplicação a fonte do saldo em aberto reconhecido pelo emissor, o vínculo explícito por cartão/competência e a cobertura de saldos liquidados, reservas e bloqueios. Nunca usar saldo de abertura ou limite de crédito como prova de caixa ou quitação; sem cobertura suficiente, não mostrar projeção. |
 | **P14.5 · Homologação e publicação** | Não iniciada; sem nova Home no domínio oficial. | [Especificação e condições de saída](product/P14-HOME-HOJE.md#checklist-de-execução-e-saída): fechar dados, compreensão, privacidade, acessibilidade, desempenho e regressões; comparar o SHA publicado com o esperado. |
 
 **Bases integradas:** [contrato e fórmulas](product/P14.1-CONTRATO-DADOS-HOME.md) e [protótipo sintético](product/prototypes/p14-hoje.html). Integração na `main` não significa ativação da Home.
@@ -56,7 +58,7 @@ Fase 1 (Radar de Compras) entregue (#363). Restam, em ordem:
 
 | # | Fase | Ideia central | Status |
 |---|------|---------------|--------|
-| 11 | **Ação de 1 Toque** | Briefing/radar propõe ação já pronta, confirmável em 1 toque (reutiliza `ActionConfirmationSheet` + `executeAgentAction`; zero backend novo). | ⬜ próxima fase de produto |
+| 11 | **Ação de 1 Toque** | Recorrências e sugestão de orçamento no Briefing já têm prévia e confirmação. Resta validar consistência quando o lançamento é criado mas a marcação da recorrência falha. | 🔄 fluxo existente em homologação |
 | 12 | **Gêmeo Financeiro** | Simulador de cenários unificado (`cardProjection` + `insightsEngine` + `forecast` + recorrentes, centavos inteiros, 24 meses). | ⬜ |
 | 13 | **Selo de Integridade** | Painel de verificabilidade para o usuário (rastreabilidade centavo a centavo, IA revalidada, LGPD hard-delete). | ⬜ |
 | 14 | **Copiloto que Cumpre** | Compromissos verificáveis auditados no Diário de Decisões (`/decisions`). | ⬜ |
@@ -71,8 +73,6 @@ Fase 1 (Radar de Compras) entregue (#363). Restam, em ordem:
 
 ## Ordem de execução recomendada
 
-1. **Itens 1–2** (F-12 restante + F-13): fecham as duas últimas pendências de código da auditoria externa — pré-requisito para pedir re-auditoria e subir a nota (6,2 → alvo ≥9).
-2. **Item 7 (M-03)**: agendar com o owner — destrava o "FECHADO" da Big Four Sprint 1.
-3. **Itens 3–5**: hardening incremental de UX/robustez, PRs pequenos.
-4. **Item 11 (Ação de 1 Toque)**: primeira fase de produto nova — maior ROI com o que já existe.
-5. **Itens 8–10**: trilha infra/observabilidade, conforme disponibilidade do owner no console.
+1. Corrigir pendências de integridade reproduzidas com dados fictícios; manter bloqueios que exigem emissor, banco hospedado ou decisão do responsável.
+2. Homologar o fluxo existente de Ação de 1 Toque antes de expandir o produto (itens 11–14). Não duplicar as entregas dos itens 1–6.
+3. Retomar MFA, provas em dispositivo e infraestrutura (itens 7–10) somente sob seus critérios e permissões. O redesign da Home continua separado; depende da comprovação das fontes e do teste de compreensão.
