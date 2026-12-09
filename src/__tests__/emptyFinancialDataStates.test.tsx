@@ -1034,4 +1034,98 @@ describe('Gêmeo — programação das faturas futuras', () => {
       vi.useRealTimers();
     }
   });
+
+  it('inclui faturas atual e fechada a vencer apenas com caixa confirmado e mantém saldo de hoje', async () => {
+    vi.setSystemTime(new Date(2026, 11, 12, 12));
+    try {
+      render(<GemeloFinanceiro uid="uid-test" historyCoverage="complete" commitmentCoverage="complete"
+        recurringTasks={[]} debts={[]} creditCards={[card]} confirmedCashBasis
+        transactions={[
+          tx({ id: 'closed', cardId: card.id, date: '2026-11-20', value_cents: cents(100_000) }),
+          tx({ id: 'current', cardId: card.id, date: '2026-12-10', value_cents: cents(200_000) }),
+          tx({ id: 'partial', cardId: card.id, date: '2026-12-12', value_cents: cents(40_000), paidInvoiceMonth: '2026-11' }),
+          tx({ id: 'future', cardId: card.id, date: '2027-01-20', value_cents: cents(30_000) }),
+        ]} startingBalanceCents={cents(500_000)} />);
+      await waitFor(() => expect(workerPostMessage).toHaveBeenCalledTimes(1));
+      expect(workerPostMessage.mock.calls[0]![0]).toMatchObject({
+        saldoCents: 500_000, despesaFixaCents: 0,
+        cardInvoicePayments: [{ month: 1, paymentCents: 260_000 }, { month: 2, paymentCents: 30_000 }],
+      });
+      expect(screen.getByTestId('gemelo-near-term-card-invoices')).toHaveTextContent(/2\.600,00/);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('projeção com apenas fatura atual pode iniciar sem histórico encerrado quando caixa é confirmado', async () => {
+    vi.setSystemTime(new Date(2026, 11, 5, 12));
+    try {
+      render(<GemeloFinanceiro uid="uid-test" historyCoverage="complete" commitmentCoverage="complete"
+        recurringTasks={[]} debts={[]} creditCards={[card]} confirmedCashBasis
+        transactions={[tx({ id: 'open', cardId: card.id, date: '2026-12-03', value_cents: cents(12_345) })]}
+        startingBalanceCents={cents(100_000)} />);
+      await waitFor(() => expect(workerPostMessage).toHaveBeenCalledTimes(1));
+      expect(workerPostMessage.mock.calls[0]![0]).toMatchObject({
+        saldoCents: 100_000, cardInvoicePayments: [{ month: 1, paymentCents: 12_345 }],
+      });
+      expect(screen.getByTestId('gemelo-near-term-card-invoices')).toHaveTextContent(/123,45/);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('não acrescenta faturas atuais ou fechadas ao saldo legado', async () => {
+    vi.setSystemTime(new Date(2026, 11, 12, 12));
+    try {
+      render(<GemeloFinanceiro uid="uid-test" historyCoverage="complete" commitmentCoverage="complete"
+        recurringTasks={[]} debts={[]} creditCards={[card]}
+        transactions={[
+          tx({ id: 'closed', cardId: card.id, date: '2026-11-20', value_cents: cents(100_000) }),
+          tx({ id: 'current', cardId: card.id, date: '2026-12-10', value_cents: cents(200_000) }),
+          ...futureCharges,
+        ]} startingBalanceCents={cents(500_000)} />);
+      await waitFor(() => expect(workerPostMessage).toHaveBeenCalledTimes(1));
+      expect(workerPostMessage.mock.calls[0]![0]).toMatchObject({
+        saldoCents: 500_000, cardInvoicePayments: [
+          { month: 2, paymentCents: 100_001 }, { month: 4, paymentCents: 200_002 },
+        ],
+      });
+      expect(screen.getByText(/o saldo legado pode já descontar compras no cartão/i)).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('não projeta fatura quitada ou vencida sem confirmação e avisa sobre o saldo local antigo', async () => {
+    vi.setSystemTime(new Date(2026, 11, 20, 12));
+    try {
+      render(<GemeloFinanceiro uid="uid-test" historyCoverage="complete" commitmentCoverage="complete"
+        recurringTasks={[]} debts={[]} creditCards={[card]} confirmedCashBasis
+        transactions={[
+          tx({ id: 'expired', cardId: card.id, date: '2026-11-20', value_cents: cents(100_000) }),
+          tx({ id: 'paid', cardId: card.id, date: '2026-12-12', value_cents: cents(50_000) }),
+          tx({ id: 'settlement', cardId: card.id, date: '2026-12-20', value_cents: cents(50_000), paidInvoiceMonth: '2026-12' }),
+        ]} startingBalanceCents={cents(100_000)} />);
+      await waitFor(() => expect(workerPostMessage).toHaveBeenCalledTimes(1));
+      expect(workerPostMessage.mock.calls[0]![0]).toMatchObject({ cardInvoicePayments: [] });
+      expect(screen.getByText(/não confirmam inadimplência/i)).toBeInTheDocument();
+      expect(screen.queryByTestId('gemelo-near-term-card-invoices')).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('preserva privacidade do valor das faturas próximas', () => {
+    vi.setSystemTime(new Date(2026, 11, 12, 12));
+    try {
+      mockPrivacyMode = true;
+      render(<GemeloFinanceiro uid="uid-test" historyCoverage="complete" commitmentCoverage="complete"
+        recurringTasks={[]} debts={[]} creditCards={[card]} confirmedCashBasis
+        transactions={[tx({ id: 'current', cardId: card.id, date: '2026-12-10', value_cents: cents(200_000) })]}
+        startingBalanceCents={cents(500_000)} />);
+      expect(screen.getByTestId('gemelo-near-term-card-invoices')).toHaveTextContent('•••••');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
