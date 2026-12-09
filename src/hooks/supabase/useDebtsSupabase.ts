@@ -85,13 +85,14 @@ const DEBT_OPTIONS = {
   table: 'debts',
   columns: 'id, user_id, name, creditor, total_cents, remaining_cents, interest_rate, installments, paid_installments, due_day_of_month, start_date, category, active, created_at, updated_at',
   orderBy: 'created_at',
+  verifyFullCount: true,
   ascending: false,
   map: mapDebtRow,
   loadOp: 'debt_load',
 } as const;
 
 export function useDebtsSupabase(uid: string): UseDebtsReturn {
-  const { items, loading, error, refresh } = useSupabaseTable<DebtRow, Debt>(uid, DEBT_OPTIONS);
+  const { items, loading, error, readyForEstimates, refresh } = useSupabaseTable<DebtRow, Debt>(uid, DEBT_OPTIONS);
 
   const addDebt = useCallback(async (data: DebtCreateDTO): Promise<string> => {
     if (!uid) throw new Error('Utilizador não autenticado.');
@@ -127,5 +128,5 @@ export function useDebtsSupabase(uid: string): UseDebtsReturn {
     await refresh();
   }, [uid, refresh]);
 
-  return { debts: items, loading, error, addDebt, updateDebt, deleteDebt };
+  return { debts: items, loading, error, readyForEstimates, addDebt, updateDebt, deleteDebt };
 }
