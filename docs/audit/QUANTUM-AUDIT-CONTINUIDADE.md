@@ -458,6 +458,10 @@ O simulador existente renderizava DNA e Cone de Incerteza com uma amostra de lan
 
 **Histórico no Centro de Simulação (em homologação).** O Centro recebia lançamentos e podia calcular com histórico parcial, filtrado no servidor, indisponível ou ainda carregando, ao contrário do Gêmeo. Agora espera confirmação do histórico antes de calcular e cancela a simulação pendente se perder cobertura. Recuperação recalcula em vez de reaproveitar a projeção anterior. Não altera o recorte de lançamentos exibidos, o saldo de partida, a classificação de movimentações ou a fórmula; essas premissas ainda requerem comparação.
 
+**Publicação do histórico no Centro.** [PR #772](https://github.com/welitonsp/quantum-finance/pull/772), merge `f5f5219f79e629c136957f0ef9ff211e4c6e1245`, Vercel READY `dpl_ACmLGpzjbSvKb2Ui7BRkFehf4LKm`. [65 testes de navegador](https://github.com/welitonsp/quantum-finance/actions/runs/48312389593/job/148338493590) passaram sem repetição.
+
+**Saldo de partida do Centro (em homologação).** O Centro deixa de usar R$ 0 quando falta saldo. Centro e Gêmeo compartilham o mesmo critério de saldo geral de partida; no Supabase, exige confirmação em Geral. Cálculo pausa e o resultado anterior é retirado quando o saldo não está disponível; zero explícito e saldo negativo continuam válidos. Não altera a composição do saldo nem o período, o conjunto de lançamentos ou as fórmulas das simulações.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).

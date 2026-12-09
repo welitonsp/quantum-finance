@@ -17,9 +17,8 @@ import MonteCarloWorker from './workers/monteCarloWorker?worker';
 import { usePrivacy } from '../../contexts/PrivacyContext';
 import { useNavigation } from '../../contexts/NavigationContext';
 import type { Transaction } from '../../shared/types/transaction';
-import type { ModuleBalances } from '../../shared/types/transaction';
 import { getTransactionAbsCentavos, isIncome } from '../../utils/transactionUtils';
-import { toCentavos } from '../../shared/types/money';
+import type { Centavos } from '../../shared/types/money';
 import { logSanitizedFirebaseError } from '../../shared/lib/firebaseErrorHandling';
 import { localMonthKey, transactionMonthKey } from './GemeloFinanceiro';
 interface RechartsTooltipPayloadEntry {
@@ -71,7 +70,7 @@ interface ChartDataPoint {
 
 interface Props {
   transactions: Transaction[];
-  balances:     Partial<ModuleBalances> | null;
+  startingBalanceCents: Centavos | null;
   historyCoverage: 'loading' | 'partial' | 'filtered' | 'unavailable' | 'complete';
 }
 
@@ -169,20 +168,24 @@ const HISTORY_NOTICES = {
   unavailable: 'Simulação indisponível. O histórico não pôde ser carregado.',
 } as const;
 
-export default function SimulationCenter({ historyCoverage, transactions, balances }: Props) {
-  if (historyCoverage === 'complete') {
-    return <SimulationCenterWithHistory transactions={transactions} balances={balances} />;
+export default function SimulationCenter({ historyCoverage, transactions, startingBalanceCents }: Props) {
+  if (historyCoverage === 'complete' && startingBalanceCents !== null) {
+    return <SimulationCenterWithHistory transactions={transactions} startingBalanceCents={startingBalanceCents} />;
   }
+
+  const notice = historyCoverage === 'complete'
+    ? 'Saldo de partida indisponível. A simulação volta quando o saldo atual for carregado.'
+    : HISTORY_NOTICES[historyCoverage];
 
   return (
     <section className="max-w-[1800px] mx-auto px-4 md:px-6 py-8 space-y-4">
       <h1 className="text-xl font-semibold text-quantum-fg">Centro de Simulação</h1>
-      <p role="status" className="text-sm text-quantum-fgMuted">{HISTORY_NOTICES[historyCoverage]}</p>
+      <p role="status" className="text-sm text-quantum-fgMuted">{notice}</p>
     </section>
   );
 }
 
-function SimulationCenterWithHistory({ transactions, balances }: Omit<Props, 'historyCoverage'>) {
+function SimulationCenterWithHistory({ transactions, startingBalanceCents: saldoCents }: { transactions: Transaction[]; startingBalanceCents: Centavos }) {
   const { isPrivacyMode }             = usePrivacy();
   const { currentMonth, currentYear, setCurrentPage } = useNavigation();
 
@@ -231,8 +234,6 @@ function SimulationCenterWithHistory({ transactions, balances }: Omit<Props, 'hi
       desvioVariavelCents: Math.max(stddev, Math.round(avgDespesa * 0.08)),
     };
   }, [transactions]);
-
-  const saldoCents = toCentavos(balances?.geral?.saldo ?? 0);
 
   useEffect(() => {
     const worker = new MonteCarloWorker() as Worker;

@@ -243,6 +243,12 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
   const { displayedTransactions, moduleBalances, categoryData, topExpensesData, allTransactions } =
     useFinancialData(transactions, activeModule, currentMonth, currentYear, accounts, categories,
       (totalFaturaCents + debtsRemainingCents) as Centavos, serverTotals, unassignedCashCents);
+  const overallBalance = moduleBalances?.geral?.saldo;
+  const simulationStartingBalanceCents =
+    typeof overallBalance === 'number' && Number.isFinite(overallBalance)
+      && (DATA_BACKEND !== 'supabase' || (activeModule === 'geral' && cashPositionReady === true))
+      ? toBalanceCents(overallBalance)
+      : null;
 
   // Onboarding — condição sempre derivada do estado real (nunca um "passo" artificial):
   // some sozinho assim que o usuário tiver 1+ conta ou 1+ transação. "Pular" só evita
@@ -571,19 +577,14 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                               : 'complete'
                         }
                         transactions={allTransactions}
-                        startingBalanceCents={
-                          typeof moduleBalances?.geral?.saldo === 'number'
-                            && (DATA_BACKEND !== 'supabase' || (activeModule === 'geral' && cashPositionReady === true))
-                            ? toBalanceCents(moduleBalances.geral.saldo)
-                            : null
-                        }
+                        startingBalanceCents={simulationStartingBalanceCents}
                       />
                     )}
                     {currentPage === 'simulation'         && (
                       <SimulationCenter
                         historyCoverage={historyCoverage}
                         transactions={displayedTransactions}
-                        balances={moduleBalances}
+                        startingBalanceCents={simulationStartingBalanceCents}
                       />
                     )}
                     {currentPage === 'purchase-simulator' && (
