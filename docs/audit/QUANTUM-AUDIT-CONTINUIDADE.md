@@ -474,7 +474,11 @@ O simulador existente renderizava DNA e Cone de Incerteza com uma amostra de lan
 
 **Publicação do histórico geral no Centro.** [PR #777](https://github.com/welitonsp/quantum-finance/pull/777), merge `dde7ade4a3e5c8b1baf0a9d29afb0692a47de12e`, produção READY `dpl_cYBDiFKMQkPULt5HVDnyXojwYhyU`. [66 testes de navegador](https://github.com/welitonsp/quantum-finance/actions/runs/48346424998/job/148458937897) passaram sem repetição.
 
-**Datas do gráfico do Centro (em homologação).** A projeção parte do saldo de hoje. Com relógio fixado em dezembro/2026 e o cabeçalho em maio/2026, o gráfico rotulava o primeiro mês futuro como Jun/26. Após ancorar o eixo no calendário atual, ele mostra Jan/27 e não muda ao trocar o mês do cabeçalho. Fórmulas e janelas inalteradas. Conferir o eixo do Gêmeo separadamente.
+**Datas do gráfico do Centro.** A projeção parte do saldo de hoje. Com relógio fixado em dezembro/2026 e o cabeçalho em maio/2026, o gráfico rotulava o primeiro mês futuro como Jun/26. Após ancorar o eixo no calendário atual, ele mostra Jan/27 e não muda ao trocar o mês do cabeçalho. Fórmulas e janelas inalteradas.
+
+**Publicação das datas do Centro.** [PR #778](https://github.com/welitonsp/quantum-finance/pull/778), merge `10bd74f5ac74dbac4a0f18339db4665f6743b6bf`, Vercel READY `dpl_7X7qoBAMxbyG3dA1NHwePahyVmvT` no domínio oficial. [66 testes de navegador](https://github.com/welitonsp/quantum-finance/actions/runs/48354240054/job/148487458460) passaram sem repetição.
+
+**Datas do gráfico do Gêmeo (em homologação).** Reprodução independente: em dezembro/2026 com maio/2026 no cabeçalho, o gráfico mostrava Jun/26 como primeiro mês futuro. Com o eixo ancorado em hoje, mostra Jan/27 e preserva o rótulo ao navegar pelos meses. Compromissos, saldo, histórico e fórmulas inalterados. O próximo ensaio é comparar a influência do mês em curso na média sem tratar seus totais parciais como um mês encerrado.
 
 **Histórico do Gêmeo e classificação (em homologação).** Transferências internas, pagamentos de fatura, aportes e resgates ficam fora da base histórica de receitas e despesas, conforme o classificador do orçamento, antes de agrupar por mês. Um mês só com esses movimentos não dilui as médias. Sem movimentos operacionais ou compromissos confirmados, a tela não simula; recorrências, dívidas, cartões, saldo de partida, janela e fórmula mantêm os contratos anteriores.
 
