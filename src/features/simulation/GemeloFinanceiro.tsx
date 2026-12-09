@@ -252,18 +252,17 @@ function GemeloFinanceiroComHistorico({
   const workerRef   = useRef<Worker | null>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // null = sem histórico suficiente para simular (sem transações, ou nenhum mês
-  // com receita/despesa de consumo). Nunca cair em números de exemplo: o Gêmeo
-  // mostraria projeções fictícias como se fossem do usuário.
+  // Use apenas meses encerrados no histórico. Os lançamentos do mês aberto
+  // seguem disponíveis para projetar compromissos de cartão no DNA.
+  const currentMonthKey = localMonthKey();
   const histStats = useMemo<SimStats | null>(() => {
     if (!transactions || transactions.length === 0) return null;
 
     const byMonth: Record<string, { r: number; d: number }> = {};
-    const currentMonthKey = localMonthKey();
     transactions.forEach(tx => {
       const key = transactionMonthKey(tx);
       if (!key) return;
-      if (key > currentMonthKey) return;
+      if (key >= currentMonthKey) return;
       const direction = budgetFlowDirection(tx);
       if (direction === null) return;
       if (!byMonth[key]) byMonth[key] = { r: 0, d: 0 };
@@ -288,7 +287,7 @@ function GemeloFinanceiroComHistorico({
       receitaTotalCents:   avgReceita,
       despesaTotalCents:   avgDespesa,
     };
-  }, [transactions]);
+  }, [transactions, currentMonthKey]);
 
   const dna = useGemeloData({
     recurringTasks,
@@ -442,7 +441,7 @@ function GemeloFinanceiroComHistorico({
           <Info className="w-8 h-8 text-quantum-fgMuted" />
           <p className="text-sm font-semibold text-quantum-fg">Dados insuficientes para simular</p>
           <p className="text-xs text-quantum-fgMuted max-w-md">
-            Registre ou importe suas transações para ver seu Gêmeo Financeiro.
+            Para simular, é preciso ter lançamentos de um mês encerrado ou compromissos confirmados.
           </p>
           <button
             type="button"
@@ -513,7 +512,10 @@ function GemeloFinanceiroComHistorico({
           </div>
         </div>
         <p className="text-[11px] text-quantum-fgMuted">
-          Calculado dos seus compromissos reais — não de médias históricas.
+          O resultado base vem dos compromissos confirmados.
+          {histStats
+            ? ' As médias usadas na projeção consideram apenas meses encerrados.'
+            : ' Sem lançamentos de meses encerrados, a projeção usa apenas os compromissos confirmados.'}
         </p>
       </div>
 
