@@ -14,7 +14,7 @@
  */
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Account, ModuleBalances, RecurringTask, Transaction } from '../shared/types/transaction';
+import type { Account, CreditCardWithMetrics, ModuleBalances, RecurringTask, Transaction } from '../shared/types/transaction';
 import type { Centavos } from '../shared/types/money';
 import type { Debt } from '../hooks/useDebts';
 import type { ReactNode } from 'react';
@@ -963,6 +963,72 @@ describe('Gêmeo — duração das dívidas projetadas', () => {
       expect(workerPostMessage.mock.calls[0]![0]).toMatchObject({
         despesaFixaCents: 0, mediaVariavelCents: 50_000,
         debtPaymentTerms: [{ paymentCents: 100_000, remainingMonths: 2 }],
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('Gêmeo — programação das faturas futuras', () => {
+  const card: CreditCardWithMetrics = {
+    id: 'card-1', name: 'Cartão fictício', limit: 5000, closingDay: 10, dueDay: 15,
+    color: '#000000', active: true,
+    metrics: {
+      limitVal: 5000, faturaAtual: 0, faturaCents: cents(0), limitCents: cents(500_000),
+      disponivelCents: cents(500_000), disponivel: 5000, compromisso: 0, daysUntilDue: 0,
+      isOverLimit: false, alertLevel: 'safe', committedFutureCents: cents(0),
+      openTotalCents: cents(0), effectiveAvailableCents: cents(500_000),
+      futureInvoices: [], invoicePaymentOptions: [],
+    },
+  };
+
+  const futureCharges = [
+    tx({ id: 'c1', cardId: card.id, date: '2027-01-15', value_cents: cents(100_001) }),
+    tx({ id: 'c2', cardId: card.id, date: '2027-03-15', value_cents: cents(200_002) }),
+  ];
+
+  it.each([
+    [15, 2, 4], // fechamento em fevereiro/abril, vencimento no mesmo mês
+    [5, 3, 5],  // vencimento no mês seguinte ao fechamento
+    [0, 2, 4],  // vencimento ausente: estimativa pelo mês de fechamento
+  ])('respeita competência e lacunas com vencimento %i', async (dueDay, firstMonth, lastMonth) => {
+    vi.setSystemTime(new Date(2026, 11, 20, 12));
+    try {
+      render(<GemeloFinanceiro uid="uid-test" historyCoverage="complete" commitmentCoverage="complete"
+        recurringTasks={[]} debts={[]} creditCards={[{ ...card, dueDay }]}
+        transactions={futureCharges} startingBalanceCents={cents(0)} />);
+      await waitFor(() => expect(workerPostMessage).toHaveBeenCalledTimes(1));
+      expect(workerPostMessage.mock.calls[0]![0]).toMatchObject({
+        despesaFixaCents: 0, mediaVariavelCents: 0,
+        cardInvoicePayments: [
+          { month: firstMonth, paymentCents: 100_001 },
+          { month: lastMonth, paymentCents: 200_002 },
+        ],
+      });
+      expect(screen.getByText(/Faturas atuais e fechadas não integram esta programação/i)).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('abate pagamento vinculado, exclui fatura quitada e cancelamentos e agrega cartões', async () => {
+    vi.setSystemTime(new Date(2026, 11, 20, 12));
+    try {
+      render(<GemeloFinanceiro uid="uid-test" historyCoverage="complete" commitmentCoverage="complete"
+        recurringTasks={[]} debts={[]} creditCards={[card, { ...card, id: 'card-2' }]}
+        transactions={[
+          ...futureCharges,
+          tx({ id: 'p1', cardId: card.id, date: '2026-12-20', value_cents: cents(30_000), paidInvoiceMonth: '2027-01' }),
+          tx({ id: 'p2', cardId: card.id, date: '2026-12-20', value_cents: cents(200_002), paidInvoiceMonth: '2027-03' }),
+          tx({ id: 'deleted', cardId: card.id, date: '2027-02-15', value_cents: cents(50_000), isDeleted: true }),
+          tx({ id: 'other-card', cardId: 'card-2', date: '2027-01-15', value_cents: cents(20_002) }),
+          tx({ id: 'current', cardId: card.id, date: '2026-12-15', value_cents: cents(40_000) }),
+        ]} startingBalanceCents={cents(0)} />);
+      await waitFor(() => expect(workerPostMessage).toHaveBeenCalledTimes(1));
+      expect(workerPostMessage.mock.calls[0]![0]).toMatchObject({
+        despesaFixaCents: 0,
+        cardInvoicePayments: [{ month: 2, paymentCents: 90_003 }],
       });
     } finally {
       vi.useRealTimers();
