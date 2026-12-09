@@ -94,6 +94,7 @@ interface Props {
   creditCards: CreditCardWithMetrics[];
   transactions: Transaction[];
   balances: Partial<ModuleBalances> | null;
+  historyCoverage: 'loading' | 'partial' | 'filtered' | 'unavailable' | 'complete';
 }
 
 const MONTH_NAMES = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'] as const;
@@ -207,7 +208,26 @@ function DnaCell({ label, value, sign, accent, isPrivacyMode, Icon }: DnaCardPro
   );
 }
 
-export default function GemeloFinanceiro({
+const HISTORY_NOTICES = {
+  loading: 'Carregando histórico para simular…',
+  partial: 'Simulação pausada. Ainda faltam lançamentos no histórico.',
+  filtered: 'Simulação pausada. Remova os filtros em Movimentações.',
+  unavailable: 'Simulação indisponível. O histórico não pôde ser carregado.',
+} as const;
+
+export default function GemeloFinanceiro(props: Props) {
+  if (props.historyCoverage === 'complete') return <GemeloFinanceiroComHistorico {...props} />;
+
+  // Desmontar o simulador invalida o worker e resultados do recorte anterior.
+  return (
+    <section className="max-w-[1800px] mx-auto px-4 md:px-6 py-8 space-y-4">
+      <h1 className="text-xl font-semibold text-quantum-fg">Gêmeo Financeiro</h1>
+      <p role="status" className="text-sm text-quantum-fgMuted">{HISTORY_NOTICES[props.historyCoverage]}</p>
+    </section>
+  );
+}
+
+function GemeloFinanceiroComHistorico({
   recurringTasks, debts, creditCards, transactions, balances,
 }: Props) {
   const { isPrivacyMode }             = usePrivacy();

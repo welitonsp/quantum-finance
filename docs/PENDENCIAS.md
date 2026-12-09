@@ -11,7 +11,7 @@
 
 ## Retomada do projeto — 2026-12-09
 
-**Agora:** manter as correções de integridade validadas no GitHub e no domínio oficial. A próxima frente de produto é homologar a Ação de 1 Toque que já existe, sem criar outro fluxo de confirmação. Movimentações preserva páginas abertas durante a atualização ([#763 publicado](https://github.com/welitonsp/quantum-finance/pull/763)). O modo privacidade já protege o cartão de recorrências da Ação de 1 Toque ([#764 publicado](https://github.com/welitonsp/quantum-finance/pull/764)), e o cartão avisa quando não conseguiu confirmar o vínculo ([#765 publicado](https://github.com/welitonsp/quantum-finance/pull/765)).
+**Agora:** manter as correções de integridade validadas no GitHub e no domínio oficial. A frente ativa é validar as fontes do Gêmeo Financeiro já existente antes de ampliar os cenários. Movimentações preserva páginas abertas durante a atualização ([#763 publicado](https://github.com/welitonsp/quantum-finance/pull/763)). A Ação de 1 Toque tem [privacidade na prévia (#764)](https://github.com/welitonsp/quantum-finance/pull/764), [aviso de vínculo pendente (#765)](https://github.com/welitonsp/quantum-finance/pull/765) e [reenvio sem nova chave na mesma prévia (#766 publicado)](https://github.com/welitonsp/quantum-finance/pull/766).
 
 **Pausados:** revisão da Home “Hoje”, backup real e migrations no banco hospedado. O MFA obrigatório no banco continua sem homologação hospedada; retomar somente com os critérios do [runbook de implantação](security/MFA_OBRIGATORIO_2026-12-07.md) e em janela autorizada. A Home atual permanece em produção. P10 protege Movimentações, Contas e Cartões, não todo o aplicativo.
 
@@ -59,7 +59,7 @@ Fase 1 (Radar de Compras) entregue (#363). Restam, em ordem:
 | # | Fase | Ideia central | Status |
 |---|------|---------------|--------|
 | 11 | **Ação de 1 Toque** | Recorrências e sugestão de orçamento no Briefing já têm prévia e confirmação. Se o lançamento existe mas falta confirmar o vínculo, a tela avisa e não oferece registrar o mesmo mês de novo enquanto o cartão estiver montado. Com a prévia aberta, repetir a mesma confirmação em até 15 minutos usa a chave original. A recuperação após fechar a prévia, recarregar a página ou trocar de dispositivo continua pendente de conciliação no servidor. | 🔄 fluxo existente em homologação |
-| 12 | **Gêmeo Financeiro** | Simulador de cenários unificado (`cardProjection` + `insightsEngine` + `forecast` + recorrentes, centavos inteiros, 24 meses). | ⬜ |
+| 12 | **Gêmeo Financeiro** | O simulador já existe. Com histórico parcial, filtrado, indisponível ou carregando, pausa o cálculo e não reaproveita a projeção anterior. Falta verificar separadamente o saldo de partida e a cobertura dos compromissos antes de homologar a unificação dos cenários. | 🔄 fontes em homologação |
 | 13 | **Selo de Integridade** | Painel de verificabilidade para o usuário (rastreabilidade centavo a centavo, IA revalidada, LGPD hard-delete). | ⬜ |
 | 14 | **Copiloto que Cumpre** | Compromissos verificáveis auditados no Diário de Decisões (`/decisions`). | ⬜ |
 
@@ -74,5 +74,5 @@ Fase 1 (Radar de Compras) entregue (#363). Restam, em ordem:
 ## Ordem de execução recomendada
 
 1. Corrigir pendências de integridade reproduzidas com dados fictícios; manter bloqueios que exigem emissor, banco hospedado ou decisão do responsável.
-2. Homologar o fluxo existente de Ação de 1 Toque antes de expandir o produto (itens 11–14). Não duplicar as entregas dos itens 1–6.
+2. Fechar o que for possível no Gêmeo Financeiro e avançar pelos itens 12–14 sem duplicar entregas. A recuperação da Ação de 1 Toque após recarregar (item 11) segue bloqueada por confirmação no servidor.
 3. Retomar MFA, provas em dispositivo e infraestrutura (itens 7–10) somente sob seus critérios e permissões. O redesign da Home continua separado; depende da comprovação das fontes e do teste de compreensão.

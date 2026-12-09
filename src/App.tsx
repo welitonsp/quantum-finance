@@ -563,6 +563,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                         recurringTasks={recurringTasks}
                         debts={debts}
                         creditCards={creditCards}
+                        historyCoverage={historyCoverage}
                         transactions={allTransactions}
                         balances={moduleBalances}
                       />
