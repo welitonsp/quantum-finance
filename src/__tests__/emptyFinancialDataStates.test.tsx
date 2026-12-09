@@ -379,6 +379,28 @@ describe('GemeloFinanceiro — estado vazio', () => {
     expect(workerPostMessage).toHaveBeenCalledTimes(1);
   });
 
+  it('mantém as datas da projeção do Gêmeo ancoradas em hoje ao navegar pelos meses', async () => {
+    vi.setSystemTime(new Date(2026, 11, 9, 12));
+    const props = {
+      uid: 'uid-test', commitmentCoverage: 'complete' as const, historyCoverage: 'complete' as const,
+      recurringTasks: [], debts: [], creditCards: [], transactions: historyTransactions, startingBalanceCents: cents(0),
+    };
+
+    try {
+      const view = render(<GemeloFinanceiro {...props} />);
+      const chart = await screen.findByTestId('projection-chart-months');
+      expect(chart).toHaveTextContent('Hoje | Jan/27');
+
+      navigationPeriod.currentMonth = 11;
+      view.rerender(<GemeloFinanceiro {...props} />);
+      expect(chart).toHaveTextContent('Hoje | Jan/27');
+      expect(workerPostMessage).toHaveBeenCalledTimes(1);
+    } finally {
+      navigationPeriod.currentMonth = 5;
+      vi.useRealTimers();
+    }
+  });
+
   it('com histórico renderiza DNA, estatísticas e gráfico', async () => {
     renderGemelo(historyTransactions);
 
