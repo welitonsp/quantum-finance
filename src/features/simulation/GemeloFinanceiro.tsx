@@ -268,7 +268,8 @@ function GemeloFinanceiroComHistorico({
     );
     return {
       receitaMensalCents,
-      despesaFixaCents,
+      despesaFixaCents: despesaFixaCents - dna.debtPaymentsCents,
+      debtPaymentTerms: dna.debtPaymentTerms,
       mediaVariavelCents: Math.max(0, mediaVariavelCents),
       desvioVariavelCents: histStats?.desvioVariavelCents ?? 0,
     };
@@ -317,6 +318,7 @@ function GemeloFinanceiroComHistorico({
         saldoCents,
         receitaMensalCents:  workerInputs.receitaMensalCents,
         despesaFixaCents:    workerInputs.despesaFixaCents,
+        debtPaymentTerms:   workerInputs.debtPaymentTerms,
         mediaVariavelCents:  workerInputs.mediaVariavelCents,
         desvioVariavelCents: workerInputs.desvioVariavelCents,
         inflacaoBps:         inflacao       * 100,
@@ -477,6 +479,11 @@ function GemeloFinanceiroComHistorico({
               </dd>
             </div>
           </dl>
+          {dna.debtPaymentTerms.length > 0 && (
+            <p className="text-xs text-quantum-fgMuted">
+              As prestações estimadas das dívidas são projetadas a partir do próximo mês, apenas pelo número de parcelas restantes. O resultado mensal base é uma referência inicial, não uma despesa permanente nem um calendário exato de vencimentos.
+            </p>
+          )}
           <p className="text-[11px] text-quantum-fgMuted">
             O resultado base vem dos compromissos confirmados.
             {histStats

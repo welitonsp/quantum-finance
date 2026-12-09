@@ -16,6 +16,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Account, ModuleBalances, RecurringTask, Transaction } from '../shared/types/transaction';
 import type { Centavos } from '../shared/types/money';
+import type { Debt } from '../hooks/useDebts';
 import type { ReactNode } from 'react';
 
 // ─── Mocks comuns ─────────────────────────────────────────────────────────────
@@ -921,6 +922,48 @@ describe('Gêmeo — transparência das fontes de receita', () => {
       renderIncome([salary, extra], [recurringSalary]);
       expect(screen.getByTestId('gemelo-projected-income')).toHaveTextContent('•••••');
       expect(screen.getByTestId('gemelo-historical-income')).toHaveTextContent('•••••');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('Gêmeo — duração das dívidas projetadas', () => {
+  const debt: Debt = {
+    id: 'debt-1', uid: 'uid-test', name: 'Empréstimo fictício', creditor: 'Credor fictício',
+    totalCents: cents(400_000), remainingCents: cents(200_000), interestRate: 0,
+    installments: 4, paidInstallments: 2, dueDayOfMonth: 10, startDate: '2026-10-10',
+    category: 'emprestimo', active: true, createdAt: '2026-10-10', updatedAt: '2026-12-09',
+  };
+
+  it('envia a prestação e seu prazo sem repetir a dívida nos gastos fixos permanentes', async () => {
+    render(<GemeloFinanceiro uid="uid-test" historyCoverage="complete" commitmentCoverage="complete"
+      recurringTasks={[]} debts={[debt]} creditCards={[]} transactions={[]}
+      startingBalanceCents={cents(0)} />);
+    await waitFor(() => expect(workerPostMessage).toHaveBeenCalledTimes(1));
+    expect(workerPostMessage.mock.calls[0]![0]).toMatchObject({
+      despesaFixaCents: 0, mediaVariavelCents: 0,
+      debtPaymentTerms: [{ paymentCents: 100_000, remainingMonths: 2 }],
+    });
+    expect(screen.getByText(/apenas pelo número de parcelas restantes/i)).toBeInTheDocument();
+  });
+
+  it('exclui dívidas quitadas e inativas e preserva o residual histórico inicial', async () => {
+    vi.setSystemTime(new Date(2026, 11, 9, 12));
+    try {
+      render(<GemeloFinanceiro uid="uid-test" historyCoverage="complete" commitmentCoverage="complete"
+        recurringTasks={[]} debts={[
+          debt,
+          { ...debt, id: 'paid', paidInstallments: 4, remainingCents: cents(0) },
+          { ...debt, id: 'inactive', active: false },
+        ]} creditCards={[]} transactions={[
+          tx({ id: 'expense', type: 'saida', value_cents: cents(150_000), date: '2026-11-05' }),
+        ]} startingBalanceCents={cents(0)} />);
+      await waitFor(() => expect(workerPostMessage).toHaveBeenCalledTimes(1));
+      expect(workerPostMessage.mock.calls[0]![0]).toMatchObject({
+        despesaFixaCents: 0, mediaVariavelCents: 50_000,
+        debtPaymentTerms: [{ paymentCents: 100_000, remainingMonths: 2 }],
+      });
     } finally {
       vi.useRealTimers();
     }
