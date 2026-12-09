@@ -424,6 +424,10 @@ A homologação do chat mostrou que “Quanto recebi este mês?” era confundid
 
 A revisão local verificou que o cartão de recorrências e a proposta de orçamento no Briefing já existem. Neste recorte, o modo privacidade retira a lista de 1 Toque e a prévia da tela; desligar a privacidade não reabre a prévia. Uma ação já confirmada pode terminar no mesmo lançamento: o botão fica indisponível enquanto registro e vínculo estão em curso. Os testes usam o cartão e a confirmação reais no DOM, com gravação e vínculo simulados; não alteram o banco. Falta validar, em um recorte separado, a recuperação quando o lançamento é criado mas a marcação da recorrência falha. Não presumir que é seguro confirmar de novo. A mudança cobre o cartão de recorrências, não todo o Briefing nem as outras áreas da Home.
 
+**Publicação da privacidade em recorrências.** [PR #764](https://github.com/welitonsp/quantum-finance/pull/764) no domínio oficial, SHA `6000ec12535e90042dee165f4c1f57ae5248b7cf`, Vercel `dpl_DdKQK6Ld3rw4hDqygGNF2HReA4xo`. [65 testes de navegador](https://github.com/welitonsp/quantum-finance/actions/runs/48244462320/job/148102304098) passaram na primeira tentativa após a correção da montagem de teste do painel.
+
+**Registro criado, vínculo não confirmado.** Um teste simula criação com ID e falha no retorno do vínculo. O cartão fecha a confirmação, informa que o lançamento existe e manda conferir Movimentações, sem exibir sucesso completo, refazer gravação ou oferecer novo registro para a mesma recorrência e mês no cartão aberto. O aviso acompanha o modo privacidade. A proteção não persiste após remontar/recarregar, nem cobre resposta perdida da própria criação. Uma garantia entre sessões exige contrato idempotente ou conciliação com o servidor, fora deste recorte.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).

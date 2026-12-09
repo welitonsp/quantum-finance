@@ -60,6 +60,29 @@ describe('OneTouchActionsCard', () => {
     expect(mark).not.toHaveBeenCalled();
   });
 
+  it('avisa quando o lançamento existe mas o vínculo não foi confirmado', async () => {
+    runAction.mockResolvedValue({ id: 'lancamento-ficticio', decisionId: null });
+    mark.mockRejectedValue(new Error('Resposta fictícia do vínculo'));
+    render(<PrivacyProvider><Fixture /></PrivacyProvider>);
+    fireEvent.click(screen.getByRole('button', { name: 'Registrar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('O lançamento foi criado, mas não foi possível confirmar o vínculo com a recorrência.');
+    expect(alert).toHaveTextContent('Confira em Movimentações antes de registrar de novo.');
+    expect(screen.queryByText('Ação registrada com sucesso.')).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Registrar' })).not.toBeInTheDocument();
+
+    togglePrivacy();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    togglePrivacy();
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Registrar' })).not.toBeInTheDocument();
+    expect(runAction).toHaveBeenCalledTimes(1);
+    expect(mark).toHaveBeenCalledTimes(1);
+  });
+
   it('mantém o vínculo do mesmo lançamento já confirmado, sem abrir uma nova proposta', async () => {
     let finishMark!: () => void;
     runAction.mockResolvedValue({ id: 'lancamento-ficticio', decisionId: null });
