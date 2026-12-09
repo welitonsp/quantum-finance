@@ -191,7 +191,7 @@ O campo de busca alimenta diretamente os filtros de descrição e categoria, inc
 
 ### Movimentações · Foco da busca global durante edição
 
-O formulário de movimentações suspende o foco e o Escape enquanto a busca global está por cima; não descarta nem salva uma edição ao fechar a busca. Enter em “Nova Transação” abre outro formulário limpo. O teste com temporizador reproduziu o foco roubado antes da correção; o teste de navegador mantém as verificações de foco e campos vazios, além de cobrir a volta à edição por Escape. O PR #749 não foi mesclado após duas execuções em que esse cenário só passou na repetição, embora seus unitários tenham passado.
+O formulário de movimentações suspende o foco e o Escape enquanto a busca global está por cima; a busca consome Escape sem propagar ao formulário atrás, inclusive ao fechar com consulta vazia. Fechar a busca não descarta nem salva a edição. Enter em “Nova Transação” abre outro formulário limpo. O teste com temporizador reproduziu o foco roubado antes da correção; o teste de navegador mantém as verificações de foco e campos vazios, além de cobrir a volta à edição por Escape. O PR #749 não foi mesclado após duas execuções em que esse cenário só passou na repetição, embora seus unitários tenham passado.
 
 ### C11 · Projeções e auditoria na Central Quantum AI
 

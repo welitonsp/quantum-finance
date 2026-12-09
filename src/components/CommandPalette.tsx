@@ -170,8 +170,12 @@ export default function CommandPalette({ isOpen, onClose, onNewTransaction }: Pr
       const cmd = filtered[focusIdx];
       if (cmd) { cmd.action(); if (!NAV_IDS.has(cmd.id)) onClose(); }
     } else if (e.key === 'Escape') {
-      if (query !== '') { e.stopPropagation(); setQuery(''); }
-      else { onClose(); }
+      // Closing can synchronously restore the editor's Escape listener.
+      // Keep this event in the palette even when the query is already empty.
+      e.preventDefault();
+      e.stopPropagation();
+      if (query !== '') setQuery('');
+      else onClose();
     }
   };
 
