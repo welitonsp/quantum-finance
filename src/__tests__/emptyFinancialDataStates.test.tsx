@@ -871,7 +871,9 @@ describe('Gêmeo — transparência das fontes de receita', () => {
     vi.setSystemTime(new Date(2026, 11, 9, 12));
     try {
       renderIncome([...transactions], [recurringSalary]);
-      const format = (value: number) => (value / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+      const format = (value: number) => (value / 100)
+        .toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+        .replace(/\s+/g, ' ');
       expect(screen.getByTestId('gemelo-projected-income')).toHaveTextContent(format(500_000));
       expect(screen.getByTestId('gemelo-historical-income')).toHaveTextContent(format(historical));
       expect(screen.getByText(/Receitas complementares podem ficar de fora/i)).toBeInTheDocument();
