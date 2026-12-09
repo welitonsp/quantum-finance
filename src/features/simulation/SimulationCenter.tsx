@@ -202,17 +202,17 @@ function SimulationCenterWithHistory({ transactions, startingBalanceCents: saldo
 
   // null = sem dados para simular. Nunca usar números de exemplo: a simulação
   // exibiria P10/P50/P90 fictícios como se fossem do usuário.
+  const currentMonthKey = localMonthKey();
   const stats = useMemo<SimStats | null>(() => {
     if (!transactions || transactions.length === 0) return null;
 
-    // Mesma chave de mês do Gêmeo: datas inválidas (antes viravam bucket "NaN-NaN")
-    // e meses futuros (parcelas a vencer) não entram nas médias.
+    // Um mês em andamento não é comparável a um mês encerrado.
+    // Excluir o mês atual também evita contabilizar lançamentos agendados nele.
     const byMonth: Record<string, { r: number; d: number }> = {};
-    const currentMonthKey = localMonthKey();
     transactions.forEach(tx => {
       if (tx.value_cents === undefined) return;
       const key = transactionMonthKey(tx);
-      if (!key || key > currentMonthKey) return;
+      if (!key || key >= currentMonthKey) return;
       const direction = budgetFlowDirection(tx);
       if (direction === null) return;
       if (!byMonth[key]) byMonth[key] = { r: 0, d: 0 };
@@ -235,7 +235,7 @@ function SimulationCenterWithHistory({ transactions, startingBalanceCents: saldo
       mediaVariavelCents:  Math.round(avgDespesa * 0.35),
       desvioVariavelCents: Math.max(stddev, Math.round(avgDespesa * 0.08)),
     };
-  }, [transactions]);
+  }, [transactions, currentMonthKey]);
 
   useEffect(() => {
     const worker = new MonteCarloWorker() as Worker;
@@ -343,7 +343,7 @@ function SimulationCenterWithHistory({ transactions, startingBalanceCents: saldo
           <Info className="w-8 h-8 text-quantum-fgMuted" />
           <p className="text-sm font-semibold text-quantum-fg">Dados insuficientes para simular</p>
           <p className="text-xs text-quantum-fgMuted max-w-md">
-            Registre ou importe suas transações para ver a simulação Monte Carlo.
+            Para simular, é preciso ter lançamentos de receita ou despesa de pelo menos um mês encerrado. O mês atual ainda não entra na média.
           </p>
           <button
             type="button"
@@ -407,7 +407,7 @@ function SimulationCenterWithHistory({ transactions, startingBalanceCents: saldo
           <div className="bg-quantum-bg/90 backdrop-blur-2xl border border-white/8 rounded-2xl p-5 space-y-3">
             <h3 className="text-[11px] font-semibold text-quantum-fgMuted pb-2 border-b border-quantum-border">Base de Cálculo</h3>
             <p className="text-[11px] text-quantum-fgMuted">
-              Histórico geral, incluindo o mês em curso quando há lançamentos.
+              A média usa apenas lançamentos de meses encerrados no histórico geral.
             </p>
             {([
               { label: 'Receita Mensal Média', value: stats.receitaMensalCents,  color: 'text-emerald-400' },

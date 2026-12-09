@@ -566,6 +566,37 @@ describe('SimulationCenter — buckets de mês', () => {
     expect(screen.getByText(/R\$\s?4\.000/)).toBeInTheDocument();
   });
 
+  it('calcula a média só com meses encerrados, mesmo com lançamentos no mês atual', async () => {
+    vi.setSystemTime(new Date(2026, 11, 9, 12));
+    const transactions: Transaction[] = [
+      tx({ id: 'closed', type: 'entrada', value_cents: cents(100_000), date: '2026-11-05' }),
+      tx({ id: 'current', type: 'entrada', value_cents: cents(10_000), date: '2026-12-05' }),
+      tx({ id: 'scheduled', type: 'entrada', value_cents: cents(20_000), date: '2026-12-28' }),
+    ];
+    try {
+      render(<SimulationCenter historyCoverage="complete" transactions={transactions} startingBalanceCents={cents(0)} />);
+      await waitFor(() => expect(workerPostMessage).toHaveBeenCalledTimes(1));
+      expect(workerPostMessage.mock.calls[0]![0]).toMatchObject({ receitaMensalCents: 100_000, desvioVariavelCents: 0 });
+      expect(screen.getByText(/lançamentos de meses encerrados/i)).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('explica a ausência de projeção quando só há lançamentos no mês aberto', async () => {
+    vi.setSystemTime(new Date(2026, 11, 9, 12));
+    const transactions = [tx({ type: 'entrada', value_cents: cents(10_000), date: '2026-12-05' })];
+    try {
+      render(<SimulationCenter historyCoverage="complete" transactions={transactions} startingBalanceCents={cents(0)} />);
+      expect(screen.getByRole('status')).toHaveTextContent(/mês encerrado/i);
+      expect(screen.queryByText('Cone de Incerteza')).not.toBeInTheDocument();
+      await new Promise(resolve => setTimeout(resolve, 400));
+      expect(workerPostMessage).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('usa a média real, sem pisos artificiais de receita/despesa', async () => {
     const small: Transaction[] = [
       tx({ id: 's-in', type: 'entrada', category: 'Salário', value_cents: cents(30000), date: '2026-05-05' }),
