@@ -55,6 +55,24 @@ describe('useAgentAction', () => {
     expect(envelope.idempotencyKey).toMatch(UUID_V4);
   });
 
+  it('preserva a chave enviada para repetir a mesma confirmação', async () => {
+    const key = '6afbdd40-e65c-4f66-b5b9-86d8ccc6ad77';
+    const proposal = pendingPurchase();
+    const ctx = { intent: 'simulate_purchase', question: 'q', idempotencyKey: key };
+    callMock.mockRejectedValueOnce({ code: 'unavailable', message: 'Resposta fictícia perdida' })
+      .mockResolvedValueOnce({ data: { id: 'tx-1' } });
+    const { result } = renderHook(() => useAgentAction());
+
+    await act(async () => {
+      await expect(result.current.runAction(proposal, ctx)).rejects.toMatchObject({ code: 'unavailable' });
+    });
+    await act(async () => {
+      await expect(result.current.runAction(proposal, ctx)).resolves.toMatchObject({ id: 'tx-1' });
+    });
+    expect(callMock.mock.calls[0]?.[0].idempotencyKey).toBe(key);
+    expect(callMock.mock.calls[1]?.[0]).toEqual(callMock.mock.calls[0]?.[0]);
+  });
+
   it('normaliza decisionId ausente para null', async () => {
     callMock.mockResolvedValue({ data: { id: 'tx-2' } });
     const { result } = renderHook(() => useAgentAction());

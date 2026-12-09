@@ -22,6 +22,8 @@ import { executeAgentActionSupabase } from './supabase/agentActionSupabase';
 export type AgentActionStatus = 'idle' | 'running' | 'success' | 'error';
 
 export interface AgentActionContext {
+  /** Mesma chave UUID v4 somente para reenvio da mesma confirmação sem modificar a proposta. */
+  idempotencyKey?: string;
   /** Intenção do agente (enum server: `simulate_purchase`, `create_budget_proposal`, …). */
   intent: string;
   /** Pergunta/resumo legível mostrado ao humano antes da confirmação (auditado). */
@@ -108,7 +110,7 @@ export function useAgentAction() {
           intent:         ctx.intent,
           question:       ctx.question,
           toolsUsed:      ctx.toolsUsed ?? [],
-          idempotencyKey: crypto.randomUUID(),
+          idempotencyKey: ctx.idempotencyKey ?? crypto.randomUUID(),
         };
         if (ctx.snapshotRef !== undefined)      envelope['snapshotRef']      = ctx.snapshotRef;
         if (ctx.simulationResult !== undefined) envelope['simulationResult'] = ctx.simulationResult;
