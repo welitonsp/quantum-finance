@@ -193,6 +193,8 @@ O campo de busca alimenta diretamente os filtros de descrição e categoria, inc
 
 O formulário de movimentações suspende o foco e o Escape enquanto a busca global está por cima; a busca consome Escape sem propagar ao formulário atrás, inclusive ao fechar com consulta vazia. Fechar a busca não descarta nem salva a edição. Enter em “Nova Transação” abre outro formulário limpo. O teste com temporizador reproduziu o foco roubado antes da correção; o teste de navegador mantém as verificações de foco e campos vazios, além de cobrir a volta à edição por Escape. O PR #749 não foi mesclado após duas execuções em que esse cenário só passou na repetição, embora seus unitários tenham passado.
 
+**Publicação da correção de foco.** [PR #750](https://github.com/welitonsp/quantum-finance/pull/750) confirmado em produção no SHA `8d0443fe631791e99c5dc7b9c74a5b532555ea07`. O [cenário do teclado e os 63 testes de navegador](https://github.com/welitonsp/quantum-finance/actions/runs/48196274110/job/147941109121) passaram sem repetição no mesmo SHA validado do PR.
+
 ### C11 · Projeções e auditoria na Central Quantum AI
 
 A Central não renderiza indicadores, anomalias ou relatório enquanto o histórico estiver carregando, indisponível, filtrado ou paginado. O estado parcial permite carregar mais sem sair da Central. A auditoria recebe só as movimentações do recorte apresentado, não é gerada com recorte vazio ou superior ao limite de 50 linhas do contexto e não reaproveita relatório anterior após perder cobertura ou trocar o mês. A comparação de anomalias não afirma estabilidade sem despesas no mês selecionado e nos três meses anteriores. O recorte não revisa a fórmula de despesas fixas, não muda o motor de projeções, a Home, o provedor nem o banco.
@@ -321,7 +323,13 @@ O Copilot compara as duas últimas semanas encerradas (segunda a domingo, no fus
 
 ### C04 · Periodicidade das assinaturas no Copilot
 
-O alerta soma somente assinaturas de despesa ativas e apresenta R$/mês e R$/ano separadamente, sem converter o preço anual em cobrança mensal. Mantém o comportamento legado de mensal quando falta frequência e de saída quando falta tipo. Dá preferência ao valor em centavos e usa o campo legado em reais apenas na ausência de centavos. Mostra valores cadastrados, não vencimentos nem débitos confirmados. Sem alterar cadastros ou armazenamento. **A conferir em separado:** lançamentos futuros podem entrar no ritmo observado do mês e distorcer as estimativas.
+O alerta soma somente assinaturas de despesa ativas e apresenta R$/mês e R$/ano separadamente, sem converter o preço anual em cobrança mensal. Mantém o comportamento legado de mensal quando falta frequência e de saída quando falta tipo. Dá preferência ao valor em centavos e usa o campo legado em reais apenas na ausência de centavos. Mostra valores cadastrados, não vencimentos nem débitos confirmados. Sem alterar cadastros ou armazenamento.
+
+**Publicação da periodicidade das assinaturas.** [PR #748](https://github.com/welitonsp/quantum-finance/pull/748) em produção, SHA `a546be4d0e39226a42816d7a9eab3705583b5373`. Passaram [52 testes direcionados no CI](https://github.com/welitonsp/quantum-finance/actions/runs/48185978616/job/147901010702) e [63 testes de navegador](https://github.com/welitonsp/quantum-finance/actions/runs/48185978616/job/147905697191).
+
+### C04 · Período observado no Quantum Copilot
+
+Na base mensal do Copilot, entradas e saídas só entram do primeiro dia do mês até a data civil de hoje, no fuso do aparelho. Lançamentos futuros do mesmo mês não alteram o ritmo de caixa, o pico por categoria ou a taxa de poupança. O corte não altera lançamentos, outras métricas ou vencimentos. Em teste sintético, adicionar gastos e receitas de amanhã não mudou a estimativa de 20 dias, o alerta por categoria nem os 50% observados. **Próxima conferência:** distinguir aporte/resgate de consumo e renda nos alertas de gastos e sobra, seguindo a classificação de orçamento sem modificar a conciliação do caixa.
 
 ## Atualização após a primeira homologação
 
