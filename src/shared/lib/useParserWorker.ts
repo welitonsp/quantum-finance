@@ -38,6 +38,23 @@ export function useParserWorker() {
   const workerRef  = useRef<Worker | null>(null);
   const pendingRef = useRef<Map<string, PendingRequest>>(new Map());
 
+  const rejectPending = useCallback((error: WorkerError) => {
+    const requests = [...pendingRef.current.values()];
+    pendingRef.current.clear();
+    requests.forEach(({ reject }) => reject(error));
+  }, []);
+
+  const stopWorker = useCallback((worker: Worker) => {
+    if (workerRef.current !== worker) return;
+    workerRef.current = null;
+    worker.onmessage = null;
+    worker.onerror = null;
+    worker.terminate();
+    const error = new Error('Leitura do arquivo cancelada.');
+    error.name = 'AbortError';
+    rejectPending(error);
+  }, [rejectPending]);
+
   useEffect(() => {
     const worker = new ParserWorker();
 
@@ -62,38 +79,37 @@ export function useParserWorker() {
 
     worker.onerror = (event: ErrorEvent) => {
       logSanitizedFirebaseError('import_parse_worker', event.message);
-      pendingRef.current.forEach(({ reject }) => {
-        reject(new Error(`Worker crash: ${event.message}`));
-      });
-      pendingRef.current.clear();
+      rejectPending(new Error(`Worker crash: ${event.message}`));
     };
 
     workerRef.current = worker;
-    return () => { worker.terminate(); workerRef.current = null; };
-  }, []);
+    return () => stopWorker(worker);
+  }, [stopWorker, rejectPending]);
 
   const parseFile = useCallback((file: File, opts: Record<string, unknown> = {}): Promise<ParsedFile> => {
     return new Promise((resolve, reject) => {
-      if (!workerRef.current) {
+      const worker = workerRef.current;
+      if (!worker) {
         reject(new Error('Parser worker não está disponível.'));
         return;
       }
 
       const ext = file.name.split('.').pop()?.toLowerCase() ?? '';
-      const id  = crypto.randomUUID();
+      const id = crypto.randomUUID();
+      // Track the request while reading the file, not just after dispatch.
+      pendingRef.current.set(id, { resolve, reject });
 
-      file.arrayBuffer()
-        .then((buffer) => {
-          pendingRef.current.set(id, { resolve, reject });
-          workerRef.current?.postMessage(
-            { id, type: ext, buffer, fileName: file.name, ...opts },
-            [buffer],
-          );
-        })
-        .catch((e: unknown) => {
+      void (async () => {
+        try {
+          const buffer = await file.arrayBuffer();
+          if (workerRef.current !== worker || !pendingRef.current.has(id)) return;
+          worker.postMessage({ id, type: ext, buffer, fileName: file.name, ...opts }, [buffer]);
+        } catch (e: unknown) {
+          if (!pendingRef.current.delete(id)) return;
           const err = e as Error;
           reject(new Error(`Falha ao ler o arquivo "${file.name}": ${err.message}`));
-        });
+        }
+      })();
     });
   }, []);
 
@@ -102,10 +118,9 @@ export function useParserWorker() {
   }, [parseFile]);
 
   const terminateWorker = useCallback(() => {
-    workerRef.current?.terminate();
-    workerRef.current = null;
-    pendingRef.current.clear();
-  }, []);
+    const worker = workerRef.current;
+    if (worker) stopWorker(worker);
+  }, [stopWorker]);
 
   return { parseFile, parseFileWithMapping, terminateWorker };
 }
