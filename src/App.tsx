@@ -564,6 +564,11 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                         debts={debts}
                         creditCards={creditCards}
                         historyCoverage={historyCoverage}
+                        commitmentCoverage={
+                          recurringLoading || debtsLoading || creditCardsLoading ? 'loading'
+                            : recurringError !== null || debtsError !== null || !creditCardsReady ? 'unavailable'
+                              : 'complete'
+                        }
                         transactions={allTransactions}
                         startingBalanceCents={
                           typeof moduleBalances?.geral?.saldo === 'number'

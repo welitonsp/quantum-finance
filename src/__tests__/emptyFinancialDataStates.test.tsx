@@ -181,6 +181,7 @@ describe('GemeloFinanceiro — estado vazio', () => {
       <GemeloFinanceiro
         uid="uid-test"
         historyCoverage={historyCoverage}
+        commitmentCoverage="complete"
         recurringTasks={recurringTasks}
         debts={[]}
         creditCards={[]}
@@ -210,7 +211,7 @@ describe('GemeloFinanceiro — estado vazio', () => {
     expect(workerPostMessage).toHaveBeenCalledTimes(1);
 
     view.rerender(
-      <GemeloFinanceiro uid="uid-test" historyCoverage="partial" recurringTasks={[]} debts={[]}
+      <GemeloFinanceiro uid="uid-test" commitmentCoverage="complete" historyCoverage="partial" recurringTasks={[]} debts={[]}
         creditCards={[]} transactions={historyTransactions} startingBalanceCents={cents(0)} />,
     );
 
@@ -220,10 +221,38 @@ describe('GemeloFinanceiro — estado vazio', () => {
     expect(workerPostMessage).toHaveBeenCalledTimes(1);
 
     view.rerender(
-      <GemeloFinanceiro uid="uid-test" historyCoverage="complete" recurringTasks={[]} debts={[]}
+      <GemeloFinanceiro uid="uid-test" commitmentCoverage="complete" historyCoverage="complete" recurringTasks={[]} debts={[]}
         creditCards={[]} transactions={historyTransactions} startingBalanceCents={cents(0)} />,
     );
     expect(screen.queryByText(/R\$\s?22\.222/)).not.toBeInTheDocument();
+    await screen.findByText(/R\$\s?22\.222/);
+    expect(workerPostMessage).toHaveBeenCalledTimes(2);
+  });
+
+  it('não reaproveita projeções quando os compromissos deixam de estar disponíveis', async () => {
+    const props = {
+      uid: 'uid-test',
+      historyCoverage: 'complete' as const,
+      recurringTasks: [], debts: [], creditCards: [],
+      transactions: historyTransactions,
+      startingBalanceCents: cents(0),
+    };
+    const renderState = (commitmentCoverage: 'loading' | 'unavailable' | 'complete') =>
+      <GemeloFinanceiro {...props} commitmentCoverage={commitmentCoverage} />;
+    const view = render(renderState('loading'));
+    expect(screen.getByRole('status')).toHaveTextContent('Carregando compromissos');
+    expect(workerPostMessage).not.toHaveBeenCalled();
+
+    view.rerender(renderState('complete'));
+    await screen.findByText(/R\$\s?22\.222/);
+
+    view.rerender(renderState('unavailable'));
+    expect(screen.getByRole('status')).toHaveTextContent('Não foi possível confirmar os compromissos');
+    expect(screen.queryByText(/R\$\s?22\.222/)).not.toBeInTheDocument();
+    expect(workerTerminate).toHaveBeenCalledTimes(1);
+    expect(workerPostMessage).toHaveBeenCalledTimes(1);
+
+    view.rerender(renderState('complete'));
     await screen.findByText(/R\$\s?22\.222/);
     expect(workerPostMessage).toHaveBeenCalledTimes(2);
   });
@@ -234,7 +263,7 @@ describe('GemeloFinanceiro — estado vazio', () => {
     expect(workerPostMessage.mock.calls[0]![0]).toMatchObject({ saldoCents: -1050 });
 
     view.rerender(
-      <GemeloFinanceiro uid="uid-test" historyCoverage="complete" recurringTasks={[]} debts={[]}
+      <GemeloFinanceiro uid="uid-test" commitmentCoverage="complete" historyCoverage="complete" recurringTasks={[]} debts={[]}
         creditCards={[]} transactions={historyTransactions} startingBalanceCents={null} />,
     );
 
@@ -245,7 +274,7 @@ describe('GemeloFinanceiro — estado vazio', () => {
     expect(workerPostMessage).toHaveBeenCalledTimes(1);
 
     view.rerender(
-      <GemeloFinanceiro uid="uid-test" historyCoverage="complete" recurringTasks={[]} debts={[]}
+      <GemeloFinanceiro uid="uid-test" commitmentCoverage="complete" historyCoverage="complete" recurringTasks={[]} debts={[]}
         creditCards={[]} transactions={historyTransactions} startingBalanceCents={cents(0)} />,
     );
     await screen.findByText(/R\$\s?22\.222/);
@@ -304,7 +333,7 @@ describe('GemeloFinanceiro — estado vazio', () => {
     await screen.findByText(/R\$\s?22\.222/);
 
     view.rerender(
-      <GemeloFinanceiro uid="uid-test" historyCoverage="complete" recurringTasks={[]} debts={[]} creditCards={[]} transactions={[]} startingBalanceCents={cents(0)} />,
+      <GemeloFinanceiro uid="uid-test" commitmentCoverage="complete" historyCoverage="complete" recurringTasks={[]} debts={[]} creditCards={[]} transactions={[]} startingBalanceCents={cents(0)} />,
     );
 
     expect(screen.getByText('Dados insuficientes para simular')).toBeInTheDocument();

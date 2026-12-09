@@ -93,6 +93,7 @@ interface Props {
   creditCards: CreditCardWithMetrics[];
   transactions: Transaction[];
   startingBalanceCents: Centavos | null;
+  commitmentCoverage: 'loading' | 'unavailable' | 'complete';
   historyCoverage: 'loading' | 'partial' | 'filtered' | 'unavailable' | 'complete';
 }
 
@@ -215,14 +216,15 @@ const HISTORY_NOTICES = {
 } as const;
 
 export default function GemeloFinanceiro(props: Props) {
-  const { historyCoverage, startingBalanceCents } = props;
-  if (historyCoverage === 'complete' && startingBalanceCents !== null) {
+  const { historyCoverage, startingBalanceCents, commitmentCoverage } = props;
+  if (historyCoverage === 'complete' && startingBalanceCents !== null && commitmentCoverage === 'complete') {
     return <GemeloFinanceiroComHistorico {...props} startingBalanceCents={startingBalanceCents} />;
   }
 
-  const notice = historyCoverage === 'complete'
-    ? 'Saldo de partida indisponível. A simulação volta quando o saldo atual for carregado.'
-    : HISTORY_NOTICES[historyCoverage];
+  const notice = historyCoverage !== 'complete' ? HISTORY_NOTICES[historyCoverage]
+    : startingBalanceCents === null ? 'Saldo de partida indisponível. A simulação volta quando o saldo atual for carregado.'
+      : commitmentCoverage === 'loading' ? 'Carregando compromissos para simular…'
+        : 'Simulação pausada. Não foi possível confirmar os compromissos (recorrências, dívidas e cartões).';
 
   // Desmontar o simulador invalida o worker e resultados do recorte anterior.
   return (
