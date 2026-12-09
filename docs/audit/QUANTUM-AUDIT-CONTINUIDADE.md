@@ -341,7 +341,13 @@ O pico por categoria, a comparação de semanas e a sobra do mês seguem a class
 
 ### M-01 · Ciclo de leitura de arquivos
 
-Ao encerrar a leitura ou sair do componente, as solicitações pendentes são canceladas tanto antes como depois de enviar o arquivo ao leitor. Uma leitura atrasada não é enviada ao leitor encerrado. Testes isolados cobrem respostas fora da ordem, saldo do OFX, pedido de senha PDF, opções de mapeamento CSV e cancelamento. Não usa arquivos reais, não lê credenciais e não altera lançamentos ou o parser. A interpretação do conteúdo do PDF pelo leitor real ainda precisa de teste sintético próprio.
+Ao encerrar a leitura ou sair do componente, as solicitações pendentes são canceladas tanto antes como depois de enviar o arquivo ao leitor. Uma leitura atrasada não é enviada ao leitor encerrado. Testes isolados cobrem respostas fora da ordem, saldo do OFX, pedido de senha PDF, opções de mapeamento CSV e cancelamento. Não usa arquivos reais, não lê credenciais e não altera lançamentos ou o parser.
+
+**Publicação do cancelamento de leituras.** [PR #752](https://github.com/welitonsp/quantum-finance/pull/752) publicado no SHA `1a39c5559cd5cd4dfc534aab3454d91c3b173da8`. Cinco testes focados passaram e a [suíte do navegador](https://github.com/welitonsp/quantum-finance/actions/runs/48205454170/job/147970715913) passou 63 testes sem repetir tentativas.
+
+### M-01 · Prévia de PDF fictício
+
+O teste `e2e/tests/04-import-pdf.spec.ts` usa o importador e o leitor PDF.js reais com uma fatura sintética de texto em duas colunas. A prévia deve mostrar compra de R$ 1.234,56 em dezembro e estorno de R$ 7,04 em janeiro, sem aceitar 31/02. A consulta ao emulador precisa responder com sucesso e não retornar lançamentos antes da confirmação final nem após fechar a prévia. O cenário não altera as regras monetárias nem comprova suporte a PDF escaneado, protegido ou de outro emissor.
 
 ## Atualização após a primeira homologação
 
