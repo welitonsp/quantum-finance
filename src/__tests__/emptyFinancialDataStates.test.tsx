@@ -323,7 +323,7 @@ describe('GemeloFinanceiro — estado vazio', () => {
     renderGemelo([]);
 
     expect(screen.getByText('Dados insuficientes para simular')).toBeInTheDocument();
-    expect(screen.getByText(/registre ou importe suas transações para ver seu Gêmeo Financeiro/i)).toBeInTheDocument();
+    expect(screen.getByText(/lançamentos de um mês encerrado ou compromissos confirmados/i)).toBeInTheDocument();
     expect(screen.queryByText('Cone de Incerteza')).not.toBeInTheDocument();
     expect(screen.queryByText('DNA Financeiro')).not.toBeInTheDocument();
     expect(screen.queryByText('Probabilidade de Sobrevivência')).not.toBeInTheDocument();
