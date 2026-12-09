@@ -337,6 +337,12 @@ Na base mensal do Copilot, entradas e saídas só entram do primeiro dia do mês
 
 O pico por categoria, a comparação de semanas e a sobra do mês seguem a classificação do orçamento. Compras contam como gasto; fatura paga não repete a compra. Aportes, resgates e transferências não viram gastos ou receita, preservando rendimento reconhecido como receita. O pico exige ao menos cinco despesas históricas, não cinco lançamentos de qualquer natureza. A sobra compara receitas e gastos registrados no período; não afirma que a diferença foi aplicada nem muda o cálculo do caixa. A classificação reutiliza os sinais existentes, sem heurísticas novas de conciliação.
 
+**Publicação da classificação do orçamento do Copilot.** [PR #751](https://github.com/welitonsp/quantum-finance/pull/751) confirmado em produção, SHA `080ae4b2aed4f63111b7d8e35668466974d9557d`. A [suíte do navegador](https://github.com/welitonsp/quantum-finance/actions/runs/48202172287/job/147960351609) passou 63 testes, incluindo o da busca sem repetição.
+
+### M-01 · Ciclo de leitura de arquivos
+
+Ao encerrar a leitura ou sair do componente, as solicitações pendentes são canceladas tanto antes como depois de enviar o arquivo ao leitor. Uma leitura atrasada não é enviada ao leitor encerrado. Testes isolados cobrem respostas fora da ordem, saldo do OFX, pedido de senha PDF, opções de mapeamento CSV e cancelamento. Não usa arquivos reais, não lê credenciais e não altera lançamentos ou o parser. A interpretação do conteúdo do PDF pelo leitor real ainda precisa de teste sintético próprio.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).

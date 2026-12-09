@@ -26,7 +26,7 @@
 **Ambiente e limites.** O frontend publicado seleciona Supabase para login e dados. Os PRs [#669](https://github.com/welitonsp/quantum-finance/pull/669) e [#671](https://github.com/welitonsp/quantum-finance/pull/671) foram integrados. O estado das migrations hospedadas e a homologação pendente constam no [runbook de MFA](security/MFA_OBRIGATORIO_2026-12-07.md). Os testes usam dados fictícios.
 
 
-**Continuidade da auditoria:** as entregas por componente e as pendências de integridade estão no [registro de continuidade](audit/QUANTUM-AUDIT-CONTINUIDADE.md), com link de PR, testes e SHA do domínio. O [#749](https://github.com/welitonsp/quantum-finance/pull/749) já está publicado: o mês observado pelo Copilot não inclui datas futuras. O próximo recorte do Copilot separa consumo de aporte e resgate; os trabalhos de Home e banco hospedado continuam em trilhas separadas.
+**Continuidade da auditoria:** as entregas por componente e as pendências de integridade estão no [registro de continuidade](audit/QUANTUM-AUDIT-CONTINUIDADE.md), com link de PR, testes e SHA do domínio. O [#749](https://github.com/welitonsp/quantum-finance/pull/749) já está publicado: o mês observado pelo Copilot não inclui datas futuras. O [#751](https://github.com/welitonsp/quantum-finance/pull/751) já separa consumo de aportes e resgates. Na fila técnica, M-01 reforça a verificação da importação. Home e banco hospedado continuam em trilhas separadas.
 
 ## 1. Executável por agente (código, ordem sugerida)
 
@@ -37,7 +37,7 @@
 | 3 | **F-01 follow-up — UI mirror do consent IA — FECHADO** — `useAiConsent` (realtime) + `AiConsentGate` nas 3 abas de IA e no chat flutuante, CTA para Governança/Privacidade. Follow-up menor: gate na categorização em lote do import (avaliar no L-03). | Ext. F-01 | UI | ✅ |
 | 4 | **L-04 — ErrorBoundaries por feature — FECHADO** — `ErrorBoundary` extraído para componente com `label` (fallback nomeado por grupo da sidebar) e `resetKey={currentPage}` (crash numa página não trava mais a navegação; navegar recupera). Boundaries do chat/palette/settings com labels próprios. | Big Four L-04 | UI | ✅ |
 | 5 | **L-03 — higiene de tipos — FECHADO** — 21 `any` → **0** (meta era <10); `@ts-ignore` já estava zerado. Tooltip do TimelineWidget tipado; casts de fixture de teste convertidos para `as unknown as T`; todos os `eslint-disable` de `no-explicit-any` removidos. Pendente de decisão de produto (fora deste item): `cardId` inerte no `TransactionForm` — ganhar UI de seleção de cartão ou remover os ramos. | Big Four L-03 | `src/` | ✅ |
-| 6 | **M-01 reforço opcional de cobertura** — utils a 0% (`financialData`, `categoryRules`, `importActions`, `timingEvents`), branches soltos de `insightsEngine`; `useForecast`/workers (`parserWorker`, `pdfParser`) não são exercitáveis em jsdom (documentar exclusão ou testar via node). | Big Four M-01 | testes | ⬜ |
+| 6 | **M-01 reforço opcional de cobertura** — há suítes para previsão, regras de categoria e ações de importação. Após a cobertura do ciclo do leitor, falta verificar o conteúdo sintético no parser PDF/worker real e reavaliar os ramos de `insightsEngine` com relatório de cobertura atualizado. | Big Four M-01 | testes | ⬜ |
 
 ## 2. Owner / infra (fora do alcance de CI)
 
