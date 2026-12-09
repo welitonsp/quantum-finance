@@ -355,6 +355,12 @@ O teste `e2e/tests/04-import-pdf.spec.ts` usa o importador e o leitor PDF.js rea
 
 O [relatório V8](https://github.com/welitonsp/quantum-finance/actions/runs/48208000163/job/147976710176) do #753 mostrou 94,35% de ramos no motor puro `src/lib/insightsEngine.ts` e 70,83% no hook `src/hooks/useInsightsEngine.ts`. A leitura dos dois detectou um risco concreto no hook da tela Copilot: a tendência usava o mês até hoje, mas a despesa por categoria e as anomalias incluíam lançamentos futuros do mês inteiro. No teste de 3 de dezembro, um gasto fictício de R$ 9.900,00 agendado para dia 20 aparecia como anomalia e elevava R$ 303,03 para R$ 10.203,03, embora a tendência não o usasse. A correção reutiliza o mesmo recorte para todos os alertas; a consulta ao mês já encerrado continua completa. Não altera o motor puro, o Dashboard, o planejador nem o dado gravado. A distinção de consumo em relação a aportes e resgates nos alertas locais deve ser testada separadamente.
 
+**Publicação do recorte local.** [PR #754](https://github.com/welitonsp/quantum-finance/pull/754) verificado no domínio oficial, SHA `fb7818d8c49a41dcbf15e37032b0ec7b3fa1d5b7`, com [64 testes de navegador](https://github.com/welitonsp/quantum-finance/actions/runs/48210562753/job/147988512558) aprovados sem retentativa.
+
+### M-01 · Classificação dos alertas locais do Copilot
+
+A tela Copilot usa a mesma classificação de orçamento dos alertas da Home: aportes, resgates, transferências e pagamento de fatura não alteram gastos, tendências ou anomalias. Salário e rendimentos reconhecidos seguem como receita. Uma compra fictícia de R$ 100,01 continua em R$ 100,01 na categoria mesmo com aporte de R$ 9.900,00; um rendimento de R$ 123,45 entra na comparação como receita. Os testes distinguem um aporte fora do padrão de uma compra fora do padrão. A mudança não altera saldos, lançamentos, conciliação, planejamento ou o motor puro. Este recorte encerra M-01 por risco, sem prometer cobertura de todos os formatos PDF ou ramos. Após a homologação, confira C08 (obrigações de grupos) antes de abrir mudança, sem acesso a dados reais ou aplicação de migrations.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).

@@ -228,3 +228,39 @@ describe('useInsightsEngine: janela dos alertas locais', () => {
     }
   });
 });
+
+describe('classificação do orçamento nos alertas locais', () => {
+  const compra = makeTx({ id: 'compra', value_cents: 10001 as Centavos });
+  const aporte = makeTx({ id: 'aporte', category: 'Investimento', value_cents: 990000 as Centavos });
+  const resgate = makeTx({ id: 'resgate', type: 'receita', description: 'Resgate CDB', value_cents: 450000 as Centavos });
+  const transferencia = makeTx({ id: 'transferencia', type: 'transferencia', value_cents: 82000 as Centavos });
+  const fatura = makeTx({ id: 'fatura', paidInvoiceMonth: '2026-06', value_cents: 40000 as Centavos });
+  const renda = makeTx({ id: 'salario', type: 'entrada', description: 'Salário', value_cents: 100000 as Centavos });
+  const rendimento = makeTx({
+    id: 'rendimento', type: 'receita', description: 'REND PAGO APLIC AUT', value_cents: 12345 as Centavos,
+  });
+  const movimentos = [aporte, resgate, transferencia, fatura];
+
+  it('soma a compra, não o aporte, a transferência ou o pagamento da fatura', () => {
+    expect(computeTopExpenses([compra, renda, rendimento, ...movimentos])).toEqual([
+      { category: 'alimentação', totalCents: 10001, count: 1, share: 1 },
+    ]);
+  });
+
+  it('não acusa mudança por movimentação de patrimônio, mas preserva salário e rendimento', () => {
+    const base = [compra, renda];
+    expect(computeTrend([...base, ...movimentos], base)).toBeNull();
+    expect(computeTrend([...base, ...movimentos, rendimento], base)).toMatchObject({
+      type: 'income_up', currentCents: 112345, previousCents: 100000,
+    });
+  });
+
+  it('não confunde um aporte fora do padrão com uma compra fora do padrão', () => {
+    const gastos = [1, 2, 3].map(i => ({ ...compra, id: `gasto-${i}` }));
+    const outrosAportes = [1, 2, 3].map(i => ({ ...aporte, id: `aporte-${i}`, value_cents: 20000 as Centavos }));
+    const compraAtipica = { ...compra, id: 'compra-atipica', value_cents: 300000 as Centavos };
+    const out = detectAnomalies([...gastos, ...outrosAportes, compraAtipica, ...movimentos]);
+    expect(out.map(item => item.transactionId)).toEqual(['compra-atipica']);
+    expect(buildSuggestions([], null, out).map(item => item.id)).toEqual(['anomaly_compra-atipica']);
+  });
+});
