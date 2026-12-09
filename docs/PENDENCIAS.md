@@ -75,4 +75,4 @@ Fase 1 (Radar de Compras) entregue (#363). Restam, em ordem:
 
 1. Corrigir pendências de integridade reproduzidas com dados fictícios; manter bloqueios que exigem emissor, banco hospedado ou decisão do responsável.
 2. Homologar o fluxo existente de Ação de 1 Toque antes de expandir o produto (itens 11–14). Não duplicar as entregas dos itens 1–6.
-3. Retomar MFA, provas em dispositivo e infraestrutura (itens 7–10) somente sob seus critérios e permissões. O redesign da Home continua separada; depende da comprovação das fontes e do teste de compreensão.
+3. Retomar MFA, provas em dispositivo e infraestrutura (itens 7–10) somente sob seus critérios e permissões. O redesign da Home continua separado; depende da comprovação das fontes e do teste de compreensão.
