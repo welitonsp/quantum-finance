@@ -468,6 +468,10 @@ O simulador existente renderizava DNA e Cone de Incerteza com uma amostra de lan
 
 **Publicação da classificação no Centro.** [PR #774](https://github.com/welitonsp/quantum-finance/pull/774), merge `95ab309d9cafa18d9bf4d3c4389575140c269d8a`, Vercel READY `dpl_B7kMT5DnUdLDir95SzwRMEiiSs15`. [65 testes de navegador](https://github.com/welitonsp/quantum-finance/actions/runs/48325638532/job/148385415905) passaram sem repetição.
 
+**Publicação da classificação no Gêmeo.** [PR #775](https://github.com/welitonsp/quantum-finance/pull/775), merge `79a9ba1a84f2f38cb1d21b33197ebd01c98668b5`, Vercel READY `dpl_Ac2kUsbzwGC58PpekuaLk18WpU2c` no domínio oficial. [65 testes de navegador](https://github.com/welitonsp/quantum-finance/actions/runs/48328917978/job/148395979904) passaram sem repetição; 30 testes locais na suíte focada. A mudança não alterou compromissos, saldo, janela nem fórmulas.
+
+**Próxima verificação: recorte histórico.** `App.tsx` entrega `displayedTransactions` ao Centro (mês/ano e módulo selecionados em `useFinancialData`) e `allTransactions` ao Gêmeo. As duas telas aceitam o mês atual no agrupamento. Exemplo para teste: com R$ 1.000 de despesa no mês fechado e R$ 100 no mês em curso, o Centro com o mês atual selecionado recebe apenas R$ 100, enquanto a média do Gêmeo é R$ 550. Reproduzir na interface com dados fictícios e decidir como tratar mês incompleto ou ausência de mês fechado antes de alterar o cálculo.
+
 **Histórico do Gêmeo e classificação (em homologação).** Transferências internas, pagamentos de fatura, aportes e resgates ficam fora da base histórica de receitas e despesas, conforme o classificador do orçamento, antes de agrupar por mês. Um mês só com esses movimentos não dilui as médias. Sem movimentos operacionais ou compromissos confirmados, a tela não simula; recorrências, dívidas, cartões, saldo de partida, janela e fórmula mantêm os contratos anteriores.
 
 ## Atualização após a primeira homologação
