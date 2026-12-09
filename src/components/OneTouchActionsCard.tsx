@@ -24,6 +24,7 @@ interface Props {
 interface DueTask {
   task: RecurringTask;
   daysUntilDue: number;
+  occurrenceMonth: string;
 }
 
 function dueLabel(daysUntilDue: number): string {
@@ -45,6 +46,10 @@ function daysInMonth(year: number, monthOneBased: number): number {
 
 function monthKey(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+}
+
+function occurrenceKey(uid: string, taskId: string, month: string): string {
+  return JSON.stringify([uid, taskId, month]);
 }
 
 function currentLocalDateKey(date = new Date()): string {
@@ -168,16 +173,18 @@ function OneTouchActionsCard({ uid, recurringTasks }: Props) {
   const { isPrivacyMode } = usePrivacy();
   const confirming = useRef(false);
   const [isConfirming, setIsConfirming] = useState(false);
-  const [activeTask, setActiveTask] = useState<RecurringTask | null>(null);
+  const [activeEntry, setActiveEntry] = useState<DueTask | null>(null);
+  const activeTask = activeEntry?.task ?? null;
   const [activeProposal, setActiveProposal] = useState<ActionProposal | null>(null);
   const [activeQuestion, setActiveQuestion] = useState('');
   const [dismissed, setDismissed] = useState<Set<string>>(new Set());
+  const [unconfirmedLinks, setUnconfirmedLinks] = useState<Set<string>>(new Set());
 
   const { status, error, runAction, reset } = useAgentAction();
 
   useEffect(() => {
     if (!isPrivacyMode) return;
-    setActiveTask(null);
+    setActiveEntry(null);
     setActiveProposal(null);
     setActiveQuestion('');
   }, [isPrivacyMode]);
@@ -187,13 +194,14 @@ function OneTouchActionsCard({ uid, recurringTasks }: Props) {
     const daysUntil = (date: Date): number => Math.round((date.getTime() - today.getTime()) / 86_400_000);
 
     return recurringTasks
-      .filter((task) => {
-        if (!task.active) return false;
+      .flatMap((task) => {
+        if (!task.active) return [];
         const occurrence = nextOneTouchOccurrence(task, today);
-        if (task.lastExecutedMonth === monthKey(occurrence)) return false;
-        return daysUntil(occurrence) <= 7;
+        const occurrenceMonth = monthKey(occurrence);
+        const daysUntilDue = daysUntil(occurrence);
+        if (task.lastExecutedMonth === occurrenceMonth || daysUntilDue > 7) return [];
+        return [{ task, daysUntilDue, occurrenceMonth }];
       })
-      .map((task) => ({ task, daysUntilDue: daysUntil(nextOneTouchOccurrence(task, today)) }))
       .sort((a, b) => a.daysUntilDue - b.daysUntilDue)
       .slice(0, 5);
   }, [recurringTasks]);
@@ -205,8 +213,9 @@ function OneTouchActionsCard({ uid, recurringTasks }: Props) {
 
   if (isPrivacyMode || visibleTasks.length === 0) return null;
 
-  const handleRegister = (task: RecurringTask) => {
-    if (isPrivacyMode || confirming.current) return;
+  const handleRegister = (entry: DueTask) => {
+    const { task, occurrenceMonth } = entry;
+    if (isPrivacyMode || confirming.current || unconfirmedLinks.has(occurrenceKey(uid, task.id, occurrenceMonth))) return;
     const amountCents = task.value_cents ?? toCentavos(task.value);
     const kind = isIncome(task.type ?? '') ? 'register_income' : 'register_purchase';
     const result = buildProposal(kind, {
@@ -217,13 +226,16 @@ function OneTouchActionsCard({ uid, recurringTasks }: Props) {
     });
     if (!result.ok) return;
     reset();
-    setActiveTask(task);
+    setActiveEntry(entry);
     setActiveProposal(result.proposal);
     setActiveQuestion(buildActionQuestion(result.proposal));
   };
 
   const handleConfirm = async () => {
-    if (isPrivacyMode || confirming.current || !activeProposal || !activeTask) return;
+    if (isPrivacyMode || confirming.current || !activeProposal || !activeEntry) return;
+    const { task: activeTask, occurrenceMonth: lastExecutedMonth } = activeEntry;
+    const key = occurrenceKey(uid, activeTask.id, lastExecutedMonth);
+    if (unconfirmedLinks.has(key)) return;
     confirming.current = true;
     setIsConfirming(true);
     try {
@@ -232,14 +244,14 @@ function OneTouchActionsCard({ uid, recurringTasks }: Props) {
         question: activeQuestion,
         toolsUsed: ['recurring_task_briefing'],
       });
-      const lastExecutedMonth = monthKey(nextOneTouchOccurrence(activeTask));
-      await markRecurringExecuted(uid, activeTask, actionResult.id, lastExecutedMonth);
-      setDismissed((prev) => {
-        const next = new Set(prev);
-        next.add(activeTask.id);
-        return next;
-      });
-      setActiveTask(null);
+      try {
+        await markRecurringExecuted(uid, activeTask, actionResult.id, lastExecutedMonth);
+        setDismissed((prev) => new Set(prev).add(activeTask.id));
+      } catch {
+        // O lançamento já existe. Não repita seu registro para tentar confirmar o vínculo.
+        setUnconfirmedLinks((prev) => new Set(prev).add(key));
+      }
+      setActiveEntry(null);
       setActiveProposal(null);
       reset();
     } catch {
@@ -252,7 +264,7 @@ function OneTouchActionsCard({ uid, recurringTasks }: Props) {
 
   const handleClose = () => {
     if (confirming.current) return;
-    setActiveTask(null);
+    setActiveEntry(null);
     setActiveProposal(null);
     reset();
   };
@@ -287,12 +299,14 @@ function OneTouchActionsCard({ uid, recurringTasks }: Props) {
       </div>
 
       <ul className="space-y-1.5">
-        {visibleTasks.map(({ task, daysUntilDue }) => {
+        {visibleTasks.map((entry) => {
+          const { task, daysUntilDue, occurrenceMonth } = entry;
+          const linkUnconfirmed = unconfirmedLinks.has(occurrenceKey(uid, task.id, occurrenceMonth));
           const amountCents = task.value_cents ?? toCentavos(task.value);
           return (
             <li
               key={task.id}
-              className="flex items-center gap-3 rounded-lg px-3 py-2 hover:bg-quantum-bg transition-colors"
+              className={`flex items-center gap-3 rounded-lg px-3 py-2 hover:bg-quantum-bg transition-colors ${linkUnconfirmed ? 'flex-wrap' : ''}`}
             >
               <span
                 className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border shrink-0 ${badgeClass(daysUntilDue)}`}
@@ -305,13 +319,20 @@ function OneTouchActionsCard({ uid, recurringTasks }: Props) {
               <span className="text-sm font-mono font-semibold text-quantum-fg shrink-0">
                 {formatBRL(amountCents)}
               </span>
-              <button
-                onClick={() => handleRegister(task)}
-                disabled={isConfirming}
-                className="text-xs font-semibold px-3 py-1 rounded-lg border border-amber-500/30 text-amber-400 hover:bg-amber-500/10 transition-colors shrink-0"
-              >
-                Registrar
-              </button>
+              {linkUnconfirmed ? (
+                <p role="alert" className="basis-full text-xs text-quantum-fgMuted">
+                  O lançamento foi criado, mas não foi possível confirmar o vínculo com a recorrência.
+                  Confira em Movimentações antes de registrar de novo.
+                </p>
+              ) : (
+                <button
+                  onClick={() => handleRegister(entry)}
+                  disabled={isConfirming}
+                  className="text-xs font-semibold px-3 py-1 rounded-lg border border-amber-500/30 text-amber-400 hover:bg-amber-500/10 transition-colors shrink-0"
+                >
+                  Registrar
+                </button>
+              )}
             </li>
           );
         })}

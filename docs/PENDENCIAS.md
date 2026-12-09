@@ -11,7 +11,7 @@
 
 ## Retomada do projeto — 2026-12-09
 
-**Agora:** manter as correções de integridade validadas no GitHub e no domínio oficial. A próxima frente de produto é homologar a Ação de 1 Toque que já existe, sem criar outro fluxo de confirmação. Movimentações preserva páginas abertas durante a atualização ([#763 publicado](https://github.com/welitonsp/quantum-finance/pull/763)).
+**Agora:** manter as correções de integridade validadas no GitHub e no domínio oficial. A próxima frente de produto é homologar a Ação de 1 Toque que já existe, sem criar outro fluxo de confirmação. Movimentações preserva páginas abertas durante a atualização ([#763 publicado](https://github.com/welitonsp/quantum-finance/pull/763)). O modo privacidade já protege o cartão de recorrências da Ação de 1 Toque ([#764 publicado](https://github.com/welitonsp/quantum-finance/pull/764)).
 
 **Pausados:** revisão da Home “Hoje”, backup real e migrations no banco hospedado. O MFA obrigatório no banco continua sem homologação hospedada; retomar somente com os critérios do [runbook de implantação](security/MFA_OBRIGATORIO_2026-12-07.md) e em janela autorizada. A Home atual permanece em produção. P10 protege Movimentações, Contas e Cartões, não todo o aplicativo.
 
@@ -58,7 +58,7 @@ Fase 1 (Radar de Compras) entregue (#363). Restam, em ordem:
 
 | # | Fase | Ideia central | Status |
 |---|------|---------------|--------|
-| 11 | **Ação de 1 Toque** | Recorrências e sugestão de orçamento no Briefing já têm prévia e confirmação. Resta validar consistência quando o lançamento é criado mas a marcação da recorrência falha. | 🔄 fluxo existente em homologação |
+| 11 | **Ação de 1 Toque** | Recorrências e sugestão de orçamento no Briefing já têm prévia e confirmação. Se o lançamento existe mas falta confirmar o vínculo, a tela avisa e não oferece registrar o mesmo mês de novo enquanto o cartão estiver montado. A recuperação entre sessões e resposta perdida ainda não estão resolvidas. | 🔄 fluxo existente em homologação |
 | 12 | **Gêmeo Financeiro** | Simulador de cenários unificado (`cardProjection` + `insightsEngine` + `forecast` + recorrentes, centavos inteiros, 24 meses). | ⬜ |
 | 13 | **Selo de Integridade** | Painel de verificabilidade para o usuário (rastreabilidade centavo a centavo, IA revalidada, LGPD hard-delete). | ⬜ |
 | 14 | **Copiloto que Cumpre** | Compromissos verificáveis auditados no Diário de Decisões (`/decisions`). | ⬜ |
