@@ -17,10 +17,17 @@ import type { ForecastEvent } from '../forecastMonteCarlo';
 const ctx = self as unknown as DedicatedWorkerGlobalScope;
 
 // ─── Message Contract ────────────────────────────────────────────────────────
+export interface DebtPaymentTerm {
+  paymentCents: number;
+  remainingMonths: number;
+}
+
 export interface MonteCarloRequest {
   saldoCents:           number;
   receitaMensalCents:   number;
   despesaFixaCents:     number;
+  /** Prestações estimadas a partir do mês 1, excluídas de despesaFixaCents. */
+  debtPaymentTerms?:    DebtPaymentTerm[];
   mediaVariavelCents:   number;
   desvioVariavelCents:  number;
   inflacaoBps?:         number;
@@ -80,6 +87,7 @@ function runMonteCarloSimulation(config: MonteCarloRequest): Omit<MonteCarloSucc
     saldoCents,
     receitaMensalCents,
     despesaFixaCents,
+    debtPaymentTerms = [],
     mediaVariavelCents,
     desvioVariavelCents,
     inflacaoBps        = 500,
@@ -94,7 +102,14 @@ function runMonteCarloSimulation(config: MonteCarloRequest): Omit<MonteCarloSucc
   const inflacaoMensal    = (inflacaoBps / 10000) / 12;
 
   const receitaAjustada = Math.round(receitaMensalCents  * salarioMultiplier);
-  const despFixaAjust   = Math.round(despesaFixaCents    * corteMultiplier);
+  // Conserva o ajuste existente, mas não estende uma dívida além do prazo.
+  const fixedByMonth = Array.from({ length: meses }, (_, index) => {
+    const month = index + 1;
+    const debtCents = debtPaymentTerms.reduce(
+      (sum, term) => sum + (month <= term.remainingMonths ? term.paymentCents : 0), 0,
+    );
+    return Math.round((despesaFixaCents + debtCents) * corteMultiplier);
+  });
   const mediaVarAjust   = Math.round(mediaVariavelCents  * corteMultiplier);
   const rnd             = makePrng(20260428);
 
@@ -107,7 +122,7 @@ function runMonteCarloSimulation(config: MonteCarloRequest): Omit<MonteCarloSucc
 
     for (let m = 1; m <= meses; m++) {
       const infFator = Math.pow(1 + inflacaoMensal, m);
-      const despFixaInfl = Math.round(despFixaAjust  * infFator);
+      const despFixaInfl = Math.round((fixedByMonth[m - 1] ?? 0) * infFator);
       const mediaVarInfl = Math.round(mediaVarAjust  * infFator);
 
       const ruido     = gaussianRandom(rnd);
