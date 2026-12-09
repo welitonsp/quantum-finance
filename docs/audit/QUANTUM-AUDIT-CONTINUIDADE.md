@@ -329,7 +329,13 @@ O alerta soma somente assinaturas de despesa ativas e apresenta R$/mês e R$/ano
 
 ### C04 · Período observado no Quantum Copilot
 
-Na base mensal do Copilot, entradas e saídas só entram do primeiro dia do mês até a data civil de hoje, no fuso do aparelho. Lançamentos futuros do mesmo mês não alteram o ritmo de caixa, o pico por categoria ou a taxa de poupança. O corte não altera lançamentos, outras métricas ou vencimentos. Em teste sintético, adicionar gastos e receitas de amanhã não mudou a estimativa de 20 dias, o alerta por categoria nem os 50% observados. **Próxima conferência:** distinguir aporte/resgate de consumo e renda nos alertas de gastos e sobra, seguindo a classificação de orçamento sem modificar a conciliação do caixa.
+Na base mensal do Copilot, entradas e saídas só entram do primeiro dia do mês até a data civil de hoje, no fuso do aparelho. Lançamentos futuros do mesmo mês não alteram o ritmo de caixa, o pico por categoria ou a taxa de poupança. O corte não altera lançamentos, outras métricas ou vencimentos. Em teste sintético, adicionar gastos e receitas de amanhã não mudou a estimativa de 20 dias, o alerta por categoria nem os 50% observados.
+
+**Publicação do corte de data.** [PR #749](https://github.com/welitonsp/quantum-finance/pull/749) publicado no SHA `abc4ce54215041c34161e79f1cc797574959d524`. O [CI após a correção da busca](https://github.com/welitonsp/quantum-finance/actions/runs/48198810637/job/147948780133) passou com 63 testes de navegador, incluindo Enter e Escape.
+
+### C04 · Consumo e sobra do mês no Quantum Copilot
+
+O pico por categoria, a comparação de semanas e a sobra do mês seguem a classificação do orçamento. Compras contam como gasto; fatura paga não repete a compra. Aportes, resgates e transferências não viram gastos ou receita, preservando rendimento reconhecido como receita. O pico exige ao menos cinco despesas históricas, não cinco lançamentos de qualquer natureza. A sobra compara receitas e gastos registrados no período; não afirma que a diferença foi aplicada nem muda o cálculo do caixa. A classificação reutiliza os sinais existentes, sem heurísticas novas de conciliação.
 
 ## Atualização após a primeira homologação
 

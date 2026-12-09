@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import type { Transaction, RecurringTask } from '../shared/types/transaction';
 import { formatBRL, toCentavos } from '../shared/types/money';
 import type { Centavos } from '../shared/types/money';
-import { getTransactionCentavos, isInvoicePayment } from '../utils/transactionUtils';
+import { budgetFlowDirection, getTransactionCentavos, isInvoicePayment } from '../utils/transactionUtils';
 import type { TimeRange } from './useFinancialData';
 import { parseTxDate, todayLocalISO } from '../shared/lib/txDate';
 import { recurringCents } from '../lib/recurringSummary';
@@ -44,7 +44,6 @@ function isIncome(tx: Transaction): boolean {
 function groupByCat(txs: Transaction[]): Record<string, number> {
   const map: Record<string, number> = {};
   for (const tx of txs) {
-    if (!isExpense(tx)) continue;
     const c = tx.category ?? 'Outros';
     map[c] = (map[c] ?? 0) + txCents(tx);
   }
@@ -79,10 +78,11 @@ export function computeCopilotInsights(
   const monthStart = new Date(curYear, curMonth, 1);
   // tx.date is a civil date: include all of today in the device's timezone.
   const tomorrowStart = new Date(curYear, curMonth, dayOfMonth + 1);
-  const thisMonthTxs = transactions.filter(tx => {
+  const inObservedMonth = (tx: Transaction) => {
     const date = parseTxDate(tx.date);
     return date >= monthStart && date < tomorrowStart;
-  });
+  };
+  const thisMonthTxs = transactions.filter(inObservedMonth);
 
   // ── 1. Burn-rate / reserva ──────────────────────────────────────────────────
   const totalExpenseCents = thisMonthTxs.filter(isExpense).reduce((s, tx) => s + txCents(tx), 0);
@@ -120,7 +120,10 @@ export function computeCopilotInsights(
   }
 
   // ── 2. Spike de categoria (vs. média dos 3 meses anteriores) ───────────────
-  const prevMonthsTxs = transactions.filter(tx => {
+  // Use the same classification as the budget charts, not the cash estimate.
+  const budgetExpenses = transactions.filter(tx => budgetFlowDirection(tx) === 'expense');
+  const currentBudgetExpenses = budgetExpenses.filter(inObservedMonth);
+  const prevMonthsTxs = budgetExpenses.filter(tx => {
     const d = parseTxDate(tx.date ?? '');
     const age = (curYear - d.getFullYear()) * 12 + (curMonth - d.getMonth());
     return age >= 1 && age <= 3;
@@ -128,7 +131,7 @@ export function computeCopilotInsights(
 
   if (prevMonthsTxs.length >= 5) {
     const prevByCat   = groupByCat(prevMonthsTxs);
-    const thisByCat   = groupByCat(thisMonthTxs);
+    const thisByCat   = groupByCat(currentBudgetExpenses);
     const adjustedDay = Math.max(dayOfMonth, 1);
 
     let topCat   = '';
@@ -189,8 +192,7 @@ export function computeCopilotInsights(
   const { olderStart, latestStart, currentStart } = closedWeekBoundaries(now);
   let latestWeekCents = 0;
   let olderWeekCents = 0;
-  for (const tx of transactions) {
-    if (!isExpense(tx)) continue;
+  for (const tx of budgetExpenses) {
     const date = parseTxDate(tx.date);
     if (date >= latestStart && date < currentStart) latestWeekCents += txCents(tx);
     else if (date >= olderStart && date < latestStart) olderWeekCents += txCents(tx);
@@ -212,28 +214,30 @@ export function computeCopilotInsights(
     }
   }
 
-  // ── 5. Taxa de poupança ─────────────────────────────────────────────────────
-  const totalIncomeCents = thisMonthTxs.filter(isIncome).reduce((s, tx) => s + txCents(tx), 0);
-  if (totalIncomeCents > 0 && totalExpenseCents > 0 && dayOfMonth >= 10) {
-    const savedCents   = totalIncomeCents - totalExpenseCents;
-    const savingsRate  = (savedCents / totalIncomeCents) * 100;
-    if (savingsRate >= 20) {
+  // ── 5. Sobra do mês (resultado do orçamento, não aportes) ────────────────────
+  const budgetIncomeCents = thisMonthTxs.filter(tx => budgetFlowDirection(tx) === 'income')
+    .reduce((s, tx) => s + txCents(tx), 0);
+  const budgetExpenseCents = currentBudgetExpenses.reduce((s, tx) => s + txCents(tx), 0);
+  if (budgetIncomeCents > 0 && budgetExpenseCents > 0 && dayOfMonth >= 10) {
+    const surplusCents = budgetIncomeCents - budgetExpenseCents;
+    const surplusRate = (surplusCents / budgetIncomeCents) * 100;
+    if (surplusRate >= 20) {
       insights.push({
         id:       'savings-rate',
         severity: 'positive',
         emoji:    '🏆',
-        title:    'Taxa de Poupança Excelente',
-        body:     `Você está poupando ${savingsRate.toFixed(0)}% da sua renda este mês — acima da meta recomendada de 20%.`,
-        metric:   `${savingsRate.toFixed(0)}% poupado`,
+        title:    'Sobra do mês',
+        body:     `Até hoje, os gastos registrados ficaram ${formatBRL(surplusCents as Centavos)} abaixo das receitas do mês. Isso não significa que o valor foi investido.`,
+        metric:   `${surplusRate.toFixed(0)}% de sobra`,
       });
-    } else if (savingsRate < 0) {
+    } else if (surplusRate < 0) {
       insights.push({
         id:       'savings-rate',
         severity: 'critical',
         emoji:    '🚨',
         title:    'Despesas Superam Receitas',
-        body:     `Seus gastos já superam a renda em ${formatBRL(Math.abs(savedCents) as Centavos)} este mês.`,
-        metric:   `−${formatBRL(Math.abs(savedCents) as Centavos)}`,
+        body:     `Até hoje, os gastos registrados superaram as receitas do mês em ${formatBRL(Math.abs(surplusCents) as Centavos)}.`,
+        metric:   `−${formatBRL(Math.abs(surplusCents) as Centavos)}`,
       });
     }
   }
