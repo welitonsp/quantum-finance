@@ -69,6 +69,8 @@ interface Props {
   creditCards: CreditCardWithMetrics[];
   transactions: Transaction[];
   startingBalanceCents: Centavos | null;
+  /** Somente caixa confirmado, que exclui compras no cartão antes do pagamento. */
+  confirmedCashBasis?: boolean;
   commitmentCoverage: 'loading' | 'unavailable' | 'complete';
   historyCoverage: 'loading' | 'partial' | 'filtered' | 'unavailable' | 'complete';
 }
@@ -222,7 +224,7 @@ export default function GemeloFinanceiro(props: Props) {
 }
 
 function GemeloFinanceiroComHistorico({
-  recurringTasks, debts, creditCards, transactions, startingBalanceCents: saldoCents, histStats,
+  recurringTasks, debts, creditCards, transactions, startingBalanceCents: saldoCents, histStats, confirmedCashBasis = false,
 }: Props & { startingBalanceCents: Centavos; histStats: SimulationHistoryStats | null }) {
   const { isPrivacyMode }             = usePrivacy();
   const { setCurrentPage } = useNavigation();
@@ -246,6 +248,7 @@ function GemeloFinanceiroComHistorico({
     transactions,
     historicalIncomeCents:  (histStats?.receitaTotalCents ?? 0) as Centavos,
     historicalExpenseCents: (histStats?.despesaTotalCents ?? 0) as Centavos,
+    confirmedCashBasis,
   });
 
   // Compromissos reais (recorrentes, dívidas, parcelas de cartão) bastam para
@@ -255,6 +258,8 @@ function GemeloFinanceiroComHistorico({
     || dna.debtPaymentsCents > 0
     || dna.cardInvoicePayments.length > 0;
   const canSimulate = histStats !== null || hasCommitments;
+  const legacyCardNotice = !confirmedCashBasis && (dna.nearTermCardInvoicesCents > 0 || dna.cardInvoicePayments.length > 0);
+  const closedCardNotice = dna.hasUnverifiedClosedInvoices;
 
   const workerInputs = useMemo(() => {
     if (!canSimulate) return null;
@@ -397,6 +402,8 @@ function GemeloFinanceiroComHistorico({
           <p className="text-xs text-quantum-fgMuted max-w-md">
             Para simular, é preciso ter lançamentos de um mês encerrado ou compromissos confirmados.
           </p>
+          {legacyCardNotice && <p className="text-xs text-quantum-fgMuted">Faturas atuais e fechadas não integram esta programação: o saldo legado pode já descontar compras no cartão.</p>}
+          {closedCardNotice && <p className="text-xs text-quantum-fgMuted">Há faturas fechadas sem obrigação futura verificável. Confira os pagamentos no emissor.</p>}
           <button
             type="button"
             onClick={() => setCurrentPage('history')}
@@ -485,7 +492,24 @@ function GemeloFinanceiroComHistorico({
             <p className="text-xs text-quantum-fgMuted">
               A média das faturas futuras é referência do resultado base e do residual histórico, não uma despesa permanente.
               A projeção distribui os saldos líquidos futuros pelo mês de vencimento, ou pelo mês de fechamento se o vencimento não estiver cadastrado.
-              Faturas atuais e fechadas não integram esta programação.
+            </p>
+          )}
+          {confirmedCashBasis && dna.nearTermCardInvoicesCents > 0 && (
+            <p className="text-xs text-quantum-fgMuted">
+              Faturas atuais e fechadas ainda a vencer, líquidas dos pagamentos vinculados:
+              {' '}<strong data-testid="gemelo-near-term-card-invoices">{isPrivacyMode ? '•••••' : fmtIncomeCents(dna.nearTermCardInvoicesCents)}</strong>.
+              Incluídas uma única vez na programação; valores a vencer neste mês entram no primeiro ponto futuro, sem modificar o saldo de hoje.
+            </p>
+          )}
+          {legacyCardNotice && (
+            <p className="text-xs text-quantum-fgMuted">
+              Faturas atuais e fechadas não integram esta programação: o saldo legado pode já descontar compras no cartão.
+              A sobreposição do saldo com faturas futuras também precisa de revisão.
+            </p>
+          )}
+          {closedCardNotice && (
+            <p className="text-xs text-quantum-fgMuted">
+              Há faturas fechadas sem obrigação futura verificável. Saldos locais vencidos ou sem vencimento válido não confirmam inadimplência; confira os pagamentos no emissor.
             </p>
           )}
           {dna.debtPaymentTerms.length > 0 && (

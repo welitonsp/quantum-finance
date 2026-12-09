@@ -19,6 +19,8 @@ export interface GemeloDNA {
   debtPaymentTerms: DebtPaymentTerm[];
   cardCommittedCents: Centavos;
   cardInvoicePayments: CardInvoicePayment[];
+  nearTermCardInvoicesCents: Centavos;
+  hasUnverifiedClosedInvoices: boolean;
   discretionaryCents: Centavos;
   netMonthlyCents: Centavos;
   sources: {
@@ -35,6 +37,7 @@ interface Props {
   transactions: Transaction[];
   historicalIncomeCents: Centavos;
   historicalExpenseCents: Centavos;
+  confirmedCashBasis?: boolean;
 }
 
 function localDateKey(date = new Date()): string {
@@ -48,6 +51,7 @@ export function useGemeloData({
   transactions,
   historicalIncomeCents,
   historicalExpenseCents,
+  confirmedCashBasis = false,
 }: Props): GemeloDNA {
   return useMemo(() => {
     const today = localDateKey();
@@ -71,25 +75,46 @@ export function useGemeloData({
     const debtPaymentsCents = debtPaymentTerms.reduce((sum, term) => sum + term.paymentCents, 0) as Centavos;
 
     let cardCommittedCents = 0 as Centavos;
+    let nearTermCardInvoicesCents = 0 as Centavos;
+    let hasUnverifiedClosedInvoices = false;
     const cardPaymentsByMonth = new Map<number, number>();
     const todayMonth = Number(today.slice(0, 4)) * 12 + Number(today.slice(5, 7));
+    const addInvoice = (competencia: string, amount: number, closingDay: number, dueDay: number) => {
+      if (amount <= 0) return;
+      const dueMonth = futureInvoiceDueMonth(competencia, closingDay, dueDay);
+      // A série começa em Hoje; compromissos restantes deste mês entram
+      // uma única vez no primeiro ponto futuro, não no saldo observado.
+      const month = Math.max(1, Number(dueMonth.slice(0, 4)) * 12 + Number(dueMonth.slice(5, 7)) - todayMonth);
+      cardPaymentsByMonth.set(month, (cardPaymentsByMonth.get(month) ?? 0) + amount);
+    };
     for (const card of creditCards) {
       const limitCents = card.metrics?.limitCents;
       if (!card.id || !limitCents || !card.closingDay) continue;
+      const validDue = Number.isInteger(card.dueDay) && card.dueDay >= 1 && card.dueDay <= 31;
       const proj = projectCardInvoices({
         cardId: card.id,
         closingDay: card.closingDay,
         limitCents,
         transactions,
         referenceDateISO: today,
+        ...(validDue ? { dueDay: card.dueDay } : {}),
       });
+      nearTermCardInvoicesCents = (nearTermCardInvoicesCents + proj.currentInvoiceCents + proj.closedInvoiceCents) as Centavos;
+      // Saldo local antigo não comprova atraso no emissor: pagamentos externos
+      // podem não estar vinculados. Não converter em obrigação automaticamente.
+      hasUnverifiedClosedInvoices ||= proj.invoicePaymentOptions.some(option =>
+        option.competencia !== proj.currentCompetencia
+        && !(option.competencia === proj.closedCompetencia && proj.closedInvoiceCents > 0),
+      );
+      if (confirmedCashBasis) {
+        addInvoice(proj.currentCompetencia, proj.currentInvoiceCents, card.closingDay, card.dueDay);
+        addInvoice(proj.closedCompetencia, proj.closedInvoiceCents, card.closingDay, card.dueDay);
+      }
       if (proj.futureInvoices.length > 0) {
         const avgFuture = Math.round(proj.committedFutureCents / proj.futureInvoices.length);
         cardCommittedCents = (cardCommittedCents + avgFuture) as Centavos;
         for (const invoice of proj.futureInvoices) {
-          const dueMonth = futureInvoiceDueMonth(invoice.competencia, card.closingDay, card.dueDay);
-          const month = Number(dueMonth.slice(0, 4)) * 12 + Number(dueMonth.slice(5, 7)) - todayMonth;
-          cardPaymentsByMonth.set(month, (cardPaymentsByMonth.get(month) ?? 0) + invoice.netCents);
+          addInvoice(invoice.competencia, invoice.netCents, card.closingDay, card.dueDay);
         }
       }
     }
@@ -114,6 +139,8 @@ export function useGemeloData({
       debtPaymentTerms,
       cardCommittedCents,
       cardInvoicePayments,
+      nearTermCardInvoicesCents,
+      hasUnverifiedClosedInvoices,
       discretionaryCents,
       netMonthlyCents,
       sources: {
@@ -122,5 +149,5 @@ export function useGemeloData({
         cardCount: creditCards.length,
       },
     };
-  }, [recurringTasks, debts, creditCards, transactions, historicalIncomeCents, historicalExpenseCents]);
+  }, [recurringTasks, debts, creditCards, transactions, historicalIncomeCents, historicalExpenseCents, confirmedCashBasis]);
 }
