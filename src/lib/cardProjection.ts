@@ -126,6 +126,17 @@ export function closedInvoiceDueDate(currentCompetencia: string, closingDay: num
   return clampedDate(dueMonth, dueDay);
 }
 
+/**
+ * Mês de vencimento de uma fatura FUTURA, cuja competência é o início da janela.
+ * Sem dia de vencimento válido, usa o mês de fechamento como estimativa explícita.
+ */
+export function futureInvoiceDueMonth(competencia: string, closingDay: number, dueDay: number): string {
+  const closingMonth = shiftMonth(competencia, 1);
+  return Number.isInteger(dueDay) && dueDay >= 1 && dueDay <= 31
+    ? closedInvoiceDueDate(closingMonth, closingDay, dueDay).slice(0, 7)
+    : closingMonth;
+}
+
 function txDateYMD(tx: Transaction): string {
   return String(tx.date || tx.createdAt || '').slice(0, 10);
 }
