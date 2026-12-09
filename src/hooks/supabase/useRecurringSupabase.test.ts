@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, waitFor, act } from '@testing-library/react';
 
 const calls: Array<{ op: string; args: unknown[] }> = [];
-let selectResult: { data: unknown; error: unknown } = { data: [], error: null };
+let selectResult: { data: unknown; error: unknown; count?: number | null } = { data: [], error: null };
 let writeResult: { data: unknown; error: unknown } = { data: { id: 'new-id' }, error: null };
 
 function builder() {
@@ -91,6 +91,21 @@ describe('useRecurringSupabase', () => {
     expect(result.current.recurringTasks).toHaveLength(1);
     expect(calls).toContainEqual({ op: 'order', args: ['due_day', { ascending: true }] });
     expect(client.channel).toHaveBeenCalledWith('recurring_tasks:u1');
+  });
+
+  it.each([
+    { data: [aluguel], count: 2, ready: false },
+    { data: [aluguel], count: null, ready: false },
+    { data: [aluguel, aluguel], count: 2, ready: false },
+    { data: [], count: 0, ready: true },
+    { data: [aluguel], count: 1, ready: true },
+  ])('só confirma as recorrências com contagem explícita e IDs únicos ($count, $ready)', async ({ data, count, ready }) => {
+    selectResult = { data, count, error: null };
+    const { result } = renderHook(() => useRecurringSupabase('u1'));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.recurringTasks).toHaveLength(data.length);
+    expect(result.current).toHaveProperty('readyForEstimates', ready);
+    expect(calls).toContainEqual({ op: 'select', args: [expect.any(String), { count: 'exact' }] });
   });
 
   it('propaga falha da leitura sem confundir com lista vazia', async () => {

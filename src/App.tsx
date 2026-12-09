@@ -226,7 +226,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
     useAccounts(safeUID, DATA_BACKEND === 'supabase');
   const historyCoverage = loading || loadingAccounts ? 'loading' : transactionsError ? 'unavailable'
     : serverSearch ? 'filtered' : hasMoreTransactions ? 'partial' : 'complete';
-  const { recurringTasks, loading: recurringLoading, error: recurringError } = useRecurring(safeUID);
+  const { recurringTasks, loading: recurringLoading, error: recurringError, readyForEstimates: recurringReady } = useRecurring(safeUID);
   // Espelho realtime do consentimento de IA (gate real é server-trusted, fail-closed).
   const { aiGranted: aiConsentGranted, loading: aiConsentLoading } = useAiConsent(safeUID);
   // totalFaturaCents: faturas abertas de cartões — passivo corrente para o net worth
@@ -566,7 +566,8 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                         historyCoverage={historyCoverage}
                         commitmentCoverage={
                           recurringLoading || debtsLoading || creditCardsLoading ? 'loading'
-                            : recurringError !== null || debtsError !== null || !creditCardsReady ? 'unavailable'
+                            : recurringError !== null || debtsError !== null || !creditCardsReady
+                              || (DATA_BACKEND === 'supabase' && recurringReady !== true) ? 'unavailable'
                               : 'complete'
                         }
                         transactions={allTransactions}
