@@ -578,6 +578,8 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                         }
                         transactions={allTransactions}
                         startingBalanceCents={simulationStartingBalanceCents}
+                        confirmedCashBasis={DATA_BACKEND === 'supabase' && activeModule === 'geral'
+                          && cashPositionReady === true && unassignedCashCents !== undefined}
                       />
                     )}
                     {currentPage === 'simulation'         && (
