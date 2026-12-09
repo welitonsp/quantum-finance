@@ -22,12 +22,20 @@ export interface DebtPaymentTerm {
   remainingMonths: number;
 }
 
+export interface CardInvoicePayment {
+  /** Mês da projeção, contado a partir do próximo mês (1). */
+  month: number;
+  paymentCents: number;
+}
+
 export interface MonteCarloRequest {
   saldoCents:           number;
   receitaMensalCents:   number;
   despesaFixaCents:     number;
   /** Prestações estimadas a partir do mês 1, excluídas de despesaFixaCents. */
   debtPaymentTerms?:    DebtPaymentTerm[];
+  /** Faturas futuras líquidas, excluídas de despesaFixaCents. */
+  cardInvoicePayments?: CardInvoicePayment[];
   mediaVariavelCents:   number;
   desvioVariavelCents:  number;
   inflacaoBps?:         number;
@@ -88,6 +96,7 @@ function runMonteCarloSimulation(config: MonteCarloRequest): Omit<MonteCarloSucc
     receitaMensalCents,
     despesaFixaCents,
     debtPaymentTerms = [],
+    cardInvoicePayments = [],
     mediaVariavelCents,
     desvioVariavelCents,
     inflacaoBps        = 500,
@@ -108,7 +117,10 @@ function runMonteCarloSimulation(config: MonteCarloRequest): Omit<MonteCarloSucc
     const debtCents = debtPaymentTerms.reduce(
       (sum, term) => sum + (month <= term.remainingMonths ? term.paymentCents : 0), 0,
     );
-    return Math.round((despesaFixaCents + debtCents) * corteMultiplier);
+    const cardCents = cardInvoicePayments.reduce(
+      (sum, payment) => sum + (payment.month === month ? payment.paymentCents : 0), 0,
+    );
+    return Math.round((despesaFixaCents + debtCents + cardCents) * corteMultiplier);
   });
   const mediaVarAjust   = Math.round(mediaVariavelCents  * corteMultiplier);
   const rnd             = makePrng(20260428);
