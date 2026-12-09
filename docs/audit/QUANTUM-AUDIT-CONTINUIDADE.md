@@ -442,6 +442,10 @@ O simulador existente renderizava DNA e Cone de Incerteza com uma amostra de lan
 
 **Saldo de partida.** No Supabase, o Gêmeo só inicia o cálculo a partir do saldo geral quando a leitura do dia cobre todas as contas e a parcela sem conta. Uma falha ou leitura parcial não vira R$ 0 nem usa o saldo de abertura. A simulação e o resultado anterior são retirados até o dado voltar. Saldo explícito zero ou negativo continua válido. O total geral mantém a composição atual de ativos e não é uma medida de dinheiro livre para gastar; reservas, liquidez e compromissos precisam de avaliação própria. Não altera o contrato do Firebase legado, a Central de Simulação ou o banco.
 
+**Publicação do saldo de partida.** [PR #768](https://github.com/welitonsp/quantum-finance/pull/768), merge `d3e070166d8935cec73cb36ff0e8ee678e1c168d`, deploy de produção `dpl_CkBVyihJXkspLYoEvPqpqzWpjcUk` confirmado no domínio oficial.
+
+**Estado das fontes de compromissos (em homologação).** O Gêmeo não calcula se recorrências, dívidas ou cartões estiverem no carregamento inicial, se ocorrer falha conhecida na consulta de recorrências/dívidas ou se a lista de cartões não estiver confirmada. Listas vazias com sucesso são válidas. A perda de prontidão desmonta o simulador, termina o worker e limpa o resultado antes do recálculo. Este recorte não muda fórmulas, fontes de receita, a Central de Simulação ou o banco. O recorte não prova completude de listas de recorrências/dívidas sujeitas a limites da API, nem comprova saldo de fatura junto ao emissor.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).
