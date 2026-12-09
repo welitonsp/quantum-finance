@@ -283,6 +283,7 @@ export function useTransactions(
 
   // ── onSnapshot (realtime + last-write-wins) ────────────────────────────────
   useEffect(() => {
+    resetPagination();
     if (!uid) {
       setTransactions([]);
       setLoading(false);
@@ -297,8 +298,6 @@ export function useTransactions(
     pendingIds.current            = new Set();
     postAddCallbacks.current      = new Map();
     pendingAddResolvers.current   = new Map();
-    // Limpa paginação ao trocar de utilizador
-    resetPagination();
 
     setLoading(true);
     setError(null);
@@ -322,6 +321,11 @@ export function useTransactions(
         // ── Atualiza cursor e estado de "há mais" ────────────────────────────
         const snapLastDoc  = page.cursor;
         const snapIsFull   = page.rawCount >= PAGE_SIZE;
+
+        // Uma janela completa substitui também qualquer página ainda em trânsito.
+        if (!snapIsFull || (page.coversLoaded && page.exhausted === true)) {
+          resetPagination();
+        }
 
         if (page.coversLoaded && snapIsFull) {
           // A janela trouxe tudo o que já foi carregado: as páginas antigas
@@ -392,7 +396,7 @@ export function useTransactions(
 
     return () => unsub();
   // snapshotWindow strings are primitives — safe as direct deps
-  }, [uid, snapshotWindow?.dateFrom, snapshotWindow?.dateTo]);
+  }, [uid, snapshotWindow?.dateFrom, snapshotWindow?.dateTo, resetPagination]);
 
   // ── Mantém transactionsRef sincronizado para leitura nos callbacks ─────────
   useEffect(() => { transactionsRef.current = transactions; }, [transactions]);

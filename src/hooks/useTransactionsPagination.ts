@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef } from 'react';
+import { useState, useCallback, useLayoutEffect, useRef } from 'react';
 import { transactionGateway } from './transactionGateway';
 import type { Transaction } from '../shared/types/transaction';
 import { PAGE_SIZE, hasMorePages } from '../utils/transactionPagination';
@@ -37,11 +37,18 @@ export function useTransactionsPagination(
   const lastPageDocRef   = useRef<unknown>(null);
   const olderPagesRef    = useRef<Transaction[]>([]);
   const isLoadingMoreRef = useRef(false);
+  const windowVersion = useRef(0);
+
+  useLayoutEffect(() => () => {
+    windowVersion.current++;
+    isLoadingMoreRef.current = false;
+  }, [uid]);
 
   const [hasMoreTransactions, setHasMoreTransactions] = useState(false);
   const [isLoadingMore,       setIsLoadingMore]        = useState(false);
 
   const resetPagination = useCallback((): void => {
+    windowVersion.current++;
     olderPagesRef.current    = [];
     lastPageDocRef.current   = null;
     isLoadingMoreRef.current = false;
@@ -52,11 +59,13 @@ export function useTransactionsPagination(
   const loadMoreTransactions = useCallback(async (): Promise<void> => {
     if (!uid || isLoadingMoreRef.current || !lastPageDocRef.current) return;
 
+    const version = windowVersion.current;
     isLoadingMoreRef.current = true;
     setIsLoadingMore(true);
 
     try {
       const page = await transactionGateway.loadOlder(uid, lastPageDocRef.current);
+      if (version !== windowVersion.current) return;
 
       const newDocs = page.docs
         .map(tx => normalizeTransaction(tx))
@@ -74,17 +83,21 @@ export function useTransactionsPagination(
 
       if (uniqueNew.length > 0) {
         setTransactions(prev => {
+          if (version !== windowVersion.current) return prev;
           const prevIds = new Set(prev.map(tx => tx.id));
           const deduped = uniqueNew.filter(tx => !prevIds.has(tx.id));
           return [...prev, ...deduped];
         });
       }
     } catch (err) {
+      if (version !== windowVersion.current) return;
       logSanitizedFirebaseError('transaction_load_more', err);
       toast.error(getUserFriendlyErrorMessage(err, 'transaction_load_more'));
     } finally {
-      isLoadingMoreRef.current = false;
-      setIsLoadingMore(false);
+      if (version === windowVersion.current) {
+        isLoadingMoreRef.current = false;
+        setIsLoadingMore(false);
+      }
     }
   }, [uid, transactionsRef, setTransactions]);
 

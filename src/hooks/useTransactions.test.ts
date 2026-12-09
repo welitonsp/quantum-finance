@@ -1,6 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Centavos } from '../shared/types/money';
+import { PAGE_SIZE } from '../utils/transactionPagination';
 
 const {
   mockCallable,
@@ -8,6 +9,7 @@ const {
   mockCreateManualTransactionWithHistory,
   mockDoc,
   mockGetDoc,
+  mockGetDocs,
   mockHttpsCallable,
   mockLimit,
   mockDeleteBatchTransactionsWithHistory,
@@ -31,6 +33,7 @@ const {
     mockDeleteBatchTransactionsWithHistory: vi.fn().mockResolvedValue(undefined),
     mockDoc:                   vi.fn(),
     mockGetDoc:                vi.fn().mockResolvedValue({ exists: () => false, data: () => undefined }),
+    mockGetDocs:               vi.fn(),
     mockHttpsCallable:         vi.fn(() => callable),
     mockLimit:                 vi.fn((count: number) => ({ kind: 'limit', count })),
     mockLogAction:             vi.fn(),
@@ -51,7 +54,7 @@ vi.mock('firebase/firestore', () => ({
   collection: mockCollection,
   doc:        mockDoc,
   getDoc:     mockGetDoc,
-  getDocs:    vi.fn(),
+  getDocs:    mockGetDocs,
   limit:      mockLimit,
   onSnapshot: mockOnSnapshot,
   orderBy:    mockOrderBy,
@@ -1320,5 +1323,34 @@ describe('useTransactions — SnapshotWindow', () => {
     });
 
     unmount();
+  });
+});
+
+describe('useTransactions — janela realtime completa durante a paginação', () => {
+  it('não reapresenta lançamentos de uma página anterior depois de receber o histórico completo', async () => {
+    mockOnSnapshot.mockReset().mockReturnValue(() => {});
+    const tx = (id: string) => ({
+      id,
+      data: () => ({ date: '2026-12-01', description: id, type: 'saida', value_cents: 100, schemaVersion: 2 }),
+    });
+    const { result } = renderHook(() => useTransactions('uid-teste'));
+    const receive = mockOnSnapshot.mock.calls[0]?.[1] as (snapshot: { docs: ReturnType<typeof tx>[] }) => void;
+    act(() => receive({ docs: Array.from({ length: PAGE_SIZE }, (_, n) => tx('tx-' + n)) }));
+    expect(result.current.hasMoreTransactions).toBe(true);
+
+    let finishPage!: (snapshot: { docs: ReturnType<typeof tx>[] }) => void;
+    mockGetDocs.mockImplementationOnce(() => new Promise(resolve => { finishPage = resolve; }));
+    let request!: Promise<void>;
+    act(() => { request = result.current.loadMoreTransactions(); });
+
+    act(() => receive({ docs: [tx('tx-presente')] }));
+    expect(result.current.hasMoreTransactions).toBe(false);
+    await act(async () => {
+      finishPage({ docs: [tx('tx-fora-do-historico-atual')] });
+      await request;
+    });
+    expect(result.current.transactions.map(t => t.id)).toEqual(['tx-presente']);
+    expect(result.current.hasMoreTransactions).toBe(false);
+    expect(result.current.isLoadingMore).toBe(false);
   });
 });
