@@ -282,6 +282,33 @@ describe('GemeloFinanceiro — estado vazio', () => {
     expect(workerPostMessage.mock.calls[1]![0]).toMatchObject({ saldoCents: 0 });
   });
 
+  const nonBudgetHistory: Transaction[] = [
+    tx({ id: 'transfer-only', type: 'transferencia', value_cents: cents(80_000), date: '2026-04-06' }),
+    tx({ id: 'paid-invoice', type: 'saida', paidInvoiceMonth: '2026-05', value_cents: cents(30_000), date: '2026-05-08' }),
+    tx({ id: 'investment', type: 'saida', category: 'Investimento', value_cents: cents(15_000), date: '2026-05-09' }),
+    tx({ id: 'withdrawal', type: 'entrada', description: 'Resgate de investimento', value_cents: cents(25_000), date: '2026-05-09' }),
+  ];
+
+  it('usa apenas receita e consumo reais na média histórica do Gêmeo', async () => {
+    const operating: Transaction[] = [
+      tx({ id: 'salary', type: 'entrada', description: 'Salário', value_cents: cents(100_000), date: '2026-05-05' }),
+      tx({ id: 'expense', type: 'saida', description: 'Compra real', value_cents: cents(10_000), date: '2026-05-10' }),
+    ];
+    renderGemelo([...operating, ...nonBudgetHistory]);
+
+    await waitFor(() => expect(workerPostMessage).toHaveBeenCalledTimes(1));
+    expect(workerPostMessage.mock.calls[0]![0]).toMatchObject({
+      receitaMensalCents: 100_000, despesaFixaCents: 0, mediaVariavelCents: 10_000,
+    });
+  });
+
+  it('não projeta no Gêmeo com histórico apenas fora do orçamento e sem compromissos', async () => {
+    renderGemelo(nonBudgetHistory);
+    expect(screen.getByRole('status')).toHaveTextContent('Dados insuficientes para simular');
+    await new Promise(r => setTimeout(r, 400));
+    expect(workerPostMessage).not.toHaveBeenCalled();
+  });
+
   it('sem transações mostra estado vazio, sem valores de exemplo nem simulação', async () => {
     renderGemelo([]);
 

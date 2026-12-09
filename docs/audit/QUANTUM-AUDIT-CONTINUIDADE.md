@@ -466,6 +466,10 @@ O simulador existente renderizava DNA e Cone de Incerteza com uma amostra de lan
 
 **Receitas e despesas do Centro (em homologação).** A média da simulação usa a classificação do orçamento: não contabiliza transferência, pagamento de fatura, aporte ou resgate como receita/despesa operacional. Mês com apenas esses movimentos não dilui a média. Um conjunto só com movimentos excluídos não gera projeção. Não altera saldo, modelo, período filtrado, identificação de rendimento nos classificadores compartilhados ou o Gêmeo; a convergência entre as duas telas continua em análise.
 
+**Publicação da classificação no Centro.** [PR #774](https://github.com/welitonsp/quantum-finance/pull/774), merge `95ab309d9cafa18d9bf4d3c4389575140c269d8a`, Vercel READY `dpl_B7kMT5DnUdLDir95SzwRMEiiSs15`. [65 testes de navegador](https://github.com/welitonsp/quantum-finance/actions/runs/48325638532/job/148385415905) passaram sem repetição.
+
+**Histórico do Gêmeo e classificação (em homologação).** Transferências internas, pagamentos de fatura, aportes e resgates ficam fora da base histórica de receitas e despesas, conforme o classificador do orçamento, antes de agrupar por mês. Um mês só com esses movimentos não dilui as médias. Sem movimentos operacionais ou compromissos confirmados, a tela não simula; recorrências, dívidas, cartões, saldo de partida, janela e fórmula mantêm os contratos anteriores.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).
