@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import Decimal from 'decimal.js';
 import type { Transaction } from '../shared/types/transaction';
 import { type Centavos } from '../shared/types/money';
-import { getTransactionCentavos, isInvoicePayment } from '../utils/transactionUtils';
+import { budgetFlowDirection, getTransactionCentavos } from '../utils/transactionUtils';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -68,14 +68,12 @@ function txDate(tx: Transaction): Date | null {
   return isNaN(d.getTime()) ? null : d;
 }
 
-function isExpenseTx(tx: Transaction): boolean {
-  return tx.type === 'saida' || tx.type === 'despesa';
-}
-function isIncomeTx(tx: Transaction): boolean {
-  return tx.type === 'entrada' || tx.type === 'receita';
-}
 function isConsumptionExpenseTx(tx: Transaction): boolean {
-  return isExpenseTx(tx) && !isInvoicePayment(tx);
+  return budgetFlowDirection(tx) === 'expense';
+}
+
+function isBudgetIncomeTx(tx: Transaction): boolean {
+  return budgetFlowDirection(tx) === 'income';
 }
 
 export function filterByMonth(transactions: Transaction[], year: number, month: number): Transaction[] {
@@ -146,8 +144,8 @@ export function computeTrend(
 
   const curExpense  = sumCents(current,  isConsumptionExpenseTx);
   const prevExpense = sumCents(previous, isConsumptionExpenseTx);
-  const curIncome   = sumCents(current,  isIncomeTx);
-  const prevIncome  = sumCents(previous, isIncomeTx);
+  const curIncome   = sumCents(current,  isBudgetIncomeTx);
+  const prevIncome  = sumCents(previous, isBudgetIncomeTx);
 
   // Pick the most significant change to surface
   const expenseRatio = prevExpense.isZero() ? 0 :
