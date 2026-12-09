@@ -72,6 +72,14 @@ describe('interpretMutationCommand', () => {
     expect(r.type).toBe('expense_proposal');
   });
 
+  it.each([
+    'Quanto recebi este mês?',
+    'Quanto eu ganhei em novembro de 2026?',
+    'Quanto foi que recebi por transferência?',
+  ])('trata "%s" como consulta sem montar proposta', text => {
+    expect(interpretMutationCommand(text, NOW, ACCOUNTS)).toEqual({ type: 'income_query' });
+  });
+
   it('asks for details (income variant) when the income amount cannot be extracted', () => {
     const r = interpretMutationCommand('recebi um pix de salário', NOW);
     expect(r.type).toBe('needs_details');

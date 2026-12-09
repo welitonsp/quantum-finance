@@ -506,8 +506,8 @@ export const AIAssistantChat = ({ uid = '', transactions, balances, historyCover
     // ── (2) Guarda determinística de comando de mutação imperativo ───────────────
     // "Registre uma despesa…" vira uma PROPOSTA pendente (confirmação obrigatória),
     // jamais uma escrita imediata e jamais um texto alucinado do chat freeform.
-    if (routerEnabled) {
-      const guard = interpretMutationCommand(userText, new Date(), accounts);
+    const guard = routerEnabled ? interpretMutationCommand(userText, new Date(), accounts) : null;
+    if (guard) {
       if (guard.type === 'expense_proposal' || guard.type === 'income_proposal') {
         // Despesa e receita compartilham a mesma cadeia segura: proposta pendente →
         // confirmação humana → callable validada. O intent só muda a auditoria/rotulagem.
@@ -551,7 +551,7 @@ export const AIAssistantChat = ({ uid = '', transactions, balances, historyCover
         setIsLoading(false);
         return;
       }
-      // not_mutation → segue para o classificador LLM abaixo.
+      // Só a intenção ainda não reconhecida passa pelo classificador de ações.
     }
 
     // Não envie uma análise financeira, nem peça classificação externa, se a
@@ -567,7 +567,7 @@ export const AIAssistantChat = ({ uid = '', transactions, balances, historyCover
     // Mesmo com a flag ON, NADA é gravado sem confirmação humana — o pior caso de uma
     // classificação ruim é uma proposta recusada. Read-only / baixa confiança /
     // intenção desconhecida caem no chat normal abaixo.
-    if (routerEnabled) {
+    if (routerEnabled && guard?.type !== 'income_query') {
       try {
         const classification = await geminiIntentClassifier({ message: userText });
         if (!isCurrent()) {
