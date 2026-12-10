@@ -69,6 +69,31 @@ describe('exportAllUserDataSupabase', () => {
       .toEqual([[0, 999], [1000, 1999]]);
   });
 
+  it('exporta vínculos e snapshots com ordem composta determinística e sem user_id', async () => {
+    const rows = Array.from({ length: 1000 }, (_, i) => ({
+      origin_task_id: 'task1', occurrence_month: String(i), user_id: 'u1',
+      origin_transaction_id: 'tx' + i, value_cents: 12345,
+    }));
+    tableData = { recurring_execution_links: [rows, [{ origin_task_id: 'task2', occurrence_month: '2026-12', user_id: 'u1', transaction_id: null, origin_transaction_id: 'deleted-tx', value_cents: 999 }]] };
+    await exportAllUserDataSupabase('u1');
+    const [, collections, unavailable] = mockDownload.mock.calls[0] as unknown as [string, Record<string, unknown[]>, string[]];
+    expect(collections['recurring_execution_links']).toHaveLength(1001);
+    expect(collections['recurring_execution_links']?.[1000]).toEqual({
+      origin_task_id: 'task2', occurrence_month: '2026-12', transaction_id: null, origin_transaction_id: 'deleted-tx', value_cents: 999,
+    });
+    expect(calls.filter(c => c.op === 'order' && c.args[0] === 'recurring_execution_links').map(c => c.args[1]))
+      .toEqual(['origin_task_id', 'occurrence_month', 'origin_task_id', 'occurrence_month']);
+    expect(unavailable).toEqual([]);
+  });
+
+  it('sinaliza ledger ainda não implantado sem inventar registros', async () => {
+    tableError = { recurring_execution_links: { code: 'PGRST205' } };
+    await exportAllUserDataSupabase('u1');
+    const [, collections, unavailable] = mockDownload.mock.calls[0] as unknown as [string, Record<string, unknown[]>, string[]];
+    expect(collections['recurring_execution_links']).toEqual([]);
+    expect(unavailable).toEqual(['recurring_execution_links']);
+  });
+
   it('sinaliza tabela indisponível sem confundir com uma tabela vazia', async () => {
     tableError = { goals: { code: '42501' } };
     await exportAllUserDataSupabase('u1');
