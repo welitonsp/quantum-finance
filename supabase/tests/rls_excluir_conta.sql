@@ -48,18 +48,18 @@ insert into public.recurring_tasks (id, description, value_cents, category, type
 values ('10000000-0000-0000-0000-0000000008f1','Recorrência F1',111,'Outros','saida','mensal',1,true);
 select public.execute_recurring_occurrence('10000000-0000-0000-0000-0000000008f1',
  to_char((now() at time zone 'America/Sao_Paulo')::date,'YYYY-MM'),111,'saida','Recorrência F1','Outros',null) \g /dev/null
-do $ begin
+do $qf$ begin
   if (select count(*) from public.recurring_execution_links) <> 1
      or not exists (select 1 from public.recurring_execution_links where value_cents=111) then
     raise exception 'FALHA: exportação RLS não isolou o titular';
   end if;
-end $;
+end $qf$;
 delete from public.recurring_tasks where id='10000000-0000-0000-0000-0000000008f1';
-do $ begin
+do $qf$ begin
   if not exists (select 1 from public.recurring_execution_links where task_id is null and value_cents=111) then
     raise exception 'FALHA: vínculo histórico não preservado';
   end if;
-end $;
+end $qf$;
 select pg_temp.login('00000000-0000-0000-0000-0000000000f2', 0) \g /dev/null
 
 -- registro LGPD pela função: tipos permitidos, consent_granted recusado, sem INSERT direto
