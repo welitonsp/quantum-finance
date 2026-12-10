@@ -16,6 +16,9 @@ create table public.recurring_execution_links (
   transaction_id uuid,
   value_cents bigint not null check (value_cents > 0),
   flow_type text not null check (flow_type in ('entrada', 'saida')),
+  description_snapshot text not null,
+  category_snapshot text not null,
+  account_origin_id uuid,
   origin text not null check (origin in ('scheduler', 'legacy_confirmation', 'atomic_confirmation')),
   created_at timestamptz not null default now(),
   primary key (user_id, origin_task_id, occurrence_month),
@@ -83,6 +86,7 @@ begin
   if not v_task.active or (v_task.frequency = 'anual' and v_task.due_month <> substring(p_month from 6 for 2)::int)
      or v_tx.type <> v_task.type or v_tx.value_cents <> v_task.value_cents
      or v_tx.category <> v_task.category or v_tx.description <> v_task.description
+     or (v_tx.account_id is not null and v_tx.account_id is distinct from v_task.account_id)
      or v_tx.card_id is not null or v_tx.paid_invoice_month is not null
      or v_tx.installment_group_id is not null or v_tx.from_account_id is not null or v_tx.to_account_id is not null then
     raise exception 'lançamento incompatível com a recorrência' using errcode = '22023';
@@ -90,8 +94,8 @@ begin
   -- A seleção da transação é explícita pelo chamador, nunca por heurística.
   -- Conta nula é mantida por compatibilidade com o fluxo antigo do Agente.
   insert into public.recurring_execution_links
-    (user_id, origin_task_id, task_id, occurrence_month, origin_transaction_id, transaction_id, value_cents, flow_type, origin)
-  values (v_uid, p_task_id, p_task_id, p_month, p_transaction_id, p_transaction_id, v_tx.value_cents, v_tx.type, 'legacy_confirmation');
+    (user_id, origin_task_id, task_id, occurrence_month, origin_transaction_id, transaction_id, value_cents, flow_type, description_snapshot, category_snapshot, account_origin_id, origin)
+  values (v_uid, p_task_id, p_task_id, p_month, p_transaction_id, p_transaction_id, v_tx.value_cents, v_tx.type, v_tx.description, v_tx.category, v_tx.account_id, 'legacy_confirmation');
   perform set_config('app.tx_origin', 'ai', true);
   update public.transactions set is_recurring = true where id = p_transaction_id and user_id = v_uid and not is_recurring;
   perform set_config('app.tx_origin', '', true);
@@ -138,6 +142,9 @@ begin
   if found then
     -- Uma competência consumida não pode ser recriada, nem após soft/hard delete.
     if v_link.value_cents is distinct from p_expected_value_cents or v_link.flow_type is distinct from p_expected_type
+       or v_link.description_snapshot is distinct from p_expected_description
+       or v_link.category_snapshot is distinct from p_expected_category
+       or v_link.account_origin_id is distinct from p_expected_account_id
        or v_link.transaction_id is null
        or not exists (select 1 from public.transactions where id = v_link.transaction_id and user_id = v_uid and deleted_at is null) then
       raise exception 'competência já executada; confira o lançamento original' using errcode = '23505';
@@ -165,8 +172,8 @@ begin
   values (v_uid, v_task.description, v_task.value_cents, v_task.type, v_task.category, v_today, true, v_task.account_id)
   returning id into v_tx;
   insert into public.recurring_execution_links
-    (user_id, origin_task_id, task_id, occurrence_month, origin_transaction_id, transaction_id, value_cents, flow_type, origin)
-  values (v_uid, v_task.id, v_task.id, p_month, v_tx, v_tx, v_task.value_cents, v_task.type, 'atomic_confirmation');
+    (user_id, origin_task_id, task_id, occurrence_month, origin_transaction_id, transaction_id, value_cents, flow_type, description_snapshot, category_snapshot, account_origin_id, origin)
+  values (v_uid, v_task.id, v_task.id, p_month, v_tx, v_tx, v_task.value_cents, v_task.type, v_task.description, v_task.category, v_task.account_id, 'atomic_confirmation');
   update public.recurring_tasks set last_executed_month = p_month where id = v_task.id and user_id = v_uid;
   perform set_config('app.tx_origin', '', true);
   return v_tx;
@@ -224,8 +231,8 @@ begin
       values (v_task.user_id, v_task.description, v_task.value_cents, v_task.type, v_task.category, v_due, true, v_task.account_id)
       returning id into v_tx;
       insert into public.recurring_execution_links
-        (user_id, origin_task_id, task_id, occurrence_month, origin_transaction_id, transaction_id, value_cents, flow_type, origin)
-      values (v_task.user_id, v_task.id, v_task.id, v_month, v_tx, v_tx, v_task.value_cents, v_task.type, 'scheduler');
+        (user_id, origin_task_id, task_id, occurrence_month, origin_transaction_id, transaction_id, value_cents, flow_type, description_snapshot, category_snapshot, account_origin_id, origin)
+      values (v_task.user_id, v_task.id, v_task.id, v_month, v_tx, v_tx, v_task.value_cents, v_task.type, v_task.description, v_task.category, v_task.account_id, 'scheduler');
       update public.recurring_tasks set last_executed_month = v_month where id = v_task.id;
       perform set_config('app.tx_origin', '', true);
       v_count := v_count + 1;
