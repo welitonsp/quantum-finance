@@ -83,8 +83,16 @@ begin
     raise exception 'FALHA: histórico sem origem ai';
   end if;
 
-  -- nunca volta o mês
-  perform public.mark_recurring_executed(v_task, v_tx, v_cur);
+  -- replay exato é idempotente; mês diferente para a mesma transação é conflito.
+  perform public.mark_recurring_executed(v_task, v_tx, v_next);
+  if (select count(*) from public.recurring_execution_links where origin_task_id = v_task) <> 1 then
+    raise exception 'FALHA: replay duplicou vínculo';
+  end if;
+  begin
+    perform public.mark_recurring_executed(v_task, v_tx, v_cur);
+    raise exception 'FALHA: permitiu reatribuição da transação';
+  exception when unique_violation then null;
+  end;
   if (select last_executed_month from public.recurring_tasks where id = v_task) <> v_next then
     raise exception 'FALHA: mês voltou para trás';
   end if;
