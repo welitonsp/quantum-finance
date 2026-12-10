@@ -121,12 +121,22 @@ begin
     raise exception 'FALHA: agendador duplicou confirmação ou fabricou histórico';
   end if;
   -- A FK composta impede atribuir transação alheia mesmo com privilégio.
-  select transaction_id into t from public.recurring_execution_links where origin_task_id='00000000-0000-0000-0000-0000000008b2';
+  insert into public.transactions (user_id, description, value_cents, type, category, date)
+  values ('00000000-0000-0000-0000-0000000008a2','Sem vínculo',1,'entrada','Outros',today)
+  returning id into t;
   begin
     insert into public.recurring_execution_links
       (user_id, origin_task_id, task_id, occurrence_month, origin_transaction_id, transaction_id, value_cents, flow_type, description_snapshot, category_snapshot, origin)
     values ('00000000-0000-0000-0000-0000000008a2', task, task, '2099-01',gen_random_uuid(),null,1,'saida','X','X','scheduler');
     raise exception 'FALHA: FK de tarefa aceitou outro dono';
+  exception when foreign_key_violation then null;
+  end;
+  -- A transação também tem FK composta: não pode cruzar donos.
+  begin
+    insert into public.recurring_execution_links
+      (user_id, origin_task_id, task_id, occurrence_month, origin_transaction_id, transaction_id, value_cents, flow_type, description_snapshot, category_snapshot, origin)
+    values ('00000000-0000-0000-0000-0000000008a1', scheduled, scheduled, '2099-01', t, t, 1,'entrada','X','X','scheduler');
+    raise exception 'FALHA: FK de transação aceitou outro dono';
   exception when foreign_key_violation then null;
   end;
   -- Delete de tarefa preserva o ID original; delete de transação também.
