@@ -39,13 +39,13 @@ select pg_temp.login('00000000-0000-0000-0000-0000000000f2', 0) \g /dev/null
 insert into public.goals (name, target_cents) values ('Meta F2', 2000);
 
 -- Cria origens para ambos os titulares; o usuário F1 será excluído.
-insert into public.recurring_tasks (id, description, value_cents, category, type, frequency, due_day)
-values ('10000000-0000-0000-0000-0000000008f2','Recorrência F2',222,'Outros','saida','mensal',1);
+insert into public.recurring_tasks (id, description, value_cents, category, type, frequency, due_day, active)
+values ('10000000-0000-0000-0000-0000000008f2','Recorrência F2',222,'Outros','saida','mensal',1,true);
 select public.execute_recurring_occurrence('10000000-0000-0000-0000-0000000008f2',
  to_char((now() at time zone 'America/Sao_Paulo')::date,'YYYY-MM'),222,'saida','Recorrência F2','Outros',null) \g /dev/null
 select pg_temp.login('00000000-0000-0000-0000-0000000000f1', 0) \g /dev/null
-insert into public.recurring_tasks (id, description, value_cents, category, type, frequency, due_day)
-values ('10000000-0000-0000-0000-0000000008f1','Recorrência F1',111,'Outros','saida','mensal',1);
+insert into public.recurring_tasks (id, description, value_cents, category, type, frequency, due_day, active)
+values ('10000000-0000-0000-0000-0000000008f1','Recorrência F1',111,'Outros','saida','mensal',1,true);
 select public.execute_recurring_occurrence('10000000-0000-0000-0000-0000000008f1',
  to_char((now() at time zone 'America/Sao_Paulo')::date,'YYYY-MM'),111,'saida','Recorrência F1','Outros',null) \g /dev/null
 do $ begin
