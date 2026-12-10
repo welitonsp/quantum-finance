@@ -5,8 +5,8 @@ import { logSanitizedFirebaseError } from '../../lib/firebaseErrorHandling';
 import { downloadUserExport } from '../DataPrivacyService';
 import type { DataProcessingEventType, DataProcessingLogEntry } from '../DataProcessingLog';
 
-/** Tabelas exportadas e a coluna que dá ordem estável para paginar. */
-export const EXPORTABLE_TABLES: ReadonlyArray<{ table: string; order: string }> = [
+/** Tabelas exportadas e as colunas que dão ordem estável para paginar. */
+export const EXPORTABLE_TABLES: ReadonlyArray<{ table: string; order: string | readonly string[] }> = [
   { table: 'transactions', order: 'id' },
   { table: 'transaction_history', order: 'id' },
   { table: 'accounts', order: 'id' },
@@ -18,6 +18,7 @@ export const EXPORTABLE_TABLES: ReadonlyArray<{ table: string; order: string }> 
   { table: 'goals', order: 'id' },
   { table: 'debts', order: 'id' },
   { table: 'recurring_tasks', order: 'id' },
+  { table: 'recurring_execution_links', order: ['origin_task_id', 'occurrence_month'] },
   { table: 'planning_history', order: 'id' },
   { table: 'score_history', order: 'month' },
   { table: 'challenges', order: 'id' },
@@ -44,11 +45,14 @@ export function sanitizeExportRow(row: Record<string, unknown>): Record<string, 
   return out;
 }
 
-async function readTable(table: string, order: string): Promise<Record<string, unknown>[]> {
+async function readTable(table: string, order: string | readonly string[]): Promise<Record<string, unknown>[]> {
   const rows: Record<string, unknown>[] = [];
   for (let from = 0; ; from += EXPORT_CHUNK) {
-    const { data, error } = await getSupabase()
-      .from(table).select('*').order(order, { ascending: true }).range(from, from + EXPORT_CHUNK - 1);
+    let query = getSupabase().from(table).select('*');
+    for (const column of typeof order === 'string' ? [order] : order) {
+      query = query.order(column, { ascending: true });
+    }
+    const { data, error } = await query.range(from, from + EXPORT_CHUNK - 1);
     if (error) throw error;
     const chunk = (data ?? []) as Record<string, unknown>[];
     rows.push(...chunk.map(sanitizeExportRow));
