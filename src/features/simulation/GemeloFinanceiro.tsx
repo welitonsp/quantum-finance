@@ -12,7 +12,7 @@ import {
 import CountUp from 'react-countup';
 
 import MonteCarloWorker from './workers/monteCarloWorker?worker';
-import { useGemeloData } from './useGemeloData';
+import { useGemeloData, type GemeloDNA } from './useGemeloData';
 import { usePrivacy } from '../../contexts/PrivacyContext';
 import { useNavigation } from '../../contexts/NavigationContext';
 import type {
@@ -224,8 +224,40 @@ export default function GemeloFinanceiro(props: Props) {
 }
 
 function GemeloFinanceiroComHistorico({
-  recurringTasks, debts, creditCards, transactions, startingBalanceCents: saldoCents, histStats, confirmedCashBasis = false,
+  recurringTasks, debts, creditCards, transactions, startingBalanceCents, histStats, confirmedCashBasis = false,
 }: Props & { startingBalanceCents: Centavos; histStats: SimulationHistoryStats | null }) {
+  const dna = useGemeloData({
+    recurringTasks,
+    debts,
+    creditCards,
+    transactions,
+    historicalIncomeCents:  (histStats?.receitaTotalCents ?? 0) as Centavos,
+    historicalExpenseCents: (histStats?.despesaTotalCents ?? 0) as Centavos,
+    confirmedCashBasis,
+  });
+
+  // O saldo legado já desconta compras registradas, inclusive parcelas
+  // futuras. Não iniciar outro fluxo de pagamento sobre uma base não conciliada.
+  // Desmontar o motor impede resultados antigos e cancela o worker/debounce.
+  if (!confirmedCashBasis && dna.cardInvoicePayments.length > 0) {
+    return (
+      <section className="max-w-[1800px] mx-auto px-4 md:px-6 py-8 space-y-4">
+        <h1 className="text-xl font-semibold text-quantum-fg">Gêmeo Financeiro</h1>
+        <p role="status" className="text-sm text-quantum-fgMuted">
+          Simulação pausada. O saldo legado pode já descontar parcelas futuras de cartão.
+          É necessário confirmar uma base de caixa conciliada para evitar dupla contagem.
+        </p>
+      </section>
+    );
+  }
+
+  return <GemeloFinanceiroSimulation dna={dna} saldoCents={startingBalanceCents}
+    histStats={histStats} confirmedCashBasis={confirmedCashBasis} />;
+}
+
+function GemeloFinanceiroSimulation({
+  dna, saldoCents, histStats, confirmedCashBasis,
+}: { dna: GemeloDNA; saldoCents: Centavos; histStats: SimulationHistoryStats | null; confirmedCashBasis: boolean }) {
   const { isPrivacyMode }             = usePrivacy();
   const { setCurrentPage } = useNavigation();
 
@@ -240,16 +272,6 @@ function GemeloFinanceiroComHistorico({
   const workerRef   = useRef<Worker | null>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-
-  const dna = useGemeloData({
-    recurringTasks,
-    debts,
-    creditCards,
-    transactions,
-    historicalIncomeCents:  (histStats?.receitaTotalCents ?? 0) as Centavos,
-    historicalExpenseCents: (histStats?.despesaTotalCents ?? 0) as Centavos,
-    confirmedCashBasis,
-  });
 
   // Compromissos reais (recorrentes, dívidas, parcelas de cartão) bastam para
   // simular, mesmo sem transações; o histórico entra só como fallback.
@@ -504,7 +526,6 @@ function GemeloFinanceiroComHistorico({
           {legacyCardNotice && (
             <p className="text-xs text-quantum-fgMuted">
               Faturas atuais e fechadas não integram esta programação: o saldo legado pode já descontar compras no cartão.
-              A sobreposição do saldo com faturas futuras também precisa de revisão.
             </p>
           )}
           {closedCardNotice && (

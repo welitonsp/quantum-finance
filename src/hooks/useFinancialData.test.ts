@@ -43,6 +43,19 @@ describe('useFinancialData — saldo e totais do mês', () => {
     expect(result.current.moduleBalances.geral!.receitas).toBe(5000);
   });
 
+  it('documenta que o saldo legado já desconta compra futura no cartão, ao contrário do caixa confirmado', () => {
+    const rows = [
+      tx({ type: 'entrada', date: '2026-03-05', value_cents: c(500_000) }),
+      tx({ type: 'saida', cardId: 'card-1', date: '2026-04-15', value_cents: c(100_000) }),
+    ];
+    const { result } = renderHook(() => ({
+      legacy: useFinancialData(rows, 'geral', 3, 2026),
+      cash: useFinancialData(rows, 'geral', 3, 2026, [], [], undefined, null, c(500_000)),
+    }));
+    expect(result.current.legacy.moduleBalances.geral!.saldo).toBe(4000);
+    expect(result.current.cash.moduleBalances.geral!.saldo).toBe(5000);
+  });
+
   it('saldo de caixa: contas de ativo de hoje + lançamentos sem conta, sem somar o histórico de novo', () => {
     const accounts = [
       { id: 'a1', name: 'Corrente', type: 'corrente', balance: c(625000), openingBalance: c(300000), openingDate: '2026-03-01' },
