@@ -38,6 +38,30 @@ insert into public.user_consents (ai, analytics) values (true, true);
 select pg_temp.login('00000000-0000-0000-0000-0000000000f2', 0) \g /dev/null
 insert into public.goals (name, target_cents) values ('Meta F2', 2000);
 
+-- Cria origens para ambos os titulares; o usuário F1 será excluído.
+insert into public.recurring_tasks (id, description, value_cents, category, type, frequency, due_day)
+values ('10000000-0000-0000-0000-0000000008f2','Recorrência F2',222,'Outros','saida','mensal',1);
+select public.execute_recurring_occurrence('10000000-0000-0000-0000-0000000008f2',
+ to_char((now() at time zone 'America/Sao_Paulo')::date,'YYYY-MM'),222,'saida','Recorrência F2','Outros',null) \g /dev/null
+select pg_temp.login('00000000-0000-0000-0000-0000000000f1', 0) \g /dev/null
+insert into public.recurring_tasks (id, description, value_cents, category, type, frequency, due_day)
+values ('10000000-0000-0000-0000-0000000008f1','Recorrência F1',111,'Outros','saida','mensal',1);
+select public.execute_recurring_occurrence('10000000-0000-0000-0000-0000000008f1',
+ to_char((now() at time zone 'America/Sao_Paulo')::date,'YYYY-MM'),111,'saida','Recorrência F1','Outros',null) \g /dev/null
+do $ begin
+  if (select count(*) from public.recurring_execution_links) <> 1
+     or not exists (select 1 from public.recurring_execution_links where value_cents=111) then
+    raise exception 'FALHA: exportação RLS não isolou o titular';
+  end if;
+end $;
+delete from public.recurring_tasks where id='10000000-0000-0000-0000-0000000008f1';
+do $ begin
+  if not exists (select 1 from public.recurring_execution_links where task_id is null and value_cents=111) then
+    raise exception 'FALHA: vínculo histórico não preservado';
+  end if;
+end $;
+select pg_temp.login('00000000-0000-0000-0000-0000000000f2', 0) \g /dev/null
+
 -- registro LGPD pela função: tipos permitidos, consent_granted recusado, sem INSERT direto
 select public.log_data_processing_event('export_requested', '  pedido pela tela  ') \g /dev/null
 do $$ begin
@@ -93,6 +117,7 @@ do $$ begin
   if exists (select 1 from public.goals where name = 'Meta F1')
      or exists (select 1 from public.accounts where id = '10000000-0000-0000-0000-0000000000f1')
      or exists (select 1 from public.transactions where description = 'Mercado F1')
+     or exists (select 1 from public.recurring_execution_links where user_id = '00000000-0000-0000-0000-0000000000f1')
      or exists (select 1 from public.transaction_history where user_id = '00000000-0000-0000-0000-0000000000f1')
      or exists (select 1 from public.planning_history where user_id = '00000000-0000-0000-0000-0000000000f1')
      or exists (select 1 from public.user_consents where user_id = '00000000-0000-0000-0000-0000000000f1')
@@ -100,7 +125,8 @@ do $$ begin
     raise exception 'FALHA: dados do usuário não foram apagados em cascata';
   end if;
   if not exists (select 1 from auth.users where id = '00000000-0000-0000-0000-0000000000f2')
-     or not exists (select 1 from public.goals where name = 'Meta F2') then
+     or not exists (select 1 from public.goals where name = 'Meta F2')
+     or not exists (select 1 from public.recurring_execution_links where user_id = '00000000-0000-0000-0000-0000000000f2' and value_cents=222) then
     raise exception 'FALHA: exclusão atingiu outro usuário';
   end if;
 end $$;
