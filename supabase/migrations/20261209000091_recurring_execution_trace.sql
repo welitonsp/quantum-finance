@@ -35,7 +35,13 @@ alter table public.recurring_execution_links enable row level security;
 revoke all on public.recurring_execution_links from public, anon, authenticated;
 grant select on public.recurring_execution_links to authenticated;
 create policy recurring_execution_links_owner_select on public.recurring_execution_links
-  for select to authenticated using (user_id = (select auth.uid()) and (select public.mfa_ok()));
+  for select to authenticated using (user_id = (select auth.uid()));
+-- Mesmo contrato global das demais tabelas: MFA restritiva, combinada
+-- com toda política permissiva presente ou futura.
+create policy recurring_execution_links_mfa on public.recurring_execution_links
+  as restrictive for all to authenticated
+  using ((select public.mfa_ok()))
+  with check ((select public.mfa_ok()));
 
 comment on table public.recurring_execution_links is
   'Registro de origem confirmado na execução. IDs originais e valor/tipo são snapshots; FKs vivas se tornam nulas na exclusão. Sem inferência sobre histórico legado.';
