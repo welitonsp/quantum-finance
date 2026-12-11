@@ -1,5 +1,5 @@
 import { render, screen, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import EconomyChallengeWidget from './EconomyChallengeWidget';
 import type { Challenge } from '../hooks/useChallenges';
 import type { Transaction } from '../shared/types/transaction';
@@ -76,5 +76,37 @@ describe('Resultado do Desafio de Economia', () => {
     await waitFor(() => expect(mockStore.updateXP).toHaveBeenCalledWith('desafio-1', 200, 'active'));
     expect(mockStore.updateXP).toHaveBeenCalledTimes(1);
     expect(screen.getByText(/resultado final após o prazo/i)).toBeInTheDocument();
+  });
+});
+
+describe('prazo civil no Desafio de Economia', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockStore.updateXP.mockResolvedValue(undefined);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 10, 22, 30));
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it('não grava resultado final à noite no último dia local', () => {
+    challengeStore({ ...expired, startDate: '2026-12-03', endDate: '2026-12-10', xp: 200 });
+    render(<EconomyChallengeWidget uid="uid-sintetico" transactions={[]} />);
+    expect(screen.getByText(/0 dias restantes/)).toBeInTheDocument();
+    expect(mockStore.updateXP).not.toHaveBeenCalled();
+  });
+
+  it('grava o resultado no primeiro dia seguinte sem mudar o XP final', async () => {
+    vi.setSystemTime(new Date(2026, 11, 11));
+    challengeStore({ ...expired, startDate: '2026-12-03', endDate: '2026-12-10', xp: 200 });
+    render(<EconomyChallengeWidget uid="uid-sintetico" transactions={[]} />);
+    await waitFor(() => expect(mockStore.updateXP).toHaveBeenCalledWith('desafio-1', 500, 'won'));
+    expect(mockStore.updateXP).toHaveBeenCalledTimes(1);
+  });
+
+  it('mostra um dia restante na véspera mesmo quando o UTC já virou', () => {
+    challengeStore({ ...expired, startDate: '2026-12-04', endDate: '2026-12-11', xp: 200 });
+    render(<EconomyChallengeWidget uid="uid-sintetico" transactions={[]} />);
+    expect(screen.getByText(/1 dias restantes/)).toBeInTheDocument();
+    expect(mockStore.updateXP).not.toHaveBeenCalled();
   });
 });

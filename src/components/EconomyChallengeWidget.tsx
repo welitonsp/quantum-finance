@@ -7,7 +7,7 @@ import { useChallenges, computeChallengeProgress, XP_MILESTONES, type Challenge,
 import { isExpense as checkExpense } from '../utils/transactionUtils';
 import { getTransactionCentavos } from '../utils/transactionUtils';
 import { formatCurrency } from '../utils/formatters';
-import { parseTxDate } from '../shared/lib/txDate';
+import { parseTxDate, todayLocalISO } from '../shared/lib/txDate';
 
 interface Props {
   uid:          string;
@@ -17,12 +17,8 @@ interface Props {
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
-function isoDate(d: Date): string {
-  return d.toISOString().slice(0, 10);
-}
-
 function daysLeft(endDate: string): number {
-  const diff = new Date(endDate).getTime() - new Date(isoDate(new Date())).getTime();
+  const diff = new Date(endDate).getTime() - new Date(todayLocalISO()).getTime();
   return Math.max(0, Math.ceil(diff / 86_400_000));
 }
 
