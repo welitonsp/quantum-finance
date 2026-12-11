@@ -688,6 +688,12 @@ No HEAD `f2b8407`, uma projeção iniciada em 31/01/2026 antes ignorava uma desp
 
 No HEAD `f510d44`, 22 testes passaram em cada um de America/Sao_Paulo, UTC e America/New_York. A cobertura inclui virada de mês, fins de semana, feriados fixos e móveis e o limite de 30 dias. O cálculo espelha o calendário nacional e bancário do SQL versionado; não inclui feriados estaduais ou municipais. O comportamento sem ajuste permanece igual. HTML, JS e CSS da prévia HTTP 200; produção `dpl_39VhNFtFsNd5Ciii2YWprqyQxFNo` READY no SHA do merge e HTML HTTP 200. Nenhum lançamento real ou alteração de banco.
 
+### Gêmeo Financeiro · Descarte de resultados anteriores (#820)
+
+[#820 publicado](https://github.com/welitonsp/quantum-finance/pull/820) no SHA `1c2e64f`: quando as entradas mudam, o Gêmeo oculta o resultado anterior enquanto recalcula e descarta respostas atrasadas. Se o cálculo falhar, a tela informa a falha e permite tentar novamente. [CI e Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/48796077970), [Security](https://github.com/welitonsp/quantum-finance/actions/runs/48796077958), [prévia Vercel](https://quantum-finance-m8ovinkp5-weliton-soares-pinheiros-projects.vercel.app/) e [domínio oficial](https://quantum-finance-pi.vercel.app/) verificados.
+
+No HEAD `3b34c18`, a suíte do GitHub aprovou os três novos cenários do Gêmeo: resposta atrasada de execução cancelada, ocultação imediata e mudanças sucessivas de entradas, e falha com nova tentativa. A implementação cancela o cálculo anterior e só renderiza gráfico e probabilidade da execução atual. Fórmulas e registros preservados. HTML, JS e CSS da prévia HTTP 200; produção `dpl_BPVSGou62tfRwa9zHWaHYSZZazhz` READY no SHA do merge e HTML HTTP 200. Sem alterações de banco ou dados reais.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).
