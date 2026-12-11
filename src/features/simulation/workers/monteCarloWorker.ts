@@ -57,6 +57,7 @@ export interface MonteCarloChartPoint {
 export interface MonteCarloSuccess {
   success:                    true;
   chartData:                  MonteCarloChartPoint[];
+  /** Percentual de trajetórias sem saldo negativo no início e nos fechamentos mensais. */
   probabilidadeSobrevivencia: number;
   p10Final:                   number;
   p50Final:                   number;
@@ -187,9 +188,12 @@ function runMonteCarloSimulation(config: MonteCarloRequest): Omit<MonteCarloSucc
     });
   }
 
+  // Sobrevivência mensal exige saldo não negativo em toda a trajetória,
+  // incluindo o saldo inicial. Recuperação posterior não apaga déficit anterior.
+  // Saldo zero significa ausência de folga, não dívida. A granularidade é mensal.
   let sobreviveram = 0;
-  for (let i = 0; i < iteracoes; i++) {
-    if ((paths[i]?.[meses] ?? 0) > 0) sobreviveram++;
+  for (const path of paths) {
+    if (path.every(balance => balance >= 0)) sobreviveram++;
   }
   const probabilidadeSobrevivencia = Math.round((sobreviveram / iteracoes) * 100);
   const finalPoint = chartData[meses] ?? { p10: 0, p50: 0, p90: 0 };

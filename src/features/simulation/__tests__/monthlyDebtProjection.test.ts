@@ -174,3 +174,44 @@ describe('Monte Carlo mensal — intervalo seguro de centavos', () => {
     });
   });
 });
+
+describe('Monte Carlo mensal — sobrevivência ao longo da trajetória', () => {
+  it('não considera sobrevivente quem fecha um mês negativo e recupera até o final', () => {
+    const result = simulate({
+      saldoCents: 100_000, receitaMensalCents: 100_000, meses: 3,
+      cardInvoicePayments: [{ month: 1, paymentCents: 250_000 }],
+    });
+    expect(result.chartData.map(point => point.p50)).toEqual([100_000, -50_000, 50_000, 150_000]);
+    expect(result.p50Final).toBe(150_000);
+    expect(result.probabilidadeSobrevivencia).toBe(0);
+  });
+
+  it('considera saldo inicial negativo mesmo se o primeiro fechamento for positivo', () => {
+    const result = simulate({ saldoCents: -1, receitaMensalCents: 100, meses: 1 });
+    expect(result.p50Final).toBe(99);
+    expect(result.probabilidadeSobrevivencia).toBe(0);
+  });
+
+  it('aceita saldo zero inicial e intermediário sem confundir ausência de folga com dívida', () => {
+    const result = simulate({
+      saldoCents: 0, receitaMensalCents: 100_000, meses: 2,
+      cardInvoicePayments: [{ month: 1, paymentCents: 100_000 }],
+    });
+    expect(result.chartData.map(point => point.p50)).toEqual([0, 0, 100_000]);
+    expect(result.probabilidadeSobrevivencia).toBe(100);
+  });
+
+  it('aceita saldo zero no último fechamento quando não houve déficit', () => {
+    const result = simulate({
+      saldoCents: 100, receitaMensalCents: 0, despesaFixaCents: 100, meses: 1,
+    });
+    expect(result.p50Final).toBe(0);
+    expect(result.probabilidadeSobrevivencia).toBe(100);
+  });
+
+  it('preserva a sobrevivência quando todos os saldos permanecem positivos', () => {
+    const result = simulate({ saldoCents: 100, receitaMensalCents: 100, meses: 3 });
+    expect(result.p50Final).toBe(400);
+    expect(result.probabilidadeSobrevivencia).toBe(100);
+  });
+});

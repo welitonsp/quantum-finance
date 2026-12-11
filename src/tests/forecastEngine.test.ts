@@ -76,7 +76,7 @@ describe('Motor Monte Carlo — Garantias Matemáticas', () => {
     expect(r.survivalRate).toBeGreaterThan(90);
   });
 
-  // ── 7. Volatilidade zero — fallback ativo ─────────────────────────────────
+  // ── 7. Volatilidade zero — cenário determinístico ─────────────────────────────────
   it('7 — Volatilidade zero não lança exceção e retorna valores finitos', () => {
     expect(() => run({ volatility: 0 })).not.toThrow();
     const r = run({ volatility: 0 });
@@ -131,10 +131,10 @@ describe('Motor Monte Carlo — Garantias Matemáticas', () => {
   //   Cenário A — pré-carregada no saldo inicial (equivale a "paga no dia 0")
   //   Cenário B — espalhada como média diária R$ 100/dia × 30 dias
   //
-  // Com seed=42 reiniciada em cada chamada, os z_i são IDÊNTICOS nas duas runs.
+  // Com volatilidade zero, as trajetórias são determinísticas.
   // Matemática em cada caminho i:
-  //   A: final = 3 500 - Σ(100 + z_i*10)  = 500 - 10*Σz_i
-  //   B: final =   500 - Σ(100 - 100 + z_i*10) = 500 - 10*Σz_i  ← igual
+  //   A: final = 3 500 - Σ(100)  = 500
+  //   B: final =   500 - Σ(100 - 100) = 500  ← igual
   //
   // Prova que o modelo não duplica nem omite a renda: a soma total é R$ 3 000
   // independente da forma de fornecimento.
@@ -147,7 +147,7 @@ describe('Motor Monte Carlo — Garantias Matemáticas', () => {
       currentBalance: 500 + totalIncome,
       burnRate,
       expectedIncome: 0,
-      volatility: 0,   // finalVol = 10 via fallback
+      volatility: 0,   // sem dispersão artificial
     });
 
     // Mesma renda total distribuída como média diária
@@ -158,7 +158,7 @@ describe('Motor Monte Carlo — Garantias Matemáticas', () => {
       volatility: 0,
     });
 
-    // P50 deve ser idêntico (mesma álgebra, mesmo PRNG)
+    // P50 deve ser idêntico (mesma álgebra, volatilidade zero)
     expect(rA.p50).toBeCloseTo(rB.p50, 0);
     expect(rA.survivalRate).toBe(rB.survivalRate);
   });
