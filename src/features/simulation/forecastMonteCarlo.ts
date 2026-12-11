@@ -79,8 +79,7 @@ export function runMonteCarloSimulation(input: ForecastMCInput): ForecastMCResul
   const { currentBalance, burnRate, expectedIncome, volatility } = input;
   const scheduled = eventsByDay(input.events);
 
-  // Volatilidade nunca pode ser 0 — colapsaria a distribuição
-  const finalVol = volatility === 0 ? 10 : volatility;
+  // Volatilidade observada zero é um cenário determinístico, não ausência de dados.
 
   // Seed 42 reiniciada a cada chamada → determinismo total
   const rnd           = makePrng(42);
@@ -93,7 +92,8 @@ export function runMonteCarloSimulation(input: ForecastMCInput): ForecastMCResul
     let balance = currentBalance;
     let neverNegative = balance > 0;
     for (let day = 0; day < SIM_DAYS; day++) {
-      const expense = burnRate + normalClamped() * finalVol;
+      // Despesa de consumo não pode se transformar em receita por ruído gaussiano.
+      const expense = Math.max(0, burnRate + normalClamped() * volatility);
       balance += expectedIncome - expense + (scheduled[day] ?? 0);
       if (balance <= 0) neverNegative = false;
     }

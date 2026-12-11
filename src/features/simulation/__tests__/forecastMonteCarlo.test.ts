@@ -74,6 +74,43 @@ import { computeMCInputs } from '../../../hooks/useForecast';
 import type { Transaction } from '../../../shared/types/transaction';
 import type { Centavos } from '../../../shared/types/money';
 
+describe('projeção sem fluxo de caixa artificial', () => {
+  it('preserva todos os percentis quando não há fluxo nem volatilidade', () => {
+    const r = runMonteCarloSimulation({
+      currentBalance: 1000, burnRate: 0, expectedIncome: 0, volatility: 0,
+    });
+    expect([r.p5, r.p10, r.p50, r.p90, r.p95]).toEqual([1000, 1000, 1000, 1000, 1000]);
+    expect(r.survivalRate).toBe(100);
+  });
+
+  it('projeta fluxo determinístico conhecido sem criar dispersão', () => {
+    const r = runMonteCarloSimulation({
+      currentBalance: 1000, burnRate: 30, expectedIncome: 10, volatility: 0,
+      events: [{ day: 10, amount: 500 }],
+    });
+    expect([r.p5, r.p10, r.p50, r.p90, r.p95]).toEqual([900, 900, 900, 900, 900]);
+    expect(r.survivalRate).toBe(100);
+  });
+
+  it('não transforma despesa variável em receita quando a média é baixa', () => {
+    const r = runMonteCarloSimulation({
+      currentBalance: 1000, burnRate: 0, expectedIncome: 0, volatility: 100,
+    });
+    expect(r.p95).toBeLessThanOrEqual(1000);
+    expect(r.p50).toBeLessThan(1000);
+  });
+
+  it('preserva o risco de déficit com vencimentos conhecidos e sem ruído', () => {
+    const r = runMonteCarloSimulation({
+      currentBalance: 500, burnRate: 0, expectedIncome: 0, volatility: 0,
+      events: [{ day: 3, amount: -1500 }, { day: 5, amount: 5000 }],
+    });
+    expect(r.p50).toBe(4000);
+    expect(r.survivalRate).toBe(0);
+    expect(r.ruinProbability).toBe(100);
+  });
+});
+
 describe('eventos datados', () => {
   it('aluguel antes do salário: termina positivo, mas fica negativo no meio do mês', () => {
     const semVariavel = { currentBalance: 500, burnRate: 0, expectedIncome: 0, volatility: 0.01 };
