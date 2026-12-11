@@ -55,6 +55,8 @@
 
 **Projeção · recorrências no último dia.** [#817 publicado](https://github.com/welitonsp/quantum-finance/pull/817) no SHA `79f7bd5`: a projeção inclui recorrências em todos os meses cobertos pela janela de 30 dias, mantendo de fora vencimentos além dela. [CI e Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/48776002688), [Security](https://github.com/welitonsp/quantum-finance/actions/runs/48776002435), [prévia Vercel](https://quantum-finance-24cqmybdf-weliton-soares-pinheiros-projects.vercel.app/) e [domínio oficial](https://quantum-finance-pi.vercel.app/) verificados.
 
+**Projeção · dia útil nas recorrências.** [#819 em homologação](https://github.com/welitonsp/quantum-finance/pull/819): conferir no simulador a regra de antecipar ou postergar vencimentos sem mudar a competência, conforme o calendário versionado. Aguardando validação no GitHub e na prévia após atualizar a branch.
+
 ## 2. Owner / infra (fora do alcance de CI)
 
 **Grupos · data da despesa compartilhada.** [#803 publicado](https://github.com/welitonsp/quantum-finance/pull/803) no SHA `3bf91fe`: Grupos sugere a data civil do aparelho ao abrir uma nova despesa e mantém a edição manual. O rateio não mudou. [CI e Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/48728439109), [Security](https://github.com/welitonsp/quantum-finance/actions/runs/48728438992), [prévia Vercel](https://quantum-finance-9op8alvo2-weliton-soares-pinheiros-projects.vercel.app/) e [domínio oficial](https://quantum-finance-pi.vercel.app/) verificados. C08 permanece bloqueado.

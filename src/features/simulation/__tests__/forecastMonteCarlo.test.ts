@@ -156,6 +156,41 @@ describe('buildForecastEvents', () => {
     expect(ev).toEqual([{ day: 1, amount: -100 }, { day: 29, amount: -100 }]);
   });
 
+  it('respeita antecipação e postergação de fim de semana sem mudar competência', () => {
+    const events = buildForecastEvents([
+      { active: true, type: 'saida', frequency: 'anual', dueMonth: 1, dueDay: 31, businessDayRule: 'postergar', value_cents: 10000 },
+      { active: true, type: 'entrada', frequency: 'anual', dueMonth: 2, dueDay: 1, businessDayRule: 'antecipar', value_cents: 20000 },
+    ], [], new Date(2026, 0, 28));
+    expect(events).toEqual([{ day: 2, amount: -100 }, { day: 5, amount: 200 }]);
+  });
+
+  it('considera feriados bancários móveis e mantém o vencimento sem ajuste quando não configurado', () => {
+    const events = buildForecastEvents([
+      { active: true, type: 'saida', frequency: 'anual', dueMonth: 2, dueDay: 16, businessDayRule: 'antecipar', value_cents: 10000 },
+      { active: true, type: 'saida', frequency: 'anual', dueMonth: 2, dueDay: 16, businessDayRule: 'postergar', value_cents: 20000 },
+      { active: true, type: 'saida', frequency: 'anual', dueMonth: 2, dueDay: 16, value_cents: 30000 },
+    ], [], new Date(2026, 1, 12));
+    expect(events).toEqual([{ day: 1, amount: -100 }, { day: 4, amount: -300 }, { day: 6, amount: -200 }]);
+  });
+
+  it('aplica feriados fixos e respeita a janela após ajustar o vencimento', () => {
+    const events = buildForecastEvents([
+      { active: true, type: 'saida', frequency: 'anual', dueMonth: 5, dueDay: 1, businessDayRule: 'antecipar', value_cents: 10000 },
+      { active: true, type: 'saida', frequency: 'anual', dueMonth: 5, dueDay: 1, businessDayRule: 'postergar', value_cents: 20000 },
+    ], [], new Date(2026, 3, 4));
+    // 1º de maio cai na sexta-feira; antecipação não pode sair de maio.
+    // As duas regras produzem 4 de maio, fora da janela que termina em 3 de maio.
+    expect(events).toEqual([]);
+  });
+
+  it('mantém o dia 31 limitado ao mês e trata feriado da Consciência Negra', () => {
+    const events = buildForecastEvents([
+      { active: true, type: 'saida', frequency: 'anual', dueMonth: 11, dueDay: 20, businessDayRule: 'postergar', value_cents: 10000 },
+      { active: true, type: 'saida', frequency: 'anual', dueMonth: 11, dueDay: 31, businessDayRule: 'antecipar', value_cents: 20000 },
+    ], [], new Date(2026, 10, 19));
+    expect(events).toEqual([{ day: 4, amount: -100 }, { day: 11, amount: -200 }]);
+  });
+
   it('fatura aberta no vencimento', () => {
     const ev = buildForecastEvents([], [
       { metrics: { faturaCents: 80000, daysUntilDue: 12 } },
