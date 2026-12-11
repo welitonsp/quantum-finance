@@ -4,6 +4,7 @@ import { useState, useMemo, useId } from 'react';
 import { motion } from 'framer-motion';
 import { ShieldCheck, ShieldAlert, ShieldX, Plus } from 'lucide-react';
 import Decimal from 'decimal.js';
+import { todayLocalISO } from '../../shared/lib/txDate';
 import { formatBRL } from '../../shared/types/money';
 import type { Centavos } from '../../shared/types/money';
 import type { GoalCreateInput } from '../../hooks/useGoals';
@@ -111,7 +112,7 @@ export default function EmergencyFundCalculator({
       // Deadline: targetMonths months from today
       const deadline = new Date();
       deadline.setMonth(deadline.getMonth() + targetMonths);
-      const deadlineStr = deadline.toISOString().slice(0, 10);
+      const deadlineStr = todayLocalISO(deadline);
 
       await onCreateGoal({
         name:         `Reserva de Emergência (${targetMonths} meses)`,
