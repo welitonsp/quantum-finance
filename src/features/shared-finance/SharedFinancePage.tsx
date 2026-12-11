@@ -9,6 +9,7 @@ import { formatBRL, toCentavos } from '../../shared/types/money';
 import type { SplitMethod, Group, SharedExpense, SharedExpenseCreatePayload, GroupInvite } from '../../shared/types/shared';
 import type { Centavos } from '../../shared/types/money';
 import type { SplitParticipant } from '../../lib/sharedSplitEngine';
+import { todayLocalISO } from '../../shared/lib/txDate';
 import { ALLOWED_CATEGORIES } from '../../shared/schemas/financialSchemas';
 
 interface Props {
@@ -586,7 +587,7 @@ function AddExpenseModal({
   const [description, setDescription] = useState('');
   const [totalStr, setTotalStr] = useState('');
   const [category, setCategory] = useState<string>('Outros');
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(() => todayLocalISO());
   const [splitMethod, setSplitMethod] = useState<SplitMethod>('igual');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
