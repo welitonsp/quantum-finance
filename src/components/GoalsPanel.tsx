@@ -22,12 +22,6 @@ interface Props {
 
 const GOAL_EMOJIS = ['🎯', '🏠', '✈️', '🚗', '📱', '🎓', '💍', '🏖️', '💰', '🏋️'];
 
-function daysLeft(deadline: string | null | undefined): number | null {
-  if (!deadline) return null;
-  const diff = new Date(deadline).getTime() - Date.now();
-  return Math.ceil(diff / 86400000);
-}
-
 function GoalCard({
   goal, onDelete, onUpdateProgress,
 }: {
@@ -39,7 +33,7 @@ function GoalCard({
     ? Math.min((goal.currentCents / goal.targetCents) * 100, 100)
     : 0;
   const remaining = Math.max(goal.targetCents - goal.currentCents, 0) as Centavos;
-  const days      = daysLeft(goal.deadline);
+  const days      = goal.daysRemaining;
   const done      = pct >= 100;
   const barColor  = done ? 'bg-emerald-500' : pct >= 66 ? 'bg-blue-500' : pct >= 33 ? 'bg-amber-500' : 'bg-quantum-accent';
 
@@ -74,7 +68,7 @@ function GoalCard({
             {days !== null && (
               <p className={`text-[11px] flex items-center gap-1 mt-0.5 ${days < 30 ? 'text-red-400' : 'text-quantum-fgMuted'}`}>
                 <Calendar className="w-2.5 h-2.5" />
-                {days > 0 ? `${days} dias restantes` : days === 0 ? 'Prazo hoje!' : 'Prazo expirado'}
+                {days > 0 ? `${days} ${days === 1 ? 'dia restante' : 'dias restantes'}` : days === 0 ? 'Prazo hoje!' : 'Prazo expirado'}
               </p>
             )}
           </div>

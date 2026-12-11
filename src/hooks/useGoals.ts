@@ -10,6 +10,7 @@ import { db } from '../shared/api/firebase/index';
 import { logSanitizedFirebaseError } from '../shared/lib/firebaseErrorHandling';
 import type { SavingsGoal } from '../shared/types/transaction';
 import type { Centavos } from '../shared/types/money';
+import { todayLocalISO } from '../shared/lib/txDate';
 import { DATA_BACKEND } from '../shared/config/backend';
 import { useGoalStoreSupabase } from './supabase/useGoalsSupabase';
 import { inflateCents } from '../lib/inflation';
@@ -44,15 +45,20 @@ interface UseGoalsReturn {
 
 /** Pure function: compute derived fields for a single goal. Exported for testing. */
 export function enrichGoal(goal: SavingsGoal, todayMs: number = Date.now()): EnrichedGoal {
+  return enrichGoalForDay(goal, todayMs, todayLocalISO(new Date(todayMs)));
+}
+
+function enrichGoalForDay(goal: SavingsGoal, todayMs: number, civilToday: string): EnrichedGoal {
   let daysRemaining: number | null = null;
   let monthlyContributionNeeded: Centavos = 0 as Centavos;
   let inflatedTargetCents: Centavos = goal.targetCents;
   let monthlyContributionNeededReal: Centavos = 0 as Centavos;
 
   if (goal.deadline) {
-    const deadlineMs = new Date(goal.deadline).getTime();
-    const diffMs     = deadlineMs - todayMs;
-    daysRemaining    = Math.ceil(diffMs / 86_400_000);
+    // Both calendar dates use UTC midnight for subtraction, not elapsed wall-clock time.
+    const deadlineMs = Date.parse(goal.deadline);
+    const referenceMs = /^\d{4}-\d{2}-\d{2}$/.test(goal.deadline) ? Date.parse(civilToday) : todayMs;
+    daysRemaining = Math.ceil((deadlineMs - referenceMs) / 86_400_000);
 
     const shortfallCents = new Decimal(goal.targetCents).minus(goal.currentCents);
     if (shortfallCents.greaterThan(0) && daysRemaining > 0) {
@@ -152,10 +158,11 @@ const useGoalStore: (uid: string) => GoalStore =
 
 export function useGoals(uid: string): UseGoalsReturn {
   const { rawGoals, ...actions } = useGoalStore(uid);
-  const goals = useMemo<EnrichedGoal[]>(
-    () => rawGoals.map(g => enrichGoal(g)),
-    [rawGoals],
-  );
+  const civilToday = todayLocalISO();
+  const goals = useMemo<EnrichedGoal[]>(() => {
+    const todayMs = Date.now();
+    return rawGoals.map(g => enrichGoalForDay(g, todayMs, civilToday));
+  }, [rawGoals, civilToday]);
   return { goals, ...actions };
 }
 

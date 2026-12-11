@@ -39,7 +39,7 @@ import type { Centavos } from '../shared/types/money';
 const goal = (over: Record<string, unknown>): SavingsGoal =>
   ({ id: 'g1', name: 'Meta', targetCents: 100000, currentCents: 0, ...over }) as SavingsGoal;
 
-const TODAY = Date.UTC(2026, 0, 1); // 2026-01-01
+const TODAY = new Date(2026, 0, 1, 12).getTime(); // 2026-01-01 no fuso local
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -162,5 +162,48 @@ describe('useGoals — mutações', () => {
     });
     expect(mockUpdateDoc).toHaveBeenCalledTimes(2);
     expect(mockDeleteDoc).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('prazos civis das metas', () => {
+  const late = new Date(2026, 11, 10, 22, 30).getTime();
+
+  it.each([
+    ['2026-12-09', -1],
+    ['2026-12-10', 0],
+    ['2026-12-11', 1],
+    [null, null],
+  ])('conta a data %s pelo calendário do aparelho', (deadline, expected) => {
+    expect(enrichGoal(goal({ deadline }), late).daysRemaining).toBe(expected);
+  });
+
+  it('usa o dia restante no cálculo existente e preserva os valores registrados', () => {
+    const r = enrichGoal(goal({ deadline: '2026-12-11', targetCents: 100000, currentCents: 20000 }), late);
+    expect(r).toMatchObject({ targetCents: 100000, currentCents: 20000, monthlyContributionNeeded: 2435000 });
+    expect(r.inflatedTargetCents).toBeGreaterThan(r.targetCents);
+  });
+
+  it('preserva a aritmética anterior para prazo legado com horário explícito', () => {
+    const deadline = new Date(late + 2 * 60 * 60 * 1000).toISOString();
+    expect(enrichGoal(goal({ deadline }), late).daysRemaining).toBe(1);
+  });
+
+  it('atualiza a contagem ao renderizar no novo dia sem novo snapshot', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date(2026, 11, 10, 12));
+      mockOnSnapshot.mockImplementation((_q: unknown, onNext: (s: unknown) => void) => {
+        onNext({ docs: [{ id: 'g1', data: () => goal({ deadline: '2026-12-11' }) }] });
+        return () => {};
+      });
+      const view = renderHook(() => useGoals('u1'));
+      expect(view.result.current.goals[0]?.daysRemaining).toBe(1);
+      vi.setSystemTime(new Date(2026, 11, 11, 12));
+      view.rerender();
+      expect(view.result.current.goals[0]?.daysRemaining).toBe(0);
+      expect(mockOnSnapshot).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
