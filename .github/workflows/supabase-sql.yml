@@ -48,3 +48,8 @@ jobs:
           done
       - name: Testes de RLS
         run: for f in supabase/tests/rls_*.sql; do echo "→ $f"; psql -v ON_ERROR_STOP=1 -q -f "$f"; done
+
+      - name: Concorrência, rollback e restauração do ledger de recorrências
+        env:
+          QF_POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: bash supabase/tests/recurring_trace_concurrency_backup.sh
