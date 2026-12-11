@@ -639,6 +639,7 @@ function GemeloFinanceiroSimulation({
                 </motion.div>
                 <div>
                   <p className="text-[11px] font-semibold text-quantum-fgMuted mb-1">Probabilidade de Sobrevivência</p>
+                  <p className="text-[11px] text-quantum-fgMuted mb-1">Trajetórias sem saldo negativo no início e nos fechamentos mensais. Não mede déficits dentro do mês.</p>
                     {isCalculating ? (
                       <motion.div key="loading" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
                         <Loader2 className={`w-12 h-12 animate-spin ${probColor.text}`} />
