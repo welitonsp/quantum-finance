@@ -610,6 +610,12 @@ No HEAD `62f3d9e`, testes com e sem limite cobriram as faturas a vencer com base
 
 No HEAD `8375d0b`, quatro regressões cobriram corte, inflação, combinação e preservação do efeito sobre despesas ajustáveis. As parcelas continuam limitadas ao prazo conhecido e as faturas à competência prevista. O Centro de Simulação, o banco e a Home não mudaram. HTML, JS e CSS da prévia responderam HTTP 200. A correção de pagamentos de fatura com data futura ou inválida permanece separada.
 
+### Gêmeo · Pagamentos de fatura com data inconfiável (#795)
+
+[#795 publicado](https://github.com/welitonsp/quantum-finance/pull/795) no SHA `fb2ad2d`: o Gêmeo pausa com explicação se houver pagamento de fatura ativo e não nulo com data futura ou inválida, em vez de abater antes da hora. [CI e Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/48707583529), [Security](https://github.com/welitonsp/quantum-finance/actions/runs/48707583534), [prévia Vercel](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2f9M7Z8uyBVpiGSnZxrdTnBWtLJx) e [domínio oficial](https://quantum-finance-pi.vercel.app/) aprovados.
+
+No HEAD `3b69f22`, as regressões cobriram pagamentos futuros, inválidos, zerados, cancelados e de outro cartão. Na data válida, uma saída já incluída no saldo confirmado não é agendada de novo. Os demais chamadores mantêm o abatimento por competência. A guarda não comprova quitação externa nem programa pagamentos futuros. HTML, JS e CSS da prévia retornaram HTTP 200. Banco e Home não foram alterados.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).
