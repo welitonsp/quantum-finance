@@ -12,6 +12,7 @@ import {
 import { toCentavos, formatBRL } from '../../shared/types/money';
 import type { Centavos } from '../../shared/types/money';
 import { formatPercent } from '../../utils/formatters';
+import { todayLocalISO } from '../../shared/lib/txDate';
 import { simulatePurchase, DEFAULT_CDI_MONTHLY, DEFAULT_CDI_REFERENCIA } from '../../lib/purchaseSimulator';
 
 /** "1,07" — padrão do campo CDI mensal (%) no formato brasileiro. */
@@ -112,7 +113,7 @@ export default function PurchaseSimulator({ balances, onRegisterPurchase, credit
   const [priceRaw, setPriceRaw]           = useState('');
   const [installments, setInstallments]   = useState(1);
   const [closingDay, setClosingDay]       = useState(10);
-  const [purchaseDate, setPurchaseDate]   = useState(() => new Date().toISOString().slice(0, 10));
+  const [purchaseDate, setPurchaseDate]   = useState(() => todayLocalISO());
   const [incomeRaw, setIncomeRaw]         = useState('');
   const [committedRaw, setCommittedRaw]   = useState('');
   const [cdiRateStr, setCdiRateStr]       = useState(DEFAULT_CDI_MONTHLY_STR);
