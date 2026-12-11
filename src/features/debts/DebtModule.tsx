@@ -22,6 +22,7 @@ import {
 } from '../../lib/debtStrategy';
 import { logSanitizedFirebaseError } from '../../shared/lib/firebaseErrorHandling';
 import { formatPercent } from '../../utils/formatters';
+import { todayLocalISO } from '../../shared/lib/txDate';
 
 // ─── Props ────────────────────────────────────────────────────────────────────
 interface Props {
@@ -78,12 +79,11 @@ const EMPTY_FORM = {
   interestRate:     '',   // percent, e.g. "1.85"
   installments:     '',
   dueDayOfMonth:    '',
-  startDate:        new Date().toISOString().slice(0, 10),
   category:         'emprestimo' as DebtCategory,
 };
 
 function AddDebtModal({ onClose, onSave }: AddDebtModalProps) {
-  const [form,     setForm]     = useState(EMPTY_FORM);
+  const [form,     setForm]     = useState(() => ({ ...EMPTY_FORM, startDate: todayLocalISO() }));
   const [saving,   setSaving]   = useState(false);
   const [errors,   setErrors]   = useState<Record<string, string>>({});
 
