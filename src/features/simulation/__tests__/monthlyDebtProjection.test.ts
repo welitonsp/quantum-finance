@@ -108,3 +108,28 @@ describe('Monte Carlo mensal — faturas futuras com prazo', () => {
     ] }).p50Final).toBe(11_699_997);
   });
 });
+
+describe('Monte Carlo mensal — parâmetros macro e parcelas assumidas', () => {
+  it.each([
+    ['corte', 2000, 0],
+    ['inflação', 0, 1200],
+    ['corte e inflação', 2000, 1200],
+  ] as const)('preserva os valores nominais de dívida e cartão com %s', (_, corteDespesasBps, inflacaoBps) => {
+    const result = simulate({
+      meses: 3, corteDespesasBps, inflacaoBps,
+      debtPaymentTerms: [{ paymentCents: 100_000, remainingMonths: 2 }],
+      cardInvoicePayments: [{ month: 1, paymentCents: 50_000 }],
+    });
+    expect(result.chartData.map(point => point.p50)).toEqual([0, 350_000, 750_000, 1_250_000]);
+  });
+
+  it('continua aplicando corte e inflação aos gastos recorrentes e variáveis', () => {
+    const result = simulate({
+      meses: 1, despesaFixaCents: 100_000, mediaVariavelCents: 100_000,
+      corteDespesasBps: 2000, inflacaoBps: 1200,
+      debtPaymentTerms: [{ paymentCents: 100_000, remainingMonths: 2 }],
+      cardInvoicePayments: [{ month: 1, paymentCents: 50_000 }],
+    });
+    expect(result.p50Final).toBe(188_400);
+  });
+});

@@ -111,8 +111,9 @@ function runMonteCarloSimulation(config: MonteCarloRequest): Omit<MonteCarloSucc
   const inflacaoMensal    = (inflacaoBps / 10000) / 12;
 
   const receitaAjustada = Math.round(receitaMensalCents  * salarioMultiplier);
-  // Conserva o ajuste existente, mas não estende uma dívida além do prazo.
-  const fixedByMonth = Array.from({ length: meses }, (_, index) => {
+  const fixedOperatingAdjusted = Math.round(despesaFixaCents * corteMultiplier);
+  // Parcelas e faturas já assumidas não mudam com os ajustes do cenário.
+  const nominalPaymentsByMonth = Array.from({ length: meses }, (_, index) => {
     const month = index + 1;
     const debtCents = debtPaymentTerms.reduce(
       (sum, term) => sum + (month <= term.remainingMonths ? term.paymentCents : 0), 0,
@@ -120,7 +121,7 @@ function runMonteCarloSimulation(config: MonteCarloRequest): Omit<MonteCarloSucc
     const cardCents = cardInvoicePayments.reduce(
       (sum, payment) => sum + (payment.month === month ? payment.paymentCents : 0), 0,
     );
-    return Math.round((despesaFixaCents + debtCents + cardCents) * corteMultiplier);
+    return debtCents + cardCents;
   });
   const mediaVarAjust   = Math.round(mediaVariavelCents  * corteMultiplier);
   const rnd             = makePrng(20260428);
@@ -134,13 +135,14 @@ function runMonteCarloSimulation(config: MonteCarloRequest): Omit<MonteCarloSucc
 
     for (let m = 1; m <= meses; m++) {
       const infFator = Math.pow(1 + inflacaoMensal, m);
-      const despFixaInfl = Math.round((fixedByMonth[m - 1] ?? 0) * infFator);
+      const despFixaInfl = Math.round(fixedOperatingAdjusted * infFator);
+      const nominalPayments = nominalPaymentsByMonth[m - 1] ?? 0;
       const mediaVarInfl = Math.round(mediaVarAjust  * infFator);
 
       const ruido     = gaussianRandom(rnd);
       const variaveis = Math.max(0, Math.round(mediaVarInfl + ruido * desvioVariavelCents));
 
-      saldo = saldo + receitaAjustada - despFixaInfl - variaveis;
+      saldo = saldo + receitaAjustada - despFixaInfl - nominalPayments - variaveis;
       path[m] = Math.max(Math.min(saldo, 2147483647), -2147483647);
     }
 
