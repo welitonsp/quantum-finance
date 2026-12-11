@@ -718,6 +718,12 @@ Na atualização da branch, o CI falhou durante a instalação de Firebase Tools
 
 HEAD homologado `8b3ce6d`, atualizado após #828 com resolução do conflito de documentação. Nenhuma alteração de banco. Os estados READY foram consultados na Vercel; não constituem, por si só, ensaio funcional autenticado do domínio em produção.
 
+### Projeção de 30 dias · Falha explícita do cálculo probabilístico (#832)
+
+[#832 publicado](https://github.com/welitonsp/quantum-finance/pull/832) no SHA `2d03be3`: `mcError` separa falha de carregamento, valida percentis e probabilidades, suprime o risco fictício no widget e no Briefing, e preserva a projeção determinística independente. Motor diário rejeita entradas e trajetórias não finitas em vez de estimativa neutra. Sete casos de regressão (motor, hook e Briefing). Sem alteração de banco; [CI e Playwright pré-merge](https://github.com/welitonsp/quantum-finance/actions/runs/48856636104), [Security](https://github.com/welitonsp/quantum-finance/actions/runs/48856636095), [Vercel Preview](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/5z8JdKYZ9sgx4YFbAhVZPDGwEmTu), [CI pós-merge](https://github.com/welitonsp/quantum-finance/actions/runs/48860373167), [Security pós-merge](https://github.com/welitonsp/quantum-finance/actions/runs/48860373136), [Lighthouse informativo](https://github.com/welitonsp/quantum-finance/actions/runs/48860373159) e [produção Vercel READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/9kfp4hYmiq7RmBKMFsDipvoyDRWM) confirmados. C04 e item 12 permanecem abertos.
+
+HEAD homologado `bf7fb13`, integrado após #831 sem conflito de código. O estado READY da Vercel foi verificado; não foi realizado ensaio funcional autenticado em produção. Nenhuma migration aplicada. O contrato de estatísticas ainda usa valores internos de fallback protegidos pelo estado de erro; não são resultados financeiros válidos.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).
