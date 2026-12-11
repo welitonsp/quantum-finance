@@ -742,6 +742,12 @@ No HEAD `149d3e5`, os 43 testes passaram em cada fuso (America/Sao_Paulo e UTC),
 
 No HEAD `88496c4`, 23/23 testes passaram em cada fuso (America/Sao_Paulo, UTC e America/New_York); antes, as duas regressões falhavam. Em exemplos fictícios, uma despesa avulsa não vira recorrente por outra com o mesmo nome no futuro, e uma recorrência histórica não desaparece por um lançamento irregular posterior ao horizonte. Publicação `dpl_HUSBf3reXzq5ED1GK9T5MAAsUf1B` READY e HTML/JS/CSS HTTP 200. Sem mudanças em dados ou banco.
 
+### Projeção diária · Risco de saldo zero ou negativo (#837)
+
+[#837 publicado](https://github.com/welitonsp/quantum-finance/pull/837) no SHA `455d998`: gráfico e Briefing esclarecem que o risco diário de 30 dias inclui o saldo chegar a zero ou ficar negativo. A projeção conserva as fórmulas, os limites da métrica e a regra mensal. [CI e Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/48888025763), [Security](https://github.com/welitonsp/quantum-finance/actions/runs/48888025979), [prévia Vercel](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/s1B9jcGxkcU4pVdSkCFoUYhxPXYB) e [domínio oficial](https://quantum-finance-pi.vercel.app/) verificados.
+
+No HEAD `8ab5565`, os testes cobrem o rótulo no Briefing, o aviso do estimador e o comportamento com saldo zero, −R$ 0,01 e +R$ 0,01. Os dois primeiros integram o risco diário; saldo positivo durante toda a trajetória não integra. A publicação `dpl_7SS6sZWsSH5AmRbQoKBBvRrCxhAx` ficou READY com HTML, JS e CSS HTTP 200. Não houve uso de dados reais nem mudança no banco.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).
