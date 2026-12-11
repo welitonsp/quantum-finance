@@ -530,6 +530,57 @@ describe('GemeloFinanceiro — estado vazio', () => {
 // ─── Simulação Monte Carlo ───────────────────────────────────────────────────
 
 describe('SimulationCenter — estado vazio', () => {
+  it('descarta resposta atrasada de uma simulação cancelada e não sobrescreve a nova', async () => {
+    deferWorkerResponses = true;
+    const view = render(<SimulationCenter historyCoverage="complete" transactions={historyTransactions} startingBalanceCents={cents(0)} />);
+    await waitFor(() => expect(pendingWorkerResponses).toHaveLength(1));
+    view.rerender(<SimulationCenter historyCoverage="complete" transactions={historyTransactions} startingBalanceCents={cents(100000)} />);
+    expect(workerTerminate).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(pendingWorkerResponses).toHaveLength(2));
+    act(() => pendingWorkerResponses[1]!({ ...FAKE_RESULT, p50Final: 4_444_400 }));
+    expect(await screen.findByText(/R\$\s?44\.444/)).toBeInTheDocument();
+    act(() => pendingWorkerResponses[0]!(FAKE_RESULT));
+    expect(screen.queryByText(/R\$\s?22\.222/)).not.toBeInTheDocument();
+    expect(screen.getByText(/R\$\s?44\.444/)).toBeInTheDocument();
+  });
+
+  it('invalida imediatamente a projeção exibida e cancela debounce em mudanças sucessivas', async () => {
+    deferWorkerResponses = true;
+    const view = render(<SimulationCenter historyCoverage="complete" transactions={historyTransactions} startingBalanceCents={cents(0)} />);
+    await waitFor(() => expect(pendingWorkerResponses).toHaveLength(1));
+    act(() => pendingWorkerResponses[0]!(FAKE_RESULT));
+    expect(await screen.findByText(/R\$\s?22\.222/)).toBeInTheDocument();
+    const state = (balance: number) => <SimulationCenter historyCoverage="complete" transactions={historyTransactions} startingBalanceCents={cents(balance)} />;
+    view.rerender(state(100000));
+    expect(screen.queryByText(/R\$\s?22\.222/)).not.toBeInTheDocument();
+    expect(screen.queryByTestId('projection-chart-months')).not.toBeInTheDocument();
+    view.rerender(state(0));
+    expect(screen.queryByText(/R\$\s?22\.222/)).not.toBeInTheDocument();
+    await waitFor(() => expect(pendingWorkerResponses).toHaveLength(2));
+    expect(workerPostMessage.mock.calls[1]![0]).toMatchObject({ saldoCents: 0 });
+    act(() => pendingWorkerResponses[1]!({ ...FAKE_RESULT, p50Final: 5_555_500 }));
+    expect(await screen.findByText(/R\$\s?55\.555/)).toBeInTheDocument();
+    expect(workerPostMessage).toHaveBeenCalledTimes(2);
+  });
+
+  it('não mantém resultado anterior após falha e permite reexecutar', async () => {
+    deferWorkerResponses = true;
+    render(<SimulationCenter historyCoverage="complete" transactions={historyTransactions} startingBalanceCents={cents(0)} />);
+    await waitFor(() => expect(pendingWorkerResponses).toHaveLength(1));
+    act(() => pendingWorkerResponses[0]!(FAKE_RESULT));
+    expect(await screen.findByText(/R\$\s?22\.222/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Reexecutar' }));
+    expect(screen.queryByText(/R\$\s?22\.222/)).not.toBeInTheDocument();
+    await waitFor(() => expect(pendingWorkerResponses).toHaveLength(2));
+    act(() => pendingWorkerResponses[1]!({ success: false, error: 'falha sintética' }));
+    expect(await screen.findByText('Simulação indisponível. Reexecute para tentar novamente.')).toBeInTheDocument();
+    expect(screen.queryByTestId('projection-chart-months')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Reexecutar' }));
+    await waitFor(() => expect(pendingWorkerResponses).toHaveLength(3));
+    act(() => pendingWorkerResponses[2]!(FAKE_RESULT));
+    expect(await screen.findByText(/R\$\s?22\.222/)).toBeInTheDocument();
+  });
+
   it.each([
     ['loading', 'Carregando histórico'],
     ['partial', 'Ainda faltam lançamentos'],
