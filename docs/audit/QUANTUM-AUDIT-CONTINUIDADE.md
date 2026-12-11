@@ -706,6 +706,12 @@ No HEAD `c6fe3a0`, o CI aprovou as três regressões do Centro: resposta atrasad
 
 No HEAD `40dd07e`, 24/24 testes passaram em America/Sao_Paulo e em UTC. Com o motor anterior, as 9 novas regressões falharam e os 15 testes existentes passaram. A prévia e a publicação `dpl_BCjj4oM8UdwzMduFCarXWwxR6kBm` retornaram HTTP 200 para HTML, JS e CSS. A correção não exige dados reais, alterações no banco ou mudanças nas fórmulas; C04 e item 12 permanecem abertos.
 
+### Gráfico de projeção · Data civil local (#827)
+
+[#827 publicado](https://github.com/welitonsp/quantum-finance/pull/827) no SHA `e3ab444`: a projeção começa no próximo dia do calendário local, mantém o horizonte correto e não inclui lançamentos de amanhã na média dos 30 dias. [CI e Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/48834669100), [Security](https://github.com/welitonsp/quantum-finance/actions/runs/48834669066), [prévia Vercel](https://quantum-finance-2vv57tczm-weliton-soares-pinheiros-projects.vercel.app/) e [domínio oficial](https://quantum-finance-pi.vercel.app/) verificados.
+
+Às 22h30 de 10/12 em São Paulo, o gráfico antes começava em 12/12 e omitia a recorrência estimada para 11/12. Três regressões falharam antes do ajuste; no HEAD `a05e973`, passaram 21/21 testes em cada um dos fusos America/Sao_Paulo, UTC e America/New_York. HTML, JS e CSS da prévia e da publicação `dpl_3JR8AJqrVFhbU3v12e3qjT1BxMer` retornaram HTTP 200. Fórmulas, classificação, registros e banco preservados.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).
