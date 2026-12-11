@@ -616,6 +616,12 @@ No HEAD `8375d0b`, quatro regressões cobriram corte, inflação, combinação e
 
 No HEAD `3b69f22`, as regressões cobriram pagamentos futuros, inválidos, zerados, cancelados e de outro cartão. Na data válida, uma saída já incluída no saldo confirmado não é agendada de novo. Os demais chamadores mantêm o abatimento por competência. A guarda não comprova quitação externa nem programa pagamentos futuros. HTML, JS e CSS da prévia retornaram HTTP 200. Banco e Home não foram alterados.
 
+### Dívidas · Preservação do dia cadastrado na data estimada (#797)
+
+[#797 publicado](https://github.com/welitonsp/quantum-finance/pull/797) no SHA `abb5a7f`: na tela Dívidas, a próxima data estimada respeita o dia cadastrado quando ele existe no mês; o fallback legado no dia 28 só permanece quando a data não existe. [CI e Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/48713011835), [Security](https://github.com/welitonsp/quantum-finance/actions/runs/48713011816), [prévia Vercel](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2ydbGwLepLF35twLvTZBF8J93G1p) e [domínio oficial](https://quantum-finance-pi.vercel.app/) aprovados.
+
+No HEAD `ea27b7e`, regressões cobriram dias existentes após o dia 28, vencimento estimado hoje, virada do ano, fevereiro curto e bissexto. HTML, JS e CSS da prévia responderam HTTP 200. A data continua estimada: não comprova vencimento contratual, atraso, quitação nem competência de parcelas pagas. Não houve mudança de dados, banco ou Home.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).
