@@ -61,7 +61,7 @@
 
 **Centro de Simulação · resultados atualizados.** [#823 publicado](https://github.com/welitonsp/quantum-finance/pull/823) no SHA `1e0e010`: o Centro de Simulação oculta gráfico e valores antigos ao recalcular, descarta respostas atrasadas e permite tentar novamente em caso de falha. [CI e Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/48806941259), [Security](https://github.com/welitonsp/quantum-finance/actions/runs/48806941272), [prévia Vercel](https://quantum-finance-6kknj4uzm-weliton-soares-pinheiros-projects.vercel.app/) e [domínio oficial](https://quantum-finance-pi.vercel.app/) verificados.
 
-**Simulação mensal · centavos seguros.** [#824 em homologação](https://github.com/welitonsp/quantum-finance/pull/824): validar saldos e trajetórias acima do limite anterior de armazenamento sem perder centavos. Valores fora do intervalo seguro devem interromper o cálculo com aviso. C04 e item 12 seguem abertos.
+**Simulação mensal · centavos seguros.** [#824 publicado](https://github.com/welitonsp/quantum-finance/pull/824) no SHA `4964a49`: o motor mensal do Gêmeo Financeiro e do Centro de Simulação preserva centavos acima do limite anterior (aprox. ±R$ 21,47 milhões) e retorna aviso para valores fora do intervalo seguro, sem alterar as fórmulas. [CI e Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/48817272877), [Security](https://github.com/welitonsp/quantum-finance/actions/runs/48817272901), [prévia Vercel](https://quantum-finance-fpysv7jah-weliton-soares-pinheiros-projects.vercel.app/) e [domínio oficial](https://quantum-finance-pi.vercel.app/) verificados. C04 e item 12 seguem abertos.
 
 ## 2. Owner / infra (fora do alcance de CI)
 
