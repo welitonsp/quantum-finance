@@ -232,7 +232,7 @@ describe('calculateForecast - data civil local', () => {
     const result = calculateForecast([tx('saida', 3000, '2026-11-11')], 1000, 30, noiteLocal);
     expect(result.points).toHaveLength(30);
     expect(result.points[0]?.date).toBe('2026-12-11');
-    expect(result.points.at(-1)?.date).toBe('2027-01-09');
+    expect(result.points[result.points.length - 1]?.date).toBe('2027-01-09');
   });
 
   it('inclui o primeiro dia da janela e exclui lançamentos de amanhã da média', () => {
