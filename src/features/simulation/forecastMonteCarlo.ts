@@ -77,6 +77,9 @@ function makeNormalClamped(rnd: () => number): () => number {
  */
 export function runMonteCarloSimulation(input: ForecastMCInput): ForecastMCResult {
   const { currentBalance, burnRate, expectedIncome, volatility } = input;
+  if (![currentBalance, burnRate, expectedIncome, volatility].every(Number.isFinite) || burnRate < 0 || volatility < 0) {
+    throw new Error('Entradas inválidas na projeção de 30 dias.');
+  }
   const scheduled = eventsByDay(input.events);
 
   // Volatilidade observada zero é um cenário determinístico, não ausência de dados.
@@ -97,20 +100,9 @@ export function runMonteCarloSimulation(input: ForecastMCInput): ForecastMCResul
       balance += expectedIncome - expense + (scheduled[day] ?? 0);
       if (balance <= 0) neverNegative = false;
     }
-    if (Number.isFinite(balance) && !Number.isNaN(balance)) {
-      finals.push(balance);
-      if (neverNegative) survivors += 1;
-    }
-  }
-
-  // Caso degenerado — retorna estimativa neutra
-  if (!finals.length) {
-    return {
-      success:         true,
-      p5:  currentBalance, p10: currentBalance, p50: currentBalance,
-      p90: currentBalance, p95: currentBalance,
-      survivalRate: 50, ruinProbability: 50,
-    };
+    if (!Number.isFinite(balance)) throw new Error('Saldo inválido na projeção de 30 dias.');
+    finals.push(balance);
+    if (neverNegative) survivors += 1;
   }
 
   finals.sort((a, b) => a - b);

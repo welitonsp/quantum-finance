@@ -144,6 +144,7 @@ interface MCStats {
   riskLevel:       RiskLevel;
   insight:         string;
   mcLoading:       boolean;
+  mcError:         boolean;
 }
 
 export interface UseForecastResult extends ForecastResult {
@@ -157,6 +158,7 @@ export interface UseForecastResult extends ForecastResult {
   riskLevel:       RiskLevel;
   insight:         string;
   mcLoading:       boolean;
+  mcError:         boolean;
   burnRate:        number;
   expectedIncome:  number;
   volatility:      number;
@@ -169,6 +171,7 @@ const DEFAULT_MC: MCStats = {
   riskLevel:       'attention',
   insight:         '',
   mcLoading:       true,
+  mcError:         false,
 };
 
 // ─── Worker message shapes (local — avoids importing from worker context) ─────
@@ -246,7 +249,7 @@ export function useForecast(
       stopWorker();
       setSettled({ input, stats });
     };
-    const unavailable = () => finish({ ...DEFAULT_MC, mcLoading: false });
+    const unavailable = () => finish({ ...DEFAULT_MC, mcLoading: false, mcError: true });
 
     const timer = setTimeout(() => {
       try {
@@ -259,7 +262,9 @@ export function useForecast(
         worker.onmessage = (event: MessageEvent<WorkerResponse>) => {
           const data = event.data;
           if (!active || data.type !== 'forecast' || data.jobId !== jobId) return;
-          if (!data.success) {
+          if (!data.success || ![data.p5, data.p10, data.p50, data.p90, data.p95, data.survivalRate, data.ruinProbability].every(Number.isFinite) ||
+              data.survivalRate < 0 || data.survivalRate > 100 || data.ruinProbability !== 100 - data.survivalRate ||
+              !(data.p5 <= data.p10 && data.p10 <= data.p50 && data.p50 <= data.p90 && data.p90 <= data.p95)) {
             unavailable();
             return;
           }
@@ -278,9 +283,11 @@ export function useForecast(
               volatility: input.volatility,
             }),
             mcLoading: false,
+            mcError: false,
           });
         };
         worker.onerror = unavailable;
+        worker.onmessageerror = unavailable;
 
         const request: WorkerRequest = { type: 'forecast', jobId, ...input };
         worker.postMessage(request);
