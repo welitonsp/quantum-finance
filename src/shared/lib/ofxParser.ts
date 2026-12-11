@@ -1,6 +1,7 @@
 import type { ParsedTransaction } from '../types/transaction';
 import { fromCentavos, toCentavos, type Centavos } from '../types/money';
 import { assertSingleOFXStatement } from './ofxStatementBalance';
+import { requireOFXTransactionDate } from './ofxTransactionDate';
 
 function readFileAsText(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -14,20 +15,6 @@ function readFileAsText(file: File): Promise<string> {
 function extractTag(block: string, tag: string): string | null {
   const match = block.match(new RegExp(`<${tag}>([^<\\r\\n]+)`));
   return match?.[1]?.trim() ?? null;
-}
-
-function parseOFXDate(raw: string | null): string | null {
-  if (!raw) return null;
-  const digits = raw.replace(/\D/g, '');
-  if (digits.length < 8) return null;
-
-  const year  = digits.slice(0, 4);
-  const month = digits.slice(4, 6);
-  const day   = digits.slice(6, 8);
-
-  const iso = `${year}-${month}-${day}`;
-  const date = new Date(`${iso}T12:00:00Z`);
-  return !isNaN(date.getTime()) && date.toISOString().slice(0, 10) === iso ? iso : null;
 }
 
 function parseAmountCents(raw: string | null): Centavos | null {
@@ -65,8 +52,7 @@ export async function parseOFX(file: File): Promise<ParsedTransaction[]> {
 
     if (amount === null || amount === 0) continue;
 
-    const dateRaw = extractTag(block, 'DTPOSTED');
-    const date = parseOFXDate(dateRaw) ?? new Date().toISOString().split('T')[0] ?? '';
+    const date = requireOFXTransactionDate(extractTag(block, 'DTPOSTED'));
 
     const memo = extractTag(block, 'MEMO') ?? extractTag(block, 'NAME') ?? 'Transação OFX';
     const type = amount > 0 ? 'entrada' : 'saida';
