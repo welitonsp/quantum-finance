@@ -133,3 +133,44 @@ describe('Monte Carlo mensal — parâmetros macro e parcelas assumidas', () => 
     expect(result.p50Final).toBe(188_400);
   });
 });
+
+describe('Monte Carlo mensal — intervalo seguro de centavos', () => {
+  it('preserva saldo positivo acima do limite de Int32, inclusive centavos', () => {
+    const result = simulate({ saldoCents: 2_147_483_648, receitaMensalCents: 101, meses: 2 });
+    expect(result.chartData.map(point => point.p50)).toEqual([2_147_483_648, 2_147_483_749, 2_147_483_850]);
+    expect(result.p10Final).toBe(2_147_483_850);
+    expect(result.p90Final).toBe(2_147_483_850);
+  });
+
+  it('preserva saldo negativo abaixo do limite de Int32', () => {
+    const result = simulate({ saldoCents: -2_147_483_649, receitaMensalCents: 0, despesaFixaCents: 103, meses: 1 });
+    expect(result.chartData[0]?.p50).toBe(-2_147_483_649);
+    expect(result.p50Final).toBe(-2_147_483_752);
+    expect(result.probabilidadeSobrevivencia).toBe(0);
+  });
+
+  it('não satura uma trajetória que cruza o limite de Int32', () => {
+    const result = simulate({ saldoCents: 2_147_483_600, receitaMensalCents: 100, meses: 2 });
+    expect(result.chartData.map(point => point.p50)).toEqual([2_147_483_600, 2_147_483_700, 2_147_483_800]);
+  });
+
+  it.each([
+    { saldoCents: Number.MAX_SAFE_INTEGER + 1 },
+    { saldoCents: Number.MAX_SAFE_INTEGER, receitaMensalCents: 1 },
+    { saldoCents: Number.NaN },
+    { despesaFixaCents: 10.5 },
+    { debtPaymentTerms: [{ paymentCents: Number.POSITIVE_INFINITY, remainingMonths: 1 }] },
+    { cardInvoicePayments: [{ month: 1, paymentCents: Number.MAX_SAFE_INTEGER }, { month: 1, paymentCents: 1 }] },
+  ] satisfies Partial<MonteCarloRequest>[])('rejeita centavos inválidos ou estouro: %j', (overrides) => {
+    workerScope.onmessage?.({ data: {
+      saldoCents: 0, receitaMensalCents: 0, despesaFixaCents: 0,
+      mediaVariavelCents: 0, desvioVariavelCents: 0, inflacaoBps: 0,
+      corteDespesasBps: 0, aumentoSalarialBps: 0, meses: 1, iteracoes: 10,
+      ...overrides,
+    } });
+    expect(postMessage).toHaveBeenCalledTimes(1);
+    expect(postMessage.mock.calls[0]?.[0]).toEqual({
+      success: false, error: 'Simulação fora do intervalo seguro de centavos.',
+    });
+  });
+});
