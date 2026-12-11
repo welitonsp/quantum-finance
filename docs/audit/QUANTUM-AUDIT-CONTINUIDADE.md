@@ -700,6 +700,12 @@ No HEAD `3b34c18`, a suíte do GitHub aprovou os três novos cenários do Gêmeo
 
 No HEAD `c6fe3a0`, o CI aprovou as três regressões do Centro: resposta atrasada, mudanças sucessivas com retorno ao cenário inicial e falha seguida de nova tentativa. Os cálculos anteriores são cancelados e apenas a execução atual pode exibir resultados. Fórmulas, fontes e registros preservados. HTML, JS e CSS da prévia HTTP 200; produção `dpl_8Upu694QHNcfPfEXsVvUsB33YRnC` READY e HTML HTTP 200 no SHA do merge. Nenhum dado real ou alteração de banco.
 
+### Simulação mensal · Precisão em centavos (#824)
+
+[#824 publicado](https://github.com/welitonsp/quantum-finance/pull/824) no SHA `4964a49`: o motor mensal do Gêmeo Financeiro e do Centro de Simulação preserva centavos acima do limite anterior (aprox. ±R$ 21,47 milhões) e retorna aviso para valores fora do intervalo seguro, sem alterar as fórmulas. [CI e Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/48817272877), [Security](https://github.com/welitonsp/quantum-finance/actions/runs/48817272901), [prévia Vercel](https://quantum-finance-fpysv7jah-weliton-soares-pinheiros-projects.vercel.app/) e [domínio oficial](https://quantum-finance-pi.vercel.app/) verificados.
+
+No HEAD `40dd07e`, 24/24 testes passaram em America/Sao_Paulo e em UTC. Com o motor anterior, as 9 novas regressões falharam e os 15 testes existentes passaram. A prévia e a publicação `dpl_BCjj4oM8UdwzMduFCarXWwxR6kBm` retornaram HTTP 200 para HTML, JS e CSS. A correção não exige dados reais, alterações no banco ou mudanças nas fórmulas; C04 e item 12 permanecem abertos.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).
