@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, useMemo, useCallback } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { useEffect, useState, useMemo, useCallback } from 'react';
+import { motion } from 'framer-motion';
 import {
   ComposedChart, Area, Line, XAxis, YAxis, CartesianGrid,
   Tooltip, ResponsiveContainer, ReferenceLine,
@@ -12,6 +12,7 @@ import {
 import CountUp from 'react-countup';
 
 import MonteCarloWorker from './workers/monteCarloWorker?worker';
+import type { MonteCarloRequest } from './workers/monteCarloWorker';
 import { useGemeloData, type GemeloDNA } from './useGemeloData';
 import { usePrivacy } from '../../contexts/PrivacyContext';
 import { useNavigation } from '../../contexts/NavigationContext';
@@ -205,7 +206,7 @@ export default function GemeloFinanceiro(props: Props) {
     [ready, transactions, currentMonthKey],
   );
   if (history && history.status !== 'unavailable' && startingBalanceCents !== null) {
-    return <GemeloFinanceiroComHistorico {...props} startingBalanceCents={startingBalanceCents} histStats={history.stats} />;
+    return <GemeloFinanceiroComHistorico key={props.uid} {...props} startingBalanceCents={startingBalanceCents} histStats={history.stats} />;
   }
 
   const notice = history?.status === 'unavailable' ? INVALID_SIMULATION_HISTORY_NOTICE
@@ -280,12 +281,7 @@ function GemeloFinanceiroSimulation({
   const [aumentoSalario, setAumentoSalario] = useState(DEFAULTS.aumentoSalario);
   const [meses,          setMeses]          = useState(DEFAULTS.meses);
 
-  const [result,        setResult]        = useState<MonteCarloResult | null>(null);
-  const [isCalculating, setIsCalculating] = useState(false);
-
-  const workerRef   = useRef<Worker | null>(null);
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
+  const [revision, setRevision] = useState(0);
 
   // Compromissos reais (recorrentes, dívidas, parcelas de cartão) bastam para
   // simular, mesmo sem transações; o histórico entra só como fallback.
@@ -317,63 +313,80 @@ function GemeloFinanceiroSimulation({
     };
   }, [canSimulate, dna, histStats]);
 
+  // Compare the actual financial inputs, not the identity of upstream arrays.
+  // The request object is also a generation token: A -> B -> A is a new run.
+  const requestKey = workerInputs === null ? null : JSON.stringify({
+    saldoCents,
+    ...workerInputs,
+    inflacaoBps: inflacao * 100,
+    corteDespesasBps: corteDespesas * 100,
+    aumentoSalarialBps: aumentoSalario * 100,
+    meses,
+    iteracoes: 1000,
+  });
+  const request = useMemo(() => requestKey === null ? null : {
+    config: JSON.parse(requestKey) as MonteCarloRequest,
+    revision,
+  }, [requestKey, revision]);
+
+  const [settled, setSettled] = useState<{
+    request: NonNullable<typeof request>;
+    result: MonteCarloResult | null;
+  } | null>(null);
+
+  // Invalidate synchronously on render, before effect cleanup or debounce.
+  const current = request !== null && settled?.request === request ? settled : null;
+  const result = current?.result ?? null;
+  const isCalculating = request !== null && current === null;
+  const simulationFailed = current !== null && current.result === null;
+
   useEffect(() => {
-    const worker = new MonteCarloWorker() as Worker;
-    worker.onmessage = (e: MessageEvent<MonteCarloResult>) => {
-      setIsCalculating(false);
-      if (e.data.success) setResult(e.data);
-      else logSanitizedFirebaseError('simulation_run', e.data.error);
+    if (request === null) return;
+    let active = true;
+    let worker: Worker | undefined;
+    const stopWorker = () => {
+      worker?.terminate();
+      worker = undefined;
     };
-    worker.onerror = (e: ErrorEvent) => {
-      setIsCalculating(false);
-      logSanitizedFirebaseError('simulation_crash', e.message);
+    const finish = (value: MonteCarloResult | null) => {
+      if (!active) return;
+      active = false;
+      stopWorker();
+      setSettled({ request, result: value });
     };
-    workerRef.current = worker;
-    return () => {
-      if (debounceRef.current) {
-        clearTimeout(debounceRef.current);
-        debounceRef.current = null;
-      }
-      worker.terminate();
-      workerRef.current = null;
-    };
-  }, []);
 
-  const runSimulation = useCallback(() => {
-    if (!workerInputs) {
-      // Entradas sumiram (ex.: dados apagados): cancela execução pendente e
-      // descarta o resultado anterior para não exibir uma simulação obsoleta.
-      if (debounceRef.current) {
-        clearTimeout(debounceRef.current);
-        debounceRef.current = null;
+    const timer = setTimeout(() => {
+      try {
+        worker = new MonteCarloWorker() as Worker;
+        worker.onmessage = (event: MessageEvent<MonteCarloResult>) => {
+          if (!active) return;
+          if (event.data.success) finish(event.data);
+          else {
+            logSanitizedFirebaseError('simulation_run', event.data.error);
+            finish(null);
+          }
+        };
+        worker.onerror = (event: ErrorEvent) => {
+          if (!active) return;
+          logSanitizedFirebaseError('simulation_crash', event.message);
+          finish(null);
+        };
+        worker.postMessage(request.config);
+      } catch (error) {
+        if (!active) return;
+        logSanitizedFirebaseError('simulation_crash', error instanceof Error ? error.message : 'worker indisponível');
+        finish(null);
       }
-      setResult(null);
-      setIsCalculating(false);
-      return;
-    }
-    if (!workerRef.current) return;
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => {
-      if (!workerRef.current) return;
-      setIsCalculating(true);
-      workerRef.current.postMessage({
-        saldoCents,
-        receitaMensalCents:  workerInputs.receitaMensalCents,
-        despesaFixaCents:    workerInputs.despesaFixaCents,
-        debtPaymentTerms:   workerInputs.debtPaymentTerms,
-        cardInvoicePayments: workerInputs.cardInvoicePayments,
-        mediaVariavelCents:  workerInputs.mediaVariavelCents,
-        desvioVariavelCents: workerInputs.desvioVariavelCents,
-        inflacaoBps:         inflacao       * 100,
-        corteDespesasBps:    corteDespesas  * 100,
-        aumentoSalarialBps:  aumentoSalario * 100,
-        meses,
-        iteracoes: 1000,
-      });
     }, 350);
-  }, [saldoCents, workerInputs, inflacao, corteDespesas, aumentoSalario, meses]);
 
-  useEffect(() => { runSimulation(); }, [runSimulation]);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+      stopWorker();
+    };
+  }, [request]);
+
+  const runSimulation = useCallback(() => setRevision(value => value + 1), []);
 
   const applyPreset = useCallback((preset: typeof PRESETS[number]) => {
     setAumentoSalario(preset.aumentoSalario);
@@ -626,7 +639,6 @@ function GemeloFinanceiroSimulation({
                 </motion.div>
                 <div>
                   <p className="text-[11px] font-semibold text-quantum-fgMuted mb-1">Probabilidade de Sobrevivência</p>
-                  <AnimatePresence mode="wait">
                     {isCalculating ? (
                       <motion.div key="loading" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
                         <Loader2 className={`w-12 h-12 animate-spin ${probColor.text}`} />
@@ -639,7 +651,6 @@ function GemeloFinanceiroSimulation({
                         <span className={`text-lg font-semibold ${probColor.text} opacity-70`}>{probColor.label}</span>
                       </motion.div>
                     )}
-                  </AnimatePresence>
                 </div>
               </div>
 
@@ -682,9 +693,9 @@ function GemeloFinanceiroSimulation({
                 ))}
               </div>
             </div>
-
-            <AnimatePresence mode="wait">
-              {isCalculating || chartData.length === 0 ? (
+              {simulationFailed ? (
+                <p role="status" className="h-72 flex items-center justify-center text-sm text-quantum-fgMuted">Simulação indisponível. Reexecute para tentar novamente.</p>
+              ) : isCalculating || chartData.length === 0 ? (
                 <motion.div key="chart-loading" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="h-72 flex flex-col items-center justify-center gap-3 text-quantum-fgMuted">
                   <Loader2 className="w-8 h-8 animate-spin text-quantum-accent" />
                   <span className="text-xs animate-pulse">A correr {(1000).toLocaleString('pt-BR')} iterações…</span>
@@ -720,7 +731,6 @@ function GemeloFinanceiroSimulation({
                   </ResponsiveContainer>
                 </motion.div>
               )}
-            </AnimatePresence>
           </div>
 
           <p className="text-[11px] text-quantum-fgMuted text-center px-4 leading-relaxed">

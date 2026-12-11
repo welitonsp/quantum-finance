@@ -12,7 +12,7 @@
  * não carrega na main (FirebaseError auth/invalid-api-key ao importar o SDK);
  * aqui o módulo Firebase é mockado.
  */
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Account, CreditCardWithMetrics, ModuleBalances, RecurringTask, Transaction } from '../shared/types/transaction';
 import type { Centavos } from '../shared/types/money';
@@ -68,13 +68,19 @@ const FAKE_RESULT = {
     { month: 1, p10: 90000, p50: 110000, p90: 130000, coneBase: 90000, coneHeight: 40000 },
   ],
 };
+let deferWorkerResponses = false;
+const pendingWorkerResponses: Array<(result: typeof FAKE_RESULT | { success: false; error: string }) => void> = [];
 vi.mock('../features/simulation/workers/monteCarloWorker?worker', () => ({
   default: class FakeMonteCarloWorker {
     onmessage: ((e: MessageEvent) => void) | null = null;
     onerror: ((e: ErrorEvent) => void) | null = null;
     postMessage(data: unknown) {
       workerPostMessage(data);
-      setTimeout(() => this.onmessage?.({ data: FAKE_RESULT } as MessageEvent), 0);
+      if (deferWorkerResponses) {
+        pendingWorkerResponses.push(result => this.onmessage?.({ data: result } as MessageEvent));
+      } else {
+        setTimeout(() => this.onmessage?.({ data: FAKE_RESULT } as MessageEvent), 0);
+      }
     }
     terminate() { workerTerminate(); }
   },
@@ -179,6 +185,8 @@ const emptyBalances = { geral: { saldo: 0, receitas: 0, despesas: 0, patrimonio:
 beforeEach(() => {
   vi.clearAllMocks();
   mockPrivacyMode = false;
+  deferWorkerResponses = false;
+  pendingWorkerResponses.length = 0;
 });
 
 // ─── Gêmeo Financeiro ────────────────────────────────────────────────────────
@@ -216,6 +224,60 @@ describe('GemeloFinanceiro — estado vazio', () => {
     expect(screen.queryByText('Cone de Incerteza')).not.toBeInTheDocument();
     await new Promise(r => setTimeout(r, 400));
     expect(workerPostMessage).not.toHaveBeenCalled();
+  });
+
+  it('descarta resposta atrasada de uma simulação cancelada e não sobrescreve a nova', async () => {
+    deferWorkerResponses = true;
+    const view = renderGemelo(historyTransactions);
+    await waitFor(() => expect(pendingWorkerResponses).toHaveLength(1));
+    view.rerender(<GemeloFinanceiro uid="uid-test" commitmentCoverage="complete" historyCoverage="complete"
+      recurringTasks={[]} debts={[]} creditCards={[]} transactions={historyTransactions} startingBalanceCents={cents(100000)} />);
+    expect(workerTerminate).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(pendingWorkerResponses).toHaveLength(2));
+    act(() => pendingWorkerResponses[1]!({ ...FAKE_RESULT, p50Final: 4_444_400 }));
+    expect(await screen.findByText(/R\$\s?44\.444/)).toBeInTheDocument();
+    act(() => pendingWorkerResponses[0]!(FAKE_RESULT));
+    expect(screen.queryByText(/R\$\s?22\.222/)).not.toBeInTheDocument();
+    expect(screen.getByText(/R\$\s?44\.444/)).toBeInTheDocument();
+  });
+
+  it('invalida imediatamente a projeção exibida e cancela debounce em mudanças sucessivas', async () => {
+    deferWorkerResponses = true;
+    const view = renderGemelo(historyTransactions);
+    await waitFor(() => expect(pendingWorkerResponses).toHaveLength(1));
+    act(() => pendingWorkerResponses[0]!(FAKE_RESULT));
+    expect(await screen.findByText(/R\$\s?22\.222/)).toBeInTheDocument();
+    const state = (balance: number) => <GemeloFinanceiro uid="uid-test" commitmentCoverage="complete"
+      historyCoverage="complete" recurringTasks={[]} debts={[]} creditCards={[]}
+      transactions={historyTransactions} startingBalanceCents={cents(balance)} />;
+    view.rerender(state(100000));
+    expect(screen.queryByText(/R\$\s?22\.222/)).not.toBeInTheDocument();
+    expect(screen.queryByTestId('projection-chart-months')).not.toBeInTheDocument();
+    view.rerender(state(0));
+    expect(screen.queryByText(/R\$\s?22\.222/)).not.toBeInTheDocument();
+    await waitFor(() => expect(pendingWorkerResponses).toHaveLength(2));
+    expect(workerPostMessage.mock.calls[1]![0]).toMatchObject({ saldoCents: 0 });
+    act(() => pendingWorkerResponses[1]!({ ...FAKE_RESULT, p50Final: 5_555_500 }));
+    expect(await screen.findByText(/R\$\s?55\.555/)).toBeInTheDocument();
+    expect(workerPostMessage).toHaveBeenCalledTimes(2);
+  });
+
+  it('não mantém resultado anterior após falha e permite reexecutar', async () => {
+    deferWorkerResponses = true;
+    renderGemelo(historyTransactions);
+    await waitFor(() => expect(pendingWorkerResponses).toHaveLength(1));
+    act(() => pendingWorkerResponses[0]!(FAKE_RESULT));
+    expect(await screen.findByText(/R\$\s?22\.222/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Reexecutar' }));
+    expect(screen.queryByText(/R\$\s?22\.222/)).not.toBeInTheDocument();
+    await waitFor(() => expect(pendingWorkerResponses).toHaveLength(2));
+    act(() => pendingWorkerResponses[1]!({ success: false, error: 'falha sintética' }));
+    expect(await screen.findByText('Simulação indisponível. Reexecute para tentar novamente.')).toBeInTheDocument();
+    expect(screen.queryByTestId('projection-chart-months')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Reexecutar' }));
+    await waitFor(() => expect(pendingWorkerResponses).toHaveLength(3));
+    act(() => pendingWorkerResponses[2]!(FAKE_RESULT));
+    expect(await screen.findByText(/R\$\s?22\.222/)).toBeInTheDocument();
   });
 
   it('retira a projeção e encerra o worker se um histórico completo voltar a ficar parcial', async () => {
