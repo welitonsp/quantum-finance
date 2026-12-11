@@ -88,6 +88,26 @@ describe('projeção com entradas inválidas', () => {
   });
 });
 
+describe('risco diário inclui saldo zero', () => {
+  it.each([100, 100.01])('marca risco se a despesa de %s zera ou torna negativo o saldo', (expense) => {
+    const result = runMonteCarloSimulation({
+      currentBalance: 100, burnRate: 0, expectedIncome: 0, volatility: 0,
+      events: [{ day: 3, amount: -expense }, { day: 5, amount: 100 }],
+    });
+    expect(result.survivalRate).toBe(0);
+    expect(result.ruinProbability).toBe(100);
+  });
+
+  it('não marca risco quando resta um centavo de saldo em todos os dias', () => {
+    const result = runMonteCarloSimulation({
+      currentBalance: 100, burnRate: 0, expectedIncome: 0, volatility: 0,
+      events: [{ day: 3, amount: -99.99 }, { day: 5, amount: 100 }],
+    });
+    expect(result.survivalRate).toBe(100);
+    expect(result.ruinProbability).toBe(0);
+  });
+});
+
 describe('projeção sem fluxo de caixa artificial', () => {
   it('preserva todos os percentis quando não há fluxo nem volatilidade', () => {
     const r = runMonteCarloSimulation({

@@ -41,6 +41,18 @@ describe('Briefing IA', () => {
     expect(screen.queryByText('50%')).not.toBeInTheDocument();
   });
 
+  it('explicita que o risco probabilístico inclui saldo zero', async () => {
+    generate.mockResolvedValue('Resumo histórico fictício');
+    render(<ProactiveBriefing {...base} kpis={kpis} monteCarloData={{
+      survivalRate: 0, ruinProbability: 100, riskLevel: 'critical',
+      insight: 'Estimativa fictícia', mcLoading: false,
+    }} />);
+    expect(await screen.findByText('Risco de saldo zero ou negativo:')).toBeInTheDocument();
+    expect(screen.getByText('Saldo positivo todos os dias:')).toBeInTheDocument();
+    expect(screen.getByText('100%')).toBeInTheDocument();
+    expect(screen.queryByText('Risco de negativo:')).not.toBeInTheDocument();
+  });
+
   it('descarta a resposta antiga quando duas solicitações terminam fora de ordem', async () => {
     let resolveOld!: (text: string) => void;
     generate.mockImplementationOnce(() => new Promise(resolve => { resolveOld = resolve; }));

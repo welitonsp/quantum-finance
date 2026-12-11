@@ -29,7 +29,7 @@ export interface ForecastMCResult {
   p50:             number;
   p90:             number;
   p95:             number;
-  survivalRate:    number;   // % de simulações que nunca ficam negativas nos 30 dias
+  survivalRate:    number;   // % de simulações com saldo positivo no início e em todos os dias
   ruinProbability: number;   // 100 - survivalRate
 }
 
@@ -71,7 +71,7 @@ function makeNormalClamped(rnd: () => number): () => number {
 /**
  * Simula 1 000 trajetórias de 30 dias com PRNG determinístico (seed = 42).
  * Retorna percentis P5/P10/P50/P90/P95 do saldo final, survivalRate e
- * ruinProbability. Sobrevive a trajetória que não fica negativa em NENHUM dia:
+ * ruinProbability. Sobrevive a trajetória com saldo estritamente positivo no início e em todos os dias:
  * quem recebe no dia 5 e paga o aluguel no dia 3 fica negativo no meio do mês
  * mesmo terminando positivo.
  */
@@ -93,16 +93,16 @@ export function runMonteCarloSimulation(input: ForecastMCInput): ForecastMCResul
 
   for (let sim = 0; sim < 1_000; sim++) {
     let balance = currentBalance;
-    let neverNegative = balance > 0;
+    let alwaysPositive = balance > 0;
     for (let day = 0; day < SIM_DAYS; day++) {
       // Despesa de consumo não pode se transformar em receita por ruído gaussiano.
       const expense = Math.max(0, burnRate + normalClamped() * volatility);
       balance += expectedIncome - expense + (scheduled[day] ?? 0);
-      if (balance <= 0) neverNegative = false;
+      if (balance <= 0) alwaysPositive = false;
     }
     if (!Number.isFinite(balance)) throw new Error('Saldo inválido na projeção de 30 dias.');
     finals.push(balance);
-    if (neverNegative) survivors += 1;
+    if (alwaysPositive) survivors += 1;
   }
 
   finals.sort((a, b) => a - b);
