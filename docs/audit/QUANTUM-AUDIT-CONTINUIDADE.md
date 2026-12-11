@@ -736,6 +736,12 @@ HEAD homologado `bf7fb13`, integrado após #831 sem conflito de código. O estad
 
 No HEAD `149d3e5`, os 43 testes passaram em cada fuso (America/Sao_Paulo e UTC), incluindo 12 entradas inválidas e os dois extremos válidos. No controle com o motor anterior, zero iterações retornava sucesso com probabilidade NaN. A publicação `dpl_3564KnESXzRetZrdkbKM3y2Th2Ch` ficou READY no SHA do merge, com HTTP 200 para HTML, JS e CSS. Sem mudanças no banco. C04 e item 12 seguem abertos.
 
+### Gráfico de projeção · Recorrências pelo histórico (#835)
+
+[#835 publicado](https://github.com/welitonsp/quantum-finance/pull/835) no SHA `5a5a696`: a inferência de recorrências no gráfico usa apenas o histórico até o dia local atual. Lançamentos futuros não criam nem desfazem um padrão histórico. Não altera a média, os compromissos datados, as faturas ou o Monte Carlo. [CI e Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/48877919238), [Security](https://github.com/welitonsp/quantum-finance/actions/runs/48877919220), [prévia Vercel](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/443XjhD538DVXycj1zM9cP2RMyr3) e [domínio oficial](https://quantum-finance-pi.vercel.app/) verificados.
+
+No HEAD `88496c4`, 23/23 testes passaram em cada fuso (America/Sao_Paulo, UTC e America/New_York); antes, as duas regressões falhavam. Em exemplos fictícios, uma despesa avulsa não vira recorrente por outra com o mesmo nome no futuro, e uma recorrência histórica não desaparece por um lançamento irregular posterior ao horizonte. Publicação `dpl_HUSBf3reXzq5ED1GK9T5MAAsUf1B` READY e HTML/JS/CSS HTTP 200. Sem mudanças em dados ou banco.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).
