@@ -313,7 +313,7 @@ export default function ProactiveBriefing({
                         </p>
                         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-quantum-fgMuted pt-1">
                           <span>
-                            Sobrevivência:{' '}
+                            Saldo positivo todos os dias:{' '}
                             <span
                               className="font-semibold"
                               style={{
@@ -326,7 +326,7 @@ export default function ProactiveBriefing({
                             </span>
                           </span>
                           <span>
-                            Risco de negativo:{' '}
+                            Risco de saldo zero ou negativo:{' '}
                             <span className="font-semibold text-red-400">
                               {monteCarloData.ruinProbability}%
                             </span>

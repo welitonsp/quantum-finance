@@ -41,7 +41,7 @@ export function generateInsight(d: InsightInput): string {
   } else if (d.survivalRate >= 70) {
     parts.push('Atenção: seu ritmo atual pode comprometer o saldo.');
   } else {
-    parts.push('Risco elevado de saldo negativo.');
+    parts.push('Risco elevado de o saldo chegar a zero ou ficar negativo.');
   }
 
   if (d.expectedIncome > 0 && d.burnRate > d.expectedIncome) {
@@ -57,7 +57,7 @@ export function generateInsight(d: InsightInput): string {
   }
 
   if (d.ruinProbability > 30) {
-    parts.push('Alta probabilidade de entrar no negativo antes do fim do mês.');
+    parts.push('Alta probabilidade de o saldo chegar a zero ou ficar negativo nos próximos 30 dias.');
   }
 
   return parts.join(' ');

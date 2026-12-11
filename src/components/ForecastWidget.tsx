@@ -154,7 +154,7 @@ export default function ForecastWidget({ transactions, currentBalance }: Props) 
         ) : (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-quantum-fgMuted border-t border-quantum-border pt-2">
             <span>
-              Sobrevivência:{' '}
+              Saldo positivo todos os dias:{' '}
               <span
                 className="font-semibold font-mono"
                 style={{

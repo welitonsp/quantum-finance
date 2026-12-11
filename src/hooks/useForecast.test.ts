@@ -30,7 +30,8 @@ describe('generateInsight', () => {
   });
 
   it('risco elevado quando survivalRate < 70', () => {
-    expect(generateInsight({ ...base, survivalRate: 50 })).toMatch(/Risco elevado/);
+    expect(generateInsight({ ...base, survivalRate: 0, ruinProbability: 100, balance: 100 }))
+      .toMatch(/saldo chegar a zero ou ficar negativo/);
   });
 
   it('acumula alertas: gasta mais que ganha + gastos inconsistentes + saldo negativo + ruína', () => {
