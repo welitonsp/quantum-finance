@@ -251,3 +251,24 @@ describe('calculateForecast - data civil local', () => {
     expect(result.points[0]).toEqual({ date: '2026-12-11', balance: 900 });
   });
 });
+
+describe('calculateForecast - histórico da recorrência inferida', () => {
+  const ref = new Date(2026, 11, 10, 22, 30);
+  it('não transforma uma única despesa histórica em recorrência por causa de um lançamento futuro', () => {
+    const history = [tx('saida', 3000, '2026-12-01', 'Assinatura')];
+    const future = tx('saida', 6000, '2026-12-14', 'Assinatura');
+    const projected = calculateForecast([...history, future], 1000, 1, ref);
+    expect(projected.points[0]).toEqual({ date: '2026-12-11', balance: 999 });
+    expect(projected).toEqual(calculateForecast(history, 1000, 1, ref));
+  });
+  it('preserva a recorrência histórica quando há uma data futura fora do padrão e do horizonte', () => {
+    const history = [
+      tx('saida', 10000, '2026-10-12', 'Assinatura'),
+      tx('saida', 10000, '2026-11-11', 'Assinatura'),
+    ];
+    const future = tx('saida', 25000, '2027-01-10', 'Assinatura');
+    const projected = calculateForecast([...history, future], 1000, 1, ref);
+    expect(projected.points[0]).toEqual({ date: '2026-12-11', balance: 900 });
+    expect(projected).toEqual(calculateForecast(history, 1000, 1, ref));
+  });
+});

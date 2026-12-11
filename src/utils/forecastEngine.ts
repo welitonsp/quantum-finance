@@ -72,6 +72,9 @@ export function calculateForecast(
 
   if (!transactions.length) return EMPTY;
 
+  // Use the local calendar day; UTC here is only for date arithmetic.
+  const todayStr = todayLocalISO(now);
+
   // ── 1. Immutable sort (chronological) ─────────────────────────────────────
   const sorted = [...transactions].sort((a, b) =>
     (a.date ?? '').localeCompare(b.date ?? ''),
@@ -83,7 +86,7 @@ export function calculateForecast(
   const groups = new Map<string, GroupEntry>();
 
   sorted.forEach(tx => {
-    if (!tx.date) return;
+    if (!tx.date || tx.date > todayStr) return;
     const cents = txCentavos(tx);
     if (cents === null) return;
     const key = `${tx.description ?? ''}\x00${tx.type}`;
@@ -131,8 +134,6 @@ export function calculateForecast(
   const recurringKeys = new Set(recurringMeta.keys());
 
   // ── 3. Net run rate — last 30 days, excluding recurrings ──────────────────
-  // Use the local calendar day; UTC here is only for date arithmetic.
-  const todayStr = todayLocalISO(now);
   const civilToday = new Date(todayStr);
   const cutoffStr = utcDateStr(civilToday, -30);
 
