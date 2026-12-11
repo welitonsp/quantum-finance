@@ -74,6 +74,20 @@ import { computeMCInputs } from '../../../hooks/useForecast';
 import type { Transaction } from '../../../shared/types/transaction';
 import type { Centavos } from '../../../shared/types/money';
 
+describe('projeção com entradas inválidas', () => {
+  it.each([Number.NaN, Number.POSITIVE_INFINITY])('rejeita saldo inicial inválido: %s', (currentBalance) => {
+    expect(() => runMonteCarloSimulation({ currentBalance, burnRate: 0, expectedIncome: 0, volatility: 0 })).toThrow();
+  });
+
+  it('rejeita desvio negativo', () => {
+    expect(() => runMonteCarloSimulation({ currentBalance: 100, burnRate: 0, expectedIncome: 0, volatility: -1 })).toThrow();
+  });
+
+  it('rejeita estouro da trajetória em vez de retornar risco neutro', () => {
+    expect(() => runMonteCarloSimulation({ currentBalance: Number.MAX_VALUE, burnRate: 0, expectedIncome: Number.MAX_VALUE, volatility: 0 })).toThrow();
+  });
+});
+
 describe('projeção sem fluxo de caixa artificial', () => {
   it('preserva todos os percentis quando não há fluxo nem volatilidade', () => {
     const r = runMonteCarloSimulation({

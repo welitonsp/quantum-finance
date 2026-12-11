@@ -651,6 +651,7 @@ export default function DashboardContent({
               riskLevel:       forecast.riskLevel,
               insight:         forecast.insight,
               mcLoading:       forecast.mcLoading,
+               mcError:         forecast.mcError,
             },
           } : {})}
         />

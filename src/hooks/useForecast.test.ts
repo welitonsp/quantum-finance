@@ -206,6 +206,31 @@ describe('useForecast após edição', () => {
     expect(result.current.burnRate).toBe(0);
   });
 
+  it('expõe falha do worker sem tratar fallback como resultado válido', () => {
+    const { result, rerender } = renderHook(({ balance }) => useForecast([], balance), { initialProps: { balance: 100 } });
+    act(() => { vi.advanceTimersByTime(400); });
+    const first = FakeWorker.instances[0]!;
+    act(() => { first.onerror?.(); });
+    expect(result.current.mcLoading).toBe(false);
+    expect(result.current.mcError).toBe(true);
+    expect(first.terminate).toHaveBeenCalledTimes(1);
+    rerender({ balance: 200 });
+    expect(result.current.mcError).toBe(false);
+    expect(result.current.mcLoading).toBe(true);
+    act(() => { vi.advanceTimersByTime(400); });
+    act(() => { FakeWorker.instances[1]!.complete(200); });
+    expect(result.current.mcError).toBe(false);
+    expect(result.current.p50).toBe(200);
+  });
+
+  it('rejeita uma resposta com percentis não finitos', () => {
+    const { result } = renderHook(() => useForecast([], 100));
+    act(() => { vi.advanceTimersByTime(400); });
+    act(() => { FakeWorker.instances[0]!.complete(Number.NaN); });
+    expect(result.current.mcError).toBe(true);
+    expect(result.current.mcLoading).toBe(false);
+  });
+
   it('cancela cálculo em execução e ignora resposta atrasada; entradas iguais não agendam de novo', () => {
     const expense = tx({ date: '2026-06-15', value_cents: 3000 });
     const { result, rerender } = renderHook(
