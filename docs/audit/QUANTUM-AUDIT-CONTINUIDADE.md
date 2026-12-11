@@ -652,6 +652,12 @@ No HEAD `c9598e1`, em America/Sao_Paulo, uma meta fictícia iniciada em 10/12/20
 
 No HEAD `951b1c9`, página, formulário e schema reais com hooks fictícios simularam uma lista sem data agendada criada em 10/12/2026 às 22h30 em America/Sao_Paulo. O preço de R$ 12,34 era registrado no dia 11 e passou ao dia 10. Datas escolhidas, centavos e vínculo à lista de origem mantidos; item sem loja não registra preço. Uma regressão falhou antes, três testes passaram depois em America/Sao_Paulo e UTC. HTML, JS e CSS da prévia HTTP 200; produção `dpl_BDXf6WgHqnTAhF5AjH62RT2A29Ta` READY no SHA do merge e HTML HTTP 200. Sem compras reais, NFC-e ou alteração de banco.
 
+### Desafio de Economia · Último dia no fuso do aparelho (#809)
+
+[#809 publicado](https://github.com/welitonsp/quantum-finance/pull/809) no SHA `8b2f5e0`: o Desafio de Economia usa o dia do aparelho para criar a janela, contar os dias e respeitar o último dia inteiro. A soma de dias não encurta o prazo na mudança de horário. XP e desafios já encerrados não mudaram. [CI e Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/48748157238), [Security](https://github.com/welitonsp/quantum-finance/actions/runs/48748157202), [prévia Vercel](https://quantum-finance-sa6ibuqnf-weliton-soares-pinheiros-projects.vercel.app/) e [domínio oficial](https://quantum-finance-pi.vercel.app/) verificados.
+
+No HEAD `78f2188`, a simulação de 10/12/2026 às 22h30 em America/Sao_Paulo reproduziu quatro regressões: início no dia seguinte, fim prematuro no cálculo e na gravação simulada do resultado, e contador adiantado. Um quinto caso em America/New_York reproduziu um prazo um dia mais curto no avanço do relógio. Após o ajuste, os 20 testes passaram em cada um de America/Sao_Paulo, UTC e America/New_York, incluindo o resultado e os 500 XP no dia seguinte apenas no mock. HTML, JS e CSS da prévia HTTP 200; produção `dpl_3kxGfUi45aEhJWcZ9dWvo689UByb` READY no SHA do merge e HTML HTTP 200. Sem registros reais ou mudança de banco.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).
