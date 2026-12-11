@@ -628,6 +628,12 @@ No HEAD `ea27b7e`, regressões cobriram dias existentes após o dia 28, vencimen
 
 No HEAD `9055812`, o ensaio isolado com o componente e dados fictícios reproduziu dois problemas do código anterior: data UTC à noite e reutilização da data ao reabrir depois da meia-noite. As três regressões passaram após o ajuste em America/Sao_Paulo e UTC, inclusive a preservação da data digitada. HTML, JS e CSS da prévia responderam HTTP 200. Vencimento estimado, registros existentes, Home e banco não foram alterados.
 
+### Simulador de Compra · Data inicial no fuso local (#801)
+
+[#801 publicado](https://github.com/welitonsp/quantum-finance/pull/801) no SHA `56ffe2f`: o Simulador de Compra preenche o dia civil do aparelho ao abrir, preserva a edição manual e evita deslocar a primeira parcela para outro mês apenas por diferença de fuso. [CI e Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/48723026243), [Security](https://github.com/welitonsp/quantum-finance/actions/runs/48723026228), [prévia Vercel](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/AJBpoSCjWY5FxjLtpkYxuiMi67wQ) e [domínio oficial](https://quantum-finance-pi.vercel.app/) aprovados.
+
+No HEAD `439db52`, compra fictícia de R$ 120 às 22h30 de 10/12, com fechamento no dia 11, foi de Jan/2027 antes da correção para Dez/2026 depois. Escolher 11/12 manualmente continuou levando a Jan/2027. Duas regressões falharam antes; todas as três passaram depois em America/Sao_Paulo e UTC. HTML, JS e CSS da prévia retornaram HTTP 200. Não houve lançamento de compra nem alteração de regra de fechamento, banco ou Home.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).
