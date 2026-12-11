@@ -658,6 +658,12 @@ No HEAD `951b1c9`, página, formulário e schema reais com hooks fictícios simu
 
 No HEAD `78f2188`, a simulação de 10/12/2026 às 22h30 em America/Sao_Paulo reproduziu quatro regressões: início no dia seguinte, fim prematuro no cálculo e na gravação simulada do resultado, e contador adiantado. Um quinto caso em America/New_York reproduziu um prazo um dia mais curto no avanço do relógio. Após o ajuste, os 20 testes passaram em cada um de America/Sao_Paulo, UTC e America/New_York, incluindo o resultado e os 500 XP no dia seguinte apenas no mock. HTML, JS e CSS da prévia HTTP 200; produção `dpl_3kxGfUi45aEhJWcZ9dWvo689UByb` READY no SHA do merge e HTML HTTP 200. Sem registros reais ou mudança de banco.
 
+### Metas · Mesmo prazo no cartão e na estimativa mensal (#811)
+
+[#811 publicado](https://github.com/welitonsp/quantum-finance/pull/811) no SHA `ae80e80`: o cartão e a estimativa mensal de Metas usam a mesma contagem de dias no fuso do aparelho. Prazos e valores cadastrados e fórmulas financeiras foram preservados. [CI e Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/48755283407), [Security](https://github.com/welitonsp/quantum-finance/actions/runs/48755283336), [prévia Vercel](https://quantum-finance-5npgiji4k-weliton-soares-pinheiros-projects.vercel.app/) e [domínio oficial](https://quantum-finance-pi.vercel.app/) verificados.
+
+No HEAD `089d6b8`, em America/Sao_Paulo às 22h30 de 10/12/2026, o prazo desse dia antes aparecia como expirado e 11/12 aparecia como hoje. Sete regressões falharam antes; depois, os 24 testes passaram em America/Sao_Paulo e UTC. Incluem prazo hoje/amanhã/expirado, ausência de prazo, timestamp legado, estimativa com os dias corrigidos e atualização em novo render após a virada sem outro snapshot. HTML, JS e CSS da prévia HTTP 200; produção `dpl_4jwAD5NHtZt9n6m2g2Jt4GoxTnSw` READY no SHA do merge e HTML HTTP 200. Nenhuma meta real ou alteração de banco.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).
