@@ -43,11 +43,18 @@ export interface CardProjectionInput {
   transactions: Transaction[];
   /** Data de referência (hoje) no formato YYYY-MM-DD. */
   referenceDateISO: string;
+  /**
+   * Opt-in: abate apenas pagamentos com data civil de lançamento até a referência.
+   * Sem opção, preserva o cálculo por competência. Não confirma quitação no emissor.
+   */
+  paymentCutoff?: 'reference-date';
   /** Dia de vencimento (1–31). Sem ele, a fatura fechada a pagar não é calculada. */
   dueDay?: number;
 }
 
 export interface CardProjectionResult {
+  /** Com corte por data, há pagamento não nulo cuja data não permite abatimento. */
+  hasUnverifiedPaymentDates?: boolean;
   /** Competência da fatura atual (YYYY-MM). */
   currentCompetencia: string;
   /** Fatura atual (aberta) líquida em centavos. */
@@ -141,6 +148,12 @@ function txDateYMD(tx: Transaction): string {
   return String(tx.date || tx.createdAt || '').slice(0, 10);
 }
 
+function hasPaymentDateThrough(date: string | undefined, cutoff: string): boolean {
+  if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date) || date > cutoff) return false;
+  const utc = new Date(`${date}T00:00:00Z`);
+  return Number.isFinite(utc.getTime()) && utc.toISOString().slice(0, 10) === date;
+}
+
 function isActive(tx: Transaction): boolean {
   return tx.isDeleted !== true && !tx.deletedAt;
 }
@@ -154,6 +167,7 @@ export function projectCardInvoices(input: CardProjectionInput): CardProjectionR
 
   const chargesByComp  = new Map<string, Centavos>();
   const paymentsByComp = new Map<string, Centavos>();
+  let hasUnverifiedPaymentDates = false;
 
   for (const tx of transactions) {
     if (tx.cardId !== cardId) continue;
@@ -161,8 +175,14 @@ export function projectCardInvoices(input: CardProjectionInput): CardProjectionR
 
     // Pagamentos de fatura são atribuídos à competência que quitam.
     if (tx.paidInvoiceMonth !== undefined) {
+      const amount = getTransactionAbsCentavos(tx);
+      if (input.paymentCutoff === 'reference-date'
+        && !hasPaymentDateThrough(tx.date, referenceDateISO.slice(0, 10))) {
+        hasUnverifiedPaymentDates ||= amount > 0;
+        continue;
+      }
       const comp = tx.paidInvoiceMonth;
-      paymentsByComp.set(comp, ((paymentsByComp.get(comp) ?? 0) + getTransactionAbsCentavos(tx)) as Centavos);
+      paymentsByComp.set(comp, ((paymentsByComp.get(comp) ?? 0) + amount) as Centavos);
       continue;
     }
 
@@ -233,6 +253,7 @@ export function projectCardInvoices(input: CardProjectionInput): CardProjectionR
   const effectiveAvailableCents = Math.max(0, limitCents - openTotalCents) as Centavos;
 
   return {
+    ...(input.paymentCutoff === 'reference-date' ? { hasUnverifiedPaymentDates } : {}),
     currentCompetencia,
     currentInvoiceCents,
     closedCompetencia,

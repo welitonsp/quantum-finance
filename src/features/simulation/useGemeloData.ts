@@ -21,6 +21,7 @@ export interface GemeloDNA {
   cardInvoicePayments: CardInvoicePayment[];
   nearTermCardInvoicesCents: Centavos;
   hasUnverifiedClosedInvoices: boolean;
+  hasUnverifiedPaymentDates: boolean;
   discretionaryCents: Centavos;
   netMonthlyCents: Centavos;
   sources: {
@@ -53,9 +54,8 @@ export function useGemeloData({
   historicalExpenseCents,
   confirmedCashBasis = false,
 }: Props): GemeloDNA {
+  const today = localDateKey();
   return useMemo(() => {
-    const today = localDateKey();
-
     const fixedIncomeCents = recurringTasks
       .filter(t => t.active && isIncome(t.type ?? '') && t.frequency !== 'anual')
       .reduce((sum, t) => sum + (t.value_cents ?? toCentavos(t.value)), 0) as Centavos;
@@ -77,6 +77,7 @@ export function useGemeloData({
     let cardCommittedCents = 0 as Centavos;
     let nearTermCardInvoicesCents = 0 as Centavos;
     let hasUnverifiedClosedInvoices = false;
+    let hasUnverifiedPaymentDates = false;
     const cardPaymentsByMonth = new Map<number, number>();
     const todayMonth = Number(today.slice(0, 4)) * 12 + Number(today.slice(5, 7));
     const addInvoice = (competencia: string, amount: number, closingDay: number, dueDay: number) => {
@@ -98,8 +99,10 @@ export function useGemeloData({
         limitCents,
         transactions,
         referenceDateISO: today,
+        paymentCutoff: 'reference-date',
         ...(validDue ? { dueDay: card.dueDay } : {}),
       });
+      hasUnverifiedPaymentDates ||= proj.hasUnverifiedPaymentDates === true;
       nearTermCardInvoicesCents = (nearTermCardInvoicesCents + proj.currentInvoiceCents + proj.closedInvoiceCents) as Centavos;
       // Saldo local antigo não comprova atraso no emissor: pagamentos externos
       // podem não estar vinculados. Não converter em obrigação automaticamente.
@@ -142,6 +145,7 @@ export function useGemeloData({
       cardInvoicePayments,
       nearTermCardInvoicesCents,
       hasUnverifiedClosedInvoices,
+      hasUnverifiedPaymentDates,
       discretionaryCents,
       netMonthlyCents,
       sources: {
@@ -150,5 +154,5 @@ export function useGemeloData({
         cardCount: creditCards.length,
       },
     };
-  }, [recurringTasks, debts, creditCards, transactions, historicalIncomeCents, historicalExpenseCents, confirmedCashBasis]);
+  }, [recurringTasks, debts, creditCards, transactions, historicalIncomeCents, historicalExpenseCents, confirmedCashBasis, today]);
 }

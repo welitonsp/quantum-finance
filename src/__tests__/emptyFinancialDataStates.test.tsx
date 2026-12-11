@@ -1166,6 +1166,54 @@ describe('Gêmeo — programação das faturas futuras', () => {
     }
   });
 
+  it('pausa com pagamento futuro vinculado e, na data, não desconta novamente do caixa', async () => {
+    vi.setSystemTime(new Date(2026, 11, 12, 12));
+    try {
+      const view = (balance: number) => <GemeloFinanceiro uid="uid-test"
+        historyCoverage="complete" commitmentCoverage="complete"
+        recurringTasks={[]} debts={[]} creditCards={[card]} confirmedCashBasis
+        transactions={[
+          tx({ id: 'closed', cardId: card.id, date: '2026-11-20', value_cents: cents(100_000) }),
+          tx({ id: 'in-advance', cardId: card.id, date: '2026-12-13', value_cents: cents(100_000), paidInvoiceMonth: '2026-11' }),
+          tx({ id: 'future-unpaid', cardId: card.id, date: '2027-01-20', value_cents: cents(30_000) }),
+        ]} startingBalanceCents={cents(balance)} />;
+      const { rerender } = render(view(500_000));
+      expect(screen.getByRole('status')).toHaveTextContent(/pagamento de fatura com data futura ou inválida/i);
+      await new Promise(resolve => setTimeout(resolve, 400));
+      expect(workerPostMessage).not.toHaveBeenCalled();
+
+      vi.setSystemTime(new Date(2026, 11, 13, 12));
+      rerender(view(400_000));
+      await waitFor(() => expect(workerPostMessage).toHaveBeenCalledTimes(1));
+      expect(workerPostMessage.mock.calls[0]![0]).toMatchObject({
+        saldoCents: 400_000, cardInvoicePayments: [{ month: 2, paymentCents: 30_000 }],
+      });
+      expect(screen.queryByText(/pagamento de fatura com data futura ou inválida/i)).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('não bloqueia a projeção por pagamentos futuros cancelados, vazios ou de outro cartão', async () => {
+    vi.setSystemTime(new Date(2026, 11, 12, 12));
+    try {
+      render(<GemeloFinanceiro uid="uid-test" historyCoverage="complete" commitmentCoverage="complete"
+        recurringTasks={[]} debts={[]} creditCards={[card]} confirmedCashBasis
+        transactions={[
+          tx({ id: 'closed', cardId: card.id, date: '2026-11-20', value_cents: cents(100_000) }),
+          tx({ id: 'deleted', cardId: card.id, date: '2026-12-13', value_cents: cents(100_000), paidInvoiceMonth: '2026-11', isDeleted: true }),
+          tx({ id: 'zero', cardId: card.id, date: '2026-12-13', value_cents: cents(0), paidInvoiceMonth: '2026-11' }),
+          tx({ id: 'other', cardId: 'card-other', date: '2026-12-13', value_cents: cents(100_000), paidInvoiceMonth: '2026-11' }),
+        ]} startingBalanceCents={cents(500_000)} />);
+      await waitFor(() => expect(workerPostMessage).toHaveBeenCalledTimes(1));
+      expect(workerPostMessage.mock.calls[0]![0]).toMatchObject({
+        saldoCents: 500_000, cardInvoicePayments: [{ month: 1, paymentCents: 100_000 }],
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('não bloqueia saldo legado sem faturas futuras líquidas', async () => {
     vi.setSystemTime(new Date(2026, 11, 20, 12));
     try {
