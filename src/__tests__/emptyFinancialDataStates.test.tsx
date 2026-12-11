@@ -983,6 +983,19 @@ describe('Gêmeo — programação das faturas futuras', () => {
     },
   };
 
+  const cardWithoutLimit: CreditCardWithMetrics = {
+    ...card,
+    limit: 0,
+    metrics: {
+      ...card.metrics,
+      limitVal: 0,
+      limitCents: cents(0),
+      disponivel: 0,
+      disponivelCents: cents(0),
+      effectiveAvailableCents: cents(0),
+    },
+  };
+
   const futureCharges = [
     tx({ id: 'c1', cardId: card.id, date: '2027-01-15', value_cents: cents(100_001) }),
     tx({ id: 'c2', cardId: card.id, date: '2027-03-15', value_cents: cents(200_002) }),
@@ -1035,11 +1048,11 @@ describe('Gêmeo — programação das faturas futuras', () => {
     }
   });
 
-  it('inclui faturas atual e fechada a vencer apenas com caixa confirmado e mantém saldo de hoje', async () => {
+  it.each([card, cardWithoutLimit])('inclui faturas atual e fechada a vencer apenas com caixa confirmado e mantém saldo de hoje (limite $limit)', async (fixture) => {
     vi.setSystemTime(new Date(2026, 11, 12, 12));
     try {
       render(<GemeloFinanceiro uid="uid-test" historyCoverage="complete" commitmentCoverage="complete"
-        recurringTasks={[]} debts={[]} creditCards={[card]} confirmedCashBasis
+        recurringTasks={[]} debts={[]} creditCards={[fixture]} confirmedCashBasis
         transactions={[
           tx({ id: 'closed', cardId: card.id, date: '2026-11-20', value_cents: cents(100_000) }),
           tx({ id: 'current', cardId: card.id, date: '2026-12-10', value_cents: cents(200_000) }),
@@ -1074,11 +1087,11 @@ describe('Gêmeo — programação das faturas futuras', () => {
     }
   });
 
-  it('pausa o motor quando parcelas futuras podem já estar descontadas do saldo legado', async () => {
+  it.each([card, cardWithoutLimit])('pausa o motor quando parcelas futuras podem já estar descontadas do saldo legado (limite $limit)', async (fixture) => {
     vi.setSystemTime(new Date(2026, 11, 12, 12));
     try {
       render(<GemeloFinanceiro uid="uid-test" historyCoverage="complete" commitmentCoverage="complete"
-        recurringTasks={[]} debts={[]} creditCards={[card]}
+        recurringTasks={[]} debts={[]} creditCards={[fixture]}
         transactions={[
           tx({ id: 'closed', cardId: card.id, date: '2026-11-20', value_cents: cents(100_000) }),
           tx({ id: 'current', cardId: card.id, date: '2026-12-10', value_cents: cents(200_000) }),
@@ -1093,11 +1106,11 @@ describe('Gêmeo — programação das faturas futuras', () => {
     }
   });
 
-  it('não projeta fatura quitada ou vencida sem confirmação e avisa sobre o saldo local antigo', async () => {
+  it.each([card, cardWithoutLimit])('não projeta fatura quitada ou vencida sem confirmação e avisa sobre o saldo local antigo (limite $limit)', async (fixture) => {
     vi.setSystemTime(new Date(2026, 11, 20, 12));
     try {
       render(<GemeloFinanceiro uid="uid-test" historyCoverage="complete" commitmentCoverage="complete"
-        recurringTasks={[]} debts={[]} creditCards={[card]} confirmedCashBasis
+        recurringTasks={[]} debts={[]} creditCards={[fixture]} confirmedCashBasis
         transactions={[
           tx({ id: 'expired', cardId: card.id, date: '2026-11-20', value_cents: cents(100_000) }),
           tx({ id: 'paid', cardId: card.id, date: '2026-12-12', value_cents: cents(50_000) }),

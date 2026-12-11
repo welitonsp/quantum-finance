@@ -88,8 +88,9 @@ export function useGemeloData({
       cardPaymentsByMonth.set(month, (cardPaymentsByMonth.get(month) ?? 0) + amount);
     };
     for (const card of creditCards) {
-      const limitCents = card.metrics?.limitCents;
-      if (!card.id || !limitCents || !card.closingDay) continue;
+      if (!card.id || !card.closingDay) continue;
+      // O limite afeta o crédito disponível, não os valores já lançados.
+      const limitCents = card.metrics?.limitCents ?? (0 as Centavos);
       const validDue = Number.isInteger(card.dueDay) && card.dueDay >= 1 && card.dueDay <= 31;
       const proj = projectCardInvoices({
         cardId: card.id,
