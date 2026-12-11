@@ -317,6 +317,28 @@ it('explica como reexportar um OFX misto sem chegar à escolha de conta ou à gr
   expect(save).not.toHaveBeenCalled();
 });
 
+it('pede um novo OFX quando a data de um lançamento não é válida, sem chegar à importação', async () => {
+  backendMock.value = 'supabase';
+  parseMock.mockRejectedValueOnce(Object.assign(new Error('detalhe interno do parser'), {
+    code: 'OFX_INVALID_TRANSACTION_DATE',
+  }));
+  reconcileHistoryMock.mockClear();
+  const save = vi.fn();
+  render(<ImportButton uid="uid-test" onImportTransactions={save} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Importar arquivo de extrato' }));
+  fireEvent.drop(screen.getByRole('button', { name: 'Importar arquivo de extrato bancário' }), {
+    dataTransfer: { files: [new File(['ambiente fictício'], 'sem-data.ofx')] },
+  });
+  const alert = await screen.findByRole('alert');
+  expect(alert).toHaveTextContent(/Baixe um novo extrato no banco/);
+  expect(alert).toHaveTextContent(/Nenhum lançamento foi importado/);
+  expect(alert).not.toHaveTextContent(/detalhe interno/);
+  expect(screen.queryByLabelText('Conta do extrato')).not.toBeInTheDocument();
+  expect(reconcileHistoryMock).not.toHaveBeenCalled();
+  expect(save).not.toHaveBeenCalled();
+  expect(balanceMock).not.toHaveBeenCalled();
+});
+
 it('deixa a segunda compra idêntica para escolha individual e preserva sua ocorrência na gravação', async () => {
   accountsMock.mockReturnValue([]);
   cardsMock.mockReturnValue([]);

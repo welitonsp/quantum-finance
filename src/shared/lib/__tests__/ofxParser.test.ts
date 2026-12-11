@@ -1,11 +1,17 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { parseOFX } from '../ofxParser';
 
+vi.mock('pdfjs-dist', () => ({ GlobalWorkerOptions: {} }));
+vi.mock('pdfjs-dist/build/pdf.worker.mjs?url', () => ({ default: '' }));
+
 /** Monta um arquivo OFX mínimo contendo os blocos STMTTRN fornecidos. */
-function makeOFXFile(stmtTrnBlocks: string[]): File {
+function makeOFXText(stmtTrnBlocks: string[]): string {
   const body = stmtTrnBlocks.join('\n');
-  const content = `OFXHEADER:100\n<OFX>\n<BANKMSGSRSV1><STMTTRNRS><STMTRS>\n${body}\n</STMTRS></STMTTRNRS></BANKMSGSRSV1>\n</OFX>`;
-  return new File([content], 'test.ofx', { type: 'text/plain' });
+  return `OFXHEADER:100\n<OFX>\n<BANKMSGSRSV1><STMTTRNRS><STMTRS>\n${body}\n<LEDGERBAL><BALAMT>10.00<DTASOF>20261211</LEDGERBAL>\n</STMTRS></STMTTRNRS></BANKMSGSRSV1>\n</OFX>`;
+}
+
+function makeOFXFile(stmtTrnBlocks: string[]): File {
+  return new File([makeOFXText(stmtTrnBlocks)], 'test.ofx', { type: 'text/plain' });
 }
 
 /** Monta um bloco <STMTTRN>…</STMTTRN> com os campos fornecidos. */
@@ -126,16 +132,6 @@ describe('parseOFX', () => {
     expect(result[0]!.description).toBe('Valida');
   });
 
-  it('usa data de hoje como fallback quando DTPOSTED está ausente', async () => {
-    const file = makeOFXFile([
-      stmtTrn({ TRNAMT: '-20.00', FITID: 'FIT013', MEMO: 'Sem data' }),
-    ]);
-    const result = await parseOFX(file);
-    expect(result).toHaveLength(1);
-    // data deve ser YYYY-MM-DD (hoje ou formato válido)
-    expect(result[0]!.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-  });
-
   it('pula transação com TRNAMT inválido (não numérico)', async () => {
     const file = makeOFXFile([
       stmtTrn({ DTPOSTED: '20260715', TRNAMT: 'abc', FITID: 'FIT014', MEMO: 'Invalido' }),
@@ -162,15 +158,57 @@ describe('parseOFX', () => {
     expect(result).toHaveLength(1);
     expect(result[0]!.description).toBe('Sem header');
   });
+});
 
-  it('parseOFXDate retorna null quando dígitos < 8 (data inválida curta)', async () => {
-    // DTPOSTED "2026" → 4 dígitos < 8 → parseOFXDate retorna null → usa today fallback
-    const file = makeOFXFile([
-      stmtTrn({ DTPOSTED: '2026', TRNAMT: '-30.00', FITID: 'FIT020', MEMO: 'Data curta' }),
-    ]);
-    const result = await parseOFX(file);
-    // Não deve lançar; usa data fallback de hoje
-    expect(result).toHaveLength(1);
-    expect(result[0]!.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+describe('data civil de lançamento OFX no leitor e no Worker', () => {
+  async function readWorker(rows: string[]) {
+    const postMessage = vi.fn();
+    const worker = {
+      postMessage,
+      onmessage: undefined as ((e: { data: { id: string; type: string; buffer: ArrayBufferLike } }) => Promise<void>) | undefined,
+    };
+    vi.resetModules();
+    vi.stubGlobal('self', worker);
+    try {
+      await import('../workers/parserWorker');
+      await worker.onmessage!({
+        data: { id: 'fixture', type: 'ofx', buffer: new TextEncoder().encode(makeOFXText(rows)).buffer },
+      });
+      expect(postMessage).toHaveBeenCalledOnce();
+      return postMessage.mock.calls[0]![0];
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  }
+
+  const goodRow = stmtTrn({ DTPOSTED: '20240229', TRNAMT: '10.00', FITID: 'A' });
+
+  it.each([undefined, '2026', '20260230', 'inválida 20260101'])(
+    'recusa todo o extrato quando um lançamento tem DTPOSTED %s',
+    async (date) => {
+      const other = { TRNAMT: '-20.00', FITID: 'B', ...(date ? { DTPOSTED: date } : {}) };
+      const rows = [goodRow, stmtTrn(other)];
+      const results = await Promise.allSettled([parseOFX(makeOFXFile(rows)), readWorker(rows)]);
+      expect(results).toMatchObject([
+        { status: 'rejected', reason: { code: 'OFX_INVALID_TRANSACTION_DATE' } },
+        { status: 'fulfilled', value: { id: 'fixture', success: false, code: 'OFX_INVALID_TRANSACTION_DATE' } },
+      ]);
+      expect(results[1]).not.toHaveProperty('value.transactions');
+      expect(results[1]).not.toHaveProperty('value.statementBalance');
+    },
+  );
+
+  it('preserva dia bissexto e dia informado pelo banco com hora e fuso', async () => {
+    const rows = [
+      goodRow,
+      stmtTrn({ DTPOSTED: '20261210223000.000[-3:BRT]', TRNAMT: '-20.00', FITID: 'B' }),
+      stmtTrn({ TRNAMT: '0', FITID: 'ignorar' }),
+    ];
+    const expected = [
+      { date: '2024-02-29', value_cents: 1000 },
+      { date: '2026-12-10', value_cents: 2000 },
+    ];
+    await expect(parseOFX(makeOFXFile(rows))).resolves.toMatchObject(expected);
+    await expect(readWorker(rows)).resolves.toMatchObject({ success: true, transactions: expected, statementBalance: { cents: 1000, date: '2026-12-11' } });
   });
 });

@@ -5,6 +5,7 @@ import pdfjsWorkerUrl from 'pdfjs-dist/build/pdf.worker.mjs?url';
 import { fromCentavos, toCentavos, type Centavos } from '../../types/money';
 import { parseImportedMoneyToCentavos } from '../importMoneyParser';
 import { assertSingleOFXStatement, extractOFXStatementBalance, type OFXStatementBalance } from '../ofxStatementBalance';
+import { requireOFXTransactionDate } from '../ofxTransactionDate';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfjsWorkerUrl;
 
@@ -195,14 +196,6 @@ function extractTag(block: string, tag: string): string | null {
   return m?.[1]?.trim() ?? null;
 }
 
-function parseOFXDate(raw: string | null): string | null {
-  if (!raw) return null;
-  const d=raw.replace(/\D/g,'');
-  if (d.length<8) return null;
-  const dt=new Date(`${d.slice(0,4)}-${d.slice(4,6)}-${d.slice(6,8)}T12:00:00`);
-  return isNaN(dt.getTime()) ? null : `${d.slice(0,4)}-${d.slice(4,6)}-${d.slice(6,8)}`;
-}
-
 function parseOFXBuffer(buffer: ArrayBuffer): { transactions: ParsedTx[]; statementBalance: OFXStatementBalance | null } {
   let text: string;
   try { text=new TextDecoder('windows-1252').decode(buffer); } catch { text=new TextDecoder('utf-8').decode(buffer); }
@@ -222,7 +215,7 @@ function parseOFXBuffer(buffer: ArrayBuffer): { transactions: ParsedTx[]; statem
     const amountStr=extractTag(block,'TRNAMT');
     const amount=amountStr ? parseAmountCents(amountStr, 'OFX') : null;
     if (amount===null||amount===0) continue;
-    const date=parseOFXDate(extractTag(block,'DTPOSTED'))??new Date().toISOString().split('T')[0] ?? '';
+    const date=requireOFXTransactionDate(extractTag(block,'DTPOSTED'));
     const memo=extractTag(block,'MEMO')??extractTag(block,'NAME')??'Transação OFX';
     const valueCents = Math.abs(amount) as Centavos;
     transactions.push({
