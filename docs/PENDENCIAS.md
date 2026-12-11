@@ -59,7 +59,7 @@
 
 **Gêmeo Financeiro · resultados atualizados.** [#820 publicado](https://github.com/welitonsp/quantum-finance/pull/820) no SHA `1c2e64f`: quando as entradas mudam, o Gêmeo oculta o resultado anterior enquanto recalcula e descarta respostas atrasadas. Se o cálculo falhar, a tela informa a falha e permite tentar novamente. [CI e Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/48796077970), [Security](https://github.com/welitonsp/quantum-finance/actions/runs/48796077958), [prévia Vercel](https://quantum-finance-m8ovinkp5-weliton-soares-pinheiros-projects.vercel.app/) e [domínio oficial](https://quantum-finance-pi.vercel.app/) verificados.
 
-**Centro de Simulação · resultados atualizados.** [#823 em homologação](https://github.com/welitonsp/quantum-finance/pull/823): testar o descarte de respostas antigas, a ocultação durante novo cálculo e a recuperação após falha. Aguardando validação no GitHub e na prévia após atualizar a branch.
+**Centro de Simulação · resultados atualizados.** [#823 publicado](https://github.com/welitonsp/quantum-finance/pull/823) no SHA `1e0e010`: o Centro de Simulação oculta gráfico e valores antigos ao recalcular, descarta respostas atrasadas e permite tentar novamente em caso de falha. [CI e Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/48806941259), [Security](https://github.com/welitonsp/quantum-finance/actions/runs/48806941272), [prévia Vercel](https://quantum-finance-6kknj4uzm-weliton-soares-pinheiros-projects.vercel.app/) e [domínio oficial](https://quantum-finance-pi.vercel.app/) verificados.
 
 ## 2. Owner / infra (fora do alcance de CI)
 
