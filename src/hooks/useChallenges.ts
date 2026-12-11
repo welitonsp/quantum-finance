@@ -5,6 +5,7 @@ import {
 } from 'firebase/firestore';
 import { db } from '../shared/api/firebase/index';
 import { logSanitizedFirebaseError } from '../shared/lib/firebaseErrorHandling';
+import { todayLocalISO } from '../shared/lib/txDate';
 import { DATA_BACKEND } from '../shared/config/backend';
 import { useChallengeStoreSupabase } from './supabase/useChallengesSupabase';
 
@@ -29,19 +30,16 @@ export interface CreateChallengeInput {
   deadlineDays:  number;
 }
 
-function todayISO(): string {
-  return new Date().toISOString().slice(0, 10);
-}
-
 function addDaysToISO(iso: string, days: number): string {
   const d = new Date(iso);
-  d.setDate(d.getDate() + days);
+  // A data civil não deve perder ou ganhar um dia na mudança de fuso/DST.
+  d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);
 }
 
 /** Janela do desafio: começa hoje e termina após `deadlineDays` dias. */
 export function challengeDates(deadlineDays: number): { startDate: string; endDate: string } {
-  const startDate = todayISO();
+  const startDate = todayLocalISO();
   return { startDate, endDate: addDaysToISO(startDate, deadlineDays) };
 }
 
@@ -130,7 +128,7 @@ export function computeChallengeProgress(
   nextMilestone: typeof XP_MILESTONES[number] | null;
   isExpired: boolean;
 } {
-  const today = todayISO();
+  const today = todayLocalISO();
   const isExpired = today > challenge.endDate;
 
   // Days elapsed / total days ratio

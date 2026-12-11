@@ -25,7 +25,7 @@ vi.mock('firebase/firestore', () => ({
 vi.mock('../shared/api/firebase/index', () => ({ db: { _isMock: true } }));
 vi.mock('../shared/lib/firebaseErrorHandling', () => ({ logSanitizedFirebaseError: mockLog }));
 
-import { useChallenges, computeChallengeProgress, type Challenge } from './useChallenges';
+import { useChallenges, challengeDates, computeChallengeProgress, type Challenge } from './useChallenges';
 
 const challenge = (over: Partial<Challenge> = {}): Challenge => ({
   id: 'c1', category: 'Alimentação', targetPct: 20, baselineCents: 100000,
@@ -142,5 +142,28 @@ describe('useChallenges — CRUD', () => {
     });
     expect(mockUpdateDoc).toHaveBeenCalledTimes(1); // no-op sem uid
     expect(mockDeleteDoc).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('dia civil do desafio de economia', () => {
+  beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); });
+  afterEach(() => vi.useRealTimers());
+
+  it('cria a janela de sete dias a partir do dia local à noite', () => {
+    vi.setSystemTime(new Date(2026, 11, 10, 22, 30));
+    expect(challengeDates(7)).toEqual({ startDate: '2026-12-10', endDate: '2026-12-17' });
+  });
+
+  it('mantém o último dia inclusivo e encerra no primeiro dia seguinte', () => {
+    const lastDay = challenge({ startDate: '2026-12-03', endDate: '2026-12-10' });
+    vi.setSystemTime(new Date(2026, 11, 10, 22, 30));
+    expect(computeChallengeProgress(lastDay, 0).isExpired).toBe(false);
+    vi.setSystemTime(new Date(2026, 11, 11, 0, 0));
+    expect(computeChallengeProgress(lastDay, 0).isExpired).toBe(true);
+  });
+
+  it('preserva dois dias civis ao cruzar a data da mudança de horário em Nova York', () => {
+    vi.setSystemTime(new Date(2026, 2, 7, 12));
+    expect(challengeDates(2)).toEqual({ startDate: '2026-03-07', endDate: '2026-03-09' });
   });
 });
