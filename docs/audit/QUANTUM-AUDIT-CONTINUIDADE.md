@@ -694,6 +694,12 @@ No HEAD `f510d44`, 22 testes passaram em cada um de America/Sao_Paulo, UTC e Ame
 
 No HEAD `3b34c18`, a suíte do GitHub aprovou os três novos cenários do Gêmeo: resposta atrasada de execução cancelada, ocultação imediata e mudanças sucessivas de entradas, e falha com nova tentativa. A implementação cancela o cálculo anterior e só renderiza gráfico e probabilidade da execução atual. Fórmulas e registros preservados. HTML, JS e CSS da prévia HTTP 200; produção `dpl_BPVSGou62tfRwa9zHWaHYSZZazhz` READY no SHA do merge e HTML HTTP 200. Sem alterações de banco ou dados reais.
 
+### Centro de Simulação · Descarte de resultados anteriores (#823)
+
+[#823 publicado](https://github.com/welitonsp/quantum-finance/pull/823) no SHA `1e0e010`: o Centro de Simulação oculta gráfico e valores antigos ao recalcular, descarta respostas atrasadas e permite tentar novamente em caso de falha. [CI e Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/48806941259), [Security](https://github.com/welitonsp/quantum-finance/actions/runs/48806941272), [prévia Vercel](https://quantum-finance-6kknj4uzm-weliton-soares-pinheiros-projects.vercel.app/) e [domínio oficial](https://quantum-finance-pi.vercel.app/) verificados.
+
+No HEAD `c6fe3a0`, o CI aprovou as três regressões do Centro: resposta atrasada, mudanças sucessivas com retorno ao cenário inicial e falha seguida de nova tentativa. Os cálculos anteriores são cancelados e apenas a execução atual pode exibir resultados. Fórmulas, fontes e registros preservados. HTML, JS e CSS da prévia HTTP 200; produção `dpl_8Upu694QHNcfPfEXsVvUsB33YRnC` READY e HTML HTTP 200 no SHA do merge. Nenhum dado real ou alteração de banco.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).
