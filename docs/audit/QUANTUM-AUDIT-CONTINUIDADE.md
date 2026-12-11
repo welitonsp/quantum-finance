@@ -634,6 +634,12 @@ No HEAD `9055812`, o ensaio isolado com o componente e dados fictícios reproduz
 
 No HEAD `439db52`, compra fictícia de R$ 120 às 22h30 de 10/12, com fechamento no dia 11, foi de Jan/2027 antes da correção para Dez/2026 depois. Escolher 11/12 manualmente continuou levando a Jan/2027. Duas regressões falharam antes; todas as três passaram depois em America/Sao_Paulo e UTC. HTML, JS e CSS da prévia retornaram HTTP 200. Não houve lançamento de compra nem alteração de regra de fechamento, banco ou Home.
 
+### Grupos · Data da nova despesa compartilhada (#803)
+
+[#803 publicado](https://github.com/welitonsp/quantum-finance/pull/803) no SHA `3bf91fe`: Grupos sugere a data civil do aparelho ao abrir uma nova despesa e mantém a edição manual. O rateio não mudou. [CI e Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/48728439109), [Security](https://github.com/welitonsp/quantum-finance/actions/runs/48728438992), [prévia Vercel](https://quantum-finance-9op8alvo2-weliton-soares-pinheiros-projects.vercel.app/) e [domínio oficial](https://quantum-finance-pi.vercel.app/) verificados. C08 permanece bloqueado.
+
+No HEAD `f41bcc8`, às 22h30 de 10/12 no fuso America/Sao_Paulo, o formulário e a chamada simulada antes usavam 11/12. Após o ajuste, ambos usaram 10/12. Duas regressões falharam antes; as três passaram depois em America/Sao_Paulo e UTC, incluindo data digitada e conservação do valor. HTML, JS e CSS da prévia responderam HTTP 200; produção `dpl_F3263hSiRtFXKdbBEvLnmkpFmZKP` READY no SHA do merge e HTML HTTP 200. Sem lançamentos reais, mudança no rateio, permissões ou banco.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).
