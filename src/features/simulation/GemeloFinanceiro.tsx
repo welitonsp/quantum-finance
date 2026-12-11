@@ -80,7 +80,7 @@ const DEFAULTS = { inflacao: 5, corteDespesas: 0, aumentoSalario: 0, meses: 24 }
 
 const PRESETS = [
   { label: 'Trocar de Emprego',   icon: TrendingUp, aumentoSalario: 25, corteDespesas: 0  },
-  { label: 'Cortar Restaurantes', icon: Scissors,   aumentoSalario: 0,  corteDespesas: 20 },
+  { label: 'Reduzir Gastos', icon: Scissors,   aumentoSalario: 0,  corteDespesas: 20 },
   { label: 'Modo Poupança',       icon: PiggyBank,  aumentoSalario: 0,  corteDespesas: 30 },
 ] as const;
 
@@ -567,8 +567,8 @@ function GemeloFinanceiroSimulation({
               <GitCompare className="w-4 h-4 text-quantum-accent" />
               <h3 className="text-xs font-semibold text-quantum-fg">Ajustes de Cenário</h3>
             </div>
-            <MacroSlider label="Inflação Anual"    value={inflacao}       min={0} max={20} unit="%"      hint="Inflação aplicada às despesas mês a mês" onChange={setInflacao} />
-            <MacroSlider label="Corte de Despesas" value={corteDespesas}  min={0} max={40} unit="%"      hint="Redução percentual sobre todas as despesas" onChange={setCorteDespesas} />
+            <MacroSlider label="Inflação Anual"    value={inflacao}       min={0} max={20} unit="%"      hint="Ajusta gastos recorrentes e variáveis, sem reajustar parcelas de dívidas ou faturas já projetadas" onChange={setInflacao} />
+            <MacroSlider label="Corte de Despesas" value={corteDespesas}  min={0} max={40} unit="%"      hint="Reduz gastos recorrentes e variáveis, sem reduzir parcelas de dívidas ou faturas já projetadas" onChange={setCorteDespesas} />
             <MacroSlider label="Aumento Salarial"  value={aumentoSalario} min={0} max={30} unit="%"      hint="Aumento aplicado à receita mensal" onChange={setAumentoSalario} />
             <MacroSlider label="Horizonte"         value={meses}          min={6} max={60} step={6} unit=" meses" hint="Número de meses simulados" onChange={setMeses} />
             <button
