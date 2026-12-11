@@ -670,6 +670,12 @@ No HEAD `089d6b8`, em America/Sao_Paulo às 22h30 de 10/12/2026, o prazo desse d
 
 No HEAD `fb78421`, em America/Sao_Paulo às 22h30 de 10/12/2026, antes «hoje» propunha 11/12 e «ontem» propunha 10/12. Três regressões falharam antes, incluindo a virada de ano. Após a correção, 27 testes passaram em cada um de America/Sao_Paulo, UTC e America/New_York, com transferência na mudança de horário de verão e consultas sem proposta. HTML, JS e CSS da prévia HTTP 200; produção `dpl_5gDtGvXgEvKjgL7JApFkkUAUzW6i` READY e HTML HTTP 200 no SHA do merge. Sem registros reais, chamadas à IA ou mudanças de persistência.
 
+### Projeção · Janela de 30 dias civis para receitas e despesas (#815)
+
+[#815 publicado](https://github.com/welitonsp/quantum-finance/pull/815) no SHA `32b9af7`: as médias de receitas e despesas usadas na projeção consideram 30 dias civis, até hoje no fuso do aparelho. Lançamentos de amanhã não entram antes da virada local. [CI e Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/48769097997), [Security](https://github.com/welitonsp/quantum-finance/actions/runs/48769098010), [prévia Vercel](https://quantum-finance-4jjnhfovl-weliton-soares-pinheiros-projects.vercel.app/) e [domínio oficial](https://quantum-finance-pi.vercel.app/) verificados.
+
+No HEAD `fd3bf50`, às 22h30 de 10/12/2026 em America/Sao_Paulo, a janela correta era 11/11–10/12. O teste fictício reproduziu duas falhas: média de despesas R$ 2 em vez de R$ 1/dia e de receitas R$ 5 em vez de R$ 3/dia. Após a correção, 17 testes passaram em cada um de America/Sao_Paulo, UTC e America/New_York, com limites da janela e mudança de horário de verão. As fórmulas, os eventos e as regras de classificação ficaram iguais. HTML, JS e CSS da prévia HTTP 200; produção `dpl_3AGjxbuve9CrjZczLaz8QyZdBFkt` READY no SHA do merge e HTML HTTP 200. Nenhum dado real ou mudança em banco.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).
