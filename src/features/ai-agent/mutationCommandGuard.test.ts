@@ -176,3 +176,52 @@ describe('parseConfirmationReply', () => {
     }
   });
 });
+
+describe('civil dates in pending chat proposals', () => {
+  const evening = new Date(2026, 11, 10, 22, 30);
+
+  it.each([['hoje', '2026-12-10'], ['ontem', '2026-12-09']])(
+    'uses the local calendar for an expense proposed for %s',
+    (when, date) => {
+      const r = interpretMutationCommand(`registre uma despesa de 10 reais no café ${when}`, evening);
+      expect(r).toMatchObject({
+        type: 'expense_proposal',
+        proposal: { kind: 'register_purchase', status: 'pending', payload: { amountCents: 1000, date } },
+      });
+      if (r.type !== 'expense_proposal') throw new Error('expected expense proposal');
+      expect(r.question.replace(/\s/g, ' ')).toBe(
+        `Detectei uma despesa de R$ 10,00 em Café para ${when}. Deseja confirmar o registro?`,
+      );
+    },
+  );
+
+  it('takes yesterday across the year boundary for a pending income proposal', () => {
+    const r = interpretMutationCommand('recebi 50 de reembolso ontem', new Date(2027, 0, 1, 22, 30));
+    expect(r).toMatchObject({
+      type: 'income_proposal',
+      proposal: { kind: 'register_income', status: 'pending', payload: { amountCents: 5000, date: '2026-12-31' } },
+    });
+  });
+
+  it('uses a calendar day for yesterday even across a spring clock change', () => {
+    // In America/New_York the preceding local day was 23 hours long.
+    const r = interpretMutationCommand(
+      'transfere R$ 50 da Poupança para a Conta Corrente ontem',
+      new Date(2026, 2, 9, 0, 30),
+      ACCOUNTS,
+    );
+    expect(r).toMatchObject({
+      type: 'transfer_proposal',
+      proposal: {
+        kind: 'register_transfer',
+        status: 'pending',
+        payload: { fromAccountId: 'acc-poup', toAccountId: 'acc-corr', date: '2026-03-08' },
+      },
+    });
+  });
+
+  it('keeps questions read-only at the same local time', () => {
+    expect(interpretMutationCommand('quanto recebi ontem?', evening)).toEqual({ type: 'income_query' });
+    expect(interpretMutationCommand('posso comprar café hoje?', evening)).toEqual({ type: 'not_mutation' });
+  });
+});

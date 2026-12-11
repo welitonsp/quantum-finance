@@ -14,6 +14,7 @@
 import { buildRegisterPurchase, buildRegisterIncome, buildRegisterTransfer } from './proposalBuilders';
 import { toCentavos, formatBRL } from '../../shared/types/money';
 import { resolveAccountByName, type AccountRef } from './accountResolution';
+import { todayLocalISO } from '../../shared/lib/txDate';
 import type { ActionProposal } from '../../shared/schemas/agentSchemas';
 
 export type MutationGuardResult =
@@ -51,10 +52,6 @@ const INCOME_DETAILS_MESSAGE =
   'Para registrar a receita, me diga a descrição e o valor. Ex.: "registre uma receita de R$ 1.000 de salário hoje".';
 const TRANSFER_DETAILS_MESSAGE =
   'Para transferir, me diga o valor e as contas de origem e destino. Ex.: "transfere R$ 500 da poupança para a corrente".';
-
-function ymd(date: Date): string {
-  return date.toISOString().slice(0, 10);
-}
 
 /** Extrai o primeiro valor monetário ancorado em R$ ou "reais/real". Retorna centavos + fim do match. */
 function extractAmountCents(text: string): { cents: number; end: number } | null {
@@ -138,9 +135,11 @@ export function interpretMutationCommand(
   if (INCOME_QUERY.test(text)) return { type: 'income_query' };
 
   const isYesterday = /\bontem\b/i.test(text);
+  const today = todayLocalISO(now);
+  // Step back from the civil date, not the actual instant (a local day may be shorter).
   const date = isYesterday
-    ? ymd(new Date(now.getTime() - 24 * 60 * 60 * 1000))
-    : ymd(now);
+    ? new Date(Date.parse(today) - 86_400_000).toISOString().slice(0, 10)
+    : today;
   const whenLabel = isYesterday ? 'ontem' : 'hoje';
 
   // ── Transferência entre contas próprias (verbo "transferir"). Vem antes dos demais
