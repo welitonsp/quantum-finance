@@ -55,7 +55,7 @@
 
 **Projeção · recorrências no último dia.** [#817 publicado](https://github.com/welitonsp/quantum-finance/pull/817) no SHA `79f7bd5`: a projeção inclui recorrências em todos os meses cobertos pela janela de 30 dias, mantendo de fora vencimentos além dela. [CI e Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/48776002688), [Security](https://github.com/welitonsp/quantum-finance/actions/runs/48776002435), [prévia Vercel](https://quantum-finance-24cqmybdf-weliton-soares-pinheiros-projects.vercel.app/) e [domínio oficial](https://quantum-finance-pi.vercel.app/) verificados.
 
-**Projeção · dia útil nas recorrências.** [#819 em homologação](https://github.com/welitonsp/quantum-finance/pull/819): conferir no simulador a regra de antecipar ou postergar vencimentos sem mudar a competência, conforme o calendário versionado. Aguardando validação no GitHub e na prévia após atualizar a branch.
+**Projeção · dia útil nas recorrências.** [#819 publicado](https://github.com/welitonsp/quantum-finance/pull/819) no SHA `013f2d3`: a projeção usa a regra cadastrada de antecipar ou postergar para dia útil sem trocar a competência. Não altera o agendador ou lançamentos. [CI e Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/48787367085), [Security](https://github.com/welitonsp/quantum-finance/actions/runs/48787367118), [prévia Vercel](https://quantum-finance-nn4jwm7d0-weliton-soares-pinheiros-projects.vercel.app/) e [domínio oficial](https://quantum-finance-pi.vercel.app/) verificados.
 
 ## 2. Owner / infra (fora do alcance de CI)
 
