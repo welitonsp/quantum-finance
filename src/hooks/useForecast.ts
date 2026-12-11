@@ -4,6 +4,7 @@ import { calculateForecast } from '../utils/forecastEngine';
 import { isIncome as checkIncomeStr, isConsumptionExpense } from '../utils/transactionUtils';
 import { getTransactionAbsCentavos } from '../utils/transactionUtils';
 import { fromCentavos } from '../shared/types/money';
+import { todayLocalISO } from '../shared/lib/txDate';
 import type { ForecastResult, ForecastHealth, ForecastPoint } from '../utils/forecastEngine';
 import type { ForecastEvent } from '../features/simulation/forecastMonteCarlo';
 
@@ -84,9 +85,10 @@ export function computeMCInputs(
   now: Date = new Date(),
   opts: { excludeScheduled?: boolean } = {},
 ): MCInputs {
-  const nowMs   = now.getTime();
-  const cutoff  = new Date(nowMs - 30 * 86_400_000).toISOString().slice(0, 10);
-  const today   = new Date(nowMs).toISOString().slice(0, 10);
+  const today = todayLocalISO(now);
+  // Use UTC only for arithmetic on civil dates, so clock changes do not skip a day.
+  const civilDayMs = Date.parse(today);
+  const cutoff = new Date(civilDayMs - 30 * 86_400_000).toISOString().slice(0, 10);
 
   const recent  = transactions.filter(tx =>
     tx.date && tx.date > cutoff && tx.date <= today &&
@@ -109,7 +111,7 @@ export function computeMCInputs(
   // Build 30-point daily expense vector (0 for empty days)
   const expVals: number[] = [];
   for (let d = 29; d >= 0; d--) {
-    const ds = new Date(nowMs - d * 86_400_000).toISOString().slice(0, 10);
+    const ds = new Date(civilDayMs - d * 86_400_000).toISOString().slice(0, 10);
     expVals.push(dailyExp.get(ds) ?? 0);
   }
 

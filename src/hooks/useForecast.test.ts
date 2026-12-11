@@ -80,6 +80,43 @@ describe('computeMCInputs', () => {
     expect(r.volatility).toBeGreaterThan(0);
   });
 
+  it('uses all 30 civil days and excludes tomorrow for local evening forecasts', () => {
+    const now = new Date(2026, 11, 10, 22, 30);
+    const r = computeMCInputs([
+      tx({ date: '2026-11-11', value_cents: 3000 }), // first included day
+      tx({ date: '2026-12-11', value_cents: 6000 }), // tomorrow, not yet observed
+    ], now);
+    expect(r.burnRate).toBe(1);
+  });
+
+  it('includes today but excludes the day outside the 30-day window', () => {
+    const now = new Date(2026, 11, 10, 22, 30);
+    const r = computeMCInputs([
+      tx({ date: '2026-11-10', value_cents: 300000 }),
+      tx({ date: '2026-12-10', value_cents: 9000 }),
+    ], now);
+    expect(r.burnRate).toBe(3);
+  });
+
+  it('does not include tomorrow\'s income when today has not ended locally', () => {
+    const now = new Date(2026, 11, 10, 22, 30);
+    const r = computeMCInputs([
+      tx({ date: '2026-12-10', type: 'entrada', value_cents: 9000 }),
+      tx({ date: '2026-12-11', type: 'entrada', value_cents: 6000 }),
+    ], now);
+    expect(r.expectedIncome).toBe(3);
+  });
+
+  it('keeps yesterday in a separate bucket across the spring clock change', () => {
+    // In America/New_York, March 8 had 23 hours.
+    const now = new Date(2026, 2, 9, 0, 30);
+    const r = computeMCInputs([
+      tx({ date: '2026-03-08', value_cents: 3000 }),
+      tx({ date: '2026-03-09', value_cents: 6000 }),
+    ], now);
+    expect(r.burnRate).toBe(3);
+  });
+
   it('transferência entre contas e pagamento de fatura não viram gasto', () => {
     const txs = [
       tx({ date: '2026-06-15', type: 'saida', value_cents: 3000 }),
