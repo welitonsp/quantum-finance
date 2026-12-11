@@ -640,6 +640,12 @@ No HEAD `439db52`, compra fictícia de R$ 120 às 22h30 de 10/12, com fechamento
 
 No HEAD `f41bcc8`, às 22h30 de 10/12 no fuso America/Sao_Paulo, o formulário e a chamada simulada antes usavam 11/12. Após o ajuste, ambos usaram 10/12. Duas regressões falharam antes; as três passaram depois em America/Sao_Paulo e UTC, incluindo data digitada e conservação do valor. HTML, JS e CSS da prévia responderam HTTP 200; produção `dpl_F3263hSiRtFXKdbBEvLnmkpFmZKP` READY no SHA do merge e HTML HTTP 200. Sem lançamentos reais, mudança no rateio, permissões ou banco.
 
+### Metas · Prazo civil da reserva de emergência (#805)
+
+[#805 publicado](https://github.com/welitonsp/quantum-finance/pull/805) no SHA `ab273c3`: a Calculadora de Reserva usa o dia civil do aparelho ao registrar o prazo de uma meta, preservando o número de meses e os valores. [CI e Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/48735072960), [Security](https://github.com/welitonsp/quantum-finance/actions/runs/48735072884), [prévia Vercel](https://quantum-finance-h4ab2gehp-weliton-soares-pinheiros-projects.vercel.app/) e [domínio oficial](https://quantum-finance-pi.vercel.app/) verificados.
+
+No HEAD `c9598e1`, em America/Sao_Paulo, uma meta fictícia iniciada em 10/12/2026 às 22h30 recebia 11/06/2027 ou 11/09/2027 para seis ou nove meses. Após a correção, ficou em 10/06 ou 10/09 respectivamente. Duas regressões falharam antes; os três testes passaram depois em America/Sao_Paulo e UTC, incluindo meio-dia, valor-alvo e reserva existente. A regra de adicionar meses não mudou. HTML, JS e CSS da prévia retornaram HTTP 200; produção `dpl_B8fMnmftWw799nDC1QHdEz8FZMd8` READY no SHA do merge e HTML HTTP 200. Nenhuma meta real ou alteração de banco.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).
