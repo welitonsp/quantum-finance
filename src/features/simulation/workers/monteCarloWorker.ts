@@ -98,6 +98,10 @@ function safeCents(value: number): number {
   return value;
 }
 
+// Both monthly interfaces support at most 60 months and request 1,000 paths.
+const MAX_MONTHS = 60;
+const MAX_ITERATIONS = 1000;
+
 function runMonteCarloSimulation(config: MonteCarloRequest): Omit<MonteCarloSuccess, 'success'> {
   const {
     saldoCents,
@@ -113,6 +117,14 @@ function runMonteCarloSimulation(config: MonteCarloRequest): Omit<MonteCarloSucc
     meses              = 24,
     iteracoes          = 1000,
   } = config;
+
+  // Validate dimensions before allocating arrays or calculating probabilities.
+  if (!Number.isInteger(meses) || meses < 1 || meses > MAX_MONTHS) {
+    throw new Error('Horizonte inválido: informe de 1 a 60 meses.');
+  }
+  if (!Number.isInteger(iteracoes) || iteracoes < 1 || iteracoes > MAX_ITERATIONS) {
+    throw new Error('Número de iterações inválido: informe de 1 a 1000.');
+  }
 
   for (const amount of [saldoCents, receitaMensalCents, despesaFixaCents, mediaVariavelCents, desvioVariavelCents]) {
     safeCents(amount);

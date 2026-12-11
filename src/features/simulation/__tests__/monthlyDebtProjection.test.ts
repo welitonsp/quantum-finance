@@ -215,3 +215,46 @@ describe('Monte Carlo mensal — sobrevivência ao longo da trajetória', () => 
     expect(result.probabilidadeSobrevivencia).toBe(100);
   });
 });
+
+
+describe('Monte Carlo mensal — dimensões válidas', () => {
+  it.each([0, -1, 1.5, 61, Number.NaN, Number.POSITIVE_INFINITY])(
+    'rejeita horizonte inválido: %s', (meses) => {
+      workerScope.onmessage?.({ data: {
+        saldoCents: 100, receitaMensalCents: 0, despesaFixaCents: 0,
+        mediaVariavelCents: 0, desvioVariavelCents: 0, meses, iteracoes: 10,
+      } });
+      expect(postMessage).toHaveBeenCalledTimes(1);
+      expect(postMessage.mock.calls[0]?.[0]).toEqual({
+        success: false, error: 'Horizonte inválido: informe de 1 a 60 meses.',
+      });
+    },
+  );
+
+  it.each([0, -1, 1.5, 1001, Number.NaN, Number.POSITIVE_INFINITY])(
+    'rejeita número de iterações inválido: %s', (iteracoes) => {
+      workerScope.onmessage?.({ data: {
+        saldoCents: 100, receitaMensalCents: 0, despesaFixaCents: 0,
+        mediaVariavelCents: 0, desvioVariavelCents: 0, meses: 1, iteracoes,
+      } });
+      expect(postMessage).toHaveBeenCalledTimes(1);
+      expect(postMessage.mock.calls[0]?.[0]).toEqual({
+        success: false, error: 'Número de iterações inválido: informe de 1 a 1000.',
+      });
+    },
+  );
+
+  it('preserva a menor dimensão válida', () => {
+    const result = simulate({ meses: 1, iteracoes: 1 });
+    expect(result.chartData).toHaveLength(2);
+    expect(result.p50Final).toBe(500_000);
+    expect(result.probabilidadeSobrevivencia).toBe(100);
+  });
+
+  it('preserva o cenário máximo disponível nas interfaces', () => {
+    const result = simulate({ meses: 60, iteracoes: 1000 });
+    expect(result.chartData).toHaveLength(61);
+    expect(result.p50Final).toBe(30_000_000);
+    expect(result.probabilidadeSobrevivencia).toBe(100);
+  });
+});
