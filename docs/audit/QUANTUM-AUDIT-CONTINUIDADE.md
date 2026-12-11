@@ -622,6 +622,12 @@ No HEAD `3b69f22`, as regressões cobriram pagamentos futuros, inválidos, zerad
 
 No HEAD `ea27b7e`, regressões cobriram dias existentes após o dia 28, vencimento estimado hoje, virada do ano, fevereiro curto e bissexto. HTML, JS e CSS da prévia responderam HTTP 200. A data continua estimada: não comprova vencimento contratual, atraso, quitação nem competência de parcelas pagas. Não houve mudança de dados, banco ou Home.
 
+### Dívidas · Data de início no novo cadastro (#799)
+
+[#799 publicado](https://github.com/welitonsp/quantum-finance/pull/799) no SHA `8567fe5`: o cadastro de uma dívida preenche a data civil do aparelho ao abrir o formulário e mantém a data digitada. [CI e Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/48717482679), [Security](https://github.com/welitonsp/quantum-finance/actions/runs/48717482678), [prévia Vercel](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/DSmuohpAv46Ua82UdkNMUSFAbzQn) e [domínio oficial](https://quantum-finance-pi.vercel.app/) aprovados.
+
+No HEAD `9055812`, o ensaio isolado com o componente e dados fictícios reproduziu dois problemas do código anterior: data UTC à noite e reutilização da data ao reabrir depois da meia-noite. As três regressões passaram após o ajuste em America/Sao_Paulo e UTC, inclusive a preservação da data digitada. HTML, JS e CSS da prévia responderam HTTP 200. Vencimento estimado, registros existentes, Home e banco não foram alterados.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).
