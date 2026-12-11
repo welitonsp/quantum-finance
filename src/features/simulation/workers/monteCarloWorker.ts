@@ -90,6 +90,13 @@ function gaussianRandom(rnd: () => number): number {
 }
 
 // ─── Motor de Simulação ───────────────────────────────────────────────────────
+// Float64 stores every safe integer cent exactly; fail rather than clipping or
+// silently accepting an amount outside the canonical monetary representation.
+function safeCents(value: number): number {
+  if (!Number.isSafeInteger(value)) throw new Error('Simulação fora do intervalo seguro de centavos.');
+  return value;
+}
+
 function runMonteCarloSimulation(config: MonteCarloRequest): Omit<MonteCarloSuccess, 'success'> {
   const {
     saldoCents,
@@ -106,51 +113,57 @@ function runMonteCarloSimulation(config: MonteCarloRequest): Omit<MonteCarloSucc
     iteracoes          = 1000,
   } = config;
 
+  for (const amount of [saldoCents, receitaMensalCents, despesaFixaCents, mediaVariavelCents, desvioVariavelCents]) {
+    safeCents(amount);
+  }
+  for (const term of debtPaymentTerms) safeCents(term.paymentCents);
+  for (const payment of cardInvoicePayments) safeCents(payment.paymentCents);
+
   const corteMultiplier   = 1 - corteDespesasBps   / 10000;
   const salarioMultiplier = 1 + aumentoSalarialBps / 10000;
   const inflacaoMensal    = (inflacaoBps / 10000) / 12;
 
-  const receitaAjustada = Math.round(receitaMensalCents  * salarioMultiplier);
-  const fixedOperatingAdjusted = Math.round(despesaFixaCents * corteMultiplier);
+  const receitaAjustada = safeCents(Math.round(receitaMensalCents * salarioMultiplier));
+  const fixedOperatingAdjusted = safeCents(Math.round(despesaFixaCents * corteMultiplier));
   // Parcelas e faturas já assumidas não mudam com os ajustes do cenário.
   const nominalPaymentsByMonth = Array.from({ length: meses }, (_, index) => {
     const month = index + 1;
     const debtCents = debtPaymentTerms.reduce(
-      (sum, term) => sum + (month <= term.remainingMonths ? term.paymentCents : 0), 0,
+      (sum, term) => safeCents(sum + (month <= term.remainingMonths ? term.paymentCents : 0)), 0,
     );
     const cardCents = cardInvoicePayments.reduce(
-      (sum, payment) => sum + (payment.month === month ? payment.paymentCents : 0), 0,
+      (sum, payment) => safeCents(sum + (payment.month === month ? payment.paymentCents : 0)), 0,
     );
-    return debtCents + cardCents;
+    return safeCents(debtCents + cardCents);
   });
-  const mediaVarAjust   = Math.round(mediaVariavelCents  * corteMultiplier);
+  const mediaVarAjust   = safeCents(Math.round(mediaVariavelCents * corteMultiplier));
   const rnd             = makePrng(20260428);
 
-  const paths: Int32Array[] = [];
+  const paths: Float64Array[] = [];
 
   for (let i = 0; i < iteracoes; i++) {
-    const path = new Int32Array(meses + 1);
+    const path = new Float64Array(meses + 1);
     let saldo = saldoCents;
-    path[0] = Math.max(Math.min(saldo, 2147483647), -2147483647);
+    path[0] = safeCents(saldo);
 
     for (let m = 1; m <= meses; m++) {
       const infFator = Math.pow(1 + inflacaoMensal, m);
-      const despFixaInfl = Math.round(fixedOperatingAdjusted * infFator);
+      const despFixaInfl = safeCents(Math.round(fixedOperatingAdjusted * infFator));
       const nominalPayments = nominalPaymentsByMonth[m - 1] ?? 0;
-      const mediaVarInfl = Math.round(mediaVarAjust  * infFator);
+      const mediaVarInfl = safeCents(Math.round(mediaVarAjust * infFator));
 
       const ruido     = gaussianRandom(rnd);
-      const variaveis = Math.max(0, Math.round(mediaVarInfl + ruido * desvioVariavelCents));
+      const variaveis = safeCents(Math.max(0, Math.round(mediaVarInfl + ruido * desvioVariavelCents)));
 
-      saldo = saldo + receitaAjustada - despFixaInfl - nominalPayments - variaveis;
-      path[m] = Math.max(Math.min(saldo, 2147483647), -2147483647);
+      saldo = safeCents(safeCents(safeCents(safeCents(saldo + receitaAjustada) - despFixaInfl) - nominalPayments) - variaveis);
+      path[m] = safeCents(saldo);
     }
 
     paths.push(path);
   }
 
   const chartData: MonteCarloChartPoint[] = [];
-  const sortBuffer = new Int32Array(iteracoes);
+  const sortBuffer = new Float64Array(iteracoes);
 
   for (let m = 0; m <= meses; m++) {
     for (let i = 0; i < iteracoes; i++) sortBuffer[i] = paths[i]?.[m] ?? 0;
@@ -170,7 +183,7 @@ function runMonteCarloSimulation(config: MonteCarloRequest): Omit<MonteCarloSucc
       p50,
       p90,
       coneBase:   p10,
-      coneHeight: Math.max(0, p90 - p10),
+      coneHeight: safeCents(Math.max(0, p90 - p10)),
     });
   }
 
