@@ -61,6 +61,8 @@
 
 **Centro de Simulação · resultados atualizados.** [#823 publicado](https://github.com/welitonsp/quantum-finance/pull/823) no SHA `1e0e010`: o Centro de Simulação oculta gráfico e valores antigos ao recalcular, descarta respostas atrasadas e permite tentar novamente em caso de falha. [CI e Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/48806941259), [Security](https://github.com/welitonsp/quantum-finance/actions/runs/48806941272), [prévia Vercel](https://quantum-finance-6kknj4uzm-weliton-soares-pinheiros-projects.vercel.app/) e [domínio oficial](https://quantum-finance-pi.vercel.app/) verificados.
 
+**Simulação mensal · centavos seguros.** [#824 em homologação](https://github.com/welitonsp/quantum-finance/pull/824): validar saldos e trajetórias acima do limite anterior de armazenamento sem perder centavos. Valores fora do intervalo seguro devem interromper o cálculo com aviso. C04 e item 12 seguem abertos.
+
 ## 2. Owner / infra (fora do alcance de CI)
 
 **Grupos · data da despesa compartilhada.** [#803 publicado](https://github.com/welitonsp/quantum-finance/pull/803) no SHA `3bf91fe`: Grupos sugere a data civil do aparelho ao abrir uma nova despesa e mantém a edição manual. O rateio não mudou. [CI e Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/48728439109), [Security](https://github.com/welitonsp/quantum-finance/actions/runs/48728438992), [prévia Vercel](https://quantum-finance-9op8alvo2-weliton-soares-pinheiros-projects.vercel.app/) e [domínio oficial](https://quantum-finance-pi.vercel.app/) verificados. C08 permanece bloqueado.
