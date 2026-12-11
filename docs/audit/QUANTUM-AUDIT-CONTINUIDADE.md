@@ -646,6 +646,12 @@ No HEAD `f41bcc8`, às 22h30 de 10/12 no fuso America/Sao_Paulo, o formulário e
 
 No HEAD `c9598e1`, em America/Sao_Paulo, uma meta fictícia iniciada em 10/12/2026 às 22h30 recebia 11/06/2027 ou 11/09/2027 para seis ou nove meses. Após a correção, ficou em 10/06 ou 10/09 respectivamente. Duas regressões falharam antes; os três testes passaram depois em America/Sao_Paulo e UTC, incluindo meio-dia, valor-alvo e reserva existente. A regra de adicionar meses não mudou. HTML, JS e CSS da prévia retornaram HTTP 200; produção `dpl_B8fMnmftWw799nDC1QHdEz8FZMd8` READY no SHA do merge e HTML HTTP 200. Nenhuma meta real ou alteração de banco.
 
+### Compras · Dia local no histórico de preços sem agendamento (#807)
+
+[#807 publicado](https://github.com/welitonsp/quantum-finance/pull/807) no SHA `9ee88a2`: novas listas sem data planejada usam o dia civil do aparelho no histórico de preços. A data informada e os valores são mantidos. [CI e Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/48740501891), [Security](https://github.com/welitonsp/quantum-finance/actions/runs/48740501797), [prévia Vercel](https://quantum-finance-91zh4dvn3-weliton-soares-pinheiros-projects.vercel.app/) e [domínio oficial](https://quantum-finance-pi.vercel.app/) verificados.
+
+No HEAD `951b1c9`, página, formulário e schema reais com hooks fictícios simularam uma lista sem data agendada criada em 10/12/2026 às 22h30 em America/Sao_Paulo. O preço de R$ 12,34 era registrado no dia 11 e passou ao dia 10. Datas escolhidas, centavos e vínculo à lista de origem mantidos; item sem loja não registra preço. Uma regressão falhou antes, três testes passaram depois em America/Sao_Paulo e UTC. HTML, JS e CSS da prévia HTTP 200; produção `dpl_BDXf6WgHqnTAhF5AjH62RT2A29Ta` READY no SHA do merge e HTML HTTP 200. Sem compras reais, NFC-e ou alteração de banco.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).
