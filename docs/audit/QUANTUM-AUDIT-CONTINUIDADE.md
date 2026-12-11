@@ -676,6 +676,12 @@ No HEAD `fb78421`, em America/Sao_Paulo às 22h30 de 10/12/2026, antes «hoje» 
 
 No HEAD `fd3bf50`, às 22h30 de 10/12/2026 em America/Sao_Paulo, a janela correta era 11/11–10/12. O teste fictício reproduziu duas falhas: média de despesas R$ 2 em vez de R$ 1/dia e de receitas R$ 5 em vez de R$ 3/dia. Após a correção, 17 testes passaram em cada um de America/Sao_Paulo, UTC e America/New_York, com limites da janela e mudança de horário de verão. As fórmulas, os eventos e as regras de classificação ficaram iguais. HTML, JS e CSS da prévia HTTP 200; produção `dpl_3AGjxbuve9CrjZczLaz8QyZdBFkt` READY no SHA do merge e HTML HTTP 200. Nenhum dado real ou mudança em banco.
 
+### Projeção · Recorrências em todos os meses da janela (#817)
+
+[#817 publicado](https://github.com/welitonsp/quantum-finance/pull/817) no SHA `79f7bd5`: a projeção inclui recorrências em todos os meses cobertos pela janela de 30 dias, mantendo de fora vencimentos além dela. [CI e Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/48776002688), [Security](https://github.com/welitonsp/quantum-finance/actions/runs/48776002435), [prévia Vercel](https://quantum-finance-24cqmybdf-weliton-soares-pinheiros-projects.vercel.app/) e [domínio oficial](https://quantum-finance-pi.vercel.app/) verificados.
+
+No HEAD `f2b8407`, uma projeção iniciada em 31/01/2026 antes ignorava uma despesa anual fictícia de R$ 900 em 01/03, último dia da janela. Duas regressões falharam antes, uma anual e outra mensal. Após a correção, os 18 testes passaram em cada um de America/Sao_Paulo, UTC e America/New_York. Incluem o dia seguinte e março fora da janela quando fevereiro é bissexto, além da exclusão da competência já lançada. Fórmulas, valores, faturas e regras de vencimento preservados. HTML, JS e CSS da prévia HTTP 200; produção `dpl_BcWV1uWmrgvQNNGiC5AX91RB8Fv2` READY no SHA do merge e HTML HTTP 200. Nenhum lançamento real ou alteração de banco.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).
