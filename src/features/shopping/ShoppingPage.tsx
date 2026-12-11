@@ -1,6 +1,7 @@
 import { useState, useCallback } from 'react';
 import { ShoppingCart, Plus, Trash2, Calendar, CheckCircle2, Circle, Clock, ClipboardPaste } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { todayLocalISO } from '../../shared/lib/txDate';
 import { formatBRL } from '../../shared/types/money';
 import type { Centavos } from '../../shared/types/money';
 import type { ShoppingList } from '../../shared/types/shopping';
@@ -55,7 +56,7 @@ export default function ShoppingPage({ uid }: Props) {
             unitPriceCents: item.estimatedUnitPriceCents,
             quantity: item.quantity,
             unit: item.unit,
-            observedAt: scheduledDate ?? new Date().toISOString().slice(0, 10),
+            observedAt: scheduledDate ?? todayLocalISO(),
             sourceListId: listId,
           });
         } catch { /* silently ignore observation errors */ }
