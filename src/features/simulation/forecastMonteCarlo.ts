@@ -1,6 +1,8 @@
 // ─── Pure Monte Carlo engine — no Worker / DOM / Firebase dependencies ────────
 // Importável em testes Node puros e no Web Worker sem alteração.
 import { fromCentavos } from '../../shared/types/money';
+import { recurringDueDate } from './recurringDueDate';
+import type { BusinessDayRule } from '../../shared/types/transaction';
 
 /**
  * Movimento com data conhecida (salário, recorrente, fatura): `day` é o
@@ -137,6 +139,7 @@ export interface ForecastRecurringLike {
   frequency?:         'mensal' | 'anual' | undefined;
   dueDay:             number;
   dueMonth?:          number | undefined;
+  businessDayRule?:   BusinessDayRule | undefined;
   lastExecutedMonth?: string | undefined;
   value_cents?:       number | undefined;
 }
@@ -152,7 +155,8 @@ function ym(d: Date): string {
 /**
  * Próximos 30 dias: cada recorrente ativa ainda não lançada no mês (o lançamento
  * já entra no saldo de hoje quando acontece) e a fatura aberta de cada cartão no
- * vencimento. Valores em reais com sinal. Dia 31 vira o último dia do mês.
+ * vencimento. Valores em reais com sinal. Dia 31 vira o último dia do mês;
+ * a regra de dia útil mantém a mesma competência, como no agendador.
  */
 export function buildForecastEvents(
   recurring: ForecastRecurringLike[],
@@ -173,8 +177,7 @@ export function buildForecastEvents(
       const monthStart = new Date(start.getFullYear(), start.getMonth() + offset, 1);
       if (task.frequency === 'anual' && task.dueMonth !== monthStart.getMonth() + 1) continue;
       if (task.lastExecutedMonth && task.lastExecutedMonth >= ym(monthStart)) continue;
-      const lastDay = new Date(monthStart.getFullYear(), monthStart.getMonth() + 1, 0).getDate();
-      const due = new Date(monthStart.getFullYear(), monthStart.getMonth(), Math.min(task.dueDay, lastDay));
+      const due = recurringDueDate(monthStart, task.dueDay, task.businessDayRule);
       let day = Math.round((due.getTime() - start.getTime()) / 86_400_000);
       // venceu neste mês e ainda não foi lançada: conta como saída de hoje
       if (day < 0 && offset === 0) day = 0;
