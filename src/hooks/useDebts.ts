@@ -207,32 +207,28 @@ export function calcRemainingAfterPaymentCents(
 }
 
 /**
- * Returns next due date (YYYY-MM-DD) for a debt based on dueDayOfMonth.
- * If that day has already passed this month, returns next month's date.
+ * Próximo vencimento estimado pelo dia cadastrado. Mantém o fallback legado
+ * para o dia 28 apenas nos meses em que a data informada não existe.
  */
-export function nextDueDateStr(dueDayOfMonth: number): string {
-  const today = new Date();
-  const day   = today.getDate();
-  const month = today.getMonth(); // 0-based
-  const year  = today.getFullYear();
+export function nextDueDateStr(dueDayOfMonth: number, today = new Date()): string {
+  const dayInMonth = (year: number, month: number): number => {
+    const lastDay = new Date(year, month + 1, 0).getDate();
+    return dueDayOfMonth <= lastDay ? dueDayOfMonth : 28;
+  };
+  const year = today.getFullYear();
+  const month = today.getMonth();
+  const currentDueDay = dayInMonth(year, month);
+  const due = today.getDate() <= currentDueDay
+    ? new Date(year, month, currentDueDay)
+    : new Date(year, month + 1, dayInMonth(year, month + 1));
 
-  const targetDay = Math.min(dueDayOfMonth, 28); // conservative for short months
-  if (day <= targetDay) {
-    return `${year}-${String(month + 1).padStart(2, '0')}-${String(targetDay).padStart(2, '0')}`;
-  }
-  // next month
-  const nextMonth = month === 11 ? 0 : month + 1;
-  const nextYear  = month === 11 ? year + 1 : year;
-  return `${nextYear}-${String(nextMonth + 1).padStart(2, '0')}-${String(targetDay).padStart(2, '0')}`;
+  return `${due.getFullYear()}-${String(due.getMonth() + 1).padStart(2, '0')}-${String(due.getDate()).padStart(2, '0')}`;
 }
 
-/**
- * Days until next due date. Negative means overdue.
- */
+/** Dias até a próxima data estimada. Não comprova atraso ou quitação. */
 export function daysUntilDue(dueDayOfMonth: number): number {
-  const today   = new Date();
+  const today = new Date();
   today.setHours(0, 0, 0, 0);
-  const dueStr  = nextDueDateStr(dueDayOfMonth);
-  const dueDate = new Date(dueStr + 'T00:00:00');
+  const dueDate = new Date(nextDueDateStr(dueDayOfMonth, today) + 'T00:00:00');
   return Math.round((dueDate.getTime() - today.getTime()) / 86_400_000);
 }

@@ -116,8 +116,21 @@ describe('nextDueDateStr / daysUntilDue', () => {
     expect(nextDueDateStr(10)).toBe('2026-07-10');
   });
 
-  it('limita o dia alvo a 28 (meses curtos)', () => {
+  it('usa o fallback legado dia 28 quando o dia cadastrado não existe no mês', () => {
     expect(nextDueDateStr(31)).toBe('2026-06-28');
+  });
+
+  it.each([
+    [new Date(2026, 11, 29, 12), 31, '2026-12-31', 2],
+    [new Date(2026, 11, 31, 12), 31, '2026-12-31', 0],
+    [new Date(2026, 11, 31, 12), 30, '2027-01-30', 30],
+    [new Date(2028, 1, 28, 12), 29, '2028-02-29', 1],
+    [new Date(2026, 1, 27, 12), 31, '2026-02-28', 1],
+    [new Date(2028, 1, 29, 12), 31, '2028-03-31', 31],
+  ])('preserva o dia cadastrado onde existe (%s, dia %i)', (ref, day, due, days) => {
+    vi.setSystemTime(ref);
+    expect(nextDueDateStr(day)).toBe(due);
+    expect(daysUntilDue(day)).toBe(days);
   });
 
   it('vira o ano em dezembro', () => {
