@@ -1,4 +1,5 @@
 // Forecast Engine — Deterministic, immutable, UTC-strict, float-safe
+import { todayLocalISO } from '../shared/lib/txDate';
 import type { Transaction } from '../shared/types/transaction';
 import { isIncome as isIncomeStr, isConsumptionExpense } from './transactionUtils';
 import { addCentavos, absCentavos, fromCentavos, toCentavos, type Centavos } from '../shared/types/money';
@@ -130,8 +131,10 @@ export function calculateForecast(
   const recurringKeys = new Set(recurringMeta.keys());
 
   // ── 3. Net run rate — last 30 days, excluding recurrings ──────────────────
-  const todayStr  = utcDateStr(now);
-  const cutoffStr = utcDateStr(now, -30);
+  // Use the local calendar day; UTC here is only for date arithmetic.
+  const todayStr = todayLocalISO(now);
+  const civilToday = new Date(todayStr);
+  const cutoffStr = utcDateStr(civilToday, -30);
 
   const recent = sorted.filter(tx =>
     (tx.date ?? '') > cutoffStr &&
@@ -164,7 +167,7 @@ export function calculateForecast(
 
   // ── 4. Recurring projection map — date → net signed delta ─────────────────
   //    Performance: single map, no intermediate arrays
-  const endStr = utcDateStr(now, days);
+  const endStr = utcDateStr(civilToday, days);
   const recurringMap: Record<string, number> = {};
 
   recurringMeta.forEach(({ avgInterval, lastDate, signedValue }) => {
@@ -191,7 +194,7 @@ export function calculateForecast(
   let minBalanceCents = currentBalanceCents;
 
   for (let i = 1; i <= days; i++) {
-    const dateStr = utcDateStr(now, i);
+    const dateStr = utcDateStr(civilToday, i);
     balanceCents = addCentavos(balanceCents, netRunRate, recurringMap[dateStr] ?? 0);
     minBalanceCents = Math.min(minBalanceCents, balanceCents) as Centavos;
     points.push({ date: dateStr, balance: fromCentavos(balanceCents) });
