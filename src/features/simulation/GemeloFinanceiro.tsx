@@ -239,6 +239,20 @@ function GemeloFinanceiroComHistorico({
   // O saldo legado já desconta compras registradas, inclusive parcelas
   // futuras. Não iniciar outro fluxo de pagamento sobre uma base não conciliada.
   // Desmontar o motor impede resultados antigos e cancela o worker/debounce.
+  if (dna.hasUnverifiedPaymentDates) {
+    return (
+      <div
+        role="status"
+        className="glass-panel p-8 text-center space-y-2"
+      >
+        <p className="font-semibold text-quantum-fg">Simulação pausada: pagamento de fatura com data futura ou inválida.</p>
+        <p className="text-sm text-quantum-fgMuted">
+          Confira a data do lançamento. Sem essa conferência, o Gêmeo pode omitir ou contar duas vezes uma saída.
+        </p>
+      </div>
+    );
+  }
+
   if (!confirmedCashBasis && dna.cardInvoicePayments.length > 0) {
     return (
       <section className="max-w-[1800px] mx-auto px-4 md:px-6 py-8 space-y-4">

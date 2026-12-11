@@ -290,6 +290,44 @@ describe('fatura fechada a pagar', () => {
     expect(p.effectiveAvailableCents).toBe(295_000);
   });
 
+  it('no corte por data, só abate um pagamento datado quando chega o dia do lançamento', () => {
+    const payment = {
+      ...charge({ id: 'p', date: '2026-12-13', value_cents: 300_000 }),
+      paidInvoiceMonth: '2026-11',
+    };
+    const input = {
+      ...base, transactions: [novembro, payment], paymentCutoff: 'reference-date' as const,
+    };
+    const before = projectCardInvoices({ ...input, referenceDateISO: '2026-12-12' });
+    const onDate = projectCardInvoices({ ...input, referenceDateISO: '2026-12-13' });
+    expect(before.closedInvoiceCents).toBe(300_000);
+    expect(before.effectiveAvailableCents).toBe(200_000);
+    expect(onDate.closedInvoiceCents).toBe(0);
+  });
+
+  it.each(['', '2026-11-31', '2026-12-01T12:00:00Z'])(
+    'no corte por data, não abate lançamento com data civil inválida (%s)',
+    (date) => {
+      const payment = { ...charge({ id: 'p', date, value_cents: 300_000 }), paidInvoiceMonth: '2026-11' };
+      const p = projectCardInvoices({
+        ...base, transactions: [novembro, payment], referenceDateISO: '2026-12-12',
+        paymentCutoff: 'reference-date',
+      });
+      expect(p.closedInvoiceCents).toBe(300_000);
+    },
+  );
+
+  it('no corte por data, preserva parcela futura sem abater pagamento posterior à referência', () => {
+    const p = projectCardInvoices({
+      ...base, referenceDateISO: '2026-12-12', paymentCutoff: 'reference-date',
+      transactions: [
+        charge({ id: 'f', date: '2027-01-12', value_cents: 250_001 }),
+        { ...charge({ id: 'p', date: '2027-01-10', value_cents: 99_999 }), paidInvoiceMonth: '2027-01' },
+      ],
+    });
+    expect(p.futureInvoices).toMatchObject([{ competencia: '2027-01', paymentsCents: 0, netCents: 250_001 }]);
+  });
+
   it('pagamento parcial deixa o restante da fatura fechada', () => {
     const parcial = { ...charge({ id: 'pag', date: '2026-12-10', value_cents: 100_000 }), paidInvoiceMonth: '2026-11' } as Transaction;
     const p = projectCardInvoices({ ...base, transactions: [novembro, parcial], referenceDateISO: '2026-12-12' });
