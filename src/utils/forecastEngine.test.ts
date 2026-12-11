@@ -224,3 +224,30 @@ describe('calculateForecast - centavos e recorrência', () => {
     expect(result.health).toBe('danger');
   });
 });
+
+describe('calculateForecast - data civil local', () => {
+  const noiteLocal = new Date(2026, 11, 10, 22, 30);
+
+  it('inicia no dia civil seguinte e mantém o horizonte na virada do ano', () => {
+    const result = calculateForecast([tx('saida', 3000, '2026-11-11')], 1000, 30, noiteLocal);
+    expect(result.points).toHaveLength(30);
+    expect(result.points[0]?.date).toBe('2026-12-11');
+    expect(result.points[result.points.length - 1]?.date).toBe('2027-01-09');
+  });
+
+  it('inclui o primeiro dia da janela e exclui lançamentos de amanhã da média', () => {
+    const result = calculateForecast([
+      tx('saida', 3000, '2026-11-11', 'Despesa no início do período'),
+      tx('saida', 6000, '2026-12-11', 'Despesa futura'),
+    ], 1000, 1, noiteLocal);
+    expect(result.finalBalance).toBe(999);
+  });
+
+  it('mantém no primeiro ponto a recorrência projetada para amanhã', () => {
+    const result = calculateForecast([
+      tx('saida', 10000, '2026-10-12', 'Assinatura'),
+      tx('saida', 10000, '2026-11-11', 'Assinatura'),
+    ], 1000, 1, noiteLocal);
+    expect(result.points[0]).toEqual({ date: '2026-12-11', balance: 900 });
+  });
+});
