@@ -604,6 +604,12 @@ Baseline `a23b053`. Inspeção do catálogo Supabase somente leitura: definiçõ
 
 No HEAD `62f3d9e`, testes com e sem limite cobriram as faturas a vencer com base de caixa confirmada, a pausa em base legada e o aviso de fatura antiga sem presumir atraso ou quitação. O saldo observado não foi alterado. A página e os arquivos JS/CSS da prévia responderam HTTP 200. Nenhuma alteração em banco, formas de pagamento ou Home. As datas dos pagamentos e a preservação das parcelas nos cenários seguem como verificações separadas.
 
+### Gêmeo · Parcelas fixas nos ajustes de cenário (#793)
+
+[#793 publicado](https://github.com/welitonsp/quantum-finance/pull/793) no SHA `1f60db2`: o Gêmeo mantém os valores nominais das parcelas de dívidas e faturas já assumidas ao simular corte de gastos ou inflação. Os ajustes seguem nos gastos recorrentes e variáveis. [CI e Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/48702272028), [Security](https://github.com/welitonsp/quantum-finance/actions/runs/48702272123), [prévia Vercel](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/8uCkjRxceMbpzACGnXFKk2R6UMxp) e [domínio oficial](https://quantum-finance-pi.vercel.app/) aprovados.
+
+No HEAD `8375d0b`, quatro regressões cobriram corte, inflação, combinação e preservação do efeito sobre despesas ajustáveis. As parcelas continuam limitadas ao prazo conhecido e as faturas à competência prevista. O Centro de Simulação, o banco e a Home não mudaram. HTML, JS e CSS da prévia responderam HTTP 200. A correção de pagamentos de fatura com data futura ou inválida permanece separada.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).
