@@ -664,6 +664,12 @@ No HEAD `78f2188`, a simulação de 10/12/2026 às 22h30 em America/Sao_Paulo re
 
 No HEAD `089d6b8`, em America/Sao_Paulo às 22h30 de 10/12/2026, o prazo desse dia antes aparecia como expirado e 11/12 aparecia como hoje. Sete regressões falharam antes; depois, os 24 testes passaram em America/Sao_Paulo e UTC. Incluem prazo hoje/amanhã/expirado, ausência de prazo, timestamp legado, estimativa com os dias corrigidos e atualização em novo render após a virada sem outro snapshot. HTML, JS e CSS da prévia HTTP 200; produção `dpl_4jwAD5NHtZt9n6m2g2Jt4GoxTnSw` READY no SHA do merge e HTML HTTP 200. Nenhuma meta real ou alteração de banco.
 
+### Chat · Datas de hoje e ontem nas propostas pendentes (#813)
+
+[#813 publicado](https://github.com/welitonsp/quantum-finance/pull/813) no SHA `9aafaae`: o chat usa a data civil do aparelho para «hoje» e «ontem» nas propostas pendentes. A confirmação continua obrigatória. [CI e Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/48762729789), [Security](https://github.com/welitonsp/quantum-finance/actions/runs/48762730045), [prévia Vercel](https://quantum-finance-69xrxwo6m-weliton-soares-pinheiros-projects.vercel.app/) e [domínio oficial](https://quantum-finance-pi.vercel.app/) verificados.
+
+No HEAD `fb78421`, em America/Sao_Paulo às 22h30 de 10/12/2026, antes «hoje» propunha 11/12 e «ontem» propunha 10/12. Três regressões falharam antes, incluindo a virada de ano. Após a correção, 27 testes passaram em cada um de America/Sao_Paulo, UTC e America/New_York, com transferência na mudança de horário de verão e consultas sem proposta. HTML, JS e CSS da prévia HTTP 200; produção `dpl_5gDtGvXgEvKjgL7JApFkkUAUzW6i` READY e HTML HTTP 200 no SHA do merge. Sem registros reais, chamadas à IA ou mudanças de persistência.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).
