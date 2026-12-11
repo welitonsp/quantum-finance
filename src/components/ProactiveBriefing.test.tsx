@@ -29,6 +29,18 @@ describe('Briefing IA', () => {
     expect(generate.mock.calls[1]?.[3]).toEqual({ projectedBalance: 120, minBalance: 100, health: 'good' });
   });
 
+  it('não usa risco probabilístico fictício quando o worker falha', async () => {
+    generate.mockResolvedValue('Resumo histórico fictício');
+    render(<ProactiveBriefing {...base} kpis={kpis} monteCarloData={{
+      survivalRate: 50, ruinProbability: 50, riskLevel: 'attention',
+      insight: 'Resultado antigo', mcLoading: false, mcError: true,
+    }} />);
+    expect(await screen.findByText('Simulação probabilística indisponível.')).toBeInTheDocument();
+    expect(screen.getByText('Projeção indisponível')).toBeInTheDocument();
+    expect(screen.queryByText('Resultado antigo')).not.toBeInTheDocument();
+    expect(screen.queryByText('50%')).not.toBeInTheDocument();
+  });
+
   it('descarta a resposta antiga quando duas solicitações terminam fora de ordem', async () => {
     let resolveOld!: (text: string) => void;
     generate.mockImplementationOnce(() => new Promise(resolve => { resolveOld = resolve; }));

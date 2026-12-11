@@ -21,7 +21,7 @@ export default function ForecastWidget({ transactions, currentBalance }: Props) 
   const { theme } = useTheme();
   const {
     points, finalBalance, minBalance, health,
-    p10, p50, p90, survivalRate, riskLevel, mcLoading,
+    p10, p50, p90, survivalRate, riskLevel, mcLoading, mcError,
   } = useForecast(transactions, currentBalance);
 
   const colors = useMemo(() => ({
@@ -149,6 +149,8 @@ export default function ForecastWidget({ transactions, currentBalance }: Props) 
       {chartData.length > 0 && (
         mcLoading ? (
           <Skeleton className="w-2/5" />
+        ) : mcError ? (
+          <p role="status" className="text-xs text-quantum-fgMuted">Simulação probabilística indisponível.</p>
         ) : (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-quantum-fgMuted border-t border-quantum-border pt-2">
             <span>

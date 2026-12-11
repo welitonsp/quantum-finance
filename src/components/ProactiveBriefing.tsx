@@ -15,6 +15,7 @@ export interface MonteCarloData {
   riskLevel:       'safe' | 'attention' | 'critical';
   insight:         string;
   mcLoading:       boolean;
+  mcError?:        boolean;
 }
 
 // Safe numeric coercion — returns 0 for NaN, Infinity, null, undefined, non-numeric strings
@@ -190,7 +191,7 @@ export default function ProactiveBriefing({
   if (errored)   return null;  // silent failure — don't break UX
   if (!aiLoading && !briefing && !hasMCContent) return null;
 
-  const severity = calcSeverity(forecast, monteCarloData?.mcLoading ? undefined : monteCarloData?.riskLevel);
+  const severity = calcSeverity(forecast, monteCarloData?.mcLoading || monteCarloData?.mcError ? undefined : monteCarloData?.riskLevel);
   const cfg      = SEVERITY_CONFIG[severity];
   const SevIcon  = cfg.icon;
 
@@ -300,6 +301,8 @@ export default function ProactiveBriefing({
                       <p className="text-xs text-quantum-fgMuted italic">
                         Coletando dados para ativar previsões...
                       </p>
+                    ) : monteCarloData.mcError ? (
+                      <p role="status" className="text-xs text-quantum-fgMuted">Simulação probabilística indisponível.</p>
                     ) : monteCarloData.insight ? (
                       <div className="rounded-xl border border-quantum-border/60 bg-quantum-bg/40 p-3 space-y-2">
                         <p className="text-[11px] font-semibold text-quantum-fgMuted">
