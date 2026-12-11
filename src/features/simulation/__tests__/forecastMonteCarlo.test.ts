@@ -132,6 +132,30 @@ describe('buildForecastEvents', () => {
     expect(ev.find(e => e.amount === -500)).toBeUndefined();  // anual de julho
   });
 
+  it('inclui a recorrência anual no último dia da janela em um terceiro mês', () => {
+    const ev = buildForecastEvents([
+      { active: true, type: 'saida', frequency: 'anual', dueMonth: 3, dueDay: 1, value_cents: 90000 },
+      { active: true, type: 'saida', frequency: 'anual', dueMonth: 3, dueDay: 2, value_cents: 20000 },
+    ], [], new Date(2026, 0, 31));
+    expect(ev).toEqual([{ day: 29, amount: -900 }]);
+  });
+
+  it('não inclui março quando fevereiro bissexto ocupa o último dia da janela', () => {
+    const ev = buildForecastEvents([
+      { active: true, type: 'saida', frequency: 'anual', dueMonth: 2, dueDay: 29, value_cents: 2500 },
+      { active: true, type: 'saida', frequency: 'anual', dueMonth: 3, dueDay: 1, value_cents: 90000 },
+    ], [], new Date(2028, 0, 31));
+    expect(ev).toEqual([{ day: 29, amount: -25 }]);
+  });
+
+  it('projeta uma vez por competência sem repetir a recorrência já lançada em janeiro', () => {
+    const ev = buildForecastEvents([
+      { active: true, type: 'saida', frequency: 'mensal', dueDay: 1, value_cents: 10000, lastExecutedMonth: '2026-01' },
+      { active: true, type: 'saida', frequency: 'anual', dueMonth: 1, dueDay: 31, value_cents: 90000, lastExecutedMonth: '2026-01' },
+    ], [], new Date(2026, 0, 31));
+    expect(ev).toEqual([{ day: 1, amount: -100 }, { day: 29, amount: -100 }]);
+  });
+
   it('fatura aberta no vencimento', () => {
     const ev = buildForecastEvents([], [
       { metrics: { faturaCents: 80000, daysUntilDue: 12 } },

@@ -161,12 +161,15 @@ export function buildForecastEvents(
 ): ForecastEvent[] {
   const events: ForecastEvent[] = [];
   const start = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  const lastDayInWindow = new Date(start.getFullYear(), start.getMonth(), start.getDate() + SIM_DAYS - 1);
+  const lastMonthOffset = (lastDayInWindow.getFullYear() - start.getFullYear()) * 12 +
+    lastDayInWindow.getMonth() - start.getMonth();
 
   for (const task of recurring) {
     if (!task.active || !Number.isSafeInteger(task.value_cents) || (task.value_cents ?? 0) <= 0) continue;
     const sign = task.type === 'entrada' ? 1 : -1;
-    // mês corrente e o seguinte cobrem a janela de 30 dias
-    for (let offset = 0; offset <= 1; offset++) {
+    // A janela pode alcançar um terceiro mês quando atravessa fevereiro.
+    for (let offset = 0; offset <= lastMonthOffset; offset++) {
       const monthStart = new Date(start.getFullYear(), start.getMonth() + offset, 1);
       if (task.frequency === 'anual' && task.dueMonth !== monthStart.getMonth() + 1) continue;
       if (task.lastExecutedMonth && task.lastExecutedMonth >= ym(monthStart)) continue;
