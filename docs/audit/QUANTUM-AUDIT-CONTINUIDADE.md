@@ -730,6 +730,12 @@ HEAD homologado `8b3ce6d`, atualizado após #828 com resolução do conflito de 
 
 HEAD homologado `bf7fb13`, integrado após #831 sem conflito de código. O estado READY da Vercel foi verificado; não foi realizado ensaio funcional autenticado em produção. Nenhuma migration aplicada. O contrato de estatísticas ainda usa valores internos de fallback protegidos pelo estado de erro; não são resultados financeiros válidos.
 
+### Simulação mensal · Dimensões válidas (#833)
+
+[#833 publicado](https://github.com/welitonsp/quantum-finance/pull/833) no SHA `9ad5cb9`: valida horizontes inteiros de 1 a 60 meses e de 1 a 1.000 simulações antes de montar as trajetórias. Entradas inválidas retornam erro, sem produzir percentis ou probabilidades fictícias. Fórmulas e cenários válidos preservados. [CI e Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/48865287716), [Security](https://github.com/welitonsp/quantum-finance/actions/runs/48865287494), [prévia Vercel](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/C9piFxVtkjSrT3PV8KD8hW1by6Pv) e [domínio oficial](https://quantum-finance-pi.vercel.app/) verificados.
+
+No HEAD `149d3e5`, os 43 testes passaram em cada fuso (America/Sao_Paulo e UTC), incluindo 12 entradas inválidas e os dois extremos válidos. No controle com o motor anterior, zero iterações retornava sucesso com probabilidade NaN. A publicação `dpl_3564KnESXzRetZrdkbKM3y2Th2Ch` ficou READY no SHA do merge, com HTTP 200 para HTML, JS e CSS. Sem mudanças no banco. C04 e item 12 seguem abertos.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).
