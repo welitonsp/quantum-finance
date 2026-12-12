@@ -782,6 +782,12 @@ O [portal oficial de Goiás](https://nfeweb.sefaz.go.gov.br/nfeweb/sites/nfe/con
 
 30 testes direcionados por fuso (São Paulo e UTC). Ensaios isolados em Chromium e WebKit móvel com documentos fictícios confirmaram aceitação da seleção completa, rejeição da parcial e ausência de execução ou pedidos de subrecursos do HTML. Não houve teste no portal real ou em iPhone físico. [CI/Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/48926784026), [Security](https://github.com/welitonsp/quantum-finance/actions/runs/48926783930), [prévia](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/Cz7jqr8yZhvztiKTj7pDLEczp5ZN) e [domínio oficial](https://quantum-finance-pi.vercel.app/) aprovados. Deploy `dpl_Grpoar7qvDtU4tJq8kjiGxEfhTB2` com HTML/JS/CSS HTTP 200.
 
+### Compras · Data civil na importação de NFC-e (#849)
+
+[#849 publicado](https://github.com/welitonsp/quantum-finance/pull/849) em `c65d9c8bc635f0afe62ac1976a4db57ec87536f5`. A importação preserva a data civil de emissão informada no documento. Se não há data de emissão reconhecida, a revisão avisa que usará a data local da confirmação; o instante é capturado uma vez para preços e tributos, mesmo se a gravação atravessar a meia-noite. Sem mudar cálculos de imposto, schema, registros antigos ou fontes externas. M-03, C04, C06 e item 12 permanecem abertos.
+
+No teste de São Paulo, 30/11 às 22h30 retornava 01/12 no fallback UTC. Após a correção, 42 testes direcionados por fuso (São Paulo e UTC) passaram, com adaptadores isolados, sem escrita em banco real. [CI/Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/48932800452), [Security](https://github.com/welitonsp/quantum-finance/actions/runs/48932800454), [prévia](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/42JMVyf9KQKdnuf5hPmCGsJ55MzH) e [domínio oficial](https://quantum-finance-pi.vercel.app/) aprovados. Deploy `dpl_4yJMizFWSz47CKSwPHcb8x1ocqwG` com HTML/JS/CSS HTTP 200.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).
