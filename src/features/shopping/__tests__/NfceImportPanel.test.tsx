@@ -78,6 +78,45 @@ beforeEach(() => vi.clearAllMocks());
 
 describe('NfceImportPanel', () => {
 
+  it('pede ajuste em vez de inflar um preço unitário XML com fração de centavo', async () => {
+    const { onRecord } = setup();
+    await pasteAndAnalyze(XML_FIXTURE
+      .replace('<qCom>2.0000</qCom><vUnCom>21.4500000000</vUnCom><vProd>42.90</vProd>',
+        '<qCom>5.0000</qCom><vUnCom>1.234</vUnCom><vProd>6.17</vProd>')
+      .replace('<vNF>49.62</vNF>', '<vNF>12.89</vNF>'));
+    expect(screen.getAllByLabelText(/preço unit\./i)[0]).toHaveValue('');
+    expect(screen.queryByDisplayValue('1234,00')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /registrar 2 preços/i }));
+    const toast = (await import('react-hot-toast')).default;
+    expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/sem preço unitário válido/i));
+    expect(onRecord).not.toHaveBeenCalled();
+  });
+
+  it('preserva centavos exatos quando o preço XML tem um zero decimal a mais', async () => {
+    setup();
+    await pasteAndAnalyze(XML_FIXTURE
+      .replace('<vUnCom>21.4500000000</vUnCom><vProd>42.90</vProd>',
+        '<vUnCom>1.230</vUnCom><vProd>2.46</vProd>')
+      .replace('<vNF>49.62</vNF>', '<vNF>9.18</vNF>'));
+    expect(screen.getByDisplayValue('1,23')).toBeInTheDocument();
+    expect(screen.queryByDisplayValue('1230,00')).not.toBeInTheDocument();
+  });
+
+  it('preserva o total da linha quando a quantidade no XML é um e o unitário tem subcentavos', async () => {
+    setup();
+    await pasteAndAnalyze(XML_FIXTURE
+      .replace('<qCom>2.0000</qCom><vUnCom>21.4500000000</vUnCom><vProd>42.90</vProd>',
+        '<qCom>1.0000</qCom><vUnCom>1.234</vUnCom><vProd>1.23</vProd>')
+      .replace('<vNF>49.62</vNF>', '<vNF>7.95</vNF>'));
+    expect(screen.getByDisplayValue('1,23')).toBeInTheDocument();
+  });
+
+  it('mantém separadores brasileiros no preço unitário do HTML', () => {
+    setup();
+    pasteFormattedReceipt(CLIPBOARD_HTML.replace('21,45', '1.234,56').replace('42,90', '2.469,12'));
+    expect(screen.getByDisplayValue('1234,56')).toBeInTheDocument();
+  });
+
   it('abre revisão do código HTML de uma só nota mesmo sem contagem declarada', async () => {
     const { onRecord } = setup();
     await pasteAndAnalyze(CLIPBOARD_HTML.replace(/<div id="linhaTotal"><label>Qtd\. total de itens:<\/label>.*?<\/div>/, ''));

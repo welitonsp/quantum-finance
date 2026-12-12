@@ -20,7 +20,7 @@ import { NfcePdfImportError } from '../lib/nfcePdfLayout';
 import type { PriceObservation } from '../../../shared/types/shopping';
 import { indexPriorNfcePrices, nfcePriceKey } from '../lib/nfcePriceReference';
 import { nfceCivilDate, nfceRecordingDate } from '../lib/nfceDate';
-import { parseNfceClipboardHtml, parseNfceDocument } from '../lib/nfceHtmlParser';
+import { parseNfceClipboardHtml, parseNfceDocumentWithSource } from '../lib/nfceHtmlParser';
 import { NfceParseError, temTributos, type NfceParseResult } from '../lib/nfceParser';
 import type { SalvarTributosResultado } from '../hooks/useNfceTributos';
 
@@ -76,15 +76,20 @@ function normalizeQuantidade(raw: string): string {
  * 2) senão, total do item quando a quantidade é 1;
  * 3) senão, 0 → o usuário ajusta manualmente antes de confirmar.
  */
-function deriveUnitPriceCents(valorUnitarioStr: string, totalCents: Centavos, quantidade: string): Centavos {
-  const normalized = valorUnitarioStr.trim()
-    .replace(/R\$/gi, '')
-    .replace(/\s+/g, '')
-    .replace(/\.(?=\d{3}(?:\D|$))/g, '')
-    .replace(',', '.');
+function deriveUnitPriceCents(
+  valorUnitarioStr: string,
+  totalCents: Centavos,
+  quantidade: string,
+  source: 'xml' | 'html' | 'pdf',
+): Centavos {
+  const raw = valorUnitarioStr.trim();
+  // No XML e no resultado normalizado do PDF, ponto é decimal, não agrupamento.
+  const normalized = source === 'html'
+    ? raw.replace(/R\$/gi, '').replace(/\s+/g, '').replace(/\.(?=\d{3}(?:\D|$))/g, '').replace(',', '.')
+    : raw;
   try {
-    const cents = new Decimal(normalized).times(100);
-    if (cents.isInteger() && cents.greaterThan(0) && cents.lessThanOrEqualTo(Number.MAX_SAFE_INTEGER)) {
+    const cents = /^\d+(?:\.\d+)?$/.test(normalized) ? new Decimal(normalized).times(100) : null;
+    if (cents?.isInteger() && cents.greaterThan(0) && cents.lessThanOrEqualTo(Number.MAX_SAFE_INTEGER)) {
       return cents.toNumber() as Centavos;
     }
   } catch { /* cai para os fallbacks */ }
@@ -118,7 +123,7 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
     return false;
   };
 
-  const showReview = (result: NfceParseResult, fromPdf = false) => {
+  const showReview = (result: NfceParseResult, source: 'xml' | 'html' | 'pdf') => {
     if (access && result.chaveAcesso !== access.key) {
       toast.error('A nota não corresponde à chave informada. Confira o documento e tente novamente.');
       return;
@@ -126,14 +131,15 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
     setParsed(result);
     setItems(result.itens.map((item) => {
       const knownUnit = mapUnidade(item.unidade);
+      const quantity = normalizeQuantidade(item.quantidadeStr);
       return {
         include: true,
         productName: item.descricaoFiscal.slice(0, 120),
-        quantity: normalizeQuantidade(item.quantidadeStr),
+        quantity,
         unit: knownUnit ?? 'un',
         unitConfirmed: knownUnit !== undefined,
-        ...(fromPdf ? { documentTotalCents: item.totalCents } : {}),
-        unitPriceCents: deriveUnitPriceCents(item.valorUnitarioStr, item.totalCents, normalizeQuantidade(item.quantidadeStr)),
+        ...(source === 'pdf' ? { documentTotalCents: item.totalCents } : {}),
+        unitPriceCents: deriveUnitPriceCents(item.valorUnitarioStr, item.totalCents, quantity, source),
       };
     }));
   };
@@ -141,7 +147,8 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
   const handleAnalyze = (content: string) => {
     if (!checkAccessInput()) return;
     try {
-      showReview(parseNfceDocument(content));
+      const { result, source } = parseNfceDocumentWithSource(content);
+      showReview(result, source);
     } catch (error) {
       const msg = error instanceof NfceParseError
         ? error.message
@@ -159,7 +166,7 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
     event.preventDefault();
     if (busy || !checkAccessInput()) return;
     try {
-      showReview(parseNfceClipboardHtml(html));
+      showReview(parseNfceClipboardHtml(html), 'html');
     } catch (error) {
       toast.error(error instanceof NfceParseError
         ? error.message
@@ -207,7 +214,7 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
     try {
       if (isPdf) {
         const { readNfcePdf } = await import('../lib/nfcePdfReader');
-        showReview(await readNfcePdf(file), true);
+        showReview(await readNfcePdf(file), 'pdf');
       } else {
         handleAnalyze(await file.text());
       }
