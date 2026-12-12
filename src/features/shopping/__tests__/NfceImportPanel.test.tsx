@@ -87,6 +87,34 @@ describe('NfceImportPanel', () => {
     expect(onRecord).not.toHaveBeenCalled();
   });
 
+  it('confirma preços e tributos com a mesma data local, mesmo se a gravação passar da meia-noite', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      const initial = new Date(2026, 10, 30, 22, 30);
+      vi.setSystemTime(initial);
+      const onRecordTributos = vi.fn().mockImplementation(async () => {
+        vi.setSystemTime(new Date(2026, 11, 1, 0, 5));
+        return 'salvo';
+      });
+      const onRecordObservation = vi.fn().mockResolvedValue('obs-id');
+      render(<NfceImportPanel onClose={vi.fn()} onRecordObservation={onRecordObservation} onRecordTributos={onRecordTributos} />);
+      const withTax = CLIPBOARD_HTML.replace(
+        '<div id="totalNota">',
+        '<div id="totalNota"><div id="linhaTotal"><label>Tributos</label><span class="totalNumb">1,00</span></div>',
+      );
+      pasteFormattedReceipt(withTax);
+      expect(screen.getByText(/será usada a data local da confirmação/i)).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: /registrar 2 preços/i }));
+      await waitFor(() => expect(onRecordObservation).toHaveBeenCalledTimes(2));
+      expect(onRecordTributos).toHaveBeenCalledWith(expect.objectContaining({ emitidoEm: null }), initial);
+      for (const [observation] of onRecordObservation.mock.calls) {
+        expect(observation.observedAt).toBe('2026-11-30');
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('analisa XML colado e mostra a revisão com emitente, chave e itens', async () => {
     setup();
     await pasteAndAnalyze(XML_FIXTURE);
