@@ -49,7 +49,6 @@ export default function NfceQrCamera({ onRead }: Props) {
 
     let stream: MediaStream | undefined;
     let nextCheck: number | undefined;
-    let timeout: number | undefined;
     let done = false;
     const dispose = () => {
       if (done) return;
@@ -70,7 +69,7 @@ export default function NfceQrCamera({ onRead }: Props) {
 
     setPhase('requesting');
     setMessage('');
-    timeout = window.setTimeout(() => finish('Tempo de leitura encerrado. ' + fallback), SESSION_LIMIT);
+    const timeout = window.setTimeout(() => finish('Tempo de leitura encerrado. ' + fallback), SESSION_LIMIT);
 
     try {
       const granted = await navigator.mediaDevices.getUserMedia({
