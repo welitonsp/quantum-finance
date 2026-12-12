@@ -54,7 +54,7 @@ const PRICE_OPTIONS = {
 } as const;
 
 export function usePriceObservationsSupabase(uid: string): UsePriceObservationsReturn {
-  const { items: observations, loading, refresh } =
+  const { items: observations, loading, error, refresh } =
     useSupabaseTable<PriceObservationRow, PriceObservation>(uid, PRICE_OPTIONS);
 
   const addObservation = useCallback(async (payload: PriceObservationCreateInput): Promise<string> => {
@@ -86,5 +86,5 @@ export function usePriceObservationsSupabase(uid: string): UsePriceObservationsR
     [observations],
   );
 
-  return { observations, loading, addObservation, forProduct };
+  return { observations, loading, referenceReady: !!uid && !loading && !error, addObservation, forProduct };
 }

@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { Centavos } from '../../../shared/types/money';
+import type { PriceObservation } from '../../../shared/types/shopping';
 import NfceImportPanel from '../components/NfceImportPanel';
 
 vi.mock('react-hot-toast', () => ({
@@ -51,6 +53,12 @@ function pasteFormattedReceipt(html: string) {
     clipboardData: { getData: (type: string) => type === 'text/html' ? html : 'Consulta de NFC-e' },
   });
 }
+
+const PRICE_HISTORY: PriceObservation[] = [
+  { id: 'prior', uid: 'ficticio', productName: 'arroz tipo 1 5kg', store: 'supermercado exemplo ltda',
+    observedAt: '2026-07-03', createdAt: '2026-07-03T12:00:00Z', unitPriceCents: 1900 as Centavos,
+    quantity: '1', unit: 'un', schemaVersion: 1 },
+];
 
 function setup(onRecord = vi.fn().mockResolvedValue('obs-id')) {
   const onClose = vi.fn();
@@ -113,6 +121,32 @@ describe('NfceImportPanel', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('mostra somente uma referência anterior comparável, sem alterar o preço da nota', async () => {
+    const onRecord = vi.fn().mockResolvedValue('obs-id');
+    const previous = PRICE_HISTORY[0]!;
+    render(<NfceImportPanel onClose={vi.fn()} onRecordObservation={onRecord} referenceHistory={[
+      previous, { ...previous, id: 'future', observedAt: '2026-07-05', unitPriceCents: 9999 as Centavos },
+      { ...previous, id: 'store', store: 'outra loja', unitPriceCents: 8888 as Centavos },
+    ]} />);
+    await pasteAndAnalyze(XML_FIXTURE);
+    expect(screen.getByText(/referência no histórico carregado/i)).toHaveTextContent(/19,00.*03\/07\/2026/i);
+    expect(screen.getByDisplayValue('21,45')).toBeInTheDocument();
+    expect(onRecord).not.toHaveBeenCalled();
+  });
+
+  it('não compara o preço se a unidade original não for reconhecida', async () => {
+    render(<NfceImportPanel onClose={vi.fn()} onRecordObservation={vi.fn()} referenceHistory={PRICE_HISTORY} />);
+    await pasteAndAnalyze(XML_FIXTURE.replace('<uCom>UN</uCom>', '<uCom>M2</uCom>'));
+    expect(screen.queryByText(/referência no histórico carregado/i)).not.toBeInTheDocument();
+  });
+
+  it('não mostra referência baseada na data de confirmação se falta emissão', () => {
+    render(<NfceImportPanel onClose={vi.fn()} onRecordObservation={vi.fn()} referenceHistory={PRICE_HISTORY.map(obs => ({ ...obs, productName: 'ARROZ FICTÍCIO', store: 'LOJA FICTÍCIA LTDA' }))} />);
+    pasteFormattedReceipt(CLIPBOARD_HTML);
+    expect(screen.getByText('ARROZ FICTÍCIO')).toBeInTheDocument();
+    expect(screen.queryByText(/referência no histórico carregado/i)).not.toBeInTheDocument();
   });
 
   it('analisa XML colado e mostra a revisão com emitente, chave e itens', async () => {

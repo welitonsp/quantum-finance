@@ -5,6 +5,8 @@ import type { PriceObservationCreateInput } from '../../../shared/schemas/shoppi
 export interface UsePriceObservationsReturn {
   observations: PriceObservation[];
   loading: boolean;
+  /** O histórico carregado pertence à sessão atual e não falhou. */
+  referenceReady?: boolean;
   addObservation: (payload: PriceObservationCreateInput) => Promise<string>;
   forProduct: (productName: string) => PriceObservation[];
 }

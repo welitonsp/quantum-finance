@@ -16,26 +16,32 @@ import { usePriceObservationsSupabase } from './usePriceObservationsSupabase';
 
 export type { UsePriceObservationsReturn } from './priceObservationRules';
 
+const EMPTY_OBSERVATIONS: PriceObservation[] = [];
+
 function usePriceObservationsFirebase(uid: string): UsePriceObservationsReturn {
-  const [observations, setObservations] = useState<PriceObservation[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loaded, setLoaded] = useState<{ uid: string; items: PriceObservation[]; ok: boolean } | null>(null);
+  const current = loaded?.uid === uid ? loaded : null;
+  const observations = current?.items ?? EMPTY_OBSERVATIONS;
+  const loading = !!uid && !current;
 
   useEffect(() => {
     if (!uid) return;
+    let active = true;
     const ref = collection(db, 'users', uid, 'priceObservations');
     const q = query(ref, orderBy('observedAt', 'desc'), limit(PRICE_OBSERVATIONS_LIMIT));
     const unsub = onSnapshot(
       q,
       (snap) => {
-        setObservations(snap.docs.map((d) => ({ id: d.id, ...d.data() } as PriceObservation)));
-        setLoading(false);
+        if (!active) return;
+        setLoaded({ uid, items: snap.docs.map((d) => ({ id: d.id, ...d.data() } as PriceObservation)), ok: true });
       },
       (err) => {
+        if (!active) return;
         logSanitizedFirebaseError('price_observations_load', err);
-        setLoading(false);
+        setLoaded({ uid, items: EMPTY_OBSERVATIONS, ok: false });
       },
     );
-    return unsub;
+    return () => { active = false; unsub(); };
   }, [uid]);
 
   const addObservation = useCallback(async (payload: PriceObservationCreateInput): Promise<string> => {
@@ -56,7 +62,7 @@ function usePriceObservationsFirebase(uid: string): UsePriceObservationsReturn {
     [observations],
   );
 
-  return { observations, loading, addObservation, forProduct };
+  return { observations, loading, referenceReady: !!uid && current?.ok === true, addObservation, forProduct };
 }
 
 /** Firebase ou Supabase, escolhido no build (VITE_AUTH_PROVIDER). */
