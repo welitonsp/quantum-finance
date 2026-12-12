@@ -830,6 +830,12 @@ No teste de São Paulo, 30/11 às 22h30 retornava 01/12 no fallback UTC. Após a
 
 11 testes direcionados em cada fuso (São Paulo e UTC), com leiaute e dados fictícios, e checagem de tipos. [CI/Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/48972702455), [Security](https://github.com/welitonsp/quantum-finance/actions/runs/48972702453), [prévia](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/7jaj86BdUW4Yxd89KL1xaFWNsv4T) e [domínio oficial](https://quantum-finance-pi.vercel.app/) aprovados. Deploy `dpl_C6zgT8eq75yNtBkr3iHiGcoP3LzG` no SHA exato, HTML/JS/CSS HTTP 200.
 
+### Compras · QR fiscal pela câmera (#865)
+
+[#865 publicado](https://github.com/welitonsp/quantum-finance/pull/865) em `6e54bf08f9bdf0a567db19983b13744af14225a1`. O importador lê o QR oficial de NFC-e de Goiás pela câmera do dispositivo após clique e consentimento, sem áudio, sem envio de quadros e sem abrir a consulta automaticamente. Libera a câmera ao ler, fechar, ocultar a página, expirar ou falhar, inclusive se a permissão chega após cancelar. Foto, chave, link e PDF permanecem. Não baixa os produtos nem grava sem revisão; a fonte gratuita e autorizada para itens segue pendente.
+
+56 testes direcionados em São Paulo e UTC e teste de QR fictício em vídeo no Chromium móvel emulado, sem tráfego externo. Sem teste em iPhone físico ou NFC-e real. [CI/Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/48984512701), [Security](https://github.com/welitonsp/quantum-finance/actions/runs/48984512770), [prévia](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/45AmpehUSusc9xxFWyW4JRdvm9bJ) e [domínio oficial](https://quantum-finance-pi.vercel.app/) aprovados. Deploy `dpl_E34K5YERtWkQt39wc4gHy9oBzB1c` no SHA exato, HTML/JS/CSS HTTP 200 e câmera permitida apenas à própria origem; microfone e demais bloqueios preservados. M-03, C04, C06 e item 12 seguem abertos.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).
