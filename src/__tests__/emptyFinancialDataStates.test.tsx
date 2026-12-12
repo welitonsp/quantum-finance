@@ -212,6 +212,64 @@ describe('GemeloFinanceiro — estado vazio', () => {
     );
   }
 
+  const annualExpense: RecurringTask = {
+    id: 'annual-insurance', description: 'Seguro anual fictício', value: 900, value_cents: cents(90_000),
+    category: 'Outros', frequency: 'anual', type: 'saida', active: true,
+    dueMonth: 2, dueDay: 31, businessDayRule: 'postergar',
+  };
+
+  it('mostra o vencimento anual ajustado sem somar novamente a despesa ao cálculo', async () => {
+    vi.setSystemTime(new Date(2026, 11, 12, 12));
+    try {
+      const pastExpense = tx({ id: 'historic-insurance', description: annualExpense.description, type: 'saida',
+        value_cents: cents(90_000), date: '2026-02-26' });
+      const existingHistory = [...historyTransactions, pastExpense];
+      const view = renderGemelo(existingHistory);
+      await waitFor(() => expect(workerPostMessage).toHaveBeenCalledTimes(1));
+      const initialInput = workerPostMessage.mock.calls[0]![0];
+      view.rerender(<GemeloFinanceiro uid="uid-test" historyCoverage="complete" commitmentCoverage="complete"
+        recurringTasks={[annualExpense]} debts={[]} creditCards={[]} transactions={existingHistory} startingBalanceCents={cents(0)} />);
+
+      const calendar = screen.getByRole('region', { name: 'Próximas despesas anuais' });
+      expect(calendar).toHaveTextContent('Seguro anual fictício');
+      expect(calendar).toHaveTextContent('26/02/2027');
+      expect(calendar).toHaveTextContent(/R\$\s?900,00/);
+      expect(calendar).toHaveTextContent('não agenda');
+      await new Promise(resolve => setTimeout(resolve, 400));
+      expect(workerPostMessage).toHaveBeenCalledTimes(1);
+      expect(workerPostMessage.mock.calls[0]![0]).toEqual(initialInput);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('mostra anuais sem simular só com elas e não inventa vencimento para cadastro incompleto', () => {
+    vi.setSystemTime(new Date(2026, 11, 12, 12));
+    try {
+      renderGemelo([], [annualExpense, { ...annualExpense, id: 'invalid', description: 'Mal cadastrada', dueMonth: 0 },
+        { ...annualExpense, id: 'inactive', description: 'Despesa pausada', active: false },
+        { ...annualExpense, id: 'income', description: 'Receita anual', type: 'entrada' }]);
+      expect(screen.getByRole('status')).toHaveTextContent('Dados insuficientes para simular');
+      const calendar = screen.getByRole('region', { name: 'Próximas despesas anuais' });
+      expect(calendar).toHaveTextContent('Revise em Recorrências');
+      expect(calendar).not.toHaveTextContent(/Mal cadastrada|Despesa pausada|Receita anual/);
+      expect(workerPostMessage).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('não mostra os detalhes do calendário anual quando a privacidade está ligada', () => {
+    mockPrivacyMode = true;
+    try {
+      renderGemelo(historyTransactions, [annualExpense]);
+      expect(screen.queryByRole('region', { name: 'Próximas despesas anuais' })).not.toBeInTheDocument();
+      expect(screen.queryByText('Seguro anual fictício')).not.toBeInTheDocument();
+    } finally {
+      mockPrivacyMode = false;
+    }
+  });
+
   it.each([
     ['loading', 'Carregando histórico para simular…'],
     ['partial', 'Simulação pausada. Ainda faltam lançamentos no histórico.'],
