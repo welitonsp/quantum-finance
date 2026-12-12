@@ -842,6 +842,12 @@ No teste de São Paulo, 30/11 às 22h30 retornava 01/12 no fallback UTC. Após a
 
 57 testes direcionados em cada fuso (São Paulo e UTC), com dados fictícios; a regressão falhou antes do ajuste. [CI/Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/48987940752), [Security](https://github.com/welitonsp/quantum-finance/actions/runs/48987940757), [prévia](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/3ryDZms4WBhQ7xkop2HCYFqrxmme) e [domínio oficial](https://quantum-finance-pi.vercel.app/) aprovados. Deploy `dpl_A5ywYbMToRWSTuEByc6tP2HYAiEH` no SHA exato, HTML/JS/CSS 200 e política de câmera inalterada. M-03, C04, C06 e item 12 seguem abertos.
 
+### Compras · Nova tentativa dos tributos pendentes (#869)
+
+[#869 publicado](https://github.com/welitonsp/quantum-finance/pull/869) em `e66c4afefe6ec31b6ccc31eeb4002338b71612b7`. Se o registro dos tributos falhar, a revisão permanece aberta. Quando os preços já foram confirmados, a tentativa seguinte registra apenas os tributos pendentes, com o instante da primeira confirmação. Tributos indisponíveis não bloqueiam os preços. Sem mudanças de banco, API ou permissões; não garante deduplicação em nova revisão ou recarga.
+
+60 testes direcionados em cada fuso (São Paulo e UTC) com notas fictícias e callbacks simulados; regressão reproduzida antes da correção. [CI/Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/48993560470), [Security](https://github.com/welitonsp/quantum-finance/actions/runs/48993560437), [prévia](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/7MZwUz8uzSQSbf11J4krEo7mjGHs) e [domínio oficial](https://quantum-finance-pi.vercel.app/) aprovados. Deploy `dpl_C8CrtVZDqbqx1WEnwsNfsrbA2ZLM` no SHA exato, HTML/JS/CSS HTTP 200. M-03, C04, C06 e item 12 seguem abertos.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).
