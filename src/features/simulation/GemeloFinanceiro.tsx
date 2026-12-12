@@ -20,7 +20,7 @@ import type {
   Transaction, RecurringTask, CreditCardWithMetrics,
 } from '../../shared/types/transaction';
 import type { Debt } from '../../hooks/useDebts';
-import { buildSimulationHistory, INVALID_SIMULATION_HISTORY_NOTICE, localMonthKey, type SimulationHistoryStats } from './simulationHistory';
+import { buildSimulationHistory, INVALID_SIMULATION_DATE_NOTICE, INVALID_SIMULATION_HISTORY_NOTICE, localMonthKey, type SimulationHistoryStats } from './simulationHistory';
 import type { Centavos } from '../../shared/types/money';
 import { logSanitizedFirebaseError } from '../../shared/lib/firebaseErrorHandling';
 
@@ -209,7 +209,8 @@ export default function GemeloFinanceiro(props: Props) {
     return <GemeloFinanceiroComHistorico key={props.uid} {...props} startingBalanceCents={startingBalanceCents} histStats={history.stats} />;
   }
 
-  const notice = history?.status === 'unavailable' ? INVALID_SIMULATION_HISTORY_NOTICE
+  const notice = history?.status === 'unavailable'
+    ? (history.reason === 'date' ? INVALID_SIMULATION_DATE_NOTICE : INVALID_SIMULATION_HISTORY_NOTICE)
     : historyCoverage !== 'complete' ? HISTORY_NOTICES[historyCoverage]
     : startingBalanceCents === null ? 'Saldo de partida indisponível. A simulação volta quando o saldo atual for carregado.'
       : commitmentCoverage === 'loading' ? 'Carregando compromissos para simular…'
