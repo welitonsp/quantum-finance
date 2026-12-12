@@ -77,6 +77,45 @@ async function pasteAndAnalyze(content: string) {
 beforeEach(() => vi.clearAllMocks());
 
 describe('NfceImportPanel', () => {
+
+  const protocol = (status: string, key = CHAVE_VALIDA) =>
+    `<protNFe><infProt><chNFe>${key}</chNFe><cStat>${status}</cStat></infProt></protNFe>`;
+
+  it.each(['110', '301', '302', '303'])('não abre revisão se o protocolo da mesma chave indicar denegação (%s)', async (status) => {
+    const { onRecord } = setup();
+    const toast = (await import('react-hot-toast')).default;
+    const xml = XML_FIXTURE
+      .replace('<nfeProc>', '<nfeProc xmlns="http://www.portalfiscal.inf.br/nfe">')
+      .replace('</nfeProc>', `${protocol(status)}</nfeProc>`);
+    await pasteAndAnalyze(xml);
+    expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/uso denegado/i));
+    expect(screen.getByLabelText(/conteúdo da nfc-e/i)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /registrar.*preços/i })).not.toBeInTheDocument();
+    expect(onRecord).not.toHaveBeenCalled();
+  });
+
+  it('abre revisão com protocolo de autorização da mesma nota, sem confundir campo de item com protocolo', async () => {
+    const { onRecord } = setup();
+    await pasteAndAnalyze(XML_FIXTURE
+      .replace('</prod>', '<cStat>110</cStat></prod>')
+      .replace('</nfeProc>', `${protocol('100')}</nfeProc>`));
+    expect(screen.getByRole('button', { name: /registrar 2 preços/i })).toBeInTheDocument();
+    expect(onRecord).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    protocol('110', '52260711222333000181650010000001241123456786'),
+    protocol('100') + protocol('110'),
+    protocol('100').replace('</cStat>', '</cStat><cStat>110</cStat>'),
+    protocol('100').replace('<cStat>100</cStat>', '<detalhe><cStat>100</cStat></detalhe>'),
+  ])('não abre revisão quando o vínculo do protocolo é inconsistente', async (content) => {
+    const { onRecord } = setup();
+    const toast = (await import('react-hot-toast')).default;
+    await pasteAndAnalyze(XML_FIXTURE.replace('</nfeProc>', `${content}</nfeProc>`));
+    expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/vincular o protocolo/i));
+    expect(screen.queryByRole('button', { name: /registrar.*preços/i })).not.toBeInTheDocument();
+    expect(onRecord).not.toHaveBeenCalled();
+  });
   it('abre revisão ao colar a página formatada com os itens completos, sem gravar', () => {
     const { onRecord } = setup();
     pasteFormattedReceipt(CLIPBOARD_HTML);
