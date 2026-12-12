@@ -34,7 +34,7 @@ const STATUS_ICON: Record<ShoppingList['status'], React.ReactNode> = {
 
 export default function ShoppingPage({ uid }: Props) {
   const { lists, loading, createList, deleteList, addItem, checkItem, removeItem, finishList } = useShoppingLists(uid);
-  const { observations, forProduct, addObservation } = usePriceObservations(uid);
+  const { observations, forProduct, addObservation, referenceReady } = usePriceObservations(uid);
   const { resumoMensal, salvar: salvarTributos } = useNfceTributos(uid);
   const [showForm, setShowForm] = useState(false);
   const [showNfceImport, setShowNfceImport] = useState(false);
@@ -272,6 +272,7 @@ export default function ShoppingPage({ uid }: Props) {
       )}
       {showNfceImport && (
         <NfceImportPanel
+          referenceHistory={referenceReady ? observations : undefined}
           onClose={() => setShowNfceImport(false)}
           onRecordObservation={addObservation}
           onRecordTributos={salvarTributos}

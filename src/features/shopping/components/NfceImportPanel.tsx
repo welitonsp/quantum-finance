@@ -17,6 +17,8 @@ import type { Centavos } from '../../../shared/types/money';
 import type { PriceObservationCreateInput } from '../../../shared/schemas/shoppingSchemas';
 import { parseGoNfceAccessEntry } from '../lib/nfceAccessEntry';
 import { NfcePdfImportError } from '../lib/nfcePdfLayout';
+import type { PriceObservation } from '../../../shared/types/shopping';
+import { indexPriorNfcePrices, nfcePriceKey } from '../lib/nfcePriceReference';
 import { nfceCivilDate, nfceRecordingDate } from '../lib/nfceDate';
 import { parseNfceClipboardHtml, parseNfceDocument } from '../lib/nfceHtmlParser';
 import { NfceParseError, temTributos, type NfceParseResult } from '../lib/nfceParser';
@@ -24,6 +26,7 @@ import type { SalvarTributosResultado } from '../hooks/useNfceTributos';
 
 interface Props {
   onClose: () => void;
+  referenceHistory?: readonly PriceObservation[] | undefined;
   onRecordObservation: (payload: PriceObservationCreateInput) => Promise<string>;
   /** Guarda os impostos da nota para o resumo mensal (opcional). */
   onRecordTributos?: (parsed: NfceParseResult, confirmedAt: Date) => Promise<SalvarTributosResultado>;
@@ -34,6 +37,7 @@ interface ReviewItem {
   productName: string;
   quantity: string;
   unit: string;
+  unitConfirmed: boolean;
   /** Preço unitário em centavos; 0 = pendente de ajuste manual. */
   unitPriceCents: Centavos;
   documentTotalCents?: Centavos;
@@ -41,8 +45,8 @@ interface ReviewItem {
 
 const UNIT_OPTIONS = ['un', 'kg', 'g', 'L', 'mL', 'cx', 'pct', 'dz'] as const;
 
-/** uCom fiscal → unidade do catálogo do app; desconhecida → 'un'. */
-function mapUnidade(uCom: string): string {
+/** uCom fiscal → unidade conhecida do catálogo; unidade desconhecida não é referência. */
+function mapUnidade(uCom: string): string | undefined {
   const key = uCom.trim().toUpperCase();
   const map: Record<string, string> = {
     UN: 'un', UND: 'un', UNID: 'un', PC: 'un',
@@ -50,7 +54,7 @@ function mapUnidade(uCom: string): string {
     L: 'L', LT: 'L', LTS: 'L', ML: 'mL',
     CX: 'cx', PCT: 'pct', PT: 'pct', DZ: 'dz',
   };
-  return map[key] ?? 'un';
+  return map[key];
 }
 
 /** "2.0000"/"0,748" → string decimal enxuta ("2"/"0.748"); inválida → "1". */
@@ -96,7 +100,7 @@ function parseBrlInput(raw: string): Centavos | null {
   return cents.isInteger() ? (cents.toNumber() as Centavos) : null;
 }
 
-export default function NfceImportPanel({ onClose, onRecordObservation, onRecordTributos }: Props) {
+export default function NfceImportPanel({ onClose, onRecordObservation, onRecordTributos, referenceHistory }: Props) {
   const [rawInput, setRawInput] = useState('');
   const [accessInput, setAccessInput] = useState('');
   const [fileLoading, setFileLoading] = useState(false);
@@ -120,14 +124,18 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
       return;
     }
     setParsed(result);
-    setItems(result.itens.map((item) => ({
-      include: true,
-      productName: item.descricaoFiscal.slice(0, 120),
-      quantity: normalizeQuantidade(item.quantidadeStr),
-      unit: mapUnidade(item.unidade),
-      ...(fromPdf ? { documentTotalCents: item.totalCents } : {}),
-      unitPriceCents: deriveUnitPriceCents(item.valorUnitarioStr, item.totalCents, normalizeQuantidade(item.quantidadeStr)),
-    })));
+    setItems(result.itens.map((item) => {
+      const knownUnit = mapUnidade(item.unidade);
+      return {
+        include: true,
+        productName: item.descricaoFiscal.slice(0, 120),
+        quantity: normalizeQuantidade(item.quantidadeStr),
+        unit: knownUnit ?? 'un',
+        unitConfirmed: knownUnit !== undefined,
+        ...(fromPdf ? { documentTotalCents: item.totalCents } : {}),
+        unitPriceCents: deriveUnitPriceCents(item.valorUnitarioStr, item.totalCents, normalizeQuantidade(item.quantidadeStr)),
+      };
+    }));
   };
 
   const handleAnalyze = (content: string) => {
@@ -214,6 +222,9 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
     setItems((prev) => prev.map((it, i) => (i === index ? { ...it, ...patch } : it)));
   };
 
+  const issueDay = nfceCivilDate(parsed?.emitidoEm ?? null);
+  const issuer = parsed?.emitenteNome ?? '';
+  const references = useMemo(() => indexPriorNfcePrices(referenceHistory, issuer, issueDay), [referenceHistory, issuer, issueDay]);
   const included = useMemo(() => items.filter((it) => it.include), [items]);
   const pendingPrice = useMemo(
     () => included.filter((it) => it.unitPriceCents <= 0).length,
@@ -404,6 +415,9 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
                     />
                     <span className="text-sm text-quantum-fg flex-1">{item.productName}</span>
                   </label>
+                  {item.include && item.unitConfirmed && (
+                    <PriorPriceNote observation={references.get(nfcePriceKey(item.productName, item.unit))} />
+                  )}
                   {item.include && item.documentTotalCents !== undefined && (
                     <p className="pl-6 text-xs text-quantum-muted">
                       Total do item no PDF: {formatBRL(item.documentTotalCents)}.
@@ -440,7 +454,7 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
                         Unidade
                         <select
                           value={item.unit}
-                          onChange={(e) => updateItem(i, { unit: e.target.value })}
+                          onChange={(e) => updateItem(i, { unit: e.target.value, unitConfirmed: true })}
                           className="w-full mt-1 bg-quantum-bg border border-quantum-border rounded-lg px-2 py-1.5 text-sm text-quantum-fg focus:outline-none focus:border-blue-500"
                         >
                           {UNIT_OPTIONS.map((u) => <option key={u} value={u}>{u}</option>)}
@@ -514,5 +528,15 @@ function TributosResumo({ parsed }: { parsed: NfceParseResult }) {
       )}
       <p className="text-[11px] text-quantum-muted/80">Valores informados pela loja na nota fiscal.</p>
     </div>
+  );
+}
+
+function PriorPriceNote({ observation }: { observation: PriceObservation | undefined }) {
+  if (!observation) return null;
+  const date = observation.observedAt.split('-').reverse().join('/');
+  return (
+    <p className="pl-6 text-xs text-quantum-muted">
+      Referência no histórico carregado: {formatBRL(observation.unitPriceCents)} por {observation.unit}, em {date}, para o mesmo nome de loja.
+    </p>
   );
 }
