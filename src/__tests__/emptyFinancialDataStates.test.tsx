@@ -713,20 +713,31 @@ describe('SimulationCenter — buckets de mês', () => {
     expect(workerPostMessage).not.toHaveBeenCalled();
   });
 
-  it('ignora datas inválidas e meses futuros nas médias', async () => {
-    const noise: Transaction[] = [
-      // Parcela/receita futura: antes inflava a média de receita.
-      tx({ id: 'future', type: 'entrada', category: 'Salário', value_cents: cents(9_000_000), date: '2099-01-05' }),
-      // Data inválida: antes virava um bucket "NaN-NaN" que diluía as médias.
-      tx({ id: 'invalid', type: 'saida', value_cents: cents(70000), date: 'not-a-date' }),
-    ];
-
-    render(<SimulationCenter historyCoverage="complete" transactions={[...historyTransactions, ...noise]} startingBalanceCents={cents(0)} />);
+  it('ignora lançamentos com data futura válida nas médias', async () => {
+    const future = tx({
+      id: 'future', type: 'entrada', category: 'Salário', value_cents: cents(9_000_000), date: '2099-01-05',
+    });
+    render(<SimulationCenter historyCoverage="complete" transactions={[...historyTransactions, future]} startingBalanceCents={cents(0)} />);
 
     await waitFor(() => expect(workerPostMessage).toHaveBeenCalledTimes(1));
     // Só abril e maio contam: receita média = (4.000 + 4.000) / 2 = R$ 4.000.
     expect(workerPostMessage.mock.calls[0]![0]).toMatchObject({ receitaMensalCents: 400000 });
     expect(screen.getByText(/R\$\s?4\.000/)).toBeInTheDocument();
+  });
+
+  it('pausa por data ilegível e volta a projetar após corrigir o lançamento', async () => {
+    const expense = tx({ id: 'invalid', type: 'saida', value_cents: cents(70_000), date: 'not-a-date' });
+    const view = render(<SimulationCenter historyCoverage="complete" startingBalanceCents={cents(0)}
+      transactions={[...historyTransactions, expense]} />);
+
+    expect(screen.getByRole('status')).toHaveTextContent('Há lançamento sem data válida. Confira Movimentações');
+    expect(workerPostMessage).not.toHaveBeenCalled();
+
+    view.rerender(<SimulationCenter historyCoverage="complete" startingBalanceCents={cents(0)}
+      transactions={[...historyTransactions, { ...expense, date: '2026-05-12' }]} />);
+
+    await waitFor(() => expect(workerPostMessage).toHaveBeenCalledTimes(1));
+    expect(workerPostMessage.mock.calls[0]![0]).toMatchObject({ receitaMensalCents: 400000 });
   });
 
   it('calcula a média só com meses encerrados, mesmo com lançamentos no mês atual', async () => {
