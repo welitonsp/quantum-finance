@@ -10,6 +10,7 @@ import { DATA_BACKEND } from '../../../shared/config/backend';
 import type { Centavos } from '../../../shared/types/money';
 import { centsFromBigint } from '../../../hooks/supabase/useAccountsSupabase';
 import { useSupabaseTable } from '../../../hooks/supabase/useSupabaseTable';
+import { nfceRecordingDate } from '../lib/nfceDate';
 import { temTributos, type NfceParseResult } from '../lib/nfceParser';
 
 export interface NfceTributosRegistro {
@@ -53,7 +54,7 @@ export interface UseNfceTributosReturn {
   registros: NfceTributosRegistro[];
   resumoMensal: ResumoMensalTributos[];
   loading: boolean;
-  salvar: (parsed: NfceParseResult) => Promise<SalvarTributosResultado>;
+  salvar: (parsed: NfceParseResult, confirmedAt?: Date) => Promise<SalvarTributosResultado>;
 }
 
 const NFCE_TRIBUTOS_LIMIT = 1000;
@@ -111,8 +112,7 @@ export function resumirPorMes(registros: NfceTributosRegistro[]): ResumoMensalTr
 
 /** Data da nota (YYYY-MM-DD) ou hoje, quando a fonte não traz a emissão. */
 export function dataDaNota(parsed: NfceParseResult, hoje: Date = new Date()): string {
-  const iso = parsed.emitidoEm?.slice(0, 10);
-  return iso && /^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso : hoje.toISOString().slice(0, 10);
+  return nfceRecordingDate(parsed.emitidoEm, hoje);
 }
 
 const TRIBUTOS_OPTIONS = {
@@ -129,13 +129,13 @@ function useNfceTributosSupabase(uid: string): UseNfceTributosReturn {
   const { items: registros, loading, refresh } =
     useSupabaseTable<NfceTributosRow, NfceTributosRegistro>(uid, TRIBUTOS_OPTIONS);
 
-  const salvar = useCallback(async (parsed: NfceParseResult): Promise<SalvarTributosResultado> => {
+  const salvar = useCallback(async (parsed: NfceParseResult, confirmedAt?: Date): Promise<SalvarTributosResultado> => {
     if (!uid) return 'indisponivel';
     if (!temTributos(parsed.tributos) || parsed.totalNotaCents <= 0) return 'sem_tributos';
     const { error } = await getSupabase().from('nfce_tributos').insert({
       chave_acesso: parsed.chaveAcesso,
       emitente: parsed.emitenteNome.trim().slice(0, 80),
-      emitido_em: dataDaNota(parsed),
+      emitido_em: dataDaNota(parsed, confirmedAt),
       total_cents: parsed.totalNotaCents,
       aproximado_cents: parsed.tributos.aproximadoCents,
       ibs_cents: parsed.tributos.ibsCents,

@@ -68,5 +68,6 @@ describe('dataDaNota', () => {
   });
   it('sem emissão (HTML colado) usa hoje', () => {
     expect(dataDaNota(base, new Date('2026-12-02T12:00:00Z'))).toBe('2026-12-02');
+    expect(dataDaNota(base, new Date(2026, 10, 30, 22, 30))).toBe('2026-11-30');
   });
 });

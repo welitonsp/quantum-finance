@@ -17,6 +17,7 @@ import type { Centavos } from '../../../shared/types/money';
 import type { PriceObservationCreateInput } from '../../../shared/schemas/shoppingSchemas';
 import { parseGoNfceAccessEntry } from '../lib/nfceAccessEntry';
 import { NfcePdfImportError } from '../lib/nfcePdfLayout';
+import { nfceCivilDate, nfceRecordingDate } from '../lib/nfceDate';
 import { parseNfceClipboardHtml, parseNfceDocument } from '../lib/nfceHtmlParser';
 import { NfceParseError, temTributos, type NfceParseResult } from '../lib/nfceParser';
 import type { SalvarTributosResultado } from '../hooks/useNfceTributos';
@@ -25,7 +26,7 @@ interface Props {
   onClose: () => void;
   onRecordObservation: (payload: PriceObservationCreateInput) => Promise<string>;
   /** Guarda os impostos da nota para o resumo mensal (opcional). */
-  onRecordTributos?: (parsed: NfceParseResult) => Promise<SalvarTributosResultado>;
+  onRecordTributos?: (parsed: NfceParseResult, confirmedAt: Date) => Promise<SalvarTributosResultado>;
 }
 
 interface ReviewItem {
@@ -230,16 +231,17 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
       toast.error(`${pendingPrice} item(ns) sem preço unitário válido. Ajuste antes de confirmar.`);
       return;
     }
+    const confirmedAt = new Date();
+    const observedAt = nfceRecordingDate(parsed.emitidoEm, confirmedAt);
     setSaving(true);
     if (onRecordTributos && temTributos(parsed.tributos)) {
       try {
-        const resultado = await onRecordTributos(parsed);
+        const resultado = await onRecordTributos(parsed, confirmedAt);
         if (resultado === 'ja_registrada') toast('Os impostos desta nota já estavam registrados.');
       } catch {
         toast.error('Não foi possível guardar os impostos desta nota.');
       }
     }
-    const observedAt = parsed.emitidoEm?.slice(0, 10) ?? new Date().toISOString().slice(0, 10);
     const store = parsed.emitenteNome.slice(0, 80);
     let ok = 0;
     let failed = 0;
@@ -377,6 +379,9 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
                 Total da nota: <span className="font-mono text-quantum-fg">{formatBRL(parsed.totalNotaCents)}</span>
                 {' · '}{parsed.itens.length} {parsed.itens.length === 1 ? 'item' : 'itens'}
               </p>
+              {!nfceCivilDate(parsed.emitidoEm) && (
+                <p className="text-xs text-quantum-muted">Sem data de emissão reconhecida. Será usada a data local da confirmação.</p>
+              )}
               {totalMismatch && (
                 <p className="text-xs text-amber-400 flex items-center gap-1">
                   <AlertTriangle size={12} />
