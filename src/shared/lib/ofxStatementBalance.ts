@@ -5,8 +5,7 @@
 // conta do zero e, se no período saiu mais do que entrou, mostra saldo
 // negativo mesmo com dinheiro na conta. O OFX informa o saldo final: com ele o
 // servidor ajusta o saldo de abertura da conta para bater com o banco.
-import Decimal from 'decimal.js';
-import type { Centavos } from '../types/money';
+import { toCentavos, type Centavos } from '../types/money';
 
 export const OFX_MULTIPLE_STATEMENTS = 'OFX_MULTIPLE_STATEMENTS';
 export const OFX_MULTIPLE_STATEMENTS_MESSAGE =
@@ -64,17 +63,26 @@ function ofxDate(raw: string | null): string | null {
   return !Number.isNaN(dt.getTime()) && dt.toISOString().slice(0, 10) === iso ? iso : null;
 }
 
-/** OFX usa ponto decimal; alguns bancos brasileiros mandam vírgula. */
+/** Só remove separadores de milhar quando todas as posições são verificáveis. */
 function ofxAmountCents(raw: string | null): Centavos | null {
   if (!raw) return null;
-  let s = raw.replace(/\s+/g, '');
-  if (s.includes(',') && s.includes('.')) s = s.replace(/\./g, '');
-  s = s.replace(',', '.');
-  if (!/^[+-]?\d+(\.\d+)?$/.test(s)) return null;
-  const cents = new Decimal(s).times(100);
-  if (!cents.isInteger()) return null;
-  const n = cents.toNumber();
-  return Number.isSafeInteger(n) ? (n as Centavos) : null;
+  let decimal: string;
+  if (/^[+-]?\d+(?:[.,]\d+)?$/.test(raw)) {
+    decimal = raw.replace(',', '.');
+  } else if (/^[+-]?\d{1,3}(?:\.\d{3})+,\d+$/.test(raw)) {
+    decimal = raw.replace(/\./g, '').replace(',', '.');
+  } else if (/^[+-]?\d{1,3}(?:,\d{3})+\.\d+$/.test(raw)) {
+    decimal = raw.replace(/,/g, '');
+  } else {
+    return null;
+  }
+  const fraction = decimal.split('.')[1] ?? '';
+  if (/[1-9]/.test(fraction.slice(2))) return null;
+  try {
+    return toCentavos(decimal);
+  } catch {
+    return null;
+  }
 }
 
 /**

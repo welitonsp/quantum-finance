@@ -36,6 +36,24 @@ describe('extractOFXStatementBalance', () => {
     expect(extractOFXStatementBalance(wrap('<LEDGERBAL><BALAMT>99,90<DTASOF>20261130</LEDGERBAL>'))?.cents).toBe(9990);
   });
 
+  it.each([
+    ['1,200.00', 120000],
+    ['-12,345,678.90', -1234567890],
+    ['+12.345.678,90', 1234567890],
+  ])('conserva o valor de saldo com agrupamento válido %s', (raw, cents) => {
+    expect(extractOFXStatementBalance(wrap(
+      `<LEDGERBAL><BALAMT>${raw}<DTASOF>20261130</LEDGERBAL>`,
+    ))).toEqual({ cents, date: '2026-11-30' });
+  });
+
+  it.each(['1.2,34', '12,00.00', '1 200.00', '12.34.567,89'])(
+    'omite saldo sem agrupamento verificável: %s', raw => {
+      expect(extractOFXStatementBalance(wrap(
+        `<LEDGERBAL><BALAMT>${raw}<DTASOF>20261130</LEDGERBAL>`,
+      ))).toBeNull();
+    },
+  );
+
   it('ignora o saldo disponível (AVAILBAL) e usa o contábil', () => {
     const r = extractOFXStatementBalance(wrap(
       '<LEDGERBAL><BALAMT>500.00<DTASOF>20261130\n<AVAILBAL><BALAMT>9999.00<DTASOF>20261130</AVAILBAL>',
