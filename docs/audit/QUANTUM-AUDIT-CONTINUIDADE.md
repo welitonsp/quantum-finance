@@ -848,6 +848,10 @@ No teste de São Paulo, 30/11 às 22h30 retornava 01/12 no fallback UTC. Após a
 
 60 testes direcionados em cada fuso (São Paulo e UTC) com notas fictícias e callbacks simulados; regressão reproduzida antes da correção. [CI/Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/48993560470), [Security](https://github.com/welitonsp/quantum-finance/actions/runs/48993560437), [prévia](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/7MZwUz8uzSQSbf11J4krEo7mjGHs) e [domínio oficial](https://quantum-finance-pi.vercel.app/) aprovados. Deploy `dpl_C8CrtVZDqbqx1WEnwsNfsrbA2ZLM` no SHA exato, HTML/JS/CSS HTTP 200. M-03, C04, C06 e item 12 seguem abertos.
 
+### Compras · PDF fiscal sem extensão (#871)
+
+[#871 publicado](https://github.com/welitonsp/quantum-finance/pull/871) em `e89371932cb4b8dbb2f7181a9917eef7c9ba03d7`. Um arquivo sem extensão segue para o leitor somente se vier identificado como `application/pdf` e começar com a assinatura `%PDF-`. Não amplia a aceitação para MIME genérico ou extensão desconhecida. O leitor, a conferência de chave e totais, os limites e a revisão antes de salvar foram preservados. Regressão reproduzida no painel; 64 testes direcionados por fuso (São Paulo e UTC), com arquivos fictícios e leitor simulado para o encaminhamento, sem teste de aparelho físico. [CI/Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/48999926992), [Security](https://github.com/welitonsp/quantum-finance/actions/runs/48999926989), prévia e [domínio oficial](https://quantum-finance-pi.vercel.app/) aprovados, HTML/JS/CSS HTTP 200. Deploy `dpl_EQFJ4RE9GUCh5HNiKoPidRoxLmbU` no SHA exato. Sem OCR, consulta automática, mudanças de API ou banco. M-03, C04, C06 e item 12 permanecem abertos.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).
