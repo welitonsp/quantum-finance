@@ -770,6 +770,12 @@ O [portal oficial de Goiás](https://nfeweb.sefaz.go.gov.br/nfeweb/sites/nfe/con
 
 [CI e Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/48915320395), [Security](https://github.com/welitonsp/quantum-finance/actions/runs/48915320421) e [prévia Vercel](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2WdnkRegpk5srCfWtno9VhaJcQ1S) aprovados. O [domínio oficial](https://quantum-finance-pi.vercel.app/) respondeu HTTP 200 no HTML, JS e CSS do deploy `dpl_8if8YKJ7xjeZzv5J2mXSvfz5j4qg`.
 
+### Compras · Leitura de QR fiscal por imagem (#845)
+
+[#845 publicado](https://github.com/welitonsp/quantum-finance/pull/845) em `3e89f6670bb6b7bd81ce25886836aedbe36cd811`. O Quantum lê QR em foto ou captura JPG, PNG ou WebP de até 8 MB no aparelho, sem enviar a imagem. Aceita apenas o QR fiscal de Goiás reconhecido pelo validador; a pessoa decide quando abrir a consulta oficial. Não faz download automático dos produtos; PDF, XML e HTML seguem no fluxo de revisão. M-03, C04, C06 e item 12 continuam abertos.
+
+21 testes direcionados por fuso (São Paulo e UTC). Ensaio isolado com QR sintético em Chromium e WebKit com perfil móvel: PNG legível identificado, PNG corrompido recusado e nenhuma requisição externa. Não foi testado em iPhone físico nem com nota real. [CI/Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/48920947575), [Security](https://github.com/welitonsp/quantum-finance/actions/runs/48920947602), [prévia](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/4Xrfwmk1QC9C6P2Z2GKxtHtWmVFt) e [domínio oficial](https://quantum-finance-pi.vercel.app/) verificados; deploy `dpl_CDTiXgCNWBsyXkCoUrB3oW4Ne99s` com HTML/JS/CSS HTTP 200.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).
