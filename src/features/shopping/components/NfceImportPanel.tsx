@@ -123,7 +123,9 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
   const [items, setItems] = useState<ReviewItem[]>([]);
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
-  const taxRecorded = useRef(false);
+  const taxFinished = useRef(false);
+  const confirmedAtRef = useRef<Date | null>(null);
+  const [taxRetry, setTaxRetry] = useState(false);
 
   const checkAccessInput = () => {
     if (!accessInput.trim() || access) return true;
@@ -136,7 +138,9 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
       toast.error('A nota não corresponde à chave informada. Confira o documento e tente novamente.');
       return;
     }
-    taxRecorded.current = false;
+    taxFinished.current = false;
+    confirmedAtRef.current = null;
+    setTaxRetry(false);
     setParsed(result);
     setItems(result.itens.map((item) => {
       const knownUnit = mapUnidade(item.unidade);
@@ -252,9 +256,11 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
   );
   const totalMismatch = parsed !== null && parsed.somaItensCents !== parsed.totalNotaCents;
 
+  const canRetryTax = taxRetry && !!onRecordTributos;
+
   const handleConfirm = async () => {
     if (!parsed || savingRef.current) return;
-    if (included.length === 0) {
+    if (included.length === 0 && !canRetryTax) {
       toast.error('Nenhum item selecionado.');
       return;
     }
@@ -262,16 +268,21 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
       toast.error(`${pendingPrice} item(ns) sem preço unitário válido. Use até duas casas decimais, como 12,34 ou 12.34.`);
       return;
     }
-    const confirmedAt = new Date();
+    const confirmedAt = confirmedAtRef.current ?? new Date();
+    confirmedAtRef.current = confirmedAt;
     const observedAt = nfceRecordingDate(parsed.emitidoEm, confirmedAt);
     savingRef.current = true;
     setSaving(true);
-    if (!taxRecorded.current && onRecordTributos && temTributos(parsed.tributos)) {
+    let taxFailed = false;
+    if (!taxFinished.current && onRecordTributos && temTributos(parsed.tributos)) {
       try {
         const resultado = await onRecordTributos(parsed, confirmedAt);
-        taxRecorded.current = resultado === 'salvo' || resultado === 'ja_registrada';
+        taxFinished.current = true;
         if (resultado === 'ja_registrada') toast('Os impostos desta nota já estavam registrados.');
+        if (resultado === 'indisponivel') toast('O registro de tributos não está disponível.');
+        if (taxRetry && resultado === 'salvo') toast.success('Tributos da nota registrados.');
       } catch {
+        taxFailed = true;
         toast.error('Não foi possível guardar os impostos desta nota.');
       }
     }
@@ -296,9 +307,10 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
     }
     savingRef.current = false;
     setSaving(false);
+    setTaxRetry(taxFailed);
     if (ok > 0) toast.success(`${ok} preço${ok !== 1 ? 's' : ''} registrado${ok !== 1 ? 's' : ''} de ${store}.`);
     if (failed > 0) toast.error(`${failed} item(ns) falharam — tente novamente.`);
-    if (failed === 0) onClose();
+    if (failed === 0 && !taxFailed) onClose();
   };
 
   return (
@@ -429,6 +441,11 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
             </div>
 
             <TributosResumo parsed={parsed} />
+            {taxRetry && (
+              <p className="text-xs text-amber-400" role="status">
+                Não foi possível confirmar o registro dos tributos. Ao tentar novamente, os preços já registrados não serão repetidos.
+              </p>
+            )}
 
             <div className="space-y-2">
               {items.map((item, i) => (
@@ -505,11 +522,12 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
               </button>
               <button
                 onClick={() => void handleConfirm()}
-                disabled={saving || included.length === 0}
+                disabled={saving || (included.length === 0 && !canRetryTax)}
                 className="flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-sm rounded-xl font-medium"
               >
                 <CheckCircle2 size={16} />
-                {saving ? 'A registrar…' : `Registrar ${included.length} preço${included.length !== 1 ? 's' : ''}`}
+                {saving ? 'A registrar…' : included.length === 0 && canRetryTax ? 'Tentar tributos novamente'
+                  : `Registrar ${included.length} preço${included.length !== 1 ? 's' : ''}`}
               </button>
             </div>
           </>
