@@ -4,12 +4,12 @@ import { ComposedChart, BarChart, Bar, AreaChart, Area, Line, XAxis, YAxis, Cart
 import { Filter, AlertCircle, Calendar, Scissors, AlertTriangle, TrendingUp, BarChart3 } from 'lucide-react';
 import { formatCompactCurrency, formatCurrency } from '../../utils/formatters';
 import type { Transaction, Account } from '../../shared/types/transaction';
-import { getTransactionAbsCentavos, isExpense, isInvoicePayment } from '../../utils/transactionUtils';
+import { getTransactionAbsCentavos, isExpense, isIncome, isInvoicePayment } from '../../utils/transactionUtils';
 import { fromCentavos } from '../../shared/types/money';
 import { calcPareto, calcPatrimonyEvolution } from '../../utils/reportEngine';
 import { normalizeCategoryName, type UserCategory } from '../../shared/schemas/categorySchemas';
 import { TopTabs, ContextualAIButton, EmptyState } from '../../shared/components/ui';
-import { parseTxDate } from '../../shared/lib/txDate';
+import { parseTxDate, todayLocalISO } from '../../shared/lib/txDate';
 
 interface Props {
   transactions: Transaction[];
@@ -58,6 +58,26 @@ function isLowCuttableCategory(category: string | undefined, categories: UserCat
   return LOW_CUTTABLE_DEFAULT_CATEGORIES.has(normalizedName);
 }
 
+const CIVIL_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+function reportDate(value: unknown): Date | null {
+  if (typeof value !== 'string' || !value.trim()) return null;
+  if (/^\d{4}-/.test(value)) {
+    const civil = /^(\d{4}-\d{2}-\d{2})(?:[T ](?:[01]\d|2[0-3]):.+)?$/.exec(value)?.[1];
+    if (!civil) return null;
+    const expected = new Date(civil + 'T00:00:00Z');
+    if (!Number.isFinite(expected.getTime()) || expected.toISOString().slice(0, 10) !== civil) return null;
+  }
+  const date = parseTxDate(value);
+  return Number.isFinite(date.getTime()) ? date : null;
+}
+
+function dayAfter(date: Date): Date {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1);
+}
+
+const isReportExpense = (tx: Transaction) => isExpense(tx.type) && !isInvoicePayment(tx);
+
 export default function ReportsContent({ transactions, accounts, categories = [], coverage = 'complete', loadingMore, onLoadMore }: Props) {
   const [activeTab,      setActiveTab]      = useState<'pareto' | 'tendencias'>('pareto');
   const [timeFilter,     setTimeFilter]     = useState<TimeFilter>('30d');
@@ -72,40 +92,41 @@ export default function ReportsContent({ transactions, accounts, categories = []
     complete: '',
   }[coverage];
 
+  const reportRows = useMemo(() => transactions.map(tx => {
+    const ledgerDate = reportDate(tx.date);
+    const paretoSource = tx.date ?? tx.createdAt;
+    return { tx, ledgerDate, paretoDate: paretoSource === tx.date ? ledgerDate : reportDate(paretoSource) };
+  }), [transactions]);
+  const paretoRows = useMemo(() => reportRows.filter(({ tx }) =>
+    isReportExpense(tx) && (expenseFilter === 'all' || !isLowCuttableCategory(tx.category, categories)),
+  ), [reportRows, categories, expenseFilter]);
+  const hasUndatedExpenses = paretoRows.some(row => row.paretoDate === null);
+  const paretoComplete = complete && !hasUndatedExpenses;
+  const todayKey = todayLocalISO();
+
   const paretoData = useMemo<ParetoItem[]>(() => {
-    if (!transactions || transactions.length === 0) return [];
+    if (paretoRows.length === 0) return [];
 
     const catTotalsCents: Record<string, number> = {};
     let grandTotalCents = 0;
     const agora = new Date();
     // Fim de hoje (meia-noite local de amanhã): parcelas e lançamentos agendados
     // para depois de hoje ainda não aconteceram e não entram no período.
-    const fimDeHoje = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate() + 1);
+    const fimDeHoje = dayAfter(parseTxDate(todayKey));
 
-    transactions.forEach(t => {
-      if (isExpense(t.type) && !isInvoicePayment(t)) {
-        const txDate = parseTxDate(t.date ?? (t as Transaction & { createdAt?: string }).createdAt ?? '');
-        const diffDias = (agora.getTime() - txDate.getTime()) / (1000 * 60 * 60 * 24);
+    for (const { tx, paretoDate } of paretoRows) {
+      if (paretoDate === null && timeFilter !== 'all') continue;
+      if (paretoDate && paretoDate >= fimDeHoje) continue;
+      const diffDias = paretoDate ? (agora.getTime() - paretoDate.getTime()) / (1000 * 60 * 60 * 24) : 0;
+      if (timeFilter === '30d' && diffDias > 30) continue;
+      if (timeFilter === '90d' && diffDias > 90) continue;
+      if (timeFilter === '180d' && diffDias > 180) continue;
 
-        // Transação sem data válida produz `diffDias = NaN`. Como `NaN > limite` é
-        // sempre `false`, ela escaparia silenciosamente dos filtros temporais e
-        // poluiria os relatórios de 30/90/180 dias. Descarta explicitamente nas
-        // janelas datadas; em 'all' (sem recorte temporal) ela permanece.
-        if (timeFilter !== 'all' && Number.isNaN(diffDias)) return;
-        if (txDate.getTime() >= fimDeHoje.getTime()) return;
-
-        if (timeFilter === '30d'  && diffDias > 30)  return;
-        if (timeFilter === '90d'  && diffDias > 90)  return;
-        if (timeFilter === '180d' && diffDias > 180) return;
-
-        const cat = t.category ?? 'Diversos';
-        if (expenseFilter === 'variables' && isLowCuttableCategory(cat, categories)) return;
-
-        const cents = getTransactionAbsCentavos(t);
-        catTotalsCents[cat] = (catTotalsCents[cat] ?? 0) + cents;
-        grandTotalCents += cents;
-      }
-    });
+      const cat = tx.category ?? 'Diversos';
+      const cents = getTransactionAbsCentavos(tx);
+      catTotalsCents[cat] = (catTotalsCents[cat] ?? 0) + cents;
+      grandTotalCents += cents;
+    }
 
     const sorted = Object.entries(catTotalsCents).sort((a, b) => b[1] - a[1]);
     let acumuladoCents = 0;
@@ -122,7 +143,7 @@ export default function ReportsContent({ transactions, accounts, categories = []
         color:         getCategoryColor(name, categories, index),
       };
     });
-  }, [categories, transactions, timeFilter, expenseFilter]);
+  }, [categories, paretoRows, timeFilter, todayKey]);
 
   const topCategoriesCount = paretoData.filter(d => d.isTop80).length;
   const top80Value = paretoData.filter(d => d.isTop80).reduce((sum, item) => sum + item.valor, 0);
@@ -137,18 +158,28 @@ export default function ReportsContent({ transactions, accounts, categories = []
     ];
   }, [paretoData, topCategoriesCount, top80Value]);
 
-  const throughToday = useMemo(() => {
-    const now = new Date();
-    const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-    return transactions.filter(tx => {
-      const date = parseTxDate(tx.date ?? '');
-      return Number.isFinite(date.getTime()) && date < tomorrow;
-    });
-  }, [transactions]);
-  const reportParetoData = useMemo(() => calcPareto(throughToday), [throughToday]);
-  const patrimonyData    = useMemo(
-    () => complete ? calcPatrimonyEvolution(throughToday, accounts ?? [], new Date()) : [],
-    [complete, throughToday, accounts],
+  const trends = useMemo(() => {
+    const tomorrow = dayAfter(parseTxDate(todayKey));
+    const throughToday: Transaction[] = [];
+    let undatedExpenses = false;
+    let incompleteBalances = false;
+    for (const { tx, ledgerDate } of reportRows) {
+      if (!ledgerDate || ledgerDate < tomorrow) {
+        const expense = isReportExpense(tx);
+        if (expense && !ledgerDate) undatedExpenses = true;
+        // A série mensal aceita somente a data civil de lançamento, não a data de criação.
+        if ((expense || isIncome(tx.type)) && (!ledgerDate || !CIVIL_DATE.test(tx.date ?? ''))) {
+          incompleteBalances = true;
+        }
+        if (ledgerDate) throughToday.push(tx);
+      }
+    }
+    return { throughToday, undatedExpenses, incompleteBalances };
+  }, [reportRows, todayKey]);
+  const reportParetoData = useMemo(() => calcPareto(trends.throughToday), [trends]);
+  const patrimonyData = useMemo(
+    () => complete && !trends.incompleteBalances ? calcPatrimonyEvolution(trends.throughToday, accounts ?? [], new Date()) : [],
+    [complete, trends, accounts],
   );
 
   return (
@@ -215,9 +246,18 @@ export default function ReportsContent({ transactions, accounts, categories = []
               </div>
             </div>
 
+            {hasUndatedExpenses && (
+              <p role="status" className="mb-4 text-sm text-quantum-fgMuted">
+                {timeFilter === 'all'
+                  ? 'Todo o Histórico inclui despesas sem data válida, sem atribuí-las a um período.'
+                  : 'Despesas sem data válida ficaram fora deste período. Os números são parciais.'}
+                {' '}Confira as datas em Movimentações.
+              </p>
+            )}
+
             {paretoData.length > 0 ? (
               <>
-                {complete && <div className="flex justify-end mb-4">
+                {paretoComplete && <div className="flex justify-end mb-4">
                   <ContextualAIButton label="Ver Dicas da IA" title="Recomendações Quânticas da IA" variant="solid">
                     <ul className="space-y-3 text-sm text-quantum-fg">
                       {aiInsights.map((insight, i) => (
@@ -279,8 +319,8 @@ export default function ReportsContent({ transactions, accounts, categories = []
               <div className="border-2 border-dashed border-quantum-border rounded-2xl">
                 <EmptyState
                   icon={AlertCircle}
-                  title={complete ? "Sem dados para este filtro" : "Nenhuma despesa neste filtro entre os lançamentos carregados"}
-                  description={complete ? "Tente ampliar o período ou mudar o tipo de despesa." : "Carregue mais lançamentos para continuar a busca."}
+                  title={paretoComplete ? "Sem dados para este filtro" : "Nenhuma despesa confirmada neste filtro"}
+                  description={hasUndatedExpenses ? "Confira as datas dos lançamentos em Movimentações." : complete ? "Tente ampliar o período ou mudar o tipo de despesa." : "Carregue mais lançamentos para continuar a busca."}
                 />
               </div>
             )}
@@ -305,7 +345,7 @@ export default function ReportsContent({ transactions, accounts, categories = []
               </ResponsiveContainer>
             ) : (
               <div className="h-[300px] flex items-center justify-center">
-                <EmptyState icon={TrendingUp} title={complete ? "Sem histórico de saldos suficiente." : "Evolução indisponível enquanto o histórico estiver parcial."} />
+                <EmptyState icon={TrendingUp} title={trends.incompleteBalances ? "Evolução indisponível: há lançamentos sem data válida para a análise mensal." : complete ? "Sem histórico de saldos suficiente." : "Evolução indisponível enquanto o histórico estiver parcial."} />
               </div>
             )}
           </div>
@@ -314,6 +354,11 @@ export default function ReportsContent({ transactions, accounts, categories = []
             <h3 className="text-sm font-semibold text-quantum-fgMuted mb-4">
               Pareto 80/20 — Despesas
             </h3>
+            {trends.undatedExpenses && (
+              <p role="status" className="mb-4 text-sm text-quantum-fgMuted">
+                O gráfico exclui despesas sem data válida. Confira as datas em Movimentações.
+              </p>
+            )}
             {reportParetoData.length > 0 ? (
               <ResponsiveContainer width="100%" height={300}>
                 <BarChart data={reportParetoData}>
@@ -326,7 +371,7 @@ export default function ReportsContent({ transactions, accounts, categories = []
               </ResponsiveContainer>
             ) : (
               <div className="h-[300px] flex items-center justify-center">
-                <EmptyState icon={BarChart3} title={complete ? "Sem despesas para gerar o Pareto." : "Sem despesas entre os lançamentos carregados."} />
+                <EmptyState icon={BarChart3} title={complete && !trends.undatedExpenses ? "Sem despesas para gerar o Pareto." : "Sem despesas com data válida entre os lançamentos carregados."} />
               </div>
             )}
           </div>
