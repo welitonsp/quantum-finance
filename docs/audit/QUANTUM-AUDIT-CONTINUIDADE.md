@@ -800,6 +800,12 @@ No teste de São Paulo, 30/11 às 22h30 retornava 01/12 no fallback UTC. Após a
 
 33 testes direcionados por fuso (São Paulo e UTC), com XML fictício e gravação simulada; 8 regressões de bloqueio reproduzidas antes da correção. [CI/Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/48946100470), [Security](https://github.com/welitonsp/quantum-finance/actions/runs/48946100479), [prévia](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/3HQTy98UmysE3eTqhSco8Q5qLZmC) e [domínio oficial](https://quantum-finance-pi.vercel.app/) aprovados. Deploy `dpl_6AchhVurTiHECSNDe7twjZYQFHpf` no SHA exato, HTML/JS/CSS HTTP 200.
 
+### Compras · Uma NFC-e por colagem de HTML (#855)
+
+[#855 publicado](https://github.com/welitonsp/quantum-finance/pull/855) em `14619008a29b9636c5737d580184523910de5877`. Os dois modos de colagem de HTML recusam mais de uma tabela de produtos identificada ou mais de um campo visível de chave reconhecido pelo leiaute antes da revisão. A seleção formatada continua exigindo correspondência com a contagem declarada; o código HTML de uma nota ainda funciona sem a contagem. Sem alteração em PDF, QR, XML, banco ou consulta à SEFAZ. M-03, C04, C06 e item 12 seguem abertos.
+
+36 testes direcionados por fuso (São Paulo e UTC), dados fictícios e gravação simulada; 2 regressões de bloqueio reproduzidas antes do ajuste. [CI/Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/48951555557), [Security](https://github.com/welitonsp/quantum-finance/actions/runs/48951555633), [prévia](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/6abR5hWoEfiPr96FZM3L6JUm5mQB) e [domínio oficial](https://quantum-finance-pi.vercel.app/) aprovados. Deploy `dpl_B4mbqXRjFVT9PycrRdFr7SvsF7Vz` no SHA exato, HTML/JS/CSS HTTP 200.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).
