@@ -748,6 +748,12 @@ No HEAD `88496c4`, 23/23 testes passaram em cada fuso (America/Sao_Paulo, UTC e 
 
 No HEAD `8ab5565`, os testes cobrem o rótulo no Briefing, o aviso do estimador e o comportamento com saldo zero, −R$ 0,01 e +R$ 0,01. Os dois primeiros integram o risco diário; saldo positivo durante toda a trajetória não integra. A publicação `dpl_7SS6sZWsSH5AmRbQoKBBvRrCxhAx` ficou READY com HTML, JS e CSS HTTP 200. Não houve uso de dados reais nem mudança no banco.
 
+### C06 · Data do lançamento no OFX (#839)
+
+[#839 publicado](https://github.com/welitonsp/quantum-finance/pull/839) no SHA `7d32633`: a leitura do OFX recusa o arquivo inteiro se um lançamento importável não tiver data civil válida. O aviso orienta baixar outro extrato; o fluxo não mostra prévia parcial, não grava lançamentos e não ajusta o saldo. O leitor e o Worker preservam a data informada pelo banco em arquivos válidos. [CI e Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/48897314536), [Security](https://github.com/welitonsp/quantum-finance/actions/runs/48897314596), [prévia Vercel](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/tc7Tqa8eruMH2pcvypXsDtPUJRND) e [domínio oficial](https://quantum-finance-pi.vercel.app/) verificados. C06 permanece aberto.
+
+Quatro regressões reproduzidas com extratos fictícios (data ausente, curta, 30/02 ou precedida por texto). No HEAD `036fb63`, 19/19 testes passaram em America/Sao_Paulo e UTC, cobrindo o leitor e o protocolo do Worker, inclusive ano bissexto, timestamp com fuso e saldo do arquivo válido. CI passou também no teste de interface que verifica o aviso e nenhuma chamada de gravação ou ajuste do saldo. Publicação `dpl_AdLqWfJWD4reqALSzTxSjmzBWtxy` READY, HTML/JS/CSS HTTP 200. Sem dados reais ou mudanças no banco.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).
