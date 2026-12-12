@@ -320,6 +320,7 @@ it('explica como reexportar um OFX misto sem chegar à escolha de conta ou à gr
 it.each([
   ['OFX_INVALID_TRANSACTION_DATE', 'sem data válida'],
   ['OFX_INVALID_TRANSACTION_AMOUNT', 'sem valor válido'],
+  ['OFX_CONFLICTING_FITID', 'mesmo identificador com datas ou valores diferentes'],
 ])('pede um novo OFX para %s sem chegar à importação', async (code, explanation) => {
   backendMock.value = 'supabase';
   parseMock.mockRejectedValueOnce(Object.assign(new Error('detalhe interno do parser'), {

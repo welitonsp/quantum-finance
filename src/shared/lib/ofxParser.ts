@@ -3,6 +3,7 @@ import { fromCentavos, type Centavos } from '../types/money';
 import { assertSingleOFXStatement } from './ofxStatementBalance';
 import { requireOFXTransactionDate } from './ofxTransactionDate';
 import { requireOFXTransactionAmount } from './ofxTransactionAmount';
+import { createOFXFitIdTracker } from './ofxFitId';
 
 function readFileAsText(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -30,7 +31,7 @@ export async function parseOFX(file: File): Promise<ParsedTransaction[]> {
 
   const trnRegex = /<STMTTRN>([\s\S]*?)<\/STMTTRN>/gi;
   const transactions: ParsedTransaction[] = [];
-  const seenFitIds = new Set<string>();
+  const isRepeatedFitId = createOFXFitIdTracker();
   let match: RegExpExecArray | null;
 
   while ((match = trnRegex.exec(text)) !== null) {
@@ -38,12 +39,8 @@ export async function parseOFX(file: File): Promise<ParsedTransaction[]> {
 
     const amount = requireOFXTransactionAmount(extractTag(block, 'TRNAMT'));
     const fitId = extractTag(block, 'FITID');
-    if (fitId && seenFitIds.has(fitId)) continue;
-    if (fitId) seenFitIds.add(fitId);
-
-    if (amount === 0) continue;
-
-    const date = requireOFXTransactionDate(extractTag(block, 'DTPOSTED'));
+    const date = amount === 0 ? null : requireOFXTransactionDate(extractTag(block, 'DTPOSTED'));
+    if (isRepeatedFitId(fitId, amount, date) || date === null) continue;
 
     const memo = extractTag(block, 'MEMO') ?? extractTag(block, 'NAME') ?? 'Transação OFX';
     const type = amount > 0 ? 'entrada' : 'saida';

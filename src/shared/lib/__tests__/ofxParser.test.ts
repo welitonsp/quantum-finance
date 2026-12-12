@@ -218,6 +218,34 @@ describe('data civil de lançamento OFX no leitor e no Worker', () => {
     expect(await readWorker(rows)).toMatchObject({ success: true, transactions: direct });
   });
 
+  it.each([
+    ['20240229', '12.34'],
+    ['20240229', '-10.00'],
+    ['20240228', '10.00'],
+    ['20240229', '0.00'],
+  ])('bloqueia o mesmo FITID com data %s e valor %s divergentes no extrato', async (date, amount) => {
+    const rows = [goodRow, stmtTrn({ DTPOSTED: date, TRNAMT: amount, FITID: 'A' })];
+    const results = await Promise.allSettled([parseOFX(makeOFXFile(rows)), readWorker(rows)]);
+    expect(results).toMatchObject([
+      { status: 'rejected', reason: { code: 'OFX_CONFLICTING_FITID' } },
+      { status: 'fulfilled', value: { id: 'fixture', success: false, code: 'OFX_CONFLICTING_FITID' } },
+    ]);
+    expect(results[1]).not.toHaveProperty('value.transactions');
+    expect(results[1]).not.toHaveProperty('value.statementBalance');
+  });
+
+  it('deduplica o mesmo FITID, data civil e centavos mesmo com formatação diferente', async () => {
+    const rows = [
+      goodRow,
+      stmtTrn({ DTPOSTED: '20240229153000[-3:BRT]', TRNAMT: '+10,00', FITID: 'A' }),
+      stmtTrn({ DTPOSTED: '20240229', TRNAMT: '10.00', FITID: 'B' }),
+    ];
+    const expected = [{ fitId: 'A', value_cents: 1000 }, { fitId: 'B', value_cents: 1000 }];
+    const direct = await parseOFX(makeOFXFile(rows));
+    expect(direct).toMatchObject(expected);
+    expect(await readWorker(rows)).toMatchObject({ success: true, transactions: expected, statementBalance: { cents: 1000 } });
+  });
+
   it('preserva dia bissexto e dia informado pelo banco com hora e fuso', async () => {
     const rows = [
       goodRow,

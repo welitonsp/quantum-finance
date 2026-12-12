@@ -7,6 +7,7 @@ import { parseImportedMoneyToCentavos } from '../importMoneyParser';
 import { assertSingleOFXStatement, extractOFXStatementBalance, type OFXStatementBalance } from '../ofxStatementBalance';
 import { requireOFXTransactionDate } from '../ofxTransactionDate';
 import { requireOFXTransactionAmount } from '../ofxTransactionAmount';
+import { createOFXFitIdTracker } from '../ofxFitId';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfjsWorkerUrl;
 
@@ -201,17 +202,15 @@ function parseOFXBuffer(buffer: ArrayBuffer): { transactions: ParsedTx[]; statem
 
   const trnRegex=/<STMTTRN>([\s\S]*?)<\/STMTTRN>/gi;
   const transactions: ParsedTx[] = [];
-  const seenFitIds=new Set<string>();
+  const isRepeatedFitId = createOFXFitIdTracker();
   let match: RegExpExecArray | null;
 
   while ((match=trnRegex.exec(text))!==null) {
     const block=match[1] ?? '';
     const amount=requireOFXTransactionAmount(extractTag(block,'TRNAMT'));
     const fitId=extractTag(block,'FITID');
-    if (fitId&&seenFitIds.has(fitId)) continue;
-    if (fitId) seenFitIds.add(fitId);
-    if (amount===0) continue;
-    const date=requireOFXTransactionDate(extractTag(block,'DTPOSTED'));
+    const date=amount===0 ? null : requireOFXTransactionDate(extractTag(block,'DTPOSTED'));
+    if (isRepeatedFitId(fitId, amount, date) || date===null) continue;
     const memo=extractTag(block,'MEMO')??extractTag(block,'NAME')??'Transação OFX';
     const valueCents = Math.abs(amount) as Centavos;
     transactions.push({
