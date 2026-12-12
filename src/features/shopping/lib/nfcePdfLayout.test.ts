@@ -35,6 +35,36 @@ function pages({
 }
 
 describe('PDF fiscal com tabela reconhecida', () => {
+  it('lê uma chave completa na linha seguinte abaixo do rótulo, na mesma página', () => {
+    const doc = pages();
+    doc[0]!.splice(0,1, cell('Chave de Acesso:',30,710), cell(KEY.match(/.{4}/g)!.join(' '),30,690));
+    expect(parseNfcePdfLayout(doc)).toMatchObject({ chaveAcesso: KEY, somaItensCents: 2100 });
+  });
+  it('não procura 44 dígitos soltos fora do lugar da chave', () => {
+    const doc = pages();
+    doc[0]!.splice(0,1, cell('Chave de Acesso:',30,720), cell(KEY,110,700));
+    expect(() => parseNfcePdfLayout(doc)).toThrow(/chave de acesso/i);
+    doc[0]!.splice(1,1, cell(KEY,30,674));
+    expect(() => parseNfcePdfLayout(doc)).toThrow(/chave de acesso/i);
+    doc[0]!.splice(0,2, cell(KEY,30,700));
+    expect(() => parseNfcePdfLayout(doc)).toThrow(/chave de acesso/i);
+  });
+
+  it('não liga o rótulo da chave a uma linha na página seguinte', () => {
+    const doc = pages();
+    doc[0]!.splice(0,1, cell(KEY,30,690));
+    expect(() => parseNfcePdfLayout([[cell('Chave de Acesso:',30,710)], ...doc])).toThrow(/chave de acesso/i);
+  });
+
+  it('confere o DV na linha seguinte e recusa chaves conflitantes', () => {
+    const doc = pages();
+    doc[0]!.splice(0,1, cell('Chave de Acesso:',30,710), cell(KEY.slice(0,-1)+'1',30,690));
+    expect(() => parseNfcePdfLayout(doc)).toThrow(/não é válida/i);
+    doc[0]!.splice(1,1, cell(KEY,30,690));
+    doc[2]!.push(cell('Chave de Acesso: 52260711222333000181650010000001241123456787',30,670));
+    expect(() => parseNfcePdfLayout(doc)).toThrow(/chave de acesso/i);
+  });
+
   it('separa valor total da linha, preço unitário e total da nota', () => {
     const doc = parseNfcePdfLayout(pages());
     expect(doc).toMatchObject({
