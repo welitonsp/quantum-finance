@@ -59,6 +59,21 @@ describe('useWeeklyCashflow — buckets históricos', () => {
     expect(r.weeks[5]).toMatchObject({ startDate: '2026-06-29', endDate: '2026-07-05', isForecast: true });
   });
 
+  it('não mostra lançamentos de amanhã como realizados nesta semana', () => {
+    const r = render([
+      tx({ date: '2026-06-15', type: 'entrada', value_cents: 5000 }),
+      tx({ date: '2026-06-15T19:00:00-03:00', type: 'saida', value_cents: 2500 }),
+      tx({ date: '2026-06-16', type: 'saida', value_cents: 90000 }),
+      tx({ date: '2026-06-17', type: 'entrada', value_cents: 50000 }),
+    ], []);
+    expect(r.weeks[3]).toMatchObject({ incomeCents: 5000, expenseCents: 2500 });
+  });
+
+  it('inclui lançamento de domingo com horário no fechamento semanal', () => {
+    const r = render([tx({ date: '2026-06-14T21:00:00-03:00', value_cents: 4500 })], []);
+    expect(r.weeks[2]).toMatchObject({ endDate: '2026-06-14', expenseCents: 4500 });
+  });
+
   it('acumula receita e despesa na semana correta, ignorando pagamento de fatura e tx sem data', () => {
     const txs = [
       tx({ date: '2026-06-10', type: 'entrada', value_cents: 30000 }),

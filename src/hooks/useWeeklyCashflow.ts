@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import type { Transaction, RecurringTask } from '../shared/types/transaction';
+import { todayLocalISO } from '../shared/lib/txDate';
 import { getTransactionCentavos } from '../utils/transactionUtils';
 import { isIncome as checkIncome, isExpense as checkExpense, isInvoicePayment } from '../utils/transactionUtils';
 
@@ -18,8 +19,13 @@ export interface FutureEvent {
   amountCents: number; // signed — negative = despesa
 }
 
-function isoDate(d: Date): string {
-  return d.toISOString().slice(0, 10);
+function transactionCivilDay(raw: string | undefined): string | null {
+  const day = /^(\d{4}-\d{2}-\d{2})(?:[T ].+)?$/.exec(raw ?? '')?.[1];
+  if (!day || (raw !== day && !Number.isFinite(Date.parse(raw ?? '')))) return null;
+  const parsed = new Date(`${day}T00:00:00Z`);
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === day
+    ? day
+    : null;
 }
 
 function addDays(d: Date, n: number): Date {
@@ -65,6 +71,7 @@ export function useWeeklyCashflow(
   return useMemo(() => {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
+    const todayKey = todayLocalISO(today);
 
     // ── Build 4 historical week buckets (Mon–Sun); a última é a semana corrente ──
     const thisWeekStart = startOfWeek(today);
@@ -75,8 +82,8 @@ export function useWeeklyCashflow(
       const end   = addDays(start, 6);
       weeks.push({
         label:        weekLabel(start),
-        startDate:    isoDate(start),
-        endDate:      isoDate(end),
+        startDate:    todayLocalISO(start),
+        endDate:      todayLocalISO(end),
         incomeCents:  0,
         expenseCents: 0,
         isForecast:   false,
@@ -85,9 +92,10 @@ export function useWeeklyCashflow(
 
     // ── Accumulate real transactions into historical buckets ──
     for (const tx of transactions) {
-      if (!tx.date) continue;
+      const txDay = transactionCivilDay(tx.date);
+      if (!txDay || txDay > todayKey) continue;
       for (const bucket of weeks) {
-        if (tx.date >= bucket.startDate && tx.date <= bucket.endDate) {
+        if (txDay >= bucket.startDate && txDay <= bucket.endDate) {
           const cents = Math.abs(getTransactionCentavos(tx) ?? 0);
           if (checkIncome(tx.type)) bucket.incomeCents += cents;
           if (checkExpense(tx.type) && !isInvoicePayment(tx)) bucket.expenseCents += cents;
@@ -105,18 +113,18 @@ export function useWeeklyCashflow(
     const fw2End   = addDays(fw2Start, 6);
 
     // Average historical income/expense per week (last 3 complete weeks as base)
-    const historicalComplete = weeks.filter(w => w.endDate < isoDate(today));
+    const historicalComplete = weeks.filter(w => w.endDate < todayKey);
     const histCount = historicalComplete.length || 1;
     const avgIncome  = historicalComplete.reduce((s, w) => s + w.incomeCents,  0) / histCount;
     const avgExpense = historicalComplete.reduce((s, w) => s + w.expenseCents, 0) / histCount;
 
     const forecastBuckets: WeekBucket[] = [
       {
-        label: weekLabel(fw1Start), startDate: isoDate(fw1Start), endDate: isoDate(fw1End),
+        label: weekLabel(fw1Start), startDate: todayLocalISO(fw1Start), endDate: todayLocalISO(fw1End),
         incomeCents: avgIncome, expenseCents: avgExpense, isForecast: true,
       },
       {
-        label: weekLabel(fw2Start), startDate: isoDate(fw2Start), endDate: isoDate(fw2End),
+        label: weekLabel(fw2Start), startDate: todayLocalISO(fw2Start), endDate: todayLocalISO(fw2End),
         incomeCents: avgIncome, expenseCents: avgExpense, isForecast: true,
       },
     ];
@@ -139,10 +147,10 @@ export function useWeeklyCashflow(
         if (!isDueInMonth(task, year, month)) continue;
 
         const due = dueDate(task, year, month);
-        const dueDateStr = isoDate(due);
+        const dueDateStr = todayLocalISO(due);
 
         // Only care about future dates (from today onward)
-        if (dueDateStr < isoDate(today)) continue;
+        if (dueDateStr < todayKey) continue;
 
         const isIncome = checkIncome(task.type ?? '');
         const signed   = isIncome ? Number(valueCents) : -Number(valueCents);
