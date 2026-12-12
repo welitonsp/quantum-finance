@@ -115,7 +115,8 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
     [existingTransactions, targetAccount],
   );
   const canApplyBalance = statementBalance !== null && fileFirstDate !== null;
-  const canOfferBalance = canApplyBalance && !!targetAccount && balanceHasActiveCoverage &&
+  const balancePredatesStatement = statementBalance !== null && fileFirstDate !== null && statementBalance.date < fileFirstDate;
+  const canOfferBalance = canApplyBalance && !balancePredatesStatement && !!targetAccount && balanceHasActiveCoverage &&
     statementOverlaps.length === 0 && preview.length === stats.importable && !preview.some(tx => tx._importOccurrence);
   const { parseFile, parseFileWithMapping } = useParserWorker();
 
@@ -442,16 +443,16 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
 
   /** Ajusta o saldo da conta pelo saldo do extrato. Falha aqui não desfaz a importação. */
   const applyBalance = useCallback(async (accountId: string | null): Promise<boolean> => {
-    if (!accountId || !statementBalance || !fileFirstDate) return false;
+    if (!accountId || !statementBalance || !fileFirstDate || balancePredatesStatement) return false;
     try {
       await applyStatementBalanceSupabase(accountId, statementBalance.date, statementBalance.cents, fileFirstDate);
-      toast.success(`Saldo da conta ajustado para ${formatBRL(statementBalance.cents)}, como no banco.`);
+      toast.success(`Ajuste aplicado com base no saldo de ${formatBRL(statementBalance.cents)} em ${statementBalance.date.split('-').reverse().join('/')}.`);
       return true;
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Não foi possível ajustar o saldo da conta agora.');
       return false;
     }
-  }, [statementBalance, fileFirstDate]);
+  }, [statementBalance, fileFirstDate, balancePredatesStatement]);
 
   const handleApplyBalanceOnly = useCallback(async () => {
     if (!canOfferBalance || preview.length !== 0) return;
@@ -676,7 +677,9 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
                             </strong>
                           </p>
                           {canApplyBalance && statementBalance && targetAccount && (
-                            canOfferBalance ? (
+                            balancePredatesStatement ? (
+                              <p className="text-xs text-quantum-fgMuted">O saldo não será ajustado porque a data do saldo é anterior ao primeiro lançamento do arquivo.</p>
+                            ) : canOfferBalance ? (
                               <div className="space-y-1 text-xs text-quantum-fgMuted">
                                 {preview.length > 0 ? (
                                   <label className="flex items-start gap-2">
