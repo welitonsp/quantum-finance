@@ -7,6 +7,9 @@ vi.mock('react-hot-toast', () => ({
   default: { success: vi.fn(), error: vi.fn() },
 }));
 
+const readPdf = vi.hoisted(() => vi.fn());
+vi.mock('../lib/nfcePdfReader', () => ({ readNfcePdf: readPdf }));
+
 const CHAVE_VALIDA = '52260711222333000181650010000001231123456780';
 
 const XML_FIXTURE = `<?xml version="1.0"?>
@@ -94,8 +97,33 @@ describe('NfceImportPanel', () => {
     const { onRecord } = setup();
     const file = new File([XML_FIXTURE], 'nota-ficticia.xml', { type: 'text/xml' });
     Object.defineProperty(file, 'text', { value: async () => XML_FIXTURE });
-    await userEvent.upload(screen.getByLabelText(/selecionar XML da NFC-e/i), file);
+    await userEvent.upload(screen.getByLabelText(/selecionar XML ou PDF da NFC-e/i), file);
     expect(await screen.findByText('ARROZ TIPO 1 5KG')).toBeInTheDocument();
+    expect(onRecord).not.toHaveBeenCalled();
+  });
+
+  it('leva os produtos de um PDF fictício à mesma revisão sem gravar antes da confirmação', async () => {
+    const { parseNfceXml } = await import('../lib/nfceParser');
+    const { onRecord } = setup();
+    readPdf.mockResolvedValueOnce(parseNfceXml(XML_FIXTURE));
+    const pdf = new File(['fictício'], 'nota-ficticia.pdf', { type: 'application/pdf' });
+    await userEvent.upload(screen.getByLabelText(/selecionar XML ou PDF da NFC-e/i), pdf);
+    expect(await screen.findByText('ARROZ TIPO 1 5KG')).toBeInTheDocument();
+    expect(readPdf).toHaveBeenCalledWith(pdf);
+    expect(onRecord).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: /registrar 2 preços/i }));
+    await waitFor(() => expect(onRecord).toHaveBeenCalledTimes(2));
+  });
+
+  it('recusa PDF com chave diferente da escolhida', async () => {
+    const { parseNfceXml } = await import('../lib/nfceParser');
+    const { onRecord } = setup();
+    const toast = (await import('react-hot-toast')).default;
+    readPdf.mockResolvedValueOnce({ ...parseNfceXml(XML_FIXTURE), chaveAcesso: 'outra-chave-fictícia' });
+    await userEvent.click(screen.getByLabelText(/chave de acesso ou link/i));
+    await userEvent.paste(CHAVE_VALIDA);
+    await userEvent.upload(screen.getByLabelText(/selecionar XML ou PDF da NFC-e/i), new File(['fictício'], 'nota.pdf', { type: 'application/pdf' }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/não corresponde à chave/i)));
     expect(onRecord).not.toHaveBeenCalled();
   });
 
