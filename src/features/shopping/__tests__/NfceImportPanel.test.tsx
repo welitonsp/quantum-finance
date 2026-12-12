@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { Centavos } from '../../../shared/types/money';
 import type { PriceObservation } from '../../../shared/types/shopping';
@@ -350,6 +350,34 @@ describe('NfceImportPanel', () => {
     await pasteAndAnalyze(XML_FIXTURE);
     expect(screen.getByText('ARROZ TIPO 1 5KG')).toBeInTheDocument();
     expect(onRecord).not.toHaveBeenCalled();
+  });
+
+  it('cancela a câmera ao editar a chave e libera uma permissão tardia', async () => {
+    const original = Object.getOwnPropertyDescriptor(navigator, 'mediaDevices');
+    let grant: (stream: MediaStream) => void = () => {};
+    const getUserMedia = vi.fn(() => new Promise<MediaStream>((resolve) => { grant = resolve; }));
+    const stop = vi.fn();
+    const stream = { getTracks: () => [{ stop }] } as unknown as MediaStream;
+    Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia } });
+    try {
+      const { onRecord } = setup();
+      const input = screen.getByLabelText('Chave de acesso ou link do QR Code (Goiás)');
+      const video = screen.getByLabelText('Prévia da câmera');
+      fireEvent.click(screen.getByRole('button', { name: 'Escanear QR com a câmera' }));
+      expect(screen.getByRole('button', { name: 'Fechar câmera' })).toBeInTheDocument();
+      expect(getUserMedia).toHaveBeenCalledTimes(1);
+
+      fireEvent.change(input, { target: { value: CHAVE_VALIDA } });
+      expect(screen.queryByRole('button', { name: 'Fechar câmera' })).not.toBeInTheDocument();
+      expect(video).not.toBeInTheDocument();
+      await act(async () => { grant(stream); });
+      expect(stop).toHaveBeenCalledTimes(1);
+      expect(input).toHaveValue(CHAVE_VALIDA);
+      expect(onRecord).not.toHaveBeenCalled();
+    } finally {
+      if (original) Object.defineProperty(navigator, 'mediaDevices', original);
+      else Reflect.deleteProperty(navigator, 'mediaDevices');
+    }
   });
 
   it.each([
