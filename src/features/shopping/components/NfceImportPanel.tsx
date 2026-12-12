@@ -8,7 +8,7 @@
 // então confirma. Cada item confirmado vira uma priceObservation via a
 // callable server-trusted recordPriceObservation.
 
-import { useMemo, useState, type ClipboardEvent } from 'react';
+import { useMemo, useRef, useState, type ClipboardEvent } from 'react';
 import { ClipboardPaste, X, AlertTriangle, CheckCircle2, Landmark } from 'lucide-react';
 import toast from 'react-hot-toast';
 import Decimal from 'decimal.js';
@@ -34,6 +34,7 @@ interface Props {
 
 interface ReviewItem {
   include: boolean;
+  recorded: boolean;
   productName: string;
   quantity: string;
   unit: string;
@@ -116,6 +117,8 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
   const [parsed, setParsed] = useState<NfceParseResult | null>(null);
   const [items, setItems] = useState<ReviewItem[]>([]);
   const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
+  const taxRecorded = useRef(false);
 
   const checkAccessInput = () => {
     if (!accessInput.trim() || access) return true;
@@ -128,12 +131,14 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
       toast.error('A nota não corresponde à chave informada. Confira o documento e tente novamente.');
       return;
     }
+    taxRecorded.current = false;
     setParsed(result);
     setItems(result.itens.map((item) => {
       const knownUnit = mapUnidade(item.unidade);
       const quantity = normalizeQuantidade(item.quantidadeStr);
       return {
         include: true,
+        recorded: false,
         productName: item.descricaoFiscal.slice(0, 120),
         quantity,
         unit: knownUnit ?? 'un',
@@ -226,21 +231,24 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
   };
 
   const updateItem = (index: number, patch: Partial<ReviewItem>) => {
-    setItems((prev) => prev.map((it, i) => (i === index ? { ...it, ...patch } : it)));
+    if (savingRef.current) return;
+    setItems((prev) => prev.map((it, i) => (i === index && !it.recorded ? { ...it, ...patch } : it)));
   };
 
   const issueDay = nfceCivilDate(parsed?.emitidoEm ?? null);
   const issuer = parsed?.emitenteNome ?? '';
   const references = useMemo(() => indexPriorNfcePrices(referenceHistory, issuer, issueDay), [referenceHistory, issuer, issueDay]);
-  const included = useMemo(() => items.filter((it) => it.include), [items]);
+  const included = useMemo(() => items.flatMap((item, index) =>
+    item.include && !item.recorded ? [{ item, index }] : [],
+  ), [items]);
   const pendingPrice = useMemo(
-    () => included.filter((it) => it.unitPriceCents <= 0).length,
+    () => included.filter(({ item }) => item.unitPriceCents <= 0).length,
     [included],
   );
   const totalMismatch = parsed !== null && parsed.somaItensCents !== parsed.totalNotaCents;
 
   const handleConfirm = async () => {
-    if (!parsed || saving) return;
+    if (!parsed || savingRef.current) return;
     if (included.length === 0) {
       toast.error('Nenhum item selecionado.');
       return;
@@ -251,10 +259,12 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
     }
     const confirmedAt = new Date();
     const observedAt = nfceRecordingDate(parsed.emitidoEm, confirmedAt);
+    savingRef.current = true;
     setSaving(true);
-    if (onRecordTributos && temTributos(parsed.tributos)) {
+    if (!taxRecorded.current && onRecordTributos && temTributos(parsed.tributos)) {
       try {
         const resultado = await onRecordTributos(parsed, confirmedAt);
+        taxRecorded.current = resultado === 'salvo' || resultado === 'ja_registrada';
         if (resultado === 'ja_registrada') toast('Os impostos desta nota já estavam registrados.');
       } catch {
         toast.error('Não foi possível guardar os impostos desta nota.');
@@ -263,7 +273,7 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
     const store = parsed.emitenteNome.slice(0, 80);
     let ok = 0;
     let failed = 0;
-    for (const item of included) {
+    for (const { item, index } of included) {
       try {
         await onRecordObservation({
           productName: item.productName,
@@ -273,11 +283,13 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
           unit: item.unit as PriceObservationCreateInput['unit'],
           observedAt,
         });
+        setItems((prev) => prev.map((entry, i) => i === index ? { ...entry, recorded: true } : entry));
         ok += 1;
       } catch {
         failed += 1;
       }
     }
+    savingRef.current = false;
     setSaving(false);
     if (ok > 0) toast.success(`${ok} preço${ok !== 1 ? 's' : ''} registrado${ok !== 1 ? 's' : ''} de ${store}.`);
     if (failed > 0) toast.error(`${failed} item(ns) falharam — tente novamente.`);
@@ -292,7 +304,7 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
             <ClipboardPaste size={20} className="text-blue-400" />
             Importar nota fiscal (NFC-e)
           </h2>
-          <button onClick={onClose} aria-label="Fechar" className="text-quantum-muted hover:text-quantum-fg">
+          <button onClick={onClose} disabled={saving} aria-label="Fechar" className="text-quantum-muted hover:text-quantum-fg">
             <X size={18} />
           </button>
         </div>
@@ -417,22 +429,24 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
                     <input
                       type="checkbox"
                       checked={item.include}
+                      disabled={saving || item.recorded}
                       onChange={(e) => updateItem(i, { include: e.target.checked })}
                       className="mt-1"
                     />
                     <span className="text-sm text-quantum-fg flex-1">{item.productName}</span>
                   </label>
-                  {item.include && item.unitConfirmed && (
+                  {item.recorded && <p className="pl-6 text-xs text-quantum-muted">Preço já registrado.</p>}
+                  {item.include && !item.recorded && item.unitConfirmed && (
                     <PriorPriceNote observation={references.get(nfcePriceKey(item.productName, item.unit))} />
                   )}
-                  {item.include && item.documentTotalCents !== undefined && (
+                  {item.include && !item.recorded && item.documentTotalCents !== undefined && (
                     <p className="pl-6 text-xs text-quantum-muted">
                       Total do item no PDF: {formatBRL(item.documentTotalCents)}.
                       {item.unitPriceCents <= 0 ? ' Confira o preço unitário antes de continuar.' : ''}
                     </p>
                   )}
-                  {item.include && (
-                    <div className="grid grid-cols-3 gap-2 pl-6">
+                  {item.include && !item.recorded && (
+                    <fieldset disabled={saving} className="grid grid-cols-3 gap-2 pl-6">
                       <label className="text-xs text-quantum-muted">
                         Preço unit. (R$)
                         <input
@@ -467,7 +481,7 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
                           {UNIT_OPTIONS.map((u) => <option key={u} value={u}>{u}</option>)}
                         </select>
                       </label>
-                    </div>
+                    </fieldset>
                   )}
                 </div>
               ))}
@@ -476,6 +490,7 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
             <div className="flex items-center justify-between gap-2 pt-2">
               <button
                 onClick={() => { setParsed(null); setItems([]); }}
+                disabled={saving}
                 className="px-4 py-2 text-sm text-quantum-muted hover:text-quantum-fg"
               >
                 Voltar

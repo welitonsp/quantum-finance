@@ -78,6 +78,41 @@ beforeEach(() => vi.clearAllMocks());
 
 describe('NfceImportPanel', () => {
 
+  it('na mesma revisão NFC-e, o reenvio não repete preço nem tributo cujo sucesso foi confirmado', async () => {
+    const onRecordObservation = vi.fn()
+      .mockResolvedValueOnce('arroz-1')
+      .mockRejectedValueOnce(new Error('falha fictícia'))
+      .mockResolvedValue('tomate-1');
+    const onRecordTributos = vi.fn().mockResolvedValue('salvo');
+    const onClose = vi.fn();
+    render(<NfceImportPanel onClose={onClose} onRecordObservation={onRecordObservation} onRecordTributos={onRecordTributos} />);
+    const xml = XML_FIXTURE.replace('<vNF>49.62</vNF>', '<vNF>49.62</vNF><vTotTrib>1.00</vTotTrib>');
+    await pasteAndAnalyze(xml);
+    await userEvent.click(screen.getByRole('button', { name: /registrar 2 preços/i }));
+    const toast = (await import('react-hot-toast')).default;
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/1 item.*falharam/i)));
+    await userEvent.click(screen.getByRole('button', { name: /registrar [12] preço/i }));
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(onRecordObservation.mock.calls.map(([p]) => p.productName)).toEqual(['ARROZ TIPO 1 5KG', 'TOMATE KG', 'TOMATE KG']);
+    expect(onRecordTributos).toHaveBeenCalledTimes(1);
+  });
+
+  it('distingue linhas com o mesmo produto e permite corrigir só o preço pendente', async () => {
+    const { onClose, onRecord } = setup(vi.fn().mockResolvedValueOnce('linha-1').mockRejectedValueOnce(new Error('falhou')).mockResolvedValue('linha-2'));
+    await pasteAndAnalyze(XML_FIXTURE.replace('TOMATE KG</xProd>', 'ARROZ TIPO 1 5KG</xProd>'));
+    await userEvent.click(screen.getByRole('button', { name: /registrar 2 preços/i }));
+    expect(await screen.findByText('Preço já registrado.')).toBeInTheDocument();
+    const boxes = screen.getAllByRole('checkbox', { name: 'ARROZ TIPO 1 5KG' });
+    expect(boxes[0]).toBeDisabled();
+    expect(boxes[1]).toBeEnabled();
+    const price = screen.getByLabelText(/preço unit\./i);
+    await userEvent.clear(price);
+    await userEvent.type(price, '9,01');
+    await userEvent.click(screen.getByRole('button', { name: /registrar 1 preço/i }));
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(onRecord.mock.calls.map(([p]) => p.unitPriceCents)).toEqual([2145, 899, 901]);
+  });
+
   it('pede ajuste em vez de inflar um preço unitário XML com fração de centavo', async () => {
     const { onRecord } = setup();
     await pasteAndAnalyze(XML_FIXTURE
