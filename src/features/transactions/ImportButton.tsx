@@ -30,6 +30,7 @@ import {
 } from '../../shared/lib/ofxStatementBalance';
 import { OFX_INVALID_TRANSACTION_DATE, OFX_INVALID_TRANSACTION_DATE_MESSAGE } from '../../shared/lib/ofxTransactionDate';
 import { OFX_INVALID_TRANSACTION_AMOUNT, OFX_INVALID_TRANSACTION_AMOUNT_MESSAGE } from '../../shared/lib/ofxTransactionAmount';
+import { OFX_CONFLICTING_FITID, OFX_CONFLICTING_FITID_MESSAGE } from '../../shared/lib/ofxFitId';
 
 import type { ImportStatus, CrossPageStatus, ParsedTransaction, ColMapState, ImportStats, LoadingStatus, ParseError } from './import/importTypes';
 import {
@@ -249,6 +250,11 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
         const err = rawErr as ParseError;
         if (err.code === OFX_MULTIPLE_STATEMENTS) {
           setErrorMessage(OFX_MULTIPLE_STATEMENTS_MESSAGE);
+          setStatus('error');
+          return;
+        }
+        if (err.code === OFX_CONFLICTING_FITID) {
+          setErrorMessage(OFX_CONFLICTING_FITID_MESSAGE);
           setStatus('error');
           return;
         }
