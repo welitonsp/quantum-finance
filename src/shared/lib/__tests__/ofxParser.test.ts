@@ -5,9 +5,9 @@ vi.mock('pdfjs-dist', () => ({ GlobalWorkerOptions: {} }));
 vi.mock('pdfjs-dist/build/pdf.worker.mjs?url', () => ({ default: '' }));
 
 /** Monta um arquivo OFX mínimo contendo os blocos STMTTRN fornecidos. */
-function makeOFXText(stmtTrnBlocks: string[]): string {
+function makeOFXText(stmtTrnBlocks: string[], balance = '10.00'): string {
   const body = stmtTrnBlocks.join('\n');
-  return `OFXHEADER:100\n<OFX>\n<BANKMSGSRSV1><STMTTRNRS><STMTRS>\n${body}\n<LEDGERBAL><BALAMT>10.00<DTASOF>20261211</LEDGERBAL>\n</STMTRS></STMTTRNRS></BANKMSGSRSV1>\n</OFX>`;
+  return `OFXHEADER:100\n<OFX>\n<BANKMSGSRSV1><STMTTRNRS><STMTRS>\n${body}\n<LEDGERBAL><BALAMT>${balance}<DTASOF>20261211</LEDGERBAL>\n</STMTRS></STMTTRNRS></BANKMSGSRSV1>\n</OFX>`;
 }
 
 function makeOFXFile(stmtTrnBlocks: string[]): File {
@@ -151,7 +151,7 @@ describe('parseOFX', () => {
 });
 
 describe('data civil de lançamento OFX no leitor e no Worker', () => {
-  async function readWorker(rows: string[]) {
+  async function readWorker(rows: string[], balance?: string) {
     const postMessage = vi.fn();
     const worker = {
       postMessage,
@@ -162,7 +162,7 @@ describe('data civil de lançamento OFX no leitor e no Worker', () => {
     try {
       await import('../workers/parserWorker');
       await worker.onmessage!({
-        data: { id: 'fixture', type: 'ofx', buffer: new TextEncoder().encode(makeOFXText(rows)).buffer },
+        data: { id: 'fixture', type: 'ofx', buffer: new TextEncoder().encode(makeOFXText(rows, balance)).buffer },
       });
       expect(postMessage).toHaveBeenCalledOnce();
       return postMessage.mock.calls[0]![0];
@@ -172,6 +172,12 @@ describe('data civil de lançamento OFX no leitor e no Worker', () => {
   }
 
   const goodRow = stmtTrn({ DTPOSTED: '20240229', TRNAMT: '10.00', FITID: 'A' });
+
+  it('mantém os lançamentos quando o saldo tem agrupamento inválido', async () => {
+    await expect(readWorker([goodRow], '1.2,34')).resolves.toMatchObject({
+      success: true, transactions: [{ value_cents: 1000 }], statementBalance: null,
+    });
+  });
 
   it.each([undefined, '2026', '20260230', 'inválida 20260101'])(
     'recusa todo o extrato quando um lançamento tem DTPOSTED %s',
