@@ -879,14 +879,19 @@ describe('Convergência do histórico dos simuladores', () => {
     }
   });
 
-  it.each(['Centro', 'Gêmeo'] as const)('%s invalida o resultado e encerra o worker quando falta valor de mês encerrado', async kind => {
+  it.each([
+    ['Centro', invalid, 'sem valor monetário válido'],
+    ['Gêmeo', invalid, 'sem valor monetário válido'],
+    ['Centro', { ...salary, id: 'bad-date', date: '2026-11-31' }, 'sem data válida'],
+    ['Gêmeo', { ...salary, id: 'bad-date', date: '2026-11-31' }, 'sem data válida'],
+  ] as const)('%s invalida o resultado e encerra o worker com histórico inválido (%j)', async (kind, malformed, message) => {
     vi.setSystemTime(new Date(2026, 11, 9, 12));
     try {
       const view = render(simulator(kind, [salary]));
       await screen.findByText(/R\$\s?22\.222/);
       expect(workerPostMessage).toHaveBeenCalledTimes(1);
-      view.rerender(simulator(kind, [salary, invalid]));
-      expect(screen.getByRole('status')).toHaveTextContent('sem valor monetário válido');
+      view.rerender(simulator(kind, [salary, malformed]));
+      expect(screen.getByRole('status')).toHaveTextContent(message);
       expect(screen.queryByText('Cone de Incerteza')).not.toBeInTheDocument();
       expect(screen.queryByText(/R\$\s?22\.222/)).not.toBeInTheDocument();
       expect(workerTerminate).toHaveBeenCalledTimes(1);

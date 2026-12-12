@@ -20,7 +20,7 @@ import { useNavigation } from '../../contexts/NavigationContext';
 import type { Transaction } from '../../shared/types/transaction';
 import type { Centavos } from '../../shared/types/money';
 import { logSanitizedFirebaseError } from '../../shared/lib/firebaseErrorHandling';
-import { buildSimulationHistory, INVALID_SIMULATION_HISTORY_NOTICE, localMonthKey, type SimulationHistoryStats } from './simulationHistory';
+import { buildSimulationHistory, INVALID_SIMULATION_DATE_NOTICE, INVALID_SIMULATION_HISTORY_NOTICE, localMonthKey, type SimulationHistoryStats } from './simulationHistory';
 interface RechartsTooltipPayloadEntry {
   dataKey?: string | number | ((obj: unknown) => unknown);
   name?: string | number;
@@ -173,7 +173,8 @@ export default function SimulationCenter({ historyCoverage, transactions, starti
     return <SimulationCenterWithHistory stats={history.stats} startingBalanceCents={startingBalanceCents} />;
   }
 
-  const notice = history?.status === 'unavailable' ? INVALID_SIMULATION_HISTORY_NOTICE
+  const notice = history?.status === 'unavailable'
+    ? (history.reason === 'date' ? INVALID_SIMULATION_DATE_NOTICE : INVALID_SIMULATION_HISTORY_NOTICE)
     : historyCoverage === 'complete'
     ? 'Saldo de partida indisponível. A simulação volta quando o saldo atual for carregado.'
     : HISTORY_NOTICES[historyCoverage];

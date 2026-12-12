@@ -11,17 +11,26 @@ export interface SimulationHistoryStats {
 }
 
 export type SimulationHistory =
-  | { status: 'empty' | 'unavailable'; stats: null }
+  | { status: 'empty'; stats: null }
+  | { status: 'unavailable'; stats: null; reason: 'date' | 'amount' }
   | { status: 'ready'; stats: SimulationHistoryStats };
 
 export const INVALID_SIMULATION_HISTORY_NOTICE =
   'Simulação pausada. Há lançamento de mês encerrado sem valor monetário válido. Confira Movimentações.';
 
+export const INVALID_SIMULATION_DATE_NOTICE =
+  'Simulação pausada. Há lançamento sem data válida. Confira Movimentações antes de projetar.';
+
 export function transactionMonthKey(tx: Transaction): string | null {
   const rawDate = tx.date ?? (tx as Transaction & { createdAt?: string }).createdAt ?? '';
-  if (typeof rawDate === 'string') {
-    const match = rawDate.match(/^(\d{4})-(\d{2})/);
-    if (match) return `${match[1]}-${match[2]}`;
+  if (typeof rawDate === 'string' && /^\d{4}-/.test(rawDate)) {
+    const match = /^(\d{4}-\d{2}-\d{2})(?:[T ](?:[01]\d|2[0-3]):.+)?$/.exec(rawDate);
+    const civil = match?.[1];
+    if (!civil) return null;
+    const calendar = new Date(civil + 'T00:00:00Z');
+    if (!Number.isFinite(calendar.getTime()) || calendar.toISOString().slice(0, 10) !== civil) return null;
+    if (rawDate !== civil && !Number.isFinite(Date.parse(rawDate))) return null;
+    return civil.slice(0, 7);
   }
   const date = new Date(rawDate);
   if (Number.isNaN(date.getTime())) return null;
@@ -39,13 +48,15 @@ export function buildSimulationHistory(
 ): SimulationHistory {
   const byMonth: Record<string, { r: number; d: number }> = {};
   for (const tx of transactions) {
-    const key = transactionMonthKey(tx);
-    if (!key || key >= currentMonthKey) continue;
     const direction = budgetFlowDirection(tx);
     if (direction === null) continue;
+    const key = transactionMonthKey(tx);
+    // Sem data válida, não é possível afirmar que o fluxo pertence a um mês encerrado.
+    if (!key) return { status: 'unavailable', stats: null, reason: 'date' };
+    if (key >= currentMonthKey) continue;
     // Do not silently omit a relevant record or treat an unavailable amount as zero.
     const amount = readSimulationAmount(tx);
-    if (amount === null) return { status: 'unavailable', stats: null };
+    if (amount === null) return { status: 'unavailable', stats: null, reason: 'amount' };
     const month = byMonth[key] ?? (byMonth[key] = { r: 0, d: 0 });
     if (direction === 'income') month.r += amount;
     else month.d += amount;
