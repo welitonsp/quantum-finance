@@ -93,7 +93,8 @@ function bad(message: string): never {
 }
 
 export function parseNfcePdfLayout(pages: readonly (readonly FiscalPdfCell[])[]): NfceParseResult {
-  const lines = pages.flatMap(layoutPage);
+  const pageLines = pages.map(layoutPage);
+  const lines = pageLines.flat();
   const emitterStart = section(lines, 'dados do emitente');
   const itemsStart = section(lines, 'dados dos produtos');
   const totalsStart = section(lines, 'totais');
@@ -102,14 +103,30 @@ export function parseNfcePdfLayout(pages: readonly (readonly FiscalPdfCell[])[])
   }
 
   const keys = new Set<string>();
-  for (const l of lines) {
-    const m = /^chave de acesso\s*:?\s*((?:\d\s*){44})(?!\s*\d)/.exec(normalize(l.text));
-    if (!m?.[1]) continue;
-    const digits = m[1].replace(/\s/g, '');
-    if (!isValidChaveAcesso(digits) || digits.slice(20, 22) !== '65') {
-      bad('A chave de acesso da NFC-e no PDF não é válida.');
+  const headerLines = new Set(lines.slice(0, emitterStart));
+  for (const page of pageLines) {
+    for (const [index, line] of page.entries()) {
+      const label = normalize(line.text);
+      const inline = /^chave de acesso\s*:?\s*((?:\d\s*){44})(?!\s*\d)/.exec(label);
+      let key = inline?.[1];
+      if (!key && headerLines.has(line) && /^chave de acesso\s*:?$/.test(label)) {
+        const next = page[index + 1];
+        const from = line.cells[0];
+        const to = next?.cells[0];
+        // Só associa a linha imediatamente abaixo, próxima, alinhada e no cabeçalho da mesma página.
+        if (next && headerLines.has(next) && from && to &&
+          from.y - to.y > 2 && from.y - to.y <= 32 && Math.abs(from.x - to.x) <= 12 &&
+          /^\d(?:\s*\d){43}$/.test(next.text)) {
+          key = next.text;
+        }
+      }
+      if (!key) continue;
+      const digits = key.replace(/\s/g, '');
+      if (!isValidChaveAcesso(digits) || digits.slice(20, 22) !== '65') {
+        bad('A chave de acesso da NFC-e no PDF não é válida.');
+      }
+      keys.add(digits);
     }
-    keys.add(digits);
   }
   if (keys.size !== 1) bad('O PDF deve informar a chave de acesso de uma única NFC-e.');
   const [chaveAcesso] = keys;
