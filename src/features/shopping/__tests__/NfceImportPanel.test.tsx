@@ -6,7 +6,7 @@ import type { PriceObservation } from '../../../shared/types/shopping';
 import NfceImportPanel from '../components/NfceImportPanel';
 
 vi.mock('react-hot-toast', () => ({
-  default: { success: vi.fn(), error: vi.fn() },
+  default: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }),
 }));
 
 const readQr = vi.hoisted(() => vi.fn());
@@ -119,6 +119,44 @@ describe('NfceImportPanel', () => {
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
     expect(onRecordObservation.mock.calls.map(([p]) => p.productName)).toEqual(['ARROZ TIPO 1 5KG', 'TOMATE KG', 'TOMATE KG']);
     expect(onRecordTributos).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['salvo', 'ja_registrada'] as const)('permite repetir apenas os tributos quando os preços já foram registrados (%s)', async (retryResult) => {
+    const onRecordObservation = vi.fn().mockResolvedValue('observação fictícia');
+    const onRecordTributos = vi.fn().mockRejectedValueOnce(new Error('falha fictícia')).mockResolvedValue(retryResult);
+    const onClose = vi.fn();
+    render(<NfceImportPanel onClose={onClose} onRecordObservation={onRecordObservation} onRecordTributos={onRecordTributos} />);
+    const withTax = CLIPBOARD_HTML.replace(
+      '<div id="totalNota">',
+      '<div id="totalNota"><div id="linhaTotal"><label>Tributos</label><span class="totalNumb">1,00</span></div>',
+    );
+    pasteFormattedReceipt(withTax);
+    expect(screen.getByText(/será usada a data local da confirmação/i)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /registrar 2 preços/i }));
+    await waitFor(() => expect(screen.getAllByText('Preço já registrado.')).toHaveLength(2));
+    expect(onClose).not.toHaveBeenCalled();
+    expect(onRecordObservation).toHaveBeenCalledTimes(2);
+    const firstConfirmation = onRecordTributos.mock.calls[0]?.[1];
+    expect(firstConfirmation).toBeInstanceOf(Date);
+    await userEvent.click(screen.getByRole('button', { name: /tentar tributos novamente/i }));
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(onRecordObservation).toHaveBeenCalledTimes(2);
+    expect(onRecordTributos).toHaveBeenCalledTimes(2);
+    expect(onRecordTributos.mock.calls[1]?.[1]).toBe(firstConfirmation);
+  });
+
+  it('continua a registrar preços quando tributos estão indisponíveis', async () => {
+    const onRecordObservation = vi.fn().mockResolvedValue('observação fictícia');
+    const onRecordTributos = vi.fn().mockResolvedValue('indisponivel');
+    const onClose = vi.fn();
+    render(<NfceImportPanel onClose={onClose} onRecordObservation={onRecordObservation} onRecordTributos={onRecordTributos} />);
+    const xml = XML_FIXTURE.replace('<vNF>49.62</vNF>', '<vNF>49.62</vNF><vTotTrib>1.00</vTotTrib>');
+    await pasteAndAnalyze(xml);
+    await userEvent.click(screen.getByRole('button', { name: /registrar 2 preços/i }));
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(onRecordObservation).toHaveBeenCalledTimes(2);
+    expect(onRecordTributos).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('button', { name: /tentar tributos novamente/i })).not.toBeInTheDocument();
   });
 
   it('distingue linhas com o mesmo produto e permite corrigir só o preço pendente', async () => {
