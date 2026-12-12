@@ -213,8 +213,17 @@ function parseNfceHtmlContent(html: string, fromClipboardSelection: boolean): Nf
  * consulta pública e roteia para o parser adequado. Sem rede, sempre.
  */
 export function parseNfceDocument(raw: string): NfceParseResult {
+  return parseNfceDocumentWithSource(raw).result;
+}
+
+export function parseNfceDocumentWithSource(raw: string): {
+  source: 'xml' | 'html';
+  result: NfceParseResult;
+} {
   const trimmed = raw.trimStart();
   const looksLikeXml =
     trimmed.startsWith('<?xml') || /<(nfeProc|NFe|infNFe)[\s>]/.test(trimmed.slice(0, 2000));
-  return looksLikeXml ? parseNfceXml(raw) : parseNfceHtml(raw);
+  return looksLikeXml
+    ? { source: 'xml', result: parseNfceXml(raw) }
+    : { source: 'html', result: parseNfceHtml(raw) };
 }
