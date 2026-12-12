@@ -13,6 +13,7 @@ import CountUp from 'react-countup';
 
 import MonteCarloWorker from './workers/monteCarloWorker?worker';
 import type { MonteCarloRequest } from './workers/monteCarloWorker';
+import AnnualExpenseCalendar from './AnnualExpenseCalendar';
 import { useGemeloData, type GemeloDNA } from './useGemeloData';
 import { usePrivacy } from '../../contexts/PrivacyContext';
 import { useNavigation } from '../../contexts/NavigationContext';
@@ -268,14 +269,15 @@ function GemeloFinanceiroComHistorico({
   }
 
   return <GemeloFinanceiroSimulation dna={dna} saldoCents={startingBalanceCents}
-    histStats={histStats} confirmedCashBasis={confirmedCashBasis} />;
+    histStats={histStats} confirmedCashBasis={confirmedCashBasis} recurringTasks={recurringTasks} />;
 }
 
 function GemeloFinanceiroSimulation({
-  dna, saldoCents, histStats, confirmedCashBasis,
-}: { dna: GemeloDNA; saldoCents: Centavos; histStats: SimulationHistoryStats | null; confirmedCashBasis: boolean }) {
+  dna, saldoCents, histStats, confirmedCashBasis, recurringTasks,
+}: { dna: GemeloDNA; saldoCents: Centavos; histStats: SimulationHistoryStats | null; confirmedCashBasis: boolean; recurringTasks: RecurringTask[] }) {
   const { isPrivacyMode }             = usePrivacy();
   const { setCurrentPage } = useNavigation();
+  const annualExpenses = !isPrivacyMode && <AnnualExpenseCalendar tasks={recurringTasks} />;
 
   const [inflacao,       setInflacao]       = useState(DEFAULTS.inflacao);
   const [corteDespesas,  setCorteDespesas]  = useState(DEFAULTS.corteDespesas);
@@ -462,6 +464,7 @@ function GemeloFinanceiroSimulation({
             Ir para Movimentações
           </button>
         </div>
+        {annualExpenses}
       </motion.div>
     );
   }
@@ -492,6 +495,8 @@ function GemeloFinanceiroSimulation({
           {isCalculating ? 'Calculando…' : 'Reexecutar'}
         </button>
       </div>
+
+      {annualExpenses}
 
       {/* Seção 1 — DNA Financeiro */}
       <div className="bg-quantum-bg/90 backdrop-blur-2xl border border-white/8 rounded-2xl p-6 space-y-4">
