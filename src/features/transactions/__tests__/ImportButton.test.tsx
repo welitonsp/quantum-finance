@@ -317,10 +317,13 @@ it('explica como reexportar um OFX misto sem chegar à escolha de conta ou à gr
   expect(save).not.toHaveBeenCalled();
 });
 
-it('pede um novo OFX quando a data de um lançamento não é válida, sem chegar à importação', async () => {
+it.each([
+  ['OFX_INVALID_TRANSACTION_DATE', 'sem data válida'],
+  ['OFX_INVALID_TRANSACTION_AMOUNT', 'sem valor válido'],
+])('pede um novo OFX para %s sem chegar à importação', async (code, explanation) => {
   backendMock.value = 'supabase';
   parseMock.mockRejectedValueOnce(Object.assign(new Error('detalhe interno do parser'), {
-    code: 'OFX_INVALID_TRANSACTION_DATE',
+    code,
   }));
   reconcileHistoryMock.mockClear();
   const save = vi.fn();
@@ -330,6 +333,7 @@ it('pede um novo OFX quando a data de um lançamento não é válida, sem chegar
     dataTransfer: { files: [new File(['ambiente fictício'], 'sem-data.ofx')] },
   });
   const alert = await screen.findByRole('alert');
+  expect(alert).toHaveTextContent(explanation);
   expect(alert).toHaveTextContent(/Baixe um novo extrato no banco/);
   expect(alert).toHaveTextContent(/Nenhum lançamento foi importado/);
   expect(alert).not.toHaveTextContent(/detalhe interno/);

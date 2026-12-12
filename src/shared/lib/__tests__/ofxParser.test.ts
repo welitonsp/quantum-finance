@@ -132,16 +132,6 @@ describe('parseOFX', () => {
     expect(result[0]!.description).toBe('Valida');
   });
 
-  it('pula transação com TRNAMT inválido (não numérico)', async () => {
-    const file = makeOFXFile([
-      stmtTrn({ DTPOSTED: '20260715', TRNAMT: 'abc', FITID: 'FIT014', MEMO: 'Invalido' }),
-      stmtTrn({ DTPOSTED: '20260715', TRNAMT: '-5.00', FITID: 'FIT015', MEMO: 'Valida' }),
-    ]);
-    const result = await parseOFX(file);
-    expect(result).toHaveLength(1);
-    expect(result[0]!.description).toBe('Valida');
-  });
-
   it('reconhece OFX que contém <OFX> mas não OFXHEADER', async () => {
     // Cobre o segundo ramo da validação de formato: !includes(OFXHEADER) && !includes(<OFX>)
     // Se incluir <OFX>, não lança erro
@@ -197,6 +187,36 @@ describe('data civil de lançamento OFX no leitor e no Worker', () => {
       expect(results[1]).not.toHaveProperty('value.statementBalance');
     },
   );
+
+  it.each([undefined, 'abc', '0.001', '-1.234,56', '90071992547410.00'])(
+    'rejeita o extrato inteiro, inclusive saldo informado, quando TRNAMT é %s',
+    async (amount) => {
+      const other = { DTPOSTED: '20240229', FITID: 'B', ...(amount === undefined ? {} : { TRNAMT: amount }) };
+      const rows = [goodRow, stmtTrn(other)];
+      const results = await Promise.allSettled([parseOFX(makeOFXFile(rows)), readWorker(rows)]);
+      expect(results).toMatchObject([
+        { status: 'rejected', reason: { code: 'OFX_INVALID_TRANSACTION_AMOUNT' } },
+        { status: 'fulfilled', value: { id: 'fixture', success: false, code: 'OFX_INVALID_TRANSACTION_AMOUNT' } },
+      ]);
+      expect(results[1]).not.toHaveProperty('value.transactions');
+      expect(results[1]).not.toHaveProperty('value.statementBalance');
+    },
+  );
+
+  it('mantém o zero declarado separado de valores válidos com ponto ou vírgula', async () => {
+    const rows = [goodRow,
+      stmtTrn({ DTPOSTED: '20240229', TRNAMT: '-0,00', FITID: 'ZERO' }),
+      stmtTrn({ DTPOSTED: '20240229', TRNAMT: '-12,34', FITID: 'C' }),
+      stmtTrn({ DTPOSTED: '20240229', TRNAMT: '+8.1200', FITID: 'D' }),
+    ];
+    const direct = await parseOFX(makeOFXFile(rows));
+    expect(direct).toMatchObject([
+      { fitId: 'A', value_cents: 1000, type: 'entrada' },
+      { fitId: 'C', value_cents: 1234, type: 'saida' },
+      { fitId: 'D', value_cents: 812, type: 'entrada' },
+    ]);
+    expect(await readWorker(rows)).toMatchObject({ success: true, transactions: direct });
+  });
 
   it('preserva dia bissexto e dia informado pelo banco com hora e fuso', async () => {
     const rows = [

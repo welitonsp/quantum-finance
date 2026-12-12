@@ -6,6 +6,7 @@ import { fromCentavos, toCentavos, type Centavos } from '../../types/money';
 import { parseImportedMoneyToCentavos } from '../importMoneyParser';
 import { assertSingleOFXStatement, extractOFXStatementBalance, type OFXStatementBalance } from '../ofxStatementBalance';
 import { requireOFXTransactionDate } from '../ofxTransactionDate';
+import { requireOFXTransactionAmount } from '../ofxTransactionAmount';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfjsWorkerUrl;
 
@@ -94,7 +95,7 @@ function validateDate(raw: string | undefined): string | null {
 
 function parseAmountCents(
   raw: string | number | undefined,
-  source: 'OFX' | 'PDF' | 'CSV' | 'UNKNOWN' = 'UNKNOWN',
+  source: 'PDF' | 'CSV' | 'UNKNOWN' = 'UNKNOWN',
   integerMinorUnits = false,
 ): Centavos | null {
   if (raw === undefined || raw === null) return null;
@@ -104,10 +105,6 @@ function parseAmountCents(
 
   const s = raw.replace(/"/g, '').trim();
   if (!s) return null;
-
-  if (source === 'OFX') {
-    try { return toCentavos(s.replace(',', '.')); } catch { return null; }
-  }
 
   if (source === 'PDF') {
     try { return toCentavos(s); } catch { return null; }
@@ -209,12 +206,11 @@ function parseOFXBuffer(buffer: ArrayBuffer): { transactions: ParsedTx[]; statem
 
   while ((match=trnRegex.exec(text))!==null) {
     const block=match[1] ?? '';
+    const amount=requireOFXTransactionAmount(extractTag(block,'TRNAMT'));
     const fitId=extractTag(block,'FITID');
     if (fitId&&seenFitIds.has(fitId)) continue;
     if (fitId) seenFitIds.add(fitId);
-    const amountStr=extractTag(block,'TRNAMT');
-    const amount=amountStr ? parseAmountCents(amountStr, 'OFX') : null;
-    if (amount===null||amount===0) continue;
+    if (amount===0) continue;
     const date=requireOFXTransactionDate(extractTag(block,'DTPOSTED'));
     const memo=extractTag(block,'MEMO')??extractTag(block,'NAME')??'Transação OFX';
     const valueCents = Math.abs(amount) as Centavos;
