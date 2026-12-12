@@ -75,6 +75,8 @@ export interface NfceParseResult {
 
 export type NfceParseErrorCode =
   | 'xml_invalido'
+  | 'protocolo_inconsistente'
+  | 'uso_denegado'
   | 'nao_e_nfce'
   | 'chave_ausente'
   | 'chave_invalida'
@@ -187,6 +189,45 @@ function requireText(parent: Element, tag: string): string {
   return text;
 }
 
+/** Interpreta o protocolo fornecido no XML; não confirma autenticidade nem situação atual no fisco. */
+function checkNfceProtocol(root: Element, infNFe: Element, chave: string): void {
+  const children = (parent: Element, tag: string) =>
+    Array.from(parent.children).filter((el) => el.localName === tag);
+  if (root.localName !== 'nfeProc') return;
+  const protocols = children(root, 'protNFe');
+  if (protocols.length === 0) return; // XML sem protocolo continua aceito; isso não comprova autorização.
+
+  const inconsistent = () => new NfceParseError(
+    'protocolo_inconsistente',
+    'Não consegui vincular o protocolo à NFC-e. Confira o arquivo XML da nota e tente novamente.',
+  );
+  const one = (parent: Element, tag: string): Element => {
+    const matches = children(parent, tag);
+    const el = matches[0];
+    if (matches.length !== 1 || !el || el.namespaceURI !== root.namespaceURI) throw inconsistent();
+    return el;
+  };
+  const value = (parent: Element, tag: string): string => {
+    const el = one(parent, tag);
+    if (el.children.length !== 0) throw inconsistent();
+    return el.textContent?.trim() ?? '';
+  };
+
+  if (one(one(root, 'NFe'), 'infNFe') !== infNFe) throw inconsistent();
+  const protocol = one(one(root, 'protNFe'), 'infProt');
+  if (value(protocol, 'chNFe') !== chave) throw inconsistent();
+  const status = value(protocol, 'cStat');
+  if (!/^\d{3}$/.test(status)) throw inconsistent();
+
+  // MOC 7.0: 110 e variantes históricas de uso denegado (301, 302, 303).
+  if (/^(110|301|302|303)$/.test(status)) {
+    throw new NfceParseError(
+      'uso_denegado',
+      'O protocolo do XML indica uso denegado. A nota não foi importada.',
+    );
+  }
+}
+
 /**
  * Faz o parse de um XML de NFC-e (modelo 65). Determinístico, sem rede.
  * Lança NfceParseError com código estável para roteamento de UI.
@@ -213,6 +254,8 @@ export function parseNfceXml(xml: string): NfceParseResult {
     }
     throw new NfceParseError('chave_invalida', 'Chave de acesso com dígito verificador inválido.');
   }
+
+  checkNfceProtocol(doc.documentElement, infNFe, chaveAcesso);
 
   const emit = infNFe.getElementsByTagName('emit')[0];
   if (!emit) throw new NfceParseError('campo_obrigatorio_ausente', 'Bloco emit ausente.');
