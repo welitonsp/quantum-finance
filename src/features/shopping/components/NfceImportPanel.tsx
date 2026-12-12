@@ -16,6 +16,7 @@ import { formatBRL } from '../../../shared/types/money';
 import type { Centavos } from '../../../shared/types/money';
 import type { PriceObservationCreateInput } from '../../../shared/schemas/shoppingSchemas';
 import { parseGoNfceAccessEntry } from '../lib/nfceAccessEntry';
+import { NfcePdfImportError } from '../lib/nfcePdfLayout';
 import { parseNfceDocument } from '../lib/nfceHtmlParser';
 import { NfceParseError, temTributos, type NfceParseResult } from '../lib/nfceParser';
 import type { SalvarTributosResultado } from '../hooks/useNfceTributos';
@@ -34,6 +35,7 @@ interface ReviewItem {
   unit: string;
   /** Preço unitário em centavos; 0 = pendente de ajuste manual. */
   unitPriceCents: Centavos;
+  documentTotalCents?: Centavos;
 }
 
 const UNIT_OPTIONS = ['un', 'kg', 'g', 'L', 'mL', 'cx', 'pct', 'dz'] as const;
@@ -102,25 +104,32 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
   const [items, setItems] = useState<ReviewItem[]>([]);
   const [saving, setSaving] = useState(false);
 
+  const checkAccessInput = () => {
+    if (!accessInput.trim() || access) return true;
+    toast.error('Confira a chave de acesso ou limpe o campo para importar o documento diretamente.');
+    return false;
+  };
+
+  const showReview = (result: NfceParseResult, fromPdf = false) => {
+    if (access && result.chaveAcesso !== access.key) {
+      toast.error('A nota não corresponde à chave informada. Confira o documento e tente novamente.');
+      return;
+    }
+    setParsed(result);
+    setItems(result.itens.map((item) => ({
+      include: true,
+      productName: item.descricaoFiscal.slice(0, 120),
+      quantity: normalizeQuantidade(item.quantidadeStr),
+      unit: mapUnidade(item.unidade),
+      ...(fromPdf ? { documentTotalCents: item.totalCents } : {}),
+      unitPriceCents: deriveUnitPriceCents(item.valorUnitarioStr, item.totalCents, normalizeQuantidade(item.quantidadeStr)),
+    })));
+  };
+
   const handleAnalyze = (content: string) => {
+    if (!checkAccessInput()) return;
     try {
-      if (accessInput.trim() && !access) {
-        toast.error('Confira a chave de acesso ou limpe o campo para importar o documento diretamente.');
-        return;
-      }
-      const result = parseNfceDocument(content);
-      if (access && result.chaveAcesso !== access.key) {
-        toast.error('A nota não corresponde à chave informada. Confira o documento e tente novamente.');
-        return;
-      }
-      setParsed(result);
-      setItems(result.itens.map((item) => ({
-        include: true,
-        productName: item.descricaoFiscal.slice(0, 120),
-        quantity: normalizeQuantidade(item.quantidadeStr),
-        unit: mapUnidade(item.unidade),
-        unitPriceCents: deriveUnitPriceCents(item.valorUnitarioStr, item.totalCents, normalizeQuantidade(item.quantidadeStr)),
-      })));
+      showReview(parseNfceDocument(content));
     } catch (error) {
       const msg = error instanceof NfceParseError
         ? error.message
@@ -129,16 +138,24 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
     }
   };
 
-  const readXmlFile = async (file: File) => {
-    if (file.size > 512 * 1024 || !file.name.toLowerCase().endsWith('.xml')) {
-      toast.error('Selecione um arquivo XML de até 512 KB.');
+  const readNfceFile = async (file: File) => {
+    if (!checkAccessInput()) return;
+    const name = file.name.toLowerCase();
+    const isPdf = name.endsWith('.pdf');
+    if (!isPdf && (!name.endsWith('.xml') || file.size > 512 * 1024)) {
+      toast.error('Selecione um XML de até 512 KB ou um PDF fiscal de até 2 MB.');
       return;
     }
     setFileLoading(true);
     try {
-      handleAnalyze(await file.text());
-    } catch {
-      toast.error('Não foi possível ler o XML selecionado.');
+      if (isPdf) {
+        const { readNfcePdf } = await import('../lib/nfcePdfReader');
+        showReview(await readNfcePdf(file), true);
+      } else {
+        handleAnalyze(await file.text());
+      }
+    } catch (error) {
+      toast.error(error instanceof NfcePdfImportError ? error.message : 'Não foi possível ler o arquivo da NFC-e.');
     } finally {
       setFileLoading(false);
     }
@@ -240,26 +257,26 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
                   </a>
                   <p className="text-xs text-quantum-muted">
                     {access.mode === 'key' ? 'Informe a chave no portal. ' : ''}
-                    Volte com o XML ou cole a página da consulta abaixo. O Quantum confere se o documento é da mesma nota.
+                    Volte com o XML, com o PDF do Nota Fiscal Goiana ou cole a página da consulta abaixo. O Quantum confere se o documento é da mesma nota.
                   </p>
                 </>
               )}
             </div>
             <p className="text-sm text-quantum-muted">
-              Já tem o documento? Selecione o <strong>XML</strong> ou cole o XML ou HTML. A leitura dos produtos ocorre no seu dispositivo.
+              Já tem o documento? Selecione o <strong>XML ou PDF do Nota Fiscal Goiana</strong>, ou cole o XML ou HTML. A leitura dos produtos ocorre no seu dispositivo.
             </p>
             <label className="block text-sm text-quantum-fg">
-              {fileLoading ? 'Lendo XML…' : 'Selecionar XML'}
+              {fileLoading ? 'Lendo documento…' : 'Selecionar XML ou PDF'}
               <input
                 type="file"
-                accept=".xml,text/xml,application/xml"
-                aria-label="Selecionar XML da NFC-e"
+                accept=".xml,text/xml,application/xml,.pdf,application/pdf"
+                aria-label="Selecionar XML ou PDF da NFC-e"
                 disabled={fileLoading}
                 className="block w-full pt-1 text-xs text-quantum-muted"
                 onChange={(e) => {
                   const file = e.currentTarget.files?.[0];
                   e.currentTarget.value = '';
-                  if (file) void readXmlFile(file);
+                  if (file) void readNfceFile(file);
                 }}
               />
             </label>
@@ -315,6 +332,12 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
                     />
                     <span className="text-sm text-quantum-fg flex-1">{item.productName}</span>
                   </label>
+                  {item.include && item.documentTotalCents !== undefined && (
+                    <p className="pl-6 text-xs text-quantum-muted">
+                      Total do item no PDF: {formatBRL(item.documentTotalCents)}.
+                      {item.unitPriceCents <= 0 ? ' Confira o preço unitário antes de continuar.' : ''}
+                    </p>
+                  )}
                   {item.include && (
                     <div className="grid grid-cols-3 gap-2 pl-6">
                       <label className="text-xs text-quantum-muted">
