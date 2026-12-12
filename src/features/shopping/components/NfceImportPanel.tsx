@@ -15,6 +15,7 @@ import Decimal from 'decimal.js';
 import { formatBRL } from '../../../shared/types/money';
 import type { Centavos } from '../../../shared/types/money';
 import type { PriceObservationCreateInput } from '../../../shared/schemas/shoppingSchemas';
+import NfceQrCamera from './NfceQrCamera';
 import { parseGoNfceAccessEntry } from '../lib/nfceAccessEntry';
 import { NfcePdfImportError } from '../lib/nfcePdfLayout';
 import type { PriceObservation } from '../../../shared/types/shopping';
@@ -329,8 +330,11 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
                 className="w-full rounded-lg border border-quantum-border bg-quantum-bg px-3 py-2 text-sm text-quantum-fg"
               />
               <p className="text-xs text-quantum-muted">
-                Digite a chave, cole o link oficial ou selecione uma foto do QR Code.
+                Escaneie o QR Code, selecione uma foto, cole o link oficial ou digite a chave.
               </p>
+              {!busy && (
+                <NfceQrCamera onRead={(url) => { setAccessInput(url); setQrRead(true); }} />
+              )}
               <label className="block text-xs text-quantum-fg">
                 {qrLoading ? 'Lendo QR Code…' : 'Selecionar imagem do QR Code'}
                 <input

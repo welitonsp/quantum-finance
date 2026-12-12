@@ -39,6 +39,11 @@ describe('vercel.json — headers de segurança', () => {
     expect(header('Strict-Transport-Security')).toMatch(/max-age=\d{8,}/);
     expect(header('X-Content-Type-Options')).toBe('nosniff');
     expect(header('Referrer-Policy')).toBe('strict-origin-when-cross-origin');
-    expect(header('Permissions-Policy')).toContain('camera=()');
+  });
+
+  it('permite câmera apenas na própria origem e preserva os demais bloqueios', () => {
+    expect(header('Permissions-Policy')).toBe(
+      'camera=(self), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()',
+    );
   });
 });
