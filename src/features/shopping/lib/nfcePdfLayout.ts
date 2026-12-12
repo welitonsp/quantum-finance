@@ -22,14 +22,14 @@ function layoutPage(cells: readonly FiscalPdfCell[]): PdfLine[] {
   const sorted = cells.filter(c => c.text.trim() && Number.isFinite(c.x) && Number.isFinite(c.y))
     .sort((a, b) => b.y - a.y || a.x - b.x);
   for (const cell of sorted) {
-    const group = groups.at(-1);
+    const group = groups[groups.length - 1];
     if (group && Math.abs(group.y - cell.y) <= 2) group.cells.push(cell);
     else groups.push({ y: cell.y, cells: [cell] });
   }
   return groups.map(group => {
     const joined: FiscalPdfCell[] = [];
     for (const cell of group.cells.sort((a, b) => a.x - b.x)) {
-      const last = joined.at(-1);
+      const last = joined[joined.length - 1];
       if (last && cell.x - last.x - last.width <= 5) {
         const right = Math.max(last.x + last.width, cell.x + cell.width);
         last.text = [last.text, cell.text.trim()].join(' ');
