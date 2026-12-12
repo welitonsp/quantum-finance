@@ -818,6 +818,12 @@ No teste de São Paulo, 30/11 às 22h30 retornava 01/12 no fallback UTC. Após a
 
 42 testes direcionados por fuso (São Paulo e UTC), com XML fictício e callbacks simulados; dois casos reproduzidos antes. [CI/Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/48962036824), [Security](https://github.com/welitonsp/quantum-finance/actions/runs/48962036817), [prévia](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/4XUTg6fYGkbN1LEcHFWK7rKyVBa7) e [domínio oficial](https://quantum-finance-pi.vercel.app/) aprovados. Deploy `dpl_GVjPWzcVe519Kgc2TN9s1nxYRDKE` no SHA exato, HTML/JS/CSS HTTP 200.
 
+### Compras · Decimal no preço digitado da NFC-e (#861)
+
+[#861 publicado](https://github.com/welitonsp/quantum-finance/pull/861) em `6efd703401f435496ab3e70bae8de045a29cf6c8`. O campo de preço unitário editado na revisão da NFC-e interpreta `1.23` e `1,23` como R$ 1,23 e preserva o agrupamento explícito `1.234,56`. Entradas ambíguas, mal agrupadas, zero e valores acima do limite seguro de centavos são recusados antes de gravar. Sem arredondamento nem mudança na leitura dos arquivos, histórico, API ou banco. M-03, C04, C06 e item 12 seguem abertos.
+
+50 testes direcionados por fuso (São Paulo e UTC), dados fictícios e callbacks simulados; quatro casos reproduzidos antes. [CI/Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/48967807468), [Security](https://github.com/welitonsp/quantum-finance/actions/runs/48967807510), [prévia](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/6AgA7qkPRfYfE7NY43KU8Kqq7r9g) e [domínio oficial](https://quantum-finance-pi.vercel.app/) aprovados. Deploy `dpl_92VhTvJECJ9Av4hL64CHmK3B44EK` no SHA exato, HTML/JS/CSS HTTP 200.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).
