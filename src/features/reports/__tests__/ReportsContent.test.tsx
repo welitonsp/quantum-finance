@@ -44,6 +44,56 @@ function localKey(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
+describe('ReportsContent — datas não confirmadas', () => {
+  it('separa uma despesa de data impossível no recorte datado, mas a preserva em Todo o Histórico com aviso', () => {
+    vi.setSystemTime(new Date(2026, 4, 12, 12));
+    try {
+      const rows = [
+        expense({ id: 'known', date: '2026-05-02', value_cents: cents(20000) }),
+        expense({ id: 'invalid-date', category: 'Despesa sem competência', date: '2026-04-31', value_cents: cents(80000) }),
+      ];
+      render(<ReportsContent transactions={rows} />);
+      expect(screen.getByRole('status')).toHaveTextContent('Despesas sem data válida ficaram fora deste período');
+      expect(screen.queryByText(/Despesa sem competência/)).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Ver Dicas da IA' })).not.toBeInTheDocument();
+
+      fireEvent.change(screen.getByRole('combobox', { name: 'Período das despesas' }), { target: { value: 'all' } });
+      expect(screen.getByRole('status')).toHaveTextContent('Todo o Histórico inclui despesas sem data válida');
+      expect(screen.getByText(/Despesa sem competência/)).toBeVisible();
+      expect(screen.queryByRole('button', { name: 'Ver Dicas da IA' })).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('não mostra evolução dos saldos com receita sem data válida e retoma ao corrigi-la', () => {
+    vi.setSystemTime(new Date(2026, 4, 12, 12));
+    try {
+      const income = expense({ id: 'income', type: 'entrada', date: 'not-a-date' });
+      const known = expense({ id: 'known', date: '2026-05-03' });
+      const { rerender } = render(<ReportsContent transactions={[known, income]} />);
+      expect(screen.queryByRole('status')).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole('tab', { name: 'Tendências' }));
+      expect(screen.getByText('Evolução indisponível: há lançamentos sem data válida para a análise mensal.')).toBeVisible();
+
+      rerender(<ReportsContent transactions={[known, { ...income, date: '2026-05-04' }]} />);
+      expect(screen.queryByText(/Evolução indisponível/)).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('não pausa tendências devido a datas inválidas de transferências ou quitações fora dos cálculos existentes', () => {
+    const valid = expense({ id: 'known', date: localKey(new Date()) });
+    const transfer = expense({ id: 'transfer', type: 'transferencia', date: 'not-a-date' });
+    const invoice = expense({ id: 'invoice', paidInvoiceMonth: '2026-04', date: 'not-a-date' });
+    render(<ReportsContent transactions={[valid, transfer, invoice]} />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Tendências' }));
+    expect(screen.queryByText(/Evolução indisponível/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+});
+
 describe('ReportsContent — parcelas futuras fora do período', () => {
   it('não conta lançamentos com data depois de hoje, mas conta os de hoje', () => {
     const hoje = new Date();
