@@ -421,11 +421,11 @@ describe('ImportButton — ajuste de saldo OFX', () => {
   };
   const second = { ...first, id: 'segunda', description: 'Compra fictícia B', fitId: 'ficticio-b' };
 
-  async function openStatement(rows: typeof first[], history: unknown[], save: () => Promise<{ added: number; duplicates: number }>) {
+  async function openStatement(rows: typeof first[], history: unknown[], save: () => Promise<{ added: number; duplicates: number }>, balanceDate = '2026-12-04') {
     backendMock.value = 'supabase';
     accountsMock.mockReturnValue([{ id: 'acc-a', name: 'Conta fictícia', type: 'corrente' }]);
     cardsMock.mockReturnValue([]);
-    parseMock.mockResolvedValueOnce(Object.assign(rows, { statementBalance: { date: '2026-12-04', cents: 99_000 } }));
+    parseMock.mockResolvedValueOnce(Object.assign(rows, { statementBalance: { date: balanceDate, cents: 99_000 } }));
     historyMock.mockResolvedValueOnce({ status: 'complete', rows: history });
     balanceMock.mockResolvedValue(undefined);
     render(<ImportButton uid="uid-test" onImportTransactions={save} />);
@@ -500,6 +500,27 @@ describe('ImportButton — ajuste de saldo OFX', () => {
     expect(await screen.findByRole('button', { name: 'Revisar vínculos' })).toBeVisible();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(balanceMock).not.toHaveBeenCalled();
+  });
+
+  it('avisa que o saldo anterior ao primeiro lançamento não será ajustado, mas permite importar', async () => {
+    const save = vi.fn().mockResolvedValue({ added: 1, duplicates: 0 });
+    await openStatement([first], [], save, '2026-12-02');
+    fireEvent.click(await screen.findByRole('button', { name: 'Revisar vínculos' }));
+    expect(screen.getByText(/a data do saldo é anterior ao primeiro lançamento/)).toBeVisible();
+    expect(screen.queryByRole('checkbox', { name: /Ajustar saldo para/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Importar 1 transação' }));
+    await screen.findByText('Ingestão Concluída');
+    expect(save).toHaveBeenCalledOnce();
+    expect(balanceMock).not.toHaveBeenCalled();
+  });
+
+  it('não oferece ajuste isolado para saldo anterior ao primeiro lançamento', async () => {
+    const save = vi.fn();
+    await openStatement([first], [{ ...first, id: 'anterior', accountId: 'acc-a' }], save, '2026-12-02');
+    expect(await screen.findByText(/a data do saldo é anterior ao primeiro lançamento/)).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Ajustar saldo' })).not.toBeInTheDocument();
+    expect(balanceMock).not.toHaveBeenCalled();
+    expect(save).not.toHaveBeenCalled();
   });
 
   it('não oferece ajuste quando uma linha foi descartada na conciliação', async () => {
