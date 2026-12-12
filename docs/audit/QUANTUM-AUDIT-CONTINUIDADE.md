@@ -806,6 +806,12 @@ No teste de São Paulo, 30/11 às 22h30 retornava 01/12 no fallback UTC. Após a
 
 36 testes direcionados por fuso (São Paulo e UTC), dados fictícios e gravação simulada; 2 regressões de bloqueio reproduzidas antes do ajuste. [CI/Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/48951555557), [Security](https://github.com/welitonsp/quantum-finance/actions/runs/48951555633), [prévia](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/6abR5hWoEfiPr96FZM3L6JUm5mQB) e [domínio oficial](https://quantum-finance-pi.vercel.app/) aprovados. Deploy `dpl_B4mbqXRjFVT9PycrRdFr7SvsF7Vz` no SHA exato, HTML/JS/CSS HTTP 200.
 
+### Compras · Preço unitário decimal no XML da NFC-e (#857)
+
+[#857 publicado](https://github.com/welitonsp/quantum-finance/pull/857) em `451400cf16970a2363891b9136ccdb585732ef7b`. A revisão interpreta o ponto decimal do XML e do resultado normalizado do PDF separadamente dos separadores brasileiros do HTML. No XML, `1.230` vira R$ 1,23; `1.234` com quantidade 5 e total da linha R$ 6,17 fica sem preço sugerido até ajuste, sem arredondamento. Para quantidade 1, preserva o fallback do total do item. Não muda preços já gravados, banco ou consulta fiscal. M-03, C04, C06 e item 12 seguem abertos.
+
+40 testes direcionados por fuso (São Paulo e UTC), com preços fictícios e persistência simulada; três regressões de XML reproduzidas antes. [CI/Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/48956929691), [Security](https://github.com/welitonsp/quantum-finance/actions/runs/48956929628), [prévia](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/NTLjopWkgaVH8tab1jiC78bZS35q) e [domínio oficial](https://quantum-finance-pi.vercel.app/) aprovados. Deploy `dpl_Gau5bLE2R4sFfD5fFcCqUichf2Kr` no SHA exato, HTML/JS/CSS HTTP 200.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).
