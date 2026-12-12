@@ -836,6 +836,12 @@ No teste de São Paulo, 30/11 às 22h30 retornava 01/12 no fallback UTC. Após a
 
 56 testes direcionados em São Paulo e UTC e teste de QR fictício em vídeo no Chromium móvel emulado, sem tráfego externo. Sem teste em iPhone físico ou NFC-e real. [CI/Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/48984512701), [Security](https://github.com/welitonsp/quantum-finance/actions/runs/48984512770), [prévia](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/45AmpehUSusc9xxFWyW4JRdvm9bJ) e [domínio oficial](https://quantum-finance-pi.vercel.app/) aprovados. Deploy `dpl_E34K5YERtWkQt39wc4gHy9oBzB1c` no SHA exato, HTML/JS/CSS HTTP 200 e câmera permitida apenas à própria origem; microfone e demais bloqueios preservados. M-03, C04, C06 e item 12 seguem abertos.
 
+### Compras · Edição de chave encerra a câmera (#867)
+
+[#867 publicado](https://github.com/welitonsp/quantum-finance/pull/867) em `28cb5bc0c0881da89ca27cab8602a204945bf5d5`. Editar a chave ou o link no importador encerra a leitura pela câmera. Se a autorização da câmera chegar depois, a captura é liberada sem substituir a edição manual. Nada é gravado por esse fluxo; PDF, XML, colagem, foto e validação da nota permanecem.
+
+57 testes direcionados em cada fuso (São Paulo e UTC), com dados fictícios; a regressão falhou antes do ajuste. [CI/Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/48987940752), [Security](https://github.com/welitonsp/quantum-finance/actions/runs/48987940757), [prévia](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/3ryDZms4WBhQ7xkop2HCYFqrxmme) e [domínio oficial](https://quantum-finance-pi.vercel.app/) aprovados. Deploy `dpl_A5ywYbMToRWSTuEByc6tP2HYAiEH` no SHA exato, HTML/JS/CSS 200 e política de câmera inalterada. M-03, C04, C06 e item 12 seguem abertos.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).
