@@ -98,12 +98,16 @@ function deriveUnitPriceCents(
   return 0 as Centavos;
 }
 
-/** Entrada BRL do usuário ("12,34") → centavos; inválida → null. */
-function parseBrlInput(raw: string): Centavos | null {
-  const normalized = raw.trim().replace(/R\$/gi, '').replace(/\s+/g, '').replace(/\./g, '').replace(',', '.');
-  if (!/^\d+(\.\d{1,2})?$/.test(normalized)) return null;
+/** Preço digitado em reais, com vírgula ou ponto decimal; não adivinha agrupamentos. */
+function parseManualUnitPrice(raw: string): Centavos | null {
+  const input = raw.trim().replace(/^R\$\s*/i, '');
+  const groupedBrl = /^\d{1,3}(?:\.\d{3})+,\d{1,2}$/;
+  const plain = /^\d+(?:[.,]\d{1,2})?$/;
+  if (!groupedBrl.test(input) && !plain.test(input)) return null;
+  const normalized = input.includes(',') ? input.replace(/\./g, '').replace(',', '.') : input;
   const cents = new Decimal(normalized).times(100);
-  return cents.isInteger() ? (cents.toNumber() as Centavos) : null;
+  return cents.isInteger() && cents.gt(0) && cents.lte(Number.MAX_SAFE_INTEGER)
+    ? cents.toNumber() as Centavos : null;
 }
 
 export default function NfceImportPanel({ onClose, onRecordObservation, onRecordTributos, referenceHistory }: Props) {
@@ -254,7 +258,7 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
       return;
     }
     if (pendingPrice > 0) {
-      toast.error(`${pendingPrice} item(ns) sem preço unitário válido. Ajuste antes de confirmar.`);
+      toast.error(`${pendingPrice} item(ns) sem preço unitário válido. Use até duas casas decimais, como 12,34 ou 12.34.`);
       return;
     }
     const confirmedAt = new Date();
@@ -455,7 +459,7 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
                           defaultValue={item.unitPriceCents > 0 ? (item.unitPriceCents / 100).toFixed(2).replace('.', ',') : ''}
                           placeholder="0,00"
                           onChange={(e) => {
-                            const cents = parseBrlInput(e.target.value);
+                            const cents = parseManualUnitPrice(e.target.value);
                             updateItem(i, { unitPriceCents: (cents ?? 0) as Centavos });
                           }}
                           className={`w-full mt-1 bg-quantum-bg border rounded-lg px-2 py-1.5 text-sm font-mono text-quantum-fg focus:outline-none focus:border-blue-500 ${item.unitPriceCents <= 0 ? 'border-amber-500/60' : 'border-quantum-border'}`}
