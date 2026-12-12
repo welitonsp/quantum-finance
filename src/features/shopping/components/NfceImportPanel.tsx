@@ -333,7 +333,7 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
                 Escaneie o QR Code, selecione uma foto, cole o link oficial ou digite a chave.
               </p>
               {!busy && (
-                <NfceQrCamera onRead={(url) => { setAccessInput(url); setQrRead(true); }} />
+                <NfceQrCamera key={accessInput} onRead={(url) => { setAccessInput(url); setQrRead(true); }} />
               )}
               <label className="block text-xs text-quantum-fg">
                 {qrLoading ? 'Lendo QR Code…' : 'Selecionar imagem do QR Code'}
