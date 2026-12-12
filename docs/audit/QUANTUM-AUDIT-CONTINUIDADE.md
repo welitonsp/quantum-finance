@@ -762,6 +762,14 @@ HEAD `fb6de8e`: 14/14 testes locais em São Paulo e UTC com fixtures fictícias,
 
 O [portal oficial de Goiás](https://nfeweb.sefaz.go.gov.br/nfeweb/sites/nfe/consulta-completa) oferece consulta pública interativa. A documentação do [serviço de protocolo](https://moc.sped.fazenda.pr.gov.br/NFe_NFCe/NFeConsultaProtocolo.html) não prevê itens no retorno, e a [consulta de arquivos XML](https://goias.gov.br/economia/consultas-e-servicos-2/) está na seção de acesso por certificado. Não foi confirmada fonte pública gratuita para buscar produtos da NFC-e de Goiás somente pela chave. Sem cadastro, custo ou envio de chave real a terceiros. Prioridade para a importação automática com revisão explícita quando houver fonte gratuita autorizada; por ora, melhorar o fluxo sem XML.
 
+### Compras · Leitura local do PDF da NFC-e (#843)
+
+[#843 publicado](https://github.com/welitonsp/quantum-finance/pull/843) em `36e2bd069160cb9ef42477b40607c65de49c1e05`. O PDF do Nota Fiscal Goiana com texto selecionável e leiaute reconhecido é lido no aparelho (até 2 MB, 12 páginas e 20 mil células de texto). O Quantum valida a chave e confere a tabela de itens com o total de produtos, separado do total da nota. Valores unitários que não podem ser representados exatamente em centavos exigem revisão. Nada é gravado antes da confirmação. Sem OCR, envio do arquivo, API ou alteração de banco.
+
+22 testes direcionados por fuso (São Paulo e UTC), incluindo leitura real com PDF.js de um PDF sintético de três páginas. Não foi testada uma nota real. Chave e link de QR continuam no fluxo assistido; a busca automática por chave segue pendente de fonte gratuita e autorizada. M-03, C04, C06 e item 12 continuam abertos.
+
+[CI e Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/48915320395), [Security](https://github.com/welitonsp/quantum-finance/actions/runs/48915320421) e [prévia Vercel](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2WdnkRegpk5srCfWtno9VhaJcQ1S) aprovados. O [domínio oficial](https://quantum-finance-pi.vercel.app/) respondeu HTTP 200 no HTML, JS e CSS do deploy `dpl_8if8YKJ7xjeZzv5J2mXSvfz5j4qg`.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).
