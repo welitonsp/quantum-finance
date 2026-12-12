@@ -794,6 +794,12 @@ No teste de São Paulo, 30/11 às 22h30 retornava 01/12 no fallback UTC. Após a
 
 38 testes direcionados por fuso (São Paulo e UTC), com notas fictícias e adaptadores isolados. [CI/Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/48938005621), [Security](https://github.com/welitonsp/quantum-finance/actions/runs/48938005791), [prévia](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/AEAKngxYHwD1fAGz9Qet9TcwHeU7) e [domínio oficial](https://quantum-finance-pi.vercel.app/) aprovados. Deploy `dpl_4peFhA4cSiKUmg847ETu2pQXkH1Y` com HTML/JS/CSS HTTP 200.
 
+### Compras · Bloqueio de NFC-e XML com uso denegado (#853)
+
+[#853 publicado](https://github.com/welitonsp/quantum-finance/pull/853) em `23bf2d72dbc2504d677dd898c9f1c17f37ec712e`. O leitor local bloqueia XML `nfeProc` se o protocolo vinculado à mesma chave indicar uso denegado (110 e códigos históricos 301, 302, 303). Protocolo presente com vínculo ou status malformado é recusado; XML sem protocolo segue aceito, sem presunção de autorização. Não consulta a SEFAZ, não verifica autenticidade nem cancelamento posterior e não altera os fluxos PDF, QR e HTML ou o banco. M-03, C04, C06 e item 12 seguem abertos.
+
+33 testes direcionados por fuso (São Paulo e UTC), com XML fictício e gravação simulada; 8 regressões de bloqueio reproduzidas antes da correção. [CI/Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/48946100470), [Security](https://github.com/welitonsp/quantum-finance/actions/runs/48946100479), [prévia](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/3HQTy98UmysE3eTqhSco8Q5qLZmC) e [domínio oficial](https://quantum-finance-pi.vercel.app/) aprovados. Deploy `dpl_6AchhVurTiHECSNDe7twjZYQFHpf` no SHA exato, HTML/JS/CSS HTTP 200.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).
