@@ -26,7 +26,8 @@ describe('cobertura do histórico dos simuladores', () => {
   });
 
   it('preserva a indicação de erro monetário em histórico com data válida', () => {
-    const missingAmount = { ...tx('2026-03-10'), value_cents: undefined };
+    const missingAmount = tx('2026-03-10');
+    delete missingAmount.value_cents;
     expect(buildSimulationHistory([missingAmount], '2026-05')).toEqual({
       status: 'unavailable', stats: null, reason: 'amount',
     });
