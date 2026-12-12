@@ -78,6 +78,26 @@ beforeEach(() => vi.clearAllMocks());
 
 describe('NfceImportPanel', () => {
 
+  it('abre revisão do código HTML de uma só nota mesmo sem contagem declarada', async () => {
+    const { onRecord } = setup();
+    await pasteAndAnalyze(CLIPBOARD_HTML.replace(/<div id="linhaTotal"><label>Qtd\. total de itens:<\/label>.*?<\/div>/, ''));
+    expect(screen.getByText('ARROZ FICTÍCIO')).toBeInTheDocument();
+    expect(screen.getByText('TOMATE FICTÍCIO')).toBeInTheDocument();
+    expect(onRecord).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['duas tabelas', CLIPBOARD_HTML.replace('</table>', '</table><table id="tabResult">' + row('FEIJÃO DE OUTRA NOTA', 'UN', '1', '4,00', '4,00') + '</table>')],
+    ['duas chaves', CLIPBOARD_HTML.replace('</body>', '<span class="chave">52260711222333000181650010000001241123456787</span></body>')],
+  ])('recusa código HTML ambíguo com %s antes da revisão', async (_label, html) => {
+    const { onRecord } = setup();
+    const toast = (await import('react-hot-toast')).default;
+    await pasteAndAnalyze(html);
+    expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/uma única nfc-e/i));
+    expect(screen.queryByRole('button', { name: /registrar.*preços/i })).not.toBeInTheDocument();
+    expect(onRecord).not.toHaveBeenCalled();
+  });
+
   const protocol = (status: string, key = CHAVE_VALIDA) =>
     `<protNFe><infProt><chNFe>${key}</chNFe><cStat>${status}</cStat></infProt></protNFe>`;
 

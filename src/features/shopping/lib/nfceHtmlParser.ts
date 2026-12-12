@@ -95,12 +95,20 @@ function parseNfceHtmlContent(html: string, fromClipboardSelection: boolean): Nf
   template.innerHTML = html;
   const doc = template.content;
   for (const el of doc.querySelectorAll('script, style, noscript, head, template')) el.remove();
-  if (fromClipboardSelection && (
-    doc.querySelectorAll('#tabResult').length !== 1 || doc.querySelectorAll('.chave').length !== 1
-  )) throw clipboardIncomplete();
+  const itemTables = doc.querySelectorAll('#tabResult');
+  const keyElements = doc.querySelectorAll('.chave');
+  if (itemTables.length > 1 || keyElements.length > 1) {
+    throw new NfceParseError(
+      'campo_obrigatorio_ausente',
+      'Cole o conteúdo de uma única NFC-e por vez, com uma tabela de produtos e uma chave de acesso.',
+    );
+  }
+  if (fromClipboardSelection && (itemTables.length !== 1 || keyElements.length !== 1)) {
+    throw clipboardIncomplete();
+  }
 
   // Chave de acesso: âncora de confiança — sem ela (com DV válido), rejeita.
-  const chaveEl = doc.querySelector('.chave');
+  const chaveEl = keyElements[0];
   const displayedKey = textContent(chaveEl).replace(/\s+/g, '');
   if (fromClipboardSelection && !/^\d{20}65\d{22}$/.test(displayedKey)) throw clipboardIncomplete();
   const chaveAcesso = extractChaveAcesso(displayedKey)
@@ -112,7 +120,7 @@ function parseNfceHtmlContent(html: string, fromClipboardSelection: boolean): Nf
     );
   }
 
-  const rows = Array.from(doc.querySelectorAll('#tabResult tr'));
+  const rows = Array.from(itemTables[0]?.querySelectorAll('tr') ?? []);
   const itens: NfceItem[] = [];
   const knownUnits = /^(?:UN|UND|UNID|PC|KG|G|GR|L|LT|LTS|ML|CX|PCT|PT|DZ)$/i;
   for (const row of rows) {
