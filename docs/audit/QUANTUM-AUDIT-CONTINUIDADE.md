@@ -824,6 +824,12 @@ No teste de São Paulo, 30/11 às 22h30 retornava 01/12 no fallback UTC. Após a
 
 50 testes direcionados por fuso (São Paulo e UTC), dados fictícios e callbacks simulados; quatro casos reproduzidos antes. [CI/Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/48967807468), [Security](https://github.com/welitonsp/quantum-finance/actions/runs/48967807510), [prévia](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/6AgA7qkPRfYfE7NY43KU8Kqq7r9g) e [domínio oficial](https://quantum-finance-pi.vercel.app/) aprovados. Deploy `dpl_92VhTvJECJ9Av4hL64CHmK3B44EK` no SHA exato, HTML/JS/CSS HTTP 200.
 
+### Compras · Chave na linha seguinte do PDF (#863)
+
+[#863 publicado](https://github.com/welitonsp/quantum-finance/pull/863) em `a2b0063a443f0d431f97bc31a62d6cd5dcaffe1c`. O leitor de PDF de NFC-e reconhece os 44 dígitos quando estão logo abaixo do rótulo isolado, próximos e alinhados na mesma página. O fluxo continua conferindo o dígito verificador, o modelo 65, chaves conflitantes e totais. Sem OCR, consulta externa ou alterações de banco. A leitura do QR pela câmera é a próxima melhoria e não implica baixar produtos pelo QR. M-03, C04, C06 e item 12 permanecem abertos.
+
+11 testes direcionados em cada fuso (São Paulo e UTC), com leiaute e dados fictícios, e checagem de tipos. [CI/Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/48972702455), [Security](https://github.com/welitonsp/quantum-finance/actions/runs/48972702453), [prévia](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/7jaj86BdUW4Yxd89KL1xaFWNsv4T) e [domínio oficial](https://quantum-finance-pi.vercel.app/) aprovados. Deploy `dpl_C6zgT8eq75yNtBkr3iHiGcoP3LzG` no SHA exato, HTML/JS/CSS HTTP 200.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).
