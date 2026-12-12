@@ -69,12 +69,42 @@ function stripLabel(el: Element | null | undefined): string {
  * Determinístico, sem rede. Lança NfceParseError com código estável.
  */
 export function parseNfceHtml(html: string): NfceParseResult {
-  const doc = new DOMParser().parseFromString(html, 'text/html');
+  return parseNfceHtmlContent(html, false);
+}
+
+const MAX_CLIPBOARD_HTML_BYTES = 512 * 1024;
+
+export function parseNfceClipboardHtml(html: string): NfceParseResult {
+  if (html.length > MAX_CLIPBOARD_HTML_BYTES || new TextEncoder().encode(html).length > MAX_CLIPBOARD_HTML_BYTES) {
+    throw clipboardIncomplete();
+  }
+  return parseNfceHtmlContent(html, true);
+}
+
+function clipboardIncomplete(): NfceParseError {
+  return new NfceParseError(
+    'campo_obrigatorio_ausente',
+    'Não consegui confirmar todos os itens copiados. Copie a página inteira da consulta ou selecione o PDF ou XML da nota.',
+  );
+}
+
+function parseNfceHtmlContent(html: string, fromClipboardSelection: boolean): NfceParseResult {
+  // O conteúdo nunca é anexado à página. Imagens, scripts e outros
+  // subrecursos ficam no documento inerte do template.
+  const template = document.createElement('template');
+  template.innerHTML = html;
+  const doc = template.content;
+  for (const el of doc.querySelectorAll('script, style, noscript, head, template')) el.remove();
+  if (fromClipboardSelection && (
+    doc.querySelectorAll('#tabResult').length !== 1 || doc.querySelectorAll('.chave').length !== 1
+  )) throw clipboardIncomplete();
 
   // Chave de acesso: âncora de confiança — sem ela (com DV válido), rejeita.
   const chaveEl = doc.querySelector('.chave');
-  const chaveAcesso = extractChaveAcesso(textContent(chaveEl).replace(/\s+/g, ''))
-    ?? extractChaveAcesso(html.replace(/[\s.-]+/g, ''));
+  const displayedKey = textContent(chaveEl).replace(/\s+/g, '');
+  if (fromClipboardSelection && !/^\d{20}65\d{22}$/.test(displayedKey)) throw clipboardIncomplete();
+  const chaveAcesso = extractChaveAcesso(displayedKey)
+    ?? (fromClipboardSelection ? null : extractChaveAcesso(html.replace(/[\s.-]+/g, '')));
   if (!chaveAcesso) {
     throw new NfceParseError(
       'chave_ausente',
@@ -84,9 +114,18 @@ export function parseNfceHtml(html: string): NfceParseResult {
 
   const rows = Array.from(doc.querySelectorAll('#tabResult tr'));
   const itens: NfceItem[] = [];
+  const knownUnits = /^(?:UN|UND|UNID|PC|KG|G|GR|L|LT|LTS|ML|CX|PCT|PT|DZ)$/i;
   for (const row of rows) {
     const desc = row.querySelector('.txtTit');
     const valorEl = row.querySelector('.valor');
+    if (fromClipboardSelection && (desc || valorEl)) {
+      const quantity = stripLabel(row.querySelector('.Rqtd'));
+      if (!textContent(desc) || !textContent(valorEl) ||
+        !knownUnits.test(stripLabel(row.querySelector('.RUN'))) ||
+        !/^\d+(?:[.,]\d+)?$/.test(quantity) || !/[1-9]/.test(quantity) ||
+        !stripLabel(row.querySelector('.RvlUnit'))
+      ) throw clipboardIncomplete();
+    }
     if (!desc || !valorEl) continue; // linha de layout, não de item
 
     const codigoRaw = textContent(row.querySelector('.RCod'));
@@ -112,10 +151,14 @@ export function parseNfceHtml(html: string): NfceParseResult {
   // Federal 12.741/2012)" e, quando a UF já exibe, linhas de IBS e CBS.
   let totalNotaCents: Centavos | null = null;
   let valorAPagar: Centavos | null = null;
+  const declaredItemCounts: string[] = [];
   const tributos: NfceTributos = { aproximadoCents: null, ibsCents: null, cbsCents: null };
   for (const linha of Array.from(doc.querySelectorAll('#totalNota #linhaTotal, #linhaTotal'))) {
     const label = textContent(linha.querySelector('label')).toLowerCase();
     const num = linha.querySelector('.totalNumb');
+    if (fromClipboardSelection && /^q(?:td\.?|tde\.?|uantidade) total de itens\s*:?$/.test(label)) {
+      declaredItemCounts.push(textContent(num));
+    }
     if (!num) continue;
     if (label.includes('tributo')) tributos.aproximadoCents ??= optionalBrlToCents(textContent(num));
     else if (/\bibs\b/.test(label)) tributos.ibsCents ??= optionalBrlToCents(textContent(num));
@@ -123,6 +166,10 @@ export function parseNfceHtml(html: string): NfceParseResult {
     else if (label.includes('valor total')) totalNotaCents = brlToCents(textContent(num), 'valor total');
     else if (label.includes('valor a pagar')) valorAPagar = brlToCents(textContent(num), 'valor a pagar');
   }
+  const declaredCount = declaredItemCounts[0] ?? '';
+  if (fromClipboardSelection && (
+    declaredItemCounts.length !== 1 || !/^\d{1,5}$/.test(declaredCount) || Number(declaredCount) !== itens.length
+  )) throw clipboardIncomplete();
   const total = totalNotaCents ?? valorAPagar;
   if (total === null) {
     throw new NfceParseError('campo_obrigatorio_ausente', 'Total da nota não encontrado no HTML.');
@@ -133,7 +180,7 @@ export function parseNfceHtml(html: string): NfceParseResult {
   if (!emitenteNome) {
     throw new NfceParseError('campo_obrigatorio_ausente', 'Nome do emitente não encontrado no HTML.');
   }
-  const cnpjMatch = (doc.body?.textContent ?? '').match(/CNPJ:?\s*([\d./-]{14,18})/i);
+  const cnpjMatch = (doc.textContent ?? '').match(/CNPJ:?\s*([\d./-]{14,18})/i);
   const emitenteCnpj = cnpjMatch?.[1]?.replace(/\D/g, '') ?? '';
   if (!/^\d{14}$/.test(emitenteCnpj)) {
     throw new NfceParseError('campo_obrigatorio_ausente', 'CNPJ do emitente não encontrado no HTML.');

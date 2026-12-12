@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import NfceImportPanel from '../components/NfceImportPanel';
 
@@ -26,6 +26,32 @@ const XML_FIXTURE = `<?xml version="1.0"?>
   <total><ICMSTot><vNF>49.62</vNF></ICMSTot></total>
 </infNFe></NFe></nfeProc>`;
 
+
+const row = (description: string, unit: string, quantity: string, price: string, total: string) => `
+<tr><td><span class="txtTit">${description}</span>
+<span class="Rqtd"><strong>Qtde.:</strong>${quantity}</span>
+<span class="RUN"><strong>UN:</strong>${unit}</span>
+<span class="RvlUnit"><strong>Vl. Unit.:</strong>${price}</span></td>
+<td><span class="valor">${total}</span></td></tr>`;
+
+const FIRST_ROW = row('ARROZ FICTÍCIO', 'UN', '2', '21,45', '42,90');
+const SECOND_ROW = row('TOMATE FICTÍCIO', 'KG', '1', '6,72', '6,72');
+const CLIPBOARD_HTML = `<!doctype html><html><head><title>Consulta fictícia</title></head><body>
+<div class="txtTopo">LOJA FICTÍCIA LTDA</div><div>CNPJ: 11.222.333/0001-81</div>
+<table id="tabResult">${FIRST_ROW}${SECOND_ROW}</table>
+<div id="totalNota">
+  <div id="linhaTotal"><label>Qtd. total de itens:</label><span class="totalNumb">2</span></div>
+  <div id="linhaTotal"><label>Valor a pagar R$:</label><span class="totalNumb">45,62</span></div>
+</div>
+<span class="chave">5226 0711 2223 3300 0181 6500 1000 0001 2311 2345 6780</span>
+</body></html>`;
+
+function pasteFormattedReceipt(html: string) {
+  return fireEvent.paste(screen.getByLabelText(/conteúdo da nfc-e/i), {
+    clipboardData: { getData: (type: string) => type === 'text/html' ? html : 'Consulta de NFC-e' },
+  });
+}
+
 function setup(onRecord = vi.fn().mockResolvedValue('obs-id')) {
   const onClose = vi.fn();
   render(<NfceImportPanel onClose={onClose} onRecordObservation={onRecord} />);
@@ -43,6 +69,24 @@ async function pasteAndAnalyze(content: string) {
 beforeEach(() => vi.clearAllMocks());
 
 describe('NfceImportPanel', () => {
+  it('abre revisão ao colar a página formatada com os itens completos, sem gravar', () => {
+    const { onRecord } = setup();
+    pasteFormattedReceipt(CLIPBOARD_HTML);
+    expect(screen.getByText('ARROZ FICTÍCIO')).toBeInTheDocument();
+    expect(screen.getByText('TOMATE FICTÍCIO')).toBeInTheDocument();
+    expect(onRecord).not.toHaveBeenCalled();
+  });
+
+  it('mantém o campo aberto se a seleção perder um item, sem liberar gravação', async () => {
+    const { onRecord } = setup();
+    const toast = (await import('react-hot-toast')).default;
+    pasteFormattedReceipt(CLIPBOARD_HTML.replace(SECOND_ROW, ''));
+    expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/copie a página inteira/i));
+    expect(screen.getByLabelText(/conteúdo da nfc-e/i)).toBeInTheDocument();
+    expect(screen.queryByText('ARROZ FICTÍCIO')).not.toBeInTheDocument();
+    expect(onRecord).not.toHaveBeenCalled();
+  });
+
   it('analisa XML colado e mostra a revisão com emitente, chave e itens', async () => {
     setup();
     await pasteAndAnalyze(XML_FIXTURE);

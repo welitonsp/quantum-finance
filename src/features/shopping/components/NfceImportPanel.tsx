@@ -8,7 +8,7 @@
 // então confirma. Cada item confirmado vira uma priceObservation via a
 // callable server-trusted recordPriceObservation.
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ClipboardEvent } from 'react';
 import { ClipboardPaste, X, AlertTriangle, CheckCircle2, Landmark } from 'lucide-react';
 import toast from 'react-hot-toast';
 import Decimal from 'decimal.js';
@@ -17,7 +17,7 @@ import type { Centavos } from '../../../shared/types/money';
 import type { PriceObservationCreateInput } from '../../../shared/schemas/shoppingSchemas';
 import { parseGoNfceAccessEntry } from '../lib/nfceAccessEntry';
 import { NfcePdfImportError } from '../lib/nfcePdfLayout';
-import { parseNfceDocument } from '../lib/nfceHtmlParser';
+import { parseNfceClipboardHtml, parseNfceDocument } from '../lib/nfceHtmlParser';
 import { NfceParseError, temTributos, type NfceParseResult } from '../lib/nfceParser';
 import type { SalvarTributosResultado } from '../hooks/useNfceTributos';
 
@@ -138,6 +138,23 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
         ? error.message
         : 'Não foi possível interpretar o conteúdo colado.';
       toast.error(msg);
+    }
+  };
+
+  const handleClipboardPaste = (event: ClipboardEvent<HTMLTextAreaElement>) => {
+    const plain = event.clipboardData.getData('text/plain').trimStart();
+    // Código XML/HTML colado como texto continua disponível para o botão Analisar.
+    if (plain.startsWith('<')) return;
+    const html = event.clipboardData.getData('text/html');
+    if (!/<table\b[^>]*\bid\s*=\s*(?:"tabResult"|'tabResult'|tabResult(?=[\s>]))/i.test(html)) return;
+    event.preventDefault();
+    if (busy || !checkAccessInput()) return;
+    try {
+      showReview(parseNfceClipboardHtml(html));
+    } catch (error) {
+      toast.error(error instanceof NfceParseError
+        ? error.message
+        : 'Não foi possível ler a página copiada. Use o PDF ou XML da NFC-e.');
     }
   };
 
@@ -312,7 +329,7 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
               )}
             </div>
             <p className="text-sm text-quantum-muted">
-              Já tem o documento? Selecione o <strong>XML ou PDF do Nota Fiscal Goiana</strong>, ou cole o XML ou HTML. A leitura dos produtos ocorre no seu dispositivo.
+              Selecione o <strong>XML ou PDF do Nota Fiscal Goiana</strong>, ou copie a página inteira da consulta e cole no campo abaixo. A leitura ocorre no seu dispositivo.
             </p>
             <label className="block text-sm text-quantum-fg">
               {fileLoading ? 'Lendo documento…' : 'Selecionar XML ou PDF'}
@@ -332,7 +349,8 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
             <textarea
               value={rawInput}
               onChange={(e) => setRawInput(e.target.value)}
-              placeholder="Cole aqui o XML ou o HTML da consulta da NFC-e…"
+              onPaste={handleClipboardPaste}
+              placeholder="Cole aqui a página da consulta ou o código XML/HTML da NFC-e…"
               aria-label="Conteúdo da NFC-e"
               rows={10}
               className="w-full bg-quantum-bg border border-quantum-border rounded-xl p-3 text-xs font-mono text-quantum-fg focus:outline-none focus:border-blue-500 resize-y"
