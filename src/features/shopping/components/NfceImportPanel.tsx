@@ -219,7 +219,8 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
   const readNfceFile = async (file: File) => {
     if (!checkAccessInput()) return;
     const name = file.name.toLowerCase();
-    const isPdf = name.endsWith('.pdf');
+    const pdfWithoutExtension = !name.includes('.') && file.type === 'application/pdf';
+    const isPdf = name.endsWith('.pdf') || pdfWithoutExtension;
     if (!isPdf && (!name.endsWith('.xml') || file.size > 512 * 1024)) {
       toast.error('Selecione um XML de até 512 KB ou um PDF fiscal de até 2 MB.');
       return;
@@ -227,6 +228,9 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
     setFileLoading(true);
     try {
       if (isPdf) {
+        if (pdfWithoutExtension && (await file.slice(0, 5).text()) !== '%PDF-') {
+          throw new NfcePdfImportError('O arquivo não começa com um cabeçalho PDF válido.');
+        }
         const { readNfcePdf } = await import('../lib/nfcePdfReader');
         showReview(await readNfcePdf(file), 'pdf');
       } else {

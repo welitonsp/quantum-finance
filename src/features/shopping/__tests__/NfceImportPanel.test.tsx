@@ -478,6 +478,45 @@ describe('NfceImportPanel', () => {
     await waitFor(() => expect(onRecord).toHaveBeenCalledTimes(2));
   });
 
+  it('leva PDF identificado pelo tipo, mas sem extensão, à revisão', async () => {
+    const { parseNfceXml } = await import('../lib/nfceParser');
+    const { onRecord } = setup();
+    readPdf.mockResolvedValueOnce(parseNfceXml(XML_FIXTURE));
+    const pdf = new File(['%PDF-1.7'], 'nota-ficticia', { type: 'application/pdf' });
+    const readPrefix = vi.fn().mockResolvedValue('%PDF-');
+    const slice = vi.spyOn(pdf, 'slice').mockReturnValue({ text: readPrefix } as unknown as Blob);
+    await userEvent.upload(screen.getByLabelText(/selecionar XML ou PDF da NFC-e/i), pdf);
+    expect(await screen.findByText('ARROZ TIPO 1 5KG')).toBeInTheDocument();
+    expect(slice).toHaveBeenCalledWith(0, 5);
+    expect(readPdf).toHaveBeenCalledWith(pdf);
+    expect(onRecord).not.toHaveBeenCalled();
+  });
+
+  it('não envia arquivo sem extensão ao leitor quando o tipo PDF não corresponde ao início do arquivo', async () => {
+    const { onRecord } = setup();
+    const toast = (await import('react-hot-toast')).default;
+    const pdf = new File(['outro formato'], 'nota-ficticia', { type: 'application/pdf' });
+    vi.spyOn(pdf, 'slice').mockReturnValue({ text: async () => 'outro' } as unknown as Blob);
+    await userEvent.upload(screen.getByLabelText(/selecionar XML ou PDF da NFC-e/i), pdf);
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('O arquivo não começa com um cabeçalho PDF válido.'));
+    expect(readPdf).not.toHaveBeenCalled();
+    expect(onRecord).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['nota-ficticia', 'application/octet-stream'],
+    ['nota-ficticia.bin', 'application/pdf'],
+  ])('não presume que um arquivo de tipo ou extensão genérica seja PDF (%s)', async (name, type) => {
+    const { onRecord } = setup();
+    const toast = (await import('react-hot-toast')).default;
+    fireEvent.change(screen.getByLabelText(/selecionar XML ou PDF da NFC-e/i), {
+      target: { files: [new File(['%PDF-1.7'], name, { type })] },
+    });
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/selecione um XML/i)));
+    expect(readPdf).not.toHaveBeenCalled();
+    expect(onRecord).not.toHaveBeenCalled();
+  });
+
   it('recusa PDF com chave diferente da escolhida', async () => {
     const { parseNfceXml } = await import('../lib/nfceParser');
     const { onRecord } = setup();
