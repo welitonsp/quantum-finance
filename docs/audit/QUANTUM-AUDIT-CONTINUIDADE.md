@@ -812,6 +812,12 @@ No teste de São Paulo, 30/11 às 22h30 retornava 01/12 no fallback UTC. Após a
 
 40 testes direcionados por fuso (São Paulo e UTC), com preços fictícios e persistência simulada; três regressões de XML reproduzidas antes. [CI/Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/48956929691), [Security](https://github.com/welitonsp/quantum-finance/actions/runs/48956929628), [prévia](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/NTLjopWkgaVH8tab1jiC78bZS35q) e [domínio oficial](https://quantum-finance-pi.vercel.app/) aprovados. Deploy `dpl_Gau5bLE2R4sFfD5fFcCqUichf2Kr` no SHA exato, HTML/JS/CSS HTTP 200.
 
+### Compras · Reenvio de preços pendentes na mesma revisão (#859)
+
+[#859 publicado](https://github.com/welitonsp/quantum-finance/pull/859) em `f65137264d5a300697682ae3ef3fd9bca314bdd6`. Após falha parcial, a mesma revisão NFC-e mantém marcadas as linhas com gravação confirmada e reenvia só as pendentes selecionadas. Linhas repetidas são independentes, preços pendentes continuam editáveis ao terminar a tentativa, tributos confirmados ou já registrados não são reenviados nessa revisão. Não garante deduplicação em nova importação, recarga ou falha de confirmação de rede; não altera API, histórico nem banco. M-03, C04, C06 e item 12 seguem abertos.
+
+42 testes direcionados por fuso (São Paulo e UTC), com XML fictício e callbacks simulados; dois casos reproduzidos antes. [CI/Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/48962036824), [Security](https://github.com/welitonsp/quantum-finance/actions/runs/48962036817), [prévia](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/4XUTg6fYGkbN1LEcHFWK7rKyVBa7) e [domínio oficial](https://quantum-finance-pi.vercel.app/) aprovados. Deploy `dpl_GVjPWzcVe519Kgc2TN9s1nxYRDKE` no SHA exato, HTML/JS/CSS HTTP 200.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).
