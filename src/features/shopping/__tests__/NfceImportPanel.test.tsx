@@ -7,6 +7,9 @@ vi.mock('react-hot-toast', () => ({
   default: { success: vi.fn(), error: vi.fn() },
 }));
 
+const readQr = vi.hoisted(() => vi.fn());
+vi.mock('../lib/nfceQrImage', () => ({ readNfceQrImage: readQr, NfceQrImageError: class extends Error {} }));
+
 const readPdf = vi.hoisted(() => vi.fn());
 vi.mock('../lib/nfcePdfReader', () => ({ readNfcePdf: readPdf }));
 
@@ -67,6 +70,37 @@ describe('NfceImportPanel', () => {
     await pasteAndAnalyze(XML_FIXTURE);
     expect(screen.getByText('ARROZ TIPO 1 5KG')).toBeInTheDocument();
     expect(screen.getByText('TOMATE KG')).toBeInTheDocument();
+    expect(onRecord).not.toHaveBeenCalled();
+  });
+
+  it('lê a imagem, mas exige que o usuário abra a consulta oficial', async () => {
+    const { onRecord } = setup();
+    const qrUrl = `https://nfe.sefaz.go.gov.br/nfeweb/sites/nfce/danfeNFCe?p=${CHAVE_VALIDA}%7C3%7C1`;
+    readQr.mockResolvedValueOnce(qrUrl);
+    const picture = new File(['fictício'], 'qr-ficticio.png', { type: 'image/png' });
+    await userEvent.upload(screen.getByLabelText('Selecionar imagem do QR Code'), picture);
+    const link = await screen.findByRole('link', { name: /abrir consulta oficial/i });
+    expect(link).toHaveAttribute('href', qrUrl);
+    expect(readQr).toHaveBeenCalledWith(picture);
+    expect(screen.getByRole('status')).toHaveTextContent('QR Code lido');
+    expect(screen.queryByText('SUPERMERCADO EXEMPLO LTDA')).not.toBeInTheDocument();
+    await pasteAndAnalyze(XML_FIXTURE);
+    expect(screen.getByText('ARROZ TIPO 1 5KG')).toBeInTheDocument();
+    expect(onRecord).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [`https://example.invalid/?p=${CHAVE_VALIDA}`, /não contém um QR Code oficial/],
+    [CHAVE_VALIDA, /não contém um QR Code oficial/],
+    [null, /não encontrei um QR Code legível/i],
+  ])('não oferece consulta nem gravação se a imagem não contém QR fiscal válido (%s)', async (decoded, message) => {
+    const { onRecord } = setup();
+    const toast = (await import('react-hot-toast')).default;
+    readQr.mockResolvedValueOnce(decoded);
+    const picture = new File(['fictício'], 'qr-invalido.png', { type: 'image/png' });
+    await userEvent.upload(screen.getByLabelText('Selecionar imagem do QR Code'), picture);
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(message)));
+    expect(screen.queryByRole('link', { name: /abrir consulta oficial/i })).not.toBeInTheDocument();
     expect(onRecord).not.toHaveBeenCalled();
   });
 

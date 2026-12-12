@@ -99,6 +99,9 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
   const [rawInput, setRawInput] = useState('');
   const [accessInput, setAccessInput] = useState('');
   const [fileLoading, setFileLoading] = useState(false);
+  const [qrLoading, setQrLoading] = useState(false);
+  const [qrRead, setQrRead] = useState(false);
+  const busy = fileLoading || qrLoading;
   const access = useMemo(() => parseGoNfceAccessEntry(accessInput), [accessInput]);
   const [parsed, setParsed] = useState<NfceParseResult | null>(null);
   const [items, setItems] = useState<ReviewItem[]>([]);
@@ -135,6 +138,34 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
         ? error.message
         : 'Não foi possível interpretar o conteúdo colado.';
       toast.error(msg);
+    }
+  };
+
+  const readQrImage = async (file: File) => {
+    setQrLoading(true);
+    setQrRead(false);
+    const reader = await import('../lib/nfceQrImage').catch(() => null);
+    try {
+      if (!reader) throw new Error();
+      const { readNfceQrImage } = reader;
+      const decoded = await readNfceQrImage(file);
+      if (!decoded) {
+        toast.error('Não encontrei um QR Code legível. Tente uma foto mais próxima ou cole o link oficial.');
+        return;
+      }
+      const found = parseGoNfceAccessEntry(decoded);
+      if (found?.mode !== 'qr') {
+        toast.error('A imagem não contém um QR Code oficial de NFC-e de Goiás.');
+        return;
+      }
+      setAccessInput(found.consultationUrl);
+      setQrRead(true);
+    } catch (error) {
+      toast.error(reader && error instanceof reader.NfceQrImageError
+        ? error.message
+        : 'Não consegui ler a imagem. Use JPG, PNG ou WebP de até 8 MB ou cole o link oficial.');
+    } finally {
+      setQrLoading(false);
     }
   };
 
@@ -236,16 +267,34 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
               <input
                 id="nfce-access-input"
                 value={accessInput}
-                onChange={(e) => setAccessInput(e.target.value)}
+                onChange={(e) => { setAccessInput(e.target.value); setQrRead(false); }}
                 placeholder="Chave de 44 dígitos ou link oficial"
                 maxLength={2048}
-                disabled={fileLoading}
+                disabled={busy}
                 autoComplete="off"
                 spellCheck={false}
                 className="w-full rounded-lg border border-quantum-border bg-quantum-bg px-3 py-2 text-sm text-quantum-fg"
               />
               <p className="text-xs text-quantum-muted">
-                Digite a chave da nota ou leia o QR Code com a câmera do celular e cole o link.
+                Digite a chave, cole o link oficial ou selecione uma foto do QR Code.
+              </p>
+              <label className="block text-xs text-quantum-fg">
+                {qrLoading ? 'Lendo QR Code…' : 'Selecionar imagem do QR Code'}
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  aria-label="Selecionar imagem do QR Code"
+                  disabled={busy}
+                  className="block w-full pt-1 text-xs text-quantum-muted"
+                  onChange={(e) => {
+                    const file = e.currentTarget.files?.[0];
+                    e.currentTarget.value = '';
+                    if (file) void readQrImage(file);
+                  }}
+                />
+              </label>
+              <p role="status" className="text-xs text-quantum-muted">
+                {qrLoading ? 'Lendo a imagem no seu dispositivo…' : qrRead ? 'QR Code lido. Abra a consulta oficial para continuar.' : 'A imagem não é enviada.'}
               </p>
               {accessInput.trim() && !access && (
                 <p className="text-xs text-amber-400">Confira os 44 dígitos de uma NFC-e de Goiás ou cole o link oficial do QR Code.</p>
@@ -271,7 +320,7 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
                 type="file"
                 accept=".xml,text/xml,application/xml,.pdf,application/pdf"
                 aria-label="Selecionar XML ou PDF da NFC-e"
-                disabled={fileLoading}
+                disabled={busy}
                 className="block w-full pt-1 text-xs text-quantum-muted"
                 onChange={(e) => {
                   const file = e.currentTarget.files?.[0];
@@ -294,7 +343,7 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
               </button>
               <button
                 onClick={() => handleAnalyze(rawInput)}
-                disabled={fileLoading || rawInput.trim().length === 0}
+                disabled={busy || rawInput.trim().length === 0}
                 className="px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-sm rounded-xl font-medium"
               >
                 Analisar
