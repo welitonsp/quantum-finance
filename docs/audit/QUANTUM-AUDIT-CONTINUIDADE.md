@@ -872,6 +872,10 @@ No teste de São Paulo, 30/11 às 22h30 retornava 01/12 no fallback UTC. Após a
 
 [#877 publicado](https://github.com/welitonsp/quantum-finance/pull/877) em `095e83974fa9b24c6e5f360ce606940063b1a7a3`. O leitor OFX e o Worker recusam o extrato se o mesmo identificador aparecer com data civil ou centavos assinados diferentes. Repetições idênticas seguem contando uma vez. Nenhuma linha ou saldo é oferecido para gravação em caso de conflito; sem mudança na deduplicação entre arquivos, CSV, PDF, banco ou RPC. 62 testes por fuso (São Paulo, UTC e Nova York), TypeScript e ESLint. [CI/Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/49030068639), [Security](https://github.com/welitonsp/quantum-finance/actions/runs/49030068618), prévia e [domínio oficial](https://quantum-finance-pi.vercel.app/) aprovados; produção `dpl_D7otXAAKbJRdedqP5inb12iAWutb` no SHA exato com HTML/JS/CSS HTTP 200. C06 permanece aberto.
 
+### C06 · OFX valida os separadores do saldo (#878)
+
+[#878 publicado](https://github.com/welitonsp/quantum-finance/pull/878) em `7591a0a070e07747388677beafd88f3d70260ca0`. O saldo contábil do extrato OFX valida os separadores de milhar nos formatos brasileiro e internacional sem arredondar ou trocar o sinal. Se inválido, o ajuste não é oferecido e as linhas válidas continuam disponíveis para revisão. Sem alteração no parser de datas ou nos valores de lançamentos, CSV, PDF, banco ou RPC. 88 testes em cada fuso (São Paulo, UTC e Nova York), TypeScript e ESLint. [CI/Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/49033959164), [Security](https://github.com/welitonsp/quantum-finance/actions/runs/49033959191), prévia e [domínio oficial](https://quantum-finance-pi.vercel.app/) aprovados; produção `dpl_HG7Kk9W2F2u915m55s8pjVUbsfc5` no SHA exato e HTML/JS/CSS HTTP 200. C06 permanece aberto.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).

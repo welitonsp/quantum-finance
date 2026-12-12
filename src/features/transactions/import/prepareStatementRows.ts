@@ -15,6 +15,32 @@ function overlapFingerprint(tx: ParsedTransaction | Transaction): string {
   return buildImportDedupeFingerprint(source ? { ...details, source } : details);
 }
 
+/** Um FITID conhecido de outra conta ou de outra origem não prova conflito. */
+export function hasConflictingOFXHistory(
+  parsed: readonly ParsedTransaction[],
+  history: readonly Transaction[],
+  accountId: string,
+): boolean {
+  if (!accountId) return false;
+  const signatures = new Map<string, Set<string>>();
+  const signature = (row: Transaction | ParsedTransaction) =>
+    `${(row.date ?? '').slice(0, 10)}|${buildImportDedupeFingerprint(row)}`;
+
+  for (const row of scopeImportHistory(history, accountId, true)) {
+    const fitId = row.fitId?.trim();
+    if (row.source !== 'ofx' || !fitId) continue;
+    const known = signatures.get(fitId) ?? new Set<string>();
+    known.add(signature(row));
+    signatures.set(fitId, known);
+  }
+  return parsed.some(row => {
+    const fitId = row.fitId?.trim();
+    if (row.source !== 'ofx' || !fitId) return false;
+    const known = signatures.get(fitId);
+    return !!known && (known.size !== 1 || !known.has(signature(row)));
+  });
+}
+
 export function prepareStatementRows(
   parsed: readonly ParsedTransaction[],
   history: readonly Transaction[],
