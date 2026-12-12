@@ -475,6 +475,33 @@ describe('ImportButton — ajuste de saldo OFX', () => {
     expect(balanceMock).not.toHaveBeenCalled();
   });
 
+  it.each([
+    { date: '2026-12-03' },
+    { value_cents: 2400 },
+    { type: 'entrada' },
+  ])('bloqueia identificador de OFX já registrado com dados divergentes (%j)', async change => {
+    const save = vi.fn();
+    await openStatement([first, second], [
+      { ...first, ...change, id: 'anterior', accountId: 'acc-a' },
+    ], save);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/já existe nesta conta com outra data ou valor/);
+    expect(screen.getByLabelText('Conta do extrato')).toHaveValue('acc-a');
+    expect(screen.queryByRole('button', { name: 'Revisar vínculos' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Ajustar saldo' })).not.toBeInTheDocument();
+    expect(save).not.toHaveBeenCalled();
+    expect(balanceMock).not.toHaveBeenCalled();
+  });
+
+  it('não trata identificador parecido de outra conta como conflito', async () => {
+    const save = vi.fn();
+    await openStatement([first], [
+      { ...first, id: 'outra-conta', accountId: 'acc-b', value_cents: 2400 },
+    ], save);
+    expect(await screen.findByRole('button', { name: 'Revisar vínculos' })).toBeVisible();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(balanceMock).not.toHaveBeenCalled();
+  });
+
   it('não oferece ajuste quando uma linha foi descartada na conciliação', async () => {
     const save = vi.fn().mockResolvedValue({ added: 1, duplicates: 0 });
     reconcileRowsMock.mockImplementationOnce(rows => rows.slice(0, 1));

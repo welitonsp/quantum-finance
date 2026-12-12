@@ -37,7 +37,7 @@ import {
   EMPTY_IMPORT_STATS, CROSS_PAGE_CANDIDATE_TIMEOUT_MS,
   buildImportStats, buildImportDedupeFingerprint, scopeImportHistory,
 } from './import/importConstants';
-import { prepareStatementRows } from './import/prepareStatementRows';
+import { hasConflictingOFXHistory, prepareStatementRows } from './import/prepareStatementRows';
 import { processResolvedImportBatch } from './import/processResolvedImportBatch';
 import { calculatePreviewTotals } from './import/importHelpers';
 import { StepBar }      from './import/StepBar';
@@ -331,9 +331,13 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
         }
         storedInPeriod = history.rows;
       }
-      const { fresh, duplicates, repeatedIds, overlaps } = prepareStatementRows(
-        parsed, [...existingTransactions, ...storedInPeriod], accountId,
-      );
+      const knownHistory = [...existingTransactions, ...storedInPeriod];
+      if (hasConflictingOFXHistory(parsed, knownHistory, accountId)) {
+        setErrorMessage('Um lançamento deste OFX já existe nesta conta com outra data ou valor. Confira em Movimentações ou baixe um extrato corrigido. Nada foi importado nem ajustado.');
+        setStatus('account_selection');
+        return;
+      }
+      const { fresh, duplicates, repeatedIds, overlaps } = prepareStatementRows(parsed, knownHistory, accountId);
       if (balance && accountId) {
         // O histórico do Supabase é a referência; linhas apagadas continuam
         // deduplicadas, mas não contam como cobertura para ajustar o saldo.
