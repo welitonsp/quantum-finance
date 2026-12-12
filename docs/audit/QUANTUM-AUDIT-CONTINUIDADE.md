@@ -754,6 +754,14 @@ No HEAD `8ab5565`, os testes cobrem o rótulo no Briefing, o aviso do estimador 
 
 Quatro regressões reproduzidas com extratos fictícios (data ausente, curta, 30/02 ou precedida por texto). No HEAD `036fb63`, 19/19 testes passaram em America/Sao_Paulo e UTC, cobrindo o leitor e o protocolo do Worker, inclusive ano bissexto, timestamp com fuso e saldo do arquivo válido. CI passou também no teste de interface que verifica o aviso e nenhuma chamada de gravação ou ajuste do saldo. Publicação `dpl_AdLqWfJWD4reqALSzTxSjmzBWtxy` READY, HTML/JS/CSS HTTP 200. Sem dados reais ou mudanças no banco.
 
+### Compras · Chave e QR na entrada assistida de NFC-e (#841)
+
+[#841 publicado](https://github.com/welitonsp/quantum-finance/pull/841) em `5f3ace0`. Em Goiás, o usuário informa a chave ou o link oficial do QR e abre a consulta no portal. Ao receber XML local ou conteúdo colado, o Quantum confere a chave e mostra os produtos sem gravar antes da confirmação. [CI e Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/48903705637), [Security](https://github.com/welitonsp/quantum-finance/actions/runs/48903705322), [prévia](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/5NpWf6jf1MoectB7X5giQ15ZVTvb) e [domínio oficial](https://quantum-finance-pi.vercel.app/) verificados. Não é busca automática e não encerra o M-03 nem C06.
+
+HEAD `fb6de8e`: 14/14 testes locais em São Paulo e UTC com fixtures fictícias, cobrindo chave inválida, divergência da nota, link do QR e arquivo XML. Produção `dpl_8fH72YpD6TNFSsFkA6eU2xJYtWQA` READY, HTML/JS/CSS 200; nenhuma nota real foi usada nos testes.
+
+O [portal oficial de Goiás](https://nfeweb.sefaz.go.gov.br/nfeweb/sites/nfe/consulta-completa) oferece consulta pública interativa. A documentação do [serviço de protocolo](https://moc.sped.fazenda.pr.gov.br/NFe_NFCe/NFeConsultaProtocolo.html) não prevê itens no retorno, e a [consulta de arquivos XML](https://goias.gov.br/economia/consultas-e-servicos-2/) está na seção de acesso por certificado. Não foi confirmada fonte pública gratuita para buscar produtos da NFC-e de Goiás somente pela chave. Sem cadastro, custo ou envio de chave real a terceiros. Prioridade para a importação automática com revisão explícita quando houver fonte gratuita autorizada; por ora, melhorar o fluxo sem XML.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).
