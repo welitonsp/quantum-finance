@@ -78,6 +78,30 @@ beforeEach(() => vi.clearAllMocks());
 
 describe('NfceImportPanel', () => {
 
+  it.each([
+    ['1.23', 123],
+    ['1,23', 123],
+    ['1.234,56', 123456],
+    ['R$ 12,5', 1250],
+  ])('grava o preço digitado %s sem perder o separador decimal', async (value, cents) => {
+    const { onRecord } = setup();
+    await pasteAndAnalyze(XML_FIXTURE);
+    fireEvent.change(screen.getAllByLabelText(/preço unit\./i)[0]!, { target: { value } });
+    await userEvent.click(screen.getByRole('button', { name: /registrar 2 preços/i }));
+    await waitFor(() => expect(onRecord).toHaveBeenCalledTimes(2));
+    expect(onRecord.mock.calls[0]?.[0].unitPriceCents).toBe(cents);
+  });
+
+  it.each(['1.234', '1.2.3,45', '90071992547409,92', '0'])('não grava preço digitado inválido ou ambíguo (%s)', async (value) => {
+    const { onRecord } = setup();
+    await pasteAndAnalyze(XML_FIXTURE);
+    fireEvent.change(screen.getAllByLabelText(/preço unit\./i)[0]!, { target: { value } });
+    await userEvent.click(screen.getByRole('button', { name: /registrar 2 preços/i }));
+    const toast = (await import('react-hot-toast')).default;
+    expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/sem preço unitário válido/i));
+    expect(onRecord).not.toHaveBeenCalled();
+  });
+
   it('na mesma revisão NFC-e, o reenvio não repete preço nem tributo cujo sucesso foi confirmado', async () => {
     const onRecordObservation = vi.fn()
       .mockResolvedValueOnce('arroz-1')
