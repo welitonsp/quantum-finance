@@ -1,7 +1,8 @@
 import type { ParsedTransaction } from '../types/transaction';
-import { fromCentavos, toCentavos, type Centavos } from '../types/money';
+import { fromCentavos, type Centavos } from '../types/money';
 import { assertSingleOFXStatement } from './ofxStatementBalance';
 import { requireOFXTransactionDate } from './ofxTransactionDate';
+import { requireOFXTransactionAmount } from './ofxTransactionAmount';
 
 function readFileAsText(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -15,15 +16,6 @@ function readFileAsText(file: File): Promise<string> {
 function extractTag(block: string, tag: string): string | null {
   const match = block.match(new RegExp(`<${tag}>([^<\\r\\n]+)`));
   return match?.[1]?.trim() ?? null;
-}
-
-function parseAmountCents(raw: string | null): Centavos | null {
-  if (!raw) return null;
-  try {
-    return toCentavos(raw.replace(',', '.'));
-  } catch {
-    return null;
-  }
 }
 
 export async function parseOFX(file: File): Promise<ParsedTransaction[]> {
@@ -44,13 +36,12 @@ export async function parseOFX(file: File): Promise<ParsedTransaction[]> {
   while ((match = trnRegex.exec(text)) !== null) {
     const block = match[1] ?? '';
 
+    const amount = requireOFXTransactionAmount(extractTag(block, 'TRNAMT'));
     const fitId = extractTag(block, 'FITID');
     if (fitId && seenFitIds.has(fitId)) continue;
     if (fitId) seenFitIds.add(fitId);
 
-    const amount = parseAmountCents(extractTag(block, 'TRNAMT'));
-
-    if (amount === null || amount === 0) continue;
+    if (amount === 0) continue;
 
     const date = requireOFXTransactionDate(extractTag(block, 'DTPOSTED'));
 
