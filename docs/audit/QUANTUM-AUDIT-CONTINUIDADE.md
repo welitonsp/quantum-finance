@@ -776,6 +776,12 @@ O [portal oficial de Goiás](https://nfeweb.sefaz.go.gov.br/nfeweb/sites/nfe/con
 
 21 testes direcionados por fuso (São Paulo e UTC). Ensaio isolado com QR sintético em Chromium e WebKit com perfil móvel: PNG legível identificado, PNG corrompido recusado e nenhuma requisição externa. Não foi testado em iPhone físico nem com nota real. [CI/Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/48920947575), [Security](https://github.com/welitonsp/quantum-finance/actions/runs/48920947602), [prévia](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/4Xrfwmk1QC9C6P2Z2GKxtHtWmVFt) e [domínio oficial](https://quantum-finance-pi.vercel.app/) verificados; deploy `dpl_CDTiXgCNWBsyXkCoUrB3oW4Ne99s` com HTML/JS/CSS HTTP 200.
 
+### Compras · Colagem da página formatada da NFC-e (#847)
+
+[#847 publicado](https://github.com/welitonsp/quantum-finance/pull/847) em `c37c3058fefe8a3f06786239a879b6aa862b73c6`. A página formatada da consulta, quando preserva a tabela no leiaute reconhecido, pode ir direto à revisão. O Quantum exige chave e contagem declarada compatível; orienta a usar a página inteira ou PDF/XML se não puder confirmar os itens. Descontos na nota não são confundidos com itens ausentes. HTML lido em fragmento inerte no aparelho, sem apresentação do conteúdo colado, envio ou registro automático. Não automatiza a busca dos produtos pela chave. M-03, C04, C06 e item 12 permanecem abertos.
+
+30 testes direcionados por fuso (São Paulo e UTC). Ensaios isolados em Chromium e WebKit móvel com documentos fictícios confirmaram aceitação da seleção completa, rejeição da parcial e ausência de execução ou pedidos de subrecursos do HTML. Não houve teste no portal real ou em iPhone físico. [CI/Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/48926784026), [Security](https://github.com/welitonsp/quantum-finance/actions/runs/48926783930), [prévia](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/Cz7jqr8yZhvztiKTj7pDLEczp5ZN) e [domínio oficial](https://quantum-finance-pi.vercel.app/) aprovados. Deploy `dpl_Grpoar7qvDtU4tJq8kjiGxEfhTB2` com HTML/JS/CSS HTTP 200.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).
