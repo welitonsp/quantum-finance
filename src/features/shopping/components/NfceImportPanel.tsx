@@ -15,6 +15,7 @@ import Decimal from 'decimal.js';
 import { formatBRL } from '../../../shared/types/money';
 import type { Centavos } from '../../../shared/types/money';
 import type { PriceObservationCreateInput } from '../../../shared/schemas/shoppingSchemas';
+import { parseGoNfceAccessEntry } from '../lib/nfceAccessEntry';
 import { parseNfceDocument } from '../lib/nfceHtmlParser';
 import { NfceParseError, temTributos, type NfceParseResult } from '../lib/nfceParser';
 import type { SalvarTributosResultado } from '../hooks/useNfceTributos';
@@ -94,13 +95,24 @@ function parseBrlInput(raw: string): Centavos | null {
 
 export default function NfceImportPanel({ onClose, onRecordObservation, onRecordTributos }: Props) {
   const [rawInput, setRawInput] = useState('');
+  const [accessInput, setAccessInput] = useState('');
+  const [fileLoading, setFileLoading] = useState(false);
+  const access = useMemo(() => parseGoNfceAccessEntry(accessInput), [accessInput]);
   const [parsed, setParsed] = useState<NfceParseResult | null>(null);
   const [items, setItems] = useState<ReviewItem[]>([]);
   const [saving, setSaving] = useState(false);
 
-  const handleAnalyze = () => {
+  const handleAnalyze = (content: string) => {
     try {
-      const result = parseNfceDocument(rawInput);
+      if (accessInput.trim() && !access) {
+        toast.error('Confira a chave de acesso ou limpe o campo para importar o documento diretamente.');
+        return;
+      }
+      const result = parseNfceDocument(content);
+      if (access && result.chaveAcesso !== access.key) {
+        toast.error('A nota não corresponde à chave informada. Confira o documento e tente novamente.');
+        return;
+      }
       setParsed(result);
       setItems(result.itens.map((item) => ({
         include: true,
@@ -114,6 +126,21 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
         ? error.message
         : 'Não foi possível interpretar o conteúdo colado.';
       toast.error(msg);
+    }
+  };
+
+  const readXmlFile = async (file: File) => {
+    if (file.size > 512 * 1024 || !file.name.toLowerCase().endsWith('.xml')) {
+      toast.error('Selecione um arquivo XML de até 512 KB.');
+      return;
+    }
+    setFileLoading(true);
+    try {
+      handleAnalyze(await file.text());
+    } catch {
+      toast.error('Não foi possível ler o XML selecionado.');
+    } finally {
+      setFileLoading(false);
     }
   };
 
@@ -187,11 +214,55 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
 
         {parsed === null ? (
           <>
+            <div className="space-y-2 rounded-xl border border-quantum-border p-3">
+              <label htmlFor="nfce-access-input" className="block text-sm font-medium text-quantum-fg">Chave de acesso ou link do QR Code (Goiás)</label>
+              <input
+                id="nfce-access-input"
+                value={accessInput}
+                onChange={(e) => setAccessInput(e.target.value)}
+                placeholder="Chave de 44 dígitos ou link oficial"
+                maxLength={2048}
+                disabled={fileLoading}
+                autoComplete="off"
+                spellCheck={false}
+                className="w-full rounded-lg border border-quantum-border bg-quantum-bg px-3 py-2 text-sm text-quantum-fg"
+              />
+              <p className="text-xs text-quantum-muted">
+                Digite a chave da nota ou leia o QR Code com a câmera do celular e cole o link.
+              </p>
+              {accessInput.trim() && !access && (
+                <p className="text-xs text-amber-400">Confira os 44 dígitos de uma NFC-e de Goiás ou cole o link oficial do QR Code.</p>
+              )}
+              {access && (
+                <>
+                  <a href={access.consultationUrl} target="_blank" rel="noopener noreferrer" className="inline-block rounded-lg border border-quantum-border px-3 py-2 text-sm text-quantum-fg">
+                    Abrir consulta oficial
+                  </a>
+                  <p className="text-xs text-quantum-muted">
+                    {access.mode === 'key' ? 'Informe a chave no portal. ' : ''}
+                    Volte com o XML ou cole a página da consulta abaixo. O Quantum confere se o documento é da mesma nota.
+                  </p>
+                </>
+              )}
+            </div>
             <p className="text-sm text-quantum-muted">
-              Cole abaixo o <strong>XML da NFC-e</strong> ou o <strong>HTML da página de consulta</strong> da
-              SEFAZ (abra a nota pelo QR Code no navegador, selecione tudo e copie). Nada é enviado
-              a serviços externos — a leitura acontece no seu dispositivo.
+              Já tem o documento? Selecione o <strong>XML</strong> ou cole o XML ou HTML. A leitura dos produtos ocorre no seu dispositivo.
             </p>
+            <label className="block text-sm text-quantum-fg">
+              {fileLoading ? 'Lendo XML…' : 'Selecionar XML'}
+              <input
+                type="file"
+                accept=".xml,text/xml,application/xml"
+                aria-label="Selecionar XML da NFC-e"
+                disabled={fileLoading}
+                className="block w-full pt-1 text-xs text-quantum-muted"
+                onChange={(e) => {
+                  const file = e.currentTarget.files?.[0];
+                  e.currentTarget.value = '';
+                  if (file) void readXmlFile(file);
+                }}
+              />
+            </label>
             <textarea
               value={rawInput}
               onChange={(e) => setRawInput(e.target.value)}
@@ -205,8 +276,8 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
                 Cancelar
               </button>
               <button
-                onClick={handleAnalyze}
-                disabled={rawInput.trim().length === 0}
+                onClick={() => handleAnalyze(rawInput)}
+                disabled={fileLoading || rawInput.trim().length === 0}
                 className="px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-sm rounded-xl font-medium"
               >
                 Analisar

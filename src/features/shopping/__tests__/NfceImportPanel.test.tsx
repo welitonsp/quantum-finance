@@ -51,6 +51,54 @@ describe('NfceImportPanel', () => {
     expect(screen.queryByText(/difere do total/i)).not.toBeInTheDocument();
   });
 
+  it.each([
+    ['chave em grupos', CHAVE_VALIDA.match(/.{4}/g)!.join(' '), '/nfeweb/sites/nfe/consulta-completa'],
+    ['link do QR Code', `https://nfe.sefaz.go.gov.br/nfeweb/sites/nfce/danfeNFCe?p=${CHAVE_VALIDA}%7C3%7C1`, '/nfeweb/sites/nfce/danfeNFCe'],
+  ])('usa %s como entrada para revisar os mesmos produtos', async (_mode, value, pathname) => {
+    const { onRecord } = setup();
+    await userEvent.click(screen.getByLabelText(/chave de acesso ou link/i));
+    await userEvent.paste(value);
+    const official = screen.getByRole('link', { name: /abrir consulta oficial/i });
+    expect(new URL(official.getAttribute('href')!).pathname).toBe(pathname);
+    expect(official).toHaveAttribute('rel', 'noopener noreferrer');
+    await pasteAndAnalyze(XML_FIXTURE);
+    expect(screen.getByText('ARROZ TIPO 1 5KG')).toBeInTheDocument();
+    expect(screen.getByText('TOMATE KG')).toBeInTheDocument();
+    expect(onRecord).not.toHaveBeenCalled();
+  });
+
+  it('não oferece consulta quando o dígito da chave não confere', async () => {
+    setup();
+    await userEvent.click(screen.getByLabelText(/chave de acesso ou link/i));
+    await userEvent.paste(CHAVE_VALIDA.slice(0, -1) + '1');
+    expect(screen.queryByRole('link', { name: /abrir consulta oficial/i })).not.toBeInTheDocument();
+    expect(screen.getByText(/confira os 44 dígitos/i)).toBeInTheDocument();
+  });
+
+  it('recusa um XML de outra nota e não prepara a gravação', async () => {
+    const { onRecord } = setup();
+    const toast = (await import('react-hot-toast')).default;
+    await userEvent.click(screen.getByLabelText(/chave de acesso ou link/i));
+    await userEvent.paste(CHAVE_VALIDA);
+    const base = CHAVE_VALIDA.slice(0, 34) + (CHAVE_VALIDA[34] === '0' ? '1' : '0') + CHAVE_VALIDA.slice(35, -1);
+    const { isValidChaveAcesso } = await import('../lib/nfceParser');
+    const other = Array.from({ length: 10 }, (_, n) => base + n).find(isValidChaveAcesso)!;
+    expect(other).not.toBe(CHAVE_VALIDA);
+    await pasteAndAnalyze(XML_FIXTURE.replace(CHAVE_VALIDA, other));
+    expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/não corresponde à chave/i));
+    expect(screen.queryByRole('button', { name: /registrar.*preço/i })).not.toBeInTheDocument();
+    expect(onRecord).not.toHaveBeenCalled();
+  });
+
+  it('abre um arquivo XML local para revisão sem pedir que a pessoa copie o conteúdo', async () => {
+    const { onRecord } = setup();
+    const file = new File([XML_FIXTURE], 'nota-ficticia.xml', { type: 'text/xml' });
+    Object.defineProperty(file, 'text', { value: async () => XML_FIXTURE });
+    await userEvent.upload(screen.getByLabelText(/selecionar XML da NFC-e/i), file);
+    expect(await screen.findByText('ARROZ TIPO 1 5KG')).toBeInTheDocument();
+    expect(onRecord).not.toHaveBeenCalled();
+  });
+
   it('conteúdo inválido mostra erro e permanece na tela de colagem', async () => {
     const toast = (await import('react-hot-toast')).default;
     setup();
