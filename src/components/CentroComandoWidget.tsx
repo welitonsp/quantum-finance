@@ -6,6 +6,7 @@ import { useNavigation } from '../contexts/NavigationContext';
 import { formatBRL, toCentavos } from '../shared/types/money';
 import { formatCurrency, formatPercent } from '../utils/formatters';
 import type { RecurringTask, CreditCardWithMetrics } from '../shared/types/transaction';
+import { nextCardMonthlyDate } from '../lib/cardCalendar';
 import { nextPendingRecurringDueDate } from '../features/simulation/recurringDueDate';
 import type { DashboardBudgetAlert } from '../utils/dashboardUtils';
 
@@ -33,16 +34,6 @@ interface ActionItem {
   percentUsed?: number;
   spentCents?: number;
   limitCents?: number;
-}
-
-function diasParaFechamento(closingDay: number): number {
-  const hoje = new Date();
-  const diaHoje = hoje.getDate();
-  const diasNoMes = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0).getDate();
-  const diffDias = closingDay >= diaHoje
-    ? closingDay - diaHoje
-    : diasNoMes - diaHoje + closingDay;
-  return diffDias;
 }
 
 function diasParaRecorrente(task: RecurringTask): number | null {
@@ -100,15 +91,18 @@ export default function CentroComandoWidget({
     }
 
     // 2. Faturas de cartão fechando em ≤7 dias
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
     for (const card of cardsStatus === 'ready' && invoiceHistoryReady ? cards : []) {
       if (!card.active || !(card.metrics.faturaCents > 0)) continue;
-      const dias = diasParaFechamento(card.closingDay);
+      const closingDate = nextCardMonthlyDate(today, card.closingDay);
+      const dias = Math.round((closingDate.getTime() - today.getTime()) / 86_400_000);
       if (dias <= 7) {
         items.push({
           id:        `card-${card.id}`,
           tipo:      'fatura',
-          titulo:    `Fatura fecha em ${dias === 0 ? 'hoje' : `${dias}d`}: ${card.name}`,
-          descricao: `Dia de fechamento: ${card.closingDay}`,
+          titulo:    `Fatura fecha ${dias === 0 ? 'hoje' : `em ${dias}d`}: ${card.name}`,
+          descricao: `Fechamento: ${String(closingDate.getDate()).padStart(2, '0')}/${String(closingDate.getMonth() + 1).padStart(2, '0')}`,
           urgencia:  dias <= 2 ? 'critica' : dias <= 4 ? 'alta' : 'media',
           navTarget: 'cards',
         });

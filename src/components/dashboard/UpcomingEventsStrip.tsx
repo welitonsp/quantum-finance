@@ -5,6 +5,7 @@ import { formatBRL, toCentavos, type Centavos } from '../../shared/types/money';
 import type { RecurringTask, CreditCardWithMetrics, Transaction } from '../../shared/types/transaction';
 import { getTransactionAbsCentavos, isExpense, isIncome, isInvoicePayment } from '../../utils/transactionUtils';
 import { invoiceCompetenciaForDate } from '../../lib/cardProjection';
+import { cardDateForDay, nextCardMonthlyDate } from '../../lib/cardCalendar';
 import { nextPendingRecurringDueDate } from '../../features/simulation/recurringDueDate';
 
 interface Props {
@@ -35,23 +36,8 @@ const KIND_CFG = {
   'card-due': { Icon: Wallet, border: 'border-red-500/30', bg: 'bg-red-500/5', icon: 'text-red-400', label: 'Vencimento' },
 } as const;
 
-function daysInMonth(year: number, month: number): number {
-  return new Date(year, month, 0).getDate();
-}
-
-function dateForDay(year: number, monthOneBased: number, day: number): Date {
-  return new Date(year, monthOneBased - 1, Math.min(day, daysInMonth(year, monthOneBased)));
-}
-
 function localDateKey(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-}
-
-function nextMonthlyOccurrence(todayDate: Date, dueDay: number): Date {
-  const thisMonth = todayDate.getMonth() + 1;
-  const candidate = dateForDay(todayDate.getFullYear(), thisMonth, dueDay);
-  if (candidate >= todayDate) return candidate;
-  return dateForDay(todayDate.getFullYear(), thisMonth + 1, dueDay);
 }
 
 function relLabel(d: number): string {
@@ -63,8 +49,8 @@ function relLabel(d: number): string {
 function dueInvoiceCompetencia(dueDate: Date, closingDay: number): string {
   const dueMonth = dueDate.getMonth() + 1;
   const closingDate = dueDate.getDate() > closingDay
-    ? dateForDay(dueDate.getFullYear(), dueMonth, closingDay)
-    : dateForDay(dueDate.getFullYear(), dueMonth - 1, closingDay);
+    ? cardDateForDay(dueDate.getFullYear(), dueMonth, closingDay)
+    : cardDateForDay(dueDate.getFullYear(), dueMonth - 1, closingDay);
   const lastDayInInvoice = new Date(closingDate.getFullYear(), closingDate.getMonth(), closingDate.getDate() - 1);
   return invoiceCompetenciaForDate(localDateKey(lastDayInInvoice), closingDay);
 }
@@ -145,7 +131,7 @@ export function UpcomingEventsStrip({
       const faturaCents = datesOnly ? null : card.metrics.faturaCents;
 
       // Closing day
-      const closingDate = nextMonthlyOccurrence(todayDate, card.closingDay);
+      const closingDate = nextCardMonthlyDate(todayDate, card.closingDay);
       const closingDays = daysDiff(closingDate);
       if (faturaCents !== 0 && closingDays >= 0 && closingDays <= 7) {
         result.push({
@@ -158,7 +144,7 @@ export function UpcomingEventsStrip({
       }
 
       // Due day
-      const dueDate = nextMonthlyOccurrence(todayDate, card.dueDay);
+      const dueDate = nextCardMonthlyDate(todayDate, card.dueDay);
       const dueDays = daysDiff(dueDate);
       const dueInvoiceCents = datesOnly ? null : invoiceAmountForCompetencia(
         transactions,
