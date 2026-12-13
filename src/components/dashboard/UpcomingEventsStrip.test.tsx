@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { UpcomingEventsStrip } from './UpcomingEventsStrip';
+import { projectCardInvoices } from '../../lib/cardProjection';
 import type { CreditCardWithMetrics, RecurringTask, Transaction } from '../../shared/types/transaction';
 import type { Centavos } from '../../shared/types/money';
 
@@ -157,6 +158,32 @@ describe('UpcomingEventsStrip', () => {
       expect(screen.queryByText('Dia de vencimento')).not.toBeInTheDocument();
       expect(screen.queryByRole('status')).not.toBeInTheDocument();
       expect(screen.getByText(/R\$\s?80,00/)).toBeInTheDocument();
+    },
+  );
+
+  it.each([[2027, 28], [2028, 29]])(
+    'exibe o mesmo valor de Cartões quando fechamento e vencimento caem no fim de fevereiro (%i)',
+    (year, day) => {
+      const today = `${year}-02-${day}`;
+      const creditCard = card({ closingDay: 30, dueDay: 31 });
+      const transactions = [
+        transaction({ id: 'ciclo-anterior', date: `${year}-01-15`, value_cents: cents(7000) }),
+        transaction({ id: 'ciclo-correto', date: `${year}-02-10`, value_cents: cents(24500) }),
+        transaction({ id: 'parcial', date: `${year}-02-20`, paidInvoiceMonth: `${year}-01`, value_cents: cents(2500) }),
+      ];
+      const projection = projectCardInvoices({
+        cardId: creditCard.id, closingDay: creditCard.closingDay, dueDay: creditCard.dueDay,
+        referenceDateISO: today, limitCents: creditCard.metrics.limitCents, transactions,
+      });
+      expect(projection.closedDueDateISO).toBe(today);
+      expect(projection.closedInvoiceCents).toBe(22000);
+      render(<UpcomingEventsStrip
+        recurringTasks={[]} creditCards={[creditCard]} transactions={transactions}
+        currentMonth={2} currentYear={year} today={today}
+      />);
+      expect(screen.getByText('Vencimento')).toBeInTheDocument();
+      expect(screen.getByText(/R\$\s?220,00/)).toBeInTheDocument();
+      expect(screen.queryByText(/R\$\s?70,00/)).not.toBeInTheDocument();
     },
   );
 
