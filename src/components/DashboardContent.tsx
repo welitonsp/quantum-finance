@@ -47,6 +47,8 @@ const EconomyChallengeWidget = lazy(() => import('./EconomyChallengeWidget'));
 const GoalsPanel = lazy(() => import('./GoalsPanel'));
 import AnomalyAlerts from './AnomalyAlerts';
 import CentroComandoWidget from './CentroComandoWidget';
+import { cardsWithUnconfirmedInvoicePayments } from '../lib/cardProjection';
+import { todayLocalISO } from '../shared/lib/txDate';
 import { DashboardSection, Spinner } from '../shared/components/ui';
 import type { TimeRange } from '../hooks/useFinancialData';
 import type { UserCategory } from '../shared/schemas/categorySchemas';
@@ -279,6 +281,11 @@ export default function DashboardContent({
   // Caixa consolidado do servidor independe da paginação do extrato; no
   // modo legado, o saldo calculado usa o extrato local e precisa de cobertura.
   const historyReady = historyCoverage === 'complete';
+  const todayISO = todayLocalISO(today);
+  const cardsWithUnconfirmedPayment = useMemo(
+    () => historyReady ? cardsWithUnconfirmedInvoicePayments(txSet, todayISO) : new Set<string>(),
+    [historyReady, txSet, todayISO],
+  );
   const heroBalanceReady = cashForecastBalanceReady && (saldoIsCash || historyReady);
   const heroBalanceNotice = !heroBalanceReady
     ? (historyCoverage === 'loading' ? 'Carregando saldo atual…' : 'Saldo atual não confirmado.')
@@ -424,6 +431,7 @@ export default function DashboardContent({
           cards={creditCards}
           cardsStatus={creditCardScheduleStatus}
           invoiceHistoryReady={historyReady}
+          cardsWithUnconfirmedPayment={cardsWithUnconfirmedPayment}
           loading={budgetsLoading}
         />
       </motion.div>
@@ -485,6 +493,7 @@ export default function DashboardContent({
             : historyReady ? 'ready' : 'dates-only'}
           recurringTasks={recurringTasks}
           creditCards={creditCards}
+          cardsWithUnconfirmedPayment={cardsWithUnconfirmedPayment}
           transactions={txSet}
           currentMonth={currentMonth}
           currentYear={currentYear}

@@ -12,6 +12,7 @@ interface Props {
   recurringTasks: RecurringTask[];
   recurringEventsStatus?: 'ready' | 'loading' | 'unavailable';
   creditCards: CreditCardWithMetrics[];
+  cardsWithUnconfirmedPayment?: ReadonlySet<string>;
   transactions: Transaction[];
   cardEventsStatus?: 'ready' | 'dates-only' | 'loading' | 'unavailable';
   currentMonth: number; // 1–12
@@ -88,6 +89,7 @@ export function UpcomingEventsStrip({
   recurringTasks,
   recurringEventsStatus = 'ready',
   creditCards,
+  cardsWithUnconfirmedPayment,
   transactions,
   cardEventsStatus = 'ready',
   today,
@@ -135,7 +137,7 @@ export function UpcomingEventsStrip({
     // ── Credit cards ─────────────────────────────────────────────────────────
     for (const card of cardsConfirmed ? creditCards : []) {
       if (!card.active) continue;
-      const faturaCents = datesOnly ? null : card.metrics.faturaCents;
+      const faturaCents = datesOnly || cardsWithUnconfirmedPayment?.has(card.id) ? null : card.metrics.faturaCents;
 
       // Closing day
       const closingDate = nextCardMonthlyDate(todayDate, card.closingDay);
@@ -174,7 +176,7 @@ export function UpcomingEventsStrip({
 
     result.sort((a, b) => a.daysFromNow - b.daysFromNow);
     return result;
-  }, [recurringTasks, recurringEventsStatus, creditCards, transactions, today, datesOnly, cardsConfirmed]);
+  }, [recurringTasks, recurringEventsStatus, creditCards, cardsWithUnconfirmedPayment, transactions, today, datesOnly, cardsConfirmed]);
   const cardNotice = cardEventsStatus === 'loading' ? 'Carregando cartões para conferir as faturas.'
     : cardEventsStatus === 'unavailable' ? 'Não foi possível confirmar os cartões.'
       : events.some(event => event.kind !== 'recurring' && event.valueCents === null)

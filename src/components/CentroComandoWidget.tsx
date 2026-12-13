@@ -19,6 +19,7 @@ interface Props {
   recurringStatus: SourceStatus;
   cards: CreditCardWithMetrics[];
   invoiceHistoryReady: boolean;
+  cardsWithUnconfirmedPayment: ReadonlySet<string>;
   cardsStatus: SourceStatus;
   loading?: boolean;
 }
@@ -44,7 +45,7 @@ function diasParaRecorrente(task: RecurringTask): number | null {
 }
 
 export default function CentroComandoWidget({
-  budgetAlerts, budgetCoverageNotice, recurringTasks, recurringStatus, cards, cardsStatus, invoiceHistoryReady, loading = false,
+  budgetAlerts, budgetCoverageNotice, recurringTasks, recurringStatus, cards, cardsStatus, invoiceHistoryReady, cardsWithUnconfirmedPayment, loading = false,
 }: Props) {
   const { setCurrentPage } = useNavigation();
   const coverageNotice = [
@@ -55,7 +56,9 @@ export default function CentroComandoWidget({
       : cardsStatus === 'unavailable' ? 'Não foi possível confirmar os cartões.'
         : !invoiceHistoryReady && cards.some(card => card.active)
           ? 'Alertas de fatura pausados até confirmar o histórico.'
-          : null,
+          : cards.some(card => card.active && cardsWithUnconfirmedPayment.has(card.id))
+            ? 'Alguns alertas de fatura estão pausados: há pagamentos agendados ou com data inválida.'
+            : null,
   ].filter(Boolean).join(' ');
 
   const actionItems = useMemo<ActionItem[]>(() => {
@@ -94,7 +97,7 @@ export default function CentroComandoWidget({
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     for (const card of cardsStatus === 'ready' && invoiceHistoryReady ? cards : []) {
-      if (!card.active || !(card.metrics.faturaCents > 0)) continue;
+      if (!card.active || cardsWithUnconfirmedPayment.has(card.id) || !(card.metrics.faturaCents > 0)) continue;
       const closingDate = nextCardMonthlyDate(today, card.closingDay);
       const dias = Math.round((closingDate.getTime() - today.getTime()) / 86_400_000);
       if (dias <= 7) {
@@ -130,7 +133,7 @@ export default function CentroComandoWidget({
     // Ordena: crítica > alta > media
     const order = { critica: 0, alta: 1, media: 2 };
     return items.sort((a, b) => order[a.urgencia] - order[b.urgencia]);
-  }, [budgetAlerts, recurringTasks, recurringStatus, cards, cardsStatus, invoiceHistoryReady]);
+  }, [budgetAlerts, recurringTasks, recurringStatus, cards, cardsStatus, invoiceHistoryReady, cardsWithUnconfirmedPayment]);
 
   if (loading) {
     return (
