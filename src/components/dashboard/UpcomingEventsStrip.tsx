@@ -46,9 +46,11 @@ function relLabel(d: number): string {
   return `em ${d} dias`;
 }
 
-function dueInvoiceCompetencia(dueDate: Date, closingDay: number): string {
+function dueInvoiceCompetencia(dueDate: Date, closingDay: number, dueDay: number): string {
   const dueMonth = dueDate.getMonth() + 1;
-  const closingDate = dueDate.getDate() > closingDay
+  // O dia efetivo pode coincidir com o fechamento em meses curtos.
+  // A ordem dos ciclos usa os dias cadastrados, como closedInvoiceDueDate.
+  const closingDate = dueDay > closingDay
     ? cardDateForDay(dueDate.getFullYear(), dueMonth, closingDay)
     : cardDateForDay(dueDate.getFullYear(), dueMonth - 1, closingDay);
   const lastDayInInvoice = new Date(closingDate.getFullYear(), closingDate.getMonth(), closingDate.getDate() - 1);
@@ -156,7 +158,7 @@ export function UpcomingEventsStrip({
         transactions,
         card.id,
         card.closingDay,
-        dueInvoiceCompetencia(dueDate, card.closingDay),
+        dueInvoiceCompetencia(dueDate, card.closingDay, card.dueDay),
         todayISO,
       );
       if (dueInvoiceCents !== 0) {

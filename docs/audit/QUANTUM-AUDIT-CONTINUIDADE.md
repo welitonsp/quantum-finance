@@ -940,6 +940,8 @@ O [#886](https://github.com/welitonsp/quantum-finance/pull/886) está publicado 
 
 **Hoje · vencimento da fatura aberta na projeção de 30 dias.** O [#902](https://github.com/welitonsp/quantum-finance/pull/902) foi publicado no SHA `8c8ead9`. A projeção usa o valor líquido e a data civil da mesma fatura aberta, sem antecipar a saída pela data nominal do cartão. 52 testes por fuso (São Paulo, UTC, Nova York e Tóquio); [CI/Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/49097536072), [Secret Hygiene](https://github.com/welitonsp/quantum-finance/actions/runs/49097536116), prévia e [produção](https://quantum-finance-pi.vercel.app/) confirmadas. Não inclui fatura fechada nem atesta pagamento pelo emissor. C04/C05 continuam abertos.
 
+**Hoje · vencimento com pagamento a conferir.** O [#903](https://github.com/welitonsp/quantum-finance/pull/903) foi publicado no SHA `1948536`. A agenda mantém o vencimento cadastrado e pausa o valor da fatura quando um pagamento vinculado tem data futura, ausente ou inválida; outras faturas continuam visíveis. 47 testes por fuso (São Paulo, UTC, Nova York e Tóquio); [CI/Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/49100341828), [Secret Hygiene](https://github.com/welitonsp/quantum-finance/actions/runs/49100341819), prévia e [produção](https://quantum-finance-pi.vercel.app/) confirmadas. C04/C05 continuam abertos.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).
