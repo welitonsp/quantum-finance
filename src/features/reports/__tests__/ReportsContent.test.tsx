@@ -161,3 +161,32 @@ describe('ReportsContent — categorias que concentram 80% das despesas', () => 
     expect(screen.queryByText(`#${count + 1} Categoria ${count + 1}`)).not.toBeInTheDocument();
   });
 });
+
+describe('ReportsContent — consumo e investimentos', () => {
+  it('destaca o gasto de consumo sem recomendar cortar aplicações', () => {
+    const date = localKey(new Date());
+    render(<ReportsContent transactions={[
+      expense({ id: 'gasto', date, category: 'Mercado', value_cents: cents(10000) }),
+      expense({ id: 'aporte', date, category: 'Investimento', value_cents: cents(90000) }),
+      expense({ id: 'aplicacao', date, category: 'Outros', description: 'Aplicação automática', value_cents: cents(50000) }),
+    ]} />);
+
+    expect(screen.getByRole('heading', { name: /TOP RALOS FINANCEIROS/ }))
+      .toHaveTextContent('(1 categoria = R$ 100,00)');
+    expect(screen.getByText('#1 Mercado')).toBeVisible();
+    expect(screen.queryByText(/#\d Investimento/)).not.toBeInTheDocument();
+  });
+
+  it('distingue um aporte sem data da despesa de consumo sem data', () => {
+    const date = localKey(new Date());
+    render(<ReportsContent transactions={[
+      expense({ id: 'gasto', date }),
+      expense({ id: 'aporte', date: 'not-a-date', category: 'Investimento' }),
+    ]} />);
+
+    expect(screen.queryByText(/Despesas sem data válida ficaram fora/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Tendências' }));
+    expect(screen.queryByText(/O gráfico exclui despesas sem data válida/)).not.toBeInTheDocument();
+    expect(screen.getByText('Evolução indisponível: há lançamentos sem data válida para a análise mensal.')).toBeVisible();
+  });
+});

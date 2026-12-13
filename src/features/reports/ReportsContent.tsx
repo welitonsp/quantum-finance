@@ -4,7 +4,7 @@ import { ComposedChart, BarChart, Bar, AreaChart, Area, Line, XAxis, YAxis, Cart
 import { Filter, AlertCircle, Calendar, Scissors, AlertTriangle, TrendingUp, BarChart3 } from 'lucide-react';
 import { formatCompactCurrency, formatCurrency } from '../../utils/formatters';
 import type { Transaction, Account } from '../../shared/types/transaction';
-import { getTransactionAbsCentavos, isExpense, isIncome, isInvoicePayment } from '../../utils/transactionUtils';
+import { budgetFlowDirection, getTransactionAbsCentavos, isExpense, isIncome, isInvoicePayment } from '../../utils/transactionUtils';
 import { fromCentavos } from '../../shared/types/money';
 import { calcPareto, calcPatrimonyEvolution } from '../../utils/reportEngine';
 import { normalizeCategoryName, type UserCategory } from '../../shared/schemas/categorySchemas';
@@ -76,7 +76,7 @@ function dayAfter(date: Date): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1);
 }
 
-const isReportExpense = (tx: Transaction) => isExpense(tx.type) && !isInvoicePayment(tx);
+const isReportExpense = (tx: Transaction) => budgetFlowDirection(tx) === 'expense';
 
 export default function ReportsContent({ transactions, accounts, categories = [], coverage = 'complete', loadingMore, onLoadMore }: Props) {
   const [activeTab,      setActiveTab]      = useState<'pareto' | 'tendencias'>('pareto');
@@ -169,10 +169,10 @@ export default function ReportsContent({ transactions, accounts, categories = []
     let incompleteBalances = false;
     for (const { tx, ledgerDate } of reportRows) {
       if (!ledgerDate || ledgerDate < tomorrow) {
-        const expense = isReportExpense(tx);
-        if (expense && !ledgerDate) undatedExpenses = true;
+        if (isReportExpense(tx) && !ledgerDate) undatedExpenses = true;
+        const ledgerExpense = isExpense(tx.type) && !isInvoicePayment(tx);
         // A série mensal aceita somente a data civil de lançamento, não a data de criação.
-        if ((expense || isIncome(tx.type)) && (!ledgerDate || !CIVIL_DATE.test(tx.date ?? ''))) {
+        if ((ledgerExpense || isIncome(tx.type)) && (!ledgerDate || !CIVIL_DATE.test(tx.date ?? ''))) {
           incompleteBalances = true;
         }
         if (ledgerDate) throughToday.push(tx);

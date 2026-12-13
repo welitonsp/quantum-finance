@@ -896,6 +896,10 @@ No teste de São Paulo, 30/11 às 22h30 retornava 01/12 no fallback UTC. Após a
 
 O [#883](https://github.com/welitonsp/quantum-finance/pull/883) foi publicado no SHA `b4d4e1a`. O Fluxo de Caixa Semanal mantém o vencimento na agenda, mas não volta a somar na previsão a ocorrência que já está registrada na mesma competência. A competência seguinte continua elegível. Sem deduplicação da média histórica ou inferência de quitação. 57 testes direcionados por fuso (São Paulo, UTC, Nova York e Tóquio); [CI e Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/49047287315), [Secret Hygiene](https://github.com/welitonsp/quantum-finance/actions/runs/49047287319), [prévia](https://quantum-finance-4xbm8ipyj-weliton-soares-pinheiros-projects.vercel.app/) e [sistema real](https://quantum-finance-pi.vercel.app/) verificados. C04 continua aberto.
 
+### Análises · destaque do Pareto (#884)
+
+O [#884](https://github.com/welitonsp/quantum-finance/pull/884) está publicado no SHA `6c36dc8`. O Pareto destaca as maiores categorias até atingir pelo menos 80% da despesa do recorte, incluindo a categoria que cruza o corte. O caso de categoria única com 90% deixa de exibir zero categorias. Filtros, valores gravados e Tendências não mudaram. 25 testes por fuso São Paulo, UTC, Nova York e Tóquio, [CI e Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/49050581195), [Secret Hygiene](https://github.com/welitonsp/quantum-finance/actions/runs/49050581070), [prévia](https://quantum-finance-mbyyjjpx5-weliton-soares-pinheiros-projects.vercel.app/) e [sistema real](https://quantum-finance-pi.vercel.app/). C04 permanece aberto.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).
