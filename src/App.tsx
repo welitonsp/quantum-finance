@@ -37,6 +37,7 @@ import { LoadingPage } from './shared/components/ui';
 import OfflineIndicator from './shared/components/OfflineIndicator';
 import LoginScreen from './components/LoginScreen';
 import DashboardContent from './components/DashboardContent';
+import { getDashboardCommitmentsCoverage } from './components/dashboard/dashboardCommitmentsCoverage';
 import TransactionForm from './features/transactions/TransactionForm';
 import TransferForm from './features/transactions/TransferForm';
 import { CHAT_NOTICE_HEIGHT, CHAT_PANEL_POSITION } from './features/ai-chat/chatPanelLayout';
@@ -234,6 +235,12 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
   const { totalFaturaCents, cards: creditCards, loading: creditCardsLoading, readyForEstimates: creditCardsReady } =
     useCreditCards(safeUID, transactions);
   const { debts, loading: debtsLoading, error: debtsError, readyForEstimates: debtsReady } = useDebts(safeUID);
+  const dashboardCommitmentsCoverage = getDashboardCommitmentsCoverage({
+    requiresFullCount: DATA_BACKEND === 'supabase',
+    debts: { loading: debtsLoading, error: !!debtsError, readyForEstimates: debtsReady },
+    recurring: { loading: recurringLoading, error: !!recurringError, readyForEstimates: recurringReady },
+    cards: { loading: creditCardsLoading, readyForEstimates: creditCardsReady },
+  });
   const accountsLiabilitiesCoverage = getAccountsLiabilitiesCoverage({
     cardsLoading: creditCardsLoading,
     cardsReady: creditCardsReady,
@@ -444,10 +451,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                     saldoIsCash={unassignedCashCents !== undefined}
                     cashForecastBalanceReady={DATA_BACKEND !== 'supabase'
                       || (activeModule === 'geral' && cashPositionReady === true)}
-                    spendingCommitmentsStatus={creditCardsLoading || recurringLoading ? 'loading'
-                      : !creditCardsReady || recurringError ? 'unavailable' : 'ready'}
-                    recurringStatus={recurringLoading ? 'loading' : recurringError ? 'unavailable' : 'ready'}
-                    healthDebtStatus={debtsLoading ? 'loading' : debtsError ? 'unavailable' : 'ready'}
+                    {...dashboardCommitmentsCoverage}
                     briefingAllowed={!isPrivacyMode && !aiConsentLoading && aiConsentGranted}
                     historyCoverage={historyCoverage}
                     historyLoadingMore={isLoadingMore}
