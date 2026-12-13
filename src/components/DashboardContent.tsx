@@ -189,13 +189,14 @@ export default function DashboardContent({
 
   // Saldo de caixa: salário, recorrentes e faturas entram no Monte Carlo no dia
   // em que acontecem (em vez de diluídos na média diária).
+  const briefingNeedsCommitments = saldoIsCash && spendingCommitmentsStatus !== 'ready';
   const forecastEvents = useMemo(
-    () => (saldoIsCash ? buildForecastEvents(recurringTasks, creditCards) : undefined),
-    [saldoIsCash, recurringTasks, creditCards],
+    () => (saldoIsCash && !briefingNeedsCommitments ? buildForecastEvents(recurringTasks, creditCards) : undefined),
+    [saldoIsCash, briefingNeedsCommitments, recurringTasks, creditCards],
   );
 
-  // Forecast driven by the full transaction set and live balance
-  const briefingForecastAvailable = historyCoverage === 'complete' && cashForecastBalanceReady;
+  // No saldo de caixa, omitir compromissos não confirmados não equivale a zero.
+  const briefingForecastAvailable = historyCoverage === 'complete' && cashForecastBalanceReady && !briefingNeedsCommitments;
   const forecast = useForecast(txSet, saldo, 30, forecastEvents, briefingAllowed && briefingForecastAvailable);
 
   // Budget insights — lifted here so ProactiveBriefing and BudgetWidget share one subscription
@@ -635,8 +636,16 @@ export default function DashboardContent({
 
       {hasFinancialData && briefingAllowed && historyCoverage === 'complete' && (
       <motion.div variants={itemVariants}>
+        {briefingNeedsCommitments && cashForecastBalanceReady && (
+          <p role="status" className="mb-2 text-sm text-quantum-fgMuted">
+            {spendingCommitmentsStatus === 'loading'
+              ? 'Projeção do Briefing IA pausada enquanto faturas e recorrências carregam.'
+              : 'Projeção do Briefing IA pausada. Faturas ou recorrências não confirmadas.'}
+          </p>
+        )}
+        {/* Não reaproveitar texto de uma projeção anterior no resumo só de histórico. */}
         <ProactiveBriefing
-          key={`${user?.uid ?? ''}:${timeRange}`}
+          key={`${user?.uid ?? ''}:${timeRange}:${briefingForecastAvailable ? 'com-projecao' : 'so-historico'}`}
           uid={user?.uid ?? ''}
           kpis={kpis}
           categoryData={dashCategoryData}

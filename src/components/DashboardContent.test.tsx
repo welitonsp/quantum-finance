@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Transaction, ModuleBalances } from '../shared/types/transaction';
 import type { Challenge } from '../hooks/useChallenges';
@@ -8,6 +8,7 @@ import type { Centavos } from '../shared/types/money';
 import { PrivacyProvider } from '../contexts/PrivacyContext';
 
 const mockUseBudgets = vi.fn();
+const mockUseForecast = vi.fn();
 const mockScoreHistory = vi.fn().mockReturnValue({ history: [], loading: false });
 const mockUseFinancialMetrics = vi.fn().mockReturnValue({ metrics: null, loadingMetrics: false });
 let navigationMonth = { currentMonth: 5, currentYear: 2026 };
@@ -39,13 +40,16 @@ vi.mock('../hooks/useFinancialData', () => ({
 }));
 
 vi.mock('../hooks/useForecast', () => ({
-  useForecast: () => ({
-    survivalRate: 100,
-    ruinProbability: 0,
-    riskLevel: 'low',
-    insight: '',
-    mcLoading: false,
-  }),
+  useForecast: (...args: unknown[]) => {
+    mockUseForecast(...args);
+    return {
+      survivalRate: 100,
+      ruinProbability: 0,
+      riskLevel: 'low',
+      insight: '',
+      mcLoading: false,
+    };
+  },
 }));
 
 vi.mock('../hooks/useFinancialMetrics', () => ({
@@ -110,7 +114,7 @@ function budget(overrides: Partial<Budget>): Budget {
   };
 }
 
-function renderDashboard(
+function dashboardElement(
   transactions: Transaction[] = [],
   briefing: Partial<Pick<Parameters<typeof DashboardContent>[0], 'briefingAllowed' | 'historyCoverage' | 'historyLoadingMore' | 'onLoadMoreHistory' | 'cashForecastBalanceReady' | 'spendingCommitmentsStatus' | 'saldoIsCash' | 'monthlyTotalsStatus' | 'healthDebtStatus' | 'recurringStatus' | 'recurringTasks'>> = {},
 ) {
@@ -124,7 +128,7 @@ function renderDashboard(
     },
   } as ModuleBalances;
 
-  return render(
+  return (
     <DashboardContent
       user={{ uid: 'uid-dashboard' }}
       transactions={transactions}
@@ -145,9 +149,12 @@ function renderDashboard(
       totalFaturaCents={cents(0)}
       historyCoverage="complete"
       {...briefing}
-    />,
-    { wrapper: PrivacyProvider },
+    />
   );
+}
+
+function renderDashboard(...args: Parameters<typeof dashboardElement>) {
+  return render(dashboardElement(...args), { wrapper: PrivacyProvider });
 }
 
 describe('DashboardContent budget alerts', () => {
@@ -229,6 +236,47 @@ describe('DashboardContent budget alerts', () => {
     }
     if (notice) expect(await within(screen.getByRole('region', { name: 'Saúde Financeira' })).findByText(new RegExp(`^Briefing IA pausado.*${notice}`))).toBeInTheDocument();
     else expect(screen.queryByText(/Briefing IA pausado/)).not.toBeInTheDocument();
+  });
+
+  it.each(['loading', 'unavailable'] as const)(
+    'mantém o Briefing IA do histórico sem projetar com compromissos %s no caixa',
+    async spendingCommitmentsStatus => {
+      renderDashboard([transaction({ value_cents: cents(8500) })], {
+        briefingAllowed: true, saldoIsCash: true, cashForecastBalanceReady: true, spendingCommitmentsStatus,
+      });
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Expandir Saúde Financeira' })); });
+      expect(await screen.findByTestId('proactive-briefing', undefined, { timeout: 3500 })).toHaveAttribute('data-projection', 'false');
+      expect(screen.getByText(/Projeção do Briefing IA pausada/)).toBeInTheDocument();
+      expect(mockUseForecast).toHaveBeenLastCalledWith(expect.any(Array), expect.any(Number), 30, undefined, false);
+    },
+  );
+
+  it('descarta o resumo anterior se a confirmação dos compromissos for perdida e retoma quando voltar', async () => {
+    const txs = [transaction({ value_cents: cents(8500) })];
+    const confirmed = { briefingAllowed: true, saldoIsCash: true, cashForecastBalanceReady: true, spendingCommitmentsStatus: 'ready' } as const;
+    const { rerender } = renderDashboard(txs, confirmed);
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Expandir Saúde Financeira' })); });
+    const oldBriefing = await screen.findByTestId('proactive-briefing', undefined, { timeout: 3500 });
+    expect(oldBriefing).toHaveAttribute('data-projection', 'true');
+
+    rerender(dashboardElement(txs, { ...confirmed, spendingCommitmentsStatus: 'unavailable' }));
+    expect(screen.getByTestId('proactive-briefing')).toHaveAttribute('data-projection', 'false');
+    expect(oldBriefing).not.toBeInTheDocument();
+
+    rerender(dashboardElement(txs, confirmed));
+    expect(screen.getByTestId('proactive-briefing')).toHaveAttribute('data-projection', 'true');
+    expect(screen.queryByText(/Projeção do Briefing IA pausada/)).not.toBeInTheDocument();
+    expect(mockUseForecast).toHaveBeenLastCalledWith(expect.any(Array), expect.any(Number), 30, expect.anything(), true);
+  });
+
+  it('preserva a projeção histórica no legado, que não calcula eventos de compromissos', async () => {
+    renderDashboard([transaction({ value_cents: cents(8500) })], {
+      briefingAllowed: true, saldoIsCash: false, cashForecastBalanceReady: true, spendingCommitmentsStatus: 'unavailable',
+    });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Expandir Saúde Financeira' })); });
+    expect(await screen.findByTestId('proactive-briefing', undefined, { timeout: 3500 })).toHaveAttribute('data-projection', 'true');
+    expect(screen.queryByText(/Projeção do Briefing IA pausada/)).not.toBeInTheDocument();
+    expect(mockUseForecast).toHaveBeenLastCalledWith(expect.any(Array), expect.any(Number), 30, undefined, true);
   });
 
   it.each([
