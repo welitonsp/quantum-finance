@@ -26,6 +26,7 @@ interface Props {
   cardOpenInvoicesCents: Centavos;
   currentMonth: string; // YYYY-MM format
   budgets: Budget[];
+  forecastStatus: 'loading' | 'unavailable' | 'ready';
   /** Receitas recorrentes ainda por cair no mês (entram na previsão do saldo). */
   pendingRecurringIncomeCents?: Centavos | undefined;
   /** Optional navigation callback — if provided, each item shows a CTA link. */
@@ -63,11 +64,12 @@ export function DailyBriefingCard({
   cardOpenInvoicesCents,
   currentMonth,
   budgets,
+  forecastStatus,
   pendingRecurringIncomeCents,
   onNavigate,
   onPropose,
 }: Props): JSX.Element | null {
-  const { items, forecast } = useMemo(() => {
+  const { items, forecast, forecastNotice } = useMemo(() => {
     const today = localDateKey(); // YYYY-MM-DD local
     const ctx: InsightContext = {
       transactions, accounts, today, currentMonth, cardOpenInvoicesCents, pendingRecurringIncomeCents,
@@ -75,7 +77,11 @@ export function DailyBriefingCard({
 
     const anomalies = computeAnomalies(ctx);
     const kpis = computeKPIs(ctx);
-    const fc = computeForecast(ctx);
+    const hasMonthlyActivity = kpis.monthlyIncomeCents > 0 || kpis.monthlyExpenseCents > 0;
+    const fc = hasMonthlyActivity && forecastStatus === 'ready' ? computeForecast(ctx) : null;
+    const forecastNotice = !hasMonthlyActivity || forecastStatus === 'ready' ? null
+      : forecastStatus === 'loading' ? 'Carregando receitas recorrentes para estimar o resultado do mês.'
+        : 'Receitas recorrentes não confirmadas. O resultado previsto do mês está pausado.';
 
     const built: BriefingItem[] = [];
 
@@ -147,7 +153,7 @@ export function DailyBriefingCard({
     }
 
     // C. Forecast
-    if (fc.daysRemaining > 0 && (kpis.monthlyIncomeCents > 0 || kpis.monthlyExpenseCents > 0)) {
+    if (fc && fc.daysRemaining > 0) {
       built.push({
         id: 'forecast',
         Icon: CalendarDays,
@@ -163,10 +169,10 @@ export function DailyBriefingCard({
       });
     }
 
-    return { items: built.slice(0, 3), forecast: fc };
-  }, [transactions, accounts, cardOpenInvoicesCents, currentMonth, budgets, pendingRecurringIncomeCents]);
+    return { items: built.slice(0, 3), forecast: fc, forecastNotice };
+  }, [transactions, accounts, cardOpenInvoicesCents, currentMonth, budgets, forecastStatus, pendingRecurringIncomeCents]);
 
-  if (items.length === 0) return null;
+  if (items.length === 0 && !forecastNotice) return null;
 
   return (
     <div className="rounded-2xl border border-quantum-border bg-quantum-card p-4 space-y-3">
@@ -175,6 +181,7 @@ export function DailyBriefingCard({
         <Sparkles className="h-4 w-4 text-quantum-accent" />
         <p className="text-[11px] font-semibold text-quantum-fgMuted">Briefing de Hoje</p>
       </div>
+      {forecastNotice && <p role="status" className="text-xs text-quantum-fgMuted">{forecastNotice}</p>}
       {/* Items */}
       {items.map(item => {
         const sev = SEV[item.severity];
@@ -184,7 +191,7 @@ export function DailyBriefingCard({
             <div className="flex-1 min-w-0">
               <p className="text-xs text-quantum-fgMuted truncate">{item.title}</p>
               <p className="text-sm font-semibold text-quantum-fg">
-                {item.id === 'forecast' && forecast.projectedBalanceCents < 0 && <span className="mr-0.5">−</span>}
+                {item.id === 'forecast' && forecast && forecast.projectedBalanceCents < 0 && <span className="mr-0.5">−</span>}
                 {item.value}
               </p>
               <div className="flex items-center gap-3 mt-0.5">

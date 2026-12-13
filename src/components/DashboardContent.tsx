@@ -499,6 +499,7 @@ export default function DashboardContent({
                   cardOpenInvoicesCents={totalFaturaCents}
                   currentMonth={todayYYYYMM}
                   budgets={budgets}
+                  forecastStatus={recurringStatus}
                   pendingRecurringIncomeCents={pendingIncomeCents}
                   onNavigate={setCurrentPage}
                   onPropose={handleInsightPropose}
