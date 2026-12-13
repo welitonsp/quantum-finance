@@ -210,6 +210,42 @@ describe('DashboardContent budget alerts', () => {
     expect(document.body.textContent ?? '').not.toMatch(/NaN|Infinity/);
   });
 
+  it.each([
+    [{ recurringStatus: 'loading' as const }, 'Carregando recorrências para os alertas'],
+    [{ recurringStatus: 'unavailable' as const }, 'Não foi possível confirmar as recorrências'],
+    [{ creditCardScheduleStatus: 'loading' as const }, 'Carregando cartões para os alertas'],
+    [{ creditCardScheduleStatus: 'unavailable' as const }, 'Não foi possível confirmar os cartões'],
+  ])('não dá sinal verde se uma fonte de alertas não estiver confirmada', (status, notice) => {
+    const { rerender } = renderDashboard([], status);
+    const alerts = within(screen.getByRole('region', { name: 'Alertas e ações urgentes' }));
+    expect(alerts.getByRole('status')).toHaveTextContent(notice);
+    expect(screen.queryByText('Alertas — Tudo sob controle')).not.toBeInTheDocument();
+    rerender(dashboardElement());
+    expect(screen.getByText('Alertas — Tudo sob controle')).toBeInTheDocument();
+  });
+
+  it('mantém alertas confirmados quando outra fonte de compromissos deixa de responder', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date(2026, 4, 10, 12));
+      mockUseBudgets.mockReturnValue({ budgets: [budget({})], insights: [], loading: false });
+      const transactions = [transaction({ category: 'Alimentação', value_cents: cents(8500), date: '2026-05-10' })];
+      const recurringTasks = [{
+        id: 'pending', description: 'Despesa da consulta parcial', value: 42,
+        value_cents: cents(4200), category: 'Outros', dueDay: 11, active: true, type: 'saida' as const,
+      }];
+      const { rerender } = renderDashboard(transactions, { recurringTasks });
+      const alerts = () => within(screen.getByRole('region', { name: 'Alertas e ações urgentes' }));
+      expect(alerts().getByRole('button', { name: /Despesa da consulta parcial/ })).toBeInTheDocument();
+      rerender(dashboardElement(transactions, { recurringTasks, recurringStatus: 'unavailable' }));
+      expect(alerts().getByRole('button', { name: 'Orçamento em atenção: Alimentação' })).toBeInTheDocument();
+      expect(alerts().queryByRole('button', { name: /Despesa da consulta parcial/ })).not.toBeInTheDocument();
+      expect(alerts().getByRole('status')).toHaveTextContent('Não foi possível confirmar as recorrências');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('renderiza budget em atencao no Dashboard', () => {
     mockUseBudgets.mockReturnValue({
       budgets: [budget({})],
