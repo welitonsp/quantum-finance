@@ -13,7 +13,7 @@ import type { Account } from '../../shared/types/transaction';
 import { DATA_BACKEND } from '../../shared/config/backend';
 import { FinanceWorkspaceHeader } from './components/FinanceWorkspaceHeader';
 import ReconcileAccountDialog from './ReconcileAccountDialog';
-import { computeAccountsNetWorth } from './accountsNetWorth';
+import { computeAccountsNetWorth, type AccountsLiabilitiesCoverage } from './accountsNetWorth';
 import ManualCashReview from './ManualCashReview';
 import StatementBalanceCompare from './StatementBalanceCompare';
 
@@ -50,13 +50,14 @@ function formatIsoDateBR(iso: string): string {
 
 interface Props {
   uid: string;
+  liabilitiesCoverage: AccountsLiabilitiesCoverage;
   /** Faturas abertas dos cartões (centavos) — passivo, vem do App. */
   cardInvoiceCents?: number;
   /** Saldo restante das dívidas ativas (centavos) — passivo, vem do App. */
   debtsRemainingCents?: number;
 }
 
-export default function AccountsManager({ uid, cardInvoiceCents = 0, debtsRemainingCents = 0 }: Props) {
+export default function AccountsManager({ uid, liabilitiesCoverage, cardInvoiceCents = 0, debtsRemainingCents = 0 }: Props) {
   const { accounts, loadingAccounts, addAccount, updateAccount, removeAccount, manualCashReviewRevision, accountBalanceSnapshot } = useAccounts(uid, true);
   const fieldId = useId();
   const [isModalOpen,     setIsModalOpen]     = useState(false);
@@ -83,6 +84,13 @@ export default function AccountsManager({ uid, cardInvoiceCents = 0, debtsRemain
     accountBalanceSnapshot?.completeAccountList === true && snapshotDate === currentDate
     && accounts.every(acc => calculatedBalance(acc) !== undefined)
   );
+  const showNetWorth = showTotals && liabilitiesCoverage === 'complete';
+  const liabilityStatus = {
+    complete: '',
+    loading: 'Faturas e dívidas em conferência. Passivos e patrimônio ainda indisponíveis.',
+    unavailable: 'Não foi possível obter a confirmação das faturas e dívidas. Passivos e patrimônio indisponíveis.',
+    history: 'Confira o histórico completo de lançamentos em Movimentações, sem filtros, para ver passivos e patrimônio.',
+  }[liabilitiesCoverage];
   const totalsStatus = loadingAccounts ? 'Carregando saldos das contas.'
     : accounts.some(acc => calculatedBalance(acc) !== undefined) ? 'Cobertura parcial dos saldos. Totais não exibidos.'
       : 'Saldos calculados indisponíveis. Totais não exibidos.';
@@ -251,8 +259,8 @@ export default function AccountsManager({ uid, cardInvoiceCents = 0, debtsRemain
       <section aria-label="Resumo das contas" className="grid grid-cols-1 gap-3 md:grid-cols-3">
         <div className="min-w-0 rounded-2xl border border-quantum-border bg-quantum-card p-4">
           <p className="text-xs font-semibold text-quantum-fgMuted mb-1">Patrimônio Líquido</p>
-          <p className={`break-words text-xl font-semibold tabular-nums sm:text-2xl ${!showTotals ? 'text-quantum-fgMuted' : patrimonioLiquido >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}`}>
-            {showTotals ? formatCurrency(patrimonioLiquido) : '—'}
+          <p className={`break-words text-xl font-semibold tabular-nums sm:text-2xl ${!showNetWorth ? 'text-quantum-fgMuted' : patrimonioLiquido >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}`}>
+            {showNetWorth ? formatCurrency(patrimonioLiquido) : '—'}
           </p>
         </div>
         <div className="min-w-0 rounded-2xl border border-quantum-border bg-quantum-card p-4">
@@ -261,8 +269,8 @@ export default function AccountsManager({ uid, cardInvoiceCents = 0, debtsRemain
         </div>
         <div className="min-w-0 rounded-2xl border border-quantum-border bg-quantum-card p-4">
           <p className="text-xs font-semibold text-quantum-fgMuted mb-1">Total de Passivos</p>
-          <p className="break-words text-xl font-semibold tabular-nums sm:text-2xl text-quantum-fg">{showTotals ? formatCurrency(totalPassivos) : '—'}</p>
-          {showTotals && passivosExtrasCents > 0 && (
+          <p className="break-words text-xl font-semibold tabular-nums sm:text-2xl text-quantum-fg">{showNetWorth ? formatCurrency(totalPassivos) : '—'}</p>
+          {showNetWorth && passivosExtrasCents > 0 && (
             <p className="text-[11px] text-quantum-fgMuted mt-1">
               Inclui {formatCurrency(fromCentavos(cardInvoiceCents))} em faturas e {formatCurrency(fromCentavos(debtsRemainingCents))} em dívidas
             </p>
@@ -270,6 +278,7 @@ export default function AccountsManager({ uid, cardInvoiceCents = 0, debtsRemain
         </div>
       </section>
       {!showTotals && <p role="status" className="text-xs text-quantum-fgMuted">{totalsStatus}</p>}
+      {showTotals && !showNetWorth && <p role="status" className="text-xs text-quantum-fgMuted">{liabilityStatus}</p>}
 
       {loadingAccounts ? (
         <div className="text-center py-10 text-quantum-fgMuted animate-pulse font-semibold">Carregando contas...</div>

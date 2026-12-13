@@ -53,7 +53,7 @@ beforeEach(() => {
 
 describe('Conferência na tela Contas', () => {
   it('espera classificar todos os ativos e nunca usa o saldo exibido no cadastro', () => {
-    render(<AccountsManager uid="synthetic-a" />);
+    render(<AccountsManager uid="synthetic-a" liabilitiesCoverage="complete" />);
     openAndFill();
     expect(cashPanel().getByRole('button', { name: 'Confirmar caixa' })).toBeDisabled();
     expect(cashPanel().getByRole('status')).toHaveTextContent('Saldo não confirmado');
@@ -66,7 +66,7 @@ describe('Conferência na tela Contas', () => {
   });
 
   it('apaga o valor ao editar e exige novo consentimento', () => {
-    render(<AccountsManager uid="synthetic-a" />);
+    render(<AccountsManager uid="synthetic-a" liabilitiesCoverage="complete" />);
     openAndFill();
     settle();
     fireEvent.change(cashPanel().getByLabelText('Disponível no banco (R$)'), { target: { value: '200,00' } });
@@ -75,24 +75,24 @@ describe('Conferência na tela Contas', () => {
   });
 
   it('não reutiliza uma confirmação após revisão dos dados, falha de leitura ou troca de conta de login', () => {
-    const { rerender } = render(<AccountsManager uid="synthetic-a" />);
+    const { rerender } = render(<AccountsManager uid="synthetic-a" liabilitiesCoverage="complete" />);
     openAndFill();
     settle();
     read = { ...read, manualCashReviewRevision: '2' };
-    rerender(<AccountsManager uid="synthetic-a" />);
+    rerender(<AccountsManager uid="synthetic-a" liabilitiesCoverage="complete" />);
     expect(cashPanel().queryByText(/850,00/)).not.toBeInTheDocument();
     openAndFill();
     settle();
-    rerender(<AccountsManager uid="synthetic-b" />);
+    rerender(<AccountsManager uid="synthetic-b" liabilitiesCoverage="complete" />);
     expect(cashPanel().queryByText(/850,00/)).not.toBeInTheDocument();
     read = { ...read, manualCashReviewRevision: undefined };
-    rerender(<AccountsManager uid="synthetic-b" />);
+    rerender(<AccountsManager uid="synthetic-b" liabilitiesCoverage="complete" />);
     expect(cashPanel().getByRole('status')).toHaveTextContent('Aguardando lista completa');
     expect(cashPanel().queryByRole('button')).not.toBeInTheDocument();
   });
 
   it('limpa todo o valor digitado ao perder conexão', () => {
-    render(<AccountsManager uid="synthetic-a" />);
+    render(<AccountsManager uid="synthetic-a" liabilitiesCoverage="complete" />);
     openAndFill();
     settle();
     fireEvent(window, new Event('offline'));
