@@ -121,7 +121,7 @@ export function DashboardHero({
               type="button"
               onClick={onNewTransaction}
               aria-label="Nova transação"
-              className="inline-flex min-h-[43px] flex-none items-center justify-center gap-2 rounded-[10px] bg-[#f5fff7] px-4 text-sm font-semibold text-[#07543e] transition-colors hover:bg-white"
+              className="inline-flex min-h-[44px] flex-none items-center justify-center gap-2 rounded-[10px] bg-[#f5fff7] px-4 text-sm font-semibold text-[#07543e] transition-colors hover:bg-white"
             >
               <ArrowRightLeft className="h-4 w-4" aria-hidden="true" />
               Nova Movimentação
