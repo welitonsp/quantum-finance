@@ -114,6 +114,20 @@ function budget(overrides: Partial<Budget>): Budget {
   };
 }
 
+function creditCardWithInvoice(amount: number): CreditCardWithMetrics {
+  return {
+    id: 'agenda-card', name: 'Cartão da agenda', active: true, color: '#fff',
+    closingDay: 1, dueDay: 2, limit: 1000,
+    metrics: {
+      limitVal: 1000, faturaAtual: amount / 100, faturaCents: cents(amount), limitCents: cents(100000),
+      disponivelCents: cents(100000 - amount), disponivel: (100000 - amount) / 100,
+      compromisso: amount / 1000, daysUntilDue: 5,
+      isOverLimit: false, alertLevel: 'safe', committedFutureCents: cents(0), openTotalCents: cents(amount),
+      effectiveAvailableCents: cents(100000 - amount), futureInvoices: [], invoicePaymentOptions: [],
+    },
+  };
+}
+
 function dashboardElement(
   transactions: Transaction[] = [],
   briefing: Partial<Pick<Parameters<typeof DashboardContent>[0], 'briefingAllowed' | 'historyCoverage' | 'historyLoadingMore' | 'onLoadMoreHistory' | 'cashForecastBalanceReady' | 'spendingCommitmentsStatus' | 'saldoIsCash' | 'monthlyTotalsStatus' | 'healthDebtStatus' | 'recurringStatus' | 'recurringTasks' | 'creditCards' | 'creditCardScheduleStatus'>> = {},
@@ -177,16 +191,7 @@ describe('DashboardContent budget alerts', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     try {
       vi.setSystemTime(new Date(2026, 4, 28, 12));
-      const creditCards: CreditCardWithMetrics[] = [{
-        id: 'agenda-card', name: 'Cartão da agenda', active: true, color: '#fff',
-        closingDay: 1, dueDay: 2, limit: 1000,
-        metrics: {
-          limitVal: 1000, faturaAtual: 120, faturaCents: cents(12000), limitCents: cents(100000),
-          disponivelCents: cents(88000), disponivel: 880, compromisso: 12, daysUntilDue: 5,
-          isOverLimit: false, alertLevel: 'safe', committedFutureCents: cents(0), openTotalCents: cents(12000),
-          effectiveAvailableCents: cents(88000), futureInvoices: [], invoicePaymentOptions: [],
-        },
-      }];
+      const creditCards = [creditCardWithInvoice(12000)];
       const txs = [transaction({ date: '2026-05-25', cardId: 'agenda-card', value_cents: cents(12000) })];
       const { rerender } = renderDashboard(txs, { creditCards, historyCoverage: 'partial' });
       const agenda = () => within(screen.getByRole('region', { name: 'Próximos 7 dias' }));
@@ -295,6 +300,37 @@ describe('DashboardContent budget alerts', () => {
       expect(screen.queryByRole('button', { name: /Mensalidade registrada/ })).not.toBeInTheDocument();
       rerender(dashboardElement([], { recurringTasks: [{ ...task, lastExecutedMonth: '2026-04' }] }));
       expect(screen.getByRole('button', { name: 'Despesa fixa em 2d: Mensalidade registrada' })).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('alerta de fechamento não dispara para fatura confirmada com saldo zero', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date(2026, 4, 28, 12));
+      const { rerender } = renderDashboard([], { creditCards: [creditCardWithInvoice(0)] });
+      expect(screen.queryByRole('button', { name: /Fatura fecha.*Cartão da agenda/ })).not.toBeInTheDocument();
+      expect(screen.getByText('Alertas — Tudo sob controle')).toBeInTheDocument();
+      rerender(dashboardElement([], { creditCards: [creditCardWithInvoice(12000)] }));
+      expect(screen.getByRole('button', { name: /Fatura fecha.*Cartão da agenda/ })).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each(['partial', 'filtered'] as const)('alerta de fechamento aguarda histórico completo quando está %s', (historyCoverage) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date(2026, 4, 28, 12));
+      const creditCards = [creditCardWithInvoice(12000)];
+      const { rerender } = renderDashboard([], { creditCards, historyCoverage });
+      const alerts = () => within(screen.getByRole('region', { name: 'Alertas e ações urgentes' }));
+      expect(alerts().queryByRole('button', { name: /Fatura fecha.*Cartão da agenda/ })).not.toBeInTheDocument();
+      expect(alerts().getByRole('status')).toHaveTextContent('Alertas de fatura pausados até confirmar o histórico');
+      expect(screen.getByText('Dia de fechamento')).toBeInTheDocument();
+      rerender(dashboardElement([], { creditCards }));
+      expect(alerts().getByRole('button', { name: /Fatura fecha.*Cartão da agenda/ })).toBeInTheDocument();
     } finally {
       vi.useRealTimers();
     }
