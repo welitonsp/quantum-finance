@@ -5,7 +5,7 @@ import { formatBRL, toCentavos, type Centavos } from '../../shared/types/money';
 import type { RecurringTask, CreditCardWithMetrics, Transaction } from '../../shared/types/transaction';
 import { getTransactionAbsCentavos, isExpense, isIncome, isInvoicePayment } from '../../utils/transactionUtils';
 import { invoiceCompetenciaForDate } from '../../lib/cardProjection';
-import { recurringDueDate } from '../../features/simulation/recurringDueDate';
+import { nextPendingRecurringDueDate } from '../../features/simulation/recurringDueDate';
 
 interface Props {
   recurringTasks: RecurringTask[];
@@ -39,10 +39,6 @@ function daysInMonth(year: number, month: number): number {
   return new Date(year, month, 0).getDate();
 }
 
-function monthKey(date: Date): string {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
-}
-
 function dateForDay(year: number, monthOneBased: number, day: number): Date {
   return new Date(year, monthOneBased - 1, Math.min(day, daysInMonth(year, monthOneBased)));
 }
@@ -56,17 +52,6 @@ function nextMonthlyOccurrence(todayDate: Date, dueDay: number): Date {
   const candidate = dateForDay(todayDate.getFullYear(), thisMonth, dueDay);
   if (candidate >= todayDate) return candidate;
   return dateForDay(todayDate.getFullYear(), thisMonth + 1, dueDay);
-}
-
-function nextRecurringOccurrence(today: Date, task: RecurringTask): Date {
-  const year = today.getFullYear();
-  const annual = task.frequency === 'anual';
-  const monthIndex = annual ? (task.dueMonth ?? 1) - 1 : today.getMonth();
-  const due = (y: number, m: number) =>
-    recurringDueDate(new Date(y, m, 1), task.dueDay, task.businessDayRule);
-  const candidate = due(year, monthIndex);
-  if (candidate >= today) return candidate;
-  return annual ? due(year + 1, monthIndex) : due(year, monthIndex + 1);
 }
 
 function relLabel(d: number): string {
@@ -138,8 +123,8 @@ export function UpcomingEventsStrip({
       if (!t.active) continue;
       if (isIncome(t.type ?? '')) continue;
 
-      const dueDate = nextRecurringOccurrence(todayDate, t);
-      if (t.lastExecutedMonth === monthKey(dueDate)) continue;
+      const dueDate = nextPendingRecurringDueDate(todayDate, t);
+      if (!dueDate) continue;
 
       const days = daysDiff(dueDate);
       if (days < 0 || days > 7) continue;

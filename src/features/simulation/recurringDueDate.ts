@@ -1,4 +1,5 @@
-import type { BusinessDayRule } from '../../shared/types/transaction';
+import type { BusinessDayRule, RecurringTask } from '../../shared/types/transaction';
+import { todayLocalISO } from '../../shared/lib/txDate';
 
 // Mirror the versioned Supabase calendar in 20261128000030_recorrente_conta_dia_util.sql.
 // Civil local dates; national fixed holidays and banking movable holidays only.
@@ -50,4 +51,19 @@ export function recurringDueDate(month: Date, dueDay: number, rule?: BusinessDay
   };
   const adjusted = seek(step);
   return adjusted.getMonth() === monthIndex && adjusted.getFullYear() === year ? adjusted : seek(-step);
+}
+
+
+/** Mesma ocorrência civil em Alertas e Próximos 7 dias; não repete mês registrado. */
+export function nextPendingRecurringDueDate(today: Date, task: RecurringTask): Date | null {
+  const year = today.getFullYear();
+  const currentDay = new Date(year, today.getMonth(), today.getDate());
+  const annual = task.frequency === 'anual';
+  const monthIndex = annual ? (task.dueMonth ?? 1) - 1 : today.getMonth();
+  const due = (y: number, m: number) =>
+    recurringDueDate(new Date(y, m, 1), task.dueDay, task.businessDayRule);
+  const candidate = due(year, monthIndex);
+  const next = candidate >= currentDay ? candidate : annual ? due(year + 1, monthIndex) : due(year, monthIndex + 1);
+  if (!Number.isFinite(next.getTime()) || task.lastExecutedMonth === todayLocalISO(next).slice(0, 7)) return null;
+  return next;
 }
