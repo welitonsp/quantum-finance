@@ -265,6 +265,41 @@ describe('DashboardContent budget alerts', () => {
     }
   });
 
+  it.each([
+    { date: new Date(2026, 11, 23, 22), dueMonth: 12, dueDay: 25, rule: 'antecipar', expected: '1d' },
+    { date: new Date(2026, 11, 30, 22), dueMonth: 1, dueDay: 1, rule: 'postergar', expected: '5d' },
+  ] as const)('alerta de Hoje usa o dia útil cadastrado nas viradas de feriado', ({ date, dueMonth, dueDay, rule, expected }) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(date);
+      renderDashboard([], { recurringTasks: [{
+        id: 'annual', description: 'Despesa anual', value: 80,
+        category: 'Outros', dueDay, dueMonth, active: true, type: 'saida', frequency: 'anual', businessDayRule: rule,
+      }] });
+      const alerts = within(screen.getByRole('region', { name: 'Alertas e ações urgentes' }));
+      expect(alerts.getByRole('button', { name: `Despesa fixa em ${expected}: Despesa anual` })).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('alerta de Hoje não repete a recorrência já registrada na competência', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date(2026, 4, 10, 22));
+      const task = {
+        id: 'fixed', description: 'Mensalidade registrada', value: 50,
+        category: 'Outros', dueDay: 12, active: true, type: 'saida' as const,
+      };
+      const { rerender } = renderDashboard([], { recurringTasks: [{ ...task, lastExecutedMonth: '2026-05' }] });
+      expect(screen.queryByRole('button', { name: /Mensalidade registrada/ })).not.toBeInTheDocument();
+      rerender(dashboardElement([], { recurringTasks: [{ ...task, lastExecutedMonth: '2026-04' }] }));
+      expect(screen.getByRole('button', { name: 'Despesa fixa em 2d: Mensalidade registrada' })).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('renderiza budget em atencao no Dashboard', () => {
     mockUseBudgets.mockReturnValue({
       budgets: [budget({})],

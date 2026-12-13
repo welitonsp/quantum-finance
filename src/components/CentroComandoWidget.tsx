@@ -6,6 +6,7 @@ import { useNavigation } from '../contexts/NavigationContext';
 import { formatBRL, toCentavos } from '../shared/types/money';
 import { formatCurrency, formatPercent } from '../utils/formatters';
 import type { RecurringTask, CreditCard as CreditCardType } from '../shared/types/transaction';
+import { nextPendingRecurringDueDate } from '../features/simulation/recurringDueDate';
 import type { DashboardBudgetAlert } from '../utils/dashboardUtils';
 
 type SourceStatus = 'loading' | 'unavailable' | 'ready';
@@ -44,19 +45,10 @@ function diasParaFechamento(closingDay: number): number {
 }
 
 function diasParaRecorrente(task: RecurringTask): number | null {
-  const hoje = new Date();
-  const diaHoje = hoje.getDate();
-  const dueDay = task.dueDay ?? 1;
-  const diasNoMes = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0).getDate();
-  const diff = dueDay >= diaHoje
-    ? dueDay - diaHoje
-    : diasNoMes - diaHoje + dueDay;
-  if (task.frequency === 'anual') {
-    const dueMonth = task.dueMonth ?? 1;
-    const mesHoje = hoje.getMonth() + 1;
-    if (dueMonth !== mesHoje) return null;
-  }
-  return diff;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const next = nextPendingRecurringDueDate(today, task);
+  return next ? Math.round((next.getTime() - today.getTime()) / 86_400_000) : null;
 }
 
 export default function CentroComandoWidget({
