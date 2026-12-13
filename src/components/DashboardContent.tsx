@@ -479,6 +479,7 @@ export default function DashboardContent({
       {/* 4. Próximos 7 dias — eventos financeiros iminentes */}
       <motion.div variants={itemVariants}>
         <UpcomingEventsStrip
+          recurringEventsStatus={recurringStatus}
           cardEventsStatus={creditCardScheduleStatus !== 'ready' ? creditCardScheduleStatus
             : historyReady ? 'ready' : 'dates-only'}
           recurringTasks={recurringTasks}
