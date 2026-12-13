@@ -20,6 +20,9 @@ interface Props {
   uid:           string;
   transactions?: Transaction[];
   accounts?:     Account[];
+  historyCoverage: 'loading' | 'unavailable' | 'filtered' | 'partial' | 'complete';
+  historyLoadingMore?: boolean;
+  onLoadMoreHistory?: () => Promise<void>;
 }
 
 interface CardFormData {
@@ -46,7 +49,11 @@ function formatCompetencia(competencia: string): string {
 }
 
 // ─── CardVisual ───────────────────────────────────────────────────────────────
-function CardVisual({ card, limitNeedsReview }: { card: CreditCardWithMetrics; limitNeedsReview: boolean }) {
+function CardVisual({ card, limitNeedsReview, invoicesReady }: {
+  card: CreditCardWithMetrics;
+  limitNeedsReview: boolean;
+  invoicesReady: boolean;
+}) {
   const { metrics } = card;
   const color = card.color ?? '#00E68A';
 
@@ -95,24 +102,28 @@ function CardVisual({ card, limitNeedsReview }: { card: CreditCardWithMetrics; l
         </div>
 
         <div>
-          <div className="flex justify-between text-xs mb-1.5">
-            <span className="text-slate-300">Uso da fatura atual</span>
-            <span className={`font-semibold font-mono ${ac.text}`}>{formatPercent(metrics.compromisso, 1)}</span>
-          </div>
-          <div className="w-full h-1.5 rounded-full overflow-hidden mb-3" style={{ background: 'rgba(255,255,255,0.08)' }}>
-            <motion.div
-              initial={{ width: 0 }}
-              animate={{ width: `${metrics.compromisso}%` }}
-              transition={{ duration: 1, ease: 'easeOut' }}
-              className="h-full rounded-full"
-              style={{ background: ac.bar }}
-            />
-          </div>
+          {invoicesReady && (
+            <>
+              <div className="flex justify-between text-xs mb-1.5">
+                <span className="text-slate-300">Uso da fatura atual</span>
+                <span className={`font-semibold font-mono ${ac.text}`}>{formatPercent(metrics.compromisso, 1)}</span>
+              </div>
+              <div className="w-full h-1.5 rounded-full overflow-hidden mb-3" style={{ background: 'rgba(255,255,255,0.08)' }}>
+                <motion.div
+                  initial={{ width: 0 }}
+                  animate={{ width: `${metrics.compromisso}%` }}
+                  transition={{ duration: 1, ease: 'easeOut' }}
+                  className="h-full rounded-full"
+                  style={{ background: ac.bar }}
+                />
+              </div>
+            </>
+          )}
           <div className="grid grid-cols-2 gap-2">
             <div>
               <p className="text-[11px] text-slate-300 mb-0.5">Limite estimado</p>
               <p className="break-words text-sm font-semibold font-mono text-white">
-                {limitNeedsReview ? 'Não confirmado' : formatCurrency(fromCentavos(metrics.effectiveAvailableCents))}
+                {!invoicesReady || limitNeedsReview ? 'Não confirmado' : formatCurrency(fromCentavos(metrics.effectiveAvailableCents))}
               </p>
             </div>
             <div className="text-right">
@@ -399,13 +410,27 @@ function CardForm({ initial, onSave, onCancel }: CardFormProps) {
 }
 
 // ─── Componente Principal ─────────────────────────────────────────────────────
-export default function CreditCardManager({ uid, transactions = [], accounts = [] }: Props) {
-  const { cards, loading, addCard, updateCard, removeCard, payInvoice } = useCreditCards(uid, transactions);
+export default function CreditCardManager({
+  uid, transactions, accounts, historyCoverage, historyLoadingMore = false, onLoadMoreHistory,
+}: Props) {
+  const { cards, loading, readyForEstimates, addCard, updateCard, removeCard, payInvoice } =
+    useCreditCards(uid, transactions ?? []);
   const [showForm,    setShowForm]    = useState(false);
   const [editingCard, setEditingCard] = useState<CreditCardWithMetrics | null>(null);
   const [deletingId,  setDeletingId]  = useState<string | null>(null);
   const [payingCardId, setPayingCardId] = useState<string | null>(null);
-  const payingCard = cards.find(card => card.id === payingCardId);
+  const invoicesReady = !loading && readyForEstimates && historyCoverage === 'complete';
+  const payingCard = invoicesReady ? cards.find(card => card.id === payingCardId) : undefined;
+
+  useEffect(() => {
+    if (!invoicesReady) setPayingCardId(null);
+  }, [invoicesReady]);
+
+  const historyNotice = !readyForEstimates ? 'Cartões indisponíveis. Não foi possível confirmar a lista.'
+    : historyCoverage === 'loading' ? 'Carregando lançamentos para calcular faturas e limites.'
+      : historyCoverage === 'unavailable' ? 'Histórico indisponível. Faturas, limites estimados e registro de pagamento estão pausados.'
+        : historyCoverage === 'filtered' ? 'Remova o filtro em Movimentações para conferir as faturas e registrar pagamentos.'
+          : 'Ainda faltam lançamentos. Carregue o restante para conferir as faturas e registrar pagamentos.';
   const cardsToDisplay = cards.map(card => ({
     card,
     // O limite estimado não inclui todos os saldos de ciclos fechados.
@@ -486,11 +511,24 @@ export default function CreditCardManager({ uid, transactions = [], accounts = [
         )}
       </AnimatePresence>
 
-      {loading ? (
-        <div className="flex items-center justify-center py-12 text-quantum-fgMuted">
-          <div className="w-6 h-6 border-2 border-quantum-accent/30 border-t-quantum-accent rounded-full animate-spin" />
+      {!loading && !invoicesReady && (cards.length > 0 || !readyForEstimates) && (
+        <div className="glass-card-quantum flex flex-wrap items-center gap-3 p-4">
+          <p role="status" className="text-sm text-quantum-fgMuted">{historyNotice}</p>
+          {readyForEstimates && historyCoverage === 'partial' && onLoadMoreHistory && (
+            <button type="button" className="btn-quantum-secondary" disabled={historyLoadingMore}
+              onClick={() => void onLoadMoreHistory()}>
+              {historyLoadingMore ? 'Carregando lançamentos…' : 'Carregar mais lançamentos'}
+            </button>
+          )}
         </div>
-      ) : cards.length === 0 ? (
+      )}
+
+      {loading ? (
+        <div role="status" className="flex items-center justify-center py-12 text-quantum-fgMuted">
+          <div aria-hidden="true" className="w-6 h-6 border-2 border-quantum-accent/30 border-t-quantum-accent rounded-full animate-spin" />
+          <span className="sr-only">Carregando cartões…</span>
+        </div>
+      ) : cards.length === 0 ? readyForEstimates && (
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex flex-col items-center py-16 gap-4 text-center">
           <div className="p-5 bg-quantum-card rounded-3xl border border-quantum-border">
             <CreditCard className="w-10 h-10 text-quantum-fgMuted" />
@@ -509,76 +547,80 @@ export default function CreditCardManager({ uid, transactions = [], accounts = [
                 transition={{ delay: i * 0.07 }}
                 className="min-w-0 space-y-3"
               >
-                <CardVisual card={card} limitNeedsReview={balanceToReview > 0} />
+                <CardVisual card={card} limitNeedsReview={balanceToReview > 0} invoicesReady={invoicesReady} />
 
                 <div className="glass-card-quantum p-4 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      {alertIcon(balanceToReview > 0 ? 'warning' : card.metrics.alertLevel)}
-                      <span className="text-xs font-semibold text-quantum-fg">
-                        {balanceToReview > 0 ? 'Limite a conferir'
-                          : card.metrics.alertLevel === 'critical' ? 'Uso muito alto'
-                            : card.metrics.alertLevel === 'warning' ? 'Uso alto'
-                              : 'Uso calculado'}
-                      </span>
-                    </div>
-                    <span className="text-xs text-quantum-fgMuted">Vence em {card.metrics.daysUntilDue}d</span>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-2 text-center sm:grid-cols-3">
-                    <div className="bg-quantum-bgSecondary rounded-xl p-2.5">
-                      <p className="text-[11px] text-quantum-fgMuted mb-1">Fatura atual</p>
-                      <p className="break-words text-xs font-semibold text-quantum-fg font-mono">{formatCurrency(fromCentavos(card.metrics.faturaCents))}</p>
-                    </div>
-                    <div className="bg-quantum-bgSecondary rounded-xl p-2.5">
-                      <p className="text-[11px] text-quantum-fgMuted mb-1">Limite estimado</p>
-                      <p className="break-words text-xs font-semibold text-quantum-fg font-mono">{balanceToReview > 0 ? 'Não confirmado' : formatCurrency(fromCentavos(card.metrics.effectiveAvailableCents))}</p>
-                    </div>
-                    <div className="bg-quantum-bgSecondary rounded-xl p-2.5">
-                      <p className="text-[11px] text-quantum-fgMuted mb-1">Fechamento</p>
-                      <p className="text-xs font-semibold text-quantum-fg">Dia {card.closingDay}</p>
-                    </div>
-                  </div>
-
-                  {balanceToReview > 0 && (
-                    <div className="rounded-xl border border-quantum-border bg-quantum-bgSecondary p-2.5 text-xs">
-                      <div className="flex flex-wrap items-center justify-between gap-1.5">
-                        <span>Saldo a conferir em faturas fechadas</span>
-                        <span className="font-mono font-semibold">{formatCurrency(fromCentavos(balanceToReview))}</span>
-                      </div>
-                      <p className="mt-1 text-quantum-fgMuted">Saldo pelos lançamentos do Quantum. Confira a fatura e o limite no emissor.</p>
-                    </div>
-                  )}
-
-                  {(card.metrics.closedInvoiceCents ?? 0) > 0 && card.metrics.closedDueDateISO && (
-                    <div className="flex items-center justify-between bg-red-500/10 border border-red-500/20 rounded-xl p-2.5" data-testid="fatura-fechada">
-                      <span className="text-[11px] text-quantum-fg">Fatura fechada · vence {formatDiaMes(card.metrics.closedDueDateISO)}</span>
-                      <span className="break-words text-xs font-semibold text-quantum-fg font-mono">{formatCurrency(fromCentavos(card.metrics.closedInvoiceCents ?? 0))}</span>
-                    </div>
-                  )}
-
-                  {card.metrics.futureInvoices.length > 0 && (
-                    <div className="bg-quantum-bgSecondary/60 rounded-xl p-2.5 space-y-1.5">
+                  {invoicesReady && (
+                    <>
                       <div className="flex items-center justify-between">
-                        <span className="text-[11px] text-quantum-fgMuted">Comprometido futuro</span>
-                        <span className="text-xs font-semibold text-quantum-gold font-mono">{formatCurrency(fromCentavos(card.metrics.committedFutureCents))}</span>
+                        <div className="flex items-center gap-2">
+                          {alertIcon(balanceToReview > 0 ? 'warning' : card.metrics.alertLevel)}
+                          <span className="text-xs font-semibold text-quantum-fg">
+                            {balanceToReview > 0 ? 'Limite a conferir'
+                              : card.metrics.alertLevel === 'critical' ? 'Uso muito alto'
+                                : card.metrics.alertLevel === 'warning' ? 'Uso alto'
+                                  : 'Uso calculado'}
+                          </span>
+                        </div>
+                        <span className="text-xs text-quantum-fgMuted">Vence em {card.metrics.daysUntilDue}d</span>
                       </div>
-                      <div className="space-y-1">
-                        {card.metrics.futureInvoices.slice(0, 6).map(inv => (
-                          <div key={inv.competencia} className="flex items-center justify-between text-[11px]">
-                            <span className="text-quantum-fgMuted">{formatCompetencia(inv.competencia)}</span>
-                            <span className="text-quantum-fg font-mono">{formatCurrency(fromCentavos(inv.netCents))}</span>
+
+                      <div className="grid grid-cols-2 gap-2 text-center sm:grid-cols-3">
+                        <div className="bg-quantum-bgSecondary rounded-xl p-2.5">
+                          <p className="text-[11px] text-quantum-fgMuted mb-1">Fatura atual</p>
+                          <p className="break-words text-xs font-semibold text-quantum-fg font-mono">{formatCurrency(fromCentavos(card.metrics.faturaCents))}</p>
+                        </div>
+                        <div className="bg-quantum-bgSecondary rounded-xl p-2.5">
+                          <p className="text-[11px] text-quantum-fgMuted mb-1">Limite estimado</p>
+                          <p className="break-words text-xs font-semibold text-quantum-fg font-mono">{balanceToReview > 0 ? 'Não confirmado' : formatCurrency(fromCentavos(card.metrics.effectiveAvailableCents))}</p>
+                        </div>
+                        <div className="bg-quantum-bgSecondary rounded-xl p-2.5">
+                          <p className="text-[11px] text-quantum-fgMuted mb-1">Fechamento</p>
+                          <p className="text-xs font-semibold text-quantum-fg">Dia {card.closingDay}</p>
+                        </div>
+                      </div>
+
+                      {balanceToReview > 0 && (
+                        <div className="rounded-xl border border-quantum-border bg-quantum-bgSecondary p-2.5 text-xs">
+                          <div className="flex flex-wrap items-center justify-between gap-1.5">
+                            <span>Saldo a conferir em faturas fechadas</span>
+                            <span className="font-mono font-semibold">{formatCurrency(fromCentavos(balanceToReview))}</span>
                           </div>
-                        ))}
-                        {card.metrics.futureInvoices.length > 6 && (
-                          <p className="text-[11px] text-quantum-fgMuted text-center pt-0.5">+{card.metrics.futureInvoices.length - 6} meses</p>
-                        )}
-                      </div>
-                    </div>
+                          <p className="mt-1 text-quantum-fgMuted">Saldo pelos lançamentos do Quantum. Confira a fatura e o limite no emissor.</p>
+                        </div>
+                      )}
+
+                      {(card.metrics.closedInvoiceCents ?? 0) > 0 && card.metrics.closedDueDateISO && (
+                        <div className="flex items-center justify-between bg-red-500/10 border border-red-500/20 rounded-xl p-2.5" data-testid="fatura-fechada">
+                          <span className="text-[11px] text-quantum-fg">Fatura fechada · vence {formatDiaMes(card.metrics.closedDueDateISO)}</span>
+                          <span className="break-words text-xs font-semibold text-quantum-fg font-mono">{formatCurrency(fromCentavos(card.metrics.closedInvoiceCents ?? 0))}</span>
+                        </div>
+                      )}
+
+                      {card.metrics.futureInvoices.length > 0 && (
+                        <div className="bg-quantum-bgSecondary/60 rounded-xl p-2.5 space-y-1.5">
+                          <div className="flex items-center justify-between">
+                            <span className="text-[11px] text-quantum-fgMuted">Comprometido futuro</span>
+                            <span className="text-xs font-semibold text-quantum-gold font-mono">{formatCurrency(fromCentavos(card.metrics.committedFutureCents))}</span>
+                          </div>
+                          <div className="space-y-1">
+                            {card.metrics.futureInvoices.slice(0, 6).map(inv => (
+                              <div key={inv.competencia} className="flex items-center justify-between text-[11px]">
+                                <span className="text-quantum-fgMuted">{formatCompetencia(inv.competencia)}</span>
+                                <span className="text-quantum-fg font-mono">{formatCurrency(fromCentavos(inv.netCents))}</span>
+                              </div>
+                            ))}
+                            {card.metrics.futureInvoices.length > 6 && (
+                              <p className="text-[11px] text-quantum-fgMuted text-center pt-0.5">+{card.metrics.futureInvoices.length - 6} meses</p>
+                            )}
+                          </div>
+                        </div>
+                      )}
+                    </>
                   )}
 
                   <div className="flex flex-wrap gap-2">
-                    {card.metrics.invoicePaymentOptions.length > 0 && (
+                    {invoicesReady && card.metrics.invoicePaymentOptions.length > 0 && (
                       <button
                         onClick={() => setPayingCardId(card.id)}
                         className="flex min-h-11 flex-1 basis-auto items-center justify-center gap-1.5 px-2 py-2 bg-blue-500/10 border border-blue-500/20 rounded-xl text-xs text-blue-400 hover:text-blue-300 hover:border-blue-400/40 transition-colors"
@@ -617,17 +659,19 @@ export default function CreditCardManager({ uid, transactions = [], accounts = [
         </div>
       )}
 
-      <AnimatePresence>
-        {payingCard && (
-          <PayInvoiceModal
-            key={payingCard.id}
-            card={payingCard}
-            accounts={accounts}
-            onClose={() => setPayingCardId(null)}
-            onPay={payInvoice}
-          />
-        )}
-      </AnimatePresence>
+      {invoicesReady && (
+        <AnimatePresence>
+          {payingCard && (
+            <PayInvoiceModal
+              key={payingCard.id}
+              card={payingCard}
+              accounts={accounts ?? []}
+              onClose={() => setPayingCardId(null)}
+              onPay={payInvoice}
+            />
+          )}
+        </AnimatePresence>
+      )}
     </div>
   );
 }

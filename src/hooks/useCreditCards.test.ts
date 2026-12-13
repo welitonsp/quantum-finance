@@ -367,7 +367,7 @@ describe('registrar pagamento com fatura escolhida', () => {
       value_cents: 3555, paidInvoiceMonth: '2026-11',
     } as Transaction;
     const { rerender } = render(createElement(CreditCardManager, {
-      uid: 'uid-1', transactions: [current, charge, payment], accounts: [account],
+      uid: 'uid-1', historyCoverage: 'complete', transactions: [current, charge, payment], accounts: [account],
     }));
     expect(screen.getByText('Saldo a conferir em faturas fechadas')).toBeInTheDocument();
     expect(screen.getByText(/164,48/)).toBeInTheDocument();
@@ -377,7 +377,7 @@ describe('registrar pagamento com fatura escolhida', () => {
     expect(screen.queryByText(/\b(?:em atraso|inadimplente|quitada)\b/i)).not.toBeInTheDocument();
 
     rerender(createElement(CreditCardManager, {
-      uid: 'uid-1', transactions: [current, charge, { ...payment, value_cents: 20003 as Centavos }],
+      uid: 'uid-1', historyCoverage: 'complete', transactions: [current, charge, { ...payment, value_cents: 20003 as Centavos }],
       accounts: [account],
     }));
     expect(screen.queryByText('Saldo a conferir em faturas fechadas')).not.toBeInTheDocument();
@@ -388,7 +388,7 @@ describe('registrar pagamento com fatura escolhida', () => {
 
   it('exige selecionar a fatura no formulário e grava novembro mesmo após vencer', async () => {
     render(createElement(CreditCardManager, {
-      uid: 'uid-1', transactions: [current, previous], accounts: [account],
+      uid: 'uid-1', historyCoverage: 'complete', transactions: [current, previous], accounts: [account],
     }));
     fireEvent.click(screen.getByRole('button', { name: 'Pagar fatura' }));
     fireEvent.change(screen.getByLabelText('Conta de origem'), { target: { value: 'a1' } });

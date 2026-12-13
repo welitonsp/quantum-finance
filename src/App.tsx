@@ -476,6 +476,9 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                         uid={safeUID}
                         transactions={allTransactions}
                         accounts={accounts}
+                        historyCoverage={historyCoverage}
+                        historyLoadingMore={isLoadingMore}
+                        onLoadMoreHistory={loadMoreTransactions}
                       />
                     )}
                     {currentPage === 'recurring' && <RecurringManager uid={safeUID} accounts={accounts} />}
