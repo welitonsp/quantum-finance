@@ -423,6 +423,7 @@ export default function DashboardContent({
           recurringStatus={recurringStatus}
           cards={creditCards}
           cardsStatus={creditCardScheduleStatus}
+          invoiceHistoryReady={historyReady}
           loading={budgetsLoading}
         />
       </motion.div>

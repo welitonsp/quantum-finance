@@ -5,7 +5,7 @@ import {
 import { useNavigation } from '../contexts/NavigationContext';
 import { formatBRL, toCentavos } from '../shared/types/money';
 import { formatCurrency, formatPercent } from '../utils/formatters';
-import type { RecurringTask, CreditCard as CreditCardType } from '../shared/types/transaction';
+import type { RecurringTask, CreditCardWithMetrics } from '../shared/types/transaction';
 import { nextPendingRecurringDueDate } from '../features/simulation/recurringDueDate';
 import type { DashboardBudgetAlert } from '../utils/dashboardUtils';
 
@@ -16,7 +16,8 @@ interface Props {
   budgetCoverageNotice?: string | null;
   recurringTasks: RecurringTask[];
   recurringStatus: SourceStatus;
-  cards: CreditCardType[];
+  cards: CreditCardWithMetrics[];
+  invoiceHistoryReady: boolean;
   cardsStatus: SourceStatus;
   loading?: boolean;
 }
@@ -52,7 +53,7 @@ function diasParaRecorrente(task: RecurringTask): number | null {
 }
 
 export default function CentroComandoWidget({
-  budgetAlerts, budgetCoverageNotice, recurringTasks, recurringStatus, cards, cardsStatus, loading = false,
+  budgetAlerts, budgetCoverageNotice, recurringTasks, recurringStatus, cards, cardsStatus, invoiceHistoryReady, loading = false,
 }: Props) {
   const { setCurrentPage } = useNavigation();
   const coverageNotice = [
@@ -60,7 +61,10 @@ export default function CentroComandoWidget({
     recurringStatus === 'loading' ? 'Carregando recorrências para os alertas.'
       : recurringStatus === 'unavailable' ? 'Não foi possível confirmar as recorrências.' : null,
     cardsStatus === 'loading' ? 'Carregando cartões para os alertas.'
-      : cardsStatus === 'unavailable' ? 'Não foi possível confirmar os cartões.' : null,
+      : cardsStatus === 'unavailable' ? 'Não foi possível confirmar os cartões.'
+        : !invoiceHistoryReady && cards.some(card => card.active)
+          ? 'Alertas de fatura pausados até confirmar o histórico.'
+          : null,
   ].filter(Boolean).join(' ');
 
   const actionItems = useMemo<ActionItem[]>(() => {
@@ -96,8 +100,8 @@ export default function CentroComandoWidget({
     }
 
     // 2. Faturas de cartão fechando em ≤7 dias
-    for (const card of cardsStatus === 'ready' ? cards : []) {
-      if (!card.active) continue;
+    for (const card of cardsStatus === 'ready' && invoiceHistoryReady ? cards : []) {
+      if (!card.active || !(card.metrics.faturaCents > 0)) continue;
       const dias = diasParaFechamento(card.closingDay);
       if (dias <= 7) {
         items.push({
@@ -132,7 +136,7 @@ export default function CentroComandoWidget({
     // Ordena: crítica > alta > media
     const order = { critica: 0, alta: 1, media: 2 };
     return items.sort((a, b) => order[a.urgencia] - order[b.urgencia]);
-  }, [budgetAlerts, recurringTasks, recurringStatus, cards, cardsStatus]);
+  }, [budgetAlerts, recurringTasks, recurringStatus, cards, cardsStatus, invoiceHistoryReady]);
 
   if (loading) {
     return (
