@@ -936,6 +936,8 @@ O [#886](https://github.com/welitonsp/quantum-finance/pull/886) está publicado 
 
 **Hoje · dia efetivo do fechamento.** O [#900](https://github.com/welitonsp/quantum-finance/pull/900) foi publicado no SHA `a7e8efd`. O alerta e a agenda usam o último dia do mês quando o dia cadastrado não existe (31 em fevereiro vira 28 ou 29/02). 16 testes direcionados por fuso (São Paulo, UTC, Nova York e Tóquio); [CI/Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/49091553311), [Secret Hygiene](https://github.com/welitonsp/quantum-finance/actions/runs/49091553310), prévia e [produção](https://quantum-finance-pi.vercel.app/) confirmadas. C04/C05 continuam em aberto.
 
+**Cartões · vencimento por fatura.** O [#901](https://github.com/welitonsp/quantum-finance/pull/901) foi publicado no SHA `17b8bcb`. A tela exibe o vencimento da fatura aberta com saldo e separa a data da fatura fechada, sem contagem nominal. Histórico parcial não confirma vencimentos. 21 testes por fuso (São Paulo, UTC, Nova York e Tóquio); [CI/Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/49095032896), [Secret Hygiene](https://github.com/welitonsp/quantum-finance/actions/runs/49095032942), prévia e [produção](https://quantum-finance-pi.vercel.app/) confirmadas. A regra de projeção não mudou neste PR. C04/C05 continuam em aberto.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).
