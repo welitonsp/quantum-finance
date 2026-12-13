@@ -1,8 +1,9 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { Centavos } from '../../../shared/types/money';
-import type { Transaction } from '../../../shared/types/transaction';
+import type { Account, Transaction } from '../../../shared/types/transaction';
 import ReportsContent from '../ReportsContent';
+import * as reportEngine from '../../../utils/reportEngine';
 
 const cents = (value: number): Centavos => value as Centavos;
 
@@ -31,7 +32,7 @@ describe('ReportsContent — filtro temporal do Pareto', () => {
       value_cents: cents(500000),
     });
 
-    render(<ReportsContent transactions={[dominante, menor, orfa]} />);
+    render(<ReportsContent accountBalancesConfirmed transactions={[dominante, menor, orfa]} />);
 
     // Filtro padrão '30d': a categoria órfã (valor enorme) NÃO pode poluir o
     // relatório datado; a despesa datada dominante deve aparecer no top 80%.
@@ -52,7 +53,7 @@ describe('ReportsContent — datas não confirmadas', () => {
         expense({ id: 'known', date: '2026-05-02', value_cents: cents(20000) }),
         expense({ id: 'invalid-date', category: 'Despesa sem competência', date: '2026-04-31', value_cents: cents(80000) }),
       ];
-      render(<ReportsContent transactions={rows} />);
+      render(<ReportsContent accountBalancesConfirmed transactions={rows} />);
       expect(screen.getByRole('status')).toHaveTextContent('Despesas sem data válida ficaram fora deste período');
       expect(screen.queryByText(/Despesa sem competência/)).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Ver Dicas da IA' })).not.toBeInTheDocument();
@@ -71,12 +72,12 @@ describe('ReportsContent — datas não confirmadas', () => {
     try {
       const income = expense({ id: 'income', type: 'entrada', date: 'not-a-date' });
       const known = expense({ id: 'known', date: '2026-05-03' });
-      const { rerender } = render(<ReportsContent transactions={[known, income]} />);
+      const { rerender } = render(<ReportsContent accountBalancesConfirmed transactions={[known, income]} />);
       expect(screen.queryByRole('status')).not.toBeInTheDocument();
       fireEvent.click(screen.getByRole('tab', { name: 'Tendências' }));
       expect(screen.getByText('Evolução indisponível: há lançamentos sem data válida para a análise mensal.')).toBeVisible();
 
-      rerender(<ReportsContent transactions={[known, { ...income, date: '2026-05-04' }]} />);
+      rerender(<ReportsContent accountBalancesConfirmed transactions={[known, { ...income, date: '2026-05-04' }]} />);
       expect(screen.queryByText(/Evolução indisponível/)).not.toBeInTheDocument();
     } finally {
       vi.useRealTimers();
@@ -87,7 +88,7 @@ describe('ReportsContent — datas não confirmadas', () => {
     const valid = expense({ id: 'known', date: localKey(new Date()) });
     const transfer = expense({ id: 'transfer', type: 'transferencia', date: 'not-a-date' });
     const invoice = expense({ id: 'invoice', paidInvoiceMonth: '2026-04', date: 'not-a-date' });
-    render(<ReportsContent transactions={[valid, transfer, invoice]} />);
+    render(<ReportsContent accountBalancesConfirmed transactions={[valid, transfer, invoice]} />);
     fireEvent.click(screen.getByRole('tab', { name: 'Tendências' }));
     expect(screen.queryByText(/Evolução indisponível/)).not.toBeInTheDocument();
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
@@ -109,7 +110,7 @@ describe('ReportsContent — parcelas futuras fora do período', () => {
       installmentCount: 10,
     });
 
-    render(<ReportsContent transactions={[deHoje, lazer, parcela]} />);
+    render(<ReportsContent accountBalancesConfirmed transactions={[deHoje, lazer, parcela]} />);
 
     expect(screen.queryByText(/Eletrônicos/)).toBeNull();
     expect(screen.getAllByText(/Mercado/).length).toBeGreaterThan(0);
@@ -118,7 +119,7 @@ describe('ReportsContent — parcelas futuras fora do período', () => {
 
 describe('ReportsContent — cobertura do histórico', () => {
   it.each(['loading', 'unavailable', 'filtered'] as const)('não apresenta gráficos nem estado vazio se a cobertura estiver %s', coverage => {
-    render(<ReportsContent transactions={[expense()]} coverage={coverage} />);
+    render(<ReportsContent accountBalancesConfirmed transactions={[expense()]} coverage={coverage} />);
     expect(screen.getByRole('status')).toBeVisible();
     expect(screen.queryByRole('tabpanel')).not.toBeInTheDocument();
     expect(screen.queryByText('Sem dados para este filtro')).not.toBeInTheDocument();
@@ -130,7 +131,7 @@ describe('ReportsContent — cobertura do histórico', () => {
       expense({ id: 'a', date: localKey(new Date()), category: 'Mercado', value_cents: cents(7500) }),
       expense({ id: 'b', date: localKey(new Date()), category: 'Lazer', value_cents: cents(2500) }),
     ];
-    const { rerender } = render(<ReportsContent transactions={rows} coverage="partial" onLoadMore={load} />);
+    const { rerender } = render(<ReportsContent accountBalancesConfirmed transactions={rows} coverage="partial" onLoadMore={load} />);
     expect(screen.getByRole('status')).toHaveTextContent('Histórico parcial');
     expect(screen.getAllByText(/Mercado/).length).toBeGreaterThan(0);
     expect(screen.queryByRole('button', { name: 'Ver Dicas da IA' })).not.toBeInTheDocument();
@@ -138,7 +139,7 @@ describe('ReportsContent — cobertura do histórico', () => {
     expect(load).toHaveBeenCalledOnce();
     fireEvent.click(screen.getByRole('tab', { name: 'Tendências' }));
     expect(screen.getByText('Evolução indisponível enquanto o histórico estiver parcial.')).toBeVisible();
-    rerender(<ReportsContent transactions={rows} coverage="complete" />);
+    rerender(<ReportsContent accountBalancesConfirmed transactions={rows} coverage="complete" />);
     expect(screen.queryByText(/Histórico parcial/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Evolução indisponível/)).not.toBeInTheDocument();
   });
@@ -154,7 +155,7 @@ describe('ReportsContent — categorias que concentram 80% das despesas', () => 
     const rows = amounts.map((amount, index) => expense({
       id: String(index), date, category: `Categoria ${index + 1}`, value_cents: cents(amount),
     }));
-    render(<ReportsContent transactions={rows} />);
+    render(<ReportsContent accountBalancesConfirmed transactions={rows} />);
     expect(screen.getByRole('heading', { name: /TOP RALOS FINANCEIROS/ }))
       .toHaveTextContent(`(${count} ${count === 1 ? 'categoria' : 'categorias'} = R$ ${total})`);
     expect(screen.getByText(`#${count} Categoria ${count}`)).toBeVisible();
@@ -165,7 +166,7 @@ describe('ReportsContent — categorias que concentram 80% das despesas', () => 
 describe('ReportsContent — consumo e investimentos', () => {
   it('destaca o gasto de consumo sem recomendar cortar aplicações', () => {
     const date = localKey(new Date());
-    render(<ReportsContent transactions={[
+    render(<ReportsContent accountBalancesConfirmed transactions={[
       expense({ id: 'gasto', date, category: 'Mercado', value_cents: cents(10000) }),
       expense({ id: 'aporte', date, category: 'Investimento', value_cents: cents(90000) }),
       expense({ id: 'aplicacao', date, category: 'Outros', description: 'Aplicação automática', value_cents: cents(50000) }),
@@ -179,7 +180,7 @@ describe('ReportsContent — consumo e investimentos', () => {
 
   it('distingue um aporte sem data da despesa de consumo sem data', () => {
     const date = localKey(new Date());
-    render(<ReportsContent transactions={[
+    render(<ReportsContent accountBalancesConfirmed transactions={[
       expense({ id: 'gasto', date }),
       expense({ id: 'aporte', date: 'not-a-date', category: 'Investimento' }),
     ]} />);
@@ -188,5 +189,40 @@ describe('ReportsContent — consumo e investimentos', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Tendências' }));
     expect(screen.queryByText(/O gráfico exclui despesas sem data válida/)).not.toBeInTheDocument();
     expect(screen.getByText('Evolução indisponível: há lançamentos sem data válida para a análise mensal.')).toBeVisible();
+  });
+});
+
+describe('ReportsContent — saldo de referência para Tendências', () => {
+  it('mantém o Pareto e não calcula a série com abertura não confirmada; aceita zero confirmado e pausa se a fonte voltar a falhar', () => {
+    const spy = vi.spyOn(reportEngine, 'calcPatrimonyEvolution');
+    const accounts: Account[] = [{
+      id: 'a1', name: 'Conta fictícia', type: 'corrente', balance: cents(300000), openingBalance: cents(300000),
+    }];
+    const rows = [expense({ date: localKey(new Date()) })];
+    const unavailable = 'Evolução indisponível: o saldo atual das contas ainda não foi confirmado.';
+
+    try {
+      const { rerender } = render(<ReportsContent transactions={rows} accounts={accounts} accountBalancesConfirmed={false} />);
+      expect(screen.getByText('#1 Mercado')).toBeVisible();
+      fireEvent.click(screen.getByRole('tab', { name: 'Tendências' }));
+      expect(screen.getByRole('heading', { name: 'Pareto 80/20 — Despesas' })).toBeVisible();
+      expect(screen.getByText(unavailable)).toBeVisible();
+      expect(spy).not.toHaveBeenCalled();
+
+      const confirmed = [{ ...accounts[0]!, balance: cents(0) }];
+      rerender(<ReportsContent transactions={rows} accounts={confirmed} accountBalancesConfirmed />);
+      expect(screen.queryByText(unavailable)).not.toBeInTheDocument();
+      expect(spy).toHaveBeenLastCalledWith(rows, confirmed, expect.any(Date));
+      const lastResult = spy.mock.results[spy.mock.results.length - 1];
+      const points = lastResult?.type === 'return' ? lastResult.value : undefined;
+      expect(points?.[points.length - 1]?.patrimonio).toBe(0);
+
+      spy.mockClear();
+      rerender(<ReportsContent transactions={rows} accounts={confirmed} accountBalancesConfirmed={false} />);
+      expect(screen.getByText(unavailable)).toBeVisible();
+      expect(spy).not.toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+    }
   });
 });

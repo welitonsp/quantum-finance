@@ -14,6 +14,7 @@ import { parseTxDate, todayLocalISO } from '../../shared/lib/txDate';
 interface Props {
   transactions: Transaction[];
   accounts?:    Account[];
+  accountBalancesConfirmed: boolean;
   categories?:  UserCategory[];
   coverage?: 'complete' | 'loading' | 'unavailable' | 'filtered' | 'partial';
   loadingMore?: boolean;
@@ -78,7 +79,7 @@ function dayAfter(date: Date): Date {
 
 const isReportExpense = (tx: Transaction) => budgetFlowDirection(tx) === 'expense';
 
-export default function ReportsContent({ transactions, accounts, categories = [], coverage = 'complete', loadingMore, onLoadMore }: Props) {
+export default function ReportsContent({ transactions, accounts, accountBalancesConfirmed, categories = [], coverage = 'complete', loadingMore, onLoadMore }: Props) {
   const [activeTab,      setActiveTab]      = useState<'pareto' | 'tendencias'>('pareto');
   const [timeFilter,     setTimeFilter]     = useState<TimeFilter>('30d');
   const [expenseFilter,  setExpenseFilter]  = useState<ExpenseFilter>('all');
@@ -182,9 +183,16 @@ export default function ReportsContent({ transactions, accounts, categories = []
   }, [reportRows, todayKey]);
   const reportParetoData = useMemo(() => calcPareto(trends.throughToday), [trends]);
   const patrimonyData = useMemo(
-    () => complete && !trends.incompleteBalances ? calcPatrimonyEvolution(trends.throughToday, accounts ?? [], new Date()) : [],
-    [complete, trends, accounts],
+    () => complete && accountBalancesConfirmed && !trends.incompleteBalances ? calcPatrimonyEvolution(trends.throughToday, accounts ?? [], new Date()) : [],
+    [complete, accountBalancesConfirmed, trends, accounts],
   );
+  const balanceUnavailableMessage = trends.incompleteBalances
+    ? 'Evolução indisponível: há lançamentos sem data válida para a análise mensal.'
+    : !complete
+      ? 'Evolução indisponível enquanto o histórico estiver parcial.'
+      : !accountBalancesConfirmed
+        ? 'Evolução indisponível: o saldo atual das contas ainda não foi confirmado.'
+        : 'Sem histórico de saldos suficiente.';
 
   return (
     <div className="space-y-6 md:space-y-8 animate-in fade-in duration-500 relative z-10">
@@ -349,7 +357,7 @@ export default function ReportsContent({ transactions, accounts, categories = []
               </ResponsiveContainer>
             ) : (
               <div className="h-[300px] flex items-center justify-center">
-                <EmptyState icon={TrendingUp} title={trends.incompleteBalances ? "Evolução indisponível: há lançamentos sem data válida para a análise mensal." : complete ? "Sem histórico de saldos suficiente." : "Evolução indisponível enquanto o histórico estiver parcial."} />
+                <EmptyState icon={TrendingUp} title={balanceUnavailableMessage} />
               </div>
             )}
           </div>

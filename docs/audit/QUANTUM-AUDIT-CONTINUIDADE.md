@@ -900,6 +900,10 @@ O [#883](https://github.com/welitonsp/quantum-finance/pull/883) foi publicado no
 
 O [#884](https://github.com/welitonsp/quantum-finance/pull/884) está publicado no SHA `6c36dc8`. O Pareto destaca as maiores categorias até atingir pelo menos 80% da despesa do recorte, incluindo a categoria que cruza o corte. O caso de categoria única com 90% deixa de exibir zero categorias. Filtros, valores gravados e Tendências não mudaram. 25 testes por fuso São Paulo, UTC, Nova York e Tóquio, [CI e Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/49050581195), [Secret Hygiene](https://github.com/welitonsp/quantum-finance/actions/runs/49050581070), [prévia](https://quantum-finance-mbyyjjpx5-weliton-soares-pinheiros-projects.vercel.app/) e [sistema real](https://quantum-finance-pi.vercel.app/). C04 permanece aberto.
 
+### Análises · consumo e aplicações (#885)
+
+O [#885](https://github.com/welitonsp/quantum-finance/pull/885) está publicado no SHA `3065719`. Os dois gráficos de Pareto adotam a classificação do orçamento: aportes e aplicações reconhecidos não contam como despesas de consumo nem como sugestão de corte. A série de saldos preserva seus lançamentos e critérios. 28 testes por fuso São Paulo, UTC, Nova York e Tóquio; [CI e Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/49052710573), [Secret Hygiene](https://github.com/welitonsp/quantum-finance/actions/runs/49052710562), [prévia](https://quantum-finance-ayrbt8arb-weliton-soares-pinheiros-projects.vercel.app/) e [sistema real](https://quantum-finance-pi.vercel.app/). C04 permanece aberto.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).

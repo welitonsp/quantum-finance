@@ -543,6 +543,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                       <ReportsContent
                         transactions={allTransactions}
                         accounts={accounts}
+                        accountBalancesConfirmed={DATA_BACKEND !== 'supabase' || cashPositionReady === true}
                         categories={categories}
                         coverage={historyCoverage}
                         loadingMore={isLoadingMore}
