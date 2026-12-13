@@ -137,6 +137,29 @@ describe('UpcomingEventsStrip', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Não foi possível confirmar os cartões');
   });
 
+  it.each(['2026-07-30', '2026-07-32', ''])(
+    'mantém a data do vencimento sem confirmar pagamento com data %j',
+    paymentDate => {
+      const payment = transaction({ id: 'pg', paidInvoiceMonth: '2026-07', date: paymentDate });
+      const other = card({ id: 'other', name: 'Outro cartão', closingDay: 20 });
+      const props = {
+        recurringTasks: [], creditCards: [card({}), other],
+        currentMonth: 7, currentYear: 2026, today: '2026-07-29',
+      };
+      const purchases = [transaction({}), transaction({ cardId: 'other', value_cents: cents(8000) })];
+      const { rerender } = render(<UpcomingEventsStrip {...props} transactions={[...purchases, payment]} />);
+      expect(screen.getByText('Dia de vencimento')).toBeInTheDocument();
+      expect(screen.getByRole('status')).toHaveTextContent('Valores das faturas não confirmados');
+      expect(screen.getByText(/R\$\s?80,00/)).toBeInTheDocument();
+
+      // Pagamento válido e integral no dia de referência não deixa valor projetado.
+      rerender(<UpcomingEventsStrip {...props} transactions={[...purchases, { ...payment, date: '2026-07-29' }]} />);
+      expect(screen.queryByText('Dia de vencimento')).not.toBeInTheDocument();
+      expect(screen.queryByRole('status')).not.toBeInTheDocument();
+      expect(screen.getByText(/R\$\s?80,00/)).toBeInTheDocument();
+    },
+  );
+
   it('não mostra aviso de fatura se não há cartão ativo nem evento próximo', () => {
     render(<UpcomingEventsStrip
       recurringTasks={[]} creditCards={[]} transactions={[]} currentMonth={7} currentYear={2026}

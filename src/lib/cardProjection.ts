@@ -148,7 +148,7 @@ function txDateYMD(tx: Transaction): string {
   return String(tx.date || tx.createdAt || '').slice(0, 10);
 }
 
-function hasPaymentDateThrough(date: string | undefined, cutoff: string): boolean {
+export function hasPaymentDateThrough(date: string | undefined, cutoff: string): boolean {
   if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date) || date > cutoff) return false;
   const utc = new Date(`${date}T00:00:00Z`);
   return Number.isFinite(utc.getTime()) && utc.toISOString().slice(0, 10) === date;

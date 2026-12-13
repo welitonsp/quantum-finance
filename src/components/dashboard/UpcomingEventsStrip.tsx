@@ -4,7 +4,7 @@ import { CalendarClock, CreditCard, Wallet } from 'lucide-react';
 import { formatBRL, toCentavos, type Centavos } from '../../shared/types/money';
 import type { RecurringTask, CreditCardWithMetrics, Transaction } from '../../shared/types/transaction';
 import { getTransactionAbsCentavos, isExpense, isIncome, isInvoicePayment } from '../../utils/transactionUtils';
-import { invoiceCompetenciaForDate } from '../../lib/cardProjection';
+import { hasPaymentDateThrough, invoiceCompetenciaForDate } from '../../lib/cardProjection';
 import { cardDateForDay, nextCardMonthlyDate } from '../../lib/cardCalendar';
 import { nextPendingRecurringDueDate } from '../../features/simulation/recurringDueDate';
 
@@ -60,14 +60,18 @@ function invoiceAmountForCompetencia(
   cardId: string,
   closingDay: number,
   competencia: string,
-): Centavos {
+  todayISO: string,
+): Centavos | null {
   let chargesCents = 0;
   let paymentsCents = 0;
   for (const tx of transactions) {
     if (tx.cardId !== cardId || tx.isDeleted === true || tx.deletedAt) continue;
     const cents = getTransactionAbsCentavos(tx);
     if (isInvoicePayment(tx)) {
-      if (tx.paidInvoiceMonth === competencia) paymentsCents += cents;
+      if (tx.paidInvoiceMonth === competencia && cents > 0) {
+        if (!hasPaymentDateThrough(tx.date, todayISO)) return null;
+        paymentsCents += cents;
+      }
       continue;
     }
     if (!isExpense(tx.type)) continue;
@@ -99,6 +103,7 @@ export function UpcomingEventsStrip({
           return new Date(n.getFullYear(), n.getMonth(), n.getDate());
         })();
 
+    const todayISO = localDateKey(todayDate);
     const daysDiff = (target: Date): number =>
       Math.round((target.getTime() - todayDate.getTime()) / 86_400_000);
 
@@ -146,13 +151,15 @@ export function UpcomingEventsStrip({
       // Due day
       const dueDate = nextCardMonthlyDate(todayDate, card.dueDay);
       const dueDays = daysDiff(dueDate);
+      if (dueDays < 0 || dueDays > 7) continue;
       const dueInvoiceCents = datesOnly ? null : invoiceAmountForCompetencia(
         transactions,
         card.id,
         card.closingDay,
         dueInvoiceCompetencia(dueDate, card.closingDay),
+        todayISO,
       );
-      if (dueInvoiceCents !== 0 && dueDays >= 0 && dueDays <= 7) {
+      if (dueInvoiceCents !== 0) {
         result.push({
           id: `due-${card.id}`,
           kind: 'card-due',
@@ -168,7 +175,7 @@ export function UpcomingEventsStrip({
   }, [recurringTasks, recurringEventsStatus, creditCards, transactions, today, datesOnly, cardsConfirmed]);
   const cardNotice = cardEventsStatus === 'loading' ? 'Carregando cartões para conferir as faturas.'
     : cardEventsStatus === 'unavailable' ? 'Não foi possível confirmar os cartões.'
-      : datesOnly && events.some(event => event.kind !== 'recurring')
+      : events.some(event => event.kind !== 'recurring' && event.valueCents === null)
         ? 'Valores das faturas não confirmados. As datas são as cadastradas no cartão.'
         : null;
 
