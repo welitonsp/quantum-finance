@@ -80,6 +80,7 @@ vi.mock('./QuantumInsights', () => ({ default: () => <div data-testid="quantum-i
 vi.mock('./TimelineWidget', () => ({ default: () => <div data-testid="timeline-widget" /> }));
 
 import DashboardContent from './DashboardContent';
+import { getDashboardCommitmentsCoverage } from './dashboard/dashboardCommitmentsCoverage';
 
 const cents = (value: number): Centavos => value as Centavos;
 
@@ -390,6 +391,41 @@ describe('DashboardContent budget alerts', () => {
     expect(health.queryByTestId('intel-strip')).not.toBeInTheDocument();
     expect(health.queryByTestId('patrimonio-hero')).not.toBeInTheDocument();
     expect(mockScoreHistory).toHaveBeenLastCalledWith('uid-dashboard', null);
+  });
+
+  it('não grava o diagnóstico do mês se a consulta de dívidas retornou só parte da lista', () => {
+    const now = new Date();
+    navigationMonth = { currentMonth: now.getMonth() + 1, currentYear: now.getFullYear() };
+    const complete = { loading: false, error: false, readyForEstimates: true };
+    mockUseFinancialMetrics.mockReturnValue({ metrics: sampleMetrics, loadingMetrics: false });
+    const coverage = getDashboardCommitmentsCoverage({
+      requiresFullCount: true, debts: { ...complete, readyForEstimates: false },
+      recurring: complete, cards: complete,
+    });
+    renderDashboard([transaction({ value_cents: cents(8500) })], coverage);
+    fireEvent.click(screen.getByRole('button', { name: 'Expandir Saúde Financeira' }));
+    const health = within(screen.getByRole('region', { name: 'Saúde Financeira' }));
+    expect(health.getByText(/As dívidas estão indisponíveis/)).toBeInTheDocument();
+    expect(health.queryByTestId('patrimonio-hero')).not.toBeInTheDocument();
+    expect(mockScoreHistory).toHaveBeenCalled();
+    expect(mockScoreHistory.mock.calls.every(([, metrics]) => metrics === null)).toBe(true);
+  });
+
+  it('preserva o fluxo realizado mas pausa a estimativa e o valor para gastar com recorrências incompletas', () => {
+    const complete = { loading: false, error: false, readyForEstimates: true };
+    const coverage = getDashboardCommitmentsCoverage({
+      requiresFullCount: true, debts: complete, recurring: { ...complete, readyForEstimates: false },
+      cards: complete,
+    });
+    renderDashboard([transaction({ value_cents: cents(8500) })], coverage);
+    const spending = within(screen.getByRole('region', { name: 'Posso gastar hoje?' }));
+    expect(spending.getByRole('status')).toHaveTextContent('Não foi possível conferir faturas ou despesas fixas.');
+    expect(spending.queryByText(/R\$/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Expandir Saúde Financeira' }));
+    const weekly = within(screen.getByRole('region', { name: 'Fluxo de Caixa Semanal' }));
+    expect(weekly.getByRole('status')).toHaveTextContent('Não foi possível carregar as recorrências.');
+    expect(weekly.getByLabelText('Fluxo de caixa semanal')).toBeInTheDocument();
+    expect(weekly.queryByText('Resultado estimado em 2 semanas')).not.toBeInTheDocument();
   });
 
   it('mostra mês anterior sem gravá-lo no score do mês atual', () => {
