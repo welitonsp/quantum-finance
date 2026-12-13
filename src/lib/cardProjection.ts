@@ -158,6 +158,18 @@ function isActive(tx: Transaction): boolean {
   return tx.isDeleted !== true && !tx.deletedAt;
 }
 
+/** Cartões cuja estimativa inclui um pagamento não confirmado até a data civil. */
+export function cardsWithUnconfirmedInvoicePayments(transactions: readonly Transaction[], todayISO: string): ReadonlySet<string> {
+  const ids = new Set<string>();
+  for (const tx of transactions) {
+    if (tx.cardId && tx.paidInvoiceMonth !== undefined && isActive(tx) &&
+        !hasPaymentDateThrough(tx.date, todayISO) && getTransactionAbsCentavos(tx) > 0) {
+      ids.add(tx.cardId);
+    }
+  }
+  return ids;
+}
+
 // ─── Função principal ─────────────────────────────────────────────────────────
 
 export function projectCardInvoices(input: CardProjectionInput): CardProjectionResult {

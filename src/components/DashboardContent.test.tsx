@@ -335,6 +335,36 @@ describe('DashboardContent budget alerts', () => {
     }
   });
 
+  it.each(['2026-05-29', '2026-05-32', ''])('fechamento em Hoje não confirma a fatura com pagamento de data %j', (date) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date(2026, 4, 28, 12));
+      const affected = { ...creditCardWithInvoice(0), dueDay: 20 };
+      const other = { ...creditCardWithInvoice(16000), id: 'other', name: 'Outro cartão', dueDay: 20 };
+      const transactions = [transaction({
+        cardId: affected.id, paidInvoiceMonth: '2026-05', value_cents: cents(12000), date,
+      })];
+      const { rerender } = renderDashboard(transactions, { creditCards: [affected] });
+      const alerts = () => within(screen.getByRole('region', { name: 'Alertas e ações urgentes' }));
+      const agenda = () => within(screen.getByRole('region', { name: 'Próximos 7 dias' }));
+      expect(alerts().queryByText('Alertas — Tudo sob controle')).not.toBeInTheDocument();
+      expect(alerts().getByRole('status')).toHaveTextContent('pagamentos agendados ou com data inválida');
+      expect(agenda().getByText('Dia de fechamento')).toBeInTheDocument();
+
+      rerender(dashboardElement(transactions, { creditCards: [{ ...creditCardWithInvoice(5500), dueDay: 20 }, other] }));
+      expect(alerts().queryByRole('button', { name: /Fatura fecha.*Cartão da agenda/ })).not.toBeInTheDocument();
+      expect(alerts().getByRole('button', { name: /Fatura fecha.*Outro cartão/ })).toBeInTheDocument();
+      expect(agenda().queryByText(/R\$\s?55,00/)).not.toBeInTheDocument();
+      expect(agenda().getByText(/R\$\s?160,00/)).toBeInTheDocument();
+
+      rerender(dashboardElement([{ ...transactions[0]!, date: '2026-05-28' }], { creditCards: [affected, other] }));
+      expect(alerts().queryByRole('status')).not.toBeInTheDocument();
+      expect(agenda().queryByText('Dia de fechamento')).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it.each(['partial', 'filtered'] as const)('alerta de fechamento aguarda histórico completo quando está %s', (historyCoverage) => {
     vi.useFakeTimers({ toFake: ['Date'] });
     try {

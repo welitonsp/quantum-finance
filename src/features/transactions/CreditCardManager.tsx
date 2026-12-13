@@ -8,9 +8,8 @@ import {
 import toast from 'react-hot-toast';
 import { FinanceWorkspaceHeader } from './components/FinanceWorkspaceHeader';
 import { useCreditCards } from '../../hooks/useCreditCards';
-import { hasPaymentDateThrough } from '../../lib/cardProjection';
+import { cardsWithUnconfirmedInvoicePayments } from '../../lib/cardProjection';
 import { todayLocalISO } from '../../shared/lib/txDate';
-import { getTransactionAbsCentavos } from '../../utils/transactionUtils';
 import { logSanitizedFirebaseError } from '../../shared/lib/firebaseErrorHandling';
 import { fromCentavos } from '../../shared/schemas/financialSchemas';
 import { formatCurrency, formatPercent } from '../../utils/formatters';
@@ -424,17 +423,10 @@ export default function CreditCardManager({
   const [payingCardId, setPayingCardId] = useState<string | null>(null);
   const invoicesReady = !loading && readyForEstimates && historyCoverage === 'complete';
   const todayISO = todayLocalISO();
-  const cardsWithUnconfirmedPayment = useMemo(() => {
-    const ids = new Set<string>();
-    if (!invoicesReady) return ids;
-    for (const tx of transactions ?? []) {
-      if (tx.cardId && tx.paidInvoiceMonth !== undefined && tx.isDeleted !== true && !tx.deletedAt &&
-          !hasPaymentDateThrough(tx.date, todayISO) && getTransactionAbsCentavos(tx) > 0) {
-        ids.add(tx.cardId);
-      }
-    }
-    return ids;
-  }, [invoicesReady, todayISO, transactions]);
+  const cardsWithUnconfirmedPayment = useMemo(
+    () => invoicesReady ? cardsWithUnconfirmedInvoicePayments(transactions ?? [], todayISO) : new Set<string>(),
+    [invoicesReady, todayISO, transactions],
+  );
   const payingCardBlocked = payingCardId !== null && cardsWithUnconfirmedPayment.has(payingCardId);
   const payingCard = invoicesReady && !payingCardBlocked ? cards.find(card => card.id === payingCardId) : undefined;
 
