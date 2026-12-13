@@ -130,15 +130,19 @@ export default function ReportsContent({ transactions, accounts, categories = []
 
     const sorted = Object.entries(catTotalsCents).sort((a, b) => b[1] - a[1]);
     let acumuladoCents = 0;
+    // Menor acumulado em centavos que cobre pelo menos 80% do total.
+    const cutoffCents = grandTotalCents - Math.floor(grandTotalCents / 5);
 
     return sorted.map(([name, cents], index) => {
+      // Inclui a categoria que faz o acumulado atingir ou ultrapassar o corte.
+      const isTop80 = cents > 0 && acumuladoCents < cutoffCents;
       acumuladoCents += cents;
       return {
         name,
         valor:         fromCentavos(cents),
         pctIndividual: grandTotalCents > 0 ? Number(((cents / grandTotalCents) * 100).toFixed(1)) : 0,
         pctAcumulada:  grandTotalCents > 0 ? Number(((acumuladoCents / grandTotalCents) * 100).toFixed(1)) : 0,
-        isTop80:       grandTotalCents > 0 && ((acumuladoCents / grandTotalCents) * 100) <= 80.1,
+        isTop80,
         rank:          index + 1,
         color:         getCategoryColor(name, categories, index),
       };
@@ -297,7 +301,7 @@ export default function ReportsContent({ transactions, accounts, categories = []
                 <div>
                   <h4 className="text-sm font-semibold text-quantum-fg mb-4 flex items-center gap-2">
                     <AlertTriangle className="w-4 h-4 text-red-500" />
-                    TOP RALOS FINANCEIROS ({topCategoriesCount} categorias = {formatCurrency(top80Value)})
+                    TOP RALOS FINANCEIROS ({topCategoriesCount} {topCategoriesCount === 1 ? 'categoria' : 'categorias'} = {formatCurrency(top80Value)})
                   </h4>
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
                     {paretoData.filter(d => d.isTop80).map((item, idx) => (

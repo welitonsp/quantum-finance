@@ -11,7 +11,7 @@ function expense(overrides: Partial<Transaction> = {}): Transaction {
     id: 'tx',
     type: 'saida',
     category: 'Mercado',
-    date: new Date().toISOString().slice(0, 10),
+    date: localKey(new Date()),
     value_cents: cents(10000),
     schemaVersion: 2,
     ...overrides,
@@ -141,5 +141,23 @@ describe('ReportsContent — cobertura do histórico', () => {
     rerender(<ReportsContent transactions={rows} coverage="complete" />);
     expect(screen.queryByText(/Histórico parcial/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Evolução indisponível/)).not.toBeInTheDocument();
+  });
+});
+
+describe('ReportsContent — categorias que concentram 80% das despesas', () => {
+  it.each([
+    { amounts: [90000, 10000], count: 1, total: '900,00' },
+    { amounts: [60000, 25000, 15000], count: 2, total: '850,00' },
+    { amounts: [60000, 20000, 20000], count: 2, total: '800,00' },
+  ])('destaca $count categorias quando os gastos somam R$ $total até o corte', ({ amounts, count, total }) => {
+    const date = localKey(new Date());
+    const rows = amounts.map((amount, index) => expense({
+      id: String(index), date, category: `Categoria ${index + 1}`, value_cents: cents(amount),
+    }));
+    render(<ReportsContent transactions={rows} />);
+    expect(screen.getByRole('heading', { name: /TOP RALOS FINANCEIROS/ }))
+      .toHaveTextContent(`(${count} ${count === 1 ? 'categoria' : 'categorias'} = R$ ${total})`);
+    expect(screen.getByText(`#${count} Categoria ${count}`)).toBeVisible();
+    expect(screen.queryByText(`#${count + 1} Categoria ${count + 1}`)).not.toBeInTheDocument();
   });
 });
