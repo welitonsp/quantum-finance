@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Transaction, ModuleBalances } from '../shared/types/transaction';
+import type { CreditCardWithMetrics, Transaction, ModuleBalances } from '../shared/types/transaction';
 import type { Challenge } from '../hooks/useChallenges';
 import type { Budget } from '../hooks/useBudgets';
 import type { FinancialMetrics } from '../hooks/useFinancialMetrics';
@@ -116,7 +116,7 @@ function budget(overrides: Partial<Budget>): Budget {
 
 function dashboardElement(
   transactions: Transaction[] = [],
-  briefing: Partial<Pick<Parameters<typeof DashboardContent>[0], 'briefingAllowed' | 'historyCoverage' | 'historyLoadingMore' | 'onLoadMoreHistory' | 'cashForecastBalanceReady' | 'spendingCommitmentsStatus' | 'saldoIsCash' | 'monthlyTotalsStatus' | 'healthDebtStatus' | 'recurringStatus' | 'recurringTasks'>> = {},
+  briefing: Partial<Pick<Parameters<typeof DashboardContent>[0], 'briefingAllowed' | 'historyCoverage' | 'historyLoadingMore' | 'onLoadMoreHistory' | 'cashForecastBalanceReady' | 'spendingCommitmentsStatus' | 'saldoIsCash' | 'monthlyTotalsStatus' | 'healthDebtStatus' | 'recurringStatus' | 'recurringTasks' | 'creditCards' | 'creditCardScheduleStatus'>> = {},
 ) {
   const moduleBalances: ModuleBalances = {
     geral: {
@@ -171,6 +171,35 @@ describe('DashboardContent budget alerts', () => {
       removeBudget: vi.fn(),
       updateBudget: vi.fn(),
     });
+  });
+
+  it('agenda de Hoje só mostra valor de fatura com cartão e histórico confirmados', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date(2026, 4, 28, 12));
+      const creditCards: CreditCardWithMetrics[] = [{
+        id: 'agenda-card', name: 'Cartão da agenda', active: true, color: '#fff',
+        closingDay: 1, dueDay: 2, limit: 1000,
+        metrics: {
+          limitVal: 1000, faturaAtual: 120, faturaCents: cents(12000), limitCents: cents(100000),
+          disponivelCents: cents(88000), disponivel: 880, compromisso: 12, daysUntilDue: 5,
+          isOverLimit: false, alertLevel: 'safe', committedFutureCents: cents(0), openTotalCents: cents(12000),
+          effectiveAvailableCents: cents(88000), futureInvoices: [], invoicePaymentOptions: [],
+        },
+      }];
+      const txs = [transaction({ date: '2026-05-25', cardId: 'agenda-card', value_cents: cents(12000) })];
+      const { rerender } = renderDashboard(txs, { creditCards, historyCoverage: 'partial' });
+      const agenda = () => within(screen.getByRole('region', { name: 'Próximos 7 dias' }));
+      expect(agenda().getByText('Dia de fechamento')).toBeInTheDocument();
+      expect(agenda().queryByText(/R\$\s?120,00/)).not.toBeInTheDocument();
+      rerender(dashboardElement(txs, { creditCards, historyCoverage: 'complete' }));
+      expect(agenda().getAllByText(/R\$\s?120,00/)).toHaveLength(2);
+      rerender(dashboardElement(txs, { creditCards, historyCoverage: 'complete', creditCardScheduleStatus: 'unavailable' }));
+      expect(agenda().queryByText('Cartão da agenda')).not.toBeInTheDocument();
+      expect(agenda().getByRole('status')).toHaveTextContent('Não foi possível confirmar os cartões');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('renderiza estado vazio de alertas sem quebrar', () => {
