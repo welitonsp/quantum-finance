@@ -411,6 +411,44 @@ describe('registrar pagamento com fatura escolhida', () => {
     expect(screen.queryByText(/vence /i)).not.toBeInTheDocument();
   });
 
+  it.each(['2026-12-21', '2026-12-32', ''])(
+    'pausa apenas o cartão com pagamento de data %j e fecha o formulário que ficou desatualizado',
+    date => {
+      mockOnSnapshot.mockImplementation((_q, onNext) => {
+        onNext({ docs: [
+          { id: 'c1', data: () => ({ ...cardInput('1000'), name: 'Cartão 1', limit: 100000 }) },
+          { id: 'c2', data: () => ({ ...cardInput('1000'), name: 'Cartão 2', limit: 100000 }) },
+        ] });
+        return vi.fn();
+      });
+      const props = { uid: 'uid-1', historyCoverage: 'complete' as const, accounts: [account] };
+      const purchases = [
+        { ...current, value_cents: 20000 as Centavos },
+        { ...current, cardId: 'c2', value_cents: 8000 as Centavos },
+      ];
+      const { rerender } = render(createElement(CreditCardManager, { ...props, transactions: purchases }));
+      const [pay] = screen.getAllByRole('button', { name: 'Pagar fatura' });
+      if (!pay) throw new Error('Cartão 1 sem botão');
+      fireEvent.click(pay);
+      expect(screen.getByRole('dialog', { name: 'Pagar fatura' })).toBeInTheDocument();
+
+      const payment = { ...current, id: 'pg', date, paidInvoiceMonth: '2026-12', value_cents: 2000 as Centavos };
+      rerender(createElement(CreditCardManager, { ...props, transactions: [...purchases, payment] }));
+      expect(screen.getByText(/pagamento agendado ou com data inválida/i)).toBeInTheDocument();
+      expect(screen.queryByRole('dialog', { name: 'Pagar fatura' })).not.toBeInTheDocument();
+      expect(screen.getAllByRole('button', { name: 'Pagar fatura' })).toHaveLength(1);
+      expect(screen.getAllByText(/920,00/)).toHaveLength(2);
+      expect(screen.queryByText(/820,00/)).not.toBeInTheDocument();
+
+      rerender(createElement(CreditCardManager, { ...props, transactions: [...purchases, { ...payment, date: '2026-12-20' }] }));
+      expect(screen.queryByText(/pagamento agendado ou com data inválida/i)).not.toBeInTheDocument();
+      expect(screen.queryByRole('dialog', { name: 'Pagar fatura' })).not.toBeInTheDocument();
+      expect(screen.getAllByRole('button', { name: 'Pagar fatura' })).toHaveLength(2);
+      expect(screen.getAllByText(/820,00/)).toHaveLength(2);
+      expect(mockRegisterTransaction).not.toHaveBeenCalled();
+    },
+  );
+
   it('não exibe limite livre nem margem segura com saldo de fatura antiga por conferir', () => {
     const charge = { ...previous, value_cents: 20003 } as Transaction;
     const payment = {
