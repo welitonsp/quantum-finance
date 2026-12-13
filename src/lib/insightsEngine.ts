@@ -358,13 +358,13 @@ export function computeHealthScore(ctx: InsightContext): HealthScore {
 }
 
 // ─── computeForecast ──────────────────────────────────────────────────────────
-// Extração da lógica simplificada de useFinancialKPIs (projectedBalance)
-// Projeção linear baseada em gastos diários do mês corrente.
+// Projeção linear pelo gasto realizado, com piso de despesas já agendadas.
 
 /**
  * Projeta receita, despesa e saldo até o fim do mês corrente.
  *
- * Algoritmo: idêntico ao computeKPIs de useFinancialKPIs, usando centavos.
+ * Gastos agendados não aceleram o ritmo histórico; cobrem o restante do mês
+ * quando ultrapassam a extrapolação, sem somar as duas estimativas.
  */
 export function computeForecast(ctx: InsightContext): ForecastResult {
   const { transactions, currentMonth, today } = ctx;
@@ -376,7 +376,8 @@ export function computeForecast(ctx: InsightContext): ForecastResult {
   const daysRemaining = totalDays - daysPassed;
 
   let incomeCents  = new Decimal(0);
-  let expenseCents = new Decimal(0);
+  let realizedExpenseCents = new Decimal(0);
+  let scheduledExpenseCents = new Decimal(0);
 
   for (const tx of transactions) {
     if (!tx.date) continue;
@@ -384,14 +385,18 @@ export function computeForecast(ctx: InsightContext): ForecastResult {
     if (!parts || parts.y !== curY || parts.m !== curM) continue;
 
     const abs = new Decimal(getTransactionAbsCentavos(tx));
-    if (isIncomeTx(tx))                    incomeCents  = incomeCents.plus(abs);
-    else if (isConsumptionExpenseTx(tx))   expenseCents = expenseCents.plus(abs);
+    if (isIncomeTx(tx)) {
+      incomeCents = incomeCents.plus(abs);
+    } else if (isConsumptionExpenseTx(tx)) {
+      if (isAfterDay(parts, todayParts)) scheduledExpenseCents = scheduledExpenseCents.plus(abs);
+      else realizedExpenseCents = realizedExpenseCents.plus(abs);
+    }
   }
 
   // Burn rate diário → projeção de despesa extra até o fim do mês
-  const dailyBurnCents      = daysPassed > 0 ? expenseCents.dividedBy(daysPassed) : new Decimal(0);
-  const projectedExtraSpend = dailyBurnCents.times(daysRemaining);
-  const projectedExpense    = expenseCents.plus(projectedExtraSpend);
+  const dailyBurnCents      = realizedExpenseCents.dividedBy(daysPassed);
+  const projectedExtraSpend = Decimal.max(dailyBurnCents.times(daysRemaining), scheduledExpenseCents);
+  const projectedExpense    = realizedExpenseCents.plus(projectedExtraSpend);
   const projectedIncome     = incomeCents.plus(ctx.pendingRecurringIncomeCents ?? 0);
   const projectedBalance    = projectedIncome.minus(projectedExpense);
 
