@@ -934,6 +934,8 @@ O [#886](https://github.com/welitonsp/quantum-finance/pull/886) está publicado 
 
 **Hoje · alerta de fechamento com fatura confirmada.** O [#899](https://github.com/welitonsp/quantum-finance/pull/899) foi publicado no SHA `ad3bcfb`. Alertas de fechamento exigem cartão e histórico confirmados e valor da fatura aberta acima de zero. Se falta histórico, o alerta pausa e a agenda mantém as datas cadastrais. Oito testes direcionados por fuso (São Paulo, UTC, Nova York e Tóquio). [CI/Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/49089113168), [Secret Hygiene](https://github.com/welitonsp/quantum-finance/actions/runs/49089113073), [prévia](https://quantum-finance-8eux5d49g-weliton-soares-pinheiros-projects.vercel.app/) e [produção](https://quantum-finance-pi.vercel.app/) verificados. C04/C05 continuam abertos.
 
+**Hoje · dia efetivo do fechamento.** O [#900](https://github.com/welitonsp/quantum-finance/pull/900) foi publicado no SHA `a7e8efd`. O alerta e a agenda usam o último dia do mês quando o dia cadastrado não existe (31 em fevereiro vira 28 ou 29/02). 16 testes direcionados por fuso (São Paulo, UTC, Nova York e Tóquio); [CI/Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/49091553311), [Secret Hygiene](https://github.com/welitonsp/quantum-finance/actions/runs/49091553310), prévia e [produção](https://quantum-finance-pi.vercel.app/) confirmadas. C04/C05 continuam em aberto.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).

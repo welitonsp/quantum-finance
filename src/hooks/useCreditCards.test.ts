@@ -360,6 +360,38 @@ describe('registrar pagamento com fatura escolhida', () => {
 
   afterEach(() => vi.useRealTimers());
 
+  it.each([
+    [2027, 28],
+    [2028, 29],
+  ])('distingue a fatura fechada no último dia de fevereiro (%i) da fatura aberta', (year, day) => {
+    vi.setSystemTime(new Date(year, 1, day, 12));
+    mockOnSnapshot.mockImplementation((_q, onNext) => {
+      onNext({ docs: [{ id: 'c1', data: () => ({ ...cardInput('1000'), limit: 100000, dueDay: 31 }) }] });
+      return vi.fn();
+    });
+    const transactions = [
+      { ...previous, date: `${year}-01-20` },
+      { ...current, date: `${year}-02-20` },
+    ];
+    const props = { uid: 'uid-1', historyCoverage: 'complete' as const, transactions, accounts: [account] };
+    const { rerender } = render(createElement(CreditCardManager, props));
+
+    expect(screen.getByTestId('fatura-fechada')).toHaveTextContent(`Fatura fechada · vence ${day}/02`);
+    expect(screen.getByText('Fatura aberta · vence 31/03')).toBeInTheDocument();
+    expect(screen.queryByText(/^Vence em /)).not.toBeInTheDocument();
+
+    rerender(createElement(CreditCardManager, { ...props, historyCoverage: 'partial' }));
+    expect(screen.queryByText('Fatura aberta · vence 31/03')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('fatura-fechada')).not.toBeInTheDocument();
+  });
+
+  it('não exibe vencimento de fatura quando não há saldo a pagar', () => {
+    render(createElement(CreditCardManager, {
+      uid: 'uid-1', historyCoverage: 'complete', transactions: [], accounts: [account],
+    }));
+    expect(screen.queryByText(/vence /i)).not.toBeInTheDocument();
+  });
+
   it('não exibe limite livre nem margem segura com saldo de fatura antiga por conferir', () => {
     const charge = { ...previous, value_cents: 20003 } as Transaction;
     const payment = {
