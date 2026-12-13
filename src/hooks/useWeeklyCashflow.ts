@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import type { Transaction, RecurringTask } from '../shared/types/transaction';
 import { todayLocalISO } from '../shared/lib/txDate';
+import { recurringDueDate } from '../features/simulation/recurringDueDate';
 import { getTransactionCentavos } from '../utils/transactionUtils';
 import { isIncome as checkIncome, isExpense as checkExpense, isInvoicePayment } from '../utils/transactionUtils';
 
@@ -42,12 +43,6 @@ function startOfWeek(d: Date): Date {
   const day = d.getDay(); // 0=Sun
   const diff = day === 0 ? -6 : 1 - day; // Monday-based
   return addDays(d, diff);
-}
-
-/** Returns the due date for a recurring task in a given year+month */
-function dueDate(task: RecurringTask, year: number, month: number): Date {
-  const day = Math.min(task.dueDay, new Date(year, month, 0).getDate());
-  return new Date(year, month - 1, day);
 }
 
 /** Is this task due in the given year/month? (handles annual) */
@@ -146,7 +141,7 @@ export function useWeeklyCashflow(
       for (const { year, month } of monthsToCheck) {
         if (!isDueInMonth(task, year, month)) continue;
 
-        const due = dueDate(task, year, month);
+        const due = recurringDueDate(new Date(year, month - 1, 1), task.dueDay, task.businessDayRule);
         const dueDateStr = todayLocalISO(due);
 
         // Only care about future dates (from today onward)

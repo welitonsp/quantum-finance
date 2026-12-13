@@ -105,6 +105,27 @@ describe('useWeeklyCashflow — recorrentes e previsão', () => {
     expect(fw1.expenseCents).toBeGreaterThanOrEqual(10000);
   });
 
+  it('move um vencimento de domingo para a próxima semana da estimativa quando configurado', () => {
+    const r = render([], [
+      task({ dueDay: 21, businessDayRule: 'postergar', description: 'Recorrência fictícia' }),
+    ]);
+    expect(r.futureEvents).toContainEqual({
+      date: '2026-06-22', description: 'Recorrência fictícia', amountCents: -10000,
+    });
+    expect(r.futureEvents.some(e => e.date === '2026-06-21')).toBe(false);
+    expect(r.weeks[4]?.expenseCents).toBe(10000);
+  });
+
+  it('antecipa um feriado sem colocar a saída na semana errada', () => {
+    vi.setSystemTime(new Date('2026-08-31T12:00:00Z'));
+    const r = render([], [task({ dueDay: 7, businessDayRule: 'antecipar' })]);
+    expect(r.futureEvents).toContainEqual({
+      date: '2026-09-04', description: 'Recorrente', amountCents: -10000,
+    });
+    expect(r.futureEvents.some(e => e.date === '2026-09-07')).toBe(false);
+    expect(r.weeks[4]?.expenseCents).toBe(0);
+  });
+
   it('recorrente de receita entra com sinal positivo', () => {
     const r = render([], [task({ type: 'entrada', dueDay: 18, value_cents: 50000, description: 'Salário' })]);
     const ev = r.futureEvents.find(e => e.description === 'Salário');
