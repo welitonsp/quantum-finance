@@ -67,6 +67,24 @@ function transaction(overrides: Partial<Transaction>): Transaction {
 }
 
 describe('UpcomingEventsStrip', () => {
+  it.each([
+    { today: '2026-12-23', label: 'Amanhã', rule: 'antecipar', dueMonth: 12, dueDay: 25, frequency: 'anual' },
+    { today: '2026-12-29', label: 'em 6 dias', rule: 'postergar', dueMonth: 1, dueDay: 1, frequency: 'mensal' },
+  ] as const)('respeita o dia útil em $today com a regra $rule', ({ today, label, rule, dueMonth, dueDay, frequency }) => {
+    render(
+      <UpcomingEventsStrip
+        recurringTasks={[recurringTask({ businessDayRule: rule, dueMonth, dueDay, frequency })]}
+        creditCards={[]}
+        transactions={[]}
+        currentMonth={12}
+        currentYear={2026}
+        today={today}
+      />,
+    );
+    expect(screen.getByText('Conta recorrente')).toBeInTheDocument();
+    expect(screen.getByText(label)).toBeInTheDocument();
+  });
+
   it('rolls monthly recurring and card events into the next month window', () => {
     render(
       <UpcomingEventsStrip
