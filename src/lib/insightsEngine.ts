@@ -100,6 +100,17 @@ function parseDateParts(dateStr: string): { y: number; m: number; d: number } | 
   return { y, m, d };
 }
 
+// Compara o dia civil sem converter lançamentos para UTC.
+function isAfterDay(
+  date: NonNullable<ReturnType<typeof parseDateParts>>,
+  cutoff: ReturnType<typeof parseDateParts>,
+): boolean {
+  if (!cutoff) return false;
+  if (date.y !== cutoff.y) return date.y > cutoff.y;
+  if (date.m !== cutoff.m) return date.m > cutoff.m;
+  return date.d > cutoff.d;
+}
+
 /** Retorna o número de dias no mês (month = 1-12) */
 function daysInMonth(year: number, month: number): number {
   // Dia 0 do próximo mês = último dia do mês atual
@@ -122,7 +133,8 @@ const ANOMALY_WINDOW_MONTHS = 6;
  * canônicos no resultado (sem fromCentavos interno).
  */
 export function computeAnomalies(ctx: InsightContext): AnomalyResult[] {
-  const { transactions, currentMonth } = ctx;
+  const { transactions, currentMonth, today } = ctx;
+  const cutoff = parseDateParts(today);
   const [curY, curM] = currentMonth.split('-').map(Number) as [number, number];
 
   // Separar transações do mês corrente vs. históricas
@@ -132,7 +144,7 @@ export function computeAnomalies(ctx: InsightContext): AnomalyResult[] {
   for (const tx of transactions) {
     if (!tx.date) continue;
     const parts = parseDateParts(tx.date);
-    if (!parts) continue;
+    if (!parts || isAfterDay(parts, cutoff)) continue;
     const { y, m } = parts;
     if (y === curY && m === curM) {
       currentTxs.push(tx);
@@ -398,11 +410,11 @@ export function computeForecast(ctx: InsightContext): ForecastResult {
  * KPIs simples do mês corrente.
  *
  * - netWorthCents: ativos − passivos de contas − faturas abertas de cartões (ctx.cardOpenInvoicesCents).
- * - monthlyIncomeCents / monthlyExpenseCents: transações do mês corrente.
+ * - monthlyIncomeCents / monthlyExpenseCents: transações do mês corrente até hoje.
  * - savingsRatePct: (receita − despesa) / receita × 100.
  */
 export function computeKPIs(ctx: InsightContext): KPIResult {
-  const { transactions, accounts, currentMonth, cardOpenInvoicesCents } = ctx;
+  const { transactions, accounts, currentMonth, today, cardOpenInvoicesCents } = ctx;
   const [curY, curM] = currentMonth.split('-').map(Number) as [number, number];
 
   // Net worth das contas
@@ -425,14 +437,15 @@ export function computeKPIs(ctx: InsightContext): KPIResult {
 
   const netWorthCents = assetsCents.minus(liabilitiesCents);
 
-  // Receita e despesa do mês corrente
+  // Receita e despesa realizadas no mês corrente, até o dia civil atual.
+  const cutoff = parseDateParts(today);
   let incomeCents  = new Decimal(0);
   let expenseCents = new Decimal(0);
 
   for (const tx of transactions) {
     if (!tx.date) continue;
     const parts = parseDateParts(tx.date);
-    if (!parts || parts.y !== curY || parts.m !== curM) continue;
+    if (!parts || parts.y !== curY || parts.m !== curM || isAfterDay(parts, cutoff)) continue;
 
     const abs = new Decimal(getTransactionAbsCentavos(tx));
     if (isIncomeTx(tx))                  incomeCents  = incomeCents.plus(abs);
