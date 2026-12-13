@@ -5,6 +5,7 @@ import { formatBRL, toCentavos, type Centavos } from '../../shared/types/money';
 import type { RecurringTask, CreditCardWithMetrics, Transaction } from '../../shared/types/transaction';
 import { getTransactionAbsCentavos, isExpense, isIncome, isInvoicePayment } from '../../utils/transactionUtils';
 import { invoiceCompetenciaForDate } from '../../lib/cardProjection';
+import { recurringDueDate } from '../../features/simulation/recurringDueDate';
 
 interface Props {
   recurringTasks: RecurringTask[];
@@ -55,10 +56,15 @@ function nextMonthlyOccurrence(todayDate: Date, dueDay: number): Date {
   return dateForDay(todayDate.getFullYear(), thisMonth + 1, dueDay);
 }
 
-function nextAnnualOccurrence(todayDate: Date, dueMonth: number, dueDay: number): Date {
-  const candidate = dateForDay(todayDate.getFullYear(), dueMonth, dueDay);
-  if (candidate >= todayDate) return candidate;
-  return dateForDay(todayDate.getFullYear() + 1, dueMonth, dueDay);
+function nextRecurringOccurrence(today: Date, task: RecurringTask): Date {
+  const year = today.getFullYear();
+  const annual = task.frequency === 'anual';
+  const monthIndex = annual ? (task.dueMonth ?? 1) - 1 : today.getMonth();
+  const due = (y: number, m: number) =>
+    recurringDueDate(new Date(y, m, 1), task.dueDay, task.businessDayRule);
+  const candidate = due(year, monthIndex);
+  if (candidate >= today) return candidate;
+  return annual ? due(year + 1, monthIndex) : due(year, monthIndex + 1);
 }
 
 function relLabel(d: number): string {
@@ -126,9 +132,7 @@ export function UpcomingEventsStrip({
       if (!t.active) continue;
       if (isIncome(t.type ?? '')) continue;
 
-      const dueDate = t.frequency === 'anual'
-        ? nextAnnualOccurrence(todayDate, t.dueMonth ?? 1, t.dueDay)
-        : nextMonthlyOccurrence(todayDate, t.dueDay);
+      const dueDate = nextRecurringOccurrence(todayDate, t);
       if (t.lastExecutedMonth === monthKey(dueDate)) continue;
 
       const days = daysDiff(dueDate);
