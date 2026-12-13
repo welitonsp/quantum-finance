@@ -210,3 +210,15 @@ describe('calcPatrimonyEvolution - branches de robustez', () => {
     expect(result[5]!.patrimonio).toBe(1000);
   });
 });
+
+it('mantém só despesas de consumo no Pareto de Tendências sem alterar a leitura de centavos', () => {
+  const rows = [
+    { id: '1', type: 'saida', category: 'Mercado', description: 'Compra', value_cents: 10025 },
+    { id: '2', type: 'saida', category: 'Investimento', description: 'Aporte', value_cents: 40000 },
+    { id: '3', type: 'saida', category: 'Diversos', description: 'Aplicação automática', value_cents: 60000 },
+  ] as Transaction[];
+
+  expect(calcPareto(rows)).toEqual([
+    { category: 'Mercado', total: 100.25, cumPct: 100, isInTop20: true },
+  ]);
+});

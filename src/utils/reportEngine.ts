@@ -1,5 +1,5 @@
 import type { Transaction, Account } from '../shared/types/transaction';
-import { isExpense, isIncome, isInvoicePayment } from './transactionUtils';
+import { budgetFlowDirection, isExpense, isIncome, isInvoicePayment } from './transactionUtils';
 import { fromCentavos, toCentavos } from '../shared/types/money';
 
 export interface ParetoEntry {
@@ -51,7 +51,7 @@ export function calcPareto(transactions: Transaction[]): ParetoEntry[] {
   let grandCentavos = 0;
 
   for (const tx of transactions) {
-    if (!isExpense(tx.type) || isInvoicePayment(tx)) continue;
+    if (budgetFlowDirection(tx) !== 'expense') continue;
 
     const valueCentavos = getReportTransactionAbsCentavos(tx);
     if (valueCentavos <= 0) continue;
