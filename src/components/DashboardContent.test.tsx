@@ -339,6 +339,24 @@ describe('DashboardContent budget alerts', () => {
     expect(screen.getByText('Taxa de poupança do mês')).toBeInTheDocument();
   });
 
+  it('não projeta no Briefing de Hoje quando recorrências ainda não foram confirmadas', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date(2026, 0, 10, 12));
+      const entries = [transaction({ type: 'entrada', value_cents: cents(100000), date: '2026-01-01' })];
+      const { rerender } = renderDashboard(entries, { recurringStatus: 'unavailable', historyCoverage: 'complete' });
+      expect(await screen.findByText('Taxa de poupança do mês')).toBeInTheDocument();
+      expect(screen.queryByText(/Resultado previsto do mês/)).not.toBeInTheDocument();
+      expect(screen.getByText(/Receitas recorrentes não confirmadas/)).toBeInTheDocument();
+
+      rerender(dashboardElement(entries, { recurringStatus: 'ready', historyCoverage: 'complete' }));
+      expect(screen.getByText(/Resultado previsto do mês/)).toBeInTheDocument();
+      expect(screen.queryByText(/Receitas recorrentes não confirmadas/)).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('preserva vencimentos cadastrados mas não mostra gráfico ou estimativa de histórico parcial', () => {
     renderDashboard([], {
       historyCoverage: 'partial',

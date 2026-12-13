@@ -21,6 +21,7 @@ function renderCard(transactions: Transaction[]) {
       accounts={[]}
       cardOpenInvoicesCents={0 as Centavos}
       currentMonth={month()}
+      forecastStatus="ready"
       budgets={[]}
     />,
   );
@@ -49,7 +50,7 @@ describe('DailyBriefingCard — resultado do mês', () => {
     vi.setSystemTime(new Date(2026, 0, 10, 12));
     const props = {
       transactions: [tx('despesa', 'saida', 10000, '2026-01-01')],
-      accounts: [], cardOpenInvoicesCents: 0 as Centavos, currentMonth: '2026-01', budgets: [],
+      accounts: [], cardOpenInvoicesCents: 0 as Centavos, currentMonth: '2026-01', budgets: [], forecastStatus: 'ready' as const,
     };
     const { rerender } = render(<DailyBriefingCard {...props} />);
     expect(screen.getByText(/Resultado previsto do mês/)).toBeInTheDocument();
@@ -57,6 +58,42 @@ describe('DailyBriefingCard — resultado do mês', () => {
     rerender(<DailyBriefingCard {...props} pendingRecurringIncomeCents={50000 as Centavos} />);
     expect(screen.getByText(/R\$\s?190,00/)).toBeInTheDocument();
     expect(screen.queryByText(/R\$\s?310,00/)).not.toBeInTheDocument();
+  });
+
+  it.each(['loading', 'unavailable'] as const)(
+    'mostra poupança realizada, mas não projeta com receitas recorrentes %s',
+    (forecastStatus) => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date(2026, 0, 10, 12));
+      const props = {
+        transactions: [tx('receita', 'entrada', 100000, '2026-01-01'), tx('despesa', 'saida', 10000, '2026-01-01')],
+        accounts: [], cardOpenInvoicesCents: 0 as Centavos, currentMonth: '2026-01', budgets: [],
+      };
+      const { rerender } = render(<DailyBriefingCard {...props} forecastStatus="ready" pendingRecurringIncomeCents={50000 as Centavos} />);
+      expect(screen.getByText(/R\$\s?1\.190,00/)).toBeInTheDocument();
+
+      rerender(<DailyBriefingCard {...props} forecastStatus={forecastStatus} pendingRecurringIncomeCents={50000 as Centavos} />);
+      expect(screen.getByText('Taxa de poupança do mês')).toBeInTheDocument();
+      expect(screen.getByText('90,0%')).toBeInTheDocument();
+      expect(screen.getByRole('status')).toHaveTextContent(/receitas recorrentes/i);
+      expect(screen.queryByText(/Resultado previsto do mês|1\.190,00/)).not.toBeInTheDocument();
+
+      rerender(<DailyBriefingCard {...props} forecastStatus="ready" pendingRecurringIncomeCents={0 as Centavos} />);
+      expect(screen.getByText(/R\$\s?690,00/)).toBeInTheDocument();
+      expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    },
+  );
+
+  it('distingue previsão pausada de histórico vazio quando só há despesas', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 0, 10, 12));
+    const { rerender } = render(<DailyBriefingCard transactions={[tx('despesa', 'saida', 10000, '2026-01-01')]}
+      accounts={[]} cardOpenInvoicesCents={0 as Centavos} currentMonth="2026-01" budgets={[]} forecastStatus="unavailable" />);
+    expect(screen.getByText('Briefing de Hoje')).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Receitas recorrentes não confirmadas');
+    rerender(<DailyBriefingCard transactions={[]} accounts={[]} cardOpenInvoicesCents={0 as Centavos}
+      currentMonth="2026-01" budgets={[]} forecastStatus="unavailable" />);
+    expect(screen.queryByText('Briefing de Hoje')).not.toBeInTheDocument();
   });
 
   it('não mostra projeção a partir de histórico vazio', () => {
