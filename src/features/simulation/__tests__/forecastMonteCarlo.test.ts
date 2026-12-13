@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { runMonteCarloSimulation } from '../forecastMonteCarlo';
-import type { ForecastMCInput } from '../forecastMonteCarlo';
+import type { ForecastMCInput, ForecastCardLike } from '../forecastMonteCarlo';
 
 describe('runMonteCarloSimulation', () => {
   const baseline: ForecastMCInput = {
@@ -262,13 +262,33 @@ describe('buildForecastEvents', () => {
     expect(events).toEqual([{ day: 4, amount: -100 }, { day: 11, amount: -200 }]);
   });
 
-  it('fatura aberta no vencimento', () => {
+  const cardInvoice = (
+    netCents: number,
+    dueDateISO: string | null,
+    status: ForecastCardLike['metrics']['invoicePaymentOptions'][number]['status'] = 'open',
+  ): ForecastCardLike => ({ metrics: { invoicePaymentOptions: [{ netCents: netCents as Centavos, dueDateISO, status }] } });
+
+  it('usa a data da fatura aberta dentro da janela, preservando seus centavos', () => {
     const ev = buildForecastEvents([], [
-      { metrics: { faturaCents: 80000, daysUntilDue: 12 } },
-      { metrics: { faturaCents: 0,     daysUntilDue: 3 } },
-      { metrics: { faturaCents: 5000,  daysUntilDue: 45 } },
+      cardInvoice(80001, '2026-03-04'),
+      cardInvoice(0, '2026-02-23'),
+      cardInvoice(5000, '2026-04-06'),
+      cardInvoice(12001, '2026-03-21'), // dia 29
+      cardInvoice(12002, '2026-03-22'), // dia 30, fora da janela
+      cardInvoice(12003, '2026-02-20'), // hoje
+      cardInvoice(12004, '2026-02-19'), // passado
     ], today);
-    expect(ev).toEqual([{ day: 12, amount: -800 }]);
+    expect(ev).toEqual([{ day: 0, amount: -120.03 }, { day: 12, amount: -800.01 }, { day: 29, amount: -120.01 }]);
+  });
+
+  it('não inventa vencimento nem toma um ciclo fechado pelo aberto', () => {
+    const ev = buildForecastEvents([], [
+      cardInvoice(5000, '2026-02-30'),
+      cardInvoice(5000, null),
+      cardInvoice(5000, '2026-02-25', 'closed'),
+      cardInvoice(5000, '2026-02-25', 'past-due-date'),
+    ], today);
+    expect(ev).toEqual([]);
   });
 });
 

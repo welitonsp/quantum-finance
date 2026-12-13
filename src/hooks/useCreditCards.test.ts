@@ -45,6 +45,7 @@ vi.mock('../shared/services/transactionRepo', () => ({
 import { createElement } from 'react';
 import CreditCardManager from '../features/transactions/CreditCardManager';
 import { useCreditCards } from './useCreditCards';
+import { buildForecastEvents } from '../features/simulation/forecastMonteCarlo';
 import type { Account, Transaction } from '../shared/types/transaction';
 import type { Centavos } from '../shared/types/money';
 
@@ -383,6 +384,24 @@ describe('registrar pagamento com fatura escolhida', () => {
     rerender(createElement(CreditCardManager, { ...props, historyCoverage: 'partial' }));
     expect(screen.queryByText('Fatura aberta · vence 31/03')).not.toBeInTheDocument();
     expect(screen.queryByTestId('fatura-fechada')).not.toBeInTheDocument();
+  });
+
+  it('projeção não antecipa a fatura aberta para o vencimento da fechada', () => {
+    vi.setSystemTime(new Date(2027, 1, 28, 12));
+    mockOnSnapshot.mockImplementation((_q, onNext) => {
+      onNext({ docs: [{ id: 'c1', data: () => ({ ...cardInput('1000'), limit: 100000, dueDay: 31 }) }] });
+      return vi.fn();
+    });
+    const { result } = renderHook(() => useCreditCards('uid-1', [
+      { ...previous, date: '2027-01-20' },
+      { ...current, date: '2027-02-20' },
+    ]));
+    expect(result.current.cards[0]?.metrics.invoicePaymentOptions).toEqual([
+      expect.objectContaining({ status: 'open', dueDateISO: '2027-03-31', netCents: 5000 }),
+      expect.objectContaining({ status: 'closed', dueDateISO: '2027-02-28', netCents: 20000 }),
+    ]);
+    // A aberta vence daqui a 31 dias, fora da janela. A fechada tem contrato separado.
+    expect(buildForecastEvents([], result.current.cards)).toEqual([]);
   });
 
   it('não exibe vencimento de fatura quando não há saldo a pagar', () => {
