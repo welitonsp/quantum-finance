@@ -56,7 +56,7 @@ describe('AccountsManager', () => {
       accountBalanceSnapshot: { date, revision: 1, completeAccountList: true, byAccount: new Map([['a1', cents(245000)]]) },
     };
     mockUseAccounts.mockReturnValue(state);
-    const { rerender } = render(<AccountsManager uid="uid-test" />);
+    const { rerender } = render(<AccountsManager uid="uid-test" liabilitiesCoverage="complete" />);
     fireEvent.click(screen.getByRole('button', { name: 'Comparar extrato de Corrente fictícia' }));
     const form = within(screen.getByRole('form', { name: 'Comparação de saldo de Corrente fictícia' }));
     fireEvent.change(form.getByLabelText('Saldo do extrato (R$)'), { target: { value: '2.500,00' } });
@@ -70,7 +70,7 @@ describe('AccountsManager', () => {
     expect(mockUpdateAccount).not.toHaveBeenCalled();
     expect(state.addAccount).not.toHaveBeenCalled();
     mockUseAccounts.mockReturnValue({ ...state, accountBalanceSnapshot: { ...state.accountBalanceSnapshot, revision: 2 } });
-    rerender(<AccountsManager uid="uid-test" />);
+    rerender(<AccountsManager uid="uid-test" liabilitiesCoverage="complete" />);
     expect(screen.queryByText(/Diferença a conferir/)).not.toBeInTheDocument();
   });
 
@@ -81,7 +81,7 @@ describe('AccountsManager', () => {
       loadingAccounts: false, addAccount: vi.fn(), updateAccount: mockUpdateAccount,
       removeAccount: mockRemoveAccount, accountBalanceSnapshot: null,
     });
-    render(<AccountsManager uid="uid-test" />);
+    render(<AccountsManager uid="uid-test" liabilitiesCoverage="complete" />);
     expect(screen.getByText('Indisponível')).toBeVisible();
     expect(screen.getByText('Saldos calculados indisponíveis. Totais não exibidos.')).toBeVisible();
     expect(screen.getByText(/Abertura:.*500,00/)).toBeVisible();
@@ -97,7 +97,7 @@ describe('AccountsManager', () => {
       updateAccount: mockUpdateAccount, removeAccount: mockRemoveAccount,
       accountBalanceSnapshot: { date, revision: 1, completeAccountList: false, byAccount: new Map([['a1', cents(245000)]]) },
     });
-    render(<AccountsManager uid="uid-test" />);
+    render(<AccountsManager uid="uid-test" liabilitiesCoverage="complete" />);
     const summary = within(screen.getByRole('region', { name: 'Resumo das contas' }));
     expect(summary.getAllByText('—')).toHaveLength(3);
     expect(screen.getByText('Cobertura parcial dos saldos. Totais não exibidos.')).toBeVisible();
@@ -113,16 +113,16 @@ describe('AccountsManager', () => {
       accountBalanceSnapshot: { date, revision: 1, completeAccountList: false, byAccount: new Map() },
     };
     mockUseAccounts.mockReturnValue(state);
-    const { rerender } = render(<AccountsManager uid="uid-test" />);
+    const { rerender } = render(<AccountsManager uid="uid-test" liabilitiesCoverage="complete" />);
     const summary = within(screen.getByRole('region', { name: 'Resumo das contas' }));
     expect(summary.getAllByText('—')).toHaveLength(3);
     mockUseAccounts.mockReturnValue({ ...state, accountBalanceSnapshot: { ...state.accountBalanceSnapshot, completeAccountList: true } });
-    rerender(<AccountsManager uid="uid-test" />);
+    rerender(<AccountsManager uid="uid-test" liabilitiesCoverage="complete" />);
     expect(summary.getAllByText(/R\$\s*0,00/)).toHaveLength(3);
   });
 
   it('mantem saldo negativo ao editar passivo com valor positivo', async () => {
-    render(<AccountsManager uid="uid-test" />);
+    render(<AccountsManager uid="uid-test" liabilitiesCoverage="complete" />);
 
     fireEvent.click(screen.getByRole('button', { name: /^Editar / }));
     fireEvent.change(screen.getByDisplayValue('-1000.00'), { target: { value: '1000' } });
@@ -141,7 +141,7 @@ describe('AccountsManager', () => {
       accounts: [account({ id: 'acc-cc', name: 'Conta', type: 'corrente', balance: cents(0) })],
       loadingAccounts: false, addAccount: vi.fn(), updateAccount: mockUpdateAccount, removeAccount: mockRemoveAccount,
     });
-    render(<AccountsManager uid="uid-test" />);
+    render(<AccountsManager uid="uid-test" liabilitiesCoverage="complete" />);
 
     fireEvent.click(screen.getByRole('button', { name: /^Editar / }));
     fireEvent.change(screen.getByDisplayValue('0.00'), { target: { value: '1500.50' } });
@@ -157,7 +157,7 @@ describe('AccountsManager', () => {
       accounts: [account({ id: 'acc-cc', name: 'Conta', type: 'corrente', balance: cents(123456) })],
       loadingAccounts: false, addAccount: vi.fn(), updateAccount: mockUpdateAccount, removeAccount: mockRemoveAccount,
     });
-    render(<AccountsManager uid="uid-test" />);
+    render(<AccountsManager uid="uid-test" liabilitiesCoverage="complete" />);
 
     fireEvent.click(screen.getByRole('button', { name: /^Editar / }));
     expect(screen.getByDisplayValue('1234.56')).toBeInTheDocument();
@@ -169,7 +169,7 @@ describe('AccountsManager', () => {
   });
 
   it('Editar e Excluir ficam visíveis em cada conta', () => {
-    render(<AccountsManager uid="uid-test" />);
+    render(<AccountsManager uid="uid-test" liabilitiesCoverage="complete" />);
     expect(screen.getByRole('button', { name: 'Editar Cartao Teste' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Excluir Cartao Teste' })).toBeVisible();
   });
@@ -179,7 +179,7 @@ describe('AccountsManager', () => {
       accounts: [account({ id: 'acc-cc', name: 'Itau', type: 'corrente', balance: cents(50000), openingBalance: cents(10000), openingDate: '2026-01-01' })],
       loadingAccounts: false, addAccount: vi.fn(), updateAccount: mockUpdateAccount, removeAccount: mockRemoveAccount,
     });
-    render(<AccountsManager uid="uid-test" />);
+    render(<AccountsManager uid="uid-test" liabilitiesCoverage="complete" />);
     fireEvent.click(screen.getByRole('button', { name: 'Editar Itau' }));
 
     expect(screen.getByRole('heading', { name: 'Editar conta' })).toBeInTheDocument();
@@ -200,7 +200,7 @@ describe('AccountsManager', () => {
 
   it('excluir pede confirmação e avisa o resultado', async () => {
     mockRemoveAccount.mockResolvedValue(undefined);
-    render(<AccountsManager uid="uid-test" />);
+    render(<AccountsManager uid="uid-test" liabilitiesCoverage="complete" />);
     fireEvent.click(screen.getByRole('button', { name: 'Excluir Cartao Teste' }));
     expect(screen.getByText(/não são apagados/)).toBeInTheDocument();
     expect(mockRemoveAccount).not.toHaveBeenCalled();
@@ -212,10 +212,35 @@ describe('AccountsManager', () => {
 
   it('erro ao excluir mantém a confirmação aberta e mostra o aviso', async () => {
     mockRemoveAccount.mockRejectedValue(new Error('falhou'));
-    render(<AccountsManager uid="uid-test" />);
+    render(<AccountsManager uid="uid-test" liabilitiesCoverage="complete" />);
     fireEvent.click(screen.getByRole('button', { name: 'Excluir Cartao Teste' }));
     fireEvent.click(screen.getByRole('button', { name: 'Excluir conta' }));
     await waitFor(() => expect(toastError).toHaveBeenCalled());
     expect(screen.getByRole('button', { name: 'Excluir conta' })).toBeInTheDocument();
+  });
+});
+
+describe('AccountsManager — cobertura de faturas e dívidas', () => {
+  it.each(['loading', 'unavailable', 'history'] as const)('preserva ativos e esconde totais dependentes com cobertura %s', coverage => {
+    mockUseAccounts.mockReturnValue({
+      accounts: [account({ type: 'corrente', balance: cents(100000) })],
+      loadingAccounts: false, addAccount: vi.fn(), updateAccount: mockUpdateAccount, removeAccount: mockRemoveAccount,
+    });
+    const { rerender } = render(
+      <AccountsManager uid="uid-test" liabilitiesCoverage={coverage} cardInvoiceCents={20000} debtsRemainingCents={30000} />,
+    );
+    const summary = within(screen.getByRole('region', { name: 'Resumo das contas' }));
+    expect(summary.getByText(/R\$\s*1\.000,00/)).toBeVisible();
+    expect(summary.getAllByText('—')).toHaveLength(2);
+    expect(summary.queryByText(/Inclui/)).not.toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent(/Faturas e dívidas|confirmação das faturas e dívidas|histórico completo de lançamentos/i);
+
+    rerender(<AccountsManager uid="uid-test" liabilitiesCoverage="complete" cardInvoiceCents={0} debtsRemainingCents={0} />);
+    expect(summary.getByText(/R\$\s*0,00/)).toBeVisible();
+    expect(summary.queryByText('—')).not.toBeInTheDocument();
+
+    rerender(<AccountsManager uid="uid-test" liabilitiesCoverage="unavailable" cardInvoiceCents={0} debtsRemainingCents={0} />);
+    expect(summary.getAllByText('—')).toHaveLength(2);
+    expect(summary.queryByText(/R\$\s*0,00/)).not.toBeInTheDocument();
   });
 });

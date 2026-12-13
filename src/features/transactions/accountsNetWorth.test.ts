@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { Account } from '../../shared/types/transaction';
 import type { Centavos } from '../../shared/types/money';
-import { computeAccountsNetWorth } from './accountsNetWorth';
+import { computeAccountsNetWorth, getAccountsLiabilitiesCoverage } from './accountsNetWorth';
 
 const acc = (type: Account['type'], balance: number) => ({ type, balance: balance as Centavos });
 
@@ -28,5 +28,28 @@ describe('computeAccountsNetWorth', () => {
 
   it('sem contas e sem passivos: tudo zero', () => {
     expect(computeAccountsNetWorth([])).toEqual({ totalAtivos: 0, totalPassivos: 0, patrimonioLiquido: 0, passivosExtrasCents: 0 });
+  });
+});
+
+
+describe('getAccountsLiabilitiesCoverage', () => {
+  const confirmed = {
+    cardsLoading: false, cardsReady: true, debtsLoading: false, debtsReady: true, hasCards: true,
+    historyCoverage: 'complete' as const,
+  };
+
+  it.each([
+    [{ cardsLoading: true }, 'loading'],
+    [{ debtsLoading: true }, 'loading'],
+    [{ cardsReady: false }, 'unavailable'],
+    [{ debtsReady: false }, 'unavailable'],
+    [{ historyCoverage: 'loading' }, 'loading'],
+    [{ historyCoverage: 'partial' }, 'history'],
+    [{ historyCoverage: 'filtered' }, 'history'],
+    [{ historyCoverage: 'unavailable' }, 'history'],
+    [{ hasCards: false, historyCoverage: 'unavailable' }, 'complete'],
+    [{}, 'complete'],
+  ] as const)('checks sources %j → %s', (override, expected) => {
+    expect(getAccountsLiabilitiesCoverage({ ...confirmed, ...override })).toBe(expected);
   });
 });

@@ -904,6 +904,10 @@ O [#884](https://github.com/welitonsp/quantum-finance/pull/884) está publicado 
 
 O [#885](https://github.com/welitonsp/quantum-finance/pull/885) está publicado no SHA `3065719`. Os dois gráficos de Pareto adotam a classificação do orçamento: aportes e aplicações reconhecidos não contam como despesas de consumo nem como sugestão de corte. A série de saldos preserva seus lançamentos e critérios. 28 testes por fuso São Paulo, UTC, Nova York e Tóquio; [CI e Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/49052710573), [Secret Hygiene](https://github.com/welitonsp/quantum-finance/actions/runs/49052710562), [prévia](https://quantum-finance-ayrbt8arb-weliton-soares-pinheiros-projects.vercel.app/) e [sistema real](https://quantum-finance-pi.vercel.app/). C04 permanece aberto.
 
+### Análises · saldo confirmado em Tendências (#886)
+
+O [#886](https://github.com/welitonsp/quantum-finance/pull/886) está publicado no SHA `a931015`. Em Análises, a evolução estimada dos saldos no Supabase espera pelo saldo atual confirmado. Saldo de abertura ou dado antigo não substituem a confirmação, R$ 0 é aceito quando confirmado, e o Pareto não é ocultado por esse motivo. A fórmula e o fluxo legado não foram alterados. 58 testes direcionados após o ajuste; [CI e Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/49055669755), [Secret Hygiene](https://github.com/welitonsp/quantum-finance/actions/runs/49055669747), [prévia](https://quantum-finance-qcqy69m16-weliton-soares-pinheiros-projects.vercel.app/) e [sistema real](https://quantum-finance-pi.vercel.app/) verificados. C04 continua aberto.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).

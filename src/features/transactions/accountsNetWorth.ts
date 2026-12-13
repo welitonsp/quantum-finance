@@ -4,6 +4,28 @@ import { fromCentavos } from '../../shared/types/money';
 const ASSET_TYPES = new Set<Account['type']>(['corrente', 'poupanca', 'investimento']);
 const LIABILITY_TYPES = new Set<Account['type']>(['cartao', 'divida']);
 
+export type AccountsLiabilitiesCoverage = 'complete' | 'loading' | 'unavailable' | 'history';
+
+interface LiabilitySources {
+  cardsLoading: boolean;
+  cardsReady: boolean;
+  debtsLoading: boolean;
+  debtsReady: boolean;
+  hasCards: boolean;
+  historyCoverage: 'complete' | 'loading' | 'unavailable' | 'filtered' | 'partial';
+}
+
+/** Faturas são calculadas do histórico, exceto quando a lista confirmada de cartões está vazia. */
+export function getAccountsLiabilitiesCoverage({
+  cardsLoading, cardsReady, debtsLoading, debtsReady, hasCards, historyCoverage,
+}: LiabilitySources): AccountsLiabilitiesCoverage {
+  if (cardsLoading || debtsLoading) return 'loading';
+  if (!cardsReady || !debtsReady) return 'unavailable';
+  if (hasCards && historyCoverage === 'loading') return 'loading';
+  if (hasCards && historyCoverage !== 'complete') return 'history';
+  return 'complete';
+}
+
 export interface AccountsNetWorth {
   /** Em reais (para formatCurrency). */
   totalAtivos: number;

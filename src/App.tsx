@@ -22,6 +22,7 @@ import { useCategories } from './hooks/useCategories';
 import { useAppLogic } from './hooks/useAppLogic';
 import { useCreditCards } from './hooks/useCreditCards';
 import { useDebts } from './hooks/useDebts';
+import { getAccountsLiabilitiesCoverage } from './features/transactions/accountsNetWorth';
 import { useAiConsent } from './hooks/useAiConsent';
 import { logSanitizedFirebaseError } from './shared/lib/firebaseErrorHandling';
 import { toCentavos as toBalanceCents } from './shared/schemas/financialSchemas';
@@ -233,6 +234,14 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
   const { totalFaturaCents, cards: creditCards, loading: creditCardsLoading, readyForEstimates: creditCardsReady } =
     useCreditCards(safeUID, transactions);
   const { debts, loading: debtsLoading, error: debtsError, readyForEstimates: debtsReady } = useDebts(safeUID);
+  const accountsLiabilitiesCoverage = getAccountsLiabilitiesCoverage({
+    cardsLoading: creditCardsLoading,
+    cardsReady: creditCardsReady,
+    debtsLoading,
+    debtsReady: debtsError === null && (DATA_BACKEND !== 'supabase' || debtsReady === true),
+    hasCards: creditCards.length > 0,
+    historyCoverage,
+  });
   // Saldo restante das dívidas ativas: passivo do patrimônio e do endividamento.
   const debtsRemainingCents = useMemo(
     () => debts.reduce((sum, d) => (d.active ? sum + Math.max(0, d.remainingCents) : sum), 0) as Centavos,
@@ -455,7 +464,12 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                 ) : (['history', 'accounts', 'cards', 'recurring'] as const).some(t => t === currentPage) && (
                   <>
                     {currentPage === 'accounts'  && (
-                      <AccountsManager uid={safeUID} cardInvoiceCents={totalFaturaCents} debtsRemainingCents={debtsRemainingCents} />
+                      <AccountsManager
+                        uid={safeUID}
+                        liabilitiesCoverage={accountsLiabilitiesCoverage}
+                        cardInvoiceCents={totalFaturaCents}
+                        debtsRemainingCents={debtsRemainingCents}
+                      />
                     )}
                     {currentPage === 'cards'     && (
                       <CreditCardManager
