@@ -305,6 +305,22 @@ describe('DashboardContent budget alerts', () => {
     }
   });
 
+  it.each([[2027, 28], [2028, 29]])('alerta de fechamento no dia 31 usa o último dia de fevereiro de %s', (year, day) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date(year, 1, day, 23));
+      const creditCards = [{ ...creditCardWithInvoice(12000), closingDay: 31 }];
+      renderDashboard([], { creditCards });
+      const alert = screen.getByRole('button', { name: 'Fatura fecha hoje: Cartão da agenda' });
+      expect(within(alert).getByText(`Fechamento: ${day}/02`)).toBeInTheDocument();
+      const agenda = within(screen.getByRole('region', { name: 'Próximos 7 dias' }));
+      expect(agenda.getByText('Fechamento')).toBeInTheDocument();
+      expect(agenda.getByText('Hoje')).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('alerta de fechamento não dispara para fatura confirmada com saldo zero', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     try {
