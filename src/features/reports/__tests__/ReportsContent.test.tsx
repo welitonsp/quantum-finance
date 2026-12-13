@@ -213,7 +213,9 @@ describe('ReportsContent — saldo de referência para Tendências', () => {
       rerender(<ReportsContent transactions={rows} accounts={confirmed} accountBalancesConfirmed />);
       expect(screen.queryByText(unavailable)).not.toBeInTheDocument();
       expect(spy).toHaveBeenLastCalledWith(rows, confirmed, expect.any(Date));
-      expect(spy.mock.results.at(-1)?.value.at(-1)?.patrimonio).toBe(0);
+      const lastResult = spy.mock.results[spy.mock.results.length - 1];
+      const points = lastResult?.type === 'return' ? lastResult.value : undefined;
+      expect(points?.[points.length - 1]?.patrimonio).toBe(0);
 
       spy.mockClear();
       rerender(<ReportsContent transactions={rows} accounts={confirmed} accountBalancesConfirmed={false} />);
