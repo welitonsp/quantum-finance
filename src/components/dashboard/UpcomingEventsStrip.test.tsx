@@ -85,6 +85,37 @@ describe('UpcomingEventsStrip', () => {
     expect(screen.getByText(label)).toBeInTheDocument();
   });
 
+  it('mantém datas cadastradas e recorrências, sem valores de fatura com histórico incompleto', () => {
+    const props = {
+      recurringTasks: [recurringTask({ value_cents: cents(8000) })], creditCards: [card({})],
+      transactions: [transaction({})], currentMonth: 7, currentYear: 2026, today: '2026-07-29',
+    };
+    const { rerender } = render(<UpcomingEventsStrip {...props} cardEventsStatus="dates-only" />);
+    expect(screen.getByText('Dia de fechamento')).toBeInTheDocument();
+    expect(screen.getByText('Dia de vencimento')).toBeInTheDocument();
+    expect(screen.getByText('Conta recorrente')).toBeInTheDocument();
+    expect(screen.getByText(/R\$\s?80,00/)).toBeInTheDocument();
+    expect(screen.queryByText(/R\$\s?100,00/)).not.toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Valores das faturas não confirmados');
+
+    rerender(<UpcomingEventsStrip {...props} cardEventsStatus="ready" />);
+    expect(screen.getAllByText(/R\$\s?100,00/)).toHaveLength(2);
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+
+    rerender(<UpcomingEventsStrip {...props} cardEventsStatus="unavailable" />);
+    expect(screen.queryByText('Cartão Principal')).not.toBeInTheDocument();
+    expect(screen.getByText('Conta recorrente')).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Não foi possível confirmar os cartões');
+  });
+
+  it('não mostra aviso de fatura se não há cartão ativo nem evento próximo', () => {
+    render(<UpcomingEventsStrip
+      recurringTasks={[]} creditCards={[]} transactions={[]} currentMonth={7} currentYear={2026}
+      today="2026-07-29" cardEventsStatus="dates-only"
+    />);
+    expect(screen.queryByText('Próximos 7 dias')).not.toBeInTheDocument();
+  });
+
   it('rolls monthly recurring and card events into the next month window', () => {
     render(
       <UpcomingEventsStrip

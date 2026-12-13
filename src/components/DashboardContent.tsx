@@ -94,6 +94,7 @@ interface Props {
   saldoIsCash?: boolean;
   cashForecastBalanceReady?: boolean;
   spendingCommitmentsStatus?: 'loading' | 'unavailable' | 'ready';
+  creditCardScheduleStatus?: 'loading' | 'unavailable' | 'ready';
   recurringStatus?: 'loading' | 'unavailable' | 'ready';
   healthDebtStatus?: 'loading' | 'unavailable' | 'ready';
   monthlyTotalsStatus?: 'partial' | 'unavailable' | undefined;
@@ -139,6 +140,7 @@ export default function DashboardContent({
   saldoIsCash = false,
   cashForecastBalanceReady = true,
   spendingCommitmentsStatus = 'ready',
+  creditCardScheduleStatus = 'ready',
   recurringStatus = 'ready',
   healthDebtStatus = 'ready',
   monthlyTotalsStatus,
@@ -475,6 +477,8 @@ export default function DashboardContent({
       {/* 4. Próximos 7 dias — eventos financeiros iminentes */}
       <motion.div variants={itemVariants}>
         <UpcomingEventsStrip
+          cardEventsStatus={creditCardScheduleStatus !== 'ready' ? creditCardScheduleStatus
+            : historyReady ? 'ready' : 'dates-only'}
           recurringTasks={recurringTasks}
           creditCards={creditCards}
           transactions={txSet}

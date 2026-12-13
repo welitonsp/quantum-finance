@@ -446,6 +446,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                     recurringTasks={recurringTasks}
                     categories={categories}
                     creditCards={creditCards}
+                    creditCardScheduleStatus={creditCardsLoading ? 'loading' : creditCardsReady ? 'ready' : 'unavailable'}
                     totalFaturaCents={totalFaturaCents}
                     debtsRemainingCents={debtsRemainingCents}
                     saldoIsCash={unassignedCashCents !== undefined}

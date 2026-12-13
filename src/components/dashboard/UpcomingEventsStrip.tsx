@@ -11,6 +11,7 @@ interface Props {
   recurringTasks: RecurringTask[];
   creditCards: CreditCardWithMetrics[];
   transactions: Transaction[];
+  cardEventsStatus?: 'ready' | 'dates-only' | 'loading' | 'unavailable';
   currentMonth: number; // 1–12
   currentYear: number;
   /** YYYY-MM-DD, injected for testability; defaults to real today */
@@ -23,7 +24,7 @@ interface UpcomingEvent {
   id: string;
   kind: EventKind;
   label: string;
-  valueCents: Centavos;
+  valueCents: Centavos | null;
   daysFromNow: number; // 0..7
 }
 
@@ -109,8 +110,11 @@ export function UpcomingEventsStrip({
   recurringTasks,
   creditCards,
   transactions,
+  cardEventsStatus = 'ready',
   today,
 }: Props): JSX.Element | null {
+  const datesOnly = cardEventsStatus === 'dates-only';
+  const cardsConfirmed = cardEventsStatus === 'ready' || datesOnly;
   const events = useMemo<UpcomingEvent[]>(() => {
     const todayDate = today
       ? (() => {
@@ -149,9 +153,9 @@ export function UpcomingEventsStrip({
     }
 
     // ── Credit cards ─────────────────────────────────────────────────────────
-    for (const card of creditCards) {
+    for (const card of cardsConfirmed ? creditCards : []) {
       if (!card.active) continue;
-      const faturaCents = card.metrics.faturaCents;
+      const faturaCents = datesOnly ? null : card.metrics.faturaCents;
 
       // Closing day
       const closingDate = nextMonthlyOccurrence(todayDate, card.closingDay);
@@ -169,7 +173,7 @@ export function UpcomingEventsStrip({
       // Due day
       const dueDate = nextMonthlyOccurrence(todayDate, card.dueDay);
       const dueDays = daysDiff(dueDate);
-      const dueInvoiceCents = invoiceAmountForCompetencia(
+      const dueInvoiceCents = datesOnly ? null : invoiceAmountForCompetencia(
         transactions,
         card.id,
         card.closingDay,
@@ -188,15 +192,21 @@ export function UpcomingEventsStrip({
 
     result.sort((a, b) => a.daysFromNow - b.daysFromNow);
     return result;
-  }, [recurringTasks, creditCards, transactions, today]);
+  }, [recurringTasks, creditCards, transactions, today, datesOnly, cardsConfirmed]);
+  const cardNotice = cardEventsStatus === 'loading' ? 'Carregando cartões para conferir as faturas.'
+    : cardEventsStatus === 'unavailable' ? 'Não foi possível confirmar os cartões.'
+      : datesOnly && events.some(event => event.kind !== 'recurring')
+        ? 'Valores das faturas não confirmados. As datas são as cadastradas no cartão.'
+        : null;
 
-  if (events.length === 0) return null;
+  if (events.length === 0 && !cardNotice) return null;
 
   return (
-    <div className="space-y-2">
+    <section aria-label="Próximos 7 dias" className="space-y-2">
       <p className="text-[11px] font-semibold text-quantum-fgMuted px-0.5">
         Próximos 7 dias
       </p>
+      {cardNotice && <p role="status" className="text-xs text-quantum-fgMuted px-0.5">{cardNotice}</p>}
       <div className="flex gap-2 overflow-x-auto pb-1 -mx-0.5 px-0.5">
         {events.map(ev => {
           const cfg = KIND_CFG[ev.kind];
@@ -207,17 +217,17 @@ export function UpcomingEventsStrip({
             >
               <div className="flex items-center gap-1.5 mb-1">
                 <cfg.Icon className={`h-3 w-3 ${cfg.icon}`} />
-                <span className={`text-[11px] font-semibold ${cfg.icon}`}>{cfg.label}</span>
+                <span className={`text-[11px] font-semibold ${cfg.icon}`}>{ev.valueCents === null ? (ev.kind === 'card-due' ? 'Dia de vencimento' : 'Dia de fechamento') : cfg.label}</span>
                 <span className="ml-auto text-[11px] text-quantum-fgMuted font-medium">{relLabel(ev.daysFromNow)}</span>
               </div>
               <p className="text-xs font-semibold text-quantum-fg truncate">{ev.label}</p>
-              {ev.valueCents > 0 && (
+              {ev.valueCents !== null && ev.valueCents > 0 && (
                 <p className={`text-[11px] font-semibold ${cfg.icon}`}>{formatBRL(ev.valueCents)}</p>
               )}
             </div>
           );
         })}
       </div>
-    </div>
+    </section>
   );
 }
