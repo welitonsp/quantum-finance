@@ -888,6 +888,10 @@ No teste de São Paulo, 30/11 às 22h30 retornava 01/12 no fallback UTC. Após a
 
 [#881 publicado](https://github.com/welitonsp/quantum-finance/pull/881) em `6de279511fdc91749df252e55ed617e51c3d82e9`. O Fluxo de Caixa Semanal de Hoje não conta lançamentos com datas futuras como realizados. Datas com horário preservam o dia civil indicado, inclusive no fechamento aos domingos; semanas e agenda usam limites do calendário local. A mudança não move lançamentos futuros para a previsão, não altera a fórmula nem grava dados. 20 testes do motor e do painel por fuso (São Paulo, UTC, Nova York e Tóquio), CI e verificações de tipos/estilo. [CI/Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/49042639745), [Security](https://github.com/welitonsp/quantum-finance/actions/runs/49042639768), prévia e [domínio oficial](https://quantum-finance-pi.vercel.app/) aprovados; produção `dpl_AnZvaXVnmQS6JgkXwuwPy8wudfk9` no SHA exato com HTML/JS/CSS HTTP 200. C04 permanece aberto.
 
+### C04 · Dias úteis no fluxo semanal (#882)
+
+[#882 publicado](https://github.com/welitonsp/quantum-finance/pull/882) em `cd7a1c24510aed584e0a4dfef0bf4d80bbf9bd97`. Agenda e projeção do Fluxo de Caixa Semanal respeitam a opção de antecipar ou postergar vencimentos para dia útil. Usam o calendário de feriados bancários já adotado pelo Gêmeo, preservando o mês e o dia de calendário quando não há regra. Sem mudar fórmula, dados gravados ou confirmação de quitação. 55 testes por fuso (São Paulo, UTC, Nova York e Tóquio), CI e verificações de tipos/estilo. [CI/Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/49045349769), [Security](https://github.com/welitonsp/quantum-finance/actions/runs/49045349765), prévia e [domínio oficial](https://quantum-finance-pi.vercel.app/) aprovados; produção `dpl_4UH6hx6s61MCgfPMqenYjcMp9oUV` no SHA exato com HTML/JS/CSS HTTP 200. C04 permanece aberto.
+
 ## Atualização após a primeira homologação
 
 - [#689](https://github.com/welitonsp/quantum-finance/pull/689) integrado em `fdd8f83`. [Deployment READY](https://vercel.com/weliton-soares-pinheiros-projects/quantum-finance/2FUHmh8XCjV9CGm7SCfGQY9naXkS).

@@ -156,6 +156,9 @@ export function useWeeklyCashflow(
           amountCents: signed,
         });
 
+        // A agenda mostra a data cadastrada; a previsão não repete uma ocorrência registrada.
+        if (task.lastExecutedMonth === dueDateStr.slice(0, 7)) continue;
+
         // Add into forecast bucket
         for (const fb of forecastBuckets) {
           if (dueDateStr >= fb.startDate && dueDateStr <= fb.endDate) {
