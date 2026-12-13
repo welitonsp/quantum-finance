@@ -420,7 +420,9 @@ export default function DashboardContent({
           budgetAlerts={budgetAlerts}
           budgetCoverageNotice={budgetCoverageNotice}
           recurringTasks={recurringTasks}
+          recurringStatus={recurringStatus}
           cards={creditCards}
+          cardsStatus={creditCardScheduleStatus}
           loading={budgetsLoading}
         />
       </motion.div>

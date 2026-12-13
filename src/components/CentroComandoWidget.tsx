@@ -8,11 +8,15 @@ import { formatCurrency, formatPercent } from '../utils/formatters';
 import type { RecurringTask, CreditCard as CreditCardType } from '../shared/types/transaction';
 import type { DashboardBudgetAlert } from '../utils/dashboardUtils';
 
+type SourceStatus = 'loading' | 'unavailable' | 'ready';
+
 interface Props {
   budgetAlerts: DashboardBudgetAlert[];
   budgetCoverageNotice?: string | null;
   recurringTasks: RecurringTask[];
+  recurringStatus: SourceStatus;
   cards: CreditCardType[];
+  cardsStatus: SourceStatus;
   loading?: boolean;
 }
 
@@ -55,8 +59,17 @@ function diasParaRecorrente(task: RecurringTask): number | null {
   return diff;
 }
 
-export default function CentroComandoWidget({ budgetAlerts, budgetCoverageNotice, recurringTasks, cards, loading = false }: Props) {
+export default function CentroComandoWidget({
+  budgetAlerts, budgetCoverageNotice, recurringTasks, recurringStatus, cards, cardsStatus, loading = false,
+}: Props) {
   const { setCurrentPage } = useNavigation();
+  const coverageNotice = [
+    budgetCoverageNotice,
+    recurringStatus === 'loading' ? 'Carregando recorrências para os alertas.'
+      : recurringStatus === 'unavailable' ? 'Não foi possível confirmar as recorrências.' : null,
+    cardsStatus === 'loading' ? 'Carregando cartões para os alertas.'
+      : cardsStatus === 'unavailable' ? 'Não foi possível confirmar os cartões.' : null,
+  ].filter(Boolean).join(' ');
 
   const actionItems = useMemo<ActionItem[]>(() => {
     const items: ActionItem[] = [];
@@ -91,7 +104,7 @@ export default function CentroComandoWidget({ budgetAlerts, budgetCoverageNotice
     }
 
     // 2. Faturas de cartão fechando em ≤7 dias
-    for (const card of cards) {
+    for (const card of cardsStatus === 'ready' ? cards : []) {
       if (!card.active) continue;
       const dias = diasParaFechamento(card.closingDay);
       if (dias <= 7) {
@@ -107,7 +120,7 @@ export default function CentroComandoWidget({ budgetAlerts, budgetCoverageNotice
     }
 
     // 3. Recorrentes vencendo em ≤5 dias (receita fixa não é chamada de despesa)
-    const ativas = recurringTasks.filter(t => t.active);
+    const ativas = recurringStatus === 'ready' ? recurringTasks.filter(t => t.active) : [];
     for (const task of ativas) {
       const dias = diasParaRecorrente(task);
       if (dias !== null && dias <= 5) {
@@ -127,7 +140,7 @@ export default function CentroComandoWidget({ budgetAlerts, budgetCoverageNotice
     // Ordena: crítica > alta > media
     const order = { critica: 0, alta: 1, media: 2 };
     return items.sort((a, b) => order[a.urgencia] - order[b.urgencia]);
-  }, [budgetAlerts, recurringTasks, cards]);
+  }, [budgetAlerts, recurringTasks, recurringStatus, cards, cardsStatus]);
 
   if (loading) {
     return (
@@ -145,11 +158,11 @@ export default function CentroComandoWidget({ budgetAlerts, budgetCoverageNotice
     );
   }
 
-  if (actionItems.length === 0 && budgetCoverageNotice) {
+  if (actionItems.length === 0 && coverageNotice) {
     return (
       <section aria-label="Alertas e ações urgentes" className="rounded-2xl border border-quantum-border bg-quantum-card/40 px-5 py-4">
         <h2 className="text-sm font-semibold text-quantum-fg">Alertas</h2>
-        <p role="status" className="text-xs text-quantum-fgMuted">{budgetCoverageNotice}</p>
+        <p role="status" className="text-xs text-quantum-fgMuted">{coverageNotice}</p>
       </section>
     );
   }
@@ -203,8 +216,8 @@ export default function CentroComandoWidget({ budgetAlerts, budgetCoverageNotice
         <span className="text-[11px] text-quantum-fgMuted font-mono">{actionItems.length} item{actionItems.length > 1 ? 's' : ''}</span>
       </div>
 
-      {budgetCoverageNotice && (
-        <p role="status" className="px-5 pt-3 text-xs text-quantum-fgMuted">{budgetCoverageNotice}</p>
+      {coverageNotice && (
+        <p role="status" className="px-5 pt-3 text-xs text-quantum-fgMuted">{coverageNotice}</p>
       )}
 
       {/* Lista de ações */}
