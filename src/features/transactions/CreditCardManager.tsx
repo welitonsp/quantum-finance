@@ -433,6 +433,7 @@ export default function CreditCardManager({
           : 'Ainda faltam lançamentos. Carregue o restante para conferir as faturas e registrar pagamentos.';
   const cardsToDisplay = cards.map(card => ({
     card,
+    openDueDate: card.metrics.invoicePaymentOptions.find(option => option.status === 'open')?.dueDateISO,
     // O limite estimado não inclui todos os saldos de ciclos fechados.
     balanceToReview: card.metrics.invoicePaymentOptions
       .filter(option => option.status === 'past-due-date' || (option.status === 'closed' && !option.dueDateISO))
@@ -538,7 +539,7 @@ export default function CreditCardManager({
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
           <AnimatePresence>
-            {cardsToDisplay.map(({ card, balanceToReview }, i) => (
+            {cardsToDisplay.map(({ card, balanceToReview, openDueDate }, i) => (
               <motion.div
                 key={card.id}
                 initial={{ opacity: 0, y: 20 }}
@@ -562,7 +563,9 @@ export default function CreditCardManager({
                                   : 'Uso calculado'}
                           </span>
                         </div>
-                        <span className="text-xs text-quantum-fgMuted">Vence em {card.metrics.daysUntilDue}d</span>
+                        {openDueDate && (
+                          <span className="text-xs text-quantum-fgMuted">Fatura aberta · vence {formatDiaMes(openDueDate)}</span>
+                        )}
                       </div>
 
                       <div className="grid grid-cols-2 gap-2 text-center sm:grid-cols-3">
