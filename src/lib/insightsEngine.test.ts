@@ -229,6 +229,26 @@ describe('computeHealthScore', () => {
 // ─── computeForecast ──────────────────────────────────────────────────────────
 
 describe('computeForecast', () => {
+  it.each([
+    { scheduled: 5000, forecastExpense: 30000 },
+    { scheduled: 50000, forecastExpense: 60000 },
+  ])('usa os gastos até hoje para o ritmo e preserva $scheduled centavos agendados', ({ scheduled, forecastExpense }) => {
+    const c = ctx({
+      transactions: [
+        tx({ value_cents: 10000 as Centavos, date: '2026-06-10', type: 'saida' }),
+        tx({ value_cents: scheduled as Centavos, date: '2026-06-11', type: 'saida' }),
+        tx({ value_cents: 100000 as Centavos, date: '2026-06-30', type: 'entrada' }),
+        tx({ value_cents: 50000 as Centavos, date: '2026-07-01', type: 'saida' }),
+        tx({ value_cents: 20000 as Centavos, date: '2026-06-15', type: 'saida', paidInvoiceMonth: '2026-05' }),
+      ],
+      pendingRecurringIncomeCents: 10000 as Centavos,
+    });
+    const r = computeForecast(c);
+    expect(r.projectedExpenseCents).toBe(forecastExpense);
+    expect(r.projectedIncomeCents).toBe(110000);
+    expect(r.projectedBalanceCents).toBe(110000 - forecastExpense);
+  });
+
   it('projected expense >= current expense', () => {
     const c = ctx({
       today:        '2026-06-10',

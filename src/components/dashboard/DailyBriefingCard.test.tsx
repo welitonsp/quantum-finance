@@ -60,8 +60,8 @@ describe('DailyBriefingCard — lançamentos realizados até hoje', () => {
     ]);
     expect(screen.getByText('25,0%')).toBeInTheDocument();
     expect(screen.getByText(/Resultado previsto do mês/)).toBeInTheDocument();
-    // Lançamentos agendados continuam na projeção existente, não na poupança.
-    expect(screen.getByText(/R\$\s?890,00/)).toBeInTheDocument();
+    // A receita agendada entra na projeção; só o gasto realizado define o ritmo.
+    expect(screen.getByText(/R\$\s?425,00/)).toBeInTheDocument();
   });
 
   it('não cria cartão de poupança ou de previsão quando só há lançamentos futuros', () => {
