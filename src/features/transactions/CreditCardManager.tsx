@@ -1,5 +1,5 @@
 // src/features/transactions/CreditCardManager.tsx
-import React, { useState, useRef, useEffect, useId } from 'react';
+import React, { useState, useRef, useEffect, useId, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   CreditCard, Plus, Trash2, Edit2, CheckCircle,
@@ -8,6 +8,9 @@ import {
 import toast from 'react-hot-toast';
 import { FinanceWorkspaceHeader } from './components/FinanceWorkspaceHeader';
 import { useCreditCards } from '../../hooks/useCreditCards';
+import { hasPaymentDateThrough } from '../../lib/cardProjection';
+import { todayLocalISO } from '../../shared/lib/txDate';
+import { getTransactionAbsCentavos } from '../../utils/transactionUtils';
 import { logSanitizedFirebaseError } from '../../shared/lib/firebaseErrorHandling';
 import { fromCentavos } from '../../shared/schemas/financialSchemas';
 import { formatCurrency, formatPercent } from '../../utils/formatters';
@@ -420,11 +423,24 @@ export default function CreditCardManager({
   const [deletingId,  setDeletingId]  = useState<string | null>(null);
   const [payingCardId, setPayingCardId] = useState<string | null>(null);
   const invoicesReady = !loading && readyForEstimates && historyCoverage === 'complete';
-  const payingCard = invoicesReady ? cards.find(card => card.id === payingCardId) : undefined;
+  const todayISO = todayLocalISO();
+  const cardsWithUnconfirmedPayment = useMemo(() => {
+    const ids = new Set<string>();
+    if (!invoicesReady) return ids;
+    for (const tx of transactions ?? []) {
+      if (tx.cardId && tx.paidInvoiceMonth !== undefined && tx.isDeleted !== true && !tx.deletedAt &&
+          !hasPaymentDateThrough(tx.date, todayISO) && getTransactionAbsCentavos(tx) > 0) {
+        ids.add(tx.cardId);
+      }
+    }
+    return ids;
+  }, [invoicesReady, todayISO, transactions]);
+  const payingCardBlocked = payingCardId !== null && cardsWithUnconfirmedPayment.has(payingCardId);
+  const payingCard = invoicesReady && !payingCardBlocked ? cards.find(card => card.id === payingCardId) : undefined;
 
   useEffect(() => {
-    if (!invoicesReady) setPayingCardId(null);
-  }, [invoicesReady]);
+    if (!invoicesReady || payingCardBlocked) setPayingCardId(null);
+  }, [invoicesReady, payingCardBlocked]);
 
   const historyNotice = !readyForEstimates ? 'Cartões indisponíveis. Não foi possível confirmar a lista.'
     : historyCoverage === 'loading' ? 'Carregando lançamentos para calcular faturas e limites.'
@@ -433,6 +449,7 @@ export default function CreditCardManager({
           : 'Ainda faltam lançamentos. Carregue o restante para conferir as faturas e registrar pagamentos.';
   const cardsToDisplay = cards.map(card => ({
     card,
+    paymentNeedsReview: cardsWithUnconfirmedPayment.has(card.id),
     openDueDate: card.metrics.invoicePaymentOptions.find(option => option.status === 'open')?.dueDateISO,
     // O limite estimado não inclui todos os saldos de ciclos fechados.
     balanceToReview: card.metrics.invoicePaymentOptions
@@ -539,7 +556,7 @@ export default function CreditCardManager({
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
           <AnimatePresence>
-            {cardsToDisplay.map(({ card, balanceToReview, openDueDate }, i) => (
+            {cardsToDisplay.map(({ card, balanceToReview, openDueDate, paymentNeedsReview }, i) => (
               <motion.div
                 key={card.id}
                 initial={{ opacity: 0, y: 20 }}
@@ -548,10 +565,15 @@ export default function CreditCardManager({
                 transition={{ delay: i * 0.07 }}
                 className="min-w-0 space-y-3"
               >
-                <CardVisual card={card} limitNeedsReview={balanceToReview > 0} invoicesReady={invoicesReady} />
+                <CardVisual card={card} limitNeedsReview={balanceToReview > 0} invoicesReady={invoicesReady && !paymentNeedsReview} />
 
                 <div className="glass-card-quantum p-4 space-y-3">
-                  {invoicesReady && (
+                  {paymentNeedsReview && (
+                    <p role="status" className="text-xs text-quantum-fgMuted">
+                      Pagamento agendado ou com data inválida. Confira a data em Movimentações antes de consultar a fatura, estimar o limite ou registrar outro pagamento.
+                    </p>
+                  )}
+                  {invoicesReady && !paymentNeedsReview && (
                     <>
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
@@ -623,7 +645,7 @@ export default function CreditCardManager({
                   )}
 
                   <div className="flex flex-wrap gap-2">
-                    {invoicesReady && card.metrics.invoicePaymentOptions.length > 0 && (
+                    {invoicesReady && !paymentNeedsReview && card.metrics.invoicePaymentOptions.length > 0 && (
                       <button
                         onClick={() => setPayingCardId(card.id)}
                         className="flex min-h-11 flex-1 basis-auto items-center justify-center gap-1.5 px-2 py-2 bg-blue-500/10 border border-blue-500/20 rounded-xl text-xs text-blue-400 hover:text-blue-300 hover:border-blue-400/40 transition-colors"
@@ -662,7 +684,7 @@ export default function CreditCardManager({
         </div>
       )}
 
-      {invoicesReady && (
+      {invoicesReady && !payingCardBlocked && (
         <AnimatePresence>
           {payingCard && (
             <PayInvoiceModal
