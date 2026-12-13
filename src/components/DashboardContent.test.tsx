@@ -202,6 +202,25 @@ describe('DashboardContent budget alerts', () => {
     }
   });
 
+  it('agenda de Hoje não usa recorrências carregadas parcialmente', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date(2026, 4, 10, 12));
+      const recurringTasks = [{
+        id: 'agenda-pending', description: 'Recorrência da agenda parcial', value: 42,
+        value_cents: cents(4200), category: 'Outros', dueDay: 11, active: true, type: 'saida' as const,
+      }];
+      const { rerender } = renderDashboard([], { recurringTasks, recurringStatus: 'unavailable' });
+      const agenda = () => within(screen.getByRole('region', { name: 'Próximos 7 dias' }));
+      expect(agenda().queryByText('Recorrência da agenda parcial')).not.toBeInTheDocument();
+      expect(agenda().getByRole('status')).toHaveTextContent('Não foi possível confirmar as recorrências da agenda');
+      rerender(dashboardElement([], { recurringTasks, recurringStatus: 'ready' }));
+      expect(agenda().getByText('Recorrência da agenda parcial')).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('renderiza estado vazio de alertas sem quebrar', () => {
     renderDashboard();
 

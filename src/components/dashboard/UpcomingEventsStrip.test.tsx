@@ -85,6 +85,35 @@ describe('UpcomingEventsStrip', () => {
     expect(screen.getByText(label)).toBeInTheDocument();
   });
 
+  it.each([
+    ['loading', 'Carregando recorrências para a agenda'],
+    ['unavailable', 'Não foi possível confirmar as recorrências da agenda'],
+  ] as const)('não publica recorrências quando a lista está %s', (recurringEventsStatus, notice) => {
+    const props = {
+      recurringTasks: [recurringTask({ description: 'Recorrência da lista parcial' })],
+      creditCards: [card({})], transactions: [transaction({})],
+      currentMonth: 7, currentYear: 2026, today: '2026-07-29',
+    };
+    const { rerender } = render(<UpcomingEventsStrip {...props} recurringEventsStatus={recurringEventsStatus} />);
+    expect(screen.queryByText('Recorrência da lista parcial')).not.toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent(notice);
+    expect(screen.getAllByText('Cartão Principal')).toHaveLength(2);
+    rerender(<UpcomingEventsStrip {...props} recurringEventsStatus="ready" />);
+    expect(screen.getByText('Recorrência da lista parcial')).toBeInTheDocument();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it('distingue lista de recorrências indisponível de lista confirmada vazia', () => {
+    const props = {
+      recurringTasks: [], creditCards: [], transactions: [],
+      currentMonth: 7, currentYear: 2026, today: '2026-07-29',
+    };
+    const { rerender } = render(<UpcomingEventsStrip {...props} recurringEventsStatus="unavailable" />);
+    expect(screen.getByRole('status')).toHaveTextContent('Não foi possível confirmar as recorrências da agenda');
+    rerender(<UpcomingEventsStrip {...props} recurringEventsStatus="ready" />);
+    expect(screen.queryByRole('region', { name: 'Próximos 7 dias' })).not.toBeInTheDocument();
+  });
+
   it('mantém datas cadastradas e recorrências, sem valores de fatura com histórico incompleto', () => {
     const props = {
       recurringTasks: [recurringTask({ value_cents: cents(8000) })], creditCards: [card({})],

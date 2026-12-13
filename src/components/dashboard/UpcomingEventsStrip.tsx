@@ -9,6 +9,7 @@ import { recurringDueDate } from '../../features/simulation/recurringDueDate';
 
 interface Props {
   recurringTasks: RecurringTask[];
+  recurringEventsStatus?: 'ready' | 'loading' | 'unavailable';
   creditCards: CreditCardWithMetrics[];
   transactions: Transaction[];
   cardEventsStatus?: 'ready' | 'dates-only' | 'loading' | 'unavailable';
@@ -108,6 +109,7 @@ function invoiceAmountForCompetencia(
 
 export function UpcomingEventsStrip({
   recurringTasks,
+  recurringEventsStatus = 'ready',
   creditCards,
   transactions,
   cardEventsStatus = 'ready',
@@ -132,7 +134,7 @@ export function UpcomingEventsStrip({
     const result: UpcomingEvent[] = [];
 
     // ── Recurring tasks ──────────────────────────────────────────────────────
-    for (const t of recurringTasks) {
+    for (const t of recurringEventsStatus === 'ready' ? recurringTasks : []) {
       if (!t.active) continue;
       if (isIncome(t.type ?? '')) continue;
 
@@ -192,21 +194,26 @@ export function UpcomingEventsStrip({
 
     result.sort((a, b) => a.daysFromNow - b.daysFromNow);
     return result;
-  }, [recurringTasks, creditCards, transactions, today, datesOnly, cardsConfirmed]);
+  }, [recurringTasks, recurringEventsStatus, creditCards, transactions, today, datesOnly, cardsConfirmed]);
   const cardNotice = cardEventsStatus === 'loading' ? 'Carregando cartões para conferir as faturas.'
     : cardEventsStatus === 'unavailable' ? 'Não foi possível confirmar os cartões.'
       : datesOnly && events.some(event => event.kind !== 'recurring')
         ? 'Valores das faturas não confirmados. As datas são as cadastradas no cartão.'
         : null;
 
-  if (events.length === 0 && !cardNotice) return null;
+  const recurringNotice = recurringEventsStatus === 'loading' ? 'Carregando recorrências para a agenda.'
+    : recurringEventsStatus === 'unavailable' ? 'Não foi possível confirmar as recorrências da agenda.'
+      : null;
+  const coverageNotice = [recurringNotice, cardNotice].filter(Boolean).join(' ');
+
+  if (events.length === 0 && !coverageNotice) return null;
 
   return (
     <section aria-label="Próximos 7 dias" className="space-y-2">
       <p className="text-[11px] font-semibold text-quantum-fgMuted px-0.5">
         Próximos 7 dias
       </p>
-      {cardNotice && <p role="status" className="text-xs text-quantum-fgMuted px-0.5">{cardNotice}</p>}
+      {coverageNotice && <p role="status" className="text-xs text-quantum-fgMuted px-0.5">{coverageNotice}</p>}
       <div className="flex gap-2 overflow-x-auto pb-1 -mx-0.5 px-0.5">
         {events.map(ev => {
           const cfg = KIND_CFG[ev.kind];
