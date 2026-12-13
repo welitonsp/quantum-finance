@@ -42,6 +42,45 @@ describe('DailyBriefingCard — poupança do mês', () => {
   });
 });
 
+describe('DailyBriefingCard — lançamentos realizados até hoje', () => {
+  afterEach(() => vi.useRealTimers());
+
+  function fixDate() {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 0, 10, 23, 30));
+  }
+
+  it('inclui o próprio dia e não conta receita ou despesa futura na poupança realizada', () => {
+    fixDate();
+    renderCard([
+      tx('receita-realizada', 'entrada', 100000, '2026-01-10'),
+      tx('despesa-realizada', 'saida', 75000, '2026-01-10'),
+      tx('receita-futura', 'entrada', 90000, '2026-01-11'),
+      tx('despesa-futura', 'saida', 15000, '2026-01-11'),
+    ]);
+    expect(screen.getByText('25,0%')).toBeInTheDocument();
+    expect(screen.getByText(/Resultado previsto do mês/)).toBeInTheDocument();
+    // Lançamentos agendados continuam na projeção existente, não na poupança.
+    expect(screen.getByText(/R\$\s?890,00/)).toBeInTheDocument();
+  });
+
+  it('não cria cartão de poupança ou de previsão quando só há lançamentos futuros', () => {
+    fixDate();
+    renderCard([tx('receita-futura', 'entrada', 100000, '2026-01-11')]);
+    expect(screen.queryByText('Briefing de Hoje')).not.toBeInTheDocument();
+  });
+
+  it('não alerta sobre gasto acima da média com base numa despesa de amanhã', () => {
+    fixDate();
+    renderCard([
+      ...Array.from({ length: 5 }, (_, i) => tx('historico-' + i, 'saida', 2000, '2025-12-20')),
+      tx('despesa-hoje', 'saida', 10000, '2026-01-10'),
+      tx('despesa-amanha', 'saida', 15000, '2026-01-11'),
+    ]);
+    expect(screen.queryByText(/Diversos .* vs. média/)).not.toBeInTheDocument();
+  });
+});
+
 describe('DailyBriefingCard — resultado do mês', () => {
   afterEach(() => vi.useRealTimers());
 
