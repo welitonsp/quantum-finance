@@ -302,6 +302,20 @@ describe('NfceImportPanel', () => {
     expect(screen.queryByRole('button', { name: /registrar.*preços/i })).not.toBeInTheDocument();
     expect(onRecord).not.toHaveBeenCalled();
   });
+  it('sugere famílias sem alterar as descrições fiscais ou unir preços', async () => {
+    const { onRecord } = setup();
+    const html = CLIPBOARD_HTML.replace('ARROZ FICTÍCIO', 'ARROZ TIPO 1 C 5KG')
+      .replace('TOMATE FICTÍCIO', 'ARROZ TIPO 1 D 5KG');
+    pasteFormattedReceipt(html);
+    expect(screen.getAllByText(/Família sugerida: Arroz · Mercearia/)).toHaveLength(2);
+    expect(screen.getByText('ARROZ TIPO 1 C 5KG')).toBeInTheDocument();
+    expect(screen.getByText('ARROZ TIPO 1 D 5KG')).toBeInTheDocument();
+    expect(onRecord).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: /registrar 2 preços/i }));
+    await waitFor(() => expect(onRecord).toHaveBeenCalledTimes(2));
+    expect(onRecord.mock.calls.map(([item]) => item.productName)).toEqual(['ARROZ TIPO 1 C 5KG', 'ARROZ TIPO 1 D 5KG']);
+  });
+
   it('abre revisão ao colar a página formatada com os itens completos, sem gravar', () => {
     const { onRecord } = setup();
     pasteFormattedReceipt(CLIPBOARD_HTML);
