@@ -78,9 +78,11 @@ export function applyProductAlias(identity: ProductIdentity, alias: ProductAlias
 export function makeAliasEvent(target: ProductAliasTarget, requestId: string, event: 'confirm' | 'revert',
   family?: string, category?: ConfirmedCategory): ProductAliasEvent | null {
   if (!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(requestId)) return null;
-  if (event === 'revert') return { ...target, request_id: requestId, event_type: event, family: null, category: null };
+  const fields: ProductAliasTarget = { scope: target.scope, source_description: target.source_description,
+    description_key: target.description_key, issuer_cnpj: target.issuer_cnpj, fiscal_code: target.fiscal_code };
+  if (event === 'revert') return { ...fields, request_id: requestId, event_type: event, family: null, category: null };
   if (!family || !category || !validConfirmedFamily(family, category)) return null;
-  return { ...target, request_id: requestId, event_type: event, family: family.trim(), category };
+  return { ...fields, request_id: requestId, event_type: event, family: family.trim(), category };
 }
 
 export function sameAliasEvent(expected: ProductAliasEvent, received: unknown): boolean {
