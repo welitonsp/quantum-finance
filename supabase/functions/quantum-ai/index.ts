@@ -25,6 +25,7 @@ import {
 } from './prompt.ts';
 
 import { classifyGateError } from './gateError.ts';
+import { buildProductAiPrompt, parseProductAiResponse } from './productPrompt.ts';
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -150,6 +151,10 @@ Deno.serve(async (req: Request): Promise<Response> => {
   const request = parsed.request;
 
   if (request.op === 'categorize' && request.rows.length === 0) return json([]);
+  // Opt-in de infraestrutura: antes de ativar, não consome quota nem chama IA.
+  if (request.op === 'classify_products' && Deno.env.get('ENABLE_PRODUCT_AI') !== 'true') {
+    return fail('unavailable', 'Classificação de produtos por IA ainda não foi ativada.');
+  }
 
   const db = createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_ANON_KEY') ?? '', {
     global: { headers: { Authorization: authorization } },
@@ -182,13 +187,17 @@ Deno.serve(async (req: Request): Promise<Response> => {
         const reply = await callAi(buildAuditPrompt(request.context, today), { systemInstruction: SYSTEM_PERSONA });
         return json({ reply });
       }
+      case 'classify_products': {
+        const text = await callAi(buildProductAiPrompt(request.rows), { jsonMode: true });
+        return json(parseProductAiResponse(text, request.rows));
+      }
       case 'categorize': {
         const text = await callAi(buildCategorizePrompt(request.rows), { jsonMode: true });
         return json(parseCategorizeResponse(text, request.rows));
       }
     }
   } catch (e) {
-    logError(request.op, e instanceof Error ? e.message.slice(0, 40) : 'unknown');
+    logError(request.op, request.op === 'classify_products' ? 'product_provider_failed' : e instanceof Error ? e.message.slice(0, 40) : 'unknown');
     // Categorização nunca quebra o fluxo: volta 'Outros' (igual à Cloud Function).
     if (request.op === 'categorize') return json(request.rows.map(t => ({ id: t.id, category: 'Outros' })));
     return fail('internal', request.op === 'audit' ? 'Falha no motor de auditoria.' : 'Falha no núcleo de IA.');
