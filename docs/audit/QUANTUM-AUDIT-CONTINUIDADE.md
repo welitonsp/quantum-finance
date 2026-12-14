@@ -4,6 +4,9 @@ Atualizado em 7 de dezembro de 2026. O baseline da auditoria permanece em `f5cd7
 
 ### 14/12/2026 · Publicação em lotes
 
+- P15 [#921 publicado](https://github.com/welitonsp/quantum-finance/pull/921) em `f459dfc63b79be3528d564660dcf62c9516b707f`: revisão de descontos e subtotais por categoria em prévia descartável. [CI/Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/49400410487) com 69 testes, [Security](https://github.com/welitonsp/quantum-finance/actions/runs/49400410702), prévia e domínio/HTML/JS/CSS confirmados. Nenhum efeito em caixa.
+- P15 anual em validação: leitura local de ficha anual RHNet única, com alinhamento por coluna, conferência de rubricas e totais, painel e detalhe por competência. Painel não substitui análise de variação, relatórios, registro permanente ou conciliação; todos permanecem rastreados no checklist. Dados de teste inteiramente fictícios.
+
 - P15 [#918 publicado](https://github.com/welitonsp/quantum-finance/pull/918) em `50b387a35db8e065f2dc991772e511e2a401913e`: comparação local entre competências mensais validadas, explicando a diferença no líquido por rubrica. [CI/Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/49389706346) com 68 testes, [Security](https://github.com/welitonsp/quantum-finance/actions/runs/49389706325), prévia e domínio/HTML/JS/CSS confirmados. Sem persistência.
 - Próximo passo de P15: revisar a classificação de descontos já abatidos na folha, inicialmente no navegador. A integração permanente permanece em aberto: descontos analíticos sem nova saída de caixa, somente líquido creditado, vínculo OFX sem duplicata, nenhuma baixa de consignado presumida.
 
