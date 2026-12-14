@@ -49,7 +49,7 @@ create policy shopping_product_alias_owner_select on public.shopping_product_ali
   for select to authenticated using (user_id = (select auth.uid()));
 create policy shopping_product_alias_owner_insert on public.shopping_product_alias_events
   for insert to authenticated with check (user_id = (select auth.uid()));
-create policy shopping_product_alias_mfa on public.shopping_product_alias_events
+create policy shopping_product_alias_events_mfa on public.shopping_product_alias_events
   as restrictive for all to authenticated using (public.mfa_ok()) with check (public.mfa_ok());
 
 -- PostgreSQL 15+: a view atua com os privilégios do chamador e respeita RLS.
