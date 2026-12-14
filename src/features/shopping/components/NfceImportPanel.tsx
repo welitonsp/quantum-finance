@@ -374,12 +374,17 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
               )}
               {access && (
                 <>
+                  {access.directConsultationUrl && (
+                    <a href={access.directConsultationUrl} target="_blank" rel="noopener noreferrer" className="mr-2 inline-block rounded-lg bg-blue-600 px-3 py-2 text-sm font-medium text-white">
+                      Abrir nota pela chave na Sefaz
+                    </a>
+                  )}
                   <a href={access.consultationUrl} target="_blank" rel="noopener noreferrer" className="inline-block rounded-lg border border-quantum-border px-3 py-2 text-sm text-quantum-fg">
                     Abrir consulta oficial
                   </a>
                   <p className="text-xs text-quantum-muted">
-                    {access.mode === 'key' ? 'Informe a chave no portal. ' : ''}
-                    Volte com o XML, com o PDF do Nota Fiscal Goiana ou cole a página da consulta abaixo. O Quantum confere se o documento é da mesma nota.
+                    {access.mode === 'key' ? 'A chave identifica a nota, mas não contém os produtos. Se a abertura direta não funcionar, informe a chave na consulta oficial. ' : ''}
+                    Para importar os itens, copie a página inteira da nota e cole abaixo, ou selecione o XML ou o PDF do Nota Fiscal Goiana. O Quantum confere se é a mesma nota.
                   </p>
                 </>
               )}

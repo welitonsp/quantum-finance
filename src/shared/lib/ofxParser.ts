@@ -3,6 +3,7 @@ import { fromCentavos, type Centavos } from '../types/money';
 import { assertSingleOFXStatement } from './ofxStatementBalance';
 import { requireOFXTransactionDate } from './ofxTransactionDate';
 import { requireOFXTransactionAmount } from './ofxTransactionAmount';
+import { requireBrlOFX } from './ofxCurrency';
 import { createOFXFitIdTracker } from './ofxFitId';
 
 function readFileAsText(file: File): Promise<string> {
@@ -28,6 +29,7 @@ export async function parseOFX(file: File): Promise<ParsedTransaction[]> {
   }
 
   assertSingleOFXStatement(text);
+  requireBrlOFX(text);
 
   const trnRegex = /<STMTTRN>([\s\S]*?)<\/STMTTRN>/gi;
   const transactions: ParsedTransaction[] = [];

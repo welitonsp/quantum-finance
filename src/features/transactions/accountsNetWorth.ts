@@ -4,7 +4,7 @@ import { fromCentavos } from '../../shared/types/money';
 const ASSET_TYPES = new Set<Account['type']>(['corrente', 'poupanca', 'investimento']);
 const LIABILITY_TYPES = new Set<Account['type']>(['cartao', 'divida']);
 
-export type AccountsLiabilitiesCoverage = 'complete' | 'loading' | 'unavailable' | 'history';
+export type AccountsLiabilitiesCoverage = 'complete' | 'loading' | 'unavailable' | 'history' | 'payment-date';
 
 interface LiabilitySources {
   cardsLoading: boolean;
@@ -12,17 +12,19 @@ interface LiabilitySources {
   debtsLoading: boolean;
   debtsReady: boolean;
   hasCards: boolean;
+  cardInvoiceDateUnconfirmed?: boolean;
   historyCoverage: 'complete' | 'loading' | 'unavailable' | 'filtered' | 'partial';
 }
 
 /** Faturas são calculadas do histórico, exceto quando a lista confirmada de cartões está vazia. */
 export function getAccountsLiabilitiesCoverage({
-  cardsLoading, cardsReady, debtsLoading, debtsReady, hasCards, historyCoverage,
+  cardsLoading, cardsReady, debtsLoading, debtsReady, hasCards, historyCoverage, cardInvoiceDateUnconfirmed,
 }: LiabilitySources): AccountsLiabilitiesCoverage {
   if (cardsLoading || debtsLoading) return 'loading';
   if (!cardsReady || !debtsReady) return 'unavailable';
   if (hasCards && historyCoverage === 'loading') return 'loading';
   if (hasCards && historyCoverage !== 'complete') return 'history';
+  if (hasCards && cardInvoiceDateUnconfirmed) return 'payment-date';
   return 'complete';
 }
 

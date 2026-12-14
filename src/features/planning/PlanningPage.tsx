@@ -5,6 +5,7 @@ import { useFinancialMetrics } from '../../hooks/useFinancialMetrics';
 import { useAccounts } from '../../hooks/useAccounts';
 import BudgetWidget from '../../components/BudgetWidget';
 import GoalsPanel from '../../components/GoalsPanel';
+import RemuneracaoPanel from '../remuneracao/RemuneracaoPanel';
 import { LoadingPage } from '../../shared/components/ui';
 import { toCentavos } from '../../shared/types/money';
 import type { Centavos } from '../../shared/types/money';
@@ -45,6 +46,8 @@ export default function PlanningPage({ uid }: Props) {
           <p className="text-xs text-quantum-fgMuted">Orçamentos por categoria + metas de poupança</p>
         </div>
       </div>
+
+      <RemuneracaoPanel uid={uid} />
 
       {/* Orçamentos */}
       <section aria-labelledby="budgets-heading">

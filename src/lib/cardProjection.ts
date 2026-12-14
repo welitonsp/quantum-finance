@@ -17,7 +17,7 @@
  * a convenção de início é o que permite o abatimento correto de pagamentos.
  */
 import type { Centavos } from '../shared/types/money';
-import type { CardInvoicePaymentOption, Transaction } from '../shared/types/transaction';
+import type { CardInvoicePaymentOption, CreditCardWithMetrics, Transaction } from '../shared/types/transaction';
 import { getTransactionAbsCentavos, isExpense } from '../utils/transactionUtils';
 
 // ─── Tipos públicos ───────────────────────────────────────────────────────────
@@ -168,6 +168,25 @@ export function cardsWithUnconfirmedInvoicePayments(transactions: readonly Trans
     }
   }
   return ids;
+}
+
+/** Pressupõe histórico completo. Parcela futura e fatura antiga vencida não entram no total atual. */
+export function hasUnconfirmedCurrentInvoiceTotal(
+  cards: readonly CreditCardWithMetrics[],
+  transactions: Transaction[],
+  todayISO: string,
+  affectedCardIds = cardsWithUnconfirmedInvoicePayments(transactions, todayISO),
+): boolean {
+  return cards.some(card => {
+    if (!affectedCardIds.has(card.id)) return false;
+    const withoutUnconfirmed = projectCardInvoices({
+      cardId: card.id, closingDay: card.closingDay, dueDay: card.dueDay,
+      limitCents: card.metrics.limitCents, transactions,
+      referenceDateISO: todayISO, paymentCutoff: 'reference-date',
+    });
+    const reported = card.metrics.faturaCents + (card.metrics.closedInvoiceCents ?? 0);
+    return withoutUnconfirmed.currentInvoiceCents + withoutUnconfirmed.closedInvoiceCents > reported;
+  });
 }
 
 // ─── Função principal ─────────────────────────────────────────────────────────

@@ -49,6 +49,8 @@ describe('getAccountsLiabilitiesCoverage', () => {
     [{ historyCoverage: 'unavailable' }, 'history'],
     [{ hasCards: false, historyCoverage: 'unavailable' }, 'complete'],
     [{}, 'complete'],
+    [{ cardInvoiceDateUnconfirmed: true }, 'payment-date'],
+    [{ cardInvoiceDateUnconfirmed: true, historyCoverage: 'partial' }, 'history'],
   ] as const)('checks sources %j → %s', (override, expected) => {
     expect(getAccountsLiabilitiesCoverage({ ...confirmed, ...override })).toBe(expected);
   });

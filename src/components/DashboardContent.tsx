@@ -47,7 +47,7 @@ const EconomyChallengeWidget = lazy(() => import('./EconomyChallengeWidget'));
 const GoalsPanel = lazy(() => import('./GoalsPanel'));
 import AnomalyAlerts from './AnomalyAlerts';
 import CentroComandoWidget from './CentroComandoWidget';
-import { cardsWithUnconfirmedInvoicePayments, projectCardInvoices } from '../lib/cardProjection';
+import { cardsWithUnconfirmedInvoicePayments, hasUnconfirmedCurrentInvoiceTotal, projectCardInvoices } from '../lib/cardProjection';
 import { todayLocalISO } from '../shared/lib/txDate';
 import { DashboardSection, Spinner } from '../shared/components/ui';
 import type { TimeRange } from '../hooks/useFinancialData';
@@ -197,6 +197,10 @@ export default function DashboardContent({
     () => historyReady ? cardsWithUnconfirmedInvoicePayments(txSet, todayISO) : new Set<string>(),
     [historyReady, txSet, todayISO],
   );
+  const currentInvoiceTotalUnconfirmed = useMemo(
+    () => historyReady && hasUnconfirmedCurrentInvoiceTotal(creditCards, txSet, todayISO, cardsWithUnconfirmedPayment),
+    [historyReady, creditCards, txSet, todayISO, cardsWithUnconfirmedPayment],
+  );
   const briefingHasUnconfirmedInvoice = useMemo(() => {
     if (!briefingAllowed || !saldoIsCash || !cashForecastBalanceReady || spendingCommitmentsStatus !== 'ready'
       || cardsWithUnconfirmedPayment.size === 0) return false;
@@ -280,6 +284,7 @@ export default function DashboardContent({
     : !cashForecastBalanceReady ? 'Não foi possível confirmar o saldo atual.'
     : spendingCommitmentsStatus === 'loading' ? 'Carregando faturas e despesas fixas…'
     : spendingCommitmentsStatus === 'unavailable' ? 'Não foi possível conferir faturas ou despesas fixas.'
+    : saldoIsCash && currentInvoiceTotalUnconfirmed ? 'Confira a data de pagamento da fatura para calcular quanto você pode gastar.'
     : null;
   const spendingPower = useSpendingPower({
     saldo,
@@ -310,7 +315,8 @@ export default function DashboardContent({
     ? (historyCoverage === 'loading' ? 'Carregando saldo atual…' : 'Saldo atual não confirmado.')
     : undefined;
   const heroDiagnosisReady = heroBalanceReady && historyReady
-    && !monthlyTotalsStatus && spendingCommitmentsStatus === 'ready' && healthDebtStatus === 'ready';
+    && !monthlyTotalsStatus && spendingCommitmentsStatus === 'ready' && healthDebtStatus === 'ready'
+    && !currentInvoiceTotalUnconfirmed;
   const incomeDelta = receitas > 0 ? ((receitas - despesas) / receitas * 100) : 0;
 
   const badgeColor = ({
@@ -356,6 +362,7 @@ export default function DashboardContent({
     : healthDebtStatus === 'unavailable' ? 'Saúde Financeira pausada. As dívidas estão indisponíveis.'
     : spendingCommitmentsStatus === 'loading' ? 'Carregando compromissos para a Saúde Financeira…'
     : spendingCommitmentsStatus === 'unavailable' ? 'Saúde Financeira pausada. Os compromissos estão indisponíveis.'
+    : currentInvoiceTotalUnconfirmed ? 'Saúde Financeira pausada. Confira a data de pagamento da fatura.'
     : null;
   // O hook grava sob a chave do mês atual. Nunca envie métricas de outro mês
   // nem números calculados durante carregamento/falha das fontes.
