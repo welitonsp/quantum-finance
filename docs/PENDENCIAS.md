@@ -23,7 +23,14 @@
 
 **Moeda do OFX publicada:** [#914](https://github.com/welitonsp/quantum-finance/pull/914), SHA `4f665a6`, no [domínio oficial](https://quantum-finance-pi.vercel.app/). Recusa moeda não BRL ou indicação ambígua sem ajustar o saldo. Mantém OFX em reais e legado sem outro indício de moeda. [CI/Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/49339628362) e [Security](https://github.com/welitonsp/quantum-finance/actions/runs/49339628382) aprovados.
 
-**C03/C07 · formulário de transferências.** Validar novamente as contas antes do primeiro envio, preservar os nomes e os dados do pedido original quando a confirmação estiver pendente, e pedir uma decisão explícita antes de fechar o formulário nesse estado. Não muda a data, a gravação, a política server-side de idempotência ou a lógica de saldos. C03/C07 seguem abertos.
+**C03/C07 · formulário de transferências ([#915 publicado](https://github.com/welitonsp/quantum-finance/pull/915), `f2afc877`).** Validar novamente as contas antes do primeiro envio, preservar os nomes e os dados do pedido original quando a confirmação estiver pendente, e pedir uma decisão explícita antes de fechar o formulário nesse estado. Não muda a data, a gravação, a política server-side de idempotência ou a lógica de saldos. C03/C07 seguem abertos.
+
+**P15 · Gestão de Remuneração (escopo aprovado em 14/12).** Primeiro lote: Planejamento → Remuneração oferece prévia local de um PDF do RHNet, com competência, rubricas e totais. Leitura parcial ou diferença de um centavo bloqueia a prévia; não existe gravação nesta etapa. Testar com PDF fictício de duas páginas. Modo privacidade descarta a prévia. Não usar contracheques reais no GitHub, nos testes, nos logs ou na automação. A prévia não depende de serviço pago, Supabase, caixa ou análise tributária.
+
+- [ ] Confirmar primeiro lote em CI, Playwright, prévia Vercel e domínio oficial antes de dar baixa.
+- [ ] Histórico e explicação da variação do líquido em reais: somente competências comparáveis; folhas mensais, complementares e 13º separados. Reenvio, retificação e complementar legítima são casos distintos. Desconto que sumir não é quitação.
+- [ ] Conciliação: competência e data do depósito separadas; escolha explícita antes de qualquer registro em Movimentações. Vincular crédito OFX existente sem duplicar; se ambíguo, pedir escolha.
+- [ ] Persistência depende de desenho e homologação próprios. IR, consignados automáticos, IA e importação em massa não fazem parte dos lotes iniciais. A especificação pública anterior não deve ser mesclada com exemplo real; remoção de histórico não é parte deste lote.
 
 **Pausados:** revisão da Home “Hoje”, backup real e migrations no banco hospedado. O MFA obrigatório no banco continua sem homologação hospedada; retomar somente com os critérios do [runbook de implantação](security/MFA_OBRIGATORIO_2026-12-07.md) e em janela autorizada. A Home atual permanece em produção. P10 protege Movimentações, Contas e Cartões, não todo o aplicativo.
 
