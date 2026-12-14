@@ -7,6 +7,7 @@ import { parseImportedMoneyToCentavos } from '../importMoneyParser';
 import { assertSingleOFXStatement, extractOFXStatementBalance, type OFXStatementBalance } from '../ofxStatementBalance';
 import { requireOFXTransactionDate } from '../ofxTransactionDate';
 import { requireOFXTransactionAmount } from '../ofxTransactionAmount';
+import { requireBrlOFX } from '../ofxCurrency';
 import { createOFXFitIdTracker } from '../ofxFitId';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfjsWorkerUrl;
@@ -199,6 +200,7 @@ function parseOFXBuffer(buffer: ArrayBuffer): { transactions: ParsedTx[]; statem
   try { text=new TextDecoder('windows-1252').decode(buffer); } catch { text=new TextDecoder('utf-8').decode(buffer); }
   if (!text.includes('OFXHEADER')&&!text.includes('<OFX>')) throw new Error('Formato inválido. O arquivo não é um OFX reconhecido.');
   assertSingleOFXStatement(text);
+  requireBrlOFX(text);
 
   const trnRegex=/<STMTTRN>([\s\S]*?)<\/STMTTRN>/gi;
   const transactions: ParsedTx[] = [];

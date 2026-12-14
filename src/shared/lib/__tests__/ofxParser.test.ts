@@ -266,3 +266,61 @@ describe('data civil de lançamento OFX no leitor e no Worker', () => {
     await expect(readWorker(rows)).resolves.toMatchObject({ success: true, transactions: expected, statementBalance: { cents: 1000, date: '2026-12-11' } });
   });
 });
+
+describe('moeda do extrato OFX', () => {
+  const fileText = (currency: string, override = '') => makeOFXText([
+    stmtTrn({ DTPOSTED: '20261211', TRNAMT: '-10.00', FITID: 'ficticio' })
+      .replace('</STMTTRN>', override + '</STMTTRN>'),
+  ]).replace('<STMTRS>', '<STMTRS>' + currency);
+
+  it.each([
+    ['<CURDEF>USD', ''],
+    ['<CURDEF>BRL', '<CURRENCY><CURRATE>5.00<CURSYM>USD</CURRENCY>'],
+    ['<CURDEF>BRL<curdef>EUR', ''],
+    ['<CURDEF>', ''],
+    ['<CURDEF>BRL', '<CURRENCY><CURRATE>1</CURRENCY>'],
+  ])('não importa valores em unidade não confirmada (%s / %s)', async (currency, override) => {
+    await expect(parseOFX(new File([fileText(currency, override)], 'ficticio.ofx')))
+      .rejects.toMatchObject({ code: 'OFX_UNSUPPORTED_CURRENCY' });
+  });
+
+  it.each([
+    ['', ''],
+    ['<CURDEF>BRL', '<ORIGCURRENCY><CURRATE>5.00<CURSYM>USD</ORIGCURRENCY>'],
+    ['<CURDEF>BRL', '<CURRENCY><CURRATE>1<CURSYM>BRL</CURRENCY>'],
+    ['<!-- <CURDEF>USD --><CURDEF>BRL', ''],
+  ])('preserva o valor em reais nos formatos compatíveis (%s / %s)', async (currency, override) => {
+    const result = await parseOFX(new File([fileText(currency, override)], 'ficticio.ofx'));
+    expect(result[0]?.value_cents).toBe(1000);
+  });
+
+  it('o Worker real não devolve saldo nem lançamentos de USD e preserva os de BRL', async () => {
+    const post = vi.fn();
+    const worker = {
+      postMessage: post,
+      onmessage: undefined as ((e: { data: { id: string; type: string; buffer: ArrayBufferLike } }) => Promise<void>) | undefined,
+    };
+    vi.resetModules();
+    vi.stubGlobal('self', worker);
+    try {
+      await import('../workers/parserWorker');
+      const receive = worker.onmessage;
+      expect(receive).toBeTypeOf('function');
+      for (const [id, currency] of [['usd', 'USD'], ['brl', 'BRL']] as const) {
+        const buffer = new TextEncoder().encode(fileText('<CURDEF>' + currency)).buffer;
+        await receive?.({ data: { id, type: 'ofx', buffer } });
+      }
+      expect(post).toHaveBeenNthCalledWith(1, expect.objectContaining({
+        id: 'usd', success: false, code: 'OFX_UNSUPPORTED_CURRENCY',
+      }));
+      expect(post.mock.calls[0]?.[0]).not.toHaveProperty('transactions');
+      expect(post.mock.calls[0]?.[0]).not.toHaveProperty('statementBalance');
+      expect(post).toHaveBeenNthCalledWith(2, expect.objectContaining({
+        id: 'brl', success: true, transactions: [expect.objectContaining({ value_cents: 1000 })],
+        statementBalance: { cents: 1000, date: '2026-12-11' },
+      }));
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
