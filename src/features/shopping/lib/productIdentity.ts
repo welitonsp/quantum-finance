@@ -33,7 +33,7 @@ export interface ProductIdentity {
   category: ProductCategory;
   family: string | null;
   familyKey: string | null;
-  source: 'rule' | 'review';
+  source: 'rule' | 'review' | 'confirmed';
   ruleId: string | null;
   package: ProductPackage | null;
   riceType: '1' | '2' | '3' | null;
@@ -228,10 +228,12 @@ export interface ProductFamilySummary {
 
 /** Agrupa apenas para visão de catálogo; cada observação permanece intacta.
  * Desconhecidos não são fundidos num único produto "Outros". */
-export function summarizeProductFamilies(observations: readonly { productName: string }[]): ProductFamilySummary[] {
+export function summarizeProductFamilies(observations: readonly { productName: string }[],
+  resolve?: (identity: ProductIdentity) => ProductIdentity): ProductFamilySummary[] {
   const grouped = new Map<string, ProductFamilySummary & { seen: Set<string> }>();
   for (const observation of observations) {
-    const identity = classifyProduct({ description: observation.productName });
+    const classified = classifyProduct({ description: observation.productName });
+    const identity = resolve ? resolve(classified) : classified;
     if (!identity.normalizedDescription) continue;
     const key = identity.familyKey ? 'family:' + identity.familyKey : 'review:' + identity.normalizedDescription;
     let group = grouped.get(key);
