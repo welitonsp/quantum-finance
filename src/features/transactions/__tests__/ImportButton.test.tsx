@@ -319,6 +319,7 @@ it('explica como reexportar um OFX misto sem chegar à escolha de conta ou à gr
 
 it.each([
   ['OFX_INVALID_TRANSACTION_DATE', 'sem data válida'],
+  ['OFX_UNSUPPORTED_CURRENCY', 'em reais'],
   ['OFX_INVALID_TRANSACTION_AMOUNT', 'sem valor válido'],
   ['OFX_CONFLICTING_FITID', 'mesmo identificador com datas ou valores diferentes'],
 ])('pede um novo OFX para %s sem chegar à importação', async (code, explanation) => {
@@ -335,7 +336,7 @@ it.each([
   });
   const alert = await screen.findByRole('alert');
   expect(alert).toHaveTextContent(explanation);
-  expect(alert).toHaveTextContent(/Baixe um novo extrato no banco/);
+  expect(alert).toHaveTextContent(code === 'OFX_UNSUPPORTED_CURRENCY' ? /Exporte um extrato em reais/ : /Baixe um novo extrato no banco/);
   expect(alert).toHaveTextContent(/Nenhum lançamento foi importado/);
   expect(alert).not.toHaveTextContent(/detalhe interno/);
   expect(screen.queryByLabelText('Conta do extrato')).not.toBeInTheDocument();
