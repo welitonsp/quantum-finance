@@ -21,6 +21,7 @@ import { NfcePdfImportError } from '../lib/nfcePdfLayout';
 import type { PriceObservation } from '../../../shared/types/shopping';
 import { indexPriorNfcePrices, nfcePriceKey } from '../lib/nfcePriceReference';
 import { nfceCivilDate, nfceRecordingDate } from '../lib/nfceDate';
+import { classifyProduct, type ProductIdentity } from '../lib/productIdentity';
 import { parseNfceClipboardHtml, parseNfceDocumentWithSource } from '../lib/nfceHtmlParser';
 import { NfceParseError, temTributos, type NfceParseResult } from '../lib/nfceParser';
 import type { SalvarTributosResultado } from '../hooks/useNfceTributos';
@@ -37,6 +38,7 @@ interface ReviewItem {
   include: boolean;
   recorded: boolean;
   productName: string;
+  identity: ProductIdentity;
   quantity: string;
   unit: string;
   unitConfirmed: boolean;
@@ -150,6 +152,7 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
         include: true,
         recorded: false,
         productName: item.descricaoFiscal.slice(0, 120),
+        identity: classifyProduct({ description: item.descricaoFiscal, gtin: item.ean, issuerCnpj: result.emitenteCnpj, fiscalCode: item.codigo, commercialUnit: item.unidade }),
         quantity,
         unit: knownUnit ?? 'un',
         unitConfirmed: knownUnit !== undefined,
@@ -491,6 +494,10 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
               )}
             </div>
 
+            <div className="rounded-lg border border-quantum-border px-3 py-2 text-xs text-quantum-muted">
+              <p className="font-medium text-quantum-fg">Identidade dos produtos</p>
+              <p>{items.filter(item => item.identity.family !== null).length} de {items.length} itens com família sugerida. A descrição fiscal e os preços são preservados; famílias não são SKUs idênticos.</p>
+            </div>
             <TributosResumo parsed={parsed} />
             {taxRetry && (
               <p className="text-xs text-amber-400" role="status">
@@ -511,6 +518,10 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
                     />
                     <span className="text-sm text-quantum-fg flex-1">{item.productName}</span>
                   </label>
+                  <p className="pl-6 text-xs text-quantum-muted">
+                    {item.identity.family ? `Família sugerida: ${item.identity.family} · ${item.identity.category}` : 'Família pendente de classificação'}
+                    {item.identity.package && ` · Embalagem identificada: ${item.identity.package.baseQuantity} ${item.identity.package.unit}`}
+                  </p>
                   {item.recorded && <p className="pl-6 text-xs text-quantum-muted">Preço já registrado.</p>}
                   {item.include && !item.recorded && item.unitConfirmed && (
                     <PriorPriceNote observation={references.get(nfcePriceKey(item.productName, item.unit))} />
