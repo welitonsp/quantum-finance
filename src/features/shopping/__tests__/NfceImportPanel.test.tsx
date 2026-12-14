@@ -1,3 +1,4 @@
+import { parseGoNfceAccessEntry } from '../lib/nfceAccessEntry';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -368,6 +369,13 @@ describe('NfceImportPanel', () => {
     const official = screen.getByRole('link', { name: /abrir consulta oficial/i });
     expect(new URL(official.getAttribute('href')!).pathname).toBe(pathname);
     expect(official).toHaveAttribute('rel', 'noopener noreferrer');
+    expect(new URL(official.getAttribute('href')!).hostname).toBe('nfeweb.sefaz.go.gov.br');
+    if (_mode === 'chave em grupos') {
+      const direct = screen.getByRole('link', { name: /abrir nota pela chave na sefaz/i });
+      expect(new URL(direct.getAttribute('href')!).searchParams.get('p')).toBe(`${CHAVE_VALIDA}|3|1`);
+      expect(screen.queryByText('ARROZ TIPO 1 5KG')).not.toBeInTheDocument();
+      expect(onRecord).not.toHaveBeenCalled();
+    }
     await pasteAndAnalyze(XML_FIXTURE);
     expect(screen.getByText('ARROZ TIPO 1 5KG')).toBeInTheDocument();
     expect(screen.getByText('TOMATE KG')).toBeInTheDocument();
@@ -381,7 +389,7 @@ describe('NfceImportPanel', () => {
     const picture = new File(['fictício'], 'qr-ficticio.png', { type: 'image/png' });
     await userEvent.upload(screen.getByLabelText('Selecionar imagem do QR Code'), picture);
     const link = await screen.findByRole('link', { name: /abrir consulta oficial/i });
-    expect(link).toHaveAttribute('href', qrUrl);
+    expect(link).toHaveAttribute('href', qrUrl.replace('://nfe.sefaz', '://nfeweb.sefaz'));
     expect(readQr).toHaveBeenCalledWith(picture);
     expect(screen.getByRole('status')).toHaveTextContent('QR Code lido');
     expect(screen.queryByText('SUPERMERCADO EXEMPLO LTDA')).not.toBeInTheDocument();
@@ -616,4 +624,46 @@ describe('NfceImportPanel', () => {
     expect(await screen.findByTestId('nfce-tributos-ausentes')).toBeInTheDocument();
     expect(screen.queryByTestId('nfce-tributos')).not.toBeInTheDocument();
   });
+});
+
+describe('entrada assistida NFC-e de Goiás', () => {
+  it('valida a chave por dígito e tipo de nota, sem pôr a chave no link da consulta manual', () => {
+    const result = parseGoNfceAccessEntry(CHAVE_VALIDA);
+    expect(result).toMatchObject({ key: CHAVE_VALIDA, mode: 'key' });
+    expect(result?.consultationUrl).not.toContain(CHAVE_VALIDA);
+    const direct = new URL(result!.directConsultationUrl!);
+    expect(direct.origin + direct.pathname).toBe('https://nfeweb.sefaz.go.gov.br/nfeweb/sites/nfce/danfeNFCe');
+    expect(direct.searchParams.get('p')).toBe(`${CHAVE_VALIDA}|3|1`);
+    expect(parseGoNfceAccessEntry(CHAVE_VALIDA.slice(0, -1) + '1')).toBeNull();
+    expect(parseGoNfceAccessEntry('1' + CHAVE_VALIDA)).toBeNull();
+  });
+
+  it('usa apenas o parâmetro da nota na URL oficial ao ler o QR Code', () => {
+    const qr = parseGoNfceAccessEntry(`https://nfe.sefaz.go.gov.br/nfeweb/sites/nfce/danfeNFCe?tema=claro&p=${CHAVE_VALIDA}%7C3%7C1`);
+    expect(qr).toMatchObject({ key: CHAVE_VALIDA, mode: 'qr' });
+    const url = new URL(qr!.consultationUrl);
+    expect(url.searchParams.get('p')).toBe(`${CHAVE_VALIDA}|3|1`);
+    expect(url.searchParams.has('tema')).toBe(false);
+    expect(parseGoNfceAccessEntry(`https://example.org/?p=${CHAVE_VALIDA}`)).toBeNull();
+  });
+  it('aceita o QR oficial atual, converte QR antigo para HTTPS e recusa outros destinos', () => {
+    const path = '/nfeweb/sites/nfce/danfeNFCe';
+    const query = `?p=${CHAVE_VALIDA}%7C3%7C1`;
+    const current = `https://nfeweb.sefaz.go.gov.br${path}${query}`;
+    expect(parseGoNfceAccessEntry(current)?.consultationUrl).toBe(current);
+    expect(parseGoNfceAccessEntry(`http://nfe.sefaz.go.gov.br${path}${query}`)?.consultationUrl).toBe(current);
+    expect(parseGoNfceAccessEntry(`https://nfeweb.sefaz.go.gov.br.evil.invalid${path}${query}`)).toBeNull();
+    expect(parseGoNfceAccessEntry(`${current}&p=${CHAVE_VALIDA}`)).toBeNull();
+  });
+
+  it('não inventa dados do QR de contingência ao receber só a chave', () => {
+    // Chave sintética: tipo de emissão 9, com dígito verificador recalculado.
+    const body = CHAVE_VALIDA.slice(0, 34) + '9' + CHAVE_VALIDA.slice(35, 43);
+    const sum = [...body].reverse().reduce((total, digit, i) => total + Number(digit) * (i % 8 + 2), 0);
+    const remaining = 11 - sum % 11;
+    const key = body + String(remaining >= 10 ? 0 : remaining);
+    expect(parseGoNfceAccessEntry(key)).toMatchObject({ key, mode: 'key' });
+    expect(parseGoNfceAccessEntry(key)?.directConsultationUrl).toBeUndefined();
+  });
+
 });

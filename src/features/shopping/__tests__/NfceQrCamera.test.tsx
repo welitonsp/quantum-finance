@@ -53,7 +53,7 @@ describe('câmera de NFC-e', () => {
     start();
     expect(getUserMedia).toHaveBeenCalledWith({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 } } });
     await waitFor(() => expect(onRead).toHaveBeenCalledTimes(1));
-    expect(onRead).toHaveBeenCalledWith(QR);
+    expect(onRead).toHaveBeenCalledWith(QR.replace('://nfe.sefaz', '://nfeweb.sefaz'));
     expect(draw).toHaveBeenCalledWith(video, 0, 0, 960, 540);
     expect(stop).toHaveBeenCalledTimes(1);
     expect(video.srcObject).toBeNull();
