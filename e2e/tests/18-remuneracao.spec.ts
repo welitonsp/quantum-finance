@@ -149,3 +149,84 @@ test('categoriza desconto em folha na prévia e descarta a escolha ao trocar ou 
   await expect(category).toHaveValue('');
   expect(writes).toEqual([]);
 });
+
+function annualFixture(inconsistent = false) {
+  const cells: [number, number, string][] = [
+    [300, 545, 'FICHA FINANCEIRA ANUAL'], [630, 525, 'Referencia:'], [700, 525, '2031'],
+    [36, 505, 'Nome: Cadastro Ficticio Nao Exibir'], [36, 480, 'Codigo'], [80, 480, 'Prov/Desc'],
+  ];
+  const labels = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez', 'Total'];
+  for (const [i, label] of labels.entries()) cells.push([250 + i * 40, 480, label]);
+  const base = Array<number>(12).fill(500000);
+  const extra = [null, 10000, null, 0, ...Array<null>(8).fill(null)];
+  const discounts = Array<number>(12).fill(100000);
+  const gross = base.map((n, i) => n + (extra[i] ?? 0));
+  const net = gross.map((n, i) => n - discounts[i]!);
+  function row(label: string, y: number, values: (number | null)[], corrupt = false) {
+    cells.push([36, y, label]);
+    const total = values.reduce<number>((sum, n) => sum + (n ?? 0), 0) + Number(corrupt);
+    for (const [i, n] of [...values, total].entries()) {
+      if (n === null) continue;
+      const amount = (n / 100).toFixed(2).replace('.', ',');
+      cells.push([267 + i * 40 - amount.length * 4.8, y, amount]);
+    }
+  }
+  row('900001 Base de exemplo', 460, base);
+  row('900002 Extra de exemplo', 440, extra);
+  cells.push([80, 430, 'em folha']);
+  row('TOTAL PROVENTOS', 410, gross);
+  row('900003 Desconto de exemplo', 390, discounts);
+  row('TOTAL DESCONTOS', 370, discounts);
+  row('TOTAL LIQUIDO', 350, net, inconsistent);
+  const contents = cells.map(([x, y, value]) => `BT /F1 8 Tf 1 0 0 1 ${x} ${y} Tm (${value}) Tj ET`).join('\n') + '\n';
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 800 570] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>',
+    `<< /Length ${Buffer.byteLength(contents)} >>\nstream\n${contents}endstream`,
+  ];
+  let pdf = '%PDF-1.4\n';
+  const offsets = objects.map((object, index) => {
+    const offset = Buffer.byteLength(pdf);
+    pdf += `${index + 1} 0 obj\n${object}\nendobj\n`;
+    return offset;
+  });
+  const start = Buffer.byteLength(pdf);
+  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  for (const offset of offsets) pdf += `${String(offset).padStart(10, '0')} 00000 n \n`;
+  pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${start}\n%%EOF\n`;
+  return Buffer.from(pdf);
+}
+
+test('abre a ficha anual local, mantém meses em branco e recusa total divergente', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/');
+  await dismissOnboardingIfPresent(page);
+  await page.getByRole('navigation', { name: 'Módulos do sistema' }).getByRole('button', { name: 'Planejamento', exact: true }).click();
+  const section = page.getByRole('region', { name: 'Remuneração', exact: true });
+  const input = section.getByLabel('Selecionar contracheque em PDF');
+  const writes: string[] = [];
+  page.on('request', request => {
+    if (/900002|Cadastro Ficticio Nao Exibir|%PDF-/.test(request.postData() ?? '')) writes.push(request.method());
+  });
+  const select = (buffer: Buffer) => input.setInputFiles({ name: 'ficha-ficticia.pdf', mimeType: 'application/pdf', buffer });
+  await select(annualFixture());
+  const panel = section.getByRole('region', { name: 'Visão anual · 2031' });
+  await expect(panel.getByRole('table').getByRole('row')).toHaveCount(13);
+  await expect(panel.getByText(/48\.100,00/)).toBeVisible();
+  await expect(panel.getByRole('list', { name: 'Rubricas de Jan' }).getByText('Sem valor na ficha')).toBeVisible();
+  await panel.getByLabel('Ver rubricas do mês').selectOption('1');
+  await expect(panel.getByRole('list', { name: 'Rubricas de Fev' }).getByText(/^R\$\s*100,00$/)).toBeVisible();
+  await panel.getByLabel('Ver rubricas do mês').selectOption('3');
+  await expect(panel.getByRole('list', { name: 'Rubricas de Abr' }).getByText(/^R\$\s*0,00$/)).toBeVisible();
+  await expect(section.getByText('Cadastro Ficticio Nao Exibir')).toHaveCount(0);
+  await select(annualFixture(true));
+  await expect(section.getByRole('alert')).toContainText('Não foi possível conferir a ficha anual');
+  await expect(panel).toHaveCount(0);
+  await select(annualFixture());
+  await expect(panel).toBeVisible();
+  await page.getByRole('banner').getByRole('button', { name: 'Ativar modo privacidade' }).click();
+  await expect(panel).toHaveCount(0);
+  expect(writes).toEqual([]);
+});

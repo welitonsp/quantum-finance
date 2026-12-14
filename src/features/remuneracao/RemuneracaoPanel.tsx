@@ -1,7 +1,8 @@
 import { useId, useRef, useState, type ChangeEvent } from 'react';
 import { usePrivacy } from '../../contexts/PrivacyContext';
 import { fromCentavos, type Centavos } from '../../shared/types/money';
-import type { RhnetPreview } from './readRhnetPayslip';
+import AnnualPayrollPanel from './AnnualPayrollPanel';
+import type { RhnetDocument, RhnetPreview } from './readRhnetPayslip';
 import PayrollDeductionsReview from './PayrollDeductionsReview';
 import { compareRhnetPayslips } from './compareRhnetPayslips';
 
@@ -11,7 +12,7 @@ const format = (value: Centavos) => brl.format(fromCentavos(value));
 function useLocalPayslip() {
   const request = useRef(0);
   const [state, setState] = useState<
-    { type: 'idle' | 'loading' } | { type: 'error'; message: string } | { type: 'ready'; preview: RhnetPreview }
+    { type: 'idle' | 'loading' } | { type: 'error'; message: string } | { type: 'ready'; document: RhnetDocument }
   >({ type: 'idle' });
 
   async function read(event: ChangeEvent<HTMLInputElement>) {
@@ -22,10 +23,10 @@ function useLocalPayslip() {
     const current = ++request.current;
     setState({ type: 'loading' });
     try {
-      const { readRhnetPayslip, RhnetReadError } = await import('./readRhnetPayslip');
+      const { readRhnetDocument, RhnetReadError } = await import('./readRhnetPayslip');
       try {
-        const preview = await readRhnetPayslip(file);
-        if (request.current === current) setState({ type: 'ready', preview });
+        const document = await readRhnetDocument(file);
+        if (request.current === current) setState({ type: 'ready', document });
       } catch (error) {
         if (request.current === current) {
           setState({ type: 'error', message: error instanceof RhnetReadError ? error.message : 'Não foi possível ler o PDF.' });
@@ -51,7 +52,8 @@ function Comparison({ primary }: { primary: RhnetPreview }) {
   const inputId = useId();
   const [confirmed, setConfirmed] = useState(false);
   const { state, read, clear } = useLocalPayslip();
-  const result = state.type === 'ready' ? compareRhnetPayslips(primary, state.preview, confirmed) : null;
+  const monthly = state.type === 'ready' && state.document.kind === 'monthly' ? state.document.preview : null;
+  const result = monthly ? compareRhnetPayslips(primary, monthly, confirmed) : null;
   return <fieldset className="mt-4 space-y-2 rounded-lg border border-quantum-fgMuted/25 p-3">
     <legend className="px-1 text-sm font-semibold">Por que o líquido mudou?</legend>
     <label htmlFor={inputId} className="block text-sm">Selecionar outro mês em PDF</label>
@@ -61,7 +63,8 @@ function Comparison({ primary }: { primary: RhnetPreview }) {
     {state.type === 'error' && <p role="alert" className="text-sm">{state.message}</p>}
     {state.type !== 'idle' && <button type="button" onClick={() => { clear(); setConfirmed(false); }} className="rounded border border-quantum-fgMuted px-3 py-2 text-sm">Limpar comparação</button>}
     {result?.status === 'same-month' && <p role="alert" className="text-sm">Os dois PDFs têm a mesma competência. Escolha outro mês.</p>}
-    {state.type === 'ready' && result?.status !== 'same-month' && <label className="flex items-start gap-2 text-sm">
+    {state.type === 'ready' && state.document.kind === 'annual' && <p role="alert">Use um contracheque mensal para comparar. A ficha anual pode ser aberta no campo principal.</p>}
+    {monthly && result?.status !== 'same-month' && <label className="flex items-start gap-2 text-sm">
       <input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.currentTarget.checked)} />
       <span>Confirmo que os dois PDFs são da mesma fonte pagadora e de folhas mensais, sem 13º ou folha complementar.</span>
     </label>}
@@ -83,15 +86,17 @@ function Reader() {
   const inputId = useId();
   const input = useRef<HTMLInputElement>(null);
   const { state, read, clear } = useLocalPayslip();
-  const preview = state.type === 'ready' ? state.preview : null;
+  const document = state.type === 'ready' ? state.document : null;
+  const preview = document?.kind === 'monthly' ? document.preview : null;
   return <>
-    <label htmlFor={inputId} className="block text-sm font-medium">Selecionar contracheque em PDF</label>
+    <label htmlFor={inputId} className="block text-sm font-medium">Selecionar contracheque em PDF ou ficha anual</label>
     <input ref={input} id={inputId} type="file" accept="application/pdf,.pdf" onChange={read} className="mt-2 block max-w-full text-sm" />
     {state.type === 'loading' && <p role="status">Conferindo as páginas do PDF…</p>}
     {state.type === 'error' && <p role="alert" className="mt-2 text-sm text-quantum-fg">{state.message}</p>}
     {state.type !== 'idle' && <button type="button" onClick={() => { clear(); input.current?.focus(); }} className="mt-3 rounded border border-quantum-fgMuted px-3 py-2 text-sm">
       Limpar conferência
     </button>}
+    {document?.kind === 'annual' && <AnnualPayrollPanel payroll={document.preview} format={format} />}
     {preview && <div className="mt-4 space-y-4">
       <p role="status" className="text-sm font-medium">Totais conferidos até o centavo.</p>
       <dl className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
@@ -117,7 +122,7 @@ export default function RemuneracaoPanel({ uid }: { uid: string }) {
   const heading = useId();
   return <section aria-labelledby={heading} className="space-y-3 rounded-xl border border-quantum-fgMuted/25 p-4 text-quantum-fg">
     <h2 id={heading} className="text-base font-semibold">Remuneração</h2>
-    <p className="text-sm text-quantum-fgMuted">Confira o PDF do RHNet neste dispositivo. Nada é salvo ou lançado em Movimentações nesta etapa.</p>
+    <p className="text-sm text-quantum-fgMuted">Confira um contracheque ou uma ficha financeira anual do RHNet neste dispositivo. Nada é salvo ou lançado em Movimentações nesta etapa.</p>
     {isPrivacyMode ? <p className="text-sm">A conferência fica oculta no modo privacidade.</p> : <Reader key={uid} />}
   </section>;
 }

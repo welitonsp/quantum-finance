@@ -1,9 +1,10 @@
 import { GlobalWorkerOptions, getDocument } from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.mjs?url';
 import { parseImportedMoneyToCentavos } from '../../shared/lib/importMoneyParser';
+import { isRhnetAnnual, parseRhnetAnnual, type AnnualPayroll } from './parseRhnetAnnual';
 import type { Centavos } from '../../shared/types/money';
 
-type Cell = { text: string; x: number; y: number };
+export type Cell = { text: string; x: number; y: number; width?: number };
 type Rubric = { code: string; description: string; quantity: string | null; cents: Centavos };
 type Totals = { gross: Centavos; discounts: Centavos; net: Centavos };
 
@@ -142,7 +143,7 @@ export function parseRhnetPayslip(pages: Cell[][]) {
 
 export type RhnetPreview = ReturnType<typeof parseRhnetPayslip>;
 
-export async function readRhnetPayslip(file: File): Promise<RhnetPreview> {
+async function readRhnetCells(file: File): Promise<Cell[][]> {
   if (!file.size || file.size > MAX_BYTES) throw new RhnetReadError('Selecione um PDF de até 2 MB.');
   const bytes = new Uint8Array(await file.arrayBuffer());
   if (new TextDecoder().decode(bytes.subarray(0, 5)) !== '%PDF-') throw new RhnetReadError('O arquivo não é um PDF válido.');
@@ -164,14 +165,14 @@ export async function readRhnetPayslip(file: File): Promise<RhnetPreview> {
           if (!('str' in item)) continue;
           const [,,,, x, y] = item.transform;
           const text = item.str.trim().replace(/\s+/g, ' ');
-          if (text && x !== undefined && y !== undefined) cells.push({ text, x, y });
+          if (text && x !== undefined && y !== undefined) cells.push({ text, x, y, width: item.width });
         }
         pages.push(cells);
       } finally {
         page.cleanup();
       }
     }
-    return parseRhnetPayslip(pages);
+    return pages;
   } catch (error) {
     if (error instanceof RhnetReadError) throw error;
     if (error instanceof Error && error.name === 'PasswordException') {
@@ -181,4 +182,18 @@ export async function readRhnetPayslip(file: File): Promise<RhnetPreview> {
   } finally {
     await task.destroy();
   }
+}
+
+export type RhnetDocument =
+  | { kind: 'monthly'; preview: RhnetPreview }
+  | { kind: 'annual'; preview: AnnualPayroll };
+
+export async function readRhnetDocument(file: File): Promise<RhnetDocument> {
+  const pages = await readRhnetCells(file);
+  if (!isRhnetAnnual(pages)) return { kind: 'monthly', preview: parseRhnetPayslip(pages) };
+  const preview = parseRhnetAnnual(pages);
+  if (!preview) throw new RhnetReadError(
+    'Não foi possível conferir a ficha anual. Use o PDF completo de uma página, com texto selecionável e totais de janeiro a dezembro.',
+  );
+  return { kind: 'annual', preview };
 }
