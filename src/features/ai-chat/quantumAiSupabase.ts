@@ -5,12 +5,13 @@
 // Erros viram { code } no estilo do Firebase, que getUserFriendlyErrorMessage entende.
 import { getSupabase } from '../../shared/api/supabase/client';
 
-export type AiCallableName = 'categorizeTransactionsBatch' | 'chatWithQuantumAI' | 'generateAuditReport';
+export type AiCallableName = 'categorizeTransactionsBatch' | 'chatWithQuantumAI' | 'generateAuditReport' | 'classifyProductsBatch';
 
-const OP_BY_CALLABLE: Record<AiCallableName, 'categorize' | 'chat' | 'audit'> = {
+const OP_BY_CALLABLE: Record<AiCallableName, 'categorize' | 'chat' | 'audit' | 'classify_products'> = {
   categorizeTransactionsBatch: 'categorize',
   chatWithQuantumAI:           'chat',
   generateAuditReport:         'audit',
+  classifyProductsBatch:       'classify_products',
 };
 
 const KNOWN_CODES = new Set([

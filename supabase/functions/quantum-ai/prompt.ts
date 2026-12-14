@@ -5,6 +5,8 @@
 // Testada no Vitest (src/__tests__/quantumAiPrompt.test.ts).
 // Dinheiro só em centavos inteiros (value_cents); o campo legado `value` não é lido.
 
+import { parseProductAiRows, type ProductAiRow } from './productPrompt.ts';
+
 // Modelo padrão do Gemini: o alias "latest" acompanha o Flash vigente, para a
 // função não quebrar quando o Google aposentar uma versão fixa (o gemini-2.5-flash
 // passou a responder 404). Pode ser trocado pelo secret GEMINI_MODEL, sem novo deploy.
@@ -215,7 +217,8 @@ export interface CategorizeRow { id: string; promptId: string; description: stri
 export type AiRequest =
   | { op: 'chat'; prompt: string; context: FinancialContext }
   | { op: 'audit'; context: FinancialContext }
-  | { op: 'categorize'; rows: CategorizeRow[] };
+  | { op: 'categorize'; rows: CategorizeRow[] }
+  | { op: 'classify_products'; rows: ProductAiRow[] };
 
 export type ParseResult = { ok: true; request: AiRequest } | { ok: false; message: string };
 
@@ -236,6 +239,12 @@ export function parseAiRequest(body: unknown): ParseResult {
     }
     case 'audit':
       return { ok: true, request: { op: 'audit', context: sanitizeFinancialContext(b.financialContext) } };
+    case 'classify_products': {
+      if (Object.keys(b).length !== 2) return { ok: false, message: 'Pedido de produtos inválido.' };
+      const rows = parseProductAiRows(b.products);
+      if (!rows) return { ok: false, message: 'Envie apenas IDs opacos e descrições de até 20 produtos, sem dados fiscais ou pessoais.' };
+      return { ok: true, request: { op: 'classify_products', rows } };
+    }
     case 'categorize': {
       if (!Array.isArray(b.transactions)) return { ok: false, message: 'transactions deve ser um array.' };
       if (b.transactions.length > MAX_BATCH_SIZE) {
