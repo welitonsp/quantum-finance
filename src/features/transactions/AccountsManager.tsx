@@ -89,6 +89,7 @@ export default function AccountsManager({ uid, liabilitiesCoverage, cardInvoiceC
     complete: '',
     loading: 'Faturas e dívidas em conferência. Passivos e patrimônio ainda indisponíveis.',
     unavailable: 'Não foi possível obter a confirmação das faturas e dívidas. Passivos e patrimônio indisponíveis.',
+    'payment-date': 'Confira a data de pagamento da fatura para ver passivos e patrimônio.',
     history: 'Confira o histórico completo de lançamentos em Movimentações, sem filtros, para ver passivos e patrimônio.',
   }[liabilitiesCoverage];
   const totalsStatus = loadingAccounts ? 'Carregando saldos das contas.'

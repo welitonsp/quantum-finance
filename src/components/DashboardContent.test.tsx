@@ -132,7 +132,7 @@ function creditCardWithInvoice(amount: number): CreditCardWithMetrics {
 
 function dashboardElement(
   transactions: Transaction[] = [],
-  briefing: Partial<Pick<Parameters<typeof DashboardContent>[0], 'briefingAllowed' | 'historyCoverage' | 'historyLoadingMore' | 'onLoadMoreHistory' | 'cashForecastBalanceReady' | 'spendingCommitmentsStatus' | 'saldoIsCash' | 'monthlyTotalsStatus' | 'healthDebtStatus' | 'recurringStatus' | 'recurringTasks' | 'creditCards' | 'creditCardScheduleStatus'>> = {},
+  briefing: Partial<Pick<Parameters<typeof DashboardContent>[0], 'briefingAllowed' | 'historyCoverage' | 'historyLoadingMore' | 'onLoadMoreHistory' | 'cashForecastBalanceReady' | 'spendingCommitmentsStatus' | 'saldoIsCash' | 'monthlyTotalsStatus' | 'healthDebtStatus' | 'recurringStatus' | 'recurringTasks' | 'creditCards' | 'creditCardScheduleStatus' | 'totalFaturaCents'>> = {},
 ) {
   const moduleBalances: ModuleBalances = {
     geral: {
@@ -735,6 +735,54 @@ describe('DashboardContent budget alerts', () => {
     expect(health.queryByTestId('intel-strip')).not.toBeInTheDocument();
     expect(health.queryByTestId('patrimonio-hero')).not.toBeInTheDocument();
     expect(mockScoreHistory).toHaveBeenLastCalledWith('uid-dashboard', null);
+  });
+
+  it.each([
+    [20, '2026-12-10', '2026-11', '2026-12-14', 15000],
+    [5, '2026-11-30', '2026-11', '2026-12-14', 22000],
+    [20, '2026-12-10', '2026-11', '2026-12-40', 15000],
+    [20, '2026-12-10', '2026-11', undefined, 15000],
+  ] as const)('preserva dados realizados e pausa caixa e Saúde com fatura incerta (%s %s %s %s)', (closingDay, chargeDate, competence, paymentDate, paymentCents) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date(2026, 11, 13, 12));
+      navigationMonth = { currentMonth: 12, currentYear: 2026 };
+      mockUseFinancialMetrics.mockReturnValue({ metrics: sampleMetrics, loadingMetrics: false });
+      const card = { ...creditCardWithInvoice(22000), closingDay, dueDay: 27 };
+      const charge = transaction({ id: 'charge', cardId: card.id, date: chargeDate, value_cents: cents(22000) });
+      const state = (date: Transaction['date']) => {
+        const txs = [charge, transaction({
+          id: 'payment', cardId: card.id, date, paidInvoiceMonth: competence, value_cents: cents(paymentCents),
+        })];
+        const projected = projectCardInvoices({ cardId: card.id, closingDay, dueDay: 27,
+          limitCents: cents(100000), transactions: txs, referenceDateISO: '2026-12-13' });
+        const total = cents(projected.closedInvoiceCents + projected.currentInvoiceCents);
+        expect(total).toBe(22000 - paymentCents);
+        return { txs, props: { saldoIsCash: true, totalFaturaCents: total,
+          creditCards: [{ ...card, metrics: { ...card.metrics, faturaCents: projected.currentInvoiceCents,
+            closedInvoiceCents: projected.closedInvoiceCents, invoicePaymentOptions: projected.invoicePaymentOptions } }],
+        } };
+      };
+      const pending = state(paymentDate as Transaction['date']);
+      const view = renderDashboard(pending.txs, pending.props);
+      fireEvent.click(screen.getByRole('button', { name: 'Expandir Saúde Financeira' }));
+      const spending = within(screen.getByRole('region', { name: 'Posso gastar hoje?' }));
+      const health = within(screen.getByRole('region', { name: 'Saúde Financeira' }));
+      expect(spending.getByRole('status')).toHaveTextContent(/Confira a data de pagamento da fatura/);
+      expect(spending.queryByText(/R\$/)).not.toBeInTheDocument();
+      expect(health.getByText(/Saúde Financeira pausada.*data de pagamento/)).toBeInTheDocument();
+      expect(health.queryByTestId('patrimonio-hero')).not.toBeInTheDocument();
+      expect(mockScoreHistory).toHaveBeenLastCalledWith('uid-dashboard', null);
+      expect(screen.getByLabelText('Fluxo de caixa semanal')).toBeInTheDocument();
+
+      const confirmed = state('2026-12-13');
+      view.rerender(dashboardElement(confirmed.txs, confirmed.props));
+      expect(spending.queryByRole('status')).not.toBeInTheDocument();
+      expect(health.getByTestId('patrimonio-hero')).toBeInTheDocument();
+      expect(mockScoreHistory).toHaveBeenLastCalledWith('uid-dashboard', sampleMetrics);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('não grava o diagnóstico do mês se a consulta de dívidas retornou só parte da lista', () => {

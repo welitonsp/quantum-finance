@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { projectCardInvoices, invoiceCompetenciaForDate, closedInvoiceDueDate } from './cardProjection';
+import { projectCardInvoices, invoiceCompetenciaForDate, closedInvoiceDueDate, hasUnconfirmedCurrentInvoiceTotal } from './cardProjection';
 import type { Centavos } from '../shared/types/money';
-import type { Transaction } from '../shared/types/transaction';
+import type { CreditCardWithMetrics, Transaction } from '../shared/types/transaction';
 
 const cents = (v: number) => v as Centavos;
 
@@ -369,5 +369,31 @@ describe('fatura fechada a pagar', () => {
     expect(p.closedDueDateISO).toBe('2027-01-05');
     // a compra de 10/12 é da janela 25/11–24/12 → fatura fechada
     expect(p.closedInvoiceCents).toBe(80_000);
+  });
+});
+
+describe('hasUnconfirmedCurrentInvoiceTotal', () => {
+  it.each([
+    ['aberta', '2026-12-10', '2026-11', '2026-12-14', 15000, false, 'card-1', true],
+    ['quitação integral', '2026-12-10', '2026-11', '2026-12-14', 22000, false, 'card-1', true],
+    ['outra competência', '2026-12-10', '2026-10', '2026-12-14', 15000, false, 'card-1', false],
+    ['parcela futura', '2026-12-21', '2026-12', '2026-12-14', 15000, false, 'card-1', false],
+    ['fatura antiga já vencida', '2026-10-10', '2026-09', '2026-12-14', 15000, false, 'card-1', false],
+    ['pagamento excluído', '2026-12-10', '2026-11', '2026-12-14', 15000, true, 'card-1', false],
+    ['outro cartão', '2026-12-10', '2026-11', '2026-12-14', 15000, false, 'desconhecido', false],
+    ['pagamento de hoje', '2026-12-10', '2026-11', '2026-12-13', 15000, false, 'card-1', false],
+  ] as const)('confere impacto no passivo atual: %s', (_label, chargeDate, competence, date, amount, isDeleted, paymentCardId, expected) => {
+    const card = { id: 'card-1', closingDay: 20, dueDay: 27 } as CreditCardWithMetrics;
+    const txs = [
+      charge({ id: 'charge', date: chargeDate, value_cents: 22000 }),
+      { ...charge({ id: 'payment', date, value_cents: amount, isDeleted, cardId: paymentCardId }), paidInvoiceMonth: competence },
+    ];
+    const projection = projectCardInvoices({
+      cardId: card.id, closingDay: card.closingDay, dueDay: card.dueDay,
+      limitCents: cents(100000), transactions: txs, referenceDateISO: '2026-12-13',
+    });
+    card.metrics = { limitCents: cents(100000), faturaCents: projection.currentInvoiceCents,
+      closedInvoiceCents: projection.closedInvoiceCents } as CreditCardWithMetrics['metrics'];
+    expect(hasUnconfirmedCurrentInvoiceTotal([card], txs, '2026-12-13')).toBe(expected);
   });
 });
