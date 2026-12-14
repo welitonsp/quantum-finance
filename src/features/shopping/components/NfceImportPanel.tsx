@@ -22,6 +22,7 @@ import type { PriceObservation } from '../../../shared/types/shopping';
 import { indexPriorNfcePrices, nfcePriceKey } from '../lib/nfcePriceReference';
 import { nfceCivilDate, nfceRecordingDate } from '../lib/nfceDate';
 import { classifyProduct, type ProductIdentity } from '../lib/productIdentity';
+import ProductAISuggestionPanel from './ProductAISuggestionPanel';
 import { parseNfceClipboardHtml, parseNfceDocumentWithSource } from '../lib/nfceHtmlParser';
 import { NfceParseError, temTributos, type NfceParseResult } from '../lib/nfceParser';
 import type { SalvarTributosResultado } from '../hooks/useNfceTributos';
@@ -498,6 +499,7 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
               <p className="font-medium text-quantum-fg">Identidade dos produtos</p>
               <p>{items.filter(item => item.identity.family !== null).length} de {items.length} itens com família sugerida. A descrição fiscal e os preços são preservados; famílias não são SKUs idênticos.</p>
             </div>
+            <ProductAISuggestionPanel descriptions={items.filter(item => item.include && !item.recorded && item.identity.source === 'review').map(item => item.productName)} />
             <TributosResumo parsed={parsed} />
             {taxRetry && (
               <p className="text-xs text-amber-400" role="status">
