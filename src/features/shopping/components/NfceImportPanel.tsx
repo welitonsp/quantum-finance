@@ -474,10 +474,10 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
                 {' · '}{parsed.itens.length} {parsed.itens.length === 1 ? 'item' : 'itens'}
               </p>
               {issueDay && <p className="text-xs text-quantum-muted">Emissão: {issueDay.split('-').reverse().join('/')}</p>}
-              {parsed.resumoHtml?.valorBrutoCents != null && parsed.resumoHtml.valorBrutoCents !== parsed.totalNotaCents && (
+              {parsed.resumoHtml && parsed.resumoHtml.valorBrutoCents !== null && parsed.resumoHtml.valorBrutoCents !== parsed.totalNotaCents && (
                 <p className="text-xs text-quantum-muted">Valor bruto dos produtos: {formatBRL(parsed.resumoHtml.valorBrutoCents)}</p>
               )}
-              {parsed.resumoHtml?.descontoCents != null && (
+              {parsed.resumoHtml && parsed.resumoHtml.descontoCents !== null && (
                 <p className="text-xs text-quantum-muted">Desconto informado: {formatBRL(parsed.resumoHtml.descontoCents)}. Os preços unitários fiscais são preservados; o desconto global não é rateado.</p>
               )}
               {!nfceCivilDate(parsed.emitidoEm) && (
