@@ -1,0 +1,27 @@
+name: QPI migration name (isolated)
+on:
+  push:
+    branches: [feat/qpi-product-memory]
+    paths:
+      - '.github/workflows/qpi-migration-name.yml'
+permissions:
+  contents: read
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Generate migration with pinned project CLI
+        run: |
+          cli="$RUNNER_TEMP/qf-supabase-cli"
+          mkdir -p "$cli"
+          echo '{"private":true,"allowScripts":{"supabase":true}}' > "$cli/package.json"
+          npm install --prefix "$cli" --no-audit --no-fund supabase@3.5.0
+          "$cli/node_modules/.bin/supabase" migration new shopping_product_alias_events
+          git status --short -- supabase/migrations/
