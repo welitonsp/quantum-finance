@@ -51,8 +51,8 @@ describe('ReconcileAccountDialog', () => {
   const account = { id: 'acc-1', name: 'Corrente', type: 'corrente', balance: 0, openingDate: '2026-01-01' } as Account;
 
   it('mês padrão é o anterior, inclusive na virada do ano', () => {
-    expect(previousMonthISO(new Date(2026, 0, 15))).toBe('2025-12');
-    expect(previousMonthISO(new Date(2026, 6, 1))).toBe('2026-06');
+    expect(previousMonthISO(new Date('2026-01-15T12:00:00Z'))).toBe('2025-12');
+    expect(previousMonthISO(new Date('2026-07-01T12:00:00Z'))).toBe('2026-06');
   });
 
   it('confere o extrato e mostra a diferença e os pendentes', async () => {
@@ -70,9 +70,50 @@ describe('ReconcileAccountDialog', () => {
   it('diferença zero fecha o mês', async () => {
     rpcResult = { data: [{ reference_date: '2026-02-28', computed_cents: 280000, difference_cents: 0, pending_count: 0 }], error: null };
     render(<ReconcileAccountDialog account={account} onClose={() => undefined} />);
+    fireEvent.change(screen.getByLabelText('Mês'), { target: { value: '2026-02' } });
     fireEvent.change(screen.getByLabelText('Saldo do extrato (R$)'), { target: { value: '2800' } });
     fireEvent.click(screen.getByRole('button', { name: 'Conferir' }));
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Mês fechado'));
+  });
+
+  it.each(['Mês', 'Saldo do extrato (R$)'])('retira o resultado anterior ao editar %s', async (field) => {
+    rpcResult = { data: [{ reference_date: '2026-02-28', computed_cents: 280000, difference_cents: 0, pending_count: 0 }], error: null };
+    render(<ReconcileAccountDialog account={account} onClose={() => undefined} />);
+    fireEvent.change(screen.getByLabelText('Mês'), { target: { value: '2026-02' } });
+    fireEvent.change(screen.getByLabelText('Saldo do extrato (R$)'), { target: { value: '2800' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Conferir' }));
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Mês fechado'));
+    fireEvent.change(screen.getByLabelText(field), { target: { value: field === 'Mês' ? '2026-03' : '100' } });
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it('usa a data de Brasília antes de solicitar o saldo do extrato', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date('2026-12-01T01:00:00Z'));
+      render(<ReconcileAccountDialog account={account} onClose={() => undefined} />);
+      expect(screen.getByLabelText('Mês')).toHaveValue('2026-10');
+      fireEvent.change(screen.getByLabelText('Mês'), { target: { value: '2026-11' } });
+      expect(screen.getByText(/Use o saldo do extrato de 30\/11\/2026/)).toBeVisible();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each([
+    { computed_cents: null },
+    { difference_cents: undefined },
+    { difference_cents: 0, computed_cents: 279900 },
+    { reference_date: '2026-02-30' },
+    { reference_date: '2026-02-27' },
+  ])('não declara mês fechado quando o comprovante não é consistente: %o', async (override) => {
+    rpcResult = { data: [{ reference_date: '2026-02-28', computed_cents: 280000, difference_cents: 0, pending_count: 0, ...override }], error: null };
+    render(<ReconcileAccountDialog account={account} onClose={() => undefined} />);
+    fireEvent.change(screen.getByLabelText('Mês'), { target: { value: '2026-02' } });
+    fireEvent.change(screen.getByLabelText('Saldo do extrato (R$)'), { target: { value: '2800' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Conferir' }));
+    await waitFor(() => expect(screen.getByRole('alert')).toBeVisible());
+    expect(screen.queryByText('Mês fechado: o saldo bate com o extrato.')).not.toBeInTheDocument();
   });
 
   it('valor inválido não chama o servidor', () => {

@@ -14,10 +14,22 @@ interface Props {
   onClose: () => void;
 }
 
-/** Mês anterior ao de hoje em YYYY-MM: o caso comum é fechar o mês que acabou. */
+// A RPC usa a data de Brasília mesmo quando o aparelho está em outro fuso.
+const saoPauloDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' });
+
+/** Mês anterior ao de Brasília em YYYY-MM. */
 export function previousMonthISO(today: Date = new Date()): string {
-  const d = new Date(today.getFullYear(), today.getMonth() - 1, 1);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+  const y = Number(saoPauloDate.format(today).slice(0, 4));
+  const m = Number(saoPauloDate.format(today).slice(5, 7));
+  return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`;
+}
+
+function referenceDate(month: string, today: string): string | null {
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month) || month > today.slice(0, 7)) return null;
+  if (month === today.slice(0, 7)) return today;
+  const start = new Date(month + '-01T00:00:00Z');
+  start.setUTCMonth(start.getUTCMonth() + 1, 0);
+  return start.toISOString().slice(0, 10);
 }
 
 function formatDateBR(iso: string): string {
@@ -28,17 +40,25 @@ function formatDateBR(iso: string): string {
 export default function ReconcileAccountDialog({ account, onClose }: Props) {
   const fieldId = useId();
   const now = new Date();
-  const thisMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  const today = saoPauloDate.format(now);
+  const thisMonth = today.slice(0, 7);
   const [month, setMonth] = useState(previousMonthISO(now));
   const [statement, setStatement] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<ReconciliationResult | null>(null);
 
+  const expectedDate = referenceDate(month, today);
+  const clearFeedback = () => { setResult(null); setError(null); };
+
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError(null);
-    setResult(null);
+    if (busy) return;
+    clearFeedback();
+    if (!expectedDate || expectedDate !== referenceDate(month, saoPauloDate.format(new Date()))) {
+      setError('Confira a data de referência antes de comparar os saldos.');
+      return;
+    }
     let cents;
     try {
       cents = toCentavos(statement);
@@ -48,7 +68,12 @@ export default function ReconcileAccountDialog({ account, onClose }: Props) {
     }
     setBusy(true);
     try {
-      setResult(await reconcileAccountSupabase(account.id, month, cents));
+      const receipt = await reconcileAccountSupabase(account.id, month, cents);
+      if (receipt.referenceDate !== expectedDate) {
+        setError('O resultado não confirma a data do extrato. Confira a referência e tente novamente.');
+      } else {
+        setResult(receipt);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Não foi possível conferir o extrato agora.');
     } finally {
@@ -67,8 +92,9 @@ export default function ReconcileAccountDialog({ account, onClose }: Props) {
           <button onClick={onClose} className="p-1.5 text-quantum-fgMuted hover:text-quantum-fg rounded-lg" aria-label="Fechar"><X className="w-4 h-4" /></button>
         </div>
         <p className="text-xs text-quantum-fgMuted mb-4">
-          Digite o saldo que o extrato do banco mostra no último dia do mês (no mês atual, o saldo de hoje).
-          O app compara com o saldo calculado pelos lançamentos.
+          {expectedDate
+            ? 'Use o saldo do extrato de ' + formatDateBR(expectedDate) + ' (data de Brasília), sem limite de crédito.'
+            : 'Selecione um mês para ver a data de referência.'}
         </p>
         <form onSubmit={e => void submit(e)} className="space-y-4">
           <div className="grid grid-cols-2 gap-4">
@@ -76,7 +102,8 @@ export default function ReconcileAccountDialog({ account, onClose }: Props) {
               <label htmlFor={`${fieldId}-month`} className="block text-xs font-semibold text-quantum-fgMuted mb-2">Mês</label>
               <input
                 id={`${fieldId}-month`} type="month" required value={month} max={thisMonth}
-                onChange={e => setMonth(e.target.value)}
+                disabled={busy}
+                onChange={e => { setMonth(e.target.value); setStatement(''); clearFeedback(); }}
                 className="w-full bg-quantum-bg border border-quantum-border rounded-xl px-3 py-2.5 text-sm text-quantum-fg"
               />
             </div>
@@ -84,7 +111,8 @@ export default function ReconcileAccountDialog({ account, onClose }: Props) {
               <label htmlFor={`${fieldId}-statement`} className="block text-xs font-semibold text-quantum-fgMuted mb-2">Saldo do extrato (R$)</label>
               <input
                 id={`${fieldId}-statement`} type="text" inputMode="decimal" required placeholder="0,00" value={statement}
-                onChange={e => setStatement(e.target.value)}
+                disabled={busy}
+                onChange={e => { setStatement(e.target.value); clearFeedback(); }}
                 className="w-full bg-quantum-bg border border-quantum-border rounded-xl px-3 py-2.5 text-sm text-quantum-fg font-mono"
               />
             </div>

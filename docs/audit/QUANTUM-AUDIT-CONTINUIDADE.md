@@ -2,6 +2,12 @@
 
 Atualizado em 7 de dezembro de 2026. O baseline da auditoria permanece em `f5cd770c6dc1bdde5af29c040eae94d21d27d660`. A base usada para verificar transferências é `3cd55f048743656606a55e24360b4d49ebde079b` (PR #700).
 
+### 14/12/2026 · Publicação em lotes
+
+- [#911](https://github.com/welitonsp/quantum-finance/pull/911) em produção no SHA `2b3f5357bf71fadcdfc79a3238fffb6602e3aaa5`: “Posso gastar hoje?”, Saúde Financeira e passivos/patrimônio em Contas deixam de depender de fatura reduzida por pagamento futuro, ausente ou inválido. Os ativos confirmados são preservados. Uma prévia e um deploy; domínio oficial, HTML/JS/CSS e cabeçalhos confirmados. [CI/Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/49308162555) e [Security](https://github.com/welitonsp/quantum-finance/actions/runs/49308162504).
+- Fechamento mensal (C04/C06): foram reproduzidos com dados fictícios o resultado antigo após edição dos campos, a referência incorreta na virada do mês fora do fuso de Brasília e falsos fechamentos com retorno sem centavos confiáveis ou em outra data. A correção alinha a data exibida à já usada na RPC e valida o recibo antes de apresentar o resultado; não altera RPC, saldo gravado, OFX ou migrações. C04/C06 permanecem abertos; aguardar confirmação de produção do lote.
+
+
 ## Evidência recuperada e cobertura
 
 A consolidação anterior recuperada contém o inventário por área, 13 causas-raiz, referências iniciais e critérios de aceitação. O handoff informa 39 migrations examinadas, 387 apontamentos e 89 pacotes preliminares. A consolidação recuperada registra 345 referências preliminares. Falta o ledger individual para reconciliar as versões, validar e deduplicar os apontamentos. O endereço da conversa anterior ainda não foi fornecido.
