@@ -2,16 +2,19 @@ import { useMemo, useState } from 'react';
 import { Tags } from 'lucide-react';
 import type { PriceObservation } from '../../../shared/types/shopping';
 import { normalizeProductDescription, summarizeProductFamilies } from '../lib/productIdentity';
+import { applyProductAlias, resolveProductAlias, type ProductAlias } from '../lib/productAlias';
 
 interface Props {
   observations: readonly PriceObservation[];
+  aliases?: readonly ProductAlias[] | undefined;
 }
 
 /** Visão local da identidade dos produtos. Famílias não representam SKUs
  * idênticos, e registros estimados do histórico não são despesas realizadas. */
-export default function ProductIdentityPanel({ observations }: Props) {
+export default function ProductIdentityPanel({ observations, aliases }: Props) {
   const [query, setQuery] = useState('');
-  const families = useMemo(() => summarizeProductFamilies(observations), [observations]);
+  const families = useMemo(() => summarizeProductFamilies(observations, aliases ? identity =>
+    applyProductAlias(identity, resolveProductAlias(identity, aliases)) : undefined), [observations, aliases]);
   const normalizedQuery = normalizeProductDescription(query);
   const visible = families.filter(group => !normalizedQuery ||
     normalizeProductDescription(group.family + ' ' + group.category + ' ' + group.descriptions.join(' ')).includes(normalizedQuery));
@@ -25,7 +28,7 @@ export default function ProductIdentityPanel({ observations }: Props) {
         <Tags size={18} className="text-quantum-accent shrink-0 mt-0.5" />
         <div>
           <h2 className="font-semibold text-sm text-quantum-fg">Inteligência de produtos</h2>
-          <p className="text-xs text-quantum-muted">Famílias e categorias sugeridas localmente a partir do histórico carregado. Não são produtos comerciais idênticos nem totais de despesas.</p>
+          <p className="text-xs text-quantum-muted">Famílias e categorias locais e confirmações por descrição exata do histórico carregado. Não são produtos comerciais idênticos nem totais de despesas.</p>
         </div>
       </div>
       <div className="grid grid-cols-2 gap-2">
