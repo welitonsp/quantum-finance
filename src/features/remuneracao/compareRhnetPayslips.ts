@@ -20,8 +20,11 @@ export function compareRhnetPayslips(first: RhnetPreview, second: RhnetPreview, 
       const key = `${nature}:${code}`;
       const existing = groups.get(key);
       if (existing) {
-        existing.sum += BigInt(cents);
-        if (existing.description !== description) existing.description = `Rubrica ${code}`;
+        groups.set(key, {
+          ...existing,
+          sum: existing.sum + BigInt(cents),
+          description: existing.description === description ? description : `Rubrica ${code}`,
+        });
       } else groups.set(key, { code, description, nature, sum: BigInt(cents) });
     }
     return groups;
