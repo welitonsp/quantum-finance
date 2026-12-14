@@ -11,6 +11,8 @@
 
 ## Retomada do projeto — 2026-12-09
 
+**Publicação em lotes (14/12):** agrupar correções relacionadas com testes locais e atualização do checklist no mesmo PR. Validar a prévia única, o CI, o Playwright e a segurança antes do merge; só dar baixa após confirmar o domínio de produção. Monitorar a cada 30 minutos não dispara deploy. Não misturar redesign, dependências ou mudanças de banco no lote de integridade de faturas.
+
 **Agora:** manter as correções de integridade validadas no GitHub e no domínio oficial. A frente ativa é validar as fontes do Gêmeo Financeiro já existente antes de ampliar os cenários. Movimentações preserva páginas abertas durante a atualização ([#763 publicado](https://github.com/welitonsp/quantum-finance/pull/763)). A Ação de 1 Toque tem [privacidade na prévia (#764)](https://github.com/welitonsp/quantum-finance/pull/764), [aviso de vínculo pendente (#765)](https://github.com/welitonsp/quantum-finance/pull/765) e [reenvio sem nova chave na mesma prévia (#766 publicado)](https://github.com/welitonsp/quantum-finance/pull/766).
 
 **Pausados:** revisão da Home “Hoje”, backup real e migrations no banco hospedado. O MFA obrigatório no banco continua sem homologação hospedada; retomar somente com os critérios do [runbook de implantação](security/MFA_OBRIGATORIO_2026-12-07.md) e em janela autorizada. A Home atual permanece em produção. P10 protege Movimentações, Contas e Cartões, não todo o aplicativo.
@@ -178,6 +180,8 @@
 **Cartões · pagamento com data a conferir.** O [#905](https://github.com/welitonsp/quantum-finance/pull/905) foi publicado no SHA `dd66dcb`. Se há pagamento futuro, sem data ou com data inválida, só o cartão afetado pausa valores da fatura, limite estimado e registro de pagamento. 25 testes por fuso (São Paulo, UTC, Nova York e Tóquio); [CI/Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/49105782891), [Secret Hygiene](https://github.com/welitonsp/quantum-finance/actions/runs/49105782856), prévia e [produção](https://quantum-finance-pi.vercel.app/) confirmadas. C04/C05 continuam abertos.
 
 **Hoje · fechamento de fatura com pagamento a conferir.** O [#906](https://github.com/welitonsp/quantum-finance/pull/906) foi publicado no SHA `ef6b251` em 14/12/2026. A agenda mantém a data de fechamento sem mostrar valor incerto, e os alertas preservam as demais informações confirmadas. 45 testes direcionados por fuso (São Paulo, UTC, Nova York e Tóquio); [CI/Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/49108576568), [Secret Hygiene](https://github.com/welitonsp/quantum-finance/actions/runs/49108576604) e [produção](https://quantum-finance-pi.vercel.app/) confirmadas. C04/C05 continuam abertos.
+
+**Briefing IA · fatura com pagamento a conferir.** O [#910](https://github.com/welitonsp/quantum-finance/pull/910) foi publicado no SHA `6da668f`. Quando o pagamento futuro, ausente ou inválido altera uma fatura aberta usada na janela de 30 dias, o Briefing mantém o resumo histórico sem a projeção antiga. No teste, R$ 220 viravam R$ 70 após um pagamento futuro de R$ 150. 183 testes em cada fuso (São Paulo, UTC, Nova York e Tóquio); [CI/Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/49296182959), [Security](https://github.com/welitonsp/quantum-finance/actions/runs/49296182886) e [produção](https://quantum-finance-pi.vercel.app/) confirmadas. C04/C05 permanecem em aberto.
 
 ## 2. Owner / infra (fora do alcance de CI)
 
