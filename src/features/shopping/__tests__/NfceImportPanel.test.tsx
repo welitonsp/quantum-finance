@@ -215,6 +215,35 @@ describe('NfceImportPanel', () => {
     expect(screen.getByDisplayValue('1234,56')).toBeInTheDocument();
   });
 
+  it('mostra a data e os valores reconciliados da consulta sem gravar', () => {
+    const { onRecord } = setup();
+    const html = CLIPBOARD_HTML
+      .replace('<div id="totalNota">', '<div id="totalNota"><div id="linhaTotal"><label>Valor total R$:</label><span class="totalNumb">49,62</span></div><div id="linhaTotal"><label>Descontos R$:</label><span class="totalNumb">4,00</span></div>')
+      .replace('</body>', '<ul><li><strong>Emissão:</strong> 04/07/2026 10:30:00 - Via Consumidor</li></ul></body>');
+    pasteFormattedReceipt(html);
+    expect(screen.getByText(/Total da nota:/)).toHaveTextContent('45,62');
+    expect(screen.getByText(/Valor bruto dos produtos:/)).toHaveTextContent('49,62');
+    expect(screen.getByText(/Desconto informado:/)).toHaveTextContent('4,00');
+    expect(screen.getByText(/Emissão: 04\/07\/2026/)).toBeInTheDocument();
+    expect(onRecord).not.toHaveBeenCalled();
+  });
+
+  it('lê o HTML copiado mediante clique e mantém a revisão sem gravação', async () => {
+    const { onRecord } = setup();
+    const original = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+    const read = vi.fn().mockResolvedValue([{ types: ['text/html'], getType: vi.fn().mockResolvedValue({ text: async () => CLIPBOARD_HTML }) }]);
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { read } });
+    try {
+      fireEvent.click(screen.getByRole('button', { name: /ler consulta copiada/i }));
+      expect(await screen.findByText('ARROZ FICTÍCIO')).toBeInTheDocument();
+      expect(read).toHaveBeenCalledTimes(1);
+      expect(onRecord).not.toHaveBeenCalled();
+    } finally {
+      if (original) Object.defineProperty(navigator, 'clipboard', original);
+      else Reflect.deleteProperty(navigator, 'clipboard');
+    }
+  });
+
   it('abre revisão do código HTML de uma só nota mesmo sem contagem declarada', async () => {
     const { onRecord } = setup();
     await pasteAndAnalyze(CLIPBOARD_HTML.replace(/<div id="linhaTotal"><label>Qtd\. total de itens:<\/label>.*?<\/div>/, ''));

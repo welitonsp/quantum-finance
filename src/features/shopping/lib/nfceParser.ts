@@ -65,8 +65,10 @@ export interface NfceParseResult {
    *  null quando a fonte (HTML colado) não expõe o campo de forma confiável. */
   emitidoEm: string | null;
   itens: NfceItem[];
-  /** Total da nota em centavos (total/ICMSTot/vNF). */
+  /** Total efetivo da nota em centavos (vNF no XML; valor a pagar no HTML quando informado). */
   totalNotaCents: Centavos;
+  /** Valores declarados na consulta HTML; não estima nem distribui descontos entre itens. */
+  resumoHtml?: { valorBrutoCents: Centavos | null; descontoCents: Centavos | null; valorAPagarCents: Centavos | null };
   /** Soma de totalCents dos itens (conferência; difere de vNF com descontos globais). */
   somaItensCents: Centavos;
   /** Tributos que a nota informa (aproximados, IBS e CBS). */

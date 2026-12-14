@@ -116,8 +116,9 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
   const [accessInput, setAccessInput] = useState('');
   const [fileLoading, setFileLoading] = useState(false);
   const [qrLoading, setQrLoading] = useState(false);
+  const [clipboardLoading, setClipboardLoading] = useState(false);
   const [qrRead, setQrRead] = useState(false);
-  const busy = fileLoading || qrLoading;
+  const busy = fileLoading || qrLoading || clipboardLoading;
   const access = useMemo(() => parseGoNfceAccessEntry(accessInput), [accessInput]);
   const [parsed, setParsed] = useState<NfceParseResult | null>(null);
   const [items, setItems] = useState<ReviewItem[]>([]);
@@ -185,6 +186,34 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
       toast.error(error instanceof NfceParseError
         ? error.message
         : 'Não foi possível ler a página copiada. Use o PDF ou XML da NFC-e.');
+    }
+  };
+
+  const readCopiedReceipt = async () => {
+    if (busy || !checkAccessInput()) return;
+    if (!navigator.clipboard?.read) {
+      toast.error('Seu navegador não permite ler a área de transferência por botão. Clique no campo abaixo e use Ctrl+V.');
+      return;
+    }
+    setClipboardLoading(true);
+    try {
+      // Só lê mediante clique explícito. Nada é enviado: o HTML é analisado localmente.
+      const contents = await navigator.clipboard.read();
+      for (const item of contents) {
+        if (!item.types.includes('text/html')) continue;
+        const html = await (await item.getType('text/html')).text();
+        if (/<table\b[^>]*\bid\s*=\s*(?:"tabResult"|'tabResult'|tabResult(?=[\s>]))/i.test(html)) {
+          showReview(parseNfceClipboardHtml(html), 'html');
+          return;
+        }
+      }
+      toast.error('Nenhuma consulta fiscal completa encontrada. Na SEFAZ, clique na nota, selecione toda a página e copie. Depois tente novamente ou use XML/PDF.');
+    } catch (error) {
+      toast.error(error instanceof NfceParseError
+        ? error.message
+        : 'Não consegui ler a área de transferência. Cole a consulta no campo abaixo com Ctrl+V.');
+    } finally {
+      setClipboardLoading(false);
     }
   };
 
@@ -383,7 +412,7 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
                     Abrir consulta oficial
                   </a>
                   <p className="text-xs text-quantum-muted">
-                    {access.mode === 'key' ? 'A chave identifica a nota, mas não contém os produtos. Se a abertura direta não funcionar, informe a chave na consulta oficial. ' : ''}
+                    {access.mode === 'key' ? 'A chave identifica a nota, mas não contém os produtos. Se a SEFAZ rejeitar o QR Code gerado, use Abrir consulta oficial e informe a chave. ' : ''}
                     Para importar os itens, copie a página inteira da nota e cole abaixo, ou selecione o XML ou o PDF do Nota Fiscal Goiana. O Quantum confere se é a mesma nota.
                   </p>
                 </>
@@ -407,7 +436,13 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
                 }}
               />
             </label>
+            <button type="button" onClick={() => void readCopiedReceipt()} disabled={busy}
+              className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-quantum-border text-sm text-quantum-fg disabled:opacity-50">
+              <ClipboardPaste size={16} />{clipboardLoading ? 'Lendo consulta copiada…' : 'Ler consulta copiada'}
+            </button>
+            <p className="text-xs text-quantum-muted">Na consulta oficial, clique dentro da nota, selecione a página inteira (Ctrl+A), copie (Ctrl+C) e volte para ler a consulta. Se preferir, cole no campo abaixo.</p>
             <textarea
+              disabled={busy}
               value={rawInput}
               onChange={(e) => setRawInput(e.target.value)}
               onPaste={handleClipboardPaste}
@@ -438,6 +473,13 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
                 Total da nota: <span className="font-mono text-quantum-fg">{formatBRL(parsed.totalNotaCents)}</span>
                 {' · '}{parsed.itens.length} {parsed.itens.length === 1 ? 'item' : 'itens'}
               </p>
+              {issueDay && <p className="text-xs text-quantum-muted">Emissão: {issueDay.split('-').reverse().join('/')}</p>}
+              {parsed.resumoHtml && parsed.resumoHtml.valorBrutoCents !== null && parsed.resumoHtml.valorBrutoCents !== parsed.totalNotaCents && (
+                <p className="text-xs text-quantum-muted">Valor bruto dos produtos: {formatBRL(parsed.resumoHtml.valorBrutoCents)}</p>
+              )}
+              {parsed.resumoHtml && parsed.resumoHtml.descontoCents !== null && (
+                <p className="text-xs text-quantum-muted">Desconto informado: {formatBRL(parsed.resumoHtml.descontoCents)}. Os preços unitários fiscais são preservados; o desconto global não é rateado.</p>
+              )}
               {!nfceCivilDate(parsed.emitidoEm) && (
                 <p className="text-xs text-quantum-muted">Sem data de emissão reconhecida. Será usada a data local da confirmação.</p>
               )}

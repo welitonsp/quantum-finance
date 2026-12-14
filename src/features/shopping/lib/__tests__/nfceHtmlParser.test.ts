@@ -73,8 +73,9 @@ describe('parseNfceHtml', () => {
     expect(result.emitenteNome).toBe('SUPERMERCADO EXEMPLO LTDA');
     expect(result.emitenteCnpj).toBe('11222333000181');
     expect(result.emitidoEm).toBeNull();
-    // "Valor total" tem precedência sobre "Valor a pagar".
-    expect(result.totalNotaCents).toBe(4962);
+    // O valor a pagar é o total efetivo; a soma bruta é preservada.
+    expect(result.totalNotaCents).toBe(4912);
+    expect(result.resumoHtml).toEqual({ valorBrutoCents: 4962, descontoCents: null, valorAPagarCents: 4912 });
 
     expect(result.itens).toHaveLength(2);
     const [arroz, tomate] = result.itens as [
@@ -94,7 +95,7 @@ describe('parseNfceHtml', () => {
     expect(result.somaItensCents).toBe(4290 + 672);
   });
 
-  it('usa "Valor a pagar" como fallback quando não há "Valor total"', () => {
+  it('usa "Valor a pagar" quando não há "Valor total"', () => {
     const html = buildHtml({
       totais: `
         <div id="totalNota">
@@ -102,6 +103,38 @@ describe('parseNfceHtml', () => {
         </div>`,
     });
     expect(parseNfceHtml(html).totalNotaCents).toBe(4912);
+  });
+
+  it('preserva desconto declarado sem alterar os valores fiscais dos itens', () => {
+    const html = buildHtml().replace('<div id="linhaTotal"><label>Valor a pagar', '<div id="linhaTotal"><label>Descontos R$:</label><span class="totalNumb">0,50</span></div><div id="linhaTotal"><label>Valor a pagar');
+    const result = parseNfceHtml(html);
+    expect(result.totalNotaCents).toBe(4912);
+    expect(result.resumoHtml?.descontoCents).toBe(50);
+    expect(result.somaItensCents).toBe(4962);
+  });
+
+  it.each([
+    ['04/07/2026 10:30:00 - Via Consumidor', '2026-07-04'],
+    ['31/07/2026 23:59:59', '2026-07-31'],
+    ['32/07/2026 10:30:00', null],
+    ['04/08/2026 10:30:00', null],
+  ])('valida data de emissão fiscal %s', (date, expected) => {
+    const html = buildHtml().replace('</body>', `<ul><li><strong>Emissão:</strong> ${date}</li></ul></body>`);
+    expect(parseNfceHtml(html).emitidoEm).toBe(expected);
+  });
+
+  it('rejeita código HTML com contagem declarada diferente dos itens', () => {
+    const html = buildHtml().replace('<span class="totalNumb">2</span>', '<span class="totalNumb">80</span>');
+    expect(() => parseNfceHtml(html)).toThrow(/não consegui confirmar/i);
+  });
+
+  it('lê uma consulta sintética de 80 itens sem truncar', () => {
+    const rows = Array.from({ length: 80 }, (_, i) => `<tr><td><span class="txtTit">ITEM ${i + 1}</span><span class="Rqtd">1</span><span class="RUN">UN</span><span class="RvlUnit">1,00</span></td><td><span class="valor">1,00</span></td></tr>`).join('');
+    const html = buildHtml({ itens: rows, totais: '<div id="totalNota"><div id="linhaTotal"><label>Qtd. total de itens:</label><span class="totalNumb">80</span></div><div id="linhaTotal"><label>Valor a pagar R$:</label><span class="totalNumb">80,00</span></div></div>' });
+    const result = parseNfceHtml(html);
+    expect(result.itens).toHaveLength(80);
+    expect(result.somaItensCents).toBe(8000);
+    expect(result.totalNotaCents).toBe(8000);
   });
 
   it('rejeita HTML sem chave de acesso válida', () => {
