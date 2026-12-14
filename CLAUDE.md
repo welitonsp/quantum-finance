@@ -5,7 +5,7 @@
 
 ## Comece pelo checklist vivo
 
-Antes de abrir ou retomar um PR, leia [onde estamos e o que vem a seguir](docs/PENDENCIAS.md#retomada-do-projeto--2026-12-05). Essa seção tem prioridade sobre os resumos históricos abaixo. Para a Home, siga a [especificação P14](docs/product/P14-HOME-HOJE.md).
+Antes de abrir ou retomar um PR, leia [onde estamos e o que vem a seguir](docs/PENDENCIAS.md#retomada-do-projeto--2026-12-05). Essa seção tem prioridade sobre os resumos históricos abaixo. Para a Home, siga a [especificação P14](docs/product/P14-HOME-HOJE.md). Para o módulo Gestão de Remuneração (contracheque), siga a [especificação P15](docs/product/P15-GESTAO-REMUNERACAO.md) e o checklist dela, um item por PR.
 
 ## Quantum Intelligence (P6)
 
