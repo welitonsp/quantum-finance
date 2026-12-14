@@ -22,18 +22,18 @@ export interface ProductAliasEvent extends ProductAliasTarget {
   category: ConfirmedCategory | null;
 }
 export const CONFIRMED_CATEGORIES = PRODUCT_CATEGORIES.filter((category): category is ConfirmedCategory => category !== 'Não classificado');
-const CONTROL = /[\u0000-\u001f\u007f]/;
+const hasControl = (value: string): boolean => [...value].some(char => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127);
 
 export function buildAliasTarget(identity: ProductIdentity, scope: AliasScope): ProductAliasTarget | null {
   const source = identity.originalDescription.trim();
   // Evita colisões entre descrições truncadas. A observação fiscal permanece intacta.
-  if (!source || source.length > 120 || CONTROL.test(source)) return null;
+  if (!source || source.length > 120 || hasControl(source)) return null;
   const key = normalizeProductDescription(source);
   if (!key || key.length > 180 || !/^[a-z0-9., ]+$/.test(key)) return null;
   if (scope === 'issuer') {
     const code = identity.fiscalCode?.trim() ?? '';
     if (!identity.issuerCnpj || !/^\d{14}$/.test(identity.issuerCnpj) ||
-        !code || code.length > 60 || CONTROL.test(code)) return null;
+        !code || code.length > 60 || hasControl(code)) return null;
     return { scope, source_description: source, description_key: key, issuer_cnpj: identity.issuerCnpj, fiscal_code: code };
   }
   return { scope, source_description: source, description_key: key, issuer_cnpj: null, fiscal_code: null };
@@ -57,7 +57,7 @@ export function resolveProductAlias(identity: ProductIdentity, aliases: readonly
 
 export function validConfirmedFamily(family: string, category: string): boolean {
   const trimmed = family.trim();
-  return trimmed.length > 0 && trimmed.length <= 80 && !CONTROL.test(trimmed) &&
+  return trimmed.length > 0 && trimmed.length <= 80 && !hasControl(trimmed) &&
     normalizeProductDescription(trimmed).length > 0 && CONFIRMED_CATEGORIES.includes(category as ConfirmedCategory);
 }
 
