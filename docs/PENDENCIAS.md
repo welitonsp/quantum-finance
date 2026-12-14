@@ -15,6 +15,10 @@
 
 **Agora:** manter as correções de integridade validadas no GitHub e no domínio oficial. A frente ativa é validar as fontes do Gêmeo Financeiro já existente antes de ampliar os cenários. Movimentações preserva páginas abertas durante a atualização ([#763 publicado](https://github.com/welitonsp/quantum-finance/pull/763)). A Ação de 1 Toque tem [privacidade na prévia (#764)](https://github.com/welitonsp/quantum-finance/pull/764), [aviso de vínculo pendente (#765)](https://github.com/welitonsp/quantum-finance/pull/765) e [reenvio sem nova chave na mesma prévia (#766 publicado)](https://github.com/welitonsp/quantum-finance/pull/766).
 
+**Lote de faturas publicado:** [#911](https://github.com/welitonsp/quantum-finance/pull/911), SHA `2b3f535`, no [sistema real](https://quantum-finance-pi.vercel.app/). Um pagamento sem data confirmada não reduz o passivo usado por “Posso gastar hoje?”, Saúde Financeira e Contas. Ativos confirmados continuam visíveis. [CI/Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/49308162555), [Security](https://github.com/welitonsp/quantum-finance/actions/runs/49308162504), uma prévia e um deploy de produção verificados.
+
+**C04/C06 · próximo lote, fechamento mensal de Contas.** A tela deve pedir o saldo na data de Brasília usada pelo cálculo, retirar o resultado anterior ao trocar mês ou saldo informado e não exibir “Mês fechado” se a resposta não confirmar data, saldo e diferença. Cobertura bancária e conciliação ampla seguem abertas; não há mudança em importação OFX, fórmulas ou banco.
+
 **Pausados:** revisão da Home “Hoje”, backup real e migrations no banco hospedado. O MFA obrigatório no banco continua sem homologação hospedada; retomar somente com os critérios do [runbook de implantação](security/MFA_OBRIGATORIO_2026-12-07.md) e em janela autorizada. A Home atual permanece em produção. P10 protege Movimentações, Contas e Cartões, não todo o aplicativo.
 
 | Etapa | Estado | Próxima ação e critério |
