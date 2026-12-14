@@ -139,7 +139,7 @@ export function validGtin(value: string | null | undefined): string | null {
     weight = weight === 3 ? 1 : 3;
   }
   const expected = (10 - sum % 10) % 10;
-  return expected === Number(digits.at(-1)) ? digits.padStart(14, '0') : null;
+  return expected === Number(digits[digits.length - 1]) ? digits.padStart(14, '0') : null;
 }
 
 export function classifyProduct(input: ProductIdentityInput): ProductIdentity {
