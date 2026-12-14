@@ -49,17 +49,18 @@ export interface OFXStatementBalance {
   date: string;
 }
 
-function tagValue(block: string, tag: string): string | null {
-  const m = block.match(new RegExp(`<${tag}>([^<\\r\\n]+)`, 'i'));
-  return m?.[1]?.trim() || null;
+function uniqueTagValue(block: string, tag: string): string | null {
+  const matches = [...block.matchAll(new RegExp('<' + tag + '>([^<\\r\\n]*)', 'gi'))];
+  return matches.length === 1 ? matches[0]?.[1]?.trim() || null : null;
 }
 
 function ofxDate(raw: string | null): string | null {
-  if (!raw) return null;
-  const d = raw.replace(/\[.*$/, '').replace(/\D/g, '');
-  if (d.length < 8) return null;
-  const iso = `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}`;
-  const dt = new Date(`${iso}T12:00:00Z`);
+  // OFX Banking 2.3 §3.2.8.2: data civil e, opcionalmente, hora/fração/fuso.
+  // O horário é validado, mas não desloca a data que consta no extrato.
+  const parts = raw?.match(/^(\d{4})(\d{2})(\d{2})(?:(?:[01]\d|2[0-3])[0-5]\d(?:[0-5]\d|60)(?:\.\d{1,3})?)?(?: *\[[+-]?\d{1,2}(?:\.\d+)?(?::[A-Za-z][A-Za-z0-9_+/-]*)?\])?$/);
+  if (!parts) return null;
+  const iso = [parts[1], parts[2], parts[3]].join('-');
+  const dt = new Date(iso + 'T12:00:00Z');
   return !Number.isNaN(dt.getTime()) && dt.toISOString().slice(0, 10) === iso ? iso : null;
 }
 
@@ -96,8 +97,8 @@ export function extractOFXStatementBalance(text: string): OFXStatementBalance | 
   const blocks = markup.match(/<LEDGERBAL>[\s\S]*?(?:<\/LEDGERBAL>|(?=<AVAILBAL>)|(?=<\/STMTRS>)|$)/gi);
   if (!blocks || blocks.length !== 1) return null;
   const block = blocks[0] ?? '';
-  const cents = ofxAmountCents(tagValue(block, 'BALAMT'));
-  const date = ofxDate(tagValue(block, 'DTASOF'));
+  const cents = ofxAmountCents(uniqueTagValue(block, 'BALAMT'));
+  const date = ofxDate(uniqueTagValue(block, 'DTASOF'));
   if (cents === null || date === null) return null;
   return { cents, date };
 }
