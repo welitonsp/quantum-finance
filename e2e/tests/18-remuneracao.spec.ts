@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { dismissOnboardingIfPresent } from '../helpers/onboarding';
 
-function fixture({ short = false, differentNet = false } = {}) {
+function fixture({ short = false, differentNet = false, prior = false } = {}) {
   const contents = (cells: [number, number, string][]) => cells.map(
     ([x, y, text]) => `BT /F1 10 Tf 1 0 0 1 ${x} ${y} Tm (${text}) Tj ET`,
   ).join('\n') + '\n';
@@ -9,10 +9,10 @@ function fixture({ short = false, differentNet = false } = {}) {
   const pages = [
     contents([
       [48, 810, 'CONTRACHEQUE FICTICIO - SOMENTE TESTE'],
-      [48, 770, 'Referencia'], [48, 758, '09/2030'],
+      [48, 770, 'Referencia'], [48, 758, prior ? '08/2030' : '09/2030'],
       [48, 740, 'Nome Servidor'], [48, 728, 'Cadastro Ficticio Nao Exibir'],
       ...label,
-      [48, 674, '100001 Salario de teste'], [325, 674, '1'], [548, 674, '5.240,10'],
+      [48, 674, '100001 Salario de teste'], [325, 674, '1'], [548, 674, prior ? '5.040,10' : '5.240,10'],
       [48, 654, '100002 Adicional de teste'], [548, 654, '120,03'],
       [48, 644, 'de atividade ficticia'],
     ]),
@@ -20,7 +20,7 @@ function fixture({ short = false, differentNet = false } = {}) {
       ...label,
       ...(!short ? [[48, 674, '200001 Desconto de teste'], [325, 674, '2 de 6'], [548, 674, '500,08']] as [number, number, string][] : []),
       [48, 620, 'Rendimentos'], [225, 620, 'Descontos'], [390, 620, 'Liquido'],
-      [48, 608, '5.360,13'], [225, 608, '500,08'], [390, 608, differentNet ? '4.860,04' : '4.860,05'],
+      [48, 608, prior ? '5.160,13' : '5.360,13'], [225, 608, '500,08'], [390, 608, differentNet ? '4.860,04' : prior ? '4.660,05' : '4.860,05'],
     ]),
   ];
   const stream = (text: string) => `<< /Length ${Buffer.byteLength(text)} >>\nstream\n${text}endstream`;
@@ -80,4 +80,37 @@ test('confere duas páginas no RHNet sem persistir e recusa leitura parcial', as
   await page.getByRole('banner').getByRole('button', { name: 'Desativar modo privacidade' }).click();
   await expect(section.getByRole('list', { name: 'Rubricas conferidas' })).toHaveCount(0);
   expect(writes).toEqual([]);
+});
+
+test('explica o líquido entre meses apenas com confirmação e apaga comparação ao trocar o PDF', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/');
+  await dismissOnboardingIfPresent(page);
+  await page.getByRole('navigation', { name: 'Módulos do sistema' }).getByRole('button', { name: 'Planejamento', exact: true }).click();
+  const section = page.getByRole('region', { name: 'Remuneração', exact: true });
+  const input = section.getByLabel('Selecionar contracheque em PDF');
+  const pdf = (prior = false) => ({ name: 'fixture.pdf', mimeType: 'application/pdf', buffer: fixture({ prior }) });
+  await input.setInputFiles(pdf());
+  const other = section.getByLabel('Selecionar outro mês em PDF');
+  await other.setInputFiles(pdf());
+  await expect(section.getByRole('alert')).toHaveText(/mesma competência/);
+
+  await other.setInputFiles(pdf(true));
+  const confirm = section.getByRole('checkbox', { name: /mesma fonte pagadora/ });
+  const impacts = section.getByRole('list', { name: 'Impacto das rubricas no líquido' });
+  await expect(confirm).toBeVisible();
+  await expect(impacts).toHaveCount(0);
+  await confirm.check();
+  await expect(section.getByText(/variação de \+R\$\s*200,00 no líquido/)).toBeVisible();
+  await expect(impacts.getByText('Salario de teste (provento)')).toBeVisible();
+
+  await input.setInputFiles(pdf(true));
+  await expect(confirm).toHaveCount(0);
+  await expect(impacts).toHaveCount(0);
+  await other.setInputFiles(pdf());
+  await expect(confirm).not.toBeChecked();
+  await confirm.check();
+  await expect(impacts).toBeVisible();
+  await page.getByRole('banner').getByRole('button', { name: 'Ativar modo privacidade' }).click();
+  await expect(impacts).toHaveCount(0);
 });

@@ -2,14 +2,13 @@ import { useId, useRef, useState, type ChangeEvent } from 'react';
 import { usePrivacy } from '../../contexts/PrivacyContext';
 import { fromCentavos, type Centavos } from '../../shared/types/money';
 import type { RhnetPreview } from './readRhnetPayslip';
+import { compareRhnetPayslips } from './compareRhnetPayslips';
 
 const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 const format = (value: Centavos) => brl.format(fromCentavos(value));
 
-function Reader() {
-  const inputId = useId();
+function useLocalPayslip() {
   const request = useRef(0);
-  const input = useRef<HTMLInputElement>(null);
   const [state, setState] = useState<
     { type: 'idle' | 'loading' } | { type: 'error'; message: string } | { type: 'ready'; preview: RhnetPreview }
   >({ type: 'idle' });
@@ -39,22 +38,63 @@ function Reader() {
   function clear() {
     request.current++;
     setState({ type: 'idle' });
-    input.current?.focus();
   }
 
+  return { state, read, clear };
+}
+
+const monthLabel = (value: string) => value.split('-').reverse().join('/');
+const signed = (value: Centavos) => value > 0 ? `+${format(value)}` : format(value);
+
+function Comparison({ primary }: { primary: RhnetPreview }) {
+  const inputId = useId();
+  const [confirmed, setConfirmed] = useState(false);
+  const { state, read, clear } = useLocalPayslip();
+  const result = state.type === 'ready' ? compareRhnetPayslips(primary, state.preview, confirmed) : null;
+  return <fieldset className="mt-4 space-y-2 rounded-lg border border-quantum-fgMuted/25 p-3">
+    <legend className="px-1 text-sm font-semibold">Por que o líquido mudou?</legend>
+    <label htmlFor={inputId} className="block text-sm">Selecionar outro mês em PDF</label>
+    <input id={inputId} type="file" accept="application/pdf,.pdf" className="block max-w-full text-sm"
+      onChange={event => { if (event.currentTarget.files?.length) setConfirmed(false); void read(event); }} />
+    {state.type === 'loading' && <p role="status">Conferindo o segundo PDF…</p>}
+    {state.type === 'error' && <p role="alert" className="text-sm">{state.message}</p>}
+    {state.type !== 'idle' && <button type="button" onClick={() => { clear(); setConfirmed(false); }} className="rounded border border-quantum-fgMuted px-3 py-2 text-sm">Limpar comparação</button>}
+    {result?.status === 'same-month' && <p role="alert" className="text-sm">Os dois PDFs têm a mesma competência. Escolha outro mês.</p>}
+    {state.type === 'ready' && result?.status !== 'same-month' && <label className="flex items-start gap-2 text-sm">
+      <input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.currentTarget.checked)} />
+      <span>Confirmo que os dois PDFs são da mesma fonte pagadora e de folhas mensais, sem 13º ou folha complementar.</span>
+    </label>}
+    {result?.status === 'inconsistent' && <p role="alert" className="text-sm">A soma das rubricas não explica o líquido. Não foi possível comparar.</p>}
+    {result?.status === 'ready' && <div className="space-y-2 text-sm">
+      <p role="status" className="font-medium">
+        {monthLabel(result.older)} → {monthLabel(result.newer)}: {result.delta === 0 ? 'líquido sem alteração' : `variação de ${signed(result.delta)} no líquido`}.
+      </p>
+      {result.impacts.length ? <ul aria-label="Impacto das rubricas no líquido" className="divide-y divide-quantum-fgMuted/20">
+        {result.impacts.map(item => <li key={`${item.nature}:${item.code}`} className="flex flex-wrap justify-between gap-2 py-2">
+          <span>{item.description} ({item.nature.toLowerCase()})</span><span className="tabular-nums">{signed(item.impact)}</span>
+        </li>)}
+      </ul> : <p>Nenhuma rubrica mudou de valor.</p>}
+    </div>}
+  </fieldset>;
+}
+
+function Reader() {
+  const inputId = useId();
+  const input = useRef<HTMLInputElement>(null);
+  const { state, read, clear } = useLocalPayslip();
   const preview = state.type === 'ready' ? state.preview : null;
   return <>
     <label htmlFor={inputId} className="block text-sm font-medium">Selecionar contracheque em PDF</label>
     <input ref={input} id={inputId} type="file" accept="application/pdf,.pdf" onChange={read} className="mt-2 block max-w-full text-sm" />
     {state.type === 'loading' && <p role="status">Conferindo as páginas do PDF…</p>}
     {state.type === 'error' && <p role="alert" className="mt-2 text-sm text-quantum-fg">{state.message}</p>}
-    {state.type !== 'idle' && <button type="button" onClick={clear} className="mt-3 rounded border border-quantum-fgMuted px-3 py-2 text-sm">
+    {state.type !== 'idle' && <button type="button" onClick={() => { clear(); input.current?.focus(); }} className="mt-3 rounded border border-quantum-fgMuted px-3 py-2 text-sm">
       Limpar conferência
     </button>}
     {preview && <div className="mt-4 space-y-4">
       <p role="status" className="text-sm font-medium">Totais conferidos até o centavo.</p>
       <dl className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
-        <div><dt>Competência</dt><dd>{preview.reference.split('-').reverse().join('/')}</dd></div>
+        <div><dt>Competência</dt><dd>{monthLabel(preview.reference)}</dd></div>
         <div><dt>Bruto</dt><dd className="tabular-nums">{format(preview.gross)}</dd></div>
         <div><dt>Descontos</dt><dd className="tabular-nums">{format(preview.discounts)}</dd></div>
         <div><dt>Líquido</dt><dd className="tabular-nums">{format(preview.net)}</dd></div>
@@ -65,6 +105,7 @@ function Reader() {
           <span className="tabular-nums">{format(item.cents)}</span>
         </li>)}
       </ul>
+      <Comparison primary={preview} />
     </div>}
   </>;
 }
