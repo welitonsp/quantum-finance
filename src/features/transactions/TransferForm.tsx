@@ -26,6 +26,14 @@ interface Props {
   initialValues?: TransferInitialValues;
 }
 
+type TransferAttempt = {
+  uid: string;
+  dto: TransferCreateDTO;
+  key: string;
+  fromName: string;
+  toName: string;
+};
+
 function formatFormMoney(raw: string): string | null {
   if (!raw.trim()) return null;
   try {
@@ -52,25 +60,47 @@ export default function TransferForm({ uid, accounts, onClose, initialValues }: 
   const [isSubmitting,  setIsSubmitting]  = useState(false);
   const [error,         setError]         = useState('');
   const [saved,         setSaved]         = useState(false);
-  const [pending, setPending] = useState<{ uid: string; dto: TransferCreateDTO; key: string }>();
+  const [pending, setPending] = useState<TransferAttempt>();
+  const [exitKey, setExitKey] = useState<string>();
   const submissionLocked = useRef(false);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const retry = pending?.uid === uid ? pending : undefined;
+  const askingToLeave = retry !== undefined && exitKey === retry.key;
   const close = useCallback(() => {
-    if (!submissionLocked.current || saved) onClose();
-  }, [onClose, saved]);
+    if (submissionLocked.current && !saved) return;
+    if (retry) {
+      setExitKey(retry.key);
+    } else {
+      onClose();
+    }
+  }, [onClose, saved, retry]);
 
   const valueRef = useRef<HTMLInputElement>(null);
+  const leaveCancelRef = useRef<HTMLButtonElement>(null);
+  const submitRef = useRef<HTMLButtonElement>(null);
+
+  const keepReviewing = useCallback(() => {
+    setExitKey(undefined);
+    submitRef.current?.focus();
+  }, []);
+
+  useEffect(() => {
+    if (askingToLeave) leaveCancelRef.current?.focus();
+  }, [askingToLeave]);
 
   useEffect(() => {
     valueRef.current?.focus();
   }, []);
 
   useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (askingToLeave) keepReviewing();
+      else close();
+    };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, [close]);
+  }, [askingToLeave, close, keepReviewing]);
 
   useEffect(() => () => clearTimeout(closeTimer.current), []);
 
@@ -80,15 +110,28 @@ export default function TransferForm({ uid, accounts, onClose, initialValues }: 
   const preview = formatFormMoney(value);
   const sameAccount = fromAccountId && toAccountId && fromAccountId === toAccountId;
   const fieldsDisabled = Boolean(retry) || isSubmitting || saved;
-  const canSubmit = fromAccountId && toAccountId && !sameAccount && value.trim() && date;
+  const origin = originAccounts.find(a => a.id === fromAccountId);
+  const destination = destinationAccounts.find(a => a.id === toAccountId);
+  const unavailableOrigin = !!fromAccountId && !origin;
+  const unavailableDestination = !!toAccountId && !destination;
+  const accountWarning = !fieldsDisabled && (unavailableOrigin || unavailableDestination)
+    ? unavailableOrigin && unavailableDestination
+      ? 'As contas de origem e de destino não estão mais disponíveis. Escolha outras contas.'
+      : unavailableOrigin
+        ? 'A conta de origem não está mais disponível. Escolha outra conta.'
+        : 'A conta de destino não está mais disponível. Escolha outra conta.'
+    : null;
+  const canSubmit = !!origin && !!destination && !sameAccount && value.trim() && date;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if ((!canSubmit && !retry) || submissionLocked.current || saved) return;
     setError('');
+    setExitKey(undefined);
 
     let attempt = retry;
     if (!attempt) {
+      if (!origin || !destination) return;
       let cents: Centavos;
       try {
         cents = toCentavos(value);
@@ -104,7 +147,7 @@ export default function TransferForm({ uid, accounts, onClose, initialValues }: 
         date,
         ...(description.trim() ? { description: description.trim() } : {}),
       };
-      attempt = { uid, dto, key: crypto.randomUUID() };
+      attempt = { uid, dto, key: crypto.randomUUID(), fromName: origin.name, toName: destination.name };
     }
 
     submissionLocked.current = true;
@@ -221,15 +264,15 @@ export default function TransferForm({ uid, accounts, onClose, initialValues }: 
               <select
                 id="tf-from"
                 disabled={fieldsDisabled}
-                value={fromAccountId}
+                value={retry ? retry.dto.fromAccountId : origin ? fromAccountId : ''}
                 onChange={e => setFromAccountId(e.target.value)}
                 className="w-full px-3 py-2.5 bg-quantum-card border border-quantum-border rounded-xl text-sm text-quantum-fg focus:outline-none focus:ring-2 focus:ring-blue-500/50"
                 required
               >
                 <option value="">Selecione a conta de origem</option>
-                {originAccounts.map(a => (
-                  <option key={a.id} value={a.id}>{a.name}</option>
-                ))}
+                {retry
+                  ? <option value={retry.dto.fromAccountId}>{retry.fromName}</option>
+                  : originAccounts.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
               </select>
             </div>
 
@@ -241,15 +284,15 @@ export default function TransferForm({ uid, accounts, onClose, initialValues }: 
               <select
                 id="tf-to"
                 disabled={fieldsDisabled}
-                value={toAccountId}
+                value={retry ? retry.dto.toAccountId : destination ? toAccountId : ''}
                 onChange={e => setToAccountId(e.target.value)}
                 className="w-full px-3 py-2.5 bg-quantum-card border border-quantum-border rounded-xl text-sm text-quantum-fg focus:outline-none focus:ring-2 focus:ring-blue-500/50"
                 required
               >
                 <option value="">Selecione a conta de destino</option>
-                {destinationAccounts.map(a => (
-                  <option key={a.id} value={a.id}>{a.name}</option>
-                ))}
+                {retry
+                  ? <option value={retry.dto.toAccountId}>{retry.toName}</option>
+                  : destinationAccounts.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
               </select>
               {sameAccount && (
                 <p className="text-xs text-red-400 mt-1 pl-1">Origem e destino não podem ser iguais.</p>
@@ -273,6 +316,18 @@ export default function TransferForm({ uid, accounts, onClose, initialValues }: 
               />
             </div>
 
+            {accountWarning && <p role="alert" className="text-xs text-red-300">{accountWarning}</p>}
+            {askingToLeave && (
+              <div role="group" aria-label="Sair com transferência pendente" className="space-y-2 rounded-xl border border-quantum-border p-3">
+                <p className="text-xs text-quantum-fg">A transferência pode já ter sido registrada. Se sair, confira Movimentações antes de registrar outra.</p>
+                <button ref={leaveCancelRef} type="button" onClick={keepReviewing} className="block min-h-11 text-sm font-semibold text-quantum-fg">
+                  Continuar conferindo
+                </button>
+                <button type="button" onClick={onClose} className="block min-h-11 text-sm text-quantum-fgMuted">
+                  Sair e conferir em Movimentações
+                </button>
+              </div>
+            )}
             {error && (
               <div role="alert" className="flex items-start gap-2 p-3 bg-red-500/10 border border-red-500/20 rounded-xl">
                 <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
@@ -282,6 +337,7 @@ export default function TransferForm({ uid, accounts, onClose, initialValues }: 
 
             <button
               type="submit"
+              ref={submitRef}
               disabled={(!canSubmit && !retry) || isSubmitting || saved}
               className="w-full flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-semibold transition-colors duration-200 bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-50 disabled:cursor-not-allowed"
             >

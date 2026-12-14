@@ -21,7 +21,9 @@
 
 **Saldo OFX publicado:** [#913](https://github.com/welitonsp/quantum-finance/pull/913), SHA `112fdd8`, no [domínio oficial](https://quantum-finance-pi.vercel.app/). Data malformada, saldo futuro ou campos de saldo/data repetidos não oferecem ajuste de saldo. Lançamentos válidos permanecem importáveis. [CI/Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/49333338926) e [Security](https://github.com/welitonsp/quantum-finance/actions/runs/49333338890) passaram.
 
-**C06 · unidade monetária do OFX.** Bloquear a importação ao detectar moeda padrão diferente de BRL, valor de lançamento ainda não convertido para reais ou moeda explicitamente ambígua. Preservar BRL com moeda original apenas informativa e OFX legado sem declaração quando não houver outro indício. Não converte nem grava saldos, lançamentos ou alterações no banco quando a moeda não pode ser confirmada. C04/C06 seguem abertos.
+**Moeda do OFX publicada:** [#914](https://github.com/welitonsp/quantum-finance/pull/914), SHA `4f665a6`, no [domínio oficial](https://quantum-finance-pi.vercel.app/). Recusa moeda não BRL ou indicação ambígua sem ajustar o saldo. Mantém OFX em reais e legado sem outro indício de moeda. [CI/Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/49339628362) e [Security](https://github.com/welitonsp/quantum-finance/actions/runs/49339628382) aprovados.
+
+**C03/C07 · formulário de transferências.** Validar novamente as contas antes do primeiro envio, preservar os nomes e os dados do pedido original quando a confirmação estiver pendente, e pedir uma decisão explícita antes de fechar o formulário nesse estado. Não muda a data, a gravação, a política server-side de idempotência ou a lógica de saldos. C03/C07 seguem abertos.
 
 **Pausados:** revisão da Home “Hoje”, backup real e migrations no banco hospedado. O MFA obrigatório no banco continua sem homologação hospedada; retomar somente com os critérios do [runbook de implantação](security/MFA_OBRIGATORIO_2026-12-07.md) e em janela autorizada. A Home atual permanece em produção. P10 protege Movimentações, Contas e Cartões, não todo o aplicativo.
 
