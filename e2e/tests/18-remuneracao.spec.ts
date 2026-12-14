@@ -230,3 +230,38 @@ test('abre a ficha anual local, mantém meses em branco e recusa total divergent
   await expect(panel).toHaveCount(0);
   expect(writes).toEqual([]);
 });
+
+test('explica a variação entre competências da ficha anual e limpa a análise ao trocar o PDF', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/');
+  await dismissOnboardingIfPresent(page);
+  await page.getByRole('navigation', { name: 'Módulos do sistema' }).getByRole('button', { name: 'Planejamento', exact: true }).click();
+  const section = page.getByRole('region', { name: 'Remuneração', exact: true });
+  const input = section.getByLabel('Selecionar contracheque em PDF');
+  const select = (buffer: Buffer) => input.setInputFiles({ name: 'ficha-ficticia.pdf', mimeType: 'application/pdf', buffer });
+  await select(annualFixture());
+  const analysis = section.getByRole('group', { name: 'Por que o líquido da ficha mudou?' });
+  const first = analysis.getByLabel('Primeiro mês da comparação');
+  const second = analysis.getByLabel('Segundo mês da comparação');
+  const impacts = analysis.getByRole('list', { name: 'Impacto das rubricas da ficha no líquido' });
+  await first.selectOption('1');
+  await second.selectOption('1');
+  await expect(analysis.getByRole('alert')).toHaveText('Selecione dois meses diferentes.');
+  await expect(impacts).toHaveCount(0);
+  await second.selectOption('0');
+  await expect(analysis.getByRole('status')).toHaveText(/01\/2031 → 02\/2031: variação de \+R\$\s*100,00 no líquido/);
+  await expect(impacts.getByText('Extra de exemplo em folha (provento)')).toBeVisible();
+  await expect(impacts.getByText(/^\+R\$\s*100,00$/)).toBeVisible();
+  await second.selectOption('2');
+  await expect(analysis.getByRole('status')).toHaveText(/02\/2031 → 03\/2031: variação de -R\$\s*100,00 no líquido/);
+  await expect(impacts.getByText(/^-R\$\s*100,00$/)).toBeVisible();
+  await select(annualFixture());
+  await expect(first).toHaveValue('');
+  await expect(second).toHaveValue('');
+  await expect(impacts).toHaveCount(0);
+  await first.selectOption('0');
+  await second.selectOption('1');
+  await expect(impacts).toBeVisible();
+  await page.getByRole('banner').getByRole('button', { name: 'Ativar modo privacidade' }).click();
+  await expect(analysis).toHaveCount(0);
+});
