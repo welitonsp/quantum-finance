@@ -7,9 +7,11 @@
  */
 import Decimal from 'decimal.js';
 
-export type ProductCategory =
-  | 'Mercearia' | 'Hortifruti' | 'Carnes e peixes' | 'Frios e laticínios'
-  | 'Padaria' | 'Bebidas' | 'Limpeza' | 'Higiene e beleza' | 'Pet' | 'Farmácia' | 'Não classificado';
+export const PRODUCT_CATEGORIES = [
+  'Mercearia', 'Hortifruti', 'Carnes e peixes', 'Frios e laticínios',
+  'Padaria', 'Bebidas', 'Limpeza', 'Higiene e beleza', 'Pet', 'Farmácia', 'Não classificado',
+] as const;
+export type ProductCategory = (typeof PRODUCT_CATEGORIES)[number];
 
 export interface ProductIdentityInput {
   description: string;
