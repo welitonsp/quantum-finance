@@ -523,6 +523,27 @@ describe('ImportButton — ajuste de saldo OFX', () => {
     expect(save).not.toHaveBeenCalled();
   });
 
+  it('não usa saldo futuro para ajustar a conta, mas permite importar', async () => {
+    const save = vi.fn().mockResolvedValue({ added: 1, duplicates: 0 });
+    await openStatement([first], [], save, '2099-12-05');
+    fireEvent.click(await screen.findByRole('button', { name: 'Revisar vínculos' }));
+    expect(screen.getByText(/a data do saldo do extrato está no futuro/i)).toBeVisible();
+    expect(screen.queryByRole('checkbox', { name: /Ajustar saldo para/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Importar 1 transação' }));
+    await screen.findByText('Ingestão Concluída');
+    expect(save).toHaveBeenCalledOnce();
+    expect(balanceMock).not.toHaveBeenCalled();
+  });
+
+  it('não oferece ajuste isolado para saldo futuro em extrato reimportado', async () => {
+    const save = vi.fn();
+    await openStatement([first], [{ ...first, id: 'anterior', accountId: 'acc-a' }], save, '2099-12-05');
+    expect(await screen.findByText(/a data do saldo do extrato está no futuro/i)).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Ajustar saldo' })).not.toBeInTheDocument();
+    expect(balanceMock).not.toHaveBeenCalled();
+    expect(save).not.toHaveBeenCalled();
+  });
+
   it('não oferece ajuste quando uma linha foi descartada na conciliação', async () => {
     const save = vi.fn().mockResolvedValue({ added: 1, duplicates: 0 });
     reconcileRowsMock.mockImplementationOnce(rows => rows.slice(0, 1));
