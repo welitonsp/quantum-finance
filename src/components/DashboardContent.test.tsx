@@ -84,6 +84,8 @@ vi.mock('./QuantumInsights', () => ({ default: () => <div data-testid="quantum-i
 vi.mock('./TimelineWidget', () => ({ default: () => <div data-testid="timeline-widget" /> }));
 
 import DashboardContent from './DashboardContent';
+import { projectCardInvoices } from '../lib/cardProjection';
+import { buildForecastEvents } from '../features/simulation/forecastMonteCarlo';
 import { getDashboardCommitmentsCoverage } from './dashboard/dashboardCommitmentsCoverage';
 
 const cents = (value: number): Centavos => value as Centavos;
@@ -468,6 +470,81 @@ describe('DashboardContent budget alerts', () => {
     expect(screen.getByTestId('proactive-briefing')).toHaveAttribute('data-projection', 'true');
     expect(screen.queryByText(/Projeção do Briefing IA pausada/)).not.toBeInTheDocument();
     expect(mockUseForecast).toHaveBeenLastCalledWith(expect.any(Array), expect.any(Number), 30, expect.anything(), true);
+  });
+
+  it.each([
+    ['2026-12-14', 15000, [{ day: 14, amount: -70 }]],
+    ['2026-12-14', 22000, []],
+    ['2026-12-40', 15000, [{ day: 14, amount: -70 }]],
+    [undefined, 15000, [{ day: 14, amount: -70 }]],
+  ] as const)('pausa o Briefing IA com pagamento sem data confirmada (%s, %s)', async (paymentDate, amount, unsafeEvents) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      const today = new Date(2026, 11, 13, 12);
+      vi.setSystemTime(today);
+      const card = { ...creditCardWithInvoice(22000), closingDay: 20, dueDay: 27 };
+      const charge = transaction({ id: 'charge', cardId: card.id, date: '2026-12-10', value_cents: cents(22000) });
+      const makePayment = (date: Transaction['date']) => transaction({
+        id: 'payment', cardId: card.id, date, paidInvoiceMonth: '2026-11', value_cents: cents(amount),
+      });
+      const renderProps = (payment: Transaction) => {
+        const transactions = [charge, payment];
+        const projection = projectCardInvoices({
+          cardId: card.id, closingDay: card.closingDay, dueDay: card.dueDay, limitCents: cents(100000),
+          referenceDateISO: '2026-12-13', transactions,
+        });
+        return { transactions, props: {
+          briefingAllowed: true, saldoIsCash: true, cashForecastBalanceReady: true,
+          spendingCommitmentsStatus: 'ready' as const,
+          creditCards: [{ ...card, metrics: { ...card.metrics, invoicePaymentOptions: projection.invoicePaymentOptions } }],
+        } };
+      };
+      const confirmed = renderProps(makePayment('2026-12-13'));
+      const unconfirmed = renderProps(makePayment(paymentDate as Transaction['date']));
+      expect(buildForecastEvents([], unconfirmed.props.creditCards, today)).toEqual(unsafeEvents);
+      const { rerender } = renderDashboard(confirmed.transactions, confirmed.props);
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Expandir Saúde Financeira' })); });
+      const previous = await screen.findByTestId('proactive-briefing', undefined, { timeout: 3500 });
+      expect(previous).toHaveAttribute('data-projection', 'true');
+
+      rerender(dashboardElement(unconfirmed.transactions, unconfirmed.props));
+      expect(mockUseForecast).toHaveBeenLastCalledWith(expect.any(Array), expect.any(Number), 30, undefined, false);
+      expect(screen.getByTestId('proactive-briefing')).toHaveAttribute('data-projection', 'false');
+      expect(previous).not.toBeInTheDocument();
+      expect(screen.getByText(/Confira a data de pagamento da fatura/)).toBeInTheDocument();
+
+      rerender(dashboardElement(confirmed.transactions, confirmed.props));
+      expect(screen.getByTestId('proactive-briefing')).toHaveAttribute('data-projection', 'true');
+      expect(mockUseForecast).toHaveBeenLastCalledWith(expect.any(Array), expect.any(Number), 30, unsafeEvents, true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each([
+    ['outra fatura', '2026-10', 27, [{ day: 14, amount: -220 }]],
+    ['fora dos 30 dias', '2026-11', 12, []],
+  ] as const)('mantém o Briefing IA quando o pagamento futuro é de %s', (_label, paidInvoiceMonth, dueDay, events) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date(2026, 11, 13, 12));
+      const card = { ...creditCardWithInvoice(22000), closingDay: 20, dueDay };
+      const txs = [
+        transaction({ id: 'charge', cardId: card.id, date: '2026-12-10', value_cents: cents(22000) }),
+        transaction({ id: 'payment', cardId: card.id, date: '2026-12-14', paidInvoiceMonth, value_cents: cents(15000) }),
+      ];
+      const projection = projectCardInvoices({
+        cardId: card.id, closingDay: card.closingDay, dueDay: card.dueDay, limitCents: cents(100000),
+        referenceDateISO: '2026-12-13', transactions: txs,
+      });
+      renderDashboard(txs, {
+        briefingAllowed: true, saldoIsCash: true, cashForecastBalanceReady: true, spendingCommitmentsStatus: 'ready',
+        creditCards: [{ ...card, metrics: { ...card.metrics, invoicePaymentOptions: projection.invoicePaymentOptions } }],
+      });
+      expect(mockUseForecast).toHaveBeenLastCalledWith(expect.any(Array), expect.any(Number), 30, events, true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('preserva a projeção histórica no legado, que não calcula eventos de compromissos', async () => {

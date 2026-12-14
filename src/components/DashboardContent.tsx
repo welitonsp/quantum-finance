@@ -47,7 +47,7 @@ const EconomyChallengeWidget = lazy(() => import('./EconomyChallengeWidget'));
 const GoalsPanel = lazy(() => import('./GoalsPanel'));
 import AnomalyAlerts from './AnomalyAlerts';
 import CentroComandoWidget from './CentroComandoWidget';
-import { cardsWithUnconfirmedInvoicePayments } from '../lib/cardProjection';
+import { cardsWithUnconfirmedInvoicePayments, projectCardInvoices } from '../lib/cardProjection';
 import { todayLocalISO } from '../shared/lib/txDate';
 import { DashboardSection, Spinner } from '../shared/components/ui';
 import type { TimeRange } from '../hooks/useFinancialData';
@@ -191,12 +191,37 @@ export default function DashboardContent({
     : !cashForecastBalanceReady ? 'Projeção de caixa pausada. Não foi possível confirmar o saldo de referência.'
     : null;
 
+  const historyReady = historyCoverage === 'complete';
+  const todayISO = todayLocalISO();
+  const cardsWithUnconfirmedPayment = useMemo(
+    () => historyReady ? cardsWithUnconfirmedInvoicePayments(txSet, todayISO) : new Set<string>(),
+    [historyReady, txSet, todayISO],
+  );
+  const briefingHasUnconfirmedInvoice = useMemo(() => {
+    if (!briefingAllowed || !saldoIsCash || !cashForecastBalanceReady || spendingCommitmentsStatus !== 'ready'
+      || cardsWithUnconfirmedPayment.size === 0) return false;
+    const referenceDay = new Date(`${todayISO}T12:00:00`);
+    return creditCards.some(card => {
+      if (!cardsWithUnconfirmedPayment.has(card.id)) return false;
+      // A opção aberta some dos indicadores quando o pagamento cobre toda a fatura.
+      const confirmed = projectCardInvoices({
+        cardId: card.id, closingDay: card.closingDay, dueDay: card.dueDay,
+        limitCents: card.metrics.limitCents, transactions: txSet,
+        referenceDateISO: todayISO, paymentCutoff: 'reference-date',
+      });
+      const before = buildForecastEvents([], [card], referenceDay)[0];
+      const after = buildForecastEvents([], [{ metrics: confirmed }], referenceDay)[0];
+      return before?.amount !== after?.amount || before?.day !== after?.day;
+    });
+  }, [briefingAllowed, saldoIsCash, cashForecastBalanceReady, spendingCommitmentsStatus, cardsWithUnconfirmedPayment,
+    creditCards, todayISO, txSet]);
+
   // Saldo de caixa: salário, recorrentes e faturas entram no Monte Carlo no dia
   // em que acontecem (em vez de diluídos na média diária).
-  const briefingNeedsCommitments = saldoIsCash && spendingCommitmentsStatus !== 'ready';
+  const briefingNeedsCommitments = saldoIsCash && (spendingCommitmentsStatus !== 'ready' || briefingHasUnconfirmedInvoice);
   const forecastEvents = useMemo(
-    () => (saldoIsCash && !briefingNeedsCommitments ? buildForecastEvents(recurringTasks, creditCards) : undefined),
-    [saldoIsCash, briefingNeedsCommitments, recurringTasks, creditCards],
+    () => (saldoIsCash && !briefingNeedsCommitments ? buildForecastEvents(recurringTasks, creditCards, new Date(`${todayISO}T12:00:00`)) : undefined),
+    [saldoIsCash, briefingNeedsCommitments, recurringTasks, creditCards, todayISO],
   );
 
   // No saldo de caixa, omitir compromissos não confirmados não equivale a zero.
@@ -280,12 +305,6 @@ export default function DashboardContent({
   const StatusIcon  = status === 'CRÍTICO' ? AlertTriangle : status === 'ATENÇÃO' ? Activity : CheckCircle2;
   // Caixa consolidado do servidor independe da paginação do extrato; no
   // modo legado, o saldo calculado usa o extrato local e precisa de cobertura.
-  const historyReady = historyCoverage === 'complete';
-  const todayISO = todayLocalISO(today);
-  const cardsWithUnconfirmedPayment = useMemo(
-    () => historyReady ? cardsWithUnconfirmedInvoicePayments(txSet, todayISO) : new Set<string>(),
-    [historyReady, txSet, todayISO],
-  );
   const heroBalanceReady = cashForecastBalanceReady && (saldoIsCash || historyReady);
   const heroBalanceNotice = !heroBalanceReady
     ? (historyCoverage === 'loading' ? 'Carregando saldo atual…' : 'Saldo atual não confirmado.')
@@ -658,7 +677,9 @@ export default function DashboardContent({
           <p role="status" className="mb-2 text-sm text-quantum-fgMuted">
             {spendingCommitmentsStatus === 'loading'
               ? 'Projeção do Briefing IA pausada enquanto faturas e recorrências carregam.'
-              : 'Projeção do Briefing IA pausada. Faturas ou recorrências não confirmadas.'}
+              : briefingHasUnconfirmedInvoice
+                ? 'Projeção do Briefing IA pausada. Confira a data de pagamento da fatura.'
+                : 'Projeção do Briefing IA pausada. Faturas ou recorrências não confirmadas.'}
           </p>
         )}
         {/* Não reaproveitar texto de uma projeção anterior no resumo só de histórico. */}
