@@ -2,6 +2,7 @@ import { useId, useRef, useState, type ChangeEvent } from 'react';
 import { usePrivacy } from '../../contexts/PrivacyContext';
 import { fromCentavos, type Centavos } from '../../shared/types/money';
 import type { RhnetPreview } from './readRhnetPayslip';
+import PayrollDeductionsReview from './PayrollDeductionsReview';
 import { compareRhnetPayslips } from './compareRhnetPayslips';
 
 const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -105,6 +106,7 @@ function Reader() {
           <span className="tabular-nums">{format(item.cents)}</span>
         </li>)}
       </ul>
+      <PayrollDeductionsReview preview={preview} format={format} />
       <Comparison primary={preview} />
     </div>}
   </>;

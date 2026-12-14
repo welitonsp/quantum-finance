@@ -114,3 +114,38 @@ test('explica o líquido entre meses apenas com confirmação e apaga comparaç�
   await page.getByRole('banner').getByRole('button', { name: 'Ativar modo privacidade' }).click();
   await expect(impacts).toHaveCount(0);
 });
+
+test('categoriza desconto em folha na prévia e descarta a escolha ao trocar ou limpar o PDF', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/');
+  await dismissOnboardingIfPresent(page);
+  await page.getByRole('navigation', { name: 'Módulos do sistema' }).getByRole('button', { name: 'Planejamento', exact: true }).click();
+  const section = page.getByRole('region', { name: 'Remuneração', exact: true });
+  const input = section.getByLabel('Selecionar contracheque em PDF');
+  const pdf = (prior = false) => ({ name: 'fixture.pdf', mimeType: 'application/pdf', buffer: fixture({ prior }) });
+  const group = section.getByRole('group', { name: 'Revisar descontos em folha' });
+  const category = group.getByRole('combobox', { name: /Desconto de teste/ });
+  const writes: string[] = [];
+  page.on('request', request => {
+    if (/200001|500,08|%PDF-/.test(request.postData() ?? '')) writes.push(request.method());
+  });
+  await input.setInputFiles(pdf());
+  await expect(category).toHaveValue('');
+  await category.selectOption('health');
+  await expect(group.getByText('Todas as rubricas foram categorizadas nesta prévia.')).toBeVisible();
+  await expect(group.locator('dd')).toHaveText(/500,08/);
+  await expect(section.getByText(/^R\$\s*4\.860,05$/)).toBeVisible();
+  await group.getByRole('button', { name: 'Limpar categorias' }).click();
+  await expect(category).toHaveValue('');
+  await category.selectOption('payrollLoan');
+  await input.setInputFiles(pdf(true));
+  await expect(section.getByText('08/2030')).toBeVisible();
+  await expect(category).toHaveValue('');
+  await category.selectOption('other');
+  await page.getByRole('banner').getByRole('button', { name: 'Ativar modo privacidade' }).click();
+  await expect(group).toHaveCount(0);
+  await page.getByRole('banner').getByRole('button', { name: 'Desativar modo privacidade' }).click();
+  await input.setInputFiles(pdf());
+  await expect(category).toHaveValue('');
+  expect(writes).toEqual([]);
+});
