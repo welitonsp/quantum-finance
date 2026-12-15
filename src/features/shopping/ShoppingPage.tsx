@@ -17,6 +17,8 @@ import ProductIdentityPanel from './components/ProductIdentityPanel';
 import ProductAliasMemoryPanel from './components/ProductAliasMemoryPanel';
 import { useProductAliasMemory } from './hooks/useProductAliasMemory';
 import { NFCE_LEDGER_ENABLED, recordReceipt, type ReceiptPayload } from './lib/nfceReceiptLedger';
+import { useReceiptLedgerHistory } from './hooks/useReceiptLedgerHistory';
+import NfceReceiptLedgerPanel from './components/NfceReceiptLedgerPanel';
 import ShoppingRadarCard from './components/ShoppingRadarCard';
 import type { AddItemPayload } from './hooks/useShoppingLists';
 
@@ -41,13 +43,14 @@ export default function ShoppingPage({ uid }: Props) {
   const { observations, forProduct, addObservation, referenceReady, refresh: refreshPrices } = usePriceObservations(uid);
   const aliasMemory = useProductAliasMemory(uid);
   const { resumoMensal, salvar: salvarTributos, refresh: refreshTaxes } = useNfceTributos(uid);
+  const { items: fiscalReceipts, loading: receiptsLoading, error: receiptsError, refresh: refreshReceipts } = useReceiptLedgerHistory(uid);
   const recordFiscalReceipt = useCallback(async (payload: ReceiptPayload) => {
     const result = await recordReceipt(payload);
     if (result.status === 'imported' || result.status === 'already_imported') {
-      await Promise.allSettled([refreshPrices?.(), refreshTaxes?.()]);
+      await Promise.allSettled([refreshPrices?.(), refreshTaxes?.(), refreshReceipts()]);
     }
     return result;
-  }, [refreshPrices, refreshTaxes]);
+  }, [refreshPrices, refreshTaxes, refreshReceipts]);
   const [showForm, setShowForm] = useState(false);
   const [showNfceImport, setShowNfceImport] = useState(false);
   const [selectedListId, setSelectedListId] = useState<string | null>(null);
@@ -167,6 +170,7 @@ export default function ShoppingPage({ uid }: Props) {
         </div>
       )}
 
+      {NFCE_LEDGER_ENABLED && <NfceReceiptLedgerPanel receipts={fiscalReceipts} loading={receiptsLoading} error={receiptsError} />}
       <ImpostosDasComprasCard resumo={resumoMensal} />
 
       {/* Radar de Compras — sinal acionável (economia + altas) sobre notas reais */}
