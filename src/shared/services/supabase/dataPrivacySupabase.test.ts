@@ -129,6 +129,23 @@ describe('deleteUserAccountSupabase', () => {
   });
 });
 
+describe('EX02 — credenciais fora da cópia comum', () => {
+  const MARKER = 'TOKEN-PUSH-FICTICIO-0123456789-SINTETICO';
+
+  it('token bruto de push não chega ao arquivo; a data de cadastro permanece', async () => {
+    tableData = { push_tokens: [[{ user_id: 'u1', token: MARKER, created_at: '2026-12-01T10:00:00Z' }]] };
+    await exportAllUserDataSupabase('u1');
+    const [, collections] = mockDownload.mock.calls[0] as unknown as [string, Record<string, unknown[]>];
+    expect(collections['push_tokens']).toEqual([{ created_at: '2026-12-01T10:00:00Z' }]);
+    expect(JSON.stringify(collections)).not.toContain(MARKER);
+  });
+
+  it('a omissão é por tabela: coluna "token" de outra tabela não é tocada', () => {
+    expect(sanitizeExportRow({ id: 'r1', token: 'palavra' }, 'category_rules')).toEqual({ id: 'r1', token: 'palavra' });
+    expect(sanitizeExportRow({ token: MARKER, created_at: 'x' }, 'push_tokens')).toEqual({ created_at: 'x' });
+  });
+});
+
 describe('EX01 — exclusão nunca segue silenciosamente uma cópia incompleta', () => {
   const rpcCalls = () => calls.filter((c) => c.op === 'rpc');
 
