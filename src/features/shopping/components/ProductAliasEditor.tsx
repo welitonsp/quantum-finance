@@ -64,6 +64,14 @@ export default function ProductAliasEditor({ identity, memory }: Props) {
 
   return (
     <div className="pl-6 space-y-2">
+      {!memory.ready && (
+        <button type="button" disabled={busy || memory.loading}
+          onClick={() => void memory.refresh().then(ready => {
+            if (!ready) toast.error('Memória ainda indisponível. Tente novamente.');
+          })} className="text-xs text-quantum-accent underline disabled:opacity-50">
+          {memory.loading ? 'Atualizando memória…' : 'Recarregar memória para continuar'}
+        </button>
+      )}
       {!open && (
         <div className="flex flex-wrap gap-2 items-center">
           <button type="button" onClick={edit} disabled={!memory.ready || busy}
