@@ -35,7 +35,15 @@
 
 ---
 
-## 2. Checklist de Deploy
+## 2. Publicação e retorno no domínio Vercel com Supabase
+
+- [ ] Conferir a [fila atual](PENDENCIAS.md), os PRs simultâneos, o SHA aprovado e a última implantação compatível. O script npm run deploy deste corte aponta para Firebase Hosting.
+- [ ] Conferir checks no SHA, prévia, sinalizadores e compatibilidade entre frontend e esquema. Registrar testes que ficaram de fora do CI.
+- [ ] Se houver mudança de banco, exigir plano específico de recuperação e restauração testada em ambiente isolado. Separar a autorização da publicação da interface.
+- [ ] Após publicação autorizada, conferir domínio, SHA, estado e cenário funcional sem dados pessoais nas evidências.
+- [ ] Em caso de regressão, avaliar compatibilidade da versão anterior com o banco atual antes de restaurar o frontend. Validar domínio e fluxo novamente. Retornar o frontend não reverte dados nem migrations.
+
+### Deploy dos serviços Firebase legados
 
 - [ ] Todos os checks de CI verdes (typecheck/lint/test/rules/functions/build).
 - [ ] E2E Playwright verde (gate de deploy alinhado ao check `E2E Tests (Playwright)`).
@@ -47,7 +55,7 @@
 
 ---
 
-## 3. Checklist de Rollback
+## 3. Rollback dos serviços Firebase legados
 
 - [ ] Identificar o último deploy estável (commit/tag).
 - [ ] App: `firebase hosting:rollback` ou redeploy do artefato anterior.

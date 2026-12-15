@@ -1,0 +1,887 @@
+caminho,alterado_no_intervalo,triagem,linhas,teste_por_convencao,fila_sugerida
+.claude/agents/builder.md,nao,texto,40,nao,AI01
+.claude/agents/worker.md,nao,texto,29,nao,AI01
+.claude/skills/unslop/SKILL.md,nao,texto,236,nao,QA01
+.claude/skills/unslop/SOURCE.md,nao,texto,13,nao,QA01
+.claude/skills/unslop/agents/openai.yaml,nao,texto,4,nao,AI01
+.claude/skills/unslop/references/effects.md,nao,texto,113,nao,QA01
+.claude/skills/unslop/references/refs.md,nao,texto,17,nao,QA01
+.claude/skills/unslop/references/refs/beacon-engraving.webp,nao,so inventario,,nao,QA01
+.claude/skills/unslop/references/refs/meadow-3d.webp,nao,so inventario,,nao,QA01
+.claude/skills/unslop/references/refs/story-dashboard-frames.webp,nao,so inventario,,nao,UI01
+.claude/skills/unslop/references/refs/unslop-dashboard-after.webp,nao,so inventario,,nao,UI01
+.claude/skills/unslop/references/refs/unslop-hero-after.webp,nao,so inventario,,nao,QA01
+.claude/skills/unslop/references/rtl.md,nao,texto,72,nao,QA01
+.claude/skills/unslop/references/signs.md,nao,texto,122,nao,QA01
+.claude/skills/unslop/references/tokens.md,nao,texto,137,nao,QA01
+.claude/skills/unslop/references/visuals.md,nao,texto,84,nao,QA01
+.claude/skills/unslop/scripts/snapshot.mjs,nao,texto,197,nao,QA01
+.claude/skills/unslop/scripts/story-path.mjs,nao,texto,27,nao,QA01
+.claude/skills/unslop/scripts/story.mjs,nao,texto,505,nao,QA01
+.env.example,nao,so inventario,,nao,QA01
+.env.production,nao,so inventario,,nao,QA01
+.firebaserc,nao,so inventario,,nao,OP01
+.github/CODEOWNERS,nao,so inventario,,nao,QA01
+.github/dependabot.yml,nao,texto,56,nao,QA01
+.github/workflows/ci.yml,nao,texto,168,nao,OP01
+.github/workflows/lighthouse.yml,nao,texto,49,nao,OP01
+.github/workflows/security.yml,nao,texto,47,nao,OP01
+.github/workflows/supabase-manual-cash.yml,sim,texto,68,nao,DB01
+.github/workflows/supabase-mfa-local.yml,sim,texto,89,nao,DB01
+.github/workflows/supabase-sql.yml,sim,texto,55,nao,DB01
+.gitignore,nao,so inventario,,nao,QA01
+CLAUDE.md,nao,texto,342,nao,QA01
+FLUXO DE PROCESSO INICIO E FIM.txt,nao,texto,23,nao,QA01
+README.md,nao,texto,165,nao,QA01
+docs/ACCESS_MATRIX.md,nao,texto,41,nao,QA01
+docs/ADR_005_RETENTION_POLICY.md,nao,texto,74,nao,QA01
+docs/AI_AGENT_CONFIRMED_MUTATION_FLOW.md,nao,texto,154,nao,AI01
+docs/AI_AGENT_GUARDRAILS.md,nao,texto,108,nao,AI01
+docs/AI_DECISION_JOURNAL.md,nao,texto,83,nao,QA01
+docs/AI_RESPONSE_CONTRACT.md,nao,texto,74,nao,QA01
+docs/AI_TOOL_ROUTER.md,nao,texto,138,nao,QA01
+docs/ARCHITECTURE_LAYERS.md,nao,texto,81,nao,QA01
+docs/ARCHITECTURE_RISK_REGISTER.md,nao,texto,91,nao,QA01
+docs/CHECKLISTS.md,nao,texto,76,nao,QA01
+docs/CI_SETUP.md,nao,texto,73,nao,QA01
+docs/CORRELATION_ID_CONTRACT.md,nao,texto,76,nao,QA01
+docs/DATA_INVENTORY.md,nao,texto,39,nao,QA01
+docs/DECISOES-ARQUITETURA.md,nao,texto,148,nao,QA01
+docs/FINANCIAL_INTEGRITY.md,nao,texto,77,nao,QA01
+docs/HISTORICO-FASES.md,nao,texto,595,nao,QA01
+docs/IMPORT_PIPELINE.md,nao,texto,384,nao,OF01
+docs/INCIDENT_RESPONSE.md,nao,texto,66,nao,QA01
+docs/PENDENCIAS.md,sim,texto,251,nao,QA01
+docs/PORTABILIDADE-E-RECUPERACAO.md,nao,texto,25,nao,QA01
+docs/RIPD.md,nao,texto,96,nao,QA01
+docs/SECURITY.md,nao,texto,49,nao,QA01
+docs/UI_UX_ARCHITECTURE.md,nao,texto,177,nao,QA01
+docs/audit/AUDITORIA_360_SECURITY_SYSTEMS_2026-07-18.md,nao,texto,128,nao,QA01
+docs/audit/AUDITORIA_BIG_FOUR_2026-07-09.md,nao,texto,77,nao,QA01
+docs/audit/AUDITORIA_EXTERNA_2026-07-11.md,nao,texto,43,nao,QA01
+docs/audit/M03_CHECKLIST_VERIFICACOES_REAIS.md,nao,texto,84,nao,AI01
+docs/audit/QUANTUM-AUDIT-CONTINUIDADE.md,sim,texto,980,nao,QA01
+docs/audit/quantum-audit-coverage.csv,sim,texto,756,nao,QA01
+docs/audit/quantum-audit-migrations.csv,sim,texto,40,nao,QA01
+docs/auditoria-tecnica-independente-quantum-finance.docx,nao,so inventario,,nao,QA01
+docs/product/FASE_COMPRAS_RADAR_GITHUB_NFCE_2026-07-04.md,nao,texto,83,nao,NF01
+docs/product/FASE_F12_UI_PREMIUM_A11Y_2026-07-14.md,nao,texto,125,nao,QA01
+docs/product/INVENTARIO_COMPARATIVO_QUANTUM_SGC_2026-06-12.md,nao,texto,925,nao,QA01
+docs/product/INVENTARIO_UI_PRODUTO_QUANTUM_2026-06-12.md,nao,texto,702,nao,QA01
+docs/product/P14-HOME-HOJE.md,nao,texto,37,nao,UI01
+docs/product/P14.1-CONTRATO-DADOS-HOME.md,sim,texto,51,nao,UI01
+docs/product/P14.3-TESTE-CINCO-SEGUNDOS.md,nao,texto,21,nao,UI01
+docs/product/P14.4-CONFERENCIA-EM-CONTAS.md,sim,texto,56,nao,UI01
+docs/product/P14.4-CONFERENCIA-MANUAL.md,nao,texto,20,nao,UI01
+docs/product/P14.4-EVIDENCIA-DE-LIQUIDACAO.md,sim,texto,20,nao,UI01
+docs/product/POLITICA_COPILOT_IA_QUANTUM_2026-06-12.md,nao,texto,963,nao,AI01
+docs/product/QPI-01-IDENTIDADE-PRODUTOS.md,sim,texto,25,nao,QA01
+docs/product/QPI-02-MEMORIA-CLASSIFICACAO-NFCE.md,sim,texto,23,nao,NF01
+docs/product/QUANTUM_FINANCE_TESE_EXTRAORDINARIA_2026-07-09.md,nao,texto,47,nao,QA01
+docs/product/QUANTUM_FINANCE_VISAO_ESTRATEGICA_2_0.md,nao,texto,106,nao,QA01
+docs/product/THREAT_MODEL_COMPRAS_INTELIGENTES_NFCE_2026-06-12.md,nao,texto,1069,nao,NF01
+docs/product/prototypes/p14-confirmar-saldo.html,nao,texto,82,nao,UI01
+docs/product/prototypes/p14-hoje.html,nao,texto,54,nao,UI01
+docs/security/ENABLE_TOTP_MFA_2026-07-04.md,nao,texto,73,nao,DB01
+docs/security/MFA_OBRIGATORIO_2026-12-07.md,sim,texto,64,nao,DB01
+e2e/README.md,nao,texto,68,nao,QA01
+e2e/fixtures/syntheticStatementPdf.ts,sim,texto,29,nao,QA01
+e2e/helpers/auth.ts,nao,texto,27,nao,DB01
+e2e/helpers/emulator.ts,nao,texto,197,nao,QA01
+e2e/helpers/onboarding.ts,nao,texto,22,nao,QA01
+e2e/local-supabase/manual-cash.html,sim,texto,5,sim,DB01
+e2e/local-supabase/manual-cash.mjs,sim,texto,176,sim,DB01
+e2e/local-supabase/manual-cash.tsx,sim,texto,43,sim,DB01
+e2e/local-supabase/mfa-ui.mjs,sim,texto,128,sim,DB01
+e2e/local-supabase/mfa.mjs,sim,texto,154,sim,DB01
+e2e/local-supabase/run-manual-cash.sh,sim,texto,47,sim,DB01
+e2e/local-supabase/totp.mjs,sim,texto,20,sim,DB01
+e2e/tests/01-smoke.spec.ts,nao,texto,41,sim,QA01
+e2e/tests/02-transaction-create.spec.ts,sim,texto,168,sim,MOV01 MOV02
+e2e/tests/03-transaction-filters.spec.ts,sim,texto,97,sim,MOV01 MOV02
+e2e/tests/04-import-csv.spec.ts,sim,texto,149,sim,OF01
+e2e/tests/04-import-pdf.spec.ts,sim,texto,53,sim,OF01
+e2e/tests/05-goals-panel.spec.ts,nao,texto,65,sim,QA01
+e2e/tests/06-agent-confirmed-mutation.spec.ts,sim,texto,331,sim,AI01
+e2e/tests/07-dashboard-visual.spec.ts,nao,texto,35,sim,UI01
+e2e/tests/08-navigation-shell.spec.ts,nao,texto,99,sim,QA01
+e2e/tests/09-dashboard-charts.spec.ts,sim,texto,86,sim,UI01
+e2e/tests/10-quantum-intelligence.spec.ts,sim,texto,294,sim,QA01
+e2e/tests/11-money-workspace.spec.ts,sim,texto,143,sim,QA01
+e2e/tests/12-mobile-experience.spec.ts,nao,texto,87,sim,QA01
+e2e/tests/13-portability-roundtrip.spec.ts,nao,texto,73,sim,QA01
+e2e/tests/14-reports-coverage.spec.ts,sim,texto,56,sim,QA01
+e2e/tests/15-session-isolation.spec.ts,sim,texto,45,sim,QA01
+e2e/tests/16-chat-privacy.spec.ts,sim,texto,89,sim,EX01 EX02
+e2e/tests/17-simulation-history.spec.ts,sim,texto,50,sim,GE01
+e2e/tests/18-remuneracao.spec.ts,sim,texto,347,sim,RM01
+eslint.config.js,nao,texto,71,nao,QA01
+firebase.json,nao,texto,76,nao,OP01
+firestore.indexes.json,nao,texto,60,nao,QA01
+firestore.rules,nao,texto,1450,nao,QA01
+functions/.eslintrc.js,nao,texto,28,nao,OP01
+functions/.gitignore,nao,so inventario,,nao,OP01
+functions/package-lock.json,nao,so inventario,,nao,OP01
+functions/package.json,nao,texto,36,nao,OP01
+functions/scripts/backupLegacyCandidates.js,nao,texto,457,nao,OP01
+functions/scripts/diagnoseLegacyTransactions.js,nao,texto,891,nao,MOV01 MOV02
+functions/scripts/enableTotpMfa.js,nao,texto,154,nao,DB01
+functions/scripts/executeLegacyMigration.js,nao,texto,409,nao,OP01
+functions/scripts/executeLegacyMigrationSafe.js,nao,texto,387,nao,OP01
+functions/scripts/legacyMigrationPolicy.js,nao,texto,65,nao,OP01
+functions/scripts/rollbackLegacyMigration.js,nao,texto,377,nao,OP01
+functions/src/agentActionValidation.ts,nao,texto e imports,294,nao,AI01
+functions/src/auditLogValidation.ts,nao,texto e imports,83,nao,OP01
+functions/src/createTransactionValidation.ts,nao,texto e imports,170,nao,MOV01 MOV02
+functions/src/index.ts,nao,texto e imports,2029,nao,OP01
+functions/src/lib/financialUtils.ts,nao,texto e imports,36,nao,OP01
+functions/src/lib/logger.ts,nao,texto e imports,113,nao,OP01
+functions/src/lib/piiMasker.ts,nao,texto e imports,21,nao,OP01
+functions/src/nfceUrlGate.ts,nao,texto e imports,205,nao,NF01
+functions/src/opRateLimit.ts,nao,texto e imports,80,nao,OP01
+functions/src/priceObservationValidation.ts,nao,texto e imports,105,nao,NF01
+functions/src/pushReminders.ts,nao,texto e imports,85,nao,OP01
+functions/src/sharedFinanceValidation.ts,nao,texto e imports,114,nao,OP01
+functions/src/transferValidation.ts,nao,texto e imports,102,nao,CX01
+functions/test/agentActionValidation.test.js,nao,texto,294,sim,AI01
+functions/test/aiCategorizationMinimization.test.js,nao,texto,23,sim,AI01
+functions/test/aiRateLimit.test.js,nao,texto,220,sim,AI01
+functions/test/appCheckGuardrail.test.js,nao,texto,99,sim,AI01
+functions/test/auditLogValidation.test.js,nao,texto,72,sim,OP01
+functions/test/backupLegacyCandidates.test.js,nao,texto,307,sim,OP01
+functions/test/createTransactionCallable.test.js,nao,texto,362,sim,MOV01 MOV02
+functions/test/createTransactionValidation.test.js,nao,texto,101,sim,MOV01 MOV02
+functions/test/createTransferCallable.test.js,nao,texto,392,sim,CX01
+functions/test/diagnoseLegacyTransactions.test.js,nao,texto,1167,sim,MOV01 MOV02
+functions/test/executeLegacyMigration.test.js,nao,texto,257,sim,OP01
+functions/test/executeLegacyMigrationSafe.test.js,nao,texto,230,sim,OP01
+functions/test/executeScheduledRecurrents.test.js,nao,texto,133,sim,RC01
+functions/test/functionsLoggingPolicy.test.js,nao,texto,141,sim,OP01
+functions/test/legacyMigrationPolicy.test.js,nao,texto,116,sim,OP01
+functions/test/nfceUrlGate.test.js,nao,texto,185,sim,NF01
+functions/test/opRateLimit.test.js,nao,texto,154,sim,OP01
+functions/test/priceObservationValidation.test.js,nao,texto,93,sim,NF01
+functions/test/pushReminders.test.js,nao,texto,88,sim,OP01
+functions/test/rollbackLegacyMigration.test.js,nao,texto,313,sim,OP01
+functions/test/sanitizedFunctionLogs.test.js,nao,texto,111,sim,OP01
+functions/test/sharedFinanceValidation.test.js,nao,texto,82,sim,OP01
+functions/test/transferValidation.test.js,nao,texto,99,sim,CX01
+functions/tsconfig.json,nao,texto,18,nao,OP01
+index.html,sim,texto,36,nao,QA01
+lighthouserc.json,nao,texto,21,nao,QA01
+package-lock.json,sim,so inventario,,nao,QA01
+package.json,sim,texto,100,nao,QA01
+playwright.config.ts,nao,texto,36,nao,QA01
+postcss.config.js,nao,texto,6,nao,QA01
+public/offline.html,nao,texto,77,nao,QA01
+scripts/check-bundle-size.mjs,nao,texto,42,nao,QA01
+scripts/redesign/unslop_sweep.py,sim,texto,82,nao,QA01
+src/App.css,nao,texto,42,nao,QA01
+src/App.tsx,sim,texto e imports,887,nao,QA01
+src/__tests__/appCheckInitializationPolicy.test.ts,nao,texto,26,sim,QA01
+src/__tests__/consoleLoggingPolicy.test.ts,nao,texto,129,sim,QA01
+src/__tests__/emptyFinancialDataStates.test.tsx,sim,texto,1420,sim,QA01
+src/__tests__/firebaseOffInSupabaseBuild.test.ts,nao,texto,28,sim,DB01
+src/__tests__/firestoreRules.audit.test.ts,nao,texto,3657,sim,QA01
+src/__tests__/mobileFloatingButtonsPolicy.test.ts,sim,texto,64,sim,QA01
+src/__tests__/quantumAiPrompt.test.ts,nao,texto,112,sim,AI01
+src/__tests__/quantumProductAiPrompt.test.ts,sim,texto,55,sim,AI01
+src/__tests__/themeTokensAlpha.test.ts,nao,texto,60,sim,QA01
+src/__tests__/txDateParsingPolicy.test.ts,nao,texto,45,sim,QA01
+src/__tests__/vercelSecurityHeaders.test.ts,sim,texto,49,sim,QA01
+src/components/AiConsentGate.test.tsx,nao,texto,49,sim,AI01
+src/components/AiConsentGate.tsx,sim,texto e imports,43,nao,AI01
+src/components/AnomalyAlerts.tsx,sim,texto e imports,104,nao,QA01
+src/components/AuditTimeline.tsx,sim,texto e imports,222,nao,QA01
+src/components/BudgetModal.tsx,sim,texto e imports,85,nao,QA01
+src/components/BudgetProgress.test.tsx,nao,texto,44,sim,QA01
+src/components/BudgetProgress.tsx,sim,texto e imports,80,nao,QA01
+src/components/BudgetWidget.tsx,sim,texto e imports,708,nao,QA01
+src/components/CategoryBreakdown.tsx,sim,texto e imports,104,nao,QA01
+src/components/CategorySettings.test.tsx,sim,texto,303,sim,QA01
+src/components/CategorySettings.tsx,sim,texto e imports,312,nao,QA01
+src/components/CentroComandoWidget.tsx,sim,texto e imports,273,nao,QA01
+src/components/CommandPalette.test.tsx,sim,texto,66,sim,QA01
+src/components/CommandPalette.tsx,sim,texto e imports,307,nao,QA01
+src/components/DashboardCharts.test.tsx,nao,texto,70,sim,UI01
+src/components/DashboardCharts.tsx,nao,texto e imports,150,nao,UI01
+src/components/DashboardContent.test.tsx,sim,texto,917,sim,UI01
+src/components/DashboardContent.tsx,sim,texto e imports,845,nao,UI01
+src/components/EconomyChallengeWidget.test.tsx,sim,texto,112,sim,QA01
+src/components/EconomyChallengeWidget.tsx,sim,texto e imports,444,nao,QA01
+src/components/ErrorBoundary.test.tsx,nao,texto,123,sim,QA01
+src/components/ErrorBoundary.tsx,sim,texto e imports,81,nao,QA01
+src/components/FinancialHealthScore.tsx,sim,texto e imports,330,nao,QA01
+src/components/ForecastWidget.tsx,sim,texto e imports,190,nao,GE01
+src/components/GoalsPanel.civilDate.test.tsx,sim,texto,53,sim,QA01
+src/components/GoalsPanel.tsx,sim,texto e imports,354,nao,QA01
+src/components/Header.tsx,sim,texto e imports,343,nao,QA01
+src/components/HealthGauge.tsx,sim,texto e imports,35,nao,QA01
+src/components/HistoryPage.tsx,sim,texto e imports,285,nao,QA01
+src/components/IntelStrip.test.tsx,nao,texto,116,sim,QA01
+src/components/IntelStrip.tsx,sim,texto e imports,67,nao,QA01
+src/components/KPICards.tsx,sim,texto e imports,132,nao,FT01
+src/components/LoginScreen.tsx,sim,texto e imports,234,nao,QA01
+src/components/OneTouchActionsCard.test.tsx,sim,texto,152,sim,RC01
+src/components/OneTouchActionsCard.tsx,sim,texto e imports,382,nao,RC01
+src/components/PrivateMoneyWorkspace.tsx,sim,texto e imports,26,nao,QA01
+src/components/ProactiveBriefing.test.tsx,sim,texto,79,sim,QA01
+src/components/ProactiveBriefing.tsx,sim,texto e imports,346,nao,QA01
+src/components/QuantumAIPage.tsx,sim,texto e imports,462,nao,AI01
+src/components/QuantumBackground.tsx,nao,texto e imports,12,nao,QA01
+src/components/QuantumCopilotCards.tsx,sim,texto e imports,121,nao,FT01
+src/components/QuantumInsights.tsx,sim,texto e imports,114,nao,QA01
+src/components/RecurringManager.tsx,sim,texto e imports,383,nao,RC01
+src/components/Sidebar.tsx,sim,texto e imports,290,nao,QA01
+src/components/SparkLine.tsx,sim,texto e imports,53,nao,QA01
+src/components/SurvivalHeatmap.tsx,sim,texto e imports,217,nao,QA01
+src/components/TimelineWidget.tsx,sim,texto e imports,306,nao,QA01
+src/components/TradeModal.tsx,sim,texto e imports,99,nao,QA01
+src/components/TransactionHistoryDrawer.test.tsx,nao,texto,141,sim,MOV01 MOV02
+src/components/TransactionHistoryDrawer.tsx,sim,texto e imports,334,nao,MOV01 MOV02
+src/components/WealthKPIs.tsx,sim,texto e imports,44,nao,QA01
+src/components/WeeklyCashflowWidget.test.tsx,sim,texto,88,sim,QA01
+src/components/WeeklyCashflowWidget.tsx,sim,texto e imports,231,nao,QA01
+src/components/__tests__/HistoryPage.period.test.tsx,nao,texto,68,sim,QA01
+src/components/__tests__/PrivateMoneyWorkspace.test.tsx,sim,texto,21,sim,QA01
+src/components/__tests__/QuantumAIPage.coverage.test.tsx,sim,texto,151,sim,AI01
+src/components/__tests__/QuantumAIPage.topCategorias.test.ts,nao,texto,19,sim,AI01
+src/components/dashboard/CrisisModeCard.tsx,sim,texto e imports,55,nao,FT01
+src/components/dashboard/DailyBriefingCard.test.tsx,sim,texto,142,sim,FT01
+src/components/dashboard/DailyBriefingCard.tsx,sim,texto e imports,224,nao,FT01
+src/components/dashboard/DashboardHero.test.tsx,sim,texto,110,sim,UI01
+src/components/dashboard/DashboardHero.tsx,sim,texto e imports,175,nao,UI01
+src/components/dashboard/PatrimonioHeroCard.test.tsx,nao,texto,51,sim,FT01
+src/components/dashboard/PatrimonioHeroCard.tsx,sim,texto e imports,52,nao,FT01
+src/components/dashboard/ScoreHeroCard.tsx,sim,texto e imports,103,nao,FT01
+src/components/dashboard/SpendingPowerBadge.tsx,sim,texto e imports,66,nao,UI01
+src/components/dashboard/UpcomingEventsStrip.test.tsx,sim,texto,283,sim,UI01
+src/components/dashboard/UpcomingEventsStrip.tsx,sim,texto e imports,222,nao,UI01
+src/components/dashboard/dashboardCommitmentsCoverage.test.ts,sim,texto,36,sim,UI01
+src/components/dashboard/dashboardCommitmentsCoverage.ts,sim,texto e imports,38,nao,UI01
+src/components/onboarding/OnboardingWizard.test.tsx,nao,texto,88,sim,QA01
+src/components/onboarding/OnboardingWizard.tsx,sim,texto e imports,87,nao,QA01
+src/contexts/NavigationContext.tsx,nao,texto e imports,53,nao,QA01
+src/contexts/PrivacyContext.tsx,nao,texto e imports,33,nao,EX01 EX02
+src/contexts/ThemeContext.tsx,sim,texto e imports,65,nao,QA01
+src/features/ai-agent/ActionConfirmationSheet.test.tsx,nao,texto,76,sim,AI01
+src/features/ai-agent/ActionConfirmationSheet.tsx,sim,texto e imports,270,nao,AI01
+src/features/ai-agent/__tests__/intentRegistry.test.ts,nao,texto,82,sim,AI01
+src/features/ai-agent/accountResolution.test.ts,nao,texto,48,sim,AI01
+src/features/ai-agent/accountResolution.ts,nao,texto e imports,64,nao,AI01
+src/features/ai-agent/geminiIntentClassifier.test.ts,nao,texto,80,sim,AI01
+src/features/ai-agent/geminiIntentClassifier.ts,nao,texto e imports,152,nao,AI01
+src/features/ai-agent/intentRegistry.ts,nao,texto e imports,96,nao,AI01
+src/features/ai-agent/intentRouter.test.ts,nao,texto,78,sim,AI01
+src/features/ai-agent/intentRouter.ts,nao,texto e imports,123,nao,AI01
+src/features/ai-agent/mutationCommandGuard.test.ts,sim,texto,227,sim,AI01
+src/features/ai-agent/mutationCommandGuard.ts,sim,texto e imports,249,nao,AI01
+src/features/ai-agent/proposalBuilders.test.ts,nao,texto,89,sim,AI01
+src/features/ai-agent/proposalBuilders.ts,nao,texto e imports,173,nao,AI01
+src/features/ai-agent/proposalPresentation.test.ts,nao,texto,123,sim,AI01
+src/features/ai-agent/proposalPresentation.ts,nao,texto e imports,181,nao,AI01
+src/features/ai-agent/queryContextBuilder.test.ts,nao,texto,116,sim,AI01
+src/features/ai-agent/queryContextBuilder.ts,nao,texto e imports,158,nao,AI01
+src/features/ai-chat/AIAssistantChat.test.tsx,sim,texto,535,sim,AI01
+src/features/ai-chat/AIAssistantChat.tsx,sim,texto e imports,896,nao,AI01
+src/features/ai-chat/ConversationMemory.test.ts,nao,texto,72,sim,AI01
+src/features/ai-chat/ConversationMemory.ts,sim,texto e imports,141,nao,AI01
+src/features/ai-chat/GeminiService.test.ts,nao,texto,123,sim,AI01
+src/features/ai-chat/GeminiService.transport.test.ts,sim,texto,75,sim,AI01
+src/features/ai-chat/GeminiService.ts,sim,texto e imports,269,nao,AI01
+src/features/ai-chat/chatPanelLayout.ts,nao,texto e imports,9,nao,UI01
+src/features/ai-chat/quantumAiGateError.test.ts,sim,texto,20,sim,AI01
+src/features/ai-chat/quantumAiSupabase.test.ts,sim,texto,78,sim,AI01
+src/features/ai-chat/quantumAiSupabase.ts,sim,texto e imports,62,nao,AI01
+src/features/anti-tarifa/AntiTarifaPage.tsx,sim,texto e imports,291,nao,QA01
+src/features/anti-tarifa/__tests__/AntiTarifaPage.test.tsx,nao,texto,107,sim,QA01
+src/features/calendar/CalendarPage.tsx,sim,texto e imports,289,nao,QA01
+src/features/copilot/CopilotPage.test.tsx,sim,texto,117,sim,AI01
+src/features/copilot/CopilotPage.tsx,sim,texto e imports,189,nao,AI01
+src/features/debts/DebtModule.test.tsx,sim,texto,55,sim,GE01
+src/features/debts/DebtModule.tsx,sim,texto e imports,617,nao,GE01
+src/features/goals/EmergencyFundCalculator.civilDate.test.tsx,sim,texto,62,sim,QA01
+src/features/goals/EmergencyFundCalculator.test.tsx,nao,texto,20,sim,QA01
+src/features/goals/EmergencyFundCalculator.tsx,sim,texto e imports,242,nao,QA01
+src/features/governance/AIJournalDrawer.tsx,sim,texto e imports,267,nao,AI01
+src/features/governance/GovernancePage.test.tsx,nao,texto,35,sim,QA01
+src/features/governance/GovernancePage.tsx,sim,texto e imports,408,nao,QA01
+src/features/governance/decisionHelpers.ts,nao,texto e imports,32,nao,QA01
+src/features/home/model/cashPositionAdapter.test.ts,sim,texto,81,sim,FT01
+src/features/home/model/cashPositionAdapter.ts,sim,texto e imports,95,nao,FT01
+src/features/home/model/homeKpis.test.ts,nao,texto,116,sim,UI01
+src/features/home/model/homeKpis.ts,nao,texto e imports,176,nao,UI01
+src/features/home/model/invoiceCashEvidence.test.ts,sim,texto,120,sim,FT01
+src/features/home/model/invoiceCashEvidence.ts,sim,texto e imports,110,nao,FT01
+src/features/home/model/manualCashConfirmation.test.ts,nao,texto,91,sim,UI01
+src/features/home/model/manualCashConfirmation.ts,nao,texto e imports,121,nao,UI01
+src/features/ir/IRPage.tsx,sim,texto e imports,318,nao,QA01
+src/features/patrimonio/PatrimonioPage.tsx,sim,texto e imports,169,nao,QA01
+src/features/planning/PlanningPage.tsx,sim,texto e imports,79,nao,QA01
+src/features/remuneracao/AnnualEarningsCompositionPanel.tsx,sim,texto e imports,57,nao,RM01
+src/features/remuneracao/AnnualPayrollComparison.tsx,sim,texto e imports,59,nao,RM01
+src/features/remuneracao/AnnualPayrollPanel.tsx,sim,texto e imports,84,nao,RM01
+src/features/remuneracao/AnnualPayrollReportPanel.tsx,sim,texto e imports,91,nao,RM01
+src/features/remuneracao/PayrollDeductionsReview.tsx,sim,texto e imports,46,nao,RM01
+src/features/remuneracao/RemuneracaoPanel.tsx,sim,texto e imports,132,nao,RM01
+src/features/remuneracao/annualEarningsComposition.test.ts,sim,texto,40,sim,RM01
+src/features/remuneracao/annualEarningsComposition.ts,sim,texto e imports,22,nao,RM01
+src/features/remuneracao/annualPayrollPdf.test.ts,sim,texto,43,sim,RM01
+src/features/remuneracao/annualPayrollPdf.ts,sim,texto e imports,70,nao,RM01
+src/features/remuneracao/annualPayrollReport.test.ts,sim,texto,43,sim,RM01
+src/features/remuneracao/annualPayrollReport.ts,sim,texto e imports,45,nao,RM01
+src/features/remuneracao/compareAnnualPayroll.test.ts,sim,texto,51,sim,RM01
+src/features/remuneracao/compareAnnualPayroll.ts,sim,texto e imports,20,nao,RM01
+src/features/remuneracao/compareRhnetPayslips.test.ts,sim,texto,54,sim,RM01
+src/features/remuneracao/compareRhnetPayslips.ts,sim,texto e imports,61,nao,RM01
+src/features/remuneracao/parseRhnetAnnual.test.ts,sim,texto,78,sim,RM01
+src/features/remuneracao/parseRhnetAnnual.ts,sim,texto e imports,172,nao,RM01
+src/features/remuneracao/readRhnetPayslip.ts,sim,texto e imports,199,nao,RM01
+src/features/remuneracao/reviewPayrollDeductions.test.ts,sim,texto,42,sim,RM01
+src/features/remuneracao/reviewPayrollDeductions.ts,sim,texto e imports,54,nao,RM01
+src/features/reports/CategoryPieChart.tsx,nao,texto e imports,60,nao,QA01
+src/features/reports/ReportsContent.tsx,sim,texto e imports,394,nao,QA01
+src/features/reports/ReportsDashboard.tsx,sim,texto e imports,190,nao,UI01
+src/features/reports/TrendsChart.tsx,sim,texto e imports,108,nao,QA01
+src/features/reports/__tests__/ReportsContent.test.tsx,sim,texto,228,sim,QA01
+src/features/reports/__tests__/TrendsChart.test.tsx,nao,texto,41,sim,QA01
+src/features/settings/DataPrivacyPanel.test.ts,nao,texto,215,sim,EX01 EX02
+src/features/settings/DataPrivacyPanel.tsx,sim,texto e imports,382,nao,EX01 EX02
+src/features/settings/DeleteTransactionsSection.tsx,nao,texto e imports,266,nao,MOV01 MOV02
+src/features/settings/MfaPanel.tsx,sim,texto e imports,217,nao,DB01
+src/features/settings/MfaPanelSupabase.test.tsx,sim,texto,64,sim,DB01
+src/features/settings/MfaPanelSupabase.tsx,sim,texto e imports,221,nao,DB01
+src/features/settings/__tests__/DeleteTransactionsSection.test.tsx,nao,texto,214,sim,MOV01 MOV02
+src/features/settings/__tests__/MfaPanel.test.tsx,nao,texto,154,sim,DB01
+src/features/shared-finance/SharedFinancePage.civilDate.test.tsx,sim,texto,85,sim,GR01
+src/features/shared-finance/SharedFinancePage.tsx,sim,texto e imports,702,nao,GR01
+src/features/shared-finance/hooks/useGroups.test.ts,nao,texto,290,sim,GR01
+src/features/shared-finance/hooks/useGroups.ts,nao,texto e imports,342,nao,GR01
+src/features/shared-finance/hooks/useGroupsSupabase.test.ts,nao,texto,197,sim,GR01
+src/features/shared-finance/hooks/useGroupsSupabase.ts,nao,texto e imports,336,nao,GR01
+src/features/shopping/ShoppingPage.tsx,sim,texto e imports,336,nao,NF01
+src/features/shopping/__tests__/NfceImportPanel.test.tsx,sim,texto,730,sim,OF01
+src/features/shopping/__tests__/NfceQrCamera.test.tsx,sim,texto,109,sim,NF01
+src/features/shopping/__tests__/PriceIntelligencePanel.test.tsx,nao,texto,89,sim,NF01
+src/features/shopping/__tests__/ShoppingListForm.test.tsx,nao,texto,48,sim,NF01
+src/features/shopping/__tests__/ShoppingPage.civilDate.test.tsx,sim,texto,80,sim,NF01
+src/features/shopping/__tests__/shoppingSchemas.test.ts,nao,texto,138,sim,NF01
+src/features/shopping/components/NfceImportPanel.tsx,sim,texto e imports,665,nao,OF01
+src/features/shopping/components/NfceQrCamera.tsx,sim,texto e imports,160,nao,NF01
+src/features/shopping/components/PriceHistoryPanel.tsx,nao,texto e imports,74,nao,NF01
+src/features/shopping/components/PriceIntelligencePanel.tsx,sim,texto e imports,143,nao,NF01
+src/features/shopping/components/ProductAISuggestionPanel.test.tsx,sim,texto,23,sim,NF01
+src/features/shopping/components/ProductAISuggestionPanel.tsx,sim,texto e imports,72,nao,NF01
+src/features/shopping/components/ProductAliasEditor.test.tsx,sim,texto,72,sim,NF01
+src/features/shopping/components/ProductAliasEditor.tsx,sim,texto e imports,121,nao,NF01
+src/features/shopping/components/ProductAliasMemoryPanel.tsx,sim,texto e imports,65,nao,NF01
+src/features/shopping/components/ProductIdentityPanel.test.tsx,sim,texto,44,sim,NF01
+src/features/shopping/components/ProductIdentityPanel.tsx,sim,texto e imports,71,nao,NF01
+src/features/shopping/components/ShoppingListForm.tsx,nao,texto e imports,299,nao,NF01
+src/features/shopping/components/ShoppingListView.tsx,sim,texto e imports,229,nao,NF01
+src/features/shopping/components/ShoppingRadarCard.tsx,sim,texto e imports,108,nao,FT01
+src/features/shopping/hooks/priceObservationRules.ts,sim,texto e imports,27,nao,NF01
+src/features/shopping/hooks/shoppingListItems.ts,nao,texto e imports,89,nao,NF01
+src/features/shopping/hooks/useNfceTributos.test.ts,sim,texto,73,sim,NF01
+src/features/shopping/hooks/useNfceTributos.ts,sim,texto e imports,164,nao,NF01
+src/features/shopping/hooks/usePriceObservations.test.ts,nao,texto,133,sim,NF01
+src/features/shopping/hooks/usePriceObservations.ts,sim,texto e imports,70,nao,NF01
+src/features/shopping/hooks/usePriceObservationsSupabase.test.ts,nao,texto,115,sim,NF01
+src/features/shopping/hooks/usePriceObservationsSupabase.ts,sim,texto e imports,90,nao,NF01
+src/features/shopping/hooks/usePriceReferenceReadiness.test.tsx,sim,texto,57,sim,NF01
+src/features/shopping/hooks/useProductAliasMemory.test.ts,sim,texto,84,sim,NF01
+src/features/shopping/hooks/useProductAliasMemory.ts,sim,texto e imports,125,nao,NF01
+src/features/shopping/hooks/useShoppingLists.test.ts,nao,texto,252,sim,NF01
+src/features/shopping/hooks/useShoppingLists.ts,nao,texto e imports,124,nao,NF01
+src/features/shopping/hooks/useShoppingListsSupabase.test.ts,nao,texto,168,sim,NF01
+src/features/shopping/hooks/useShoppingListsSupabase.ts,nao,texto e imports,152,nao,NF01
+src/features/shopping/lib/__tests__/nfceHtmlParser.test.ts,sim,texto,229,sim,NF01
+src/features/shopping/lib/__tests__/nfceParser.test.ts,nao,texto,274,sim,NF01
+src/features/shopping/lib/__tests__/priceIntelligence.test.ts,nao,texto,174,sim,NF01
+src/features/shopping/lib/__tests__/shoppingRadar.test.ts,nao,texto,159,sim,NF01
+src/features/shopping/lib/nfceAccessEntry.test.ts,sim,texto,23,sim,NF01
+src/features/shopping/lib/nfceAccessEntry.ts,sim,texto e imports,48,nao,NF01
+src/features/shopping/lib/nfceClipboardHtml.test.ts,sim,texto,49,sim,NF01
+src/features/shopping/lib/nfceDate.test.ts,sim,texto,18,sim,NF01
+src/features/shopping/lib/nfceDate.ts,sim,texto e imports,12,nao,NF01
+src/features/shopping/lib/nfceHtmlParser.ts,sim,texto e imports,248,nao,NF01
+src/features/shopping/lib/nfceParser.ts,sim,texto e imports,302,nao,NF01
+src/features/shopping/lib/nfcePdfLayout.test.ts,sim,texto,119,sim,NF01
+src/features/shopping/lib/nfcePdfLayout.ts,sim,texto e imports,200,nao,NF01
+src/features/shopping/lib/nfcePdfReader.ts,sim,texto e imports,45,nao,NF01
+src/features/shopping/lib/nfcePriceReference.test.ts,sim,texto,32,sim,NF01
+src/features/shopping/lib/nfcePriceReference.ts,sim,texto e imports,31,nao,NF01
+src/features/shopping/lib/nfceQrImage.test.ts,sim,texto,85,sim,NF01
+src/features/shopping/lib/nfceQrImage.ts,sim,texto e imports,37,nao,NF01
+src/features/shopping/lib/priceIntelligence.ts,nao,texto e imports,232,nao,NF01
+src/features/shopping/lib/productAiClient.test.ts,sim,texto,23,sim,NF01
+src/features/shopping/lib/productAiClient.ts,sim,texto e imports,72,nao,NF01
+src/features/shopping/lib/productAlias.test.ts,sim,texto,64,sim,NF01
+src/features/shopping/lib/productAlias.ts,sim,texto e imports,90,nao,NF01
+src/features/shopping/lib/productIdentity.test.ts,sim,texto,99,sim,NF01
+src/features/shopping/lib/productIdentity.ts,sim,texto e imports,263,nao,NF01
+src/features/shopping/lib/shoppingRadar.ts,nao,texto e imports,134,nao,NF01
+src/features/simulation/AnnualExpenseCalendar.tsx,sim,texto e imports,78,nao,GE01
+src/features/simulation/GemeloFinanceiro.tsx,sim,texto e imports,752,nao,GE01
+src/features/simulation/PurchaseSimulator.civilDate.test.tsx,sim,texto,74,sim,GE01
+src/features/simulation/PurchaseSimulator.test.tsx,nao,texto,102,sim,GE01
+src/features/simulation/PurchaseSimulator.tsx,sim,texto e imports,665,nao,GE01
+src/features/simulation/SimulationCenter.tsx,sim,texto e imports,535,nao,GE01
+src/features/simulation/__tests__/forecastMonteCarlo.test.ts,sim,texto,310,sim,GE01
+src/features/simulation/__tests__/monthlyDebtProjection.test.ts,sim,texto,260,sim,GE01
+src/features/simulation/__tests__/simulationHistory.test.ts,sim,texto,41,sim,GE01
+src/features/simulation/forecastMonteCarlo.ts,sim,texto e imports,200,nao,GE01
+src/features/simulation/recurringDueDate.ts,sim,texto e imports,69,nao,RC01
+src/features/simulation/simulationHistory.ts,sim,texto e imports,95,nao,GE01
+src/features/simulation/useGemeloData.test.ts,nao,texto,45,sim,GE01
+src/features/simulation/useGemeloData.ts,sim,texto e imports,158,nao,GE01
+src/features/simulation/workers/monteCarloWorker.ts,sim,texto e imports,302,nao,GE01
+src/features/timeline/TimelinePage.tsx,sim,texto e imports,262,nao,QA01
+src/features/transactions/AccountsManager.tsx,sim,texto e imports,442,nao,MOV01 MOV02
+src/features/transactions/CreditCardManager.tsx,sim,texto e imports,694,nao,FT01
+src/features/transactions/ImportButton.tsx,sim,texto e imports,822,nao,OF01
+src/features/transactions/ManualCashReview.tsx,sim,texto e imports,137,nao,MOV01 MOV02
+src/features/transactions/ReconcileAccountDialog.test.tsx,sim,texto,126,sim,OF01
+src/features/transactions/ReconcileAccountDialog.tsx,sim,texto e imports,149,nao,OF01
+src/features/transactions/ReconciliationEngine.tsx,sim,texto e imports,577,nao,OF01
+src/features/transactions/StatementBalanceCompare.tsx,sim,texto e imports,75,nao,FT01
+src/features/transactions/TransactionForm.tsx,sim,texto e imports,579,nao,MOV01 MOV02
+src/features/transactions/TransactionsManager.tsx,sim,texto e imports,482,nao,MOV01 MOV02
+src/features/transactions/TransferForm.tsx,sim,texto e imports,359,nao,CX01
+src/features/transactions/__tests__/AccountsManager.test.tsx,sim,texto,246,sim,MOV01 MOV02
+src/features/transactions/__tests__/CreditCardManager.test.tsx,sim,texto,101,sim,FT01
+src/features/transactions/__tests__/ImportButton.test.tsx,sim,texto,574,sim,OF01
+src/features/transactions/__tests__/ManualCashAccounts.test.tsx,sim,texto,102,sim,MOV01 MOV02
+src/features/transactions/__tests__/ReconciliationEngine.test.tsx,nao,texto,387,sim,OF01
+src/features/transactions/__tests__/TransactionForm.test.tsx,sim,texto,228,sim,MOV01 MOV02
+src/features/transactions/__tests__/TransferForm.test.tsx,sim,texto,263,sim,CX01
+src/features/transactions/__tests__/centavosAggregation.test.ts,nao,texto,61,sim,MOV01 MOV02
+src/features/transactions/__tests__/monthlyReportFullHistory.test.tsx,nao,texto,69,sim,MOV01 MOV02
+src/features/transactions/__tests__/reconciliationMatch.test.ts,nao,texto,143,sim,OF01
+src/features/transactions/__tests__/reconciliationRouting.test.ts,nao,texto,295,sim,OF01
+src/features/transactions/__tests__/runningBalanceUi.test.tsx,sim,texto,150,sim,FT01
+src/features/transactions/accountsNetWorth.test.ts,sim,texto,57,sim,MOV01 MOV02
+src/features/transactions/accountsNetWorth.ts,sim,texto e imports,66,nao,MOV01 MOV02
+src/features/transactions/components/FilterChip.tsx,sim,texto e imports,28,nao,MOV01 MOV02
+src/features/transactions/components/FinanceWorkspaceHeader.tsx,sim,texto e imports,22,nao,MOV01 MOV02
+src/features/transactions/components/GroupHeader.tsx,sim,texto e imports,33,nao,GR01
+src/features/transactions/components/InstallmentGroupDrawer.tsx,sim,texto e imports,203,nao,GR01
+src/features/transactions/components/TransactionBulkActions.tsx,sim,texto e imports,229,nao,MOV01 MOV02
+src/features/transactions/components/TransactionList.tsx,sim,texto e imports,231,nao,MOV01 MOV02
+src/features/transactions/components/TransactionRow.tsx,sim,texto e imports,242,nao,MOV01 MOV02
+src/features/transactions/components/TransactionSummaryBar.tsx,sim,texto e imports,121,nao,MOV01 MOV02
+src/features/transactions/components/TransactionToolbar.tsx,sim,texto e imports,601,nao,MOV01 MOV02
+src/features/transactions/historyPeriod.test.ts,nao,texto,28,sim,MOV01 MOV02
+src/features/transactions/historyPeriod.ts,nao,texto e imports,38,nao,MOV01 MOV02
+src/features/transactions/hooks/useTransactionFilters.test.ts,nao,texto,312,sim,MOV01 MOV02
+src/features/transactions/hooks/useTransactionFilters.ts,sim,texto e imports,338,nao,MOV01 MOV02
+src/features/transactions/hooks/useTransactionSelection.test.ts,nao,texto,215,sim,MOV01 MOV02
+src/features/transactions/hooks/useTransactionSelection.ts,nao,texto e imports,94,nao,MOV01 MOV02
+src/features/transactions/import/ColumnMapper.tsx,sim,texto e imports,176,nao,OF01
+src/features/transactions/import/DropZone.tsx,sim,texto e imports,67,nao,OF01
+src/features/transactions/import/ErrorPanel.tsx,sim,texto e imports,24,nao,OF01
+src/features/transactions/import/LoadingPanel.tsx,sim,texto e imports,27,nao,OF01
+src/features/transactions/import/PasswordPanel.tsx,sim,texto e imports,86,nao,OF01
+src/features/transactions/import/PreviewPanel.tsx,sim,texto e imports,222,nao,OF01
+src/features/transactions/import/StepBar.tsx,sim,texto e imports,34,nao,OF01
+src/features/transactions/import/SuccessPanel.tsx,sim,texto e imports,90,nao,OF01
+src/features/transactions/import/__tests__/importHelpers.test.ts,nao,texto,126,sim,OF01
+src/features/transactions/import/importConstants.ts,sim,texto e imports,391,nao,OF01
+src/features/transactions/import/importHelpers.ts,nao,texto e imports,73,nao,OF01
+src/features/transactions/import/importTypes.ts,sim,texto e imports,98,nao,OF01
+src/features/transactions/import/invoicePaymentMatch.test.ts,sim,texto,99,sim,FT01
+src/features/transactions/import/invoicePaymentMatch.ts,sim,texto e imports,132,nao,FT01
+src/features/transactions/import/prepareStatementRows.test.ts,sim,texto,45,sim,OF01
+src/features/transactions/import/prepareStatementRows.ts,sim,texto e imports,96,nao,OF01
+src/features/transactions/import/processResolvedImportBatch.test.ts,nao,texto,314,sim,OF01
+src/features/transactions/import/processResolvedImportBatch.ts,sim,texto e imports,123,nao,OF01
+src/features/transactions/importCandidateSearch.test.ts,nao,texto,110,sim,OF01
+src/features/transactions/importCandidateSearch.ts,nao,texto e imports,99,nao,OF01
+src/features/transactions/index.ts,nao,texto e imports,4,nao,MOV01 MOV02
+src/features/transactions/transactionGroupUtils.test.ts,nao,texto,87,sim,GR01
+src/features/transactions/transactionGroupUtils.ts,nao,texto e imports,106,nao,GR01
+src/hooks/supabase/agentActionSupabase.test.ts,nao,texto,48,sim,AI01
+src/hooks/supabase/agentActionSupabase.ts,nao,texto e imports,49,nao,AI01
+src/hooks/supabase/recurringOneTouchSupabase.test.ts,nao,texto,29,sim,RC01
+src/hooks/supabase/recurringOneTouchSupabase.ts,nao,texto e imports,23,nao,RC01
+src/hooks/supabase/useAccountsSupabase.test.ts,sim,texto,317,sim,DB01
+src/hooks/supabase/useAccountsSupabase.ts,sim,texto e imports,273,nao,DB01
+src/hooks/supabase/useAiConsentSupabase.ts,nao,texto e imports,20,nao,AI01
+src/hooks/supabase/useAuditLogsSupabase.test.ts,sim,texto,199,sim,DB01
+src/hooks/supabase/useAuditLogsSupabase.ts,sim,texto e imports,197,nao,DB01
+src/hooks/supabase/useBudgetsSupabase.test.ts,nao,texto,81,sim,DB01
+src/hooks/supabase/useBudgetsSupabase.ts,nao,texto e imports,100,nao,DB01
+src/hooks/supabase/useCategoriesSupabase.test.ts,nao,texto,147,sim,DB01
+src/hooks/supabase/useCategoriesSupabase.ts,nao,texto e imports,135,nao,DB01
+src/hooks/supabase/useCategoryRulesSupabase.test.ts,nao,texto,109,sim,DB01
+src/hooks/supabase/useCategoryRulesSupabase.ts,nao,texto e imports,65,nao,DB01
+src/hooks/supabase/useChallengesSupabase.test.ts,nao,texto,105,sim,DB01
+src/hooks/supabase/useChallengesSupabase.ts,nao,texto e imports,89,nao,DB01
+src/hooks/supabase/useCreditCardsSupabase.test.ts,sim,texto,103,sim,FT01
+src/hooks/supabase/useCreditCardsSupabase.ts,sim,texto e imports,152,nao,FT01
+src/hooks/supabase/useDashboardTotalsSupabase.test.ts,sim,texto,104,sim,UI01
+src/hooks/supabase/useDashboardTotalsSupabase.ts,sim,texto e imports,77,nao,UI01
+src/hooks/supabase/useDebtsSupabase.test.ts,sim,texto,136,sim,GE01
+src/hooks/supabase/useDebtsSupabase.ts,sim,texto e imports,132,nao,GE01
+src/hooks/supabase/useDecisionsSupabase.test.ts,nao,texto,88,sim,DB01
+src/hooks/supabase/useDecisionsSupabase.ts,nao,texto e imports,51,nao,DB01
+src/hooks/supabase/useGoalsSupabase.test.ts,nao,texto,146,sim,DB01
+src/hooks/supabase/useGoalsSupabase.ts,nao,texto e imports,98,nao,DB01
+src/hooks/supabase/useRecurringSupabase.test.ts,sim,texto,161,sim,RC01
+src/hooks/supabase/useRecurringSupabase.ts,sim,texto e imports,123,nao,RC01
+src/hooks/supabase/useScoreHistorySupabase.test.ts,nao,texto,97,sim,DB01
+src/hooks/supabase/useScoreHistorySupabase.ts,nao,texto e imports,85,nao,DB01
+src/hooks/supabase/useSupabaseTable.test.ts,nao,texto,58,sim,DB01
+src/hooks/supabase/useSupabaseTable.ts,sim,texto e imports,161,nao,DB01
+src/hooks/supabase/useTransactionHistorySupabase.test.ts,nao,texto,115,sim,MOV01 MOV02
+src/hooks/supabase/useTransactionHistorySupabase.ts,nao,texto e imports,118,nao,MOV01 MOV02
+src/hooks/transactionGateway.ts,nao,texto e imports,136,nao,MOV01 MOV02
+src/hooks/transactionNormalizer.test.ts,nao,texto,299,sim,MOV01 MOV02
+src/hooks/transactionNormalizer.ts,nao,texto e imports,154,nao,MOV01 MOV02
+src/hooks/useAccounts.test.ts,nao,texto,321,sim,QA01
+src/hooks/useAccounts.ts,sim,texto e imports,268,nao,QA01
+src/hooks/useAgentAction.test.ts,sim,texto,132,sim,AI01
+src/hooks/useAgentAction.ts,sim,texto e imports,135,nao,AI01
+src/hooks/useAiConsent.test.ts,nao,texto,72,sim,AI01
+src/hooks/useAiConsent.ts,nao,texto e imports,49,nao,AI01
+src/hooks/useAllTransactions.test.ts,nao,texto,38,sim,MOV01 MOV02
+src/hooks/useAllTransactions.ts,nao,texto e imports,45,nao,MOV01 MOV02
+src/hooks/useAppLogic.ts,nao,texto e imports,65,nao,QA01
+src/hooks/useAuditLogs.test.ts,nao,texto,312,sim,QA01
+src/hooks/useAuditLogs.ts,nao,texto e imports,267,nao,QA01
+src/hooks/useBudgets.test.ts,nao,texto,218,sim,QA01
+src/hooks/useBudgets.ts,nao,texto e imports,238,nao,QA01
+src/hooks/useCategories.test.ts,nao,texto,162,sim,QA01
+src/hooks/useCategories.ts,nao,texto e imports,258,nao,QA01
+src/hooks/useCategoryRules.test.ts,nao,texto,97,sim,QA01
+src/hooks/useCategoryRules.ts,nao,texto e imports,86,nao,QA01
+src/hooks/useChallenges.test.ts,sim,texto,169,sim,QA01
+src/hooks/useChallenges.ts,sim,texto e imports,159,nao,QA01
+src/hooks/useCreditCards.test.ts,sim,texto,505,sim,FT01
+src/hooks/useCreditCards.ts,sim,texto e imports,221,nao,FT01
+src/hooks/useDebts.test.ts,sim,texto,213,sim,GE01
+src/hooks/useDebts.ts,sim,texto e imports,234,nao,GE01
+src/hooks/useDecisions.ts,nao,texto e imports,136,nao,QA01
+src/hooks/useFinancialData.test.ts,sim,texto,118,sim,QA01
+src/hooks/useFinancialData.ts,sim,texto e imports,337,nao,QA01
+src/hooks/useFinancialKPIs.test.ts,sim,texto,107,sim,QA01
+src/hooks/useFinancialKPIs.ts,sim,texto e imports,68,nao,QA01
+src/hooks/useFinancialMetrics.test.ts,nao,texto,246,sim,QA01
+src/hooks/useFinancialMetrics.ts,nao,texto e imports,339,nao,QA01
+src/hooks/useForecast.test.ts,sim,texto,266,sim,GE01
+src/hooks/useForecast.ts,sim,texto e imports,313,nao,GE01
+src/hooks/useGoals.test.ts,sim,texto,209,sim,QA01
+src/hooks/useGoals.ts,sim,texto e imports,168,nao,QA01
+src/hooks/useImportActions.test.ts,sim,texto,144,sim,OF01
+src/hooks/useImportActions.ts,sim,texto e imports,78,nao,OF01
+src/hooks/useInsightsEngine.test.ts,sim,texto,266,sim,QA01
+src/hooks/useInsightsEngine.ts,sim,texto e imports,285,nao,QA01
+src/hooks/useModalState.ts,nao,texto e imports,39,nao,QA01
+src/hooks/useQuantumCopilot.test.ts,sim,texto,207,sim,AI01
+src/hooks/useQuantumCopilot.ts,sim,texto e imports,306,nao,AI01
+src/hooks/useRecurring.test.ts,nao,texto,389,sim,RC01
+src/hooks/useRecurring.ts,sim,texto e imports,269,nao,RC01
+src/hooks/useRunningBalance.test.ts,nao,texto,100,sim,FT01
+src/hooks/useRunningBalance.ts,nao,texto e imports,48,nao,FT01
+src/hooks/useScoreHistory.test.ts,nao,texto,128,sim,QA01
+src/hooks/useScoreHistory.ts,nao,texto e imports,98,nao,QA01
+src/hooks/useSpendingPower.test.ts,nao,texto,187,sim,QA01
+src/hooks/useSpendingPower.ts,nao,texto e imports,87,nao,QA01
+src/hooks/useSubscriptionAlerts.test.ts,nao,texto,211,sim,QA01
+src/hooks/useSubscriptionAlerts.ts,nao,texto e imports,96,nao,QA01
+src/hooks/useTransactionActions.test.ts,nao,texto,169,sim,MOV01 MOV02
+src/hooks/useTransactionActions.ts,nao,texto e imports,132,nao,MOV01 MOV02
+src/hooks/useTransactionHistory.test.ts,nao,texto,216,sim,MOV01 MOV02
+src/hooks/useTransactionHistory.ts,nao,texto e imports,223,nao,MOV01 MOV02
+src/hooks/useTransactions.test.ts,sim,texto,1356,sim,MOV01 MOV02
+src/hooks/useTransactions.ts,sim,texto e imports,1014,nao,MOV01 MOV02
+src/hooks/useTransactionsPagination.test.ts,sim,texto,311,sim,MOV01 MOV02
+src/hooks/useTransactionsPagination.ts,sim,texto e imports,115,nao,MOV01 MOV02
+src/hooks/useUpcomingEvents.ts,nao,texto e imports,210,nao,QA01
+src/hooks/useWeeklyCashflow.test.ts,sim,texto,195,sim,QA01
+src/hooks/useWeeklyCashflow.ts,sim,texto e imports,181,nao,QA01
+src/index.css,sim,texto,284,nao,QA01
+src/lib/__tests__/burnRate.test.ts,nao,texto,71,sim,QA01
+src/lib/__tests__/cardProjection.test.ts,nao,texto,183,sim,FT01
+src/lib/__tests__/cashflowTimeline.test.ts,nao,texto,454,sim,QA01
+src/lib/__tests__/contextSerializer.test.ts,nao,texto,115,sim,QA01
+src/lib/__tests__/debtStrategy.test.ts,nao,texto,167,sim,GE01
+src/lib/__tests__/insightsEngine.test.ts,nao,texto,688,sim,QA01
+src/lib/__tests__/purchaseSimulator.test.ts,nao,texto,266,sim,QA01
+src/lib/__tests__/recurrenceDetector.test.ts,nao,texto,105,sim,RC01
+src/lib/__tests__/recurringIncome.test.ts,nao,texto,46,sim,RC01
+src/lib/__tests__/recurringSummary.test.ts,nao,texto,45,sim,RC01
+src/lib/agentResponseRenderer.test.ts,nao,texto,86,sim,AI01
+src/lib/agentResponseRenderer.ts,nao,texto e imports,139,nao,AI01
+src/lib/antiTarifaEngine.test.ts,nao,texto,298,sim,QA01
+src/lib/antiTarifaEngine.ts,nao,texto e imports,302,nao,QA01
+src/lib/burnRate.ts,nao,texto e imports,105,nao,QA01
+src/lib/cardCalendar.ts,sim,texto e imports,15,nao,FT01
+src/lib/cardProjection.test.ts,sim,texto,399,sim,FT01
+src/lib/cardProjection.ts,sim,texto e imports,299,nao,FT01
+src/lib/cashflowTimeline.ts,nao,texto e imports,316,nao,QA01
+src/lib/contextSerializer.ts,nao,texto e imports,58,nao,QA01
+src/lib/debtStrategy.test.ts,nao,texto,200,sim,GE01
+src/lib/debtStrategy.ts,nao,texto e imports,267,nao,GE01
+src/lib/healthScore.test.ts,nao,texto,120,sim,QA01
+src/lib/healthScore.ts,nao,texto e imports,100,nao,QA01
+src/lib/inflation.test.ts,nao,texto,37,sim,QA01
+src/lib/inflation.ts,nao,texto e imports,41,nao,QA01
+src/lib/insightsEngine.test.ts,sim,texto,455,sim,QA01
+src/lib/insightsEngine.ts,sim,texto e imports,474,nao,QA01
+src/lib/irEngine.test.ts,nao,texto,231,sim,QA01
+src/lib/irEngine.ts,nao,texto e imports,512,nao,QA01
+src/lib/purchaseSimulator.test.ts,nao,texto,438,sim,QA01
+src/lib/purchaseSimulator.ts,nao,texto e imports,239,nao,QA01
+src/lib/recurrenceDetector.test.ts,nao,texto,140,sim,RC01
+src/lib/recurrenceDetector.ts,nao,texto e imports,154,nao,RC01
+src/lib/recurringIncome.ts,nao,texto e imports,28,nao,RC01
+src/lib/recurringSummary.ts,nao,texto e imports,64,nao,RC01
+src/lib/sharedSplitEngine.test.ts,nao,texto,180,sim,QA01
+src/lib/sharedSplitEngine.ts,nao,texto e imports,193,nao,QA01
+src/lib/topBarMetrics.test.ts,nao,texto,62,sim,QA01
+src/lib/topBarMetrics.ts,nao,texto e imports,67,nao,QA01
+src/main.tsx,nao,texto e imports,23,nao,AI01
+src/services/AICategorizationService.ts,nao,texto e imports,119,nao,AI01
+src/shared/api/firebase/auth.ts,nao,texto e imports,19,nao,DB01
+src/shared/api/firebase/firebaseDesligado.ts,nao,texto e imports,27,nao,OP01
+src/shared/api/firebase/index.ts,nao,texto e imports,81,nao,OP01
+src/shared/api/supabase/__tests__/auth.test.ts,sim,texto,183,sim,DB01
+src/shared/api/supabase/__tests__/client.test.ts,nao,texto,53,sim,DB01
+src/shared/api/supabase/__tests__/resilientFetch.test.ts,nao,texto,80,sim,DB01
+src/shared/api/supabase/__tests__/sharedChannel.test.ts,nao,texto,78,sim,DB01
+src/shared/api/supabase/auth.ts,sim,texto e imports,239,nao,DB01
+src/shared/api/supabase/client.ts,nao,texto e imports,87,nao,DB01
+src/shared/api/supabase/resilientFetch.ts,nao,texto e imports,86,nao,DB01
+src/shared/api/supabase/sharedChannel.ts,nao,texto e imports,70,nao,DB01
+src/shared/auth/SupabaseAuthGate.tsx,sim,texto e imports,81,nao,DB01
+src/shared/auth/__tests__/SupabaseAuthGate.test.tsx,sim,texto,37,sim,DB01
+src/shared/auth/__tests__/appUser.test.ts,nao,texto,36,sim,DB01
+src/shared/auth/__tests__/emailLogin.test.tsx,nao,texto,119,sim,AI01
+src/shared/auth/__tests__/useSupabaseAuth.test.ts,sim,texto,118,sim,DB01
+src/shared/auth/appUser.ts,nao,texto e imports,48,nao,DB01
+src/shared/auth/useSupabaseAuth.ts,nao,texto e imports,101,nao,DB01
+src/shared/components/OfflineIndicator.tsx,sim,texto e imports,32,nao,QA01
+src/shared/components/layout/AppShell.tsx,nao,texto e imports,47,nao,UI01
+src/shared/components/layout/MobileBottomNav.tsx,sim,texto e imports,74,nao,UI01
+src/shared/components/layout/TopTabs.test.tsx,nao,texto,57,sim,UI01
+src/shared/components/layout/TopTabs.tsx,nao,texto e imports,60,nao,UI01
+src/shared/components/ui/Badge.tsx,sim,texto e imports,30,nao,QA01
+src/shared/components/ui/BottomSheet.tsx,sim,texto e imports,71,nao,QA01
+src/shared/components/ui/Button.tsx,sim,texto e imports,67,nao,QA01
+src/shared/components/ui/Card.tsx,sim,texto e imports,39,nao,FT01
+src/shared/components/ui/ChartCard.tsx,nao,texto e imports,48,nao,FT01
+src/shared/components/ui/ChartSelector.tsx,sim,texto e imports,41,nao,QA01
+src/shared/components/ui/ContextualAIButton.tsx,sim,texto e imports,54,nao,AI01
+src/shared/components/ui/CopilotInsightCard.tsx,sim,texto e imports,128,nao,FT01
+src/shared/components/ui/DashboardSection.tsx,nao,texto e imports,57,nao,UI01
+src/shared/components/ui/EmptyState.tsx,nao,texto e imports,26,nao,QA01
+src/shared/components/ui/FinancialCard.tsx,sim,texto e imports,55,nao,FT01
+src/shared/components/ui/LoadingPage.tsx,sim,texto e imports,18,nao,QA01
+src/shared/components/ui/MetricCard.tsx,sim,texto e imports,43,nao,FT01
+src/shared/components/ui/MoneyDisplay.tsx,sim,texto e imports,37,nao,QA01
+src/shared/components/ui/PageHeader.tsx,sim,texto e imports,31,nao,QA01
+src/shared/components/ui/Skeleton.tsx,nao,texto e imports,31,nao,QA01
+src/shared/components/ui/Spinner.tsx,nao,texto e imports,20,nao,QA01
+src/shared/components/ui/TopTabs.tsx,sim,texto e imports,75,nao,QA01
+src/shared/components/ui/__tests__/layoutPrimitives.test.tsx,nao,texto,115,sim,UI01
+src/shared/components/ui/__tests__/redesignP2.test.tsx,nao,texto,76,sim,QA01
+src/shared/components/ui/index.ts,nao,texto e imports,23,nao,QA01
+src/shared/config/backend.ts,nao,texto e imports,9,nao,QA01
+src/shared/config/manualCashReview.ts,sim,texto e imports,4,nao,QA01
+src/shared/data/categoryKeywords.ts,nao,texto e imports,21,nao,QA01
+src/shared/hooks/usePushNotifications.ts,nao,texto e imports,106,nao,QA01
+src/shared/hooks/useSpeechRecognition.ts,nao,texto e imports,85,nao,QA01
+src/shared/lib/__tests__/competencia.test.ts,nao,texto,74,sim,QA01
+src/shared/lib/__tests__/csvParser.test.ts,nao,texto,202,sim,QA01
+src/shared/lib/__tests__/mfa.test.ts,nao,texto,49,sim,DB01
+src/shared/lib/__tests__/mfa.wrappers.test.ts,nao,texto,144,sim,DB01
+src/shared/lib/__tests__/ofxParser.test.ts,sim,texto,326,sim,OF01
+src/shared/lib/__tests__/ofxStatementBalance.test.ts,sim,texto,143,sim,FT01
+src/shared/lib/__tests__/pwnedPassword.test.ts,nao,texto,90,sim,QA01
+src/shared/lib/categoryStyles.test.ts,nao,texto,44,sim,QA01
+src/shared/lib/categoryStyles.ts,nao,texto e imports,75,nao,QA01
+src/shared/lib/chunkReload.test.ts,nao,texto,67,sim,QA01
+src/shared/lib/chunkReload.ts,nao,texto e imports,61,nao,QA01
+src/shared/lib/competencia.ts,nao,texto e imports,51,nao,QA01
+src/shared/lib/csvParser.test.ts,nao,texto,168,sim,QA01
+src/shared/lib/csvParser.ts,nao,texto e imports,226,nao,QA01
+src/shared/lib/firebaseErrorHandling.test.ts,nao,texto,180,sim,OP01
+src/shared/lib/firebaseErrorHandling.ts,sim,texto e imports,238,nao,OP01
+src/shared/lib/importMoneyParser.test.ts,nao,texto,112,sim,OF01
+src/shared/lib/importMoneyParser.ts,nao,texto e imports,112,nao,OF01
+src/shared/lib/mfa.ts,nao,texto e imports,111,nao,DB01
+src/shared/lib/offlineOutbox.test.ts,nao,texto,24,sim,QA01
+src/shared/lib/offlineOutbox.ts,nao,texto e imports,112,nao,QA01
+src/shared/lib/ofxCurrency.ts,sim,texto e imports,29,nao,OF01
+src/shared/lib/ofxFitId.ts,sim,texto e imports,22,nao,OF01
+src/shared/lib/ofxParser.ts,sim,texto e imports,66,nao,OF01
+src/shared/lib/ofxStatementBalance.ts,sim,texto e imports,137,nao,FT01
+src/shared/lib/ofxTransactionAmount.ts,sim,texto e imports,22,nao,OF01
+src/shared/lib/ofxTransactionDate.ts,sim,texto e imports,14,nao,OF01
+src/shared/lib/operationTrace.test.ts,nao,texto,107,sim,QA01
+src/shared/lib/operationTrace.ts,nao,texto e imports,34,nao,QA01
+src/shared/lib/pdfParser.ts,nao,texto e imports,131,nao,QA01
+src/shared/lib/piiMasker.test.ts,nao,texto,239,sim,QA01
+src/shared/lib/piiMasker.ts,nao,texto e imports,58,nao,QA01
+src/shared/lib/pwnedPassword.ts,nao,texto e imports,108,nao,QA01
+src/shared/lib/txDate.test.ts,nao,texto,47,sim,QA01
+src/shared/lib/txDate.ts,nao,texto e imports,29,nao,QA01
+src/shared/lib/useParserWorker.test.ts,sim,texto,105,sim,QA01
+src/shared/lib/useParserWorker.ts,sim,texto e imports,126,nao,QA01
+src/shared/lib/workers/parserWorker.ts,sim,texto e imports,351,nao,QA01
+src/shared/schemas/agentSchemas.test.ts,nao,texto,109,sim,AI01
+src/shared/schemas/agentSchemas.ts,nao,texto e imports,180,nao,AI01
+src/shared/schemas/categorySchemas.ts,nao,texto e imports,31,nao,QA01
+src/shared/schemas/financialSchemas.test.ts,nao,texto,238,sim,QA01
+src/shared/schemas/financialSchemas.ts,nao,texto e imports,196,nao,QA01
+src/shared/schemas/shoppingSchemas.ts,nao,texto e imports,75,nao,NF01
+src/shared/services/AuditService.test.ts,nao,texto,256,sim,QA01
+src/shared/services/AuditService.ts,nao,texto e imports,199,nao,QA01
+src/shared/services/DataPrivacyService.export.test.ts,nao,texto,54,sim,EX01 EX02
+src/shared/services/DataPrivacyService.ts,nao,texto e imports,182,nao,EX01 EX02
+src/shared/services/DataProcessingLog.ts,nao,texto e imports,90,nao,QA01
+src/shared/services/FirestoreService.test.ts,nao,texto,1824,sim,QA01
+src/shared/services/FirestoreService.ts,nao,texto e imports,23,nao,QA01
+src/shared/services/LedgerService.test.ts,sim,texto,369,sim,QA01
+src/shared/services/LedgerService.ts,sim,texto e imports,322,nao,QA01
+src/shared/services/UserConsentsService.ts,nao,texto e imports,77,nao,QA01
+src/shared/services/firestoreCore.ts,nao,texto e imports,629,nao,QA01
+src/shared/services/installmentRepo.ts,nao,texto e imports,173,nao,QA01
+src/shared/services/recurringRepo.test.ts,nao,texto,62,sim,RC01
+src/shared/services/recurringRepo.ts,nao,texto e imports,35,nao,RC01
+src/shared/services/supabase/dataPrivacySupabase.test.ts,sim,texto,148,sim,EX01 EX02
+src/shared/services/supabase/dataPrivacySupabase.ts,sim,texto e imports,144,nao,EX01 EX02
+src/shared/services/supabase/deleteTransactionsSupabase.ts,nao,texto e imports,99,nao,MOV01 MOV02
+src/shared/services/supabase/installmentRepoSupabase.ts,nao,texto e imports,75,nao,DB01
+src/shared/services/supabase/installmentTransferSupabase.test.ts,sim,texto,177,sim,CX01
+src/shared/services/supabase/reconciliationSupabase.test.ts,nao,texto,20,sim,OF01
+src/shared/services/supabase/reconciliationSupabase.ts,sim,texto e imports,123,nao,OF01
+src/shared/services/supabase/transactionRepoSupabase.test.ts,sim,texto,597,sim,MOV01 MOV02
+src/shared/services/supabase/transactionRepoSupabase.ts,sim,texto e imports,641,nao,MOV01 MOV02
+src/shared/services/supabase/userConsentsSupabase.test.ts,nao,texto,92,sim,DB01
+src/shared/services/supabase/userConsentsSupabase.ts,nao,texto e imports,47,nao,DB01
+src/shared/services/transactionRepo.ts,nao,texto e imports,412,nao,MOV01 MOV02
+src/shared/services/transferRepo.ts,sim,texto e imports,117,nao,CX01
+src/shared/types/money.test.ts,nao,texto,169,sim,QA01
+src/shared/types/money.ts,nao,texto e imports,139,nao,QA01
+src/shared/types/shared.ts,nao,texto e imports,72,nao,QA01
+src/shared/types/shopping.ts,nao,texto e imports,58,nao,NF01
+src/shared/types/transaction.ts,sim,texto e imports,246,nao,MOV01 MOV02
+src/sw.ts,nao,texto e imports,126,nao,QA01
+src/test/setup.ts,nao,texto e imports,2,sim,QA01
+src/tests/forecastEngine.test.ts,sim,texto,178,sim,GE01
+src/utils/ForecastChart.test.ts,nao,texto,111,sim,GE01
+src/utils/ForecastChart.ts,nao,texto e imports,75,nao,GE01
+src/utils/aiCategorize.test.ts,nao,texto,153,sim,AI01
+src/utils/aiCategorize.ts,sim,texto e imports,266,nao,AI01
+src/utils/autoCategory.test.ts,nao,texto,54,sim,QA01
+src/utils/autoCategory.ts,nao,texto e imports,29,nao,QA01
+src/utils/budgetSuggestions.test.ts,nao,texto,118,sim,QA01
+src/utils/budgetSuggestions.ts,nao,texto e imports,83,nao,QA01
+src/utils/categoryRuleSuggestions.test.ts,sim,texto,100,sim,QA01
+src/utils/dashboardUtils.test.ts,nao,texto,271,sim,UI01
+src/utils/dashboardUtils.ts,nao,texto e imports,149,nao,UI01
+src/utils/dateUtils.test.ts,nao,texto,44,sim,QA01
+src/utils/dateUtils.ts,nao,texto e imports,61,nao,QA01
+src/utils/exportCSV.test.ts,nao,texto,321,sim,QA01
+src/utils/exportCSV.ts,nao,texto e imports,170,nao,QA01
+src/utils/forecastEngine.test.ts,sim,texto,274,sim,GE01
+src/utils/forecastEngine.ts,sim,texto e imports,218,nao,GE01
+src/utils/formatters.test.ts,nao,texto,82,sim,QA01
+src/utils/formatters.ts,nao,texto e imports,61,nao,QA01
+src/utils/hashGenerator.test.ts,nao,texto,113,sim,QA01
+src/utils/hashGenerator.ts,nao,texto e imports,25,nao,QA01
+src/utils/reportEngine.test.ts,sim,texto,224,sim,QA01
+src/utils/reportEngine.ts,sim,texto e imports,165,nao,QA01
+src/utils/riskScore.test.ts,nao,texto,130,sim,QA01
+src/utils/riskScore.ts,nao,texto e imports,68,nao,QA01
+src/utils/transactionPagination.test.ts,nao,texto,86,sim,MOV01 MOV02
+src/utils/transactionPagination.ts,nao,texto e imports,23,nao,MOV01 MOV02
+src/utils/transactionUtils.test.ts,nao,texto,341,sim,MOV01 MOV02
+src/utils/transactionUtils.ts,sim,texto e imports,182,nao,MOV01 MOV02
+src/vite-env.d.ts,nao,texto e imports,15,nao,QA01
+supabase/README.md,nao,texto,31,nao,DB01
+supabase/functions/quantum-ai/gateError.ts,sim,texto,20,nao,AI01
+supabase/functions/quantum-ai/index.ts,sim,texto,205,nao,AI01
+supabase/functions/quantum-ai/productPrompt.ts,sim,texto,103,nao,AI01
+supabase/functions/quantum-ai/prompt.ts,sim,texto,314,nao,AI01
+supabase/migrations/20261120000001_core_financeiro.sql,nao,texto,506,nao,DB01
+supabase/migrations/20261120000002_planejamento.sql,nao,texto,207,nao,DB01
+supabase/migrations/20261120000003_endurecimento.sql,nao,texto,109,nao,DB01
+supabase/migrations/20261120000004_created_at_imutavel.sql,nao,texto,22,nao,DB01
+supabase/migrations/20261120000005_drop_indice_card_redundante.sql,nao,texto,5,nao,FT01
+supabase/migrations/20261120000006_timestamps_servidor.sql,nao,texto,30,nao,DB01
+supabase/migrations/20261120000007_realtime_tabelas.sql,nao,texto,24,nao,DB01
+supabase/migrations/20261120000008_nome_conta_cartao_100.sql,nao,texto,12,nao,DB01
+supabase/migrations/20261120000009_origem_historico_transacoes.sql,nao,texto,141,nao,DB01
+supabase/migrations/20261120000010_tabelas_secundarias.sql,nao,texto,206,nao,DB01
+supabase/migrations/20261120000011_registros_servidor.sql,nao,texto,77,nao,DB01
+supabase/migrations/20261120000012_origem_importacao.sql,nao,texto,66,nao,OF01
+supabase/migrations/20261120000013_realtime_precos.sql,nao,texto,17,nao,DB01
+supabase/migrations/20261120000014_quantidade_virgula.sql,nao,texto,41,nao,DB01
+supabase/migrations/20261120000015_quantidade_positiva.sql,nao,texto,14,nao,DB01
+supabase/migrations/20261120000016_decisoes_contrato_e_quantidade.sql,nao,texto,56,nao,DB01
+supabase/migrations/20261120000017_decisoes_pergunta_2000.sql,nao,texto,5,nao,DB01
+supabase/migrations/20261120000018_linha_do_tempo_auditoria.sql,nao,texto,47,nao,DB01
+supabase/migrations/20261120000019_linha_do_tempo_somente_leitura.sql,nao,texto,5,nao,DB01
+supabase/migrations/20261120000020_excluir_conta.sql,nao,texto,39,nao,DB01
+supabase/migrations/20261120000021_registro_lgpd_cliente.sql,nao,texto,34,nao,DB01
+supabase/migrations/20261120000022_grupos.sql,nao,texto,523,nao,GR01
+supabase/migrations/20261120000023_acoes_do_agente.sql,nao,texto,343,nao,AI01
+supabase/migrations/20261120000024_recorrentes_agendados.sql,nao,texto,69,nao,RC01
+supabase/migrations/20261120000025_uso_da_ia.sql,nao,texto,62,nao,DB01
+supabase/migrations/20261120000026_recorrente_um_toque.sql,nao,texto,111,nao,RC01
+supabase/migrations/20261128000027_totais_do_painel.sql,nao,texto,45,nao,AI01
+supabase/migrations/20261128000028_saldo_por_conta.sql,nao,texto,75,nao,DB01
+supabase/migrations/20261128000029_mfa_exigido_no_banco.sql,nao,texto,50,nao,DB01
+supabase/migrations/20261128000030_recorrente_conta_dia_util.sql,nao,texto,218,nao,RC01
+supabase/migrations/20261128000031_conciliacao_mensal.sql,nao,texto,136,nao,DB01
+supabase/migrations/20261202000032_saldo_do_extrato.sql,nao,texto,99,nao,DB01
+supabase/migrations/20261202000034_mfa_nas_funcoes.sql,nao,texto,79,nao,DB01
+supabase/migrations/20261202000035_indices_lista_transacoes.sql,nao,texto,16,nao,DB01
+supabase/migrations/20261203000035_impostos_das_compras.sql,nao,texto,49,nao,DB01
+supabase/migrations/20261203000036_itens_das_compras.sql,nao,texto,80,nao,DB01
+supabase/migrations/20261203000037_transferencia_datada.sql,nao,texto,436,nao,CX01
+supabase/migrations/20261204000038_excluir_lancamentos_periodo.sql,nao,texto,60,nao,DB01
+supabase/migrations/20261204000039_totais_sem_investimento.sql,nao,texto,73,nao,AI01
+supabase/migrations/20261204000090_qf_h01_rpc_mfa.sql,sim,texto,66,nao,DB01
+supabase/migrations/20261207071754_mfa_obrigatorio_aal2.sql,sim,texto,29,nao,DB01
+supabase/migrations/20261209000091_recurring_execution_trace.sql,sim,texto,257,nao,RC01
+supabase/migrations/20261214234012_shopping_product_alias_events.sql,sim,texto,71,nao,NF01
+supabase/tests/backup_transferencia_logico.sh,sim,texto,70,sim,CX01
+supabase/tests/local_auth_stub.sql,nao,texto,27,sim,DB01
+supabase/tests/recurring_trace_concurrency_backup.sh,sim,texto,185,sim,RC01
+supabase/tests/rls_acoes_agente.sql,sim,texto,200,sim,AI01
+supabase/tests/rls_conciliacao_mensal.sql,sim,texto,114,sim,DB01
+supabase/tests/rls_core_financeiro.sql,sim,texto,284,sim,DB01
+supabase/tests/rls_excluir_conta.sql,sim,texto,143,sim,DB01
+supabase/tests/rls_grupos.sql,sim,texto,231,sim,GR01
+supabase/tests/rls_impostos_das_compras.sql,sim,texto,120,sim,DB01
+supabase/tests/rls_itens_das_compras.sql,sim,texto,55,sim,DB01
+supabase/tests/rls_linha_do_tempo.sql,sim,texto,61,sim,DB01
+supabase/tests/rls_mfa_exigido.sql,sim,texto,71,sim,DB01
+supabase/tests/rls_mfa_funcoes.sql,sim,texto,77,sim,DB01
+supabase/tests/rls_origem_historico.sql,sim,texto,102,sim,DB01
+supabase/tests/rls_origem_importacao.sql,sim,texto,29,sim,OF01
+supabase/tests/rls_planejamento.sql,sim,texto,185,sim,DB01
+supabase/tests/rls_qf_h01_group_helpers.sql,sim,texto,47,sim,GR01
+supabase/tests/rls_qf_h01_rpc_mfa.sql,sim,texto,60,sim,DB01
+supabase/tests/rls_recorrente_conta_dia_util.sql,nao,texto,100,sim,RC01
+supabase/tests/rls_recorrente_um_toque.sql,sim,texto,120,sim,RC01
+supabase/tests/rls_recorrentes_agendados.sql,sim,texto,68,sim,RC01
+supabase/tests/rls_recurring_execution_trace.sql,sim,texto,157,sim,RC01
+supabase/tests/rls_saldo_do_extrato.sql,nao,texto,110,sim,DB01
+supabase/tests/rls_saldo_por_conta.sql,sim,texto,167,sim,DB01
+supabase/tests/rls_secundarias.sql,sim,texto,177,sim,DB01
+supabase/tests/rls_shopping_product_aliases.sql,sim,texto,156,sim,NF01
+supabase/tests/rls_totais_do_painel.sql,sim,texto,76,sim,AI01
+supabase/tests/rls_totais_sem_investimento.sql,sim,texto,66,sim,AI01
+supabase/tests/rls_uso_da_ia.sql,sim,texto,98,sim,DB01
+supabase/tests/transferencia_legada_fixture.sql,sim,texto,26,sim,CX01
+supabase/tests/upgrade_transferencia_datada.sql,sim,texto,91,sim,CX01
+tailwind.config.js,sim,texto,66,nao,AI01
+tsconfig.json,nao,texto,27,nao,QA01
+tsconfig.node.json,nao,texto,14,nao,QA01
+vercel.json,sim,texto,24,nao,QA01
+vite.config.ts,nao,texto,305,nao,QA01
