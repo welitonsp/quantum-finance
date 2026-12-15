@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { dismissOnboardingIfPresent } from '../helpers/onboarding';
 
-function fixture({ short = false, differentNet = false, prior = false } = {}) {
+function fixture({ short = false, differentNet = false, prior = false, annualCase = '' } = {}) {
   const contents = (cells: [number, number, string][]) => cells.map(
     ([x, y, text]) => `BT /F1 10 Tf 1 0 0 1 ${x} ${y} Tm (${text}) Tj ET`,
   ).join('\n') + '\n';
@@ -9,18 +9,18 @@ function fixture({ short = false, differentNet = false, prior = false } = {}) {
   const pages = [
     contents([
       [48, 810, 'CONTRACHEQUE FICTICIO - SOMENTE TESTE'],
-      [48, 770, 'Referencia'], [48, 758, prior ? '08/2030' : '09/2030'],
+      [48, 770, 'Referencia'], [48, 758, annualCase ? '02/2031' : prior ? '08/2030' : '09/2030'],
       [48, 740, 'Nome Servidor'], [48, 728, 'Cadastro Ficticio Nao Exibir'],
       ...label,
-      [48, 674, '100001 Salario de teste'], [325, 674, '1'], [548, 674, prior ? '5.040,10' : '5.240,10'],
-      [48, 654, '100002 Adicional de teste'], [548, 654, '120,03'],
+      [48, 674, annualCase ? '900001 Base de exemplo' : '100001 Salario de teste'], [325, 674, '1'], [548, 674, annualCase ? '5.000,00' : prior ? '5.040,10' : '5.240,10'],
+      [48, 654, annualCase === 'different' ? '900006 Extra alternativo' : annualCase ? '900002 Extra de exemplo' : '100002 Adicional de teste'], [548, 654, annualCase ? '100,00' : '120,03'],
       [48, 644, 'de atividade ficticia'],
     ]),
     contents([
       ...label,
-      ...(!short ? [[48, 674, '200001 Desconto de teste'], [325, 674, '2 de 6'], [548, 674, '500,08']] as [number, number, string][] : []),
+      ...(!short ? [[48, 674, annualCase ? '900003 Desconto de exemplo' : '200001 Desconto de teste'], [325, 674, '2 de 6'], [548, 674, annualCase ? '1.000,00' : '500,08']] as [number, number, string][] : []),
       [48, 620, 'Rendimentos'], [225, 620, 'Descontos'], [390, 620, 'Liquido'],
-      [48, 608, prior ? '5.160,13' : '5.360,13'], [225, 608, '500,08'], [390, 608, differentNet ? '4.860,04' : prior ? '4.660,05' : '4.860,05'],
+      [48, 608, annualCase ? '5.100,00' : prior ? '5.160,13' : '5.360,13'], [225, 608, annualCase ? '1.000,00' : '500,08'], [390, 608, annualCase ? '4.100,00' : differentNet ? '4.860,04' : prior ? '4.660,05' : '4.860,05'],
     ]),
   ];
   const stream = (text: string) => `<< /Length ${Buffer.byteLength(text)} >>\nstream\n${text}endstream`;
@@ -344,4 +344,33 @@ test('classifica proventos só depois de escolha explícita na ficha anual', asy
   await expect(base).toHaveValue('pending');
   await page.getByRole('banner').getByRole('button', { name: 'Ativar modo privacidade' }).click();
   await expect(composition).toHaveCount(0);
+});
+
+test('confere as duas fontes da mesma competência sem combinar documentos divergentes', async ({ page }) => {
+  await page.goto('/');
+  await dismissOnboardingIfPresent(page);
+  await page.getByRole('navigation', { name: 'Módulos do sistema' }).getByRole('button', { name: 'Planejamento', exact: true }).click();
+  const section = page.getByRole('region', { name: 'Remuneração', exact: true });
+  const input = section.getByLabel('Selecionar contracheque em PDF ou ficha anual');
+  await input.setInputFiles({ name: 'anual-ficticia.pdf', mimeType: 'application/pdf', buffer: annualFixture() });
+  const group = section.getByRole('group', { name: 'Conferir ficha com contracheque' });
+  const monthly = group.getByLabel('Selecionar contracheque mensal para conferência');
+  const choose = (buffer: Buffer) => monthly.setInputFiles({ name: 'mensal-ficticio.pdf', mimeType: 'application/pdf', buffer });
+  await choose(fixture());
+  await expect(group.getByRole('alert')).toContainText('não pertence ao ano');
+  await choose(fixture({ annualCase: 'same' }));
+  const confirm = group.getByRole('checkbox');
+  await expect(confirm).not.toBeChecked();
+  await expect(group.getByText(/Totais e rubricas coincidem/)).toHaveCount(0);
+  await confirm.check();
+  await expect(group.getByRole('status')).toContainText(/coincidem em 02\/2031.*4\.100,00/);
+  await choose(fixture({ annualCase: 'different' }));
+  await expect(confirm).not.toBeChecked();
+  await confirm.check();
+  await expect(group.getByRole('alert')).toContainText('não foram combinados');
+  await expect(group.getByText('Os totais coincidem, mas há diferença nas rubricas.')).toBeVisible();
+  await expect(group.getByRole('list', { name: 'Rubricas divergentes' })).toContainText('900002');
+  await expect(group.getByRole('list', { name: 'Rubricas divergentes' })).toContainText('900006');
+  await page.getByRole('banner').getByRole('button', { name: 'Ativar modo privacidade' }).click();
+  await expect(group).toHaveCount(0);
 });

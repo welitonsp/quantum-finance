@@ -5,6 +5,8 @@ import AnnualPayrollPanel from './AnnualPayrollPanel';
 import AnnualPayrollReportPanel from './AnnualPayrollReportPanel';
 import type { RhnetDocument, RhnetPreview } from './readRhnetPayslip';
 import PayrollDeductionsReview from './PayrollDeductionsReview';
+import type { AnnualPayroll } from './parseRhnetAnnual';
+import { compareAnnualToPayslip } from './compareAnnualToPayslip';
 import { compareRhnetPayslips } from './compareRhnetPayslips';
 
 const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -83,6 +85,42 @@ function Comparison({ primary }: { primary: RhnetPreview }) {
   </fieldset>;
 }
 
+function AnnualSourceReview({ annual }: { annual: AnnualPayroll }) {
+  const inputId = useId();
+  const [confirmed, setConfirmed] = useState(false);
+  const { state, read, clear } = useLocalPayslip();
+  const monthly = state.type === 'ready' && state.document.kind === 'monthly' ? state.document.preview : null;
+  const check = monthly ? compareAnnualToPayslip(annual, monthly, confirmed) : null;
+  return <fieldset className="space-y-2 rounded-lg border border-quantum-fgMuted/25 p-3 text-sm">
+    <legend className="px-1 font-semibold">Conferir ficha com contracheque</legend>
+    <p className="text-quantum-fgMuted">Compare os valores da mesma folha. Esta conferência não junta os documentos, não confirma depósito nem faz lançamentos.</p>
+    <label htmlFor={inputId} className="block">Selecionar contracheque mensal para conferência</label>
+    <input id={inputId} type="file" accept="application/pdf,.pdf" className="block max-w-full"
+      onChange={event => { if (event.currentTarget.files?.length) setConfirmed(false); void read(event); }} />
+    {state.type === 'loading' && <p role="status">Lendo o contracheque…</p>}
+    {state.type === 'error' && <p role="alert">{state.message}</p>}
+    {state.type === 'ready' && state.document.kind === 'annual' && <p role="alert">Selecione um contracheque mensal, não outra ficha anual.</p>}
+    {state.type !== 'idle' && <button type="button" className="rounded border border-quantum-fgMuted px-3 py-2"
+      onClick={() => { clear(); setConfirmed(false); }}>Limpar conferência entre documentos</button>}
+    {check?.status === 'outside-year' && <p role="alert">O contracheque não pertence ao ano da ficha.</p>}
+    {monthly && check?.status !== 'outside-year' && <label className="flex items-start gap-2">
+      <input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.currentTarget.checked)} />
+      <span>Confirmo que é o mesmo titular, a mesma fonte pagadora e a mesma folha mensal de {monthLabel(monthly.reference)}, sem 13º ou folha complementar.</span>
+    </label>}
+    {check?.status === 'unavailable' && <p role="alert">Não há rubricas suficientes nessa competência para conferir as duas fontes.</p>}
+    {check?.status === 'match' && <p role="status" className="font-medium">
+      Totais e rubricas coincidem em {monthLabel(check.reference)}. Líquido nos documentos: {format(check.totals.net)}.
+    </p>}
+    {check?.status === 'different' && <div className="space-y-2">
+      <p role="alert">Os documentos divergem em {monthLabel(check.reference)}. Eles não foram combinados.</p>
+      <p>{check.totalsMatch ? 'Os totais coincidem, mas há diferença nas rubricas.' : 'Há diferença em bruto, descontos ou líquido.'}</p>
+      {check.differences.length > 0 && <ul aria-label="Rubricas divergentes" className="list-inside list-disc">
+        {check.differences.map(row => <li key={`${row.nature}:${row.code}`}>{row.code} · {row.nature}</li>)}
+      </ul>}
+    </div>}
+  </fieldset>;
+}
+
 function Reader() {
   const inputId = useId();
   const input = useRef<HTMLInputElement>(null);
@@ -99,6 +137,7 @@ function Reader() {
     </button>}
     {document?.kind === 'annual' && <>
       <AnnualPayrollPanel payroll={document.preview} format={format} />
+      <AnnualSourceReview annual={document.preview} />
       <AnnualPayrollReportPanel payroll={document.preview} />
     </>}
     {preview && <div className="mt-4 space-y-4">
