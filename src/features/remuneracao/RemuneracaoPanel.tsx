@@ -10,6 +10,8 @@ import type { AnnualPayroll } from './parseRhnetAnnual';
 import { compareAnnualToPayslip } from './compareAnnualToPayslip';
 import { compareRhnetPayslips } from './compareRhnetPayslips';
 import { emptyEarningClassification, type EarningClassification } from './annualEarningsComposition';
+import AnnualTaxSummaryPanel from './AnnualTaxSummaryPanel';
+import { emptyTaxClassification, type TaxClassification } from './annualTaxSummary';
 
 const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 const format = (value: Centavos) => brl.format(fromCentavos(value));
@@ -123,13 +125,16 @@ function AnnualSourceReview({ annual }: { annual: AnnualPayroll }) {
   </fieldset>;
 }
 
-// A classificação dos proventos é compartilhada entre a composição e o relatório e some ao trocar de PDF.
+// As classificações de proventos e descontos são compartilhadas entre os painéis e somem ao trocar de PDF.
 function AnnualDocument({ payroll }: { payroll: AnnualPayroll }) {
   const [classification, setClassification] = useState<EarningClassification>(emptyEarningClassification);
+  const [taxClassification, setTaxClassification] = useState<TaxClassification>(emptyTaxClassification);
   return <>
     <AnnualPayrollPanel payroll={payroll} format={format} classification={classification} onClassificationChange={setClassification} />
     <AnnualSourceReview annual={payroll} />
     <AnnualPayrollReportPanel payroll={payroll} choices={classification.choices} />
+    <AnnualTaxSummaryPanel payroll={payroll} earnings={classification.choices}
+      classification={taxClassification} onClassificationChange={setTaxClassification} />
   </>;
 }
 
