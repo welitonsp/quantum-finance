@@ -86,5 +86,5 @@ export function usePriceObservationsSupabase(uid: string): UsePriceObservationsR
     [observations],
   );
 
-  return { observations, loading, referenceReady: !!uid && !loading && !error, addObservation, forProduct };
+  return { observations, loading, referenceReady: !!uid && !loading && !error, refresh, addObservation, forProduct };
 }
