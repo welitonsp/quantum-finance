@@ -57,10 +57,10 @@ export const TransactionRow = React.memo(function TransactionRow({
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, x: -20 }}
       transition={{ duration: 0.15 }}
-      className={`group flex items-center gap-3 p-3 rounded-xl border transition-colors duration-150 ${
+      className={`group flex flex-wrap sm:flex-nowrap items-center gap-x-3 gap-y-1 p-3 sm:px-4 rounded-[14px] border transition-colors duration-150 ${
         isSelected
-          ? 'bg-quantum-accent/5 border-quantum-accent/25'
-          : 'bg-quantum-bgSecondary/50 border-quantum-border hover:border-quantum-accent/20 hover:bg-quantum-bgSecondary'
+          ? 'bg-quantum-accentDim border-quantum-accent/30'
+          : 'bg-quantum-card border-quantum-border hover:bg-quantum-cardHover'
       }`}
     >
       <button
@@ -73,9 +73,9 @@ export const TransactionRow = React.memo(function TransactionRow({
           : <Square className="w-4 h-4" />}
       </button>
 
-      <div aria-hidden="true" className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
+      <div aria-hidden="true" className={`w-[34px] h-[34px] rounded-[10px] flex items-center justify-center shrink-0 ${
         isTransfer
-          ? 'bg-blue-500/15 text-blue-400'
+          ? 'bg-quantum-bgSecondary text-quantum-fgMuted'
           : isIncome
             ? 'bg-quantum-accentDim text-quantum-accent'
             : 'bg-quantum-redDim text-quantum-red'
@@ -89,7 +89,7 @@ export const TransactionRow = React.memo(function TransactionRow({
 
       <div className="flex-1 min-w-0">
         <p
-          className="text-sm font-semibold text-quantum-fg truncate leading-tight cursor-copy select-text"
+          className="text-[14px] font-semibold text-quantum-fg truncate leading-tight cursor-copy select-text"
           title="Duplo clique para copiar"
           onDoubleClick={() => {
             if (!tx.description) return;
@@ -103,10 +103,10 @@ export const TransactionRow = React.memo(function TransactionRow({
             {tx.category ?? 'Diversos'}
           </span>
 
-          <div className="flex items-center gap-1.5 border-l border-quantum-border pl-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-1.5 border-l border-quantum-border pl-2">
             {isTransfer && (
               <span
-                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/25 text-blue-400 text-[11px] font-semibold"
+                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-quantum-bgSecondary border border-quantum-border text-quantum-fgMuted text-[11px] font-semibold"
                 title="Transferência entre contas"
               >
                 <ArrowRightLeft className="w-2.5 h-2.5" />
@@ -128,7 +128,7 @@ export const TransactionRow = React.memo(function TransactionRow({
 
             {isReconciledTransaction(tx) && (
               <span
-                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-emerald-500/10 border border-emerald-500/25 text-emerald-400 text-[11px] font-semibold"
+                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-quantum-accentDim border border-quantum-accent/25 text-[var(--q-badge-success-fg)] text-[11px] font-semibold"
                 title="Transação conciliada com extrato"
               >
                 <Check className="w-2.5 h-2.5" />
@@ -138,7 +138,7 @@ export const TransactionRow = React.memo(function TransactionRow({
 
             {isImportedUnreconciledTransaction(tx) && (
               <span
-                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-amber-500/10 border border-amber-500/25 text-amber-400 text-[11px] font-semibold"
+                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-quantum-goldDim border border-quantum-gold/25 text-[var(--q-badge-warning-fg)] text-[11px] font-semibold"
                 title="Importada do extrato bancário (não conciliada)"
               >
                 <AlertTriangle className="w-2.5 h-2.5" />
@@ -162,18 +162,20 @@ export const TransactionRow = React.memo(function TransactionRow({
 
             {tx.riskScore === 'anomalous' && (
               <span
-                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-red-500/10 border border-red-500/25 text-red-400 text-[11px] font-semibold"
+                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-quantum-redDim border border-quantum-red/25 text-[var(--q-badge-danger-fg)] text-[11px] font-semibold"
                 title="Valor muito acima da média desta categoria"
               >
-                🔴 Anômala
+                <AlertTriangle className="w-2.5 h-2.5" aria-hidden="true" />
+                Anômala
               </span>
             )}
             {tx.riskScore === 'elevated' && (
               <span
-                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-amber-500/10 border border-amber-500/25 text-amber-400 text-[11px] font-semibold"
+                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-quantum-goldDim border border-quantum-gold/25 text-[var(--q-badge-warning-fg)] text-[11px] font-semibold"
                 title="Valor acima da média desta categoria"
               >
-                🟡 Elevada
+                <AlertTriangle className="w-2.5 h-2.5" aria-hidden="true" />
+                Elevada
               </span>
             )}
           </div>
@@ -184,12 +186,12 @@ export const TransactionRow = React.memo(function TransactionRow({
         </div>
       </div>
 
-      <div className="flex flex-col items-end gap-0.5 shrink-0 min-w-[118px]">
-        <p className={`font-mono font-semibold text-sm leading-tight ${
+      <div className="ml-auto flex flex-col items-end gap-0.5 shrink-0 sm:min-w-[118px]">
+        <p className={`font-mono font-semibold text-[14px] leading-tight ${
           isTransfer
-            ? 'text-blue-400'
+            ? 'text-quantum-fgMuted'
             : isIncome
-              ? 'text-quantum-accent'
+              ? 'text-[var(--q-badge-success-fg)]'
               : 'text-quantum-fg'
         }`}>
           {isTransfer ? '⇄ ' : isIncome ? '+' : '-'}{formatCurrency(fromCentavos(getTransactionAbsCentavos(tx)))}
@@ -202,14 +204,14 @@ export const TransactionRow = React.memo(function TransactionRow({
           >
             <p className="text-[11px] text-quantum-fgMuted">Acumulado visível</p>
             <span className="sr-only">{RUNNING_BALANCE_HELP}</span>
-            <p className={`text-[11px] font-mono font-semibold ${runningIsPositive ? 'text-quantum-accent' : 'text-quantum-red'}`}>
+            <p className={`text-[11px] font-mono font-semibold ${runningIsPositive ? 'text-[var(--q-badge-success-fg)]' : 'text-[var(--q-badge-danger-fg)]'}`}>
               {runningIsPositive ? '+' : ''}{formatCurrency(runningBalanceCents, { cents: true })}
             </p>
           </div>
         )}
       </div>
 
-      <div className="flex items-center gap-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100 md:has-[:focus-visible]:opacity-100 transition-opacity shrink-0">
+      <div className="flex w-full sm:w-auto justify-end items-center gap-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100 md:has-[:focus-visible]:opacity-100 transition-opacity shrink-0">
         <button
           onClick={e => { e.stopPropagation(); onHistory(tx); }}
           className="p-1.5 text-quantum-fgMuted hover:text-quantum-accent hover:bg-quantum-accentDim rounded-lg transition-colors"

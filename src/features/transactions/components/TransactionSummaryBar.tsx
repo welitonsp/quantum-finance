@@ -40,7 +40,7 @@ export function TransactionSummaryBar({
   onSelectByCategory,
 }: TransactionSummaryBarProps) {
   return (
-    <div className="flex items-center gap-3 px-4 md:px-5 py-3 bg-quantum-bg/20 border-b border-quantum-border text-xs overflow-x-auto custom-scrollbar">
+    <div className="flex items-center gap-3 px-4 md:px-5 py-3 bg-quantum-bgSecondary/60 border-b border-quantum-border text-xs overflow-x-auto custom-scrollbar">
       <button
         onClick={allFilteredSelected ? onClearSelected : onSelectAll}
         aria-label={allFilteredSelected ? 'Desmarcar resultados' : 'Marcar todos os resultados'}
@@ -83,36 +83,36 @@ export function TransactionSummaryBar({
       )}
       <div className="w-px h-3 bg-quantum-border shrink-0" />
       <span className="text-quantum-fgMuted shrink-0">
-        Entradas: <span className="font-semibold text-quantum-accent">{formatCurrency(stats.totalInCents, { cents: true })}</span>
+        Entradas: <span className="font-semibold font-mono text-[var(--q-badge-success-fg)]">{formatCurrency(stats.totalInCents, { cents: true })}</span>
       </span>
       <div className="w-px h-3 bg-quantum-border shrink-0" />
       <span className="text-quantum-fgMuted shrink-0">
-        Saídas: <span className="font-semibold text-quantum-red">{formatCurrency(stats.totalOutCents, { cents: true })}</span>
+        Saídas: <span className="font-semibold font-mono text-[var(--q-badge-danger-fg)]">{formatCurrency(stats.totalOutCents, { cents: true })}</span>
       </span>
       {(stats.investedCents ?? 0) !== 0 && (
         <>
           <div className="w-px h-3 bg-quantum-border shrink-0" />
           <span className="text-quantum-fgMuted shrink-0" title="Aplicações menos resgates: não contam como entrada nem saída">
-            Investido: <span className="font-semibold text-quantum-fg">{formatCurrency(stats.investedCents ?? 0, { cents: true })}</span>
+            Investido: <span className="font-semibold font-mono text-quantum-fg">{formatCurrency(stats.investedCents ?? 0, { cents: true })}</span>
           </span>
         </>
       )}
       <div className="w-px h-3 bg-quantum-border shrink-0" />
       <span className="text-quantum-fgMuted shrink-0">
-        Saldo: <span className={`font-semibold ${stats.netCents >= 0 ? 'text-quantum-accent' : 'text-quantum-red'}`}>
+        Saldo: <span className={`font-semibold font-mono ${stats.netCents >= 0 ? 'text-[var(--q-badge-success-fg)]' : 'text-[var(--q-badge-danger-fg)]'}`}>
           {stats.netCents >= 0 ? '+' : ''}{formatCurrency(stats.netCents, { cents: true })}
         </span>
       </span>
 
       <div className="ml-auto flex items-center gap-1.5 shrink-0">
         <span className="text-quantum-fgMuted hidden md:inline">Selecionar:</span>
-        <button onClick={() => onSelectByType('entrada')} className="text-quantum-accent hover:underline font-semibold">Entradas</button>
+        <button onClick={() => onSelectByType('entrada')} className="text-[var(--q-badge-success-fg)] hover:underline font-semibold">Entradas</button>
         <span className="text-quantum-border">·</span>
-        <button onClick={() => onSelectByType('saida')}   className="text-quantum-red hover:underline font-semibold">Saídas</button>
+        <button onClick={() => onSelectByType('saida')}   className="text-[var(--q-badge-danger-fg)] hover:underline font-semibold">Saídas</button>
         {filterCat && (
           <>
             <span className="text-quantum-border">·</span>
-            <button onClick={() => onSelectByCategory(filterCat)} className="text-quantum-gold hover:underline font-semibold">{filterCat}</button>
+            <button onClick={() => onSelectByCategory(filterCat)} className="text-[var(--q-badge-warning-fg)] hover:underline font-semibold">{filterCat}</button>
           </>
         )}
       </div>

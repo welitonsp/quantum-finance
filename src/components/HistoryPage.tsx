@@ -24,22 +24,20 @@ interface StatPillProps {
   icon: LucideIcon;
   label: string;
   value: string;
+  /** Classe de cor do valor (tokens do tema). */
   colorClass: string;
 }
 
+/** Célula do painel de resumo: mesmo desenho do "Resumo do mês" da Hoje. */
 function StatPill({ icon: Icon, label, value, colorClass }: StatPillProps) {
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      className={`flex min-w-0 items-center gap-2 px-3 py-2.5 rounded-xl border bg-quantum-card/60 backdrop-blur-sm ${colorClass}`}
-    >
-      <Icon className="w-4 h-4 shrink-0" />
-      <div className="min-w-0">
-        <p className="text-[11px] font-semibold text-quantum-fgMuted leading-none mb-0.5">{label}</p>
-        <p className="break-words text-sm font-semibold tabular-nums text-quantum-fg">{value}</p>
-      </div>
-    </motion.div>
+    <div className="min-w-0 border-quantum-border px-4 py-3.5 sm:px-5 [&:not(:first-child)]:border-l max-md:[&:nth-child(2n+1)]:border-l-0 max-md:[&:nth-child(n+3)]:border-t">
+      <p className="flex items-center gap-1.5 text-[13px] font-medium text-quantum-fgMuted">
+        <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+        {label}
+      </p>
+      <p className={`mt-1.5 break-words font-mono text-[clamp(17px,1.5vw,22px)] font-semibold leading-[1.15] tracking-[-0.03em] ${colorClass}`}>{value}</p>
+    </div>
   );
 }
 
@@ -163,7 +161,7 @@ export default function HistoryPage({
       />
 
       {onBatchImport && uid && (
-        <section aria-label="Conferência mensal" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-quantum-border bg-quantum-card p-4">
+        <section aria-label="Conferência mensal" className="flex flex-wrap items-center justify-between gap-3 rounded-[19px] border border-quantum-border bg-quantum-card p-4 sm:px-5">
           <div className="min-w-0 max-w-prose">
             <h2 className="text-sm font-semibold text-quantum-fg">Conferência mensal</h2>
             <p className="mt-1 text-xs leading-relaxed text-quantum-fgMuted">
@@ -181,32 +179,32 @@ export default function HistoryPage({
 
       {!loading && stats.count > 0 && (
         <section aria-label="Resumo do período" className="min-w-0 space-y-2">
-          <h2 className="text-sm font-semibold text-quantum-fg">Resumo do período</h2>
-          <p className="text-xs text-quantum-fgMuted">Considera os lançamentos carregados do período, antes dos filtros da lista.</p>
+          <h2 className="text-lg font-semibold tracking-tight text-quantum-fg">Resumo do período</h2>
+          <p className="text-[13px] text-quantum-fgMuted">Considera os lançamentos carregados do período, antes dos filtros da lista.</p>
           <motion.div
-            className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-5"
+            className={`grid grid-cols-2 overflow-hidden rounded-[19px] border border-quantum-border bg-quantum-card ${stats.invested !== 0 ? 'md:grid-cols-5' : 'md:grid-cols-4'}`}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ delay: 0.1 }}
           >
-            <StatPill icon={ListChecks} label="Total"    value={`${stats.count} ${stats.count === 1 ? "lançamento" : "lançamentos"}`}              colorClass="border-quantum-border" />
-            <StatPill icon={TrendingUp} label="Entradas" value={fmt(stats.totalIn)}                         colorClass="border-emerald-500/20 text-emerald-400" />
-            <StatPill icon={TrendingDown} label="Saídas" value={fmt(stats.totalOut)}                        colorClass="border-red-500/20 text-red-400" />
+            <StatPill icon={ListChecks} label="Total"    value={`${stats.count} ${stats.count === 1 ? "lançamento" : "lançamentos"}`}              colorClass="text-quantum-fg" />
+            <StatPill icon={TrendingUp} label="Entradas" value={fmt(stats.totalIn)}                         colorClass="text-[var(--q-badge-success-fg)]" />
+            <StatPill icon={TrendingDown} label="Saídas" value={fmt(stats.totalOut)}                        colorClass="text-[var(--q-badge-danger-fg)]" />
             {stats.invested !== 0 && (
-              <StatPill icon={PiggyBank} label="Investido" value={fmt(stats.invested)} colorClass="border-quantum-border" />
+              <StatPill icon={PiggyBank} label="Investido" value={fmt(stats.invested)} colorClass="text-quantum-fg" />
             )}
             <StatPill
               icon={Scale}
               label="Saldo"
               value={`${netPositive ? '+' : ''}${fmt(stats.net)}`}
-              colorClass={netPositive ? 'border-emerald-500/30 text-emerald-300' : 'border-red-500/30 text-red-300'}
+              colorClass={netPositive ? 'text-[var(--q-badge-success-fg)]' : 'text-[var(--q-badge-danger-fg)]'}
             />
           </motion.div>
         </section>
       )}
 
       {allTransactions && (
-        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-quantum-border bg-quantum-card/50 p-2" role="group" aria-label="Período">
+        <div className="flex flex-wrap items-center gap-2 rounded-[14px] border border-quantum-border bg-quantum-card p-2" role="group" aria-label="Período">
           <CalendarRange className="w-4 h-4 text-quantum-fgMuted" aria-hidden="true" />
           {PERIOD_OPTIONS.map(opt => (
             <button
@@ -216,8 +214,8 @@ export default function HistoryPage({
               onClick={() => setPeriodKind(opt.kind)}
               className={`min-h-11 px-3 py-1.5 rounded-lg text-sm font-medium border transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-quantum-accent ${
                 periodKind === opt.kind
-                  ? 'bg-quantum-accent/15 border-quantum-accent/40 text-quantum-fg'
-                  : 'border-quantum-border text-quantum-fgMuted hover:bg-quantum-bgSecondary'
+                  ? 'bg-quantum-accentGlow border-transparent text-quantum-accent font-semibold'
+                  : 'border-transparent text-quantum-fgMuted hover:bg-quantum-bgSecondary'
               }`}
             >
               {opt.label}
@@ -240,7 +238,7 @@ export default function HistoryPage({
             </>
           )}
           {invalidRange && (
-            <p role="alert" className="w-full text-sm text-red-400">A data inicial precisa ser antes da final.</p>
+            <p role="alert" className="w-full text-sm text-[var(--q-badge-danger-fg)]">A data inicial precisa ser antes da final.</p>
           )}
           {periodKind !== 'month' && hasMoreTransactions && (
             <p className="w-full text-xs text-quantum-fgMuted">
@@ -251,11 +249,10 @@ export default function HistoryPage({
       )}
 
       <motion.div
-        className="min-w-0 glass-card-quantum rounded-2xl overflow-hidden"
+        className="min-w-0 rounded-[19px] border border-quantum-border bg-quantum-card overflow-hidden"
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.05 }}
-        style={{ boxShadow: '0 0 40px rgba(0,230,138,0.04), 0 8px 32px rgba(0,0,0,0.4)' }}
       >
         <TransactionsManager
           transactions={transactions}
