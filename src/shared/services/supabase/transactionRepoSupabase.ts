@@ -279,6 +279,9 @@ export async function listTransactionsInPeriodForDedupe(
 }
 
 /** Chave de um lançamento de extrato pelo FITID do banco, com valor e tipo. */
+/** Teto de linhas por importação: um único INSERT atômico. */
+export const MAX_IMPORT_ROWS = 5000;
+
 function fitKey(accountId: string | null, fitId: string | null, valueCents: number | string, type: string): string {
   return JSON.stringify([accountId, fitId, String(valueCents), type]);
 }
@@ -438,71 +441,94 @@ export const transactionRepoSupabase = {
       rows.push(cols);
     }
 
-    let added = 0;
-    let duplicates = 0;
-    const seen = new Set<string>();
-    for (let i = 0; i < rows.length; i += CHUNK) {
-      let chunk = rows.slice(i, i + CHUNK);
+    if (rows.length > MAX_IMPORT_ROWS) {
+      throw new Error(`Arquivo grande demais para uma importação (${rows.length} linhas). Divida em partes de até ${MAX_IMPORT_ROWS}.`);
+    }
 
-      // Remove duplicadas dentro do próprio arquivo e as já gravadas.
-      const hashes = chunk.map(r => r['import_hash']).filter((h): h is string => typeof h === 'string');
-      const existing = new Set<string>();
-      if (hashes.length) {
-        const { data, error } = await getSupabase()
-          .from('transactions')
-          .select('import_hash')
-          .in('import_hash', hashes);
-        if (error) fail('transaction_import', error, 'Não foi possível importar as transações.');
-        for (const r of (data ?? []) as Array<{ import_hash: string | null }>) {
-          if (r.import_hash) existing.add(r.import_hash);
+    /**
+     * Separa o que é novo do que já existe. Só leituras, em blocos.
+     * Mesmo FITID, conta, valor e tipo com OUTRA data é conflito (D5b): não grava
+     * e avisa, em vez de presumir que é o mesmo lançamento.
+     */
+    const plan = async () => {
+      let duplicates = 0;
+      let conflicts = 0;
+      const toInsert: Record<string, unknown>[] = [];
+      const seenHash = new Set<string>();
+      const seenFit = new Map<string, string>();
+      for (let i = 0; i < rows.length; i += CHUNK) {
+        const chunk = rows.slice(i, i + CHUNK);
+        const hashes = chunk.map(r => r['import_hash']).filter((h): h is string => typeof h === 'string');
+        const existing = new Set<string>();
+        if (hashes.length) {
+          const { data, error } = await getSupabase()
+            .from('transactions')
+            .select('import_hash')
+            .in('import_hash', hashes);
+          if (error) fail('transaction_import', error, 'Não foi possível importar as transações.');
+          for (const r of (data ?? []) as Array<{ import_hash: string | null }>) {
+            if (r.import_hash) existing.add(r.import_hash);
+          }
+        }
+        // O FITID pode se repetir em extratos de contas diferentes. Sem conta
+        // identificada, não se pode presumir que seja o mesmo lançamento de uma conta cadastrada.
+        const fitIds = [...new Set(chunk.map(r => r['fit_id']).filter((f): f is string => typeof f === 'string' && f !== ''))];
+        const knownDates = new Map<string, Set<string>>();
+        if (fitIds.length) {
+          const { data, error } = await getSupabase()
+            .from('transactions')
+            .select('account_id, fit_id, value_cents, type, date')
+            .in('fit_id', fitIds);
+          if (error) fail('transaction_import', error, 'Não foi possível importar as transações.');
+          for (const r of (data ?? []) as Array<{ account_id: string | null; fit_id: string | null; value_cents: number | string; type: string; date?: string | null }>) {
+            const k = fitKey(r.account_id ?? null, r.fit_id, r.value_cents, r.type);
+            const dates = knownDates.get(k) ?? new Set<string>();
+            dates.add(String(r.date ?? '').slice(0, 10));
+            knownDates.set(k, dates);
+          }
+        }
+        for (const r of chunk) {
+          const h = r['import_hash'];
+          if (typeof h === 'string') {
+            if (existing.has(h) || seenHash.has(h)) { duplicates += 1; continue; }
+          }
+          if (typeof r['fit_id'] === 'string' && r['fit_id'] !== '') {
+            const accountId = typeof r['account_id'] === 'string' ? r['account_id'] : null;
+            const k = fitKey(accountId, r['fit_id'], r['value_cents'] as number | string, String(r['type']));
+            const date = String(r['date'] ?? '').slice(0, 10);
+            const dates = knownDates.get(k);
+            const fileDate = seenFit.get(k);
+            if (dates?.has(date) || fileDate === date) { duplicates += 1; continue; }
+            if ((dates && dates.size > 0) || fileDate !== undefined) { conflicts += 1; continue; }
+            seenFit.set(k, date);
+          }
+          if (typeof h === 'string') seenHash.add(h);
+          toInsert.push(r);
         }
       }
-      chunk = chunk.filter(r => {
-        const h = r['import_hash'];
-        if (typeof h !== 'string') return true;
-        if (existing.has(h) || seen.has(h)) { duplicates += 1; return false; }
-        seen.add(h);
-        return true;
-      });
+      return { toInsert, duplicates, conflicts };
+    };
 
-      // O FITID pode se repetir em extratos de contas diferentes. Sem conta
-      // identificada, não se pode presumir que seja o mesmo lançamento de uma conta cadastrada.
-      const fitIds = [...new Set(chunk.map(r => r['fit_id']).filter((f): f is string => typeof f === 'string' && f !== ''))];
-      if (fitIds.length) {
-        const { data, error } = await getSupabase()
-          .from('transactions')
-          .select('account_id, fit_id, value_cents, type')
-          .in('fit_id', fitIds);
-        if (error) fail('transaction_import', error, 'Não foi possível importar as transações.');
-        const known = new Set(
-          ((data ?? []) as Array<{ account_id: string | null; fit_id: string | null; value_cents: number | string; type: string }>)
-            .map(r => fitKey(r.account_id ?? null, r.fit_id, r.value_cents, r.type)),
-        );
-        chunk = chunk.filter(r => {
-          if (typeof r['fit_id'] !== 'string' || r['fit_id'] === '') return true;
-          const accountId = typeof r['account_id'] === 'string' ? r['account_id'] : null;
-          const k = fitKey(accountId, r['fit_id'], r['value_cents'] as number | string, String(r['type']));
-          if (known.has(k)) { duplicates += 1; return false; }
-          known.add(k);
-          return true;
-        });
-      }
-      if (!chunk.length) continue;
-
-      const { data, error } = await getSupabase().from('transactions').insert(chunk).select('id');
-      if (!error) { added += (data ?? []).length; continue; }
-      if ((error as { code?: string }).code !== UNIQUE_VIOLATION) {
-        fail('transaction_import', error, 'Não foi possível importar as transações.');
-      }
-      // Corrida com outra importação: grava linha a linha e conta as repetidas.
-      for (const row of chunk) {
-        const { error: rowError } = await getSupabase().from('transactions').insert(row);
-        if (!rowError) added += 1;
-        else if ((rowError as { code?: string }).code === UNIQUE_VIOLATION) duplicates += 1;
-        else fail('transaction_import', rowError, 'Não foi possível importar as transações.');
-      }
+    // D5a: um único INSERT com todas as linhas novas — o banco grava tudo ou nada.
+    let attempt = await plan();
+    if (attempt.toInsert.length === 0) {
+      return { added: 0, duplicates: attempt.duplicates, invalid, ...(attempt.conflicts ? { conflicts: attempt.conflicts } : {}) };
     }
-    return { added, duplicates, invalid };
+    let { data, error } = await getSupabase().from('transactions').insert(attempt.toInsert).select('id');
+    if (error && (error as { code?: string }).code === UNIQUE_VIOLATION) {
+      // Outra importação gravou parte das mesmas linhas no meio: refaz a conferência
+      // e tenta mais uma vez, ainda tudo ou nada.
+      attempt = await plan();
+      if (attempt.toInsert.length === 0) {
+        return { added: 0, duplicates: attempt.duplicates, invalid, ...(attempt.conflicts ? { conflicts: attempt.conflicts } : {}) };
+      }
+      ({ data, error } = await getSupabase().from('transactions').insert(attempt.toInsert).select('id'));
+    }
+    if (error) fail('transaction_import', error, 'Não foi possível importar as transações. Nada foi gravado.');
+    const added = (data ?? []).length;
+    const { duplicates, conflicts } = attempt;
+    return { added, duplicates, invalid, ...(conflicts ? { conflicts } : {}) };
+
   },
 };
 
