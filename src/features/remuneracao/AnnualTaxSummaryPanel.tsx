@@ -3,22 +3,34 @@ import type { AnnualPayroll } from './parseRhnetAnnual';
 import type { EarningChoices } from './annualEarningsComposition';
 import { formatPayrollReportMoney } from './annualPayrollReport';
 import {
-  annualTaxSummary, annualTaxSummaryCsv, emptyTaxClassification, suggestTaxClassification, taxDeductionLabels,
-  taxDeductionTypes, type TaxClassification,
+  annualTaxSummary, annualTaxSummaryCsv, emptyIncomeTaxClassification, emptyTaxClassification, incomeTaxLabels,
+  incomeTaxTypes, suggestIncomeTaxClassification, suggestTaxClassification, taxDeductionLabels, taxDeductionTypes,
+  type IncomeTaxClassification, type TaxClassification,
 } from './annualTaxSummary';
 
-export default function AnnualTaxSummaryPanel({ payroll, earnings, classification, onClassificationChange }: {
+export default function AnnualTaxSummaryPanel({
+  payroll, earnings, classification, onClassificationChange, income, onIncomeChange,
+}: {
   payroll: AnnualPayroll;
   earnings: EarningChoices;
   classification: TaxClassification;
   onClassificationChange: (next: TaxClassification) => void;
+  income: IncomeTaxClassification;
+  onIncomeChange: (next: IncomeTaxClassification) => void;
 }) {
   const title = useId();
   const [suggestionCount, setSuggestionCount] = useState<number | null>(null);
+  const [incomeSuggestionCount, setIncomeSuggestionCount] = useState<number | null>(null);
   const [downloadError, setDownloadError] = useState(false);
   const { choices, suggested } = classification;
-  const summary = annualTaxSummary(payroll, earnings, choices);
+  const summary = annualTaxSummary(payroll, earnings, choices, income.choices);
   const classified = Object.keys(choices).length > 0;
+  const incomeClassified = Object.keys(income.choices).length > 0;
+  function suggestIncome() {
+    const next = suggestIncomeTaxClassification(payroll, earnings, income);
+    setIncomeSuggestionCount(next.suggested.size - income.suggested.size);
+    onIncomeChange(next);
+  }
   const control = 'block max-w-full rounded border border-quantum-fgMuted/50 bg-transparent px-2 py-1 text-sm';
   function suggest() {
     const next = suggestTaxClassification(payroll, classification);
@@ -47,13 +59,46 @@ export default function AnnualTaxSummaryPanel({ payroll, earnings, classificatio
   }
   return <section aria-labelledby={title} className="space-y-3 rounded-lg border border-quantum-fgMuted/25 p-3">
     <h3 id={title} className="font-semibold">Resumo para o Imposto de Renda</h3>
-    <p className="text-sm text-quantum-fgMuted">Ano-calendário {payroll.year}, pelos valores da ficha. Serve para conferir o informe de rendimentos da fonte pagadora, que é o documento que vale na declaração. Diárias, indenizações e alguns abonos podem ser isentos e não são separados aqui.</p>
+    <p className="text-sm text-quantum-fgMuted">Ano-calendário {payroll.year}, pelos valores da ficha. Serve para conferir o informe de rendimentos da fonte pagadora, que é o documento que vale na declaração. Quais proventos são isentos é escolha sua: confira no informe antes de declarar.</p>
     {!summary ? <p role="alert" className="text-sm">Os proventos ou descontos não fecham com os totais da ficha. Não foi possível montar o resumo.</p> : <>
       <dl aria-label="Rendimentos do ano" className="grid gap-2 text-sm sm:grid-cols-2">
         <div><dt>Rendimentos sem o 13º</dt><dd className="font-semibold tabular-nums">{formatPayrollReportMoney(summary.earnings.withoutDecimo)}</dd></div>
+        {incomeTaxTypes.map(type => <div key={type}>
+          <dt>{incomeTaxLabels[type]}</dt><dd className="font-semibold tabular-nums">{formatPayrollReportMoney(summary.income[type])}</dd>
+        </div>)}
         <div><dt>13º salário</dt><dd className="font-semibold tabular-nums">{formatPayrollReportMoney(summary.earnings.decimo)}</dd></div>
       </dl>
       {summary.earnings.unclassified !== 0n && <p className="text-sm">Há {formatPayrollReportMoney(summary.earnings.unclassified)} em proventos sem tipo. Se parte for 13º, marque em Composição dos proventos para que ele saia dos rendimentos e entre na linha do 13º.</p>}
+      <div className="flex flex-wrap gap-2">
+        <button type="button" onClick={suggestIncome} className="rounded border border-quantum-fgMuted px-3 py-2 text-sm">Sugerir tributação dos proventos pelo nome</button>
+        {incomeClassified && <button type="button" onClick={() => { setIncomeSuggestionCount(null); onIncomeChange(emptyIncomeTaxClassification); }}
+          className="rounded border border-quantum-fgMuted px-3 py-2 text-sm">Limpar tributação dos proventos</button>}
+      </div>
+      {incomeSuggestionCount !== null && <p className="text-sm">{incomeSuggestionCount === 0
+        ? 'Nenhum provento a revisar teve nome reconhecido. Marque os restantes à mão.'
+        : `${incomeSuggestionCount} ${incomeSuggestionCount === 1 ? 'provento recebeu' : 'proventos receberam'} uma tributação sugerida pelo nome. Confira antes de usar.`}</p>}
+      {summary.pendingIncome > 0 && <p className="text-sm">Proventos a revisar: {summary.pendingIncome}.</p>}
+      {summary.incomeRows.length > 0 && <details>
+        <summary className="cursor-pointer text-sm font-medium">Revisar os proventos do ano</summary>
+        <ul aria-label="Proventos do ano" className="mt-2 divide-y divide-quantum-fgMuted/20">
+          {summary.incomeRows.map(row => <li key={row.index} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+            <span>{row.code} · {row.description}{income.suggested.has(row.index) && <span className="ml-1 text-quantum-fgMuted">(sugerido pelo nome)</span>}</span>
+            <span className="tabular-nums">{formatPayrollReportMoney(BigInt(row.value))}</span>
+            <select aria-label={`Tributação do provento: ${row.code} ${row.description}, linha ${row.index + 1}`} className={control}
+              value={row.type} onChange={event => {
+                const choice = incomeTaxTypes.find(type => type === event.currentTarget.value);
+                if (!choice) return;
+                const nextSuggested = new Set(income.suggested);
+                nextSuggested.delete(row.index);
+                onIncomeChange({ choices: { ...income.choices, [row.index]: choice }, suggested: nextSuggested });
+              }}>
+              <option value="taxable">Tributável</option>
+              <option value="exempt">Isento ou não tributável</option>
+              <option value="pending">A revisar</option>
+            </select>
+          </li>)}
+        </ul>
+      </details>}
       <dl aria-label="Descontos do ano para o Imposto de Renda" className="grid gap-2 text-sm sm:grid-cols-2">
         {taxDeductionTypes.map(type => <div key={type}>
           <dt>{taxDeductionLabels[type]}</dt><dd className="font-semibold tabular-nums">{formatPayrollReportMoney(summary.deductions[type])}</dd>
