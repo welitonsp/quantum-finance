@@ -4,6 +4,7 @@ const calls: Array<{ op: string; args: unknown[] }> = [];
 let tableData: Record<string, unknown[][]> = {};
 let tableError: Record<string, unknown> = {};
 let rpcResult: { data: unknown; error: unknown } = { data: null, error: null };
+let payrollResult: { data: unknown; error: unknown } = { data: null, error: { code: 'PGRST202' } };
 let logResult: { data: unknown; error: unknown } = { data: [], error: null };
 
 function builder(table: string) {
@@ -24,7 +25,7 @@ function builder(table: string) {
 const signOut = vi.fn(() => Promise.resolve({ error: null }));
 const client = {
   from: vi.fn((table: string) => builder(table)),
-  rpc: vi.fn((...args: unknown[]) => { calls.push({ op: 'rpc', args }); return Promise.resolve(rpcResult); }),
+  rpc: vi.fn((...args: unknown[]) => { calls.push({ op: 'rpc', args }); return Promise.resolve(args[0] === 'export_my_payroll' ? payrollResult : rpcResult); }),
   auth: { signOut },
 };
 const { mockLog, mockDownload } = vi.hoisted(() => ({ mockLog: vi.fn(), mockDownload: vi.fn(() => Promise.resolve()) }));
@@ -44,6 +45,7 @@ beforeEach(() => {
   tableError = {};
   rpcResult = { data: null, error: null };
   logResult = { data: [], error: null };
+  payrollResult = { data: null, error: { code: 'PGRST202' } };
   vi.clearAllMocks();
 });
 
@@ -109,7 +111,7 @@ describe('deleteUserAccountSupabase', () => {
   it('exporta, chama a RPC e encerra a sessão local', async () => {
     await deleteUserAccountSupabase('u1');
     expect(mockDownload).toHaveBeenCalledTimes(1);
-    expect(calls.find((c) => c.op === 'rpc')?.args).toEqual(['delete_my_account']);
+    expect(calls.find((c) => c.op === 'rpc' && c.args[0] === 'delete_my_account')?.args).toEqual(['delete_my_account']);
     expect(signOut).toHaveBeenCalledWith({ scope: 'local' });
   });
 
@@ -123,6 +125,30 @@ describe('deleteUserAccountSupabase', () => {
     rpcResult = { data: null, error: { code: 'XX000' } };
     await expect(deleteUserAccountSupabase('u1')).rejects.toThrow('Não foi possível excluir a conta.');
     expect(mockLog).toHaveBeenCalledWith('data_delete_account', { code: 'XX000' });
+  });
+});
+
+describe('portabilidade de remuneração', () => {
+  it('inclui as três coleções sem titular ou assinatura da folha', async () => {
+    payrollResult = { error: null, data: {
+      payroll_sources: [{ id: 'source', user_id: 'private' }],
+      payroll_monthly_records: [{ id: 'monthly', source_id: 'source', normalized_sha256: 'private' }],
+      payroll_rubric_entries: [{ record_id: 'monthly', line_no: 1, code: 'A-01' }],
+    } };
+    await exportAllUserDataSupabase('u1');
+    const [, collections, unavailable] = mockDownload.mock.calls[0] as unknown as [string, Record<string, unknown[]>, string[]];
+    expect(collections['payroll_monthly_records']).toEqual([{ id: 'monthly', source_id: 'source' }]);
+    expect(collections['payroll_rubric_entries']).toHaveLength(1);
+    expect(JSON.stringify(collections)).not.toContain('private');
+    expect(unavailable).toEqual([]);
+  });
+  it('não exclui a conta quando a cópia da folha está incompleta', async () => {
+    payrollResult = { error: null, data: { payroll_monthly_records: [{ id: 'partial' }] } };
+    await expect(deleteUserAccountSupabase('u1')).rejects.toThrow('A conta não foi excluída');
+    expect(calls.some(call => call.op === 'rpc' && call.args[0] === 'delete_my_account')).toBe(false);
+    const [,collections,unavailable] = mockDownload.mock.calls[0] as unknown as [string, Record<string, unknown[]>, string[]];
+    expect(collections['payroll_monthly_records']).toEqual([]);
+    expect(unavailable).toEqual(['payroll_sources','payroll_monthly_records','payroll_rubric_entries']);
   });
 });
 

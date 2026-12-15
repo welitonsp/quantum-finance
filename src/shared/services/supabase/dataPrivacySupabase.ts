@@ -36,7 +36,7 @@ export const EXPORTABLE_TABLES: ReadonlyArray<{ table: string; order: string | r
 const EXPORT_CHUNK = 1000;
 
 /** O identificador do usuário e o importHash nunca entram no arquivo exportado. */
-const OMITTED_COLUMNS = new Set(['user_id', 'import_hash']);
+const OMITTED_COLUMNS = new Set(['user_id', 'import_hash', 'normalized_sha256']);
 
 export function sanitizeExportRow(row: Record<string, unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = {};
@@ -61,7 +61,33 @@ async function readTable(table: string, order: string | readonly string[]): Prom
   }
 }
 
-export async function exportAllUserDataSupabase(uid: string): Promise<void> {
+const PAYROLL_COLLECTIONS = ['payroll_sources', 'payroll_monthly_records', 'payroll_rubric_entries'] as const;
+const EXPECT_PAYROLL_SCHEMA = import.meta.env.VITE_ENABLE_PAYROLL_SAVE === 'true';
+
+// Uma RPC devolve as três coleções na mesma fotografia ou falha por inteiro.
+async function readPayrollExport(collections: Record<string, unknown[]>, unavailable: string[]) {
+  try {
+    const { data, error } = await getSupabase().rpc('export_my_payroll');
+    if (error?.code === 'PGRST202' && !EXPECT_PAYROLL_SCHEMA) return;
+    if (error || !data || typeof data !== 'object') throw new Error('payroll_export_unavailable');
+    const record = data as Record<string, unknown>;
+    const batch = PAYROLL_COLLECTIONS.map(table => {
+      const rows = record[table];
+      if (!Array.isArray(rows) || rows.some(row => !row || typeof row !== 'object' || Array.isArray(row))) {
+        throw new Error('payroll_export_incomplete');
+      }
+      return [table, rows.map(row => sanitizeExportRow(row as Record<string, unknown>))] as const;
+    });
+    for (const [table, rows] of batch) collections[table] = rows;
+  } catch {
+    for (const table of PAYROLL_COLLECTIONS) {
+      collections[table] = [];
+      unavailable.push(table);
+    }
+  }
+}
+
+async function prepareAndDownloadExport(uid: string) {
   const collections: Record<string, unknown[]> = {};
   const unavailableCollections: string[] = [];
   for (const { table, order } of EXPORTABLE_TABLES) {
@@ -73,7 +99,13 @@ export async function exportAllUserDataSupabase(uid: string): Promise<void> {
       unavailableCollections.push(table);
     }
   }
+  await readPayrollExport(collections, unavailableCollections);
   await downloadUserExport(uid, collections, unavailableCollections);
+  return unavailableCollections;
+}
+
+export async function exportAllUserDataSupabase(uid: string): Promise<void> {
+  await prepareAndDownloadExport(uid);
 }
 
 /**
@@ -81,7 +113,10 @@ export async function exportAllUserDataSupabase(uid: string): Promise<void> {
  * recusa com QF401 → 'REQUIRES_RECENT_LOGIN', como no fluxo do Firebase.
  */
 export async function deleteUserAccountSupabase(uid: string): Promise<void> {
-  await exportAllUserDataSupabase(uid);
+  const unavailable = await prepareAndDownloadExport(uid);
+  if (unavailable.some(table => PAYROLL_COLLECTIONS.some(name => name === table))) {
+    throw new Error('Não foi possível exportar o histórico da folha. A conta não foi excluída.');
+  }
   const { error } = await getSupabase().rpc('delete_my_account');
   if (error) {
     const code = (error as { code?: unknown }).code;
