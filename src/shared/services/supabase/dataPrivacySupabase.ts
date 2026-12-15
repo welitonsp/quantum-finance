@@ -38,10 +38,21 @@ const EXPORT_CHUNK = 1000;
 /** O identificador do usuário e o importHash nunca entram no arquivo exportado. */
 const OMITTED_COLUMNS = new Set(['user_id', 'import_hash']);
 
-export function sanitizeExportRow(row: Record<string, unknown>): Record<string, unknown> {
+/**
+ * EX02: colunas que funcionam como credencial ficam fora da cópia comum.
+ * O token de push identifica o aparelho para envio de notificações; levá-lo num
+ * arquivo não serve à portabilidade e permitiria enviar mensagens ao aparelho.
+ * Permanece a data de cadastro, que mostra que existe um aparelho registrado.
+ */
+export const OMITTED_COLUMNS_BY_TABLE: Readonly<Record<string, readonly string[]>> = {
+  push_tokens: ['token'],
+};
+
+export function sanitizeExportRow(row: Record<string, unknown>, table?: string): Record<string, unknown> {
+  const perTable = table ? OMITTED_COLUMNS_BY_TABLE[table] ?? [] : [];
   const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(row)) {
-    if (!OMITTED_COLUMNS.has(key)) out[key] = value;
+    if (!OMITTED_COLUMNS.has(key) && !perTable.includes(key)) out[key] = value;
   }
   return out;
 }
@@ -56,7 +67,7 @@ async function readTable(table: string, order: string | readonly string[]): Prom
     const { data, error } = await query.range(from, from + EXPORT_CHUNK - 1);
     if (error) throw error;
     const chunk = (data ?? []) as Record<string, unknown>[];
-    rows.push(...chunk.map(sanitizeExportRow));
+    rows.push(...chunk.map(row => sanitizeExportRow(row, table)));
     if (chunk.length < EXPORT_CHUNK) return rows;
   }
 }
