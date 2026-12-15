@@ -147,4 +147,15 @@ describe('MOV01 — recorte de Movimentações com histórico parcial', () => {
     expect(h.getTransactions).toHaveBeenCalledWith('uid-ficticio');
     expect(String(h.downloadCSV.mock.calls[0]![1])).toContain('Conta DEMAE fictícia');
   });
+
+  it('recorte de período da tela vale para o histórico completo (MOV01)', async () => {
+    // A tela está em out/2026: o histórico completo não pode trazer maio.
+    renderManager({ fullHistoryScope: (t: Transaction) => String(t.date).startsWith('2026-10') });
+    fireEvent.click(screen.getByRole('button', { name: 'Exportar CSV' }));
+    fireEvent.click(screen.getByRole('button', { name: /Carregar todo o histórico e exportar/ }));
+    await waitFor(() => expect(h.downloadCSV).toHaveBeenCalledTimes(1));
+    const rows = csvRows(0);
+    expect(rows).toHaveLength(500);
+    expect(rows.join('\n')).not.toContain('DEMAE');
+  });
 });

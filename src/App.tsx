@@ -507,6 +507,8 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                         transactions={displayedTransactions}
                         allTransactions={allTransactions}
                         currentYear={currentYear}
+                        currentMonth={currentMonth}
+                        activeModule={activeModule}
                         loading={loading}
                         onEdit={openEditTransaction}
                         onDeleteRequest={setTransactionToDelete}

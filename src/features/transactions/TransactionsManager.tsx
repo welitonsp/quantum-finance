@@ -58,6 +58,8 @@ interface Props {
   onServerCategoryFilter?: (cat: string) => void;
   // ── Nova transação ───────────────────────────────────────────────────────
   onAddNew?: () => void;
+  /** MOV01: período da tela (mês do topo, ano, intervalo) aplicado ao histórico completo. */
+  fullHistoryScope?: (tx: Transaction) => boolean;
   // ── Recorrentes (para alertas de assinaturas) ────────────────────────────
   recurringTasks?: import('../../shared/types/transaction').RecurringTask[];
 }
@@ -84,6 +86,7 @@ export default function TransactionsManager({
   onServerCategoryFilter,
   onAddNew,
   recurringTasks = [],
+  fullHistoryScope,
 }: Props) {
   // `auth` só existe no build Firebase (no Supabase o uid sempre vem por prop)
   const effectiveUid = uid ?? auth?.currentUser?.uid ?? '';
@@ -142,8 +145,9 @@ export default function TransactionsManager({
   // inclusive a categoria aplicada no servidor (nunca itens de outro filtro).
   const filterFullHistory = useCallback((all: Transaction[]) => {
     const category = serverCategoryFilter.trim();
-    return filterTransactions(category ? all.filter(tx => tx.category === category) : all);
-  }, [filterTransactions, serverCategoryFilter]);
+    const inPeriod = fullHistoryScope ? all.filter(fullHistoryScope) : all;
+    return filterTransactions(category ? inPeriod.filter(tx => tx.category === category) : inPeriod);
+  }, [filterTransactions, serverCategoryFilter, fullHistoryScope]);
 
   // ── Seleção e ações em lote (hook extraído) ───────────────────────────────
   const {
