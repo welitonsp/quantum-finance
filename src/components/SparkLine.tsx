@@ -42,7 +42,7 @@ export const SparkLine = memo(({ transactions, months = 6 }: Props) => {
   const prev = pts[pts.length - 2] ?? last;
   const ly = H - 4 - ((last - mn) / rng) * (H - 8);
   const rising = pts.length > 1 ? last >= prev : true;
-  const C = rising ? '#10b981' : '#f87171';
+  const C = rising ? 'var(--q-success)' : 'var(--q-danger)';
 
   return (
     <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} className="overflow-visible">
