@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const calls: Array<{ op: string; args: unknown[] }> = [];
-let tableData: Record<string, unknown[][]> = {};
+let tableData: Record<string, Array<unknown[] | { error: unknown }>> = {};
 let tableError: Record<string, unknown> = {};
 let rpcResult: { data: unknown; error: unknown } = { data: null, error: null };
 let logResult: { data: unknown; error: unknown } = { data: [], error: null };
@@ -15,7 +15,10 @@ function builder(table: string) {
     calls.push({ op: 'range', args: [table, ...args] });
     if (tableError[table]) return Promise.resolve({ data: null, error: tableError[table] });
     const pages = tableData[table] ?? [];
-    return Promise.resolve({ data: pages.shift() ?? [], error: null });
+    const page = pages.shift() ?? [];
+    // Uma página pode simular falha: { error } no lugar das linhas.
+    if (!Array.isArray(page)) return Promise.resolve({ data: null, error: (page as { error: unknown }).error });
+    return Promise.resolve({ data: page, error: null });
   };
   b['limit'] = (...args: unknown[]) => { calls.push({ op: 'limit', args: [table, ...args] }); return Promise.resolve(logResult); };
   return b;
@@ -35,7 +38,7 @@ vi.mock('../DataPrivacyService', () => ({ downloadUserExport: mockDownload }));
 
 import {
   exportAllUserDataSupabase, deleteUserAccountSupabase, logDataProcessingEventSupabase,
-  getDataProcessingLogSupabase, sanitizeExportRow, EXPORTABLE_TABLES,
+  getDataProcessingLogSupabase, sanitizeExportRow, EXPORTABLE_TABLES, ExportIncompleteError,
 } from './dataPrivacySupabase';
 
 beforeEach(() => {
@@ -123,6 +126,66 @@ describe('deleteUserAccountSupabase', () => {
     rpcResult = { data: null, error: { code: 'XX000' } };
     await expect(deleteUserAccountSupabase('u1')).rejects.toThrow('Não foi possível excluir a conta.');
     expect(mockLog).toHaveBeenCalledWith('data_delete_account', { code: 'XX000' });
+  });
+});
+
+describe('EX01 — exclusão nunca segue silenciosamente uma cópia incompleta', () => {
+  const rpcCalls = () => calls.filter((c) => c.op === 'rpc');
+
+  it('cópia completa: devolve lista vazia e a exclusão prossegue', async () => {
+    tableData = { transactions: [[{ id: 't1', user_id: 'u1', value_cents: 10001 }]] };
+    await expect(exportAllUserDataSupabase('u1')).resolves.toEqual({ unavailableCollections: [], sessionRejected: false });
+    calls.length = 0;
+    await deleteUserAccountSupabase('u1');
+    expect(rpcCalls().map((c) => c.args[0])).toEqual(['delete_my_account']);
+  });
+
+  it('tabela ausente (PGRST205): não chama a RPC e informa exatamente a coleção', async () => {
+    tableError = { recurring_execution_links: { code: 'PGRST205' } };
+    const err = await deleteUserAccountSupabase('u1').catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ExportIncompleteError);
+    expect((err as ExportIncompleteError).message).toBe('EXPORT_INCOMPLETE');
+    expect((err as ExportIncompleteError).unavailableCollections).toEqual(['recurring_execution_links']);
+    expect(rpcCalls()).toEqual([]);
+    expect(signOut).not.toHaveBeenCalled();
+    // A cópia parcial continua sendo entregue, com a lacuna declarada.
+    expect(mockDownload).toHaveBeenCalledTimes(1);
+  });
+
+  it('segunda página falhando: descarta a primeira página e bloqueia a exclusão', async () => {
+    const page1 = Array.from({ length: 1000 }, (_, i) => ({ id: `t${i}`, user_id: 'u1' }));
+    tableData = { transactions: [page1, { error: { code: 'XX000' } }] };
+    const result = await exportAllUserDataSupabase('u1');
+    const [, collections] = mockDownload.mock.calls[0] as unknown as [string, Record<string, unknown[]>];
+    expect(result.unavailableCollections).toEqual(['transactions']);
+    expect(collections['transactions']).toEqual([]);
+
+    tableData = { transactions: [page1, { error: { code: 'XX000' } }] };
+    calls.length = 0;
+    await expect(deleteUserAccountSupabase('u1')).rejects.toBeInstanceOf(ExportIncompleteError);
+    expect(rpcCalls()).toEqual([]);
+  });
+
+  it('sessão vencida durante a cópia: pede novo login, sem RPC e sem opção de aceitar', async () => {
+    tableError = Object.fromEntries(EXPORTABLE_TABLES.map(({ table }) => [table, { code: 'PGRST301' }]));
+    await expect(
+      deleteUserAccountSupabase('u1', { acceptMissingCollections: EXPORTABLE_TABLES.map((t) => t.table) }),
+    ).rejects.toThrow('REQUIRES_RECENT_LOGIN');
+    expect(rpcCalls()).toEqual([]);
+  });
+
+  it('aceite explícito cobre só as coleções revisadas', async () => {
+    tableError = { recurring_execution_links: { code: 'PGRST205' } };
+    await deleteUserAccountSupabase('u1', { acceptMissingCollections: ['recurring_execution_links'] });
+    expect(rpcCalls().map((c) => c.args[0])).toEqual(['delete_my_account']);
+  });
+
+  it('nova falha fora do aceite volta a bloquear', async () => {
+    tableError = { recurring_execution_links: { code: 'PGRST205' }, goals: { code: '42501' } };
+    const err = await deleteUserAccountSupabase('u1', { acceptMissingCollections: ['recurring_execution_links'] })
+      .catch((e: unknown) => e);
+    expect((err as ExportIncompleteError).unavailableCollections).toEqual(['goals', 'recurring_execution_links']);
+    expect(rpcCalls()).toEqual([]);
   });
 });
 
