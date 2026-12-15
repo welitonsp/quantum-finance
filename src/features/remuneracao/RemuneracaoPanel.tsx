@@ -2,6 +2,7 @@ import { useId, useRef, useState, type ChangeEvent } from 'react';
 import { usePrivacy } from '../../contexts/PrivacyContext';
 import { fromCentavos, type Centavos } from '../../shared/types/money';
 import AnnualPayrollPanel from './AnnualPayrollPanel';
+import AnnualPayrollReportPanel from './AnnualPayrollReportPanel';
 import type { RhnetDocument, RhnetPreview } from './readRhnetPayslip';
 import PayrollDeductionsReview from './PayrollDeductionsReview';
 import { compareRhnetPayslips } from './compareRhnetPayslips';
@@ -96,7 +97,10 @@ function Reader() {
     {state.type !== 'idle' && <button type="button" onClick={() => { clear(); input.current?.focus(); }} className="mt-3 rounded border border-quantum-fgMuted px-3 py-2 text-sm">
       Limpar conferência
     </button>}
-    {document?.kind === 'annual' && <AnnualPayrollPanel payroll={document.preview} format={format} />}
+    {document?.kind === 'annual' && <>
+      <AnnualPayrollPanel payroll={document.preview} format={format} />
+      <AnnualPayrollReportPanel payroll={document.preview} />
+    </>}
     {preview && <div className="mt-4 space-y-4">
       <p role="status" className="text-sm font-medium">Totais conferidos até o centavo.</p>
       <dl className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
