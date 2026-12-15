@@ -93,6 +93,12 @@ const RULES: readonly FamilyRule[] = [
   { id: 'pet-food', family: 'Ração', category: 'Pet', pattern: /\bracao\b/ },
 ];
 
+/** Identidade da família pelo rótulo canônico, não pelas palavras da descrição fiscal. */
+export function findCanonicalFamilyKey(family: string, category: ProductCategory): string | null {
+  const key = normalizeProductDescription(family);
+  return RULES.find(rule => rule.category === category && normalizeProductDescription(rule.family) === key)?.id ?? null;
+}
+
 export function normalizeProductDescription(value: string): string {
   return value
     .normalize('NFKD')
