@@ -48,7 +48,23 @@ function ExpenseRows({ rows }: { rows: AnnualExpense[] }) {
 
 export default function AnnualExpenseCalendar({ tasks }: { tasks: RecurringTask[] }) {
   const active = tasks.filter(task => task.active && task.frequency === 'anual' && isExpense(task.type ?? ''));
-  if (active.length === 0) return null;
+  // Receitas anuais (ex.: 13º) também ficam fora da projeção; avisar em vez de omitir calado.
+  const annualIncomes = tasks.filter(task => task.active && task.frequency === 'anual' && !isExpense(task.type ?? ''));
+  const incomeNotice = annualIncomes.length > 0 && (
+    <p className="text-xs text-quantum-fgMuted">
+      {annualIncomes.length === 1 ? 'Há 1 receita anual cadastrada' : `Há ${annualIncomes.length} receitas anuais cadastradas`} (por exemplo, 13º).
+      A projeção também não agenda receitas anuais; por isso ela pode ficar mais pessimista que o real.
+    </p>
+  );
+  if (active.length === 0) {
+    if (!incomeNotice) return null;
+    return (
+      <section aria-label="Receitas anuais" className="rounded-2xl border border-quantum-border bg-quantum-card p-4 space-y-2">
+        <h2 className="text-sm font-semibold text-quantum-fg">Receitas anuais</h2>
+        {incomeNotice}
+      </section>
+    );
+  }
 
   const today = new Date();
   const todayKey = todayLocalISO(today);
@@ -73,6 +89,7 @@ export default function AnnualExpenseCalendar({ tasks }: { tasks: RecurringTask[
       {rows.length < active.length && (
         <p className="text-xs text-quantum-fgMuted">Há cadastro anual sem data ou valor válido. Revise em Recorrências.</p>
       )}
+      {incomeNotice}
     </section>
   );
 }
