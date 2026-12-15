@@ -15,9 +15,22 @@ const header = {
 };
 const row = (code: string, v: string) => ({ NC: '1', V: v, D3C: code, D3N: code, D4C: '7171' });
 
-const basket = (from: string, to: string, bps = 500): BasketInflation => ({
-  bps, firstTotalCents: 1000 as Centavos, lastTotalCents: 1050 as Centavos, products: 2, from, to, topRises: [],
-});
+type Item = { from: string; to: string; fromCents: number; toCents: number };
+const basket = (items: Item[]): BasketInflation => {
+  const changes = items.map((it, i) => ({
+    productKey: `p${i}`, displayName: `p${i}`, store: 'Loja A',
+    fromCents: it.fromCents as Centavos, toCents: it.toCents as Centavos,
+    fromDate: it.from, toDate: it.to, bps: 0,
+  }));
+  const first = items.reduce((a, it) => a + it.fromCents, 0);
+  const last = items.reduce((a, it) => a + it.toCents, 0);
+  return {
+    bps: Math.round(((last - first) / first) * 10000),
+    firstTotalCents: first as Centavos, lastTotalCents: last as Centavos, products: items.length,
+    from: items.map((i) => i.from).sort()[0]!, to: items.map((i) => i.to).sort().reverse()[0]!,
+    topRises: [], items: changes,
+  };
+};
 
 describe('parseSidraMonthly', () => {
   it('lê a série mensal em pontos-base, ignorando cabeçalho e valores vazios', () => {
@@ -47,27 +60,46 @@ describe('compareWithOfficial', () => {
 
   it('acumula os meses depois do primeiro preço até o último', () => {
     // set e out: 1,0096 × 1,0131 − 1 = 2,2826% → 228 bps
-    const r = compareWithOfficial(basket('2026-08-10', '2026-10-20', 500), official);
-    expect(r).toEqual({ fromMonth: '2026-09', toMonth: '2026-10', bps: 228, partial: false, diffBps: 272 });
+    const r = compareWithOfficial(basket([{ from: '2026-08-10', to: '2026-10-20', fromCents: 1000, toCents: 1050 }]), official);
+    expect(r).toEqual({ fromMonth: '2026-09', toMonth: '2026-10', lastPublished: '2026-10', bps: 228, partial: false, diffBps: 500 - 228 });
   });
 
-  it('marca como parcial e não compara quando o IBGE ainda não divulgou o fim do período', () => {
-    const r = compareWithOfficial(basket('2026-08-10', '2026-12-05', 100), official);
-    // A cesta inclui novembro e dezembro, que o IBGE não divulgou: sem acima/abaixo.
-    expect(r).toMatchObject({ fromMonth: '2026-09', toMonth: '2026-10', bps: 228, partial: true, diffBps: null });
+  it('compara cada produto no próprio período, com o peso do preço inicial', () => {
+    const monthly = Array.from({ length: 12 }, (_, i) => ({ month: `2026-${String(i + 1).padStart(2, '0')}`, bps: 100 }));
+    // Dois produtos de mesmo preço, cada um sobe 1% num mês com IPCA de 1%: acompanhou.
+    const r = compareWithOfficial(basket([
+      { from: '2026-01-15', to: '2026-02-15', fromCents: 1000, toCents: 1010 },
+      { from: '2026-09-15', to: '2026-10-15', fromCents: 1000, toCents: 1010 },
+    ]), monthly);
+    expect(r).toMatchObject({ fromMonth: '2026-02', toMonth: '2026-10', bps: 100, diffBps: 0 });
+
+    // Peso: produto caro (3×) com 2 meses de IPCA, barato com nenhum mês (mesmo mês).
+    const w = compareWithOfficial(basket([
+      { from: '2026-01-15', to: '2026-03-15', fromCents: 3000, toCents: 3060 },
+      { from: '2026-05-02', to: '2026-05-20', fromCents: 1000, toCents: 1000 },
+    ]), monthly);
+    // 3000 × 1,01² = 3060,3 ; (3060,3 + 1000) / 4000 − 1 = 1,5075% → 151 bps
+    expect(w).toMatchObject({ bps: 151, diffBps: 150 - 151 });
   });
 
-  it('sem mês divulgado no período, ou com mês faltando, não compara', () => {
-    expect(compareWithOfficial(basket('2026-10-01', '2026-10-30'), official)).toBeNull();
-    expect(compareWithOfficial(basket('2026-11-01', '2026-12-10'), official)).toBeNull();
-    expect(compareWithOfficial(basket('2026-07-01', '2026-10-30'), [official[0]!, official[2]!])).toBeNull();
+  it('não diz acima ou abaixo quando o IBGE ainda não divulgou o fim do período de algum produto', () => {
+    const r = compareWithOfficial(basket([
+      { from: '2026-08-10', to: '2026-10-20', fromCents: 1000, toCents: 1010 },
+      { from: '2026-08-10', to: '2026-12-05', fromCents: 1000, toCents: 1100 },
+    ]), official);
+    expect(r).toMatchObject({ fromMonth: '2026-09', toMonth: '2026-12', lastPublished: '2026-10', bps: null, partial: true, diffBps: null });
+  });
+
+  it('sem produto atravessando um mês, ou com mês faltando, não compara', () => {
+    expect(compareWithOfficial(basket([{ from: '2026-10-01', to: '2026-10-30', fromCents: 1000, toCents: 1100 }]), official)).toBeNull();
+    expect(compareWithOfficial(basket([{ from: '2026-07-01', to: '2026-10-30', fromCents: 1000, toCents: 1100 }]), [official[0]!, official[2]!])).toBeNull();
     expect(compareWithOfficial(null, official)).toBeNull();
-    expect(compareWithOfficial(basket('2026-08-01', '2026-10-01'), null)).toBeNull();
+    expect(compareWithOfficial(basket([{ from: '2026-08-01', to: '2026-10-01', fromCents: 1000, toCents: 1100 }]), null)).toBeNull();
   });
 
   it('atravessa a virada do ano', () => {
-    const r = compareWithOfficial(basket('2025-12-15', '2026-01-15'), [{ month: '2026-01', bps: 50 }]);
-    expect(r).toMatchObject({ fromMonth: '2026-01', toMonth: '2026-01', bps: 50 });
+    const r = compareWithOfficial(basket([{ from: '2025-12-15', to: '2026-01-15', fromCents: 1000, toCents: 1005 }]), [{ month: '2026-01', bps: 50 }]);
+    expect(r).toMatchObject({ fromMonth: '2026-01', toMonth: '2026-01', bps: 50, diffBps: 0 });
   });
 
   it('formata o mês em português', () => {

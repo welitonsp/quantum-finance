@@ -95,16 +95,17 @@ export default function CestaNoTempoCard({ restock, inflation, official = null, 
           )}
           {official && (
             <p data-testid="inflacao-oficial" className="text-xs text-quantum-muted">
-              Alimentação no domicílio no IPCA (IBGE),{' '}
-              {official.fromMonth === official.toMonth
-                ? formatMonthBr(official.toMonth)
-                : `${formatMonthBr(official.fromMonth)} a ${formatMonthBr(official.toMonth)}`}
-              : <span className="font-mono">{formatBpsPct(official.bps)}</span>.{' '}
-              {official.diffBps === null
-                ? 'O IBGE ainda não divulgou os meses mais recentes, então a comparação fica para depois.'
-                : official.diffBps === 0
-                  ? 'Sua cesta acompanhou a média.'
-                  : `Sua cesta ficou ${pontos(official.diffBps)} ${official.diffBps > 0 ? 'acima' : 'abaixo'} da média.`}
+              {official.bps === null || official.diffBps === null
+                ? `O IBGE divulgou a inflação de alimentos só até ${formatMonthBr(official.lastPublished)}. A comparação com a sua cesta aparece quando sair o resto do período.`
+                : (
+                  <>
+                    Se cada produto tivesse acompanhado a alimentação no domicílio do IPCA (IBGE) no mesmo período, a cesta teria variado{' '}
+                    <span className="font-mono">{formatBpsPct(official.bps)}</span>.{' '}
+                    {official.diffBps === 0
+                      ? 'Sua cesta acompanhou a inflação oficial.'
+                      : `Sua cesta ficou ${pontos(official.diffBps)} ${official.diffBps > 0 ? 'acima' : 'abaixo'} da inflação oficial.`}
+                  </>
+                )}
             </p>
           )}
         </div>

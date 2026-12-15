@@ -28,15 +28,18 @@ export interface OfficialComparison {
   /** Primeiro e último mês do IPCA usados (aaaa-mm). */
   fromMonth: string;
   toMonth: string;
-  /** Variação acumulada nesses meses, em pontos-base. */
-  bps: number;
-  /** O IBGE ainda não divulgou todos os meses do período da sua cesta. */
-  partial: boolean;
+  /** Último mês que o IBGE já divulgou (aaaa-mm). */
+  lastPublished: string;
   /**
-   * Sua cesta menos a oficial, em pontos-base. null quando o período é
-   * parcial: a cesta cobre meses que o IBGE ainda não divulgou, então a
-   * diferença não diria nada.
+   * Quanto a cesta teria variado se cada produto tivesse acompanhado o IPCA de
+   * alimentação no domicílio no próprio período, com o mesmo peso (preço
+   * inicial) que tem na sua cesta. Em pontos-base.
+   * null quando algum produto tem meses que o IBGE ainda não divulgou.
    */
+  bps: number | null;
+  /** Algum produto tem meses que o IBGE ainda não divulgou. */
+  partial: boolean;
+  /** Sua cesta menos a referência oficial, em pontos-base. null quando parcial. */
   diffBps: number | null;
 }
 
@@ -78,39 +81,54 @@ function addMonth(ym: string, n: number): string {
 }
 
 /**
- * Compara a sua cesta com o IPCA de alimentação no domicílio no mesmo período.
- * O IPCA de um mês mede a variação contra o mês anterior, então entram os meses
- * depois do mês do primeiro preço até o mês do último. Meses ainda não
- * divulgados ficam de fora (partial). Sem mês em comum, ou com um mês faltando
- * no meio, não há comparação.
+ * Compara a sua cesta com o IPCA de alimentação no domicílio.
+ * Cada produto é comparado no próprio período: o IPCA de um mês mede a
+ * variação contra o mês anterior, então entram os meses depois do mês do
+ * primeiro preço até o mês do último. A referência soma os preços iniciais
+ * corrigidos pelo IPCA, com o mesmo peso que a sua cesta usa. Sem nenhum
+ * produto atravessando a virada de um mês, ou com um mês faltando no meio da
+ * série, não há comparação.
  */
 export function compareWithOfficial(
   basket: BasketInflation | null,
   official: readonly OfficialMonth[] | null,
 ): OfficialComparison | null {
-  if (!basket || !official || official.length === 0) return null;
-  const startMonth = addMonth(basket.from.slice(0, 7), 1);
-  const basketEnd = basket.to.slice(0, 7);
+  if (!basket || !official || official.length === 0 || basket.items.length === 0) return null;
   const lastPublished = official[official.length - 1]!.month;
-  const endMonth = basketEnd < lastPublished ? basketEnd : lastPublished;
-  if (startMonth > endMonth) return null;
-
   const byMonth = new Map(official.map((o) => [o.month, o.bps]));
-  let factor = new Decimal(1);
-  for (let m = startMonth; m <= endMonth; m = addMonth(m, 1)) {
-    const bps = byMonth.get(m);
-    if (bps === undefined) return null;
-    factor = factor.times(new Decimal(10000).plus(bps).dividedBy(10000));
+
+  let fromMonth: string | null = null;
+  let toMonth: string | null = null;
+  let partial = false;
+  let base = new Decimal(0);
+  let corrected = new Decimal(0);
+  for (const item of basket.items) {
+    const start = addMonth(item.fromDate.slice(0, 7), 1);
+    const end = item.toDate.slice(0, 7);
+    let factor = new Decimal(1);
+    if (start <= end) {
+      if (fromMonth === null || start < fromMonth) fromMonth = start;
+      if (toMonth === null || end > toMonth) toMonth = end;
+      if (end > lastPublished) {
+        partial = true;
+      } else {
+        for (let m = start; m <= end; m = addMonth(m, 1)) {
+          const bps = byMonth.get(m);
+          if (bps === undefined) return null;
+          factor = factor.times(new Decimal(10000).plus(bps).dividedBy(10000));
+        }
+      }
+    }
+    base = base.plus(item.fromCents);
+    corrected = corrected.plus(factor.times(item.fromCents));
   }
-  const bps = factor.minus(1).times(10000).toDecimalPlaces(0, Decimal.ROUND_HALF_UP).toNumber();
-  const partial = endMonth < basketEnd;
-  return {
-    fromMonth: startMonth,
-    toMonth: endMonth,
-    bps,
-    partial,
-    diffBps: partial ? null : basket.bps - bps,
-  };
+  if (fromMonth === null || toMonth === null || base.lte(0)) return null;
+  if (partial) {
+    return { fromMonth, toMonth, lastPublished, bps: null, partial: true, diffBps: null };
+  }
+  const bps = corrected.dividedBy(base).minus(1).times(10000)
+    .toDecimalPlaces(0, Decimal.ROUND_HALF_UP).toNumber();
+  return { fromMonth, toMonth, lastPublished, bps, partial: false, diffBps: basket.bps - bps };
 }
 
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];

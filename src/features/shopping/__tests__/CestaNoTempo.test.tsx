@@ -37,6 +37,7 @@ describe('CestaNoTempoCard', () => {
           bps: 714, firstTotalCents: c(2800), lastTotalCents: c(3000), products: 2,
           from: '2026-06-01', to: '2026-12-01',
           topRises: [{ productKey: 'arroz', displayName: 'arroz', store: 'Loja A', fromCents: c(2000), toCents: c(2200), fromDate: '2026-06-01', toDate: '2026-12-01', bps: 1000 }],
+          items: [],
         }}
       />,
     );
@@ -49,7 +50,7 @@ describe('CestaNoTempoCard', () => {
 describe('CestaNoTempoCard com o IPCA', () => {
   const inflation = {
     bps: 714, firstTotalCents: c(2800), lastTotalCents: c(3000), products: 2,
-    from: '2026-06-01', to: '2026-12-01', topRises: [],
+    from: '2026-06-01', to: '2026-12-01', topRises: [], items: [],
   };
 
   it('compara a cesta com a alimentação no domicílio do IBGE', () => {
@@ -58,26 +59,25 @@ describe('CestaNoTempoCard com o IPCA', () => {
         restock={[]}
         onCreateRestockList={vi.fn()}
         inflation={inflation}
-        official={{ fromMonth: '2026-07', toMonth: '2026-12', bps: 214, partial: false, diffBps: 500 }}
+        official={{ fromMonth: '2026-07', toMonth: '2026-12', lastPublished: '2026-12', bps: 214, partial: false, diffBps: 500 }}
       />,
     );
     const line = screen.getByTestId('inflacao-oficial');
-    expect(line).toHaveTextContent(/Alimentação no domicílio no IPCA \(IBGE\), jul\/2026 a dez\/2026: \+2,14%/);
-    expect(line).toHaveTextContent(/Sua cesta ficou 5,00 pontos percentuais acima da média/);
+    expect(line).toHaveTextContent(/alimentação no domicílio do IPCA \(IBGE\) no mesmo período, a cesta teria variado \+2,14%/);
+    expect(line).toHaveTextContent(/Sua cesta ficou 5,00 pontos percentuais acima da inflação oficial/);
   });
 
-  it('com meses ainda não divulgados, mostra o oficial sem dizer acima ou abaixo', () => {
+  it('com meses ainda não divulgados, não diz acima ou abaixo', () => {
     render(
       <CestaNoTempoCard
         restock={[]}
         onCreateRestockList={vi.fn()}
         inflation={inflation}
-        official={{ fromMonth: '2026-07', toMonth: '2026-10', bps: 150, partial: true, diffBps: null }}
+        official={{ fromMonth: '2026-07', toMonth: '2026-12', lastPublished: '2026-10', bps: null, partial: true, diffBps: null }}
       />,
     );
     const line = screen.getByTestId('inflacao-oficial');
-    expect(line).toHaveTextContent(/jul\/2026 a out\/2026: \+1,50%/);
-    expect(line).toHaveTextContent(/comparação fica para depois/);
+    expect(line).toHaveTextContent(/só até out\/2026/);
     expect(line).not.toHaveTextContent(/acima|abaixo/);
   });
 

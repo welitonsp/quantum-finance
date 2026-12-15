@@ -28,6 +28,8 @@ export interface BasketInflation {
   to: string;
   /** Maiores altas, até 3. */
   topRises: BasketItemChange[];
+  /** Todos os produtos que entraram na conta, cada um com o próprio período. */
+  items: BasketItemChange[];
 }
 
 function shiftMonths(iso: string, months: number): string {
@@ -104,6 +106,7 @@ export function basketInflation(
     from,
     to,
     topRises,
+    items: changes,
   };
 }
 
