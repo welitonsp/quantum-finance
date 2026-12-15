@@ -641,7 +641,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                     )}
                   </>
                 )}
-                {currentPage === 'shopping'   && <ShoppingPage uid={safeUID} />}
+                {currentPage === 'shopping'   && <ShoppingPage uid={safeUID} transactions={allTransactions} />}
                 {currentPage === 'remuneracao' && <RemuneracaoPage uid={safeUID} />}
                 {currentPage === 'patrimonio' && <PatrimonioPage uid={safeUID} />}
                 {(['cofre', 'shared-finance'] as const).some(t => t === currentPage) && (

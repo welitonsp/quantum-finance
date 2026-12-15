@@ -5,6 +5,10 @@ import { todayLocalISO } from '../../shared/lib/txDate';
 import { formatBRL } from '../../shared/types/money';
 import type { Centavos } from '../../shared/types/money';
 import type { ShoppingList } from '../../shared/types/shopping';
+import type { Transaction } from '../../shared/types/transaction';
+import { currentMonthStr, useBudgets } from '../../hooks/useBudgets';
+import { MARKET_BUDGET_CATEGORY, summarizeMarketMonth } from './lib/marketBudget';
+import MarketBudgetCard from './components/MarketBudgetCard';
 import { resumirPrecos } from './lib/shoppingSummary';
 import { useShoppingLists } from './hooks/useShoppingLists';
 import { usePriceObservations } from './hooks/usePriceObservations';
@@ -22,6 +26,16 @@ import type { AddItemPayload } from './hooks/useShoppingLists';
 
 interface Props {
   uid: string;
+  /** Lançamentos para medir o gasto do mês com mercado (categoria Alimentação). */
+  transactions?: Transaction[];
+}
+
+const NO_TRANSACTIONS: Transaction[] = [];
+
+function monthName(month: string): string {
+  const [y, m] = month.split('-').map(Number);
+  if (!y || !m) return month;
+  return new Date(y, m - 1, 1).toLocaleDateString('pt-BR', { month: 'long' });
 }
 
 const STATUS_LABEL: Record<ShoppingList['status'], string> = {
@@ -36,7 +50,7 @@ const STATUS_ICON: Record<ShoppingList['status'], React.ReactNode> = {
   done: <CheckCircle2 size={14} className="text-green-400" />,
 };
 
-export default function ShoppingPage({ uid }: Props) {
+export default function ShoppingPage({ uid, transactions = NO_TRANSACTIONS }: Props) {
   const { lists, loading, createList, deleteList, addItem, checkItem, removeItem, finishList } = useShoppingLists(uid);
   const { observations, forProduct, addObservation, referenceReady } = usePriceObservations(uid);
   const aliasMemory = useProductAliasMemory(uid);
@@ -45,6 +59,30 @@ export default function ShoppingPage({ uid }: Props) {
   const [showNfceImport, setShowNfceImport] = useState(false);
   const [selectedListId, setSelectedListId] = useState<string | null>(null);
   const [priceHistoryProduct, setPriceHistoryProduct] = useState<string | null>(null);
+  const { insights: budgetInsights, budgets, loading: budgetsLoading, addBudget, updateBudget } = useBudgets(uid, transactions);
+
+  const month = currentMonthStr();
+  const marketInsight = budgetInsights.find(
+    (b) => b.month === month && b.category.trim().toLowerCase() === MARKET_BUDGET_CATEGORY.toLowerCase(),
+  ) ?? null;
+  const marketBudget = useMemo(
+    () => (marketInsight
+      ? { targetCents: marketInsight.targetAmountCents, spentCents: marketInsight.spentCents }
+      : null),
+    [marketInsight],
+  );
+  const marketSummary = useMemo(
+    () => (marketBudget ? summarizeMarketMonth(marketBudget, lists) : null),
+    [marketBudget, lists],
+  );
+
+  const handleSaveMarketBudget = useCallback(async (targetReais: number) => {
+    const existing = budgets.find(
+      (b) => b.month === month && b.category.trim().toLowerCase() === MARKET_BUDGET_CATEGORY.toLowerCase(),
+    );
+    if (existing) await updateBudget(existing.id, { targetAmount: targetReais });
+    else await addBudget({ category: MARKET_BUDGET_CATEGORY, targetAmount: targetReais, period: 'monthly', month });
+  }, [budgets, month, addBudget, updateBudget]);
 
   const selectedList = lists.find((l) => l.id === selectedListId) ?? null;
 
@@ -102,6 +140,8 @@ export default function ShoppingPage({ uid }: Props) {
           onRemoveItem={(itemId) => removeItem(selectedList.id, itemId)}
           onFinish={() => finishList(selectedList.id)}
           onShowPriceHistory={handleShowPriceHistory}
+          marketBudget={marketBudget}
+          observations={observations}
         />
         {priceHistoryProduct && (
           <PriceHistoryPanel
@@ -164,6 +204,10 @@ export default function ShoppingPage({ uid }: Props) {
             )}
           </div>
         </div>
+      )}
+
+      {!budgetsLoading && (
+        <MarketBudgetCard summary={marketSummary} monthLabel={monthName(month)} onSave={handleSaveMarketBudget} />
       )}
 
       <ImpostosDasComprasCard resumo={resumoMensal} />
