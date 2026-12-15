@@ -1,5 +1,6 @@
 import { useId, useState } from 'react';
 import type { Centavos } from '../../shared/types/money';
+import AnnualPayrollComparison from './AnnualPayrollComparison';
 import { annualMonths, type AnnualPayroll } from './parseRhnetAnnual';
 
 const percent = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 1 });
@@ -60,6 +61,8 @@ export default function AnnualPayrollPanel({ payroll, format }: {
         </tbody>
       </table>
     </div>
+
+    <AnnualPayrollComparison payroll={payroll} format={format} />
 
     <div className="space-y-2">
       <label htmlFor={monthId} className="text-sm font-semibold">Ver rubricas do mês</label>
