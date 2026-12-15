@@ -302,6 +302,40 @@ describe('NfceImportPanel', () => {
     expect(screen.queryByRole('button', { name: /registrar.*preços/i })).not.toBeInTheDocument();
     expect(onRecord).not.toHaveBeenCalled();
   });
+  it('registro atômico envia nota e seleção uma vez, nunca chama gravações avulsas', async () => {
+    const onRecordObservation = vi.fn().mockResolvedValue('obs-id');
+    const onRecordTributos = vi.fn().mockResolvedValue('salvo');
+    const onRecordReceipt = vi.fn().mockResolvedValue({ status: 'imported', added: 2, skipped: 0 });
+    const onClose = vi.fn();
+    render(<NfceImportPanel onClose={onClose} onRecordObservation={onRecordObservation}
+      onRecordTributos={onRecordTributos} onRecordReceipt={onRecordReceipt} />);
+    pasteFormattedReceipt(CLIPBOARD_HTML);
+    expect(onRecordReceipt).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: /registrar 2 preços/i }));
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(onRecordReceipt).toHaveBeenCalledTimes(1);
+    expect(onRecordReceipt.mock.calls[0]?.[0].p_items).toHaveLength(2);
+    expect(onRecordReceipt.mock.calls[0]?.[0].p_selected.map((selection: { line_no: number }) => selection.line_no)).toEqual([1, 2]);
+    expect(onRecordObservation).not.toHaveBeenCalled();
+    expect(onRecordTributos).not.toHaveBeenCalled();
+  });
+
+  it('incerteza no ledger não aciona fallback que duplicaria preços', async () => {
+    const onRecordObservation = vi.fn().mockResolvedValue('obs-id');
+    const onRecordReceipt = vi.fn().mockRejectedValueOnce(new Error('resposta perdida'))
+      .mockResolvedValueOnce({ status: 'already_imported', added: 0, skipped: 2 });
+    const onClose = vi.fn();
+    render(<NfceImportPanel onClose={onClose} onRecordObservation={onRecordObservation} onRecordReceipt={onRecordReceipt} />);
+    pasteFormattedReceipt(CLIPBOARD_HTML);
+    await userEvent.click(screen.getByRole('button', { name: /registrar 2 preços/i }));
+    await waitFor(() => expect(screen.getByRole('button', { name: /registrar 2 preços/i })).toBeEnabled());
+    expect(onClose).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: /registrar 2 preços/i }));
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(onRecordReceipt.mock.calls[0]?.[0]).toEqual(onRecordReceipt.mock.calls[1]?.[0]);
+    expect(onRecordObservation).not.toHaveBeenCalled();
+  });
+
   it('aplica memória confirmada na revisão sem registrar nota, preço ou alias automaticamente', () => {
     const record = vi.fn().mockResolvedValue(undefined);
     const onRecord = vi.fn().mockResolvedValue('obs-id');
