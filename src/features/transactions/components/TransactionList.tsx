@@ -110,6 +110,9 @@ export function TransactionList({
               return (
                 <div
                   key={virtualItem.key}
+                  // Mede a altura real: no celular a linha passa dos 80px estimados.
+                  ref={rowVirtualizer.measureElement}
+                  data-index={virtualItem.index}
                   style={{
                     position: 'absolute',
                     top: 0,
