@@ -71,8 +71,10 @@ export function useSupabaseTable<TRow, T>(
           .order(orderBy, { ascending }).order('id', { ascending: true })
           .range(from, from + SERVER_MAX_ROWS - 1);
         if (page.error) return { data: null, error: page.error, count: null };
-        // Mudou durante a leitura: devolve a divergência e a validação abaixo não confirma.
-        if (page.count !== first.count) return { data: rows, error: null, count: page.count ?? null };
+        // Mudou durante a leitura: devolve sem contagem, explicitamente não confirmável.
+        // A contagem nova pode coincidir com o que já foi lido (linha lida apagada) e
+        // confirmaria dados velhos; o canal de tempo real dispara uma nova leitura.
+        if (page.count !== first.count) return { data: rows, error: null, count: null };
         const chunk = Array.isArray(page.data) ? page.data : [];
         rows.push(...chunk);
         if (chunk.length < SERVER_MAX_ROWS) break;

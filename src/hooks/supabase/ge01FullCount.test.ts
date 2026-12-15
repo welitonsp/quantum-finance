@@ -9,6 +9,7 @@ type Row = { id: string; created_at: string };
 let table: Row[] = [];
 let failOnRange: number | null = null;
 let growBetweenPages = false;
+let deleteCollectedBetweenPages = false;
 const ranges: Array<[number, number]> = [];
 
 function builder() {
@@ -23,6 +24,8 @@ function builder() {
     then: (res: (v: unknown) => unknown) => {
       if (range && failOnRange === range[0]) return Promise.resolve({ data: null, error: { code: 'XX000' }, count: null }).then(res);
       if (range && range[0] > 0 && growBetweenPages) table = [...table, { id: 'novo', created_at: '2026-12-31' }];
+      // Apaga uma linha já lida: a contagem nova coincide com o que foi coletado.
+      if (range && range[0] > 0 && deleteCollectedBetweenPages) { table = table.slice(1); deleteCollectedBetweenPages = false; }
       const sorted = [...table].sort((x, y) => {
         for (const [col, asc] of orders) {
           const c = String(x[col as keyof Row]).localeCompare(String(y[col as keyof Row]));
@@ -50,7 +53,7 @@ import { SERVER_MAX_ROWS, useSupabaseTable } from './useSupabaseTable';
 const rows = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `r-${String(i).padStart(5, '0')}`, created_at: '2026-12-01' }));
 const opts = { table: 'debts', columns: '*', orderBy: 'created_at', verifyFullCount: true, map: (r: Row) => r, loadOp: 'debt_load' as never };
 
-beforeEach(() => { table = []; failOnRange = null; growBetweenPages = false; ranges.length = 0; });
+beforeEach(() => { table = []; failOnRange = null; growBetweenPages = false; deleteCollectedBetweenPages = false; ranges.length = 0; });
 
 describe('GE01 — cobertura completa para o Gêmeo', () => {
   it('1.001 registros: pagina, confirma a contagem e libera as estimativas', async () => {
@@ -90,6 +93,15 @@ describe('GE01 — cobertura completa para o Gêmeo', () => {
     growBetweenPages = true;
     const { result } = renderHook(() => useSupabaseTable('u-ficticio', opts));
     await waitFor(() => expect(ranges.length).toBeGreaterThanOrEqual(2));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.readyForEstimates).toBe(false);
+  });
+
+  it('linha já lida apagada entre as páginas: contagem igual ao coletado não confirma', async () => {
+    table = rows(1001);
+    deleteCollectedBetweenPages = true;
+    const { result } = renderHook(() => useSupabaseTable('u-ficticio', opts));
+    await waitFor(() => expect(ranges.length).toBeGreaterThanOrEqual(1));
     await waitFor(() => expect(result.current.loading).toBe(false));
     expect(result.current.readyForEstimates).toBe(false);
   });
