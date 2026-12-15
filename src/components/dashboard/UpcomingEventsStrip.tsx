@@ -29,13 +29,18 @@ interface UpcomingEvent {
   label: string;
   valueCents: Centavos | null;
   daysFromNow: number; // 0..7
+  /** Dia e mês do evento, só para exibição no bloco de data. */
+  day: number;
+  month: number; // 0–11
 }
 
 const KIND_CFG = {
-  recurring: { Icon: CalendarClock, border: 'border-amber-500/30', bg: 'bg-amber-500/5', icon: 'text-amber-400', label: 'Recorrente' },
-  'card-closing': { Icon: CreditCard, border: 'border-quantum-border', bg: 'bg-quantum-bgSecondary', icon: 'text-quantum-fgMuted', label: 'Fechamento' },
-  'card-due': { Icon: Wallet, border: 'border-red-500/30', bg: 'bg-red-500/5', icon: 'text-red-400', label: 'Vencimento' },
+  recurring: { Icon: CalendarClock, token: 'bg-quantum-goldDim text-[var(--q-badge-warning-fg)]', tone: 'text-[var(--q-badge-warning-fg)]', label: 'Recorrente' },
+  'card-closing': { Icon: CreditCard, token: 'bg-quantum-bgSecondary text-quantum-fgMuted', tone: 'text-quantum-fgMuted', label: 'Fechamento' },
+  'card-due': { Icon: Wallet, token: 'bg-quantum-redDim text-[var(--q-badge-danger-fg)]', tone: 'text-[var(--q-badge-danger-fg)]', label: 'Vencimento' },
 } as const;
+
+const MONTH_SHORT = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'] as const;
 
 function localDateKey(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
@@ -131,6 +136,8 @@ export function UpcomingEventsStrip({
         label: t.description,
         valueCents,
         daysFromNow: days,
+        day: dueDate.getDate(),
+        month: dueDate.getMonth(),
       });
     }
 
@@ -149,6 +156,8 @@ export function UpcomingEventsStrip({
           label: card.name,
           valueCents: faturaCents,
           daysFromNow: closingDays,
+          day: closingDate.getDate(),
+          month: closingDate.getMonth(),
         });
       }
 
@@ -170,6 +179,8 @@ export function UpcomingEventsStrip({
           label: card.name,
           valueCents: dueInvoiceCents,
           daysFromNow: dueDays,
+          day: dueDate.getDate(),
+          month: dueDate.getMonth(),
         });
       }
     }
@@ -191,32 +202,41 @@ export function UpcomingEventsStrip({
   if (events.length === 0 && !coverageNotice) return null;
 
   return (
-    <section aria-label="Próximos 7 dias" className="space-y-2">
-      <p className="text-[11px] font-semibold text-quantum-fgMuted px-0.5">
+    <section aria-label="Próximos 7 dias" className="rounded-[19px] border border-quantum-border bg-quantum-card px-5 pt-4 pb-1 sm:px-[21px]">
+      <p className="text-lg font-semibold tracking-tight text-quantum-fg">
         Próximos 7 dias
       </p>
-      {coverageNotice && <p role="status" className="text-xs text-quantum-fgMuted px-0.5">{coverageNotice}</p>}
-      <div className="flex gap-2 overflow-x-auto pb-1 -mx-0.5 px-0.5">
+      {coverageNotice && <p role="status" className="mt-1 text-[13px] text-quantum-fgMuted">{coverageNotice}</p>}
+      <ul className="mt-1 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 md:gap-x-6">
         {events.map(ev => {
           const cfg = KIND_CFG[ev.kind];
           return (
-            <div
+            <li
               key={ev.id}
-              className={`flex-none rounded-xl border px-3 py-2 min-w-[140px] ${cfg.border} ${cfg.bg}`}
+              className="flex min-h-[61px] items-center gap-3 border-t border-quantum-border/70 py-2.5"
             >
-              <div className="flex items-center gap-1.5 mb-1">
-                <cfg.Icon className={`h-3 w-3 ${cfg.icon}`} />
-                <span className={`text-[11px] font-semibold ${cfg.icon}`}>{ev.valueCents === null ? (ev.kind === 'card-due' ? 'Dia de vencimento' : 'Dia de fechamento') : cfg.label}</span>
-                <span className="ml-auto text-[11px] text-quantum-fgMuted font-medium">{relLabel(ev.daysFromNow)}</span>
+              <div className="grid h-[42px] w-[42px] flex-none place-content-center rounded-[10px] border border-quantum-border bg-quantum-bgSecondary text-center leading-none text-quantum-fg">
+                <span className="text-[15px] font-semibold tabular-nums">{ev.day}</span>
+                <span className="mt-0.5 text-[11px] font-medium text-quantum-fgMuted">{MONTH_SHORT[ev.month]}</span>
               </div>
-              <p className="text-xs font-semibold text-quantum-fg truncate">{ev.label}</p>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[13px] font-semibold text-quantum-fg">{ev.label}</p>
+                <p className="mt-0.5 flex items-center gap-1.5 text-[12px] text-quantum-fgMuted">
+                  <span className={`inline-grid h-4 w-4 place-items-center rounded ${cfg.token}`}>
+                    <cfg.Icon className="h-3 w-3" aria-hidden="true" />
+                  </span>
+                  <span className={`font-semibold ${cfg.tone}`}>{ev.valueCents === null ? (ev.kind === 'card-due' ? 'Dia de vencimento' : 'Dia de fechamento') : cfg.label}</span>
+                  <span aria-hidden="true">·</span>
+                  <span>{relLabel(ev.daysFromNow)}</span>
+                </p>
+              </div>
               {ev.valueCents !== null && ev.valueCents > 0 && (
-                <p className={`text-[11px] font-semibold ${cfg.icon}`}>{formatBRL(ev.valueCents)}</p>
+                <p className="flex-none whitespace-nowrap font-mono text-[13px] font-semibold tabular-nums text-quantum-fg">{formatBRL(ev.valueCents)}</p>
               )}
-            </div>
+            </li>
           );
         })}
-      </div>
+      </ul>
     </section>
   );
 }
