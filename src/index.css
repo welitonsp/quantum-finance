@@ -59,7 +59,7 @@
 
     /* Inputs — light */
     --q-input-bg:     #FFFFFF;
-    --q-input-border: #BACBBB;
+    --q-input-border: #788A80;
 
     /* Buttons secondary — light */
     --q-btn-sec-bg:       #FFFFFF;
@@ -118,7 +118,7 @@
 
     /* Inputs — dark */
     --q-input-bg:     #0B110F;
-    --q-input-border: #33453D;
+    --q-input-border: #687F74;
 
     /* Buttons secondary — dark */
     --q-btn-sec-bg:       #1C2A25;
@@ -188,6 +188,10 @@
     box-shadow: var(--q-glass-elite-sh-h);
   }
 
+  :is(.btn-quantum-primary, .btn-quantum-secondary, .btn-quantum-danger, .input-quantum) {
+    min-height: 2.75rem;
+  }
+
   /* ─── Botão primário ─── */
   .btn-quantum-primary {
     @apply relative overflow-hidden px-5 py-2.5 rounded-[10px] font-medium text-sm transition-colors duration-150 active:scale-[0.98];
@@ -195,7 +199,7 @@
     color: var(--q-on-accent);
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
   }
-  .btn-quantum-primary:hover {
+  .btn-quantum-primary:hover:not(:disabled) {
     background: rgb(var(--q-accent-rgb) / 0.9);
   }
 
@@ -206,7 +210,7 @@
     color: var(--q-btn-sec-fg);
     border: 1px solid var(--q-btn-sec-border);
   }
-  .btn-quantum-secondary:hover {
+  .btn-quantum-secondary:hover:not(:disabled) {
     background: var(--q-btn-sec-bg-h);
     color: var(--q-btn-sec-fg-h);
   }
@@ -218,7 +222,7 @@
     color: var(--q-badge-danger-fg);
     border: 1px solid rgb(var(--q-danger-rgb) / 0.25);
   }
-  .btn-quantum-danger:hover {
+  .btn-quantum-danger:hover:not(:disabled) {
     background: rgb(var(--q-danger-rgb) / 0.16);
   }
 
@@ -256,7 +260,7 @@
     }
   }
   .input-quantum:focus {
-    border-color: rgb(var(--q-accent-rgb) / 0.6);
+    border-color: var(--q-accent);
     box-shadow: 0 0 0 3px rgb(var(--q-accent-rgb) / 0.12);
   }
 

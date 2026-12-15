@@ -1,3 +1,4 @@
+import { PageHeader } from '../../shared/components/ui/PageHeader';
 import { useState, useMemo } from 'react';
 import {
   CalendarRange, TrendingUp, TrendingDown, Clock, Repeat, CreditCard,
@@ -169,17 +170,12 @@ export default function TimelinePage({ uid, currentBalanceCents }: Props) {
   if (loadingTx || loadingRec) return <LoadingPage label="Carregando timeline..." />;
 
   return (
-    <div className="max-w-5xl mx-auto space-y-6 py-4">
-      {/* Cabeçalho */}
-      <div className="flex items-center gap-3">
-        <div className="w-10 h-10 rounded-2xl bg-quantum-accent/10 border border-quantum-accent/30 flex items-center justify-center">
-          <CalendarRange className="w-5 h-5 text-quantum-accent" />
-        </div>
-        <div>
-          <h1 className="text-xl font-semibold text-quantum-fg">Timeline Financeira</h1>
-          <p className="text-xs text-quantum-fgMuted">Passado registrado + futuro projetado em 90 dias</p>
-        </div>
-      </div>
+    <div className="max-w-5xl mx-auto space-y-6">
+      <PageHeader
+        icon={CalendarRange}
+        title="Timeline Financeira"
+        subtitle="Passado registrado e futuro projetado em 90 dias"
+      />
 
       {/* KPIs */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">

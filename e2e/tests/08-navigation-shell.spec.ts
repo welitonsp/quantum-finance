@@ -97,3 +97,26 @@ test('menu desktop pode ser recolhido e reaberto sem perder destinos', async ({ 
   await expand.click();
   await expect(collapse).toHaveAttribute('aria-expanded', 'true');
 });
+
+for (const width of [320, 1280]) {
+  test(`Planejamento mantém título e seleção de navegação a ${width}px`, async ({ page }, testInfo) => {
+    const mobile = width < 1024;
+    const theme = mobile ? 'dark' : 'light';
+    await page.setViewportSize({ width, height: 844 });
+    await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
+    await page.addInitScript(value => localStorage.setItem('theme', value), theme);
+    await page.goto('/');
+    await dismissOnboardingIfPresent(page);
+    const nav = page.getByRole(mobile ? 'navigation' : 'complementary', { name: 'Navegação principal' });
+    const button = nav.getByRole('button', { name: mobile ? 'Planejar' : 'Planejamento', exact: true });
+    await button.click();
+    await expect(button).toHaveAttribute('aria-current', 'page');
+    expect(await button.evaluate(el => el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
+    const title = page.getByRole('main').getByRole('heading', { name: 'Planejamento', level: 1, exact: true });
+    await expect(title).toBeVisible();
+    await expect.poll(() => title.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    await testInfo.attach(`planejamento-${theme}`, {
+      body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png',
+    });
+  });
+}

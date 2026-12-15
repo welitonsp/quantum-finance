@@ -1,3 +1,4 @@
+import { PageHeader } from '../../shared/components/ui/PageHeader';
 import { useMemo } from 'react';
 import {
   Landmark, CreditCard, TrendingDown, Receipt,
@@ -97,17 +98,12 @@ export default function PatrimonioPage({ uid }: Props) {
   ] as const;
 
   return (
-    <div className="max-w-5xl mx-auto space-y-8 py-4">
-      {/* Cabeçalho */}
-      <div className="flex items-center gap-3">
-        <div className="w-10 h-10 rounded-2xl bg-quantum-accent/10 border border-quantum-accent/25 flex items-center justify-center">
-          <Wallet className="w-5 h-5 text-quantum-accent" />
-        </div>
-        <div>
-          <h1 className="text-xl font-semibold text-quantum-fg">Patrimônio & Objetivos</h1>
-          <p className="text-xs text-quantum-fgMuted">Visão consolidada de ativos, passivos e metas</p>
-        </div>
-      </div>
+    <div className="max-w-5xl mx-auto space-y-6">
+      <PageHeader
+        icon={Wallet}
+        title="Patrimônio & Objetivos"
+        subtitle="Visão consolidada de ativos, passivos e metas"
+      />
 
       {/* Net Worth KPIs */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
