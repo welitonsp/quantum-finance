@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Centavos } from '../../shared/types/money';
 import type { AnnualPayroll } from './parseRhnetAnnual';
-import { annualEarningsComposition } from './annualEarningsComposition';
+import { annualEarningsByMonth, annualEarningsComposition, suggestEarningClassification, suggestEarningType } from './annualEarningsComposition';
 
 const cents = (n: number) => n as Centavos;
 const periods = { gross: cents(0), discounts: cents(0), net: cents(0), payment: null };
@@ -36,5 +36,45 @@ describe('composição de proventos da ficha anual', () => {
   it('não apresenta subtotais como completos quando não fecham com o bruto', () => {
     expect(annualEarningsComposition({ ...fixture, totals: { ...fixture.totals, gross: cents(1021901) } }, null, {})).toBeNull();
     expect(annualEarningsComposition(fixture, 12, {})).toBeNull();
+  });
+});
+
+describe('sugestão de tipo pelo nome da rubrica', () => {
+  it('reconhece 13º, extras e salário regular sem confundir 1/3 de férias com 13º', () => {
+    expect(suggestEarningType('ADIANT. 13º SALÁRIO')).toBe('decimo');
+    expect(suggestEarningType('Gratificação Natalina')).toBe('decimo');
+    expect(suggestEarningType('DECIMO TERCEIRO')).toBe('decimo');
+    expect(suggestEarningType('ADICIONAL 1/3 DE FÉRIAS')).toBe('extra');
+    expect(suggestEarningType('Serviço Extraordinário')).toBe('extra');
+    expect(suggestEarningType('Diárias de viagem')).toBe('extra');
+    expect(suggestEarningType('VENCIMENTO')).toBe('regular');
+    expect(suggestEarningType('Subsídio')).toBe('regular');
+    expect(suggestEarningType('Abono de permanência')).toBe('regular');
+    expect(suggestEarningType('Base fictícia')).toBeNull();
+    expect(suggestEarningType('Código 2013 de exemplo')).toBeNull();
+  });
+  it('preenche só proventos sem escolha e marca o que foi sugerido', () => {
+    const named: AnnualPayroll = {
+      ...fixture,
+      rubrics: [
+        { ...fixture.rubrics[0]!, description: 'Vencimento fictício' },
+        { ...fixture.rubrics[1]!, description: '13º salário fictício' },
+        { ...fixture.rubrics[2]!, description: 'Férias fictícias' },
+        fixture.rubrics[3]!,
+        { ...fixture.rubrics[4]!, description: 'Desconto 13º fictício' },
+      ],
+    };
+    const next = suggestEarningClassification(named, { choices: { 2: 'regular' }, suggested: new Set() });
+    expect(next.choices).toEqual({ 0: 'regular', 1: 'decimo', 2: 'regular' });
+    expect([...next.suggested]).toEqual([0, 1]);
+    expect(annualEarningsComposition(named, null, next.choices)?.totals).toEqual({
+      regular: 1012000n, extra: 0n, decimo: 10000n, pending: -100n,
+    });
+  });
+  it('separa os tipos mês a mês e aponta o mês que não fecha com o bruto', () => {
+    const months = annualEarningsByMonth(fixture, { 0: 'regular', 1: 'extra', 2: 'decimo' });
+    expect(months[1]?.totals).toEqual({ regular: 500000n, extra: 10000n, decimo: 12000n, pending: 0n });
+    const broken = annualEarningsByMonth({ ...fixture, months: [fixture.months[0]!, { ...fixture.months[1]!, gross: cents(1) }] }, {});
+    expect(broken[1]?.totals).toBeNull();
   });
 });
