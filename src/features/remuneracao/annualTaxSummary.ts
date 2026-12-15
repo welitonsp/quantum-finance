@@ -1,5 +1,5 @@
 import type { AnnualPayroll } from './parseRhnetAnnual';
-import { annualEarningsComposition, type EarningChoices } from './annualEarningsComposition';
+import { annualEarningsComposition, earningTypeOf, type EarningChoices } from './annualEarningsComposition';
 import { formatPayrollReportMoney } from './annualPayrollReport';
 
 export const taxDeductionTypes = [
@@ -21,6 +21,23 @@ export const taxDeductionLabels: Readonly<Record<TaxDeductionType, string>> = {
   pending: 'Descontos a revisar',
 };
 
+export const incomeTaxTypes = ['taxable', 'exempt', 'pending'] as const;
+export type IncomeTaxType = (typeof incomeTaxTypes)[number];
+export type IncomeTaxChoices = Readonly<Partial<Record<number, IncomeTaxType>>>;
+export type IncomeTaxClassification = Readonly<{ choices: IncomeTaxChoices; suggested: ReadonlySet<number> }>;
+export const emptyIncomeTaxClassification: IncomeTaxClassification = { choices: {}, suggested: new Set() };
+
+export const incomeTaxLabels: Readonly<Record<IncomeTaxType, string>> = {
+  taxable: 'Rendimentos tributáveis (sem o 13º)',
+  exempt: 'Rendimentos isentos ou não tributáveis',
+  pending: 'Rendimentos a revisar',
+};
+
+export const incomeTaxTypeOf = (choices: IncomeTaxChoices, index: number): IncomeTaxType => {
+  const choice = choices[index];
+  return choice && incomeTaxTypes.includes(choice) ? choice : 'pending';
+};
+
 export const taxDeductionTypeOf = (choices: TaxDeductionChoices, index: number): TaxDeductionType => {
   const choice = choices[index];
   return choice && taxDeductionTypes.includes(choice) ? choice : 'pending';
@@ -34,6 +51,34 @@ const privatePension = /FUNPRESP|PREVCOM|PREV(?:IDENCIA)? COMPLEMENTAR|PREVIDENC
 const health = /IPASGO|PLANO DE SAUDE|ASSIST(?:ENCIA)? (?:MEDICA|A SAUDE|SAUDE)|\bSAUDE\b|ODONTO|UNIMED/;
 const officialPension = /GOIASPREV|\bSPSM\b|PROTECAO SOCIAL|PREVIDENCIA|CONTRIB(?:UICAO)?\.? PREV|\bRPPS\b|\bINSS\b|\bPREV\b|PREVIDENCIARI/;
 const other = /EMPRESTIMO|CONSIG|CARTAO|MENSALIDADE|ASSOCIA|SEGURO|SINDICA|FALTA|ADIANTAMENTO/;
+
+const exemptIncome = /DIARIA|AJUDA DE CUSTO|INDENIZ|AUX(?:ILIO)?\.? ?-?(?:ALIMENTACAO|TRANSPORTE|FUNERAL|FARDAMENTO)|FARDAMENTO|SALARIO[ -]FAMILIA|ABONO PECUNIARIO/;
+const taxableIncome = /VENCIMENTO|SUBSIDIO|\bSOLDO\b|\bSALARIO\b|ANUENIO|QUINQUENIO|TRIENIO|GRATIFICA|ADICIONAL|HORAS? EXTRA|SERVICO EXTRA|FERIAS|ABONO (?:DE )?PERMANENCIA/;
+
+// Sugestão conservadora pelo nome do provento: só diárias, indenizações e auxílios que a
+// Receita costuma tratar como isentos, e verbas de remuneração comuns como tributáveis.
+export function suggestIncomeTaxType(description: string): Exclude<IncomeTaxType, 'pending'> | null {
+  const name = fold(description);
+  if (exemptIncome.test(name)) return 'exempt';
+  if (taxableIncome.test(name)) return 'taxable';
+  return null;
+}
+
+export function suggestIncomeTaxClassification(
+  payroll: AnnualPayroll, earnings: EarningChoices, current: IncomeTaxClassification,
+): IncomeTaxClassification {
+  const choices: Partial<Record<number, IncomeTaxType>> = { ...current.choices };
+  const suggested = new Set(current.suggested);
+  payroll.rubrics.forEach((row, index) => {
+    if (row.nature !== 'Provento' || earningTypeOf(earnings, index) === 'decimo') return;
+    if (incomeTaxTypeOf(choices, index) !== 'pending') return;
+    const type = suggestIncomeTaxType(row.description);
+    if (!type) return;
+    choices[index] = type;
+    suggested.add(index);
+  });
+  return { choices, suggested };
+}
 
 // Sugestão conservadora pelo nome da rubrica de desconto; a pessoa confere antes de usar.
 export function suggestTaxDeductionType(description: string): Exclude<TaxDeductionType, 'pending'> | null {
@@ -60,9 +105,18 @@ export function suggestTaxClassification(payroll: AnnualPayroll, current: TaxCla
   return { choices, suggested };
 }
 
-export function annualTaxSummary(payroll: AnnualPayroll, earnings: EarningChoices, deductions: TaxDeductionChoices) {
+export function annualTaxSummary(
+  payroll: AnnualPayroll, earnings: EarningChoices, deductions: TaxDeductionChoices, incomeChoices: IncomeTaxChoices = {},
+) {
   const composition = annualEarningsComposition(payroll, null, earnings);
   if (!composition) return null;
+  const income = Object.fromEntries(incomeTaxTypes.map(type => [type, 0n])) as Record<IncomeTaxType, bigint>;
+  const incomeRows = composition.rows.flatMap(row => {
+    if (row.type === 'decimo') return [];
+    const type = incomeTaxTypeOf(incomeChoices, row.index);
+    income[type] += BigInt(row.value);
+    return [{ index: row.index, code: row.code, description: row.description, value: row.value, type }];
+  });
   const totals = Object.fromEntries(taxDeductionTypes.map(type => [type, 0n])) as Record<TaxDeductionType, bigint>;
   const rows = payroll.rubrics.flatMap((row, index) => {
     if (row.nature !== 'Desconto') return [];
@@ -73,9 +127,13 @@ export function annualTaxSummary(payroll: AnnualPayroll, earnings: EarningChoice
   const discounts = Object.values(totals).reduce((sum, value) => sum + value, 0n);
   if (discounts !== BigInt(payroll.totals.discounts)) return null;
   const decimoTotal = composition.totals.decimo;
+  if (income.taxable + income.exempt + income.pending !== composition.gross - decimoTotal) return null;
   return {
     year: payroll.year,
     earnings: { withoutDecimo: composition.gross - decimoTotal, decimo: decimoTotal, unclassified: composition.totals.pending },
+    income,
+    incomeRows,
+    pendingIncome: incomeRows.filter(row => row.type === 'pending' && row.value !== 0).length,
     deductions: totals,
     rows,
     pendingDeductions: rows.filter(row => row.type === 'pending' && row.value !== 0).length,
@@ -91,6 +149,7 @@ export function annualTaxSummaryCsv(summary: AnnualTaxSummary) {
   if (!/^20\d{2}$/.test(summary.year)) return null;
   const lines: [string, bigint][] = [
     ['Rendimentos sem o 13º', summary.earnings.withoutDecimo],
+    ...incomeTaxTypes.map(type => [incomeTaxLabels[type], summary.income[type]] as [string, bigint]),
     ['13º salário', summary.earnings.decimo],
     ...taxDeductionTypes.map(type => [taxDeductionLabels[type], summary.deductions[type]] as [string, bigint]),
   ];

@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { Centavos } from '../../shared/types/money';
 import type { AnnualPayroll } from './parseRhnetAnnual';
 import {
-  annualTaxSummary, annualTaxSummaryCsv, suggestTaxClassification, suggestTaxDeductionType,
+  annualTaxSummary, annualTaxSummaryCsv, suggestIncomeTaxClassification, suggestIncomeTaxType, suggestTaxClassification,
+  suggestTaxDeductionType,
 } from './annualTaxSummary';
 
 const cents = (n: number) => n as Centavos;
@@ -59,7 +60,42 @@ describe('resumo anual para o Imposto de Renda', () => {
     expect(lines).toContain('2031;13º salário;500,00');
     expect(lines).toContain('2031;Imposto retido (exceto 13º);400,00');
     expect(lines).toContain('2031;Descontos a revisar;1085,00');
+    expect(lines).toContain('2031;Rendimentos a revisar;6000,00');
+    expect(lines).toContain('2031;Rendimentos isentos ou não tributáveis;0,00');
     expect(csv).not.toMatch(/fictíci|9000/);
     expect(annualTaxSummaryCsv({ ...annualTaxSummary(payroll, {}, {})!, year: '=1+1' })).toBeNull();
+  });
+  it('sugere isentos e tributáveis pelo nome de forma conservadora', () => {
+    expect(suggestIncomeTaxType('Diária de viagem')).toBe('exempt');
+    expect(suggestIncomeTaxType('Ajuda de custo')).toBe('exempt');
+    expect(suggestIncomeTaxType('Auxílio-alimentação')).toBe('exempt');
+    expect(suggestIncomeTaxType('Salário-família')).toBe('exempt');
+    expect(suggestIncomeTaxType('Abono pecuniário de férias')).toBe('exempt');
+    expect(suggestIncomeTaxType('Férias indenizadas')).toBe('exempt');
+    expect(suggestIncomeTaxType('Subsídio')).toBe('taxable');
+    expect(suggestIncomeTaxType('1/3 de férias')).toBe('taxable');
+    expect(suggestIncomeTaxType('Gratificação de função')).toBe('taxable');
+    expect(suggestIncomeTaxType('Abono de permanência')).toBe('taxable');
+    expect(suggestIncomeTaxType('Prêmio fictício')).toBeNull();
+  });
+  it('separa tributáveis, isentos e a revisar sem contar o 13º, fechando com os rendimentos sem 13º', () => {
+    const withExempt: AnnualPayroll = {
+      ...payroll,
+      rubrics: [
+        ...payroll.rubrics.slice(0, 2),
+        { code: '900003', description: 'Diária fictícia', nature: 'Provento', months: [cents(30000)], total: cents(30000) },
+        { code: '900004', description: 'Verba sem nome conhecido', nature: 'Provento', months: [cents(5000)], total: cents(5000) },
+        ...payroll.rubrics.slice(2),
+      ],
+      totals: { ...payroll.totals, gross: cents(685000) },
+    };
+    const earnings = { 0: 'regular', 1: 'decimo' } as const;
+    const income = suggestIncomeTaxClassification(withExempt, earnings, { choices: {}, suggested: new Set() });
+    expect(income.choices).toEqual({ 0: 'taxable', 2: 'exempt' });
+    const summary = annualTaxSummary(withExempt, earnings, {}, income.choices)!;
+    expect(summary.income).toEqual({ taxable: 600000n, exempt: 30000n, pending: 5000n });
+    expect(summary.earnings.withoutDecimo).toBe(635000n);
+    expect(summary.incomeRows.map(row => row.code)).toEqual(['900001', '900003', '900004']);
+    expect(summary.pendingIncome).toBe(1);
   });
 });
