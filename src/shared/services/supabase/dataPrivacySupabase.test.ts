@@ -129,6 +129,14 @@ describe('deleteUserAccountSupabase', () => {
   });
 });
 
+describe('D1 — grupos com valor em aberto', () => {
+  it('QF409 do banco vira GROUP_OBLIGATIONS_OPEN e a sessão continua', async () => {
+    rpcResult = { data: null, error: { code: 'QF409' } };
+    await expect(deleteUserAccountSupabase('u1')).rejects.toThrow('GROUP_OBLIGATIONS_OPEN');
+    expect(signOut).not.toHaveBeenCalled();
+  });
+});
+
 describe('EX01 — exclusão nunca segue silenciosamente uma cópia incompleta', () => {
   const rpcCalls = () => calls.filter((c) => c.op === 'rpc');
 
