@@ -51,9 +51,10 @@ describe('compareWithOfficial', () => {
     expect(r).toEqual({ fromMonth: '2026-09', toMonth: '2026-10', bps: 228, partial: false, diffBps: 272 });
   });
 
-  it('marca como parcial quando o IBGE ainda não divulgou o fim do período', () => {
+  it('marca como parcial e não compara quando o IBGE ainda não divulgou o fim do período', () => {
     const r = compareWithOfficial(basket('2026-08-10', '2026-12-05', 100), official);
-    expect(r).toMatchObject({ fromMonth: '2026-09', toMonth: '2026-10', partial: true, diffBps: 100 - 228 });
+    // A cesta inclui novembro e dezembro, que o IBGE não divulgou: sem acima/abaixo.
+    expect(r).toMatchObject({ fromMonth: '2026-09', toMonth: '2026-10', bps: 228, partial: true, diffBps: null });
   });
 
   it('sem mês divulgado no período, ou com mês faltando, não compara', () => {

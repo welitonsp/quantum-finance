@@ -32,8 +32,12 @@ export interface OfficialComparison {
   bps: number;
   /** O IBGE ainda não divulgou todos os meses do período da sua cesta. */
   partial: boolean;
-  /** Sua cesta menos a oficial, em pontos-base. */
-  diffBps: number;
+  /**
+   * Sua cesta menos a oficial, em pontos-base. null quando o período é
+   * parcial: a cesta cobre meses que o IBGE ainda não divulgou, então a
+   * diferença não diria nada.
+   */
+  diffBps: number | null;
 }
 
 const VALUE_RE = /^-?\d+(\.\d+)?$/;
@@ -99,12 +103,13 @@ export function compareWithOfficial(
     factor = factor.times(new Decimal(10000).plus(bps).dividedBy(10000));
   }
   const bps = factor.minus(1).times(10000).toDecimalPlaces(0, Decimal.ROUND_HALF_UP).toNumber();
+  const partial = endMonth < basketEnd;
   return {
     fromMonth: startMonth,
     toMonth: endMonth,
     bps,
-    partial: endMonth < basketEnd,
-    diffBps: basket.bps - bps,
+    partial,
+    diffBps: partial ? null : basket.bps - bps,
   };
 }
 

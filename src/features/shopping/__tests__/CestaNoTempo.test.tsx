@@ -58,13 +58,27 @@ describe('CestaNoTempoCard com o IPCA', () => {
         restock={[]}
         onCreateRestockList={vi.fn()}
         inflation={inflation}
-        official={{ fromMonth: '2026-07', toMonth: '2026-11', bps: 214, partial: true, diffBps: 500 }}
+        official={{ fromMonth: '2026-07', toMonth: '2026-12', bps: 214, partial: false, diffBps: 500 }}
       />,
     );
     const line = screen.getByTestId('inflacao-oficial');
-    expect(line).toHaveTextContent(/Alimentação no domicílio no IPCA \(IBGE\), jul\/2026 a nov\/2026: \+2,14%/);
+    expect(line).toHaveTextContent(/Alimentação no domicílio no IPCA \(IBGE\), jul\/2026 a dez\/2026: \+2,14%/);
     expect(line).toHaveTextContent(/Sua cesta ficou 5,00 pontos percentuais acima da média/);
-    expect(line).toHaveTextContent(/ainda não divulgou/);
+  });
+
+  it('com meses ainda não divulgados, mostra o oficial sem dizer acima ou abaixo', () => {
+    render(
+      <CestaNoTempoCard
+        restock={[]}
+        onCreateRestockList={vi.fn()}
+        inflation={inflation}
+        official={{ fromMonth: '2026-07', toMonth: '2026-10', bps: 150, partial: true, diffBps: null }}
+      />,
+    );
+    const line = screen.getByTestId('inflacao-oficial');
+    expect(line).toHaveTextContent(/jul\/2026 a out\/2026: \+1,50%/);
+    expect(line).toHaveTextContent(/comparação fica para depois/);
+    expect(line).not.toHaveTextContent(/acima|abaixo/);
   });
 
   it('não mostra a linha oficial sem dados do IBGE', () => {

@@ -100,10 +100,11 @@ export default function CestaNoTempoCard({ restock, inflation, official = null, 
                 ? formatMonthBr(official.toMonth)
                 : `${formatMonthBr(official.fromMonth)} a ${formatMonthBr(official.toMonth)}`}
               : <span className="font-mono">{formatBpsPct(official.bps)}</span>.{' '}
-              {official.diffBps === 0
-                ? 'Sua cesta acompanhou a média.'
-                : `Sua cesta ficou ${pontos(official.diffBps)} ${official.diffBps > 0 ? 'acima' : 'abaixo'} da média.`}
-              {official.partial && ' O IBGE ainda não divulgou os meses mais recentes.'}
+              {official.diffBps === null
+                ? 'O IBGE ainda não divulgou os meses mais recentes, então a comparação fica para depois.'
+                : official.diffBps === 0
+                  ? 'Sua cesta acompanhou a média.'
+                  : `Sua cesta ficou ${pontos(official.diffBps)} ${official.diffBps > 0 ? 'acima' : 'abaixo'} da média.`}
             </p>
           )}
         </div>
