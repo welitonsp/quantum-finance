@@ -19,8 +19,24 @@ const ERROR_MESSAGES: Record<DeleteTransactionsErrorCode, string> = {
   WRONG_TOTP:            'Código do autenticador inválido. Nada foi excluído.',
   INVALID_PERIOD:        'Período inválido: a data inicial precisa ser antes da final.',
   REQUIRES_RECENT_LOGIN: 'Não foi possível confirmar sua identidade agora. Tente de novo.',
+  EXPORT_INCOMPLETE:     'A cópia dos lançamentos não pôde ser lida por completo. Nada foi excluído. Tente novamente.',
   DELETE_FAILED:         'Não foi possível excluir os lançamentos. Nada foi alterado.',
 };
+
+/** Tabelas cuja cópia precisa estar completa antes de apagar lançamentos. */
+export const PERIOD_DELETE_REQUIRED_TABLES = ['transactions', 'transaction_history'] as const;
+
+/**
+ * EX01b: baixa a cópia e recusa seguir se faltar algo que a exclusão apaga.
+ * Tabelas sem relação com lançamentos não bloqueiam.
+ */
+export async function exportBeforePeriodDelete(uid: string): Promise<void> {
+  const { unavailableCollections, sessionRejected } = await exportAllUserDataSupabase(uid);
+  if (sessionRejected) throw new DeleteTransactionsError('REQUIRES_RECENT_LOGIN');
+  if (PERIOD_DELETE_REQUIRED_TABLES.some((t) => unavailableCollections.includes(t))) {
+    throw new DeleteTransactionsError('EXPORT_INCOMPLETE');
+  }
+}
 
 type Scope = 'year' | 'range' | 'all';
 
@@ -123,8 +139,7 @@ export default function DeleteTransactionsSection({ uid, currentYear = new Date(
     setError(null);
     try {
       const deleted = await deleteTransactionsWithPassword(
-        // EX01b: a verificação de cópia incompleta deste caminho vem no lote seguinte.
-        password, totpCode, period, async () => { await exportAllUserDataSupabase(uid); },
+        password, totpCode, period, () => exportBeforePeriodDelete(uid),
       );
       toast.success(`${deleted} lançamento(s) excluído(s). Uma cópia foi baixada antes.`);
       reset();
