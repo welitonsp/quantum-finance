@@ -222,6 +222,9 @@ export default function DataPrivacyPanel({ uid }: Props) {
         setDeleteMissing([...((err as ExportIncompleteError).unavailableCollections ?? [])]);
         setAcceptMissing(false);
         setDeleteError('A conta não foi excluída: a cópia dos seus dados ficou incompleta.');
+      } else if (err instanceof Error && err.message === 'GROUP_OBLIGATIONS_OPEN') {
+        setDeleteMissing(null);
+        setDeleteError('A conta não foi excluída: há valores em aberto em grupos compartilhados. Quite suas cotas e receba as dos outros membros antes de excluir.');
       } else if (err instanceof Error && err.message === 'REQUIRES_RECENT_LOGIN') {
         setDeleteMissing(null);
         setDeleteError('Por segurança, faça login novamente antes de excluir sua conta.');

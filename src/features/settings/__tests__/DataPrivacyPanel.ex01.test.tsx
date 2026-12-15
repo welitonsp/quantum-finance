@@ -108,3 +108,13 @@ describe('DataPrivacyPanel — EX01', () => {
     expect(h.exportAllUserData).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('DataPrivacyPanel — D1 grupos', () => {
+  it('valor em aberto em grupo: explica o bloqueio e não oferece excluir sem cópia', async () => {
+    h.deleteUserAccount.mockRejectedValueOnce(new Error('GROUP_OBLIGATIONS_OPEN'));
+    await openConfirm();
+    fireEvent.click(screen.getByText('Confirmar exclusão'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('valores em aberto em grupos compartilhados');
+    expect(screen.queryByText('Excluir sem essas coleções')).not.toBeInTheDocument();
+  });
+});
