@@ -1,4 +1,4 @@
-import { classifyProduct, normalizeProductDescription, PRODUCT_CATEGORIES, type ProductIdentity, type ProductCategory } from './productIdentity';
+import { findCanonicalFamilyKey, normalizeProductDescription, PRODUCT_CATEGORIES, type ProductIdentity, type ProductCategory } from './productIdentity';
 
 export type AliasScope = 'description' | 'issuer';
 export type ConfirmedCategory = Exclude<ProductCategory, 'Não classificado'>;
@@ -67,9 +67,7 @@ export function applyProductAlias(identity: ProductIdentity, alias: ProductAlias
   if (!alias || !validConfirmedFamily(alias.family, alias.category)) return identity;
   const expected = buildAliasTarget(identity, alias.scope);
   if (!expected || !sameAliasTarget(alias, expected)) return identity;
-  const canonical = classifyProduct({ description: alias.family });
-  const existingFamily = canonical.family && normalizeProductDescription(canonical.family) === normalizeProductDescription(alias.family) &&
-    canonical.category === alias.category ? canonical.familyKey : null;
+  const existingFamily = findCanonicalFamilyKey(alias.family, alias.category);
   return { ...identity, family: alias.family, category: alias.category,
     familyKey: existingFamily ?? 'confirmed:' + alias.category + ':' + normalizeProductDescription(alias.family),
     source: 'confirmed', ruleId: null };
