@@ -142,6 +142,8 @@ export async function deleteUserAccountSupabase(
   if (error) {
     const code = (error as { code?: unknown }).code;
     if (code === 'QF401' || code === '42501' || code === 'PGRST301') throw new Error('REQUIRES_RECENT_LOGIN');
+    // D1: valor em aberto em grupo compartilhado bloqueia a exclusão no banco.
+    if (code === 'QF409') throw new Error('GROUP_OBLIGATIONS_OPEN');
     logSanitizedFirebaseError('data_delete_account', error);
     throw new Error('Não foi possível excluir a conta.');
   }
