@@ -266,7 +266,7 @@ test('explica a variação entre competências da ficha anual e limpa a análise
   await expect(analysis).toHaveCount(0);
 });
 
-test('filtra relatório anual e baixa apenas as rubricas exibidas, sem dados cadastrais', async ({ page }) => {
+test('filtra relatório anual e baixa apenas as rubricas exibidas em CSV e PDF', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/');
   await dismissOnboardingIfPresent(page);
@@ -295,6 +295,18 @@ test('filtra relatório anual e baixa apenas as rubricas exibidas, sem dados cad
   const csv = Buffer.concat(parts).toString('utf8');
   expect(csv).toContain('2031-02;900002;Provento;100,00');
   expect(csv).not.toMatch(/900001|900003|Extra de exemplo|Cadastro Ficticio/);
+  const [pdfDownload] = await Promise.all([
+    page.waitForEvent('download'), report.getByRole('button', { name: 'Baixar PDF do recorte' }).click(),
+  ]);
+  expect(pdfDownload.suggestedFilename()).toBe('quantum-rubricas-2031-02.pdf');
+  const pdfStream = await pdfDownload.createReadStream();
+  const pdfParts: Buffer[] = [];
+  for await (const part of pdfStream) pdfParts.push(Buffer.from(part));
+  const pdf = Buffer.concat(pdfParts).toString('ascii');
+  expect(pdf).toMatch(/^%PDF-1\.4/);
+  expect(pdf).toContain('(900002)');
+  expect(pdf).toContain('(R$ 100,00)');
+  expect(pdf).not.toMatch(/900001|900003|Extra de exemplo|Cadastro Ficticio/);
   await select(annualFixture());
   await expect(search).toHaveValue('');
   await expect(period).toHaveValue('all');
