@@ -9,8 +9,8 @@ export const HealthGauge = memo(({ score, color }: Props) => {
   const [animatedFill, setAnimatedFill] = useState(0);
   const r = 46, circ = 2 * Math.PI * r, arc = circ * 0.72;
   const fill = (Math.max(0, animatedFill) / 100) * arc;
-  const C = ({ emerald: '#10b981', amber: '#f59e0b', red: '#ef4444' } as Record<string, string>)[color] || '#10b981';
-  const lbl = color === 'red' ? 'CRÍTICO' : color === 'amber' ? 'ATENÇÃO' : score >= 80 ? 'EXCELENTE' : 'SAUDÁVEL';
+  const C = ({ emerald: 'var(--q-success)', amber: 'var(--q-warning)', red: 'var(--q-danger)' } as Record<string, string>)[color] || 'var(--q-success)';
+  const lbl = color === 'red' ? 'Crítico' : color === 'amber' ? 'Atenção' : score >= 80 ? 'Excelente' : 'Saudável';
 
   useEffect(() => {
     const t = setTimeout(() => setAnimatedFill(score), 200);
@@ -20,7 +20,7 @@ export const HealthGauge = memo(({ score, color }: Props) => {
   return (
     <div className="relative w-32 h-32 flex-shrink-0">
       <svg viewBox="0 0 120 120" className="w-full h-full -rotate-[230deg]">
-        <circle cx="60" cy="60" r={r} fill="none" stroke="#1e293b" strokeWidth="7"
+        <circle cx="60" cy="60" r={r} fill="none" stroke="rgb(var(--q-border-rgb))" strokeWidth="7"
           strokeDasharray={`${arc} ${circ - arc}`} strokeLinecap="round" />
         <circle cx="60" cy="60" r={r} fill="none" stroke={C} strokeWidth="7"
           strokeDasharray={`${fill} ${circ - fill}`} strokeLinecap="round"
