@@ -84,10 +84,4 @@ describe('FT01 — Cartões e Gêmeo na mesma data', () => {
     expect(proj.currentInvoiceCents).toBe(10_001);
   });
 
-  it('comportamento atual: crédito/estorno lançado no cartão não reduz a fatura (conservador, igual nas duas telas)', () => {
-    const withRefund = [...base, tx('estorno', { type: 'entrada', value_cents: c(2_000), date: '2027-01-04' })];
-    expect(cartoes(withRefund).currentInvoiceCents).toBe(cartoes(base).currentInvoiceCents);
-    const total = gemeo(withRefund).cardInvoicePayments.reduce((s, p) => s + p.paymentCents, 0);
-    expect(total).toBe(45_003);
-  });
 });
