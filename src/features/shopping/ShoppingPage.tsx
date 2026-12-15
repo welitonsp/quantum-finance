@@ -13,6 +13,7 @@ import ShoppingListView from './components/ShoppingListView';
 import PriceHistoryPanel from './components/PriceHistoryPanel';
 import NfceImportPanel from './components/NfceImportPanel';
 import PriceIntelligencePanel from './components/PriceIntelligencePanel';
+import ProductIdentityPanel from './components/ProductIdentityPanel';
 import ShoppingRadarCard from './components/ShoppingRadarCard';
 import type { AddItemPayload } from './hooks/useShoppingLists';
 
@@ -169,6 +170,8 @@ export default function ShoppingPage({ uid }: Props) {
         activeList={lists.find((l) => l.status !== 'done' && l.items.length > 0) ?? null}
         onShowPriceHistory={handleShowPriceHistory}
       />
+
+      {referenceReady && <ProductIdentityPanel observations={observations} />}
 
       {/* Lists */}
       {loading ? (

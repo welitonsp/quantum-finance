@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { dismissOnboardingIfPresent } from '../helpers/onboarding';
 
-function fixture({ short = false, differentNet = false } = {}) {
+function fixture({ short = false, differentNet = false, prior = false } = {}) {
   const contents = (cells: [number, number, string][]) => cells.map(
     ([x, y, text]) => `BT /F1 10 Tf 1 0 0 1 ${x} ${y} Tm (${text}) Tj ET`,
   ).join('\n') + '\n';
@@ -9,10 +9,10 @@ function fixture({ short = false, differentNet = false } = {}) {
   const pages = [
     contents([
       [48, 810, 'CONTRACHEQUE FICTICIO - SOMENTE TESTE'],
-      [48, 770, 'Referencia'], [48, 758, '09/2030'],
+      [48, 770, 'Referencia'], [48, 758, prior ? '08/2030' : '09/2030'],
       [48, 740, 'Nome Servidor'], [48, 728, 'Cadastro Ficticio Nao Exibir'],
       ...label,
-      [48, 674, '100001 Salario de teste'], [325, 674, '1'], [548, 674, '5.240,10'],
+      [48, 674, '100001 Salario de teste'], [325, 674, '1'], [548, 674, prior ? '5.040,10' : '5.240,10'],
       [48, 654, '100002 Adicional de teste'], [548, 654, '120,03'],
       [48, 644, 'de atividade ficticia'],
     ]),
@@ -20,7 +20,7 @@ function fixture({ short = false, differentNet = false } = {}) {
       ...label,
       ...(!short ? [[48, 674, '200001 Desconto de teste'], [325, 674, '2 de 6'], [548, 674, '500,08']] as [number, number, string][] : []),
       [48, 620, 'Rendimentos'], [225, 620, 'Descontos'], [390, 620, 'Liquido'],
-      [48, 608, '5.360,13'], [225, 608, '500,08'], [390, 608, differentNet ? '4.860,04' : '4.860,05'],
+      [48, 608, prior ? '5.160,13' : '5.360,13'], [225, 608, '500,08'], [390, 608, differentNet ? '4.860,04' : prior ? '4.660,05' : '4.860,05'],
     ]),
   ];
   const stream = (text: string) => `<< /Length ${Buffer.byteLength(text)} >>\nstream\n${text}endstream`;
@@ -80,4 +80,268 @@ test('confere duas páginas no RHNet sem persistir e recusa leitura parcial', as
   await page.getByRole('banner').getByRole('button', { name: 'Desativar modo privacidade' }).click();
   await expect(section.getByRole('list', { name: 'Rubricas conferidas' })).toHaveCount(0);
   expect(writes).toEqual([]);
+});
+
+test('explica o líquido entre meses apenas com confirmação e apaga comparação ao trocar o PDF', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/');
+  await dismissOnboardingIfPresent(page);
+  await page.getByRole('navigation', { name: 'Módulos do sistema' }).getByRole('button', { name: 'Planejamento', exact: true }).click();
+  const section = page.getByRole('region', { name: 'Remuneração', exact: true });
+  const input = section.getByLabel('Selecionar contracheque em PDF');
+  const pdf = (prior = false) => ({ name: 'fixture.pdf', mimeType: 'application/pdf', buffer: fixture({ prior }) });
+  await input.setInputFiles(pdf());
+  const other = section.getByLabel('Selecionar outro mês em PDF');
+  await other.setInputFiles(pdf());
+  await expect(section.getByRole('alert')).toHaveText(/mesma competência/);
+
+  await other.setInputFiles(pdf(true));
+  const confirm = section.getByRole('checkbox', { name: /mesma fonte pagadora/ });
+  const impacts = section.getByRole('list', { name: 'Impacto das rubricas no líquido' });
+  await expect(confirm).toBeVisible();
+  await expect(impacts).toHaveCount(0);
+  await confirm.check();
+  await expect(section.getByText(/variação de \+R\$\s*200,00 no líquido/)).toBeVisible();
+  await expect(impacts.getByText('Salario de teste (provento)')).toBeVisible();
+
+  await input.setInputFiles(pdf(true));
+  await expect(confirm).toHaveCount(0);
+  await expect(impacts).toHaveCount(0);
+  await other.setInputFiles(pdf());
+  await expect(confirm).not.toBeChecked();
+  await confirm.check();
+  await expect(impacts).toBeVisible();
+  await page.getByRole('banner').getByRole('button', { name: 'Ativar modo privacidade' }).click();
+  await expect(impacts).toHaveCount(0);
+});
+
+test('categoriza desconto em folha na prévia e descarta a escolha ao trocar ou limpar o PDF', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/');
+  await dismissOnboardingIfPresent(page);
+  await page.getByRole('navigation', { name: 'Módulos do sistema' }).getByRole('button', { name: 'Planejamento', exact: true }).click();
+  const section = page.getByRole('region', { name: 'Remuneração', exact: true });
+  const input = section.getByLabel('Selecionar contracheque em PDF');
+  const pdf = (prior = false) => ({ name: 'fixture.pdf', mimeType: 'application/pdf', buffer: fixture({ prior }) });
+  const group = section.getByRole('group', { name: 'Revisar descontos em folha' });
+  const category = group.getByRole('combobox', { name: /Desconto de teste/ });
+  const writes: string[] = [];
+  page.on('request', request => {
+    if (/200001|500,08|%PDF-/.test(request.postData() ?? '')) writes.push(request.method());
+  });
+  await input.setInputFiles(pdf());
+  await expect(category).toHaveValue('');
+  await category.selectOption('health');
+  await expect(group.getByText('Todas as rubricas foram categorizadas nesta prévia.')).toBeVisible();
+  await expect(group.locator('dd')).toHaveText(/500,08/);
+  await expect(section.getByText(/^R\$\s*4\.860,05$/)).toBeVisible();
+  await group.getByRole('button', { name: 'Limpar categorias' }).click();
+  await expect(category).toHaveValue('');
+  await category.selectOption('payrollLoan');
+  await input.setInputFiles(pdf(true));
+  await expect(section.getByText('08/2030')).toBeVisible();
+  await expect(category).toHaveValue('');
+  await category.selectOption('other');
+  await page.getByRole('banner').getByRole('button', { name: 'Ativar modo privacidade' }).click();
+  await expect(group).toHaveCount(0);
+  await page.getByRole('banner').getByRole('button', { name: 'Desativar modo privacidade' }).click();
+  await input.setInputFiles(pdf());
+  await expect(category).toHaveValue('');
+  expect(writes).toEqual([]);
+});
+
+function annualFixture(inconsistent = false) {
+  const cells: [number, number, string][] = [
+    [300, 545, 'FICHA FINANCEIRA ANUAL'], [630, 525, 'Referencia:'], [700, 525, '2031'],
+    [36, 505, 'Nome: Cadastro Ficticio Nao Exibir'], [36, 480, 'Codigo'], [80, 480, 'Prov/Desc'],
+  ];
+  const labels = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez', 'Total'];
+  for (const [i, label] of labels.entries()) cells.push([250 + i * 40, 480, label]);
+  const base = Array<number>(12).fill(500000);
+  const extra = [null, 10000, null, 0, ...Array<null>(8).fill(null)];
+  const discounts = Array<number>(12).fill(100000);
+  const gross = base.map((n, i) => n + (extra[i] ?? 0));
+  const net = gross.map((n, i) => n - discounts[i]!);
+  function row(label: string, y: number, values: (number | null)[], corrupt = false) {
+    cells.push([36, y, label]);
+    const total = values.reduce<number>((sum, n) => sum + (n ?? 0), 0) + Number(corrupt);
+    for (const [i, n] of [...values, total].entries()) {
+      if (n === null) continue;
+      const amount = (n / 100).toFixed(2).replace('.', ',');
+      cells.push([267 + i * 40 - amount.length * 4.8, y, amount]);
+    }
+  }
+  row('900001 Base de exemplo', 460, base);
+  row('900002 Extra de exemplo', 440, extra);
+  cells.push([80, 430, 'em folha']);
+  row('TOTAL PROVENTOS', 410, gross);
+  row('900003 Desconto de exemplo', 390, discounts);
+  row('TOTAL DESCONTOS', 370, discounts);
+  row('TOTAL LIQUIDO', 350, net, inconsistent);
+  const contents = cells.map(([x, y, value]) => `BT /F1 8 Tf 1 0 0 1 ${x} ${y} Tm (${value}) Tj ET`).join('\n') + '\n';
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 800 570] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>',
+    `<< /Length ${Buffer.byteLength(contents)} >>\nstream\n${contents}endstream`,
+  ];
+  let pdf = '%PDF-1.4\n';
+  const offsets = objects.map((object, index) => {
+    const offset = Buffer.byteLength(pdf);
+    pdf += `${index + 1} 0 obj\n${object}\nendobj\n`;
+    return offset;
+  });
+  const start = Buffer.byteLength(pdf);
+  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  for (const offset of offsets) pdf += `${String(offset).padStart(10, '0')} 00000 n \n`;
+  pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${start}\n%%EOF\n`;
+  return Buffer.from(pdf);
+}
+
+test('abre a ficha anual local, mantém meses em branco e recusa total divergente', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/');
+  await dismissOnboardingIfPresent(page);
+  await page.getByRole('navigation', { name: 'Módulos do sistema' }).getByRole('button', { name: 'Planejamento', exact: true }).click();
+  const section = page.getByRole('region', { name: 'Remuneração', exact: true });
+  const input = section.getByLabel('Selecionar contracheque em PDF');
+  const writes: string[] = [];
+  page.on('request', request => {
+    if (/900002|Cadastro Ficticio Nao Exibir|%PDF-/.test(request.postData() ?? '')) writes.push(request.method());
+  });
+  const select = (buffer: Buffer) => input.setInputFiles({ name: 'ficha-ficticia.pdf', mimeType: 'application/pdf', buffer });
+  await select(annualFixture());
+  const panel = section.getByRole('region', { name: 'Visão anual · 2031' });
+  await expect(panel.getByRole('table').getByRole('row')).toHaveCount(13);
+  await expect(panel.getByText(/48\.100,00/)).toBeVisible();
+  await expect(panel.getByRole('list', { name: 'Rubricas de Jan' }).getByText('Sem valor na ficha')).toBeVisible();
+  await panel.getByLabel('Ver rubricas do mês').selectOption('1');
+  await expect(panel.getByRole('list', { name: 'Rubricas de Fev' }).getByText(/^R\$\s*100,00$/)).toBeVisible();
+  await panel.getByLabel('Ver rubricas do mês').selectOption('3');
+  await expect(panel.getByRole('list', { name: 'Rubricas de Abr' }).getByText(/^R\$\s*0,00$/)).toBeVisible();
+  await expect(section.getByText('Cadastro Ficticio Nao Exibir')).toHaveCount(0);
+  await select(annualFixture(true));
+  await expect(section.getByRole('alert')).toContainText('Não foi possível conferir a ficha anual');
+  await expect(panel).toHaveCount(0);
+  await select(annualFixture());
+  await expect(panel).toBeVisible();
+  await page.getByRole('banner').getByRole('button', { name: 'Ativar modo privacidade' }).click();
+  await expect(panel).toHaveCount(0);
+  expect(writes).toEqual([]);
+});
+
+test('explica a variação entre competências da ficha anual e limpa a análise ao trocar o PDF', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/');
+  await dismissOnboardingIfPresent(page);
+  await page.getByRole('navigation', { name: 'Módulos do sistema' }).getByRole('button', { name: 'Planejamento', exact: true }).click();
+  const section = page.getByRole('region', { name: 'Remuneração', exact: true });
+  const input = section.getByLabel('Selecionar contracheque em PDF');
+  const select = (buffer: Buffer) => input.setInputFiles({ name: 'ficha-ficticia.pdf', mimeType: 'application/pdf', buffer });
+  await select(annualFixture());
+  const analysis = section.getByRole('group', { name: 'Por que o líquido da ficha mudou?' });
+  const first = analysis.getByLabel('Primeiro mês da comparação');
+  const second = analysis.getByLabel('Segundo mês da comparação');
+  const impacts = analysis.getByRole('list', { name: 'Impacto das rubricas da ficha no líquido' });
+  await first.selectOption('1');
+  await second.selectOption('1');
+  await expect(analysis.getByRole('alert')).toHaveText('Selecione dois meses diferentes.');
+  await expect(impacts).toHaveCount(0);
+  await second.selectOption('0');
+  await expect(analysis.getByRole('status')).toHaveText(/01\/2031 → 02\/2031: variação de \+R\$\s*100,00 no líquido/);
+  await expect(impacts.getByText('Extra de exemplo em folha (provento)')).toBeVisible();
+  await expect(impacts.getByText(/^\+R\$\s*100,00$/)).toBeVisible();
+  await second.selectOption('2');
+  await expect(analysis.getByRole('status')).toHaveText(/02\/2031 → 03\/2031: variação de -R\$\s*100,00 no líquido/);
+  await expect(impacts.getByText(/^-R\$\s*100,00$/)).toBeVisible();
+  await select(annualFixture());
+  await expect(first).toHaveValue('');
+  await expect(second).toHaveValue('');
+  await expect(impacts).toHaveCount(0);
+  await first.selectOption('0');
+  await second.selectOption('1');
+  await expect(impacts).toBeVisible();
+  await page.getByRole('banner').getByRole('button', { name: 'Ativar modo privacidade' }).click();
+  await expect(analysis).toHaveCount(0);
+});
+
+test('filtra relatório anual e baixa apenas as rubricas exibidas em CSV e PDF', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/');
+  await dismissOnboardingIfPresent(page);
+  await page.getByRole('navigation', { name: 'Módulos do sistema' }).getByRole('button', { name: 'Planejamento', exact: true }).click();
+  const section = page.getByRole('region', { name: 'Remuneração', exact: true });
+  const input = section.getByLabel('Selecionar contracheque em PDF');
+  const select = (buffer: Buffer) => input.setInputFiles({ name: 'ficha-ficticia.pdf', mimeType: 'application/pdf', buffer });
+  await select(annualFixture());
+  const report = section.getByRole('region', { name: 'Relatório de rubricas' });
+  const period = report.getByLabel('Competência do relatório');
+  const search = report.getByRole('searchbox', { name: 'Buscar rubrica' });
+  const button = report.getByRole('button', { name: 'Baixar CSV do recorte' });
+  await search.fill('900002');
+  await period.selectOption('0');
+  await expect(report.getByRole('status')).toContainText('Nenhuma rubrica');
+  await expect(button).toBeDisabled();
+  await period.selectOption('3');
+  await expect(report.getByRole('table').getByText('R$ 0,00')).toBeVisible();
+  await period.selectOption('1');
+  await expect(report.getByRole('table').getByText('R$ 100,00')).toBeVisible();
+  const [download] = await Promise.all([page.waitForEvent('download'), button.click()]);
+  expect(download.suggestedFilename()).toBe('quantum-rubricas-2031-02.csv');
+  const stream = await download.createReadStream();
+  const parts: Buffer[] = [];
+  for await (const part of stream) parts.push(Buffer.from(part));
+  const csv = Buffer.concat(parts).toString('utf8');
+  expect(csv).toContain('2031-02;900002;Provento;100,00');
+  expect(csv).not.toMatch(/900001|900003|Extra de exemplo|Cadastro Ficticio/);
+  const [pdfDownload] = await Promise.all([
+    page.waitForEvent('download'), report.getByRole('button', { name: 'Baixar PDF do recorte' }).click(),
+  ]);
+  expect(pdfDownload.suggestedFilename()).toBe('quantum-rubricas-2031-02.pdf');
+  const pdfStream = await pdfDownload.createReadStream();
+  const pdfParts: Buffer[] = [];
+  for await (const part of pdfStream) pdfParts.push(Buffer.from(part));
+  const pdf = Buffer.concat(pdfParts).toString('ascii');
+  expect(pdf).toMatch(/^%PDF-1\.4/);
+  expect(pdf).toContain('(900002)');
+  expect(pdf).toContain('(R$ 100,00)');
+  expect(pdf).not.toMatch(/900001|900003|Extra de exemplo|Cadastro Ficticio/);
+  await select(annualFixture());
+  await expect(search).toHaveValue('');
+  await expect(period).toHaveValue('all');
+  await page.getByRole('banner').getByRole('button', { name: 'Ativar modo privacidade' }).click();
+  await expect(report).toHaveCount(0);
+});
+
+test('classifica proventos só depois de escolha explícita na ficha anual', async ({ page }) => {
+  await page.goto('/');
+  await dismissOnboardingIfPresent(page);
+  await page.getByRole('navigation', { name: 'Módulos do sistema' }).getByRole('button', { name: 'Planejamento', exact: true }).click();
+  const section = page.getByRole('region', { name: 'Remuneração', exact: true });
+  const input = section.getByLabel('Selecionar contracheque em PDF');
+  const select = () => input.setInputFiles({ name: 'ficha-ficticia.pdf', mimeType: 'application/pdf', buffer: annualFixture() });
+  await select();
+  const composition = section.getByRole('region', { name: 'Composição dos proventos' });
+  await composition.getByText('Composição dos proventos', { exact: true }).click();
+  const period = composition.getByLabel('Competência da composição');
+  const base = composition.getByLabel(/Tipo de provento: 900001/);
+  const extra = composition.getByLabel(/Tipo de provento: 900002/);
+  const totals = composition.getByRole('definition');
+  await period.selectOption('1');
+  await expect(extra).toHaveValue('pending');
+  await expect(totals.last()).toHaveText('R$ 5.100,00');
+  await base.selectOption('regular');
+  await extra.selectOption('extra');
+  await expect(totals.nth(0)).toHaveText('R$ 5.000,00');
+  await expect(totals.nth(1)).toHaveText('R$ 100,00');
+  await period.selectOption('0');
+  await expect(extra).toHaveCount(0);
+  await expect(totals.nth(1)).toHaveText('R$ 0,00');
+  await select();
+  await composition.getByText('Composição dos proventos', { exact: true }).click();
+  await expect(period).toHaveValue('all');
+  await expect(base).toHaveValue('pending');
+  await page.getByRole('banner').getByRole('button', { name: 'Ativar modo privacidade' }).click();
+  await expect(composition).toHaveCount(0);
 });

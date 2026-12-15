@@ -1,0 +1,91 @@
+import { useId, useState } from 'react';
+import { annualMonths, type AnnualPayroll } from './parseRhnetAnnual';
+import { annualPayrollPdf } from './annualPayrollPdf';
+import { annualPayrollCsv, annualPayrollReport, formatPayrollReportMoney } from './annualPayrollReport';
+
+export default function AnnualPayrollReportPanel({ payroll }: { payroll: AnnualPayroll }) {
+  const title = useId();
+  const [month, setMonth] = useState<number | null>(null);
+  const [nature, setNature] = useState<'all' | 'Provento' | 'Desconto'>('all');
+  const [search, setSearch] = useState('');
+  const [downloadError, setDownloadError] = useState(false);
+  const filters = { month, nature, search };
+  const { rows, gross, discounts, net } = annualPayrollReport(payroll, filters);
+  const control = 'mt-1 block w-full rounded border border-quantum-fgMuted/50 bg-transparent px-2 py-2 text-sm';
+  const period = month === null ? payroll.year : `${annualMonths[month]} / ${payroll.year}`;
+  function download(extension: 'csv' | 'pdf') {
+    setDownloadError(false);
+    let url: string | undefined;
+    const link = document.createElement('a');
+    try {
+      const data = extension === 'pdf' ? annualPayrollPdf(payroll, filters) : annualPayrollCsv(payroll, filters);
+      if (data === null) { setDownloadError(true); return; }
+      const file = typeof data === 'string'
+        ? new Blob(['\uFEFF', data], { type: 'text/csv;charset=utf-8' })
+        : new Blob([data], { type: 'application/pdf' });
+      url = URL.createObjectURL(file);
+      link.href = url;
+      link.download = `quantum-rubricas-${payroll.year}${month === null ? '' : '-' + String(month + 1).padStart(2, '0')}.${extension}`;
+      document.body.appendChild(link);
+      link.click();
+    } catch {
+      setDownloadError(true);
+    } finally {
+      link.remove();
+      const objectUrl = url;
+      if (objectUrl) window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+    }
+  }
+  return <section aria-labelledby={title} className="space-y-3 rounded-lg border border-quantum-fgMuted/25 p-3">
+    <h3 id={title} className="font-semibold">Relatório de rubricas</h3>
+    <p className="text-sm text-quantum-fgMuted">Consulte os valores da ficha, não os depósitos. Os subtotais abaixo refletem só as rubricas exibidas.</p>
+    <div className="grid gap-2 sm:grid-cols-3">
+      <label className="text-sm">Competência do relatório
+        <select className={control} value={month ?? 'all'} onChange={event => {
+          const value = event.currentTarget.value;
+          setMonth(value === 'all' ? null : Number(value));
+          setDownloadError(false);
+        }}>
+          <option value="all">Ano completo</option>
+          {annualMonths.map((m, i) => <option value={i} key={m}>{m}</option>)}
+        </select>
+      </label>
+      <label className="text-sm">Natureza da rubrica
+        <select className={control} value={nature} onChange={event => {
+          const value = event.currentTarget.value;
+          setNature(value === 'Provento' || value === 'Desconto' ? value : 'all');
+          setDownloadError(false);
+        }}>
+          <option value="all">Proventos e descontos</option>
+          <option value="Provento">Proventos</option>
+          <option value="Desconto">Descontos</option>
+        </select>
+      </label>
+      <label className="text-sm">Buscar rubrica
+        <input className={control} type="search" value={search} maxLength={100} placeholder="Código ou descrição"
+          onChange={event => { setSearch(event.currentTarget.value); setDownloadError(false); }} />
+      </label>
+    </div>
+    {!rows.length ? <p role="status" className="text-sm">Nenhuma rubrica com valor na ficha para esses filtros.</p> : <>
+      <dl aria-label="Subtotais do recorte" className="grid gap-2 text-sm sm:grid-cols-3">
+        <div><dt>Proventos do recorte</dt><dd className="font-semibold tabular-nums">{formatPayrollReportMoney(gross)}</dd></div>
+        <div><dt>Descontos do recorte</dt><dd className="font-semibold tabular-nums">{formatPayrollReportMoney(discounts)}</dd></div>
+        <div><dt>Diferença do recorte</dt><dd className="font-semibold tabular-nums">{formatPayrollReportMoney(net)}</dd></div>
+      </dl>
+      <div className="overflow-x-auto">
+        <table className="w-full text-left text-sm">
+          <caption className="text-left font-medium">{period} · {rows.length} {rows.length === 1 ? 'rubrica' : 'rubricas'}</caption>
+          <thead><tr><th scope="col">Código</th><th scope="col">Rubrica</th><th scope="col">Natureza</th><th scope="col">Valor</th></tr></thead>
+          <tbody>{rows.map((row, index) => <tr key={`${row.nature}:${row.code}:${index}`} className="border-t border-quantum-fgMuted/20">
+            <td className="pr-2 tabular-nums">{row.code}</td><th scope="row" className="py-1 pr-2 font-normal">{row.description}</th>
+            <td className="pr-2">{row.nature}</td><td className="whitespace-nowrap tabular-nums">{formatPayrollReportMoney(BigInt(row.cents))}</td>
+          </tr>)}</tbody>
+        </table>
+      </div>
+    </>}
+    <button type="button" disabled={!rows.length} className="rounded border border-quantum-fgMuted px-3 py-2 text-sm disabled:opacity-50" onClick={() => download('csv')}>Baixar CSV do recorte</button>
+    <button type="button" disabled={!rows.length} className="ml-2 rounded border border-quantum-fgMuted px-3 py-2 text-sm disabled:opacity-50" onClick={() => download('pdf')}>Baixar PDF do recorte</button>
+    <p className="text-sm text-quantum-fgMuted">Os arquivos incluem período, código, natureza e valor das linhas exibidas. Não incluem descrição, nome, CPF nem o PDF original.</p>
+    {downloadError && <p role="alert" className="text-sm">Não foi possível baixar o relatório. Tente novamente.</p>}
+  </section>;
+}

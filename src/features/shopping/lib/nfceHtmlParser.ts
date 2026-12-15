@@ -15,6 +15,7 @@
 
 import Decimal from 'decimal.js';
 import type { Centavos } from '../../../shared/types/money';
+import { nfceCivilDate } from './nfceDate';
 import {
   extractChaveAcesso,
   NfceParseError,
@@ -88,6 +89,21 @@ function clipboardIncomplete(): NfceParseError {
   );
 }
 
+/** A consulta resumida de Goiás expõe a data civil após o rótulo Emissão. */
+function readIssueDate(doc: DocumentFragment, chave: string): string | null {
+  const dates = new Set<string>();
+  for (const label of Array.from(doc.querySelectorAll('strong'))) {
+    if (!/^emiss[ãa]o\s*:\s*$/i.test(textContent(label))) continue;
+    const value = textContent(label.parentElement);
+    const match = /emiss[ãa]o\s*:\s*(\d{2})\/(\d{2})\/(\d{4})(?=\s|$)/i.exec(value);
+    if (!match) continue;
+    const civil = `${match[3]}-${match[2]}-${match[1]}`;
+    // Confere o ano/mês fiscal codificado na própria chave; nunca supõe fuso.
+    if (nfceCivilDate(civil) === civil && `${civil.slice(2, 4)}${civil.slice(5, 7)}` === chave.slice(2, 6)) dates.add(civil);
+  }
+  return dates.size === 1 ? (Array.from(dates)[0] ?? null) : null;
+}
+
 function parseNfceHtmlContent(html: string, fromClipboardSelection: boolean): NfceParseResult {
   // O conteúdo nunca é anexado à página. Imagens, scripts e outros
   // subrecursos ficam no documento inerte do template.
@@ -154,17 +170,18 @@ function parseNfceHtmlContent(html: string, fromClipboardSelection: boolean): Nf
     throw new NfceParseError('sem_itens', 'Nenhum item encontrado no HTML (esperado #tabResult).');
   }
 
-  // Total da nota: "Valor total R$" preferido; "Valor a pagar R$" como fallback.
+  // Valor a pagar é o total efetivo após descontos; preserve o bruto separadamente.
   // Tributos (informativos, fail-soft): "Tributos Totais Incidentes (Lei
   // Federal 12.741/2012)" e, quando a UF já exibe, linhas de IBS e CBS.
   let totalNotaCents: Centavos | null = null;
   let valorAPagar: Centavos | null = null;
+  let descontoCents: Centavos | null = null;
   const declaredItemCounts: string[] = [];
   const tributos: NfceTributos = { aproximadoCents: null, ibsCents: null, cbsCents: null };
   for (const linha of Array.from(doc.querySelectorAll('#totalNota #linhaTotal, #linhaTotal'))) {
     const label = textContent(linha.querySelector('label')).toLowerCase();
     const num = linha.querySelector('.totalNumb');
-    if (fromClipboardSelection && /^q(?:td\.?|tde\.?|uantidade) total de itens\s*:?$/.test(label)) {
+    if (/^q(?:td\.?|tde\.?|uantidade) total de itens\s*:?$/.test(label)) {
       declaredItemCounts.push(textContent(num));
     }
     if (!num) continue;
@@ -173,12 +190,13 @@ function parseNfceHtmlContent(html: string, fromClipboardSelection: boolean): Nf
     else if (/\bcbs\b/.test(label)) tributos.cbsCents ??= optionalBrlToCents(textContent(num));
     else if (label.includes('valor total')) totalNotaCents = brlToCents(textContent(num), 'valor total');
     else if (label.includes('valor a pagar')) valorAPagar = brlToCents(textContent(num), 'valor a pagar');
+    else if (/^descontos?\b/.test(label)) descontoCents = brlToCents(textContent(num), 'desconto');
   }
   const declaredCount = declaredItemCounts[0] ?? '';
-  if (fromClipboardSelection && (
+  if ((fromClipboardSelection || declaredItemCounts.length > 0) && (
     declaredItemCounts.length !== 1 || !/^\d{1,5}$/.test(declaredCount) || Number(declaredCount) !== itens.length
   )) throw clipboardIncomplete();
-  const total = totalNotaCents ?? valorAPagar;
+  const total = valorAPagar ?? totalNotaCents;
   if (total === null) {
     throw new NfceParseError('campo_obrigatorio_ausente', 'Total da nota não encontrado no HTML.');
   }
@@ -200,9 +218,10 @@ function parseNfceHtmlContent(html: string, fromClipboardSelection: boolean): Nf
     chaveAcesso,
     emitenteNome,
     emitenteCnpj,
-    emitidoEm: null, // a data na página varia por UF; não inventamos formato
+    emitidoEm: readIssueDate(doc, chaveAcesso),
     itens,
     totalNotaCents: total,
+    resumoHtml: { valorBrutoCents: totalNotaCents, descontoCents, valorAPagarCents: valorAPagar },
     somaItensCents,
     tributos,
   };
