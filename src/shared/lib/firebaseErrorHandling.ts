@@ -91,6 +91,8 @@ export const FIREBASE_ERROR_OPERATIONS = [
   'price_observation_add',
   'nfce_tributos_load',
   'nfce_tributos_save',
+  'product_alias_load',
+  'product_alias_save',
   'shared_groups_load',
   'shared_group_create',
   'shared_group_delete',

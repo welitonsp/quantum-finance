@@ -14,6 +14,8 @@ import PriceHistoryPanel from './components/PriceHistoryPanel';
 import NfceImportPanel from './components/NfceImportPanel';
 import PriceIntelligencePanel from './components/PriceIntelligencePanel';
 import ProductIdentityPanel from './components/ProductIdentityPanel';
+import ProductAliasMemoryPanel from './components/ProductAliasMemoryPanel';
+import { useProductAliasMemory } from './hooks/useProductAliasMemory';
 import ShoppingRadarCard from './components/ShoppingRadarCard';
 import type { AddItemPayload } from './hooks/useShoppingLists';
 
@@ -36,6 +38,7 @@ const STATUS_ICON: Record<ShoppingList['status'], React.ReactNode> = {
 export default function ShoppingPage({ uid }: Props) {
   const { lists, loading, createList, deleteList, addItem, checkItem, removeItem, finishList } = useShoppingLists(uid);
   const { observations, forProduct, addObservation, referenceReady } = usePriceObservations(uid);
+  const aliasMemory = useProductAliasMemory(uid);
   const { resumoMensal, salvar: salvarTributos } = useNfceTributos(uid);
   const [showForm, setShowForm] = useState(false);
   const [showNfceImport, setShowNfceImport] = useState(false);
@@ -171,7 +174,8 @@ export default function ShoppingPage({ uid }: Props) {
         onShowPriceHistory={handleShowPriceHistory}
       />
 
-      {referenceReady && <ProductIdentityPanel observations={observations} />}
+      {referenceReady && <ProductIdentityPanel observations={observations} aliases={aliasMemory.ready ? aliasMemory.aliases : undefined} />}
+      <ProductAliasMemoryPanel memory={aliasMemory} />
 
       {/* Lists */}
       {loading ? (
@@ -275,6 +279,7 @@ export default function ShoppingPage({ uid }: Props) {
       )}
       {showNfceImport && (
         <NfceImportPanel
+          aliasMemory={aliasMemory}
           referenceHistory={referenceReady ? observations : undefined}
           onClose={() => setShowNfceImport(false)}
           onRecordObservation={addObservation}

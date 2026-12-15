@@ -302,6 +302,24 @@ describe('NfceImportPanel', () => {
     expect(screen.queryByRole('button', { name: /registrar.*preços/i })).not.toBeInTheDocument();
     expect(onRecord).not.toHaveBeenCalled();
   });
+  it('aplica memória confirmada na revisão sem registrar nota, preço ou alias automaticamente', () => {
+    const record = vi.fn().mockResolvedValue(undefined);
+    const onRecord = vi.fn().mockResolvedValue('obs-id');
+    render(<NfceImportPanel onClose={vi.fn()} onRecordObservation={onRecord} aliasMemory={{
+      enabled: true, ready: true, loading: false, record, refresh: vi.fn().mockResolvedValue(true),
+      aliases: [{
+        id: 'alias-ficticio', scope: 'description', source_description: 'ARRZ FICTÍCIO',
+        description_key: 'arrz ficticio', issuer_cnpj: null, fiscal_code: null,
+        family: 'Arroz', category: 'Mercearia', created_at: '2026-07-04T12:00:00Z',
+      }],
+    }} />);
+    pasteFormattedReceipt(CLIPBOARD_HTML.replace('ARROZ FICTÍCIO', 'ARRZ FICTÍCIO'));
+    expect(screen.getByText('ARRZ FICTÍCIO')).toBeInTheDocument();
+    expect(screen.getByText(/Classificação confirmada: Arroz · Mercearia/)).toBeInTheDocument();
+    expect(record).not.toHaveBeenCalled();
+    expect(onRecord).not.toHaveBeenCalled();
+  });
+
   it('sugere famílias sem alterar as descrições fiscais ou unir preços', async () => {
     const { onRecord } = setup();
     const html = CLIPBOARD_HTML.replace('ARROZ FICTÍCIO', 'ARROZ TIPO 1 C 5KG')
