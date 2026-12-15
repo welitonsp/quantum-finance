@@ -1,7 +1,8 @@
 // src/features/reports/ReportsContent.tsx
 import { useState, useMemo } from 'react';
-import { ComposedChart, BarChart, Bar, AreaChart, Area, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from 'recharts';
-import { Filter, AlertCircle, Calendar, Scissors, AlertTriangle, TrendingUp, BarChart3 } from 'lucide-react';
+import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import { AlertCircle, TrendingUp, BarChart3 } from 'lucide-react';
+import { PageHeader } from '../../shared/components/ui/PageHeader';
 import { formatCompactCurrency, formatCurrency } from '../../utils/formatters';
 import type { Transaction, Account } from '../../shared/types/transaction';
 import { budgetFlowDirection, getTransactionAbsCentavos, isExpense, isIncome, isInvoicePayment } from '../../utils/transactionUtils';
@@ -42,13 +43,36 @@ const LOW_CUTTABLE_DEFAULT_CATEGORIES = new Set([
   'saude',
 ]);
 
-const PARETO_FALLBACK_COLORS = ['#3B82F6', '#06B6D4', '#8B5CF6', '#F59E0B', '#10B981', '#F43F5E'];
+const percent = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
 
-function getCategoryColor(category: string, categories: UserCategory[], index: number): string {
+function ExpenseBars({ rows }: { rows: ParetoItem[] }) {
+  return (
+    <ol className="divide-y divide-quantum-border">
+      {rows.map(item => (
+        <li key={item.name} className="space-y-2 py-4">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+            <span className="min-w-0 break-words text-sm font-semibold text-quantum-fg">
+              {item.isTop80 ? `#${item.rank} ${item.name}` : item.name}
+            </span>
+            <span className="break-all text-sm font-semibold tabular-nums text-quantum-fg">{formatCurrency(item.valor)}</span>
+          </div>
+          <div aria-hidden="true" className="h-2 overflow-hidden rounded-full bg-quantum-bgSecondary">
+            <div className="h-full rounded-full" style={{ width: `${item.pctIndividual}%`, backgroundColor: item.color }} />
+          </div>
+          <div className="flex flex-wrap justify-between gap-x-3 gap-y-1 text-xs tabular-nums text-quantum-fgMuted">
+            <span>{percent.format(item.pctIndividual)}% do total</span>
+            <span>{percent.format(item.pctAcumulada)}% acumulado</span>
+          </div>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function getCategoryColor(category: string, categories: UserCategory[]): string {
   const normalizedName = normalizeCategoryName(category);
   return categories.find(item => item.normalizedName === normalizedName)?.color
-    ?? PARETO_FALLBACK_COLORS[index % PARETO_FALLBACK_COLORS.length]
-    ?? PARETO_FALLBACK_COLORS[0]!;
+    ?? 'var(--q-accent)';
 }
 
 function isLowCuttableCategory(category: string | undefined, categories: UserCategory[]): boolean {
@@ -145,7 +169,7 @@ export default function ReportsContent({ transactions, accounts, accountBalances
         pctAcumulada:  grandTotalCents > 0 ? Number(((acumuladoCents / grandTotalCents) * 100).toFixed(1)) : 0,
         isTop80,
         rank:          index + 1,
-        color:         getCategoryColor(name, categories, index),
+        color:         getCategoryColor(name, categories),
       };
     });
   }, [categories, paretoRows, timeFilter, todayKey]);
@@ -154,14 +178,14 @@ export default function ReportsContent({ transactions, accounts, accountBalances
   const top80Value = paretoData.filter(d => d.isTop80).reduce((sum, item) => sum + item.valor, 0);
 
   const aiInsights = useMemo<string[]>(() => {
-    if (paretoData.length === 0) return [];
-    const topCategory = paretoData[0]!;
+    const topCategory = paretoData[0];
+    if (!topCategory?.valor) return [];
     return [
-      `Os seus ${topCategoriesCount} maiores ralos representam ${formatCurrency(top80Value)} dos gastos neste período.`,
-      `A categoria "${topCategory.name}" sozinha consome ${topCategory.pctIndividual}% do seu dinheiro.`,
-      `Foco Tático: Reduzir 20% em "${topCategory.name}" gera uma economia de ${formatCurrency(topCategory.valor * 0.2)}.`,
+      `As principais categorias somam ${formatCurrency(top80Value)} em despesas.`,
+      `A categoria “${topCategory.name}” representa ${percent.format(topCategory.pctIndividual)}% das despesas filtradas.`,
+      `Uma redução de 20% nessa categoria equivaleria a ${formatCurrency(topCategory.valor * 0.2)} no período.`,
     ];
-  }, [paretoData, topCategoriesCount, top80Value]);
+  }, [paretoData, top80Value]);
 
   const trends = useMemo(() => {
     const tomorrow = dayAfter(parseTxDate(todayKey));
@@ -196,12 +220,7 @@ export default function ReportsContent({ transactions, accounts, accountBalances
 
   return (
     <div className="space-y-6 md:space-y-8 animate-in fade-in duration-500 relative z-10">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <h2 className="text-xl font-semibold text-quantum-fg tracking-tight">Business Intelligence</h2>
-          <p className="text-xs text-quantum-fgMuted mt-1">Análises profundas para otimização de património.</p>
-        </div>
-      </div>
+      <PageHeader title="Análises" icon={BarChart3} subtitle="Veja onde você mais gastou e como seus saldos mudaram." />
 
       {!complete && (
         <div className="bg-quantum-card border border-quantum-border rounded-2xl p-4">
@@ -228,33 +247,26 @@ export default function ReportsContent({ transactions, accounts, accountBalances
 
       {canShow && activeTab === 'pareto' && (
         <div role="tabpanel" id="tabpanel-pareto" aria-labelledby="tab-pareto" className="space-y-6 animate-in slide-in-from-bottom-4">
-          <div className="bg-quantum-card border border-quantum-border rounded-3xl p-6 shadow-lg relative overflow-hidden">
-            <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6 mb-8">
-              <div className="flex items-start gap-4">
-                <div className="p-3 bg-quantum-accent/10 rounded-2xl"><Filter className="w-6 h-6 text-quantum-accent" /></div>
-                <div>
-                  <h3 className="text-lg font-semibold text-quantum-fg">Regra 80/20 (Princípio de Pareto)</h3>
-                  <p className="text-sm text-quantum-fgMuted mt-1 max-w-lg">Veja quais categorias mais pesam nas despesas.</p>
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-3 bg-quantum-card/50 p-2 rounded-2xl border border-quantum-border">
-                <div className="flex items-center gap-1 bg-quantum-bg/50 p-1 rounded-xl border border-quantum-border">
-                  <Calendar className="w-4 h-4 text-quantum-fgMuted ml-2" />
-                  <select aria-label="Período das despesas" value={timeFilter} onChange={e => setTimeFilter(e.target.value as TimeFilter)} className="bg-transparent text-xs font-semibold text-quantum-fg px-2 py-1.5 focus:outline-none cursor-pointer">
-                    <option value="30d">Últimos 30 Dias</option>
-                    <option value="90d">Últimos 3 Meses</option>
-                    <option value="180d">Últimos 6 Meses</option>
+          <div className="min-w-0 rounded-2xl border border-quantum-border bg-quantum-card p-4 sm:p-6">
+            <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
+              <h3 className="text-lg font-semibold tracking-tight text-quantum-fg">Despesas por categoria</h3>
+              <div className="grid w-full min-w-0 gap-3 sm:w-auto sm:grid-cols-2">
+                <label className="min-w-0 text-xs font-medium text-quantum-fgMuted">
+                  Período
+                  <select aria-label="Período das despesas" value={timeFilter} onChange={e => setTimeFilter(e.target.value as TimeFilter)} className="input-quantum mt-1 min-w-0 cursor-pointer">
+                    <option value="30d">Últimos 30 dias</option>
+                    <option value="90d">Últimos 90 dias</option>
+                    <option value="180d">Últimos 180 dias</option>
                     <option value="all">Todo o Histórico</option>
                   </select>
-                </div>
-                <div className="flex items-center gap-1 bg-quantum-bg/50 p-1 rounded-xl border border-quantum-border">
-                  <Scissors className="w-4 h-4 text-quantum-fgMuted ml-2" />
-                  <select aria-label="Tipo de despesa" value={expenseFilter} onChange={e => setExpenseFilter(e.target.value as ExpenseFilter)} className="bg-transparent text-xs font-semibold text-quantum-fg px-2 py-1.5 focus:outline-none cursor-pointer">
-                    <option value="all">Todas as Despesas</option>
-                    <option value="variables">Apenas Variáveis (Cortáveis)</option>
+                </label>
+                <label className="min-w-0 text-xs font-medium text-quantum-fgMuted">
+                  Tipo de despesa
+                  <select aria-label="Tipo de despesa" value={expenseFilter} onChange={e => setExpenseFilter(e.target.value as ExpenseFilter)} className="input-quantum mt-1 min-w-0 cursor-pointer">
+                    <option value="all">Todas as despesas</option>
+                    <option value="variables">Apenas variáveis</option>
                   </select>
-                </div>
+                </label>
               </div>
             </div>
 
@@ -269,7 +281,28 @@ export default function ReportsContent({ transactions, accounts, accountBalances
 
             {paretoData.length > 0 ? (
               <>
-                {paretoComplete && <div className="flex justify-end mb-4">
+                {topCategoriesCount > 0 && (
+                  <div className="rounded-xl bg-quantum-bgSecondary p-4">
+                    <h4 className="text-sm font-semibold text-quantum-fg">
+                      Principais despesas ({topCategoriesCount} {topCategoriesCount === 1 ? 'categoria' : 'categorias'} = {formatCurrency(top80Value)})
+                    </h4>
+                    <p className="mt-1 text-sm text-quantum-fgMuted">
+                      Em ordem de valor, {topCategoriesCount === 1 ? 'a primeira categoria representa' : 'essas categorias representam'}{' '}
+                      <strong className="tabular-nums text-quantum-accent">{percent.format(paretoData[topCategoriesCount - 1]!.pctAcumulada)}%</strong>{' '}
+                      {paretoComplete ? 'das despesas filtradas.' : 'das despesas disponíveis neste recorte.'}
+                    </p>
+                  </div>
+                )}
+                <ExpenseBars rows={paretoData.slice(0, topCategoriesCount)} />
+                {paretoData.length > topCategoriesCount && (
+                  <details className="border-t border-quantum-border">
+                    <summary className="cursor-pointer py-3 text-sm font-semibold text-quantum-accent">
+                      Outras categorias ({paretoData.length - topCategoriesCount})
+                    </summary>
+                    <ExpenseBars rows={paretoData.slice(topCategoriesCount)} />
+                  </details>
+                )}
+                {paretoComplete && topCategoriesCount > 0 && <div className="flex justify-end mt-4">
                   <ContextualAIButton label="Ver Dicas da IA" title="Recomendações Quânticas da IA" variant="solid">
                     <ul className="space-y-3 text-sm text-quantum-fg">
                       {aiInsights.map((insight, i) => (
@@ -281,51 +314,6 @@ export default function ReportsContent({ transactions, accounts, accountBalances
                     </ul>
                   </ContextualAIButton>
                 </div>}
-
-                <div className="h-[400px] w-full mb-8">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <ComposedChart data={paretoData} margin={{ top: 20, right: 20, bottom: 20, left: 20 }}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#1E2A3F" vertical={false} />
-                      <XAxis dataKey="name" stroke="#64748B" fontSize={10} tickLine={false} axisLine={false} dy={10} />
-                      <YAxis yAxisId="left"  stroke="#64748B" fontSize={10} tickFormatter={(val: number) => formatCompactCurrency(val)} tickLine={false} axisLine={false} />
-                      <YAxis yAxisId="right" orientation="right" stroke="#F59E0B" fontSize={10} tickFormatter={(val: number) => `${val}%`} tickLine={false} axisLine={false} />
-                      <Tooltip
-                        contentStyle={{ backgroundColor: '#131A2A', borderColor: '#1E2A3F', borderRadius: '12px', color: '#fff' }}
-                        formatter={(value, name) => {
-                          const v = Number(value ?? 0);
-                          if (name === 'valor')        return [formatCurrency(v), 'Gasto Bruto'];
-                          if (name === 'pctAcumulada') return [`${v}%`, 'Acumulado'];
-                          return [String(value ?? ''), String(name ?? '')];
-                        }}
-                      />
-                      <Bar yAxisId="left" dataKey="valor" radius={[6, 6, 0, 0]} maxBarSize={60}>
-                        {paretoData.map((entry, index) => <Cell key={`cell-${index}`} fill={entry.isTop80 ? '#EF4444' : entry.color} fillOpacity={entry.isTop80 ? 0.8 : 0.55} />)}
-                      </Bar>
-                      <Line yAxisId="right" type="monotone" dataKey="pctAcumulada" stroke="#F59E0B" strokeWidth={3} dot={{ r: 4, fill: '#131A2A', stroke: '#F59E0B', strokeWidth: 2 }} activeDot={{ r: 6, fill: '#F59E0B' }} />
-                    </ComposedChart>
-                  </ResponsiveContainer>
-                </div>
-
-                <div>
-                  <h4 className="text-sm font-semibold text-quantum-fg mb-4 flex items-center gap-2">
-                    <AlertTriangle className="w-4 h-4 text-red-500" />
-                    TOP RALOS FINANCEIROS ({topCategoriesCount} {topCategoriesCount === 1 ? 'categoria' : 'categorias'} = {formatCurrency(top80Value)})
-                  </h4>
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                    {paretoData.filter(d => d.isTop80).map((item, idx) => (
-                      <div key={idx} className="flex justify-between items-center bg-quantum-card/50 p-4 rounded-xl border border-red-500/20 hover:border-red-500/40 transition-colors">
-                        <div>
-                          <span className="font-semibold text-quantum-fg text-sm">#{item.rank} {item.name}</span>
-                          <p className="text-xs text-red-400 mt-0.5">{item.pctAcumulada}% acumulado</p>
-                        </div>
-                        <div className="text-right">
-                          <p className="font-mono font-semibold text-quantum-fg text-sm">{formatCurrency(item.valor)}</p>
-                          <p className="text-xs text-quantum-fgMuted mt-0.5">{item.pctIndividual}% do total</p>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
               </>
             ) : (
               <div className="border-2 border-dashed border-quantum-border rounded-2xl">
@@ -347,14 +335,33 @@ export default function ReportsContent({ transactions, accounts, accountBalances
               Evolução estimada dos saldos (6 meses)
             </h3>
             {patrimonyData.length > 0 ? (
-              <ResponsiveContainer width="100%" height={300}>
-                <AreaChart data={patrimonyData}>
-                  <XAxis dataKey="monthLabel" stroke="#64748B" fontSize={11} tickLine={false} axisLine={false} />
-                  <YAxis stroke="#64748B" fontSize={11} tickLine={false} axisLine={false} tickFormatter={(v: number) => formatCompactCurrency(v)} />
-                  <Tooltip contentStyle={{ backgroundColor: '#131A2A', borderColor: '#1E2A3F', borderRadius: '12px', color: '#fff' }} />
-                  <Area type="monotone" dataKey="patrimonio" stroke="#6366F1" fill="#6366F1" fillOpacity={0.15} strokeWidth={2} />
-                </AreaChart>
-              </ResponsiveContainer>
+              <>
+                <div aria-hidden="true" className="min-w-0">
+                  <ResponsiveContainer width="100%" height={240}>
+                    <AreaChart data={patrimonyData} margin={{ top: 12, right: 12, bottom: 0, left: 0 }} accessibilityLayer={false}>
+                      <CartesianGrid vertical={false} stroke="var(--q-border)" strokeDasharray="4 4" />
+                      <XAxis dataKey="monthLabel" minTickGap={12} stroke="var(--q-fg-muted)" fontSize={11} tickLine={false} axisLine={false} />
+                      <YAxis width={76} stroke="var(--q-fg-muted)" fontSize={11} tickLine={false} axisLine={false} tickFormatter={(v: number) => formatCompactCurrency(v)} />
+                      <Tooltip contentStyle={{ backgroundColor: 'var(--q-card)', borderColor: 'var(--q-border)', borderRadius: '12px', color: 'var(--q-fg)' }}
+                        formatter={value => [typeof value === 'number' ? formatCurrency(value) : '—', 'Saldo estimado']} />
+                      <Area type="linear" dataKey="patrimonio" stroke="var(--q-accent)" fill="var(--q-accent)" fillOpacity={0.1}
+                        strokeWidth={2.5} dot={{ r: 3, fill: 'var(--q-card)' }} isAnimationActive={false} />
+                    </AreaChart>
+                  </ResponsiveContainer>
+                </div>
+                <details className="mt-3 border-t border-quantum-border">
+                  <summary className="cursor-pointer py-3 text-sm font-semibold text-quantum-accent">Ver saldos mês a mês</summary>
+                  <table aria-label="Saldos estimados por mês" className="w-full table-fixed text-sm text-quantum-fg">
+                    <thead><tr><th scope="col" className="w-1/3 py-2 text-left">Mês</th><th scope="col" className="text-right">Saldo estimado</th></tr></thead>
+                    <tbody>{patrimonyData.map(point => (
+                      <tr key={point.monthLabel} className="border-t border-quantum-border">
+                        <th scope="row" className="py-2 text-left font-medium">{point.monthLabel}</th>
+                        <td className="break-words text-right tabular-nums">{formatCurrency(point.patrimonio)}</td>
+                      </tr>
+                    ))}</tbody>
+                  </table>
+                </details>
+              </>
             ) : (
               <div className="h-[300px] flex items-center justify-center">
                 <EmptyState icon={TrendingUp} title={balanceUnavailableMessage} />
@@ -372,15 +379,23 @@ export default function ReportsContent({ transactions, accounts, accountBalances
               </p>
             )}
             {reportParetoData.length > 0 ? (
-              <ResponsiveContainer width="100%" height={300}>
-                <BarChart data={reportParetoData}>
-                  <XAxis dataKey="category" stroke="#64748B" fontSize={11} tickLine={false} axisLine={false} />
-                  <YAxis stroke="#64748B" fontSize={11} tickLine={false} axisLine={false} />
-                  <Tooltip contentStyle={{ backgroundColor: '#131A2A', borderColor: '#1E2A3F', borderRadius: '12px', color: '#fff' }} />
-                  <Bar dataKey="total" radius={[6, 6, 0, 0]} maxBarSize={60}
-                    fill="#EF4444" fillOpacity={0.7} />
-                </BarChart>
-              </ResponsiveContainer>
+              <div>
+                <p className="text-xs text-quantum-fgMuted">Histórico disponível até hoje. Barras em relação à maior despesa por categoria.</p>
+                <ol className="divide-y divide-quantum-border">
+                  {reportParetoData.map(item => (
+                    <li key={item.category} className="space-y-2 py-3">
+                      <div className="flex flex-wrap justify-between gap-2 text-sm text-quantum-fg">
+                        <span className="min-w-0 break-words">{item.category}</span>
+                        <span className="break-all font-semibold tabular-nums">{formatCurrency(item.total)}</span>
+                      </div>
+                      <div aria-hidden="true" className="h-2 overflow-hidden rounded-full bg-quantum-bgSecondary">
+                        <div className="h-full rounded-full bg-quantum-accent" style={{ width: `${item.total / reportParetoData[0]!.total * 100}%` }} />
+                      </div>
+                      <p className="text-xs tabular-nums text-quantum-fgMuted">{percent.format(item.cumPct)}% acumulado</p>
+                    </li>
+                  ))}
+                </ol>
+              </div>
             ) : (
               <div className="h-[300px] flex items-center justify-center">
                 <EmptyState icon={BarChart3} title={complete && !trends.undatedExpenses ? "Sem despesas para gerar o Pareto." : "Sem despesas com data válida entre os lançamentos carregados."} />

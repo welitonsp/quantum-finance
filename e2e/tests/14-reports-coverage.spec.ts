@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { clearEmulatorData, getAnonUsers } from '../helpers/emulator';
 import { dismissOnboardingIfPresent } from '../helpers/onboarding';
 
-test('Análises inclui outros meses e não renderiza gráficos no modo privacidade', async ({ page, request }) => {
+test('Análises inclui outros meses e não renderiza gráficos no modo privacidade', async ({ page, request }, testInfo) => {
   await clearEmulatorData();
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
@@ -38,6 +38,13 @@ test('Análises inclui outros meses e não renderiza gráficos no modo privacida
   await expect(reports.getByText('#1 Mercado fictício anterior', { exact: true })).toBeVisible();
 
   const main = page.getByRole('main');
+  await expect(reports.getByText('75% do total')).toBeVisible();
+  for (const width of [1440, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect.poll(() => reports.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    await testInfo.attach(`despesas-${width}`, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' });
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page.getByRole('button', { name: 'Ativar modo privacidade', exact: true }).click();
   await expect(main.getByText(/Dados ocultos pelo modo privacidade/)).toBeVisible();
   await expect(main.getByRole('heading', { name: 'Análises', exact: true })).toBeVisible();

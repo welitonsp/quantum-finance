@@ -179,19 +179,19 @@ export function TransactionToolbar({
     }
   }
   const hasAdvancedFilter =
-    filtersOpen || !!filterCat || !!dateFrom || !!dateTo || !!valueMin || !!valueMax || !!filterOrigin || filterReconciliationStatus !== 'all';
+    filtersOpen || !!serverCategoryFilter || filterRisk !== 'all' || sortBy !== 'date_desc' || !!filterCat || !!dateFrom || !!dateTo || !!valueMin || !!valueMax || !!filterOrigin || filterReconciliationStatus !== 'all';
 
   return (
-    <div className="p-3 sm:p-4 md:p-5 border-b border-quantum-border bg-quantum-bg/40 space-y-4">
-      <div className="flex flex-wrap gap-2 items-center">
+    <div className="min-w-0 p-3 sm:p-4 md:p-5 border-b border-quantum-border bg-quantum-card space-y-3">
+      <div className="flex min-w-0 flex-wrap items-center gap-3">
         {/* Search */}
-        <div className="relative min-w-0 basis-full sm:flex-1 sm:basis-56">
+        <div className="relative min-w-0 basis-full sm:flex-1 sm:basis-64">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-quantum-fgMuted" />
           <input
             ref={searchRef}
             type="text"
             aria-label="Pesquisar descrição ou categoria"
-            placeholder="Pesquisar descrição ou categoria... (Alt+F)"
+            placeholder="Descrição ou categoria" title="Pesquisar descrição ou categoria (Alt+F)"
             value={localSearch}
             onChange={e => onSearchChange(e.target.value)}
             className="input-quantum min-h-11 pl-10 pr-11 py-2.5 text-sm"
@@ -208,7 +208,7 @@ export function TransactionToolbar({
         </div>
 
         {/* Type tabs */}
-        <div role="group" aria-label="Tipo de movimentação" className="grid w-full min-w-0 grid-cols-2 gap-1 rounded-xl border border-quantum-border bg-quantum-bgSecondary p-1 sm:flex sm:w-auto sm:flex-wrap">
+        <div role="group" aria-label="Tipo de movimentação" className="grid w-full min-w-0 grid-cols-2 gap-1 rounded-xl bg-quantum-bg p-1 sm:grid-cols-4 xl:w-auto">
           {TYPE_TABS.map(({ v, label, icon: Icon }) => (
             <button
               key={v}
@@ -216,23 +216,23 @@ export function TransactionToolbar({
               onClick={() => setFilterType(v)}
               aria-pressed={filterType === v}
               aria-label={label}
-              className={`flex min-h-11 min-w-0 items-center gap-1.5 rounded-lg px-2 py-1.5 text-left text-xs font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-quantum-accent ${
+              className={`flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-center text-xs font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-quantum-accent ${
                 filterType === v
                   ? v === 'entrada'       ? 'bg-quantum-accentDim text-quantum-accent border border-quantum-accent/20'
                   : v === 'saida'         ? 'bg-quantum-redDim   text-quantum-red    border border-quantum-red/20'
-                  : v === 'transferencia' ? 'bg-blue-500/15 text-blue-400 border border-blue-500/25'
-                  :                         'bg-quantum-cardHover text-quantum-fg border border-quantum-border'
+                  : v === 'transferencia' ? 'bg-quantum-accentDim text-quantum-accent border border-quantum-accent/30'
+                  :                         'bg-quantum-card text-quantum-fg border border-quantum-border'
                   : 'text-quantum-fgMuted hover:text-quantum-fg'
               }`}
             >
               <Icon className="w-3 h-3" aria-hidden="true" />
-              <span className="break-words">{label}</span>
+              <span className="min-w-0 break-words">{label}</span>
             </button>
           ))}
         </div>
 
         {/* Reconciliation quick-filter */}
-        <div role="group" aria-label="Conciliação" className="flex min-w-0 flex-wrap gap-1 rounded-xl border border-quantum-border bg-quantum-bgSecondary p-1">
+        <div role="group" aria-label="Conciliação" className="flex min-w-0 flex-wrap gap-1 rounded-xl bg-quantum-bg p-1">
           {QUICK_RECON_FILTERS.map(({ v, label, icon: Icon }) => (
             <button
               key={v}
@@ -240,17 +240,17 @@ export function TransactionToolbar({
               onClick={() => setFilterReconciliationStatus(v)}
               aria-pressed={filterReconciliationStatus === v}
               aria-label={label}
-              className={`flex min-h-11 min-w-0 items-center gap-1.5 rounded-lg px-2 py-1.5 text-left text-xs font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-quantum-accent ${
+              className={`flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-center text-xs font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-quantum-accent ${
                 filterReconciliationStatus === v
-                  ? v === 'reconciled'   ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
-                  : v === 'unreconciled' ? 'bg-amber-500/10   text-amber-400   border border-amber-500/20'
-                  :                        'bg-quantum-cardHover text-quantum-fg       border border-quantum-border'
+                  ? v === 'reconciled'   ? 'bg-quantum-accentDim text-quantum-accent border border-quantum-accent/20'
+                  : v === 'unreconciled' ? 'bg-quantum-goldDim text-[var(--q-badge-warning-fg)] border border-quantum-gold/20'
+                  :                        'bg-quantum-card text-quantum-fg       border border-quantum-border'
                   : 'text-quantum-fgMuted hover:text-quantum-fg'
               }`}
               title={label}
             >
               <Icon className="w-3 h-3" aria-hidden="true" />
-              <span className="break-words">{label}</span>
+              <span className="min-w-0 break-words">{label}</span>
             </button>
           ))}
         </div>
@@ -261,14 +261,15 @@ export function TransactionToolbar({
             onClick={() => setFiltersOpen(o => !o)}
             aria-label="Filtros avançados"
             aria-expanded={filtersOpen}
-            className={`grid min-h-11 min-w-11 place-items-center rounded-xl border transition-colors ${
+            aria-controls={filtersOpen ? `${fieldId}-filters` : undefined}
+            className={`inline-flex min-h-11 items-center gap-1.5 rounded-xl border px-2 text-xs font-semibold transition-colors ${
               hasAdvancedFilter
                 ? 'bg-quantum-accentDim border-quantum-accent/30 text-quantum-accent'
                 : 'bg-quantum-bgSecondary border-quantum-border text-quantum-fgMuted hover:text-quantum-fg'
             }`}
             title="Filtros avançados"
           >
-            <SlidersHorizontal className="w-4 h-4" />
+            <SlidersHorizontal aria-hidden="true" className="w-4 h-4" /> Filtros
           </button>
 
           <button
@@ -371,13 +372,14 @@ export function TransactionToolbar({
       <AnimatePresence>
         {filtersOpen && (
           <motion.div
+            id={`${fieldId}-filters`}
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: 'auto', opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
             className="overflow-hidden"
           >
             <div className="pt-2 space-y-3">
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
                 <div className="relative">
                   <Tag className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-quantum-fgMuted" />
                   <select
@@ -395,15 +397,15 @@ export function TransactionToolbar({
 
                 {onServerCategoryFilter && (
                   <div className="relative">
-                    <span className="pointer-events-none absolute -top-1.5 left-2 z-10 rounded bg-quantum-bgSecondary px-1 text-[11px] font-semibold text-blue-400">
+                    <span className="pointer-events-none absolute -top-1.5 left-2 z-10 rounded bg-quantum-bgSecondary px-1 text-[11px] font-semibold text-quantum-accent">
                       Servidor
                     </span>
-                    <Tag className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-blue-400/70" />
+                    <Tag className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-quantum-accent" />
                     <select
                       value={serverCategoryFilter}
                       onChange={e => onServerCategoryFilter(e.target.value)}
                       aria-label="Filtrar por categoria no servidor"
-                      className="input-quantum pl-9 py-2 text-xs appearance-none border-blue-500/30 focus:border-blue-500/60"
+                      className="input-quantum pl-9 py-2 text-xs appearance-none border-quantum-accent/40 focus:border-quantum-accent"
                     >
                       <option value="">Todas (servidor)</option>
                       {categoryOptions.map(c => (
@@ -456,8 +458,8 @@ export function TransactionToolbar({
                     className="input-quantum pl-3 py-2 text-xs appearance-none"
                   >
                     <option value="all">Todos os riscos</option>
-                    <option value="elevated">🟡 Elevadas ou anômalas</option>
-                    <option value="anomalous">🔴 Apenas anômalas</option>
+                    <option value="elevated">Elevadas ou anômalas</option>
+                    <option value="anomalous">Apenas anômalas</option>
                   </select>
                 </div>
 
@@ -590,7 +592,7 @@ export function TransactionToolbar({
             {activeFilters.map((f) => (
               <FilterChip key={f.id} label={f.label} onRemove={f.clear} />
             ))}
-            <button onClick={clearAllFilters} aria-label="Limpar todos os filtros" className="text-[11px] text-quantum-fgMuted hover:text-quantum-red transition-colors inline-flex items-center gap-1">
+            <button onClick={clearAllFilters} aria-label="Limpar todos os filtros" className="min-h-11 text-xs font-medium text-quantum-fgMuted hover:text-quantum-red transition-colors inline-flex items-center gap-1">
               <RotateCcw className="w-3 h-3" aria-hidden="true" /> Limpar tudo
             </button>
           </motion.div>

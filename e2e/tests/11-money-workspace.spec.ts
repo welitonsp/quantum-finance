@@ -74,6 +74,14 @@ for (const { width, theme } of [{ width: 320, theme: 'dark' }, { width: 1440, th
     await expect.poll(() => summary.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
     const type = main.getByRole('group', { name: 'Tipo de movimentação' });
     await checkTarget(type.getByRole('button', { name: 'Transferências' }));
+    const advanced = main.getByRole('button', { name: 'Filtros avançados', exact: true });
+    await checkTarget(advanced);
+    await advanced.click();
+    await expect(advanced).toHaveAttribute('aria-expanded', 'true');
+    await expect(main.getByLabel('Filtrar por score de risco')).toBeVisible();
+    await advanced.click();
+    await expect(advanced).toHaveAttribute('aria-expanded', 'false');
+    await expect(main.getByLabel('Filtrar por score de risco')).toBeHidden();
     await type.getByRole('button', { name: 'Saídas' }).click();
     await expect(type.getByRole('button', { name: 'Saídas' })).toHaveAttribute('aria-pressed', 'true');
     await main.getByRole('button', { name: 'Relatório mensal' }).click();
