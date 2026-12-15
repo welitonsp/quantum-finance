@@ -164,7 +164,7 @@ export default function RemuneracaoPanel({ uid }: { uid: string }) {
   const { isPrivacyMode } = usePrivacy();
   const heading = useId();
   return <section aria-labelledby={heading} className="space-y-3 rounded-xl border border-quantum-fgMuted/25 p-4 text-quantum-fg">
-    <h2 id={heading} className="text-base font-semibold">Remuneração</h2>
+    <h2 id={heading} className="text-base font-semibold">Conferência do RHNet</h2>
     <p className="text-sm text-quantum-fgMuted">Confira um contracheque ou uma ficha financeira anual do RHNet neste dispositivo. Nada é salvo ou lançado em Movimentações nesta etapa.</p>
     {isPrivacyMode ? <p className="text-sm">A conferência fica oculta no modo privacidade.</p> : <Reader key={uid} />}
   </section>;

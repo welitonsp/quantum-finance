@@ -104,6 +104,7 @@ const AntiTarifaPage    = lazy(() => import('./features/anti-tarifa/AntiTarifaPa
 const SharedFinancePage = lazy(() => import('./features/shared-finance/SharedFinancePage'));
 const TimelinePage      = lazy(() => import('./features/timeline/TimelinePage'));
 const PlanningPage      = lazy(() => import('./features/planning/PlanningPage'));
+const RemuneracaoPage   = lazy(() => import('./features/remuneracao/RemuneracaoPage'));
 const PatrimonioPage    = lazy(() => import('./features/patrimonio/PatrimonioPage'));
 const CopilotPage       = lazy(() => import('./features/copilot/CopilotPage'));
 const GovernancePage    = lazy(() => import('./features/governance/GovernancePage'));
@@ -179,6 +180,7 @@ const PAGE_GROUP_LABELS: Record<string, string> = {
   planning: 'Planejamento', debts: 'Planejamento', simulation: 'Planejamento', gemelo: 'Planejamento', 'purchase-simulator': 'Planejamento',
   cofre: 'Governança', 'shared-finance': 'Governança',
   shopping: 'Compras',
+  remuneracao: 'Remuneração',
 };
 function pageGroupLabel(page: string): string {
   return PAGE_GROUP_LABELS[page] ?? 'Hoje';
@@ -640,6 +642,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                   </>
                 )}
                 {currentPage === 'shopping'   && <ShoppingPage uid={safeUID} />}
+                {currentPage === 'remuneracao' && <RemuneracaoPage uid={safeUID} />}
                 {currentPage === 'patrimonio' && <PatrimonioPage uid={safeUID} />}
                 {(['cofre', 'shared-finance'] as const).some(t => t === currentPage) && (
                   <>
