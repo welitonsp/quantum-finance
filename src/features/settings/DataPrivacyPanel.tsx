@@ -1,7 +1,11 @@
 import { useState, useEffect, useCallback, useId } from 'react';
 import { Download, Trash2, Loader2, ShieldCheck, Clock } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { exportAllUserData, deleteUserAccount } from '../../shared/services/DataPrivacyService';
+import {
+  exportAllUserData,
+  deleteUserAccount,
+  type ExportIncompleteError,
+} from '../../shared/services/DataPrivacyService';
 import { DATA_BACKEND } from '../../shared/config/backend';
 import DeleteTransactionsSection from './DeleteTransactionsSection';
 import { getUserConsents, saveUserConsents, type UserConsents } from '../../shared/services/UserConsentsService';
@@ -33,6 +37,39 @@ const CONSENT_PURPOSE_LABELS: Record<string, string> = {
   ai:        'processamento por IA',
   analytics: 'análise de uso',
 };
+
+/** Nome legível das coleções exportadas; tabelas novas caem no nome técnico. */
+const COLLECTION_LABELS: Record<string, string> = {
+  transactions: 'Movimentações',
+  transaction_history: 'Histórico das movimentações',
+  accounts: 'Contas',
+  account_history: 'Histórico das contas',
+  credit_cards: 'Cartões',
+  categories: 'Categorias',
+  category_rules: 'Regras de categoria',
+  budgets: 'Orçamentos',
+  goals: 'Metas',
+  debts: 'Dívidas',
+  recurring_tasks: 'Recorrências',
+  recurring_execution_links: 'Execuções de recorrências',
+  planning_history: 'Histórico de planejamento',
+  score_history: 'Histórico do score',
+  challenges: 'Desafios',
+  user_consents: 'Consentimentos',
+  data_processing_log: 'Registro de tratamento de dados',
+  shopping_lists: 'Listas de compras',
+  price_observations: 'Histórico de preços',
+  push_tokens: 'Notificações',
+  ai_decisions: 'Decisões do assistente',
+  account_reconciliations: 'Conferências de saldo',
+  nfce_tributos: 'Tributos das notas',
+  shopping_product_alias_events: 'Memória de classificação de produtos',
+};
+
+export function collectionLabel(table: string): string {
+  const label = COLLECTION_LABELS[table];
+  return label ? `${label} (${table})` : table;
+}
 
 interface ProcessingLogRow {
   id:    string;
@@ -78,6 +115,10 @@ export default function DataPrivacyPanel({ uid }: Props) {
   const [showDeleteConfirm, setShowDeleteConfirm]  = useState(false);
   const [confirmText,       setConfirmText]        = useState('');
   const [deleteError,       setDeleteError]        = useState<string | null>(null);
+  // EX01: coleções que faltaram na cópia (exportação avulsa e pré-exclusão).
+  const [exportMissing,     setExportMissing]      = useState<string[] | null>(null);
+  const [deleteMissing,     setDeleteMissing]      = useState<string[] | null>(null);
+  const [acceptMissing,     setAcceptMissing]      = useState(false);
 
   // ── Consent state ──────────────────────────────────────────────────────────
   const [consents,        setConsents]        = useState<UserConsents | null>(null);
@@ -125,9 +166,14 @@ export default function DataPrivacyPanel({ uid }: Props) {
     if (isExporting) return;
     setIsExporting(true);
     try {
-      await exportAllUserData(uid);
+      const { unavailableCollections } = await exportAllUserData(uid);
       await logDataProcessingEvent(uid, 'export_requested');
-      toast.success('Arquivo de portabilidade baixado. Confira as coleções indisponíveis no JSON.');
+      setExportMissing(unavailableCollections.length > 0 ? unavailableCollections : null);
+      if (unavailableCollections.length > 0) {
+        toast.error('Download iniciado, mas a cópia ficou incompleta. Veja as coleções que faltaram.');
+      } else {
+        toast.success('Download do arquivo de portabilidade iniciado. Confirme se ele foi salvo.');
+      }
       await loadData();
     } catch {
       toast.error('Não foi possível exportar seus dados. Tente novamente.');
@@ -136,29 +182,48 @@ export default function DataPrivacyPanel({ uid }: Props) {
     }
   };
 
-  const handleDeleteRequest = () => {
-    setDeleteError(null);
+  const resetDeleteState = () => {
     setConfirmText('');
+    setDeleteError(null);
+    setDeleteMissing(null);
+    setAcceptMissing(false);
+  };
+
+  const handleDeleteRequest = () => {
+    resetDeleteState();
     setShowDeleteConfirm(true);
   };
 
   const handleDeleteCancel = () => {
     setShowDeleteConfirm(false);
-    setConfirmText('');
-    setDeleteError(null);
+    resetDeleteState();
   };
 
-  const handleDeleteConfirm = async () => {
+  /**
+   * `acceptedMissing` só é passado pelo botão de prosseguir, depois que o
+   * usuário marcou ter revisado a lista. "Tentar novamente" repete a cópia
+   * inteira sem aceitar nada.
+   */
+  const handleDeleteConfirm = async (acceptedMissing?: readonly string[]) => {
     if (confirmText !== 'EXCLUIR' || isDeleting) return;
     setIsDeleting(true);
     setDeleteError(null);
     try {
       await logDataProcessingEvent(uid, 'deletion_requested');
-      await deleteUserAccount(uid);
+      await deleteUserAccount(
+        uid,
+        acceptedMissing ? { acceptMissingCollections: acceptedMissing } : undefined,
+      );
       // On success the Firebase Auth user no longer exists — the app's
       // onAuthStateChanged listener will redirect to the login screen.
     } catch (err) {
-      if (err instanceof Error && err.message === 'REQUIRES_RECENT_LOGIN') {
+      // Mesmo contrato por mensagem do REQUIRES_RECENT_LOGIN (sem depender da classe).
+      if (err instanceof Error && err.message === 'EXPORT_INCOMPLETE') {
+        setDeleteMissing([...((err as ExportIncompleteError).unavailableCollections ?? [])]);
+        setAcceptMissing(false);
+        setDeleteError('A conta não foi excluída: a cópia dos seus dados ficou incompleta.');
+      } else if (err instanceof Error && err.message === 'REQUIRES_RECENT_LOGIN') {
+        setDeleteMissing(null);
         setDeleteError('Por segurança, faça login novamente antes de excluir sua conta.');
       } else {
         setDeleteError('Não foi possível excluir a conta. Tente novamente.');
@@ -179,6 +244,8 @@ export default function DataPrivacyPanel({ uid }: Props) {
       setShowDeleteConfirm(false);
       setConfirmText('');
       setDeleteError(null);
+      setDeleteMissing(null);
+      setAcceptMissing(false);
     };
     window.addEventListener('keydown', handleKeyDown, true);
     return () => window.removeEventListener('keydown', handleKeyDown, true);
@@ -312,6 +379,23 @@ export default function DataPrivacyPanel({ uid }: Props) {
             : <Download className="w-4 h-4" />}
           {isExporting ? 'Exportando…' : 'Baixar meus dados'}
         </button>
+        {exportMissing && (
+          <div role="status" className="rounded-xl border border-amber-700/60 bg-amber-900/20 p-3 space-y-2 text-sm">
+            <p className="text-amber-200">
+              A cópia baixada não inclui {exportMissing.length === 1 ? 'esta coleção' : 'estas coleções'}, que não puderam ser lidas:
+            </p>
+            <ul className="list-disc pl-5 text-quantum-fg">
+              {exportMissing.map(table => <li key={table}>{collectionLabel(table)}</li>)}
+            </ul>
+            <button
+              onClick={() => void handleExport()}
+              disabled={isExporting}
+              className="px-3 py-1.5 rounded-lg border border-quantum-border hover:bg-quantum-bgSecondary text-quantum-fg text-sm font-medium disabled:opacity-60"
+            >
+              Tentar exportar novamente
+            </button>
+          </div>
+        )}
       </section>
 
       {/* ── Zona de Perigo ───────────────────────────────────────────────── */}
@@ -350,10 +434,38 @@ export default function DataPrivacyPanel({ uid }: Props) {
               placeholder="EXCLUIR"
               className="w-full sm:w-64 px-3 py-2 rounded-xl bg-quantum-bgSecondary border border-quantum-border text-quantum-fg text-sm placeholder-quantum-fgMuted focus:outline-none focus:ring-1 focus:ring-red-600 disabled:opacity-60"
             />
+            <p className="text-xs text-quantum-fgMuted">
+              Antes de excluir, o aplicativo baixa uma cópia dos seus dados. Confirme que o arquivo foi salvo.
+              Se alguma coleção não puder ser lida, nada é excluído até você decidir.
+            </p>
             {deleteError && (
-              <p className="text-sm text-red-400">{deleteError}</p>
+              <p role="alert" className="text-sm text-red-400">{deleteError}</p>
             )}
-            <div className="flex items-center gap-3">
+            {deleteMissing && (
+              <div className="rounded-xl border border-red-800/60 bg-red-950/30 p-3 space-y-2 text-sm">
+                <p className="text-red-200">Coleções que ficaram fora da cópia:</p>
+                <ul className="list-disc pl-5 text-quantum-fg">
+                  {deleteMissing.map(table => <li key={table}>{collectionLabel(table)}</li>)}
+                </ul>
+                <p className="text-xs text-quantum-fgMuted">
+                  Tente novamente para gerar uma cópia completa. Se continuar faltando, você pode excluir a conta
+                  mesmo assim: os dados dessas coleções serão apagados sem cópia.
+                </p>
+                <label className="flex items-start gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={acceptMissing}
+                    onChange={e => setAcceptMissing(e.target.checked)}
+                    disabled={isDeleting}
+                    className="mt-0.5 w-4 h-4 accent-red-600"
+                  />
+                  <span className="text-quantum-fg">
+                    Revisei a lista e aceito excluir a conta sem cópia dessas coleções.
+                  </span>
+                </label>
+              </div>
+            )}
+            <div className="flex flex-wrap items-center gap-3">
               <button
                 onClick={() => void handleDeleteConfirm()}
                 disabled={confirmText !== 'EXCLUIR' || isDeleting}
@@ -362,8 +474,17 @@ export default function DataPrivacyPanel({ uid }: Props) {
                 {isDeleting
                   ? <Loader2 className="w-4 h-4 animate-spin" />
                   : <Trash2 className="w-4 h-4" />}
-                {isDeleting ? 'Excluindo…' : 'Confirmar exclusão'}
+                {isDeleting ? 'Excluindo…' : deleteMissing ? 'Tentar novamente' : 'Confirmar exclusão'}
               </button>
+              {deleteMissing && (
+                <button
+                  onClick={() => void handleDeleteConfirm(deleteMissing)}
+                  disabled={!acceptMissing || confirmText !== 'EXCLUIR' || isDeleting}
+                  className="px-4 py-2 rounded-xl border border-red-700 hover:bg-red-900/40 text-red-300 text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  Excluir sem essas coleções
+                </button>
+              )}
               <button
                 onClick={handleDeleteCancel}
                 disabled={isDeleting}
