@@ -123,7 +123,8 @@ export default function DeleteTransactionsSection({ uid, currentYear = new Date(
     setError(null);
     try {
       const deleted = await deleteTransactionsWithPassword(
-        password, totpCode, period, () => exportAllUserDataSupabase(uid),
+        // EX01b: a verificação de cópia incompleta deste caminho vem no lote seguinte.
+        password, totpCode, period, async () => { await exportAllUserDataSupabase(uid); },
       );
       toast.success(`${deleted} lançamento(s) excluído(s). Uma cópia foi baixada antes.`);
       reset();
