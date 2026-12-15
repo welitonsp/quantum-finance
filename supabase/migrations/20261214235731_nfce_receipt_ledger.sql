@@ -89,7 +89,6 @@ declare
   v_existing public.nfce_receipt_ledger%rowtype;
   v_item jsonb;
   v_entry jsonb;
-  v_existing_items jsonb;
   v_field text;
   v_line int;
   v_count int;
@@ -198,11 +197,25 @@ begin
     where user_id = v_uid and chave_acesso = v_key;
   if found then
     v_receipt_id := v_existing.id;
-    select jsonb_agg(fiscal_item order by line_no) into v_existing_items
-      from public.nfce_receipt_ledger_items where user_id = v_uid and receipt_id = v_receipt_id;
-    if v_existing.fiscal_header <> p_header or v_existing_items is distinct from p_items then
+    -- A mesma nota pode chegar por outra fonte (HTML, XML ou PDF): textos,
+    -- desconto do resumo e desconto por item variam com a leitura. Compara-se
+    -- o que identifica o documento: total, soma, número de linhas, valor de
+    -- cada linha na ordem e a data quando as duas leituras a trazem. A leitura
+    -- fiscal gravada primeiro é preservada e nunca reescrita.
+    if v_existing.total_cents <> (p_header->>'total_cents')::bigint
+       or v_existing.soma_itens_cents <> (p_header->>'soma_itens_cents')::bigint
+       or v_existing.quantidade_itens <> v_count
+       or (v_existing.emitido_em is not null and v_date is not null and v_existing.emitido_em <> v_date)
+       or exists (
+         select 1
+           from jsonb_array_elements(p_items) with ordinality as x(value, ord)
+           left join public.nfce_receipt_ledger_items li
+             on li.user_id = v_uid and li.receipt_id = v_receipt_id and li.line_no = x.ord
+          where li.id is null or li.total_cents <> (x.value->>'total_cents')::bigint) then
       return jsonb_build_object('status','conflict','added',0,'skipped',0);
     end if;
+    -- Preços complementares usam a data da nota gravada, se a nova leitura não a tiver.
+    v_observed := coalesce(v_existing.emitido_em, v_observed);
   else
     -- A nota antiga pode já ter preços gravados sem vínculo. Não adivinhar.
     if exists (select 1 from public.nfce_tributos where user_id = v_uid and chave_acesso = v_key) then

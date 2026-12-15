@@ -11,6 +11,9 @@ declare
   s2 jsonb := '[{"line_no":2,"quantity":"1","unit":"un","price_cents":2000}]';
   x jsonb;
   h2 jsonb;
+  h3 jsonb;
+  hx jsonb;
+  ix jsonb;
 begin
   perform set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000b1',true);
   x := public.record_nfce_receipt(h,i,s1);
@@ -54,6 +57,33 @@ begin
   x := public.record_nfce_receipt(h2,i,s1);
   if x->>'status' <> 'legacy_review' or (select count(*) from public.price_observations) <> 2 then
     raise exception 'FALHA duplicou nota legada'; end if;
+
+  -- A mesma nota lida por outra fonte (HTML e depois XML) não é conflito:
+  -- textos, desconto do resumo e desconto por item variam com a fonte, mas a
+  -- chave, o total, a soma e o valor de cada linha são os mesmos.
+  h3 := jsonb_set(h,'{chave_acesso}','"52260711222333000181650010000001251123456784"');
+  x := public.record_nfce_receipt(h3,i,s1);
+  if x <> '{"status":"imported","added":1,"skipped":0}'::jsonb then raise exception 'FALHA importação HTML: %', x; end if;
+  hx := h3 || '{"source":"xml","valor_bruto_cents":null,"desconto_cents":null,"aproximado_cents":null,"emitido_em":null}'::jsonb;
+  ix := '[{"description":"ARROZ TP1 C 5KG","code":"7891","ean":"7890000000017","unit":"UN","quantity":"1.0000","unit_price":"30.0000","total_cents":3000,"discount_cents":0},{"description":"ARROZ TP1 D 5KG","code":"7892","ean":null,"unit":"UN","quantity":"1.0000","unit_price":"20.0000","total_cents":2000,"discount_cents":0}]';
+  x := public.record_nfce_receipt(hx,ix,s1||s2);
+  if x <> '{"status":"imported","added":1,"skipped":1}'::jsonb then raise exception 'FALHA mesma nota por outra fonte: %', x; end if;
+  if (select fiscal_header->>'source' from public.nfce_receipt_ledger where chave_acesso = h3->>'chave_acesso') <> 'html' or
+     (select descricao_fiscal from public.nfce_receipt_ledger_items li join public.nfce_receipt_ledger r on r.id = li.receipt_id
+       where r.chave_acesso = h3->>'chave_acesso' and li.line_no = 2) <> 'ARROZ TIPO 1 D 5KG' then
+    raise exception 'FALHA reescreveu a leitura fiscal original'; end if;
+  if exists (select 1 from public.price_observations where observed_at <> '2026-07-04') then
+    raise exception 'FALHA data do preço complementar'; end if;
+  -- Valores de linha, quantidade de linhas ou data divergentes continuam bloqueados.
+  x := public.record_nfce_receipt(hx,
+    jsonb_set(jsonb_set(ix,'{0,total_cents}','2900'),'{1,total_cents}','2100'),s1);
+  if x->>'status' <> 'conflict' then raise exception 'FALHA aceitou linhas trocadas: %', x; end if;
+  x := public.record_nfce_receipt(jsonb_set(hx,'{emitido_em}','"2026-07-05"'),ix,s1);
+  if x->>'status' <> 'conflict' then raise exception 'FALHA aceitou data diferente: %', x; end if;
+  x := public.record_nfce_receipt(hx || '{"soma_itens_cents":5000}'::jsonb,
+    ix || '[{"description":"BRINDE","code":"9","ean":null,"unit":"UN","quantity":"1","unit_price":"0,00","total_cents":0,"discount_cents":null}]'::jsonb,s1);
+  if x->>'status' <> 'conflict' then raise exception 'FALHA aceitou linha a mais: %', x; end if;
+  if (select count(*) from public.price_observations) <> 4 then raise exception 'FALHA preços após outra fonte'; end if;
 
   begin
     delete from public.nfce_receipt_ledger_items;
