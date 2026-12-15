@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { X, Plus, Trash2, Settings, Tag, Search, Loader2, ArrowRight } from 'lucide-react';
+import { X, Plus, Trash2, Settings, Tag, Search, Loader2, ArrowRight, Lightbulb } from 'lucide-react';
 import { logSanitizedFirebaseError } from '../shared/lib/firebaseErrorHandling';
 import toast from 'react-hot-toast';
 import DataPrivacyPanel from '../features/settings/DataPrivacyPanel';
@@ -7,12 +7,19 @@ import MfaPanelFirebase from '../features/settings/MfaPanel';
 import MfaPanelSupabase from '../features/settings/MfaPanelSupabase';
 import { DATA_BACKEND } from '../shared/config/backend';
 import { useCategoryRules } from '../hooks/useCategoryRules';
+import { suggestCategoryRules } from '../utils/aiCategorize';
+import type { Transaction } from '../shared/types/transaction';
 
 const MfaPanel = DATA_BACKEND === 'supabase' ? MfaPanelSupabase : MfaPanelFirebase;
 
 interface Props {
   uid: string;
   onClose: () => void;
+  /**
+   * Lançamentos usados para sugerir regras. Ausente (ex.: modo privacidade)
+   * esconde as sugestões, que exibem descrições.
+   */
+  transactions?: readonly Transaction[] | undefined;
 }
 
 const CATEGORIES = [
@@ -21,7 +28,7 @@ const CATEGORIES = [
   'Vestuário','Salário','Freelance','Investimento','Diversos',
 ];
 
-export default function CategorySettings({ uid, onClose }: Props) {
+export default function CategorySettings({ uid, onClose, transactions }: Props) {
   const { rules: rawRules, loading, addRule, removeRule } = useCategoryRules(uid);
   const rules = useMemo(
     () => [...rawRules].sort((a, b) => a.keyword.localeCompare(b.keyword)),
@@ -30,7 +37,17 @@ export default function CategorySettings({ uid, onClose }: Props) {
   const [keyword,  setKeyword]  = useState('');
   const [category, setCategory] = useState('');
   const [isSaving, setIsSaving] = useState(false);
+  const [suggestionChoices, setSuggestionChoices] = useState<Record<string, string>>({});
+  const [savingSuggestion, setSavingSuggestion] = useState<string | null>(null);
   const titleId = useId();
+  const suggestionsTitleId = useId();
+
+  const suggestions = useMemo(
+    () => (transactions && !loading
+      ? suggestCategoryRules(transactions, { existingKeywords: rawRules.map(r => r.keyword) })
+      : []),
+    [transactions, loading, rawRules],
+  );
 
   // Refs: o listener de Escape lê sempre o valor atual sem re-inscrever a cada
   // render do pai (onClose costuma ser uma arrow inline).
@@ -72,6 +89,31 @@ export default function CategorySettings({ uid, onClose }: Props) {
       logSanitizedFirebaseError('category_settings_save', error);
       toast.error('Interferência ao salvar regra.');
     } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleAcceptSuggestion = async (suggestionKeyword: string, fallbackCategory?: string) => {
+    const chosen = suggestionChoices[suggestionKeyword] ?? fallbackCategory ?? '';
+    if (!chosen) {
+      toast.error('Escolha a categoria antes de criar a regra.');
+      return;
+    }
+    setSavingSuggestion(suggestionKeyword);
+    setIsSaving(true);
+    try {
+      await addRule(suggestionKeyword, chosen);
+      toast.success('Regra criada. Vale para os próximos lançamentos.');
+      setSuggestionChoices(prev => {
+        const next = { ...prev };
+        delete next[suggestionKeyword];
+        return next;
+      });
+    } catch (error) {
+      logSanitizedFirebaseError('category_settings_save', error);
+      toast.error('Interferência ao salvar regra.');
+    } finally {
+      setSavingSuggestion(null);
       setIsSaving(false);
     }
   };
@@ -157,6 +199,59 @@ export default function CategorySettings({ uid, onClose }: Props) {
               </div>
             </form>
           </div>
+
+          {suggestions.length > 0 && (
+            <section aria-labelledby={suggestionsTitleId} className="bg-quantum-card/30 rounded-2xl p-5 border border-quantum-border">
+              <h3 id={suggestionsTitleId} className="text-sm font-semibold text-quantum-fg flex items-center gap-2">
+                <Lightbulb className="w-4 h-4 text-quantum-fgMuted" aria-hidden="true" /> Sugestões para o que caiu em Diversos
+              </h3>
+              <p className="text-xs text-quantum-fgMuted mt-1 mb-4">
+                Descrições que se repetem sem categoria. A regra vale para os próximos lançamentos; para reclassificar os que já existem, use a seleção em lote em Movimentações.
+              </p>
+              <ul className="space-y-3" data-testid="category-rule-suggestions">
+                {suggestions.map(suggestion => {
+                  const prefill = suggestion.suggestedCategory && CATEGORIES.includes(suggestion.suggestedCategory)
+                    ? suggestion.suggestedCategory
+                    : undefined;
+                  const value = suggestionChoices[suggestion.keyword] ?? prefill ?? '';
+                  const isThisSaving = savingSuggestion === suggestion.keyword;
+                  return (
+                    <li key={suggestion.keyword} className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center bg-quantum-bg/50 border border-quantum-border rounded-xl p-3">
+                      <div className="md:col-span-5 min-w-0">
+                        <p className="text-sm font-semibold text-quantum-fg truncate" title={suggestion.example}>{suggestion.example}</p>
+                        <p className="text-xs text-quantum-fgMuted">
+                          {suggestion.uncategorizedCount} lançamentos · regra: <span className="font-mono">{suggestion.keyword}</span>
+                        </p>
+                      </div>
+                      <div className="md:col-span-4">
+                        <select
+                          aria-label={`Categoria para ${suggestion.example}`}
+                          value={value}
+                          onChange={e => setSuggestionChoices(prev => ({ ...prev, [suggestion.keyword]: e.target.value }))}
+                          className="w-full px-3 py-2 bg-quantum-bg/50 border border-quantum-border rounded-xl text-quantum-fg text-sm focus:outline-none focus:ring-1 focus:ring-quantum-border appearance-none cursor-pointer"
+                        >
+                          <option value="">Escolher categoria...</option>
+                          {CATEGORIES.filter(cat => cat !== 'Diversos').map(cat => (
+                            <option key={cat} value={cat} className="bg-quantum-card text-quantum-fg">{cat}</option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="md:col-span-3">
+                        <button
+                          type="button"
+                          disabled={isSaving || !value}
+                          onClick={() => void handleAcceptSuggestion(suggestion.keyword, prefill)}
+                          className="w-full flex items-center justify-center gap-2 bg-quantum-accent hover:bg-quantum-accent disabled:opacity-50 disabled:cursor-not-allowed text-[var(--q-on-accent)] text-sm font-semibold rounded-xl transition-colors py-2 min-h-[44px]"
+                        >
+                          {isThisSaving ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : 'Criar regra'}
+                        </button>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          )}
 
           <div>
             <div className="flex items-center justify-between mb-4">
