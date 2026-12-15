@@ -9,6 +9,7 @@ import PayrollDeductionsReview from './PayrollDeductionsReview';
 import type { AnnualPayroll } from './parseRhnetAnnual';
 import { compareAnnualToPayslip } from './compareAnnualToPayslip';
 import { compareRhnetPayslips } from './compareRhnetPayslips';
+import { emptyEarningClassification, type EarningClassification } from './annualEarningsComposition';
 
 const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 const format = (value: Centavos) => brl.format(fromCentavos(value));
@@ -122,6 +123,16 @@ function AnnualSourceReview({ annual }: { annual: AnnualPayroll }) {
   </fieldset>;
 }
 
+// A classificação dos proventos é compartilhada entre a composição e o relatório e some ao trocar de PDF.
+function AnnualDocument({ payroll }: { payroll: AnnualPayroll }) {
+  const [classification, setClassification] = useState<EarningClassification>(emptyEarningClassification);
+  return <>
+    <AnnualPayrollPanel payroll={payroll} format={format} classification={classification} onClassificationChange={setClassification} />
+    <AnnualSourceReview annual={payroll} />
+    <AnnualPayrollReportPanel payroll={payroll} choices={classification.choices} />
+  </>;
+}
+
 function Reader() {
   const inputId = useId();
   const input = useRef<HTMLInputElement>(null);
@@ -153,11 +164,7 @@ function Reader() {
         Limpar conferência
       </button>}
     </div>
-    {document?.kind === 'annual' && <>
-      <AnnualPayrollPanel payroll={document.preview} format={format} />
-      <AnnualSourceReview annual={document.preview} />
-      <AnnualPayrollReportPanel payroll={document.preview} />
-    </>}
+    {document?.kind === 'annual' && <AnnualDocument payroll={document.preview} />}
     {preview && <div className="mt-4 space-y-4">
       <p role="status" className="text-sm font-medium">Totais conferidos até o centavo.</p>
       <dl className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
