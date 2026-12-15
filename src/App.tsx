@@ -21,6 +21,8 @@ import { useCategoryRules } from './hooks/useCategoryRules';
 import { useCategories } from './hooks/useCategories';
 import { useAppLogic } from './hooks/useAppLogic';
 import { useCreditCards } from './hooks/useCreditCards';
+import { hasUnconfirmedCurrentInvoiceTotal } from './lib/cardProjection';
+import { todayLocalISO } from './shared/lib/txDate';
 import { useDebts } from './hooks/useDebts';
 import { getAccountsLiabilitiesCoverage } from './features/transactions/accountsNetWorth';
 import { useAiConsent } from './hooks/useAiConsent';
@@ -241,12 +243,19 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
     recurring: { loading: recurringLoading, error: !!recurringError, readyForEstimates: recurringReady },
     cards: { loading: creditCardsLoading, readyForEstimates: creditCardsReady },
   });
+  const invoiceReferenceDate = todayLocalISO();
+  const accountsCardInvoiceDateUnconfirmed = useMemo(
+    () => currentPage === 'accounts' && historyCoverage === 'complete' && creditCardsReady &&
+      hasUnconfirmedCurrentInvoiceTotal(creditCards, transactions, invoiceReferenceDate),
+    [currentPage, historyCoverage, creditCardsReady, creditCards, transactions, invoiceReferenceDate],
+  );
   const accountsLiabilitiesCoverage = getAccountsLiabilitiesCoverage({
     cardsLoading: creditCardsLoading,
     cardsReady: creditCardsReady,
     debtsLoading,
     debtsReady: debtsError === null && (DATA_BACKEND !== 'supabase' || debtsReady === true),
     hasCards: creditCards.length > 0,
+    cardInvoiceDateUnconfirmed: accountsCardInvoiceDateUnconfirmed,
     historyCoverage,
   });
   // Saldo restante das dívidas ativas: passivo do patrimônio e do endividamento.

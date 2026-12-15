@@ -1,3 +1,4 @@
+import { parseGoNfceAccessEntry } from '../lib/nfceAccessEntry';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -214,6 +215,35 @@ describe('NfceImportPanel', () => {
     expect(screen.getByDisplayValue('1234,56')).toBeInTheDocument();
   });
 
+  it('mostra a data e os valores reconciliados da consulta sem gravar', () => {
+    const { onRecord } = setup();
+    const html = CLIPBOARD_HTML
+      .replace('<div id="totalNota">', '<div id="totalNota"><div id="linhaTotal"><label>Valor total R$:</label><span class="totalNumb">49,62</span></div><div id="linhaTotal"><label>Descontos R$:</label><span class="totalNumb">4,00</span></div>')
+      .replace('</body>', '<ul><li><strong>Emissão:</strong> 04/07/2026 10:30:00 - Via Consumidor</li></ul></body>');
+    pasteFormattedReceipt(html);
+    expect(screen.getByText(/Total da nota:/)).toHaveTextContent('45,62');
+    expect(screen.getByText(/Valor bruto dos produtos:/)).toHaveTextContent('49,62');
+    expect(screen.getByText(/Desconto informado:/)).toHaveTextContent('4,00');
+    expect(screen.getByText(/Emissão: 04\/07\/2026/)).toBeInTheDocument();
+    expect(onRecord).not.toHaveBeenCalled();
+  });
+
+  it('lê o HTML copiado mediante clique e mantém a revisão sem gravação', async () => {
+    const { onRecord } = setup();
+    const original = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+    const read = vi.fn().mockResolvedValue([{ types: ['text/html'], getType: vi.fn().mockResolvedValue({ text: async () => CLIPBOARD_HTML }) }]);
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { read } });
+    try {
+      fireEvent.click(screen.getByRole('button', { name: /ler consulta copiada/i }));
+      expect(await screen.findByText('ARROZ FICTÍCIO')).toBeInTheDocument();
+      expect(read).toHaveBeenCalledTimes(1);
+      expect(onRecord).not.toHaveBeenCalled();
+    } finally {
+      if (original) Object.defineProperty(navigator, 'clipboard', original);
+      else Reflect.deleteProperty(navigator, 'clipboard');
+    }
+  });
+
   it('abre revisão do código HTML de uma só nota mesmo sem contagem declarada', async () => {
     const { onRecord } = setup();
     await pasteAndAnalyze(CLIPBOARD_HTML.replace(/<div id="linhaTotal"><label>Qtd\. total de itens:<\/label>.*?<\/div>/, ''));
@@ -272,6 +302,20 @@ describe('NfceImportPanel', () => {
     expect(screen.queryByRole('button', { name: /registrar.*preços/i })).not.toBeInTheDocument();
     expect(onRecord).not.toHaveBeenCalled();
   });
+  it('sugere famílias sem alterar as descrições fiscais ou unir preços', async () => {
+    const { onRecord } = setup();
+    const html = CLIPBOARD_HTML.replace('ARROZ FICTÍCIO', 'ARROZ TIPO 1 C 5KG')
+      .replace('TOMATE FICTÍCIO', 'ARROZ TIPO 1 D 5KG');
+    pasteFormattedReceipt(html);
+    expect(screen.getAllByText(/Família sugerida: Arroz · Mercearia/)).toHaveLength(2);
+    expect(screen.getByText('ARROZ TIPO 1 C 5KG')).toBeInTheDocument();
+    expect(screen.getByText('ARROZ TIPO 1 D 5KG')).toBeInTheDocument();
+    expect(onRecord).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: /registrar 2 preços/i }));
+    await waitFor(() => expect(onRecord).toHaveBeenCalledTimes(2));
+    expect(onRecord.mock.calls.map(([item]) => item.productName)).toEqual(['ARROZ TIPO 1 C 5KG', 'ARROZ TIPO 1 D 5KG']);
+  });
+
   it('abre revisão ao colar a página formatada com os itens completos, sem gravar', () => {
     const { onRecord } = setup();
     pasteFormattedReceipt(CLIPBOARD_HTML);
@@ -368,6 +412,13 @@ describe('NfceImportPanel', () => {
     const official = screen.getByRole('link', { name: /abrir consulta oficial/i });
     expect(new URL(official.getAttribute('href')!).pathname).toBe(pathname);
     expect(official).toHaveAttribute('rel', 'noopener noreferrer');
+    expect(new URL(official.getAttribute('href')!).hostname).toBe('nfeweb.sefaz.go.gov.br');
+    if (_mode === 'chave em grupos') {
+      const direct = screen.getByRole('link', { name: /abrir nota pela chave na sefaz/i });
+      expect(new URL(direct.getAttribute('href')!).searchParams.get('p')).toBe(`${CHAVE_VALIDA}|3|1`);
+      expect(screen.queryByText('ARROZ TIPO 1 5KG')).not.toBeInTheDocument();
+      expect(onRecord).not.toHaveBeenCalled();
+    }
     await pasteAndAnalyze(XML_FIXTURE);
     expect(screen.getByText('ARROZ TIPO 1 5KG')).toBeInTheDocument();
     expect(screen.getByText('TOMATE KG')).toBeInTheDocument();
@@ -381,7 +432,7 @@ describe('NfceImportPanel', () => {
     const picture = new File(['fictício'], 'qr-ficticio.png', { type: 'image/png' });
     await userEvent.upload(screen.getByLabelText('Selecionar imagem do QR Code'), picture);
     const link = await screen.findByRole('link', { name: /abrir consulta oficial/i });
-    expect(link).toHaveAttribute('href', qrUrl);
+    expect(link).toHaveAttribute('href', qrUrl.replace('://nfe.sefaz', '://nfeweb.sefaz'));
     expect(readQr).toHaveBeenCalledWith(picture);
     expect(screen.getByRole('status')).toHaveTextContent('QR Code lido');
     expect(screen.queryByText('SUPERMERCADO EXEMPLO LTDA')).not.toBeInTheDocument();
@@ -616,4 +667,46 @@ describe('NfceImportPanel', () => {
     expect(await screen.findByTestId('nfce-tributos-ausentes')).toBeInTheDocument();
     expect(screen.queryByTestId('nfce-tributos')).not.toBeInTheDocument();
   });
+});
+
+describe('entrada assistida NFC-e de Goiás', () => {
+  it('valida a chave por dígito e tipo de nota, sem pôr a chave no link da consulta manual', () => {
+    const result = parseGoNfceAccessEntry(CHAVE_VALIDA);
+    expect(result).toMatchObject({ key: CHAVE_VALIDA, mode: 'key' });
+    expect(result?.consultationUrl).not.toContain(CHAVE_VALIDA);
+    const direct = new URL(result!.directConsultationUrl!);
+    expect(direct.origin + direct.pathname).toBe('https://nfeweb.sefaz.go.gov.br/nfeweb/sites/nfce/danfeNFCe');
+    expect(direct.searchParams.get('p')).toBe(`${CHAVE_VALIDA}|3|1`);
+    expect(parseGoNfceAccessEntry(CHAVE_VALIDA.slice(0, -1) + '1')).toBeNull();
+    expect(parseGoNfceAccessEntry('1' + CHAVE_VALIDA)).toBeNull();
+  });
+
+  it('usa apenas o parâmetro da nota na URL oficial ao ler o QR Code', () => {
+    const qr = parseGoNfceAccessEntry(`https://nfe.sefaz.go.gov.br/nfeweb/sites/nfce/danfeNFCe?tema=claro&p=${CHAVE_VALIDA}%7C3%7C1`);
+    expect(qr).toMatchObject({ key: CHAVE_VALIDA, mode: 'qr' });
+    const url = new URL(qr!.consultationUrl);
+    expect(url.searchParams.get('p')).toBe(`${CHAVE_VALIDA}|3|1`);
+    expect(url.searchParams.has('tema')).toBe(false);
+    expect(parseGoNfceAccessEntry(`https://example.org/?p=${CHAVE_VALIDA}`)).toBeNull();
+  });
+  it('aceita o QR oficial atual, converte QR antigo para HTTPS e recusa outros destinos', () => {
+    const path = '/nfeweb/sites/nfce/danfeNFCe';
+    const query = `?p=${CHAVE_VALIDA}%7C3%7C1`;
+    const current = `https://nfeweb.sefaz.go.gov.br${path}${query}`;
+    expect(parseGoNfceAccessEntry(current)?.consultationUrl).toBe(current);
+    expect(parseGoNfceAccessEntry(`http://nfe.sefaz.go.gov.br${path}${query}`)?.consultationUrl).toBe(current);
+    expect(parseGoNfceAccessEntry(`https://nfeweb.sefaz.go.gov.br.evil.invalid${path}${query}`)).toBeNull();
+    expect(parseGoNfceAccessEntry(`${current}&p=${CHAVE_VALIDA}`)).toBeNull();
+  });
+
+  it('não inventa dados do QR de contingência ao receber só a chave', () => {
+    // Chave sintética: tipo de emissão 9, com dígito verificador recalculado.
+    const body = CHAVE_VALIDA.slice(0, 34) + '9' + CHAVE_VALIDA.slice(35, 43);
+    const sum = [...body].reverse().reduce((total, digit, i) => total + Number(digit) * (i % 8 + 2), 0);
+    const remaining = 11 - sum % 11;
+    const key = body + String(remaining >= 10 ? 0 : remaining);
+    expect(parseGoNfceAccessEntry(key)).toMatchObject({ key, mode: 'key' });
+    expect(parseGoNfceAccessEntry(key)?.directConsultationUrl).toBeUndefined();
+  });
+
 });

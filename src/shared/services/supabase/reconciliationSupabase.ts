@@ -16,18 +16,24 @@ export interface ReconciliationResult {
   pendingCount: number;
 }
 
+function readSignedCents(value: unknown): Centavos | null {
+  const n = typeof value === 'string' && /^-?\d+$/.test(value) ? Number(value) : value;
+  return typeof n === 'number' && Number.isSafeInteger(n) ? n as Centavos : null;
+}
+
 export function parseReconciliation(data: unknown): ReconciliationResult | null {
   const row = Array.isArray(data) ? data[0] : data;
   if (!row || typeof row !== 'object') return null;
   const r = row as Record<string, unknown>;
-  if (typeof r['reference_date'] !== 'string') return null;
-  const pending = Number(r['pending_count']);
-  return {
-    referenceDate: r['reference_date'],
-    computedCents: centsFromBigint(r['computed_cents']),
-    differenceCents: centsFromBigint(r['difference_cents']),
-    pendingCount: Number.isSafeInteger(pending) && pending >= 0 ? pending : 0,
-  };
+  const date = r['reference_date'];
+  if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+  const utc = new Date(date + 'T00:00:00Z');
+  if (!Number.isFinite(utc.getTime()) || utc.toISOString().slice(0, 10) !== date) return null;
+  const computed = readSignedCents(r['computed_cents']);
+  const difference = readSignedCents(r['difference_cents']);
+  const pending = readSignedCents(r['pending_count']);
+  if (computed === null || difference === null || pending === null || pending < 0) return null;
+  return { referenceDate: date, computedCents: computed, differenceCents: difference, pendingCount: pending };
 }
 
 /** Mensagem curta para o usuário a partir do erro do banco (sem detalhes internos). */
@@ -53,7 +59,10 @@ export async function reconcileAccountSupabase(
     throw new Error(friendlyMessage(error.message));
   }
   const parsed = parseReconciliation(data);
-  if (!parsed) throw new Error('Não foi possível conferir o extrato agora.');
+  if (!parsed || parsed.referenceDate.slice(0, 7) !== month
+    || statementCents - parsed.computedCents !== parsed.differenceCents) {
+    throw new Error('Não foi possível confirmar o resultado da conferência. Confira a data e o saldo do extrato.');
+  }
   return parsed;
 }
 

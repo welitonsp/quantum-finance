@@ -68,6 +68,22 @@ describe('extractOFXStatementBalance', () => {
     expect(extractOFXStatementBalance(wrap('<LEDGERBAL><BALAMT>10.001<DTASOF>20261130</LEDGERBAL>'))).toBeNull();
   });
 
+  it.each(['texto20261130', '2026-1X1-30', '20261130extra', '202611301200', '20261130259999', '20261130120000[inválido]'])(
+    'não fabrica data de saldo com parte inválida: %s', raw => {
+      expect(extractOFXStatementBalance(wrap(
+        '<LEDGERBAL><BALAMT>120.00<DTASOF>' + raw + '</LEDGERBAL>',
+      ))).toBeNull();
+    },
+  );
+
+  it.each([
+    '<BALAMT>120.00<BALAMT>999.00<DTASOF>20261130',
+    '<BALAMT>120.00<DTASOF>20261130<DTASOF>20261201',
+    '<BALAMT><BALAMT>120.00<DTASOF>20261130',
+  ])('não escolhe entre dois valores de referência no mesmo bloco: %s', fields => {
+    expect(extractOFXStatementBalance(wrap('<LEDGERBAL>' + fields + '</LEDGERBAL>'))).toBeNull();
+  });
+
   it('devolve null quando o arquivo tem mais de uma conta', () => {
     const two = wrap('<LEDGERBAL><BALAMT>1.00<DTASOF>20261130</LEDGERBAL>') +
       wrap('<LEDGERBAL><BALAMT>2.00<DTASOF>20261130</LEDGERBAL>');

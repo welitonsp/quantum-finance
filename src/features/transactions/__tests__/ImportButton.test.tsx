@@ -319,6 +319,7 @@ it('explica como reexportar um OFX misto sem chegar à escolha de conta ou à gr
 
 it.each([
   ['OFX_INVALID_TRANSACTION_DATE', 'sem data válida'],
+  ['OFX_UNSUPPORTED_CURRENCY', 'em reais'],
   ['OFX_INVALID_TRANSACTION_AMOUNT', 'sem valor válido'],
   ['OFX_CONFLICTING_FITID', 'mesmo identificador com datas ou valores diferentes'],
 ])('pede um novo OFX para %s sem chegar à importação', async (code, explanation) => {
@@ -335,7 +336,7 @@ it.each([
   });
   const alert = await screen.findByRole('alert');
   expect(alert).toHaveTextContent(explanation);
-  expect(alert).toHaveTextContent(/Baixe um novo extrato no banco/);
+  expect(alert).toHaveTextContent(code === 'OFX_UNSUPPORTED_CURRENCY' ? /Exporte um extrato em reais/ : /Baixe um novo extrato no banco/);
   expect(alert).toHaveTextContent(/Nenhum lançamento foi importado/);
   expect(alert).not.toHaveTextContent(/detalhe interno/);
   expect(screen.queryByLabelText('Conta do extrato')).not.toBeInTheDocument();
@@ -518,6 +519,27 @@ describe('ImportButton — ajuste de saldo OFX', () => {
     const save = vi.fn();
     await openStatement([first], [{ ...first, id: 'anterior', accountId: 'acc-a' }], save, '2026-12-02');
     expect(await screen.findByText(/a data do saldo é anterior ao primeiro lançamento/)).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Ajustar saldo' })).not.toBeInTheDocument();
+    expect(balanceMock).not.toHaveBeenCalled();
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it('não usa saldo futuro para ajustar a conta, mas permite importar', async () => {
+    const save = vi.fn().mockResolvedValue({ added: 1, duplicates: 0 });
+    await openStatement([first], [], save, '2099-12-05');
+    fireEvent.click(await screen.findByRole('button', { name: 'Revisar vínculos' }));
+    expect(screen.getByText(/a data do saldo do extrato está no futuro/i)).toBeVisible();
+    expect(screen.queryByRole('checkbox', { name: /Ajustar saldo para/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Importar 1 transação' }));
+    await screen.findByText('Ingestão Concluída');
+    expect(save).toHaveBeenCalledOnce();
+    expect(balanceMock).not.toHaveBeenCalled();
+  });
+
+  it('não oferece ajuste isolado para saldo futuro em extrato reimportado', async () => {
+    const save = vi.fn();
+    await openStatement([first], [{ ...first, id: 'anterior', accountId: 'acc-a' }], save, '2099-12-05');
+    expect(await screen.findByText(/a data do saldo do extrato está no futuro/i)).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Ajustar saldo' })).not.toBeInTheDocument();
     expect(balanceMock).not.toHaveBeenCalled();
     expect(save).not.toHaveBeenCalled();

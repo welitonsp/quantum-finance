@@ -191,6 +191,58 @@ describe('TransferForm', () => {
     expect(mockCreateTransfer.mock.calls[3]?.[2]).not.toBe(mockCreateTransfer.mock.calls[0]?.[2]);
   });
 
+  function fillTransfer() {
+    fireEvent.change(screen.getByLabelText('Valor'), { target: { value: '10,00' } });
+    fireEvent.change(screen.getByLabelText('Conta de origem'), { target: { value: corrente.id } });
+    fireEvent.change(screen.getByLabelText('Conta de destino'), { target: { value: poupanca.id } });
+  }
+
+  it.each([
+    ['origem', [poupanca, cartao]],
+    ['destino', [corrente, cartao]],
+    ['origem', [{ ...corrente, type: 'cartao' as const }, poupanca]],
+  ])('pede para trocar conta de %s que deixou de estar disponível', (side, updated) => {
+    const onClose = vi.fn();
+    const view = render(<TransferForm uid="uid-test" accounts={ACCOUNTS} onClose={onClose} />);
+    fillTransfer();
+    view.rerender(<TransferForm uid="uid-test" accounts={updated} onClose={onClose} />);
+    expect(screen.getByRole('alert')).toHaveTextContent('conta de ' + side + ' não está mais disponível');
+    expect(screen.getByRole('button', { name: /Registrar transferência/ })).toBeDisabled();
+    fireEvent.submit(screen.getByLabelText('Valor').closest('form')!);
+    expect(mockCreateTransfer).not.toHaveBeenCalled();
+  });
+
+  it('não fecha por Esc sem confirmar quando a resposta anterior ficou pendente', async () => {
+    mockCreateTransfer.mockRejectedValueOnce(new TransferOutcomeUnknownError());
+    const { onClose } = setup();
+    fillTransfer();
+    fireEvent.click(screen.getByRole('button', { name: /Registrar transferência/ }));
+    await screen.findByRole('button', { name: 'Confirmar mesma transferência' });
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Continuar conferindo' }));
+    expect(screen.queryByRole('button', { name: 'Sair e conferir em Movimentações' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sair e conferir em Movimentações' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('preserva o pedido original quando a lista de contas muda depois do envio incerto', async () => {
+    mockCreateTransfer.mockRejectedValueOnce(new TransferOutcomeUnknownError());
+    const onClose = vi.fn();
+    const view = render(<TransferForm uid="uid-test" accounts={ACCOUNTS} onClose={onClose} />);
+    fillTransfer();
+    fireEvent.click(screen.getByRole('button', { name: /Registrar transferência/ }));
+    await screen.findByRole('button', { name: 'Confirmar mesma transferência' });
+    view.rerender(<TransferForm uid="uid-test" accounts={[cartao]} onClose={onClose} />);
+    expect(screen.getByLabelText('Conta de origem')).toHaveDisplayValue('Corrente');
+    expect(screen.getByLabelText('Conta de destino')).toHaveDisplayValue('Poupança');
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar mesma transferência' }));
+    await screen.findByText('Transferência registrada!');
+    expect(mockCreateTransfer.mock.calls).toHaveLength(2);
+    expect(mockCreateTransfer.mock.calls[1]).toEqual(mockCreateTransfer.mock.calls[0]);
+  });
+
   it('mostra sucesso e fecha após o timer', async () => {
     const { onClose } = setup();
     fireEvent.change(screen.getByLabelText('Valor'),            { target: { value: '10,00' } });

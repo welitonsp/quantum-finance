@@ -221,7 +221,7 @@ describe('AccountsManager', () => {
 });
 
 describe('AccountsManager — cobertura de faturas e dívidas', () => {
-  it.each(['loading', 'unavailable', 'history'] as const)('preserva ativos e esconde totais dependentes com cobertura %s', coverage => {
+  it.each(['loading', 'unavailable', 'history', 'payment-date'] as const)('preserva ativos e esconde totais dependentes com cobertura %s', coverage => {
     mockUseAccounts.mockReturnValue({
       accounts: [account({ type: 'corrente', balance: cents(100000) })],
       loadingAccounts: false, addAccount: vi.fn(), updateAccount: mockUpdateAccount, removeAccount: mockRemoveAccount,
@@ -233,7 +233,7 @@ describe('AccountsManager — cobertura de faturas e dívidas', () => {
     expect(summary.getByText(/R\$\s*1\.000,00/)).toBeVisible();
     expect(summary.getAllByText('—')).toHaveLength(2);
     expect(summary.queryByText(/Inclui/)).not.toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent(/Faturas e dívidas|confirmação das faturas e dívidas|histórico completo de lançamentos/i);
+    expect(screen.getByRole('status')).toHaveTextContent(/Faturas e dívidas|confirmação das faturas e dívidas|histórico completo de lançamentos|Confira a data de pagamento da fatura/i);
 
     rerender(<AccountsManager uid="uid-test" liabilitiesCoverage="complete" cardInvoiceCents={0} debtsRemainingCents={0} />);
     expect(summary.getByText(/R\$\s*0,00/)).toBeVisible();

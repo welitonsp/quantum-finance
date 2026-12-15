@@ -20,6 +20,7 @@ import { useAccounts } from '../../hooks/useAccounts';
 import { useCreditCards } from '../../hooks/useCreditCards';
 import { detectInvoicePayments, listImportInvoiceTargets, applyConfirmedInvoiceTarget, type ImportInvoiceTarget } from './import/invoicePaymentMatch';
 import { DATA_BACKEND } from '../../shared/config/backend';
+import { todayLocalISO } from '../../shared/lib/txDate';
 import { formatBRL } from '../../shared/types/money';
 import { applyStatementBalanceSupabase } from '../../shared/services/supabase/reconciliationSupabase';
 import { listTransactionsInPeriodForDedupe } from '../../shared/services/supabase/transactionRepoSupabase';
@@ -28,6 +29,7 @@ import {
   OFX_MULTIPLE_STATEMENTS, OFX_MULTIPLE_STATEMENTS_MESSAGE,
   type OFXStatementBalance,
 } from '../../shared/lib/ofxStatementBalance';
+import { OFX_UNSUPPORTED_CURRENCY, OFX_UNSUPPORTED_CURRENCY_MESSAGE } from '../../shared/lib/ofxCurrency';
 import { OFX_INVALID_TRANSACTION_DATE, OFX_INVALID_TRANSACTION_DATE_MESSAGE } from '../../shared/lib/ofxTransactionDate';
 import { OFX_INVALID_TRANSACTION_AMOUNT, OFX_INVALID_TRANSACTION_AMOUNT_MESSAGE } from '../../shared/lib/ofxTransactionAmount';
 import { OFX_CONFLICTING_FITID, OFX_CONFLICTING_FITID_MESSAGE } from '../../shared/lib/ofxFitId';
@@ -116,7 +118,8 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
   );
   const canApplyBalance = statementBalance !== null && fileFirstDate !== null;
   const balancePredatesStatement = statementBalance !== null && fileFirstDate !== null && statementBalance.date < fileFirstDate;
-  const canOfferBalance = canApplyBalance && !balancePredatesStatement && !!targetAccount && balanceHasActiveCoverage &&
+  const balanceInFuture = statementBalance !== null && statementBalance.date > todayLocalISO();
+  const canOfferBalance = canApplyBalance && !balancePredatesStatement && !balanceInFuture && !!targetAccount && balanceHasActiveCoverage &&
     statementOverlaps.length === 0 && preview.length === stats.importable && !preview.some(tx => tx._importOccurrence);
   const { parseFile, parseFileWithMapping } = useParserWorker();
 
@@ -251,6 +254,11 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
         const err = rawErr as ParseError;
         if (err.code === OFX_MULTIPLE_STATEMENTS) {
           setErrorMessage(OFX_MULTIPLE_STATEMENTS_MESSAGE);
+          setStatus('error');
+          return;
+        }
+        if (err.code === OFX_UNSUPPORTED_CURRENCY) {
+          setErrorMessage(OFX_UNSUPPORTED_CURRENCY_MESSAGE);
           setStatus('error');
           return;
         }
@@ -444,6 +452,10 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
   /** Ajusta o saldo da conta pelo saldo do extrato. Falha aqui não desfaz a importação. */
   const applyBalance = useCallback(async (accountId: string | null): Promise<boolean> => {
     if (!accountId || !statementBalance || !fileFirstDate || balancePredatesStatement) return false;
+    if (statementBalance.date > todayLocalISO()) {
+      toast.error('Saldo mantido: a data do saldo do extrato está no futuro.');
+      return false;
+    }
     try {
       await applyStatementBalanceSupabase(accountId, statementBalance.date, statementBalance.cents, fileFirstDate);
       toast.success(`Ajuste aplicado com base no saldo de ${formatBRL(statementBalance.cents)} em ${statementBalance.date.split('-').reverse().join('/')}.`);
@@ -679,6 +691,8 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
                           {canApplyBalance && statementBalance && targetAccount && (
                             balancePredatesStatement ? (
                               <p className="text-xs text-quantum-fgMuted">O saldo não será ajustado porque a data do saldo é anterior ao primeiro lançamento do arquivo.</p>
+                            ) : balanceInFuture ? (
+                              <p className="text-xs text-quantum-fgMuted">O saldo não será ajustado porque a data do saldo do extrato está no futuro.</p>
                             ) : canOfferBalance ? (
                               <div className="space-y-1 text-xs text-quantum-fgMuted">
                                 {preview.length > 0 ? (
