@@ -93,6 +93,8 @@ export const FIREBASE_ERROR_OPERATIONS = [
   'nfce_tributos_save',
   'product_alias_load',
   'product_alias_save',
+  'nfce_ledger_save',
+  'nfce_ledger_load',
   'shared_groups_load',
   'shared_group_create',
   'shared_group_delete',
