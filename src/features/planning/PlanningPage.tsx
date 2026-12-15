@@ -43,7 +43,7 @@ export default function PlanningPage({ uid }: Props) {
         subtitle="Orçamentos por categoria e metas de poupança"
       />
 
-      <RemuneracaoPanel uid={uid} />
+      <RemuneracaoPanel uid={uid} accounts={accounts} />
 
       {/* Orçamentos */}
       <section aria-labelledby="budgets-heading">

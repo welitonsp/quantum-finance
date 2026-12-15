@@ -7,6 +7,9 @@ import type { RhnetDocument, RhnetPreview } from './readRhnetPayslip';
 import PayrollDeductionsReview from './PayrollDeductionsReview';
 import type { AnnualPayroll } from './parseRhnetAnnual';
 import { compareAnnualToPayslip } from './compareAnnualToPayslip';
+import type { Account } from '../../shared/types/transaction';
+import { DATA_BACKEND } from '../../shared/config/backend';
+import PayrollCreditReview from './PayrollCreditReview';
 import { compareRhnetPayslips } from './compareRhnetPayslips';
 
 const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -121,7 +124,7 @@ function AnnualSourceReview({ annual }: { annual: AnnualPayroll }) {
   </fieldset>;
 }
 
-function Reader() {
+function Reader({ uid, accounts }: { uid: string; accounts: readonly Account[] }) {
   const inputId = useId();
   const input = useRef<HTMLInputElement>(null);
   const { state, read, clear } = useLocalPayslip();
@@ -156,16 +159,17 @@ function Reader() {
       </ul>
       <PayrollDeductionsReview preview={preview} format={format} />
       <Comparison primary={preview} />
+      {DATA_BACKEND === 'supabase' && <PayrollCreditReview uid={uid} accounts={accounts} preview={preview} format={format} />}
     </div>}
   </>;
 }
 
-export default function RemuneracaoPanel({ uid }: { uid: string }) {
+export default function RemuneracaoPanel({ uid, accounts = [] }: { uid: string; accounts?: readonly Account[] }) {
   const { isPrivacyMode } = usePrivacy();
   const heading = useId();
   return <section aria-labelledby={heading} className="space-y-3 rounded-xl border border-quantum-fgMuted/25 p-4 text-quantum-fg">
     <h2 id={heading} className="text-base font-semibold">Remuneração</h2>
     <p className="text-sm text-quantum-fgMuted">Confira um contracheque ou uma ficha financeira anual do RHNet neste dispositivo. Nada é salvo ou lançado em Movimentações nesta etapa.</p>
-    {isPrivacyMode ? <p className="text-sm">A conferência fica oculta no modo privacidade.</p> : <Reader key={uid} />}
+    {isPrivacyMode ? <p className="text-sm">A conferência fica oculta no modo privacidade.</p> : <Reader key={uid} uid={uid} accounts={accounts} />}
   </section>;
 }
