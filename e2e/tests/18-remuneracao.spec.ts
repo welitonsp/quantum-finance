@@ -48,8 +48,8 @@ test('confere duas páginas no RHNet sem persistir e recusa leitura parcial', as
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/');
   await dismissOnboardingIfPresent(page);
-  await page.getByRole('navigation', { name: 'Módulos do sistema' }).getByRole('button', { name: 'Planejamento', exact: true }).click();
-  const section = page.getByRole('region', { name: 'Remuneração', exact: true });
+  await page.getByRole('navigation', { name: 'Módulos do sistema' }).getByRole('button', { name: 'Remuneração', exact: true }).click();
+  const section = page.getByRole('region', { name: 'Conferência do RHNet', exact: true });
   const fileInput = section.getByLabel('Selecionar contracheque em PDF');
   const writes: string[] = [];
   page.on('request', request => {
@@ -86,8 +86,8 @@ test('explica o líquido entre meses apenas com confirmação e apaga comparaç�
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/');
   await dismissOnboardingIfPresent(page);
-  await page.getByRole('navigation', { name: 'Módulos do sistema' }).getByRole('button', { name: 'Planejamento', exact: true }).click();
-  const section = page.getByRole('region', { name: 'Remuneração', exact: true });
+  await page.getByRole('navigation', { name: 'Módulos do sistema' }).getByRole('button', { name: 'Remuneração', exact: true }).click();
+  const section = page.getByRole('region', { name: 'Conferência do RHNet', exact: true });
   const input = section.getByLabel('Selecionar contracheque em PDF');
   const pdf = (prior = false) => ({ name: 'fixture.pdf', mimeType: 'application/pdf', buffer: fixture({ prior }) });
   await input.setInputFiles(pdf());
@@ -119,8 +119,8 @@ test('categoriza desconto em folha na prévia e descarta a escolha ao trocar ou 
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/');
   await dismissOnboardingIfPresent(page);
-  await page.getByRole('navigation', { name: 'Módulos do sistema' }).getByRole('button', { name: 'Planejamento', exact: true }).click();
-  const section = page.getByRole('region', { name: 'Remuneração', exact: true });
+  await page.getByRole('navigation', { name: 'Módulos do sistema' }).getByRole('button', { name: 'Remuneração', exact: true }).click();
+  const section = page.getByRole('region', { name: 'Conferência do RHNet', exact: true });
   const input = section.getByLabel('Selecionar contracheque em PDF');
   const pdf = (prior = false) => ({ name: 'fixture.pdf', mimeType: 'application/pdf', buffer: fixture({ prior }) });
   const group = section.getByRole('group', { name: 'Revisar descontos em folha' });
@@ -203,8 +203,8 @@ test('abre a ficha anual local, mantém meses em branco e recusa total divergent
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/');
   await dismissOnboardingIfPresent(page);
-  await page.getByRole('navigation', { name: 'Módulos do sistema' }).getByRole('button', { name: 'Planejamento', exact: true }).click();
-  const section = page.getByRole('region', { name: 'Remuneração', exact: true });
+  await page.getByRole('navigation', { name: 'Módulos do sistema' }).getByRole('button', { name: 'Remuneração', exact: true }).click();
+  const section = page.getByRole('region', { name: 'Conferência do RHNet', exact: true });
   const input = section.getByLabel('Selecionar contracheque em PDF');
   const writes: string[] = [];
   page.on('request', request => {
@@ -235,8 +235,8 @@ test('explica a variação entre competências da ficha anual e limpa a análise
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/');
   await dismissOnboardingIfPresent(page);
-  await page.getByRole('navigation', { name: 'Módulos do sistema' }).getByRole('button', { name: 'Planejamento', exact: true }).click();
-  const section = page.getByRole('region', { name: 'Remuneração', exact: true });
+  await page.getByRole('navigation', { name: 'Módulos do sistema' }).getByRole('button', { name: 'Remuneração', exact: true }).click();
+  const section = page.getByRole('region', { name: 'Conferência do RHNet', exact: true });
   const input = section.getByLabel('Selecionar contracheque em PDF');
   const select = (buffer: Buffer) => input.setInputFiles({ name: 'ficha-ficticia.pdf', mimeType: 'application/pdf', buffer });
   await select(annualFixture());
@@ -270,8 +270,8 @@ test('filtra relatório anual e baixa apenas as rubricas exibidas em CSV e PDF',
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/');
   await dismissOnboardingIfPresent(page);
-  await page.getByRole('navigation', { name: 'Módulos do sistema' }).getByRole('button', { name: 'Planejamento', exact: true }).click();
-  const section = page.getByRole('region', { name: 'Remuneração', exact: true });
+  await page.getByRole('navigation', { name: 'Módulos do sistema' }).getByRole('button', { name: 'Remuneração', exact: true }).click();
+  const section = page.getByRole('region', { name: 'Conferência do RHNet', exact: true });
   const input = section.getByLabel('Selecionar contracheque em PDF');
   const select = (buffer: Buffer) => input.setInputFiles({ name: 'ficha-ficticia.pdf', mimeType: 'application/pdf', buffer });
   await select(annualFixture());
@@ -317,8 +317,8 @@ test('filtra relatório anual e baixa apenas as rubricas exibidas em CSV e PDF',
 test('classifica proventos só depois de escolha explícita na ficha anual', async ({ page }) => {
   await page.goto('/');
   await dismissOnboardingIfPresent(page);
-  await page.getByRole('navigation', { name: 'Módulos do sistema' }).getByRole('button', { name: 'Planejamento', exact: true }).click();
-  const section = page.getByRole('region', { name: 'Remuneração', exact: true });
+  await page.getByRole('navigation', { name: 'Módulos do sistema' }).getByRole('button', { name: 'Remuneração', exact: true }).click();
+  const section = page.getByRole('region', { name: 'Conferência do RHNet', exact: true });
   const input = section.getByLabel('Selecionar contracheque em PDF');
   const select = () => input.setInputFiles({ name: 'ficha-ficticia.pdf', mimeType: 'application/pdf', buffer: annualFixture() });
   await select();
@@ -349,8 +349,8 @@ test('classifica proventos só depois de escolha explícita na ficha anual', asy
 test('confere as duas fontes da mesma competência sem combinar documentos divergentes', async ({ page }) => {
   await page.goto('/');
   await dismissOnboardingIfPresent(page);
-  await page.getByRole('navigation', { name: 'Módulos do sistema' }).getByRole('button', { name: 'Planejamento', exact: true }).click();
-  const section = page.getByRole('region', { name: 'Remuneração', exact: true });
+  await page.getByRole('navigation', { name: 'Módulos do sistema' }).getByRole('button', { name: 'Remuneração', exact: true }).click();
+  const section = page.getByRole('region', { name: 'Conferência do RHNet', exact: true });
   const input = section.getByLabel('Selecionar contracheque em PDF ou ficha anual');
   await input.setInputFiles({ name: 'anual-ficticia.pdf', mimeType: 'application/pdf', buffer: annualFixture() });
   const group = section.getByRole('group', { name: 'Conferir ficha com contracheque' });

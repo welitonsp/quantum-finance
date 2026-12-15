@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigation } from '../contexts/NavigationContext';
 import {
   LayoutDashboard, Clock, Target, ShieldCheck, Settings, LogOut,
-  BrainCircuit, ShoppingBag,
+  BrainCircuit, ShoppingBag, Banknote,
   PieChart, X, ChevronRight, Search,
   type LucideIcon,
 } from 'lucide-react';
@@ -32,7 +32,7 @@ interface Props {
 const SIDEBAR_GROUPS_STORAGE_KEY = 'quantum_sidebar_groups';
 const DEFAULT_OPEN = new Set(['Navegação']); // grupo único sempre aberto
 
-/** Navegação final: 7 destinos principais (F-12 PR-C6) */
+/** Navegação final: 8 destinos principais (F-12 PR-C6; Remuneração em 15/12) */
 const NAV_GROUPS: NavGroup[] = [
   {
     title: 'Navegação',
@@ -40,6 +40,7 @@ const NAV_GROUPS: NavGroup[] = [
       { id: 'dashboard', icon: LayoutDashboard, label: 'Hoje'            },
       { id: 'history',   icon: Clock,           label: 'Movimentações'   },
       { id: 'planning',  icon: Target,          label: 'Planejamento'    },
+      { id: 'remuneracao', icon: Banknote,      label: 'Remuneração'     },
       { id: 'reports',   icon: PieChart,        label: 'Análises'        },
       { id: 'shopping',  icon: ShoppingBag,     label: 'Compras'         },
       { id: 'copilot',   icon: BrainCircuit,    label: 'IA'              },
