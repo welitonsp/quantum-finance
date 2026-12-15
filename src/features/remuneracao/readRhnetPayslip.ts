@@ -49,13 +49,18 @@ export function parseRhnetPayslip(pages: Cell[][]) {
   const rubrics: Rubric[] = [];
   const references = new Set<string>();
   let totals: Totals | null = null;
+  let continuationColumns: { label: number; quantity: number; value: number } | null = null;
+  let sawSplitRubric = false;
   for (const page of pages) {
     if (!page.length) fail();
     const rows = lines(page);
-    let columns: { label: number; quantity: number; value: number } | null = null;
+    let columns: { label: number; quantity: number; value: number } | null = sawSplitRubric ? continuationColumns : null;
     let previous: Rubric | undefined;
     let previousY = 0;
-    for (const [index, row] of rows.entries()) {
+    const pairedRows = new Set<number>();
+    for (const [index, initialRow] of rows.entries()) {
+      if (pairedRows.has(index)) continue;
+      let row = initialRow;
       const labels = row.map(c => folded(c.text));
       const refIndex = labels.findIndex(l => /^REFERENCIA(?:\s*:.*)?$/.test(l));
       if (refIndex >= 0) {
@@ -88,6 +93,7 @@ export function parseRhnetPayslip(pages: Cell[][]) {
       if (header >= 0 && qtde > header && amount > qtde) {
         if (totals) fail();
         columns = { label: row[header]!.x, quantity: row[qtde]!.x, value: row[amount]!.x };
+        continuationColumns = columns;
         previous = undefined;
         continue;
       }
@@ -95,6 +101,18 @@ export function parseRhnetPayslip(pages: Cell[][]) {
       const first = row[0]!;
       const { label: labelX, quantity: quantityX, value: valueX } = columns;
       const valueStart = Math.max(valueX - 65, quantityX + 52);
+      // Na impressão do RHNet uma rubrica longa pode ter quantidade e valor
+      // na linha imediatamente abaixo. Não aceite uma linha de outro código.
+      const next = rows[index + 1];
+      if (next && CODE.test(row.filter(c => c.x < quantityX - 10).map(c => c.text).join(' ')) &&
+          row.every(c => c.x < quantityX - 10) && first.y - next[0]!.y <= 8 &&
+          next.every(c => c.x >= quantityX - 10) &&
+          next.filter(c => c.x >= valueStart).length === 1 &&
+          next.some(c => c.x >= valueStart && MONEY.test(c.text))) {
+        row = [...row, ...next];
+        pairedRows.add(index + 1);
+        sawSplitRubric = true;
+      }
       const valueCells = row.filter(c => c.x >= valueStart);
       const labelCells = row.filter(c => c.x < quantityX - 10);
       const quantityCells = row.filter(c => c.x >= quantityX - 10 && c.x < valueStart).map(c => c.text);
@@ -157,6 +175,7 @@ async function readRhnetCells(file: File): Promise<Cell[][]> {
     for (let number = 1; number <= pdf.numPages; number++) {
       const page = await pdf.getPage(number);
       try {
+        const viewport = page.getViewport({ scale: 1 });
         const { items } = await page.getTextContent();
         count += items.length;
         if (count > MAX_CELLS) fail();
@@ -165,7 +184,10 @@ async function readRhnetCells(file: File): Promise<Cell[][]> {
           if (!('str' in item)) continue;
           const [,,,, x, y] = item.transform;
           const text = item.str.trim().replace(/\s+/g, ' ');
-          if (text && x !== undefined && y !== undefined) cells.push({ text, x, y, width: item.width });
+          if (text && x !== undefined && y !== undefined) {
+            const [displayX, displayY] = viewport.convertToViewportPoint(x, y);
+            cells.push({ text, x: displayX, y: -displayY, width: item.width });
+          }
         }
         pages.push(cells);
       } finally {
