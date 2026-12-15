@@ -71,6 +71,23 @@ try {
   }
   assert(websocketMessages.some(s => s.includes('accounts:')));
   console.log('PASS: servidor confirmou inscrição no Postgres Changes, não só abertura do canal.');
+  // A confirmação da inscrição não prova que o fluxo de alterações já existe: no
+  // Realtime local frio, o slot lógico temporário é criado em paralelo à inscrição
+  // e só captura o que for gravado depois dele. Uma gravação logo após a confirmação
+  // pode se perder para sempre (0 quadros, não atraso). Antes de exigir que a tela
+  // reaja, prove que o servidor já entrega alterações: regrave o nome da conta (sem
+  // mudar saldo) até um quadro chegar. As verificações seguintes continuam estritas.
+  const probeDeadline = Date.now() + 60000;
+  let probeWrites = 0;
+  while (observedChangeFrames === 0 && Date.now() < probeDeadline) {
+    check(await owner.from('accounts').update({ name: 'Corrente fictícia' }).eq('id', bank.id), 'Sondar fluxo do Realtime');
+    probeWrites += 1;
+    await expect.poll(() => observedChangeFrames, { timeout: 2000 }).toBeGreaterThan(0).catch(() => {});
+  }
+  if (observedChangeFrames === 0) {
+    throw new Error(`Realtime local não entregou nenhuma alteração após ${probeWrites} gravações de sonda; ambiente, não a tela.`);
+  }
+  console.log(`PASS: fluxo de alterações do Realtime entregando (sonda após ${probeWrites} gravação/ões).`);
   const totals = page.getByRole('region', { name: 'Resumo das contas' });
   await expect(totals.getByText(/6\.160,00/)).toBeVisible();
   await page.getByRole('button', { name: 'Comparar extrato de Corrente fictícia' }).click();
@@ -98,6 +115,7 @@ try {
     await expect(receipt).toBeVisible();
   }
   await confirm();
+  const framesBeforeInsert = observedChangeFrames;
   const tx = check(await owner.from('transactions').insert({
     description: 'Movimentação fictícia', value_cents: 2000, type: 'saida',
     category: 'Teste', date: new Date().toISOString().slice(0, 10), account_id: bank.id,
@@ -105,7 +123,7 @@ try {
   try {
     await expect(receipt).toHaveCount(0, { timeout: 15000 });
   } catch (error) {
-    console.error(`Realtime status após lançamento: inscrição Postgres confirmada=${postgresSubscribed}; quadros de alteração recebidos=${observedChangeFrames}.`);
+    console.error(`Realtime status após lançamento: inscrição Postgres confirmada=${postgresSubscribed}; quadros de alteração recebidos após o lançamento=${observedChangeFrames - framesBeforeInsert}.`);
     throw error;
   }
   console.log('PASS: lançamento real no Supabase local invalida a confirmação via Realtime.');
