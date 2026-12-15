@@ -1,5 +1,6 @@
 import { useId, useState } from 'react';
 import type { Centavos } from '../../shared/types/money';
+import AnnualEarningsCompositionPanel from './AnnualEarningsCompositionPanel';
 import AnnualPayrollComparison from './AnnualPayrollComparison';
 import { annualMonths, type AnnualPayroll } from './parseRhnetAnnual';
 
@@ -63,6 +64,7 @@ export default function AnnualPayrollPanel({ payroll, format }: {
     </div>
 
     <AnnualPayrollComparison payroll={payroll} format={format} />
+    <AnnualEarningsCompositionPanel payroll={payroll} />
 
     <div className="space-y-2">
       <label htmlFor={monthId} className="text-sm font-semibold">Ver rubricas do mês</label>
