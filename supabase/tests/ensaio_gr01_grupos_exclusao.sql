@@ -58,7 +58,12 @@ begin
       perform pg_temp.login(victim);
       -- Mesmo caminho do app: a RPC do próprio usuário, com login recente.
       execute 'set local role authenticated';
-      perform public.delete_my_account();
+      begin
+        perform public.delete_my_account();
+      exception when sqlstate 'QF409' then
+        -- Depois da decisão D1: valor em aberto bloqueia a exclusão.
+        label := label || ' — bloqueado';
+      end;
       execute 'reset role';
     end if;
     select label,
