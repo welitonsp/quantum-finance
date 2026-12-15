@@ -135,7 +135,15 @@ export default function TransactionsManager({
     shouldShowDateScopeNotice,
     activeFilters,
     clearAllFilters,
+    filterTransactions,
   } = useTransactionFilters(transactions, categories);
+
+  // MOV01: exportação completa = histórico inteiro com o mesmo filtro da tela,
+  // inclusive a categoria aplicada no servidor (nunca itens de outro filtro).
+  const filterFullHistory = useCallback((all: Transaction[]) => {
+    const category = serverCategoryFilter.trim();
+    return filterTransactions(category ? all.filter(tx => tx.category === category) : all);
+  }, [filterTransactions, serverCategoryFilter]);
 
   // ── Seleção e ações em lote (hook extraído) ───────────────────────────────
   const {
@@ -345,6 +353,8 @@ export default function TransactionsManager({
         filtered={filtered}
         transactions={transactions}
         {...(effectiveUid ? { loadReportTransactions: () => transactionRepo.getTransactions(effectiveUid) } : {})}
+        hasMoreTransactions={hasMoreTransactions}
+        filterFullHistory={filterFullHistory}
         accountNames={accountNames}
         reportPickerOpen={reportPickerOpen}
         setReportPickerOpen={setReportPickerOpen}
@@ -355,9 +365,11 @@ export default function TransactionsManager({
         searchRef={searchRef}
       />
 
-      {searching && hasMoreTransactions && filtered.length > 0 && (
+      {searching && hasMoreTransactions && (
         <p role="status" className="border-b border-quantum-border px-4 py-2 text-xs text-quantum-fgMuted">
-          Busca nos lançamentos carregados. Carregue mais para procurar nas movimentações anteriores.
+          {filtered.length > 0
+            ? 'Busca nos lançamentos carregados. Carregue mais para procurar nas movimentações anteriores.'
+            : `Nada encontrado nos ${transactions.length} lançamentos carregados. Carregue mais para procurar nas movimentações anteriores.`}
         </p>
       )}
 
