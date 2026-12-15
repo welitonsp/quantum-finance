@@ -258,3 +258,46 @@ describe('DataPrivacyPanel dentro do modal — Escape na confirmação de exclus
     expect(onClose).not.toHaveBeenCalled();
   });
 });
+
+describe('CategorySettings — sugestões para Diversos', () => {
+  const diversos = (description: string, category = 'Diversos') =>
+    ({ id: description + category + Math.random(), description, category, type: 'saida', date: '2026-12-01' }) as never;
+
+  it('não mostra sugestões sem lançamentos (ex.: modo privacidade)', () => {
+    render(<CategorySettings uid="uid-test" onClose={vi.fn()} />);
+    expect(screen.queryByTestId('category-rule-suggestions')).not.toBeInTheDocument();
+  });
+
+  it('lista descrições repetidas em Diversos e cria a regra com a categoria escolhida', async () => {
+    render(
+      <CategorySettings
+        uid="uid-test"
+        onClose={vi.fn()}
+        transactions={[diversos('Posto Shell 01'), diversos('Posto Shell 02'), diversos('Avulso')]}
+      />,
+    );
+    const list = screen.getByTestId('category-rule-suggestions');
+    expect(list).toHaveTextContent('Posto Shell 01');
+    expect(list).toHaveTextContent('2 lançamentos');
+    expect(list).not.toHaveTextContent('Avulso');
+
+    const button = screen.getByRole('button', { name: 'Criar regra' });
+    expect(button).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('Categoria para Posto Shell 01'), { target: { value: 'Transporte' } });
+    fireEvent.click(button);
+    await waitFor(() => expect(h.addRule).toHaveBeenCalledWith('posto shell', 'Transporte'));
+  });
+
+  it('pré-seleciona a categoria já usada para a mesma descrição', async () => {
+    render(
+      <CategorySettings
+        uid="uid-test"
+        onClose={vi.fn()}
+        transactions={[diversos('Drogasil'), diversos('Drogasil'), diversos('Drogasil', 'Saúde')]}
+      />,
+    );
+    expect(screen.getByLabelText('Categoria para Drogasil')).toHaveValue('Saúde');
+    fireEvent.click(screen.getByRole('button', { name: 'Criar regra' }));
+    await waitFor(() => expect(h.addRule).toHaveBeenCalledWith('drogasil', 'Saúde'));
+  });
+});
