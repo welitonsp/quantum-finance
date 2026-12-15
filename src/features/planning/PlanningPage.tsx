@@ -6,7 +6,7 @@ import { useFinancialMetrics } from '../../hooks/useFinancialMetrics';
 import { useAccounts } from '../../hooks/useAccounts';
 import BudgetWidget from '../../components/BudgetWidget';
 import GoalsPanel from '../../components/GoalsPanel';
-import RemuneracaoPanel from '../remuneracao/RemuneracaoPanel';
+import { useNavigation } from '../../contexts/NavigationContext';
 import { LoadingPage } from '../../shared/components/ui';
 import { toCentavos } from '../../shared/types/money';
 import type { Centavos } from '../../shared/types/money';
@@ -33,6 +33,7 @@ export default function PlanningPage({ uid }: Props) {
     [metrics],
   );
 
+  const { setCurrentPage } = useNavigation();
   if (loading) return <LoadingPage label="Carregando planejamento..." />;
 
   return (
@@ -43,7 +44,10 @@ export default function PlanningPage({ uid }: Props) {
         subtitle="Orçamentos por categoria e metas de poupança"
       />
 
-      <RemuneracaoPanel uid={uid} />
+      <button type="button" onClick={() => setCurrentPage('remuneracao')}
+        className="rounded-lg border border-quantum-fgMuted/30 px-4 py-3 text-left text-sm font-medium hover:underline">
+        Abrir Remuneração <span aria-hidden="true">→</span>
+      </button>
 
       {/* Orçamentos */}
       <section aria-labelledby="budgets-heading">

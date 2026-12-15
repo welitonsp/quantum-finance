@@ -61,7 +61,7 @@ const NAV_IDS = new Set([
   'go-dashboard','go-history','go-reports','go-accounts','go-cards',
   'go-recurring','go-debts','go-simulation','go-ir',
   'go-shopping','go-purchase-simulator','go-shared-finance',
-  'go-quantum','go-anti-tarifa','go-timeline','go-planning','go-patrimonio','go-copilot','go-cofre','go-calendar',
+  'go-quantum','go-anti-tarifa','go-timeline','go-remuneracao','go-planning','go-patrimonio','go-copilot','go-cofre','go-calendar',
 ]);
 
 interface BuildCommandsArgs {
@@ -92,6 +92,7 @@ function buildCommands({ navigate, togglePrivacy, isPrivacyMode, onNewTransactio
     { id: 'go-quantum',           label: 'Quantum AI',                description: 'Inteligência artificial financeira',         icon: BrainCircuit, shortcut: null,    group: 'Navegar',  action: () => { navigate('quantum');            toast.success('Quantum AI'); } },
     { id: 'go-anti-tarifa',       label: 'Agente Anti-Tarifa',        description: 'Detectar cobranças bancárias ocultas',       icon: ShieldAlert,   shortcut: null,    group: 'Navegar',  action: () => { navigate('anti-tarifa');        toast.success('Agente Anti-Tarifa'); } },
     { id: 'go-timeline',          label: 'Timeline Financeira',       description: 'Passado registrado + futuro projetado 90d',  icon: CalendarRange, shortcut: null,    group: 'Navegar',  action: () => { navigate('timeline');           toast.success('Timeline Financeira'); } },
+    { id: 'go-remuneracao', label: 'Remuneração', description: 'Folha de pagamento, salário, contracheque e ficha anual RHNet', icon: Receipt, shortcut: null, group: 'Navegar', action: () => navigate('remuneracao') },
     { id: 'go-planning',          label: 'Planejamento',              description: 'Orçamentos por categoria e metas de poupança', icon: Target,       shortcut: null,    group: 'Navegar',  action: () => { navigate('planning');           toast.success('Planejamento'); } },
     { id: 'go-patrimonio',        label: 'Patrimônio & Objetivos',    description: 'Visão consolidada de ativos, passivos e metas', icon: Wallet,       shortcut: null,    group: 'Navegar',  action: () => { navigate('patrimonio');         toast.success('Patrimônio & Objetivos'); } },
     { id: 'go-copilot',           label: 'Quantum Intelligence',                description: 'Análises locais e ferramentas de IA', icon: BrainCircuit, shortcut: null,    group: 'Navegar',  action: () => { navigate('copilot');            toast.success('Quantum Intelligence'); } },

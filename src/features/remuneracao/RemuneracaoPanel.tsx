@@ -1,3 +1,4 @@
+import { FileText, ChartColumn, FileUp } from 'lucide-react';
 import { useId, useRef, useState, type ChangeEvent } from 'react';
 import { usePrivacy } from '../../contexts/PrivacyContext';
 import { fromCentavos, type Centavos } from '../../shared/types/money';
@@ -128,8 +129,26 @@ function Reader() {
   const document = state.type === 'ready' ? state.document : null;
   const preview = document?.kind === 'monthly' ? document.preview : null;
   return <>
-    <label htmlFor={inputId} className="block text-sm font-medium">Selecionar contracheque em PDF ou ficha anual</label>
-    <input ref={input} id={inputId} type="file" accept="application/pdf,.pdf" onChange={read} className="mt-2 block max-w-full text-sm" />
+    <div className="rounded-2xl border border-quantum-fgMuted/30 p-4 sm:p-6">
+      <label htmlFor={inputId} className="flex items-center gap-2 text-sm font-semibold">
+        <FileUp aria-hidden="true" size={18} /> Selecionar contracheque em PDF ou ficha anual
+      </label>
+      <input ref={input} id={inputId} type="file" accept="application/pdf,.pdf" onChange={read}
+        className="mt-4 block w-full min-w-0 cursor-pointer rounded-lg text-sm file:mr-3 file:cursor-pointer file:rounded-lg file:border-0 file:bg-quantum-fg file:px-4 file:py-3 file:font-semibold file:text-quantum-bg" />
+      <p className="mt-3 text-xs text-quantum-fgMuted">Leitura local do PDF do RHNet. Sair do módulo ou ativar a privacidade limpa a prévia. O saldo permanece igual.</p>
+    </div>
+    {state.type === 'idle' && <div className="grid gap-4 sm:grid-cols-2">
+      <article className="rounded-2xl border border-quantum-fgMuted/20 p-5">
+        <FileText aria-hidden="true" size={20} />
+        <h2 className="mt-4 font-semibold">Contracheque mensal</h2>
+        <p className="mt-1 text-sm text-quantum-fgMuted">Confira o líquido, revise os descontos e compare duas folhas para entender o que mudou.</p>
+      </article>
+      <article className="rounded-2xl border border-quantum-fgMuted/20 p-5">
+        <ChartColumn aria-hidden="true" size={20} />
+        <h2 className="mt-4 font-semibold">Ficha financeira anual</h2>
+        <p className="mt-1 text-sm text-quantum-fgMuted">Acompanhe a evolução mês a mês, separe extras e 13º e exporte relatórios por rubrica.</p>
+      </article>
+    </div>}
     {state.type === 'loading' && <p role="status">Conferindo as páginas do PDF…</p>}
     {state.type === 'error' && <p role="alert" className="mt-2 text-sm text-quantum-fg">{state.message}</p>}
     {state.type !== 'idle' && <button type="button" onClick={() => { clear(); input.current?.focus(); }} className="mt-3 rounded border border-quantum-fgMuted px-3 py-2 text-sm">
@@ -142,7 +161,7 @@ function Reader() {
     </>}
     {preview && <div className="mt-4 space-y-4">
       <p role="status" className="text-sm font-medium">Totais conferidos até o centavo.</p>
-      <dl className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
+      <dl className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4 [&>div]:rounded-xl [&>div]:border [&>div]:border-quantum-fgMuted/25 [&>div]:p-4 [&_dd]:mt-1 [&_dd]:text-lg [&_dd]:font-semibold [&_dd]:break-words [&_dt]:text-quantum-fgMuted">
         <div><dt>Competência</dt><dd>{monthLabel(preview.reference)}</dd></div>
         <div><dt>Bruto</dt><dd className="tabular-nums">{format(preview.gross)}</dd></div>
         <div><dt>Descontos</dt><dd className="tabular-nums">{format(preview.discounts)}</dd></div>
@@ -163,9 +182,11 @@ function Reader() {
 export default function RemuneracaoPanel({ uid }: { uid: string }) {
   const { isPrivacyMode } = usePrivacy();
   const heading = useId();
-  return <section aria-labelledby={heading} className="space-y-3 rounded-xl border border-quantum-fgMuted/25 p-4 text-quantum-fg">
-    <h2 id={heading} className="text-base font-semibold">Remuneração</h2>
-    <p className="text-sm text-quantum-fgMuted">Confira um contracheque ou uma ficha financeira anual do RHNet neste dispositivo. Nada é salvo ou lançado em Movimentações nesta etapa.</p>
+  return <section aria-labelledby={heading} className="max-w-5xl min-w-0 space-y-5 text-quantum-fg">
+    <header>
+      <p className="text-xs font-semibold uppercase tracking-widest text-quantum-fgMuted">Folha de pagamento</p>
+      <h1 id={heading} className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">Remuneração</h1>
+    </header>
     {isPrivacyMode ? <p className="text-sm">A conferência fica oculta no modo privacidade.</p> : <Reader key={uid} />}
   </section>;
 }

@@ -28,6 +28,7 @@ const PAGE_TITLES: Record<string, string> = {
   quantum:            'Quantum AI',
   'anti-tarifa':      'Agente Anti-Tarifa',
   timeline:           'Timeline Financeira',
+  remuneracao:        'Remuneração',
   planning:           'Planejamento',
   patrimonio:         'Patrimônio & Objetivos',
   copilot:            'Quantum Intelligence',
