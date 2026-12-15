@@ -29,6 +29,9 @@ export interface SupabaseTableState<T> {
 
 type Loaded<T> = { uid: string; items: T[] };
 
+/** Linhas por resposta do PostgREST (db-max-rows padrão do Supabase). */
+export const SERVER_MAX_ROWS = 1000;
+
 export function useSupabaseTable<TRow, T>(
   uid: string,
   { table, columns, orderBy, ascending = true, limit, verifyFullCount = false, map, loadOp }: SupabaseTableOptions<TRow, T>,
@@ -50,11 +53,31 @@ export function useSupabaseTable<TRow, T>(
     const requestUid = uidRef.current;
     if (verifyFullCount) setReadyUid(null);
     const key = [requestUid, table, columns, orderBy, ascending ? 'asc' : 'desc', limit ?? '', verifyFullCount].join('|');
-    const { data, error, count } = await sharedRead(key, () => {
+    const { data, error, count } = await sharedRead(key, async () => {
       const query = getSupabase().from(table);
       const selected = verifyFullCount ? query.select(columns, { count: 'exact' }) : query.select(columns);
       const ordered = selected.order(orderBy, { ascending });
-      return limit === undefined ? ordered : ordered.limit(limit);
+      const first: ReadResult = await (limit === undefined ? ordered : ordered.limit(limit));
+      // GE01: o servidor devolve no máximo SERVER_MAX_ROWS por resposta. Com mais
+      // linhas, a contagem nunca bateria e as estimativas ficariam pausadas para
+      // sempre. Relê tudo em blocos com ordem estável (id desempata).
+      if (!verifyFullCount || limit !== undefined || first.error || typeof first.count !== 'number'
+        || !Array.isArray(first.data) || first.data.length < SERVER_MAX_ROWS || first.data.length >= first.count) {
+        return first;
+      }
+      const rows: unknown[] = [];
+      for (let from = 0; from < first.count; from += SERVER_MAX_ROWS) {
+        const page: ReadResult = await getSupabase().from(table).select(columns, { count: 'exact' })
+          .order(orderBy, { ascending }).order('id', { ascending: true })
+          .range(from, from + SERVER_MAX_ROWS - 1);
+        if (page.error) return { data: null, error: page.error, count: null };
+        // Mudou durante a leitura: devolve a divergência e a validação abaixo não confirma.
+        if (page.count !== first.count) return { data: rows, error: null, count: page.count ?? null };
+        const chunk = Array.isArray(page.data) ? page.data : [];
+        rows.push(...chunk);
+        if (chunk.length < SERVER_MAX_ROWS) break;
+      }
+      return { data: rows, error: null, count: first.count };
     });
     if (request !== latestRequest.current) return;
     if (error) {
