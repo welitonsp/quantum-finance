@@ -105,24 +105,24 @@ export default function SharedFinancePage({ uid, displayName, email }: Props) {
 
   if (loadingGroups) {
     return (
-      <div className="flex items-center justify-center h-64 text-gray-400 text-sm">
+      <div className="flex items-center justify-center h-64 text-quantum-fgMuted text-sm">
         Carregando grupos…
       </div>
     );
   }
 
   return (
-    <div className="flex flex-col md:flex-row gap-0 md:gap-4 h-full p-4 max-w-5xl mx-auto">
+    <div className="flex flex-col md:flex-row gap-0 md:gap-4 h-full min-w-0 max-w-5xl mx-auto">
       {/* Painel lateral: lista de grupos */}
       <aside className="w-full md:w-64 flex-shrink-0 space-y-2">
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-center gap-2">
             <Users className="w-5 h-5 text-quantum-fgMuted" />
-            <h1 className="text-base font-semibold text-gray-900">Grupos</h1>
+            <h1 className="text-base font-semibold text-quantum-fg">Grupos</h1>
           </div>
           <button
             onClick={() => setShowCreateGroup((v) => !v)}
-            className="p-1.5 rounded-lg hover:bg-gray-100 transition-colors text-gray-500 hover:text-quantum-fgMuted"
+            className="grid h-11 w-11 place-items-center rounded-lg hover:bg-quantum-cardHover transition-colors text-quantum-fgMuted hover:text-quantum-fg"
             aria-label="Criar grupo"
           >
             <Plus className="w-4 h-4" />
@@ -138,7 +138,7 @@ export default function SharedFinancePage({ uid, displayName, email }: Props) {
               value={newGroupName}
               onChange={(e) => setNewGroupName(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && handleCreateGroup()}
-              className="flex-1 text-sm border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-quantum-border focus:outline-none"
+              className="flex-1 text-sm border border-[var(--q-input-border)] bg-quantum-card text-quantum-fg min-h-11 min-w-0 rounded-lg px-3 py-2 focus:ring-2 focus:ring-quantum-accent focus:outline-none"
             />
             <button
               onClick={handleCreateGroup}
@@ -150,7 +150,7 @@ export default function SharedFinancePage({ uid, displayName, email }: Props) {
         )}
 
         {groups.length === 0 ? (
-          <p className="text-sm text-gray-400 px-1">Nenhum grupo ainda. Crie um para começar.</p>
+          <p className="text-sm text-quantum-fgMuted px-1">Nenhum grupo ainda. Crie um para começar.</p>
         ) : (
           groups.map((g) => (
             <GroupItem
@@ -165,14 +165,14 @@ export default function SharedFinancePage({ uid, displayName, email }: Props) {
         )}
 
         {/* Entrar em grupo via convite */}
-        <div className="mt-4 pt-3 border-t border-gray-100">
-          <p className="text-xs text-gray-500 font-medium mb-2 flex items-center gap-1">
+        <div className="mt-4 pt-3 border-t border-quantum-border">
+          <p className="text-xs text-quantum-fgMuted font-medium mb-2 flex items-center gap-1">
             <UserPlus className="w-3.5 h-3.5" />
             Entrar em grupo
           </p>
 
           {joinSuccess && (
-            <p className="text-xs text-green-600 bg-green-50 px-2 py-1.5 rounded-lg mb-2">{joinSuccess}</p>
+            <p className="text-xs text-quantum-accent bg-quantum-accentDim px-2 py-1.5 rounded-lg mb-2">{joinSuccess}</p>
           )}
 
           {joinInvite ? (
@@ -187,14 +187,14 @@ export default function SharedFinancePage({ uid, displayName, email }: Props) {
                 <button
                   onClick={handleAcceptInvite}
                   disabled={joinLoading}
-                  className="flex-1 py-1.5 bg-quantum-accent text-[var(--q-on-accent)] text-xs rounded-lg hover:bg-quantum-accent disabled:opacity-50"
+                  className="flex-1 min-h-11 py-1.5 bg-quantum-accent text-[var(--q-on-accent)] text-xs rounded-lg hover:bg-quantum-accent disabled:opacity-50"
                 >
                   Aceitar
                 </button>
                 <button
                   onClick={handleRejectInvite}
                   disabled={joinLoading}
-                  className="flex-1 py-1.5 border border-gray-200 text-gray-600 text-xs rounded-lg hover:bg-gray-50 disabled:opacity-50"
+                  className="flex-1 min-h-11 py-1.5 border border-quantum-border text-quantum-fgMuted text-xs rounded-lg hover:bg-quantum-cardHover disabled:opacity-50"
                 >
                   Recusar
                 </button>
@@ -208,18 +208,18 @@ export default function SharedFinancePage({ uid, displayName, email }: Props) {
                 value={joinGroupId}
                 onChange={(e) => { setJoinGroupId(e.target.value); setJoinError(''); setJoinSuccess(''); }}
                 onKeyDown={(e) => e.key === 'Enter' && handleCheckInvite()}
-                className="w-full text-sm border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-quantum-border focus:outline-none"
+                className="w-full text-sm border border-[var(--q-input-border)] bg-quantum-card text-quantum-fg min-h-11 min-w-0 rounded-lg px-3 py-2 focus:ring-2 focus:ring-quantum-accent focus:outline-none"
               />
               <button
                 onClick={handleCheckInvite}
                 disabled={joinLoading || !joinGroupId.trim() || !email}
-                className="w-full py-2 bg-gray-100 text-gray-700 text-sm rounded-lg hover:bg-gray-200 disabled:opacity-50 transition-colors"
+                className="w-full py-2 bg-quantum-bgSecondary text-quantum-fg text-sm rounded-lg hover:bg-quantum-cardHover disabled:opacity-50 transition-colors"
               >
                 {joinLoading ? 'Verificando…' : 'Verificar convite'}
               </button>
-              {joinError && <p className="text-xs text-red-500">{joinError}</p>}
+              {joinError && <p className="text-xs text-[var(--q-badge-danger-fg)]">{joinError}</p>}
               {!email && (
-                <p className="text-xs text-amber-600">E-mail necessário para verificar convite.</p>
+                <p className="text-xs text-[var(--q-badge-warning-fg)]">E-mail necessário para verificar convite.</p>
               )}
             </div>
           )}
@@ -237,7 +237,7 @@ export default function SharedFinancePage({ uid, displayName, email }: Props) {
             onInvite={createInvite}
           />
         ) : (
-          <div className="flex flex-col items-center justify-center h-64 text-gray-400 gap-2">
+          <div className="flex flex-col items-center justify-center h-64 text-quantum-fgMuted gap-2">
             <Users className="w-10 h-10 opacity-30" />
             <p className="text-sm">Selecione um grupo para ver as despesas</p>
           </div>
@@ -263,7 +263,7 @@ function GroupItem({
   return (
     <div
       className={`flex items-center justify-between px-3 py-2.5 rounded-xl cursor-pointer transition-colors ${
-        selected ? 'bg-quantum-bgSecondary border border-quantum-border' : 'hover:bg-gray-50 border border-transparent'
+        selected ? 'bg-quantum-bgSecondary border border-quantum-border' : 'hover:bg-quantum-cardHover border border-transparent'
       }`}
       onClick={onSelect}
       role="button"
@@ -272,20 +272,20 @@ function GroupItem({
     >
       <div className="flex items-center gap-2 min-w-0">
         <Users className="w-4 h-4 text-quantum-fgMuted flex-shrink-0" />
-        <span className="text-sm font-medium text-gray-800 truncate">{group.name}</span>
+        <span className="text-sm font-medium text-quantum-fg truncate">{group.name}</span>
       </div>
       <div className="flex items-center gap-1 flex-shrink-0">
-        <span className="text-xs text-gray-400">{group.memberUids.length}</span>
+        <span className="text-xs text-quantum-fgMuted">{group.memberUids.length}</span>
         {isOwner && (
           <button
             onClick={(e) => { e.stopPropagation(); onDelete(); }}
-            className="p-1 text-gray-300 hover:text-red-500 transition-colors"
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-quantum-fgMuted hover:text-[var(--q-badge-danger-fg)] transition-colors"
             aria-label="Excluir grupo"
           >
             <Trash2 className="w-3.5 h-3.5" />
           </button>
         )}
-        <ChevronRight className="w-3.5 h-3.5 text-gray-300" />
+        <ChevronRight className="w-3.5 h-3.5 text-quantum-fgMuted" />
       </div>
     </div>
   );
@@ -355,10 +355,10 @@ function GroupDetail({
       {/* Cabeçalho do grupo */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold text-gray-900">{group.name}</h2>
-          <p className="text-xs text-gray-400">{group.memberUids.length} membros · {expenses.length} despesas</p>
+          <h2 className="text-lg font-semibold text-quantum-fg">{group.name}</h2>
+          <p className="text-xs text-quantum-fgMuted">{group.memberUids.length} membros · {expenses.length} despesas</p>
           {isOwner && (
-            <p className="text-xs text-gray-400 mt-0.5">
+            <p className="text-xs text-quantum-fgMuted mt-0.5">
               ID do grupo: <span className="font-mono select-all">{group.id}</span>
             </p>
           )}
@@ -366,7 +366,7 @@ function GroupDetail({
         <div className="flex gap-2">
           <button
             onClick={() => setShowBalancete((v) => !v)}
-            className="flex items-center gap-1.5 px-3 py-2 border border-gray-200 rounded-lg text-sm text-gray-600 hover:bg-gray-50 transition-colors"
+            className="flex min-h-11 items-center gap-1.5 px-3 py-2 border border-quantum-border rounded-lg text-sm text-quantum-fgMuted hover:bg-quantum-cardHover transition-colors"
           >
             <ArrowRight className="w-4 h-4" />
             Balancete
@@ -375,7 +375,7 @@ function GroupDetail({
           {isOwner && (
             <button
               onClick={() => setShowInviteForm((v) => !v)}
-              className="flex items-center gap-1.5 px-3 py-2 border border-gray-200 rounded-lg text-sm text-gray-600 hover:bg-gray-50 transition-colors"
+              className="flex min-h-11 items-center gap-1.5 px-3 py-2 border border-quantum-border rounded-lg text-sm text-quantum-fgMuted hover:bg-quantum-cardHover transition-colors"
             >
               <Mail className="w-4 h-4" />
               Convidar
@@ -383,7 +383,7 @@ function GroupDetail({
           )}
           <button
             onClick={() => setShowForm(true)}
-            className="flex items-center gap-1.5 px-3 py-2 bg-quantum-accent text-[var(--q-on-accent)] text-sm rounded-lg hover:bg-quantum-accent transition-colors"
+            className="flex min-h-11 items-center gap-1.5 px-3 py-2 bg-quantum-accent text-[var(--q-on-accent)] text-sm rounded-lg hover:bg-quantum-accent transition-colors"
           >
             <Plus className="w-4 h-4" />
             Despesa
@@ -403,7 +403,7 @@ function GroupDetail({
               value={inviteEmail}
               onChange={(e) => setInviteEmail(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && handleSendInvite()}
-              className="flex-1 text-sm border border-quantum-border rounded-lg px-3 py-2 focus:ring-2 focus:ring-quantum-border focus:outline-none bg-white"
+              className="flex-1 min-h-11 min-w-0 text-sm border border-[var(--q-input-border)] rounded-lg px-3 py-2 focus:ring-2 focus:ring-quantum-accent focus:outline-none bg-quantum-card"
             />
             <button
               onClick={handleSendInvite}
@@ -438,15 +438,15 @@ function GroupDetail({
           <p className="text-xs text-quantum-fgMuted">Total despesas</p>
           <p className="text-xl font-semibold text-quantum-fgMuted mt-0.5">{formatBRL(totalDespesas)}</p>
         </div>
-        <div className="bg-amber-50 border border-amber-100 rounded-xl p-3">
-          <p className="text-xs text-amber-500">Pendentes</p>
-          <p className="text-xl font-semibold text-amber-700 mt-0.5">
+        <div className="bg-quantum-goldDim border border-quantum-gold/20 rounded-xl p-3">
+          <p className="text-xs text-[var(--q-badge-warning-fg)]">Pendentes</p>
+          <p className="text-xl font-semibold text-[var(--q-badge-warning-fg)] mt-0.5">
             {expenses.filter((e) => e.shares.some((s) => !s.paid && s.uid === uid)).length}
           </p>
         </div>
-        <div className="bg-green-50 border border-green-100 rounded-xl p-3">
-          <p className="text-xs text-green-500">Quitadas</p>
-          <p className="text-xl font-semibold text-green-700 mt-0.5">
+        <div className="bg-quantum-accentDim border border-quantum-accent/20 rounded-xl p-3">
+          <p className="text-xs text-quantum-accent">Quitadas</p>
+          <p className="text-xl font-semibold text-quantum-accent mt-0.5">
             {expenses.filter((e) => e.shares.every((s) => s.paid)).length}
           </p>
         </div>
@@ -454,18 +454,18 @@ function GroupDetail({
 
       {/* Balancete */}
       {showBalancete && (
-        <div className="bg-white border border-gray-200 rounded-xl p-4">
-          <h3 className="text-sm font-semibold text-gray-700 mb-3">Quem deve para quem</h3>
+        <div className="bg-quantum-card border border-quantum-border rounded-xl p-4">
+          <h3 className="text-sm font-semibold text-quantum-fg mb-3">Quem deve para quem</h3>
           {balancete.length === 0 ? (
-            <p className="text-sm text-gray-400">Nenhuma dívida pendente.</p>
+            <p className="text-sm text-quantum-fgMuted">Nenhuma dívida pendente.</p>
           ) : (
             <div className="space-y-2">
               {balancete.map((item, i) => (
                 <div key={i} className="flex items-center gap-2 text-sm">
-                  <span className="font-medium text-red-600">{item.devedorNome}</span>
-                  <ArrowRight className="w-3.5 h-3.5 text-gray-400 flex-shrink-0" />
-                  <span className="font-medium text-green-600">{item.credorNome}</span>
-                  <span className="ml-auto font-semibold text-gray-700">{formatBRL(item.valorCents)}</span>
+                  <span className="font-medium text-[var(--q-badge-danger-fg)]">{item.devedorNome}</span>
+                  <ArrowRight className="w-3.5 h-3.5 text-quantum-fgMuted flex-shrink-0" />
+                  <span className="font-medium text-quantum-accent">{item.credorNome}</span>
+                  <span className="ml-auto font-semibold text-quantum-fg">{formatBRL(item.valorCents)}</span>
                 </div>
               ))}
             </div>
@@ -475,9 +475,9 @@ function GroupDetail({
 
       {/* Lista de despesas */}
       {loading ? (
-        <p className="text-sm text-gray-400 text-center py-8">Carregando despesas…</p>
+        <p className="text-sm text-quantum-fgMuted text-center py-8">Carregando despesas…</p>
       ) : expenses.length === 0 ? (
-        <div className="text-center py-12 text-gray-400">
+        <div className="text-center py-12 text-quantum-fgMuted">
           <Receipt className="w-10 h-10 mx-auto mb-3 opacity-30" />
           <p className="text-sm">Nenhuma despesa ainda. Adicione a primeira!</p>
         </div>
@@ -525,17 +525,17 @@ function ExpenseCard({
   const allPaid = expense.shares.every((s) => s.paid);
 
   return (
-    <div className={`bg-white border rounded-xl p-4 ${allPaid ? 'border-green-100 opacity-70' : 'border-gray-200'}`}>
+    <div className={`bg-quantum-card border rounded-xl p-4 ${allPaid ? 'border-quantum-accent/20' : 'border-quantum-border'}`}>
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="text-sm font-medium text-gray-800 truncate">{expense.description}</p>
-          <p className="text-xs text-gray-400 mt-0.5">
+          <p className="text-sm font-medium text-quantum-fg truncate">{expense.description}</p>
+          <p className="text-xs text-quantum-fgMuted mt-0.5">
             {expense.date} · {expense.category} · Pago por <strong>{expense.payerDisplayName}</strong>
           </p>
         </div>
         <div className="flex items-center gap-2 flex-shrink-0">
-          <span className="text-sm font-semibold text-gray-700">{formatBRL(expense.totalCents)}</span>
-          <button onClick={onDelete} className="text-gray-300 hover:text-red-500 transition-colors" aria-label="Excluir despesa">
+          <span className="text-sm font-semibold text-quantum-fg">{formatBRL(expense.totalCents)}</span>
+          <button onClick={onDelete} className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-quantum-fgMuted hover:text-[var(--q-badge-danger-fg)] transition-colors" aria-label="Excluir despesa">
             <Trash2 className="w-4 h-4" />
           </button>
         </div>
@@ -548,8 +548,8 @@ function ExpenseCard({
             key={share.uid}
             className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs border ${
               share.paid
-                ? 'bg-green-50 border-green-100 text-green-700'
-                : 'bg-gray-50 border-gray-200 text-gray-600'
+                ? 'bg-quantum-accentDim border-quantum-accent/20 text-quantum-accent'
+                : 'bg-quantum-bgSecondary border-quantum-border text-quantum-fgMuted'
             }`}
           >
             {share.paid ? <Check className="w-3 h-3" /> : null}
@@ -558,7 +558,7 @@ function ExpenseCard({
             {!share.paid && share.uid === currentUid && (
               <button
                 onClick={() => onMarkPaid(share.uid)}
-                className="ml-1 text-quantum-fgMuted hover:text-quantum-fgMuted font-medium"
+                className="ml-1 text-quantum-fgMuted hover:text-quantum-fg font-medium"
               >
                 Pagar
               </button>
@@ -630,13 +630,13 @@ function AddExpenseModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40" role="dialog" aria-modal="true" aria-label="Adicionar despesa">
-      <div className="bg-white rounded-2xl shadow-xl w-full max-w-md p-6 space-y-4">
+      <div className="bg-quantum-card rounded-2xl shadow-xl w-full max-w-md max-h-full overflow-y-auto p-4 sm:p-6 space-y-4">
         <div className="flex items-center justify-between">
-          <h3 className="text-base font-semibold text-gray-900">Nova Despesa Compartilhada</h3>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-600"><X className="w-5 h-5" /></button>
+          <h3 className="text-base font-semibold text-quantum-fg">Nova Despesa Compartilhada</h3>
+          <button onClick={onClose} aria-label="Fechar formulário de despesa" className="grid h-11 w-11 place-items-center rounded-lg text-quantum-fgMuted hover:bg-quantum-cardHover hover:text-quantum-fg"><X className="w-5 h-5" /></button>
         </div>
 
-        {error && <p className="text-sm text-red-600 bg-red-50 px-3 py-2 rounded-lg">{error}</p>}
+        {error && <p className="text-sm text-[var(--q-badge-danger-fg)] bg-quantum-redDim px-3 py-2 rounded-lg">{error}</p>}
 
         <div className="space-y-3">
           <input
@@ -644,7 +644,7 @@ function AddExpenseModal({
             placeholder="Descrição"
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            className="w-full text-sm border border-gray-300 rounded-lg px-3 py-2.5 focus:ring-2 focus:ring-quantum-border focus:outline-none"
+            className="w-full text-sm border border-[var(--q-input-border)] bg-quantum-card text-quantum-fg min-h-11 min-w-0 rounded-lg px-3 py-2.5 focus:ring-2 focus:ring-quantum-accent focus:outline-none"
           />
           <div className="flex gap-2">
             <input
@@ -653,24 +653,24 @@ function AddExpenseModal({
               placeholder="Valor (R$)"
               value={totalStr}
               onChange={(e) => setTotalStr(e.target.value)}
-              className="flex-1 text-sm border border-gray-300 rounded-lg px-3 py-2.5 focus:ring-2 focus:ring-quantum-border focus:outline-none"
+              className="flex-1 text-sm border border-[var(--q-input-border)] bg-quantum-card text-quantum-fg min-h-11 min-w-0 rounded-lg px-3 py-2.5 focus:ring-2 focus:ring-quantum-accent focus:outline-none"
             />
             <input
               type="date"
               value={date}
               onChange={(e) => setDate(e.target.value)}
-              className="flex-1 text-sm border border-gray-300 rounded-lg px-3 py-2.5 focus:ring-2 focus:ring-quantum-border focus:outline-none"
+              className="flex-1 text-sm border border-[var(--q-input-border)] bg-quantum-card text-quantum-fg min-h-11 min-w-0 rounded-lg px-3 py-2.5 focus:ring-2 focus:ring-quantum-accent focus:outline-none"
             />
           </div>
           <select
             value={category}
             onChange={(e) => setCategory(e.target.value)}
-            className="w-full text-sm border border-gray-300 rounded-lg px-3 py-2.5 focus:ring-2 focus:ring-quantum-border focus:outline-none bg-white"
+            className="w-full text-sm border border-[var(--q-input-border)] bg-quantum-card text-quantum-fg min-h-11 min-w-0 rounded-lg px-3 py-2.5 focus:ring-2 focus:ring-quantum-accent focus:outline-none"
           >
             {ALLOWED_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
           </select>
           <div>
-            <p className="text-xs text-gray-500 mb-1.5">Método de divisão</p>
+            <p className="text-xs text-quantum-fgMuted mb-1.5">Método de divisão</p>
             <div className="flex gap-2">
               {(['igual', 'proporcional'] as SplitMethod[]).map((m) => (
                 <button
@@ -679,7 +679,7 @@ function AddExpenseModal({
                   className={`flex-1 text-sm py-2 rounded-lg border capitalize transition-colors ${
                     splitMethod === m
                       ? 'bg-quantum-accent text-[var(--q-on-accent)] border-quantum-border'
-                      : 'border-gray-200 text-gray-600 hover:bg-gray-50'
+                      : 'border-quantum-border text-quantum-fgMuted hover:bg-quantum-cardHover'
                   }`}
                 >
                   {m}
