@@ -83,7 +83,8 @@ export function suggestRestock(
     const gaps = days.slice(1).map((d, i) => d - days[i]!);
     const everyDays = median(gaps);
     if (everyDays <= 0) continue;
-    const lastDay = days[days.length - 1]!;
+    // O prazo conta da compra mais recente, mesmo quando ela ficou junto da anterior no intervalo.
+    const lastDay = dayNumber(list[list.length - 1]!.observedAt)!;
     const sinceLast = todayN - lastDay;
     if (sinceLast < 0 || sinceLast > everyDays * staleAfter) continue;
     const dueInDays = lastDay + everyDays - todayN;

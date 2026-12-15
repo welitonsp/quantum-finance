@@ -131,7 +131,9 @@ export default function ShoppingPage({ uid, transactions = NO_TRANSACTIONS }: Pr
   const today = todayLocalISO();
   const restock = useMemo(() => suggestRestock(observations, today), [observations, today]);
   const inflation = useMemo(() => basketInflation(observations, today), [observations, today]);
-  const packageComparisons = useMemo(() => comparePackages(observations), [observations]);
+  // Preços com data futura vêm de listas agendadas: ainda não foram pagos.
+  const paidObservations = useMemo(() => observations.filter((o) => o.observedAt <= today), [observations, today]);
+  const packageComparisons = useMemo(() => comparePackages(observations, today), [observations, today]);
 
   const handleCreateRestockList = useCallback(async (items: RestockSuggestion[]) => {
     const [, m, d] = today.split('-');
@@ -167,7 +169,7 @@ export default function ShoppingPage({ uid, transactions = NO_TRANSACTIONS }: Pr
           onFinish={() => finishList(selectedList.id)}
           onShowPriceHistory={handleShowPriceHistory}
           marketBudget={marketBudget}
-          observations={observations}
+          observations={paidObservations}
         />
         {priceHistoryProduct && (
           <PriceHistoryPanel

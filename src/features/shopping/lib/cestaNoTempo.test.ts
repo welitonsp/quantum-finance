@@ -51,6 +51,15 @@ describe('comparePackages', () => {
     expect(groups[0]!.options.map((o) => o.productName)).toEqual(['arroz patosul 5kg tp1', 'arroz camil 1kg tp1']);
   });
 
+  it('ignora preço de lista agendada para o futuro', () => {
+    const out = comparePackages([
+      obs('arroz tio joao 1kg', '2026-12-01', 700),
+      obs('arroz tio joao 5kg', '2026-12-01', 3000),
+      obs('arroz tio joao 1kg', '2026-12-22', 100),
+    ], '2026-12-15');
+    expect(out[0]!.options[0]!.productName).toBe('arroz tio joao 5kg');
+  });
+
   it('ignora família com um produto só', () => {
     expect(comparePackages([obs('arroz patosul 5kg', '2026-12-14', 2349)])).toEqual([]);
   });
@@ -86,6 +95,12 @@ describe('suggestRestock', () => {
       obs('pao', '2026-12-01', 900), obs('pao', '2026-12-02', 900), obs('pao', '2026-12-08', 900),
     ], '2026-12-15');
     expect(out[0]).toMatchObject({ everyDays: 7, dueInDays: 0, purchases: 2 });
+  });
+
+  it('conta o prazo da compra mais recente, mesmo colada na anterior', () => {
+    const history2 = [obs('pao', '2026-12-01', 900), obs('pao', '2026-12-08', 900), obs('pao', '2026-12-10', 900)];
+    expect(suggestRestock(history2, '2026-12-12')).toEqual([]);
+    expect(suggestRestock(history2, '2026-12-15')[0]).toMatchObject({ everyDays: 7, dueInDays: 2, lastBoughtOn: '2026-12-10' });
   });
 
   it('ignora lista agendada para o futuro ao aprender o intervalo', () => {

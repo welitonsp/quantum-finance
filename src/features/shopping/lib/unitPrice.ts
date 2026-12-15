@@ -62,9 +62,14 @@ export interface PackageComparison {
  * kg ou litro do último preço de cada produto em cada loja. Só entram famílias
  * com pelo menos dois produtos diferentes e preço por kg/litro distinto.
  */
-export function comparePackages(observations: readonly PriceObservation[]): PackageComparison[] {
+export function comparePackages(
+  observations: readonly PriceObservation[],
+  /** Data de hoje (aaaa-mm-dd): preços com data futura são de listas agendadas, não pagos. */
+  today?: string,
+): PackageComparison[] {
   const latest = new Map<string, PriceObservation>();
   for (const obs of observations) {
+    if (today && obs.observedAt > today) continue;
     const key = `${canonicalProductKey(obs.productName)}|${obs.store.trim()}`;
     const prev = latest.get(key);
     if (!prev || obs.observedAt > prev.observedAt || (obs.observedAt === prev.observedAt && obs.createdAt > prev.createdAt)) {
