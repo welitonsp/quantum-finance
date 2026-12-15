@@ -9,12 +9,19 @@ const safeCents = (value: bigint): Centavos | null => {
   return Number.isSafeInteger(number) ? number as Centavos : null;
 };
 
+type PayrollSnapshot = Pick<RhnetPreview, 'reference' | 'net' | 'items'>;
+
 export function compareRhnetPayslips(first: RhnetPreview, second: RhnetPreview, confirmed: boolean) {
   if (first.reference === second.reference) return { status: 'same-month' } as const;
   if (!confirmed) return { status: 'unconfirmed' } as const;
+  return comparePayrollSnapshots(first, second);
+}
+
+export function comparePayrollSnapshots(first: PayrollSnapshot, second: PayrollSnapshot) {
+  if (first.reference === second.reference) return { status: 'same-month' } as const;
   const [older, newer] = first.reference < second.reference ? [first, second] : [second, first];
 
-  const collect = (preview: RhnetPreview) => {
+  const collect = (preview: PayrollSnapshot) => {
     const groups = new Map<string, Omit<Impact, 'impact'> & { sum: bigint }>();
     for (const { code, description, nature, cents } of preview.items) {
       const key = `${nature}:${code}`;
