@@ -2,13 +2,16 @@ import { useId, useState } from 'react';
 import type { Centavos } from '../../shared/types/money';
 import AnnualEarningsCompositionPanel from './AnnualEarningsCompositionPanel';
 import AnnualPayrollComparison from './AnnualPayrollComparison';
+import type { EarningClassification } from './annualEarningsComposition';
 import { annualMonths, type AnnualPayroll } from './parseRhnetAnnual';
 
 const percent = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 1 });
 
-export default function AnnualPayrollPanel({ payroll, format }: {
+export default function AnnualPayrollPanel({ payroll, format, classification, onClassificationChange }: {
   payroll: AnnualPayroll;
   format: (cents: Centavos) => string;
+  classification: EarningClassification;
+  onClassificationChange: (next: EarningClassification) => void;
 }) {
   const monthId = useId();
   const titleId = useId();
@@ -64,7 +67,7 @@ export default function AnnualPayrollPanel({ payroll, format }: {
     </div>
 
     <AnnualPayrollComparison payroll={payroll} format={format} />
-    <AnnualEarningsCompositionPanel payroll={payroll} />
+    <AnnualEarningsCompositionPanel payroll={payroll} classification={classification} onClassificationChange={onClassificationChange} />
 
     <div className="space-y-2">
       <label htmlFor={monthId} className="text-sm font-semibold">Ver rubricas do mês</label>
