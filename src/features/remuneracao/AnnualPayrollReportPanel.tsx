@@ -1,5 +1,6 @@
 import { useId, useState } from 'react';
 import { annualMonths, type AnnualPayroll } from './parseRhnetAnnual';
+import { annualPayrollPdf } from './annualPayrollPdf';
 import { annualPayrollCsv, annualPayrollReport, formatPayrollReportMoney } from './annualPayrollReport';
 
 export default function AnnualPayrollReportPanel({ payroll }: { payroll: AnnualPayroll }) {
@@ -12,16 +13,19 @@ export default function AnnualPayrollReportPanel({ payroll }: { payroll: AnnualP
   const { rows, gross, discounts, net } = annualPayrollReport(payroll, filters);
   const control = 'mt-1 block w-full rounded border border-quantum-fgMuted/50 bg-transparent px-2 py-2 text-sm';
   const period = month === null ? payroll.year : `${annualMonths[month]} / ${payroll.year}`;
-  function downloadCsv() {
+  function download(extension: 'csv' | 'pdf') {
     setDownloadError(false);
-    const csv = annualPayrollCsv(payroll, filters);
-    if (!csv) { setDownloadError(true); return; }
     let url: string | undefined;
     const link = document.createElement('a');
     try {
-      url = URL.createObjectURL(new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' }));
+      const data = extension === 'pdf' ? annualPayrollPdf(payroll, filters) : annualPayrollCsv(payroll, filters);
+      if (data === null) { setDownloadError(true); return; }
+      const file = typeof data === 'string'
+        ? new Blob(['\uFEFF', data], { type: 'text/csv;charset=utf-8' })
+        : new Blob([data], { type: 'application/pdf' });
+      url = URL.createObjectURL(file);
       link.href = url;
-      link.download = `quantum-rubricas-${payroll.year}${month === null ? '' : '-' + String(month + 1).padStart(2, '0')}.csv`;
+      link.download = `quantum-rubricas-${payroll.year}${month === null ? '' : '-' + String(month + 1).padStart(2, '0')}.${extension}`;
       document.body.appendChild(link);
       link.click();
     } catch {
@@ -79,8 +83,9 @@ export default function AnnualPayrollReportPanel({ payroll }: { payroll: AnnualP
         </table>
       </div>
     </>}
-    <button type="button" disabled={!rows.length} className="rounded border border-quantum-fgMuted px-3 py-2 text-sm disabled:opacity-50" onClick={downloadCsv}>Baixar CSV do recorte</button>
-    <p className="text-sm text-quantum-fgMuted">O arquivo inclui período, código, natureza e valor das linhas exibidas. Não inclui descrição, nome, CPF nem o PDF.</p>
+    <button type="button" disabled={!rows.length} className="rounded border border-quantum-fgMuted px-3 py-2 text-sm disabled:opacity-50" onClick={() => download('csv')}>Baixar CSV do recorte</button>
+    <button type="button" disabled={!rows.length} className="ml-2 rounded border border-quantum-fgMuted px-3 py-2 text-sm disabled:opacity-50" onClick={() => download('pdf')}>Baixar PDF do recorte</button>
+    <p className="text-sm text-quantum-fgMuted">Os arquivos incluem período, código, natureza e valor das linhas exibidas. Não incluem descrição, nome, CPF nem o PDF original.</p>
     {downloadError && <p role="alert" className="text-sm">Não foi possível baixar o relatório. Tente novamente.</p>}
   </section>;
 }
