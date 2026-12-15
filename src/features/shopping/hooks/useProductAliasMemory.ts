@@ -7,7 +7,10 @@ import { sameAliasEvent, validConfirmedFamily, type ProductAlias, type ProductAl
 
 export const PRODUCT_ALIAS_MEMORY_ENABLED =
   DATA_BACKEND === 'supabase' && import.meta.env.VITE_ENABLE_PRODUCT_ALIAS_MEMORY === 'true';
-const LIMIT = 1000;
+/** Bloco por resposta: o PostgREST do Supabase corta cada resposta em 1000 linhas. */
+const PAGE = 1000;
+/** Teto de segurança: memória maior que isso fica indisponível em vez de parcial. */
+const MAX_ALIASES = 10000;
 const VIEW = 'shopping_product_aliases_current';
 const EVENTS = 'shopping_product_alias_events';
 const COLUMNS = 'id, scope, source_description, description_key, issuer_cnpj, fiscal_code, family, category, created_at';
@@ -46,16 +49,34 @@ export function useProductAliasMemory(uid: string): ProductAliasMemory {
     const request = ++sequence.current;
     setState({ uid, ready: false, loading: true, aliases: [] });
     try {
-      const { data, error, count } = await getSupabase().from(VIEW)
-        .select(COLUMNS, { count: 'exact' }).eq('user_id', uid)
-        .order('created_at', { ascending: false }).limit(LIMIT);
-      if (request !== sequence.current || uidRef.current !== uid) return false;
-      if (error || !Array.isArray(data) || count !== data.length || !data.every(readableAlias)) {
-        if (error) logSanitizedFirebaseError('product_alias_load', error);
+      // Lê em blocos com ordem estável (id desempata). Memória parcial nunca fica
+      // pronta: total diferente do contado, id repetido (gravação no meio da leitura)
+      // ou linha ilegível deixam a memória indisponível até a próxima leitura.
+      const aliases: ProductAlias[] = [];
+      let expected: number | null = null;
+      let failed = false;
+      for (let from = 0; from < MAX_ALIASES; from += PAGE) {
+        const { data, error, count } = await getSupabase().from(VIEW)
+          .select(COLUMNS, { count: 'exact' }).eq('user_id', uid)
+          .order('created_at', { ascending: false }).order('id', { ascending: false })
+          .range(from, from + PAGE - 1);
+        if (request !== sequence.current || uidRef.current !== uid) return false;
+        if (error || !Array.isArray(data) || typeof count !== 'number' || !data.every(readableAlias) ||
+          (expected !== null && count !== expected)) {
+          if (error) logSanitizedFirebaseError('product_alias_load', error);
+          failed = true;
+          break;
+        }
+        expected = count;
+        aliases.push(...data);
+        if (data.length < PAGE || aliases.length >= count) break;
+      }
+      if (failed || expected === null || aliases.length !== expected ||
+        new Set(aliases.map(alias => alias.id)).size !== aliases.length) {
         setState({ uid, ready: false, loading: false, aliases: [] });
         return false;
       }
-      setState({ uid, ready: true, loading: false, aliases: data });
+      setState({ uid, ready: true, loading: false, aliases });
       return true;
     } catch (error) {
       if (request !== sequence.current || uidRef.current !== uid) return false;

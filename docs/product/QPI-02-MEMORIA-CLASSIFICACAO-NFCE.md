@@ -9,7 +9,7 @@
 ## Persistência e segurança
 - `shopping_product_alias_events`: eventos confirm/revert append-only, titular server-side por auth.uid(), timestamps/IDs do servidor, FK em cascata após exclusão de conta, RLS de titular e MFA. Unique (user_id,request_id) e confirmação de replay por igualdade de payload.
 - `shopping_product_aliases_current`: view security_invoker, último evento por escopo/descrição, filtrando reversões **depois** de determinar o último registro. Nenhuma fusão física nem edição de históricos.
-- Cliente lê até 1.000 aliases com verificação de contagem completa; leitura truncada/indisponível não aplica aliases. Nenhum dado da memória vai à IA externa. Exportação LGPD inclui eventos.
+- Cliente lê os aliases em blocos de 1.000 (ordem estável por data e id), até 10.000, com verificação de contagem completa. Contagem que muda entre blocos, id repetido, leitura truncada ou indisponível deixam a memória sem aplicar aliases; antes, acima de 1.000 a memória nunca ficava pronta. Nenhum dado da memória vai à IA externa. Exportação LGPD inclui eventos.
 - Reversão é outro evento; reimportar não recria automaticamente a classificação. Uma confirmação geral independente ainda pode valer após reverter a específica.
 - Feature flag `VITE_ENABLE_PRODUCT_ALIAS_MEMORY=true`, desligada até homologação SQL/MFA e aplicação autorizada da migration. Nenhum segredo novo, serviço pago, migration aplicada ou documento real neste PR.
 
