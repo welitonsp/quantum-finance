@@ -163,6 +163,33 @@ interface Options {
 
 const MIN_KEYWORD_LENGTH = 3;
 
+/**
+ * Palavras que bancos usam para descrever o meio de pagamento, não o gasto.
+ * Uma descrição feita só delas (ex.: "PIX ENVIADO", "COMPRA CARTAO DEBITO")
+ * casaria com lançamentos de qualquer categoria, então não vira sugestão.
+ */
+const GENERIC_BANK_WORDS = new Set([
+  'pix', 'enviado', 'enviada', 'recebido', 'recebida', 'envio', 'recebimento',
+  'ted', 'doc', 'tef', 'transferencia', 'transf', 'trf',
+  'pagamento', 'pagto', 'pgto', 'pag', 'pagt',
+  'compra', 'compras', 'cartao', 'debito', 'credito', 'deb', 'cred',
+  'saque', 'deposito', 'boleto', 'titulo', 'estorno', 'automatico', 'aut',
+  'conta', 'cc', 'online', 'qrcode', 'qr', 'code',
+  'de', 'da', 'do', 'das', 'dos', 'em', 'no', 'na', 'para', 'p', 'com', 'e',
+]);
+
+/** Parte da descrição que sobra depois de tirar as palavras genéricas de banco. */
+function specificPart(description: string): string {
+  return description
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z\s]/g, ' ')
+    .split(/\s+/)
+    .filter(word => word && !GENERIC_BANK_WORDS.has(word))
+    .join('');
+}
+
 function isUncategorized(category: string | undefined): boolean {
   const value = (category ?? '').trim();
   return value === '' || value === FALLBACK_CATEGORY;
@@ -174,7 +201,8 @@ function isUncategorized(category: string | undefined): boolean {
  * reclassifica lançamentos existentes.
  *
  * Ficam de fora: transferências (não são gasto nem receita), lançamentos
- * excluídos e descrições que uma regra existente já cobre.
+ * excluídos, descrições que uma regra existente já cobre e descrições
+ * genéricas de banco (ex.: "PIX ENVIADO"), que não dizem onde foi o gasto.
  */
 export function suggestCategoryRules(
   transactions: readonly SuggestionInput[],
@@ -197,6 +225,7 @@ export function suggestCategoryRules(
 
     const key = normalizeCategoryText(tx.description);
     if (key.length < MIN_KEYWORD_LENGTH) continue;
+    if (specificPart(tx.description).length < MIN_KEYWORD_LENGTH) continue;
     if (keywords.some(kw => key.includes(kw))) continue;
 
     let group = groups.get(key);

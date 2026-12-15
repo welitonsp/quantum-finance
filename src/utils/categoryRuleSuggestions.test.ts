@@ -72,4 +72,29 @@ describe('suggestCategoryRules', () => {
   it('descarta descrições curtas demais depois de normalizar', () => {
     expect(suggestCategoryRules([tx('12 34'), tx('5-6')])).toEqual([]);
   });
+
+  it('não sugere regra para descrição genérica de banco, que casaria com qualquer gasto', () => {
+    const result = suggestCategoryRules([
+      tx('PIX ENVIADO'), tx('Pix enviado 1234'),
+      tx('PIX RECEBIDO'), tx('PIX RECEBIDO'),
+      tx('COMPRA CARTÃO DÉBITO'), tx('Compra cartao debito'),
+      tx('TED - TRANSFERÊNCIA'), tx('TED TRANSFERENCIA'),
+      tx('PAGAMENTO DE BOLETO'), tx('PAGTO BOLETO 99'),
+      tx('PIX ENVIADO JO'), tx('PIX ENVIADO JO'),
+    ]);
+    expect(result).toEqual([]);
+  });
+
+  it('continua sugerindo quando a descrição genérica traz o nome de quem recebeu', () => {
+    const result = suggestCategoryRules([
+      tx('PIX ENVIADO ACADEMIA FORMA'), tx('PIX ENVIADO ACADEMIA FORMA'),
+      tx('COMPRA CARTAO DROGASIL'), tx('COMPRA CARTAO DROGASIL'),
+      tx('TARIFA BANCARIA'), tx('TARIFA BANCARIA'),
+    ]);
+    expect(result.map(s => s.keyword)).toEqual([
+      'compra cartao drogasil',
+      'pix enviado academia forma',
+      'tarifa bancaria',
+    ]);
+  });
 });
