@@ -9,6 +9,11 @@ import PayrollDeductionsReview from './PayrollDeductionsReview';
 import type { AnnualPayroll } from './parseRhnetAnnual';
 import { compareAnnualToPayslip } from './compareAnnualToPayslip';
 import { compareRhnetPayslips } from './compareRhnetPayslips';
+import { emptyEarningClassification, type EarningClassification } from './annualEarningsComposition';
+import AnnualTaxSummaryPanel from './AnnualTaxSummaryPanel';
+import {
+  emptyIncomeTaxClassification, emptyTaxClassification, type IncomeTaxClassification, type TaxClassification,
+} from './annualTaxSummary';
 
 const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 const format = (value: Centavos) => brl.format(fromCentavos(value));
@@ -122,6 +127,21 @@ function AnnualSourceReview({ annual }: { annual: AnnualPayroll }) {
   </fieldset>;
 }
 
+// As classificações de proventos e descontos são compartilhadas entre os painéis e somem ao trocar de PDF.
+function AnnualDocument({ payroll }: { payroll: AnnualPayroll }) {
+  const [classification, setClassification] = useState<EarningClassification>(emptyEarningClassification);
+  const [taxClassification, setTaxClassification] = useState<TaxClassification>(emptyTaxClassification);
+  const [incomeTaxClassification, setIncomeTaxClassification] = useState<IncomeTaxClassification>(emptyIncomeTaxClassification);
+  return <>
+    <AnnualPayrollPanel payroll={payroll} format={format} classification={classification} onClassificationChange={setClassification} />
+    <AnnualSourceReview annual={payroll} />
+    <AnnualPayrollReportPanel payroll={payroll} choices={classification.choices} />
+    <AnnualTaxSummaryPanel payroll={payroll} earnings={classification.choices}
+      classification={taxClassification} onClassificationChange={setTaxClassification}
+      income={incomeTaxClassification} onIncomeChange={setIncomeTaxClassification} />
+  </>;
+}
+
 function Reader() {
   const inputId = useId();
   const input = useRef<HTMLInputElement>(null);
@@ -153,11 +173,7 @@ function Reader() {
         Limpar conferência
       </button>}
     </div>
-    {document?.kind === 'annual' && <>
-      <AnnualPayrollPanel payroll={document.preview} format={format} />
-      <AnnualSourceReview annual={document.preview} />
-      <AnnualPayrollReportPanel payroll={document.preview} />
-    </>}
+    {document?.kind === 'annual' && <AnnualDocument payroll={document.preview} />}
     {preview && <div className="mt-4 space-y-4">
       <p role="status" className="text-sm font-medium">Totais conferidos até o centavo.</p>
       <dl className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">

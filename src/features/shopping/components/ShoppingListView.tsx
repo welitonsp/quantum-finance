@@ -9,6 +9,7 @@ import {
   basketFromItems, canonicalProductKey, cheapestSplitBasket, compareBasketAcrossStores,
 } from '../lib/priceIntelligence';
 import ListStoreAdvice from './ListStoreAdvice';
+import { pricePerBaseUnit } from '../lib/unitPrice';
 import type { CheckItemPayload } from '../hooks/useShoppingLists';
 
 interface Props {
@@ -263,9 +264,11 @@ export default function ShoppingListView({
                 {!item.checked && (() => {
                   const cheapest = cheapestByKey.get(canonicalProductKey(item.productName));
                   if (!cheapest) return null;
+                  const perBase = pricePerBaseUnit(item.productName, cheapest.unitPriceCents, cheapest.unit);
                   return (
                     <p className="text-xs text-emerald-400 mt-0.5">
                       Mais barato que você pagou: {formatBRL(cheapest.unitPriceCents)} em {cheapest.store} ({shortDate(cheapest.lastObservedAt)})
+                      {perBase && <span className="text-quantum-muted"> · {formatBRL(perBase.cents)}/{perBase.per}</span>}
                     </p>
                   );
                 })()}
