@@ -50,28 +50,68 @@ function parseBrl(raw: string): Centavos | null {
   return asCents(new Decimal(raw.replace(/^R\$\s*/, '').replace(/\./g, '').replace(',', '.')).times(100));
 }
 
+/**
+ * Value of one label cell: inline after the label or aligned on the line below.
+ * undefined = label absent or without a value (keep looking); null = ambiguous.
+ */
+function valueFor(
+  lines: PdfLine[], index: number, cell: FiscalPdfCell, label: RegExp, accept: (s: string) => boolean, strictTail = false,
+): string | null | undefined {
+  const match = label.exec(normalize(cell.text));
+  if (!match) return undefined;
+  const tail = cell.text.slice(match[0].length).trim();
+  if (tail && accept(tail)) return tail;
+  // Um rótulo seguido de outro texto (frase livre) não procura valor na linha de baixo.
+  if (tail && strictTail) return null;
+  const below = lines[index + 1]?.cells.filter(c => accept(c.text)) ?? [];
+  const leftAligned = below.filter(c => Math.abs(c.x - cell.x) <= 8);
+  if (leftAligned.length === 1) return leftAligned[0]!.text;
+  if (leftAligned.length > 1) return null;
+  const underLabel = below.filter(c => {
+    const middle = c.x + c.width / 2;
+    return middle >= cell.x && middle <= cell.x + cell.width;
+  });
+  if (underLabel.length === 1) return underLabel[0]!.text;
+  if (underLabel.length > 1) return null;
+  return undefined;
+}
+
 /** Reads visible values only when the label and its value align in the layout. */
 function field(lines: PdfLine[], label: RegExp, accept: (s: string) => boolean): string | null {
   for (const [index, line] of lines.entries()) {
     for (const cell of line.cells) {
-      const match = label.exec(normalize(cell.text));
-      if (!match) continue;
-      const tail = cell.text.slice(match[0].length).trim();
-      if (tail && accept(tail)) return tail;
-      const below = lines[index + 1]?.cells.filter(c => accept(c.text)) ?? [];
-      const leftAligned = below.filter(c => Math.abs(c.x - cell.x) <= 8);
-      if (leftAligned.length === 1) return leftAligned[0]!.text;
-      if (leftAligned.length > 1) return null;
-      const underLabel = below.filter(c => {
-        const middle = c.x + c.width / 2;
-        return middle >= cell.x && middle <= cell.x + cell.width;
-      });
-      if (underLabel.length === 1) return underLabel[0]!.text;
-      if (underLabel.length > 1) return null;
+      const value = valueFor(lines, index, cell, label, accept);
+      if (value !== undefined) return value;
     }
   }
   return null;
 }
+
+/**
+ * Optional informative value: every matching label must point to the same
+ * amount. Missing, unreadable or conflicting labels give null (fail-soft).
+ */
+function optionalAmount(lines: PdfLine[], label: RegExp): Centavos | null {
+  const found = new Set<Centavos | null>();
+  for (const [index, line] of lines.entries()) {
+    for (const cell of line.cells) {
+      const value = valueFor(lines, index, cell, label, s => leadingBrl(s) !== null, true);
+      if (value !== undefined) found.add(value === null ? null : leadingBrl(value));
+    }
+  }
+  const [only] = found;
+  return found.size === 1 && only !== undefined ? only : null;
+}
+
+/** "R$ 12,34" or "12,34 (8,50%)" → cents; anything else → null. */
+function leadingBrl(raw: string): Centavos | null {
+  const m = /^(?:R\$\s*)?((?:\d+|\d{1,3}(?:\.\d{3})+),\d{2})(?:\s*\(\s*\d{1,3}(?:,\d{1,2})?\s*%\s*\))?$/.exec(raw.trim());
+  return m?.[1] ? parseBrl(m[1]) : null;
+}
+
+const TRIBUTOS_LABEL = /^(?:valor\s+)?(?:aproximado\s+)?(?:total\s+)?(?:dos\s+)?tributos\b(?:\s+totais)?(?:\s+incidentes)?(?:\s*\(lei federal\s*(?:n[oº.]*\s*)?12\.?741\/2012\))?\s*:?\s*/;
+const IBS_LABEL = /^(?:valor\s+)?(?:total\s+)?(?:do\s+)?ibs\b\s*:?\s*/;
+const CBS_LABEL = /^(?:valor\s+)?(?:total\s+)?(?:da\s+|do\s+)?cbs\b\s*:?\s*/;
 
 function parseIssueDate(raw: string): string | null {
   const m = /^([0-9]{2})\/([0-9]{2})\/([0-9]{4})\b/.exec(raw);
@@ -179,7 +219,13 @@ export function parseNfcePdfLayout(pages: readonly (readonly FiscalPdfCell[])[])
     emitidoEm: issue,
     somaItensCents: productsTotal,
     totalNotaCents: noteTotal,
-    tributos: { aproximadoCents: null, ibsCents: null, cbsCents: null },
+    // Informativos: o PDF da consulta mostra os tributos da Lei 12.741/2012 e,
+    // quando a UF já exibe, IBS e CBS. Rótulo ausente ou em conflito fica nulo.
+    tributos: {
+      aproximadoCents: optionalAmount(totals, TRIBUTOS_LABEL),
+      ibsCents: optionalAmount(totals, IBS_LABEL),
+      cbsCents: optionalAmount(totals, CBS_LABEL),
+    },
     itens: items.map((it, i) => {
       const total = (totalsMatch ? amounts : extended)[i];
       if (total === null || total === undefined) return bad('O valor de um produto não pôde ser confirmado.');

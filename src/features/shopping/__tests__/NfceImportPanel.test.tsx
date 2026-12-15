@@ -679,6 +679,51 @@ describe('NfceImportPanel', () => {
     expect(box).toHaveTextContent(/IBS\s*R\$\s*0,05/);
   });
 
+  it('nota já importada: desmarca os preços repetidos e registra só os impostos', async () => {
+    const onRecordObservation = vi.fn().mockResolvedValue('obs');
+    const onRecordTributos = vi.fn().mockResolvedValue('salvo');
+    const onClose = vi.fn();
+    const recorded = (productName: string, unit: 'un' | 'kg', unitPriceCents: number): PriceObservation => ({
+      id: productName, uid: 'ficticio', productName, store: 'supermercado exemplo ltda', observedAt: '2026-07-04',
+      createdAt: '2026-07-04T12:00:00Z', unitPriceCents: unitPriceCents as Centavos, quantity: '1', unit, schemaVersion: 1,
+    });
+    render(<NfceImportPanel onClose={onClose} onRecordObservation={onRecordObservation} onRecordTributos={onRecordTributos}
+      referenceHistory={[recorded('arroz tipo 1 5kg', 'un', 2145), recorded('tomate kg', 'kg', 899)]} />);
+    await pasteAndAnalyze(XML_FIXTURE.replace('<vNF>49.62</vNF>', '<vNF>49.62</vNF><vTotTrib>1.00</vTotTrib>'));
+
+    expect(await screen.findByTestId('nfce-ja-registrada')).toHaveTextContent(/todos os itens já têm o mesmo preço/i);
+    await userEvent.click(screen.getByRole('button', { name: /registrar só os impostos/i }));
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(onRecordTributos).toHaveBeenCalledTimes(1);
+    expect(onRecordObservation).not.toHaveBeenCalled();
+  });
+
+  it('nota repetida em parte: grava só o item novo e não oferece imposto sem tributos', async () => {
+    const onRecordObservation = vi.fn().mockResolvedValue('obs');
+    const onRecordTributos = vi.fn().mockResolvedValue('salvo');
+    render(<NfceImportPanel onClose={vi.fn()} onRecordObservation={onRecordObservation} onRecordTributos={onRecordTributos}
+      referenceHistory={[{ id: 'a', uid: 'ficticio', productName: 'ARROZ TIPO 1 5KG', store: 'SUPERMERCADO EXEMPLO LTDA',
+        observedAt: '2026-07-04', createdAt: '2026-07-04T12:00:00Z', unitPriceCents: 2145 as Centavos, quantity: '2', unit: 'un', schemaVersion: 1 }]} />);
+    await pasteAndAnalyze(XML_FIXTURE);
+    expect(await screen.findByTestId('nfce-ja-registrada')).toHaveTextContent(/1 de 2 itens/);
+    await userEvent.click(screen.getByRole('button', { name: /registrar 1 preço/i }));
+    await waitFor(() => expect(onRecordObservation).toHaveBeenCalledTimes(1));
+    expect(onRecordObservation.mock.calls[0]?.[0]).toMatchObject({ productName: 'TOMATE KG' });
+    expect(onRecordTributos).not.toHaveBeenCalled();
+  });
+
+  it('mesmo produto com outro preço ou outra data não é tratado como repetido', async () => {
+    render(<NfceImportPanel onClose={vi.fn()} onRecordObservation={vi.fn()} referenceHistory={[
+      { id: 'a', uid: 'ficticio', productName: 'arroz tipo 1 5kg', store: 'supermercado exemplo ltda', observedAt: '2026-07-04',
+        createdAt: '2026-07-04T12:00:00Z', unitPriceCents: 2000 as Centavos, quantity: '1', unit: 'un', schemaVersion: 1 },
+      { id: 'b', uid: 'ficticio', productName: 'tomate kg', store: 'supermercado exemplo ltda', observedAt: '2026-07-03',
+        createdAt: '2026-07-03T12:00:00Z', unitPriceCents: 899 as Centavos, quantity: '1', unit: 'kg', schemaVersion: 1 },
+    ]} />);
+    await pasteAndAnalyze(XML_FIXTURE);
+    expect(await screen.findByRole('button', { name: /registrar 2 preços/i })).toBeEnabled();
+    expect(screen.queryByTestId('nfce-ja-registrada')).not.toBeInTheDocument();
+  });
+
   it('avisa quando a nota não informa impostos', async () => {
     setup();
     await pasteAndAnalyze(XML_FIXTURE);

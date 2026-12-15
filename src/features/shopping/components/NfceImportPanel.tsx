@@ -19,7 +19,7 @@ import NfceQrCamera from './NfceQrCamera';
 import { parseGoNfceAccessEntry } from '../lib/nfceAccessEntry';
 import { NfcePdfImportError } from '../lib/nfcePdfLayout';
 import type { PriceObservation } from '../../../shared/types/shopping';
-import { indexPriorNfcePrices, nfcePriceKey } from '../lib/nfcePriceReference';
+import { indexPriorNfcePrices, matchAlreadyRecorded, nfcePriceKey } from '../lib/nfcePriceReference';
 import { nfceCivilDate, nfceRecordingDate } from '../lib/nfceDate';
 import { classifyProduct, type ProductIdentity } from '../lib/productIdentity';
 import ProductAISuggestionPanel from './ProductAISuggestionPanel';
@@ -138,6 +138,9 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
   const taxFinished = useRef(false);
   const confirmedAtRef = useRef<Date | null>(null);
   const [taxRetry, setTaxRetry] = useState(false);
+  const [taxSaved, setTaxSaved] = useState(false);
+  /** Itens desta nota que já têm o mesmo preço gravado (mesma loja e emissão). */
+  const [alreadyRecorded, setAlreadyRecorded] = useState(0);
 
   const checkAccessInput = () => {
     if (!accessInput.trim() || access) return true;
@@ -153,8 +156,9 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
     taxFinished.current = false;
     confirmedAtRef.current = null;
     setTaxRetry(false);
+    setTaxSaved(false);
     setParsed(result);
-    setItems(result.itens.map((item) => {
+    const reviewItems: ReviewItem[] = result.itens.map((item) => {
       const knownUnit = mapUnidade(item.unidade);
       const quantity = normalizeQuantidade(item.quantidadeStr);
       return {
@@ -168,7 +172,13 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
         ...(source === 'pdf' ? { documentTotalCents: item.totalCents } : {}),
         unitPriceCents: deriveUnitPriceCents(item.valorUnitarioStr, item.totalCents, quantity, source),
       };
-    }));
+    });
+    // Mesma nota importada de novo: o que já tem o mesmo preço gravado fica desmarcado.
+    const repeated = matchAlreadyRecorded(
+      referenceHistory, result.emitenteNome.slice(0, 80), nfceCivilDate(result.emitidoEm), reviewItems,
+    );
+    setAlreadyRecorded(repeated.filter(Boolean).length);
+    setItems(reviewItems.map((item, i) => repeated[i] ? { ...item, include: false } : item));
   };
 
   const handleAnalyze = (content: string) => {
@@ -302,10 +312,15 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
   const totalMismatch = parsed !== null && parsed.somaItensCents !== parsed.totalNotaCents;
 
   const canRetryTax = taxRetry && !!onRecordTributos;
+  // Só os impostos: nota repetida cujos preços já estão gravados, mas que traz tributos.
+  const canSaveTaxOnly = canRetryTax || (
+    included.length === 0 && alreadyRecorded > 0 && !taxSaved && !!onRecordTributos &&
+    parsed !== null && temTributos(parsed.tributos)
+  );
 
   const handleConfirm = async () => {
     if (!parsed || savingRef.current) return;
-    if (included.length === 0 && !canRetryTax) {
+    if (included.length === 0 && !canSaveTaxOnly) {
       toast.error('Nenhum item selecionado.');
       return;
     }
@@ -323,9 +338,10 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
       try {
         const resultado = await onRecordTributos(parsed, confirmedAt);
         taxFinished.current = true;
+        setTaxSaved(true);
         if (resultado === 'ja_registrada') toast('Os impostos desta nota já estavam registrados.');
         if (resultado === 'indisponivel') toast('O registro de tributos não está disponível.');
-        if (taxRetry && resultado === 'salvo') toast.success('Tributos da nota registrados.');
+        if ((taxRetry || included.length === 0) && resultado === 'salvo') toast.success('Tributos da nota registrados.');
       } catch {
         taxFailed = true;
         toast.error('Não foi possível guardar os impostos desta nota.');
@@ -509,6 +525,16 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
             </div>
             <ProductAISuggestionPanel descriptions={classifiedItems.filter(item => item.include && !item.recorded && item.identity.source === 'review').map(item => item.productName)} />
             <TributosResumo parsed={parsed} />
+            {alreadyRecorded > 0 && (
+              <p className="text-xs text-amber-400 flex items-start gap-1" role="status" data-testid="nfce-ja-registrada">
+                <AlertTriangle size={12} className="mt-0.5 shrink-0" />
+                <span>
+                  {alreadyRecorded === items.length ? 'Esta nota parece já ter sido importada: todos os' : `${alreadyRecorded} de ${items.length}`}
+                  {' '}itens já têm o mesmo preço gravado nesta loja e nesta data. Eles ficaram desmarcados para não repetir.
+                  {' '}Marque de novo só se for outra compra.
+                </span>
+              </p>
+            )}
             {taxRetry && (
               <p className="text-xs text-amber-400" role="status">
                 Não foi possível confirmar o registro dos tributos. Ao tentar novamente, os preços já registrados não serão repetidos.
@@ -597,11 +623,12 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
               </button>
               <button
                 onClick={() => void handleConfirm()}
-                disabled={saving || (included.length === 0 && !canRetryTax)}
+                disabled={saving || (included.length === 0 && !canSaveTaxOnly)}
                 className="flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-sm rounded-xl font-medium"
               >
                 <CheckCircle2 size={16} />
                 {saving ? 'A registrar…' : included.length === 0 && canRetryTax ? 'Tentar tributos novamente'
+                  : included.length === 0 && canSaveTaxOnly ? 'Registrar só os impostos'
                   : `Registrar ${included.length} preço${included.length !== 1 ? 's' : ''}`}
               </button>
             </div>

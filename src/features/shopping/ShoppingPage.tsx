@@ -1,10 +1,11 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useMemo } from 'react';
 import { ShoppingCart, Plus, Trash2, Calendar, CheckCircle2, Circle, Clock, ClipboardPaste } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { todayLocalISO } from '../../shared/lib/txDate';
 import { formatBRL } from '../../shared/types/money';
 import type { Centavos } from '../../shared/types/money';
 import type { ShoppingList } from '../../shared/types/shopping';
+import { resumirPrecos } from './lib/shoppingSummary';
 import { useShoppingLists } from './hooks/useShoppingLists';
 import { usePriceObservations } from './hooks/usePriceObservations';
 import { useNfceTributos, type ResumoMensalTributos } from './hooks/useNfceTributos';
@@ -85,6 +86,7 @@ export default function ShoppingPage({ uid }: Props) {
   }, []);
 
   // Stats
+  const resumoPrecos = useMemo(() => resumirPrecos(observations), [observations]);
   const openCount = lists.filter((l) => l.status !== 'done').length;
   const totalEstimated = lists
     .filter((l) => l.status !== 'done')
@@ -141,9 +143,9 @@ export default function ShoppingPage({ uid }: Props) {
         </div>
       </div>
 
-      {/* Stats */}
-      {lists.length > 0 && (
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+      {/* Stats — também aparecem só com notas importadas, sem listas */}
+      {(lists.length > 0 || observations.length > 0) && (
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-4" data-testid="compras-resumo">
           <div className="bg-quantum-card border border-quantum-border rounded-xl p-4">
             <p className="text-xs text-quantum-muted">Listas ativas</p>
             <p className="text-2xl font-semibold text-blue-400 mt-1">{openCount}</p>
@@ -152,9 +154,14 @@ export default function ShoppingPage({ uid }: Props) {
             <p className="text-xs text-quantum-muted">Estimado (ativas)</p>
             <p className="text-2xl font-semibold text-quantum-fg mt-1 font-mono">{formatBRL(totalEstimated)}</p>
           </div>
-          <div className="bg-quantum-card border border-quantum-border rounded-xl p-4 hidden sm:block">
+          <div className="bg-quantum-card border border-quantum-border rounded-xl p-4 col-span-2 sm:col-span-1">
             <p className="text-xs text-quantum-muted">Preços registrados</p>
             <p className="text-2xl font-semibold text-quantum-fg mt-1">{observations.length}</p>
+            {resumoPrecos && (
+              <p className="text-xs text-quantum-muted mt-1">
+                {resumoPrecos.lojas} {resumoPrecos.lojas === 1 ? 'loja' : 'lojas'} · último em {resumoPrecos.ultimo}
+              </p>
+            )}
           </div>
         </div>
       )}

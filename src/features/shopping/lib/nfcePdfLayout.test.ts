@@ -9,6 +9,8 @@ function pages({
   second = ['2', 'Tomate fictício', '0,7500', 'KG', '6,00'],
   products = '21,00',
   note = '20,90',
+  extraTotals = [] as FiscalPdfCell[],
+  extraInfo = [] as FiscalPdfCell[],
 } = {}) {
   return [
     [
@@ -29,8 +31,9 @@ function pages({
       cell('Valor Total da NFe', 200, 580),
       cell(products, 30, 560),
       cell(note, 200, 560),
+      ...extraTotals,
     ],
-    [cell('Informações Adicionais', 30, 700)],
+    [cell('Informações Adicionais', 30, 700), ...extraInfo],
   ];
 }
 
@@ -115,5 +118,49 @@ describe('PDF fiscal com tabela reconhecida', () => {
     expect(() => parseNfcePdfLayout(doc)).toThrow(/chave de acesso/);
     doc[0]!.push(cell('Chave de Acesso: ' + KEY.slice(0,-1) + '1', 30, 700));
     expect(() => parseNfcePdfLayout(doc)).toThrow(/não é válida/);
+  });
+});
+
+describe('tributos informados no PDF', () => {
+  it('sem rótulo de tributos, a nota segue sem impostos', () => {
+    expect(parseNfcePdfLayout(pages()).tributos).toEqual({ aproximadoCents: null, ibsCents: null, cbsCents: null });
+  });
+
+  it('lê o valor aproximado dos tributos abaixo do rótulo nos totais', () => {
+    const doc = parseNfcePdfLayout(pages({ extraTotals: [
+      cell('Valor Aproximado dos Tributos', 30, 540), cell('3,21', 30, 520),
+    ] }));
+    expect(doc.tributos).toEqual({ aproximadoCents: 321, ibsCents: null, cbsCents: null });
+    expect(doc.totalNotaCents).toBe(2090);
+  });
+
+  it('lê a linha da Lei 12.741/2012 com valor e percentual na mesma célula', () => {
+    const doc = parseNfcePdfLayout(pages({ extraInfo: [
+      cell('Tributos Totais Incidentes (Lei Federal 12.741/2012): R$ 4,05 (19,38%)', 30, 680),
+    ] }));
+    expect(doc.tributos.aproximadoCents).toBe(405);
+  });
+
+  it('lê IBS e CBS quando o PDF já mostra', () => {
+    const doc = parseNfcePdfLayout(pages({ extraTotals: [
+      cell('Valor IBS', 30, 540), cell('Valor CBS', 200, 540), cell('0,10', 30, 520), cell('0,90', 200, 520),
+    ] }));
+    expect(doc.tributos).toEqual({ aproximadoCents: null, ibsCents: 10, cbsCents: 90 });
+  });
+
+  it('frase livre ou valores em conflito não viram imposto', () => {
+    expect(parseNfcePdfLayout(pages({ extraInfo: [
+      cell('Tributos Totais Incidentes (Lei Federal 12.741/2012): Federal R$ 1,00 Estadual R$ 2,21', 30, 680),
+      cell('9,99', 30, 660),
+    ] })).tributos.aproximadoCents).toBeNull();
+    expect(parseNfcePdfLayout(pages({
+      extraTotals: [cell('Valor Aproximado dos Tributos', 30, 540), cell('3,21', 30, 520)],
+      extraInfo: [cell('Tributos Totais Incidentes (Lei Federal 12.741/2012): R$ 4,05', 30, 680)],
+    })).tributos.aproximadoCents).toBeNull();
+  });
+
+  it('um rótulo que só começa com IBS não é lido como imposto', () => {
+    const doc = parseNfcePdfLayout(pages({ extraTotals: [cell('IBSCBS base', 30, 540), cell('7,00', 30, 520)] }));
+    expect(doc.tributos.ibsCents).toBeNull();
   });
 });
