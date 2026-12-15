@@ -7,6 +7,7 @@ export interface UsePriceObservationsReturn {
   loading: boolean;
   /** O histórico carregado pertence à sessão atual e não falhou. */
   referenceReady?: boolean;
+  refresh?: () => Promise<void>;
   addObservation: (payload: PriceObservationCreateInput) => Promise<string>;
   forProduct: (productName: string) => PriceObservation[];
 }
