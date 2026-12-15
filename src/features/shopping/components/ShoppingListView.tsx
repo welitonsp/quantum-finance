@@ -264,7 +264,7 @@ export default function ShoppingListView({
                 {!item.checked && (() => {
                   const cheapest = cheapestByKey.get(canonicalProductKey(item.productName));
                   if (!cheapest) return null;
-                  const perBase = pricePerBaseUnit(item.productName, cheapest.unitPriceCents, item.unit);
+                  const perBase = pricePerBaseUnit(item.productName, cheapest.unitPriceCents, cheapest.unit);
                   return (
                     <p className="text-xs text-emerald-400 mt-0.5">
                       Mais barato que você pagou: {formatBRL(cheapest.unitPriceCents)} em {cheapest.store} ({shortDate(cheapest.lastObservedAt)})

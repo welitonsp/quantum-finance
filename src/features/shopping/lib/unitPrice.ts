@@ -30,9 +30,12 @@ export function pricePerBaseUnit(
   if (unit === 'kg') return { cents: unitPriceCents as Centavos, per: 'kg' };
   if (unit === 'L') return { cents: unitPriceCents as Centavos, per: 'L' };
   if (unit === 'g' || unit === 'mL') return null; // preço por grama não vem das notas; evita escala errada
+  // Só un e pct são uma embalagem só. Dúzia vale 12; caixa não diz quantas vêm, então não chuta.
+  const packs = unit === 'un' || unit === 'pct' ? 1 : unit === 'dz' ? 12 : 0;
+  if (packs === 0) return null;
   const pack = readProductPackage(productName);
   if (!pack || pack.baseQuantity <= 0) return null;
-  const cents = perThousand(unitPriceCents, pack.baseQuantity);
+  const cents = perThousand(unitPriceCents, pack.baseQuantity * packs);
   if (!Number.isSafeInteger(cents) || cents <= 0) return null;
   return { cents: cents as Centavos, per: pack.unit === 'g' ? 'kg' : 'L' };
 }

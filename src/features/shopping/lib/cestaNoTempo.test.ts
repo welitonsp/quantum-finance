@@ -31,6 +31,12 @@ describe('pricePerBaseUnit', () => {
     expect(pricePerBaseUnit('leite 12x1l', 6000, 'un')).toBeNull();
     expect(pricePerBaseUnit('saco lixo 40un', 949, 'un')).toBeNull();
   });
+
+  it('conta a dúzia como 12 embalagens e não chuta caixa', () => {
+    expect(pricePerBaseUnit('leite 1L', 6000, 'dz')).toEqual({ cents: 500, per: 'L' });
+    expect(pricePerBaseUnit('biscoito 200g', 500, 'pct')).toEqual({ cents: 2500, per: 'kg' });
+    expect(pricePerBaseUnit('leite 1L', 6000, 'cx')).toBeNull();
+  });
 });
 
 describe('comparePackages', () => {
