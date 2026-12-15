@@ -18,7 +18,7 @@
  */
 import type { Centavos } from '../shared/types/money';
 import type { CardInvoicePaymentOption, CreditCardWithMetrics, Transaction } from '../shared/types/transaction';
-import { getTransactionAbsCentavos, isExpense } from '../utils/transactionUtils';
+import { getTransactionAbsCentavos, isExpense, isIncome } from '../utils/transactionUtils';
 
 // ─── Tipos públicos ───────────────────────────────────────────────────────────
 
@@ -233,7 +233,7 @@ export function projectCardInvoices(input: CardProjectionInput): CardProjectionR
     // Linha que parece pagamento (ex.: "PAGAMENTO RECEBIDO" do extrato do cartão)
     // não abate: o pagamento já vem da conta com paidInvoiceMonth. Na dúvida, a
     // fatura fica maior, nunca menor.
-    if (tx.type === 'entrada') {
+    if (isIncome(tx.type)) {
       if (looksLikeCardPaymentLine(tx.description)) continue;
       const creditDate = txDateYMD(tx);
       if (!creditDate) continue;

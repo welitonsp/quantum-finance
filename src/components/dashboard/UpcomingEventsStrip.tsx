@@ -86,7 +86,7 @@ function invoiceAmountForCompetencia(
     const txDate = String(tx.date ?? tx.createdAt ?? '').slice(0, 10);
     if (!txDate) continue;
     // Mesma regra de projectCardInvoices: estorno no cartão abate a fatura da data.
-    if (tx.type === 'entrada') {
+    if (isIncome(tx.type)) {
       if (!looksLikeCardPaymentLine(tx.description) && invoiceCompetenciaForDate(txDate, closingDay) === competencia) creditsCents += cents;
       continue;
     }

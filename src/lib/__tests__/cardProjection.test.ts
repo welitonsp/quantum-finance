@@ -209,4 +209,12 @@ describe('D4a — estorno no cartão', () => {
     expect(r.committedFutureCents).toBe(3000);
   });
 
+  it('estorno gravado com o tipo legado "receita" abate igual a "entrada"', () => {
+    const r = projectCardInvoices(baseInput({ transactions: [
+      tx({ id: 'c1', value_cents: 20000, date: '2026-07-05' }),
+      tx({ id: 'e1', value_cents: 2500, type: 'receita' as never, description: 'ESTORNO Loja fictícia', date: '2026-07-06' }),
+    ] }));
+    expect(r.currentInvoiceCents).toBe(17500);
+  });
+
 });
