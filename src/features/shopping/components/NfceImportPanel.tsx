@@ -24,6 +24,7 @@ import { nfceCivilDate, nfceRecordingDate } from '../lib/nfceDate';
 import { classifyProduct, type ProductIdentity } from '../lib/productIdentity';
 import ProductAISuggestionPanel from './ProductAISuggestionPanel';
 import ProductAliasEditor from './ProductAliasEditor';
+import { buildReceiptPayload, type NfceImportSource, type ReceiptPayload, type ReceiptResult } from '../lib/nfceReceiptLedger';
 import { applyProductAlias, resolveProductAlias } from '../lib/productAlias';
 import type { ProductAliasMemory } from '../hooks/useProductAliasMemory';
 import { parseNfceClipboardHtml, parseNfceDocumentWithSource } from '../lib/nfceHtmlParser';
@@ -34,6 +35,7 @@ interface Props {
   onClose: () => void;
   referenceHistory?: readonly PriceObservation[] | undefined;
   aliasMemory?: ProductAliasMemory | undefined;
+  onRecordReceipt?: ((payload: ReceiptPayload) => Promise<ReceiptResult>) | undefined;
   onRecordObservation: (payload: PriceObservationCreateInput) => Promise<string>;
   /** Guarda os impostos da nota para o resumo mensal (opcional). */
   onRecordTributos?: (parsed: NfceParseResult, confirmedAt: Date) => Promise<SalvarTributosResultado>;
@@ -118,7 +120,7 @@ function parseManualUnitPrice(raw: string): Centavos | null {
     ? cents.toNumber() as Centavos : null;
 }
 
-export default function NfceImportPanel({ onClose, onRecordObservation, onRecordTributos, referenceHistory, aliasMemory }: Props) {
+export default function NfceImportPanel({ onClose, onRecordObservation, onRecordTributos, referenceHistory, aliasMemory, onRecordReceipt }: Props) {
   const [rawInput, setRawInput] = useState('');
   const [accessInput, setAccessInput] = useState('');
   const [fileLoading, setFileLoading] = useState(false);
@@ -128,6 +130,7 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
   const busy = fileLoading || qrLoading || clipboardLoading;
   const access = useMemo(() => parseGoNfceAccessEntry(accessInput), [accessInput]);
   const [parsed, setParsed] = useState<NfceParseResult | null>(null);
+  const [receiptSource, setReceiptSource] = useState<NfceImportSource | null>(null);
   const [items, setItems] = useState<ReviewItem[]>([]);
   const aliases = aliasMemory?.ready ? aliasMemory.aliases : undefined;
   const classifiedItems = useMemo(() => aliases ? items.map(item => ({
@@ -154,6 +157,7 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
     confirmedAtRef.current = null;
     setTaxRetry(false);
     setParsed(result);
+    setReceiptSource(source);
     setItems(result.itens.map((item) => {
       const knownUnit = mapUnidade(item.unidade);
       const quantity = normalizeQuantidade(item.quantidadeStr);
@@ -311,6 +315,39 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
     }
     if (pendingPrice > 0) {
       toast.error(`${pendingPrice} item(ns) sem preço unitário válido. Use até duas casas decimais, como 12,34 ou 12.34.`);
+      return;
+    }
+    // No modo ledger, nenhuma gravação avulsa ou fallback após erro incerto.
+    if (onRecordReceipt) {
+      if (!receiptSource) { toast.error('Origem fiscal indisponível. Reabra a nota.'); return; }
+      if (included.some(({ item }) => !item.unitConfirmed)) {
+        toast.error('Confirme as unidades desconhecidas antes de importar.');
+        return;
+      }
+      savingRef.current = true;
+      setSaving(true);
+      try {
+        const payload = buildReceiptPayload(parsed, receiptSource, included.map(({ item, index }) => ({
+          index, quantity: item.quantity, unit: item.unit, unitPriceCents: item.unitPriceCents,
+        })));
+        const result = await onRecordReceipt(payload);
+        if (result.status === 'conflict') {
+          toast.error('Esta chave já foi registrada com dados fiscais diferentes. Confira o documento original.');
+        } else if (result.status === 'legacy_review') {
+          toast.error('Nota anterior com tributos registrados. Revise o histórico antes de importar novamente.');
+        } else {
+          const message = result.added === 0
+            ? 'Nota já registrada. Nenhum preço duplicado.'
+            : result.added + ' preço(s) registrado(s); ' + result.skipped + ' item(ns) já registrado(s).';
+          toast.success(message);
+          onClose();
+        }
+      } catch {
+        toast.error('Gravação não confirmada. Você pode tentar novamente sem repetir itens já gravados.');
+      } finally {
+        savingRef.current = false;
+        setSaving(false);
+      }
       return;
     }
     const confirmedAt = confirmedAtRef.current ?? new Date();
@@ -508,6 +545,7 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
               <p>{classifiedItems.filter(item => item.identity.family !== null).length} de {items.length} itens com família identificada. A descrição fiscal e os preços são preservados; famílias não são SKUs idênticos.</p>
             </div>
             <ProductAISuggestionPanel descriptions={classifiedItems.filter(item => item.include && !item.recorded && item.identity.source === 'review').map(item => item.productName)} />
+            {onRecordReceipt && <p className="text-xs text-quantum-muted">Registro fiscal por chave e item: novas importações não repetem preços já vinculados. Notas anteriores sem vínculo fiscal precisam de conferência manual.</p>}
             <TributosResumo parsed={parsed} />
             {taxRetry && (
               <p className="text-xs text-amber-400" role="status">
@@ -544,6 +582,10 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
                       Total do item no PDF: {formatBRL(item.documentTotalCents)}.
                       {item.unitPriceCents <= 0 ? ' Confira o preço unitário antes de continuar.' : ''}
                     </p>
+                  )}
+                  {onRecordReceipt && item.include && !item.recorded && !item.unitConfirmed && (
+                    <button type="button" disabled={saving} onClick={() => updateItem(i, { unitConfirmed: true })}
+                      className="pl-6 text-xs text-quantum-accent">Confirmar unidade selecionada ({item.unit})</button>
                   )}
                   {item.include && !item.recorded && (
                     <fieldset disabled={saving} className="grid grid-cols-3 gap-2 pl-6">
