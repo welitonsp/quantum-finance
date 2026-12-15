@@ -292,6 +292,8 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
   } = useAppLogic(user, update, add, remove, removeBatch);
 
   const pageTabs = WORKSPACE_TABS.find(tabs => tabs.some(tab => tab.id === currentPage));
+  // A primeira aba é o destino de entrada do grupo nos dois menus.
+  const activeSection = pageTabs?.[0]?.id ?? currentPage;
   const chatTriggerRef = useRef<HTMLButtonElement>(null);
   const privacyToggleRef = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
@@ -382,6 +384,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
         pageKey={currentPage}
         sidebar={
           <Sidebar
+            activeSection={activeSection}
             user={user}
             isMobileMenuOpen={isMobileMenuOpen}
             setIsMobileMenuOpen={setIsMobileMenuOpen}
@@ -421,6 +424,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
         }
         bottomNav={
           <MobileBottomNav
+            activeSection={activeSection}
             currentPage={currentPage}
             onNavigate={setCurrentPage}
             isMenuOpen={isMobileMenuOpen}
@@ -659,7 +663,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
           data-testid="ai-chat-fab"
           className="fixed bottom-8 right-8 z-30 hidden h-14 w-14 items-center justify-center rounded-2xl border border-white/20 bg-quantum-accent shadow-lg hover:bg-quantum-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-quantum-accent lg:flex"
         >
-          <BrainCircuit aria-hidden="true" className="h-7 w-7 text-white" />
+          <BrainCircuit aria-hidden="true" className="h-7 w-7 text-[var(--q-on-accent)]" />
         </button>
       )}
 

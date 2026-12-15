@@ -1,3 +1,4 @@
+import { PageHeader } from '../../shared/components/ui/PageHeader';
 import { useState, useMemo } from 'react';
 import {
   FileText, Download, TrendingUp, TrendingDown, Minus,
@@ -39,19 +40,15 @@ export default function IRPage({ uid }: Props) {
   const temDados = informe.rendimentos.length > 0 || informe.ganhoCapital.length > 0;
 
   return (
-    <div className="space-y-6 p-4 max-w-4xl mx-auto">
-      {/* Cabeçalho */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <FileText className="w-6 h-6 text-blue-600" />
-          <h1 className="text-xl font-semibold text-gray-900">Módulo IR</h1>
-        </div>
-
-        <div className="flex items-center gap-3">
+    <div className="space-y-6 max-w-4xl mx-auto">
+      <PageHeader
+        title="Módulo IR"
+        icon={FileText}
+        actions={<>
           <select
             value={anoSelecionado}
             onChange={(e) => setAnoSelecionado(Number(e.target.value))}
-            className="text-sm border border-gray-300 rounded-lg px-3 py-2 bg-white focus:ring-2 focus:ring-blue-500 focus:outline-none"
+            className="text-sm border border-[var(--q-input-border)] bg-quantum-card text-quantum-fg min-h-11 min-w-0 rounded-lg px-3 py-2 focus:ring-2 focus:ring-quantum-accent focus:outline-none"
             aria-label="Selecionar ano-calendário"
           >
             {anos.length === 0 && (
@@ -65,21 +62,21 @@ export default function IRPage({ uid }: Props) {
           {temDados && !loading && !error && (
             <button
               onClick={handleExport}
-              className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 transition-colors"
+              className="flex items-center gap-2 px-4 py-2 btn-quantum-primary min-h-11"
             >
               <Download className="w-4 h-4" />
               Exportar CSV
             </button>
           )}
-        </div>
-      </div>
+        </>}
+      />
 
       {/* Aviso de uso */}
-      <div className="flex gap-3 p-4 bg-amber-50 border border-amber-200 rounded-xl text-sm text-amber-800">
+      <div className="flex gap-3 p-4 bg-quantum-goldDim border border-quantum-gold/20 rounded-xl text-sm text-[var(--q-badge-warning-fg)]">
         <AlertCircle className="w-5 h-5 flex-shrink-0 mt-0.5" />
         <div>
           <p className="font-medium">Estimativa — confira com um contador antes de pagar qualquer DARF</p>
-          <p className="mt-1 text-amber-700">
+          <p className="mt-1 text-[var(--q-badge-warning-fg)]">
             Os valores saem das suas movimentações. O ganho de capital é apurado por mês, com preço médio
             (inclusive compras de anos anteriores), isenção de R$ 20 mil/mês em vendas de ações e R$ 35 mil/mês
             em outros bens, e compensação de prejuízo na bolsa. Feriados não entram no vencimento.
@@ -88,11 +85,11 @@ export default function IRPage({ uid }: Props) {
       </div>
 
       {loading ? (
-        <p role="status" className="p-8 text-center text-sm text-gray-500">
+        <p role="status" className="p-8 text-center text-sm text-quantum-fgMuted">
           Carregando todo o seu histórico de lançamentos…
         </p>
       ) : error ? (
-        <div role="alert" className="flex flex-col items-center gap-3 p-8 text-center text-sm text-red-700 bg-red-50 border border-red-200 rounded-xl">
+        <div role="alert" className="flex flex-col items-center gap-3 p-8 text-center text-sm text-[var(--q-badge-danger-fg)] bg-quantum-redDim border border-quantum-red/20 rounded-xl">
           <p>Não foi possível carregar o histórico. O informe não foi calculado para não sair incompleto.</p>
           <button
             type="button"
@@ -132,10 +129,10 @@ export default function IRPage({ uid }: Props) {
           {/* Rendimentos */}
           {informe.rendimentos.length > 0 && (
             <section aria-labelledby="rendimentos-titulo">
-              <h2 id="rendimentos-titulo" className="text-base font-semibold text-gray-800 mb-3">
+              <h2 id="rendimentos-titulo" className="text-base font-semibold text-quantum-fg mb-3">
                 Rendimentos por Categoria
               </h2>
-              <div className="bg-white border border-gray-200 rounded-xl overflow-hidden divide-y divide-gray-100">
+              <div className="bg-quantum-card border border-quantum-border rounded-xl overflow-hidden divide-y divide-quantum-border">
                 {informe.rendimentos.map((r) => (
                   <RendimentoRow key={r.category} rendimento={r} />
                 ))}
@@ -148,7 +145,7 @@ export default function IRPage({ uid }: Props) {
             <section aria-labelledby="ganhos-titulo">
               <button
                 id="ganhos-titulo"
-                className="flex items-center gap-2 text-base font-semibold text-gray-800 mb-3 w-full text-left"
+                className="flex items-center gap-2 text-base font-semibold text-quantum-fg mb-3 w-full text-left"
                 onClick={() => setShowGanhos((v) => !v)}
                 aria-expanded={showGanhos}
               >
@@ -157,9 +154,9 @@ export default function IRPage({ uid }: Props) {
               </button>
 
               {showGanhos && (
-                <div className="bg-white border border-gray-200 rounded-xl overflow-x-auto">
+                <div className="bg-quantum-card border border-quantum-border rounded-xl overflow-x-auto">
                   <table className="w-full text-sm">
-                    <thead className="bg-gray-50 text-gray-500 text-xs">
+                    <thead className="bg-quantum-bgSecondary text-quantum-fgMuted text-xs">
                       <tr>
                         <th className="text-left px-4 py-3">Mês</th>
                         <th className="text-left px-4 py-3">Ativo</th>
@@ -169,7 +166,7 @@ export default function IRPage({ uid }: Props) {
                         <th className="text-right px-4 py-3">IR Est.</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-gray-100">
+                    <tbody className="divide-y divide-quantum-border">
                       {informe.ganhoCapital.map((g) => (
                         <GanhoCapitalRow key={`${g.competencia}|${g.assetClass}|${g.assetDescription}`} ganho={g} />
                       ))}
@@ -183,10 +180,10 @@ export default function IRPage({ uid }: Props) {
           {/* DARFs */}
           {informe.darfs.length > 0 && (
             <section aria-labelledby="darfs-titulo">
-              <h2 id="darfs-titulo" className="text-base font-semibold text-gray-800 mb-3">DARFs estimadas</h2>
-              <div className="bg-white border border-gray-200 rounded-xl overflow-x-auto">
+              <h2 id="darfs-titulo" className="text-base font-semibold text-quantum-fg mb-3">DARFs estimadas</h2>
+              <div className="bg-quantum-card border border-quantum-border rounded-xl overflow-x-auto">
                 <table className="w-full text-sm">
-                  <thead className="bg-gray-50 text-gray-500 text-xs">
+                  <thead className="bg-quantum-bgSecondary text-quantum-fgMuted text-xs">
                     <tr>
                       <th className="text-left px-4 py-3">Mês</th>
                       <th className="text-left px-4 py-3">Código</th>
@@ -194,13 +191,13 @@ export default function IRPage({ uid }: Props) {
                       <th className="text-right px-4 py-3">Vencimento</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-gray-100">
+                  <tbody className="divide-y divide-quantum-border">
                     {informe.darfs.map((d) => (
                       <tr key={`${d.competencia}|${d.codigo}`}>
-                        <td className="px-4 py-3 text-gray-800">{mesBR(d.competencia)}</td>
-                        <td className="px-4 py-3 text-gray-600">{d.codigo} {d.codigo === '6015' ? '(bolsa)' : '(ganho de capital)'}</td>
-                        <td className="px-4 py-3 text-right font-semibold text-gray-900">{formatBRL(d.valorCents)}</td>
-                        <td className="px-4 py-3 text-right text-gray-600">{dataBR(d.vencimento)}</td>
+                        <td className="px-4 py-3 text-quantum-fg">{mesBR(d.competencia)}</td>
+                        <td className="px-4 py-3 text-quantum-fgMuted">{d.codigo} {d.codigo === '6015' ? '(bolsa)' : '(ganho de capital)'}</td>
+                        <td className="px-4 py-3 text-right font-semibold text-quantum-fg">{formatBRL(d.valorCents)}</td>
+                        <td className="px-4 py-3 text-right text-quantum-fgMuted">{dataBR(d.vencimento)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -210,7 +207,7 @@ export default function IRPage({ uid }: Props) {
           )}
 
           {/* Dica de tags */}
-          <div className="flex gap-2 p-3 bg-blue-50 border border-blue-100 rounded-lg text-xs text-blue-700">
+          <div className="flex gap-2 p-3 bg-quantum-accentDim border border-quantum-accent/20 rounded-lg text-xs text-quantum-accent">
             <Info className="w-4 h-4 flex-shrink-0 mt-0.5" />
             <p>
               Para apurar ganhos de capital, use as tags <strong>compra-ativo</strong> e <strong>venda-ativo</strong>.
@@ -238,10 +235,10 @@ function SummaryCard({
   hint?: string | undefined;
 }) {
   const colorMap = {
-    blue: 'bg-blue-50 border-blue-100 text-blue-700',
-    green: 'bg-green-50 border-green-100 text-green-700',
-    red: 'bg-red-50 border-red-100 text-red-700',
-    gray: 'bg-gray-50 border-gray-200 text-gray-600',
+    blue: 'bg-quantum-accentDim border-quantum-accent/20 text-quantum-accent',
+    green: 'bg-quantum-accentDim border-quantum-accent/20 text-quantum-accent',
+    red: 'bg-quantum-redDim border-quantum-red/20 text-[var(--q-badge-danger-fg)]',
+    gray: 'bg-quantum-bgSecondary border-quantum-border text-quantum-fgMuted',
   };
   return (
     <div className={`rounded-xl border p-4 ${colorMap[color]}`}>
@@ -254,12 +251,12 @@ function SummaryCard({
 
 function RendimentoRow({ rendimento }: { rendimento: IRRendimento }) {
   return (
-    <div className="flex items-center justify-between px-4 py-3 hover:bg-gray-50 transition-colors">
+    <div className="flex items-center justify-between px-4 py-3 hover:bg-quantum-cardHover transition-colors">
       <div>
-        <p className="text-sm font-medium text-gray-800">{rendimento.label}</p>
-        <p className="text-xs text-gray-400 mt-0.5">{rendimento.transactionCount} transaç{rendimento.transactionCount === 1 ? 'ão' : 'ões'}</p>
+        <p className="text-sm font-medium text-quantum-fg">{rendimento.label}</p>
+        <p className="text-xs text-quantum-fgMuted mt-0.5">{rendimento.transactionCount} transaç{rendimento.transactionCount === 1 ? 'ão' : 'ões'}</p>
       </div>
-      <span className="text-sm font-semibold text-gray-900">
+      <span className="text-sm font-semibold text-quantum-fg">
         {formatBRL(rendimento.totalCents)}
       </span>
     </div>
@@ -270,23 +267,23 @@ function GanhoCapitalRow({ ganho }: { ganho: IRGanhoCapital }) {
   const isPositive = ganho.gainCents > 0;
   const isNegative = ganho.gainCents < 0;
   const GainIcon = isPositive ? TrendingUp : isNegative ? TrendingDown : Minus;
-  const gainColor = isPositive ? 'text-red-600' : isNegative ? 'text-green-600' : 'text-gray-500';
+  const gainColor = isPositive ? 'text-[var(--q-badge-danger-fg)]' : isNegative ? 'text-quantum-accent' : 'text-quantum-fgMuted';
 
   return (
-    <tr className="hover:bg-gray-50 transition-colors">
-      <td className="px-4 py-3 text-gray-600 whitespace-nowrap">{mesBR(ganho.competencia)}</td>
-      <td className="px-4 py-3 font-medium text-gray-800">
+    <tr className="hover:bg-quantum-cardHover transition-colors">
+      <td className="px-4 py-3 text-quantum-fgMuted whitespace-nowrap">{mesBR(ganho.competencia)}</td>
+      <td className="px-4 py-3 font-medium text-quantum-fg">
         <span className="">{ganho.assetDescription}</span>
-        <span className="block text-xs text-gray-400">{classeLabel(ganho.assetClass)}</span>
+        <span className="block text-xs text-quantum-fgMuted">{classeLabel(ganho.assetClass)}</span>
       </td>
-      <td className="px-4 py-3 text-right text-gray-600">{formatBRL(ganho.costCents)}</td>
-      <td className="px-4 py-3 text-right text-gray-600">{formatBRL(ganho.revenueCents)}</td>
+      <td className="px-4 py-3 text-right text-quantum-fgMuted">{formatBRL(ganho.costCents)}</td>
+      <td className="px-4 py-3 text-right text-quantum-fgMuted">{formatBRL(ganho.revenueCents)}</td>
       <td className={`px-4 py-3 text-right font-medium flex items-center justify-end gap-1 ${gainColor}`}>
         <GainIcon className="w-3.5 h-3.5" />
         {formatBRL(Math.abs(ganho.gainCents))}
       </td>
-      <td className="px-4 py-3 text-right font-semibold text-gray-800">
-        {ganho.isento ? <span className="text-green-700">Isento</span> : ganho.irDevidoCents > 0 ? formatBRL(ganho.irDevidoCents) : '—'}
+      <td className="px-4 py-3 text-right font-semibold text-quantum-fg">
+        {ganho.isento ? <span className="text-quantum-accent">Isento</span> : ganho.irDevidoCents > 0 ? formatBRL(ganho.irDevidoCents) : '—'}
       </td>
     </tr>
   );
@@ -306,9 +303,9 @@ function dataBR(iso: string): string {
 
 function EmptyState({ ano }: { ano: number }) {
   return (
-    <div className="text-center py-16 text-gray-400">
+    <div className="text-center py-16 text-quantum-fgMuted">
       <FileText className="w-12 h-12 mx-auto mb-4 opacity-30" />
-      <p className="font-medium text-gray-500">Nenhum rendimento encontrado para {ano}</p>
+      <p className="font-medium text-quantum-fgMuted">Nenhum rendimento encontrado para {ano}</p>
       <p className="text-sm mt-1">
         Registre transações de entrada com categorias Salário, Freelance ou Investimento
         para visualizar o informe.

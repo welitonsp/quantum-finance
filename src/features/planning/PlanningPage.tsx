@@ -1,3 +1,4 @@
+import { PageHeader } from '../../shared/components/ui/PageHeader';
 import { useMemo } from 'react';
 import { Target, BookMarked } from 'lucide-react';
 import { useTransactions } from '../../hooks/useTransactions';
@@ -35,17 +36,12 @@ export default function PlanningPage({ uid }: Props) {
   if (loading) return <LoadingPage label="Carregando planejamento..." />;
 
   return (
-    <div className="max-w-5xl mx-auto space-y-8 py-4">
-      {/* Cabeçalho */}
-      <div className="flex items-center gap-3">
-        <div className="w-10 h-10 rounded-2xl bg-quantum-accent/10 border border-quantum-accent/25 flex items-center justify-center">
-          <Target className="w-5 h-5 text-quantum-accent" />
-        </div>
-        <div>
-          <h1 className="text-xl font-semibold text-quantum-fg">Planejamento</h1>
-          <p className="text-xs text-quantum-fgMuted">Orçamentos por categoria + metas de poupança</p>
-        </div>
-      </div>
+    <div className="max-w-5xl mx-auto space-y-6">
+      <PageHeader
+        icon={Target}
+        title="Planejamento"
+        subtitle="Orçamentos por categoria e metas de poupança"
+      />
 
       <RemuneracaoPanel uid={uid} />
 

@@ -1,3 +1,4 @@
+import { PageHeader } from '../../shared/components/ui/PageHeader';
 import { useState } from 'react';
 import {
   ShieldCheck, ScrollText, Clock, BrainCircuit, Tag, ChevronRight,
@@ -78,17 +79,12 @@ export default function GovernancePage({ uid, onOpenCategories }: Props) {
   const recentCount = logs.length;
 
   return (
-    <div className="max-w-5xl mx-auto space-y-8 py-4">
-      {/* Cabeçalho */}
-      <div className="flex items-center gap-3">
-        <div className="w-10 h-10 rounded-2xl bg-quantum-accent/10 border border-quantum-accent/25 flex items-center justify-center">
-          <ShieldCheck className="w-5 h-5 text-quantum-accent" />
-        </div>
-        <div>
-          <h1 className="text-xl font-semibold text-quantum-fg">Cofre & Governança</h1>
-          <p className="text-xs text-quantum-fgMuted">Privacidade (LGPD), auditoria, histórico de alterações e permissões da IA</p>
-        </div>
-      </div>
+    <div className="max-w-5xl mx-auto space-y-6">
+      <PageHeader
+        icon={ShieldCheck}
+        title="Cofre & Governança"
+        subtitle="Privacidade (LGPD), auditoria, histórico de alterações e permissões da IA"
+      />
 
       {/* Selo de Integridade */}
       <section aria-labelledby="integrity-heading">

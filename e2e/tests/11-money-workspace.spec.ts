@@ -65,9 +65,13 @@ for (const { width, theme } of [{ width: 320, theme: 'dark' }, { width: 1440, th
       expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(width + 1);
     }
 
+    const title = main.getByRole('heading', { name: 'Movimentações', level: 1, exact: true });
+    await expect(title).toBeVisible();
+    await expect.poll(() => title.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
     const summary = main.getByRole('region', { name: 'Resumo do período' });
     await expect(summary.getByText('1 lançamento', { exact: true })).toBeVisible();
     await expect(summary.getByText(/432,10/).first()).toBeVisible();
+    await expect.poll(() => summary.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
     const type = main.getByRole('group', { name: 'Tipo de movimentação' });
     await checkTarget(type.getByRole('button', { name: 'Transferências' }));
     await type.getByRole('button', { name: 'Saídas' }).click();
@@ -82,6 +86,7 @@ for (const { width, theme } of [{ width: 320, theme: 'dark' }, { width: 1440, th
     await testInfo.attach(`movimentacoes-${theme}`, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' });
 
     await main.getByRole('tab', { name: 'Contas', exact: true }).click();
+    await expect(nav.getByRole('button', { name: 'Movimentações', exact: true })).toHaveAttribute('aria-current', 'location');
     await expect(main.getByRole('heading', { name: 'Suas Contas' })).toBeVisible();
     await expect(main.getByRole('region', { name: 'Resumo das contas' })).toBeVisible();
     const account = main.getByRole('button', { name: 'Nova Conta' });
