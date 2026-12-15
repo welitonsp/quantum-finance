@@ -1,7 +1,58 @@
 # Quantum Finance — Backlog Único de Pendências
 
-> **Fonte de verdade do que está ABERTO.** Consolidado em 2026-07-14 a partir de: Auditoria Big Four (`docs/audit/AUDITORIA_BIG_FOUR_2026-07-09.md`), Auditoria Externa Independente (`docs/audit/AUDITORIA_EXTERNA_2026-07-11.md`) e Tese Extraordinária (`docs/product/QUANTUM_FINANCE_TESE_EXTRAORDINARIA_2026-07-09.md`).
-> **Auditoria 360 atual:** o dossiê `docs/audit/AUDITORIA_360_SECURITY_SYSTEMS_2026-07-18.md` consolida os novos achados críticos/altos e deve ser usado como referência principal para PRs de remediação `QF-360-*`.
+## Retomada do projeto — 2026-12-15
+
+**Fila operacional para Claude Code, Codex e revisores.** Corte em [6df9a65](https://github.com/welitonsp/quantum-finance/commit/6df9a65c7c84409a43dc4f278f8f00c3172afc76). Leia a [auditoria com evidências e testes](audit/REVISAO-2026-12-15.md) e o [inventário](audit/inventario-2026-12-15.csv). Esta fila prevalece sobre as ordens e estados anteriores no mesmo arquivo. O histórico conserva os critérios de domínio que ainda se aplicam.
+
+**Primeiro lote disponível — EX01.** Reproduzir a exportação incompleta e tornar a decisão de excluir independente da suposição de cópia completa. Trabalhar no adaptador e nos testes. Coordenar com #925 antes de modificar a lista de tabelas. Se houver sobreposição, começar por MOV01. Não tocar na exclusão de grupos em produção.
+
+### Como assumir uma tarefa
+
+1. Atualize a referência de main, liste PRs abertos e rascunhos, compare arquivos, commits recentes e branches Claude/Codex. Verifique também alterações locais. Se houver trabalho equivalente, revise o PR existente ou escolha outra linha. Uma branch remota sozinha não comprova atividade.
+2. Registre no PR o ID abaixo, responsável, SHA base, dependências, arquivos reservados e hipótese. Uma causa por lote. Use dados sintéticos e custo zero. Não copie documentos ou identificadores pessoais.
+3. Faça o teste falhar antes da correção quando houver defeito. Execute a matriz da auditoria. Revalide o HEAD e a base antes de integrar. Registre divergências, evidências e o que ficou sem prova.
+4. Use os estados **livre → em execução → em revisão → integrado → verificado**. Bloqueado exige a dependência indicada. Marque [x] só no ambiente pertinente. Para produto, confirme domínio e cenário funcional. Para banco, confirme catálogo e comportamento com restauração isolada. Esta fila não autoriza merge, deploy, exclusão ou alteração em produção.
+
+### P0 · Integridade e recuperação
+
+- [ ] **EX01 · C10/C02 · livre com coordenação** — Em `dataPrivacySupabase.ts` e `DataPrivacyPanel.tsx`, informar coleções indisponíveis, permitir nova tentativa e impedir exclusão silenciosa após falha. Provar com tabela ausente, segunda página falhando, cópia completa e sessão vencida. Não impedir indefinidamente o pedido de exclusão por uma tabela opcional.
+- [ ] **GR01 · C08 · decisão de domínio pendente** — Primeiro escrever ensaio SQL isolado de proprietário, pagador, cotista e membro sem obrigação. Definir transferência de titularidade e preservação de cotas. Exigir proteção transacional no servidor antes de liberar o fluxo com vínculos. EX01 não resolve a cascata.
+- [ ] **RC01 · C02/C07 · ensaio local livre, implantação pendente** — Comparar contrato das recorrências hospedadas com a migration 91. Ensaiar upgrade a partir do estado anterior, concorrência, exportação e restauração. Uma ocorrência por tarefa/competência, sem duplicata após timeout. Só então revisar a recuperação de 1 Toque após recarregar (item 11).
+- [ ] **DB01 · C01/C02/C09 · somente leitura no hospedado** — Classificar as oito diferenças de nome e 32 de versão listadas na auditoria por efeito real. Anexar evidência de políticas, grants, gatilhos, teste MFA e recuperação. Não reaplicar SQL pelo número. Priorizar RC01 e GR01.
+- [ ] **CX01 · C03/C07 · livre** — Transferência futura de 10.001 centavos entre A/B, repetição, payload divergente, exclusão por período, restauração e falha após envio. Mostrar saldo antes/no dia/depois e provar soma constante e par íntegro com duas sessões.
+- [ ] **FT01 · C04/C05 · livre** — Reconciliar Contas, Hoje, Cartões e Gêmeo com pagamento parcial, sem data, futuro, estornado e vencimento em fevereiro. Cada valor entra uma vez na data efetiva. Exibir fonte pendente sem zerar ativos confirmados.
+- [ ] **OF01 · C06 · livre** — Importar OFX sintético duas vezes e em contas distintas, variar sinal, data, FITID e saldo de fechamento. Provar conflito explícito, ausência de gravação parcial e reconciliação por conta e data civil. Preservar os testes já aprovados.
+
+### P1 · Consistência, privacidade e produto
+
+- [ ] **MOV01 · C12/C06 · livre** — Em Movimentações, criar 501 lançamentos com DEMAE apenas na segunda página. Testar busca, seleção, exportação filtrada e relatório mensal. Informar recorte e quantidade antes de baixar CSV parcial ou carregar o conjunto completo. Não exportar itens de outro filtro.
+- [ ] **MOV02 · C12 · livre após coordenar MOV01** — Simular inserção e remoção entre blocos, empate de data, troca de conta e resposta tardia. Conferir IDs e soma contra referência após estabilização. Tratar como hipótese até reproduzir.
+- [ ] **EX02 · C10 · após EX01** — Rever campos de portabilidade por tabela. Retirar token bruto de push da cópia comum ou justificar o contrato. Provar com marcador fictício, grupos e dados de dois titulares. Verificar logout, modo privado e arquivos exportados.
+- [ ] **GE01 · C04 · após FT01** — Conferir fontes do Gêmeo existente com histórico incompleto, dívida quitada externamente, pagamento futuro e recorrência anual. Bloquear total sem cobertura. Não criar simulador paralelo.
+- [ ] **AI01 · C11 · livre** — Verificar consentimento revogado durante uso, limite, expiração, indisponibilidade e confirmação humana. Provar com provedor simulado que não há envio após recusa nem mutação por simples consulta. Revisar dependências e artefatos sem expor credenciais.
+- [ ] **NF01 · QPI · coordenar #925** — #924 e #931 integrados. Conferir ativação da memória em ambiente autorizado, classificação exata, reversão, 1.001/10.000/10.001 linhas e conflito. No ledger em revisão, provar reimportação, desconto, tributos e seleção parcial sem novo efeito financeiro.
+- [ ] **RM01 · P15 · coordenar #930 e #908** — #929 integrado. Validar a prévia da composição e a comparação local antes de integrar OFX. Com bruto de 500.000 e descontos de 100.000 centavos, vincular um único crédito de 400.000. Testar retificação, complementar, 13º e vínculo ambíguo. Persistência requer desenho próprio.
+- [ ] **UI01 · P14 · coordenar #907** — Validar dados, privacidade, teclado, leitor de tela e celular. Aplicar [teste humano](product/P14.3-TESTE-CINCO-SEGUNDOS.md) com 80% por pergunta em cada dispositivo. CI não substitui esse teste.
+- [ ] **OP01 · C09/C13 · livre para documentação** — Atualizar runbooks Vercel/Supabase e separar Firebase. Demonstrar reversão de frontend compatível com banco e restauração sintética. Mapear dependências do legado antes de desativar qualquer serviço.
+
+### P2 · Próximas entregas e decisões
+
+- [ ] **QA01 · item 6** — Mapear lacunas reais por cenário e arquivo do inventário. Reconciliar os apontamentos históricos com teste, duplicata, decisão ou evidência de fechamento. Não importar automaticamente as contagens antigas como bugs.
+- [ ] **OP02 · itens 7–10** — Responsável e dispositivo para TOTP hospedado, push e QR. Definir métricas de falha e custo com recursos atuais. Alertas pagos, APM e alterações de plano ficam fora do lote.
+- [ ] **PD01 · itens 13–14** — Depois de GE01, especificar Selo de Integridade e compromissos auditáveis. Exigir rastreabilidade até a fonte e confirmação antes de efeito financeiro.
+
+**Continuam bloqueados** o acesso automático à SEFAZ, Open Finance e conversão automática de valores legados, conforme seção 4. Não encerrar #908 por equivalência sem comparar o escopo restante de P15 e revisar dados pessoais.
+
+**Registro por entrega** — `ID | estado | responsável | base/HEAD | PR | teste e resultado | CI | ambiente/versão | reversão | pendência seguinte`. Atualize esta fila no mesmo PR e leve a narrativa concluída para [o histórico](HISTORICO-FASES.md).
+
+---
+
+## Referência histórica até 14/12/2026
+
+Os registros abaixo documentam o contexto de cada entrega. Para status atual, ordem de execução e primeiro lote, use a fila acima.
+
+> **Backlog anterior.** Consolidado em 2026-07-14 a partir de: Auditoria Big Four (`docs/audit/AUDITORIA_BIG_FOUR_2026-07-09.md`), Auditoria Externa Independente (`docs/audit/AUDITORIA_EXTERNA_2026-07-11.md`) e Tese Extraordinária (`docs/product/QUANTUM_FINANCE_TESE_EXTRAORDINARIA_2026-07-09.md`).
+> **Auditoria 360 de julho:** o dossiê `docs/audit/AUDITORIA_360_SECURITY_SYSTEMS_2026-07-18.md` consolida os novos achados críticos/altos e deve ser usado como referência principal para PRs de remediação `QF-360-*`.
 > Tudo que foi **concluído** sai deste arquivo (histórico em `docs/HISTORICO-FASES.md` e no git). Atualizar a cada PR que fechar um item.
 >
 > Status: ⬜ pendente · 🔄 em andamento · 🚧 bloqueado por decisão
@@ -13,7 +64,7 @@
 
 **Publicação em lotes (14/12):** agrupar correções relacionadas com testes locais e atualização do checklist no mesmo PR. Validar a prévia única, o CI, o Playwright e a segurança antes do merge; só dar baixa após confirmar o domínio de produção. Monitorar a cada 30 minutos não dispara deploy. Não misturar redesign, dependências ou mudanças de banco no lote de integridade de faturas.
 
-**Agora:** manter as correções de integridade validadas no GitHub e no domínio oficial. A frente ativa é validar as fontes do Gêmeo Financeiro já existente antes de ampliar os cenários. Movimentações preserva páginas abertas durante a atualização ([#763 publicado](https://github.com/welitonsp/quantum-finance/pull/763)). A Ação de 1 Toque tem [privacidade na prévia (#764)](https://github.com/welitonsp/quantum-finance/pull/764), [aviso de vínculo pendente (#765)](https://github.com/welitonsp/quantum-finance/pull/765) e [reenvio sem nova chave na mesma prévia (#766 publicado)](https://github.com/welitonsp/quantum-finance/pull/766).
+**Orientação de 14/12:** manter as correções de integridade validadas no GitHub e no domínio oficial. A frente ativa é validar as fontes do Gêmeo Financeiro já existente antes de ampliar os cenários. Movimentações preserva páginas abertas durante a atualização ([#763 publicado](https://github.com/welitonsp/quantum-finance/pull/763)). A Ação de 1 Toque tem [privacidade na prévia (#764)](https://github.com/welitonsp/quantum-finance/pull/764), [aviso de vínculo pendente (#765)](https://github.com/welitonsp/quantum-finance/pull/765) e [reenvio sem nova chave na mesma prévia (#766 publicado)](https://github.com/welitonsp/quantum-finance/pull/766).
 
 **Lote de faturas publicado:** [#911](https://github.com/welitonsp/quantum-finance/pull/911), SHA `2b3f535`, no [sistema real](https://quantum-finance-pi.vercel.app/). Um pagamento sem data confirmada não reduz o passivo usado por “Posso gastar hoje?”, Saúde Financeira e Contas. Ativos confirmados continuam visíveis. [CI/Playwright](https://github.com/welitonsp/quantum-finance/actions/runs/49308162555), [Security](https://github.com/welitonsp/quantum-finance/actions/runs/49308162504), uma prévia e um deploy de produção verificados.
 
@@ -34,7 +85,7 @@
 - [x] Análise de variação da ficha anual [#923 publicada](https://github.com/welitonsp/quantum-finance/pull/923), `16f721b`: dois meses da ficha, em ordem, com impacto por rubrica e mudanças que se compensam. CI, Security, 71 testes Playwright e domínio oficial conferidos.
 - [x] Relatório local da ficha anual [#926 publicado](https://github.com/welitonsp/quantum-finance/pull/926), `ea5f816`: filtros, subtotais do recorte e CSV explícito sem dados cadastrais. CI, Security, 72 Playwright e produção conferidos.
 - [x] PDF do recorte [#927 publicado](https://github.com/welitonsp/quantum-finance/pull/927), `be35474`: paginação e subtotais do recorte, geração local e sem dados cadastrais. CI, Security, 72 Playwright e produção conferidos.
-- [ ] Composição do bruto da ficha: classificar proventos explicitamente em regular, extra, 13º ou não classificado, preservando linhas separadas e total em centavos. Prévia sem persistência; falta validar e publicar.
+- [x] Implementação da composição do bruto da ficha no [#929](https://github.com/welitonsp/quantum-finance/pull/929) em `176eb86`: classificar proventos explicitamente em regular, extra, 13º ou não classificado, preservando linhas separadas e total em centavos. Prévia sem persistência. Validação funcional em RM01.
 - [ ] Demais Análises e Relatórios de Remuneração: separar ganho regular de extra e 13º, filtrar relatório por competência e rubrica, e exportar localmente somente por ação explícita, sem dados cadastrais por padrão.
 - [ ] Integração transversal: ficha anual, contracheque e OFX da mesma competência reconciliados, sem somar fontes. No teste fictício, bruto de R$ 5.000 e descontos de R$ 1.000 aparecem em Remuneração; Orçamento/Análises exibem descontos em folha sem nova saída; Contas/Movimentações registram um único crédito líquido de R$ 4.000 ou vinculam o OFX existente; Gêmeo/Hoje não descontam novamente e Dívidas não dá baixa automática no consignado. A abertura do painel não encerra esta pendência.
 - [ ] Registro integrado após homologação: vincular rubricas confirmadas aos relatórios por categoria e competência sem lançá-las novamente como saídas. Em Contas e projeções, considerar apenas o líquido; não dar baixa automática em consignado.
@@ -220,7 +271,7 @@
 
 | # | Item | Origem | O que falta | Status |
 |---|------|--------|-------------|--------|
-| 7 | **M-03 — verificações reais em dispositivo** — MFA TOTP ponta a ponta, FCM push em background, NFC-e real por QR/colagem. O domínio usa Supabase; enrollment/challenge local e gates automatizados estão cobertos. Falta aplicar a migration fail-closed em janela controlada e produzir a prova hospedada conforme o [runbook](security/MFA_OBRIGATORIO_2026-12-07.md), além das provas FCM/NFC-e. | Big Four M-03 | owner + dispositivo | 🔄 |
+| 7 | **M-03 — verificações reais em dispositivo** — MFA TOTP ponta a ponta, FCM push em background, NFC-e real por QR/colagem. O domínio usa Supabase; enrollment/challenge local e gates automatizados estão cobertos. Migration registrada e função AAL2 localizada em 15/12. Falta produzir a prova funcional hospedada conforme o [runbook](security/MFA_OBRIGATORIO_2026-12-07.md), além das provas FCM/NFC-e. | Big Four M-03 | owner + dispositivo | 🔄 |
 | 8 | **F-09 restante — proteção de custo/DoS global** — `maxInstances: 20` já aplicado (#409); faltam billing alerts, quotas de projeto e paginação de scans (console GCP/Firebase). | Ext. F-09 | owner/infra | ⬜ |
 | 9 | **F-15 — observabilidade** — métricas estruturadas, SLOs e alertas de falha/custo para scheduled functions e callables (hoje jobs só logam contadores). | Ext. F-15 | infra | ⬜ |
 | 10 | **L-05 — APM/tracing distribuído** — gap vs. Big Tech, explicitamente aceitável no estágio atual. Evolução: Web-Vitals RUM + budgets por rota (follow-up do F-14). | Big Four L-05 | infra | ⬜ |
@@ -244,7 +295,7 @@ Fase 1 (Radar de Compras) entregue (#363). Restam, em ordem:
 
 ---
 
-## Ordem de execução recomendada
+## Ordem anterior de execução (histórico)
 
 1. Corrigir pendências de integridade reproduzidas com dados fictícios; manter bloqueios que exigem emissor, banco hospedado ou decisão do responsável.
 2. Fechar o que for possível no Gêmeo Financeiro e avançar pelos itens 12–14 sem duplicar entregas. A recuperação da Ação de 1 Toque após recarregar (item 11) segue bloqueada por confirmação no servidor.

@@ -5,7 +5,7 @@
 
 ## Comece pelo checklist vivo
 
-Antes de abrir ou retomar um PR, leia [onde estamos e o que vem a seguir](docs/PENDENCIAS.md#retomada-do-projeto--2026-12-05). Essa seção tem prioridade sobre os resumos históricos abaixo. Para a Home, siga a [especificação P14](docs/product/P14-HOME-HOJE.md).
+Antes de abrir ou retomar um PR, leia [onde estamos e o que vem a seguir](docs/PENDENCIAS.md#retomada-do-projeto--2026-12-15). Essa seção tem prioridade sobre os resumos históricos abaixo. Para a Home, siga a [especificação P14](docs/product/P14-HOME-HOJE.md).
 
 ## Quantum Intelligence (P6)
 
