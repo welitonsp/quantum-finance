@@ -1,4 +1,5 @@
 import { useId, useRef, useState, type ChangeEvent } from 'react';
+import { Upload } from 'lucide-react';
 import { usePrivacy } from '../../contexts/PrivacyContext';
 import { fromCentavos, type Centavos } from '../../shared/types/money';
 import AnnualPayrollPanel from './AnnualPayrollPanel';
@@ -124,17 +125,34 @@ function AnnualSourceReview({ annual }: { annual: AnnualPayroll }) {
 function Reader() {
   const inputId = useId();
   const input = useRef<HTMLInputElement>(null);
+  const importButton = useRef<HTMLButtonElement>(null);
   const { state, read, clear } = useLocalPayslip();
   const document = state.type === 'ready' ? state.document : null;
   const preview = document?.kind === 'monthly' ? document.preview : null;
   return <>
-    <label htmlFor={inputId} className="block text-sm font-medium">Selecionar contracheque em PDF ou ficha anual</label>
-    <input ref={input} id={inputId} type="file" accept="application/pdf,.pdf" onChange={read} className="mt-2 block max-w-full text-sm" />
-    {state.type === 'loading' && <p role="status">Conferindo as páginas do PDF…</p>}
-    {state.type === 'error' && <p role="alert" className="mt-2 text-sm text-quantum-fg">{state.message}</p>}
-    {state.type !== 'idle' && <button type="button" onClick={() => { clear(); input.current?.focus(); }} className="mt-3 rounded border border-quantum-fgMuted px-3 py-2 text-sm">
-      Limpar conferência
-    </button>}
+    <div className="space-y-3 rounded-xl border border-quantum-border bg-quantum-card p-4 sm:p-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="space-y-1">
+          <h3 className="text-sm font-semibold">Importe um documento do RHNet</h3>
+          <p className="text-sm text-quantum-fgMuted">Contracheque mensal ou ficha financeira anual em PDF, até 2 MB.</p>
+        </div>
+        <button ref={importButton} type="button" onClick={() => input.current?.click()}
+          aria-busy={state.type === 'loading'} disabled={state.type === 'loading'}
+          className="btn-quantum-primary inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold disabled:opacity-60 sm:w-auto">
+          <Upload aria-hidden="true" className="h-4 w-4" />
+          {state.type === 'loading' ? 'Lendo PDF…' : state.type === 'ready' ? 'Importar outro PDF' : 'Importar PDF'}
+        </button>
+      </div>
+      <label htmlFor={inputId} className="sr-only">Selecionar contracheque em PDF ou ficha anual</label>
+      <input ref={input} id={inputId} type="file" accept="application/pdf,.pdf" onChange={read} hidden />
+      {state.type === 'idle' && <p className="text-xs text-quantum-fgMuted">A prévia abre aqui, sem enviar o PDF e sem criar lançamentos.</p>}
+      {state.type === 'loading' && <p role="status" className="text-sm">Arquivo selecionado. Conferindo as páginas do PDF…</p>}
+      {state.type === 'error' && <p role="alert" className="rounded-lg border border-quantum-border p-2 text-sm text-quantum-fg">{state.message}</p>}
+      {state.type !== 'idle' && <button type="button" onClick={() => { clear(); requestAnimationFrame(() => importButton.current?.focus()); }}
+        className="rounded-lg border border-quantum-border px-3 py-2 text-sm">
+        Limpar conferência
+      </button>}
+    </div>
     {document?.kind === 'annual' && <>
       <AnnualPayrollPanel payroll={document.preview} format={format} />
       <AnnualSourceReview annual={document.preview} />
