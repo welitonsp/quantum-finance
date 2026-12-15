@@ -1,3 +1,4 @@
+import { PageHeader } from '../../shared/components/ui/PageHeader';
 import { useState, useMemo } from 'react';
 import { ChevronLeft, ChevronRight, CalendarDays, Repeat, CreditCard, Target } from 'lucide-react';
 import { useRecurring } from '../../hooks/useRecurring';
@@ -128,17 +129,12 @@ export default function CalendarPage({ uid }: Props) {
   const selectedEvents = selectedDay !== null ? (dayEvents.get(selectedDay) ?? []) : [];
 
   return (
-    <div className="max-w-5xl mx-auto space-y-6 py-4">
-      {/* Cabeçalho */}
-      <div className="flex items-center gap-3">
-        <div className="w-10 h-10 rounded-2xl bg-quantum-accent/10 border border-quantum-accent/25 flex items-center justify-center">
-          <CalendarDays className="w-5 h-5 text-quantum-accent" />
-        </div>
-        <div>
-          <h1 className="text-xl font-semibold text-quantum-fg">Calendário Financeiro</h1>
-          <p className="text-xs text-quantum-fgMuted">Vencimentos, fechamentos de cartão e prazos de metas</p>
-        </div>
-      </div>
+    <div className="max-w-5xl mx-auto space-y-6">
+      <PageHeader
+        icon={CalendarDays}
+        title="Calendário Financeiro"
+        subtitle="Vencimentos, fechamentos de cartão e prazos de metas"
+      />
 
       {/* Navegação */}
       <div className="flex items-center justify-between">

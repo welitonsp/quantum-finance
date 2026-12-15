@@ -20,6 +20,7 @@ const PAGE_TITLES: Record<string, string> = {
   recurring:          'Despesas Fixas',
   debts:              'Dívidas',
   simulation:         'Simulação Monte Carlo',
+  gemelo:             'Gêmeo Financeiro',
   ir:                 'Módulo IR',
   shopping:           'Compras Inteligentes',
   'purchase-simulator': 'Simulador de Compra',
@@ -43,7 +44,7 @@ function BurnRateHUD({ metrics }: { metrics: TopBarMetrics }) {
   if (burnRate === 0) return null;
 
   const color = percentDoMes < 50
-    ? { text: 'text-quantum-accent', bar: 'bg-quantum-accent', glow: 'rgba(0,230,138,0.5)' }
+    ? { text: 'text-quantum-accent', bar: 'bg-quantum-accent' }
     : percentDoMes < 75
     ? { text: 'text-quantum-gold',   bar: 'bg-quantum-gold',   glow: 'rgba(255,184,0,0.5)' }
     : { text: 'text-quantum-red',    bar: 'bg-quantum-red',    glow: 'rgba(255,71,87,0.5)' };
@@ -53,7 +54,7 @@ function BurnRateHUD({ metrics }: { metrics: TopBarMetrics }) {
     : `R$ ${burnRate.toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}/dia`;
 
   return (
-    <div className="hidden lg:flex items-center gap-3 px-4 py-2 bg-quantum-card/60 backdrop-blur-sm border border-quantum-border rounded-xl" title="Gasto médio por dia no mês escolhido no topo">
+    <div className="hidden lg:flex items-center gap-3 px-4 py-2 bg-quantum-bg border border-quantum-border rounded-xl" title="Gasto médio por dia no mês escolhido no topo">
       <div className={`p-1.5 rounded-lg bg-quantum-bgSecondary ${color.text}`}>
         <Flame className="w-3.5 h-3.5" />
       </div>
@@ -65,7 +66,7 @@ function BurnRateHUD({ metrics }: { metrics: TopBarMetrics }) {
         <div className="w-full h-1 bg-quantum-border rounded-full overflow-hidden">
           <div
             className={`h-full rounded-full transition-colors duration-1000 ${color.bar}`}
-            style={{ width: `${Math.min(percentDoMes, 100)}%`, boxShadow: `0 0 6px ${color.glow}` }}
+            style={{ width: `${Math.min(percentDoMes, 100)}%` }}
           />
         </div>
         <span className={`text-xs font-semibold font-mono ${color.text}`}>
@@ -119,7 +120,7 @@ function SurvivalKPIs({ metrics }: { metrics: TopBarMetrics }) {
       {d2z !== null && (
         <motion.div
           variants={kpiItem}
-          className="flex items-center gap-2.5 px-3.5 py-2 bg-quantum-card/60 backdrop-blur-sm border border-quantum-border rounded-xl"
+          className="flex items-center gap-2.5 px-3.5 py-2 bg-quantum-bg border border-quantum-border rounded-xl"
           title="Dias até o saldo em caixa chegar a zero no ritmo de gasto de hoje"
         >
           <div className={`p-1.5 rounded-lg bg-quantum-bgSecondary ${d2zColor.text}`}>
@@ -137,7 +138,7 @@ function SurvivalKPIs({ metrics }: { metrics: TopBarMetrics }) {
       {liberdadeDiaria !== null && (
         <motion.div
           variants={kpiItem}
-          className="flex items-center gap-2.5 px-3.5 py-2 bg-quantum-card/60 backdrop-blur-sm border border-quantum-border rounded-xl"
+          className="flex items-center gap-2.5 px-3.5 py-2 bg-quantum-bg border border-quantum-border rounded-xl"
           title="Valor disponível por dia até o fim do mês"
         >
           <div className={`p-1.5 rounded-lg bg-quantum-bgSecondary ${libColor.text}`}>
@@ -220,10 +221,10 @@ export default function Header({
   const pageTitle = PAGE_TITLES[currentPage] ?? 'Quantum Finance';
   const focusRing = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-quantum-accent focus-visible:ring-offset-2 focus-visible:ring-offset-quantum-bg';
   const iconControl = `inline-flex h-11 min-w-11 shrink-0 items-center justify-center rounded-xl border transition-colors motion-reduce:transition-none ${focusRing}`;
-  const neutralControl = 'border-quantum-border bg-quantum-card text-quantum-fgMuted hover:bg-quantum-cardHover hover:text-quantum-fg';
+  const neutralControl = 'border-transparent bg-transparent text-quantum-fgMuted hover:bg-quantum-cardHover hover:text-quantum-fg';
 
   return (
-    <header className="grid min-w-0 shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-2 border-b border-quantum-border bg-quantum-card/90 px-3 pb-2 pt-[calc(0.5rem+env(safe-area-inset-top))] backdrop-blur-xl z-40 relative sm:px-4 2xl:grid-cols-[minmax(0,1fr)_auto_auto] 2xl:gap-x-4 xl:px-6 xl:pb-3 xl:pt-[calc(0.75rem+env(safe-area-inset-top))]">
+    <header className="grid min-w-0 shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-2 border-b border-quantum-border bg-quantum-card px-3 pb-2 pt-[calc(0.5rem+env(safe-area-inset-top))] z-40 relative sm:px-4 2xl:grid-cols-[minmax(0,1fr)_auto_auto] 2xl:gap-x-4 md:px-6 xl:px-8 2xl:px-10 xl:pb-3 xl:pt-[calc(0.75rem+env(safe-area-inset-top))]">
       {/* Esquerda */}
       <div className="col-start-1 row-start-1 flex min-w-0 items-center gap-2 xl:gap-3">
         <button
@@ -247,7 +248,7 @@ export default function Header({
           <Menu className="w-5 h-5" />
         </button>
 
-        <h2 className="min-w-0 truncate text-sm font-semibold text-quantum-fg sm:text-base xl:text-lg" title={pageTitle}>{pageTitle}</h2>
+        <h2 className="min-w-0 truncate text-sm font-semibold tracking-tight text-quantum-fg sm:text-base xl:text-lg" title={pageTitle}>{pageTitle}</h2>
       </div>
 
       {/* Centro */}
@@ -259,7 +260,7 @@ export default function Header({
           </div>
         )}
 
-        <div className="inline-flex w-full items-center justify-between gap-1 rounded-xl border border-quantum-border bg-quantum-bgSecondary/60 px-1 sm:w-auto">
+        <div className="inline-flex w-full items-center justify-between gap-1 rounded-xl border border-quantum-border bg-quantum-bg px-1 sm:w-auto">
           <button onClick={handlePrevMonth} className={`grid h-11 w-11 shrink-0 place-items-center rounded-lg text-quantum-fgMuted transition-colors hover:bg-quantum-cardHover hover:text-quantum-fg ${focusRing}`} aria-label="Mês anterior">
             <ChevronLeft className="w-4 md:w-5 h-4 md:h-5" />
           </button>
@@ -267,7 +268,7 @@ export default function Header({
             <span className="text-xs md:text-sm font-semibold text-quantum-fg">
               {nomeMeses && currentMonth ? nomeMeses[currentMonth - 1] : 'MÊS'}
             </span>
-            <span className="text-[11px] md:text-xs font-mono text-quantum-accent">
+            <span className="text-[11px] md:text-xs tabular-nums text-quantum-fgMuted">
               {currentYear || new Date().getFullYear()}
             </span>
           </div>

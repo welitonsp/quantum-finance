@@ -32,12 +32,14 @@ function StatPill({ icon: Icon, label, value, colorClass }: StatPillProps) {
     <motion.div
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      className={`flex min-w-0 items-center gap-2 px-3 py-2.5 rounded-xl border bg-quantum-card/60 backdrop-blur-sm ${colorClass}`}
+      className={`flex min-w-0 flex-col items-start gap-2 rounded-xl border bg-quantum-card p-3 sm:p-4 ${colorClass}`}
     >
-      <Icon className="w-4 h-4 shrink-0" />
-      <div className="min-w-0">
-        <p className="text-[11px] font-semibold text-quantum-fgMuted leading-none mb-0.5">{label}</p>
-        <p className="break-words text-sm font-semibold tabular-nums text-quantum-fg">{value}</p>
+      <div className="flex items-center gap-2">
+        <Icon aria-hidden="true" className="w-4 h-4 shrink-0" />
+        <p className="text-xs font-medium text-quantum-fgMuted">{label}</p>
+      </div>
+      <div className="min-w-0 w-full">
+        <p className="break-words text-base font-semibold tracking-tight tabular-nums text-quantum-fg lg:text-lg">{value}</p>
       </div>
     </motion.div>
   );
@@ -184,14 +186,14 @@ export default function HistoryPage({
           <h2 className="text-sm font-semibold text-quantum-fg">Resumo do período</h2>
           <p className="text-xs text-quantum-fgMuted">Considera os lançamentos carregados do período, antes dos filtros da lista.</p>
           <motion.div
-            className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-5"
+            className={`grid grid-cols-2 gap-3 ${stats.invested !== 0 ? 'md:grid-cols-3 xl:grid-cols-5' : 'md:grid-cols-4'}`}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ delay: 0.1 }}
           >
             <StatPill icon={ListChecks} label="Total"    value={`${stats.count} ${stats.count === 1 ? "lançamento" : "lançamentos"}`}              colorClass="border-quantum-border" />
-            <StatPill icon={TrendingUp} label="Entradas" value={fmt(stats.totalIn)}                         colorClass="border-emerald-500/20 text-emerald-400" />
-            <StatPill icon={TrendingDown} label="Saídas" value={fmt(stats.totalOut)}                        colorClass="border-red-500/20 text-red-400" />
+            <StatPill icon={TrendingUp} label="Entradas" value={fmt(stats.totalIn)}                         colorClass="border-quantum-border text-quantum-accent" />
+            <StatPill icon={TrendingDown} label="Saídas" value={fmt(stats.totalOut)}                        colorClass="border-quantum-border text-quantum-red" />
             {stats.invested !== 0 && (
               <StatPill icon={PiggyBank} label="Investido" value={fmt(stats.invested)} colorClass="border-quantum-border" />
             )}
@@ -199,7 +201,7 @@ export default function HistoryPage({
               icon={Scale}
               label="Saldo"
               value={`${netPositive ? '+' : ''}${fmt(stats.net)}`}
-              colorClass={netPositive ? 'border-emerald-500/30 text-emerald-300' : 'border-red-500/30 text-red-300'}
+              colorClass={netPositive ? 'border-quantum-accent/40 text-quantum-accent' : 'border-quantum-red/40 text-quantum-red'}
             />
           </motion.div>
         </section>
@@ -240,7 +242,7 @@ export default function HistoryPage({
             </>
           )}
           {invalidRange && (
-            <p role="alert" className="w-full text-sm text-red-400">A data inicial precisa ser antes da final.</p>
+            <p role="alert" className="w-full text-sm text-quantum-red">A data inicial precisa ser antes da final.</p>
           )}
           {periodKind !== 'month' && hasMoreTransactions && (
             <p className="w-full text-xs text-quantum-fgMuted">
@@ -255,7 +257,6 @@ export default function HistoryPage({
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.05 }}
-        style={{ boxShadow: '0 0 40px rgba(0,230,138,0.04), 0 8px 32px rgba(0,0,0,0.4)' }}
       >
         <TransactionsManager
           transactions={transactions}

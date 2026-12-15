@@ -19,6 +19,7 @@ interface NavGroup {
 }
 
 interface Props {
+  activeSection?: string;
   user: { uid: string; displayName?: string | null; photoURL?: string | null } | null;
   isMobileMenuOpen: boolean;
   setIsMobileMenuOpen: (open: boolean) => void;
@@ -48,6 +49,7 @@ const NAV_GROUPS: NavGroup[] = [
 ];
 
 export default function Sidebar({
+  activeSection,
   isMobileMenuOpen,
   setIsMobileMenuOpen,
   isSidebarCollapsed,
@@ -59,7 +61,7 @@ export default function Sidebar({
   const sidebarRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const compact = isSidebarCollapsed && !isMobileMenuOpen;
-  const navControl = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-quantum-accent';
+  const navControl = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-current';
 
   const [openGroups, setOpenGroups] = useState<Set<string>>(() => {
     try {
@@ -137,7 +139,7 @@ export default function Sidebar({
   };
 
   const sidebarClasses = `fixed inset-y-0 left-0 z-[60] flex max-w-[calc(100vw-2rem)] shrink-0
-    flex-col border-r border-quantum-border bg-quantum-bgSecondary shadow-xl
+    flex-col border-r border-quantum-border bg-quantum-card shadow-xl
     transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none
     lg:visible lg:static lg:h-full lg:translate-x-0 lg:shadow-none
     ${isMobileMenuOpen ? 'visible translate-x-0' : 'invisible -translate-x-full'}
@@ -190,7 +192,7 @@ export default function Sidebar({
             <button
               type="button"
               onClick={() => { setIsMobileMenuOpen(false); onOpenCommandPalette(); }}
-              className={`flex min-h-11 w-full items-center gap-2 rounded-lg border border-quantum-border bg-quantum-card px-3 text-sm text-quantum-fgMuted hover:text-quantum-fg transition-colors ${navControl}`}
+              className={`flex min-h-11 w-full items-center gap-2 rounded-lg border border-quantum-border bg-quantum-bg px-3 text-sm text-quantum-fgMuted hover:text-quantum-fg transition-colors ${navControl}`}
             >
               <Search strokeWidth={1.5} className="w-4 h-4 flex-shrink-0" />
               <span className="flex-1 text-left">Buscar</span>
@@ -200,7 +202,7 @@ export default function Sidebar({
         )}
 
         {/* Grupos de navegação */}
-        <nav className="min-h-0 flex-1 overflow-y-auto py-3 space-y-3" aria-label="Módulos do sistema">
+        <nav className="min-h-0 flex-1 overflow-y-auto py-1 space-y-2" aria-label="Módulos do sistema">
           {NAV_GROUPS.map((group) => (
             <div key={group.title} className="px-4">
               {!compact && (
@@ -209,7 +211,7 @@ export default function Sidebar({
                   aria-expanded={openGroups.has(group.title)}
                   aria-controls={`nav-group-${group.title}`}
                   onClick={() => toggleGroup(group.title)}
-                  className={`mb-1 flex min-h-11 w-full items-center justify-between rounded-lg px-2 text-xs font-medium text-quantum-fgMuted hover:text-quantum-fg ${navControl}`}
+                  className={`mb-1 flex min-h-11 w-full items-center justify-between rounded-lg px-2 text-xs font-semibold tracking-wide text-quantum-fgMuted hover:text-quantum-fg ${navControl}`}
                 >
                   <span>{group.title}</span>
                   <ChevronRight
@@ -224,20 +226,20 @@ export default function Sidebar({
               >
                 {group.items.map((item) => {
                   const Icon = item.icon;
-                  const isActive = currentPage === item.id;
+                  const isActive = (activeSection ?? currentPage) === item.id;
                   return (
                     <button
                       key={item.id}
                       onClick={() => handleNavClick(item.id)}
                       title={compact ? item.label : undefined}
                       aria-label={item.label}
-                      aria-current={isActive ? 'page' : undefined}
+                      aria-current={currentPage === item.id ? 'page' : isActive ? 'location' : undefined}
                       className={`w-full flex items-center ${
                         compact ? 'justify-center px-0' : 'px-4'
                       } min-h-11 rounded-[10px] transition-colors motion-reduce:transition-none ${navControl} ${
                         isActive
-                          ? 'bg-quantum-accentGlow text-quantum-accent font-semibold'
-                          : 'text-quantum-fgMuted font-medium hover:bg-quantum-border/50 hover:text-quantum-fg'
+                          ? 'bg-quantum-accent text-[var(--q-on-accent)] font-semibold'
+                          : 'text-quantum-fgMuted font-medium hover:bg-quantum-cardHover hover:text-quantum-fg'
                       }`}
                     >
                       <Icon
@@ -245,10 +247,7 @@ export default function Sidebar({
                         className={`w-5 h-5 flex-shrink-0 ${compact ? '' : 'mr-3'}`}
                       />
                       {!compact && (
-                        <span className="text-[15px] truncate">{item.label}</span>
-                      )}
-                      {!compact && isActive && (
-                        <span aria-hidden="true" className="ml-auto h-1.5 w-1.5 shrink-0 rounded-full bg-quantum-accent" />
+                        <span className="text-sm truncate">{item.label}</span>
                       )}
                     </button>
                   );
@@ -266,7 +265,7 @@ export default function Sidebar({
             aria-label="Configurações"
             className={`w-full flex items-center ${
               compact ? 'justify-center px-0' : 'px-4'
-            } min-h-11 ${navControl} text-quantum-fgMuted hover:bg-quantum-border/50 hover:text-quantum-fg rounded-[10px] transition-colors`}
+            } min-h-11 ${navControl} text-quantum-fgMuted hover:bg-quantum-cardHover hover:text-quantum-fg rounded-[10px] transition-colors`}
           >
             <Settings strokeWidth={1.5} className={`w-[18px] h-[18px] flex-shrink-0 ${compact ? '' : 'mr-2.5'}`} />
             {!compact && <span className="font-medium text-sm">Configurações</span>}

@@ -33,10 +33,10 @@ export function AppShell({ sidebar, header, children, bottomNav, pageKey }: Prop
     <div className="relative z-10 flex w-full h-full pointer-events-none">
       <div className="pointer-events-auto">{sidebar}</div>
 
-      <div className="flex-1 min-w-0 flex flex-col w-full overflow-hidden pointer-events-auto bg-quantum-bg/80 backdrop-blur-sm">
+      <div className="flex-1 min-w-0 flex flex-col w-full overflow-hidden pointer-events-auto bg-quantum-bg">
         {header}
 
-        <main ref={main} className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain custom-scrollbar p-4 md:p-6 lg:p-12">
+        <main ref={main} className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain p-4 md:p-6 xl:p-8 2xl:px-10">
           {children}
         </main>
 
