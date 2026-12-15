@@ -37,12 +37,53 @@ describe('CestaNoTempoCard', () => {
           bps: 714, firstTotalCents: c(2800), lastTotalCents: c(3000), products: 2,
           from: '2026-06-01', to: '2026-12-01',
           topRises: [{ productKey: 'arroz', displayName: 'arroz', store: 'Loja A', fromCents: c(2000), toCents: c(2200), fromDate: '2026-06-01', toDate: '2026-12-01', bps: 1000 }],
+          items: [],
         }}
       />,
     );
     const box = screen.getByTestId('inflacao-cesta');
     expect(box).toHaveTextContent(/Sua cesta subiu \+7,14% de 01\/06\/2026 a 01\/12\/2026/);
     expect(box).toHaveTextContent(/Mais subiram: arroz \(\+10,00%\)/);
+  });
+});
+
+describe('CestaNoTempoCard com o IPCA', () => {
+  const inflation = {
+    bps: 714, firstTotalCents: c(2800), lastTotalCents: c(3000), products: 2,
+    from: '2026-06-01', to: '2026-12-01', topRises: [], items: [],
+  };
+
+  it('compara a cesta com a alimentação no domicílio do IBGE', () => {
+    render(
+      <CestaNoTempoCard
+        restock={[]}
+        onCreateRestockList={vi.fn()}
+        inflation={inflation}
+        official={{ fromMonth: '2026-07', toMonth: '2026-12', lastPublished: '2026-12', bps: 214, partial: false, diffBps: 500 }}
+      />,
+    );
+    const line = screen.getByTestId('inflacao-oficial');
+    expect(line).toHaveTextContent(/alimentação no domicílio do IPCA \(IBGE\) no mesmo período, a cesta teria variado \+2,14%/);
+    expect(line).toHaveTextContent(/Sua cesta ficou 5,00 pontos percentuais acima da inflação oficial/);
+  });
+
+  it('com meses ainda não divulgados, não diz acima ou abaixo', () => {
+    render(
+      <CestaNoTempoCard
+        restock={[]}
+        onCreateRestockList={vi.fn()}
+        inflation={inflation}
+        official={{ fromMonth: '2026-07', toMonth: '2026-12', lastPublished: '2026-10', bps: null, partial: true, diffBps: null }}
+      />,
+    );
+    const line = screen.getByTestId('inflacao-oficial');
+    expect(line).toHaveTextContent(/só até out\/2026/);
+    expect(line).not.toHaveTextContent(/acima|abaixo/);
+  });
+
+  it('não mostra a linha oficial sem dados do IBGE', () => {
+    render(<CestaNoTempoCard restock={[]} onCreateRestockList={vi.fn()} inflation={inflation} official={null} />);
+    expect(screen.queryByTestId('inflacao-oficial')).toBeNull();
   });
 });
 
