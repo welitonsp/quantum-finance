@@ -49,7 +49,8 @@ export function basketInflation(
   for (const obs of observations) {
     if (!Number.isSafeInteger(obs.unitPriceCents) || obs.unitPriceCents <= 0) continue;
     if (obs.observedAt < since || obs.observedAt > today) continue;
-    const key = `${canonicalProductKey(obs.productName)}|${obs.store.trim()}`;
+    // A unidade entra na chave: R$/kg e R$/un do mesmo nome não são o mesmo preço.
+    const key = `${canonicalProductKey(obs.productName)}|${obs.store.trim()}|${(obs.unit ?? '').trim().toLowerCase()}`;
     const list = groups.get(key);
     if (list) list.push(obs);
     else groups.set(key, [obs]);

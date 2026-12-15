@@ -3,6 +3,7 @@
 // listas) e, quando há pelo menos duas compras em dias diferentes, estima o
 // intervalo típico (mediana em dias) e quando a próxima deve acontecer.
 
+import Decimal from 'decimal.js';
 import type { Centavos } from '../../../shared/types/money';
 import type { PriceObservation, ShoppingUnit } from '../../../shared/types/shopping';
 import { canonicalProductKey } from './priceIntelligence';
@@ -60,7 +61,9 @@ export function suggestRestock(
   const byProduct = new Map<string, PriceObservation[]>();
   for (const obs of observations) {
     const key = canonicalProductKey(obs.productName);
-    if (!key || dayNumber(obs.observedAt) === null) continue;
+    const d = dayNumber(obs.observedAt);
+    // Datas futuras são listas agendadas, não compras feitas: ficam fora do histórico.
+    if (!key || d === null || d > todayN) continue;
     const list = byProduct.get(key);
     if (list) list.push(obs);
     else byProduct.set(key, [obs]);
@@ -100,4 +103,15 @@ export function suggestRestock(
     });
   }
   return out.sort((a, b) => a.dueInDays - b.dueInDays || (a.productKey < b.productKey ? -1 : 1));
+}
+
+/** Total estimado de um item da lista de reposição, com a mesma conta do formulário de lista. */
+export function restockLineTotalCents(quantity: string, unitPriceCents: number): number {
+  try {
+    const q = new Decimal(quantity.trim().replace(',', '.'));
+    if (q.gt(0) && Number.isSafeInteger(unitPriceCents) && unitPriceCents > 0) {
+      return q.times(unitPriceCents).toDecimalPlaces(0, Decimal.ROUND_HALF_UP).toNumber();
+    }
+  } catch { /* cai no preço unitário */ }
+  return unitPriceCents;
 }

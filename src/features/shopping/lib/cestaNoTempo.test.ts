@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PriceObservation, ShoppingUnit } from '../../../shared/types/shopping';
 import { basketInflation, formatBpsPct } from './basketInflation';
-import { suggestRestock } from './restock';
+import { restockLineTotalCents, suggestRestock } from './restock';
 import { comparePackages, pricePerBaseUnit } from './unitPrice';
 
 let seq = 0;
@@ -81,6 +81,20 @@ describe('suggestRestock', () => {
     ], '2026-12-15');
     expect(out[0]).toMatchObject({ everyDays: 7, dueInDays: 0, purchases: 2 });
   });
+
+  it('ignora lista agendada para o futuro ao aprender o intervalo', () => {
+    const out = suggestRestock([
+      obs('pao', '2026-12-01', 900), obs('pao', '2026-12-08', 900), obs('pao', '2026-12-22', 950),
+    ], '2026-12-15');
+    expect(out[0]).toMatchObject({ everyDays: 7, dueInDays: 0, purchases: 2, lastUnitPriceCents: 900 });
+  });
+
+  it('calcula o total com a quantidade inteira, arredondando só no fim', () => {
+    expect(restockLineTotalCents('0.375', 2000)).toBe(750);
+    expect(restockLineTotalCents('0,333', 1000)).toBe(333);
+    expect(restockLineTotalCents('2', 499)).toBe(998);
+    expect(restockLineTotalCents('abc', 499)).toBe(499);
+  });
 });
 
 describe('basketInflation', () => {
@@ -101,6 +115,12 @@ describe('basketInflation', () => {
   it('fica de fora o que é mais antigo que 12 meses e devolve null sem pares', () => {
     expect(basketInflation([obs('arroz', '2025-01-01', 1000), obs('arroz', '2025-06-01', 1200)], '2026-12-15')).toBeNull();
     expect(basketInflation([obs('arroz', '2026-12-14', 1000)], '2026-12-15')).toBeNull();
+  });
+
+  it('não compara preço por kg com preço por unidade do mesmo produto', () => {
+    expect(basketInflation([
+      obs('tomate', '2026-11-01', 1000, 'Loja A', 'kg'), obs('tomate', '2026-12-01', 500, 'Loja A', 'un'),
+    ], '2026-12-15')).toBeNull();
   });
 
   it('mostra queda com sinal de menos', () => {

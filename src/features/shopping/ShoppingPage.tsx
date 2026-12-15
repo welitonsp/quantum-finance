@@ -11,10 +11,9 @@ import { MARKET_BUDGET_CATEGORY, summarizeMarketMonth } from './lib/marketBudget
 import MarketBudgetCard from './components/MarketBudgetCard';
 import CestaNoTempoCard from './components/CestaNoTempoCard';
 import PackageCompareCard from './components/PackageCompareCard';
-import { suggestRestock, type RestockSuggestion } from './lib/restock';
+import { restockLineTotalCents, suggestRestock, type RestockSuggestion } from './lib/restock';
 import { basketInflation } from './lib/basketInflation';
 import { comparePackages } from './lib/unitPrice';
-import { quantityTimes100 } from './lib/priceIntelligence';
 import { resumirPrecos } from './lib/shoppingSummary';
 import { useShoppingLists } from './hooks/useShoppingLists';
 import { usePriceObservations } from './hooks/usePriceObservations';
@@ -137,13 +136,12 @@ export default function ShoppingPage({ uid, transactions = NO_TRANSACTIONS }: Pr
   const handleCreateRestockList = useCallback(async (items: RestockSuggestion[]) => {
     const [, m, d] = today.split('-');
     const payload: AddItemPayload[] = items.map((s) => {
-      const raw = s.lastUnitPriceCents * quantityTimes100(s.quantity);
       return {
         productName: s.displayName,
         quantity: s.quantity,
         unit: s.unit,
         estimatedUnitPriceCents: s.lastUnitPriceCents,
-        estimatedTotalCents: ((raw - (raw % 100)) / 100) as Centavos,
+        estimatedTotalCents: restockLineTotalCents(s.quantity, s.lastUnitPriceCents) as Centavos,
         notes: `Último preço em ${s.lastStore}`,
       };
     });
