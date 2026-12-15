@@ -35,6 +35,19 @@ describe('memória pessoal de produtos', () => {
     expect(groups[0]).toMatchObject({ family: 'Arroz', observationCount: 2 });
     expect(assessProductMatch(applyProductAlias(source, remembered), classifyProduct({ description: 'ARROZ TIPO 1 1KG' })).kind).toBe('variant_conflict');
   });
+  it.each([
+    ['OLEO SOJ 900ML', 'OLEO DE SOJA 900ML', 'Óleo culinário', 'Mercearia'],
+    ['SABAO ROUP 1KG', 'SABAO EM PO 1KG', 'Sabão para roupa', 'Limpeza'],
+  ] as const)('usa a chave canônica mesmo quando o rótulo da família não é a descrição fiscal: %s', (abbreviated, full, family, category) => {
+    const identity = classifyProduct({ description: abbreviated });
+    const remembered: ProductAlias = {
+      ...buildAliasTarget(identity, 'description')!, id: request, family, category, created_at: '2026-12-14T00:00:00Z',
+    };
+    const groups = summarizeProductFamilies([{ productName: abbreviated }, { productName: full }],
+      product => applyProductAlias(product, resolveProductAlias(product, [remembered])));
+    expect(groups).toHaveLength(1);
+    expect(groups[0]).toMatchObject({ family, category, observationCount: 2 });
+  });
   it('recusa descrição truncada, escopo fiscal incompleto e categoria indefinida', () => {
     expect(buildAliasTarget(classifyProduct({ description: 'x'.repeat(121) }), 'description')).toBeNull();
     expect(buildAliasTarget(classifyProduct({ description: 'ARROZ' }), 'issuer')).toBeNull();
