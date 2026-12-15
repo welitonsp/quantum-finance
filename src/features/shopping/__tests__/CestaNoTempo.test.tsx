@@ -46,6 +46,33 @@ describe('CestaNoTempoCard', () => {
   });
 });
 
+describe('CestaNoTempoCard com o IPCA', () => {
+  const inflation = {
+    bps: 714, firstTotalCents: c(2800), lastTotalCents: c(3000), products: 2,
+    from: '2026-06-01', to: '2026-12-01', topRises: [],
+  };
+
+  it('compara a cesta com a alimentação no domicílio do IBGE', () => {
+    render(
+      <CestaNoTempoCard
+        restock={[]}
+        onCreateRestockList={vi.fn()}
+        inflation={inflation}
+        official={{ fromMonth: '2026-07', toMonth: '2026-11', bps: 214, partial: true, diffBps: 500 }}
+      />,
+    );
+    const line = screen.getByTestId('inflacao-oficial');
+    expect(line).toHaveTextContent(/Alimentação no domicílio no IPCA \(IBGE\), jul\/2026 a nov\/2026: \+2,14%/);
+    expect(line).toHaveTextContent(/Sua cesta ficou 5,00 pontos percentuais acima da média/);
+    expect(line).toHaveTextContent(/ainda não divulgou/);
+  });
+
+  it('não mostra a linha oficial sem dados do IBGE', () => {
+    render(<CestaNoTempoCard restock={[]} onCreateRestockList={vi.fn()} inflation={inflation} official={null} />);
+    expect(screen.queryByTestId('inflacao-oficial')).toBeNull();
+  });
+});
+
 describe('PackageCompareCard', () => {
   it('não aparece sem comparação e mostra a embalagem mais em conta', () => {
     const { container } = render(<PackageCompareCard comparisons={[]} />);

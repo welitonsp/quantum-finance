@@ -5,11 +5,14 @@ import { RefreshCw, TrendingDown, TrendingUp } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { formatBRL } from '../../../shared/types/money';
 import { formatBpsPct, type BasketInflation } from '../lib/basketInflation';
+import { formatMonthBr, type OfficialComparison } from '../lib/officialFoodInflation';
 import type { RestockSuggestion } from '../lib/restock';
 
 interface Props {
   restock: RestockSuggestion[];
   inflation: BasketInflation | null;
+  /** Mesmo período no IPCA de alimentação no domicílio (IBGE), quando deu para buscar. */
+  official?: OfficialComparison | null;
   onCreateRestockList: (items: RestockSuggestion[]) => Promise<void>;
 }
 
@@ -24,7 +27,12 @@ function quando(dueInDays: number): string {
   return `em ${dueInDays} ${dueInDays === 1 ? 'dia' : 'dias'}`;
 }
 
-export default function CestaNoTempoCard({ restock, inflation, onCreateRestockList }: Props) {
+function pontos(bps: number): string {
+  const v = (Math.abs(bps) / 100).toFixed(2).replace('.', ',');
+  return `${v} ${Math.abs(bps) === 100 ? 'ponto percentual' : 'pontos percentuais'}`;
+}
+
+export default function CestaNoTempoCard({ restock, inflation, official = null, onCreateRestockList }: Props) {
   const [creating, setCreating] = useState(false);
 
   async function handleCreate() {
@@ -83,6 +91,19 @@ export default function CestaNoTempoCard({ restock, inflation, onCreateRestockLi
           {inflation.topRises.length > 0 && (
             <p className="text-xs text-quantum-muted">
               Mais subiram: {inflation.topRises.map((r) => `${r.displayName} (${formatBpsPct(r.bps)})`).join(', ')}.
+            </p>
+          )}
+          {official && (
+            <p data-testid="inflacao-oficial" className="text-xs text-quantum-muted">
+              Alimentação no domicílio no IPCA (IBGE),{' '}
+              {official.fromMonth === official.toMonth
+                ? formatMonthBr(official.toMonth)
+                : `${formatMonthBr(official.fromMonth)} a ${formatMonthBr(official.toMonth)}`}
+              : <span className="font-mono">{formatBpsPct(official.bps)}</span>.{' '}
+              {official.diffBps === 0
+                ? 'Sua cesta acompanhou a média.'
+                : `Sua cesta ficou ${pontos(official.diffBps)} ${official.diffBps > 0 ? 'acima' : 'abaixo'} da média.`}
+              {official.partial && ' O IBGE ainda não divulgou os meses mais recentes.'}
             </p>
           )}
         </div>

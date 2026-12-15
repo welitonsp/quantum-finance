@@ -13,6 +13,8 @@ import CestaNoTempoCard from './components/CestaNoTempoCard';
 import PackageCompareCard from './components/PackageCompareCard';
 import { restockLineTotalCents, suggestRestock, type RestockSuggestion } from './lib/restock';
 import { basketInflation } from './lib/basketInflation';
+import { compareWithOfficial } from './lib/officialFoodInflation';
+import { useOfficialFoodInflation } from './hooks/useOfficialFoodInflation';
 import { comparePackages } from './lib/unitPrice';
 import { resumirPrecos } from './lib/shoppingSummary';
 import { useShoppingLists } from './hooks/useShoppingLists';
@@ -131,6 +133,8 @@ export default function ShoppingPage({ uid, transactions = NO_TRANSACTIONS }: Pr
   const today = todayLocalISO();
   const restock = useMemo(() => suggestRestock(observations, today), [observations, today]);
   const inflation = useMemo(() => basketInflation(observations, today), [observations, today]);
+  const officialMonths = useOfficialFoodInflation(inflation !== null);
+  const officialComparison = useMemo(() => compareWithOfficial(inflation, officialMonths), [inflation, officialMonths]);
   // Preços com data futura vêm de listas agendadas: ainda não foram pagos.
   const paidObservations = useMemo(() => observations.filter((o) => o.observedAt <= today), [observations, today]);
   const packageComparisons = useMemo(() => comparePackages(observations, today), [observations, today]);
@@ -239,7 +243,12 @@ export default function ShoppingPage({ uid, transactions = NO_TRANSACTIONS }: Pr
       )}
 
       {observations.length > 0 && (
-        <CestaNoTempoCard restock={restock} inflation={inflation} onCreateRestockList={handleCreateRestockList} />
+        <CestaNoTempoCard
+          restock={restock}
+          inflation={inflation}
+          official={officialComparison}
+          onCreateRestockList={handleCreateRestockList}
+        />
       )}
 
       <PackageCompareCard comparisons={packageComparisons} />
