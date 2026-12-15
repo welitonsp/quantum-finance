@@ -1,7 +1,7 @@
 import { formatBRL, toCentavos } from '../../shared/types/money';
 import type { RecurringTask } from '../../shared/types/transaction';
 import { todayLocalISO } from '../../shared/lib/txDate';
-import { isExpense } from '../../utils/transactionUtils';
+import { isExpense, isIncome } from '../../utils/transactionUtils';
 import { recurringDueDate } from './recurringDueDate';
 
 type AnnualExpense = { id: string; description: string; date: string; cents: number };
@@ -49,7 +49,7 @@ function ExpenseRows({ rows }: { rows: AnnualExpense[] }) {
 export default function AnnualExpenseCalendar({ tasks }: { tasks: RecurringTask[] }) {
   const active = tasks.filter(task => task.active && task.frequency === 'anual' && isExpense(task.type ?? ''));
   // Receitas anuais (ex.: 13º) também ficam fora da projeção; avisar em vez de omitir calado.
-  const annualIncomes = tasks.filter(task => task.active && task.frequency === 'anual' && !isExpense(task.type ?? ''));
+  const annualIncomes = tasks.filter(task => task.active && task.frequency === 'anual' && isIncome(task.type ?? ''));
   const incomeNotice = annualIncomes.length > 0 && (
     <p className="text-xs text-quantum-fgMuted">
       {annualIncomes.length === 1 ? 'Há 1 receita anual cadastrada' : `Há ${annualIncomes.length} receitas anuais cadastradas`} (por exemplo, 13º).

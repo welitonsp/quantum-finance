@@ -25,4 +25,18 @@ describe('AnnualExpenseCalendar — receitas anuais', () => {
     const { container } = render(<AnnualExpenseCalendar tasks={[task({ type: 'entrada', active: false })]} />);
     expect(container).toBeEmptyDOMElement();
   });
+
+  it('tarefa anual sem tipo ou transferência não conta como receita', () => {
+    const { container } = render(<AnnualExpenseCalendar tasks={[
+      { ...task({ id: 'sem-tipo' }), type: undefined } as unknown as RecurringTask,
+      task({ id: 'transf', type: 'transferencia' as never }),
+    ]} />);
+    expect(screen.queryByText(/receita anual/)).not.toBeInTheDocument();
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it('tipo legado "receita" também conta como receita anual', () => {
+    render(<AnnualExpenseCalendar tasks={[task({ id: 'r13', type: 'receita' as never })]} />);
+    expect(screen.getByText(/Há 1 receita anual cadastrada/)).toBeInTheDocument();
+  });
 });
