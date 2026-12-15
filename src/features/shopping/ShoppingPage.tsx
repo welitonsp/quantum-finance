@@ -16,6 +16,7 @@ import PriceIntelligencePanel from './components/PriceIntelligencePanel';
 import ProductIdentityPanel from './components/ProductIdentityPanel';
 import ProductAliasMemoryPanel from './components/ProductAliasMemoryPanel';
 import { useProductAliasMemory } from './hooks/useProductAliasMemory';
+import { NFCE_LEDGER_ENABLED, recordReceipt, type ReceiptPayload } from './lib/nfceReceiptLedger';
 import ShoppingRadarCard from './components/ShoppingRadarCard';
 import type { AddItemPayload } from './hooks/useShoppingLists';
 
@@ -37,9 +38,16 @@ const STATUS_ICON: Record<ShoppingList['status'], React.ReactNode> = {
 
 export default function ShoppingPage({ uid }: Props) {
   const { lists, loading, createList, deleteList, addItem, checkItem, removeItem, finishList } = useShoppingLists(uid);
-  const { observations, forProduct, addObservation, referenceReady } = usePriceObservations(uid);
+  const { observations, forProduct, addObservation, referenceReady, refresh: refreshPrices } = usePriceObservations(uid);
   const aliasMemory = useProductAliasMemory(uid);
-  const { resumoMensal, salvar: salvarTributos } = useNfceTributos(uid);
+  const { resumoMensal, salvar: salvarTributos, refresh: refreshTaxes } = useNfceTributos(uid);
+  const recordFiscalReceipt = useCallback(async (payload: ReceiptPayload) => {
+    const result = await recordReceipt(payload);
+    if (result.status === 'imported' || result.status === 'already_imported') {
+      await Promise.allSettled([refreshPrices?.(), refreshTaxes?.()]);
+    }
+    return result;
+  }, [refreshPrices, refreshTaxes]);
   const [showForm, setShowForm] = useState(false);
   const [showNfceImport, setShowNfceImport] = useState(false);
   const [selectedListId, setSelectedListId] = useState<string | null>(null);
@@ -284,6 +292,7 @@ export default function ShoppingPage({ uid }: Props) {
           onClose={() => setShowNfceImport(false)}
           onRecordObservation={addObservation}
           onRecordTributos={salvarTributos}
+          onRecordReceipt={NFCE_LEDGER_ENABLED ? recordFiscalReceipt : undefined}
         />
       )}
       {priceHistoryProduct && (
