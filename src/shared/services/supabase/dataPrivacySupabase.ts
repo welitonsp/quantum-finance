@@ -61,31 +61,89 @@ async function readTable(table: string, order: string | readonly string[]): Prom
   }
 }
 
-export async function exportAllUserDataSupabase(uid: string): Promise<void> {
+/**
+ * Códigos do PostgREST para token vencido, ausente ou inválido. Falta de
+ * permissão (42501) e tabela ausente (PGRST205) não são sessão: viram coleção
+ * indisponível, que o usuário pode revisar.
+ */
+const SESSION_ERROR_CODES = new Set(['PGRST301', 'PGRST302', 'PGRST303']);
+
+function isSessionError(err: unknown): boolean {
+  const code = (err as { code?: unknown } | null)?.code;
+  return typeof code === 'string' && SESSION_ERROR_CODES.has(code);
+}
+
+/** Resultado da cópia: quais tabelas não puderam ser lidas por completo. */
+export interface UserExportResult {
+  unavailableCollections: string[];
+  /** Alguma leitura falhou por sessão vencida ou sem permissão. */
+  sessionRejected: boolean;
+}
+
+export async function exportAllUserDataSupabase(uid: string): Promise<UserExportResult> {
   const collections: Record<string, unknown[]> = {};
   const unavailableCollections: string[] = [];
+  let sessionRejected = false;
   for (const { table, order } of EXPORTABLE_TABLES) {
     try {
       collections[table] = await readTable(table, order);
     } catch (err) {
+      // Uma página que falha invalida a tabela inteira: nunca entregar só o começo.
       logSanitizedFirebaseError('data_export', err);
       collections[table] = [];
       unavailableCollections.push(table);
+      if (isSessionError(err)) sessionRejected = true;
     }
   }
   await downloadUserExport(uid, collections, unavailableCollections);
+  return { unavailableCollections, sessionRejected };
+}
+
+/**
+ * A cópia entregue antes da exclusão ficou incompleta. A exclusão NÃO foi
+ * pedida ao banco. O usuário pode tentar de novo ou, depois de revisar a lista,
+ * prosseguir aceitando exatamente essas coleções ausentes.
+ */
+export class ExportIncompleteError extends Error {
+  readonly unavailableCollections: readonly string[];
+  constructor(unavailableCollections: readonly string[]) {
+    super('EXPORT_INCOMPLETE');
+    this.name = 'ExportIncompleteError';
+    this.unavailableCollections = [...unavailableCollections];
+  }
+}
+
+export interface DeleteUserAccountOptions {
+  /**
+   * Coleções que o usuário revisou e aceitou excluir sem cópia. Só libera a
+   * exclusão se TODAS as coleções indisponíveis da nova tentativa estiverem aqui.
+   */
+  acceptMissingCollections?: readonly string[];
 }
 
 /**
  * Exporta (cópia para o usuário) e apaga a conta. Sem login recente o banco
  * recusa com QF401 → 'REQUIRES_RECENT_LOGIN', como no fluxo do Firebase.
+ * Se a cópia ficar incompleta, lança ExportIncompleteError sem chamar a RPC,
+ * a menos que o usuário tenha aceitado explicitamente cada coleção ausente.
  */
-export async function deleteUserAccountSupabase(uid: string): Promise<void> {
-  await exportAllUserDataSupabase(uid);
+export async function deleteUserAccountSupabase(
+  uid: string,
+  options: DeleteUserAccountOptions = {},
+): Promise<void> {
+  const { unavailableCollections, sessionRejected } = await exportAllUserDataSupabase(uid);
+  // Sessão vencida durante a cópia: pedir novo login, nunca oferecer "prosseguir".
+  if (sessionRejected) throw new Error('REQUIRES_RECENT_LOGIN');
+  const accepted = new Set(options.acceptMissingCollections ?? []);
+  if (unavailableCollections.some((table) => !accepted.has(table))) {
+    throw new ExportIncompleteError(unavailableCollections);
+  }
   const { error } = await getSupabase().rpc('delete_my_account');
   if (error) {
     const code = (error as { code?: unknown }).code;
     if (code === 'QF401' || code === '42501' || code === 'PGRST301') throw new Error('REQUIRES_RECENT_LOGIN');
+    // D1: valor em aberto em grupo compartilhado bloqueia a exclusão no banco.
+    if (code === 'QF409') throw new Error('GROUP_OBLIGATIONS_OPEN');
     logSanitizedFirebaseError('data_delete_account', error);
     throw new Error('Não foi possível excluir a conta.');
   }
