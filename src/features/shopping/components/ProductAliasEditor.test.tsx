@@ -45,6 +45,26 @@ describe('ProductAliasEditor', () => {
     expect(record.mock.calls[1]?.[0]).toMatchObject({ scope: 'description', issuer_cnpj: null, fiscal_code: null });
   });
 
+  it('oferece recarga no editor após falha de verificação, preservando o pedido', async () => {
+    const record = vi.fn<(event: ProductAliasEvent) => Promise<void>>()
+      .mockRejectedValueOnce(new Error('resposta perdida')).mockResolvedValueOnce(undefined);
+    const m = memory(record);
+    const { rerender } = render(<ProductAliasEditor identity={identity} memory={m} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar família / categoria' }));
+    fireEvent.change(screen.getByLabelText('Família'), { target: { value: 'Arroz' } });
+    fireEvent.change(screen.getByLabelText('Categoria'), { target: { value: 'Mercearia' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar e guardar classificação' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Confirmar e guardar classificação' })).toBeEnabled());
+    rerender(<ProductAliasEditor identity={identity} memory={{ ...m, ready: false }} />);
+    expect(screen.getByRole('button', { name: 'Confirmar e guardar classificação' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Recarregar memória para continuar' }));
+    await waitFor(() => expect(m.refresh).toHaveBeenCalledTimes(1));
+    rerender(<ProductAliasEditor identity={identity} memory={m} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar e guardar classificação' }));
+    await waitFor(() => expect(record).toHaveBeenCalledTimes(2));
+    expect(record.mock.calls[0]?.[0]).toEqual(record.mock.calls[1]?.[0]);
+  });
+
   it('não oferece gravação com a funcionalidade desativada', () => {
     render(<ProductAliasEditor identity={identity} memory={{ ...memory(), enabled: false }} />);
     expect(screen.queryByRole('button', { name: 'Confirmar família / categoria' })).not.toBeInTheDocument();
