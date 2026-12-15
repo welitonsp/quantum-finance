@@ -61,7 +61,7 @@ export default function Sidebar({
   const sidebarRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const compact = isSidebarCollapsed && !isMobileMenuOpen;
-  const navControl = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--q-focus)]';
+  const navControl = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-current';
 
   const [openGroups, setOpenGroups] = useState<Set<string>>(() => {
     try {

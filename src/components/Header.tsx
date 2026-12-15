@@ -44,7 +44,7 @@ function BurnRateHUD({ metrics }: { metrics: TopBarMetrics }) {
   if (burnRate === 0) return null;
 
   const color = percentDoMes < 50
-    ? { text: 'text-quantum-accent', bar: 'bg-quantum-accent', glow: 'rgba(0,230,138,0.5)' }
+    ? { text: 'text-quantum-accent', bar: 'bg-quantum-accent' }
     : percentDoMes < 75
     ? { text: 'text-quantum-gold',   bar: 'bg-quantum-gold',   glow: 'rgba(255,184,0,0.5)' }
     : { text: 'text-quantum-red',    bar: 'bg-quantum-red',    glow: 'rgba(255,71,87,0.5)' };
@@ -66,7 +66,7 @@ function BurnRateHUD({ metrics }: { metrics: TopBarMetrics }) {
         <div className="w-full h-1 bg-quantum-border rounded-full overflow-hidden">
           <div
             className={`h-full rounded-full transition-colors duration-1000 ${color.bar}`}
-            style={{ width: `${Math.min(percentDoMes, 100)}%`, boxShadow: `0 0 6px ${color.glow}` }}
+            style={{ width: `${Math.min(percentDoMes, 100)}%` }}
           />
         </div>
         <span className={`text-xs font-semibold font-mono ${color.text}`}>

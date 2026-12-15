@@ -187,14 +187,14 @@ export default function SharedFinancePage({ uid, displayName, email }: Props) {
                 <button
                   onClick={handleAcceptInvite}
                   disabled={joinLoading}
-                  className="flex-1 py-1.5 bg-quantum-accent text-[var(--q-on-accent)] text-xs rounded-lg hover:bg-quantum-accent disabled:opacity-50"
+                  className="flex-1 min-h-11 py-1.5 bg-quantum-accent text-[var(--q-on-accent)] text-xs rounded-lg hover:bg-quantum-accent disabled:opacity-50"
                 >
                   Aceitar
                 </button>
                 <button
                   onClick={handleRejectInvite}
                   disabled={joinLoading}
-                  className="flex-1 py-1.5 border border-quantum-border text-quantum-fgMuted text-xs rounded-lg hover:bg-quantum-cardHover disabled:opacity-50"
+                  className="flex-1 min-h-11 py-1.5 border border-quantum-border text-quantum-fgMuted text-xs rounded-lg hover:bg-quantum-cardHover disabled:opacity-50"
                 >
                   Recusar
                 </button>
@@ -366,7 +366,7 @@ function GroupDetail({
         <div className="flex gap-2">
           <button
             onClick={() => setShowBalancete((v) => !v)}
-            className="flex items-center gap-1.5 px-3 py-2 border border-quantum-border rounded-lg text-sm text-quantum-fgMuted hover:bg-quantum-cardHover transition-colors"
+            className="flex min-h-11 items-center gap-1.5 px-3 py-2 border border-quantum-border rounded-lg text-sm text-quantum-fgMuted hover:bg-quantum-cardHover transition-colors"
           >
             <ArrowRight className="w-4 h-4" />
             Balancete
@@ -375,7 +375,7 @@ function GroupDetail({
           {isOwner && (
             <button
               onClick={() => setShowInviteForm((v) => !v)}
-              className="flex items-center gap-1.5 px-3 py-2 border border-quantum-border rounded-lg text-sm text-quantum-fgMuted hover:bg-quantum-cardHover transition-colors"
+              className="flex min-h-11 items-center gap-1.5 px-3 py-2 border border-quantum-border rounded-lg text-sm text-quantum-fgMuted hover:bg-quantum-cardHover transition-colors"
             >
               <Mail className="w-4 h-4" />
               Convidar
@@ -383,7 +383,7 @@ function GroupDetail({
           )}
           <button
             onClick={() => setShowForm(true)}
-            className="flex items-center gap-1.5 px-3 py-2 bg-quantum-accent text-[var(--q-on-accent)] text-sm rounded-lg hover:bg-quantum-accent transition-colors"
+            className="flex min-h-11 items-center gap-1.5 px-3 py-2 bg-quantum-accent text-[var(--q-on-accent)] text-sm rounded-lg hover:bg-quantum-accent transition-colors"
           >
             <Plus className="w-4 h-4" />
             Despesa
@@ -633,7 +633,7 @@ function AddExpenseModal({
       <div className="bg-quantum-card rounded-2xl shadow-xl w-full max-w-md max-h-full overflow-y-auto p-4 sm:p-6 space-y-4">
         <div className="flex items-center justify-between">
           <h3 className="text-base font-semibold text-quantum-fg">Nova Despesa Compartilhada</h3>
-          <button onClick={onClose} className="text-quantum-fgMuted hover:text-quantum-fg"><X className="w-5 h-5" /></button>
+          <button onClick={onClose} aria-label="Fechar formulário de despesa" className="grid h-11 w-11 place-items-center rounded-lg text-quantum-fgMuted hover:bg-quantum-cardHover hover:text-quantum-fg"><X className="w-5 h-5" /></button>
         </div>
 
         {error && <p className="text-sm text-[var(--q-badge-danger-fg)] bg-quantum-redDim px-3 py-2 rounded-lg">{error}</p>}
