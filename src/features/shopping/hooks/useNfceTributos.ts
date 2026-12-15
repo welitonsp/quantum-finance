@@ -51,6 +51,7 @@ export interface ResumoMensalTributos {
 export type SalvarTributosResultado = 'salvo' | 'ja_registrada' | 'sem_tributos' | 'indisponivel';
 
 export interface UseNfceTributosReturn {
+  refresh?: () => Promise<void>;
   registros: NfceTributosRegistro[];
   resumoMensal: ResumoMensalTributos[];
   loading: boolean;
@@ -152,7 +153,7 @@ function useNfceTributosSupabase(uid: string): UseNfceTributosReturn {
   }, [uid, refresh]);
 
   const resumoMensal = useMemo(() => resumirPorMes(registros), [registros]);
-  return { registros, resumoMensal, loading, salvar };
+  return { registros, resumoMensal, loading, salvar, refresh };
 }
 
 function useNfceTributosDesligado(): UseNfceTributosReturn {
