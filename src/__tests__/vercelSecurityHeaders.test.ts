@@ -26,6 +26,20 @@ describe('vercel.json — headers de segurança', () => {
     expect(csp).not.toMatch(/script-src[^;]*'unsafe-(inline|eval)'/);
   });
 
+  it('libera a busca do IPCA no IBGE e nada além da lista conhecida', () => {
+    const csp = header('Content-Security-Policy');
+    const connect = csp.split(';').map((d) => d.trim()).find((d) => d.startsWith('connect-src')) ?? '';
+    expect(connect.split(/\s+/).slice(1).sort()).toEqual([
+      "'self'",
+      'https://*.supabase.co',
+      'https://api.pwnedpasswords.com',
+      'https://apisidra.ibge.gov.br',
+      'https://fonts.googleapis.com',
+      'https://fonts.gstatic.com',
+      'wss://*.supabase.co',
+    ]);
+  });
+
   it('bloqueia iframe, plugins e base/form para outros sites', () => {
     const csp = header('Content-Security-Policy');
     expect(csp).toContain("frame-ancestors 'none'");
