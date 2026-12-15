@@ -23,6 +23,8 @@ export interface StorePriceSnapshot {
   /** Última observação (mais recente por observedAt, desempate por createdAt). */
   lastUnitPriceCents: Centavos;
   lastObservedAt: string;
+  /** Unidade do último preço (un, kg, dz…). */
+  lastUnit: string;
   observationCount: number;
   minUnitPriceCents: Centavos;
   maxUnitPriceCents: Centavos;
@@ -103,6 +105,7 @@ export function buildPriceCatalog(observations: readonly PriceObservation[]): Pr
         store,
         lastUnitPriceCents: last.unitPriceCents,
         lastObservedAt: last.observedAt,
+        lastUnit: last.unit,
         observationCount: storeObs.length,
         minUnitPriceCents: min,
         maxUnitPriceCents: max,
@@ -263,6 +266,8 @@ export interface SplitBasketItem {
   unitPriceCents: Centavos;
   totalCents: Centavos;
   lastObservedAt: string;
+  /** Unidade em que esse preço foi registrado. */
+  unit: string;
 }
 
 export interface SplitBasketQuote {
@@ -329,6 +334,7 @@ export function cheapestSplitBasket(
       unitPriceCents: best.lastUnitPriceCents,
       totalCents: lineCents as Centavos,
       lastObservedAt: best.lastObservedAt,
+      unit: best.lastUnit,
     });
   }
 

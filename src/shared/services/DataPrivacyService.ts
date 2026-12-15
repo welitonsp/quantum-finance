@@ -38,7 +38,15 @@ export const EXPORTABLE_SUBCOLLECTIONS = [
 ] as const;
 
 import { DATA_BACKEND } from '../config/backend';
-import { deleteUserAccountSupabase, exportAllUserDataSupabase } from './supabase/dataPrivacySupabase';
+import {
+  deleteUserAccountSupabase,
+  exportAllUserDataSupabase,
+  type DeleteUserAccountOptions,
+  type UserExportResult,
+} from './supabase/dataPrivacySupabase';
+
+export { ExportIncompleteError } from './supabase/dataPrivacySupabase';
+export type { DeleteUserAccountOptions, UserExportResult } from './supabase/dataPrivacySupabase';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -110,7 +118,7 @@ export async function downloadUserExport(
  * triggers a browser download. The uid is never written in plain text — only
  * the first 8 hex chars of its SHA-256 hash are included for reference.
  */
-async function exportAllUserDataFirebase(uid: string): Promise<void> {
+async function exportAllUserDataFirebase(uid: string): Promise<UserExportResult> {
   const collections: Record<string, unknown[]> = {};
   const unavailableCollections: string[] = [];
 
@@ -137,6 +145,7 @@ async function exportAllUserDataFirebase(uid: string): Promise<void> {
   }
 
   await downloadUserExport(uid, collections, unavailableCollections);
+  return { unavailableCollections, sessionRejected: false };
 }
 
 /**
@@ -175,8 +184,13 @@ async function deleteUserAccountFirebase(uid: string): Promise<void> {
 }
 
 /** Firebase ou Supabase, escolhido no build (VITE_AUTH_PROVIDER). */
-export const exportAllUserData: (uid: string) => Promise<void> =
+export const exportAllUserData: (uid: string) => Promise<UserExportResult> =
   DATA_BACKEND === 'supabase' ? exportAllUserDataSupabase : exportAllUserDataFirebase;
 
-export const deleteUserAccount: (uid: string) => Promise<void> =
+/**
+ * No Supabase (produção), uma cópia incompleta interrompe a exclusão com
+ * ExportIncompleteError. O caminho Firebase legado não recebe opções e mantém
+ * o comportamento anterior (fora do build publicado).
+ */
+export const deleteUserAccount: (uid: string, options?: DeleteUserAccountOptions) => Promise<void> =
   DATA_BACKEND === 'supabase' ? deleteUserAccountSupabase : deleteUserAccountFirebase;
