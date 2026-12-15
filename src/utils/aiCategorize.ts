@@ -7,7 +7,12 @@ import { logSanitizedFirebaseError } from '../shared/lib/firebaseErrorHandling';
 
 // ─── Deterministic categorization (no external AI) ───────────────────────────
 
-const normalize = (text: string): string =>
+/**
+ * Forma normalizada usada para casar regras e histórico. Regras do usuário são
+ * comparadas com `includes` sobre este texto, então uma palavra-chave só casa
+ * se for um trecho desta forma (sem dígitos nem pontuação).
+ */
+export const normalizeCategoryText = (text: string): string =>
   text
     .toLowerCase()
     .replace(/\d+/g, '')
@@ -35,7 +40,7 @@ export function categorizeTransaction(
   userRules: UserCategoryRule[] = []
 ): string | undefined {
   if (!description?.trim()) return undefined;
-  const normalized = normalize(description);
+  const normalized = normalizeCategoryText(description);
   if (!normalized) return undefined;
 
   // FIX P0.1: Regras do usuário > histórico > dicionário
@@ -53,7 +58,7 @@ export function categorizeTransaction(
   const freq = new Map<string, Map<string, number>>();
   for (const tx of history) {
     if (!tx.description || !tx.category) continue;
-    const key = normalize(tx.description);
+    const key = normalizeCategoryText(tx.description);
     if (!key) continue;
     let catMap = freq.get(key);
     if (!catMap) { catMap = new Map(); freq.set(key, catMap); }
@@ -126,4 +131,136 @@ export function applyAICategories<T extends { description: string; category?: st
     const aiCategory = categoryMap[tx.description];
     return aiCategory ? { ...tx, category: aiCategory } : tx;
   });
+}
+
+// ─── Sugestões de regras para o que cai em Diversos ─────────────────────────
+
+/** Categoria genérica: lançamentos aqui são candidatos a uma regra. */
+export const FALLBACK_CATEGORY = 'Diversos';
+
+export interface CategoryRuleSuggestion {
+  /** Palavra-chave pronta para gravar (já na forma normalizada que a regra compara). */
+  keyword: string;
+  /** Exemplo de descrição original, para o usuário reconhecer o lançamento. */
+  example: string;
+  /** Quantos lançamentos com essa descrição estão em Diversos ou sem categoria. */
+  uncategorizedCount: number;
+  /** Categoria mais usada nos lançamentos já classificados com essa descrição, se houver. */
+  suggestedCategory?: string;
+}
+
+type SuggestionInput = Pick<Transaction, 'description' | 'category' | 'type'> &
+  Partial<Pick<Transaction, 'isDeleted' | 'fromAccountId' | 'toAccountId'>>;
+
+interface Options {
+  /** Palavras-chave das regras já gravadas. */
+  existingKeywords?: readonly string[];
+  /** Mínimo de lançamentos em Diversos para sugerir (padrão 2). */
+  minOccurrences?: number;
+  /** Máximo de sugestões (padrão 8). */
+  limit?: number;
+}
+
+const MIN_KEYWORD_LENGTH = 3;
+
+/**
+ * Palavras que bancos usam para descrever o meio de pagamento, não o gasto.
+ * Uma descrição feita só delas (ex.: "PIX ENVIADO", "COMPRA CARTAO DEBITO")
+ * casaria com lançamentos de qualquer categoria, então não vira sugestão.
+ */
+const GENERIC_BANK_WORDS = new Set([
+  'pix', 'enviado', 'enviada', 'recebido', 'recebida', 'envio', 'recebimento',
+  'ted', 'doc', 'tef', 'transferencia', 'transf', 'trf',
+  'pagamento', 'pagto', 'pgto', 'pag', 'pagt',
+  'compra', 'compras', 'cartao', 'debito', 'credito', 'deb', 'cred',
+  'saque', 'deposito', 'boleto', 'titulo', 'estorno', 'automatico', 'aut',
+  'conta', 'cc', 'online', 'qrcode', 'qr', 'code',
+  'de', 'da', 'do', 'das', 'dos', 'em', 'no', 'na', 'para', 'p', 'com', 'e',
+]);
+
+/** Parte da descrição que sobra depois de tirar as palavras genéricas de banco. */
+function specificPart(description: string): string {
+  return description
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z\s]/g, ' ')
+    .split(/\s+/)
+    .filter(word => word && !GENERIC_BANK_WORDS.has(word))
+    .join('');
+}
+
+function isUncategorized(category: string | undefined): boolean {
+  const value = (category ?? '').trim();
+  return value === '' || value === FALLBACK_CATEGORY;
+}
+
+/**
+ * Agrupa por descrição normalizada os lançamentos que caem em Diversos e
+ * sugere uma regra para os que se repetem. Puro: não grava nada e não
+ * reclassifica lançamentos existentes.
+ *
+ * Ficam de fora: transferências (não são gasto nem receita), lançamentos
+ * excluídos, descrições que uma regra existente já cobre e descrições
+ * genéricas de banco (ex.: "PIX ENVIADO"), que não dizem onde foi o gasto.
+ */
+export function suggestCategoryRules(
+  transactions: readonly SuggestionInput[],
+  { existingKeywords = [], minOccurrences = 2, limit = 8 }: Options = {},
+): CategoryRuleSuggestion[] {
+  const keywords = existingKeywords
+    .map(k => k.trim().toLowerCase())
+    .filter(Boolean);
+
+  const groups = new Map<string, {
+    example: string;
+    uncategorized: number;
+    categories: Map<string, number>;
+  }>();
+
+  for (const tx of transactions) {
+    if (tx.isDeleted) continue;
+    if (tx.type === 'transferencia' || tx.fromAccountId || tx.toAccountId) continue;
+    if (!tx.description?.trim()) continue;
+
+    const key = normalizeCategoryText(tx.description);
+    if (key.length < MIN_KEYWORD_LENGTH) continue;
+    if (specificPart(tx.description).length < MIN_KEYWORD_LENGTH) continue;
+    if (keywords.some(kw => key.includes(kw))) continue;
+
+    let group = groups.get(key);
+    if (!group) {
+      group = { example: tx.description.trim(), uncategorized: 0, categories: new Map() };
+      groups.set(key, group);
+    }
+    if (isUncategorized(tx.category)) {
+      group.uncategorized += 1;
+    } else {
+      const category = tx.category.trim();
+      group.categories.set(category, (group.categories.get(category) ?? 0) + 1);
+    }
+  }
+
+  const suggestions: CategoryRuleSuggestion[] = [];
+  for (const [keyword, group] of groups) {
+    if (group.uncategorized < minOccurrences) continue;
+    let suggestedCategory: string | undefined;
+    let best = 0;
+    for (const [category, count] of group.categories) {
+      if (count > best || (count === best && suggestedCategory !== undefined && category < suggestedCategory)) {
+        best = count;
+        suggestedCategory = category;
+      }
+    }
+    suggestions.push({
+      keyword,
+      example: group.example,
+      uncategorizedCount: group.uncategorized,
+      ...(suggestedCategory ? { suggestedCategory } : {}),
+    });
+  }
+
+  suggestions.sort((a, b) =>
+    b.uncategorizedCount - a.uncategorizedCount || a.keyword.localeCompare(b.keyword));
+  return suggestions.slice(0, Math.max(0, limit));
 }
