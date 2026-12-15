@@ -1,6 +1,6 @@
 -- DB01 · assinatura normalizada do esquema public (somente leitura; nenhum dado de usuário).
 -- Mesma consulta no banco hospedado e num banco local montado pelas migrations; compare as saídas.
--- Normalização das definições (funções, restrições, políticas, gatilhos, índices):
+-- Normalização das definições (funções, restrições, políticas, gatilhos, índices, visões):
 --   * comentários "--" removidos só FORA de textos entre aspas simples;
 --   * a definição é quebrada em pedaços (texto entre aspas inteiro, ou sequência sem espaço)
 --     e remontada com um espaço entre eles: espaços e quebras de linha deixam de importar,
@@ -23,7 +23,11 @@ with raw as (
   select 'trigger', c.relname||'.'||t.tgname, pg_get_triggerdef(t.oid)
   from pg_trigger t join pg_class c on c.oid=t.tgrelid join pg_namespace ns on ns.oid=c.relnamespace where ns.nspname='public' and not t.tgisinternal
   union all
-  select 'index', indexname, indexdef from pg_indexes where schemaname='public'),
+  select 'index', indexname, indexdef from pg_indexes where schemaname='public'
+  union all
+  -- Visões: consulta e opções (ex.: security_invoker), não só colunas e permissões.
+  select 'view', c.relname, pg_get_viewdef(c.oid)||'|'||coalesce(array_to_string(array(select unnest(c.reloptions) order by 1), ','), '')
+  from pg_class c join pg_namespace ns on ns.oid=c.relnamespace where ns.nspname='public' and c.relkind in ('v','m')),
 normalized as (
   select r.k, r.n, md5(coalesce((
     select string_agg(m[1], ' ' order by ord)
@@ -32,8 +36,12 @@ normalized as (
       $re$('(?:[^']|'')*'|[^\s']+)$re$, 'g') with ordinality as t(m, ord)), '')) s
   from raw r),
 col as (
-  select 'column', c.table_name||'.'||c.column_name, md5(c.data_type||'|'||c.is_nullable||'|'||coalesce(c.column_default,''))
-  from information_schema.columns c where c.table_schema='public'),
+  -- format_type inclui precisão e escala: numeric(9,6) <> numeric(9,2).
+  select 'column', c.relname||'.'||a.attname,
+    md5(format_type(a.atttypid, a.atttypmod)||'|'||case when a.attnotnull then 'NO' else 'YES' end||'|'||coalesce(pg_get_expr(d.adbin, d.adrelid),''))
+  from pg_attribute a join pg_class c on c.oid=a.attrelid join pg_namespace ns on ns.oid=c.relnamespace
+  left join pg_attrdef d on d.adrelid=a.attrelid and d.adnum=a.attnum
+  where ns.nspname='public' and c.relkind in ('r','v','m','p','f') and a.attnum>0 and not a.attisdropped),
 rls as (
   select 'rls', c.relname, (c.relrowsecurity::text||'|'||c.relforcerowsecurity::text)
   from pg_class c join pg_namespace ns on ns.oid=c.relnamespace where ns.nspname='public' and c.relkind='r'),
