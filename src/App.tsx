@@ -665,7 +665,11 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
 
       {isSettingsOpen && (
         <ErrorBoundary label="Configurações">
-          <CategorySettings uid={safeUID} onClose={() => setIsSettingsOpen(false)} />
+          <CategorySettings
+            uid={safeUID}
+            onClose={() => setIsSettingsOpen(false)}
+            transactions={isPrivacyMode ? undefined : transactions}
+          />
         </ErrorBoundary>
       )}
       {!isPrivacyMode && (isAIChatOpen && !aiConsentLoading && !aiConsentGranted ? (
