@@ -30,6 +30,7 @@ export const EXPORTABLE_TABLES: ReadonlyArray<{ table: string; order: string | r
   { table: 'ai_decisions', order: 'id' },
   { table: 'account_reconciliations', order: 'id' },
   { table: 'nfce_tributos', order: 'id' },
+  { table: 'shopping_product_alias_events', order: 'id' },
 ];
 
 const EXPORT_CHUNK = 1000;

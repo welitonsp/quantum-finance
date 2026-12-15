@@ -101,6 +101,34 @@ const otherRows = requireData('Consultar saldo do segundo titular com AAL2', awa
 assert.deepEqual(otherRows.filter((row) => row.account_id !== null), []);
 console.log('Auth TOTP, autorização de transferência e isolamento de saldo aprovados.');
 
+// QPI-02: exercita a API PostgREST real, com as mesmas permissões do app.
+const productAlias = {
+  request_id: randomUUID(), scope: 'description', source_description: 'ARROZ ABREV FICTICIO',
+  description_key: 'arroz abrev ficticio', issuer_cnpj: null, fiscal_code: null,
+  event_type: 'confirm', family: 'Arroz', category: 'Mercearia',
+};
+const blockedAlias = await aal1.from('shopping_product_alias_events').insert(productAlias);
+assert.equal(blockedAlias.error?.code, '42501', 'AAL1 não pode gravar memória');
+requireData('Confirmar família pela API AAL2', await owner.app.from('shopping_product_alias_events').insert(productAlias));
+const savedAlias = requireData('Ler memória atual pela API', await owner.app.from('shopping_product_aliases_current')
+  .select('family,category,description_key').eq('description_key', productAlias.description_key));
+assert.deepEqual(savedAlias, [{ family: 'Arroz', category: 'Mercearia', description_key: 'arroz abrev ficticio' }]);
+const otherAliases = requireData('Ler memória alheia pela API', await outsider.app.from('shopping_product_aliases_current')
+  .select('id').eq('description_key', productAlias.description_key));
+assert.deepEqual(otherAliases, [], 'Outro usuário não pode acessar a memória do titular');
+const replayAlias = await owner.app.from('shopping_product_alias_events').insert(productAlias);
+assert.equal(replayAlias.error?.code, '23505', 'Request repetido deve ser recusado sem duplicação');
+requireData('Reverter família pela API', await owner.app.from('shopping_product_alias_events').insert({
+  ...productAlias, request_id: randomUUID(), event_type: 'revert', family: null, category: null,
+}));
+const revertedAliases = requireData('Verificar reversão na view', await owner.app.from('shopping_product_aliases_current')
+  .select('id').eq('description_key', productAlias.description_key));
+assert.deepEqual(revertedAliases, []);
+const aliasHistory = requireData('Verificar eventos preservados', await owner.app.from('shopping_product_alias_events')
+  .select('event_type').eq('description_key', productAlias.description_key).order('created_at'));
+assert.deepEqual(aliasHistory, [{ event_type: 'confirm' }, { event_type: 'revert' }]);
+console.log('QPI-02: API real local, MFA, isolamento, idempotência e reversão aprovados.');
+
 async function assertEdgeRejection(app, reason) {
   const { session } = requireData('Ler sessão para a Edge Function', await app.auth.getSession());
   assert.ok(session?.access_token, 'Sessão de teste ausente');

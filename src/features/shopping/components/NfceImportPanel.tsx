@@ -23,6 +23,9 @@ import { indexPriorNfcePrices, nfcePriceKey } from '../lib/nfcePriceReference';
 import { nfceCivilDate, nfceRecordingDate } from '../lib/nfceDate';
 import { classifyProduct, type ProductIdentity } from '../lib/productIdentity';
 import ProductAISuggestionPanel from './ProductAISuggestionPanel';
+import ProductAliasEditor from './ProductAliasEditor';
+import { applyProductAlias, resolveProductAlias } from '../lib/productAlias';
+import type { ProductAliasMemory } from '../hooks/useProductAliasMemory';
 import { parseNfceClipboardHtml, parseNfceDocumentWithSource } from '../lib/nfceHtmlParser';
 import { NfceParseError, temTributos, type NfceParseResult } from '../lib/nfceParser';
 import type { SalvarTributosResultado } from '../hooks/useNfceTributos';
@@ -30,6 +33,7 @@ import type { SalvarTributosResultado } from '../hooks/useNfceTributos';
 interface Props {
   onClose: () => void;
   referenceHistory?: readonly PriceObservation[] | undefined;
+  aliasMemory?: ProductAliasMemory | undefined;
   onRecordObservation: (payload: PriceObservationCreateInput) => Promise<string>;
   /** Guarda os impostos da nota para o resumo mensal (opcional). */
   onRecordTributos?: (parsed: NfceParseResult, confirmedAt: Date) => Promise<SalvarTributosResultado>;
@@ -114,7 +118,7 @@ function parseManualUnitPrice(raw: string): Centavos | null {
     ? cents.toNumber() as Centavos : null;
 }
 
-export default function NfceImportPanel({ onClose, onRecordObservation, onRecordTributos, referenceHistory }: Props) {
+export default function NfceImportPanel({ onClose, onRecordObservation, onRecordTributos, referenceHistory, aliasMemory }: Props) {
   const [rawInput, setRawInput] = useState('');
   const [accessInput, setAccessInput] = useState('');
   const [fileLoading, setFileLoading] = useState(false);
@@ -125,6 +129,10 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
   const access = useMemo(() => parseGoNfceAccessEntry(accessInput), [accessInput]);
   const [parsed, setParsed] = useState<NfceParseResult | null>(null);
   const [items, setItems] = useState<ReviewItem[]>([]);
+  const aliases = aliasMemory?.ready ? aliasMemory.aliases : undefined;
+  const classifiedItems = useMemo(() => aliases ? items.map(item => ({
+    ...item, identity: applyProductAlias(item.identity, resolveProductAlias(item.identity, aliases)),
+  })) : items, [items, aliases]);
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
   const taxFinished = useRef(false);
@@ -497,9 +505,9 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
 
             <div className="rounded-lg border border-quantum-border px-3 py-2 text-xs text-quantum-muted">
               <p className="font-medium text-quantum-fg">Identidade dos produtos</p>
-              <p>{items.filter(item => item.identity.family !== null).length} de {items.length} itens com família sugerida. A descrição fiscal e os preços são preservados; famílias não são SKUs idênticos.</p>
+              <p>{classifiedItems.filter(item => item.identity.family !== null).length} de {items.length} itens com família identificada. A descrição fiscal e os preços são preservados; famílias não são SKUs idênticos.</p>
             </div>
-            <ProductAISuggestionPanel descriptions={items.filter(item => item.include && !item.recorded && item.identity.source === 'review').map(item => item.productName)} />
+            <ProductAISuggestionPanel descriptions={classifiedItems.filter(item => item.include && !item.recorded && item.identity.source === 'review').map(item => item.productName)} />
             <TributosResumo parsed={parsed} />
             {taxRetry && (
               <p className="text-xs text-amber-400" role="status">
@@ -508,7 +516,7 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
             )}
 
             <div className="space-y-2">
-              {items.map((item, i) => (
+              {classifiedItems.map((item, i) => (
                 <div key={i} className={`border rounded-xl p-3 space-y-2 ${item.include ? 'border-quantum-border' : 'border-quantum-border/40 opacity-50'}`}>
                   <label className="flex items-start gap-2 cursor-pointer">
                     <input
@@ -521,9 +529,12 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
                     <span className="text-sm text-quantum-fg flex-1">{item.productName}</span>
                   </label>
                   <p className="pl-6 text-xs text-quantum-muted">
-                    {item.identity.family ? `Família sugerida: ${item.identity.family} · ${item.identity.category}` : 'Família pendente de classificação'}
+                    {item.identity.family ? `${item.identity.source === 'confirmed' ? 'Classificação confirmada' : 'Família sugerida'}: ${item.identity.family} · ${item.identity.category}` : 'Família pendente de classificação'}
                     {item.identity.package && ` · Embalagem identificada: ${item.identity.package.baseQuantity} ${item.identity.package.unit}`}
                   </p>
+                  {aliasMemory?.enabled && item.include && !item.recorded && !saving && (
+                    <ProductAliasEditor identity={items[i]?.identity ?? item.identity} memory={aliasMemory} />
+                  )}
                   {item.recorded && <p className="pl-6 text-xs text-quantum-muted">Preço já registrado.</p>}
                   {item.include && !item.recorded && item.unitConfirmed && (
                     <PriorPriceNote observation={references.get(nfcePriceKey(item.productName, item.unit))} />
