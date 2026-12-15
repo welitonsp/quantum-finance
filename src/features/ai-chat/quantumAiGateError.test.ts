@@ -13,6 +13,13 @@ describe('Quantum AI — contrato do gate de segurança', () => {
     expect(classifyGateError({ code: '42501', details: 'fixture-private' })).toEqual({ code: 'permission-denied', message: 'Acesso negado.' });
     expect(JSON.stringify(classifyGateError({ code: 'XX000', message: 'fixture-private' }))).not.toContain('fixture-private');
   });
+  it('AI01: sessão vencida na barreira pede novo login em vez de erro interno', () => {
+    for (const code of ['PGRST301', 'PGRST302', 'PGRST303']) {
+      expect(classifyGateError({ code, message: 'JWT expired' })).toEqual({
+        code: 'unauthenticated', message: 'Sua sessão expirou. Entre novamente para usar a IA.',
+      });
+    }
+  });
   it('preserva os códigos de autenticação e limite', () => {
     expect(classifyGateError({ code: 'QF401' }).code).toBe('unauthenticated');
     expect(classifyGateError({ code: 'QF429' }).code).toBe('resource-exhausted');
