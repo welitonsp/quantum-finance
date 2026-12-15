@@ -181,3 +181,32 @@ describe('projectCardInvoices', () => {
     );
   });
 });
+
+describe('D4a — estorno no cartão', () => {
+  it('estorno (entrada no cartão) abate a fatura da data dele', () => {
+    const r = projectCardInvoices(baseInput({ transactions: [
+      tx({ id: 'c1', value_cents: 20000, date: '2026-07-05' }),
+      tx({ id: 'e1', value_cents: 2500, type: 'entrada', description: 'ESTORNO Loja fictícia', date: '2026-07-06' }),
+    ] }));
+    expect(r.currentInvoiceCents).toBe(17500);
+  });
+
+  it('crédito que parece pagamento ("PAGAMENTO RECEBIDO") não abate: o pagamento vem da conta', () => {
+    const r = projectCardInvoices(baseInput({ transactions: [
+      tx({ id: 'c1', value_cents: 20000, date: '2026-07-05' }),
+      tx({ id: 'p1', value_cents: 20000, type: 'entrada', description: 'PAGAMENTO RECEBIDO', date: '2026-07-06' }),
+    ] }));
+    expect(r.currentInvoiceCents).toBe(20000);
+  });
+
+  it('estorno maior que as compras não deixa fatura negativa nem vaza para outra competência', () => {
+    const r = projectCardInvoices(baseInput({ transactions: [
+      tx({ id: 'c1', value_cents: 1000, date: '2026-07-05' }),
+      tx({ id: 'e1', value_cents: 5000, type: 'entrada', description: 'Crédito fictício', date: '2026-07-06' }),
+      tx({ id: 'c2', value_cents: 3000, date: '2026-07-20' }),
+    ] }));
+    expect(r.currentInvoiceCents).toBe(0);
+    expect(r.committedFutureCents).toBe(3000);
+  });
+
+});
