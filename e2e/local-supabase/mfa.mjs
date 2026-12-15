@@ -129,6 +129,36 @@ const aliasHistory = requireData('Verificar eventos preservados', await owner.ap
 assert.deepEqual(aliasHistory, [{ event_type: 'confirm' }, { event_type: 'revert' }]);
 console.log('QPI-02: API real local, MFA, isolamento, idempotência e reversão aprovados.');
 
+const receiptHeader = {
+  chave_acesso: '52260711222333000181650010000001231123456780', emitente: 'LOJA FICTICIA',
+  emitente_cnpj: '11222333000181', emitido_em: '2026-07-04', source: 'html',
+  total_cents: 4500, soma_itens_cents: 5000, valor_bruto_cents: 5000, desconto_cents: 500,
+  aproximado_cents: null, ibs_cents: null, cbs_cents: null,
+};
+const receiptItems = [
+  { description: 'ARROZ FICTICIO C', code: '001', ean: null, unit: 'UN', quantity: '1', unit_price: '30,00', total_cents: 3000, discount_cents: null },
+  { description: 'ARROZ FICTICIO D', code: '002', ean: null, unit: 'UN', quantity: '1', unit_price: '20,00', total_cents: 2000, discount_cents: null },
+];
+const receiptSelection = [{ line_no: 1, quantity: '1', unit: 'un', price_cents: 3000 }];
+const receiptArgs = { p_header: receiptHeader, p_items: receiptItems, p_selected: receiptSelection };
+const deniedReceipt = await aal1.rpc('record_nfce_receipt', receiptArgs);
+assert.equal(deniedReceipt.error?.code, '42501', 'AAL1 não pode importar nota');
+const concurrentReceipts = await Promise.all([owner.app.rpc('record_nfce_receipt', receiptArgs), owner.app.rpc('record_nfce_receipt', receiptArgs)]);
+const receiptResults = concurrentReceipts.map(result => requireData('Registrar nota concorrente', result));
+assert.equal(receiptResults.reduce((sum, row) => sum + row.added, 0), 1);
+assert.equal(receiptResults.reduce((sum, row) => sum + row.skipped, 0), 1);
+const extension = requireData('Completar seleção fiscal', await owner.app.rpc('record_nfce_receipt', {
+  ...receiptArgs, p_selected: [...receiptSelection, { line_no: 2, quantity: '1', unit: 'un', price_cents: 2000 }],
+}));
+assert.deepEqual(extension, { status: 'imported', added: 1, skipped: 1 });
+const receipts = requireData('Consultar ledger fiscal', await owner.app.from('nfce_receipt_ledger').select('total_cents,quantidade_itens'));
+assert.deepEqual(receipts, [{ total_cents: 4500, quantidade_itens: 2 }]);
+const receiptPrices = requireData('Consultar preços atômicos', await owner.app.from('price_observations').select('id'));
+assert.equal(receiptPrices.length, 2);
+const otherReceipts = requireData('Isolamento das notas', await outsider.app.from('nfce_receipt_ledger').select('id'));
+assert.deepEqual(otherReceipts, []);
+console.log('QPI-03: RPC fiscal local real, concorrência, deduplicação, complemento e MFA aprovados.');
+
 async function assertEdgeRejection(app, reason) {
   const { session } = requireData('Ler sessão para a Edge Function', await app.auth.getSession());
   assert.ok(session?.access_token, 'Sessão de teste ausente');
