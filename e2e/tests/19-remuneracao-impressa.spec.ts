@@ -45,13 +45,16 @@ test('lê a impressão girada do RHNet e recusa a segunda página incompleta', a
   await dismissOnboardingIfPresent(page);
   await page.getByRole('navigation', { name: 'Módulos do sistema' }).getByRole('button', { name: 'Remuneração', exact: true }).click();
   const section = page.getByRole('region', { name: 'Conferência do RHNet', exact: true });
-  const input = section.getByLabel('Selecionar contracheque em PDF');
-  const select = (missing: boolean) => input.setInputFiles({ name: 'impressao-ficticia.pdf', mimeType: 'application/pdf', buffer: rotatedFixture(missing) });
-  await select(false);
+  const select = async (name: 'Importar PDF' | 'Importar outro PDF', missing: boolean) => {
+    const fileChooser = page.waitForEvent('filechooser');
+    await section.getByRole('button', { name, exact: true }).click();
+    await (await fileChooser).setFiles({ name: 'impressao-ficticia.pdf', mimeType: 'application/pdf', buffer: rotatedFixture(missing) });
+  };
+  await select('Importar PDF', false);
   await expect(section.getByRole('status')).toHaveText('Totais conferidos até o centavo.');
   await expect(section.getByText('01/2037', { exact: true })).toBeVisible();
   await expect(section.getByText(/^R\$\s*4\.000,00$/)).toBeVisible();
-  await select(true);
+  await select('Importar outro PDF', true);
   await expect(section.getByRole('alert')).toContainText('Não foi possível conferir todas as rubricas');
   await expect(section.getByRole('list', { name: 'Rubricas conferidas' })).toHaveCount(0);
 });
