@@ -3,7 +3,7 @@
 // um filtro ativo e mais histórico no servidor, este bloco lê o histórico
 // inteiro uma vez, aplica o MESMO filtro (sem o período da tela) e mostra o que
 // achou. Nada é gravado; os resultados somem quando o filtro muda.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
 import type { Transaction } from '../../../shared/types/transaction';
 import { formatCurrency } from '../../../utils/formatters';
 import { getTransactionCentavos } from '../../../utils/transactionUtils';
@@ -16,7 +16,13 @@ type State =
   | { status: 'error' }
   | { status: 'done'; results: Transaction[] };
 
+/** Permite que o estado vazio da lista dispare a mesma busca. */
+export interface FullHistorySearchHandle {
+  run: () => void;
+}
+
 interface Props {
+  ref?: Ref<FullHistorySearchHandle>;
   /** Lê o histórico inteiro (mesma fonte da exportação completa). */
   loadAll: () => Promise<Transaction[]>;
   /** Mesmo filtro da tela, sem o período. Muda de identidade quando o filtro muda. */
@@ -29,7 +35,7 @@ interface Props {
 
 const dateBR = (d?: string) => (d ? d.slice(0, 10).split('-').reverse().join('/') : '');
 
-export function FullHistorySearch({ loadAll, applyFilter, onEdit, loadedCount, foundHere }: Props) {
+export function FullHistorySearch({ ref, loadAll, applyFilter, onEdit, loadedCount, foundHere }: Props) {
   const [state, setState] = useState<State>({ status: 'idle' });
 
   // Cada leitura tem um número; resposta de uma leitura antiga (filtro ou
@@ -54,9 +60,17 @@ export function FullHistorySearch({ loadAll, applyFilter, onEdit, loadedCount, f
     }
   };
 
+  const section = useRef<HTMLDivElement>(null);
+  useImperativeHandle(ref, () => ({
+    run: () => {
+      section.current?.scrollIntoView?.({ block: 'nearest' });
+      if (state.status !== 'loading') void run();
+    },
+  }));
+
   if (state.status !== 'done') {
     return (
-      <div className="flex flex-wrap items-center gap-2 border-b border-quantum-border px-4 py-2 text-xs text-quantum-fgMuted">
+      <div ref={section} className="flex flex-wrap items-center gap-2 border-b border-quantum-border px-4 py-2 text-xs text-quantum-fgMuted">
         <p role="status" className="min-w-0 flex-1">
           {state.status === 'error'
             ? 'Não consegui ler o histórico completo agora. Tente de novo.'
@@ -79,7 +93,7 @@ export function FullHistorySearch({ loadAll, applyFilter, onEdit, loadedCount, f
   const { results } = state;
   const shown = results.slice(0, FULL_HISTORY_SHOWN);
   return (
-    <section aria-label="Resultado em todo o histórico" className="border-b border-quantum-border px-4 py-3 text-xs">
+    <section ref={section} aria-label="Resultado em todo o histórico" className="border-b border-quantum-border px-4 py-3 text-xs">
       <div className="flex flex-wrap items-center gap-2">
         <p role="status" className="min-w-0 flex-1 font-medium text-quantum-fg">
           {results.length === 0

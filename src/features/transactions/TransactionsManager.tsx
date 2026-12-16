@@ -28,7 +28,7 @@ import {
 } from './hooks/useTransactionFilters';
 import { useTransactionSelection } from './hooks/useTransactionSelection';
 import { TransactionToolbar } from './components/TransactionToolbar';
-import { FullHistorySearch } from './components/FullHistorySearch';
+import { FullHistorySearch, type FullHistorySearchHandle } from './components/FullHistorySearch';
 import { MAX_SAVED_FILTERS, SavedFilters, type SavedFilter } from './components/SavedFilters';
 import { TransactionSummaryBar } from './components/TransactionSummaryBar';
 import { TransactionBulkActions } from './components/TransactionBulkActions';
@@ -120,6 +120,7 @@ export default function TransactionsManager({
 
   const searchRef    = useRef<HTMLInputElement>(null);
   const undoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const fullHistorySearch = useRef<FullHistorySearchHandle>(null);
   const listRef      = useRef<HTMLDivElement>(null);
 
   const isServerCategoryActive = serverCategoryFilter.trim().length > 0;
@@ -352,6 +353,10 @@ export default function TransactionsManager({
     }
   }, [selected, newCat, onBulkUpdate, undoLastBulkUpdate, clearBulkSnapshot, clearSelected]);
 
+  // MOV03: com filtro ativo e mais histórico no servidor, a lista vazia também
+  // oferece a busca no histórico completo (mesma busca do aviso acima).
+  const canSearchFullHistory = !!(hasMoreTransactions && effectiveUid && activeFilters.length > 0 && !invalid);
+
   if (loading) return (
     <div role="status" aria-label="Carregando movimentações" className="flex flex-col p-4 gap-2">
       {[...Array(6)].map((_, i) => (
@@ -453,8 +458,9 @@ export default function TransactionsManager({
         </div>
       )}
 
-      {hasMoreTransactions && effectiveUid && activeFilters.length > 0 && !invalid && (
+      {canSearchFullHistory && (
         <FullHistorySearch
+          ref={fullHistorySearch}
           loadAll={loadWholeHistory}
           applyFilter={filterWholeHistory}
           onEdit={onEdit}
@@ -586,6 +592,7 @@ export default function TransactionsManager({
         isLoadingMore={isLoadingMore}
         loadedCount={loadedCount}
         onLoadMore={loadMoreTransactions ?? (() => Promise.resolve())}
+        {...(canSearchFullHistory ? { onSearchFullHistory: () => fullHistorySearch.current?.run() } : {})}
       />
     </div>
   );
