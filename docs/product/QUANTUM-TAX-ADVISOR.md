@@ -90,7 +90,7 @@ IDs `TAX-*` são os da especificação; a coluna "Repo" diz o que já existe.
 | TAX-034–039 | Painel, conformidade, simulador, relatórios, leitura documental, acessibilidade | painel atual do IR | 3+ |
 | TAX-040–044 | Homologação | — | contínuo |
 
-**Lotes:** 1 = este registro (docs). 2 = regras de 2026 + motor puro + vetores oficiais (sem UI, sem banco) — `src/features/ir/tax/`, entregue junto com o lote 1 no mesmo PR. 3 = ligação com a Remuneração e painel "Ajuste anual" no Módulo IR. 4 = monitor de fontes no GitHub Actions. Depois, um regime ou recomendação por PR.
+**Lotes:** 1 = este registro (docs). 2 = regras de 2026 + motor puro + vetores oficiais (sem UI, sem banco) — `src/features/ir/tax/`, entregue junto com o lote 1 no mesmo PR. 3 = ligação com a Remuneração e painel "Ajuste anual" no Módulo IR. 4 = **planejamento tributário** (seções 11–13 da especificação): motor de recomendações determinístico com os estados `ELIGIBLE`…`SUSPENDED`, cada estratégia com fundamento legal, economia estimada, desembolso, benefício líquido e prazo — primeiro simplificada × completa, dependentes × declaração separada (cenários sintéticos da §12.1 da especificação) e simulador PGBL × sem contribuição; o painel mostra "o que fazer antes de 31/12". 5 = monitor de fontes no GitHub Actions. Depois, um regime ou recomendação por PR.
 
 ## 6. O que depende do dono
 
