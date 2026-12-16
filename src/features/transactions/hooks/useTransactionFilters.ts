@@ -1,5 +1,6 @@
 // src/features/transactions/hooks/useTransactionFilters.ts
 // Estado e lógica de filtragem, ordenação e agrupamento extraídos de TransactionsManager.
+import { matches, parseSearch, readAmount, type Names, type Query } from '../movementSearch';
 import { useState, useMemo, useCallback } from 'react';
 import type { Transaction } from '../../../shared/types/transaction';
 import type { UserCategory } from '../../../shared/schemas/categorySchemas';
@@ -18,7 +19,7 @@ import {
   calculateTransactionTotalsCents,
   buildTransactionGroup,
   getDateLabel,
-  parseBRLToCents,
+
   type Group,
 } from '../transactionGroupUtils';
 
@@ -54,6 +55,9 @@ const fmtDateBR = (s: string) => s.split('-').reverse().join('/');
 
 // ─── Filtro puro (mesma regra para a tela e para a exportação completa) ───────
 export interface TransactionFilterCriteria {
+  query?: Query;
+  names?: Names;
+  invalid?: string;
   search: string;
   filterType: FilterType;
   filterCat: string;
@@ -71,12 +75,11 @@ export interface TransactionFilterCriteria {
 export function applyTransactionFilters(annotatedList: Transaction[], c: TransactionFilterCriteria): Transaction[] {
   let list = annotatedList;
 
+  if (c.invalid) return [];
   if (c.search.trim()) {
-    const q = c.search.trim().toLowerCase();
-    list = list.filter(tx =>
-      (tx.description ?? '').toLowerCase().includes(q) ||
-      (tx.category    ?? '').toLowerCase().includes(q)
-    );
+    const q = c.query ?? parseSearch(c.search);
+    const names = c.names ?? {};
+    list = list.filter(tx => matches(tx, q, names));
   }
   if (c.filterType !== 'all') {
     list = list.filter(tx => {
@@ -88,7 +91,7 @@ export function applyTransactionFilters(annotatedList: Transaction[], c: Transac
   }
   if (c.filterCat)         list = list.filter(tx => tx.category === c.filterCat);
   if (c.dateFrom)          list = list.filter(tx => (tx.date ?? '') >= c.dateFrom);
-  if (c.dateTo)            list = list.filter(tx => (tx.date ?? '') <= c.dateTo);
+  if (c.dateTo)            list = list.filter(tx => (tx.date ?? '').slice(0, 10) <= c.dateTo);
   const { minCents, maxCents } = c;
   if (minCents !== null) list = list.filter(tx => getTransactionAbsCentavos(tx) >= minCents);
   if (maxCents !== null) list = list.filter(tx => getTransactionAbsCentavos(tx) <= maxCents);
@@ -117,9 +120,14 @@ export function applyTransactionFilters(annotatedList: Transaction[], c: Transac
 export function useTransactionFilters(
   transactions: Transaction[],
   categories:   UserCategory[],
+  names: Names = {},
+  control?: { text: string; change: (s: string) => void; query: Query },
 ) {
   // ── Estado de filtros ──────────────────────────────────────────────────────
-  const [search,    setSearch]    = useState('');
+  const [local, setLocal] = useState('');
+  const search = control?.text ?? local;
+  const setSearch = control?.change ?? setLocal;
+  const query = useMemo(() => control?.query ?? parseSearch(search), [control?.query, search]);
   const [filterType,  setFilterType]  = useState<FilterType>('all');
   const [filterCat,   setFilterCat]   = useState('');
   const [sortBy,      setSortBy]      = useState<SortBy>('date_desc');
@@ -137,8 +145,13 @@ export function useTransactionFilters(
   const annotated = useMemo(() => annotateRiskScores(transactions), [transactions]);
 
   // ── Derivados simples ──────────────────────────────────────────────────────
-  const minCents = parseBRLToCents(valueMin);
-  const maxCents = parseBRLToCents(valueMax);
+  const minCents = readAmount(valueMin);
+  const maxCents = readAmount(valueMax);
+
+  const invalid = query.error || ((valueMin.trim() && minCents === null) || (valueMax.trim() && maxCents === null)
+    ? 'Valor inválido. Use 93,56 ou 1.234,56.'
+    : minCents !== null && maxCents !== null && minCents > maxCents ? 'O valor mínimo supera o máximo.'
+    : dateFrom && dateTo && dateFrom > dateTo ? 'A data inicial supera a final.' : '');
 
   // ── Lista de categorias disponíveis ───────────────────────────────────────
   const categoryOptions = useMemo(() => {
@@ -153,10 +166,10 @@ export function useTransactionFilters(
 
   // ── Lista filtrada + ordenada ──────────────────────────────────────────────
   const criteria = useMemo<TransactionFilterCriteria>(() => ({
-    search, filterType, filterCat, dateFrom, dateTo, minCents, maxCents,
+    query, names, invalid, search, filterType, filterCat, dateFrom, dateTo, minCents, maxCents,
     filterOrigin, filterReconciliationStatus, filterRisk, sortBy,
   }), [
-    search, filterType, filterCat, dateFrom, dateTo, minCents, maxCents,
+    query, names, invalid, search, filterType, filterCat, dateFrom, dateTo, minCents, maxCents,
     filterOrigin, filterReconciliationStatus, filterRisk, sortBy,
   ]);
   const filtered = useMemo<Transaction[]>(
@@ -182,10 +195,8 @@ export function useTransactionFilters(
       map.get(key)!.push(tx);
     });
 
+    // Map preserva a ordem do primeiro lançamento já ordenado de cada grupo.
     const keys = [...map.keys()];
-    if (groupBy === 'date')     keys.sort((a, b) => b.localeCompare(a));
-    if (groupBy === 'category') keys.sort();
-
     return keys.map(k => buildTransactionGroup(
       k,
       groupBy === 'date' ? getDateLabel(k) : k,
@@ -218,39 +229,10 @@ export function useTransactionFilters(
   const useVirtualList = filtered.length > VIRTUAL_THRESHOLD;
 
   // ── Contagem por categoria (sem filtro de categoria) ──────────────────────
-  const baseForCategoryCounts = useMemo<Transaction[]>(() => {
-    let list = annotated;
-    if (search.trim()) {
-      const q = search.trim().toLowerCase();
-      list = list.filter(tx =>
-        (tx.description ?? '').toLowerCase().includes(q) ||
-        (tx.category    ?? '').toLowerCase().includes(q)
-      );
-    }
-    if (filterType !== 'all') {
-      list = list.filter(tx => {
-        if (filterType === 'entrada')       return checkIncome(tx.type);
-        if (filterType === 'saida')         return checkExpense(tx.type);
-        if (filterType === 'transferencia') return tx.type === 'transferencia';
-        return true;
-      });
-    }
-    if (dateFrom)          list = list.filter(tx => (tx.date ?? '') >= dateFrom);
-    if (dateTo)            list = list.filter(tx => (tx.date ?? '') <= dateTo);
-    if (minCents !== null) list = list.filter(tx => getTransactionAbsCentavos(tx) >= minCents);
-    if (maxCents !== null) list = list.filter(tx => getTransactionAbsCentavos(tx) <= maxCents);
-    if (filterOrigin)      list = list.filter(tx => (tx.source ?? 'manual') === filterOrigin);
-    if (filterReconciliationStatus === 'reconciled') {
-      list = list.filter(tx => tx.reconciliationStatus === 'reconciled');
-    }
-    if (filterReconciliationStatus === 'unreconciled') {
-      list = list.filter(isImportedUnreconciledTransaction);
-    }
-    return list;
-  }, [
-    annotated, search, filterType, dateFrom, dateTo,
-    minCents, maxCents, filterOrigin, filterReconciliationStatus,
-  ]);
+  const baseForCategoryCounts = useMemo(
+    () => criteria.filterCat ? applyTransactionFilters(annotated, { ...criteria, filterCat: '' }) : filtered,
+    [annotated, criteria, filtered],
+  );
 
   const catCounts = useMemo<Record<string, number>>(() => {
     const map: Record<string, number> = {};
@@ -286,7 +268,7 @@ export function useTransactionFilters(
   const activeFilters = useMemo<ActiveFilter[]>(() => (
     [
       filterType !== 'all'
-        ? { id: 'type',   label: filterType === 'entrada' ? '↑ Entradas' : '↓ Saídas', clear: () => setFilterType('all') }
+        ? { id: 'type',   label: filterType === 'entrada' ? '↑ Entradas' : filterType === 'saida' ? '↓ Saídas' : '↔ Transferências', clear: () => setFilterType('all') }
         : null,
       filterCat
         ? { id: 'cat',   label: filterCat, clear: () => setFilterCat('') }
@@ -317,7 +299,7 @@ export function useTransactionFilters(
         : null,
     ] as (ActiveFilter | null)[]
   ).filter((f): f is ActiveFilter => f !== null), [
-    filterType, filterCat, search, dateFrom, dateTo,
+    setSearch, filterType, filterCat, search, dateFrom, dateTo,
     minCents, maxCents, filterOrigin, filterReconciliationStatus, filterRisk,
   ]);
 
@@ -332,10 +314,10 @@ export function useTransactionFilters(
     setFilterOrigin('');
     setFilterReconciliationStatus('all');
     setFilterRisk('all');
-  }, []);
+  }, [setSearch]);
 
   return {
-    filterTransactions,
+    filterTransactions, invalid, query,
     // Estado + setters
     search,    setSearch,
     filterType,  setFilterType,
