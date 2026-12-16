@@ -130,9 +130,28 @@ echo 'OK: agendador pós-upgrade executa uma vez e registra a origem.'
 # 4. exportação/restauração lógica depois do upgrade
 pg_dump -Fc --no-owner "$db" >"$scratch/d.dump"
 createdb "$rest"
-pg_restore --no-owner -d "$rest" "$scratch/d.dump" 2>"$scratch/r" || true
+# Qualquer erro de restauração reprova o ensaio (pg_restore seguiria adiante por padrão).
+pg_restore --no-owner --exit-on-error -d "$rest" "$scratch/d.dump" 2>"$scratch/r" \
+  || fail "restauração com erro: $(head -c 400 "$scratch/r")"
+[[ ! -s "$scratch/r" ]] || fail "restauração emitiu avisos: $(head -c 400 "$scratch/r")"
 cmp_sql="select (select count(*) from public.transactions)||'/'||(select count(*) from public.recurring_execution_links)||'/'||(select string_agg(conname,',' order by conname) from pg_constraint where conrelid='public.recurring_execution_links'::regclass)||'/'||(select count(*) from pg_policies where tablename='recurring_execution_links')"
 a=$(q -c "$cmp_sql"); b=$(psql -X -qAt --dbname="$rest" -c "$cmp_sql")
 [[ "$a" == "$b" ]] || fail "restauração difere: $a vs $b"
-echo "OK: restauração preserva lançamentos, vínculos, restrições e políticas ($a)."
+# Catálogo inteiro do esquema public (funções, permissões, políticas, gatilhos, visões...).
+# Restrições à parte: a restauração reescreve parênteses de AND aninhados
+# ("((a AND b) AND c)" vira "(a AND b AND c)"), mesmo significado. Elas são
+# comparadas por nome e conteúdo sem parênteses e espaços.
+sig() {
+  local out; out=$(psql -X -qAt -v ON_ERROR_STOP=1 --dbname="$1" -f supabase/tests/assinatura_catalogo_publico.sql) || fail "assinatura falhou em $1"
+  [[ -n "$out" ]] || fail "assinatura vazia em $1"
+  grep -v '^constraint|' <<<"$out" | md5sum
+}
+con_sql="select string_agg(cl.relname||'.'||co.conname||'|'||co.contype::text||'|'||regexp_replace(pg_get_constraintdef(co.oid), '[()[:space:]]', '', 'g'), E'\\n' order by cl.relname, co.conname) from pg_constraint co join pg_class cl on cl.oid=co.conrelid join pg_namespace ns on ns.oid=cl.relnamespace where ns.nspname='public'"
+# Saída vazia (consulta com erro) reprova: nunca comparar dois vazios como iguais.
+sig_a=$(sig "$db"); sig_b=$(sig "$rest")
+con_a=$(q -c "$con_sql"); con_b=$(psql -X -qAt -v ON_ERROR_STOP=1 --dbname="$rest" -c "$con_sql")
+[[ -n "$con_a" && -n "$con_b" ]] || fail 'comparação de restrições sem resultado'
+[[ "$sig_a" == "$sig_b" ]] || fail 'restauração difere na assinatura do catálogo public'
+[[ "$con_a" == "$con_b" ]] || fail 'restauração difere nas restrições'
+echo "OK: restauração preserva lançamentos, vínculos, restrições e políticas ($a) e o catálogo public inteiro."
 echo 'RC01 ensaio local: PASS'
