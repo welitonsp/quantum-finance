@@ -1,0 +1,123 @@
+/**
+ * Regras do IRPF para o ano-calendário 2026 (exercício 2027).
+ *
+ * Fonte única: docs/tax/RULE-REGISTRY.md. Cada valor aqui tem o mesmo ID, dispositivo
+ * e fonte registrados lá. Mudança de valor = novo PR com fonte e vetor de teste.
+ * Valores em centavos inteiros; alíquotas e coeficientes como texto decimal exato.
+ */
+
+export type TaxRuleStatus = 'ACTIVE';
+
+export interface TaxLegalReference {
+  ruleId: string;
+  norm: string;
+  provision: string;
+  url: string;
+  verifiedOn: string;
+}
+
+export interface ProgressiveBracket {
+  /** Limite superior da faixa, em centavos; null = sem limite. */
+  upToCents: number | null;
+  rate: string;
+  deductionCents: number;
+}
+
+export interface ReductionRule {
+  /** Até este rendimento a redução zera o imposto (limitada a maxCents). */
+  fullUpToCents: number;
+  maxCents: number;
+  /** Acima de fullUpToCents e até partialUpToCents: constantCents − coefficient × rendimento. */
+  partialUpToCents: number;
+  constantCents: number;
+  coefficient: string;
+}
+
+export interface TaxRuleSet {
+  calendarYear: number;
+  fiscalYear: number;
+  version: string;
+  status: TaxRuleStatus;
+  monthly: {
+    brackets: readonly ProgressiveBracket[];
+    reduction: ReductionRule;
+    simplifiedDiscountCents: number;
+    dependentCents: number;
+  };
+  annual: {
+    brackets: readonly ProgressiveBracket[];
+    reduction: ReductionRule;
+    simplifiedRate: string;
+    simplifiedCapCents: number;
+    dependentCents: number;
+    educationCapPerPersonCents: number;
+    /** Acima disto vale a tributação mínima de altas rendas, ainda não implementada. */
+    highIncomeBlockAboveCents: number;
+  };
+  references: readonly TaxLegalReference[];
+}
+
+const PLANALTO_15270 = 'https://www.planalto.gov.br/CCivil_03/_Ato2023-2026/2025/Lei/L15270.htm';
+const PLANALTO_15191 = 'https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2025/lei/L15191.htm';
+const PLANALTO_9250 = 'https://www.planalto.gov.br/ccivil_03/leis/l9250compilado.htm';
+const RFB_2026 = 'https://www.gov.br/receitafederal/pt-br/assuntos/meu-imposto-de-renda/tabelas/2026';
+const VERIFIED = '2026-12-16';
+
+export const RULES_2026: TaxRuleSet = Object.freeze({
+  calendarYear: 2026,
+  fiscalYear: 2027,
+  version: 'irpf-2026.1',
+  status: 'ACTIVE',
+  monthly: {
+    brackets: [
+      { upToCents: 242_880, rate: '0', deductionCents: 0 },
+      { upToCents: 282_665, rate: '0.075', deductionCents: 18_216 },
+      { upToCents: 375_105, rate: '0.15', deductionCents: 39_416 },
+      { upToCents: 466_468, rate: '0.225', deductionCents: 67_549 },
+      { upToCents: null, rate: '0.275', deductionCents: 90_873 },
+    ],
+    reduction: {
+      fullUpToCents: 500_000, maxCents: 31_289,
+      partialUpToCents: 735_000, constantCents: 97_862, coefficient: '0.133145',
+    },
+    simplifiedDiscountCents: 60_720,
+    dependentCents: 18_959,
+  },
+  annual: {
+    brackets: [
+      { upToCents: 2_914_560, rate: '0', deductionCents: 0 },
+      { upToCents: 3_391_980, rate: '0.075', deductionCents: 218_592 },
+      { upToCents: 4_501_260, rate: '0.15', deductionCents: 472_991 },
+      { upToCents: 5_597_616, rate: '0.225', deductionCents: 810_585 },
+      { upToCents: null, rate: '0.275', deductionCents: 1_090_466 },
+    ],
+    reduction: {
+      fullUpToCents: 6_000_000, maxCents: 269_415,
+      partialUpToCents: 8_820_000, constantCents: 842_973, coefficient: '0.095575',
+    },
+    simplifiedRate: '0.20',
+    simplifiedCapCents: 1_764_000,
+    dependentCents: 227_508,
+    educationCapPerPersonCents: 356_150,
+    highIncomeBlockAboveCents: 60_000_000,
+  },
+  references: [
+    { ruleId: 'irpf.2026.mensal.tabela', norm: 'Lei 11.482/2007 (red. Lei 15.191/2025)', provision: 'art. 1º, XII', url: PLANALTO_15191, verifiedOn: VERIFIED },
+    { ruleId: 'irpf.2026.mensal.reducao', norm: 'Lei 9.250/1995 (incl. Lei 15.270/2025)', provision: 'art. 3º-A', url: PLANALTO_15270, verifiedOn: VERIFIED },
+    { ruleId: 'irpf.2026.mensal.simplificado', norm: 'Lei 9.250/1995', provision: 'art. 4º, § 2º', url: RFB_2026, verifiedOn: VERIFIED },
+    { ruleId: 'irpf.2026.mensal.dependente', norm: 'Lei 9.250/1995', provision: 'art. 4º, III', url: PLANALTO_9250, verifiedOn: VERIFIED },
+    { ruleId: 'irpf.2026.anual.tabela', norm: 'Lei 11.482/2007', provision: 'art. 1º, parágrafo único', url: RFB_2026, verifiedOn: VERIFIED },
+    { ruleId: 'irpf.2026.anual.reducao', norm: 'Lei 9.250/1995 (incl. Lei 15.270/2025)', provision: 'art. 11-A', url: PLANALTO_15270, verifiedOn: VERIFIED },
+    { ruleId: 'irpf.2026.anual.simplificado', norm: 'Lei 9.250/1995 (red. Lei 15.270/2025)', provision: 'art. 10, X', url: PLANALTO_9250, verifiedOn: VERIFIED },
+    { ruleId: 'irpf.2026.anual.dependente', norm: 'Lei 9.250/1995', provision: 'art. 8º, II, c', url: PLANALTO_9250, verifiedOn: VERIFIED },
+    { ruleId: 'irpf.2026.anual.instrucao', norm: 'Lei 9.250/1995', provision: 'art. 8º, II, b', url: PLANALTO_9250, verifiedOn: VERIFIED },
+    { ruleId: 'irpf.2026.anual.deducoes', norm: 'Lei 9.250/1995', provision: 'art. 8º, II, a, d, f (saúde, previdência oficial, pensão alimentícia)', url: PLANALTO_9250, verifiedOn: VERIFIED },
+  ],
+}) as TaxRuleSet;
+
+const RULES_BY_YEAR: Readonly<Record<number, TaxRuleSet>> = { 2026: RULES_2026 };
+
+/** Regra homologada do ano-calendário, ou null quando o ano não é suportado. */
+export function rulesFor(calendarYear: number): TaxRuleSet | null {
+  return RULES_BY_YEAR[calendarYear] ?? null;
+}
