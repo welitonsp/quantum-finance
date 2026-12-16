@@ -11,6 +11,7 @@ Verificado em 16/12/2026. Fontes:
 - **[L15270]** Lei nº 15.270, de 26/11/2025 — [Planalto](https://www.planalto.gov.br/CCivil_03/_Ato2023-2026/2025/Lei/L15270.htm). Efeitos a partir de 01/01/2026 (art. 8º).
 - **[L15191]** Lei nº 15.191, de 11/08/2025 (conversão da MP 1.294/2025) — [Planalto](https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2025/lei/L15191.htm). Tabela mensal a partir de maio de 2025.
 - **[L9250]** Lei nº 9.250/1995, compilada — [Planalto](https://www.planalto.gov.br/ccivil_03/leis/l9250compilado.htm).
+- **[L9532]** Lei nº 9.532/1997, art. 11 (redação da Lei 10.887/2004) — [Planalto](https://www.planalto.gov.br/ccivil_03/leis/l9532.htm).
 - **[L11482]** Lei nº 11.482/2007, art. 1º, parágrafo único: a tabela anual é a soma das tabelas mensais vigentes no ano — [Câmara, norma atualizada](https://www2.camara.leg.br/legin/fed/lei/2007/lei-11482-31-maio-2007-554796-normaatualizada-pl.html).
 - **[RFB2026]** Receita Federal, "Tributação de 2026" (última atualização da página: 27/04/2026) — [gov.br](https://www.gov.br/receitafederal/pt-br/assuntos/meu-imposto-de-renda/tabelas/2026).
 - **[RFB-NOT]** Receita Federal, notícia de dez/2025 com exemplos de cálculo — [gov.br](https://www.gov.br/receitafederal/pt-br/assuntos/noticias/2025/dezembro/receita-federal-orienta-fontes-pagadoras-e-contribuintes-a-calcular-a-reducao-do-imposto-de-renda-a-partir-de-1o-de-janeiro-de-2026).
@@ -29,6 +30,7 @@ Os textos do Planalto e da Câmara avisam que não substituem o DOU. A conferên
 | `irpf.2026.anual.simplificado` | Desconto simplificado anual | 20% dos rendimentos tributáveis, limitado a 17.640,00 | Lei 9.250, art. 10, X | L9250, RFB2026 | APPROVED |
 | `irpf.2026.anual.dependente` | Dedução anual por dependente | 2.275,08 | Lei 9.250, art. 8º, II, c | L9250, RFB2026 | APPROVED |
 | `irpf.2026.anual.instrucao` | Limite anual de instrução por pessoa | 3.561,50 | Lei 9.250, art. 8º, II, b | L9250, RFB2026 | APPROVED |
+| `irpf.2026.anual.previdencia_complementar` | Dedução de previdência complementar (PGBL e fundos) | até 12% dos rendimentos tributáveis do ajuste; só para quem contribui ao regime geral ou próprio | Lei 9.532/1997, art. 11 (red. Lei 10.887/2004) | L9532 | APPROVED |
 | `irpf.2026.isencao65` | Parcela isenta de aposentadoria (65+) | 1.903,98 por mês | — | RFB2026 | UNDER_REVIEW (falta o dispositivo legal) |
 
 ### Pontos de interpretação registrados
@@ -38,6 +40,7 @@ Os textos do Planalto e da Câmara avisam que não substituem o DOU. A conferên
 3. **Arredondamento.** Nenhuma das fontes define o arredondamento de frações de centavo (7,5% × base, 0,133145 × rendimento). O motor arredonda ao centavo, meio para cima, e **registra um aviso na memória de cálculo** sempre que houver fração. Premissa a confirmar no item TAX-004.
 4. **Rendimentos de várias fontes.** Cada fonte aplica a redução mensal sozinha; a diferença aparece no ajuste anual (exemplo da Receita: duas fontes de R$ 4.000,00). O motor anual soma todas as fontes.
 5. **Tributação mínima de altas rendas (Lei 15.270; dispositivo ainda não registrado aqui).** Não implementada. Até lá, rendimentos anuais acima de R$ 600.000,00 tornam o resultado `blocked` com aviso.
+6. **Planejamento com dependentes (lote 4).** O motor compara "juntos" (rendimentos, retenções e deduções do dependente somados aos do titular, mais a dedução por dependente) com "separados" (cada um na própria declaração). A regra de que o titular declara os rendimentos do dependente segue as orientações da Receita sobre dependentes; o dispositivo exato na IN RFB está pendente de registro (UNDER_REVIEW) e não muda a conta.
 
 ## Anos não suportados
 
