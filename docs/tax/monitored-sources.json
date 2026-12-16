@@ -1,0 +1,10 @@
+{
+  "note": "Fontes oficiais vigiadas pelo workflow tax-sources-monitor. Mudança abre issue para revisão humana; nunca altera regra do motor.",
+  "sources": [
+    { "id": "L15270", "label": "Lei 15.270/2025 (Planalto)", "url": "https://www.planalto.gov.br/CCivil_03/_Ato2023-2026/2025/Lei/L15270.htm" },
+    { "id": "L15191", "label": "Lei 15.191/2025 (Planalto)", "url": "https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2025/lei/L15191.htm" },
+    { "id": "L9250", "label": "Lei 9.250/1995 compilada (Planalto)", "url": "https://www.planalto.gov.br/ccivil_03/leis/l9250compilado.htm" },
+    { "id": "L9532", "label": "Lei 9.532/1997 (Planalto)", "url": "https://www.planalto.gov.br/ccivil_03/leis/l9532.htm" },
+    { "id": "RFB2026", "label": "Receita Federal: tabelas de 2026", "url": "https://www.gov.br/receitafederal/pt-br/assuntos/meu-imposto-de-renda/tabelas/2026" }
+  ]
+}
