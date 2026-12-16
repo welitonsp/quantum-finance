@@ -185,6 +185,8 @@ export interface AnnualInput {
   prepaymentsCents?: number;
   officialPensionCents?: number;
   privatePensionCents?: number;
+  /** Contribui ao regime geral ou próprio (condição da dedução da previdência complementar). Padrão: há previdência oficial informada. */
+  contributesToOfficialPension?: boolean;
   healthCents?: number;
   alimonyCents?: number;
   dependents?: number;
@@ -273,19 +275,29 @@ export function computeAnnualAdjustment(input: AnnualInput): AnnualResult {
   const warnings: string[] = [];
   const missingData: string[] = [];
   let status: TaxStatus = 'complete';
+  const ctx: Ctx = { trace: [], warnings };
+  let privateDeduction = 0;
+  let privateDetail = '';
   if (privatePension > 0) {
-    status = 'partial';
-    missingData.push('Limite da previdência complementar ainda não registrado: o valor informado não foi deduzido.');
+    const eligible = input.contributesToOfficialPension ?? official > 0;
+    if (eligible) {
+      const cap = roundCents(new Decimal(input.taxableIncomeCents).mul(a.privatePensionCapRate), 'Teto da previdência complementar', ctx);
+      privateDeduction = Math.min(privatePension, cap);
+      privateDetail = ` + previdência complementar ${money(privateDeduction)} (teto 12% = ${money(cap)})`;
+      if (privatePension > cap) warnings.push(`Previdência complementar acima do teto de 12%: deduzidos ${money(cap)} de ${money(privatePension)}.`);
+    } else {
+      status = 'partial';
+      missingData.push('Previdência complementar só é dedutível para quem contribui ao regime geral ou próprio: informe a previdência oficial para considerar o valor.');
+    }
   }
 
   const educationCapped = education.reduce((sum, v) => sum + Math.min(v, a.educationCapPerPersonCents), 0);
   const dependentsTotal = dependents * a.dependentCents;
-  const legal = official + health + alimony + dependentsTotal + educationCapped;
+  const legal = official + privateDeduction + health + alimony + dependentsTotal + educationCapped;
   const completeTrace: TraceStep[] = [{
     step: 'Deduções legais', ruleId: 'irpf.2026.anual.deducoes', valueCents: legal,
-    detail: `previdência oficial ${money(official)} + saúde ${money(health)} + pensão ${money(alimony)} + ${dependents} dependente(s) × ${money(a.dependentCents)} + instrução ${money(educationCapped)} (teto ${money(a.educationCapPerPersonCents)} por pessoa)`,
+    detail: `previdência oficial ${money(official)} + saúde ${money(health)} + pensão ${money(alimony)} + ${dependents} dependente(s) × ${money(a.dependentCents)} + instrução ${money(educationCapped)} (teto ${money(a.educationCapPerPersonCents)} por pessoa)${privateDetail}`,
   }];
-  const ctx: Ctx = { trace: [], warnings };
   const simplifiedRaw = roundCents(new Decimal(input.taxableIncomeCents).mul(a.simplifiedRate), 'Desconto simplificado', ctx);
   const simplifiedDeduction = Math.min(simplifiedRaw, a.simplifiedCapCents);
   const simplifiedTrace: TraceStep[] = [{

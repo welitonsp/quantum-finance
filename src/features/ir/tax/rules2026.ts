@@ -51,6 +51,8 @@ export interface TaxRuleSet {
     simplifiedCapCents: number;
     dependentCents: number;
     educationCapPerPersonCents: number;
+    /** Previdência complementar (PGBL/fundos): teto sobre os rendimentos tributáveis do ajuste. */
+    privatePensionCapRate: string;
     /** Acima disto vale a tributação mínima de altas rendas, ainda não implementada. */
     highIncomeBlockAboveCents: number;
   };
@@ -60,6 +62,7 @@ export interface TaxRuleSet {
 const PLANALTO_15270 = 'https://www.planalto.gov.br/CCivil_03/_Ato2023-2026/2025/Lei/L15270.htm';
 const PLANALTO_15191 = 'https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2025/lei/L15191.htm';
 const PLANALTO_9250 = 'https://www.planalto.gov.br/ccivil_03/leis/l9250compilado.htm';
+const PLANALTO_9532 = 'https://www.planalto.gov.br/ccivil_03/leis/l9532.htm';
 const RFB_2026 = 'https://www.gov.br/receitafederal/pt-br/assuntos/meu-imposto-de-renda/tabelas/2026';
 const VERIFIED = '2026-12-16';
 
@@ -99,6 +102,7 @@ export const RULES_2026: TaxRuleSet = Object.freeze({
     simplifiedCapCents: 1_764_000,
     dependentCents: 227_508,
     educationCapPerPersonCents: 356_150,
+    privatePensionCapRate: '0.12',
     highIncomeBlockAboveCents: 60_000_000,
   },
   references: [
@@ -112,6 +116,7 @@ export const RULES_2026: TaxRuleSet = Object.freeze({
     { ruleId: 'irpf.2026.anual.dependente', norm: 'Lei 9.250/1995', provision: 'art. 8º, II, c', url: PLANALTO_9250, verifiedOn: VERIFIED },
     { ruleId: 'irpf.2026.anual.instrucao', norm: 'Lei 9.250/1995', provision: 'art. 8º, II, b', url: PLANALTO_9250, verifiedOn: VERIFIED },
     { ruleId: 'irpf.2026.anual.deducoes', norm: 'Lei 9.250/1995', provision: 'art. 8º, II, a, d, f (saúde, previdência oficial, pensão alimentícia)', url: PLANALTO_9250, verifiedOn: VERIFIED },
+    { ruleId: 'irpf.2026.anual.previdencia_complementar', norm: 'Lei 9.532/1997 (red. Lei 10.887/2004)', provision: 'art. 11 (até 12% dos rendimentos tributáveis; exige contribuição ao regime geral ou próprio)', url: PLANALTO_9532, verifiedOn: VERIFIED },
   ],
 }) as TaxRuleSet;
 

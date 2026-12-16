@@ -1,0 +1,194 @@
+/**
+ * Planejamento tributário do IRPF (TX01 lote 4).
+ *
+ * Motor puro: cada recomendação é uma comparação entre duas simulações do motor de
+ * ajuste anual, com fundamento legal, economia, desembolso, benefício líquido e prazo.
+ * Nada é gravado e nenhuma IA calcula. Só valores reais informados pelo usuário entram;
+ * o motor nunca sugere declarar valor que não existiu.
+ */
+import Decimal from 'decimal.js';
+import { formatBRL } from '../../../shared/types/money';
+import { computeAnnualAdjustment, type AnnualInput, type AnnualResult } from './taxEngine';
+import { rulesFor } from './rules2026';
+
+export type PlanStatus = 'ELIGIBLE' | 'NO_BENEFIT' | 'NEEDS_DATA' | 'NOT_SUPPORTED';
+
+export interface PlanReference {
+  norm: string;
+  provision: string;
+  url: string;
+}
+
+export interface PlanRecommendation {
+  id: string;
+  title: string;
+  status: PlanStatus;
+  /** Imposto a menos no ajuste anual. */
+  savingsCents: number;
+  /** Dinheiro que sai do bolso para obter a economia (ex.: aporte). */
+  outlayCents: number;
+  /** Economia menos custos que não voltam. Aporte em previdência não é custo perdido: fica investido. */
+  netBenefitCents: number;
+  /** Data limite (YYYY-MM-DD) para agir, quando houver. */
+  deadline: string | null;
+  explanation: string;
+  cautions: string[];
+  references: PlanReference[];
+}
+
+/** Pessoa que pode entrar como dependente (valores do ano inteiro, só reais). */
+export interface DependentCandidate {
+  label: string;
+  taxableIncomeCents: number;
+  withholdingCents: number;
+  officialPensionCents?: number;
+  healthCents?: number;
+  educationCents?: number;
+}
+
+export interface PlanningInput {
+  base: AnnualInput;
+  dependentCandidates?: readonly DependentCandidate[];
+}
+
+const PLANALTO_9250 = 'https://www.planalto.gov.br/ccivil_03/leis/l9250compilado.htm';
+const PLANALTO_9532 = 'https://www.planalto.gov.br/ccivil_03/leis/l9532.htm';
+
+const REF_MODALITY: PlanReference = { norm: 'Lei 9.250/1995 (red. Lei 15.270/2025)', provision: 'art. 10 (desconto simplificado) e art. 8º (deduções)', url: PLANALTO_9250 };
+const REF_DEPENDENT: PlanReference = { norm: 'Lei 9.250/1995', provision: 'art. 35 (quem pode ser dependente) e art. 8º, II, c (dedução)', url: PLANALTO_9250 };
+const REF_PGBL: PlanReference = { norm: 'Lei 9.532/1997 (red. Lei 10.887/2004)', provision: 'art. 11 (dedução até 12% dos rendimentos tributáveis)', url: PLANALTO_9532 };
+
+function tax(r: AnnualResult): number {
+  return r.best?.assessedTaxCents ?? 0;
+}
+
+function money(c: number): string {
+  return formatBRL(c);
+}
+
+function modalityRecommendation(result: AnnualResult): PlanRecommendation | null {
+  if (!result.complete || !result.simplified) return null;
+  const diff = result.simplified.assessedTaxCents - result.complete.assessedTaxCents;
+  const better = diff > 0 ? 'completa' : 'simplificada';
+  const savings = Math.abs(diff);
+  return {
+    id: 'modalidade',
+    title: `Usar a declaração ${better}`,
+    status: savings > 0 ? 'ELIGIBLE' : 'NO_BENEFIT',
+    savingsCents: savings,
+    outlayCents: 0,
+    netBenefitCents: savings,
+    deadline: null,
+    explanation: savings > 0
+      ? `Com os valores informados, a declaração ${better} gera ${money(savings)} a menos de imposto do que a outra.`
+      : 'As duas declarações dão o mesmo imposto; a simplificada dispensa guardar comprovantes de deduções.',
+    cautions: ['Só conte deduções que você tem como comprovar (recibos, notas, informes).'],
+    references: [REF_MODALITY],
+  };
+}
+
+function dependentRecommendation(base: AnnualInput, baseResult: AnnualResult, c: DependentCandidate, i: number): PlanRecommendation {
+  const education = c.educationCents ?? 0;
+  const baseEducation = base.educationByPersonCents ?? [];
+  const dependents = base.dependents ?? 0;
+  // Posições: titular + dependentes já declarados; completa com zero antes de somar a nova pessoa.
+  const padded = [...baseEducation, ...Array(Math.max(0, dependents + 1 - baseEducation.length)).fill(0)];
+  const joint = computeAnnualAdjustment({
+    ...base,
+    taxableIncomeCents: base.taxableIncomeCents + c.taxableIncomeCents,
+    withholdingCents: base.withholdingCents + c.withholdingCents,
+    officialPensionCents: (base.officialPensionCents ?? 0) + (c.officialPensionCents ?? 0),
+    healthCents: (base.healthCents ?? 0) + (c.healthCents ?? 0),
+    dependents: dependents + 1,
+    educationByPersonCents: [...padded, education],
+  });
+  const separate = computeAnnualAdjustment({
+    calendarYear: base.calendarYear,
+    taxableIncomeCents: c.taxableIncomeCents,
+    withholdingCents: c.withholdingCents,
+    ...(c.officialPensionCents ? { officialPensionCents: c.officialPensionCents } : {}),
+    ...(c.healthCents ? { healthCents: c.healthCents } : {}),
+    ...(education ? { educationByPersonCents: [education] } : {}),
+  });
+  const separateTotal = tax(baseResult) + tax(separate);
+  const jointTotal = tax(joint);
+  const diff = separateTotal - jointTotal;
+  const include = diff > 0;
+  const name = c.label.trim() || `Pessoa ${i + 1}`;
+  return {
+    id: `dependente-${i}`,
+    title: include ? `Declarar ${name} como dependente` : `${name}: declarar separado`,
+    status: diff === 0 ? 'NO_BENEFIT' : 'ELIGIBLE',
+    savingsCents: Math.abs(diff),
+    outlayCents: 0,
+    netBenefitCents: Math.abs(diff),
+    deadline: null,
+    explanation: [
+      `Juntos (${name} como dependente, com os rendimentos somados aos seus): imposto ${money(jointTotal)}.`,
+      `Separados (cada um na própria declaração): ${money(tax(baseResult))} + ${money(tax(separate))} = ${money(separateTotal)}.`,
+      diff === 0 ? 'Não há diferença de imposto.' : `${include ? 'Juntos' : 'Separados'} pagam ${money(Math.abs(diff))} a menos no total da família.`,
+    ].join(' '),
+    cautions: [
+      'Quem entra como dependente tem todos os rendimentos e bens declarados pelo titular.',
+      'Confira se a pessoa se enquadra como dependente (cônjuge, companheiro, filho e outras hipóteses do art. 35) e se não aparece em outra declaração.',
+      'Rendimento de MEI: só a parte tributável (lucro acima da parcela isenta e pró-labore) entra aqui.',
+    ],
+    references: [REF_DEPENDENT],
+  };
+}
+
+function pgblRecommendation(base: AnnualInput, baseResult: AnnualResult): PlanRecommendation | null {
+  const rules = rulesFor(base.calendarYear);
+  if (!rules) return null;
+  const deadline = `${base.calendarYear}-12-31`;
+  const eligible = base.contributesToOfficialPension ?? (base.officialPensionCents ?? 0) > 0;
+  const common = { id: 'pgbl', deadline, references: [REF_PGBL] };
+  if (!eligible) {
+    return {
+      ...common, title: 'Aporte em PGBL', status: 'NEEDS_DATA', savingsCents: 0, outlayCents: 0, netBenefitCents: 0,
+      explanation: 'A dedução do PGBL exige contribuir ao INSS ou a regime próprio. Informe a previdência oficial para simular.',
+      cautions: [],
+    };
+  }
+  const cap = new Decimal(base.taxableIncomeCents).mul(rules.annual.privatePensionCapRate).toDecimalPlaces(0, Decimal.ROUND_HALF_UP).toNumber();
+  const current = base.privatePensionCents ?? 0;
+  const room = Math.max(0, cap - current);
+  if (room === 0) {
+    return {
+      ...common, title: 'Aporte em PGBL', status: 'NO_BENEFIT', savingsCents: 0, outlayCents: 0, netBenefitCents: 0,
+      explanation: `Os aportes informados já chegam ao teto de 12% (${money(cap)}).`, cautions: [],
+    };
+  }
+  const withPgbl = computeAnnualAdjustment({ ...base, privatePensionCents: cap, contributesToOfficialPension: true });
+  const savings = Math.max(0, tax(baseResult) - tax(withPgbl));
+  return {
+    ...common,
+    title: `Aportar até ${money(room)} em PGBL até 31/12`,
+    status: savings > 0 ? 'ELIGIBLE' : 'NO_BENEFIT',
+    savingsCents: savings,
+    outlayCents: room,
+    netBenefitCents: savings,
+    explanation: savings > 0
+      ? `Aportando ${money(room)} (até o teto de 12% = ${money(cap)}), o imposto do ajuste cai ${money(savings)}, no modelo completo.`
+      : 'Com os valores informados o aporte não reduz o imposto (por exemplo, quando a simplificada continua melhor ou o imposto já é zero).',
+    cautions: [
+      'O PGBL adia o imposto: no resgate, o valor todo (aportes e rendimentos) é tributado.',
+      'Só faz sentido com dinheiro que pode ficar investido por muitos anos; compare taxas do plano.',
+      'Vale para o PGBL; VGBL não é dedutível.',
+    ],
+  };
+}
+
+/** Recomendações ordenadas pelo maior benefício líquido. Ano sem regra → lista vazia. */
+export function planTaxes(input: PlanningInput): PlanRecommendation[] {
+  const baseResult = computeAnnualAdjustment(input.base);
+  if (!baseResult.best) return [];
+  const recs: PlanRecommendation[] = [];
+  const modality = modalityRecommendation(baseResult);
+  if (modality) recs.push(modality);
+  input.dependentCandidates?.forEach((c, i) => recs.push(dependentRecommendation(input.base, baseResult, c, i)));
+  const pgbl = pgblRecommendation(input.base, baseResult);
+  if (pgbl) recs.push(pgbl);
+  const rank = (s: PlanStatus) => (s === 'ELIGIBLE' ? 0 : s === 'NEEDS_DATA' ? 1 : 2);
+  return recs.sort((x, y) => rank(x.status) - rank(y.status) || y.netBenefitCents - x.netBenefitCents);
+}

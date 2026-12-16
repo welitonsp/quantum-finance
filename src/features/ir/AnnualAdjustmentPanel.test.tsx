@@ -34,6 +34,15 @@ describe('AnnualAdjustmentPanel', () => {
     expect(screen.getByText('Restituição estimada').nextSibling).toHaveTextContent('505,95');
   });
 
+  it('mostra planejamento e guia de preenchimento com os valores da simulação', () => {
+    render(<AnnualAdjustmentPanel />);
+    type('Rendimentos tributáveis no ano (sem o 13º)', '100.000,00');
+    type('Imposto retido na fonte (sem o do 13º)', '9.000,00');
+    expect(screen.getByRole('heading', { name: 'Planejamento tributário' })).toBeInTheDocument();
+    expect(screen.getByText('Guia de preenchimento da declaração, ficha a ficha')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Rendimentos Tributáveis Recebidos de Pessoa Jurídica' })).toHaveTextContent('100.000,00');
+  });
+
   it('valor inválido avisa e não calcula', () => {
     render(<AnnualAdjustmentPanel />);
     type('Rendimentos tributáveis no ano (sem o 13º)', '100,000.00x');
