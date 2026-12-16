@@ -28,7 +28,11 @@ export function ColumnMapper({ headers, previewRows, autoMap, onApply, onCancel 
   const [suggestionFeedback, setSuggestionFeedback] = useState('');
 
   const set   = (k: keyof typeof mapping, v: number | '') => setMapping(m => ({ ...m, [k]: v }));
-  const ready = mapping.dateIdx !== '' && mapping.descIdx !== '' && mapping.valueIdx !== '';
+  const complete  = mapping.dateIdx !== '' && mapping.descIdx !== '' && mapping.valueIdx !== '';
+  // Uma mesma coluna não pode servir a dois campos: a importação leria a data
+  // como valor (ou o contrário) e gravaria lançamentos errados.
+  const duplicated = complete && new Set([mapping.dateIdx, mapping.descIdx, mapping.valueIdx]).size < 3;
+  const ready      = complete && !duplicated;
 
   const handleApplySuggestion = () => {
     const template = selectedSuggestion === 'auto'
@@ -151,6 +155,12 @@ export function ColumnMapper({ headers, previewRows, autoMap, onApply, onCancel 
             </table>
           </div>
         </div>
+      )}
+
+      {duplicated && (
+        <p role="alert" className="text-xs text-red-400">
+          Escolha uma coluna diferente para data, descrição e valor.
+        </p>
       )}
 
       <div className="flex gap-3 pt-1">

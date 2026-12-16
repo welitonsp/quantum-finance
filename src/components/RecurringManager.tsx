@@ -76,7 +76,7 @@ export default function RecurringManager({ uid, accounts = [] }: Props) {
       setNewDueDay(1); setNewDueMonth(1); setNewAccountId(''); setNewDayRule('nenhum');
     } catch (err) {
       logSanitizedFirebaseError('recurring_create', err);
-      toast.error('Erro na criptografia da despesa.');
+      toast.error('Erro ao salvar a despesa fixa. Tente de novo.');
     } finally {
       setIsProcessing(false);
     }
@@ -96,7 +96,7 @@ export default function RecurringManager({ uid, accounts = [] }: Props) {
       await updateRecurring(item.id, { active: !item.active });
       toast.success(item.active ? 'Contrato pausado.' : 'Contrato reativado.');
     } catch (err) {
-      logSanitizedFirebaseError('recurring_create', err);
+      logSanitizedFirebaseError('recurring_update', err);
       toast.error('Erro ao atualizar contrato.');
     }
   };
@@ -107,7 +107,8 @@ export default function RecurringManager({ uid, accounts = [] }: Props) {
       await removeRecurring(itemToDelete.id);
       toast.success('Contrato excluído.');
       setItemToDelete(null);
-    } catch {
+    } catch (err) {
+      logSanitizedFirebaseError('recurring_delete', err);
       toast.error('Erro ao remover o contrato.');
     }
   };
