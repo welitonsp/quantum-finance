@@ -6,7 +6,7 @@ Recuperado do PR #908 em 15/12/2026 e integrado pelo #954 em 16/12/2026. O rotei
 
 - Já no ar: destino próprio no menu e na busca rápida (#955, D1); conferência local de contracheque e ficha anual, revisão de descontos, comparação, relatórios e resumo do IR (#927–#979); importação por botão (#957).
 - O histórico mensal foi implementado pelo #960 com outro esquema: `payroll_sources`, `payroll_monthly_records` e `payroll_rubric_entries`, com portão `payroll_write_control` no banco e `VITE_ENABLE_PAYROLL_SAVE` no app. A seção 3 abaixo é o desenho original e **não** descreve o banco atual. Homologação e ativação: [P15-HISTORICO-FOLHA-HOMOLOGACAO.md](P15-HISTORICO-FOLHA-HOMOLOGACAO.md).
-- A gravação segue desligada nos dois portões. Ativar exige backup restaurável, homologação com dados fictícios e autorização específica do dono.
+- Gravação autorizada pelo dono em 16/12/2026: portão do banco ligado com as tabelas vazias; portão do app ligado por PR próprio no `.env.production`. Reversão sem apagar dados: `enabled = false` e remover a variável.
 - Conciliação com Movimentações, Dívidas e demais integrações (seção 7) continuam pendentes.
 
 > **Para qualquer IA que for executar:** leia este arquivo inteiro e o `CLAUDE.md` antes de tocar no código. Execute **um item por PR**, na ordem do checklist, sem pular portões. Itens marcados 🚧 dependem de decisão do dono (seção 8): se a decisão ainda estiver em aberto, **pare e pergunte**; não decida sozinho. Ao terminar um item, marque `[x]` com número do PR e SHA publicado, e atualize a seção de retomada de `docs/PENDENCIAS.md`.
