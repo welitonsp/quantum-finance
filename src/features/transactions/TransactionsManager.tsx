@@ -28,6 +28,7 @@ import {
 } from './hooks/useTransactionFilters';
 import { useTransactionSelection } from './hooks/useTransactionSelection';
 import { TransactionToolbar } from './components/TransactionToolbar';
+import { FullHistorySearch } from './components/FullHistorySearch';
 import { TransactionSummaryBar } from './components/TransactionSummaryBar';
 import { TransactionBulkActions } from './components/TransactionBulkActions';
 import { TransactionList } from './components/TransactionList';
@@ -158,6 +159,17 @@ export default function TransactionsManager({
     const inPeriod = fullHistoryScope ? all.filter(fullHistoryScope) : all;
     return filterTransactions(category ? inPeriod.filter(tx => tx.category === category) : inPeriod);
   }, [filterTransactions, serverCategoryFilter, fullHistoryScope]);
+
+  // MOV03 lote 2: busca no histórico inteiro sob demanda — mesmo filtro, sem o
+  // período da tela, com a categoria aplicada no servidor quando houver.
+  const filterWholeHistory = useCallback((all: Transaction[]) => {
+    const category = serverCategoryFilter.trim();
+    return filterTransactions(category ? all.filter(tx => tx.category === category) : all);
+  }, [filterTransactions, serverCategoryFilter]);
+  const loadWholeHistory = useCallback(
+    () => transactionRepo.getTransactions(effectiveUid),
+    [effectiveUid],
+  );
 
   // O filtro da lista só olha o período da tela. Quando ele não acha nada ali
   // (ou acha pouco), conta quantos lançamentos de fora do período ele acharia.
@@ -415,7 +427,17 @@ export default function TransactionsManager({
         </div>
       )}
 
-      {searching && hasMoreTransactions && (
+      {hasMoreTransactions && effectiveUid && activeFilters.length > 0 && !invalid && (
+        <FullHistorySearch
+          loadAll={loadWholeHistory}
+          applyFilter={filterWholeHistory}
+          onEdit={onEdit}
+          loadedCount={transactions.length}
+          foundHere={filtered.length}
+        />
+      )}
+
+      {searching && hasMoreTransactions && !effectiveUid && (
         <p role="status" className="border-b border-quantum-border px-4 py-2 text-xs text-quantum-fgMuted">
           {filtered.length > 0
             ? 'Busca nos lançamentos carregados. Carregue mais para procurar nas movimentações anteriores.'
