@@ -30,7 +30,7 @@ const client = {
 const bind = vi.fn((_token: string) => client);
 const { mockLog } = vi.hoisted(() => ({ mockLog: vi.fn() }));
 
-vi.mock('../../api/supabase/client', () => ({ getSupabase: () => client, createSupabaseForAccessToken: bind }));
+vi.mock('../../api/supabase/client', () => ({ getSupabase: () => client, createSupabaseForAccessToken: (token: string) => bind(token) }));
 vi.mock('../../lib/firebaseErrorHandling', () => ({ logSanitizedFirebaseError: mockLog }));
 vi.mock('../../api/firebase/index', () => ({ db: {} }));
 
