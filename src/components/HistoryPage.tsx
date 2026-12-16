@@ -10,6 +10,7 @@ import { calculateTransactionTotalsCents } from '../features/transactions/transa
 import { fromCentavos } from '../shared/types/money';
 import type { UserCategory } from '../shared/schemas/categorySchemas';
 import { filterTransactionsByPeriod, periodBounds, type HistoryPeriod } from '../features/transactions/historyPeriod';
+import { isInDisplayedMonth } from '../hooks/useFinancialData';
 
 type PeriodKind = HistoryPeriod['kind'];
 
@@ -56,6 +57,9 @@ interface Props {
   allTransactions?: Transaction[];
   /** Ano do topo, ponto de partida do filtro "Ano inteiro". */
   currentYear?: number;
+  /** Mês do topo e módulo de conta: recortam a exportação do histórico completo (MOV01). */
+  currentMonth?: number;
+  activeModule?: string;
   loading: boolean;
   onEdit: (tx: Transaction) => void;
   onDeleteRequest: (tx: Transaction | null) => void;
@@ -85,6 +89,8 @@ export default function HistoryPage({
   transactions: monthTransactions = [],
   allTransactions,
   currentYear = new Date().getFullYear(),
+  currentMonth,
+  activeModule = 'geral',
   loading,
   onEdit,
   onDeleteRequest,
@@ -129,6 +135,17 @@ export default function HistoryPage({
       : filterTransactionsByPeriod(allTransactions, period)),
     [period, allTransactions, monthTransactions],
   );
+
+  // MOV01: a exportação do histórico completo usa o mesmo período da tela.
+  // Sem o mês do topo (testes antigos), o histórico completo segue sem recorte.
+  const fullHistoryScope = useMemo<((tx: Transaction) => boolean) | undefined>(() => {
+    if (period.kind === 'month') {
+      return currentMonth === undefined
+        ? undefined
+        : (tx: Transaction) => isInDisplayedMonth(tx, activeModule, currentMonth, currentYear);
+    }
+    return (tx: Transaction) => filterTransactionsByPeriod([tx], period).length === 1;
+  }, [period, currentMonth, currentYear, activeModule]);
 
   const years = useMemo(() => {
     const set = new Set<number>([currentYear, new Date().getFullYear()]);
@@ -279,6 +296,7 @@ export default function HistoryPage({
           {...(onServerCategoryFilter ? { onServerCategoryFilter } : {})}
           {...(serverCategoryFilter !== undefined ? { serverCategoryFilter } : {})}
           {...(onAddNew ? { onAddNew } : {})}
+          {...(fullHistoryScope ? { fullHistoryScope } : {})}
         />
       </motion.div>
     </div>

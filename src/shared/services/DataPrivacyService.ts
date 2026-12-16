@@ -38,7 +38,15 @@ export const EXPORTABLE_SUBCOLLECTIONS = [
 ] as const;
 
 import { DATA_BACKEND } from '../config/backend';
-import { deleteUserAccountSupabase, exportAllUserDataSupabase } from './supabase/dataPrivacySupabase';
+import {
+  deleteUserAccountSupabase,
+  exportAllUserDataSupabase,
+  type DeleteUserAccountOptions,
+  type UserExportResult,
+} from './supabase/dataPrivacySupabase';
+
+export { ExportIncompleteError } from './supabase/dataPrivacySupabase';
+export type { DeleteUserAccountOptions, UserExportResult } from './supabase/dataPrivacySupabase';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -83,26 +91,32 @@ export function buildUserExportPayload(
 }
 
 /**
- * Monta o JSON exportado e dispara o download (Firebase e Supabase). O uid nunca
- * vai em texto: só os 8 primeiros hex do SHA-256 dele.
+ * Prepara a cópia sem iniciar o download. Quem precisar reconfirmar a sessão
+ * deve fazê-lo depois da preparação e só então executar a entrega síncrona.
  */
-export async function downloadUserExport(
+export async function prepareUserExport(
   uid: string, collections: Record<string, unknown[]>, unavailableCollections: readonly string[],
-): Promise<void> {
+): Promise<() => void> {
   const uidHash = await shortUidHash(uid);
   const now = new Date();
   const today = now.toISOString().slice(0, 10);
-  const payload = buildUserExportPayload(uidHash, collections, unavailableCollections, now);
+  const content = JSON.stringify(buildUserExportPayload(uidHash, collections, unavailableCollections, now), null, 2);
 
-  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
+  return () => {
+    const blob = new Blob([content], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = `quantum-finance-dados-${today}.json`;
+    anchor.click();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  };
+}
 
-  const anchor = document.createElement('a');
-  anchor.href = url;
-  anchor.download = `quantum-finance-dados-${today}.json`;
-  anchor.click();
-
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+export async function downloadUserExport(
+  uid: string, collections: Record<string, unknown[]>, unavailableCollections: readonly string[],
+): Promise<void> {
+  (await prepareUserExport(uid, collections, unavailableCollections))();
 }
 
 /**
@@ -110,7 +124,7 @@ export async function downloadUserExport(
  * triggers a browser download. The uid is never written in plain text — only
  * the first 8 hex chars of its SHA-256 hash are included for reference.
  */
-async function exportAllUserDataFirebase(uid: string): Promise<void> {
+async function exportAllUserDataFirebase(uid: string): Promise<UserExportResult> {
   const collections: Record<string, unknown[]> = {};
   const unavailableCollections: string[] = [];
 
@@ -137,6 +151,7 @@ async function exportAllUserDataFirebase(uid: string): Promise<void> {
   }
 
   await downloadUserExport(uid, collections, unavailableCollections);
+  return { unavailableCollections, sessionRejected: false };
 }
 
 /**
@@ -175,8 +190,13 @@ async function deleteUserAccountFirebase(uid: string): Promise<void> {
 }
 
 /** Firebase ou Supabase, escolhido no build (VITE_AUTH_PROVIDER). */
-export const exportAllUserData: (uid: string) => Promise<void> =
+export const exportAllUserData: (uid: string) => Promise<UserExportResult> =
   DATA_BACKEND === 'supabase' ? exportAllUserDataSupabase : exportAllUserDataFirebase;
 
-export const deleteUserAccount: (uid: string) => Promise<void> =
+/**
+ * No Supabase (produção), uma cópia incompleta interrompe a exclusão com
+ * ExportIncompleteError. O caminho Firebase legado não recebe opções e mantém
+ * o comportamento anterior (fora do build publicado).
+ */
+export const deleteUserAccount: (uid: string, options?: DeleteUserAccountOptions) => Promise<void> =
   DATA_BACKEND === 'supabase' ? deleteUserAccountSupabase : deleteUserAccountFirebase;

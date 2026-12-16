@@ -4,13 +4,12 @@
 
 import { useMemo } from 'react';
 import { TrendingDown, TrendingUp, Trophy, Store } from 'lucide-react';
-import Decimal from 'decimal.js';
 import { formatBRL } from '../../../shared/types/money';
 import type { PriceObservation, ShoppingList } from '../../../shared/types/shopping';
 import {
   buildPriceCatalog,
+  basketFromItems,
   compareBasketAcrossStores,
-  type BasketItemInput,
 } from '../lib/priceIntelligence';
 
 interface Props {
@@ -29,29 +28,12 @@ function formatBps(bps: number): string {
   return `${sign}${whole},${frac}%`;
 }
 
-/** "1.5" (string decimal validada) → 150; inválida → 100 (1×). */
-function quantityTimes100(quantity: string): number {
-  try {
-    const q = new Decimal(quantity.trim().replace(',', '.')).times(100);
-    if (q.isInteger() && q.greaterThan(0) && q.lessThanOrEqualTo(1_000_000)) {
-      return q.toNumber();
-    }
-    const truncated = q.trunc();
-    if (truncated.greaterThan(0)) return truncated.toNumber();
-  } catch { /* fallback abaixo */ }
-  return 100;
-}
-
 export default function PriceIntelligencePanel({ observations, activeList, onShowPriceHistory }: Props) {
   const catalog = useMemo(() => buildPriceCatalog(observations), [observations]);
 
   const basketComparison = useMemo(() => {
     if (!activeList || activeList.items.length === 0) return null;
-    const basket: BasketItemInput[] = activeList.items.map((item) => ({
-      productName: item.productName,
-      quantityTimes100: quantityTimes100(item.quantity),
-    }));
-    const result = compareBasketAcrossStores(basket, observations);
+    const result = compareBasketAcrossStores(basketFromItems(activeList.items), observations);
     return result.quotes.length > 0 ? result : null;
   }, [activeList, observations]);
 

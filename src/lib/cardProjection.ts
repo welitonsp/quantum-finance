@@ -18,7 +18,7 @@
  */
 import type { Centavos } from '../shared/types/money';
 import type { CardInvoicePaymentOption, CreditCardWithMetrics, Transaction } from '../shared/types/transaction';
-import { getTransactionAbsCentavos, isExpense } from '../utils/transactionUtils';
+import { getTransactionAbsCentavos, isExpense, isIncome } from '../utils/transactionUtils';
 
 // ─── Tipos públicos ───────────────────────────────────────────────────────────
 
@@ -29,7 +29,9 @@ export interface CardInvoicePeriod {
   chargesCents: Centavos;
   /** Soma dos pagamentos atribuídos ao período (paidInvoiceMonth) em centavos. */
   paymentsCents: Centavos;
-  /** Fatura líquida do período = max(0, cobranças − pagamentos). */
+  /** Créditos/estornos lançados no cartão no período (entrada com cardId), em centavos. */
+  creditsCents?: Centavos;
+  /** Fatura líquida do período = max(0, cobranças − créditos − pagamentos). */
   netCents: Centavos;
 }
 
@@ -191,12 +193,24 @@ export function hasUnconfirmedCurrentInvoiceTotal(
 
 // ─── Função principal ─────────────────────────────────────────────────────────
 
+const CARD_PAYMENT_LINE = /\b(PAG|PAGTO|PGTO|PAGAMENTO|PAGAMENTOS|FATURA|DEB(ITO)?\s+AUT(OMATICO)?)\b/;
+
+const CARD_EXPLICIT_CREDIT = /\b(ESTORNO|CASHBACK|REEMBOLSO|DEVOLUCAO)\b/;
+const CARD_OTHER_PAYMENT_LINE = /\bPAYMENTS?\b/;
+
+/** Só abate créditos explicitamente identificados; termos de pagamento tornam a linha ambígua. */
+export function isExplicitCardCreditLine(description: unknown): boolean {
+  const d = String(description ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+  return CARD_EXPLICIT_CREDIT.test(d) && !CARD_PAYMENT_LINE.test(d) && !CARD_OTHER_PAYMENT_LINE.test(d);
+}
+
 export function projectCardInvoices(input: CardProjectionInput): CardProjectionResult {
   const { cardId, closingDay, limitCents, transactions, referenceDateISO } = input;
 
   const currentCompetencia = invoiceCompetenciaForDate(referenceDateISO, closingDay);
 
   const chargesByComp  = new Map<string, Centavos>();
+  const creditsByComp  = new Map<string, Centavos>();
   const paymentsByComp = new Map<string, Centavos>();
   let hasUnverifiedPaymentDates = false;
 
@@ -217,6 +231,15 @@ export function projectCardInvoices(input: CardProjectionInput): CardProjectionR
       continue;
     }
 
+    // Entrada ambígua não abate a fatura: um pagamento pode vir com descrição genérica.
+    if (isIncome(tx.type)) {
+      if (!isExplicitCardCreditLine(tx.description)) continue;
+      const creditDate = txDateYMD(tx);
+      if (!creditDate) continue;
+      const creditComp = invoiceCompetenciaForDate(creditDate, closingDay);
+      creditsByComp.set(creditComp, ((creditsByComp.get(creditComp) ?? 0) + getTransactionAbsCentavos(tx)) as Centavos);
+      continue;
+    }
     if (!isExpense(tx.type)) continue;
     const dateYMD = txDateYMD(tx);
     if (!dateYMD) continue;
@@ -227,8 +250,11 @@ export function projectCardInvoices(input: CardProjectionInput): CardProjectionR
   const buildPeriod = (competencia: string): CardInvoicePeriod => {
     const chargesCents  = (chargesByComp.get(competencia)  ?? 0) as Centavos;
     const paymentsCents = (paymentsByComp.get(competencia) ?? 0) as Centavos;
-    const netCents = Math.max(0, chargesCents - paymentsCents) as Centavos;
-    return { competencia, chargesCents, paymentsCents, netCents };
+    const creditsCents  = (creditsByComp.get(competencia)  ?? 0) as Centavos;
+    const netCents = Math.max(0, chargesCents - creditsCents - paymentsCents) as Centavos;
+    return creditsCents > 0
+      ? { competencia, chargesCents, creditsCents, paymentsCents, netCents }
+      : { competencia, chargesCents, paymentsCents, netCents };
   };
 
   const currentInvoiceCents = buildPeriod(currentCompetencia).netCents;

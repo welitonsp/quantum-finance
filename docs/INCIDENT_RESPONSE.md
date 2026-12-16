@@ -35,9 +35,10 @@
 ## 3. Playbooks rápidos
 
 ### 3.1 Suspeita de acesso cruzado entre usuários (SEV-1)
-- Deploy imediato de regra restritiva na coleção afetada.
-- Auditar `firestore.rules` + cobrir o caso com teste negativo no emulator.
-- Verificar `audit_logs`/`history` para alcance.
+- Produção (Supabase): aplicar política RLS restritiva na tabela afetada, com autorização e ensaio local (`supabase/tests/rls_*.sql`).
+- Cobrir o caso com teste negativo `rls_*` que falhe antes da correção.
+- Verificar `transaction_history`/`account_history` e o registro LGPD para alcance.
+- Legado Firebase (fora do build de produção): `firestore.rules` + teste no emulator.
 
 ### 3.2 PII em logs (SEV-1/2)
 - Identificar a origem (deve usar `logSanitizedFirebaseError`).
@@ -45,12 +46,15 @@
 - Purga de logs afetados conforme retenção.
 
 ### 3.3 Chave de IA exposta (SEV-1)
-- Rotacionar `GEMINI_API_KEY` (Secret Manager) e redeploy de functions.
+- Rotacionar `GEMINI_API_KEY` (ou `OPENROUTER_API_KEY`) nos segredos da função `quantum-ai` no Supabase e no provedor; a função lê o segredo a cada chamada.
 - Confirmar que nenhuma chave vazou para o bundle client (`VITE_*`).
+- Legado: o segredo das Cloud Functions no Secret Manager do Firebase não é usado pela produção, mas também deve ser rotacionado se for o mesmo valor.
 
 ### 3.4 Erro de integridade monetária (SEV-2)
 - Congelar o fluxo afetado; validar `value_cents` canônico.
 - Corrigir com motor puro + teste; nunca migrar float automaticamente.
+
+Procedimentos de deploy, reversão de frontend e restauração: [RUNBOOK-VERCEL-SUPABASE.md](RUNBOOK-VERCEL-SUPABASE.md).
 
 ---
 

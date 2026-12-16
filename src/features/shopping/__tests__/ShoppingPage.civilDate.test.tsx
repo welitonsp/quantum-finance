@@ -17,6 +17,10 @@ vi.mock('../hooks/usePriceObservations', () => ({
 vi.mock('../hooks/useNfceTributos', () => ({
   useNfceTributos: () => ({ resumoMensal: [] }),
 }));
+vi.mock('../../../hooks/useBudgets', () => ({
+  currentMonthStr: () => '2026-12',
+  useBudgets: () => ({ budgets: [], insights: [], loading: false, addBudget: vi.fn(), updateBudget: vi.fn() }),
+}));
 vi.mock('../components/ShoppingListView', () => ({ default: () => null }));
 vi.mock('../components/PriceHistoryPanel', () => ({ default: () => null }));
 vi.mock('../components/NfceImportPanel', () => ({ default: () => null }));

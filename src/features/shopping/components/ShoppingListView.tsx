@@ -1,9 +1,15 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { CheckCircle2, Circle, Trash2, ChevronLeft, Link, TrendingUp } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { formatBRL, toCentavos } from '../../../shared/types/money';
 import type { Centavos } from '../../../shared/types/money';
-import type { ShoppingList } from '../../../shared/types/shopping';
+import type { PriceObservation, ShoppingList } from '../../../shared/types/shopping';
+import { checkListAgainstBudget, type MarketBudgetInput } from '../lib/marketBudget';
+import {
+  basketFromItems, canonicalProductKey, cheapestSplitBasket, compareBasketAcrossStores,
+} from '../lib/priceIntelligence';
+import ListStoreAdvice from './ListStoreAdvice';
+import { pricePerBaseUnit } from '../lib/unitPrice';
 import type { CheckItemPayload } from '../hooks/useShoppingLists';
 
 interface Props {
@@ -13,6 +19,10 @@ interface Props {
   onRemoveItem: (itemId: string) => Promise<void>;
   onFinish: () => Promise<void>;
   onShowPriceHistory: (productName: string) => void;
+  /** Teto e gasto do mercado no mês; null quando não há orçamento definido. */
+  marketBudget?: MarketBudgetInput | null;
+  /** Preços já registrados, para sugerir onde comprar. */
+  observations?: PriceObservation[];
 }
 
 const STATUS_LABEL: Record<ShoppingList['status'], string> = {
@@ -27,11 +37,33 @@ const STATUS_COLOR: Record<ShoppingList['status'], string> = {
   done: 'text-green-400',
 };
 
-export default function ShoppingListView({ list, onBack, onCheckItem, onRemoveItem, onFinish, onShowPriceHistory }: Props) {
+function shortDate(iso: string): string {
+  const [, m, d] = iso.split('-');
+  return d && m ? `${d}/${m}` : iso;
+}
+
+export default function ShoppingListView({
+  list, onBack, onCheckItem, onRemoveItem, onFinish, onShowPriceHistory, marketBudget = null, observations = [],
+}: Props) {
   const [checkingId, setCheckingId] = useState<string | null>(null);
   const [actualPrices, setActualPrices] = useState<Record<string, string>>({});
 
   const checkedCount = list.items.filter((it) => it.checked).length;
+  const budgetCheck = marketBudget ? checkListAgainstBudget(list, marketBudget) : null;
+
+  const storeAdvice = useMemo(() => {
+    if (list.status === 'done' || list.items.length === 0 || observations.length === 0) return null;
+    const pending = list.items.filter((it) => !it.checked);
+    if (pending.length === 0) return null;
+    const basket = basketFromItems(pending);
+    const split = cheapestSplitBasket(basket, observations);
+    return { comparison: compareBasketAcrossStores(basket, observations), split };
+  }, [list, observations]);
+
+  const cheapestByKey = useMemo(
+    () => new Map((storeAdvice?.split.items ?? []).map((it) => [it.productKey, it])),
+    [storeAdvice],
+  );
   const totalItems = list.items.length;
 
   async function handleToggleItem(itemId: string, currentlyChecked: boolean) {
@@ -152,6 +184,28 @@ export default function ShoppingListView({ list, onBack, onCheckItem, onRemoveIt
         </div>
       )}
 
+      {budgetCheck && (
+        <div
+          data-testid="lista-orcamento"
+          role={budgetCheck.level === 'estourado' ? 'alert' : undefined}
+          className={`rounded-xl px-4 py-3 text-sm border ${
+            budgetCheck.level === 'estourado'
+              ? 'border-rose-500/40 bg-rose-500/10 text-rose-300'
+              : budgetCheck.level === 'perto'
+                ? 'border-amber-500/40 bg-amber-500/10 text-amber-300'
+                : 'border-quantum-border text-quantum-muted'
+          }`}
+        >
+          {budgetCheck.leftAfterCents < 0
+            ? `Com esta lista (${formatBRL(budgetCheck.projectedCents)}), o mercado do mês passa ${formatBRL(-budgetCheck.leftAfterCents)} do teto.`
+            : budgetCheck.level === 'perto'
+              ? `Com esta lista (${formatBRL(budgetCheck.projectedCents)}), sobram só ${formatBRL(budgetCheck.leftAfterCents)} do teto do mercado.`
+              : `Com esta lista (${formatBRL(budgetCheck.projectedCents)}), sobram ${formatBRL(budgetCheck.leftAfterCents)} do teto do mercado.`}
+        </div>
+      )}
+
+      {storeAdvice && <ListStoreAdvice comparison={storeAdvice.comparison} split={storeAdvice.split} />}
+
       {/* Itens */}
       <div className="space-y-2">
         {list.items.length === 0 && (
@@ -207,6 +261,17 @@ export default function ShoppingListView({ list, onBack, onCheckItem, onRemoveIt
                   {item.store ? ` · ${item.store}` : ''}
                   {' · '}estimado: {formatBRL(item.estimatedUnitPriceCents)}/un
                 </p>
+                {!item.checked && (() => {
+                  const cheapest = cheapestByKey.get(canonicalProductKey(item.productName));
+                  if (!cheapest) return null;
+                  const perBase = pricePerBaseUnit(item.productName, cheapest.unitPriceCents, cheapest.unit);
+                  return (
+                    <p className="text-xs text-emerald-400 mt-0.5">
+                      Mais barato que você pagou: {formatBRL(cheapest.unitPriceCents)} em {cheapest.store} ({shortDate(cheapest.lastObservedAt)})
+                      {perBase && <span className="text-quantum-muted"> · {formatBRL(perBase.cents)}/{perBase.per}</span>}
+                    </p>
+                  );
+                })()}
                 {/* Campo para digitar preço real antes de marcar */}
                 {!item.checked && (
                   <div className="mt-1.5 flex items-center gap-2">

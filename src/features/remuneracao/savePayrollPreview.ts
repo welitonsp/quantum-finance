@@ -18,7 +18,7 @@ export async function savePayrollPreview(
     };
     if (!await sessionMatches()) return { status: 'session' };
     const saved = await db.rpc('save_my_monthly_payroll', {
-      p_source_label: label.trim(), p_competence: preview.reference + '-01',
+      p_expected_user_id: uid, p_source_label: label.trim(), p_competence: preview.reference + '-01',
       p_gross_cents: preview.gross, p_withheld_cents: preview.discounts, p_net_cents: preview.net,
       p_rubrics: preview.items.map(item => ({
         code: item.code, label: item.description, nature: item.nature === 'Provento' ? 'earning' : 'withholding',

@@ -309,3 +309,28 @@ describe('useTransactionsPagination — respostas fora da janela atual', () => {
     expect(setTransactions).not.toHaveBeenCalled();
   });
 });
+
+describe('useTransactionsPagination — MOV02: troca de usuário com página em trânsito', () => {
+  it('a página antiga do usuário anterior não entra na lista do novo usuário', async () => {
+    let finishOld!: (snapshot: ReturnType<typeof makeSnap>) => void;
+    mockGetDocs.mockImplementationOnce(() => new Promise(resolve => { finishOld = resolve; }));
+    const transactionsRef = { current: [] as Transaction[] };
+    const setTransactions = vi.fn();
+    const { result, rerender } = renderHook(
+      ({ uid }) => useTransactionsPagination(uid, transactionsRef, setTransactions),
+      { initialProps: { uid: 'uid-a-ficticio' } },
+    );
+    let request!: Promise<void>;
+    act(() => {
+      result.current.lastPageDocRef.current = { id: 'cursor-a' };
+      request = result.current.loadMoreTransactions();
+    });
+    rerender({ uid: 'uid-b-ficticio' });
+    await act(async () => {
+      finishOld(makeSnap([makeDoc('tx-do-usuario-a')]));
+      await request;
+    });
+    expect(setTransactions).not.toHaveBeenCalled();
+    expect(result.current.olderPagesRef.current).toEqual([]);
+  });
+});

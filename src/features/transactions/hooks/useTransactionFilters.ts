@@ -52,6 +52,66 @@ export const VIRTUAL_THRESHOLD = 100;
 
 const fmtDateBR = (s: string) => s.split('-').reverse().join('/');
 
+// ─── Filtro puro (mesma regra para a tela e para a exportação completa) ───────
+export interface TransactionFilterCriteria {
+  search: string;
+  filterType: FilterType;
+  filterCat: string;
+  dateFrom: string;
+  dateTo: string;
+  minCents: number | null;
+  maxCents: number | null;
+  filterOrigin: string;
+  filterReconciliationStatus: ReconciliationStatusFilter;
+  filterRisk: RiskFilter;
+  sortBy: SortBy;
+}
+
+/** Recebe a lista já anotada com risco (annotateRiskScores) e aplica filtros e ordenação. */
+export function applyTransactionFilters(annotatedList: Transaction[], c: TransactionFilterCriteria): Transaction[] {
+  let list = annotatedList;
+
+  if (c.search.trim()) {
+    const q = c.search.trim().toLowerCase();
+    list = list.filter(tx =>
+      (tx.description ?? '').toLowerCase().includes(q) ||
+      (tx.category    ?? '').toLowerCase().includes(q)
+    );
+  }
+  if (c.filterType !== 'all') {
+    list = list.filter(tx => {
+      if (c.filterType === 'entrada')       return checkIncome(tx.type);
+      if (c.filterType === 'saida')         return checkExpense(tx.type);
+      if (c.filterType === 'transferencia') return tx.type === 'transferencia';
+      return true;
+    });
+  }
+  if (c.filterCat)         list = list.filter(tx => tx.category === c.filterCat);
+  if (c.dateFrom)          list = list.filter(tx => (tx.date ?? '') >= c.dateFrom);
+  if (c.dateTo)            list = list.filter(tx => (tx.date ?? '') <= c.dateTo);
+  const { minCents, maxCents } = c;
+  if (minCents !== null) list = list.filter(tx => getTransactionAbsCentavos(tx) >= minCents);
+  if (maxCents !== null) list = list.filter(tx => getTransactionAbsCentavos(tx) <= maxCents);
+  if (c.filterOrigin)      list = list.filter(tx => (tx.source ?? 'manual') === c.filterOrigin);
+  if (c.filterReconciliationStatus === 'reconciled') {
+    list = list.filter(tx => tx.reconciliationStatus === 'reconciled');
+  }
+  if (c.filterReconciliationStatus === 'unreconciled') {
+    list = list.filter(isImportedUnreconciledTransaction);
+  }
+  if (c.filterRisk === 'elevated')  list = list.filter(tx => tx.riskScore === 'elevated' || tx.riskScore === 'anomalous');
+  if (c.filterRisk === 'anomalous') list = list.filter(tx => tx.riskScore === 'anomalous');
+
+  return [...list].sort((a, b) => {
+    if (c.sortBy === 'date_desc')  return (b.date ?? '').localeCompare(a.date ?? '');
+    if (c.sortBy === 'date_asc')   return (a.date ?? '').localeCompare(b.date ?? '');
+    if (c.sortBy === 'value_desc') return getTransactionAbsCentavos(b) - getTransactionAbsCentavos(a);
+    if (c.sortBy === 'value_asc')  return getTransactionAbsCentavos(a) - getTransactionAbsCentavos(b);
+    if (c.sortBy === 'cat')        return (a.category ?? '').localeCompare(b.category ?? '');
+    return 0;
+  });
+}
+
 // ─── Hook ─────────────────────────────────────────────────────────────────────
 
 export function useTransactionFilters(
@@ -92,52 +152,22 @@ export function useTransactionFilters(
   }, [categories, transactions]);
 
   // ── Lista filtrada + ordenada ──────────────────────────────────────────────
-  const filtered = useMemo<Transaction[]>(() => {
-    let list = annotated;
-
-    if (search.trim()) {
-      const q = search.trim().toLowerCase();
-      list = list.filter(tx =>
-        (tx.description ?? '').toLowerCase().includes(q) ||
-        (tx.category    ?? '').toLowerCase().includes(q)
-      );
-    }
-    if (filterType !== 'all') {
-      list = list.filter(tx => {
-        if (filterType === 'entrada')       return checkIncome(tx.type);
-        if (filterType === 'saida')         return checkExpense(tx.type);
-        if (filterType === 'transferencia') return tx.type === 'transferencia';
-        return true;
-      });
-    }
-    if (filterCat)         list = list.filter(tx => tx.category === filterCat);
-    if (dateFrom)          list = list.filter(tx => (tx.date ?? '') >= dateFrom);
-    if (dateTo)            list = list.filter(tx => (tx.date ?? '') <= dateTo);
-    if (minCents !== null) list = list.filter(tx => getTransactionAbsCentavos(tx) >= minCents);
-    if (maxCents !== null) list = list.filter(tx => getTransactionAbsCentavos(tx) <= maxCents);
-    if (filterOrigin)      list = list.filter(tx => (tx.source ?? 'manual') === filterOrigin);
-    if (filterReconciliationStatus === 'reconciled') {
-      list = list.filter(tx => tx.reconciliationStatus === 'reconciled');
-    }
-    if (filterReconciliationStatus === 'unreconciled') {
-      list = list.filter(isImportedUnreconciledTransaction);
-    }
-    if (filterRisk === 'elevated')  list = list.filter(tx => tx.riskScore === 'elevated' || tx.riskScore === 'anomalous');
-    if (filterRisk === 'anomalous') list = list.filter(tx => tx.riskScore === 'anomalous');
-
-    return [...list].sort((a, b) => {
-      if (sortBy === 'date_desc')  return (b.date ?? '').localeCompare(a.date ?? '');
-      if (sortBy === 'date_asc')   return (a.date ?? '').localeCompare(b.date ?? '');
-      if (sortBy === 'value_desc') return getTransactionAbsCentavos(b) - getTransactionAbsCentavos(a);
-      if (sortBy === 'value_asc')  return getTransactionAbsCentavos(a) - getTransactionAbsCentavos(b);
-      if (sortBy === 'cat')        return (a.category ?? '').localeCompare(b.category ?? '');
-      return 0;
-    });
-  }, [
-    annotated, search, filterType, filterCat,
-    dateFrom, dateTo, minCents, maxCents,
+  const criteria = useMemo<TransactionFilterCriteria>(() => ({
+    search, filterType, filterCat, dateFrom, dateTo, minCents, maxCents,
+    filterOrigin, filterReconciliationStatus, filterRisk, sortBy,
+  }), [
+    search, filterType, filterCat, dateFrom, dateTo, minCents, maxCents,
     filterOrigin, filterReconciliationStatus, filterRisk, sortBy,
   ]);
+  const filtered = useMemo<Transaction[]>(
+    () => applyTransactionFilters(annotated, criteria),
+    [annotated, criteria],
+  );
+  /** Mesmo filtro aplicado a outro conjunto (ex.: histórico completo para exportar). */
+  const filterTransactions = useCallback(
+    (all: Transaction[]) => applyTransactionFilters(annotateRiskScores(all), criteria),
+    [criteria],
+  );
 
   // ── Grupos ────────────────────────────────────────────────────────────────
   const groups = useMemo<Group[]>(() => {
@@ -305,6 +335,7 @@ export function useTransactionFilters(
   }, []);
 
   return {
+    filterTransactions,
     // Estado + setters
     search,    setSearch,
     filterType,  setFilterType,

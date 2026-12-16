@@ -4,6 +4,7 @@
 // percentuais em BASIS POINTS inteiros (1% = 100 bps) calculados com
 // aritmética inteira — nunca parseFloat/Math.round sobre reais.
 
+import Decimal from 'decimal.js';
 import type { Centavos } from '../../../shared/types/money';
 import type { PriceObservation } from '../../../shared/types/shopping';
 
@@ -22,6 +23,8 @@ export interface StorePriceSnapshot {
   /** Última observação (mais recente por observedAt, desempate por createdAt). */
   lastUnitPriceCents: Centavos;
   lastObservedAt: string;
+  /** Unidade do último preço (un, kg, dz…). */
+  lastUnit: string;
   observationCount: number;
   minUnitPriceCents: Centavos;
   maxUnitPriceCents: Centavos;
@@ -102,6 +105,7 @@ export function buildPriceCatalog(observations: readonly PriceObservation[]): Pr
         store,
         lastUnitPriceCents: last.unitPriceCents,
         lastObservedAt: last.observedAt,
+        lastUnit: last.unit,
         observationCount: storeObs.length,
         minUnitPriceCents: min,
         maxUnitPriceCents: max,
@@ -135,6 +139,29 @@ export function buildPriceCatalog(observations: readonly PriceObservation[]): Pr
 }
 
 // ── Comparação de cesta por loja ─────────────────────────────────────────────
+
+/** "1.5" (string decimal validada) → 150; inválida → 100 (1×). */
+export function quantityTimes100(quantity: string): number {
+  try {
+    const q = new Decimal(quantity.trim().replace(',', '.')).times(100);
+    if (q.isInteger() && q.greaterThan(0) && q.lessThanOrEqualTo(1_000_000)) {
+      return q.toNumber();
+    }
+    const truncated = q.trunc();
+    if (truncated.greaterThan(0) && truncated.lessThanOrEqualTo(1_000_000)) return truncated.toNumber();
+  } catch { /* fallback abaixo */ }
+  return 100;
+}
+
+/** Itens de uma lista → cesta para as comparações por loja. */
+export function basketFromItems(
+  items: readonly { productName: string; quantity: string }[],
+): BasketItemInput[] {
+  return items.map((item) => ({
+    productName: item.productName,
+    quantityTimes100: quantityTimes100(item.quantity),
+  }));
+}
 
 export interface BasketItemInput {
   productName: string;
@@ -229,4 +256,99 @@ export function compareBasketAcrossStores(
     : 0) as Centavos;
 
   return { quotes, bestFullCoverage, savingsCents };
+}
+
+// ── Cada item na loja mais barata ────────────────────────────────────────────
+
+export interface SplitBasketItem {
+  productKey: string;
+  store: string;
+  unitPriceCents: Centavos;
+  totalCents: Centavos;
+  lastObservedAt: string;
+  /** Unidade em que esse preço foi registrado. */
+  unit: string;
+}
+
+export interface SplitBasketQuote {
+  /** Itens com preço conhecido em alguma loja, cada um na sua loja mais barata. */
+  items: SplitBasketItem[];
+  /** Soma dos itens cobertos (preço × qty/100, truncado no centavo). */
+  totalCents: Centavos;
+  /** Lojas usadas, da que leva mais itens para a que leva menos. */
+  stores: string[];
+  /** Produtos sem nenhum preço conhecido (chaves canônicas). */
+  missingProducts: string[];
+  totalItems: number;
+}
+
+/**
+ * Monta a cesta comprando cada item na loja com o menor ÚLTIMO preço conhecido.
+ * Mesmas regras de quantidade e arredondamento de compareBasketAcrossStores.
+ * Empate de preço: a loja que já leva mais itens da cesta, depois ordem alfabética,
+ * para concentrar a compra no menor número de lojas.
+ */
+export function cheapestSplitBasket(
+  basket: readonly BasketItemInput[],
+  observations: readonly PriceObservation[],
+): SplitBasketQuote {
+  const catalog = buildPriceCatalog(observations);
+  const profileByKey = new Map(catalog.map((p) => [p.productKey, p]));
+
+  const validBasket = basket
+    .map((item) => ({
+      key: canonicalProductKey(item.productName),
+      qty100: Number.isSafeInteger(item.quantityTimes100) && item.quantityTimes100 > 0
+        ? item.quantityTimes100
+        : 100,
+    }))
+    .filter((item) => item.key !== '');
+
+  // Quantos itens da cesta cada loja tem preço — usado só para desempate.
+  const coverage = new Map<string, number>();
+  for (const item of validBasket) {
+    for (const s of profileByKey.get(item.key)?.stores ?? []) {
+      coverage.set(s.store, (coverage.get(s.store) ?? 0) + 1);
+    }
+  }
+
+  const items: SplitBasketItem[] = [];
+  const missing: string[] = [];
+  let totalCents = 0;
+  for (const item of validBasket) {
+    const stores = profileByKey.get(item.key)?.stores ?? [];
+    if (stores.length === 0) {
+      missing.push(item.key);
+      continue;
+    }
+    const best = [...stores].sort((a, b) =>
+      a.lastUnitPriceCents - b.lastUnitPriceCents
+      || (coverage.get(b.store) ?? 0) - (coverage.get(a.store) ?? 0)
+      || (a.store < b.store ? -1 : a.store > b.store ? 1 : 0))[0]!;
+    const raw = best.lastUnitPriceCents * item.qty100;
+    const lineCents = (raw - (raw % 100)) / 100;
+    totalCents += lineCents;
+    items.push({
+      productKey: item.key,
+      store: best.store,
+      unitPriceCents: best.lastUnitPriceCents,
+      totalCents: lineCents as Centavos,
+      lastObservedAt: best.lastObservedAt,
+      unit: best.lastUnit,
+    });
+  }
+
+  const perStore = new Map<string, number>();
+  for (const it of items) perStore.set(it.store, (perStore.get(it.store) ?? 0) + 1);
+  const stores = [...perStore.entries()]
+    .sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))
+    .map(([store]) => store);
+
+  return {
+    items,
+    totalCents: totalCents as Centavos,
+    stores,
+    missingProducts: missing,
+    totalItems: validBasket.length,
+  };
 }

@@ -1,8 +1,8 @@
 // LGPD no Supabase: exportação dos dados do usuário, registro de pedidos e
 // exclusão da conta (RPC delete_my_account, com login recente, em cascata).
-import { getSupabase } from '../../api/supabase/client';
+import { createSupabaseForAccessToken, getSupabase } from '../../api/supabase/client';
 import { logSanitizedFirebaseError } from '../../lib/firebaseErrorHandling';
-import { downloadUserExport } from '../DataPrivacyService';
+import { prepareUserExport } from '../DataPrivacyService';
 import type { DataProcessingEventType, DataProcessingLogEntry } from '../DataProcessingLog';
 
 /** Tabelas exportadas e as colunas que dão ordem estável para paginar. */
@@ -38,98 +38,249 @@ const EXPORT_CHUNK = 1000;
 /** O identificador do usuário e o importHash nunca entram no arquivo exportado. */
 const OMITTED_COLUMNS = new Set(['user_id', 'import_hash', 'normalized_sha256']);
 
-export function sanitizeExportRow(row: Record<string, unknown>): Record<string, unknown> {
+/**
+ * EX02: colunas que funcionam como credencial ficam fora da cópia comum.
+ * O token de push identifica o aparelho para envio de notificações; levá-lo num
+ * arquivo não serve à portabilidade e permitiria enviar mensagens ao aparelho.
+ * Permanece a data de cadastro, que mostra que existe um aparelho registrado.
+ */
+export const OMITTED_COLUMNS_BY_TABLE: Readonly<Record<string, readonly string[]>> = {
+  push_tokens: ['token'],
+};
+
+export function sanitizeExportRow(row: Record<string, unknown>, table?: string): Record<string, unknown> {
+  const perTable = table ? OMITTED_COLUMNS_BY_TABLE[table] ?? [] : [];
   const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(row)) {
-    if (!OMITTED_COLUMNS.has(key)) out[key] = value;
+    if (!OMITTED_COLUMNS.has(key) && !perTable.includes(key)) out[key] = value;
   }
   return out;
 }
 
-async function readTable(table: string, order: string | readonly string[]): Promise<Record<string, unknown>[]> {
+async function currentSessionToken(uid: string): Promise<string> {
+  const { data, error } = await getSupabase().auth.getSession();
+  const session = data.session;
+  if (error || session?.user.id !== uid || !session.access_token) {
+    throw new Error('REQUIRES_RECENT_LOGIN');
+  }
+  return session.access_token;
+}
+
+async function bindPrivacyClient(uid: string) {
+  const token = await currentSessionToken(uid);
+  const { data, error } = await getSupabase().auth.getUser(token);
+  if (error || data.user?.id !== uid) throw new Error('REQUIRES_RECENT_LOGIN');
+  return createSupabaseForAccessToken(token);
+}
+
+async function readTable(client: Awaited<ReturnType<typeof bindPrivacyClient>>, table: string, order: string | readonly string[]): Promise<Record<string, unknown>[]> {
   const rows: Record<string, unknown>[] = [];
   for (let from = 0; ; from += EXPORT_CHUNK) {
-    let query = getSupabase().from(table).select('*');
+    let query = client.from(table).select('*');
     for (const column of typeof order === 'string' ? [order] : order) {
       query = query.order(column, { ascending: true });
     }
     const { data, error } = await query.range(from, from + EXPORT_CHUNK - 1);
     if (error) throw error;
     const chunk = (data ?? []) as Record<string, unknown>[];
-    rows.push(...chunk.map(sanitizeExportRow));
+    rows.push(...chunk.map(row => sanitizeExportRow(row, table)));
     if (chunk.length < EXPORT_CHUNK) return rows;
   }
 }
 
 const PAYROLL_COLLECTIONS = ['payroll_sources', 'payroll_monthly_records', 'payroll_rubric_entries'] as const;
-const EXPECT_PAYROLL_SCHEMA = import.meta.env.VITE_ENABLE_PAYROLL_SAVE === 'true';
+const PAYROLL_UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+const PAYROLL_PAGE_SIZE = 500;
+type PayrollCollection = typeof PAYROLL_COLLECTIONS[number];
+type PrivacyClient = Awaited<ReturnType<typeof bindPrivacyClient>>;
 
-// Uma RPC devolve as três coleções na mesma fotografia ou falha por inteiro.
-async function readPayrollExport(collections: Record<string, unknown[]>, unavailable: string[]) {
-  try {
-    const { data, error } = await getSupabase().rpc('export_my_payroll');
-    if (error?.code === 'PGRST202' && !EXPECT_PAYROLL_SCHEMA) return;
-    if (error || !data || typeof data !== 'object') throw new Error('payroll_export_unavailable');
-    const record = data as Record<string, unknown>;
-    const batch = PAYROLL_COLLECTIONS.map(table => {
-      const rows = record[table];
-      if (!Array.isArray(rows) || rows.some(row => !row || typeof row !== 'object' || Array.isArray(row))) {
-        throw new Error('payroll_export_incomplete');
-      }
-      return [table, rows.map(row => sanitizeExportRow(row as Record<string, unknown>))] as const;
+function payrollObject(value: unknown): Record<string, unknown> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('payroll_export_shape_invalid');
+  return value as Record<string, unknown>;
+}
+
+async function readPayrollManifest(client: PrivacyClient, uid: string) {
+  const { data, error } = await client.rpc('payroll_copy_manifest', { p_expected_user_id: uid });
+  if (error) throw error;
+  const manifest = payrollObject(data);
+  const rawCounts = payrollObject(manifest['counts']);
+  const counts = PAYROLL_COLLECTIONS.map(table => {
+    const count = rawCounts[table];
+    if (typeof count !== 'number' || !Number.isSafeInteger(count) || count < 0) {
+      throw new Error('payroll_export_count_invalid');
+    }
+    return [table, count] as const;
+  });
+  const version = manifest['copy_version'];
+  if (counts.some(([, count]) => count > 0) ? typeof version !== 'string' || !PAYROLL_UUID.test(version) : version !== null) {
+    throw new Error('payroll_export_version_invalid');
+  }
+  return { version: typeof version === 'string' ? version : null, counts };
+}
+
+async function readPayrollCollection(client: PrivacyClient, uid: string, table: PayrollCollection, count: number, version: string) {
+  const rows: Record<string, unknown>[] = [];
+  const isRubric = table === 'payroll_rubric_entries';
+  let afterId: string | null = null;
+  let afterLine: number | null = null;
+  while (rows.length < count) {
+    const { data, error } = await client.rpc('payroll_copy_page', {
+      p_expected_user_id: uid, p_copy_version: version, p_collection: table,
+      p_after_id: afterId, p_after_line: afterLine,
     });
-    for (const [table, rows] of batch) collections[table] = rows;
-  } catch {
+    if (error) throw error;
+    const page = payrollObject(data);
+    const batch = page['rows'];
+    if (page['copy_version'] !== version || !Array.isArray(batch)
+        || batch.length !== Math.min(PAYROLL_PAGE_SIZE, count - rows.length)) {
+      throw new Error('payroll_export_page_incomplete');
+    }
+    for (const item of batch) {
+      const row = payrollObject(item);
+      const id = row[isRubric ? 'record_id' : 'id'];
+      const line = isRubric ? row['line_no'] : 0;
+      if (typeof id !== 'string' || !PAYROLL_UUID.test(id) || typeof line !== 'number'
+          || (isRubric && (!Number.isInteger(line) || line < 1 || line > 1000))
+          || (afterId !== null && (id < afterId || (id === afterId && (!isRubric || line <= (afterLine ?? 0)))))) {
+        throw new Error('payroll_export_cursor_invalid');
+      }
+      rows.push(sanitizeExportRow(row));
+      afterId = id;
+      afterLine = isRubric ? line : null;
+    }
+  }
+  return rows;
+}
+
+// A folha é indivisível na cópia: nenhuma página parcial chega ao arquivo.
+async function readPayrollExport(client: PrivacyClient, uid: string, collections: Record<string, unknown[]>, unavailable: string[]) {
+  try {
+    const manifest = await readPayrollManifest(client, uid);
+    const { version, counts } = manifest;
+    const verified: Partial<Record<PayrollCollection, unknown[]>> = {};
+    for (const [table, count] of counts) {
+      verified[table] = version !== null && count > 0 ? await readPayrollCollection(client, uid, table, count, version) : [];
+    }
+    if (version !== null) {
+      const final = await readPayrollManifest(client, uid);
+      if (final.version !== version || final.counts.some(([, count], index) => count !== counts[index]?.[1])) {
+        throw new Error('payroll_export_changed');
+      }
+    }
+    for (const table of PAYROLL_COLLECTIONS) collections[table] = verified[table] ?? [];
+    return { sessionRejected: false, copyVersion: version };
+  } catch (err) {
     for (const table of PAYROLL_COLLECTIONS) {
       collections[table] = [];
       unavailable.push(table);
     }
+    return { sessionRejected: isSessionError(err), copyVersion: null };
   }
 }
 
-async function prepareAndDownloadExport(uid: string) {
+/**
+ * Códigos do PostgREST para token vencido, ausente ou inválido. Falta de
+ * permissão (42501) e tabela ausente (PGRST205) não são sessão: viram coleção
+ * indisponível, que o usuário pode revisar.
+ */
+const SESSION_ERROR_CODES = new Set(['PGRST301', 'PGRST302', 'PGRST303']);
+
+function isSessionError(err: unknown): boolean {
+  const code = (err as { code?: unknown } | null)?.code;
+  return typeof code === 'string' && SESSION_ERROR_CODES.has(code);
+}
+
+/** Resultado da cópia: quais tabelas não puderam ser lidas por completo. */
+export interface UserExportResult {
+  unavailableCollections: string[];
+  /** Alguma leitura falhou por sessão vencida ou sem permissão. */
+  sessionRejected: boolean;
+}
+
+export async function exportAllUserDataSupabase(uid: string): Promise<UserExportResult> {
+  const { unavailableCollections, sessionRejected } = await exportWithBoundClient(uid, await bindPrivacyClient(uid));
+  return { unavailableCollections, sessionRejected };
+}
+
+async function exportWithBoundClient(uid: string, client: Awaited<ReturnType<typeof bindPrivacyClient>>): Promise<UserExportResult & { payrollCopyVersion: string | null }> {
   const collections: Record<string, unknown[]> = {};
   const unavailableCollections: string[] = [];
+  let sessionRejected = false;
   for (const { table, order } of EXPORTABLE_TABLES) {
     try {
-      collections[table] = await readTable(table, order);
+      collections[table] = await readTable(client, table, order);
     } catch (err) {
+      // Uma página que falha invalida a tabela inteira: nunca entregar só o começo.
       logSanitizedFirebaseError('data_export', err);
       collections[table] = [];
       unavailableCollections.push(table);
+      if (isSessionError(err)) sessionRejected = true;
     }
   }
-  await readPayrollExport(collections, unavailableCollections);
-  await downloadUserExport(uid, collections, unavailableCollections);
-  return unavailableCollections;
+  const payroll = await readPayrollExport(client, uid, collections, unavailableCollections);
+  const deliver = await prepareUserExport(uid, collections, unavailableCollections);
+  await currentSessionToken(uid);
+  deliver();
+  return { unavailableCollections, sessionRejected: sessionRejected || payroll.sessionRejected, payrollCopyVersion: payroll.copyVersion };
 }
 
-export async function exportAllUserDataSupabase(uid: string): Promise<void> {
-  await prepareAndDownloadExport(uid);
+/**
+ * A cópia entregue antes da exclusão ficou incompleta. A exclusão NÃO foi
+ * pedida ao banco. O usuário pode tentar de novo ou, depois de revisar a lista,
+ * prosseguir aceitando exatamente essas coleções ausentes.
+ */
+export class ExportIncompleteError extends Error {
+  readonly unavailableCollections: readonly string[];
+  constructor(unavailableCollections: readonly string[]) {
+    super('EXPORT_INCOMPLETE');
+    this.name = 'ExportIncompleteError';
+    this.unavailableCollections = [...unavailableCollections];
+  }
+}
+
+export interface DeleteUserAccountOptions {
+  /**
+   * Coleções que o usuário revisou e aceitou excluir sem cópia. Só libera a
+   * exclusão se TODAS as coleções indisponíveis da nova tentativa estiverem aqui.
+   */
+  acceptMissingCollections?: readonly string[];
 }
 
 /**
  * Exporta (cópia para o usuário) e apaga a conta. Sem login recente o banco
  * recusa com QF401 → 'REQUIRES_RECENT_LOGIN', como no fluxo do Firebase.
+ * Se a cópia ficar incompleta, lança ExportIncompleteError sem chamar a RPC,
+ * a menos que o usuário tenha aceitado explicitamente cada coleção ausente.
  */
-export async function deleteUserAccountSupabase(uid: string): Promise<void> {
-  const unavailable = await prepareAndDownloadExport(uid);
-  if (unavailable.some(table => PAYROLL_COLLECTIONS.some(name => name === table))) {
-    throw new Error('Não foi possível exportar o histórico da folha. A conta não foi excluída.');
+export async function deleteUserAccountSupabase(
+  uid: string,
+  options: DeleteUserAccountOptions = {},
+): Promise<void> {
+  const client = await bindPrivacyClient(uid);
+  const { unavailableCollections, sessionRejected, payrollCopyVersion } = await exportWithBoundClient(uid, client);
+  // Sessão vencida durante a cópia: pedir novo login, nunca oferecer "prosseguir".
+  if (sessionRejected) throw new Error('REQUIRES_RECENT_LOGIN');
+  // Mesmo um aceite genérico não deve sobrescrever a cópia da folha.
+  if (unavailableCollections.some(table => PAYROLL_COLLECTIONS.some(payroll => payroll === table))) {
+    throw new Error('PAYROLL_COPY_UNAVAILABLE');
   }
-  const { error } = await getSupabase().rpc('delete_my_account');
+  const accepted = new Set(options.acceptMissingCollections ?? []);
+  if (unavailableCollections.some((table) => !accepted.has(table))) {
+    throw new ExportIncompleteError(unavailableCollections);
+  }
+  await currentSessionToken(uid);
+  const { error } = await client.rpc('delete_my_account_with_payroll_copy', { p_expected_user_id: uid, p_copy_version: payrollCopyVersion });
   if (error) {
     const code = (error as { code?: unknown }).code;
     if (code === 'QF401' || code === '42501' || code === 'PGRST301') throw new Error('REQUIRES_RECENT_LOGIN');
+    // D1: valor em aberto em grupo compartilhado bloqueia a exclusão no banco.
+    if (code === 'QF412') throw new Error('PAYROLL_COPY_OUTDATED');
+    if (code === 'QF409') throw new Error('GROUP_OBLIGATIONS_OPEN');
     logSanitizedFirebaseError('data_delete_account', error);
     throw new Error('Não foi possível excluir a conta.');
   }
-  // O usuário não existe mais: encerra a sessão local para o app voltar ao login.
-  try {
-    await getSupabase().auth.signOut({ scope: 'local' });
-  } catch (err) {
-    logSanitizedFirebaseError('data_delete_account', err);
-  }
+  // A conta removida foi a da sessão fixada. Não encerre a sessão global:
+  // o navegador pode ter trocado de titular durante a chamada.
 }
 
 /** "consent_granted" é gravado pelo gatilho do consentimento no banco, não pelo app. */

@@ -5,6 +5,17 @@ import { todayLocalISO } from '../../shared/lib/txDate';
 import { formatBRL } from '../../shared/types/money';
 import type { Centavos } from '../../shared/types/money';
 import type { ShoppingList } from '../../shared/types/shopping';
+import type { Transaction } from '../../shared/types/transaction';
+import { currentMonthStr, useBudgets } from '../../hooks/useBudgets';
+import { MARKET_BUDGET_CATEGORY, summarizeMarketMonth } from './lib/marketBudget';
+import MarketBudgetCard from './components/MarketBudgetCard';
+import CestaNoTempoCard from './components/CestaNoTempoCard';
+import PackageCompareCard from './components/PackageCompareCard';
+import { restockLineTotalCents, suggestRestock, type RestockSuggestion } from './lib/restock';
+import { basketInflation } from './lib/basketInflation';
+import { compareWithOfficial } from './lib/officialFoodInflation';
+import { useOfficialFoodInflation } from './hooks/useOfficialFoodInflation';
+import { comparePackages } from './lib/unitPrice';
 import { resumirPrecos } from './lib/shoppingSummary';
 import { useShoppingLists } from './hooks/useShoppingLists';
 import { usePriceObservations } from './hooks/usePriceObservations';
@@ -22,6 +33,16 @@ import type { AddItemPayload } from './hooks/useShoppingLists';
 
 interface Props {
   uid: string;
+  /** Lançamentos para medir o gasto do mês com mercado (categoria Alimentação). */
+  transactions?: Transaction[];
+}
+
+const NO_TRANSACTIONS: Transaction[] = [];
+
+function monthName(month: string): string {
+  const [y, m] = month.split('-').map(Number);
+  if (!y || !m) return month;
+  return new Date(y, m - 1, 1).toLocaleDateString('pt-BR', { month: 'long' });
 }
 
 const STATUS_LABEL: Record<ShoppingList['status'], string> = {
@@ -36,7 +57,7 @@ const STATUS_ICON: Record<ShoppingList['status'], React.ReactNode> = {
   done: <CheckCircle2 size={14} className="text-green-400" />,
 };
 
-export default function ShoppingPage({ uid }: Props) {
+export default function ShoppingPage({ uid, transactions = NO_TRANSACTIONS }: Props) {
   const { lists, loading, createList, deleteList, addItem, checkItem, removeItem, finishList } = useShoppingLists(uid);
   const { observations, forProduct, addObservation, referenceReady } = usePriceObservations(uid);
   const aliasMemory = useProductAliasMemory(uid);
@@ -45,6 +66,30 @@ export default function ShoppingPage({ uid }: Props) {
   const [showNfceImport, setShowNfceImport] = useState(false);
   const [selectedListId, setSelectedListId] = useState<string | null>(null);
   const [priceHistoryProduct, setPriceHistoryProduct] = useState<string | null>(null);
+  const { insights: budgetInsights, budgets, loading: budgetsLoading, addBudget, updateBudget } = useBudgets(uid, transactions);
+
+  const month = currentMonthStr();
+  const marketInsight = budgetInsights.find(
+    (b) => b.month === month && b.category.trim().toLowerCase() === MARKET_BUDGET_CATEGORY.toLowerCase(),
+  ) ?? null;
+  const marketBudget = useMemo(
+    () => (marketInsight
+      ? { targetCents: marketInsight.targetAmountCents, spentCents: marketInsight.spentCents }
+      : null),
+    [marketInsight],
+  );
+  const marketSummary = useMemo(
+    () => (marketBudget ? summarizeMarketMonth(marketBudget, lists) : null),
+    [marketBudget, lists],
+  );
+
+  const handleSaveMarketBudget = useCallback(async (targetReais: number) => {
+    const existing = budgets.find(
+      (b) => b.month === month && b.category.trim().toLowerCase() === MARKET_BUDGET_CATEGORY.toLowerCase(),
+    );
+    if (existing) await updateBudget(existing.id, { targetAmount: targetReais });
+    else await addBudget({ category: MARKET_BUDGET_CATEGORY, targetAmount: targetReais, period: 'monthly', month });
+  }, [budgets, month, addBudget, updateBudget]);
 
   const selectedList = lists.find((l) => l.id === selectedListId) ?? null;
 
@@ -85,6 +130,31 @@ export default function ShoppingPage({ uid }: Props) {
     setPriceHistoryProduct(productName);
   }, []);
 
+  const today = todayLocalISO();
+  const restock = useMemo(() => suggestRestock(observations, today), [observations, today]);
+  const inflation = useMemo(() => basketInflation(observations, today), [observations, today]);
+  const officialMonths = useOfficialFoodInflation(inflation !== null);
+  const officialComparison = useMemo(() => compareWithOfficial(inflation, officialMonths), [inflation, officialMonths]);
+  // Preços com data futura vêm de listas agendadas: ainda não foram pagos.
+  const paidObservations = useMemo(() => observations.filter((o) => o.observedAt <= today), [observations, today]);
+  const packageComparisons = useMemo(() => comparePackages(observations, today), [observations, today]);
+
+  const handleCreateRestockList = useCallback(async (items: RestockSuggestion[]) => {
+    const [, m, d] = today.split('-');
+    const payload: AddItemPayload[] = items.map((s) => {
+      return {
+        productName: s.displayName,
+        quantity: s.quantity,
+        unit: s.unit,
+        estimatedUnitPriceCents: s.lastUnitPriceCents,
+        estimatedTotalCents: restockLineTotalCents(s.quantity, s.lastUnitPriceCents) as Centavos,
+        notes: `Último preço em ${s.lastStore}`,
+      };
+    });
+    // Sem loja no item: o preço sugerido não vira um novo preço registrado.
+    await handleCreateList(`Reposição ${d}/${m}`, undefined, payload);
+  }, [today, handleCreateList]);
+
   // Stats
   const resumoPrecos = useMemo(() => resumirPrecos(observations), [observations]);
   const openCount = lists.filter((l) => l.status !== 'done').length;
@@ -102,6 +172,8 @@ export default function ShoppingPage({ uid }: Props) {
           onRemoveItem={(itemId) => removeItem(selectedList.id, itemId)}
           onFinish={() => finishList(selectedList.id)}
           onShowPriceHistory={handleShowPriceHistory}
+          marketBudget={marketBudget}
+          observations={paidObservations}
         />
         {priceHistoryProduct && (
           <PriceHistoryPanel
@@ -165,6 +237,21 @@ export default function ShoppingPage({ uid }: Props) {
           </div>
         </div>
       )}
+
+      {!budgetsLoading && (
+        <MarketBudgetCard summary={marketSummary} monthLabel={monthName(month)} onSave={handleSaveMarketBudget} />
+      )}
+
+      {observations.length > 0 && (
+        <CestaNoTempoCard
+          restock={restock}
+          inflation={inflation}
+          official={officialComparison}
+          onCreateRestockList={handleCreateRestockList}
+        />
+      )}
+
+      <PackageCompareCard comparisons={packageComparisons} />
 
       <ImpostosDasComprasCard resumo={resumoMensal} />
 

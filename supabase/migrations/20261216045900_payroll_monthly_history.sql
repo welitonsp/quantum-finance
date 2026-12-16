@@ -48,17 +48,71 @@ alter table public.payroll_sources enable row level security;
 alter table public.payroll_monthly_records enable row level security;
 alter table public.payroll_rubric_entries enable row level security;
 revoke all on table public.payroll_sources, public.payroll_monthly_records, public.payroll_rubric_entries from public, anon, authenticated;
--- Nenhuma escrita direta do navegador. Uma futura operação atômica deve validar
--- a sessão/consentimento, a revisão vigente e as somas das rubricas antes de inserir.
+-- Nenhuma escrita direta do navegador. A RPC valida sessão, consentimento, revisão e somas.
 grant select on table public.payroll_sources, public.payroll_monthly_records, public.payroll_rubric_entries to authenticated;
 
 create policy payroll_sources_read on public.payroll_sources for select to authenticated
-  using (user_id = (select auth.uid()) and (select coalesce(auth.jwt() ->> 'aal', '') = 'aal2'));
+  using (user_id = (select auth.uid()));
 create policy payroll_monthly_read on public.payroll_monthly_records for select to authenticated
-  using (user_id = (select auth.uid()) and (select coalesce(auth.jwt() ->> 'aal', '') = 'aal2'));
+  using (user_id = (select auth.uid()));
 create policy payroll_rubrics_read on public.payroll_rubric_entries for select to authenticated
-  using (user_id = (select auth.uid()) and (select coalesce(auth.jwt() ->> 'aal', '') = 'aal2'));
+  using (user_id = (select auth.uid()));
+
+-- Uma nova política permissiva não pode dispensar o segundo fator.
+create policy payroll_sources_mfa on public.payroll_sources
+  as restrictive for all to authenticated
+  using ((select coalesce(auth.jwt() ->> 'aal', '') = 'aal2'))
+  with check ((select coalesce(auth.jwt() ->> 'aal', '') = 'aal2'));
+create policy payroll_monthly_records_mfa on public.payroll_monthly_records
+  as restrictive for all to authenticated
+  using ((select coalesce(auth.jwt() ->> 'aal', '') = 'aal2'))
+  with check ((select coalesce(auth.jwt() ->> 'aal', '') = 'aal2'));
+create policy payroll_rubric_entries_mfa on public.payroll_rubric_entries
+  as restrictive for all to authenticated
+  using ((select coalesce(auth.jwt() ->> 'aal', '') = 'aal2'))
+  with check ((select coalesce(auth.jwt() ->> 'aal', '') = 'aal2'));
 create unique index payroll_sources_label_unique on public.payroll_sources (user_id, lower(label));
+
+-- Bloqueio no servidor desde a primeira implantação. Não depende do botão.
+create table public.payroll_write_control (
+  singleton boolean primary key check (singleton),
+  enabled boolean not null default false
+);
+alter table public.payroll_write_control enable row level security;
+revoke all on public.payroll_write_control from public, anon, authenticated;
+do $$
+begin
+  if exists(select 1 from pg_catalog.pg_roles where rolname = 'service_role') then
+    execute 'revoke all on public.payroll_write_control from service_role';
+  end if;
+end $$;
+create policy payroll_write_control_mfa on public.payroll_write_control
+  as restrictive for all to authenticated
+  using ((select coalesce(auth.jwt() ->> 'aal', '') = 'aal2'))
+  with check ((select coalesce(auth.jwt() ->> 'aal', '') = 'aal2'));
+insert into public.payroll_write_control(singleton,enabled) values (true,false);
+
+-- Controle da versão da cópia, sem acesso direto de clientes.
+create table public.payroll_portability_versions (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  version uuid not null
+);
+alter table public.payroll_portability_versions enable row level security;
+create policy payroll_portability_versions_mfa on public.payroll_portability_versions
+  as restrictive for all to authenticated
+  using ((select coalesce(auth.jwt() ->> 'aal', '') = 'aal2'))
+  with check ((select coalesce(auth.jwt() ->> 'aal', '') = 'aal2'));
+revoke all on public.payroll_portability_versions from public, anon, authenticated;
+
+create function public.current_payroll_copy_version()
+returns uuid
+language sql stable security definer set search_path = ''
+as $$
+  select v.version from public.payroll_portability_versions v
+   where v.user_id = auth.uid() and auth.jwt() ->> 'aal' = 'aal2';
+$$;
+revoke all on function public.current_payroll_copy_version() from public, anon, authenticated;
+grant execute on function public.current_payroll_copy_version() to authenticated;
 
 create function public.confirm_payroll_source(p_label text)
 returns uuid
@@ -196,20 +250,33 @@ revoke all on function public.save_confirmed_monthly_payroll(uuid,date,bigint,bi
 grant execute on function public.confirm_payroll_source(text) to authenticated;
 grant execute on function public.save_confirmed_monthly_payroll(uuid,date,bigint,bigint,bigint,jsonb,boolean,uuid) to authenticated;
 create function public.save_my_monthly_payroll(
-  p_source_label text, p_competence date, p_gross_cents bigint, p_withheld_cents bigint, p_net_cents bigint,
+  p_expected_user_id uuid, p_source_label text, p_competence date, p_gross_cents bigint, p_withheld_cents bigint, p_net_cents bigint,
   p_rubrics jsonb, p_confirmed boolean, p_expected_revision_id uuid default null
 )
 returns table(result text, record_id uuid, revision integer)
 language plpgsql security definer set search_path = ''
 as $$
 declare v_source uuid;
+declare v_saved record;
+declare v_write_enabled boolean;
 declare v_label text := pg_catalog.btrim(p_source_label);
 begin
-  -- Os dois passos usam a mesma transação. Erro em rubrica/totais desfaz também a fonte nova.
+  -- Vincula a confirmação da tela ao titular efetivo da requisição, inclusive
+  -- se a sessão mudar entre a conferência no cliente e a chamada da RPC.
+  if auth.uid() is null or auth.uid() is distinct from p_expected_user_id
+     or coalesce(auth.jwt() ->> 'aal','') <> 'aal2' then
+    raise exception using errcode = '42501', message = 'payroll_session_required';
+  end if;
+  -- Mesmo lock da remoção da conta. Protege inclusive a primeira folha.
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('qf-payroll/' || auth.uid()::text,0));
+  -- FOR SHARE mantém a decisão até o commit; uma desativação espera
+  -- gravações em curso, sem serializar gravações de titulares diferentes.
+  select c.enabled into v_write_enabled from public.payroll_write_control c where c.singleton for share;
+  if v_write_enabled is distinct from true then
+    raise exception using errcode = 'QF503', message = 'payroll_write_disabled';
+  end if;
+  -- Erro em rubrica/totais desfaz também a fonte nova.
   if p_expected_revision_id is not null then
-    if auth.uid() is null or coalesce(auth.jwt() ->> 'aal','') <> 'aal2' then
-      raise exception using errcode = '42501', message = 'payroll_session_required';
-    end if;
     select id into v_source from public.payroll_sources where user_id = auth.uid() and lower(label) = lower(v_label);
     if not found then
       return query select 'review_revision'::text, null::uuid, null::integer;
@@ -218,31 +285,38 @@ begin
   else
     v_source := public.confirm_payroll_source(p_source_label);
   end if;
-  return query select s.result,s.record_id,s.revision
+  select s.result,s.record_id,s.revision into strict v_saved
     from public.save_confirmed_monthly_payroll(v_source,p_competence,p_gross_cents,p_withheld_cents,
       p_net_cents,p_rubrics,p_confirmed,p_expected_revision_id) s;
+  if v_saved.result = 'saved' then
+    insert into public.payroll_portability_versions(user_id,version)
+     values (auth.uid(),pg_catalog.gen_random_uuid())
+     on conflict(user_id) do update set version = excluded.version;
+  end if;
+  return query select v_saved.result,v_saved.record_id,v_saved.revision;
 end;
 $$;
 revoke all on function public.confirm_payroll_source(text) from public, anon, authenticated;
 revoke all on function public.save_confirmed_monthly_payroll(uuid,date,bigint,bigint,bigint,jsonb,boolean,uuid) from public, anon, authenticated;
-revoke all on function public.save_my_monthly_payroll(text,date,bigint,bigint,bigint,jsonb,boolean,uuid) from public, anon, authenticated;
-grant execute on function public.save_my_monthly_payroll(text,date,bigint,bigint,bigint,jsonb,boolean,uuid) to authenticated;
+revoke all on function public.save_my_monthly_payroll(uuid,text,date,bigint,bigint,bigint,jsonb,boolean,uuid) from public, anon, authenticated;
+grant execute on function public.save_my_monthly_payroll(uuid,text,date,bigint,bigint,bigint,jsonb,boolean,uuid) to authenticated;
 
 -- Um snapshot das três coleções, sem PDF, titular ou assinatura interna.
 -- O limite falha em vez de entregar cópia parcial; futura paginação exigirá versão/snapshot.
-create function public.export_my_payroll()
+create function public.export_my_payroll(p_expected_user_id uuid)
 returns jsonb language plpgsql stable security invoker set search_path = ''
 as $$
 declare v_uid uuid := auth.uid();
 declare v_result jsonb;
 begin
-  if v_uid is null or coalesce(auth.jwt() ->> 'aal','') <> 'aal2' then
+  if v_uid is null or v_uid is distinct from p_expected_user_id or coalesce(auth.jwt() ->> 'aal','') <> 'aal2' then
     raise exception using errcode = '42501', message = 'payroll_session_required';
   end if;
   if (select count(*) from public.payroll_rubric_entries e where e.user_id = v_uid) > 16000 then
     raise exception using errcode = '54000', message = 'payroll_export_too_large';
   end if;
   select jsonb_build_object(
+    'copy_version',public.current_payroll_copy_version(),
     'payroll_sources',coalesce((select jsonb_agg(to_jsonb(s)-'user_id' order by s.id)
       from public.payroll_sources s where s.user_id = v_uid),'[]'::jsonb),
     'payroll_monthly_records',coalesce((select jsonb_agg(to_jsonb(h)-array['user_id','normalized_sha256']
@@ -254,6 +328,6 @@ begin
   return v_result;
 end;
 $$;
-revoke all on function public.export_my_payroll() from public, anon, authenticated;
-grant execute on function public.export_my_payroll() to authenticated;
+revoke all on function public.export_my_payroll(uuid) from public, anon, authenticated;
+grant execute on function public.export_my_payroll(uuid) to authenticated;
 commit;

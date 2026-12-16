@@ -23,7 +23,7 @@ describe('gravação do holerite conferido', () => {
     expect(await savePayrollPreview('fixture', ' Fonte fictícia ', preview, null)).toEqual({ status: 'saved', revision: 1 });
     expect(db.rpc.mock.calls).toEqual([
       ['save_my_monthly_payroll', {
-        p_source_label: 'Fonte fictícia', p_competence: '2027-01-01', p_gross_cents: 500000,
+        p_expected_user_id: 'fixture', p_source_label: 'Fonte fictícia', p_competence: '2027-01-01', p_gross_cents: 500000,
         p_withheld_cents: 100000, p_net_cents: 400000, p_confirmed: true, p_expected_revision_id: null,
         p_rubrics: [
           { code: '910001', label: 'Provento fictício', nature: 'earning', amount_cents: 500000 },

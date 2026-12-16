@@ -85,3 +85,13 @@ export function getSupabase(): SupabaseClient {
   });
   return _client;
 }
+
+/** Cliente de uma operação sensível: não lê nem troca o token da sessão global. */
+export function createSupabaseForAccessToken(token: string): SupabaseClient {
+  const cfg = resolveSupabaseConfig(import.meta.env as EnvLike);
+  if (!cfg || !token) throw new Error('Supabase indisponível para a operação.');
+  return createClient(cfg.url, cfg.anonKey, {
+    accessToken: async () => token,
+    global: { fetch: createResilientFetch() },
+  });
+}

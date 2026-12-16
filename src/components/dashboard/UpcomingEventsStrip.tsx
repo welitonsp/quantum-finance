@@ -4,7 +4,7 @@ import { CalendarClock, CreditCard, Wallet } from 'lucide-react';
 import { formatBRL, toCentavos, type Centavos } from '../../shared/types/money';
 import type { RecurringTask, CreditCardWithMetrics, Transaction } from '../../shared/types/transaction';
 import { getTransactionAbsCentavos, isExpense, isIncome, isInvoicePayment } from '../../utils/transactionUtils';
-import { hasPaymentDateThrough, invoiceCompetenciaForDate } from '../../lib/cardProjection';
+import { hasPaymentDateThrough, invoiceCompetenciaForDate, isExplicitCardCreditLine } from '../../lib/cardProjection';
 import { cardDateForDay, nextCardMonthlyDate } from '../../lib/cardCalendar';
 import { nextPendingRecurringDueDate } from '../../features/simulation/recurringDueDate';
 
@@ -71,6 +71,7 @@ function invoiceAmountForCompetencia(
   todayISO: string,
 ): Centavos | null {
   let chargesCents = 0;
+  let creditsCents = 0;
   let paymentsCents = 0;
   for (const tx of transactions) {
     if (tx.cardId !== cardId || tx.isDeleted === true || tx.deletedAt) continue;
@@ -82,12 +83,17 @@ function invoiceAmountForCompetencia(
       }
       continue;
     }
-    if (!isExpense(tx.type)) continue;
     const txDate = String(tx.date ?? tx.createdAt ?? '').slice(0, 10);
     if (!txDate) continue;
+    // Mesma regra de projectCardInvoices: estorno no cartão abate a fatura da data.
+    if (isIncome(tx.type)) {
+      if (isExplicitCardCreditLine(tx.description) && invoiceCompetenciaForDate(txDate, closingDay) === competencia) creditsCents += cents;
+      continue;
+    }
+    if (!isExpense(tx.type)) continue;
     if (invoiceCompetenciaForDate(txDate, closingDay) === competencia) chargesCents += cents;
   }
-  return Math.max(0, chargesCents - paymentsCents) as Centavos;
+  return Math.max(0, chargesCents - creditsCents - paymentsCents) as Centavos;
 }
 
 export function UpcomingEventsStrip({

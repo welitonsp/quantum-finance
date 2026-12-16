@@ -13,6 +13,7 @@ export type DeleteTransactionsErrorCode =
   | 'WRONG_TOTP'
   | 'INVALID_PERIOD'
   | 'REQUIRES_RECENT_LOGIN'
+  | 'EXPORT_INCOMPLETE'
   | 'DELETE_FAILED';
 
 export class DeleteTransactionsError extends Error {
@@ -85,6 +86,7 @@ export async function deleteTransactionsWithPassword(
   }
 
   // Cópia de segurança (download) depois da senha conferida e antes de apagar.
+  // Se ela lançar (ex.: EXPORT_INCOMPLETE), a RPC não é chamada.
   await beforeDelete();
 
   const { data, error } = await client.rpc('delete_my_transactions', { p_from: period.from, p_to: period.to });
