@@ -195,11 +195,13 @@ export function hasUnconfirmedCurrentInvoiceTotal(
 
 const CARD_PAYMENT_LINE = /\b(PAG|PAGTO|PGTO|PAGAMENTO|PAGAMENTOS|FATURA|DEB(ITO)?\s+AUT(OMATICO)?)\b/;
 
-/** Crédito no cartão que parece pagamento da fatura, não estorno. */
-export function looksLikeCardPaymentLine(description: unknown): boolean {
+const CARD_EXPLICIT_CREDIT = /\b(ESTORNO|CASHBACK|REEMBOLSO|DEVOLUCAO)\b/;
+const CARD_OTHER_PAYMENT_LINE = /\bPAYMENTS?\b/;
+
+/** Só abate créditos explicitamente identificados; termos de pagamento tornam a linha ambígua. */
+export function isExplicitCardCreditLine(description: unknown): boolean {
   const d = String(description ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
-  if (/\b(ESTORNO|CASHBACK|REEMBOLSO|DEVOLUCAO)\b/.test(d)) return false;
-  return CARD_PAYMENT_LINE.test(d);
+  return CARD_EXPLICIT_CREDIT.test(d) && !CARD_PAYMENT_LINE.test(d) && !CARD_OTHER_PAYMENT_LINE.test(d);
 }
 
 export function projectCardInvoices(input: CardProjectionInput): CardProjectionResult {
@@ -229,12 +231,9 @@ export function projectCardInvoices(input: CardProjectionInput): CardProjectionR
       continue;
     }
 
-    // Crédito/estorno no cartão (entrada sem paidInvoiceMonth) abate a fatura da data dele.
-    // Linha que parece pagamento (ex.: "PAGAMENTO RECEBIDO" do extrato do cartão)
-    // não abate: o pagamento já vem da conta com paidInvoiceMonth. Na dúvida, a
-    // fatura fica maior, nunca menor.
+    // Entrada ambígua não abate a fatura: um pagamento pode vir com descrição genérica.
     if (isIncome(tx.type)) {
-      if (looksLikeCardPaymentLine(tx.description)) continue;
+      if (!isExplicitCardCreditLine(tx.description)) continue;
       const creditDate = txDateYMD(tx);
       if (!creditDate) continue;
       const creditComp = invoiceCompetenciaForDate(creditDate, closingDay);

@@ -187,6 +187,29 @@ describe('UpcomingEventsStrip', () => {
     },
   );
 
+  it.each([
+    ['Crédito recebido', 20000, /R\$\s?200,00/],
+    ['Estorno de pagamento', 20000, /R\$\s?200,00/],
+    ['Estorno de compra', 15000, /R\$\s?150,00/],
+  ] as const)('agenda e motor calculam a mesma fatura com %s', (description, expected, formatted) => {
+    const today = '2027-02-28';
+    const creditCard = card({ closingDay: 30, dueDay: 31 });
+    const transactions = [
+      transaction({ id: 'compra', date: '2027-02-10', value_cents: cents(20000) }),
+      transaction({ id: 'credito', date: '2027-02-11', type: 'entrada', description, value_cents: cents(5000) }),
+    ];
+    const projection = projectCardInvoices({
+      cardId: creditCard.id, closingDay: creditCard.closingDay, dueDay: creditCard.dueDay,
+      referenceDateISO: today, limitCents: creditCard.metrics.limitCents, transactions,
+    });
+    render(<UpcomingEventsStrip
+      recurringTasks={[]} creditCards={[creditCard]} transactions={transactions}
+      currentMonth={2} currentYear={2027} today={today}
+    />);
+    expect(projection.closedInvoiceCents).toBe(expected);
+    expect(screen.getByText(formatted)).toBeInTheDocument();
+  });
+
   it('não mostra aviso de fatura se não há cartão ativo nem evento próximo', () => {
     render(<UpcomingEventsStrip
       recurringTasks={[]} creditCards={[]} transactions={[]} currentMonth={7} currentYear={2026}
