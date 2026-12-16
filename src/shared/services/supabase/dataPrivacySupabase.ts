@@ -36,7 +36,7 @@ export const EXPORTABLE_TABLES: ReadonlyArray<{ table: string; order: string | r
 const EXPORT_CHUNK = 1000;
 
 /** O identificador do usuário e o importHash nunca entram no arquivo exportado. */
-const OMITTED_COLUMNS = new Set(['user_id', 'import_hash']);
+const OMITTED_COLUMNS = new Set(['user_id', 'import_hash', 'normalized_sha256']);
 
 /**
  * EX02: colunas que funcionam como credencial ficam fora da cópia comum.
@@ -88,6 +88,96 @@ async function readTable(client: Awaited<ReturnType<typeof bindPrivacyClient>>, 
   }
 }
 
+const PAYROLL_COLLECTIONS = ['payroll_sources', 'payroll_monthly_records', 'payroll_rubric_entries'] as const;
+const PAYROLL_UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+const PAYROLL_PAGE_SIZE = 500;
+type PayrollCollection = typeof PAYROLL_COLLECTIONS[number];
+type PrivacyClient = Awaited<ReturnType<typeof bindPrivacyClient>>;
+
+function payrollObject(value: unknown): Record<string, unknown> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('payroll_export_shape_invalid');
+  return value as Record<string, unknown>;
+}
+
+async function readPayrollManifest(client: PrivacyClient, uid: string) {
+  const { data, error } = await client.rpc('payroll_copy_manifest', { p_expected_user_id: uid });
+  if (error) throw error;
+  const manifest = payrollObject(data);
+  const rawCounts = payrollObject(manifest['counts']);
+  const counts = PAYROLL_COLLECTIONS.map(table => {
+    const count = rawCounts[table];
+    if (typeof count !== 'number' || !Number.isSafeInteger(count) || count < 0) {
+      throw new Error('payroll_export_count_invalid');
+    }
+    return [table, count] as const;
+  });
+  const version = manifest['copy_version'];
+  if (counts.some(([, count]) => count > 0) ? typeof version !== 'string' || !PAYROLL_UUID.test(version) : version !== null) {
+    throw new Error('payroll_export_version_invalid');
+  }
+  return { version: typeof version === 'string' ? version : null, counts };
+}
+
+async function readPayrollCollection(client: PrivacyClient, uid: string, table: PayrollCollection, count: number, version: string) {
+  const rows: Record<string, unknown>[] = [];
+  const isRubric = table === 'payroll_rubric_entries';
+  let afterId: string | null = null;
+  let afterLine: number | null = null;
+  while (rows.length < count) {
+    const { data, error } = await client.rpc('payroll_copy_page', {
+      p_expected_user_id: uid, p_copy_version: version, p_collection: table,
+      p_after_id: afterId, p_after_line: afterLine,
+    });
+    if (error) throw error;
+    const page = payrollObject(data);
+    const batch = page['rows'];
+    if (page['copy_version'] !== version || !Array.isArray(batch)
+        || batch.length !== Math.min(PAYROLL_PAGE_SIZE, count - rows.length)) {
+      throw new Error('payroll_export_page_incomplete');
+    }
+    for (const item of batch) {
+      const row = payrollObject(item);
+      const id = row[isRubric ? 'record_id' : 'id'];
+      const line = isRubric ? row['line_no'] : 0;
+      if (typeof id !== 'string' || !PAYROLL_UUID.test(id) || typeof line !== 'number'
+          || (isRubric && (!Number.isInteger(line) || line < 1 || line > 1000))
+          || (afterId !== null && (id < afterId || (id === afterId && (!isRubric || line <= (afterLine ?? 0)))))) {
+        throw new Error('payroll_export_cursor_invalid');
+      }
+      rows.push(sanitizeExportRow(row));
+      afterId = id;
+      afterLine = isRubric ? line : null;
+    }
+  }
+  return rows;
+}
+
+// A folha é indivisível na cópia: nenhuma página parcial chega ao arquivo.
+async function readPayrollExport(client: PrivacyClient, uid: string, collections: Record<string, unknown[]>, unavailable: string[]) {
+  try {
+    const manifest = await readPayrollManifest(client, uid);
+    const { version, counts } = manifest;
+    const verified: Partial<Record<PayrollCollection, unknown[]>> = {};
+    for (const [table, count] of counts) {
+      verified[table] = version !== null && count > 0 ? await readPayrollCollection(client, uid, table, count, version) : [];
+    }
+    if (version !== null) {
+      const final = await readPayrollManifest(client, uid);
+      if (final.version !== version || final.counts.some(([, count], index) => count !== counts[index]?.[1])) {
+        throw new Error('payroll_export_changed');
+      }
+    }
+    for (const table of PAYROLL_COLLECTIONS) collections[table] = verified[table] ?? [];
+    return { sessionRejected: false, copyVersion: version };
+  } catch (err) {
+    for (const table of PAYROLL_COLLECTIONS) {
+      collections[table] = [];
+      unavailable.push(table);
+    }
+    return { sessionRejected: isSessionError(err), copyVersion: null };
+  }
+}
+
 /**
  * Códigos do PostgREST para token vencido, ausente ou inválido. Falta de
  * permissão (42501) e tabela ausente (PGRST205) não são sessão: viram coleção
@@ -108,10 +198,11 @@ export interface UserExportResult {
 }
 
 export async function exportAllUserDataSupabase(uid: string): Promise<UserExportResult> {
-  return exportWithBoundClient(uid, await bindPrivacyClient(uid));
+  const { unavailableCollections, sessionRejected } = await exportWithBoundClient(uid, await bindPrivacyClient(uid));
+  return { unavailableCollections, sessionRejected };
 }
 
-async function exportWithBoundClient(uid: string, client: Awaited<ReturnType<typeof bindPrivacyClient>>): Promise<UserExportResult> {
+async function exportWithBoundClient(uid: string, client: Awaited<ReturnType<typeof bindPrivacyClient>>): Promise<UserExportResult & { payrollCopyVersion: string | null }> {
   const collections: Record<string, unknown[]> = {};
   const unavailableCollections: string[] = [];
   let sessionRejected = false;
@@ -126,10 +217,11 @@ async function exportWithBoundClient(uid: string, client: Awaited<ReturnType<typ
       if (isSessionError(err)) sessionRejected = true;
     }
   }
+  const payroll = await readPayrollExport(client, uid, collections, unavailableCollections);
   const deliver = await prepareUserExport(uid, collections, unavailableCollections);
   await currentSessionToken(uid);
   deliver();
-  return { unavailableCollections, sessionRejected };
+  return { unavailableCollections, sessionRejected: sessionRejected || payroll.sessionRejected, payrollCopyVersion: payroll.copyVersion };
 }
 
 /**
@@ -165,19 +257,24 @@ export async function deleteUserAccountSupabase(
   options: DeleteUserAccountOptions = {},
 ): Promise<void> {
   const client = await bindPrivacyClient(uid);
-  const { unavailableCollections, sessionRejected } = await exportWithBoundClient(uid, client);
+  const { unavailableCollections, sessionRejected, payrollCopyVersion } = await exportWithBoundClient(uid, client);
   // Sessão vencida durante a cópia: pedir novo login, nunca oferecer "prosseguir".
   if (sessionRejected) throw new Error('REQUIRES_RECENT_LOGIN');
+  // Mesmo um aceite genérico não deve sobrescrever a cópia da folha.
+  if (unavailableCollections.some(table => PAYROLL_COLLECTIONS.some(payroll => payroll === table))) {
+    throw new Error('PAYROLL_COPY_UNAVAILABLE');
+  }
   const accepted = new Set(options.acceptMissingCollections ?? []);
   if (unavailableCollections.some((table) => !accepted.has(table))) {
     throw new ExportIncompleteError(unavailableCollections);
   }
   await currentSessionToken(uid);
-  const { error } = await client.rpc('delete_my_account');
+  const { error } = await client.rpc('delete_my_account_with_payroll_copy', { p_expected_user_id: uid, p_copy_version: payrollCopyVersion });
   if (error) {
     const code = (error as { code?: unknown }).code;
     if (code === 'QF401' || code === '42501' || code === 'PGRST301') throw new Error('REQUIRES_RECENT_LOGIN');
     // D1: valor em aberto em grupo compartilhado bloqueia a exclusão no banco.
+    if (code === 'QF412') throw new Error('PAYROLL_COPY_OUTDATED');
     if (code === 'QF409') throw new Error('GROUP_OBLIGATIONS_OPEN');
     logSanitizedFirebaseError('data_delete_account', error);
     throw new Error('Não foi possível excluir a conta.');

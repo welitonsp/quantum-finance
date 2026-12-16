@@ -224,6 +224,12 @@ export default function DataPrivacyPanel({ uid }: Props) {
         setDeleteMissing([...((err as ExportIncompleteError).unavailableCollections ?? [])]);
         setAcceptMissing(false);
         setDeleteError('A conta não foi excluída: a cópia dos seus dados ficou incompleta.');
+      } else if (err instanceof Error && (err.message === 'PAYROLL_COPY_OUTDATED' || err.message === 'PAYROLL_COPY_UNAVAILABLE')) {
+        setDeleteMissing(null);
+        setAcceptMissing(false);
+        setDeleteError(err.message === 'PAYROLL_COPY_OUTDATED'
+          ? 'A conta não foi excluída: a cópia da folha precisa ser refeita. Confirme novamente para gerar uma nova cópia.'
+          : 'A conta não foi excluída: não foi possível conferir a cópia da folha. Tente novamente.');
       } else if (err instanceof Error && err.message === 'GROUP_OBLIGATIONS_OPEN') {
         setDeleteMissing(null);
         setDeleteError('A conta não foi excluída: há valores em aberto em grupos compartilhados. Quite suas cotas e receba as dos outros membros antes de excluir.');

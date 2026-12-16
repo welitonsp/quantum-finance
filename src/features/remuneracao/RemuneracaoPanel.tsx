@@ -6,6 +6,9 @@ import AnnualPayrollPanel from './AnnualPayrollPanel';
 import AnnualPayrollReportPanel from './AnnualPayrollReportPanel';
 import type { RhnetDocument, RhnetPreview } from './readRhnetPayslip';
 import PayrollDeductionsReview from './PayrollDeductionsReview';
+import PayrollSavePanel from './PayrollSavePanel';
+import PayrollHistoryPanel from './PayrollHistoryPanel';
+import { DATA_BACKEND } from '../../shared/config/backend';
 import type { AnnualPayroll } from './parseRhnetAnnual';
 import { compareAnnualToPayslip } from './compareAnnualToPayslip';
 import { compareRhnetPayslips } from './compareRhnetPayslips';
@@ -142,10 +145,13 @@ function AnnualDocument({ payroll }: { payroll: AnnualPayroll }) {
   </>;
 }
 
-function Reader() {
+const SAVE_ENABLED = DATA_BACKEND === 'supabase' && import.meta.env.VITE_ENABLE_PAYROLL_SAVE === 'true';
+
+function Reader({ uid }: { uid: string }) {
   const inputId = useId();
   const input = useRef<HTMLInputElement>(null);
   const importButton = useRef<HTMLButtonElement>(null);
+  const [historyVersion, setHistoryVersion] = useState(0);
   const { state, read, clear } = useLocalPayslip();
   const document = state.type === 'ready' ? state.document : null;
   const preview = document?.kind === 'monthly' ? document.preview : null;
@@ -189,8 +195,10 @@ function Reader() {
         </li>)}
       </ul>
       <PayrollDeductionsReview preview={preview} format={format} />
+      {SAVE_ENABLED && <PayrollSavePanel uid={uid} preview={preview} onSaved={() => setHistoryVersion(v => v + 1)} />}
       <Comparison primary={preview} />
     </div>}
+    {SAVE_ENABLED && <PayrollHistoryPanel key={historyVersion} uid={uid} version={historyVersion} format={format} />}
   </>;
 }
 
@@ -199,7 +207,7 @@ export default function RemuneracaoPanel({ uid }: { uid: string }) {
   const heading = useId();
   return <section aria-labelledby={heading} className="space-y-3 rounded-xl border border-quantum-fgMuted/25 p-4 text-quantum-fg">
     <h2 id={heading} className="text-base font-semibold">Conferência do RHNet</h2>
-    <p className="text-sm text-quantum-fgMuted">Confira um contracheque ou uma ficha financeira anual do RHNet neste dispositivo. Nada é salvo ou lançado em Movimentações nesta etapa.</p>
-    {isPrivacyMode ? <p className="text-sm">A conferência fica oculta no modo privacidade.</p> : <Reader key={uid} />}
+    <p className="text-sm text-quantum-fgMuted">Confira um contracheque ou uma ficha financeira anual do RHNet neste dispositivo. {SAVE_ENABLED ? 'Os valores da folha só são salvos após sua confirmação. Nada é lançado em Movimentações.' : 'Nada é salvo ou lançado em Movimentações nesta etapa.'}</p>
+    {isPrivacyMode ? <p className="text-sm">A conferência fica oculta no modo privacidade.</p> : <Reader key={uid} uid={uid} />}
   </section>;
 }

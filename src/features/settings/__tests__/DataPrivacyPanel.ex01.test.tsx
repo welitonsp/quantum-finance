@@ -96,6 +96,15 @@ describe('DataPrivacyPanel — EX01', () => {
     expect(screen.queryByText('Excluir sem essas coleções')).not.toBeInTheDocument();
   });
 
+  it('não repete a exclusão após o banco rejeitar a versão da folha', async () => {
+    h.deleteUserAccount.mockRejectedValueOnce(new Error('PAYROLL_COPY_OUTDATED'));
+    await openConfirm();
+    fireEvent.click(screen.getByText('Confirmar exclusão'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('a cópia da folha precisa ser refeita');
+    expect(screen.queryByText('Excluir sem essas coleções')).not.toBeInTheDocument();
+    expect(h.deleteUserAccount).toHaveBeenCalledTimes(1);
+  });
+
   it('exportação avulsa incompleta mostra a lista e permite tentar de novo', async () => {
     h.exportAllUserData
       .mockResolvedValueOnce({ unavailableCollections: ['push_tokens'], sessionRejected: false })
