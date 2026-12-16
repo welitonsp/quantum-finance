@@ -9,6 +9,7 @@ import { gerarInformeIR, anosDisponiveis, exportarInformeCSV, classeLabel } from
 import { formatBRL } from '../../shared/types/money';
 import { formatPercent } from '../../utils/formatters';
 import type { IRGanhoCapital, IRRendimento } from '../../lib/irEngine';
+import AnnualAdjustmentPanel from './AnnualAdjustmentPanel';
 
 interface Props {
   uid: string;
@@ -83,6 +84,8 @@ export default function IRPage({ uid }: Props) {
           </p>
         </div>
       </div>
+
+      <AnnualAdjustmentPanel />
 
       {loading ? (
         <p role="status" className="p-8 text-center text-sm text-quantum-fgMuted">
