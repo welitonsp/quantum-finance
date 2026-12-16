@@ -61,6 +61,9 @@
 
 ### P2 · Próximas entregas e decisões
 
+> **QA01 — lote consentimentos (16/12):** revisão do adaptador Supabase identificou leitura sem vincular o `uid` esperado ao token e falhas de autenticação não capturadas. Branch `fix/qa01-consent-session-binding`: valida titular, fixa token, filtra por `user_id`, descarta respostas após troca de sessão e mantém negação por padrão. Seis cenários adicionais; CI e homologação pendentes. Não encerra QA01 nem altera o esquema.
+
+
 - [ ] **QA01 · item 6 · mapa feito; priorização a decidir** — Mapear lacunas reais por cenário e arquivo do inventário. Reconciliar os apontamentos históricos com teste, duplicata, decisão ou evidência de fechamento. Não importar automaticamente as contagens antigas como bugs.
   - Registro 15/12: [QA01-LACUNAS-2026-12-15.md](audit/QA01-LACUNAS-2026-12-15.md) + CSV com 361 arquivos. Cobertura medida sobre todo `src/`: linhas 76,2 / ramos 67,6 / funções 68,7 — o gate do CI só mede um subconjunto. 250 arquivos "sem teste por convenção" têm ≥80% de cobertura (não são lacuna); 57 arquivos com 0% e 19 abaixo de 50%. Prioridade sugerida: `UserConsentsService` (0%, dentro do gate), `RecurringManager`, `DebtModule`, telas de importação; decidir se o gate passa a medir todo `src/`.
 - [ ] **OP02 · itens 7–10** — Responsável e dispositivo para TOTP hospedado, push e QR. Definir métricas de falha e custo com recursos atuais. Alertas pagos, APM e alterações de plano ficam fora do lote.
