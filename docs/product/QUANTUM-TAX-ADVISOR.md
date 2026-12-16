@@ -1,0 +1,100 @@
+# Quantum Tax Advisor — especificação reconciliada e Etapa Zero
+
+**Origem:** especificação "Quantum Tax Advisor v1.0" do dono, de 16/12/2026, entregue no thread do projeto. Este arquivo registra a especificação **reconciliada com o repositório** e o resultado da Etapa Zero. O texto integral fica no thread; aqui ficam as decisões, o escopo executável e o checklist.
+
+**Decisão do dono (16/12/2026):** o Tax Advisor fica **dentro do Módulo IR existente** (`currentPage === 'ir'`, `src/features/ir/IRPage.tsx`). Não criar módulo, menu ou rota separados.
+
+**Fila:** os itens `TAX-*` deste arquivo entram em [Pendências](../PENDENCIAS.md) como linha **TX01**. Estado de cada item: `PLANEJADO → EM_DESENVOLVIMENTO → PR_ABERTO → CI_APROVADO → MERGEADO → DEPLOYMENT_PUBLICADO → VALIDADO_EM_PRODUCAO → CONCLUIDO` (ou `BLOQUEADO`). Mesclado não significa publicado; publicado não significa validado.
+
+Documentos de apoio: [registro de regras](../tax/RULE-REGISTRY.md) · [vetores de teste oficiais](../tax/TEST-VECTORS.md).
+
+## 1. Princípios que não mudam
+
+- O **motor determinístico** calcula; a **base normativa homologada** define a regra; a IA só explica, pesquisa e recomenda. Nenhum cálculo depende da IA.
+- Centavos inteiros (`Centavos`) e `decimal.js`, que já é dependência do projeto. Sem `parseFloat`, `Number(valor)` ou `Math.round(valor * 100)` (regra do `CLAUDE.md`).
+- Toda regra tem fonte oficial, vigência por ano-calendário e versão. Regra de 2026 não se aplica a fato de 2025. Projeto de lei não alimenta cálculo.
+- Resultado com dado essencial faltando sai como `partial` ou `blocked`, nunca como valor aparentemente definitivo. Regime não implementado aparece como **não suportado**.
+- Restituição ≠ economia; diferimento ≠ isenção; retenção na fonte ≠ imposto definitivo; planejamento legal ≠ evasão.
+- Custo adicional zero. Sem dados reais de folha, CPF, família ou saúde em testes, PRs, logs ou relatórios.
+- IRRF já descontado na folha **não** gera nova saída em Movimentações (invariante do P15: o caixa é o líquido).
+
+## 2. Etapa Zero — auditoria (16/12/2026, `main` em `3de3deb`)
+
+| Ponto | Achado |
+| --- | --- |
+| `main` e produção | `3de3deb` (#1000) é o último deploy de Production da Vercel (20:47 UTC). |
+| PRs abertos | Só [#1001](https://github.com/welitonsp/quantum-finance/pull/1001) (registro em `docs/PENDENCIAS.md` do lote #995–#1000). Nenhum PR tributário concorrente. ChatGPT/Codex trabalham em Remuneração/P15 e Compras/NFC-e: o Tax Advisor lê a Remuneração, não a reescreve. |
+| Módulo IR | `IRPage.tsx` + `src/lib/irEngine.ts` (512 linhas, testes em `irEngine.test.ts`). Faz: rendimentos por categoria a partir de Movimentações (salário/freelance tributáveis; investimento e 13º exclusivos; isentos por categoria/tag), **ganho de capital mensal** com preço médio histórico, isenções de R$ 20 mil (ações) e R$ 35 mil (outros bens/cripto), compensação de prejuízo por classe, DARF 6015/4600 com vencimento e regra dos R$ 10,00, CSV. **Não faz:** tabela progressiva, IRRF, redutores da Lei 15.270, deduções, simplificado × completo, ajuste anual, restituição. |
+| Remuneração | `annualTaxSummary.ts` separa, a partir da ficha anual do RHNet, rendimentos tributáveis/isentos/a revisar (sem o 13º), 13º, IRRF (separando o do 13º), previdência oficial e complementar, saúde, pensão alimentícia. Classificação só por escolha da pessoa, com sugestão por nome sob clique. Escolhas ficam na memória da tela. |
+| Banco | 48 migrations. Folha salva (#960): `payroll_sources`, `payroll_monthly_records` (`gross_cents`, `withheld_cents` = **total de descontos**, não IRRF; `net_cents`), `payroll_rubric_entries` (rubrica por linha, `nature`, `category` só em descontos). RLS só-dono + `aal2`. Portão `payroll_write_control` ligado em 16/12. Nenhuma tabela tributária. |
+| Dependentes/família | Não existem no app (só grupos de despesa compartilhada). |
+| Investimentos/Patrimônio | Patrimônio é uma tela agregadora; investimentos vivem como Movimentações com tags (`compra-ativo`, `venda-ativo`, `ativo:`, `qtd:`). |
+| IA | Função de borda `quantum-ai` (Gemini, consentimento, MFA, limite de uso). Sem recuperação de fontes oficiais. |
+| Workflows | `ci.yml` (typecheck, lint, testes, build, E2E, bundle), `security.yml`, `supabase-sql.yml` e outros. GitHub Actions é a infraestrutura gratuita viável para a coleta diária (ver §4). |
+| Rede desta sessão | Sites `gov.br`, LexML, Câmara, Senado e BCB **bloqueados** no contêiner do Claude (proxy). Normas foram lidas por consulta web e conferidas no Planalto e na Receita; endpoints de API **não** foram validados daqui. |
+
+**Conclusão:** reaproveitar `irEngine` (ganho de capital e DARF) e `annualTaxSummary` (classificação da folha). O que falta é o núcleo do ajuste anual, que é o primeiro bloco de código.
+
+## 3. Arquitetura física (adaptada ao repositório)
+
+A arquitetura conceitual da especificação (Collector, Law Engine, Tax Engine, Reconciliation, Intelligence, Experience) vira módulos de código dentro de `src/features/ir/`, sem microsserviços nem banco novo nesta fase:
+
+| Componente | Onde | Estado |
+| --- | --- | --- |
+| Base normativa | `src/features/ir/tax/rules/` — regras versionadas por ano-calendário, em código revisado por PR, com metadados da §7.2 da especificação | lote 2 |
+| Tax Engine | `src/features/ir/tax/` — funções puras: IRRF mensal, ajuste anual, simplificado × completo, memória de cálculo | lote 2 |
+| Reconciliação | adaptador puro `Remuneração → entradas do motor` (ficha anual e, depois, folhas salvas) | lote 3 |
+| Experiência | painel "Ajuste anual" no Módulo IR | lote 3 |
+| Coleta legislativa | workflow agendado no GitHub Actions que baixa páginas oficiais, calcula hash e **abre issue** quando mudam; nunca altera regra em produção | TAX-005/006 |
+| Inteligência | recomendações determinísticas (PGBL, simplificado × completo) antes de qualquer IA | fase 4 |
+
+Regras em código (e não em tabela do banco) porque: homologação = revisão de PR + testes de referência; histórico = git; custo zero; nenhuma migration. Tabelas `tax_*` só quando houver dado privado a guardar (cenários, dependentes), cada uma com migration autorizada pelo dono.
+
+## 4. Fontes oficiais — viabilidade
+
+Nada abaixo foi testado por chamada de API a partir desta sessão (rede bloqueada). "Validar" = teste de contrato num workflow do GitHub Actions, que tem internet.
+
+| Fonte | Uso | Situação conhecida | Próximo passo |
+| --- | --- | --- | --- |
+| Planalto (leis compiladas) | Texto legal | Páginas HTML públicas, sem API | Hash diário da página das leis monitoradas |
+| Receita — "Tributação de 2026" | Tabelas homologadas | Página HTML pública, sem API; usada para homologar as regras de 2026 | Hash diário; diferença abre issue |
+| LexML | Descoberta de normas | Interface SRU pública | Validar endpoint e formato (XML: parser sem entidades externas) |
+| Câmara — Dados Abertos | Projetos de lei (só alerta prospectivo) | API REST pública | Validar contrato |
+| Senado — Dados Abertos | Normas e tramitação | API pública | Validar contrato |
+| DOU (in.gov.br) | Publicações | Download estruturado (INLABS) exige cadastro | Avaliar com o dono; sem cadastro, só páginas públicas |
+| BCB SGS/PTAX | Selic, câmbio | API pública | Validar quando houver cálculo que dependa disso |
+| RHNet, e-CAC, gov.br pessoal | Dados do contribuinte | **Sem API pública; acesso autenticado** | Fora do escopo: não automatizar login nem contornar CAPTCHA |
+
+Nenhum dado pessoal é enviado a essas fontes.
+
+## 5. Backlog reconciliado
+
+IDs `TAX-*` são os da especificação; a coluna "Repo" diz o que já existe.
+
+| ID | Entrega | Repo hoje | Lote |
+| --- | --- | --- | --- |
+| TAX-000 | Auditoria | este documento | 1 |
+| TAX-001 | Arquitetura e contratos | §3 + contrato de resultado no lote 2 | 1–2 |
+| TAX-002 | Base normativa versionada | [registro](../tax/RULE-REGISTRY.md); código no lote 2 | 1–2 |
+| TAX-003/004 | Motor determinístico e testes oficiais | — | 2 |
+| TAX-005–010 | Conectores, monitoramento, vigência, alterações, homologação, cache | — | 4 |
+| TAX-011 | IRRF mensal (tabela + redutor 2026) | — | 2 |
+| TAX-012/013/014 | Ajuste anual, deduções, simplificado, redutor anual | — | 2 |
+| TAX-015 | Tributação exclusiva (13º) | 13º separado na Remuneração | 2–3 |
+| TAX-016 | Memória de cálculo | — | 2 |
+| TAX-017 | Regimes especiais (RRA, Carnê-Leão, exterior, altas rendas) | — | depois, um por PR |
+| TAX-018 | Investimentos e ganho de capital | **existe** em `irEngine` | reaproveitar |
+| TAX-019/020 | Remuneração e conciliação | resumo anual existe, sem ligação ao IR | 3 |
+| TAX-021–024 | Movimentações, Investimentos, Patrimônio, Planejamento/Gêmeo | rendimentos por categoria existem | 5+ |
+| TAX-025–033 | Recomendações, família, MEI, PGBL, auditoria de retenção, calendário, alertas, consultor | — | 5+ |
+| TAX-034–039 | Painel, conformidade, simulador, relatórios, leitura documental, acessibilidade | painel atual do IR | 3+ |
+| TAX-040–044 | Homologação | — | contínuo |
+
+**Lotes:** 1 = este registro (docs). 2 = regras de 2026 + motor puro + vetores oficiais (sem UI, sem banco). 3 = ligação com a Remuneração e painel "Ajuste anual" no Módulo IR. 4 = monitor de fontes no GitHub Actions. Depois, um regime ou recomendação por PR.
+
+## 6. O que depende do dono
+
+- Qualquer migration (tabelas `tax_*`, dependentes, cenários): autorização específica; a dispensa de backup do #960 não vale.
+- Cadastro no INLABS (DOU), se quiser o feed estruturado.
+- Liberar hosts oficiais na rede das sessões do Claude, se quiser validação de contrato fora do GitHub Actions.
+- Classificação de verbas ambíguas (AC4, diárias, indenizações de militares estaduais): o app só sugere; a decisão é da pessoa, com documento.
