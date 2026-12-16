@@ -28,6 +28,8 @@ import {
 } from './hooks/useTransactionFilters';
 import { useTransactionSelection } from './hooks/useTransactionSelection';
 import { TransactionToolbar } from './components/TransactionToolbar';
+import { FullHistorySearch } from './components/FullHistorySearch';
+import { MAX_SAVED_FILTERS, SavedFilters, type SavedFilter } from './components/SavedFilters';
 import { TransactionSummaryBar } from './components/TransactionSummaryBar';
 import { TransactionBulkActions } from './components/TransactionBulkActions';
 import { TransactionList } from './components/TransactionList';
@@ -149,6 +151,8 @@ export default function TransactionsManager({
     clearAllFilters,
     filterTransactions,
     invalid,
+    snapshot,
+    applySnapshot,
   } = useTransactionFilters(transactions, categories, searchNames);
 
   // MOV01: exportação completa = histórico inteiro com o mesmo filtro da tela,
@@ -158,6 +162,32 @@ export default function TransactionsManager({
     const inPeriod = fullHistoryScope ? all.filter(fullHistoryScope) : all;
     return filterTransactions(category ? inPeriod.filter(tx => tx.category === category) : inPeriod);
   }, [filterTransactions, serverCategoryFilter, fullHistoryScope]);
+
+  // MOV03 lote 3: filtros salvos só na memória, por conta (trocar de conta
+  // esconde a lista da conta anterior e ela é descartada no próximo salvamento).
+  const [savedFilters, setSavedFilters] = useState<{ uid: string; items: SavedFilter[] }>({ uid: '', items: [] });
+  const savedForUser = savedFilters.uid === effectiveUid ? savedFilters.items : [];
+  const currentFilter = activeFilters.length > 0 && !invalid
+    ? { label: activeFilters.map(f => f.label).join(' · '), filters: snapshot }
+    : null;
+  const saveCurrentFilter = () => {
+    if (!currentFilter) return;
+    const item: SavedFilter = { id: `${Date.now()}-${savedForUser.length}`, ...currentFilter };
+    setSavedFilters({ uid: effectiveUid, items: [...savedForUser, item].slice(-MAX_SAVED_FILTERS) });
+  };
+  const removeSavedFilter = (id: string) =>
+    setSavedFilters({ uid: effectiveUid, items: savedForUser.filter(f => f.id !== id) });
+
+  // MOV03 lote 2: busca no histórico inteiro sob demanda — mesmo filtro, sem o
+  // período da tela, com a categoria aplicada no servidor quando houver.
+  const filterWholeHistory = useCallback((all: Transaction[]) => {
+    const category = serverCategoryFilter.trim();
+    return filterTransactions(category ? all.filter(tx => tx.category === category) : all);
+  }, [filterTransactions, serverCategoryFilter]);
+  const loadWholeHistory = useCallback(
+    () => transactionRepo.getTransactions(effectiveUid),
+    [effectiveUid],
+  );
 
   // O filtro da lista só olha o período da tela. Quando ele não acha nada ali
   // (ou acha pouco), conta quantos lançamentos de fora do período ele acharia.
@@ -389,6 +419,14 @@ export default function TransactionsManager({
         {...(invalid ? { invalidFilter: invalid } : {})}
       />
 
+      <SavedFilters
+        saved={savedForUser}
+        current={currentFilter}
+        onSave={saveCurrentFilter}
+        onApply={f => applySnapshot(f.filters)}
+        onRemove={removeSavedFilter}
+      />
+
       {invalid && (
         <p role="alert" className="border-b border-quantum-border bg-quantum-red/10 px-4 py-2 text-xs text-quantum-red">
           {invalid}
@@ -415,7 +453,17 @@ export default function TransactionsManager({
         </div>
       )}
 
-      {searching && hasMoreTransactions && (
+      {hasMoreTransactions && effectiveUid && activeFilters.length > 0 && !invalid && (
+        <FullHistorySearch
+          loadAll={loadWholeHistory}
+          applyFilter={filterWholeHistory}
+          onEdit={onEdit}
+          loadedCount={transactions.length}
+          foundHere={filtered.length}
+        />
+      )}
+
+      {searching && hasMoreTransactions && !effectiveUid && (
         <p role="status" className="border-b border-quantum-border px-4 py-2 text-xs text-quantum-fgMuted">
           {filtered.length > 0
             ? 'Busca nos lançamentos carregados. Carregue mais para procurar nas movimentações anteriores.'
