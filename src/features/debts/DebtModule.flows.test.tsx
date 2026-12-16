@@ -1,0 +1,232 @@
+// QA01 — Controle de Dívidas: validação do cadastro, totais, pagamento de parcela e plano de quitação.
+// Dados fictícios; taxa zero onde o valor esperado precisa ser exato.
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Debt } from '../../hooks/useDebts';
+import type { Centavos } from '../../shared/types/money';
+
+const hook = vi.hoisted(() => ({
+  state: {
+    debts: [] as Debt[],
+    loading: false,
+    addDebt: vi.fn(),
+    updateDebt: vi.fn(),
+    deleteDebt: vi.fn(),
+  },
+}));
+const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
+const logError = vi.hoisted(() => vi.fn());
+
+vi.mock('../../hooks/useDebts', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../../hooks/useDebts')>();
+  return { ...real, useDebts: () => hook.state };
+});
+vi.mock('../../shared/components/ui', () => ({ LoadingPage: ({ label }: { label: string }) => <p>{label}</p> }));
+vi.mock('react-hot-toast', () => ({ default: toast }));
+vi.mock('../../shared/lib/firebaseErrorHandling', () => ({ logSanitizedFirebaseError: logError }));
+
+import DebtModule from './DebtModule';
+
+function debt(over: Partial<Debt> & Pick<Debt, 'id' | 'name'>): Debt {
+  return {
+    uid: 'u1',
+    creditor: 'Credor fictício',
+    totalCents: 120000 as Centavos,
+    remainingCents: 120000 as Centavos,
+    interestRate: 0,
+    installments: 12,
+    paidInstallments: 0,
+    dueDayOfMonth: 10,
+    startDate: '2026-01-10',
+    category: 'emprestimo',
+    active: true,
+    createdAt: '2026-01-10T00:00:00Z',
+    ...over,
+  } as Debt;
+}
+
+const money = (text: string) => (content: string) => content.replace(/\s/g, ' ').includes(text);
+const card = (label: string) => screen.getByText(label, { selector: 'p' }).parentElement as HTMLElement;
+
+beforeEach(() => {
+  hook.state.debts = [];
+  hook.state.loading = false;
+  hook.state.addDebt = vi.fn().mockResolvedValue(undefined);
+  hook.state.updateDebt = vi.fn().mockResolvedValue(undefined);
+  hook.state.deleteDebt = vi.fn().mockResolvedValue(undefined);
+  vi.clearAllMocks();
+});
+
+describe('Controle de Dívidas — leitura', () => {
+  it('mostra o carregamento e depois o estado vazio', () => {
+    hook.state.loading = true;
+    const { rerender } = render(<DebtModule uid="u1" />);
+    expect(screen.getByText('Carregando dívidas...')).toBeInTheDocument();
+    hook.state.loading = false;
+    rerender(<DebtModule uid="u1" />);
+    expect(screen.getByText('Nenhuma dívida ativa')).toBeInTheDocument();
+    expect(screen.queryByText('Plano de Quitação')).not.toBeInTheDocument();
+  });
+
+  it('soma só as dívidas ativas e separa as quitadas', () => {
+    hook.state.debts = [
+      debt({ id: 'a', name: 'Empréstimo A', remainingCents: 120000 as Centavos, installments: 12 }),
+      debt({ id: 'b', name: 'Empréstimo B', remainingCents: 60000 as Centavos, installments: 6 }),
+      debt({ id: 'q', name: 'Quitada C', remainingCents: 0 as Centavos, installments: 4, paidInstallments: 4, active: false }),
+    ];
+    render(<DebtModule uid="u1" />);
+    // 1.200,00 + 600,00 restantes; parcelas de 100,00 + 100,00 com juro zero.
+    expect(within(card('Dívida Total Restante')).getByText(money('R$ 1.800,00'))).toBeInTheDocument();
+    expect(within(card('Pagamento Mensal Estimado')).getByText(money('R$ 200,00'))).toBeInTheDocument();
+    expect(within(card('Dívidas Ativas')).getByText('2')).toBeInTheDocument();
+    expect(within(card('Dívidas Ativas')).getByText('1 quitada(s)')).toBeInTheDocument();
+    expect(screen.getByText('Quitadas')).toBeInTheDocument();
+    expect(screen.getByText('Quitado')).toBeInTheDocument();
+    // A quitada não oferece registrar pagamento; as duas ativas oferecem.
+    expect(screen.getAllByTitle('Registrar pagamento')).toHaveLength(2);
+  });
+
+  it('usa o mínimo estimado como orçamento padrão do plano e compara as duas estratégias', () => {
+    hook.state.debts = [
+      debt({ id: 'a', name: 'Cartão caro', remainingCents: 100000 as Centavos, interestRate: 0.08, installments: 10 }),
+      debt({ id: 'b', name: 'Empréstimo barato', remainingCents: 30000 as Centavos, interestRate: 0.01, installments: 10 }),
+    ];
+    render(<DebtModule uid="u1" />);
+    expect(screen.getByText('Plano de Quitação')).toBeInTheDocument();
+    expect(screen.getByText('Avalanche (maior juro primeiro)')).toBeInTheDocument();
+    expect(screen.getByText('Bola de neve (menor saldo primeiro)')).toBeInTheDocument();
+    expect(screen.getByText(/Vazio usa o mínimo estimado/)).toBeInTheDocument();
+    // Orçamento inválido volta ao mínimo, sem quebrar a tela.
+    fireEvent.change(screen.getByLabelText('Orçamento mensal para dívidas (R$)'), { target: { value: 'abc' } });
+    expect(screen.getAllByText('Prazo de quitação').length).toBeGreaterThan(0);
+  });
+});
+
+describe('Controle de Dívidas — cadastro', () => {
+  const open = () => fireEvent.click(screen.getByRole('button', { name: 'Adicionar Dívida' }));
+  const fill = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  const save = () => fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+
+  it('mostra cada erro e não grava nada com o formulário vazio', async () => {
+    render(<DebtModule uid="u1" />);
+    open();
+    save();
+    expect(await screen.findByText('Nome obrigatório')).toBeInTheDocument();
+    expect(screen.getByText('Credor obrigatório')).toBeInTheDocument();
+    expect(screen.getByText('Valor inválido')).toBeInTheDocument();
+    expect(screen.getByText('Número de parcelas entre 1 e 600')).toBeInTheDocument();
+    expect(screen.getByText('Dia inválido (1-31)')).toBeInTheDocument();
+    expect(hook.state.addDebt).not.toHaveBeenCalled();
+  });
+
+  it('recusa valor zero, taxa de 100% ao mês, 601 parcelas e dia 32', async () => {
+    render(<DebtModule uid="u1" />);
+    open();
+    fill('Nome da dívida', 'Empréstimo fictício');
+    fill('Credor', 'Banco fictício');
+    fill('Valor total (R$)', '0,00');
+    fill('Taxa de juros a.m. (%)', '100');
+    fill('Nº de parcelas', '601');
+    fill('Dia do vencimento', '32');
+    save();
+    expect(await screen.findByText('Valor deve ser positivo')).toBeInTheDocument();
+    expect(screen.getByText('Taxa entre 0 e 99,99% ao mês')).toBeInTheDocument();
+    expect(screen.getByText('Número de parcelas entre 1 e 600')).toBeInTheDocument();
+    expect(screen.getByText('Dia inválido (1-31)')).toBeInTheDocument();
+    expect(hook.state.addDebt).not.toHaveBeenCalled();
+  });
+
+  it('grava em centavos com a taxa como fração e o saldo igual ao total', async () => {
+    render(<DebtModule uid="u1" />);
+    open();
+    fill('Nome da dívida', '  Financiamento fictício  ');
+    fill('Credor', 'Banco fictício');
+    fill('Valor total (R$)', '12.000,50');
+    fill('Taxa de juros a.m. (%)', '1,85');
+    fill('Nº de parcelas', '24');
+    fill('Dia do vencimento', '15');
+    fill('Data de início', '2026-12-01');
+    fireEvent.change(screen.getByLabelText('Categoria'), { target: { value: 'financiamento' } });
+    save();
+
+    await waitFor(() => expect(hook.state.addDebt).toHaveBeenCalledTimes(1));
+    const dto = hook.state.addDebt.mock.calls[0]![0] as Record<string, unknown>;
+    expect(dto).toMatchObject({
+      name: 'Financiamento fictício',
+      creditor: 'Banco fictício',
+      totalCents: 1200050,
+      remainingCents: 1200050,
+      installments: 24,
+      paidInstallments: 0,
+      dueDayOfMonth: 15,
+      startDate: '2026-12-01',
+      category: 'financiamento',
+      active: true,
+    });
+    expect(dto['interestRate']).toBeCloseTo(0.0185, 10);
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Adicionar dívida' })).not.toBeInTheDocument());
+    expect(toast.success).toHaveBeenCalledWith('Dívida adicionada com sucesso.');
+  });
+
+  it('mantém o formulário aberto e avisa quando a gravação falha', async () => {
+    hook.state.addDebt = vi.fn().mockRejectedValue(new Error('fixture'));
+    render(<DebtModule uid="u1" />);
+    open();
+    fill('Nome da dívida', 'Empréstimo fictício');
+    fill('Credor', 'Banco fictício');
+    fill('Valor total (R$)', '500,00');
+    fill('Taxa de juros a.m. (%)', '0');
+    fill('Nº de parcelas', '5');
+    fill('Dia do vencimento', '5');
+    save();
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Erro ao salvar dívida. Tente novamente.'));
+    expect(logError).toHaveBeenCalledWith('debt_add', expect.any(Error));
+    expect(screen.getByRole('dialog', { name: 'Adicionar dívida' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Nome da dívida')).toHaveValue('Empréstimo fictício');
+  });
+});
+
+describe('Controle de Dívidas — pagamento de parcela', () => {
+  it('registra uma parcela: soma uma paga e abate o saldo', async () => {
+    hook.state.debts = [debt({ id: 'a', name: 'Empréstimo A', remainingCents: 20000 as Centavos, installments: 3, paidInstallments: 1 })];
+    render(<DebtModule uid="u1" />);
+    fireEvent.click(screen.getByTitle('Registrar pagamento'));
+    await waitFor(() => expect(hook.state.updateDebt).toHaveBeenCalledWith('a', {
+      paidInstallments: 2,
+      remainingCents: 10000,
+      active: true,
+    }));
+    expect(toast.success).toHaveBeenCalledWith('Pagamento registrado.');
+  });
+
+  it('a última parcela zera o saldo e encerra a dívida', async () => {
+    hook.state.debts = [debt({ id: 'a', name: 'Empréstimo A', remainingCents: 10000 as Centavos, installments: 3, paidInstallments: 2 })];
+    render(<DebtModule uid="u1" />);
+    fireEvent.click(screen.getByTitle('Registrar pagamento'));
+    await waitFor(() => expect(hook.state.updateDebt).toHaveBeenCalledWith('a', {
+      paidInstallments: 3,
+      remainingCents: 0,
+      active: false,
+    }));
+    expect(toast.success).toHaveBeenCalledWith('Dívida quitada!');
+  });
+
+  it('com juros, o saldo novo soma o juro do mês e desconta a parcela', async () => {
+    // 100.000 a 2% em 2 parcelas: juro 2.000; parcela Price = 51.505; saldo = 100.000 + 2.000 − 51.505.
+    hook.state.debts = [debt({ id: 'a', name: 'Empréstimo A', remainingCents: 100000 as Centavos, interestRate: 0.02, installments: 2 })];
+    render(<DebtModule uid="u1" />);
+    fireEvent.click(screen.getByTitle('Registrar pagamento'));
+    await waitFor(() => expect(hook.state.updateDebt).toHaveBeenCalledTimes(1));
+    expect(hook.state.updateDebt).toHaveBeenCalledWith('a', { paidInstallments: 1, remainingCents: 50495, active: true });
+  });
+
+  it('avisa e libera os botões quando o registro falha', async () => {
+    hook.state.updateDebt = vi.fn().mockRejectedValue(new Error('fixture'));
+    hook.state.debts = [debt({ id: 'a', name: 'Empréstimo A' })];
+    render(<DebtModule uid="u1" />);
+    fireEvent.click(screen.getByTitle('Registrar pagamento'));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Erro ao registrar pagamento.'));
+    expect(logError).toHaveBeenCalledWith('debt_update', expect.any(Error));
+    expect(screen.getByTitle('Registrar pagamento')).not.toBeDisabled();
+  });
+});
