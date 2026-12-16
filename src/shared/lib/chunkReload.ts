@@ -59,3 +59,17 @@ export function installChunkReloadHandler(win: Window = window): void {
     if (reloadOnceForChunkError(win)) event.preventDefault();
   });
 }
+
+/**
+ * Versão nova publicada: o service worker novo assume a página (skipWaiting +
+ * clientsClaim), mas a aba continua com o JS antigo até recarregar. Quando o
+ * controlador TROCA (já havia um antes), recarrega uma vez para mostrar a
+ * versão nova. Na primeira instalação (sem controlador) não recarrega.
+ */
+export function installServiceWorkerUpdateReload(
+  win: Pick<Window, 'location' | 'sessionStorage'> & { navigator: Pick<Navigator, 'serviceWorker'> } = window,
+): void {
+  const sw = win.navigator.serviceWorker as ServiceWorkerContainer | undefined;
+  if (!sw || !sw.controller) return;
+  sw.addEventListener('controllerchange', () => { reloadOnceForChunkError(win); });
+}
