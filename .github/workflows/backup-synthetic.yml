@@ -1,0 +1,21 @@
+name: Backup synthetic
+on:
+  pull_request:
+    paths:
+      - 'scripts/backup/**'
+      - '.github/workflows/backup-synthetic.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  synthetic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Validate shell syntax
+        run: bash -n scripts/backup/backup.sh scripts/backup/test-backup.sh
+      - name: Synthetic encryption and recovery package test
+        run: bash scripts/backup/test-backup.sh

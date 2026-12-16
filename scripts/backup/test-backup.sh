@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# Synthetic end-to-end test of encryption and upload; never contacts DB or cloud.
+set -euo pipefail
+umask 077
+root=$(cd "$(dirname "$0")/../.." && pwd)
+tmp=$(mktemp -d)
+trap 'rm -rf -- "$tmp"' EXIT
+mkdir -m 700 "$tmp/bin" "$tmp/gnupg" "$tmp/work" "$tmp/remote" "$tmp/restore"
+export GNUPGHOME="$tmp/gnupg" FAKE_REMOTE="$tmp/remote"
+gpg --batch --passphrase '' --quick-generate-key 'QF Synthetic Test <fixture@example.invalid>' rsa2048 encr 1d >/dev/null 2>&1
+export QF_BACKUP_RECIPIENT=$(gpg --batch --with-colons --list-keys | awk -F: '$1=="fpr" {print $10;exit}')
+export QF_BACKUP_DB_URL='postgresql://fixture.invalid/postgres?sslmode=verify-full'
+export QF_BACKUP_WORKDIR="$tmp/work"
+cat >"$tmp/bin/supabase" <<'STUB'
+#!/usr/bin/env bash
+set -euo pipefail
+if [[ "$*" == *--help* ]]; then echo --db-url; exit; fi
+[[ "${FAKE_DUMP_FAIL:-0}" == 0 ]] || exit 9
+while [[ $# -gt 0 ]]; do
+  if [[ "$1" == -f ]]; then shift; printf '%s\n' 'SELECT 42; -- SYNTHETIC_FIXTURE' >"$1"; exit; fi
+  shift
+done
+exit 1
+STUB
+cat >"$tmp/bin/rclone" <<'STUB'
+#!/usr/bin/env bash
+set -euo pipefail
+case "$1" in
+  copyto) [[ "$2" == --immutable ]]; cp "$3" "$FAKE_REMOTE/$(basename "$4")";;
+  cat) if [[ "${FAKE_CORRUPT:-0}" == 1 && "$2" == *.gpg ]]; then printf corrupted; else cat "$FAKE_REMOTE/$(basename "$2")"; fi;;
+  *) exit 1;;
+esac
+STUB
+chmod 700 "$tmp/bin/"*
+export PATH="$tmp/bin:$PATH"
+bash "$root/scripts/backup/backup.sh"
+[[ -z "$(ls -A "$FAKE_REMOTE")" ]]
+bash "$root/scripts/backup/backup.sh" --execute
+shopt -s nullglob
+archives=("$FAKE_REMOTE/"*.gpg)
+markers=("$FAKE_REMOTE/"*.sha256)
+[[ ${#archives[@]} == 1 && ${#markers[@]} == 1 ]]
+(cd "$FAKE_REMOTE"; sha256sum -c "$(basename "${markers[0]}")")
+if grep -aq 'SYNTHETIC_FIXTURE' "${archives[0]}"; then echo 'Plaintext leaked'; exit 1; fi
+gpg --batch --decrypt "${archives[0]}" 2>/dev/null | tar -xzf - -C "$tmp/restore"
+(cd "$tmp/restore"; sha256sum -c SHA256SUMS; grep -q SYNTHETIC_FIXTURE data.sql)
+if FAKE_DUMP_FAIL=1 bash "$root/scripts/backup/backup.sh" --execute; then echo 'Failed dump accepted'; exit 1; fi
+archives=("$FAKE_REMOTE/"*.gpg)
+[[ ${#archives[@]} == 1 ]]
+if FAKE_CORRUPT=1 bash "$root/scripts/backup/backup.sh" --execute; then echo 'Corrupted remote accepted'; exit 1; fi
+markers=("$FAKE_REMOTE/"*.sha256)
+[[ ${#markers[@]} == 1 ]]
+[[ -z "$(find "$tmp/work" -mindepth 1 -maxdepth 1 -type d -print)" ]]
+echo 'PASS: dry-run, encryption/decryption, checksums, dump failure, remote corruption, cleanup.'
