@@ -1,0 +1,362 @@
+arquivo,linhas_codigo,linhas_cobertas_pct,ramos_pct,no_gate,teste_por_convencao,fila
+src/App.tsx,887,0,0,nao,nao,QA01
+src/components/BudgetWidget.tsx,708,0,0,nao,nao,QA01
+src/components/RecurringManager.tsx,383,0,0,nao,nao,RC01
+src/components/Header.tsx,343,0,0,nao,nao,QA01
+src/features/ir/IRPage.tsx,318,0,0,nao,nao,QA01
+src/components/TimelineWidget.tsx,306,0,0,nao,nao,QA01
+src/components/Sidebar.tsx,290,0,0,nao,nao,QA01
+src/features/calendar/CalendarPage.tsx,289,0,0,nao,nao,QA01
+src/features/governance/AIJournalDrawer.tsx,267,0,0,nao,nao,AI01
+src/features/timeline/TimelinePage.tsx,262,0,0,nao,nao,QA01
+src/features/shopping/components/ShoppingListView.tsx,229,0,0,nao,nao,NF01
+src/components/AuditTimeline.tsx,222,0,0,nao,nao,QA01
+src/components/SurvivalHeatmap.tsx,217,0,0,nao,nao,QA01
+src/hooks/useUpcomingEvents.ts,210,0,0,sim,nao,QA01
+src/features/transactions/components/InstallmentGroupDrawer.tsx,203,0,0,nao,nao,GR01
+src/features/remuneracao/readRhnetPayslip.ts,199,0,0,nao,nao,RM01
+src/components/ForecastWidget.tsx,190,0,0,nao,nao,GE01
+src/features/reports/ReportsDashboard.tsx,190,0,0,nao,nao,UI01
+src/features/transactions/import/ColumnMapper.tsx,176,0,0,nao,nao,OF01
+src/features/patrimonio/PatrimonioPage.tsx,169,0,0,nao,nao,QA01
+src/components/KPICards.tsx,132,0,0,nao,nao,FT01
+src/features/remuneracao/RemuneracaoPanel.tsx,132,0,0,nao,nao,RM01
+src/shared/lib/pdfParser.ts,131,0,0,sim,nao,QA01
+src/sw.ts,126,0,0,nao,nao,QA01
+src/services/AICategorizationService.ts,119,0,0,nao,nao,AI01
+src/components/QuantumInsights.tsx,114,0,0,nao,nao,QA01
+src/features/shopping/components/ShoppingRadarCard.tsx,108,0,0,nao,nao,FT01
+src/shared/hooks/usePushNotifications.ts,106,0,0,nao,nao,QA01
+src/components/CategoryBreakdown.tsx,104,0,0,nao,nao,QA01
+src/components/TradeModal.tsx,99,0,0,nao,nao,QA01
+src/features/remuneracao/AnnualPayrollReportPanel.tsx,91,0,0,nao,nao,RM01
+src/shared/services/DataProcessingLog.ts,90,0,0,sim,nao,QA01
+src/features/transactions/import/PasswordPanel.tsx,86,0,0,nao,nao,OF01
+src/components/BudgetModal.tsx,85,0,0,nao,nao,QA01
+src/features/remuneracao/AnnualPayrollPanel.tsx,84,0,0,nao,nao,RM01
+src/features/planning/PlanningPage.tsx,79,0,0,nao,nao,QA01
+src/shared/services/UserConsentsService.ts,77,0,0,sim,nao,QA01
+src/features/shopping/components/PriceHistoryPanel.tsx,74,0,0,nao,nao,NF01
+src/shared/components/layout/MobileBottomNav.tsx,74,0,0,nao,nao,UI01
+src/contexts/ThemeContext.tsx,65,0,0,nao,nao,QA01
+src/hooks/useAppLogic.ts,65,0,100,sim,nao,QA01
+src/features/reports/CategoryPieChart.tsx,60,0,0,nao,nao,QA01
+src/features/remuneracao/AnnualPayrollComparison.tsx,59,0,0,nao,nao,RM01
+src/features/remuneracao/AnnualEarningsCompositionPanel.tsx,57,0,0,nao,nao,RM01
+src/components/SparkLine.tsx,53,0,0,nao,nao,QA01
+src/contexts/NavigationContext.tsx,53,0,0,nao,nao,QA01
+src/shared/components/layout/AppShell.tsx,47,0,0,nao,nao,UI01
+src/features/remuneracao/PayrollDeductionsReview.tsx,46,0,0,nao,nao,RM01
+src/features/shopping/lib/nfcePdfReader.ts,45,0,0,nao,nao,NF01
+src/components/WealthKPIs.tsx,44,0,0,nao,nao,QA01
+src/hooks/useModalState.ts,39,0,100,sim,nao,QA01
+src/shared/components/OfflineIndicator.tsx,32,0,0,nao,nao,QA01
+src/shared/components/ui/Skeleton.tsx,31,0,0,nao,nao,QA01
+src/main.tsx,23,0,0,nao,nao,AI01
+src/shared/api/firebase/auth.ts,19,0,0,nao,nao,DB01
+src/shared/components/ui/LoadingPage.tsx,18,0,0,nao,nao,QA01
+src/components/QuantumBackground.tsx,12,0,100,nao,nao,QA01
+src/components/FinancialHealthScore.tsx,330,10.48,14.03,nao,nao,QA01
+src/features/transactions/components/TransactionBulkActions.tsx,229,12.5,25.64,nao,nao,MOV01 MOV02
+src/features/shopping/components/ProductAliasMemoryPanel.tsx,65,16.66,12.9,nao,nao,NF01
+src/shared/lib/workers/parserWorker.ts,351,20.9,11.57,sim,nao,QA01
+src/features/transactions/components/TransactionSummaryBar.tsx,121,25,76.47,nao,nao,MOV01 MOV02
+src/features/debts/DebtModule.tsx,617,26.35,14.67,nao,nao,GE01
+src/components/GoalsPanel.tsx,354,28.35,55,nao,nao,QA01
+src/shared/auth/SupabaseAuthGate.tsx,81,28.57,33.33,nao,nao,DB01
+src/shared/hooks/useSpeechRecognition.ts,85,31.03,23.07,nao,nao,QA01
+src/features/shopping/lib/nfceQrImage.ts,37,31.81,42.85,nao,nao,NF01
+src/features/transactions/import/DropZone.tsx,67,36.36,33.33,nao,nao,OF01
+src/hooks/useDecisions.ts,136,36.84,62.85,sim,nao,QA01
+src/shared/lib/offlineOutbox.ts,112,42,50,nao,nao,QA01
+src/features/transactions/components/TransactionRow.tsx,242,43.75,70.96,nao,nao,MOV01 MOV02
+src/features/shared-finance/SharedFinancePage.tsx,702,44.28,36.03,nao,nao,GR01
+src/features/shopping/ShoppingPage.tsx,336,46.03,30.88,nao,nao,NF01
+src/features/transactions/TransactionsManager.tsx,482,46.66,42.85,nao,nao,MOV01 MOV02
+src/features/governance/GovernancePage.tsx,408,47.61,40.54,nao,nao,QA01
+src/shared/services/installmentRepo.ts,173,48.97,35.29,sim,nao,QA01
+src/features/ai-agent/ActionConfirmationSheet.tsx,270,50,58.82,nao,nao,AI01
+src/features/governance/decisionHelpers.ts,32,50,0,nao,nao,QA01
+src/components/EconomyChallengeWidget.tsx,444,51.06,62.28,nao,nao,QA01
+src/features/transactions/import/importConstants.ts,391,51.16,44.32,nao,nao,OF01
+src/shared/auth/useSupabaseAuth.ts,101,58.06,100,nao,nao,DB01
+src/shared/api/firebase/index.ts,81,58.62,46.29,nao,nao,OP01
+src/components/LoginScreen.tsx,234,58.92,66.07,nao,nao,QA01
+src/features/shopping/hooks/useNfceTributos.ts,164,59.45,56.75,nao,nao,NF01
+src/components/TransactionHistoryDrawer.tsx,334,62.5,51.54,nao,nao,MOV01 MOV02
+src/features/transactions/CreditCardManager.tsx,694,63.71,73,nao,nao,FT01
+src/components/CommandPalette.tsx,307,65.88,66.66,nao,nao,QA01
+src/features/transactions/import/PreviewPanel.tsx,222,66.66,56.97,nao,nao,OF01
+src/features/settings/MfaPanelSupabase.tsx,221,66.66,65,nao,nao,DB01
+src/features/ai-chat/GeminiService.ts,269,70,60.25,nao,nao,AI01
+src/features/settings/MfaPanel.tsx,217,72.3,72.5,nao,nao,DB01
+src/hooks/supabase/useDebtsSupabase.ts,132,72.5,58,sim,nao,GE01
+src/components/dashboard/DailyBriefingCard.tsx,224,72.72,67.18,nao,nao,FT01
+src/components/AnomalyAlerts.tsx,104,72.72,47.82,nao,nao,QA01
+src/components/QuantumCopilotCards.tsx,121,73.33,63.88,nao,nao,FT01
+src/shared/services/supabase/reconciliationSupabase.ts,123,74.35,79.66,sim,nao,OF01
+src/hooks/supabase/useGoalsSupabase.ts,98,74.35,68.42,sim,nao,DB01
+src/features/transactions/components/TransactionToolbar.tsx,601,74.62,77.14,nao,nao,MOV01 MOV02
+src/features/settings/DataPrivacyPanel.tsx,382,74.78,61.9,nao,nao,EX01 EX02
+src/features/transactions/components/TransactionList.tsx,231,75,73.52,nao,nao,MOV01 MOV02
+src/features/ai-agent/proposalPresentation.ts,181,75,78.12,nao,nao,AI01
+src/hooks/supabase/useBudgetsSupabase.ts,100,75,50,sim,nao,DB01
+src/shared/lib/operationTrace.ts,34,75,63.63,sim,nao,QA01
+src/features/shopping/hooks/useProductAliasMemory.ts,125,75.4,66.26,nao,nao,NF01
+src/features/simulation/SimulationCenter.tsx,535,76.08,71.29,nao,nao,GE01
+src/components/ProactiveBriefing.tsx,346,76.81,76.78,nao,nao,QA01
+src/components/OneTouchActionsCard.tsx,382,77.3,72.72,nao,nao,RC01
+src/shared/api/supabase/client.ts,87,77.41,82.75,nao,nao,DB01
+src/components/CategorySettings.tsx,312,77.9,88,nao,nao,QA01
+src/features/transactions/ReconciliationEngine.tsx,577,78.29,70.34,nao,nao,OF01
+src/hooks/useTransactions.ts,1014,79.31,66.4,sim,nao,MOV01 MOV02
+src/features/simulation/GemeloFinanceiro.tsx,752,80,82.29,nao,nao,GE01
+src/components/dashboard/CrisisModeCard.tsx,55,80,66.66,nao,nao,FT01
+src/features/transactions/ImportButton.tsx,822,80.05,73.06,nao,nao,OF01
+src/hooks/useQuantumCopilot.ts,306,80.8,78.9,sim,nao,AI01
+src/hooks/supabase/useCreditCardsSupabase.ts,152,81.15,71.87,sim,nao,FT01
+src/hooks/useCategoryRules.ts,86,81.81,50,sim,nao,QA01
+src/features/ai-chat/AIAssistantChat.tsx,896,82.11,70.88,nao,nao,AI01
+src/features/ai-agent/intentRouter.ts,123,82.14,75,nao,nao,AI01
+src/shared/services/supabase/installmentRepoSupabase.ts,75,82.6,73.07,sim,nao,DB01
+src/features/transactions/TransactionForm.tsx,579,83.08,70.54,sim,nao,MOV01 MOV02
+src/shared/components/ui/ContextualAIButton.tsx,54,83.33,85.71,nao,nao,AI01
+src/shared/components/ui/TopTabs.tsx,75,85,50,nao,nao,QA01
+src/features/reports/ReportsContent.tsx,394,86.59,72.15,nao,nao,QA01
+src/features/shopping/components/PriceIntelligencePanel.tsx,143,87.09,72.09,nao,nao,NF01
+src/utils/exportCSV.ts,170,87.14,85.48,sim,nao,QA01
+src/components/DashboardContent.tsx,845,87.71,88.41,nao,nao,UI01
+src/features/shared-finance/hooks/useGroups.ts,342,87.87,83.33,nao,nao,GR01
+src/features/ai-chat/ConversationMemory.ts,141,88,61.53,nao,nao,AI01
+src/features/reports/TrendsChart.tsx,108,88,66.66,nao,nao,QA01
+src/shared/lib/useParserWorker.ts,126,88.13,80,sim,nao,QA01
+src/shared/services/DataPrivacyService.ts,182,88.23,68.75,sim,nao,EX01 EX02
+src/features/simulation/PurchaseSimulator.tsx,665,88.42,69.34,nao,nao,GE01
+src/features/shopping/lib/productAiClient.ts,72,88.63,78.18,nao,nao,NF01
+src/features/transactions/AccountsManager.tsx,442,88.88,85.49,nao,nao,MOV01 MOV02
+src/hooks/useAccounts.ts,268,89.74,50,sim,nao,QA01
+src/features/transactions/hooks/useTransactionFilters.ts,338,89.79,72.98,nao,nao,MOV01 MOV02
+src/features/simulation/workers/monteCarloWorker.ts,302,89.88,71.42,nao,nao,GE01
+src/hooks/supabase/useRecurringSupabase.ts,123,90,80.88,sim,nao,RC01
+src/shared/components/ui/Card.tsx,39,90,81.25,nao,nao,FT01
+src/features/shopping/lib/nfcePdfLayout.ts,200,90.17,82.6,nao,nao,NF01
+src/shared/api/supabase/resilientFetch.ts,86,90.24,66.66,nao,nao,DB01
+src/features/anti-tarifa/AntiTarifaPage.tsx,291,90.47,88.88,nao,nao,QA01
+src/features/simulation/AnnualExpenseCalendar.tsx,78,90.47,76.47,nao,nao,GE01
+src/features/shared-finance/hooks/useGroupsSupabase.ts,336,90.9,68.65,nao,nao,GR01
+src/hooks/supabase/useCategoryRulesSupabase.ts,65,91.3,81.25,sim,nao,DB01
+src/hooks/useTransactionActions.ts,132,91.37,82.14,sim,nao,MOV01 MOV02
+src/features/shopping/components/ShoppingListForm.tsx,299,91.42,82.14,nao,nao,NF01
+src/features/goals/EmergencyFundCalculator.tsx,242,91.42,62.96,nao,nao,QA01
+src/components/CentroComandoWidget.tsx,273,91.48,87.5,nao,nao,QA01
+src/features/shopping/components/ProductAliasEditor.tsx,121,91.48,79.48,nao,nao,NF01
+src/features/transactions/ManualCashReview.tsx,137,91.52,81.81,nao,nao,MOV01 MOV02
+src/components/DashboardCharts.tsx,150,91.66,74.07,nao,nao,UI01
+src/features/shopping/components/NfceQrCamera.tsx,160,92.7,71.15,nao,nao,NF01
+src/shared/components/layout/TopTabs.tsx,60,92.85,90,nao,nao,UI01
+src/hooks/transactionNormalizer.ts,154,93.1,90.41,sim,nao,MOV01 MOV02
+src/shared/services/transactionRepo.ts,412,93.12,72.5,sim,nao,MOV01 MOV02
+src/components/ErrorBoundary.tsx,81,93.33,93.75,nao,nao,QA01
+src/features/transactions/StatementBalanceCompare.tsx,75,93.33,85,nao,nao,FT01
+src/features/shopping/components/NfceImportPanel.tsx,665,93.36,88.88,nao,nao,OF01
+src/shared/api/supabase/auth.ts,239,93.44,83.82,nao,nao,DB01
+src/features/copilot/CopilotPage.tsx,189,93.54,75,nao,nao,AI01
+src/hooks/supabase/useCategoriesSupabase.ts,135,93.61,79.41,sim,nao,DB01
+src/features/transactions/historyPeriod.ts,38,93.75,96,nao,nao,MOV01 MOV02
+src/features/settings/DeleteTransactionsSection.tsx,266,93.9,86.25,nao,nao,MOV01 MOV02
+src/shared/services/supabase/transactionRepoSupabase.ts,641,94.04,76.05,sim,nao,MOV01 MOV02
+src/features/shopping/hooks/usePriceObservationsSupabase.ts,90,94.11,72,nao,nao,NF01
+src/features/shopping/lib/productIdentity.ts,263,94.28,91.2,nao,nao,NF01
+src/hooks/useRunningBalance.ts,48,94.44,92.85,sim,nao,FT01
+src/features/home/model/manualCashConfirmation.ts,121,94.64,89.55,nao,nao,UI01
+src/features/home/model/invoiceCashEvidence.ts,110,95,88.33,nao,nao,FT01
+src/features/simulation/simulationHistory.ts,95,95,90,nao,nao,GE01
+src/features/ai-chat/quantumAiSupabase.ts,62,95,93.75,nao,nao,AI01
+src/shared/services/firestoreCore.ts,629,95.21,84.18,sim,nao,QA01
+src/features/ai-agent/proposalBuilders.ts,173,95.31,82.43,nao,nao,AI01
+src/shared/services/supabase/dataPrivacySupabase.ts,144,95.31,84.31,sim,nao,EX01 EX02
+src/features/ai-agent/geminiIntentClassifier.ts,152,95.55,80.48,nao,nao,AI01
+src/hooks/useInsightsEngine.ts,285,95.65,73.33,sim,nao,QA01
+src/features/transactions/ReconcileAccountDialog.tsx,149,95.65,84.44,nao,nao,OF01
+src/features/home/model/cashPositionAdapter.ts,95,95.65,89.85,nao,nao,FT01
+src/hooks/useFinancialData.ts,337,95.86,74.62,sim,nao,QA01
+src/features/shopping/lib/nfceParser.ts,302,95.91,84.88,nao,nao,NF01
+src/features/shopping/lib/nfceHtmlParser.ts,248,95.95,87.15,nao,nao,NF01
+src/features/shopping/components/ProductAISuggestionPanel.tsx,72,96,81.81,nao,nao,NF01
+src/hooks/supabase/useAccountsSupabase.ts,273,96.06,83.72,sim,nao,DB01
+src/hooks/useFinancialMetrics.ts,339,96.26,82.67,sim,nao,QA01
+src/lib/sharedSplitEngine.ts,193,96.29,88.46,sim,nao,QA01
+src/hooks/supabase/useScoreHistorySupabase.ts,85,96.29,86.36,sim,nao,DB01
+src/features/transactions/import/prepareStatementRows.ts,96,96.36,89.13,nao,nao,OF01
+src/hooks/useForecast.ts,313,96.47,87.65,sim,nao,GE01
+src/components/QuantumAIPage.tsx,462,96.7,88.06,nao,nao,AI01
+src/features/transactions/transactionGroupUtils.ts,106,96.87,78.57,nao,nao,GR01
+src/features/ai-agent/mutationCommandGuard.ts,249,96.93,78.35,nao,nao,AI01
+src/components/HistoryPage.tsx,285,96.96,75.36,nao,nao,QA01
+src/shared/lib/importMoneyParser.ts,112,97.05,82.85,sim,nao,OF01
+src/lib/debtStrategy.ts,267,97.1,82,sim,nao,GE01
+src/hooks/useCreditCards.ts,221,97.14,71.15,sim,nao,FT01
+src/features/transactions/import/invoicePaymentMatch.ts,132,97.22,81.39,nao,nao,FT01
+src/shared/services/supabase/deleteTransactionsSupabase.ts,99,97.22,82.97,sim,nao,MOV01 MOV02
+src/hooks/supabase/useSupabaseTable.ts,161,97.36,90.66,sim,nao,DB01
+src/shared/lib/pwnedPassword.ts,108,97.43,83.33,sim,nao,QA01
+src/utils/aiCategorize.ts,266,97.75,86.25,sim,nao,AI01
+src/hooks/supabase/useTransactionHistorySupabase.ts,118,98.03,82.35,sim,nao,MOV01 MOV02
+src/features/ai-agent/queryContextBuilder.ts,158,98.18,74.07,nao,nao,AI01
+src/shared/lib/ofxStatementBalance.ts,137,98.24,95.52,sim,nao,FT01
+src/features/remuneracao/parseRhnetAnnual.ts,172,98.26,82.96,nao,nao,RM01
+src/shared/types/money.ts,139,98.36,97.91,sim,nao,QA01
+src/features/shopping/lib/priceIntelligence.ts,232,98.71,79.31,nao,nao,NF01
+src/shared/services/LedgerService.ts,322,98.97,90.56,sim,nao,QA01
+src/hooks/supabase/useAuditLogsSupabase.ts,197,98.97,86.53,sim,nao,DB01
+src/features/transactions/TransferForm.tsx,359,98.98,92.59,sim,nao,CX01
+src/lib/irEngine.ts,512,99.01,90.9,sim,nao,QA01
+src/lib/cashflowTimeline.ts,316,99.13,89.71,sim,nao,QA01
+src/lib/insightsEngine.ts,474,100,95.16,sim,nao,QA01
+src/lib/antiTarifaEngine.ts,302,100,94.33,sim,nao,QA01
+src/lib/cardProjection.ts,299,100,98.85,sim,nao,FT01
+src/hooks/useRecurring.ts,269,100,72.72,sim,nao,RC01
+src/hooks/useAuditLogs.ts,267,100,84,sim,nao,QA01
+src/hooks/useCategories.ts,258,100,86.79,sim,nao,QA01
+src/shared/types/transaction.ts,246,100,100,sim,nao,MOV01 MOV02
+src/lib/purchaseSimulator.ts,239,100,96.92,sim,nao,QA01
+src/hooks/useBudgets.ts,238,100,90.54,sim,nao,QA01
+src/shared/lib/firebaseErrorHandling.ts,238,100,97.61,sim,nao,OP01
+src/hooks/useDebts.ts,234,100,97.91,sim,nao,GE01
+src/components/WeeklyCashflowWidget.tsx,231,100,98.61,nao,nao,QA01
+src/shared/lib/csvParser.ts,226,100,89.62,sim,nao,QA01
+src/hooks/useTransactionHistory.ts,223,100,92.3,sim,nao,MOV01 MOV02
+src/components/dashboard/UpcomingEventsStrip.tsx,222,100,91.91,nao,nao,UI01
+src/utils/forecastEngine.ts,218,100,91.42,sim,nao,GE01
+src/features/simulation/forecastMonteCarlo.ts,200,100,91.54,sim,nao,GE01
+src/shared/services/AuditService.ts,199,100,77.77,sim,nao,QA01
+src/shared/schemas/financialSchemas.ts,196,100,100,sim,nao,QA01
+src/utils/transactionUtils.ts,182,100,90.65,sim,nao,MOV01 MOV02
+src/hooks/useWeeklyCashflow.ts,181,100,92.98,sim,nao,QA01
+src/shared/schemas/agentSchemas.ts,180,100,100,sim,nao,AI01
+src/features/home/model/homeKpis.ts,176,100,90.1,nao,nao,UI01
+src/components/dashboard/DashboardHero.tsx,175,100,98.21,nao,nao,UI01
+src/hooks/useGoals.ts,168,100,93.93,sim,nao,QA01
+src/utils/reportEngine.ts,165,100,90,sim,nao,QA01
+src/hooks/useChallenges.ts,159,100,95,sim,nao,QA01
+src/features/simulation/useGemeloData.ts,158,100,87.8,nao,nao,GE01
+src/lib/recurrenceDetector.ts,154,100,86.79,sim,nao,RC01
+src/features/shopping/hooks/useShoppingListsSupabase.ts,152,100,77.27,nao,nao,NF01
+src/utils/dashboardUtils.ts,149,100,93.4,sim,nao,UI01
+src/lib/agentResponseRenderer.ts,139,100,83.33,sim,nao,AI01
+src/hooks/transactionGateway.ts,136,100,72.5,sim,nao,MOV01 MOV02
+src/hooks/useAgentAction.ts,135,100,85.71,sim,nao,AI01
+src/features/shopping/lib/shoppingRadar.ts,134,100,88.88,nao,nao,NF01
+src/shared/components/ui/CopilotInsightCard.tsx,128,100,100,nao,nao,FT01
+src/features/shopping/hooks/useShoppingLists.ts,124,100,68.75,nao,nao,NF01
+src/features/transactions/import/processResolvedImportBatch.ts,123,100,91.11,sim,nao,OF01
+src/shared/services/transferRepo.ts,117,100,86.84,sim,nao,CX01
+src/hooks/useTransactionsPagination.ts,115,100,94.73,sim,nao,MOV01 MOV02
+src/shared/lib/mfa.ts,111,100,100,sim,nao,DB01
+src/lib/burnRate.ts,105,100,88.88,sim,nao,QA01
+src/components/dashboard/ScoreHeroCard.tsx,103,100,34.09,nao,nao,FT01
+src/lib/healthScore.ts,100,100,100,sim,nao,QA01
+src/features/transactions/importCandidateSearch.ts,99,100,95.83,sim,nao,OF01
+src/features/transactions/import/importTypes.ts,98,100,100,nao,nao,OF01
+src/hooks/useScoreHistory.ts,98,100,85,sim,nao,QA01
+src/features/ai-agent/intentRegistry.ts,96,100,100,sim,nao,AI01
+src/hooks/useSubscriptionAlerts.ts,96,100,93.54,sim,nao,QA01
+src/features/transactions/hooks/useTransactionSelection.ts,94,100,91.66,nao,nao,MOV01 MOV02
+src/features/shopping/lib/productAlias.ts,90,100,90.47,nao,nao,NF01
+src/features/transactions/import/SuccessPanel.tsx,90,100,62.5,nao,nao,OF01
+src/features/shopping/hooks/shoppingListItems.ts,89,100,86.36,nao,nao,NF01
+src/hooks/supabase/useChallengesSupabase.ts,89,100,60.71,sim,nao,DB01
+src/components/onboarding/OnboardingWizard.tsx,87,100,100,nao,nao,QA01
+src/hooks/useSpendingPower.ts,87,100,100,sim,nao,QA01
+src/utils/budgetSuggestions.ts,83,100,83.33,sim,nao,QA01
+src/components/BudgetProgress.tsx,80,100,100,nao,nao,QA01
+src/hooks/useImportActions.ts,78,100,95.83,sim,nao,OF01
+src/hooks/supabase/useDashboardTotalsSupabase.ts,77,100,92.85,sim,nao,UI01
+src/shared/lib/categoryStyles.ts,75,100,84.61,sim,nao,QA01
+src/shared/schemas/shoppingSchemas.ts,75,100,100,sim,nao,NF01
+src/utils/ForecastChart.ts,75,100,71.42,sim,nao,GE01
+src/features/transactions/import/importHelpers.ts,73,100,100,sim,nao,OF01
+src/shared/types/shared.ts,72,100,100,sim,nao,QA01
+src/features/shopping/components/ProductIdentityPanel.tsx,71,100,85.71,nao,nao,NF01
+src/shared/components/ui/BottomSheet.tsx,71,100,63.63,nao,nao,QA01
+src/features/remuneracao/annualPayrollPdf.ts,70,100,100,nao,nao,RM01
+src/features/shopping/hooks/usePriceObservations.ts,70,100,87.5,nao,nao,NF01
+src/shared/api/supabase/sharedChannel.ts,70,100,94.44,nao,nao,DB01
+src/features/simulation/recurringDueDate.ts,69,100,100,nao,nao,RC01
+src/hooks/useFinancialKPIs.ts,68,100,100,sim,nao,QA01
+src/utils/riskScore.ts,68,100,93.1,sim,nao,QA01
+src/components/IntelStrip.tsx,67,100,83.33,nao,nao,QA01
+src/lib/topBarMetrics.ts,67,100,93.75,sim,nao,QA01
+src/shared/components/ui/Button.tsx,67,100,100,nao,nao,QA01
+src/components/dashboard/SpendingPowerBadge.tsx,66,100,90,nao,nao,UI01
+src/features/transactions/accountsNetWorth.ts,66,100,92.85,nao,nao,MOV01 MOV02
+src/shared/lib/ofxParser.ts,66,100,92,sim,nao,OF01
+src/features/ai-agent/accountResolution.ts,64,100,87.5,nao,nao,AI01
+src/lib/recurringSummary.ts,64,100,92.85,sim,nao,RC01
+src/features/remuneracao/compareRhnetPayslips.ts,61,100,91.17,nao,nao,RM01
+src/shared/lib/chunkReload.ts,61,100,80,sim,nao,QA01
+src/utils/dateUtils.ts,61,100,100,sim,nao,QA01
+src/utils/formatters.ts,61,100,100,sim,nao,QA01
+src/lib/contextSerializer.ts,58,100,100,sim,nao,QA01
+src/shared/lib/piiMasker.ts,58,100,80,sim,nao,QA01
+src/shared/types/shopping.ts,58,100,100,sim,nao,NF01
+src/shared/components/ui/DashboardSection.tsx,57,100,100,nao,nao,UI01
+src/shared/components/ui/FinancialCard.tsx,55,100,45.45,nao,nao,FT01
+src/features/remuneracao/reviewPayrollDeductions.ts,54,100,95.45,nao,nao,RM01
+src/components/dashboard/PatrimonioHeroCard.tsx,52,100,72.22,nao,nao,FT01
+src/hooks/supabase/useDecisionsSupabase.ts,51,100,75,sim,nao,DB01
+src/shared/lib/competencia.ts,51,100,93.33,sim,nao,QA01
+src/hooks/supabase/agentActionSupabase.ts,49,100,86.95,sim,nao,AI01
+src/hooks/useAiConsent.ts,49,100,83.33,sim,nao,AI01
+src/features/shopping/lib/nfceAccessEntry.ts,48,100,92.3,nao,nao,NF01
+src/shared/auth/appUser.ts,48,100,100,nao,nao,DB01
+src/shared/components/ui/ChartCard.tsx,48,100,84.61,nao,nao,FT01
+src/shared/services/supabase/userConsentsSupabase.ts,47,100,90,sim,nao,DB01
+src/features/remuneracao/annualPayrollReport.ts,45,100,96.77,nao,nao,RM01
+src/hooks/useAllTransactions.ts,45,100,62.5,sim,nao,MOV01 MOV02
+src/components/AiConsentGate.tsx,43,100,100,nao,nao,AI01
+src/shared/components/ui/MetricCard.tsx,43,100,80,nao,nao,FT01
+src/lib/inflation.ts,41,100,90.9,sim,nao,QA01
+src/shared/components/ui/ChartSelector.tsx,41,100,100,nao,nao,QA01
+src/components/dashboard/dashboardCommitmentsCoverage.ts,38,100,100,nao,nao,UI01
+src/shared/components/ui/MoneyDisplay.tsx,37,100,70,nao,nao,QA01
+src/components/HealthGauge.tsx,35,100,37.5,nao,nao,QA01
+src/shared/services/recurringRepo.ts,35,100,100,sim,nao,RC01
+src/features/transactions/import/StepBar.tsx,34,100,94.44,nao,nao,OF01
+src/contexts/PrivacyContext.tsx,33,100,75,nao,nao,EX01 EX02
+src/features/transactions/components/GroupHeader.tsx,33,100,100,nao,nao,GR01
+src/features/shopping/lib/nfcePriceReference.ts,31,100,71.42,nao,nao,NF01
+src/shared/components/ui/PageHeader.tsx,31,100,71.42,nao,nao,QA01
+src/shared/schemas/categorySchemas.ts,31,100,100,sim,nao,QA01
+src/shared/components/ui/Badge.tsx,30,100,75,nao,nao,QA01
+src/shared/lib/ofxCurrency.ts,29,100,83.33,sim,nao,OF01
+src/shared/lib/txDate.ts,29,100,100,sim,nao,QA01
+src/utils/autoCategory.ts,29,100,100,sim,nao,QA01
+src/features/transactions/components/FilterChip.tsx,28,100,50,nao,nao,MOV01 MOV02
+src/lib/recurringIncome.ts,28,100,94.44,sim,nao,RC01
+src/features/shopping/hooks/priceObservationRules.ts,27,100,100,nao,nao,NF01
+src/features/transactions/import/LoadingPanel.tsx,27,100,75,nao,nao,OF01
+src/shared/api/firebase/firebaseDesligado.ts,27,100,80,nao,nao,OP01
+src/components/PrivateMoneyWorkspace.tsx,26,100,100,nao,nao,QA01
+src/shared/components/ui/EmptyState.tsx,26,100,100,nao,nao,QA01
+src/utils/hashGenerator.ts,25,100,100,sim,nao,QA01
+src/features/transactions/import/ErrorPanel.tsx,24,100,100,nao,nao,OF01
+src/hooks/supabase/recurringOneTouchSupabase.ts,23,100,100,sim,nao,RC01
+src/shared/components/ui/index.ts,23,100,100,nao,nao,QA01
+src/shared/services/FirestoreService.ts,23,100,100,sim,nao,QA01
+src/utils/transactionPagination.ts,23,100,100,sim,nao,MOV01 MOV02
+src/features/remuneracao/annualEarningsComposition.ts,22,100,100,nao,nao,RM01
+src/features/transactions/components/FinanceWorkspaceHeader.tsx,22,100,100,nao,nao,MOV01 MOV02
+src/shared/lib/ofxFitId.ts,22,100,100,sim,nao,OF01
+src/shared/lib/ofxTransactionAmount.ts,22,100,100,sim,nao,OF01
+src/shared/data/categoryKeywords.ts,21,100,100,nao,nao,QA01
+src/features/remuneracao/compareAnnualPayroll.ts,20,100,100,nao,nao,RM01
+src/hooks/supabase/useAiConsentSupabase.ts,20,100,100,sim,nao,AI01
+src/shared/components/ui/Spinner.tsx,20,100,100,nao,nao,QA01
+src/lib/cardCalendar.ts,15,100,100,sim,nao,FT01
+src/shared/lib/ofxTransactionDate.ts,14,100,100,sim,nao,OF01
+src/features/shopping/lib/nfceDate.ts,12,100,100,nao,nao,NF01
+src/features/ai-chat/chatPanelLayout.ts,9,100,100,nao,nao,UI01
+src/shared/config/backend.ts,9,100,50,nao,nao,QA01
+src/features/transactions/index.ts,4,100,100,nao,nao,MOV01 MOV02
+src/shared/config/manualCashReview.ts,4,100,40,nao,nao,QA01
