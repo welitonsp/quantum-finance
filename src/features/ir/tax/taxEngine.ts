@@ -12,6 +12,7 @@
  */
 
 import Decimal from 'decimal.js';
+import { formatBRL } from '../../../shared/types/money';
 import { rulesFor, type ProgressiveBracket, type ReductionRule, type TaxLegalReference, type TaxRuleSet } from './rules2026';
 
 export type TaxStatus = 'complete' | 'partial' | 'blocked';
@@ -28,7 +29,7 @@ interface Ctx {
   warnings: string[];
 }
 
-const money = (cents: number) => new Decimal(cents).div(100).toFixed(2).replace('.', ',');
+const money = (cents: number) => formatBRL(cents).replace(/^R\$\s?/, '');
 
 function assertCents(name: string, value: number) {
   if (!Number.isSafeInteger(value) || value < 0) throw new RangeError(`${name} precisa ser centavos inteiros ≥ 0`);

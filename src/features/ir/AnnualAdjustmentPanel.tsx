@@ -42,6 +42,8 @@ export default function AnnualAdjustmentPanel({ prefill }: { prefill?: PayrollTa
   const [dependents, setDependents] = useState('0');
   const [education, setEducation] = useState<string[]>(['']);
   const [showTrace, setShowTrace] = useState(false);
+  const [optionalOpen] = useState(() =>
+    (['alimony', 'private', 'prepayments', 'decimo', 'decimoWithholding'] as const).some(f => fields[f] !== ''));
 
   const parsed = useMemo(() => {
     const errors: string[] = [];
@@ -102,33 +104,6 @@ export default function AnnualAdjustmentPanel({ prefill }: { prefill?: PayrollTa
         </div>
       </header>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        {(['taxable', 'withholding', 'official', 'health'] as const).map(moneyInput)}
-        <label className="block text-sm text-quantum-fgMuted">
-          Dependentes
-          <input
-            inputMode="numeric" className={input} value={dependents}
-            onChange={e => setDependents(e.target.value)}
-          />
-        </label>
-        {(['alimony', 'private', 'prepayments', 'decimo', 'decimoWithholding'] as const).map(moneyInput)}
-      </div>
-
-      <fieldset className="space-y-2">
-        <legend className="text-sm font-medium text-quantum-fg">Instrução por pessoa (teto legal aplicado a cada uma)</legend>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {Array.from({ length: Math.min(depCount, 99) + 1 }, (_, i) => (
-            <label key={i} className="block text-sm text-quantum-fgMuted">
-              {i === 0 ? 'Titular' : `Dependente ${i}`}
-              <input
-                inputMode="decimal" placeholder="0,00" className={input} value={education[i] ?? ''}
-                onChange={e => setEducation(list => { const next = [...list]; next[i] = e.target.value; return next; })}
-              />
-            </label>
-          ))}
-        </div>
-      </fieldset>
-
       {parsed.errors.length > 0 && (
         <p role="alert" className="text-sm text-[var(--q-badge-danger-fg)]">
           Valor inválido em: {parsed.errors.join(', ')}. Use o formato 1.234,56.
@@ -184,6 +159,40 @@ export default function AnnualAdjustmentPanel({ prefill }: { prefill?: PayrollTa
           )}
         </div>
       )}
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        {(['taxable', 'withholding', 'official', 'health'] as const).map(moneyInput)}
+        <label className="block text-sm text-quantum-fgMuted">
+          Dependentes
+          <input
+            inputMode="numeric" className={input} value={dependents}
+            onChange={e => setDependents(e.target.value)}
+          />
+        </label>
+      </div>
+
+      <details className="space-y-3" open={optionalOpen}>
+        <summary className="min-h-11 cursor-pointer py-2 text-sm font-medium text-quantum-accent">Outras deduções, 13º e pagamentos antecipados</summary>
+        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {(['alimony', 'private', 'prepayments', 'decimo', 'decimoWithholding'] as const).map(moneyInput)}
+        </div>
+
+      <fieldset className="mt-3 space-y-2">
+        <legend className="text-sm font-medium text-quantum-fg">Instrução por pessoa (teto legal aplicado a cada uma)</legend>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {Array.from({ length: Math.min(depCount, 99) + 1 }, (_, i) => (
+            <label key={i} className="block text-sm text-quantum-fgMuted">
+              {i === 0 ? 'Titular' : `Dependente ${i}`}
+              <input
+                inputMode="decimal" placeholder="0,00" className={input} value={education[i] ?? ''}
+                onChange={e => setEducation(list => { const next = [...list]; next[i] = e.target.value; return next; })}
+              />
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      </details>
+
     </section>
   );
 }
