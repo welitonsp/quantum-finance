@@ -47,7 +47,7 @@ export default function IRPage({ uid }: Props) {
   return (
     <div className="space-y-6 max-w-4xl mx-auto">
       <PageHeader
-        title="Módulo IR"
+        title="Imposto de Renda"
         icon={FileText}
         actions={<>
           <select

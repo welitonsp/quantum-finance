@@ -17,7 +17,7 @@ export default function AnnualTaxSummaryPanel({
   onClassificationChange: (next: TaxClassification) => void;
   income: IncomeTaxClassification;
   onIncomeChange: (next: IncomeTaxClassification) => void;
-  /** Leva o resumo ao Módulo IR para simular o ajuste anual (só em memória). */
+  /** Leva o resumo à aba Imposto de Renda para simular o ajuste anual (só em memória). */
   onOpenInIR?: (summary: AnnualTaxSummary) => void;
 }) {
   const title = useId();
@@ -138,7 +138,7 @@ export default function AnnualTaxSummaryPanel({
       <p className="text-sm text-quantum-fgMuted">O arquivo traz só o ano, os itens acima e os totais. Não inclui descrições das rubricas, nome, CPF nem o PDF original.</p>
       {downloadError && <p role="alert" className="text-sm">Não foi possível baixar o resumo. Tente novamente.</p>}
       {onOpenInIR && <button type="button" onClick={() => onOpenInIR(summary)}
-        className="rounded border border-quantum-accent px-3 py-2 text-sm text-quantum-accent">Simular o ajuste anual no Módulo IR</button>}
+        className="rounded border border-quantum-accent px-3 py-2 text-sm text-quantum-accent">Simular o ajuste anual na aba Imposto de Renda</button>}
     </>}
   </section>;
 }

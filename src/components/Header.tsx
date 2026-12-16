@@ -21,7 +21,7 @@ const PAGE_TITLES: Record<string, string> = {
   debts:              'Dívidas',
   simulation:         'Simulação Monte Carlo',
   gemelo:             'Gêmeo Financeiro',
-  ir:                 'Módulo IR',
+  ir:                 'Imposto de Renda',
   shopping:           'Compras Inteligentes',
   'purchase-simulator': 'Simulador de Compra',
   'shared-finance':   'Finanças Compartilhadas',

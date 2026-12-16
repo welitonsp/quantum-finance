@@ -69,21 +69,21 @@ describe('painel do resumo para o Imposto de Renda', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Limpar tributação dos proventos' }));
     expect(screen.getByLabelText(/Tributação do provento: 900003/)).toHaveValue('pending');
   });
-  it('leva o resumo ao Módulo IR só quando o destino é oferecido', () => {
+  it('leva o resumo à aba Imposto de Renda só quando o destino é oferecido', () => {
     const onOpenInIR = vi.fn();
     const { unmount } = render(<AnnualTaxSummaryPanel payroll={payroll} earnings={{ 0: 'regular', 1: 'decimo' }}
       classification={emptyTaxClassification} onClassificationChange={() => {}}
       income={{ choices: { 0: 'taxable', 2: 'exempt', 3: 'taxable' }, suggested: new Set() }} onIncomeChange={() => {}}
       onOpenInIR={onOpenInIR} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Simular o ajuste anual no Módulo IR' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Simular o ajuste anual na aba Imposto de Renda' }));
     const prefill = prefillFromPayrollSummary(onOpenInIR.mock.calls[0]![0]);
     expect(prefill?.input).toMatchObject({ calendarYear: 2031, taxableIncomeCents: 610000, exclusive: { decimoCents: 50000 } });
     expect(prefill?.missingData).toHaveLength(2); // proventos sem tipo e descontos a revisar
     unmount();
     render(<Harness />);
-    expect(screen.queryByRole('button', { name: 'Simular o ajuste anual no Módulo IR' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Simular o ajuste anual na aba Imposto de Renda' })).toBeNull();
   });
-  it('a passagem ao Módulo IR fica só em memória e presa ao titular', () => {
+  it('a passagem à aba Imposto de Renda fica só em memória e presa ao titular', () => {
     const prefill = { input: { calendarYear: 2026, taxableIncomeCents: 1, withholdingCents: 0 }, missingData: [] };
     offerPayrollPrefill('uid-a', prefill);
     expect(peekPayrollPrefill('uid-b')).toBeUndefined();
