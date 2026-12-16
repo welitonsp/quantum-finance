@@ -33,13 +33,22 @@ const client = {
   rpc: vi.fn((...args: unknown[]) => { calls.push({ op: 'rpc', args }); return Promise.resolve(rpcResult); }),
   auth: { signOut, getSession, getUser },
 };
-const { mockLog, mockDownload } = vi.hoisted(() => ({ mockLog: vi.fn(), mockDownload: vi.fn(() => Promise.resolve()) }));
+const { mockLog, mockDownload, duringPrepare } = vi.hoisted(() => ({
+  mockLog: vi.fn(),
+  mockDownload: vi.fn<(...args: unknown[]) => void>(),
+  duringPrepare: vi.fn<() => Promise<void>>(),
+}));
 
 const pinned = vi.fn((_token: string) => client);
 vi.mock('../../api/supabase/client', () => ({ getSupabase: () => client, createSupabaseForAccessToken: (token: string) => pinned(token) }));
 
 vi.mock('../../lib/firebaseErrorHandling', () => ({ logSanitizedFirebaseError: mockLog }));
-vi.mock('../DataPrivacyService', () => ({ downloadUserExport: mockDownload }));
+vi.mock('../DataPrivacyService', () => ({
+  prepareUserExport: async (...args: unknown[]) => {
+    await duringPrepare();
+    return () => mockDownload(...args);
+  },
+}));
 
 import {
   exportAllUserDataSupabase, deleteUserAccountSupabase, logDataProcessingEventSupabase,
@@ -69,6 +78,13 @@ describe('exportAllUserDataSupabase', () => {
     await expect(exportAllUserDataSupabase('u1')).rejects.toThrow('REQUIRES_RECENT_LOGIN');
     expect(pinned).toHaveBeenCalledOnce();
     expect(pinned).toHaveBeenCalledWith('fixture-token-u1');
+    expect(mockDownload).not.toHaveBeenCalled();
+  });
+
+  it('não entrega a cópia se o titular mudar durante a preparação do arquivo', async () => {
+    duringPrepare.mockImplementationOnce(async () => { activeUid = 'u2'; });
+    await expect(exportAllUserDataSupabase('u1')).rejects.toThrow('REQUIRES_RECENT_LOGIN');
+    expect(duringPrepare).toHaveBeenCalledOnce();
     expect(mockDownload).not.toHaveBeenCalled();
   });
 
@@ -124,17 +140,28 @@ describe('exportAllUserDataSupabase', () => {
 
 describe('deleteUserAccountSupabase', () => {
   it('não dispara a exclusão quando a sessão muda ao terminar de preparar a cópia', async () => {
-    mockDownload.mockImplementationOnce(async () => { activeUid = 'u2'; });
+    mockDownload.mockImplementationOnce(() => { activeUid = 'u2'; });
     await expect(deleteUserAccountSupabase('u1')).rejects.toThrow('REQUIRES_RECENT_LOGIN');
     expect(client.rpc).not.toHaveBeenCalled();
     expect(signOut).not.toHaveBeenCalled();
   });
 
-  it('exporta, chama a RPC e encerra a sessão local', async () => {
+  it('não desconecta a nova sessão se o titular mudar enquanto a RPC responde', async () => {
+    client.rpc.mockImplementationOnce(async (...args: unknown[]) => {
+      calls.push({ op: 'rpc', args });
+      activeUid = 'u2';
+      return { data: null, error: null };
+    });
+    await deleteUserAccountSupabase('u1');
+    expect(client.rpc).toHaveBeenCalledWith('delete_my_account');
+    expect(signOut).not.toHaveBeenCalled();
+  });
+
+  it('exporta, chama a RPC e não encerra a sessão global', async () => {
     await deleteUserAccountSupabase('u1');
     expect(mockDownload).toHaveBeenCalledTimes(1);
     expect(calls.find((c) => c.op === 'rpc')?.args).toEqual(['delete_my_account']);
-    expect(signOut).toHaveBeenCalledWith({ scope: 'local' });
+    expect(signOut).not.toHaveBeenCalled();
   });
 
   it('sem login recente (QF401) pede novo login', async () => {

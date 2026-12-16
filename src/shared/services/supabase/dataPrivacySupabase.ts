@@ -2,7 +2,7 @@
 // exclusão da conta (RPC delete_my_account, com login recente, em cascata).
 import { createSupabaseForAccessToken, getSupabase } from '../../api/supabase/client';
 import { logSanitizedFirebaseError } from '../../lib/firebaseErrorHandling';
-import { downloadUserExport } from '../DataPrivacyService';
+import { prepareUserExport } from '../DataPrivacyService';
 import type { DataProcessingEventType, DataProcessingLogEntry } from '../DataProcessingLog';
 
 /** Tabelas exportadas e as colunas que dão ordem estável para paginar. */
@@ -126,8 +126,9 @@ async function exportWithBoundClient(uid: string, client: Awaited<ReturnType<typ
       if (isSessionError(err)) sessionRejected = true;
     }
   }
+  const deliver = await prepareUserExport(uid, collections, unavailableCollections);
   await currentSessionToken(uid);
-  await downloadUserExport(uid, collections, unavailableCollections);
+  deliver();
   return { unavailableCollections, sessionRejected };
 }
 
@@ -181,13 +182,8 @@ export async function deleteUserAccountSupabase(
     logSanitizedFirebaseError('data_delete_account', error);
     throw new Error('Não foi possível excluir a conta.');
   }
-  // O usuário não existe mais: encerra a sessão local para o app voltar ao login.
-  try {
-    await currentSessionToken(uid);
-    await getSupabase().auth.signOut({ scope: 'local' });
-  } catch (err) {
-    logSanitizedFirebaseError('data_delete_account', err);
-  }
+  // A conta removida foi a da sessão fixada. Não encerre a sessão global:
+  // o navegador pode ter trocado de titular durante a chamada.
 }
 
 /** "consent_granted" é gravado pelo gatilho do consentimento no banco, não pelo app. */
