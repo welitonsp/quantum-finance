@@ -1,6 +1,6 @@
 // src/features/transactions/components/TransactionToolbar.tsx
 // Barra de filtros, busca, ordenação, tabs e exportação
-import { useId, useState, type RefObject } from 'react';
+import { useEffect, useId, useRef, useState, type RefObject } from 'react';
 import toast from 'react-hot-toast';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -179,7 +179,23 @@ export function TransactionToolbar({
 
   const exportDate = () => new Date().toISOString().slice(0, 10);
 
+  // Cada exportação completa tem um número. Se o filtro mudar (ou ficar
+  // inválido) enquanto o histórico carrega, a leitura antiga é descartada e
+  // nenhum arquivo sai com um filtro que já não é o da tela.
+  const exportRequest = useRef(0);
+  useEffect(() => {
+    exportRequest.current += 1;
+    setExportingFull(false);
+  }, [filterFullHistory, invalidFilter]);
+  useEffect(() => () => { exportRequest.current += 1; }, []);
+
   function downloadLoaded(partial: boolean): void {
+    if (invalidFilter) return;
+    if (filtered.length === 0) {
+      // Nunca baixar um CSV só com o cabeçalho.
+      toast.error('Nenhum lançamento com este filtro para exportar. Nenhum arquivo foi gerado.');
+      return;
+    }
     const csv = transactionsToCSV(filtered, accountNames);
     downloadCSV(`quantum-finance-transacoes-${exportDate()}${partial ? '-parcial' : ''}.csv`, csv);
     setExportScopeOpen(false);
@@ -189,24 +205,36 @@ export function TransactionToolbar({
   }
 
   function handleExportClick(): void {
+    if (invalidFilter) return;
     // MOV01: com histórico incompleto, informar o recorte antes de baixar.
     if (hasMoreTransactions) setExportScopeOpen(open => !open);
     else downloadLoaded(false);
   }
 
   async function handleExportFull(): Promise<void> {
-    if (!loadReportTransactions || !filterFullHistory) return;
+    if (!loadReportTransactions || !filterFullHistory || invalidFilter) return;
+    const mine = ++exportRequest.current;
     setExportingFull(true);
     try {
       const all = await loadReportTransactions();
+      if (mine !== exportRequest.current) {
+        toast.error('O filtro mudou enquanto o histórico carregava. Nenhum arquivo foi gerado; exporte de novo.');
+        return;
+      }
       const rows = filterFullHistory(all);
+      if (rows.length === 0) {
+        toast.error('Nenhum lançamento com este filtro em todo o histórico. Nenhum arquivo foi gerado.');
+        return;
+      }
       downloadCSV(`quantum-finance-transacoes-${exportDate()}-completo.csv`, transactionsToCSV(rows, accountNames));
       setExportScopeOpen(false);
       toast.success(`${rows.length} lançamento(s) exportado(s) do histórico completo com o filtro atual.`);
     } catch {
-      toast.error('Não foi possível carregar todo o histórico. Nenhum arquivo foi gerado.');
+      if (mine === exportRequest.current) {
+        toast.error('Não foi possível carregar todo o histórico. Nenhum arquivo foi gerado.');
+      }
     } finally {
-      setExportingFull(false);
+      if (mine === exportRequest.current) setExportingFull(false);
     }
   }
 
@@ -346,7 +374,7 @@ export function TransactionToolbar({
               <span className="hidden sm:inline">Exportar CSV</span>
             </button>
 
-            {hasMoreTransactions && exportScopeOpen && (
+            {hasMoreTransactions && exportScopeOpen && !invalidFilter && (
               <div
                 id={`${fieldId}-export`}
                 role="dialog"
@@ -360,9 +388,12 @@ export function TransactionToolbar({
                 <button
                   type="button"
                   onClick={() => downloadLoaded(true)}
-                  className="w-full rounded-xl border border-quantum-border px-3 py-2 font-semibold text-quantum-fg hover:bg-quantum-bgSecondary"
+                  disabled={filtered.length === 0}
+                  className="w-full rounded-xl border border-quantum-border px-3 py-2 font-semibold text-quantum-fg hover:bg-quantum-bgSecondary disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  Baixar os {filtered.length} carregados (parcial)
+                  {filtered.length === 0
+                    ? 'Nenhum dos carregados tem este filtro'
+                    : `Baixar os ${filtered.length} carregados (parcial)`}
                 </button>
                 {loadReportTransactions && filterFullHistory && (
                   <button
