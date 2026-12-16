@@ -85,6 +85,39 @@ describe('Ajuste anual 2026 — casos manuais', () => {
     expect(r.fiscalYear).toBe(2027);
   });
 
+  it('A26-08: R$ 60.000,01 → entra na faixa parcial do redutor, limitado ao imposto da tabela', () => {
+    const r = computeAnnualAdjustment({ calendarYear: 2026, taxableIncomeCents: 6_000_001, withholdingCents: 0 });
+    // Simplificado: base 48.000,01; tabela 48.000,01 × 22,5% − 8.105,85 = 2.694,15.
+    expect(r.simplified?.calculationBaseCents).toBe(4_800_001);
+    expect(r.simplified?.tableTaxCents).toBe(269_415);
+    // Redutor parcial: 8.429,73 − 0,095575 × 60.000,01 = 2.695,23, limitado a 2.694,15.
+    expect(r.simplified?.reductionCents).toBe(269_415);
+    expect(r.simplified?.assessedTaxCents).toBe(0);
+    // Completa sem deduções: tabela 60.000,01 × 27,5% − 10.904,66 = 5.595,34; redutor 2.695,23.
+    expect(r.complete?.tableTaxCents).toBe(559_534);
+    expect(r.complete?.reductionCents).toBe(269_523);
+    expect(r.complete?.assessedTaxCents).toBe(290_011);
+    expect(r.best?.model).toBe('simplified');
+  });
+
+  it('A26-09: R$ 88.200,00 → último valor da faixa parcial, redutor de fração de centavo', () => {
+    const r = computeAnnualAdjustment({ calendarYear: 2026, taxableIncomeCents: 8_820_000, withholdingCents: 0 });
+    // Simplificado no teto: base 70.560,00; tabela 70.560 × 27,5% − 10.904,66 = 8.499,34.
+    expect(r.best?.model).toBe('simplified');
+    expect(r.best?.tableTaxCents).toBe(849_934);
+    // 8.429,73 − 0,095575 × 88.200,00 = 0,015 → 0,02 (meio para cima, com aviso).
+    expect(r.best?.reductionCents).toBe(2);
+    expect(r.best?.assessedTaxCents).toBe(849_932);
+    expect(r.warnings.some(w => w.startsWith('Redução'))).toBe(true);
+  });
+
+  it('A26-10: R$ 88.200,01 → sem redutor', () => {
+    const r = computeAnnualAdjustment({ calendarYear: 2026, taxableIncomeCents: 8_820_001, withholdingCents: 0 });
+    expect(r.best?.tableTaxCents).toBe(849_934);
+    expect(r.best?.reductionCents).toBe(0);
+    expect(r.best?.assessedTaxCents).toBe(849_934);
+  });
+
   it('A26-02: R$ 72.000,00 → R$ 3.387,01 com redução parcial', () => {
     const r = computeAnnualAdjustment({ calendarYear: 2026, taxableIncomeCents: 7_200_000, withholdingCents: 0 });
     expect(r.best?.model).toBe('simplified');
