@@ -122,3 +122,57 @@ describe('Movimentações — filtro por valor fora do mês do topo', () => {
     expect(within(status).getByRole('button', { name: 'Procurar em todos os meses' })).toBeInTheDocument();
   });
 });
+
+// MOV03 lote 1: a caixa de busca entende valores, faixas, comparações e meses.
+async function typeSearch(value: string) {
+  fireEvent.change(screen.getByRole('textbox', { name: 'Pesquisar descrição ou categoria' }), { target: { value } });
+  await act(async () => { await vi.advanceTimersByTimeAsync(400); });
+}
+
+describe('Movimentações — busca por valor na caixa de pesquisa', () => {
+  it('"250,00" na busca acha os lançamentos de R$ 250,00 em todos os meses', async () => {
+    renderPage();
+    await typeSearch('250,00');
+    await waitFor(() => expect(shownIds()).toEqual([]));
+    expect(screen.getByText(/Nada encontrado em dezembro de 2026/))
+      .toHaveTextContent('Há 3 lançamentos com este filtro em outros meses.');
+    fireEvent.click(screen.getByRole('button', { name: 'Procurar em todos os meses' }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(400); });
+    await waitFor(() => expect(shownIds().sort()).toEqual(['ago-250', 'out-250', 'set-250']));
+  });
+
+  it('">1000" acha só o lançamento acima de mil reais', async () => {
+    renderPage();
+    await typeSearch('>1000');
+    expect(resultCount(1)).toBeInTheDocument();
+    expect(screen.getByText('Lançamento dez-b')).toBeInTheDocument();
+  });
+
+  it('"agosto 250" procura em agosto e aponta o lançamento fora do mês do topo', async () => {
+    renderPage();
+    await typeSearch('agosto 250');
+    expect(screen.getByText(/Nada encontrado em dezembro de 2026/))
+      .toHaveTextContent('Há 1 lançamento com este filtro em outros meses.');
+  });
+
+  it('valor mal digitado mostra o aviso e não esconde a causa', async () => {
+    renderPage();
+    await typeSearch('>abc');
+    expect(screen.getByRole('alert')).toHaveTextContent('Confira o valor. Use 93,56 ou 1.234,56.');
+    expect(screen.queryByText(/em outros meses/)).not.toBeInTheDocument();
+  });
+
+  it('mínimo maior que o máximo nos filtros avançados mostra o aviso', async () => {
+    renderPage();
+    await typeValue('Valor mínimo', '500,00');
+    await typeValue('Valor máximo', '100,00');
+    expect(screen.getByRole('alert')).toHaveTextContent('O valor mínimo supera o máximo.');
+    expect(screen.getByRole('button', { name: 'Exportar CSV' })).toBeDisabled();
+  });
+
+  it('a caixa de busca explica o que aceita para leitores de tela', () => {
+    renderPage();
+    const input = screen.getByRole('textbox', { name: 'Pesquisar descrição ou categoria' });
+    expect(input).toHaveAccessibleDescription(/valor exato como 250,00/);
+  });
+});

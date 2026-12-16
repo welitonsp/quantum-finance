@@ -117,10 +117,13 @@ export function applyTransactionFilters(annotatedList: Transaction[], c: Transac
 
 // ─── Hook ─────────────────────────────────────────────────────────────────────
 
+// Objeto fixo: um `{}` novo a cada render refaria o filtro sem necessidade.
+const NO_NAMES: Names = {};
+
 export function useTransactionFilters(
   transactions: Transaction[],
   categories:   UserCategory[],
-  names: Names = {},
+  names: Names = NO_NAMES,
   control?: { text: string; change: (s: string) => void; query: Query },
 ) {
   // ── Estado de filtros ──────────────────────────────────────────────────────

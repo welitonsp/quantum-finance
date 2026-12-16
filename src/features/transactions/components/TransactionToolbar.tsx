@@ -28,6 +28,8 @@ interface ActiveFilter {
 }
 
 interface TransactionToolbarProps {
+  /** Filtro com erro: a exportação fica bloqueada para não gerar um CSV vazio ou errado. */
+  invalidFilter?: string;
   // Search
   localSearch: string;
   onSearchChange: (value: string) => void;
@@ -168,6 +170,7 @@ export function TransactionToolbar({
   reportMonth,
   setReportMonth,
   searchRef,
+  invalidFilter,
 }: TransactionToolbarProps) {
   const fieldId = useId();
   const [generatingReport, setGeneratingReport] = useState(false);
@@ -235,11 +238,15 @@ export function TransactionToolbar({
             ref={searchRef}
             type="text"
             aria-label="Pesquisar descrição ou categoria"
-            placeholder="Pesquisar descrição ou categoria... (Alt+F)"
+            aria-describedby={`${fieldId}-dica`}
+            placeholder="Descrição, valor (250,00), >500 ou mês... (Alt+F)"
             value={localSearch}
             onChange={e => onSearchChange(e.target.value)}
             className="input-quantum min-h-11 pl-10 pr-11 py-2.5 text-sm"
           />
+          <span id={`${fieldId}-dica`} className="sr-only">
+            Também aceita valor exato como 250,00, faixa como 100 a 300, comparação como maior que 500, mês como março ou data como 05/12/2026.
+          </span>
           {localSearch && (
             <button
               onClick={() => onSearchChange('')}
@@ -328,11 +335,12 @@ export function TransactionToolbar({
           <div className="sm:relative">
             <button
               onClick={handleExportClick}
+              disabled={!!invalidFilter}
               aria-expanded={hasMoreTransactions ? exportScopeOpen : undefined}
               aria-controls={hasMoreTransactions ? `${fieldId}-export` : undefined}
               aria-label="Exportar CSV"
-              className="flex min-h-11 min-w-11 items-center justify-center gap-2 px-2.5 py-2 bg-quantum-card border border-quantum-border rounded-xl text-xs font-semibold text-quantum-fgMuted hover:text-quantum-fg hover:border-quantum-accent/40 transition-colors"
-              title="Exportar transações filtradas como CSV"
+              className="flex min-h-11 min-w-11 items-center justify-center gap-2 px-2.5 py-2 bg-quantum-card border border-quantum-border rounded-xl text-xs font-semibold text-quantum-fgMuted hover:text-quantum-fg hover:border-quantum-accent/40 transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+              title={invalidFilter ? 'Corrija o filtro para exportar' : 'Exportar transações filtradas como CSV'}
             >
               <Download className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Exportar CSV</span>

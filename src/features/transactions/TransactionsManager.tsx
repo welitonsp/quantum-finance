@@ -101,6 +101,8 @@ export default function TransactionsManager({
   const categories = providedCategories ?? loadedCategories;
   const { accounts } = useAccounts(effectiveUid);
   const accountNames = useMemo(() => new Map(accounts.map((a) => [a.id, a.name])), [accounts]);
+  // MOV03: a busca também encontra lançamentos pelo nome da conta.
+  const searchNames = useMemo(() => ({ accounts: accountNames }), [accountNames]);
 
   // ── Alertas de assinaturas ────────────────────────────────────────────────
   const subscriptionAlerts = useSubscriptionAlerts(recurringTasks, transactions);
@@ -146,7 +148,8 @@ export default function TransactionsManager({
     activeFilters,
     clearAllFilters,
     filterTransactions,
-  } = useTransactionFilters(transactions, categories);
+    invalid,
+  } = useTransactionFilters(transactions, categories, searchNames);
 
   // MOV01: exportação completa = histórico inteiro com o mesmo filtro da tela,
   // inclusive a categoria aplicada no servidor (nunca itens de outro filtro).
@@ -383,7 +386,14 @@ export default function TransactionsManager({
         reportMonth={reportMonth}
         setReportMonth={setReportMonth}
         searchRef={searchRef}
+        {...(invalid ? { invalidFilter: invalid } : {})}
       />
+
+      {invalid && (
+        <p role="alert" className="border-b border-quantum-border bg-quantum-red/10 px-4 py-2 text-xs text-quantum-red">
+          {invalid}
+        </p>
+      )}
 
       {outsidePeriod && outsideMatches > 0 && (
         <div role="status" className="flex flex-wrap items-center gap-2 border-b border-quantum-border px-4 py-2 text-xs text-quantum-fgMuted">
