@@ -2,7 +2,7 @@
 // Lista de transações: virtualizada ou por grupos, com botão "Carregar mais"
 import { type RefObject } from 'react';
 import { AnimatePresence } from 'framer-motion';
-import { Filter, RotateCcw, ChevronDown } from 'lucide-react';
+import { Filter, RotateCcw, ChevronDown, Search } from 'lucide-react';
 import type { VirtualItem, Virtualizer } from '@tanstack/react-virtual';
 import type { Transaction } from '../../../shared/types/transaction';
 import type { Centavos } from '../../../shared/types/money';
@@ -47,6 +47,8 @@ interface TransactionListProps {
   isLoadingMore: boolean;
   loadedCount?: number | undefined;
   onLoadMore: () => Promise<void>;
+  /** Filtro ativo e mais histórico no servidor: procurar com o mesmo filtro em todo o histórico. */
+  onSearchFullHistory?: (() => void) | undefined;
 }
 
 export function TransactionList({
@@ -69,6 +71,7 @@ export function TransactionList({
   isLoadingMore,
   loadedCount,
   onLoadMore,
+  onSearchFullHistory,
 }: TransactionListProps) {
   return (
     <div ref={listRef} className="flex-1 overflow-y-auto p-4 md:p-5 space-y-3 custom-scrollbar">
@@ -86,13 +89,20 @@ export function TransactionList({
                 : 'Nenhum resultado encontrado'}
             </p>
             <p className="text-xs text-quantum-fgMuted">
-              {hasMoreTransactions
+              {hasMoreTransactions && onSearchFullHistory
+                ? 'A busca olhou só os lançamentos carregados. Procure com o mesmo filtro em todo o histórico.'
+                : hasMoreTransactions
                 ? 'Carregue mais movimentações para continuar procurando.'
                 : activeFiltersCount > 0
                 ? 'Verifique se o mês selecionado corresponde ao período filtrado ou limpe os filtros.'
                 : 'Tente ajustar os filtros ou importar um extrato bancário.'}
             </p>
           </div>
+          {hasMoreTransactions && onSearchFullHistory && (
+            <button type="button" onClick={onSearchFullHistory} className="btn-quantum-primary flex min-h-11 items-center gap-2 px-4 text-sm">
+              <Search className="w-4 h-4" aria-hidden="true" /> Procurar no histórico completo
+            </button>
+          )}
           {activeFiltersCount > 0 && (
             <button onClick={onClearAllFilters} className="btn-quantum-secondary flex items-center gap-2 text-xs">
               <RotateCcw className="w-3.5 h-3.5" /> Limpar filtros

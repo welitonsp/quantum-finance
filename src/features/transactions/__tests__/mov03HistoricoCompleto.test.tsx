@@ -136,4 +136,20 @@ describe('Movimentações — busca no histórico completo', () => {
     await typeSearch('>abc');
     expect(botao()).not.toBeInTheDocument();
   });
+
+  it('lista vazia oferece a mesma busca no histórico completo (relato: "250,00" no período Tudo)', async () => {
+    renderPage();
+    await typeSearch('250,00');
+    expect(screen.getByText('A busca olhou só os lançamentos carregados. Procure com o mesmo filtro em todo o histórico.')).toBeInTheDocument();
+    expect(screen.queryByText('Carregue mais movimentações para continuar procurando.')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Procurar no histórico completo' }));
+    const painel = await screen.findByRole('region', { name: 'Resultado em todo o histórico' });
+    expect(within(painel).getByRole('status')).toHaveTextContent('Em todo o histórico: 3 lançamentos com este filtro.');
+    expect(getTransactions).toHaveBeenCalledTimes(1);
+  });
+
+  it('lista vazia sem filtro não oferece a busca no histórico completo', () => {
+    renderPage();
+    expect(screen.queryByRole('button', { name: 'Procurar no histórico completo' })).not.toBeInTheDocument();
+  });
 });
