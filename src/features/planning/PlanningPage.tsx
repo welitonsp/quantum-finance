@@ -1,12 +1,13 @@
 import { PageHeader } from '../../shared/components/ui/PageHeader';
 import { useMemo } from 'react';
-import { Target, BookMarked } from 'lucide-react';
+import { Target, BookMarked, Banknote, ChevronRight } from 'lucide-react';
 import { useTransactions } from '../../hooks/useTransactions';
 import { useFinancialMetrics } from '../../hooks/useFinancialMetrics';
 import { useAccounts } from '../../hooks/useAccounts';
 import BudgetWidget from '../../components/BudgetWidget';
 import GoalsPanel from '../../components/GoalsPanel';
 import { LoadingPage } from '../../shared/components/ui';
+import { useNavigation } from '../../contexts/NavigationContext';
 import { toCentavos } from '../../shared/types/money';
 import type { Centavos } from '../../shared/types/money';
 
@@ -16,6 +17,7 @@ interface Props {
 
 export default function PlanningPage({ uid }: Props) {
   const { transactions, loading } = useTransactions(uid);
+  const { setCurrentPage } = useNavigation();
 
   const { accounts } = useAccounts(uid);
   const hoje = new Date();
@@ -41,6 +43,20 @@ export default function PlanningPage({ uid }: Props) {
         title="Planejamento"
         subtitle="Orçamentos por categoria e metas de poupança"
       />
+
+      {/* Atalho para a renda conferida (D1 da P15: módulo próprio, com atalho aqui) */}
+      <button
+        type="button"
+        onClick={() => setCurrentPage('remuneracao')}
+        className="flex min-h-11 w-full items-center gap-3 rounded-xl border border-quantum-border bg-quantum-card px-4 py-3 text-left text-sm hover:border-quantum-accent/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-quantum-accent"
+      >
+        <Banknote aria-hidden="true" className="h-4 w-4 shrink-0 text-quantum-fgMuted" />
+        <span className="min-w-0 flex-1">
+          <span className="block font-semibold text-quantum-fg">Abrir Remuneração</span>
+          <span className="block text-quantum-fgMuted">Confira contracheque e ficha anual antes de planejar a renda do mês.</span>
+        </span>
+        <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-quantum-fgMuted" />
+      </button>
 
       {/* Orçamentos */}
       <section aria-labelledby="budgets-heading">
