@@ -66,7 +66,7 @@ function Comparison({ primary }: { primary: RhnetPreview }) {
   const { state, read, clear } = useLocalPayslip();
   const monthly = state.type === 'ready' && state.document.kind === 'monthly' ? state.document.preview : null;
   const result = monthly ? compareRhnetPayslips(primary, monthly, confirmed) : null;
-  return <fieldset className="mt-4 space-y-2 rounded-lg border border-quantum-fgMuted/25 p-3">
+  return <fieldset className="min-w-0 mt-4 space-y-2 rounded-lg border border-quantum-fgMuted/25 p-3">
     <legend className="px-1 text-sm font-semibold">Por que o líquido mudou?</legend>
     <label htmlFor={inputId} className="block text-sm">Selecionar outro mês em PDF</label>
     <input id={inputId} type="file" accept="application/pdf,.pdf" className="block max-w-full text-sm"
@@ -100,7 +100,7 @@ function AnnualSourceReview({ annual }: { annual: AnnualPayroll }) {
   const { state, read, clear } = useLocalPayslip();
   const monthly = state.type === 'ready' && state.document.kind === 'monthly' ? state.document.preview : null;
   const check = monthly ? compareAnnualToPayslip(annual, monthly, confirmed) : null;
-  return <fieldset className="space-y-2 rounded-lg border border-quantum-fgMuted/25 p-3 text-sm">
+  return <fieldset className="min-w-0 space-y-2 rounded-lg border border-quantum-fgMuted/25 p-3 text-sm">
     <legend className="px-1 font-semibold">Conferir ficha com contracheque</legend>
     <p className="text-quantum-fgMuted">Compare os valores da mesma folha. Esta conferência não junta os documentos, não confirma depósito nem faz lançamentos.</p>
     <label htmlFor={inputId} className="block">Selecionar contracheque mensal para conferência</label>
