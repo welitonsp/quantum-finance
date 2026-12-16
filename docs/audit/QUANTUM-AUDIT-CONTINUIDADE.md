@@ -1,5 +1,7 @@
 # Continuidade da auditoria Quantum Finance
 
+> **FT01 · revisão de 15/12/2026** — [#982](https://github.com/welitonsp/quantum-finance/pull/982) trata entradas ambíguas no cartão sem presumir estorno. Veja o estado e as evidências na [fila operacional](../PENDENCIAS.md). Validação funcional no ambiente real ainda pendente.
+
 > **15/12/2026** — Consulte a [revisão do código e do catálogo hospedado](REVISAO-2026-12-15.md) e a [fila para a próxima IA](../PENDENCIAS.md). As referências abaixo à ausência do gatilho de transferências e à implantação pendente de MFA refletem consultas antigas. Não reaplique migrations por esses registros.
 
 Atualizado em 7 de dezembro de 2026. O baseline da auditoria permanece em `f5cd770c6dc1bdde5af29c040eae94d21d27d660`. A base usada para verificar transferências é `3cd55f048743656606a55e24360b4d49ebde079b` (PR #700).

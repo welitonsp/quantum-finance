@@ -4,7 +4,7 @@ import { CalendarClock, CreditCard, Wallet } from 'lucide-react';
 import { formatBRL, toCentavos, type Centavos } from '../../shared/types/money';
 import type { RecurringTask, CreditCardWithMetrics, Transaction } from '../../shared/types/transaction';
 import { getTransactionAbsCentavos, isExpense, isIncome, isInvoicePayment } from '../../utils/transactionUtils';
-import { hasPaymentDateThrough, invoiceCompetenciaForDate, looksLikeCardPaymentLine } from '../../lib/cardProjection';
+import { hasPaymentDateThrough, invoiceCompetenciaForDate, isExplicitCardCreditLine } from '../../lib/cardProjection';
 import { cardDateForDay, nextCardMonthlyDate } from '../../lib/cardCalendar';
 import { nextPendingRecurringDueDate } from '../../features/simulation/recurringDueDate';
 
@@ -87,7 +87,7 @@ function invoiceAmountForCompetencia(
     if (!txDate) continue;
     // Mesma regra de projectCardInvoices: estorno no cartão abate a fatura da data.
     if (isIncome(tx.type)) {
-      if (!looksLikeCardPaymentLine(tx.description) && invoiceCompetenciaForDate(txDate, closingDay) === competencia) creditsCents += cents;
+      if (isExplicitCardCreditLine(tx.description) && invoiceCompetenciaForDate(txDate, closingDay) === competencia) creditsCents += cents;
       continue;
     }
     if (!isExpense(tx.type)) continue;
