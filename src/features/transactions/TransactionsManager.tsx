@@ -60,6 +60,12 @@ interface Props {
   onAddNew?: () => void;
   /** MOV01: período da tela (mês do topo, ano, intervalo) aplicado ao histórico completo. */
   fullHistoryScope?: (tx: Transaction) => boolean;
+  /**
+   * Lançamentos carregados que ficam fora do período da tela (ex.: outros meses
+   * quando a tela está no mês do topo). Com um filtro da lista ativo, a tela
+   * avisa quantos deles o mesmo filtro encontraria e oferece ver todo o período.
+   */
+  outsidePeriod?: { label: string; transactions: Transaction[]; onShowAll: () => void };
   // ── Recorrentes (para alertas de assinaturas) ────────────────────────────
   recurringTasks?: import('../../shared/types/transaction').RecurringTask[];
 }
@@ -87,6 +93,7 @@ export default function TransactionsManager({
   onAddNew,
   recurringTasks = [],
   fullHistoryScope,
+  outsidePeriod,
 }: Props) {
   // `auth` só existe no build Firebase (no Supabase o uid sempre vem por prop)
   const effectiveUid = uid ?? auth?.currentUser?.uid ?? '';
@@ -148,6 +155,15 @@ export default function TransactionsManager({
     const inPeriod = fullHistoryScope ? all.filter(fullHistoryScope) : all;
     return filterTransactions(category ? inPeriod.filter(tx => tx.category === category) : inPeriod);
   }, [filterTransactions, serverCategoryFilter, fullHistoryScope]);
+
+  // O filtro da lista só olha o período da tela. Quando ele não acha nada ali
+  // (ou acha pouco), conta quantos lançamentos de fora do período ele acharia.
+  const outsideMatches = useMemo(
+    () => (outsidePeriod && activeFilters.length > 0
+      ? filterTransactions(outsidePeriod.transactions).length
+      : 0),
+    [outsidePeriod, activeFilters.length, filterTransactions],
+  );
 
   // ── Seleção e ações em lote (hook extraído) ───────────────────────────────
   const {
@@ -368,6 +384,26 @@ export default function TransactionsManager({
         setReportMonth={setReportMonth}
         searchRef={searchRef}
       />
+
+      {outsidePeriod && outsideMatches > 0 && (
+        <div role="status" className="flex flex-wrap items-center gap-2 border-b border-quantum-border px-4 py-2 text-xs text-quantum-fgMuted">
+          <p className="min-w-0 flex-1">
+            {filtered.length === 0
+              ? `Nada encontrado em ${outsidePeriod.label}. `
+              : `Mostrando só ${outsidePeriod.label}. `}
+            {outsideMatches === 1
+              ? 'Há 1 lançamento com este filtro em outros meses.'
+              : `Há ${outsideMatches} lançamentos com este filtro em outros meses.`}
+          </p>
+          <button
+            type="button"
+            onClick={outsidePeriod.onShowAll}
+            className="min-h-11 rounded-lg border border-quantum-accent/40 px-3 py-1.5 text-xs font-medium text-quantum-fg hover:bg-quantum-accent/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-quantum-accent"
+          >
+            Procurar em todos os meses
+          </button>
+        </div>
+      )}
 
       {searching && hasMoreTransactions && (
         <p role="status" className="border-b border-quantum-border px-4 py-2 text-xs text-quantum-fgMuted">
