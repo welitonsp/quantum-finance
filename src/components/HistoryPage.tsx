@@ -14,6 +14,11 @@ import { isInDisplayedMonth } from '../hooks/useFinancialData';
 
 type PeriodKind = HistoryPeriod['kind'];
 
+const MONTH_NAMES = [
+  'janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho',
+  'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro',
+];
+
 const PERIOD_OPTIONS: Array<{ kind: PeriodKind; label: string }> = [
   { kind: 'month', label: 'Mês do topo' },
   { kind: 'year',  label: 'Ano inteiro' },
@@ -146,6 +151,22 @@ export default function HistoryPage({
     }
     return (tx: Transaction) => filterTransactionsByPeriod([tx], period).length === 1;
   }, [period, currentMonth, currentYear, activeModule]);
+
+  // O filtro da lista só procura no período da tela. No mês do topo, os outros
+  // lançamentos carregados ficam disponíveis para a lista avisar quantos o mesmo
+  // filtro acharia fora do mês e oferecer "Tudo" (ex.: R$ 250,00 em outro mês).
+  const outsidePeriod = useMemo(() => {
+    if (period.kind !== 'month' || !allTransactions) return undefined;
+    const inMonth = new Set(monthTransactions.map(tx => tx.id));
+    const label = currentMonth !== undefined && currentMonth >= 1 && currentMonth <= 12
+      ? `${MONTH_NAMES[currentMonth - 1]} de ${currentYear}`
+      : 'o mês do topo';
+    return {
+      label,
+      transactions: filterTransactionsByPeriod(allTransactions, { kind: 'all' }).filter(tx => !inMonth.has(tx.id)),
+      onShowAll: () => setPeriodKind('all'),
+    };
+  }, [period.kind, allTransactions, monthTransactions, currentMonth, currentYear]);
 
   const years = useMemo(() => {
     const set = new Set<number>([currentYear, new Date().getFullYear()]);
@@ -297,6 +318,7 @@ export default function HistoryPage({
           {...(serverCategoryFilter !== undefined ? { serverCategoryFilter } : {})}
           {...(onAddNew ? { onAddNew } : {})}
           {...(fullHistoryScope ? { fullHistoryScope } : {})}
+          {...(outsidePeriod ? { outsidePeriod } : {})}
         />
       </motion.div>
     </div>
