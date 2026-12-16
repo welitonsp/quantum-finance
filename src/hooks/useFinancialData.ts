@@ -22,6 +22,21 @@ function resolveDate(raw: unknown): Date | null {
   return isNaN(d.getTime()) ? null : d;
 }
 
+/**
+ * Regra da lista do mês do topo (módulo de conta + mês/ano da data). Exportada
+ * para que a exportação do histórico completo use exatamente o mesmo recorte.
+ */
+export function isInDisplayedMonth(t: Transaction, activeModule: string, currentMonth: number, currentYear: number): boolean {
+  const txAccount = t.account || 'conta_corrente';
+  if (activeModule !== 'geral' && txAccount !== activeModule) return false;
+  const rawDate = t.date || t.createdAt;
+  if (!rawDate) return false;
+  const txDate = resolveDate(rawDate);
+  return txDate !== null &&
+         (txDate.getMonth() + 1 === currentMonth) &&
+         (txDate.getFullYear() === currentYear);
+}
+
 function txValueCents(tx: Transaction): Centavos {
   return getTransactionCentavos(tx) ?? (0 as Centavos);
 }
@@ -73,16 +88,7 @@ export function useFinancialData(
 
   const displayedTransactions = useMemo(() => {
     if (!transactions) return [];
-    return transactions.filter(t => {
-      const txAccount = t.account || 'conta_corrente';
-      if (activeModule !== 'geral' && txAccount !== activeModule) return false;
-      const rawDate = t.date || t.createdAt;
-      if (!rawDate) return false;
-      const txDate = resolveDate(rawDate);
-      return txDate !== null &&
-             (txDate.getMonth() + 1 === currentMonth) &&
-             (txDate.getFullYear() === currentYear);
-    });
+    return transactions.filter(t => isInDisplayedMonth(t, activeModule, currentMonth, currentYear));
   }, [transactions, activeModule, currentMonth, currentYear]);
 
   const moduleBalances = useMemo((): ModuleBalances => {

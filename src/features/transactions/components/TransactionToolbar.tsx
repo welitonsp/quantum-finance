@@ -85,6 +85,13 @@ interface TransactionToolbarProps {
   transactions: Transaction[];
   /** Histórico completo para o relatório mensal (a lista da tela é só uma janela). */
   loadReportTransactions?: () => Promise<Transaction[]>;
+  /** Há lançamentos mais antigos ainda não carregados: o recorte atual é parcial. */
+  hasMoreTransactions?: boolean;
+  /**
+   * Aplica ao histórico completo exatamente o filtro da tela (inclusive a
+   * categoria filtrada no servidor). Sem ele, não se oferece exportação completa.
+   */
+  filterFullHistory?: (all: Transaction[]) => Transaction[];
   /** Nome de cada conta por id, para a coluna Conta do CSV. */
   accountNames?: ReadonlyMap<string, string>;
 
@@ -152,6 +159,8 @@ export function TransactionToolbar({
   accountNames,
   transactions,
   loadReportTransactions,
+  hasMoreTransactions = false,
+  filterFullHistory,
   reportPickerOpen,
   setReportPickerOpen,
   reportYear,
@@ -162,6 +171,41 @@ export function TransactionToolbar({
 }: TransactionToolbarProps) {
   const fieldId = useId();
   const [generatingReport, setGeneratingReport] = useState(false);
+  const [exportScopeOpen, setExportScopeOpen] = useState(false);
+  const [exportingFull, setExportingFull] = useState(false);
+
+  const exportDate = () => new Date().toISOString().slice(0, 10);
+
+  function downloadLoaded(partial: boolean): void {
+    const csv = transactionsToCSV(filtered, accountNames);
+    downloadCSV(`quantum-finance-transacoes-${exportDate()}${partial ? '-parcial' : ''}.csv`, csv);
+    setExportScopeOpen(false);
+    toast.success(partial
+      ? `CSV parcial: ${filtered.length} lançamento(s) dos carregados.`
+      : `${filtered.length} lançamento(s) exportado(s).`);
+  }
+
+  function handleExportClick(): void {
+    // MOV01: com histórico incompleto, informar o recorte antes de baixar.
+    if (hasMoreTransactions) setExportScopeOpen(open => !open);
+    else downloadLoaded(false);
+  }
+
+  async function handleExportFull(): Promise<void> {
+    if (!loadReportTransactions || !filterFullHistory) return;
+    setExportingFull(true);
+    try {
+      const all = await loadReportTransactions();
+      const rows = filterFullHistory(all);
+      downloadCSV(`quantum-finance-transacoes-${exportDate()}-completo.csv`, transactionsToCSV(rows, accountNames));
+      setExportScopeOpen(false);
+      toast.success(`${rows.length} lançamento(s) exportado(s) do histórico completo com o filtro atual.`);
+    } catch {
+      toast.error('Não foi possível carregar todo o histórico. Nenhum arquivo foi gerado.');
+    } finally {
+      setExportingFull(false);
+    }
+  }
 
   async function handleMonthlyReport(): Promise<void> {
     const pad = (n: number) => String(n).padStart(2, '0');
@@ -281,19 +325,51 @@ export function TransactionToolbar({
             <span className="hidden sm:inline">Histórico</span>
           </button>
 
-          <button
-            onClick={() => {
-              const csv = transactionsToCSV(filtered, accountNames);
-              const date = new Date().toISOString().slice(0, 10);
-              downloadCSV(`quantum-finance-transacoes-${date}.csv`, csv);
-            }}
-            aria-label="Exportar CSV"
-            className="flex min-h-11 min-w-11 items-center justify-center gap-2 px-2.5 py-2 bg-quantum-card border border-quantum-border rounded-xl text-xs font-semibold text-quantum-fgMuted hover:text-quantum-fg hover:border-quantum-accent/40 transition-colors"
-            title="Exportar transações filtradas como CSV"
-          >
-            <Download className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Exportar CSV</span>
-          </button>
+          <div className="sm:relative">
+            <button
+              onClick={handleExportClick}
+              aria-expanded={hasMoreTransactions ? exportScopeOpen : undefined}
+              aria-controls={hasMoreTransactions ? `${fieldId}-export` : undefined}
+              aria-label="Exportar CSV"
+              className="flex min-h-11 min-w-11 items-center justify-center gap-2 px-2.5 py-2 bg-quantum-card border border-quantum-border rounded-xl text-xs font-semibold text-quantum-fgMuted hover:text-quantum-fg hover:border-quantum-accent/40 transition-colors"
+              title="Exportar transações filtradas como CSV"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Exportar CSV</span>
+            </button>
+
+            {hasMoreTransactions && exportScopeOpen && (
+              <div
+                id={`${fieldId}-export`}
+                role="dialog"
+                aria-label="Escopo da exportação"
+                className="absolute inset-x-0 top-full z-50 mt-2 space-y-2 rounded-2xl border border-quantum-border bg-quantum-card p-3 text-xs shadow-2xl sm:left-auto sm:right-0 sm:w-72"
+              >
+                <p className="text-quantum-fg">
+                  Só parte do histórico está carregada: {transactions.length} lançamento(s).
+                  O filtro atual encontrou {filtered.length} entre eles. Lançamentos mais antigos ficam de fora.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => downloadLoaded(true)}
+                  className="w-full rounded-xl border border-quantum-border px-3 py-2 font-semibold text-quantum-fg hover:bg-quantum-bgSecondary"
+                >
+                  Baixar os {filtered.length} carregados (parcial)
+                </button>
+                {loadReportTransactions && filterFullHistory && (
+                  <button
+                    type="button"
+                    onClick={() => { void handleExportFull(); }}
+                    disabled={exportingFull}
+                    aria-busy={exportingFull}
+                    className="w-full rounded-xl border border-quantum-accent/30 bg-quantum-accent/15 px-3 py-2 font-semibold text-quantum-accent hover:bg-quantum-accent/25 disabled:opacity-60 disabled:cursor-wait"
+                  >
+                    {exportingFull ? 'Carregando histórico…' : 'Carregar todo o histórico e exportar com este filtro'}
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
 
           {/* Monthly report picker */}
           <div className="sm:relative">
