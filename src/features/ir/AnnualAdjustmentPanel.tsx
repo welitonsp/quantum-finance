@@ -1,8 +1,9 @@
-import { useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { Calculator, ChevronDown, ChevronUp } from 'lucide-react';
 import { formatBRL } from '../../shared/types/money';
 import { parseBRLToCents } from '../transactions/transactionGroupUtils';
 import { computeAnnualAdjustment, type AnnualInput, type AnnualOption } from './tax/taxEngine';
+import { rememberTaxSimulation, snapshotFromResult } from './tax/taxChat';
 import { rulesFor } from './tax/rules2026';
 import type { PayrollTaxPrefill } from './tax/fromPayrollSummary';
 
@@ -38,7 +39,7 @@ function initialFields(prefill?: PayrollTaxPrefill): Record<MoneyField, string> 
   };
 }
 
-export default function AnnualAdjustmentPanel({ prefill }: { prefill?: PayrollTaxPrefill }) {
+export default function AnnualAdjustmentPanel({ prefill, uid = '' }: { prefill?: PayrollTaxPrefill; uid?: string }) {
   const title = useId();
   const calendarYear = prefill?.input.calendarYear ?? DEFAULT_YEAR;
   const hasRules = rulesFor(calendarYear) !== null;
@@ -82,6 +83,12 @@ export default function AnnualAdjustmentPanel({ prefill }: { prefill?: PayrollTa
   );
   // Itens da ficha ainda a revisar também deixam o resultado parcial.
   const partial = result?.status === 'partial' || (prefill?.missingData.length ?? 0) > 0;
+  const prefillMissing = prefill?.missingData.length ?? 0;
+  // Deixa o resultado do motor disponível para o chat da Quantum AI (só em memória).
+  useEffect(() => {
+    const snapshot = result ? snapshotFromResult(result) : null;
+    rememberTaxSimulation(uid, snapshot ? { ...snapshot, missingCount: snapshot.missingCount + prefillMissing } : null);
+  }, [uid, result, prefillMissing]);
   const missing = [...(prefill?.missingData ?? []), ...(result?.missingData ?? [])];
   const depCount = parsed.input.dependents ?? 0;
 

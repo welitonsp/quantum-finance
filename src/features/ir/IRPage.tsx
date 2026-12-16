@@ -89,7 +89,7 @@ export default function IRPage({ uid }: Props) {
         </div>
       </div>
 
-      <AnnualAdjustmentPanel {...(payrollPrefill ? { prefill: payrollPrefill } : {})} />
+      <AnnualAdjustmentPanel uid={uid} {...(payrollPrefill ? { prefill: payrollPrefill } : {})} />
 
       {loading ? (
         <p role="status" className="p-8 text-center text-sm text-quantum-fgMuted">
