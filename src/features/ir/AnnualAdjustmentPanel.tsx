@@ -5,6 +5,7 @@ import { parseBRLToCents } from '../transactions/transactionGroupUtils';
 import { computeAnnualAdjustment, type AnnualInput, type AnnualOption } from './tax/taxEngine';
 import { rememberTaxSimulation, snapshotFromResult } from './tax/taxChat';
 import { rulesFor } from './tax/rules2026';
+import TaxPlanningPanel from './TaxPlanningPanel';
 import type { PayrollTaxPrefill } from './tax/fromPayrollSummary';
 
 type MoneyField =
@@ -177,6 +178,7 @@ export default function AnnualAdjustmentPanel({ prefill, uid = '' }: { prefill?:
               </ul>
             </div>
           )}
+          <TaxPlanningPanel input={parsed.input} />
         </div>
       )}
 

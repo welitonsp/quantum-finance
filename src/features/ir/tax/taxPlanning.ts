@@ -73,15 +73,15 @@ function modalityRecommendation(result: AnnualResult): PlanRecommendation | null
   const savings = Math.abs(diff);
   return {
     id: 'modalidade',
-    title: `Declarar no modelo ${better}`,
+    title: `Usar a declaração ${better}`,
     status: savings > 0 ? 'ELIGIBLE' : 'NO_BENEFIT',
     savingsCents: savings,
     outlayCents: 0,
     netBenefitCents: savings,
     deadline: null,
     explanation: savings > 0
-      ? `Com os valores informados, o modelo ${better} gera ${money(savings)} a menos de imposto do que o outro.`
-      : 'Os dois modelos dão o mesmo imposto; a simplificada dispensa guardar comprovantes de deduções.',
+      ? `Com os valores informados, a declaração ${better} gera ${money(savings)} a menos de imposto do que a outra.`
+      : 'As duas declarações dão o mesmo imposto; a simplificada dispensa guardar comprovantes de deduções.',
     cautions: ['Só conte deduções que você tem como comprovar (recibos, notas, informes).'],
     references: [REF_MODALITY],
   };

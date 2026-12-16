@@ -1,0 +1,50 @@
+import { describe, it, expect } from 'vitest';
+import { render, screen, fireEvent, within } from '@testing-library/react';
+import TaxPlanningPanel from './TaxPlanningPanel';
+import type { AnnualInput } from './tax/taxEngine';
+
+// Valores fictícios.
+const base: AnnualInput = {
+  calendarYear: 2026,
+  taxableIncomeCents: 12_000_000,
+  withholdingCents: 1_500_000,
+  officialPensionCents: 1_000_000,
+  healthCents: 600_000,
+  dependents: 1,
+};
+
+describe('TaxPlanningPanel', () => {
+  it('mostra modalidade e PGBL com fundamento legal e o lembrete de 31/12', () => {
+    render(<TaxPlanningPanel input={base} />);
+    expect(screen.getByText(/Usar a declaração/)).toBeInTheDocument();
+    expect(screen.getAllByText(/em PGBL até 31\/12/).length).toBeGreaterThan(0);
+    expect(screen.getByText('Antes de 31/12:')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Lei 9\.532\/1997/ })).toHaveAttribute('href', expect.stringContaining('planalto.gov.br'));
+    expect(screen.getByText(/Não substitui a orientação de um contador/)).toBeInTheDocument();
+  });
+
+  it('PGBL sem previdência oficial pede o dado', () => {
+    render(<TaxPlanningPanel input={{ ...base, officialPensionCents: 0 }} />);
+    const item = screen.getByText('Aporte em PGBL').closest('li') as HTMLElement;
+    expect(within(item).getByText('Falta dado')).toBeInTheDocument();
+  });
+
+  it('compara incluir uma pessoa como dependente ou declarar separado', () => {
+    render(<TaxPlanningPanel input={base} />);
+    const details = screen.getByText(/Comparar: incluir uma pessoa/).closest('details') as HTMLDetailsElement;
+    details.open = true;
+    fireEvent(details, new Event('toggle'));
+    fireEvent.change(screen.getByLabelText('Quem (só para identificar aqui)'), { target: { value: 'Pessoa B' } });
+    fireEvent.change(screen.getByLabelText('Rendimentos tributáveis da pessoa no ano'), { target: { value: '60.000,00' } });
+    expect(screen.getByText('Pessoa B: declarar separado')).toBeInTheDocument();
+  });
+
+  it('valor inválido na comparação avisa', () => {
+    render(<TaxPlanningPanel input={base} />);
+    const details = screen.getByText(/Comparar: incluir uma pessoa/).closest('details') as HTMLDetailsElement;
+    details.open = true;
+    fireEvent(details, new Event('toggle'));
+    fireEvent.change(screen.getByLabelText('Imposto retido da pessoa'), { target: { value: 'abc' } });
+    expect(screen.getByRole('alert')).toHaveTextContent('Imposto retido da pessoa');
+  });
+});
