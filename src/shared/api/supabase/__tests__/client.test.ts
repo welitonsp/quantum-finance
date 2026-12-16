@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { isPrivilegedKey, isSupabaseConfigured, resolveSupabaseConfig } from '../client';
+import { describe, expect, it, vi } from 'vitest';
+import { createSupabaseForAccessToken, isPrivilegedKey, isSupabaseConfigured, resolveSupabaseConfig } from '../client';
 
 const b64url = (obj: unknown) =>
   btoa(JSON.stringify(obj)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -50,4 +50,25 @@ describe('supabase client config', () => {
       VITE_SUPABASE_ANON_KEY: 'sb_publishable_local',
     })?.url).toBe('http://127.0.0.1:54321');
   });
+});
+
+it('fixa o mesmo titular nas chamadas REST sucessivas sem recorrer à sessão global', async () => {
+  const fetcher = vi.fn(async (_url: unknown, _init?: RequestInit) =>
+    new Response('[]', { status: 200, headers: { 'Content-Type': 'application/json' } }),
+  );
+  vi.stubEnv('VITE_SUPABASE_URL', 'https://quantum-synthetic.invalid');
+  vi.stubEnv('VITE_SUPABASE_ANON_KEY', 'sb_publishable_fixture');
+  vi.stubGlobal('fetch', fetcher);
+  try {
+    const a = createSupabaseForAccessToken('fixture-a');
+    const b = createSupabaseForAccessToken('fixture-b');
+    await a.from('transactions').select('id');
+    await b.from('transactions').select('id');
+    await a.from('transactions').select('id');
+    expect(fetcher.mock.calls.map(([, init]) => new Headers(init?.headers).get('Authorization')))
+      .toEqual(['Bearer fixture-a', 'Bearer fixture-b', 'Bearer fixture-a']);
+  } finally {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  }
 });

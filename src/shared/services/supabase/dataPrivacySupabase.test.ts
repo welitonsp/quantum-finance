@@ -24,15 +24,20 @@ function builder(table: string) {
   return b;
 }
 
+let activeUid = 'u1';
+const getSession = vi.fn(async () => ({ data: { session: { user: { id: activeUid }, access_token: 'fixture-token-' + activeUid } }, error: null }));
+const getUser = vi.fn(async (token: string) => ({ data: { user: { id: token.replace('fixture-token-', '') } }, error: null }));
 const signOut = vi.fn(() => Promise.resolve({ error: null }));
 const client = {
   from: vi.fn((table: string) => builder(table)),
   rpc: vi.fn((...args: unknown[]) => { calls.push({ op: 'rpc', args }); return Promise.resolve(rpcResult); }),
-  auth: { signOut },
+  auth: { signOut, getSession, getUser },
 };
 const { mockLog, mockDownload } = vi.hoisted(() => ({ mockLog: vi.fn(), mockDownload: vi.fn(() => Promise.resolve()) }));
 
-vi.mock('../../api/supabase/client', () => ({ getSupabase: () => client }));
+const pinned = vi.fn((_token: string) => client);
+vi.mock('../../api/supabase/client', () => ({ getSupabase: () => client, createSupabaseForAccessToken: (token: string) => pinned(token) }));
+
 vi.mock('../../lib/firebaseErrorHandling', () => ({ logSanitizedFirebaseError: mockLog }));
 vi.mock('../DataPrivacyService', () => ({ downloadUserExport: mockDownload }));
 
@@ -42,6 +47,7 @@ import {
 } from './dataPrivacySupabase';
 
 beforeEach(() => {
+  activeUid = 'u1';
   calls.length = 0;
   tableData = {};
   tableError = {};
@@ -58,6 +64,14 @@ describe('sanitizeExportRow', () => {
 });
 
 describe('exportAllUserDataSupabase', () => {
+  it('não baixa cópia se o titular mudar entre a primeira e a última leitura', async () => {
+    client.from.mockImplementationOnce((table: string) => { activeUid = 'u2'; return builder(table); });
+    await expect(exportAllUserDataSupabase('u1')).rejects.toThrow('REQUIRES_RECENT_LOGIN');
+    expect(pinned).toHaveBeenCalledOnce();
+    expect(pinned).toHaveBeenCalledWith('fixture-token-u1');
+    expect(mockDownload).not.toHaveBeenCalled();
+  });
+
   it('lê todas as tabelas, pagina de 1000 em 1000 e não exporta o uid', async () => {
     const big = Array.from({ length: 1000 }, (_, i) => ({ id: `t${i}`, user_id: 'u1', import_hash: 'h' }));
     tableData = { transactions: [big, [{ id: 't1000', user_id: 'u1' }]] };
@@ -109,6 +123,13 @@ describe('exportAllUserDataSupabase', () => {
 });
 
 describe('deleteUserAccountSupabase', () => {
+  it('não dispara a exclusão quando a sessão muda ao terminar de preparar a cópia', async () => {
+    mockDownload.mockImplementationOnce(async () => { activeUid = 'u2'; });
+    await expect(deleteUserAccountSupabase('u1')).rejects.toThrow('REQUIRES_RECENT_LOGIN');
+    expect(client.rpc).not.toHaveBeenCalled();
+    expect(signOut).not.toHaveBeenCalled();
+  });
+
   it('exporta, chama a RPC e encerra a sessão local', async () => {
     await deleteUserAccountSupabase('u1');
     expect(mockDownload).toHaveBeenCalledTimes(1);
