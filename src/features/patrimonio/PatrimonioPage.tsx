@@ -88,7 +88,7 @@ export default function PatrimonioPage({ uid }: Props) {
     {
       id:          'ir',
       icon:        Receipt,
-      label:       'Módulo IR',
+      label:       'Imposto de Renda',
       color:       'text-amber-400',
       bg:          'bg-amber-500/10',
       border:      'border-amber-500/20',

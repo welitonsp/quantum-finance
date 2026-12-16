@@ -15,7 +15,7 @@ import { compareRhnetPayslips } from './compareRhnetPayslips';
 import { emptyEarningClassification, type EarningClassification } from './annualEarningsComposition';
 import AnnualTaxSummaryPanel from './AnnualTaxSummaryPanel';
 import {
-  emptyIncomeTaxClassification, emptyTaxClassification, type IncomeTaxClassification, type TaxClassification,
+  emptyIncomeTaxClassification, emptyTaxClassification, type AnnualTaxSummary, type IncomeTaxClassification, type TaxClassification,
 } from './annualTaxSummary';
 
 const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -131,7 +131,7 @@ function AnnualSourceReview({ annual }: { annual: AnnualPayroll }) {
 }
 
 // As classificações de proventos e descontos são compartilhadas entre os painéis e somem ao trocar de PDF.
-function AnnualDocument({ payroll }: { payroll: AnnualPayroll }) {
+function AnnualDocument({ payroll, onOpenInIR }: { payroll: AnnualPayroll; onOpenInIR?: ((summary: AnnualTaxSummary) => void) | undefined }) {
   const [classification, setClassification] = useState<EarningClassification>(emptyEarningClassification);
   const [taxClassification, setTaxClassification] = useState<TaxClassification>(emptyTaxClassification);
   const [incomeTaxClassification, setIncomeTaxClassification] = useState<IncomeTaxClassification>(emptyIncomeTaxClassification);
@@ -141,13 +141,13 @@ function AnnualDocument({ payroll }: { payroll: AnnualPayroll }) {
     <AnnualPayrollReportPanel payroll={payroll} choices={classification.choices} />
     <AnnualTaxSummaryPanel payroll={payroll} earnings={classification.choices}
       classification={taxClassification} onClassificationChange={setTaxClassification}
-      income={incomeTaxClassification} onIncomeChange={setIncomeTaxClassification} />
+      income={incomeTaxClassification} onIncomeChange={setIncomeTaxClassification} {...(onOpenInIR ? { onOpenInIR } : {})} />
   </>;
 }
 
 const SAVE_ENABLED = DATA_BACKEND === 'supabase' && import.meta.env.VITE_ENABLE_PAYROLL_SAVE === 'true';
 
-function Reader({ uid }: { uid: string }) {
+function Reader({ uid, onOpenInIR }: { uid: string; onOpenInIR?: ((summary: AnnualTaxSummary) => void) | undefined }) {
   const inputId = useId();
   const input = useRef<HTMLInputElement>(null);
   const importButton = useRef<HTMLButtonElement>(null);
@@ -191,7 +191,7 @@ function Reader({ uid }: { uid: string }) {
         <p className="mt-1 text-sm text-quantum-fgMuted">Acompanhe a evolução mês a mês, separe extras e 13º e exporte relatórios por rubrica.</p>
       </article>
     </div>}
-    {document?.kind === 'annual' && <AnnualDocument payroll={document.preview} />}
+    {document?.kind === 'annual' && <AnnualDocument payroll={document.preview} onOpenInIR={onOpenInIR} />}
     {preview && <div className="mt-4 space-y-4">
       <p role="status" className="text-sm font-medium">Totais conferidos até o centavo.</p>
       <dl className="grid grid-cols-2 gap-3 text-sm lg:grid-cols-4 [&>div]:min-w-0 [&>div]:rounded-xl [&>div]:border [&>div]:border-quantum-border [&>div]:p-3 sm:[&>div]:p-4 [&_dd]:mt-1 [&_dd]:break-words [&_dd]:text-base [&_dd]:font-semibold sm:[&_dd]:text-lg [&_dt]:text-quantum-fgMuted">
@@ -214,12 +214,12 @@ function Reader({ uid }: { uid: string }) {
   </>;
 }
 
-export default function RemuneracaoPanel({ uid }: { uid: string }) {
+export default function RemuneracaoPanel({ uid, onOpenInIR }: { uid: string; onOpenInIR?: ((summary: AnnualTaxSummary) => void) | undefined }) {
   const { isPrivacyMode } = usePrivacy();
   const heading = useId();
   return <section aria-labelledby={heading} className="space-y-3 rounded-xl border border-quantum-fgMuted/25 p-4 text-quantum-fg">
     <h2 id={heading} className="text-base font-semibold">Conferência do RHNet</h2>
     <p className="text-sm text-quantum-fgMuted">Confira um contracheque ou uma ficha financeira anual do RHNet neste dispositivo. {SAVE_ENABLED ? 'Os valores da folha só são salvos após sua confirmação. Nada é lançado em Movimentações.' : 'Nada é salvo ou lançado em Movimentações nesta etapa.'}</p>
-    {isPrivacyMode ? <p className="text-sm">A conferência fica oculta no modo privacidade.</p> : <Reader key={uid} uid={uid} />}
+    {isPrivacyMode ? <p className="text-sm">A conferência fica oculta no modo privacidade.</p> : <Reader key={uid} uid={uid} onOpenInIR={onOpenInIR} />}
   </section>;
 }

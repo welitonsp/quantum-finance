@@ -5,11 +5,11 @@ import { formatPayrollReportMoney } from './annualPayrollReport';
 import {
   annualTaxSummary, annualTaxSummaryCsv, emptyIncomeTaxClassification, emptyTaxClassification, incomeTaxLabels,
   incomeTaxTypes, suggestIncomeTaxClassification, suggestTaxClassification, taxDeductionLabels, taxDeductionTypes,
-  type IncomeTaxClassification, type TaxClassification,
+  type AnnualTaxSummary, type IncomeTaxClassification, type TaxClassification,
 } from './annualTaxSummary';
 
 export default function AnnualTaxSummaryPanel({
-  payroll, earnings, classification, onClassificationChange, income, onIncomeChange,
+  payroll, earnings, classification, onClassificationChange, income, onIncomeChange, onOpenInIR,
 }: {
   payroll: AnnualPayroll;
   earnings: EarningChoices;
@@ -17,6 +17,8 @@ export default function AnnualTaxSummaryPanel({
   onClassificationChange: (next: TaxClassification) => void;
   income: IncomeTaxClassification;
   onIncomeChange: (next: IncomeTaxClassification) => void;
+  /** Leva o resumo à aba Imposto de Renda para simular o ajuste anual (só em memória). */
+  onOpenInIR?: (summary: AnnualTaxSummary) => void;
 }) {
   const title = useId();
   const [suggestionCount, setSuggestionCount] = useState<number | null>(null);
@@ -135,6 +137,8 @@ export default function AnnualTaxSummaryPanel({
       <button type="button" onClick={download} className="rounded border border-quantum-fgMuted px-3 py-2 text-sm">Baixar resumo em CSV</button>
       <p className="text-sm text-quantum-fgMuted">O arquivo traz só o ano, os itens acima e os totais. Não inclui descrições das rubricas, nome, CPF nem o PDF original.</p>
       {downloadError && <p role="alert" className="text-sm">Não foi possível baixar o resumo. Tente novamente.</p>}
+      {onOpenInIR && <button type="button" onClick={() => onOpenInIR(summary)}
+        className="rounded border border-quantum-accent px-3 py-2 text-sm text-quantum-accent">Simular o ajuste anual na aba Imposto de Renda</button>}
     </>}
   </section>;
 }
