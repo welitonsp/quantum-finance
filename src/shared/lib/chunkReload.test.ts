@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { installChunkReloadHandler, isChunkLoadError, reloadOnceForChunkError } from './chunkReload';
+import { installChunkReloadHandler, installServiceWorkerUpdateReload, isChunkLoadError, reloadOnceForChunkError } from './chunkReload';
 
 function fakeWindow() {
   const store = new Map<string, string>();
@@ -63,5 +63,41 @@ describe('installChunkReloadHandler', () => {
     win.dispatchEvent(event);
     expect(reload).toHaveBeenCalledTimes(1);
     expect(event.defaultPrevented).toBe(true);
+  });
+});
+
+describe('installServiceWorkerUpdateReload', () => {
+  function swWindow(controller: unknown) {
+    const listeners: Record<string, () => void> = {};
+    const win = {
+      ...fakeWindow(),
+      navigator: {
+        serviceWorker: {
+          controller,
+          addEventListener: (type: string, fn: () => void) => { listeners[type] = fn; },
+        },
+      },
+    };
+    return { win, listeners };
+  }
+
+  it('versão nova assume a página: recarrega uma vez só', () => {
+    const { win, listeners } = swWindow({});
+    installServiceWorkerUpdateReload(win as never);
+    listeners.controllerchange!();
+    listeners.controllerchange!();
+    expect(win.location.reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('primeira instalação (sem controlador) não recarrega', () => {
+    const { win, listeners } = swWindow(null);
+    installServiceWorkerUpdateReload(win as never);
+    expect(listeners.controllerchange).toBeUndefined();
+    expect(win.location.reload).not.toHaveBeenCalled();
+  });
+
+  it('navegador sem service worker não quebra', () => {
+    const win = { ...fakeWindow(), navigator: {} };
+    expect(() => installServiceWorkerUpdateReload(win as never)).not.toThrow();
   });
 });
