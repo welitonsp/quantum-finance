@@ -52,7 +52,7 @@ function renderManager(extra: Record<string, unknown> = {}) {
 }
 
 const search = (term: string) => {
-  fireEvent.change(screen.getByPlaceholderText(/Pesquisar descrição ou categoria/), { target: { value: term } });
+  fireEvent.change(screen.getByRole('textbox', { name: 'Pesquisar descrição ou categoria' }), { target: { value: term } });
 };
 const csvRows = (call: number) => String(h.downloadCSV.mock.calls[call]![1]).trim().split('\n').slice(1);
 

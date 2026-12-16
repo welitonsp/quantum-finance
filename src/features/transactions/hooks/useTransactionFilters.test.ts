@@ -155,10 +155,12 @@ describe('useTransactionFilters — filtro por valor', () => {
     expect(ids).not.toContain('d');
   });
 
-  it('valor mínimo inválido é ignorado (sem filtro)', () => {
+  it('valor mínimo inválido bloqueia resultados e sinaliza o motivo', () => {
     const { result } = renderHook(() => useTransactionFilters(base, []));
     act(() => result.current.setValueMin('abc'));
-    expect(result.current.filtered).toHaveLength(4);
+    expect(result.current.invalid).toMatch(/Valor inválido/);
+    expect(result.current.filtered).toHaveLength(0);
+    expect(result.current.filterTransactions(base)).toHaveLength(0);
   });
 });
 
@@ -308,5 +310,19 @@ describe('useTransactionFilters — loadedDateRange', () => {
   it('retorna null para lista vazia', () => {
     const { result } = renderHook(() => useTransactionFilters([], []));
     expect(result.current.loadedDateRange).toBeNull();
+  });
+});
+
+describe('Ordem e rótulos no extrato', () => {
+  it('a data crescente também ordena os grupos do mais antigo para o mais recente', () => {
+    const { result } = renderHook(() => useTransactionFilters(base, []));
+    act(() => result.current.setSortBy('date_asc'));
+    expect(result.current.groups[0]?.key).toBe('2026-05-15');
+  });
+
+  it('não chama transferência de saída no filtro ativo', () => {
+    const { result } = renderHook(() => useTransactionFilters(base, []));
+    act(() => result.current.setFilterType('transferencia'));
+    expect(result.current.activeFilters[0]?.label).toContain('Transferências');
   });
 });
