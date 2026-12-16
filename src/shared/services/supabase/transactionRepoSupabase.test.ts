@@ -41,6 +41,7 @@ import {
   FULL_HISTORY_BLOCK,
   listTransactionsInPeriodForDedupe,
   type TransactionRow,
+  MAX_IMPORT_ROWS,
 } from './transactionRepoSupabase';
 
 const baseRow: TransactionRow = {
@@ -222,7 +223,7 @@ describe('transactionRepoSupabase', () => {
   it('reimportar o OFX na mesma conta não duplica mesmo com hash diferente', async () => {
     results = [
       { data: [], error: null },                                                          // hashes novos (metadados diferentes)
-      { data: [{ account_id: 'acc-1', fit_id: 'F1', value_cents: '15232', type: 'saida' }], error: null },     // F1 já existe
+      { data: [{ account_id: 'acc-1', fit_id: 'F1', value_cents: '15232', type: 'saida', date: '2026-02-20' }], error: null },     // F1 já existe
       { data: [{ id: 'n1' }], error: null },                                              // insere só F2
     ];
     const ofx = (fitId: string, cents: number) => ({
@@ -281,6 +282,89 @@ describe('transactionRepoSupabase', () => {
     results = [{ data: inserted.map(r => ({ import_hash: r['import_hash'] })), error: null }];
     await expect(repo.saveAllTransactions('u1', [tx, extra]))
       .resolves.toEqual({ added: 0, duplicates: 2, invalid: 0 });
+  });
+
+  describe('D5 — importação atômica e conflito de FITID com outra data', () => {
+    const ofx = (fitId: string, cents: number, over: Record<string, unknown> = {}) => ({
+      description: 'Lançamento fictício', value_cents: cents as never, type: 'saida' as const, category: 'Outros',
+      date: '2026-11-10', source: 'ofx' as const, fitId, accountId: 'acc-A', ...over,
+    });
+    const inserts = () => calls.filter(c => c.op === 'insert').map(c => (c.args[0] as unknown[]).length);
+
+    it('mesmo FITID, conta, valor e tipo com outra data: conflito, não grava e não conta como duplicata', async () => {
+      results = [
+        { data: [], error: null },
+        { data: [{ account_id: 'acc-A', fit_id: 'F7', value_cents: '10001', type: 'saida', date: '2026-11-12' }], error: null },
+      ];
+      const res = await repo.saveAllTransactions('u1', [ofx('F7', 10001)]);
+      expect(res).toEqual({ added: 0, duplicates: 0, invalid: 0, conflicts: 1 });
+      expect(inserts()).toEqual([]);
+    });
+
+    it('mesma data continua sendo duplicata', async () => {
+      results = [
+        { data: [], error: null },
+        { data: [{ account_id: 'acc-A', fit_id: 'F7', value_cents: '10001', type: 'saida', date: '2026-11-10' }], error: null },
+      ];
+      expect(await repo.saveAllTransactions('u1', [ofx('F7', 10001)])).toEqual({ added: 0, duplicates: 1, invalid: 0 });
+    });
+
+    it('201 linhas: lê em blocos e grava num único INSERT', async () => {
+      const rows = Array.from({ length: 201 }, (_, i) => ofx(`F${i}`, 100 + i));
+      results = [
+        { data: [], error: null }, { data: [], error: null },
+        { data: [], error: null }, { data: [], error: null },
+        { data: Array.from({ length: 201 }, (_, i) => ({ id: `n${i}` })), error: null },
+      ];
+      await expect(repo.saveAllTransactions('u1', rows)).resolves.toEqual({ added: 201, duplicates: 0, invalid: 0 });
+      expect(inserts()).toEqual([201]);
+    });
+
+    it('falha na gravação não deixa nada gravado nem tenta linha a linha', async () => {
+      const rows = Array.from({ length: 201 }, (_, i) => ofx(`F${i}`, 100 + i));
+      results = [
+        { data: [], error: null }, { data: [], error: null },
+        { data: [], error: null }, { data: [], error: null },
+        { data: null, error: { code: 'XX000', message: 'falha simulada' } },
+      ];
+      await expect(repo.saveAllTransactions('u1', rows)).rejects.toThrow('Nada foi gravado');
+      expect(inserts()).toEqual([201]);
+    });
+
+    it('corrida com outra importação (23505): refaz a conferência e grava só o que faltou, ainda num INSERT', async () => {
+      results = [
+        { data: [], error: null }, { data: [], error: null },
+        { data: null, error: { code: '23505' } },
+        { data: [], error: null },
+        { data: [{ account_id: 'acc-A', fit_id: 'F1', value_cents: '101', type: 'saida', date: '2026-11-10' }], error: null },
+        { data: [{ id: 'n0' }], error: null },
+      ];
+      const res = await repo.saveAllTransactions('u1', [ofx('F0', 100), ofx('F1', 101)]);
+      expect(res).toEqual({ added: 1, duplicates: 1, invalid: 0 });
+      expect(inserts()).toEqual([2, 1]);
+    });
+
+    it('mesmo FITID e valor com sinal oposto (estorno) é outro lançamento', async () => {
+      results = [
+        { data: [], error: null },
+        { data: [{ account_id: 'acc-A', fit_id: 'F9', value_cents: '10001', type: 'saida', date: '2026-11-10' }], error: null },
+        { data: [{ id: 'n1' }], error: null },
+      ];
+      expect(await repo.saveAllTransactions('u1', [ofx('F9', 10001, { type: 'entrada' })])).toEqual({ added: 1, duplicates: 0, invalid: 0 });
+    });
+
+    it('a data civil do OFX é a gravada (sem deslocamento de fuso)', async () => {
+      results = [{ data: [], error: null }, { data: [], error: null }, { data: [{ id: 'n1' }], error: null }];
+      await repo.saveAllTransactions('u1', [ofx('F1', 10001, { date: '2026-12-31' })]);
+      const row = (calls.find(c => c.op === 'insert')!.args[0] as Array<Record<string, unknown>>)[0];
+      expect(row).toMatchObject({ date: '2026-12-31', account_id: 'acc-A', fit_id: 'F1', value_cents: 10001 });
+    });
+
+    it(`acima de ${MAX_IMPORT_ROWS} linhas recusa antes de qualquer gravação`, async () => {
+      const rows = Array.from({ length: MAX_IMPORT_ROWS + 1 }, (_, i) => ofx(`F${i}`, 100 + i));
+      await expect(repo.saveAllTransactions('u1', rows)).rejects.toThrow('Divida em partes');
+      expect(calls.filter(c => c.op === 'insert' || c.op === 'in')).toEqual([]);
+    });
   });
 
   it('sem importHash calcula o mesmo hash estável do importador Firebase (reimportar não duplica)', async () => {

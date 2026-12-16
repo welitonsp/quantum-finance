@@ -208,6 +208,8 @@ export interface ImportResult {
   added: number;
   duplicates: number;
   invalid: number;
+  /** Mesmo FITID, conta, valor e tipo já gravado com OUTRA data: não gravado, para conferência. */
+  conflicts?: number;
 }
 
 export interface SummarySnapshot {
