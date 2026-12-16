@@ -1,8 +1,8 @@
 // LGPD no Supabase: exportação dos dados do usuário, registro de pedidos e
 // exclusão da conta (RPC delete_my_account, com login recente, em cascata).
-import { getSupabase } from '../../api/supabase/client';
+import { createSupabaseForAccessToken, getSupabase } from '../../api/supabase/client';
 import { logSanitizedFirebaseError } from '../../lib/firebaseErrorHandling';
-import { downloadUserExport } from '../DataPrivacyService';
+import { prepareUserExport } from '../DataPrivacyService';
 import type { DataProcessingEventType, DataProcessingLogEntry } from '../DataProcessingLog';
 
 /** Tabelas exportadas e as colunas que dão ordem estável para paginar. */
@@ -57,10 +57,26 @@ export function sanitizeExportRow(row: Record<string, unknown>, table?: string):
   return out;
 }
 
-async function readTable(table: string, order: string | readonly string[]): Promise<Record<string, unknown>[]> {
+async function currentSessionToken(uid: string): Promise<string> {
+  const { data, error } = await getSupabase().auth.getSession();
+  const session = data.session;
+  if (error || session?.user.id !== uid || !session.access_token) {
+    throw new Error('REQUIRES_RECENT_LOGIN');
+  }
+  return session.access_token;
+}
+
+async function bindPrivacyClient(uid: string) {
+  const token = await currentSessionToken(uid);
+  const { data, error } = await getSupabase().auth.getUser(token);
+  if (error || data.user?.id !== uid) throw new Error('REQUIRES_RECENT_LOGIN');
+  return createSupabaseForAccessToken(token);
+}
+
+async function readTable(client: Awaited<ReturnType<typeof bindPrivacyClient>>, table: string, order: string | readonly string[]): Promise<Record<string, unknown>[]> {
   const rows: Record<string, unknown>[] = [];
   for (let from = 0; ; from += EXPORT_CHUNK) {
-    let query = getSupabase().from(table).select('*');
+    let query = client.from(table).select('*');
     for (const column of typeof order === 'string' ? [order] : order) {
       query = query.order(column, { ascending: true });
     }
@@ -92,12 +108,16 @@ export interface UserExportResult {
 }
 
 export async function exportAllUserDataSupabase(uid: string): Promise<UserExportResult> {
+  return exportWithBoundClient(uid, await bindPrivacyClient(uid));
+}
+
+async function exportWithBoundClient(uid: string, client: Awaited<ReturnType<typeof bindPrivacyClient>>): Promise<UserExportResult> {
   const collections: Record<string, unknown[]> = {};
   const unavailableCollections: string[] = [];
   let sessionRejected = false;
   for (const { table, order } of EXPORTABLE_TABLES) {
     try {
-      collections[table] = await readTable(table, order);
+      collections[table] = await readTable(client, table, order);
     } catch (err) {
       // Uma página que falha invalida a tabela inteira: nunca entregar só o começo.
       logSanitizedFirebaseError('data_export', err);
@@ -106,7 +126,9 @@ export async function exportAllUserDataSupabase(uid: string): Promise<UserExport
       if (isSessionError(err)) sessionRejected = true;
     }
   }
-  await downloadUserExport(uid, collections, unavailableCollections);
+  const deliver = await prepareUserExport(uid, collections, unavailableCollections);
+  await currentSessionToken(uid);
+  deliver();
   return { unavailableCollections, sessionRejected };
 }
 
@@ -142,14 +164,16 @@ export async function deleteUserAccountSupabase(
   uid: string,
   options: DeleteUserAccountOptions = {},
 ): Promise<void> {
-  const { unavailableCollections, sessionRejected } = await exportAllUserDataSupabase(uid);
+  const client = await bindPrivacyClient(uid);
+  const { unavailableCollections, sessionRejected } = await exportWithBoundClient(uid, client);
   // Sessão vencida durante a cópia: pedir novo login, nunca oferecer "prosseguir".
   if (sessionRejected) throw new Error('REQUIRES_RECENT_LOGIN');
   const accepted = new Set(options.acceptMissingCollections ?? []);
   if (unavailableCollections.some((table) => !accepted.has(table))) {
     throw new ExportIncompleteError(unavailableCollections);
   }
-  const { error } = await getSupabase().rpc('delete_my_account');
+  await currentSessionToken(uid);
+  const { error } = await client.rpc('delete_my_account');
   if (error) {
     const code = (error as { code?: unknown }).code;
     if (code === 'QF401' || code === '42501' || code === 'PGRST301') throw new Error('REQUIRES_RECENT_LOGIN');
@@ -158,12 +182,8 @@ export async function deleteUserAccountSupabase(
     logSanitizedFirebaseError('data_delete_account', error);
     throw new Error('Não foi possível excluir a conta.');
   }
-  // O usuário não existe mais: encerra a sessão local para o app voltar ao login.
-  try {
-    await getSupabase().auth.signOut({ scope: 'local' });
-  } catch (err) {
-    logSanitizedFirebaseError('data_delete_account', err);
-  }
+  // A conta removida foi a da sessão fixada. Não encerre a sessão global:
+  // o navegador pode ter trocado de titular durante a chamada.
 }
 
 /** "consent_granted" é gravado pelo gatilho do consentimento no banco, não pelo app. */

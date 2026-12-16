@@ -214,8 +214,10 @@ export default function DataPrivacyPanel({ uid }: Props) {
         uid,
         acceptedMissing ? { acceptMissingCollections: acceptedMissing } : undefined,
       );
-      // On success the Firebase Auth user no longer exists — the app's
-      // onAuthStateChanged listener will redirect to the login screen.
+      setShowDeleteConfirm(false);
+      resetDeleteState();
+      setIsDeleting(false);
+      toast.success('A conta confirmada foi excluída. Se a sessão ainda aparecer aberta, use Sair.');
     } catch (err) {
       // Mesmo contrato por mensagem do REQUIRES_RECENT_LOGIN (sem depender da classe).
       if (err instanceof Error && err.message === 'EXPORT_INCOMPLETE') {
