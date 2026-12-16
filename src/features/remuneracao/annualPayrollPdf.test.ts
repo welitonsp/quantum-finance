@@ -40,4 +40,13 @@ describe('PDF local do relatório', () => {
     expect(annualPayrollPdf(fixtures(2), { ...one, month: 0 })).toBeNull();
     expect(annualPayrollPdf(fixtures(2), { ...one, month: -1 })).toBeNull();
   });
+  it('mostra o tipo de provento escolhido e os subtotais por tipo', () => {
+    const doc = new TextDecoder().decode(annualPayrollPdf(fixtures(3), all, { 0: 'decimo', 2: 'extra' })!);
+    expect(doc).toContain('(Tipo de provento)');
+    expect(doc).toContain('(13\\272 sal\\341rio)');
+    expect(doc).toContain('(Extra)');
+    expect(doc).toContain('(13\\272 sal\\341rio no recorte)');
+    const discountsOnly = new TextDecoder().decode(annualPayrollPdf(fixtures(3), { ...all, nature: 'Desconto' }, { 0: 'decimo' })!);
+    expect(discountsOnly).not.toContain('(Regular no recorte)');
+  });
 });

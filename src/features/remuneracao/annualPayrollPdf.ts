@@ -1,4 +1,5 @@
 import type { AnnualPayroll } from './parseRhnetAnnual';
+import { earningTypeLabels, earningTypes, type EarningChoices } from './annualEarningsComposition';
 import { annualPayrollReport, formatPayrollReportMoney } from './annualPayrollReport';
 
 const rowsPerPage = 32;
@@ -8,11 +9,16 @@ const literal = (s: string) => s.replace(/[()\\\u0080-\u00ff]/g, c =>
 const label = (x: number, y: number, size: number, s: string, bold = false) =>
   `BT /F${bold ? 2 : 1} ${size} Tf 1 0 0 1 ${x} ${y} Tm (${literal(s)}) Tj ET`;
 
-export function annualPayrollPdf(payroll: AnnualPayroll, filters: Parameters<typeof annualPayrollReport>[1]): Uint8Array<ArrayBuffer> | null {
+export function annualPayrollPdf(
+  payroll: AnnualPayroll,
+  filters: Parameters<typeof annualPayrollReport>[1],
+  choices: EarningChoices = {},
+): Uint8Array<ArrayBuffer> | null {
   const { year } = payroll;
   const { month } = filters;
   if (!/^20\d{2}$/.test(year) || (month !== null && (!Number.isInteger(month) || month < 0 || month > 11))) return null;
-  const { rows, gross, discounts, net } = annualPayrollReport(payroll, filters);
+  const { rows, gross, discounts, net, byType } = annualPayrollReport(payroll, filters, choices);
+  const hasEarnings = rows.some(r => r.type !== null);
   if (!rows.length || rows.some(r => !/^\d{6}$/.test(r.code) || (r.nature !== 'Provento' && r.nature !== 'Desconto'))) return null;
   const period = month === null ? `Ano ${year}` : `${String(month + 1).padStart(2, '0')}/${year}`;
   const pages = Math.ceil(rows.length / rowsPerPage);
@@ -36,17 +42,23 @@ export function annualPayrollPdf(payroll: AnnualPayroll, filters: Parameters<typ
       label(60, 689, 11, formatPayrollReportMoney(gross), true),
       label(224, 689, 11, formatPayrollReportMoney(discounts), true),
       label(388, 689, 11, formatPayrollReportMoney(net), true),
-      label(60, 649, 10, 'Código da rubrica', true),
-      label(224, 649, 10, 'Natureza', true),
-      label(388, 649, 10, 'Valor na ficha (BRL)', true),
+      ...(hasEarnings ? earningTypes.flatMap((type, i) => [
+        label(60 + i * 124, 662, 8, `${earningTypeLabels[type]} no recorte`),
+        label(60 + i * 124, 651, 9, formatPayrollReportMoney(byType[type]), true),
+      ]) : []),
+      label(60, 634, 10, 'Código da rubrica', true),
+      label(170, 634, 10, 'Natureza', true),
+      label(260, 634, 10, 'Tipo de provento', true),
+      label(400, 634, 10, 'Valor na ficha (BRL)', true),
       ...rows.slice(page * rowsPerPage, (page + 1) * rowsPerPage).flatMap((row, i) => {
-        const y = 627 - i * 17;
+        const y = 612 - i * 17;
         return [
           '0.92 0.94 0.96 RG',
           `48 ${y - 6} m 547 ${y - 6} l S`,
           label(60, y, 10, row.code),
-          label(224, y, 10, row.nature),
-          label(388, y, 10, formatPayrollReportMoney(BigInt(row.cents))),
+          label(170, y, 10, row.nature),
+          label(260, y, 10, row.type ? earningTypeLabels[row.type] : '-'),
+          label(400, y, 10, formatPayrollReportMoney(BigInt(row.cents))),
         ];
       }),
       label(48, 60, 9, 'Relatório local do recorte. Não inclui dados cadastrais.'),

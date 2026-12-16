@@ -15,7 +15,7 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
  * Resumo da gravação para o usuário: quantas entraram, quantas já existiam
  * (deduplicadas na gravação por import_hash/FITID) e quantas eram inválidas.
  */
-export function importResultMessage({ added, duplicates, invalid }: ImportResult): string {
+export function importResultMessage({ added, duplicates, invalid, conflicts = 0 }: ImportResult): string {
   const parts: string[] = [];
   if (added > 0) {
     parts.push(`${plural(added, 'transação adicionada', 'transações adicionadas')} ao cofre.`);
@@ -29,6 +29,9 @@ export function importResultMessage({ added, duplicates, invalid }: ImportResult
   }
   if (invalid > 0) {
     parts.push(`${plural(invalid, 'linha inválida ignorada', 'linhas inválidas ignoradas')}.`);
+  }
+  if (conflicts > 0) {
+    parts.push(`${plural(conflicts, 'lançamento tem', 'lançamentos têm')} o mesmo identificador do banco de um já gravado, mas com outra data, e não ${conflicts === 1 ? 'foi gravado' : 'foram gravados'}. Confira no extrato.`);
   }
   return parts.join(' ');
 }
@@ -61,7 +64,7 @@ export function useImportActions(
 
       const message = importResultMessage(result);
       if (result.added > 0) {
-        toast.success(message, { id: toastId, duration: result.duplicates > 0 ? 6000 : 4000 });
+        toast.success(message, { id: toastId, duration: result.conflicts ? 10000 : result.duplicates > 0 ? 6000 : 4000 });
       } else {
         // Nada gravado: aviso neutro e mais demorado, para não parecer que falhou calado.
         toast(message, { id: toastId, icon: '🛡️', duration: 8000 });

@@ -9,6 +9,13 @@ import type { Transaction } from '../../shared/types/transaction';
 import { currentMonthStr, useBudgets } from '../../hooks/useBudgets';
 import { MARKET_BUDGET_CATEGORY, summarizeMarketMonth } from './lib/marketBudget';
 import MarketBudgetCard from './components/MarketBudgetCard';
+import CestaNoTempoCard from './components/CestaNoTempoCard';
+import PackageCompareCard from './components/PackageCompareCard';
+import { restockLineTotalCents, suggestRestock, type RestockSuggestion } from './lib/restock';
+import { basketInflation } from './lib/basketInflation';
+import { compareWithOfficial } from './lib/officialFoodInflation';
+import { useOfficialFoodInflation } from './hooks/useOfficialFoodInflation';
+import { comparePackages } from './lib/unitPrice';
 import { resumirPrecos } from './lib/shoppingSummary';
 import { useShoppingLists } from './hooks/useShoppingLists';
 import { usePriceObservations } from './hooks/usePriceObservations';
@@ -123,6 +130,31 @@ export default function ShoppingPage({ uid, transactions = NO_TRANSACTIONS }: Pr
     setPriceHistoryProduct(productName);
   }, []);
 
+  const today = todayLocalISO();
+  const restock = useMemo(() => suggestRestock(observations, today), [observations, today]);
+  const inflation = useMemo(() => basketInflation(observations, today), [observations, today]);
+  const officialMonths = useOfficialFoodInflation(inflation !== null);
+  const officialComparison = useMemo(() => compareWithOfficial(inflation, officialMonths), [inflation, officialMonths]);
+  // Preços com data futura vêm de listas agendadas: ainda não foram pagos.
+  const paidObservations = useMemo(() => observations.filter((o) => o.observedAt <= today), [observations, today]);
+  const packageComparisons = useMemo(() => comparePackages(observations, today), [observations, today]);
+
+  const handleCreateRestockList = useCallback(async (items: RestockSuggestion[]) => {
+    const [, m, d] = today.split('-');
+    const payload: AddItemPayload[] = items.map((s) => {
+      return {
+        productName: s.displayName,
+        quantity: s.quantity,
+        unit: s.unit,
+        estimatedUnitPriceCents: s.lastUnitPriceCents,
+        estimatedTotalCents: restockLineTotalCents(s.quantity, s.lastUnitPriceCents) as Centavos,
+        notes: `Último preço em ${s.lastStore}`,
+      };
+    });
+    // Sem loja no item: o preço sugerido não vira um novo preço registrado.
+    await handleCreateList(`Reposição ${d}/${m}`, undefined, payload);
+  }, [today, handleCreateList]);
+
   // Stats
   const resumoPrecos = useMemo(() => resumirPrecos(observations), [observations]);
   const openCount = lists.filter((l) => l.status !== 'done').length;
@@ -141,7 +173,7 @@ export default function ShoppingPage({ uid, transactions = NO_TRANSACTIONS }: Pr
           onFinish={() => finishList(selectedList.id)}
           onShowPriceHistory={handleShowPriceHistory}
           marketBudget={marketBudget}
-          observations={observations}
+          observations={paidObservations}
         />
         {priceHistoryProduct && (
           <PriceHistoryPanel
@@ -209,6 +241,17 @@ export default function ShoppingPage({ uid, transactions = NO_TRANSACTIONS }: Pr
       {!budgetsLoading && (
         <MarketBudgetCard summary={marketSummary} monthLabel={monthName(month)} onSave={handleSaveMarketBudget} />
       )}
+
+      {observations.length > 0 && (
+        <CestaNoTempoCard
+          restock={restock}
+          inflation={inflation}
+          official={officialComparison}
+          onCreateRestockList={handleCreateRestockList}
+        />
+      )}
+
+      <PackageCompareCard comparisons={packageComparisons} />
 
       <ImpostosDasComprasCard resumo={resumoMensal} />
 

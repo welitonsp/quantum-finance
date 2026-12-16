@@ -20,3 +20,53 @@ export function annualEarningsComposition(payroll: AnnualPayroll, month: number 
   const gross = Object.values(totals).reduce((sum, value) => sum + value, 0n);
   return gross === BigInt(expected) ? { totals, rows, gross } : null;
 }
+
+export const earningTypeLabels: Readonly<Record<EarningType, string>> = {
+  regular: 'Regular',
+  extra: 'Extra',
+  decimo: '13º salário',
+  pending: 'Não classificado',
+};
+
+export type EarningClassification = Readonly<{ choices: EarningChoices; suggested: ReadonlySet<number> }>;
+export const emptyEarningClassification: EarningClassification = { choices: {}, suggested: new Set() };
+
+export const earningTypeOf = (choices: EarningChoices, index: number): EarningType => {
+  const choice = choices[index];
+  return choice && earningTypes.includes(choice) ? choice : 'pending';
+};
+
+const fold = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toUpperCase().replace(/\s+/g, ' ').trim();
+// Sugestões conservadoras pelo nome da rubrica. Nunca entram sozinhas: a pessoa pede e confere.
+const decimoNames = /(?:^|[^\d/])13(?:º|ª|O)?(?![\d/])|DECIMO TERCEIRO|NATALINA/;
+const extraNames = /FERIAS|\b1\/3\b|\bEXTRA|DIARIA|RETROATIV|INDENIZ|AJUDA DE CUSTO|ABONO PECUNIARIO|PREMIO|\bPLR\b|PARTICIPACAO NOS LUCROS|\bATRASAD|\bDIFERENCA|\bAC-? ?4\b/;
+const regularNames = /VENCIMENTO|SUBSIDIO|\bSOLDO\b|\bSALARIO\b|ANUENIO|QUINQUENIO|TRIENIO|ABONO (?:DE )?PERMANENCIA/;
+
+export function suggestEarningType(description: string): Exclude<EarningType, 'pending'> | null {
+  const name = fold(description);
+  if (decimoNames.test(name)) return 'decimo';
+  if (extraNames.test(name)) return 'extra';
+  if (regularNames.test(name)) return 'regular';
+  return null;
+}
+
+// Preenche só as rubricas de provento ainda sem escolha; nunca troca o que a pessoa escolheu.
+export function suggestEarningClassification(payroll: AnnualPayroll, current: EarningClassification): EarningClassification {
+  const choices: Partial<Record<number, EarningType>> = { ...current.choices };
+  const suggested = new Set(current.suggested);
+  payroll.rubrics.forEach((row, index) => {
+    if (row.nature !== 'Provento' || earningTypeOf(choices, index) !== 'pending') return;
+    const type = suggestEarningType(row.description);
+    if (!type) return;
+    choices[index] = type;
+    suggested.add(index);
+  });
+  return { choices, suggested };
+}
+
+export function annualEarningsByMonth(payroll: AnnualPayroll, choices: EarningChoices) {
+  return payroll.months.map((_, month) => {
+    const result = annualEarningsComposition(payroll, month, choices);
+    return { month, totals: result?.totals ?? null };
+  });
+}

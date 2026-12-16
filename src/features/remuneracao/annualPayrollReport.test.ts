@@ -31,11 +31,24 @@ describe('relatório de rubricas da ficha anual', () => {
   });
   it('exporta só linhas filtradas, sem descrições nem outros campos da fonte', () => {
     const csv = annualPayrollCsv(fixture, { ...full, month: 1, search: '000002' });
-    expect(csv?.split('\r\n')).toEqual(['Período;Código da rubrica;Natureza;Valor na ficha (BRL)', '2031-02;000002;Desconto;50,00', '2031-02;000002;Desconto;0,00', '']);
+    expect(csv?.split('\r\n')).toEqual(['Período;Código da rubrica;Natureza;Valor na ficha (BRL);Tipo de provento', '2031-02;000002;Desconto;50,00;', '2031-02;000002;Desconto;0,00;', '']);
     expect(annualPayrollCsv(fixture, { ...full, search: 'nenhum' })).toBeNull();
     expect(annualPayrollCsv(fixture, { ...full, month: 12 })).toBeNull();
     const invalid = { ...fixture, rubrics: [{ ...rubrics[0]!, code: '=expressão' }] };
     expect(annualPayrollCsv(invalid, full)).toBeNull();
+  });
+  it('separa proventos por tipo escolhido e filtra o recorte pelo tipo', () => {
+    const choices = { 0: 'regular' } as const;
+    expect(annualPayrollReport(fixture, full).byType).toEqual({ regular: 0n, extra: 0n, decimo: 0n, pending: 1010000n });
+    const typed = annualPayrollReport(fixture, full, choices);
+    expect(typed.byType).toEqual({ regular: 1010000n, extra: 0n, decimo: 0n, pending: 0n });
+    expect(typed.rows.map(row => row.type)).toEqual(['regular', null, null]);
+    const onlyRegular = annualPayrollReport(fixture, { ...full, type: 'regular' }, choices);
+    expect(onlyRegular).toMatchObject({ gross: 1010000n, discounts: 0n });
+    expect(onlyRegular.rows).toHaveLength(1);
+    expect(annualPayrollReport(fixture, { ...full, type: 'decimo' }, choices).rows).toEqual([]);
+    expect(annualPayrollCsv(fixture, { ...full, month: 0, nature: 'Provento' }, choices)).toBe(
+      'Período;Código da rubrica;Natureza;Valor na ficha (BRL);Tipo de provento\r\n2031-01;000001;Provento;5000,00;Regular\r\n');
   });
   it('formata os centavos sem perda por arredondamento', () => {
     expect(formatPayrollReportMoney(-9007199254740991n)).toBe('-R$ 90.071.992.547.409,91');

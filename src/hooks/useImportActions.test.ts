@@ -34,6 +34,12 @@ beforeEach(() => {
 });
 
 describe('importResultMessage', () => {
+  it('D5b: avisa conflito de identificador do banco com outra data', () => {
+    expect(importResultMessage({ added: 2, duplicates: 0, invalid: 0, conflicts: 1 }))
+      .toContain('1 lançamento tem o mesmo identificador do banco de um já gravado, mas com outra data, e não foi gravado');
+    expect(importResultMessage({ added: 0, duplicates: 0, invalid: 0, conflicts: 3 }))
+      .toContain('3 lançamentos têm o mesmo identificador do banco');
+  });
   it('diz quantas entraram e quantas já existiam', () => {
     expect(importResultMessage({ added: 3, duplicates: 2, invalid: 0 }))
       .toBe('3 transações adicionadas ao cofre. 2 já existiam e não foram gravadas de novo.');

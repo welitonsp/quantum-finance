@@ -5,6 +5,10 @@ export function classifyGateError(error: { code?: string; details?: string | nul
   reason?: 'mfa_required' | 'ai_consent_required';
 } {
   if (error.code === 'QF401') return { code: 'unauthenticated', message: 'Acesso negado.' };
+  // Token vencido, ausente ou inválido no PostgREST: pedir novo login, não "tente de novo".
+  if (error.code === 'PGRST301' || error.code === 'PGRST302' || error.code === 'PGRST303') {
+    return { code: 'unauthenticated', message: 'Sua sessão expirou. Entre novamente para usar a IA.' };
+  }
   if (error.code === 'QF429') return { code: 'resource-exhausted', message: 'Limite diário de 50 chamadas de IA atingido.' };
   if (error.code === '42501') {
     // Legacy gateway emits the fixed message without a detail field.
