@@ -1,5 +1,5 @@
 import { PageHeader } from '../../shared/components/ui/PageHeader';
-import { useState, useMemo } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import {
   FileText, Download, TrendingUp, TrendingDown, Minus,
   AlertCircle, ChevronDown, ChevronUp, Info,
@@ -10,6 +10,7 @@ import { formatBRL } from '../../shared/types/money';
 import { formatPercent } from '../../utils/formatters';
 import type { IRGanhoCapital, IRRendimento } from '../../lib/irEngine';
 import AnnualAdjustmentPanel from './AnnualAdjustmentPanel';
+import { clearPayrollPrefill, peekPayrollPrefill } from './tax/payrollHandoff';
 
 interface Props {
   uid: string;
@@ -20,6 +21,9 @@ export default function IRPage({ uid }: Props) {
   const { transactions, loading, error, reload } = useAllTransactions(uid);
   const [anoSelecionado, setAnoSelecionado] = useState<number>(() => new Date().getFullYear() - 1);
   const [showGanhos, setShowGanhos] = useState(false);
+  // Valores vindos da ficha anual da Remuneração (uso único, só em memória).
+  const [payrollPrefill] = useState(() => peekPayrollPrefill(uid));
+  useEffect(() => clearPayrollPrefill(), []);
 
   const anos = useMemo(() => anosDisponiveis(transactions), [transactions]);
   const informe = useMemo(
@@ -85,7 +89,7 @@ export default function IRPage({ uid }: Props) {
         </div>
       </div>
 
-      <AnnualAdjustmentPanel />
+      <AnnualAdjustmentPanel {...(payrollPrefill ? { prefill: payrollPrefill } : {})} />
 
       {loading ? (
         <p role="status" className="p-8 text-center text-sm text-quantum-fgMuted">
