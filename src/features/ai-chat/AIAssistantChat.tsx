@@ -19,6 +19,7 @@ import { useAgentAction, type AgentActionResult } from '../../hooks/useAgentActi
 import type { ActionProposal, AgentIntent } from '../../shared/schemas/agentSchemas';
 import { INTENT_REGISTRY, type AgentTool } from '../ai-agent/intentRegistry';
 import { useSpeechRecognition } from '../../shared/hooks/useSpeechRecognition';
+import { buildTaxChatAnswer, isTaxQuestion, lastTaxSimulation } from '../ir/tax/taxChat';
 
 // ─── Types ─────────────────────────────────────────────────────────────────────
 
@@ -552,6 +553,15 @@ export const AIAssistantChat = ({ uid = '', transactions, balances, historyCover
         return;
       }
       // Só a intenção ainda não reconhecida passa pelo classificador de ações.
+    }
+
+    // ── (2b) Imposto de renda: resposta local do motor de regras ────────────────
+    // A IA não calcula imposto. A resposta vem da última simulação da aba Imposto
+    // de Renda, montada no dispositivo, e não entra na memória enviada ao provedor.
+    if (isTaxQuestion(userText)) {
+      setMessages(prev => [...prev, { role: 'ai', text: buildTaxChatAnswer(lastTaxSimulation(uid)) }]);
+      setIsLoading(false);
+      return;
     }
 
     // Não envie uma análise financeira, nem peça classificação externa, se a

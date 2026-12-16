@@ -1,8 +1,9 @@
-import { useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { Calculator, ChevronDown, ChevronUp } from 'lucide-react';
 import { formatBRL } from '../../shared/types/money';
 import { parseBRLToCents } from '../transactions/transactionGroupUtils';
 import { computeAnnualAdjustment, type AnnualInput, type AnnualOption } from './tax/taxEngine';
+import { rememberTaxSimulation, snapshotFromResult } from './tax/taxChat';
 import type { PayrollTaxPrefill } from './tax/fromPayrollSummary';
 
 type MoneyField =
@@ -36,7 +37,7 @@ function initialFields(prefill?: PayrollTaxPrefill): Record<MoneyField, string> 
   };
 }
 
-export default function AnnualAdjustmentPanel({ prefill }: { prefill?: PayrollTaxPrefill }) {
+export default function AnnualAdjustmentPanel({ prefill, uid = '' }: { prefill?: PayrollTaxPrefill; uid?: string }) {
   const title = useId();
   const [fields, setFields] = useState(() => initialFields(prefill));
   const [dependents, setDependents] = useState('0');
@@ -76,6 +77,10 @@ export default function AnnualAdjustmentPanel({ prefill }: { prefill?: PayrollTa
     () => (parsed.errors.length === 0 && parsed.input.taxableIncomeCents > 0 ? computeAnnualAdjustment(parsed.input) : null),
     [parsed],
   );
+  // Deixa o resultado do motor disponível para o chat da Quantum AI (só em memória).
+  useEffect(() => {
+    rememberTaxSimulation(uid, result ? snapshotFromResult(result) : null);
+  }, [uid, result]);
   const missing = [...(prefill?.missingData ?? []), ...(result?.missingData ?? [])];
   const depCount = parsed.input.dependents ?? 0;
 
