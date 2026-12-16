@@ -34,7 +34,7 @@ vi.mock('../../../shared/services/supabase/dataPrivacySupabase', () => ({ export
 vi.mock('../../../shared/lib/firebaseErrorHandling', () => ({ logSanitizedFirebaseError: vi.fn() }));
 vi.mock('react-hot-toast', () => ({ default: Object.assign(vi.fn(), { success: toastSuccess, error: vi.fn() }) }));
 
-import DeleteTransactionsSection from '../DeleteTransactionsSection';
+import DeleteTransactionsSection, { exportBeforePeriodDelete } from '../DeleteTransactionsSection';
 import {
   countTransactionsInPeriod,
   deleteTransactionsWithPassword,
@@ -56,6 +56,7 @@ function setup({ totp = false, password = 'certa', rpc = { data: 767 as number |
   client.auth.mfa.challengeAndVerify.mockImplementation(async ({ code }: { code: string }) =>
     ({ error: code === '123456' ? null : { message: 'bad' } }));
   client.rpc.mockResolvedValue(rpc);
+  exportMock.mockReset().mockResolvedValue({ unavailableCollections: [], sessionRejected: false });
 }
 
 beforeEach(() => {
@@ -209,6 +210,54 @@ describe('DeleteTransactionsSection', () => {
     openSection();
     fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
     expect(screen.getByRole('button', { name: 'Excluir lançamentos em lote' })).toBeInTheDocument();
+    expect(client.rpc).not.toHaveBeenCalled();
+  });
+});
+
+describe('EX01b — exclusão por período só segue com cópia dos lançamentos', () => {
+  const submitWithPassword = async () => {
+    render(<DeleteTransactionsSection uid="u1" currentYear={2026} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Excluir lançamentos em lote' }));
+    await screen.findByText(/Serão excluídos/);
+    fireEvent.change(screen.getByLabelText('Digite sua senha para confirmar'), { target: { value: 'certa' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Excluir 767 lançamento(s)' }));
+  };
+
+  it('transactions indisponível: avisa e não chama a RPC', async () => {
+    setup();
+    exportMock.mockResolvedValue({ unavailableCollections: ['transactions'], sessionRejected: false });
+    await submitWithPassword();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Nada foi excluído');
+    expect(client.rpc).not.toHaveBeenCalled();
+  });
+
+  it('segunda página do histórico falhando bloqueia; nova tentativa completa prossegue', async () => {
+    setup();
+    exportMock
+      .mockResolvedValueOnce({ unavailableCollections: ['transaction_history'], sessionRejected: false })
+      .mockResolvedValueOnce({ unavailableCollections: [], sessionRejected: false });
+    await submitWithPassword();
+    expect(await screen.findByRole('alert')).toHaveTextContent('cópia dos lançamentos');
+    expect(client.rpc).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText('Digite sua senha para confirmar'), { target: { value: 'certa' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Excluir 767 lançamento(s)' }));
+    await waitFor(() => expect(client.rpc).toHaveBeenCalledTimes(1));
+  });
+
+  it('tabela opcional sem relação não bloqueia', async () => {
+    setup();
+    exportMock.mockResolvedValue({ unavailableCollections: ['recurring_execution_links'], sessionRejected: false });
+    await submitWithPassword();
+    await waitFor(() => expect(client.rpc).toHaveBeenCalledTimes(1));
+  });
+
+  it('sessão vencida durante a cópia pede nova confirmação de identidade', async () => {
+    setup();
+    exportMock.mockResolvedValue({ unavailableCollections: ['transactions'], sessionRejected: true });
+    await expect(exportBeforePeriodDelete('u1')).rejects.toMatchObject({ code: 'REQUIRES_RECENT_LOGIN' });
+    await expect(deleteTransactionsWithPassword('certa', '', Y2026, () => exportBeforePeriodDelete('u1')))
+      .rejects.toMatchObject({ code: 'REQUIRES_RECENT_LOGIN' });
     expect(client.rpc).not.toHaveBeenCalled();
   });
 });

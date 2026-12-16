@@ -67,6 +67,6 @@ describe('cheapestSplitBasket — cada item na loja mais barata', () => {
   it('usa o último preço de cada loja, não o mais antigo', () => {
     const history = [obs('ovo', 'Loja A', 1000, '2026-11-01'), obs('ovo', 'Loja A', 1400, '2026-12-01'), obs('ovo', 'Loja B', 1200)];
     const split = cheapestSplitBasket(basketFromItems([{ productName: 'ovo', quantity: '1' }]), history);
-    expect(split.items[0]).toMatchObject({ store: 'Loja B', unitPriceCents: 1200 });
+    expect(split.items[0]).toMatchObject({ store: 'Loja B', unitPriceCents: 1200, unit: 'un' });
   });
 });
