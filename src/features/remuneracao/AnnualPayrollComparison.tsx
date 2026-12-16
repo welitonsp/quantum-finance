@@ -16,7 +16,7 @@ export default function AnnualPayrollComparison({ payroll, format }: {
   const signed = (value: Centavos) => value > 0 ? `+${format(value)}` : format(value);
   const options = annualMonths.map((m, i) => <option key={m} value={i}>{m}</option>);
 
-  return <fieldset className="space-y-3 rounded-lg border border-quantum-fgMuted/25 px-3 pb-3 text-sm">
+  return <fieldset className="min-w-0 space-y-3 rounded-lg border border-quantum-fgMuted/25 px-3 pb-3 text-sm">
     <legend className="px-1 font-semibold">Por que o líquido da ficha mudou?</legend>
     <p className="text-quantum-fgMuted">
       Selecione dois meses da mesma ficha. O cálculo vai do mais antigo ao mais recente e usa valores da folha, não depósitos.
