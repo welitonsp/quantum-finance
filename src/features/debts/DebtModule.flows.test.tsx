@@ -116,7 +116,27 @@ describe('Controle de Dívidas — cadastro', () => {
     expect(screen.getByText('Valor inválido')).toBeInTheDocument();
     expect(screen.getByText('Número de parcelas entre 1 e 600')).toBeInTheDocument();
     expect(screen.getByText('Dia inválido (1-31)')).toBeInTheDocument();
+    expect(screen.getByText('Informe a taxa (use 0 se não houver juros)')).toBeInTheDocument();
     expect(hook.state.addDebt).not.toHaveBeenCalled();
+  });
+
+  it('não trata taxa em branco como 0%: pede o número, e aceita 0 dito de propósito', async () => {
+    render(<DebtModule uid="u1" />);
+    open();
+    fill('Nome da dívida', 'Empréstimo fictício');
+    fill('Credor', 'Banco fictício');
+    fill('Valor total (R$)', '500,00');
+    fill('Taxa de juros a.m. (%)', '   ');
+    fill('Nº de parcelas', '5');
+    fill('Dia do vencimento', '5');
+    save();
+    expect(await screen.findByText('Informe a taxa (use 0 se não houver juros)')).toBeInTheDocument();
+    expect(hook.state.addDebt).not.toHaveBeenCalled();
+
+    fill('Taxa de juros a.m. (%)', '0');
+    save();
+    await waitFor(() => expect(hook.state.addDebt).toHaveBeenCalledTimes(1));
+    expect((hook.state.addDebt.mock.calls[0]![0] as Record<string, unknown>)['interestRate']).toBe(0);
   });
 
   it('recusa valor zero, taxa de 100% ao mês, 601 parcelas e dia 32', async () => {
@@ -228,5 +248,44 @@ describe('Controle de Dívidas — pagamento de parcela', () => {
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Erro ao registrar pagamento.'));
     expect(logError).toHaveBeenCalledWith('debt_update', expect.any(Error));
     expect(screen.getByTitle('Registrar pagamento')).not.toBeDisabled();
+  });
+});
+
+describe('Controle de Dívidas — exclusão', () => {
+  const remove = () => fireEvent.click(screen.getByTitle('Excluir dívida'));
+  const dialog = () => screen.getByRole('dialog', { name: 'Confirmar exclusão da dívida' });
+
+  it('só apaga depois de confirmar, mostrando qual dívida sai', async () => {
+    hook.state.debts = [debt({ id: 'a', name: 'Empréstimo A', remainingCents: 45000 as Centavos })];
+    render(<DebtModule uid="u1" />);
+    remove();
+    expect(hook.state.deleteDebt).not.toHaveBeenCalled();
+    expect(within(dialog()).getByText('Empréstimo A')).toBeInTheDocument();
+    expect(within(dialog()).getByText(money('R$ 450,00 restantes'))).toBeInTheDocument();
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Excluir' }));
+    await waitFor(() => expect(hook.state.deleteDebt).toHaveBeenCalledWith('a'));
+    expect(toast.success).toHaveBeenCalledWith('Dívida removida.');
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Confirmar exclusão da dívida' })).not.toBeInTheDocument());
+  });
+
+  it('cancelar fecha sem apagar', () => {
+    hook.state.debts = [debt({ id: 'a', name: 'Empréstimo A' })];
+    render(<DebtModule uid="u1" />);
+    remove();
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Cancelar' }));
+    expect(screen.queryByRole('dialog', { name: 'Confirmar exclusão da dívida' })).not.toBeInTheDocument();
+    expect(hook.state.deleteDebt).not.toHaveBeenCalled();
+  });
+
+  it('se a exclusão falha, avisa e mantém a confirmação aberta', async () => {
+    hook.state.deleteDebt = vi.fn().mockRejectedValue(new Error('fixture'));
+    hook.state.debts = [debt({ id: 'a', name: 'Empréstimo A' })];
+    render(<DebtModule uid="u1" />);
+    remove();
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Excluir' }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Erro ao remover dívida.'));
+    expect(logError).toHaveBeenCalledWith('debt_delete', expect.any(Error));
+    expect(dialog()).toBeInTheDocument();
+    expect(within(dialog()).getByRole('button', { name: 'Excluir' })).toBeEnabled();
   });
 });

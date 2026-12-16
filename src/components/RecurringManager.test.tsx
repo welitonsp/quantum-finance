@@ -196,7 +196,7 @@ describe('RecurringManager — cadastro', () => {
     fireEvent.change(f.value, { target: { value: '99,90' } });
     fireEvent.click(f.submit);
 
-    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Erro ao salvar a despesa fixa. Tente de novo.'));
     expect(logError).toHaveBeenCalledWith('recurring_create', expect.any(Error));
     expect(screen.getByLabelText('Descrição')).toHaveValue('Internet fictícia');
     expect(screen.getByRole('button', { name: 'Salvar Compromisso' })).not.toBeDisabled();
@@ -224,6 +224,7 @@ describe('RecurringManager — pausa e exclusão', () => {
     fireEvent.click(screen.getByTitle('Reativar'));
     await waitFor(() => expect(hook.state.updateRecurring).toHaveBeenCalledWith('t1', { active: true }));
     expect(toast.error).toHaveBeenCalledWith('Erro ao atualizar contrato.');
+    expect(logError).toHaveBeenCalledWith('recurring_update', expect.any(Error));
   });
 
   it('só exclui depois de confirmar, e cancelar não apaga nada', async () => {
@@ -248,6 +249,7 @@ describe('RecurringManager — pausa e exclusão', () => {
     fireEvent.click(screen.getByTitle('Remover'));
     fireEvent.click(screen.getByRole('button', { name: 'Excluir' }));
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Erro ao remover o contrato.'));
+    expect(logError).toHaveBeenCalledWith('recurring_delete', expect.any(Error));
     expect(screen.getByText('Excluir Contrato?')).toBeInTheDocument();
   });
 });

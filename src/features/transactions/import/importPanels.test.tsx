@@ -34,6 +34,28 @@ describe('ColumnMapper', () => {
     expect(onApply).toHaveBeenCalledWith({ dateIdx: 0, descIdx: 1, valueIdx: 2 });
   });
 
+  it('não deixa a mesma coluna servir a dois campos', () => {
+    const onApply = vi.fn();
+    render(<ColumnMapper headers={headers} previewRows={rows} autoMap={noMap} onApply={onApply} onCancel={vi.fn()} />);
+    const apply = screen.getByRole('button', { name: /Aplicar Mapeamento/ });
+    fireEvent.change(screen.getByLabelText('Coluna de Data'), { target: { value: '0' } });
+    fireEvent.change(screen.getByLabelText('Coluna de Descrição'), { target: { value: '0' } });
+    fireEvent.change(screen.getByLabelText('Coluna de Valor'), { target: { value: '0' } });
+    expect(apply).toBeDisabled();
+    expect(screen.getByRole('alert')).toHaveTextContent('Escolha uma coluna diferente para data, descrição e valor.');
+    fireEvent.click(apply);
+    expect(onApply).not.toHaveBeenCalled();
+
+    // Valor e data repetidos também bloqueiam; separar tudo libera.
+    fireEvent.change(screen.getByLabelText('Coluna de Descrição'), { target: { value: '1' } });
+    expect(apply).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('Coluna de Valor'), { target: { value: '2' } });
+    expect(apply).not.toBeDisabled();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    fireEvent.click(apply);
+    expect(onApply).toHaveBeenCalledWith({ dateIdx: 0, descIdx: 1, valueIdx: 2 });
+  });
+
   it('parte do que foi detectado e aceita a coluna 0 como escolha válida', () => {
     const onApply = vi.fn();
     render(<ColumnMapper headers={headers} previewRows={[]} autoMap={{ dateIdx: 0, descIdx: 1, valueIdx: 3 }} onApply={onApply} onCancel={vi.fn()} />);

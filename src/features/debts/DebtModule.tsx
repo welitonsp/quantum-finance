@@ -99,10 +99,13 @@ function AddDebtModal({ onClose, onSave }: AddDebtModalProps) {
     } catch {
       errs['totalCents'] = 'Valor inválido';
     }
-    const rate = Number(form.interestRate.replace(',', '.'));
+    const rateText = form.interestRate.trim();
+    const rate = Number(rateText.replace(',', '.'));
     // Taxa mensal em %: o banco guarda a fração (< 1) com 6 casas. Acima de 99,9999%
     // o arredondamento chega a 1,000000 e o banco recusa, então esse é o teto.
-    if (isNaN(rate) || rate < 0 || rate > MAX_RATE_PERCENT) errs['interestRate'] = 'Taxa entre 0 e 99,99% ao mês';
+    // Em branco não vira 0% sozinho: uma dívida sem juros precisa ser dita (0).
+    if (rateText === '') errs['interestRate'] = 'Informe a taxa (use 0 se não houver juros)';
+    else if (isNaN(rate) || rate < 0 || rate > MAX_RATE_PERCENT) errs['interestRate'] = 'Taxa entre 0 e 99,99% ao mês';
     const inst = parseInt(form.installments);
     if (!inst || inst <= 0 || inst > 600) errs['installments'] = 'Número de parcelas entre 1 e 600';
     const day = parseInt(form.dueDayOfMonth);
@@ -228,7 +231,7 @@ function SummaryCard({ label, value, sub }: { label: string; value: string; sub?
 interface DebtRowProps {
   debt:         Debt;
   onMarkPaid:   (debt: Debt) => void;
-  onDelete:     (id: string) => void;
+  onDelete:     (debt: Debt) => void;
   isProcessing: boolean;
 }
 
@@ -278,7 +281,7 @@ function DebtRow({ debt, onMarkPaid, onDelete, isProcessing }: DebtRowProps) {
             </button>
           )}
           <button
-            onClick={() => onDelete(debt.id)}
+            onClick={() => onDelete(debt)}
             disabled={isProcessing}
             title="Excluir dívida"
             className="p-2 rounded-xl text-red-400 hover:bg-red-500/10 transition-colors disabled:opacity-50"
@@ -458,6 +461,8 @@ export default function DebtModule({ uid }: Props) {
   const { debts, loading, addDebt, updateDebt, deleteDebt } = useDebts(uid);
   const [isAddOpen,     setIsAddOpen]     = useState(false);
   const [processingId,  setProcessingId]  = useState<string | null>(null);
+  // Excluir apaga a dívida e o histórico de parcelas: sempre pede confirmação.
+  const [debtToDelete,  setDebtToDelete]  = useState<Debt | null>(null);
 
   // Only active debts shown by default; totals include all active
   const activeDebts = useMemo(() => debts.filter(d => d.active), [debts]);
@@ -498,18 +503,21 @@ export default function DebtModule({ uid }: Props) {
     }
   }, [updateDebt]);
 
-  const handleDelete = useCallback(async (id: string) => {
+  const handleDelete = useCallback(async () => {
+    if (!debtToDelete) return;
+    const id = debtToDelete.id;
     setProcessingId(id);
     try {
       await deleteDebt(id);
       toast.success('Dívida removida.');
+      setDebtToDelete(null);
     } catch (err) {
       logSanitizedFirebaseError('debt_delete', err);
       toast.error('Erro ao remover dívida.');
     } finally {
       setProcessingId(null);
     }
-  }, [deleteDebt]);
+  }, [deleteDebt, debtToDelete]);
 
   const handleSave = useCallback(async (data: DebtCreateDTO) => {
     await addDebt(data);
@@ -583,7 +591,7 @@ export default function DebtModule({ uid }: Props) {
               key={debt.id}
               debt={debt}
               onMarkPaid={handleMarkPaid}
-              onDelete={handleDelete}
+              onDelete={setDebtToDelete}
               isProcessing={processingId === debt.id}
             />
           ))}
@@ -602,10 +610,46 @@ export default function DebtModule({ uid }: Props) {
               key={debt.id}
               debt={debt}
               onMarkPaid={handleMarkPaid}
-              onDelete={handleDelete}
+              onDelete={setDebtToDelete}
               isProcessing={processingId === debt.id}
             />
           ))}
+        </div>
+      )}
+
+      {debtToDelete && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Confirmar exclusão da dívida"
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-quantum-bg/80 backdrop-blur-sm p-4 animate-in fade-in duration-200"
+        >
+          <div className="bg-quantum-card w-full max-w-sm rounded-3xl p-6 shadow-2xl border border-quantum-border">
+            <h2 className="text-lg font-semibold text-quantum-fg">Excluir dívida?</h2>
+            <p className="text-xs text-quantum-fgMuted mt-1">A dívida e o registro das parcelas pagas serão apagados. Não dá para desfazer.</p>
+            <div className="bg-quantum-bg p-4 rounded-xl my-5 border border-quantum-border">
+              <p className="text-sm font-semibold truncate text-quantum-fg">{debtToDelete.name}</p>
+              <p className="text-xs font-mono text-red-400 mt-1">{formatBRL(debtToDelete.remainingCents)} restantes</p>
+            </div>
+            <div className="flex gap-3">
+              <button
+                type="button"
+                onClick={() => setDebtToDelete(null)}
+                disabled={processingId === debtToDelete.id}
+                className="flex-1 bg-quantum-bgSecondary text-quantum-fg font-semibold py-3 rounded-xl transition-colors disabled:opacity-50"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleDelete()}
+                disabled={processingId === debtToDelete.id}
+                className="flex-1 bg-red-600 hover:bg-red-500 text-white font-semibold py-3 rounded-xl transition-colors disabled:opacity-50"
+              >
+                Excluir
+              </button>
+            </div>
+          </div>
         </div>
       )}
 
