@@ -6,6 +6,7 @@ import { computeAnnualAdjustment, type AnnualInput, type AnnualOption } from './
 import { rememberTaxSimulation, snapshotFromResult } from './tax/taxChat';
 import { rulesFor } from './tax/rules2026';
 import TaxPlanningPanel from './TaxPlanningPanel';
+import FilingGuidePanel from './FilingGuidePanel';
 import type { PayrollTaxPrefill } from './tax/fromPayrollSummary';
 
 type MoneyField =
@@ -179,6 +180,7 @@ export default function AnnualAdjustmentPanel({ prefill, uid = '' }: { prefill?:
             </div>
           )}
           <TaxPlanningPanel input={parsed.input} />
+          <FilingGuidePanel input={parsed.input} result={result} />
         </div>
       )}
 
