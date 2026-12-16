@@ -29,5 +29,9 @@ A Receita não publicou exemplo numérico do ajuste anual com o redutor até 16/
 | A26-05 | 13º de 10.000,00 com IRRF 1.500,00 junto com A26-02 | 13º é tributação exclusiva: não entra na base nem no IRRF compensável | igual a A26-02; IRRF do 13º listado à parte |
 | A26-06 | tributáveis 700.000,00 | tributação mínima de altas rendas não implementada | status **blocked** |
 | A26-07 | ano-calendário 2025 | sem regra registrada | status **blocked** (não suportado) |
+| A26-08 | tributáveis 60.000,01; sem deduções | simplificado: base 48.000,01; tabela 2.694,15; redutor 8.429,73 − 0,095575 × 60.000,01 = 2.695,23, limitado a 2.694,15 · completo: tabela 5.595,34 − 2.695,23 = 2.900,11 | imposto **0,00**, modalidade **simplificada** |
+| A26-09 | tributáveis 88.200,00; sem deduções | simplificado no teto 17.640,00; base 70.560,00; tabela 8.499,34; redutor 8.429,73 − 8.429,715 = 0,015 → 0,02 (meio para cima, com aviso) | imposto **8.499,32** (ver ponto 3 do registro) |
+| A26-10 | tributáveis 88.200,01 | acima da faixa do redutor | imposto **8.499,34**, sem redução |
+| A26-11 | ficha anual de 2025 ou de 2031 no painel | ano sem regra registrada: o painel avisa e não usa as regras de 2026 | sem simulação |
 
 Verificação aritmética de A26-04: 81.449,84 × 0,275 = 22.398,706 → 22.398,71 (fração de centavo: aviso); 22.398,71 − 10.904,66 = 11.494,05.

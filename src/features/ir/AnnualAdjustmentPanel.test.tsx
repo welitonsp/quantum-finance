@@ -88,5 +88,31 @@ describe('prefillFromPayrollSummary', () => {
     expect(screen.getByText(/preenchidos pela ficha anual/)).toBeInTheDocument();
     expect(screen.getByText('Imposto devido no ano')).toBeInTheDocument();
     expect(screen.getByText(/tributação exclusiva/)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Ajuste anual 2026 \(declaração de 2027\)/ })).toBeInTheDocument();
+    expect(screen.queryByText('Resultado parcial.')).not.toBeInTheDocument();
+  });
+
+  it('ficha de ano sem tabela cadastrada avisa e não simula com as regras de 2026', () => {
+    render(<AnnualAdjustmentPanel prefill={prefillFromPayrollSummary({ ...summary(), year: '2025' })!} />);
+    expect(screen.getByRole('heading', { name: /Ajuste anual 2025 \(declaração de 2026\)/ })).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent(/A ficha é de 2025.*ainda não tem a tabela do Imposto de Renda desse ano/);
+    expect(screen.queryByText('Imposto devido no ano')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Modalidade mais vantajosa/)).not.toBeInTheDocument();
+    // Os valores da ficha continuam visíveis para conferência.
+    expect(screen.getByLabelText('Rendimentos tributáveis no ano (sem o 13º)')).toHaveValue('72.000,00');
+  });
+
+  it('ficha de ano futuro também não usa as regras de 2026', () => {
+    render(<AnnualAdjustmentPanel prefill={prefillFromPayrollSummary({ ...summary(), year: '2031' })!} />);
+    expect(screen.getByRole('alert')).toHaveTextContent('A ficha é de 2031');
+    expect(screen.queryByText('Imposto devido no ano')).not.toBeInTheDocument();
+  });
+
+  it('itens da ficha a revisar deixam o resultado parcial e listam o que falta', () => {
+    render(<AnnualAdjustmentPanel prefill={prefillFromPayrollSummary(summary({ incomePending: 1n, deductionPending: 1n }))!} />);
+    expect(screen.getByText('Imposto devido no ano')).toBeInTheDocument();
+    expect(screen.getByText('Resultado parcial.')).toBeInTheDocument();
+    expect(screen.getByText(/rendimentos da ficha ainda sem classificação/)).toBeInTheDocument();
+    expect(screen.getByText(/descontos da ficha ainda a revisar/)).toBeInTheDocument();
   });
 });

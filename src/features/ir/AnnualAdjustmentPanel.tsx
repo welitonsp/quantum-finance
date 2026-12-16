@@ -3,6 +3,7 @@ import { Calculator, ChevronDown, ChevronUp } from 'lucide-react';
 import { formatBRL } from '../../shared/types/money';
 import { parseBRLToCents } from '../transactions/transactionGroupUtils';
 import { computeAnnualAdjustment, type AnnualInput, type AnnualOption } from './tax/taxEngine';
+import { rulesFor } from './tax/rules2026';
 import type { PayrollTaxPrefill } from './tax/fromPayrollSummary';
 
 type MoneyField =
@@ -21,7 +22,8 @@ const LABELS: Record<MoneyField, string> = {
   decimoWithholding: 'Imposto retido sobre o 13º',
 };
 
-const SUPPORTED_YEAR = 2026;
+/** Ano usado quando a pessoa preenche à mão; com a ficha, vale o ano dela. */
+const DEFAULT_YEAR = 2026;
 
 const toText = (cents: number | undefined) =>
   cents ? formatBRL(cents).replace(/^R\$\s?/, '').replace(/\s/g, '') : '';
@@ -38,6 +40,8 @@ function initialFields(prefill?: PayrollTaxPrefill): Record<MoneyField, string> 
 
 export default function AnnualAdjustmentPanel({ prefill }: { prefill?: PayrollTaxPrefill }) {
   const title = useId();
+  const calendarYear = prefill?.input.calendarYear ?? DEFAULT_YEAR;
+  const hasRules = rulesFor(calendarYear) !== null;
   const [fields, setFields] = useState(() => initialFields(prefill));
   const [dependents, setDependents] = useState('0');
   const [education, setEducation] = useState<string[]>(['']);
@@ -63,19 +67,21 @@ export default function AnnualAdjustmentPanel({ prefill }: { prefill?: PayrollTa
       return value;
     });
     const input: AnnualInput = {
-      calendarYear: SUPPORTED_YEAR,
+      calendarYear,
       taxableIncomeCents: money('taxable'), withholdingCents: money('withholding'), prepaymentsCents: money('prepayments'),
       officialPensionCents: money('official'), privatePensionCents: money('private'), healthCents: money('health'),
       alimonyCents: money('alimony'), dependents: deps ?? 0, educationByPersonCents: educationCents,
       exclusive: { decimoCents: money('decimo'), decimoWithholdingCents: money('decimoWithholding') },
     };
     return { input, errors };
-  }, [fields, dependents, education]);
+  }, [fields, dependents, education, calendarYear]);
 
   const result = useMemo(
-    () => (parsed.errors.length === 0 && parsed.input.taxableIncomeCents > 0 ? computeAnnualAdjustment(parsed.input) : null),
-    [parsed],
+    () => (hasRules && parsed.errors.length === 0 && parsed.input.taxableIncomeCents > 0 ? computeAnnualAdjustment(parsed.input) : null),
+    [parsed, hasRules],
   );
+  // Itens da ficha ainda a revisar também deixam o resultado parcial.
+  const partial = result?.status === 'partial' || (prefill?.missingData.length ?? 0) > 0;
   const missing = [...(prefill?.missingData ?? []), ...(result?.missingData ?? [])];
   const depCount = parsed.input.dependents ?? 0;
 
@@ -95,7 +101,7 @@ export default function AnnualAdjustmentPanel({ prefill }: { prefill?: PayrollTa
       <header className="flex items-start gap-3">
         <Calculator className="mt-0.5 h-5 w-5 flex-shrink-0 text-quantum-accent" aria-hidden="true" />
         <div>
-          <h2 id={title} className="text-base font-semibold text-quantum-fg">Ajuste anual {SUPPORTED_YEAR} (declaração de {SUPPORTED_YEAR + 1})</h2>
+          <h2 id={title} className="text-base font-semibold text-quantum-fg">Ajuste anual {calendarYear} (declaração de {calendarYear + 1})</h2>
           <p className="mt-1 text-sm text-quantum-fgMuted">
             Simulação pela tabela e pelos redutores da Lei 15.270/2025, comparando declaração completa e simplificada.
             É orientação: confira com o informe de rendimentos e com o programa da Receita. Nada aqui é salvo nem vira lançamento.
@@ -107,6 +113,13 @@ export default function AnnualAdjustmentPanel({ prefill }: { prefill?: PayrollTa
       {parsed.errors.length > 0 && (
         <p role="alert" className="text-sm text-[var(--q-badge-danger-fg)]">
           Valor inválido em: {parsed.errors.join(', ')}. Use o formato 1.234,56.
+        </p>
+      )}
+
+      {!hasRules && (
+        <p role="alert" className="text-sm text-[var(--q-badge-warning-fg)]">
+          A ficha é de {calendarYear}, e o Quantum ainda não tem a tabela do Imposto de Renda desse ano.
+          Por isso não há simulação: os valores abaixo ficam só para conferência.
         </p>
       )}
 
@@ -127,7 +140,7 @@ export default function AnnualAdjustmentPanel({ prefill }: { prefill?: PayrollTa
             Modalidade mais vantajosa: <strong>{result.best.model === 'complete' ? 'completa' : 'simplificada'}</strong>
             {' '}(completa {formatBRL(result.complete.assessedTaxCents)} · simplificada {formatBRL(result.simplified.assessedTaxCents)}).
           </p>
-          {result.status === 'partial' && <p className="text-sm text-[var(--q-badge-warning-fg)]">Resultado parcial.</p>}
+          {partial && <p className="text-sm text-[var(--q-badge-warning-fg)]">Resultado parcial.</p>}
           {missing.length > 0 && (
             <ul className="list-disc space-y-1 pl-5 text-sm text-[var(--q-badge-warning-fg)]">
               {missing.map(m => <li key={m}>{m}</li>)}
