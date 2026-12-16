@@ -1,5 +1,5 @@
 import { useId, useRef, useState, type ChangeEvent } from 'react';
-import { Upload } from 'lucide-react';
+import { ChartColumn, FileText, Upload } from 'lucide-react';
 import { usePrivacy } from '../../contexts/PrivacyContext';
 import { fromCentavos, type Centavos } from '../../shared/types/money';
 import AnnualPayrollPanel from './AnnualPayrollPanel';
@@ -179,10 +179,22 @@ function Reader({ uid }: { uid: string }) {
         Limpar conferência
       </button>}
     </div>
+    {state.type === 'idle' && <div className="grid gap-3 sm:grid-cols-2">
+      <article className="rounded-xl border border-quantum-border p-4">
+        <FileText aria-hidden="true" className="h-5 w-5 text-quantum-fgMuted" />
+        <h3 className="mt-3 text-sm font-semibold">Contracheque mensal</h3>
+        <p className="mt-1 text-sm text-quantum-fgMuted">Confira o líquido, revise os descontos e compare dois contracheques para ver o que mudou.</p>
+      </article>
+      <article className="rounded-xl border border-quantum-border p-4">
+        <ChartColumn aria-hidden="true" className="h-5 w-5 text-quantum-fgMuted" />
+        <h3 className="mt-3 text-sm font-semibold">Ficha financeira anual</h3>
+        <p className="mt-1 text-sm text-quantum-fgMuted">Acompanhe a evolução mês a mês, separe extras e 13º e exporte relatórios por rubrica.</p>
+      </article>
+    </div>}
     {document?.kind === 'annual' && <AnnualDocument payroll={document.preview} />}
     {preview && <div className="mt-4 space-y-4">
       <p role="status" className="text-sm font-medium">Totais conferidos até o centavo.</p>
-      <dl className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-3 text-sm lg:grid-cols-4 [&>div]:min-w-0 [&>div]:rounded-xl [&>div]:border [&>div]:border-quantum-border [&>div]:p-3 sm:[&>div]:p-4 [&_dd]:mt-1 [&_dd]:break-words [&_dd]:text-base [&_dd]:font-semibold sm:[&_dd]:text-lg [&_dt]:text-quantum-fgMuted">
         <div><dt>Competência</dt><dd>{monthLabel(preview.reference)}</dd></div>
         <div><dt>Bruto</dt><dd className="tabular-nums">{format(preview.gross)}</dd></div>
         <div><dt>Descontos</dt><dd className="tabular-nums">{format(preview.discounts)}</dd></div>
