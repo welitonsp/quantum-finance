@@ -37,6 +37,20 @@ export type VirtualRowEntry =
 
 export interface ActiveFilter { id: string; label: string; clear: () => void }
 
+/** MOV03 lote 3: o que um filtro salvo guarda (só na memória da sessão). */
+export interface FilterSnapshot {
+  search: string;
+  filterType: FilterType;
+  filterCat: string;
+  dateFrom: string;
+  dateTo: string;
+  valueMin: string;
+  valueMax: string;
+  filterOrigin: string;
+  filterReconciliationStatus: ReconciliationStatusFilter;
+  filterRisk: RiskFilter;
+}
+
 export const SOURCE_LABELS: Record<string, string> = {
   manual: 'Manual', csv: 'CSV', ofx: 'OFX', pdf: 'PDF',
 };
@@ -306,6 +320,26 @@ export function useTransactionFilters(
     minCents, maxCents, filterOrigin, filterReconciliationStatus, filterRisk,
   ]);
 
+  const snapshot = useMemo<FilterSnapshot>(() => ({
+    search: search.trim(), filterType, filterCat, dateFrom, dateTo,
+    valueMin: valueMin.trim(), valueMax: valueMax.trim(),
+    filterOrigin, filterReconciliationStatus, filterRisk,
+  }), [search, filterType, filterCat, dateFrom, dateTo, valueMin, valueMax,
+    filterOrigin, filterReconciliationStatus, filterRisk]);
+
+  const applySnapshot = useCallback((f: FilterSnapshot) => {
+    setSearch(f.search);
+    setFilterType(f.filterType);
+    setFilterCat(f.filterCat);
+    setDateFrom(f.dateFrom);
+    setDateTo(f.dateTo);
+    setValueMin(f.valueMin);
+    setValueMax(f.valueMax);
+    setFilterOrigin(f.filterOrigin);
+    setFilterReconciliationStatus(f.filterReconciliationStatus);
+    setFilterRisk(f.filterRisk);
+  }, [setSearch]);
+
   const clearAllFilters = useCallback(() => {
     setSearch('');
     setFilterType('all');
@@ -320,7 +354,7 @@ export function useTransactionFilters(
   }, [setSearch]);
 
   return {
-    filterTransactions, invalid, query,
+    filterTransactions, invalid, query, snapshot, applySnapshot,
     // Estado + setters
     search,    setSearch,
     filterType,  setFilterType,
