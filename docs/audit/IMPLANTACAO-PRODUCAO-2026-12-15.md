@@ -20,7 +20,9 @@ Projeto Supabase `axvsknfbyfhrmkwvbbcn` (sa-east-1). Executado em sequência, um
 
 O verificador de segurança do Supabase não aponta nada de nível erro. Os avisos são os já conhecidos: funções `SECURITY DEFINER` chamadas de propósito por usuário logado, cada uma conferindo login e MFA, incluindo as duas novas da 91. A proteção contra senha vazada continua desligada como antes; é configuração do Auth, fora deste lote.
 
-## O que a produção tem agora e a `main` ainda não
+## O que a produção tinha e a `main` ainda não (resolvido na mesma noite)
+
+> Atualização: #975 e #974 foram integrados em 15/12 à noite; banco e `main` coincidem. O texto abaixo descreve a janela entre a implantação e o merge.
 
 - **D6 e D1 estão no banco antes do merge** dos PRs #974 e #975. Até o merge, a `main` não descreve o banco por inteiro. Merge recomendado na ordem #962 → #975 e #974.
 - **D1 no app:** até o #975 (e o #962, base dele) chegar à Vercel, o app atual mostra um erro genérico quando a exclusão é bloqueada por valor em aberto (QF409). O dinheiro dos outros membros já está protegido. Hoje não há grupos, então ninguém é afetado.
