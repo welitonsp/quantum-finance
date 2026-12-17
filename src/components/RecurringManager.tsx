@@ -1,6 +1,7 @@
 import { useState, useMemo, useId } from 'react';
 import { Plus, Trash2, Repeat, AlertTriangle, Wallet, Calendar, X, CheckCircle2, Pause, Play, Clock } from 'lucide-react';
 import { useRecurring } from '../hooks/useRecurring';
+import { useCategories } from '../hooks/useCategories';
 import { logSanitizedFirebaseError } from '../shared/lib/firebaseErrorHandling';
 import { formatCurrency } from '../utils/formatters';
 import toast from 'react-hot-toast';
@@ -23,6 +24,8 @@ const ASSET_ACCOUNT_TYPES = new Set<Account['type']>(['corrente', 'poupanca', 'i
 export default function RecurringManager({ uid, accounts = [] }: Props) {
   const fieldId = useId();
   const { recurringTasks, loading, addRecurring, updateRecurring, removeRecurring } = useRecurring(uid);
+  const { categories } = useCategories(uid);
+  const categoryNames = useMemo(() => categories.map(c => c.name), [categories]);
   const now = new Date();
   const thisMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
 
@@ -287,7 +290,7 @@ export default function RecurringManager({ uid, accounts = [] }: Props) {
                 <div>
                   <label htmlFor={`${fieldId}-cat`} className="block text-[11px] font-semibold text-quantum-fgMuted mb-2">Categoria</label>
                   <select id={`${fieldId}-cat`} value={newCategory} onChange={e => setNewCategory(e.target.value)} className="w-full bg-quantum-bg border border-quantum-border rounded-xl px-4 py-3 text-sm text-quantum-fg focus:outline-none focus:border-quantum-accent/30 transition-colors">
-                    {['Moradia','Transporte','Assinaturas','Saúde','Educação','Outros'].map(c => (
+                    {categoryNames.map(c => (
                       <option key={c} value={c}>{c}</option>
                     ))}
                   </select>
