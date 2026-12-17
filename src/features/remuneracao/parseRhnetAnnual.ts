@@ -118,7 +118,7 @@ export function parseRhnetAnnual(pages: Cell[][]): AnnualPayroll | null {
       if (!row.length) continue;
       const { y, x } = row[0]!;
       const label = row.filter(c => c.x < labelLimit && !isAmount(c)).map(c => c.text).join(' ').trim();
-      const code = /^(\d{6})\s+(.+)$/.exec(label);
+      const code = /^(\d{6,7})\s+(.+)$/.exec(label);
       const amounts = values(row);
       if (!amounts || privateText.test(label)) return null;
       if (!code) {
