@@ -16,7 +16,8 @@ export default function AnnualPayrollPanel({ payroll, format, classification, on
   const monthId = useId();
   const titleId = useId();
   const [month, setMonth] = useState(0);
-  const maxGross = Math.max(1, ...payroll.months.map(m => m.gross));
+  // Altura pelo maior entre bruto e descontos: mês com líquido negativo mostra o desconto excedente.
+  const maxBar = Math.max(1, ...payroll.months.map(m => Math.max(m.gross, m.discounts)));
   const monthName = annualMonths[month]!;
   const payment = payroll.months[month]?.payment;
   const { gross, discounts, net } = payroll.totals;
@@ -40,14 +41,15 @@ export default function AnnualPayrollPanel({ payroll, format, classification, on
       <div className="mt-3 flex h-44 items-end gap-1 sm:gap-2">
         {payroll.months.map((m, i) => {
           const label = annualMonths[i]!;
-          const share = m.gross > 0 ? Math.max(0, Math.min(1, m.net / m.gross)) : 0;
+          const positiveNet = Math.max(0, m.net);
+          const barTotal = positiveNet + Math.max(0, m.discounts);
           return <button key={label} type="button" aria-label={`Selecionar ${label}`} aria-pressed={month === i}
             onClick={() => setMonth(i)}
             className="group flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1 rounded-lg focus-visible:outline focus-visible:outline-2">
             <span aria-hidden="true" className={`flex w-full max-w-9 flex-col-reverse overflow-hidden rounded-md ${month === i ? 'ring-2 ring-quantum-fg ring-offset-2 ring-offset-quantum-card' : ''}`}
-              style={{ height: `${(Math.max(0, m.gross) / maxGross) * 100}%` }}>
-              <span className="block bg-quantum-accent" style={{ flex: share }} />
-              <span className="block bg-quantum-red/80" style={{ flex: 1 - share }} />
+              style={{ height: `${(barTotal / maxBar) * 100}%` }}>
+              <span className="block bg-quantum-accent" style={{ flex: positiveNet }} />
+              <span className="block bg-quantum-red/80" style={{ flex: Math.max(0, m.discounts) }} />
             </span>
             <span aria-hidden="true" className={`text-[11px] ${month === i ? 'font-bold' : 'text-quantum-fgMuted'}`}>{label}</span>
           </button>;
