@@ -71,7 +71,8 @@ const WORKSPACE_TABS = [
   ],
   // Imposto de Renda vive dentro de Remuneração (decisão do owner, 16/12/2026).
   [
-    { id: 'remuneracao', label: 'Contracheque e ficha anual' },
+    { id: 'remuneracao', label: 'Contracheque' },
+    { id: 'remuneracao-anual', label: 'Ficha anual' },
     { id: 'ir', label: 'Imposto de Renda' },
   ],
   [
@@ -180,11 +181,11 @@ const ConfirmDeleteModal = ({ transaction, onCancel, onConfirm }: ConfirmDeleteM
 const PAGE_GROUP_LABELS: Record<string, string> = {
   history: 'Movimentações', accounts: 'Movimentações', cards: 'Movimentações', recurring: 'Movimentações',
   copilot: 'IA', quantum: 'IA', 'anti-tarifa': 'IA',
-  reports: 'Análises', timeline: 'Análises', calendar: 'Análises', ir: 'Análises',
+  reports: 'Análises', timeline: 'Análises', calendar: 'Análises',
   planning: 'Planejamento', debts: 'Planejamento', simulation: 'Planejamento', gemelo: 'Planejamento', 'purchase-simulator': 'Planejamento',
   cofre: 'Governança', 'shared-finance': 'Governança',
   shopping: 'Compras',
-  remuneracao: 'Remuneração',
+  remuneracao: 'Remuneração', 'remuneracao-anual': 'Remuneração', ir: 'Remuneração',
 };
 function pageGroupLabel(page: string): string {
   return PAGE_GROUP_LABELS[page] ?? 'Hoje';
@@ -647,7 +648,8 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                   </>
                 )}
                 {currentPage === 'shopping'   && <ShoppingPage uid={safeUID} transactions={allTransactions} />}
-                {currentPage === 'remuneracao' && <RemuneracaoPage uid={safeUID} />}
+                {currentPage === 'remuneracao' && <RemuneracaoPage uid={safeUID} mode="monthly" />}
+                {currentPage === 'remuneracao-anual' && <RemuneracaoPage uid={safeUID} mode="annual" />}
                 {currentPage === 'ir'          && <IRPage uid={safeUID} />}
                 {currentPage === 'patrimonio' && <PatrimonioPage uid={safeUID} />}
                 {(['cofre', 'shared-finance'] as const).some(t => t === currentPage) && (
