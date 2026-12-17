@@ -64,5 +64,10 @@ QF_BACKUP_DEST="dir:$tmp/out" bash "$root/scripts/backup/backup.sh" --execute
 if QF_BACKUP_DEST=dir:relative bash "$root/scripts/backup/backup.sh" --execute; then echo 'Relative destination accepted'; exit 1; fi
 if QF_BACKUP_VERIFY_DB_URL='postgresql://u:p@db.example.invalid:5432/postgres' bash "$root/scripts/backup/backup.sh" --execute; then echo 'Remote restore target accepted'; exit 1; fi
 if QF_BACKUP_CA_FILE="$tmp/missing.pem" bash "$root/scripts/backup/backup.sh" --execute; then echo 'Missing CA accepted'; exit 1; fi
+if QF_BACKUP_VERIFY_DB_URL='postgresql://u:p@127.0.0.1/postgres?host=db.example.invalid' bash "$root/scripts/backup/backup.sh" --execute; then echo 'Host override in restore target accepted'; exit 1; fi
+if QF_BACKUP_DB_URL='postgresql://u:p@127.0.0.1/postgres?hostaddr=192.0.2.1' bash "$root/scripts/backup/backup.sh" --execute; then echo 'Host override in source accepted'; exit 1; fi
+if bash "$root/scripts/backup/restore-check.sh" "$tmp/restore" 'postgresql://u:p@localhost:5432/postgres?service=prod'; then echo 'Host override accepted by restore check'; exit 1; fi
+# Relative working directory is resolved before the script changes directory.
+(cd "$tmp" && QF_BACKUP_WORKDIR=work QF_BACKUP_DEST="dir:$tmp/out" bash "$root/scripts/backup/backup.sh" --execute)
 [[ -z "$(find "$tmp/work" -mindepth 1 -maxdepth 1 -type d -print)" ]]
-echo 'PASS: dry-run, TLS, encryption/decryption, checksums, dump failure, remote corruption, local destination, guards, cleanup.'
+echo 'PASS: dry-run, TLS, encryption/decryption, checksums, dump failure, remote corruption, local destination, host overrides, relative workdir, guards, cleanup.'

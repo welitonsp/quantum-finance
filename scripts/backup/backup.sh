@@ -24,7 +24,11 @@ need=(supabase docker gpg tar sha256sum mktemp date flock)
 for cmd in "${need[@]}"; do
   command -v "$cmd" >/dev/null || fail "Missing required tool: $cmd"
 done
-url_host() { [[ "$1" =~ ^postgres(ql)?://([^@/]+@)?([^:/?]+) ]] && printf '%s' "${BASH_REMATCH[3]}"; }
+# libpq lets query parameters (host, hostaddr, service) override the host in the URL.
+url_host() {
+  [[ "$1" =~ [?\&](host|hostaddr|service|servicefile)= ]] && return 1
+  [[ "$1" =~ ^postgres(ql)?://([^@/]+@)?([^:/?]+) ]] && printf '%s' "${BASH_REMATCH[3]}"
+}
 is_local() { [[ "$1" == 127.0.0.1 || "$1" == localhost ]]; }
 [[ -n "${QF_BACKUP_DB_URL:-}" ]] || fail 'Missing database URL'
 src_host=$(url_host "$QF_BACKUP_DB_URL") || fail 'Invalid database URL'
@@ -48,6 +52,7 @@ esac
 [[ "${QF_BACKUP_RECIPIENT:-}" =~ ^([[:xdigit:]]{40}|[[:xdigit:]]{64})$ ]] || fail 'Use full GPG public key fingerprint'
 [[ -n "${QF_BACKUP_WORKDIR:-}" && -d "$QF_BACKUP_WORKDIR" && -O "$QF_BACKUP_WORKDIR" ]] || fail 'Configure private encrypted working directory'
 [[ "$(stat -c '%a' "$QF_BACKUP_WORKDIR")" == 700 ]] || fail 'Working directory must have mode 700'
+QF_BACKUP_WORKDIR=$(cd "$QF_BACKUP_WORKDIR" && pwd -P)
 exec 9>"$QF_BACKUP_WORKDIR/.backup.lock"
 flock -n 9 || fail 'Another backup is running'
 work=$(mktemp -d "$QF_BACKUP_WORKDIR/qf-backup.XXXXXXXX")

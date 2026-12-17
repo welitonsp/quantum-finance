@@ -11,6 +11,8 @@ fail() { printf 'RESTORE_FAILED %s\n' "$1" >&2; exit 1; }
 payload=$(cd "$1" && pwd)
 url=$2
 [[ "$url" =~ ^postgres(ql)?://([^@/]+@)?(127\.0\.0\.1|localhost)[:/] ]] || fail 'target must be a local disposable database'
+# libpq lets query parameters override the host in the URL: refuse them.
+[[ ! "$url" =~ [?\&](host|hostaddr|service|servicefile)= ]] || fail 'host override not allowed in target URL'
 image=${QF_BACKUP_PG_IMAGE:-supabase/postgres:17.12.0.006@sha256:1fe65f6411963e7aee04b9bbf4dbec784879cf179e447ca54b040454bb01e6a7}
 for f in roles.sql schema.sql history_schema.sql data.sql migration_history.sql; do
   [[ -s "$payload/$f" ]] || fail "missing $f"
