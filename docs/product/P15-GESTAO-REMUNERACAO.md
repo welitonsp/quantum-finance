@@ -8,6 +8,7 @@ Recuperado do PR #908 em 15/12/2026 e integrado pelo #954 em 16/12/2026. O rotei
 - O histórico mensal foi implementado pelo #960 com outro esquema: `payroll_sources`, `payroll_monthly_records` e `payroll_rubric_entries`, com portão `payroll_write_control` no banco e `VITE_ENABLE_PAYROLL_SAVE` no app. A seção 3 abaixo é o desenho original e **não** descreve o banco atual. Homologação e ativação: [P15-HISTORICO-FOLHA-HOMOLOGACAO.md](P15-HISTORICO-FOLHA-HOMOLOGACAO.md).
 - Gravação autorizada pelo dono em 16/12/2026: portão do banco ligado com as tabelas vazias; portão do app ligado por PR próprio no `.env.production`. Reversão sem apagar dados: `enabled = false` e remover a variável.
 - Conciliação com Movimentações, Dívidas e demais integrações (seção 7) continuam pendentes.
+- **17/12/2026:** o dono respondeu D2–D5 (seção 8) e o checklist da seção 9 foi sincronizado com o que já está no ar. Nenhum item pendente está mais bloqueado por decisão.
 
 > **Para qualquer IA que for executar:** leia este arquivo inteiro e o `CLAUDE.md` antes de tocar no código. Execute **um item por PR**, na ordem do checklist, sem pular portões. Itens marcados 🚧 dependem de decisão do dono (seção 8): se a decisão ainda estiver em aberto, **pare e pergunte**; não decida sozinho. Ao terminar um item, marque `[x]` com número do PR e SHA publicado, e atualize a seção de retomada de `docs/PENDENCIAS.md`.
 
@@ -121,41 +122,46 @@ Registre a resposta aqui antes de executar o item que depende dela.
 | # | Decisão | Recomendação | Resposta do dono | Bloqueia |
 | --- | --- | --- | --- | --- |
 | D1 | Lugar no menu | Módulo próprio | Aprovado em 15/12/2026; entregue pelo #955 | R6 |
-| D2 | Lançar o líquido em Movimentações | Sugerido e marcado na prévia; o usuário confirma; se já veio no extrato, só vincula | em aberto | R4, R9 |
-| D3 | Consignados em Dívidas | Propor criar no 1º contracheque; atualizar parcelas pagas sozinho depois; saldo devedor pedido ao usuário | em aberto | R10 |
-| D4 | Dia do pagamento | Informado na fonte pagadora; o vínculo com o extrato corrige a data real | em aberto | R4, R12 |
-| D5 | Importar vários PDFs de uma vez (histórico do ano) | Sim, em fila, cada um com a sua conferência | em aberto | R5 |
+| D2 | Lançar o líquido em Movimentações | Sugerido e marcado na prévia; o usuário confirma; se já veio no extrato, só vincula | **Aprovada a recomendação** (17/12/2026) | R4, R9 |
+| D3 | Consignados em Dívidas | Propor criar no 1º contracheque; atualizar parcelas pagas sozinho depois; saldo devedor pedido ao usuário | **Aprovada a recomendação** (17/12/2026) | R10 |
+| D4 | Dia do pagamento | Informado na fonte pagadora; o vínculo com o extrato corrige a data real | **Aprovada a recomendação** (17/12/2026) | R4, R12 |
+| D5 | Importar vários PDFs de uma vez (histórico do ano) | Sim, em fila, cada um com a sua conferência | **Aprovada a recomendação** (17/12/2026) | R5 |
 | D6 | Contracheque de teste | Valores fictícios no repositório público | **adotada** (13/12/2026) | — |
 
 ## 9. Checklist executável
 
 Regras para todos os itens: branch própria, **no máximo 5 arquivos**, uma responsabilidade; `npm run typecheck`, `npm run lint`, `npm run test -- --run` e `npm run build` verdes; testes SQL/RLS quando houver migration; PR com escopo, testes e riscos; merge squash só com autorização do dono; deploy conferido pelo SHA no [domínio oficial](https://quantum-finance-pi.vercel.app/). Migration **não** é aplicada no banco hospedado sem janela autorizada pelo dono.
 
+Estado sincronizado em 17/12/2026 com a `main` em `d4ff040`. Os itens marcados foram entregues com outro recorte de PRs; o esquema real do banco é o do #960 (`payroll_*`), não o da seção 3. O que sobrou de cada item parcial virou um item novo, logo abaixo, para ser feito um por PR.
+
 ### Fase Alfa · base (sem tela)
 
-- [ ] **R0 · ADR.** Registrar em `docs/DECISOES-ARQUITETURA.md` a decisão do módulo (seções 1, 3 e 7) e as respostas de D1–D5. Pronto quando: ADR mesclado e seção 8 preenchida.
-- [ ] **R1 · Migration.** `supabase/migrations/<data>_gestao_remuneracao.sql` com as tabelas e restrições da seção 3 + `supabase/tests/rls_gestao_remuneracao.sql`. Pronto quando: RLS bloqueia outro usuário em leitura e escrita; `check` de totais rejeita valores inconsistentes; `unique` por competência e por `file_hash` funcionam; teste falha se surgir coluna de dado pessoal.
-- [ ] **R2 · Leitor RHNet.** `src/features/remuneracao/lib/rhnetParser.ts` (puro) + teste com fixture fictícia de itens de texto (não PDF real). Pronto quando: rubrica em duas linhas, quantidade "x de y", separação proventos × descontos e campos por rótulo cobertos; nenhum campo proibido no resultado; erro explícito sem totais.
-- [ ] **R3 · Classificação, conferência e IR.** `classifyRubric.ts`, `payslipCheck.ts` e o motor do IR (`irRules.ts` versionado + `irCalc.ts`) com testes. Pronto quando: tabela da seção 4 coberta; exemplos oficiais da Receita (R$ 5.900 com previdência de R$ 635,60 → R$ 345,92; R$ 6.000 com desconto simplificado → R$ 394,54; até R$ 5.000 → zero; 13º com a mesma redução) e o caso fictício espelho de dezembro conferem ao centavo; Decimal.js e centavos inteiros.
-- [ ] **R4 · RPC `import_payslip`.** Migration da RPC + schema Zod `.strict()` do payload + testes SQL. 🚧 D2, D4. Pronto quando: grava tudo ou nada; idempotente pela chave; recusa competência repetida sem `replace = true`; cria a transação do líquido conforme D2; não grava descrição nem valor no histórico.
+- [ ] **R0 · ADR.** Registrar em `docs/DECISOES-ARQUITETURA.md` a decisão do módulo (seções 1 e 7), o esquema real do #960 com seus dois portões (`payroll_write_control` e `VITE_ENABLE_PAYROLL_SAVE`) e as respostas D1–D6. Pronto quando: ADR mesclado.
+- [x] **R1 · Banco.** Entregue com outro esquema pelo #960 (`be474ab`): `payroll_sources`, `payroll_monthly_records`, `payroll_rubric_entries` e portão `payroll_write_control`; migrations `20261216045900`, `20261216050000` e `20261216060000`, aplicadas em produção em 16/12.
+- [x] **R2 · Leitor RHNet.** Contracheque mensal no #916 (`dcc1718`) e ficha anual no #922 (`8d68582`), lidos só no aparelho; testes com PDF fictício.
+- [x] **R3 · Classificação, conferência e IR.** Conferência de totais no #916; classificação dos descontos no #921 (`f459dfc`) e dos proventos no #929 (`176eb86`); motor do IR 2026 com vetores oficiais no TX01 (#1003 `94bbf71`, #1006 `8ae6abd`).
+- [x] **R4 · Gravação.** Folha validada gravada com histórico mensal pelo #960 e ligada em produção pelo #998 (`e9d92a8`). **Não** cria a transação do líquido: isso é o R9.
 
 ### Fase Beta · o módulo
 
-- [ ] **R5 · Importação com prévia.** Componente de importação + hook. 🚧 D5. Pronto quando: cancelar não grava; conferência e rubricas novas visíveis; erro de PDF protegido, digitalizado ou de outro layout explicado; E2E com PDF fictício.
-- [ ] **R6 · Painel.** 🚧 D1. Pronto quando: indicadores da seção 6 com estados vazio, carregando, parcial e privado; acessível por teclado e toque; dentro do orçamento de bundle (500 KB por chunk).
-- [ ] **R7 · Contracheques e Rubricas.** Pronto quando: lista, detalhe, cadastro e reclassificação (com histórico) funcionam e têm testes.
-- [ ] **R8 · Relatórios.** Pronto quando: informe anual, relatório por rubrica e de consignados; CSV sem fórmula injetável (mesma proteção de `exportCSV.ts`).
+- [x] **R5 · Importação com prévia.** #916 e botão Importar PDF no #957 (`c2f1baa`); cancelar não grava.
+- [ ] **R5b · Vários PDFs em fila (D5).** Escolher vários contracheques de uma vez; cada um passa pela própria conferência e prévia; um PDF com erro não bloqueia os outros; nada grava sem confirmação de cada folha. Pronto quando: teste com três PDFs fictícios, um deles inválido.
+- [x] **R6 · Painel.** Item próprio no menu (#955 `91a626e`, D1) e visual do painel (#996 `a580d5f`).
+- [x] **R7 · Contracheques e rubricas.** Comparação de duas competências (#918 `50b387a`), conferência ficha × contracheque (#930 `126f4d8`) e histórico salvo (#960).
+- [ ] **R7b · Variação do líquido no histórico.** Explicar em reais a variação entre competências comparáveis salvas; mensal, complementar e 13º separados; retificação e reenvio distinguidos; desconto que some não é quitação.
+- [x] **R8 · Relatórios da ficha anual.** Filtros e CSV local (#926 `ea5f816`), PDF do recorte (#927 `be35474`), análise de variação (#923 `16f721b`).
+- [ ] **R8b · Relatórios do histórico.** Filtrar o histórico salvo por competência e rubrica; regular, extra e 13º separados; exportação só por ação explícita e sem dados cadastrais; CSV com a proteção de `exportCSV.ts`.
 
 ### Fase Gama · integrações de dinheiro
 
-- [ ] **R9 · Movimentações e conciliação.** 🚧 D2. Pronto quando: líquido aparece uma única vez; crédito já existente no extrato é vinculado, não duplicado; excluir o contracheque remove o vínculo sem apagar lançamento conciliado.
-- [ ] **R10 · Dívidas.** 🚧 D3. Pronto quando: consignado vira proposta de dívida confirmada; meses seguintes atualizam parcelas pagas; empréstimo que some do contracheque gera alerta, sem quitar sozinho.
-- [ ] **R11 · Módulo IR.** Pronto quando: `irEngine` soma os dados do módulo sem contar duas vezes o líquido já em Movimentações; ajuste anual (completa × simplificada, Lei nº 15.270/2025) com teste.
+- [ ] **R9 · Movimentações e conciliação (D2, D4).** Na prévia, o líquido vem sugerido e marcado; o usuário confirma antes de lançar. Se já houver crédito igual no extrato (OFX) da conta da fonte, o módulo só vincula. A data vem do dia de pagamento cadastrado na fonte e passa a ser a do extrato quando houver vínculo; competência e data do depósito ficam separadas. Pronto quando: no caso fictício (bruto 500.000, descontos 100.000 centavos) existe um único crédito de 400.000; vínculo ambíguo pede escolha; retificação, complementar e 13º testados.
+- [ ] **R10 · Dívidas (D3).** No primeiro contracheque com consignado, propor criar a dívida (`category = 'emprestimo'`, parcelas e parcelas pagas do "x de y"), pedindo o saldo devedor ao usuário. Nos meses seguintes, atualizar `paid_installments` sozinho. Empréstimo que some gera alerta e nunca dá baixa automática. Pronto quando: os três casos testados com dados fictícios.
+- [x] **R11 · Módulo IR.** Aba "Imposto de Renda" dentro de Remuneração (#1004 `b54e9d8`), ajuste anual 2026 (#1003), planejamento, guia e monitor de fontes (#1007 `f73bf6a`). Pendências do TX01 seguem em `docs/PENDENCIAS.md`.
 
 ### Fase Delta · integrações de visão
 
-- [ ] **R12 · Hoje, Planejamento, Projeção, Gêmeo e Calendário.** 🚧 D1, D4. Pronto quando: cada um lê o último contracheque `conferido`; sem contracheque mostra "sem base", nunca R$ 0; fórmulas existentes inalteradas (testes antigos verdes).
-- [ ] **R13 · IA e LGPD.** Pronto quando: contexto da IA recebe só agregados e só com consentimento (`POLITICA_COPILOT_IA`); exportação e exclusão incluem as tabelas novas; `docs/RIPD.md` atualizado.
+- [ ] **R12 · Hoje, Planejamento, Projeção, Gêmeo e Calendário (D4).** Cada um lê a última folha salva e conferida: renda prevista pelo líquido, 13º em dezembro, fim dos consignados e dia de pagamento da fonte. Sem folha salva, mostrar "sem base", nunca R$ 0; Gêmeo e Hoje não descontam de novo o que já é líquido; fórmulas existentes inalteradas.
+- [ ] **R13 · IA e LGPD.** Feito: chat da IA responde imposto com o motor (#1005 `1d514d5`); folha na cópia e na exclusão de dados (#960). Falta: contexto da IA com agregados da folha (só com consentimento, nunca rubrica a rubrica) e a seção da folha no `docs/RIPD.md`.
 
 ## 10. Limites
 

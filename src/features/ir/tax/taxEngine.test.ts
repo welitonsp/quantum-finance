@@ -184,11 +184,20 @@ describe('Ajuste anual 2026 — casos manuais', () => {
     expect(r.complete?.deductionsCents).toBe(227_508 + 356_150 + 100_000);
   });
 
-  it('previdência complementar não é deduzida e deixa o resultado parcial', () => {
+  it('previdência complementar sem contribuição ao regime oficial não é deduzida e deixa o resultado parcial', () => {
     const r = computeAnnualAdjustment({ calendarYear: 2026, taxableIncomeCents: 10_000_000, withholdingCents: 0, privatePensionCents: 500_000 });
     expect(r.status).toBe('partial');
     expect(r.complete?.deductionsCents).toBe(0);
     expect(r.missingData).toHaveLength(1);
+  });
+
+  it('previdência complementar é deduzida até 12% dos rendimentos tributáveis (Lei 9.532/1997, art. 11)', () => {
+    const within = computeAnnualAdjustment({ calendarYear: 2026, taxableIncomeCents: 10_000_000, withholdingCents: 0, officialPensionCents: 1_000_000, privatePensionCents: 500_000 });
+    expect(within.status).toBe('complete');
+    expect(within.complete?.deductionsCents).toBe(1_500_000);
+    const above = computeAnnualAdjustment({ calendarYear: 2026, taxableIncomeCents: 10_000_000, withholdingCents: 0, contributesToOfficialPension: true, privatePensionCents: 2_000_000 });
+    expect(above.complete?.deductionsCents).toBe(1_200_000);
+    expect(above.warnings.some(w => w.includes('teto de 12%'))).toBe(true);
   });
 
   it('pagamentos antecipados entram no saldo', () => {
