@@ -1,7 +1,14 @@
 import { useId, useMemo, useRef, useState, type FormEvent } from 'react';
-import { annualPayrollMonths } from './annualPayrollMonths';
+import { planAnnualPayrollMonths, type SkippedAnnualMonth } from './annualPayrollMonths';
+import PayrollSourceField from './PayrollSourceField';
 import { annualMonths, type AnnualPayroll } from './parseRhnetAnnual';
 import { savePayrollPreview } from './savePayrollPreview';
+
+const skippedText: Record<SkippedAnnualMonth['reason'], string> = {
+  not_released: 'pagamento ainda não liberado',
+  reversal: 'tem estorno; salve pelo contracheque do mês',
+  mismatch: 'os totais do mês não fecham',
+};
 
 type MonthStatus = Awaited<ReturnType<typeof savePayrollPreview>>['status'] | 'pending';
 
@@ -19,7 +26,8 @@ export default function AnnualPayrollSavePanel({ uid, payroll, onSaved }: {
 }) {
   const id = useId();
   const sending = useRef(false);
-  const months = useMemo(() => annualPayrollMonths(payroll), [payroll]);
+  const plan = useMemo(() => planAnnualPayrollMonths(payroll), [payroll]);
+  const months = plan.months;
   const [label, setLabel] = useState('');
   const [confirmed, setConfirmed] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -56,13 +64,17 @@ export default function AnnualPayrollSavePanel({ uid, payroll, onSaved }: {
     <h3 className="font-semibold">Salvar os meses da ficha no histórico</h3>
     <p>
       {months.length
-        ? `Cada uma das ${months.length} competências de ${payroll.year} com valores vira uma folha mensal no histórico, com as rubricas da ficha. O PDF não é enviado e nenhum lançamento é criado.`
+        ? `Cada uma das ${months.length} competências de ${payroll.year} que podem ser salvas vira uma folha mensal no histórico, com as rubricas da ficha. O PDF não é enviado e nenhum lançamento é criado.`
         : 'Esta ficha não tem competências com valores para salvar.'}
     </p>
+    {plan.skipped.length > 0 && <div role="note" aria-label="Meses que não serão salvos">
+      <p className="font-medium">Estes meses não serão salvos:</p>
+      <ul className="list-disc pl-5">{plan.skipped.map(m => <li key={m.reference}>
+        {annualMonths[Number(m.reference.slice(5)) - 1]}/{payroll.year}: {skippedText[m.reason]}
+      </li>)}</ul>
+    </div>}
     {months.length > 0 && !finished && <>
-      <label htmlFor={id} className="block font-medium">Fonte pagadora</label>
-      <input id={id} value={label} maxLength={80} disabled={saving || started} onChange={event => setLabel(event.target.value)}
-        className="w-full rounded border border-quantum-border bg-quantum-bg px-3 py-2 sm:max-w-sm" />
+      <PayrollSourceField uid={uid} id={id} value={label} disabled={saving || started} onChange={setLabel} />
       <label className="flex items-start gap-2">
         <input type="checkbox" checked={confirmed} disabled={saving} onChange={event => setConfirmed(event.target.checked)} />
         Confirmei que a ficha é minha, da fonte e do ano exibidos.
