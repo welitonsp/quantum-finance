@@ -9,7 +9,7 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useBudgets, currentMonthStr, BudgetUserError } from '../hooks/useBudgets';
-import { ALLOWED_CATEGORIES } from '../shared/schemas/financialSchemas';
+import { useCategories } from '../hooks/useCategories';
 import { formatCurrency, formatPercent, roundForDisplay } from '../utils/formatters';
 import type { Transaction } from '../shared/types/transaction';
 import type { BudgetInsight, BudgetWriteData } from '../hooks/useBudgets';
@@ -168,17 +168,14 @@ function BudgetCard({ insight, onRemove }: BudgetCardProps) {
 
 // ─── Add budget form (inline, animated) ──────────────────────────────────────
 
-// Exclude income-only categories from budget targets
-const BUDGET_CATEGORIES = ALLOWED_CATEGORIES.filter(
-  c => c !== 'Salário' && c !== 'Freelance' && c !== 'Investimento',
-);
-
 interface AddFormProps {
+  /** Categorias de despesa do usuário (padrão + criadas), só os nomes. */
+  categories: string[];
   onAdd:    (data: BudgetWriteData) => Promise<void>;
   onClose:  () => void;
 }
 
-function AddForm({ onAdd, onClose }: AddFormProps) {
+function AddForm({ categories, onAdd, onClose }: AddFormProps) {
   const [category, setCategory] = useState('');
   const [amount,   setAmount]   = useState('');
   const [month,    setMonth]    = useState(currentMonthStr());
@@ -237,7 +234,7 @@ function AddForm({ onAdd, onClose }: AddFormProps) {
               required
             >
               <option value="">— Selecionar —</option>
-              {BUDGET_CATEGORIES.map(c => (
+              {categories.map(c => (
                 <option key={c} value={c}>{c}</option>
               ))}
             </select>
@@ -469,6 +466,12 @@ export default function BudgetWidget({ uid, transactions }: Props) {
   const [showSuggest,  setShowSuggest]  = useState(false);
 
   const { insights, budgets, loading, addBudget, removeBudget } = useBudgets(uid, transactions);
+  const { categories } = useCategories(uid);
+  // Orçamento é teto de gasto: categorias só de receita (Salário, Investimento...) ficam fora.
+  const budgetCategories = useMemo(
+    () => categories.filter(c => c.type !== 'entrada').map(c => c.name),
+    [categories],
+  );
 
   // ── Budget alerts at 80% and 100% ────────────────────────────────────────
   const alertedRef = useRef<Set<string>>(new Set());
@@ -631,6 +634,7 @@ export default function BudgetWidget({ uid, transactions }: Props) {
               <AnimatePresence>
                 {showAdd && (
                   <AddForm
+                    categories={budgetCategories}
                     onAdd={async data => { await addBudget(data); }}
                     onClose={() => setShowAdd(false)}
                   />

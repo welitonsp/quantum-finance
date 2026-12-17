@@ -23,8 +23,10 @@ function builder() {
 }
 
 const channel = { on: vi.fn(() => channel), subscribe: vi.fn(() => channel) };
+let rpcResult: { data: unknown; error: unknown } = { data: null, error: null };
 const client = {
   from: vi.fn(() => builder()),
+  rpc: vi.fn((..._args: unknown[]) => Promise.resolve(rpcResult)),
   channel: vi.fn(() => channel),
   removeChannel: vi.fn(() => Promise.resolve()),
 };
@@ -32,7 +34,7 @@ const client = {
 vi.mock('../../shared/api/supabase/client', () => ({ getSupabase: () => client }));
 vi.mock('../../shared/lib/firebaseErrorHandling', () => ({ logSanitizedFirebaseError: vi.fn() }));
 
-import { useCategoryStoreSupabase, mapCategoryRow, toCategoryColumns } from './useCategoriesSupabase';
+import { useCategoryStoreSupabase, mapCategoryRow, toCategoryColumns, toMoveResult } from './useCategoriesSupabase';
 
 const petsRow = {
   id: 'c1', name: 'Pets', normalized_name: 'pets', type: 'saida', color: '#111827',
@@ -44,6 +46,7 @@ beforeEach(() => {
   selectResult = { data: [], error: null };
   writeResult = { data: { id: 'new-id' }, error: null };
   writeQueue = [];
+  rpcResult = { data: null, error: null };
   vi.clearAllMocks();
 });
 
@@ -143,5 +146,47 @@ describe('useCategoryStoreSupabase', () => {
     await waitFor(() => expect(r0.current.loading).toBe(false));
     await expect(r0.current.insertCategory(payload)).rejects.toThrow(/autenticado/);
     expect(client.from).not.toHaveBeenCalled();
+  });
+});
+
+describe('renomear e excluir no servidor', () => {
+  it('toMoveResult lê as contagens e ignora valores estranhos', () => {
+    expect(toMoveResult({ transactions: 3, recurring: 1, rules: 'x', budgets: -1 }))
+      .toEqual({ transactions: 3, recurring: 1, rules: 0, challenges: 0, budgets: 0 });
+    expect(toMoveResult(null).transactions).toBe(0);
+  });
+
+  it('renameCategoryEverywhere chama rename_category e devolve as contagens', async () => {
+    rpcResult = { data: { transactions: 12, recurring: 0, rules: 1, challenges: 0, budgets: 2 }, error: null };
+    const { result } = renderHook(() => useCategoryStoreSupabase('u1'));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    let moved: unknown;
+    await act(async () => { moved = await result.current.renameCategoryEverywhere('c1', 'Academia', 'academia'); });
+    expect(client.rpc).toHaveBeenCalledWith('rename_category', {
+      p_id: 'c1', p_name: 'Academia', p_normalized_name: 'academia',
+    });
+    expect(moved).toMatchObject({ transactions: 12, rules: 1, budgets: 2 });
+  });
+
+  it('renomear para nome repetido vira mensagem clara', async () => {
+    rpcResult = { data: null, error: { code: '23505' } };
+    const { result } = renderHook(() => useCategoryStoreSupabase('u1'));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    await expect(result.current.renameCategoryEverywhere('c1', 'Pets', 'pets'))
+      .rejects.toThrow('Essa categoria já existe.');
+  });
+
+  it('deleteCategoryMovingTo chama delete_category com o destino', async () => {
+    rpcResult = { data: { transactions: 4 }, error: null };
+    const { result } = renderHook(() => useCategoryStoreSupabase('u1'));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    let moved: unknown;
+    await act(async () => { moved = await result.current.deleteCategoryMovingTo('c1', 'Diversos'); });
+    expect(client.rpc).toHaveBeenCalledWith('delete_category', { p_id: 'c1', p_move_to: 'Diversos' });
+    expect(moved).toMatchObject({ transactions: 4 });
+
+    rpcResult = { data: null, error: { code: '42501' } };
+    await expect(result.current.deleteCategoryMovingTo('c1', 'Diversos'))
+      .rejects.toThrow('Não foi possível excluir a categoria.');
   });
 });
