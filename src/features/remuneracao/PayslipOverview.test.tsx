@@ -31,7 +31,7 @@ describe('Resumo visual do contracheque', () => {
     expect(screen.getByRole('status').textContent).toBe('Totais conferidos até o centavo.');
     expect(screen.getByText('03/2031')).toBeTruthy();
     const list = screen.getByRole('list', { name: 'Rubricas conferidas' });
-    expect(within(list).getByText(/Retenção C.*3 de 10/)).toBeTruthy();
+    expect(within(list).getByText('(3 de 10)').parentElement?.textContent).toBe('Retenção C (3 de 10)');
     expect(within(list).getByText('−R$ 150000')).toBeTruthy();
   });
 });
