@@ -56,5 +56,5 @@ test('lê a impressão girada do RHNet e recusa a segunda página incompleta', a
   await expect(section.getByText(/^R\$\s*4\.000,00$/)).toBeVisible();
   await select('Importar outro PDF', true);
   await expect(section.getByRole('alert')).toContainText('Não foi possível conferir todas as rubricas');
-  await expect(section.getByRole('list', { name: 'Rubricas conferidas' })).toHaveCount(0);
+  await expect(section.getByRole('group', { name: 'Rubricas conferidas' })).toHaveCount(0);
 });

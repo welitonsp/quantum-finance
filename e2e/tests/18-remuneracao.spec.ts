@@ -70,15 +70,15 @@ test('confere duas páginas no RHNet sem persistir e recusa leitura parcial', as
   for (const pdf of [fixture({ short: true }), fixture({ differentNet: true })]) {
     await select(pdf);
     await expect(section.getByRole('alert')).toContainText('Não foi possível conferir todas as rubricas');
-    await expect(section.getByRole('list', { name: 'Rubricas conferidas' })).toHaveCount(0);
+    await expect(section.getByRole('group', { name: 'Rubricas conferidas' })).toHaveCount(0);
   }
 
   await select(fixture());
   await expect(section.getByRole('status')).toHaveText('Totais conferidos até o centavo.');
   await page.getByRole('banner').getByRole('button', { name: 'Ativar modo privacidade' }).click();
-  await expect(section.getByRole('list', { name: 'Rubricas conferidas' })).toHaveCount(0);
+  await expect(section.getByRole('group', { name: 'Rubricas conferidas' })).toHaveCount(0);
   await page.getByRole('banner').getByRole('button', { name: 'Desativar modo privacidade' }).click();
-  await expect(section.getByRole('list', { name: 'Rubricas conferidas' })).toHaveCount(0);
+  await expect(section.getByRole('group', { name: 'Rubricas conferidas' })).toHaveCount(0);
   expect(writes).toEqual([]);
 });
 
@@ -214,13 +214,18 @@ test('abre a ficha anual local, mantém meses em branco e recusa total divergent
   const select = (buffer: Buffer) => input.setInputFiles({ name: 'ficha-ficticia.pdf', mimeType: 'application/pdf', buffer });
   await select(annualFixture());
   const panel = section.getByRole('region', { name: 'Visão anual · 2031' });
-  await expect(panel.getByRole('table').getByRole('row')).toHaveCount(13);
-  await expect(panel.getByText(/48\.100,00/)).toBeVisible();
-  await expect(panel.getByRole('list', { name: 'Rubricas de Jan' }).getByText('Sem valor na ficha')).toBeVisible();
-  await panel.getByLabel('Ver rubricas do mês').selectOption('1');
-  await expect(panel.getByRole('list', { name: 'Rubricas de Fev' }).getByText(/^R\$\s*100,00$/)).toBeVisible();
-  await panel.getByLabel('Ver rubricas do mês').selectOption('3');
-  await expect(panel.getByRole('list', { name: 'Rubricas de Abr' }).getByText(/^R\$\s*0,00$/)).toBeVisible();
+  const table = panel.getByRole('table', { name: 'Ficha 2031 por rubrica e mês, valores em R$' });
+  await expect(panel.getByRole('definition').filter({ hasText: /48\.100,00/ })).toBeVisible();
+  const extraCells = table.getByRole('row').filter({ has: page.getByRole('rowheader', { name: /900002/ }) }).getByRole('cell');
+  await expect(extraCells.nth(0)).toContainText('Sem valor na ficha');
+  await expect(extraCells.nth(1)).toHaveText('100,00');
+  await expect(extraCells.nth(3)).toHaveText('0,00');
+  await table.getByRole('button', { name: 'Fev', exact: true }).click();
+  await expect(table.getByRole('button', { name: 'Fev', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(panel.getByText('Fev/2031', { exact: true })).toBeVisible();
+  await panel.getByRole('button', { name: 'Descontos', exact: true }).click();
+  await expect(table.getByRole('rowheader', { name: /900002/ })).toHaveCount(0);
+  await expect(table.getByRole('rowheader', { name: /900003/ })).toBeVisible();
   await expect(section.getByText('Cadastro Ficticio Nao Exibir')).toHaveCount(0);
   await select(annualFixture(true));
   await expect(section.getByRole('alert')).toContainText('Não foi possível conferir a ficha anual');

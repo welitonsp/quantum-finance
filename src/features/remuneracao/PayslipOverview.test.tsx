@@ -26,12 +26,15 @@ describe('Resumo visual do contracheque', () => {
     ]);
   });
 
-  it('separa proventos e descontos e mantém a quantidade da rubrica', () => {
+  it('mostra o holerite com vencimentos e descontos separados e a quantidade da rubrica', () => {
     render(<PayslipOverview preview={preview} format={brl} />);
     expect(screen.getByRole('status').textContent).toBe('Totais conferidos até o centavo.');
     expect(screen.getByText('03/2031')).toBeTruthy();
-    const list = screen.getByRole('list', { name: 'Rubricas conferidas' });
-    expect(within(list).getByText('(3 de 10)').parentElement?.textContent).toBe('Retenção C (3 de 10)');
-    expect(within(list).getByText('−R$ 150000')).toBeTruthy();
+    const group = screen.getByRole('group', { name: 'Rubricas conferidas' });
+    const earnings = within(group).getByRole('region', { name: 'Vencimentos' });
+    const discounts = within(group).getByRole('region', { name: 'Descontos' });
+    expect(within(earnings).getByText('Base fictícia')).toBeTruthy();
+    expect(within(discounts).getByText('· 3 de 10').parentElement?.textContent).toBe('Retenção C · 3 de 10');
+    expect(within(discounts).queryByText('Base fictícia')).toBeNull();
   });
 });
