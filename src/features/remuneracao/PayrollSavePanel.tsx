@@ -1,4 +1,5 @@
-import { useId, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useId, useRef, useState, type FormEvent } from 'react';
+import PayrollSourceField from './PayrollSourceField';
 import type { RhnetPreview } from './readRhnetPayslip';
 import { savePayrollPreview } from './savePayrollPreview';
 
@@ -27,14 +28,12 @@ export default function PayrollSavePanel({ uid, preview, onSaved }: { uid: strin
 
   const saved = result?.status === 'saved' || result?.status === 'already_saved';
   const review = result?.status === 'review_revision';
-  const resetResult = () => { setResult(null); setConfirmed(false); };
+  const changeLabel = useCallback((next: string) => { setLabel(next); setResult(null); setConfirmed(false); }, []);
   return <form onSubmit={event => { void submit(event); }} className="space-y-3 rounded-[20px] border border-quantum-border bg-quantum-card p-4 text-sm">
     <h3 className="font-semibold">Salvar folha no histórico</h3>
     <p>O Quantum guarda os valores e as rubricas conferidas. O PDF não é enviado e nenhum lançamento é criado.</p>
     {!saved && <>
-      <label htmlFor={id} className="block font-medium">Fonte pagadora</label>
-      <input id={id} value={label} maxLength={80} disabled={saving} onChange={event => { setLabel(event.target.value); resetResult(); }}
-        className="w-full rounded border border-quantum-border bg-quantum-bg px-3 py-2 sm:max-w-sm" />
+      <PayrollSourceField uid={uid} id={id} value={label} disabled={saving} onChange={changeLabel} />
       <label className="flex items-start gap-2">
         <input type="checkbox" checked={confirmed} disabled={saving} onChange={event => setConfirmed(event.target.checked)} />
         Confirmei que a folha mensal é minha, da fonte e competência exibidas.

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import Decimal from 'decimal.js';
 import { toCentavos, multiplyCentavos, type Centavos } from '../../shared/types/money';
 import { useDebts } from '../../hooks/useDebts';
@@ -8,8 +8,9 @@ import { extractPayrollLoans, loanDebtName, planLoanSync, type LoanPlan, type Pa
 
 /**
  * P15 · R10 (D3): consignados do contracheque em Dívidas.
- * Propõe criar (saldo devedor pedido à pessoa), atualiza parcelas pagas sozinho e
- * alerta quando um consignado some. Nunca dá baixa nem apaga dívida.
+ * Propõe criar (saldo devedor pedido à pessoa), propõe atualizar parcelas pagas e
+ * alerta quando um consignado some. Nada muda em Dívidas sem um toque da pessoa:
+ * abrir o contracheque só mostra a proposta. Nunca dá baixa nem apaga dívida.
  */
 export default function PayrollLoansSync({ uid, preview, format }: {
   uid: string; preview: Pick<RhnetPreview, 'reference' | 'items'>; format: (value: Centavos) => string;
@@ -18,20 +19,24 @@ export default function PayrollLoansSync({ uid, preview, format }: {
   const loans = useMemo(() => extractPayrollLoans(preview.items), [preview.items]);
   const plan = useMemo(() => loading ? [] : planLoanSync(preview.reference, loans, debts), [loading, preview.reference, loans, debts]);
   const [updated, setUpdated] = useState<string[]>([]);
-  const done = useRef(new Set<string>());
+  const [applying, setApplying] = useState(false);
+  const [updateError, setUpdateError] = useState(false);
+  const pendingUpdates = plan.filter((p): p is Extract<LoanPlan, { kind: 'update' }> => p.kind === 'update');
 
-  // D3: depois da criação, parcelas pagas são atualizadas sozinhas (só para frente).
-  useEffect(() => {
-    for (const item of plan) {
-      if (item.kind !== 'update') continue;
-      const key = `${item.debtId}:${item.loan.paid}`;
-      if (done.current.has(key)) continue;
-      done.current.add(key);
-      updateDebt(item.debtId, { paidInstallments: item.loan.paid })
-        .then(() => setUpdated(list => [...list, `${item.loan.description}: ${item.from} → ${item.loan.paid} de ${item.loan.total} parcelas pagas`]))
-        .catch(error => logSanitizedFirebaseError('debt_update', error));
+  // D3 revisto (auditoria 17/12): parcelas pagas só avançam com o toque da pessoa.
+  async function applyUpdates() {
+    setApplying(true); setUpdateError(false);
+    for (const item of pendingUpdates) {
+      try {
+        await updateDebt(item.debtId, { paidInstallments: item.loan.paid });
+        setUpdated(list => [...list, `${item.loan.description}: ${item.from} → ${item.loan.paid} de ${item.loan.total} parcelas pagas`]);
+      } catch (error) {
+        logSanitizedFirebaseError('debt_update', error);
+        setUpdateError(true);
+      }
     }
-  }, [plan, updateDebt]);
+    setApplying(false);
+  }
 
   if (!loans.length && !plan.some(p => p.kind === 'missing')) return null;
   const proposals = plan.filter((p): p is Extract<LoanPlan, { kind: 'propose' }> => p.kind === 'propose');
@@ -41,12 +46,21 @@ export default function PayrollLoansSync({ uid, preview, format }: {
     <h3 className="font-semibold">Consignados em Dívidas</h3>
     {loading && <p className="text-quantum-fgMuted">Carregando dívidas…</p>}
     {updated.length > 0 && <ul role="status" className="list-disc pl-5">{updated.map(text => <li key={text}>{text}</li>)}</ul>}
+    {pendingUpdates.length > 0 && <div className="space-y-2" aria-label="Parcelas a atualizar">
+      <ul className="list-disc pl-5">{pendingUpdates.map(item => <li key={item.debtId}>
+        {item.loan.description}: {item.from} → {item.loan.paid} de {item.loan.total} parcelas pagas
+      </li>)}</ul>
+      {updateError && <p role="alert">Não foi possível atualizar todas as dívidas. Tente de novo.</p>}
+      <button type="button" disabled={applying} onClick={() => void applyUpdates()} className="rounded-lg border border-quantum-border px-3 py-2">
+        {applying ? 'Atualizando…' : 'Atualizar parcelas em Dívidas'}
+      </button>
+    </div>}
     {missing.map(m => <p key={m.debtId} role="alert">
       {m.name} não aparece neste contracheque ({m.paid} de {m.total} parcelas pagas). Confira se foi quitado ou renegociado; a dívida não foi alterada.
     </p>)}
     {proposals.map(p => <LoanProposal key={p.loan.code} loan={p.loan} startDate={p.startDate} format={format}
       onCreate={data => addDebt(data).then(() => undefined)} />)}
-    {!loading && !proposals.length && !missing.length && !updated.length && <p className="text-quantum-fgMuted">Consignados deste contracheque já estão em Dívidas.</p>}
+    {!loading && !proposals.length && !missing.length && !updated.length && !pendingUpdates.length && <p className="text-quantum-fgMuted">Consignados deste contracheque já estão em Dívidas.</p>}
   </section>;
 }
 
