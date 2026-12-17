@@ -3,6 +3,14 @@
 > Este arquivo é o ponto de entrada de contexto para qualquer agente de IA (Claude, Codex, etc.) que trabalhe no projeto. Mantenha-o atualizado a cada marco relevante. Não use este arquivo para guardar credenciais ou dados sensíveis.
 > **Histórico de fases/PRs:** [docs/HISTORICO-FASES.md](docs/HISTORICO-FASES.md) · **Decisões arquiteturais:** [docs/DECISOES-ARQUITETURA.md](docs/DECISOES-ARQUITETURA.md)
 
+## Escopo do produto (leia antes de qualquer tarefa)
+
+**Finalidade:** gestão financeira pessoal — movimentações, contas, cartões, remuneração (contracheque e ficha anual), **imposto de renda**, patrimônio, investimentos, planejamento e inteligência financeira. Todo recurso de IR e de contracheque mora aqui.
+
+**Outro produto do mesmo dono:** a Calculadora AC4 (`calculadora-ac4-pmgo/calculadora-ac4-pmgo.github.io`) trata só do Serviço Extraordinário AC4 da PMGO. Em 12/2026 um módulo de IR foi feito lá por engano: [relatório](docs/audit/INCIDENTE-IR-CALCULADORA-AC4.md).
+
+**Antes de qualquer alteração**, confirme o repositório (`git remote -v` deve mostrar `welitonsp/quantum-finance`). Se o pedido chegar no meio de um trabalho em outro projeto, pergunte ao dono qual é o destino antes de implementar.
+
 ## Comece pelo checklist vivo
 
 Antes de abrir ou retomar um PR, leia [onde estamos e o que vem a seguir](docs/PENDENCIAS.md#retomada-do-projeto--2026-12-15). Essa seção tem prioridade sobre os resumos históricos abaixo. Para a Home, siga a [especificação P14](docs/product/P14-HOME-HOJE.md).
