@@ -107,6 +107,12 @@ export interface MonthlyInput {
   dependents?: number;
   /** best = o maior entre deduções legais e desconto simplificado (padrão). */
   mode?: DeductionMode;
+  /**
+   * Parte de taxableIncomeCents que é provento de aposentadoria, pensão, reserva remunerada
+   * ou reforma de quem já completou 65 anos (Lei 7.713/1988, art. 6º, XV). Só essa parte
+   * recebe a parcela isenta; salário da ativa não. Padrão: 0.
+   */
+  retirement65IncomeCents?: number;
 }
 
 export interface MonthlyResult {
@@ -128,10 +134,13 @@ export function computeMonthlyWithholding(input: MonthlyInput): MonthlyResult {
   const official = input.officialPensionCents ?? 0;
   const alimony = input.alimonyCents ?? 0;
   const dependents = input.dependents ?? 0;
+  const retirement65 = input.retirement65IncomeCents ?? 0;
   assertCents('taxableIncomeCents', input.taxableIncomeCents);
   assertCents('officialPensionCents', official);
   assertCents('alimonyCents', alimony);
   assertCount('dependents', dependents);
+  assertCents('retirement65IncomeCents', retirement65);
+  if (retirement65 > input.taxableIncomeCents) throw new RangeError('retirement65IncomeCents não pode passar de taxableIncomeCents');
 
   const ctx: Ctx = { trace: [], warnings: [] };
   const rules = rulesFor(input.calendarYear);
@@ -144,6 +153,14 @@ export function computeMonthlyWithholding(input: MonthlyInput): MonthlyResult {
     };
   }
   const m = rules.monthly;
+  const exempt65 = Math.min(retirement65, m.retirement65ExemptionCents);
+  const taxableIncome = input.taxableIncomeCents - exempt65;
+  if (exempt65 > 0) {
+    ctx.trace.push({
+      step: 'Parcela isenta (65 anos ou mais)', ruleId: 'irpf.2026.mensal.isencao65', valueCents: exempt65,
+      detail: `menor entre proventos elegíveis ${money(retirement65)} e ${money(m.retirement65ExemptionCents)}`,
+    });
+  }
   const legal = official + alimony + dependents * m.dependentCents;
   const mode = input.mode ?? 'best';
   const useSimplified = mode === 'simplified' || (mode === 'best' && m.simplifiedDiscountCents > legal);
@@ -156,10 +173,10 @@ export function computeMonthlyWithholding(input: MonthlyInput): MonthlyResult {
       ? `${money(m.simplifiedDiscountCents)} (deduções legais: ${money(legal)})`
       : `previdência ${money(official)} + pensão ${money(alimony)} + ${dependents} dependente(s) × ${money(m.dependentCents)}`,
   });
-  const base = Math.max(0, input.taxableIncomeCents - deductions);
-  ctx.trace.push({ step: 'Base de cálculo', ruleId: null, valueCents: base, detail: `${money(input.taxableIncomeCents)} − ${money(deductions)}` });
+  const base = Math.max(0, taxableIncome - deductions);
+  ctx.trace.push({ step: 'Base de cálculo', ruleId: null, valueCents: base, detail: `${money(taxableIncome)} − ${money(deductions)}` });
   const tableTax = progressiveTax(m.brackets, base, 'irpf.2026.mensal.tabela', ctx);
-  const red = reduction(m.reduction, input.taxableIncomeCents, tableTax, 'irpf.2026.mensal.reducao', ctx);
+  const red = reduction(m.reduction, taxableIncome, tableTax, 'irpf.2026.mensal.reducao', ctx);
   const tax = tableTax - red;
   ctx.trace.push({ step: 'Imposto do mês', ruleId: null, valueCents: tax, detail: `${money(tableTax)} − ${money(red)}` });
 
@@ -194,6 +211,12 @@ export interface AnnualInput {
   educationByPersonCents?: readonly number[];
   /** 13º e o IRRF sobre ele: tributação exclusiva, só informativos aqui. */
   exclusive?: { decimoCents: number; decimoWithholdingCents: number };
+  /**
+   * Proventos de aposentadoria, pensão, reserva remunerada ou reforma recebidos a partir do
+   * mês dos 65 anos (sem o 13º) e quantos meses do ano tiveram esse direito. A parcela isenta é
+   * o menor entre os proventos e meses × R$ 1.903,98 (Lei 7.713/1988, art. 6º, XV, i).
+   */
+  retirement65?: { incomeCents: number; months: number };
 }
 
 export interface AnnualOption {
@@ -247,6 +270,7 @@ export function computeAnnualAdjustment(input: AnnualInput): AnnualResult {
   const dependents = input.dependents ?? 0;
   const education = input.educationByPersonCents ?? [];
   const exclusive = input.exclusive ?? { decimoCents: 0, decimoWithholdingCents: 0 };
+  const retirement65 = input.retirement65 ?? { incomeCents: 0, months: 0 };
   assertCents('taxableIncomeCents', input.taxableIncomeCents);
   assertCents('withholdingCents', input.withholdingCents);
   for (const [name, v] of [['prepaymentsCents', prepayments], ['officialPensionCents', official], ['privatePensionCents', privatePension],
@@ -255,6 +279,9 @@ export function computeAnnualAdjustment(input: AnnualInput): AnnualResult {
   assertCount('dependents', dependents);
   if (education.length > dependents + 1) throw new RangeError('educationByPersonCents tem mais pessoas que titular + dependentes');
   education.forEach((v, i) => assertCents(`educationByPersonCents[${i}]`, v));
+  assertCents('retirement65.incomeCents', retirement65.incomeCents);
+  if (!Number.isSafeInteger(retirement65.months) || retirement65.months < 0 || retirement65.months > 12) throw new RangeError('retirement65.months precisa ser inteiro entre 0 e 12');
+  if (retirement65.incomeCents > input.taxableIncomeCents) throw new RangeError('retirement65.incomeCents não pode passar de taxableIncomeCents');
 
   const empty: AnnualResult = {
     calendarYear: input.calendarYear, fiscalYear: null, ruleVersion: null, status: 'blocked',
@@ -268,6 +295,8 @@ export function computeAnnualAdjustment(input: AnnualInput): AnnualResult {
   }
   const a = rules.annual;
   const base = { ...empty, fiscalYear: rules.fiscalYear, ruleVersion: rules.version, legalReferences: referencesOf(rules, 'irpf.2026.anual') };
+  const exempt65 = Math.min(retirement65.incomeCents, retirement65.months * rules.monthly.retirement65ExemptionCents);
+  const taxableIncome = input.taxableIncomeCents - exempt65;
   if (input.taxableIncomeCents > a.highIncomeBlockAboveCents) {
     return { ...base, warnings: [`Rendimentos acima de ${money(a.highIncomeBlockAboveCents)}: a tributação mínima de altas rendas ainda não foi implementada.`] };
   }
@@ -281,7 +310,7 @@ export function computeAnnualAdjustment(input: AnnualInput): AnnualResult {
   if (privatePension > 0) {
     const eligible = input.contributesToOfficialPension ?? official > 0;
     if (eligible) {
-      const cap = roundCents(new Decimal(input.taxableIncomeCents).mul(a.privatePensionCapRate), 'Teto da previdência complementar', ctx);
+      const cap = roundCents(new Decimal(taxableIncome).mul(a.privatePensionCapRate), 'Teto da previdência complementar', ctx);
       privateDeduction = Math.min(privatePension, cap);
       privateDetail = ` + previdência complementar ${money(privateDeduction)} (teto 12% = ${money(cap)})`;
       if (privatePension > cap) warnings.push(`Previdência complementar acima do teto de 12%: deduzidos ${money(cap)} de ${money(privatePension)}.`);
@@ -294,19 +323,23 @@ export function computeAnnualAdjustment(input: AnnualInput): AnnualResult {
   const educationCapped = education.reduce((sum, v) => sum + Math.min(v, a.educationCapPerPersonCents), 0);
   const dependentsTotal = dependents * a.dependentCents;
   const legal = official + privateDeduction + health + alimony + dependentsTotal + educationCapped;
-  const completeTrace: TraceStep[] = [{
+  const exemptTrace: TraceStep[] = exempt65 > 0 ? [{
+    step: 'Parcela isenta (65 anos ou mais)', ruleId: 'irpf.2026.anual.isencao65', valueCents: exempt65,
+    detail: `menor entre proventos elegíveis ${money(retirement65.incomeCents)} e ${retirement65.months} × ${money(rules.monthly.retirement65ExemptionCents)}; fica fora dos tributáveis`,
+  }] : [];
+  const completeTrace: TraceStep[] = [...exemptTrace, {
     step: 'Deduções legais', ruleId: 'irpf.2026.anual.deducoes', valueCents: legal,
     detail: `previdência oficial ${money(official)} + saúde ${money(health)} + pensão ${money(alimony)} + ${dependents} dependente(s) × ${money(a.dependentCents)} + instrução ${money(educationCapped)} (teto ${money(a.educationCapPerPersonCents)} por pessoa)${privateDetail}`,
   }];
-  const simplifiedRaw = roundCents(new Decimal(input.taxableIncomeCents).mul(a.simplifiedRate), 'Desconto simplificado', ctx);
+  const simplifiedRaw = roundCents(new Decimal(taxableIncome).mul(a.simplifiedRate), 'Desconto simplificado', ctx);
   const simplifiedDeduction = Math.min(simplifiedRaw, a.simplifiedCapCents);
-  const simplifiedTrace: TraceStep[] = [{
+  const simplifiedTrace: TraceStep[] = [...exemptTrace, {
     step: 'Desconto simplificado', ruleId: 'irpf.2026.anual.simplificado', valueCents: simplifiedDeduction,
-    detail: `20% de ${money(input.taxableIncomeCents)} = ${money(simplifiedRaw)}, teto ${money(a.simplifiedCapCents)}`,
+    detail: `20% de ${money(taxableIncome)} = ${money(simplifiedRaw)}, teto ${money(a.simplifiedCapCents)}`,
   }];
 
-  const complete = annualOption(rules, 'complete', input.taxableIncomeCents, legal, completeTrace, warnings);
-  const simplified = annualOption(rules, 'simplified', input.taxableIncomeCents, simplifiedDeduction, simplifiedTrace, warnings);
+  const complete = annualOption(rules, 'complete', taxableIncome, legal, completeTrace, warnings);
+  const simplified = annualOption(rules, 'simplified', taxableIncome, simplifiedDeduction, simplifiedTrace, warnings);
   // Empate: a simplificada, que dispensa comprovar deduções.
   const best = complete.assessedTaxCents < simplified.assessedTaxCents ? complete : simplified;
   const credits = input.withholdingCents + prepayments;
@@ -317,7 +350,7 @@ export function computeAnnualAdjustment(input: AnnualInput): AnnualResult {
   }
 
   return {
-    ...base, status, best, complete, simplified,
+    ...base, status, best, complete, simplified, taxableIncomeCents: taxableIncome,
     projectedRefundCents: balance < 0 ? -balance : 0,
     projectedTaxDueCents: balance > 0 ? balance : 0,
     missingData, warnings: [...new Set(warnings)],
