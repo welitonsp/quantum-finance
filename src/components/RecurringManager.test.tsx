@@ -18,6 +18,15 @@ const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 const logError = vi.hoisted(() => vi.fn());
 
 vi.mock('../hooks/useRecurring', () => ({ useRecurring: () => hook.state }));
+// Lista do usuário: padrão + uma categoria criada por ele.
+vi.mock('../hooks/useCategories', () => ({
+  useCategories: () => ({
+    categories: ['Moradia', 'Transporte', 'Academia'].map((name, i) => ({
+      id: `c${i}`, uid: 'u1', name, normalizedName: name.toLowerCase(), type: 'saida',
+      color: '#64748b', isDefault: name !== 'Academia', isActive: true,
+    })),
+  }),
+}));
 vi.mock('react-hot-toast', () => ({ default: toast }));
 vi.mock('../shared/lib/firebaseErrorHandling', () => ({ logSanitizedFirebaseError: logError }));
 
@@ -172,6 +181,12 @@ describe('RecurringManager — cadastro', () => {
     });
     await waitFor(() => expect(screen.queryByLabelText('Descrição')).not.toBeInTheDocument());
     expect(toast.success).toHaveBeenCalledWith('Despesa fixa registrada!');
+  });
+
+  it('oferece as categorias criadas pelo usuário', () => {
+    render(<RecurringManager uid="u1" />);
+    openForm();
+    expect(within(screen.getByLabelText('Categoria')).getByText('Academia')).toBeInTheDocument();
   });
 
   it('despesa mensal não leva mês e sem conta vai como null', async () => {

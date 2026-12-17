@@ -5,7 +5,7 @@ import { useCallback, useMemo } from 'react';
 import { getSupabase } from '../../shared/api/supabase/client';
 import { logSanitizedFirebaseError } from '../../shared/lib/firebaseErrorHandling';
 import { userCategorySchema, type UserCategory } from '../../shared/schemas/categorySchemas';
-import type { CategoryPatch, CategoryStore, CategoryWritePayload } from '../useCategories';
+import type { CategoryMoveResult, CategoryPatch, CategoryStore, CategoryWritePayload } from '../useCategories';
 import { useSupabaseTable } from './useSupabaseTable';
 
 export interface CategoryRow {
@@ -57,6 +57,22 @@ export function toCategoryColumns(data: CategoryPatch | CategoryWritePayload): R
 }
 
 const DUPLICATE = '23505';
+
+/** Resposta das RPCs rename_category/delete_category → contagens (ausente vira 0). */
+export function toMoveResult(data: unknown): CategoryMoveResult {
+  const obj = (data && typeof data === 'object' ? data : {}) as Record<string, unknown>;
+  const count = (key: string): number => {
+    const value = obj[key];
+    return typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : 0;
+  };
+  return {
+    transactions: count('transactions'),
+    recurring: count('recurring'),
+    rules: count('rules'),
+    challenges: count('challenges'),
+    budgets: count('budgets'),
+  };
+}
 
 export function useCategoryStoreSupabase(uid: string): CategoryStore {
   const options = useMemo(() => ({
@@ -131,5 +147,43 @@ export function useCategoryStoreSupabase(uid: string): CategoryStore {
     await refresh();
   }, [uid, refresh]);
 
-  return { userCategories, loading, error, insertCategory, patchCategory };
+  const renameCategoryEverywhere = useCallback(async (
+    categoryId: string,
+    name: string,
+    normalizedName: string,
+  ): Promise<CategoryMoveResult> => {
+    if (!uid) throw new Error('Usuário não autenticado.');
+    const { data, error } = await getSupabase().rpc('rename_category', {
+      p_id: categoryId, p_name: name, p_normalized_name: normalizedName,
+    });
+    if (error) {
+      logSanitizedFirebaseError('category_update', error);
+      throw new Error((error as { code?: string }).code === DUPLICATE
+        ? 'Essa categoria já existe.'
+        : 'Não foi possível renomear a categoria.');
+    }
+    await refresh();
+    return toMoveResult(data);
+  }, [uid, refresh]);
+
+  const deleteCategoryMovingTo = useCallback(async (
+    categoryId: string,
+    moveTo: string,
+  ): Promise<CategoryMoveResult> => {
+    if (!uid) throw new Error('Usuário não autenticado.');
+    const { data, error } = await getSupabase().rpc('delete_category', {
+      p_id: categoryId, p_move_to: moveTo,
+    });
+    if (error) {
+      logSanitizedFirebaseError('category_update', error);
+      throw new Error('Não foi possível excluir a categoria.');
+    }
+    await refresh();
+    return toMoveResult(data);
+  }, [uid, refresh]);
+
+  return {
+    userCategories, loading, error, insertCategory, patchCategory,
+    renameCategoryEverywhere, deleteCategoryMovingTo,
+  };
 }

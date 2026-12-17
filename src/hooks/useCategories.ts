@@ -26,6 +26,19 @@ interface UseCategoriesReturn {
   addCategory: (name: string, type?: CategoryType) => Promise<UserCategory>;
   updateCategory: (categoryId: string, data: Partial<Pick<UserCategory, 'name' | 'type' | 'color' | 'icon' | 'isActive'>>) => Promise<void>;
   deactivateCategory: (categoryId: string) => Promise<void>;
+  /** Renomeia e leva o novo nome a lançamentos, recorrentes, regras e orçamentos. */
+  renameCategory: (categoryId: string, newName: string) => Promise<CategoryMoveResult>;
+  /** Desativa a categoria e move tudo que a usa para `moveTo`. Nada é apagado. */
+  deleteCategory: (categoryId: string, moveTo: string) => Promise<CategoryMoveResult>;
+}
+
+/** Quantos registros acompanharam a mudança de nome (devolvido pelo servidor). */
+export interface CategoryMoveResult {
+  transactions: number;
+  recurring: number;
+  rules: number;
+  challenges: number;
+  budgets: number;
 }
 
 /** Campos gravados de uma categoria do usuário (sem id/uid/timestamps). */
@@ -43,6 +56,10 @@ export interface CategoryStore {
    */
   insertCategory: (payload: CategoryWritePayload) => Promise<string | UserCategory>;
   patchCategory: (categoryId: string, patch: CategoryPatch) => Promise<void>;
+  /** Renomeia no servidor, junto com tudo que usa o nome antigo (atômico). */
+  renameCategoryEverywhere: (categoryId: string, name: string, normalizedName: string) => Promise<CategoryMoveResult>;
+  /** Desativa no servidor e move tudo que a usa para `moveTo` (atômico). */
+  deleteCategoryMovingTo: (categoryId: string, moveTo: string) => Promise<CategoryMoveResult>;
 }
 
 const DEFAULT_META: Record<string, { type: CategoryType; color: string; icon: string }> = {
@@ -163,7 +180,15 @@ function useCategoryStoreFirebase(uid: string): CategoryStore {
     await updateDoc(doc(categoriesRef(uid), categoryId), { ...patch, updatedAt: serverTimestamp() });
   }, [uid]);
 
-  return { userCategories, loading, error, insertCategory, patchCategory };
+  const unsupported = useCallback(async (): Promise<CategoryMoveResult> => {
+    throw new Error('Renomear e excluir categorias exige o backend Supabase.');
+  }, []);
+
+  return {
+    userCategories, loading, error, insertCategory, patchCategory,
+    renameCategoryEverywhere: unsupported,
+    deleteCategoryMovingTo: unsupported,
+  };
 }
 
 const useCategoryStore: (uid: string) => CategoryStore =
@@ -171,7 +196,10 @@ const useCategoryStore: (uid: string) => CategoryStore =
 
 export function useCategories(uid: string): UseCategoriesReturn {
   const systemCategories = useMemo(() => defaultCategories(uid), [uid]);
-  const { userCategories, loading, error, insertCategory, patchCategory } = useCategoryStore(uid);
+  const {
+    userCategories, loading, error, insertCategory, patchCategory,
+    renameCategoryEverywhere, deleteCategoryMovingTo,
+  } = useCategoryStore(uid);
 
   const categories = useMemo(
     () => mergeCategories(systemCategories, userCategories),
@@ -247,6 +275,38 @@ export function useCategories(uid: string): UseCategoriesReturn {
     await patchCategory(categoryId, { isActive: false });
   }, [categories, patchCategory, uid]);
 
+  const renameCategory = useCallback(async (categoryId: string, newName: string): Promise<CategoryMoveResult> => {
+    if (!uid) throw new Error('Usuário não autenticado.');
+    const existing = categories.find(category => category.id === categoryId);
+    if (!existing) throw new Error('Categoria não encontrada.');
+    if (existing.isDefault) throw new Error('Categorias padrão não podem ser renomeadas.');
+
+    const trimmedName = newName.trim().replace(/\s+/g, ' ');
+    if (!trimmedName) throw new Error('Informe um nome para a categoria.');
+    const normalizedName = normalizeCategoryName(trimmedName);
+    if (!normalizedName) throw new Error('Use letras ou números no nome.');
+    const duplicate = categories.find(category =>
+      category.id !== categoryId && category.normalizedName === normalizedName,
+    );
+    if (duplicate) throw new Error('Essa categoria já existe.');
+    const parsed = userCategorySchema.safeParse({ ...existing, name: trimmedName, normalizedName });
+    if (!parsed.success) throw new Error(parsed.error.issues[0]?.message ?? 'Nome inválido.');
+
+    return renameCategoryEverywhere(categoryId, trimmedName, normalizedName);
+  }, [categories, renameCategoryEverywhere, uid]);
+
+  const deleteCategory = useCallback(async (categoryId: string, moveTo: string): Promise<CategoryMoveResult> => {
+    if (!uid) throw new Error('Usuário não autenticado.');
+    const existing = categories.find(category => category.id === categoryId);
+    if (!existing) throw new Error('Categoria não encontrada.');
+    if (existing.isDefault) throw new Error('Categorias padrão não podem ser excluídas.');
+    const target = categories.find(category => category.name === moveTo);
+    if (!target) throw new Error('Escolha para qual categoria mover os lançamentos.');
+    if (target.id === categoryId) throw new Error('Escolha outra categoria de destino.');
+
+    return deleteCategoryMovingTo(categoryId, target.name);
+  }, [categories, deleteCategoryMovingTo, uid]);
+
   return {
     categories,
     loading,
@@ -254,5 +314,7 @@ export function useCategories(uid: string): UseCategoriesReturn {
     addCategory,
     updateCategory,
     deactivateCategory,
+    renameCategory,
+    deleteCategory,
   };
 }
