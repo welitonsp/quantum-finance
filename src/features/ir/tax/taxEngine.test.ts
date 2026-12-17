@@ -242,3 +242,46 @@ describe('Regras 2026 — coerência com a lei', () => {
     expect(RULES_2026.monthly.simplifiedDiscountCents * 4).toBe(RULES_2026.monthly.brackets[0]!.upToCents);
   });
 });
+
+// Parcela isenta de 65 anos (Lei 7.713/1988, art. 6º, XV, i: R$ 1.903,98 por mês).
+// Vale só para proventos de aposentadoria, pensão, reserva remunerada ou reforma.
+// Incidente IR-002 (Calculadora AC4 v103): a isenção era aplicada sem separar a renda elegível.
+describe('Parcela isenta de 65 anos', () => {
+  it('M65-01: proventos de reserva → R$ 1.903,98 saem da base e da faixa do redutor', () => {
+    const r = computeMonthlyWithholding({ calendarYear: 2026, taxableIncomeCents: 1_000_000, retirement65IncomeCents: 1_000_000, mode: 'simplified' });
+    expect(r.calculationBaseCents).toBe(748_882);
+    expect(r.taxCents).toBe(115_070);
+    expect(r.calculationTrace[0]).toMatchObject({ ruleId: 'irpf.2026.mensal.isencao65', valueCents: 190_398 });
+    expect(r.legalReferences.some(ref => ref.ruleId === 'irpf.2026.mensal.isencao65' && ref.provision.startsWith('art. 6º, XV'))).toBe(true);
+  });
+
+  it('M65-02: salário da ativa não recebe a parcela; provento elegível menor que o teto isenta só ele', () => {
+    const ativa = computeMonthlyWithholding({ calendarYear: 2026, taxableIncomeCents: 1_000_000, mode: 'simplified' });
+    expect(ativa.taxCents).toBe(167_429);
+    expect(ativa.calculationTrace.some(t => t.ruleId === 'irpf.2026.mensal.isencao65')).toBe(false);
+    const parcial = computeMonthlyWithholding({ calendarYear: 2026, taxableIncomeCents: 1_000_000, retirement65IncomeCents: 100_000, mode: 'simplified' });
+    expect(parcial.calculationBaseCents).toBe(839_280);
+    expect(parcial.taxCents).toBe(139_929);
+  });
+
+  it('M65-03: provento elegível maior que o rendimento é recusado', () => {
+    expect(() => computeMonthlyWithholding({ calendarYear: 2026, taxableIncomeCents: 100_000, retirement65IncomeCents: 100_001 })).toThrow(RangeError);
+  });
+
+  it('A65-01: ajuste anual com 12 meses de direito → 12 × R$ 1.903,98 fora dos tributáveis (sem o 13º)', () => {
+    const r = computeAnnualAdjustment({ calendarYear: 2026, taxableIncomeCents: 12_000_000, withholdingCents: 0, retirement65: { incomeCents: 12_000_000, months: 12 } });
+    expect(r.taxableIncomeCents).toBe(9_715_224);
+    expect(r.simplified!.calculationTrace[0]).toMatchObject({ ruleId: 'irpf.2026.anual.isencao65', valueCents: 2_284_776 });
+    expect(r.simplified!.assessedTaxCents).toBe(1_096_121);
+    expect(r.best!.model).toBe('simplified');
+  });
+
+  it('A65-02: direito em parte do ano limita a parcela aos meses', () => {
+    const r = computeAnnualAdjustment({ calendarYear: 2026, taxableIncomeCents: 3_000_000, withholdingCents: 0, retirement65: { incomeCents: 3_000_000, months: 5 } });
+    expect(r.taxableIncomeCents).toBe(3_000_000 - 5 * 190_398);
+  });
+
+  it('A65-03: meses fora de 0–12 são recusados', () => {
+    expect(() => computeAnnualAdjustment({ calendarYear: 2026, taxableIncomeCents: 1_000_000, withholdingCents: 0, retirement65: { incomeCents: 1, months: 13 } })).toThrow(RangeError);
+  });
+});

@@ -43,6 +43,8 @@ export interface TaxRuleSet {
     reduction: ReductionRule;
     simplifiedDiscountCents: number;
     dependentCents: number;
+    /** Parcela isenta mensal de aposentadoria, reserva remunerada ou reforma a partir dos 65 anos. */
+    retirement65ExemptionCents: number;
   };
   annual: {
     brackets: readonly ProgressiveBracket[];
@@ -62,6 +64,7 @@ export interface TaxRuleSet {
 const PLANALTO_15270 = 'https://www.planalto.gov.br/CCivil_03/_Ato2023-2026/2025/Lei/L15270.htm';
 const PLANALTO_15191 = 'https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2025/lei/L15191.htm';
 const PLANALTO_9250 = 'https://www.planalto.gov.br/ccivil_03/leis/l9250compilado.htm';
+const PLANALTO_7713 = 'https://www.planalto.gov.br/ccivil_03/leis/l7713compilada.htm';
 const PLANALTO_9532 = 'https://www.planalto.gov.br/ccivil_03/leis/l9532.htm';
 const RFB_2026 = 'https://www.gov.br/receitafederal/pt-br/assuntos/meu-imposto-de-renda/tabelas/2026';
 const VERIFIED = '2026-12-16';
@@ -85,6 +88,7 @@ export const RULES_2026: TaxRuleSet = Object.freeze({
     },
     simplifiedDiscountCents: 60_720,
     dependentCents: 18_959,
+    retirement65ExemptionCents: 190_398,
   },
   annual: {
     brackets: [
@@ -110,6 +114,8 @@ export const RULES_2026: TaxRuleSet = Object.freeze({
     { ruleId: 'irpf.2026.mensal.reducao', norm: 'Lei 9.250/1995 (incl. Lei 15.270/2025)', provision: 'art. 3º-A', url: PLANALTO_15270, verifiedOn: VERIFIED },
     { ruleId: 'irpf.2026.mensal.simplificado', norm: 'Lei 9.250/1995', provision: 'art. 4º, § 2º', url: RFB_2026, verifiedOn: VERIFIED },
     { ruleId: 'irpf.2026.mensal.dependente', norm: 'Lei 9.250/1995', provision: 'art. 4º, III', url: PLANALTO_9250, verifiedOn: VERIFIED },
+    { ruleId: 'irpf.2026.mensal.isencao65', norm: 'Lei 7.713/1988 (red. Lei 13.149/2015)', provision: 'art. 6º, XV, i (aposentadoria, pensão, reserva remunerada ou reforma; a partir do mês em que completa 65 anos)', url: PLANALTO_7713, verifiedOn: '2026-12-17' },
+    { ruleId: 'irpf.2026.anual.isencao65', norm: 'Lei 7.713/1988 (red. Lei 13.149/2015)', provision: 'art. 6º, XV, i (R$ 1.903,98 por mês de direito, somados no ajuste)', url: PLANALTO_7713, verifiedOn: '2026-12-17' },
     { ruleId: 'irpf.2026.anual.tabela', norm: 'Lei 11.482/2007', provision: 'art. 1º, parágrafo único', url: RFB_2026, verifiedOn: VERIFIED },
     { ruleId: 'irpf.2026.anual.reducao', norm: 'Lei 9.250/1995 (incl. Lei 15.270/2025)', provision: 'art. 11-A', url: PLANALTO_15270, verifiedOn: VERIFIED },
     { ruleId: 'irpf.2026.anual.simplificado', norm: 'Lei 9.250/1995 (red. Lei 15.270/2025)', provision: 'art. 10, X', url: PLANALTO_9250, verifiedOn: VERIFIED },
