@@ -14,6 +14,7 @@ import { compareAnnualToPayslip } from './compareAnnualToPayslip';
 import { compareRhnetPayslips } from './compareRhnetPayslips';
 import { emptyEarningClassification, type EarningClassification } from './annualEarningsComposition';
 import AnnualTaxSummaryPanel from './AnnualTaxSummaryPanel';
+import PayrollLoansSync from './PayrollLoansSync';
 import {
   emptyIncomeTaxClassification, emptyTaxClassification, type AnnualTaxSummary, type IncomeTaxClassification, type TaxClassification,
 } from './annualTaxSummary';
@@ -208,6 +209,7 @@ function Reader({ uid, onOpenInIR }: { uid: string; onOpenInIR?: ((summary: Annu
       </ul>
       <PayrollDeductionsReview preview={preview} format={format} />
       {SAVE_ENABLED && <PayrollSavePanel uid={uid} preview={preview} onSaved={() => setHistoryVersion(v => v + 1)} />}
+      {SAVE_ENABLED && <PayrollLoansSync uid={uid} preview={preview} format={format} />}
       <Comparison primary={preview} />
     </div>}
     {SAVE_ENABLED && <PayrollHistoryPanel key={historyVersion} uid={uid} version={historyVersion} format={format} />}
