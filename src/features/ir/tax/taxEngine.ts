@@ -234,6 +234,7 @@ export interface AnnualResult {
   fiscalYear: number | null;
   ruleVersion: string | null;
   status: TaxStatus;
+  /** Tributáveis do ajuste, já sem a parcela isenta de 65 anos (igual à entrada quando não há retirement65). */
   taxableIncomeCents: number;
   best: AnnualOption | null;
   complete: AnnualOption | null;
@@ -297,6 +298,8 @@ export function computeAnnualAdjustment(input: AnnualInput): AnnualResult {
   const base = { ...empty, fiscalYear: rules.fiscalYear, ruleVersion: rules.version, legalReferences: referencesOf(rules, 'irpf.2026.anual') };
   const exempt65 = Math.min(retirement65.incomeCents, retirement65.months * rules.monthly.retirement65ExemptionCents);
   const taxableIncome = input.taxableIncomeCents - exempt65;
+  // Bloqueio de altas rendas usa o valor bruto de propósito: a tributação mínima da
+  // Lei 15.270/2025 olha os rendimentos totais, isentos inclusive.
   if (input.taxableIncomeCents > a.highIncomeBlockAboveCents) {
     return { ...base, warnings: [`Rendimentos acima de ${money(a.highIncomeBlockAboveCents)}: a tributação mínima de altas rendas ainda não foi implementada.`] };
   }
