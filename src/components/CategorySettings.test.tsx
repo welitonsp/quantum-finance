@@ -46,6 +46,23 @@ const h = vi.hoisted(() => ({
   deleteUserAccount: vi.fn(),
 }));
 
+vi.mock('../hooks/useCategories', async () => {
+  const { ALLOWED_CATEGORIES } = await vi.importActual<typeof import('../shared/schemas/financialSchemas')>(
+    '../shared/schemas/financialSchemas',
+  );
+  const categories = ALLOWED_CATEGORIES.map(name => ({
+    id: `default-${name}`, uid: 'u1', name, normalizedName: name.toLowerCase(),
+    type: 'ambos' as const, color: '#64748b', isDefault: true, isActive: true,
+  }));
+  return { useCategories: () => ({
+    categories,
+    loading: false,
+    addCategory: vi.fn(),
+    renameCategory: vi.fn(),
+    deleteCategory: vi.fn(),
+  }) };
+});
+
 vi.mock('../hooks/useCategoryRules', () => ({
   useCategoryRules: () => ({ rules: [], loading: false, addRule: h.addRule, removeRule: vi.fn() }),
 }));
@@ -77,9 +94,9 @@ import CategorySettings from './CategorySettings';
 // ─── Testes ───────────────────────────────────────────────────────────────────
 
 describe('CategorySettings — integração com DataPrivacyPanel', () => {
-  it('renderiza o painel Motor de Categorização', () => {
+  it('renderiza o painel Categorias e regras', () => {
     render(<CategorySettings uid="uid-test" onClose={vi.fn()} />);
-    expect(screen.getByText('Motor de Categorização')).toBeInTheDocument();
+    expect(screen.getByText('Categorias e regras')).toBeInTheDocument();
   });
 
   it('renderiza a seção Meus Dados (LGPD) — DataPrivacyPanel integrado', () => {
@@ -116,7 +133,7 @@ describe('CategorySettings — integração com DataPrivacyPanel', () => {
 describe('CategorySettings — fechamento do modal (Escape / backdrop)', () => {
   it('expõe role=dialog + aria-modal rotulado pelo título', () => {
     render(<CategorySettings uid="uid-test" onClose={vi.fn()} />);
-    const dialog = screen.getByRole('dialog', { name: 'Motor de Categorização' });
+    const dialog = screen.getByRole('dialog', { name: 'Categorias e regras' });
     expect(dialog).toHaveAttribute('aria-modal', 'true');
   });
 
@@ -176,12 +193,13 @@ describe('CategorySettings — fechamento do modal (Escape / backdrop)', () => {
   it('Escape e backdrop ignorados enquanto salva uma regra', async () => {
     h.addRule.mockReturnValue(new Promise(() => {})); // salvamento pendente
     const onClose = vi.fn();
-    const { container } = render(<CategorySettings uid="uid-test" onClose={onClose} />);
+    render(<CategorySettings uid="uid-test" onClose={onClose} />);
+    const ruleForm = screen.getByPlaceholderText(/uber, ifood/i).closest('form') as HTMLFormElement;
 
     fireEvent.change(screen.getByPlaceholderText(/uber, ifood/i), { target: { value: 'uber' } });
-    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'Transporte' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Categoria da regra' }), { target: { value: 'Transporte' } });
     fireEvent.click(screen.getByRole('button', { name: 'Adicionar' }));
-    await waitFor(() => expect(container.querySelector('button[type="submit"]')).toBeDisabled());
+    await waitFor(() => expect(ruleForm.querySelector('button[type="submit"]')).toBeDisabled());
     expect(h.addRule).toHaveBeenCalledWith('uber', 'Transporte');
 
     fireEvent.keyDown(document, { key: 'Escape' });
@@ -220,7 +238,7 @@ describe('CategorySettings — fechamento do modal (Escape / backdrop)', () => {
     const onClose = vi.fn();
     render(<CategorySettings uid="uid-test" onClose={onClose} />);
     fireEvent.click(screen.getByRole('dialog'));
-    fireEvent.click(screen.getByText('Motor de Categorização'));
+    fireEvent.click(screen.getByText('Categorias e regras'));
     expect(onClose).not.toHaveBeenCalled();
   });
 });

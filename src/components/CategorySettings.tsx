@@ -7,6 +7,8 @@ import MfaPanelFirebase from '../features/settings/MfaPanel';
 import MfaPanelSupabase from '../features/settings/MfaPanelSupabase';
 import { DATA_BACKEND } from '../shared/config/backend';
 import { useCategoryRules } from '../hooks/useCategoryRules';
+import { useCategories } from '../hooks/useCategories';
+import CategoryManager from './CategoryManager';
 import { suggestCategoryRules } from '../utils/aiCategorize';
 import type { Transaction } from '../shared/types/transaction';
 
@@ -22,14 +24,18 @@ interface Props {
   transactions?: readonly Transaction[] | undefined;
 }
 
-const CATEGORIES = [
-  'Alimentação','Transporte','Assinaturas','Educação',
-  'Saúde','Moradia','Impostos/Taxas','Lazer',
-  'Vestuário','Salário','Freelance','Investimento','Diversos',
-];
-
 export default function CategorySettings({ uid, onClose, transactions }: Props) {
   const { rules: rawRules, loading, addRule, removeRule } = useCategoryRules(uid);
+  const {
+    categories,
+    loading: categoriesLoading,
+    addCategory,
+    renameCategory,
+    deleteCategory,
+  } = useCategories(uid);
+  // Nomes para as listas de regra: padrão + as criadas pelo usuário.
+  const CATEGORIES = useMemo(() => categories.map(c => c.name), [categories]);
+  const [managerBusy, setManagerBusy] = useState(false);
   const rules = useMemo(
     () => [...rawRules].sort((a, b) => a.keyword.localeCompare(b.keyword)),
     [rawRules],
@@ -54,7 +60,7 @@ export default function CategorySettings({ uid, onClose, transactions }: Props) 
   const onCloseRef  = useRef(onClose);
   const isSavingRef = useRef(isSaving);
   useEffect(() => { onCloseRef.current = onClose; }, [onClose]);
-  useEffect(() => { isSavingRef.current = isSaving; }, [isSaving]);
+  useEffect(() => { isSavingRef.current = isSaving || managerBusy; }, [isSaving, managerBusy]);
   // Clique no backdrop só fecha se o mousedown também começou nele (evita fechar
   // ao arrastar uma seleção de texto de dentro de um input para fora do painel).
   const pointerDownOnBackdrop = useRef(false);
@@ -136,7 +142,7 @@ export default function CategorySettings({ uid, onClose, transactions }: Props) 
       onClick={(e) => {
         const startedOnBackdrop = pointerDownOnBackdrop.current;
         pointerDownOnBackdrop.current = false;
-        if (e.target !== e.currentTarget || !startedOnBackdrop || isSaving) return;
+        if (e.target !== e.currentTarget || !startedOnBackdrop || isSaving || managerBusy) return;
         onClose();
       }}
     >
@@ -153,8 +159,8 @@ export default function CategorySettings({ uid, onClose, transactions }: Props) 
               <Settings className="w-6 h-6" />
             </div>
             <div>
-              <h2 id={titleId} className="text-xl font-semibold text-quantum-fg">Motor de Categorização</h2>
-              <p className="text-sm text-quantum-fgMuted font-medium mt-1">Regras automáticas para novas movimentações</p>
+              <h2 id={titleId} className="text-xl font-semibold text-quantum-fg">Categorias e regras</h2>
+              <p className="text-sm text-quantum-fgMuted font-medium mt-1">Suas categorias e as regras automáticas para novas movimentações</p>
             </div>
           </div>
           <button onClick={onClose} className="p-2 text-quantum-fgMuted hover:text-quantum-fg hover:bg-quantum-bgSecondary rounded-xl transition-colors">
@@ -163,6 +169,15 @@ export default function CategorySettings({ uid, onClose, transactions }: Props) 
         </div>
 
         <div className="flex-1 overflow-y-auto custom-scrollbar p-6 space-y-8">
+
+          <CategoryManager
+            categories={categories}
+            loading={categoriesLoading}
+            addCategory={addCategory}
+            renameCategory={renameCategory}
+            deleteCategory={deleteCategory}
+            onBusyChange={setManagerBusy}
+          />
 
           <div className="bg-quantum-card/30 rounded-2xl p-5 border border-quantum-border">
             <h3 className="text-sm font-semibold text-quantum-fg mb-4 flex items-center gap-2">
@@ -182,7 +197,7 @@ export default function CategorySettings({ uid, onClose, transactions }: Props) 
               </div>
 
               <div className="md:col-span-4">
-                <select value={category} onChange={e => setCategory(e.target.value)}
+                <select aria-label="Categoria da regra" value={category} onChange={e => setCategory(e.target.value)}
                   className="w-full px-4 py-3 bg-quantum-bg/50 border border-quantum-border rounded-xl text-quantum-fg text-sm focus:outline-none focus:border-quantum-border focus:ring-1 focus:ring-quantum-border transition-colors appearance-none cursor-pointer">
                   <option value="" className="text-quantum-fgMuted">Selecionar Categoria...</option>
                   {CATEGORIES.map(cat => (

@@ -160,3 +160,25 @@ describe('useCategories — updateCategory / deactivateCategory', () => {
     expect(mockUpdateDoc).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ isActive: false }));
   });
 });
+
+describe('useCategories — renomear e excluir', () => {
+  it('recusa categoria padrão, nome repetido e destino inválido antes de gravar', async () => {
+    withUserCats([catDoc('c1', pet()), catDoc('c2', pet({ name: 'Academia', normalizedName: 'academia' }))]);
+    const { result } = renderHook(() => useCategories('u1'));
+    const diversos = result.current.categories.find(c => c.name === 'Diversos');
+    await expect(result.current.renameCategory(diversos?.id ?? '', 'Outra')).rejects.toThrow(/padrão/);
+    await expect(result.current.deleteCategory(diversos?.id ?? '', 'Pets')).rejects.toThrow(/padrão/);
+    await expect(result.current.renameCategory('c1', '  academia ')).rejects.toThrow('Essa categoria já existe.');
+    await expect(result.current.renameCategory('c1', '   ')).rejects.toThrow(/Informe/);
+    await expect(result.current.deleteCategory('c1', 'Não existe')).rejects.toThrow(/Escolha/);
+    await expect(result.current.deleteCategory('c1', 'Pets')).rejects.toThrow(/outra categoria/);
+  });
+
+  it('no backend Firebase (legado) avisa que não há suporte', async () => {
+    withUserCats([catDoc('c1', pet())]);
+    const { result } = renderHook(() => useCategories('u1'));
+    await expect(result.current.renameCategory('c1', 'Bichos')).rejects.toThrow(/Supabase/);
+    await expect(result.current.deleteCategory('c1', 'Diversos')).rejects.toThrow(/Supabase/);
+    expect(mockUpdateDoc).not.toHaveBeenCalled();
+  });
+});
