@@ -1,12 +1,15 @@
 import { useEffect, useState } from 'react';
 import type { Centavos } from '../../shared/types/money';
 import { listSavedPayroll, type SavedPayrollRow } from './payrollHistory';
+import { useAccounts } from '../../hooks/useAccounts';
+import PayrollNetLaunch from './PayrollNetLaunch';
 
 type State = { kind: 'loading' | 'unavailable' } | { kind: 'ready'; rows: SavedPayrollRow[] };
 
 export default function PayrollHistoryPanel({ uid, version, format }: { uid: string; version: number; format: (value: Centavos) => string }) {
   const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState<State>({ kind: 'loading' });
+  const { accounts } = useAccounts(uid);
   useEffect(() => {
     const controller = new AbortController();
     const complete = (value: State) => { if (!controller.signal.aborted) setState(value); };
@@ -28,6 +31,10 @@ export default function PayrollHistoryPanel({ uid, version, format }: { uid: str
         {state.rows.map(row => <li key={row.id} className="space-y-1 py-2">
           <p className="font-medium">{row.competence.slice(0, 7).split('-').reverse().join('/')} · {row.label} · versão {row.revision}</p>
           <p className="tabular-nums">Bruto {format(row.gross)} · Descontos {format(row.withheld)} · Líquido {format(row.net)}</p>
+          {row.net > 0 && <details>
+            <summary className="cursor-pointer text-quantum-fgMuted">Lançar o líquido em Movimentações</summary>
+            <div className="pt-2"><PayrollNetLaunch uid={uid} record={row} accounts={accounts} format={format} /></div>
+          </details>}
         </li>)}
       </ul>
     </> : <p>Nenhuma folha salva no histórico.</p>)}
