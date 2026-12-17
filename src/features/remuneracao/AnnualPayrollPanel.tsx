@@ -100,6 +100,7 @@ export default function AnnualPayrollPanel({ payroll, format, classification, on
     className={`min-h-10 rounded-[10px] border px-3 text-sm ${filter === value ? 'border-quantum-fg bg-quantum-fg text-quantum-bg' : 'border-quantum-border bg-quantum-card'}`}>{label}</button>;
 
   const max = picked ? Math.max(1, ...picked.months.map(v => Math.abs(v ?? 0))) : 1;
+  const hasNegative = picked ? picked.months.some(v => (v ?? 0) < 0) : false;
 
   return <section aria-labelledby={titleId} className="space-y-4">
     <div className="space-y-1">
@@ -142,10 +143,20 @@ export default function AnnualPayrollPanel({ payroll, format, classification, on
       <div aria-live="polite" className="space-y-3 border-t border-quantum-border px-4 py-4 text-sm">
         {picked ? <>
           <p className="font-semibold">{picked.description} <span className="font-normal text-quantum-fgMuted">· {picked.code} · total {format(picked.total)}</span></p>
-          <div aria-hidden="true" className="flex h-16 items-end gap-1">
-            {picked.months.map((v, i) => <span key={annualMonths[i]} className={`block flex-1 rounded-t ${picked.nature === 'Desconto' ? 'bg-quantum-red' : 'bg-quantum-accent'} ${month === null || month === i ? '' : 'opacity-35'}`}
-              style={{ height: `${(Math.abs(v ?? 0) / max) * 100}%` }} />)}
+          <div aria-hidden="true" className={`flex gap-1 ${hasNegative ? 'h-24' : 'h-16'}`}>
+            {picked.months.map((v, i) => {
+              const cents = v ?? 0;
+              const dim = month === null || month === i ? '' : 'opacity-35';
+              const tone = picked.nature === 'Desconto' ? 'bg-quantum-red' : 'bg-quantum-accent';
+              const size = `${(Math.abs(cents) / max) * 100}%`;
+              return <span key={annualMonths[i]} className={`flex flex-1 flex-col ${dim}`}>
+                <span className="flex flex-1 items-end">{cents > 0 && <span className={`block w-full rounded-t ${tone}`} style={{ height: size }} />}</span>
+                {hasNegative && <span className="flex flex-1 items-start border-t border-quantum-border">{cents < 0 &&
+                  <span className="block w-full rounded-b bg-quantum-gold" style={{ height: size }} />}</span>}
+              </span>;
+            })}
           </div>
+          {hasNegative && <p className="text-xs text-quantum-fgMuted">Barras abaixo da linha são valores negativos na ficha, como estornos.</p>}
           <div aria-hidden="true" className="flex gap-1 text-[11px] text-quantum-fgMuted">{annualMonths.map(m => <span key={m} className="flex-1 text-center">{m}</span>)}</div>
           <button type="button" onClick={() => { setSelected(null); setMonth(null); }} className="min-h-10 rounded-[10px] border border-quantum-border px-3">Limpar destaque</button>
         </> : month !== null ? <>
