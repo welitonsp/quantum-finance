@@ -17,7 +17,7 @@ export default function PayrollHistoryPanel({ uid, version, format }: { uid: str
       .then(rows => complete({ kind: 'ready', rows }), () => complete({ kind: 'unavailable' }));
     return () => controller.abort();
   }, [uid, version, attempt]);
-  return <section aria-label="Histórico da folha" className="space-y-2 rounded-xl border border-quantum-border p-4 text-sm">
+  return <section aria-label="Histórico da folha" className="space-y-2 rounded-[20px] border border-quantum-border bg-quantum-card p-4 text-sm">
     <h3 className="font-semibold">Histórico da folha</h3>
     {state.kind === 'loading' && <p role="status">Consultando folhas salvas…</p>}
     {state.kind === 'unavailable' && <>

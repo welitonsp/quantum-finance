@@ -103,7 +103,7 @@ function AnnualSourceReview({ annual }: { annual: AnnualPayroll }) {
   const { state, read, clear } = useLocalPayslip();
   const monthly = state.type === 'ready' && state.document.kind === 'monthly' ? state.document.preview : null;
   const check = monthly ? compareAnnualToPayslip(annual, monthly, confirmed) : null;
-  return <fieldset className="min-w-0 space-y-2 rounded-lg border border-quantum-fgMuted/25 p-3 text-sm">
+  return <fieldset className="min-w-0 space-y-2 rounded-[20px] border border-quantum-border bg-quantum-card p-4 text-sm">
     <legend className="px-1 font-semibold">Conferir ficha com contracheque</legend>
     <p className="text-quantum-fgMuted">Compare os valores da mesma folha. Esta conferência não junta os documentos, não confirma depósito nem faz lançamentos.</p>
     <label htmlFor={inputId} className="block">Selecionar contracheque mensal para conferência</label>
@@ -141,8 +141,8 @@ function AnnualDocument({ uid, payroll, onOpenInIR, onSaved }: {
   const [taxClassification, setTaxClassification] = useState<TaxClassification>(emptyTaxClassification);
   const [incomeTaxClassification, setIncomeTaxClassification] = useState<IncomeTaxClassification>(emptyIncomeTaxClassification);
   return <>
-    <AnnualPayrollPanel payroll={payroll} format={format} classification={classification} onClassificationChange={setClassification} />
     {SAVE_ENABLED && <AnnualPayrollSavePanel key={payroll.year} uid={uid} payroll={payroll} onSaved={onSaved} />}
+    <AnnualPayrollPanel payroll={payroll} format={format} classification={classification} onClassificationChange={setClassification} />
     <AnnualSourceReview annual={payroll} />
     <AnnualPayrollReportPanel payroll={payroll} choices={classification.choices} />
     <AnnualTaxSummaryPanel payroll={payroll} earnings={classification.choices}
@@ -219,7 +219,7 @@ function Reader({ uid, mode, onOpenInIR, onSwitchMode }: {
         Limpar conferência
       </button>}
     </div>
-    {state.type === 'idle' && <article className="rounded-xl border border-quantum-border p-4">
+    {state.type === 'idle' && <article className="rounded-[20px] border border-quantum-border bg-quantum-card p-4">
       {mode === 'monthly'
         ? <FileText aria-hidden="true" className="h-5 w-5 text-quantum-fgMuted" />
         : <ChartColumn aria-hidden="true" className="h-5 w-5 text-quantum-fgMuted" />}
@@ -248,7 +248,7 @@ export default function RemuneracaoPanel({ uid, mode = 'monthly', onOpenInIR, on
 }) {
   const { isPrivacyMode } = usePrivacy();
   const heading = useId();
-  return <section aria-labelledby={heading} className="space-y-3 rounded-xl border border-quantum-fgMuted/25 p-4 text-quantum-fg">
+  return <section aria-labelledby={heading} className="space-y-4 text-quantum-fg">
     <h2 id={heading} className="text-base font-semibold">{mode === 'annual' ? 'Ficha financeira anual' : 'Contracheque mensal'}</h2>
     <p className="text-sm text-quantum-fgMuted">{mode === 'annual' ? 'Confira a ficha financeira anual do RHNet neste dispositivo.' : 'Confira o contracheque mensal do RHNet neste dispositivo.'} {SAVE_ENABLED ? 'Os valores da folha só são salvos após sua confirmação. Nada é lançado em Movimentações.' : 'Nada é salvo ou lançado em Movimentações nesta etapa.'}</p>
     {isPrivacyMode ? <p className="text-sm">A conferência fica oculta no modo privacidade.</p> : <Reader key={`${uid}:${mode}`} uid={uid} mode={mode} onOpenInIR={onOpenInIR} onSwitchMode={onSwitchMode} />}

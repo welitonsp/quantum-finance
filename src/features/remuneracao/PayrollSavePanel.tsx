@@ -28,7 +28,7 @@ export default function PayrollSavePanel({ uid, preview, onSaved }: { uid: strin
   const saved = result?.status === 'saved' || result?.status === 'already_saved';
   const review = result?.status === 'review_revision';
   const resetResult = () => { setResult(null); setConfirmed(false); };
-  return <form onSubmit={event => { void submit(event); }} className="space-y-3 rounded-xl border border-quantum-border bg-quantum-card p-4 text-sm">
+  return <form onSubmit={event => { void submit(event); }} className="space-y-3 rounded-[20px] border border-quantum-border bg-quantum-card p-4 text-sm">
     <h3 className="font-semibold">Salvar folha no histórico</h3>
     <p>O Quantum guarda os valores e as rubricas conferidas. O PDF não é enviado e nenhum lançamento é criado.</p>
     {!saved && <>

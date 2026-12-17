@@ -24,7 +24,7 @@ export default function AnnualEarningsCompositionPanel({ payroll, classification
     setSuggestionCount(next.suggested.size - suggested.size);
     onClassificationChange(next);
   }
-  return <section aria-labelledby={title} className="rounded-lg border border-quantum-fgMuted/25 p-3">
+  return <section aria-labelledby={title} className="rounded-[20px] border border-quantum-border bg-quantum-card p-4">
     <details>
       <summary id={title} className="cursor-pointer font-semibold">Composição dos proventos</summary>
       <div className="mt-3 space-y-3">
