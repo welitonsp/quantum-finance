@@ -31,7 +31,7 @@ Os textos do Planalto e da Câmara avisam que não substituem o DOU. A conferên
 | `irpf.2026.anual.dependente` | Dedução anual por dependente | 2.275,08 | Lei 9.250, art. 8º, II, c | L9250, RFB2026 | APPROVED |
 | `irpf.2026.anual.instrucao` | Limite anual de instrução por pessoa | 3.561,50 | Lei 9.250, art. 8º, II, b | L9250, RFB2026 | APPROVED |
 | `irpf.2026.anual.previdencia_complementar` | Dedução de previdência complementar (PGBL e fundos) | até 12% dos rendimentos tributáveis do ajuste; só para quem contribui ao regime geral ou próprio | Lei 9.532/1997, art. 11 (red. Lei 10.887/2004) | L9532 | APPROVED |
-| `irpf.2026.isencao65` | Parcela isenta de aposentadoria (65+) | 1.903,98 por mês | — | RFB2026 | UNDER_REVIEW (falta o dispositivo legal) |
+| `irpf.2026.isencao65` | Parcela isenta de aposentadoria, pensão, reserva remunerada ou reforma (65+) | 1.903,98 por mês, só sobre esses proventos e a partir do mês dos 65 anos; no ajuste, meses de direito × 1.903,98 (sem o 13º). Vetores M65-01…03 e A65-01…03 em `taxEngine.test.ts` | Lei 7.713/1988, art. 6º, XV, i (red. Lei 13.149/2015), conferido no Planalto em 17/12/2026 | RFB2026, [Planalto](https://www.planalto.gov.br/ccivil_03/leis/l7713compilada.htm) | APPROVED (13º: parcela do 13º fora desta entrega) |
 
 ### Pontos de interpretação registrados
 
