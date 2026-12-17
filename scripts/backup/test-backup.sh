@@ -6,6 +6,7 @@ root=$(cd "$(dirname "$0")/../.." && pwd)
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
 mkdir -m 700 "$tmp/bin" "$tmp/gnupg" "$tmp/work" "$tmp/remote" "$tmp/restore"
+unset QF_BACKUP_VERIFY_DB_URL QF_BACKUP_DEST QF_BACKUP_CA_FILE QF_BACKUP_PG_IMAGE
 export GNUPGHOME="$tmp/gnupg" FAKE_REMOTE="$tmp/remote"
 gpg --batch --passphrase '' --quick-generate-key 'QF Synthetic Test <fixture@example.invalid>' rsa2048 encr 1d >/dev/null 2>&1
 export QF_BACKUP_RECIPIENT=$(gpg --batch --with-colons --list-keys | awk -F: '$1=="fpr" {print $10;exit}')
@@ -14,13 +15,18 @@ export QF_BACKUP_WORKDIR="$tmp/work"
 cat >"$tmp/bin/supabase" <<'STUB'
 #!/usr/bin/env bash
 set -euo pipefail
-if [[ "$*" == *--help* ]]; then echo --db-url; exit; fi
+if [[ "$*" == *--help* ]]; then echo '--dry-run --remote[=<ref|branch|url>]'; exit; fi
+[[ "$*" == *--dry-run* ]] || exit 1
 [[ "${FAKE_DUMP_FAIL:-0}" == 0 ]] || exit 9
-while [[ $# -gt 0 ]]; do
-  if [[ "$1" == -f ]]; then shift; printf '%s\n' 'SELECT 42; -- SYNTHETIC_FIXTURE' >"$1"; exit; fi
-  shift
-done
-exit 1
+printf '%s\n' 'Target: fixture' '#!/usr/bin/env bash' 'set -euo pipefail' 'pg_dump --fixture'
+STUB
+cat >"$tmp/bin/docker" <<'STUB'
+#!/usr/bin/env bash
+set -euo pipefail
+[[ "$1" == run ]]
+[[ " $* " == *" PGSSLMODE=verify-full "* ]] || { echo 'TLS verify-full not enforced' >&2; exit 7; }
+grep -q '^pg_dump --fixture$' -
+printf '%s\n' 'SELECT 42; -- SYNTHETIC_FIXTURE' 'COPY "public"."fixture" ("id") FROM stdin;' '1' '\.'
 STUB
 cat >"$tmp/bin/rclone" <<'STUB'
 #!/usr/bin/env bash
@@ -51,4 +57,12 @@ if FAKE_CORRUPT=1 bash "$root/scripts/backup/backup.sh" --execute; then echo 'Co
 markers=("$FAKE_REMOTE/"*.sha256)
 [[ ${#markers[@]} == 1 ]]
 [[ -z "$(find "$tmp/work" -mindepth 1 -maxdepth 1 -type d -print)" ]]
-echo 'PASS: dry-run, encryption/decryption, checksums, dump failure, remote corruption, cleanup.'
+# Local destination (GitHub Actions artifact mode).
+mkdir -m 700 "$tmp/out"
+QF_BACKUP_DEST="dir:$tmp/out" bash "$root/scripts/backup/backup.sh" --execute
+(cd "$tmp/out"; sha256sum -c ./*.sha256)
+if QF_BACKUP_DEST=dir:relative bash "$root/scripts/backup/backup.sh" --execute; then echo 'Relative destination accepted'; exit 1; fi
+if QF_BACKUP_VERIFY_DB_URL='postgresql://u:p@db.example.invalid:5432/postgres' bash "$root/scripts/backup/backup.sh" --execute; then echo 'Remote restore target accepted'; exit 1; fi
+if QF_BACKUP_CA_FILE="$tmp/missing.pem" bash "$root/scripts/backup/backup.sh" --execute; then echo 'Missing CA accepted'; exit 1; fi
+[[ -z "$(find "$tmp/work" -mindepth 1 -maxdepth 1 -type d -print)" ]]
+echo 'PASS: dry-run, TLS, encryption/decryption, checksums, dump failure, remote corruption, local destination, guards, cleanup.'
