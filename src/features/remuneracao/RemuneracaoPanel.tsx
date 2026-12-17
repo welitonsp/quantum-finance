@@ -7,6 +7,7 @@ import AnnualPayrollReportPanel from './AnnualPayrollReportPanel';
 import type { RhnetDocument, RhnetPreview } from './readRhnetPayslip';
 import PayrollDeductionsReview from './PayrollDeductionsReview';
 import PayrollSavePanel from './PayrollSavePanel';
+import AnnualPayrollSavePanel from './AnnualPayrollSavePanel';
 import PayrollHistoryPanel from './PayrollHistoryPanel';
 import { DATA_BACKEND } from '../../shared/config/backend';
 import type { AnnualPayroll } from './parseRhnetAnnual';
@@ -132,12 +133,15 @@ function AnnualSourceReview({ annual }: { annual: AnnualPayroll }) {
 }
 
 // As classificações de proventos e descontos são compartilhadas entre os painéis e somem ao trocar de PDF.
-function AnnualDocument({ payroll, onOpenInIR }: { payroll: AnnualPayroll; onOpenInIR?: ((summary: AnnualTaxSummary) => void) | undefined }) {
+function AnnualDocument({ uid, payroll, onOpenInIR, onSaved }: {
+  uid: string; payroll: AnnualPayroll; onOpenInIR?: ((summary: AnnualTaxSummary) => void) | undefined; onSaved: () => void;
+}) {
   const [classification, setClassification] = useState<EarningClassification>(emptyEarningClassification);
   const [taxClassification, setTaxClassification] = useState<TaxClassification>(emptyTaxClassification);
   const [incomeTaxClassification, setIncomeTaxClassification] = useState<IncomeTaxClassification>(emptyIncomeTaxClassification);
   return <>
     <AnnualPayrollPanel payroll={payroll} format={format} classification={classification} onClassificationChange={setClassification} />
+    {SAVE_ENABLED && <AnnualPayrollSavePanel key={payroll.year} uid={uid} payroll={payroll} onSaved={onSaved} />}
     <AnnualSourceReview annual={payroll} />
     <AnnualPayrollReportPanel payroll={payroll} choices={classification.choices} />
     <AnnualTaxSummaryPanel payroll={payroll} earnings={classification.choices}
@@ -192,7 +196,7 @@ function Reader({ uid, onOpenInIR }: { uid: string; onOpenInIR?: ((summary: Annu
         <p className="mt-1 text-sm text-quantum-fgMuted">Acompanhe a evolução mês a mês, separe extras e 13º e exporte relatórios por rubrica.</p>
       </article>
     </div>}
-    {document?.kind === 'annual' && <AnnualDocument payroll={document.preview} onOpenInIR={onOpenInIR} />}
+    {document?.kind === 'annual' && <AnnualDocument uid={uid} payroll={document.preview} onOpenInIR={onOpenInIR} onSaved={() => setHistoryVersion(v => v + 1)} />}
     {preview && <div className="mt-4 space-y-4">
       <p role="status" className="text-sm font-medium">Totais conferidos até o centavo.</p>
       <dl className="grid grid-cols-2 gap-3 text-sm lg:grid-cols-4 [&>div]:min-w-0 [&>div]:rounded-xl [&>div]:border [&>div]:border-quantum-border [&>div]:p-3 sm:[&>div]:p-4 [&_dd]:mt-1 [&_dd]:break-words [&_dd]:text-base [&_dd]:font-semibold sm:[&_dd]:text-lg [&_dt]:text-quantum-fgMuted">
