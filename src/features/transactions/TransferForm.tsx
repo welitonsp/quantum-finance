@@ -60,7 +60,14 @@ export default function TransferForm({ uid, accounts, onClose, initialValues }: 
   const [isSubmitting,  setIsSubmitting]  = useState(false);
   const [error,         setError]         = useState('');
   const [saved,         setSaved]         = useState(false);
-  const [pending, setPending] = useState<TransferAttempt>();
+  const [pending, setPendingState] = useState<TransferAttempt>();
+  // Espelho síncrono do envio pendente: um Esc que chega antes do re-render já
+  // enxerga a tentativa em aberto e pede confirmação em vez de fechar.
+  const pendingRef = useRef<TransferAttempt | undefined>(undefined);
+  const setPending = useCallback((attempt: TransferAttempt | undefined) => {
+    pendingRef.current = attempt;
+    setPendingState(attempt);
+  }, []);
   const [exitKey, setExitKey] = useState<string>();
   const submissionLocked = useRef(false);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -68,12 +75,13 @@ export default function TransferForm({ uid, accounts, onClose, initialValues }: 
   const askingToLeave = retry !== undefined && exitKey === retry.key;
   const close = useCallback(() => {
     if (submissionLocked.current && !saved) return;
-    if (retry) {
-      setExitKey(retry.key);
+    const open = pendingRef.current?.uid === uid ? pendingRef.current : undefined;
+    if (open) {
+      setExitKey(open.key);
     } else {
       onClose();
     }
-  }, [onClose, saved, retry]);
+  }, [onClose, saved, uid]);
 
   const valueRef = useRef<HTMLInputElement>(null);
   const leaveCancelRef = useRef<HTMLButtonElement>(null);
