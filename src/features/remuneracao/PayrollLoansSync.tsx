@@ -1,0 +1,109 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import Decimal from 'decimal.js';
+import { toCentavos, multiplyCentavos, type Centavos } from '../../shared/types/money';
+import { useDebts } from '../../hooks/useDebts';
+import { logSanitizedFirebaseError } from '../../shared/lib/firebaseErrorHandling';
+import type { RhnetPreview } from './readRhnetPayslip';
+import { extractPayrollLoans, loanDebtName, planLoanSync, type LoanPlan, type PayrollLoan } from './payrollLoans';
+
+/**
+ * P15 · R10 (D3): consignados do contracheque em Dívidas.
+ * Propõe criar (saldo devedor pedido à pessoa), atualiza parcelas pagas sozinho e
+ * alerta quando um consignado some. Nunca dá baixa nem apaga dívida.
+ */
+export default function PayrollLoansSync({ uid, preview, format }: {
+  uid: string; preview: Pick<RhnetPreview, 'reference' | 'items'>; format: (value: Centavos) => string;
+}) {
+  const { debts, loading, addDebt, updateDebt } = useDebts(uid);
+  const loans = useMemo(() => extractPayrollLoans(preview.items), [preview.items]);
+  const plan = useMemo(() => loading ? [] : planLoanSync(preview.reference, loans, debts), [loading, preview.reference, loans, debts]);
+  const [updated, setUpdated] = useState<string[]>([]);
+  const done = useRef(new Set<string>());
+
+  // D3: depois da criação, parcelas pagas são atualizadas sozinhas (só para frente).
+  useEffect(() => {
+    for (const item of plan) {
+      if (item.kind !== 'update') continue;
+      const key = `${item.debtId}:${item.loan.paid}`;
+      if (done.current.has(key)) continue;
+      done.current.add(key);
+      updateDebt(item.debtId, { paidInstallments: item.loan.paid })
+        .then(() => setUpdated(list => [...list, `${item.loan.description}: ${item.from} → ${item.loan.paid} de ${item.loan.total} parcelas pagas`]))
+        .catch(error => logSanitizedFirebaseError('debt_update', error));
+    }
+  }, [plan, updateDebt]);
+
+  if (!loans.length && !plan.some(p => p.kind === 'missing')) return null;
+  const proposals = plan.filter((p): p is Extract<LoanPlan, { kind: 'propose' }> => p.kind === 'propose');
+  const missing = plan.filter((p): p is Extract<LoanPlan, { kind: 'missing' }> => p.kind === 'missing');
+
+  return <section className="space-y-3 rounded-xl border border-quantum-border bg-quantum-card p-4" aria-label="Consignados em Dívidas">
+    <h3 className="font-semibold">Consignados em Dívidas</h3>
+    {loading && <p className="text-quantum-fgMuted">Carregando dívidas…</p>}
+    {updated.length > 0 && <ul role="status" className="list-disc pl-5">{updated.map(text => <li key={text}>{text}</li>)}</ul>}
+    {missing.map(m => <p key={m.debtId} role="alert">
+      {m.name} não aparece neste contracheque ({m.paid} de {m.total} parcelas pagas). Confira se foi quitado ou renegociado; a dívida não foi alterada.
+    </p>)}
+    {proposals.map(p => <LoanProposal key={p.loan.code} loan={p.loan} startDate={p.startDate} format={format}
+      onCreate={data => addDebt(data).then(() => undefined)} />)}
+    {!loading && !proposals.length && !missing.length && !updated.length && <p className="text-quantum-fgMuted">Consignados deste contracheque já estão em Dívidas.</p>}
+  </section>;
+}
+
+function LoanProposal({ loan, startDate, format, onCreate }: {
+  loan: PayrollLoan; startDate: string; format: (value: Centavos) => string;
+  onCreate: (data: Parameters<ReturnType<typeof useDebts>['addDebt']>[0]) => Promise<void>;
+}) {
+  const [remaining, setRemaining] = useState('');
+  const [rate, setRate] = useState('');
+  const [state, setState] = useState<'form' | 'saving' | 'done' | 'skipped' | { error: string }>('form');
+  const totalCents = multiplyCentavos(loan.installmentCents, loan.total);
+
+  if (state === 'done') return <p role="status">{loan.description} criado em Dívidas.</p>;
+  if (state === 'skipped') return null;
+
+  async function submit() {
+    let remainingCents: Centavos; let interestRate = 0;
+    try {
+      remainingCents = toCentavos(remaining.trim());
+      if (rate.trim()) interestRate = new Decimal(rate.trim().replace(',', '.')).div(100).toNumber();
+    } catch { setState({ error: 'Informe o saldo devedor em reais (ex.: 12.345,67).' }); return; }
+    if (remainingCents <= 0 || remainingCents > totalCents) { setState({ error: `O saldo devedor precisa ser maior que zero e até ${format(totalCents)}.` }); return; }
+    if (!(interestRate >= 0 && interestRate < 1)) { setState({ error: 'Taxa de juros inválida.' }); return; }
+    setState('saving');
+    try {
+      await onCreate({
+        name: loanDebtName(loan), creditor: '', totalCents, remainingCents, interestRate,
+        installments: loan.total, paidInstallments: loan.paid, dueDayOfMonth: 1, startDate,
+        category: 'emprestimo', active: true,
+      });
+      setState('done');
+    } catch (error) {
+      logSanitizedFirebaseError('debt_add', error);
+      setState({ error: 'Não foi possível criar a dívida. Tente de novo.' });
+    }
+  }
+
+  return <form className="space-y-2 rounded-lg border border-quantum-border p-3" onSubmit={e => { e.preventDefault(); void submit(); }}
+    aria-label={`Criar dívida ${loan.description}`}>
+    <p><strong>{loan.description}</strong> · parcela {format(loan.installmentCents)} · {loan.paid} de {loan.total} pagas</p>
+    <p className="text-quantum-fgMuted">Novo consignado. Criar em Dívidas? O contracheque não traz o saldo devedor: informe o do extrato do banco.</p>
+    <div className="flex flex-wrap gap-2">
+      <label className="flex flex-col text-xs">Saldo devedor (R$)
+        <input inputMode="decimal" value={remaining} onChange={e => setRemaining(e.target.value)} required
+          className="rounded-lg border border-quantum-border px-2 py-2 text-base" />
+      </label>
+      <label className="flex flex-col text-xs">Juros % ao mês (opcional)
+        <input inputMode="decimal" value={rate} onChange={e => setRate(e.target.value)}
+          className="rounded-lg border border-quantum-border px-2 py-2 text-base" />
+      </label>
+    </div>
+    {typeof state === 'object' && <p role="alert">{state.error}</p>}
+    <div className="flex flex-wrap gap-2">
+      <button type="submit" disabled={state === 'saving'} className="rounded-lg border border-quantum-border px-3 py-2">
+        {state === 'saving' ? 'Criando…' : 'Criar dívida'}
+      </button>
+      <button type="button" onClick={() => setState('skipped')} className="rounded-lg border border-quantum-border px-3 py-2">Agora não</button>
+    </div>
+  </form>;
+}

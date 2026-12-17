@@ -1,0 +1,61 @@
+import { describe, it, expect } from 'vitest';
+import type { Centavos } from '../../shared/types/money';
+import {
+  estimatedStartDate, extractPayrollLoans, loanDebtName, planLoanSync, rubricOf,
+  type LoanDebt, type PayslipItem,
+} from './payrollLoans';
+
+// Dados fictícios.
+const item = (over: Partial<PayslipItem>): PayslipItem => ({
+  code: '900001', description: 'EMPRESTIMO BANCO FICTICIO', quantity: '72 de 95', cents: 50_000 as Centavos, nature: 'Desconto', ...over,
+});
+const debt = (over: Partial<LoanDebt>): LoanDebt => ({
+  id: 'd1', name: 'EMPRESTIMO BANCO FICTICIO (rubrica 900001)', category: 'emprestimo', active: true,
+  installments: 95, paidInstallments: 71, startDate: '2020-12-01', ...over,
+});
+
+describe('R10 · consignados em Dívidas (D3)', () => {
+  it('lê só descontos "x de y" válidos', () => {
+    const loans = extractPayrollLoans([
+      item({}),
+      item({ code: '100001', nature: 'Provento' }),
+      item({ code: '200002', quantity: '30,00' }),
+      item({ code: '300003', quantity: '96 de 95' }),
+      item({ code: '400004', quantity: null }),
+    ]);
+    expect(loans).toEqual([{ code: '900001', description: 'EMPRESTIMO BANCO FICTICIO', installmentCents: 50_000, paid: 72, total: 95 }]);
+  });
+
+  it('caso 1 — primeiro contracheque: propõe criar, com 1ª parcela estimada', () => {
+    const plan = planLoanSync('2026-11', extractPayrollLoans([item({})]), []);
+    expect(plan).toEqual([{ kind: 'propose', loan: expect.objectContaining({ paid: 72, total: 95 }), startDate: '2020-12-01' }]);
+  });
+
+  it('caso 2 — mês seguinte: atualiza parcelas pagas sozinho, só para frente', () => {
+    const loans = extractPayrollLoans([item({})]);
+    expect(planLoanSync('2026-11', loans, [debt({})])).toEqual([{ kind: 'update', loan: loans[0], debtId: 'd1', from: 71 }]);
+    expect(planLoanSync('2026-11', loans, [debt({ paidInstallments: 72 })])).toEqual([{ kind: 'current', loan: loans[0], debtId: 'd1' }]);
+    // contracheque antigo nunca faz voltar
+    expect(planLoanSync('2026-11', loans, [debt({ paidInstallments: 80 })])[0]?.kind).toBe('current');
+  });
+
+  it('caso 3 — consignado some: alerta, sem baixa automática', () => {
+    expect(planLoanSync('2026-11', [], [debt({})])).toEqual([{ kind: 'missing', debtId: 'd1', name: debt({}).name, paid: 71, total: 95 }]);
+  });
+
+  it('não alerta para contracheque fora do prazo da dívida, dívida quitada ou sem marcador', () => {
+    expect(planLoanSync('2019-05', [], [debt({})])).toEqual([]);
+    expect(planLoanSync('2026-11', [], [debt({ paidInstallments: 95 })])).toEqual([]);
+    expect(planLoanSync('2026-11', [], [debt({ name: 'Empréstimo pessoal' })])).toEqual([]);
+    expect(planLoanSync('2026-11', [], [debt({ active: false })])).toEqual([]);
+  });
+
+  it('marcador do vínculo e data estimada', () => {
+    const loan = extractPayrollLoans([item({ description: 'X'.repeat(100) })])[0]!;
+    const name = loanDebtName(loan);
+    expect(name.length).toBeLessThanOrEqual(80);
+    expect(rubricOf(name)).toBe('900001');
+    expect(estimatedStartDate('2026-01', 2)).toBe('2025-12-01');
+    expect(estimatedStartDate('2026-01', 1)).toBe('2026-01-01');
+  });
+});
