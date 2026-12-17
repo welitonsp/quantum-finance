@@ -120,9 +120,8 @@ test('categoriza desconto em folha na prévia e descarta a escolha ao trocar ou 
   await page.goto('/');
   await dismissOnboardingIfPresent(page);
   await page.getByRole('navigation', { name: 'Módulos do sistema' }).getByRole('button', { name: 'Remuneração', exact: true }).click();
-  await page.getByRole('tab', { name: 'Ficha anual', exact: true }).click();
-  const section = page.getByRole('region', { name: 'Ficha financeira anual', exact: true });
-  const input = section.getByLabel('Selecionar ficha financeira anual em PDF');
+  const section = page.getByRole('region', { name: 'Contracheque mensal', exact: true });
+  const input = section.getByLabel('Selecionar contracheque mensal em PDF');
   const pdf = (prior = false) => ({ name: 'fixture.pdf', mimeType: 'application/pdf', buffer: fixture({ prior }) });
   const group = section.getByRole('group', { name: 'Revisar descontos em folha' });
   const category = group.getByRole('combobox', { name: /Desconto de teste/ });
