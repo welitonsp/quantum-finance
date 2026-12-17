@@ -12,7 +12,7 @@ export default function PayrollDeductionsReview({ preview, format }: {
   const [choices, setChoices] = useState<DeductionChoices>({});
   const review = reviewPayrollDeductions(preview, choices);
 
-  return <fieldset className="min-w-0 space-y-2 rounded-lg border border-quantum-fgMuted/25 p-3 text-sm">
+  return <fieldset className="min-w-0 space-y-2 rounded-[20px] border border-quantum-border bg-quantum-card p-4 text-sm">
     <legend className="px-1 font-semibold">Revisar descontos em folha</legend>
     <p>Esses valores já foram descontados do bruto. As categorias ficam só nesta prévia e não alteram o saldo, o orçamento nem as dívidas.</p>
     {!review ? <p role="alert">A soma das rubricas não coincide com os descontos do PDF.</p> :
