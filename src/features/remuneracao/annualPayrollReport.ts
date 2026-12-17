@@ -44,7 +44,7 @@ export function annualPayrollCsv(payroll: AnnualPayroll, filters: Filters, choic
   if (!/^20\d{2}$/.test(payroll.year) || (filters.month !== null &&
       (!Number.isInteger(filters.month) || filters.month < 0 || filters.month > 11))) return null;
   const { rows } = annualPayrollReport(payroll, filters, choices);
-  if (!rows.length || rows.some(row => !/^\d{6}$/.test(row.code))) return null;
+  if (!rows.length || rows.some(row => !/^\d{6,7}$/.test(row.code))) return null;
   const period = filters.month === null ? payroll.year : `${payroll.year}-${String(filters.month + 1).padStart(2, '0')}`;
   return ['Período;Código da rubrica;Natureza;Valor na ficha (BRL);Tipo de provento', ...rows.map(({ code, nature, cents, type }) => {
     const { sign, reais, fraction } = moneyParts(BigInt(cents));
