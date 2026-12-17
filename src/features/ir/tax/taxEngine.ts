@@ -215,8 +215,10 @@ export interface AnnualInput {
    * Proventos de aposentadoria, pensão, reserva remunerada ou reforma recebidos a partir do
    * mês dos 65 anos (sem o 13º) e quantos meses do ano tiveram esse direito. A parcela isenta é
    * o menor entre os proventos e meses × R$ 1.903,98 (Lei 7.713/1988, art. 6º, XV, i).
+   * `decimoCents`: parte do 13º que vem desses proventos; tem parcela isenta própria de até
+   * R$ 1.903,98 (RIR/2018, art. 700, IV, c/c art. 711), só informativa: o 13º é exclusivo na fonte.
    */
-  retirement65?: { incomeCents: number; months: number };
+  retirement65?: { incomeCents: number; months: number; decimoCents?: number };
 }
 
 export interface AnnualOption {
@@ -244,6 +246,11 @@ export interface AnnualResult {
   projectedRefundCents: number;
   projectedTaxDueCents: number;
   exclusive: { decimoCents: number; decimoWithholdingCents: number };
+  /**
+   * Parcela isenta de 65 anos: a do ajuste (fora dos tributáveis) e a do 13º (informativa).
+   * A soma é o que vai em "Rendimentos isentos" da declaração.
+   */
+  retirement65Exempt: { annualCents: number; decimoCents: number; totalCents: number };
   legalReferences: TaxLegalReference[];
   missingData: string[];
   warnings: string[];
@@ -283,12 +290,16 @@ export function computeAnnualAdjustment(input: AnnualInput): AnnualResult {
   assertCents('retirement65.incomeCents', retirement65.incomeCents);
   if (!Number.isSafeInteger(retirement65.months) || retirement65.months < 0 || retirement65.months > 12) throw new RangeError('retirement65.months precisa ser inteiro entre 0 e 12');
   if (retirement65.incomeCents > input.taxableIncomeCents) throw new RangeError('retirement65.incomeCents não pode passar de taxableIncomeCents');
+  const decimo65 = retirement65.decimoCents ?? 0;
+  assertCents('retirement65.decimoCents', decimo65);
+  if (decimo65 > exclusive.decimoCents) throw new RangeError('retirement65.decimoCents não pode passar de exclusive.decimoCents');
 
   const empty: AnnualResult = {
     calendarYear: input.calendarYear, fiscalYear: null, ruleVersion: null, status: 'blocked',
     taxableIncomeCents: input.taxableIncomeCents, best: null, complete: null, simplified: null,
     eligibleWithholdingCents: input.withholdingCents, eligiblePrepaymentsCents: prepayments,
-    projectedRefundCents: 0, projectedTaxDueCents: 0, exclusive, legalReferences: [], missingData: [], warnings: [],
+    projectedRefundCents: 0, projectedTaxDueCents: 0, exclusive,
+    retirement65Exempt: { annualCents: 0, decimoCents: 0, totalCents: 0 }, legalReferences: [], missingData: [], warnings: [],
   };
   const rules = rulesFor(input.calendarYear);
   if (!rules) {
@@ -298,6 +309,9 @@ export function computeAnnualAdjustment(input: AnnualInput): AnnualResult {
   const base = { ...empty, fiscalYear: rules.fiscalYear, ruleVersion: rules.version, legalReferences: referencesOf(rules, 'irpf.2026.anual') };
   const exempt65 = Math.min(retirement65.incomeCents, retirement65.months * rules.monthly.retirement65ExemptionCents);
   const taxableIncome = input.taxableIncomeCents - exempt65;
+  // 13º: uma parcela de até R$ 1.903,98, só para quem já tinha o direito no ano (meses ≥ 1).
+  const exempt65Decimo = retirement65.months > 0 ? Math.min(decimo65, rules.monthly.retirement65ExemptionCents) : 0;
+  const retirement65Exempt = { annualCents: exempt65, decimoCents: exempt65Decimo, totalCents: exempt65 + exempt65Decimo };
   // Bloqueio de altas rendas usa o valor bruto de propósito: a tributação mínima da
   // Lei 15.270/2025 olha os rendimentos totais, isentos inclusive.
   if (input.taxableIncomeCents > a.highIncomeBlockAboveCents) {
@@ -352,8 +366,15 @@ export function computeAnnualAdjustment(input: AnnualInput): AnnualResult {
     warnings.push('13º salário é tributação exclusiva na fonte: não entra na base nem no imposto retido compensável.');
   }
 
+  if (exempt65Decimo > 0) {
+    warnings.push(`13º: parcela isenta de 65 anos de ${money(exempt65Decimo)} (RIR/2018, art. 700, IV, c/c art. 711). Ela não muda o ajuste; na declaração, entra em rendimentos isentos junto com a parcela anual, total ${money(retirement65Exempt.totalCents)}.`);
+  }
+  if (decimo65 > 0 && retirement65.months === 0) {
+    warnings.push('13º de aposentadoria informado sem meses de direito aos 65 anos: nenhuma parcela isenta aplicada a ele.');
+  }
+
   return {
-    ...base, status, best, complete, simplified, taxableIncomeCents: taxableIncome,
+    ...base, status, best, complete, simplified, taxableIncomeCents: taxableIncome, retirement65Exempt,
     projectedRefundCents: balance < 0 ? -balance : 0,
     projectedTaxDueCents: balance > 0 ? balance : 0,
     missingData, warnings: [...new Set(warnings)],
