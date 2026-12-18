@@ -99,14 +99,17 @@ describe('Dívidas · lote D — motor', () => {
 });
 
 describe('Dívidas · lote D — lançamento dividido', () => {
-  it('partes de um lançamento já abatido não viram sugestão', () => {
+  it('lançamento dividido em partes fica fora do um toque', () => {
     const partes = [
       tx({ id: 'orig', description: 'PARC EMPRESTIMO CAIXA 05/24', value_cents: 30000 as Centavos, splitGroupId: 'g1' }),
       tx({ id: 'parte2', description: 'PARC EMPRESTIMO CAIXA 05/24', value_cents: 20000 as Centavos, splitGroupId: 'g1' }),
       tx({ id: 'outro', description: 'PARC EMPRESTIMO CAIXA 06/24', splitGroupId: 'g2' }),
     ];
     const found = findDebtPaymentCandidates({ ...base, transactions: partes, linkedTransactionIds: new Set(['orig']) });
-    expect(found.map(c => c.transactionId)).toEqual(['outro']);
+    expect(found).toEqual([]);
+    // sem divisão, o mesmo pagamento é sugerido
+    expect(findDebtPaymentCandidates({ ...base, transactions: [tx({ id: 'inteiro', description: 'PARC EMPRESTIMO CAIXA 06/24' })] })
+      .map(c => c.transactionId)).toEqual(['inteiro']);
   });
 });
 

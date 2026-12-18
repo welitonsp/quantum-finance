@@ -99,18 +99,14 @@ export function findDebtPaymentCandidates(input: FindDebtPaymentsInput): DebtPay
   const openDebts = input.debts.filter(d => d.active && d.remainingCents > 0);
   if (openDebts.length === 0) return [];
 
-  // Lançamento dividido depois de abatido: as partes novas pertencem ao mesmo
-  // pagamento, que já abateu a dívida inteiro.
-  const linkedSplitGroups = new Set<string>();
-  for (const tx of input.transactions) {
-    if (tx.id && tx.splitGroupId && input.linkedTransactionIds.has(tx.id)) linkedSplitGroups.add(tx.splitGroupId);
-  }
-
   const out: DebtPaymentCandidate[] = [];
   for (const tx of input.transactions) {
     if (!tx.id || tx.isDeleted) continue;
     if (input.linkedTransactionIds.has(tx.id) || input.dismissedTransactionIds.has(tx.id)) continue;
-    if (tx.splitGroupId && linkedSplitGroups.has(tx.splitGroupId)) continue;
+    // Lançamento dividido em partes fica fora do um toque: cada parte é só um
+    // pedaço do pagamento, e não dá para saber se ele já abateu inteiro antes
+    // da divisão. Esse pagamento a pessoa abate à mão.
+    if (tx.splitGroupId) continue;
     if (!isExpenseTx(tx) || isInvoicePayment(tx) || tx.cardId || tx.installmentGroupId) continue;
     const dateISO = (tx.date ?? '').slice(0, 10);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(dateISO) || dateISO < fromISO || dateISO > todayISO) continue;
