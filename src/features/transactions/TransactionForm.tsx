@@ -18,6 +18,7 @@ import { DATA_BACKEND } from '../../shared/config/backend';
 import { splitTransactionSupabase, type SplitPart } from '../../shared/services/supabase/transactionRepoSupabase';
 import { SplitTransactionDialog } from './SplitTransactionDialog';
 import { canSplitTransaction } from './splitPlan';
+import TagInput from './TagInput';
 
 function formatCurrencyDisplay(raw: string): string | null {
   if (!raw.trim()) return null;
@@ -161,6 +162,7 @@ interface FormData {
   category: string;
   date: string;
   cardId?: string;
+  tags: string[];
 }
 
 interface Props {
@@ -188,6 +190,7 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
     type:        'saida',
     category:    ALLOWED_CATEGORIES[0],
     date:        todayLocalISO(),
+    tags:        [],
   });
 
   const [newCatMode,  setNewCatMode]  = useState(false);
@@ -278,6 +281,7 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
         date:        typeof editingTransaction.date === 'string'
           ? editingTransaction.date.substring(0, 10)
           : todayLocalISO(),
+        tags:        [...(editingTransaction.tags ?? [])],
       });
     }
   }, [editingTransaction]);
@@ -629,6 +633,14 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
               )}
             </AnimatePresence>
           </div>
+
+          {!(installmentMode && !isEditing && formData.type === 'saida') && (
+            <TagInput
+              tags={formData.tags}
+              onChange={tags => setField('tags', tags)}
+              disabled={isSubmitting}
+            />
+          )}
 
           {isSubmitting && (
             <p role="status" className="text-sm text-quantum-fgMuted">
