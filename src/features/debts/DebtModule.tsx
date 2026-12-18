@@ -1,6 +1,17 @@
 import { useState, useMemo, useCallback } from 'react';
-import { Loader2, PlusCircle, Trash2, CheckCircle2, TrendingDown, AlertCircle, CreditCard, Target } from 'lucide-react';
+import { Loader2, Plus, Trash2, CheckCircle2, TrendingDown, AlertCircle, CreditCard, Target } from 'lucide-react';
 import { LoadingPage } from '../../shared/components/ui';
+import {
+  ModuleEmpty,
+  ModuleGroupTitle,
+  ModuleHeader,
+  ModulePage,
+  ModuleSection,
+  SummaryTile,
+  SummaryTiles,
+  moduleEmptyButton,
+  modulePrimaryButton,
+} from '../../shared/components/ui/ModuleLayout';
 import toast from 'react-hot-toast';
 
 import {
@@ -204,7 +215,7 @@ function AddDebtModal({ onClose, onSave }: AddDebtModalProps) {
             <button
               type="submit"
               disabled={saving}
-              className="px-5 py-2.5 rounded-xl font-semibold bg-quantum-accent hover:bg-quantum-accent text-[var(--q-on-accent)] transition-colors shadow-lg disabled:opacity-50 flex items-center gap-2"
+              className="px-5 py-2.5 rounded-xl font-semibold bg-blue-600 hover:bg-blue-700 text-white transition-colors disabled:opacity-50 flex items-center gap-2"
             >
               {saving && <Loader2 className="w-4 h-4 animate-spin" />}
               Salvar
@@ -212,17 +223,6 @@ function AddDebtModal({ onClose, onSave }: AddDebtModalProps) {
           </div>
         </form>
       </div>
-    </div>
-  );
-}
-
-// ─── SummaryCard ──────────────────────────────────────────────────────────────
-function SummaryCard({ label, value, sub }: { label: string; value: string; sub?: string }) {
-  return (
-    <div className="bg-quantum-card border border-quantum-border rounded-2xl p-5 flex flex-col gap-1">
-      <p className="text-xs font-semibold text-quantum-fgMuted">{label}</p>
-      <p className="text-2xl font-semibold text-quantum-fg">{value}</p>
-      {sub && <p className="text-xs text-quantum-fgMuted">{sub}</p>}
     </div>
   );
 }
@@ -253,7 +253,7 @@ function DebtRow({ debt, onMarkPaid, onDelete, isProcessing }: DebtRowProps) {
   const isPaid    = debt.paidInstallments >= debt.installments;
 
   return (
-    <div className={`rounded-2xl border p-4 ${STATUS_CLASSES[color]} transition-colors`}>
+    <div className={`rounded-xl border p-4 ${STATUS_CLASSES[color]} transition-colors`}>
       <div className="flex items-start justify-between gap-3 flex-wrap">
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 mb-0.5 flex-wrap">
@@ -341,7 +341,7 @@ function monthsLabel(months: number): string {
 
 function StrategyCard({ result, isRecommended }: { result: DebtStrategyResult; isRecommended: boolean }) {
   return (
-    <div className={`rounded-2xl border p-4 space-y-2 ${isRecommended ? 'border-quantum-accent/50 bg-quantum-accent/5' : 'border-quantum-border bg-quantum-bg'}`}>
+    <div className={`rounded-xl border p-4 space-y-2 ${isRecommended ? 'border-blue-500/40 bg-blue-500/5' : 'border-quantum-border bg-quantum-bg'}`}>
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs font-semibold text-quantum-fg">{STRATEGY_LABELS[result.strategy]}</span>
         {isRecommended && (
@@ -409,12 +409,11 @@ function PayoffPlanner({ debts, defaultBudgetCents }: { debts: Debt[]; defaultBu
   const bothFeasible = comparison.avalanche.feasible && comparison.snowball.feasible;
 
   return (
-    <div className="bg-quantum-card border border-quantum-border rounded-2xl p-5 space-y-4">
-      <div className="flex items-center gap-2">
-        <Target className="w-4 h-4 text-quantum-accent" />
-        <span className="text-xs font-semibold text-quantum-fg">Plano de Quitação</span>
-      </div>
-
+    <ModuleSection
+      title="Plano de Quitação"
+      icon={Target}
+      description="Compare quitar primeiro o maior juro ou a menor dívida."
+    >
       <div className="space-y-1.5">
         <label htmlFor="payoff-budget" className="block text-xs font-semibold text-quantum-fgMuted">
           Orçamento mensal para dívidas (R$)
@@ -439,11 +438,11 @@ function PayoffPlanner({ debts, defaultBudgetCents }: { debts: Debt[]; defaultBu
       </div>
 
       {bothFeasible && comparison.interestSavingsCents > 0 && (
-        <div className="flex items-start gap-2 text-xs bg-quantum-accent/5 border border-quantum-accent/20 rounded-xl p-3">
-          <TrendingDown className="w-4 h-4 text-quantum-accent shrink-0 mt-0.5" />
+        <div className="flex items-start gap-2 text-xs bg-blue-500/5 border border-blue-500/20 rounded-xl p-3">
+          <TrendingDown className="w-4 h-4 text-blue-400 shrink-0 mt-0.5" />
           <span className="text-quantum-fg">
             A estratégia <span className="font-semibold">avalanche</span> economiza{' '}
-            <span className="font-semibold text-quantum-accent">{formatBRL(comparison.interestSavingsCents)}</span> em juros
+            <span className="font-semibold text-blue-400">{formatBRL(comparison.interestSavingsCents)}</span> em juros
             {comparison.monthsDifference !== 0 && (
               <> e {comparison.monthsDifference > 0 ? 'antecipa' : 'atrasa'} a quitação em{' '}
                 {Math.abs(comparison.monthsDifference)} {Math.abs(comparison.monthsDifference) === 1 ? 'mês' : 'meses'}</>
@@ -452,7 +451,7 @@ function PayoffPlanner({ debts, defaultBudgetCents }: { debts: Debt[]; defaultBu
           </span>
         </div>
       )}
-    </div>
+    </ModuleSection>
   );
 }
 
@@ -526,45 +525,39 @@ export default function DebtModule({ uid }: Props) {
   if (loading) return <LoadingPage label="Carregando dívidas..." />;
 
   return (
-    <div className="space-y-6 max-w-4xl mx-auto">
-      {/* Header */}
-      <div className="flex items-center justify-between gap-4 flex-wrap">
-        <div className="flex items-center gap-3">
-          <div className="p-2.5 bg-red-500/10 rounded-2xl">
-            <TrendingDown className="w-6 h-6 text-red-400" />
-          </div>
-          <div>
-            <h1 className="text-xl font-semibold text-quantum-fg">Controle de Dívidas</h1>
-            <p className="text-xs text-quantum-fgMuted">Gerencie e acompanhe todas as suas dívidas</p>
-          </div>
-        </div>
-        <button
-          onClick={() => setIsAddOpen(true)}
-          className="flex items-center gap-2 px-4 py-2.5 bg-quantum-accent hover:bg-quantum-accent text-[var(--q-on-accent)] rounded-xl font-semibold text-sm transition-colors shadow-lg"
-        >
-          <PlusCircle className="w-4 h-4" />
-          Adicionar Dívida
-        </button>
-      </div>
+    <ModulePage>
+      <ModuleHeader
+        icon={TrendingDown}
+        title="Controle de Dívidas"
+        subtitle="Gerencie e acompanhe todas as suas dívidas"
+        actions={(
+          <button type="button" onClick={() => setIsAddOpen(true)} className={modulePrimaryButton}>
+            <Plus size={16} aria-hidden="true" /> Adicionar Dívida
+          </button>
+        )}
+      />
 
-      {/* Summary cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <SummaryCard
+      <SummaryTiles testId="dividas-resumo">
+        <SummaryTile
           label="Dívida Total Restante"
           value={formatBRL(totalRemainingCents)}
-          sub="Soma de dívidas ativas"
+          hint="Soma de dívidas ativas"
+          mono
         />
-        <SummaryCard
+        <SummaryTile
           label="Pagamento Mensal Estimado"
           value={formatBRL(totalMonthlyPaymentCents)}
-          sub="Baseado em juros compostos"
+          hint="Baseado em juros compostos"
+          mono
         />
-        <SummaryCard
+        <SummaryTile
           label="Dívidas Ativas"
           value={String(activeDebts.length)}
-          sub={debts.length > activeDebts.length ? `${debts.length - activeDebts.length} quitada(s)` : 'Todas ativas'}
+          hint={debts.length > activeDebts.length ? `${debts.length - activeDebts.length} quitada(s)` : 'Todas ativas'}
+          tone="blue"
+          wideOnMobile
         />
-      </div>
+      </SummaryTiles>
 
       {/* Plano de quitação (avalanche × bola de neve) */}
       {activeDebts.length > 0 && (
@@ -573,19 +566,19 @@ export default function DebtModule({ uid }: Props) {
 
       {/* Debt list */}
       {activeDebts.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-16 gap-4 text-center">
-          <div className="p-4 bg-quantum-card border border-quantum-border rounded-3xl">
-            <CreditCard className="w-10 h-10 text-quantum-fgMuted" />
-          </div>
-          <p className="font-semibold text-quantum-fg">Nenhuma dívida ativa</p>
-          <p className="text-sm text-quantum-fgMuted">Adicione uma dívida para começar o controle.</p>
-        </div>
+        <ModuleEmpty
+          icon={CreditCard}
+          message="Nenhuma dívida ativa"
+          hint="Cadastre uma dívida para acompanhar parcelas e quitação."
+          action={(
+            <button type="button" onClick={() => setIsAddOpen(true)} className={moduleEmptyButton}>
+              <Plus size={14} aria-hidden="true" /> Cadastrar primeira dívida
+            </button>
+          )}
+        />
       ) : (
         <div className="space-y-3">
-          <div className="flex items-center gap-2 mb-1">
-            <AlertCircle className="w-4 h-4 text-quantum-fgMuted" />
-            <span className="text-xs text-quantum-fgMuted font-semibold">Dívidas Ativas</span>
-          </div>
+          <ModuleGroupTitle icon={AlertCircle}>Dívidas Ativas</ModuleGroupTitle>
           {activeDebts.map(debt => (
             <DebtRow
               key={debt.id}
@@ -601,10 +594,7 @@ export default function DebtModule({ uid }: Props) {
       {/* Paid-off debts */}
       {debts.filter(d => !d.active).length > 0 && (
         <div className="space-y-3">
-          <div className="flex items-center gap-2 mb-1">
-            <CheckCircle2 className="w-4 h-4 text-green-400" />
-            <span className="text-xs text-quantum-fgMuted font-semibold">Quitadas</span>
-          </div>
+          <ModuleGroupTitle icon={CheckCircle2} iconClassName="text-green-400">Quitadas</ModuleGroupTitle>
           {debts.filter(d => !d.active).map(debt => (
             <DebtRow
               key={debt.id}
@@ -656,6 +646,6 @@ export default function DebtModule({ uid }: Props) {
       {isAddOpen && (
         <AddDebtModal onClose={() => setIsAddOpen(false)} onSave={handleSave} />
       )}
-    </div>
+    </ModulePage>
   );
 }
