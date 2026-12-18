@@ -2,8 +2,9 @@ import { useState, useEffect, useRef, useCallback, useMemo, useId } from 'react'
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   X, Save, AlertCircle, TrendingDown, TrendingUp,
-  Calendar, DollarSign, Tag, FileText, CheckCircle, Plus, CreditCard,
+  Calendar, DollarSign, Tag, FileText, CheckCircle, Plus, CreditCard, Split,
 } from 'lucide-react';
+import toast from 'react-hot-toast';
 import { ALLOWED_CATEGORIES } from '../../shared/schemas/financialSchemas';
 import type { Transaction, CreditCard as CreditCardType } from '../../shared/types/transaction';
 import { formatBRL, fromCentavos, toCentavos } from '../../shared/types/money';
@@ -13,6 +14,10 @@ import { normalizeCategoryName, type UserCategory } from '../../shared/schemas/c
 import { getCategoryMeta } from '../../shared/lib/categoryStyles';
 import { todayLocalISO } from '../../shared/lib/txDate';
 import { FirestoreService } from '../../shared/services/FirestoreService';
+import { DATA_BACKEND } from '../../shared/config/backend';
+import { splitTransactionSupabase, type SplitPart } from '../../shared/services/supabase/transactionRepoSupabase';
+import { SplitTransactionDialog } from './SplitTransactionDialog';
+import { canSplitTransaction } from './splitPlan';
 
 function formatCurrencyDisplay(raw: string): string | null {
   if (!raw.trim()) return null;
@@ -196,6 +201,20 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
   const [installmentMode,  setInstallmentMode]  = useState(false);
   const [installmentCount, setInstallmentCount] = useState(2);
   const descRef = useRef<HTMLInputElement>(null);
+  const [splitOpen, setSplitOpen] = useState(false);
+  const splittable = DATA_BACKEND === 'supabase' && canSplitTransaction(editingTransaction);
+  const splitCategoryNames = useMemo(() => {
+    const type = editingTransaction && isIncome(editingTransaction.type) ? 'entrada' : 'saida';
+    return categories
+      .filter(category => category.isActive && (category.type === 'ambos' || category.type === type))
+      .map(category => category.name);
+  }, [categories, editingTransaction]);
+  const confirmSplit = useCallback(async (parts: SplitPart[]) => {
+    if (!editingTransaction?.id) return;
+    await splitTransactionSupabase(editingTransaction.id, parts);
+    toast.success(`Lançamento dividido em ${parts.length} partes.`);
+    onCancelEdit();
+  }, [editingTransaction, onCancelEdit]);
 
   const filteredCategories = useMemo(() => {
     const allowed = categories.filter(category =>
@@ -616,6 +635,12 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
               Aguardando confirmação. Se a conexão cair, o envio pode demorar.
             </p>
           )}
+          {splittable && (
+            <button type="button" onClick={() => setSplitOpen(true)}
+              className="flex items-center gap-1.5 text-xs font-semibold text-quantum-accent hover:underline">
+              <Split className="w-3.5 h-3.5" /> Dividir entre categorias
+            </button>
+          )}
           <div className="flex gap-3 pt-2">
             <button type="button" onClick={onCancelEdit} className="btn-quantum-secondary flex-1 py-3 text-sm">Cancelar</button>
             <button type="submit" disabled={isSubmitting}
@@ -635,6 +660,14 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
           </p>
         </form>
       </motion.div>
+      {splitOpen && editingTransaction && (
+        <SplitTransactionDialog
+          transaction={editingTransaction}
+          categoryNames={splitCategoryNames}
+          onConfirm={confirmSplit}
+          onClose={() => setSplitOpen(false)}
+        />
+      )}
     </motion.div>
   );
 }
