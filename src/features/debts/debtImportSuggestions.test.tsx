@@ -8,7 +8,8 @@ import type { Centavos } from '../../shared/types/money';
 
 const sb = vi.hoisted(() => {
   const limit = vi.fn();
-  const is = { limit };
+  const order = { range: limit };
+  const is = { order: vi.fn(() => order) };
   const not = { is: vi.fn(() => is) };
   const select = { not: vi.fn(() => not) };
   return { rpc: vi.fn(), from: vi.fn(() => ({ select: vi.fn(() => select) })), limit };
@@ -26,7 +27,7 @@ vi.mock('react-hot-toast', () => ({ default: toast }));
 vi.mock('../../shared/lib/firebaseErrorHandling', () => ({ logSanitizedFirebaseError: vi.fn() }));
 
 import { debtKeywords, findDebtPaymentCandidates, importAmortizationCents, scoreMatch } from './debtPaymentMatch';
-import DebtImportSuggestions from './DebtImportSuggestions';
+import DebtImportSuggestions, { listLinkedTransactionIds } from './DebtImportSuggestions';
 
 function debt(over: Partial<Debt> & Pick<Debt, 'id' | 'name'>): Debt {
   return {
@@ -147,6 +148,35 @@ describe('Dívidas · lote D — tela', () => {
       p_amount_cents: 30000, p_counts_installment: true, p_transaction_id: 't1',
       p_note: expect.stringMatching(/Parcela paga de R\$\s?500,00/),
     })));
+  });
+
+  it('dois abates na mesma dívida esperam o saldo novo chegar', async () => {
+    sb.rpc.mockResolvedValue({ data: { payment_id: 'p1', applied_cents: 50000, remaining_cents: 950000, paid_installments: 5, active: true }, error: null });
+    const two = [
+      tx({ id: 't1', description: 'PARC EMPRESTIMO CAIXA 05/24' }),
+      tx({ id: 't2', description: 'PARC EMPRESTIMO CAIXA 06/24', date: '2026-12-11' }),
+    ];
+    const { rerender } = render(<DebtImportSuggestions uid="u1" debts={[consignado]} transactions={two} />);
+    const section = await screen.findByTestId('dividas-sugestoes');
+    const [first] = within(section).getAllByRole('button', { name: /Abater R\$/ });
+    fireEvent.click(first!);
+    await waitFor(() => expect(sb.rpc).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(within(section).getAllByRole('listitem')).toHaveLength(1));
+    // a lista de dívidas ainda não trouxe o saldo novo: o outro abate espera
+    expect(within(section).getByRole('button', { name: /Abater R\$/ })).toBeDisabled();
+    rerender(<DebtImportSuggestions uid="u1" debts={[{ ...consignado, remainingCents: 950000 as Centavos, paidInstallments: 5 }]} transactions={two} />);
+    await waitFor(() => expect(within(screen.getByTestId('dividas-sugestoes')).getByRole('button', { name: /Abater R\$/ })).toBeEnabled());
+  });
+
+  it('lê em páginas os lançamentos já abatidos', async () => {
+    const ids = (n: number, start: number) => Array.from({ length: n }, (_, i) => ({ transaction_id: `x${start + i}` }));
+    sb.limit
+      .mockResolvedValueOnce({ data: ids(1000, 0), error: null })
+      .mockResolvedValueOnce({ data: [...ids(2, 1000), { transaction_id: 't-ligado' }], error: null });
+    const all = await listLinkedTransactionIds();
+    expect(all.size).toBe(1003);
+    expect(all.has('t-ligado')).toBe(true);
+    expect(sb.limit).toHaveBeenNthCalledWith(2, 1000, 1999);
   });
 
   it('Ignorar some com a sugestão e lembra na próxima visita', async () => {

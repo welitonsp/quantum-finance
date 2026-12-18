@@ -42,21 +42,28 @@ function saveDismissed(uid: string, ids: Set<string>): void {
   }
 }
 
-/** Lançamentos que já abateram uma dívida (abatimentos não desfeitos). */
+const LINKED_PAGE = 1000;
+
+/** Lançamentos que já abateram uma dívida (abatimentos não desfeitos), lidos em páginas. */
 export async function listLinkedTransactionIds(): Promise<Set<string>> {
-  const { data, error } = await getSupabase()
-    .from('debt_payments')
-    .select('transaction_id')
-    .not('transaction_id', 'is', null)
-    .is('undone_at', null)
-    .limit(5000);
-  if (error) {
-    logSanitizedFirebaseError('debt_load', error);
-    throw new Error('Não foi possível ler os pagamentos já abatidos.');
+  const ids = new Set<string>();
+  for (let from = 0; ; from += LINKED_PAGE) {
+    const { data, error } = await getSupabase()
+      .from('debt_payments')
+      .select('transaction_id')
+      .not('transaction_id', 'is', null)
+      .is('undone_at', null)
+      .order('id', { ascending: true })
+      .range(from, from + LINKED_PAGE - 1);
+    if (error) {
+      logSanitizedFirebaseError('debt_load', error);
+      throw new Error('Não foi possível ler os pagamentos já abatidos.');
+    }
+    const page = (data ?? []) as { transaction_id: string | null }[];
+    for (const r of page) if (typeof r.transaction_id === 'string') ids.add(r.transaction_id);
+    if (page.length < LINKED_PAGE) break;
   }
-  return new Set(((data ?? []) as { transaction_id: string | null }[])
-    .map(r => r.transaction_id)
-    .filter((v): v is string => typeof v === 'string'));
+  return ids;
 }
 
 export default function DebtImportSuggestions({ uid, debts, transactions }: {
@@ -68,6 +75,10 @@ export default function DebtImportSuggestions({ uid, debts, transactions }: {
   const [dismissed, setDismissed] = useState<Set<string>>(() => readDismissed(uid));
   const [choice, setChoice] = useState<Record<string, string>>({});
   const [savingId, setSavingId] = useState<string | null>(null);
+  // Saldo que o banco devolveu no último abate de cada dívida. Até a lista de
+  // dívidas trazer esse saldo, a dívida não aceita outro abate: o próximo
+  // cálculo de juros precisa partir do saldo novo.
+  const [awaitingBalance, setAwaitingBalance] = useState<Record<string, number>>({});
 
   // Relê quando as dívidas mudam (um abatimento desfeito volta a ser sugestão).
   useEffect(() => {
@@ -97,10 +108,15 @@ export default function DebtImportSuggestions({ uid, debts, transactions }: {
     });
   }, [uid]);
 
+  const isAwaiting = (debt: Debt): boolean => {
+    const expected = awaitingBalance[debt.id];
+    return expected !== undefined && debt.remainingCents !== expected;
+  };
+
   const abate = async (c: DebtPaymentCandidate) => {
     const debtId = choice[c.transactionId] ?? c.debtId;
     const debt = debtById.get(debtId);
-    if (!debt) return;
+    if (!debt || savingId !== null || isAwaiting(debt)) return;
     const abated = importAmortizationCents(c.amountCents, debt);
     if (abated <= 0) return;
     setSavingId(c.transactionId);
@@ -114,6 +130,7 @@ export default function DebtImportSuggestions({ uid, debts, transactions }: {
         transactionId: c.transactionId,
         note: abated === c.amountCents ? '' : `Parcela paga de ${formatBRL(c.amountCents)}; abate só a parte que amortiza`,
       });
+      setAwaitingBalance(prev => ({ ...prev, [debtId]: result.remainingCents }));
       setLinked(prev => new Set(prev ?? []).add(c.transactionId));
       toast.success(result.active ? `Abatido de ${debt.name}.` : `${debt.name} quitada!`);
     } catch (err) {
@@ -182,7 +199,7 @@ export default function DebtImportSuggestions({ uid, debts, transactions }: {
                 <button
                   type="button"
                   onClick={() => void abate(c)}
-                  disabled={saving}
+                  disabled={savingId !== null || (selectedDebt ? isAwaiting(selectedDebt) : true)}
                   aria-label={`Abater ${formatBRL(c.amountCents)} de ${debtById.get(selected)?.name ?? 'dívida'}`}
                   className={`${moduleSecondaryButton} disabled:opacity-50`}
                 >
