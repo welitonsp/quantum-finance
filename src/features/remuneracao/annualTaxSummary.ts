@@ -44,12 +44,13 @@ export const taxDeductionTypeOf = (choices: TaxDeductionChoices, index: number):
 };
 
 const fold = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toUpperCase().replace(/\s+/g, ' ').trim();
-const decimo = /(?:^|[^\d/])13(?:º|ª|O)?(?![\d/])|DECIMO TERCEIRO|NATALINA/;
+const decimo = /(?<!\bART(?:IGO)?\.?|\bLEI|\bINC(?:ISO)?\.?)(?:^|[^\d/])13(?:º|ª|O)?(?![\d/])(?!\s*(?:(?:ANOS?|DIAS?|HORAS?|MES(?:ES)?)\b|%))|DECIMO TERCEIRO|NATALINA/;
 const withheld = /\bIRRF\b|\bI\.? ?R\.? ?R\.? ?F\b|\bIR\b|\bI\.R\.|IMPOSTO (?:DE )?RENDA/;
 const alimony = /PENSAO ALIMENT|ALIMENTOS/;
-const privatePension = /FUNPRESP|PREVCOM|PREV(?:IDENCIA)? COMPLEMENTAR|PREVIDENCIA PRIVADA/;
+const privatePension = /FUNPRESP|PREVCOM|PREV(?:IDENCIA)?\.? ?COMPLEMENTAR|PREVIDENCIA PRIVADA/;
 const health = /IPASGO|PLANO DE SAUDE|ASSIST(?:ENCIA)? (?:MEDICA|A SAUDE|SAUDE)|\bSAUDE\b|ODONTO|UNIMED/;
 const officialPension = /GOIASPREV|\bSPSM\b|PROTECAO SOCIAL|PREVIDENCIA|CONTRIB(?:UICAO)?\.? PREV|\bRPPS\b|\bINSS\b|\bPREV\b|PREVIDENCIARI/;
+const association = /ASSOCIA|SINDICA/;
 const other = /EMPRESTIMO|CONSIG|CARTAO|MENSALIDADE|ASSOCIA|SEGURO|SINDICA|FALTA|ADIANTAMENTO/;
 
 const exemptIncome = /DIARIA|AJUDA DE CUSTO|INDENIZ|AUX(?:ILIO)?\.? ?-?(?:ALIMENTACAO|TRANSPORTE|FUNERAL|FARDAMENTO)|FARDAMENTO|SALARIO[ -]FAMILIA|ABONO PECUNIARIO/;
@@ -59,6 +60,8 @@ const taxableIncome = /VENCIMENTO|SUBSIDIO|\bSOLDO\b|\bSALARIO\b|ANUENIO|QUINQUE
 // Receita costuma tratar como isentos, e verbas de remuneração comuns como tributáveis.
 export function suggestIncomeTaxType(description: string): Exclude<IncomeTaxType, 'pending'> | null {
   const name = fold(description);
+  // 13º fica sem sugestão: ele é separado em "Composição dos proventos" (tributação exclusiva).
+  if (decimo.test(name)) return null;
   if (exemptIncome.test(name)) return 'exempt';
   if (taxableIncome.test(name)) return 'taxable';
   return null;
@@ -86,6 +89,8 @@ export function suggestTaxDeductionType(description: string): Exclude<TaxDeducti
   if (withheld.test(name)) return decimo.test(name) ? 'withheldDecimo' : 'withheld';
   if (alimony.test(name)) return 'alimony';
   if (privatePension.test(name)) return 'privatePension';
+  // Associação ou sindicato com "saúde" no nome: pode ser plano de saúde ou só mensalidade; a pessoa decide.
+  if (association.test(name)) return health.test(name) ? null : 'other';
   if (health.test(name)) return 'health';
   if (officialPension.test(name)) return 'officialPension';
   if (other.test(name)) return 'other';

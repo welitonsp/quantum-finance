@@ -12,6 +12,8 @@ const mockUseForecast = vi.fn();
 const mockScoreHistory = vi.fn().mockReturnValue({ history: [], loading: false });
 const mockUseFinancialMetrics = vi.fn().mockReturnValue({ metrics: null, loadingMetrics: false });
 let navigationMonth = { currentMonth: 5, currentYear: 2026 };
+const setCurrentMonthMock = vi.fn();
+const setCurrentYearMock = vi.fn();
 
 const mockChallenges = vi.fn();
 const updateChallengeXP = vi.fn();
@@ -25,7 +27,7 @@ vi.mock('react-countup', () => ({
 }));
 
 vi.mock('../contexts/NavigationContext', () => ({
-  useNavigation: () => ({ ...navigationMonth, setCurrentPage: vi.fn() }),
+  useNavigation: () => ({ ...navigationMonth, setCurrentPage: vi.fn(), setCurrentMonth: setCurrentMonthMock, setCurrentYear: setCurrentYearMock }),
 }));
 
 vi.mock('../hooks/useFinancialData', () => ({
@@ -835,6 +837,49 @@ describe('DashboardContent budget alerts', () => {
     navigationMonth = { currentMonth: now.getMonth() + 1, currentYear: now.getFullYear() };
     renderDashboard([transaction({ value_cents: cents(8500) })], { historyCoverage: 'complete' });
     expect(mockScoreHistory).toHaveBeenLastCalledWith('uid-dashboard', metrics);
+  });
+
+  it('Alertas não dizem "tudo sob controle" quando "Posso gastar hoje?" está comprometido (QF-07)', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date(2026, 4, 10, 12));
+      renderDashboard([transaction({ value_cents: cents(8500) })], { saldoIsCash: true, totalFaturaCents: cents(150000) });
+      const spending = within(screen.getByRole('region', { name: 'Posso gastar hoje?' }));
+      expect(spending.getByText('Comprometido')).toBeInTheDocument();
+      const alerts = within(screen.getByRole('region', { name: 'Alertas e ações urgentes' }));
+      expect(screen.queryByText('Alertas — Tudo sob controle')).not.toBeInTheDocument();
+      expect(alerts.getByText('Nenhum orçamento estourado, fatura próxima ou despesa fixa vencendo.')).toBeInTheDocument();
+      expect(alerts.getByRole('status')).toHaveTextContent('O saldo de hoje não cobre as faturas e despesas fixas do mês.');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('rotula o período de cada card quando o topo mostra outro mês (QF-06)', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date(2026, 11, 18, 12));
+      navigationMonth = { currentMonth: 10, currentYear: 2026 };
+      const view = renderDashboard([transaction({ value_cents: cents(8500) })], { historyCoverage: 'complete' });
+      const note = screen.getByRole('note', { name: 'Período dos cards' });
+      expect(note).toHaveTextContent('O resumo e a saúde financeira mostram outubro de 2026.');
+      expect(note).toHaveTextContent('Saldo em Caixa, alertas, "Posso gastar hoje?" e os próximos 7 dias mostram hoje, 18/12.');
+      const summary = within(screen.getByRole('region', { name: 'Resumo financeiro' }));
+      expect(summary.getByRole('heading', { name: 'Resumo de outubro de 2026' })).toBeInTheDocument();
+      expect(summary.getByText('Mês de outubro de 2026')).toBeInTheDocument();
+      expect(summary.getByText('Hoje')).toBeInTheDocument();
+      fireEvent.click(within(note).getByRole('button', { name: 'Ver o mês atual' }));
+      expect(setCurrentYearMock).toHaveBeenCalledWith(2026);
+      expect(setCurrentMonthMock).toHaveBeenCalledWith(12);
+      view.unmount();
+
+      navigationMonth = { currentMonth: 12, currentYear: 2026 };
+      renderDashboard([transaction({ value_cents: cents(8500) })], { historyCoverage: 'complete' });
+      expect(screen.queryByRole('note', { name: 'Período dos cards' })).not.toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Resumo de dezembro de 2026' })).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('não monta briefing sem permissão mesmo com histórico completo', () => {
