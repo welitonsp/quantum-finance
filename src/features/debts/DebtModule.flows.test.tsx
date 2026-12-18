@@ -354,6 +354,14 @@ describe('Controle de Dívidas — lote B: já pago e abater à mão', () => {
     await waitFor(() => expect(hook.state.updateDebt).toHaveBeenCalledWith('a', { remainingCents: 0, paidInstallments: 1, active: false }));
     expect(toast.success).toHaveBeenCalledWith('Dívida quitada!');
   });
+
+  it('dívida quitada pelo saldo antes da última parcela aparece como quitada e sem ações de pagamento', () => {
+    hook.state.debts = [debt({ id: 'a', name: 'Empréstimo A', remainingCents: 0 as Centavos, installments: 5, paidInstallments: 1, active: false })];
+    render(<DebtModule uid="u1" />);
+    expect(screen.getByText('Quitado')).toBeInTheDocument();
+    expect(screen.queryByTitle('Registrar pagamento')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Abater pagamento' })).not.toBeInTheDocument();
+  });
 });
 
 describe('applyDebtPayment', () => {

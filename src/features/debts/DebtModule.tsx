@@ -280,7 +280,8 @@ function DebtRow({ debt, onMarkPaid, onAbate, onDelete, isProcessing }: DebtRowP
     : dueDays === 0
       ? 'Vence hoje'
       : `Vence em ${dueDays} dia(s)`;
-  const isPaid    = debt.paidInstallments >= debt.installments;
+  // Quitada pelas parcelas ou pelo saldo (um abatimento pode zerar o saldo antes da última parcela).
+  const isPaid    = debt.paidInstallments >= debt.installments || debt.remainingCents <= 0;
 
   return (
     <div className={`rounded-xl border p-4 ${STATUS_CLASSES[color]} transition-colors`}>
@@ -528,12 +529,12 @@ export default function DebtModule({ uid, cards, cardsStatus }: Props) {
 
   const handleMarkPaid = useCallback(async (debt: Debt) => {
     const remaining = debt.installments - debt.paidInstallments;
-    if (remaining <= 0) return;
+    if (remaining <= 0 || debt.remainingCents <= 0) return;
     setProcessingId(debt.id);
     try {
       const newPaid      = debt.paidInstallments + 1;
       const newRemaining = calcRemainingAfterPaymentCents(debt.remainingCents, debt.interestRate, remaining);
-      const isNowPaid    = newPaid >= debt.installments;
+      const isNowPaid    = newPaid >= debt.installments || newRemaining <= 0;
       await updateDebt(debt.id, {
         paidInstallments: newPaid,
         remainingCents:   newRemaining,
