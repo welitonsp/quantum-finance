@@ -1,0 +1,152 @@
+-- Testes de register_debt_payment / undo_debt_payment (dados sintéticos).
+-- Rodar: psql -v ON_ERROR_STOP=1 -f supabase/tests/rls_pagamentos_dividas.sql
+\set QUIET on
+begin;
+
+insert into auth.users (id) values
+  ('00000000-0000-0000-0000-0000000000d1'),
+  ('00000000-0000-0000-0000-0000000000d2');
+
+create function pg_temp.login(uid text) returns void language sql as $$
+  select set_config('request.jwt.claim.sub', uid, true);
+$$;
+grant execute on function pg_temp.login(text) to authenticated;
+
+set local role authenticated;
+set local request.jwt.claims = '{"aal":"aal2"}';
+
+select pg_temp.login('00000000-0000-0000-0000-0000000000d1') \g /dev/null
+insert into public.debts (id, name, total_cents, remaining_cents, installments, paid_installments, due_day_of_month, start_date, category) values
+  ('70000000-0000-0000-0000-000000000001', 'Consignado', 1200000, 1000000, 24, 4, 10, '2026-01-10', 'emprestimo'),
+  ('70000000-0000-0000-0000-000000000002', 'Celular', 30000, 30000, 3, 2, 5, '2026-09-05', 'outro');
+insert into public.transactions (id, description, value_cents, type, category, date) values
+  ('70000000-0000-0000-0000-000000000011', 'Parcela consignado', 50000, 'saida', 'Outros', '2026-12-10');
+
+-- 1) Abater à mão: saldo cai, parcela conta e o histórico guarda tudo
+do $$ declare r jsonb; begin
+  r := public.register_debt_payment('70000000-0000-0000-0000-000000000001', 12345, true, '2026-12-10', 'manual', null, 'pix');
+  if (r->>'remaining_cents')::bigint <> 987655 or (r->>'paid_installments')::int <> 5 or not (r->>'active')::boolean then
+    raise exception 'FALHA: abatimento errado %', r;
+  end if;
+  if (select remaining_cents from public.debts where id = '70000000-0000-0000-0000-000000000001') <> 987655 then
+    raise exception 'FALHA: saldo da dívida não mudou';
+  end if;
+  if (select count(*) from public.debt_payments where debt_id = '70000000-0000-0000-0000-000000000001'
+        and applied_cents = 12345 and installment_applied and source = 'manual' and note = 'pix') <> 1 then
+    raise exception 'FALHA: histórico não gravado';
+  end if;
+end $$;
+
+-- 2) O navegador não grava a tabela direto
+do $$ begin
+  begin
+    insert into public.debt_payments (debt_id, amount_cents, applied_cents, paid_on, source)
+    values ('70000000-0000-0000-0000-000000000001', 100, 100, '2026-12-10', 'manual');
+    raise exception 'FALHA: insert direto aceito';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    update public.debt_payments set applied_cents = 1;
+    raise exception 'FALHA: update direto aceito';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+
+-- 3) Lançamento importado abate uma vez só; desfeito, pode abater de novo
+do $$ declare r jsonb; v_pay uuid; begin
+  r := public.register_debt_payment('70000000-0000-0000-0000-000000000001', 50000, true, '2026-12-10', 'extrato',
+                                    '70000000-0000-0000-0000-000000000011', '');
+  v_pay := (r->>'payment_id')::uuid;
+  begin
+    perform public.register_debt_payment('70000000-0000-0000-0000-000000000001', 50000, true, '2026-12-10', 'extrato',
+                                         '70000000-0000-0000-0000-000000000011', '');
+    raise exception 'FALHA: mesmo lançamento abateu duas vezes';
+  exception when unique_violation then null;
+  end;
+  r := public.undo_debt_payment(v_pay);
+  if (r->>'remaining_cents')::bigint <> 987655 or (r->>'paid_installments')::int <> 5 then
+    raise exception 'FALHA: desfazer não devolveu o saldo %', r;
+  end if;
+  begin
+    perform public.undo_debt_payment(v_pay);
+    raise exception 'FALHA: desfez duas vezes';
+  exception when invalid_parameter_value then null;
+  end;
+  perform public.register_debt_payment('70000000-0000-0000-0000-000000000001', 50000, true, '2026-12-10', 'extrato',
+                                       '70000000-0000-0000-0000-000000000011', '');
+end $$;
+
+-- 4) Pagar mais que o saldo: abate só o saldo e quita; desfazer reabre
+do $$ declare r jsonb; v_pay uuid; begin
+  r := public.register_debt_payment('70000000-0000-0000-0000-000000000002', 40000, true, '2026-12-05', 'cartao', null, '');
+  v_pay := (r->>'payment_id')::uuid;
+  if (r->>'applied_cents')::bigint <> 30000 or (r->>'remaining_cents')::bigint <> 0 or (r->>'active')::boolean then
+    raise exception 'FALHA: quitação errada %', r;
+  end if;
+  begin
+    perform public.register_debt_payment('70000000-0000-0000-0000-000000000002', 100, false, '2026-12-05', 'manual', null, '');
+    raise exception 'FALHA: abateu dívida quitada';
+  exception when invalid_parameter_value then null;
+  end;
+  r := public.undo_debt_payment(v_pay);
+  if (r->>'remaining_cents')::bigint <> 30000 or (r->>'paid_installments')::int <> 2 or not (r->>'active')::boolean then
+    raise exception 'FALHA: desfazer não reabriu a dívida %', r;
+  end if;
+end $$;
+
+-- 5) Valores e datas inválidos são recusados sem gravar nada
+do $$ declare n int := (select count(*) from public.debt_payments); begin
+  begin
+    perform public.register_debt_payment('70000000-0000-0000-0000-000000000001', 0, false, '2026-12-10', 'manual', null, '');
+    raise exception 'FALHA: aceitou valor zero';
+  exception when invalid_parameter_value then null;
+  end;
+  begin
+    perform public.register_debt_payment('70000000-0000-0000-0000-000000000001', 100, false, '2026-12-10', 'pix', null, '');
+    raise exception 'FALHA: aceitou origem inventada';
+  exception when invalid_parameter_value then null;
+  end;
+  begin
+    perform public.register_debt_payment('70000000-0000-0000-0000-000000000001', 100, false, null, 'manual', null, '');
+    raise exception 'FALHA: aceitou data vazia';
+  exception when invalid_parameter_value then null;
+  end;
+  if (select count(*) from public.debt_payments) <> n then
+    raise exception 'FALHA: recusa gravou histórico';
+  end if;
+end $$;
+
+-- 6) Outra conta não vê nem mexe nas dívidas e pagamentos da primeira
+select pg_temp.login('00000000-0000-0000-0000-0000000000d2') \g /dev/null
+do $$ begin
+  if exists (select 1 from public.debt_payments) then
+    raise exception 'FALHA: outra conta vê pagamentos alheios';
+  end if;
+  begin
+    perform public.register_debt_payment('70000000-0000-0000-0000-000000000001', 100, false, '2026-12-10', 'manual', null, '');
+    raise exception 'FALHA: outra conta abateu dívida alheia';
+  exception when no_data_found then null;
+  end;
+  begin
+    perform public.undo_debt_payment((select id from public.debt_payments limit 1));
+    raise exception 'FALHA: outra conta desfez pagamento alheio';
+  exception when no_data_found then null;
+  end;
+end $$;
+
+-- 7) Sem o segundo fator, nada passa
+select pg_temp.login('00000000-0000-0000-0000-0000000000d1') \g /dev/null
+set local request.jwt.claims = '{"aal":"aal1"}';
+do $$ begin
+  begin
+    perform public.register_debt_payment('70000000-0000-0000-0000-000000000001', 100, false, '2026-12-10', 'manual', null, '');
+    raise exception 'FALHA: abateu sem segundo fator';
+  exception when insufficient_privilege then null;
+  end;
+  if exists (select 1 from public.debt_payments) then
+    raise exception 'FALHA: leu pagamentos sem segundo fator';
+  end if;
+end $$;
+
+rollback;
+\echo 'rls_pagamentos_dividas: OK'
