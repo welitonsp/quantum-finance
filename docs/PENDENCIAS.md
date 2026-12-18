@@ -4,7 +4,7 @@
 
 **Fila operacional para Claude Code, Codex e revisores.** Corte em [6df9a65](https://github.com/welitonsp/quantum-finance/commit/6df9a65c7c84409a43dc4f278f8f00c3172afc76). Leia a [auditoria com evidências e testes](audit/REVISAO-2026-12-15.md) e o [inventário](audit/inventario-2026-12-15.csv). Esta fila prevalece sobre as ordens e estados anteriores no mesmo arquivo. O histórico conserva os critérios de domínio que ainda se aplicam.
 
-**Incidente de repositório, 17/12.** O módulo de IR feito na Calculadora AC4 saiu de lá (v104) e nada foi copiado para cá. A conferência do motor do Quantum contra os erros encontrados está no [relatório](audit/INCIDENTE-IR-CALCULADORA-AC4.md): IR-002 corrigido no [#1012](https://github.com/welitonsp/quantum-finance/pull/1012); ficam abertos IR-002b, IR-004b, IR-006b, IR-007b e IR-008b, um por PR.
+**Incidente de repositório, 17/12.** O módulo de IR feito na Calculadora AC4 saiu de lá (v104) e nada foi copiado para cá. A conferência do motor do Quantum contra os erros encontrados está no [relatório](audit/INCIDENTE-IR-CALCULADORA-AC4.md): IR-002 corrigido no [#1012](https://github.com/welitonsp/quantum-finance/pull/1012); pendências fechadas em 17/12: IR-002b (#1016), IR-004b (#1017), IR-006b (#1018), IR-007b (#1019) e IR-008b (conferido, nada a incluir).
 
 **Situação em 16/12 (manhã).** O lote de 15/12 está integrado e publicado; banco de produção em dia com a `main` (inclui as migrations da folha do #960, aplicadas em 16/12 às 08:44). Quase todos os itens abaixo dependem agora de **conferência real no app**, não de código. Trabalho de código ainda aberto: GR01 etapa 2 e as lacunas de QA01. PRs abertos: nenhum em 16/12 à tarde (#985 mesclado; #988 e #954 fechados após integração).
 
