@@ -1,0 +1,169 @@
+// Dívidas · lote D — pagamentos de dívidas achados nos lançamentos importados.
+// Dados fictícios; taxa zero para a parcela esperada ser exata.
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Debt } from '../../hooks/useDebts';
+import type { Transaction } from '../../shared/types/transaction';
+import type { Centavos } from '../../shared/types/money';
+
+const sb = vi.hoisted(() => {
+  const limit = vi.fn();
+  const is = { limit };
+  const not = { is: vi.fn(() => is) };
+  const select = { not: vi.fn(() => not) };
+  return { rpc: vi.fn(), from: vi.fn(() => ({ select: vi.fn(() => select) })), limit };
+});
+const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
+
+vi.mock('../../shared/api/supabase/client', () => ({ getSupabase: () => ({ rpc: sb.rpc, from: sb.from }) }));
+vi.mock('../../shared/config/backend', () => ({ DATA_BACKEND: 'supabase' }));
+vi.mock('../../hooks/supabase/useSupabaseTable', () => ({
+  notifyLocalChange: vi.fn(),
+  tableChannelName: (table: string, uid: string) => `${table}:${uid}`,
+}));
+vi.mock('../../shared/lib/txDate', () => ({ todayLocalISO: () => '2026-12-18' }));
+vi.mock('react-hot-toast', () => ({ default: toast }));
+vi.mock('../../shared/lib/firebaseErrorHandling', () => ({ logSanitizedFirebaseError: vi.fn() }));
+
+import { debtKeywords, findDebtPaymentCandidates, importAmortizationCents, scoreMatch } from './debtPaymentMatch';
+import DebtImportSuggestions from './DebtImportSuggestions';
+
+function debt(over: Partial<Debt> & Pick<Debt, 'id' | 'name'>): Debt {
+  return {
+    uid: 'u1', creditor: '', totalCents: 1200000 as Centavos, remainingCents: 1000000 as Centavos,
+    interestRate: 0, installments: 24, paidInstallments: 4, dueDayOfMonth: 10, startDate: '2026-01-10',
+    category: 'emprestimo', active: true, createdAt: '', updatedAt: '',
+    ...over,
+  };
+}
+function tx(over: Partial<Transaction> & Pick<Transaction, 'id' | 'description'>): Transaction {
+  return { type: 'saida', category: 'Outros', date: '2026-12-10', value_cents: 50000 as Centavos, schemaVersion: 2, ...over } as Transaction;
+}
+
+// parcela esperada: 1.000.000 / 20 = 50.000 (R$ 500,00)
+const consignado = debt({ id: 'd1', name: 'Empréstimo Caixa', creditor: 'Caixa Econômica' });
+const carro = debt({ id: 'd2', name: 'Financiamento carro', creditor: 'Banco Azul', remainingCents: 3000000 as Centavos, installments: 40, paidInstallments: 10 });
+
+const base = {
+  debts: [consignado, carro],
+  linkedTransactionIds: new Set<string>(),
+  dismissedTransactionIds: new Set<string>(),
+  todayISO: '2026-12-18',
+};
+
+describe('Dívidas · lote D — motor', () => {
+  it('palavras da dívida ignoram termos genéricos e o marcador do contracheque', () => {
+    expect(debtKeywords({ name: 'Empréstimo Caixa (rubrica 123456)', creditor: 'Banco Azul' })).toEqual(['CAIXA', 'AZUL']);
+  });
+
+  it('precisa de dois sinais: nome+palavra, nome+valor ou palavra+valor', () => {
+    expect(scoreMatch('PARCELA EMPRESTIMO CAIXA', 12345, consignado)).toBe(3);
+    expect(scoreMatch('CAIXA ECONOMICA', 50000, consignado)).toBe(4);
+    expect(scoreMatch('PRESTACAO 05/24', 50200, consignado)).toBe(3);
+    expect(scoreMatch('MERCADO CAIXA', 12345, consignado)).toBe(0);
+    expect(scoreMatch('PADARIA', 50000, consignado)).toBe(0);
+  });
+
+  it('acha o pagamento certo e deixa de fora fatura, cartão, parcelado, entrada, antigos e já ligados', () => {
+    const list = findDebtPaymentCandidates({
+      ...base,
+      linkedTransactionIds: new Set(['t-ligado']),
+      dismissedTransactionIds: new Set(['t-ignorado']),
+      transactions: [
+        tx({ id: 't1', description: 'PARC EMPRESTIMO CAIXA 05/24' }),
+        tx({ id: 't2', description: 'FINANC VEICULO BANCO AZUL', value_cents: 100000 as Centavos, date: '2026-12-05' }),
+        tx({ id: 't-fatura', description: 'PAGTO FATURA CAIXA', paidInvoiceMonth: '2026-12' }),
+        tx({ id: 't-cartao', description: 'EMPRESTIMO CAIXA', cardId: 'c1' }),
+        tx({ id: 't-parcelado', description: 'LOJA PARC 03/10 CAIXA', installmentGroupId: 'g1' }),
+        tx({ id: 't-entrada', description: 'EMPRESTIMO CAIXA', type: 'entrada' }),
+        tx({ id: 't-velho', description: 'EMPRESTIMO CAIXA', date: '2026-08-01' }),
+        tx({ id: 't-futuro', description: 'EMPRESTIMO CAIXA', date: '2026-12-25' }),
+        tx({ id: 't-ligado', description: 'EMPRESTIMO CAIXA' }),
+        tx({ id: 't-ignorado', description: 'EMPRESTIMO CAIXA' }),
+      ],
+    });
+    expect(list.map(c => [c.transactionId, c.debtId])).toEqual([['t1', 'd1'], ['t2', 'd2']]);
+    expect(list[0]).toMatchObject({ amountCents: 50000, dateISO: '2026-12-10', source: 'extrato', alternativeDebtIds: [] });
+  });
+
+  it('empate entre dívidas vira escolha; dívida quitada não entra', () => {
+    const list = findDebtPaymentCandidates({
+      ...base,
+      debts: [consignado, debt({ id: 'd3', name: 'Outro empréstimo', creditor: 'Caixa' }), debt({ id: 'd4', name: 'Quitada Caixa', active: false })],
+      transactions: [tx({ id: 't1', description: 'EMPRESTIMO CAIXA', value_cents: 99 as Centavos })],
+    });
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({ debtId: 'd1', alternativeDebtIds: ['d3'] });
+  });
+});
+
+describe('Dívidas · lote D — quanto sai do saldo', () => {
+  it('sem taxa, abate o valor pago; com taxa, só a amortização; a última parcela quita', () => {
+    expect(importAmortizationCents(50000, consignado)).toBe(50000);
+    // saldo 1.000.000 a 2% a.m. → juros 20.000; parcela 62.000 amortiza 42.000
+    expect(importAmortizationCents(62000, { ...consignado, interestRate: 0.02 })).toBe(42000);
+    // parcela menor que os juros: abate ao menos 1 centavo, nunca negativo
+    expect(importAmortizationCents(10000, { ...consignado, interestRate: 0.02 })).toBe(1);
+    expect(importAmortizationCents(30000, { ...consignado, paidInstallments: 23 })).toBe(1000000);
+    expect(importAmortizationCents(2000000, consignado)).toBe(1000000);
+    expect(importAmortizationCents(500, { ...consignado, remainingCents: 0 as never })).toBe(0);
+  });
+});
+
+describe('Dívidas · lote D — tela', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    window.localStorage.clear();
+    sb.limit.mockResolvedValue({ data: [{ transaction_id: 't-ligado' }], error: null });
+  });
+
+  const transactions = [
+    tx({ id: 't1', description: 'PARC EMPRESTIMO CAIXA 05/24' }),
+    tx({ id: 't-ligado', description: 'PARC EMPRESTIMO CAIXA 04/24', date: '2026-11-10' }),
+  ];
+
+  it('lista o que achou e abate com um toque, ligado ao lançamento', async () => {
+    sb.rpc.mockResolvedValue({ data: { payment_id: 'p1', applied_cents: 50000, remaining_cents: 950000, paid_installments: 5, active: true }, error: null });
+    render(<DebtImportSuggestions uid="u1" debts={[consignado]} transactions={transactions} />);
+    const section = await screen.findByTestId('dividas-sugestoes');
+    expect(within(section).getAllByRole('listitem')).toHaveLength(1);
+    fireEvent.click(within(section).getByRole('button', { name: /Abater R\$\s?500,00 de Empréstimo Caixa/ }));
+    await waitFor(() => expect(sb.rpc).toHaveBeenCalledWith('register_debt_payment', {
+      p_debt_id: 'd1', p_amount_cents: 50000, p_counts_installment: true, p_paid_on: '2026-12-10',
+      p_source: 'extrato', p_transaction_id: 't1', p_note: '',
+    }));
+    await waitFor(() => expect(screen.queryByTestId('dividas-sugestoes')).toBeNull());
+    expect(toast.success).toHaveBeenCalledWith('Abatido de Empréstimo Caixa.');
+  });
+
+  it('dívida com juros: abate só a amortização e anota a parcela paga', async () => {
+    sb.rpc.mockResolvedValue({ data: { payment_id: 'p1', applied_cents: 30000, remaining_cents: 970000, paid_installments: 5, active: true }, error: null });
+    const comJuros = { ...consignado, interestRate: 0.02 };
+    render(<DebtImportSuggestions uid="u1" debts={[comJuros]} transactions={transactions} />);
+    const section = await screen.findByTestId('dividas-sugestoes');
+    expect(within(section).getByText(/Abate R\$\s?300,00 do saldo/)).toBeTruthy();
+    fireEvent.click(within(section).getByRole('button', { name: /Abater R\$\s?500,00 de Empréstimo Caixa/ }));
+    await waitFor(() => expect(sb.rpc).toHaveBeenCalledWith('register_debt_payment', expect.objectContaining({
+      p_amount_cents: 30000, p_counts_installment: true, p_transaction_id: 't1',
+      p_note: expect.stringMatching(/Parcela paga de R\$\s?500,00/),
+    })));
+  });
+
+  it('Ignorar some com a sugestão e lembra na próxima visita', async () => {
+    const { unmount } = render(<DebtImportSuggestions uid="u1" debts={[consignado]} transactions={transactions} />);
+    fireEvent.click(within(await screen.findByTestId('dividas-sugestoes')).getByRole('button', { name: 'Ignorar' }));
+    expect(screen.queryByTestId('dividas-sugestoes')).toBeNull();
+    expect(sb.rpc).not.toHaveBeenCalled();
+    unmount();
+    render(<DebtImportSuggestions uid="u1" debts={[consignado]} transactions={transactions} />);
+    await waitFor(() => expect(sb.limit).toHaveBeenCalledTimes(2));
+    expect(screen.queryByTestId('dividas-sugestoes')).toBeNull();
+  });
+
+  it('se não dá para ler o que já foi abatido, não sugere nada (evita abater duas vezes)', async () => {
+    sb.limit.mockResolvedValue({ data: null, error: { code: 'XX' } });
+    render(<DebtImportSuggestions uid="u1" debts={[consignado]} transactions={transactions} />);
+    await waitFor(() => expect(sb.limit).toHaveBeenCalled());
+    expect(screen.queryByTestId('dividas-sugestoes')).toBeNull();
+  });
+});

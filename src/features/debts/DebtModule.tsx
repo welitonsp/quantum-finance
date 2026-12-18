@@ -34,11 +34,12 @@ import {
 import { logSanitizedFirebaseError } from '../../shared/lib/firebaseErrorHandling';
 import { formatPercent } from '../../utils/formatters';
 import { todayLocalISO } from '../../shared/lib/txDate';
-import type { CreditCardWithMetrics } from '../../shared/types/transaction';
+import type { CreditCardWithMetrics, Transaction } from '../../shared/types/transaction';
 import { buildCardDebts, sumCardDebts } from './cardDebts';
 import CardDebtsSection, { type CardDebtsStatus } from './CardDebtsSection';
 import DebtPaymentModal, { applyDebtPayment, type DebtPaymentInput } from './DebtPaymentModal';
 import { DebtPaymentHistory, debtPaymentsEnabled, registerDebtPayment } from './debtPayments';
+import DebtImportSuggestions from './DebtImportSuggestions';
 
 // ─── Props ────────────────────────────────────────────────────────────────────
 interface Props {
@@ -47,6 +48,8 @@ interface Props {
   cards?: readonly CreditCardWithMetrics[];
   /** Se o saldo dos cartões pode ser mostrado (histórico completo e cartões confirmados). */
   cardsStatus?: CardDebtsStatus;
+  /** Lote D: lançamentos para achar pagamentos de dívidas importados. */
+  transactions?: readonly Transaction[];
 }
 
 // ─── Category labels ──────────────────────────────────────────────────────────
@@ -502,7 +505,7 @@ function PayoffPlanner({ debts, defaultBudgetCents }: { debts: Debt[]; defaultBu
 }
 
 // ─── DebtModule ───────────────────────────────────────────────────────────────
-export default function DebtModule({ uid, cards, cardsStatus }: Props) {
+export default function DebtModule({ uid, cards, cardsStatus, transactions }: Props) {
   const { debts, loading, addDebt, updateDebt, deleteDebt } = useDebts(uid);
   const [isAddOpen,     setIsAddOpen]     = useState(false);
   const [processingId,  setProcessingId]  = useState<string | null>(null);
@@ -646,6 +649,10 @@ export default function DebtModule({ uid, cards, cardsStatus }: Props) {
       </SummaryTiles>
 
       {cards !== undefined && cardsStatus !== undefined && <CardDebtsSection status={cardsStatus} cardDebts={cardDebts} />}
+
+      {historyUid && transactions && activeDebts.length > 0 && (
+        <DebtImportSuggestions uid={historyUid} debts={activeDebts} transactions={transactions} />
+      )}
 
       {/* Plano de quitação (avalanche × bola de neve) */}
       {activeDebts.length > 0 && (
