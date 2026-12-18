@@ -25,17 +25,17 @@ Em 13/12/2026 um módulo de IR (IRRF mensal, 13º, ajuste anual e leitura do PDF
 | IR-005 | Mês guardado sobrescrevia o anterior | **Não se aplica.** `payroll_monthly_records` é único por fonte + competência + revisão e por hash do arquivo. |
 | IR-006 | PDF lido sem limites, na thread principal | **Parcial.** `readRhnetPayslip.ts` limita 2 MB, 12 páginas e 20 mil células, confere `%PDF-` e usa o worker do pdf.js com `stopAtErrors`. **Falta** um tempo máximo de leitura. |
 | IR-007 | Moléstia grave zerava toda a renda | **Não se aplica.** Não há chave global; cada provento é classificado como tributável ou isento. **Falta** um fluxo guiado que só ofereça a isenção a proventos de aposentadoria, reforma ou pensão. |
-| IR-008 | Dados do IR fora do backup | **Parcial.** A folha salva entra na cópia e na exclusão de dados (#960). As escolhas de classificação da ficha anual ficam no aparelho; conferir se entram na cópia. |
+| IR-008 | Dados do IR fora do backup | **Não se aplica** (conferido em 17/12). A folha salva entra na cópia e na exclusão de dados (#960, RPC `payroll_copy_manifest`), inclusive a categoria de cada desconto. As escolhas de classificação da ficha anual **não são gravadas em lugar nenhum**: vivem só na memória da tela e somem ao recarregar, então não há o que copiar. Se um dia forem guardadas, têm de entrar no manifesto da cópia. |
 
 Outra diferença encontrada: a calculadora montava a tabela anual multiplicando a mensal por 12, o que dá parcelas a deduzir até R$ 0,10 diferentes das oficiais. O Quantum usa os valores publicados pela Receita (`rules2026.ts`).
 
 ## Pendências abertas por este incidente
 
-- [ ] IR-002b · Campo "proventos de reserva, reforma, aposentadoria ou pensão (65 anos ou mais)" e meses de direito na tela do ajuste anual; parcela isenta do 13º com fundamento.
-- [ ] IR-004b · Fundamento legal (ou "a revisar") ao lado de cada tipo sugerido na ficha anual.
-- [ ] IR-006b · Tempo máximo na leitura do PDF do RHNet, com mensagem clara.
-- [ ] IR-007b · Isenção por moléstia grave guiada e restrita a proventos de aposentadoria, reforma ou pensão (Lei 7.713/1988, art. 6º, XIV).
-- [ ] IR-008b · Conferir se as classificações da ficha anual entram na cópia de dados; se não, incluir.
+- [x] IR-002b · Campo "proventos de reserva, reforma, aposentadoria ou pensão (65 anos ou mais)" e meses de direito na tela do ajuste anual; parcela isenta do 13º com fundamento. [#1016](https://github.com/welitonsp/quantum-finance/pull/1016): parcela do 13º até R$ 1.903,98, informativa (RIR/2018, art. 700, IV, c/c art. 711).
+- [x] IR-004b · Fundamento legal (ou "a revisar") ao lado de cada tipo sugerido na ficha anual. [#1017](https://github.com/welitonsp/quantum-finance/pull/1017).
+- [x] IR-006b · Tempo máximo na leitura do PDF do RHNet, com mensagem clara. [#1018](https://github.com/welitonsp/quantum-finance/pull/1018): 20 s.
+- [x] IR-007b · Isenção por moléstia grave guiada e restrita a proventos de aposentadoria, reforma ou pensão (Lei 7.713/1988, art. 6º, XIV). [#1019](https://github.com/welitonsp/quantum-finance/pull/1019): ativa recusada, laudo oficial (Lei 9.250/1995, art. 30), pensão pelo inciso XXI, marcação um a um.
+- [x] IR-008b · Conferir se as classificações da ficha anual entram na cópia de dados; se não, incluir. Conferido: não são gravadas (ver IR-008 acima). Nada a incluir. As preferências do R9 (conta e dia do pagamento por fonte, sem valores) ficam só no aparelho.
 
 ## Dados pessoais
 
