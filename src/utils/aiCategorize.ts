@@ -93,7 +93,9 @@ export function categorizeTransaction(
  * RULE: exactly 1 Cloud Function call per file import.
  */
 export async function batchCategorizeDescriptions(
-  descriptions: string[]
+  descriptions: string[],
+  /** Categorias criadas pela pessoa; a IA pode sugerir uma delas. */
+  userCategories: readonly string[] = [],
 ): Promise<Record<string, string>> {
   const unique = [...new Set(descriptions.filter(d => d?.trim()))];
   if (!unique.length) return {};
@@ -106,7 +108,7 @@ export async function batchCategorizeDescriptions(
   });
 
   try {
-    const results = await GeminiService.categorizeTransactionsBatch(pseudoTxs);
+    const results = await GeminiService.categorizeTransactionsBatch(pseudoTxs, userCategories);
     const map: Record<string, string> = {};
     results.forEach(r => {
       const description = descriptionByOpaqueId.get(r.id);

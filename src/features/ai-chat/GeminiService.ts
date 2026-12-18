@@ -85,13 +85,20 @@ export class GeminiService {
 
   // ── MOTOR 1 — Categorização Automática em Batch ───────────────────────────
   static async categorizeTransactionsBatch(
-    transactions: Pick<Transaction, 'id' | 'description'>[]
+    transactions: Pick<Transaction, 'id' | 'description'>[],
+    /** Nomes das categorias criadas pela pessoa, para a IA poder sugeri-las. */
+    userCategories: readonly string[] = [],
   ): Promise<CategorizeResult[]> {
     if (!transactions?.length) return [];
 
     const safeRows = buildSafePromptRows(transactions);
+    const categories = [...new Set(userCategories.map(name => name.trim()).filter(Boolean))];
     try {
-      const result = await callAi('categorizeTransactionsBatch', { transactions: safeRows }, 30);
+      const result = await callAi(
+        'categorizeTransactionsBatch',
+        categories.length > 0 ? { transactions: safeRows, categories } : { transactions: safeRows },
+        30,
+      );
       return Array.isArray(result) ? (result as CategorizeResult[]) : [];
     } catch (error) {
       logSanitizedFirebaseError('callable_ai_category', error);
