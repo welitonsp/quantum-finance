@@ -11,6 +11,9 @@
 //    função, nunca no app. Gemini tem prioridade; sem ela, usa o OpenRouter
 //    (modelo em OPENROUTER_MODEL, padrão um modelo gratuito); o modelo do Gemini
 //    pode ser trocado pelo secret GEMINI_MODEL;
+//  * provedor ocupado (503/429/tempo esgotado): até 3 tentativas dentro do prazo,
+//    a 2ª no modelo reserva gratuito (providerRetry.ts); se continuar ocupado,
+//    devolve 'unavailable' com reason 'provider_busy' em vez de falha interna;
 //  * CORS só para o domínio do app, prévias do projeto e localhost (cors.ts);
 //  * logs só com operação e código; nada do usuário (sem prompt, valor ou id).
 import { createClient } from 'npm:@supabase/supabase-js@2';
@@ -28,7 +31,17 @@ import {
 import { corsHeadersFor, parseExtraOrigins } from './cors.ts';
 import { classifyGateError } from './gateError.ts';
 import { buildProductAiPrompt, parseProductAiResponse } from './productPrompt.ts';
+import {
+  BATCH_BUDGET_MS,
+  CHAT_BUDGET_MS,
+  GEMINI_FALLBACK_MODEL,
+  isTransientProviderError,
+  modelForAttempt,
+  withProviderRetry,
+} from './providerRetry.ts';
 
+
+type CallOpts = { jsonMode?: boolean; systemInstruction?: string };
 
 type ErrorCode =
   | 'invalid-argument' | 'unauthenticated' | 'permission-denied'
@@ -54,6 +67,9 @@ function fail(code: ErrorCode, message: string, reason?: string): Response {
   return json({ error: { code, message, ...(reason ? { reason } : {}) } }, STATUS[code]);
 }
 
+const PROVIDER_BUSY_MESSAGE =
+  'A IA gratuita do Google está sobrecarregada agora. Tente de novo em alguns minutos.';
+
 function logError(op: string, code: string): void {
   console.error('[quantum-ai]', JSON.stringify({ op, code }));
 }
@@ -62,14 +78,15 @@ async function callGemini(
   apiKey: string,
   model: string,
   prompt: string,
-  opts: { jsonMode?: boolean; systemInstruction?: string },
+  opts: CallOpts,
+  timeoutMs: number,
 ): Promise<string> {
   const res = await fetch(
     `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-      signal: AbortSignal.timeout(50_000),
+      signal: AbortSignal.timeout(timeoutMs),
       body: JSON.stringify({
         ...(opts.systemInstruction ? { systemInstruction: { parts: [{ text: opts.systemInstruction }] } } : {}),
         contents: [{ role: 'user', parts: [{ text: prompt }] }],
@@ -94,7 +111,8 @@ async function callOpenRouter(
   apiKey: string,
   model: string,
   prompt: string,
-  opts: { jsonMode?: boolean; systemInstruction?: string },
+  opts: CallOpts,
+  timeoutMs: number,
 ): Promise<string> {
   const messages = [
     ...(opts.systemInstruction ? [{ role: 'system', content: opts.systemInstruction }] : []),
@@ -103,7 +121,7 @@ async function callOpenRouter(
   const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
-    signal: AbortSignal.timeout(50_000),
+    signal: AbortSignal.timeout(timeoutMs),
     body: JSON.stringify({ model, messages, temperature: opts.jsonMode ? 0.1 : 0.7 }),
   });
   if (!res.ok) throw new Error(`openrouter_http_${res.status}`);
@@ -113,19 +131,35 @@ async function callOpenRouter(
   return text;
 }
 
-type AiCaller = (prompt: string, opts: { jsonMode?: boolean; systemInstruction?: string }) => Promise<string>;
+type AiCaller = (prompt: string, opts: CallOpts & { budgetMs: number }) => Promise<string>;
 
-/** Escolhe o provedor pelos secrets: Gemini primeiro, depois OpenRouter; null se nenhum. */
+/**
+ * Escolhe o provedor pelos secrets: Gemini primeiro, depois OpenRouter; null se nenhum.
+ * Cada chamada tenta de novo quando o provedor está ocupado (providerRetry.ts).
+ */
 function pickProvider(): AiCaller | null {
   const gemini = Deno.env.get('GEMINI_API_KEY') ?? '';
   if (gemini) {
     const model = Deno.env.get('GEMINI_MODEL')?.trim() || GEMINI_MODEL;
-    return (prompt, opts) => callGemini(gemini, model, prompt, opts);
+    const fallback = Deno.env.get('GEMINI_FALLBACK_MODEL')?.trim() || GEMINI_FALLBACK_MODEL;
+    return (prompt, { budgetMs, ...opts }) => withProviderRetry(async (i, timeoutMs) => {
+      const current = modelForAttempt(i, model, fallback);
+      try {
+        return await callGemini(gemini, current, prompt, opts, timeoutMs);
+      } catch (e) {
+        // Reserva recusada (nome de modelo inválido etc.): volta ao principal.
+        if (current !== model && e instanceof Error && /_http_(400|404)$/.test(e.message)) {
+          throw new Error('fallback_unusable');
+        }
+        throw e;
+      }
+    }, { budgetMs });
   }
   const openrouter = Deno.env.get('OPENROUTER_API_KEY') ?? '';
   if (openrouter) {
     const model = Deno.env.get('OPENROUTER_MODEL') || OPENROUTER_DEFAULT_MODEL;
-    return (prompt, opts) => callOpenRouter(openrouter, model, prompt, opts);
+    return (prompt, { budgetMs, ...opts }) =>
+      withProviderRetry((_i, timeoutMs) => callOpenRouter(openrouter, model, prompt, opts, timeoutMs), { budgetMs });
   }
   return null;
 }
@@ -186,19 +220,19 @@ async function handle(req: Request): Promise<Response> {
   try {
     switch (request.op) {
       case 'chat': {
-        const reply = await callAi(buildChatPrompt(request.prompt, request.context, today), { systemInstruction: SYSTEM_PERSONA });
+        const reply = await callAi(buildChatPrompt(request.prompt, request.context, today), { systemInstruction: SYSTEM_PERSONA, budgetMs: CHAT_BUDGET_MS });
         return json({ reply });
       }
       case 'audit': {
-        const reply = await callAi(buildAuditPrompt(request.context, today), { systemInstruction: SYSTEM_PERSONA });
+        const reply = await callAi(buildAuditPrompt(request.context, today), { systemInstruction: SYSTEM_PERSONA, budgetMs: CHAT_BUDGET_MS });
         return json({ reply });
       }
       case 'classify_products': {
-        const text = await callAi(buildProductAiPrompt(request.rows), { jsonMode: true });
+        const text = await callAi(buildProductAiPrompt(request.rows), { jsonMode: true, budgetMs: BATCH_BUDGET_MS });
         return json(parseProductAiResponse(text, request.rows));
       }
       case 'categorize': {
-        const text = await callAi(buildCategorizePrompt(request.rows), { jsonMode: true });
+        const text = await callAi(buildCategorizePrompt(request.rows), { jsonMode: true, budgetMs: BATCH_BUDGET_MS });
         return json(parseCategorizeResponse(text, request.rows));
       }
     }
@@ -206,6 +240,10 @@ async function handle(req: Request): Promise<Response> {
     logError(request.op, request.op === 'classify_products' ? 'product_provider_failed' : e instanceof Error ? e.message.slice(0, 40) : 'unknown');
     // Categorização nunca quebra o fluxo: volta 'Outros' (igual à Cloud Function).
     if (request.op === 'categorize') return json(request.rows.map(t => ({ id: t.id, category: 'Outros' })));
+    // Provedor gratuito ocupado mesmo após as novas tentativas: avisa isso, não "falha interna".
+    if (request.op !== 'classify_products' && isTransientProviderError(e)) {
+      return fail('unavailable', PROVIDER_BUSY_MESSAGE, 'provider_busy');
+    }
     return fail('internal', request.op === 'audit' ? 'Falha no motor de auditoria.' : 'Falha no núcleo de IA.');
   }
 }
