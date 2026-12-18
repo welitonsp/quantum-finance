@@ -114,12 +114,12 @@ begin
   for i in 1 .. v_n - 1 loop
     insert into public.transactions (
       user_id, description, value_cents, type, category, date, account_id, card_id,
-      tags, source, competencia, paid_invoice_month, reconciliation_status, reconciled_at,
+      is_recurring, tags, source, competencia, paid_invoice_month, reconciliation_status, reconciled_at,
       split_group_id
     ) values (
       v_uid, v_tx.description, (p_parts -> i ->> 'value_cents')::bigint, v_tx.type,
       btrim(p_parts -> i ->> 'category'), v_tx.date, v_tx.account_id, v_tx.card_id,
-      v_tx.tags, v_tx.source, v_tx.competencia, v_tx.paid_invoice_month,
+      v_tx.is_recurring, v_tx.tags, v_tx.source, v_tx.competencia, v_tx.paid_invoice_month,
       v_tx.reconciliation_status, v_tx.reconciled_at, v_group
     ) returning id into v_new_id;
     v_ids := array_append(v_ids, v_new_id);
