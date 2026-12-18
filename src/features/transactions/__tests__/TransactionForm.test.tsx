@@ -28,6 +28,8 @@ const CATEGORIES: UserCategory[] = [
   { id: 'c-diversos', uid: 'u', name: 'Diversos', normalizedName: 'diversos', type: 'ambos',   color: '#64748b', icon: '📦', isDefault: true, isActive: true },
   { id: 'c-mercado',  uid: 'u', name: 'Mercado',  normalizedName: 'mercado',  type: 'saida',   color: '#f59e0b', icon: '🛒', isDefault: true, isActive: true },
   { id: 'c-salario',  uid: 'u', name: 'Salário',  normalizedName: 'salario',  type: 'entrada', color: '#10b981', icon: '💰', isDefault: true, isActive: true },
+  // criada pela pessoa em Configurações
+  { id: 'c-energia',  uid: 'u', name: 'Energia',  normalizedName: 'energia',  type: 'saida',   color: '#64748b', icon: '•',  isDefault: false, isActive: true },
 ];
 
 vi.mock('../../../hooks/useCategories', () => ({
@@ -218,6 +220,26 @@ describe('TransactionForm', () => {
 
     expect(screen.queryByRole('button', { name: /Mercado/ })).toBeNull();
     expect(screen.getByRole('button', { name: /Diversos/ })).toBeTruthy();
+  });
+
+  it('mostra primeiro as categorias criadas pela pessoa', () => {
+    setup();
+    expect(screen.getByText('Suas categorias')).toBeTruthy();
+    const names = screen.getAllByRole('button')
+      .map(button => button.textContent ?? '')
+      .filter(text => /Energia|Mercado|Diversos/.test(text));
+    expect(names[0]).toMatch(/Energia/);
+  });
+
+  it('busca sem resultado no tipo atual avisa que a categoria existe no outro tipo', () => {
+    setup();
+    fireEvent.click(screen.getByRole('button', { name: /Receita/ }));
+    fireEvent.change(screen.getByPlaceholderText('Buscar categoria...'), { target: { value: 'ener' } });
+    expect(screen.getByText(/“Energia” está cadastrada como despesa/)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Usar como despesa' }));
+    expect(screen.queryByText(/está cadastrada como/)).toBeNull();
+    expect(screen.getByRole('button', { name: /Energia/ })).toBeTruthy();
   });
 
   it('Esc chama onCancelEdit', () => {

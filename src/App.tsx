@@ -12,6 +12,7 @@ import { PrivateMoneyWorkspace, privateMoneyWorkspaceTitle } from './components/
 import { usePrivacy } from './contexts/PrivacyContext';
 import { NavigationProvider, useNavigation } from './contexts/NavigationContext';
 import { useTransactions } from './hooks/useTransactions';
+import { useAutoLoadFullHistory, isAutoLoadPausedForE2E } from './hooks/useAutoLoadFullHistory';
 import { useFinancialData } from './hooks/useFinancialData';
 import { DATA_BACKEND } from './shared/config/backend';
 import { useDashboardTotals } from './hooks/supabase/useDashboardTotalsSupabase';
@@ -42,6 +43,8 @@ import DashboardContent from './components/DashboardContent';
 import { getDashboardCommitmentsCoverage } from './components/dashboard/dashboardCommitmentsCoverage';
 import TransactionForm from './features/transactions/TransactionForm';
 import TransferForm from './features/transactions/TransferForm';
+import RuleFromEditPrompt, { type RuleFromEditChoice } from './features/transactions/RuleFromEditPrompt';
+import { ruleOfferFromEdit, type RuleOffer } from './features/transactions/ruleFromEdit';
 import { CHAT_NOTICE_HEIGHT, CHAT_PANEL_POSITION } from './features/ai-chat/chatPanelLayout';
 import { ConversationMemory } from './features/ai-chat/ConversationMemory';
 import CategorySettings from './components/CategorySettings';
@@ -221,7 +224,9 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
   useEffect(() => safeStorageSet('quantum_onboarding_dismissed', onboardingDismissed), [onboardingDismissed]);
 
   // Regras do usuário aplicadas em writes manuais; importação passa pelo LedgerService.
-  const { asUserRules: userCategoryRules } = useCategoryRules(safeUID);
+  const {
+    asUserRules: userCategoryRules, rules: categoryRules, addRule, removeRule,
+  } = useCategoryRules(safeUID);
   const { categories } = useCategories(safeUID);
   const [serverCategoryFilter, setServerCategoryFilter] = useState('');
   const serverSearch = serverCategoryFilter.trim()
@@ -237,6 +242,16 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
     useAccounts(safeUID, DATA_BACKEND === 'supabase');
   const historyCoverage = loading || loadingAccounts ? 'loading' : transactionsError ? 'unavailable'
     : serverSearch ? 'filtered' : hasMoreTransactions ? 'partial' : 'complete';
+  // Busca sozinho as páginas restantes (500 por página): sem isso, quem tem mais de
+  // 500 lançamentos ficava com IA, briefing, projeção e orçamentos pausados até clicar
+  // em "Carregar mais movimentações".
+  useAutoLoadFullHistory({
+    uid: safeUID,
+    enabled: !loading && !transactionsError && !serverSearch && !isAutoLoadPausedForE2E(),
+    hasMore: hasMoreTransactions,
+    isLoadingMore,
+    loadMore: loadMoreTransactions,
+  });
   const { recurringTasks, loading: recurringLoading, error: recurringError, readyForEstimates: recurringReady } = useRecurring(safeUID);
   // Espelho realtime do consentimento de IA (gate real é server-trusted, fail-closed).
   const { aiGranted: aiConsentGranted, loading: aiConsentLoading } = useAiConsent(safeUID);
@@ -297,6 +312,32 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
     transactionToEdit, setTransactionToEdit, transactionToDelete, setTransactionToDelete,
     handleImport, handleSaveTransaction, confirmDelete, handleBatchDelete,
   } = useAppLogic(user, update, add, remove, removeBatch);
+
+  // Depois de mudar a categoria de um lançamento, oferece uma regra para os
+  // próximos com o mesmo texto (e, se a pessoa quiser, muda os parecidos).
+  const [ruleOffer, setRuleOffer] = useState<RuleOffer | null>(null);
+  const saveTransaction = useCallback(async (data: Partial<Transaction>) => {
+    const previous = transactionToEdit;
+    await handleSaveTransaction(data);
+    if (previous) setRuleOffer(ruleOfferFromEdit(previous, data, categoryRules));
+  }, [transactionToEdit, handleSaveTransaction, categoryRules]);
+  const confirmRuleFromEdit = useCallback(async (choice: RuleFromEditChoice) => {
+    if (!choice.ruleExists) await addRule(choice.keyword, choice.category);
+    for (const ruleId of choice.replaceRuleIds) await removeRule(ruleId);
+    if (choice.applyToIds.length > 0) {
+      try {
+        await bulkUpdateTransactions(choice.applyToIds, { category: choice.category });
+      } catch (error) {
+        logSanitizedFirebaseError('transaction_bulk_update', error);
+        throw new Error('A regra foi criada, mas não deu para mudar os lançamentos antigos. Tente de novo pela seleção em lote.');
+      }
+      toast.success(choice.applyToIds.length === 1
+        ? 'Regra criada e 1 lançamento antigo mudado.'
+        : `Regra criada e ${choice.applyToIds.length} lançamentos antigos mudados.`);
+    } else {
+      toast.success('Regra criada. Vale para os próximos lançamentos.');
+    }
+  }, [addRule, removeRule, bulkUpdateTransactions]);
 
   const pageTabs = WORKSPACE_TABS.find(tabs => tabs.some(tab => tab.id === currentPage));
   // A primeira aba é o destino de entrada do grupo nos dois menus.
@@ -453,7 +494,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                     topExpensesData={topExpensesData}
                     monthlyGoal={monthlyGoal}
                     setMonthlyGoal={setMonthlyGoal}
-                    onSaveTransaction={handleSaveTransaction}
+                    onSaveTransaction={saveTransaction}
                     onEditTransaction={openEditTransaction}
                     onDeleteRequest={setTransactionToDelete}
                     onBatchDelete={handleBatchDelete}
@@ -751,11 +792,20 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
         <TransactionForm
           key={transactionToEdit ? `edit:${transactionToEdit.id ?? 'prefill'}` : 'new'}
           uid={safeUID}
-          onSave={handleSaveTransaction}
+          onSave={saveTransaction}
           editingTransaction={transactionToEdit}
           keyboardSuspended={isCommandPaletteOpen}
           onCancelEdit={handleCloseForm}
           creditCards={creditCards}
+        />
+      )}
+      {!isPrivacyMode && ruleOffer && (
+        <RuleFromEditPrompt
+          offer={ruleOffer}
+          transactions={transactions}
+          rules={categoryRules}
+          onConfirm={confirmRuleFromEdit}
+          onClose={() => setRuleOffer(null)}
         />
       )}
       {!isPrivacyMode && isTransferFormOpen && (
