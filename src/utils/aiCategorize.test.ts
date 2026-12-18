@@ -70,6 +70,28 @@ function tx(desc: string, cat: string): Transaction {
   } as Transaction;
 }
 
+describe('batchCategorizeDescriptions com categorias da pessoa', () => {
+  beforeEach(() => {
+    vi.mocked(GeminiService.categorizeTransactionsBatch).mockReset();
+  });
+
+  it('envia as categorias criadas pela pessoa junto com o lote', async () => {
+    vi.mocked(GeminiService.categorizeTransactionsBatch).mockResolvedValue([
+      { id: 'tx_0', category: 'Igreja' },
+    ]);
+    const result = await batchCategorizeDescriptions(['Dízimo dezembro'], ['Igreja', 'Cachorro']);
+    expect(result).toEqual({ 'Dízimo dezembro': 'Igreja' });
+    const call = vi.mocked(GeminiService.categorizeTransactionsBatch).mock.calls[0];
+    expect(call?.[1]).toEqual(['Igreja', 'Cachorro']);
+  });
+
+  it('sem categorias da pessoa, manda lista vazia', async () => {
+    vi.mocked(GeminiService.categorizeTransactionsBatch).mockResolvedValue([]);
+    await batchCategorizeDescriptions(['Padaria']);
+    expect(vi.mocked(GeminiService.categorizeTransactionsBatch).mock.calls[0]?.[1]).toEqual([]);
+  });
+});
+
 describe('categorizeTransaction', () => {
   it('retorna undefined para descrição vazia ou só espaços', () => {
     expect(categorizeTransaction('', [], [])).toBeUndefined();
