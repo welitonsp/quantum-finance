@@ -88,6 +88,7 @@ describe('Dívidas · lote C — serviço', () => {
     expect(debtPaymentErrorFrom({ code: '23505' }).code).toBe('duplicate');
     expect(debtPaymentErrorFrom({ code: 'P0002' }).code).toBe('not_found');
     expect(debtPaymentErrorFrom({ code: '22023', details: 'debt_closed' }).code).toBe('closed');
+    expect(debtPaymentErrorFrom({ code: '22023', details: 'final_installment_short' }).message).toMatch(/última parcela precisa quitar o saldo/);
     expect(debtPaymentErrorFrom({ code: 'XX', message: 'stack interno' }).message).toBe('Não foi possível salvar o pagamento.');
   });
 

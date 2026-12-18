@@ -71,7 +71,7 @@ export interface RegisterDebtPaymentInput {
   note?: string;
 }
 
-export type DebtPaymentErrorCode = 'closed' | 'duplicate' | 'not_found' | 'already_undone' | 'unknown';
+export type DebtPaymentErrorCode = 'closed' | 'duplicate' | 'not_found' | 'already_undone' | 'final_installment_short' | 'unknown';
 
 export class DebtPaymentError extends Error {
   readonly code: DebtPaymentErrorCode;
@@ -115,6 +115,9 @@ export function debtPaymentErrorFrom(error: unknown): DebtPaymentError {
   if (e.code === 'P0002') return new DebtPaymentError('not_found', 'Dívida ou pagamento não encontrado.');
   if (e.details === 'debt_closed') return new DebtPaymentError('closed', 'Essa dívida já está quitada.');
   if (e.details === 'already_undone') return new DebtPaymentError('already_undone', 'Esse pagamento já foi desfeito.');
+  if (e.details === 'final_installment_short') {
+    return new DebtPaymentError('final_installment_short', 'A última parcela precisa quitar o saldo. Para um pagamento parcial, desmarque "Contar como parcela paga".');
+  }
   return new DebtPaymentError('unknown', 'Não foi possível salvar o pagamento.');
 }
 
