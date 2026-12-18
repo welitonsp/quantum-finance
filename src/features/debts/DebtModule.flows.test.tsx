@@ -25,6 +25,7 @@ vi.mock('../../shared/components/ui', () => ({ LoadingPage: ({ label }: { label:
 vi.mock('react-hot-toast', () => ({ default: toast }));
 vi.mock('../../shared/lib/firebaseErrorHandling', () => ({ logSanitizedFirebaseError: logError }));
 
+import { applyDebtPayment } from './DebtPaymentModal';
 import DebtModule from './DebtModule';
 
 function debt(over: Partial<Debt> & Pick<Debt, 'id' | 'name'>): Debt {
@@ -287,5 +288,78 @@ describe('Controle de Dívidas — exclusão', () => {
     expect(logError).toHaveBeenCalledWith('debt_delete', expect.any(Error));
     expect(dialog()).toBeInTheDocument();
     expect(within(dialog()).getByRole('button', { name: 'Excluir' })).toBeEnabled();
+  });
+});
+
+describe('Controle de Dívidas — lote B: já pago e abater à mão', () => {
+  const fill = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+
+  it('cadastra com valor já pago e parcelas já pagas: o saldo começa no restante', async () => {
+    render(<DebtModule uid="u1" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Adicionar Dívida' }));
+    fill('Nome da dívida', 'Financiamento fictício');
+    fill('Credor', 'Banco fictício');
+    fill('Valor total (R$)', '1.000,00');
+    fill('Valor já pago (R$)', '250,00');
+    fill('Taxa de juros a.m. (%)', '0');
+    fill('Nº de parcelas', '10');
+    fill('Parcelas já pagas', '2');
+    fill('Dia do vencimento', '5');
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    await waitFor(() => expect(hook.state.addDebt).toHaveBeenCalledTimes(1));
+    expect(hook.state.addDebt.mock.calls[0]![0]).toMatchObject({ totalCents: 100000, remainingCents: 75000, paidInstallments: 2 });
+  });
+
+  it('recusa já pago maior ou igual ao total, e parcelas pagas além do prazo', async () => {
+    render(<DebtModule uid="u1" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Adicionar Dívida' }));
+    fill('Nome da dívida', 'X');
+    fill('Credor', 'Y');
+    fill('Valor total (R$)', '100,00');
+    fill('Valor já pago (R$)', '100,00');
+    fill('Taxa de juros a.m. (%)', '0');
+    fill('Nº de parcelas', '3');
+    fill('Parcelas já pagas', '3');
+    fill('Dia do vencimento', '5');
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    expect(await screen.findByText('O já pago deve ser menor que o valor total')).toBeInTheDocument();
+    expect(screen.getByText('Deve ser menor que o nº de parcelas')).toBeInTheDocument();
+    expect(hook.state.addDebt).not.toHaveBeenCalled();
+  });
+
+  it('abate o valor digitado e conta uma parcela', async () => {
+    hook.state.debts = [debt({ id: 'a', name: 'Empréstimo A', remainingCents: 50000 as Centavos, installments: 5, paidInstallments: 1 })];
+    render(<DebtModule uid="u1" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Abater pagamento' }));
+    const dialog = screen.getByRole('dialog', { name: 'Abater pagamento' });
+    fireEvent.change(within(dialog).getByLabelText('Valor pago (R$)'), { target: { value: '123,45' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Abater' }));
+    await waitFor(() => expect(hook.state.updateDebt).toHaveBeenCalledWith('a', { remainingCents: 37655, paidInstallments: 2, active: true }));
+    expect(toast.success).toHaveBeenCalledWith('Pagamento abatido.');
+  });
+
+  it('sem contar parcela, só o saldo cai; valor acima do saldo é recusado', async () => {
+    hook.state.debts = [debt({ id: 'a', name: 'Empréstimo A', remainingCents: 10000 as Centavos, installments: 5, paidInstallments: 1 })];
+    render(<DebtModule uid="u1" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Abater pagamento' }));
+    const dialog = screen.getByRole('dialog', { name: 'Abater pagamento' });
+    fireEvent.change(within(dialog).getByLabelText('Valor pago (R$)'), { target: { value: '200,00' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Abater' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Valor maior que o saldo');
+    expect(hook.state.updateDebt).not.toHaveBeenCalled();
+
+    fireEvent.click(within(dialog).getByRole('checkbox'));
+    fireEvent.change(within(dialog).getByLabelText('Valor pago (R$)'), { target: { value: '100,00' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Abater' }));
+    await waitFor(() => expect(hook.state.updateDebt).toHaveBeenCalledWith('a', { remainingCents: 0, paidInstallments: 1, active: false }));
+    expect(toast.success).toHaveBeenCalledWith('Dívida quitada!');
+  });
+});
+
+describe('applyDebtPayment', () => {
+  it('nunca deixa saldo negativo nem passa do número de parcelas', () => {
+    expect(applyDebtPayment({ remainingCents: 500 as Centavos, installments: 2, paidInstallments: 2 }, 900 as Centavos, true))
+      .toEqual({ remainingCents: 0, paidInstallments: 2, active: false });
+    expect(() => applyDebtPayment({ remainingCents: 500 as Centavos, installments: 2, paidInstallments: 0 }, 0 as Centavos, true)).toThrow();
   });
 });
