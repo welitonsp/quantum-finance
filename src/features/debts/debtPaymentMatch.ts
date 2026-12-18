@@ -135,20 +135,33 @@ export function findDebtPaymentCandidates(input: FindDebtPaymentsInput): DebtPay
 /**
  * Quanto de uma parcela paga sai do saldo devedor. A parcela traz os juros do
  * mês, que não diminuem a dívida: abater a parcela inteira quitaria antes da hora.
- * Juros do mês = saldo × taxa; o resto amortiza. A última parcela quita o saldo.
- * Sem taxa cadastrada, o valor pago inteiro abate (nunca além do saldo).
+ * Juros do mês = saldo × taxa; o resto amortiza (nunca além do saldo).
+ * Sem taxa cadastrada, o valor pago inteiro abate.
  */
 export function importAmortizationCents(
   amountCents: number,
-  debt: Pick<Debt, 'remainingCents' | 'interestRate' | 'installments' | 'paidInstallments'>,
+  debt: Pick<Debt, 'remainingCents' | 'interestRate'>,
 ): Centavos {
   const remaining = debt.remainingCents;
   if (!(remaining > 0) || !(amountCents > 0)) return 0 as Centavos;
-  if (debt.installments - debt.paidInstallments <= 1) return remaining;
   let principal = amountCents;
   if (debt.interestRate > 0 && debt.interestRate < 1) {
     const interest = new Decimal(remaining).mul(debt.interestRate).toDecimalPlaces(0, Decimal.ROUND_HALF_UP).toNumber();
     principal = amountCents - interest;
   }
   return Math.min(Math.max(principal, 1), remaining) as Centavos;
+}
+
+/**
+ * O abate de um pagamento importado: quanto sai do saldo e se conta uma parcela.
+ * A última parcela só conta se quitar o saldo; um pagamento menor entra como
+ * parcial, sem contar parcela (o banco recusaria contar).
+ */
+export function importPaymentPlan(
+  amountCents: number,
+  debt: Pick<Debt, 'remainingCents' | 'interestRate' | 'installments' | 'paidInstallments'>,
+): { abatedCents: Centavos; countsInstallment: boolean } {
+  const abatedCents = importAmortizationCents(amountCents, debt);
+  const isLast = debt.installments - debt.paidInstallments <= 1;
+  return { abatedCents, countsInstallment: !(isLast && abatedCents < debt.remainingCents) };
 }

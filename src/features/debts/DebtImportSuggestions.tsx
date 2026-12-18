@@ -8,7 +8,7 @@ import { todayLocalISO } from '../../shared/lib/txDate';
 import { formatBRL } from '../../shared/types/money';
 import type { Debt } from '../../hooks/useDebts';
 import type { Transaction } from '../../shared/types/transaction';
-import { findDebtPaymentCandidates, importAmortizationCents, type DebtPaymentCandidate } from './debtPaymentMatch';
+import { findDebtPaymentCandidates, importPaymentPlan, type DebtPaymentCandidate } from './debtPaymentMatch';
 import { DebtPaymentError, paidOnLabel, registerDebtPayment } from './debtPayments';
 
 /**
@@ -108,6 +108,21 @@ export default function DebtImportSuggestions({ uid, debts, transactions }: {
     });
   }, [uid]);
 
+  // Saldo esperado já chegou (ou a dívida sumiu): libera a dívida para novos abates.
+  useEffect(() => {
+    setAwaitingBalance(prev => {
+      const ids = Object.keys(prev);
+      if (ids.length === 0) return prev;
+      const next = { ...prev };
+      let changed = false;
+      for (const id of ids) {
+        const d = debts.find(x => x.id === id);
+        if (!d || d.remainingCents === prev[id]) { delete next[id]; changed = true; }
+      }
+      return changed ? next : prev;
+    });
+  }, [debts]);
+
   const isAwaiting = (debt: Debt): boolean => {
     const expected = awaitingBalance[debt.id];
     return expected !== undefined && debt.remainingCents !== expected;
@@ -117,14 +132,14 @@ export default function DebtImportSuggestions({ uid, debts, transactions }: {
     const debtId = choice[c.transactionId] ?? c.debtId;
     const debt = debtById.get(debtId);
     if (!debt || savingId !== null || isAwaiting(debt)) return;
-    const abated = importAmortizationCents(c.amountCents, debt);
+    const { abatedCents: abated, countsInstallment } = importPaymentPlan(c.amountCents, debt);
     if (abated <= 0) return;
     setSavingId(c.transactionId);
     try {
       const result = await registerDebtPayment(uid, {
         debtId,
         amountCents: abated,
-        countsInstallment: true,
+        countsInstallment,
         paidOn: c.dateISO,
         source: c.source,
         transactionId: c.transactionId,
@@ -158,7 +173,8 @@ export default function DebtImportSuggestions({ uid, debts, transactions }: {
           const selected = choice[c.transactionId] ?? c.debtId;
           const saving = savingId === c.transactionId;
           const selectedDebt = debtById.get(selected);
-          const abated = selectedDebt ? importAmortizationCents(c.amountCents, selectedDebt) : 0;
+          const plan = selectedDebt ? importPaymentPlan(c.amountCents, selectedDebt) : null;
+          const abated = plan?.abatedCents ?? 0;
           return (
             <li key={c.transactionId} className="rounded-xl border border-quantum-border p-3 flex flex-wrap items-center justify-between gap-3">
               <div className="min-w-0">
@@ -167,11 +183,14 @@ export default function DebtImportSuggestions({ uid, debts, transactions }: {
                   {paidOnLabel(c.dateISO)} · <span className="text-quantum-fg font-semibold">{formatBRL(c.amountCents)}</span>
                   {options.length === 1 && <> · {debtById.get(c.debtId)?.name}</>}
                 </p>
-                {abated > 0 && abated !== c.amountCents && (
+                {plan && !plan.countsInstallment && (
                   <p className="text-xs text-quantum-fgMuted">
-                    {abated > c.amountCents
-                      ? <>Última parcela: quita o saldo de {formatBRL(abated)}</>
-                      : <>Abate {formatBRL(abated)} do saldo; o resto da parcela são juros</>}
+                    Não quita o saldo da última parcela: abate {formatBRL(abated)} como pagamento parcial
+                  </p>
+                )}
+                {plan?.countsInstallment && abated > 0 && abated !== c.amountCents && (
+                  <p className="text-xs text-quantum-fgMuted">
+                    Abate {formatBRL(abated)} do saldo; o resto da parcela são juros
                   </p>
                 )}
                 {options.length > 1 && (

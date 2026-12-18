@@ -26,7 +26,7 @@ vi.mock('../../shared/lib/txDate', () => ({ todayLocalISO: () => '2026-12-18' })
 vi.mock('react-hot-toast', () => ({ default: toast }));
 vi.mock('../../shared/lib/firebaseErrorHandling', () => ({ logSanitizedFirebaseError: vi.fn() }));
 
-import { debtKeywords, findDebtPaymentCandidates, importAmortizationCents, scoreMatch } from './debtPaymentMatch';
+import { debtKeywords, findDebtPaymentCandidates, importAmortizationCents, importPaymentPlan, scoreMatch } from './debtPaymentMatch';
 import DebtImportSuggestions, { listLinkedTransactionIds } from './DebtImportSuggestions';
 
 function debt(over: Partial<Debt> & Pick<Debt, 'id' | 'name'>): Debt {
@@ -105,7 +105,10 @@ describe('Dívidas · lote D — quanto sai do saldo', () => {
     expect(importAmortizationCents(62000, { ...consignado, interestRate: 0.02 })).toBe(42000);
     // parcela menor que os juros: abate ao menos 1 centavo, nunca negativo
     expect(importAmortizationCents(10000, { ...consignado, interestRate: 0.02 })).toBe(1);
-    expect(importAmortizationCents(30000, { ...consignado, paidInstallments: 23 })).toBe(1000000);
+    // última parcela: abate só o que foi pago; menor que o saldo não conta a parcela
+    expect(importPaymentPlan(30000, { ...consignado, paidInstallments: 23 })).toEqual({ abatedCents: 30000, countsInstallment: false });
+    expect(importPaymentPlan(1000000, { ...consignado, paidInstallments: 23 })).toEqual({ abatedCents: 1000000, countsInstallment: true });
+    expect(importPaymentPlan(50000, consignado)).toEqual({ abatedCents: 50000, countsInstallment: true });
     expect(importAmortizationCents(2000000, consignado)).toBe(1000000);
     expect(importAmortizationCents(500, { ...consignado, remainingCents: 0 as never })).toBe(0);
   });
@@ -166,6 +169,22 @@ describe('Dívidas · lote D — tela', () => {
     expect(within(section).getByRole('button', { name: /Abater R\$/ })).toBeDisabled();
     rerender(<DebtImportSuggestions uid="u1" debts={[{ ...consignado, remainingCents: 950000 as Centavos, paidInstallments: 5 }]} transactions={two} />);
     await waitFor(() => expect(within(screen.getByTestId('dividas-sugestoes')).getByRole('button', { name: /Abater R\$/ })).toBeEnabled());
+  });
+
+  it('saldo novo confirmado libera a dívida; mudança posterior (desfazer) não trava de novo', async () => {
+    sb.rpc.mockResolvedValue({ data: { payment_id: 'p1', applied_cents: 50000, remaining_cents: 950000, paid_installments: 5, active: true }, error: null });
+    const two = [
+      tx({ id: 't1', description: 'PARC EMPRESTIMO CAIXA 05/24' }),
+      tx({ id: 't2', description: 'PARC EMPRESTIMO CAIXA 06/24', date: '2026-12-11' }),
+    ];
+    const { rerender } = render(<DebtImportSuggestions uid="u1" debts={[consignado]} transactions={two} />);
+    const section = await screen.findByTestId('dividas-sugestoes');
+    fireEvent.click(within(section).getAllByRole('button', { name: /Abater R\$/ })[0]!);
+    await waitFor(() => expect(sb.rpc).toHaveBeenCalledTimes(1));
+    rerender(<DebtImportSuggestions uid="u1" debts={[{ ...consignado, remainingCents: 950000 as Centavos, paidInstallments: 5 }]} transactions={two} />);
+    // depois um desfazer devolve o saldo: a sugestão continua utilizável
+    rerender(<DebtImportSuggestions uid="u1" debts={[{ ...consignado, remainingCents: 1000000 as Centavos, paidInstallments: 4 }]} transactions={two} />);
+    await waitFor(() => expect(within(screen.getByTestId('dividas-sugestoes')).getAllByRole('button', { name: /Abater R\$/ })[0]).toBeEnabled());
   });
 
   it('lê em páginas os lançamentos já abatidos', async () => {
