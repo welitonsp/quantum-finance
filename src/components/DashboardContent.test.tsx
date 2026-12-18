@@ -960,3 +960,63 @@ describe('DashboardContent budget alerts', () => {
   });
 
 });
+
+describe('H0.1 · modo privacidade na Home', () => {
+  const MONEY = /\d{1,3}(?:\.\d{3})*,\d{2}/;
+
+  /** Texto visível + atributos lidos por leitor de tela, dica e gráfico. */
+  function exposedMoney(container: HTMLElement): string[] {
+    const found: string[] = [];
+    const text = container.textContent ?? '';
+    for (const m of text.matchAll(new RegExp(MONEY, 'g'))) found.push(`texto: ${m[0]}`);
+    container.querySelectorAll('*').forEach(el => {
+      for (const attr of ['aria-label', 'aria-valuetext', 'aria-description', 'title', 'alt', 'value']) {
+        const v = el.getAttribute(attr);
+        if (v && MONEY.test(v)) found.push(`${el.tagName.toLowerCase()}[${attr}]: ${v}`);
+      }
+    });
+    return found;
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    navigationMonth = { currentMonth: 5, currentYear: 2026 };
+    mockChallenges.mockReturnValue({ challenges: [], loading: false, updateXP: updateChallengeXP, createChallenge: vi.fn(), deleteChallenge: vi.fn() });
+    mockUseFinancialMetrics.mockReturnValue({ metrics: null, loadingMetrics: false });
+    mockUseBudgets.mockReturnValue({ budgets: [budget({ targetAmountCents: cents(10000) })], insights: [], loading: false, addBudget: vi.fn(), removeBudget: vi.fn(), updateBudget: vi.fn() });
+  });
+
+  it('com a privacidade ligada, nenhum valor em reais aparece no texto nem em atributos', () => {
+    localStorage.setItem('quantum_privacy_mode', 'true');
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date(2026, 4, 28, 12));
+      const txs = [
+        transaction({ id: 'tx-a', date: '2026-05-10', type: 'entrada', value_cents: cents(345678) }),
+        transaction({ id: 'tx-b', date: '2026-05-20', category: 'Alimentação', value_cents: cents(8500) }),
+        transaction({ id: 'tx-c', date: '2026-05-25', cardId: 'agenda-card', value_cents: cents(12000) }),
+      ];
+      const { container } = renderDashboard(txs, {
+        creditCards: [creditCardWithInvoice(12000)], creditCardScheduleStatus: 'ready', totalFaturaCents: cents(12000),
+        saldoIsCash: true, cashForecastBalanceReady: true, spendingCommitmentsStatus: 'ready',
+      });
+      expect(exposedMoney(container)).toEqual([]);
+      // A Home continua: título e aviso, sem gráficos nem regiões com valores.
+      expect(screen.getByRole('heading', { name: 'Hoje' })).toBeVisible();
+      expect(screen.getByText(/Dados ocultos pelo modo privacidade/)).toBeVisible();
+      expect(screen.queryByRole('region', { name: 'Posso gastar hoje?' })).not.toBeInTheDocument();
+      expect(container.querySelector('svg[role="img"], canvas, .recharts-wrapper')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+      localStorage.removeItem('quantum_privacy_mode');
+    }
+  });
+
+  it('controle: sem a privacidade, os mesmos dados mostram valores (o teste enxerga o vazamento)', () => {
+    localStorage.removeItem('quantum_privacy_mode');
+    const { container } = renderDashboard([transaction({ id: 'tx-b', value_cents: cents(8500) })], {
+      saldoIsCash: true, cashForecastBalanceReady: true, spendingCommitmentsStatus: 'ready',
+    });
+    expect(exposedMoney(container).length).toBeGreaterThan(0);
+  });
+});

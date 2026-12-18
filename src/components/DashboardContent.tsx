@@ -6,6 +6,8 @@ import {
 } from 'lucide-react';
 
 import { useNavigation } from '../contexts/NavigationContext';
+import { usePrivacy } from '../contexts/PrivacyContext';
+import { PrivateMoneyWorkspace } from './PrivateMoneyWorkspace';
 import { useDashboardData } from '../hooks/useFinancialData';
 import ProactiveBriefing from './ProactiveBriefing';
 import OneTouchActionsCard from './OneTouchActionsCard';
@@ -155,6 +157,7 @@ export default function DashboardContent({
   onLoadMoreHistory,
 }: Props) {
   const { currentMonth, currentYear, setCurrentPage, setCurrentMonth, setCurrentYear } = useNavigation();
+  const { isPrivacyMode } = usePrivacy();
   // ── Hero metrics from existing moduleBalances prop ────────────────────────
   const saldo    = moduleBalances?.geral?.saldo    ?? 0;
   const receitas = moduleBalances?.geral?.receitas ?? 0;
@@ -457,6 +460,13 @@ export default function DashboardContent({
       question: insightProposal.question,
     });
   }, [dailyBriefingNotice, insightProposal, user?.uid, runInsightAction]);
+
+  // H0.1 · Privacidade fail-closed: a Home continua sendo a Home, mas nenhum
+  // widget com montante, série, dica ou rótulo acessível é montado. Mascarar
+  // widget a widget deixava valores no DOM; a versão mascarada rica virá do
+  // HomeViewModel único do P14 (máscara num lugar só). Fica depois de todos os
+  // hooks para não mudar a ordem deles entre renders.
+  if (isPrivacyMode) return <PrivateMoneyWorkspace title="Hoje" />;
 
   return (
     <motion.div
