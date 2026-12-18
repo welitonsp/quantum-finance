@@ -123,13 +123,20 @@ export default function DebtImportSuggestions({ uid, debts, transactions }: {
     });
   }, [debts]);
 
+  // A escolha guardada só vale se ainda for uma das opções da sugestão (a dívida
+  // escolhida pode ter sido quitada ou apagada); senão volta à sugerida.
+  const selectedDebtId = (c: DebtPaymentCandidate): string => {
+    const saved = choice[c.transactionId];
+    return saved !== undefined && (saved === c.debtId || c.alternativeDebtIds.includes(saved)) ? saved : c.debtId;
+  };
+
   const isAwaiting = (debt: Debt): boolean => {
     const expected = awaitingBalance[debt.id];
     return expected !== undefined && debt.remainingCents !== expected;
   };
 
   const abate = async (c: DebtPaymentCandidate) => {
-    const debtId = choice[c.transactionId] ?? c.debtId;
+    const debtId = selectedDebtId(c);
     const debt = debtById.get(debtId);
     if (!debt || savingId !== null || isAwaiting(debt)) return;
     const { abatedCents: abated, countsInstallment } = importPaymentPlan(c.amountCents, debt);
@@ -170,7 +177,7 @@ export default function DebtImportSuggestions({ uid, debts, transactions }: {
       <ul className="space-y-2">
         {candidates.map(c => {
           const options = [c.debtId, ...c.alternativeDebtIds];
-          const selected = choice[c.transactionId] ?? c.debtId;
+          const selected = selectedDebtId(c);
           const saving = savingId === c.transactionId;
           const selectedDebt = debtById.get(selected);
           const plan = selectedDebt ? importPaymentPlan(c.amountCents, selectedDebt) : null;

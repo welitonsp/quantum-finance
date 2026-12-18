@@ -204,6 +204,24 @@ describe('Dívidas · lote D — tela', () => {
     await waitFor(() => expect(within(screen.getByTestId('dividas-sugestoes')).getAllByRole('button', { name: /Abater R\$/ })[0]).toBeEnabled());
   });
 
+  it('escolha de outra dívida que deixou de existir volta para a sugerida', async () => {
+    sb.rpc.mockResolvedValue({ data: { payment_id: 'p1', applied_cents: 50000, remaining_cents: 950000, paid_installments: 5, active: true }, error: null });
+    const outra = debt({ id: 'd3', name: 'Crédito Caixa', creditor: 'Caixa Econômica' });
+    const um = [tx({ id: 't1', description: 'PARC EMPRESTIMO CAIXA 05/24' })];
+    const { rerender } = render(<DebtImportSuggestions uid="u1" debts={[consignado, outra]} transactions={um} />);
+    const section = await screen.findByTestId('dividas-sugestoes');
+    const select = within(section).getByRole('combobox');
+    const other = Array.from((select as HTMLSelectElement).options).find(o => o.value !== (select as HTMLSelectElement).value)!.value;
+    fireEvent.change(select, { target: { value: other } });
+    // a dívida escolhida some (quitada ou apagada)
+    const restante = other === 'd1' ? outra : consignado;
+    rerender(<DebtImportSuggestions uid="u1" debts={[restante]} transactions={um} />);
+    const btn = within(screen.getByTestId('dividas-sugestoes')).getByRole('button', { name: /Abater R\$/ });
+    expect(btn).toBeEnabled();
+    fireEvent.click(btn);
+    await waitFor(() => expect(sb.rpc).toHaveBeenCalledWith('register_debt_payment', expect.objectContaining({ p_debt_id: restante.id })));
+  });
+
   it('lê em páginas os lançamentos já abatidos', async () => {
     const ids = (n: number, start: number) => Array.from({ length: n }, (_, i) => ({ transaction_id: `x${start + i}` }));
     sb.limit
