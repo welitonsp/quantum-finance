@@ -11,7 +11,7 @@ import type { PayrollTaxPrefill } from './tax/fromPayrollSummary';
 
 type MoneyField =
   | 'taxable' | 'withholding' | 'prepayments' | 'official' | 'private' | 'health' | 'alimony'
-  | 'decimo' | 'decimoWithholding';
+  | 'decimo' | 'decimoWithholding' | 'retire65' | 'retire65Decimo';
 
 const LABELS: Record<MoneyField, string> = {
   taxable: 'Rendimentos tributáveis no ano (sem o 13º)',
@@ -23,6 +23,8 @@ const LABELS: Record<MoneyField, string> = {
   alimony: 'Pensão alimentícia judicial',
   decimo: '13º salário',
   decimoWithholding: 'Imposto retido sobre o 13º',
+  retire65: 'Proventos de aposentadoria, pensão, reserva ou reforma a partir do mês dos 65 anos (sem o 13º)',
+  retire65Decimo: '13º desses proventos',
 };
 
 /** Ano usado quando a pessoa preenche à mão; com a ficha, vale o ano dela. */
@@ -38,6 +40,7 @@ function initialFields(prefill?: PayrollTaxPrefill): Record<MoneyField, string> 
     official: toText(i?.officialPensionCents), private: toText(i?.privatePensionCents), health: toText(i?.healthCents),
     alimony: toText(i?.alimonyCents), decimo: toText(i?.exclusive?.decimoCents),
     decimoWithholding: toText(i?.exclusive?.decimoWithholdingCents),
+    retire65: toText(i?.retirement65?.incomeCents), retire65Decimo: toText(i?.retirement65?.decimoCents),
   };
 }
 
@@ -47,10 +50,11 @@ export default function AnnualAdjustmentPanel({ prefill, uid = '' }: { prefill?:
   const hasRules = rulesFor(calendarYear) !== null;
   const [fields, setFields] = useState(() => initialFields(prefill));
   const [dependents, setDependents] = useState('0');
+  const [months65, setMonths65] = useState(() => String(prefill?.input.retirement65?.months ?? 0));
   const [education, setEducation] = useState<string[]>(['']);
   const [showTrace, setShowTrace] = useState(false);
   const [optionalOpen] = useState(() =>
-    (['alimony', 'private', 'prepayments', 'decimo', 'decimoWithholding'] as const).some(f => fields[f] !== ''));
+    (['alimony', 'private', 'prepayments', 'decimo', 'decimoWithholding', 'retire65', 'retire65Decimo'] as const).some(f => fields[f] !== ''));
 
   const parsed = useMemo(() => {
     const errors: string[] = [];
@@ -69,15 +73,22 @@ export default function AnnualAdjustmentPanel({ prefill, uid = '' }: { prefill?:
       if (value === null) { errors.push(i === 0 ? 'Instrução do titular' : `Instrução do dependente ${i}`); return 0; }
       return value;
     });
+    const months = /^\d{1,2}$/.test(months65.trim()) ? Number(months65.trim()) : null;
+    if (months === null || months > 12) errors.push('Meses com direito aos 65 anos (0 a 12)');
+    const r65 = money('retire65');
+    const r65Decimo = money('retire65Decimo');
+    if (r65 > money('taxable')) errors.push(`${LABELS.retire65}: não pode passar dos rendimentos tributáveis`);
+    if (r65Decimo > money('decimo')) errors.push(`${LABELS.retire65Decimo}: não pode passar do 13º salário`);
     const input: AnnualInput = {
       calendarYear,
       taxableIncomeCents: money('taxable'), withholdingCents: money('withholding'), prepaymentsCents: money('prepayments'),
       officialPensionCents: money('official'), privatePensionCents: money('private'), healthCents: money('health'),
       alimonyCents: money('alimony'), dependents: deps ?? 0, educationByPersonCents: educationCents,
       exclusive: { decimoCents: money('decimo'), decimoWithholdingCents: money('decimoWithholding') },
+      ...(r65 > 0 || r65Decimo > 0 ? { retirement65: { incomeCents: r65, months: months !== null && months <= 12 ? months : 0, decimoCents: r65Decimo } } : {}),
     };
-    return { input, errors };
-  }, [fields, dependents, education, calendarYear]);
+    return { input, errors: [...new Set(errors)] };
+  }, [fields, dependents, education, calendarYear, months65]);
 
   const result = useMemo(
     () => (hasRules && parsed.errors.length === 0 && parsed.input.taxableIncomeCents > 0 ? computeAnnualAdjustment(parsed.input) : null),
@@ -149,6 +160,13 @@ export default function AnnualAdjustmentPanel({ prefill, uid = '' }: { prefill?:
             Modalidade mais vantajosa: <strong>{result.best.model === 'complete' ? 'completa' : 'simplificada'}</strong>
             {' '}(completa {formatBRL(result.complete.assessedTaxCents)} · simplificada {formatBRL(result.simplified.assessedTaxCents)}).
           </p>
+          {result.retirement65Exempt.totalCents > 0 && (
+            <p className="text-sm text-quantum-fg">
+              Parcela isenta de 65 anos: <strong>{formatBRL(result.retirement65Exempt.totalCents)}</strong>
+              {' '}(ajuste {formatBRL(result.retirement65Exempt.annualCents)} · 13º {formatBRL(result.retirement65Exempt.decimoCents)}).
+              Vai em rendimentos isentos da declaração.
+            </p>
+          )}
           {partial && <p className="text-sm text-[var(--q-badge-warning-fg)]">Resultado parcial.</p>}
           {missing.length > 0 && (
             <ul className="list-disc space-y-1 pl-5 text-sm text-[var(--q-badge-warning-fg)]">
@@ -200,6 +218,21 @@ export default function AnnualAdjustmentPanel({ prefill, uid = '' }: { prefill?:
         <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
           {(['alimony', 'private', 'prepayments', 'decimo', 'decimoWithholding'] as const).map(moneyInput)}
         </div>
+
+      <fieldset className="mt-3 space-y-2">
+        <legend className="text-sm font-medium text-quantum-fg">Aposentadoria, pensão, reserva remunerada ou reforma (65 anos ou mais)</legend>
+        <p className="text-xs text-quantum-fgMuted">
+          Só esses proventos, a partir do mês em que completou 65 anos: até R$ 1.903,98 por mês ficam fora dos tributáveis, e o 13º tem parcela própria de até R$ 1.903,98
+          (Lei 7.713/1988, art. 6º, XV; RIR/2018, arts. 700, IV, e 711). Salário da ativa não entra.
+        </p>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          {(['retire65', 'retire65Decimo'] as const).map(moneyInput)}
+          <label className="block text-sm text-quantum-fgMuted">
+            Meses do ano com direito (0 a 12)
+            <input inputMode="numeric" className={input} value={months65} onChange={e => setMonths65(e.target.value)} />
+          </label>
+        </div>
+      </fieldset>
 
       <fieldset className="mt-3 space-y-2">
         <legend className="text-sm font-medium text-quantum-fg">Instrução por pessoa (teto legal aplicado a cada uma)</legend>
