@@ -19,7 +19,7 @@ export function annualPayrollPdf(
   if (!/^20\d{2}$/.test(year) || (month !== null && (!Number.isInteger(month) || month < 0 || month > 11))) return null;
   const { rows, gross, discounts, net, byType } = annualPayrollReport(payroll, filters, choices);
   const hasEarnings = rows.some(r => r.type !== null);
-  if (!rows.length || rows.some(r => !/^\d{6}$/.test(r.code) || (r.nature !== 'Provento' && r.nature !== 'Desconto'))) return null;
+  if (!rows.length || rows.some(r => !/^\d{6,7}$/.test(r.code) || (r.nature !== 'Provento' && r.nature !== 'Desconto'))) return null;
   const period = month === null ? `Ano ${year}` : `${String(month + 1).padStart(2, '0')}/${year}`;
   const pages = Math.ceil(rows.length / rowsPerPage);
   const fontResources = '/Resources << /Font << /F1 3 0 R /F2 4 0 R >> >>';

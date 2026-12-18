@@ -69,6 +69,16 @@ describe('painel do resumo para o Imposto de Renda', () => {
     expect(screen.getByLabelText(/Tributação do provento: 900001/)).toHaveValue('exempt');
     expect(screen.getByLabelText(/Tributação do provento: 900004/)).toHaveValue('pending');
   });
+
+  it('IR-004b: tipo sugerido mostra o fundamento legal com link oficial', () => {
+    render(<Harness />);
+    fireEvent.click(screen.getByRole('button', { name: 'Sugerir tipos dos descontos pelo nome' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sugerir tributação dos proventos pelo nome' }));
+    const withheld = screen.getByRole('link', { name: /Lei 9\.250\/1995, art\. 12, V/ });
+    expect(withheld).toHaveAttribute('href', expect.stringMatching(/^https:\/\/www\.planalto\.gov\.br\//));
+    expect(screen.getByRole('link', { name: /art\. 6º, II/ })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /art\. 3º, § 4º/ })).toBeInTheDocument();
+  });
   it('separa os isentos só sob pedido, deixa o 13º fora da lista e permite trocar a tributação', () => {
     render(<Harness />);
     expect(screen.getByText('Proventos a revisar: 3.')).toBeInTheDocument();

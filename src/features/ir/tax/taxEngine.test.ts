@@ -281,6 +281,26 @@ describe('Parcela isenta de 65 anos', () => {
     expect(r.taxableIncomeCents).toBe(3_000_000 - 5 * 190_398);
   });
 
+  it('A65-04: 13º de aposentadoria 65+ tem parcela isenta própria, informativa, sem mudar o ajuste', () => {
+    const input = { calendarYear: 2026, taxableIncomeCents: 12_000_000, withholdingCents: 0,
+      exclusive: { decimoCents: 1_000_000, decimoWithholdingCents: 150_000 } };
+    const sem = computeAnnualAdjustment({ ...input, retirement65: { incomeCents: 12_000_000, months: 12 } });
+    const com = computeAnnualAdjustment({ ...input, retirement65: { incomeCents: 12_000_000, months: 12, decimoCents: 1_000_000 } });
+    expect(com.retirement65Exempt).toEqual({ annualCents: 2_284_776, decimoCents: 190_398, totalCents: 2_475_174 });
+    expect(com.best!.assessedTaxCents).toBe(sem.best!.assessedTaxCents);
+    expect(com.warnings.join(' ')).toContain('art. 700, IV');
+    expect(sem.retirement65Exempt.decimoCents).toBe(0);
+  });
+
+  it('A65-05: 13º menor que o limite isenta só o valor; sem meses de direito, nada; acima do 13º total é recusado', () => {
+    const base = { calendarYear: 2026, taxableIncomeCents: 3_000_000, withholdingCents: 0, exclusive: { decimoCents: 150_000, decimoWithholdingCents: 0 } };
+    expect(computeAnnualAdjustment({ ...base, retirement65: { incomeCents: 3_000_000, months: 2, decimoCents: 150_000 } }).retirement65Exempt.decimoCents).toBe(150_000);
+    const zero = computeAnnualAdjustment({ ...base, retirement65: { incomeCents: 0, months: 0, decimoCents: 150_000 } });
+    expect(zero.retirement65Exempt.totalCents).toBe(0);
+    expect(zero.warnings.join(' ')).toContain('sem meses de direito');
+    expect(() => computeAnnualAdjustment({ ...base, retirement65: { incomeCents: 0, months: 1, decimoCents: 150_001 } })).toThrow(RangeError);
+  });
+
   it('A65-03: meses fora de 0–12 são recusados', () => {
     expect(() => computeAnnualAdjustment({ calendarYear: 2026, taxableIncomeCents: 1_000_000, withholdingCents: 0, retirement65: { incomeCents: 1, months: 13 } })).toThrow(RangeError);
   });

@@ -25,3 +25,16 @@ create table auth.mfa_factors (
   user_id uuid not null,
   status  text not null default 'unverified'
 );
+-- Contas liberadas (migration 20261217140000): nos testes, toda conta criada em
+-- auth.users entra na lista automaticamente, para os testes antigos seguirem
+-- valendo. O teste rls_acesso_liberado.sql tira contas da lista de propósito.
+-- (Só no stub; no Supabase real a lista é mantida à mão.)
+create function auth.test_auto_allow() returns trigger language plpgsql as $$
+begin
+  if to_regclass('public.app_allowed_users') is not null then
+    execute 'insert into public.app_allowed_users (user_id) values ($1) on conflict do nothing' using new.id;
+  end if;
+  return new;
+end $$;
+create trigger test_auto_allow after insert on auth.users
+  for each row execute function auth.test_auto_allow();

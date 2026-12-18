@@ -82,7 +82,7 @@ export function useCategoryStoreSupabase(uid: string): CategoryStore {
     map: (row: CategoryRow) => mapCategoryRow(row, uid),
     loadOp: 'categories_load' as const,
   }), [uid]);
-  const { items, loading, error, refresh } = useSupabaseTable<CategoryRow, UserCategory | null>(uid, options);
+  const { items, loading, error, refreshEverywhere } = useSupabaseTable<CategoryRow, UserCategory | null>(uid, options);
   const userCategories = useMemo(
     () => items.filter((c): c is UserCategory => c !== null),
     [items],
@@ -93,7 +93,8 @@ export function useCategoryStoreSupabase(uid: string): CategoryStore {
     const db = getSupabase();
     const { data, error } = await db.from('categories').insert(toCategoryColumns(payload)).select('id').single();
     if (!error && data) {
-      await refresh();
+      // Avisa também as outras telas abertas (Movimentações, formulário etc.).
+      await refreshEverywhere();
       return (data as { id: string }).id;
     }
     if ((error as { code?: string } | null)?.code !== DUPLICATE) {
@@ -115,7 +116,7 @@ export function useCategoryStoreSupabase(uid: string): CategoryStore {
     }
     const revivedId = (revived as Array<{ id: string }> | null)?.[0]?.id;
     if (revivedId) {
-      await refresh();
+      await refreshEverywhere();
       return revivedId;
     }
 
@@ -126,11 +127,11 @@ export function useCategoryStoreSupabase(uid: string): CategoryStore {
       .select('id, name, normalized_name, type, color, icon, is_default, is_active')
       .eq('normalized_name', payload.normalizedName)
       .maybeSingle();
-    await refresh();
+    await refreshEverywhere();
     const stored = existing ? mapCategoryRow(existing as CategoryRow, uid) : null;
     if (stored) return stored;
     throw new Error('Não foi possível criar a categoria.');
-  }, [uid, refresh]);
+  }, [uid, refreshEverywhere]);
 
   const patchCategory = useCallback(async (categoryId: string, patch: CategoryPatch): Promise<void> => {
     if (!uid) throw new Error('Usuário não autenticado.');
@@ -144,8 +145,8 @@ export function useCategoryStoreSupabase(uid: string): CategoryStore {
         ? 'Essa categoria já existe.'
         : 'Não foi possível atualizar a categoria.');
     }
-    await refresh();
-  }, [uid, refresh]);
+    await refreshEverywhere();
+  }, [uid, refreshEverywhere]);
 
   const renameCategoryEverywhere = useCallback(async (
     categoryId: string,
@@ -162,9 +163,9 @@ export function useCategoryStoreSupabase(uid: string): CategoryStore {
         ? 'Essa categoria já existe.'
         : 'Não foi possível renomear a categoria.');
     }
-    await refresh();
+    await refreshEverywhere();
     return toMoveResult(data);
-  }, [uid, refresh]);
+  }, [uid, refreshEverywhere]);
 
   const deleteCategoryMovingTo = useCallback(async (
     categoryId: string,
@@ -178,9 +179,9 @@ export function useCategoryStoreSupabase(uid: string): CategoryStore {
       logSanitizedFirebaseError('category_update', error);
       throw new Error('Não foi possível excluir a categoria.');
     }
-    await refresh();
+    await refreshEverywhere();
     return toMoveResult(data);
-  }, [uid, refresh]);
+  }, [uid, refreshEverywhere]);
 
   return {
     userCategories, loading, error, insertCategory, patchCategory,

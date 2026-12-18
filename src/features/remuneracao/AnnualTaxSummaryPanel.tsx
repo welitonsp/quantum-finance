@@ -8,6 +8,7 @@ import {
   type AnnualTaxSummary, type IncomeTaxClassification, type TaxClassification,
 } from './annualTaxSummary';
 import SeriousIllnessGuide from './SeriousIllnessGuide';
+import { deductionBasis, incomeBasis, type TaxBasis } from './taxBasis';
 
 export default function AnnualTaxSummaryPanel({
   payroll, earnings, classification, onClassificationChange, income, onIncomeChange, onOpenInIR,
@@ -85,7 +86,7 @@ export default function AnnualTaxSummaryPanel({
         <summary className="cursor-pointer text-sm font-medium">Revisar os proventos do ano</summary>
         <ul aria-label="Proventos do ano" className="mt-2 divide-y divide-quantum-fgMuted/20">
           {summary.incomeRows.map(row => <li key={row.index} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
-            <span>{row.code} · {row.description}{income.suggested.has(row.index) && <span className="ml-1 text-quantum-fgMuted">(sugerido pelo nome)</span>}</span>
+            <span>{row.code} · {row.description}{income.suggested.has(row.index) && <span className="ml-1 text-quantum-fgMuted">(sugerido pelo nome · <Basis basis={incomeBasis(row.description, row.type)} />)</span>}</span>
             <span className="tabular-nums">{formatPayrollReportMoney(BigInt(row.value))}</span>
             <select aria-label={`Tributação do provento: ${row.code} ${row.description}, linha ${row.index + 1}`} className={control}
               value={row.type} onChange={event => {
@@ -121,7 +122,7 @@ export default function AnnualTaxSummaryPanel({
         <summary className="cursor-pointer text-sm font-medium">Revisar os descontos do ano</summary>
         <ul aria-label="Descontos do ano" className="mt-2 divide-y divide-quantum-fgMuted/20">
           {summary.rows.map(row => <li key={row.index} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
-            <span>{row.code} · {row.description}{suggested.has(row.index) && <span className="ml-1 text-quantum-fgMuted">(sugerido pelo nome)</span>}</span>
+            <span>{row.code} · {row.description}{suggested.has(row.index) && <span className="ml-1 text-quantum-fgMuted">(sugerido pelo nome · <Basis basis={deductionBasis(row.type)} />)</span>}</span>
             <span className="tabular-nums">{formatPayrollReportMoney(BigInt(row.value))}</span>
             <select aria-label={`Tipo de desconto para o IR: ${row.code} ${row.description}, linha ${row.index + 1}`} className={control}
               value={row.type} onChange={event => {
@@ -143,4 +144,10 @@ export default function AnnualTaxSummaryPanel({
         className="rounded border border-quantum-accent px-3 py-2 text-sm text-quantum-accent">Simular o ajuste anual na aba Imposto de Renda</button>}
     </>}
   </section>;
+}
+
+/** IR-004b: fundamento ao lado do tipo sugerido; sem fundamento certo, "a revisar". */
+function Basis({ basis }: { basis: TaxBasis | null }) {
+  if (!basis) return <>fundamento a revisar</>;
+  return <a className="underline" href={basis.url} target="_blank" rel="noreferrer noopener">{basis.norm}, {basis.provision}</a>;
 }

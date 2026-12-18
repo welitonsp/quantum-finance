@@ -25,6 +25,11 @@ export interface SupabaseTableState<T> {
   /** Falha da última leitura (null quando a leitura funcionou). */
   error: Error | null;
   refresh: () => Promise<void>;
+  /**
+   * Depois de gravar: recarrega esta tela e todas as outras abertas nesta aba que
+   * leem a mesma tabela do mesmo usuário, sem depender do tempo real do servidor.
+   */
+  refreshEverywhere: () => Promise<void>;
 }
 
 type Loaded<T> = { uid: string; items: T[] };
@@ -108,20 +113,27 @@ export function useSupabaseTable<TRow, T>(
     // Canal compartilhado: várias telas com este hook ao mesmo tempo não quebram o app.
     // Recarrega quando o canal entra: cobre mudanças entre a consulta inicial e a assinatura.
     const leaveChannel = subscribeSharedChannel(
-      `${table}:${uid}`,
+      tableChannelName(table, uid),
       [{ table: table, filter: `user_id=eq.${uid}` }],
       () => { void refresh(); },
       () => { void refresh(); },
     );
 
     const stopVisible = reloadWhenVisible(() => { void refresh(); });
+    const stopLocal = listenLocalChanges(tableChannelName(table, uid), () => { void refresh(); });
 
     return () => {
       active = false;
+      stopLocal();
       stopVisible();
       leaveChannel();
     };
   }, [uid, table, refresh]);
+
+  const refreshEverywhere = useCallback(async (): Promise<void> => {
+    notifyLocalChange(tableChannelName(table, uidRef.current));
+    await refresh();
+  }, [table, refresh]);
 
   const current = loaded.uid === uid;
   return {
@@ -131,10 +143,16 @@ export function useSupabaseTable<TRow, T>(
     readyForEstimates: !!uid && readyUid === uid,
     error,
     refresh,
+    refreshEverywhere,
   };
 }
 
 const EMPTY: never[] = [];
+
+/** Nome do canal compartilhado de uma tabela do usuário (o mesmo em todas as telas). */
+export function tableChannelName(table: string, uid: string): string {
+  return `${table}:${uid}`;
+}
 
 interface ReadResult { data: unknown; error: unknown; count?: number | null }
 
@@ -176,6 +194,32 @@ export function reloadWhenVisible(reload: () => void): () => void {
   const onVisible = () => { if (document.visibilityState === 'visible') reload(); };
   document.addEventListener('visibilitychange', onVisible);
   return () => document.removeEventListener('visibilitychange', onVisible);
+}
+
+const localListeners = new Map<string, Set<() => void>>();
+
+/**
+ * Aviso dentro da mesma aba. Cada tela tem sua própria cópia dos dados; o tempo
+ * real do servidor nem sempre avisa as outras depois de uma gravação (em 17/12 uma
+ * categoria criada em Configurações não chegou a Movimentações até recarregar a
+ * página). Quem grava avisa aqui; as leituras pedidas juntas viram uma só (sharedRead).
+ */
+function listenLocalChanges(name: string, onChange: () => void): () => void {
+  let listeners = localListeners.get(name);
+  if (!listeners) { listeners = new Set(); localListeners.set(name, listeners); }
+  const own = () => onChange();
+  listeners.add(own);
+  return () => {
+    const current = localListeners.get(name);
+    if (!current) return;
+    current.delete(own);
+    if (current.size === 0) localListeners.delete(name);
+  };
+}
+
+/** Faz todas as telas abertas que leem `name` (tabela:usuário) recarregarem. */
+export function notifyLocalChange(name: string): void {
+  localListeners.get(name)?.forEach((fn) => fn());
 }
 
 /** timestamptz ISO → epoch ms (o tipo legado aceita number). */

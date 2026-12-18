@@ -30,6 +30,7 @@ const PAGE_TITLES: Record<string, string> = {
   timeline:           'Timeline Financeira',
   planning:           'Planejamento',
   remuneracao:        'Remuneração',
+  'remuneracao-anual': 'Remuneração',
   patrimonio:         'Patrimônio & Objetivos',
   copilot:            'Quantum Intelligence',
   cofre:              'Cofre & Governança',

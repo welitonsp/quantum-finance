@@ -44,7 +44,7 @@ test('lê a impressão girada do RHNet e recusa a segunda página incompleta', a
   await page.goto('/');
   await dismissOnboardingIfPresent(page);
   await page.getByRole('navigation', { name: 'Módulos do sistema' }).getByRole('button', { name: 'Remuneração', exact: true }).click();
-  const section = page.getByRole('region', { name: 'Conferência do RHNet', exact: true });
+  const section = page.getByRole('region', { name: 'Contracheque mensal', exact: true });
   const select = async (name: 'Importar PDF' | 'Importar outro PDF', missing: boolean) => {
     const fileChooser = page.waitForEvent('filechooser');
     await section.getByRole('button', { name, exact: true }).click();
