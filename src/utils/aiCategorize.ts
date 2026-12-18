@@ -179,7 +179,7 @@ const GENERIC_BANK_WORDS = new Set([
 ]);
 
 /** Parte da descrição que sobra depois de tirar as palavras genéricas de banco. */
-function specificPart(description: string): string {
+export function specificPart(description: string): string {
   return description
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
