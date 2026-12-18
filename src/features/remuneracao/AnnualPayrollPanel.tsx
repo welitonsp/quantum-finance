@@ -33,6 +33,19 @@ export default function AnnualPayrollPanel({ payroll, format, classification, on
   classification: EarningClassification;
   onClassificationChange: (next: EarningClassification) => void;
 }) {
+  return <>
+    <AnnualOverview payroll={payroll} format={format} />
+    <AnnualPayrollComparison payroll={payroll} format={format} />
+    <AnnualEarningsCompositionPanel payroll={payroll} classification={classification} onClassificationChange={onClassificationChange} />
+  </>;
+}
+
+export function AnnualOverview({ payroll, format, present }: {
+  payroll: AnnualPayroll;
+  format: (cents: Centavos) => string;
+  present?: ReadonlySet<number>;
+}) {
+  const hasMonth = (i: number) => !present || present.has(i);
   const titleId = useId();
   const searchId = useId();
   const [filter, setFilter] = useState<Filter>('all');
@@ -56,7 +69,7 @@ export default function AnnualPayrollPanel({ payroll, format, classification, on
       <th scope="col" className="sticky left-0 top-0 z-30 min-w-[132px] bg-quantum-card px-3 py-2 text-left font-normal sm:min-w-[200px]">Rubrica</th>
       {annualMonths.map((label, i) => <th key={label} scope="col"
         className={`sticky top-0 z-20 bg-quantum-card p-0 text-right font-normal ${month === i ? 'text-quantum-fg shadow-[inset_0_-2px_0_rgb(var(--q-accent-rgb))]' : ''}`}>
-        <button type="button" aria-pressed={month === i} onClick={() => setMonth(month === i ? null : i)}
+        <button type="button" aria-pressed={month === i} onClick={() => { setSelected(null); setMonth(month === i ? null : i); }}
           className="min-h-10 w-full px-3 text-right hover:text-quantum-fg">{label}</button>
       </th>)}
       <th scope="col" className="sticky top-0 z-20 border-l border-quantum-border bg-quantum-card px-3 py-2 text-right font-normal">Total</th>
@@ -68,7 +81,7 @@ export default function AnnualPayrollPanel({ payroll, format, classification, on
     const rowTone = on ? 'bg-quantum-goldDim' : 'bg-quantum-card';
     return <tr key={key} className="border-t border-quantum-border">
       <th scope="row" className={`sticky left-0 z-10 p-0 text-left font-normal ${rowTone}`}>
-        <button type="button" aria-pressed={on} onClick={() => setSelected(on ? null : key)}
+        <button type="button" aria-pressed={on} onClick={() => { setMonth(null); setSelected(on ? null : key); }}
           className="w-full px-3 py-2 text-left hover:text-quantum-accent">
           <span className="block text-xs tabular-nums text-quantum-fgMuted">{r.code}</span>
           <span className="block whitespace-normal">{r.description}</span>
@@ -77,7 +90,7 @@ export default function AnnualPayrollPanel({ payroll, format, classification, on
       {r.months.map((v, i) => <td key={annualMonths[i]}
         className={`whitespace-nowrap px-3 py-2 text-right tabular-nums ${on ? 'bg-quantum-goldDim' : cellTone(i)} ${v === null || v === undefined ? 'text-quantum-fgMuted' : ''}`}>
         {v === null || v === undefined ? <><span aria-hidden="true">—</span><span className="sr-only">Sem valor na ficha</span></> : plain(v)}
-        {showChanges && i > 0 && <Change value={v} previous={r.months[i - 1]} />}
+        {showChanges && i > 0 && hasMonth(i) && hasMonth(i - 1) && <Change value={v} previous={r.months[i - 1]} />}
       </td>)}
       <td className={`whitespace-nowrap border-l border-quantum-border px-3 py-2 text-right font-semibold tabular-nums ${on ? 'bg-quantum-goldDim' : ''}`}>{plain(r.total)}</td>
     </tr>;
@@ -86,7 +99,7 @@ export default function AnnualPayrollPanel({ payroll, format, classification, on
   const summaryRow = (label: string, values: Centavos[], total: Centavos, tone = '') =>
     <tr className={`border-t border-quantum-border font-semibold ${tone}`}>
       <th scope="row" className="sticky left-0 z-10 bg-quantum-card px-3 py-2 text-left">{label}</th>
-      {values.map((v, i) => <td key={annualMonths[i]} className={`whitespace-nowrap px-3 py-2 text-right tabular-nums ${cellTone(i)}`}>{plain(v)}</td>)}
+      {values.map((v, i) => <td key={annualMonths[i]} className={`whitespace-nowrap px-3 py-2 text-right tabular-nums ${cellTone(i)}`}>{hasMonth(i) ? plain(v) : <span aria-label="Sem registro">—</span>}</td>)}
       <td className="whitespace-nowrap border-l border-quantum-border px-3 py-2 text-right tabular-nums">{plain(total)}</td>
     </tr>;
 
@@ -96,7 +109,7 @@ export default function AnnualPayrollPanel({ payroll, format, classification, on
   </tr>;
 
   const filterButton = (value: Filter, label: string) => <button type="button" aria-pressed={filter === value}
-    onClick={() => setFilter(value)}
+    onClick={() => { setFilter(value); setSelected(null); }}
     className={`min-h-10 rounded-[10px] border px-3 text-sm ${filter === value ? 'border-quantum-fg bg-quantum-fg text-quantum-bg' : 'border-quantum-border bg-quantum-card'}`}>{label}</button>;
 
   const max = picked ? Math.max(1, ...picked.months.map(v => Math.abs(v ?? 0))) : 1;
@@ -105,8 +118,12 @@ export default function AnnualPayrollPanel({ payroll, format, classification, on
   return <section aria-labelledby={titleId} className="space-y-4">
     <div className="space-y-1">
       <h3 id={titleId} className="text-lg font-semibold">Visão anual · {payroll.year}</h3>
-      <p role="status" className="text-sm">12 competências e total anual conferidos até o centavo.</p>
-      <p className="text-sm text-quantum-fgMuted">Estes são valores da ficha, não depósitos confirmados. A prévia não salva dados nem altera o saldo.</p>
+      {present ? <p role="status" className="text-sm text-quantum-fgMuted">
+        {present.size} de 12 meses salvos. {present.size < 12 && 'Totais parciais. Meses sem registro aparecem com traço.'}
+      </p> : <>
+        <p role="status" className="text-sm">12 competências e total anual conferidos até o centavo.</p>
+        <p className="text-sm text-quantum-fgMuted">Estes são valores da ficha, não depósitos confirmados. A prévia não salva dados nem altera o saldo.</p>
+      </>}
     </div>
     <dl className="grid grid-cols-2 gap-3 text-sm lg:grid-cols-4 [&>div]:min-w-0 [&>div]:rounded-2xl [&>div]:border [&>div]:border-quantum-border [&>div]:bg-quantum-card [&>div]:p-4 [&_dt]:text-quantum-fgMuted [&_dd]:mt-1 [&_dd]:break-words [&_dd]:text-lg [&_dd]:font-semibold [&_dd]:tabular-nums">
       <div><dt>Líquido na ficha</dt><dd className="text-quantum-accent">{format(net)}</dd></div>
@@ -124,7 +141,7 @@ export default function AnnualPayrollPanel({ payroll, format, classification, on
           <label className="flex min-h-10 items-center gap-2"><input type="checkbox" checked={showChanges} onChange={e => setShowChanges(e.currentTarget.checked)} className="h-4 w-4" />Marcar o que mudou</label>
           <label className="flex min-h-10 items-center gap-2"><input type="checkbox" checked={hideEmpty} onChange={e => setHideEmpty(e.currentTarget.checked)} className="h-4 w-4" />Ocultar rubricas vazias</label>
           <label htmlFor={searchId} className="sr-only">Buscar rubrica</label>
-          <input id={searchId} type="search" value={query} onChange={e => setQuery(e.currentTarget.value)} placeholder="Buscar rubrica"
+          <input id={searchId} type="search" value={query} onChange={e => { setQuery(e.currentTarget.value); setSelected(null); }} placeholder="Buscar rubrica"
             className="min-h-10 w-full rounded-[10px] border border-quantum-border bg-quantum-card px-3 text-base text-quantum-fg sm:w-56" />
         </div>
       </div>
@@ -143,7 +160,7 @@ export default function AnnualPayrollPanel({ payroll, format, classification, on
       <div aria-live="polite" className="space-y-3 border-t border-quantum-border px-4 py-4 text-sm">
         {picked ? <>
           <p className="font-semibold">{picked.description} <span className="font-normal text-quantum-fgMuted">· {picked.code} · total {format(picked.total)}</span></p>
-          <div aria-hidden="true" className={`flex gap-1 ${hasNegative ? 'h-24' : 'h-16'}`}>
+          <div aria-hidden="true" className={`flex gap-0.5 sm:gap-1 ${hasNegative ? 'h-24' : 'h-16'}`}>
             {picked.months.map((v, i) => {
               const cents = v ?? 0;
               const dim = month === null || month === i ? '' : 'opacity-35';
@@ -157,18 +174,17 @@ export default function AnnualPayrollPanel({ payroll, format, classification, on
             })}
           </div>
           {hasNegative && <p className="text-xs text-quantum-fgMuted">Barras abaixo da linha são valores negativos na ficha, como estornos.</p>}
-          <div aria-hidden="true" className="flex gap-1 text-[11px] text-quantum-fgMuted">{annualMonths.map(m => <span key={m} className="flex-1 text-center">{m}</span>)}</div>
+          <div aria-hidden="true" className="flex gap-0 text-[9px] sm:gap-1 sm:text-[11px] text-quantum-fgMuted">{annualMonths.map(m => <span key={m} className="min-w-0 flex-1 text-center">{m}</span>)}</div>
           <button type="button" onClick={() => { setSelected(null); setMonth(null); }} className="min-h-10 rounded-[10px] border border-quantum-border px-3">Limpar destaque</button>
         </> : month !== null ? <>
           <p className="font-semibold">{annualMonths[month]}/{payroll.year}</p>
-          <p className="tabular-nums">Bruto {format(payroll.months[month]!.gross)} · Descontos <span className="text-quantum-red">{format(payroll.months[month]!.discounts)}</span> · Líquido <span className="text-quantum-accent">{format(payroll.months[month]!.net)}</span></p>
-          <p className="text-quantum-fgMuted">Situação na ficha: {payroll.months[month]!.payment ?? 'não identificada'}.</p>
+          {!hasMonth(month) ? <p>Sem folha salva para este mês.</p> : <>
+            <p className="tabular-nums">Bruto {format(payroll.months[month]!.gross)} · Descontos <span className="text-quantum-red">{format(payroll.months[month]!.discounts)}</span> · Líquido <span className="text-quantum-accent">{format(payroll.months[month]!.net)}</span></p>
+            {!present && <p className="text-quantum-fgMuted">Situação na ficha: {payroll.months[month]!.payment ?? 'não identificada'}.</p>}
+          </>}
           <button type="button" onClick={() => setMonth(null)} className="min-h-10 rounded-[10px] border border-quantum-border px-3">Limpar destaque</button>
         </> : <p className="text-quantum-fgMuted">Toque num mês para destacar a coluna ou numa rubrica para ver a evolução no ano.</p>}
       </div>
     </div>
-
-    <AnnualPayrollComparison payroll={payroll} format={format} />
-    <AnnualEarningsCompositionPanel payroll={payroll} classification={classification} onClassificationChange={onClassificationChange} />
   </section>;
 }
