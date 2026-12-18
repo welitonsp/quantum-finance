@@ -38,6 +38,10 @@ export interface Transaction {
   installmentTotalCents?: Centavos;
   isRecurring?: boolean;
   tags?: string[];
+  /** Observação livre da pessoa (até 500 caracteres). */
+  notes?: string;
+  /** Caminho do comprovante no Storage (bucket "comprovantes"). */
+  receiptPath?: string;
   source?: 'csv' | 'ofx' | 'pdf' | 'manual';
   fitId?: string | null;
   importHash?: string;
