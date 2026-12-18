@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import CardDebtsSection from './CardDebtsSection';
 import type { Centavos } from '../../shared/types/money';
-import type { CreditCardWithMetrics } from '../../shared/types/transaction';
-import { buildCardDebts, competenciaLabel, dayMonthLabel, sumCardDebts } from './cardDebts';
+import type { CreditCardWithMetrics, Transaction } from '../../shared/types/transaction';
+import { cardsWithConfirmedPayments, buildCardDebts, competenciaLabel, dayMonthLabel, sumCardDebts } from './cardDebts';
 
 function card(id: string, over: Partial<CreditCardWithMetrics['metrics']> & { active?: boolean; name?: string } = {}): CreditCardWithMetrics {
   const { active = true, name = id, ...metrics } = over;
@@ -85,5 +85,30 @@ describe('CardDebtsSection', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Carregando lançamentos');
     rerender(<CardDebtsSection status="ready" cardDebts={[]} />);
     expect(container).toBeEmptyDOMElement();
+  });
+});
+
+describe('pagamento de fatura agendado', () => {
+  const C = 'card-agendado';
+  const t = (id: string, over: Record<string, unknown>) =>
+    ({ id, description: id, value_cents: 0, type: 'saida', category: 'Outros', cardId: C, ...over }) as unknown as Transaction;
+  const transactions = [
+    t('compra', { value_cents: 20_000, date: '2026-12-15' }),
+    t('agendado', { value_cents: 8_000, date: '2027-01-08', paidInvoiceMonth: '2026-11', accountId: 'acc' }),
+  ];
+  // Métricas como a tela de Cartões calcula hoje: já abatem o pagamento agendado.
+  const base = { ...card(C, { closedInvoiceCents: 12_000 as Centavos }), closingDay: 30, dueDay: 10 };
+
+  it('não abate da dívida antes da data do pagamento', () => {
+    const [fixed] = cardsWithConfirmedPayments([base], transactions, '2027-01-07');
+    expect(buildCardDebts(fixed ? [fixed] : [])[0]?.closedCents).toBe(20_000);
+  });
+  it('no dia do pagamento, abate', () => {
+    const [fixed] = cardsWithConfirmedPayments([base], transactions, '2027-01-08');
+    expect(buildCardDebts(fixed ? [fixed] : [])[0]?.closedCents).toBe(12_000);
+  });
+  it('cartão sem pagamento agendado fica como está', () => {
+    const other = card('outro', { faturaCents: 5_000 as Centavos });
+    expect(cardsWithConfirmedPayments([other], transactions, '2027-01-07')[0]).toBe(other);
   });
 });

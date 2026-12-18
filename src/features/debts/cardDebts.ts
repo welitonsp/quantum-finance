@@ -7,8 +7,8 @@
  * importado com o vínculo ao cartão. Puro, sem I/O. Centavos inteiros.
  */
 import type { Centavos } from '../../shared/types/money';
-import type { CreditCardWithMetrics } from '../../shared/types/transaction';
-import { futureInvoiceDueMonth } from '../../lib/cardProjection';
+import type { CreditCardWithMetrics, Transaction } from '../../shared/types/transaction';
+import { cardsWithUnconfirmedInvoicePayments, futureInvoiceDueMonth, projectCardInvoices } from '../../lib/cardProjection';
 
 export interface CardDebt {
   cardId: string;
@@ -31,6 +31,34 @@ export interface CardDebt {
 
 function safeCents(value: unknown): Centavos {
   return (typeof value === 'number' && Number.isSafeInteger(value) && value > 0 ? value : 0) as Centavos;
+}
+
+/**
+ * Pagamento de fatura com data depois de hoje (agendado) ou sem data válida ainda não abate
+ * o saldo da dívida: para esses cartões, refaz a projeção só com pagamentos até hoje.
+ */
+export function cardsWithConfirmedPayments(
+  cards: readonly CreditCardWithMetrics[], transactions: Transaction[], todayISO: string,
+): readonly CreditCardWithMetrics[] {
+  const affected = cardsWithUnconfirmedInvoicePayments(transactions, todayISO);
+  if (affected.size === 0) return cards;
+  return cards.map(card => {
+    if (!affected.has(card.id)) return card;
+    const p = projectCardInvoices({
+      cardId: card.id, closingDay: card.closingDay, dueDay: card.dueDay, limitCents: card.metrics.limitCents,
+      transactions, referenceDateISO: todayISO, paymentCutoff: 'reference-date',
+    });
+    return {
+      ...card,
+      metrics: {
+        ...card.metrics,
+        faturaCents: p.currentInvoiceCents,
+        closedInvoiceCents: p.closedInvoiceCents,
+        closedDueDateISO: p.closedDueDateISO,
+        futureInvoices: p.futureInvoices,
+      },
+    };
+  });
 }
 
 /** Cartões ativos com saldo a vencer, do maior para o menor. */

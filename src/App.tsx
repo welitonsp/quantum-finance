@@ -27,6 +27,7 @@ import { todayLocalISO } from './shared/lib/txDate';
 import { useDebts } from './hooks/useDebts';
 import { getAccountsLiabilitiesCoverage } from './features/transactions/accountsNetWorth';
 import type { CardDebtsStatus } from './features/debts/CardDebtsSection';
+import { cardsWithConfirmedPayments } from './features/debts/cardDebts';
 import { useAiConsent } from './hooks/useAiConsent';
 import { logSanitizedFirebaseError } from './shared/lib/firebaseErrorHandling';
 import { toCentavos as toBalanceCents } from './shared/schemas/financialSchemas';
@@ -271,6 +272,10 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
     : !creditCardsReady || historyCoverage === 'unavailable' ? 'unavailable'
       : historyCoverage === 'complete' ? 'ready' : historyCoverage === 'filtered' ? 'filtered' : 'partial';
   const invoiceReferenceDate = todayLocalISO();
+  const debtCards = useMemo(
+    () => currentPage === 'debts' && debtCardsStatus === 'ready' ? cardsWithConfirmedPayments(creditCards, transactions, invoiceReferenceDate) : creditCards,
+    [currentPage, debtCardsStatus, creditCards, transactions, invoiceReferenceDate],
+  );
   const accountsCardInvoiceDateUnconfirmed = useMemo(
     () => currentPage === 'accounts' && historyCoverage === 'complete' && creditCardsReady &&
       hasUnconfirmedCurrentInvoiceTotal(creditCards, transactions, invoiceReferenceDate),
@@ -655,7 +660,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                     {currentPage === 'debts'              && (
                       <DebtModule
                         uid={safeUID}
-                        cards={creditCards}
+                        cards={debtCards}
                         cardsStatus={debtCardsStatus}
                       />
                     )}
