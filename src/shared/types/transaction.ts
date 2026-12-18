@@ -36,6 +36,10 @@ export interface Transaction {
   installmentCount?: number;
   /** Valor total original do grupo em centavos (para display). */
   installmentTotalCents?: Centavos;
+  /** Liga as partes de um lançamento dividido entre categorias. */
+  splitGroupId?: string;
+  /** Valor antes da divisão — só no lançamento original, para a importação reconhecê-lo. */
+  splitTotalCents?: Centavos;
   isRecurring?: boolean;
   tags?: string[];
   source?: 'csv' | 'ofx' | 'pdf' | 'manual';

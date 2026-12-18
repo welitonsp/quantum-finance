@@ -52,6 +52,8 @@ export interface TransactionRow {
   paid_invoice_month: string | null;
   reconciliation_status: string | null;
   reconciled_at: string | null;
+  split_group_id?: string | null;
+  split_total_cents?: number | string | null;
   deleted_at: string | null;
   created_at: string | null;
   updated_at: string | null;
@@ -62,7 +64,7 @@ export const TRANSACTION_COLUMNS = [
   'from_account_id', 'to_account_id', 'installment_group_id', 'installment_index',
   'installment_count', 'installment_total_cents', 'is_recurring', 'tags', 'source', 'fit_id',
   'import_hash', 'competencia', 'paid_invoice_month', 'reconciliation_status', 'reconciled_at',
-  'deleted_at', 'created_at', 'updated_at',
+  'split_group_id', 'split_total_cents', 'deleted_at', 'created_at', 'updated_at',
 ].join(', ');
 
 const SOURCES = new Set(['csv', 'ofx', 'pdf', 'manual']);
@@ -107,6 +109,10 @@ export function mapTransactionRow(row: TransactionRow): Transaction {
   if (row.paid_invoice_month) tx.paidInvoiceMonth = row.paid_invoice_month;
   if (row.reconciliation_status === 'reconciled') tx.reconciliationStatus = 'reconciled';
   if (row.reconciled_at) tx.reconciledAt = millis(row.reconciled_at);
+  if (row.split_group_id) tx.splitGroupId = row.split_group_id;
+  if (row.split_total_cents !== null && row.split_total_cents !== undefined) {
+    tx.splitTotalCents = centsFromBigint(row.split_total_cents);
+  }
   if (row.deleted_at) {
     tx.isDeleted = true;
     tx.deletedAt = millis(row.deleted_at);
@@ -477,11 +483,12 @@ export const transactionRepoSupabase = {
         if (fitIds.length) {
           const { data, error } = await getSupabase()
             .from('transactions')
-            .select('account_id, fit_id, value_cents, type, date')
+            .select('account_id, fit_id, value_cents, split_total_cents, type, date')
             .in('fit_id', fitIds);
           if (error) fail('transaction_import', error, 'Não foi possível importar as transações.');
-          for (const r of (data ?? []) as Array<{ account_id: string | null; fit_id: string | null; value_cents: number | string; type: string; date?: string | null }>) {
-            const k = fitKey(r.account_id ?? null, r.fit_id, r.value_cents, r.type);
+          for (const r of (data ?? []) as Array<{ account_id: string | null; fit_id: string | null; value_cents: number | string; split_total_cents?: number | string | null; type: string; date?: string | null }>) {
+            // Lançamento dividido: o extrato traz o valor de antes da divisão.
+            const k = fitKey(r.account_id ?? null, r.fit_id, r.split_total_cents ?? r.value_cents, r.type);
             const dates = knownDates.get(k) ?? new Set<string>();
             dates.add(String(r.date ?? '').slice(0, 10));
             knownDates.set(k, dates);
@@ -665,3 +672,22 @@ export const transactionGatewaySupabase: TransactionGateway = {
     return crypto.randomUUID();
   },
 };
+
+/** Uma parte de um lançamento dividido: categoria e valor em centavos inteiros. */
+export interface SplitPart {
+  category: string;
+  valueCents: number;
+}
+
+/**
+ * Divide um lançamento entre categorias, numa transação só no banco. O original
+ * fica com a 1ª parte; as outras viram lançamentos novos com o mesmo
+ * split_group_id. A soma das partes precisa ser igual ao valor do lançamento.
+ * Devolve os ids das partes na ordem enviada.
+ */
+export async function splitTransactionSupabase(transactionId: string, parts: readonly SplitPart[]): Promise<string[]> {
+  const payload = parts.map(part => ({ category: part.category.trim(), value_cents: part.valueCents }));
+  const { data, error } = await getSupabase().rpc('split_transaction', { p_id: transactionId, p_parts: payload });
+  if (error) fail('transaction_update', error, 'Não foi possível dividir o lançamento.');
+  return Array.isArray(data) ? data.map(String) : [];
+}
