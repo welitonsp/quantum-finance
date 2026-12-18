@@ -839,6 +839,22 @@ describe('DashboardContent budget alerts', () => {
     expect(mockScoreHistory).toHaveBeenLastCalledWith('uid-dashboard', metrics);
   });
 
+  it('Alertas não dizem "tudo sob controle" quando "Posso gastar hoje?" está comprometido (QF-07)', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date(2026, 4, 10, 12));
+      renderDashboard([transaction({ value_cents: cents(8500) })], { saldoIsCash: true, totalFaturaCents: cents(150000) });
+      const spending = within(screen.getByRole('region', { name: 'Posso gastar hoje?' }));
+      expect(spending.getByText('Comprometido')).toBeInTheDocument();
+      const alerts = within(screen.getByRole('region', { name: 'Alertas e ações urgentes' }));
+      expect(screen.queryByText('Alertas — Tudo sob controle')).not.toBeInTheDocument();
+      expect(alerts.getByText('Nenhum orçamento estourado, fatura próxima ou despesa fixa vencendo.')).toBeInTheDocument();
+      expect(alerts.getByRole('status')).toHaveTextContent('O saldo de hoje não cobre as faturas e despesas fixas do mês.');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('rotula o período de cada card quando o topo mostra outro mês (QF-06)', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     try {

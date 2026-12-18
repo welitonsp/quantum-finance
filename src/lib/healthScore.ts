@@ -88,10 +88,10 @@ export interface HeroStatus {
  */
 export function heroStatusFromScore(score: number): HeroStatus {
   if (score >= 85) {
-    return { status: 'EXCELENTE', color: 'emerald', rec: 'Desempenho excepcional. Acelere posições em ativos de maior retorno.' };
+    return { status: 'EXCELENTE', color: 'emerald', rec: 'Indicadores fortes. Mantenha a reserva e as metas em dia.' };
   }
   if (score >= 60) {
-    return { status: 'SAUDÁVEL', color: 'emerald', rec: 'Indicadores estáveis. Considere aumentar aportes em renda variável.' };
+    return { status: 'SAUDÁVEL', color: 'emerald', rec: 'Indicadores estáveis. Siga acompanhando gastos e metas.' };
   }
   if (score >= 35) {
     return { status: 'ATENÇÃO', color: 'amber', rec: 'Reduza despesas variáveis e assinaturas. Reforce a reserva de emergência.' };
