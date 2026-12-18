@@ -107,6 +107,29 @@ do $$ declare r jsonb; v_first uuid; begin
   perform public.register_debt_payment('70000000-0000-0000-0000-000000000002', 100, false, '2026-12-03', 'manual', null, '');
 end $$;
 
+-- 4c) A última parcela só conta se quitar o saldo
+do $$ declare r jsonb; n int := (select count(*) from public.debt_payments); begin
+  begin
+    perform public.register_debt_payment('70000000-0000-0000-0000-000000000002', 5000, true, '2026-12-04', 'manual', null, '');
+    raise exception 'FALHA: última parcela parcial quitou a dívida';
+  exception when invalid_parameter_value then null;
+  end;
+  if (select count(*) from public.debt_payments) <> n then
+    raise exception 'FALHA: recusa da última parcela gravou histórico';
+  end if;
+  if not (select active from public.debts where id = '70000000-0000-0000-0000-000000000002') then
+    raise exception 'FALHA: recusa fechou a dívida';
+  end if;
+  -- sem contar parcela, o pagamento parcial entra e a dívida segue ativa
+  r := public.register_debt_payment('70000000-0000-0000-0000-000000000002', 5000, false, '2026-12-04', 'manual', null, '');
+  if not (r->>'active')::boolean then raise exception 'FALHA: parcial sem parcela fechou %', r; end if;
+  perform public.undo_debt_payment((r->>'payment_id')::uuid);
+  -- contando a parcela com o saldo inteiro, quita; desfazer reabre
+  r := public.register_debt_payment('70000000-0000-0000-0000-000000000002', 11900, true, '2026-12-04', 'manual', null, '');
+  if (r->>'active')::boolean or (r->>'remaining_cents')::bigint <> 0 then raise exception 'FALHA: última parcela cheia não quitou %', r; end if;
+  perform public.undo_debt_payment((r->>'payment_id')::uuid);
+end $$;
+
 -- 5) Valores e datas inválidos são recusados sem gravar nada
 do $$ declare n int := (select count(*) from public.debt_payments); begin
   begin
