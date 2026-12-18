@@ -11,6 +11,7 @@
 //    função, nunca no app. Gemini tem prioridade; sem ela, usa o OpenRouter
 //    (modelo em OPENROUTER_MODEL, padrão um modelo gratuito); o modelo do Gemini
 //    pode ser trocado pelo secret GEMINI_MODEL;
+//  * CORS só para o domínio do app, prévias do projeto e localhost (cors.ts);
 //  * logs só com operação e código; nada do usuário (sem prompt, valor ou id).
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import {
@@ -24,14 +25,10 @@ import {
   todayInSaoPaulo,
 } from './prompt.ts';
 
+import { corsHeadersFor, parseExtraOrigins } from './cors.ts';
 import { classifyGateError } from './gateError.ts';
 import { buildProductAiPrompt, parseProductAiResponse } from './productPrompt.ts';
 
-const CORS_HEADERS = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-};
 
 type ErrorCode =
   | 'invalid-argument' | 'unauthenticated' | 'permission-denied'
@@ -49,7 +46,7 @@ const STATUS: Record<ErrorCode, number> = {
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json' },
   });
 }
 
@@ -133,8 +130,17 @@ function pickProvider(): AiCaller | null {
   return null;
 }
 
+// CORS só para as origens do app (cors.ts); cada resposta recebe os cabeçalhos
+// da origem que pediu.
 Deno.serve(async (req: Request): Promise<Response> => {
-  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS_HEADERS });
+  const cors = corsHeadersFor(req.headers.get('Origin'), parseExtraOrigins(Deno.env.get('ALLOWED_ORIGINS')));
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
+  const res = await handle(req);
+  for (const [k, v] of Object.entries(cors)) res.headers.set(k, v);
+  return res;
+});
+
+async function handle(req: Request): Promise<Response> {
   if (req.method !== 'POST') return fail('invalid-argument', 'Método não suportado.');
 
   const authorization = req.headers.get('Authorization') ?? '';
@@ -202,4 +208,4 @@ Deno.serve(async (req: Request): Promise<Response> => {
     if (request.op === 'categorize') return json(request.rows.map(t => ({ id: t.id, category: 'Outros' })));
     return fail('internal', request.op === 'audit' ? 'Falha no motor de auditoria.' : 'Falha no núcleo de IA.');
   }
-});
+}
