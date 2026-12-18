@@ -2,6 +2,14 @@ import { useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import type { Debt, DebtUpdateDTO } from '../../hooks/useDebts';
 import { formatBRL, toCentavos, type Centavos } from '../../shared/types/money';
+import { todayLocalISO } from '../../shared/lib/txDate';
+
+/** O que a pessoa confirmou no modal. */
+export interface DebtPaymentInput {
+  amountCents: Centavos;
+  countsInstallment: boolean;
+  paidOn: string;
+}
 
 /**
  * Dívidas · lote B — abater um pagamento digitado à mão.
@@ -23,9 +31,10 @@ export function applyDebtPayment(debt: Pick<Debt, 'remainingCents' | 'installmen
 export default function DebtPaymentModal({ debt, onClose, onConfirm }: {
   debt: Debt;
   onClose: () => void;
-  onConfirm: (debt: Debt, update: ReturnType<typeof applyDebtPayment>) => Promise<void>;
+  onConfirm: (debt: Debt, payment: DebtPaymentInput) => Promise<void>;
 }) {
   const [amount, setAmount] = useState('');
+  const [paidOn, setPaidOn] = useState(() => todayLocalISO());
   const [countsInstallment, setCountsInstallment] = useState(true);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -45,13 +54,16 @@ export default function DebtPaymentModal({ debt, onClose, onConfirm }: {
       setError(`A última parcela precisa quitar o saldo de ${formatBRL(debt.remainingCents)}. Para um pagamento parcial, desmarque "Contar como parcela paga".`);
       return;
     }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(paidOn)) { setError('Informe a data do pagamento'); return; }
     setError('');
     setSaving(true);
     try {
-      await onConfirm(debt, applyDebtPayment(debt, cents, countsInstallment));
+      await onConfirm(debt, { amountCents: cents, countsInstallment, paidOn });
       onClose();
-    } catch {
-      setError('Não foi possível abater o pagamento. Tente de novo.');
+    } catch (err) {
+      setError(err instanceof Error && err.name === 'DebtPaymentError'
+        ? err.message
+        : 'Não foi possível abater o pagamento. Tente de novo.');
     } finally {
       setSaving(false);
     }
@@ -81,6 +93,16 @@ export default function DebtPaymentModal({ debt, onClose, onConfirm }: {
               className="w-full bg-quantum-bg border border-quantum-border rounded-xl px-3 py-2 text-sm text-quantum-fg placeholder-quantum-fgMuted focus:outline-none focus:border-quantum-accent/50"
             />
             {error && <p role="alert" className="text-xs text-red-400 mt-1">{error}</p>}
+          </div>
+          <div>
+            <label htmlFor="debt-payment-date" className="block text-xs font-semibold text-quantum-fgMuted mb-1">Data do pagamento</label>
+            <input
+              id="debt-payment-date"
+              type="date"
+              value={paidOn}
+              onChange={e => setPaidOn(e.target.value)}
+              className="w-full bg-quantum-bg border border-quantum-border rounded-xl px-3 py-2 text-sm text-quantum-fg focus:outline-none focus:border-quantum-accent/50"
+            />
           </div>
           {debt.paidInstallments < debt.installments && (
             <label className="flex items-center gap-2 text-sm text-quantum-fg">
