@@ -106,6 +106,9 @@ interface Props {
   onLoadMoreHistory?: () => Promise<void>;
 }
 
+const PERIOD_FORMATTER = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' });
+const TODAY_FORMATTER = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit' });
+
 const containerVariants = {
   hidden:  { opacity: 0 },
   visible: { opacity: 1, transition: { staggerChildren: 0.15, delayChildren: 0.1 } },
@@ -151,7 +154,7 @@ export default function DashboardContent({
   historyLoadingMore = false,
   onLoadMoreHistory,
 }: Props) {
-  const { currentMonth, currentYear, setCurrentPage } = useNavigation();
+  const { currentMonth, currentYear, setCurrentPage, setCurrentMonth, setCurrentYear } = useNavigation();
   // ── Hero metrics from existing moduleBalances prop ────────────────────────
   const saldo    = moduleBalances?.geral?.saldo    ?? 0;
   const receitas = moduleBalances?.geral?.receitas ?? 0;
@@ -263,6 +266,11 @@ export default function DashboardContent({
   const currentYYYYMM = `${currentYear}-${String(currentMonth).padStart(2, '0')}`;
   const today = new Date();
   const todayYYYYMM = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
+  // QF-06: cada card diz a que período se refere. Saldo, alertas, "Posso gastar
+  // hoje?" e os próximos 7 dias são sempre de hoje; o resumo e o score seguem o mês do topo.
+  const viewingOtherMonth = currentYYYYMM !== todayYYYYMM;
+  const periodLabel = PERIOD_FORMATTER.format(new Date(currentYear, currentMonth - 1, 1));
+  const todayShortLabel = TODAY_FORMATTER.format(today);
 
   // Salário e outras receitas fixas que ainda vão cair neste mês: sem isso a
   // projeção de fim de mês só via o gasto e ficava pessimista (achado de QA).
@@ -447,6 +455,24 @@ export default function DashboardContent({
           1. Alertas urgentes  2. Hero  3. Posso gastar?  4. Próximos 7 dias
           ════════════════════════════════════════════════════════ */}
 
+      {viewingOtherMonth && (
+        <motion.div variants={itemVariants}>
+          <div role="note" aria-label="Período dos cards" className="flex flex-col gap-2 rounded-2xl border border-quantum-border bg-quantum-card/40 px-5 py-3 text-sm text-quantum-fgMuted sm:flex-row sm:items-center sm:justify-between">
+            <p>
+              O resumo e a saúde financeira mostram <span className="font-semibold text-quantum-fg">{periodLabel}</span>.
+              {' '}Saldo em Caixa, alertas, "Posso gastar hoje?" e os próximos 7 dias mostram hoje, {todayShortLabel}.
+            </p>
+            <button
+              type="button"
+              className="btn-quantum-secondary shrink-0"
+              onClick={() => { setCurrentYear(today.getFullYear()); setCurrentMonth(today.getMonth() + 1); }}
+            >
+              Ver o mês atual
+            </button>
+          </div>
+        </motion.div>
+      )}
+
       {/* 1. Alertas acionáveis */}
       <motion.div variants={itemVariants}>
         <CentroComandoWidget
@@ -483,6 +509,7 @@ export default function DashboardContent({
         StatusIcon={StatusIcon}
         txSet={txSet}
         onNewTransaction={() => setIsFormOpen(true)}
+        periodLabel={periodLabel}
       />
 
       {/* Modo crise — condicional, substitui/complementa SpendingPower em danger */}
