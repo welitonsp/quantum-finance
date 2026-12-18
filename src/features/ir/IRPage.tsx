@@ -53,7 +53,7 @@ export default function IRPage({ uid }: Props) {
   const temDados = informe.rendimentos.length > 0 || informe.ganhoCapital.length > 0;
 
   return (
-    <div className="mx-auto w-full min-w-0 max-w-[1680px] space-y-5 sm:space-y-6">
+    <div className="mx-auto w-full min-w-0 lg:max-w-none space-y-5 sm:space-y-6">
       <PageHeader
         title="Imposto de Renda"
         subtitle="Planeje a declaração anual ou consulte o informe gerado pelos seus lançamentos."

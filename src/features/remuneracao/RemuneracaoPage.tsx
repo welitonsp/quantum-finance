@@ -24,7 +24,7 @@ export default function RemuneracaoPage({ uid, mode = 'monthly' }: Props) {
     setCurrentPage('ir');
   };
   return (
-    <div className="mx-auto w-full min-w-0 max-w-[1680px] space-y-6">
+    <div className="mx-auto w-full min-w-0 lg:max-w-none space-y-6">
       <PageHeader
         icon={Banknote}
         title="Remuneração"
