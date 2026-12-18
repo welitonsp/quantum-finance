@@ -139,8 +139,8 @@ export default function DebtImportSuggestions({ uid, debts, transactions }: {
     const debtId = selectedDebtId(c);
     const debt = debtById.get(debtId);
     if (!debt || savingId !== null || isAwaiting(debt)) return;
-    const { abatedCents: abated, countsInstallment } = importPaymentPlan(c.amountCents, debt);
-    if (abated <= 0) return;
+    const { abatedCents: abated, countsInstallment, needsManual } = importPaymentPlan(c.amountCents, debt);
+    if (abated <= 0 || needsManual) return;
     setSavingId(c.transactionId);
     try {
       const result = await registerDebtPayment(uid, {
@@ -190,7 +190,12 @@ export default function DebtImportSuggestions({ uid, debts, transactions }: {
                   {paidOnLabel(c.dateISO)} · <span className="text-quantum-fg font-semibold">{formatBRL(c.amountCents)}</span>
                   {options.length === 1 && <> · {debtById.get(c.debtId)?.name}</>}
                 </p>
-                {plan && !plan.countsInstallment && (
+                {plan?.needsManual && (
+                  <p className="text-xs text-quantum-fgMuted">
+                    Menor que a parcela de uma dívida com juros: use Abater pagamento na dívida e informe quanto foi para o saldo
+                  </p>
+                )}
+                {plan && !plan.countsInstallment && !plan.needsManual && (
                   <p className="text-xs text-quantum-fgMuted">
                     Menor que a parcela: abate {formatBRL(abated)} como pagamento parcial, sem contar parcela
                   </p>
@@ -222,7 +227,7 @@ export default function DebtImportSuggestions({ uid, debts, transactions }: {
                 >
                   Ignorar
                 </button>
-                <button
+                {!plan?.needsManual && <button
                   type="button"
                   onClick={() => void abate(c)}
                   disabled={savingId !== null || (selectedDebt ? isAwaiting(selectedDebt) : true)}
@@ -231,7 +236,7 @@ export default function DebtImportSuggestions({ uid, debts, transactions }: {
                 >
                   {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />}
                   Abater
-                </button>
+                </button>}
               </div>
             </li>
           );

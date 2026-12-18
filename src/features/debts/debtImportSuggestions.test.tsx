@@ -98,6 +98,18 @@ describe('Dívidas · lote D — motor', () => {
   });
 });
 
+describe('Dívidas · lote D — lançamento dividido', () => {
+  it('partes de um lançamento já abatido não viram sugestão', () => {
+    const partes = [
+      tx({ id: 'orig', description: 'PARC EMPRESTIMO CAIXA 05/24', value_cents: 30000 as Centavos, splitGroupId: 'g1' }),
+      tx({ id: 'parte2', description: 'PARC EMPRESTIMO CAIXA 05/24', value_cents: 20000 as Centavos, splitGroupId: 'g1' }),
+      tx({ id: 'outro', description: 'PARC EMPRESTIMO CAIXA 06/24', splitGroupId: 'g2' }),
+    ];
+    const found = findDebtPaymentCandidates({ ...base, transactions: partes, linkedTransactionIds: new Set(['orig']) });
+    expect(found.map(c => c.transactionId)).toEqual(['outro']);
+  });
+});
+
 describe('Dívidas · lote D — quanto sai do saldo', () => {
   it('sem taxa, abate o valor pago; com taxa, só a amortização; a última parcela quita', () => {
     expect(importAmortizationCents(50000, consignado)).toBe(50000);
@@ -106,12 +118,14 @@ describe('Dívidas · lote D — quanto sai do saldo', () => {
     // parcela menor que os juros: abate ao menos 1 centavo, nunca negativo
     expect(importAmortizationCents(10000, { ...consignado, interestRate: 0.02 })).toBe(1);
     // última parcela: abate só o que foi pago; menor que o saldo não conta a parcela
-    expect(importPaymentPlan(30000, { ...consignado, paidInstallments: 23 })).toEqual({ abatedCents: 30000, countsInstallment: false });
-    expect(importPaymentPlan(1000000, { ...consignado, paidInstallments: 23 })).toEqual({ abatedCents: 1000000, countsInstallment: true });
-    expect(importPaymentPlan(50000, consignado)).toEqual({ abatedCents: 50000, countsInstallment: true });
+    expect(importPaymentPlan(30000, { ...consignado, paidInstallments: 23 })).toEqual({ abatedCents: 30000, countsInstallment: false, needsManual: false });
+    expect(importPaymentPlan(1000000, { ...consignado, paidInstallments: 23 })).toEqual({ abatedCents: 1000000, countsInstallment: true, needsManual: false });
+    expect(importPaymentPlan(50000, consignado)).toEqual({ abatedCents: 50000, countsInstallment: true, needsManual: false });
+    // parcial em dívida com juros: só à mão
+    expect(importPaymentPlan(31000, { ...consignado, interestRate: 0.02 }).needsManual).toBe(true);
     // parcela esperada R$ 500,00: pagar R$ 100,00 é parcial, não conta parcela; R$ 480,00 está na folga
-    expect(importPaymentPlan(10000, consignado)).toEqual({ abatedCents: 10000, countsInstallment: false });
-    expect(importPaymentPlan(48000, consignado)).toEqual({ abatedCents: 48000, countsInstallment: true });
+    expect(importPaymentPlan(10000, consignado)).toEqual({ abatedCents: 10000, countsInstallment: false, needsManual: false });
+    expect(importPaymentPlan(48000, consignado)).toEqual({ abatedCents: 48000, countsInstallment: true, needsManual: false });
     expect(importAmortizationCents(2000000, consignado)).toBe(1000000);
     expect(importAmortizationCents(500, { ...consignado, remainingCents: 0 as never })).toBe(0);
   });
@@ -220,6 +234,14 @@ describe('Dívidas · lote D — tela', () => {
     expect(btn).toBeEnabled();
     fireEvent.click(btn);
     await waitFor(() => expect(sb.rpc).toHaveBeenCalledWith('register_debt_payment', expect.objectContaining({ p_debt_id: restante.id })));
+  });
+
+  it('parcial em dívida com juros não tem um toque: pede abater à mão', async () => {
+    const pouco = [tx({ id: 't1', description: 'PARC EMPRESTIMO CAIXA 05/24', value_cents: 31000 as Centavos })];
+    render(<DebtImportSuggestions uid="u1" debts={[{ ...consignado, interestRate: 0.02 }]} transactions={pouco} />);
+    const section = await screen.findByTestId('dividas-sugestoes');
+    expect(within(section).getByText(/use Abater pagamento na dívida/)).toBeTruthy();
+    expect(within(section).queryByRole('button', { name: /Abater R\$/ })).toBeNull();
   });
 
   it('lê em páginas os lançamentos já abatidos', async () => {

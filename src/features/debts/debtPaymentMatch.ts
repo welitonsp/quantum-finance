@@ -99,10 +99,18 @@ export function findDebtPaymentCandidates(input: FindDebtPaymentsInput): DebtPay
   const openDebts = input.debts.filter(d => d.active && d.remainingCents > 0);
   if (openDebts.length === 0) return [];
 
+  // Lançamento dividido depois de abatido: as partes novas pertencem ao mesmo
+  // pagamento, que já abateu a dívida inteiro.
+  const linkedSplitGroups = new Set<string>();
+  for (const tx of input.transactions) {
+    if (tx.id && tx.splitGroupId && input.linkedTransactionIds.has(tx.id)) linkedSplitGroups.add(tx.splitGroupId);
+  }
+
   const out: DebtPaymentCandidate[] = [];
   for (const tx of input.transactions) {
     if (!tx.id || tx.isDeleted) continue;
     if (input.linkedTransactionIds.has(tx.id) || input.dismissedTransactionIds.has(tx.id)) continue;
+    if (tx.splitGroupId && linkedSplitGroups.has(tx.splitGroupId)) continue;
     if (!isExpenseTx(tx) || isInvoicePayment(tx) || tx.cardId || tx.installmentGroupId) continue;
     const dateISO = (tx.date ?? '').slice(0, 10);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(dateISO) || dateISO < fromISO || dateISO > todayISO) continue;
@@ -156,17 +164,20 @@ export function importAmortizationCents(
  * O abate de um pagamento importado: quanto sai do saldo e se conta uma parcela.
  * Conta parcela só o pagamento que cobre a parcela esperada (com a mesma folga
  * usada para reconhecer o valor); a última parcela só conta se quitar o saldo.
- * Pagamento menor entra como parcial, sem contar parcela.
+ * Pagamento menor entra como parcial, sem contar parcela; com juros, só à mão.
  */
 export function importPaymentPlan(
   amountCents: number,
   debt: Pick<Debt, 'remainingCents' | 'interestRate' | 'installments' | 'paidInstallments'>,
-): { abatedCents: Centavos; countsInstallment: boolean } {
+): { abatedCents: Centavos; countsInstallment: boolean; needsManual: boolean } {
   const abatedCents = importAmortizationCents(amountCents, debt);
   const isLast = debt.installments - debt.paidInstallments <= 1;
-  if (isLast) return { abatedCents, countsInstallment: abatedCents >= debt.remainingCents };
   const expected = expectedInstallmentCents(debt);
-  const coversInstallment = expected === null
-    || amountCents >= expected - Math.max(100, Math.round(expected * 0.05));
-  return { abatedCents, countsInstallment: coversInstallment };
+  const countsInstallment = isLast
+    ? abatedCents >= debt.remainingCents
+    : expected === null || amountCents >= expected - Math.max(100, Math.round(expected * 0.05));
+  // Parcial numa dívida com juros: não dá para saber quanto dos juros do mês
+  // já foi pago por outra parte. Fica para a pessoa abater à mão.
+  const needsManual = !countsInstallment && debt.interestRate > 0;
+  return { abatedCents, countsInstallment, needsManual };
 }
