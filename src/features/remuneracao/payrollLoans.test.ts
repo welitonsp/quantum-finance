@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { Centavos } from '../../shared/types/money';
 import {
-  estimatedStartDate, extractPayrollLoans, loanDebtName, planLoanSync, rubricOf,
+  estimatedStartDate, extractPayrollLoans, installmentPaidOn, loanAmortizationCents, loanDebtName, planLoanSync, rubricOf,
   type LoanDebt, type PayslipItem,
 } from './payrollLoans';
 
@@ -57,5 +57,29 @@ describe('R10 · consignados em Dívidas (D3)', () => {
     expect(rubricOf(name)).toBe('900001');
     expect(estimatedStartDate('2026-01', 2)).toBe('2025-12-01');
     expect(estimatedStartDate('2026-01', 1)).toBe('2026-01-01');
+  });
+});
+
+describe('abate do contracheque no saldo', () => {
+  it('com juros: abate a parcela menos os juros do mês', () => {
+    // saldo 10.000,00 a 2% → juros 200,00; parcela 450,00 → amortiza 250,00
+    expect(loanAmortizationCents({ remainingCents: 1_000_000, interestRate: 0.02, installmentCents: 45_000, installmentsLeft: 30 })).toBe(25_000);
+  });
+  it('sem juros: divide o saldo pelas parcelas que faltam', () => {
+    expect(loanAmortizationCents({ remainingCents: 1_000_000, interestRate: 0, installmentCents: 45_000, installmentsLeft: 40 })).toBe(25_000);
+  });
+  it('juros que não fecham com a parcela caem na divisão simples', () => {
+    expect(loanAmortizationCents({ remainingCents: 1_000_000, interestRate: 0.1, installmentCents: 45_000, installmentsLeft: 4 })).toBe(250_000);
+  });
+  it('última parcela leva o saldo todo; saldo zerado não abate', () => {
+    expect(loanAmortizationCents({ remainingCents: 12_345, interestRate: 0.02, installmentCents: 45_000, installmentsLeft: 1 })).toBe(12_345);
+    expect(loanAmortizationCents({ remainingCents: 0, interestRate: 0.02, installmentCents: 45_000, installmentsLeft: 3 })).toBe(0);
+  });
+  it('nunca abate mais que o saldo', () => {
+    expect(loanAmortizationCents({ remainingCents: 10_000, interestRate: 0.01, installmentCents: 45_000, installmentsLeft: 5 })).toBe(10_000);
+  });
+  it('data de cada parcela recua pela competência', () => {
+    expect(installmentPaidOn('2027-02', 5, 5)).toBe('2027-02-01');
+    expect(installmentPaidOn('2027-02', 5, 3)).toBe('2026-12-01');
   });
 });

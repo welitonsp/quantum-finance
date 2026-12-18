@@ -10,6 +10,7 @@
  * Puro: sem I/O. Centavos inteiros.
  */
 
+import Decimal from 'decimal.js';
 import type { Centavos } from '../../shared/types/money';
 
 export type PayslipItem = { code: string; description: string; quantity: string | null; cents: Centavos; nature: 'Provento' | 'Desconto' };
@@ -61,6 +62,34 @@ function shiftMonth(reference: string, delta: number): string {
   if (!m) throw new RangeError('Competência inválida.');
   const index = Number(m[1]) * 12 + Number(m[2]) - 1 + delta;
   return `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, '0')}-01`;
+}
+
+/** Data (dia 1) da competência em que caiu a parcela `installment` de um consignado que está em `paid` nesta competência. */
+export function installmentPaidOn(reference: string, paid: number, installment: number): string {
+  return shiftMonth(reference, installment - paid);
+}
+
+/**
+ * Quanto uma parcela do contracheque abate do saldo devedor.
+ * A parcela traz juros, então abater a parcela inteira quitaria a dívida antes da hora.
+ * Com juros ao mês informados: parcela − saldo × juros (tabela Price).
+ * Sem juros (ou conta que não fecha): saldo dividido pelas parcelas que faltam.
+ * A última parcela leva o saldo todo.
+ */
+export function loanAmortizationCents(args: {
+  remainingCents: number; interestRate: number; installmentCents: number; installmentsLeft: number;
+}): Centavos {
+  const { remainingCents, interestRate, installmentCents, installmentsLeft } = args;
+  if (!Number.isSafeInteger(remainingCents) || remainingCents <= 0 || installmentsLeft <= 0) return 0 as Centavos;
+  if (installmentsLeft === 1) return remainingCents as Centavos;
+  const linear = new Decimal(remainingCents).div(installmentsLeft).toDecimalPlaces(0, Decimal.ROUND_HALF_UP).toNumber();
+  let principal = 0;
+  if (interestRate > 0 && interestRate < 1) {
+    const interest = new Decimal(remainingCents).mul(interestRate).toDecimalPlaces(0, Decimal.ROUND_HALF_UP).toNumber();
+    principal = installmentCents - interest;
+  }
+  if (!(principal > 0)) principal = linear;
+  return Math.min(Math.max(principal, 1), remainingCents) as Centavos;
 }
 
 /** 1ª parcela estimada: competência − (x − 1) meses. */

@@ -4,7 +4,17 @@ import { toCentavos, multiplyCentavos, type Centavos } from '../../shared/types/
 import { useDebts } from '../../hooks/useDebts';
 import { logSanitizedFirebaseError } from '../../shared/lib/firebaseErrorHandling';
 import type { RhnetPreview } from './readRhnetPayslip';
-import { extractPayrollLoans, loanDebtName, planLoanSync, type LoanPlan, type PayrollLoan } from './payrollLoans';
+import { debtPaymentsEnabled, registerDebtPayment } from '../debts/debtPayments';
+import {
+  extractPayrollLoans, installmentPaidOn, loanAmortizationCents, loanDebtName, planLoanSync, type LoanPlan, type PayrollLoan,
+} from './payrollLoans';
+
+type LoanUpdate = Extract<LoanPlan, { kind: 'update' }>;
+
+function competenceLabel(reference: string): string {
+  const [year, month] = reference.split('-');
+  return `${month ?? ''}/${year ?? ''}`;
+}
 
 /**
  * P15 · R10 (D3): consignados do contracheque em Dívidas.
@@ -21,15 +31,53 @@ export default function PayrollLoansSync({ uid, preview, format }: {
   const [updated, setUpdated] = useState<string[]>([]);
   const [applying, setApplying] = useState(false);
   const [updateError, setUpdateError] = useState(false);
-  const pendingUpdates = plan.filter((p): p is Extract<LoanPlan, { kind: 'update' }> => p.kind === 'update');
+  const pendingUpdates = plan.filter((p): p is LoanUpdate => p.kind === 'update');
+
+  const historyEnabled = debtPaymentsEnabled();
+
+  /**
+   * Com o histórico de pagamentos (Supabase): cada parcela nova vira um pagamento
+   * de origem "contracheque", que abate do saldo a parte que amortiza e soma a parcela.
+   * Sem ele: só avança as parcelas pagas, como antes.
+   */
+  async function applyOne(item: LoanUpdate): Promise<string> {
+    const base = `${item.loan.description}: ${item.from} → ${item.loan.paid} de ${item.loan.total} parcelas pagas`;
+    const debt = debts.find(d => d.id === item.debtId);
+    if (!historyEnabled || !debt || !(debt.remainingCents > 0)) {
+      await updateDebt(item.debtId, { paidInstallments: item.loan.paid });
+      return base;
+    }
+    let remaining: number = debt.remainingCents;
+    let paid = item.from;
+    let applied = 0;
+    while (paid < item.loan.paid && remaining > 0) {
+      const amount = loanAmortizationCents({
+        remainingCents: remaining, interestRate: debt.interestRate,
+        installmentCents: item.loan.installmentCents, installmentsLeft: debt.installments - paid,
+      });
+      if (amount <= 0) break;
+      const installment = paid + 1;
+      const result = await registerDebtPayment(uid, {
+        debtId: item.debtId, amountCents: amount, countsInstallment: true, source: 'contracheque',
+        paidOn: installmentPaidOn(preview.reference, item.loan.paid, installment),
+        note: `Contracheque ${competenceLabel(preview.reference)} · parcela ${installment} de ${item.loan.total} de ${format(item.loan.installmentCents)}`,
+      });
+      applied += result.appliedCents;
+      remaining = result.remainingCents;
+      paid = installment;
+      if (!result.active) break;
+    }
+    if (paid < item.loan.paid && remaining <= 0) await updateDebt(item.debtId, { paidInstallments: item.loan.paid });
+    return `${base} · ${format(applied as Centavos)} abatidos do saldo`;
+  }
 
   // D3 revisto (auditoria 17/12): parcelas pagas só avançam com o toque da pessoa.
   async function applyUpdates() {
     setApplying(true); setUpdateError(false);
     for (const item of pendingUpdates) {
       try {
-        await updateDebt(item.debtId, { paidInstallments: item.loan.paid });
-        setUpdated(list => [...list, `${item.loan.description}: ${item.from} → ${item.loan.paid} de ${item.loan.total} parcelas pagas`]);
+        const text = await applyOne(item);
+        setUpdated(list => [...list, text]);
       } catch (error) {
         logSanitizedFirebaseError('debt_update', error);
         setUpdateError(true);
@@ -50,6 +98,7 @@ export default function PayrollLoansSync({ uid, preview, format }: {
       <ul className="list-disc pl-5">{pendingUpdates.map(item => <li key={item.debtId}>
         {item.loan.description}: {item.from} → {item.loan.paid} de {item.loan.total} parcelas pagas
       </li>)}</ul>
+      {historyEnabled && <p className="text-quantum-fgMuted">Cada parcela abate do saldo devedor a parte que amortiza a dívida e entra no histórico de pagamentos.</p>}
       {updateError && <p role="alert">Não foi possível atualizar todas as dívidas. Tente de novo.</p>}
       <button type="button" disabled={applying} onClick={() => void applyUpdates()} className="rounded-lg border border-quantum-border px-3 py-2">
         {applying ? 'Atualizando…' : 'Atualizar parcelas em Dívidas'}
