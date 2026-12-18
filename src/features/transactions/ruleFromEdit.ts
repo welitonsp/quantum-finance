@@ -56,7 +56,7 @@ export function ruleOfferFromEdit(
   if (!isUsefulRuleKeyword(description)) return null;
 
   const keyword = ruleKeyword(description);
-  const sameKeyword = rules.find(rule => rule.keyword === keyword);
+  const sameKeyword = rules.find(rule => ruleKeyword(rule.keyword) === keyword);
   if (sameKeyword && sameKeyword.category === category) return null;
 
   return {

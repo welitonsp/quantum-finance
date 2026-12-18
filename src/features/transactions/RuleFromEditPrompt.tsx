@@ -4,6 +4,7 @@
 import { useId, useMemo, useState } from 'react';
 import { X, Wand2 } from 'lucide-react';
 import type { Transaction } from '../../shared/types/transaction';
+import type { CategoryRule } from '../../hooks/useCategoryRules';
 import {
   isUsefulRuleKeyword,
   ruleKeyword,
@@ -14,8 +15,10 @@ import {
 export interface RuleFromEditChoice {
   keyword: string;
   category: string;
-  /** Regra antiga com o mesmo texto a remover depois de gravar a nova. */
-  replaceRuleId?: string;
+  /** Regras antigas com o mesmo texto e outra categoria, a remover. */
+  replaceRuleIds: string[];
+  /** Já existe regra com esse texto e essa categoria: não grava outra. */
+  ruleExists: boolean;
   /** Lançamentos já registrados a mudar para a categoria (vazio = só os próximos). */
   applyToIds: string[];
 }
@@ -23,6 +26,8 @@ export interface RuleFromEditChoice {
 interface Props {
   offer: RuleOffer;
   transactions: readonly Transaction[];
+  /** Regras gravadas, para achar conflito com o texto que a pessoa editou. */
+  rules?: readonly CategoryRule[];
   onConfirm: (choice: RuleFromEditChoice) => Promise<void>;
   onClose: () => void;
 }
@@ -31,7 +36,7 @@ function lancamentos(count: number): string {
   return count === 1 ? '1 lançamento parecido já registrado' : `${count} lançamentos parecidos já registrados`;
 }
 
-export default function RuleFromEditPrompt({ offer, transactions, onConfirm, onClose }: Props) {
+export default function RuleFromEditPrompt({ offer, transactions, rules = [], onConfirm, onClose }: Props) {
   const fieldId = useId();
   const [text, setText] = useState(offer.keyword);
   const [applyPast, setApplyPast] = useState(false);
@@ -44,7 +49,16 @@ export default function RuleFromEditPrompt({ offer, transactions, onConfirm, onC
     () => (valid ? similarTransactions(transactions, keyword, offer.category, offer.editedId) : []),
     [valid, transactions, keyword, offer.category, offer.editedId],
   );
-  const replaces = offer.replacesRule && offer.replacesRule.keyword === keyword ? offer.replacesRule : undefined;
+  // Confere o texto atual (que a pessoa pode ter encurtado) contra todas as regras.
+  const sameText = useMemo(() => {
+    const all = offer.replacesRule && !rules.some(r => r.id === offer.replacesRule?.id)
+      ? [...rules, offer.replacesRule]
+      : rules;
+    return valid ? all.filter(rule => ruleKeyword(rule.keyword) === keyword) : [];
+  }, [rules, offer.replacesRule, valid, keyword]);
+  const replaced = sameText.filter(rule => rule.category !== offer.category);
+  const ruleExists = sameText.some(rule => rule.category === offer.category);
+  const replaces = replaced[0];
 
   const confirm = async () => {
     if (busy) return;
@@ -58,7 +72,8 @@ export default function RuleFromEditPrompt({ offer, transactions, onConfirm, onC
       await onConfirm({
         keyword,
         category: offer.category,
-        ...(replaces ? { replaceRuleId: replaces.id } : {}),
+        replaceRuleIds: replaced.map(rule => rule.id),
+        ruleExists,
         applyToIds: applyPast ? similar.map(tx => tx.id) : [],
       });
       onClose();

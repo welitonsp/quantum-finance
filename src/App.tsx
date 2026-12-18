@@ -311,8 +311,8 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
     if (previous) setRuleOffer(ruleOfferFromEdit(previous, data, categoryRules));
   }, [transactionToEdit, handleSaveTransaction, categoryRules]);
   const confirmRuleFromEdit = useCallback(async (choice: RuleFromEditChoice) => {
-    await addRule(choice.keyword, choice.category);
-    if (choice.replaceRuleId) await removeRule(choice.replaceRuleId);
+    if (!choice.ruleExists) await addRule(choice.keyword, choice.category);
+    for (const ruleId of choice.replaceRuleIds) await removeRule(ruleId);
     if (choice.applyToIds.length > 0) {
       try {
         await bulkUpdateTransactions(choice.applyToIds, { category: choice.category });
@@ -792,6 +792,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
         <RuleFromEditPrompt
           offer={ruleOffer}
           transactions={transactions}
+          rules={categoryRules}
           onConfirm={confirmRuleFromEdit}
           onClose={() => setRuleOffer(null)}
         />

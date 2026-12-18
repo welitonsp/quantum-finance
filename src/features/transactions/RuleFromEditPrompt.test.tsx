@@ -73,7 +73,7 @@ describe('RuleFromEditPrompt', () => {
     expect(screen.getByText(/Também mudar 2 lançamentos parecidos/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Criar regra' }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
-    expect(onConfirm).toHaveBeenCalledWith({ keyword: 'posto shell', category: 'Transporte', applyToIds: [] });
+    expect(onConfirm).toHaveBeenCalledWith({ keyword: 'posto shell', category: 'Transporte', replaceRuleIds: [], ruleExists: false, applyToIds: [] });
   });
 
   it('muda os antigos quando a pessoa marca a caixa', async () => {
@@ -82,7 +82,7 @@ describe('RuleFromEditPrompt', () => {
     fireEvent.click(screen.getByRole('checkbox'));
     fireEvent.click(screen.getByRole('button', { name: 'Criar regra' }));
     await waitFor(() => expect(onConfirm).toHaveBeenCalledWith(
-      { keyword: 'posto shell', category: 'Transporte', applyToIds: ['a', 'b'] },
+      { keyword: 'posto shell', category: 'Transporte', replaceRuleIds: [], ruleExists: false, applyToIds: ['a', 'b'] },
     ));
   });
 
@@ -98,7 +98,7 @@ describe('RuleFromEditPrompt', () => {
     fireEvent.change(input, { target: { value: 'Shell' } });
     fireEvent.click(screen.getByRole('button', { name: 'Criar regra' }));
     await waitFor(() => expect(onConfirm).toHaveBeenCalledWith(
-      { keyword: 'shell', category: 'Transporte', applyToIds: [] },
+      { keyword: 'shell', category: 'Transporte', replaceRuleIds: [], ruleExists: false, applyToIds: [] },
     ));
   });
 
@@ -119,5 +119,36 @@ describe('RuleFromEditPrompt', () => {
       />,
     );
     expect(screen.getByText(/troca a regra que mandava “posto shell” para Diversos/)).toBeInTheDocument();
+  });
+
+  it('confere o texto encurtado contra as regras gravadas', async () => {
+    const onConfirm = vi.fn(() => Promise.resolve());
+    render(
+      <RuleFromEditPrompt
+        offer={offer} transactions={list} onConfirm={onConfirm} onClose={vi.fn()}
+        rules={[{ id: 'r9', keyword: 'Shell', category: 'Diversos' }]}
+      />,
+    );
+    fireEvent.change(screen.getByLabelText('Texto que a regra procura'), { target: { value: 'shell' } });
+    expect(screen.getByText(/troca a regra que mandava “Shell” para Diversos/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Criar regra' }));
+    await waitFor(() => expect(onConfirm).toHaveBeenCalledWith(
+      { keyword: 'shell', category: 'Transporte', replaceRuleIds: ['r9'], ruleExists: false, applyToIds: [] },
+    ));
+  });
+
+  it('não grava outra regra igual quando o texto editado já tem essa categoria', async () => {
+    const onConfirm = vi.fn(() => Promise.resolve());
+    render(
+      <RuleFromEditPrompt
+        offer={offer} transactions={list} onConfirm={onConfirm} onClose={vi.fn()}
+        rules={[{ id: 'r8', keyword: 'shell', category: 'Transporte' }]}
+      />,
+    );
+    fireEvent.change(screen.getByLabelText('Texto que a regra procura'), { target: { value: 'shell' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Criar regra' }));
+    await waitFor(() => expect(onConfirm).toHaveBeenCalledWith(
+      { keyword: 'shell', category: 'Transporte', replaceRuleIds: [], ruleExists: true, applyToIds: [] },
+    ));
   });
 });
