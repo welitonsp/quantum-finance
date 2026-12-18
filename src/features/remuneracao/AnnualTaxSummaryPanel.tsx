@@ -7,6 +7,7 @@ import {
   incomeTaxTypes, suggestIncomeTaxClassification, suggestTaxClassification, taxDeductionLabels, taxDeductionTypes,
   type AnnualTaxSummary, type IncomeTaxClassification, type TaxClassification,
 } from './annualTaxSummary';
+import SeriousIllnessGuide from './SeriousIllnessGuide';
 import { deductionBasis, incomeBasis, type TaxBasis } from './taxBasis';
 
 export default function AnnualTaxSummaryPanel({
@@ -102,6 +103,7 @@ export default function AnnualTaxSummaryPanel({
           </li>)}
         </ul>
       </details>}
+      {summary.incomeRows.length > 0 && <SeriousIllnessGuide rows={summary.incomeRows} income={income} onIncomeChange={onIncomeChange} />}
       <dl aria-label="Descontos do ano para o Imposto de Renda" className="grid gap-2 text-sm sm:grid-cols-2">
         {taxDeductionTypes.map(type => <div key={type}>
           <dt>{taxDeductionLabels[type]}</dt><dd className="font-semibold tabular-nums">{formatPayrollReportMoney(summary.deductions[type])}</dd>

@@ -54,6 +54,22 @@ describe('painel do resumo para o Imposto de Renda', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Limpar tipos dos descontos' }));
     expect(screen.getByLabelText(/Tipo de desconto para o IR: 900010/)).toHaveValue('pending');
   });
+  it('IR-007b: moléstia grave é guiada, recusa a ativa e marca só o provento escolhido', () => {
+    render(<Harness />);
+    fireEvent.click(screen.getByText('Isenção por moléstia grave (guiada)'));
+    fireEvent.click(screen.getByLabelText('Remuneração da ativa'));
+    expect(screen.getByRole('alert')).toHaveTextContent('Remuneração da ativa não tem essa isenção');
+    expect(screen.queryByRole('button', { name: 'Marcar como isentos' })).toBeNull();
+    fireEvent.click(screen.getByLabelText('Reforma (militar)'));
+    fireEvent.click(within(screen.getByRole('group', { name: /laudo pericial/ })).getByLabelText('Sim'));
+    fireEvent.click(within(screen.getByRole('group', { name: /laudo estava válido/ })).getByLabelText('Sim'));
+    expect(screen.getByText(/art\. 6º, XIV/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('checkbox', { name: /900001/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Marcar como isentos' }));
+    expect(screen.getByLabelText(/Tributação do provento: 900001/)).toHaveValue('exempt');
+    expect(screen.getByLabelText(/Tributação do provento: 900004/)).toHaveValue('pending');
+  });
+
   it('IR-004b: tipo sugerido mostra o fundamento legal com link oficial', () => {
     render(<Harness />);
     fireEvent.click(screen.getByRole('button', { name: 'Sugerir tipos dos descontos pelo nome' }));
