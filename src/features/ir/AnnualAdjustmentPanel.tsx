@@ -117,12 +117,12 @@ export default function AnnualAdjustmentPanel({ prefill, uid = '' }: { prefill?:
   );
 
   return (
-    <section aria-labelledby={title} className="space-y-4 rounded-xl border border-quantum-border bg-quantum-card p-4">
+    <section aria-labelledby={title} className="space-y-4 rounded-xl border border-quantum-border bg-quantum-card p-4 sm:p-5 lg:p-6">
       <header className="flex items-start gap-3">
         <Calculator className="mt-0.5 h-5 w-5 flex-shrink-0 text-quantum-accent" aria-hidden="true" />
         <div>
-          <h2 id={title} className="text-base font-semibold text-quantum-fg">Ajuste anual {calendarYear} (declaração de {calendarYear + 1})</h2>
-          <p className="mt-1 text-sm text-quantum-fgMuted">
+          <h2 id={title} className="text-lg font-semibold text-quantum-fg lg:text-xl">Ajuste anual {calendarYear} (declaração de {calendarYear + 1})</h2>
+          <p className="mt-1 max-w-prose text-sm leading-relaxed text-quantum-fgMuted">
             Simulação pela tabela e pelos redutores da Lei 15.270/2025, comparando declaração completa e simplificada.
             É orientação: confira com o informe de rendimentos e com o programa da Receita. Nada aqui é salvo nem vira lançamento.
           </p>
@@ -257,9 +257,9 @@ export default function AnnualAdjustmentPanel({ prefill, uid = '' }: { prefill?:
 function Figure({ label, value, tone = 'neutral' }: { label: string; value: string; tone?: 'good' | 'bad' | 'neutral' }) {
   const color = tone === 'good' ? 'text-quantum-accent' : tone === 'bad' ? 'text-[var(--q-badge-danger-fg)]' : 'text-quantum-fg';
   return (
-    <div className="rounded-lg border border-quantum-border p-3">
+    <div className="rounded-xl border border-quantum-border p-3 lg:p-5">
       <p className="text-xs text-quantum-fgMuted">{label}</p>
-      <p className={`mt-1 text-xl font-semibold ${color}`}>{value}</p>
+      <p className={`mt-1 break-words text-xl font-semibold tabular-nums lg:text-3xl ${color}`}>{value}</p>
     </div>
   );
 }
