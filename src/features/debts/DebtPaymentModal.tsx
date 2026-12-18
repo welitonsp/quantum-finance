@@ -13,6 +13,10 @@ export function applyDebtPayment(debt: Pick<Debt, 'remainingCents' | 'installmen
   if (!Number.isSafeInteger(amountCents) || amountCents <= 0) throw new RangeError('Valor do pagamento inválido.');
   const remainingCents = Math.max(0, debt.remainingCents - amountCents) as Centavos;
   const paidInstallments = countsInstallment ? Math.min(debt.installments, debt.paidInstallments + 1) : debt.paidInstallments;
+  // A última parcela só conta se quitar o saldo; senão a dívida sumiria das ativas devendo dinheiro.
+  if (remainingCents > 0 && paidInstallments >= debt.installments && paidInstallments > debt.paidInstallments) {
+    throw new RangeError('A última parcela precisa quitar o saldo.');
+  }
   return { remainingCents, paidInstallments, active: !(remainingCents === 0 || paidInstallments >= debt.installments) };
 }
 
@@ -37,6 +41,10 @@ export default function DebtPaymentModal({ debt, onClose, onConfirm }: {
     }
     if (cents <= 0) { setError('Valor deve ser positivo'); return; }
     if (cents > debt.remainingCents) { setError(`Valor maior que o saldo de ${formatBRL(debt.remainingCents)}`); return; }
+    if (countsInstallment && debt.paidInstallments + 1 >= debt.installments && cents < debt.remainingCents) {
+      setError(`A última parcela precisa quitar o saldo de ${formatBRL(debt.remainingCents)}. Para um pagamento parcial, desmarque "Contar como parcela paga".`);
+      return;
+    }
     setError('');
     setSaving(true);
     try {

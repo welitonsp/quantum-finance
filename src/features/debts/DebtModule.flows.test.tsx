@@ -355,6 +355,21 @@ describe('Controle de Dívidas — lote B: já pago e abater à mão', () => {
     expect(toast.success).toHaveBeenCalledWith('Dívida quitada!');
   });
 
+  it('na última parcela, pagamento parcial só entra sem contar parcela', async () => {
+    hook.state.debts = [debt({ id: 'a', name: 'Empréstimo A', remainingCents: 50000 as Centavos, installments: 5, paidInstallments: 4 })];
+    render(<DebtModule uid="u1" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Abater pagamento' }));
+    const dialog = screen.getByRole('dialog', { name: 'Abater pagamento' });
+    fireEvent.change(within(dialog).getByLabelText('Valor pago (R$)'), { target: { value: '10,00' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Abater' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('A última parcela precisa quitar o saldo');
+    expect(hook.state.updateDebt).not.toHaveBeenCalled();
+
+    fireEvent.click(within(dialog).getByRole('checkbox'));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Abater' }));
+    await waitFor(() => expect(hook.state.updateDebt).toHaveBeenCalledWith('a', { remainingCents: 49000, paidInstallments: 4, active: true }));
+  });
+
   it('dívida quitada pelo saldo antes da última parcela aparece como quitada e sem ações de pagamento', () => {
     hook.state.debts = [debt({ id: 'a', name: 'Empréstimo A', remainingCents: 0 as Centavos, installments: 5, paidInstallments: 1, active: false })];
     render(<DebtModule uid="u1" />);
@@ -369,5 +384,8 @@ describe('applyDebtPayment', () => {
     expect(applyDebtPayment({ remainingCents: 500 as Centavos, installments: 2, paidInstallments: 2 }, 900 as Centavos, true))
       .toEqual({ remainingCents: 0, paidInstallments: 2, active: false });
     expect(() => applyDebtPayment({ remainingCents: 500 as Centavos, installments: 2, paidInstallments: 0 }, 0 as Centavos, true)).toThrow();
+    expect(() => applyDebtPayment({ remainingCents: 500 as Centavos, installments: 2, paidInstallments: 1 }, 100 as Centavos, true)).toThrow();
+    expect(applyDebtPayment({ remainingCents: 500 as Centavos, installments: 2, paidInstallments: 1 }, 500 as Centavos, true))
+      .toEqual({ remainingCents: 0, paidInstallments: 2, active: false });
   });
 });
