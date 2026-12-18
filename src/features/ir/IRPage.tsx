@@ -53,7 +53,7 @@ export default function IRPage({ uid }: Props) {
   const temDados = informe.rendimentos.length > 0 || informe.ganhoCapital.length > 0;
 
   return (
-    <div className="mx-auto max-w-6xl space-y-5 px-1 sm:space-y-6">
+    <div className="mx-auto w-full min-w-0 max-w-[1680px] space-y-5 sm:space-y-6">
       <PageHeader
         title="Imposto de Renda"
         subtitle="Planeje a declaração anual ou consulte o informe gerado pelos seus lançamentos."
@@ -67,7 +67,7 @@ export default function IRPage({ uid }: Props) {
             aria-pressed={section === id}
             aria-controls={`ir-${id}`}
             onClick={() => setSection(id)}
-            className={`flex min-h-14 min-w-0 items-start gap-3 rounded-xl border p-3 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-quantum-accent sm:p-4 ${
+            className={`flex min-h-14 min-w-0 items-start gap-3 rounded-xl border p-4 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-quantum-accent sm:p-5 ${
               section === id
                 ? 'border-quantum-accent bg-quantum-accentDim text-quantum-fg'
                 : 'border-quantum-border bg-quantum-card text-quantum-fg hover:bg-quantum-cardHover'
@@ -75,8 +75,8 @@ export default function IRPage({ uid }: Props) {
           >
             <Icon className="mt-0.5 h-5 w-5 shrink-0 text-quantum-accent" aria-hidden="true" />
             <span className="min-w-0">
-              <span className="block text-sm font-semibold">{label}</span>
-              <span className="mt-0.5 block text-xs leading-relaxed text-quantum-fgMuted">{description}</span>
+              <span className="block text-sm font-semibold lg:text-base">{label}</span>
+              <span className="mt-0.5 block max-w-prose text-xs leading-relaxed text-quantum-fgMuted lg:text-sm">{description}</span>
             </span>
           </button>
         ))}
@@ -280,9 +280,9 @@ function SummaryCard({
     gray: 'bg-quantum-bgSecondary border-quantum-border text-quantum-fgMuted',
   };
   return (
-    <div className={`rounded-xl border p-4 ${colorMap[color]}`}>
+    <div className={`rounded-xl border p-4 lg:p-5 ${colorMap[color]}`}>
       <p className="text-xs font-medium opacity-70">{label}</p>
-      <p className="text-2xl font-semibold mt-1 tabular-nums break-words">{value}</p>
+      <p className="mt-1 break-words text-2xl font-semibold tabular-nums lg:text-3xl">{value}</p>
       {hint && <p className="text-xs mt-1 opacity-75">{hint}</p>}
     </div>
   );
