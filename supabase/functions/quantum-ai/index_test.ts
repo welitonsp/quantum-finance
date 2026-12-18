@@ -124,3 +124,39 @@ Deno.test('provedor indisponível: erro genérico, sem detalhe do provedor; cate
   const cat = await call({ op: 'categorize', transactions: [{ id: 't1', description: 'Padaria fictícia', value_cents: 1000 }] });
   assertEquals(await cat.json(), [{ id: 't1', category: 'Outros' }]);
 });
+
+// CORS (auditoria 17/12/2026): só o domínio do app, prévias do projeto e localhost.
+const preflight = (origin: string) => handler!(new Request('https://f/quantum-ai', {
+  method: 'OPTIONS', headers: { Origin: origin, 'Access-Control-Request-Method': 'POST' },
+}));
+
+Deno.test('CORS: domínio do app recebe permissão no preflight', async () => {
+  const res = await preflight('https://quantum-finance-pi.vercel.app');
+  await res.body?.cancel();
+  assertEquals(res.headers.get('Access-Control-Allow-Origin'), 'https://quantum-finance-pi.vercel.app');
+  assertEquals(res.headers.get('Vary'), 'Origin');
+});
+
+Deno.test('CORS: site estranho não recebe permissão', async () => {
+  const res = await preflight('https://site-estranho.example');
+  await res.body?.cancel();
+  assertEquals(res.headers.get('Access-Control-Allow-Origin'), null);
+});
+
+Deno.test('CORS: resposta do POST leva a origem liberada, nunca "*"', async () => {
+  reset({ status: 200, body: null });
+  const res = await handler!(new Request('https://f/quantum-ai', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer jwt-ficticio', Origin: 'http://localhost:5173' },
+    body: JSON.stringify(chat),
+  }));
+  await res.body?.cancel();
+  assertEquals(res.headers.get('Access-Control-Allow-Origin'), 'http://localhost:5173');
+  const evil = await handler!(new Request('https://f/quantum-ai', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer jwt-ficticio', Origin: 'https://site-estranho.example' },
+    body: JSON.stringify(chat),
+  }));
+  await evil.body?.cancel();
+  assertEquals(evil.headers.get('Access-Control-Allow-Origin'), null);
+});

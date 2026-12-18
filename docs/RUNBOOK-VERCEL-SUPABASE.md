@@ -11,7 +11,7 @@ Estado em 15/12/2026. Produção: frontend na Vercel (build com `VITE_AUTH_PROVI
 | Frontend (`src/`) | Merge na `main` → deploy de produção da Vercel; cada PR ganha uma prévia | Sim |
 | Migration (`supabase/migrations/`) | Aplicada manualmente no projeto hospedado (conector/CLI) | **Não** — merge não aplica SQL |
 | Função de borda (`supabase/functions/quantum-ai`) | Implantação manual da função | **Não** |
-| Segredos (`GEMINI_API_KEY`, `OPENROUTER_API_KEY`, `ENABLE_PRODUCT_AI`) | Painel/CLI do Supabase, só na função | Não |
+| Segredos (`GEMINI_API_KEY`, `OPENROUTER_API_KEY`, `ENABLE_PRODUCT_AI`, `ALLOWED_ORIGINS`) | Painel/CLI do Supabase, só na função. `ALLOWED_ORIGINS` (opcional, vírgulas, só https) libera domínios extras no CORS além do oficial, prévias da Vercel e localhost | Não |
 | Agendamento | `cron.job` `qf-recorrentes-diario` (`0 4 * * *`) criado pela migration 24 | — |
 
 Consequência: código de frontend que dependa de um objeto de banco novo só pode ir para a `main` **depois** que a migration estiver aplicada, ou precisa tolerar a ausência dele (como a exportação faz com `recurring_execution_links`, migration 91 ainda não aplicada).
