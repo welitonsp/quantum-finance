@@ -70,6 +70,27 @@ describe('mapCategoryRow / toCategoryColumns', () => {
 });
 
 describe('useCategoryStoreSupabase', () => {
+  it('categoria criada numa tela aparece nas outras abertas sem o tempo real', async () => {
+    // Configurações e Movimentações usam instâncias separadas do hook. O canal de
+    // tempo real do mock nunca entrega eventos: só o aviso local pode atualizar a outra.
+    const settings = renderHook(() => useCategoryStoreSupabase('u1'));
+    const movements = renderHook(() => useCategoryStoreSupabase('u1'));
+    await waitFor(() => expect(movements.result.current.loading).toBe(false));
+    expect(movements.result.current.userCategories).toEqual([]);
+
+    selectResult = { data: [petsRow], error: null };
+    await act(async () => {
+      await settings.result.current.insertCategory({
+        name: 'Pets', normalizedName: 'pets', type: 'saida', color: '#111827', isDefault: false, isActive: true,
+      });
+    });
+
+    await waitFor(() => expect(movements.result.current.userCategories.map(c => c.name)).toEqual(['Pets']));
+    expect(settings.result.current.userCategories.map(c => c.name)).toEqual(['Pets']);
+    settings.unmount();
+    movements.unmount();
+  });
+
   it('carrega categorias válidas e assina tempo real', async () => {
     selectResult = { data: [petsRow, { ...petsRow, id: 'bad', type: 'xyz' }], error: null };
     const { result } = renderHook(() => useCategoryStoreSupabase('u1'));
