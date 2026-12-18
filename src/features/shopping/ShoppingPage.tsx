@@ -187,7 +187,7 @@ export default function ShoppingPage({ uid, transactions = NO_TRANSACTIONS }: Pr
   }
 
   return (
-    <div className="max-w-3xl mx-auto space-y-6">
+    <div className="quantum-page-workspace max-w-3xl mx-auto space-y-6">
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>

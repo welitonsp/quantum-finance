@@ -37,7 +37,7 @@ export default function PlanningPage({ uid }: Props) {
   if (loading) return <LoadingPage label="Carregando planejamento..." />;
 
   return (
-    <div className="max-w-5xl mx-auto space-y-6">
+    <div className="quantum-page-workspace max-w-5xl mx-auto space-y-6">
       <PageHeader
         icon={Target}
         title="Planejamento"

@@ -219,7 +219,7 @@ export default function GemeloFinanceiro(props: Props) {
 
   // Desmontar o simulador invalida o worker e resultados do recorte anterior.
   return (
-    <section className="max-w-[1800px] mx-auto px-4 md:px-6 py-8 space-y-4">
+    <section className="quantum-page-workspace max-w-[1800px] mx-auto px-4 md:px-6 py-8 space-y-4">
       <h1 className="text-xl font-semibold text-quantum-fg">Gêmeo Financeiro</h1>
       <p role="status" className="text-sm text-quantum-fgMuted">{notice}</p>
     </section>
@@ -258,7 +258,7 @@ function GemeloFinanceiroComHistorico({
 
   if (!confirmedCashBasis && dna.cardInvoicePayments.length > 0) {
     return (
-      <section className="max-w-[1800px] mx-auto px-4 md:px-6 py-8 space-y-4">
+      <section className="quantum-page-workspace max-w-[1800px] mx-auto px-4 md:px-6 py-8 space-y-4">
         <h1 className="text-xl font-semibold text-quantum-fg">Gêmeo Financeiro</h1>
         <p role="status" className="text-sm text-quantum-fgMuted">
           Simulação pausada. O saldo legado pode já descontar parcelas futuras de cartão.
@@ -434,7 +434,7 @@ function GemeloFinanceiroSimulation({
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ type: 'spring', stiffness: 300, damping: 28 }}
-        className="max-w-[1800px] mx-auto px-4 md:px-6 py-8 space-y-6"
+        className="quantum-page-workspace max-w-[1800px] mx-auto px-4 md:px-6 py-8 space-y-6"
       >
         <div className="flex items-center gap-3">
           <div className="p-3 rounded-2xl bg-quantum-accent/10 border border-quantum-accent/20 text-quantum-accent">
@@ -474,7 +474,7 @@ function GemeloFinanceiroSimulation({
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ type: 'spring', stiffness: 300, damping: 28 }}
-      className="max-w-[1800px] mx-auto px-4 md:px-6 py-8 space-y-6"
+      className="quantum-page-workspace max-w-[1800px] mx-auto px-4 md:px-6 py-8 space-y-6"
     >
       <div className="flex items-start justify-between gap-4">
         <div className="flex items-center gap-3">

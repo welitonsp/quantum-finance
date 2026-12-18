@@ -180,7 +180,7 @@ export default function SimulationCenter({ historyCoverage, transactions, starti
     : HISTORY_NOTICES[historyCoverage];
 
   return (
-    <section className="max-w-[1800px] mx-auto px-4 md:px-6 py-8 space-y-4">
+    <section className="quantum-page-workspace max-w-[1800px] mx-auto px-4 md:px-6 py-8 space-y-4">
       <h1 className="text-xl font-semibold text-quantum-fg">Centro de Simulação</h1>
       <p role="status" className="text-sm text-quantum-fgMuted">{notice}</p>
     </section>
@@ -312,7 +312,7 @@ function SimulationCenterWithHistory({ stats, startingBalanceCents: saldoCents }
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ type: 'spring', stiffness: 300, damping: 28 }}
-        className="max-w-[1800px] mx-auto px-4 md:px-6 py-8 space-y-6"
+        className="quantum-page-workspace max-w-[1800px] mx-auto px-4 md:px-6 py-8 space-y-6"
       >
         <div className="flex items-center gap-3">
           <div className="p-3 rounded-2xl bg-quantum-accent/10 border border-quantum-accent/20 text-quantum-accent">
@@ -349,7 +349,7 @@ function SimulationCenterWithHistory({ stats, startingBalanceCents: saldoCents }
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ type: 'spring', stiffness: 300, damping: 28 }}
-      className="max-w-[1800px] mx-auto px-4 md:px-6 py-8 space-y-6"
+      className="quantum-page-workspace max-w-[1800px] mx-auto px-4 md:px-6 py-8 space-y-6"
     >
       <div className="flex items-start justify-between gap-4">
         <div className="flex items-center gap-3">

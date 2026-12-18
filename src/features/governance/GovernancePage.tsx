@@ -79,7 +79,7 @@ export default function GovernancePage({ uid, onOpenCategories }: Props) {
   const recentCount = logs.length;
 
   return (
-    <div className="max-w-5xl mx-auto space-y-6">
+    <div className="quantum-page-workspace max-w-5xl mx-auto space-y-6">
       <PageHeader
         icon={ShieldCheck}
         title="Cofre & Governança"
