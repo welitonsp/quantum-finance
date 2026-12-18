@@ -39,6 +39,23 @@ interface AnomalyResult {
   delta:   number;
 }
 
+// ─── Mensagem de erro da IA ──────────────────────────────────────────────────
+type AiErrorOperation = 'callable_ai_chat' | 'callable_ai_report' | 'callable_ai_briefing';
+
+/**
+ * Quando o servidor avisa que a IA gratuita do Google está ocupada (reason
+ * 'provider_busy'), mostra o aviso dele; os demais erros seguem a mensagem
+ * genérica de sempre.
+ */
+export function aiErrorMessage(error: unknown, operation: AiErrorOperation): string {
+  // Formato do QuantumAiError (quantumAiSupabase.ts), lido sem instanceof.
+  const e = error as { reason?: unknown; message?: unknown } | null;
+  if (e && e.reason === 'provider_busy' && typeof e.message === 'string' && e.message.trim()) {
+    return e.message;
+  }
+  return getUserFriendlyErrorMessage(error, operation);
+}
+
 // ─── Transporte da IA (escolhido no build) ───────────────────────────────────
 type AiCall = (name: AiCallableName, data: Record<string, unknown>, timeoutSeconds: number) => Promise<unknown>;
 
@@ -112,7 +129,7 @@ export class GeminiService {
       return data?.reply ?? '⚠️ Resposta vazia do servidor.';
     } catch (error) {
       logSanitizedFirebaseError('callable_ai_chat', error);
-      return getUserFriendlyErrorMessage(error, 'callable_ai_chat');
+      return aiErrorMessage(error, 'callable_ai_chat');
     }
   }
 
@@ -126,7 +143,7 @@ export class GeminiService {
       return data?.reply ?? '⚠️ Relatório vazio.';
     } catch (error) {
       logSanitizedFirebaseError('callable_ai_report', error);
-      return getUserFriendlyErrorMessage(error, 'callable_ai_report');
+      return aiErrorMessage(error, 'callable_ai_report');
     }
   }
 
@@ -208,7 +225,7 @@ export class GeminiService {
       return text;
     } catch (error) {
       logSanitizedFirebaseError('callable_ai_briefing', error);
-      throw new Error(getUserFriendlyErrorMessage(error, 'callable_ai_briefing'));
+      throw new Error(aiErrorMessage(error, 'callable_ai_briefing'));
     }
   }
 
