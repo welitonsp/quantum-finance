@@ -127,8 +127,7 @@ test.describe('Agente — mutação confirmada (propor → confirmar → gravar)
 
 });
 
-test('avisa sobre histórico parcial e libera a análise depois de carregar a página restante', async ({ page }) => {
-  test.setTimeout(70_000);
+async function seedPartialHistory(page: Page): Promise<void> {
   await clearEmulatorData();
   await bootApp(page);
   const owner = await getAnonUser();
@@ -159,6 +158,13 @@ test('avisa sobre histórico parcial e libera a análise depois de carregar a p�
     });
     expect(res.ok()).toBeTruthy();
   }
+}
+
+test('avisa sobre histórico parcial e libera a análise depois de carregar a página restante', async ({ page }) => {
+  test.setTimeout(70_000);
+  // Pausa a carga automática (só vale com o emulador) para conferir a trava do chat.
+  await page.addInitScript(() => window.sessionStorage.setItem('qf:e2e:no-auto-load-history', '1'));
+  await seedPartialHistory(page);
   // Nunca permita um modelo real neste teste, mesmo se a proteção regredir.
   const modelRequests: string[] = [];
   await page.route(/\/(chatWithQuantumAI|classifyAgentIntent)(?:\?|$)/, route => {
@@ -179,6 +185,29 @@ test('avisa sobre histórico parcial e libera a análise depois de carregar a p�
   await expect(notice).toHaveCount(0, { timeout: 20_000 });
   await expect(chat.getByRole('button', { name: 'Carregar mais movimentações' })).toHaveCount(0);
   expect(modelRequests).toEqual([]);
+});
+
+test('carrega sozinho o histórico restante e manda a pergunta com os 501 lançamentos', async ({ page }) => {
+  test.setTimeout(90_000);
+  await seedPartialHistory(page);
+  // O modelo real nunca é chamado: o pedido é registrado e abortado.
+  const chatBodies: string[] = [];
+  await page.route(/\/(chatWithQuantumAI|classifyAgentIntent)(?:\?|$)/, route => {
+    if (route.request().url().includes('chatWithQuantumAI')) chatBodies.push(route.request().postData() ?? '');
+    return route.abort();
+  });
+  await page.getByTestId('ai-chat-fab').click();
+  const chat = page.getByRole('dialog', { name: 'Assistente Quantum AI' });
+  const input = chat.getByRole('textbox', { name: 'Mensagem para o assistente' });
+  // Sem clicar em "Carregar mais": a página restante chega sozinha e a pergunta
+  // passa pela trava com o mês inteiro (501 lançamentos).
+  await expect(async () => {
+    await expect(input).toBeEnabled();
+    await input.fill('Pode analisar meus gastos do mês?');
+    await input.press('Enter');
+    await expect.poll(() => chatBodies.some(b => b.includes('amostra de 501')), { timeout: 5_000 }).toBe(true);
+  }).toPass({ timeout: 45_000 });
+  await expect(chat.getByRole('button', { name: 'Carregar mais movimentações' })).toHaveCount(0);
 });
 
 // Comando imperativo de RECEITA (caminho determinístico, sem LLM). A guarda extrai
