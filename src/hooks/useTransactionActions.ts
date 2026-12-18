@@ -39,7 +39,20 @@ function setChangedField<K extends keyof Transaction>(
   }
 }
 
-function buildEditPayload(previous: Transaction, data: Partial<Transaction>): Partial<Transaction> {
+/** Texto opcional: vazio e ausente contam como iguais (evita gravação à toa). */
+function setChangedText(
+  target: Partial<Transaction>,
+  previous: Transaction,
+  key: 'notes' | 'receiptPath',
+  value: string | undefined,
+): void {
+  if (value === undefined) return;
+  const next = value.trim();
+  if ((previous[key] ?? '').trim() === next) return;
+  target[key] = next;
+}
+
+export function buildEditPayload(previous: Transaction, data: Partial<Transaction>): Partial<Transaction> {
   const payload: Partial<Transaction> = {};
 
   setChangedField(payload, previous, 'description', data.description);
@@ -52,6 +65,8 @@ function buildEditPayload(previous: Transaction, data: Partial<Transaction>): Pa
   setChangedField(payload, previous, 'fitId', data.fitId);
   setChangedField(payload, previous, 'tags', data.tags);
   setChangedField(payload, previous, 'isRecurring', data.isRecurring);
+  setChangedText(payload, previous, 'notes', data.notes);
+  setChangedText(payload, previous, 'receiptPath', data.receiptPath);
 
   if (data.value_cents !== undefined && data.value_cents !== previous.value_cents) {
     payload.value_cents = data.value_cents;

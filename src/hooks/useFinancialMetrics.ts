@@ -188,6 +188,12 @@ export function computeFinancialMetrics(
   cardOpenInvoicesCents?: number,
   /** Saldo restante das dívidas ativas do módulo Dívidas, em centavos. */
   debtsRemainingCents?: number,
+  /**
+   * Mês de referência da reserva de emergência. Os ativos são os saldos de
+   * hoje, então o custo essencial também é o dos meses fechados antes de hoje,
+   * e não do mês visto no topo (QF-06). Sem ele, usa o mês informado acima.
+   */
+  reserveReference?: { month: number; year: number },
 ): FinancialMetrics {
   // ── 1. Receitas, despesas e custos fixos das transações ────────────────
   let receita = new Decimal(0);
@@ -275,7 +281,11 @@ export function computeFinancialMetrics(
     : new Decimal(0);
 
   // Reserva = ativos / custo essencial médio (em meses)
-  const custoEssencial = computeEssentialMonthlyCents(transactions, currentMonth, currentYear);
+  const custoEssencial = computeEssentialMonthlyCents(
+    transactions,
+    reserveReference?.month ?? currentMonth,
+    reserveReference?.year ?? currentYear,
+  );
   const reservaMeses = custoEssencial.greaterThan(0)
     ? Decimal.max(ativos, 0).dividedBy(custoEssencial)
     : new Decimal(0);
@@ -316,6 +326,10 @@ export function useFinancialMetrics(
   cardOpenInvoicesCents?: number,
   debtsRemainingCents?: number,
 ): UseFinancialMetricsReturn {
+  // Mês civil de hoje: base da reserva, que não muda com o mês visto no topo.
+  const now = new Date();
+  const todayMonth = now.getMonth() + 1;
+  const todayYear = now.getFullYear();
   const metrics = useMemo<FinancialMetrics | null>(() => {
     if (!uid) return null;
     if (!transactions || transactions.length === 0) {
@@ -324,12 +338,15 @@ export function useFinancialMetrics(
     }
 
     try {
-      return computeFinancialMetrics(transactions ?? [], accounts, currentMonth, currentYear, cardOpenInvoicesCents, debtsRemainingCents);
+      return computeFinancialMetrics(
+        transactions ?? [], accounts, currentMonth, currentYear, cardOpenInvoicesCents, debtsRemainingCents,
+        { month: todayMonth, year: todayYear },
+      );
     } catch (err) {
       logSanitizedFirebaseError('financial_metrics_compute', err);
       return null;
     }
-  }, [uid, transactions, accounts, currentMonth, currentYear, cardOpenInvoicesCents, debtsRemainingCents]);
+  }, [uid, transactions, accounts, currentMonth, currentYear, cardOpenInvoicesCents, debtsRemainingCents, todayMonth, todayYear]);
 
   return {
     metrics,

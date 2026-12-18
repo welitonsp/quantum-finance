@@ -22,6 +22,12 @@ interface Props {
   cardsWithUnconfirmedPayment: ReadonlySet<string>;
   cardsStatus: SourceStatus;
   loading?: boolean;
+  /**
+   * Outro card da Hoje já mostra um aviso (gasto comprometido, déficit ou
+   * saúde em atenção). Sem itens aqui, o painel não diz "tudo sob controle"
+   * ao lado desse aviso (QF-07).
+   */
+  otherWarning?: string | null;
 }
 
 interface ActionItem {
@@ -45,7 +51,7 @@ function diasParaRecorrente(task: RecurringTask): number | null {
 }
 
 export default function CentroComandoWidget({
-  budgetAlerts, budgetCoverageNotice, recurringTasks, recurringStatus, cards, cardsStatus, invoiceHistoryReady, cardsWithUnconfirmedPayment, loading = false,
+  budgetAlerts, budgetCoverageNotice, recurringTasks, recurringStatus, cards, cardsStatus, invoiceHistoryReady, cardsWithUnconfirmedPayment, loading = false, otherWarning = null,
 }: Props) {
   const { setCurrentPage } = useNavigation();
   const coverageNotice = [
@@ -156,6 +162,16 @@ export default function CentroComandoWidget({
       <section aria-label="Alertas e ações urgentes" className="rounded-2xl border border-quantum-border bg-quantum-card/40 px-5 py-4">
         <h2 className="text-sm font-semibold text-quantum-fg">Alertas</h2>
         <p role="status" className="text-xs text-quantum-fgMuted">{coverageNotice}</p>
+      </section>
+    );
+  }
+
+  if (actionItems.length === 0 && otherWarning) {
+    return (
+      <section aria-label="Alertas e ações urgentes" className="rounded-2xl border border-quantum-border bg-quantum-card/40 px-5 py-4">
+        <h2 className="text-sm font-semibold text-quantum-fg">Alertas</h2>
+        <p className="text-xs text-quantum-fgMuted">Nenhum orçamento estourado, fatura próxima ou despesa fixa vencendo.</p>
+        <p role="status" className="mt-1 text-xs font-semibold text-[var(--q-badge-warning-fg)]">{otherWarning}</p>
       </section>
     );
   }

@@ -47,6 +47,11 @@ const HISTORY_NOTICES = {
 } as const;
 
 type HistoryCoverage = 'complete' | keyof typeof HISTORY_NOTICES;
+
+/** Enquanto as páginas restantes chegam sozinhas, o aviso é "carregando", não "incompleto". */
+function historyNoticeKey(coverage: Exclude<HistoryCoverage, 'complete'>, loadingMore: boolean): keyof typeof HISTORY_NOTICES {
+  return coverage === 'partial' && loadingMore ? 'loading' : coverage;
+}
 const ADVICE_ROW_LIMIT = 50;
 
 interface Props {
@@ -568,7 +573,7 @@ export const AIAssistantChat = ({ uid = '', transactions, balances, historyCover
     // consulta local ainda não tem cobertura. Comandos explícitos acima
     // continuam disponíveis apenas com confirmação.
     if (historyCoverage !== 'complete') {
-      setMessages(prev => [...prev, { role: 'ai', text: HISTORY_NOTICES[historyCoverage] }]);
+      setMessages(prev => [...prev, { role: 'ai', text: HISTORY_NOTICES[historyNoticeKey(historyCoverage, loadingMore)] }]);
       setIsLoading(false);
       return;
     }
@@ -734,7 +739,7 @@ export const AIAssistantChat = ({ uid = '', transactions, balances, historyCover
 
           {historyCoverage !== 'complete' && (
             <div className="shrink-0 border-b border-quantum-border px-3 py-2 text-xs text-quantum-fgMuted">
-              <p role="status">{HISTORY_NOTICES[historyCoverage]}</p>
+              <p role="status">{HISTORY_NOTICES[historyNoticeKey(historyCoverage, loadingMore)]}</p>
               {historyCoverage === 'partial' && onLoadMore && (
                 <button type="button" disabled={loadingMore} onClick={() => { void onLoadMore(); }}
                   className="min-h-8 font-medium text-quantum-accent underline disabled:opacity-60">

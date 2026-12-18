@@ -31,3 +31,15 @@ export async function listSavedPayroll(uid: string, signal: AbortSignal): Promis
     return { id, competence, revision, label, gross, withheld, net };
   });
 }
+
+/** Nomes de fonte pagadora já usados pelo titular, do mais novo ao mais antigo (até 20). */
+export async function listPayrollSources(uid: string, signal: AbortSignal): Promise<string[]> {
+  if (signal.aborted) throw new Error('payroll_sources_unavailable');
+  const db = getSupabase();
+  const { data: session, error: sessionError } = await db.auth.getUser();
+  if (signal.aborted || sessionError || session.user?.id !== uid) throw new Error('payroll_sources_unavailable');
+  const { data, error } = await db.from('payroll_sources').select('label')
+    .eq('user_id', uid).order('created_at', { ascending: false }).limit(20).abortSignal(signal);
+  if (error || !Array.isArray(data)) throw new Error('payroll_sources_unavailable');
+  return data.flatMap(row => typeof row.label === 'string' && row.label.trim() ? [row.label.trim()] : []);
+}

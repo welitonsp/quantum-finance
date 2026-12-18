@@ -1,0 +1,81 @@
+name: Backup diário (Supabase)
+
+# Dump lógico do banco de produção, restaurado e conferido num Supabase descartável,
+# cifrado com a chave pública GPG do owner e guardado como artefato por 30 dias.
+# Nada legível sai do runner: só o arquivo .gpg e o .sha256. Roteiro: docs/QUANTUM-BACKUP-RECOVERY.md
+on:
+  schedule:
+    - cron: '17 6 * * *' # 03:17 em Brasília
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup-daily
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    name: Backup cifrado com restauração conferida
+    # Liga só depois que o owner cadastrar os segredos (variável de repositório QF_BACKUP_ENABLED=true).
+    if: vars.QF_BACKUP_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Ambiente com segredos liberados apenas para a branch main.
+    environment: backup
+    env:
+      SUPABASE_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Instalar Supabase CLI
+        run: |
+          cli="$RUNNER_TEMP/qf-supabase-cli"
+          mkdir -p "$cli"
+          echo '{"private":true,"allowScripts":{"supabase":true}}' > "$cli/package.json"
+          npm install --prefix "$cli" --no-audit --no-fund supabase@3.5.0
+          echo "$cli/node_modules/.bin" >> "$GITHUB_PATH"
+      - name: Subir Supabase local vazio (alvo descartável da restauração)
+        run: |
+          mkdir -p "$RUNNER_TEMP/target"
+          cd "$RUNNER_TEMP/target"
+          supabase init > /dev/null
+          supabase start -x realtime,imgproxy,kong,mailpit,postgrest,postgres-meta,studio,edge-runtime,logflare,vector,supavisor \
+            > "$RUNNER_TEMP/target-start.log" 2>&1 || { grep -iE 'error|failed' "$RUNNER_TEMP/target-start.log" | cut -c1-400 | tail -20; exit 1; }
+      - name: Importar a chave pública de recuperação
+        env:
+          QF_BACKUP_GPG_PUBLIC_KEY: ${{ secrets.QF_BACKUP_GPG_PUBLIC_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -m 700 "$RUNNER_TEMP/gnupg"
+          export GNUPGHOME="$RUNNER_TEMP/gnupg"
+          [ -n "$QF_BACKUP_GPG_PUBLIC_KEY" ] || { echo 'Segredo QF_BACKUP_GPG_PUBLIC_KEY ausente'; exit 1; }
+          printf '%s\n' "$QF_BACKUP_GPG_PUBLIC_KEY" | gpg --batch --import 2> /dev/null
+          [ -z "$(gpg --batch --list-secret-keys 2> /dev/null)" ] || { echo 'Chave PRIVADA no segredo: apague o segredo e troque o par de chaves'; exit 1; }
+          fprs=$(gpg --batch --with-colons --list-keys | awk -F: '$1=="pub" {getline; print $10}')
+          [ "$(printf '%s\n' "$fprs" | wc -l)" = 1 ] || { echo 'O segredo deve ter exatamente uma chave pública'; exit 1; }
+          echo "Chave de recuperação: $fprs (confira com a impressão digital no Kleopatra)"
+          echo "GNUPGHOME=$GNUPGHOME" >> "$GITHUB_ENV"
+          echo "QF_BACKUP_RECIPIENT=$fprs" >> "$GITHUB_ENV"
+      - name: Backup, restauração conferida e cifra
+        env:
+          QF_BACKUP_DB_URL: ${{ secrets.QF_BACKUP_DB_URL }}
+          QF_BACKUP_VERIFY_DB_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+        run: |
+          set -euo pipefail
+          [ -n "$QF_BACKUP_DB_URL" ] || { echo 'Segredo QF_BACKUP_DB_URL ausente'; exit 1; }
+          mkdir -m 700 "$RUNNER_TEMP/work" "$RUNNER_TEMP/out"
+          QF_BACKUP_WORKDIR="$RUNNER_TEMP/work" QF_BACKUP_DEST="dir:$RUNNER_TEMP/out" bash scripts/backup/backup.sh --execute
+          # Só o arquivo cifrado e o checksum seguem para o artefato.
+          [ "$(find "$RUNNER_TEMP/out" -type f | wc -l)" = 2 ]
+      - name: Guardar o arquivo cifrado (30 dias)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: qf-backup-${{ github.run_id }}
+          path: ${{ runner.temp }}/out/
+          retention-days: 30
+          compression-level: 0
+          if-no-files-found: error

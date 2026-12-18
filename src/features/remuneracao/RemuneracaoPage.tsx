@@ -1,6 +1,6 @@
 import { Banknote } from 'lucide-react';
 import { PageHeader } from '../../shared/components/ui/PageHeader';
-import RemuneracaoPanel from './RemuneracaoPanel';
+import RemuneracaoPanel, { type RemuneracaoMode } from './RemuneracaoPanel';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { prefillFromPayrollSummary } from '../ir/tax/fromPayrollSummary';
 import { offerPayrollPrefill } from '../ir/tax/payrollHandoff';
@@ -8,10 +8,14 @@ import type { AnnualTaxSummary } from './annualTaxSummary';
 
 interface Props {
   uid: string;
+  /** 'monthly' = aba Contracheque (página 'remuneracao'); 'annual' = aba Ficha anual (página 'remuneracao-anual'). */
+  mode?: RemuneracaoMode;
 }
 
-/** Destino próprio no menu para a conferência local de contracheque e ficha anual do RHNet. */
-export default function RemuneracaoPage({ uid }: Props) {
+export const REMUNERACAO_PAGES: Record<RemuneracaoMode, string> = { monthly: 'remuneracao', annual: 'remuneracao-anual' };
+
+/** Remuneração: abas Contracheque e Ficha anual (e Imposto de Renda, página 'ir'), cada documento na sua aba. */
+export default function RemuneracaoPage({ uid, mode = 'monthly' }: Props) {
   const { setCurrentPage } = useNavigation();
   const openInIR = (summary: AnnualTaxSummary) => {
     const prefill = prefillFromPayrollSummary(summary);
@@ -24,9 +28,12 @@ export default function RemuneracaoPage({ uid }: Props) {
       <PageHeader
         icon={Banknote}
         title="Remuneração"
-        subtitle="Contracheque e ficha financeira anual do RHNet, conferidos neste dispositivo"
+        subtitle={mode === 'annual'
+          ? 'Ficha financeira anual do RHNet, conferida neste dispositivo'
+          : 'Contracheque mensal do RHNet, conferido neste dispositivo'}
       />
-      <RemuneracaoPanel uid={uid} onOpenInIR={openInIR} />
+      <RemuneracaoPanel uid={uid} mode={mode} onOpenInIR={openInIR}
+        onSwitchMode={next => setCurrentPage(REMUNERACAO_PAGES[next])} />
     </div>
   );
 }

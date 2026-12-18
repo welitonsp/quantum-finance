@@ -44,6 +44,9 @@ export const txCol = (uid: string): CollectionReference =>
 
 const writeCategorySchema = z.string().trim().min(1).max(80);
 
+/** Mesmo formato que o banco aceita: <id da conta>/<arquivo>, sem "..". */
+const RECEIPT_PATH_RE = /^[0-9a-f-]{36}\/(?!.*\.\.)[A-Za-z0-9._/-]+$/;
+
 export const transactionWriteCreateSchema = z.object({
   description: z.string().trim().min(2).max(160),
   value_cents: centavosSchema,
@@ -70,6 +73,8 @@ export const transactionWriteCreateSchema = z.object({
   reconciledBy: z.string().trim().min(1).max(128).optional(),
   descriptionLower: z.string().trim().max(160).optional(),
   paidInvoiceMonth: z.string().regex(/^\d{4}-\d{2}$/).optional(),
+  notes: z.string().max(500).optional(),
+  receiptPath: z.string().max(300).regex(RECEIPT_PATH_RE).or(z.literal('')).optional(),
 }).strict();
 
 export const transactionWriteUpdateSchema = transactionWriteCreateSchema.partial()
@@ -188,6 +193,8 @@ export interface TransactionUpdateDTO {
   cardId?: string;
   isRecurring?: boolean;
   tags?: string[];
+  notes?: string;
+  receiptPath?: string;
   source?: FinancialSource;
   fitId?: string | null;
   isDeleted?: boolean;
@@ -297,6 +304,8 @@ export function buildManualCreatePayload(data: ManualTransactionCreateDTO): Reco
 
   if (data.fitId !== undefined) payload['fitId'] = data.fitId;
   if (data.tags !== undefined) payload['tags'] = data.tags;
+  if (data.notes !== undefined && data.notes.trim()) payload['notes'] = data.notes.trim();
+  if (data.receiptPath) payload['receiptPath'] = data.receiptPath;
   if (data.account !== undefined) payload['account'] = data.account;
   if (data.accountId !== undefined) payload['accountId'] = data.accountId;
   if (data.cardId !== undefined) payload['cardId'] = data.cardId;
@@ -473,6 +482,8 @@ export function normalizeUpdatePayload(data: TransactionUpdateDTO): Record<strin
   if (data.fitId !== undefined) payload['fitId'] = data.fitId;
   if (data.tags !== undefined) payload['tags'] = data.tags;
   if (data.isRecurring !== undefined) payload['isRecurring'] = data.isRecurring;
+  if (data.notes !== undefined) payload['notes'] = data.notes.trim();
+  if (data.receiptPath !== undefined) payload['receiptPath'] = data.receiptPath;
   if (data.isDeleted !== undefined) payload['isDeleted'] = data.isDeleted;
   if (data.deletedAt !== undefined) payload['deletedAt'] = data.deletedAt;
   if (data.reconciliationStatus !== undefined) payload['reconciliationStatus'] = data.reconciliationStatus;
