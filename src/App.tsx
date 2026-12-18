@@ -26,6 +26,8 @@ import { hasUnconfirmedCurrentInvoiceTotal } from './lib/cardProjection';
 import { todayLocalISO } from './shared/lib/txDate';
 import { useDebts } from './hooks/useDebts';
 import { getAccountsLiabilitiesCoverage } from './features/transactions/accountsNetWorth';
+import type { CardDebtsStatus } from './features/debts/CardDebtsSection';
+import { cardsWithConfirmedPayments } from './features/debts/cardDebts';
 import { useAiConsent } from './hooks/useAiConsent';
 import { logSanitizedFirebaseError } from './shared/lib/firebaseErrorHandling';
 import { toCentavos as toBalanceCents } from './shared/schemas/financialSchemas';
@@ -208,6 +210,9 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
     handlePrevMonth, handleNextMonth,
   } = useNavigation();
   const privateWorkspaceTitle = isPrivacyMode ? privateMoneyWorkspaceTitle(currentPage) : undefined;
+  // H0.1b · Negado por padrão: com a privacidade ligada, só monta a tela que
+  // privateMoneyWorkspaceTitle libera; qualquer outra não casa com nenhum bloco.
+  const renderedPage = privateWorkspaceTitle ? '__privacidade__' : currentPage;
 
   const safeUID = user.uid;
   // A meta legada não tem dono verificável; não a atribua à conta ativa.
@@ -265,7 +270,15 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
     recurring: { loading: recurringLoading, error: !!recurringError, readyForEstimates: recurringReady },
     cards: { loading: creditCardsLoading, readyForEstimates: creditCardsReady },
   });
+  // Dívidas · lote A: o saldo dos cartões só aparece com histórico completo e cartões confirmados.
+  const debtCardsStatus: CardDebtsStatus = creditCardsLoading || historyCoverage === 'loading' ? 'loading'
+    : !creditCardsReady || historyCoverage === 'unavailable' ? 'unavailable'
+      : historyCoverage === 'complete' ? 'ready' : historyCoverage === 'filtered' ? 'filtered' : 'partial';
   const invoiceReferenceDate = todayLocalISO();
+  const debtCards = useMemo(
+    () => currentPage === 'debts' && debtCardsStatus === 'ready' ? cardsWithConfirmedPayments(creditCards, transactions, invoiceReferenceDate) : creditCards,
+    [currentPage, debtCardsStatus, creditCards, transactions, invoiceReferenceDate],
+  );
   const accountsCardInvoiceDateUnconfirmed = useMemo(
     () => currentPage === 'accounts' && historyCoverage === 'complete' && creditCardsReady &&
       hasUnconfirmedCurrentInvoiceTotal(creditCards, transactions, invoiceReferenceDate),
@@ -483,7 +496,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
         {pageTabs && <TopTabs tabs={pageTabs} activeTab={currentPage} onTabChange={setCurrentPage} />}
         <ErrorBoundary label={pageGroupLabel(currentPage)} resetKey={currentPage}>
           <Suspense fallback={<QuantumLoader />}>
-                {currentPage === 'dashboard' && (
+                {renderedPage === 'dashboard' && (
                   <DashboardContent
                     user={user}
                     transactions={displayedTransactions}
@@ -525,11 +538,10 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                     }
                   />
                 )}
-                {privateWorkspaceTitle ? (
-                  <PrivateMoneyWorkspace title={privateWorkspaceTitle} />
-                ) : (['history', 'accounts', 'cards', 'recurring'] as const).some(t => t === currentPage) && (
+                {privateWorkspaceTitle && <PrivateMoneyWorkspace title={privateWorkspaceTitle} />}
+                {(['history', 'accounts', 'cards', 'recurring'] as const).some(t => t === renderedPage) && (
                   <>
-                    {currentPage === 'accounts'  && (
+                    {renderedPage === 'accounts'  && (
                       <AccountsManager
                         uid={safeUID}
                         liabilitiesCoverage={accountsLiabilitiesCoverage}
@@ -537,7 +549,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                         debtsRemainingCents={debtsRemainingCents}
                       />
                     )}
-                    {currentPage === 'cards'     && (
+                    {renderedPage === 'cards'     && (
                       <CreditCardManager
                         uid={safeUID}
                         transactions={allTransactions}
@@ -547,8 +559,8 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                         onLoadMoreHistory={loadMoreTransactions}
                       />
                     )}
-                    {currentPage === 'recurring' && <RecurringManager uid={safeUID} accounts={accounts} />}
-                    {currentPage === 'history'   && (
+                    {renderedPage === 'recurring' && <RecurringManager uid={safeUID} accounts={accounts} />}
+                    {renderedPage === 'history'   && (
                       <HistoryPage
                         transactions={displayedTransactions}
                         allTransactions={allTransactions}
@@ -580,9 +592,9 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                     )}
                   </>
                 )}
-                {(['copilot', 'quantum', 'anti-tarifa'] as const).some(t => t === currentPage) && (
+                {(['copilot', 'quantum', 'anti-tarifa'] as const).some(t => t === renderedPage) && (
                   <>
-                    {currentPage === 'copilot' ? (
+                    {renderedPage === 'copilot' ? (
                       <CopilotPage
                         localData={{
                           transactions,
@@ -603,7 +615,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                         loading={false}
                         onOpenPrivacy={() => setCurrentPage('cofre')}
                       >
-                        {currentPage === 'quantum' && (
+                        {renderedPage === 'quantum' && (
                           <QuantumAIPage
                             transactions={displayedTransactions}
                             allTransactions={allTransactions}
@@ -617,14 +629,14 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                             currentYear={currentYear}
                           />
                         )}
-                        {currentPage === 'anti-tarifa' && <AntiTarifaPage uid={safeUID} />}
+                        {renderedPage === 'anti-tarifa' && <AntiTarifaPage uid={safeUID} />}
                       </AiConsentGate>
                     )}
                   </>
                 )}
-                {(['reports', 'timeline', 'calendar'] as const).some(t => t === currentPage) && (
+                {(['reports', 'timeline', 'calendar'] as const).some(t => t === renderedPage) && (
                   <>
-                    {currentPage === 'reports'  && !privateWorkspaceTitle && (
+                    {renderedPage === 'reports'  && !privateWorkspaceTitle && (
                       <ReportsContent
                         transactions={allTransactions}
                         accounts={accounts}
@@ -635,20 +647,26 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                         onLoadMore={() => { void loadMoreTransactions(); }}
                       />
                     )}
-                    {currentPage === 'timeline' && (
+                    {renderedPage === 'timeline' && (
                       <TimelinePage
                         uid={safeUID}
                         currentBalanceCents={toBalanceCents(moduleBalances?.geral?.saldo ?? 0) as Centavos}
                       />
                     )}
-                    {currentPage === 'calendar' && <CalendarPage uid={safeUID} />}
+                    {renderedPage === 'calendar' && <CalendarPage uid={safeUID} />}
                   </>
                 )}
-                {(['planning', 'debts', 'simulation', 'gemelo', 'purchase-simulator'] as const).some(t => t === currentPage) && (
+                {(['planning', 'debts', 'simulation', 'gemelo', 'purchase-simulator'] as const).some(t => t === renderedPage) && (
                   <>
-                    {currentPage === 'planning'           && <PlanningPage uid={safeUID} />}
-                    {currentPage === 'debts'              && <DebtModule uid={safeUID} />}
-                    {currentPage === 'gemelo'             && (
+                    {renderedPage === 'planning'           && <PlanningPage uid={safeUID} />}
+                    {renderedPage === 'debts'              && (
+                      <DebtModule
+                        uid={safeUID}
+                        cards={debtCards}
+                        cardsStatus={debtCardsStatus}
+                      />
+                    )}
+                    {renderedPage === 'gemelo'             && (
                       <GemeloFinanceiro
                         uid={safeUID}
                         recurringTasks={recurringTasks}
@@ -667,14 +685,14 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                           && cashPositionReady === true && unassignedCashCents !== undefined}
                       />
                     )}
-                    {currentPage === 'simulation'         && (
+                    {renderedPage === 'simulation'         && (
                       <SimulationCenter
                         historyCoverage={historyCoverage}
                         transactions={allTransactions}
                         startingBalanceCents={simulationStartingBalanceCents}
                       />
                     )}
-                    {currentPage === 'purchase-simulator' && (
+                    {renderedPage === 'purchase-simulator' && (
                       <PurchaseSimulator
                         transactions={displayedTransactions}
                         balances={moduleBalances}
@@ -688,15 +706,15 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                     )}
                   </>
                 )}
-                {currentPage === 'shopping'   && <ShoppingPage uid={safeUID} transactions={allTransactions} />}
-                {currentPage === 'remuneracao' && <RemuneracaoPage uid={safeUID} mode="monthly" />}
-                {currentPage === 'remuneracao-anual' && <RemuneracaoPage uid={safeUID} mode="annual" />}
-                {currentPage === 'ir'          && <IRPage uid={safeUID} />}
-                {currentPage === 'patrimonio' && <PatrimonioPage uid={safeUID} />}
-                {(['cofre', 'shared-finance'] as const).some(t => t === currentPage) && (
+                {renderedPage === 'shopping'   && <ShoppingPage uid={safeUID} transactions={allTransactions} />}
+                {renderedPage === 'remuneracao' && <RemuneracaoPage uid={safeUID} mode="monthly" />}
+                {renderedPage === 'remuneracao-anual' && <RemuneracaoPage uid={safeUID} mode="annual" />}
+                {renderedPage === 'ir'          && <IRPage uid={safeUID} />}
+                {renderedPage === 'patrimonio' && <PatrimonioPage uid={safeUID} />}
+                {(['cofre', 'shared-finance'] as const).some(t => t === renderedPage) && (
                   <>
-                    {currentPage === 'cofre'          && <GovernancePage uid={safeUID} onOpenCategories={() => setIsSettingsOpen(true)} />}
-                    {currentPage === 'shared-finance' && (
+                    {renderedPage === 'cofre'          && <GovernancePage uid={safeUID} onOpenCategories={() => setIsSettingsOpen(true)} />}
+                    {renderedPage === 'shared-finance' && (
                       <SharedFinancePage uid={safeUID} displayName={user?.displayName ?? 'Você'} {...(user?.email ? { email: user.email } : {})} />
                     )}
                   </>
