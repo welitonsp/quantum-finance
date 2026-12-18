@@ -193,7 +193,9 @@ begin
 
   v_remaining := least(v_debt.total_cents, v_debt.remaining_cents + v_pay.applied_cents);
   v_paid      := greatest(0, v_debt.paid_installments - case when v_pay.installment_applied then 1 else 0 end);
-  v_active    := case when v_pay.closed_debt then true else v_debt.active end;
+  -- Recalcula pelo resultado: desfazer um pagamento antigo depois que outro
+  -- quitou a dívida também a reabre, se voltou a ter saldo e parcelas.
+  v_active    := not (v_remaining = 0 or v_paid >= v_debt.installments);
 
   update public.debts
      set remaining_cents = v_remaining, paid_installments = v_paid, active = v_active

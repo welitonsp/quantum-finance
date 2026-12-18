@@ -94,6 +94,19 @@ do $$ declare r jsonb; v_pay uuid; begin
   end if;
 end $$;
 
+-- 4b) Desfazer um pagamento antigo depois que outro quitou reabre a dívida
+do $$ declare r jsonb; v_first uuid; begin
+  r := public.register_debt_payment('70000000-0000-0000-0000-000000000002', 12000, false, '2026-12-01', 'manual', null, '');
+  v_first := (r->>'payment_id')::uuid;
+  r := public.register_debt_payment('70000000-0000-0000-0000-000000000002', 18000, false, '2026-12-02', 'manual', null, '');
+  if (r->>'active')::boolean then raise exception 'FALHA: segundo pagamento não quitou %', r; end if;
+  r := public.undo_debt_payment(v_first);
+  if (r->>'remaining_cents')::bigint <> 12000 or not (r->>'active')::boolean then
+    raise exception 'FALHA: desfazer o primeiro deixou a dívida fechada com saldo %', r;
+  end if;
+  perform public.register_debt_payment('70000000-0000-0000-0000-000000000002', 100, false, '2026-12-03', 'manual', null, '');
+end $$;
+
 -- 5) Valores e datas inválidos são recusados sem gravar nada
 do $$ declare n int := (select count(*) from public.debt_payments); begin
   begin
