@@ -10,6 +10,10 @@
 //    para a resposta chegar antes de o app desistir;
 //  * a 2ª tentativa usa o modelo reserva (também gratuito), porque a sobrecarga
 //    costuma ser de um modelo só.
+//
+// 18/12/2026 (manhã): o Gemini levou mais de 45 s e a 1ª tentativa gastou o
+// prazo inteiro, sem sobrar tempo para o modelo reserva. Agora cada tentativa
+// tem um teto (attemptCapMs), e o reserva sempre ganha a vez.
 // Puro (sem Deno) para o Vitest do app também testar.
 
 export const RETRY_DELAYS_MS: readonly number[] = [1_000, 2_500];
@@ -19,6 +23,10 @@ export const MIN_ATTEMPT_MS = 5_000;
 export const CHAT_BUDGET_MS = 45_000;
 /** Prazo total da categorização e da classificação (o app espera 30 s). */
 export const BATCH_BUDGET_MS = 22_000;
+/** Teto de cada tentativa do chat: deixa ~20 s para o modelo reserva. */
+export const CHAT_ATTEMPT_CAP_MS = 24_000;
+/** Teto de cada tentativa da categorização e da classificação. */
+export const BATCH_ATTEMPT_CAP_MS = 11_000;
 
 /** Modelo reserva gratuito quando o principal está sobrecarregado. */
 export const GEMINI_FALLBACK_MODEL = 'gemini-flash-lite-latest';
@@ -40,6 +48,8 @@ export function modelForAttempt(attempt: number, primary: string, fallback: stri
 
 export interface RetryOptions {
   budgetMs: number;
+  /** Tempo máximo de uma tentativa (padrão: o prazo todo). */
+  attemptCapMs?: number;
   delaysMs?: readonly number[];
   now?: () => number;
   sleep?: (ms: number) => Promise<void>;
@@ -51,7 +61,7 @@ export interface RetryOptions {
  */
 export async function withProviderRetry<T>(
   attempt: (index: number, timeoutMs: number) => Promise<T>,
-  { budgetMs, delaysMs = RETRY_DELAYS_MS, now = Date.now, sleep = ms => new Promise(r => setTimeout(r, ms)) }: RetryOptions,
+  { budgetMs, attemptCapMs = budgetMs, delaysMs = RETRY_DELAYS_MS, now = Date.now, sleep = ms => new Promise(r => setTimeout(r, ms)) }: RetryOptions,
 ): Promise<T> {
   const deadline = now() + budgetMs;
   const total = delaysMs.length + 1;
@@ -60,7 +70,7 @@ export async function withProviderRetry<T>(
     const remaining = deadline - now();
     if (i > 0 && remaining < MIN_ATTEMPT_MS) break;
     try {
-      return await attempt(i, Math.max(1_000, remaining));
+      return await attempt(i, Math.max(1_000, Math.min(remaining, attemptCapMs)));
     } catch (e) {
       last = e;
       if (!isTransientProviderError(e) || i === total - 1) break;
