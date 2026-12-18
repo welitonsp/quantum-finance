@@ -16,6 +16,8 @@ function check({ data, error }, step) {
   return data;
 }
 const { user } = check(await admin.auth.admin.createUser({ ...credentials, email_confirm: true }), 'Criar usuário fictício');
+// Trava de acesso (migration 20261217140000): libera a conta de teste.
+check(await admin.from('app_allowed_users').insert({ user_id: user.id }), 'Liberar usuário fictício');
 const owner = createClient(API_URL, ANON_KEY, { auth });
 const browser = await chromium.launch(process.env.QF_CHROMIUM ? {
   executablePath: process.env.QF_CHROMIUM, args: ['--no-sandbox'],

@@ -45,3 +45,18 @@ jobs:
             echo "::error::Possível segredo encontrado em arquivo versionável."
             exit 1
           fi
+
+      # Auditoria de 17/12/2026: o padrão acima não pegava chaves secretas do
+      # Supabase, tokens do GitHub, JWTs (ex.: service_role), chaves de
+      # OpenRouter/Anthropic/OpenAI novas, Slack e AWS. A chave publicável do
+      # Supabase (sb_publishable_) é pública por natureza e não entra aqui.
+      - name: Scan provider tokens and JWTs
+        run: |
+          matches="$(git grep -n -E \
+            '(sb_secret_[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{20,}|sk-or-v1-[A-Za-z0-9]{20,}|sk-ant-[A-Za-z0-9_-]{20,}|sk-proj-[A-Za-z0-9_-]{20,}|eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}|xox[baprs]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16})' \
+            -- ':!node_modules/**' ':!dist/**' ':!coverage/**' ':!.github/workflows/security.yml' ':!package-lock.json' || true)"
+          if [ -n "$matches" ]; then
+            echo "$matches" | cut -c1-120
+            echo "::error::Possível token ou chave secreta encontrado em arquivo versionável."
+            exit 1
+          fi

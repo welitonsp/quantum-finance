@@ -18,6 +18,9 @@ const email = `${randomUUID()}@example.com`;
 const password = `Qf-${randomUUID()}`;
 const created = await admin.auth.admin.createUser({ email, password, email_confirm: true });
 assert.equal(created.error, null, 'Não foi possível criar o usuário sintético');
+// Trava de acesso (migration 20261217140000): libera a conta de teste.
+const allowed = await admin.from('app_allowed_users').insert({ user_id: created.data.user.id });
+assert.equal(allowed.error, null, 'Não foi possível liberar o usuário sintético');
 
 const browser = await chromium.launch();
 const page = await browser.newPage();

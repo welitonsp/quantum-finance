@@ -43,6 +43,28 @@ describe('AnnualAdjustmentPanel', () => {
     expect(screen.getByRole('region', { name: 'Rendimentos Tributáveis Recebidos de Pessoa Jurídica' })).toHaveTextContent('100.000,00');
   });
 
+  it('IR-002b: proventos de 65+ e 13º geram a parcela isenta com fundamento (vetores A65-01 e A65-04)', () => {
+    render(<AnnualAdjustmentPanel />);
+    type('Rendimentos tributáveis no ano (sem o 13º)', '120.000,00');
+    type('13º salário', '10.000,00');
+    type('Proventos de aposentadoria, pensão, reserva ou reforma a partir do mês dos 65 anos (sem o 13º)', '120.000,00');
+    type('13º desses proventos', '10.000,00');
+    type('Meses do ano com direito (0 a 12)', '12');
+    expect(screen.getByText(/Parcela isenta de 65 anos:/)).toHaveTextContent('24.751,74');
+    expect(screen.getByText(/Parcela isenta de 65 anos:/)).toHaveTextContent('22.847,76');
+    expect(screen.getByText(/arts\. 700, IV, e 711/)).toBeInTheDocument();
+  });
+
+  it('IR-002b: provento de 65+ maior que os tributáveis ou meses fora de 0–12 avisam e não calculam', () => {
+    render(<AnnualAdjustmentPanel />);
+    type('Rendimentos tributáveis no ano (sem o 13º)', '50.000,00');
+    type('Proventos de aposentadoria, pensão, reserva ou reforma a partir do mês dos 65 anos (sem o 13º)', '60.000,00');
+    type('Meses do ano com direito (0 a 12)', '13');
+    expect(screen.getByRole('alert')).toHaveTextContent('não pode passar dos rendimentos tributáveis');
+    expect(screen.getByRole('alert')).toHaveTextContent('Meses com direito aos 65 anos');
+    expect(screen.queryByText('Imposto devido no ano')).not.toBeInTheDocument();
+  });
+
   it('valor inválido avisa e não calcula', () => {
     render(<AnnualAdjustmentPanel />);
     type('Rendimentos tributáveis no ano (sem o 13º)', '100,000.00x');

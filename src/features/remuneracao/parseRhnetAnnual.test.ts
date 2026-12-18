@@ -39,6 +39,13 @@ function fixture() {
 }
 
 describe('ficha anual RHNet', () => {
+  it('aceita rubrica de diferença com código de sete dígitos', () => {
+    const page = fixture().map(c => c.text === '900002 Extra fictício' ? { ...c, text: '9000020 Extra fictício' } : c);
+    const p = parseRhnetAnnual([page]);
+    expect(p?.rubrics.map(r => r.code)).toEqual(['900001', '9000020', '900003']);
+    expect(p?.totals.gross).toBe(6010000);
+  });
+
   it('confere 12 competências e total anual sem deslocar lacunas', () => {
     const page = fixture();
     expect(isRhnetAnnual([page])).toBe(true);

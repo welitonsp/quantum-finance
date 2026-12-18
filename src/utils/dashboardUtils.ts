@@ -55,7 +55,7 @@ export const calcStatus = (
   const score = Math.min(s, 100);
 
   let status = 'SAUDÁVEL', risk = 'BAIXO', color = 'emerald';
-  let rec = 'Indicadores estáveis. Considere aumentar aportes em renda variável.';
+  let rec = 'Indicadores estáveis. Siga acompanhando gastos e metas.';
 
   if (saldo < 0 || debtRatio > 90 || patrimonyRisk > 150) {
     status = 'CRÍTICO'; risk = 'ALTO'; color = 'red';
@@ -65,7 +65,7 @@ export const calcStatus = (
     rec = 'Reduza despesas variáveis e assinaturas. Reforce a reserva de emergência.';
   } else if (score >= 80) {
     status = 'EXCELENTE'; risk = 'MÍNIMO'; color = 'emerald';
-    rec = 'Desempenho excepcional. Acelere posições em ativos de maior retorno.';
+    rec = 'Indicadores fortes. Mantenha a reserva e as metas em dia.';
   }
 
   return { status, risk, color, rec, score, savingsRate, debtRatio, goalProgress, patrimonyRisk };

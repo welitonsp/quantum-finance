@@ -29,12 +29,17 @@ for (let attempt = 0; attempt < 12; attempt += 1) {
 }
 
 const admin = client(SERVICE_ROLE_KEY);
-async function syntheticUser() {
+async function syntheticUser({ allow = true } = {}) {
   const email = randomUUID() + '@example.com';
   const password = randomUUID();
   const { user } = requireData('Criar usuário sintético', await admin.auth.admin.createUser({
     email, password, email_confirm: true,
   }));
+  // Trava de acesso (migration 20261217140000): só conta liberada usa a API.
+  // Aqui a conta de teste é liberada como o dono faria no painel.
+  if (allow) {
+    requireData('Liberar conta sintética', await admin.from('app_allowed_users').insert({ user_id: user.id }));
+  }
   const app = client();
   requireData('Login sintético', await app.auth.signInWithPassword({ email, password }));
   return { app, user, email, password };
@@ -42,6 +47,14 @@ async function syntheticUser() {
 
 const owner = await syntheticUser();
 const outsider = await syntheticUser();
+
+// Conta criada e logada, mas fora da lista de liberadas: nada da API responde.
+const stranger = await syntheticUser({ allow: false });
+const strangerDenied = await stranger.app.from('accounts').select('id');
+assert.equal(strangerDenied.error?.code, '42501', 'Conta não liberada deve receber recusa');
+assert.equal(strangerDenied.error?.message, 'acesso não liberado para esta conta', 'Motivo da trava ausente');
+const strangerRpc = await stranger.app.rpc('cash_position', { p_today: '2026-02-11' });
+assert.equal(strangerRpc.error?.code, '42501', 'Conta não liberada não pode chamar RPC');
 const [from, to] = [randomUUID(), randomUUID()];
 requireData('Preparar contas sintéticas', await admin.from('accounts').insert([
   { id: from, user_id: owner.user.id, name: 'Origem MFA', type: 'corrente', balance_cents: 10000, opening_date: '2026-01-01' },
