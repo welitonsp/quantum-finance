@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { History, Loader2, Undo2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { getSupabase } from '../../shared/api/supabase/client';
@@ -183,7 +183,11 @@ export function paidOnLabel(iso: string): string {
 }
 
 /** Histórico de pagamentos de uma dívida, carregado só quando aberto. */
-export function DebtPaymentHistory({ uid, debtId }: { uid: string; debtId: string }) {
+/**
+ * refreshKey muda quando o saldo ou as parcelas da dívida mudam (um pagamento
+ * registrado ou desfeito em qualquer lugar): com o histórico aberto, recarrega.
+ */
+export function DebtPaymentHistory({ uid, debtId, refreshKey }: { uid: string; debtId: string; refreshKey?: string | undefined }) {
   const [open, setOpen] = useState(false);
   const [payments, setPayments] = useState<DebtPayment[] | null>(null);
   const [loading, setLoading] = useState(false);
@@ -202,6 +206,13 @@ export function DebtPaymentHistory({ uid, debtId }: { uid: string; debtId: strin
       setLoading(false);
     }
   }, [debtId]);
+
+  const lastKey = useRef(refreshKey);
+  useEffect(() => {
+    if (lastKey.current === refreshKey) return;
+    lastKey.current = refreshKey;
+    if (open) void load();
+  }, [refreshKey, open, load]);
 
   const toggle = () => {
     const next = !open;

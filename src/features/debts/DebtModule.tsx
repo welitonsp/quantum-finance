@@ -365,7 +365,7 @@ function DebtRow({ debt, onMarkPaid, onAbate, onDelete, isProcessing, historyUid
         </span>
       </div>
 
-      {historyUid && <DebtPaymentHistory uid={historyUid} debtId={debt.id} />}
+      {historyUid && <DebtPaymentHistory uid={historyUid} debtId={debt.id} refreshKey={`${debt.remainingCents}:${debt.paidInstallments}`} />}
     </div>
   );
 }

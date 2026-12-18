@@ -138,6 +138,26 @@ describe('Dívidas · lote C — histórico com desfazer', () => {
     await waitFor(() => expect(within(list).getAllByText('Desfeito')).toHaveLength(1));
   });
 
+  it('com o histórico aberto, recarrega quando o saldo da dívida muda', async () => {
+    sb.limit
+      .mockResolvedValueOnce({ data: [row()], error: null })
+      .mockResolvedValueOnce({ data: [row({ id: 'p3', paid_on: '2026-12-15' }), row()], error: null });
+    const { rerender } = render(<DebtPaymentHistory uid="u1" debtId="d1" refreshKey="1000:4" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Ver pagamentos' }));
+    const list = await screen.findByTestId('debt-payment-history');
+    await waitFor(() => expect(within(list).getByText(/10\/12\/2026/)).toBeTruthy());
+    expect(within(list).queryByText(/15\/12\/2026/)).toBeNull();
+    rerender(<DebtPaymentHistory uid="u1" debtId="d1" refreshKey="900:5" />);
+    await waitFor(() => expect(within(list).getByText(/15\/12\/2026/)).toBeTruthy());
+    expect(sb.limit).toHaveBeenCalledTimes(2);
+  });
+
+  it('fechado, não recarrega quando o saldo muda', () => {
+    const { rerender } = render(<DebtPaymentHistory uid="u1" debtId="d1" refreshKey="1000:4" />);
+    rerender(<DebtPaymentHistory uid="u1" debtId="d1" refreshKey="900:5" />);
+    expect(sb.from).not.toHaveBeenCalled();
+  });
+
   it('mostra erro se o histórico não carrega', async () => {
     sb.limit.mockResolvedValueOnce({ data: null, error: { code: 'XX' } });
     render(<DebtPaymentHistory uid="u1" debtId="d1" />);
