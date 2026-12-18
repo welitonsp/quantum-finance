@@ -32,7 +32,9 @@ import { corsHeadersFor, parseExtraOrigins } from './cors.ts';
 import { classifyGateError } from './gateError.ts';
 import { buildProductAiPrompt, parseProductAiResponse } from './productPrompt.ts';
 import {
+  BATCH_ATTEMPT_CAP_MS,
   BATCH_BUDGET_MS,
+  CHAT_ATTEMPT_CAP_MS,
   CHAT_BUDGET_MS,
   GEMINI_FALLBACK_MODEL,
   isTransientProviderError,
@@ -81,21 +83,32 @@ async function callGemini(
   opts: CallOpts,
   timeoutMs: number,
 ): Promise<string> {
-  const res = await fetch(
+  // Sem a etapa de "raciocínio" do modelo: com ela o Gemini gratuito passava de
+  // 45 s numa pergunta do chat. Se o modelo recusar a opção (400), repete sem ela.
+  const signal = AbortSignal.timeout(timeoutMs);
+  const send = (noThinking: boolean) => fetch(
     `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-      signal: AbortSignal.timeout(timeoutMs),
+      signal,
       body: JSON.stringify({
         ...(opts.systemInstruction ? { systemInstruction: { parts: [{ text: opts.systemInstruction }] } } : {}),
         contents: [{ role: 'user', parts: [{ text: prompt }] }],
-        generationConfig: opts.jsonMode
-          ? { temperature: 0.1, responseMimeType: 'application/json' }
-          : { temperature: 0.7 },
+        generationConfig: {
+          ...(opts.jsonMode
+            ? { temperature: 0.1, responseMimeType: 'application/json' }
+            : { temperature: 0.7 }),
+          ...(noThinking ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
+        },
       }),
     },
   );
+  let res = await send(true);
+  if (res.status === 400) {
+    await res.body?.cancel();
+    res = await send(false);
+  }
   if (!res.ok) throw new Error(`gemini_http_${res.status}`);
   const data = await res.json() as {
     candidates?: { content?: { parts?: { text?: string }[] } }[];
@@ -131,7 +144,7 @@ async function callOpenRouter(
   return text;
 }
 
-type AiCaller = (prompt: string, opts: CallOpts & { budgetMs: number }) => Promise<string>;
+type AiCaller = (prompt: string, opts: CallOpts & { budgetMs: number; attemptCapMs: number }) => Promise<string>;
 
 /**
  * Escolhe o provedor pelos secrets: Gemini primeiro, depois OpenRouter; null se nenhum.
@@ -142,7 +155,7 @@ function pickProvider(): AiCaller | null {
   if (gemini) {
     const model = Deno.env.get('GEMINI_MODEL')?.trim() || GEMINI_MODEL;
     const fallback = Deno.env.get('GEMINI_FALLBACK_MODEL')?.trim() || GEMINI_FALLBACK_MODEL;
-    return (prompt, { budgetMs, ...opts }) => withProviderRetry(async (i, timeoutMs) => {
+    return (prompt, { budgetMs, attemptCapMs, ...opts }) => withProviderRetry(async (i, timeoutMs) => {
       const current = modelForAttempt(i, model, fallback);
       try {
         return await callGemini(gemini, current, prompt, opts, timeoutMs);
@@ -153,13 +166,13 @@ function pickProvider(): AiCaller | null {
         }
         throw e;
       }
-    }, { budgetMs });
+    }, { budgetMs, attemptCapMs });
   }
   const openrouter = Deno.env.get('OPENROUTER_API_KEY') ?? '';
   if (openrouter) {
     const model = Deno.env.get('OPENROUTER_MODEL') || OPENROUTER_DEFAULT_MODEL;
-    return (prompt, { budgetMs, ...opts }) =>
-      withProviderRetry((_i, timeoutMs) => callOpenRouter(openrouter, model, prompt, opts, timeoutMs), { budgetMs });
+    return (prompt, { budgetMs, attemptCapMs, ...opts }) =>
+      withProviderRetry((_i, timeoutMs) => callOpenRouter(openrouter, model, prompt, opts, timeoutMs), { budgetMs, attemptCapMs });
   }
   return null;
 }
@@ -220,19 +233,19 @@ async function handle(req: Request): Promise<Response> {
   try {
     switch (request.op) {
       case 'chat': {
-        const reply = await callAi(buildChatPrompt(request.prompt, request.context, today), { systemInstruction: SYSTEM_PERSONA, budgetMs: CHAT_BUDGET_MS });
+        const reply = await callAi(buildChatPrompt(request.prompt, request.context, today), { systemInstruction: SYSTEM_PERSONA, budgetMs: CHAT_BUDGET_MS, attemptCapMs: CHAT_ATTEMPT_CAP_MS });
         return json({ reply });
       }
       case 'audit': {
-        const reply = await callAi(buildAuditPrompt(request.context, today), { systemInstruction: SYSTEM_PERSONA, budgetMs: CHAT_BUDGET_MS });
+        const reply = await callAi(buildAuditPrompt(request.context, today), { systemInstruction: SYSTEM_PERSONA, budgetMs: CHAT_BUDGET_MS, attemptCapMs: CHAT_ATTEMPT_CAP_MS });
         return json({ reply });
       }
       case 'classify_products': {
-        const text = await callAi(buildProductAiPrompt(request.rows), { jsonMode: true, budgetMs: BATCH_BUDGET_MS });
+        const text = await callAi(buildProductAiPrompt(request.rows), { jsonMode: true, budgetMs: BATCH_BUDGET_MS, attemptCapMs: BATCH_ATTEMPT_CAP_MS });
         return json(parseProductAiResponse(text, request.rows));
       }
       case 'categorize': {
-        const text = await callAi(buildCategorizePrompt(request.rows, request.userCategories), { jsonMode: true, budgetMs: BATCH_BUDGET_MS });
+        const text = await callAi(buildCategorizePrompt(request.rows, request.userCategories), { jsonMode: true, budgetMs: BATCH_BUDGET_MS, attemptCapMs: BATCH_ATTEMPT_CAP_MS });
         return json(parseCategorizeResponse(text, request.rows, request.userCategories));
       }
     }
