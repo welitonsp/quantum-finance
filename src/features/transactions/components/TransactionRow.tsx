@@ -19,6 +19,7 @@ import {
 import { formatCurrency } from '../../../utils/formatters';
 import { getCategoryStyle as catStyle } from '../../../shared/lib/categoryStyles';
 import { formatDateShort, RUNNING_BALANCE_HELP } from '../transactionGroupUtils';
+import { visibleTags } from '../tagUtils';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -48,6 +49,7 @@ export const TransactionRow = React.memo(function TransactionRow({
   const isIncome        = checkIncome(tx.type);
   const isTransfer      = tx.type === 'transferencia';
   const cs              = catStyle(tx.category ?? 'Diversos');
+  const tags            = visibleTags(tx.tags);
   const runningIsPositive = (runningBalanceCents ?? 0) >= 0;
 
   return (
@@ -102,6 +104,20 @@ export const TransactionRow = React.memo(function TransactionRow({
           <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-md border ${cs.bg} ${cs.text} ${cs.border}`}>
             {tx.category ?? 'Diversos'}
           </span>
+          {tags.length > 0 && (
+            <span className="inline-flex flex-wrap items-center gap-1" aria-label="Etiquetas">
+              {tags.slice(0, 3).map(tag => (
+                <span key={tag} className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md border border-quantum-border bg-quantum-bgSecondary text-quantum-fgMuted">
+                  #{tag}
+                </span>
+              ))}
+              {tags.length > 3 && (
+                <span className="text-[10px] text-quantum-fgMuted" title={tags.slice(3).map(t => `#${t}`).join(' ')}>
+                  +{tags.length - 3}
+                </span>
+              )}
+            </span>
+          )}
 
           <div className="flex items-center gap-1.5 border-l border-quantum-border pl-2">
             {isTransfer && (

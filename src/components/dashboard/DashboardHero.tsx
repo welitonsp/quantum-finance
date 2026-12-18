@@ -32,6 +32,8 @@ interface DashboardHeroProps {
   StatusIcon: ComponentType<{ className?: string }>;
   txSet: Transaction[];
   onNewTransaction: () => void;
+  /** Mês escolhido no topo por extenso ("novembro de 2026"): rotula o resumo e o score. */
+  periodLabel?: string;
 }
 
 const heroVariants = {
@@ -57,6 +59,7 @@ export function DashboardHero({
   StatusIcon,
   txSet,
   onNewTransaction,
+  periodLabel,
 }: DashboardHeroProps) {
   const hasScore = score !== null;
   const scorePlaceholder = scoreLoading ? 'Carregando' : scoreUnavailable ? 'Indisponível' : 'Sem dados';
@@ -88,17 +91,15 @@ export function DashboardHero({
               <i key={size} className="absolute left-[88%] top-[12%] rounded-[42%_49%_45%_43%] border border-[rgba(171,228,169,0.3)] -translate-x-1/2 -translate-y-1/2 -rotate-[34deg] scale-x-[0.76]" style={{ width: size, height: size }} />
             ))}
           </div>
-          <p className="text-[15px] font-medium text-[#e1f6e9]">Saldo em Caixa</p>
+          {/* Saldo é sempre o de hoje, qualquer que seja o mês do topo (QF-06). */}
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-[15px] font-medium text-[#e1f6e9]">Saldo em Caixa</p>
+            <span className="rounded-full border border-white/25 bg-white/10 px-2 py-0.5 text-[12px] font-semibold text-[#d7eddd]">Hoje</span>
+          </div>
           <div className="mt-2 mb-5 flex flex-wrap items-baseline gap-3">
             <h1 className="font-mono font-semibold leading-[1.12] tracking-[-0.055em] text-[clamp(32px,3.5vw,52px)] break-words [overflow-wrap:anywhere]">
               {balanceNotice ? '—' : <CountUp end={saldo} duration={2} separator="." decimal="," decimals={2} prefix="R$ " />}
             </h1>
-            {hasScore && !monthlyTotalsStatus && savingsBadge && (
-              <div className={`flex items-center gap-1 rounded-full border px-3 py-1 text-[13px] font-semibold ${savingsBadge.tone === 'up' ? 'border-white/25 bg-white/10 text-[#c9f2d6]' : 'border-[#f2b8b0]/40 bg-[#7a2d26]/60 text-[#ffd9d4]'}`}>
-                {savingsBadge.tone === 'up' ? <TrendingUp className="w-4 h-4" aria-hidden="true" /> : <TrendingDown className="w-4 h-4" aria-hidden="true" />}
-                {savingsBadge.text}
-              </div>
-            )}
           </div>
 
           {balanceNotice && <p role="status" className="-mt-2 mb-4 text-sm text-[#d7eddd]">{balanceNotice}</p>}
@@ -132,7 +133,10 @@ export function DashboardHero({
         {/* Saúde financeira: score e tendência que o app já calcula. */}
         <div className="rounded-[19px] border border-quantum-border bg-quantum-card p-5 sm:p-6 flex flex-col">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-lg font-semibold tracking-tight text-quantum-fg">Saúde financeira</h2>
+            <div className="min-w-0">
+              <h2 className="text-lg font-semibold tracking-tight text-quantum-fg">Saúde financeira</h2>
+              {periodLabel && <p className="text-[12px] text-quantum-fgMuted">Mês de {periodLabel}</p>}
+            </div>
             {hasScore && status && (
               <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[12px] font-semibold ${toneChip}`}>
                 <StatusIcon className="w-3.5 h-3.5" />
@@ -164,7 +168,18 @@ export function DashboardHero({
 
       {/* Resumo do mês: painel único com divisórias, como na proposta. */}
       <div>
-        <h2 className="mb-2.5 text-lg font-semibold tracking-tight text-quantum-fg">Resumo do mês</h2>
+        <div className="mb-2.5 flex flex-wrap items-center gap-x-3 gap-y-2">
+          <h2 className="text-lg font-semibold tracking-tight text-quantum-fg">
+            {periodLabel ? `Resumo de ${periodLabel}` : 'Resumo do mês'}
+          </h2>
+          {/* Retenção do mês escolhido: fica no resumo do mês, não no saldo de hoje. */}
+          {hasScore && !monthlyTotalsStatus && savingsBadge && (
+            <span className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[12px] font-semibold ${savingsBadge.tone === 'up' ? 'bg-quantum-accentDim text-[var(--q-badge-success-fg)] border-quantum-accent/20' : 'bg-quantum-redDim text-[var(--q-badge-danger-fg)] border-quantum-red/25'}`}>
+              {savingsBadge.tone === 'up' ? <TrendingUp className="w-3.5 h-3.5" aria-hidden="true" /> : <TrendingDown className="w-3.5 h-3.5" aria-hidden="true" />}
+              {savingsBadge.text}
+            </span>
+          )}
+        </div>
         {monthlyTotalsStatus && (
           <p role="status" className="mb-2.5 text-sm text-quantum-fgMuted">
             {monthlyTotalsStatus === 'partial'

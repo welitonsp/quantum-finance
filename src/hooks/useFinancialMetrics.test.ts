@@ -186,6 +186,29 @@ describe('computeFinancialMetrics — reserva de emergência e dívidas', () => 
     expect(m.reservaMeses).toBe(3);
   });
 
+  it('com referência da reserva, a meta não muda com o mês visto (QF-06)', () => {
+    const txs: Transaction[] = [
+      mkTx({ id: 's1', value_cents: c(100000), category: 'Moradia', date: '2026-09-10' }),
+      mkTx({ id: 'o1', value_cents: c(300000), category: 'Moradia', date: '2026-10-10' }),
+      mkTx({ id: 'n1', value_cents: c(500000), category: 'Moradia', date: '2026-11-10' }),
+      mkTx({ id: 'd1', value_cents: c(10000), category: 'Moradia', date: '2026-12-02' }),
+    ];
+    const hoje = { month: 12, year: 2026 };
+    const vistos = [[10, 2026], [11, 2026], [12, 2026]].map(([mes, ano]) =>
+      computeFinancialMetrics(txs, accounts, mes, ano, undefined, undefined, hoje));
+    for (const m of vistos) {
+      expect(m.custoEssencialMensal).toBe(3000);
+      expect(m.reservaMeses).toBe(3.3);
+    }
+    // Sem a referência, outubro usaria só setembro e novembro usaria set+out.
+    expect(computeFinancialMetrics(txs, accounts, 10, 2026).custoEssencialMensal).toBe(1000);
+    expect(computeFinancialMetrics(txs, accounts, 11, 2026).custoEssencialMensal).toBe(2000);
+    // Receita e despesa continuam sendo as do mês visto.
+    expect(vistos[0]!.despesa).toBe(3000);
+    expect(vistos[1]!.despesa).toBe(5000);
+    expect(vistos[2]!.despesa).toBe(100);
+  });
+
   it('pagamento de fatura não entra no custo essencial', () => {
     const txs: Transaction[] = [
       mkTx({ id: '1', value_cents: c(100000), category: 'Moradia', date: '2026-04-10' }),

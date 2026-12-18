@@ -21,6 +21,9 @@ Deno.env.get = (k: string) => (k in env ? env[k] : realGet(k));
 type Gate = { status: number; body: unknown };
 let gate: Gate = { status: 200, body: null };
 let providerStatus = 200;
+/** Respostas do provedor em ordem (uma por chamada); vazio = usa providerStatus. */
+let providerSequence: number[] = [];
+const providerModels: string[] = [];
 const outbound: string[] = [];
 const realFetch = globalThis.fetch;
 globalThis.fetch = (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
@@ -31,7 +34,10 @@ globalThis.fetch = (input: RequestInfo | URL, init?: RequestInit): Promise<Respo
   }
   if (url.includes('generativelanguage.googleapis.com') || url.includes('openrouter.ai')) {
     outbound.push('provider');
-    if (providerStatus !== 200) return Promise.resolve(new Response('{}', { status: providerStatus }));
+    const model = /models\/([^:]+):/.exec(url)?.[1];
+    if (model) providerModels.push(decodeURIComponent(model));
+    const status = providerSequence.length ? providerSequence.shift()! : providerStatus;
+    if (status !== 200) return Promise.resolve(new Response('{}', { status }));
     const body = { candidates: [{ content: { parts: [{ text: 'Resposta fictícia.' }] } }] };
     return Promise.resolve(new Response(JSON.stringify(body), { status: 200 }));
   }
@@ -45,7 +51,10 @@ const call = (body: unknown, auth = 'Bearer jwt-ficticio') => handler!(new Reque
   body: JSON.stringify(body),
 }));
 const chat = { op: 'chat', prompt: 'Quanto gastei?', context: {} };
-const reset = (g: Gate, provider = 200) => { gate = g; providerStatus = provider; outbound.length = 0; };
+const reset = (g: Gate, provider = 200, sequence: number[] = []) => {
+  gate = g; providerStatus = provider; providerSequence = [...sequence];
+  outbound.length = 0; providerModels.length = 0;
+};
 const providerCalls = () => outbound.filter(o => o === 'provider').length;
 const gateDenied = (code: string, details?: string) => ({ status: 403, body: { code, details: details ?? null, message: 'negado', hint: null } });
 
@@ -114,13 +123,85 @@ Deno.test('consulta não grava: única ida ao banco é a barreira de consumo', a
   assertEquals(outbound.filter(o => o.startsWith('db:')), ['db:/rest/v1/rpc/consume_ai_call:POST']);
 });
 
-Deno.test('provedor indisponível: erro genérico, sem detalhe do provedor; categorização cai em Outros', async () => {
+Deno.test('provedor ocupado o tempo todo: 3 tentativas, depois 503 provider_busy sem detalhe do provedor; categorização cai em Outros', async () => {
   reset({ status: 200, body: null }, 503);
   const res = await call(chat);
   const body = await res.json();
-  assertEquals(res.status, 500);
+  assertEquals(res.status, 503);
+  assertEquals(body.error.code, 'unavailable');
+  assertEquals(body.error.reason, 'provider_busy');
   assertEquals(JSON.stringify(body).includes('gemini'), false);
+  assertEquals(providerCalls(), 3);
+  assertEquals(providerModels, ['gemini-flash-latest', 'gemini-flash-lite-latest', 'gemini-flash-latest']);
   reset({ status: 200, body: null }, 503);
   const cat = await call({ op: 'categorize', transactions: [{ id: 't1', description: 'Padaria fictícia', value_cents: 1000 }] });
   assertEquals(await cat.json(), [{ id: 't1', category: 'Outros' }]);
+});
+
+Deno.test('provedor ocupado uma vez: a 2ª tentativa (modelo reserva) responde', async () => {
+  reset({ status: 200, body: null }, 200, [503]);
+  const res = await call(chat);
+  assertEquals(res.status, 200);
+  assertEquals((await res.json()).reply, 'Resposta fictícia.');
+  assertEquals(providerModels, ['gemini-flash-latest', 'gemini-flash-lite-latest']);
+});
+
+Deno.test('limite do provedor (429) também ganha nova tentativa', async () => {
+  reset({ status: 200, body: null }, 200, [429]);
+  const res = await call(chat);
+  await res.body?.cancel();
+  assertEquals(res.status, 200);
+  assertEquals(providerCalls(), 2);
+});
+
+Deno.test('pedido recusado pelo provedor (400): sem nova tentativa, falha interna', async () => {
+  reset({ status: 200, body: null }, 400);
+  const res = await call(chat);
+  await res.body?.cancel();
+  assertEquals(res.status, 500);
+  assertEquals(providerCalls(), 1);
+});
+
+Deno.test('modelo reserva inválido (404): volta ao principal na 3ª tentativa', async () => {
+  reset({ status: 200, body: null }, 200, [503, 404]);
+  const res = await call(chat);
+  await res.body?.cancel();
+  assertEquals(res.status, 200);
+  assertEquals(providerModels, ['gemini-flash-latest', 'gemini-flash-lite-latest', 'gemini-flash-latest']);
+});
+
+// CORS (auditoria 17/12/2026): só o domínio do app, prévias do projeto e localhost.
+const preflight = (origin: string) => handler!(new Request('https://f/quantum-ai', {
+  method: 'OPTIONS', headers: { Origin: origin, 'Access-Control-Request-Method': 'POST' },
+}));
+
+Deno.test('CORS: domínio do app recebe permissão no preflight', async () => {
+  const res = await preflight('https://quantum-finance-pi.vercel.app');
+  await res.body?.cancel();
+  assertEquals(res.headers.get('Access-Control-Allow-Origin'), 'https://quantum-finance-pi.vercel.app');
+  assertEquals(res.headers.get('Vary'), 'Origin');
+});
+
+Deno.test('CORS: site estranho não recebe permissão', async () => {
+  const res = await preflight('https://site-estranho.example');
+  await res.body?.cancel();
+  assertEquals(res.headers.get('Access-Control-Allow-Origin'), null);
+});
+
+Deno.test('CORS: resposta do POST leva a origem liberada, nunca "*"', async () => {
+  reset({ status: 200, body: null });
+  const res = await handler!(new Request('https://f/quantum-ai', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer jwt-ficticio', Origin: 'http://localhost:5173' },
+    body: JSON.stringify(chat),
+  }));
+  await res.body?.cancel();
+  assertEquals(res.headers.get('Access-Control-Allow-Origin'), 'http://localhost:5173');
+  const evil = await handler!(new Request('https://f/quantum-ai', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer jwt-ficticio', Origin: 'https://site-estranho.example' },
+    body: JSON.stringify(chat),
+  }));
+  await evil.body?.cancel();
+  assertEquals(evil.headers.get('Access-Control-Allow-Origin'), null);
 });

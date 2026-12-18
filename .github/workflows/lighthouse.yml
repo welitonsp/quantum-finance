@@ -12,6 +12,10 @@ on:
       - '**/*.md'
   workflow_dispatch:
 
+# Só leitura do código (auditoria 17/12/2026: o workflow não limitava o token).
+permissions:
+  contents: read
+
 # Cancela execuções antigas do mesmo ref para não acumular.
 concurrency:
   group: lighthouse-${{ github.ref }}
