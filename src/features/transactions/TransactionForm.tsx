@@ -407,7 +407,8 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
           if (receiptCommit.uploadedPath) void removeReceipt(receiptCommit.uploadedPath);
           throw saveError;
         }
-        if (receiptCommit.oldPath) void removeReceipt(receiptCommit.oldPath);
+        // O comprovante antigo fica guardado (privado): a gravação pode estar
+        // só na fila, e apagá-lo antes da confirmação perderia o arquivo.
         setReceipt({ existingPath: receiptCommit.receiptPath || undefined, removed: false });
       }
       setSaved(true);

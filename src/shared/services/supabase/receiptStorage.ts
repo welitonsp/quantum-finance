@@ -102,7 +102,7 @@ export async function getReceiptUrl(path: string): Promise<string> {
   return data.signedUrl;
 }
 
-/** Apaga um comprovante que foi trocado ou tirado. Falha não atrapalha o lançamento. */
+/** Apaga um comprovante que não chegou a ser gravado no lançamento. Falha não atrapalha. */
 export async function removeReceipt(path: string): Promise<void> {
   try {
     await getSupabase().storage.from(RECEIPT_BUCKET).remove([path]);

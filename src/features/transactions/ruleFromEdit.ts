@@ -6,6 +6,8 @@ import type { CategoryRule } from '../../hooks/useCategoryRules';
 
 /** Mesmo mínimo das sugestões de regra: palavras curtas casariam com tudo. */
 const MIN_KEYWORD_LENGTH = 3;
+/** Limite do banco (category_rules.keyword: até 80 letras). */
+export const MAX_KEYWORD_LENGTH = 80;
 
 export interface RuleOffer {
   /** Texto que a regra procura, já na forma que a categorização compara. */
@@ -32,6 +34,17 @@ export function ruleKeyword(text: string): string {
   return normalizeCategoryText(text);
 }
 
+/**
+ * Corta o texto da regra no limite do banco, sem partir palavra no meio
+ * quando dá. Descrições podem ter até 100 letras; a regra guarda até 80.
+ */
+export function clampRuleKeyword(keyword: string): string {
+  if (keyword.length <= MAX_KEYWORD_LENGTH) return keyword;
+  const cut = keyword.slice(0, MAX_KEYWORD_LENGTH);
+  const lastSpace = cut.lastIndexOf(' ');
+  return (lastSpace >= MIN_KEYWORD_LENGTH ? cut.slice(0, lastSpace) : cut).trim();
+}
+
 /** Texto bom para regra: não é curto demais nem só palavras de banco ("PIX ENVIADO"). */
 export function isUsefulRuleKeyword(text: string): boolean {
   return ruleKeyword(text).length >= MIN_KEYWORD_LENGTH
@@ -55,7 +68,7 @@ export function ruleOfferFromEdit(
   const description = (saved.description ?? previous.description ?? '').trim();
   if (!isUsefulRuleKeyword(description)) return null;
 
-  const keyword = ruleKeyword(description);
+  const keyword = clampRuleKeyword(ruleKeyword(description));
   const sameKeyword = rules.find(rule => ruleKeyword(rule.keyword) === keyword);
   if (sameKeyword && sameKeyword.category === category) return null;
 

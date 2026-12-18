@@ -6,6 +6,7 @@ import { X, Wand2 } from 'lucide-react';
 import type { Transaction } from '../../shared/types/transaction';
 import type { CategoryRule } from '../../hooks/useCategoryRules';
 import {
+  MAX_KEYWORD_LENGTH,
   isUsefulRuleKeyword,
   ruleKeyword,
   similarTransactions,
@@ -66,6 +67,10 @@ export default function RuleFromEditPrompt({ offer, transactions, rules = [], on
       setError('Use um texto que diga onde foi o gasto, com pelo menos 3 letras.');
       return;
     }
+    if (keyword.length > MAX_KEYWORD_LENGTH) {
+      setError(`Encurte o texto da regra para até ${MAX_KEYWORD_LENGTH} letras.`);
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -102,6 +107,7 @@ export default function RuleFromEditPrompt({ offer, transactions, rules = [], on
         <label htmlFor={`${fieldId}-keyword`} className="block text-xs font-semibold text-quantum-fgMuted mb-2">Texto que a regra procura</label>
         <input
           id={`${fieldId}-keyword`} type="text" value={text} disabled={busy}
+          maxLength={MAX_KEYWORD_LENGTH}
           onChange={e => { setText(e.target.value); setError(null); }}
           className="w-full bg-quantum-bg border border-quantum-border rounded-xl px-3 py-2.5 text-sm text-quantum-fg"
         />

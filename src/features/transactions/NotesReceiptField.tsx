@@ -18,7 +18,7 @@ export interface ReceiptDraft {
 export interface ReceiptCommit {
   /** Caminho a gravar: novo, '' para tirar, ou ausente se nada mudou. */
   receiptPath?: string | undefined;
-  /** Arquivo antigo a apagar depois que o lançamento for salvo. */
+  /** Arquivo que deixa de ser usado. Fica guardado: só a gravação confirmada poderia apagá-lo. */
   oldPath?: string | undefined;
   /** Arquivo novo já enviado; apagar se o lançamento não for salvo. */
   uploadedPath?: string | undefined;

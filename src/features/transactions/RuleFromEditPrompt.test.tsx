@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import RuleFromEditPrompt from './RuleFromEditPrompt';
-import { ruleOfferFromEdit, similarTransactions, type RuleOffer } from './ruleFromEdit';
+import { MAX_KEYWORD_LENGTH, ruleOfferFromEdit, similarTransactions, type RuleOffer } from './ruleFromEdit';
 import type { Transaction } from '../../shared/types/transaction';
 
 function tx(id: string, description: string, category: string, extra: Partial<Transaction> = {}): Transaction {
@@ -40,6 +40,23 @@ describe('ruleOfferFromEdit', () => {
     expect(ruleOfferFromEdit(edited, { category: 'Transporte' }, [same])).toBeNull();
     const other = { ...same, category: 'Diversos' };
     expect(ruleOfferFromEdit(edited, { category: 'Transporte' }, [other])?.replacesRule).toEqual(other);
+  });
+});
+
+describe('limite de 80 letras da regra', () => {
+  it('corta o texto oferecido em 80 letras sem partir palavra', () => {
+    const long = Array.from({ length: 20 }, (_, i) => `loja${String.fromCharCode(97 + i)}`).join(' ');
+    const offer = ruleOfferFromEdit(tx('l', long, 'Diversos'), { category: 'Lazer' }, []);
+    expect(offer).not.toBeNull();
+    expect(offer!.keyword.length).toBeLessThanOrEqual(MAX_KEYWORD_LENGTH);
+    expect(long.startsWith(offer!.keyword)).toBe(true);
+    expect(long.charAt(offer!.keyword.length)).toBe(' ');
+  });
+
+  it('não deixa digitar além do limite', () => {
+    const offer: RuleOffer = { keyword: 'posto shell', category: 'Transporte', example: 'POSTO SHELL', editedId: 'e1' };
+    render(<RuleFromEditPrompt offer={offer} transactions={[]} onConfirm={vi.fn()} onClose={vi.fn()} />);
+    expect(screen.getByLabelText('Texto que a regra procura')).toHaveAttribute('maxLength', String(MAX_KEYWORD_LENGTH));
   });
 });
 
