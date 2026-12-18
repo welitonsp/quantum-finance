@@ -370,6 +370,18 @@ describe('Controle de Dívidas — lote B: já pago e abater à mão', () => {
     await waitFor(() => expect(hook.state.updateDebt).toHaveBeenCalledWith('a', { remainingCents: 49000, paidInstallments: 4, active: true }));
   });
 
+  it('abate a partir do saldo atual quando a dívida muda com o formulário aberto', async () => {
+    hook.state.debts = [debt({ id: 'a', name: 'Empréstimo A', remainingCents: 50000 as Centavos, installments: 5, paidInstallments: 1 })];
+    const { rerender } = render(<DebtModule uid="u1" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Abater pagamento' }));
+    hook.state.debts = [debt({ id: 'a', name: 'Empréstimo A', remainingCents: 30000 as Centavos, installments: 5, paidInstallments: 2 })];
+    rerender(<DebtModule uid="u1" />);
+    const dialog = screen.getByRole('dialog', { name: 'Abater pagamento' });
+    fireEvent.change(within(dialog).getByLabelText('Valor pago (R$)'), { target: { value: '100,00' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Abater' }));
+    await waitFor(() => expect(hook.state.updateDebt).toHaveBeenCalledWith('a', { remainingCents: 20000, paidInstallments: 3, active: true }));
+  });
+
   it('dívida quitada pelo saldo antes da última parcela aparece como quitada e sem ações de pagamento', () => {
     hook.state.debts = [debt({ id: 'a', name: 'Empréstimo A', remainingCents: 0 as Centavos, installments: 5, paidInstallments: 1, active: false })];
     render(<DebtModule uid="u1" />);

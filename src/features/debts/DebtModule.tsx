@@ -504,7 +504,13 @@ export default function DebtModule({ uid, cards, cardsStatus }: Props) {
   // Excluir apaga a dívida e o histórico de parcelas: sempre pede confirmação.
   const [debtToDelete,  setDebtToDelete]  = useState<Debt | null>(null);
   // Lote B: abater pagamento digitado à mão.
-  const [debtToAbate,   setDebtToAbate]   = useState<Debt | null>(null);
+  const [abateId,       setAbateId]       = useState<string | null>(null);
+  // Sempre a versão atual da dívida: um pagamento feito em outra aba muda o saldo
+  // enquanto o formulário está aberto, e o abate deve partir dele.
+  const debtToAbate = useMemo(
+    () => (abateId ? debts.find(d => d.id === abateId && d.active && d.remainingCents > 0) ?? null : null),
+    [abateId, debts],
+  );
 
   // Only active debts shown by default; totals include all active
   const activeDebts = useMemo(() => debts.filter(d => d.active), [debts]);
@@ -646,7 +652,7 @@ export default function DebtModule({ uid, cards, cardsStatus }: Props) {
               key={debt.id}
               debt={debt}
               onMarkPaid={handleMarkPaid}
-              onAbate={setDebtToAbate}
+              onAbate={(d: Debt) => setAbateId(d.id)}
               onDelete={setDebtToDelete}
               isProcessing={processingId === debt.id}
             />
@@ -710,7 +716,7 @@ export default function DebtModule({ uid, cards, cardsStatus }: Props) {
         <AddDebtModal onClose={() => setIsAddOpen(false)} onSave={handleSave} />
       )}
       {debtToAbate && (
-        <DebtPaymentModal debt={debtToAbate} onClose={() => setDebtToAbate(null)} onConfirm={handleAbate} />
+        <DebtPaymentModal debt={debtToAbate} onClose={() => setAbateId(null)} onConfirm={handleAbate} />
       )}
     </ModulePage>
   );
