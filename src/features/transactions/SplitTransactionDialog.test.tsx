@@ -93,4 +93,11 @@ describe('SplitTransactionDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Tirar a parte 3' }));
     expect(screen.queryByLabelText('Categoria da parte 3')).not.toBeInTheDocument();
   });
+
+  it('limita a altura do painel à tela e deixa rolar', () => {
+    render(<SplitTransactionDialog transaction={tx} categoryNames={['Alimentação']} onConfirm={vi.fn()} onClose={vi.fn()} />);
+    const panel = screen.getByRole('dialog');
+    expect(panel.className).toContain('max-h-[calc(100dvh-2rem)]');
+    expect(panel.className).toContain('overflow-y-auto');
+  });
 });

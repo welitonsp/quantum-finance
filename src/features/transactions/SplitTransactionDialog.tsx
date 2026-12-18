@@ -56,7 +56,7 @@ export function SplitTransactionDialog({ transaction, categoryNames, onConfirm, 
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4" role="presentation">
       <div role="dialog" aria-modal="true" aria-labelledby={titleId}
-        className="w-full max-w-md rounded-2xl border border-quantum-border bg-quantum-card p-5 shadow-2xl space-y-4">
+        className="w-full max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain rounded-2xl border border-quantum-border bg-quantum-card p-5 shadow-2xl space-y-4">
         <div>
           <h2 id={titleId} className="text-base font-bold text-quantum-fg">Dividir entre categorias</h2>
           <p className="mt-1 text-sm text-quantum-fgMuted">
