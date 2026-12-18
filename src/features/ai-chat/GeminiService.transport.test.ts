@@ -72,4 +72,13 @@ describe('transporte do contexto financeiro para a IA', () => {
       transactions: [expect.objectContaining({ id: purchase.id, description: 'Compra [EMAIL]' })],
     }, 30);
   });
+
+  it('envia as categorias da pessoa só quando existem, sem repetir nem vazias', async () => {
+    send.mockResolvedValue([{ id: purchase.id, category: 'Igreja' }]);
+    await GeminiService.categorizeTransactionsBatch([purchase], [' Igreja ', 'Igreja', '', 'Cachorro']);
+    expect(send).toHaveBeenLastCalledWith('categorizeTransactionsBatch', {
+      transactions: [expect.objectContaining({ id: purchase.id })],
+      categories: ['Igreja', 'Cachorro'],
+    }, 30);
+  });
 });

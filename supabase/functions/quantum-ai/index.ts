@@ -232,8 +232,8 @@ async function handle(req: Request): Promise<Response> {
         return json(parseProductAiResponse(text, request.rows));
       }
       case 'categorize': {
-        const text = await callAi(buildCategorizePrompt(request.rows), { jsonMode: true, budgetMs: BATCH_BUDGET_MS });
-        return json(parseCategorizeResponse(text, request.rows));
+        const text = await callAi(buildCategorizePrompt(request.rows, request.userCategories), { jsonMode: true, budgetMs: BATCH_BUDGET_MS });
+        return json(parseCategorizeResponse(text, request.rows, request.userCategories));
       }
     }
   } catch (e) {
