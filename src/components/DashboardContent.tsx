@@ -327,6 +327,21 @@ export default function DashboardContent({
     && !currentInvoiceTotalUnconfirmed;
   const incomeDelta = receitas > 0 ? ((receitas - despesas) / receitas * 100) : 0;
 
+  // QF-07: uma só leitura dos avisos da primeira dobra. Se outro card já avisa,
+  // o painel de Alertas não pode dizer "tudo sob controle" ao lado dele.
+  const heroScoreShown = hasFinancialData && heroDiagnosisReady;
+  const spendingPowerShown = hasFinancialData && spendingPowerNotice === null;
+  const foldWarning: string | null =
+    spendingPowerShown && spendingPower.zone === 'danger'
+      ? 'O saldo de hoje não cobre as faturas e despesas fixas do mês. Veja "Posso gastar hoje?".'
+      : spendingPowerShown && spendingPower.zone === 'caution'
+        ? 'Sobra pouco do saldo depois das faturas e despesas fixas. Veja "Posso gastar hoje?".'
+        : !viewingOtherMonth && heroScoreShown && !monthlyTotalsStatus && despesas > receitas
+          ? 'Neste mês saiu mais dinheiro do que entrou. Veja o resumo do mês.'
+          : !viewingOtherMonth && heroScoreShown && (status === 'ATENÇÃO' || status === 'CRÍTICO')
+            ? 'A saúde financeira do mês pede atenção.'
+            : null;
+
   const badgeColor = ({
     emerald: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
     amber:   'bg-amber-500/10 text-amber-400 border-amber-500/20',
@@ -485,6 +500,7 @@ export default function DashboardContent({
           invoiceHistoryReady={historyReady}
           cardsWithUnconfirmedPayment={cardsWithUnconfirmedPayment}
           loading={budgetsLoading}
+          otherWarning={foldWarning}
         />
       </motion.div>
 
