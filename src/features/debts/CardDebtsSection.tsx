@@ -56,7 +56,7 @@ export default function CardDebtsSection({ status, cardDebts }: {
                   <div className="flex justify-between sm:block">
                     <dt>
                       Parcelas futuras ({card.futureMonths} {card.futureMonths === 1 ? 'fatura' : 'faturas'}
-                      {card.lastCompetencia ? `, até ${competenciaLabel(card.lastCompetencia)}` : ''})
+                      {card.lastDueMonth ? `, até ${competenciaLabel(card.lastDueMonth)}` : ''})
                     </dt>
                     <dd className="font-mono text-quantum-fg">{formatBRL(card.futureCents)}</dd>
                   </div>

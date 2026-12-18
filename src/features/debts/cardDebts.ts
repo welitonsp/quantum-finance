@@ -8,6 +8,7 @@
  */
 import type { Centavos } from '../../shared/types/money';
 import type { CreditCardWithMetrics } from '../../shared/types/transaction';
+import { futureInvoiceDueMonth } from '../../lib/cardProjection';
 
 export interface CardDebt {
   cardId: string;
@@ -22,8 +23,8 @@ export interface CardDebt {
   futureCents: Centavos;
   /** Quantas faturas futuras têm parcela. */
   futureMonths: number;
-  /** Competência (YYYY-MM) da última fatura com parcela, ou null. */
-  lastCompetencia: string | null;
+  /** Mês (YYYY-MM) em que vence a última fatura com parcela, ou null. */
+  lastDueMonth: string | null;
   /** Total a vencer = fechada + atual + futuras. */
   totalCents: Centavos;
 }
@@ -44,7 +45,9 @@ export function buildCardDebts(cards: readonly CreditCardWithMetrics[]): CardDeb
     const futureCents = future.reduce((sum, f) => sum + safeCents(f.netCents), 0) as Centavos;
     const totalCents = (closedCents + currentCents + futureCents) as Centavos;
     if (totalCents <= 0) continue;
+    // A competência é o início da janela da fatura; o mês que importa é o do vencimento.
     const competencias = future.map(f => f.competencia).sort();
+    const lastCompetencia = competencias[competencias.length - 1];
     list.push({
       cardId: card.id,
       name: card.name,
@@ -53,7 +56,7 @@ export function buildCardDebts(cards: readonly CreditCardWithMetrics[]): CardDeb
       currentCents,
       futureCents,
       futureMonths: future.length,
-      lastCompetencia: competencias[competencias.length - 1] ?? null,
+      lastDueMonth: lastCompetencia ? futureInvoiceDueMonth(lastCompetencia, card.closingDay, card.dueDay) : null,
       totalCents,
     });
   }

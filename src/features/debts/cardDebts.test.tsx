@@ -34,7 +34,7 @@ describe('buildCardDebts', () => {
     expect(list).toHaveLength(1);
     expect(list[0]).toMatchObject({
       cardId: 'nubank', closedCents: 30000, closedDueDateISO: '2026-12-25', currentCents: 12000,
-      futureCents: 10000, futureMonths: 2, lastCompetencia: '2027-02', totalCents: 52000,
+      futureCents: 10000, futureMonths: 2, lastDueMonth: '2027-03', totalCents: 52000,
     });
   });
 
@@ -77,7 +77,7 @@ describe('CardDebtsSection', () => {
     render(<CardDebtsSection status="ready" cardDebts={list} />);
     expect(screen.getByRole('heading', { name: /Cartões a vencer/ })).toBeInTheDocument();
     expect(screen.getByText('Nubank')).toBeInTheDocument();
-    expect(screen.getByText(/Parcelas futuras \(1 fatura, até jan\/27\)/)).toBeInTheDocument();
+    expect(screen.getByText(/Parcelas futuras \(1 fatura, até fev\/27\)/)).toBeInTheDocument();
   });
 
   it('avisa enquanto o histórico não está completo e some sem cartões', () => {
