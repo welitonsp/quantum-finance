@@ -80,10 +80,15 @@ for (const { width, theme } of [{ width: 320, theme: 'dark' }, { width: 1440, th
     await expect(local.getByText(/Categoria fictícia P6/)).toHaveCount(0);
     await expect(sources).toHaveCount(0);
 
+    // H0.1b: com a privacidade ligada, Quantum AI e Anti-tarifa não montam,
+    // com ou sem consentimento de IA (o portão de consentimento não lê o modo).
+    const main = page.getByRole('main');
     await agents.getByRole('button', { name: 'Ir para Quantum AI' }).click();
-    await expect(page.getByRole('heading', { name: 'IA desativada por privacidade' })).toBeVisible();
+    await expect(main.getByRole('heading', { name: 'Quantum AI' })).toBeVisible();
+    await expect(main.getByText(/Dados ocultos pelo modo privacidade/)).toBeVisible();
     await page.getByRole('tab', { name: 'Agente Anti-Tarifa' }).click();
-    await expect(page.getByRole('heading', { name: 'IA desativada por privacidade' })).toBeVisible();
+    await expect(main.getByRole('heading', { name: 'Anti-tarifa' })).toBeVisible();
+    await expect(main.getByText(/Dados ocultos pelo modo privacidade/)).toBeVisible();
     expect(await countAgentTransactions()).toBe(before);
   });
 }
