@@ -70,7 +70,7 @@ export function AnnualOverview({ payroll, format, present }: {
       {annualMonths.map((label, i) => <th key={label} scope="col"
         className={`sticky top-0 z-20 bg-quantum-card p-0 text-right font-normal ${month === i ? 'text-quantum-fg shadow-[inset_0_-2px_0_rgb(var(--q-accent-rgb))]' : ''}`}>
         <button type="button" aria-pressed={month === i} onClick={() => { setSelected(null); setMonth(month === i ? null : i); }}
-          className="min-h-10 w-full px-3 text-right hover:text-quantum-fg">{label}</button>
+          className="min-h-11 w-full px-3 text-right hover:text-quantum-fg">{label}</button>
       </th>)}
       <th scope="col" className="sticky top-0 z-20 border-l border-quantum-border bg-quantum-card px-3 py-2 text-right font-normal">Total</th>
     </tr>
@@ -82,7 +82,7 @@ export function AnnualOverview({ payroll, format, present }: {
     return <tr key={key} className="border-t border-quantum-border">
       <th scope="row" className={`sticky left-0 z-10 p-0 text-left font-normal ${rowTone}`}>
         <button type="button" aria-pressed={on} onClick={() => { setMonth(null); setSelected(on ? null : key); }}
-          className="w-full px-3 py-2 text-left hover:text-quantum-accent">
+          className="min-h-11 w-full px-3 py-2 text-left hover:text-quantum-accent">
           <span className="block text-xs tabular-nums text-quantum-fgMuted">{r.code}</span>
           <span className="block whitespace-normal">{r.description}</span>
         </button>
@@ -125,7 +125,7 @@ export function AnnualOverview({ payroll, format, present }: {
         <p className="text-sm text-quantum-fgMuted">Estes são valores da ficha, não depósitos confirmados. A prévia não salva dados nem altera o saldo.</p>
       </>}
     </div>
-    <dl className="grid grid-cols-2 gap-3 text-sm lg:grid-cols-4 [&>div]:min-w-0 [&>div]:rounded-2xl [&>div]:border [&>div]:border-quantum-border [&>div]:bg-quantum-card [&>div]:p-4 [&_dt]:text-quantum-fgMuted [&_dd]:mt-1 [&_dd]:break-words [&_dd]:text-lg [&_dd]:font-semibold [&_dd]:tabular-nums">
+    <dl className="grid grid-cols-2 gap-3 text-sm lg:grid-cols-4 [&>div]:min-w-0 [&>div]:rounded-2xl [&>div]:border [&>div]:border-quantum-border [&>div]:bg-quantum-card [&>div]:p-4 [&_dt]:text-quantum-fgMuted [&_dd]:mt-1 [&_dd]:break-words [&_dd]:text-lg lg:[&_dd]:text-2xl [&_dd]:font-semibold [&_dd]:tabular-nums">
       <div><dt>Líquido na ficha</dt><dd className="text-quantum-accent">{format(net)}</dd></div>
       <div><dt>Bruto na ficha</dt><dd>{format(gross)}</dd></div>
       <div><dt>Descontos em folha</dt><dd className="text-quantum-red">{format(discounts)}</dd></div>
@@ -145,8 +145,9 @@ export function AnnualOverview({ payroll, format, present }: {
             className="min-h-10 w-full rounded-[10px] border border-quantum-border bg-quantum-card px-3 text-base text-quantum-fg sm:w-56" />
         </div>
       </div>
-      <div className="relative max-h-[70vh] overflow-auto">
-        <table aria-label={`Ficha ${payroll.year} por rubrica e mês, valores em R$`} className="w-full border-separate border-spacing-0 text-sm">
+      {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- A tabela tem rolagem própria e precisa receber foco para rolar pelo teclado. */}
+      <div role="region" aria-label="Tabela anual de rubricas" tabIndex={0} className="relative max-h-[70vh] overflow-auto focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-quantum-accent">
+        <table aria-label={`Ficha ${payroll.year} por rubrica e mês, valores em R$`} className="w-full border-separate border-spacing-0 text-sm lg:text-[14px]">
           {header}
           <tbody>
             {filter !== 'Desconto' && <>{groupRow('Vencimentos')}{rubricRows('Provento')}
