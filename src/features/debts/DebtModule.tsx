@@ -34,10 +34,17 @@ import {
 import { logSanitizedFirebaseError } from '../../shared/lib/firebaseErrorHandling';
 import { formatPercent } from '../../utils/formatters';
 import { todayLocalISO } from '../../shared/lib/txDate';
+import type { CreditCardWithMetrics } from '../../shared/types/transaction';
+import { buildCardDebts, sumCardDebts } from './cardDebts';
+import CardDebtsSection, { type CardDebtsStatus } from './CardDebtsSection';
 
 // ─── Props ────────────────────────────────────────────────────────────────────
 interface Props {
   uid: string;
+  /** Cartões com métricas (de useCreditCards). Sem eles, a seção de cartões não aparece. */
+  cards?: readonly CreditCardWithMetrics[];
+  /** Se o saldo dos cartões pode ser mostrado (histórico completo e cartões confirmados). */
+  cardsStatus?: CardDebtsStatus;
 }
 
 // ─── Category labels ──────────────────────────────────────────────────────────
@@ -456,7 +463,7 @@ function PayoffPlanner({ debts, defaultBudgetCents }: { debts: Debt[]; defaultBu
 }
 
 // ─── DebtModule ───────────────────────────────────────────────────────────────
-export default function DebtModule({ uid }: Props) {
+export default function DebtModule({ uid, cards, cardsStatus }: Props) {
   const { debts, loading, addDebt, updateDebt, deleteDebt } = useDebts(uid);
   const [isAddOpen,     setIsAddOpen]     = useState(false);
   const [processingId,  setProcessingId]  = useState<string | null>(null);
@@ -470,6 +477,10 @@ export default function DebtModule({ uid }: Props) {
     () => activeDebts.reduce((sum, d) => (sum + d.remainingCents) as Centavos, 0 as Centavos),
     [activeDebts],
   );
+
+  // Lote A: saldo a vencer dos cartões entra como a primeira dívida (só leitura).
+  const cardDebts = useMemo(() => (cards && cardsStatus === 'ready' ? buildCardDebts(cards) : []), [cardsStatus, cards]);
+  const cardsTotalCents = useMemo(() => sumCardDebts(cardDebts), [cardDebts]);
 
   const totalMonthlyPaymentCents = useMemo<Centavos>(() => {
     return activeDebts.reduce((sum, d) => {
@@ -540,8 +551,8 @@ export default function DebtModule({ uid }: Props) {
       <SummaryTiles testId="dividas-resumo">
         <SummaryTile
           label="Dívida Total Restante"
-          value={formatBRL(totalRemainingCents)}
-          hint="Soma de dívidas ativas"
+          value={formatBRL((totalRemainingCents + cardsTotalCents) as Centavos)}
+          hint={cardsTotalCents > 0 ? `Inclui ${formatBRL(cardsTotalCents)} dos cartões` : 'Soma de dívidas ativas'}
           mono
         />
         <SummaryTile
@@ -559,6 +570,8 @@ export default function DebtModule({ uid }: Props) {
         />
       </SummaryTiles>
 
+      {cards !== undefined && cardsStatus !== undefined && <CardDebtsSection status={cardsStatus} cardDebts={cardDebts} />}
+
       {/* Plano de quitação (avalanche × bola de neve) */}
       {activeDebts.length > 0 && (
         <PayoffPlanner debts={activeDebts} defaultBudgetCents={totalMonthlyPaymentCents} />
@@ -568,7 +581,7 @@ export default function DebtModule({ uid }: Props) {
       {activeDebts.length === 0 ? (
         <ModuleEmpty
           icon={CreditCard}
-          message="Nenhuma dívida ativa"
+          message={cardDebts.length > 0 ? 'Nenhum empréstimo ou financiamento cadastrado' : 'Nenhuma dívida ativa'}
           hint="Cadastre uma dívida para acompanhar parcelas e quitação."
           action={(
             <button type="button" onClick={() => setIsAddOpen(true)} className={moduleEmptyButton}>

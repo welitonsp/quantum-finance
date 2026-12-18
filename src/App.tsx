@@ -26,6 +26,7 @@ import { hasUnconfirmedCurrentInvoiceTotal } from './lib/cardProjection';
 import { todayLocalISO } from './shared/lib/txDate';
 import { useDebts } from './hooks/useDebts';
 import { getAccountsLiabilitiesCoverage } from './features/transactions/accountsNetWorth';
+import type { CardDebtsStatus } from './features/debts/CardDebtsSection';
 import { useAiConsent } from './hooks/useAiConsent';
 import { logSanitizedFirebaseError } from './shared/lib/firebaseErrorHandling';
 import { toCentavos as toBalanceCents } from './shared/schemas/financialSchemas';
@@ -265,6 +266,10 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
     recurring: { loading: recurringLoading, error: !!recurringError, readyForEstimates: recurringReady },
     cards: { loading: creditCardsLoading, readyForEstimates: creditCardsReady },
   });
+  // Dívidas · lote A: o saldo dos cartões só aparece com histórico completo e cartões confirmados.
+  const debtCardsStatus: CardDebtsStatus = creditCardsLoading || historyCoverage === 'loading' ? 'loading'
+    : !creditCardsReady || historyCoverage === 'unavailable' ? 'unavailable'
+      : historyCoverage === 'complete' ? 'ready' : historyCoverage === 'filtered' ? 'filtered' : 'partial';
   const invoiceReferenceDate = todayLocalISO();
   const accountsCardInvoiceDateUnconfirmed = useMemo(
     () => currentPage === 'accounts' && historyCoverage === 'complete' && creditCardsReady &&
@@ -647,7 +652,13 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                 {(['planning', 'debts', 'simulation', 'gemelo', 'purchase-simulator'] as const).some(t => t === currentPage) && (
                   <>
                     {currentPage === 'planning'           && <PlanningPage uid={safeUID} />}
-                    {currentPage === 'debts'              && <DebtModule uid={safeUID} />}
+                    {currentPage === 'debts'              && (
+                      <DebtModule
+                        uid={safeUID}
+                        cards={creditCards}
+                        cardsStatus={debtCardsStatus}
+                      />
+                    )}
                     {currentPage === 'gemelo'             && (
                       <GemeloFinanceiro
                         uid={safeUID}
