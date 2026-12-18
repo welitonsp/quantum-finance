@@ -9,8 +9,8 @@
 //    ANTES de qualquer dado sair para o Gemini;
 //  * as chaves (GEMINI_API_KEY ou OPENROUTER_API_KEY) ficam só nos secrets da
 //    função, nunca no app. Gemini tem prioridade; sem ela, usa o OpenRouter
-//    (modelo em OPENROUTER_MODEL, padrão um modelo gratuito); o modelo do Gemini
-//    pode ser trocado pelo secret GEMINI_MODEL;
+//    só com OPENROUTER_MODEL definido e pago (modelo gratuito é recusado, ver
+//    provider.ts); o modelo do Gemini pode ser trocado pelo secret GEMINI_MODEL;
 //  * logs só com operação e código; nada do usuário (sem prompt, valor ou id).
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import {
@@ -25,6 +25,7 @@ import {
 } from './prompt.ts';
 
 import { classifyGateError } from './gateError.ts';
+import { buildOpenRouterBody, chooseProvider } from './provider.ts';
 import { buildProductAiPrompt, parseProductAiResponse } from './productPrompt.ts';
 
 const CORS_HEADERS = {
@@ -91,23 +92,17 @@ async function callGemini(
   return text;
 }
 
-const OPENROUTER_DEFAULT_MODEL = 'deepseek/deepseek-chat-v3-0324:free';
-
 async function callOpenRouter(
   apiKey: string,
   model: string,
   prompt: string,
   opts: { jsonMode?: boolean; systemInstruction?: string },
 ): Promise<string> {
-  const messages = [
-    ...(opts.systemInstruction ? [{ role: 'system', content: opts.systemInstruction }] : []),
-    { role: 'user', content: prompt },
-  ];
   const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
     signal: AbortSignal.timeout(50_000),
-    body: JSON.stringify({ model, messages, temperature: opts.jsonMode ? 0.1 : 0.7 }),
+    body: JSON.stringify(buildOpenRouterBody(model, prompt, opts)),
   });
   if (!res.ok) throw new Error(`openrouter_http_${res.status}`);
   const data = await res.json() as { choices?: { message?: { content?: string } }[] };
@@ -118,19 +113,16 @@ async function callOpenRouter(
 
 type AiCaller = (prompt: string, opts: { jsonMode?: boolean; systemInstruction?: string }) => Promise<string>;
 
-/** Escolhe o provedor pelos secrets: Gemini primeiro, depois OpenRouter; null se nenhum. */
-function pickProvider(): AiCaller | null {
-  const gemini = Deno.env.get('GEMINI_API_KEY') ?? '';
-  if (gemini) {
-    const model = Deno.env.get('GEMINI_MODEL')?.trim() || GEMINI_MODEL;
-    return (prompt, opts) => callGemini(gemini, model, prompt, opts);
+/** Escolhe o provedor pelos secrets (regras em provider.ts); null + motivo se nenhum serve. */
+function pickProvider(): { call: AiCaller } | { call: null; reason: string } {
+  const choice = chooseProvider((k) => Deno.env.get(k), GEMINI_MODEL);
+  if (choice.kind === 'gemini') {
+    return { call: (prompt, opts) => callGemini(choice.apiKey, choice.model, prompt, opts) };
   }
-  const openrouter = Deno.env.get('OPENROUTER_API_KEY') ?? '';
-  if (openrouter) {
-    const model = Deno.env.get('OPENROUTER_MODEL') || OPENROUTER_DEFAULT_MODEL;
-    return (prompt, opts) => callOpenRouter(openrouter, model, prompt, opts);
+  if (choice.kind === 'openrouter') {
+    return { call: (prompt, opts) => callOpenRouter(choice.apiKey, choice.model, prompt, opts) };
   }
-  return null;
+  return { call: null, reason: choice.reason === 'no_key' ? 'missing_api_key' : choice.reason };
 }
 
 Deno.serve(async (req: Request): Promise<Response> => {
@@ -169,13 +161,14 @@ Deno.serve(async (req: Request): Promise<Response> => {
     return fail(failure.code, failure.message, failure.reason);
   }
 
-  const callAi = pickProvider();
-  if (!callAi) {
-    logError(request.op, 'missing_api_key');
+  const provider = pickProvider();
+  if (!provider.call) {
+    logError(request.op, provider.reason);
     if (request.op === 'categorize') return json(request.rows.map(t => ({ id: t.id, category: 'Outros' })));
     return fail('unavailable', 'A IA ainda não foi configurada no servidor.');
   }
 
+  const callAi = provider.call;
   const today = todayInSaoPaulo();
   try {
     switch (request.op) {

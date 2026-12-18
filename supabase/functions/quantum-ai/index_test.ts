@@ -22,6 +22,7 @@ type Gate = { status: number; body: unknown };
 let gate: Gate = { status: 200, body: null };
 let providerStatus = 200;
 const outbound: string[] = [];
+const openRouterBodies: Record<string, unknown>[] = [];
 const realFetch = globalThis.fetch;
 globalThis.fetch = (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
   const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
@@ -31,6 +32,11 @@ globalThis.fetch = (input: RequestInfo | URL, init?: RequestInit): Promise<Respo
   }
   if (url.includes('generativelanguage.googleapis.com') || url.includes('openrouter.ai')) {
     outbound.push('provider');
+    if (url.includes('openrouter.ai')) {
+      openRouterBodies.push(JSON.parse(String(init?.body ?? '{}')));
+      const or = { choices: [{ message: { content: 'Resposta fictícia.' } }] };
+      return Promise.resolve(new Response(JSON.stringify(or), { status: 200 }));
+    }
     if (providerStatus !== 200) return Promise.resolve(new Response('{}', { status: providerStatus }));
     const body = { candidates: [{ content: { parts: [{ text: 'Resposta fictícia.' }] } }] };
     return Promise.resolve(new Response(JSON.stringify(body), { status: 200 }));
@@ -123,4 +129,44 @@ Deno.test('provedor indisponível: erro genérico, sem detalhe do provedor; cate
   reset({ status: 200, body: null }, 503);
   const cat = await call({ op: 'categorize', transactions: [{ id: 't1', description: 'Padaria fictícia', value_cents: 1000 }] });
   assertEquals(await cat.json(), [{ id: 't1', category: 'Outros' }]);
+});
+
+Deno.test('sem Gemini, OpenRouter com modelo gratuito: indisponível e nenhum envio', async () => {
+  const saved = env.GEMINI_API_KEY;
+  delete env.GEMINI_API_KEY;
+  env.OPENROUTER_API_KEY = 'chave-ficticia-or';
+  try {
+    for (const model of ['', 'deepseek/deepseek-chat-v3-0324:free']) {
+      if (model) env.OPENROUTER_MODEL = model; else delete env.OPENROUTER_MODEL;
+      reset({ status: 200, body: null });
+      const res = await call(chat);
+      await res.body?.cancel();
+      assertEquals(res.status, 503);
+      assertEquals(providerCalls(), 0);
+    }
+  } finally {
+    env.GEMINI_API_KEY = saved;
+    delete env.OPENROUTER_API_KEY;
+    delete env.OPENROUTER_MODEL;
+  }
+});
+
+Deno.test('sem Gemini, OpenRouter com modelo pago: envia pedindo provedor sem retenção', async () => {
+  const saved = env.GEMINI_API_KEY;
+  delete env.GEMINI_API_KEY;
+  env.OPENROUTER_API_KEY = 'chave-ficticia-or';
+  env.OPENROUTER_MODEL = 'deepseek/deepseek-chat-v3-0324';
+  openRouterBodies.length = 0;
+  try {
+    reset({ status: 200, body: null });
+    const res = await call(chat);
+    assertEquals((await res.json()).reply, 'Resposta fictícia.');
+    assertEquals(providerCalls(), 1);
+    assertEquals(openRouterBodies[0].model, 'deepseek/deepseek-chat-v3-0324');
+    assertEquals(openRouterBodies[0].provider, { data_collection: 'deny' });
+  } finally {
+    env.GEMINI_API_KEY = saved;
+    delete env.OPENROUTER_API_KEY;
+    delete env.OPENROUTER_MODEL;
+  }
 });
