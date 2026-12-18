@@ -164,19 +164,29 @@ export async function undoDebtPayment(uid: string, paymentId: string): Promise<O
   return { remainingCents, paidInstallments, active };
 }
 
+const HISTORY_PAGE = 500;
+
+/** Todo o histórico da dívida, em páginas: nada antigo fica escondido. */
 export async function listDebtPayments(debtId: string): Promise<DebtPayment[]> {
-  const { data, error } = await getSupabase()
-    .from('debt_payments')
-    .select('id, debt_id, amount_cents, applied_cents, counts_installment, installment_applied, paid_on, source, transaction_id, note, created_at, undone_at')
-    .eq('debt_id', debtId)
-    .order('paid_on', { ascending: false })
-    .order('created_at', { ascending: false })
-    .limit(200);
-  if (error) {
-    logSanitizedFirebaseError('debt_load', error);
-    throw new DebtPaymentError('unknown', 'Não foi possível carregar o histórico.');
+  const rows: DebtPaymentRow[] = [];
+  for (let from = 0; ; from += HISTORY_PAGE) {
+    const { data, error } = await getSupabase()
+      .from('debt_payments')
+      .select('id, debt_id, amount_cents, applied_cents, counts_installment, installment_applied, paid_on, source, transaction_id, note, created_at, undone_at')
+      .eq('debt_id', debtId)
+      .order('paid_on', { ascending: false })
+      .order('created_at', { ascending: false })
+      .order('id', { ascending: true })
+      .range(from, from + HISTORY_PAGE - 1);
+    if (error) {
+      logSanitizedFirebaseError('debt_load', error);
+      throw new DebtPaymentError('unknown', 'Não foi possível carregar o histórico.');
+    }
+    const page = (data ?? []) as DebtPaymentRow[];
+    rows.push(...page);
+    if (page.length < HISTORY_PAGE) break;
   }
-  return ((data ?? []) as DebtPaymentRow[]).map(mapDebtPaymentRow);
+  return rows.map(mapDebtPaymentRow);
 }
 
 /** "2026-12-10" → "10/12/2026" (data civil, sem fuso). */

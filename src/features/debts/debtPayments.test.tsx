@@ -6,12 +6,13 @@ import type { Debt } from '../../hooks/useDebts';
 import type { Centavos } from '../../shared/types/money';
 
 const sb = vi.hoisted(() => {
-  const order2 = { limit: vi.fn() };
+  const order3 = { range: vi.fn() };
+  const order2 = { order: vi.fn(() => order3) };
   const order1 = { order: vi.fn(() => order2) };
   const eq = { order: vi.fn(() => order1) };
   const select = { eq: vi.fn(() => eq) };
   const from = vi.fn(() => ({ select: vi.fn(() => select) }));
-  return { rpc: vi.fn(), from, limit: order2.limit };
+  return { rpc: vi.fn(), from, limit: order3.range };
 });
 const hook = vi.hoisted(() => ({
   state: {
@@ -42,6 +43,7 @@ vi.mock('../../shared/lib/firebaseErrorHandling', () => ({ logSanitizedFirebaseE
 import {
   DebtPaymentError,
   DebtPaymentHistory,
+  listDebtPayments,
   debtPaymentErrorFrom,
   mapDebtPaymentRow,
   paidOnLabel,
@@ -157,6 +159,17 @@ describe('Dívidas · lote C — histórico com desfazer', () => {
     const { rerender } = render(<DebtPaymentHistory uid="u1" debtId="d1" refreshKey="1000:4" />);
     rerender(<DebtPaymentHistory uid="u1" debtId="d1" refreshKey="900:5" />);
     expect(sb.from).not.toHaveBeenCalled();
+  });
+
+  it('lê o histórico inteiro em páginas', async () => {
+    const page = (n: number, start: number) => Array.from({ length: n }, (_, i) => row({ id: `p${start + i}` }));
+    sb.limit
+      .mockResolvedValueOnce({ data: page(500, 0), error: null })
+      .mockResolvedValueOnce({ data: page(3, 500), error: null });
+    const all = await listDebtPayments('d1');
+    expect(all).toHaveLength(503);
+    expect(sb.limit).toHaveBeenNthCalledWith(1, 0, 499);
+    expect(sb.limit).toHaveBeenNthCalledWith(2, 500, 999);
   });
 
   it('mostra erro se o histórico não carrega', async () => {
