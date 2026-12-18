@@ -2,8 +2,9 @@ import { useState, useEffect, useRef, useCallback, useMemo, useId } from 'react'
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   X, Save, AlertCircle, TrendingDown, TrendingUp,
-  Calendar, DollarSign, Tag, FileText, CheckCircle, Plus, CreditCard,
+  Calendar, DollarSign, Tag, FileText, CheckCircle, Plus, CreditCard, Split,
 } from 'lucide-react';
+import toast from 'react-hot-toast';
 import { ALLOWED_CATEGORIES } from '../../shared/schemas/financialSchemas';
 import type { Transaction, CreditCard as CreditCardType } from '../../shared/types/transaction';
 import { formatBRL, fromCentavos, toCentavos } from '../../shared/types/money';
@@ -13,6 +14,16 @@ import { normalizeCategoryName, type UserCategory } from '../../shared/schemas/c
 import { getCategoryMeta } from '../../shared/lib/categoryStyles';
 import { todayLocalISO } from '../../shared/lib/txDate';
 import { FirestoreService } from '../../shared/services/FirestoreService';
+import { DATA_BACKEND } from '../../shared/config/backend';
+import { splitTransactionSupabase, type SplitPart } from '../../shared/services/supabase/transactionRepoSupabase';
+import { SplitTransactionDialog } from './SplitTransactionDialog';
+import { canSplitTransaction } from './splitPlan';
+import TagInput from './TagInput';
+import { removeReceipt, uploadReceipt } from '../../shared/services/supabase/receiptStorage';
+import NotesReceiptField, { commitReceiptDraft, type ReceiptDraft } from './NotesReceiptField';
+
+// Observação e comprovante só existem no banco Supabase (colunas e armazenamento grátis).
+const NOTES_RECEIPT_ENABLED = DATA_BACKEND === 'supabase';
 
 function formatCurrencyDisplay(raw: string): string | null {
   if (!raw.trim()) return null;
@@ -156,6 +167,8 @@ interface FormData {
   category: string;
   date: string;
   cardId?: string;
+  tags: string[];
+  notes: string;
 }
 
 interface Props {
@@ -183,7 +196,12 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
     type:        'saida',
     category:    ALLOWED_CATEGORIES[0],
     date:        todayLocalISO(),
+    tags:        [],
+    notes:       '',
   });
+  const [receipt, setReceipt] = useState<ReceiptDraft>({ removed: false });
+  // Cópia do formulário como foi carregado, para saber se há mudança não salva.
+  const [loadedForm, setLoadedForm] = useState<FormData | null>(null);
 
   const [newCatMode,  setNewCatMode]  = useState(false);
   const [newCatName,  setNewCatName]  = useState('');
@@ -196,6 +214,26 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
   const [installmentMode,  setInstallmentMode]  = useState(false);
   const [installmentCount, setInstallmentCount] = useState(2);
   const descRef = useRef<HTMLInputElement>(null);
+  const [splitOpen, setSplitOpen] = useState(false);
+  const splittable = DATA_BACKEND === 'supabase' && canSplitTransaction(editingTransaction);
+  const splitCategoryNames = useMemo(() => {
+    const type = editingTransaction && isIncome(editingTransaction.type) ? 'entrada' : 'saida';
+    return categories
+      .filter(category => category.isActive && (category.type === 'ambos' || category.type === type))
+      .map(category => category.name);
+  }, [categories, editingTransaction]);
+  // Dividir grava direto no banco e fecha o formulário; mudanças não salvas se perderiam.
+  const hasUnsavedEdits = isEditing && (
+    receipt.removed
+    || receipt.file !== undefined
+    || (loadedForm !== null && JSON.stringify(formData) !== JSON.stringify(loadedForm))
+  );
+  const confirmSplit = useCallback(async (parts: SplitPart[]) => {
+    if (!editingTransaction?.id) return;
+    await splitTransactionSupabase(editingTransaction.id, parts);
+    toast.success(`Lançamento dividido em ${parts.length} partes.`);
+    onCancelEdit();
+  }, [editingTransaction, onCancelEdit]);
 
   const filteredCategories = useMemo(() => {
     const allowed = categories.filter(category =>
@@ -251,7 +289,7 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
       const editValue = editingTransaction.value_cents !== undefined
         ? fromCentavos(editingTransaction.value_cents)
         : editingTransaction.value;
-      setFormData({
+      const loaded: FormData = {
         description: editingTransaction.description ?? '',
         value:       formatFormMoney(editValue),
         type:        isIncome(editingTransaction.type) ? 'entrada' : 'saida',
@@ -259,7 +297,12 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
         date:        typeof editingTransaction.date === 'string'
           ? editingTransaction.date.substring(0, 10)
           : todayLocalISO(),
-      });
+        tags:        [...(editingTransaction.tags ?? [])],
+        notes:       editingTransaction.notes ?? '',
+      };
+      setFormData(loaded);
+      setLoadedForm(loaded);
+      setReceipt({ existingPath: editingTransaction.receiptPath || undefined, removed: false });
     }
   }, [editingTransaction]);
 
@@ -358,7 +401,26 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
         });
       } else {
         const value = fromCentavos(valueCents);
-        await onSave({ ...formData, value, value_cents: valueCents });
+        const { notes, ...rest } = formData;
+        const receiptCommit = NOTES_RECEIPT_ENABLED
+          ? await commitReceiptDraft(uid, receipt, uploadReceipt)
+          : {};
+        try {
+          await onSave({
+            ...rest,
+            value,
+            value_cents: valueCents,
+            ...(NOTES_RECEIPT_ENABLED ? { notes } : {}),
+            ...(receiptCommit.receiptPath !== undefined ? { receiptPath: receiptCommit.receiptPath } : {}),
+          });
+        } catch (saveError) {
+          if (receiptCommit.uploadedPath) void removeReceipt(receiptCommit.uploadedPath);
+          throw saveError;
+        }
+        // O comprovante antigo fica guardado (privado): a gravação pode estar
+        // só na fila, e apagá-lo antes da confirmação perderia o arquivo.
+        setReceipt({ existingPath: receiptCommit.receiptPath || undefined, removed: false });
+        setLoadedForm(formData);
       }
       setSaved(true);
       setTimeout(() => setSaved(false), 1200);
@@ -611,10 +673,40 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
             </AnimatePresence>
           </div>
 
+          {!(installmentMode && !isEditing && formData.type === 'saida') && (
+            <TagInput
+              tags={formData.tags}
+              onChange={tags => setField('tags', tags)}
+              disabled={isSubmitting}
+            />
+          )}
+
+          {NOTES_RECEIPT_ENABLED && !(installmentMode && !isEditing && formData.type === 'saida') && (
+            <NotesReceiptField
+              notes={formData.notes}
+              onNotesChange={notes => setFormData(prev => ({ ...prev, notes }))}
+              receipt={receipt}
+              onReceiptChange={setReceipt}
+              receiptEnabled
+              disabled={isSubmitting}
+            />
+          )}
+
           {isSubmitting && (
             <p role="status" className="text-sm text-quantum-fgMuted">
               Aguardando confirmação. Se a conexão cair, o envio pode demorar.
             </p>
+          )}
+          {splittable && (
+            <div className="space-y-1">
+              <button type="button" onClick={() => setSplitOpen(true)} disabled={hasUnsavedEdits}
+                className="flex items-center gap-1.5 text-xs font-semibold text-quantum-accent hover:underline disabled:opacity-50 disabled:cursor-not-allowed disabled:no-underline">
+                <Split className="w-3.5 h-3.5" /> Dividir entre categorias
+              </button>
+              {hasUnsavedEdits && (
+                <p className="text-xs text-quantum-fgMuted">Salve as alterações antes de dividir.</p>
+              )}
+            </div>
           )}
           <div className="flex gap-3 pt-2">
             <button type="button" onClick={onCancelEdit} className="btn-quantum-secondary flex-1 py-3 text-sm">Cancelar</button>
@@ -635,6 +727,14 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
           </p>
         </form>
       </motion.div>
+      {splitOpen && editingTransaction && (
+        <SplitTransactionDialog
+          transaction={editingTransaction}
+          categoryNames={splitCategoryNames}
+          onConfirm={confirmSplit}
+          onClose={() => setSplitOpen(false)}
+        />
+      )}
     </motion.div>
   );
 }

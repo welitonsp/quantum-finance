@@ -414,7 +414,8 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
 
       if (forAI.length > 0) {
         const uniqueDescs = [...new Set(forAI.map(tx => tx.description).filter(Boolean))];
-        const categoryMap = await batchCategorizeDescriptions(uniqueDescs);
+        const ownCategoryNames = userCategories.filter(c => c.isActive).map(c => c.name);
+        const categoryMap = await batchCategorizeDescriptions(uniqueDescs, ownCategoryNames);
         forAI.forEach(tx => {
           const aiCat = categoryMap[tx.description];
           if (aiCat) { tx.category = aiCat; tx._aiCategorized = true; }

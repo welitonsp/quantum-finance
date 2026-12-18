@@ -365,8 +365,11 @@ function normalizeImportDescriptionForDedupe(description: string): string {
     .trim();
 }
 
-export function buildImportDedupeFingerprint(tx: Pick<Transaction, 'date' | 'description' | 'type' | 'source' | 'fitId' | 'value_cents' | 'value' | 'schemaVersion'>): string {
-  const valueCents = getTransactionAbsCentavos(tx);
+export function buildImportDedupeFingerprint(tx: Pick<Transaction, 'date' | 'description' | 'type' | 'source' | 'fitId' | 'value_cents' | 'value' | 'schemaVersion' | 'splitTotalCents'>): string {
+  // Lançamento dividido entre categorias: o extrato traz o valor de antes da divisão.
+  const valueCents = typeof tx.splitTotalCents === 'number' && tx.splitTotalCents > 0
+    ? tx.splitTotalCents
+    : getTransactionAbsCentavos(tx);
   const type   = tx.type   ?? '';
   const source = tx.source ?? '';
   const fitId  = tx.fitId?.trim();
