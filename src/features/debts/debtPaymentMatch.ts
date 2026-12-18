@@ -63,7 +63,7 @@ export function debtKeywords(debt: Pick<Debt, 'name' | 'creditor'>): string[] {
 }
 
 /** Parcela esperada hoje, pelo saldo, juros e parcelas que faltam. */
-export function expectedInstallmentCents(debt: Debt): Centavos | null {
+export function expectedInstallmentCents(debt: Pick<Debt, 'remainingCents' | 'interestRate' | 'installments' | 'paidInstallments'>): Centavos | null {
   const left = debt.installments - debt.paidInstallments;
   if (left <= 0 || debt.remainingCents <= 0) return null;
   return calcMonthlyPaymentCents(debt.remainingCents, debt.interestRate, left);
@@ -154,8 +154,9 @@ export function importAmortizationCents(
 
 /**
  * O abate de um pagamento importado: quanto sai do saldo e se conta uma parcela.
- * A última parcela só conta se quitar o saldo; um pagamento menor entra como
- * parcial, sem contar parcela (o banco recusaria contar).
+ * Conta parcela só o pagamento que cobre a parcela esperada (com a mesma folga
+ * usada para reconhecer o valor); a última parcela só conta se quitar o saldo.
+ * Pagamento menor entra como parcial, sem contar parcela.
  */
 export function importPaymentPlan(
   amountCents: number,
@@ -163,5 +164,9 @@ export function importPaymentPlan(
 ): { abatedCents: Centavos; countsInstallment: boolean } {
   const abatedCents = importAmortizationCents(amountCents, debt);
   const isLast = debt.installments - debt.paidInstallments <= 1;
-  return { abatedCents, countsInstallment: !(isLast && abatedCents < debt.remainingCents) };
+  if (isLast) return { abatedCents, countsInstallment: abatedCents >= debt.remainingCents };
+  const expected = expectedInstallmentCents(debt);
+  const coversInstallment = expected === null
+    || amountCents >= expected - Math.max(100, Math.round(expected * 0.05));
+  return { abatedCents, countsInstallment: coversInstallment };
 }

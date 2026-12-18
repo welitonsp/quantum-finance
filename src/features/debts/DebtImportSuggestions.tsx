@@ -185,7 +185,7 @@ export default function DebtImportSuggestions({ uid, debts, transactions }: {
                 </p>
                 {plan && !plan.countsInstallment && (
                   <p className="text-xs text-quantum-fgMuted">
-                    Não quita o saldo da última parcela: abate {formatBRL(abated)} como pagamento parcial
+                    Menor que a parcela: abate {formatBRL(abated)} como pagamento parcial, sem contar parcela
                   </p>
                 )}
                 {plan?.countsInstallment && abated > 0 && abated !== c.amountCents && (

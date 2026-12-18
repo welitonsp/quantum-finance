@@ -109,6 +109,9 @@ describe('Dívidas · lote D — quanto sai do saldo', () => {
     expect(importPaymentPlan(30000, { ...consignado, paidInstallments: 23 })).toEqual({ abatedCents: 30000, countsInstallment: false });
     expect(importPaymentPlan(1000000, { ...consignado, paidInstallments: 23 })).toEqual({ abatedCents: 1000000, countsInstallment: true });
     expect(importPaymentPlan(50000, consignado)).toEqual({ abatedCents: 50000, countsInstallment: true });
+    // parcela esperada R$ 500,00: pagar R$ 100,00 é parcial, não conta parcela; R$ 480,00 está na folga
+    expect(importPaymentPlan(10000, consignado)).toEqual({ abatedCents: 10000, countsInstallment: false });
+    expect(importPaymentPlan(48000, consignado)).toEqual({ abatedCents: 48000, countsInstallment: true });
     expect(importAmortizationCents(2000000, consignado)).toBe(1000000);
     expect(importAmortizationCents(500, { ...consignado, remainingCents: 0 as never })).toBe(0);
   });
@@ -141,15 +144,29 @@ describe('Dívidas · lote D — tela', () => {
   });
 
   it('dívida com juros: abate só a amortização e anota a parcela paga', async () => {
-    sb.rpc.mockResolvedValue({ data: { payment_id: 'p1', applied_cents: 30000, remaining_cents: 970000, paid_installments: 5, active: true }, error: null });
+    sb.rpc.mockResolvedValue({ data: { payment_id: 'p1', applied_cents: 42000, remaining_cents: 958000, paid_installments: 5, active: true }, error: null });
+    // saldo R$ 10.000,00 a 2% a.m. em 20 parcelas: parcela ≈ R$ 611,57; juros do mês R$ 200,00
     const comJuros = { ...consignado, interestRate: 0.02 };
-    render(<DebtImportSuggestions uid="u1" debts={[comJuros]} transactions={transactions} />);
+    const parcela = [tx({ id: 't1', description: 'PARC EMPRESTIMO CAIXA 05/24', value_cents: 62000 as Centavos })];
+    render(<DebtImportSuggestions uid="u1" debts={[comJuros]} transactions={parcela} />);
     const section = await screen.findByTestId('dividas-sugestoes');
-    expect(within(section).getByText(/Abate R\$\s?300,00 do saldo/)).toBeTruthy();
-    fireEvent.click(within(section).getByRole('button', { name: /Abater R\$\s?500,00 de Empréstimo Caixa/ }));
+    expect(within(section).getByText(/Abate R\$\s?420,00 do saldo/)).toBeTruthy();
+    fireEvent.click(within(section).getByRole('button', { name: /Abater R\$\s?620,00 de Empréstimo Caixa/ }));
     await waitFor(() => expect(sb.rpc).toHaveBeenCalledWith('register_debt_payment', expect.objectContaining({
-      p_amount_cents: 30000, p_counts_installment: true, p_transaction_id: 't1',
-      p_note: expect.stringMatching(/Parcela paga de R\$\s?500,00/),
+      p_amount_cents: 42000, p_counts_installment: true, p_transaction_id: 't1',
+      p_note: expect.stringMatching(/Parcela paga de R\$\s?620,00/),
+    })));
+  });
+
+  it('pagamento menor que a parcela entra como parcial, sem contar parcela', async () => {
+    sb.rpc.mockResolvedValue({ data: { payment_id: 'p1', applied_cents: 10000, remaining_cents: 990000, paid_installments: 4, active: true }, error: null });
+    const pouco = [tx({ id: 't1', description: 'PARC EMPRESTIMO CAIXA 05/24', value_cents: 10000 as Centavos })];
+    render(<DebtImportSuggestions uid="u1" debts={[consignado]} transactions={pouco} />);
+    const section = await screen.findByTestId('dividas-sugestoes');
+    expect(within(section).getByText(/pagamento parcial, sem contar parcela/)).toBeTruthy();
+    fireEvent.click(within(section).getByRole('button', { name: /Abater R\$\s?100,00/ }));
+    await waitFor(() => expect(sb.rpc).toHaveBeenCalledWith('register_debt_payment', expect.objectContaining({
+      p_amount_cents: 10000, p_counts_installment: false,
     })));
   });
 
