@@ -24,6 +24,8 @@ let providerStatus = 200;
 /** Respostas do provedor em ordem (uma por chamada); vazio = usa providerStatus. */
 let providerSequence: number[] = [];
 const providerModels: string[] = [];
+/** Se cada pedido ao Gemini desligou o "raciocínio" do modelo. */
+const providerNoThinking: boolean[] = [];
 const outbound: string[] = [];
 const realFetch = globalThis.fetch;
 globalThis.fetch = (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
@@ -35,7 +37,11 @@ globalThis.fetch = (input: RequestInfo | URL, init?: RequestInit): Promise<Respo
   if (url.includes('generativelanguage.googleapis.com') || url.includes('openrouter.ai')) {
     outbound.push('provider');
     const model = /models\/([^:]+):/.exec(url)?.[1];
-    if (model) providerModels.push(decodeURIComponent(model));
+    if (model) {
+      providerModels.push(decodeURIComponent(model));
+      const sent = JSON.parse(String(init?.body ?? '{}'));
+      providerNoThinking.push(sent?.generationConfig?.thinkingConfig?.thinkingBudget === 0);
+    }
     const status = providerSequence.length ? providerSequence.shift()! : providerStatus;
     if (status !== 200) return Promise.resolve(new Response('{}', { status }));
     const body = { candidates: [{ content: { parts: [{ text: 'Resposta fictícia.' }] } }] };
@@ -53,7 +59,7 @@ const call = (body: unknown, auth = 'Bearer jwt-ficticio') => handler!(new Reque
 const chat = { op: 'chat', prompt: 'Quanto gastei?', context: {} };
 const reset = (g: Gate, provider = 200, sequence: number[] = []) => {
   gate = g; providerStatus = provider; providerSequence = [...sequence];
-  outbound.length = 0; providerModels.length = 0;
+  outbound.length = 0; providerModels.length = 0; providerNoThinking.length = 0;
 };
 const providerCalls = () => outbound.filter(o => o === 'provider').length;
 const gateDenied = (code: string, details?: string) => ({ status: 403, body: { code, details: details ?? null, message: 'negado', hint: null } });
@@ -154,12 +160,30 @@ Deno.test('limite do provedor (429) também ganha nova tentativa', async () => {
   assertEquals(providerCalls(), 2);
 });
 
-Deno.test('pedido recusado pelo provedor (400): sem nova tentativa, falha interna', async () => {
+Deno.test('pedido recusado pelo provedor (400): repete só sem o ajuste de rapidez, depois falha interna', async () => {
   reset({ status: 200, body: null }, 400);
   const res = await call(chat);
   await res.body?.cancel();
   assertEquals(res.status, 500);
-  assertEquals(providerCalls(), 1);
+  assertEquals(providerCalls(), 2);
+  assertEquals(providerNoThinking, [true, false]);
+});
+
+Deno.test('pedido ao Gemini desliga o "raciocínio" do modelo (resposta mais rápida)', async () => {
+  reset({ status: 200, body: null });
+  const res = await call(chat);
+  await res.body?.cancel();
+  assertEquals(res.status, 200);
+  assertEquals(providerNoThinking, [true]);
+});
+
+Deno.test('modelo recusa o ajuste de rapidez (400): repete sem ele e responde', async () => {
+  reset({ status: 200, body: null }, 200, [400]);
+  const res = await call(chat);
+  assertEquals(res.status, 200);
+  assertEquals((await res.json()).reply, 'Resposta fictícia.');
+  assertEquals(providerNoThinking, [true, false]);
+  assertEquals(providerModels, ['gemini-flash-latest', 'gemini-flash-latest']);
 });
 
 Deno.test('modelo reserva inválido (404): volta ao principal na 3ª tentativa', async () => {

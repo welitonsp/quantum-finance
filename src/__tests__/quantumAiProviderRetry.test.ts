@@ -52,6 +52,20 @@ describe('modelForAttempt', () => {
 });
 
 describe('withProviderRetry', () => {
+  it('respeita o teto por tentativa e deixa tempo para o modelo reserva', async () => {
+    const clock = fakeClock();
+    const timeouts: number[] = [];
+    const out = await withProviderRetry(async (i, timeoutMs) => {
+      timeouts.push(timeoutMs);
+      clock.advance(timeoutMs);
+      if (i === 0) { const e = new Error('Signal timed out.'); e.name = 'TimeoutError'; throw e; }
+      return 'ok';
+    }, { budgetMs: 45_000, attemptCapMs: 24_000, now: clock.now, sleep: clock.sleep });
+    expect(out).toBe('ok');
+    expect(timeouts[0]).toBe(24_000);
+    expect(timeouts[1]).toBe(20_000);
+  });
+
   it('responde na 2ª tentativa depois de um 503', async () => {
     const clock = fakeClock();
     const calls: number[] = [];
