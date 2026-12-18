@@ -302,6 +302,6 @@
     margin-inline: auto;
   }
 
-  .quantum-shell-content .quantum-page-workspace { max-width: 1680px; }
+  .quantum-shell-content .quantum-page-workspace { max-width: none; }
   .quantum-shell-content .quantum-page-reading { max-width: 1120px; }
 }
