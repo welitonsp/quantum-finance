@@ -74,11 +74,18 @@ for (const theme of ['light', 'dark'] as const) {
       });
     }
 
+    // H0.1: com a privacidade ligada, a Home não monta gráficos, indicadores nem valores.
     await page.getByRole('banner').getByRole('button', { name: 'Ativar modo privacidade', exact: true }).click();
-    await expect(page.getByText('Gráficos ocultos no modo privacidade.')).toBeVisible();
+    const main = page.getByRole('main');
+    await expect(main.getByText(/Dados ocultos pelo modo privacidade/)).toBeVisible();
     await expect(trends).toHaveCount(0);
     await expect(categories).toHaveCount(0);
+    await expect(monthly).toHaveCount(0);
+    await expect(main).not.toContainText(/1\.260,07|310,42|949,65/);
 
+    // Navegação de mês conferida com a privacidade desligada (a seção volta recolhida).
+    await page.getByRole('banner').getByRole('button', { name: 'Desativar modo privacidade', exact: true }).click();
+    await page.getByRole('button', { name: 'Expandir Análises & Projeções' }).click();
     await page.getByRole('banner').getByRole('button', { name: 'Mês anterior' }).click();
     await expect(monthly.getByText('Resultado do mês', { exact: true })).toBeVisible();
     await expect(monthly.getByText('Resultado projetado (fim do mês)', { exact: true })).toHaveCount(0);
