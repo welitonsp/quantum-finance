@@ -61,7 +61,7 @@ export default function AnnualTaxSummaryPanel({
       if (objectUrl) window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
     }
   }
-  return <section aria-labelledby={title} className="space-y-3 rounded-lg border border-quantum-fgMuted/25 p-3">
+  return <section aria-labelledby={title} className="space-y-3 rounded-[20px] border border-quantum-border bg-quantum-card p-4">
     <h3 id={title} className="font-semibold">Resumo para o Imposto de Renda</h3>
     <p className="text-sm text-quantum-fgMuted">Ano-calendário {payroll.year}, pelos valores da ficha. Serve para conferir o informe de rendimentos da fonte pagadora, que é o documento que vale na declaração. Quais proventos são isentos é escolha sua: confira no informe antes de declarar.</p>
     {!summary ? <p role="alert" className="text-sm">Os proventos ou descontos não fecham com os totais da ficha. Não foi possível montar o resumo.</p> : <>

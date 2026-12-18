@@ -6,8 +6,10 @@ import AnnualPayrollPanel from './AnnualPayrollPanel';
 import AnnualPayrollReportPanel from './AnnualPayrollReportPanel';
 import type { RhnetDocument, RhnetPreview } from './readRhnetPayslip';
 import PayrollDeductionsReview from './PayrollDeductionsReview';
+import PayslipOverview from './PayslipOverview';
 import PayrollSavePanel from './PayrollSavePanel';
 import AnnualPayrollSavePanel from './AnnualPayrollSavePanel';
+import SavedPayrollView from './SavedPayrollView';
 import PayrollHistoryPanel from './PayrollHistoryPanel';
 import { DATA_BACKEND } from '../../shared/config/backend';
 import type { AnnualPayroll } from './parseRhnetAnnual';
@@ -68,7 +70,7 @@ function Comparison({ primary }: { primary: RhnetPreview }) {
   const { state, read, clear } = useLocalPayslip();
   const monthly = state.type === 'ready' && state.document.kind === 'monthly' ? state.document.preview : null;
   const result = monthly ? compareRhnetPayslips(primary, monthly, confirmed) : null;
-  return <fieldset className="min-w-0 mt-4 space-y-2 rounded-lg border border-quantum-fgMuted/25 p-3">
+  return <fieldset className="min-w-0 space-y-2 rounded-[20px] border border-quantum-border bg-quantum-card p-4">
     <legend className="px-1 text-sm font-semibold">Por que o líquido mudou?</legend>
     <label htmlFor={inputId} className="block text-sm">Selecionar outro mês em PDF</label>
     <input id={inputId} type="file" accept="application/pdf,.pdf" className="block max-w-full text-sm"
@@ -102,7 +104,7 @@ function AnnualSourceReview({ annual }: { annual: AnnualPayroll }) {
   const { state, read, clear } = useLocalPayslip();
   const monthly = state.type === 'ready' && state.document.kind === 'monthly' ? state.document.preview : null;
   const check = monthly ? compareAnnualToPayslip(annual, monthly, confirmed) : null;
-  return <fieldset className="min-w-0 space-y-2 rounded-lg border border-quantum-fgMuted/25 p-3 text-sm">
+  return <fieldset className="min-w-0 space-y-2 rounded-[20px] border border-quantum-border bg-quantum-card p-4 text-sm">
     <legend className="px-1 font-semibold">Conferir ficha com contracheque</legend>
     <p className="text-quantum-fgMuted">Compare os valores da mesma folha. Esta conferência não junta os documentos, não confirma depósito nem faz lançamentos.</p>
     <label htmlFor={inputId} className="block">Selecionar contracheque mensal para conferência</label>
@@ -140,8 +142,8 @@ function AnnualDocument({ uid, payroll, onOpenInIR, onSaved }: {
   const [taxClassification, setTaxClassification] = useState<TaxClassification>(emptyTaxClassification);
   const [incomeTaxClassification, setIncomeTaxClassification] = useState<IncomeTaxClassification>(emptyIncomeTaxClassification);
   return <>
-    <AnnualPayrollPanel payroll={payroll} format={format} classification={classification} onClassificationChange={setClassification} />
     {SAVE_ENABLED && <AnnualPayrollSavePanel key={payroll.year} uid={uid} payroll={payroll} onSaved={onSaved} />}
+    <AnnualPayrollPanel payroll={payroll} format={format} classification={classification} onClassificationChange={setClassification} />
     <AnnualSourceReview annual={payroll} />
     <AnnualPayrollReportPanel payroll={payroll} choices={classification.choices} />
     <AnnualTaxSummaryPanel payroll={payroll} earnings={classification.choices}
@@ -185,13 +187,15 @@ function Reader({ uid, mode, onOpenInIR, onSwitchMode }: {
   const document = mismatch ? null : loaded;
   const preview = document?.kind === 'monthly' ? document.preview : null;
   const copy = MODE_COPY[mode];
+  const browsing = SAVE_ENABLED && state.type === 'idle';
   return <>
-    <div className="space-y-3 rounded-xl border border-quantum-border bg-quantum-card p-4 sm:p-5">
+    <div className={browsing ? '' : 'space-y-3 rounded-[20px] border border-quantum-border bg-quantum-card p-4 sm:p-5'}>
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="space-y-1">
+        {browsing ? <p className="self-center text-sm text-quantum-fgMuted">Folhas salvas · {mode === 'annual' ? 'Para incluir outro ano, importe a ficha e salve os meses.' : 'Importe um PDF para conferir uma nova folha.'}</p> : <div className="space-y-1">
           <h3 className="text-sm font-semibold">{copy.title}</h3>
           <p className="text-sm text-quantum-fgMuted">{copy.hint}</p>
-        </div>
+          {SAVE_ENABLED && <p className="text-xs text-quantum-fgMuted">A prévia do PDF é local. Salvar ou lançar valores exige sua confirmação.</p>}
+        </div>}
         <button ref={importButton} type="button" onClick={() => input.current?.click()}
           aria-busy={state.type === 'loading'} disabled={state.type === 'loading'}
           className="btn-quantum-primary inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold disabled:opacity-60 sm:w-auto">
@@ -201,7 +205,7 @@ function Reader({ uid, mode, onOpenInIR, onSwitchMode }: {
       </div>
       <label htmlFor={inputId} className="sr-only">{copy.inputLabel}</label>
       <input ref={input} id={inputId} type="file" accept="application/pdf,.pdf" onChange={read} hidden />
-      {state.type === 'idle' && <p className="text-xs text-quantum-fgMuted">A prévia abre aqui, sem enviar o PDF e sem criar lançamentos.</p>}
+      {!browsing && state.type === 'idle' && <p className="text-xs text-quantum-fgMuted">A prévia abre aqui, sem enviar o PDF e sem criar lançamentos.</p>}
       {mismatch && <div role="alert" className="space-y-2 rounded-lg border border-quantum-border p-3 text-sm">
         <p>{mode === 'monthly'
           ? 'Este PDF é uma ficha financeira anual. Ela é conferida na aba Ficha anual.'
@@ -215,10 +219,11 @@ function Reader({ uid, mode, onOpenInIR, onSwitchMode }: {
       {state.type === 'error' && <p role="alert" className="rounded-lg border border-quantum-border p-2 text-sm text-quantum-fg">{state.message}</p>}
       {state.type !== 'idle' && <button type="button" onClick={() => { clear(); requestAnimationFrame(() => importButton.current?.focus()); }}
         className="rounded-lg border border-quantum-border px-3 py-2 text-sm">
-        Limpar conferência
+        {SAVE_ENABLED ? 'Voltar às folhas salvas' : 'Limpar conferência'}
       </button>}
     </div>
-    {state.type === 'idle' && <article className="rounded-xl border border-quantum-border p-4">
+    {browsing && <SavedPayrollView uid={uid} mode={mode} />}
+    {!browsing && state.type === 'idle' && <article className="rounded-[20px] border border-quantum-border bg-quantum-card p-4">
       {mode === 'monthly'
         ? <FileText aria-hidden="true" className="h-5 w-5 text-quantum-fgMuted" />
         : <ChartColumn aria-hidden="true" className="h-5 w-5 text-quantum-fgMuted" />}
@@ -226,25 +231,20 @@ function Reader({ uid, mode, onOpenInIR, onSwitchMode }: {
     </article>}
     {document?.kind === 'annual' && <AnnualDocument uid={uid} payroll={document.preview} onOpenInIR={onOpenInIR} onSaved={() => setHistoryVersion(v => v + 1)} />}
     {preview && <div className="mt-4 space-y-4">
-      <p role="status" className="text-sm font-medium">Totais conferidos até o centavo.</p>
-      <dl className="grid grid-cols-2 gap-3 text-sm lg:grid-cols-4 [&>div]:min-w-0 [&>div]:rounded-xl [&>div]:border [&>div]:border-quantum-border [&>div]:p-3 sm:[&>div]:p-4 [&_dd]:mt-1 [&_dd]:break-words [&_dd]:text-base [&_dd]:font-semibold sm:[&_dd]:text-lg [&_dt]:text-quantum-fgMuted">
-        <div><dt>Competência</dt><dd>{monthLabel(preview.reference)}</dd></div>
-        <div><dt>Bruto</dt><dd className="tabular-nums">{format(preview.gross)}</dd></div>
-        <div><dt>Descontos</dt><dd className="tabular-nums">{format(preview.discounts)}</dd></div>
-        <div><dt>Líquido</dt><dd className="tabular-nums">{format(preview.net)}</dd></div>
-      </dl>
-      <ul aria-label="Rubricas conferidas" className="divide-y divide-quantum-fgMuted/20 text-sm">
-        {preview.items.map((item, index) => <li key={`${item.code}-${index}`} className="flex flex-wrap justify-between gap-2 py-2">
-          <span>{item.description} <span className="text-quantum-fgMuted">({item.nature}{item.quantity ? ` · ${item.quantity}` : ''})</span></span>
-          <span className="tabular-nums">{format(item.cents)}</span>
-        </li>)}
-      </ul>
-      <PayrollDeductionsReview preview={preview} format={format} />
-      {SAVE_ENABLED && <PayrollSavePanel uid={uid} preview={preview} onSaved={() => setHistoryVersion(v => v + 1)} />}
-      {SAVE_ENABLED && <PayrollLoansSync uid={uid} preview={preview} format={format} />}
-      <Comparison primary={preview} />
+      <PayslipOverview preview={preview} format={format} />
+      <div className="grid gap-4 lg:grid-cols-2 [&>*]:min-w-0">
+        <PayrollDeductionsReview preview={preview} format={format} />
+        <div className="space-y-4">
+          {SAVE_ENABLED && <PayrollSavePanel uid={uid} preview={preview} onSaved={() => setHistoryVersion(v => v + 1)} />}
+          {SAVE_ENABLED && <PayrollLoansSync uid={uid} preview={preview} format={format} />}
+          <Comparison primary={preview} />
+        </div>
+      </div>
     </div>}
-    {SAVE_ENABLED && <PayrollHistoryPanel key={historyVersion} uid={uid} version={historyVersion} format={format} />}
+    {SAVE_ENABLED && mode === 'monthly' && <details className="space-y-2">
+      <summary className="cursor-pointer py-3 text-sm font-semibold">Histórico e lançamentos em Movimentações</summary>
+      <PayrollHistoryPanel key={historyVersion} uid={uid} version={historyVersion} format={format} />
+    </details>}
   </>;
 }
 
@@ -255,9 +255,9 @@ export default function RemuneracaoPanel({ uid, mode = 'monthly', onOpenInIR, on
 }) {
   const { isPrivacyMode } = usePrivacy();
   const heading = useId();
-  return <section aria-labelledby={heading} className="space-y-3 rounded-xl border border-quantum-fgMuted/25 p-4 text-quantum-fg">
-    <h2 id={heading} className="text-base font-semibold">{mode === 'annual' ? 'Ficha financeira anual' : 'Contracheque mensal'}</h2>
-    <p className="text-sm text-quantum-fgMuted">{mode === 'annual' ? 'Confira a ficha financeira anual do RHNet neste dispositivo.' : 'Confira o contracheque mensal do RHNet neste dispositivo.'} {SAVE_ENABLED ? 'Os valores da folha só são salvos, e Dívidas e Movimentações só mudam, após sua confirmação.' : 'Nada é salvo ou lançado em Movimentações nesta etapa.'}</p>
+  return <section aria-labelledby={heading} className="space-y-4 text-quantum-fg">
+    <h2 id={heading} className={SAVE_ENABLED ? 'sr-only' : 'text-base font-semibold'}>{mode === 'annual' ? 'Ficha financeira anual' : 'Contracheque mensal'}</h2>
+    {!SAVE_ENABLED && <p className="text-sm text-quantum-fgMuted">{mode === 'annual' ? 'Confira a ficha financeira anual do RHNet neste dispositivo.' : 'Confira o contracheque mensal do RHNet neste dispositivo.'} Nada é salvo ou lançado em Movimentações nesta etapa.</p>}
     {isPrivacyMode ? <p className="text-sm">A conferência fica oculta no modo privacidade.</p> : <Reader key={`${uid}:${mode}`} uid={uid} mode={mode} onOpenInIR={onOpenInIR} onSwitchMode={onSwitchMode} />}
   </section>;
 }

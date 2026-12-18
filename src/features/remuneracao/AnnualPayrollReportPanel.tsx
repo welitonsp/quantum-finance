@@ -40,7 +40,7 @@ export default function AnnualPayrollReportPanel({ payroll, choices = {} }: { pa
       if (objectUrl) window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
     }
   }
-  return <section aria-labelledby={title} className="space-y-3 rounded-lg border border-quantum-fgMuted/25 p-3">
+  return <section aria-labelledby={title} className="space-y-3 rounded-[20px] border border-quantum-border bg-quantum-card p-4">
     <h3 id={title} className="font-semibold">Relatório de rubricas</h3>
     <p className="text-sm text-quantum-fgMuted">Consulte os valores da ficha, não os depósitos. Os subtotais abaixo refletem só as rubricas exibidas.</p>
     <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">

@@ -60,7 +60,7 @@ export default function AnnualPayrollSavePanel({ uid, payroll, onSaved }: {
   const finished = months.length > 0 && values.every(s => s === 'saved' || s === 'already_saved' || s === 'review_revision');
   const started = values.some(Boolean);
   const failed = values.some(s => s === 'unavailable' || s === 'session');
-  return <form onSubmit={event => { void submit(event); }} className="space-y-3 rounded-xl border border-quantum-border bg-quantum-card p-4 text-sm">
+  return <form onSubmit={event => { void submit(event); }} className="space-y-3 rounded-[20px] border border-quantum-border bg-quantum-card p-4 text-sm">
     <h3 className="font-semibold">Salvar os meses da ficha no histórico</h3>
     <p>
       {months.length

@@ -42,7 +42,7 @@ export default function PayrollLoansSync({ uid, preview, format }: {
   const proposals = plan.filter((p): p is Extract<LoanPlan, { kind: 'propose' }> => p.kind === 'propose');
   const missing = plan.filter((p): p is Extract<LoanPlan, { kind: 'missing' }> => p.kind === 'missing');
 
-  return <section className="space-y-3 rounded-xl border border-quantum-border bg-quantum-card p-4" aria-label="Consignados em Dívidas">
+  return <section className="space-y-3 rounded-[20px] border border-quantum-border bg-quantum-card p-4" aria-label="Consignados em Dívidas">
     <h3 className="font-semibold">Consignados em Dívidas</h3>
     {loading && <p className="text-quantum-fgMuted">Carregando dívidas…</p>}
     {updated.length > 0 && <ul role="status" className="list-disc pl-5">{updated.map(text => <li key={text}>{text}</li>)}</ul>}
