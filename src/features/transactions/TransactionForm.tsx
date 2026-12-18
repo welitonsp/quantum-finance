@@ -13,6 +13,12 @@ import { normalizeCategoryName, type UserCategory } from '../../shared/schemas/c
 import { getCategoryMeta } from '../../shared/lib/categoryStyles';
 import { todayLocalISO } from '../../shared/lib/txDate';
 import { FirestoreService } from '../../shared/services/FirestoreService';
+import { DATA_BACKEND } from '../../shared/config/backend';
+import { removeReceipt, uploadReceipt } from '../../shared/services/supabase/receiptStorage';
+import NotesReceiptField, { commitReceiptDraft, type ReceiptDraft } from './NotesReceiptField';
+
+// Observação e comprovante só existem no banco Supabase (colunas e armazenamento grátis).
+const NOTES_RECEIPT_ENABLED = DATA_BACKEND === 'supabase';
 
 function formatCurrencyDisplay(raw: string): string | null {
   if (!raw.trim()) return null;
@@ -156,6 +162,7 @@ interface FormData {
   category: string;
   date: string;
   cardId?: string;
+  notes: string;
 }
 
 interface Props {
@@ -183,7 +190,9 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
     type:        'saida',
     category:    ALLOWED_CATEGORIES[0],
     date:        todayLocalISO(),
+    notes:       '',
   });
+  const [receipt, setReceipt] = useState<ReceiptDraft>({ removed: false });
 
   const [newCatMode,  setNewCatMode]  = useState(false);
   const [newCatName,  setNewCatName]  = useState('');
@@ -259,7 +268,9 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
         date:        typeof editingTransaction.date === 'string'
           ? editingTransaction.date.substring(0, 10)
           : todayLocalISO(),
+        notes:       editingTransaction.notes ?? '',
       });
+      setReceipt({ existingPath: editingTransaction.receiptPath || undefined, removed: false });
     }
   }, [editingTransaction]);
 
@@ -358,7 +369,24 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
         });
       } else {
         const value = fromCentavos(valueCents);
-        await onSave({ ...formData, value, value_cents: valueCents });
+        const { notes, ...rest } = formData;
+        const receiptCommit = NOTES_RECEIPT_ENABLED
+          ? await commitReceiptDraft(uid, receipt, uploadReceipt)
+          : {};
+        try {
+          await onSave({
+            ...rest,
+            value,
+            value_cents: valueCents,
+            ...(NOTES_RECEIPT_ENABLED ? { notes } : {}),
+            ...(receiptCommit.receiptPath !== undefined ? { receiptPath: receiptCommit.receiptPath } : {}),
+          });
+        } catch (saveError) {
+          if (receiptCommit.uploadedPath) void removeReceipt(receiptCommit.uploadedPath);
+          throw saveError;
+        }
+        if (receiptCommit.oldPath) void removeReceipt(receiptCommit.oldPath);
+        setReceipt({ existingPath: receiptCommit.receiptPath || undefined, removed: false });
       }
       setSaved(true);
       setTimeout(() => setSaved(false), 1200);
@@ -610,6 +638,17 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
               )}
             </AnimatePresence>
           </div>
+
+          {NOTES_RECEIPT_ENABLED && !installmentMode && (
+            <NotesReceiptField
+              notes={formData.notes}
+              onNotesChange={notes => setFormData(prev => ({ ...prev, notes }))}
+              receipt={receipt}
+              onReceiptChange={setReceipt}
+              receiptEnabled
+              disabled={isSubmitting}
+            />
+          )}
 
           {isSubmitting && (
             <p role="status" className="text-sm text-quantum-fgMuted">
