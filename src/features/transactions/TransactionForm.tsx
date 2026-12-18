@@ -58,6 +58,11 @@ function TypeToggle({ value, onChange }: TypeToggleProps) {
 }
 
 // ─── CategoryPicker ───────────────────────────────────────────────────────────
+/** Criada pela pessoa (não é padrão do app nem a categoria antiga de um lançamento). */
+function isOwnCategory(category: UserCategory): boolean {
+  return !category.isDefault && !(category.id ?? '').startsWith('legacy-');
+}
+
 interface CategoryPickerProps {
   value:      string;
   onChange:   (v: string) => void;
@@ -75,6 +80,15 @@ function CategoryPicker({ value, onChange, categories, search, onSearchChange }:
   const displayCategories = selectedCategory && !selectedAlreadyVisible
     ? [selectedCategory, ...visibleCategories]
     : visibleCategories;
+  // As categorias criadas pela pessoa (Configurações) vêm primeiro: no meio das
+  // padrão, em ordem alfabética, ficavam escondidas lá embaixo da lista.
+  const own = displayCategories.filter(isOwnCategory);
+  const standard = displayCategories.filter(category => !isOwnCategory(category));
+  const groups = [
+    { key: 'own', title: 'Suas categorias', items: own },
+    { key: 'standard', title: 'Padrão', items: standard },
+  ].filter(group => group.items.length > 0);
+  const showGroupTitles = own.length > 0 && standard.length > 0;
 
   return (
     <div className="space-y-2">
@@ -99,22 +113,31 @@ function CategoryPicker({ value, onChange, categories, search, onSearchChange }:
       </div>
 
       {displayCategories.length > 0 ? (
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 max-h-52 overflow-y-auto pr-1 scrollbar-thin scrollbar-thumb-slate-700 scrollbar-track-transparent">
-          {displayCategories.map(cat => {
-            const meta     = getCategoryMeta(cat.name);
-            const icon     = cat.icon ?? meta.emoji;
-            const isActive = value === cat.name;
-            return (
-              <button
-                key={cat.id ?? cat.normalizedName} type="button" onClick={() => onChange(cat.name)}
-                className={`flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-semibold border transition-colors duration-150 ${meta.color} ${isActive ? 'ring-2 ring-offset-1 ring-offset-slate-900 ring-white/20 scale-[1.03] shadow-md' : 'opacity-60 hover:opacity-90'}`}
-              >
-                <span className="text-sm leading-none">{icon}</span>
-                <span className="truncate">{cat.name}</span>
-                {isActive && <CheckCircle className="w-3 h-3 ml-auto shrink-0" />}
-              </button>
-            );
-          })}
+        <div className="max-h-60 overflow-y-auto pr-1 space-y-2 scrollbar-thin scrollbar-thumb-slate-700 scrollbar-track-transparent">
+          {groups.map(group => (
+            <div key={group.key}>
+              {showGroupTitles && (
+                <p className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-quantum-fgMuted">{group.title}</p>
+              )}
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                {group.items.map(cat => {
+                  const meta     = getCategoryMeta(cat.name);
+                  const icon     = cat.icon ?? meta.emoji;
+                  const isActive = value === cat.name;
+                  return (
+                    <button
+                      key={cat.id ?? cat.normalizedName} type="button" onClick={() => onChange(cat.name)}
+                      className={`flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-semibold border transition-colors duration-150 ${meta.color} ${isActive ? 'ring-2 ring-offset-1 ring-offset-slate-900 ring-white/20 scale-[1.03] shadow-md' : 'opacity-60 hover:opacity-90'}`}
+                    >
+                      <span className="text-sm leading-none">{icon}</span>
+                      <span className="truncate">{cat.name}</span>
+                      {isActive && <CheckCircle className="w-3 h-3 ml-auto shrink-0" />}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
         </div>
       ) : (
         <div className="rounded-lg border border-quantum-border bg-quantum-bgSecondary px-3 py-4 text-center text-xs text-quantum-fgMuted">
@@ -201,6 +224,26 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
 
     return allowed;
   }, [categories, formData.category, formData.type, uid]);
+
+  // Busca sem resultado neste tipo, mas a categoria existe no outro (ex.: "Energia"
+  // foi criada como despesa e o formulário está em Receita): avisa em vez de sumir.
+  const otherTypeMatches = useMemo(() => {
+    const query = normalizeCategoryName(categorySearch);
+    if (!query) return [];
+    if (filteredCategories.some(category => category.normalizedName.includes(query))) return [];
+    return categories
+      .filter(category => category.type !== 'ambos' && category.type !== formData.type)
+      .filter(category => category.normalizedName.includes(query))
+      .slice(0, 3);
+  }, [categories, categorySearch, filteredCategories, formData.type]);
+
+  const pickOtherTypeCategory = useCallback((category: UserCategory) => {
+    if (category.type === 'ambos') return;
+    const type = category.type;
+    setFormData(prev => ({ ...prev, type, category: category.name }));
+    setCategorySearch('');
+    setError('');
+  }, []);
 
   useEffect(() => {
     if (editingTransaction) {
@@ -486,6 +529,24 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
               search={categorySearch}
               onSearchChange={setCategorySearch}
             />
+            {otherTypeMatches.length > 0 && (
+              <div className="mt-1.5 space-y-1 rounded-lg border border-quantum-border bg-quantum-bgSecondary px-3 py-2 text-[11px] text-quantum-fgMuted">
+                {otherTypeMatches.map(category => (
+                  <div key={category.id ?? category.normalizedName} className="flex items-center gap-2">
+                    <span className="flex-1">
+                      “{category.name}” está cadastrada como {category.type === 'saida' ? 'despesa' : 'receita'}.
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => pickOtherTypeCategory(category)}
+                      className="shrink-0 rounded-md px-2 py-1 font-semibold text-quantum-fg hover:bg-quantum-bg"
+                    >
+                      Usar como {category.type === 'saida' ? 'despesa' : 'receita'}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
             {categoriesError && (
               <p className="mt-1.5 text-[11px] text-amber-400">
                 Não foi possível carregar categorias salvas. Usando categorias padrão.
