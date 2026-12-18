@@ -11,12 +11,33 @@ type Totals = { gross: Centavos; discounts: Centavos; net: Centavos };
 const MAX_BYTES = 2 * 1024 * 1024;
 const MAX_PAGES = 12;
 const MAX_CELLS = 20_000;
+/** IR-006b: tempo máximo para abrir e ler o texto do PDF no aparelho. */
+export const READ_TIMEOUT_MS = 20_000;
+export const READ_TIMEOUT_MESSAGE =
+  'A leitura do PDF passou de 20 segundos e foi interrompida. Feche outros apps e tente de novo; se repetir, baixe o PDF outra vez do RHNet.';
 const MONEY = /^(?:\d{1,3}(?:\.\d{3})+|\d+),\d{2}$/;
 const QUANTITY = /^(?:\d+(?:[.,]\d+)?|\d+\s+de\s+\d+)$/i;
 const CODE = /^(\d{6})(?:\s+(.+))?$/;
 const INVALID = 'Não foi possível conferir todas as rubricas e os totais. Selecione o PDF completo, com texto selecionável, baixado do RHNet.';
 
 export class RhnetReadError extends Error {}
+
+/**
+ * Corre `work` contra um prazo. No prazo, rejeita com RhnetReadError e chama `onTimeout`
+ * (que encerra a leitura). Uma rejeição tardia de `work` é absorvida.
+ */
+export function withReadTimeout<T>(work: Promise<T>, ms: number, onTimeout: () => void): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      // Rejeita antes de encerrar: o erro do encerramento não pode ganhar a corrida.
+      reject(new RhnetReadError(READ_TIMEOUT_MESSAGE));
+      onTimeout();
+    }, ms);
+  });
+  work.catch(() => undefined);
+  return Promise.race([work, deadline]).finally(() => clearTimeout(timer));
+}
 
 function fail(): never { throw new RhnetReadError(INVALID); }
 function folded(value: string) {
@@ -167,7 +188,7 @@ async function readRhnetCells(file: File): Promise<Cell[][]> {
   if (new TextDecoder().decode(bytes.subarray(0, 5)) !== '%PDF-') throw new RhnetReadError('O arquivo não é um PDF válido.');
   GlobalWorkerOptions.workerSrc = workerUrl;
   const task = getDocument({ data: bytes, stopAtErrors: true, useWorkerFetch: false, useWasm: false, enableXfa: false });
-  try {
+  const extract = async (): Promise<Cell[][]> => {
     const pdf = await task.promise;
     if (pdf.numPages > MAX_PAGES) throw new RhnetReadError('Selecione um PDF de até 12 páginas.');
     const pages: Cell[][] = [];
@@ -195,6 +216,9 @@ async function readRhnetCells(file: File): Promise<Cell[][]> {
       }
     }
     return pages;
+  };
+  try {
+    return await withReadTimeout(extract(), READ_TIMEOUT_MS, () => { void task.destroy(); });
   } catch (error) {
     if (error instanceof RhnetReadError) throw error;
     if (error instanceof Error && error.name === 'PasswordException') {
