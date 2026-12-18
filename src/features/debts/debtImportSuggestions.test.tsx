@@ -247,6 +247,19 @@ describe('Dívidas · lote D — tela', () => {
     expect(within(section).queryByRole('button', { name: /Abater R\$/ })).toBeNull();
   });
 
+  it('dívida com juros: só o pagamento mais antigo pode ser abatido primeiro', async () => {
+    const comJuros = { ...consignado, interestRate: 0.02 };
+    const dois = [
+      tx({ id: 'novo', description: 'PARC EMPRESTIMO CAIXA 06/24', value_cents: 70000 as Centavos, date: '2026-12-12' }),
+      tx({ id: 'velho', description: 'PARC EMPRESTIMO CAIXA 05/24', value_cents: 62000 as Centavos, date: '2026-11-12' }),
+    ];
+    render(<DebtImportSuggestions uid="u1" debts={[comJuros]} transactions={dois} />);
+    const section = await screen.findByTestId('dividas-sugestoes');
+    expect(within(section).getByRole('button', { name: /Abater R\$\s?700,00/ })).toBeDisabled();
+    expect(within(section).getByRole('button', { name: /Abater R\$\s?620,00/ })).toBeEnabled();
+    expect(within(section).getByText(/Abata antes o pagamento mais antigo/)).toBeTruthy();
+  });
+
   it('lê em páginas os lançamentos já abatidos', async () => {
     const ids = (n: number, start: number) => Array.from({ length: n }, (_, i) => ({ transaction_id: `x${start + i}` }));
     sb.limit

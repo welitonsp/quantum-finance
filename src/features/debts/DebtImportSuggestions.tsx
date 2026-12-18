@@ -130,6 +130,14 @@ export default function DebtImportSuggestions({ uid, debts, transactions }: {
     return saved !== undefined && (saved === c.debtId || c.alternativeDebtIds.includes(saved)) ? saved : c.debtId;
   };
 
+  // Dívida com juros: os juros de cada mês saem do saldo daquele mês, então os
+  // pagamentos entram do mais antigo para o mais novo.
+  const hasOlderPending = (c: DebtPaymentCandidate, debt: Debt): boolean =>
+    debt.interestRate > 0 && candidates.some(o =>
+      o.transactionId !== c.transactionId
+      && selectedDebtId(o) === debt.id
+      && (o.dateISO < c.dateISO || (o.dateISO === c.dateISO && o.transactionId < c.transactionId)));
+
   const isAwaiting = (debt: Debt): boolean => {
     const expected = awaitingBalance[debt.id];
     return expected !== undefined && debt.remainingCents !== expected;
@@ -138,7 +146,7 @@ export default function DebtImportSuggestions({ uid, debts, transactions }: {
   const abate = async (c: DebtPaymentCandidate) => {
     const debtId = selectedDebtId(c);
     const debt = debtById.get(debtId);
-    if (!debt || savingId !== null || isAwaiting(debt)) return;
+    if (!debt || savingId !== null || isAwaiting(debt) || hasOlderPending(c, debt)) return;
     const { abatedCents: abated, countsInstallment, needsManual } = importPaymentPlan(c.amountCents, debt);
     if (abated <= 0 || needsManual) return;
     setSavingId(c.transactionId);
@@ -190,6 +198,11 @@ export default function DebtImportSuggestions({ uid, debts, transactions }: {
                   {paidOnLabel(c.dateISO)} · <span className="text-quantum-fg font-semibold">{formatBRL(c.amountCents)}</span>
                   {options.length === 1 && <> · {debtById.get(c.debtId)?.name}</>}
                 </p>
+                {selectedDebt && !plan?.needsManual && hasOlderPending(c, selectedDebt) && (
+                  <p className="text-xs text-quantum-fgMuted">
+                    Abata antes o pagamento mais antigo desta dívida (os juros seguem a ordem dos meses)
+                  </p>
+                )}
                 {plan?.needsManual && (
                   <p className="text-xs text-quantum-fgMuted">
                     Menor que a parcela de uma dívida com juros: use Abater pagamento na dívida e informe quanto foi para o saldo
@@ -230,7 +243,7 @@ export default function DebtImportSuggestions({ uid, debts, transactions }: {
                 {!plan?.needsManual && <button
                   type="button"
                   onClick={() => void abate(c)}
-                  disabled={savingId !== null || (selectedDebt ? isAwaiting(selectedDebt) : true)}
+                  disabled={savingId !== null || (selectedDebt ? isAwaiting(selectedDebt) || hasOlderPending(c, selectedDebt) : true)}
                   aria-label={`Abater ${formatBRL(c.amountCents)} de ${debtById.get(selected)?.name ?? 'dívida'}`}
                   className={`${moduleSecondaryButton} disabled:opacity-50`}
                 >
