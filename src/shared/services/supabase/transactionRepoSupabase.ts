@@ -57,6 +57,8 @@ export interface TransactionRow {
   deleted_at: string | null;
   created_at: string | null;
   updated_at: string | null;
+  notes?: string | null;
+  receipt_path?: string | null;
 }
 
 export const TRANSACTION_COLUMNS = [
@@ -65,6 +67,7 @@ export const TRANSACTION_COLUMNS = [
   'installment_count', 'installment_total_cents', 'is_recurring', 'tags', 'source', 'fit_id',
   'import_hash', 'competencia', 'paid_invoice_month', 'reconciliation_status', 'reconciled_at',
   'split_group_id', 'split_total_cents', 'deleted_at', 'created_at', 'updated_at',
+  'notes', 'receipt_path',
 ].join(', ');
 
 const SOURCES = new Set(['csv', 'ofx', 'pdf', 'manual']);
@@ -113,6 +116,8 @@ export function mapTransactionRow(row: TransactionRow): Transaction {
   if (row.split_total_cents !== null && row.split_total_cents !== undefined) {
     tx.splitTotalCents = centsFromBigint(row.split_total_cents);
   }
+  if (row.notes) tx.notes = row.notes;
+  if (row.receipt_path) tx.receiptPath = row.receipt_path;
   if (row.deleted_at) {
     tx.isDeleted = true;
     tx.deletedAt = millis(row.deleted_at);
@@ -142,10 +147,13 @@ export const TRANSACTION_FIELD_TO_COLUMN: Record<string, string> = {
   competencia: 'competencia',
   paidInvoiceMonth: 'paid_invoice_month',
   reconciliationStatus: 'reconciliation_status',
+  notes: 'notes',
+  receiptPath: 'receipt_path',
 };
 
 /** Referências vazias viram NULL (FKs uuid no banco). */
-const NULLABLE_REFS = new Set(['account_id', 'card_id', 'from_account_id', 'to_account_id']);
+// Texto vazio vira null: tirar a observação ou o comprovante limpa a coluna.
+const NULLABLE_REFS = new Set(['account_id', 'card_id', 'from_account_id', 'to_account_id', 'notes', 'receipt_path']);
 
 function toIsoOrNow(value: unknown): string {
   if (typeof value === 'number' && Number.isFinite(value)) return new Date(value).toISOString();
