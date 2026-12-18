@@ -12,6 +12,7 @@ import { PrivateMoneyWorkspace, privateMoneyWorkspaceTitle } from './components/
 import { usePrivacy } from './contexts/PrivacyContext';
 import { NavigationProvider, useNavigation } from './contexts/NavigationContext';
 import { useTransactions } from './hooks/useTransactions';
+import { useAutoLoadFullHistory, isAutoLoadPausedForE2E } from './hooks/useAutoLoadFullHistory';
 import { useFinancialData } from './hooks/useFinancialData';
 import { DATA_BACKEND } from './shared/config/backend';
 import { useDashboardTotals } from './hooks/supabase/useDashboardTotalsSupabase';
@@ -237,6 +238,16 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
     useAccounts(safeUID, DATA_BACKEND === 'supabase');
   const historyCoverage = loading || loadingAccounts ? 'loading' : transactionsError ? 'unavailable'
     : serverSearch ? 'filtered' : hasMoreTransactions ? 'partial' : 'complete';
+  // Busca sozinho as páginas restantes (500 por página): sem isso, quem tem mais de
+  // 500 lançamentos ficava com IA, briefing, projeção e orçamentos pausados até clicar
+  // em "Carregar mais movimentações".
+  useAutoLoadFullHistory({
+    uid: safeUID,
+    enabled: !loading && !transactionsError && !serverSearch && !isAutoLoadPausedForE2E(),
+    hasMore: hasMoreTransactions,
+    isLoadingMore,
+    loadMore: loadMoreTransactions,
+  });
   const { recurringTasks, loading: recurringLoading, error: recurringError, readyForEstimates: recurringReady } = useRecurring(safeUID);
   // Espelho realtime do consentimento de IA (gate real é server-trusted, fail-closed).
   const { aiGranted: aiConsentGranted, loading: aiConsentLoading } = useAiConsent(safeUID);

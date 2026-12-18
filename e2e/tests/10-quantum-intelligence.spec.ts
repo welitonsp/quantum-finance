@@ -131,6 +131,9 @@ test('Central Quantum AI e Briefing IA aguardam histórico completo', async ({ p
   );
   expect(budget.ok()).toBeTruthy();
 
+  // O app agora busca sozinho as páginas restantes; este teste pausa essa carga
+  // (só vale com o emulador) para conferir os avisos do histórico parcial.
+  await page.addInitScript(() => window.sessionStorage.setItem('qf:e2e:no-auto-load-history', '1'));
   await page.route(/\/generateAuditReport(?:\?|$)/, route => route.abort());
   const briefingExpenses: number[] = [];
   await page.route(/\/chatWithQuantumAI(?:\?|$)/, route => {
