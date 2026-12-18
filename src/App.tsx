@@ -26,6 +26,8 @@ import { hasUnconfirmedCurrentInvoiceTotal } from './lib/cardProjection';
 import { todayLocalISO } from './shared/lib/txDate';
 import { useDebts } from './hooks/useDebts';
 import { getAccountsLiabilitiesCoverage } from './features/transactions/accountsNetWorth';
+import type { CardDebtsStatus } from './features/debts/CardDebtsSection';
+import { cardsWithConfirmedPayments } from './features/debts/cardDebts';
 import { useAiConsent } from './hooks/useAiConsent';
 import { logSanitizedFirebaseError } from './shared/lib/firebaseErrorHandling';
 import { toCentavos as toBalanceCents } from './shared/schemas/financialSchemas';
@@ -268,7 +270,15 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
     recurring: { loading: recurringLoading, error: !!recurringError, readyForEstimates: recurringReady },
     cards: { loading: creditCardsLoading, readyForEstimates: creditCardsReady },
   });
+  // Dívidas · lote A: o saldo dos cartões só aparece com histórico completo e cartões confirmados.
+  const debtCardsStatus: CardDebtsStatus = creditCardsLoading || historyCoverage === 'loading' ? 'loading'
+    : !creditCardsReady || historyCoverage === 'unavailable' ? 'unavailable'
+      : historyCoverage === 'complete' ? 'ready' : historyCoverage === 'filtered' ? 'filtered' : 'partial';
   const invoiceReferenceDate = todayLocalISO();
+  const debtCards = useMemo(
+    () => currentPage === 'debts' && debtCardsStatus === 'ready' ? cardsWithConfirmedPayments(creditCards, transactions, invoiceReferenceDate) : creditCards,
+    [currentPage, debtCardsStatus, creditCards, transactions, invoiceReferenceDate],
+  );
   const accountsCardInvoiceDateUnconfirmed = useMemo(
     () => currentPage === 'accounts' && historyCoverage === 'complete' && creditCardsReady &&
       hasUnconfirmedCurrentInvoiceTotal(creditCards, transactions, invoiceReferenceDate),
@@ -649,7 +659,13 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                 {(['planning', 'debts', 'simulation', 'gemelo', 'purchase-simulator'] as const).some(t => t === renderedPage) && (
                   <>
                     {renderedPage === 'planning'           && <PlanningPage uid={safeUID} />}
-                    {renderedPage === 'debts'              && <DebtModule uid={safeUID} />}
+                    {renderedPage === 'debts'              && (
+                      <DebtModule
+                        uid={safeUID}
+                        cards={debtCards}
+                        cardsStatus={debtCardsStatus}
+                      />
+                    )}
                     {renderedPage === 'gemelo'             && (
                       <GemeloFinanceiro
                         uid={safeUID}
