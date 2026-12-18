@@ -37,7 +37,8 @@ import { todayLocalISO } from '../../shared/lib/txDate';
 import type { CreditCardWithMetrics } from '../../shared/types/transaction';
 import { buildCardDebts, sumCardDebts } from './cardDebts';
 import CardDebtsSection, { type CardDebtsStatus } from './CardDebtsSection';
-import DebtPaymentModal, { type applyDebtPayment } from './DebtPaymentModal';
+import DebtPaymentModal, { applyDebtPayment, type DebtPaymentInput } from './DebtPaymentModal';
+import { DebtPaymentHistory, debtPaymentsEnabled, registerDebtPayment } from './debtPayments';
 
 // ─── Props ────────────────────────────────────────────────────────────────────
 interface Props {
@@ -263,9 +264,11 @@ interface DebtRowProps {
   onAbate?:     (debt: Debt) => void;
   onDelete:     (debt: Debt) => void;
   isProcessing: boolean;
+  /** Lote C: mostra o histórico de pagamentos (só no Supabase). */
+  historyUid?:  string | undefined;
 }
 
-function DebtRow({ debt, onMarkPaid, onAbate, onDelete, isProcessing }: DebtRowProps) {
+function DebtRow({ debt, onMarkPaid, onAbate, onDelete, isProcessing, historyUid }: DebtRowProps) {
   const color     = debtStatusColor(debt);
   const progress  = debt.installments > 0 ? debt.paidInstallments / debt.installments : 0;
   const remaining = debt.installments - debt.paidInstallments;
@@ -361,6 +364,8 @@ function DebtRow({ debt, onMarkPaid, onAbate, onDelete, isProcessing }: DebtRowP
           {dueLabel} (dia {debt.dueDayOfMonth})
         </span>
       </div>
+
+      {historyUid && <DebtPaymentHistory uid={historyUid} debtId={debt.id} refreshKey={`${debt.remainingCents}:${debt.paidInstallments}`} />}
     </div>
   );
 }
@@ -511,6 +516,8 @@ export default function DebtModule({ uid, cards, cardsStatus }: Props) {
     () => (abateId ? debts.find(d => d.id === abateId && d.active && d.remainingCents > 0) ?? null : null),
     [abateId, debts],
   );
+  const paymentsEnabled = debtPaymentsEnabled();
+  const historyUid = paymentsEnabled && uid ? uid : undefined;
 
   // Only active debts shown by default; totals include all active
   const activeDebts = useMemo(() => debts.filter(d => d.active), [debts]);
@@ -555,9 +562,22 @@ export default function DebtModule({ uid, cards, cardsStatus }: Props) {
     }
   }, [updateDebt]);
 
-  const handleAbate = useCallback(async (debt: Debt, update: ReturnType<typeof applyDebtPayment>) => {
+  const handleAbate = useCallback(async (debt: Debt, payment: DebtPaymentInput) => {
     setProcessingId(debt.id);
     try {
+      if (paymentsEnabled) {
+        // Lote C: o banco abate e guarda o histórico na mesma transação.
+        const result = await registerDebtPayment(uid, {
+          debtId: debt.id,
+          amountCents: payment.amountCents,
+          countsInstallment: payment.countsInstallment,
+          paidOn: payment.paidOn,
+          source: 'manual',
+        });
+        toast.success(result.active ? 'Pagamento abatido.' : 'Dívida quitada!');
+        return;
+      }
+      const update = applyDebtPayment(debt, payment.amountCents, payment.countsInstallment);
       await updateDebt(debt.id, update);
       toast.success(update.active ? 'Pagamento abatido.' : 'Dívida quitada!');
     } catch (err) {
@@ -566,7 +586,7 @@ export default function DebtModule({ uid, cards, cardsStatus }: Props) {
     } finally {
       setProcessingId(null);
     }
-  }, [updateDebt]);
+  }, [paymentsEnabled, uid, updateDebt]);
 
   const handleDelete = useCallback(async () => {
     if (!debtToDelete) return;
@@ -655,6 +675,7 @@ export default function DebtModule({ uid, cards, cardsStatus }: Props) {
               onAbate={(d: Debt) => setAbateId(d.id)}
               onDelete={setDebtToDelete}
               isProcessing={processingId === debt.id}
+              historyUid={historyUid}
             />
           ))}
         </div>
@@ -671,6 +692,7 @@ export default function DebtModule({ uid, cards, cardsStatus }: Props) {
               onMarkPaid={handleMarkPaid}
               onDelete={setDebtToDelete}
               isProcessing={processingId === debt.id}
+              historyUid={historyUid}
             />
           ))}
         </div>
