@@ -185,7 +185,7 @@ function CreateModal({ categories, transactions, onClose, onCreate }: CreateModa
         </div>
 
         {/* XP preview */}
-        <div className="mt-4 p-3 rounded-2xl bg-quantum-bgSecondary/60 border border-quantum-border">
+        <div className="mt-4 p-3 rounded-xl bg-quantum-bgSecondary/60 border border-quantum-border">
           <p className="text-[11px] text-quantum-fgMuted mb-2">Recompensas XP</p>
           <div className="flex gap-3 flex-wrap">
             {XP_MILESTONES.map(m => (
@@ -200,7 +200,7 @@ function CreateModal({ categories, transactions, onClose, onCreate }: CreateModa
         <button
           onClick={handleSubmit}
           disabled={saving || !category}
-          className="mt-5 w-full py-3 rounded-2xl btn-quantum-primary disabled:opacity-50"
+          className="mt-5 w-full py-3 rounded-xl btn-quantum-primary disabled:opacity-50"
         >
           {saving ? 'Criando…' : 'Iniciar Desafio'}
         </button>
@@ -276,7 +276,7 @@ function ChallengeCard({ challenge, transactions, onDelete, onXPUpdate }: Challe
   const remaining = daysLeft(challenge.endDate);
 
   return (
-    <div className="bg-quantum-bgSecondary/60 border border-quantum-border rounded-2xl p-4">
+    <div className="bg-quantum-bgSecondary/60 border border-quantum-border rounded-xl p-4">
       <div className="flex items-start justify-between gap-2 mb-3">
         <div>
           <p className="text-sm font-semibold text-quantum-fg">{challenge.category}</p>
@@ -352,7 +352,7 @@ export default function EconomyChallengeWidget({ uid, categories = [], transacti
 
   if (loading) {
     return (
-      <div className="bg-quantum-card border border-quantum-border rounded-3xl p-6 animate-pulse">
+      <div className="bg-quantum-card border border-quantum-border rounded-xl p-4 animate-pulse">
         <div className="h-5 w-48 bg-quantum-bgSecondary rounded mb-4" />
         <div className="h-24 w-full bg-quantum-bgSecondary rounded" />
       </div>
@@ -365,7 +365,7 @@ export default function EconomyChallengeWidget({ uid, categories = [], transacti
         initial={{ opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.4 }}
-        className="bg-quantum-card border border-quantum-border rounded-3xl p-6 shadow-lg"
+        className="bg-quantum-card border border-quantum-border rounded-xl p-4"
       >
         {/* Header */}
         <div className="flex items-center justify-between mb-4 flex-wrap gap-3">
@@ -374,7 +374,7 @@ export default function EconomyChallengeWidget({ uid, categories = [], transacti
               <Swords className="w-5 h-5 text-orange-400" />
             </div>
             <div>
-              <h3 className="text-base font-semibold text-quantum-fg">Desafio de Economia</h3>
+              <h3 className="text-sm font-semibold text-quantum-fg">Desafio de Economia</h3>
               <p className="text-[11px] text-quantum-fgMuted">Reduza gastos e ganhe XP por marco atingido</p>
             </div>
           </div>

@@ -94,7 +94,7 @@ export default function KPICards({ transactions, currentPeriod, pendingIncomeCen
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: i * 0.06, type: 'spring', stiffness: 100, damping: 16 }}
-            className={`bg-quantum-card border rounded-2xl p-4 flex flex-col gap-3 transition-colors ${card.card_class}`}
+            className={`bg-quantum-card border rounded-xl p-4 flex flex-col gap-3 transition-colors ${card.card_class}`}
           >
             <div className="flex items-start justify-between gap-2">
               <p className="text-[11px] font-semibold text-quantum-fgMuted leading-tight">
