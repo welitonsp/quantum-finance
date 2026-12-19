@@ -9,6 +9,7 @@ import { formatCurrency } from '../../../utils/formatters';
 import { getTransactionAbsCentavos, isIncome } from '../../../utils/transactionUtils';
 import { buildCardStatement, defaultInvoice, type CardInvoiceStatus, type CardStatementInvoice } from '../../../lib/cardStatement';
 import { moduleCard } from '../../../shared/components/ui/ModuleLayout';
+import CardCharts from './CardCharts';
 
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 
@@ -170,6 +171,8 @@ export default function CardStatementPanel({ card, transactions, todayISO, onClo
                 </ul>
               )}
             </div>
+
+            <CardCharts invoices={invoices} selected={selected} title={invoiceTitle(selected)} />
 
             {selected.payments.length > 0 && (
               <div>

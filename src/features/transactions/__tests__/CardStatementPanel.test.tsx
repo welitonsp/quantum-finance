@@ -1,8 +1,14 @@
 // Tela do cartão: faturas por mês, compras e pagamento a partir da fatura. Dados fictícios.
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import type { ReactNode } from 'react';
 import type { CreditCardWithMetrics, Transaction } from '../../../shared/types/transaction';
 import type { Centavos } from '../../../shared/types/money';
+vi.mock('recharts', async (importOriginal) => {
+  const original = await importOriginal<typeof import('recharts')>();
+  return { ...original, ResponsiveContainer: ({ children }: { children: ReactNode }) => <div>{children}</div> };
+});
+
 import CardStatementPanel from '../cards/CardStatementPanel';
 
 const card = {
@@ -56,5 +62,16 @@ describe('CardStatementPanel', () => {
   it('cartão sem lançamentos explica que as faturas aparecem depois', () => {
     render(<CardStatementPanel card={card} transactions={[]} todayISO="2026-12-19" onClose={vi.fn()} />);
     expect(screen.getByRole('status')).toHaveTextContent('Nenhuma compra ou pagamento ligado a este cartão ainda');
+  });
+});
+
+describe('CardStatementPanel — gráficos', () => {
+  it('mostra os quatro gráficos com resumo em texto e estados vazios honestos', () => {
+    render(<CardStatementPanel card={card} transactions={transactions} todayISO="2026-12-19" onClose={vi.fn()} />);
+    const categorias = screen.getByRole('img', { name: /^Fatura por categoria/ });
+    expect(categorias).toHaveAccessibleName(/Mercado R\$\s?100,00; Saúde R\$\s?50,00/);
+    expect(screen.getByRole('img', { name: /^Evolução das faturas/ })).toHaveAccessibleName(/dez\/26 R\$\s?100,00; jan\/27 R\$\s?150,00/);
+    expect(screen.getByRole('img', { name: /^Fatura x valor pago/ })).toHaveAccessibleName(/dez\/26: compras R\$\s?100,00, pago R\$\s?100,00/);
+    expect(screen.getByRole('img', { name: /^Parcelas futuras/ })).toHaveAccessibleName(/Nenhuma parcela futura/);
   });
 });
