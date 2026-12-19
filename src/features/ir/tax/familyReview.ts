@@ -1,0 +1,35 @@
+import type { Transaction } from '../../../shared/types/transaction';
+
+export type ExpenseKind = 'health' | 'education';
+const normalize = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+const health = /\b(ipasgo|unimed|saude|odont\w*|dentista|hospital|clinica|medic[oa]s?|psicolog\w*|fisioterap\w*|laboratorio|exames?)\b/;
+const education = /\b(educacao|escola|colegio|creche|faculdade|universidade|mensalidade escolar|ensino)\b/;
+const returned = /\b(reembolso|estorno|devolucao|cancelamento)\b/;
+
+export function familyReview(transactions: readonly Transaction[], uid: string, year: number) {
+  const seen = new Set<string>();
+  const counts = new Map<string, number>();
+  const rows = [];
+  for (const t of transactions) {
+    if (!uid || (t.uid && t.uid !== uid) || t.isDeleted || (t.deletedAt !== undefined && t.deletedAt !== null) || t.paidInvoiceMonth ||
+      !t.id || seen.has(t.id) || !t.date.startsWith(year + '-') || !/^\d{4}-\d{2}-\d{2}$/.test(t.date) ||
+      t.type === 'transferencia') continue;
+    const label = normalize(t.description);
+    const text = label + ' ' + normalize(t.category);
+    const medical = health.test(text);
+    const school = education.test(text);
+    if (!medical && !school) continue;
+    const credit = t.type === 'entrada' || t.type === 'receita';
+    if (credit && !returned.test(text)) continue;
+    seen.add(t.id);
+    const kind: ExpenseKind | null = medical === school ? null : medical ? 'health' : 'education';
+    const cents = t.value_cents;
+    const amount = cents !== undefined && Number.isSafeInteger(cents) && cents > 0 ? cents : null;
+    const fingerprint = JSON.stringify([t.date, label, amount, t.type === 'entrada' || t.type === 'receita']);
+    counts.set(fingerprint, (counts.get(fingerprint) ?? 0) + 1);
+    rows.push({ id: t.id, date: t.date, label: t.description, kind, amount, fingerprint,
+      reversal: credit || returned.test(text), evidence: Boolean(t.receiptPath) });
+  }
+  return rows.map(row => ({ ...row, duplicate: (counts.get(row.fingerprint) ?? 0) > 1 }))
+    .sort((a, b) => b.date.localeCompare(a.date));
+}

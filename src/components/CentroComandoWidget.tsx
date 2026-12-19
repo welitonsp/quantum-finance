@@ -144,7 +144,7 @@ export default function CentroComandoWidget({
   if (loading) {
     return (
       <section
-        className="rounded-2xl border border-quantum-border bg-quantum-card/40 backdrop-blur-sm overflow-hidden"
+        className="rounded-xl border border-quantum-border bg-quantum-card overflow-hidden"
         aria-label="Alertas e ações urgentes"
         aria-busy="true"
       >
@@ -159,7 +159,7 @@ export default function CentroComandoWidget({
 
   if (actionItems.length === 0 && coverageNotice) {
     return (
-      <section aria-label="Alertas e ações urgentes" className="rounded-2xl border border-quantum-border bg-quantum-card/40 px-5 py-4">
+      <section aria-label="Alertas e ações urgentes" className="rounded-xl border border-quantum-border bg-quantum-card p-4">
         <h2 className="text-sm font-semibold text-quantum-fg">Alertas</h2>
         <p role="status" className="text-xs text-quantum-fgMuted">{coverageNotice}</p>
       </section>
@@ -168,7 +168,7 @@ export default function CentroComandoWidget({
 
   if (actionItems.length === 0 && otherWarning) {
     return (
-      <section aria-label="Alertas e ações urgentes" className="rounded-2xl border border-quantum-border bg-quantum-card/40 px-5 py-4">
+      <section aria-label="Alertas e ações urgentes" className="rounded-xl border border-quantum-border bg-quantum-card p-4">
         <h2 className="text-sm font-semibold text-quantum-fg">Alertas</h2>
         <p className="text-xs text-quantum-fgMuted">Nenhum orçamento estourado, fatura próxima ou despesa fixa vencendo.</p>
         <p role="status" className="mt-1 text-xs font-semibold text-[var(--q-badge-warning-fg)]">{otherWarning}</p>
@@ -178,7 +178,7 @@ export default function CentroComandoWidget({
 
   if (actionItems.length === 0) {
     return (
-      <div className="flex items-center gap-3 px-5 py-4 bg-quantum-accent/5 border border-quantum-accent/20 rounded-2xl">
+      <div className="flex items-center gap-3 p-4 bg-quantum-accent/5 border border-quantum-accent/20 rounded-xl">
         <CheckCircle2 className="w-5 h-5 text-quantum-accent shrink-0" />
         <div>
           <p className="text-sm font-semibold text-quantum-fg">Alertas — Tudo sob controle</p>
@@ -204,7 +204,7 @@ export default function CentroComandoWidget({
 
   return (
     <section
-      className="rounded-2xl border border-quantum-border bg-quantum-card/40 backdrop-blur-sm overflow-hidden"
+      className="rounded-xl border border-quantum-border bg-quantum-card overflow-hidden"
       aria-label="Alertas e ações urgentes"
     >
       {/* Cabeçalho */}
