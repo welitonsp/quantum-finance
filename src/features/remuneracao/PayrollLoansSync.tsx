@@ -4,7 +4,7 @@ import { toCentavos, multiplyCentavos, type Centavos } from '../../shared/types/
 import { useDebts } from '../../hooks/useDebts';
 import { logSanitizedFirebaseError } from '../../shared/lib/firebaseErrorHandling';
 import type { RhnetPreview } from './readRhnetPayslip';
-import { debtPaymentsEnabled, registerDebtPayment } from '../debts/debtPayments';
+import { DebtPaymentError, debtPaymentsEnabled, registerPayrollInstallment } from '../debts/debtPayments';
 import {
   extractPayrollLoans, installmentPaidOn, loanAmortizationCents, loanDebtName, planLoanSync, type LoanPlan, type PayrollLoan,
 } from './payrollLoans';
@@ -31,6 +31,7 @@ export default function PayrollLoansSync({ uid, preview, format }: {
   const [updated, setUpdated] = useState<string[]>([]);
   const [applying, setApplying] = useState(false);
   const [updateError, setUpdateError] = useState(false);
+  const [alreadyRegistered, setAlreadyRegistered] = useState(false);
   const pendingUpdates = plan.filter((p): p is LoanUpdate => p.kind === 'update');
 
   const historyEnabled = debtPaymentsEnabled();
@@ -57,8 +58,9 @@ export default function PayrollLoansSync({ uid, preview, format }: {
       });
       if (amount <= 0) break;
       const installment = paid + 1;
-      const result = await registerDebtPayment(uid, {
-        debtId: item.debtId, amountCents: amount, countsInstallment: true, source: 'contracheque',
+      // O banco confere a contagem: outra aba que já registrou esta parcela faz a chamada ser recusada.
+      const result = await registerPayrollInstallment(uid, {
+        debtId: item.debtId, amountCents: amount, expectedPaidInstallments: paid,
         paidOn: installmentPaidOn(preview.reference, item.loan.paid, installment),
         note: `Contracheque ${competenceLabel(preview.reference)} · parcela ${installment} de ${item.loan.total} de ${format(item.loan.installmentCents)}`,
       });
@@ -73,12 +75,13 @@ export default function PayrollLoansSync({ uid, preview, format }: {
 
   // D3 revisto (auditoria 17/12): parcelas pagas só avançam com o toque da pessoa.
   async function applyUpdates() {
-    setApplying(true); setUpdateError(false);
+    setApplying(true); setUpdateError(false); setAlreadyRegistered(false);
     for (const item of pendingUpdates) {
       try {
         const text = await applyOne(item);
         setUpdated(list => [...list, text]);
       } catch (error) {
+        if (error instanceof DebtPaymentError && error.code === 'already_registered') { setAlreadyRegistered(true); continue; }
         logSanitizedFirebaseError('debt_update', error);
         setUpdateError(true);
       }
@@ -93,6 +96,7 @@ export default function PayrollLoansSync({ uid, preview, format }: {
   return <section className="space-y-3 rounded-[20px] border border-quantum-border bg-quantum-card p-4" aria-label="Consignados em Dívidas">
     <h3 className="font-semibold">Consignados em Dívidas</h3>
     {loading && <p className="text-quantum-fgMuted">Carregando dívidas…</p>}
+    {alreadyRegistered && <p role="alert">Parte destas parcelas já tinha sido registrada, talvez em outra janela. Nada foi lançado em dobro; confira o saldo em Dívidas.</p>}
     {updated.length > 0 && <ul role="status" className="list-disc pl-5">{updated.map(text => <li key={text}>{text}</li>)}</ul>}
     {pendingUpdates.length > 0 && <div className="space-y-2" aria-label="Parcelas a atualizar">
       <ul className="list-disc pl-5">{pendingUpdates.map(item => <li key={item.debtId}>

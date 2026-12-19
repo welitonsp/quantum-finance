@@ -8,12 +8,16 @@ vi.mock('../../hooks/useDebts', () => ({
   useDebts: () => ({ debts: debts.list, loading: false, addDebt: debts.add, updateDebt: debts.update }),
 }));
 const payments = vi.hoisted(() => ({ enabled: true, register: vi.fn() }));
-vi.mock('../debts/debtPayments', () => ({
-  debtPaymentsEnabled: () => payments.enabled,
-  registerDebtPayment: payments.register,
-}));
+vi.mock('../debts/debtPayments', () => {
+  class DebtPaymentError extends Error {
+    readonly code: string;
+    constructor(code: string, message: string) { super(message); this.code = code; }
+  }
+  return { DebtPaymentError, debtPaymentsEnabled: () => payments.enabled, registerPayrollInstallment: payments.register };
+});
 
 import PayrollLoansSync from './PayrollLoansSync';
+import { DebtPaymentError } from '../debts/debtPayments';
 
 const c = (n: number) => n as Centavos;
 const preview = {
@@ -45,10 +49,10 @@ describe('contracheque abate consignado em Dívidas', () => {
     await waitFor(() => expect(payments.register).toHaveBeenCalledTimes(2));
     // parcela 5 em abril: 45.000 − 2% de 1.000.000 = 25.000
     expect(payments.register).toHaveBeenNthCalledWith(1, 'sintetico', expect.objectContaining({
-      debtId: 'd1', amountCents: 25_000, countsInstallment: true, source: 'contracheque', paidOn: '2031-04-01',
+      debtId: 'd1', amountCents: 25_000, expectedPaidInstallments: 4, paidOn: '2031-04-01',
     }));
     // parcela 6 em maio: saldo 975.000 → juros 19.500 → 25.500
-    expect(payments.register).toHaveBeenNthCalledWith(2, 'sintetico', expect.objectContaining({ amountCents: 25_500, paidOn: '2031-05-01' }));
+    expect(payments.register).toHaveBeenNthCalledWith(2, 'sintetico', expect.objectContaining({ amountCents: 25_500, expectedPaidInstallments: 5, paidOn: '2031-05-01' }));
     expect(debts.update).not.toHaveBeenCalled();
     expect(await screen.findByText(/50500 abatidos do saldo/)).toBeTruthy();
   });
@@ -67,5 +71,22 @@ describe('contracheque abate consignado em Dívidas', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Atualizar parcelas em Dívidas' }));
     expect(await screen.findByRole('alert')).toBeTruthy();
     expect(screen.queryByText(/abatidos do saldo/)).toBeNull();
+  });
+
+  it('parcela que outra janela já registrou: avisa sem lançar em dobro', async () => {
+    payments.register.mockReset().mockRejectedValue(new DebtPaymentError('already_registered', 'já registrada'));
+    render(<PayrollLoansSync uid="sintetico" preview={preview} format={v => String(v)} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Atualizar parcelas em Dívidas' }));
+    expect(await screen.findByText(/já tinha sido registrada/)).toBeTruthy();
+    expect(payments.register).toHaveBeenCalledTimes(1);
+    expect(debts.update).not.toHaveBeenCalled();
+    expect(screen.queryByText(/Não foi possível atualizar/)).toBeNull();
+  });
+
+  it('dívida quitada por este contracheque não vira convite para criar de novo', async () => {
+    debts.list = [{ ...debt, active: false, paidInstallments: 6, remainingCents: c(0) }];
+    render(<PayrollLoansSync uid="sintetico" preview={preview} format={v => String(v)} />);
+    expect(await screen.findByText('Consignados deste contracheque já estão em Dívidas.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Criar/ })).toBeNull();
   });
 });

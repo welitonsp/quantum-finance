@@ -103,14 +103,24 @@ export function estimatedStartDate(reference: string, paid: number): string {
  */
 export function planLoanSync(reference: string, loans: readonly PayrollLoan[], debts: readonly LoanDebt[]): LoanPlan[] {
   const linked = new Map<string, LoanDebt>();
+  // Quitadas com o mesmo marcador: o contracheque da quitação ainda traz a rubrica
+  // e não pode convidar a criar de novo a dívida que acabou de ser quitada.
+  const settled = new Map<string, LoanDebt[]>();
   for (const debt of debts) {
     const code = rubricOf(debt.name);
-    if (code && debt.active && debt.category === 'emprestimo' && !linked.has(code)) linked.set(code, debt);
+    if (!code || debt.category !== 'emprestimo') continue;
+    if (debt.active) { if (!linked.has(code)) linked.set(code, debt); }
+    else settled.set(code, [...(settled.get(code) ?? []), debt]);
   }
   const plan: LoanPlan[] = [];
   for (const loan of loans) {
     const debt = linked.get(loan.code);
-    if (!debt) plan.push({ kind: 'propose', loan, startDate: estimatedStartDate(reference, loan.paid) });
+    if (!debt) {
+      // Mesmo prazo e parcela já alcançada: é a dívida quitada. Prazo diferente: contrato novo na mesma rubrica.
+      const done = settled.get(loan.code)?.find(d => d.installments === loan.total && loan.paid <= d.paidInstallments);
+      if (done) plan.push({ kind: 'current', loan, debtId: done.id });
+      else plan.push({ kind: 'propose', loan, startDate: estimatedStartDate(reference, loan.paid) });
+    }
     else if (loan.paid > debt.paidInstallments && loan.paid <= debt.installments) {
       plan.push({ kind: 'update', loan, debtId: debt.id, from: debt.paidInstallments });
     } else plan.push({ kind: 'current', loan, debtId: debt.id });
