@@ -10,20 +10,20 @@ interface Props {
   className?: string;
 }
 
-/** Cabeçalho padronizado de página/feature (PR 2 — design system). */
+/**
+ * Cabeçalho padronizado de página/feature, no padrão de tela de Compras
+ * (mesmo visual de ModuleHeader): ícone azul ao lado do título, explicação
+ * em uma linha e ações à direita. Só apresentação.
+ */
 export function PageHeader({ title, subtitle, icon: Icon, actions, className = '' }: Props) {
   return (
-    <div className={`flex min-w-0 flex-col gap-4 sm:flex-row sm:items-center sm:justify-between sm:flex-wrap ${className}`}>
-      <div className="flex min-w-0 items-start gap-3 sm:flex-1 sm:basis-64">
-        {Icon && (
-          <div className="mt-0.5 grid h-11 w-11 place-items-center rounded-xl bg-quantum-accentDim text-quantum-accent shrink-0">
-            <Icon aria-hidden="true" className="w-5 h-5" />
-          </div>
-        )}
-        <div className="min-w-0">
-          <h1 className="text-xl font-semibold text-quantum-fg tracking-tight break-words sm:text-2xl">{title}</h1>
-          {subtitle && <p className="mt-1 max-w-prose text-sm leading-relaxed text-quantum-fgMuted">{subtitle}</p>}
-        </div>
+    <div className={`flex min-w-0 flex-wrap items-center justify-between gap-3 ${className}`}>
+      <div className="min-w-0 sm:flex-1 sm:basis-64">
+        <h1 className="flex items-center gap-2 text-2xl font-semibold text-quantum-fg">
+          {Icon && <Icon aria-hidden="true" className="shrink-0 text-blue-400" size={26} />}
+          <span className="min-w-0 break-words">{title}</span>
+        </h1>
+        {subtitle && <p className="mt-1 max-w-prose text-sm text-quantum-fgMuted">{subtitle}</p>}
       </div>
       {actions && <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">{actions}</div>}
     </div>
