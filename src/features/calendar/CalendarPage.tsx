@@ -132,7 +132,7 @@ export default function CalendarPage({ uid }: Props) {
   const selectedEvents = selectedDay !== null ? (dayEvents.get(selectedDay) ?? []) : [];
 
   return (
-    <div className="max-w-5xl mx-auto space-y-6">
+    <div className="quantum-page-workspace max-w-5xl mx-auto space-y-6">
       <PageHeader
         icon={CalendarDays}
         title="Calendário Financeiro"

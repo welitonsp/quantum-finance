@@ -243,7 +243,7 @@ export default function PurchaseSimulator({ balances, onRegisterPurchase, credit
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ type: 'spring', stiffness: 300, damping: 28 }}
-      className="max-w-[900px] mx-auto px-4 md:px-6 py-8 space-y-6"
+      className="quantum-page-reading max-w-[900px] mx-auto px-4 md:px-6 py-8 space-y-6"
     >
       {/* Cabeçalho */}
       <div className="flex items-center gap-3">
