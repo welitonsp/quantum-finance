@@ -16,6 +16,8 @@ export interface RecurringRow {
   category: string | null;
   type: string | null;
   frequency: string | null;
+  start_date?: string | null;
+  end_date?: string | null;
   due_day: number | null;
   due_month: number | null;
   active: boolean | null;
@@ -46,6 +48,8 @@ export function mapRecurringRow(row: RecurringRow): RecurringTask {
   };
   if (row.due_month !== null) task.dueMonth = row.due_month;
   if (row.last_executed_month) task.lastExecutedMonth = row.last_executed_month;
+  if (row.start_date) task.startDate = row.start_date;
+  if (row.end_date) task.endDate = row.end_date;
   return task;
 }
 
@@ -61,6 +65,8 @@ export function toRecurringColumns(data: Partial<RecurringTask>): Record<string,
     cols['frequency'] = data.frequency;
     if (data.frequency === 'mensal') cols['due_month'] = null;
   }
+  if (data.startDate !== undefined) cols['start_date'] = data.startDate;
+  if (data.endDate !== undefined) cols['end_date'] = data.endDate || null;
   if (data.dueDay !== undefined) cols['due_day'] = data.dueDay;
   if (data.dueMonth !== undefined) cols['due_month'] = data.dueMonth;
   if (data.active !== undefined) cols['active'] = data.active;
@@ -72,7 +78,7 @@ export function toRecurringColumns(data: Partial<RecurringTask>): Record<string,
 
 const RECURRING_OPTIONS = {
   table: 'recurring_tasks',
-  columns: 'id, description, value_cents, category, type, frequency, due_day, due_month, active, last_executed_month, account_id, business_day_rule',
+  columns: 'id, description, value_cents, category, type, frequency, due_day, due_month, start_date, end_date, active, last_executed_month, account_id, business_day_rule',
   orderBy: 'due_day',
   verifyFullCount: true,
   map: mapRecurringRow,
@@ -80,7 +86,7 @@ const RECURRING_OPTIONS = {
 } as const;
 
 export function useRecurringSupabase(uid: string): UseRecurringReturn {
-  const { items, loading, error: loadError, readyForEstimates, refresh } = useSupabaseTable<RecurringRow, RecurringTask>(uid, RECURRING_OPTIONS);
+  const { items, loading, error: loadError, readyForEstimates, refreshEverywhere: refresh } = useSupabaseTable<RecurringRow, RecurringTask>(uid, RECURRING_OPTIONS);
 
   const addRecurring = useCallback(async (data: Omit<RecurringTask, 'id'>): Promise<string | undefined> => {
     if (!uid) return undefined;

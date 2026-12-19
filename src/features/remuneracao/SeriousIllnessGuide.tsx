@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { IncomeTaxClassification } from './annualTaxSummary';
 import { applySeriousIllness, seriousIllnessEligibility, type IllnessAnswers, type IncomeKind } from './seriousIllness';
+import { moduleSecondaryButton } from '../../shared/components/ui/ModuleLayout';
 
 type Row = { index: number; code: string; description: string };
 
@@ -53,7 +54,7 @@ export default function SeriousIllnessGuide({ rows, income, onIncomeChange }: {
             {row.code} · {row.description}
           </label></li>)}
         </ul>
-        <button type="button" disabled={chosen.length === 0} className="rounded border border-quantum-fgMuted px-3 py-2"
+        <button type="button" disabled={chosen.length === 0} className={moduleSecondaryButton}
           onClick={() => { onIncomeChange(applySeriousIllness(income, result, chosen)); setApplied(chosen.length); setChosen([]); }}>
           Marcar como isentos
         </button>

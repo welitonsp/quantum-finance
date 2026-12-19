@@ -1,7 +1,7 @@
 // Categorias do usuário no Supabase (tabela public.categories).
 // As categorias padrão do sistema continuam só no app (useCategories);
 // aqui ficam apenas as criadas pelo usuário.
-import { useCallback, useMemo } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 import { getSupabase } from '../../shared/api/supabase/client';
 import { logSanitizedFirebaseError } from '../../shared/lib/firebaseErrorHandling';
 import { userCategorySchema, type UserCategory } from '../../shared/schemas/categorySchemas';
@@ -82,7 +82,26 @@ export function useCategoryStoreSupabase(uid: string): CategoryStore {
     map: (row: CategoryRow) => mapCategoryRow(row, uid),
     loadOp: 'categories_load' as const,
   }), [uid]);
-  const { items, loading, error, refreshEverywhere } = useSupabaseTable<CategoryRow, UserCategory | null>(uid, options);
+  const { items, loading, error, refresh, refreshEverywhere: refreshTab } = useSupabaseTable<CategoryRow, UserCategory | null>(uid, options);
+  // Outras abas recebem só o sinal. Nomes e valores continuam protegidos pela RLS.
+  const signal = 'quantum:categories:' + uid;
+  useEffect(() => {
+    if (!uid || typeof window === 'undefined') return;
+    const reload = (event: StorageEvent) => {
+      if (event.key === signal && event.newValue === 'changed') void refresh();
+    };
+    window.addEventListener('storage', reload);
+    return () => window.removeEventListener('storage', reload);
+  }, [uid, signal, refresh]);
+  const refreshEverywhere = useCallback(async () => {
+    try {
+      window.localStorage.setItem(signal, 'changed');
+      window.localStorage.removeItem(signal);
+    } catch {
+      // Armazenamento restrito: permanecem o aviso local, Realtime e retorno à aba.
+    }
+    await refreshTab();
+  }, [signal, refreshTab]);
   const userCategories = useMemo(
     () => items.filter((c): c is UserCategory => c !== null),
     [items],

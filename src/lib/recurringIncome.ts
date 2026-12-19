@@ -1,3 +1,5 @@
+import { scheduledDueDate } from '../features/simulation/recurringDueDate';
+import { parseTxDate } from '../shared/lib/txDate';
 import { toCentavos } from '../shared/types/money';
 import type { Centavos } from '../shared/types/money';
 import type { RecurringTask } from '../shared/types/transaction';
@@ -19,6 +21,7 @@ export function pendingRecurringIncomeCents(
   let total = 0;
   for (const t of recurringTasks) {
     if (!t.active || !isIncome(t.type ?? '')) continue;
+    if (!scheduledDueDate(parseTxDate(yyyymm + '-01'), t)) continue;
     if (t.lastExecutedMonth === yyyymm) continue;
     if (t.frequency === 'anual' && t.dueMonth !== month) continue;
     const cents = t.value_cents ?? toCentavos(t.value);
