@@ -1,3 +1,4 @@
+import { scheduledDueDate } from '../simulation/recurringDueDate';
 import { PageHeader } from '../../shared/components/ui/PageHeader';
 import { useState, useMemo } from 'react';
 import { ChevronLeft, ChevronRight, CalendarDays, Repeat, CreditCard, Target } from 'lucide-react';
@@ -7,6 +8,7 @@ import { useGoals } from '../../hooks/useGoals';
 import { MoneyDisplay } from '../../shared/components/ui';
 import type { Centavos } from '../../shared/types/money';
 import type { LucideIcon } from 'lucide-react';
+import { moduleCard } from '../../shared/components/ui/ModuleLayout';
 
 interface Props { uid: string }
 
@@ -71,7 +73,9 @@ export default function CalendarPage({ uid }: Props) {
       const isAnnual = task.frequency === 'anual';
       const inMonth  = !isAnnual || (task.dueMonth ?? 0) === month + 1;
       if (!inMonth) continue;
-      push(task.dueDay, {
+      const due = scheduledDueDate(new Date(year, month, 1), task);
+      if (!due) continue;
+      push(due.getDate(), {
         id:          `rec-${task.id}`,
         kind:        (task.type === 'entrada' || task.type === 'receita') ? 'income' : 'expense',
         label:       task.description,
@@ -129,7 +133,7 @@ export default function CalendarPage({ uid }: Props) {
   const selectedEvents = selectedDay !== null ? (dayEvents.get(selectedDay) ?? []) : [];
 
   return (
-    <div className="max-w-5xl mx-auto space-y-6">
+    <div className="quantum-page-workspace max-w-5xl mx-auto space-y-6">
       <PageHeader
         icon={CalendarDays}
         title="Calendário Financeiro"
@@ -167,7 +171,7 @@ export default function CalendarPage({ uid }: Props) {
 
       <div className="grid grid-cols-1 lg:grid-cols-[1fr_280px] gap-6">
         {/* Grade do calendário */}
-        <div className="bg-quantum-card/40 border border-quantum-border rounded-2xl overflow-hidden">
+        <div className={`${moduleCard} overflow-hidden`}>
           {/* Cabeçalho dos dias da semana */}
           <div className="grid grid-cols-7 border-b border-quantum-border">
             {DIAS_SEMANA.map(d => (
@@ -225,7 +229,7 @@ export default function CalendarPage({ uid }: Props) {
         </div>
 
         {/* Painel do dia selecionado */}
-        <div className="bg-quantum-card/40 border border-quantum-border rounded-2xl p-4 h-fit">
+        <div className={`${moduleCard} p-4 h-fit`}>
           {selectedDay !== null ? (
             <div>
               <div className="flex items-center gap-2 mb-4">

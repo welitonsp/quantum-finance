@@ -1,3 +1,5 @@
+import { scheduledDueDate } from '../features/simulation/recurringDueDate';
+import { parseTxDate } from '../shared/lib/txDate';
 import { useMemo } from 'react';
 import { toCentavos } from '../shared/types/money';
 import type { Centavos } from '../shared/types/money';
@@ -51,7 +53,7 @@ export function useSpendingPower({
     // Soma apenas saídas fixas mensais que ainda não foram registradas este mês.
     const pendingCommitmentsCents = recurringTasks
       .filter(t =>
-        t.active &&
+        t.active && scheduledDueDate(parseTxDate(currentYYYYMM + '-01'), t) &&
         !isIncome(t.type ?? '') &&
         // anual só pesa no mês do vencimento (IPVA, IPTU, seguro do carro)
         (t.frequency !== 'anual' || t.dueMonth === Number(currentYYYYMM.slice(5, 7))) &&

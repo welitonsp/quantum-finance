@@ -78,3 +78,9 @@ describe('planTaxes', () => {
     }
   });
 });
+
+it('um cenário conjunto bloqueado não vira economia de imposto', () => {
+  const recs = planTaxes({ base: { ...base, taxableIncomeCents: 59_000_000 },
+    dependentCandidates: [{ label: 'Teste', taxableIncomeCents: 1_000_001, withholdingCents: 0 }] });
+  expect(recs.find(r => r.id === 'dependente-0')).toMatchObject({ status: 'NOT_SUPPORTED', savingsCents: 0 });
+});

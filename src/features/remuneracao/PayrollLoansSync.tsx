@@ -4,7 +4,18 @@ import { toCentavos, multiplyCentavos, type Centavos } from '../../shared/types/
 import { useDebts } from '../../hooks/useDebts';
 import { logSanitizedFirebaseError } from '../../shared/lib/firebaseErrorHandling';
 import type { RhnetPreview } from './readRhnetPayslip';
-import { extractPayrollLoans, loanDebtName, planLoanSync, type LoanPlan, type PayrollLoan } from './payrollLoans';
+import { DebtPaymentError, debtPaymentsEnabled, registerPayrollInstallment } from '../debts/debtPayments';
+import {
+  extractPayrollLoans, installmentPaidOn, loanAmortizationCents, loanDebtName, planLoanSync, type LoanPlan, type PayrollLoan,
+} from './payrollLoans';
+import { moduleCard, modulePrimaryButton, moduleSecondaryButton } from '../../shared/components/ui/ModuleLayout';
+
+type LoanUpdate = Extract<LoanPlan, { kind: 'update' }>;
+
+function competenceLabel(reference: string): string {
+  const [year, month] = reference.split('-');
+  return `${month ?? ''}/${year ?? ''}`;
+}
 
 /**
  * P15 · R10 (D3): consignados do contracheque em Dívidas.
@@ -21,16 +32,61 @@ export default function PayrollLoansSync({ uid, preview, format }: {
   const [updated, setUpdated] = useState<string[]>([]);
   const [applying, setApplying] = useState(false);
   const [updateError, setUpdateError] = useState(false);
-  const pendingUpdates = plan.filter((p): p is Extract<LoanPlan, { kind: 'update' }> => p.kind === 'update');
+  const [alreadyRegistered, setAlreadyRegistered] = useState(false);
+  const pendingUpdates = plan.filter((p): p is LoanUpdate => p.kind === 'update');
+
+  const historyEnabled = debtPaymentsEnabled();
+
+  /**
+   * Com o histórico de pagamentos (Supabase): cada parcela nova vira um pagamento
+   * de origem "contracheque", que abate do saldo a parte que amortiza e soma a parcela.
+   * Sem ele: só avança as parcelas pagas, como antes.
+   */
+  async function applyOne(item: LoanUpdate): Promise<string> {
+    const base = `${item.loan.description}: ${item.from} → ${item.loan.paid} de ${item.loan.total} parcelas pagas`;
+    const debt = debts.find(d => d.id === item.debtId);
+    if (!historyEnabled || !debt || !(debt.remainingCents > 0)) {
+      await updateDebt(item.debtId, { paidInstallments: item.loan.paid });
+      return base;
+    }
+    let remaining: number = debt.remainingCents;
+    let paid = item.from;
+    let applied = 0;
+    while (paid < item.loan.paid && remaining > 0) {
+      const amount = loanAmortizationCents({
+        remainingCents: remaining, interestRate: debt.interestRate,
+        installmentCents: item.loan.installmentCents, installmentsLeft: debt.installments - paid,
+      });
+      if (amount <= 0) break;
+      const installment = paid + 1;
+      // O banco confere a contagem: outra aba que já registrou esta parcela faz a chamada ser recusada.
+      const result = await registerPayrollInstallment(uid, {
+        debtId: item.debtId, amountCents: amount, expectedPaidInstallments: paid,
+        paidOn: installmentPaidOn(preview.reference, item.loan.paid, installment),
+        note: `Contracheque ${competenceLabel(preview.reference)} · parcela ${installment} de ${item.loan.total} de ${format(item.loan.installmentCents)}`,
+      });
+      applied += result.appliedCents;
+      remaining = result.remainingCents;
+      paid = installment;
+      if (!result.active) break;
+    }
+    // Saldo zerado antes da última parcela do contracheque: a contagem fica na parcela registrada,
+    // para que desfazer o pagamento no histórico devolva a dívida ao ponto de antes.
+    if (paid < item.loan.paid && remaining <= 0) {
+      return `${item.loan.description}: saldo quitado na parcela ${paid} de ${item.loan.total} · ${format(applied as Centavos)} abatidos do saldo`;
+    }
+    return `${base} · ${format(applied as Centavos)} abatidos do saldo`;
+  }
 
   // D3 revisto (auditoria 17/12): parcelas pagas só avançam com o toque da pessoa.
   async function applyUpdates() {
-    setApplying(true); setUpdateError(false);
+    setApplying(true); setUpdateError(false); setAlreadyRegistered(false);
     for (const item of pendingUpdates) {
       try {
-        await updateDebt(item.debtId, { paidInstallments: item.loan.paid });
-        setUpdated(list => [...list, `${item.loan.description}: ${item.from} → ${item.loan.paid} de ${item.loan.total} parcelas pagas`]);
+        const text = await applyOne(item);
+        setUpdated(list => [...list, text]);
       } catch (error) {
+        if (error instanceof DebtPaymentError && error.code === 'already_registered') { setAlreadyRegistered(true); continue; }
         logSanitizedFirebaseError('debt_update', error);
         setUpdateError(true);
       }
@@ -42,16 +98,18 @@ export default function PayrollLoansSync({ uid, preview, format }: {
   const proposals = plan.filter((p): p is Extract<LoanPlan, { kind: 'propose' }> => p.kind === 'propose');
   const missing = plan.filter((p): p is Extract<LoanPlan, { kind: 'missing' }> => p.kind === 'missing');
 
-  return <section className="space-y-3 rounded-[20px] border border-quantum-border bg-quantum-card p-4" aria-label="Consignados em Dívidas">
+  return <section className={`space-y-3 ${moduleCard} p-4`} aria-label="Consignados em Dívidas">
     <h3 className="font-semibold">Consignados em Dívidas</h3>
     {loading && <p className="text-quantum-fgMuted">Carregando dívidas…</p>}
+    {alreadyRegistered && <p role="alert">Parte destas parcelas já tinha sido registrada, talvez em outra janela. Nada foi lançado em dobro; confira o saldo em Dívidas.</p>}
     {updated.length > 0 && <ul role="status" className="list-disc pl-5">{updated.map(text => <li key={text}>{text}</li>)}</ul>}
     {pendingUpdates.length > 0 && <div className="space-y-2" aria-label="Parcelas a atualizar">
       <ul className="list-disc pl-5">{pendingUpdates.map(item => <li key={item.debtId}>
         {item.loan.description}: {item.from} → {item.loan.paid} de {item.loan.total} parcelas pagas
       </li>)}</ul>
+      {historyEnabled && <p className="text-quantum-fgMuted">Cada parcela abate do saldo devedor a parte que amortiza a dívida e entra no histórico de pagamentos.</p>}
       {updateError && <p role="alert">Não foi possível atualizar todas as dívidas. Tente de novo.</p>}
-      <button type="button" disabled={applying} onClick={() => void applyUpdates()} className="rounded-lg border border-quantum-border px-3 py-2">
+      <button type="button" disabled={applying} onClick={() => void applyUpdates()} className={modulePrimaryButton}>
         {applying ? 'Atualizando…' : 'Atualizar parcelas em Dívidas'}
       </button>
     </div>}
@@ -114,10 +172,10 @@ function LoanProposal({ loan, startDate, format, onCreate }: {
     </div>
     {typeof state === 'object' && <p role="alert">{state.error}</p>}
     <div className="flex flex-wrap gap-2">
-      <button type="submit" disabled={state === 'saving'} className="rounded-lg border border-quantum-border px-3 py-2">
+      <button type="submit" disabled={state === 'saving'} className={modulePrimaryButton}>
         {state === 'saving' ? 'Criando…' : 'Criar dívida'}
       </button>
-      <button type="button" onClick={() => setState('skipped')} className="rounded-lg border border-quantum-border px-3 py-2">Agora não</button>
+      <button type="button" onClick={() => setState('skipped')} className={moduleSecondaryButton}>Agora não</button>
     </div>
   </form>;
 }

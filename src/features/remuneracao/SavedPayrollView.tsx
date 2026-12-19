@@ -4,7 +4,40 @@ import { AnnualOverview } from './AnnualPayrollPanel';
 import PayslipOverview from './PayslipOverview';
 import { loadMonthIndex, loadSavedMonths, savedYear, type SavedMonth } from './savedPayroll';
 
-type Mode = 'annual' | 'monthly';
+import AnnualEarningsCompositionPanel from './AnnualEarningsCompositionPanel';
+import AnnualTaxSummaryPanel from './AnnualTaxSummaryPanel';
+import { emptyEarningClassification } from './annualEarningsComposition';
+import { emptyIncomeTaxClassification, emptyTaxClassification, type AnnualTaxSummary } from './annualTaxSummary';
+
+type Props = {
+  uid: string;
+  mode: 'annual' | 'monthly';
+  onOpenInIR?: ((summary: AnnualTaxSummary) => void) | undefined;
+};
+
+// O componente pai é remontado pela chave das folhas. As escolhas não
+// acompanham outra fonte, competência ou sessão.
+function SavedTaxReview({ data, sources, open }: {
+  data: ReturnType<typeof savedYear>; sources: number; open: (summary: AnnualTaxSummary) => void;
+}) {
+  const [earnings, setEarnings] = useState(emptyEarningClassification);
+  const [tax, setTax] = useState(emptyTaxClassification);
+  const [income, setIncome] = useState(emptyIncomeTaxClassification);
+  const { payroll, present } = data;
+  return <details className="space-y-3">
+    <summary className="cursor-pointer py-3 font-semibold text-quantum-accent">
+      Preparar Imposto de Renda · {payroll.year}
+    </summary>
+    <p className="text-sm">Confira os tipos de provento, a tributação e os descontos antes de simular.
+      {' '}A consulta considera apenas a fonte selecionada e os {present.size} meses salvos.
+      {sources > 1 && ' Há outras fontes neste ano. Elas não foram somadas.'}</p>
+    <AnnualEarningsCompositionPanel payroll={payroll} present={present} classification={earnings} onClassificationChange={setEarnings} />
+    <AnnualTaxSummaryPanel payroll={payroll} earnings={earnings.choices} classification={tax} onClassificationChange={setTax}
+      income={income} onIncomeChange={setIncome}
+      onOpenInIR={summary => open({ ...summary, savedCoverage: { months: present.size, sources } })} />
+  </details>;
+}
+
 type Request<T> = { status: 'loading' | 'error' } | { status: 'ready'; value: T };
 
 function useRequest<T>(load: (signal: AbortSignal) => Promise<T>) {
@@ -36,7 +69,7 @@ function Pending({ status, retry }: { status: 'loading' | 'error'; retry: () => 
     </div>;
 }
 
-function SavedDetails({ uid, records, mode }: { uid: string; records: SavedMonth[]; mode: Mode }) {
+function SavedDetails({ uid, records, mode, sources, onOpenInIR }: Props & { records: SavedMonth[]; sources: number }) {
   const { result, retry } = useRequest(async signal => {
     const sheets = await loadSavedMonths(uid, records, signal);
     return mode === 'annual' ? savedYear(sheets) : sheets[0]!;
@@ -44,12 +77,15 @@ function SavedDetails({ uid, records, mode }: { uid: string; records: SavedMonth
   if (result.status !== 'ready') return <Pending status={result.status} retry={retry} />;
   const data = result.value;
   return 'payroll' in data
-    ? <AnnualOverview payroll={data.payroll} present={data.present} format={formatBRL} />
+    ? <>
+      <AnnualOverview payroll={data.payroll} present={data.present} format={formatBRL} />
+      {onOpenInIR && <SavedTaxReview data={data} sources={sources} open={onOpenInIR} />}
+    </>
     : <PayslipOverview preview={data} format={formatBRL} />;
 }
 
 const selectClass = 'mt-1 block min-h-11 w-full min-w-0 rounded-xl border border-quantum-border bg-quantum-card px-3 text-base font-semibold text-quantum-fg';
-function Periods({ uid, mode, rows }: { uid: string; mode: Mode; rows: SavedMonth[] }) {
+function Periods({ uid, mode, rows, onOpenInIR }: Props & { rows: SavedMonth[] }) {
   const annual = mode === 'annual';
   const periodOf = (row: SavedMonth) => annual ? row.reference.slice(0, 4) : row.reference;
   const periods = [...new Set(rows.map(periodOf))];
@@ -76,17 +112,17 @@ function Periods({ uid, mode, rows }: { uid: string; mode: Mode; rows: SavedMont
         </select>
       </label> : <p className="min-w-0 break-words pb-3 text-sm text-quantum-fgMuted">{sources.get(source)}</p>}
     </div>
-    <SavedDetails key={records.map(row => row.id).join(':')} uid={uid} mode={mode} records={records} />
+    <SavedDetails key={records.map(row => row.id).join(':')} uid={uid} mode={mode} records={records} sources={sources.size} onOpenInIR={onOpenInIR} />
   </div>;
 }
 
-function SavedIndex({ uid, mode }: { uid: string; mode: Mode }) {
-  const { result, retry } = useRequest(signal => loadMonthIndex(uid, signal));
+function SavedIndex(props: Props) {
+  const { result, retry } = useRequest(signal => loadMonthIndex(props.uid, signal));
   if (result.status !== 'ready') return <Pending status={result.status} retry={retry} />;
-  return result.value.length ? <Periods uid={uid} mode={mode} rows={result.value} />
+  return result.value.length ? <Periods {...props} rows={result.value} />
     : <p className="text-sm text-quantum-fgMuted">Nenhuma folha salva. Importe um PDF para começar.</p>;
 }
 
-export default function SavedPayrollView({ uid, mode }: { uid: string; mode: Mode }) {
-  return <SavedIndex key={uid + ':' + mode} uid={uid} mode={mode} />;
+export default function SavedPayrollView(props: Props) {
+  return <SavedIndex key={props.uid + ':' + props.mode} {...props} />;
 }

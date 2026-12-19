@@ -1,3 +1,4 @@
+import type { UserCategory } from '../shared/schemas/categorySchemas';
 import { useState, useMemo, useEffect, useRef, useId } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Swords, Plus, X, Trophy, ChevronRight, Trash2 } from 'lucide-react';
@@ -10,6 +11,7 @@ import { formatCurrency } from '../utils/formatters';
 import { parseTxDate, todayLocalISO } from '../shared/lib/txDate';
 
 interface Props {
+  categories?: UserCategory[];
   uid:          string;
   transactions: Transaction[];
   loading?:     boolean;
@@ -63,15 +65,20 @@ function expenseCategories(transactions: Transaction[]): string[] {
 // ─── Create modal ─────────────────────────────────────────────────────────────
 
 interface CreateModalProps {
+  categories: UserCategory[];
   transactions: Transaction[];
   onClose:      () => void;
   onCreate:     (input: CreateChallengeInput) => Promise<void>;
 }
 
-function CreateModal({ transactions, onClose, onCreate }: CreateModalProps) {
+function CreateModal({ categories, transactions, onClose, onCreate }: CreateModalProps) {
   const fieldId = useId();
-  const cats = useMemo(() => expenseCategories(transactions), [transactions]);
-  const [category, setCategory]   = useState(cats[0] ?? '');
+  const cats = useMemo(() => [...new Set([
+    ...expenseCategories(transactions),
+    ...categories.filter(c => c.isActive && c.type !== 'entrada').map(c => c.name),
+  ])], [categories, transactions]);
+  const [choice, setCategory] = useState(cats[0] ?? '');
+  const category = cats.includes(choice) ? choice : cats[0] ?? '';
   const [targetPct, setTargetPct] = useState(20);
   const [days, setDays]           = useState(30);
   const [saving, setSaving]       = useState(false);
@@ -125,6 +132,7 @@ function CreateModal({ transactions, onClose, onCreate }: CreateModalProps) {
             >
               {cats.map(c => <option key={c} value={c}>{c}</option>)}
             </select>
+            {category && baseline === 0 && <p className="text-xs text-quantum-fgMuted">Sem gastos recentes para calcular a média desta categoria.</p>}
             {baseline > 0 && (
               <p className="text-[11px] text-quantum-fgMuted mt-1">
                 Média mensal: {formatCurrency(baseline, { cents: true })}
@@ -334,7 +342,7 @@ function ChallengeCard({ challenge, transactions, onDelete, onXPUpdate }: Challe
 
 // ─── Main widget ──────────────────────────────────────────────────────────────
 
-export default function EconomyChallengeWidget({ uid, transactions, loading = false }: Props) {
+export default function EconomyChallengeWidget({ uid, categories = [], transactions, loading = false }: Props) {
   const { challenges, createChallenge, updateXP, deleteChallenge } = useChallenges(uid);
   const [showModal, setShowModal] = useState(false);
 
@@ -433,6 +441,7 @@ export default function EconomyChallengeWidget({ uid, transactions, loading = fa
       <AnimatePresence>
         {showModal && (
           <CreateModal
+            categories={categories}
             transactions={transactions}
             onClose={() => setShowModal(false)}
             onCreate={createChallenge}

@@ -193,6 +193,9 @@ export function computeMonthlyWithholding(input: MonthlyInput): MonthlyResult {
 // ──────────────────────────────────────────────
 
 export interface AnnualInput {
+  /** Somente para a triagem de altas rendas. Não entram na base progressiva. */
+  otherIncomeCents?: number;
+  unclassifiedIncomeCents?: number;
   calendarYear: number;
   /** Rendimentos tributáveis sujeitos ao ajuste (sem 13º e sem tributação exclusiva). */
   taxableIncomeCents: number;
@@ -314,8 +317,13 @@ export function computeAnnualAdjustment(input: AnnualInput): AnnualResult {
   const retirement65Exempt = { annualCents: exempt65, decimoCents: exempt65Decimo, totalCents: exempt65 + exempt65Decimo };
   // Bloqueio de altas rendas usa o valor bruto de propósito: a tributação mínima da
   // Lei 15.270/2025 olha os rendimentos totais, isentos inclusive.
-  if (input.taxableIncomeCents > a.highIncomeBlockAboveCents) {
-    return { ...base, warnings: [`Rendimentos acima de ${money(a.highIncomeBlockAboveCents)}: a tributação mínima de altas rendas ainda não foi implementada.`] };
+  const other = input.otherIncomeCents ?? 0;
+  const pending = input.unclassifiedIncomeCents ?? 0;
+  assertCents('otherIncomeCents', other);
+  assertCents('unclassifiedIncomeCents', pending);
+  const gross = BigInt(input.taxableIncomeCents) + BigInt(exclusive.decimoCents) + BigInt(other) + BigInt(pending);
+  if (gross > BigInt(a.highIncomeBlockAboveCents)) {
+    return { ...base, warnings: [`Rendimentos acima de ${money(a.highIncomeBlockAboveCents)}: a tributação mínima de altas rendas ainda não foi implementada. Confira o art. 16-A da Lei 9.250/1995 e as exclusões legais. O bloqueio não indica imposto adicional devido.`] };
   }
 
   const warnings: string[] = [];

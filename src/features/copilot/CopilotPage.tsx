@@ -121,7 +121,7 @@ export default function CopilotPage({ localData, aiGranted, aiLoading, onOpenCha
   const { isPrivacyMode } = usePrivacy();
 
   return (
-    <div className="mx-auto max-w-5xl space-y-8 pb-6">
+    <div className="quantum-page-reading mx-auto max-w-5xl space-y-8 pb-6">
       <header className="rounded-3xl border border-quantum-border bg-quantum-card px-4 py-6 sm:px-8 sm:py-8">
         <span className="inline-flex items-center gap-2 text-sm font-semibold text-quantum-fg">
           <BrainCircuit aria-hidden="true" className="h-5 w-5" /> Copiloto financeiro

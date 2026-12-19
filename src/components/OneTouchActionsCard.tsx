@@ -1,3 +1,5 @@
+import { scheduledDueDate } from '../features/simulation/recurringDueDate';
+import { todayLocalISO as localDate } from '../shared/lib/txDate';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { usePrivacy } from '../contexts/PrivacyContext';
 import { Zap } from 'lucide-react';
@@ -204,7 +206,9 @@ function OneTouchActionsCard({ uid, recurringTasks }: Props) {
     return recurringTasks
       .flatMap((task) => {
         if (!task.active) return [];
-        const occurrence = nextOneTouchOccurrence(task, today);
+        if ((task.startDate && localDate(today) < task.startDate) || (task.endDate && localDate(today) > task.endDate)) return [];
+        const occurrence = scheduledDueDate(nextOneTouchOccurrence(task, today), task);
+        if (!occurrence) return [];
         const occurrenceMonth = monthKey(occurrence);
         const daysUntilDue = daysUntil(occurrence);
         if (task.lastExecutedMonth === occurrenceMonth || daysUntilDue > 7) return [];

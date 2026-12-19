@@ -5,8 +5,10 @@ import {
   suggestEarningClassification, type EarningClassification,
 } from './annualEarningsComposition';
 import { formatPayrollReportMoney } from './annualPayrollReport';
+import { moduleCard, moduleSecondaryButton } from '../../shared/components/ui/ModuleLayout';
 
-export default function AnnualEarningsCompositionPanel({ payroll, classification, onClassificationChange }: {
+export default function AnnualEarningsCompositionPanel({ payroll, classification, onClassificationChange, present }: {
+  present?: ReadonlySet<number>;
   payroll: AnnualPayroll;
   classification: EarningClassification;
   onClassificationChange: (next: EarningClassification) => void;
@@ -17,22 +19,22 @@ export default function AnnualEarningsCompositionPanel({ payroll, classification
   const { choices, suggested } = classification;
   const result = annualEarningsComposition(payroll, month, choices);
   const classified = Object.keys(choices).length > 0;
-  const monthly = classified ? annualEarningsByMonth(payroll, choices) : [];
+  const monthly = classified ? annualEarningsByMonth(payroll, choices).filter(row => !present || present.has(row.month)) : [];
   const control = 'block max-w-full rounded border border-quantum-fgMuted/50 bg-transparent px-2 py-1 text-sm';
   function suggest() {
     const next = suggestEarningClassification(payroll, classification);
     setSuggestionCount(next.suggested.size - suggested.size);
     onClassificationChange(next);
   }
-  return <section aria-labelledby={title} className="rounded-[20px] border border-quantum-border bg-quantum-card p-4">
+  return <section aria-labelledby={title} className={`${moduleCard} p-4`}>
     <details>
       <summary id={title} className="cursor-pointer font-semibold">Composição dos proventos</summary>
       <div className="mt-3 space-y-3">
-        <p className="text-sm text-quantum-fgMuted">Separe o salário regular, os extras e o 13º. Classifique só as rubricas que você reconhece, ou peça uma sugestão pelo nome e confira cada linha. A escolha vale para a linha da ficha inteira, aparece também no relatório de rubricas, não altera os totais da folha e é descartada ao trocar de PDF.</p>
+        <p className="text-sm text-quantum-fgMuted">Separe o salário regular, os extras e o 13º. Classifique só as rubricas que você reconhece, ou peça uma sugestão pelo nome e confira cada linha. A escolha vale para a linha da ficha inteira e não altera os totais. Ao trocar de documento, ano ou fonte, revise novamente.</p>
         <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={suggest} className="rounded border border-quantum-fgMuted px-3 py-2 text-sm">Sugerir tipos pelo nome</button>
+          <button type="button" onClick={suggest} className={moduleSecondaryButton}>Sugerir tipos pelo nome</button>
           {classified && <button type="button" onClick={() => { setSuggestionCount(null); onClassificationChange(emptyEarningClassification); }}
-            className="rounded border border-quantum-fgMuted px-3 py-2 text-sm">Limpar classificação</button>}
+            className={moduleSecondaryButton}>Limpar classificação</button>}
         </div>
         {suggestionCount !== null && <p className="text-sm">{suggestionCount === 0
           ? 'Nenhuma rubrica sem tipo teve nome reconhecido. Classifique as restantes à mão.'
@@ -42,8 +44,8 @@ export default function AnnualEarningsCompositionPanel({ payroll, classification
             const value = event.currentTarget.value;
             setMonth(value === 'all' ? null : Number(value));
           }}>
-            <option value="all">Ano completo</option>
-            {annualMonths.map((label, index) => <option key={label} value={index}>{label}</option>)}
+            <option value="all">{present ? 'Meses salvos' : 'Ano completo'}</option>
+            {annualMonths.map((label, index) => (!present || present.has(index)) && <option key={label} value={index}>{label}</option>)}
           </select>
         </label>
         {!result ? <p role="alert" className="text-sm">Os proventos não fecham com o bruto da ficha. Não foi possível mostrar a composição.</p> : <>

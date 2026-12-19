@@ -10,6 +10,7 @@
  * Puro: sem I/O. Centavos inteiros.
  */
 
+import Decimal from 'decimal.js';
 import type { Centavos } from '../../shared/types/money';
 
 export type PayslipItem = { code: string; description: string; quantity: string | null; cents: Centavos; nature: 'Provento' | 'Desconto' };
@@ -63,6 +64,40 @@ function shiftMonth(reference: string, delta: number): string {
   return `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, '0')}-01`;
 }
 
+/** Data (dia 1) da competência em que caiu a parcela `installment` de um consignado que está em `paid` nesta competência. */
+export function installmentPaidOn(reference: string, paid: number, installment: number): string {
+  return shiftMonth(reference, installment - paid);
+}
+
+/**
+ * Quanto uma parcela do contracheque abate do saldo devedor.
+ * A parcela traz juros, então abater a parcela inteira quitaria a dívida antes da hora.
+ * Com juros ao mês informados: parcela − saldo × juros (tabela Price).
+ * Sem juros (ou conta que não fecha): saldo dividido pelas parcelas que faltam.
+ * A última parcela leva o saldo todo.
+ */
+export function loanAmortizationCents(args: {
+  remainingCents: number; interestRate: number; installmentCents: number; installmentsLeft: number;
+}): Centavos {
+  const { remainingCents, interestRate, installmentCents, installmentsLeft } = args;
+  if (!Number.isSafeInteger(remainingCents) || remainingCents <= 0 || installmentsLeft <= 0) return 0 as Centavos;
+  if (installmentsLeft === 1) return remainingCents as Centavos;
+  const linear = new Decimal(remainingCents).div(installmentsLeft).toDecimalPlaces(0, Decimal.ROUND_HALF_UP).toNumber();
+  let principal = 0;
+  if (interestRate > 0 && interestRate < 1) {
+    const interest = new Decimal(remainingCents).mul(interestRate).toDecimalPlaces(0, Decimal.ROUND_HALF_UP).toNumber();
+    principal = installmentCents - interest;
+  }
+  if (!(principal > 0)) principal = linear;
+  return Math.min(Math.max(principal, 1), remainingCents) as Centavos;
+}
+
+/** "YYYY-MM…" → meses desde o ano 0; null se não for data. */
+function monthIndex(date: string): number | null {
+  const m = /^(\d{4})-(0[1-9]|1[0-2])/.exec(date);
+  return m ? Number(m[1]) * 12 + Number(m[2]) - 1 : null;
+}
+
 /** 1ª parcela estimada: competência − (x − 1) meses. */
 export function estimatedStartDate(reference: string, paid: number): string {
   return shiftMonth(reference, -(paid - 1));
@@ -74,14 +109,27 @@ export function estimatedStartDate(reference: string, paid: number): string {
  */
 export function planLoanSync(reference: string, loans: readonly PayrollLoan[], debts: readonly LoanDebt[]): LoanPlan[] {
   const linked = new Map<string, LoanDebt>();
+  // Quitadas com o mesmo marcador: o contracheque da quitação ainda traz a rubrica
+  // e não pode convidar a criar de novo a dívida que acabou de ser quitada.
+  const settled = new Map<string, LoanDebt[]>();
   for (const debt of debts) {
     const code = rubricOf(debt.name);
-    if (code && debt.active && debt.category === 'emprestimo' && !linked.has(code)) linked.set(code, debt);
+    if (!code || debt.category !== 'emprestimo') continue;
+    if (debt.active) { if (!linked.has(code)) linked.set(code, debt); }
+    else settled.set(code, [...(settled.get(code) ?? []), debt]);
   }
   const plan: LoanPlan[] = [];
   for (const loan of loans) {
     const debt = linked.get(loan.code);
-    if (!debt) plan.push({ kind: 'propose', loan, startDate: estimatedStartDate(reference, loan.paid) });
+    if (!debt) {
+      // Mesmo prazo e mesmo início (±1 mês): é a dívida quitada, mesmo que o saldo tenha
+      // zerado antes da contagem do contracheque. Outro prazo ou outro início: contrato novo.
+      const start = monthIndex(estimatedStartDate(reference, loan.paid));
+      const done = settled.get(loan.code)?.find(d => d.installments === loan.total
+        && start !== null && Math.abs((monthIndex(d.startDate) ?? Number.NaN) - start) <= 1);
+      if (done) plan.push({ kind: 'current', loan, debtId: done.id });
+      else plan.push({ kind: 'propose', loan, startDate: estimatedStartDate(reference, loan.paid) });
+    }
     else if (loan.paid > debt.paidInstallments && loan.paid <= debt.installments) {
       plan.push({ kind: 'update', loan, debtId: debt.id, from: debt.paidInstallments });
     } else plan.push({ kind: 'current', loan, debtId: debt.id });

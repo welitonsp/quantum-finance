@@ -664,6 +664,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                         uid={safeUID}
                         cards={debtCards}
                         cardsStatus={debtCardsStatus}
+                        transactions={transactions}
                       />
                     )}
                     {renderedPage === 'gemelo'             && (

@@ -473,7 +473,7 @@ export default function DashboardContent({
       variants={containerVariants}
       initial="hidden"
       animate="visible"
-      className="max-w-[1440px] mx-auto px-4 md:px-6 py-5 md:py-8 space-y-5 md:space-y-6"
+      className="w-full min-w-0 py-2 md:py-4 space-y-5 md:space-y-6"
     >
       {/* ════════════════════════════════════════════════════════
           ACIMA DA DOBRA — 4 elementos fixos
@@ -548,25 +548,22 @@ export default function DashboardContent({
         </motion.div>
       )}
 
-      {/* 3. Posso gastar hoje? */}
-      {hasFinancialData && (
-        <motion.div variants={itemVariants}>
-          <section aria-label="Posso gastar hoje?">
+      {/* Faixa de decisão: usa o espaço depois da barra lateral, não a largura da janela. */}
+      <motion.div variants={itemVariants} className="flex flex-wrap items-stretch gap-4 empty:hidden">
+        {hasFinancialData && (
+          <section aria-label="Posso gastar hoje?" className="min-w-0 flex-[1_1_20rem]">
             {spendingPowerNotice === null ? (
               <SpendingPowerBadge power={spendingPower} remainingDays={remainingDays} />
             ) : (
-              <div className="rounded-2xl border border-quantum-border bg-quantum-card/40 p-4">
-                <p className="text-[11px] font-semibold text-quantum-fgMuted">Posso gastar hoje?</p>
+              <div className="h-full rounded-2xl border border-quantum-border bg-quantum-card/40 p-5">
+                <h2 className="text-base font-semibold text-quantum-fg">Posso gastar hoje?</h2>
                 <p role="status" className="mt-2 text-sm text-quantum-fgMuted">{spendingPowerNotice}</p>
               </div>
             )}
           </section>
-        </motion.div>
-      )}
-
-      {/* 4. Próximos 7 dias — eventos financeiros iminentes */}
-      <motion.div variants={itemVariants}>
+        )}
         <UpcomingEventsStrip
+          className="min-w-0 flex-[2_1_30rem]"
           recurringEventsStatus={recurringStatus}
           cardEventsStatus={creditCardScheduleStatus !== 'ready' ? creditCardScheduleStatus
             : historyReady ? 'ready' : 'dates-only'}
@@ -699,6 +696,7 @@ export default function DashboardContent({
       <motion.div variants={itemVariants}>
         {historyReady ? (
           <EconomyChallengeWidget
+            categories={categories}
             uid={user?.uid ?? ''}
             transactions={allTransactions}
             loading={loading}

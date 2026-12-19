@@ -21,6 +21,7 @@ import type { Transaction } from '../../shared/types/transaction';
 import type { Centavos } from '../../shared/types/money';
 import { logSanitizedFirebaseError } from '../../shared/lib/firebaseErrorHandling';
 import { buildSimulationHistory, INVALID_SIMULATION_DATE_NOTICE, INVALID_SIMULATION_HISTORY_NOTICE, localMonthKey, type SimulationHistoryStats } from './simulationHistory';
+import { ModuleHeader, moduleCard } from '../../shared/components/ui/ModuleLayout';
 interface RechartsTooltipPayloadEntry {
   dataKey?: string | number | ((obj: unknown) => unknown);
   name?: string | number;
@@ -180,7 +181,7 @@ export default function SimulationCenter({ historyCoverage, transactions, starti
     : HISTORY_NOTICES[historyCoverage];
 
   return (
-    <section className="max-w-[1800px] mx-auto px-4 md:px-6 py-8 space-y-4">
+    <section className="quantum-page-workspace max-w-[1800px] mx-auto px-4 md:px-6 py-8 space-y-4">
       <h1 className="text-xl font-semibold text-quantum-fg">Centro de Simulação</h1>
       <p role="status" className="text-sm text-quantum-fgMuted">{notice}</p>
     </section>
@@ -312,20 +313,12 @@ function SimulationCenterWithHistory({ stats, startingBalanceCents: saldoCents }
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ type: 'spring', stiffness: 300, damping: 28 }}
-        className="max-w-[1800px] mx-auto px-4 md:px-6 py-8 space-y-6"
+        className="quantum-page-workspace max-w-[1800px] mx-auto px-4 md:px-6 py-8 space-y-6"
       >
-        <div className="flex items-center gap-3">
-          <div className="p-3 rounded-2xl bg-quantum-accent/10 border border-quantum-accent/20 text-quantum-accent">
-            <FlaskConical className="w-6 h-6" />
-          </div>
-          <div>
-            <h1 className="text-xl font-semibold text-quantum-fg tracking-tight">Centro de Simulação</h1>
-            <p className="text-xs text-quantum-fgMuted font-medium">Monte Carlo · 1.000 iterações · Box-Muller</p>
-          </div>
-        </div>
+        <ModuleHeader icon={FlaskConical} title="Centro de Simulação" subtitle="Monte Carlo · 1.000 iterações · Box-Muller" />
         <div
           role="status"
-          className="bg-quantum-bg/90 backdrop-blur-2xl border border-white/8 rounded-2xl p-10 flex flex-col items-center text-center gap-4"
+          className={`${moduleCard} p-10 flex flex-col items-center text-center gap-4`}
         >
           <Info className="w-8 h-8 text-quantum-fgMuted" />
           <p className="text-sm font-semibold text-quantum-fg">Dados insuficientes para simular</p>
@@ -349,18 +342,10 @@ function SimulationCenterWithHistory({ stats, startingBalanceCents: saldoCents }
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ type: 'spring', stiffness: 300, damping: 28 }}
-      className="max-w-[1800px] mx-auto px-4 md:px-6 py-8 space-y-6"
+      className="quantum-page-workspace max-w-[1800px] mx-auto px-4 md:px-6 py-8 space-y-6"
     >
       <div className="flex items-start justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className="p-3 rounded-2xl bg-quantum-accent/10 border border-quantum-accent/20 text-quantum-accent">
-            <FlaskConical className="w-6 h-6" />
-          </div>
-          <div>
-            <h1 className="text-xl font-semibold text-quantum-fg tracking-tight">Centro de Simulação</h1>
-            <p className="text-xs text-quantum-fgMuted font-medium">Monte Carlo · 1.000 iterações · Box-Muller</p>
-          </div>
-        </div>
+        <ModuleHeader icon={FlaskConical} title="Centro de Simulação" subtitle="Monte Carlo · 1.000 iterações · Box-Muller" />
         <button
           onClick={runSimulation}
           disabled={isCalculating}
@@ -374,7 +359,7 @@ function SimulationCenterWithHistory({ stats, startingBalanceCents: saldoCents }
       <div className="flex flex-col xl:flex-row gap-5">
         {/* Sidebar */}
         <div className="xl:w-72 shrink-0 space-y-4">
-          <div className="bg-quantum-bg/90 backdrop-blur-2xl border border-white/8 rounded-2xl p-5 space-y-5">
+          <div className={`${moduleCard} p-5 space-y-5`}>
             <div className="flex items-center gap-2 pb-3 border-b border-quantum-border">
               <Sliders className="w-4 h-4 text-quantum-accent" />
               <h3 className="text-xs font-semibold text-quantum-fg">Ajustes Macro</h3>
@@ -391,7 +376,7 @@ function SimulationCenterWithHistory({ stats, startingBalanceCents: saldoCents }
             </button>
           </div>
 
-          <div className="bg-quantum-bg/90 backdrop-blur-2xl border border-white/8 rounded-2xl p-5 space-y-3">
+          <div className={`${moduleCard} p-5 space-y-3`}>
             <h3 className="text-[11px] font-semibold text-quantum-fgMuted pb-2 border-b border-quantum-border">Base de Cálculo</h3>
             <p className="text-[11px] text-quantum-fgMuted">
               A média usa apenas lançamentos de meses encerrados no histórico geral.
@@ -415,13 +400,13 @@ function SimulationCenterWithHistory({ stats, startingBalanceCents: saldoCents }
         {/* Main area */}
         <div className="flex-1 space-y-4 min-w-0">
           {/* KPI */}
-          <div className="bg-quantum-bg/90 backdrop-blur-2xl border border-white/8 rounded-2xl p-6">
+          <div className={`${moduleCard} p-6`}>
             <div className="flex flex-col sm:flex-row items-start sm:items-center gap-6">
               <div className="flex items-center gap-5">
                 <motion.div
                   animate={{ boxShadow: prob !== null ? [`0 0 20px ${probColor.glow}`, `0 0 40px ${probColor.glow}`, `0 0 20px ${probColor.glow}`] : 'none' }}
                   transition={{ repeat: Infinity, duration: 2.5 }}
-                  className={`p-4 rounded-2xl bg-quantum-card/60 border border-white/8 ${probColor.text}`}
+                  className={`p-4 rounded-xl bg-quantum-card/60 border border-quantum-border ${probColor.text}`}
                 >
                   <ProbIcon className="w-8 h-8" />
                 </motion.div>
@@ -464,7 +449,7 @@ function SimulationCenterWithHistory({ stats, startingBalanceCents: saldoCents }
           </div>
 
           {/* Chart */}
-          <div className="bg-quantum-bg/90 backdrop-blur-2xl border border-white/8 rounded-2xl p-6">
+          <div className={`${moduleCard} p-6`}>
             <div className="flex items-center justify-between mb-5">
               <div>
                 <h3 className="text-sm font-semibold text-quantum-fg">Cone de Incerteza</h3>

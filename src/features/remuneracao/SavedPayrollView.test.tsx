@@ -109,3 +109,26 @@ describe('Remuneração salva por competência e ano', () => {
     expect(screen.queryByRole('table')).toBeNull();
   });
 });
+
+it('leva apenas a fonte e o ano selecionados ao IR, reiniciando classificações ao trocar de ano', async () => {
+  mockDb();
+  const open = vi.fn();
+  render(<SavedPayrollView uid="u" mode="annual" onOpenInIR={open} />);
+  fireEvent.click(await screen.findByText(/Preparar Imposto de Renda · 2026/));
+  fireEvent.click(screen.getByText('Composição dos proventos'));
+  fireEvent.change(screen.getByLabelText(/Tipo de provento: 100 Base new/), { target: { value: 'regular' } });
+  fireEvent.change(screen.getByLabelText(/Tributação do provento: 100 Base new/), { target: { value: 'taxable' } });
+  fireEvent.change(screen.getByLabelText(/Tipo de desconto para o IR:/), { target: { value: 'withheld' } });
+  fireEvent.click(screen.getByText(/Simular o ajuste anual na aba/));
+  expect(open).toHaveBeenCalledWith(expect.objectContaining({
+    year: '2026', income: expect.objectContaining({ taxable: 90000n }),
+    deductions: expect.objectContaining({ withheld: 100n }), savedCoverage: { months: 1, sources: 2 },
+  }));
+  fireEvent.change(screen.getByLabelText('Ano de análise'), { target: { value: '2024' } });
+  fireEvent.click(await screen.findByText(/Preparar Imposto de Renda · 2024/));
+  fireEvent.click(screen.getByText(/Simular o ajuste anual na aba/));
+  expect(open).toHaveBeenLastCalledWith(expect.objectContaining({
+    year: '2024', income: expect.objectContaining({ taxable: 0n, pending: 12345n }),
+    savedCoverage: { months: 1, sources: 1 },
+  }));
+});
