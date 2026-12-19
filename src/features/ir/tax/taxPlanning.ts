@@ -59,7 +59,8 @@ const REF_DEPENDENT: PlanReference = { norm: 'Lei 9.250/1995', provision: 'art. 
 const REF_PGBL: PlanReference = { norm: 'Lei 9.532/1997 (red. Lei 10.887/2004)', provision: 'art. 11 (dedução até 12% dos rendimentos tributáveis)', url: PLANALTO_9532 };
 
 function tax(r: AnnualResult): number {
-  return r.best?.assessedTaxCents ?? 0;
+  if (!r.best) throw new Error('Cenário indisponível para comparação.');
+  return r.best.assessedTaxCents;
 }
 
 function money(c: number): string {
@@ -110,6 +111,14 @@ function dependentRecommendation(base: AnnualInput, baseResult: AnnualResult, c:
     ...(c.healthCents ? { healthCents: c.healthCents } : {}),
     ...(education ? { educationByPersonCents: [education] } : {}),
   });
+  if (joint.status !== 'complete' || separate.status !== 'complete' || !joint.best || !separate.best) {
+    return {
+      id: `dependente-${i}`, title: 'Comparação de dependente indisponível',
+      status: 'NOT_SUPPORTED', savingsCents: 0, outlayCents: 0, netBenefitCents: 0, deadline: null,
+      explanation: 'Um dos cenários não pôde ser calculado por completo. Confira os rendimentos antes de comparar.',
+      cautions: [...joint.warnings, ...separate.warnings], references: [REF_DEPENDENT],
+    };
+  }
   const separateTotal = tax(baseResult) + tax(separate);
   const jointTotal = tax(joint);
   const diff = separateTotal - jointTotal;
@@ -160,6 +169,7 @@ function pgblRecommendation(base: AnnualInput, baseResult: AnnualResult): PlanRe
     };
   }
   const withPgbl = computeAnnualAdjustment({ ...base, privatePensionCents: cap, contributesToOfficialPension: true });
+  if (!withPgbl.best) return null;
   const savings = Math.max(0, tax(baseResult) - tax(withPgbl));
   return {
     ...common,

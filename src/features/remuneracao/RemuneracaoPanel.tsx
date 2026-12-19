@@ -223,7 +223,7 @@ function Reader({ uid, mode, onOpenInIR, onSwitchMode }: {
         {SAVE_ENABLED ? 'Voltar às folhas salvas' : 'Limpar conferência'}
       </button>}
     </div>
-    {browsing && <SavedPayrollView uid={uid} mode={mode} />}
+    {browsing && <SavedPayrollView uid={uid} mode={mode} onOpenInIR={onOpenInIR} />}
     {!browsing && state.type === 'idle' && <article className={moduleCard}>
       <ModuleEmpty icon={mode === 'monthly' ? FileText : ChartColumn} message={copy.idle} />
     </article>}

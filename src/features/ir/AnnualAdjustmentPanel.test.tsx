@@ -147,3 +147,42 @@ describe('prefillFromPayrollSummary', () => {
     expect(screen.getByText(/descontos da ficha ainda a revisar/)).toBeInTheDocument();
   });
 });
+
+describe('IRPF · triagem e cobertura da ficha', () => {
+  it('usa os demais rendimentos só para a triagem e bloqueia a simulação acima do limite', () => {
+    const ficha = summary();
+    ficha.income.exempt = 51_600_000n;
+    const p = prefillFromPayrollSummary(ficha)!;
+    expect(p.input.otherIncomeCents).toBe(51_600_000);
+    render(<AnnualAdjustmentPanel prefill={p} />);
+    expect(screen.getByText('Imposto devido no ano')).toBeInTheDocument();
+    type('13º salário', '12.000,01');
+    expect(screen.getByText(/art. 16-A/)).toBeInTheDocument();
+    expect(screen.queryByText('Imposto devido no ano')).not.toBeInTheDocument();
+    expect(screen.queryByText('Planejamento tributário')).not.toBeInTheDocument();
+  });
+
+  it('indica lacunas e demais fontes sem liberar estratégias nem o guia', () => {
+    const p = prefillFromPayrollSummary({ ...summary(), savedCoverage: { months: 9, sources: 2 } })!;
+    render(<AnnualAdjustmentPanel prefill={p} />);
+    expect(screen.getByText('Resultado parcial.')).toBeInTheDocument();
+    expect(screen.getByText(/9 de 12 meses/)).toBeInTheDocument();
+    expect(screen.getByText(/demais fontes/)).toBeInTheDocument();
+    expect(screen.queryByText('Planejamento tributário')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Guia de preenchimento da declaração/)).not.toBeInTheDocument();
+  });
+
+  it('explica a falta de classificação mesmo se ainda não há base tributável', () => {
+    const ficha = summary({ incomePending: 7_200_000n });
+    ficha.income.taxable = 0n;
+    render(<AnnualAdjustmentPanel prefill={prefillFromPayrollSummary(ficha)!} />);
+    expect(screen.getByText(/sem classificação/)).toBeInTheDocument();
+    expect(screen.queryByText('Imposto devido no ano')).not.toBeInTheDocument();
+  });
+
+  it('não lança exceção nem zera um total negativo por estorno', () => {
+    const ficha = summary();
+    ficha.deductions.health = -1n;
+    expect(prefillFromPayrollSummary(ficha)).toBeNull();
+  });
+});

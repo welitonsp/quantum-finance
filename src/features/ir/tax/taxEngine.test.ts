@@ -305,3 +305,15 @@ describe('Parcela isenta de 65 anos', () => {
     expect(() => computeAnnualAdjustment({ calendarYear: 2026, taxableIncomeCents: 1_000_000, withholdingCents: 0, retirement65: { incomeCents: 1, months: 13 } })).toThrow(RangeError);
   });
 });
+
+it('triagem de altas rendas soma 13º e demais rendimentos uma única vez, antes da isenção por idade', () => {
+  const input = { calendarYear: 2026, taxableIncomeCents: 55_000_000, withholdingCents: 0,
+    retirement65: { incomeCents: 30_000_000, months: 12 }, otherIncomeCents: 2_000_000,
+    exclusive: { decimoCents: 3_000_000, decimoWithholdingCents: 100_000 } };
+  const atLimit = computeAnnualAdjustment(input);
+  expect(atLimit.status).toBe('complete');
+  expect(atLimit.best).toEqual(computeAnnualAdjustment({ ...input, otherIncomeCents: 0 }).best);
+  expect(computeAnnualAdjustment({ ...input, unclassifiedIncomeCents: 1 }).status).toBe('blocked');
+  expect(computeAnnualAdjustment({ ...input, otherIncomeCents: 2_000_001 }).best).toBeNull();
+  expect(() => computeAnnualAdjustment({ ...input, otherIncomeCents: -1 })).toThrow(RangeError);
+});

@@ -35,3 +35,14 @@ A Receita não publicou exemplo numérico do ajuste anual com o redutor até 16/
 | A26-11 | ficha anual de 2025 ou de 2031 no painel | ano sem regra registrada: o painel avisa e não usa as regras de 2026 | sem simulação |
 
 Verificação aritmética de A26-04: 81.449,84 × 0,275 = 22.398,706 → 22.398,71 (fração de centavo: aviso); 22.398,71 − 10.904,66 = 11.494,05.
+
+## Triagem e ficha salva · 18/12/2026
+
+Casos de regressão sintéticos do ajuste anual de 2026, exercício de 2027.
+
+| Caso | Dados | Resultado esperado |
+| --- | --- | --- |
+| A26-12 | R$ 550.000 tributáveis, R$ 30.000 de 13º e R$ 20.000 de outros rendimentos | No limite exato, a triagem não bloqueia. Um centavo a mais bloqueia, inclusive antes da dedução de 65 anos. |
+| A26-13 | Titular R$ 590.000, candidato a dependente R$ 10.000,01 | Sem comparação ou economia estimada se o cenário conjunto está bloqueado. |
+| A26-14 | Nove meses salvos e duas fontes | Simulação parcial, sem guia nem planejamento. Não consolidar as fontes automaticamente. |
+| A26-15 | Troca de ano na ficha salva | A seleção pertence à fonte e ao ano ativos. Classificações anteriores são descartadas. |
