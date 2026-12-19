@@ -49,6 +49,8 @@ export interface FilterSnapshot {
   filterOrigin: string;
   filterReconciliationStatus: ReconciliationStatusFilter;
   filterRisk: RiskFilter;
+  /** "Onde": '' (tudo), `account:<id>` ou `card:<id>`. Opcional em filtros salvos antigos. */
+  filterWhere?: string;
 }
 
 export const SOURCE_LABELS: Record<string, string> = {
@@ -67,6 +69,37 @@ export const VIRTUAL_THRESHOLD = 100;
 
 const fmtDateBR = (s: string) => s.split('-').reverse().join('/');
 
+// ─── "Onde": conta ou cartão ──────────────────────────────────────────────────
+
+/** Valor do filtro "Onde" para uma conta. */
+export const whereAccount = (id: string): string => `account:${id}`;
+/** Valor do filtro "Onde" para um cartão. */
+export const whereCard = (id: string): string => `card:${id}`;
+
+/**
+ * O lançamento passa pela conta ou pelo cartão escolhido?
+ * - Conta: lançamento da conta ou transferência que sai dela ou entra nela.
+ *   O pagamento de fatura (conta + cartão) aparece na conta que pagou.
+ * - Cartão: compras, estornos e pagamentos ligados ao cartão.
+ * Valor vazio ou desconhecido não filtra nada.
+ */
+export function matchesWhere(tx: Transaction, where: string): boolean {
+  if (!where) return true;
+  if (where.startsWith('card:')) return tx.cardId === where.slice(5);
+  if (where.startsWith('account:')) {
+    const id = where.slice(8);
+    return tx.accountId === id || tx.fromAccountId === id || tx.toAccountId === id;
+  }
+  return true;
+}
+
+/** Nome legível do filtro "Onde" (ex.: chip de filtro ativo). */
+export function whereLabel(where: string, names: Names): string {
+  if (where.startsWith('card:')) return `Cartão ${names.cards?.get(where.slice(5)) ?? ''}`.trim();
+  if (where.startsWith('account:')) return `Conta ${names.accounts?.get(where.slice(8)) ?? ''}`.trim();
+  return where;
+}
+
 // ─── Filtro puro (mesma regra para a tela e para a exportação completa) ───────
 export interface TransactionFilterCriteria {
   query?: Query;
@@ -82,6 +115,8 @@ export interface TransactionFilterCriteria {
   filterOrigin: string;
   filterReconciliationStatus: ReconciliationStatusFilter;
   filterRisk: RiskFilter;
+  /** "Onde": '' (tudo), `account:<id>` ou `card:<id>`. */
+  filterWhere?: string;
   sortBy: SortBy;
 }
 
@@ -110,6 +145,10 @@ export function applyTransactionFilters(annotatedList: Transaction[], c: Transac
   if (minCents !== null) list = list.filter(tx => getTransactionAbsCentavos(tx) >= minCents);
   if (maxCents !== null) list = list.filter(tx => getTransactionAbsCentavos(tx) <= maxCents);
   if (c.filterOrigin)      list = list.filter(tx => (tx.source ?? 'manual') === c.filterOrigin);
+  if (c.filterWhere) {
+    const where = c.filterWhere;
+    list = list.filter(tx => matchesWhere(tx, where));
+  }
   if (c.filterReconciliationStatus === 'reconciled') {
     list = list.filter(tx => tx.reconciliationStatus === 'reconciled');
   }
@@ -157,6 +196,7 @@ export function useTransactionFilters(
   const [filterReconciliationStatus, setFilterReconciliationStatus] =
     useState<ReconciliationStatusFilter>('all');
   const [filterRisk, setFilterRisk] = useState<RiskFilter>('all');
+  const [filterWhere, setFilterWhere] = useState('');
 
   // ── Annotate risk scores on full list (once per transactions change) ───────
   const annotated = useMemo(() => annotateRiskScores(transactions), [transactions]);
@@ -184,10 +224,10 @@ export function useTransactionFilters(
   // ── Lista filtrada + ordenada ──────────────────────────────────────────────
   const criteria = useMemo<TransactionFilterCriteria>(() => ({
     query, names, invalid, search, filterType, filterCat, dateFrom, dateTo, minCents, maxCents,
-    filterOrigin, filterReconciliationStatus, filterRisk, sortBy,
+    filterOrigin, filterReconciliationStatus, filterRisk, filterWhere, sortBy,
   }), [
     query, names, invalid, search, filterType, filterCat, dateFrom, dateTo, minCents, maxCents,
-    filterOrigin, filterReconciliationStatus, filterRisk, sortBy,
+    filterOrigin, filterReconciliationStatus, filterRisk, filterWhere, sortBy,
   ]);
   const filtered = useMemo<Transaction[]>(
     () => applyTransactionFilters(annotated, criteria),
@@ -284,6 +324,9 @@ export function useTransactionFilters(
   // ── Chips de filtros activos ──────────────────────────────────────────────
   const activeFilters = useMemo<ActiveFilter[]>(() => (
     [
+      filterWhere
+        ? { id: 'where', label: whereLabel(filterWhere, names), clear: () => setFilterWhere('') }
+        : null,
       filterType !== 'all'
         ? { id: 'type',   label: filterType === 'entrada' ? '↑ Entradas' : filterType === 'saida' ? '↓ Saídas' : '↔ Transferências', clear: () => setFilterType('all') }
         : null,
@@ -318,14 +361,15 @@ export function useTransactionFilters(
   ).filter((f): f is ActiveFilter => f !== null), [
     setSearch, filterType, filterCat, search, dateFrom, dateTo,
     minCents, maxCents, filterOrigin, filterReconciliationStatus, filterRisk,
+    filterWhere, names,
   ]);
 
   const snapshot = useMemo<FilterSnapshot>(() => ({
     search: search.trim(), filterType, filterCat, dateFrom, dateTo,
     valueMin: valueMin.trim(), valueMax: valueMax.trim(),
-    filterOrigin, filterReconciliationStatus, filterRisk,
+    filterOrigin, filterReconciliationStatus, filterRisk, filterWhere,
   }), [search, filterType, filterCat, dateFrom, dateTo, valueMin, valueMax,
-    filterOrigin, filterReconciliationStatus, filterRisk]);
+    filterOrigin, filterReconciliationStatus, filterRisk, filterWhere]);
 
   const applySnapshot = useCallback((f: FilterSnapshot) => {
     setSearch(f.search);
@@ -338,6 +382,7 @@ export function useTransactionFilters(
     setFilterOrigin(f.filterOrigin);
     setFilterReconciliationStatus(f.filterReconciliationStatus);
     setFilterRisk(f.filterRisk);
+    setFilterWhere(f.filterWhere ?? '');
   }, [setSearch]);
 
   const clearAllFilters = useCallback(() => {
@@ -351,6 +396,7 @@ export function useTransactionFilters(
     setFilterOrigin('');
     setFilterReconciliationStatus('all');
     setFilterRisk('all');
+    setFilterWhere('');
   }, [setSearch]);
 
   return {
@@ -368,6 +414,7 @@ export function useTransactionFilters(
     filterOrigin,  setFilterOrigin,
     filterReconciliationStatus, setFilterReconciliationStatus,
     filterRisk, setFilterRisk,
+    filterWhere, setFilterWhere,
     // Valores derivados
     minCents,
     maxCents,

@@ -82,22 +82,22 @@ export default function QuantumInsights({ metrics, loading }: Props) {
 
   return (
     <div className="relative mt-6 animate-in fade-in slide-in-from-bottom-4 duration-700">
-      <div className="bg-quantum-card border border-quantum-border rounded-3xl p-6 relative overflow-hidden shadow-lg">
+      <div className="bg-quantum-card border border-quantum-border rounded-xl p-4 relative overflow-hidden">
         <div className="hidden absolute top-0 right-0 w-64 h-64 bg-quantum-purple/10 rounded-full blur-3xl pointer-events-none" />
 
         <div className="flex items-center gap-4 mb-6 relative z-10">
-          <div className="w-12 h-12 rounded-2xl bg-quantum-purple/20 flex items-center justify-center border border-quantum-purple/30">
+          <div className="w-12 h-12 rounded-xl bg-quantum-purple/20 flex items-center justify-center border border-quantum-purple/30">
             <BrainCircuit className="w-6 h-6 text-quantum-purple" />
           </div>
           <div>
-            <h3 className="text-xl font-semibold text-quantum-fg tracking-tight">Diagnóstico Quântico</h3>
+            <h3 className="text-sm font-semibold text-quantum-fg">Diagnóstico Quântico</h3>
             <p className="text-xs text-quantum-fgMuted mt-1">Análise em tempo real do seu perfil financeiro.</p>
           </div>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 relative z-10">
           {insights.map((item, i) => (
-            <div key={i} className="flex gap-4 items-start bg-quantum-bgSecondary/60 border border-quantum-border hover:border-quantum-border transition-colors p-4 rounded-2xl">
+            <div key={i} className="flex gap-4 items-start bg-quantum-bgSecondary/60 border border-quantum-border hover:border-quantum-border transition-colors p-4 rounded-xl">
               <div className={`p-2.5 rounded-xl ${item.bg} ${item.color} shrink-0`}>
                 <item.icon className="w-5 h-5" />
               </div>

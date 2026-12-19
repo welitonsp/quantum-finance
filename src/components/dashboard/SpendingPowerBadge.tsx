@@ -22,9 +22,9 @@ export function SpendingPowerBadge({ power, remainingDays }: Props) {
   const displayBRL = absCents / 100;
 
   return (
-    <div className={`h-full rounded-2xl border p-5 ${cfg.bg} ${cfg.border}`}>
+    <div className={`h-full rounded-xl border p-4 ${cfg.bg} ${cfg.border}`}>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-base font-semibold text-quantum-fg">Posso gastar hoje?</h2>
+        <h2 className="text-sm font-semibold text-quantum-fg">Posso gastar hoje?</h2>
         <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${cfg.border} ${cfg.bg} ${cfg.text}`}>
           {cfg.label}
         </span>

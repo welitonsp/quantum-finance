@@ -46,3 +46,9 @@ Casos de regressão sintéticos do ajuste anual de 2026, exercício de 2027.
 | A26-13 | Titular R$ 590.000, candidato a dependente R$ 10.000,01 | Sem comparação ou economia estimada se o cenário conjunto está bloqueado. |
 | A26-14 | Nove meses salvos e duas fontes | Simulação parcial, sem guia nem planejamento. Não consolidar as fontes automaticamente. |
 | A26-15 | Troca de ano na ficha salva | A seleção pertence à fonte e ao ano ativos. Classificações anteriores são descartadas. |
+
+### TX01 · TAX-019–021 · Conferência familiar
+
+Em `FamilyReview.test.tsx`, uma mensalidade fictícia de R$ 420,00 atribuída ao primeiro dependente aparece em educação. O total de R$ 300,00 de saúde da folha fica separado. Marcar o lançamento como já informado remove o valor do subtotal. IDs repetidos aparecem uma vez. IDs distintos com data, texto normalizado e valor iguais ficam visíveis para revisão e fora da soma. Uma devolução não vira despesa. Falha de leitura oferece nova tentativa.
+
+Os subtotais são brutos e temporários. Conferência de informes, identificação de reembolsos vinculados, elegibilidade da pessoa e apuração do valor líquido continuam pendentes no TX01. Nenhuma marcação é enviada à declaração.

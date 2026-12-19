@@ -113,7 +113,7 @@ function EventsCallout({ events }: { events: FutureEvent[] }) {
   const remaining = expenseEvents.length - visibleEvents.length;
 
   return (
-    <section aria-label="Próximos vencimentos cadastrados" className="bg-quantum-bgSecondary/60 border border-quantum-border rounded-2xl p-4 mt-4">
+    <section aria-label="Próximos vencimentos cadastrados" className="bg-quantum-bgSecondary/60 border border-quantum-border rounded-xl p-4 mt-4">
       <div className="flex items-center gap-2 mb-3">
         <CalendarClock className="w-4 h-4 text-amber-400" aria-hidden="true" />
         <h4 className="text-xs font-semibold text-quantum-fg">Próximos vencimentos cadastrados</h4>
@@ -163,7 +163,7 @@ export default function WeeklyCashflowWidget({ weeks, futureEvents, historyNotic
       initial={{ opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.4 }}
-      className="bg-quantum-card border border-quantum-border rounded-3xl p-6 shadow-lg"
+      className="bg-quantum-card border border-quantum-border rounded-xl p-4"
     >
       {/* Header */}
       <div className="flex items-center justify-between mb-4 flex-wrap gap-3">
@@ -172,7 +172,7 @@ export default function WeeklyCashflowWidget({ weeks, futureEvents, historyNotic
             <BarChart2 className="w-5 h-5 text-quantum-fgMuted" />
           </div>
           <div>
-            <h3 className="text-base font-semibold text-quantum-fg">Fluxo de Caixa Semanal</h3>
+            <h3 className="text-sm font-semibold text-quantum-fg">Fluxo de Caixa Semanal</h3>
             <p className="text-[11px] text-quantum-fgMuted">{forecastWeeks.length ? 'Últimas 4 semanas · estimativa para as próximas 2' : 'Entradas e saídas por semana'}</p>
           </div>
         </div>
