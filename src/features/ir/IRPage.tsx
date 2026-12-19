@@ -85,7 +85,7 @@ export default function IRPage({ uid }: Props) {
       </nav>
 
       <div id="ir-planning" hidden={section !== 'planning'}>
-        <AnnualAdjustmentPanel uid={uid} {...(payrollPrefill ? { prefill: payrollPrefill } : {})} />
+        <AnnualAdjustmentPanel history={{ transactions, loading, error, reload }} uid={uid} {...(payrollPrefill ? { prefill: payrollPrefill } : {})} />
       </div>
 
       <section id="ir-report" aria-labelledby="informe-ir-titulo" hidden={section !== 'report'} className="min-w-0 space-y-4">
