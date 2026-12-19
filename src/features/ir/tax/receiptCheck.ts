@@ -2,6 +2,8 @@ import type { familyReview } from './familyReview';
 
 export type PaymentRow = ReturnType<typeof familyReview>[number];
 export type ReceiptCheck = {
+  ocr?: boolean;
+  screening?: string;
   name: string | null;
   amount: number | null;
   date: string | null;
@@ -35,7 +37,26 @@ export function checkReceipt(raw: string, row: PaymentRow): ReceiptCheck {
   if (names.some(m => (m[1] === 'PACIENTE' ? 'health' : 'education') !== row.kind)) issues.push('Confira a categoria do serviço.');
   if (/\b(?:CANCELAD[OA]|ESTORNO|REEMBOLSO|DEVOLUCAO|AGENDAMENTO|AGENDADO|NAO PAGO|PENDENTE)\b/.test(text))
     issues.push('Confira a situação do pagamento e eventuais devoluções.');
-  return { name: identified, date, amount: Number.isSafeInteger(amount) ? amount : null, issues };
+  const screening = screenService(text, row.kind);
+  if (screening?.review) issues.push('Revise a natureza da despesa antes de usar o valor.');
+  return { ...(screening ? { screening: screening.message } : {}), name: identified, date, amount: Number.isSafeInteger(amount) ? amount : null, issues };
+}
+
+// A descrição apenas orienta a revisão. Nenhuma classificação gera dedução.
+function screenService(text: string, kind: PaymentRow['kind']) {
+  if (kind === 'education') {
+    if (/\b(MATERIAL ESCOLAR|TRANSPORTE ESCOLAR|UNIFORME|CURSO DE (?:IDIOMAS|INGLES)|AULA PARTICULAR)\b/.test(text))
+      return { review: true, message: 'Separe material, transporte, uniforme e cursos livres da mensalidade escolar.' };
+    if (/\b(CRECHE|PRE-ESCOLA|EDUCACAO INFANTIL|ENSINO (?:FUNDAMENTAL|MEDIO|SUPERIOR)|GRADUACAO)\b/.test(text))
+      return { review: false, message: 'Ensino possivelmente elegível. Confira instituição, aluno e limite anual por pessoa.' };
+  }
+  if (kind === 'health') {
+    if (/\b(FARMACIA|MEDICAMENTOS?|OCULOS|REEMBOLSO)\b/.test(text))
+      return { review: true, message: 'Confira a discriminação dos itens, eventual conta hospitalar e reembolsos.' };
+    if (/\b(CONSULTA MEDICA|ODONTOLOGIA|PSICOLOGIA|FISIOTERAPIA|PLANO DE SAUDE|IPASGO)\b/.test(text))
+      return { review: false, message: 'Saúde possivelmente elegível. Confira o prestador, o beneficiário e a parcela paga por você.' };
+  }
+  return null;
 }
 
 export function suggestPeople(checks: ReadonlyMap<string, ReceiptCheck>, choices: ReadonlyMap<string, string>, people: string[]) {

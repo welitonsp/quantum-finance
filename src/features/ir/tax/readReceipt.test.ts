@@ -36,3 +36,20 @@ it('interrompe antes de processar uma leitura cancelada', async () => {
   await expect(readReceipt(row, 'u', ctrl.signal)).rejects.toThrow();
   expect(mocks.download).not.toHaveBeenCalled();
 });
+
+const ocr = vi.hoisted(() => vi.fn());
+vi.mock('./receiptOcr', () => ({ recognizeReceipt: ocr }));
+it.each(['png', 'jpg', 'jpeg', 'webp', 'pdf'])('usa OCR local para %s sem texto', async ext => {
+  mocks.extract.mockResolvedValueOnce([[]]);
+  ocr.mockResolvedValueOnce({ text: 'Aluno: Nome Fictício Pago em 10/05/2026 Valor pago 299,90 Ensino fundamental', confidence: 94 });
+  const checked = await readReceipt({ ...row, receipt: 'u/foto.' + ext }, 'u', new AbortController().signal);
+  expect(checked.ocr).toBe(true);
+  expect(checked.screening).toContain('Ensino');
+  expect(checked.issues).toEqual([]);
+  expect(ocr.mock.calls[0]?.[1]).toBe(ext === 'pdf');
+});
+it('sinaliza baixa confiança mesmo com data e valor iguais', async () => {
+  ocr.mockResolvedValueOnce({ text: 'Aluno: Nome Fictício Pago em 10/05/2026 Valor pago 299,90', confidence: 62 });
+  const checked = await readReceipt({ ...row, receipt: 'u/foto.png' }, 'u', new AbortController().signal);
+  expect(checked.issues).toContain('Leitura incerta. Confira o documento original.');
+});

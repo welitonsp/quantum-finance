@@ -10,7 +10,7 @@ export function useReceiptChecks(rows: PaymentRow[], uid: string) {
     setChecks(new Map());
     setReading(false);
   }
-  const eligible = (r: PaymentRow) => r.receipt?.toLowerCase().endsWith('.pdf') && !r.reversal && !r.duplicate && r.kind && r.amount;
+  const eligible = (r: PaymentRow) => r.receipt && !r.reversal && !r.duplicate && r.kind && r.amount;
   const count = rows.filter(eligible).length;
   useEffect(() => {
     if (!reading) return;
@@ -33,7 +33,7 @@ export function useReceiptChecks(rows: PaymentRow[], uid: string) {
           const check = repeated.has(row.receipt!) ? manual('Anexo repetido. Confira as movimentações.') : await readReceipt(row, uid, signal);
           output.set(row.id, check);
         } catch {
-          output.set(row.id, manual('Não foi possível ler o PDF. Abra o comprovante para conferir.'));
+          output.set(row.id, manual('Não foi possível ler o anexo. Abra o comprovante para conferir.'));
         }
         if (!signal.aborted) setChecks(new Map(output));
       }

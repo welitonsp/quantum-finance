@@ -61,9 +61,9 @@ function ReviewSession({ history, uid, year, dependents, payrollHealth }: Props)
             <p role="status">{reviewed} de {rows.length} marcações feitas. Alterar o número de dependentes reinicia a conferência.</p>
             {count > 0 && <div className="space-y-1 rounded-lg bg-quantum-cardHover p-3">
               <button type="button" className="min-h-11 font-medium text-quantum-accent" onClick={toggle}>
-                {reading ? 'Parar leitura' : 'Conferir PDFs anexados'} · {checks.size}/{count}
+                {reading ? 'Parar leitura' : 'Conferir PDFs e fotos'} · {checks.size}/{count}
               </button>
-              <p>Leitura no dispositivo. Compare data e valor do pagamento. Selecione o beneficiário uma vez para receber sugestões em outros recibos do mesmo nome.</p>
+              <p>Leitura no dispositivo. Na primeira leitura de imagens, o Quantum baixa o leitor em português. Compare data e valor do pagamento. Selecione o beneficiário uma vez para receber sugestões em outros recibos do mesmo nome.</p>
               {suggested.size > 0 && !reading && <button type="button" className="min-h-11 text-quantum-accent"
                 onClick={() => setReview(current => new Map([...current, ...suggested]))}>
                 Aplicar sugestões de beneficiário ({suggested.size})
@@ -92,8 +92,9 @@ function ReviewSession({ history, uid, year, dependents, payrollHealth }: Props)
                     {row.date.split('-').reverse().join('/')} · {row.kind === 'education' ? 'Educação' : row.kind === 'health' ? 'Saúde' : 'Categoria ambígua'} · {row.receipt ? 'Anexo registrado' : 'Sem anexo no lançamento'}
                   </p>
                   {row.receipt && <ReceiptButton path={row.receipt} />}
-                  {row.receipt && !row.receipt.toLowerCase().endsWith('.pdf') && <p>Imagem · Confira manualmente.</p>}
                   {check && <div className="rounded-lg border border-quantum-border p-2">
+                    {check.ocr && <p>Leitura por imagem · Confira o original.</p>}
+                    {check.screening && <p>{check.screening}</p>}
                     <p>{check.name ?? 'Beneficiário a conferir'} · {check.date?.split('-').reverse().join('/') ?? 'Sem data única'} · {check.amount === null ? 'Sem valor único' : formatBRL(check.amount)}</p>
                     {check.issues.length ? check.issues.map(issue => <p key={issue}>{issue}</p>) : <p>Data e valor coincidem com o lançamento.</p>}
                     {suggested.has(row.id) && <p>Sugestão · {suggested.get(row.id)}</p>}
