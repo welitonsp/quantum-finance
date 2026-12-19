@@ -92,6 +92,12 @@ export function loanAmortizationCents(args: {
   return Math.min(Math.max(principal, 1), remainingCents) as Centavos;
 }
 
+/** "YYYY-MM…" → meses desde o ano 0; null se não for data. */
+function monthIndex(date: string): number | null {
+  const m = /^(\d{4})-(0[1-9]|1[0-2])/.exec(date);
+  return m ? Number(m[1]) * 12 + Number(m[2]) - 1 : null;
+}
+
 /** 1ª parcela estimada: competência − (x − 1) meses. */
 export function estimatedStartDate(reference: string, paid: number): string {
   return shiftMonth(reference, -(paid - 1));
@@ -116,8 +122,11 @@ export function planLoanSync(reference: string, loans: readonly PayrollLoan[], d
   for (const loan of loans) {
     const debt = linked.get(loan.code);
     if (!debt) {
-      // Mesmo prazo e parcela já alcançada: é a dívida quitada. Prazo diferente: contrato novo na mesma rubrica.
-      const done = settled.get(loan.code)?.find(d => d.installments === loan.total && loan.paid <= d.paidInstallments);
+      // Mesmo prazo, parcela já alcançada e mesmo início (±1 mês): é a dívida quitada.
+      // Outro prazo ou outro início: contrato novo na mesma rubrica.
+      const start = monthIndex(estimatedStartDate(reference, loan.paid));
+      const done = settled.get(loan.code)?.find(d => d.installments === loan.total && loan.paid <= d.paidInstallments
+        && start !== null && Math.abs((monthIndex(d.startDate) ?? Number.NaN) - start) <= 1);
       if (done) plan.push({ kind: 'current', loan, debtId: done.id });
       else plan.push({ kind: 'propose', loan, startDate: estimatedStartDate(reference, loan.paid) });
     }
