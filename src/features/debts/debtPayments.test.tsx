@@ -48,6 +48,7 @@ import {
   mapDebtPaymentRow,
   paidOnLabel,
   registerDebtPayment,
+  registerPayrollInstallment,
   undoDebtPayment,
   type DebtPaymentRow,
 } from './debtPayments';
@@ -91,6 +92,7 @@ describe('Dívidas · lote C — serviço', () => {
     expect(debtPaymentErrorFrom({ code: 'P0002' }).code).toBe('not_found');
     expect(debtPaymentErrorFrom({ code: '22023', details: 'debt_closed' }).code).toBe('closed');
     expect(debtPaymentErrorFrom({ code: '22023', details: 'final_installment_short' }).message).toMatch(/última parcela precisa quitar o saldo/);
+    expect(debtPaymentErrorFrom({ code: '22023', details: 'installment_already_registered' }).code).toBe('already_registered');
     expect(debtPaymentErrorFrom({ code: 'XX', message: 'stack interno' }).message).toBe('Não foi possível salvar o pagamento.');
   });
 
@@ -109,6 +111,25 @@ describe('Dívidas · lote C — serviço', () => {
     await expect(registerDebtPayment('u1', { debtId: 'd1', amountCents: 0 as Centavos, countsInstallment: false, paidOn: '2026-12-10', source: 'manual' }))
       .rejects.toBeInstanceOf(DebtPaymentError);
     expect(sb.rpc).not.toHaveBeenCalled();
+  });
+
+  it('registerPayrollInstallment manda a contagem esperada para o banco recusar parcela repetida', async () => {
+    sb.rpc.mockResolvedValue({ data: { payment_id: 'p9', applied_cents: 20000, remaining_cents: 980000, paid_installments: 5, active: true }, error: null });
+    const r = await registerPayrollInstallment('u1', { debtId: 'd1', amountCents: 20000 as Centavos, expectedPaidInstallments: 4, paidOn: '2026-11-01', note: 'parcela 5' });
+    expect(sb.rpc).toHaveBeenCalledWith('register_payroll_installment', {
+      p_debt_id: 'd1', p_amount_cents: 20000, p_expected_paid_installments: 4, p_paid_on: '2026-11-01', p_note: 'parcela 5',
+    });
+    expect(r.paidInstallments).toBe(5);
+    expect(notify).toHaveBeenCalledWith('debts:u1');
+  });
+
+  it('registerPayrollInstallment: parcela já registrada vira erro legível e não avisa a lista', async () => {
+    sb.rpc.mockResolvedValue({ data: null, error: { code: '22023', details: 'installment_already_registered' } });
+    await expect(registerPayrollInstallment('u1', { debtId: 'd1', amountCents: 20000 as Centavos, expectedPaidInstallments: 4, paidOn: '2026-11-01' }))
+      .rejects.toMatchObject({ code: 'already_registered' });
+    expect(notify).not.toHaveBeenCalled();
+    await expect(registerPayrollInstallment('u1', { debtId: 'd1', amountCents: 20000 as Centavos, expectedPaidInstallments: -1, paidOn: '2026-11-01' }))
+      .rejects.toBeInstanceOf(DebtPaymentError);
   });
 
   it('erro do banco não avisa a lista', async () => {

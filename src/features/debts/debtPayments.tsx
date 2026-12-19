@@ -71,7 +71,7 @@ export interface RegisterDebtPaymentInput {
   note?: string;
 }
 
-export type DebtPaymentErrorCode = 'closed' | 'duplicate' | 'not_found' | 'already_undone' | 'final_installment_short' | 'unknown';
+export type DebtPaymentErrorCode = 'closed' | 'duplicate' | 'not_found' | 'already_undone' | 'final_installment_short' | 'already_registered' | 'unknown';
 
 export class DebtPaymentError extends Error {
   readonly code: DebtPaymentErrorCode;
@@ -118,6 +118,9 @@ export function debtPaymentErrorFrom(error: unknown): DebtPaymentError {
   if (e.details === 'final_installment_short') {
     return new DebtPaymentError('final_installment_short', 'A última parcela precisa quitar o saldo. Para um pagamento parcial, desmarque "Contar como parcela paga".');
   }
+  if (e.details === 'installment_already_registered') {
+    return new DebtPaymentError('already_registered', 'Essa parcela já foi registrada, talvez em outra janela. Confira a dívida antes de tentar de novo.');
+  }
   return new DebtPaymentError('unknown', 'Não foi possível salvar o pagamento.');
 }
 
@@ -143,6 +146,38 @@ export async function registerDebtPayment(uid: string, input: RegisterDebtPaymen
     p_paid_on: input.paidOn,
     p_source: input.source,
     p_transaction_id: input.transactionId ?? null,
+    p_note: input.note ?? '',
+  });
+  if (error) {
+    logSanitizedFirebaseError('debt_update', error);
+    throw debtPaymentErrorFrom(error);
+  }
+  notifyLocalChange(tableChannelName('debts', uid));
+  return readResult(data);
+}
+
+export interface RegisterPayrollInstallmentInput {
+  debtId: string;
+  amountCents: Centavos;
+  /** Parcelas pagas que a dívida tinha quando a pessoa tocou. Se o banco já tiver outra contagem, nada é gravado. */
+  expectedPaidInstallments: number;
+  paidOn: string;
+  note?: string;
+}
+
+/** Parcela do contracheque: conta como parcela e entra uma vez só, mesmo com duas abas. */
+export async function registerPayrollInstallment(uid: string, input: RegisterPayrollInstallmentInput): Promise<DebtPaymentResult> {
+  if (!Number.isSafeInteger(input.amountCents) || input.amountCents <= 0) {
+    throw new DebtPaymentError('unknown', 'Valor do pagamento inválido.');
+  }
+  if (!Number.isSafeInteger(input.expectedPaidInstallments) || input.expectedPaidInstallments < 0) {
+    throw new DebtPaymentError('unknown', 'Parcelas pagas inválidas.');
+  }
+  const { data, error } = await getSupabase().rpc('register_payroll_installment', {
+    p_debt_id: input.debtId,
+    p_amount_cents: input.amountCents,
+    p_expected_paid_installments: input.expectedPaidInstallments,
+    p_paid_on: input.paidOn,
     p_note: input.note ?? '',
   });
   if (error) {
