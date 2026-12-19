@@ -17,6 +17,8 @@ import type { AnnualInput } from './taxEngine';
 export interface PayrollTaxPrefill {
   input: AnnualInput;
   missingData: string[];
+  ipasgoCents?: number;
+  monthsToCheck?: number[];
 }
 
 function cents(value: bigint, field: string): number {
@@ -30,6 +32,10 @@ export function prefillFromPayrollSummary(summary: AnnualTaxSummary): PayrollTax
   const d = summary.deductions;
   const missingData: string[] = [];
   const coverage = summary.savedCoverage;
+  const monthsToCheck = summary.monthsToCheck ?? [];
+  if (monthsToCheck.length && (!coverage || coverage.months === 12)) missingData.push('Há competências sem valores ou sem liberação. Confira a ficha antes de concluir o ajuste.');
+  const plans = summary.rows.filter(row => row.type === 'health' && /\bIPASGO\b/i.test(row.description));
+  const ipasgo = plans.reduce((total, row) => total + BigInt(row.value), 0n);
   if (coverage && coverage.months < 12) missingData.push(`Apenas ${coverage.months} de 12 meses salvos. Confira o informe anual da fonte.`);
   if (coverage && coverage.sources > 1) missingData.push('Somente a fonte selecionada foi incluída. Confira os informes das demais fontes.');
   if (summary.income.pending !== 0n || summary.pendingIncome > 0) {
@@ -57,6 +63,7 @@ export function prefillFromPayrollSummary(summary: AnnualTaxSummary): PayrollTax
         decimoWithholdingCents: cents(d.withheldDecimo, 'imposto retido sobre o 13º'),
       },
     },
-    missingData,
+    missingData, monthsToCheck,
+    ...(plans.length && ipasgo >= 0n && ipasgo <= BigInt(Number.MAX_SAFE_INTEGER) ? { ipasgoCents: Number(ipasgo) } : {}),
   };
 }

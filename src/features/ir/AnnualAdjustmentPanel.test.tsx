@@ -87,6 +87,7 @@ describe('AnnualAdjustmentPanel', () => {
 
 const summary = (over: Partial<Record<string, bigint>> = {}): AnnualTaxSummary => ({
   year: '2026',
+  monthsToCheck: [],
   earnings: { withoutDecimo: 7_200_000n, decimo: 600_000n, unclassified: 0n },
   income: { taxable: 7_200_000n, exempt: 0n, pending: over.incomePending ?? 0n },
   incomeRows: [],
@@ -185,4 +186,24 @@ describe('IRPF · triagem e cobertura da ficha', () => {
     ficha.deductions.health = -1n;
     expect(prefillFromPayrollSummary(ficha)).toBeNull();
   });
+});
+
+it('transporta só o subtotal identificado do IPASGO, sem expor descrições nem somá-lo à saúde', () => {
+  const data = summary();
+  data.rows = [
+    { index: 1, code: '1', type: 'health', description: 'IPASGO mensal', value: 20000 },
+    { index: 2, code: '2', type: 'health', description: 'Ipasgo coparticipação', value: 10000 },
+    { index: 3, code: '3', type: 'health', description: 'Plano separado', value: 90000 },
+  ] as AnnualTaxSummary['rows'];
+  const prefill = prefillFromPayrollSummary(data)!;
+  expect(prefill.ipasgoCents).toBe(30000);
+  expect(prefill.input.healthCents).toBe(120000);
+  expect(JSON.stringify(prefill)).not.toContain('Plano separado');
+});
+
+it('impede planejamento definitivo com mês sem liberação no PDF anual', () => {
+  const data = prefillFromPayrollSummary({ ...summary(), monthsToCheck: [12] })!;
+  render(<AnnualAdjustmentPanel prefill={data} />);
+  expect(screen.getByText('Resultado parcial.')).toBeVisible();
+  expect(screen.queryByText('Planejamento tributário')).toBeNull();
 });
