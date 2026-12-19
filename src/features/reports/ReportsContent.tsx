@@ -10,6 +10,7 @@ import { calcPareto, calcPatrimonyEvolution } from '../../utils/reportEngine';
 import { normalizeCategoryName, type UserCategory } from '../../shared/schemas/categorySchemas';
 import { TopTabs, ContextualAIButton, EmptyState } from '../../shared/components/ui';
 import { parseTxDate, todayLocalISO } from '../../shared/lib/txDate';
+import { moduleCard } from '../../shared/components/ui/ModuleLayout';
 
 interface Props {
   transactions: Transaction[];
@@ -204,7 +205,7 @@ export default function ReportsContent({ transactions, accounts, accountBalances
       </div>
 
       {!complete && (
-        <div className="bg-quantum-card border border-quantum-border rounded-2xl p-4">
+        <div className={`${moduleCard} p-4`}>
           <p role="status" className="text-sm text-quantum-fgMuted">{coverageMessage}</p>
           {coverage === 'partial' && onLoadMore && (
             <button type="button" className="btn-quantum-secondary mt-2" onClick={onLoadMore} disabled={loadingMore}>
@@ -228,17 +229,17 @@ export default function ReportsContent({ transactions, accounts, accountBalances
 
       {canShow && activeTab === 'pareto' && (
         <div role="tabpanel" id="tabpanel-pareto" aria-labelledby="tab-pareto" className="space-y-6 animate-in slide-in-from-bottom-4">
-          <div className="bg-quantum-card border border-quantum-border rounded-3xl p-6 shadow-lg relative overflow-hidden">
+          <div className={`${moduleCard} p-6 relative overflow-hidden`}>
             <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6 mb-8">
               <div className="flex items-start gap-4">
-                <div className="p-3 bg-quantum-accent/10 rounded-2xl"><Filter className="w-6 h-6 text-quantum-accent" /></div>
+                <div className="p-3 bg-blue-500/10 rounded-xl"><Filter aria-hidden="true" className="w-6 h-6 text-blue-400" /></div>
                 <div>
                   <h3 className="text-lg font-semibold text-quantum-fg">Regra 80/20 (Princípio de Pareto)</h3>
                   <p className="text-sm text-quantum-fgMuted mt-1 max-w-lg">Veja quais categorias mais pesam nas despesas.</p>
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-3 bg-quantum-card/50 p-2 rounded-2xl border border-quantum-border">
+              <div className="flex flex-wrap items-center gap-3 bg-quantum-card/50 p-2 rounded-xl border border-quantum-border">
                 <div className="flex items-center gap-1 bg-quantum-bg/50 p-1 rounded-xl border border-quantum-border">
                   <Calendar className="w-4 h-4 text-quantum-fgMuted ml-2" />
                   <select aria-label="Período das despesas" value={timeFilter} onChange={e => setTimeFilter(e.target.value as TimeFilter)} className="bg-transparent text-xs font-semibold text-quantum-fg px-2 py-1.5 focus:outline-none cursor-pointer">
@@ -328,7 +329,7 @@ export default function ReportsContent({ transactions, accounts, accountBalances
                 </div>
               </>
             ) : (
-              <div className="border-2 border-dashed border-quantum-border rounded-2xl">
+              <div className="border-2 border-dashed border-quantum-border rounded-xl">
                 <EmptyState
                   icon={AlertCircle}
                   title={paretoComplete ? "Sem dados para este filtro" : "Nenhuma despesa confirmada neste filtro"}
@@ -342,7 +343,7 @@ export default function ReportsContent({ transactions, accounts, accountBalances
 
       {canShow && activeTab === 'tendencias' && (
         <div role="tabpanel" id="tabpanel-tendencias" aria-labelledby="tab-tendencias" className="space-y-6 animate-in slide-in-from-bottom-4">
-          <div className="bg-quantum-card p-5 rounded-2xl border border-quantum-border">
+          <div className={`${moduleCard} p-5`}>
             <h3 className="text-sm font-semibold text-quantum-fgMuted mb-4">
               Evolução estimada dos saldos (6 meses)
             </h3>
@@ -362,7 +363,7 @@ export default function ReportsContent({ transactions, accounts, accountBalances
             )}
           </div>
 
-          <div className="bg-quantum-card p-5 rounded-2xl border border-quantum-border">
+          <div className={`${moduleCard} p-5`}>
             <h3 className="text-sm font-semibold text-quantum-fgMuted mb-4">
               Pareto 80/20 — Despesas
             </h3>

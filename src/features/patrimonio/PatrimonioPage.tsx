@@ -12,6 +12,7 @@ import { useGoals } from '../../hooks/useGoals';
 import { formatBRL } from '../../shared/types/money';
 import type { Centavos } from '../../shared/types/money';
 import { LoadingPage } from '../../shared/components/ui';
+import { SummaryTile, SummaryTiles } from '../../shared/components/ui/ModuleLayout';
 
 interface Props {
   uid: string;
@@ -106,45 +107,29 @@ export default function PatrimonioPage({ uid }: Props) {
       />
 
       {/* Net Worth KPIs */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-quantum-card/50 border border-quantum-border rounded-2xl p-5">
-          <p className="text-[11px] text-quantum-fgMuted mb-2">Total de Ativos</p>
-          <p className="text-2xl font-semibold font-mono text-emerald-400">{formatBRL(totalAssetsCents)}</p>
-          <p className="text-xs text-quantum-fgMuted mt-1">{accounts.length} conta{accounts.length !== 1 ? 's' : ''}</p>
-        </div>
-        <div className="bg-quantum-card/50 border border-quantum-border rounded-2xl p-5">
-          <p className="text-[11px] text-quantum-fgMuted mb-2">Total de Passivos</p>
-          <p className="text-2xl font-semibold font-mono text-red-400">{formatBRL(totalLiabilitiesCents)}</p>
-          <p className="text-xs text-quantum-fgMuted mt-1">Cartões + dívidas ativas</p>
-        </div>
-        <div className={`rounded-2xl p-5 border ${isPositive ? 'bg-emerald-500/5 border-emerald-500/25' : 'bg-red-500/5 border-red-500/25'}`}>
-          <p className="text-[11px] text-quantum-fgMuted mb-2">Patrimônio Líquido</p>
-          <p className={`text-2xl font-semibold font-mono ${isPositive ? 'text-emerald-400' : 'text-red-400'}`}>
-            {formatBRL(netWorthCents)}
-          </p>
-          {!isPositive && (
-            <div className="flex items-center gap-1 mt-1">
-              <AlertCircle className="w-3 h-3 text-red-400 shrink-0" />
-              <p className="text-[11px] text-red-400">Passivos superam ativos</p>
-            </div>
-          )}
-          {isPositive && activeGoals.length > 0 && (
-            <p className="text-xs text-quantum-fgMuted mt-1">
-              {activeGoals.length} meta{activeGoals.length !== 1 ? 's' : ''} em andamento
-            </p>
-          )}
-        </div>
-      </div>
+      <SummaryTiles columns={3}>
+        <SummaryTile label="Total de Ativos" value={formatBRL(totalAssetsCents)} tone="green" mono
+          hint={`${accounts.length} conta${accounts.length !== 1 ? 's' : ''}`} />
+        <SummaryTile label="Total de Passivos" value={formatBRL(totalLiabilitiesCents)} tone="red" mono hint="Cartões + dívidas ativas" />
+        <SummaryTile label="Patrimônio Líquido" value={formatBRL(netWorthCents)} tone={isPositive ? 'green' : 'red'} mono wideOnMobile
+          {...(!isPositive ? { hint: (
+            <span className="flex items-center gap-1 text-red-400">
+              <AlertCircle aria-hidden="true" className="w-3 h-3 shrink-0" />Passivos superam ativos
+            </span>
+          ) } : activeGoals.length > 0 ? {
+            hint: `${activeGoals.length} meta${activeGoals.length !== 1 ? 's' : ''} em andamento`,
+          } : {})} />
+      </SummaryTiles>
 
       {/* Módulos */}
       <section aria-label="Módulos de patrimônio">
-        <p className="text-[11px] text-quantum-fgMuted font-semibold mb-4">Módulos</p>
+        <h2 className="text-sm font-semibold text-quantum-fg mb-4">Módulos</h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           {modules.map(({ id, icon: Icon, label, color, bg, border, summary, detail }) => (
             <button
               key={id}
               onClick={() => setCurrentPage(id)}
-              className={`text-left flex items-start gap-4 p-5 rounded-2xl border ${border} ${bg} hover:brightness-110 transition-colors group`}
+              className={`text-left flex items-start gap-4 p-5 rounded-xl border ${border} ${bg} hover:brightness-110 transition-colors group`}
               aria-label={`Ir para ${label}`}
             >
               <div className={`p-3 rounded-xl bg-quantum-bgSecondary ${color} shrink-0`}>

@@ -8,6 +8,7 @@ import { getTransactionAbsCentavos, isIncome } from '../../utils/transactionUtil
 import { fromCentavos } from '../../shared/types/money';
 import { formatCompactCurrency, formatCurrency } from '../../utils/formatters';
 import { EmptyState } from '../../shared/components/ui';
+import { moduleCard } from '../../shared/components/ui/ModuleLayout';
 
 interface Props {
   transactions: Transaction[];
@@ -62,7 +63,7 @@ export default function TrendsChart({ transactions }: Props) {
 
   if (!hasData) {
     return (
-      <div className="flex items-center justify-center h-64 bg-quantum-bgSecondary/30 rounded-2xl border border-quantum-border border-dashed">
+      <div className="flex items-center justify-center h-64 bg-quantum-bgSecondary/30 rounded-xl border border-quantum-border border-dashed">
         <EmptyState
           icon={TrendingUp}
           title="Sem dados suficientes para gerar tendências."
@@ -72,7 +73,7 @@ export default function TrendsChart({ transactions }: Props) {
   }
 
   return (
-    <div className="bg-quantum-card p-4 md:p-6 rounded-3xl border border-quantum-border shadow-lg">
+    <div className={`${moduleCard} p-4 md:p-6`}>
       <h3 className="text-lg font-semibold text-quantum-fg mb-6">Tendência Histórica (6 Meses)</h3>
       <div className="h-72 w-full min-h-[288px]">
         <ResponsiveContainer width="100%" height="100%" minWidth={1} minHeight={288}>

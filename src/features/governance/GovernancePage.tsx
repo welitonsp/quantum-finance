@@ -14,6 +14,7 @@ import { getOutcomeCfg, getKindLabel } from './decisionHelpers';
 import DataPrivacyPanel from '../settings/DataPrivacyPanel';
 import { LoadingPage, Spinner } from '../../shared/components/ui';
 import { usePushNotifications } from '../../shared/hooks/usePushNotifications';
+import { moduleCard } from '../../shared/components/ui/ModuleLayout';
 
 interface Props {
   uid: string;
@@ -92,9 +93,9 @@ export default function GovernancePage({ uid, onOpenCategories }: Props) {
           <Award className="w-4 h-4 text-quantum-fgMuted" />
           <h2 id="integrity-heading" className="text-sm font-semibold text-quantum-fgMuted">Selo de Integridade</h2>
         </div>
-        <div className="bg-quantum-card border border-quantum-border rounded-2xl p-5">
+        <div className={`${moduleCard} p-5`}>
           <div className="flex items-center gap-3 mb-5">
-            <div className="w-10 h-10 rounded-2xl bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center">
+            <div className="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center">
               <ShieldFull className="w-5 h-5 text-emerald-400" />
             </div>
             <div>
@@ -157,7 +158,7 @@ export default function GovernancePage({ uid, onOpenCategories }: Props) {
           <ScrollText className="w-4 h-4 text-quantum-fgMuted" />
           <h2 id="audit-heading" className="text-sm font-semibold text-quantum-fgMuted">Auditoria</h2>
         </div>
-        <div className="bg-quantum-card/40 border border-quantum-border rounded-2xl p-5 space-y-4">
+        <div className={`${moduleCard} p-5 space-y-4`}>
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm font-semibold text-quantum-fg">Histórico de Auditoria</p>
@@ -201,7 +202,7 @@ export default function GovernancePage({ uid, onOpenCategories }: Props) {
           <BrainCircuit className="w-4 h-4 text-quantum-fgMuted" />
           <h2 id="ai-perms-heading" className="text-sm font-semibold text-quantum-fgMuted">Permissões de IA</h2>
         </div>
-        <div className="bg-quantum-card/40 border border-quantum-border rounded-2xl p-5">
+        <div className={`${moduleCard} p-5`}>
           <div className="flex items-center gap-2 mb-4">
             <Lock className="w-4 h-4 text-amber-400" />
             <p className="text-sm font-semibold text-quantum-fg">O que o Copilot IA pode acessar</p>
@@ -239,7 +240,7 @@ export default function GovernancePage({ uid, onOpenCategories }: Props) {
           <TrendingUp className="w-4 h-4 text-quantum-fgMuted" />
           <h2 id="decisions-heading" className="text-sm font-semibold text-quantum-fgMuted">Diário de Decisões IA</h2>
         </div>
-        <div className="bg-quantum-card/40 border border-quantum-border rounded-2xl p-5 space-y-4">
+        <div className={`${moduleCard} p-5 space-y-4`}>
           {/* Stats header */}
           <div className="flex items-center justify-between">
             <div>
@@ -298,7 +299,7 @@ export default function GovernancePage({ uid, onOpenCategories }: Props) {
           <Tag className="w-4 h-4 text-quantum-fgMuted" />
           <h2 id="categories-heading" className="text-sm font-semibold text-quantum-fgMuted">Categorias</h2>
         </div>
-        <div className="bg-quantum-card/40 border border-quantum-border rounded-2xl p-5">
+        <div className={`${moduleCard} p-5`}>
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm font-semibold text-quantum-fg">Gerenciar Categorias</p>
@@ -328,7 +329,7 @@ export default function GovernancePage({ uid, onOpenCategories }: Props) {
           <Bell className="w-4 h-4 text-quantum-fgMuted" />
           <h2 id="push-heading" className="text-sm font-semibold text-quantum-fgMuted">Notificações Push</h2>
         </div>
-        <div className="bg-quantum-card/40 border border-quantum-border rounded-2xl p-5">
+        <div className={`${moduleCard} p-5`}>
           <div className="flex items-center justify-between gap-4">
             <div className="min-w-0">
               <p className="text-sm font-semibold text-quantum-fg">Notificações no Dispositivo</p>
