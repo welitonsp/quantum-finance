@@ -1,3 +1,5 @@
+import FamilyReview from './FamilyReview';
+import type { AllTransactionsState } from '../../hooks/useAllTransactions';
 import { useEffect, useId, useMemo, useState } from 'react';
 import { Calculator, ChevronDown, ChevronUp } from 'lucide-react';
 import { formatBRL } from '../../shared/types/money';
@@ -46,7 +48,7 @@ function initialFields(prefill?: PayrollTaxPrefill): Record<MoneyField, string> 
   };
 }
 
-export default function AnnualAdjustmentPanel({ prefill, uid = '' }: { prefill?: PayrollTaxPrefill; uid?: string }) {
+export default function AnnualAdjustmentPanel({ history, prefill, uid = '' }: { history?: AllTransactionsState; prefill?: PayrollTaxPrefill; uid?: string }) {
   const title = useId();
   const calendarYear = prefill?.input.calendarYear ?? DEFAULT_YEAR;
   const hasRules = rulesFor(calendarYear) !== null;
@@ -139,6 +141,9 @@ export default function AnnualAdjustmentPanel({ prefill, uid = '' }: { prefill?:
           Valor inválido em: {parsed.errors.join(', ')}. Use o formato 1.234,56.
         </p>
       )}
+
+      {history && <FamilyReview key={depCount} history={history} uid={uid} year={calendarYear}
+        dependents={depCount} payrollHealth={prefill?.input.healthCents ?? 0} />}
 
       {!hasRules && (
         <p role="alert" className="text-sm text-[var(--q-badge-warning-fg)]">
