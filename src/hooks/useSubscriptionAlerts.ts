@@ -1,3 +1,5 @@
+import { withinRecurringPeriod } from '../features/simulation/recurringDueDate';
+import { todayLocalISO } from '../shared/lib/txDate';
 import { useMemo } from 'react';
 import type { RecurringTask, Transaction } from '../shared/types/transaction';
 
@@ -30,7 +32,7 @@ export function useSubscriptionAlerts(
     const alerts: SubscriptionAlert[] = [];
 
     const monthlyTasks = recurringTasks.filter(
-      t => t.active !== false && (t.frequency === 'mensal' || !t.frequency),
+      t => t.active !== false && withinRecurringPeriod(t, todayLocalISO()) && (t.frequency === 'mensal' || !t.frequency),
     );
 
     for (const task of monthlyTasks) {

@@ -1,3 +1,5 @@
+import { scheduledDueDate } from '../features/simulation/recurringDueDate';
+import { todayLocalISO } from '../shared/lib/txDate';
 import type { Centavos } from '../shared/types/money';
 import { toCentavos } from '../shared/types/money';
 import type { RecurringTask } from '../shared/types/transaction';
@@ -32,7 +34,7 @@ export function isRecurringIncome(task: Pick<RecurringTask, 'type'>): boolean {
   return task.type === 'entrada';
 }
 
-export function summarizeRecurring(tasks: readonly RecurringTask[] | null | undefined): RecurringSummary {
+export function summarizeRecurring(tasks: readonly RecurringTask[] | null | undefined, today = new Date()): RecurringSummary {
   let despesaMensal = 0;
   let despesaAnual = 0;
   let receitaMensal = 0;
@@ -43,6 +45,20 @@ export function summarizeRecurring(tasks: readonly RecurringTask[] | null | unde
     if (task.active === false) continue;
     const cents = recurringCents(task);
     const anual = task.frequency === 'anual';
+    let count = anual ? 1 : 12;
+    if (task.startDate || task.endDate) {
+      count = 0;
+      for (let i = 0; i < 12; i++) {
+        const month = new Date(today.getFullYear(), today.getMonth() + i, 1);
+        if (anual && month.getMonth() + 1 !== task.dueMonth) continue;
+        if (scheduledDueDate(month, task)) count++;
+      }
+      if (!isRecurringIncome(task)) despesaAnual += cents * count;
+      const now = todayLocalISO(today);
+      if ((task.startDate && task.startDate > now) || (task.endDate && task.endDate < now)) continue;
+    } else if (!isRecurringIncome(task)) {
+      despesaAnual += cents * count;
+    }
     const mensalCents = anual ? (cents - (cents % 12)) / 12 : cents;
     if (isRecurringIncome(task)) {
       receitasAtivas++;
@@ -50,7 +66,6 @@ export function summarizeRecurring(tasks: readonly RecurringTask[] | null | unde
     } else {
       despesasAtivas++;
       despesaMensal += mensalCents;
-      despesaAnual += anual ? cents : cents * 12;
     }
   }
 

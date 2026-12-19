@@ -1,3 +1,4 @@
+import { withinRecurringPeriod } from '../features/simulation/recurringDueDate';
 import { useMemo } from 'react';
 import type { Transaction, RecurringTask } from '../shared/types/transaction';
 import { formatBRL, toCentavos } from '../shared/types/money';
@@ -165,7 +166,7 @@ export function computeCopilotInsights(
 
   // ── 3. Assinaturas ativas ───────────────────────────────────────────────────
   const subscriptions = recurringTasks.filter(task =>
-    task.active !== false &&
+    task.active !== false && withinRecurringPeriod(task, todayLocalISO(now)) &&
     typeof task.category === 'string' &&
     task.category.trim().toLowerCase() === 'assinaturas' &&
     (task.type === undefined || task.type === 'saida' || task.type === 'despesa'),
