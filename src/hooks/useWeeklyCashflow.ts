@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import type { Transaction, RecurringTask } from '../shared/types/transaction';
 import { todayLocalISO } from '../shared/lib/txDate';
-import { recurringDueDate } from '../features/simulation/recurringDueDate';
+import { scheduledDueDate } from '../features/simulation/recurringDueDate';
 import { getTransactionCentavos } from '../utils/transactionUtils';
 import { isIncome as checkIncome, isExpense as checkExpense, isInvoicePayment } from '../utils/transactionUtils';
 
@@ -141,7 +141,8 @@ export function useWeeklyCashflow(
       for (const { year, month } of monthsToCheck) {
         if (!isDueInMonth(task, year, month)) continue;
 
-        const due = recurringDueDate(new Date(year, month - 1, 1), task.dueDay, task.businessDayRule);
+        const due = scheduledDueDate(new Date(year, month - 1, 1), task);
+        if (!due) continue;
         const dueDateStr = todayLocalISO(due);
 
         // Only care about future dates (from today onward)

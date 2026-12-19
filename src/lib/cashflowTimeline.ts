@@ -1,3 +1,4 @@
+import { nextScheduledAfter } from '../features/simulation/recurringDueDate';
 import type { Transaction, RecurringTask } from '../shared/types/transaction';
 import type { Centavos } from '../shared/types/money';
 
@@ -42,52 +43,7 @@ function addDays(dateStr: string, days: number): string {
   return formatDate(dt.getUTCFullYear(), dt.getUTCMonth() + 1, dt.getUTCDate());
 }
 
-/**
- * Returns last day of a given month (1-based).
- */
-function lastDayOfMonth(y: number, m: number): number {
-  // Day 0 of next month = last day of current month
-  const dt = new Date(Date.UTC(y, m, 0));
-  return dt.getUTCDate();
-}
 
-/**
- * Returns the next occurrence date for a recurring task after `fromDate` (YYYY-MM-DD).
- */
-function nextRecurringDate(task: RecurringTask, fromDate: string): string | null {
-  const [fy, fm, fd] = parseDateParts(fromDate);
-
-  if (task.frequency === 'mensal' || !task.frequency) {
-    // Next month that has dueDay >= fd in same month or next
-    const dueDay = task.dueDay;
-    // Try same month first
-    const lastDay = lastDayOfMonth(fy, fm);
-    const clampedDay = Math.min(dueDay, lastDay);
-    if (clampedDay > fd) {
-      return formatDate(fy, fm, clampedDay);
-    }
-    // Next month
-    const nm = fm === 12 ? 1 : fm + 1;
-    const ny = fm === 12 ? fy + 1 : fy;
-    const nextLast = lastDayOfMonth(ny, nm);
-    return formatDate(ny, nm, Math.min(dueDay, nextLast));
-  }
-
-  if (task.frequency === 'anual') {
-    const dueMonth = task.dueMonth ?? 1;
-    const dueDay = task.dueDay;
-    // Try this year
-    const lastDay = lastDayOfMonth(fy, dueMonth);
-    const clampedDay = Math.min(dueDay, lastDay);
-    const thisYearDate = formatDate(fy, dueMonth, clampedDay);
-    if (thisYearDate > fromDate) return thisYearDate;
-    // Next year
-    const nextLast = lastDayOfMonth(fy + 1, dueMonth);
-    return formatDate(fy + 1, dueMonth, Math.min(dueDay, nextLast));
-  }
-
-  return null;
-}
 
 const WINDOW_DAYS = 90;
 
@@ -222,7 +178,7 @@ export function computeCashflowTimeline(params: {
     let cursor = today;
     // Find all occurrences within window
     for (let iter = 0; iter < 15; iter++) { // max 15 occurrences per task (safety)
-      const nextDate = nextRecurringDate(task, cursor);
+      const nextDate = nextScheduledAfter(task, cursor);
       if (!nextDate || nextDate >= endDate) break;
 
       const isIn = task.type === 'entrada' || task.type === 'receita';

@@ -1,7 +1,7 @@
 // ─── Pure Monte Carlo engine — no Worker / DOM / Firebase dependencies ────────
 // Importável em testes Node puros e no Web Worker sem alteração.
 import { fromCentavos } from '../../shared/types/money';
-import { recurringDueDate } from './recurringDueDate';
+import { scheduledDueDate } from './recurringDueDate';
 import { todayLocalISO } from '../../shared/lib/txDate';
 import type { BusinessDayRule, CardInvoicePaymentOption } from '../../shared/types/transaction';
 
@@ -127,6 +127,8 @@ export function runMonteCarloSimulation(input: ForecastMCInput): ForecastMCResul
 // ─── Eventos datados a partir de recorrentes e faturas ───────────────────────
 
 export interface ForecastRecurringLike {
+  startDate?: string;
+  endDate?: string;
   active:             boolean;
   type?:              string | undefined;
   frequency?:         'mensal' | 'anual' | undefined;
@@ -172,7 +174,8 @@ export function buildForecastEvents(
       const monthStart = new Date(start.getFullYear(), start.getMonth() + offset, 1);
       if (task.frequency === 'anual' && task.dueMonth !== monthStart.getMonth() + 1) continue;
       if (task.lastExecutedMonth && task.lastExecutedMonth >= ym(monthStart)) continue;
-      const due = recurringDueDate(monthStart, task.dueDay, task.businessDayRule);
+      const due = scheduledDueDate(monthStart, task);
+      if (!due) continue;
       let day = Math.round((due.getTime() - start.getTime()) / 86_400_000);
       // venceu neste mês e ainda não foi lançada: conta como saída de hoje
       if (day < 0 && offset === 0) day = 0;

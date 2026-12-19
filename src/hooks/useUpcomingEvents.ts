@@ -1,3 +1,4 @@
+import { nextScheduledAfter } from '../features/simulation/recurringDueDate';
 /**
  * useUpcomingEvents — Pure computation hook.
  * Generates upcoming financial events for the next N days from:
@@ -49,43 +50,7 @@ function addDays(iso: string, days: number): string {
   return isoFromUTC(Date.UTC(y, m - 1, d + days));
 }
 
-function lastDayOfMonth(y: number, m: number): number {
-  return new Date(Date.UTC(y, m, 0)).getUTCDate();
-}
 
-/**
- * Returns the next occurrence date of a recurring task strictly after `fromDate`.
- */
-function nextOccurrence(task: RecurringTask, fromDate: string): string | null {
-  const [fy, fm, fd] = parseParts(fromDate);
-
-  if (!task.frequency || task.frequency === 'mensal') {
-    const dueDay = task.dueDay;
-    // Try same month
-    const lastDay = lastDayOfMonth(fy, fm);
-    const clamped = Math.min(dueDay, lastDay);
-    if (clamped > fd) return `${fy}-${pad(fm)}-${pad(clamped)}`;
-    // Next month
-    const nm = fm === 12 ? 1 : fm + 1;
-    const ny = fm === 12 ? fy + 1 : fy;
-    const nextLast = lastDayOfMonth(ny, nm);
-    return `${ny}-${pad(nm)}-${pad(Math.min(dueDay, nextLast))}`;
-  }
-
-  if (task.frequency === 'anual') {
-    const dm = task.dueMonth ?? 1;
-    const dd = task.dueDay;
-    // Try this year
-    const lastDay = lastDayOfMonth(fy, dm);
-    const thisYear = `${fy}-${pad(dm)}-${pad(Math.min(dd, lastDay))}`;
-    if (thisYear > fromDate) return thisYear;
-    // Next year
-    const nextLast = lastDayOfMonth(fy + 1, dm);
-    return `${fy + 1}-${pad(dm)}-${pad(Math.min(dd, nextLast))}`;
-  }
-
-  return null;
-}
 
 function directionForType(type: TransactionType | undefined): 'in' | 'out' {
   if (type === 'entrada' || type === 'receita') return 'in';
@@ -160,7 +125,7 @@ export function useUpcomingEvents({
 
       let cursor = base;
       for (let iter = 0; iter < 15; iter++) {
-        const next = nextOccurrence(task, cursor);
+        const next = nextScheduledAfter(task, cursor);
         if (!next || next >= endDate) break;
 
         events.push({
