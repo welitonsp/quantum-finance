@@ -3,6 +3,7 @@ import type { RecurringTask } from '../../shared/types/transaction';
 import { todayLocalISO } from '../../shared/lib/txDate';
 import { isExpense, isIncome } from '../../utils/transactionUtils';
 import { nextScheduledAfter } from './recurringDueDate';
+import { moduleCard } from '../../shared/components/ui/ModuleLayout';
 
 type AnnualExpense = { id: string; description: string; date: string; cents: number };
 
@@ -59,7 +60,7 @@ export default function AnnualExpenseCalendar({ tasks }: { tasks: RecurringTask[
   if (active.length === 0) {
     if (!incomeNotice) return null;
     return (
-      <section aria-label="Receitas anuais" className="rounded-2xl border border-quantum-border bg-quantum-card p-4 space-y-2">
+      <section aria-label="Receitas anuais" className={`${moduleCard} p-4 space-y-2`}>
         <h2 className="text-sm font-semibold text-quantum-fg">Receitas anuais</h2>
         {incomeNotice}
       </section>
@@ -73,7 +74,7 @@ export default function AnnualExpenseCalendar({ tasks }: { tasks: RecurringTask[
     .sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
 
   return (
-    <section aria-label="Próximas despesas anuais" className="rounded-2xl border border-quantum-border bg-quantum-card p-4 space-y-2">
+    <section aria-label="Próximas despesas anuais" className={`${moduleCard} p-4 space-y-2`}>
       <h2 className="text-sm font-semibold text-quantum-fg">Próximas despesas anuais</h2>
       <p className="text-xs text-quantum-fgMuted">
         Datas e valores do cadastro, sem confirmação de pagamento. A projeção não agenda essas despesas nos vencimentos.

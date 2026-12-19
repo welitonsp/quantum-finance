@@ -170,7 +170,7 @@ export default function TimelinePage({ uid, currentBalanceCents }: Props) {
   if (loadingTx || loadingRec) return <LoadingPage label="Carregando timeline..." />;
 
   return (
-    <div className="max-w-5xl mx-auto space-y-6">
+    <div className="quantum-page-workspace max-w-5xl mx-auto space-y-6">
       <PageHeader
         icon={CalendarRange}
         title="Timeline Financeira"
@@ -206,7 +206,7 @@ export default function TimelinePage({ uid, currentBalanceCents }: Props) {
 
       {/* Filtros da lista */}
       <div className="flex flex-wrap items-center gap-3">
-        <div className="flex items-center gap-1 bg-quantum-card/60 border border-quantum-border rounded-xl p-1">
+        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1 bg-quantum-card/60 border border-quantum-border rounded-xl p-1">
           {(Object.entries(FILTER_LABELS) as [EventFilter, string][]).map(([key, lbl]) => (
             <button
               key={key}

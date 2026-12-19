@@ -23,6 +23,7 @@ import type { Transaction, ModuleBalances, CreditCardWithMetrics } from '../../s
 import { useAgentAction } from '../../hooks/useAgentAction';
 import { ActionConfirmationSheet } from '../ai-agent/ActionConfirmationSheet';
 import type { ActionProposal } from '../../shared/schemas/agentSchemas';
+import { ModuleHeader, moduleCard } from '../../shared/components/ui/ModuleLayout';
 
 // ─── Helper de formatação ──────────────────────────────────────────────────────
 const MONTH_NAMES_PT = [
@@ -243,24 +244,14 @@ export default function PurchaseSimulator({ balances, onRegisterPurchase, credit
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ type: 'spring', stiffness: 300, damping: 28 }}
-      className="max-w-[900px] mx-auto px-4 md:px-6 py-8 space-y-6"
+      className="quantum-page-reading max-w-[900px] mx-auto px-4 md:px-6 py-8 space-y-6"
     >
       {/* Cabeçalho */}
-      <div className="flex items-center gap-3">
-        <div className="p-3 rounded-2xl bg-quantum-bgSecondary border border-quantum-border text-quantum-fgMuted">
-          <ShoppingCart className="w-6 h-6" />
-        </div>
-        <div>
-          <h1 className="text-xl font-semibold text-quantum-fg tracking-tight">Simulador de Compra</h1>
-          <p className="text-xs text-quantum-fgMuted font-medium">
-            Posso comprar isso agora?
-          </p>
-        </div>
-      </div>
+      <ModuleHeader icon={ShoppingCart} title="Simulador de Compra" subtitle="Posso comprar isso agora?" />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         {/* ── Painel de entrada ─────────────────────────────────────── */}
-        <div className="bg-quantum-bg/90 backdrop-blur-2xl border border-white/8 rounded-2xl p-5 space-y-4">
+        <div className={`${moduleCard} p-5 space-y-4`}>
           <h3 className="text-[11px] font-semibold text-quantum-fgMuted pb-2 border-b border-quantum-border flex items-center gap-2">
             <CreditCard className="w-3.5 h-3.5" /> Dados da Compra
           </h3>
@@ -490,7 +481,7 @@ export default function PurchaseSimulator({ balances, onRegisterPurchase, credit
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
-                className="bg-quantum-bg/90 backdrop-blur-2xl border border-white/8 rounded-2xl p-8 flex flex-col items-center justify-center gap-3 text-quantum-fgMuted min-h-[160px]"
+                className={`${moduleCard} p-8 flex flex-col items-center justify-center gap-3 text-quantum-fgMuted min-h-[160px]`}
               >
                 <ShoppingCart className="w-10 h-10 opacity-30" />
                 <p className="text-sm text-center">Informe o valor da compra para ver o veredito</p>
@@ -508,7 +499,7 @@ export default function PurchaseSimulator({ balances, onRegisterPurchase, credit
                 {(() => {
                   const meta = VERDICT_META[result.verdict];
                   return (
-                    <div className={`rounded-2xl border ${meta.bg} ${meta.border} p-5 space-y-3`}>
+                    <div className={`rounded-xl border ${meta.bg} ${meta.border} p-5 space-y-3`}>
                       <div className={`flex items-center gap-3 ${meta.text}`}>
                         {meta.icon}
                         <span className="text-base font-semibold">{meta.label}</span>
@@ -526,7 +517,7 @@ export default function PurchaseSimulator({ balances, onRegisterPurchase, credit
                 })()}
 
                 {/* Métricas */}
-                <div className="bg-quantum-bg/90 backdrop-blur-2xl border border-white/8 rounded-2xl p-5 space-y-3">
+                <div className={`${moduleCard} p-5 space-y-3`}>
                   <h3 className="text-[11px] font-semibold text-quantum-fgMuted pb-2 border-b border-quantum-border">
                     Resumo Financeiro
                   </h3>
@@ -577,7 +568,7 @@ export default function PurchaseSimulator({ balances, onRegisterPurchase, credit
 
                 {/* Impacto nas faturas */}
                 {result.invoiceImpact.length > 0 && (
-                  <div className="bg-quantum-bg/90 backdrop-blur-2xl border border-white/8 rounded-2xl p-5 space-y-3">
+                  <div className={`${moduleCard} p-5 space-y-3`}>
                     <h3 className="text-[11px] font-semibold text-quantum-fgMuted pb-2 border-b border-quantum-border flex items-center gap-2">
                       <TrendingUp className="w-3.5 h-3.5" /> Impacto nas Faturas
                     </h3>
