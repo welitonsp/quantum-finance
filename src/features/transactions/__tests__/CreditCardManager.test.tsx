@@ -98,4 +98,12 @@ describe('Cartões com histórico de lançamentos', () => {
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Pagar fatura' })).not.toBeInTheDocument();
   });
+
+  it('Ver faturas abre a tela de faturas do cartão e fecha de novo', () => {
+    render(<CreditCardManager uid="teste" historyCoverage="complete" transactions={[]} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Ver faturas' }));
+    expect(screen.getByRole('region', { name: `Faturas do cartão ${card.name}` })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar faturas' }));
+    expect(screen.queryByRole('region', { name: `Faturas do cartão ${card.name}` })).not.toBeInTheDocument();
+  });
 });
