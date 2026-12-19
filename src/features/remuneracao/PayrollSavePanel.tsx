@@ -2,6 +2,7 @@ import { useCallback, useId, useRef, useState, type FormEvent } from 'react';
 import PayrollSourceField from './PayrollSourceField';
 import type { RhnetPreview } from './readRhnetPayslip';
 import { savePayrollPreview } from './savePayrollPreview';
+import { moduleCard, modulePrimaryButton } from '../../shared/components/ui/ModuleLayout';
 
 export default function PayrollSavePanel({ uid, preview, onSaved }: { uid: string; preview: RhnetPreview; onSaved?: () => void }) {
   const id = useId();
@@ -29,7 +30,7 @@ export default function PayrollSavePanel({ uid, preview, onSaved }: { uid: strin
   const saved = result?.status === 'saved' || result?.status === 'already_saved';
   const review = result?.status === 'review_revision';
   const changeLabel = useCallback((next: string) => { setLabel(next); setResult(null); setConfirmed(false); }, []);
-  return <form onSubmit={event => { void submit(event); }} className="space-y-3 rounded-[20px] border border-quantum-border bg-quantum-card p-4 text-sm">
+  return <form onSubmit={event => { void submit(event); }} className={`space-y-3 ${moduleCard} p-4 text-sm`}>
     <h3 className="font-semibold">Salvar folha no histórico</h3>
     <p>O Quantum guarda os valores e as rubricas conferidas. O PDF não é enviado e nenhum lançamento é criado.</p>
     {!saved && <>
@@ -40,7 +41,7 @@ export default function PayrollSavePanel({ uid, preview, onSaved }: { uid: strin
       </label>
       {review && <p role="alert">Já existe uma folha diferente para essa fonte e competência. Mantive a versão salva. A conferência de retificações ainda não está disponível nesta tela.</p>}
       <button type="submit" disabled={saving || !label.trim() || !confirmed || review}
-        className="btn-quantum-primary min-h-11 rounded-xl px-4 py-2 font-semibold disabled:opacity-50">
+        className={`${modulePrimaryButton} min-h-11`}>
         {saving ? 'Salvando folha…' : 'Salvar folha'}
       </button>
     </>}

@@ -8,6 +8,7 @@ import { DebtPaymentError, debtPaymentsEnabled, registerPayrollInstallment } fro
 import {
   extractPayrollLoans, installmentPaidOn, loanAmortizationCents, loanDebtName, planLoanSync, type LoanPlan, type PayrollLoan,
 } from './payrollLoans';
+import { moduleCard, modulePrimaryButton, moduleSecondaryButton } from '../../shared/components/ui/ModuleLayout';
 
 type LoanUpdate = Extract<LoanPlan, { kind: 'update' }>;
 
@@ -97,7 +98,7 @@ export default function PayrollLoansSync({ uid, preview, format }: {
   const proposals = plan.filter((p): p is Extract<LoanPlan, { kind: 'propose' }> => p.kind === 'propose');
   const missing = plan.filter((p): p is Extract<LoanPlan, { kind: 'missing' }> => p.kind === 'missing');
 
-  return <section className="space-y-3 rounded-[20px] border border-quantum-border bg-quantum-card p-4" aria-label="Consignados em Dívidas">
+  return <section className={`space-y-3 ${moduleCard} p-4`} aria-label="Consignados em Dívidas">
     <h3 className="font-semibold">Consignados em Dívidas</h3>
     {loading && <p className="text-quantum-fgMuted">Carregando dívidas…</p>}
     {alreadyRegistered && <p role="alert">Parte destas parcelas já tinha sido registrada, talvez em outra janela. Nada foi lançado em dobro; confira o saldo em Dívidas.</p>}
@@ -108,7 +109,7 @@ export default function PayrollLoansSync({ uid, preview, format }: {
       </li>)}</ul>
       {historyEnabled && <p className="text-quantum-fgMuted">Cada parcela abate do saldo devedor a parte que amortiza a dívida e entra no histórico de pagamentos.</p>}
       {updateError && <p role="alert">Não foi possível atualizar todas as dívidas. Tente de novo.</p>}
-      <button type="button" disabled={applying} onClick={() => void applyUpdates()} className="rounded-lg border border-quantum-border px-3 py-2">
+      <button type="button" disabled={applying} onClick={() => void applyUpdates()} className={modulePrimaryButton}>
         {applying ? 'Atualizando…' : 'Atualizar parcelas em Dívidas'}
       </button>
     </div>}
@@ -171,10 +172,10 @@ function LoanProposal({ loan, startDate, format, onCreate }: {
     </div>
     {typeof state === 'object' && <p role="alert">{state.error}</p>}
     <div className="flex flex-wrap gap-2">
-      <button type="submit" disabled={state === 'saving'} className="rounded-lg border border-quantum-border px-3 py-2">
+      <button type="submit" disabled={state === 'saving'} className={modulePrimaryButton}>
         {state === 'saving' ? 'Criando…' : 'Criar dívida'}
       </button>
-      <button type="button" onClick={() => setState('skipped')} className="rounded-lg border border-quantum-border px-3 py-2">Agora não</button>
+      <button type="button" onClick={() => setState('skipped')} className={moduleSecondaryButton}>Agora não</button>
     </div>
   </form>;
 }
