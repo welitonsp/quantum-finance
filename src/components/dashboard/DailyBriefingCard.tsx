@@ -175,7 +175,7 @@ export function DailyBriefingCard({
   if (items.length === 0 && !forecastNotice) return null;
 
   return (
-    <div className="rounded-2xl border border-quantum-border bg-quantum-card p-4 space-y-3">
+    <div className="rounded-xl border border-quantum-border bg-quantum-card p-4 space-y-3">
       {/* Header */}
       <div className="flex items-center gap-2">
         <Sparkles className="h-4 w-4 text-quantum-accent" />
