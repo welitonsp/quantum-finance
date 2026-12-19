@@ -7,7 +7,7 @@ import {
   Search, Filter, X, SlidersHorizontal,
   TrendingUp, TrendingDown, Minus, Tag, ArrowUpDown,
   Layers, History, Download, AlertTriangle, Check,
-  ArrowRightLeft, RotateCcw,
+  ArrowRightLeft, RotateCcw, Wallet,
 } from 'lucide-react';
 import { transactionsToCSV, downloadCSV, generateMonthlyReportCSV } from '../../../utils/exportCSV';
 import type { Transaction } from '../../../shared/types/transaction';
@@ -26,6 +26,9 @@ interface ActiveFilter {
   label: string;
   clear: () => void;
 }
+
+/** Uma opção do filtro "Onde": uma conta ou um cartão. */
+export interface WhereOption { value: string; label: string; group: 'Contas' | 'Cartões' }
 
 interface TransactionToolbarProps {
   /** Filtro com erro: a exportação fica bloqueada para não gerar um CSV vazio ou errado. */
@@ -69,6 +72,11 @@ interface TransactionToolbarProps {
   // Risk filter
   filterRisk: RiskFilter;
   setFilterRisk: (v: RiskFilter) => void;
+
+  // "Onde": conta ou cartão (vazio = tudo)
+  filterWhere?: string;
+  setFilterWhere?: (v: string) => void;
+  whereOptions?: WhereOption[];
 
   // Server category filter
   serverCategoryFilter?: string | undefined;
@@ -135,6 +143,9 @@ export function TransactionToolbar({
   setFilterCat,
   filterOrigin,
   setFilterOrigin,
+  filterWhere = '',
+  setFilterWhere,
+  whereOptions = [],
   sortBy,
   setSortBy,
   groupBy,
@@ -309,6 +320,29 @@ export function TransactionToolbar({
             </button>
           ))}
         </div>
+
+        {/* Onde: conta ou cartão */}
+        {setFilterWhere && whereOptions.length > 0 && (
+          <div className="relative min-w-0 basis-full sm:basis-auto">
+            <Wallet className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-quantum-fgMuted" aria-hidden="true" />
+            <select
+              value={filterWhere}
+              onChange={e => setFilterWhere(e.target.value)}
+              aria-label="Onde: conta ou cartão"
+              className="input-quantum min-h-11 appearance-none py-2 pl-9 pr-3 text-xs font-semibold"
+            >
+              <option value="">Contas e cartões</option>
+              {(['Contas', 'Cartões'] as const).map(group => {
+                const items = whereOptions.filter(o => o.group === group);
+                return items.length > 0 && (
+                  <optgroup key={group} label={group}>
+                    {items.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+                  </optgroup>
+                );
+              })}
+            </select>
+          </div>
+        )}
 
         {/* Reconciliation quick-filter */}
         <div role="group" aria-label="Conciliação" className="flex min-w-0 flex-wrap gap-1 rounded-xl border border-quantum-border bg-quantum-bgSecondary p-1">
