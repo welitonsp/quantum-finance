@@ -9,6 +9,7 @@ import {
 } from './annualTaxSummary';
 import SeriousIllnessGuide from './SeriousIllnessGuide';
 import { deductionBasis, incomeBasis, type TaxBasis } from './taxBasis';
+import { moduleCard, modulePrimaryButton, moduleSecondaryButton } from '../../shared/components/ui/ModuleLayout';
 
 export default function AnnualTaxSummaryPanel({
   payroll, earnings, classification, onClassificationChange, income, onIncomeChange, onOpenInIR,
@@ -61,7 +62,7 @@ export default function AnnualTaxSummaryPanel({
       if (objectUrl) window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
     }
   }
-  return <section aria-labelledby={title} className="space-y-3 rounded-[20px] border border-quantum-border bg-quantum-card p-4">
+  return <section aria-labelledby={title} className={`space-y-3 ${moduleCard} p-4`}>
     <h3 id={title} className="font-semibold">Resumo para o Imposto de Renda</h3>
     <p className="text-sm text-quantum-fgMuted">Ano-calendário {payroll.year}, pelos valores da ficha. Serve para conferir o informe de rendimentos da fonte pagadora, que é o documento que vale na declaração. Quais proventos são isentos é escolha sua: confira no informe antes de declarar.</p>
     {!summary ? <p role="alert" className="text-sm">Os proventos ou descontos não fecham com os totais da ficha. Não foi possível montar o resumo.</p> : <>
@@ -74,9 +75,9 @@ export default function AnnualTaxSummaryPanel({
       </dl>
       {summary.earnings.unclassified !== 0n && <p className="text-sm">Há {formatPayrollReportMoney(summary.earnings.unclassified)} em proventos sem tipo. Se parte for 13º, marque em Composição dos proventos para que ele saia dos rendimentos e entre na linha do 13º.</p>}
       <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={suggestIncome} className="rounded border border-quantum-fgMuted px-3 py-2 text-sm">Sugerir tributação dos proventos pelo nome</button>
+        <button type="button" onClick={suggestIncome} className={moduleSecondaryButton}>Sugerir tributação dos proventos pelo nome</button>
         {incomeClassified && <button type="button" onClick={() => { setIncomeSuggestionCount(null); onIncomeChange(emptyIncomeTaxClassification); }}
-          className="rounded border border-quantum-fgMuted px-3 py-2 text-sm">Limpar tributação dos proventos</button>}
+          className={moduleSecondaryButton}>Limpar tributação dos proventos</button>}
       </div>
       {incomeSuggestionCount !== null && <p className="text-sm">{incomeSuggestionCount === 0
         ? 'Nenhum provento a revisar teve nome reconhecido. Marque os restantes à mão.'
@@ -110,9 +111,9 @@ export default function AnnualTaxSummaryPanel({
         </div>)}
       </dl>
       <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={suggest} className="rounded border border-quantum-fgMuted px-3 py-2 text-sm">Sugerir tipos dos descontos pelo nome</button>
+        <button type="button" onClick={suggest} className={moduleSecondaryButton}>Sugerir tipos dos descontos pelo nome</button>
         {classified && <button type="button" onClick={() => { setSuggestionCount(null); onClassificationChange(emptyTaxClassification); }}
-          className="rounded border border-quantum-fgMuted px-3 py-2 text-sm">Limpar tipos dos descontos</button>}
+          className={moduleSecondaryButton}>Limpar tipos dos descontos</button>}
       </div>
       {suggestionCount !== null && <p className="text-sm">{suggestionCount === 0
         ? 'Nenhum desconto sem tipo teve nome reconhecido. Classifique os restantes à mão.'
@@ -137,11 +138,11 @@ export default function AnnualTaxSummaryPanel({
           </li>)}
         </ul>
       </details>}
-      <button type="button" onClick={download} className="rounded border border-quantum-fgMuted px-3 py-2 text-sm">Baixar resumo em CSV</button>
+      <button type="button" onClick={download} className={moduleSecondaryButton}>Baixar resumo em CSV</button>
       <p className="text-sm text-quantum-fgMuted">O arquivo traz só o ano, os itens acima e os totais. Não inclui descrições das rubricas, nome, CPF nem o PDF original.</p>
       {downloadError && <p role="alert" className="text-sm">Não foi possível baixar o resumo. Tente novamente.</p>}
       {onOpenInIR && <button type="button" onClick={() => onOpenInIR(summary)}
-        className="rounded border border-quantum-accent px-3 py-2 text-sm text-quantum-accent">Simular o ajuste anual na aba Imposto de Renda</button>}
+        className={modulePrimaryButton}>Simular o ajuste anual na aba Imposto de Renda</button>}
     </>}
   </section>;
 }

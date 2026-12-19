@@ -3,6 +3,7 @@ import { annualMonths, type AnnualPayroll } from './parseRhnetAnnual';
 import { annualPayrollPdf } from './annualPayrollPdf';
 import { annualPayrollCsv, annualPayrollReport, formatPayrollReportMoney } from './annualPayrollReport';
 import { earningTypeLabels, earningTypes, type EarningChoices, type EarningType } from './annualEarningsComposition';
+import { moduleCard, moduleSecondaryButton } from '../../shared/components/ui/ModuleLayout';
 
 export default function AnnualPayrollReportPanel({ payroll, choices = {} }: { payroll: AnnualPayroll; choices?: EarningChoices }) {
   const title = useId();
@@ -40,7 +41,7 @@ export default function AnnualPayrollReportPanel({ payroll, choices = {} }: { pa
       if (objectUrl) window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
     }
   }
-  return <section aria-labelledby={title} className="space-y-3 rounded-[20px] border border-quantum-border bg-quantum-card p-4">
+  return <section aria-labelledby={title} className={`space-y-3 ${moduleCard} p-4`}>
     <h3 id={title} className="font-semibold">Relatório de rubricas</h3>
     <p className="text-sm text-quantum-fgMuted">Consulte os valores da ficha, não os depósitos. Os subtotais abaixo refletem só as rubricas exibidas.</p>
     <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
@@ -103,8 +104,8 @@ export default function AnnualPayrollReportPanel({ payroll, choices = {} }: { pa
         </table>
       </div>
     </>}
-    <button type="button" disabled={!rows.length} className="rounded border border-quantum-fgMuted px-3 py-2 text-sm disabled:opacity-50" onClick={() => download('csv')}>Baixar CSV do recorte</button>
-    <button type="button" disabled={!rows.length} className="ml-2 rounded border border-quantum-fgMuted px-3 py-2 text-sm disabled:opacity-50" onClick={() => download('pdf')}>Baixar PDF do recorte</button>
+    <button type="button" disabled={!rows.length} className={moduleSecondaryButton} onClick={() => download('csv')}>Baixar CSV do recorte</button>
+    <button type="button" disabled={!rows.length} className={`ml-2 ${moduleSecondaryButton}`} onClick={() => download('pdf')}>Baixar PDF do recorte</button>
     <p className="text-sm text-quantum-fgMuted">Os arquivos incluem período, código, natureza, valor e tipo de provento das linhas exibidas. Não incluem descrição, nome, CPF nem o PDF original.</p>
     {downloadError && <p role="alert" className="text-sm">Não foi possível baixar o relatório. Tente novamente.</p>}
   </section>;
