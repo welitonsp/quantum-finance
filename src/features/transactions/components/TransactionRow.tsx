@@ -1,10 +1,10 @@
 // src/features/transactions/components/TransactionRow.tsx
-import React from 'react';
+import React, { createContext, useContext } from 'react';
 import toast from 'react-hot-toast';
 import { motion } from 'framer-motion';
 import {
   CheckSquare, Square, ArrowUpRight, ArrowDownRight, ArrowRightLeft,
-  Edit3, Trash2, History, AlertTriangle, Check, ShieldAlert, CreditCard,
+  Edit3, Trash2, History, AlertTriangle, Check, ShieldAlert, CreditCard, Landmark,
 } from 'lucide-react';
 import type { Transaction } from '../../../shared/types/transaction';
 import { fromCentavos, type Centavos } from '../../../shared/types/money';
@@ -20,6 +20,37 @@ import { formatCurrency } from '../../../utils/formatters';
 import { getCategoryStyle as catStyle } from '../../../shared/lib/categoryStyles';
 import { formatDateShort, RUNNING_BALANCE_HELP } from '../transactionGroupUtils';
 import { visibleTags } from '../tagUtils';
+import type { Names } from '../movementSearch';
+
+// ─── Onde: conta ou cartão ────────────────────────────────────────────────────
+
+/** Nomes de contas e cartões para o selo de cada linha. Sem provedor, nenhum selo. */
+export const TransactionNamesContext = createContext<Names>({});
+
+export interface WhereBadge { kind: 'account' | 'card' | 'invoice'; label: string; title: string }
+
+/**
+ * Selo que diz onde o lançamento aconteceu. O pagamento de fatura sai da conta
+ * e abate o cartão, então é marcado como tal. Transferência já tem selo próprio.
+ * Sem nome conhecido para a conta, não há selo (evita mostrar um id).
+ */
+export function whereBadgeFor(tx: Transaction, names: Names): WhereBadge | null {
+  if (tx.type === 'transferencia') return null;
+  const card = tx.cardId ? (names.cards?.get(tx.cardId) ?? 'Cartão') : null;
+  const account = tx.accountId ? names.accounts?.get(tx.accountId) : undefined;
+  if (card && tx.paidInvoiceMonth !== undefined) {
+    return {
+      kind: 'invoice',
+      label: `Fatura ${card}`,
+      title: account
+        ? `Pagamento da fatura do cartão ${card}, saiu da conta ${account}`
+        : `Pagamento da fatura do cartão ${card}`,
+    };
+  }
+  if (card) return { kind: 'card', label: card, title: `Lançado no cartão ${card}` };
+  if (account) return { kind: 'account', label: account, title: `Lançado na conta ${account}` };
+  return null;
+}
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -51,6 +82,7 @@ export const TransactionRow = React.memo(function TransactionRow({
   const cs              = catStyle(tx.category ?? 'Diversos');
   const tags            = visibleTags(tx.tags);
   const runningIsPositive = (runningBalanceCents ?? 0) >= 0;
+  const where           = whereBadgeFor(tx, useContext(TransactionNamesContext));
 
   return (
     <motion.div
@@ -104,6 +136,22 @@ export const TransactionRow = React.memo(function TransactionRow({
           <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-md border ${cs.bg} ${cs.text} ${cs.border}`}>
             {tx.category ?? 'Diversos'}
           </span>
+          {where && (
+            <span
+              className={`inline-flex max-w-[12rem] items-center gap-1 truncate rounded-md border px-1.5 py-0.5 text-[11px] font-semibold ${
+                where.kind === 'account'
+                  ? 'border-quantum-border bg-quantum-bgSecondary text-quantum-fgMuted'
+                  : 'border-orange-500/25 bg-orange-500/10 text-orange-400'
+              }`}
+              title={where.title}
+              aria-label={where.title}
+            >
+              {where.kind === 'account'
+                ? <Landmark className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
+                : <CreditCard className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />}
+              <span className="truncate">{where.label}</span>
+            </span>
+          )}
           {tags.length > 0 && (
             <span className="inline-flex flex-wrap items-center gap-1" aria-label="Etiquetas">
               {tags.slice(0, 3).map(tag => (

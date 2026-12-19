@@ -3,7 +3,7 @@ import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { Transaction } from '../../../shared/types/transaction';
 import type { Centavos } from '../../../shared/types/money';
-import { useTransactionFilters } from './useTransactionFilters';
+import { matchesWhere, useTransactionFilters, whereAccount, whereCard } from './useTransactionFilters';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -324,5 +324,57 @@ describe('Ordem e rótulos no extrato', () => {
     const { result } = renderHook(() => useTransactionFilters(base, []));
     act(() => result.current.setFilterType('transferencia'));
     expect(result.current.activeFilters[0]?.label).toContain('Transferências');
+  });
+});
+
+// ─── Onde: conta ou cartão ────────────────────────────────────────────────────
+
+describe('useTransactionFilters — filtro "Onde" (conta ou cartão)', () => {
+  const onde = [
+    tx({ id: 'conta',    type: 'saida', accountId: 'acc-1', description: 'Padaria' }),
+    tx({ id: 'cartao',   type: 'saida', cardId: 'card-1', description: 'Mercado no cartão' }),
+    tx({ id: 'fatura',   type: 'saida', accountId: 'acc-1', cardId: 'card-1', paidInvoiceMonth: '2026-05', description: 'Fatura paga' }),
+    tx({ id: 'transf',   type: 'transferencia', fromAccountId: 'acc-2', toAccountId: 'acc-1', description: 'Transferência' }),
+    tx({ id: 'outra',    type: 'entrada', accountId: 'acc-2', description: 'Salário' }),
+  ];
+  const names = { accounts: new Map([['acc-1', 'Itaú'], ['acc-2', 'Nubank']]), cards: new Map([['card-1', 'PERSONALITE']]) };
+
+  it('conta mostra os lançamentos dela, o pagamento de fatura e as transferências que passam por ela', () => {
+    const { result } = renderHook(() => useTransactionFilters(onde, [], names));
+    act(() => result.current.setFilterWhere(whereAccount('acc-1')));
+    expect(result.current.filtered.map(t => t.id).sort()).toEqual(['conta', 'fatura', 'transf']);
+  });
+
+  it('cartão mostra só o que está ligado ao cartão', () => {
+    const { result } = renderHook(() => useTransactionFilters(onde, [], names));
+    act(() => result.current.setFilterWhere(whereCard('card-1')));
+    expect(result.current.filtered.map(t => t.id).sort()).toEqual(['cartao', 'fatura']);
+  });
+
+  it('chip mostra o nome e limpar volta a mostrar tudo', () => {
+    const { result } = renderHook(() => useTransactionFilters(onde, [], names));
+    act(() => result.current.setFilterWhere(whereCard('card-1')));
+    const chip = result.current.activeFilters.find(f => f.id === 'where');
+    expect(chip?.label).toBe('Cartão PERSONALITE');
+    act(() => chip!.clear());
+    expect(result.current.filtered).toHaveLength(onde.length);
+  });
+
+  it('filtro salvo guarda e reaplica o "Onde"; filtro antigo sem o campo volta a tudo', () => {
+    const { result } = renderHook(() => useTransactionFilters(onde, [], names));
+    act(() => result.current.setFilterWhere(whereAccount('acc-2')));
+    const saved = result.current.snapshot;
+    expect(saved.filterWhere).toBe('account:acc-2');
+    act(() => result.current.clearAllFilters());
+    act(() => result.current.applySnapshot(saved));
+    expect(result.current.filtered.map(t => t.id).sort()).toEqual(['outra', 'transf']);
+    const { filterWhere: _ignored, ...antigo } = saved;
+    act(() => result.current.applySnapshot(antigo));
+    expect(result.current.filtered).toHaveLength(onde.length);
+  });
+
+  it('valor vazio ou desconhecido não filtra', () => {
+    expect(matchesWhere(onde[0]!, '')).toBe(true);
+    expect(matchesWhere(onde[0]!, 'outro:1')).toBe(true);
   });
 });
