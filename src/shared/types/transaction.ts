@@ -68,6 +68,12 @@ export interface Transaction {
   competencia?: string;
   /** YYYY-MM do período de fatura quitado. Presente apenas em transações de pagamento de fatura; exclui a transação do cálculo de fatura aberta. */
   paidInvoiceMonth?: string;
+  /**
+   * Calculado no app, nunca gravado: pagamento de fatura cuja fatura não tem
+   * nenhuma compra lançada no Quantum. Enquanto for assim, o pagamento conta
+   * como gasto (senão o mês parece mais barato do que foi). Ver lib/invoiceDetail.ts.
+   */
+  invoiceWithoutDetail?: boolean;
 }
 
 export interface ParsedTransaction extends Omit<Transaction, 'id' | 'uid' | 'createdAt' | 'updatedAt'> {
