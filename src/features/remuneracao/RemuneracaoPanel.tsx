@@ -222,7 +222,7 @@ function Reader({ uid, mode, onOpenInIR, onSwitchMode }: {
         {SAVE_ENABLED ? 'Voltar às folhas salvas' : 'Limpar conferência'}
       </button>}
     </div>
-    {browsing && <SavedPayrollView uid={uid} mode={mode} />}
+    {browsing && <SavedPayrollView uid={uid} mode={mode} onOpenInIR={onOpenInIR} />}
     {!browsing && state.type === 'idle' && <article className="rounded-[20px] border border-quantum-border bg-quantum-card p-4">
       {mode === 'monthly'
         ? <FileText aria-hidden="true" className="h-5 w-5 text-quantum-fgMuted" />

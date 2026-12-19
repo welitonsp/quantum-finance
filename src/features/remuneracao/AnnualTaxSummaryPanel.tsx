@@ -3,7 +3,7 @@ import type { AnnualPayroll } from './parseRhnetAnnual';
 import type { EarningChoices } from './annualEarningsComposition';
 import { formatPayrollReportMoney } from './annualPayrollReport';
 import {
-  annualTaxSummary, annualTaxSummaryCsv, emptyIncomeTaxClassification, emptyTaxClassification, incomeTaxLabels,
+  annualTaxSummary, annualTaxSummaryCsv, canSimulatePayroll, emptyIncomeTaxClassification, emptyTaxClassification, incomeTaxLabels,
   incomeTaxTypes, suggestIncomeTaxClassification, suggestTaxClassification, taxDeductionLabels, taxDeductionTypes,
   type AnnualTaxSummary, type IncomeTaxClassification, type TaxClassification,
 } from './annualTaxSummary';
@@ -140,7 +140,10 @@ export default function AnnualTaxSummaryPanel({
       <button type="button" onClick={download} className="rounded border border-quantum-fgMuted px-3 py-2 text-sm">Baixar resumo em CSV</button>
       <p className="text-sm text-quantum-fgMuted">O arquivo traz só o ano, os itens acima e os totais. Não inclui descrições das rubricas, nome, CPF nem o PDF original.</p>
       {downloadError && <p role="alert" className="text-sm">Não foi possível baixar o resumo. Tente novamente.</p>}
-      {onOpenInIR && <button type="button" onClick={() => onOpenInIR(summary)}
+      {onOpenInIR && !canSimulatePayroll(summary) && <p role="alert" className="text-sm">
+        Há totais negativos ou fora do limite de cálculo. Confira os estornos e as categorias antes de simular.
+      </p>}
+      {onOpenInIR && canSimulatePayroll(summary) && <button type="button" onClick={() => onOpenInIR(summary)}
         className="rounded border border-quantum-accent px-3 py-2 text-sm text-quantum-accent">Simular o ajuste anual na aba Imposto de Renda</button>}
     </>}
   </section>;

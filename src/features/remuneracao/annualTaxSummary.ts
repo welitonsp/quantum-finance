@@ -145,11 +145,20 @@ export function annualTaxSummary(
   };
 }
 
-export type AnnualTaxSummary = NonNullable<ReturnType<typeof annualTaxSummary>>;
+export type AnnualTaxSummary = NonNullable<ReturnType<typeof annualTaxSummary>> & {
+  savedCoverage?: { months: number; sources: number };
+};
 
 const plain = (cents: bigint) => formatPayrollReportMoney(cents).replace(/^(-?)R\$ /, '$1').replace(/\./g, '');
 
 // Só rótulos fixos e totais: nenhuma descrição de rubrica, nome ou documento.
+// Estornos podem deixar uma categoria negativa. Não converter para zero
+// nem enviar ao simulador, que aceita somente valores anuais não negativos.
+export function canSimulatePayroll(summary: AnnualTaxSummary) {
+  return [summary.earnings.decimo, ...Object.values(summary.income), ...Object.values(summary.deductions)]
+    .every(n => n >= 0n && n <= BigInt(Number.MAX_SAFE_INTEGER));
+}
+
 export function annualTaxSummaryCsv(summary: AnnualTaxSummary) {
   if (!/^20\d{2}$/.test(summary.year)) return null;
   const lines: [string, bigint][] = [

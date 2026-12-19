@@ -73,7 +73,7 @@ const VERIFIED = '2026-12-16';
 export const RULES_2026: TaxRuleSet = Object.freeze({
   calendarYear: 2026,
   fiscalYear: 2027,
-  version: 'irpf-2026.1',
+  version: 'irpf-2026.2',
   status: 'ACTIVE',
   monthly: {
     brackets: [
@@ -119,6 +119,7 @@ export const RULES_2026: TaxRuleSet = Object.freeze({
     { ruleId: 'irpf.2026.anual.isencao65', norm: 'Lei 7.713/1988 (red. Lei 13.149/2015)', provision: 'art. 6º, XV, i (R$ 1.903,98 por mês de direito, somados no ajuste)', url: PLANALTO_7713, verifiedOn: '2026-12-17' },
     { ruleId: 'irpf.2026.anual.isencao65.13', norm: 'Decreto 9.580/2018 (RIR/2018)', provision: 'art. 700, IV, c/c art. 711 (no 13º, tributado à parte, admite-se a parcela isenta de aposentadoria, pensão, reserva remunerada ou reforma a partir do mês dos 65 anos; também IN RFB 1.500/2014, art. 13, § 6º, II)', url: PLANALTO_RIR2018, verifiedOn: '2026-12-17' },
     { ruleId: 'irpf.2026.anual.tabela', norm: 'Lei 11.482/2007', provision: 'art. 1º, parágrafo único', url: RFB_2026, verifiedOn: VERIFIED },
+    { ruleId: 'irpf.2026.anual.triagem', norm: 'Lei 9.250/1995 (incl. Lei 15.270/2025)', provision: 'art. 16-A (triagem de altas rendas)', url: PLANALTO_15270, verifiedOn: '2026-12-18' },
     { ruleId: 'irpf.2026.anual.reducao', norm: 'Lei 9.250/1995 (incl. Lei 15.270/2025)', provision: 'art. 11-A', url: PLANALTO_15270, verifiedOn: VERIFIED },
     { ruleId: 'irpf.2026.anual.simplificado', norm: 'Lei 9.250/1995 (red. Lei 15.270/2025)', provision: 'art. 10, X', url: PLANALTO_9250, verifiedOn: VERIFIED },
     { ruleId: 'irpf.2026.anual.dependente', norm: 'Lei 9.250/1995', provision: 'art. 8º, II, c', url: PLANALTO_9250, verifiedOn: VERIFIED },

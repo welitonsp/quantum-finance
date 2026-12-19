@@ -11,7 +11,7 @@
  * - "Outros descontos" (consignado, associação…) não são dedutíveis e são ignorados.
  */
 
-import type { AnnualTaxSummary } from '../../remuneracao/annualTaxSummary';
+import { canSimulatePayroll, type AnnualTaxSummary } from '../../remuneracao/annualTaxSummary';
 import type { AnnualInput } from './taxEngine';
 
 export interface PayrollTaxPrefill {
@@ -26,21 +26,26 @@ function cents(value: bigint, field: string): number {
 
 export function prefillFromPayrollSummary(summary: AnnualTaxSummary): PayrollTaxPrefill | null {
   const calendarYear = Number(summary.year);
-  if (!/^20\d{2}$/.test(summary.year)) return null;
+  if (!canSimulatePayroll(summary) || !/^20\d{2}$/.test(summary.year)) return null;
   const d = summary.deductions;
   const missingData: string[] = [];
-  if (summary.income.pending > 0n) {
+  const coverage = summary.savedCoverage;
+  if (coverage && coverage.months < 12) missingData.push(`Apenas ${coverage.months} de 12 meses salvos. Confira o informe anual da fonte.`);
+  if (coverage && coverage.sources > 1) missingData.push('Somente a fonte selecionada foi incluída. Confira os informes das demais fontes.');
+  if (summary.income.pending !== 0n || summary.pendingIncome > 0) {
     missingData.push('Há rendimentos da ficha ainda sem classificação (tributável ou isento): ficaram fora da base.');
   }
-  if (summary.earnings.unclassified > 0n) {
+  if (summary.earnings.unclassified !== 0n) {
     missingData.push('Há proventos sem tipo (regular, extra ou 13º) na Composição dos proventos.');
   }
-  if (d.pending > 0n) {
+  if (d.pending !== 0n || summary.pendingDeductions > 0) {
     missingData.push('Há descontos da ficha ainda a revisar: ficaram fora do imposto retido e das deduções.');
   }
   return {
     input: {
       calendarYear,
+      otherIncomeCents: cents(summary.income.exempt, 'rendimentos isentos'),
+      unclassifiedIncomeCents: cents(summary.income.pending, 'rendimentos a revisar'),
       taxableIncomeCents: cents(summary.income.taxable, 'rendimentos tributáveis'),
       withholdingCents: cents(d.withheld, 'imposto retido'),
       officialPensionCents: cents(d.officialPension, 'previdência oficial'),

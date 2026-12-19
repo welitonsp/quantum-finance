@@ -11,7 +11,7 @@ import type { PayrollTaxPrefill } from './tax/fromPayrollSummary';
 
 type MoneyField =
   | 'taxable' | 'withholding' | 'prepayments' | 'official' | 'private' | 'health' | 'alimony'
-  | 'decimo' | 'decimoWithholding' | 'retire65' | 'retire65Decimo';
+  | 'otherIncome' | 'decimo' | 'decimoWithholding' | 'retire65' | 'retire65Decimo';
 
 const LABELS: Record<MoneyField, string> = {
   taxable: 'Rendimentos tributáveis no ano (sem o 13º)',
@@ -21,6 +21,7 @@ const LABELS: Record<MoneyField, string> = {
   private: 'Previdência complementar',
   health: 'Despesas médicas e plano de saúde',
   alimony: 'Pensão alimentícia judicial',
+  otherIncome: 'Outros rendimentos isentos ou exclusivos (sem o 13º e sem valores já informados)',
   decimo: '13º salário',
   decimoWithholding: 'Imposto retido sobre o 13º',
   retire65: 'Proventos de aposentadoria, pensão, reserva ou reforma a partir do mês dos 65 anos (sem o 13º)',
@@ -36,6 +37,7 @@ const toText = (cents: number | undefined) =>
 function initialFields(prefill?: PayrollTaxPrefill): Record<MoneyField, string> {
   const i = prefill?.input;
   return {
+    otherIncome: toText(i?.otherIncomeCents),
     taxable: toText(i?.taxableIncomeCents), withholding: toText(i?.withholdingCents), prepayments: toText(i?.prepaymentsCents),
     official: toText(i?.officialPensionCents), private: toText(i?.privatePensionCents), health: toText(i?.healthCents),
     alimony: toText(i?.alimonyCents), decimo: toText(i?.exclusive?.decimoCents),
@@ -54,7 +56,7 @@ export default function AnnualAdjustmentPanel({ prefill, uid = '' }: { prefill?:
   const [education, setEducation] = useState<string[]>(['']);
   const [showTrace, setShowTrace] = useState(false);
   const [optionalOpen] = useState(() =>
-    (['alimony', 'private', 'prepayments', 'decimo', 'decimoWithholding', 'retire65', 'retire65Decimo'] as const).some(f => fields[f] !== ''));
+    (['alimony', 'private', 'prepayments', 'otherIncome', 'decimo', 'decimoWithholding', 'retire65', 'retire65Decimo'] as const).some(f => fields[f] !== ''));
 
   const parsed = useMemo(() => {
     const errors: string[] = [];
@@ -81,6 +83,7 @@ export default function AnnualAdjustmentPanel({ prefill, uid = '' }: { prefill?:
     if (r65Decimo > money('decimo')) errors.push(`${LABELS.retire65Decimo}: não pode passar do 13º salário`);
     const input: AnnualInput = {
       calendarYear,
+      otherIncomeCents: money('otherIncome'), unclassifiedIncomeCents: prefill?.input.unclassifiedIncomeCents ?? 0,
       taxableIncomeCents: money('taxable'), withholdingCents: money('withholding'), prepaymentsCents: money('prepayments'),
       officialPensionCents: money('official'), privatePensionCents: money('private'), healthCents: money('health'),
       alimonyCents: money('alimony'), dependents: deps ?? 0, educationByPersonCents: educationCents,
@@ -88,19 +91,20 @@ export default function AnnualAdjustmentPanel({ prefill, uid = '' }: { prefill?:
       ...(r65 > 0 || r65Decimo > 0 ? { retirement65: { incomeCents: r65, months: months !== null && months <= 12 ? months : 0, decimoCents: r65Decimo } } : {}),
     };
     return { input, errors: [...new Set(errors)] };
-  }, [fields, dependents, education, calendarYear, months65]);
+  }, [fields, dependents, education, calendarYear, months65, prefill]);
 
-  const result = useMemo(
-    () => (hasRules && parsed.errors.length === 0 && parsed.input.taxableIncomeCents > 0 ? computeAnnualAdjustment(parsed.input) : null),
+  const computed = useMemo(
+    () => (hasRules && parsed.errors.length === 0 ? computeAnnualAdjustment(parsed.input) : null),
     [parsed, hasRules],
   );
+  const result = parsed.input.taxableIncomeCents > 0 || computed?.status === 'blocked' ? computed : null;
   // Itens da ficha ainda a revisar também deixam o resultado parcial.
   const partial = result?.status === 'partial' || (prefill?.missingData.length ?? 0) > 0;
   const prefillMissing = prefill?.missingData.length ?? 0;
   // Deixa o resultado do motor disponível para o chat da Quantum AI (só em memória).
   useEffect(() => {
     const snapshot = result ? snapshotFromResult(result) : null;
-    rememberTaxSimulation(uid, snapshot ? { ...snapshot, missingCount: snapshot.missingCount + prefillMissing } : null);
+    rememberTaxSimulation(uid, snapshot ? { ...snapshot, status: prefillMissing ? 'partial' : snapshot.status, missingCount: snapshot.missingCount + prefillMissing } : null);
   }, [uid, result, prefillMissing]);
   const missing = [...(prefill?.missingData ?? []), ...(result?.missingData ?? [])];
   const depCount = parsed.input.dependents ?? 0;
@@ -123,7 +127,7 @@ export default function AnnualAdjustmentPanel({ prefill, uid = '' }: { prefill?:
         <div>
           <h2 id={title} className="text-lg font-semibold text-quantum-fg lg:text-xl">Ajuste anual {calendarYear} (declaração de {calendarYear + 1})</h2>
           <p className="mt-1 max-w-prose text-sm leading-relaxed text-quantum-fgMuted">
-            Simulação pela tabela e pelos redutores da Lei 15.270/2025, comparando declaração completa e simplificada.
+            {hasRules && 'Simulação pela tabela e pelos redutores da Lei 15.270/2025, comparando declaração completa e simplificada. '}
             É orientação: confira com o informe de rendimentos e com o programa da Receita. Nada aqui é salvo nem vira lançamento.
           </p>
           {prefill && <p className="mt-1 text-sm text-quantum-accent">Valores preenchidos pela ficha anual da Remuneração. Confira antes de usar.</p>}
@@ -143,6 +147,9 @@ export default function AnnualAdjustmentPanel({ prefill, uid = '' }: { prefill?:
         </p>
       )}
 
+      {(!result || !result.best) && missing.length > 0 && <ul className="list-disc pl-5 text-sm">
+        {missing.map(m => <li key={m}>{m}</li>)}
+      </ul>}
       {result && result.status === 'blocked' && (
         <p role="status" className="text-sm text-[var(--q-badge-warning-fg)]">{result.warnings.join(' ')}</p>
       )}
@@ -157,7 +164,7 @@ export default function AnnualAdjustmentPanel({ prefill, uid = '' }: { prefill?:
               : <Figure label="Imposto a pagar estimado" value={formatBRL(result.projectedTaxDueCents)} tone={result.projectedTaxDueCents > 0 ? 'bad' : 'neutral'} />}
           </div>
           <p className="text-sm text-quantum-fg">
-            Modalidade mais vantajosa: <strong>{result.best.model === 'complete' ? 'completa' : 'simplificada'}</strong>
+            {partial ? 'Comparação provisória com os dados informados' : 'Modalidade mais vantajosa'}: <strong>{result.best.model === 'complete' ? 'completa' : 'simplificada'}</strong>
             {' '}(completa {formatBRL(result.complete.assessedTaxCents)} · simplificada {formatBRL(result.simplified.assessedTaxCents)}).
           </p>
           {result.retirement65Exempt.totalCents > 0 && (
@@ -168,6 +175,7 @@ export default function AnnualAdjustmentPanel({ prefill, uid = '' }: { prefill?:
             </p>
           )}
           {partial && <p className="text-sm text-[var(--q-badge-warning-fg)]">Resultado parcial.</p>}
+          {partial && <p className="text-sm">Confira as pendências antes de usar o planejamento e o guia de preenchimento.</p>}
           {missing.length > 0 && (
             <ul className="list-disc space-y-1 pl-5 text-sm text-[var(--q-badge-warning-fg)]">
               {missing.map(m => <li key={m}>{m}</li>)}
@@ -197,8 +205,10 @@ export default function AnnualAdjustmentPanel({ prefill, uid = '' }: { prefill?:
               </ul>
             </div>
           )}
-          <TaxPlanningPanel input={parsed.input} />
-          <FilingGuidePanel input={parsed.input} result={result} />
+          {!partial && <>
+            <TaxPlanningPanel input={parsed.input} />
+            <FilingGuidePanel input={parsed.input} result={result} />
+          </>}
         </div>
       )}
 
@@ -215,8 +225,9 @@ export default function AnnualAdjustmentPanel({ prefill, uid = '' }: { prefill?:
 
       <details className="space-y-3" open={optionalOpen}>
         <summary className="min-h-11 cursor-pointer py-2 text-sm font-medium text-quantum-accent">Outras deduções, 13º e pagamentos antecipados</summary>
+        <p className="mt-2 text-sm text-quantum-fgMuted">Outros rendimentos e o 13º entram apenas na verificação do limite de altas rendas. Não repita valores incluídos nos tributáveis.</p>
         <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {(['alimony', 'private', 'prepayments', 'decimo', 'decimoWithholding'] as const).map(moneyInput)}
+          {(['alimony', 'private', 'prepayments', 'otherIncome', 'decimo', 'decimoWithholding'] as const).map(moneyInput)}
         </div>
 
       <fieldset className="mt-3 space-y-2">
