@@ -121,6 +121,25 @@ O motor já recebe totais da folha e campos manuais. A comparação familiar atu
 | TAX-025–033 | Posso destinar parte do imposto? | Verificar fundos da infância e da pessoa idosa, cultura, audiovisual, esporte, reciclagem, Pronon e Pronas/PCD por vigência, projeto aprovado, limites conjuntos e individuais e momento da doação. Não apresentar destinação como lucro. |
 | TAX-034–044 | Posso confiar no resultado? | Exibir pendências antes de valores. Chat explica apenas cenários calculados. Registrar versão, fonte, memória, teste de fronteira e confronto com programa oficial do exercício quando disponível. Suspender recomendações afetadas por regra pendente, renda incompleta ou regime não coberto. |
 
+### Extrato → IR: usar o pagamento sem lançar de novo (TAX-013/021)
+
+**Experiência.** A importação bancária segue normalmente. Após gravar as movimentações, mostrar só um resumo opcional quando houver sugestões: “Encontramos possíveis despesas para o IR” → **Ver no IR**. Não fazer a pessoa classificar uma lista no importador. No IR, exibir um cartão compacto **Pagamentos do extrato** para o ano selecionado, com contagem de sugestões, resumo do que já entrou na simulação e dois jeitos de agir:
+
+1. **Revisar sugestões.** O reconhecimento inicial de saúde e educação reaproveita a triagem existente. Mostrar data, estabelecimento, valor e motivo da sugestão. Revisar beneficiário, comprovante e valores quando necessário. Permitir confirmar vários pagamentos selecionados e sem pendências de uma vez, ignorar ou desfazer. Itens ambíguos ficam para conferência, nunca pré-marcados para inclusão.
+2. **Buscar um pagamento.** Mesmo sem sugestão, buscar no histórico do próprio titular por nome, período ou valor e selecionar um pagamento já registrado. Se não houver lançamento, orientar a registrá-lo uma vez em Movimentações, sem criar um extrato paralelo no IR. A entrada manual usa a mesma conferência e as mesmas restrições do caminho automático.
+
+**Integração.** Vincular pelo identificador canônico da movimentação, ano-calendário e titular. Não criar nova movimentação nem copiar dados do extrato para um serviço externo. Só o valor líquido conferido que o usuário mandar incluir compõe a base da simulação; a tela identifica a origem e permite remover. Resolver conflitos com valores informados manualmente, folha/informe, estornos, reembolsos e documentos mistos antes de somar; quando não for possível separar com segurança, marcar pendência. Transferências e pagamentos de fatura não são a despesa original. O motor existente decide a parcela aproveitável conforme a regra homologada e o modelo; separar **valor pago**, **valor incluído na simulação** e **dedução aproveitada**. Não transmitir declaração.
+
+**Aceite com dados fictícios.**
+- Extrato reimportado ou mesmo pagamento escolhido pelos dois caminhos: um vínculo, sem lançamento ou dedução em duplicidade.
+- Um pagamento não reconhecido automaticamente pode ser encontrado por valor e incluído após a mesma conferência, sem digitar novamente valor e data.
+- Pagamento de R$ 350 e reembolso de R$ 150 vinculado: base de conferência R$ 200; reembolso pendente ou duplicado bloqueia a inclusão afetada.
+- IPASGO já incorporado pela folha e comprovante misto sem detalhamento: não somar novamente nem inferir parcela elegível.
+- Alterar valor, apagar, mudar de ano/titular ou perder acesso ao histórico invalida o vínculo afetado até nova confirmação; modo privado não expõe valores.
+- Verificar o fluxo com histórico completo e indisponível, vários bancos, celular e desktop. Primeiro protótipo sem mudança de banco; decisões persistentes após recarregar/em outro dispositivo exigem solução de armazenamento já aprovada ou desenho e autorização separados. Não anunciar persistência onde só houver sessão.
+
+Reaproveitar #1072 (triagem existente) e conferir em conjunto com #1081/#1082 (reembolsos e leitura de comprovantes); #1087 é opcional para fotos/escaneados, não pré-requisito para sugerir transações. Usar TX01 como controle único, sem criar um checklist paralelo.
+
 ### Fontes e manutenção
 
 O workflow semanal monitora cinco páginas listadas em monitored-sources.json. Mudança gera revisão, sem atualizar o cálculo automaticamente. Ampliar TAX-005–010 com as fontes abaixo. Nenhum dado pessoal deve ser enviado aos serviços de legislação. Não guardar diagnóstico médico para triagem fiscal.
