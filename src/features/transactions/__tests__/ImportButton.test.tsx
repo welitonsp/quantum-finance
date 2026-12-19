@@ -95,6 +95,7 @@ vi.mock('react-hot-toast', () => ({
 // ─── Import após mocks ────────────────────────────────────────────────────────
 
 import ImportButton from '../ImportButton';
+import { NavigationProvider, useNavigation } from '../../../contexts/NavigationContext';
 import type { Transaction } from '../../../shared/types/transaction';
 
 // ─── Factory ──────────────────────────────────────────────────────────────────
@@ -570,5 +571,38 @@ describe('ImportButton — ajuste de saldo OFX', () => {
     }
     expect(save).not.toHaveBeenCalled();
     if (deleted) expect(balanceMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('Extrato → convite do IR', () => {
+  it.each([true, false])('só oferece revisão após a gravação da despesa (%s)', async committed => {
+    cardsMock.mockReturnValue([]);
+    parseMock.mockResolvedValue([{ id: 'clinica', description: 'Clinica Ficticia', value_cents: 35000,
+      type: 'saida', category: 'Outros', date: '2026-01-03', source: 'csv' }]);
+    const save = vi.fn().mockResolvedValue({ added: Number(committed), duplicates: Number(!committed) });
+    function CurrentSection() { return <output aria-label="Tela selecionada">{useNavigation().currentPage}</output>; }
+    render(<NavigationProvider>
+      <ImportButton uid="uid-test" onImportTransactions={save} />
+      <CurrentSection />
+    </NavigationProvider>);
+    fireEvent.click(screen.getByRole('button', { name: 'Importar arquivo de extrato' }));
+    fireEvent.drop(screen.getByRole('button', { name: 'Importar arquivo de extrato bancário' }), {
+      dataTransfer: { files: [new File(['relatório fictício'], 'ficticio.csv', { type: 'text/csv' })] },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Conferir extrato' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Revisar vínculos' }));
+    expect(screen.queryByRole('button', { name: 'Ver no IR' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Importar 1 transação' }));
+    await screen.findByText('Ingestão Concluída');
+    expect(save).toHaveBeenCalledOnce();
+    expect(screen.getByLabelText('Tela selecionada')).toHaveTextContent('dashboard');
+    if (committed) {
+      fireEvent.click(screen.getByRole('button', { name: 'Ver no IR' }));
+      expect(screen.getByLabelText('Tela selecionada')).toHaveTextContent('ir');
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(save).toHaveBeenCalledOnce();
+    } else {
+      expect(screen.queryByRole('button', { name: 'Ver no IR' })).not.toBeInTheDocument();
+    }
   });
 });

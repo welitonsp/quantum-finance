@@ -1,15 +1,17 @@
-import { useMemo, useState } from 'react';
+import { useLayoutEffect, useMemo, useState } from 'react';
 import type { AllTransactionsState } from '../../hooks/useAllTransactions';
 import { formatBRL } from '../../shared/types/money';
-import { familyReview } from './tax/familyReview';
+import { familyReview, searchPayments, type ExpenseKind } from './tax/familyReview';
 import { canLink, excludedCredit, reconcileFamily } from './tax/familyReconciliation';
 
+export type ConfirmedExpenses = { health: number; education: number[]; count: number };
 interface Props {
   history: AllTransactionsState;
   uid: string;
   year: number;
   dependents: number;
   payrollHealth: number;
+  onConfirmed?: (totals: ConfirmedExpenses) => void;
 }
 
 const person = (index: number) => index ? 'Dependente ' + index : 'Titular';
@@ -18,21 +20,41 @@ export default function FamilyReview(props: Props) {
   return <ReviewSession key={[props.uid, props.year, props.dependents].join(':')} {...props} />;
 }
 
-function ReviewSession({ history, uid, year, dependents, payrollHealth }: Props) {
+function ReviewSession({ history, uid, year, dependents, payrollHealth, onConfirmed }: Props) {
   const [limit, setLimit] = useState(10);
   const [review, setReview] = useState(new Map<string, string>());
   const [links, setLinks] = useState(new Map<string, string>());
   const [verified, setVerified] = useState(new Set<string>());
-  const rows = useMemo(() => familyReview(history.transactions, uid, year), [history.transactions, uid, year]);
-  const [previous, setPrevious] = useState(rows);
-  if (previous !== rows) {
-    setPrevious(rows);
+  const [manual, setManual] = useState(new Map<string, ExpenseKind>());
+  const [query, setQuery] = useState('');
+  const rows = useMemo(() => familyReview(history.transactions, uid, year, manual), [history.transactions, uid, year, manual]);
+  const ready = !history.loading && !history.error && Boolean(uid);
+  const matches = useMemo(() => ready ? searchPayments(history.transactions, uid, year, query) : [],
+    [ready, history.transactions, uid, year, query]);
+  const [previous, setPrevious] = useState(history.transactions);
+  if (previous !== history.transactions) {
+    setPrevious(history.transactions);
+    setManual(new Map());
     setReview(new Map());
     setVerified(new Set());
     setLinks(new Map());
   }
-  const people = Array.from({ length: dependents + 1 }, (_, i) => person(i));
-  const { payments, groups, items, unresolved } = reconcileFamily(rows, people, review, links, verified);
+  const people = useMemo(() => Array.from({ length: dependents + 1 }, (_, i) => person(i)), [dependents]);
+  const { payments, groups, items, unresolved } = useMemo(() => reconcileFamily(rows, people, review, links, verified),
+    [rows, people, review, links, verified]);
+  const totals = useMemo(() => {
+    const education = Array<number>(people.length).fill(0);
+    let health = 0;
+    let count = 0;
+    if (ready) for (const item of items.values()) {
+      if (!item.net) continue;
+      if (item.row.kind === 'health') health += item.net;
+      if (item.row.kind === 'education') education[people.indexOf(item.person)]! += item.net;
+      count++;
+    }
+    return { health, education, count };
+  }, [ready, items, people]);
+  useLayoutEffect(() => { onConfirmed?.(totals); }, [onConfirmed, totals]);
   const reviewed = rows.filter(row => row.reversal ? !unresolved.includes(row) : review.get(row.id)).length;
   function unlinkConfirmation(id: string) {
     setVerified(previous => {
@@ -43,16 +65,37 @@ function ReviewSession({ history, uid, year, dependents, payrollHealth }: Props)
   }
   return (
     <details className="rounded-xl border border-quantum-border px-4 text-sm text-quantum-fg">
-      <summary className="cursor-pointer py-4 font-medium">Conferir saúde e educação da família · {year}</summary>
+      <summary className="cursor-pointer py-4 font-medium">Conferir saúde e educação da família · {year}{ready && rows.filter(row => row.candidate && !row.reversal).length > 0
+        ? ' · possíveis despesas do extrato' : ''}</summary>
       <div className="space-y-3 pb-4">
-        <p>Triagem por descrição e categoria. Confira a data do pagamento, o beneficiário, o comprovante e os reembolsos. As marcações duram nesta tela e não alteram o ajuste.</p>
+        <p>Triagem por descrição e categoria. Confira a data do pagamento, o beneficiário, o comprovante e os reembolsos. As marcações duram nesta tela. Só use pagamentos que ainda não estão na folha, no informe ou nos valores preenchidos abaixo.</p>
         {payrollHealth > 0 && <p className="rounded-lg bg-quantum-cardHover p-3">
           Saúde na ficha anual de Remuneração · {formatBRL(payrollHealth)}. Confira o informe por pessoa antes de repetir IPASGO ou coparticipações nas despesas médicas.
         </p>}
+        {ready && <details className="rounded-lg bg-quantum-cardHover px-3">
+          <summary className="cursor-pointer py-3 font-medium">Buscar um pagamento</summary>
+          <label className="block pb-3">
+            Nome, data ou valor
+            <input type="search" className="mt-1 block min-h-11 w-full rounded-lg border border-quantum-border bg-quantum-card px-2"
+              value={query} onChange={e => setQuery(e.target.value)} placeholder="Ex.: 350,00" />
+          </label>
+          {query.trim().length >= 2 && matches.filter(row => !manual.has(row.id)).length === 0 &&
+            <p className="pb-3">Nenhum pagamento adicional encontrado. As sugestões automáticas aparecem abaixo.</p>}
+          {matches.filter(row => !manual.has(row.id)).map(row => <div key={row.id} className="border-t border-quantum-border py-2">
+            <p className="break-words">{row.label} · {row.date.split('-').reverse().join('/')} · {formatBRL(row.amount!)}</p>
+            <button type="button" className="mr-4 min-h-11 text-quantum-accent" onClick={() =>
+              setManual(last => new Map(last).set(row.id, 'health'))}>Revisar como saúde</button>
+            <button type="button" className="min-h-11 text-quantum-accent" onClick={() =>
+              setManual(last => new Map(last).set(row.id, 'education'))}>Revisar como educação</button>
+          </div>)}
+        </details>}
         {history.loading ? <p role="status">Consultando movimentações…</p> : history.error ?
           <button type="button" className="min-h-11 text-quantum-accent" onClick={history.reload}>Histórico indisponível. Tentar novamente</button>
           : rows.length === 0 ? <p>Nenhuma movimentação identificada pelos filtros. Confira também os informes e recibos.</p>
           : <>
+            {onConfirmed && totals.count > 0 && <p className="font-medium" role="status">
+              Na simulação: {totals.count} pagamento(s) · Saúde {formatBRL(totals.health)} · Educação {formatBRL(totals.education.reduce((a, b) => a + b, 0))} antes dos limites.
+            </p>}
             <p role="status">{reviewed} de {rows.length} marcações feitas. Alterar o número de dependentes reinicia a conferência.</p>
             {unresolved.length > 0 && <p role="alert">Devoluções a conferir · {unresolved.length}. Vincule cada crédito ao pagamento ou indique que está fora desta conferência.</p>}
             {groups.length > 0 && <div className="space-y-2 rounded-lg bg-quantum-cardHover p-3">
@@ -64,7 +107,7 @@ function ReviewSession({ history, uid, year, dependents, payrollHealth }: Props)
               </div>)}
             </div>}
             <ul className="divide-y divide-quantum-border">
-              {rows.slice(0, limit).map(row => {
+              {[...rows.filter(row => manual.has(row.id)), ...rows.filter(row => !manual.has(row.id))].slice(0, limit).map(row => {
                 const item = items.get(row.id);
                 return (
                 <li key={row.id} className="space-y-1 py-3">
@@ -114,7 +157,8 @@ function ReviewSession({ history, uid, year, dependents, payrollHealth }: Props)
                         if (e.target.checked) setVerified(previous => new Set(previous).add(row.id));
                         else unlinkConfirmation(row.id);
                       }} />
-                      Conferi o comprovante, o beneficiário e as devoluções do ano. O pagamento não consta na folha ou no ajuste.
+                      {onConfirmed ? 'Usar na simulação: conferi que a despesa é elegível, o comprovante, o beneficiário e as devoluções. Ela não está na folha, no informe nem nos valores já digitados.'
+                          : 'Conferi o comprovante, o beneficiário e as devoluções do ano. O pagamento não consta na folha ou no ajuste.'}
                     </label>
                     <p>{item.issue ?? 'Líquido conferido de ' + formatBRL(item.net!)}</p>
                   </>}

@@ -5,6 +5,9 @@ import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { UploadCloud, X, FileUp } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { useOptionalNavigation } from '../../contexts/NavigationContext';
+import { familyReview } from '../ir/tax/familyReview';
+import { DEFAULT_IR_CALENDAR_YEAR } from '../ir/tax/rules2026';
 
 import { useParserWorker } from '../../shared/lib/useParserWorker';
 import { batchCategorizeDescriptions } from '../../utils/aiCategorize';
@@ -75,6 +78,8 @@ interface Props {
 // ─── Componente Principal ─────────────────────────────────────────────────────
 
 export default function ImportButton({ onImportTransactions, uid, existingTransactions = [], userRules }: Props) {
+  const navigation = useOptionalNavigation();
+  const [showTaxReview, setShowTaxReview] = useState(false);
   const [isOpen,              setIsOpen]              = useState(false);
   const [status,              setStatus]              = useState<ImportStatus>('idle');
   const [errorMessage,        setErrorMessage]        = useState('');
@@ -182,6 +187,7 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
     setStatementOverlaps([]);
     setColMapState(null);
     setStats(EMPTY_IMPORT_STATS);
+    setShowTaxReview(false);
     setErrorMessage('');
     setCrossPageStatus('idle');
     setCrossPageMatchCount(0);
@@ -525,14 +531,20 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
         invalid:    invalidCount,
         duplicates: prev.duplicates + (duplicates ?? 0),
       }));
+      // This is only a shortcut. The IR loads persisted transactions again.
+      const completeBatch = invalidCount === 0 && added + reconciledCount === txs.length;
+      const hasSuggestedExpenses = Boolean(navigation && uid && completeBatch && (added + reconciledCount > 0) &&
+        familyReview(txs, uid, DEFAULT_IR_CALENDAR_YEAR).some(row =>
+          row.kind && !row.reversal && !row.duplicate && row.amount !== null));
+      setShowTaxReview(hasSuggestedExpenses);
       setStatus('success');
-      setTimeout(() => closeModal(), 3000);
+      if (!hasSuggestedExpenses) setTimeout(() => closeModal(), 3000);
     } catch (rawErr) {
       logSanitizedFirebaseError('import_reconcile', rawErr);
       setErrorMessage(getUserFriendlyErrorMessage(rawErr, 'import_reconcile'));
       setStatus('error');
     }
-  }, [uid, onImportTransactions, existingTransactions, resolveTargetAccount, applyBalance, invoiceTargetsByDate, invoiceLinks, accountHistory, preview.length, canOfferBalance, confirmBalance]);
+  }, [uid, onImportTransactions, existingTransactions, resolveTargetAccount, applyBalance, invoiceTargetsByDate, invoiceLinks, accountHistory, preview.length, canOfferBalance, confirmBalance, navigation]);
 
   const handleApplyMapping = useCallback((mapping: { dateIdx: number; descIdx: number; valueIdx: number }) => {
     if (colMapState?.file) void processFile(colMapState.file, mapping);
@@ -802,6 +814,16 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
                     {status === 'success' && (
                       <motion.div key="success" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
                         <SuccessPanel stats={stats} />
+                        {showTaxReview && navigation && <div className="my-3 space-y-2 rounded-lg border border-quantum-border p-3">
+                          <p>Encontramos possíveis despesas para revisar no Imposto de Renda. Nada foi incluído na simulação.</p>
+                          <div className="flex flex-wrap gap-4">
+                            <button type="button" className="min-h-11 font-medium text-quantum-accent" onClick={() => {
+                              closeModal();
+                              navigation.setCurrentPage('ir');
+                            }}>Ver no IR</button>
+                            <button type="button" className="min-h-11 text-quantum-fg" onClick={closeModal}>Agora não</button>
+                          </div>
+                        </div>}
                       </motion.div>
                     )}
 
