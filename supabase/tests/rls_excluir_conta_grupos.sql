@@ -90,6 +90,29 @@ do $$
 begin
   if pg_temp.try_delete('0000000c-0000-0000-0000-0000000d0101') <> 'excluida' then raise exception 'FALHA: cotista quitado continua bloqueado'; end if;
 end $$;
+-- Duas contas excluídas na mesma despesa. A terceira cota mantém a identidade.
+do $$
+begin
+  if pg_temp.try_delete('0000000b-0000-0000-0000-0000000d0101') <> 'excluida' then
+    raise exception 'pagador quitado continua bloqueado';
+  end if;
+  if not exists (
+    select 1 from public.group_expenses e join public.group_expense_shares s on s.expense_id = e.id
+    where e.id = '9000000e-0000-0000-0000-0000000d0101'
+      and e.payer_id is null and e.payer_display_name = 'Conta excluída'
+    group by e.id having sum(s.amount_cents) = e.total_cents and count(*) = 3 and bool_and(s.paid)
+      and count(*) filter (where s.user_id is null and s.display_name = 'Conta excluída') = 2
+      and count(*) filter (where s.user_id = '0000000a-0000-0000-0000-0000000d0101' and s.display_name = 'A') = 1
+  ) then raise exception 'GR01: histórico quitado perdido ou identificável'; end if;
+  -- Um membro comum não herda autorização do pagador removido.
+  perform set_config('request.jwt.claim.sub', '0000000d-0000-0000-0000-0000000d0101', true);
+  begin
+    perform public.settle_group_expense_share('9000000e-0000-0000-0000-0000000d0101',
+                                             '0000000a-0000-0000-0000-0000000d0101');
+    raise exception 'GR01: membro quitou cota de terceiro';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
 rollback to savepoint s_c;
 
 rollback;
