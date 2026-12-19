@@ -547,6 +547,9 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                         liabilitiesCoverage={accountsLiabilitiesCoverage}
                         cardInvoiceCents={totalFaturaCents}
                         debtsRemainingCents={debtsRemainingCents}
+                        transactions={allTransactions}
+                        historyCoverage={historyCoverage}
+                        cards={creditCards}
                       />
                     )}
                     {renderedPage === 'cards'     && (
@@ -588,6 +591,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                         serverCategoryFilter={serverCategoryFilter}
                         onServerCategoryFilter={setServerCategoryFilter}
                         onAddNew={() => setIsFormOpen(true)}
+                        cards={creditCards}
                       />
                     )}
                   </>

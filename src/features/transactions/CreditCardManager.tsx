@@ -3,7 +3,7 @@ import React, { useState, useRef, useEffect, useId, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   CreditCard, Plus, Trash2, Edit2, CheckCircle,
-  AlertTriangle, ShieldAlert, Banknote, X, Save,
+  AlertTriangle, ShieldAlert, Banknote, X, Save, Receipt,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { FinanceWorkspaceHeader } from './components/FinanceWorkspaceHeader';
@@ -17,6 +17,7 @@ import { formatBRL } from '../../shared/types/money';
 import type { CreditCard as CreditCardType, CreditCardWithMetrics, Transaction, Account } from '../../shared/types/transaction';
 import type { Centavos, MoneyInput } from '../../shared/types/money';
 import { ModuleEmpty, moduleCard, modulePrimaryButton, moduleSecondaryButton } from '../../shared/components/ui/ModuleLayout';
+import CardStatementPanel from './cards/CardStatementPanel';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 interface Props {
@@ -145,14 +146,17 @@ function CardVisual({ card, limitNeedsReview, invoicesReady }: {
 // ─── PayInvoiceModal ──────────────────────────────────────────────────────────
 interface PayInvoiceModalProps {
   card:        CreditCardWithMetrics;
+  /** Fatura já escolhida (YYYY-MM), quando o pagamento parte da tela de faturas. */
+  initialMonth?: string;
   accounts:    Account[];
   onClose:     () => void;
   onPay:       (cardId: string, amountCents: Centavos, fromAccountId: string, invoiceMonth: string) => Promise<void>;
 }
 
-function PayInvoiceModal({ card, accounts, onClose, onPay }: PayInvoiceModalProps) {
+function PayInvoiceModal({ card, initialMonth, accounts, onClose, onPay }: PayInvoiceModalProps) {
   const [fromAccountId, setFromAccountId] = useState('');
-  const [invoiceMonth, setInvoiceMonth] = useState('');
+  const [invoiceMonth, setInvoiceMonth] = useState(() =>
+    initialMonth && card.metrics.invoicePaymentOptions.some(o => o.competencia === initialMonth) ? initialMonth : '');
   const [isSubmitting,  setIsSubmitting]  = useState(false);
   const selectRef = useRef<HTMLSelectElement>(null);
   const requestPending = useRef(false);
@@ -422,6 +426,8 @@ export default function CreditCardManager({
   const [editingCard, setEditingCard] = useState<CreditCardWithMetrics | null>(null);
   const [deletingId,  setDeletingId]  = useState<string | null>(null);
   const [payingCardId, setPayingCardId] = useState<string | null>(null);
+  const [payingMonth, setPayingMonth] = useState<string | undefined>(undefined);
+  const [statementCardId, setStatementCardId] = useState<string | null>(null);
   const invoicesReady = !loading && readyForEstimates && historyCoverage === 'complete';
   const todayISO = todayLocalISO();
   const cardsWithUnconfirmedPayment = useMemo(
@@ -434,6 +440,9 @@ export default function CreditCardManager({
   useEffect(() => {
     if (!invoicesReady || payingCardBlocked) setPayingCardId(null);
   }, [invoicesReady, payingCardBlocked]);
+  const statementCard = invoicesReady && statementCardId !== null && !cardsWithUnconfirmedPayment.has(statementCardId)
+    ? cards.find(card => card.id === statementCardId)
+    : undefined;
 
   const historyNotice = !readyForEstimates ? 'Cartões indisponíveis. Não foi possível confirmar a lista.'
     : historyCoverage === 'loading' ? 'Carregando lançamentos para calcular faturas e limites.'
@@ -635,9 +644,19 @@ export default function CreditCardManager({
                   )}
 
                   <div className="flex flex-wrap gap-2">
+                    {invoicesReady && !paymentNeedsReview && (
+                      <button
+                        type="button"
+                        onClick={() => setStatementCardId(id => id === card.id ? null : card.id)}
+                        aria-pressed={statementCardId === card.id}
+                        className="flex min-h-11 flex-1 basis-auto items-center justify-center gap-1.5 px-2 py-2 bg-quantum-bgSecondary border border-quantum-border rounded-xl text-xs text-quantum-fg hover:border-quantum-accent/30 transition-colors"
+                      >
+                        <Receipt className="w-3.5 h-3.5" aria-hidden="true" /> Ver faturas
+                      </button>
+                    )}
                     {invoicesReady && !paymentNeedsReview && card.metrics.invoicePaymentOptions.length > 0 && (
                       <button
-                        onClick={() => setPayingCardId(card.id)}
+                        onClick={() => { setPayingMonth(undefined); setPayingCardId(card.id); }}
                         className="flex min-h-11 flex-1 basis-auto items-center justify-center gap-1.5 px-2 py-2 bg-blue-500/10 border border-blue-500/20 rounded-xl text-xs text-blue-400 hover:text-blue-300 hover:border-blue-400/40 transition-colors"
                       >
                         <Banknote className="w-3.5 h-3.5" /> Pagar fatura
@@ -674,12 +693,24 @@ export default function CreditCardManager({
         </div>
       )}
 
+      {statementCard && (
+        <CardStatementPanel
+          key={statementCard.id}
+          card={statementCard}
+          transactions={transactions ?? []}
+          todayISO={todayISO}
+          onClose={() => setStatementCardId(null)}
+          onPay={competencia => { setPayingMonth(competencia); setPayingCardId(statementCard.id); }}
+        />
+      )}
+
       {invoicesReady && !payingCardBlocked && (
         <AnimatePresence>
           {payingCard && (
             <PayInvoiceModal
               key={payingCard.id}
               card={payingCard}
+              {...(payingMonth ? { initialMonth: payingMonth } : {})}
               accounts={accounts ?? []}
               onClose={() => setPayingCardId(null)}
               onPay={payInvoice}
