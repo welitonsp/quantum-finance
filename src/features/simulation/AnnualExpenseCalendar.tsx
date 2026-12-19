@@ -2,7 +2,7 @@ import { formatBRL, toCentavos } from '../../shared/types/money';
 import type { RecurringTask } from '../../shared/types/transaction';
 import { todayLocalISO } from '../../shared/lib/txDate';
 import { isExpense, isIncome } from '../../utils/transactionUtils';
-import { recurringDueDate } from './recurringDueDate';
+import { nextScheduledAfter } from './recurringDueDate';
 
 type AnnualExpense = { id: string; description: string; date: string; cents: number };
 
@@ -19,13 +19,13 @@ function nextAnnualExpense(task: RecurringTask, today: Date, todayKey: string): 
   }
   if (!Number.isSafeInteger(cents) || cents <= 0) return null;
 
-  const year = today.getFullYear();
-  const inYear = (y: number) => todayLocalISO(recurringDueDate(new Date(y, dueMonth - 1, 1), dueDay, task.businessDayRule));
-  const thisYear = inYear(year);
+  const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
+  const date = nextScheduledAfter(task, todayLocalISO(yesterday));
+  if (!date || date < todayKey) return null;
   return {
     id: task.id,
     description: task.description.trim() || 'Despesa anual',
-    date: thisYear < todayKey ? inYear(year + 1) : thisYear,
+    date,
     cents,
   };
 }

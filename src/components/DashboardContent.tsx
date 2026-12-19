@@ -699,6 +699,7 @@ export default function DashboardContent({
       <motion.div variants={itemVariants}>
         {historyReady ? (
           <EconomyChallengeWidget
+            categories={categories}
             uid={user?.uid ?? ''}
             transactions={allTransactions}
             loading={loading}

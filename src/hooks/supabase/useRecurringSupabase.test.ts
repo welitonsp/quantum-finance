@@ -159,3 +159,11 @@ describe('useRecurringSupabase', () => {
     expect(client.from).not.toHaveBeenCalled();
   });
 });
+
+it('preserva a vigência civil sem conversão UTC', () => {
+  const row = { ...aluguel, start_date: '2027-01-05', end_date: '2027-03-05' };
+  const task = mapRecurringRow(row);
+  expect(task).toMatchObject({ startDate: row.start_date, endDate: row.end_date });
+  expect(toRecurringColumns(task)).toMatchObject({ start_date: row.start_date, end_date: row.end_date });
+  expect(toRecurringColumns({ endDate: '' })).toEqual({ end_date: null });
+});
