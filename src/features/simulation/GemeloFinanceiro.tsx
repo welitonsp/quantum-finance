@@ -24,6 +24,7 @@ import type { Debt } from '../../hooks/useDebts';
 import { buildSimulationHistory, INVALID_SIMULATION_DATE_NOTICE, INVALID_SIMULATION_HISTORY_NOTICE, localMonthKey, type SimulationHistoryStats } from './simulationHistory';
 import type { Centavos } from '../../shared/types/money';
 import { logSanitizedFirebaseError } from '../../shared/lib/firebaseErrorHandling';
+import { ModuleHeader, moduleCard } from '../../shared/components/ui/ModuleLayout';
 
 interface RechartsTooltipPayloadEntry {
   dataKey?: string | number | ((obj: unknown) => unknown);
@@ -179,7 +180,7 @@ interface DnaCardProps {
 function DnaCell({ label, value, sign, accent, isPrivacyMode, Icon }: DnaCardProps) {
   const prefix = sign === '=' ? '' : sign === '+' ? '+' : '−';
   return (
-    <div className="bg-quantum-card/60 border border-white/8 rounded-xl px-4 py-3">
+    <div className="bg-quantum-card/60 border border-quantum-border rounded-xl px-4 py-3">
       <div className="flex items-center gap-1.5 mb-1">
         {Icon && <Icon className={`w-3.5 h-3.5 ${accent}`} />}
         <span className="text-[11px] font-semibold text-quantum-fgMuted">{label}</span>
@@ -436,18 +437,10 @@ function GemeloFinanceiroSimulation({
         transition={{ type: 'spring', stiffness: 300, damping: 28 }}
         className="quantum-page-workspace max-w-[1800px] mx-auto px-4 md:px-6 py-8 space-y-6"
       >
-        <div className="flex items-center gap-3">
-          <div className="p-3 rounded-2xl bg-quantum-accent/10 border border-quantum-accent/20 text-quantum-accent">
-            <Dna className="w-6 h-6" />
-          </div>
-          <div>
-            <h1 className="text-xl font-semibold text-quantum-fg tracking-tight">Gêmeo Financeiro</h1>
-            <p className="text-xs text-quantum-fgMuted font-medium">Digital Twin · Compromissos reais · Monte Carlo</p>
-          </div>
-        </div>
+        <ModuleHeader icon={Dna} title="Gêmeo Financeiro" subtitle="Digital Twin · Compromissos reais · Monte Carlo" />
         <div
           role="status"
-          className="bg-quantum-bg/90 backdrop-blur-2xl border border-white/8 rounded-2xl p-10 flex flex-col items-center text-center gap-4"
+          className={`${moduleCard} p-10 flex flex-col items-center text-center gap-4`}
         >
           <Info className="w-8 h-8 text-quantum-fgMuted" />
           <p className="text-sm font-semibold text-quantum-fg">Dados insuficientes para simular</p>
@@ -477,15 +470,7 @@ function GemeloFinanceiroSimulation({
       className="quantum-page-workspace max-w-[1800px] mx-auto px-4 md:px-6 py-8 space-y-6"
     >
       <div className="flex items-start justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className="p-3 rounded-2xl bg-quantum-accent/10 border border-quantum-accent/20 text-quantum-accent">
-            <Dna className="w-6 h-6" />
-          </div>
-          <div>
-            <h1 className="text-xl font-semibold text-quantum-fg tracking-tight">Gêmeo Financeiro</h1>
-            <p className="text-xs text-quantum-fgMuted font-medium">Digital Twin · Compromissos reais · Monte Carlo</p>
-          </div>
-        </div>
+        <ModuleHeader icon={Dna} title="Gêmeo Financeiro" subtitle="Digital Twin · Compromissos reais · Monte Carlo" />
         <button
           onClick={runSimulation}
           disabled={isCalculating}
@@ -499,7 +484,7 @@ function GemeloFinanceiroSimulation({
       {annualExpenses}
 
       {/* Seção 1 — DNA Financeiro */}
-      <div className="bg-quantum-bg/90 backdrop-blur-2xl border border-white/8 rounded-2xl p-6 space-y-4">
+      <div className={`${moduleCard} p-6 space-y-4`}>
         <div className="flex items-center justify-between gap-3 pb-3 border-b border-quantum-border">
           <div className="flex items-center gap-2">
             <Dna className="w-4 h-4 text-quantum-accent" />
@@ -515,7 +500,7 @@ function GemeloFinanceiroSimulation({
           <DnaCell label="Gastos Fixos"     value={dna.fixedExpensesCents} sign="-" accent="text-red-400"     isPrivacyMode={isPrivacyMode} Icon={ArrowDownRight} />
           <DnaCell label="Dívidas (PMT)"    value={dna.debtPaymentsCents}  sign="-" accent="text-orange-400"  isPrivacyMode={isPrivacyMode} Icon={ArrowDownRight} />
           <DnaCell label="Cartão (média futura)" value={dna.cardCommittedCents} sign="-" accent="text-quantum-fgMuted" isPrivacyMode={isPrivacyMode} Icon={ArrowDownRight} />
-          <div className="col-span-2 bg-quantum-card/60 border border-white/8 rounded-xl px-4 py-3 flex flex-col justify-center">
+          <div className="col-span-2 bg-quantum-card/60 border border-quantum-border rounded-xl px-4 py-3 flex flex-col justify-center">
             <span className="text-[11px] font-semibold text-quantum-fgMuted mb-1">Resultado Mensal Base</span>
             <div className="flex items-center gap-2">
               <p className={`text-lg font-semibold font-mono ${netPositive ? 'text-emerald-400' : 'text-rose-400'}`}>
@@ -595,7 +580,7 @@ function GemeloFinanceiroSimulation({
       <div className="flex flex-col xl:flex-row gap-5">
         {/* Seção 2 — Ajustes + Presets */}
         <div className="xl:w-72 shrink-0 space-y-4">
-          <div className="bg-quantum-bg/90 backdrop-blur-2xl border border-white/8 rounded-2xl p-5 space-y-5">
+          <div className={`${moduleCard} p-5 space-y-5`}>
             <div className="flex items-center gap-2 pb-3 border-b border-quantum-border">
               <GitCompare className="w-4 h-4 text-quantum-accent" />
               <h3 className="text-xs font-semibold text-quantum-fg">Ajustes de Cenário</h3>
@@ -613,7 +598,7 @@ function GemeloFinanceiroSimulation({
           </div>
 
           {/* Seção 3 — Cenários Rápidos */}
-          <div className="bg-quantum-bg/90 backdrop-blur-2xl border border-white/8 rounded-2xl p-5 space-y-3">
+          <div className={`${moduleCard} p-5 space-y-3`}>
             <h3 className="text-[11px] font-semibold text-quantum-fgMuted pb-2 border-b border-quantum-border">Cenários Rápidos</h3>
             {PRESETS.map(preset => {
               const Icon = preset.icon;
@@ -633,13 +618,13 @@ function GemeloFinanceiroSimulation({
 
         {/* Main area */}
         <div className="flex-1 space-y-4 min-w-0">
-          <div className="bg-quantum-bg/90 backdrop-blur-2xl border border-white/8 rounded-2xl p-6">
+          <div className={`${moduleCard} p-6`}>
             <div className="flex flex-col sm:flex-row items-start sm:items-center gap-6">
               <div className="flex items-center gap-5">
                 <motion.div
                   animate={{ boxShadow: prob !== null ? [`0 0 20px ${probColor.glow}`, `0 0 40px ${probColor.glow}`, `0 0 20px ${probColor.glow}`] : 'none' }}
                   transition={{ repeat: Infinity, duration: 2.5 }}
-                  className={`p-4 rounded-2xl bg-quantum-card/60 border border-white/8 ${probColor.text}`}
+                  className={`p-4 rounded-xl bg-quantum-card/60 border border-quantum-border ${probColor.text}`}
                 >
                   <ProbIcon className="w-8 h-8" />
                 </motion.div>
@@ -681,7 +666,7 @@ function GemeloFinanceiroSimulation({
             </div>
           </div>
 
-          <div className="bg-quantum-bg/90 backdrop-blur-2xl border border-white/8 rounded-2xl p-6">
+          <div className={`${moduleCard} p-6`}>
             <div className="flex items-center justify-between mb-5">
               <div>
                 <h3 className="text-sm font-semibold text-quantum-fg">Cone de Incerteza</h3>
