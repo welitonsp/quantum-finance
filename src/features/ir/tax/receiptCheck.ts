@@ -1,0 +1,56 @@
+import type { familyReview } from './familyReview';
+
+export type PaymentRow = ReturnType<typeof familyReview>[number];
+export type ReceiptCheck = {
+  name: string | null;
+  amount: number | null;
+  date: string | null;
+  issues: string[];
+};
+
+function unique<T>(values: T[]): T | null {
+  return new Set(values).size === 1 ? values[0]! : null;
+}
+
+// Apenas campos rotulados. Não inferir valor pago pelo maior número do documento,
+// nem tomar vencimento, emissão, pagador ou favorecido bancário pelo beneficiário.
+export function checkReceipt(raw: string, row: PaymentRow): ReceiptCheck {
+  if (raw.length > 100_000) throw new Error('receipt_too_long');
+  const text = raw.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/\s+/g, ' ').trim();
+  const amounts = Array.from(text.matchAll(/\b(?:VALOR (?:TOTAL )?(?:PAGO|RECEBIDO|DO PAGAMENTO)|TOTAL PAGO)\s*[:-]?\s*(?:R\$\s*)?((?:\d{1,3}(?:\.\d{3})+|\d+),\d{2})(?![\d.,])/g),
+    m => Number(m[1]!.replace(/[.,]/g, '')));
+  const dates = Array.from(text.matchAll(/\b(?:DATA (?:DO |DE )?PAGAMENTO|PAGO EM)\s*[:-]?\s*(\d\d)\/(\d\d)\/(\d{4})\b/g),
+    m => [m[3], m[2], m[1]].join('-'));
+  const names = [...text.matchAll(/\b(PACIENTE|ALUNO|ALUNA|ESTUDANTE)\s*:\s*([A-Z '-]{3,100}?)(?=\s+(?:CPF|CNPJ|DATA|VALOR|TOTAL|PAGO EM|PACIENTE|ALUNO|ALUNA|ESTUDANTE|MATRICULA|NASCIMENTO|SERVICO|DESCRICAO)\b|$)/g)];
+  const name = unique(names.map(m => m[2]!.trim()));
+  const amount = unique(amounts);
+  const date = unique(dates);
+  const issues: string[] = [];
+  if (!Number.isSafeInteger(amount) || !amount || amount < 0) issues.push('Valor pago ausente ou ambíguo.');
+  else if (amount !== row.amount) issues.push('Valor diferente do lançamento.');
+  if (!date || !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0, 10) !== date) issues.push('Data de pagamento ausente ou ambígua.');
+  else if (date !== row.date) issues.push('Data diferente do lançamento.');
+  const identified = name && /^[A-Z][A-Z'-]+(?: [A-Z][A-Z'-]*)+$/.test(name) ? name : null;
+  if (!identified || names.length !== 1) issues.push('Confirme quem recebeu o serviço.');
+  if (names.some(m => (m[1] === 'PACIENTE' ? 'health' : 'education') !== row.kind)) issues.push('Confira a categoria do serviço.');
+  if (/\b(?:CANCELAD[OA]|ESTORNO|REEMBOLSO|DEVOLUCAO|AGENDAMENTO|AGENDADO|NAO PAGO|PENDENTE)\b/.test(text))
+    issues.push('Confira a situação do pagamento e eventuais devoluções.');
+  return { name: identified, date, amount: Number.isSafeInteger(amount) ? amount : null, issues };
+}
+
+export function suggestPeople(checks: ReadonlyMap<string, ReceiptCheck>, choices: ReadonlyMap<string, string>, people: string[]) {
+  const known = new Map<string, Set<string>>();
+  for (const [id, check] of checks) {
+    const person = choices.get(id);
+    if (!check.name || check.issues.length || !person || !people.includes(person)) continue;
+    const matches = known.get(check.name) ?? new Set<string>();
+    matches.add(person);
+    known.set(check.name, matches);
+  }
+  const suggestions = new Map<string, string>();
+  for (const [id, check] of checks) {
+    const matches = check.name && known.get(check.name);
+    if (matches && matches.size === 1 && !choices.has(id) && !check.issues.length) suggestions.set(id, [...matches][0]!);
+  }
+  return suggestions;
+}

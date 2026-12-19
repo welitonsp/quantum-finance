@@ -4,6 +4,9 @@ import { formatBRL } from '../../shared/types/money';
 import { familyReview } from './tax/familyReview';
 import { canLink, excludedCredit, reconcileFamily } from './tax/familyReconciliation';
 
+import { useReceiptChecks } from './useReceiptChecks';
+import { suggestPeople } from './tax/receiptCheck';
+
 interface Props {
   history: AllTransactionsState;
   uid: string;
@@ -32,6 +35,8 @@ function ReviewSession({ history, uid, year, dependents, payrollHealth }: Props)
     setLinks(new Map());
   }
   const people = Array.from({ length: dependents + 1 }, (_, i) => person(i));
+  const { checks, count, reading, toggle } = useReceiptChecks(rows, uid);
+  const suggested = suggestPeople(checks, review, people);
   const { payments, groups, items, unresolved } = reconcileFamily(rows, people, review, links, verified);
   const reviewed = rows.filter(row => row.reversal ? !unresolved.includes(row) : review.get(row.id)).length;
   function unlinkConfirmation(id: string) {
@@ -54,6 +59,16 @@ function ReviewSession({ history, uid, year, dependents, payrollHealth }: Props)
           : rows.length === 0 ? <p>Nenhuma movimentação identificada pelos filtros. Confira também os informes e recibos.</p>
           : <>
             <p role="status">{reviewed} de {rows.length} marcações feitas. Alterar o número de dependentes reinicia a conferência.</p>
+            {count > 0 && <div className="space-y-1 rounded-lg bg-quantum-cardHover p-3">
+              <button type="button" className="min-h-11 font-medium text-quantum-accent" onClick={toggle}>
+                {reading ? 'Parar leitura' : 'Conferir PDFs anexados'} · {checks.size}/{count}
+              </button>
+              <p>Leitura no dispositivo. Compare data e valor do pagamento. Selecione o beneficiário uma vez para receber sugestões em outros recibos do mesmo nome.</p>
+              {suggested.size > 0 && !reading && <button type="button" className="min-h-11 text-quantum-accent"
+                onClick={() => setReview(current => new Map([...current, ...suggested]))}>
+                Aplicar sugestões de beneficiário ({suggested.size})
+              </button>}
+            </div>}
             {unresolved.length > 0 && <p role="alert">Devoluções a conferir · {unresolved.length}. Vincule cada crédito ao pagamento ou indique que está fora desta conferência.</p>}
             {groups.length > 0 && <div className="space-y-2 rounded-lg bg-quantum-cardHover p-3">
               <p>Pagamentos brutos por pessoa e valores líquidos conferidos. Os subtotais não incluem a folha e não determinam a dedução fiscal.</p>
@@ -66,6 +81,7 @@ function ReviewSession({ history, uid, year, dependents, payrollHealth }: Props)
             <ul className="divide-y divide-quantum-border">
               {rows.slice(0, limit).map(row => {
                 const item = items.get(row.id);
+                const check = checks.get(row.id);
                 return (
                 <li key={row.id} className="space-y-1 py-3">
                   <div className="flex flex-wrap justify-between gap-2 font-medium">
@@ -76,6 +92,12 @@ function ReviewSession({ history, uid, year, dependents, payrollHealth }: Props)
                     {row.date.split('-').reverse().join('/')} · {row.kind === 'education' ? 'Educação' : row.kind === 'health' ? 'Saúde' : 'Categoria ambígua'} · {row.receipt ? 'Anexo registrado' : 'Sem anexo no lançamento'}
                   </p>
                   {row.receipt && <ReceiptButton path={row.receipt} />}
+                  {row.receipt && !row.receipt.toLowerCase().endsWith('.pdf') && <p>Imagem · Confira manualmente.</p>}
+                  {check && <div className="rounded-lg border border-quantum-border p-2">
+                    <p>{check.name ?? 'Beneficiário a conferir'} · {check.date?.split('-').reverse().join('/') ?? 'Sem data única'} · {check.amount === null ? 'Sem valor único' : formatBRL(check.amount)}</p>
+                    {check.issues.length ? check.issues.map(issue => <p key={issue}>{issue}</p>) : <p>Data e valor coincidem com o lançamento.</p>}
+                    {suggested.has(row.id) && <p>Sugestão · {suggested.get(row.id)}</p>}
+                  </div>}
                   {row.reversal && <p>Possível reembolso ou estorno. Atribua primeiro o pagamento ao beneficiário. Só créditos únicos do mesmo ano e categoria podem ser vinculados.</p>}
                   {row.duplicate && <p>Possível duplicidade de data, descrição e valor. Confira os dois registros.</p>}
                   {row.reversal ? <select aria-label={'Destino de ' + row.label + ' em ' + row.date}
