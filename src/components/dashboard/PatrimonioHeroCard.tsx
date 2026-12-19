@@ -16,14 +16,14 @@ export function formatReservaMeses(meses: number): string {
 }
 
 export function PatrimonioHeroCard({ metrics, loading }: Props): JSX.Element | null {
-  if (loading && !metrics) return <div className="rounded-2xl border border-quantum-border bg-quantum-card p-4 h-20 animate-pulse" />;
+  if (loading && !metrics) return <div className="rounded-xl border border-quantum-border bg-quantum-card p-4 h-20 animate-pulse" />;
   if (!metrics) return null;
 
   const isPositive = metrics.patrimonioLiquido >= 0;
   const plCents = toCentavos(Math.abs(metrics.patrimonioLiquido));
 
   return (
-    <div className="rounded-2xl border border-quantum-border bg-quantum-card p-4">
+    <div className="rounded-xl border border-quantum-border bg-quantum-card p-4">
       <div className="flex items-center justify-between mb-3">
         <p className="text-[11px] font-semibold text-quantum-fgMuted">Patrimônio Líquido</p>
         <Landmark className="h-4 w-4 text-quantum-fgMuted" />
