@@ -69,7 +69,11 @@ export default function PayrollLoansSync({ uid, preview, format }: {
       paid = installment;
       if (!result.active) break;
     }
-    if (paid < item.loan.paid && remaining <= 0) await updateDebt(item.debtId, { paidInstallments: item.loan.paid });
+    // Saldo zerado antes da última parcela do contracheque: a contagem fica na parcela registrada,
+    // para que desfazer o pagamento no histórico devolva a dívida ao ponto de antes.
+    if (paid < item.loan.paid && remaining <= 0) {
+      return `${item.loan.description}: saldo quitado na parcela ${paid} de ${item.loan.total} · ${format(applied as Centavos)} abatidos do saldo`;
+    }
     return `${base} · ${format(applied as Centavos)} abatidos do saldo`;
   }
 

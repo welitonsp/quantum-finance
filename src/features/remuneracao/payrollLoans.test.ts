@@ -50,13 +50,14 @@ describe('R10 · consignados em Dívidas (D3)', () => {
     expect(planLoanSync('2026-11', [], [debt({ active: false })])).toEqual([]);
   });
 
-  it('dívida quitada com a mesma rubrica e o mesmo prazo não vira proposta; prazo diferente é contrato novo', () => {
+  it('dívida quitada com a mesma rubrica, prazo e início não vira proposta; outro prazo ou início é contrato novo', () => {
     const loans = extractPayrollLoans([item({})]);
     const paid = loans[0]?.paid ?? 0; const total = loans[0]?.total ?? 0;
     const settled = debt({ active: false, paidInstallments: paid, installments: total, startDate: estimatedStartDate('2026-11', paid) });
     expect(planLoanSync('2026-11', loans, [settled])).toEqual([{ kind: 'current', loan: loans[0], debtId: 'd1' }]);
     expect(planLoanSync('2026-11', loans, [debt({ active: false, paidInstallments: paid, installments: total + 12 })])[0]?.kind).toBe('propose');
-    expect(planLoanSync('2026-11', loans, [debt({ ...settled, paidInstallments: paid - 1 })])[0]?.kind).toBe('propose');
+    // saldo zerou antes da contagem do contracheque: continua sendo a quitada
+    expect(planLoanSync('2026-11', loans, [debt({ ...settled, paidInstallments: paid - 1 })])[0]?.kind).toBe('current');
     // contrato novo com o mesmo prazo depois da quitação: "1 de 95" começa agora, não no início da quitada
     const fresh = extractPayrollLoans([item({ quantity: '1 de 95' })]);
     expect(planLoanSync('2026-11', fresh, [settled])[0]?.kind).toBe('propose');

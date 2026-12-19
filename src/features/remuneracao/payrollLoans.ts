@@ -122,10 +122,10 @@ export function planLoanSync(reference: string, loans: readonly PayrollLoan[], d
   for (const loan of loans) {
     const debt = linked.get(loan.code);
     if (!debt) {
-      // Mesmo prazo, parcela já alcançada e mesmo início (±1 mês): é a dívida quitada.
-      // Outro prazo ou outro início: contrato novo na mesma rubrica.
+      // Mesmo prazo e mesmo início (±1 mês): é a dívida quitada, mesmo que o saldo tenha
+      // zerado antes da contagem do contracheque. Outro prazo ou outro início: contrato novo.
       const start = monthIndex(estimatedStartDate(reference, loan.paid));
-      const done = settled.get(loan.code)?.find(d => d.installments === loan.total && loan.paid <= d.paidInstallments
+      const done = settled.get(loan.code)?.find(d => d.installments === loan.total
         && start !== null && Math.abs((monthIndex(d.startDate) ?? Number.NaN) - start) <= 1);
       if (done) plan.push({ kind: 'current', loan, debtId: done.id });
       else plan.push({ kind: 'propose', loan, startDate: estimatedStartDate(reference, loan.paid) });

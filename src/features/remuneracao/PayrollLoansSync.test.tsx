@@ -89,4 +89,13 @@ describe('contracheque abate consignado em Dívidas', () => {
     expect(await screen.findByText('Consignados deste contracheque já estão em Dívidas.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Criar/ })).toBeNull();
   });
+
+  it('saldo que zera antes da contagem do contracheque não avança parcelas fora do histórico', async () => {
+    payments.register.mockReset().mockResolvedValue({ paymentId: 'p5', appliedCents: 25_000, remainingCents: 0, paidInstallments: 5, active: false });
+    render(<PayrollLoansSync uid="sintetico" preview={preview} format={v => String(v)} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Atualizar parcelas em Dívidas' }));
+    expect(await screen.findByText(/saldo quitado na parcela 5 de 48/)).toBeTruthy();
+    expect(payments.register).toHaveBeenCalledTimes(1);
+    expect(debts.update).not.toHaveBeenCalled();
+  });
 });
