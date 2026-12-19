@@ -9,6 +9,7 @@ import { cardDateForDay, nextCardMonthlyDate } from '../../lib/cardCalendar';
 import { nextPendingRecurringDueDate } from '../../features/simulation/recurringDueDate';
 
 interface Props {
+  className?: string;
   recurringTasks: RecurringTask[];
   recurringEventsStatus?: 'ready' | 'loading' | 'unavailable';
   creditCards: CreditCardWithMetrics[];
@@ -97,6 +98,7 @@ function invoiceAmountForCompetencia(
 }
 
 export function UpcomingEventsStrip({
+  className = '',
   recurringTasks,
   recurringEventsStatus = 'ready',
   creditCards,
@@ -208,26 +210,26 @@ export function UpcomingEventsStrip({
   if (events.length === 0 && !coverageNotice) return null;
 
   return (
-    <section aria-label="Próximos 7 dias" className="rounded-[19px] border border-quantum-border bg-quantum-card px-5 pt-4 pb-1 sm:px-[21px]">
-      <p className="text-lg font-semibold tracking-tight text-quantum-fg">
+    <section aria-label="Próximos 7 dias" className={`rounded-[19px] border border-quantum-border bg-quantum-card px-5 pb-1 pt-4 sm:px-[21px] ${className}`}>
+      <h2 className="text-lg font-semibold tracking-tight text-quantum-fg">
         Próximos 7 dias
-      </p>
+      </h2>
       {coverageNotice && <p role="status" className="mt-1 text-[13px] text-quantum-fgMuted">{coverageNotice}</p>}
-      <ul className="mt-1 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 md:gap-x-6">
+      <ul className="mt-1 grid grid-cols-[repeat(auto-fit,minmax(min(100%,19rem),1fr))] gap-x-5">
         {events.map(ev => {
           const cfg = KIND_CFG[ev.kind];
           return (
             <li
               key={ev.id}
-              className="flex min-h-[61px] items-center gap-3 border-t border-quantum-border/70 py-2.5"
+              className="flex min-h-[61px] min-w-0 items-center gap-3 border-t border-quantum-border/70 py-2.5"
             >
               <div className="grid h-[42px] w-[42px] flex-none place-content-center rounded-[10px] border border-quantum-border bg-quantum-bgSecondary text-center leading-none text-quantum-fg">
                 <span className="text-[15px] font-semibold tabular-nums">{ev.day}</span>
                 <span className="mt-0.5 text-[11px] font-medium text-quantum-fgMuted">{MONTH_SHORT[ev.month]}</span>
               </div>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-[13px] font-semibold text-quantum-fg">{ev.label}</p>
-                <p className="mt-0.5 flex items-center gap-1.5 text-[12px] text-quantum-fgMuted">
+                <p className="text-[13px] font-semibold text-quantum-fg [overflow-wrap:anywhere]">{ev.label}</p>
+                <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[12px] text-quantum-fgMuted">
                   <span className={`inline-grid h-4 w-4 place-items-center rounded ${cfg.token}`}>
                     <cfg.Icon className="h-3 w-3" aria-hidden="true" />
                   </span>
@@ -237,7 +239,7 @@ export function UpcomingEventsStrip({
                 </p>
               </div>
               {ev.valueCents !== null && ev.valueCents > 0 && (
-                <p className="flex-none whitespace-nowrap font-mono text-[13px] font-semibold tabular-nums text-quantum-fg">{formatBRL(ev.valueCents)}</p>
+                <p className="max-w-[45%] text-right font-mono text-[13px] [overflow-wrap:anywhere] font-semibold tabular-nums text-quantum-fg">{formatBRL(ev.valueCents)}</p>
               )}
             </li>
           );
