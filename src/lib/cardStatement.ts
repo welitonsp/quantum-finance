@@ -46,6 +46,11 @@ export interface CardStatementInvoice {
   purchases: Transaction[];
   /** Pagamentos ligados a esta fatura, mais recentes primeiro. */
   payments: Transaction[];
+  /**
+   * Fatura paga sem nenhuma compra lançada no Quantum ("fatura sem detalhe"):
+   * o pagamento conta como gasto até as compras entrarem (lib/invoiceDetail.ts).
+   */
+  withoutDetail: boolean;
 }
 
 export interface CardStatementInput {
@@ -142,6 +147,7 @@ export function buildCardStatement(input: CardStatementInput): CardStatementInvo
         netCents: netCents as Centavos,
         purchases: [...b.purchases].sort(byDateDesc),
         payments: [...b.payments].sort(byDateDesc),
+        withoutDetail: b.paid > 0 && !b.purchases.some(tx => !isIncome(tx.type)),
       };
     });
 }

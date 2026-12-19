@@ -52,6 +52,20 @@ describe('CardStatementPanel', () => {
     expect(within(within(fatura).getByRole('list', { name: 'Pagamentos desta fatura' })).getByText(/FATURA PAGA/)).toBeInTheDocument();
   });
 
+  it('fatura paga sem compras lançadas avisa que o pagamento conta como gasto', () => {
+    const soPagamento = [tx('pag', { description: 'FATURA PAGA', date: '2026-07-31', accountId: 'acc', paidInvoiceMonth: '2026-06' })];
+    render(<CardStatementPanel card={card} transactions={soPagamento} todayISO="2026-12-19" onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: /Fatura de ago\/2026/ }));
+    const fatura = screen.getByRole('region', { name: 'Fatura de ago/2026' });
+    expect(within(fatura).getByText(/As compras desta fatura não estão no Quantum/)).toBeInTheDocument();
+  });
+
+  it('fatura com compras não mostra o aviso de fatura sem detalhe', () => {
+    render(<CardStatementPanel card={card} transactions={transactions} todayISO="2026-12-19" onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: /Fatura de dez\/2026/ }));
+    expect(screen.queryByText(/As compras desta fatura não estão no Quantum/)).not.toBeInTheDocument();
+  });
+
   it('pagar a partir da fatura informa qual fatura', () => {
     const onPay = vi.fn();
     render(<CardStatementPanel card={card} transactions={transactions} todayISO="2026-12-19" onClose={vi.fn()} onPay={onPay} />);

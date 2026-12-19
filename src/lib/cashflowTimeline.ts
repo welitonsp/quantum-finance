@@ -81,7 +81,9 @@ function computeAvgDailyFlowsCents(
     if (tx.isDeleted || tx.deletedAt) continue;
     if (tx.type === 'transferencia') continue;
     if (earliest === null || tx.date < earliest) earliest = tx.date;
-    if (tx.paidInvoiceMonth !== undefined) continue;
+    // Pagamento de fatura só fica fora quando as compras da fatura estão lançadas
+    // (regra "fatura sem detalhe", lib/invoiceDetail.ts).
+    if (tx.paidInvoiceMonth !== undefined && tx.invoiceWithoutDetail !== true) continue;
     if (tx.installmentGroupId) continue;
     if (tx.isRecurring === true || recurringDescriptions.has(normDesc(tx.description))) continue;
     const v = Math.abs(tx.value_cents ?? 0);

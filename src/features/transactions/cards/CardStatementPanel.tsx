@@ -130,6 +130,12 @@ export default function CardStatementPanel({ card, transactions, todayISO, onClo
               ))}
             </dl>
 
+            {selected.withoutDetail && (
+              <p className="text-xs text-quantum-fgMuted">
+                As compras desta fatura não estão no Quantum. Por isso o valor pago continua contando como gasto no mês do pagamento; quando você lançar ou importar as compras, ele passa a ser só a quitação da fatura.
+              </p>
+            )}
+
             {selected.status === 'sem-pagamento' && (
               <p className="text-xs text-quantum-fgMuted">
                 Nenhum pagamento está ligado a esta fatura no Quantum. Se você pagou pelo banco, ligue o pagamento a ela para a conta e o cartão baterem.
