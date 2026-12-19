@@ -20,6 +20,15 @@ describe('PR 2 — primitivos de layout', () => {
     expect(screen.getByText('Visão geral')).toBeTruthy();
   });
 
+  it('PageHeader segue o padrão de Compras: ícone azul ao lado do título e ações à direita', () => {
+    const Icon = (props: { className?: string }) => <svg data-testid="icone" {...props} />;
+    render(<PageHeader title="Contas" icon={Icon as never} actions={<button type="button">Nova</button>} />);
+    const heading = screen.getByRole('heading', { name: 'Contas', level: 1 });
+    expect(heading.contains(screen.getByTestId('icone'))).toBe(true);
+    expect(screen.getByTestId('icone').getAttribute('class')).toContain('text-blue-400');
+    expect(screen.getByRole('button', { name: 'Nova' })).toBeTruthy();
+  });
+
   it('DashboardSection recolhe e expande o conteúdo', () => {
     render(
       <DashboardSection title="Orçamentos" collapsible>

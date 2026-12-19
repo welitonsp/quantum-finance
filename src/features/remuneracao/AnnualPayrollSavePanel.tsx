@@ -3,6 +3,7 @@ import { planAnnualPayrollMonths, type SkippedAnnualMonth } from './annualPayrol
 import PayrollSourceField from './PayrollSourceField';
 import { annualMonths, type AnnualPayroll } from './parseRhnetAnnual';
 import { savePayrollPreview } from './savePayrollPreview';
+import { moduleCard, modulePrimaryButton } from '../../shared/components/ui/ModuleLayout';
 
 const skippedText: Record<SkippedAnnualMonth['reason'], string> = {
   not_released: 'pagamento ainda não liberado',
@@ -60,7 +61,7 @@ export default function AnnualPayrollSavePanel({ uid, payroll, onSaved }: {
   const finished = months.length > 0 && values.every(s => s === 'saved' || s === 'already_saved' || s === 'review_revision');
   const started = values.some(Boolean);
   const failed = values.some(s => s === 'unavailable' || s === 'session');
-  return <form onSubmit={event => { void submit(event); }} className="space-y-3 rounded-[20px] border border-quantum-border bg-quantum-card p-4 text-sm">
+  return <form onSubmit={event => { void submit(event); }} className={`space-y-3 ${moduleCard} p-4 text-sm`}>
     <h3 className="font-semibold">Salvar os meses da ficha no histórico</h3>
     <p>
       {months.length
@@ -80,7 +81,7 @@ export default function AnnualPayrollSavePanel({ uid, payroll, onSaved }: {
         Confirmei que a ficha é minha, da fonte e do ano exibidos.
       </label>
       <button type="submit" disabled={saving || !label.trim() || !confirmed}
-        className="btn-quantum-primary min-h-11 rounded-xl px-4 py-2 font-semibold disabled:opacity-50">
+        className={`${modulePrimaryButton} min-h-11`}>
         {saving ? 'Salvando meses…' : failed ? 'Tentar de novo os meses pendentes' : `Salvar ${months.length} meses`}
       </button>
     </>}
