@@ -27,8 +27,10 @@ export function familyReview(transactions: readonly Transaction[], uid: string, 
     const amount = cents !== undefined && Number.isSafeInteger(cents) && cents > 0 ? cents : null;
     const fingerprint = JSON.stringify([t.date, label, amount, t.type === 'entrada' || t.type === 'receita']);
     counts.set(fingerprint, (counts.get(fingerprint) ?? 0) + 1);
-    rows.push({ id: t.id, date: t.date, label: t.description, kind, amount, fingerprint,
-      reversal: credit || returned.test(text), evidence: Boolean(t.receiptPath) });
+    const receipt = t.receiptPath?.startsWith(uid + '/') && /^[a-z0-9_-]+\.(?:jpe?g|png|webp|pdf)$/i.test(t.receiptPath.slice(uid.length + 1))
+      ? t.receiptPath : undefined;
+    rows.push({ id: t.id, date: t.date, label: t.description, kind, amount, fingerprint, credit,
+      reversal: credit || returned.test(text), receipt });
   }
   return rows.map(row => ({ ...row, duplicate: (counts.get(row.fingerprint) ?? 0) > 1 }))
     .sort((a, b) => b.date.localeCompare(a.date));

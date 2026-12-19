@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import type { AllTransactionsState } from '../../hooks/useAllTransactions';
 import { formatBRL } from '../../shared/types/money';
 import { familyReview } from './tax/familyReview';
+import { canLink, excludedCredit, reconcileFamily } from './tax/familyReconciliation';
 
 interface Props {
   history: AllTransactionsState;
@@ -13,17 +14,33 @@ interface Props {
 
 const person = (index: number) => index ? 'Dependente ' + index : 'Titular';
 
-export default function FamilyReview({ history, uid, year, dependents, payrollHealth }: Props) {
+export default function FamilyReview(props: Props) {
+  return <ReviewSession key={[props.uid, props.year, props.dependents].join(':')} {...props} />;
+}
+
+function ReviewSession({ history, uid, year, dependents, payrollHealth }: Props) {
   const [limit, setLimit] = useState(10);
   const [review, setReview] = useState(new Map<string, string>());
+  const [links, setLinks] = useState(new Map<string, string>());
+  const [verified, setVerified] = useState(new Set<string>());
   const rows = useMemo(() => familyReview(history.transactions, uid, year), [history.transactions, uid, year]);
+  const [previous, setPrevious] = useState(rows);
+  if (previous !== rows) {
+    setPrevious(rows);
+    setReview(new Map());
+    setVerified(new Set());
+    setLinks(new Map());
+  }
   const people = Array.from({ length: dependents + 1 }, (_, i) => person(i));
-  const reviewed = rows.filter(row => review.get(row.id)).length;
-  const grouped = people.map(name => {
-    const selected = rows.filter(row => review.get(row.id) === name && !row.reversal && !row.duplicate && row.amount !== null);
-    const total = (kind: string) => selected.reduce((sum, row) => row.kind === kind ? sum + (row.amount ?? 0) : sum, 0);
-    return { name, health: total("health"), education: total("education") };
-  }).filter(group => group.health || group.education);
+  const { payments, groups, items, unresolved } = reconcileFamily(rows, people, review, links, verified);
+  const reviewed = rows.filter(row => row.reversal ? !unresolved.includes(row) : review.get(row.id)).length;
+  function unlinkConfirmation(id: string) {
+    setVerified(previous => {
+      const next = new Set(previous);
+      next.delete(id);
+      return next;
+    });
+  }
   return (
     <details className="rounded-xl border border-quantum-border px-4 text-sm text-quantum-fg">
       <summary className="cursor-pointer py-4 font-medium">Conferir saúde e educação da família · {year}</summary>
@@ -37,26 +54,50 @@ export default function FamilyReview({ history, uid, year, dependents, payrollHe
           : rows.length === 0 ? <p>Nenhuma movimentação identificada pelos filtros. Confira também os informes e recibos.</p>
           : <>
             <p role="status">{reviewed} de {rows.length} marcações feitas. Alterar o número de dependentes reinicia a conferência.</p>
-            {grouped.length > 0 && <div className="space-y-1 rounded-lg bg-quantum-cardHover p-3">
-              <p>Pagamentos brutos por pessoa, antes de limites e reembolsos. Exclui folha, possíveis duplicatas, estornos e itens sem categoria ou valor definido. Não use como total dedutível.</p>
-              {grouped.map(group => <p key={group.name}>{group.name} · Saúde {formatBRL(group.health)} · Educação {formatBRL(group.education)}</p>)}
+            {unresolved.length > 0 && <p role="alert">Devoluções a conferir · {unresolved.length}. Vincule cada crédito ao pagamento ou indique que está fora desta conferência.</p>}
+            {groups.length > 0 && <div className="space-y-2 rounded-lg bg-quantum-cardHover p-3">
+              <p>Pagamentos brutos por pessoa e valores líquidos conferidos. Os subtotais não incluem a folha e não determinam a dedução fiscal.</p>
+              {groups.map(group => <div key={group.name}>
+                <p>{group.name} · Saúde {formatBRL(group.health)} · Educação {formatBRL(group.education)}</p>
+                <p className="font-medium">Líquido conferido · Saúde {formatBRL(group.netHealth)} · Educação {formatBRL(group.netEducation)}</p>
+                {group.pending > 0 && <p>Pagamentos fora do líquido por pendência · {group.pending}</p>}
+              </div>)}
             </div>}
             <ul className="divide-y divide-quantum-border">
-              {rows.slice(0, limit).map(row => (
+              {rows.slice(0, limit).map(row => {
+                const item = items.get(row.id);
+                return (
                 <li key={row.id} className="space-y-1 py-3">
                   <div className="flex flex-wrap justify-between gap-2 font-medium">
                     <span className="min-w-0 break-words">{row.label}</span>
                     <span>{row.amount === null ? 'Valor a conferir' : formatBRL(row.amount)}</span>
                   </div>
                   <p className="text-xs text-quantum-fgMuted">
-                    {row.date.split('-').reverse().join('/')} · {row.kind === 'education' ? 'Educação' : row.kind === 'health' ? 'Saúde' : 'Categoria ambígua'} · {row.evidence ? 'Anexo registrado' : 'Sem anexo no lançamento'}
+                    {row.date.split('-').reverse().join('/')} · {row.kind === 'education' ? 'Educação' : row.kind === 'health' ? 'Saúde' : 'Categoria ambígua'} · {row.receipt ? 'Anexo registrado' : 'Sem anexo no lançamento'}
                   </p>
-                  {row.reversal && <p>Possível reembolso ou estorno. Localize a despesa original.</p>}
+                  {row.receipt && <ReceiptButton path={row.receipt} />}
+                  {row.reversal && <p>Possível reembolso ou estorno. Atribua primeiro o pagamento ao beneficiário. Só créditos únicos do mesmo ano e categoria podem ser vinculados.</p>}
                   {row.duplicate && <p>Possível duplicidade de data, descrição e valor. Confira os dois registros.</p>}
-                  <select aria-label={'Conferência de ' + row.label + ' em ' + row.date}
+                  {row.reversal ? <select aria-label={'Destino de ' + row.label + ' em ' + row.date}
+                    className="min-h-11 w-full rounded-lg border border-quantum-border bg-quantum-card px-2"
+                    value={unresolved.includes(row) ? '' : links.get(row.id) ?? ''}
+                    onChange={e => {
+                      const target = e.target.value;
+                      unlinkConfirmation(links.get(row.id) ?? '');
+                      unlinkConfirmation(target);
+                      setLinks(previous => new Map(previous).set(row.id, target));
+                    }}>
+                    <option value="">Conferir devolução</option>
+                    {payments.filter(p => canLink(row, p)).map(p => <option key={p.id} value={p.id}>
+                      {review.get(p.id)} · {p.date.split('-').reverse().join('/')} · {p.label} · {formatBRL(p.amount!)}
+                    </option>)}
+                    <option>{excludedCredit}</option>
+                  </select> : <select aria-label={'Conferência de ' + row.label + ' em ' + row.date}
                     className="min-h-11 w-full rounded-lg border border-quantum-border bg-quantum-card px-2"
                     value={review.get(row.id) ?? ''} onChange={e => {
                       const value = e.target.value;
+                      unlinkConfirmation(row.id);
+                      setLinks(previous => new Map([...previous].filter(([, target]) => target !== row.id)));
                       setReview(previous => new Map(previous).set(row.id, value));
                     }}>
                     <option value="">A conferir</option>
@@ -65,9 +106,20 @@ export default function FamilyReview({ history, uid, year, dependents, payrollHe
                     <option>Duplicado</option>
                     <option>Reembolso ou estorno</option>
                     <option>Não se aplica</option>
-                  </select>
+                  </select>}
+                  {item && <>
+                    <p>Devoluções vinculadas · {formatBRL(item.refunded)}</p>
+                    <label className="flex min-h-11 items-center gap-2">
+                      <input type="checkbox" checked={verified.has(row.id)} onChange={e => {
+                        if (e.target.checked) setVerified(previous => new Set(previous).add(row.id));
+                        else unlinkConfirmation(row.id);
+                      }} />
+                      Conferi o comprovante, o beneficiário e as devoluções do ano. O pagamento não consta na folha ou no ajuste.
+                    </label>
+                    <p>{item.issue ?? 'Líquido conferido de ' + formatBRL(item.net!)}</p>
+                  </>}
                 </li>
-              ))}
+              );})}
             </ul>
             {limit < rows.length && <button type="button" className="min-h-11 text-quantum-accent" onClick={() => setLimit(n => n + 10)}>Ver mais lançamentos</button>}
           </>}
@@ -75,4 +127,27 @@ export default function FamilyReview({ history, uid, year, dependents, payrollHe
       </div>
     </details>
   );
+}
+
+function ReceiptButton({ path }: { path: string }) {
+  const [status, setStatus] = useState<'idle' | 'opening' | 'failed'>('idle');
+  async function open() {
+    const tab = window.open('', '_blank');
+    if (!tab) return setStatus('failed');
+    tab.opener = null;
+    setStatus('opening');
+    try {
+      const { getReceiptUrl } = await import('../../shared/services/supabase/receiptStorage');
+      tab.location.href = await getReceiptUrl(path);
+      setStatus('idle');
+    } catch {
+      tab.close();
+      setStatus('failed');
+    }
+  }
+  return <>
+    <button type="button" className="min-h-11 font-medium text-quantum-accent" disabled={status === 'opening'}
+      onClick={() => void open()}>{status === 'opening' ? 'Abrindo…' : 'Abrir comprovante'}</button>
+    {status === 'failed' && <p role="alert">Não foi possível abrir o anexo. Confira a sessão e a permissão para abrir outra aba.</p>}
+  </>;
 }
