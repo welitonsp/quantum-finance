@@ -710,7 +710,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                 {renderedPage === 'shopping'   && <ShoppingPage uid={safeUID} transactions={allTransactions} />}
                 {renderedPage === 'remuneracao' && <RemuneracaoPage uid={safeUID} mode="monthly" />}
                 {renderedPage === 'remuneracao-anual' && <RemuneracaoPage uid={safeUID} mode="annual" />}
-                {renderedPage === 'ir'          && <IRPage uid={safeUID} />}
+                {renderedPage === 'ir'          && <IRPage key={safeUID} uid={safeUID} />}
                 {renderedPage === 'patrimonio' && <PatrimonioPage uid={safeUID} />}
                 {(['cofre', 'shared-finance'] as const).some(t => t === renderedPage) && (
                   <>
