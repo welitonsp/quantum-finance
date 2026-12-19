@@ -212,8 +212,8 @@ export function UpcomingEventsStrip({
   if (events.length === 0 && !coverageNotice) return null;
 
   return (
-    <section aria-label="Próximos 7 dias" className={`rounded-[19px] border border-quantum-border bg-quantum-card px-5 pb-1 pt-4 sm:px-[21px] ${className}`}>
-      <h2 className="text-lg font-semibold tracking-tight text-quantum-fg">
+    <section aria-label="Próximos 7 dias" className={`rounded-xl border border-quantum-border bg-quantum-card px-4 pb-1 pt-4 ${className}`}>
+      <h2 className="text-sm font-semibold text-quantum-fg">
         Próximos 7 dias
       </h2>
       {coverageNotice && <p role="status" className="mt-1 text-[13px] text-quantum-fgMuted">{coverageNotice}</p>}
