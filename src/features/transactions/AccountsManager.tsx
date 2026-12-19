@@ -2,14 +2,16 @@ import { TEST_MANUAL_CASH } from '../../shared/config/manualCashReview';
 // src/features/transactions/AccountsManager.tsx
 import { useState, useMemo, useId, useEffect, useRef } from 'react';
 import toast from 'react-hot-toast';
-import { Plus, Building2, PiggyBank, TrendingUp, CreditCard, Landmark, Trash2, Wallet, Pencil, ClipboardCheck, Loader2 } from 'lucide-react';
+import { Plus, Building2, PiggyBank, TrendingUp, CreditCard, Landmark, Trash2, Wallet, Pencil, ClipboardCheck, Loader2, ScrollText } from 'lucide-react';
 import { useAccounts } from '../../hooks/useAccounts';
 import { logSanitizedFirebaseError } from '../../shared/lib/firebaseErrorHandling';
 import Decimal from 'decimal.js';
 import { formatCurrency } from '../../utils/formatters';
 import { fromCentavos } from '../../shared/schemas/financialSchemas';
 import { toCentavos } from '../../shared/types/money';
-import type { Account } from '../../shared/types/transaction';
+import type { Account, Transaction } from '../../shared/types/transaction';
+import AccountStatementPanel from './AccountStatementPanel';
+import { todayLocalISO } from '../../shared/lib/txDate';
 import { DATA_BACKEND } from '../../shared/config/backend';
 import { FinanceWorkspaceHeader } from './components/FinanceWorkspaceHeader';
 import ReconcileAccountDialog from './ReconcileAccountDialog';
@@ -56,14 +58,25 @@ interface Props {
   cardInvoiceCents?: number;
   /** Saldo restante das dívidas ativas (centavos) — passivo, vem do App. */
   debtsRemainingCents?: number;
+  /** Lançamentos carregados, para o extrato de cada conta. Sem eles não há extrato. */
+  transactions?: readonly Transaction[];
+  /** O histórico inteiro já foi carregado? */
+  historyComplete?: boolean;
+  /** Nomes dos cartões, para o pagamento de fatura no extrato. */
+  cards?: ReadonlyArray<{ id: string; name: string }>;
 }
 
-export default function AccountsManager({ uid, liabilitiesCoverage, cardInvoiceCents = 0, debtsRemainingCents = 0 }: Props) {
+const STATEMENT_TYPES = new Set<Account['type']>(['corrente', 'poupanca', 'investimento']);
+
+export default function AccountsManager({
+  uid, liabilitiesCoverage, cardInvoiceCents = 0, debtsRemainingCents = 0, transactions, historyComplete = false, cards,
+}: Props) {
   const { accounts, loadingAccounts, addAccount, updateAccount, removeAccount, manualCashReviewRevision, accountBalanceSnapshot } = useAccounts(uid, true);
   const fieldId = useId();
   const [isModalOpen,     setIsModalOpen]     = useState(false);
   const [accountToDelete, setAccountToDelete] = useState<Account | null>(null);
   const [accountToReconcile, setAccountToReconcile] = useState<Account | null>(null);
+  const [statementAccountId, setStatementAccountId] = useState<string | null>(null);
   /** Conta aberta no formulário para edição; null = formulário de conta nova. */
   const [editing,         setEditing]         = useState<Account | null>(null);
   const [isSaving,        setIsSaving]        = useState(false);
@@ -349,6 +362,17 @@ export default function AccountsManager({ uid, liabilitiesCoverage, cardInvoiceC
                 >
                   <Trash2 className="w-3.5 h-3.5" /> Excluir
                 </button>
+                {transactions && STATEMENT_TYPES.has(acc.type) && acc.openingDate && acc.openingBalance !== undefined && (
+                  <button
+                    type="button"
+                    onClick={() => setStatementAccountId(id => id === acc.id ? null : acc.id)}
+                    aria-pressed={statementAccountId === acc.id}
+                    aria-label={`Ver extrato de ${acc.name}`}
+                    className="inline-flex min-h-11 items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-quantum-fg border border-slate-200 dark:border-quantum-border hover:border-blue-500/40 hover:bg-blue-500/10 transition-colors"
+                  >
+                    <ScrollText className="w-3.5 h-3.5" aria-hidden="true" /> Ver extrato
+                  </button>
+                )}
                 {CAN_RECONCILE && RECONCILABLE_TYPES.has(acc.type) && acc.openingDate && (
                   <button
                     type="button"
@@ -369,6 +393,22 @@ export default function AccountsManager({ uid, liabilitiesCoverage, cardInvoiceC
           })}
         </div>
       )}
+
+      {(() => {
+        const statementAccount = transactions && accounts.find(a => a.id === statementAccountId);
+        return statementAccount && transactions ? (
+          <AccountStatementPanel
+            key={statementAccount.id}
+            account={statementAccount}
+            accounts={accounts}
+            {...(cards ? { cards } : {})}
+            transactions={transactions}
+            historyComplete={historyComplete}
+            todayISO={todayLocalISO()}
+            onClose={() => setStatementAccountId(null)}
+          />
+        ) : null;
+      })()}
 
       {accountToReconcile && (
         <ReconcileAccountDialog account={accountToReconcile} onClose={() => setAccountToReconcile(null)} />
