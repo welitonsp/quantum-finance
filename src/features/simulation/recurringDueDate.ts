@@ -1,5 +1,5 @@
 import type { BusinessDayRule, RecurringTask } from '../../shared/types/transaction';
-import { todayLocalISO } from '../../shared/lib/txDate';
+import { parseTxDate, todayLocalISO } from '../../shared/lib/txDate';
 
 // Mirror the versioned Supabase calendar in 20261128000030_recorrente_conta_dia_util.sql.
 // Civil local dates; national fixed holidays and banking movable holidays only.
@@ -54,16 +54,42 @@ export function recurringDueDate(month: Date, dueDay: number, rule?: BusinessDay
 }
 
 
+export function withinRecurringPeriod(task: RecurringTask, today: string): boolean {
+  return (!task.startDate || today >= task.startDate) && (!task.endDate || today <= task.endDate);
+}
+
+/** A data nominal define a vigência. Se o ajuste sair do período, vale o dia original. */
+export function scheduledDueDate(month: Date, task: {
+  dueDay: number; businessDayRule?: BusinessDayRule | undefined;
+  startDate?: string; endDate?: string;
+}): Date | null {
+  const adjusted = recurringDueDate(month, task.dueDay, task.businessDayRule);
+  if (!task.startDate && !task.endDate) return adjusted;
+  const inside = (d: string) => (!task.startDate || d >= task.startDate) && (!task.endDate || d <= task.endDate);
+  const nominal = recurringDueDate(month, task.dueDay);
+  if (!inside(todayLocalISO(nominal))) return null;
+  return inside(todayLocalISO(adjusted)) ? adjusted : nominal;
+}
+
+export function nextScheduledAfter(task: RecurringTask, after: string): string | null {
+  const start = parseTxDate(task.startDate && task.startDate > after ? task.startDate : after);
+  const annual = task.frequency === 'anual';
+  for (let offset = 0; offset <= 1; offset++) {
+    const month = annual
+      ? new Date(start.getFullYear() + offset, (task.dueMonth ?? 1) - 1, 1)
+      : new Date(start.getFullYear(), start.getMonth() + offset, 1);
+    const due = scheduledDueDate(month, task);
+    if (due && todayLocalISO(due) > after) return todayLocalISO(due);
+  }
+  return null;
+}
+
 /** Mesma ocorrência civil em Alertas e Próximos 7 dias; não repete mês registrado. */
 export function nextPendingRecurringDueDate(today: Date, task: RecurringTask): Date | null {
-  const year = today.getFullYear();
-  const currentDay = new Date(year, today.getMonth(), today.getDate());
-  const annual = task.frequency === 'anual';
-  const monthIndex = annual ? (task.dueMonth ?? 1) - 1 : today.getMonth();
-  const due = (y: number, m: number) =>
-    recurringDueDate(new Date(y, m, 1), task.dueDay, task.businessDayRule);
-  const candidate = due(year, monthIndex);
-  const next = candidate >= currentDay ? candidate : annual ? due(year + 1, monthIndex) : due(year, monthIndex + 1);
-  if (!Number.isFinite(next.getTime()) || task.lastExecutedMonth === todayLocalISO(next).slice(0, 7)) return null;
-  return next;
+  const yesterday = todayLocalISO(addDays(today, -1));
+  const iso = nextScheduledAfter(task, yesterday);
+  if (!iso || task.lastExecutedMonth === iso.slice(0, 7)) return null;
+  const next = parseTxDate(iso);
+  next.setHours(0, 0, 0, 0);
+  return Number.isFinite(next.getTime()) ? next : null;
 }

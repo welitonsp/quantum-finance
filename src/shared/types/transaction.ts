@@ -81,6 +81,9 @@ export interface RecurringTask {
   value_cents?: Centavos;
   value: number;
   category: AllowedCategory | string;
+  /** Vigência civil inclusiva (AAAA-MM-DD). Ausente em contratos antigos. */
+  startDate?: string;
+  endDate?: string;
   dueDay: number;
   active: boolean;
   type?: TransactionType;

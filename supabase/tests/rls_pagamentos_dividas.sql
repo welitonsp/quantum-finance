@@ -1,4 +1,4 @@
--- Testes de register_debt_payment / undo_debt_payment (dados sintéticos).
+-- Testes de register_debt_payment / register_payroll_installment / undo_debt_payment (dados sintéticos).
 -- Rodar: psql -v ON_ERROR_STOP=1 -f supabase/tests/rls_pagamentos_dividas.sql
 \set QUIET on
 begin;
@@ -107,6 +107,54 @@ do $$ declare r jsonb; v_first uuid; begin
   perform public.register_debt_payment('70000000-0000-0000-0000-000000000002', 100, false, '2026-12-03', 'manual', null, '');
 end $$;
 
+-- 4c) A última parcela só conta se quitar o saldo
+do $$ declare r jsonb; n int := (select count(*) from public.debt_payments); begin
+  begin
+    perform public.register_debt_payment('70000000-0000-0000-0000-000000000002', 5000, true, '2026-12-04', 'manual', null, '');
+    raise exception 'FALHA: última parcela parcial quitou a dívida';
+  exception when invalid_parameter_value then null;
+  end;
+  if (select count(*) from public.debt_payments) <> n then
+    raise exception 'FALHA: recusa da última parcela gravou histórico';
+  end if;
+  if not (select active from public.debts where id = '70000000-0000-0000-0000-000000000002') then
+    raise exception 'FALHA: recusa fechou a dívida';
+  end if;
+  -- sem contar parcela, o pagamento parcial entra e a dívida segue ativa
+  r := public.register_debt_payment('70000000-0000-0000-0000-000000000002', 5000, false, '2026-12-04', 'manual', null, '');
+  if not (r->>'active')::boolean then raise exception 'FALHA: parcial sem parcela fechou %', r; end if;
+  perform public.undo_debt_payment((r->>'payment_id')::uuid);
+  -- contando a parcela com o saldo inteiro, quita; desfazer reabre
+  r := public.register_debt_payment('70000000-0000-0000-0000-000000000002', 11900, true, '2026-12-04', 'manual', null, '');
+  if (r->>'active')::boolean or (r->>'remaining_cents')::bigint <> 0 then raise exception 'FALHA: última parcela cheia não quitou %', r; end if;
+  perform public.undo_debt_payment((r->>'payment_id')::uuid);
+end $$;
+
+-- 4d) Parcela do contracheque: entra uma vez só, mesmo com duas abas
+do $$ declare r jsonb; n int; s bigint; begin
+  select paid_installments, remaining_cents into n, s from public.debts where id = '70000000-0000-0000-0000-000000000001';
+  r := public.register_payroll_installment('70000000-0000-0000-0000-000000000001', 20000, n, '2026-11-01', 'parcela');
+  if (r->>'paid_installments')::int <> n + 1 or (r->>'remaining_cents')::bigint <> s - 20000 then
+    raise exception 'FALHA: parcela do contracheque não abateu %', r;
+  end if;
+  if (select count(*) from public.debt_payments where debt_id = '70000000-0000-0000-0000-000000000001'
+        and source = 'contracheque' and installment_applied) <> 1 then
+    raise exception 'FALHA: parcela do contracheque fora do histórico';
+  end if;
+  -- a segunda aba chega com a contagem antiga: recusa sem gravar
+  begin
+    perform public.register_payroll_installment('70000000-0000-0000-0000-000000000001', 20000, n, '2026-11-01', 'parcela');
+    raise exception 'FALHA: a mesma parcela entrou duas vezes';
+  exception when invalid_parameter_value then null;
+  end;
+  if (select paid_installments from public.debts where id = '70000000-0000-0000-0000-000000000001') <> n + 1
+     or (select remaining_cents from public.debts where id = '70000000-0000-0000-0000-000000000001') <> s - 20000
+     or (select count(*) from public.debt_payments where source = 'contracheque') <> 1 then
+    raise exception 'FALHA: recusa da parcela repetida mudou a dívida';
+  end if;
+  perform public.undo_debt_payment((r->>'payment_id')::uuid);
+end $$;
+
 -- 5) Valores e datas inválidos são recusados sem gravar nada
 do $$ declare n int := (select count(*) from public.debt_payments); begin
   begin
@@ -141,6 +189,11 @@ do $$ begin
   exception when no_data_found then null;
   end;
   begin
+    perform public.register_payroll_installment('70000000-0000-0000-0000-000000000001', 100, 0, '2026-12-10', '');
+    raise exception 'FALHA: outra conta lançou parcela em dívida alheia';
+  exception when no_data_found then null;
+  end;
+  begin
     perform public.undo_debt_payment((select id from public.debt_payments limit 1));
     raise exception 'FALHA: outra conta desfez pagamento alheio';
   exception when no_data_found then null;
@@ -154,6 +207,11 @@ do $$ begin
   begin
     perform public.register_debt_payment('70000000-0000-0000-0000-000000000001', 100, false, '2026-12-10', 'manual', null, '');
     raise exception 'FALHA: abateu sem segundo fator';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.register_payroll_installment('70000000-0000-0000-0000-000000000001', 100, 5, '2026-12-10', '');
+    raise exception 'FALHA: parcela do contracheque sem segundo fator';
   exception when insufficient_privilege then null;
   end;
   if exists (select 1 from public.debt_payments) then

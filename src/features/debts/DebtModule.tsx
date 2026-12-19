@@ -1,5 +1,5 @@
 import { useState, useMemo, useCallback } from 'react';
-import { Loader2, Plus, Trash2, CheckCircle2, TrendingDown, AlertCircle, CreditCard, Target } from 'lucide-react';
+import { Loader2, Plus, Trash2, CheckCircle2, TrendingDown, AlertCircle, CreditCard, Target, MinusCircle } from 'lucide-react';
 import { LoadingPage } from '../../shared/components/ui';
 import {
   ModuleEmpty,
@@ -34,9 +34,12 @@ import {
 import { logSanitizedFirebaseError } from '../../shared/lib/firebaseErrorHandling';
 import { formatPercent } from '../../utils/formatters';
 import { todayLocalISO } from '../../shared/lib/txDate';
-import type { CreditCardWithMetrics } from '../../shared/types/transaction';
+import type { CreditCardWithMetrics, Transaction } from '../../shared/types/transaction';
 import { buildCardDebts, sumCardDebts } from './cardDebts';
 import CardDebtsSection, { type CardDebtsStatus } from './CardDebtsSection';
+import DebtPaymentModal, { applyDebtPayment, type DebtPaymentInput } from './DebtPaymentModal';
+import { DebtPaymentHistory, debtPaymentsEnabled, registerDebtPayment } from './debtPayments';
+import DebtImportSuggestions from './DebtImportSuggestions';
 
 // ─── Props ────────────────────────────────────────────────────────────────────
 interface Props {
@@ -45,6 +48,8 @@ interface Props {
   cards?: readonly CreditCardWithMetrics[];
   /** Se o saldo dos cartões pode ser mostrado (histórico completo e cartões confirmados). */
   cardsStatus?: CardDebtsStatus;
+  /** Lote D: lançamentos para achar pagamentos de dívidas importados. */
+  transactions?: readonly Transaction[];
 }
 
 // ─── Category labels ──────────────────────────────────────────────────────────
@@ -94,6 +99,8 @@ const EMPTY_FORM = {
   name:             '',
   creditor:         '',
   totalCents:       '',   // user types BRL value; we convert
+  paidCents:        '',   // já pago (opcional)
+  paidInstallments: '',   // parcelas já pagas (opcional)
   interestRate:     '',   // percent, e.g. "1.85"
   installments:     '',
   dueDayOfMonth:    '',
@@ -117,6 +124,16 @@ function AddDebtModal({ onClose, onSave }: AddDebtModalProps) {
     } catch {
       errs['totalCents'] = 'Valor inválido';
     }
+    // Lote B: valor já pago e parcelas já pagas (opcionais; em branco = 0).
+    if (form.paidCents.trim() !== '' && !errs['totalCents']) {
+      try {
+        const paid = toCentavos(form.paidCents);
+        if (paid < 0) errs['paidCents'] = 'Valor não pode ser negativo';
+        else if (paid >= toCentavos(form.totalCents)) errs['paidCents'] = 'O já pago deve ser menor que o valor total';
+      } catch {
+        errs['paidCents'] = 'Valor inválido';
+      }
+    }
     const rateText = form.interestRate.trim();
     const rate = Number(rateText.replace(',', '.'));
     // Taxa mensal em %: o banco guarda a fração (< 1) com 6 casas. Acima de 99,9999%
@@ -126,6 +143,12 @@ function AddDebtModal({ onClose, onSave }: AddDebtModalProps) {
     else if (isNaN(rate) || rate < 0 || rate > MAX_RATE_PERCENT) errs['interestRate'] = 'Taxa entre 0 e 99,99% ao mês';
     const inst = parseInt(form.installments);
     if (!inst || inst <= 0 || inst > 600) errs['installments'] = 'Número de parcelas entre 1 e 600';
+    const paidInstText = form.paidInstallments.trim();
+    if (paidInstText !== '') {
+      const paidInst = Number(paidInstText);
+      if (!Number.isInteger(paidInst) || paidInst < 0) errs['paidInstallments'] = 'Número inválido';
+      else if (inst > 0 && paidInst >= inst) errs['paidInstallments'] = 'Deve ser menor que o nº de parcelas';
+    }
     const day = parseInt(form.dueDayOfMonth);
     if (!day || day < 1 || day > 31) errs['dueDayOfMonth'] = 'Dia inválido (1-31)';
     if (!form.startDate)            errs['startDate']     = 'Data de início obrigatória';
@@ -139,15 +162,16 @@ function AddDebtModal({ onClose, onSave }: AddDebtModalProps) {
     setSaving(true);
     try {
       const totalCents = toCentavos(form.totalCents);
+      const paidCents = form.paidCents.trim() === '' ? 0 : toCentavos(form.paidCents);
 
       await onSave({
         name:             form.name.trim(),
         creditor:         form.creditor.trim(),
         totalCents,
-        remainingCents:   totalCents,   // starts as full amount
+        remainingCents:   (totalCents - paidCents) as Centavos,   // total menos o já pago
         interestRate:     Number(form.interestRate.replace(',', '.')) / 100, // percent → rate
         installments:     parseInt(form.installments),
-        paidInstallments: 0,
+        paidInstallments: form.paidInstallments.trim() === '' ? 0 : Number(form.paidInstallments),
         dueDayOfMonth:    parseInt(form.dueDayOfMonth),
         startDate:        form.startDate,
         category:         form.category,
@@ -192,8 +216,10 @@ function AddDebtModal({ onClose, onSave }: AddDebtModalProps) {
           {field('name',          'Nome da dívida',      'Ex: Empréstimo pessoal Caixa')}
           {field('creditor',      'Credor',              'Ex: Banco Caixa')}
           {field('totalCents',    'Valor total (R$)',     '0,00')}
+          {field('paidCents',     'Valor já pago (R$)',   '0,00')}
           {field('interestRate',  'Taxa de juros a.m. (%)', '1.85')}
           {field('installments',  'Nº de parcelas',      '12', 'number')}
+          {field('paidInstallments', 'Parcelas já pagas', '0', 'number')}
           {field('dueDayOfMonth', 'Dia do vencimento',   '10', 'number')}
           {field('startDate',     'Data de início',      '', 'date')}
 
@@ -238,11 +264,14 @@ function AddDebtModal({ onClose, onSave }: AddDebtModalProps) {
 interface DebtRowProps {
   debt:         Debt;
   onMarkPaid:   (debt: Debt) => void;
+  onAbate?:     (debt: Debt) => void;
   onDelete:     (debt: Debt) => void;
   isProcessing: boolean;
+  /** Lote C: mostra o histórico de pagamentos (só no Supabase). */
+  historyUid?:  string | undefined;
 }
 
-function DebtRow({ debt, onMarkPaid, onDelete, isProcessing }: DebtRowProps) {
+function DebtRow({ debt, onMarkPaid, onAbate, onDelete, isProcessing, historyUid }: DebtRowProps) {
   const color     = debtStatusColor(debt);
   const progress  = debt.installments > 0 ? debt.paidInstallments / debt.installments : 0;
   const remaining = debt.installments - debt.paidInstallments;
@@ -257,7 +286,8 @@ function DebtRow({ debt, onMarkPaid, onDelete, isProcessing }: DebtRowProps) {
     : dueDays === 0
       ? 'Vence hoje'
       : `Vence em ${dueDays} dia(s)`;
-  const isPaid    = debt.paidInstallments >= debt.installments;
+  // Quitada pelas parcelas ou pelo saldo (um abatimento pode zerar o saldo antes da última parcela).
+  const isPaid    = debt.paidInstallments >= debt.installments || debt.remainingCents <= 0;
 
   return (
     <div className={`rounded-xl border p-4 ${STATUS_CLASSES[color]} transition-colors`}>
@@ -277,6 +307,16 @@ function DebtRow({ debt, onMarkPaid, onDelete, isProcessing }: DebtRowProps) {
           <p className="text-xs text-quantum-fgMuted">{debt.creditor}</p>
         </div>
         <div className="flex items-center gap-2 shrink-0">
+          {!isPaid && onAbate && debt.remainingCents > 0 && (
+            <button
+              type="button"
+              onClick={() => onAbate(debt)}
+              disabled={isProcessing}
+              className="flex items-center gap-1 px-3 py-1.5 rounded-xl border border-blue-500/40 text-blue-400 hover:bg-blue-500/10 text-xs font-semibold transition-colors disabled:opacity-50"
+            >
+              <MinusCircle className="w-3.5 h-3.5" aria-hidden="true" /> Abater pagamento
+            </button>
+          )}
           {!isPaid && (
             <button
               onClick={() => onMarkPaid(debt)}
@@ -327,6 +367,8 @@ function DebtRow({ debt, onMarkPaid, onDelete, isProcessing }: DebtRowProps) {
           {dueLabel} (dia {debt.dueDayOfMonth})
         </span>
       </div>
+
+      {historyUid && <DebtPaymentHistory uid={historyUid} debtId={debt.id} refreshKey={`${debt.remainingCents}:${debt.paidInstallments}`} />}
     </div>
   );
 }
@@ -463,12 +505,22 @@ function PayoffPlanner({ debts, defaultBudgetCents }: { debts: Debt[]; defaultBu
 }
 
 // ─── DebtModule ───────────────────────────────────────────────────────────────
-export default function DebtModule({ uid, cards, cardsStatus }: Props) {
+export default function DebtModule({ uid, cards, cardsStatus, transactions }: Props) {
   const { debts, loading, addDebt, updateDebt, deleteDebt } = useDebts(uid);
   const [isAddOpen,     setIsAddOpen]     = useState(false);
   const [processingId,  setProcessingId]  = useState<string | null>(null);
   // Excluir apaga a dívida e o histórico de parcelas: sempre pede confirmação.
   const [debtToDelete,  setDebtToDelete]  = useState<Debt | null>(null);
+  // Lote B: abater pagamento digitado à mão.
+  const [abateId,       setAbateId]       = useState<string | null>(null);
+  // Sempre a versão atual da dívida: um pagamento feito em outra aba muda o saldo
+  // enquanto o formulário está aberto, e o abate deve partir dele.
+  const debtToAbate = useMemo(
+    () => (abateId ? debts.find(d => d.id === abateId && d.active && d.remainingCents > 0) ?? null : null),
+    [abateId, debts],
+  );
+  const paymentsEnabled = debtPaymentsEnabled();
+  const historyUid = paymentsEnabled && uid ? uid : undefined;
 
   // Only active debts shown by default; totals include all active
   const activeDebts = useMemo(() => debts.filter(d => d.active), [debts]);
@@ -493,12 +545,12 @@ export default function DebtModule({ uid, cards, cardsStatus }: Props) {
 
   const handleMarkPaid = useCallback(async (debt: Debt) => {
     const remaining = debt.installments - debt.paidInstallments;
-    if (remaining <= 0) return;
+    if (remaining <= 0 || debt.remainingCents <= 0) return;
     setProcessingId(debt.id);
     try {
       const newPaid      = debt.paidInstallments + 1;
       const newRemaining = calcRemainingAfterPaymentCents(debt.remainingCents, debt.interestRate, remaining);
-      const isNowPaid    = newPaid >= debt.installments;
+      const isNowPaid    = newPaid >= debt.installments || newRemaining <= 0;
       await updateDebt(debt.id, {
         paidInstallments: newPaid,
         remainingCents:   newRemaining,
@@ -512,6 +564,32 @@ export default function DebtModule({ uid, cards, cardsStatus }: Props) {
       setProcessingId(null);
     }
   }, [updateDebt]);
+
+  const handleAbate = useCallback(async (debt: Debt, payment: DebtPaymentInput) => {
+    setProcessingId(debt.id);
+    try {
+      if (paymentsEnabled) {
+        // Lote C: o banco abate e guarda o histórico na mesma transação.
+        const result = await registerDebtPayment(uid, {
+          debtId: debt.id,
+          amountCents: payment.amountCents,
+          countsInstallment: payment.countsInstallment,
+          paidOn: payment.paidOn,
+          source: 'manual',
+        });
+        toast.success(result.active ? 'Pagamento abatido.' : 'Dívida quitada!');
+        return;
+      }
+      const update = applyDebtPayment(debt, payment.amountCents, payment.countsInstallment);
+      await updateDebt(debt.id, update);
+      toast.success(update.active ? 'Pagamento abatido.' : 'Dívida quitada!');
+    } catch (err) {
+      logSanitizedFirebaseError('debt_update', err);
+      throw err;
+    } finally {
+      setProcessingId(null);
+    }
+  }, [paymentsEnabled, uid, updateDebt]);
 
   const handleDelete = useCallback(async () => {
     if (!debtToDelete) return;
@@ -572,6 +650,10 @@ export default function DebtModule({ uid, cards, cardsStatus }: Props) {
 
       {cards !== undefined && cardsStatus !== undefined && <CardDebtsSection status={cardsStatus} cardDebts={cardDebts} />}
 
+      {historyUid && transactions && activeDebts.length > 0 && (
+        <DebtImportSuggestions uid={historyUid} debts={activeDebts} transactions={transactions} />
+      )}
+
       {/* Plano de quitação (avalanche × bola de neve) */}
       {activeDebts.length > 0 && (
         <PayoffPlanner debts={activeDebts} defaultBudgetCents={totalMonthlyPaymentCents} />
@@ -597,8 +679,10 @@ export default function DebtModule({ uid, cards, cardsStatus }: Props) {
               key={debt.id}
               debt={debt}
               onMarkPaid={handleMarkPaid}
+              onAbate={(d: Debt) => setAbateId(d.id)}
               onDelete={setDebtToDelete}
               isProcessing={processingId === debt.id}
+              historyUid={historyUid}
             />
           ))}
         </div>
@@ -615,6 +699,7 @@ export default function DebtModule({ uid, cards, cardsStatus }: Props) {
               onMarkPaid={handleMarkPaid}
               onDelete={setDebtToDelete}
               isProcessing={processingId === debt.id}
+              historyUid={historyUid}
             />
           ))}
         </div>
@@ -658,6 +743,9 @@ export default function DebtModule({ uid, cards, cardsStatus }: Props) {
 
       {isAddOpen && (
         <AddDebtModal onClose={() => setIsAddOpen(false)} onSave={handleSave} />
+      )}
+      {debtToAbate && (
+        <DebtPaymentModal debt={debtToAbate} onClose={() => setAbateId(null)} onConfirm={handleAbate} />
       )}
     </ModulePage>
   );

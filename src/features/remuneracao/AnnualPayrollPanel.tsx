@@ -4,6 +4,7 @@ import AnnualEarningsCompositionPanel from './AnnualEarningsCompositionPanel';
 import AnnualPayrollComparison from './AnnualPayrollComparison';
 import type { EarningClassification } from './annualEarningsComposition';
 import { annualMonths, type AnnualPayroll } from './parseRhnetAnnual';
+import { moduleCard } from '../../shared/components/ui/ModuleLayout';
 
 const percent = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 1 });
 const plainNumber = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -125,14 +126,14 @@ export function AnnualOverview({ payroll, format, present }: {
         <p className="text-sm text-quantum-fgMuted">Estes são valores da ficha, não depósitos confirmados. A prévia não salva dados nem altera o saldo.</p>
       </>}
     </div>
-    <dl className="grid grid-cols-2 gap-3 text-sm lg:grid-cols-4 [&>div]:min-w-0 [&>div]:rounded-2xl [&>div]:border [&>div]:border-quantum-border [&>div]:bg-quantum-card [&>div]:p-4 [&_dt]:text-quantum-fgMuted [&_dd]:mt-1 [&_dd]:break-words [&_dd]:text-lg lg:[&_dd]:text-2xl [&_dd]:font-semibold [&_dd]:tabular-nums">
+    <dl className="grid grid-cols-2 gap-3 text-sm lg:grid-cols-4 [&>div]:min-w-0 [&>div]:rounded-xl [&>div]:border [&>div]:border-quantum-border [&>div]:bg-quantum-card [&>div]:p-4 [&_dt]:text-quantum-fgMuted [&_dd]:mt-1 [&_dd]:break-words [&_dd]:text-lg lg:[&_dd]:text-2xl [&_dd]:font-semibold [&_dd]:tabular-nums">
       <div><dt>Líquido na ficha</dt><dd className="text-quantum-accent">{format(net)}</dd></div>
       <div><dt>Bruto na ficha</dt><dd>{format(gross)}</dd></div>
       <div><dt>Descontos em folha</dt><dd className="text-quantum-red">{format(discounts)}</dd></div>
       <div><dt>Percentual descontado</dt><dd>{gross > 0 ? percent.format(discounts / gross) : 'Não se aplica'}</dd></div>
     </dl>
 
-    <div className="overflow-hidden rounded-2xl border border-quantum-border bg-quantum-card">
+    <div className={`overflow-hidden ${moduleCard}`}>
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-quantum-border px-4 py-3">
         <div role="group" aria-label="Filtrar rubricas" className="flex flex-wrap gap-2">
           {filterButton('all', 'Tudo')}{filterButton('Provento', 'Vencimentos')}{filterButton('Desconto', 'Descontos')}

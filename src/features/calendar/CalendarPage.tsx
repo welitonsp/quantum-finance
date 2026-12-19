@@ -1,3 +1,4 @@
+import { scheduledDueDate } from '../simulation/recurringDueDate';
 import { PageHeader } from '../../shared/components/ui/PageHeader';
 import { useState, useMemo } from 'react';
 import { ChevronLeft, ChevronRight, CalendarDays, Repeat, CreditCard, Target } from 'lucide-react';
@@ -71,7 +72,9 @@ export default function CalendarPage({ uid }: Props) {
       const isAnnual = task.frequency === 'anual';
       const inMonth  = !isAnnual || (task.dueMonth ?? 0) === month + 1;
       if (!inMonth) continue;
-      push(task.dueDay, {
+      const due = scheduledDueDate(new Date(year, month, 1), task);
+      if (!due) continue;
+      push(due.getDate(), {
         id:          `rec-${task.id}`,
         kind:        (task.type === 'entrada' || task.type === 'receita') ? 'income' : 'expense',
         label:       task.description,

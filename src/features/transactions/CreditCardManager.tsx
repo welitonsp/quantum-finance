@@ -16,6 +16,7 @@ import { formatCurrency, formatPercent } from '../../utils/formatters';
 import { formatBRL } from '../../shared/types/money';
 import type { CreditCard as CreditCardType, CreditCardWithMetrics, Transaction, Account } from '../../shared/types/transaction';
 import type { Centavos, MoneyInput } from '../../shared/types/money';
+import { ModuleEmpty, moduleCard, modulePrimaryButton, moduleSecondaryButton } from '../../shared/components/ui/ModuleLayout';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 interface Props {
@@ -403,7 +404,7 @@ function CardForm({ initial, onSave, onCancel }: CardFormProps) {
         <button type="button" onClick={onCancel} className="flex-1 py-2.5 bg-quantum-bgSecondary border border-quantum-border text-quantum-fgMuted rounded-xl text-sm font-semibold hover:text-quantum-fg transition-colors">
           Cancelar
         </button>
-        <button type="submit" className="flex-1 btn-quantum-primary">
+        <button type="submit" className={`flex-1 ${modulePrimaryButton}`}>
           {initial ? 'Salvar Alterações' : 'Adicionar Cartão'}
         </button>
       </div>
@@ -493,7 +494,7 @@ export default function CreditCardManager({
           <button
             type="button"
             onClick={() => { setEditingCard(null); setShowForm(true); }}
-            className="btn-quantum-primary flex min-h-11 w-full items-center justify-center gap-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-quantum-accent sm:w-auto"
+            className={`${modulePrimaryButton} min-h-11 w-full sm:w-auto`}
           >
             <Plus aria-hidden="true" className="h-4 w-4" /> Novo Cartão
           </button>
@@ -507,7 +508,7 @@ export default function CreditCardManager({
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: 'auto' }}
             exit={{ opacity: 0, height: 0 }}
-            className="glass-card-quantum p-5 border border-quantum-accent/20"
+            className={`${moduleCard} p-5`}
           >
             <h3 className="text-sm font-semibold text-quantum-fg mb-4">
               {editingCard ? 'Editar Cartão' : 'Adicionar Novo Cartão'}
@@ -522,10 +523,10 @@ export default function CreditCardManager({
       </AnimatePresence>
 
       {!loading && !invoicesReady && (cards.length > 0 || !readyForEstimates) && (
-        <div className="glass-card-quantum flex flex-wrap items-center gap-3 p-4">
+        <div className={`${moduleCard} flex flex-wrap items-center gap-3 p-4`}>
           <p role="status" className="text-sm text-quantum-fgMuted">{historyNotice}</p>
           {readyForEstimates && historyCoverage === 'partial' && onLoadMoreHistory && (
-            <button type="button" className="btn-quantum-secondary" disabled={historyLoadingMore}
+            <button type="button" className={moduleSecondaryButton} disabled={historyLoadingMore}
               onClick={() => void onLoadMoreHistory()}>
               {historyLoadingMore ? 'Carregando lançamentos…' : 'Carregar mais lançamentos'}
             </button>
@@ -535,15 +536,12 @@ export default function CreditCardManager({
 
       {loading ? (
         <div role="status" className="flex items-center justify-center py-12 text-quantum-fgMuted">
-          <div aria-hidden="true" className="w-6 h-6 border-2 border-quantum-accent/30 border-t-quantum-accent rounded-full animate-spin" />
+          <div aria-hidden="true" className="w-6 h-6 border-2 border-blue-500/30 border-t-blue-500 rounded-full animate-spin" />
           <span className="sr-only">Carregando cartões…</span>
         </div>
       ) : cards.length === 0 ? readyForEstimates && (
-        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex flex-col items-center py-16 gap-4 text-center">
-          <div className="p-5 bg-quantum-card rounded-3xl border border-quantum-border">
-            <CreditCard className="w-10 h-10 text-quantum-fgMuted" />
-          </div>
-          <p className="text-sm text-quantum-fgMuted">Sem cartões registrados. Adicione o primeiro cartão.</p>
+        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+          <ModuleEmpty icon={CreditCard} message="Sem cartões registrados. Adicione o primeiro cartão." />
         </motion.div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
@@ -559,7 +557,7 @@ export default function CreditCardManager({
               >
                 <CardVisual card={card} limitNeedsReview={balanceToReview > 0} invoicesReady={invoicesReady && !paymentNeedsReview} />
 
-                <div className="glass-card-quantum p-4 space-y-3">
+                <div className={`${moduleCard} p-4 space-y-3`}>
                   {paymentNeedsReview && (
                     <p role="status" className="text-xs text-quantum-fgMuted">
                       Pagamento agendado ou com data inválida. Confira a data em Movimentações antes de consultar a fatura, estimar o limite ou registrar outro pagamento.

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { Centavos } from '../../shared/types/money';
 import type { RhnetPreview } from './readRhnetPayslip';
+import { moduleCard, moduleSecondaryButton } from '../../shared/components/ui/ModuleLayout';
 import { deductionCategories, reviewPayrollDeductions, type DeductionCategory, type DeductionChoices } from './reviewPayrollDeductions';
 
 const categoryEntries = Object.entries(deductionCategories) as [DeductionCategory, string][];
@@ -12,7 +13,7 @@ export default function PayrollDeductionsReview({ preview, format }: {
   const [choices, setChoices] = useState<DeductionChoices>({});
   const review = reviewPayrollDeductions(preview, choices);
 
-  return <fieldset className="min-w-0 space-y-2 rounded-[20px] border border-quantum-border bg-quantum-card p-4 text-sm">
+  return <fieldset className={`min-w-0 space-y-2 ${moduleCard} p-4 text-sm`}>
     <legend className="px-1 font-semibold">Revisar descontos em folha</legend>
     <p>Esses valores já foram descontados do bruto. As categorias ficam só nesta prévia e não alteram o saldo, o orçamento nem as dívidas.</p>
     {!review ? <p role="alert">A soma das rubricas não coincide com os descontos do PDF.</p> :
@@ -40,7 +41,7 @@ export default function PayrollDeductionsReview({ preview, format }: {
           </div>)}
         </dl>}
         {!!review.subtotals.length && <button type="button" onClick={() => setChoices({})}
-          className="rounded border border-quantum-fgMuted px-3 py-2">Limpar categorias</button>}
+          className={moduleSecondaryButton}>Limpar categorias</button>}
       </>}
   </fieldset>;
 }

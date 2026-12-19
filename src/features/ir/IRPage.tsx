@@ -1,4 +1,6 @@
-import { PageHeader } from '../../shared/components/ui/PageHeader';
+import {
+  ModuleEmpty, ModuleHeader, SummaryTile, SummaryTiles, moduleCard, modulePrimaryButton,
+} from '../../shared/components/ui/ModuleLayout';
 import { useEffect, useState, useMemo } from 'react';
 import {
   FileText, Calculator, Download, TrendingUp, TrendingDown, Minus,
@@ -54,7 +56,7 @@ export default function IRPage({ uid }: Props) {
 
   return (
     <div className="mx-auto w-full min-w-0 lg:max-w-none space-y-5 sm:space-y-6">
-      <PageHeader
+      <ModuleHeader
         title="Imposto de Renda"
         subtitle="Planeje a declaração anual ou consulte o informe gerado pelos seus lançamentos."
         icon={FileText}
@@ -104,7 +106,7 @@ export default function IRPage({ uid }: Props) {
               </select>
             </label>
             {temDados && !loading && !error && (
-              <button type="button" onClick={handleExport} className="btn-quantum-primary flex min-h-11 items-center gap-2 px-4 py-2">
+              <button type="button" onClick={handleExport} className={`${modulePrimaryButton} min-h-11`}>
                 <Download className="h-4 w-4" aria-hidden="true" />
                 Exportar CSV
               </button>
@@ -112,7 +114,7 @@ export default function IRPage({ uid }: Props) {
           </div>
         </header>
 
-        <details className="rounded-xl border border-quantum-border bg-quantum-card px-4 text-sm text-quantum-fgMuted">
+        <details className={`${moduleCard} px-4 text-sm text-quantum-fgMuted`}>
           <summary className="min-h-11 cursor-pointer py-3 font-medium text-quantum-fg">
             Como interpretar este informe
           </summary>
@@ -123,9 +125,10 @@ export default function IRPage({ uid }: Props) {
         </details>
 
         {loading ? (
-          <p role="status" className="p-8 text-center text-sm text-quantum-fgMuted">
-            Carregando todo o seu histórico de lançamentos…
-          </p>
+          <div role="status" className="space-y-2 py-8 text-center text-sm text-quantum-fgMuted">
+            <div aria-hidden="true" className="mx-auto h-6 w-6 animate-spin rounded-full border-2 border-blue-500/30 border-t-blue-500" />
+            <p>Carregando todo o seu histórico de lançamentos…</p>
+          </div>
         ) : error ? (
           <div role="alert" className="flex flex-col items-center gap-3 p-8 text-center text-sm text-[var(--q-badge-danger-fg)] bg-quantum-redDim border border-quantum-red/20 rounded-xl">
             <p>Não foi possível carregar o histórico. O informe não foi calculado para não sair incompleto.</p>
@@ -142,27 +145,26 @@ export default function IRPage({ uid }: Props) {
         ) : (
           <>
             {/* Cards de resumo */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <SummaryCard
-                label="Total Tributável"
-                value={formatBRL(informe.totalTributavelCents)}
-                color="blue"
-              />
-              <SummaryCard
+            <SummaryTiles columns={3} testId="ir-resumo">
+              <SummaryTile label="Total Tributável" value={formatBRL(informe.totalTributavelCents)} tone="blue" mono />
+              <SummaryTile
                 label="Isento e exclusivo"
                 value={formatBRL(informe.totalIsentoCents + informe.totalExclusivaCents)}
-                color="green"
+                tone="green"
+                mono
                 hint={`Isento ${formatBRL(informe.totalIsentoCents)} · exclusivo ${formatBRL(informe.totalExclusivaCents)}`}
               />
-              <SummaryCard
+              <SummaryTile
                 label="DARFs estimadas no ano"
                 value={formatBRL(informe.totalIRDevidoCents)}
-                color={informe.totalIRDevidoCents > 0 ? 'red' : 'gray'}
+                tone={informe.totalIRDevidoCents > 0 ? 'red' : 'default'}
+                mono
+                wideOnMobile
                 {...(informe.totalIRDevidoCents > 0
                   ? { hint: `Alíquota média sobre ganhos ${formatPercent(informe.aliquotaEfetiva * 100, 1)}` }
                   : {})}
               />
-            </div>
+            </SummaryTiles>
 
             {/* Rendimentos */}
             {informe.rendimentos.length > 0 && (
@@ -170,7 +172,7 @@ export default function IRPage({ uid }: Props) {
                 <h2 id="rendimentos-titulo" className="text-base font-semibold text-quantum-fg mb-3">
                   Rendimentos por Categoria
                 </h2>
-                <div className="bg-quantum-card border border-quantum-border rounded-xl overflow-hidden divide-y divide-quantum-border">
+                <div className={`${moduleCard} overflow-hidden divide-y divide-quantum-border`}>
                   {informe.rendimentos.map((r) => (
                     <RendimentoRow key={r.category} rendimento={r} />
                   ))}
@@ -192,7 +194,7 @@ export default function IRPage({ uid }: Props) {
                 </button>
 
                 {showGanhos && (
-                  <div className="bg-quantum-card border border-quantum-border rounded-xl overflow-x-auto">
+                  <div className={`${moduleCard} overflow-x-auto`}>
                     <table className="w-full text-sm">
                       <thead className="bg-quantum-bgSecondary text-quantum-fgMuted text-xs">
                         <tr>
@@ -219,7 +221,7 @@ export default function IRPage({ uid }: Props) {
             {informe.darfs.length > 0 && (
               <section aria-labelledby="darfs-titulo">
                 <h2 id="darfs-titulo" className="text-base font-semibold text-quantum-fg mb-3">DARFs estimadas</h2>
-                <div className="bg-quantum-card border border-quantum-border rounded-xl overflow-x-auto">
+                <div className={`${moduleCard} overflow-x-auto`}>
                   <table className="w-full text-sm">
                     <thead className="bg-quantum-bgSecondary text-quantum-fgMuted text-xs">
                       <tr>
@@ -264,29 +266,6 @@ export default function IRPage({ uid }: Props) {
 // ──────────────────────────────────────────────
 // Sub-componentes
 // ──────────────────────────────────────────────
-
-function SummaryCard({
-  label, value, color, hint,
-}: {
-  label: string;
-  value: string;
-  color: 'blue' | 'green' | 'red' | 'gray';
-  hint?: string | undefined;
-}) {
-  const colorMap = {
-    blue: 'bg-quantum-accentDim border-quantum-accent/20 text-quantum-accent',
-    green: 'bg-quantum-accentDim border-quantum-accent/20 text-quantum-accent',
-    red: 'bg-quantum-redDim border-quantum-red/20 text-[var(--q-badge-danger-fg)]',
-    gray: 'bg-quantum-bgSecondary border-quantum-border text-quantum-fgMuted',
-  };
-  return (
-    <div className={`rounded-xl border p-4 lg:p-5 ${colorMap[color]}`}>
-      <p className="text-xs font-medium opacity-70">{label}</p>
-      <p className="mt-1 break-words text-2xl font-semibold tabular-nums lg:text-3xl">{value}</p>
-      {hint && <p className="text-xs mt-1 opacity-75">{hint}</p>}
-    </div>
-  );
-}
 
 function RendimentoRow({ rendimento }: { rendimento: IRRendimento }) {
   return (
@@ -342,13 +321,10 @@ function dataBR(iso: string): string {
 
 function EmptyState({ ano }: { ano: number }) {
   return (
-    <div className="text-center py-16 text-quantum-fgMuted">
-      <FileText className="w-12 h-12 mx-auto mb-4 opacity-30" />
-      <p className="font-medium text-quantum-fgMuted">Nenhum rendimento encontrado para {ano}</p>
-      <p className="text-sm mt-1">
-        Registre transações de entrada com categorias Salário, Freelance ou Investimento
-        para visualizar o informe.
-      </p>
-    </div>
+    <ModuleEmpty
+      icon={FileText}
+      message={`Nenhum rendimento encontrado para ${ano}`}
+      hint="Registre transações de entrada com categorias Salário, Freelance ou Investimento para visualizar o informe."
+    />
   );
 }

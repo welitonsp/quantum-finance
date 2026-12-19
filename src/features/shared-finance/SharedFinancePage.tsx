@@ -10,7 +10,7 @@ import type { SplitMethod, Group, SharedExpense, SharedExpenseCreatePayload, Gro
 import type { Centavos } from '../../shared/types/money';
 import type { SplitParticipant } from '../../lib/sharedSplitEngine';
 import { todayLocalISO } from '../../shared/lib/txDate';
-import { ALLOWED_CATEGORIES } from '../../shared/schemas/financialSchemas';
+import { useCategories } from '../../hooks/useCategories';
 
 interface Props {
   uid: string;
@@ -586,7 +586,10 @@ function AddExpenseModal({
 }) {
   const [description, setDescription] = useState('');
   const [totalStr, setTotalStr] = useState('');
-  const [category, setCategory] = useState<string>('Outros');
+  const { categories } = useCategories(currentUid);
+  const options = categories.filter(c => c.isActive && c.type !== 'entrada').map(c => c.name);
+  const [choice, setCategory] = useState('Outros');
+  const category = options.includes(choice) ? choice : options[0] ?? '';
   const [date, setDate] = useState(() => todayLocalISO());
   const [splitMethod, setSplitMethod] = useState<SplitMethod>('igual');
   const [submitting, setSubmitting] = useState(false);
@@ -599,6 +602,7 @@ function AddExpenseModal({
     } catch {
       // invalid input — totalCents remains 0, caught by validation below
     }
+    if (!category) { setError('Selecione uma categoria de despesa.'); return; }
     if (!description.trim() || totalCents <= 0) {
       setError('Preencha descrição e valor válido.');
       return;
@@ -667,7 +671,7 @@ function AddExpenseModal({
             onChange={(e) => setCategory(e.target.value)}
             className="w-full text-sm border border-[var(--q-input-border)] bg-quantum-card text-quantum-fg min-h-11 min-w-0 rounded-lg px-3 py-2.5 focus:ring-2 focus:ring-quantum-accent focus:outline-none"
           >
-            {ALLOWED_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+            {options.map((c) => <option key={c} value={c}>{c}</option>)}
           </select>
           <div>
             <p className="text-xs text-quantum-fgMuted mb-1.5">Método de divisão</p>
