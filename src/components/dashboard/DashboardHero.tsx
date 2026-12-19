@@ -85,7 +85,7 @@ export function DashboardHero({
     <motion.section aria-label="Resumo financeiro" variants={heroVariants} className="space-y-5">
       <div className="flex flex-wrap items-stretch gap-4">
         {/* Saldo: cartão verde da proposta aprovada (07/12). */}
-        <div className="relative isolate min-w-0 flex-[1.65_1_28rem] overflow-hidden rounded-[19px] bg-gradient-to-br from-[#063e32] via-[#07543e] to-[#14674a] px-6 pt-6 pb-5 sm:px-7 text-[#f5fff7] flex flex-col min-h-[205px]">
+        <div className="relative isolate min-w-0 flex-[1.65_1_28rem] overflow-hidden rounded-xl bg-gradient-to-br from-[#063e32] via-[#07543e] to-[#14674a] px-6 pt-6 pb-5 sm:px-7 text-[#f5fff7] flex flex-col min-h-[205px]">
           <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 -z-10 w-1/2 opacity-60 [mask-image:linear-gradient(90deg,transparent,#000_47%)]">
             {[260, 340, 420].map(size => (
               <i key={size} className="absolute left-[88%] top-[12%] rounded-[42%_49%_45%_43%] border border-[rgba(171,228,169,0.3)] -translate-x-1/2 -translate-y-1/2 -rotate-[34deg] scale-x-[0.76]" style={{ width: size, height: size }} />
@@ -131,10 +131,10 @@ export function DashboardHero({
         </div>
 
         {/* Saúde financeira: score e tendência que o app já calcula. */}
-        <div className="min-w-0 flex-[1_1_20rem] rounded-[19px] border border-quantum-border bg-quantum-card p-5 sm:p-6 flex flex-col">
+        <div className="min-w-0 flex-[1_1_20rem] rounded-xl border border-quantum-border bg-quantum-card p-4 flex flex-col">
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
-              <h2 className="text-lg font-semibold tracking-tight text-quantum-fg">Saúde financeira</h2>
+              <h2 className="text-sm font-semibold text-quantum-fg">Saúde financeira</h2>
               {periodLabel && <p className="text-[12px] text-quantum-fgMuted">Mês de {periodLabel}</p>}
             </div>
             {hasScore && status && (
@@ -169,7 +169,7 @@ export function DashboardHero({
       {/* Resumo do mês: painel único com divisórias, como na proposta. */}
       <div>
         <div className="mb-2.5 flex flex-wrap items-center gap-x-3 gap-y-2">
-          <h2 className="text-lg font-semibold tracking-tight text-quantum-fg">
+          <h2 className="text-sm font-semibold text-quantum-fg">
             {periodLabel ? `Resumo de ${periodLabel}` : 'Resumo do mês'}
           </h2>
           {/* Retenção do mês escolhido: fica no resumo do mês, não no saldo de hoje. */}
@@ -187,7 +187,7 @@ export function DashboardHero({
               : 'Totais do mês indisponíveis.'}
           </p>
         )}
-        <div className={`grid overflow-hidden rounded-[19px] border border-quantum-border bg-quantum-card grid-cols-2 ${showInvestido ? 'sm:grid-cols-[1fr_1fr_1.16fr]' : ''}`}>
+        <div className={`grid overflow-hidden rounded-xl border border-quantum-border bg-quantum-card grid-cols-2 ${showInvestido ? 'sm:grid-cols-[1fr_1fr_1.16fr]' : ''}`}>
           <div className="min-w-0 px-5 py-4 sm:px-[21px] sm:py-[18px]">
             <p className="text-[13px] font-medium text-quantum-fgMuted">Entradas (Mês)</p>
             <p className="mt-2 text-[clamp(20px,1.9vw,30px)] font-semibold leading-[1.12] tracking-[-0.04em] text-[var(--q-badge-success-fg)] font-mono tabular-nums [overflow-wrap:anywhere]">

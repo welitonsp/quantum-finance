@@ -59,7 +59,7 @@ function GoalCard({
   };
 
   return (
-    <div className={`bg-quantum-bgSecondary/60 border rounded-2xl p-4 transition-colors ${done ? 'border-emerald-500/30' : 'border-quantum-border'}`}>
+    <div className={`bg-quantum-bgSecondary/60 border rounded-xl p-4 transition-colors ${done ? 'border-emerald-500/30' : 'border-quantum-border'}`}>
       <div className="flex items-start justify-between mb-3">
         <div className="flex items-center gap-2">
           <span className="text-xl">{goal.emoji ?? '🎯'}</span>
@@ -193,7 +193,7 @@ function NewGoalForm({ onSave, onCancel }: NewGoalFormProps) {
   };
 
   return (
-    <div className="bg-quantum-bgSecondary/80 border border-quantum-border rounded-2xl p-4 space-y-3">
+    <div className="bg-quantum-bgSecondary/80 border border-quantum-border rounded-xl p-4 space-y-3">
       {error && (
         <div className="flex items-center gap-2 text-red-400 text-xs">
           <AlertCircle className="w-3.5 h-3.5 shrink-0" />{error}
@@ -276,7 +276,7 @@ export default function GoalsPanel({ uid, ativosCents, monthlyExpensesCents }: P
       initial={{ opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.4 }}
-      className="bg-quantum-card border border-quantum-border rounded-3xl p-6 shadow-lg"
+      className="bg-quantum-card border border-quantum-border rounded-xl p-4"
     >
       <div className="flex items-center justify-between mb-5">
         <div className="flex items-center gap-3">
@@ -284,7 +284,7 @@ export default function GoalsPanel({ uid, ativosCents, monthlyExpensesCents }: P
             <Target className="w-5 h-5 text-quantum-fgMuted" />
           </div>
           <div>
-            <h3 className="text-base font-semibold text-quantum-fg">Metas de Poupança</h3>
+            <h3 className="text-sm font-semibold text-quantum-fg">Metas de Poupança</h3>
             <p className="text-[11px] text-quantum-fgMuted">
               {goals.length === 0 ? 'Nenhuma meta definida' : `${goals.length} meta${goals.length > 1 ? 's' : ''}`}
               {ativosCents !== undefined && ativosCents > 0 && (

@@ -31,7 +31,7 @@ export function DashboardSection({
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
           {Icon && <Icon className="w-4 h-4 text-quantum-accent shrink-0" />}
-          <h2 id={`${id}-title`} className="text-base font-semibold text-quantum-fg break-words">
+          <h2 id={`${id}-title`} className="text-sm font-semibold text-quantum-fg break-words">
             {title}
           </h2>
         </div>
