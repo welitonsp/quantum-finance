@@ -83,9 +83,9 @@ export function DashboardHero({
   const showInvestido = investido !== 0;
   return (
     <motion.section aria-label="Resumo financeiro" variants={heroVariants} className="space-y-5">
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.62fr)_minmax(255px,1fr)] gap-4">
+      <div className="flex flex-wrap items-stretch gap-4">
         {/* Saldo: cartão verde da proposta aprovada (07/12). */}
-        <div className="relative isolate overflow-hidden rounded-[19px] bg-gradient-to-br from-[#063e32] via-[#07543e] to-[#14674a] px-6 pt-6 pb-5 sm:px-7 text-[#f5fff7] flex flex-col min-h-[205px]">
+        <div className="relative isolate min-w-0 flex-[1.65_1_28rem] overflow-hidden rounded-[19px] bg-gradient-to-br from-[#063e32] via-[#07543e] to-[#14674a] px-6 pt-6 pb-5 sm:px-7 text-[#f5fff7] flex flex-col min-h-[205px]">
           <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 -z-10 w-1/2 opacity-60 [mask-image:linear-gradient(90deg,transparent,#000_47%)]">
             {[260, 340, 420].map(size => (
               <i key={size} className="absolute left-[88%] top-[12%] rounded-[42%_49%_45%_43%] border border-[rgba(171,228,169,0.3)] -translate-x-1/2 -translate-y-1/2 -rotate-[34deg] scale-x-[0.76]" style={{ width: size, height: size }} />
@@ -104,7 +104,7 @@ export function DashboardHero({
 
           {balanceNotice && <p role="status" className="-mt-2 mb-4 text-sm text-[#d7eddd]">{balanceNotice}</p>}
 
-          <div className="mt-auto flex flex-col gap-3 border-t border-white/20 pt-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="mt-auto flex flex-col gap-3 border-t border-white/20 pt-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
             <div className="min-w-0 text-sm">
               {hasScore ? (
                 <p>
@@ -122,7 +122,7 @@ export function DashboardHero({
               type="button"
               onClick={onNewTransaction}
               aria-label="Nova transação"
-              className="inline-flex min-h-[44px] flex-none items-center justify-center gap-2 rounded-[10px] bg-[#f5fff7] px-4 text-sm font-semibold text-[#07543e] transition-colors hover:bg-white"
+              className="inline-flex min-h-[44px] max-w-full items-center justify-center gap-2 rounded-[10px] bg-[#f5fff7] px-4 text-sm font-semibold text-[#07543e] transition-colors hover:bg-white"
             >
               <ArrowRightLeft className="h-4 w-4" aria-hidden="true" />
               Nova Movimentação
@@ -131,7 +131,7 @@ export function DashboardHero({
         </div>
 
         {/* Saúde financeira: score e tendência que o app já calcula. */}
-        <div className="rounded-[19px] border border-quantum-border bg-quantum-card p-5 sm:p-6 flex flex-col">
+        <div className="min-w-0 flex-[1_1_20rem] rounded-[19px] border border-quantum-border bg-quantum-card p-5 sm:p-6 flex flex-col">
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
               <h2 className="text-lg font-semibold tracking-tight text-quantum-fg">Saúde financeira</h2>
