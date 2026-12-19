@@ -61,6 +61,17 @@ describe('Movimentações — onde aconteceu cada lançamento', () => {
   });
 });
 
+describe('Movimentações — trocar o Onde limpa a seleção', () => {
+  it('não deixa marcado o que sumiu da tela', () => {
+    renderManager();
+    fireEvent.click(screen.getByRole('button', { name: 'Selecionar movimentação Padaria' }));
+    expect(screen.getByRole('button', { name: 'Desmarcar movimentação Padaria' })).toBeInTheDocument();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Onde: conta ou cartão' }), { target: { value: 'card:card-1' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Onde: conta ou cartão' }), { target: { value: '' } });
+    expect(screen.getByRole('button', { name: 'Selecionar movimentação Padaria' })).toBeInTheDocument();
+  });
+});
+
 describe('whereBadgeFor', () => {
   it('sem nome da conta não mostra selo e transferência não ganha selo extra', () => {
     expect(whereBadgeFor(tx('x', { accountId: 'desconhecida' }), {})).toBeNull();
