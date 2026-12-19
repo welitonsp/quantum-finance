@@ -46,13 +46,13 @@ export interface ExpenseRow {
   total_cents: number | string;
   category: string;
   date: string;
-  payer_id: string;
+  payer_id: string | null;
   payer_display_name: string;
   split_method: string;
   created_at: string;
   updated_at: string;
   group_expense_shares: Array<{
-    user_id: string; display_name: string; amount_cents: number | string; paid: boolean; paid_at: string | null;
+    user_id: string | null; display_name: string; amount_cents: number | string; paid: boolean; paid_at: string | null;
   }> | null;
 }
 
@@ -104,11 +104,11 @@ export function mapExpenseRow(row: ExpenseRow): SharedExpense {
     totalCents: centsFromBigint(row.total_cents),
     category: row.category,
     date: row.date,
-    payerUid: row.payer_id,
+    payerUid: row.payer_id ?? `removed-payer:${row.id}`,
     payerDisplayName: row.payer_display_name,
     splitMethod: (SPLIT_METHODS.has(row.split_method) ? row.split_method : 'igual') as SplitMethod,
-    shares: (row.group_expense_shares ?? []).map((s) => ({
-      uid: s.user_id,
+    shares: (row.group_expense_shares ?? []).map((s, index) => ({
+      uid: s.user_id ?? `removed-share:${row.id}:${index}`,
       displayName: s.display_name,
       amountCents: centsFromBigint(s.amount_cents),
       paid: s.paid,
