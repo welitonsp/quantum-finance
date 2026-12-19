@@ -16,6 +16,11 @@ const dataBR = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.sl
 
 interface Props {
   account: Account;
+  /**
+   * Saldo de hoje já confirmado pelo servidor (mesmo valor do cartão da conta).
+   * É a âncora do saldo diário; sem ele o extrato não é mostrado.
+   */
+  todayBalanceCents: number;
   accounts: readonly Account[];
   cards?: ReadonlyArray<{ id: string; name: string }>;
   transactions: readonly Transaction[];
@@ -50,18 +55,18 @@ function MoveIcon({ kind }: { kind: AccountMove['kind'] }) {
     : <ArrowDownRight className="h-3.5 w-3.5 text-red-400" aria-hidden="true" />;
 }
 
-export default function AccountStatementPanel({ account, accounts, cards = [], transactions, historyComplete, todayISO, onClose }: Props) {
+export default function AccountStatementPanel({ account, todayBalanceCents, accounts, cards = [], transactions, historyComplete, todayISO, onClose }: Props) {
   const statement = useMemo(() => buildAccountStatement({
     accountId: account.id,
-    todayBalanceCents: account.balance,
+    todayBalanceCents,
     ...(account.openingBalance !== undefined ? { openingBalanceCents: account.openingBalance } : {}),
     ...(account.openingDate ? { openingDate: account.openingDate } : {}),
     transactions,
     todayISO,
-  }), [account.id, account.balance, account.openingBalance, account.openingDate, transactions, todayISO]);
+  }), [account.id, todayBalanceCents, account.openingBalance, account.openingDate, transactions, todayISO]);
   const [shown, setShown] = useState(PAGE);
   const days = statement.days.slice(0, shown);
-  const mismatch = historyComplete && statement.rebuiltTodayCents !== null && statement.rebuiltTodayCents !== account.balance;
+  const mismatch = historyComplete && statement.rebuiltTodayCents !== null && statement.rebuiltTodayCents !== todayBalanceCents;
 
   return (
     <section aria-label={`Extrato da conta ${account.name}`} className={`${moduleCard} space-y-4 p-4`}>
@@ -69,7 +74,7 @@ export default function AccountStatementPanel({ account, accounts, cards = [], t
         <div className="min-w-0">
           <h3 className="truncate text-sm font-semibold text-quantum-fg">Extrato da {account.name}</h3>
           <p className="mt-0.5 text-xs text-quantum-fgMuted">
-            Saldo hoje <span className="font-mono font-semibold text-quantum-fg">{brl(account.balance)}</span>
+            Saldo hoje <span className="font-mono font-semibold text-quantum-fg">{brl(todayBalanceCents)}</span>
             {account.openingDate && account.openingBalance !== undefined
               ? ` · abertura de ${brl(account.openingBalance)} em ${dataBR(account.openingDate)}`
               : ''}
@@ -94,7 +99,7 @@ export default function AccountStatementPanel({ account, accounts, cards = [], t
       )}
       {mismatch && statement.rebuiltTodayCents !== null && (
         <p role="status" className="rounded-xl border border-amber-500/25 bg-amber-500/10 p-2.5 text-xs text-quantum-fg">
-          A abertura somada aos lançamentos dá {brl(statement.rebuiltTodayCents)}, mas o saldo de hoje é {brl(account.balance)}. Confira se há lançamento sem conta ou com data errada.
+          A abertura somada aos lançamentos dá {brl(statement.rebuiltTodayCents)}, mas o saldo de hoje é {brl(todayBalanceCents)}. Confira se há lançamento sem conta ou com data errada.
         </p>
       )}
 

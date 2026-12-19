@@ -11,7 +11,6 @@ import { fromCentavos } from '../../shared/schemas/financialSchemas';
 import { toCentavos } from '../../shared/types/money';
 import type { Account, Transaction } from '../../shared/types/transaction';
 import AccountStatementPanel from './AccountStatementPanel';
-import { todayLocalISO } from '../../shared/lib/txDate';
 import { DATA_BACKEND } from '../../shared/config/backend';
 import { FinanceWorkspaceHeader } from './components/FinanceWorkspaceHeader';
 import ReconcileAccountDialog from './ReconcileAccountDialog';
@@ -60,8 +59,11 @@ interface Props {
   debtsRemainingCents?: number;
   /** Lançamentos carregados, para o extrato de cada conta. Sem eles não há extrato. */
   transactions?: readonly Transaction[];
-  /** O histórico inteiro já foi carregado? */
-  historyComplete?: boolean;
+  /**
+   * Situação dos lançamentos carregados. Com filtro de categoria ativo ou
+   * histórico indisponível o extrato não é montado: o saldo diário sairia errado.
+   */
+  historyCoverage?: 'loading' | 'unavailable' | 'filtered' | 'partial' | 'complete';
   /** Nomes dos cartões, para o pagamento de fatura no extrato. */
   cards?: ReadonlyArray<{ id: string; name: string }>;
 }
@@ -69,7 +71,7 @@ interface Props {
 const STATEMENT_TYPES = new Set<Account['type']>(['corrente', 'poupanca', 'investimento']);
 
 export default function AccountsManager({
-  uid, liabilitiesCoverage, cardInvoiceCents = 0, debtsRemainingCents = 0, transactions, historyComplete = false, cards,
+  uid, liabilitiesCoverage, cardInvoiceCents = 0, debtsRemainingCents = 0, transactions, historyCoverage = 'loading', cards,
 }: Props) {
   const { accounts, loadingAccounts, addAccount, updateAccount, removeAccount, manualCashReviewRevision, accountBalanceSnapshot } = useAccounts(uid, true);
   const fieldId = useId();
@@ -362,7 +364,7 @@ export default function AccountsManager({
                 >
                   <Trash2 className="w-3.5 h-3.5" /> Excluir
                 </button>
-                {transactions && STATEMENT_TYPES.has(acc.type) && acc.openingDate && acc.openingBalance !== undefined && (
+                {transactions && STATEMENT_TYPES.has(acc.type) && acc.openingBalance !== undefined && calculated !== undefined && (
                   <button
                     type="button"
                     onClick={() => setStatementAccountId(id => id === acc.id ? null : acc.id)}
@@ -396,18 +398,32 @@ export default function AccountsManager({
 
       {(() => {
         const statementAccount = transactions && accounts.find(a => a.id === statementAccountId);
-        return statementAccount && transactions ? (
+        if (!statementAccount || !transactions) return null;
+        const anchor = calculatedBalance(statementAccount);
+        if (historyCoverage === 'filtered' || historyCoverage === 'unavailable' || anchor === undefined) {
+          return (
+            <p role="status" className={`${moduleCard} p-4 text-sm text-quantum-fgMuted`}>
+              {historyCoverage === 'filtered'
+                ? 'Remova o filtro de categoria em Movimentações para ver o extrato. Com o filtro, o saldo de cada dia sairia errado.'
+                : historyCoverage === 'unavailable'
+                  ? 'Os lançamentos não carregaram. O extrato volta quando o histórico estiver disponível.'
+                  : 'O saldo de hoje desta conta não está confirmado agora. O extrato volta quando o saldo for recalculado.'}
+            </p>
+          );
+        }
+        return (
           <AccountStatementPanel
             key={statementAccount.id}
             account={statementAccount}
+            todayBalanceCents={anchor}
             accounts={accounts}
             {...(cards ? { cards } : {})}
             transactions={transactions}
-            historyComplete={historyComplete}
-            todayISO={todayLocalISO()}
+            historyComplete={historyCoverage === 'complete'}
+            todayISO={currentDate}
             onClose={() => setStatementAccountId(null)}
           />
-        ) : null;
+        );
       })()}
 
       {accountToReconcile && (

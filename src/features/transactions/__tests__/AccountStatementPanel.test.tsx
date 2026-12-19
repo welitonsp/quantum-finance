@@ -31,7 +31,7 @@ const transactions = [
 describe('AccountStatementPanel', () => {
   it('lista os dias com o saldo no fim de cada um e deixa a compra do cartão de fora', () => {
     render(
-      <AccountStatementPanel account={conta} accounts={[conta]} cards={[{ id: 'c', name: 'PERSONALITE' }]}
+      <AccountStatementPanel account={conta} todayBalanceCents={280_000} accounts={[conta]} cards={[{ id: 'c', name: 'PERSONALITE' }]}
         transactions={transactions} historyComplete todayISO="2026-12-19" onClose={vi.fn()} />,
     );
     const dias = within(screen.getByRole('list', { name: 'Dias do extrato' })).getAllByRole('listitem').filter(li => li.parentElement?.tagName === 'OL');
@@ -44,28 +44,46 @@ describe('AccountStatementPanel', () => {
   });
 
   it('avisa quando o histórico ainda não carregou todo', () => {
-    render(<AccountStatementPanel account={conta} accounts={[conta]} transactions={transactions} historyComplete={false} todayISO="2026-12-19" onClose={vi.fn()} />);
+    render(<AccountStatementPanel account={conta} todayBalanceCents={280_000} accounts={[conta]} transactions={transactions} historyComplete={false} todayISO="2026-12-19" onClose={vi.fn()} />);
     expect(screen.getByRole('status')).toHaveTextContent('Mostrando os lançamentos já carregados');
   });
 
   it('avisa quando abertura mais lançamentos não bate com o saldo de hoje', () => {
-    render(<AccountStatementPanel account={{ ...conta, balance: 290_000 as Centavos }} accounts={[conta]} transactions={transactions} historyComplete todayISO="2026-12-19" onClose={vi.fn()} />);
+    render(<AccountStatementPanel account={conta} todayBalanceCents={290_000} accounts={[conta]} transactions={transactions} historyComplete todayISO="2026-12-19" onClose={vi.fn()} />);
     expect(screen.getByRole('status')).toHaveTextContent(/dá R\$\s?2\.800,00, mas o saldo de hoje é R\$\s?2\.900,00/);
   });
 });
 
+const hoje = () => new Date().toLocaleDateString('sv-SE');
+const estado = (snapshot = true) => ({
+  accounts: [conta], loadingAccounts: false, addAccount: vi.fn(), updateAccount: vi.fn(), removeAccount: vi.fn(),
+  ...(snapshot ? { accountBalanceSnapshot: { date: hoje(), revision: 1, completeAccountList: true, byAccount: new Map([['acc', 280_000 as Centavos]]) } } : {}),
+});
+
 describe('AccountsManager — Ver extrato', () => {
   it('abre e fecha o extrato da conta', () => {
-    mockUseAccounts.mockReturnValue({ accounts: [conta], loadingAccounts: false, addAccount: vi.fn(), updateAccount: vi.fn(), removeAccount: vi.fn() });
-    render(<AccountsManager uid="u" liabilitiesCoverage="complete" transactions={transactions} historyComplete />);
+    mockUseAccounts.mockReturnValue(estado());
+    render(<AccountsManager uid="u" liabilitiesCoverage="complete" transactions={transactions} historyCoverage="complete" />);
     fireEvent.click(screen.getByRole('button', { name: 'Ver extrato de Conta corrente' }));
     expect(screen.getByRole('region', { name: 'Extrato da conta Conta corrente' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Fechar extrato' }));
     expect(screen.queryByRole('region', { name: 'Extrato da conta Conta corrente' })).not.toBeInTheDocument();
   });
 
-  it('sem lançamentos não oferece extrato', () => {
-    mockUseAccounts.mockReturnValue({ accounts: [conta], loadingAccounts: false, addAccount: vi.fn(), updateAccount: vi.fn(), removeAccount: vi.fn() });
+  it('com filtro de categoria em Movimentações não monta o extrato', () => {
+    mockUseAccounts.mockReturnValue(estado());
+    render(<AccountsManager uid="u" liabilitiesCoverage="complete" transactions={transactions} historyCoverage="filtered" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Ver extrato de Conta corrente' }));
+    expect(screen.queryByRole('region', { name: 'Extrato da conta Conta corrente' })).not.toBeInTheDocument();
+    expect(screen.getByText(/Remova o filtro de categoria em Movimentações/)).toBeInTheDocument();
+  });
+
+  it('sem saldo de hoje confirmado ou sem lançamentos não oferece extrato', () => {
+    mockUseAccounts.mockReturnValue(estado(false));
+    const { unmount } = render(<AccountsManager uid="u" liabilitiesCoverage="complete" transactions={transactions} historyCoverage="complete" />);
+    expect(screen.queryByRole('button', { name: 'Ver extrato de Conta corrente' })).not.toBeInTheDocument();
+    unmount();
+    mockUseAccounts.mockReturnValue(estado());
     render(<AccountsManager uid="u" liabilitiesCoverage="complete" />);
     expect(screen.queryByRole('button', { name: 'Ver extrato de Conta corrente' })).not.toBeInTheDocument();
   });

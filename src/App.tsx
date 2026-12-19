@@ -548,7 +548,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                         cardInvoiceCents={totalFaturaCents}
                         debtsRemainingCents={debtsRemainingCents}
                         transactions={allTransactions}
-                        historyComplete={historyCoverage === 'complete'}
+                        historyCoverage={historyCoverage}
                         cards={creditCards}
                       />
                     )}
