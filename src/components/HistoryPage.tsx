@@ -11,6 +11,7 @@ import { fromCentavos } from '../shared/types/money';
 import type { UserCategory } from '../shared/schemas/categorySchemas';
 import { filterTransactionsByPeriod, periodBounds, type HistoryPeriod } from '../features/transactions/historyPeriod';
 import { isInDisplayedMonth } from '../hooks/useFinancialData';
+import { moduleCard } from '../shared/components/ui/ModuleLayout';
 
 type PeriodKind = HistoryPeriod['kind'];
 
@@ -38,14 +39,14 @@ function StatPill({ icon: Icon, label, value, colorClass }: StatPillProps) {
     <motion.div
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      className={`flex min-w-0 flex-col items-start gap-2 rounded-xl border bg-quantum-card p-3 sm:p-4 ${colorClass}`}
+      className={`flex min-w-0 flex-col items-start gap-1 rounded-xl border bg-quantum-card p-4 ${colorClass}`}
     >
       <div className="flex items-center gap-2">
         <Icon aria-hidden="true" className="w-4 h-4 shrink-0" />
         <p className="text-xs font-medium text-quantum-fgMuted">{label}</p>
       </div>
       <div className="min-w-0 w-full">
-        <p className="break-words text-base font-semibold tracking-tight tabular-nums text-quantum-fg lg:text-lg">{value}</p>
+        <p className="break-words text-xl font-semibold font-mono text-quantum-fg">{value}</p>
       </div>
     </motion.div>
   );
@@ -203,7 +204,7 @@ export default function HistoryPage({
       />
 
       {onBatchImport && uid && (
-        <section aria-label="Conferência mensal" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-quantum-border bg-quantum-card p-4">
+        <section aria-label="Conferência mensal" className={`flex flex-wrap items-center justify-between gap-3 ${moduleCard} p-4`}>
           <div className="min-w-0 max-w-prose">
             <h2 className="text-sm font-semibold text-quantum-fg">Conferência mensal</h2>
             <p className="mt-1 text-xs leading-relaxed text-quantum-fgMuted">
@@ -291,7 +292,7 @@ export default function HistoryPage({
       )}
 
       <motion.div
-        className="min-w-0 glass-card-quantum rounded-2xl overflow-hidden"
+        className={`min-w-0 ${moduleCard} overflow-hidden`}
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.05 }}
