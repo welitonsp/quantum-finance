@@ -1,5 +1,6 @@
 import type { Centavos } from '../../shared/types/money';
 import type { RhnetPreview } from './readRhnetPayslip';
+import { moduleCard } from '../../shared/components/ui/ModuleLayout';
 
 /** Cores da faixa "do bruto ao líquido" (só apresentação; não interferem em valores). */
 const DISCOUNT_COLORS = ['#D08A1E', '#B4423A', '#7B5CC4', '#3E7BFA'] as const;
@@ -71,7 +72,7 @@ export default function PayslipOverview({ preview, format }: {
   const indexed = preview.items.map((item, index) => ({ item, index }));
   const earnings = indexed.filter(({ item }) => item.nature === 'Provento');
   const discounts = indexed.filter(({ item }) => item.nature === 'Desconto');
-  return <article aria-label="Contracheque conferido" className="overflow-hidden rounded-2xl border border-quantum-border bg-quantum-card">
+  return <article aria-label="Contracheque conferido" className={`overflow-hidden ${moduleCard}`}>
     <header className="flex flex-wrap items-center justify-between gap-2 border-b border-quantum-border px-4 py-3 sm:px-5">
       <dl className="flex items-baseline gap-2">
         <dt className="text-sm text-quantum-fgMuted">Competência</dt><dd className="text-lg font-semibold">{monthLabel(preview.reference)}</dd>
