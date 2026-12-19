@@ -10,6 +10,7 @@ import { getTransactionAbsCentavos, isIncome } from '../../../utils/transactionU
 import { buildCardStatement, defaultInvoice, type CardInvoiceStatus, type CardStatementInvoice } from '../../../lib/cardStatement';
 import { moduleCard } from '../../../shared/components/ui/ModuleLayout';
 import CardCharts from './CardCharts';
+import { invoiceCompetenciaForDate } from '../../../lib/cardProjection';
 
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 
@@ -172,7 +173,12 @@ export default function CardStatementPanel({ card, transactions, todayISO, onClo
               )}
             </div>
 
-            <CardCharts invoices={invoices} selected={selected} title={invoiceTitle(selected)} />
+            <CardCharts
+              invoices={invoices}
+              selected={selected}
+              title={invoiceTitle(selected)}
+              currentCompetencia={invoiceCompetenciaForDate(todayISO, card.closingDay)}
+            />
 
             {selected.payments.length > 0 && (
               <div>

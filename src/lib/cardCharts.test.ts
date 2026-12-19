@@ -42,12 +42,30 @@ describe('cardCharts', () => {
       tx('fut', { date: '2027-01-05' }),
       tx('pagSet', { paidInvoiceMonth: '2026-09', value_cents: 50_000 as Centavos }),
     ]);
-    expect(invoiceHistory(invoices).map(p => [p.competencia, p.chargesCents, p.paymentsCents])).toEqual([
-      ['2026-09', 0, 50_000],
-      ['2026-10', 40_000, 0],
-      ['2026-11', 10_000, 0],
+    expect(invoiceHistory(invoices, '2026-11').map(p => [p.competencia, p.chargesCents, p.paymentsCents, p.purchaseCount])).toEqual([
+      ['2026-09', 0, 50_000, 0],
+      ['2026-10', 40_000, 0, 1],
+      ['2026-11', 10_000, 0, 1],
     ]);
-    expect(invoiceHistory(invoices, 2).map(p => p.competencia)).toEqual(['2026-10', '2026-11']);
+    expect(invoiceHistory(invoices, '2026-11', 2).map(p => p.competencia)).toEqual(['2026-10', '2026-11']);
+  });
+
+  it('últimos 12 meses são de calendário: um buraco não puxa fatura velha', () => {
+    const invoices = build([
+      tx('agora', { date: '2026-12-05' }),
+      tx('velha', { date: '2024-12-05' }),
+    ]);
+    expect(invoiceHistory(invoices, '2026-11').map(p => p.competencia)).toEqual(['2026-11']);
+  });
+
+  it('fatura com compras todas estornadas continua no histórico', () => {
+    const invoices = build([
+      tx('compra', { date: '2026-12-05' }),
+      tx('estorno', { date: '2026-12-06', type: 'entrada', description: 'ESTORNO COMPRA' }),
+    ]);
+    expect(invoiceHistory(invoices, '2026-11')).toEqual([
+      expect.objectContaining({ competencia: '2026-11', chargesCents: 0, purchaseCount: 2 }),
+    ]);
   });
 
   it('comprometido futuro vem das parcelas, da fatura mais próxima à mais distante', () => {

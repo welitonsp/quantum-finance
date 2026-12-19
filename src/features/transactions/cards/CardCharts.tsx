@@ -47,17 +47,20 @@ interface Props {
   invoices: readonly CardStatementInvoice[];
   selected: CardStatementInvoice;
   title: string;
+  /** Fatura atual (YYYY-MM): o histórico vai até ela, 12 meses de calendário. */
+  currentCompetencia: string;
 }
 
-export default function CardCharts({ invoices, selected, title }: Props) {
+export default function CardCharts({ invoices, selected, title, currentCompetencia }: Props) {
   const slices = invoiceByCategory(selected);
-  const history = invoiceHistory(invoices);
+  const history = invoiceHistory(invoices, currentCompetencia);
   const future = futureCommitments(invoices);
   const historyData = history.map(p => ({
     label: p.label, compras: fromCentavos(p.chargesCents), pago: fromCentavos(p.paymentsCents),
   }));
-  const hasHistory = history.some(p => p.chargesCents > 0 || p.paymentsCents > 0);
-  const hasPurchaseHistory = history.some(p => p.chargesCents > 0);
+  // Ter compras lançadas é o que conta; o total pode ser zero ou negativo com estornos.
+  const hasPurchaseHistory = history.some(p => p.purchaseCount > 0);
+  const hasHistory = hasPurchaseHistory || history.some(p => p.paymentsCents > 0);
 
   return (
     <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">

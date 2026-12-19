@@ -32,23 +32,43 @@ export function invoiceByCategory(inv: CardStatementInvoice, max = 5): CategoryS
   return [...sorted.slice(0, max - 1), { category: 'Outras', cents: rest as Centavos }];
 }
 
-export interface InvoiceHistoryPoint { competencia: string; label: string; chargesCents: Centavos; paymentsCents: Centavos }
+export interface InvoiceHistoryPoint {
+  competencia: string;
+  label: string;
+  /** Compras menos estornos; pode ser zero ou negativo. */
+  chargesCents: Centavos;
+  paymentsCents: Centavos;
+  /** Quantas compras e estornos a fatura tem (zero = só pagamento). */
+  purchaseCount: number;
+}
+
+function shiftMonth(ym: string, delta: number): string {
+  const [y, m] = ym.split('-').map(Number) as [number, number];
+  const total = y * 12 + (m - 1) + delta;
+  return `${Math.floor(total / 12)}-${String((total % 12) + 1).padStart(2, '0')}`;
+}
 
 /**
- * Últimas `months` faturas já abertas ou passadas (sem as futuras), da mais antiga
- * para a mais nova. Uma fatura só com pagamento (compras não lançadas) entra com
- * compras zeradas e o valor pago, para o histórico não sumir.
+ * Faturas dos últimos `months` meses de calendário até a fatura atual
+ * (`currentCompetencia`, YYYY-MM), da mais antiga para a mais nova, sem as
+ * futuras. Um buraco no histórico não puxa faturas mais velhas para dentro.
+ * Fatura só com pagamento (compras não lançadas) entra com compras zeradas.
  */
-export function invoiceHistory(invoices: readonly CardStatementInvoice[], months = 12): InvoiceHistoryPoint[] {
+export function invoiceHistory(
+  invoices: readonly CardStatementInvoice[],
+  currentCompetencia: string,
+  months = 12,
+): InvoiceHistoryPoint[] {
+  const oldest = shiftMonth(currentCompetencia, -(months - 1));
   return invoices
-    .filter(inv => inv.status !== 'futura')
-    .slice(0, months)
+    .filter(inv => inv.competencia <= currentCompetencia && inv.competencia >= oldest)
     .reverse()
     .map(inv => ({
       competencia: inv.competencia,
       label: invoiceMonthLabel(inv),
       chargesCents: (inv.chargesCents - inv.creditsCents) as Centavos,
       paymentsCents: inv.paymentsCents,
+      purchaseCount: inv.purchases.length,
     }));
 }
 
