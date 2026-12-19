@@ -1,5 +1,5 @@
 import { Banknote } from 'lucide-react';
-import { PageHeader } from '../../shared/components/ui/PageHeader';
+import { ModuleHeader } from '../../shared/components/ui/ModuleLayout';
 import RemuneracaoPanel, { type RemuneracaoMode } from './RemuneracaoPanel';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { prefillFromPayrollSummary } from '../ir/tax/fromPayrollSummary';
@@ -25,7 +25,7 @@ export default function RemuneracaoPage({ uid, mode = 'monthly' }: Props) {
   };
   return (
     <div className="mx-auto w-full min-w-0 lg:max-w-none space-y-6">
-      <PageHeader
+      <ModuleHeader
         icon={Banknote}
         title="Remuneração"
         subtitle={mode === 'annual'

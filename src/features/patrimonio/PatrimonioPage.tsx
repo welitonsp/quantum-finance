@@ -98,7 +98,7 @@ export default function PatrimonioPage({ uid }: Props) {
   ] as const;
 
   return (
-    <div className="max-w-5xl mx-auto space-y-6">
+    <div className="quantum-page-workspace max-w-5xl mx-auto space-y-6">
       <PageHeader
         icon={Wallet}
         title="Patrimônio & Objetivos"

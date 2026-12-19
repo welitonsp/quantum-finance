@@ -70,6 +70,21 @@ describe('mapCategoryRow / toCategoryColumns', () => {
 });
 
 describe('useCategoryStoreSupabase', () => {
+  it('recarrega só a sessão avisada por outra aba sem aceitar dados do evento', async () => {
+    const view = renderHook(() => useCategoryStoreSupabase('u1'));
+    await waitFor(() => expect(view.result.current.loading).toBe(false));
+    selectResult = { data: [petsRow], error: null };
+    const signal = (uid: string) => window.dispatchEvent(new StorageEvent('storage', {
+      key: 'quantum:categories:' + uid, newValue: 'changed',
+    }));
+    calls.length = 0;
+    act(() => { signal('u2'); });
+    expect(calls).toHaveLength(0);
+    act(() => { signal('u1'); });
+    await waitFor(() => expect(view.result.current.userCategories.map(c => c.name)).toEqual(['Pets']));
+    view.unmount();
+  });
+
   it('categoria criada numa tela aparece nas outras abertas sem o tempo real', async () => {
     // Configurações e Movimentações usam instâncias separadas do hook. O canal de
     // tempo real do mock nunca entrega eventos: só o aviso local pode atualizar a outra.

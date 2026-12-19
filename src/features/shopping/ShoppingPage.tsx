@@ -187,10 +187,10 @@ export default function ShoppingPage({ uid, transactions = NO_TRANSACTIONS }: Pr
   }
 
   return (
-    <div className="max-w-3xl mx-auto space-y-6">
+    <div className="quantum-page-workspace max-w-3xl mx-auto space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
           <h1 className="text-2xl font-semibold text-quantum-fg flex items-center gap-2">
             <ShoppingCart className="text-blue-400" size={26} />
             Compras Inteligentes
@@ -199,7 +199,7 @@ export default function ShoppingPage({ uid, transactions = NO_TRANSACTIONS }: Pr
             Planeje suas compras e acompanhe gastos reais vs estimados
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
           <button
             onClick={() => setShowNfceImport(true)}
             className="flex items-center gap-2 px-4 py-2 border border-blue-500/40 text-blue-400 hover:bg-blue-500/10 text-sm rounded-xl transition-colors font-medium"

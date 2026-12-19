@@ -5,6 +5,7 @@ import {
   suggestEarningClassification, type EarningClassification,
 } from './annualEarningsComposition';
 import { formatPayrollReportMoney } from './annualPayrollReport';
+import { moduleCard, moduleSecondaryButton } from '../../shared/components/ui/ModuleLayout';
 
 export default function AnnualEarningsCompositionPanel({ payroll, classification, onClassificationChange }: {
   payroll: AnnualPayroll;
@@ -24,15 +25,15 @@ export default function AnnualEarningsCompositionPanel({ payroll, classification
     setSuggestionCount(next.suggested.size - suggested.size);
     onClassificationChange(next);
   }
-  return <section aria-labelledby={title} className="rounded-[20px] border border-quantum-border bg-quantum-card p-4">
+  return <section aria-labelledby={title} className={`${moduleCard} p-4`}>
     <details>
       <summary id={title} className="cursor-pointer font-semibold">Composição dos proventos</summary>
       <div className="mt-3 space-y-3">
         <p className="text-sm text-quantum-fgMuted">Separe o salário regular, os extras e o 13º. Classifique só as rubricas que você reconhece, ou peça uma sugestão pelo nome e confira cada linha. A escolha vale para a linha da ficha inteira, aparece também no relatório de rubricas, não altera os totais da folha e é descartada ao trocar de PDF.</p>
         <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={suggest} className="rounded border border-quantum-fgMuted px-3 py-2 text-sm">Sugerir tipos pelo nome</button>
+          <button type="button" onClick={suggest} className={moduleSecondaryButton}>Sugerir tipos pelo nome</button>
           {classified && <button type="button" onClick={() => { setSuggestionCount(null); onClassificationChange(emptyEarningClassification); }}
-            className="rounded border border-quantum-fgMuted px-3 py-2 text-sm">Limpar classificação</button>}
+            className={moduleSecondaryButton}>Limpar classificação</button>}
         </div>
         {suggestionCount !== null && <p className="text-sm">{suggestionCount === 0
           ? 'Nenhuma rubrica sem tipo teve nome reconhecido. Classifique as restantes à mão.'

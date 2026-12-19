@@ -5,6 +5,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Account, RecurringTask } from '../shared/types/transaction';
 import type { Centavos } from '../shared/types/money';
 
+const backend = vi.hoisted(() => ({ DATA_BACKEND: 'firebase' }));
+vi.mock('../shared/config/backend', () => backend);
 const hook = vi.hoisted(() => ({
   state: {
     recurringTasks: [] as RecurringTask[],
@@ -133,6 +135,34 @@ describe('RecurringManager — cadastro', () => {
       submit: screen.getByRole('button', { name: 'Salvar Compromisso' }),
     };
   }
+
+  it.each([true, false])('Supabase deriva vencimento e valida o prazo (limitado=%s)', async limited => {
+    backend.DATA_BACKEND = 'supabase';
+    try {
+      render(<RecurringManager uid="u1" />);
+      const f = openForm();
+      fireEvent.change(f.desc, { target: { value: 'Internet' } });
+      fireEvent.change(f.value, { target: { value: '89,90' } });
+      fireEvent.change(screen.getByLabelText('Primeiro vencimento'), { target: { value: '2027-01-31' } });
+      if (limited) {
+        fireEvent.click(screen.getByLabelText('Sem data final'));
+        const end = screen.getByLabelText('Data final');
+        fireEvent.change(end, { target: { value: '2027-01-30' } });
+        fireEvent.click(f.submit);
+        expect(screen.getByRole('alert')).toBeInTheDocument();
+        expect(hook.state.addRecurring).not.toHaveBeenCalled();
+        fireEvent.change(end, { target: { value: '2027-02-28' } });
+      }
+      fireEvent.click(f.submit);
+      await waitFor(() => expect(toast.success).toHaveBeenCalled());
+      const data = hook.state.addRecurring.mock.calls[0]?.[0];
+      expect(data).toMatchObject({ startDate: '2027-01-31', dueDay: 31, frequency: 'mensal' });
+      if (limited) expect(data.endDate).toBe('2027-02-28');
+      else expect(data).not.toHaveProperty('endDate');
+    } finally {
+      backend.DATA_BACKEND = 'firebase';
+    }
+  });
 
   it('recusa valor zero ou que não é dinheiro sem chamar o banco', async () => {
     render(<RecurringManager uid="u1" />);

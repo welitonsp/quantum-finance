@@ -1,3 +1,4 @@
+import { withinRecurringPeriod } from '../features/simulation/recurringDueDate';
 import { useState, useMemo } from 'react';
 import {
   AreaChart,
@@ -212,7 +213,7 @@ export default function TimelineWidget({
         <div>
           <p className="text-[11px] font-semibold text-quantum-fgMuted mb-1">Despesas fixas</p>
           <p className="text-lg font-semibold font-mono text-quantum-fg">
-            {recurringTasks.filter(t => t.active !== false).length} ativas
+            {recurringTasks.filter(t => t.active !== false && withinRecurringPeriod(t, todayStr)).length} ativas
           </p>
         </div>
       </div>

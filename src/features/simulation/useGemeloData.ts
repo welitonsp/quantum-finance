@@ -1,3 +1,5 @@
+import { scheduledDueDate } from './recurringDueDate';
+import { parseTxDate } from '../../shared/lib/txDate';
 import { useMemo } from 'react';
 import { toCentavos } from '../../shared/types/money';
 import type { Centavos } from '../../shared/types/money';
@@ -56,11 +58,12 @@ export function useGemeloData({
 }: Props): GemeloDNA {
   const today = localDateKey();
   return useMemo(() => {
-    const fixedIncomeCents = recurringTasks
+    const currentTasks = recurringTasks.filter(t => scheduledDueDate(parseTxDate(today), t));
+    const fixedIncomeCents = currentTasks
       .filter(t => t.active && isIncome(t.type ?? '') && t.frequency !== 'anual')
       .reduce((sum, t) => sum + (t.value_cents ?? toCentavos(t.value)), 0) as Centavos;
 
-    const fixedExpensesCents = recurringTasks
+    const fixedExpensesCents = currentTasks
       .filter(t => t.active && !isIncome(t.type ?? '') && t.frequency !== 'anual')
       .reduce((sum, t) => sum + (t.value_cents ?? toCentavos(t.value)), 0) as Centavos;
 
@@ -149,7 +152,7 @@ export function useGemeloData({
       discretionaryCents,
       netMonthlyCents,
       sources: {
-        recurringCount: recurringTasks.filter(t => t.active && t.frequency !== 'anual').length,
+        recurringCount: currentTasks.filter(t => t.active && t.frequency !== 'anual').length,
         activeDebtCount: activeDebts.length,
         cardCount: creditCards.length,
       },

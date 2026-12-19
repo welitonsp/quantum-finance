@@ -1,5 +1,7 @@
+import { DATA_BACKEND } from '../shared/config/backend';
+import { todayLocalISO } from '../shared/lib/txDate';
 import { useState, useMemo, useId } from 'react';
-import { Plus, Trash2, Repeat, AlertTriangle, Wallet, Calendar, X, CheckCircle2, Pause, Play, Clock } from 'lucide-react';
+import { Plus, Trash2, Repeat, AlertTriangle, X, CheckCircle2, Pause, Play, Clock } from 'lucide-react';
 import { useRecurring } from '../hooks/useRecurring';
 import { useCategories } from '../hooks/useCategories';
 import { logSanitizedFirebaseError } from '../shared/lib/firebaseErrorHandling';
@@ -8,6 +10,9 @@ import toast from 'react-hot-toast';
 import type { Account, BusinessDayRule, RecurringTask } from '../shared/types/transaction';
 import { formatBRL, fromCentavos, toCentavos } from '../shared/types/money';
 import { isRecurringIncome, recurringCents, summarizeRecurring } from '../lib/recurringSummary';
+import {
+  ModuleEmpty, ModuleHeader, SummaryTile, SummaryTiles, moduleCard, modulePrimaryButton,
+} from '../shared/components/ui/ModuleLayout';
 interface Props {
   uid: string;
   /** Contas do usuário: a recorrente pode lançar direto numa conta de ativo. */
@@ -25,7 +30,12 @@ export default function RecurringManager({ uid, accounts = [] }: Props) {
   const fieldId = useId();
   const { recurringTasks, loading, addRecurring, updateRecurring, removeRecurring } = useRecurring(uid);
   const { categories } = useCategories(uid);
-  const categoryNames = useMemo(() => categories.map(c => c.name), [categories]);
+  const today = todayLocalISO();
+  const [startDate, setStartDate] = useState(today);
+  const [endDate, setEndDate] = useState('');
+  const [limited, setLimited] = useState(false);
+  const br = (date: string) => date.split('-').reverse().join('/');
+  const categoryNames = useMemo(() => categories.filter(c => c.isActive && c.type !== 'entrada').map(c => c.name), [categories]);
   const now = new Date();
   const thisMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
 
@@ -42,6 +52,7 @@ export default function RecurringManager({ uid, accounts = [] }: Props) {
   const [newAccountId,   setNewAccountId]   = useState('');
   const [newDayRule,     setNewDayRule]     = useState<BusinessDayRule>('nenhum');
   const assetAccounts = useMemo(() => accounts.filter(a => ASSET_ACCOUNT_TYPES.has(a.type)), [accounts]);
+  const selectedCategory = categoryNames.includes(newCategory) ? newCategory : categoryNames[0] ?? '';
   const accountName = useMemo(() => new Map(accounts.map(a => [a.id, a.name])), [accounts]);
 
   // Receitas fixas (ex.: salário) não somam no impacto das despesas.
@@ -51,6 +62,9 @@ export default function RecurringManager({ uid, accounts = [] }: Props) {
   const handleAddRecurring = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newDescription || !newValue) { toast.error('Preencha a descrição e o valor.'); return; }
+    if (!selectedCategory) { toast.error('Selecione uma categoria de despesa.'); return; }
+    const dated = DATA_BACKEND === 'supabase';
+    if (dated && (!startDate || (limited && (!endDate || endDate < startDate)))) return;
     let parsedValue: number;
     try {
       const valueCents = toCentavos(newValue);
@@ -65,10 +79,11 @@ export default function RecurringManager({ uid, accounts = [] }: Props) {
       await addRecurring({
         description: newDescription,
         value:       parsedValue,
-        category:    newCategory,
+        category:    selectedCategory,
         frequency:   newFrequency,
-        dueDay:      newDueDay,
-        ...(newFrequency === 'anual' ? { dueMonth: newDueMonth } : {}),
+        dueDay:      dated ? Number(startDate.slice(8)) : newDueDay,
+        ...(dated ? { startDate, ...(limited ? { endDate } : {}) } : {}),
+        ...(newFrequency === 'anual' ? { dueMonth: dated ? Number(startDate.slice(5, 7)) : newDueMonth } : {}),
         accountId:       newAccountId || null,
         businessDayRule: newDayRule,
         active:      true,
@@ -76,6 +91,7 @@ export default function RecurringManager({ uid, accounts = [] }: Props) {
       toast.success('Despesa fixa registrada!');
       setIsAddModalOpen(false);
       setNewDescription(''); setNewValue(''); setNewCategory('Moradia'); setNewFrequency('mensal');
+      setStartDate(today); setLimited(false); setEndDate('');
       setNewDueDay(1); setNewDueMonth(1); setNewAccountId(''); setNewDayRule('nenhum');
     } catch (err) {
       logSanitizedFirebaseError('recurring_create', err);
@@ -117,71 +133,58 @@ export default function RecurringManager({ uid, accounts = [] }: Props) {
   };
 
   if (loading) {
-    return <div className="p-8 text-center text-quantum-accent animate-pulse font-mono text-xs mt-10">Carregando contratos...</div>;
+    return (
+      <div role="status" className="space-y-2 py-12 text-center text-sm text-quantum-fgMuted">
+        <div aria-hidden="true" className="mx-auto h-6 w-6 animate-spin rounded-full border-2 border-blue-500/30 border-t-blue-500" />
+        <p>Carregando contratos...</p>
+      </div>
+    );
   }
 
   return (
     <div className="space-y-6 animate-in fade-in duration-500 relative z-10 flex flex-col h-full w-full max-w-[1600px] mx-auto pb-12">
 
-      <div>
-        <h1 className="text-2xl font-semibold text-quantum-fg mb-1">Despesas Fixas</h1>
-        <p className="text-sm text-quantum-fgMuted">Motor de gestão de contratos, assinaturas e compromissos recorrentes.</p>
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="bg-quantum-card/40 backdrop-blur-md border border-quantum-border rounded-3xl p-6 shadow-xl transition-colors hover:-translate-y-1">
-          <div className="flex items-center gap-2 text-quantum-fgMuted mb-2">
-            <Wallet className="w-4 h-4 text-red-400" />
-            <span className="text-[11px] font-semibold">Impacto Mensal</span>
-          </div>
-          <span className="font-mono text-3xl font-semibold text-quantum-fg tracking-tight">{formatBRL(resumo.despesaMensalCents)}</span>
-          {resumo.receitasAtivas > 0 && (
-            <p className="text-xs text-emerald-500 mt-1">+ {formatBRL(resumo.receitaMensalCents)} em receitas fixas (fora do impacto)</p>
-          )}
-        </div>
-
-        <div className="bg-quantum-card/40 backdrop-blur-md border border-quantum-border rounded-3xl p-6 shadow-xl transition-colors hover:-translate-y-1">
-          <div className="flex items-center gap-2 text-quantum-fgMuted mb-2">
-            <Calendar className="w-4 h-4 text-amber-400" />
-            <span className="text-[11px] font-semibold">Projeção Anual</span>
-          </div>
-          <span className="font-mono text-3xl font-semibold text-quantum-fg tracking-tight">{formatBRL(resumo.despesaAnualCents)}</span>
-        </div>
-
-        <div className="bg-quantum-card/40 backdrop-blur-md border border-quantum-border rounded-3xl p-6 shadow-xl flex items-center justify-between">
-          <div>
-            <span className="text-[11px] font-semibold text-quantum-fgMuted block mb-2">Contratos Ativos</span>
-            <span className="font-mono text-3xl font-semibold text-quantum-accent">{itensAtivos}</span>
-          </div>
-          <button
-            onClick={() => setIsAddModalOpen(true)}
-            className="w-14 h-14 bg-quantum-accent hover:bg-quantum-accent rounded-full flex items-center justify-center text-[var(--q-on-accent)] transition-colors active:scale-95"
-            title="Novo Contrato Fixo"
-          >
-            <Plus className="w-6 h-6" />
+      <ModuleHeader
+        title="Despesas Fixas"
+        subtitle="Motor de gestão de contratos, assinaturas e compromissos recorrentes."
+        icon={Repeat}
+        actions={(
+          <button type="button" onClick={() => setIsAddModalOpen(true)} className={modulePrimaryButton} title="Novo Contrato Fixo">
+            <Plus aria-hidden="true" className="w-4 h-4" /> Novo contrato
           </button>
-        </div>
-      </div>
+        )}
+      />
 
-      <div className="flex-1 bg-quantum-card/40 backdrop-blur-md border border-quantum-border rounded-3xl overflow-hidden shadow-xl flex flex-col">
-        <div className="p-6 border-b border-quantum-border/50 bg-quantum-bg/30 flex justify-between items-center">
-          <h2 className="text-xs font-semibold text-quantum-fg flex items-center gap-2">
-            <Repeat className="w-4 h-4 text-quantum-accent" /> Lista de Contratos
+      <SummaryTiles columns={3} testId="recorrentes-resumo">
+        <SummaryTile
+          label="Impacto Mensal"
+          value={formatBRL(resumo.despesaMensalCents)}
+          tone="red"
+          mono
+          {...(resumo.receitasAtivas > 0 ? { hint: `+ ${formatBRL(resumo.receitaMensalCents)} em receitas fixas (fora do impacto)` } : {})}
+        />
+        <SummaryTile label="Projeção Anual" value={formatBRL(resumo.despesaAnualCents)} tone="amber" mono />
+        <SummaryTile label="Contratos Ativos" value={itensAtivos} tone="blue" wideOnMobile />
+      </SummaryTiles>
+
+      <div className={`flex-1 ${moduleCard} overflow-hidden flex flex-col`}>
+        <div className="p-4 border-b border-quantum-border flex justify-between items-center">
+          <h2 className="text-sm font-semibold text-quantum-fg flex items-center gap-2">
+            <Repeat aria-hidden="true" className="w-4 h-4 text-blue-400" /> Lista de Contratos
           </h2>
         </div>
 
         <div className="flex-1 overflow-y-auto custom-scrollbar">
           {sortedTasks.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-20 text-center">
-              <div className="w-16 h-16 bg-quantum-bgSecondary/50 rounded-full flex items-center justify-center mb-4">
-                <Repeat className="w-8 h-8 text-quantum-fgMuted" />
-              </div>
-              <p className="text-quantum-fgMuted font-medium">Nenhuma despesa fixa registrada.</p>
-              <p className="text-xs text-quantum-fgMuted mt-1">Clique no botão "+" acima para adicionar.</p>
-            </div>
+            <ModuleEmpty
+              icon={Repeat}
+              message="Nenhuma despesa fixa registrada."
+              hint="Use o botão Novo contrato acima para adicionar."
+            />
           ) : (
             <div className="divide-y divide-slate-800/50">
               {sortedTasks.map(item => {
+                const period = item.startDate && today < item.startDate ? 'Agendada' : item.endDate && today > item.endDate ? 'Encerrada' : '';
                 const executedThisMonth = item.lastExecutedMonth === thisMonth;
                 const isActive = item.active !== false;
 
@@ -199,12 +202,13 @@ export default function RecurringManager({ uid, accounts = [] }: Props) {
                               Receita
                             </span>
                           )}
-                          {isActive && executedThisMonth && (
+                          {isActive && period && <span className="text-xs text-quantum-fgMuted">{period}</span>}
+                          {isActive && !period && executedThisMonth && (
                             <span className="text-[11px] font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/25 px-2 py-0.5 rounded-full flex items-center gap-1">
                               <CheckCircle2 className="w-2.5 h-2.5" /> Executado
                             </span>
                           )}
-                          {isActive && !executedThisMonth && (
+                          {isActive && !period && !executedThisMonth && (
                             <span className="text-[11px] font-semibold bg-amber-500/15 text-amber-400 border border-amber-500/25 px-2 py-0.5 rounded-full flex items-center gap-1">
                               <Clock className="w-2.5 h-2.5" /> Pendente
                             </span>
@@ -223,6 +227,8 @@ export default function RecurringManager({ uid, accounts = [] }: Props) {
                               : item.frequency === 'mensal'
                                 ? `Mensal · dia ${item.dueDay}`
                                 : item.frequency}
+                            {item.startDate && ' · desde ' + br(item.startDate)}
+                            {item.endDate && ' até ' + br(item.endDate)}
                             {item.businessDayRule && item.businessDayRule !== 'nenhum'
                               ? ` · ${BUSINESS_DAY_LABEL[item.businessDayRule].toLowerCase()}`
                               : ''}
@@ -265,7 +271,7 @@ export default function RecurringManager({ uid, accounts = [] }: Props) {
       {/* Modal: Nova Despesa */}
       {isAddModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-quantum-bg/80 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-quantum-card border border-quantum-border rounded-3xl w-full max-w-md shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200">
+          <div className="bg-quantum-card border border-quantum-border rounded-3xl w-full max-w-md shadow-2xl max-h-[92dvh] overflow-y-auto animate-in zoom-in-95 duration-200">
             <div className="p-6 border-b border-quantum-border flex justify-between items-center bg-quantum-bg/50">
               <h3 className="text-sm font-semibold text-quantum-fg">Novo Contrato Fixo</h3>
               <button onClick={() => setIsAddModalOpen(false)} className="text-quantum-fgMuted hover:text-quantum-fg transition-colors bg-quantum-bgSecondary/50 hover:bg-quantum-bgSecondary p-2 rounded-full">
@@ -289,7 +295,7 @@ export default function RecurringManager({ uid, accounts = [] }: Props) {
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label htmlFor={`${fieldId}-cat`} className="block text-[11px] font-semibold text-quantum-fgMuted mb-2">Categoria</label>
-                  <select id={`${fieldId}-cat`} value={newCategory} onChange={e => setNewCategory(e.target.value)} className="w-full bg-quantum-bg border border-quantum-border rounded-xl px-4 py-3 text-sm text-quantum-fg focus:outline-none focus:border-quantum-accent/30 transition-colors">
+                  <select id={`${fieldId}-cat`} value={selectedCategory} onChange={e => setNewCategory(e.target.value)} className="w-full bg-quantum-bg border border-quantum-border rounded-xl px-4 py-3 text-sm text-quantum-fg focus:outline-none focus:border-quantum-accent/30 transition-colors">
                     {categoryNames.map(c => (
                       <option key={c} value={c}>{c}</option>
                     ))}
@@ -304,27 +310,53 @@ export default function RecurringManager({ uid, accounts = [] }: Props) {
                 </div>
               </div>
 
-              <div className={`grid gap-4 ${newFrequency === 'anual' ? 'grid-cols-2' : 'grid-cols-1'}`}>
-                <div>
-                  <label htmlFor={`${fieldId}-dueday`} className="block text-[11px] font-semibold text-quantum-fgMuted mb-2">Dia de Vencimento</label>
-                  <input
-                    id={`${fieldId}-dueday`}
-                    type="number" min={1} max={31} value={newDueDay}
-                    onChange={e => setNewDueDay(Math.min(31, Math.max(1, Number(e.target.value))))}
-                    className="w-full bg-quantum-bg border border-quantum-border rounded-xl px-4 py-3 text-sm text-quantum-fg focus:outline-none focus:border-quantum-accent/30 transition-colors"
-                  />
-                </div>
-                {newFrequency === 'anual' && (
-                  <div>
-                    <label htmlFor={`${fieldId}-duemonth`} className="block text-[11px] font-semibold text-quantum-fgMuted mb-2">Mês de Vencimento</label>
-                    <select id={`${fieldId}-duemonth`} value={newDueMonth} onChange={e => setNewDueMonth(Number(e.target.value))} className="w-full bg-quantum-bg border border-quantum-border rounded-xl px-4 py-3 text-sm text-quantum-fg focus:outline-none focus:border-quantum-accent/30 transition-colors">
-                      {['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'].map((m, i) => (
-                        <option key={m} value={i + 1}>{m}</option>
-                      ))}
-                    </select>
+              {DATA_BACKEND === 'supabase' ? (
+                <fieldset className="min-w-0 space-y-3">
+                  <legend className="text-sm font-semibold text-quantum-fg">Período de cobrança</legend>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <label className="min-w-0 text-xs text-quantum-fgMuted">Primeiro vencimento
+                      <input type="date" required max="9999-12-31" value={startDate} onChange={e => setStartDate(e.target.value)} className="w-full min-w-0 rounded-xl border border-quantum-border bg-quantum-bg px-3 py-3 text-sm text-quantum-fg" />
+                    </label>
+                    {limited && (
+                      <label className="min-w-0 text-xs text-quantum-fgMuted">Data final
+                        <input type="date" required min={startDate} max="9999-12-31" value={endDate} onChange={e => setEndDate(e.target.value)} className="w-full min-w-0 rounded-xl border border-quantum-border bg-quantum-bg px-3 py-3 text-sm text-quantum-fg" />
+                      </label>
+                    )}
                   </div>
-                )}
-              </div>
+                  <label className="flex items-center gap-2 text-sm text-quantum-fg">
+                    <input type="checkbox" checked={!limited} onChange={e => setLimited(!e.target.checked)} />
+                    Sem data final
+                  </label>
+                  {startDate && <p className="text-xs text-quantum-fgMuted" aria-live="polite">
+                    {newFrequency === 'mensal' ? 'Todo mês, dia ' + Number(startDate.slice(8)) : 'Todo ano em ' + br(startDate).slice(0, 5)}
+                    {' · a partir de ' + br(startDate)}{limited && endDate && ' até ' + br(endDate) + ' (inclusive)'}.
+                    {' '}Em meses mais curtos, vale o último dia. O ajuste para dia útil respeita o período.
+                  </p>}
+                  {limited && endDate && endDate < startDate && <p role="alert" className="text-xs text-red-400">A data final deve ser igual ou posterior ao primeiro vencimento.</p>}
+                </fieldset>
+              ) : (
+                <div className={`grid gap-4 ${newFrequency === 'anual' ? 'grid-cols-2' : 'grid-cols-1'}`}>
+                  <div>
+                    <label htmlFor={`${fieldId}-dueday`} className="block text-[11px] font-semibold text-quantum-fgMuted mb-2">Dia de Vencimento</label>
+                    <input
+                      id={`${fieldId}-dueday`}
+                      type="number" min={1} max={31} value={newDueDay}
+                      onChange={e => setNewDueDay(Math.min(31, Math.max(1, Number(e.target.value))))}
+                      className="w-full bg-quantum-bg border border-quantum-border rounded-xl px-4 py-3 text-sm text-quantum-fg focus:outline-none focus:border-quantum-accent/30 transition-colors"
+                    />
+                  </div>
+                  {newFrequency === 'anual' && (
+                    <div>
+                      <label htmlFor={`${fieldId}-duemonth`} className="block text-[11px] font-semibold text-quantum-fgMuted mb-2">Mês de Vencimento</label>
+                      <select id={`${fieldId}-duemonth`} value={newDueMonth} onChange={e => setNewDueMonth(Number(e.target.value))} className="w-full bg-quantum-bg border border-quantum-border rounded-xl px-4 py-3 text-sm text-quantum-fg focus:outline-none focus:border-quantum-accent/30 transition-colors">
+                        {['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'].map((m, i) => (
+                          <option key={m} value={i + 1}>{m}</option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+                </div>
+              )}
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
