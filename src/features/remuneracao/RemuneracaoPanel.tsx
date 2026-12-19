@@ -12,6 +12,7 @@ import AnnualPayrollSavePanel from './AnnualPayrollSavePanel';
 import SavedPayrollView from './SavedPayrollView';
 import PayrollHistoryPanel from './PayrollHistoryPanel';
 import { DATA_BACKEND } from '../../shared/config/backend';
+import { ModuleEmpty, moduleCard, modulePrimaryButton, moduleSecondaryButton } from '../../shared/components/ui/ModuleLayout';
 import type { AnnualPayroll } from './parseRhnetAnnual';
 import { compareAnnualToPayslip } from './compareAnnualToPayslip';
 import { compareRhnetPayslips } from './compareRhnetPayslips';
@@ -70,14 +71,14 @@ function Comparison({ primary }: { primary: RhnetPreview }) {
   const { state, read, clear } = useLocalPayslip();
   const monthly = state.type === 'ready' && state.document.kind === 'monthly' ? state.document.preview : null;
   const result = monthly ? compareRhnetPayslips(primary, monthly, confirmed) : null;
-  return <fieldset className="min-w-0 space-y-2 rounded-[20px] border border-quantum-border bg-quantum-card p-4">
+  return <fieldset className={`min-w-0 space-y-2 ${moduleCard} p-4`}>
     <legend className="px-1 text-sm font-semibold">Por que o líquido mudou?</legend>
     <label htmlFor={inputId} className="block text-sm">Selecionar outro mês em PDF</label>
     <input id={inputId} type="file" accept="application/pdf,.pdf" className="block max-w-full text-sm"
       onChange={event => { if (event.currentTarget.files?.length) setConfirmed(false); void read(event); }} />
     {state.type === 'loading' && <p role="status">Conferindo o segundo PDF…</p>}
     {state.type === 'error' && <p role="alert" className="text-sm">{state.message}</p>}
-    {state.type !== 'idle' && <button type="button" onClick={() => { clear(); setConfirmed(false); }} className="rounded border border-quantum-fgMuted px-3 py-2 text-sm">Limpar comparação</button>}
+    {state.type !== 'idle' && <button type="button" onClick={() => { clear(); setConfirmed(false); }} className={moduleSecondaryButton}>Limpar comparação</button>}
     {result?.status === 'same-month' && <p role="alert" className="text-sm">Os dois PDFs têm a mesma competência. Escolha outro mês.</p>}
     {state.type === 'ready' && state.document.kind === 'annual' && <p role="alert">Use um contracheque mensal para comparar. A ficha anual pode ser aberta no campo principal.</p>}
     {monthly && result?.status !== 'same-month' && <label className="flex items-start gap-2 text-sm">
@@ -104,7 +105,7 @@ function AnnualSourceReview({ annual }: { annual: AnnualPayroll }) {
   const { state, read, clear } = useLocalPayslip();
   const monthly = state.type === 'ready' && state.document.kind === 'monthly' ? state.document.preview : null;
   const check = monthly ? compareAnnualToPayslip(annual, monthly, confirmed) : null;
-  return <fieldset className="min-w-0 space-y-2 rounded-[20px] border border-quantum-border bg-quantum-card p-4 text-sm">
+  return <fieldset className={`min-w-0 space-y-2 ${moduleCard} p-4 text-sm`}>
     <legend className="px-1 font-semibold">Conferir ficha com contracheque</legend>
     <p className="text-quantum-fgMuted">Compare os valores da mesma folha. Esta conferência não junta os documentos, não confirma depósito nem faz lançamentos.</p>
     <label htmlFor={inputId} className="block">Selecionar contracheque mensal para conferência</label>
@@ -113,7 +114,7 @@ function AnnualSourceReview({ annual }: { annual: AnnualPayroll }) {
     {state.type === 'loading' && <p role="status">Lendo o contracheque…</p>}
     {state.type === 'error' && <p role="alert">{state.message}</p>}
     {state.type === 'ready' && state.document.kind === 'annual' && <p role="alert">Selecione um contracheque mensal, não outra ficha anual.</p>}
-    {state.type !== 'idle' && <button type="button" className="rounded border border-quantum-fgMuted px-3 py-2"
+    {state.type !== 'idle' && <button type="button" className={moduleSecondaryButton}
       onClick={() => { clear(); setConfirmed(false); }}>Limpar conferência entre documentos</button>}
     {check?.status === 'outside-year' && <p role="alert">O contracheque não pertence ao ano da ficha.</p>}
     {monthly && check?.status !== 'outside-year' && <label className="flex items-start gap-2">
@@ -189,7 +190,7 @@ function Reader({ uid, mode, onOpenInIR, onSwitchMode }: {
   const copy = MODE_COPY[mode];
   const browsing = SAVE_ENABLED && state.type === 'idle';
   return <>
-    <div className={browsing ? '' : 'space-y-3 rounded-[20px] border border-quantum-border bg-quantum-card p-4 sm:p-5'}>
+    <div className={browsing ? '' : `space-y-3 ${moduleCard} p-4 sm:p-5`}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         {browsing ? <p className="self-center text-sm text-quantum-fgMuted">Folhas salvas · {mode === 'annual' ? 'Para incluir outro ano, importe a ficha e salve os meses.' : 'Importe um PDF para conferir uma nova folha.'}</p> : <div className="space-y-1">
           <h3 className="text-sm font-semibold">{copy.title}</h3>
@@ -198,7 +199,7 @@ function Reader({ uid, mode, onOpenInIR, onSwitchMode }: {
         </div>}
         <button ref={importButton} type="button" onClick={() => input.current?.click()}
           aria-busy={state.type === 'loading'} disabled={state.type === 'loading'}
-          className="btn-quantum-primary inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold disabled:opacity-60 sm:w-auto">
+          className={`${modulePrimaryButton} min-h-11 w-full sm:w-auto`}>
           <Upload aria-hidden="true" className="h-4 w-4" />
           {state.type === 'loading' ? 'Lendo PDF…' : state.type === 'ready' ? 'Importar outro PDF' : 'Importar PDF'}
         </button>
@@ -211,23 +212,20 @@ function Reader({ uid, mode, onOpenInIR, onSwitchMode }: {
           ? 'Este PDF é uma ficha financeira anual. Ela é conferida na aba Ficha anual.'
           : 'Este PDF é um contracheque mensal. Ele é conferido na aba Contracheque.'}</p>
         {onSwitchMode && <button type="button" onClick={() => onSwitchMode(mode === 'monthly' ? 'annual' : 'monthly')}
-          className="btn-quantum-primary inline-flex min-h-11 items-center rounded-xl px-4 py-2 font-semibold">
+          className={`${modulePrimaryButton} min-h-11`}>
           {mode === 'monthly' ? 'Ir para Ficha anual' : 'Ir para Contracheque'}
         </button>}
       </div>}
       {state.type === 'loading' && <p role="status" className="text-sm">Arquivo selecionado. Conferindo as páginas do PDF…</p>}
       {state.type === 'error' && <p role="alert" className="rounded-lg border border-quantum-border p-2 text-sm text-quantum-fg">{state.message}</p>}
       {state.type !== 'idle' && <button type="button" onClick={() => { clear(); requestAnimationFrame(() => importButton.current?.focus()); }}
-        className="rounded-lg border border-quantum-border px-3 py-2 text-sm">
+        className={moduleSecondaryButton}>
         {SAVE_ENABLED ? 'Voltar às folhas salvas' : 'Limpar conferência'}
       </button>}
     </div>
     {browsing && <SavedPayrollView uid={uid} mode={mode} />}
-    {!browsing && state.type === 'idle' && <article className="rounded-[20px] border border-quantum-border bg-quantum-card p-4">
-      {mode === 'monthly'
-        ? <FileText aria-hidden="true" className="h-5 w-5 text-quantum-fgMuted" />
-        : <ChartColumn aria-hidden="true" className="h-5 w-5 text-quantum-fgMuted" />}
-      <p className="mt-2 text-sm text-quantum-fgMuted">{copy.idle}</p>
+    {!browsing && state.type === 'idle' && <article className={moduleCard}>
+      <ModuleEmpty icon={mode === 'monthly' ? FileText : ChartColumn} message={copy.idle} />
     </article>}
     {document?.kind === 'annual' && <AnnualDocument uid={uid} payroll={document.preview} onOpenInIR={onOpenInIR} onSaved={() => setHistoryVersion(v => v + 1)} />}
     {preview && <div className="mt-4 space-y-4">
