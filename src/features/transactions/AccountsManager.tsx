@@ -16,6 +16,7 @@ import ReconcileAccountDialog from './ReconcileAccountDialog';
 import { computeAccountsNetWorth, type AccountsLiabilitiesCoverage } from './accountsNetWorth';
 import ManualCashReview from './ManualCashReview';
 import StatementBalanceCompare from './StatementBalanceCompare';
+import { ModuleEmpty, SummaryTile, SummaryTiles, moduleCard, modulePrimaryButton } from '../../shared/components/ui/ModuleLayout';
 
 // Fechamento do mês só existe no Supabase (RPC reconcile_account), para contas de ativo.
 const CAN_RECONCILE = DATA_BACKEND === 'supabase';
@@ -242,7 +243,7 @@ export default function AccountsManager({ uid, liabilitiesCoverage, cardInvoiceC
           <button
             type="button"
             onClick={openCreate}
-            className="btn-quantum-primary flex min-h-11 w-full items-center justify-center gap-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-quantum-accent sm:w-auto"
+            className={`${modulePrimaryButton} min-h-11 w-full sm:w-auto`}
           >
             <Plus aria-hidden="true" className="h-4 w-4" /> Nova Conta
           </button>
@@ -250,33 +251,32 @@ export default function AccountsManager({ uid, liabilitiesCoverage, cardInvoiceC
       />
 
       {TEST_MANUAL_CASH && CAN_RECONCILE && uid && (
-        <section className="rounded-2xl border border-quantum-border bg-quantum-card p-4" aria-label="Conferência de caixa">
+        <section className={`${moduleCard} p-4`} aria-label="Conferência de caixa">
           {manualCashReviewRevision !== undefined && !isSaving && !isDeleting && !accountToReconcile
             ? <ManualCashReview key={JSON.stringify([uid, manualCashReviewRevision])} accounts={accounts} revision={manualCashReviewRevision} />
             : <p role="status">Saldo não confirmado. Aguardando lista completa de contas.</p>}
         </section>
       )}
 
-      <section aria-label="Resumo das contas" className="grid grid-cols-1 gap-3 md:grid-cols-3">
-        <div className="min-w-0 rounded-2xl border border-quantum-border bg-quantum-card p-4">
-          <p className="text-xs font-semibold text-quantum-fgMuted mb-1">Patrimônio Líquido</p>
-          <p className={`break-words text-xl font-semibold tabular-nums sm:text-2xl ${!showNetWorth ? 'text-quantum-fgMuted' : patrimonioLiquido >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}`}>
-            {showNetWorth ? formatCurrency(patrimonioLiquido) : '—'}
-          </p>
-        </div>
-        <div className="min-w-0 rounded-2xl border border-quantum-border bg-quantum-card p-4">
-          <p className="text-xs font-semibold text-quantum-fgMuted mb-1">Total de Ativos</p>
-          <p className="break-words text-xl font-semibold tabular-nums sm:text-2xl text-quantum-fg">{showTotals ? formatCurrency(totalAtivos) : '—'}</p>
-        </div>
-        <div className="min-w-0 rounded-2xl border border-quantum-border bg-quantum-card p-4">
-          <p className="text-xs font-semibold text-quantum-fgMuted mb-1">Total de Passivos</p>
-          <p className="break-words text-xl font-semibold tabular-nums sm:text-2xl text-quantum-fg">{showNetWorth ? formatCurrency(totalPassivos) : '—'}</p>
-          {showNetWorth && passivosExtrasCents > 0 && (
-            <p className="text-[11px] text-quantum-fgMuted mt-1">
-              Inclui {formatCurrency(fromCentavos(cardInvoiceCents))} em faturas e {formatCurrency(fromCentavos(debtsRemainingCents))} em dívidas
-            </p>
-          )}
-        </div>
+      <section aria-label="Resumo das contas">
+        <SummaryTiles columns={3}>
+          <SummaryTile
+            label="Patrimônio Líquido"
+            value={showNetWorth ? formatCurrency(patrimonioLiquido) : '—'}
+            tone={!showNetWorth ? 'default' : patrimonioLiquido >= 0 ? 'green' : 'red'}
+            mono
+            wideOnMobile
+          />
+          <SummaryTile label="Total de Ativos" value={showTotals ? formatCurrency(totalAtivos) : '—'} mono />
+          <SummaryTile
+            label="Total de Passivos"
+            value={showNetWorth ? formatCurrency(totalPassivos) : '—'}
+            mono
+            {...(showNetWorth && passivosExtrasCents > 0
+              ? { hint: `Inclui ${formatCurrency(fromCentavos(cardInvoiceCents))} em faturas e ${formatCurrency(fromCentavos(debtsRemainingCents))} em dívidas` }
+              : {})}
+          />
+        </SummaryTiles>
       </section>
       {!showTotals && <p role="status" className="text-xs text-quantum-fgMuted">{totalsStatus}</p>}
       {showTotals && !showNetWorth && <p role="status" className="text-xs text-quantum-fgMuted">{liabilityStatus}</p>}
@@ -284,18 +284,18 @@ export default function AccountsManager({ uid, liabilitiesCoverage, cardInvoiceC
       {loadingAccounts ? (
         <div className="text-center py-10 text-quantum-fgMuted animate-pulse font-semibold">Carregando contas...</div>
       ) : accounts.length === 0 ? (
-        <div className="bg-white dark:bg-quantum-card/30 border-2 border-dashed border-slate-200 dark:border-quantum-border rounded-3xl p-10 text-center">
-          <Wallet className="w-12 h-12 mx-auto text-quantum-fg dark:text-slate-700 mb-4" />
-          <h3 className="text-lg font-semibold text-quantum-fg">Nenhuma conta encontrada</h3>
-          <p className="text-sm text-quantum-fgMuted mt-2">Comece adicionando sua conta corrente ou seus investimentos.</p>
-        </div>
+        <ModuleEmpty
+          icon={Wallet}
+          message="Nenhuma conta encontrada"
+          hint="Comece adicionando sua conta corrente ou seus investimentos."
+        />
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {accounts.map(acc => {
             const calculated = calculatedBalance(acc);
             const canCompare = acc.type === 'corrente' || acc.type === 'poupanca';
             return (
-            <div key={acc.id} className="bg-white dark:bg-quantum-card/60 p-5 rounded-2xl border border-slate-200 dark:border-quantum-border shadow-sm hover:border-quantum-accent/40 transition-colors group relative overflow-hidden">
+            <div key={acc.id} className={`${moduleCard} p-5 hover:border-blue-500/40 transition-colors group relative overflow-hidden`}>
               <div className={`hidden absolute -right-6 -bottom-6 w-24 h-24 rounded-full blur-2xl opacity-10 pointer-events-none ${
                 ['cartao','divida'].includes(acc.type) ? 'bg-red-500' : 'bg-emerald-500'
               }`} />

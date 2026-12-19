@@ -1,7 +1,7 @@
 import { DATA_BACKEND } from '../shared/config/backend';
 import { todayLocalISO } from '../shared/lib/txDate';
 import { useState, useMemo, useId } from 'react';
-import { Plus, Trash2, Repeat, AlertTriangle, Wallet, Calendar, X, CheckCircle2, Pause, Play, Clock } from 'lucide-react';
+import { Plus, Trash2, Repeat, AlertTriangle, X, CheckCircle2, Pause, Play, Clock } from 'lucide-react';
 import { useRecurring } from '../hooks/useRecurring';
 import { useCategories } from '../hooks/useCategories';
 import { logSanitizedFirebaseError } from '../shared/lib/firebaseErrorHandling';
@@ -10,6 +10,9 @@ import toast from 'react-hot-toast';
 import type { Account, BusinessDayRule, RecurringTask } from '../shared/types/transaction';
 import { formatBRL, fromCentavos, toCentavos } from '../shared/types/money';
 import { isRecurringIncome, recurringCents, summarizeRecurring } from '../lib/recurringSummary';
+import {
+  ModuleEmpty, ModuleHeader, SummaryTile, SummaryTiles, moduleCard, modulePrimaryButton,
+} from '../shared/components/ui/ModuleLayout';
 interface Props {
   uid: string;
   /** Contas do usuário: a recorrente pode lançar direto numa conta de ativo. */
@@ -130,68 +133,54 @@ export default function RecurringManager({ uid, accounts = [] }: Props) {
   };
 
   if (loading) {
-    return <div className="p-8 text-center text-quantum-accent animate-pulse font-mono text-xs mt-10">Carregando contratos...</div>;
+    return (
+      <div role="status" className="space-y-2 py-12 text-center text-sm text-quantum-fgMuted">
+        <div aria-hidden="true" className="mx-auto h-6 w-6 animate-spin rounded-full border-2 border-blue-500/30 border-t-blue-500" />
+        <p>Carregando contratos...</p>
+      </div>
+    );
   }
 
   return (
     <div className="space-y-6 animate-in fade-in duration-500 relative z-10 flex flex-col h-full w-full max-w-[1600px] mx-auto pb-12">
 
-      <div>
-        <h1 className="text-2xl font-semibold text-quantum-fg mb-1">Despesas Fixas</h1>
-        <p className="text-sm text-quantum-fgMuted">Motor de gestão de contratos, assinaturas e compromissos recorrentes.</p>
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="bg-quantum-card/40 backdrop-blur-md border border-quantum-border rounded-3xl p-6 shadow-xl transition-colors hover:-translate-y-1">
-          <div className="flex items-center gap-2 text-quantum-fgMuted mb-2">
-            <Wallet className="w-4 h-4 text-red-400" />
-            <span className="text-[11px] font-semibold">Impacto Mensal</span>
-          </div>
-          <span className="font-mono text-3xl font-semibold text-quantum-fg tracking-tight">{formatBRL(resumo.despesaMensalCents)}</span>
-          {resumo.receitasAtivas > 0 && (
-            <p className="text-xs text-emerald-500 mt-1">+ {formatBRL(resumo.receitaMensalCents)} em receitas fixas (fora do impacto)</p>
-          )}
-        </div>
-
-        <div className="bg-quantum-card/40 backdrop-blur-md border border-quantum-border rounded-3xl p-6 shadow-xl transition-colors hover:-translate-y-1">
-          <div className="flex items-center gap-2 text-quantum-fgMuted mb-2">
-            <Calendar className="w-4 h-4 text-amber-400" />
-            <span className="text-[11px] font-semibold">Projeção Anual</span>
-          </div>
-          <span className="font-mono text-3xl font-semibold text-quantum-fg tracking-tight">{formatBRL(resumo.despesaAnualCents)}</span>
-        </div>
-
-        <div className="bg-quantum-card/40 backdrop-blur-md border border-quantum-border rounded-3xl p-6 shadow-xl flex items-center justify-between">
-          <div>
-            <span className="text-[11px] font-semibold text-quantum-fgMuted block mb-2">Contratos Ativos</span>
-            <span className="font-mono text-3xl font-semibold text-quantum-accent">{itensAtivos}</span>
-          </div>
-          <button
-            onClick={() => setIsAddModalOpen(true)}
-            className="w-14 h-14 bg-quantum-accent hover:bg-quantum-accent rounded-full flex items-center justify-center text-[var(--q-on-accent)] transition-colors active:scale-95"
-            title="Novo Contrato Fixo"
-          >
-            <Plus className="w-6 h-6" />
+      <ModuleHeader
+        title="Despesas Fixas"
+        subtitle="Motor de gestão de contratos, assinaturas e compromissos recorrentes."
+        icon={Repeat}
+        actions={(
+          <button type="button" onClick={() => setIsAddModalOpen(true)} className={modulePrimaryButton} title="Novo Contrato Fixo">
+            <Plus aria-hidden="true" className="w-4 h-4" /> Novo contrato
           </button>
-        </div>
-      </div>
+        )}
+      />
 
-      <div className="flex-1 bg-quantum-card/40 backdrop-blur-md border border-quantum-border rounded-3xl overflow-hidden shadow-xl flex flex-col">
-        <div className="p-6 border-b border-quantum-border/50 bg-quantum-bg/30 flex justify-between items-center">
-          <h2 className="text-xs font-semibold text-quantum-fg flex items-center gap-2">
-            <Repeat className="w-4 h-4 text-quantum-accent" /> Lista de Contratos
+      <SummaryTiles columns={3} testId="recorrentes-resumo">
+        <SummaryTile
+          label="Impacto Mensal"
+          value={formatBRL(resumo.despesaMensalCents)}
+          tone="red"
+          mono
+          {...(resumo.receitasAtivas > 0 ? { hint: `+ ${formatBRL(resumo.receitaMensalCents)} em receitas fixas (fora do impacto)` } : {})}
+        />
+        <SummaryTile label="Projeção Anual" value={formatBRL(resumo.despesaAnualCents)} tone="amber" mono />
+        <SummaryTile label="Contratos Ativos" value={itensAtivos} tone="blue" wideOnMobile />
+      </SummaryTiles>
+
+      <div className={`flex-1 ${moduleCard} overflow-hidden flex flex-col`}>
+        <div className="p-4 border-b border-quantum-border flex justify-between items-center">
+          <h2 className="text-sm font-semibold text-quantum-fg flex items-center gap-2">
+            <Repeat aria-hidden="true" className="w-4 h-4 text-blue-400" /> Lista de Contratos
           </h2>
         </div>
 
         <div className="flex-1 overflow-y-auto custom-scrollbar">
           {sortedTasks.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-20 text-center">
-              <div className="w-16 h-16 bg-quantum-bgSecondary/50 rounded-full flex items-center justify-center mb-4">
-                <Repeat className="w-8 h-8 text-quantum-fgMuted" />
-              </div>
-              <p className="text-quantum-fgMuted font-medium">Nenhuma despesa fixa registrada.</p>
-              <p className="text-xs text-quantum-fgMuted mt-1">Clique no botão "+" acima para adicionar.</p>
-            </div>
+            <ModuleEmpty
+              icon={Repeat}
+              message="Nenhuma despesa fixa registrada."
+              hint="Use o botão Novo contrato acima para adicionar."
+            />
           ) : (
             <div className="divide-y divide-slate-800/50">
               {sortedTasks.map(item => {
