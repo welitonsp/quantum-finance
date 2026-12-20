@@ -7,7 +7,7 @@ import { useCategories } from '../hooks/useCategories';
 import { logSanitizedFirebaseError } from '../shared/lib/firebaseErrorHandling';
 import { formatCurrency } from '../utils/formatters';
 import toast from 'react-hot-toast';
-import type { Account, BusinessDayRule, RecurringTask } from '../shared/types/transaction';
+import type { Account, BusinessDayRule, CreditCard, RecurringTask } from '../shared/types/transaction';
 import { formatBRL, fromCentavos, toCentavos } from '../shared/types/money';
 import { isRecurringIncome, recurringCents, summarizeRecurring } from '../lib/recurringSummary';
 import {
@@ -17,7 +17,12 @@ interface Props {
   uid: string;
   /** Contas do usuário: a recorrente pode lançar direto numa conta de ativo. */
   accounts?: Account[];
+  /** Cartões do usuário: a despesa fixa pode cair na fatura (só no Supabase). */
+  creditCards?: CreditCard[];
 }
+
+/** Valor do campo "Onde sai": id da conta, ou `card:<id>` para cartão. */
+const CARD_PREFIX = 'card:';
 
 const BUSINESS_DAY_LABEL: Record<BusinessDayRule, string> = {
   nenhum:    'Manter a data',
@@ -26,7 +31,7 @@ const BUSINESS_DAY_LABEL: Record<BusinessDayRule, string> = {
 };
 const ASSET_ACCOUNT_TYPES = new Set<Account['type']>(['corrente', 'poupanca', 'investimento']);
 
-export default function RecurringManager({ uid, accounts = [] }: Props) {
+export default function RecurringManager({ uid, accounts = [], creditCards = [] }: Props) {
   const fieldId = useId();
   const { recurringTasks, loading, addRecurring, updateRecurring, removeRecurring } = useRecurring(uid);
   const { categories } = useCategories(uid);
@@ -54,6 +59,12 @@ export default function RecurringManager({ uid, accounts = [] }: Props) {
   const assetAccounts = useMemo(() => accounts.filter(a => ASSET_ACCOUNT_TYPES.has(a.type)), [accounts]);
   const selectedCategory = categoryNames.includes(newCategory) ? newCategory : categoryNames[0] ?? '';
   const accountName = useMemo(() => new Map(accounts.map(a => [a.id, a.name])), [accounts]);
+  // O cartão na despesa fixa só existe no banco Supabase.
+  const cardsForRecurring = useMemo(
+    () => (DATA_BACKEND === 'supabase' ? creditCards.filter(c => c.active) : []),
+    [creditCards],
+  );
+  const cardName = useMemo(() => new Map(creditCards.map(c => [c.id, c.name])), [creditCards]);
 
   // Receitas fixas (ex.: salário) não somam no impacto das despesas.
   const resumo = useMemo(() => summarizeRecurring(recurringTasks), [recurringTasks]);
@@ -84,7 +95,9 @@ export default function RecurringManager({ uid, accounts = [] }: Props) {
         dueDay:      dated ? Number(startDate.slice(8)) : newDueDay,
         ...(dated ? { startDate, ...(limited ? { endDate } : {}) } : {}),
         ...(newFrequency === 'anual' ? { dueMonth: dated ? Number(startDate.slice(5, 7)) : newDueMonth } : {}),
-        accountId:       newAccountId || null,
+        ...(newAccountId.startsWith(CARD_PREFIX)
+          ? { accountId: null, cardId: newAccountId.slice(CARD_PREFIX.length) }
+          : { accountId: newAccountId || null, ...(dated ? { cardId: null } : {}) }),
         businessDayRule: newDayRule,
         active:      true,
       });
@@ -235,6 +248,9 @@ export default function RecurringManager({ uid, accounts = [] }: Props) {
                             {item.accountId && accountName.get(item.accountId)
                               ? ` · ${accountName.get(item.accountId)}`
                               : ''}
+                            {item.cardId && cardName.get(item.cardId)
+                              ? ` · cartão ${cardName.get(item.cardId)}`
+                              : ''}
                           </span>
                         </div>
                       </div>
@@ -360,10 +376,23 @@ export default function RecurringManager({ uid, accounts = [] }: Props) {
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label htmlFor={`${fieldId}-account`} className="block text-[11px] font-semibold text-quantum-fgMuted mb-2">Conta</label>
+                  <label htmlFor={`${fieldId}-account`} className="block text-[11px] font-semibold text-quantum-fgMuted mb-2">Onde sai</label>
                   <select id={`${fieldId}-account`} value={newAccountId} onChange={e => setNewAccountId(e.target.value)} className="w-full bg-quantum-bg border border-quantum-border rounded-xl px-4 py-3 text-sm text-quantum-fg focus:outline-none focus:border-quantum-accent/30 transition-colors">
                     <option value="">Sem conta</option>
-                    {assetAccounts.map(a => (
+                    {cardsForRecurring.length > 0 ? (
+                      <>
+                        <optgroup label="Contas">
+                          {assetAccounts.map(a => (
+                            <option key={a.id} value={a.id}>{a.name}</option>
+                          ))}
+                        </optgroup>
+                        <optgroup label="Cartões (cai na fatura)">
+                          {cardsForRecurring.map(c => (
+                            <option key={c.id} value={CARD_PREFIX + c.id}>{c.name}</option>
+                          ))}
+                        </optgroup>
+                      </>
+                    ) : assetAccounts.map(a => (
                       <option key={a.id} value={a.id}>{a.name}</option>
                     ))}
                   </select>
