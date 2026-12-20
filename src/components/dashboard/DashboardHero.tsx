@@ -101,7 +101,8 @@ export function DashboardHero({
             <h2 className="text-[13px] font-semibold text-[#e1f6e9]">{monthLabel}</h2>
             {/* Retenção do mês escolhido: fica no resumo do mês, não no saldo de hoje. */}
             {hasScore && !monthlyTotalsStatus && savingsBadge && (
-              <span className={`inline-flex items-center gap-1 rounded-full bg-[#f5fff7] px-2.5 py-0.5 text-[12px] font-semibold ${savingsBadge.tone === 'up' ? 'text-[var(--q-badge-success-fg)]' : 'text-[var(--q-badge-danger-fg)]'}`}>
+              // Fundo claro fixo sobre o cartão verde: cores escuras fixas para ler bem no tema claro e no escuro.
+              <span data-tone={savingsBadge.tone} className={`inline-flex items-center gap-1 rounded-full bg-[#f5fff7] px-2.5 py-0.5 text-[12px] font-semibold ${savingsBadge.tone === 'up' ? 'text-[#05603a]' : 'text-[#b42318]'}`}>
                 {savingsBadge.tone === 'up' ? <TrendingUp className="w-3.5 h-3.5" aria-hidden="true" /> : <TrendingDown className="w-3.5 h-3.5" aria-hidden="true" />}
                 {savingsBadge.text}
               </span>
