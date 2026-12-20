@@ -188,7 +188,8 @@ export function cardLimitAndDates(input: LimitInput, todayISO: string): CardLimi
     daysToClosing: daysBetween(today, closingDateISO),
     dueDateISO,
     daysToDue: daysBetween(today, dueDateISO),
-    bestDay: closingDay,
+    // Fechamento 29–31 num mês curto cai no último dia: o melhor dia segue a data real.
+    bestDay: Number(closingDateISO.slice(8, 10)),
     bestDayDueISO,
   };
 }

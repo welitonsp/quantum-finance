@@ -122,6 +122,12 @@ describe('cardLimitAndDates', () => {
     expect(r.bestDayDueISO).toBe('2027-02-10');
   });
 
+  it('fechamento 31 em fevereiro: melhor dia é o último dia do mês', () => {
+    const r = cardLimitAndDates({ ...base, closingDay: 31 }, '2027-02-20');
+    expect(r.closingDateISO).toBe('2027-02-28');
+    expect(r.bestDay).toBe(28);
+  });
+
   it('sem limite cadastrado não divide por zero', () => {
     expect(cardLimitAndDates({ ...base, limitCents: 0 }, '2026-12-20').usedPct).toBe(0);
   });
