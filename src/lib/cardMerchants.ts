@@ -185,6 +185,7 @@ export interface MerchantLine {
 
 export interface MerchantRanking {
   top: MerchantLine[];
+  /** Compras menos estornos no período, como no total das faturas. */
   totalCents: number;
   merchantCount: number;
   /** Compras de até `smallLimitCents` no período. */
@@ -225,12 +226,16 @@ export function topMerchants(
   const lines = [...acc.entries()]
     .filter(([, r]) => r.net > 0 && r.count > 0)
     .map(([key, r]) => ({ key, name: merchantLabel(key), totalCents: r.net, count: r.count, averageCents: Math.round(r.charges / r.count) }));
-  const totalCents = lines.reduce((s, l) => s + l.totalCents, 0);
+  // Total do período: compras menos todos os estornos, como nas faturas,
+  // inclusive estorno de compra feita antes do período.
+  const totalCents = [...acc.values()].reduce((s, r) => s + r.net, 0);
+  // A parte de cada loja é sobre o que as lojas com gasto levaram.
+  const spentCents = lines.reduce((s, l) => s + l.totalCents, 0);
   const pct = (v: number, base: number) => (base > 0 ? Math.round((v / base) * 100) : 0);
   const top = lines
     .sort((a, b) => b.totalCents - a.totalCents || a.name.localeCompare(b.name, 'pt-BR'))
     .slice(0, limit)
-    .map(l => ({ ...l, sharePct: pct(l.totalCents, totalCents) }));
+    .map(l => ({ ...l, sharePct: pct(l.totalCents, spentCents) }));
   return {
     top,
     totalCents,

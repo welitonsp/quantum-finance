@@ -109,6 +109,16 @@ describe('topMerchants', () => {
     expect(r.small).toEqual({ count: 2, totalCents: 2700, sharePct: 4, limitCents: 3000 });
   });
 
+  it('estorno de compra antiga abate do total do período', () => {
+    const r = topMerchants(invoicesInPeriod(statement([
+      tx('m1', '2026-12-02', 20000, 'SUPERMERCADO BOM'),
+      tx('v1', '2026-09-02', 10000, 'LOJA VELHA'),
+      tx('v2', '2026-12-03', 10000, 'ESTORNO LOJA VELHA', { type: 'entrada' }),
+    ]), '2026-11', 1));
+    expect(r.totalCents).toBe(10000);
+    expect(r.top.map(l => [l.name, l.totalCents, l.sharePct])).toEqual([['Supermercado Bom', 20000, 100]]);
+  });
+
   it('lançamento dividido não vira dois pequenos gastos', () => {
     const r = topMerchants(statement([
       tx('s1', '2026-12-02', 3000, 'LOJA X', { splitGroupId: 'g1' }),
