@@ -180,7 +180,7 @@ test('Central Quantum AI e Briefing IA aguardam histórico completo', async ({ p
   await expect(page.getByRole('region', { name: 'Indicadores do mês' })).toHaveCount(0);
   const summary = page.getByRole('region', { name: 'Resumo financeiro' });
   await expect(summary.getByRole('heading', { level: 1 })).toHaveText('—');
-  await expect(summary.getByText('Aguardando histórico completo.')).toBeVisible();
+  await expect(summary.getByLabel('Score de saúde financeira: indisponível')).toBeVisible();
   await expect(summary.getByText('Status Operacional:', { exact: true })).toHaveCount(0);
   const spending = page.getByRole('region', { name: 'Posso gastar hoje?' });
   await expect(spending.getByRole('status')).toContainText('Ainda faltam lançamentos');

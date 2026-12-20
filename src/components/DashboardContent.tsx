@@ -477,12 +477,12 @@ export default function DashboardContent({
     >
       {/* ════════════════════════════════════════════════════════
           ACIMA DA DOBRA — 4 elementos fixos
-          1. Alertas urgentes  2. Hero  3. Posso gastar?  4. Próximos 7 dias
+          1. Hero (saldo + resumo do mês)  2. Alertas  3. Posso gastar?  4. Próximos 7 dias
           ════════════════════════════════════════════════════════ */}
 
       {viewingOtherMonth && (
         <motion.div variants={itemVariants}>
-          <div role="note" aria-label="Período dos cards" className="flex flex-col gap-2 rounded-2xl border border-quantum-border bg-quantum-card/40 px-5 py-3 text-sm text-quantum-fgMuted sm:flex-row sm:items-center sm:justify-between">
+          <div role="note" aria-label="Período dos cards" className="flex flex-col gap-2 rounded-xl border border-quantum-border bg-quantum-card px-5 py-3 text-sm text-quantum-fgMuted sm:flex-row sm:items-center sm:justify-between">
             <p>
               O resumo e a saúde financeira mostram <span className="font-semibold text-quantum-fg">{periodLabel}</span>.
               {' '}Saldo em Caixa, alertas, "Posso gastar hoje?" e os próximos 7 dias mostram hoje, {todayShortLabel}.
@@ -498,23 +498,7 @@ export default function DashboardContent({
         </motion.div>
       )}
 
-      {/* 1. Alertas acionáveis */}
-      <motion.div variants={itemVariants}>
-        <CentroComandoWidget
-          budgetAlerts={budgetAlerts}
-          budgetCoverageNotice={budgetCoverageNotice}
-          recurringTasks={recurringTasks}
-          recurringStatus={recurringStatus}
-          cards={creditCards}
-          cardsStatus={creditCardScheduleStatus}
-          invoiceHistoryReady={historyReady}
-          cardsWithUnconfirmedPayment={cardsWithUnconfirmedPayment}
-          loading={budgetsLoading}
-          otherWarning={foldWarning}
-        />
-      </motion.div>
-
-      {/* 2. Hero — saldo + CTA principal */}
+      {/* 1. Hero — saldo, resumo do mês e saúde numa linha + CTA principal */}
       <DashboardHero
         saldo={saldo}
         receitas={receitas}
@@ -538,6 +522,22 @@ export default function DashboardContent({
         periodLabel={periodLabel}
       />
 
+      {/* 2. Alertas acionáveis, depois do saldo; uma linha quando está tudo certo */}
+      <motion.div variants={itemVariants}>
+        <CentroComandoWidget
+          budgetAlerts={budgetAlerts}
+          budgetCoverageNotice={budgetCoverageNotice}
+          recurringTasks={recurringTasks}
+          recurringStatus={recurringStatus}
+          cards={creditCards}
+          cardsStatus={creditCardScheduleStatus}
+          invoiceHistoryReady={historyReady}
+          cardsWithUnconfirmedPayment={cardsWithUnconfirmedPayment}
+          loading={budgetsLoading}
+          otherWarning={foldWarning}
+        />
+      </motion.div>
+
       {/* Modo crise — condicional, substitui/complementa SpendingPower em danger */}
       {hasFinancialData && spendingPowerNotice === null && spendingPower.zone === 'danger' && (
         <motion.div variants={itemVariants}>
@@ -555,8 +555,8 @@ export default function DashboardContent({
             {spendingPowerNotice === null ? (
               <SpendingPowerBadge power={spendingPower} remainingDays={remainingDays} />
             ) : (
-              <div className="h-full rounded-2xl border border-quantum-border bg-quantum-card/40 p-5">
-                <h2 className="text-base font-semibold text-quantum-fg">Posso gastar hoje?</h2>
+              <div className="h-full rounded-xl border border-quantum-border bg-quantum-card p-4">
+                <h2 className="text-sm font-semibold text-quantum-fg">Posso gastar hoje?</h2>
                 <p role="status" className="mt-2 text-sm text-quantum-fgMuted">{spendingPowerNotice}</p>
               </div>
             )}
@@ -631,7 +631,7 @@ export default function DashboardContent({
 
       {financialDataStatus === 'empty' && (
         <motion.div variants={itemVariants}>
-          <div role="status" className="rounded-2xl border border-quantum-border bg-quantum-card/40 p-5 text-center">
+          <div role="status" className="rounded-xl border border-quantum-border bg-quantum-card p-4 text-center">
             <p className="text-sm font-semibold text-quantum-fg">Sem dados ainda</p>
             <p className="text-xs text-quantum-fgMuted mt-1">
               Registre ou importe suas transações para ver sua saúde financeira.
@@ -702,8 +702,8 @@ export default function DashboardContent({
             loading={loading}
           />
         ) : (
-          <section aria-label="Desafio de Economia" className="bg-quantum-card border border-quantum-border rounded-3xl p-6">
-            <h3 className="text-base font-semibold text-quantum-fg">Desafio de Economia</h3>
+          <section aria-label="Desafio de Economia" className="bg-quantum-card border border-quantum-border rounded-xl p-4">
+            <h3 className="text-sm font-semibold text-quantum-fg">Desafio de Economia</h3>
             <p role="status" className="mt-2 text-sm text-quantum-fgMuted">{challengeCoverageNotice}</p>
           </section>
         )}
@@ -851,7 +851,7 @@ export default function DashboardContent({
           {cashForecastNotice ? (
             <p role="status" className="text-sm text-quantum-fgMuted">{cashForecastNotice}</p>
           ) : (
-            <div className="bg-quantum-card/40 backdrop-blur-sm rounded-2xl p-5 border border-quantum-border min-h-[400px]">
+            <div className="bg-quantum-card rounded-xl p-4 border border-quantum-border min-h-[400px]">
               <ForecastWidget transactions={txSet} currentBalance={saldo} />
             </div>
           )}

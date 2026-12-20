@@ -78,7 +78,7 @@ export default function DashboardCharts({ timelineData, categoryData }: Props) {
 
   if (isPrivacyMode) {
     return (
-      <div className="rounded-2xl border border-quantum-border bg-quantum-card">
+      <div className="rounded-xl border border-quantum-border bg-quantum-card">
         <EmptyState icon={EyeOff} title="Gráficos ocultos no modo privacidade." description="Desative o modo privacidade para ver os dados." />
       </div>
     );
@@ -86,7 +86,7 @@ export default function DashboardCharts({ timelineData, categoryData }: Props) {
 
   if (!hasTimeline && !hasCategories) {
     return (
-      <div className="rounded-2xl border border-quantum-border bg-quantum-card">
+      <div className="rounded-xl border border-quantum-border bg-quantum-card">
         <EmptyState icon={Wallet} title="Nenhuma transação no período selecionado." description="Ajuste o filtro ou adicione transações." />
       </div>
     );

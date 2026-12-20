@@ -30,6 +30,7 @@ export async function processResolvedImportBatch(
       value: legacyValue,
       _selected,
       _aiCategorized,
+      _bankCategory,
       _reconciled,
       _importOccurrence,
       _mergedWith,
@@ -37,6 +38,7 @@ export async function processResolvedImportBatch(
     } = tx;
     void _selected;
     void _aiCategorized;
+    void _bankCategory;
     void _mergedWith;
 
     const cleanTx = {

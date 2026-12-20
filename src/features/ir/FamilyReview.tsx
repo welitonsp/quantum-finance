@@ -3,8 +3,11 @@ import type { AllTransactionsState } from '../../hooks/useAllTransactions';
 import { formatBRL } from '../../shared/types/money';
 import { familyReview, searchPayments, type ExpenseKind } from './tax/familyReview';
 import { canLink, excludedCredit, reconcileFamily } from './tax/familyReconciliation';
+import { useReceiptChecks } from './useReceiptChecks';
+import { suggestPeople } from './tax/receiptCheck';
 
 export type ConfirmedExpenses = { health: number; education: number[]; count: number };
+
 interface Props {
   history: AllTransactionsState;
   uid: string;
@@ -55,6 +58,8 @@ function ReviewSession({ history, uid, year, dependents, payrollHealth, onConfir
     return { health, education, count };
   }, [ready, items, people]);
   useLayoutEffect(() => { onConfirmed?.(totals); }, [onConfirmed, totals]);
+  const { checks, count, reading, toggle } = useReceiptChecks(rows, uid);
+  const suggested = suggestPeople(checks, review, people);
   const reviewed = rows.filter(row => row.reversal ? !unresolved.includes(row) : review.get(row.id)).length;
   function unlinkConfirmation(id: string) {
     setVerified(previous => {
@@ -102,6 +107,16 @@ function ReviewSession({ history, uid, year, dependents, payrollHealth, onConfir
               Na simulação: {totals.count} pagamento(s) · Saúde {formatBRL(totals.health)} · Educação {formatBRL(totals.education.reduce((a, b) => a + b, 0))} antes dos limites.
             </p>}
             {unresolved.length > 0 && <p role="alert">Devoluções a conferir · {unresolved.length}. Vincule o crédito ou marque “{excludedCredit}”.</p>}
+            {count > 0 && <div className="space-y-1 rounded-lg bg-quantum-cardHover p-3">
+              <button type="button" className="min-h-11 font-medium text-quantum-accent" onClick={toggle}>
+                {reading ? 'Parar leitura' : 'Conferir PDFs e fotos'} · {checks.size}/{count}
+              </button>
+              <p>Leitura no dispositivo. Confira data e valor. Ao escolher um beneficiário, veja sugestões para recibos do mesmo nome.</p>
+              {suggested.size > 0 && !reading && <button type="button" className="min-h-11 text-quantum-accent"
+                onClick={() => setReview(current => new Map([...current, ...suggested]))}>
+                Aplicar sugestões de beneficiário ({suggested.size})
+              </button>}
+            </div>}
             {groups.length > 0 && <div className="space-y-2 rounded-lg bg-quantum-cardHover p-3">
               <p>Totais sem a folha, antes dos limites fiscais.</p>
               {groups.map(group => <div key={group.name}>
@@ -113,6 +128,7 @@ function ReviewSession({ history, uid, year, dependents, payrollHealth, onConfir
             <ul className="divide-y divide-quantum-border">
               {[...rows.filter(row => manual.has(row.id)), ...rows.filter(row => !manual.has(row.id))].slice(0, limit).map(row => {
                 const item = items.get(row.id);
+                const check = checks.get(row.id);
                 return (
                 <li key={row.id} className="space-y-1 py-3">
                   <div className="flex flex-wrap justify-between gap-2 font-medium">
@@ -123,6 +139,13 @@ function ReviewSession({ history, uid, year, dependents, payrollHealth, onConfir
                     {row.date.split('-').reverse().join('/')} · {row.kind === 'education' ? 'Educação' : row.kind === 'health' ? 'Saúde' : 'Categoria ambígua'} · {row.receipt ? 'Com anexo' : 'Sem anexo'}
                   </p>
                   {row.receipt && <ReceiptButton path={row.receipt} />}
+                  {check && <div className="rounded-lg border border-quantum-border p-2">
+                    {check.ocr && <p>Leitura por imagem · Confira o original.</p>}
+                    {check.screening && <p>{check.screening}</p>}
+                    <p>{check.name ?? 'Beneficiário a conferir'} · {check.date?.split('-').reverse().join('/') ?? 'Sem data única'} · {check.amount === null ? 'Sem valor único' : formatBRL(check.amount)}</p>
+                    {check.issues.length ? check.issues.map(issue => <p key={issue}>{issue}</p>) : <p>Data e valor coincidem com o lançamento.</p>}
+                    {suggested.has(row.id) && <p>Sugestão · {suggested.get(row.id)}</p>}
+                  </div>}
                   {row.reversal && <p>Possível reembolso ou estorno. Atribua primeiro o pagamento ao beneficiário. Só créditos únicos do mesmo ano e categoria podem ser vinculados.</p>}
                   {row.duplicate && <p>Possível duplicidade de data, descrição e valor. Confira os dois registros.</p>}
                   {row.reversal ? <select aria-label={'Destino de ' + row.label + ' em ' + row.date}

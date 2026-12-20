@@ -53,11 +53,11 @@ export function ScoreHeroCard({ metrics, loading, history, selectedMonth }: Prop
     return { score, prevScore, delta, hint, colors: scoreColor(score) };
   }, [metrics, history, selectedMonth]);
 
-  if (loading && !metrics) return <div className="rounded-2xl border border-quantum-border bg-quantum-card p-4 h-20 animate-pulse" />;
+  if (loading && !metrics) return <div className="rounded-xl border border-quantum-border bg-quantum-card p-4 h-20 animate-pulse" />;
   if (!metrics) return null;
 
   return (
-    <div className="rounded-2xl border border-quantum-border bg-quantum-card p-4">
+    <div className="rounded-xl border border-quantum-border bg-quantum-card p-4">
       <div className="flex items-center justify-between">
         {/* Left: score number + label */}
         <div className="flex items-center gap-3">

@@ -78,7 +78,7 @@ test('no celular, recusa OFX misto e não duplica o CSV reimportado', async ({ p
 <OFX>${ofxSection('A-TESTE', '-2.00')}${ofxSection('B-TESTE', '-3.00')}</OFX>`),
   });
   await expect(importDialog.getByRole('alert')).toContainText('Exporte um arquivo separado por conta');
-  await expect(importDialog.getByLabel('Conta do extrato')).toHaveCount(0);
+  await expect(importDialog.getByLabel('Onde lançar')).toHaveCount(0);
   expect(await countAgentTransactions()).toBe(0);
   await importDialog.getByRole('button', { name: 'Tentar Novamente' }).click();
   await importDialog.locator('input[type="file"]').setInputFiles(statement);

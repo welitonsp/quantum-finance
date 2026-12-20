@@ -9,6 +9,10 @@ import { requireOFXTransactionDate } from '../ofxTransactionDate';
 import { requireOFXTransactionAmount } from '../ofxTransactionAmount';
 import { requireBrlOFX } from '../ofxCurrency';
 import { createOFXFitIdTracker } from '../ofxFitId';
+import {
+  cardInvoiceSummary, isItauCardInvoice, itauInvoiceToParsedRows, parseItauCardInvoice,
+  type CardInvoiceSummary, type PdfTextPage,
+} from '../itauCardInvoice';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfjsWorkerUrl;
 
@@ -26,6 +30,7 @@ interface ParsedTx {
   source: string;
   fitId?: string | null;
   account?: string;
+  _bankCategory?: string;
 }
 
 interface ColumnMapping { dateIdx: number; descIdx: number; valueIdx: number; }
@@ -233,7 +238,24 @@ function parseOFXBuffer(buffer: ArrayBuffer): { transactions: ParsedTx[]; statem
 
 // ─── PDF ─────────────────────────────────────────────────────────────────────
 
-async function parsePDFBuffer(buffer: ArrayBuffer, password: string | null = null): Promise<ParsedTx[]> {
+interface ParsedPdf { transactions: ParsedTx[]; cardInvoice: CardInvoiceSummary | null }
+
+/** Texto de todas as páginas com posição, para o leitor da fatura Itaú. */
+async function pdfTextPages(pdf: pdfjsLib.PDFDocumentProxy): Promise<PdfTextPage[]> {
+  const pages: PdfTextPage[] = [];
+  for (let p = 1; p <= pdf.numPages; p++) {
+    const tc = await (await pdf.getPage(p)).getTextContent();
+    const items = [];
+    for (const it of tc.items) {
+      if (!('str' in it) || typeof it.str !== 'string') continue;
+      items.push({ str: it.str, x: it.transform[4] ?? 0, y: it.transform[5] ?? 0 });
+    }
+    pages.push({ items });
+  }
+  return pages;
+}
+
+async function parsePDFBuffer(buffer: ArrayBuffer, password: string | null = null): Promise<ParsedPdf> {
   const loadingOptions: { data: Uint8Array; password?: string } = { data:new Uint8Array(buffer) };
   if (password) loadingOptions.password = password;
   const loadingTask=pdfjsLib.getDocument(loadingOptions);
@@ -243,6 +265,15 @@ async function parsePDFBuffer(buffer: ArrayBuffer, password: string | null = nul
     const e=err as Error&{name?:string};
     if (e.name==='PasswordException'||e.message?.toLowerCase().includes('password')) throw new Error('PASSWORD_REQUIRED');
     throw err;
+  }
+
+  // Fatura do cartão Itaú: leitor próprio (colunas, cartões, categorias e
+  // parcelas das próximas faturas fora), conferido com o total da fatura.
+  const textPages = await pdfTextPages(pdf);
+  if (isItauCardInvoice(textPages)) {
+    const invoice = parseItauCardInvoice(textPages);
+    if (invoice.rows.length === 0) throw new Error('Nenhuma transação encontrada no PDF.');
+    return { transactions: itauInvoiceToParsedRows(invoice, 'pdf'), cardInvoice: cardInvoiceSummary(invoice) };
   }
 
   let faturaYear=new Date().getFullYear(), faturaMonth=new Date().getMonth()+1, isCartao=true;
@@ -315,7 +346,7 @@ async function parsePDFBuffer(buffer: ArrayBuffer, password: string | null = nul
     }
   }
   if (transactions.length===0) throw new Error('Nenhuma transação encontrada no PDF.');
-  return transactions;
+  return { transactions, cardInvoice: null };
 }
 
 // ─── Message Handler ──────────────────────────────────────────────────────────
@@ -326,18 +357,19 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
   try {
     let transactions: ParsedTx[];
     let statementBalance: OFXStatementBalance | null = null;
+    let cardInvoice: CardInvoiceSummary | null = null;
 
     if (type === 'csv') {
       transactions = parseCSVBuffer(buffer, mapping ?? null);
     } else if (type === 'ofx') {
       ({ transactions, statementBalance } = parseOFXBuffer(buffer));
     } else if (type === 'pdf') {
-      transactions = await parsePDFBuffer(buffer, password);
+      ({ transactions, cardInvoice } = await parsePDFBuffer(buffer, password));
     } else {
       throw new Error(`Tipo de arquivo não suportado: "${type}". Use csv, ofx ou pdf.`);
     }
 
-    self.postMessage({ id, success: true, transactions, statementBalance });
+    self.postMessage({ id, success: true, transactions, statementBalance, cardInvoice });
   } catch (err: unknown) {
     const e = err as WorkerError;
     const payload: Record<string, unknown> = { id, success: false, error: e.message };

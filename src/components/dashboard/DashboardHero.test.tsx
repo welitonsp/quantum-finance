@@ -58,15 +58,15 @@ describe('DashboardHero — retenção arredondada', () => {
   it('−0,04% aparece como 0,0% e não fica vermelho', () => {
     renderHero(-0.04);
     expect(badge().textContent).toContain('0,0%');
-    expect(badge().className).toContain('text-[var(--q-badge-success-fg)]');
-    expect(badge().className).not.toContain('text-[var(--q-badge-danger-fg)]');
+    expect(badge()).toHaveAttribute('data-tone', 'up');
+    expect(badge()).not.toHaveAttribute('data-tone', 'down');
   });
 
   it('gasto acima da receita mostra o déficit em reais, vermelho', () => {
     renderHero(-12.34);
     const el = screen.getByText(/a mais do que entrou/);
     expect(el.textContent).toMatch(/Gastou R\$\s?12,34 a mais do que entrou/);
-    expect(el.className).toContain('text-[var(--q-badge-danger-fg)]');
+    expect(el).toHaveAttribute('data-tone', 'down');
     expect(screen.queryByText(/retidos/)).not.toBeInTheDocument();
   });
 
@@ -84,7 +84,7 @@ describe('DashboardHero — retenção arredondada', () => {
   it('99,96% aparece como 100,0%', () => {
     renderHero(99.96);
     expect(badge().textContent).toContain('100,0%');
-    expect(badge().className).toContain('text-[var(--q-badge-success-fg)]');
+    expect(badge()).toHaveAttribute('data-tone', 'up');
   });
 
   it('sem score não mostra a retenção', () => {

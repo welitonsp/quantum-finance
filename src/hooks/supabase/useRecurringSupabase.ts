@@ -23,6 +23,7 @@ export interface RecurringRow {
   active: boolean | null;
   last_executed_month: string | null;
   account_id?: string | null;
+  card_id?: string | null;
   business_day_rule?: string | null;
 }
 
@@ -44,6 +45,7 @@ export function mapRecurringRow(row: RecurringRow): RecurringTask {
     type: (row.type === 'entrada' ? 'entrada' : 'saida') as TransactionType,
     frequency: row.frequency === 'anual' ? 'anual' : 'mensal',
     accountId: row.account_id ?? null,
+    cardId: row.card_id ?? null,
     businessDayRule: parseBusinessDayRule(row.business_day_rule),
   };
   if (row.due_month !== null) task.dueMonth = row.due_month;
@@ -72,13 +74,14 @@ export function toRecurringColumns(data: Partial<RecurringTask>): Record<string,
   if (data.active !== undefined) cols['active'] = data.active;
   if (data.lastExecutedMonth !== undefined) cols['last_executed_month'] = data.lastExecutedMonth;
   if (data.accountId !== undefined) cols['account_id'] = data.accountId || null;
+  if (data.cardId !== undefined) cols['card_id'] = data.cardId || null;
   if (data.businessDayRule !== undefined) cols['business_day_rule'] = parseBusinessDayRule(data.businessDayRule);
   return cols;
 }
 
 const RECURRING_OPTIONS = {
   table: 'recurring_tasks',
-  columns: 'id, description, value_cents, category, type, frequency, due_day, due_month, start_date, end_date, active, last_executed_month, account_id, business_day_rule',
+  columns: 'id, description, value_cents, category, type, frequency, due_day, due_month, start_date, end_date, active, last_executed_month, account_id, card_id, business_day_rule',
   orderBy: 'due_day',
   verifyFullCount: true,
   map: mapRecurringRow,

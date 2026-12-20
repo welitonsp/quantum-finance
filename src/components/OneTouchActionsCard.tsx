@@ -235,6 +235,8 @@ function OneTouchActionsCard({ uid, recurringTasks }: Props) {
       amountCents,
       date: currentLocalDateKey(),
       category: task.category,
+      // Despesa fixa no cartão: o lançamento cai na fatura do mesmo cartão.
+      ...(kind === 'register_purchase' && task.cardId ? { cardId: task.cardId } : {}),
     });
     if (!result.ok) return;
     retry.current = null;
@@ -312,7 +314,7 @@ function OneTouchActionsCard({ uid, recurringTasks }: Props) {
   return (
     <section
       aria-label="Ações de 1 Toque"
-      className="rounded-2xl border border-quantum-border bg-quantum-card p-5 space-y-4"
+      className="rounded-xl border border-quantum-border bg-quantum-card p-4 space-y-4"
     >
       <div className="flex items-center gap-2">
         <div className="w-8 h-8 rounded-xl bg-amber-500/10 flex items-center justify-center shrink-0">
