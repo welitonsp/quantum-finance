@@ -2,7 +2,7 @@ import { getSupabase } from '../../shared/api/supabase/client';
 import type { RhnetPreview } from './readRhnetPayslip';
 
 type SaveResult =
-  | { status: 'saved' | 'already_saved'; revision: number }
+  | { status: 'saved' | 'already_saved'; revision: number; recordId: string }
   | { status: 'review_revision'; currentId: string; revision: number }
   | { status: 'session' | 'unavailable' };
 
@@ -34,7 +34,9 @@ export async function savePayrollPreview(
     if (row.result === 'review_revision' && typeof row.record_id === 'string') {
       return { status: 'review_revision', currentId: row.record_id, revision: row.revision };
     }
-    if (row.result === 'saved' || row.result === 'already_saved') return { status: row.result, revision: row.revision };
+    if ((row.result === 'saved' || row.result === 'already_saved') && typeof row.record_id === 'string' && row.record_id) {
+      return { status: row.result, revision: row.revision, recordId: row.record_id };
+    }
     return { status: 'unavailable' };
   } catch {
     return { status: 'unavailable' };

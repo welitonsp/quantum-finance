@@ -20,7 +20,7 @@ describe('gravação do holerite conferido', () => {
   });
   it('envia só competência, resumo e rubricas normalizadas, nunca o PDF', async () => {
     db.rpc.mockResolvedValueOnce({ data: [{ result: 'saved', record_id: 'rec-fixture', revision: 1 }], error: null });
-    expect(await savePayrollPreview('fixture', ' Fonte fictícia ', preview, null)).toEqual({ status: 'saved', revision: 1 });
+    expect(await savePayrollPreview('fixture', ' Fonte fictícia ', preview, null)).toEqual({ status: 'saved', revision: 1, recordId: 'rec-fixture' });
     expect(db.rpc.mock.calls).toEqual([
       ['save_my_monthly_payroll', {
         p_expected_user_id: 'fixture', p_source_label: 'Fonte fictícia', p_competence: '2027-01-01', p_gross_cents: 500000,
