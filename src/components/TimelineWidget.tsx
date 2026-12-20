@@ -56,7 +56,7 @@ function CustomTooltip({ active, payload, label }: CustomTooltipProps) {
   const isNeg = balance < 0;
 
   return (
-    <div className="bg-quantum-card border border-quantum-border rounded-2xl p-3 shadow-2xl min-w-[200px]">
+    <div className="bg-quantum-card border border-quantum-border rounded-xl p-3 shadow-2xl min-w-[200px]">
       <p className="text-[11px] font-semibold text-quantum-fgMuted mb-2">{label}</p>
       <p className={`text-sm font-semibold font-mono mb-2 ${isNeg ? 'text-red-400' : 'text-quantum-fg'}`}>
         {formatCurrency(balance)}
@@ -144,7 +144,7 @@ export default function TimelineWidget({
   }
 
   return (
-    <div className="bg-quantum-card/40 backdrop-blur-md border border-quantum-border rounded-3xl overflow-hidden shadow-xl">
+    <div className="bg-quantum-card border border-quantum-border rounded-xl overflow-hidden">
       {/* Header */}
       <div className="px-6 py-4 border-b border-quantum-border/50 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
@@ -178,7 +178,7 @@ export default function TimelineWidget({
 
       {/* Negative-balance alert banner */}
       {hasNegInNext30 && negDateActive && (
-        <div className="mx-6 mt-4 flex items-center gap-3 rounded-2xl border border-red-500/30 bg-red-500/10 px-4 py-3">
+        <div className="mx-6 mt-4 flex items-center gap-3 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3">
           <AlertTriangle className="w-5 h-5 text-red-400 shrink-0" />
           <p className="text-sm font-semibold text-red-300">
             Saldo pode ficar negativo em{' '}

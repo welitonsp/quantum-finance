@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { Transaction } from '../../shared/types/transaction';
 import { toCentavos } from '../../shared/types/money';
@@ -51,4 +51,74 @@ describe('Conferência familiar', () => {
     expect(props.history.reload).toHaveBeenCalledOnce();
     expect(screen.queryByText(tx.description)).toBeNull();
   });
+});
+
+const clinic: Transaction = { ...tx, description: 'Clínica Central', receiptPath: 'u/nota.pdf' };
+const refund: Transaction = { ...clinic, id: 'b', description: 'Reembolso saúde', type: 'entrada',
+  date: '2026-02-10', value_cents: toCentavos('120,00') };
+const change = (label: RegExp, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+function startReview(transactions: Transaction[]) {
+  const result = render(<FamilyReview {...props} history={{ ...props.history, transactions }} />);
+  fireEvent.click(screen.getByText(/Conferir saúde/));
+  change(/Conferência de Clínica/, 'Dependente 1');
+  return result;
+}
+describe('Conciliação por beneficiário', () => {
+  it('exige confirmação mesmo com anexo e vincula o reembolso uma vez', () => {
+    startReview([clinic, refund]);
+    expect(screen.getByText(/Devoluções a conferir/)).toBeVisible();
+    change(/Destino de Reembolso/, 'a');
+    expect(screen.getByText(/Aguardando conferência/)).toBeVisible();
+    fireEvent.click(screen.getByRole('checkbox'));
+    expect(screen.getByText(/Líquido conferido ·/)).toHaveTextContent('300,00');
+    change(/Conferência de Clínica/, 'Titular');
+    expect(screen.getByRole('checkbox')).not.toBeChecked();
+    expect(screen.getByText(/Devoluções a conferir/)).toBeVisible();
+  });
+  it('impede saldo negativo ao acumular dois reembolsos', () => {
+    startReview([clinic, refund, { ...refund, id: 'c', date: '2026-03-01', value_cents: toCentavos('320,00') }]);
+    for (const option of screen.getAllByLabelText(/Destino de Reembolso/)) fireEvent.change(option, { target: { value: 'a' } });
+    fireEvent.click(screen.getByRole('checkbox'));
+    expect(screen.getByText(/Reembolso maior/)).toBeVisible();
+    expect(screen.queryByText(/Líquido conferido de/)).toBeNull();
+  });
+  it('impede vínculos com data anterior ou categoria diferente', () => {
+    startReview([clinic, { ...refund, date: '2026-01-01' }, { ...refund, id: 'c', description: 'Estorno escola' }]);
+    for (const el of screen.getAllByLabelText(/Destino de/)) expect(el.querySelector('option[value="a"]')).toBeNull();
+  });
+  it('registra pagamento escolar conferido e retira o valor quando já consta no ajuste', () => {
+    render(<FamilyReview {...props} />);
+    fireEvent.click(screen.getByText(/Conferir saúde/));
+    change(/Conferência de Colégio/, 'Dependente 1');
+    fireEvent.click(screen.getByRole('checkbox'));
+    expect(screen.getByText(/Líquido conferido ·/)).toHaveTextContent('420,00');
+    change(/Conferência de Colégio/, 'Já consta na folha ou no ajuste');
+    expect(screen.queryByText(/Líquido conferido ·/)).toBeNull();
+  });
+  it('descarta confirmação ao atualizar a movimentação e oculta anexos de outra conta', () => {
+    const page = startReview([clinic]);
+    expect(screen.getByText('Abrir comprovante')).toBeVisible();
+    fireEvent.click(screen.getByRole('checkbox'));
+    page.rerender(<FamilyReview {...props} history={{ ...props.history, transactions: [{ ...clinic, receiptPath: 'outra/nota.pdf' }] }} />);
+    expect(screen.queryByText('Abrir comprovante')).toBeNull();
+    expect(screen.queryByText(/Líquido conferido ·/)).toBeNull();
+  });
+});
+
+it('abre um anexo no serviço privado sem marcar o pagamento como conferido', async () => {
+  const tab = { opener: window, location: { href: '' } };
+  const open = vi.spyOn(window, 'open').mockReturnValue(tab as unknown as Window);
+  const storage = await import('../../shared/services/supabase/receiptStorage');
+  const url = vi.spyOn(storage, 'getReceiptUrl').mockResolvedValue('https://example.invalid/nota');
+  try {
+    startReview([clinic]);
+    fireEvent.click(screen.getByText('Abrir comprovante'));
+    await waitFor(() => expect(tab.location.href).toBe('https://example.invalid/nota'));
+    expect(url).toHaveBeenCalledWith('u/nota.pdf');
+    expect(tab.opener).toBeNull();
+    expect(screen.getByRole('checkbox')).not.toBeChecked();
+  } finally {
+    open.mockRestore();
+    url.mockRestore();
+  }
 });

@@ -178,12 +178,14 @@ export default function CentroComandoWidget({
 
   if (actionItems.length === 0) {
     return (
-      <div className="flex items-center gap-3 p-4 bg-quantum-accent/5 border border-quantum-accent/20 rounded-xl">
-        <CheckCircle2 className="w-5 h-5 text-quantum-accent shrink-0" />
-        <div>
-          <p className="text-sm font-semibold text-quantum-fg">Alertas — Tudo sob controle</p>
-          <p className="text-xs text-quantum-fgMuted">Sem alertas críticos, faturas próximas ou despesas vencendo.</p>
-        </div>
+      // Tudo certo: uma linha discreta, sem ocupar a abertura como um quadro.
+      <div className="flex items-center gap-2 px-4 py-2 bg-quantum-accent/5 border border-quantum-accent/20 rounded-xl text-sm">
+        <CheckCircle2 aria-hidden="true" className="w-4 h-4 text-quantum-accent shrink-0" />
+        <p className="min-w-0">
+          <span className="font-semibold text-quantum-fg">Alertas — Tudo sob controle</span>
+          <span aria-hidden="true" className="hidden sm:inline text-xs text-quantum-fgMuted"> · </span>
+          <span className="hidden sm:inline text-xs text-quantum-fgMuted">Sem alertas críticos, faturas próximas ou despesas vencendo.</span>
+        </p>
       </div>
     );
   }

@@ -2,7 +2,7 @@ import { TEST_MANUAL_CASH } from '../../shared/config/manualCashReview';
 // src/features/transactions/AccountsManager.tsx
 import { useState, useMemo, useId, useEffect, useRef } from 'react';
 import toast from 'react-hot-toast';
-import { Plus, Building2, PiggyBank, TrendingUp, CreditCard, Landmark, Trash2, Wallet, Pencil, ClipboardCheck, Loader2, ScrollText } from 'lucide-react';
+import { Plus, Building2, PiggyBank, TrendingUp, CreditCard, Landmark, Trash2, Wallet, Pencil, ClipboardCheck, Loader2, ScrollText, Info } from 'lucide-react';
 import { useAccounts } from '../../hooks/useAccounts';
 import { logSanitizedFirebaseError } from '../../shared/lib/firebaseErrorHandling';
 import Decimal from 'decimal.js';
@@ -457,8 +457,9 @@ export default function AccountsManager({
                     <option value="corrente">Conta Corrente</option>
                     <option value="poupanca">Poupança</option>
                     <option value="investimento">Investimento</option>
-                    <option value="cartao">Cartão de Crédito</option>
-                    <option value="divida">Empréstimo/Dívida</option>
+                    {/* Cartão e dívida têm módulo próprio; só contas antigas desses tipos os mostram. */}
+                    {editing?.type === 'cartao' && <option value="cartao">Cartão de Crédito (antigo)</option>}
+                    {editing?.type === 'divida' && <option value="divida">Empréstimo/Dívida (antigo)</option>}
                   </select>
                 </div>
                 <div>
@@ -471,6 +472,10 @@ export default function AccountsManager({
                   />
                 </div>
               </div>
+              <p className="flex items-start gap-1.5 text-xs text-quantum-fgMuted">
+                <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                Cartão de crédito fica em Cartões, com fatura própria. Empréstimo e financiamento ficam em Dívidas.
+              </p>
               <div>
                 <label htmlFor={`${fieldId}-opening-date`} className="block text-xs font-semibold text-quantum-fgMuted mb-2">Data do saldo</label>
                 <input

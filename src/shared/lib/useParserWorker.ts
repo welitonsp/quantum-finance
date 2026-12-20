@@ -3,10 +3,14 @@ import ParserWorker from './workers/parserWorker?worker';
 import type { ParsedTransaction } from '../types/transaction';
 import type { ColumnMapping } from './csvParser';
 import type { OFXStatementBalance } from './ofxStatementBalance';
+import type { CardInvoiceSummary } from './itauCardInvoice';
 import { logSanitizedFirebaseError } from './firebaseErrorHandling';
 
-/** Lançamentos do arquivo + saldo final informado pelo banco (só OFX). */
-export type ParsedFile = ParsedTransaction[] & { statementBalance?: OFXStatementBalance | null };
+/** Lançamentos do arquivo + saldo final informado pelo banco (só OFX) + resumo da fatura (Itaú). */
+export type ParsedFile = ParsedTransaction[] & {
+  statementBalance?: OFXStatementBalance | null;
+  cardInvoice?: CardInvoiceSummary | null;
+};
 
 interface WorkerError extends Error {
   code?: string;
@@ -21,6 +25,7 @@ interface WorkerResponse {
   success: boolean;
   transactions?: ParsedTransaction[];
   statementBalance?: OFXStatementBalance | null;
+  cardInvoice?: CardInvoiceSummary | null;
   error?: string;
   code?: string;
   headers?: string[];
@@ -59,13 +64,18 @@ export function useParserWorker() {
     const worker = new ParserWorker();
 
     worker.onmessage = (event: MessageEvent<WorkerResponse>) => {
-      const { id, success, transactions, statementBalance, error, code, headers, autoMap, separator, previewRows } = event.data;
+      const {
+        id, success, transactions, statementBalance, cardInvoice, error, code, headers, autoMap, separator, previewRows,
+      } = event.data;
       const pending = pendingRef.current.get(id);
       if (!pending) return;
       pendingRef.current.delete(id);
 
       if (success && transactions) {
-        pending.resolve(Object.assign(transactions, { statementBalance: statementBalance ?? null }));
+        pending.resolve(Object.assign(transactions, {
+          statementBalance: statementBalance ?? null,
+          cardInvoice: cardInvoice ?? null,
+        }));
       } else {
         const err: WorkerError = new Error(error || 'Erro desconhecido no parser worker.');
         if (code)        err.code        = code;

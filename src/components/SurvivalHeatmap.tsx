@@ -136,7 +136,7 @@ export default function SurvivalHeatmap({ transactions, currentMonth, currentYea
   if (!transactions || transactions.length === 0) return null;
 
   return (
-    <div ref={containerRef} className="relative bg-quantum-card/40 backdrop-blur-xl border border-quantum-border rounded-2xl p-5">
+    <div ref={containerRef} className="relative bg-quantum-card border border-quantum-border rounded-xl p-4">
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-2">
           <div className="p-1.5 rounded-lg bg-quantum-bgSecondary text-quantum-accent">
