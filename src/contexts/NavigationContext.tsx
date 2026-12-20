@@ -15,6 +15,8 @@ interface NavigationContextValue {
 
 const NavigationContext = createContext<NavigationContextValue | undefined>(undefined);
 
+export const useOptionalNavigation = () => useContext(NavigationContext);
+
 export const useNavigation = (): NavigationContextValue => {
   const context = useContext(NavigationContext);
   if (!context) throw new Error('useNavigation deve ser usado dentro de um NavigationProvider');

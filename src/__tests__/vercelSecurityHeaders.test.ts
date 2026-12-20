@@ -61,3 +61,11 @@ describe('vercel.json — headers de segurança', () => {
     );
   });
 });
+
+it('restringe a permissão de WebAssembly ao worker local de OCR', () => {
+  const entries = config.headers.filter(entry => entry.headers.some(h => h.value.includes('wasm-unsafe-eval')));
+  expect(entries.map(entry => entry.source)).toEqual(['/workers/ocr-v7.js']);
+  const policy = entries[0]?.headers.find(h => h.key === 'Content-Security-Policy')?.value;
+  expect(policy).toContain("connect-src 'self';");
+  expect(policy).not.toContain("'unsafe-eval'");
+});

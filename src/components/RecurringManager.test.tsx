@@ -2,7 +2,7 @@
 // Dados fictícios. O hook de dados é simulado; a tela é o que está sob teste.
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Account, RecurringTask } from '../shared/types/transaction';
+import type { Account, CreditCard, RecurringTask } from '../shared/types/transaction';
 import type { Centavos } from '../shared/types/money';
 
 const backend = vi.hoisted(() => ({ DATA_BACKEND: 'firebase' }));
@@ -45,6 +45,11 @@ function task(over: Partial<RecurringTask> & Pick<RecurringTask, 'id' | 'descrip
 const accounts: Account[] = [
   { id: 'acc-cc', name: 'Conta Fictícia', type: 'corrente' } as Account,
   { id: 'acc-card', name: 'Cartão Fictício', type: 'cartao' } as Account,
+];
+
+const cards: CreditCard[] = [
+  { id: 'card-1', name: 'Visa Fictício', limit: 1000, closingDay: 29, dueDay: 10, color: '#000', active: true },
+  { id: 'card-off', name: 'Cartão Inativo', limit: 1000, closingDay: 5, dueDay: 15, color: '#000', active: false },
 ];
 
 function money(text: string) {
@@ -117,6 +122,13 @@ describe('RecurringManager — leitura', () => {
     expect(screen.getByText('Pausado')).toBeInTheDocument();
   });
 
+  it('mostra o cartão da despesa fixa', () => {
+    hook.state.recurringTasks = [task({ id: 'c', description: 'Streaming fictício', dueDay: 5, cardId: 'card-1' })];
+    render(<RecurringManager uid="u1" accounts={accounts} creditCards={cards} />);
+    expect(screen.getByText('Mensal · dia 5')).toBeInTheDocument();
+    expect(screen.getByText('Visa Fictício')).toBeInTheDocument();
+  });
+
   it('descreve vencimento anual, regra de dia útil e conta', () => {
     hook.state.recurringTasks = [
       task({ id: 'a', description: 'IPVA fictício', frequency: 'anual', dueMonth: 3, dueDay: 10, businessDayRule: 'postergar', accountId: 'acc-cc' }),
@@ -180,6 +192,48 @@ describe('RecurringManager — cadastro', () => {
     expect(hook.state.addRecurring).not.toHaveBeenCalled();
   });
 
+  it('Supabase grava a despesa fixa no cartão, sem conta', async () => {
+    backend.DATA_BACKEND = 'supabase';
+    try {
+      render(<RecurringManager uid="u1" accounts={accounts} creditCards={cards} />);
+      const f = openForm();
+      fireEvent.change(f.desc, { target: { value: 'Streaming fictício' } });
+      fireEvent.change(f.value, { target: { value: '39,90' } });
+      const onde = screen.getByLabelText('Onde sai');
+      expect(within(onde).getByText('Visa Fictício')).toBeInTheDocument();
+      expect(within(onde).queryByText('Cartão Inativo')).not.toBeInTheDocument();
+      fireEvent.change(onde, { target: { value: 'card:card-1' } });
+      expect(screen.getByText('Entra na fatura do Visa Fictício: fecha dia 29, vence dia 10.')).toBeInTheDocument();
+      fireEvent.click(f.submit);
+      await waitFor(() => expect(hook.state.addRecurring).toHaveBeenCalledTimes(1));
+      expect(hook.state.addRecurring.mock.calls[0]?.[0]).toMatchObject({ accountId: null, cardId: 'card-1' });
+    } finally {
+      backend.DATA_BACKEND = 'firebase';
+    }
+  });
+
+  it('Supabase com conta manda cartão vazio', async () => {
+    backend.DATA_BACKEND = 'supabase';
+    try {
+      render(<RecurringManager uid="u1" accounts={accounts} creditCards={cards} />);
+      const f = openForm();
+      fireEvent.change(f.desc, { target: { value: 'Internet fictícia' } });
+      fireEvent.change(f.value, { target: { value: '99,90' } });
+      fireEvent.change(screen.getByLabelText('Onde sai'), { target: { value: 'acc-cc' } });
+      fireEvent.click(f.submit);
+      await waitFor(() => expect(hook.state.addRecurring).toHaveBeenCalledTimes(1));
+      expect(hook.state.addRecurring.mock.calls[0]?.[0]).toMatchObject({ accountId: 'acc-cc', cardId: null });
+    } finally {
+      backend.DATA_BACKEND = 'firebase';
+    }
+  });
+
+  it('Firebase não oferece cartão', () => {
+    render(<RecurringManager uid="u1" accounts={accounts} creditCards={cards} />);
+    openForm();
+    expect(within(screen.getByLabelText('Onde sai')).queryByText('Visa Fictício')).not.toBeInTheDocument();
+  });
+
   it('grava despesa anual com mês, conta de ativo e regra de dia útil, e fecha o formulário', async () => {
     render(<RecurringManager uid="u1" accounts={accounts} />);
     const f = openForm();
@@ -190,7 +244,7 @@ describe('RecurringManager — cadastro', () => {
     fireEvent.change(screen.getByLabelText('Dia de Vencimento'), { target: { value: '40' } });
     fireEvent.change(screen.getByLabelText('Mês de Vencimento'), { target: { value: '3' } });
 
-    const conta = screen.getByLabelText('Conta');
+    const conta = screen.getByLabelText('Onde sai');
     // Só contas de ativo podem receber o lançamento; o cartão fica fora.
     expect(within(conta).queryByText('Cartão Fictício')).not.toBeInTheDocument();
     fireEvent.change(conta, { target: { value: 'acc-cc' } });

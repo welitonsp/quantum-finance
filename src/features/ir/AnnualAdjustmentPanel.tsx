@@ -1,12 +1,13 @@
-import FamilyReview from './FamilyReview';
+import DependentCount from './DependentCount';
+import FamilyReview, { type ConfirmedExpenses } from './FamilyReview';
 import type { AllTransactionsState } from '../../hooks/useAllTransactions';
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { Calculator, ChevronDown, ChevronUp } from 'lucide-react';
 import { formatBRL } from '../../shared/types/money';
 import { parseBRLToCents } from '../transactions/transactionGroupUtils';
 import { computeAnnualAdjustment, type AnnualInput, type AnnualOption } from './tax/taxEngine';
 import { rememberTaxSimulation, snapshotFromResult } from './tax/taxChat';
-import { rulesFor } from './tax/rules2026';
+import { DEFAULT_IR_CALENDAR_YEAR, rulesFor } from './tax/rules2026';
 import TaxPlanningPanel from './TaxPlanningPanel';
 import FilingGuidePanel from './FilingGuidePanel';
 import type { PayrollTaxPrefill } from './tax/fromPayrollSummary';
@@ -30,9 +31,6 @@ const LABELS: Record<MoneyField, string> = {
   retire65Decimo: '13º desses proventos',
 };
 
-/** Ano usado quando a pessoa preenche à mão; com a ficha, vale o ano dela. */
-const DEFAULT_YEAR = 2026;
-
 const toText = (cents: number | undefined) =>
   cents ? formatBRL(cents).replace(/^R\$\s?/, '').replace(/\s/g, '') : '';
 
@@ -48,15 +46,38 @@ function initialFields(prefill?: PayrollTaxPrefill): Record<MoneyField, string> 
   };
 }
 
-export default function AnnualAdjustmentPanel({ history, prefill, uid = '' }: { history?: AllTransactionsState; prefill?: PayrollTaxPrefill; uid?: string }) {
+interface AnnualProps {
+  history?: AllTransactionsState;
+  prefill?: PayrollTaxPrefill;
+  uid?: string;
+  syncDependents?: boolean;
+}
+
+export default function AnnualAdjustmentPanel(props: AnnualProps) {
+  const year = props.prefill?.input.calendarYear ?? DEFAULT_IR_CALENDAR_YEAR;
+  return <AnnualForm key={JSON.stringify([props.uid, year])} {...props} />;
+}
+
+function AnnualForm({ history, prefill, uid = '', syncDependents = false }: AnnualProps) {
   const title = useId();
-  const calendarYear = prefill?.input.calendarYear ?? DEFAULT_YEAR;
+  const calendarYear = prefill?.input.calendarYear ?? DEFAULT_IR_CALENDAR_YEAR;
   const hasRules = rulesFor(calendarYear) !== null;
   const [fields, setFields] = useState(() => initialFields(prefill));
-  const [dependents, setDependents] = useState('0');
+  const sync = syncDependents && Boolean(uid);
+  const [dependents, setDependents] = useState(sync ? '' : '0');
   const [months65, setMonths65] = useState(() => String(prefill?.input.retirement65?.months ?? 0));
   const [education, setEducation] = useState<string[]>(['']);
   const [showTrace, setShowTrace] = useState(false);
+  const reviewScope = JSON.stringify([uid, calendarYear, dependents, fields.health, education]);
+  const transactions = history?.transactions;
+  const [bankReview, setBankReview] = useState<{
+    scope: string; transactions: typeof transactions; totals: ConfirmedExpenses;
+  }>();
+  const applyBankReview = useCallback((totals: ConfirmedExpenses) => {
+    setBankReview({ scope: reviewScope, transactions, totals });
+  }, [reviewScope, transactions]);
+  const bank = uid && history && !history.loading && !history.error &&
+    bankReview?.scope === reviewScope && bankReview.transactions === transactions ? bankReview.totals : undefined;
   const [optionalOpen] = useState(() =>
     (['alimony', 'private', 'prepayments', 'otherIncome', 'decimo', 'decimoWithholding', 'retire65', 'retire65Decimo'] as const).some(f => fields[f] !== ''));
 
@@ -69,7 +90,7 @@ export default function AnnualAdjustmentPanel({ history, prefill, uid = '' }: { 
       if (value === null) { errors.push(LABELS[field]); return 0; }
       return value;
     };
-    const deps = /^\d{1,2}$/.test(dependents.trim()) ? Number(dependents.trim()) : null;
+    const deps = /^\d{1,2}$/.test(dependents) ? Number(dependents) : null;
     if (deps === null) errors.push('Número de dependentes');
     const educationCents = education.slice(0, (deps ?? 0) + 1).map((raw, i) => {
       if (!raw.trim()) return 0;
@@ -83,17 +104,23 @@ export default function AnnualAdjustmentPanel({ history, prefill, uid = '' }: { 
     const r65Decimo = money('retire65Decimo');
     if (r65 > money('taxable')) errors.push(`${LABELS.retire65}: não pode passar dos rendimentos tributáveis`);
     if (r65Decimo > money('decimo')) errors.push(`${LABELS.retire65Decimo}: não pode passar do 13º salário`);
+    const health = money('health') + (bank?.health ?? 0);
+    const instruction = Array.from({ length: (deps ?? 0) + 1 }, (_, i) =>
+      (educationCents[i] ?? 0) + (bank?.education[i] ?? 0));
+    if (!Number.isSafeInteger(health) || instruction.some(n => !Number.isSafeInteger(n))) {
+      errors.push('Soma dos pagamentos do extrato');
+    }
     const input: AnnualInput = {
       calendarYear,
       otherIncomeCents: money('otherIncome'), unclassifiedIncomeCents: prefill?.input.unclassifiedIncomeCents ?? 0,
       taxableIncomeCents: money('taxable'), withholdingCents: money('withholding'), prepaymentsCents: money('prepayments'),
-      officialPensionCents: money('official'), privatePensionCents: money('private'), healthCents: money('health'),
-      alimonyCents: money('alimony'), dependents: deps ?? 0, educationByPersonCents: educationCents,
+      officialPensionCents: money('official'), privatePensionCents: money('private'), healthCents: health,
+      alimonyCents: money('alimony'), dependents: deps ?? 0, educationByPersonCents: instruction,
       exclusive: { decimoCents: money('decimo'), decimoWithholdingCents: money('decimoWithholding') },
       ...(r65 > 0 || r65Decimo > 0 ? { retirement65: { incomeCents: r65, months: months !== null && months <= 12 ? months : 0, decimoCents: r65Decimo } } : {}),
     };
     return { input, errors: [...new Set(errors)] };
-  }, [fields, dependents, education, calendarYear, months65, prefill]);
+  }, [fields, dependents, education, calendarYear, months65, prefill, bank]);
 
   const computed = useMemo(
     () => (hasRules && parsed.errors.length === 0 ? computeAnnualAdjustment(parsed.input) : null),
@@ -104,11 +131,15 @@ export default function AnnualAdjustmentPanel({ history, prefill, uid = '' }: { 
   const partial = result?.status === 'partial' || (prefill?.missingData.length ?? 0) > 0;
   const prefillMissing = prefill?.missingData.length ?? 0;
   // Deixa o resultado do motor disponível para o chat da Quantum AI (só em memória).
+  const hasBankExpenses = Boolean(bank?.count);
   useEffect(() => {
     const snapshot = result ? snapshotFromResult(result) : null;
     rememberTaxSimulation(uid, snapshot ? { ...snapshot, status: prefillMissing ? 'partial' : snapshot.status, missingCount: snapshot.missingCount + prefillMissing } : null);
-  }, [uid, result, prefillMissing]);
+    // O chat não pode usar a seleção temporária depois que a tela for fechada.
+    return hasBankExpenses ? () => rememberTaxSimulation(uid, null) : undefined;
+  }, [uid, result, prefillMissing, hasBankExpenses]);
   const missing = [...(prefill?.missingData ?? []), ...(result?.missingData ?? [])];
+  const visibleErrors = parsed.errors.filter(label => label !== 'Número de dependentes');
   const depCount = parsed.input.dependents ?? 0;
 
   const input = 'mt-1 block w-full min-h-11 rounded-lg border border-[var(--q-input-border)] bg-quantum-card px-3 py-2 text-sm text-quantum-fg focus:ring-2 focus:ring-quantum-accent focus:outline-none';
@@ -128,22 +159,27 @@ export default function AnnualAdjustmentPanel({ history, prefill, uid = '' }: { 
         <Calculator className="mt-0.5 h-5 w-5 flex-shrink-0 text-quantum-accent" aria-hidden="true" />
         <div>
           <h2 id={title} className="text-lg font-semibold text-quantum-fg lg:text-xl">Ajuste anual {calendarYear} (declaração de {calendarYear + 1})</h2>
-          <p className="mt-1 max-w-prose text-sm leading-relaxed text-quantum-fgMuted">
-            {hasRules && 'Simulação pela tabela e pelos redutores da Lei 15.270/2025, comparando declaração completa e simplificada. '}
-            É orientação: confira com o informe de rendimentos e com o programa da Receita. Nada aqui é salvo nem vira lançamento.
-          </p>
-          {prefill && <p className="mt-1 text-sm text-quantum-accent">Valores preenchidos pela ficha anual da Remuneração. Confira antes de usar.</p>}
+          <details className="text-sm text-quantum-fgMuted">
+            <summary className="min-h-11 cursor-pointer py-3 font-medium text-quantum-accent">Como funciona</summary>
+            <p className="max-w-prose pb-2">
+              {hasRules && 'Comparamos a declaração completa e a simplificada pela Lei 15.270/2025. '}
+              Confira o resultado com o informe e o programa da Receita. A simulação não cria lançamentos.
+              Só a quantidade de dependentes pode ser salva na conta. As marcações do extrato valem só nesta tela. Confira data, beneficiário, comprovante e reembolsos.
+            </p>
+          </details>
+          {prefill && <p className="mt-1 text-sm text-quantum-accent">Confira os valores preenchidos pela ficha anual.</p>}
         </div>
       </header>
 
-      {parsed.errors.length > 0 && (
+      {visibleErrors.length > 0 && (
         <p role="alert" className="text-sm text-[var(--q-badge-danger-fg)]">
-          Valor inválido em: {parsed.errors.join(', ')}. Use o formato 1.234,56.
+          Valor inválido em: {visibleErrors.join(', ')}. Use o formato 1.234,56.
         </p>
       )}
 
-      {history && <FamilyReview key={depCount} history={history} uid={uid} year={calendarYear}
-        dependents={depCount} payrollHealth={prefill?.input.healthCents ?? 0} />}
+      <DependentCount uid={uid} year={calendarYear} value={dependents} change={setDependents} sync={sync} />
+      {history && <FamilyReview key={reviewScope} history={history} uid={uid} year={calendarYear}
+        dependents={depCount} payrollHealth={prefill?.input.healthCents ?? 0} {...(hasRules ? { onConfirmed: applyBankReview } : {})} />}
 
       {!hasRules && (
         <p role="alert" className="text-sm text-[var(--q-badge-warning-fg)]">
@@ -212,20 +248,14 @@ export default function AnnualAdjustmentPanel({ history, prefill, uid = '' }: { 
           )}
           {!partial && <>
             <TaxPlanningPanel input={parsed.input} />
-            <FilingGuidePanel input={parsed.input} result={result} />
+            {!bank?.count ? <FilingGuidePanel input={parsed.input} result={result} /> :
+              <p className="text-xs text-quantum-fgMuted">Os pagamentos do extrato entram apenas na simulação. Use os comprovantes e informes para preencher a declaração.</p>}
           </>}
         </div>
       )}
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {(['taxable', 'withholding', 'official', 'health'] as const).map(moneyInput)}
-        <label className="block text-sm text-quantum-fgMuted">
-          Dependentes
-          <input
-            inputMode="numeric" className={input} value={dependents}
-            onChange={e => setDependents(e.target.value)}
-          />
-        </label>
       </div>
 
       <details className="space-y-3" open={optionalOpen}>

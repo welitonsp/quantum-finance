@@ -84,4 +84,19 @@ describe('FT01 — Cartões e Gêmeo na mesma data', () => {
     expect(proj.currentInvoiceCents).toBe(10_001);
   });
 
+
+  it('despesa fixa no cartão entra uma vez: no gasto fixo, não de novo na fatura', () => {
+    const streaming = tx('streaming-jan', { description: 'Streaming', value_cents: c(3_990), date: '2027-01-02', isRecurring: true });
+    const tarefa = {
+      id: 'rec-streaming', description: 'Streaming', value: 39.9, value_cents: c(3_990), category: 'Lazer',
+      type: 'saida' as const, frequency: 'mensal' as const, dueDay: 2, active: true, cardId: card.id,
+    };
+    const dna = renderHook(() => useGemeloData({
+      recurringTasks: [tarefa], debts: [], creditCards: [card] as never, transactions: [...base, streaming],
+      historicalIncomeCents: c(0), historicalExpenseCents: c(0), confirmedCashBasis: true,
+    })).result.current;
+    expect(dna.fixedExpensesCents).toBe(3_990);
+    const total = dna.cardInvoicePayments.reduce((s, p) => s + p.paymentCents, 0);
+    expect(total).toBe(15_000 + 30_003);
+  });
 });

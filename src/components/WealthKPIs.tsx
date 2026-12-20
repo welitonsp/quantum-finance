@@ -12,7 +12,7 @@ export default function WealthKPIs({ kpis, loading }: Props) {
     return (
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         {[0, 1, 2].map(i => (
-          <div key={i} className="h-24 animate-pulse rounded-2xl bg-quantum-bgSecondary" />
+          <div key={i} className="h-24 animate-pulse rounded-xl bg-quantum-bgSecondary" />
         ))}
       </div>
     );
@@ -29,7 +29,7 @@ export default function WealthKPIs({ kpis, loading }: Props) {
       {items.map(item => (
         <div
           key={item.label}
-          className="bg-quantum-card border border-quantum-border rounded-2xl p-5 transition-colors"
+          className="bg-quantum-card border border-quantum-border rounded-xl p-4 transition-colors"
         >
           <p className="text-[11px] font-semibold text-quantum-fgMuted mb-2">
             {item.label}

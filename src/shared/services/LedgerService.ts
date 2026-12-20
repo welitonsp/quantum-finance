@@ -111,6 +111,9 @@ export function transactionImportIdentity(
     fitId: tx.fitId ?? null,
     accountId: tx.accountId ?? null,
     account: tx.account ?? null,
+    // Fatura importada direto no cartão (sem conta): a mesma compra em dois
+    // cartões não é a mesma operação. Linhas com conta seguem com a chave antiga.
+    ...(!tx.accountId && tx.cardId ? { cardId: tx.cardId } : {}),
     ...(!tx.fitId?.trim() && occurrence !== undefined && Number.isSafeInteger(occurrence) && occurrence > 1 ? { occurrence } : {}),
   };
 

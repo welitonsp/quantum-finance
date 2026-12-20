@@ -74,7 +74,7 @@ export function prepareStatementRows(
     }
     const payload = normalizeImportTransaction(transactionToLedgerInput({
       ...tx,
-      ...(accountId && accountId !== NEW_IMPORT_ACCOUNT ? { accountId } : {}),
+      ...(accountId && accountId !== NEW_IMPORT_ACCOUNT && !accountId.startsWith('card:') ? { accountId } : {}),
     }));
     if (!payload) {
       fresh.push(tx);
