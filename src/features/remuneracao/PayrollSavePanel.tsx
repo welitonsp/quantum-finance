@@ -1,10 +1,12 @@
+import { SavedAnnualLink } from './SavedPayrollView';
+import type { AnnualTaxSummary } from './annualTaxSummary';
 import { useCallback, useId, useRef, useState, type FormEvent } from 'react';
 import PayrollSourceField from './PayrollSourceField';
 import type { RhnetPreview } from './readRhnetPayslip';
 import { savePayrollPreview } from './savePayrollPreview';
 import { moduleCard, modulePrimaryButton } from '../../shared/components/ui/ModuleLayout';
 
-export default function PayrollSavePanel({ uid, preview, onSaved }: { uid: string; preview: RhnetPreview; onSaved?: () => void }) {
+export default function PayrollSavePanel({ uid, preview, onSaved, onOpenInIR }: { uid: string; preview: RhnetPreview; onSaved?: () => void; onOpenInIR?: ((summary: AnnualTaxSummary) => void) | undefined }) {
   const id = useId();
   const sending = useRef(false);
   const [label, setLabel] = useState('');
@@ -30,7 +32,7 @@ export default function PayrollSavePanel({ uid, preview, onSaved }: { uid: strin
   const saved = result?.status === 'saved' || result?.status === 'already_saved';
   const review = result?.status === 'review_revision';
   const changeLabel = useCallback((next: string) => { setLabel(next); setResult(null); setConfirmed(false); }, []);
-  return <form onSubmit={event => { void submit(event); }} className={`space-y-3 ${moduleCard} p-4 text-sm`}>
+  return <><form onSubmit={event => { void submit(event); }} className={`space-y-3 ${moduleCard} p-4 text-sm`}>
     <h3 className="font-semibold">Salvar folha no histórico</h3>
     <p>O Quantum guarda os valores e as rubricas conferidas. O PDF não é enviado e nenhum lançamento é criado.</p>
     {!saved && <>
@@ -49,5 +51,7 @@ export default function PayrollSavePanel({ uid, preview, onSaved }: { uid: strin
     {result?.status === 'already_saved' && <p role="status">Esta folha já está no histórico. Não foi criada outra cópia.</p>}
     {result?.status === 'session' && <p role="alert">Entre novamente e confirme a autenticação em duas etapas para salvar.</p>}
     {result?.status === 'unavailable' && <p role="alert">Não consegui confirmar o salvamento. Tente novamente; uma folha já salva não será duplicada.</p>}
-  </form>;
+  </form>
+    {saved && result.recordId && <SavedAnnualLink uid={uid} recordId={result.recordId} reference={preview.reference} onOpenInIR={onOpenInIR} />}
+  </>;
 }
