@@ -52,7 +52,8 @@ export default function CardCategoryEvolution({ invoices, currentCompetencia }: 
   const data = evo.months.map(m => ({
     label: m.label,
     kind: m.kind,
-    ...Object.fromEntries(evo.categories.map(c => [c, fromCentavos(m.byCategory[c] ?? 0)])),
+    // Valores à parte: uma categoria chamada "label" ou "kind" não apaga o mês nem a listra.
+    values: Object.fromEntries(evo.categories.map(c => [c, fromCentavos(m.byCategory[c] ?? 0)])) as Record<string, number>,
   }));
 
   const summary = hasData
@@ -150,7 +151,7 @@ export default function CardCategoryEvolution({ invoices, currentCompetencia }: 
                 />
               )}
               {evo.categories.map((c, i) => (
-                <Bar key={c} dataKey={c} name={c} stackId="fatura" fill={categoryHex(c)} isAnimationActive={false}>
+                <Bar key={c} dataKey={(d: { values: Record<string, number> }) => d.values[c] ?? 0} name={c} stackId="fatura" fill={categoryHex(c)} isAnimationActive={false}>
                   {data.map(d => (
                     <Cell key={d.label} fill={d.kind === 'futura' ? `url(#${patternId(i)})` : categoryHex(c)} />
                   ))}

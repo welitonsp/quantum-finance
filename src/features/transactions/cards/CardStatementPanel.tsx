@@ -12,6 +12,7 @@ import { moduleCard } from '../../../shared/components/ui/ModuleLayout';
 import CardCharts from './CardCharts';
 import CardInvoiceBreakdown from './CardInvoiceBreakdown';
 import CardLimitStrip from './CardLimitStrip';
+import CardMerchants from './CardMerchants';
 import { invoiceCompetenciaForDate } from '../../../lib/cardProjection';
 
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
@@ -191,6 +192,8 @@ export default function CardStatementPanel({ card, transactions, todayISO, onClo
               title={invoiceTitle(selected)}
               currentCompetencia={invoiceCompetenciaForDate(todayISO, card.closingDay)}
             />
+
+            <CardMerchants invoices={invoices} currentCompetencia={invoiceCompetenciaForDate(todayISO, card.closingDay)} />
 
             {selected.payments.length > 0 && (
               <div>
