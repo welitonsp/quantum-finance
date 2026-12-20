@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Centavos } from '../../../shared/types/money';
 import type { ParsedTransaction } from './importTypes';
 import {
+  competenciaForDueDate,
   cardIdFromTarget, cardTarget, dateInsideInvoice, guessInvoiceCompetencia, invoiceOptions,
   isCardStatementPayment, looksLikeCardStatement, prepareCardStatementRows,
 } from './cardStatementImport';
@@ -124,5 +125,36 @@ describe('chave da importação no banco', () => {
       .not.toBe(transactionImportIdentity('u', { ...base, cardId: 'b' }));
     expect(transactionImportIdentity('u', { ...base, accountId: 'conta', cardId: 'a' }))
       .toBe(transactionImportIdentity('u', { ...base, accountId: 'conta' }));
+  });
+});
+
+describe('competenciaForDueDate', () => {
+  const card = { id: 'c1', closingDay: 29, dueDay: 10 };
+
+  it('escolhe a fatura que vence no mês impresso no arquivo, mesmo com outro dia', () => {
+    expect(competenciaForDueDate(card, '2026-11-05')).toBe('2026-09');
+    expect(competenciaForDueDate(card, '2026-12-05')).toBe('2026-10');
+    expect(competenciaForDueDate(card, '2027-01-05')).toBe('2026-11');
+  });
+
+  it('bate com o rótulo da lista de faturas', () => {
+    const comp = competenciaForDueDate(card, '2026-11-05');
+    const option = invoiceOptions(card, comp ?? '').find(o => o.competencia === comp);
+    expect(option?.dueDateISO.slice(0, 7)).toBe('2026-11');
+  });
+
+  it('data inválida não escolhe nada', () => {
+    expect(competenciaForDueDate(card, '05/11/2026')).toBeNull();
+  });
+});
+
+describe('estorno da fatura Itaú', () => {
+  it('entrada marcada como ESTORNO fica na fatura; não é tomada por pagamento', () => {
+    const rows = [
+      { id: 'a', date: '2026-10-20', description: 'ESTORNO LOJA X', value: 20, value_cents: 2000, type: 'entrada', category: 'Importado', schemaVersion: 2, source: 'pdf', account: 'cartao_credito' },
+    ] as unknown as ParsedTransaction[];
+    const out = prepareCardStatementRows(rows, { id: 'c1', closingDay: 29, dueDay: 10 }, '2026-09');
+    expect(out.skippedPayments).toBe(0);
+    expect(out.rows).toHaveLength(1);
   });
 });

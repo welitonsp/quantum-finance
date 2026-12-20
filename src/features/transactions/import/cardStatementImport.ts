@@ -77,6 +77,21 @@ export function guessInvoiceCompetencia(rows: readonly ParsedTransaction[], clos
   return best;
 }
 
+/**
+ * Fatura (competência) cujo vencimento cai no mesmo mês do vencimento impresso
+ * no arquivo. O dia pode diferir do cadastro do cartão; o mês decide.
+ */
+export function competenciaForDueDate(card: CardForImport, dueDateISO: string): string | null {
+  if (!VALID_DATE.test(dueDateISO)) return null;
+  const dueMonth = dueDateISO.slice(0, 7);
+  // A fatura que vence no mês M fecha no mês M ou no anterior: olha em volta.
+  for (let delta = -3; delta <= 1; delta++) {
+    const competencia = shiftMonth(dueMonth, delta);
+    if (closedInvoiceDueDate(shiftMonth(competencia, 1), card.closingDay, card.dueDay).slice(0, 7) === dueMonth) return competencia;
+  }
+  return null;
+}
+
 export interface InvoiceOption { competencia: string; dueDateISO: string; label: string }
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
