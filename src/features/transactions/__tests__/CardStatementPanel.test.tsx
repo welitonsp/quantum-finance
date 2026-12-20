@@ -89,3 +89,50 @@ describe('CardStatementPanel — gráficos', () => {
     expect(screen.getByRole('img', { name: /^Parcelas futuras/ })).toHaveAccessibleName(/Nenhuma parcela futura/);
   });
 });
+
+describe('Raio-X da fatura e limite (gestão do cartão)', () => {
+  const cardWithLimit = {
+    ...card,
+    metrics: { ...card.metrics, limitCents: 1_000_000, openTotalCents: 950_000, closedDueDateISO: null },
+  } as unknown as CreditCardWithMetrics;
+
+  it('mostra as categorias da fatura com valor e parte', () => {
+    render(<CardStatementPanel card={cardWithLimit} transactions={transactions} todayISO="2026-12-19" onClose={vi.fn()} />);
+    const raioX = screen.getByRole('region', { name: 'Raio-X da fatura' });
+    const linhas = within(within(raioX).getByRole('list', { name: 'Categorias da fatura' })).getAllByRole('button');
+    expect(linhas.map(b => b.textContent)).toEqual([
+      expect.stringMatching(/Mercado.*1 compra.*R\$\s?100,00.*67%/),
+      expect.stringMatching(/Saúde.*1 compra.*R\$\s?50,00.*33%/),
+    ]);
+  });
+
+  it('um toque na categoria abre as compras dela', () => {
+    render(<CardStatementPanel card={cardWithLimit} transactions={transactions} todayISO="2026-12-19" onClose={vi.fn()} />);
+    const saude = screen.getByRole('button', { name: /Saúde/ });
+    expect(saude).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(saude);
+    expect(saude).toHaveAttribute('aria-expanded', 'true');
+    expect(within(screen.getByRole('list', { name: 'Compras de Saúde' })).getByText(/Farmácia/)).toBeInTheDocument();
+  });
+
+  it('compara com a fatura anterior', () => {
+    render(<CardStatementPanel card={cardWithLimit} transactions={transactions} todayISO="2026-12-19" onClose={vi.fn()} />);
+    const raioX = screen.getByRole('region', { name: 'Raio-X da fatura' });
+    expect(within(raioX).getByText(/a mais que a fatura anterior \(\+50%\)/)).toBeInTheDocument();
+  });
+
+  it('limite usado em vermelho acima de 90%, datas e melhor dia', () => {
+    render(<CardStatementPanel card={cardWithLimit} transactions={transactions} todayISO="2026-12-19" onClose={vi.fn()} />);
+    const faixa = screen.getByRole('group', { name: 'Limite e datas do cartão' });
+    expect(within(faixa).getByText('95%')).toBeInTheDocument();
+    expect(within(faixa).getByText('Uso alto')).toBeInTheDocument();
+    expect(within(faixa).getByText(/em 10 dias/)).toBeInTheDocument();
+    expect(within(faixa).getByText('Dia 29')).toBeInTheDocument();
+    expect(within(faixa).getByText(/só vence em 10\/02\/2027/)).toBeInTheDocument();
+  });
+
+  it('cartão sem compras: a faixa de limite e datas aparece mesmo assim', () => {
+    render(<CardStatementPanel card={cardWithLimit} transactions={[]} todayISO="2026-12-19" onClose={vi.fn()} />);
+    expect(screen.getByRole('group', { name: 'Limite e datas do cartão' })).toBeInTheDocument();
+  });
+});
