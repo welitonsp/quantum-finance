@@ -218,7 +218,7 @@ export interface CategoryEvolution {
   months: EvolutionMonth[];
   /** Fatura atual (aberta), quando está no período. */
   currentCents: number | null;
-  /** Média das faturas passadas do período com compras; null sem elas. */
+  /** Média das faturas passadas do período com lançamentos; null sem elas. */
   averageCents: number | null;
   averageOf: number;
 }
@@ -232,7 +232,7 @@ const monthLabel = (inv: CardStatementInvoice) => {
 /**
  * Faturas dos últimos `months` meses até a atual, por categoria, mais até
  * `futureMonths` faturas futuras com parcelas já lançadas. O período começa
- * na primeira fatura com compras: meses antes de qualquer compra lançada não
+ * na primeira fatura com lançamentos (compras ou estornos): meses antes de qualquer compra lançada não
  * viram barras zeradas.
  */
 export function categoryEvolution(
@@ -245,7 +245,7 @@ export function categoryEvolution(
   const oldest = shiftMonth(currentCompetencia, -(months - 1));
   const lastFuture = shiftMonth(currentCompetencia, futureMonths);
   const inWindow = invoices
-    .filter(inv => inv.competencia >= oldest && inv.competencia <= lastFuture && hasPurchases(inv))
+    .filter(inv => inv.competencia >= oldest && inv.competencia <= lastFuture && inv.purchases.length > 0)
     .sort((a, b) => a.competencia.localeCompare(b.competencia));
   if (inWindow.length === 0) return { categories: [], months: [], currentCents: null, averageCents: null, averageOf: 0 };
 
@@ -258,8 +258,9 @@ export function categoryEvolution(
   const allCats = new Set<string>();
   for (const inv of inWindow) for (const cat of byCategory(inv).keys()) allCats.add(cat);
   for (const cat of allCats) if (!ranked.includes(cat)) ranked.push(cat);
-  const top = ranked.length > maxCategories ? ranked.slice(0, maxCategories - 1) : ranked;
-  const hasOther = ranked.length > top.length;
+  // Uma categoria do usuário chamada "Outras" entra no balde agregado, sem duplicar a barra.
+  const hasOther = ranked.length > maxCategories;
+  const top = hasOther ? ranked.filter(c => c !== 'Outras').slice(0, maxCategories - 1) : ranked;
   const categories = hasOther ? [...top, 'Outras'] : top;
 
   // Meses seguidos do primeiro com compras até o último (atual ou futura), sem buracos.
@@ -274,12 +275,14 @@ export function categoryEvolution(
   const [sy, sm] = sample.competencia.split('-').map(Number) as [number, number];
   const dueOffset = (ry - sy) * 12 + (rm - sm);
   const out: EvolutionMonth[] = [];
+  const withEntries = new Set<string>();
   for (let comp = first; comp <= end; comp = shiftMonth(comp, 1)) {
     const inv = byComp.get(comp) ?? invoices.find(i => i.competencia === comp);
     const kind: EvolutionKind = comp < currentCompetencia ? 'passada' : comp === currentCompetencia ? 'atual' : 'futura';
     const row: Record<string, number> = Object.fromEntries(categories.map(c => [c, 0]));
     let total = 0;
     if (inv) {
+      if (inv.purchases.length > 0) withEntries.add(comp);
       for (const [cat, v] of byCategory(inv)) {
         const key = top.includes(cat) ? cat : 'Outras';
         row[key] = (row[key] ?? 0) + v;
@@ -295,7 +298,8 @@ export function categoryEvolution(
     out.push({ competencia: comp, label, kind, totalCents: total, byCategory: row });
   }
 
-  const past = out.filter(m => m.kind === 'passada' && m.totalCents !== 0);
+  // Fatura com lançamentos entra na média mesmo que estornos zerem o total.
+  const past = out.filter(m => m.kind === 'passada' && withEntries.has(m.competencia));
   const current = out.find(m => m.kind === 'atual');
   return {
     categories,

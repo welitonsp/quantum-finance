@@ -179,6 +179,61 @@ describe('categoryEvolution', () => {
     expect(e.averageCents).toBe(Math.round((99999 + 10000 + 40000 + 32000) / 4));
   });
 
+  it('fatura passada zerada por estorno entra na média', () => {
+    const st = buildCardStatement({
+      cardId: 'c1', closingDay: 29, dueDay: 10, todayISO: '2026-12-20',
+      transactions: [
+        tx('p1', '2026-10-02', 10000, 'Lazer'),
+        tx('p2', '2026-11-02', 4000, 'Lazer'),
+        tx('p3', '2026-11-03', 4000, 'Lazer', { type: 'entrada', description: 'ESTORNO LOJA' }),
+        tx('p4', '2026-12-02', 10000, 'Lazer'),
+      ],
+    });
+    const e = categoryEvolution(st, '2026-11', 6);
+    expect(e.averageOf).toBe(2);
+    expect(e.averageCents).toBe(5000);
+  });
+
+  it('fatura só com estorno entra no período e na sua categoria', () => {
+    const st = buildCardStatement({
+      cardId: 'c1', closingDay: 29, dueDay: 10, todayISO: '2026-12-20',
+      transactions: [
+        tx('r1', '2026-11-02', 10000, 'Lazer'),
+        tx('r2', '2026-12-02', 3000, 'Saúde', { type: 'entrada', description: 'ESTORNO FARMACIA' }),
+      ],
+    });
+    const e = categoryEvolution(st, '2026-11', 6);
+    expect(e.categories).toEqual(['Lazer', 'Saúde']);
+    const atual = e.months.find(m => m.kind === 'atual')!;
+    expect(atual.byCategory).toEqual({ Lazer: 0, 'Saúde': -3000 });
+    expect(atual.totalCents).toBe(-3000);
+    const soEstorno = buildCardStatement({
+      cardId: 'c1', closingDay: 29, dueDay: 10, todayISO: '2026-12-20',
+      transactions: [tx('r3', '2026-12-02', 3000, 'Saúde', { type: 'entrada', description: 'ESTORNO FARMACIA' })],
+    });
+    expect(categoryEvolution(soEstorno, '2026-11', 6).months).toHaveLength(1);
+  });
+
+  it('categoria do usuário chamada Outras não duplica o balde agregado', () => {
+    const st = buildCardStatement({
+      cardId: 'c1', closingDay: 29, dueDay: 10, todayISO: '2026-12-20',
+      transactions: [
+        tx('o1', '2026-12-02', 6000, 'Alimentação'),
+        tx('o2', '2026-12-02', 5000, 'Outras'),
+        tx('o3', '2026-12-02', 4000, 'Saúde'),
+        tx('o4', '2026-12-02', 3000, 'Lazer'),
+        tx('o5', '2026-12-02', 2000, 'Moradia'),
+        tx('o6', '2026-12-02', 1000, 'Vestuário'),
+      ],
+    });
+    const e = categoryEvolution(st, '2026-11', 6);
+    expect(e.categories).toEqual(['Alimentação', 'Saúde', 'Lazer', 'Moradia', 'Outras']);
+    const atual = e.months.find(m => m.kind === 'atual')!;
+    expect(atual.byCategory['Outras']).toBe(6000);
+    expect(Object.values(atual.byCategory).reduce((a, b) => a + b, 0)).toBe(atual.totalCents);
+    expect(atual.totalCents).toBe(21000);
+  });
+
   it('mês sem fatura no meio vira barra zerada com o rótulo certo', () => {
     const gap = buildCardStatement({
       cardId: 'c1', closingDay: 29, dueDay: 10, todayISO: '2026-12-20',
