@@ -235,6 +235,8 @@ function OneTouchActionsCard({ uid, recurringTasks }: Props) {
       amountCents,
       date: currentLocalDateKey(),
       category: task.category,
+      // Despesa fixa no cartão: o lançamento cai na fatura do mesmo cartão.
+      ...(kind === 'register_purchase' && task.cardId ? { cardId: task.cardId } : {}),
     });
     if (!result.ok) return;
     retry.current = null;

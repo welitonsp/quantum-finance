@@ -67,6 +67,16 @@ export function useGemeloData({
       .filter(t => t.active && !isIncome(t.type ?? '') && t.frequency !== 'anual')
       .reduce((sum, t) => sum + (t.value_cents ?? toCentavos(t.value)), 0) as Centavos;
 
+    // Despesa fixa no cartão já entra todo mês em fixedExpensesCents. As compras
+    // que ela gerou na fatura não podem entrar de novo como pagamento de fatura.
+    const normDesc = (d: string) => d.trim().toLowerCase();
+    const cardRecurringKeys = new Set(currentTasks
+      .filter(t => t.active && t.cardId && !isIncome(t.type ?? '') && t.frequency !== 'anual')
+      .map(t => `${t.cardId}|${normDesc(t.description)}`));
+    const cardTransactions = cardRecurringKeys.size === 0 ? transactions : transactions.filter(tx =>
+      !(tx.isRecurring === true && tx.cardId && !tx.paidInvoiceMonth
+        && cardRecurringKeys.has(`${tx.cardId}|${normDesc(tx.description)}`)));
+
     const activeDebts = debts.filter(d => d.active);
     const debtPaymentTerms: DebtPaymentTerm[] = [];
     for (const d of activeDebts) {
@@ -100,7 +110,7 @@ export function useGemeloData({
         cardId: card.id,
         closingDay: card.closingDay,
         limitCents,
-        transactions,
+        transactions: cardTransactions,
         referenceDateISO: today,
         paymentCutoff: 'reference-date',
         ...(validDue ? { dueDay: card.dueDay } : {}),
