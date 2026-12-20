@@ -256,6 +256,8 @@ export async function listTransactionsInPeriodForDedupe(
   periodStart: string,
   periodEnd: string,
   accountId: string | null,
+  /** Fatura importada no cartão: compara com o que já está nele. */
+  cardId?: string,
 ): Promise<ImportHistoryResult> {
   if (!periodStart || !periodEnd || periodStart > periodEnd) return { status: 'unavailable' };
   const all: Transaction[] = [];
@@ -266,7 +268,8 @@ export async function listTransactionsInPeriodForDedupe(
     while (all.length <= DEDUPE_MAX_ROWS) {
       const query = getSupabase().from('transactions').select(TRANSACTION_COLUMNS)
         .gte('date', periodStart).lte('date', periodEnd);
-      const scoped = accountId === null ? query.is('account_id', null) : query.eq('account_id', accountId);
+      const scoped = cardId ? query.eq('card_id', cardId)
+        : accountId === null ? query.is('account_id', null) : query.eq('account_id', accountId);
       const afterCursor = lastId === undefined ? scoped : scoped.gt('id', lastId);
       const { data, error } = await afterCursor.order('id', { ascending: true })
         .limit(Math.min(DEDUPE_PAGE, DEDUPE_MAX_ROWS + 1 - all.length))

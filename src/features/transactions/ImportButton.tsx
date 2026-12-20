@@ -41,6 +41,11 @@ import {
 } from './import/importConstants';
 import { hasConflictingOFXHistory, prepareStatementRows } from './import/prepareStatementRows';
 import { processResolvedImportBatch } from './import/processResolvedImportBatch';
+import {
+  cardIdFromTarget, cardTarget, guessInvoiceCompetencia, invoiceOptions, looksLikeCardStatement,
+  prepareCardStatementRows, type CardStatementPrepared,
+} from './import/cardStatementImport';
+import { invoiceCompetenciaForDate } from '../../lib/cardProjection';
 import { calculatePreviewTotals } from './import/importHelpers';
 import { StepBar }      from './import/StepBar';
 import { DropZone }     from './import/DropZone';
@@ -97,6 +102,9 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
   const [confirmBalance, setConfirmBalance] = useState(false);
   const [fileFirstDate,    setFileFirstDate]    = useState<string | null>(null);
   const [targetAccount,    setTargetAccount]    = useState('');
+  // Fatura do cartão (competência YYYY-MM) quando o destino é um cartão.
+  const [cardInvoice,      setCardInvoice]      = useState('');
+  const [cardImportNote,   setCardImportNote]   = useState<CardStatementPrepared | null>(null);
   const [parsedStatement, setParsedStatement] = useState<{
     rows: ParsedTransaction[];
     file: File;
@@ -119,17 +127,36 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
   const canApplyBalance = statementBalance !== null && fileFirstDate !== null;
   const balancePredatesStatement = statementBalance !== null && fileFirstDate !== null && statementBalance.date < fileFirstDate;
   const balanceInFuture = statementBalance !== null && statementBalance.date > todayLocalISO();
-  const canOfferBalance = canApplyBalance && !balancePredatesStatement && !balanceInFuture && !!targetAccount && balanceHasActiveCoverage &&
+  const targetCardId = cardIdFromTarget(targetAccount);
+  const canOfferBalance = canApplyBalance && !balancePredatesStatement && !balanceInFuture && !!targetAccount && !targetCardId && balanceHasActiveCoverage &&
     statementOverlaps.length === 0 && preview.length === stats.importable && !preview.some(tx => tx._importOccurrence);
   const { parseFile, parseFileWithMapping } = useParserWorker();
 
   // Pagamento de fatura no extrato: liga ao cartão para não contar o gasto
   // duas vezes. A sugestão não grava vínculo; a pessoa escolhe cartão e ciclo.
   const { cards } = useCreditCards(uid ?? '', existingTransactions);
+  const activeCards = useMemo(() => cards.filter(card => card.active !== false), [cards]);
+  const targetCard = targetCardId ? activeCards.find(card => card.id === targetCardId) : undefined;
+  // Fatura importada no cartão não tem pagamento de fatura a ligar.
   const invoiceSuggestions = useMemo(
-    () => (status === 'preview' ? detectInvoicePayments(preview, cards, existingTransactions) : []),
-    [status, preview, cards, existingTransactions],
+    () => (status === 'preview' && !targetCardId ? detectInvoicePayments(preview, cards, existingTransactions) : []),
+    [status, preview, cards, existingTransactions, targetCardId],
   );
+  const cardInvoiceOptions = useMemo(
+    () => (targetCard && cardInvoice ? invoiceOptions(targetCard, cardInvoice) : []),
+    // As opções andam em volta da fatura sugerida quando o cartão muda, não a cada escolha.
+    [targetCard],
+  );
+  /** Escolhe o destino; para cartão, já sugere a fatura do arquivo. */
+  const chooseTarget = useCallback((target: string, rows: readonly ParsedTransaction[]) => {
+    setTargetAccount(target);
+    setCardImportNote(null);
+    const cardId = cardIdFromTarget(target);
+    const card = cardId ? activeCards.find(c => c.id === cardId) : undefined;
+    setCardInvoice(card
+      ? guessInvoiceCompetencia(rows, card.closingDay) ?? invoiceCompetenciaForDate(todayLocalISO(), card.closingDay)
+      : '');
+  }, [activeCards]);
   const [invoiceLinks, setInvoiceLinks] = useState<Record<string, string>>({});
   const invoiceTargetsByDate = useMemo(() => {
     const suggestedIds = new Set(invoiceSuggestions.map(suggestion => suggestion.txId));
@@ -193,6 +220,8 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
     setConfirmBalance(false);
     setFileFirstDate(null);
     setTargetAccount('');
+    setCardInvoice('');
+    setCardImportNote(null);
     setParsedStatement(null);
     setInvoiceLinks({});
     if (fileInputRef.current) fileInputRef.current.value = '';
@@ -242,6 +271,8 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
     setStatementBalance(null);
     setFileFirstDate(null);
     setTargetAccount('');
+    setCardInvoice('');
+    setCardImportNote(null);
 
     try {
       type ParsedWithBalance = ParsedTransaction[] & { statementBalance?: OFXStatementBalance | null };
@@ -298,7 +329,11 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
       const balance = DATA_BACKEND === 'supabase' ? (parsed.statementBalance ?? null) : null;
       setStatementBalance(balance);
       setFileFirstDate(earliestDate(parsed));
-      setTargetAccount(defaultImportAccount(accounts, balance !== null));
+      // Fatura de cartão (PDF) com um cartão só: já sugere o cartão.
+      const onlyCard = activeCards.length === 1 ? activeCards[0] : undefined;
+      chooseTarget(looksLikeCardStatement(parsed) && onlyCard
+        ? cardTarget(onlyCard.id)
+        : defaultImportAccount(accounts, balance !== null), parsed);
 
       setParsedStatement({ rows: parsed, file, balance });
       setStatus('account_selection');
@@ -307,13 +342,30 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
       setErrorMessage(getUserFriendlyErrorMessage(rawErr, 'import_parse'));
       setStatus('error');
     }
-  }, [parseFile, parseFileWithMapping, accounts]);
+  }, [parseFile, parseFileWithMapping, accounts, activeCards, chooseTarget]);
 
   const prepareImport = useCallback(async () => {
     if (!parsedStatement || loadingAccounts) return;
-    const { rows: parsed, file, balance } = parsedStatement;
+    const { rows: statementRows, file } = parsedStatement;
     const accountId = targetAccount;
-    if (accountId && accountId !== NEW_IMPORT_ACCOUNT && !bankAccountsForImport(accounts).some(account => account.id === accountId)) {
+    const cardId = cardIdFromTarget(accountId);
+    // Fatura no cartão: sem saldo de conta para ajustar.
+    const balance = cardId ? null : parsedStatement.balance;
+    let parsed = statementRows;
+    if (cardId) {
+      const card = activeCards.find(c => c.id === cardId);
+      if (!card || !/^\d{4}-\d{2}$/.test(cardInvoice)) {
+        toast.error('Escolha o cartão e a fatura para conferir.');
+        return;
+      }
+      const prepared = prepareCardStatementRows(statementRows, card, cardInvoice);
+      setCardImportNote(prepared);
+      if (prepared.rows.length === 0) {
+        setErrorMessage('Este arquivo só tem o pagamento da fatura, que já está no extrato da conta. Nada para importar.');
+        return;
+      }
+      parsed = prepared.rows;
+    } else if (accountId && accountId !== NEW_IMPORT_ACCOUNT && !bankAccountsForImport(accounts).some(account => account.id === accountId)) {
       toast.error('A conta não está mais disponível. Escolha outra para conferir o extrato.');
       return;
     }
@@ -329,12 +381,14 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
       let storedInPeriod: Transaction[] = [];
       if (DATA_BACKEND === 'supabase' && accountId !== NEW_IMPORT_ACCOUNT) {
         const history = uid && dates.length
-          ? await listTransactionsInPeriodForDedupe(dates[0]!, dates[dates.length - 1]!, accountId || null)
+          ? await (cardId
+            ? listTransactionsInPeriodForDedupe(dates[0]!, dates[dates.length - 1]!, null, cardId)
+            : listTransactionsInPeriodForDedupe(dates[0]!, dates[dates.length - 1]!, accountId || null))
           : { status: 'unavailable' as const };
         if (history.status !== 'complete') {
           setErrorMessage(history.status === 'too_many'
             ? 'O período tem lançamentos demais para conferir de uma vez. Exporte arquivos de períodos menores. Nada foi importado.'
-            : 'Não foi possível conferir o histórico desta conta. Tente conferir novamente. Nada foi importado.');
+            : `Não foi possível conferir o histórico ${cardId ? 'deste cartão' : 'desta conta'}. Tente conferir novamente. Nada foi importado.`);
           setStatus('account_selection');
           return;
         }
@@ -435,11 +489,13 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
       setErrorMessage(getUserFriendlyErrorMessage(rawErr, 'import_parse'));
       setStatus('error');
     }
-  }, [parsedStatement, loadingAccounts, targetAccount, accounts, uid, existingTransactions]);
+  }, [parsedStatement, loadingAccounts, targetAccount, accounts, uid, existingTransactions, activeCards, cardInvoice]);
 
   /** Conta escolhida no seletor; cria a conta corrente nova quando pedido. */
   const resolveTargetAccount = useCallback(async (): Promise<string | null> => {
     if (!targetAccount) return null;
+    // Fatura no cartão: as linhas já levam o cartão e não têm conta.
+    if (cardIdFromTarget(targetAccount)) return null;
     if (targetAccount !== NEW_IMPORT_ACCOUNT) {
       if (!bankAccountsForImport(accounts).some(account => account.id === targetAccount)) {
         throw new Error('A conta escolhida não está mais disponível.');
@@ -655,20 +711,45 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
                       <motion.div key="account-selection" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
                         <div className="p-3 rounded-2xl border border-quantum-border bg-quantum-bg/60 space-y-2">
                             <label htmlFor="import-target-account" className="block text-xs font-semibold text-quantum-fgMuted">
-                              Conta do extrato
+                              Onde lançar
                             </label>
                             <select
                               id="import-target-account"
                               value={targetAccount}
-                              onChange={e => { setTargetAccount(e.target.value); setErrorMessage(''); }}
+                              onChange={e => { chooseTarget(e.target.value, parsedStatement?.rows ?? []); setErrorMessage(''); }}
                               className="w-full bg-quantum-bg border border-quantum-border rounded-xl px-3 py-2.5 text-sm text-quantum-fg"
                             >
                               <option value="">Sem conta</option>
-                              {bankAccounts.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
-                              {canApplyBalance && <option value={NEW_IMPORT_ACCOUNT}>Criar conta corrente nova</option>}
+                              <optgroup label="Contas">
+                                {bankAccounts.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
+                                {canApplyBalance && <option value={NEW_IMPORT_ACCOUNT}>Criar conta corrente nova</option>}
+                              </optgroup>
+                              {activeCards.length > 0 && (
+                                <optgroup label="Cartões (fatura)">
+                                  {activeCards.map(c => <option key={c.id} value={cardTarget(c.id)}>{c.name}</option>)}
+                                </optgroup>
+                              )}
                             </select>
+                          {targetCard && (
+                            <>
+                              <label htmlFor="import-card-invoice" className="block text-xs font-semibold text-quantum-fgMuted">
+                                De qual fatura é o arquivo
+                              </label>
+                              <select
+                                id="import-card-invoice"
+                                value={cardInvoice}
+                                onChange={e => { setCardInvoice(e.target.value); setErrorMessage(''); }}
+                                className="w-full bg-quantum-bg border border-quantum-border rounded-xl px-3 py-2.5 text-sm text-quantum-fg"
+                              >
+                                {cardInvoiceOptions.map(o => <option key={o.competencia} value={o.competencia}>{o.label}</option>)}
+                              </select>
+                              <p className="text-xs text-quantum-fgMuted">
+                                As compras entram no cartão, nesta fatura. Parcelas de compras antigas entram nesta fatura com o mesmo dia da compra. O pagamento da fatura fica de fora, porque já está no extrato da conta.
+                              </p>
+                            </>
+                          )}
                           <p className="text-xs text-quantum-fgMuted">
-                            A conferência procura repetições só na conta escolhida.
+                            A conferência procura repetições só {targetCard ? 'no cartão escolhido' : 'na conta escolhida'}.
                           </p>
                           {errorMessage && (
                             <p role="alert" className="text-xs text-quantum-red">{errorMessage}</p>
@@ -684,12 +765,21 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
                       <motion.div key="preview" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
                         <div className="mb-4 p-3 rounded-2xl border border-quantum-border bg-quantum-bg/60 space-y-2">
                           <p className="text-xs text-quantum-fgMuted">
-                            Conta do extrato: <strong className="text-quantum-fg">
-                              {targetAccount === NEW_IMPORT_ACCOUNT ? 'Nova conta corrente'
-                                : bankAccounts.find(account => account.id === targetAccount)?.name ?? 'Sem conta'}
+                            {targetCard ? 'Cartão' : 'Conta do extrato'}: <strong className="text-quantum-fg">
+                              {targetCard
+                                ? `${targetCard.name} · ${cardInvoiceOptions.find(o => o.competencia === cardInvoice)?.label ?? cardInvoice}`
+                                : targetAccount === NEW_IMPORT_ACCOUNT ? 'Nova conta corrente'
+                                  : bankAccounts.find(account => account.id === targetAccount)?.name ?? 'Sem conta'}
                             </strong>
                           </p>
-                          {canApplyBalance && statementBalance && targetAccount && (
+                          {targetCard && cardImportNote && cardImportNote.skippedPayments > 0 && (
+                            <p className="text-xs text-quantum-fgMuted">
+                              {cardImportNote.skippedPayments === 1
+                                ? '1 pagamento da fatura ficou de fora, porque já está no extrato da conta.'
+                                : `${cardImportNote.skippedPayments} pagamentos da fatura ficaram de fora, porque já estão no extrato da conta.`}
+                            </p>
+                          )}
+                          {canApplyBalance && statementBalance && targetAccount && !targetCard && (
                             balancePredatesStatement ? (
                               <p className="text-xs text-quantum-fgMuted">O saldo não será ajustado porque a data do saldo é anterior ao primeiro lançamento do arquivo.</p>
                             ) : balanceInFuture ? (
