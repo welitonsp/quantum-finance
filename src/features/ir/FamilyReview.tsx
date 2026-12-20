@@ -21,7 +21,7 @@ export default function FamilyReview(props: Props) {
 }
 
 function ReviewSession({ history, uid, year, dependents, payrollHealth, onConfirmed }: Props) {
-  const [limit, setLimit] = useState(10);
+  const [limit, setLimit] = useState(5);
   const [review, setReview] = useState(new Map<string, string>());
   const [links, setLinks] = useState(new Map<string, string>());
   const [verified, setVerified] = useState(new Set<string>());
@@ -65,12 +65,17 @@ function ReviewSession({ history, uid, year, dependents, payrollHealth, onConfir
   }
   return (
     <details className="rounded-xl border border-quantum-border px-4 text-sm text-quantum-fg">
-      <summary className="cursor-pointer py-4 font-medium">Conferir saúde e educação da família · {year}{ready && rows.filter(row => row.candidate && !row.reversal).length > 0
-        ? ' · possíveis despesas do extrato' : ''}</summary>
+      <summary className="cursor-pointer py-4 font-medium">
+        Conferir saúde e educação
+        {ready && rows.length > 0 && <span className="ml-2 inline-block text-xs tabular-nums text-quantum-fgMuted" role="status">
+          {reviewed} de {rows.length} revisados
+        </span>}
+      </summary>
       <div className="space-y-3 pb-4">
-        <p>Triagem por descrição e categoria. Confira a data do pagamento, o beneficiário, o comprovante e os reembolsos. As marcações duram nesta tela. Só use pagamentos que ainda não estão na folha, no informe ou nos valores preenchidos abaixo.</p>
+        <p>Use apenas despesas que ainda não constam na folha, no informe ou nos campos manuais.</p>
+        {reviewed > 0 && <p role="status">Alterar dependentes, saúde ou educação reinicia a conferência.</p>}
         {payrollHealth > 0 && <p className="rounded-lg bg-quantum-cardHover p-3">
-          Saúde na ficha anual de Remuneração · {formatBRL(payrollHealth)}. Confira o informe por pessoa antes de repetir IPASGO ou coparticipações nas despesas médicas.
+          Saúde na ficha · {formatBRL(payrollHealth)}. Confira o informe por pessoa para não repetir IPASGO ou coparticipações.
         </p>}
         {ready && <details className="rounded-lg bg-quantum-cardHover px-3">
           <summary className="cursor-pointer py-3 font-medium">Buscar um pagamento</summary>
@@ -96,10 +101,9 @@ function ReviewSession({ history, uid, year, dependents, payrollHealth, onConfir
             {onConfirmed && totals.count > 0 && <p className="font-medium" role="status">
               Na simulação: {totals.count} pagamento(s) · Saúde {formatBRL(totals.health)} · Educação {formatBRL(totals.education.reduce((a, b) => a + b, 0))} antes dos limites.
             </p>}
-            <p role="status">{reviewed} de {rows.length} marcações feitas. Alterar o número de dependentes reinicia a conferência.</p>
-            {unresolved.length > 0 && <p role="alert">Devoluções a conferir · {unresolved.length}. Vincule cada crédito ao pagamento ou indique que está fora desta conferência.</p>}
+            {unresolved.length > 0 && <p role="alert">Devoluções a conferir · {unresolved.length}. Vincule o crédito ou marque “{excludedCredit}”.</p>}
             {groups.length > 0 && <div className="space-y-2 rounded-lg bg-quantum-cardHover p-3">
-              <p>Pagamentos brutos por pessoa e valores líquidos conferidos. Os subtotais não incluem a folha e não determinam a dedução fiscal.</p>
+              <p>Totais sem a folha, antes dos limites fiscais.</p>
               {groups.map(group => <div key={group.name}>
                 <p>{group.name} · Saúde {formatBRL(group.health)} · Educação {formatBRL(group.education)}</p>
                 <p className="font-medium">Líquido conferido · Saúde {formatBRL(group.netHealth)} · Educação {formatBRL(group.netEducation)}</p>
@@ -116,7 +120,7 @@ function ReviewSession({ history, uid, year, dependents, payrollHealth, onConfir
                     <span>{row.amount === null ? 'Valor a conferir' : formatBRL(row.amount)}</span>
                   </div>
                   <p className="text-xs text-quantum-fgMuted">
-                    {row.date.split('-').reverse().join('/')} · {row.kind === 'education' ? 'Educação' : row.kind === 'health' ? 'Saúde' : 'Categoria ambígua'} · {row.receipt ? 'Anexo registrado' : 'Sem anexo no lançamento'}
+                    {row.date.split('-').reverse().join('/')} · {row.kind === 'education' ? 'Educação' : row.kind === 'health' ? 'Saúde' : 'Categoria ambígua'} · {row.receipt ? 'Com anexo' : 'Sem anexo'}
                   </p>
                   {row.receipt && <ReceiptButton path={row.receipt} />}
                   {row.reversal && <p>Possível reembolso ou estorno. Atribua primeiro o pagamento ao beneficiário. Só créditos únicos do mesmo ano e categoria podem ser vinculados.</p>}
@@ -157,7 +161,7 @@ function ReviewSession({ history, uid, year, dependents, payrollHealth, onConfir
                         if (e.target.checked) setVerified(previous => new Set(previous).add(row.id));
                         else unlinkConfirmation(row.id);
                       }} />
-                      {onConfirmed ? 'Usar na simulação: conferi que a despesa é elegível, o comprovante, o beneficiário e as devoluções. Ela não está na folha, no informe nem nos valores já digitados.'
+                      {onConfirmed ? 'Usar na simulação. Conferi elegibilidade, data, comprovante, beneficiário e reembolsos. Não há duplicidade.'
                           : 'Conferi o comprovante, o beneficiário e as devoluções do ano. O pagamento não consta na folha ou no ajuste.'}
                     </label>
                     <p>{item.issue ?? 'Líquido conferido de ' + formatBRL(item.net!)}</p>

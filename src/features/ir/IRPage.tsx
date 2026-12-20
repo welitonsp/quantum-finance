@@ -15,8 +15,8 @@ import AnnualAdjustmentPanel from './AnnualAdjustmentPanel';
 import { clearPayrollPrefill, peekPayrollPrefill } from './tax/payrollHandoff';
 
 const SECTIONS = [
-  { id: 'planning', label: 'Simulação anual', description: 'Compare os modelos de declaração e confira os dados da ficha anual.', icon: Calculator },
-  { id: 'report', label: 'Informe de movimentações', description: 'Consulte rendimentos, ganhos de capital e DARFs estimadas a partir dos lançamentos.', icon: FileText },
+  { id: 'planning', label: 'Simulação anual', icon: Calculator },
+  { id: 'report', label: 'Informe de movimentações', icon: FileText },
 ] as const;
 
 type Section = (typeof SECTIONS)[number]['id'];
@@ -58,34 +58,32 @@ export default function IRPage({ uid }: Props) {
     <div className="mx-auto w-full min-w-0 lg:max-w-none space-y-5 sm:space-y-6">
       <ModuleHeader
         title="Imposto de Renda"
-        subtitle="Planeje a declaração anual ou consulte o informe gerado pelos seus lançamentos."
         icon={FileText}
       />
-      <nav aria-label="Seções do Imposto de Renda" className="grid min-w-0 gap-2 sm:grid-cols-2">
-        {SECTIONS.map(({ id, label, description, icon: Icon }) => (
+      <nav aria-label="Seções do Imposto de Renda" className="grid min-w-0 grid-cols-2 gap-2">
+        {SECTIONS.map(({ id, label, icon: Icon }) => (
           <button
             key={id}
             type="button"
             aria-pressed={section === id}
             aria-controls={`ir-${id}`}
             onClick={() => setSection(id)}
-            className={`flex min-h-14 min-w-0 items-start gap-3 rounded-xl border p-4 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-quantum-accent sm:p-5 ${
+            className={`flex min-h-12 min-w-0 items-center gap-2 rounded-xl border px-3 py-2 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-quantum-accent sm:px-4 ${
               section === id
                 ? 'border-quantum-accent bg-quantum-accentDim text-quantum-fg'
                 : 'border-quantum-border bg-quantum-card text-quantum-fg hover:bg-quantum-cardHover'
             }`}
           >
-            <Icon className="mt-0.5 h-5 w-5 shrink-0 text-quantum-accent" aria-hidden="true" />
+            <Icon className="hidden h-5 w-5 shrink-0 text-quantum-accent sm:block" aria-hidden="true" />
             <span className="min-w-0">
               <span className="block text-sm font-semibold lg:text-base">{label}</span>
-              <span className="mt-0.5 block max-w-prose text-xs leading-relaxed text-quantum-fgMuted lg:text-sm">{description}</span>
             </span>
           </button>
         ))}
       </nav>
 
       <div id="ir-planning" hidden={section !== 'planning'}>
-        <AnnualAdjustmentPanel history={{ transactions, loading, error, reload }} uid={uid} {...(payrollPrefill ? { prefill: payrollPrefill } : {})} />
+        <AnnualAdjustmentPanel syncDependents history={{ transactions, loading, error, reload }} uid={uid} {...(payrollPrefill ? { prefill: payrollPrefill } : {})} />
       </div>
 
       <section id="ir-report" aria-labelledby="informe-ir-titulo" hidden={section !== 'report'} className="min-w-0 space-y-4">
