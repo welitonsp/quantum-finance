@@ -3,6 +3,7 @@ import { defineConfig, loadEnv, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import path from 'node:path';
+import { readFileSync } from 'node:fs';
 function normalizePath(id: string): string {
   return id.replace(/\\/g, '/');
 }
@@ -67,8 +68,37 @@ function firebaseOffInSupabaseBuild(): Plugin {
   };
 }
 
+// Recursos locais sob demanda, fora do precache do aplicativo.
+function receiptOcrAssets(): Plugin {
+  const files = new Map([
+    ['ocr-v7.js', 'tesseract.js/dist/worker.min.js'],
+    ['tesseract-core-lstm.js', 'tesseract.js-core/tesseract-core-lstm.js'],
+    ['tesseract-core-lstm.wasm', 'tesseract.js-core/tesseract-core-lstm.wasm'],
+    ['por.traineddata.gz', '@tesseract.js-data/por/4.0.0_best_int/por.traineddata.gz'],
+    ['ocr-license.txt', 'tesseract.js-core/LICENSE'],
+    ['worker.min.js.LICENSE.txt', 'tesseract.js/dist/worker.min.js.LICENSE.txt'],
+  ]);
+  const bytes = (file: string) => readFileSync(path.resolve(__dirname, 'node_modules', file));
+  return {
+    name: 'receipt-ocr-assets',
+    generateBundle() {
+      for (const [name, file] of files) this.emitFile({ type: 'asset', fileName: 'workers/' + name, source: bytes(file) });
+    },
+    configureServer(server) {
+      server.middlewares.use('/workers', (req, res, next) => {
+        const name = req.url?.slice(1) ?? '';
+        const file = files.get(name);
+        if (!file) return next();
+        res.setHeader('Content-Type', name.endsWith('.js') ? 'text/javascript' : name.endsWith('.wasm') ? 'application/wasm' : 'application/octet-stream');
+        res.end(bytes(file));
+      });
+    },
+  };
+}
+
 export default defineConfig({
   plugins: [
+    receiptOcrAssets(),
     supabaseKeyGuard(),
     firebaseOffInSupabaseBuild(),
     react(),

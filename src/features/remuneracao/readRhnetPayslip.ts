@@ -182,7 +182,7 @@ export function parseRhnetPayslip(pages: Cell[][]) {
 
 export type RhnetPreview = ReturnType<typeof parseRhnetPayslip>;
 
-async function readRhnetCells(file: File): Promise<Cell[][]> {
+export async function readRhnetCells(file: File): Promise<Cell[][]> {
   if (!file.size || file.size > MAX_BYTES) throw new RhnetReadError('Selecione um PDF de até 2 MB.');
   const bytes = new Uint8Array(await file.arrayBuffer());
   if (new TextDecoder().decode(bytes.subarray(0, 5)) !== '%PDF-') throw new RhnetReadError('O arquivo não é um PDF válido.');

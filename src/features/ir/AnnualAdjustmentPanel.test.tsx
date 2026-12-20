@@ -1,5 +1,9 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
+import { toCentavos } from '../../shared/types/money';
+import type { Transaction } from '../../shared/types/transaction';
+import { lastTaxSimulation } from './tax/taxChat';
+import { computeAnnualAdjustment } from './tax/taxEngine';
 import AnnualAdjustmentPanel from './AnnualAdjustmentPanel';
 import { prefillFromPayrollSummary } from './tax/fromPayrollSummary';
 import type { AnnualTaxSummary } from '../remuneracao/annualTaxSummary';
@@ -184,5 +188,57 @@ describe('IRPF · triagem e cobertura da ficha', () => {
     const ficha = summary();
     ficha.deductions.health = -1n;
     expect(prefillFromPayrollSummary(ficha)).toBeNull();
+  });
+});
+
+describe('Extrato → simulação do IR', () => {
+  const clinic: Transaction = { id: 'p', uid: 'u', description: 'Clínica Exemplo', type: 'saida',
+    category: 'Outros', date: '2026-01-03', source: 'ofx', value_cents: toCentavos('350,00') };
+  const refund: Transaction = { ...clinic, id: 'r', description: 'Reembolso saúde', type: 'entrada',
+    date: '2026-02-03', value_cents: toCentavos('150,00') };
+  const historyOf = (...transactions: Transaction[]) => ({ transactions, loading: false, error: false, reload: vi.fn() });
+  const prepare = () => {
+    type('Rendimentos tributáveis no ano (sem o 13º)', '100.000,00');
+    type('Previdência oficial', '18.000,00');
+    fireEvent.click(screen.getByText(/Conferir saúde e educação/));
+  };
+  const due = (healthCents = 0, educationByPersonCents = [0]) =>
+    computeAnnualAdjustment({ calendarYear: 2026, taxableIncomeCents: 10_000_000,
+      officialPensionCents: 1_800_000, withholdingCents: 0, healthCents, educationByPersonCents }).best!.assessedTaxCents;
+  const tax = () => lastTaxSimulation('u')?.assessedTaxCents;
+
+  it('não usa a sugestão automaticamente; inclui R$ 200 líquidos só após confirmação e permite retirar', () => {
+    const history = historyOf(clinic, refund, clinic);
+    const view = render(<AnnualAdjustmentPanel uid="u" history={history} />);
+    prepare();
+    expect(tax()).toBe(due());
+    type('Conferência de Clínica Exemplo em 2026-01-03', 'Titular');
+    fireEvent.click(screen.getByRole('checkbox', { name: /Usar na simulação/ }));
+    expect(tax()).toBe(due()); // reembolso pendente
+    type('Destino de Reembolso saúde em 2026-02-03', 'p');
+    expect(tax()).toBe(due()); // o vínculo invalida a confirmação anterior
+    fireEvent.click(screen.getByRole('checkbox', { name: /Usar na simulação/ }));
+    expect(tax()).toBe(due(20_000));
+    expect(screen.getByText(/Na simulação: 1 pagamento/)).toHaveTextContent('200,00');
+    expect(screen.queryByText('Guia de preenchimento da declaração, ficha a ficha')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Despesas médicas e plano de saúde')).toHaveValue('');
+    view.rerender(<AnnualAdjustmentPanel uid="u" history={{ ...history, error: true }} />);
+    expect(tax()).toBe(due());
+  });
+
+  it('encontra um pagamento sem sugestão pelo valor e retira-o ao digitar novo total manual', () => {
+    const history = historyOf({ ...clinic, description: 'PIX Pessoa Alfa' });
+    render(<AnnualAdjustmentPanel uid="u" history={history} />);
+    prepare();
+    fireEvent.click(screen.getByText('Buscar um pagamento'));
+    type('Nome, data ou valor', '350,00');
+    fireEvent.click(screen.getByRole('button', { name: 'Revisar como educação' }));
+    type('Conferência de PIX Pessoa Alfa em 2026-01-03', 'Titular');
+    expect(tax()).toBe(due());
+    fireEvent.click(screen.getByRole('checkbox', { name: /Usar na simulação/ }));
+    expect(tax()).toBe(due(0, [35_000]));
+    type('Titular', '350,00');
+    expect(tax()).toBe(due(0, [35_000])); // sem somar novamente ao total recém digitado
+    expect(screen.queryByText(/Na simulação: 1 pagamento/)).not.toBeInTheDocument();
   });
 });
