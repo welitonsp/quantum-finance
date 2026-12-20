@@ -477,7 +477,7 @@ export default function DashboardContent({
     >
       {/* ════════════════════════════════════════════════════════
           ACIMA DA DOBRA — 4 elementos fixos
-          1. Alertas urgentes  2. Hero  3. Posso gastar?  4. Próximos 7 dias
+          1. Hero (saldo + resumo do mês)  2. Alertas  3. Posso gastar?  4. Próximos 7 dias
           ════════════════════════════════════════════════════════ */}
 
       {viewingOtherMonth && (
@@ -498,23 +498,7 @@ export default function DashboardContent({
         </motion.div>
       )}
 
-      {/* 1. Alertas acionáveis */}
-      <motion.div variants={itemVariants}>
-        <CentroComandoWidget
-          budgetAlerts={budgetAlerts}
-          budgetCoverageNotice={budgetCoverageNotice}
-          recurringTasks={recurringTasks}
-          recurringStatus={recurringStatus}
-          cards={creditCards}
-          cardsStatus={creditCardScheduleStatus}
-          invoiceHistoryReady={historyReady}
-          cardsWithUnconfirmedPayment={cardsWithUnconfirmedPayment}
-          loading={budgetsLoading}
-          otherWarning={foldWarning}
-        />
-      </motion.div>
-
-      {/* 2. Hero — saldo + CTA principal */}
+      {/* 1. Hero — saldo, resumo do mês e saúde numa linha + CTA principal */}
       <DashboardHero
         saldo={saldo}
         receitas={receitas}
@@ -537,6 +521,22 @@ export default function DashboardContent({
         onNewTransaction={() => setIsFormOpen(true)}
         periodLabel={periodLabel}
       />
+
+      {/* 2. Alertas acionáveis, depois do saldo; uma linha quando está tudo certo */}
+      <motion.div variants={itemVariants}>
+        <CentroComandoWidget
+          budgetAlerts={budgetAlerts}
+          budgetCoverageNotice={budgetCoverageNotice}
+          recurringTasks={recurringTasks}
+          recurringStatus={recurringStatus}
+          cards={creditCards}
+          cardsStatus={creditCardScheduleStatus}
+          invoiceHistoryReady={historyReady}
+          cardsWithUnconfirmedPayment={cardsWithUnconfirmedPayment}
+          loading={budgetsLoading}
+          otherWarning={foldWarning}
+        />
+      </motion.div>
 
       {/* Modo crise — condicional, substitui/complementa SpendingPower em danger */}
       {hasFinancialData && spendingPowerNotice === null && spendingPower.zone === 'danger' && (
