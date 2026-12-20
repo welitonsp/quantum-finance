@@ -46,8 +46,9 @@ export default function CardCategoryEvolution({ invoices, currentCompetencia }: 
   const uid = useId().replace(/[^a-zA-Z0-9-]/g, '');
   const patternId = (i: number) => `parcela-futura-${uid}-${i}`;
   const evo = categoryEvolution(invoices, currentCompetencia, period);
-  const hasData = evo.months.some(m => m.totalCents !== 0);
-  const hasFuture = evo.months.some(m => m.kind === 'futura' && m.totalCents !== 0);
+  // Há dados quando alguma fatura do período tem lançamentos, mesmo que estornos zerem o total.
+  const hasData = evo.months.length > 0;
+  const hasFuture = evo.months.some(m => m.kind === 'futura' && Object.values(m.byCategory).some(v => v !== 0));
   const data = evo.months.map(m => ({
     label: m.label,
     kind: m.kind,
@@ -126,7 +127,7 @@ export default function CardCategoryEvolution({ invoices, currentCompetencia }: 
             </p>
           )}
           <ResponsiveContainer width="100%" height={260} minWidth={1}>
-            <BarChart data={data} margin={{ left: 4, right: 8, top: 8 }}>
+            <BarChart data={data} stackOffset="sign" margin={{ left: 4, right: 8, top: 8 }}>
               <defs>
                 {evo.categories.map((c, i) => (
                   <pattern key={c} id={patternId(i)} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">

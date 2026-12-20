@@ -152,6 +152,17 @@ describe('Evolução por categoria (lote D)', () => {
     expect(screen.getByRole('img', { name: /^Evolução por categoria/ })).toHaveAccessibleName(/fev\/27 \(parcelas\): R\$\s?30,00/);
   });
 
+  it('fatura zerada por estorno ainda mostra o gráfico e os valores', () => {
+    const zerada = [
+      tx('lazer', { description: 'Cinema', date: '2026-12-10', category: 'Lazer' }),
+      tx('estorno', { description: 'ESTORNO FARMACIA', date: '2026-12-11', category: 'Saúde', type: 'entrada' }),
+    ];
+    render(<CardStatementPanel card={card} transactions={zerada} todayISO="2026-12-19" onClose={vi.fn()} />);
+    const grafico = screen.getByRole('img', { name: /^Evolução por categoria/ }).closest('figure') as HTMLElement;
+    expect(within(grafico).queryByText(/Sem compras lançadas/)).not.toBeInTheDocument();
+    expect(within(grafico).getByText(/Ver valores/)).toBeInTheDocument();
+  });
+
   it('troca entre 6 e 12 meses', () => {
     render(<CardStatementPanel card={card} transactions={comFuturas} todayISO="2026-12-19" onClose={vi.fn()} />);
     const seis = screen.getByRole('button', { name: '6 meses' });
