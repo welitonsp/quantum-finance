@@ -256,6 +256,8 @@ export async function listTransactionsInPeriodForDedupe(
   periodStart: string,
   periodEnd: string,
   accountId: string | null,
+  /** Fatura importada no cartão: compara com o que já está nele. */
+  cardId?: string,
 ): Promise<ImportHistoryResult> {
   if (!periodStart || !periodEnd || periodStart > periodEnd) return { status: 'unavailable' };
   const all: Transaction[] = [];
@@ -266,7 +268,8 @@ export async function listTransactionsInPeriodForDedupe(
     while (all.length <= DEDUPE_MAX_ROWS) {
       const query = getSupabase().from('transactions').select(TRANSACTION_COLUMNS)
         .gte('date', periodStart).lte('date', periodEnd);
-      const scoped = accountId === null ? query.is('account_id', null) : query.eq('account_id', accountId);
+      const scoped = cardId ? query.eq('card_id', cardId)
+        : accountId === null ? query.is('account_id', null) : query.eq('account_id', accountId);
       const afterCursor = lastId === undefined ? scoped : scoped.gt('id', lastId);
       const { data, error } = await afterCursor.order('id', { ascending: true })
         .limit(Math.min(DEDUPE_PAGE, DEDUPE_MAX_ROWS + 1 - all.length))
@@ -298,6 +301,12 @@ export const MAX_IMPORT_ROWS = 5000;
 
 function fitKey(accountId: string | null, fitId: string | null, valueCents: number | string, type: string): string {
   return JSON.stringify([accountId, fitId, String(valueCents), type]);
+}
+
+/** Onde o FITID vale: a conta; sem conta, o cartão da fatura importada nele. */
+function fitScope(accountId: unknown, cardId: unknown): string | null {
+  if (typeof accountId === 'string' && accountId) return accountId;
+  return typeof cardId === 'string' && cardId ? `card:${cardId}` : null;
 }
 
 export const transactionRepoSupabase = {
@@ -491,12 +500,12 @@ export const transactionRepoSupabase = {
         if (fitIds.length) {
           const { data, error } = await getSupabase()
             .from('transactions')
-            .select('account_id, fit_id, value_cents, split_total_cents, type, date')
+            .select('account_id, card_id, fit_id, value_cents, split_total_cents, type, date')
             .in('fit_id', fitIds);
           if (error) fail('transaction_import', error, 'Não foi possível importar as transações.');
-          for (const r of (data ?? []) as Array<{ account_id: string | null; fit_id: string | null; value_cents: number | string; split_total_cents?: number | string | null; type: string; date?: string | null }>) {
+          for (const r of (data ?? []) as Array<{ account_id: string | null; card_id?: string | null; fit_id: string | null; value_cents: number | string; split_total_cents?: number | string | null; type: string; date?: string | null }>) {
             // Lançamento dividido: o extrato traz o valor de antes da divisão.
-            const k = fitKey(r.account_id ?? null, r.fit_id, r.split_total_cents ?? r.value_cents, r.type);
+            const k = fitKey(fitScope(r.account_id, r.card_id), r.fit_id, r.split_total_cents ?? r.value_cents, r.type);
             const dates = knownDates.get(k) ?? new Set<string>();
             dates.add(String(r.date ?? '').slice(0, 10));
             knownDates.set(k, dates);
@@ -508,8 +517,7 @@ export const transactionRepoSupabase = {
             if (existing.has(h) || seenHash.has(h)) { duplicates += 1; continue; }
           }
           if (typeof r['fit_id'] === 'string' && r['fit_id'] !== '') {
-            const accountId = typeof r['account_id'] === 'string' ? r['account_id'] : null;
-            const k = fitKey(accountId, r['fit_id'], r['value_cents'] as number | string, String(r['type']));
+            const k = fitKey(fitScope(r['account_id'], r['card_id']), r['fit_id'], r['value_cents'] as number | string, String(r['type']));
             const date = String(r['date'] ?? '').slice(0, 10);
             const dates = knownDates.get(k);
             const fileDate = seenFit.get(k);
