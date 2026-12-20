@@ -101,3 +101,18 @@ describe('histórico para conferir repetições no cartão', () => {
     expect(scopeImportHistory(history, 'conta').map(r => r.id)).toEqual(['pagamento', 'conta']);
   });
 });
+
+describe('chave da importação no banco', () => {
+  it('a mesma compra em dois cartões não vira duplicata; com conta, a chave não muda', async () => {
+    const { transactionImportIdentity } = await import('../../../shared/services/LedgerService');
+    const base = {
+      description: 'LOJA', descriptionLower: 'loja', value_cents: 1000 as Centavos, type: 'saida' as const,
+      category: 'Outros', date: '2026-11-10', source: 'pdf' as const, schemaVersion: 2 as const,
+      fitId: null, tags: [], isRecurring: false,
+    };
+    expect(transactionImportIdentity('u', { ...base, cardId: 'a' }))
+      .not.toBe(transactionImportIdentity('u', { ...base, cardId: 'b' }));
+    expect(transactionImportIdentity('u', { ...base, accountId: 'conta', cardId: 'a' }))
+      .toBe(transactionImportIdentity('u', { ...base, accountId: 'conta' }));
+  });
+});
