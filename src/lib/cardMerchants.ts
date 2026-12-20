@@ -61,6 +61,28 @@ export function merchantLabel(key: string): string {
 const isInstallment = (tx: Transaction) =>
   !!tx.installmentGroupId || (tx.installmentCount ?? 0) > 1 || /\b\d{1,2}\s*\/\s*\d{1,2}\b/.test(tx.description);
 
+/**
+ * Lançamento dividido entre categorias vira uma compra só: as partes têm o
+ * mesmo splitGroupId e somam o valor da compra original.
+ */
+function mergeSplits(purchases: readonly Transaction[]): Transaction[] {
+  const out: Transaction[] = [];
+  const groups = new Map<string, Transaction>();
+  for (const tx of purchases) {
+    if (!tx.splitGroupId) { out.push(tx); continue; }
+    const key = `${tx.splitGroupId}|${isIncome(tx.type) ? 'c' : 'd'}`;
+    const seen = groups.get(key);
+    if (!seen) {
+      const merged = { ...tx, value_cents: getTransactionAbsCentavos(tx) } as Transaction;
+      groups.set(key, merged);
+      out.push(merged);
+    } else {
+      (seen as { value_cents: number }).value_cents += getTransactionAbsCentavos(tx);
+    }
+  }
+  return out;
+}
+
 export interface CardSubscription {
   key: string;
   name: string;
@@ -102,7 +124,7 @@ export function cardSubscriptions(
   const byMerchant = new Map<string, Map<string, Transaction[]>>();
   for (const inv of invoices) {
     if (inv.competencia < oldest || inv.competencia > currentCompetencia) continue;
-    for (const tx of inv.purchases) {
+    for (const tx of mergeSplits(inv.purchases)) {
       if (isIncome(tx.type) || isInstallment(tx)) continue;
       const key = merchantKey(tx.description);
       const months = byMerchant.get(key) ?? new Map<string, Transaction[]>();
@@ -184,7 +206,7 @@ export function topMerchants(
   let smallCount = 0;
   let smallTotal = 0;
   for (const inv of invoices) {
-    for (const tx of inv.purchases) {
+    for (const tx of mergeSplits(inv.purchases)) {
       const key = merchantKey(tx.description);
       const cents = getTransactionAbsCentavos(tx);
       const row = acc.get(key) ?? { net: 0, charges: 0, count: 0 };

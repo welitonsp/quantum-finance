@@ -63,6 +63,16 @@ describe('cardSubscriptions', () => {
     expect(s.items).toEqual([]);
   });
 
+  it('lançamento dividido entre categorias conta como uma cobrança só', () => {
+    const s = cardSubscriptions(statement([
+      tx('d1', '2026-11-10', 3000, 'COMBO TV', { splitGroupId: 'g1', category: 'Lazer' }),
+      tx('d2', '2026-11-10', 3000, 'COMBO TV', { splitGroupId: 'g1', category: 'Educação' }),
+      tx('d3', '2026-12-10', 3000, 'COMBO TV', { splitGroupId: 'g2', category: 'Lazer' }),
+      tx('d4', '2026-12-10', 3000, 'COMBO TV', { splitGroupId: 'g2', category: 'Educação' }),
+    ]), '2026-11');
+    expect(s.items.map(i => [i.name, i.lastCents])).toEqual([['Combo Tv', 6000]]);
+  });
+
   it('marca como pendente quando ainda não veio na fatura atual e ignora a que parou', () => {
     const s = cardSubscriptions(statement([
       tx('g1', '2026-10-20', 1990, 'GLOBOPLAY'), tx('g2', '2026-11-20', 1990, 'GLOBOPLAY'),
@@ -97,6 +107,15 @@ describe('topMerchants', () => {
   it('pequenos gastos de até R$ 30,00', () => {
     const r = topMerchants(invoicesInPeriod(inv, '2026-11', 1));
     expect(r.small).toEqual({ count: 2, totalCents: 2700, sharePct: 4, limitCents: 3000 });
+  });
+
+  it('lançamento dividido não vira dois pequenos gastos', () => {
+    const r = topMerchants(statement([
+      tx('s1', '2026-12-02', 3000, 'LOJA X', { splitGroupId: 'g1' }),
+      tx('s2', '2026-12-02', 3000, 'LOJA X', { splitGroupId: 'g1', category: 'Casa' }),
+    ]));
+    expect(r.top.map(l => [l.name, l.totalCents, l.count, l.averageCents])).toEqual([['Loja X', 6000, 1, 6000]]);
+    expect(r.small.count).toBe(0);
   });
 
   it('período maior inclui faturas antigas e corta no limite', () => {
