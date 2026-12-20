@@ -12,6 +12,7 @@ function scan(transactions: readonly Transaction[], uid: string, year: number, m
   const cutoff = todayLocalISO();
   const seen = new Set<string>();
   const counts = new Map<string, number>();
+  const receiptCounts = new Map<string, number>();
   const rows = [];
   for (const t of transactions) {
     if (!uid || (t.uid && t.uid !== uid) || t.isDeleted || (t.deletedAt !== undefined && t.deletedAt !== null) || t.paidInvoiceMonth ||
@@ -35,10 +36,12 @@ function scan(transactions: readonly Transaction[], uid: string, year: number, m
     counts.set(fingerprint, (counts.get(fingerprint) ?? 0) + 1);
     const receipt = t.receiptPath?.startsWith(uid + '/') && /^[a-z0-9_-]+\.(?:jpe?g|png|webp|pdf)$/i.test(t.receiptPath.slice(uid.length + 1))
       ? t.receiptPath : undefined;
-    rows.push({ id: t.id, date: t.date, label: t.description, kind, amount, fingerprint, credit, candidate,
-      reversal: credit || returned.test(text), receipt });
+    const reversal = credit || returned.test(text);
+    if (receipt && !reversal) receiptCounts.set(receipt, (receiptCounts.get(receipt) ?? 0) + 1);
+    rows.push({ id: t.id, date: t.date, label: t.description, kind, amount, fingerprint, credit, candidate, reversal, receipt });
   }
-  return rows.map(row => ({ ...row, duplicate: (counts.get(row.fingerprint) ?? 0) > 1 }))
+  return rows.map(row => ({ ...row, duplicate: (counts.get(row.fingerprint) ?? 0) > 1,
+    sharedReceipt: row.receipt !== undefined && (receiptCounts.get(row.receipt) ?? 0) > 1 }))
     .sort((a, b) => b.date.localeCompare(a.date));
 }
 

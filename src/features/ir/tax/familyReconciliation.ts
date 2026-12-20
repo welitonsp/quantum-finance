@@ -1,6 +1,8 @@
 import type { familyReview } from './familyReview';
 
 type Row = ReturnType<typeof familyReview>[number];
+export const repeatedReceiptIssue = 'Anexo repetido. Confira as movimentações.';
+export const itemizationIssue = 'Comprovante com itens a separar. O valor integral fica fora da simulação.';
 export const excludedCredit = 'Fora desta conferência';
 
 export function canLink(credit: Row, payment: Row) {
@@ -12,7 +14,7 @@ export function canLink(credit: Row, payment: Row) {
 
 // Cada crédito tem no máximo um destino. O líquido é apenas para conferência.
 export function reconcileFamily(rows: Row[], people: string[], review: ReadonlyMap<string, string>,
-  links: ReadonlyMap<string, string>, verified: ReadonlySet<string>) {
+  links: ReadonlyMap<string, string>, verified: ReadonlySet<string>, receiptsNeedingItemization?: ReadonlySet<string>) {
   const payments = rows.filter(row => !row.reversal && !row.duplicate && row.amount !== null &&
     row.kind !== null && people.includes(review.get(row.id) ?? ''));
   const targets = new Map(payments.map(row => [row.id, row]));
@@ -30,10 +32,12 @@ export function reconcileFamily(rows: Row[], people: string[], review: ReadonlyM
   }
   const items = payments.map(row => {
     const refunded = refunds.get(row.id) ?? 0;
-    const issue = refunded > row.amount! ? 'Reembolso maior que o pagamento. Revise os vínculos.'
+    const receiptIssue = row.sharedReceipt ? repeatedReceiptIssue
+      : row.receipt && receiptsNeedingItemization?.has(row.receipt) ? itemizationIssue : null;
+    const issue = receiptIssue ?? (refunded > row.amount! ? 'Reembolso maior que o pagamento. Revise os vínculos.'
       : unresolved.some(c => !c.kind || c.kind === row.kind) ? 'Confira as devoluções pendentes desta categoria.'
-      : !verified.has(row.id) ? 'Aguardando conferência do comprovante.' : null;
-    return { row, person: review.get(row.id)!, refunded, issue, net: issue ? null : row.amount! - refunded };
+      : !verified.has(row.id) ? 'Aguardando conferência do comprovante.' : null);
+    return { row, person: review.get(row.id)!, refunded, issue, receiptIssue, net: issue ? null : row.amount! - refunded };
   });
   const groups = people.map(name => {
     const assigned = items.filter(item => item.person === name);

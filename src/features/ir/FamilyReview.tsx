@@ -43,8 +43,9 @@ function ReviewSession({ history, uid, year, dependents, payrollHealth, onConfir
     setLinks(new Map());
   }
   const people = useMemo(() => Array.from({ length: dependents + 1 }, (_, i) => person(i)), [dependents]);
-  const { payments, groups, items, unresolved } = useMemo(() => reconcileFamily(rows, people, review, links, verified),
-    [rows, people, review, links, verified]);
+  const { checks, count, reading, toggle, receiptsNeedingItemization } = useReceiptChecks(rows, uid);
+  const { payments, groups, items, unresolved } = useMemo(() => reconcileFamily(rows, people, review, links, verified, receiptsNeedingItemization),
+    [rows, people, review, links, verified, receiptsNeedingItemization]);
   const totals = useMemo(() => {
     const education = Array<number>(people.length).fill(0);
     let health = 0;
@@ -58,7 +59,6 @@ function ReviewSession({ history, uid, year, dependents, payrollHealth, onConfir
     return { health, education, count };
   }, [ready, items, people]);
   useLayoutEffect(() => { onConfirmed?.(totals); }, [onConfirmed, totals]);
-  const { checks, count, reading, toggle } = useReceiptChecks(rows, uid);
   const suggested = suggestPeople(checks, review, people);
   const reviewed = rows.filter(row => row.reversal ? !unresolved.includes(row) : review.get(row.id)).length;
   function unlinkConfirmation(id: string) {
@@ -180,7 +180,7 @@ function ReviewSession({ history, uid, year, dependents, payrollHealth, onConfir
                   {item && <>
                     <p>Devoluções vinculadas · {formatBRL(item.refunded)}</p>
                     <label className="flex min-h-11 items-center gap-2">
-                      <input type="checkbox" checked={verified.has(row.id)} onChange={e => {
+                      <input type="checkbox" disabled={Boolean(item.receiptIssue)} checked={!item.receiptIssue && verified.has(row.id)} onChange={e => {
                         if (e.target.checked) setVerified(previous => new Set(previous).add(row.id));
                         else unlinkConfirmation(row.id);
                       }} />
