@@ -81,16 +81,28 @@ function columnLines(items: readonly PdfTextItem[]): string[] {
   return lines.map(l => norm([...l].sort((a, b) => a.x - b.x).map(i => i.str).join(' '))).filter(Boolean);
 }
 
+// Títulos que só aparecem no começo de uma coluna: marcam onde cada coluna começa.
+const COLUMN_STARTS = [
+  HEADER, 'lançamentos: produtos e serviços', 'lançamentos internacionais',
+  'compras parceladas - próximas faturas', 'lançamentos no cartão (final',
+];
+
 /**
  * Linhas da página na ordem de leitura: coluna da esquerda inteira, depois a
- * da direita. A divisa é o segundo título "Lançamentos: compras e saques";
- * sem dois títulos a página é lida como uma coluna só.
+ * da direita. A divisa sai da posição dos títulos de seção (compras, produtos
+ * e serviços, internacionais, parceladas, subtotal do cartão): quando eles
+ * começam em duas margens bem separadas, a da direita é a divisa. Sem isso a
+ * página é lida como uma coluna só.
  */
 export function itauPageLines(page: PdfTextPage): string[] {
   const items = page.items.filter(i => i.str.trim());
-  const headerXs = [...new Set(items.filter(i => lower(i.str).startsWith(HEADER)).map(i => Math.round(i.x)))].sort((a, b) => a - b);
-  if (headerXs.length < 2) return columnLines(items);
-  const split = (headerXs[headerXs.length - 1] ?? 0) - 3;
+  const starts = items
+    .filter(i => { const l = lower(i.str); return COLUMN_STARTS.some(h => l.startsWith(h)); })
+    .map(i => i.x);
+  const left = Math.min(...starts);
+  const right = Math.max(...starts);
+  if (starts.length < 2 || right - left < 120) return columnLines(items);
+  const split = right - 3;
   return [...columnLines(items.filter(i => i.x < split)), ...columnLines(items.filter(i => i.x >= split))];
 }
 

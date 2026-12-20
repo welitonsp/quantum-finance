@@ -238,3 +238,32 @@ describe('cardInvoiceSummary', () => {
     });
   });
 });
+
+describe('página com compras de um lado e outra seção do outro', () => {
+  // Só um título "compras e saques"; a direita começa com produtos e serviços.
+  const mixed: PdfTextPage = {
+    items: [
+      { str: 'Lançamentos: compras e saques', x: LEFT, y: 680 },
+      ...column(LEFT, 662, [
+        'FULANO DE TAL (final 1111)',
+        ['10/12', 'MERCADO EXEMPLO', '100,00', 'ALIMENTAÇÃO .CIDADE A'],
+        'Lançamentos no cartão (final 1111) 100,00',
+      ]),
+      ...column(RIGHT, 680, [
+        'Lançamentos: produtos e serviços',
+        ['11/12', 'ANUIDADE TESTE', '20,00'],
+        'Lançamentos produtos e serviços 20,00',
+        'Total dos lançamentos atuais 120,00',
+      ]),
+    ],
+  };
+
+  it('lê as duas colunas separadas, sem juntar linhas da mesma altura', () => {
+    const inv = parseItauCardInvoice([page1, mixed]);
+    expect(inv.rows.map(r => [r.date, r.description, r.cents, r.kind])).toEqual([
+      ['2026-12-10', 'MERCADO EXEMPLO', 10000, 'compra'],
+      ['2026-12-11', 'ANUIDADE TESTE', 2000, 'servico'],
+    ]);
+    expect(inv.meta.matchesTotal).toBe(true);
+  });
+});
