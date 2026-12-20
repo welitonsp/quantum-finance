@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import type { PaymentRow, ReceiptCheck } from './tax/receiptCheck';
+import { repeatedReceiptIssue } from './tax/familyReconciliation';
 
 export function useReceiptChecks(rows: PaymentRow[], uid: string) {
+  const [receiptsNeedingItemization, setReceiptsNeedingItemization] = useState<ReadonlySet<string>>(new Set());
   const [reading, setReading] = useState(false);
   const [checks, setChecks] = useState(new Map<string, ReceiptCheck>());
   const [previous, setPrevious] = useState(rows);
@@ -17,21 +19,18 @@ export function useReceiptChecks(rows: PaymentRow[], uid: string) {
     const controller = new AbortController();
     const { signal } = controller;
     async function run() {
-      const paths = new Set<string>();
-      const repeated = new Set<string>();
-      for (const { receipt } of rows) {
-        if (!receipt) continue;
-        if (paths.has(receipt)) repeated.add(receipt);
-        paths.add(receipt);
-      }
       const output = new Map<string, ReceiptCheck>();
       for (const row of rows.filter(eligible)) {
         if (signal.aborted) return;
-        const manual = (message: string) => ({ name: null, date: null, amount: null, issues: [message] });
+        const manual = (message: string): ReceiptCheck => ({ name: null, date: null, amount: null, issues: [message] });
         try {
-          const { readReceipt } = await import('./tax/readReceipt');
-          const check = repeated.has(row.receipt!) ? manual('Anexo repetido. Confira as movimentações.') : await readReceipt(row, uid, signal);
+          const check = row.sharedReceipt ? manual(repeatedReceiptIssue)
+            : await (await import('./tax/readReceipt')).readReceipt(row, uid, signal);
           output.set(row.id, check);
+          const { receipt } = row;
+          if (!signal.aborted && check.needsItemization && receipt) {
+            setReceiptsNeedingItemization(current => current.has(receipt) ? current : new Set(current).add(receipt));
+          }
         } catch {
           output.set(row.id, manual('Não foi possível ler o anexo. Abra o comprovante para conferir.'));
         }
@@ -42,7 +41,7 @@ export function useReceiptChecks(rows: PaymentRow[], uid: string) {
     void run();
     return () => controller.abort();
   }, [reading, rows, uid]);
-  return { reading, count, checks, toggle: () => {
+  return { reading, count, checks, receiptsNeedingItemization, toggle: () => {
     if (!reading) setChecks(new Map());
     setReading(!reading);
   } };

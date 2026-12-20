@@ -4,6 +4,7 @@ export type PaymentRow = ReturnType<typeof familyReview>[number];
 export type ReceiptCheck = {
   ocr?: boolean;
   screening?: string;
+  needsItemization?: boolean;
   name: string | null;
   amount: number | null;
   date: string | null;
@@ -39,7 +40,8 @@ export function checkReceipt(raw: string, row: PaymentRow): ReceiptCheck {
     issues.push('Confira a situação do pagamento e eventuais devoluções.');
   const screening = screenService(text, row.kind);
   if (screening?.review) issues.push('Revise a natureza da despesa antes de usar o valor.');
-  return { ...(screening ? { screening: screening.message } : {}), name: identified, date, amount: Number.isSafeInteger(amount) ? amount : null, issues };
+  return { ...(screening ? { screening: screening.message, needsItemization: screening.review } : {}),
+    name: identified, date, amount: Number.isSafeInteger(amount) ? amount : null, issues };
 }
 
 // A descrição apenas orienta a revisão. Nenhuma classificação gera dedução.

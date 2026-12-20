@@ -21,6 +21,11 @@ export async function readReceipt(row: PaymentRow, uid: string, signal: AbortSig
   const pages = pdf ? await readRhnetCells(new File([data], 'recibo.pdf', { type: 'application/pdf' })) : [];
   const content = pages.map(page => page.map(cell => cell.text).join(' '));
   const direct = checkReceipt(content.join(' '), row);
+  if (pdf && direct.needsItemization) {
+    await checkSession();
+    if (content.some(page => !page.trim())) direct.issues.push('PDF com texto parcial. Confira todas as páginas.');
+    return direct;
+  }
   if (pdf && content.every(page => page.trim()) && direct.amount !== null && direct.date !== null) {
     await checkSession();
     return direct;
