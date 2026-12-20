@@ -257,6 +257,22 @@ describe('transactionRepoSupabase', () => {
     expect(inserted[0]!['import_hash']).not.toBe(inserted[1]!['import_hash']);
   });
 
+  it('fatura importada em outro cartão com o mesmo FITID não é duplicata; no mesmo cartão é', async () => {
+    results = [
+      { data: [], error: null },
+      { data: [{ account_id: null, card_id: 'card-a', fit_id: 'F1', value_cents: '15232', type: 'saida', date: '2026-02-20' }], error: null },
+      { data: [{ id: 'n1' }], error: null },
+    ];
+    const tx = (cardId: string) => ({
+      description: 'Compra', value_cents: 15232 as never, type: 'saida' as const, category: 'Outros',
+      date: '2026-02-20', source: 'ofx' as const, fitId: 'F1', cardId,
+    });
+    expect(await repo.saveAllTransactions('u1', [tx('card-a'), tx('card-b')]))
+      .toEqual({ added: 1, duplicates: 1, invalid: 0 });
+    const inserted = calls.find(c => c.op === 'insert')!.args[0] as Array<Record<string, unknown>>;
+    expect(inserted.map(r => r['card_id'])).toEqual(['card-b']);
+  });
+
   it('mesmo FITID com outro valor não é tratado como duplicado', async () => {
     results = [
       { data: [], error: null },
