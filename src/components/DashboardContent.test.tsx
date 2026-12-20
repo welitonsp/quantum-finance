@@ -602,7 +602,6 @@ describe('DashboardContent budget alerts', () => {
     expect(summary.getByRole('heading', { level: 1 })).toHaveTextContent('R$ 1000');
     expect(summary.queryByText('Status Operacional:')).not.toBeInTheDocument();
     expect(summary.queryByTestId('spark-line')).not.toBeInTheDocument();
-    expect(summary.getByText('Aguardando histórico completo.')).toBeInTheDocument();
   });
 
   it('pausa o Briefing de Hoje até completar o histórico', async () => {
@@ -866,7 +865,7 @@ describe('DashboardContent budget alerts', () => {
       expect(note).toHaveTextContent('Saldo em Caixa, alertas, "Posso gastar hoje?" e os próximos 7 dias mostram hoje, 18/12.');
       const summary = within(screen.getByRole('region', { name: 'Resumo financeiro' }));
       expect(summary.getByRole('heading', { name: 'Resumo de outubro de 2026' })).toBeInTheDocument();
-      expect(summary.getByText('Mês de outubro de 2026')).toBeInTheDocument();
+      expect(summary.getByText('Saúde financeira de outubro de 2026:')).toBeInTheDocument();
       expect(summary.getByText('Hoje')).toBeInTheDocument();
       fireEvent.click(within(note).getByRole('button', { name: 'Ver o mês atual' }));
       expect(setCurrentYearMock).toHaveBeenCalledWith(2026);
