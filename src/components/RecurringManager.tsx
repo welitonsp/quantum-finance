@@ -1,7 +1,7 @@
 import { DATA_BACKEND } from '../shared/config/backend';
 import { todayLocalISO } from '../shared/lib/txDate';
 import { useState, useMemo, useId } from 'react';
-import { Plus, Trash2, Repeat, AlertTriangle, X, CheckCircle2, Pause, Play, Clock } from 'lucide-react';
+import { Plus, Trash2, Repeat, AlertTriangle, X, CheckCircle2, Pause, Play, Clock, CreditCard as CardIcon } from 'lucide-react';
 import { useRecurring } from '../hooks/useRecurring';
 import { useCategories } from '../hooks/useCategories';
 import { logSanitizedFirebaseError } from '../shared/lib/firebaseErrorHandling';
@@ -65,6 +65,9 @@ export default function RecurringManager({ uid, accounts = [], creditCards = [] 
     [creditCards],
   );
   const cardName = useMemo(() => new Map(creditCards.map(c => [c.id, c.name])), [creditCards]);
+  const selectedCard = newAccountId.startsWith(CARD_PREFIX)
+    ? cardsForRecurring.find(c => c.id === newAccountId.slice(CARD_PREFIX.length))
+    : undefined;
 
   // Receitas fixas (ex.: salário) não somam no impacto das despesas.
   const resumo = useMemo(() => summarizeRecurring(recurringTasks), [recurringTasks]);
@@ -234,6 +237,11 @@ export default function RecurringManager({ uid, accounts = [], creditCards = [] 
                         </div>
                         <div className="flex items-center gap-2 mt-1.5">
                           <span className="text-[11px] font-semibold bg-quantum-bgSecondary text-quantum-fg px-2 py-0.5 rounded border border-quantum-border">{item.category}</span>
+                          {item.cardId && cardName.get(item.cardId) && (
+                            <span className="text-[11px] font-semibold bg-violet-500/10 text-violet-400 border border-violet-500/25 px-2 py-0.5 rounded flex items-center gap-1">
+                              <CardIcon className="w-3 h-3" aria-hidden="true" /> {cardName.get(item.cardId)}
+                            </span>
+                          )}
                           <span className="text-[11px] font-semibold bg-quantum-accent/30 text-quantum-accent border border-quantum-accent/50 px-2 py-0.5 rounded">
                             {item.frequency === 'anual' && item.dueMonth
                               ? `Anual · ${['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'][(item.dueMonth - 1)] ?? ''} dia ${item.dueDay}`
@@ -247,9 +255,6 @@ export default function RecurringManager({ uid, accounts = [], creditCards = [] 
                               : ''}
                             {item.accountId && accountName.get(item.accountId)
                               ? ` · ${accountName.get(item.accountId)}`
-                              : ''}
-                            {item.cardId && cardName.get(item.cardId)
-                              ? ` · cartão ${cardName.get(item.cardId)}`
                               : ''}
                           </span>
                         </div>
@@ -406,6 +411,12 @@ export default function RecurringManager({ uid, accounts = [], creditCards = [] 
                   </select>
                 </div>
               </div>
+              {selectedCard && (
+                <p className="-mt-2 flex items-center gap-1.5 text-xs text-quantum-fgMuted" aria-live="polite">
+                  <CardIcon className="w-3.5 h-3.5 text-violet-400" aria-hidden="true" />
+                  Entra na fatura do {selectedCard.name}: fecha dia {selectedCard.closingDay}, vence dia {selectedCard.dueDay}.
+                </p>
+              )}
 
               <div className="pt-4">
                 <button type="submit" disabled={isProcessing} className="w-full bg-quantum-accent hover:bg-quantum-accent text-[var(--q-on-accent)] font-semibold py-3.5 rounded-xl transition-colors disabled:opacity-50 active:scale-[0.98]">

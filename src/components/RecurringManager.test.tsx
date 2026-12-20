@@ -125,7 +125,8 @@ describe('RecurringManager — leitura', () => {
   it('mostra o cartão da despesa fixa', () => {
     hook.state.recurringTasks = [task({ id: 'c', description: 'Streaming fictício', dueDay: 5, cardId: 'card-1' })];
     render(<RecurringManager uid="u1" accounts={accounts} creditCards={cards} />);
-    expect(screen.getByText('Mensal · dia 5 · cartão Visa Fictício')).toBeInTheDocument();
+    expect(screen.getByText('Mensal · dia 5')).toBeInTheDocument();
+    expect(screen.getByText('Visa Fictício')).toBeInTheDocument();
   });
 
   it('descreve vencimento anual, regra de dia útil e conta', () => {
@@ -202,6 +203,7 @@ describe('RecurringManager — cadastro', () => {
       expect(within(onde).getByText('Visa Fictício')).toBeInTheDocument();
       expect(within(onde).queryByText('Cartão Inativo')).not.toBeInTheDocument();
       fireEvent.change(onde, { target: { value: 'card:card-1' } });
+      expect(screen.getByText('Entra na fatura do Visa Fictício: fecha dia 29, vence dia 10.')).toBeInTheDocument();
       fireEvent.click(f.submit);
       await waitFor(() => expect(hook.state.addRecurring).toHaveBeenCalledTimes(1));
       expect(hook.state.addRecurring.mock.calls[0]?.[0]).toMatchObject({ accountId: null, cardId: 'card-1' });
