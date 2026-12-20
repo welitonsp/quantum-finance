@@ -42,7 +42,7 @@ import {
 import { hasConflictingOFXHistory, prepareStatementRows } from './import/prepareStatementRows';
 import { processResolvedImportBatch } from './import/processResolvedImportBatch';
 import {
-  cardIdFromTarget, cardTarget, guessInvoiceCompetencia, invoiceOptions, looksLikeCardStatement,
+  cardIdFromTarget, cardTarget, competenciaForDueDate, guessInvoiceCompetencia, invoiceOptions, looksLikeCardStatement,
   prepareCardStatementRows, type CardStatementPrepared,
 } from './import/cardStatementImport';
 import { invoiceCompetenciaForDate } from '../../lib/cardProjection';
@@ -55,6 +55,8 @@ import { PreviewPanel } from './import/PreviewPanel';
 import { SuccessPanel } from './import/SuccessPanel';
 import { ErrorPanel }   from './import/ErrorPanel';
 import { PasswordPanel } from './import/PasswordPanel';
+import { CardInvoiceCheck } from './import/CardInvoiceCheck';
+import type { CardInvoiceSummary } from '../../shared/lib/itauCardInvoice';
 import {
   getUserFriendlyErrorMessage,
   logSanitizedFirebaseError,
@@ -109,6 +111,8 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
     rows: ParsedTransaction[];
     file: File;
     balance: OFXStatementBalance | null;
+    /** Resumo da fatura do cartão quando o leitor do banco reconheceu o arquivo (Itaú). */
+    cardInvoice: CardInvoiceSummary | null;
   } | null>(null);
 
   const fileInputRef   = useRef<HTMLInputElement>(null);
@@ -155,8 +159,11 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
     setCardImportNote(null);
     const cardId = cardIdFromTarget(target);
     const card = cardId ? activeCards.find(c => c.id === cardId) : undefined;
+    // O vencimento impresso na fatura decide; sem ele, a data da maioria das compras.
+    const dueDateISO = (rows as { cardInvoice?: CardInvoiceSummary | null }).cardInvoice?.dueDateISO ?? null;
     setCardInvoice(card
-      ? guessInvoiceCompetencia(rows, card.closingDay) ?? invoiceCompetenciaForDate(todayLocalISO(), card.closingDay)
+      ? (dueDateISO ? competenciaForDueDate(card, dueDateISO) : null)
+        ?? guessInvoiceCompetencia(rows, card.closingDay) ?? invoiceCompetenciaForDate(todayLocalISO(), card.closingDay)
       : '');
   }, [activeCards]);
   const [invoiceLinks, setInvoiceLinks] = useState<Record<string, string>>({});
@@ -195,6 +202,8 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
           if (found) break;
         }
       }
+      // Categoria impressa pelo banco na fatura (Itaú): depois das regras e do dicionário.
+      if (!found && tx._bankCategory) { tx.category = tx._bankCategory as AllowedCategory; found = true; }
       if (!found && isExpense(tx.type)) forAI.push(tx);
     });
     return forAI;
@@ -277,7 +286,10 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
     setCardImportNote(null);
 
     try {
-      type ParsedWithBalance = ParsedTransaction[] & { statementBalance?: OFXStatementBalance | null };
+      type ParsedWithBalance = ParsedTransaction[] & {
+        statementBalance?: OFXStatementBalance | null;
+        cardInvoice?: CardInvoiceSummary | null;
+      };
       let parsed: ParsedWithBalance;
       try {
         parsed = customMapping
@@ -337,7 +349,7 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
         ? cardTarget(onlyCard.id)
         : defaultImportAccount(accounts, balance !== null), parsed);
 
-      setParsedStatement({ rows: parsed, file, balance });
+      setParsedStatement({ rows: parsed, file, balance, cardInvoice: parsed.cardInvoice ?? null });
       setStatus('account_selection');
     } catch (rawErr) {
       logSanitizedFirebaseError('import_parse', rawErr);
@@ -732,6 +744,9 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
                                 </optgroup>
                               )}
                             </select>
+                          {parsedStatement?.cardInvoice && (
+                            <CardInvoiceCheck summary={parsedStatement.cardInvoice} />
+                          )}
                           {targetCard && (
                             <>
                               <label htmlFor="import-card-invoice" className="block text-xs font-semibold text-quantum-fgMuted">
