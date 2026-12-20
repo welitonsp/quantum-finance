@@ -143,7 +143,9 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
     [status, preview, cards, existingTransactions, targetCardId],
   );
   const cardInvoiceOptions = useMemo(
-    () => (targetCard && cardInvoice ? invoiceOptions(targetCard, cardInvoice) : []),
+    () => (targetCard && cardInvoice
+      ? invoiceOptions(targetCard, cardInvoice, parsedStatement?.rows ?? [], todayLocalISO())
+      : []),
     // As opções andam em volta da fatura sugerida quando o cartão muda, não a cada escolha.
     [targetCard],
   );

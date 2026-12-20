@@ -78,6 +78,16 @@ describe('escolha da fatura', () => {
     expect(options).toHaveLength(15);
   });
 
+  it('arquivo só de parcelas antigas ainda deixa escolher a fatura atual', () => {
+    const rows = [row('p', { date: '2026-05-12' })];
+    const guess = guessInvoiceCompetencia(rows, 29)!;
+    expect(guess).toBe('2026-04');
+    const options = invoiceOptions(card, guess, rows, '2026-12-19');
+    expect(options[0]!.competencia).toBe('2027-01');
+    expect(options.some(o => o.competencia === '2026-10')).toBe(true);
+    expect(options[options.length - 1]!.competencia).toBe('2025-04');
+  });
+
   it('entrada genérica é pagamento; estorno claro não é', () => {
     expect(isCardStatementPayment(row('x', { type: 'entrada', description: 'PAGTO DEB AUTOMATICO' }))).toBe(true);
     expect(isCardStatementPayment(row('x', { type: 'entrada', description: 'CREDITO' }))).toBe(true);

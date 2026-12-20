@@ -81,10 +81,31 @@ export interface InvoiceOption { competencia: string; dueDateISO: string; label:
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 
-/** Faturas para escolher: 12 meses antes da sugerida até 2 depois, mais nova primeiro. */
-export function invoiceOptions(card: CardForImport, around: string): InvoiceOption[] {
+/**
+ * Faturas para escolher, mais nova primeiro: de 12 meses antes da sugerida até
+ * 2 depois da mais recente entre a sugerida, a da compra mais nova do arquivo
+ * e a fatura aberta hoje. Um arquivo só de parcelas antigas sugere uma fatura
+ * velha, e a certa ainda precisa estar na lista.
+ */
+export function invoiceOptions(
+  card: CardForImport,
+  around: string,
+  rows: readonly ParsedTransaction[] = [],
+  todayISO?: string,
+): InvoiceOption[] {
+  let newest = around;
+  for (const tx of rows) {
+    const date = dateOf(tx);
+    if (!VALID_DATE.test(date)) continue;
+    const comp = invoiceCompetenciaForDate(date, card.closingDay);
+    if (comp > newest) newest = comp;
+  }
+  if (todayISO && VALID_DATE.test(todayISO.slice(0, 10))) {
+    const current = invoiceCompetenciaForDate(todayISO.slice(0, 10), card.closingDay);
+    if (current > newest) newest = current;
+  }
   const out: InvoiceOption[] = [];
-  for (let delta = 2; delta >= -12; delta--) {
+  for (let delta = monthsBetween(around, newest) + 2; delta >= -12; delta--) {
     const competencia = shiftMonth(around, delta);
     const dueDateISO = closedInvoiceDueDate(shiftMonth(competencia, 1), card.closingDay, card.dueDay);
     const [y, m, d] = dueDateISO.split('-');
