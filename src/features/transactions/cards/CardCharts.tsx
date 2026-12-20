@@ -1,16 +1,17 @@
 // src/features/transactions/cards/CardCharts.tsx
-// Gráficos da tela do cartão: fatura por categoria, evolução das faturas,
+// Gráficos da tela do cartão: evolução por categoria, fatura por categoria,
 // fatura x valor pago e parcelas futuras. O limite usado já aparece no cartão.
 // Só leitura; os números vêm de cardCharts.ts (mesmas faturas da lista).
-import { Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { BarChart3, CalendarClock, PieChart as PieIcon, TrendingUp } from 'lucide-react';
+import { Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { BarChart3, CalendarClock, PieChart as PieIcon } from 'lucide-react';
 import { ChartCard } from '../../../shared/components/ui/ChartCard';
 import { fromCentavos } from '../../../shared/schemas/financialSchemas';
 import { formatCompactCurrency, formatCurrency } from '../../../utils/formatters';
 import type { CardStatementInvoice } from '../../../lib/cardStatement';
 import { futureCommitments, invoiceByCategory, invoiceHistory } from '../../../lib/cardCharts';
+import CardCategoryEvolution from './CardCategoryEvolution';
+import { categoryHex } from './categoryColors';
 
-const COLORS = ['#2563eb', '#7c3aed', '#0e7490', '#b45309', '#db2777', '#64748b'];
 const chargesColor = 'var(--q-badge-danger-fg)';
 const paidColor = 'var(--q-badge-success-fg)';
 const tooltipStyle = { background: 'var(--q-card)', border: '1px solid var(--q-border)', borderRadius: 12, color: 'var(--q-fg)' };
@@ -64,6 +65,8 @@ export default function CardCharts({ invoices, selected, title, currentCompetenc
 
   return (
     <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+      <CardCategoryEvolution invoices={invoices} currentCompetencia={currentCompetencia} />
+
       <ChartCard
         title="Fatura por categoria"
         subtitle={title}
@@ -77,33 +80,11 @@ export default function CardCharts({ invoices, selected, title, currentCompetenc
           <ResponsiveContainer width="100%" height={220} minWidth={1}>
             <PieChart>
               <Pie data={slices.map(s => ({ name: s.category, value: fromCentavos(s.cents) }))} dataKey="value" nameKey="name" innerRadius={50} outerRadius={85} paddingAngle={2} isAnimationActive={false}>
-                {slices.map((s, i) => <Cell key={s.category} fill={COLORS[i % COLORS.length] ?? '#64748b'} stroke="var(--q-card)" strokeWidth={2} />)}
+                {slices.map(s => <Cell key={s.category} fill={categoryHex(s.category)} stroke="var(--q-card)" strokeWidth={2} />)}
               </Pie>
               <Tooltip contentStyle={tooltipStyle} formatter={money} />
               <Legend wrapperStyle={{ fontSize: 11 }} />
             </PieChart>
-          </ResponsiveContainer>
-        )}
-      </ChartCard>
-
-      <ChartCard
-        title="Evolução das faturas"
-        subtitle="Compras de cada fatura, últimos 12 meses"
-        icon={TrendingUp}
-        summary={hasPurchaseHistory ? history.map(p => `${p.label} ${brl(p.chargesCents)}`).join('; ') : 'Sem compras lançadas nas faturas.'}
-        details={hasPurchaseHistory && (
-          <ValuesTable caption="Compras por fatura" head={['Fatura', 'Compras']} rows={history.map(p => [p.label, brl(p.chargesCents)])} />
-        )}
-      >
-        {!hasPurchaseHistory ? <Empty text="Sem compras lançadas nas faturas." /> : (
-          <ResponsiveContainer width="100%" height={220} minWidth={1}>
-            <LineChart data={historyData} margin={{ left: 4, right: 8 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="var(--q-border)" vertical={false} />
-              <XAxis dataKey="label" tick={axisTick} />
-              <YAxis tick={axisTick} tickFormatter={v => formatCompactCurrency(Number(v))} width={56} />
-              <Tooltip contentStyle={tooltipStyle} formatter={money} />
-              <Line type="monotone" dataKey="compras" name="Compras" stroke={chargesColor} strokeWidth={2.5} dot isAnimationActive={false} />
-            </LineChart>
           </ResponsiveContainer>
         )}
       </ChartCard>

@@ -7,6 +7,7 @@ import { ChevronDown, ScanSearch, TrendingDown, TrendingUp } from 'lucide-react'
 import type { CardStatementInvoice } from '../../../lib/cardStatement';
 import { changePct, invoiceBreakdown, type CategoryLine } from '../../../lib/cardInsights';
 import { getCategoryBadgeClass } from '../../../shared/lib/categoryStyles';
+import { categoryBarClass } from './categoryColors';
 import { fromCentavos } from '../../../shared/schemas/financialSchemas';
 import { formatCurrency } from '../../../utils/formatters';
 import { getTransactionAbsCentavos, isIncome } from '../../../utils/transactionUtils';
@@ -14,21 +15,7 @@ import { getTransactionAbsCentavos, isIncome } from '../../../utils/transactionU
 const brl = (cents: number) => formatCurrency(fromCentavos(cents));
 const diaMes = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 
-// Cor da barra por categoria (classes escritas por inteiro para o Tailwind gerar).
-const BAR: Record<string, string> = {
-  'Alimentação': 'bg-amber-400',
-  'Restaurantes': 'bg-orange-400',
-  'Transporte': 'bg-blue-400',
-  'Assinaturas': 'bg-cyan-400',
-  'Saúde': 'bg-rose-400',
-  'Moradia': 'bg-orange-400',
-  'Educação': 'bg-indigo-400',
-  'Lazer': 'bg-pink-400',
-  'Vestuário': 'bg-purple-400',
-  'Impostos/Taxas': 'bg-red-400',
-  'Tarifas Bancárias': 'bg-red-400',
-};
-const barClass = (category: string) => BAR[category] ?? 'bg-slate-400';
+const barClass = categoryBarClass;
 
 /** "R$ 120,00 a mais que a anterior (+15%)" — gasto que sobe em vermelho, que cai em verde. */
 function Change({ value, base, label }: { value: number; base: number | null; label: string }) {

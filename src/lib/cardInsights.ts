@@ -193,3 +193,115 @@ export function cardLimitAndDates(input: LimitInput, todayISO: string): CardLimi
     bestDayDueISO,
   };
 }
+
+// ─── Lote D: evolução por categoria ──────────────────────────────────────────
+// Ideias: evolução de 6 meses do cartão (Mobills), tendência por categoria e
+// mês atual x média (Monarch), períodos de 6/12 meses (YNAB) e gastos futuros
+// marcados à parte no gráfico (Spendee).
+
+export type EvolutionKind = 'passada' | 'atual' | 'futura';
+
+export interface EvolutionMonth {
+  competencia: string;
+  /** "jan/27": mês em que a fatura vence. */
+  label: string;
+  kind: EvolutionKind;
+  /** Compras menos estornos da fatura. */
+  totalCents: number;
+  /** Valor por categoria (as do topo e "Outras"); 0 quando não houve. */
+  byCategory: Record<string, number>;
+}
+
+export interface CategoryEvolution {
+  /** Categorias do gráfico, da maior para a menor no período; "Outras" por último. */
+  categories: string[];
+  months: EvolutionMonth[];
+  /** Fatura atual (aberta), quando está no período. */
+  currentCents: number | null;
+  /** Média das faturas passadas do período com compras; null sem elas. */
+  averageCents: number | null;
+  averageOf: number;
+}
+
+const MESES_CURTOS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+const monthLabel = (inv: CardStatementInvoice) => {
+  const ref = inv.dueDateISO ?? inv.closingDateISO;
+  return `${MESES_CURTOS[Number(ref.slice(5, 7)) - 1] ?? '?'}/${ref.slice(2, 4)}`;
+};
+
+/**
+ * Faturas dos últimos `months` meses até a atual, por categoria, mais até
+ * `futureMonths` faturas futuras com parcelas já lançadas. O período começa
+ * na primeira fatura com compras: meses antes de qualquer compra lançada não
+ * viram barras zeradas.
+ */
+export function categoryEvolution(
+  invoices: readonly CardStatementInvoice[],
+  currentCompetencia: string,
+  months = 6,
+  maxCategories = 5,
+  futureMonths = 3,
+): CategoryEvolution {
+  const oldest = shiftMonth(currentCompetencia, -(months - 1));
+  const lastFuture = shiftMonth(currentCompetencia, futureMonths);
+  const inWindow = invoices
+    .filter(inv => inv.competencia >= oldest && inv.competencia <= lastFuture && hasPurchases(inv))
+    .sort((a, b) => a.competencia.localeCompare(b.competencia));
+  if (inWindow.length === 0) return { categories: [], months: [], currentCents: null, averageCents: null, averageOf: 0 };
+
+  // Ranking das categorias pelo que já passou (passadas + atual); só futuras, pelo futuro.
+  const realized = inWindow.filter(inv => inv.competencia <= currentCompetencia);
+  const rankBase = realized.length > 0 ? realized : inWindow;
+  const totals = new Map<string, number>();
+  for (const inv of rankBase) for (const [cat, v] of byCategory(inv)) totals.set(cat, (totals.get(cat) ?? 0) + v);
+  const ranked = [...totals.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'pt-BR')).map(([c]) => c);
+  const allCats = new Set<string>();
+  for (const inv of inWindow) for (const cat of byCategory(inv).keys()) allCats.add(cat);
+  for (const cat of allCats) if (!ranked.includes(cat)) ranked.push(cat);
+  const top = ranked.length > maxCategories ? ranked.slice(0, maxCategories - 1) : ranked;
+  const hasOther = ranked.length > top.length;
+  const categories = hasOther ? [...top, 'Outras'] : top;
+
+  // Meses seguidos do primeiro com compras até o último (atual ou futura), sem buracos.
+  const byComp = new Map(inWindow.map(inv => [inv.competencia, inv]));
+  const first = inWindow[0]!.competencia;
+  const last = inWindow[inWindow.length - 1]!.competencia;
+  const end = last > currentCompetencia ? last : currentCompetencia;
+  // Mês sem fatura: o rótulo usa a mesma distância entre início e vencimento das outras.
+  const sample = inWindow[0]!;
+  const ref = (sample.dueDateISO ?? sample.closingDateISO).slice(0, 7);
+  const [ry, rm] = ref.split('-').map(Number) as [number, number];
+  const [sy, sm] = sample.competencia.split('-').map(Number) as [number, number];
+  const dueOffset = (ry - sy) * 12 + (rm - sm);
+  const out: EvolutionMonth[] = [];
+  for (let comp = first; comp <= end; comp = shiftMonth(comp, 1)) {
+    const inv = byComp.get(comp) ?? invoices.find(i => i.competencia === comp);
+    const kind: EvolutionKind = comp < currentCompetencia ? 'passada' : comp === currentCompetencia ? 'atual' : 'futura';
+    const row: Record<string, number> = Object.fromEntries(categories.map(c => [c, 0]));
+    let total = 0;
+    if (inv) {
+      for (const [cat, v] of byCategory(inv)) {
+        const key = top.includes(cat) ? cat : 'Outras';
+        row[key] = (row[key] ?? 0) + v;
+        total += v;
+      }
+    }
+    let label: string;
+    if (inv) label = monthLabel(inv);
+    else {
+      const due = shiftMonth(comp, dueOffset);
+      label = `${MESES_CURTOS[Number(due.slice(5, 7)) - 1] ?? '?'}/${due.slice(2, 4)}`;
+    }
+    out.push({ competencia: comp, label, kind, totalCents: total, byCategory: row });
+  }
+
+  const past = out.filter(m => m.kind === 'passada' && m.totalCents !== 0);
+  const current = out.find(m => m.kind === 'atual');
+  return {
+    categories,
+    months: out,
+    currentCents: current ? current.totalCents : null,
+    averageCents: past.length > 0 ? Math.round(past.reduce((s, m) => s + m.totalCents, 0) / past.length) : null,
+    averageOf: past.length,
+  };
+}

@@ -84,7 +84,7 @@ describe('CardStatementPanel — gráficos', () => {
     render(<CardStatementPanel card={card} transactions={transactions} todayISO="2026-12-19" onClose={vi.fn()} />);
     const categorias = screen.getByRole('img', { name: /^Fatura por categoria/ });
     expect(categorias).toHaveAccessibleName(/Mercado R\$\s?100,00; Saúde R\$\s?50,00/);
-    expect(screen.getByRole('img', { name: /^Evolução das faturas/ })).toHaveAccessibleName(/dez\/26 R\$\s?100,00; jan\/27 R\$\s?150,00/);
+    expect(screen.getByRole('img', { name: /^Evolução por categoria/ })).toHaveAccessibleName(/dez\/26: R\$\s?100,00; jan\/27: R\$\s?150,00/);
     expect(screen.getByRole('img', { name: /^Fatura x valor pago/ })).toHaveAccessibleName(/dez\/26: compras R\$\s?100,00, pago R\$\s?100,00/);
     expect(screen.getByRole('img', { name: /^Parcelas futuras/ })).toHaveAccessibleName(/Nenhuma parcela futura/);
   });
@@ -134,5 +134,31 @@ describe('Raio-X da fatura e limite (gestão do cartão)', () => {
   it('cartão sem compras: a faixa de limite e datas aparece mesmo assim', () => {
     render(<CardStatementPanel card={cardWithLimit} transactions={[]} todayISO="2026-12-19" onClose={vi.fn()} />);
     expect(screen.getByRole('group', { name: 'Limite e datas do cartão' })).toBeInTheDocument();
+  });
+});
+
+describe('Evolução por categoria (lote D)', () => {
+  const comFuturas = [
+    ...transactions,
+    tx('parcela', { description: 'CURSO 02/03', date: '2026-12-30', category: 'Educação', value_cents: 3_000 as Centavos }),
+  ];
+
+  it('compara a fatura atual com a média e marca as parcelas futuras', () => {
+    render(<CardStatementPanel card={card} transactions={comFuturas} todayISO="2026-12-19" onClose={vi.fn()} />);
+    const grafico = screen.getByRole('img', { name: /^Evolução por categoria/ }).closest('figure') as HTMLElement;
+    expect(within(grafico).getByText(/Fatura atual/)).toHaveTextContent(/R\$\s?150,00/);
+    expect(within(grafico).getByText(/acima da média da fatura anterior \(\+50%\)/)).toBeInTheDocument();
+    expect(within(grafico).getByText(/Barras listradas/)).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: /^Evolução por categoria/ })).toHaveAccessibleName(/fev\/27 \(parcelas\): R\$\s?30,00/);
+  });
+
+  it('troca entre 6 e 12 meses', () => {
+    render(<CardStatementPanel card={card} transactions={comFuturas} todayISO="2026-12-19" onClose={vi.fn()} />);
+    const seis = screen.getByRole('button', { name: '6 meses' });
+    const doze = screen.getByRole('button', { name: '12 meses' });
+    expect(seis).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(doze);
+    expect(doze).toHaveAttribute('aria-pressed', 'true');
+    expect(seis).toHaveAttribute('aria-pressed', 'false');
   });
 });
