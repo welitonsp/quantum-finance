@@ -165,11 +165,49 @@ describe('Evolução por categoria (lote D)', () => {
 
   it('troca entre 6 e 12 meses', () => {
     render(<CardStatementPanel card={card} transactions={comFuturas} todayISO="2026-12-19" onClose={vi.fn()} />);
-    const seis = screen.getByRole('button', { name: '6 meses' });
-    const doze = screen.getByRole('button', { name: '12 meses' });
+    const grafico = screen.getByRole('img', { name: /^Evolução por categoria/ }).closest('figure') as HTMLElement;
+    const seis = within(grafico).getByRole('button', { name: '6 meses' });
+    const doze = within(grafico).getByRole('button', { name: '12 meses' });
     expect(seis).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(doze);
     expect(doze).toHaveAttribute('aria-pressed', 'true');
     expect(seis).toHaveAttribute('aria-pressed', 'false');
+  });
+});
+
+describe('Assinaturas e lojas (lote E)', () => {
+  const comAssinaturas = [
+    ...transactions,
+    tx('n1', { description: 'NETFLIX.COM', date: '2026-10-12', value_cents: 3_990 as Centavos, category: 'Lazer' }),
+    tx('n2', { description: 'NETFLIX.COM', date: '2026-11-12', value_cents: 3_990 as Centavos, category: 'Lazer' }),
+    tx('n3', { description: 'PAYPAL *NETFLIX.COM', date: '2026-12-12', value_cents: 4_490 as Centavos, category: 'Lazer' }),
+    tx('cafe', { description: 'PADARIA PAO', date: '2026-12-13', value_cents: 1_200 as Centavos, category: 'Alimentação' }),
+  ];
+
+  it('mostra a cobrança que se repete com custo por mês e por ano e o aumento', () => {
+    render(<CardStatementPanel card={card} transactions={comAssinaturas} todayISO="2026-12-19" onClose={vi.fn()} />);
+    const secao = screen.getByRole('region', { name: 'Assinaturas e lojas' });
+    const lista = within(secao).getByRole('list', { name: 'Cobranças que se repetem' });
+    expect(within(lista).getByText('Netflix')).toBeInTheDocument();
+    expect(within(lista).getByText(/subiu de R\$\s?39,90/)).toBeInTheDocument();
+    expect(within(secao).getByText(/por ano em 1 cobrança/)).toHaveTextContent(/R\$\s?538,80/);
+    expect(within(secao).getByText(/1 cobrança subiu de preço/)).toBeInTheDocument();
+  });
+
+  it('mostra as lojas onde mais gasta, os pequenos gastos e troca o período', () => {
+    render(<CardStatementPanel card={card} transactions={comAssinaturas} todayISO="2026-12-19" onClose={vi.fn()} />);
+    const secao = screen.getByRole('region', { name: 'Assinaturas e lojas' });
+    const lojas = within(secao).getByRole('list', { name: 'Lojas onde você mais gasta' });
+    expect(within(lojas).getAllByRole('listitem')[0]).toHaveTextContent(/Netflix.*R\$\s?124,70.*3 compras/);
+    expect(within(secao).getByText(/Pequenos gastos de até/)).toHaveTextContent(/1 compra soma R\$\s?12,00/);
+    const doze = within(secao).getByRole('button', { name: '12 meses' });
+    fireEvent.click(doze);
+    expect(doze).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('sem cobrança repetida explica quando ela aparece', () => {
+    render(<CardStatementPanel card={card} transactions={transactions} todayISO="2026-12-19" onClose={vi.fn()} />);
+    const secao = screen.getByRole('region', { name: 'Assinaturas e lojas' });
+    expect(within(secao).getByText(/Nenhuma cobrança que se repete por enquanto/)).toBeInTheDocument();
   });
 });
