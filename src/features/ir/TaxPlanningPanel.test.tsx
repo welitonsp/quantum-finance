@@ -53,6 +53,9 @@ describe('TaxPlanningPanel', () => {
     fireEvent.change(screen.getByLabelText('Quem (só para identificar aqui)'), { target: { value: 'Pessoa B' } });
     fireEvent.change(screen.getByLabelText('Rendimentos tributáveis da pessoa no ano'), { target: { value: '60.000,00' } });
     expect(screen.queryByText('Pessoa B: declarar separado')).not.toBeInTheDocument();
+    expect(confirmPerson).toBeDisabled();
+    const other = screen.getByLabelText(/Outros rendimentos da pessoa/);
+    fireEvent.change(other, { target: { value: '0' } });
     fireEvent.click(confirmPerson);
     expect(screen.getByText('Pessoa B: declarar separado')).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Rendimentos tributáveis da pessoa no ano'), { target: { value: '0' } });
@@ -60,6 +63,10 @@ describe('TaxPlanningPanel', () => {
     expect(screen.queryByText('Pessoa B: declarar separado')).not.toBeInTheDocument();
     fireEvent.click(confirmPerson);
     expect(screen.getByText('Declarar Pessoa B como dependente')).toBeInTheDocument();
+    fireEvent.change(other, { target: { value: '480.000,01' } });
+    expect(confirmPerson).not.toBeChecked();
+    fireEvent.click(confirmPerson);
+    expect(screen.getByText('Comparação de dependente indisponível')).toBeInTheDocument();
   });
 
   it('valor inválido na comparação avisa', () => {

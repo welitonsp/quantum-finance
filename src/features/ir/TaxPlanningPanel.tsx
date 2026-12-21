@@ -6,10 +6,11 @@ import { parseBRLToCents } from '../transactions/transactionGroupUtils';
 import type { AnnualInput } from './tax/taxEngine';
 import { planTaxes, type DependentCandidate, type PlanRecommendation, type PlanStatus } from './tax/taxPlanning';
 
-type CandidateField = 'taxable' | 'withholding' | 'official' | 'health' | 'education';
+type CandidateField = 'taxable' | 'other' | 'withholding' | 'official' | 'health' | 'education';
 
 const CANDIDATE_LABELS: Record<CandidateField, string> = {
   taxable: 'Rendimentos tributáveis da pessoa no ano',
+  other: 'Outros rendimentos da pessoa no ano, inclusive isentos e 13º',
   withholding: 'Imposto retido da pessoa',
   official: 'Previdência oficial da pessoa (INSS)',
   health: 'Despesas médicas da pessoa',
@@ -23,7 +24,7 @@ const STATUS_LABEL: Record<PlanStatus, string> = {
   NOT_SUPPORTED: 'Não suportado',
 };
 
-const EMPTY: Record<CandidateField, string> = { taxable: '', withholding: '', official: '', health: '', education: '' };
+const EMPTY: Record<CandidateField, string> = { taxable: '', other: '', withholding: '', official: '', health: '', education: '' };
 
 const brasiliaYear = new Intl.DateTimeFormat('en-US', { year: 'numeric', timeZone: 'America/Sao_Paulo' });
 
@@ -68,10 +69,10 @@ export default function TaxPlanningPanel({ input, asOf }: { input: AnnualInput; 
     };
     const value: DependentCandidate = {
       label: name.trim() || 'Pessoa comparada',
-      taxableIncomeCents: money('taxable'), withholdingCents: money('withholding'),
+      taxableIncomeCents: money('taxable'), otherIncomeCents: money('other'), withholdingCents: money('withholding'),
       officialPensionCents: money('official'), healthCents: money('health'), educationCents: money('education'),
     };
-    return { value: errors.length || !fields.taxable.trim() || !confirmed ? null : value, errors };
+    return { value: errors.length || !fields.taxable.trim() || !fields.other.trim() || !confirmed ? null : value, errors };
   }, [compare, fields, name, confirmed]);
 
   const recs = useMemo(
@@ -134,11 +135,11 @@ export default function TaxPlanningPanel({ input, asOf }: { input: AnnualInput; 
           ))}
         </div>
         <p className="mt-2 text-sm text-quantum-fgMuted">
-          Informe a renda tributável anual, inclusive se for zero. Os demais campos vazios contam como zero.
+          Preencha os dois campos de renda, mesmo quando o valor for zero. Não repita valores. Outros rendimentos entram só na triagem de altas rendas. Os demais campos vazios contam como zero.
           Se houver MEI, confira os rendimentos da pessoa antes de comparar.
         </p>
         <label className="mt-2 flex min-h-11 items-center gap-2 text-sm">
-          <input type="checkbox" checked={confirmed} disabled={!fields.taxable.trim() || candidate.errors.length > 0}
+          <input type="checkbox" checked={confirmed} disabled={!fields.taxable.trim() || !fields.other.trim() || candidate.errors.length > 0}
             onChange={e => setConfirmedFor(e.target.checked ? input : null)} />
           Conferi a elegibilidade, a renda e as despesas. A pessoa ainda não está incluída no ajuste nem em outra declaração.
         </label>

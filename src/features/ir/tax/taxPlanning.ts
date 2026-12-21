@@ -40,6 +40,8 @@ export interface PlanRecommendation {
 export interface DependentCandidate {
   label: string;
   taxableIncomeCents: number;
+  /** Fora do ajuste, inclusive 13º. Usado somente na triagem. */
+  otherIncomeCents?: number;
   withholdingCents: number;
   officialPensionCents?: number;
   healthCents?: number;
@@ -97,6 +99,7 @@ function dependentRecommendation(base: AnnualInput, baseResult: AnnualResult, c:
   const joint = computeAnnualAdjustment({
     ...base,
     taxableIncomeCents: base.taxableIncomeCents + c.taxableIncomeCents,
+    otherIncomeCents: (base.otherIncomeCents ?? 0) + (c.otherIncomeCents ?? 0),
     withholdingCents: base.withholdingCents + c.withholdingCents,
     officialPensionCents: (base.officialPensionCents ?? 0) + (c.officialPensionCents ?? 0),
     healthCents: (base.healthCents ?? 0) + (c.healthCents ?? 0),
@@ -106,6 +109,7 @@ function dependentRecommendation(base: AnnualInput, baseResult: AnnualResult, c:
   const separate = computeAnnualAdjustment({
     calendarYear: base.calendarYear,
     taxableIncomeCents: c.taxableIncomeCents,
+    otherIncomeCents: c.otherIncomeCents ?? 0,
     withholdingCents: c.withholdingCents,
     ...(c.officialPensionCents ? { officialPensionCents: c.officialPensionCents } : {}),
     ...(c.healthCents ? { healthCents: c.healthCents } : {}),
@@ -116,7 +120,7 @@ function dependentRecommendation(base: AnnualInput, baseResult: AnnualResult, c:
       id: `dependente-${i}`, title: 'Comparação de dependente indisponível',
       status: 'NOT_SUPPORTED', savingsCents: 0, outlayCents: 0, netBenefitCents: 0, deadline: null,
       explanation: 'Um dos cenários não pôde ser calculado por completo. Confira os rendimentos antes de comparar.',
-      cautions: [...joint.warnings, ...separate.warnings], references: [REF_DEPENDENT],
+      cautions: [...new Set([...joint.warnings, ...separate.warnings])], references: [REF_DEPENDENT],
     };
   }
   const separateTotal = tax(baseResult) + tax(separate);
@@ -140,7 +144,7 @@ function dependentRecommendation(base: AnnualInput, baseResult: AnnualResult, c:
     cautions: [
       'Quem entra como dependente tem todos os rendimentos e bens declarados pelo titular.',
       'Confira se a pessoa se enquadra como dependente (cônjuge, companheiro, filho e outras hipóteses do art. 35) e se não aparece em outra declaração.',
-      'Rendimento de MEI: só a parte tributável (lucro acima da parcela isenta e pró-labore) entra aqui.',
+      'Se houver MEI, separe a parcela tributável da isenta. Informe a isenta em outros rendimentos.',
     ],
     references: [REF_DEPENDENT],
   };

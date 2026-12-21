@@ -79,8 +79,18 @@ describe('planTaxes', () => {
   });
 });
 
-it('um cenário conjunto bloqueado não vira economia de imposto', () => {
-  const recs = planTaxes({ base: { ...base, taxableIncomeCents: 59_000_000 },
-    dependentCandidates: [{ label: 'Teste', taxableIncomeCents: 1_000_001, withholdingCents: 0 }] });
-  expect(recs.find(r => r.id === 'dependente-0')).toMatchObject({ status: 'NOT_SUPPORTED', savingsCents: 0 });
+it.each([
+  [1_000_001, 0, 0],
+  [0, 0, 1_000_001],
+  [0, 500_000, 500_001],
+])('bloqueia comparação acima do limite com tributáveis %i e outros rendimentos %i + %i', (taxable, own, other) => {
+  const compare = (amount: number) => planTaxes({
+    base: { ...base, taxableIncomeCents: 59_000_000, otherIncomeCents: own },
+    dependentCandidates: [{ label: 'Teste', taxableIncomeCents: taxable, otherIncomeCents: amount, withholdingCents: 0 }],
+  }).find(r => r.id === 'dependente-0');
+  expect(compare(other)).toMatchObject({ status: 'NOT_SUPPORTED', savingsCents: 0 });
+  if (other > 0) {
+    expect(compare(other - 1)?.status).toBe('ELIGIBLE');
+    expect(compare(other - 1)?.savingsCents).toBe(compare(0)?.savingsCents);
+  }
 });
