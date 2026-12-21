@@ -34,12 +34,15 @@ describe('Campos explícitos dos recibos', () => {
   });
 });
 
-it('sinaliza material na mesma cobrança do ensino e evita sugestão automática', () => {
-  const check = checkReceipt(receipt.replace('Paciente', 'Aluno') + ' Ensino fundamental e material escolar', { ...row, kind: 'education' });
+it.each(['material escolar', 'materiais escolares', 'transportes escolares', 'uniformes', 'cursos de idiomas',
+  'cursos de inglês', 'curso de idioma', 'aulas particulares'])('sinaliza %s na mesma cobrança do ensino', item => {
+  const check = checkReceipt(receipt.replace('Paciente', 'Aluno') + ' Ensino fundamental e ' + item, { ...row, kind: 'education' });
   expect(check.screening).toContain('Separe material');
   expect(check.needsItemization).toBe(true);
   expect(check.issues.length).toBeGreaterThan(0);
 });
-it('mantém conta médica com medicamentos para conferência', () => {
-  expect(checkReceipt(receipt + ' Consulta médica e medicamentos', row).screening).toContain('hospitalar');
+it.each(['medicamentos', 'farmácias', 'reembolsos'])('mantém conta médica com %s para conferência', item => {
+  const check = checkReceipt(receipt + ' Consulta médica e ' + item, row);
+  expect(check.screening).toContain('hospitalar');
+  expect(check.needsItemization).toBe(true);
 });
