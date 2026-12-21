@@ -283,6 +283,10 @@ describe('isInvoicePayment', () => {
   it('retorna false quando paidInvoiceMonth está ausente', () => {
     expect(isInvoicePayment(tx({}))).toBe(false);
   });
+
+  it('fatura sem compras lançadas: o pagamento continua contando como gasto', () => {
+    expect(isInvoicePayment(tx({ paidInvoiceMonth: '2026-06', invoiceWithoutDetail: true }))).toBe(false);
+  });
 });
 
 describe('isConsumptionExpense', () => {

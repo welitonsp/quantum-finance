@@ -192,7 +192,7 @@ function Reader({ uid, mode, onOpenInIR, onSwitchMode }: {
   return <>
     <div className={browsing ? '' : `space-y-3 ${moduleCard} p-4 sm:p-5`}>
       <div className="flex flex-wrap items-start justify-between gap-3">
-        {browsing ? <p className="self-center text-sm text-quantum-fgMuted">Folhas salvas · {mode === 'annual' ? 'Para incluir outro ano, importe a ficha e salve os meses.' : 'Importe um PDF para conferir uma nova folha.'}</p> : <div className="space-y-1">
+        {browsing ? <p className="self-center text-sm text-quantum-fgMuted">Folhas salvas · {mode === 'annual' ? 'Os contracheques salvos formam a ficha por ano e fonte. Use o PDF anual para conferir ou preencher meses ausentes.' : 'Salve o contracheque para atualizar a ficha anual e preparar o IR.'}</p> : <div className="space-y-1">
           <h3 className="text-sm font-semibold">{copy.title}</h3>
           <p className="text-sm text-quantum-fgMuted">{copy.hint}</p>
           {SAVE_ENABLED && <p className="text-xs text-quantum-fgMuted">A prévia do PDF é local. Salvar ou lançar valores exige sua confirmação.</p>}
@@ -233,7 +233,7 @@ function Reader({ uid, mode, onOpenInIR, onSwitchMode }: {
       <div className="grid gap-4 lg:grid-cols-2 [&>*]:min-w-0">
         <PayrollDeductionsReview preview={preview} format={format} />
         <div className="space-y-4">
-          {SAVE_ENABLED && <PayrollSavePanel uid={uid} preview={preview} onSaved={() => setHistoryVersion(v => v + 1)} />}
+          {SAVE_ENABLED && <PayrollSavePanel onOpenInIR={onOpenInIR} uid={uid} preview={preview} onSaved={() => setHistoryVersion(v => v + 1)} />}
           {SAVE_ENABLED && <PayrollLoansSync uid={uid} preview={preview} format={format} />}
           <Comparison primary={preview} />
         </div>

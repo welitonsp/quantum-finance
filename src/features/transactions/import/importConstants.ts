@@ -384,11 +384,18 @@ export function buildImportDedupeFingerprint(tx: Pick<Transaction, 'date' | 'des
 }
 
 /** Uma conta nova não tem histórico; "Sem conta" não consulta contas cadastradas. */
-export function scopeImportHistory<T extends Pick<Transaction, 'accountId' | 'isDeleted' | 'deletedAt'>>(
+export function scopeImportHistory<T extends Pick<Transaction, 'accountId' | 'cardId' | 'paidInvoiceMonth' | 'isDeleted' | 'deletedAt'>>(
   rows: readonly T[],
   accountId: string,
   includeDeleted = false,
 ): T[] {
   if (accountId === NEW_IMPORT_ACCOUNT) return [];
-  return rows.filter(row => (row.accountId || '') === accountId && (includeDeleted || (row.isDeleted !== true && !row.deletedAt)));
+  const live = (row: T) => includeDeleted || (row.isDeleted !== true && !row.deletedAt);
+  // Fatura importada no cartão: compara com o que já está no cartão (sem os
+  // pagamentos, que saem da conta).
+  if (accountId.startsWith('card:')) {
+    const cardId = accountId.slice('card:'.length);
+    return rows.filter(row => row.cardId === cardId && row.paidInvoiceMonth === undefined && live(row));
+  }
+  return rows.filter(row => (row.accountId || '') === accountId && live(row));
 }

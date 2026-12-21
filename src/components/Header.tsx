@@ -1,15 +1,17 @@
-import { useMemo, type Ref } from 'react';
+import { lazy, Suspense, useMemo, type Ref } from 'react';
 import {
   Menu, ChevronLeft, ChevronRight, Sun, Moon, Plus, Eye, EyeOff,
   Flame, CalendarClock, Wind, Command, ArrowRightLeft,
 } from 'lucide-react';
 import { motion } from 'framer-motion';
-import ImportButton from '../features/transactions/ImportButton';
 import { usePrivacy } from '../contexts/PrivacyContext';
 import type { ImportResult, Transaction } from '../shared/types/transaction';
 import { fromCentavos } from '../shared/types/money';
 import { computeTopBarMetrics, type TopBarMetrics } from '../lib/topBarMetrics';
 import { localToday } from '../lib/burnRate';
+
+// A importação (leitores de arquivo, conferência, modal) fica fora do pacote inicial.
+const ImportButton = lazy(() => import('../features/transactions/ImportButton'));
 
 const PAGE_TITLES: Record<string, string> = {
   dashboard:          'Hoje',
@@ -316,7 +318,9 @@ export default function Header({
         {currentPage === 'dashboard' && !isPrivacyMode && (
           <>
             <div className="hidden xl:block">
-              <ImportButton onImportTransactions={handleImport} uid={user?.uid} existingTransactions={transactions} userRules={userRules} />
+              <Suspense fallback={null}>
+                <ImportButton onImportTransactions={handleImport} uid={user?.uid} existingTransactions={transactions} userRules={userRules} />
+              </Suspense>
             </div>
             {onOpenTransferForm && (
               <button

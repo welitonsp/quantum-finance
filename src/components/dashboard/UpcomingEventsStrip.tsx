@@ -3,7 +3,7 @@ import { CalendarClock, CreditCard, Wallet } from 'lucide-react';
 
 import { formatBRL, toCentavos, type Centavos } from '../../shared/types/money';
 import type { RecurringTask, CreditCardWithMetrics, Transaction } from '../../shared/types/transaction';
-import { getTransactionAbsCentavos, isExpense, isIncome, isInvoicePayment } from '../../utils/transactionUtils';
+import { getTransactionAbsCentavos, isExpense, isIncome } from '../../utils/transactionUtils';
 import { hasPaymentDateThrough, invoiceCompetenciaForDate, isExplicitCardCreditLine } from '../../lib/cardProjection';
 import { cardDateForDay, nextCardMonthlyDate } from '../../lib/cardCalendar';
 import { nextPendingRecurringDueDate } from '../../features/simulation/recurringDueDate';
@@ -77,7 +77,9 @@ function invoiceAmountForCompetencia(
   for (const tx of transactions) {
     if (tx.cardId !== cardId || tx.isDeleted === true || tx.deletedAt) continue;
     const cents = getTransactionAbsCentavos(tx);
-    if (isInvoicePayment(tx)) {
+    // Aqui é a conta da fatura: pagamento ligado é sempre pagamento, com ou
+    // sem compras lançadas (a regra "fatura sem detalhe" só vale para gastos).
+    if (tx.paidInvoiceMonth !== undefined) {
       if (tx.paidInvoiceMonth === competencia && cents > 0) {
         if (!hasPaymentDateThrough(tx.date, todayISO)) return null;
         paymentsCents += cents;
@@ -210,8 +212,8 @@ export function UpcomingEventsStrip({
   if (events.length === 0 && !coverageNotice) return null;
 
   return (
-    <section aria-label="Próximos 7 dias" className={`rounded-[19px] border border-quantum-border bg-quantum-card px-5 pb-1 pt-4 sm:px-[21px] ${className}`}>
-      <h2 className="text-lg font-semibold tracking-tight text-quantum-fg">
+    <section aria-label="Próximos 7 dias" className={`rounded-xl border border-quantum-border bg-quantum-card px-4 pb-1 pt-4 ${className}`}>
+      <h2 className="text-sm font-semibold text-quantum-fg">
         Próximos 7 dias
       </h2>
       {coverageNotice && <p role="status" className="mt-1 text-[13px] text-quantum-fgMuted">{coverageNotice}</p>}

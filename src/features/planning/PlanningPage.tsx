@@ -2,6 +2,8 @@ import { PageHeader } from '../../shared/components/ui/PageHeader';
 import { useMemo } from 'react';
 import { Target, BookMarked, Banknote, ChevronRight } from 'lucide-react';
 import { useTransactions } from '../../hooks/useTransactions';
+import { useCreditCards } from '../../hooks/useCreditCards';
+import { markInvoicesWithoutDetail } from '../../lib/invoiceDetail';
 import { useFinancialMetrics } from '../../hooks/useFinancialMetrics';
 import { useAccounts } from '../../hooks/useAccounts';
 import BudgetWidget from '../../components/BudgetWidget';
@@ -16,7 +18,9 @@ interface Props {
 }
 
 export default function PlanningPage({ uid }: Props) {
-  const { transactions, loading } = useTransactions(uid);
+  const { transactions: rawTransactions, loading } = useTransactions(uid);
+  const { cards } = useCreditCards(uid, rawTransactions);
+  const transactions = useMemo(() => markInvoicesWithoutDetail(rawTransactions, cards), [rawTransactions, cards]);
   const { setCurrentPage } = useNavigation();
 
   const { accounts } = useAccounts(uid);

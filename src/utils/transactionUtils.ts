@@ -15,12 +15,18 @@ export const isIncomeTx = (tx: Transaction): boolean => isIncome(tx.type);
 export const isExpenseTx = (tx: Transaction): boolean => isExpense(tx.type);
 
 /**
- * Returns true if the transaction is a credit card invoice payment.
- * Invoice payments carry `paidInvoiceMonth` — they are `type='saida'` but represent
- * liability settlement, not new consumption. The card purchase already records the cost.
+ * Pagamento de fatura que NÃO conta como gasto: carrega `paidInvoiceMonth` e a
+ * fatura tem compras lançadas (a compra já registrou o custo).
+ *
+ * Exceção "fatura sem detalhe": quando nenhuma compra daquela fatura está no
+ * Quantum (`invoiceWithoutDetail`), o pagamento continua contando como gasto,
+ * mesma regra do dashboard_totals no banco. Para a conta da fatura e do saldo
+ * do cartão use `paidInvoiceMonth` direto: lá ele é sempre pagamento.
  */
-export const isInvoicePayment = (tx: Pick<Transaction, 'paidInvoiceMonth'>): boolean =>
-  tx.paidInvoiceMonth !== undefined;
+export const isInvoicePayment = (
+  tx: Pick<Transaction, 'paidInvoiceMonth'> & { invoiceWithoutDetail?: boolean | undefined },
+): boolean =>
+  tx.paidInvoiceMonth !== undefined && tx.invoiceWithoutDetail !== true;
 
 /**
  * Aplicação ou resgate de investimento: o dinheiro só muda de lugar (conta

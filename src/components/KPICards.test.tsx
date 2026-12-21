@@ -22,7 +22,7 @@ vi.mock('react-countup', () => ({
 import KPICards from './KPICards';
 
 const txs: Transaction[] = [];
-const card = (label: string) => screen.getByText(label).closest('div.rounded-2xl') as HTMLElement;
+const card = (label: string) => screen.getByText(label).closest('div.rounded-xl') as HTMLElement;
 const text = (el: HTMLElement) => el.textContent!.replace(/\s/g, ' ');
 
 beforeEach(() => {

@@ -12,6 +12,8 @@ export interface ParsedTransaction extends Omit<Transaction, 'id'> {
   _importOccurrence?: number;
   _selected?:      boolean;
   _aiCategorized?: boolean;
+  /** Categoria impressa pelo banco na fatura; só sugere, não vai para o banco de dados. */
+  _bankCategory?:  string;
   _reconciled?:    boolean;
   _mergedWith?:    string;
 }

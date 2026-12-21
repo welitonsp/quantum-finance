@@ -149,6 +149,7 @@ begin
   end if;
   if has_table_privilege('anon','public.recurring_execution_links','select')
     or has_function_privilege('anon','public.execute_recurring_occurrence(uuid,text,bigint,text,text,text,uuid)','execute')
+    or has_function_privilege('anon','public.execute_recurring_occurrence(uuid,text,bigint,text,text,text,uuid,uuid)','execute')
     or has_function_privilege('authenticated','public.run_due_recurring_tasks(date)','execute') then
     raise exception 'FALHA: privilégios excessivos';
   end if;

@@ -52,3 +52,9 @@ Casos de regressão sintéticos do ajuste anual de 2026, exercício de 2027.
 Em `FamilyReview.test.tsx`, uma mensalidade fictícia de R$ 420,00 atribuída ao primeiro dependente aparece em educação. O total de R$ 300,00 de saúde da folha fica separado. Marcar o lançamento como já informado remove o valor do subtotal. IDs repetidos aparecem uma vez. IDs distintos com data, texto normalizado e valor iguais ficam visíveis para revisão e fora da soma. Uma devolução não vira despesa. Falha de leitura oferece nova tentativa.
 
 Os subtotais são brutos e temporários. Conferência de informes, identificação de reembolsos vinculados, elegibilidade da pessoa e apuração do valor líquido continuam pendentes no TX01. Nenhuma marcação é enviada à declaração.
+
+### TX01 · Contracheque mensal → ficha anual → IR
+
+A base é a última revisão confirmada por competência e fonte. O contracheque alimenta a ficha assim que salvo. A ficha do RHNet permite conferir ou completar competências ausentes. O informe de rendimentos é uma referência de conferência e nunca uma segunda receita. O envio ao ajuste parte do consolidado revisado, sem transportar o salário líquido como rendimento tributável adicional.
+
+Em PayrollSavePanel e SavedPayrollView, verificar acesso após gravação e reenvio idempotente, seleção de uma segunda fonte, recusa de revisão substituída e envio ao IR com meses ausentes. Mais de uma fonte ou menos de doze meses exige conferência antes do planejamento. Nenhum atalho cria lançamento em Movimentações.

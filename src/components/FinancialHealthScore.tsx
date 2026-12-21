@@ -227,7 +227,7 @@ export default function FinancialHealthScore({ metrics, loading, history = [] }:
       initial={{ opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.4 }}
-      className="bg-quantum-card border border-quantum-border rounded-3xl p-6 shadow-lg"
+      className="bg-quantum-card border border-quantum-border rounded-xl p-4"
     >
       {/* Header */}
       <div className="flex items-center justify-between mb-4 flex-wrap gap-3">
@@ -236,7 +236,7 @@ export default function FinancialHealthScore({ metrics, loading, history = [] }:
             <Star className="w-5 h-5 text-yellow-400" />
           </div>
           <div>
-            <h3 className="text-base font-semibold text-quantum-fg">Score de Saúde Financeira</h3>
+            <h3 className="text-sm font-semibold text-quantum-fg">Score de Saúde Financeira</h3>
             <p className="text-[11px] text-quantum-fgMuted">Decomposição por pilar · máximo 100 pts</p>
           </div>
         </div>
@@ -294,7 +294,7 @@ export default function FinancialHealthScore({ metrics, loading, history = [] }:
           const c   = STATUS_COLORS[p.status];
           const pct = (p.score / p.maxScore) * 100;
           return (
-            <div key={p.label} className="bg-quantum-bgSecondary/60 border border-quantum-border rounded-2xl p-4">
+            <div key={p.label} className="bg-quantum-bgSecondary/60 border border-quantum-border rounded-xl p-4">
               <div className="flex items-center justify-between mb-2">
                 <div className="flex items-center gap-2">
                   <p.icon className={`w-4 h-4 ${c.text}`} />
