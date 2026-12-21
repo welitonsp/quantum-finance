@@ -37,6 +37,17 @@ describe('Conferência de informe e ficha', () => {
     expect(reconcileIncome(row, { input: payroll.input, missingData: [] }, true)?.unavailable).toBe(1);
     expect(reconcileIncome({ ...row, healthTotal: 0 }, payroll, true)?.differences).toBe(1);
   });
+  it('preserva informe e ficha ao repetir a conferência com divergências', () => {
+    const report = { ...row, taxable: 100001, healthTotal: 11999 };
+    const sheet = structuredClone(payroll);
+    const original = structuredClone({ report, sheet });
+    const first = reconcileIncome(report, sheet, true);
+    expect(first?.items.map(item => item.difference)).toEqual([1, 0, 0, 0, 0, 0, -1]);
+    expect({ report, sheet }).toEqual(original);
+    expect(reconcileIncome(report, sheet, false)).toBeNull();
+    expect(reconcileIncome(report, sheet, true)).toEqual(first);
+    expect({ report, sheet }).toEqual(original);
+  });
   it('mostra meses e pendências apenas após confirmação reversível', () => {
     render(<DocumentComparison row={row} payroll={{ ...payroll, monthsToCheck: [2, 12], missingData: ['Fonte a conferir'] }} />);
     expect(screen.queryByRole('status')).toBeNull();
