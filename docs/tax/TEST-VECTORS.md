@@ -51,10 +51,34 @@ Casos de regressão sintéticos do ajuste anual de 2026, exercício de 2027.
 
 Em `FamilyReview.test.tsx`, uma mensalidade fictícia de R$ 420,00 atribuída ao primeiro dependente aparece em educação. O total de R$ 300,00 de saúde da folha fica separado. Marcar o lançamento como já informado remove o valor do subtotal. IDs repetidos aparecem uma vez. IDs distintos com data, texto normalizado e valor iguais ficam visíveis para revisão e fora da soma. Uma devolução não vira despesa. Falha de leitura oferece nova tentativa.
 
-Os subtotais são brutos e temporários. Conferência de informes, identificação de reembolsos vinculados, elegibilidade da pessoa e apuração do valor líquido continuam pendentes no TX01. Nenhuma marcação é enviada à declaração.
+Os subtotais são brutos e temporários. A conferência de informes já compara sete campos (#1080). A validação com ficha salva, a identificação de reembolsos vinculados, elegibilidade da pessoa e apuração do valor líquido continuam pendentes no TX01. Nenhuma marcação é enviada à declaração.
 
 ### TX01 · Contracheque mensal → ficha anual → IR
 
 A base é a última revisão confirmada por competência e fonte. O contracheque alimenta a ficha assim que salvo. A ficha do RHNet permite conferir ou completar competências ausentes. O informe de rendimentos é uma referência de conferência e nunca uma segunda receita. O envio ao ajuste parte do consolidado revisado, sem transportar o salário líquido como rendimento tributável adicional.
 
 Em PayrollSavePanel e SavedPayrollView, verificar acesso após gravação e reenvio idempotente, seleção de uma segunda fonte, recusa de revisão substituída e envio ao IR com meses ausentes. Mais de uma fonte ou menos de doze meses exige conferência antes do planejamento. Nenhum atalho cria lançamento em Movimentações.
+
+## TX01 — Escopo e evidências
+
+Corte de 21/12/2026 em [38f7764](https://github.com/welitonsp/quantum-finance/commit/38f7764ad8ba189714f128242e06089f97167a68). Esta matriz descreve o comportamento do sistema. A aprovação da suíte não certifica a legislação.
+
+| Fase e itens | Implementação observada | Limite e aceite pendente |
+| --- | --- | --- |
+| 1. Conciliação · IT-011–015 | #1078–1080 comparam informe e ficha. #1091 e #1100 tratam comprovantes. #1101 verifica repetição e #1102 usa PDF sintético. | HT06, HT07, HT09, HT10, HT13–15. Salvar e reabrir com conta de teste Supabase, validar fonte, titular, última revisão e reembolso por beneficiário. |
+| 2. Planejamento · IT-023–025, IT-030–032 | Ajuste anual com entradas informadas, cenário adicional (#1071) e conferência familiar (#1072). | HT03–06 e HT11. Validar projeções por mês, múltiplas fontes e cenários sem gravar hipóteses como fatos. |
+| 3. Legislação · IT-020–022, IT-040–043 | [Registro do motor](../../src/features/ir/tax/rules2026.ts) restrito ao ano-calendário 2026, exercício 2027. | HT01, HT02, HT08 e HT12. AC 2025 e AC 2027 sem pacote. Manter bloqueio de altas rendas, revisar TAX-004 e exigir fonte, vigência e revisão independente antes de ativar regras. |
+| 4. Auditoria · IT-033, IT-044–045 | [Conciliação](../../src/features/ir/tax/reconcileIncome.ts) distingue ausência de zero e mantém diferenças por campo. | Não compensar diferenças opostas. Medir erros por campo e duplicidades em amostra independente. |
+| 5. Consultoria · IT-030–034 | O [motor](../../src/features/ir/tax/taxEngine.ts) compara modelos e separa o 13º. | Verificar elegibilidade, custo líquido, origem, memória de cálculo e explicação de cada bloqueio antes de recomendar. |
+
+### Referência inicial de validação (IT-005)
+
+- Corpus anterior a este PR com 21 IDs, seis mensais e quinze anuais ou de fluxo. Só M26-01 e M26-02 estão rotulados como oficiais. Nenhum dos 15 anuais está rotulado como exemplo oficial. Há 16 IDs explícitos no [teste do motor](../../src/features/ir/tax/taxEngine.test.ts). A26-11 a A26-15 exigem rastreio adicional. Contagem de IDs não mede acurácia.
+- [Playwright na main](https://github.com/welitonsp/quantum-finance/actions/runs/50713431547/job/156491919482) passou em 86 de 86 testes gerais. Um PDF sintético não estima a precisão de extração em documentos diversos. Cobertura fiscal revisada, completude, conciliação real, erro de previsão e acerto de sinal permanecem sem medição independente.
+- Para cada novo caso, registrar ID, origem e data, ano e competência, versão, entrada sintética, resultado esperado independente em centavos ou motivo do bloqueio, revisão e SHA. Separar exemplos oficiais, cálculos manuais revisados e testes funcionais. Não gerar o esperado pelo motor avaliado.
+- Exigir correspondência de todos os vetores obrigatórios no centavo salvo tolerância oficial documentada. Medir extração por campo correto sobre campos rotulados legíveis. Para projeções, congelar entradas por data e comparar com saldo final independente por antecedência. Separar bloqueados, empates, imposto e restituição. Sem denominador, exibir “sem medição”.
+- Usar CI, emuladores e infraestrutura existentes, sem custo incremental. Não iniciar serviço pago ou usar dados pessoais.
+
+### HT01 — Exercício e ano-calendário
+
+O exercício 2027 do AC 2026 não habilita o AC 2027. Para o AC 2027 sem pacote, a retenção mensal e o ajuste anual devem bloquear. Mesmo havendo retenção informada, nenhum modelo pode ser selecionado ou saldo apresentado como restituição.
