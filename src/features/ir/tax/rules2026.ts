@@ -129,6 +129,8 @@ export const RULES_2026: TaxRuleSet = Object.freeze({
   ],
 }) as TaxRuleSet;
 
+export const DEFAULT_IR_CALENDAR_YEAR = 2026;
+
 const RULES_BY_YEAR: Readonly<Record<number, TaxRuleSet>> = { 2026: RULES_2026 };
 
 /** Regra homologada do ano-calendário, ou null quando o ano não é suportado. */

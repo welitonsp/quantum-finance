@@ -1,3 +1,4 @@
+import PaymentScenario from './PaymentScenario';
 import { useId, useMemo, useState } from 'react';
 import { Lightbulb } from 'lucide-react';
 import { formatBRL } from '../../shared/types/money';
@@ -70,6 +71,8 @@ export default function TaxPlanningPanel({ input }: { input: AnnualInput }) {
         </div>
       </header>
 
+      <PaymentScenario key={[input.calendarYear, input.dependents].join("-")} input={input} box={box} />
+
       {beforeYearEnd.length > 0 && (
         <p className="rounded-lg border border-quantum-accent/40 p-3 text-sm text-quantum-fg">
           <strong>Antes de 31/12:</strong> {beforeYearEnd.map(r => r.title.replace(/ até 31\/12$/, '')).join('; ')}.
@@ -115,7 +118,7 @@ function Recommendation({ rec }: { rec: PlanRecommendation }) {
     <li className="rounded-lg border border-quantum-border p-3">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <p className="text-sm font-semibold text-quantum-fg">{rec.title}</p>
-        <span className={`text-xs font-medium ${tone}`}>{STATUS_LABEL[rec.status]}</span>
+        <span className={`text-xs font-medium ${tone}`}>{rec.id === 'pgbl' && rec.status === 'ELIGIBLE' ? 'Diferimento possível' : STATUS_LABEL[rec.status]}</span>
       </div>
       {rec.status === 'ELIGIBLE' && (
         <dl className="mt-2 grid grid-cols-1 gap-2 text-sm sm:grid-cols-3">

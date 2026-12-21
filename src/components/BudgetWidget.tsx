@@ -32,7 +32,7 @@ const STATUS_CFG: Record<BudgetInsight['status'], StatusCfg> = {
     bar:    'bg-emerald-500',
     badge:  'text-emerald-400 border-emerald-500/30 bg-emerald-500/10',
     border: 'border-quantum-border',
-    bg:     'bg-quantum-card/40',
+    bg:     'bg-quantum-card',
     icon:   CheckCircle2,
     label:  'No limite',
   },
@@ -91,7 +91,7 @@ function BudgetCard({ insight, onRemove }: BudgetCardProps) {
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, scale: 0.96 }}
       transition={{ type: 'spring', stiffness: 280, damping: 24 }}
-      className={`relative rounded-2xl border p-4 transition-colors duration-300 ${cfg.border} ${cfg.bg}`}
+      className={`relative rounded-xl border p-4 transition-colors duration-300 ${cfg.border} ${cfg.bg}`}
     >
       {/* Header */}
       <div className="flex items-start justify-between gap-2 mb-3">
@@ -218,7 +218,7 @@ function AddForm({ categories, onAdd, onClose }: AddFormProps) {
     >
       <form
         onSubmit={handleSubmit}
-        className="border border-quantum-accent/20 rounded-2xl bg-quantum-accent/5 p-4 space-y-3"
+        className="border border-quantum-accent/20 rounded-xl bg-quantum-accent/5 p-4 space-y-3"
       >
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           {/* Category */}
@@ -381,7 +381,7 @@ function SuggestModal({ suggestions, onApprove, onClose }: SuggestModalProps) {
                 aria-checked={isSelected}
                 aria-label={`Incluir orçamento para ${s.category}`}
                 tabIndex={0}
-                className={`rounded-2xl border p-4 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-quantum-accent/50 ${
+                className={`rounded-xl border p-4 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-quantum-accent/50 ${
                   isSelected
                     ? 'border-quantum-accent/40 bg-quantum-accent/5'
                     : 'border-quantum-border bg-quantum-bgSecondary/30 opacity-60'
@@ -545,7 +545,7 @@ export default function BudgetWidget({ uid, transactions }: Props) {
   };
 
   return (
-    <div className="bg-quantum-card/40 border border-quantum-border backdrop-blur-sm rounded-3xl overflow-hidden">
+    <div className="bg-quantum-card border border-quantum-border rounded-xl overflow-hidden">
 
       {/* ── Header ─────────────────────────────────────────────────── */}
       <div className="flex items-center justify-between px-5 py-4 border-b border-quantum-border">
@@ -675,12 +675,12 @@ export default function BudgetWidget({ uid, transactions }: Props) {
               {loading ? (
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                   {[0, 1, 2].map(i => (
-                    <div key={i} className="h-28 rounded-2xl bg-quantum-bgSecondary animate-pulse" />
+                    <div key={i} className="h-28 rounded-xl bg-quantum-bgSecondary animate-pulse" />
                   ))}
                 </div>
               ) : visibleInsights.length === 0 ? (
                 <div className="py-10 flex flex-col items-center text-center gap-3">
-                  <div className="w-12 h-12 rounded-2xl bg-quantum-bgSecondary border border-quantum-border flex items-center justify-center">
+                  <div className="w-12 h-12 rounded-xl bg-quantum-bgSecondary border border-quantum-border flex items-center justify-center">
                     <Target className="w-6 h-6 text-quantum-fgMuted" />
                   </div>
                   <div>

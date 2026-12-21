@@ -78,10 +78,18 @@ function SavedDetails({ uid, records, mode, sources, onOpenInIR }: Props & { rec
   const data = result.value;
   return 'payroll' in data
     ? <>
+      <p className="text-sm">
+        {data.present.size} de 12 competências salvas em {data.payroll.year} · {records[0]?.label}.
+        {data.present.size < 12 && ' Meses sem folha: ' + ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
+          .filter((_, i) => !data.present.has(i)).join(', ') + '.'}
+      </p>
       <AnnualOverview payroll={data.payroll} present={data.present} format={formatBRL} />
       {onOpenInIR && <SavedTaxReview data={data} sources={sources} open={onOpenInIR} />}
     </>
-    : <PayslipOverview preview={data} format={formatBRL} />;
+    : <>
+      <PayslipOverview preview={data} format={formatBRL} />
+      {records[0] && <SavedAnnualLink uid={uid} recordId={records[0].id} reference={records[0].reference} onOpenInIR={onOpenInIR} />}
+    </>;
 }
 
 const selectClass = 'mt-1 block min-h-11 w-full min-w-0 rounded-xl border border-quantum-border bg-quantum-card px-3 text-base font-semibold text-quantum-fg';
@@ -125,4 +133,29 @@ function SavedIndex(props: Props) {
 
 export default function SavedPayrollView(props: Props) {
   return <SavedIndex key={props.uid + ':' + props.mode} {...props} />;
+}
+
+
+type AnnualLinkProps = Pick<Props, 'uid' | 'onOpenInIR'> & { recordId: string; reference: string };
+
+// Somente a competência confirmada identifica a fonte. Não escolher a primeira do ano.
+function LinkedYear({ uid, recordId, reference, onOpenInIR }: AnnualLinkProps) {
+  const { result, retry } = useRequest(signal => loadMonthIndex(uid, signal));
+  if (result.status !== 'ready') return <Pending status={result.status} retry={retry} />;
+  const selected = result.value.find(row => row.id === recordId && row.reference === reference);
+  if (!selected) return <p role="alert">Esta versão não está no histórico atual. Reabra a ficha anual para conferir.</p>;
+  const year = result.value.filter(row => row.reference.slice(0, 4) === reference.slice(0, 4));
+  const records = year.filter(row => row.source === selected.source);
+  return <SavedDetails uid={uid} records={records} mode="annual" sources={new Set(year.map(row => row.source)).size} onOpenInIR={onOpenInIR} />;
+}
+
+export function SavedAnnualLink(props: AnnualLinkProps) {
+  const [open, setOpen] = useState(false);
+  return <div className="min-w-0 space-y-3">
+    <button type="button" aria-expanded={open} className="min-h-11 text-sm font-semibold text-quantum-accent"
+      onClick={() => setOpen(value => !value)}>
+      {open ? 'Ocultar ficha anual' : 'Ver ficha anual e preparar IR'} · {props.reference.slice(0, 4)}
+    </button>
+    {open && <LinkedYear key={props.uid + ':' + props.recordId} {...props} />}
+  </div>;
 }

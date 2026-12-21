@@ -98,3 +98,33 @@ IDs `TAX-*` são os da especificação; a coluna "Repo" diz o que já existe.
 - Cadastro no INLABS (DOU), se quiser o feed estruturado.
 - Liberar hosts oficiais na rede das sessões do Claude, se quiser validação de contrato fora do GitHub Actions.
 - Classificação de verbas ambíguas (AC4, diárias, indenizações de militares estaduais): o app só sugere; a decisão é da pessoa, com documento.
+
+## 7. Consultoria individual de IRPF · 19/12/2026
+
+Controle único em [TX01](../PENDENCIAS.md). Esta seção detalha o escopo dos itens existentes. A tabela da seção 5 retrata o diagnóstico inicial. Base desta revisão em d44abbe, ano-calendário 2026, exercício 2027. Valores de outros exercícios exigem regra própria.
+
+### O que a pessoa precisa decidir
+
+Primeiro identificar pagamentos que já aconteceram e divergências que precisam de comprovante. Depois simular escolhas futuras. Mostrar imposto devido antes e depois, modelo escolhido em cada caso, valor pago, dedução aproveitável, parcela acima do limite, prazo, documento, dispositivo legal, versão e motivo de eventual bloqueio. Separar imposto devido, retenções e saldo da declaração. Não somar cenários independentes. Recalcular o conjunto de escolhas para evitar dupla contagem.
+
+O motor já recebe totais da folha e campos manuais. A comparação familiar atual aceita uma pessoa de cada vez. O chat local consulta um resumo do último ajuste. A primeira entrega desta revisão simula um pagamento adicional de saúde, instrução ou PGBL em memória. Pressupõe elegibilidade confirmada pela pessoa. Não valida documentos, não classifica despesas novas e não grava hipóteses.
+
+### Ordem de implementação e critérios de aceite
+
+| Itens | Decisão | Evidência exigida antes de recomendar |
+| --- | --- | --- |
+| TAX-019–021 | O que já paguei e ainda não conferi? | Conciliar folha, informe, movimentações, notas e recibos por beneficiário, pagador, prestador, data e valor. Identificar estorno, reembolso, parcela patronal e duplicidade. Uma cobrança de IPASGO vista na folha e no informe conta uma vez. Divergência pede conferência. Reembolso de outro ano exige tratamento próprio. |
+| TAX-025–033 | Quem pode entrar na declaração? | Separar cadastro ativo, beneficiário do plano e dependente fiscal. Conferir vínculo, idade, estudos, renda, guarda, ano, declaração de terceiros e exceções. Incluir renda, bens e retenções de cada pessoa. Comparar imposto familiar nas combinações permitidas. Tratar alimentando separadamente. |
+| TAX-013, 021 | Ainda aproveito escola ou saúde? | Classificar ensino por modalidade, separar material e transporte, limitar por pessoa. Saúde exige ônus efetivo, serviço elegível e comprovação. Identificar recibo eletrônico quando exigível. Mostrar valor pago integral e dedução separadamente. |
+| TAX-025–033 | Quanto aportar? | Distinguir PGBL, Fapi, VGBL e planos de servidor. Verificar regime do militar, exceções, contribuição do patrocinador, aportes anteriores e base elegível. Não presumir enquadramento pelo texto da folha. Comparar liquidez, taxas e imposto futuro antes de estimar benefício líquido. |
+| TAX-013, 017 | Que outras regras podem se aplicar? | Triar pensão formal e despesas previstas no título, Livro Caixa de profissional autônomo, encargos de aluguel pagos pelo locador, rendimentos acumulados, isenções de aposentadoria, reserva ou reforma e ganhos imobiliários. Separar exclusões de rendimento, isenções e deduções. Validar cada regime em PR próprio. |
+| TAX-025–033 | Posso destinar parte do imposto? | Verificar fundos da infância e da pessoa idosa, cultura, audiovisual, esporte, reciclagem, Pronon e Pronas/PCD por vigência, projeto aprovado, limites conjuntos e individuais e momento da doação. Não apresentar destinação como lucro. |
+| TAX-034–044 | Posso confiar no resultado? | Exibir pendências antes de valores. Chat explica apenas cenários calculados. Registrar versão, fonte, memória, teste de fronteira e confronto com programa oficial do exercício quando disponível. Suspender recomendações afetadas por regra pendente, renda incompleta ou regime não coberto. |
+
+### Fontes e manutenção
+
+O workflow semanal monitora cinco páginas listadas em monitored-sources.json. Mudança gera revisão, sem atualizar o cálculo automaticamente. Ampliar TAX-005–010 com as fontes abaixo. Nenhum dado pessoal deve ser enviado aos serviços de legislação. Não guardar diagnóstico médico para triagem fiscal.
+
+- [Tabela da Receita de 2026](https://www.gov.br/receitafederal/pt-br/assuntos/meu-imposto-de-renda/tabelas/2026), [Lei 9.250, arts. 8º, 10 e 35](https://www.planalto.gov.br/ccivil_03/leis/l9250compilado.htm), [Lei 9.532, art. 11](https://www.planalto.gov.br/ccivil_03/leis/l9532.htm) e [IN RFB 1.500 anotada](https://normas.receita.fazenda.gov.br/sijut2consulta/link.action?idAto=57670&visao=anotado).
+- [Despesas dedutíveis](https://www.gov.br/receitafederal/pt-br/assuntos/meu-imposto-de-renda/preenchimento/manual-mir/pagamentos-ou-doacoes/despesas-dedutiveis), [dependentes](https://www.gov.br/receitafederal/pt-br/acesso-a-informacao/perguntas-frequentes/imposto-de-renda/dirpf/deducoes/29-despesa-com-dependente) e [destinações](https://www.gov.br/receitafederal/pt-br/acesso-a-informacao/acoes-e-programas/cidadania-fiscal/destinacao-irpf/destinacao-como-pessoa-fisica). Conferir o manual específico do exercício antes de ativar códigos e prazos.
+- [API do Senado](https://legis.senado.leg.br/dadosabertos/api-docs/swagger-ui/index.html) para descoberta e [INLABS](https://inlabs.in.gov.br/acessar.php) para publicações. Integrações propostas. Distinguir proposição de norma publicada, data de publicação de início dos efeitos e alteração de página de alteração legal.

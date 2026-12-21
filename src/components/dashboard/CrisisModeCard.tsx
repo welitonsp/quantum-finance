@@ -22,7 +22,7 @@ const ACTIONS: ReadonlyArray<{
 export function CrisisModeCard({ availableCents, onNavigate }: Props): JSX.Element {
   const isNegative = availableCents < 0;
   return (
-    <div className="rounded-2xl border border-red-500/40 bg-red-500/5 p-4 space-y-3">
+    <div className="rounded-xl border border-red-500/40 bg-red-500/5 p-4 space-y-3">
       <div className="flex items-center gap-2">
         <AlertTriangle className="h-4 w-4 text-red-400 shrink-0" />
         <div>

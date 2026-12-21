@@ -79,6 +79,8 @@ interface Props {
   hasUndoSnapshot?: boolean;
   clearBulkSnapshot?: () => void;
   uid?: string;
+  /** Cartões do usuário: nomes para o filtro "Onde" e o selo de cada linha. */
+  cards?: ReadonlyArray<{ id: string; name: string }>;
   categories?: UserCategory[];
   // ── Paginação ────────────────────────────────────────────────────────────
   hasMoreTransactions?: boolean;
@@ -118,6 +120,7 @@ export default function HistoryPage({
   serverCategoryFilter,
   onServerCategoryFilter,
   onAddNew,
+  cards,
 }: Props) {
   const [periodKind, setPeriodKind] = useState<PeriodKind>('month');
   const [periodYear, setPeriodYear] = useState(currentYear);
@@ -320,6 +323,7 @@ export default function HistoryPage({
           {...(onAddNew ? { onAddNew } : {})}
           {...(fullHistoryScope ? { fullHistoryScope } : {})}
           {...(outsidePeriod ? { outsidePeriod } : {})}
+          {...(cards ? { cards } : {})}
         />
       </motion.div>
     </div>
