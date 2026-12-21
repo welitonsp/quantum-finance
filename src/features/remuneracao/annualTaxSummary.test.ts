@@ -32,6 +32,10 @@ describe('resumo anual para o Imposto de Renda', () => {
     expect(suggestTaxDeductionType('IPASGO Saúde')).toBe('health');
     expect(suggestTaxDeductionType('Contribuição GOIASPREV')).toBe('officialPension');
     expect(suggestTaxDeductionType('Funpresp')).toBe('privatePension');
+    expect(suggestTaxDeductionType('Previdência privada VGBL')).toBeNull();
+    expect(suggestTaxDeductionType('PREV. COMPLEMENTAR - vgbl')).toBeNull();
+    expect(suggestTaxDeductionType('Previdência privada Vida Gerador de Benefício Livre')).toBeNull();
+    expect(suggestTaxDeductionType('Previdência privada PGBL')).toBe('privatePension');
     expect(suggestTaxDeductionType('Pensão alimentícia')).toBe('alimony');
     expect(suggestTaxDeductionType('Empréstimo consignado')).toBe('other');
     expect(suggestTaxDeductionType('Irmandade fictícia')).toBeNull();

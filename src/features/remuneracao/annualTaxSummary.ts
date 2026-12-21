@@ -88,6 +88,8 @@ export function suggestTaxDeductionType(description: string): Exclude<TaxDeducti
   const name = fold(description);
   if (withheld.test(name)) return decimo.test(name) ? 'withheldDecimo' : 'withheld';
   if (alimony.test(name)) return 'alimony';
+  // A descrição genérica de previdência não torna um prêmio VGBL dedutível.
+  if (/VGBL|VIDA GERADOR DE BENEFICIOS? LIVRES?/.test(name)) return null;
   if (privatePension.test(name)) return 'privatePension';
   // Associação ou sindicato com "saúde" no nome: pode ser plano de saúde ou só mensalidade; a pessoa decide.
   if (association.test(name)) return health.test(name) ? null : 'other';
