@@ -263,3 +263,16 @@ it('impede planejamento definitivo com mês sem liberação no PDF anual', () =>
   expect(screen.getByText('Resultado parcial.')).toBeVisible();
   expect(screen.queryByText('Planejamento tributário')).toBeNull();
 });
+
+it('HT05: só considera a exceção do RGPS/RPPS após confirmação explícita', () => {
+  render(<AnnualAdjustmentPanel />);
+  type('Rendimentos tributáveis no ano (sem o 13º)', '120.000,00');
+  type('Previdência complementar', '5.000,00');
+  const pending = /Confirme contribuição ou recebimento de aposentadoria ou pensão do RGPS ou RPPS para considerar/;
+  expect(screen.getByText(pending)).toBeInTheDocument();
+  const condition = screen.getByLabelText(/Condição do titular para deduzir/);
+  fireEvent.change(condition, { target: { value: 'benefit' } });
+  expect(screen.queryByText(pending)).toBeNull();
+  fireEvent.change(condition, { target: { value: 'unknown' } });
+  expect(screen.getByText(pending)).toBeInTheDocument();
+});
