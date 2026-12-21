@@ -4,7 +4,7 @@ import { dismissOnboardingIfPresent } from '../helpers/onboarding';
 test('IR · lê PDF sintético, separa os planos e rejeita o ano repetido', async ({ page, context }) => {
   // Documento gerado em memória no Chromium. Identificadores fictícios.
   const documentPage = await context.newPage();
-  await documentPage.setContent(`<pre style="font: 12px monospace">
+  const template = `<pre style="font: 12px monospace">
 Exercicio de 2026 | Ano-calendario de 2025
 1. Fonte pagadora 00.000.000/0000-00
 2. Pessoa fisica beneficiaria 000.000.000-00
@@ -18,8 +18,12 @@ Exercicio de 2026 | Ano-calendario de 2025
 Plano de saude - IPASGO 11.111.111/1111-11 *20,00
 Plano de saude - IPASGO 22.222.222/2222-22 *100,00
 8. Responsavel
-</pre>`);
+</pre>`;
+  await documentPage.setContent(template);
   const file = { name: 'teste.pdf', mimeType: 'application/pdf', buffer: await documentPage.pdf() };
+  // A célula seguinte não pode ser descartada ao interpretar o valor.
+  await documentPage.setContent(template.replace('*1.000,00', '*1.000,00    ,01'));
+  const fragmented = { ...file, name: 'fragmentado.pdf', buffer: await documentPage.pdf() };
   await documentPage.close();
 
   await page.goto('/');
@@ -28,13 +32,18 @@ Plano de saude - IPASGO 22.222.222/2222-22 *100,00
   await page.getByRole('tab', { name: 'Imposto de Renda' }).click();
   await page.getByText('Conferir informes de rendimentos de Goiás', { exact: true }).click();
   const input = page.getByLabel('Selecionar informes');
-  await input.setInputFiles(file);
   const annual = page.getByText(/Ano 2025 · Exercício 2026 · IRRF anual R\$\s*1,00/);
+  const error = page.getByText(/Confira os PDFs originais de Goiás/);
+  await input.setInputFiles(fragmented);
+  await expect(error).toBeVisible();
+  await expect(annual).toHaveCount(0);
+  await input.setInputFiles(file);
   await annual.click();
+  await expect(error).toHaveCount(0);
   await expect(page.getByText(/IPASGO · CNPJ 11\.111\.111\/1111-11 · R\$\s*20,00/)).toBeVisible();
   await expect(page.getByText(/IPASGO · CNPJ 22\.222\.222\/2222-22 · R\$\s*100,00/)).toBeVisible();
   await expect(page.getByText('IPASGO no informe').locator('..')).toContainText('120,00');
   await input.setInputFiles([file, { ...file, name: 'copia.pdf' }]);
-  await expect(page.getByText(/Confira os PDFs originais de Goiás/)).toBeVisible();
+  await expect(error).toBeVisible();
   await expect(annual).toHaveCount(0);
 });
