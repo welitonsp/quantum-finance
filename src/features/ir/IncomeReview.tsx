@@ -1,3 +1,4 @@
+import DocumentComparison from './DocumentComparison';
 import { useState } from 'react';
 import { formatBRL } from '../../shared/types/money';
 import { parseIncomeFiles } from './tax/goIncome';
@@ -48,28 +49,26 @@ export default function IncomeReview({ payroll }: { payroll: PayrollTaxPrefill |
         {error && <p role="alert">{error}</p>}
         {rows.length > 0 && <button type="button" className="min-h-11 text-quantum-accent" onClick={() => setRows([])}>Limpar conferência</button>}
         {rows.map(row => {
-          const sheet = payroll?.input.calendarYear === row.year ? payroll.input : undefined;
-          const figures: [string, number, (number | undefined)?][] = [
-            ['Tributáveis com férias', row.taxable, sheet?.taxableIncomeCents],
-            ['Previdência oficial', row.official, sheet?.officialPensionCents],
-            ['IRRF anual sem 13º', row.withheld, sheet?.withholdingCents],
+          const figures: [string, number][] = [
+            ['Tributáveis com férias', row.taxable],
+            ['Previdência oficial', row.official],
+            ['IRRF anual sem 13º', row.withheld],
             ['Previdência complementar e Fapi', row.privatePension],
             ['Pensão alimentícia', row.alimony],
             ['Diárias e ajudas de custo · isentas no informe', row.allowances],
             ['Demais isentos', row.otherExempt],
             ['13º líquido · exclusivo', row.netBonus],
-            ['IRRF do 13º', row.bonusWithheld, sheet?.exclusive?.decimoWithholdingCents],
+            ['IRRF do 13º', row.bonusWithheld],
           ];
-          if (row.healthTotal !== null) figures.push(['IPASGO no informe', row.healthTotal, sheet?.healthCents]);
+          if (row.healthTotal !== null) figures.push(['IPASGO no informe', row.healthTotal]);
           return (
             <details key={row.year} className="border-t border-quantum-border">
               <summary className="cursor-pointer py-3 font-medium">Ano {row.year} · Exercício {row.exercise} · IRRF anual {formatBRL(row.withheld)}</summary>
-              {sheet && <p>Antes de comparar, confirme a mesma pessoa e fonte na ficha anual. Diferenças indicam itens a conferir. A saúde da ficha pode incluir outros planos.</p>}
+              <DocumentComparison row={row} payroll={payroll} />
               <div className="space-y-2 py-3">
-                {figures.map(([label, value, fromSheet]) => (
+                {figures.map(([label, value]) => (
                   <div key={label}>
                     <div className="flex flex-wrap justify-between gap-1"><span>{label}</span><span>{formatBRL(value)}</span></div>
-                    {fromSheet !== undefined && <div className="text-xs text-quantum-fgMuted">Ficha {formatBRL(fromSheet)} · {value === fromSheet ? 'Mesmo valor' : 'Informe menos ficha ' + formatBRL(value - fromSheet)}</div>}
                   </div>
                 ))}
               </div>
