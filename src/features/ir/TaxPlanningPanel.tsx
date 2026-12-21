@@ -136,12 +136,12 @@ export default function TaxPlanningPanel({ input, asOf }: { input: AnnualInput; 
         </div>
         <p className="mt-2 text-sm text-quantum-fgMuted">
           Preencha os dois campos de renda, mesmo quando o valor for zero. Não repita valores. Outros rendimentos entram só na triagem de altas rendas. Os demais campos vazios contam como zero.
-          Se houver MEI, confira os rendimentos da pessoa antes de comparar.
+          Mesmo sem faturamento do MEI, verifique as demais fontes de renda. Se faltarem comprovantes, deixe a confirmação desmarcada.
         </p>
         <label className="mt-2 flex min-h-11 items-center gap-2 text-sm">
           <input type="checkbox" checked={confirmed} disabled={!fields.taxable.trim() || !fields.other.trim() || candidate.errors.length > 0}
             onChange={e => setConfirmedFor(e.target.checked ? input : null)} />
-          Conferi a elegibilidade, a renda e as despesas. A pessoa ainda não está incluída no ajuste nem em outra declaração.
+          Conferi a elegibilidade e os comprovantes de todas as rendas e despesas, inclusive do MEI quando houver. A pessoa ainda não está incluída no ajuste nem em outra declaração.
         </label>
         {candidate.errors.length > 0 && (
           <p role="alert" className="mt-2 text-sm text-[var(--q-badge-danger-fg)]">

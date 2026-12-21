@@ -60,6 +60,8 @@ describe('TaxPlanningPanel', () => {
     expect(screen.getByText('Pessoa B: declarar separado')).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Rendimentos tributáveis da pessoa no ano'), { target: { value: '0' } });
     expect(confirmPerson).not.toBeChecked();
+    expect(screen.getByText(/Mesmo sem faturamento do MEI/)).toBeInTheDocument();
+    expect(screen.queryByText('Declarar Pessoa B como dependente')).not.toBeInTheDocument();
     expect(screen.queryByText('Pessoa B: declarar separado')).not.toBeInTheDocument();
     fireEvent.click(confirmPerson);
     expect(screen.getByText('Declarar Pessoa B como dependente')).toBeInTheDocument();
