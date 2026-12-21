@@ -18,12 +18,13 @@ describe('Conferência familiar', () => {
     expect(familyReview(list, 'u', 2026)).toMatchObject([{ kind: 'education', duplicate: false }]);
     expect(familyReview(list, '', 2026)).toHaveLength(0);
   });
-  it('sinaliza IPASGO repetido e devolução sem excluir documentos', () => {
-    const plan = { ...tx, description: 'IPASGO' };
-    const rows = familyReview([plan, { ...plan, id: 'b' },
-      { ...plan, id: 'c', type: 'entrada', description: 'Reembolso IPASGO' }], 'u', 2026);
-    expect(rows).toMatchObject([{ kind: 'health', duplicate: true }, { duplicate: true }, { reversal: true }]);
-  });
+  it.each(['Reembolso', 'Reembolsos', 'Estornos', 'Devoluções', 'Cancelamentos'])(
+    'sinaliza IPASGO repetido e crédito de %s sem excluir documentos', motivo => {
+      const plan = { ...tx, description: 'IPASGO' };
+      const rows = familyReview([plan, { ...plan, id: 'b' },
+        { ...plan, id: 'c', type: 'entrada', description: motivo + ' IPASGO' }], 'u', 2026);
+      expect(rows).toMatchObject([{ kind: 'health', duplicate: true }, { duplicate: true }, { reversal: true }]);
+    });
   it('não usa valor legado nem força categoria ambígua', () => {
     const legacy: Transaction = { id: 'z', description: 'Clínica Escola', type: 'despesa', category: 'Educação', date: tx.date, value: 42 };
     expect(familyReview([legacy], 'u', 2026)).toMatchObject([{ amount: null, kind: null }]);
