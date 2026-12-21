@@ -53,6 +53,9 @@ export default function TaxPlanningPanel({ input, asOf }: { input: AnnualInput; 
   const [fields, setFields] = useState(EMPTY);
   const [compare, setCompare] = useState(false);
 
+  const [confirmedFor, setConfirmedFor] = useState<AnnualInput | null>(null);
+  const confirmed = confirmedFor === input;
+
   const candidate = useMemo((): { value: DependentCandidate | null; errors: string[] } => {
     if (!compare) return { value: null, errors: [] };
     const errors: string[] = [];
@@ -68,8 +71,8 @@ export default function TaxPlanningPanel({ input, asOf }: { input: AnnualInput; 
       taxableIncomeCents: money('taxable'), withholdingCents: money('withholding'),
       officialPensionCents: money('official'), healthCents: money('health'), educationCents: money('education'),
     };
-    return { value: errors.length ? null : value, errors };
-  }, [compare, fields, name]);
+    return { value: errors.length || !fields.taxable.trim() || !confirmed ? null : value, errors };
+  }, [compare, fields, name, confirmed]);
 
   const recs = useMemo(
     () => planTaxes({ base: input, ...(candidate.value ? { dependentCandidates: [candidate.value] } : {}) }),
@@ -114,18 +117,31 @@ export default function TaxPlanningPanel({ input, asOf }: { input: AnnualInput; 
         <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
           <label className="block text-sm text-quantum-fgMuted">
             Quem (só para identificar aqui)
-            <input className={box} autoComplete="off" value={name} onChange={e => setName(e.target.value)} />
+            <input className={box} autoComplete="off" value={name} onChange={e => { setConfirmedFor(null); setName(e.target.value); }} />
           </label>
           {(Object.keys(CANDIDATE_LABELS) as CandidateField[]).map(f => (
             <label key={f} className="block text-sm text-quantum-fgMuted">
               {CANDIDATE_LABELS[f]}
               <input
                 inputMode="decimal" autoComplete="off" placeholder="0,00" className={box}
-                value={fields[f]} onChange={e => setFields(v => ({ ...v, [f]: e.target.value }))}
+                value={fields[f]} onChange={e => {
+                  const amount = e.target.value;
+                  setConfirmedFor(null);
+                  setFields(v => ({ ...v, [f]: amount }));
+                }}
               />
             </label>
           ))}
         </div>
+        <p className="mt-2 text-sm text-quantum-fgMuted">
+          Informe a renda tributável anual, inclusive se for zero. Os demais campos vazios contam como zero.
+          Se houver MEI, confira os rendimentos da pessoa antes de comparar.
+        </p>
+        <label className="mt-2 flex min-h-11 items-center gap-2 text-sm">
+          <input type="checkbox" checked={confirmed} disabled={!fields.taxable.trim() || candidate.errors.length > 0}
+            onChange={e => setConfirmedFor(e.target.checked ? input : null)} />
+          Conferi a elegibilidade, a renda e as despesas. A pessoa ainda não está incluída no ajuste nem em outra declaração.
+        </label>
         {candidate.errors.length > 0 && (
           <p role="alert" className="mt-2 text-sm text-[var(--q-badge-danger-fg)]">
             Valor inválido em: {candidate.errors.join(', ')}. Use o formato 1.234,56.
