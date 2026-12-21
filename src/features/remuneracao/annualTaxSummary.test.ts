@@ -99,3 +99,13 @@ describe('resumo anual para o Imposto de Renda', () => {
     expect(summary.pendingIncome).toBe(1);
   });
 });
+
+it('SC Cosit 101/2024: só sugere custeio militar com destinação identificada', () => {
+  expect(suggestTaxDeductionType('SPSM-GO inatividade e pensões militares')).toBe('officialPension');
+  expect(suggestTaxDeductionType('Proteção social - pensão militar')).toBe('officialPension');
+  for (const name of ['SPSM', 'Proteção social', 'SPSM GOIASPREV', 'SPSM assistência social',
+    'SPSM saúde', 'SPSM inatividade e saúde', 'Estorno SPSM pensões militares']) {
+    expect(suggestTaxDeductionType(name)).toBeNull();
+  }
+  expect(suggestTaxDeductionType('SPSM pensão alimentícia')).toBe('alimony');
+});

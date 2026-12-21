@@ -49,7 +49,9 @@ const withheld = /\bIRRF\b|\bI\.? ?R\.? ?R\.? ?F\b|\bIR\b|\bI\.R\.|IMPOSTO (?:DE
 const alimony = /PENSAO ALIMENT|ALIMENTOS/;
 const privatePension = /FUNPRESP|PREVCOM|PREV(?:IDENCIA)?\.? ?COMPLEMENTAR|PREVIDENCIA PRIVADA/;
 const health = /IPASGO|PLANO DE SAUDE|ASSIST(?:ENCIA)? (?:MEDICA|A SAUDE|SAUDE)|\bSAUDE\b|ODONTO|UNIMED/;
-const officialPension = /GOIASPREV|\bSPSM\b|PROTECAO SOCIAL|PREVIDENCIA|CONTRIB(?:UICAO)?\.? PREV|\bRPPS\b|\bINSS\b|\bPREV\b|PREVIDENCIARI/;
+const militaryProtection = /\bSPSM(?:-?[A-Z]{2})?\b|PROTECAO SOCIAL/;
+const militaryFunding = /\bINATIVIDADES?\b|\bPENS(?:AO|OES) MILITAR(?:ES)?\b/;
+const officialPension = /GOIASPREV|PREVIDENCIA|CONTRIB(?:UICAO)?\.? PREV|\bRPPS\b|\bINSS\b|\bPREV\b|PREVIDENCIARI/;
 const association = /ASSOCIA|SINDICA/;
 const other = /EMPRESTIMO|CONSIG|CARTAO|MENSALIDADE|ASSOCIA|SEGURO|SINDICA|FALTA|ADIANTAMENTO/;
 
@@ -88,6 +90,12 @@ export function suggestTaxDeductionType(description: string): Exclude<TaxDeducti
   const name = fold(description);
   if (withheld.test(name)) return decimo.test(name) ? 'withheldDecimo' : 'withheld';
   if (alimony.test(name)) return 'alimony';
+  // SC Cosit 101/2024, itens 17 e 18. A sigla, sozinha, não identifica a destinação.
+  if (militaryProtection.test(name)) {
+    if (!militaryFunding.test(name) || health.test(name) || association.test(name) ||
+      privatePension.test(name) || other.test(name) || /ASSIST|FUNERAL|ESTORNO|DEVOLUCAO/.test(name)) return null;
+    return 'officialPension';
+  }
   if (privatePension.test(name)) return 'privatePension';
   // Associação ou sindicato com "saúde" no nome: pode ser plano de saúde ou só mensalidade; a pessoa decide.
   if (association.test(name)) return health.test(name) ? null : 'other';
