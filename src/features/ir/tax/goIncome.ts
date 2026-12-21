@@ -1,5 +1,5 @@
 // Leia o leiaute do comprovante, não o ano no nome do arquivo nem a data de impressão.
-const amount = /\*+\s*((?:\d{1,3}(?:\.\d{3})+|\d+),\d{2})(?!\d)/g;
+const amount = /\*+\s*((?:\d{1,3}(?:\.\d{3})+|\d+),\d{2})(?=\s|\*|$)/g;
 const cnpj = /\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}/g;
 function uniqueId(text: string, pattern: RegExp) {
   const ids = new Set(text.match(pattern) ?? []);
