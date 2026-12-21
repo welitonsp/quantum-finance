@@ -1,6 +1,11 @@
 // Leia o leiaute do comprovante, não o ano no nome do arquivo nem a data de impressão.
 const amount = /\*+\s*((?:\d{1,3}(?:\.\d{3})+|\d+),\d{2})(?!\d)/g;
-const cnpj = /\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}/;
+const cnpj = /\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}/g;
+function uniqueId(text: string, pattern: RegExp) {
+  const ids = new Set(text.match(pattern) ?? []);
+  check(ids.size === 1);
+  return [...ids][0]!;
+}
 function check(condition: unknown): asserts condition {
   if (!condition) throw new Error('Informe incompatível, incompleto ou duplicado. Confira os PDFs originais do mesmo titular e fonte, um por ano.');
 }
@@ -21,9 +26,8 @@ function parse(raw: string) {
   const starts = titles.map(t => text.indexOf(t));
   check(starts.every((n, i) => n > (starts[i - 1] ?? -1)));
   const section = (i: number) => text.slice(starts[i - 1], starts[i]);
-  const source = section(1).match(cnpj)?.[0];
-  const holder = section(2).match(/\d{3}\.\d{3}\.\d{3}-\d{2}/)?.[0];
-  check(source && holder);
+  const source = uniqueId(section(1), cnpj);
+  const holder = uniqueId(section(2), /\d{3}\.\d{3}\.\d{3}-\d{2}/g);
   const ordinary = values(section(3), 5);
   const exempt = values(section(4), 9);
   check(section(4).includes('3. diarias e ajudas de custo'));
@@ -33,8 +37,8 @@ function parse(raw: string) {
   const portal = extra.includes('portal do beneficiario') && extra.includes('ipasgo');
   const plans = portal ? [] : extra.split(/plano de saude\s*-\s*/).slice(1);
   const health = plans.map(part => {
-    const id = part.match(cnpj)?.[0];
-    check(id && part.includes('ipasgo'));
+    const id = uniqueId(part, cnpj);
+    check(part.includes('ipasgo'));
     return { id, cents: values(part, 1)[0]! };
   });
   check(new Set(health.map(item => item.id)).size === health.length);
