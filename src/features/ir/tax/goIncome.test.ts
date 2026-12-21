@@ -47,6 +47,10 @@ describe('Informe de rendimentos de Goiás', () => {
   it.each([',01', '.01', 'X', '-', '/2', '%', '+'])('recusa valor com sufixo inesperado %s', suffix => {
     expect(() => parseIncomeFiles([sample(2021).replace('***900,50', '***900,50' + suffix)])).toThrow();
   });
+  it.each([',01', '.01', '1', '10,00', '%', '-', '+', '−'])(
+    'recusa continuação ambígua em outra célula (%s)', suffix => {
+      expect(() => parseIncomeFiles([sample(2021).replace('***900,50', '***900,50 ' + suffix)])).toThrow();
+    });
   it('recusa exercício inconsistente, quadro ausente ou valor perdido', () => {
     for (const part of ['2022', '7. Informações', '***900,50']) {
       expect(() => parseIncomeFiles([sample(2021).replace(part, '')])).toThrow();
