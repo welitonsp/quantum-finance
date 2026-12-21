@@ -205,7 +205,7 @@ export interface AnnualInput {
   prepaymentsCents?: number;
   officialPensionCents?: number;
   privatePensionCents?: number;
-  /** Contribui ao regime geral ou próprio (condição da dedução da previdência complementar). Padrão: há previdência oficial informada. */
+  /** O titular confirmou contribuição ao RGPS ou RPPS, observado o mínimo exigido. O valor da rubrica não confirma a elegibilidade. */
   contributesToOfficialPension?: boolean;
   /** Aposentadoria ou pensão concedida pelo RGPS/RPPS. Não inferir de idade ou reserva militar. */
   receivesOfficialRetirementOrPension?: boolean;
@@ -238,7 +238,7 @@ export interface AnnualOption {
 
 export function eligibleForPrivatePension(input: AnnualInput): boolean {
   return input.receivesOfficialRetirementOrPension === true ||
-    (input.contributesToOfficialPension ?? (input.officialPensionCents ?? 0) > 0);
+    input.contributesToOfficialPension === true;
 }
 
 export interface AnnualResult {
@@ -348,7 +348,7 @@ export function computeAnnualAdjustment(input: AnnualInput): AnnualResult {
       if (privatePension > cap) warnings.push(`Previdência complementar acima do teto de 12%: deduzidos ${money(cap)} de ${money(privatePension)}.`);
     } else {
       status = 'partial';
-      missingData.push('Confirme contribuição ou recebimento de aposentadoria ou pensão do RGPS ou RPPS para considerar o PGBL/FAPI.');
+      missingData.push('Confirme contribuição que atende ao mínimo ou recebimento de aposentadoria ou pensão do RGPS ou RPPS para considerar o PGBL/FAPI.');
     }
   }
 

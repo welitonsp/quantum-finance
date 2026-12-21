@@ -272,12 +272,12 @@ function AnnualForm({ history, prefill, uid = '', syncDependents = false }: Annu
           Condição do titular para deduzir PGBL ou FAPI
           <select className={input} value={pensionBasis} onChange={e => setPensionBasis(e.target.value)}>
             <option value="unknown">Ainda não confirmei ou não se aplica</option>
-            <option value="contributor">Contribuo para o RGPS ou RPPS</option>
+            <option value="contributor">Contribuo para o RGPS ou RPPS e confirmo o mínimo exigido</option>
             <option value="benefit">Recebo aposentadoria ou pensão do RGPS ou RPPS</option>
           </select>
         </label>
         <p className="mt-1 text-xs text-quantum-fgMuted">
-          Não inclua VGBL. Se houver apenas contribuição ao sistema de proteção militar, mantenha a condição sem confirmação até validar o enquadramento.
+          Não inclua VGBL. Não use o valor de desconto no contracheque como única confirmação. Se houver apenas contribuição ao sistema de proteção militar, mantenha a condição sem confirmação até validar o enquadramento.
         </p>
 
       <fieldset className="mt-3 space-y-2">

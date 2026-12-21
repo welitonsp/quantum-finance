@@ -3,7 +3,7 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import PaymentScenario from './PaymentScenario';
 import type { AnnualInput } from './tax/taxEngine';
 
-const base = { calendarYear: 2026, taxableIncomeCents: 12_000_000, withholdingCents: 0, officialPensionCents: 2_000_000 };
+const base = { calendarYear: 2026, taxableIncomeCents: 12_000_000, withholdingCents: 0, officialPensionCents: 2_000_000, contributesToOfficialPension: true };
 function simulate(kind: string, overrides: Partial<AnnualInput> = {}, value = '1.000,00', person = '0') {
   const input = Object.freeze({ ...base, ...overrides });
   render(<PaymentScenario input={input} box="" />);
@@ -43,7 +43,7 @@ describe('Pagamento adicional', () => {
     expect(screen.queryByText(/Custo após/)).toBeNull();
   });
   it('bloqueia se faltam dados', () => {
-    simulate('pgbl', { officialPensionCents: 0 });
+    simulate('pgbl', { officialPensionCents: 0, contributesToOfficialPension: false });
     expect(screen.getByText(/indisponível/)).toBeInTheDocument();
   });
   it('rejeita valor negativo', () => {

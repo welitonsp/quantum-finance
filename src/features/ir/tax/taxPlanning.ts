@@ -96,7 +96,6 @@ function dependentRecommendation(base: AnnualInput, baseResult: AnnualResult, c:
   const padded = [...baseEducation, ...Array(Math.max(0, dependents + 1 - baseEducation.length)).fill(0)];
   const joint = computeAnnualAdjustment({
     ...base,
-    contributesToOfficialPension: base.contributesToOfficialPension ?? (base.officialPensionCents ?? 0) > 0,
     taxableIncomeCents: base.taxableIncomeCents + c.taxableIncomeCents,
     withholdingCents: base.withholdingCents + c.withholdingCents,
     officialPensionCents: (base.officialPensionCents ?? 0) + (c.officialPensionCents ?? 0),

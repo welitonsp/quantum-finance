@@ -42,3 +42,9 @@ it('HT05: a contribuição do candidato não habilita o aporte do titular', () =
   // Sem comprovação do titular a simulação permanece parcial e a comparação fica indisponível.
   expect(joint).toMatchObject({ status: 'NOT_SUPPORTED', savingsCents: 0 });
 });
+
+it('não considera uma rubrica positiva como comprovação da contribuição qualificada do titular', () => {
+  const base: AnnualInput = { ...income, officialPensionCents: 1, privatePensionCents: 500_000 };
+  expect(computeAnnualAdjustment(base).status).toBe('partial');
+  expect(computeAnnualAdjustment(base).complete?.deductionsCents).toBe(1);
+});
