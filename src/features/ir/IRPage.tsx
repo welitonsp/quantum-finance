@@ -1,3 +1,4 @@
+import IncomeReview from './IncomeReview';
 import {
   ModuleEmpty, ModuleHeader, SummaryTile, SummaryTiles, moduleCard, modulePrimaryButton,
 } from '../../shared/components/ui/ModuleLayout';
@@ -83,6 +84,7 @@ export default function IRPage({ uid }: Props) {
       </nav>
 
       <div id="ir-planning" hidden={section !== 'planning'}>
+        <IncomeReview payroll={payrollPrefill ?? undefined} />
         <AnnualAdjustmentPanel syncDependents history={{ transactions, loading, error, reload }} uid={uid} {...(payrollPrefill ? { prefill: payrollPrefill } : {})} />
       </div>
 
