@@ -199,8 +199,8 @@ export default function ReportsContent({ transactions, accounts, accountBalances
     <div className="quantum-page-workspace space-y-6 md:space-y-8 animate-in fade-in duration-500 relative z-10">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h2 className="text-xl font-semibold text-quantum-fg tracking-tight">Business Intelligence</h2>
-          <p className="text-xs text-quantum-fgMuted mt-1">Análises profundas para otimização de património.</p>
+          <h2 className="text-xl font-semibold text-quantum-fg tracking-tight">Relatórios</h2>
+          <p className="text-xs text-quantum-fgMuted mt-1">Veja para onde vai o seu dinheiro e como isso muda no tempo.</p>
         </div>
       </div>
 
@@ -310,7 +310,7 @@ export default function ReportsContent({ transactions, accounts, accountBalances
                 <div>
                   <h4 className="text-sm font-semibold text-quantum-fg mb-4 flex items-center gap-2">
                     <AlertTriangle className="w-4 h-4 text-red-500" />
-                    TOP RALOS FINANCEIROS ({topCategoriesCount} {topCategoriesCount === 1 ? 'categoria' : 'categorias'} = {formatCurrency(top80Value)})
+                    Onde você mais gasta ({topCategoriesCount} {topCategoriesCount === 1 ? 'categoria' : 'categorias'} = {formatCurrency(top80Value)})
                   </h4>
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
                     {paretoData.filter(d => d.isTop80).map((item, idx) => (
