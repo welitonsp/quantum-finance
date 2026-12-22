@@ -1,6 +1,7 @@
 import type { familyReview } from './familyReview';
 
 export type PaymentRow = ReturnType<typeof familyReview>[number];
+export const paymentStatusIssue = 'Confira a situação do pagamento e eventuais devoluções.';
 export type ReceiptCheck = {
   ocr?: boolean;
   screening?: string;
@@ -37,7 +38,7 @@ export function checkReceipt(raw: string, row: PaymentRow): ReceiptCheck {
   if (!identified || names.length !== 1) issues.push('Confirme quem recebeu o serviço.');
   if (names.some(m => (m[1] === 'PACIENTE' ? 'health' : 'education') !== row.kind)) issues.push('Confira a categoria do serviço.');
   if (/\b(?:CANCELAD[OA]S?|CANCELAMENTOS?|ESTORNOS?|REEMBOLSOS?|DEVOLU(?:CAO|COES)|AGENDAMENTO|AGENDADO|NAO PAGO|PENDENTE)\b/.test(text))
-    issues.push('Confira a situação do pagamento e eventuais devoluções.');
+    issues.push(paymentStatusIssue);
   const screening = screenService(text, row.kind);
   if (screening?.review) issues.push('Revise a natureza da despesa antes de usar o valor.');
   return { ...(screening ? { screening: screening.message, needsItemization: screening.review } : {}),
