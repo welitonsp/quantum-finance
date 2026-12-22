@@ -2,7 +2,6 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { Activity } from 'lucide-react';
 
-vi.mock('react-countup', () => ({ default: ({ end }: { end: number }) => <span>{String(end)}</span> }));
 vi.mock('../SparkLine', () => ({ SparkLine: () => null }));
 vi.mock('../HealthGauge', () => ({ HealthGauge: () => <div data-testid="gauge" /> }));
 
@@ -38,17 +37,22 @@ it('preserva a ação principal de nova movimentação', () => {
   expect(onNewTransaction).toHaveBeenCalledTimes(1);
 });
 
+it('exibe o caixa confirmado imediatamente, sem contador animado', () => {
+  renderHero(0);
+  expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/R\$\s?0,00/);
+});
+
 it('identifica totais mensais parciais sem exibir a retenção', () => {
   renderHero(10, 70, 100, 90, 'partial');
   expect(screen.getByRole('status')).toHaveTextContent('Totais do mês parciais');
-  expect(screen.getByText('100')).toBeInTheDocument();
+  expect(screen.getByText(/R\$\s?100,00/)).toBeInTheDocument();
   expect(screen.queryByText(/retidos/)).not.toBeInTheDocument();
 });
 
 it('oculta valores mensais indisponíveis', () => {
   renderHero(10, 70, 100, 90, 'unavailable');
   expect(screen.getByRole('status')).toHaveTextContent('Totais do mês indisponíveis');
-  expect(screen.queryByText('100')).not.toBeInTheDocument();
+  expect(screen.queryByText(/R\$\s?100,00/)).not.toBeInTheDocument();
   expect(screen.getAllByText('—')).toHaveLength(2);
 });
 

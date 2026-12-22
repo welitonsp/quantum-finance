@@ -282,11 +282,10 @@ export default function DashboardContent({
     [recurringTasks, todayYYYYMM],
   );
 
-  const remainingDays = useMemo(() => {
-    const today = new Date();
-    const daysInMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
-    return Math.max(0, daysInMonth - today.getDate());
-  }, []);
+  // Derive a mesma data civil do cabeçalho: não mantenha a divisão do mês anterior
+  // quando o painel re-renderiza depois de uma virada de dia.
+  const daysInMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
+  const remainingDays = Math.max(0, daysInMonth - today.getDate());
 
   const spendingPowerNotice = historyCoverage === 'loading' ? 'Carregando lançamentos para calcular a estimativa…'
     : historyCoverage === 'partial' ? 'Ainda faltam lançamentos para calcular a estimativa.'
@@ -471,7 +470,7 @@ export default function DashboardContent({
   return (
     <motion.div
       variants={containerVariants}
-      initial="hidden"
+      initial={false}
       animate="visible"
       className="w-full min-w-0 py-2 md:py-4 space-y-5 md:space-y-6"
     >
@@ -553,7 +552,7 @@ export default function DashboardContent({
         {hasFinancialData && (
           <section aria-label="Posso gastar hoje?" className="min-w-0 flex-[1_1_20rem]">
             {spendingPowerNotice === null ? (
-              <SpendingPowerBadge power={spendingPower} remainingDays={remainingDays} onOpenSource={setCurrentPage} />
+              <SpendingPowerBadge power={spendingPower} remainingDays={remainingDays} onOpenSource={setCurrentPage} onOpenForecast={() => setCurrentPage('gemelo')} />
             ) : (
               <div className="h-full rounded-xl border border-quantum-border bg-quantum-card p-4">
                 <h2 className="text-sm font-semibold text-quantum-fg">Posso gastar hoje?</h2>

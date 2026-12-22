@@ -227,7 +227,8 @@ test('Central Quantum AI e Briefing IA aguardam histórico completo', async ({ p
   const overBudget = alerts.getByRole('button', { name: 'Orçamento estourado: Outros' });
   await expect(overBudget).toContainText(/501,00/);
   await expect(overBudget).toContainText(/500,50/);
-  await expect(spending.getByText(/Estimativa com base no saldo/)).toBeVisible();
+  await expect(spending.getByText('Estimativa após os fixos e faturas considerados abaixo; não é a previsão de fechamento do mês.', { exact: true })).toBeVisible();
+  await expect(spending.getByRole('button', { name: 'Consultar projeções no Gêmeo Financeiro' })).toBeVisible();
   await expect(summary.getByRole('heading', { level: 1 })).toContainText('R$');
   await expect(summary.getByText('Status Operacional:', { exact: true })).toBeVisible();
   await expect(budgets.getByText(/1 categoria/)).toBeVisible();
