@@ -99,7 +99,7 @@ try {
   await page.reload();
   await projections.click();
   await expect(forecast.getByText('Saldo em 30 dias', { exact: true })).toBeVisible();
-  await expect(spending.getByText(/Estimativa com base no saldo/)).toBeVisible();
+  await expect(spending.getByText('Estimativa disponível', { exact: true })).toBeVisible();
   await expect(summary.getByRole('heading', { level: 1 })).toHaveText(/410,00/);
   console.log('PASS: resumo de Hoje não exibe abertura como saldo e volta com R$ 410,00 confirmado.');
   console.log('PASS: Posso gastar não usa a abertura e volta após recuperar o saldo atual.');
@@ -122,7 +122,7 @@ try {
   await expect(spending.getByText(/R\$/)).toHaveCount(0);
   await page.unroute(cardsRequest, rejectCardsRequest);
   await page.reload();
-  await expect(spending.getByText(/Estimativa com base no saldo/)).toBeVisible();
+  await expect(spending.getByText('Estimativa disponível', { exact: true })).toBeVisible();
   console.log('PASS: Posso gastar não interpreta falha de cartões como nenhuma fatura; volta com lista vazia confirmada.');
 
 } finally {
