@@ -64,3 +64,22 @@ describe('CommandPalette — foco do input ao abrir', () => {
     clearSpy.mockRestore();
   });
 });
+
+describe('CommandPalette — só comandos que funcionam, dentro da tela', () => {
+  beforeEach(() => { Element.prototype.scrollIntoView = vi.fn(); });
+
+  it('não oferece comandos que ainda não existem', () => {
+    render(<CommandPalette onNewTransaction={vi.fn()} isOpen onClose={vi.fn()} />);
+    expect(screen.queryByText(/em breve/i)).not.toBeInTheDocument();
+    expect(screen.queryByText('Qual hábito está me matando?')).not.toBeInTheDocument();
+    expect(screen.getAllByRole('option')[0]).toHaveTextContent('Nova Transação');
+  });
+
+  // O framer-motion anula translate por classe; centralizar assim tirava metade da paleta da tela.
+  it('centraliza sem depender de translate', () => {
+    render(<CommandPalette onNewTransaction={vi.fn()} isOpen onClose={vi.fn()} />);
+    const dialog = screen.getByRole('dialog', { name: 'Palete de Comandos' });
+    expect(dialog.className).not.toContain('translate-x');
+    expect(dialog).toHaveClass('inset-x-0', 'mx-auto');
+  });
+});
