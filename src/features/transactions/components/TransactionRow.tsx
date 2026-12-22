@@ -1,5 +1,5 @@
 // src/features/transactions/components/TransactionRow.tsx
-import React, { createContext, useContext } from 'react';
+import React, { createContext, useContext, useId, useState } from 'react';
 import toast from 'react-hot-toast';
 import { motion } from 'framer-motion';
 import {
@@ -83,6 +83,11 @@ export const TransactionRow = React.memo(function TransactionRow({
   const tags            = visibleTags(tx.tags);
   const runningIsPositive = (runningBalanceCents ?? 0) >= 0;
   const where           = whereBadgeFor(tx, useContext(TransactionNamesContext));
+  // No celular a linha mostra nome, categoria, conta e valor; tocar nela abre o
+  // resto (selos, acumulado e ações). A partir de `md` tudo aparece sempre.
+  const [expanded, setExpanded] = useState(false);
+  const detailsId       = useId();
+  const extraBadge      = expanded ? 'inline-flex' : 'hidden md:inline-flex';
 
   return (
     <motion.div
@@ -91,23 +96,32 @@ export const TransactionRow = React.memo(function TransactionRow({
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, x: -20 }}
       transition={{ duration: 0.15 }}
-      className={`group flex items-center gap-3 p-3 rounded-xl border transition-colors duration-150 ${
+      className={`group relative flex flex-wrap items-center gap-x-3 p-3 md:flex-nowrap rounded-xl border transition-colors duration-150 ${
         isSelected
           ? 'bg-quantum-accent/5 border-quantum-accent/25'
           : 'bg-quantum-bgSecondary/50 border-quantum-border hover:border-quantum-accent/20 hover:bg-quantum-bgSecondary'
       }`}
     >
       <button
+        type="button"
+        onClick={() => setExpanded(open => !open)}
+        aria-expanded={expanded}
+        aria-controls={detailsId}
+        aria-label={`${expanded ? 'Ocultar' : 'Mostrar'} detalhes de ${tx.description || 'movimentação sem descrição'}`}
+        className="absolute inset-0 rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-quantum-accent md:hidden"
+      />
+
+      <button
         onClick={() => onToggle(tx.id)}
         aria-label={`${isSelected ? 'Desmarcar' : 'Selecionar'} movimentação ${tx.description || 'sem descrição'}`}
-        className="shrink-0 text-quantum-fgMuted hover:text-quantum-accent transition-colors"
+        className="relative -m-3.5 p-3.5 md:m-0 md:p-0 shrink-0 text-quantum-fgMuted hover:text-quantum-accent transition-colors"
       >
         {isSelected
           ? <CheckSquare className="w-4 h-4 text-quantum-accent" />
           : <Square className="w-4 h-4" />}
       </button>
 
-      <div aria-hidden="true" className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
+      <div aria-hidden="true" className={`hidden w-8 h-8 rounded-xl md:flex items-center justify-center shrink-0 ${
         isTransfer
           ? 'bg-blue-500/15 text-blue-400'
           : isIncome
@@ -123,7 +137,7 @@ export const TransactionRow = React.memo(function TransactionRow({
 
       <div className="flex-1 min-w-0">
         <p
-          className="text-sm font-semibold text-quantum-fg truncate leading-tight cursor-copy select-text"
+          className="text-sm font-semibold text-quantum-fg line-clamp-2 break-words md:line-clamp-1 md:break-all leading-tight cursor-copy select-text"
           title="Duplo clique para copiar"
           onDoubleClick={() => {
             if (!tx.description) return;
@@ -132,13 +146,13 @@ export const TransactionRow = React.memo(function TransactionRow({
             }).catch(() => undefined);
           }}
         >{tx.description}</p>
-        <div className="flex flex-wrap items-center gap-2 mt-1">
-          <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-md border ${cs.bg} ${cs.text} ${cs.border}`}>
+        <div className={`flex items-center gap-x-2 gap-y-1 mt-1 md:flex-wrap ${expanded ? 'flex-wrap' : 'overflow-hidden'}`}>
+          <span className={`shrink-0 text-xs md:text-[11px] font-semibold px-2 py-0.5 rounded-md border ${cs.bg} ${cs.text} ${cs.border}`}>
             {tx.category ?? 'Diversos'}
           </span>
           {where && (
             <span
-              className={`inline-flex max-w-[12rem] items-center gap-1 truncate rounded-md border px-1.5 py-0.5 text-[11px] font-semibold ${
+              className={`inline-flex min-w-0 max-w-[12rem] items-center gap-1 truncate rounded-md border px-1.5 py-0.5 text-xs md:text-[11px] font-semibold ${
                 where.kind === 'account'
                   ? 'border-quantum-border bg-quantum-bgSecondary text-quantum-fgMuted'
                   : 'border-orange-500/25 bg-orange-500/10 text-orange-400'
@@ -153,7 +167,7 @@ export const TransactionRow = React.memo(function TransactionRow({
             </span>
           )}
           {tags.length > 0 && (
-            <span className="inline-flex flex-wrap items-center gap-1" aria-label="Etiquetas">
+            <span className={`${extraBadge} flex-wrap items-center gap-1`} aria-label="Etiquetas">
               {tags.slice(0, 3).map(tag => (
                 <span key={tag} className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md border border-quantum-border bg-quantum-bgSecondary text-quantum-fgMuted">
                   #{tag}
@@ -167,7 +181,7 @@ export const TransactionRow = React.memo(function TransactionRow({
             </span>
           )}
 
-          <div className="flex items-center gap-1.5 border-l border-quantum-border pl-2">
+          <div className={`${expanded ? 'flex' : 'hidden md:flex'} flex-wrap items-center gap-1.5 md:flex-nowrap md:border-l border-quantum-border md:pl-2`}>
             {isTransfer && (
               <span
                 className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/25 text-blue-400 text-[11px] font-semibold"
@@ -182,7 +196,7 @@ export const TransactionRow = React.memo(function TransactionRow({
               <button
                 type="button"
                 onClick={e => { e.stopPropagation(); onInstallmentClick?.(tx); }}
-                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-quantum-bgSecondary border border-quantum-border text-quantum-fgMuted text-[11px] font-semibold hover:bg-quantum-bgSecondary transition-colors"
+                className="relative inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-quantum-bgSecondary border border-quantum-border text-quantum-fgMuted text-[11px] font-semibold hover:bg-quantum-bgSecondary transition-colors"
                 title={`Parcela ${tx.installmentIndex} de ${tx.installmentCount} — clique para gerir`}
               >
                 <CreditCard className="w-2.5 h-2.5" />
@@ -242,14 +256,14 @@ export const TransactionRow = React.memo(function TransactionRow({
             )}
           </div>
 
-          <span className="text-[11px] text-quantum-fgMuted font-mono border-l border-quantum-border pl-2">
+          <span className={`${expanded ? '' : 'hidden md:inline'} text-xs md:text-[11px] text-quantum-fgMuted font-mono md:border-l border-quantum-border md:pl-2`}>
             {formatDateShort(tx.date)}
           </span>
         </div>
       </div>
 
-      <div className="flex flex-col items-end gap-0.5 shrink-0 min-w-[118px]">
-        <p className={`font-mono font-semibold text-sm leading-tight ${
+      <div className="flex flex-col items-end gap-0.5 shrink-0 md:min-w-[118px]">
+        <p className={`font-mono font-semibold text-sm leading-tight whitespace-nowrap ${
           isTransfer
             ? 'text-blue-400'
             : isIncome
@@ -260,7 +274,7 @@ export const TransactionRow = React.memo(function TransactionRow({
         </p>
         {runningBalanceCents !== undefined && (
           <div
-            className="text-right leading-none"
+            className={`${expanded ? '' : 'hidden md:block'} text-right leading-none`}
             title={RUNNING_BALANCE_HELP}
             aria-label={`Acumulado visível. ${RUNNING_BALANCE_HELP}`}
           >
@@ -273,30 +287,33 @@ export const TransactionRow = React.memo(function TransactionRow({
         )}
       </div>
 
-      <div className="flex items-center gap-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100 md:has-[:focus-visible]:opacity-100 transition-opacity shrink-0">
+      <div id={detailsId} className={`${expanded ? 'flex' : 'hidden'} relative mt-3 w-full justify-between sm:justify-end gap-1 border-t border-quantum-border pt-2 md:mt-0 md:flex md:w-auto md:border-0 md:pt-0 items-center md:gap-1 md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100 md:has-[:focus-visible]:opacity-100 transition-opacity shrink-0`}>
         <button
           onClick={e => { e.stopPropagation(); onHistory(tx); }}
-          className="p-1.5 text-quantum-fgMuted hover:text-quantum-accent hover:bg-quantum-accentDim rounded-lg transition-colors"
+          className="inline-flex min-h-11 items-center gap-1.5 px-1 text-xs min-[360px]:px-2 min-[360px]:text-sm md:min-h-0 md:p-1.5 text-quantum-fgMuted hover:text-quantum-accent hover:bg-quantum-accentDim rounded-lg transition-colors"
           title="Histórico"
           aria-label={`Ver histórico da movimentação ${tx.description || 'sem descrição'}`}
         >
           <History className="w-3.5 h-3.5" />
+          <span className="md:hidden">Histórico</span>
         </button>
         <button
           onClick={e => { e.stopPropagation(); onEdit(tx); }}
-          className="p-1.5 text-quantum-fgMuted hover:text-quantum-accent hover:bg-quantum-accentDim rounded-lg transition-colors"
+          className="inline-flex min-h-11 items-center gap-1.5 px-1 text-xs min-[360px]:px-2 min-[360px]:text-sm md:min-h-0 md:p-1.5 text-quantum-fgMuted hover:text-quantum-accent hover:bg-quantum-accentDim rounded-lg transition-colors"
           title="Editar (E)"
           aria-label={`Editar movimentação ${tx.description || 'sem descrição'}`}
         >
           <Edit3 className="w-3.5 h-3.5" />
+          <span className="md:hidden">Editar</span>
         </button>
         <button
           onClick={e => { e.stopPropagation(); onDelete(tx); }}
-          className="p-1.5 text-quantum-fgMuted hover:text-quantum-red hover:bg-quantum-redDim rounded-lg transition-colors"
+          className="inline-flex min-h-11 items-center gap-1.5 px-1 text-xs min-[360px]:px-2 min-[360px]:text-sm md:min-h-0 md:p-1.5 text-quantum-fgMuted hover:text-quantum-red hover:bg-quantum-redDim rounded-lg transition-colors"
           title="Apagar (Del)"
           aria-label={`Excluir movimentação ${tx.description || 'sem descrição'}`}
         >
           <Trash2 className="w-3.5 h-3.5" />
+          <span className="md:hidden">Excluir</span>
         </button>
       </div>
     </motion.div>

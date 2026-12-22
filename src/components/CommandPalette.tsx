@@ -4,7 +4,7 @@ import toast from 'react-hot-toast';
 import {
   Search, Plus, BarChart2, Clock, CalendarRange, CalendarDays, Target, Wallet, ShieldCheck, Landmark, BrainCircuit,
   Eye, EyeOff, CreditCard, Repeat,
-  TrendingUp, Zap, Command, Scissors, HeartPulse, FileText,
+  TrendingUp, Zap, Command,
   TrendingDown, FlaskConical, Receipt, ShoppingBag, ShoppingCart, Users, ShieldAlert, Banknote,
   type LucideIcon,
 } from 'lucide-react';
@@ -21,47 +21,11 @@ interface CommandItem {
   action: () => void;
 }
 
-const QUICK_ACTION_COMMANDS: CommandItem[] = [
-  {
-    id:          'cmd-cut-lazer',
-    label:       'Simular corte de 15% em lazer',
-    description: 'Projeta economia mensal com redução de gastos em lazer — use o Centro de Simulação',
-    icon:        Scissors,
-    shortcut:    null,
-    group:       'Ações Rápidas',
-    action: () => {
-      toast('Simulação de corte disponível no Centro de Simulação (Monte Carlo).', { icon: '✂️', duration: 5000 });
-    },
-  },
-  {
-    id:          'cmd-killer-habit',
-    label:       'Qual hábito está me matando?',
-    description: 'Análise de padrões — em breve via Quantum AI',
-    icon:        HeartPulse,
-    shortcut:    null,
-    group:       'Ações Rápidas',
-    action: () => {
-      toast('Funcionalidade em desenvolvimento. Em breve disponível no Quantum AI.', { icon: '🧠', duration: 5000 });
-    },
-  },
-  {
-    id:          'cmd-debt-report',
-    label:       'Exportar relatório de endividamento',
-    description: 'Gera PDF com análise de exposição a dívidas e projeções — em breve',
-    icon:        FileText,
-    shortcut:    null,
-    group:       'Ações Rápidas',
-    action: () => {
-      toast('Exportação de relatório de endividamento em desenvolvimento.', { icon: '📊', duration: 5000 });
-    },
-  },
-];
-
 const NAV_IDS = new Set([
   'go-dashboard','go-history','go-reports','go-accounts','go-cards',
   'go-recurring','go-debts','go-simulation','go-ir',
   'go-shopping','go-purchase-simulator','go-shared-finance',
-  'go-quantum','go-anti-tarifa','go-timeline','go-planning','go-remuneracao','go-patrimonio','go-copilot','go-cofre','go-calendar',
+  'go-quantum','go-anti-tarifa','go-timeline','go-planning','go-remuneracao','go-remuneracao-anual','go-patrimonio','go-copilot','go-cofre','go-calendar',
 ]);
 
 interface BuildCommandsArgs {
@@ -129,9 +93,7 @@ export default function CommandPalette({ isOpen, onClose, onNewTransaction }: Pr
   const navigate = useCallback((page: string) => { setCurrentPage(page); onClose(); }, [setCurrentPage, onClose]);
 
   const allCommands = useMemo<CommandItem[]>(() => {
-    const base = buildCommands({ navigate, togglePrivacy, isPrivacyMode, onNewTransaction });
-    return [...QUICK_ACTION_COMMANDS, ...base];
-
+    return buildCommands({ navigate, togglePrivacy, isPrivacyMode, onNewTransaction });
   }, [navigate, togglePrivacy, isPrivacyMode, onNewTransaction]);
 
   const filtered = useMemo<CommandItem[]>(() => {
@@ -217,7 +179,9 @@ export default function CommandPalette({ isOpen, onClose, onNewTransaction }: Pr
             animate={{ opacity: 1, scale: 1,    y: 0   }}
             exit={{   opacity: 0, scale: 0.95, y: -8   }}
             transition={{ type: 'spring', stiffness: 380, damping: 28 }}
-            className="fixed top-[15%] left-1/2 -translate-x-1/2 z-[201] w-full max-w-xl"
+            // Centraliza por margem: o framer-motion escreve o próprio `transform`
+            // e anularia um `-translate-x-1/2`, jogando a paleta para fora no celular.
+            className="fixed top-[max(1rem,8dvh)] sm:top-[15%] inset-x-0 mx-auto z-[201] w-full max-w-xl"
           >
             <div className="mx-4 rounded-2xl overflow-hidden backdrop-blur-xl shadow-2xl shadow-black/60 bg-quantum-card/80 border border-quantum-border">
 
@@ -236,7 +200,7 @@ export default function CommandPalette({ isOpen, onClose, onNewTransaction }: Pr
                   onChange={e => setQuery(e.target.value)}
                   onKeyDown={handleKeyDown}
                   placeholder="Pesquisar comandos…"
-                  className="flex-1 bg-transparent text-quantum-fg text-sm outline-none placeholder-slate-500"
+                  className="flex-1 bg-transparent text-quantum-fg text-base sm:text-sm outline-none placeholder-slate-500"
                   autoComplete="off" spellCheck={false}
                 />
                 <div className="flex items-center gap-1.5 shrink-0">
@@ -246,7 +210,7 @@ export default function CommandPalette({ isOpen, onClose, onNewTransaction }: Pr
                 </div>
               </div>
 
-              <div ref={listRef} id="cp-listbox" role="listbox" aria-label="Comandos disponíveis" className="max-h-[360px] overflow-y-auto overscroll-contain custom-scrollbar py-2">
+              <div ref={listRef} id="cp-listbox" role="listbox" aria-label="Comandos disponíveis" className="max-h-[min(360px,50dvh)] overflow-y-auto overscroll-contain custom-scrollbar py-2">
                 {filtered.length === 0 ? (
                   <div className="flex flex-col items-center gap-2 py-10 text-quantum-fgMuted">
                     <Zap className="w-8 h-8 opacity-30" />
@@ -270,7 +234,7 @@ export default function CommandPalette({ isOpen, onClose, onNewTransaction }: Pr
                             role="option" aria-selected={isActive}
                             onClick={() => { cmd.action(); onClose(); }}
                             onMouseEnter={() => setFocusIdx(globalIdx)}
-                            className={`w-full flex items-center gap-3 px-4 py-2.5 text-left transition-colors ${isActive ? 'bg-quantum-accent/15 text-quantum-fg' : 'text-quantum-fg hover:bg-quantum-bgSecondary'}`}
+                            className={`w-full flex items-center gap-3 px-4 py-2.5 min-h-11 text-left transition-colors ${isActive ? 'bg-quantum-accent/15 text-quantum-fg' : 'text-quantum-fg hover:bg-quantum-bgSecondary'}`}
                           >
                             <div className={`p-1.5 rounded-lg shrink-0 ${isActive ? 'bg-quantum-accent/20 text-quantum-accent' : 'bg-quantum-bgSecondary text-quantum-fgMuted'}`}>
                               <Icon className="w-3.5 h-3.5" />
@@ -292,7 +256,7 @@ export default function CommandPalette({ isOpen, onClose, onNewTransaction }: Pr
                 )}
               </div>
 
-              <div className="flex items-center justify-between px-4 py-2.5 border-t border-quantum-border text-[11px] text-quantum-fgMuted">
+              <div className="hidden sm:flex items-center justify-between px-4 py-2.5 border-t border-quantum-border text-[11px] text-quantum-fgMuted">
                 <div className="flex items-center gap-3">
                   <span><kbd className="font-mono">↑↓</kbd> navegar</span>
                   <span><kbd className="font-mono">Enter</kbd> executar</span>
