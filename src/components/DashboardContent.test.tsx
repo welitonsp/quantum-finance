@@ -135,7 +135,7 @@ function creditCardWithInvoice(amount: number): CreditCardWithMetrics {
 
 function dashboardElement(
   transactions: Transaction[] = [],
-  briefing: Partial<Pick<Parameters<typeof DashboardContent>[0], 'briefingAllowed' | 'historyCoverage' | 'historyLoadingMore' | 'onLoadMoreHistory' | 'cashForecastBalanceReady' | 'spendingCommitmentsStatus' | 'saldoIsCash' | 'monthlyTotalsStatus' | 'healthDebtStatus' | 'recurringStatus' | 'recurringTasks' | 'creditCards' | 'creditCardScheduleStatus' | 'totalFaturaCents'>> = {},
+  briefing: Partial<Pick<Parameters<typeof DashboardContent>[0], 'briefingAllowed' | 'historyCoverage' | 'historyLoadingMore' | 'onLoadMoreHistory' | 'cashForecastBalanceReady' | 'spendingCommitmentsStatus' | 'saldoIsCash' | 'monthlyTotalsStatus' | 'healthDebtStatus' | 'recurringStatus' | 'accounts' | 'recurringTasks' | 'creditCards' | 'creditCardScheduleStatus' | 'totalFaturaCents'>> = {},
 ) {
   const moduleBalances: ModuleBalances = {
     geral: {
@@ -902,6 +902,22 @@ describe('DashboardContent budget alerts', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('"Posso gastar hoje?" conta só a conta corrente e pede uma quando só há reserva', () => {
+    const conta = (id: string, type: 'corrente' | 'poupanca', balance: number) => ({ id, name: id, type, balance: cents(balance) });
+    const first = renderDashboard([transaction({ value_cents: cents(8500) })],
+      { saldoIsCash: true, accounts: [conta('Dia a dia', 'corrente', 60000), conta('Reserva', 'poupanca', 40000)] });
+    const spending = within(screen.getByRole('region', { name: 'Posso gastar hoje?' }));
+    expect(spending.getByRole('button', { name: /^Conta corrente/ })).toBeInTheDocument();
+    expect(spending.getByText(/^Fora da conta: R\$\s400,00 em poupança e investimentos\.$/)).toBeInTheDocument();
+    first.unmount();
+
+    renderDashboard([transaction({ value_cents: cents(8500) })],
+      { saldoIsCash: true, accounts: [conta('Reserva', 'poupanca', 40000)] });
+    const notice = within(screen.getByRole('region', { name: 'Posso gastar hoje?' }));
+    expect(notice.getByRole('status')).toHaveTextContent('Cadastre sua conta corrente em Contas.');
+    expect(notice.queryByText(/R\$/)).not.toBeInTheDocument();
   });
 
   it('rotula o período de cada card quando o topo mostra outro mês (QF-06)', () => {

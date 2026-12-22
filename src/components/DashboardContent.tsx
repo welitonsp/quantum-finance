@@ -55,7 +55,7 @@ import { DashboardSection, Spinner } from '../shared/components/ui';
 import type { TimeRange } from '../hooks/useFinancialData';
 import type { UserCategory } from '../shared/schemas/categorySchemas';
 import { DashboardHero } from './dashboard/DashboardHero';
-import { useSpendingPower } from '../hooks/useSpendingPower';
+import { onlyReserveAccounts, reserveCents, useSpendingPower } from '../hooks/useSpendingPower';
 import { buildForecastEvents } from '../features/simulation/forecastMonteCarlo';
 import { SpendingPowerBadge } from './dashboard/SpendingPowerBadge';
 import { DailyBriefingCard, type BudgetProposalPresentation } from './dashboard/DailyBriefingCard';
@@ -295,6 +295,7 @@ export default function DashboardContent({
     : spendingCommitmentsStatus === 'loading' ? 'Carregando faturas e despesas fixas…'
     : spendingCommitmentsStatus === 'unavailable' ? 'Não foi possível conferir faturas ou despesas fixas.'
     : saldoIsCash && currentInvoiceTotalUnconfirmed ? 'Confira a data de pagamento da fatura para calcular quanto você pode gastar.'
+    : saldoIsCash && onlyReserveAccounts(accounts) ? 'Cadastre sua conta corrente em Contas. Poupança e investimentos não entram neste cálculo.'
     : null;
   const spendingPower = useSpendingPower({
     saldo,
@@ -302,6 +303,7 @@ export default function DashboardContent({
     cardInvoiceCents: totalFaturaCents,
     currentYYYYMM: todayYYYYMM,
     subtractCardInvoice: saldoIsCash,
+    reservedCents: saldoIsCash ? reserveCents(accounts) : 0 as Centavos,
   });
 
   const { metrics, loadingMetrics } = useFinancialMetrics(
@@ -335,7 +337,7 @@ export default function DashboardContent({
   const spendingPowerShown = hasFinancialData && spendingPowerNotice === null;
   const foldWarning: string | null =
     spendingPowerShown && spendingPower.zone === 'danger'
-      ? 'O saldo de hoje não cobre as faturas e despesas fixas do mês. Veja "Posso gastar hoje?".'
+      ? `O saldo ${spendingPower.reservedCents ? 'da conta corrente' : 'de hoje'} não cobre as faturas e despesas fixas do mês. Veja "Posso gastar hoje?".`
       : spendingPowerShown && spendingPower.zone === 'caution'
         ? 'Sobra pouco do saldo depois das faturas e despesas fixas. Veja "Posso gastar hoje?".'
         : !viewingOtherMonth && heroScoreShown && !monthlyTotalsStatus && despesas > receitas
