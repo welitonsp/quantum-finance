@@ -42,3 +42,11 @@ describe('Salvar folha', () => {
     expect(await screen.findByText(/Esta folha já está no histórico/)).toBeTruthy();
   });
 });
+
+it.each(['saved', 'already_saved'])('oferece a ficha do mesmo ano após confirmação de %s', async status => {
+  save.mockResolvedValueOnce({ status, revision: 1, recordId: 'registro-sintetico' });
+  const button = review();
+  expect(screen.queryByText(/Ver ficha anual/)).toBeNull();
+  fireEvent.click(button);
+  expect(await screen.findByRole('button', { name: /Ver ficha anual e preparar IR · 2027/ })).toBeInTheDocument();
+});

@@ -1,0 +1,59 @@
+// Leia o leiaute do comprovante, não o ano no nome do arquivo nem a data de impressão.
+const amount = /\*+\s*((?:\d{1,3}(?:\.\d{3})+|\d+),\d{2})(?!\d)/g;
+const cnpj = /\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}/;
+function check(condition: unknown): asserts condition {
+  if (!condition) throw new Error('Informe incompatível, incompleto ou duplicado. Confira os PDFs originais do mesmo titular e fonte, um por ano.');
+}
+function values(section: string, count: number) {
+  const matches = Array.from(section.matchAll(amount), match => Number(match[1]?.replace(/[.,]/g, '')));
+  check(matches.length === count && matches.every(v => Number.isSafeInteger(v) && v <= 999_999_999_999));
+  return matches;
+}
+function parse(raw: string) {
+  check(raw.length < 100_000);
+  const text = raw.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').toLowerCase();
+  const years = [...text.matchAll(/exercicio de (20\d\d) \| ano-calendario de (20\d\d)/g)];
+  const year = Number(years[0]?.[2]);
+  check(years.length === 1 && year + 1 === Number(years[0]?.[1]));
+  const titles = ['1. fonte pagadora', '2. pessoa fisica beneficiaria', '3. rendimentos tributaveis',
+    '4. rendimentos isentos', '5. rendimentos sujeitos a tributacao exclusiva',
+    '6. rendimentos recebidos acumuladamente', '7. informacoes complementares', '8. responsavel'];
+  const starts = titles.map(t => text.indexOf(t));
+  check(starts.every((n, i) => n > (starts[i - 1] ?? -1)));
+  const section = (i: number) => text.slice(starts[i - 1], starts[i]);
+  const source = section(1).match(cnpj)?.[0];
+  const holder = section(2).match(/\d{3}\.\d{3}\.\d{3}-\d{2}/)?.[0];
+  check(source && holder);
+  const ordinary = values(section(3), 5);
+  const exempt = values(section(4), 9);
+  check(section(4).includes('3. diarias e ajudas de custo'));
+  const exclusive = values(section(5), 2);
+  const rra = values(section(6), 6);
+  const extra = section(7);
+  const portal = extra.includes('portal do beneficiario') && extra.includes('ipasgo');
+  const plans = portal ? [] : extra.split(/plano de saude\s*-\s*/).slice(1);
+  const health = plans.map(part => {
+    const id = part.match(cnpj)?.[0];
+    check(id && part.includes('ipasgo'));
+    return { id, cents: values(part, 1)[0]! };
+  });
+  check(new Set(health.map(item => item.id)).size === health.length);
+  check(portal || health.length > 0 || !extra.includes('ipasgo'));
+  values(extra, health.length);
+  return { holder, source, data: {
+    year, exercise: year + 1, taxable: ordinary[0]!, official: ordinary[1]!, privatePension: ordinary[2]!,
+    alimony: ordinary[3]!, withheld: ordinary[4]!, allowances: exempt[2]!,
+    otherExempt: exempt.reduce((sum, v, i) => i === 2 ? sum : sum + v, 0),
+    netBonus: exclusive[0]!, bonusWithheld: exclusive[1]!, hasRra: rra.some(v => v > 0),
+    health, portal, healthTotal: health.length ? health.reduce((sum, item) => sum + item.cents, 0) : null,
+  } };
+}
+
+// A identidade serve apenas para impedir a mistura de titulares e fontes no lote.
+export function parseIncomeFiles(files: string[]) {
+  check(files.length > 0 && files.length <= 5);
+  const rows = files.map(parse);
+  check(rows.every(row => row.holder === rows[0]?.holder && row.source === rows[0]?.source));
+  check(new Set(rows.map(row => row.data.year)).size === rows.length);
+  return rows.map(row => row.data).sort((a, b) => b.year - a.year);
+}

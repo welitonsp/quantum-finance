@@ -1,4 +1,5 @@
-import { useId, useMemo, useState } from 'react';
+import PaymentScenario from './PaymentScenario';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { Lightbulb } from 'lucide-react';
 import { formatBRL } from '../../shared/types/money';
 import { parseBRLToCents } from '../transactions/transactionGroupUtils';
@@ -24,9 +25,30 @@ const STATUS_LABEL: Record<PlanStatus, string> = {
 
 const EMPTY: Record<CandidateField, string> = { taxable: '', withholding: '', official: '', health: '', education: '' };
 
+const brasiliaYear = new Intl.DateTimeFormat('en-US', { year: 'numeric', timeZone: 'America/Sao_Paulo' });
+
+function useBrasiliaYear(asOf?: Date) {
+  const [year, setYear] = useState(() => Number(brasiliaYear.format(new Date())));
+  useEffect(() => {
+    if (asOf) return;
+    const refresh = () => setYear(Number(brasiliaYear.format(new Date())));
+    refresh();
+    const interval = window.setInterval(refresh, 60_000);
+    window.addEventListener('focus', refresh);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener('focus', refresh);
+    };
+  }, [asOf]);
+  return asOf ? Number(brasiliaYear.format(asOf)) : year;
+}
+
 /** Planejamento tributário sobre os mesmos valores do ajuste anual (TX01 lote 4). */
-export default function TaxPlanningPanel({ input }: { input: AnnualInput }) {
+export default function TaxPlanningPanel({ input, asOf }: { input: AnnualInput; asOf?: Date }) {
   const title = useId();
+  const yearNow = useBrasiliaYear(asOf);
+  const isPastYear = input.calendarYear < yearNow;
+  const isCurrentYear = input.calendarYear === yearNow;
   const [name, setName] = useState('');
   const [fields, setFields] = useState(EMPTY);
   const [compare, setCompare] = useState(false);
@@ -53,7 +75,7 @@ export default function TaxPlanningPanel({ input }: { input: AnnualInput }) {
     () => planTaxes({ base: input, ...(candidate.value ? { dependentCandidates: [candidate.value] } : {}) }),
     [input, candidate.value],
   );
-  const beforeYearEnd = recs.filter(r => r.deadline && r.status === 'ELIGIBLE');
+  const beforeYearEnd = recs.filter(r => isCurrentYear && r.deadline && r.status === 'ELIGIBLE');
 
   const box = 'mt-1 block w-full min-h-11 rounded-lg border border-[var(--q-input-border)] bg-quantum-card px-3 py-2 text-sm text-quantum-fg focus:ring-2 focus:ring-quantum-accent focus:outline-none';
 
@@ -70,14 +92,19 @@ export default function TaxPlanningPanel({ input }: { input: AnnualInput }) {
         </div>
       </header>
 
+      <PaymentScenario key={[input.calendarYear, input.dependents].join("-")} input={input} box={box} historical={isPastYear} />
+
+      {isPastYear && <p className="text-sm text-quantum-fgMuted">Ano encerrado. Os cenários são históricos; um pagamento de agora não entra neste ajuste.</p>}
+
       {beforeYearEnd.length > 0 && (
         <p className="rounded-lg border border-quantum-accent/40 p-3 text-sm text-quantum-fg">
           <strong>Antes de 31/12:</strong> {beforeYearEnd.map(r => r.title.replace(/ até 31\/12$/, '')).join('; ')}.
+          O fim do ano-calendário não é o prazo de processamento da instituição. Confirme a data e o canal aceitos antes de pagar.
         </p>
       )}
 
       <ul className="space-y-3">
-        {recs.map(r => <Recommendation key={r.id} rec={r} />)}
+        {recs.map(r => <Recommendation key={r.id} rec={r} historical={isPastYear} actionable={isCurrentYear} />)}
       </ul>
 
       <details open={compare} onToggle={e => setCompare((e.currentTarget as HTMLDetailsElement).open)}>
@@ -109,19 +136,21 @@ export default function TaxPlanningPanel({ input }: { input: AnnualInput }) {
   );
 }
 
-function Recommendation({ rec }: { rec: PlanRecommendation }) {
+function Recommendation({ rec, historical, actionable }: { rec: PlanRecommendation; historical: boolean; actionable: boolean }) {
+  const historicPayment = Boolean(rec.deadline && historical);
+  const title = rec.deadline && !actionable ? rec.title.replace(/ até 31\/12$/, '') : rec.title;
   const tone = rec.status === 'ELIGIBLE' ? 'text-quantum-accent' : rec.status === 'NEEDS_DATA' ? 'text-[var(--q-badge-warning-fg)]' : 'text-quantum-fgMuted';
   return (
     <li className="rounded-lg border border-quantum-border p-3">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <p className="text-sm font-semibold text-quantum-fg">{rec.title}</p>
-        <span className={`text-xs font-medium ${tone}`}>{STATUS_LABEL[rec.status]}</span>
+        <p className="text-sm font-semibold text-quantum-fg">{title}</p>
+        <span className={`text-xs font-medium ${tone}`}>{historicPayment ? 'Cenário histórico' : rec.id === 'pgbl' && rec.status === 'ELIGIBLE' ? 'Diferimento possível' : STATUS_LABEL[rec.status]}</span>
       </div>
       {rec.status === 'ELIGIBLE' && (
         <dl className="mt-2 grid grid-cols-1 gap-2 text-sm sm:grid-cols-3">
           <div><dt className="text-xs text-quantum-fgMuted">Imposto a menos</dt><dd className="font-medium text-quantum-fg">{formatBRL(rec.savingsCents)}</dd></div>
           {rec.outlayCents > 0 && <div><dt className="text-xs text-quantum-fgMuted">Desembolso</dt><dd className="font-medium text-quantum-fg">{formatBRL(rec.outlayCents)}</dd></div>}
-          {rec.deadline && <div><dt className="text-xs text-quantum-fgMuted">Prazo</dt><dd className="font-medium text-quantum-fg">{rec.deadline.split('-').reverse().join('/')}</dd></div>}
+          {rec.deadline && actionable && <div><dt className="text-xs text-quantum-fgMuted">Fim do ano-calendário</dt><dd className="font-medium text-quantum-fg">{rec.deadline.split('-').reverse().join('/')}</dd></div>}
         </dl>
       )}
       <p className="mt-2 text-sm text-quantum-fgMuted">{rec.explanation}</p>

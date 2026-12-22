@@ -45,14 +45,14 @@ export default function AnomalyAlerts({ transactions }: Props) {
       initial={{ opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.4 }}
-      className="bg-quantum-card border border-amber-500/25 rounded-3xl p-6 shadow-lg"
+      className="bg-quantum-card border border-amber-500/25 rounded-xl p-4"
     >
       <div className="flex items-center gap-3 mb-5">
         <div className="w-10 h-10 rounded-xl bg-amber-500/15 flex items-center justify-center border border-amber-500/25">
           <AlertTriangle className="w-5 h-5 text-amber-400" />
         </div>
         <div>
-          <h3 className="text-base font-semibold text-quantum-fg">Alertas de Anomalia</h3>
+          <h3 className="text-sm font-semibold text-quantum-fg">Alertas de Anomalia</h3>
           <p className="text-[11px] text-quantum-fgMuted">
             {anomalies.length} categoria{anomalies.length > 1 ? 's' : ''} com gasto atípico este mês
           </p>

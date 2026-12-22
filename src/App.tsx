@@ -22,6 +22,7 @@ import { useCategoryRules } from './hooks/useCategoryRules';
 import { useCategories } from './hooks/useCategories';
 import { useAppLogic } from './hooks/useAppLogic';
 import { useCreditCards } from './hooks/useCreditCards';
+import { markInvoicesWithoutDetail } from './lib/invoiceDetail';
 import { hasUnconfirmedCurrentInvoiceTotal } from './lib/cardProjection';
 import { todayLocalISO } from './shared/lib/txDate';
 import { useDebts } from './hooks/useDebts';
@@ -238,7 +239,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
     ? { category: serverCategoryFilter }
     : undefined;
   const {
-    transactions, loading, error: transactionsError, add, remove, removeBatch, update,
+    transactions: rawTransactions, loading, error: transactionsError, add, remove, removeBatch, update,
     bulkUpdateTransactions, isBulkUpdating,
     undoLastBulkUpdate, isUndoing, hasUndoSnapshot, clearBulkSnapshot,
     hasMoreTransactions, isLoadingMore, loadedCount, loadMoreTransactions,
@@ -262,7 +263,13 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
   const { aiGranted: aiConsentGranted, loading: aiConsentLoading } = useAiConsent(safeUID);
   // totalFaturaCents: faturas abertas de cartões — passivo corrente para o net worth
   const { totalFaturaCents, cards: creditCards, loading: creditCardsLoading, readyForEstimates: creditCardsReady } =
-    useCreditCards(safeUID, transactions);
+    useCreditCards(safeUID, rawTransactions);
+  // Regra "fatura sem detalhe": pagamento de fatura sem nenhuma compra lançada
+  // continua contando como gasto (mesma regra do dashboard_totals no banco).
+  const transactions = useMemo(
+    () => markInvoicesWithoutDetail(rawTransactions, creditCards),
+    [rawTransactions, creditCards],
+  );
   const { debts, loading: debtsLoading, error: debtsError, readyForEstimates: debtsReady } = useDebts(safeUID);
   const dashboardCommitmentsCoverage = getDashboardCommitmentsCoverage({
     requiresFullCount: DATA_BACKEND === 'supabase',
@@ -547,6 +554,9 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                         liabilitiesCoverage={accountsLiabilitiesCoverage}
                         cardInvoiceCents={totalFaturaCents}
                         debtsRemainingCents={debtsRemainingCents}
+                        transactions={allTransactions}
+                        historyCoverage={historyCoverage}
+                        cards={creditCards}
                       />
                     )}
                     {renderedPage === 'cards'     && (
@@ -559,7 +569,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                         onLoadMoreHistory={loadMoreTransactions}
                       />
                     )}
-                    {renderedPage === 'recurring' && <RecurringManager uid={safeUID} accounts={accounts} />}
+                    {renderedPage === 'recurring' && <RecurringManager uid={safeUID} accounts={accounts} creditCards={creditCards} />}
                     {renderedPage === 'history'   && (
                       <HistoryPage
                         transactions={displayedTransactions}
@@ -588,6 +598,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                         serverCategoryFilter={serverCategoryFilter}
                         onServerCategoryFilter={setServerCategoryFilter}
                         onAddNew={() => setIsFormOpen(true)}
+                        cards={creditCards}
                       />
                     )}
                   </>
@@ -710,7 +721,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                 {renderedPage === 'shopping'   && <ShoppingPage uid={safeUID} transactions={allTransactions} />}
                 {renderedPage === 'remuneracao' && <RemuneracaoPage uid={safeUID} mode="monthly" />}
                 {renderedPage === 'remuneracao-anual' && <RemuneracaoPage uid={safeUID} mode="annual" />}
-                {renderedPage === 'ir'          && <IRPage uid={safeUID} />}
+                {renderedPage === 'ir'          && <IRPage key={safeUID} uid={safeUID} />}
                 {renderedPage === 'patrimonio' && <PatrimonioPage uid={safeUID} />}
                 {(['cofre', 'shared-finance'] as const).some(t => t === renderedPage) && (
                   <>

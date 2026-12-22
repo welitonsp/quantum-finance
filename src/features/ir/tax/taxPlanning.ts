@@ -173,7 +173,7 @@ function pgblRecommendation(base: AnnualInput, baseResult: AnnualResult): PlanRe
   const savings = Math.max(0, tax(baseResult) - tax(withPgbl));
   return {
     ...common,
-    title: `Aportar até ${money(room)} em PGBL até 31/12`,
+    title: `Cenário com até ${money(room)} em PGBL até 31/12`,
     status: savings > 0 ? 'ELIGIBLE' : 'NO_BENEFIT',
     savingsCents: savings,
     outlayCents: room,

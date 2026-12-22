@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { latestMonths, loadMonthIndex, restoreMonths, savedYear } from './savedPayroll';
-import SavedPayrollView from './SavedPayrollView';
+import SavedPayrollView, { SavedAnnualLink } from './SavedPayrollView';
 
 const database = vi.hoisted(() => ({ from: vi.fn(), auth: { getUser: vi.fn() } }));
 vi.mock('../../shared/api/supabase/client', () => ({ getSupabase: () => database }));
@@ -131,4 +131,27 @@ it('leva apenas a fonte e o ano selecionados ao IR, reiniciando classificações
     year: '2024', income: expect.objectContaining({ taxable: 0n, pending: 12345n }),
     savedCoverage: { months: 1, sources: 1 },
   }));
+});
+
+it('abre a ficha a partir do contracheque da fonte selecionada, sem juntar outras fontes ou anos', async () => {
+  const selected = mockDb([...months, row('jan', '2026-01', 4000, 1, 'B')]);
+  const open = vi.fn();
+  render(<SavedPayrollView uid="u" mode="monthly" onOpenInIR={open} />);
+  fireEvent.change(await screen.findByLabelText('Fonte pagadora'), { target: { value: 'B' } });
+  fireEvent.click(await screen.findByRole('button', { name: /Ver ficha anual e preparar IR/ }));
+  expect(await screen.findByText(/2 de 12 competências salvas/)).toHaveTextContent('Meses sem folha: mar, abr');
+  expect(selected[selected.length - 1]).toEqual(['other', 'jan']);
+  fireEvent.click(screen.getByText(/Preparar Imposto de Renda · 2026/));
+  fireEvent.click(screen.getByText(/Simular o ajuste anual na aba/));
+  expect(open).toHaveBeenCalledWith(expect.objectContaining({
+    year: '2026', income: expect.objectContaining({ pending: 26200n }), savedCoverage: { months: 2, sources: 2 },
+  }));
+});
+
+it('não abre uma versão diferente se a competência recebeu uma revisão mais recente', async () => {
+  const selected = mockDb();
+  render(<SavedAnnualLink uid="u" reference="2026-02" recordId="old" onOpenInIR={vi.fn()} />);
+  fireEvent.click(screen.getByRole('button', { name: /Ver ficha anual/ }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Esta versão não está no histórico atual');
+  expect(selected).toHaveLength(0);
 });

@@ -5,6 +5,8 @@ import {
   ChevronDown, ChevronUp, ArrowDown, ArrowUp,
 } from 'lucide-react';
 import { useTransactions } from '../../hooks/useTransactions';
+import { useCreditCards } from '../../hooks/useCreditCards';
+import { markInvoicesWithoutDetail } from '../../lib/invoiceDetail';
 import { useRecurring } from '../../hooks/useRecurring';
 import TimelineWidget from '../../components/TimelineWidget';
 import { LoadingPage, EmptyState, Badge } from '../../shared/components/ui';
@@ -113,7 +115,9 @@ function DayRow({ day, isToday }: { day: DailyBalance; isToday: boolean }) {
 }
 
 export default function TimelinePage({ uid, currentBalanceCents }: Props) {
-  const { transactions, loading: loadingTx } = useTransactions(uid);
+  const { transactions: rawTransactions, loading: loadingTx } = useTransactions(uid);
+  const { cards } = useCreditCards(uid, rawTransactions);
+  const transactions = useMemo(() => markInvoicesWithoutDetail(rawTransactions, cards), [rawTransactions, cards]);
   const { recurringTasks, loading: loadingRec } = useRecurring(uid);
   const [eventFilter, setEventFilter] = useState<EventFilter>('todos');
   const [showPast, setShowPast] = useState(false);

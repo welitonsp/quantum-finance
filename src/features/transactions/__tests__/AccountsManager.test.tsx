@@ -168,6 +168,22 @@ describe('AccountsManager', () => {
     });
   });
 
+  it('conta nova não oferece cartão nem dívida e aponta os módulos certos', () => {
+    render(<AccountsManager uid="uid-test" liabilitiesCoverage="complete" />);
+    fireEvent.click(screen.getByRole('button', { name: /Nova Conta/ }));
+    const tipo = screen.getByLabelText('Tipo');
+    const values = Array.from(tipo.querySelectorAll('option')).map(o => o.getAttribute('value'));
+    expect(values).toEqual(['corrente', 'poupanca', 'investimento']);
+    expect(screen.getByText(/Cartão de crédito fica em Cartões/)).toBeInTheDocument();
+  });
+
+  it('conta antiga do tipo cartão mantém o tipo ao editar', () => {
+    render(<AccountsManager uid="uid-test" liabilitiesCoverage="complete" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Editar Cartao Teste' }));
+    expect(screen.getByLabelText('Tipo')).toHaveValue('cartao');
+    expect(screen.getByRole('option', { name: 'Cartão de Crédito (antigo)' })).toBeInTheDocument();
+  });
+
   it('Editar e Excluir ficam visíveis em cada conta', () => {
     render(<AccountsManager uid="uid-test" liabilitiesCoverage="complete" />);
     expect(screen.getByRole('button', { name: 'Editar Cartao Teste' })).toBeVisible();

@@ -24,8 +24,10 @@ import {
 export { calculateTransactionTotals } from './transactionGroupUtils';
 import { useSubscriptionAlerts } from '../../hooks/useSubscriptionAlerts';
 import {
-  useTransactionFilters,
+  useTransactionFilters, whereAccount, whereCard,
 } from './hooks/useTransactionFilters';
+import type { WhereOption } from './components/TransactionToolbar';
+import { TransactionNamesContext } from './components/TransactionRow';
 import { useTransactionSelection } from './hooks/useTransactionSelection';
 import { TransactionToolbar } from './components/TransactionToolbar';
 import { FullHistorySearch, type FullHistorySearchHandle } from './components/FullHistorySearch';
@@ -70,7 +72,12 @@ interface Props {
   outsidePeriod?: { label: string; transactions: Transaction[]; onShowAll: () => void };
   // ── Recorrentes (para alertas de assinaturas) ────────────────────────────
   recurringTasks?: import('../../shared/types/transaction').RecurringTask[];
+  /** Cartões do usuário: nomes para o filtro "Onde" e o selo de cada linha. */
+  cards?: ReadonlyArray<{ id: string; name: string }>;
 }
+
+// Lista fixa: um `[]` novo a cada render refaria os nomes sem necessidade.
+const NO_CARDS: ReadonlyArray<{ id: string; name: string }> = [];
 
 // ─── Componente Principal ─────────────────────────────────────────────────────
 export default function TransactionsManager({
@@ -96,6 +103,7 @@ export default function TransactionsManager({
   recurringTasks = [],
   fullHistoryScope,
   outsidePeriod,
+  cards = NO_CARDS,
 }: Props) {
   // `auth` só existe no build Firebase (no Supabase o uid sempre vem por prop)
   const effectiveUid = uid ?? auth?.currentUser?.uid ?? '';
@@ -103,8 +111,16 @@ export default function TransactionsManager({
   const categories = providedCategories ?? loadedCategories;
   const { accounts } = useAccounts(effectiveUid);
   const accountNames = useMemo(() => new Map(accounts.map((a) => [a.id, a.name])), [accounts]);
-  // MOV03: a busca também encontra lançamentos pelo nome da conta.
-  const searchNames = useMemo(() => ({ accounts: accountNames }), [accountNames]);
+  const cardNames = useMemo(() => new Map(cards.map((c) => [c.id, c.name])), [cards]);
+  // MOV03: a busca também encontra lançamentos pelo nome da conta e do cartão.
+  // Os mesmos nomes dão o filtro "Onde" e o selo de conta ou cartão em cada linha.
+  const searchNames = useMemo(() => ({ accounts: accountNames, cards: cardNames }), [accountNames, cardNames]);
+  const whereOptions = useMemo<WhereOption[]>(() => [
+    ...accounts
+      .filter(a => a.type !== 'cartao')
+      .map(a => ({ value: whereAccount(a.id), label: a.name, group: 'Contas' as const })),
+    ...cards.map(c => ({ value: whereCard(c.id), label: c.name, group: 'Cartões' as const })),
+  ], [accounts, cards]);
 
   // ── Alertas de assinaturas ────────────────────────────────────────────────
   const subscriptionAlerts = useSubscriptionAlerts(recurringTasks, transactions);
@@ -139,6 +155,7 @@ export default function TransactionsManager({
     filterOrigin,  setFilterOrigin,
     filterReconciliationStatus, setFilterReconciliationStatus,
     filterRisk, setFilterRisk,
+    filterWhere, setFilterWhere,
     categoryOptions,
     filtered,
     groups,
@@ -266,7 +283,7 @@ export default function TransactionsManager({
   useEffect(() => {
     setSelected(new Set());
     setBatchAction(null);
-  }, [search, filterType, filterCat, dateFrom, dateTo, valueMin, valueMax, filterOrigin, filterReconciliationStatus, filterRisk]);
+  }, [search, filterType, filterCat, dateFrom, dateTo, valueMin, valueMax, filterOrigin, filterReconciliationStatus, filterRisk, filterWhere]);
 
   // eslint-disable-next-line react-hooks/incompatible-library
   const rowVirtualizer = useVirtualizer({
@@ -402,6 +419,9 @@ export default function TransactionsManager({
         catCounts={catCounts}
         filterRisk={filterRisk}
         setFilterRisk={setFilterRisk}
+        filterWhere={filterWhere}
+        setFilterWhere={setFilterWhere}
+        whereOptions={whereOptions}
         serverCategoryFilter={serverCategoryFilter}
         onServerCategoryFilter={onServerCategoryFilter}
         activeFilters={activeFilters}
@@ -572,6 +592,7 @@ export default function TransactionsManager({
       )}
 
       {/* ═══ LISTA DE TRANSAÇÕES ════════════════════════════════════════════ */}
+      <TransactionNamesContext.Provider value={searchNames}>
       <TransactionList
         filtered={filtered}
         groups={groups}
@@ -594,6 +615,7 @@ export default function TransactionsManager({
         onLoadMore={loadMoreTransactions ?? (() => Promise.resolve())}
         {...(canSearchFullHistory ? { onSearchFullHistory: () => fullHistorySearch.current?.run() } : {})}
       />
+      </TransactionNamesContext.Provider>
     </div>
   );
 }
