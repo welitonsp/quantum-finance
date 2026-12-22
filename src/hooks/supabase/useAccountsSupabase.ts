@@ -119,6 +119,7 @@ function todayISO(): string {
 export function useAccountsSupabase(uid: string, verifyBalanceCoverage = false): UseAccountsReturn {
   const [accounts, setAccounts]               = useState<Account[]>([]);
   const [loadingAccounts, setLoadingAccounts] = useState(true);
+  const [accountsLoadFailed, setAccountsLoadFailed] = useState(false);
   const [unassignedCashCents, setUnassignedCashCents] = useState<Centavos>(0 as Centavos);
 
   // Só a resposta da consulta mais recente vale: evita que uma resposta atrasada
@@ -138,6 +139,7 @@ export function useAccountsSupabase(uid: string, verifyBalanceCoverage = false):
       supabase.rpc('cash_position', { p_today: date }),
     ]);
     if (request !== latestRequest.current) return;
+    setAccountsLoadFailed(Boolean(error));
     if (error) {
       logSanitizedFirebaseError('accounts_load', error);
       return;
@@ -187,6 +189,7 @@ export function useAccountsSupabase(uid: string, verifyBalanceCoverage = false):
     }
     let active = true;
     setAccounts([]);
+    setAccountsLoadFailed(false);
     setLoadingAccounts(true);
     void refresh().finally(() => { if (active) setLoadingAccounts(false); });
 
@@ -264,7 +267,7 @@ export function useAccountsSupabase(uid: string, verifyBalanceCoverage = false):
   }, [uid, refresh]);
 
   return {
-    accounts, loadingAccounts, addAccount, updateAccount, removeAccount, unassignedCashCents,
+    accounts, loadingAccounts, accountsLoadFailed, addAccount, updateAccount, removeAccount, unassignedCashCents,
     accountBalanceSnapshot: balanceSnapshot?.uid === uid ? balanceSnapshot : null,
     cashPositionReady: balanceSnapshot?.uid === uid && balanceSnapshot.date === todayISO()
       && balanceSnapshot.completeCashPosition,

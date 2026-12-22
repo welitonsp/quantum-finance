@@ -26,6 +26,8 @@ export interface AccountBalanceSnapshot {
 export interface UseAccountsReturn {
   accounts:        Account[];
   loadingAccounts: boolean;
+  /** A última leitura das contas falhou: lista vazia não quer dizer "sem contas". */
+  accountsLoadFailed?: boolean;
   /** balance VEM em REAIS (float). Hook converte para centavos antes do write. */
   addAccount:      (data: AddAccountInput) => Promise<string>;
   /** balance opcional em REAIS. Outros campos passam direto. */

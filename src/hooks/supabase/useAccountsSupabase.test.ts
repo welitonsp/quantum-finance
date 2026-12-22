@@ -129,6 +129,20 @@ describe('useAccountsSupabase', () => {
     expect(client.rpc).toHaveBeenCalledWith('cash_position', { p_today: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) });
   });
 
+  it('avisa quando a leitura das contas falha, em vez de parecer cadastro vazio', async () => {
+    selectResult = { data: null, error: { code: '500', message: 'x' } };
+    const { result } = renderHook(() => useAccountsSupabase('u1'));
+    await waitFor(() => expect(result.current.loadingAccounts).toBe(false));
+    expect(result.current.accounts).toHaveLength(0);
+    expect(result.current.accountsLoadFailed).toBe(true);
+  });
+
+  it('lista vazia lida com sucesso não é falha', async () => {
+    const { result } = renderHook(() => useAccountsSupabase('u1'));
+    await waitFor(() => expect(result.current.loadingAccounts).toBe(false));
+    expect(result.current.accountsLoadFailed).toBe(false);
+  });
+
   it('se o saldo do servidor falhar, mostra a abertura', async () => {
     selectResult = { data: [{ id: 'a1', name: 'C', type: 'corrente', balance_cents: 300000, created_at: null, updated_at: null }], error: null };
     rpcResult = { data: null, error: { code: '42883', message: 'x' } };
