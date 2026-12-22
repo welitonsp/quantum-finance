@@ -87,11 +87,11 @@ export default function GovernancePage({ uid, onOpenCategories }: Props) {
         subtitle="Privacidade (LGPD), auditoria, histórico de alterações e permissões da IA"
       />
 
-      {/* Selo de Integridade */}
+      {/* Proteção dos seus dados */}
       <section aria-labelledby="integrity-heading">
         <div className="flex items-center gap-2 mb-4">
           <Award className="w-4 h-4 text-quantum-fgMuted" />
-          <h2 id="integrity-heading" className="text-sm font-semibold text-quantum-fgMuted">Selo de Integridade</h2>
+          <h2 id="integrity-heading" className="text-sm font-semibold text-quantum-fgMuted">Proteção dos seus dados</h2>
         </div>
         <div className={`${moduleCard} p-5`}>
           <div className="flex items-center gap-3 mb-5">
@@ -99,11 +99,11 @@ export default function GovernancePage({ uid, onOpenCategories }: Props) {
               <ShieldFull className="w-5 h-5 text-emerald-400" />
             </div>
             <div>
-              <p className="text-sm font-semibold text-quantum-fg">Sistema Verificável &amp; Auditável</p>
-              <p className="text-xs text-quantum-fgMuted mt-0.5">4 pilares de integridade ativos em produção</p>
+              <p className="text-sm font-semibold text-quantum-fg">Seus dados protegidos e verificáveis</p>
+              <p className="text-xs text-quantum-fgMuted mt-0.5">4 proteções sempre ligadas</p>
             </div>
             <span className="ml-auto text-xs font-semibold px-3 py-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 text-emerald-400">
-              Nível Premium
+              Ativo
             </span>
           </div>
           <div className="grid grid-cols-2 gap-3">

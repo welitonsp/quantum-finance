@@ -242,7 +242,7 @@ export default function RecurringManager({ uid, accounts = [], creditCards = [] 
                               <CardIcon className="w-3 h-3" aria-hidden="true" /> {cardName.get(item.cardId)}
                             </span>
                           )}
-                          <span className="text-xs font-semibold bg-quantum-accent/30 text-quantum-accent border border-quantum-accent/50 px-2 py-0.5 rounded">
+                          <span className="text-xs font-semibold bg-quantum-accent/10 text-quantum-accent border border-quantum-accent/30 px-2 py-0.5 rounded">
                             {item.frequency === 'anual' && item.dueMonth
                               ? `Anual · ${['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'][(item.dueMonth - 1)] ?? ''} dia ${item.dueDay}`
                               : item.frequency === 'mensal'

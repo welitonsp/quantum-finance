@@ -53,7 +53,7 @@ export default function AntiTarifaPage({ uid }: Props) {
           Carregando todo o seu histórico de lançamentos…
         </p>
       ) : error ? (
-        <div role="alert" className="flex flex-col items-center gap-3 p-8 text-center text-sm text-red-700 dark:text-red-300 bg-red-500/10 border border-red-500/20 rounded-xl">
+        <div role="alert" className="flex flex-col items-center gap-3 p-8 text-center text-sm text-red-800 dark:text-red-300 bg-red-500/10 border border-red-500/20 rounded-xl">
           <p>Não foi possível carregar o histórico. A análise não foi feita para não sair incompleta.</p>
           <button
             type="button"
@@ -68,18 +68,18 @@ export default function AntiTarifaPage({ uid }: Props) {
       {/* Resumo */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="bg-red-500/10 border border-red-500/20 rounded-xl p-4" data-testid="anti-tarifa-card-alto">
-          <p className="text-xs font-medium text-red-600 dark:text-red-400">Alto Risco</p>
-          <p className="text-3xl font-semibold text-red-700 dark:text-red-300 mt-1">{altoRisco.length}</p>
+          <p className="text-xs font-medium text-red-800 dark:text-red-400">Alto Risco</p>
+          <p className="text-3xl font-semibold text-red-800 dark:text-red-300 mt-1">{altoRisco.length}</p>
           <p className="text-xs text-quantum-fgMuted mt-1">cobranças suspeitas</p>
         </div>
         <div className="bg-amber-500/10 border border-amber-500/20 rounded-xl p-4" data-testid="anti-tarifa-card-medio">
-          <p className="text-xs font-medium text-amber-700 dark:text-amber-400">Médio Risco</p>
-          <p className="text-3xl font-semibold text-amber-700 dark:text-amber-300 mt-1">{medioRisco.length}</p>
+          <p className="text-xs font-medium text-amber-800 dark:text-amber-400">Médio Risco</p>
+          <p className="text-3xl font-semibold text-amber-800 dark:text-amber-300 mt-1">{medioRisco.length}</p>
           <p className="text-xs text-quantum-fgMuted mt-1">cobranças a monitorar</p>
         </div>
         <div className="bg-orange-500/10 border border-orange-500/20 rounded-xl p-4" data-testid="anti-tarifa-card-custo">
-          <p className="text-xs font-medium text-orange-700 dark:text-orange-400">Custo Est. Anual</p>
-          <p className="text-2xl font-semibold text-orange-700 dark:text-orange-300 mt-1">
+          <p className="text-xs font-medium text-orange-800 dark:text-orange-400">Custo Est. Anual</p>
+          <p className="text-2xl font-semibold text-orange-800 dark:text-orange-300 mt-1">
             {formatBRL(relatorio.totalEstimadoAnualCents)}
           </p>
           <p className="text-xs text-quantum-fgMuted mt-1">em possíveis tarifas</p>
@@ -143,8 +143,8 @@ const RISCO_CONFIG: Record<TarifaRisco, {
   cor: string;
   badge: string;
 }> = {
-  alto:  { icon: ShieldAlert,    cor: 'text-red-600 dark:text-red-400',     badge: 'bg-red-500/15 text-red-700 dark:text-red-300'     },
-  medio: { icon: ShieldQuestion, cor: 'text-amber-600 dark:text-amber-400', badge: 'bg-amber-500/15 text-amber-700 dark:text-amber-300' },
+  alto:  { icon: ShieldAlert,    cor: 'text-red-800 dark:text-red-400',     badge: 'bg-red-500/15 text-red-800 dark:text-red-300'     },
+  medio: { icon: ShieldQuestion, cor: 'text-amber-800 dark:text-amber-400', badge: 'bg-amber-500/15 text-amber-800 dark:text-amber-300' },
   baixo: { icon: ShieldCheck,    cor: 'text-blue-600 dark:text-blue-400',   badge: 'bg-blue-500/15 text-blue-700 dark:text-blue-300'   },
 };
 

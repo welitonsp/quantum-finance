@@ -437,7 +437,7 @@ function GemeloFinanceiroSimulation({
         transition={{ type: 'spring', stiffness: 300, damping: 28 }}
         className="quantum-page-workspace max-w-[1800px] mx-auto px-4 md:px-6 py-8 space-y-6"
       >
-        <ModuleHeader icon={Dna} title="Gêmeo Financeiro" subtitle="Digital Twin · Compromissos reais · Monte Carlo" />
+        <ModuleHeader icon={Dna} title="Gêmeo Financeiro" subtitle="Como seu saldo pode evoluir com seus compromissos reais" />
         <div
           role="status"
           className={`${moduleCard} p-10 flex flex-col items-center text-center gap-4`}
@@ -470,7 +470,7 @@ function GemeloFinanceiroSimulation({
       className="quantum-page-workspace max-w-[1800px] mx-auto px-4 md:px-6 py-8 space-y-6"
     >
       <div className="flex items-start justify-between gap-4">
-        <ModuleHeader icon={Dna} title="Gêmeo Financeiro" subtitle="Digital Twin · Compromissos reais · Monte Carlo" />
+        <ModuleHeader icon={Dna} title="Gêmeo Financeiro" subtitle="Como seu saldo pode evoluir com seus compromissos reais" />
         <button
           onClick={runSimulation}
           disabled={isCalculating}
@@ -505,7 +505,7 @@ function GemeloFinanceiroSimulation({
         <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
           <DnaCell label="Renda Fixa"       value={dna.fixedIncomeCents}   sign="+" accent="text-emerald-400" isPrivacyMode={isPrivacyMode} Icon={ArrowUpRight} />
           <DnaCell label="Gastos Fixos"     value={dna.fixedExpensesCents} sign="-" accent="text-red-400"     isPrivacyMode={isPrivacyMode} Icon={ArrowDownRight} />
-          <DnaCell label="Dívidas (PMT)"    value={dna.debtPaymentsCents}  sign="-" accent="text-orange-400"  isPrivacyMode={isPrivacyMode} Icon={ArrowDownRight} />
+          <DnaCell label="Parcelas de dívidas"    value={dna.debtPaymentsCents}  sign="-" accent="text-orange-400"  isPrivacyMode={isPrivacyMode} Icon={ArrowDownRight} />
           <DnaCell label="Cartão (média futura)" value={dna.cardCommittedCents} sign="-" accent="text-quantum-fgMuted" isPrivacyMode={isPrivacyMode} Icon={ArrowDownRight} />
           <div className="col-span-2 bg-quantum-card/60 border border-quantum-border rounded-xl px-4 py-3 flex flex-col justify-center">
             <span className="text-xs font-semibold text-quantum-fgMuted mb-1">Resultado Mensal Base</span>

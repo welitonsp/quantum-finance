@@ -165,7 +165,7 @@ export default function TimelineWidget({
               onClick={() => setScenario(s)}
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
                 scenario === s
-                  ? 'text-white shadow-sm'
+                  ? 'text-slate-900 shadow-sm'
                   : 'text-quantum-fgMuted hover:text-quantum-fg'
               }`}
               style={scenario === s ? { backgroundColor: SCENARIO_COLORS[s] } : {}}
