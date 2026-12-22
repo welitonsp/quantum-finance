@@ -23,6 +23,19 @@ describe('IRRF mensal 2026 — exemplos oficiais da Receita', () => {
     expect(r.taxCents).toBe(39_454);
     expect(r.warnings).toEqual([]);
   });
+
+  // RFB, exemplos 2–5. O exemplo 3 também cobre M26-04 com a contribuição publicada.
+  it.each([
+    ['M26-07', 400_000, 37_341, 'simplified', 60_720, 339_280, 11_476, 11_476, 0],
+    ['M26-10', 500_000, 50_960, 'simplified', 60_720, 439_280, 31_289, 31_289, 0],
+    ['M26-08', 600_000, 64_960, 'legal', 64_960, 535_040, 56_263, 17_975, 38_288],
+    ['M26-09', 760_720, 0, 'simplified', 60_720, 700_000, 101_627, 0, 101_627],
+  ] as const)('%s — escolhe a dedução e confere cada etapa', (_id, taxableIncomeCents, officialPensionCents,
+    deductionUsed, deductionsCents, calculationBaseCents, tableTaxCents, reductionCents, taxCents) => {
+    expect(computeMonthlyWithholding({ calendarYear: 2026, taxableIncomeCents, officialPensionCents }))
+      .toMatchObject({ status: 'complete', deductionUsed, deductionsCents, calculationBaseCents,
+        tableTaxCents, reductionCents, taxCents });
+  });
 });
 
 describe('IRRF mensal 2026 — casos manuais', () => {
@@ -192,7 +205,7 @@ describe('Ajuste anual 2026 — casos manuais', () => {
   });
 
   it('previdência complementar é deduzida até 12% dos rendimentos tributáveis (Lei 9.532/1997, art. 11)', () => {
-    const within = computeAnnualAdjustment({ calendarYear: 2026, taxableIncomeCents: 10_000_000, withholdingCents: 0, officialPensionCents: 1_000_000, privatePensionCents: 500_000 });
+    const within = computeAnnualAdjustment({ calendarYear: 2026, taxableIncomeCents: 10_000_000, withholdingCents: 0, officialPensionCents: 1_000_000, contributesToOfficialPension: true, privatePensionCents: 500_000 });
     expect(within.status).toBe('complete');
     expect(within.complete?.deductionsCents).toBe(1_500_000);
     const above = computeAnnualAdjustment({ calendarYear: 2026, taxableIncomeCents: 10_000_000, withholdingCents: 0, contributesToOfficialPension: true, privatePensionCents: 2_000_000 });
@@ -306,7 +319,7 @@ describe('Parcela isenta de 65 anos', () => {
   });
 });
 
-it('triagem de altas rendas soma 13º e demais rendimentos uma única vez, antes da isenção por idade', () => {
+it('A26-12: triagem de altas rendas soma 13º e demais rendimentos uma única vez, antes da isenção por idade', () => {
   const input = { calendarYear: 2026, taxableIncomeCents: 55_000_000, withholdingCents: 0,
     retirement65: { incomeCents: 30_000_000, months: 12 }, otherIncomeCents: 2_000_000,
     exclusive: { decimoCents: 3_000_000, decimoWithholdingCents: 100_000 } };

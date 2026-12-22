@@ -73,7 +73,7 @@ Corte de 21/12/2026 em [38f7764](https://github.com/welitonsp/quantum-finance/co
 
 ### Referência inicial de validação (IT-005)
 
-- Corpus anterior a este PR com 21 IDs, seis mensais e quinze anuais ou de fluxo. Só M26-01 e M26-02 estão rotulados como oficiais. Nenhum dos 15 anuais está rotulado como exemplo oficial. Há 16 IDs explícitos no [teste do motor](../../src/features/ir/tax/taxEngine.test.ts). A26-11 a A26-15 exigem rastreio adicional. Contagem de IDs não mede acurácia.
+- Corpus inicial do #1103 com 21 IDs, seis mensais e quinze anuais ou de fluxo. Só M26-01 e M26-02 estavam rotulados como oficiais. Nenhum dos 15 anuais está rotulado como exemplo oficial. Havia 16 IDs explícitos no [teste do motor](../../src/features/ir/tax/taxEngine.test.ts). O rastreio de A26-11 a A26-15 está ao final deste documento. Contagem de IDs não mede acurácia.
 - [Playwright na main](https://github.com/welitonsp/quantum-finance/actions/runs/50713431547/job/156491919482) passou em 86 de 86 testes gerais. Um PDF sintético não estima a precisão de extração em documentos diversos. Cobertura fiscal revisada, completude, conciliação real, erro de previsão e acerto de sinal permanecem sem medição independente.
 - Para cada novo caso, registrar ID, origem e data, ano e competência, versão, entrada sintética, resultado esperado independente em centavos ou motivo do bloqueio, revisão e SHA. Separar exemplos oficiais, cálculos manuais revisados e testes funcionais. Não gerar o esperado pelo motor avaliado.
 - Exigir correspondência de todos os vetores obrigatórios no centavo salvo tolerância oficial documentada. Medir extração por campo correto sobre campos rotulados legíveis. Para projeções, congelar entradas por data e comparar com saldo final independente por antecedência. Separar bloqueados, empates, imposto e restituição. Sem denominador, exibir “sem medição”.
@@ -82,3 +82,23 @@ Corte de 21/12/2026 em [38f7764](https://github.com/welitonsp/quantum-finance/co
 ### HT01 — Exercício e ano-calendário
 
 O exercício 2027 do AC 2026 não habilita o AC 2027. Para o AC 2027 sem pacote, a retenção mensal e o ajuste anual devem bloquear. Mesmo havendo retenção informada, nenhum modelo pode ser selecionado ou saldo apresentado como restituição.
+
+### HT02 — Retenção mensal com seleção automática
+
+[Exemplos 2 a 5 da Receita](https://www.gov.br/receitafederal/pt-br/assuntos/meu-imposto-de-renda/tabelas/exemplos-de-aplicacao-da-lei-15-270-2025), conferidos em 21/12/2026. Testes em `taxEngine.test.ts`. Valores em reais.
+
+| ID | Bruto | Contribuição | Dedução escolhida | Base | Tabela | Redução | IRRF |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| M26-07 | 4.000,00 | 373,41 | 607,20 | 3.392,80 | 114,76 | 114,76 | 0,00 |
+| M26-10 | 5.000,00 | 509,60 | 607,20 | 4.392,80 | 312,89 | 312,89 | 0,00 |
+| M26-08 | 6.000,00 | 649,60 | 649,60 | 5.350,40 | 562,63 | 179,75 | 382,88 |
+| M26-09 | 7.607,20 | 0,00 | 607,20 | 7.000,00 | 1.016,27 | 0,00 | 1.016,27 |
+
+A referência de M26-02 usa o simplificado e resulta em 394,54. M26-08 usa dedução legal e resulta em 382,88. O exemplo 1 da Receita mostra uma base divergente em 0,80 e fica fora da medição. TAX-004 continua aberto.
+
+### Rastreabilidade dos testes anuais existentes
+
+- A26-11 e A26-14 em `AnnualAdjustmentPanel.test.tsx` cobrem anos sem pacote e lacunas com mais de uma fonte.
+- A26-12 em `taxEngine.test.ts` cobre a fronteira da triagem antes da parcela isenta.
+- A26-13 em `taxPlanning.test.ts` bloqueia a comparação conjunta incompleta.
+- A26-15 em `SavedPayrollView.test.tsx` reinicia a classificação ao trocar de ano e limita a seleção à fonte ativa.
