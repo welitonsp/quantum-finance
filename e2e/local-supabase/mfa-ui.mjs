@@ -89,7 +89,7 @@ try {
   const summary = page.getByRole('region', { name: 'Resumo financeiro' });
   await expect(summary.getByRole('heading', { level: 1 })).toHaveText('—');
   await expect(summary.getByRole('status').filter({ hasText: 'Saldo atual não confirmado.' })).toBeVisible();
-  await expect(summary.getByText('Status Operacional:', { exact: true })).toHaveCount(0);
+  await expect(summary.getByText('Situação:', { exact: true })).toHaveCount(0);
   await expect(spending.getByRole('status')).toContainText('Não foi possível confirmar o saldo atual');
   await expect(spending.getByText(/R\$/)).toHaveCount(0);
   await expect(forecast.getByRole('status')).toContainText('Não foi possível confirmar o saldo de referência');

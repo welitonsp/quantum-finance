@@ -153,7 +153,7 @@ function JournalPanel({ decisions, stats, loading, onClose }: Omit<Props, 'uid' 
               <BrainCircuit className="w-4 h-4 text-quantum-accent" />
             </div>
             <div>
-              <p className="text-xs text-quantum-accent font-semibold">Copiloto que Cumpre</p>
+              <p className="text-xs text-quantum-accent font-semibold">Ações da IA</p>
               <h2 className="text-sm font-semibold text-quantum-fg">Diário de Decisões</h2>
             </div>
           </div>

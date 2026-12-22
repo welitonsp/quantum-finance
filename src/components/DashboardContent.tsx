@@ -836,7 +836,7 @@ export default function DashboardContent({
 
       {/* ── ORÇAMENTOS QUÂNTICOS ─────────────────────────────── */}
       <motion.div variants={itemVariants}>
-        <section aria-label="Orçamentos Quânticos">
+        <section aria-label="Orçamentos do mês">
           {budgetCoverageNotice === null ? (
             <BudgetWidget uid={user?.uid ?? ''} transactions={txSet} />
           ) : (

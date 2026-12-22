@@ -306,7 +306,7 @@ export default function ProactiveBriefing({
                     ) : monteCarloData.insight ? (
                       <div className="rounded-xl border border-quantum-border/60 bg-quantum-bg/40 p-3 space-y-2">
                         <p className="text-xs font-semibold text-quantum-fgMuted">
-                          Previsão Monte Carlo · 30 dias
+                          Previsão para 30 dias
                         </p>
                         <p className="text-sm text-quantum-fg leading-relaxed">
                           {monteCarloData.insight}

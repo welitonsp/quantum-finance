@@ -72,7 +72,7 @@ const WORKSPACE_TABS = [
     { id: 'anti-tarifa', label: 'Agente Anti-Tarifa' },
   ],
   [
-    { id: 'reports', label: 'BI & Relatórios' },
+    { id: 'reports', label: 'Relatórios' },
     { id: 'timeline', label: 'Timeline Financeira' },
     { id: 'calendar', label: 'Calendário Financeiro' },
   ],
@@ -86,7 +86,7 @@ const WORKSPACE_TABS = [
     { id: 'planning', label: 'Planejamento' },
     { id: 'debts', label: 'Dívidas' },
     { id: 'gemelo', label: 'Gêmeo' },
-    { id: 'simulation', label: 'Simulação Monte Carlo' },
+    { id: 'simulation', label: 'Simulação de cenários' },
     { id: 'purchase-simulator', label: 'Simulador de Compra' },
   ],
   [

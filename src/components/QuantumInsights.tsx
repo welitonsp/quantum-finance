@@ -45,7 +45,7 @@ export default function QuantumInsights({ metrics, loading }: Props) {
       icon:  ShieldAlert,
       color: 'text-orange-400',
       bg:    'bg-orange-500/10',
-      title: 'Reserva de Sobrevivência Baixa',
+      title: 'Reserva de emergência baixa',
       desc:  `Seus ativos líquidos cobrem apenas ${formatNumber(metrics.reservaMeses)} meses do seu custo de vida. Tente acumular até chegar a 6 meses.`,
     });
   }

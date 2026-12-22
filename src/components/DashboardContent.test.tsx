@@ -421,7 +421,7 @@ describe('DashboardContent budget alerts', () => {
     expect(alerts.queryByRole('button', { name: 'Orçamento em atenção: Alimentação' })).not.toBeInTheDocument();
     expect(screen.queryByText('Alertas — Tudo sob controle')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Expandir Análises & Projeções' }));
-    const budgets = within(await screen.findByRole('region', { name: 'Orçamentos Quânticos' }));
+    const budgets = within(await screen.findByRole('region', { name: 'Orçamentos do mês' }));
     expect(budgets.getByRole('status')).toHaveTextContent(notice);
     expect(budgets.queryByTestId('budget-widget')).not.toBeInTheDocument();
   });
@@ -640,7 +640,7 @@ describe('DashboardContent budget alerts', () => {
     const summary = within(screen.getByRole('region', { name: 'Resumo financeiro' }));
     expect(summary.getByRole('heading', { level: 1 })).toHaveTextContent('—');
     expect(summary.getByText('Saldo atual não confirmado.')).toBeInTheDocument();
-    expect(summary.queryByText('Status Operacional:')).not.toBeInTheDocument();
+    expect(summary.queryByText('Situação:')).not.toBeInTheDocument();
     expect(summary.getByRole('button', { name: 'Nova transação' })).toBeEnabled();
   });
 
@@ -650,7 +650,7 @@ describe('DashboardContent budget alerts', () => {
     });
     const summary = within(screen.getByRole('region', { name: 'Resumo financeiro' }));
     expect(summary.getByRole('heading', { level: 1 })).toHaveTextContent(/R\$\s?1\.000,00/);
-    expect(summary.queryByText('Status Operacional:')).not.toBeInTheDocument();
+    expect(summary.queryByText('Situação:')).not.toBeInTheDocument();
     expect(summary.queryByTestId('spark-line')).not.toBeInTheDocument();
   });
 
