@@ -8,7 +8,7 @@
  */
 import Decimal from 'decimal.js';
 import { formatBRL } from '../../../shared/types/money';
-import { computeAnnualAdjustment, type AnnualInput, type AnnualResult } from './taxEngine';
+import { computeAnnualAdjustment, eligibleForPrivatePension, type AnnualInput, type AnnualResult } from './taxEngine';
 import { rulesFor } from './rules2026';
 
 export type PlanStatus = 'ELIGIBLE' | 'NO_BENEFIT' | 'NEEDS_DATA' | 'NOT_SUPPORTED';
@@ -56,7 +56,7 @@ const PLANALTO_9532 = 'https://www.planalto.gov.br/ccivil_03/leis/l9532.htm';
 
 const REF_MODALITY: PlanReference = { norm: 'Lei 9.250/1995 (red. Lei 15.270/2025)', provision: 'art. 10 (desconto simplificado) e art. 8º (deduções)', url: PLANALTO_9250 };
 const REF_DEPENDENT: PlanReference = { norm: 'Lei 9.250/1995', provision: 'art. 35 (quem pode ser dependente) e art. 8º, II, c (dedução)', url: PLANALTO_9250 };
-const REF_PGBL: PlanReference = { norm: 'Lei 9.532/1997 (red. Lei 10.887/2004)', provision: 'art. 11 (dedução até 12% dos rendimentos tributáveis)', url: PLANALTO_9532 };
+const REF_PGBL: PlanReference = { norm: 'Lei 9.532/1997 (red. Lei 10.887/2004)', provision: 'art. 11, caput e § 5º (teto de 12% e exceção para aposentados e pensionistas)', url: PLANALTO_9532 };
 
 function tax(r: AnnualResult): number {
   if (!r.best) throw new Error('Cenário indisponível para comparação.');
@@ -150,16 +150,16 @@ function pgblRecommendation(base: AnnualInput, baseResult: AnnualResult): PlanRe
   const rules = rulesFor(base.calendarYear);
   if (!rules) return null;
   const deadline = `${base.calendarYear}-12-31`;
-  const eligible = base.contributesToOfficialPension ?? (base.officialPensionCents ?? 0) > 0;
+  const eligible = eligibleForPrivatePension(base);
   const common = { id: 'pgbl', deadline, references: [REF_PGBL] };
   if (!eligible) {
     return {
       ...common, title: 'Aporte em PGBL', status: 'NEEDS_DATA', savingsCents: 0, outlayCents: 0, netBenefitCents: 0,
-      explanation: 'A dedução do PGBL exige contribuir ao INSS ou a regime próprio. Informe a previdência oficial para simular.',
+      explanation: 'Em Outras deduções, confirme contribuição ou recebimento de aposentadoria ou pensão do RGPS ou RPPS.',
       cautions: [],
     };
   }
-  const cap = new Decimal(base.taxableIncomeCents).mul(rules.annual.privatePensionCapRate).toDecimalPlaces(0, Decimal.ROUND_HALF_UP).toNumber();
+  const cap = new Decimal(baseResult.taxableIncomeCents).mul(rules.annual.privatePensionCapRate).toDecimalPlaces(0, Decimal.ROUND_HALF_UP).toNumber();
   const current = base.privatePensionCents ?? 0;
   const room = Math.max(0, cap - current);
   if (room === 0) {
@@ -168,7 +168,7 @@ function pgblRecommendation(base: AnnualInput, baseResult: AnnualResult): PlanRe
       explanation: `Os aportes informados já chegam ao teto de 12% (${money(cap)}).`, cautions: [],
     };
   }
-  const withPgbl = computeAnnualAdjustment({ ...base, privatePensionCents: cap, contributesToOfficialPension: true });
+  const withPgbl = computeAnnualAdjustment({ ...base, privatePensionCents: cap });
   if (!withPgbl.best) return null;
   const savings = Math.max(0, tax(baseResult) - tax(withPgbl));
   return {
