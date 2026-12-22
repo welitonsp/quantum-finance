@@ -38,7 +38,7 @@ export const earningTypeOf = (choices: EarningChoices, index: number): EarningTy
 
 const fold = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toUpperCase().replace(/\s+/g, ' ').trim();
 // Sugestões conservadoras pelo nome da rubrica. Nunca entram sozinhas: a pessoa pede e confere.
-const decimoNames = /(?<!\bART(?:IGO)?\.?|\bLEI|\bINC(?:ISO)?\.?)(?:^|[^\d/])13(?:º|ª|O)?(?![\d/])(?!\s*(?:(?:ANOS?|DIAS?|HORAS?|MES(?:ES)?)\b|%))|DECIMO TERCEIRO|NATALINA/;
+export const decimoNames = /(?<!\bART(?:IGO)?\.?|\bLEI|\bINC(?:ISO)?\.?)(?:^|[^\d/])(?<!\d[.,])13(?![.,]\d)(?:º|ª|O)?(?![\d/])(?!\s*(?:(?:ANOS?|DIAS?|HORAS?|MES(?:ES)?)\b|%))|DECIMO TERCEIRO|NATALINA/;
 const extraNames = /FERIAS|\b1\/3\b|\bEXTRA|DIARIA|RETROATIV|INDENIZ|AJUDA DE CUSTO|ABONO PECUNIARIO|PREMIO|\bPLR\b|PARTICIPACAO NOS LUCROS|\bATRASAD|\bDIFERENCA|\bAC-? ?4\b/;
 const regularNames = /VENCIMENTO|SUBSIDIO|\bSOLDO\b|\bSALARIO\b|ANUENIO|QUINQUENIO|TRIENIO|ABONO (?:DE )?PERMANENCIA/;
 
