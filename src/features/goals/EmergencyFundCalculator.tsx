@@ -143,9 +143,9 @@ export default function EmergencyFundCalculator({
         </div>
         <div className="flex-1 min-w-0">
           <p className="text-sm font-semibold text-quantum-fg">Reserva de Emergência</p>
-          <p className="text-[11px] text-quantum-fgMuted">Proteção para imprevistos</p>
+          <p className="text-xs text-quantum-fgMuted">Proteção para imprevistos</p>
         </div>
-        <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${cfg.badgeClass}`}>
+        <span className={`text-xs font-semibold px-2 py-0.5 rounded-full border ${cfg.badgeClass}`}>
           {cfg.label}
         </span>
       </div>
@@ -159,7 +159,7 @@ export default function EmergencyFundCalculator({
           {/* Months slider */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <label htmlFor={`${fieldId}-months`} className="text-[11px] font-semibold text-quantum-fgMuted">
+              <label htmlFor={`${fieldId}-months`} className="text-xs font-semibold text-quantum-fgMuted">
                 Meses de cobertura desejados
               </label>
               <span className="text-xs font-semibold text-quantum-accent">{targetMonths} meses</span>
@@ -175,14 +175,14 @@ export default function EmergencyFundCalculator({
               className="w-full accent-quantum-accent h-1.5 rounded-full cursor-pointer"
               aria-label="Meses de cobertura"
             />
-            <div className="flex justify-between text-[11px] text-quantum-fgMuted font-mono">
+            <div className="flex justify-between text-xs text-quantum-fgMuted font-mono">
               <span>3</span><span>6</span><span>9</span><span>12</span>
             </div>
           </div>
 
           {/* Progress bar */}
           <div className="space-y-1.5">
-            <div className="flex items-center justify-between text-[11px]">
+            <div className="flex items-center justify-between text-xs">
               <span className="text-quantum-fgMuted">Cobertura atual</span>
               <span className="font-semibold text-quantum-fg">
                 {coverageMonths.toFixed(1)} / {targetMonths} meses
@@ -201,15 +201,15 @@ export default function EmergencyFundCalculator({
           {/* Stats row */}
           <div className="grid grid-cols-3 gap-2">
             <div className="bg-quantum-card/60 rounded-xl p-2.5 text-center">
-              <p className="text-[11px] text-quantum-fgMuted mb-0.5">Meta</p>
+              <p className="text-xs text-quantum-fgMuted mb-0.5">Meta</p>
               <p className="text-xs font-semibold text-quantum-fg">{formatBRL(targetCents)}</p>
             </div>
             <div className="bg-quantum-card/60 rounded-xl p-2.5 text-center">
-              <p className="text-[11px] text-quantum-fgMuted mb-0.5">Atual</p>
+              <p className="text-xs text-quantum-fgMuted mb-0.5">Atual</p>
               <p className="text-xs font-semibold text-quantum-fg">{formatBRL(currentSavingsCents)}</p>
             </div>
             <div className={`rounded-xl p-2.5 text-center ${shortfallCents > 0 ? 'bg-red-500/10' : 'bg-emerald-500/10'}`}>
-              <p className="text-[11px] text-quantum-fgMuted mb-0.5">Falta</p>
+              <p className="text-xs text-quantum-fgMuted mb-0.5">Falta</p>
               <p className={`text-xs font-semibold ${shortfallCents > 0 ? 'text-red-400' : 'text-emerald-400'}`}>
                 {shortfallCents > 0 ? formatBRL(shortfallCents) : '—'}
               </p>

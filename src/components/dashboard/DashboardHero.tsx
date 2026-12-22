@@ -144,7 +144,7 @@ export function DashboardHero({
                   <p className="mt-0.5 text-lg sm:text-xl font-semibold font-mono tabular-nums text-[#f5fff7] [overflow-wrap:anywhere]">
                     {formatCurrency(investido)}
                   </p>
-                  <p className="text-[11px] text-[#d7eddd]">Fora de entradas e saídas</p>
+                  <p className="text-xs text-[#d7eddd]">Fora de entradas e saídas</p>
                 </div>
               )}
             </div>

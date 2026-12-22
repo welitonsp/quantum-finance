@@ -118,10 +118,10 @@ function BudgetCard({ insight, onRemove }: BudgetCardProps) {
       <div className="flex items-start justify-between gap-2 mb-3">
         <div className="flex-1 min-w-0">
           <p className="text-sm font-semibold text-quantum-fg truncate">{insight.category}</p>
-          <p className="text-[11px] text-quantum-fgMuted font-mono mt-0.5">{insight.month}</p>
+          <p className="text-xs text-quantum-fgMuted font-mono mt-0.5">{insight.month}</p>
         </div>
         <div className="flex items-center gap-1.5 shrink-0">
-          <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border inline-flex items-center gap-1 ${cfg.badge}`}>
+          <span className={`text-xs font-semibold px-2 py-0.5 rounded-full border inline-flex items-center gap-1 ${cfg.badge}`}>
             <Icon className="w-2.5 h-2.5" />
             {statusLabel(insight)}
           </span>
@@ -144,7 +144,7 @@ function BudgetCard({ insight, onRemove }: BudgetCardProps) {
       </div>
 
       {/* Spent / Target */}
-      <div className="flex items-baseline justify-between text-[11px] mb-1">
+      <div className="flex items-baseline justify-between text-xs mb-1">
         <span>
           <span className="font-semibold text-quantum-fg">{formatCurrency(insight.spent)}</span>
           <span className="text-quantum-fgMuted"> / {formatCurrency(insight.targetAmount)}</span>
@@ -159,7 +159,7 @@ function BudgetCard({ insight, onRemove }: BudgetCardProps) {
 
       {/* Projection — current month only, when projection > actual */}
       {showProj && (
-        <div className="flex items-center gap-1 text-[11px] text-quantum-fgMuted mt-1.5">
+        <div className="flex items-center gap-1 text-xs text-quantum-fgMuted mt-1.5">
           <TrendingUp className="w-3 h-3 shrink-0" />
           <span>
             Projeção fim do mês:{' '}
@@ -172,7 +172,7 @@ function BudgetCard({ insight, onRemove }: BudgetCardProps) {
 
       {/* vs Mês Anterior — only when we have previous month data */}
       {insight.vsLastMonthPct !== null && (
-        <div className="flex items-center gap-1 text-[11px] text-quantum-fgMuted mt-1">
+        <div className="flex items-center gap-1 text-xs text-quantum-fgMuted mt-1">
           <TrendingUp className={`w-3 h-3 shrink-0 ${roundForDisplay(insight.vsLastMonthPct, 0) > 0 ? 'text-red-400 rotate-0' : 'text-emerald-400 rotate-180'}`} />
           <span>
             vs mês anterior:{' '}
@@ -244,7 +244,7 @@ function AddForm({ categories, onAdd, onClose }: AddFormProps) {
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           {/* Category */}
           <div>
-            <label htmlFor={`${fieldId}-category`} className="text-[11px] font-semibold text-quantum-fgMuted mb-1.5 block">
+            <label htmlFor={`${fieldId}-category`} className="text-xs font-semibold text-quantum-fgMuted mb-1.5 block">
               Categoria
             </label>
             <select
@@ -263,7 +263,7 @@ function AddForm({ categories, onAdd, onClose }: AddFormProps) {
 
           {/* Amount */}
           <div>
-            <label htmlFor={`${fieldId}-amount`} className="text-[11px] font-semibold text-quantum-fgMuted mb-1.5 block">
+            <label htmlFor={`${fieldId}-amount`} className="text-xs font-semibold text-quantum-fgMuted mb-1.5 block">
               Limite (R$)
             </label>
             <input
@@ -280,7 +280,7 @@ function AddForm({ categories, onAdd, onClose }: AddFormProps) {
 
           {/* Month */}
           <div>
-            <label htmlFor={`${fieldId}-month`} className="text-[11px] font-semibold text-quantum-fgMuted mb-1.5 block">
+            <label htmlFor={`${fieldId}-month`} className="text-xs font-semibold text-quantum-fgMuted mb-1.5 block">
               Mês
             </label>
             <select
@@ -424,7 +424,7 @@ function SuggestModal({ suggestions, onApprove, onClose }: SuggestModalProps) {
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between gap-3 flex-wrap">
                       <p className="text-sm font-semibold text-quantum-fg">{s.category}</p>
-                      <p className="text-[11px] text-quantum-fgMuted font-mono">
+                      <p className="text-xs text-quantum-fgMuted font-mono">
                         Média: {formatCurrency(s.avgCents, { cents: true })}/mês
                       </p>
                     </div>
@@ -432,7 +432,7 @@ function SuggestModal({ suggestions, onApprove, onClose }: SuggestModalProps) {
                   </div>
                   {/* Editable amount */}
                   <div className="shrink-0" role="presentation" onClick={e => e.stopPropagation()}>
-                    <label htmlFor={`budget-adjust-${s.category}`} className="text-[11px] font-semibold text-quantum-fgMuted block mb-1">Limite R$</label>
+                    <label htmlFor={`budget-adjust-${s.category}`} className="text-xs font-semibold text-quantum-fgMuted block mb-1">Limite R$</label>
                     <input
                       id={`budget-adjust-${s.category}`}
                       type="text"
@@ -593,7 +593,7 @@ export default function BudgetWidget({ uid, transactions }: Props) {
             <p className="text-sm font-semibold text-quantum-fg group-hover:text-quantum-accent transition-colors">
               Orçamentos
             </p>
-            <p className="text-[11px] text-quantum-fgMuted">
+            <p className="text-xs text-quantum-fgMuted">
               {insights.length === 0
                 ? 'Nenhuma categoria monitorada'
                 : `${insights.length} ${insights.length === 1 ? 'categoria' : 'categorias'}`
@@ -669,10 +669,10 @@ export default function BudgetWidget({ uid, transactions }: Props) {
               {/* Month filter — only when multiple months present */}
               {availableMonths.length > 1 && (
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-[11px] font-semibold text-quantum-fgMuted">Mês:</span>
+                  <span className="text-xs font-semibold text-quantum-fgMuted">Mês:</span>
                   <button
                     onClick={() => setFilterMon('all')}
-                    className={`px-3 py-1 rounded-xl text-[11px] font-semibold border transition-colors ${
+                    className={`px-3 py-1 rounded-xl text-xs font-semibold border transition-colors ${
                       filterMon === 'all'
                         ? 'bg-quantum-accent/20 text-quantum-accent border-quantum-accent/40'
                         : 'bg-quantum-card text-quantum-fgMuted border-quantum-border hover:border-quantum-accent/30'
@@ -684,7 +684,7 @@ export default function BudgetWidget({ uid, transactions }: Props) {
                     <button
                       key={m}
                       onClick={() => setFilterMon(m)}
-                      className={`px-3 py-1 rounded-xl text-[11px] font-semibold border transition-colors ${
+                      className={`px-3 py-1 rounded-xl text-xs font-semibold border transition-colors ${
                         filterMon === m
                           ? 'bg-quantum-accent/20 text-quantum-accent border-quantum-accent/40'
                           : 'bg-quantum-card text-quantum-fgMuted border-quantum-border hover:border-quantum-accent/30'

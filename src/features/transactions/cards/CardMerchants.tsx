@@ -57,9 +57,9 @@ function Subscriptions({ invoices, currentCompetencia }: { invoices: readonly Ca
                 <div className="min-w-0 space-y-0.5">
                   <p className="flex min-w-0 items-center gap-2">
                     <span className="truncate font-medium text-quantum-fg">{item.name}</span>
-                    <span className={`shrink-0 rounded-md border px-1.5 py-0.5 text-[11px] font-semibold ${getCategoryBadgeClass(item.category)}`}>{item.category}</span>
+                    <span className={`shrink-0 rounded-md border px-1.5 py-0.5 text-xs font-semibold ${getCategoryBadgeClass(item.category)}`}>{item.category}</span>
                   </p>
-                  <p className="flex flex-wrap gap-x-2 text-[11px] text-quantum-fgMuted">
+                  <p className="flex flex-wrap gap-x-2 text-xs text-quantum-fgMuted">
                     <span>todo dia {item.day} · {item.months} meses seguidos</span>
                     {item.pending && <span>ainda não veio nesta fatura</span>}
                     <PriceChange item={item} />
@@ -120,13 +120,13 @@ function Merchants({ invoices, currentCompetencia }: { invoices: readonly CardSt
                 <span className="ml-6 block h-1.5 rounded-full bg-quantum-bg" aria-hidden="true">
                   <span className="block h-1.5 rounded-full bg-blue-500" style={{ width: `${Math.max(line.sharePct, 2)}%` }} />
                 </span>
-                <p className="ml-6 text-[11px] text-quantum-fgMuted">
+                <p className="ml-6 text-xs text-quantum-fgMuted">
                   {line.count} {line.count === 1 ? 'compra' : 'compras'} · média {brl(line.averageCents)}
                 </p>
               </li>
             ))}
           </ol>
-          <p className="text-[11px] text-quantum-fgMuted">
+          <p className="text-xs text-quantum-fgMuted">
             {ranking.merchantCount} {ranking.merchantCount === 1 ? 'loja' : 'lojas'} no período, total {brl(ranking.totalCents)}.
           </p>
           {ranking.small.count > 0 && (

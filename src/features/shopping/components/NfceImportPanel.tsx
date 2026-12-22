@@ -694,7 +694,7 @@ function TributosResumo({ parsed }: { parsed: NfceParseResult }) {
           {ibsCents !== null && <> IBS <span className="font-mono text-quantum-fg">{formatBRL(ibsCents)}</span></>}
         </p>
       )}
-      <p className="text-[11px] text-quantum-muted/80">Valores informados pela loja na nota fiscal.</p>
+      <p className="text-xs text-quantum-muted/80">Valores informados pela loja na nota fiscal.</p>
     </div>
   );
 }

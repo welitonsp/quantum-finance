@@ -27,7 +27,7 @@ export function SpendingPowerBadge({ power, remainingDays, onOpenSource, onOpenF
     <div className={`h-full rounded-xl border p-4 ${cfg.bg} ${cfg.border}`}>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-sm font-semibold text-quantum-fg">Posso gastar hoje?</h2>
-        <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${cfg.border} ${cfg.bg} ${cfg.text}`}>
+        <span className={`text-xs font-semibold px-2 py-0.5 rounded-full border ${cfg.border} ${cfg.bg} ${cfg.text}`}>
           {cfg.label}
         </span>
       </div>

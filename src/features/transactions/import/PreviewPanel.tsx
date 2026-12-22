@@ -53,15 +53,15 @@ export function PreviewPanel({
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-4">
       <div className="grid grid-cols-3 gap-2">
         <div className="bg-quantum-bgSecondary rounded-xl p-3 text-center border border-quantum-border">
-          <p className="text-[11px] text-quantum-fgMuted mb-1">Total</p>
+          <p className="text-xs text-quantum-fgMuted mb-1">Total</p>
           <p className="text-sm font-semibold text-quantum-fg font-mono">{items.length}</p>
         </div>
         <div className="bg-quantum-accentDim border border-quantum-accent/20 rounded-xl p-3 text-center">
-          <p className="text-[11px] text-quantum-accent mb-1">Entradas</p>
+          <p className="text-xs text-quantum-accent mb-1">Entradas</p>
           <p className="text-xs font-semibold text-quantum-accent font-mono">{fmt(totEntry)}</p>
         </div>
         <div className="bg-quantum-redDim border border-quantum-red/20 rounded-xl p-3 text-center">
-          <p className="text-[11px] text-quantum-red mb-1">Saídas</p>
+          <p className="text-xs text-quantum-red mb-1">Saídas</p>
           <p className="text-xs font-semibold text-quantum-red font-mono">{fmt(totExit)}</p>
         </div>
       </div>
@@ -145,7 +145,7 @@ export function PreviewPanel({
                       {crossPageMatchedFingerprints?.has(buildImportDedupeFingerprint(tx)) && (
                         <span
                           aria-label="Duplicata provável no histórico"
-                          className="inline-flex mt-0.5 px-1.5 py-0.5 rounded text-[11px] font-semibold bg-quantum-goldDim border border-quantum-gold/30 text-quantum-gold leading-none"
+                          className="inline-flex mt-0.5 px-1.5 py-0.5 rounded text-xs font-semibold bg-quantum-goldDim border border-quantum-gold/30 text-quantum-gold leading-none"
                         >
                           Duplicata provável no histórico
                         </span>
@@ -159,7 +159,7 @@ export function PreviewPanel({
                           onChange={e => { setCat(tx.id, e.target.value); setEditingId(null); }}
                           onBlur={() => setEditingId(null)}
                           aria-label={`Selecionar categoria da transação ${tx.description || 'sem descrição'}`}
-                          className="bg-quantum-bgSecondary border border-quantum-accent/30 rounded-lg px-1 py-0.5 text-[11px] text-quantum-fg outline-none"
+                          className="bg-quantum-bgSecondary border border-quantum-accent/30 rounded-lg px-1 py-0.5 text-xs text-quantum-fg outline-none"
                         >
                           {(() => {
                             const defaults = (categories ?? []).filter(c => c.isDefault);
@@ -182,7 +182,7 @@ export function PreviewPanel({
                       ) : (
                         <button
                           onClick={() => setEditingId(tx.id)}
-                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border text-[11px] font-semibold transition-colors hover:opacity-80 ${catClass(tx.category)}`}
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border text-xs font-semibold transition-colors hover:opacity-80 ${catClass(tx.category)}`}
                           title="Clique para editar"
                           aria-label={`Editar categoria da transação ${tx.description || 'sem descrição'}`}
                         >

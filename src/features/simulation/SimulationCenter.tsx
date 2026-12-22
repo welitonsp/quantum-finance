@@ -115,7 +115,7 @@ function MacroSlider({ label, value, min, max, step = 1, unit, hint, onChange }:
                   
                    [&::-webkit-slider-thumb]:cursor-pointer"
       />
-      <div className="flex justify-between text-[11px] text-quantum-fgMuted">
+      <div className="flex justify-between text-xs text-quantum-fgMuted">
         <span>{min}{unit}</span><span>{max}{unit}</span>
       </div>
     </div>
@@ -370,15 +370,15 @@ function SimulationCenterWithHistory({ stats, startingBalanceCents: saldoCents }
             <MacroSlider label="Horizonte"        value={meses}         min={6}  max={60} step={6} unit=" meses" hint="Número de meses simulados" onChange={setMeses} />
             <button
               onClick={() => { setInflacao(DEFAULTS.inflacao); setCorteDespesas(DEFAULTS.corteDespesas); setAumentoSalario(DEFAULTS.aumentoSalario); setMeses(DEFAULTS.meses); }}
-              className="w-full py-2 text-[11px] font-semibold text-quantum-fgMuted hover:text-quantum-fg border border-quantum-border hover:border-quantum-border rounded-xl transition-colors"
+              className="w-full py-2 text-xs font-semibold text-quantum-fgMuted hover:text-quantum-fg border border-quantum-border hover:border-quantum-border rounded-xl transition-colors"
             >
               Restaurar Padrões
             </button>
           </div>
 
           <div className={`${moduleCard} p-5 space-y-3`}>
-            <h3 className="text-[11px] font-semibold text-quantum-fgMuted pb-2 border-b border-quantum-border">Base de Cálculo</h3>
-            <p className="text-[11px] text-quantum-fgMuted">
+            <h3 className="text-xs font-semibold text-quantum-fgMuted pb-2 border-b border-quantum-border">Base de Cálculo</h3>
+            <p className="text-xs text-quantum-fgMuted">
               A média usa apenas lançamentos de meses encerrados no histórico geral.
             </p>
             {([
@@ -388,8 +388,8 @@ function SimulationCenterWithHistory({ stats, startingBalanceCents: saldoCents }
               { label: 'Desvio-Padrão',        value: stats.desvioVariavelCents, color: 'text-quantum-fgMuted'   },
             ] as const).map(({ label, value, color }) => (
               <div key={label} className="flex items-center justify-between gap-2">
-                <span className="text-[11px] text-quantum-fgMuted truncate">{label}</span>
-                <span className={`text-[11px] font-mono font-semibold ${color} shrink-0`}>
+                <span className="text-xs text-quantum-fgMuted truncate">{label}</span>
+                <span className={`text-xs font-mono font-semibold ${color} shrink-0`}>
                   {isPrivacyMode ? '•••••' : fmtBRL(value)}
                 </span>
               </div>
@@ -411,8 +411,8 @@ function SimulationCenterWithHistory({ stats, startingBalanceCents: saldoCents }
                   <ProbIcon className="w-8 h-8" />
                 </motion.div>
                 <div>
-                  <p className="text-[11px] font-semibold text-quantum-fgMuted mb-1">Probabilidade de Sobrevivência</p>
-                  <p className="text-[11px] text-quantum-fgMuted mb-1">Trajetórias sem saldo negativo no início e nos fechamentos mensais. Não mede déficits dentro do mês.</p>
+                  <p className="text-xs font-semibold text-quantum-fgMuted mb-1">Probabilidade de Sobrevivência</p>
+                  <p className="text-xs text-quantum-fgMuted mb-1">Trajetórias sem saldo negativo no início e nos fechamentos mensais. Não mede déficits dentro do mês.</p>
                     {isCalculating ? (
                       <motion.div key="loading" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
                         <Loader2 className={`w-12 h-12 animate-spin ${probColor.text}`} />
@@ -437,7 +437,7 @@ function SimulationCenterWithHistory({ stats, startingBalanceCents: saldoCents }
                   <div key={label} className={`bg-quantum-card/60 border ${border} rounded-xl px-4 py-3 min-w-[130px]`}>
                     <div className="flex items-center gap-1.5 mb-1">
                       <Icon className={`w-3.5 h-3.5 ${color}`} />
-                      <span className="text-[11px] font-semibold text-quantum-fgMuted">{label}</span>
+                      <span className="text-xs font-semibold text-quantum-fgMuted">{label}</span>
                     </div>
                     <p className={`text-sm font-semibold font-mono ${color}`}>
                       {isCalculating ? '…' : value === null || value === undefined ? '–' : isPrivacyMode ? '•••••' : fmtBRL(value)}
@@ -453,9 +453,9 @@ function SimulationCenterWithHistory({ stats, startingBalanceCents: saldoCents }
             <div className="flex items-center justify-between mb-5">
               <div>
                 <h3 className="text-sm font-semibold text-quantum-fg">Cone de Incerteza</h3>
-                <p className="text-[11px] text-quantum-fgMuted">{meses} meses · Distribuição P10 / P50 / P90</p>
+                <p className="text-xs text-quantum-fgMuted">{meses} meses · Distribuição P10 / P50 / P90</p>
               </div>
-              <div className="hidden sm:flex items-center gap-4 text-[11px] text-quantum-fgMuted">
+              <div className="hidden sm:flex items-center gap-4 text-xs text-quantum-fgMuted">
                 {([
                   { color: 'bg-quantum-accent',   label: 'P90 Otimista'   },
                   { color: 'bg-yellow-400', label: 'P50 Provável'   },
@@ -508,7 +508,7 @@ function SimulationCenterWithHistory({ stats, startingBalanceCents: saldoCents }
               )}
           </div>
 
-          <p className="text-[11px] text-quantum-fgMuted text-center px-4 leading-relaxed">
+          <p className="text-xs text-quantum-fgMuted text-center px-4 leading-relaxed">
             Simulação de Monte Carlo com 1.000 cenários independentes ·
             P10/P50/P90 representam os percentis 10%, 50% e 90% das trajetórias simuladas.
             Não constitui aconselhamento financeiro.

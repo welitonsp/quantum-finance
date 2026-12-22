@@ -160,7 +160,7 @@ export default function CardCategoryEvolution({ invoices, currentCompetencia }: 
             </BarChart>
           </ResponsiveContainer>
           {hasFuture && (
-            <p className="text-[11px] text-quantum-fgMuted">Barras listradas: parcelas já lançadas que vão cair nas próximas faturas.</p>
+            <p className="text-xs text-quantum-fgMuted">Barras listradas: parcelas já lançadas que vão cair nas próximas faturas.</p>
           )}
         </div>
       )}

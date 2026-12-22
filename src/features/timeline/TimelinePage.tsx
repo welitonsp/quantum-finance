@@ -86,13 +86,13 @@ function DayRow({ day, isToday }: { day: DailyBalance; isToday: boolean }) {
       >
         <div className="flex items-center gap-3">
           {isToday && (
-            <span className="text-[11px] font-semibold text-quantum-accent bg-quantum-accent/15 border border-quantum-accent/30 px-2 py-0.5 rounded-full">
+            <span className="text-xs font-semibold text-quantum-accent bg-quantum-accent/15 border border-quantum-accent/30 px-2 py-0.5 rounded-full">
               Hoje
             </span>
           )}
           <span className="text-xs font-semibold text-quantum-fgMuted">{formatDisplayDate(day.date)}</span>
           {hasEvents && (
-            <span className="text-[11px] text-quantum-fgMuted">
+            <span className="text-xs text-quantum-fgMuted">
               {day.events.length} evento{day.events.length > 1 ? 's' : ''}
             </span>
           )}
@@ -203,7 +203,7 @@ export default function TimelinePage({ uid, currentBalanceCents }: Props) {
           <div key={label} className="bg-quantum-card/50 border border-quantum-border rounded-xl p-4">
             <div className="flex items-center gap-2 mb-2">
               <Icon className={`w-4 h-4 ${color}`} />
-              <span className="text-[11px] text-quantum-fgMuted">{label}</span>
+              <span className="text-xs text-quantum-fgMuted">{label}</span>
             </div>
             <p className={`text-lg font-semibold font-mono ${color}`}>
               {text ?? formatBRL(value!)}

@@ -222,14 +222,14 @@ export default function CentroComandoWidget({
           </div>
           <div>
             <h2 className="text-sm font-semibold text-quantum-fg">Alertas</h2>
-            <p className="text-[11px] text-quantum-fgMuted">
+            <p className="text-xs text-quantum-fgMuted">
               {criticas > 0
                 ? `${criticas} ${criticas > 1 ? 'alertas urgentes' : 'alerta urgente'}`
                 : `${actionItems.length} ${actionItems.length > 1 ? 'itens' : 'item'} para sua atenção`}
             </p>
           </div>
         </div>
-        <span className="text-[11px] text-quantum-fgMuted font-mono">{actionItems.length} {actionItems.length > 1 ? 'itens' : 'item'}</span>
+        <span className="text-xs text-quantum-fgMuted font-mono">{actionItems.length} {actionItems.length > 1 ? 'itens' : 'item'}</span>
       </div>
 
       {coverageNotice && (
@@ -264,7 +264,7 @@ export default function CentroComandoWidget({
                   </p>
                   <p className="text-xs text-quantum-fgMuted mt-0.5 truncate">{item.descricao}</p>
                 </div>
-                <span className={`ml-auto shrink-0 text-[11px] font-semibold px-2 py-0.5 rounded-full border ${cfg.badge}`}>
+                <span className={`ml-auto shrink-0 text-xs font-semibold px-2 py-0.5 rounded-full border ${cfg.badge}`}>
                   {item.urgencia === 'critica' ? 'Urgente' : item.urgencia === 'alta' ? 'Em breve' : 'Esta semana'}
                 </span>
               </div>
@@ -277,7 +277,7 @@ export default function CentroComandoWidget({
                       style={{ width: `${Math.min(item.percentUsed as number, 100)}%` }}
                     />
                   </div>
-                  <div className="mt-2 flex items-baseline justify-between gap-3 text-[11px] w-full">
+                  <div className="mt-2 flex items-baseline justify-between gap-3 text-xs w-full">
                     <span className="font-mono font-semibold text-quantum-fg">
                       {formatCurrency(item.spentCents, { cents: true })}
                     </span>

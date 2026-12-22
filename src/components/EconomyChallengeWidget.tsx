@@ -134,7 +134,7 @@ function CreateModal({ categories, transactions, onClose, onCreate }: CreateModa
             </select>
             {category && baseline === 0 && <p className="text-xs text-quantum-fgMuted">Sem gastos recentes para calcular a média desta categoria.</p>}
             {baseline > 0 && (
-              <p className="text-[11px] text-quantum-fgMuted mt-1">
+              <p className="text-xs text-quantum-fgMuted mt-1">
                 Média mensal: {formatCurrency(baseline, { cents: true })}
               </p>
             )}
@@ -151,11 +151,11 @@ function CreateModal({ categories, transactions, onClose, onCreate }: CreateModa
               onChange={e => setTargetPct(Number(e.target.value))}
               className="w-full accent-quantum-accent"
             />
-            <div className="flex justify-between text-[11px] text-quantum-fgMuted mt-0.5">
+            <div className="flex justify-between text-xs text-quantum-fgMuted mt-0.5">
               <span>5%</span><span>80%</span>
             </div>
             {baseline > 0 && (
-              <p className="text-[11px] text-emerald-400 mt-1">
+              <p className="text-xs text-emerald-400 mt-1">
                 Economia estimada: {formatCurrency(Math.round(baseline * targetPct / 100), { cents: true })}/mês
               </p>
             )}
@@ -186,12 +186,12 @@ function CreateModal({ categories, transactions, onClose, onCreate }: CreateModa
 
         {/* XP preview */}
         <div className="mt-4 p-3 rounded-xl bg-quantum-bgSecondary/60 border border-quantum-border">
-          <p className="text-[11px] text-quantum-fgMuted mb-2">Recompensas XP</p>
+          <p className="text-xs text-quantum-fgMuted mb-2">Recompensas XP</p>
           <div className="flex gap-3 flex-wrap">
             {XP_MILESTONES.map(m => (
               <div key={m.pct} className="flex items-center gap-1">
                 <span className="text-sm">{m.badge}</span>
-                <span className="text-[11px] text-quantum-fgMuted">+{m.xp} XP</span>
+                <span className="text-xs text-quantum-fgMuted">+{m.xp} XP</span>
               </div>
             ))}
           </div>
@@ -280,7 +280,7 @@ function ChallengeCard({ challenge, transactions, onDelete, onXPUpdate }: Challe
       <div className="flex items-start justify-between gap-2 mb-3">
         <div>
           <p className="text-sm font-semibold text-quantum-fg">{challenge.category}</p>
-          <p className="text-[11px] text-quantum-fgMuted">
+          <p className="text-xs text-quantum-fgMuted">
             {challenge.status === 'active'
               ? `${remaining} dias restantes · meta: -${challenge.targetPct}% · resultado final após o prazo`
               : challenge.status === 'won' ? '🏆 Desafio vencido!'
@@ -288,7 +288,7 @@ function ChallengeCard({ challenge, transactions, onDelete, onXPUpdate }: Challe
           </p>
         </div>
         <div className="flex items-center gap-2 shrink-0">
-          <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${statusColor}`}>
+          <span className={`text-xs font-semibold px-2 py-0.5 rounded-full border ${statusColor}`}>
             {challenge.xp} XP
           </span>
           <button
@@ -311,7 +311,7 @@ function ChallengeCard({ challenge, transactions, onDelete, onXPUpdate }: Challe
         />
       </div>
 
-      <div className="flex items-center justify-between text-[11px]">
+      <div className="flex items-center justify-between text-xs">
         <span className="text-quantum-fgMuted">
           Redução atual: <span className={currentReductionPct >= 0 ? 'text-emerald-400' : 'text-red-400'}>
             {currentReductionPct >= 0 ? '+' : ''}{currentReductionPct}%
@@ -322,7 +322,7 @@ function ChallengeCard({ challenge, transactions, onDelete, onXPUpdate }: Challe
 
       {/* Next milestone */}
       {nextMilestone && challenge.status === 'active' && (
-        <div className="mt-2 flex items-center gap-1.5 text-[11px] text-quantum-fgMuted">
+        <div className="mt-2 flex items-center gap-1.5 text-xs text-quantum-fgMuted">
           <ChevronRight className="w-3 h-3 text-amber-400" />
           <span>Próximo: {nextMilestone.badge} {nextMilestone.label} (+{nextMilestone.xp} XP)</span>
         </div>
@@ -375,7 +375,7 @@ export default function EconomyChallengeWidget({ uid, categories = [], transacti
             </div>
             <div>
               <h3 className="text-sm font-semibold text-quantum-fg">Desafio de Economia</h3>
-              <p className="text-[11px] text-quantum-fgMuted">Reduza gastos e ganhe XP por marco atingido</p>
+              <p className="text-xs text-quantum-fgMuted">Reduza gastos e ganhe XP por marco atingido</p>
             </div>
           </div>
           <div className="flex items-center gap-3">
@@ -408,7 +408,7 @@ export default function EconomyChallengeWidget({ uid, categories = [], transacti
           <div className="space-y-3">
             {active.length > 0 && (
               <>
-                <p className="text-[11px] font-semibold text-quantum-fgMuted">Ativos</p>
+                <p className="text-xs font-semibold text-quantum-fgMuted">Ativos</p>
                 {active.map(c => (
                   <ChallengeCard
                     key={c.id}
@@ -422,7 +422,7 @@ export default function EconomyChallengeWidget({ uid, categories = [], transacti
             )}
             {finished.length > 0 && (
               <>
-                <p className="text-[11px] font-semibold text-quantum-fgMuted mt-2">Histórico</p>
+                <p className="text-xs font-semibold text-quantum-fgMuted mt-2">Histórico</p>
                 {finished.map(c => (
                   <ChallengeCard
                     key={c.id}

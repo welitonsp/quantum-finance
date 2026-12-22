@@ -204,7 +204,7 @@ export default function CommandPalette({ isOpen, onClose, onNewTransaction }: Pr
                   autoComplete="off" spellCheck={false}
                 />
                 <div className="flex items-center gap-1.5 shrink-0">
-                  <kbd className="hidden sm:inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-mono bg-quantum-bgSecondary border-quantum-border text-quantum-fgMuted">
+                  <kbd className="hidden sm:inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-xs font-mono bg-quantum-bgSecondary border-quantum-border text-quantum-fgMuted">
                     <Command className="w-2.5 h-2.5" />K
                   </kbd>
                 </div>
@@ -219,7 +219,7 @@ export default function CommandPalette({ isOpen, onClose, onNewTransaction }: Pr
                 ) : (
                   Array.from(groups.entries()).map(([groupName, cmds]) => (
                     <div key={groupName}>
-                      <div className="px-4 py-1.5 text-[11px] font-semibold flex items-center gap-1.5 text-quantum-fgMuted">
+                      <div className="px-4 py-1.5 text-xs font-semibold flex items-center gap-1.5 text-quantum-fgMuted">
                         {groupName}
                       </div>
 
@@ -241,10 +241,10 @@ export default function CommandPalette({ isOpen, onClose, onNewTransaction }: Pr
                             </div>
                             <div className="flex-1 min-w-0">
                               <div className="text-sm font-medium truncate">{cmd.label}</div>
-                              <div className="text-[11px] text-quantum-fgMuted truncate">{cmd.description}</div>
+                              <div className="text-xs text-quantum-fgMuted truncate">{cmd.description}</div>
                             </div>
                             {cmd.shortcut && (
-                              <kbd className="shrink-0 hidden sm:inline-flex px-1.5 py-0.5 rounded bg-quantum-bgSecondary border border-quantum-border text-[11px] text-quantum-fgMuted font-mono">
+                              <kbd className="shrink-0 hidden sm:inline-flex px-1.5 py-0.5 rounded bg-quantum-bgSecondary border border-quantum-border text-xs text-quantum-fgMuted font-mono">
                                 {cmd.shortcut}
                               </kbd>
                             )}
@@ -256,7 +256,7 @@ export default function CommandPalette({ isOpen, onClose, onNewTransaction }: Pr
                 )}
               </div>
 
-              <div className="hidden sm:flex items-center justify-between px-4 py-2.5 border-t border-quantum-border text-[11px] text-quantum-fgMuted">
+              <div className="hidden sm:flex items-center justify-between px-4 py-2.5 border-t border-quantum-border text-xs text-quantum-fgMuted">
                 <div className="flex items-center gap-3">
                   <span><kbd className="font-mono">↑↓</kbd> navegar</span>
                   <span><kbd className="font-mono">Enter</kbd> executar</span>

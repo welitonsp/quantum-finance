@@ -330,7 +330,7 @@ export default function AccountsManager({
                   </div>
                   <div>
                     <h4 className="break-words font-semibold text-quantum-fg text-sm leading-tight">{acc.name}</h4>
-                    <p className="text-[11px] font-semibold text-quantum-fgMuted mt-0.5">{acc.type}</p>
+                    <p className="text-xs font-semibold text-quantum-fgMuted mt-0.5">{acc.type}</p>
                   </div>
                 </div>
               </div>
@@ -346,11 +346,11 @@ export default function AccountsManager({
                         <p className={`break-words text-xl font-semibold tabular-nums tracking-tight ${(calculated ?? acc.balance) < 0 ? 'text-red-500 dark:text-red-400' : 'text-quantum-fg'}`}>
                           {formatCurrency(fromCentavos(calculated ?? acc.balance))}
                         </p>
-                        {snapshotDate && <p className="text-[11px] text-quantum-fgMuted">Referência: {formatIsoDateBR(snapshotDate)}</p>}
+                        {snapshotDate && <p className="text-xs text-quantum-fgMuted">Referência: {formatIsoDateBR(snapshotDate)}</p>}
                       </>
                     )}
                     {acc.openingDate && acc.openingBalance !== undefined && (
-                      <p className="text-[11px] text-quantum-fgMuted mt-1">
+                      <p className="text-xs text-quantum-fgMuted mt-1">
                         Abertura: {formatCurrency(fromCentavos(acc.openingBalance))} em {formatIsoDateBR(acc.openingDate)}
                       </p>
                     )}

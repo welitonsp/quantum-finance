@@ -25,7 +25,7 @@ export function PatrimonioHeroCard({ metrics, loading }: Props): JSX.Element | n
   return (
     <div className="rounded-xl border border-quantum-border bg-quantum-card p-4">
       <div className="flex items-center justify-between mb-3">
-        <p className="text-[11px] font-semibold text-quantum-fgMuted">Patrimônio Líquido</p>
+        <p className="text-xs font-semibold text-quantum-fgMuted">Patrimônio Líquido</p>
         <Landmark className="h-4 w-4 text-quantum-fgMuted" />
       </div>
       <p className={`text-2xl font-semibold font-mono ${isPositive ? 'text-emerald-400' : 'text-red-400'}`}>
@@ -33,16 +33,16 @@ export function PatrimonioHeroCard({ metrics, loading }: Props): JSX.Element | n
         {formatBRL(plCents)}
       </p>
       <div className="flex items-center gap-4 mt-2.5">
-        <span className="text-[11px] text-quantum-fgMuted">
+        <span className="text-xs text-quantum-fgMuted">
           Ativos <span className="font-semibold text-emerald-400">{formatBRL(toCentavos(metrics.ativos))}</span>
         </span>
         {metrics.passivos > 0 && (
-          <span className="text-[11px] text-quantum-fgMuted">
+          <span className="text-xs text-quantum-fgMuted">
             Passivos <span className="font-semibold text-red-400">−{formatBRL(toCentavos(metrics.passivos))}</span>
           </span>
         )}
         {metrics.reservaMeses > 0 && (
-          <span className="text-[11px] text-quantum-fgMuted">
+          <span className="text-xs text-quantum-fgMuted">
             Reserva <span className="font-semibold text-quantum-fg">{formatReservaMeses(metrics.reservaMeses)}</span>
           </span>
         )}
