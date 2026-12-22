@@ -28,7 +28,7 @@ export const HealthGauge = memo(({ score, color }: Props) => {
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center gap-0.5">
         <span className="font-mono text-3xl font-semibold text-quantum-fg leading-none">{score}</span>
-        <span className="text-[11px] font-semibold" style={{ color: C }}>{lbl}</span>
+        <span className="text-xs font-semibold" style={{ color: C }}>{lbl}</span>
       </div>
     </div>
   );

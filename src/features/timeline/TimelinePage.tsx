@@ -20,6 +20,9 @@ interface Props {
   currentBalanceCents: Centavos;
 }
 
+/** Dias com evento mostrados de início; o resto abre sob demanda. */
+const FIRST_DAYS = 14;
+
 type EventFilter = 'todos' | 'recorrentes' | 'parcelas' | 'projecao';
 
 const FILTER_LABELS: Record<EventFilter, string> = {
@@ -83,13 +86,13 @@ function DayRow({ day, isToday }: { day: DailyBalance; isToday: boolean }) {
       >
         <div className="flex items-center gap-3">
           {isToday && (
-            <span className="text-[11px] font-semibold text-quantum-accent bg-quantum-accent/15 border border-quantum-accent/30 px-2 py-0.5 rounded-full">
+            <span className="text-xs font-semibold text-quantum-accent bg-quantum-accent/15 border border-quantum-accent/30 px-2 py-0.5 rounded-full">
               Hoje
             </span>
           )}
           <span className="text-xs font-semibold text-quantum-fgMuted">{formatDisplayDate(day.date)}</span>
           {hasEvents && (
-            <span className="text-[11px] text-quantum-fgMuted">
+            <span className="text-xs text-quantum-fgMuted">
               {day.events.length} evento{day.events.length > 1 ? 's' : ''}
             </span>
           )}
@@ -121,6 +124,7 @@ export default function TimelinePage({ uid, currentBalanceCents }: Props) {
   const { recurringTasks, loading: loadingRec } = useRecurring(uid);
   const [eventFilter, setEventFilter] = useState<EventFilter>('todos');
   const [showPast, setShowPast] = useState(false);
+  const [showAll, setShowAll] = useState(false);
 
   const today = todayISO();
 
@@ -138,7 +142,11 @@ export default function TimelinePage({ uid, currentBalanceCents }: Props) {
 
   const filteredTimeline = useMemo((): DailyBalance[] => {
     const base = showPast ? timeline : timeline.filter(d => d.date >= today);
-    if (eventFilter === 'todos') return base;
+    // Todo dia futuro tem uma projeção diária igual. Na lista geral ficam só os dias
+    // com conta ou parcela; a projeção dia a dia continua no gráfico e no filtro dela.
+    if (eventFilter === 'todos') {
+      return base.filter(d => d.date <= today || d.events.some(ev => ev.type !== 'projection'));
+    }
     return base.map(d => ({
       ...d,
       events: d.events.filter(ev => ev.type === (
@@ -147,6 +155,9 @@ export default function TimelinePage({ uid, currentBalanceCents }: Props) {
       )),
     })).filter(d => d.events.length > 0);
   }, [timeline, showPast, eventFilter, today]);
+
+  const visibleDays = showAll ? filteredTimeline : filteredTimeline.slice(0, FIRST_DAYS);
+  const hiddenDays = filteredTimeline.length - visibleDays.length;
 
   // KPIs
   const totalOutCents = useMemo(() =>
@@ -187,12 +198,12 @@ export default function TimelinePage({ uid, currentBalanceCents }: Props) {
           { label: 'Saldo atual', value: currentBalanceCents, icon: CreditCard, color: currentBalanceCents >= 0 ? 'text-quantum-fg' : 'text-red-400' },
           { label: 'Saídas previstas', value: totalOutCents, icon: TrendingDown, color: 'text-red-400' },
           { label: 'Entradas previstas', value: totalInCents, icon: TrendingUp, color: 'text-emerald-400' },
-          { label: 'Eventos futuros', value: null, icon: Repeat, color: 'text-quantum-accent', text: `${upcomingCount} itens` },
+          { label: 'Eventos futuros', value: null, icon: Repeat, color: 'text-quantum-accent', text: `${upcomingCount} ${upcomingCount === 1 ? 'item' : 'itens'}` },
         ].map(({ label, value, icon: Icon, color, text }) => (
           <div key={label} className="bg-quantum-card/50 border border-quantum-border rounded-xl p-4">
             <div className="flex items-center gap-2 mb-2">
               <Icon className={`w-4 h-4 ${color}`} />
-              <span className="text-[11px] text-quantum-fgMuted">{label}</span>
+              <span className="text-xs text-quantum-fgMuted">{label}</span>
             </div>
             <p className={`text-lg font-semibold font-mono ${color}`}>
               {text ?? formatBRL(value!)}
@@ -235,7 +246,7 @@ export default function TimelinePage({ uid, currentBalanceCents }: Props) {
           }`}
         >
           <Clock className="w-3.5 h-3.5" />
-          {showPast ? 'Ocultando passado' : 'Mostrar passado'}
+          {showPast ? 'Ocultar passado' : 'Mostrar passado'}
         </button>
       </div>
 
@@ -248,13 +259,18 @@ export default function TimelinePage({ uid, currentBalanceCents }: Props) {
         />
       ) : (
         <div className="space-y-2">
-          {filteredTimeline.map(day => (
+          {visibleDays.map(day => (
             <DayRow
               key={day.date}
               day={day}
               isToday={day.date === today}
             />
           ))}
+          {hiddenDays > 0 && (
+            <button type="button" onClick={() => setShowAll(true)} className="btn-quantum-secondary w-full">
+              Mostrar mais {hiddenDays} {hiddenDays === 1 ? 'dia' : 'dias'}
+            </button>
+          )}
         </div>
       )}
     </div>

@@ -61,7 +61,7 @@ export default function ForecastWidget({ transactions, currentBalance }: Props) 
       {/* ── Header row ───────────────────────────────────────────── */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="text-[11px] font-semibold text-quantum-fgMuted mb-0.5">Saldo em 30 dias</p>
+          <p className="text-xs font-semibold text-quantum-fgMuted mb-0.5">Saldo em 30 dias</p>
           <p className="text-2xl font-semibold font-mono text-quantum-fg">
             <CountUp end={finalBalance} duration={1.2} formattingFn={formatCurrency} />
           </p>
@@ -152,7 +152,7 @@ export default function ForecastWidget({ transactions, currentBalance }: Props) 
         ) : mcError ? (
           <p role="status" className="text-xs text-quantum-fgMuted">Simulação probabilística indisponível.</p>
         ) : (
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-quantum-fgMuted border-t border-quantum-border pt-2">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-quantum-fgMuted border-t border-quantum-border pt-2">
             <span>
               Saldo positivo todos os dias:{' '}
               <span
@@ -175,7 +175,7 @@ export default function ForecastWidget({ transactions, currentBalance }: Props) 
 
       {/* ── Min balance footer ───────────────────────────────────── */}
       {chartData.length > 0 && (
-        <div className="flex items-center justify-between text-[11px] text-quantum-fgMuted border-t border-quantum-border pt-2">
+        <div className="flex items-center justify-between text-xs text-quantum-fgMuted border-t border-quantum-border pt-2">
           <span>Saldo mínimo projetado</span>
           <span
             className="font-semibold font-mono"

@@ -87,7 +87,7 @@ export default function InstallmentGroupDrawer({ uid, groupId, onClose, onCancel
               </div>
               <div>
                 <h2 className="text-base font-semibold text-quantum-fg leading-tight">Parcelamento</h2>
-                <p className="text-[11px] text-quantum-fgMuted">
+                <p className="text-xs text-quantum-fgMuted">
                   {total} parcelas · {totalCents > 0 ? formatBRL(totalCents) : '—'} total
                 </p>
               </div>
@@ -139,7 +139,7 @@ export default function InstallmentGroupDrawer({ uid, groupId, onClose, onCancel
 
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-semibold text-quantum-fg truncate">{tx.description}</p>
-                      <p className="text-[11px] text-quantum-fgMuted">{tx.date} · Parcela {idx}/{total}</p>
+                      <p className="text-xs text-quantum-fgMuted">{tx.date} · Parcela {idx}/{total}</p>
                     </div>
 
                     <div className="flex items-center gap-2 shrink-0">
@@ -153,14 +153,14 @@ export default function InstallmentGroupDrawer({ uid, groupId, onClose, onCancel
                             <button
                               onClick={() => void handleCancel(idx - 1)}
                               disabled={canceling}
-                              className="text-[11px] font-semibold px-2 py-1 rounded-lg bg-red-500/20 border border-red-500/40 text-red-300 hover:bg-red-500/30 transition-colors disabled:opacity-50"
+                              className="text-xs font-semibold px-2 py-1 rounded-lg bg-red-500/20 border border-red-500/40 text-red-300 hover:bg-red-500/30 transition-colors disabled:opacity-50"
                             >
                               {canceling ? '…' : 'Confirmar'}
                             </button>
                             <button
                               onClick={() => setConfirmFrom(null)}
                               disabled={canceling}
-                              className="text-[11px] font-semibold px-2 py-1 rounded-lg bg-quantum-bgSecondary border border-quantum-border text-quantum-fgMuted hover:text-quantum-fg transition-colors"
+                              className="text-xs font-semibold px-2 py-1 rounded-lg bg-quantum-bgSecondary border border-quantum-border text-quantum-fgMuted hover:text-quantum-fg transition-colors"
                             >
                               Não
                             </button>
@@ -185,12 +185,12 @@ export default function InstallmentGroupDrawer({ uid, groupId, onClose, onCancel
           {/* Footer summary */}
           {!loading && installments.length > 0 && (
             <div className="shrink-0 border-t border-quantum-border px-6 py-4 flex items-center justify-between gap-4 bg-quantum-bgSecondary/30">
-              <div className="text-[11px] text-quantum-fgMuted">
+              <div className="text-xs text-quantum-fgMuted">
                 <span className="text-emerald-400 font-semibold">{paidTxs.length} pagas</span>
                 {futureTxs.length > 0 && <span className="ml-2 text-quantum-fgMuted font-semibold">{futureTxs.length} futuras</span>}
               </div>
               {futureTxs.length > 0 && (
-                <p className="text-[11px] text-quantum-fgMuted">
+                <p className="text-xs text-quantum-fgMuted">
                   Clique em <Trash2 className="inline w-3 h-3" /> numa parcela futura para cancelar ela e as seguintes.
                 </p>
               )}

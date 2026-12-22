@@ -248,7 +248,7 @@ function AddDebtModal({ onClose, onSave }: AddDebtModalProps) {
             <button
               type="submit"
               disabled={saving}
-              className="px-5 py-2.5 rounded-xl font-semibold bg-blue-600 hover:bg-blue-700 text-white transition-colors disabled:opacity-50 flex items-center gap-2"
+              className="px-5 py-2.5 rounded-xl font-semibold bg-quantum-accent hover:bg-quantum-accent/90 text-[var(--q-on-accent)] transition-colors disabled:opacity-50 flex items-center gap-2"
             >
               {saving && <Loader2 className="w-4 h-4 animate-spin" />}
               Salvar
@@ -394,7 +394,7 @@ function StrategyCard({ result, isRecommended }: { result: DebtStrategyResult; i
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs font-semibold text-quantum-fg">{STRATEGY_LABELS[result.strategy]}</span>
         {isRecommended && (
-          <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full text-quantum-accent bg-quantum-accent/10">
+          <span className="text-xs font-semibold px-2 py-0.5 rounded-full text-quantum-accent bg-quantum-accent/10">
             Recomendada
           </span>
         )}
@@ -414,7 +414,7 @@ function StrategyCard({ result, isRecommended }: { result: DebtStrategyResult; i
             <span className="text-sm font-semibold text-quantum-fg">{formatBRL(result.totalPaidCents)}</span>
           </div>
           {result.order.length > 0 && (
-            <p className="text-[11px] text-quantum-fgMuted pt-1 border-t border-quantum-border/60">
+            <p className="text-xs text-quantum-fgMuted pt-1 border-t border-quantum-border/60">
               Ordem: {result.order.map(o => o.name).join(' → ')}
             </p>
           )}
@@ -476,7 +476,7 @@ function PayoffPlanner({ debts, defaultBudgetCents }: { debts: Debt[]; defaultBu
           onChange={e => setBudgetRaw(e.target.value)}
           className="w-full bg-quantum-bg border border-quantum-border rounded-xl px-3 py-2 text-sm text-quantum-fg placeholder-quantum-fgMuted focus:outline-none focus:border-quantum-accent/50"
         />
-        <p className="text-[11px] text-quantum-fgMuted">
+        <p className="text-xs text-quantum-fgMuted">
           Vazio usa o mínimo estimado ({formatBRL(defaultBudgetCents)}). Aumente para acelerar a quitação.
         </p>
       </div>

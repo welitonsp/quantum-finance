@@ -680,7 +680,7 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
                     </div>
                     <div>
                       <h3 id="import-dialog-title" className="font-semibold text-quantum-fg text-sm">Ingestão Quântica</h3>
-                      <p className="text-[11px] text-quantum-fgMuted">CSV · OFX · PDF · IA Categorization</p>
+                      <p className="text-xs text-quantum-fgMuted">CSV · OFX · PDF · IA Categorization</p>
                     </div>
                   </div>
                   {!(['parsing','ai_processing','importing'] as ImportStatus[]).includes(status) && (

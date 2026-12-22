@@ -57,14 +57,14 @@ function CustomTooltip({ active, payload, label }: CustomTooltipProps) {
 
   return (
     <div className="bg-quantum-card border border-quantum-border rounded-xl p-3 shadow-2xl min-w-[200px]">
-      <p className="text-[11px] font-semibold text-quantum-fgMuted mb-2">{label}</p>
+      <p className="text-xs font-semibold text-quantum-fgMuted mb-2">{label}</p>
       <p className={`text-sm font-semibold font-mono mb-2 ${isNeg ? 'text-red-400' : 'text-quantum-fg'}`}>
         {formatCurrency(balance)}
       </p>
       {events.length > 0 && (
         <div className="space-y-1 border-t border-quantum-border/50 pt-2">
           {events.slice(0, 5).map((ev, idx) => (
-            <div key={idx} className="flex items-center justify-between gap-3 text-[11px]">
+            <div key={idx} className="flex items-center justify-between gap-3 text-xs">
               <span className="text-quantum-fgMuted truncate max-w-[120px]">{ev.description}</span>
               <span className={`font-mono font-semibold ${ev.direction === 'in' ? 'text-emerald-400' : 'text-red-400'}`}>
                 {ev.direction === 'in' ? '+' : '-'}{formatCurrency(fromCentavos(ev.amountCents as Centavos))}
@@ -72,7 +72,7 @@ function CustomTooltip({ active, payload, label }: CustomTooltipProps) {
             </div>
           ))}
           {events.length > 5 && (
-            <p className="text-[11px] text-quantum-fgMuted">+{events.length - 5} mais...</p>
+            <p className="text-xs text-quantum-fgMuted">+{events.length - 5} mais...</p>
           )}
         </div>
       )}
@@ -153,7 +153,7 @@ export default function TimelineWidget({
           </div>
           <div>
             <h2 className="text-sm font-semibold text-quantum-fg">Timeline 90 dias</h2>
-            <p className="text-[11px] text-quantum-fgMuted">Saldo projetado com recorrentes + parcelas</p>
+            <p className="text-xs text-quantum-fgMuted">Saldo projetado com recorrentes + parcelas</p>
           </div>
         </div>
 
@@ -163,9 +163,9 @@ export default function TimelineWidget({
             <button
               key={s}
               onClick={() => setScenario(s)}
-              className={`px-3 py-1.5 rounded-lg text-[11px] font-semibold transition-colors ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
                 scenario === s
-                  ? 'text-white shadow-sm'
+                  ? 'text-slate-900 shadow-sm'
                   : 'text-quantum-fgMuted hover:text-quantum-fg'
               }`}
               style={scenario === s ? { backgroundColor: SCENARIO_COLORS[s] } : {}}
@@ -196,13 +196,13 @@ export default function TimelineWidget({
       {/* Stats row */}
       <div className="grid grid-cols-2 md:grid-cols-3 gap-4 px-6 py-4">
         <div>
-          <p className="text-[11px] font-semibold text-quantum-fgMuted mb-1">Saldo em 90 dias</p>
+          <p className="text-xs font-semibold text-quantum-fgMuted mb-1">Saldo em 90 dias</p>
           <p className={`text-lg font-semibold font-mono ${finalBalance < 0 ? 'text-red-400' : 'text-quantum-fg'}`}>
             {formatCurrency(fromCentavos(finalBalance))}
           </p>
         </div>
         <div>
-          <p className="text-[11px] font-semibold text-quantum-fgMuted mb-1">Variação</p>
+          <p className="text-xs font-semibold text-quantum-fgMuted mb-1">Variação</p>
           <div className="flex items-center gap-1.5">
             <DeltaIcon className={`w-4 h-4 ${delta >= 0 ? 'text-emerald-400' : 'text-red-400'}`} />
             <p className={`text-lg font-semibold font-mono ${delta >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
@@ -211,7 +211,7 @@ export default function TimelineWidget({
           </div>
         </div>
         <div>
-          <p className="text-[11px] font-semibold text-quantum-fgMuted mb-1">Despesas fixas</p>
+          <p className="text-xs font-semibold text-quantum-fgMuted mb-1">Despesas fixas</p>
           <p className="text-lg font-semibold font-mono text-quantum-fg">
             {recurringTasks.filter(t => t.active !== false && withinRecurringPeriod(t, todayStr)).length} ativas
           </p>
@@ -288,12 +288,12 @@ export default function TimelineWidget({
 
       {/* Legend */}
       <div className="px-6 pb-4 flex items-center gap-4 flex-wrap">
-        <div className="flex items-center gap-1.5 text-[11px] text-quantum-fgMuted">
+        <div className="flex items-center gap-1.5 text-xs text-quantum-fgMuted">
           <div className="w-3 h-0.5 bg-red-400 rounded" />
           Saldo zero
         </div>
         {(Object.keys(SCENARIO_LABELS) as IncomeScenario[]).map(s => (
-          <div key={s} className="flex items-center gap-1.5 text-[11px] text-quantum-fgMuted">
+          <div key={s} className="flex items-center gap-1.5 text-xs text-quantum-fgMuted">
             <div
               className="w-3 h-0.5 rounded"
               style={{ backgroundColor: SCENARIO_COLORS[s], opacity: scenario === s ? 1 : 0.4 }}

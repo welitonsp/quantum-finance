@@ -139,7 +139,7 @@ function DoneScreen({ stats, onConfirm, onCancel }: DoneScreenProps) {
         ] as const).map(({ label, value, color }) => (
           <div key={label} className={`rounded-2xl border p-4 ${color}`}>
             <p className="text-2xl font-semibold font-mono">{value}</p>
-            <p className="text-[11px] mt-1 opacity-80">{label}</p>
+            <p className="text-xs mt-1 opacity-80">{label}</p>
           </div>
         ))}
       </div>
@@ -327,7 +327,7 @@ export default function ReconciliationEngine({
           <div className="flex items-center justify-between text-xs">
             <div className="flex items-center gap-2">
               <ShieldCheck className="w-4 h-4 text-quantum-accent" />
-              <span id="recon-title" className="font-semibold text-quantum-fg text-[11px]">Reconciliação</span>
+              <span id="recon-title" className="font-semibold text-quantum-fg text-xs">Reconciliação</span>
             </div>
             <span className="font-mono text-quantum-fgMuted">
               <span className="text-quantum-fg font-semibold">{done}</span> / {total.current}
@@ -375,12 +375,12 @@ export default function ReconciliationEngine({
               >
                 <div className="flex items-center justify-between mb-5">
                   <div className="flex items-center gap-2">
-                    <span className={`inline-flex items-center gap-1 px-3 py-1 rounded-xl border text-[11px] font-semibold ${catClass(card.category)}`}>
+                    <span className={`inline-flex items-center gap-1 px-3 py-1 rounded-xl border text-xs font-semibold ${catClass(card.category)}`}>
                       {card.category ?? 'Diversos'}
                     </span>
                     {card._aiCategorized && (
                       <span
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-quantum-accent/10 border border-quantum-accent/25 text-quantum-accent text-[11px] font-semibold"
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-quantum-accent/10 border border-quantum-accent/25 text-quantum-accent text-xs font-semibold"
                         title="Categoria sugerida pela IA"
                       >
                         <Sparkles className="w-2.5 h-2.5" />
@@ -388,7 +388,7 @@ export default function ReconciliationEngine({
                       </span>
                     )}
                   </div>
-                  <span className="text-[11px] font-mono text-quantum-fgMuted">
+                  <span className="text-xs font-mono text-quantum-fgMuted">
                     {(card as ImportTransaction & { source?: string }).source?.toUpperCase() ?? 'IMPORT'}
                   </span>
                 </div>
@@ -404,10 +404,10 @@ export default function ReconciliationEngine({
                     aria-label={`Correspondência encontrada: ${mergeCandidate.transaction.description}, confiança ${mergeCandidate.confidenceLabel}`}
                   >
                     <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-semibold text-quantum-accent">
+                      <span className="text-xs font-semibold text-quantum-accent">
                         Correspondência
                       </span>
-                      <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-lg border ${
+                      <span className={`text-xs font-semibold px-2 py-0.5 rounded-lg border ${
                         mergeCandidate.confidenceLabel === 'Exato'
                           ? 'text-emerald-400 border-emerald-500/30 bg-emerald-500/10'
                           : mergeCandidate.confidenceLabel === 'Alto'
@@ -433,7 +433,7 @@ export default function ReconciliationEngine({
                       {mergeCandidate.reasons.map(r => (
                         <span
                           key={r}
-                          className="text-[11px] px-1.5 py-0.5 rounded-md bg-quantum-bgSecondary border border-quantum-border text-quantum-fgMuted"
+                          className="text-xs px-1.5 py-0.5 rounded-md bg-quantum-bgSecondary border border-quantum-border text-quantum-fgMuted"
                         >
                           {r}
                         </span>
@@ -445,7 +445,7 @@ export default function ReconciliationEngine({
                     className="mb-4 rounded-2xl border border-white/8 bg-white/3 p-3"
                     aria-label="Sem correspondência encontrada; será importada como nova se aprovada"
                   >
-                    <p className="text-[11px] text-quantum-fgMuted leading-relaxed">
+                    <p className="text-xs text-quantum-fgMuted leading-relaxed">
                       Sem correspondência provável encontrada. Se aprovada, será importada como nova.
                     </p>
                   </div>
@@ -453,11 +453,11 @@ export default function ReconciliationEngine({
 
                 <div className="flex flex-wrap items-end justify-between gap-y-3 gap-x-2 mt-2">
                   <div className="shrink-0">
-                    <p className="text-[11px] text-quantum-fgMuted mb-1">Data</p>
+                    <p className="text-xs text-quantum-fgMuted mb-1">Data</p>
                     <p className="text-sm font-mono font-semibold text-quantum-fg">{fmtDate(card.date)}</p>
                   </div>
                   <div className="text-right">
-                    <p className="text-[11px] text-quantum-fgMuted mb-1">Valor</p>
+                    <p className="text-xs text-quantum-fgMuted mb-1">Valor</p>
                     <p
                       className={`text-xl sm:text-2xl font-semibold font-mono leading-none pb-1 pr-1 ${isIncome ? 'text-emerald-400' : 'text-red-400'}`}
                       style={{ textShadow: isIncome ? '0 0 20px rgba(52,211,153,0.5)' : '0 0 20px rgba(248,113,113,0.5)' }}
@@ -517,8 +517,8 @@ export default function ReconciliationEngine({
               title="Aprovar como Nova (←)"
             >
               <ArrowLeft className="w-5 h-5" />
-              <span className="truncate w-full text-center text-[11px] font-semibold">Aprovar</span>
-              <kbd className="hidden sm:inline text-[11px] text-emerald-600 font-mono">←</kbd>
+              <span className="truncate w-full text-center text-xs font-semibold">Aprovar</span>
+              <kbd className="hidden sm:inline text-xs text-emerald-600 font-mono">←</kbd>
             </motion.button>
 
             <motion.button
@@ -531,8 +531,8 @@ export default function ReconciliationEngine({
               title="Ignorar / Descartar (Del)"
             >
               <Trash2 className="w-4 h-4" />
-              <span className="truncate w-full text-center text-[11px] font-semibold">Ignorar</span>
-              <kbd className="hidden sm:inline text-[11px] font-mono opacity-50">Del</kbd>
+              <span className="truncate w-full text-center text-xs font-semibold">Ignorar</span>
+              <kbd className="hidden sm:inline text-xs font-mono opacity-50">Del</kbd>
             </motion.button>
 
             <motion.button
@@ -545,8 +545,8 @@ export default function ReconciliationEngine({
               title="Merge / Conciliar (→)"
             >
               <GitMerge className="w-5 h-5" />
-              <span className="truncate w-full text-center text-[11px] font-semibold">Conciliar</span>
-              <kbd className="hidden sm:inline text-[11px] text-quantum-accent font-mono">→</kbd>
+              <span className="truncate w-full text-center text-xs font-semibold">Conciliar</span>
+              <kbd className="hidden sm:inline text-xs text-quantum-accent font-mono">→</kbd>
             </motion.button>
           </motion.div>
         )}
@@ -566,7 +566,7 @@ export default function ReconciliationEngine({
           <button
             ref={cancelBtnRef}
             onClick={onCancel}
-            className="text-[11px] text-quantum-fgMuted hover:text-quantum-fgMuted transition-colors"
+            className="text-xs text-quantum-fgMuted hover:text-quantum-fgMuted transition-colors"
           >
             Cancelar importação
           </button>

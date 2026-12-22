@@ -147,12 +147,12 @@ export const TransactionRow = React.memo(function TransactionRow({
           }}
         >{tx.description}</p>
         <div className={`flex items-center gap-x-2 gap-y-1 mt-1 md:flex-wrap ${expanded ? 'flex-wrap' : 'overflow-hidden'}`}>
-          <span className={`shrink-0 text-xs md:text-[11px] font-semibold px-2 py-0.5 rounded-md border ${cs.bg} ${cs.text} ${cs.border}`}>
+          <span className={`shrink-0 text-xs font-semibold px-2 py-0.5 rounded-md border ${cs.bg} ${cs.text} ${cs.border}`}>
             {tx.category ?? 'Diversos'}
           </span>
           {where && (
             <span
-              className={`inline-flex min-w-0 max-w-[12rem] items-center gap-1 truncate rounded-md border px-1.5 py-0.5 text-xs md:text-[11px] font-semibold ${
+              className={`inline-flex min-w-0 max-w-[12rem] items-center gap-1 truncate rounded-md border px-1.5 py-0.5 text-xs font-semibold ${
                 where.kind === 'account'
                   ? 'border-quantum-border bg-quantum-bgSecondary text-quantum-fgMuted'
                   : 'border-orange-500/25 bg-orange-500/10 text-orange-400'
@@ -169,12 +169,12 @@ export const TransactionRow = React.memo(function TransactionRow({
           {tags.length > 0 && (
             <span className={`${extraBadge} flex-wrap items-center gap-1`} aria-label="Etiquetas">
               {tags.slice(0, 3).map(tag => (
-                <span key={tag} className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md border border-quantum-border bg-quantum-bgSecondary text-quantum-fgMuted">
+                <span key={tag} className="text-xs font-semibold px-1.5 py-0.5 rounded-md border border-quantum-border bg-quantum-bgSecondary text-quantum-fgMuted">
                   #{tag}
                 </span>
               ))}
               {tags.length > 3 && (
-                <span className="text-[10px] text-quantum-fgMuted" title={tags.slice(3).map(t => `#${t}`).join(' ')}>
+                <span className="text-xs text-quantum-fgMuted" title={tags.slice(3).map(t => `#${t}`).join(' ')}>
                   +{tags.length - 3}
                 </span>
               )}
@@ -184,7 +184,7 @@ export const TransactionRow = React.memo(function TransactionRow({
           <div className={`${expanded ? 'flex' : 'hidden md:flex'} flex-wrap items-center gap-1.5 md:flex-nowrap md:border-l border-quantum-border md:pl-2`}>
             {isTransfer && (
               <span
-                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/25 text-blue-400 text-[11px] font-semibold"
+                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/25 text-blue-400 text-xs font-semibold"
                 title="Transferência entre contas"
               >
                 <ArrowRightLeft className="w-2.5 h-2.5" />
@@ -196,7 +196,7 @@ export const TransactionRow = React.memo(function TransactionRow({
               <button
                 type="button"
                 onClick={e => { e.stopPropagation(); onInstallmentClick?.(tx); }}
-                className="relative inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-quantum-bgSecondary border border-quantum-border text-quantum-fgMuted text-[11px] font-semibold hover:bg-quantum-bgSecondary transition-colors"
+                className="relative inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-quantum-bgSecondary border border-quantum-border text-quantum-fgMuted text-xs font-semibold hover:bg-quantum-bgSecondary transition-colors"
                 title={`Parcela ${tx.installmentIndex} de ${tx.installmentCount} — clique para gerir`}
               >
                 <CreditCard className="w-2.5 h-2.5" />
@@ -206,7 +206,7 @@ export const TransactionRow = React.memo(function TransactionRow({
 
             {isReconciledTransaction(tx) && (
               <span
-                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-emerald-500/10 border border-emerald-500/25 text-emerald-400 text-[11px] font-semibold"
+                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-emerald-500/10 border border-emerald-500/25 text-emerald-400 text-xs font-semibold"
                 title="Transação conciliada com extrato"
               >
                 <Check className="w-2.5 h-2.5" />
@@ -216,7 +216,7 @@ export const TransactionRow = React.memo(function TransactionRow({
 
             {isImportedUnreconciledTransaction(tx) && (
               <span
-                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-amber-500/10 border border-amber-500/25 text-amber-400 text-[11px] font-semibold"
+                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-amber-500/10 border border-amber-500/25 text-amber-400 text-xs font-semibold"
                 title="Importada do extrato bancário (não conciliada)"
               >
                 <AlertTriangle className="w-2.5 h-2.5" />
@@ -225,7 +225,7 @@ export const TransactionRow = React.memo(function TransactionRow({
             )}
 
             <span
-              className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border text-[11px] font-semibold ${
+              className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border text-xs font-semibold ${
                 isImportedTransaction(tx)
                   ? 'bg-quantum-accent/10 border-quantum-accent/25 text-quantum-accent'
                   : 'bg-quantum-bgSecondary border-quantum-border text-quantum-fgMuted'
@@ -240,7 +240,7 @@ export const TransactionRow = React.memo(function TransactionRow({
 
             {tx.riskScore === 'anomalous' && (
               <span
-                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-red-500/10 border border-red-500/25 text-red-400 text-[11px] font-semibold"
+                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-red-500/10 border border-red-500/25 text-red-400 text-xs font-semibold"
                 title="Valor muito acima da média desta categoria"
               >
                 🔴 Anômala
@@ -248,7 +248,7 @@ export const TransactionRow = React.memo(function TransactionRow({
             )}
             {tx.riskScore === 'elevated' && (
               <span
-                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-amber-500/10 border border-amber-500/25 text-amber-400 text-[11px] font-semibold"
+                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-amber-500/10 border border-amber-500/25 text-amber-400 text-xs font-semibold"
                 title="Valor acima da média desta categoria"
               >
                 🟡 Elevada
@@ -256,7 +256,7 @@ export const TransactionRow = React.memo(function TransactionRow({
             )}
           </div>
 
-          <span className={`${expanded ? '' : 'hidden md:inline'} text-xs md:text-[11px] text-quantum-fgMuted font-mono md:border-l border-quantum-border md:pl-2`}>
+          <span className={`${expanded ? '' : 'hidden md:inline'} text-xs text-quantum-fgMuted font-mono md:border-l border-quantum-border md:pl-2`}>
             {formatDateShort(tx.date)}
           </span>
         </div>
@@ -278,9 +278,9 @@ export const TransactionRow = React.memo(function TransactionRow({
             title={RUNNING_BALANCE_HELP}
             aria-label={`Acumulado visível. ${RUNNING_BALANCE_HELP}`}
           >
-            <p className="text-[11px] text-quantum-fgMuted">Acumulado visível</p>
+            <p className="text-xs text-quantum-fgMuted">Acumulado visível</p>
             <span className="sr-only">{RUNNING_BALANCE_HELP}</span>
-            <p className={`text-[11px] font-mono font-semibold ${runningIsPositive ? 'text-quantum-accent' : 'text-quantum-red'}`}>
+            <p className={`text-xs font-mono font-semibold ${runningIsPositive ? 'text-quantum-accent' : 'text-quantum-red'}`}>
               {runningIsPositive ? '+' : ''}{formatCurrency(runningBalanceCents, { cents: true })}
             </p>
           </div>

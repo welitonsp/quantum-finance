@@ -69,7 +69,7 @@ export function TransactionBulkActions({
                   {selected.size} selecionada{selected.size > 1 ? 's' : ''}
                 </span>
                 {allTransactionsSelected && (
-                  <span className="text-[11px] px-2 py-0.5 bg-quantum-accent/20 border border-quantum-accent/30 text-quantum-accent rounded-full font-semibold">
+                  <span className="text-xs px-2 py-0.5 bg-quantum-accent/20 border border-quantum-accent/30 text-quantum-accent rounded-full font-semibold">
                     TODOS os {transactions.length}
                   </span>
                 )}

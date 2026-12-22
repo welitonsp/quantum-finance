@@ -197,7 +197,7 @@ export default function Sidebar({
             >
               <Search strokeWidth={1.5} className="w-4 h-4 flex-shrink-0" />
               <span className="flex-1 text-left">Buscar</span>
-              <kbd className="text-[11px] font-mono px-1 rounded border border-quantum-border">⌘K</kbd>
+              <kbd className="text-xs font-mono px-1 rounded border border-quantum-border">⌘K</kbd>
             </button>
           </div>
         )}

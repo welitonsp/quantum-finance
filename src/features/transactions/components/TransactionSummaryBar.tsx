@@ -62,7 +62,7 @@ export function TransactionSummaryBar({
         <span className="hidden sm:inline">
           {allFilteredSelected ? 'Desmarcar' : 'Marcar resultados'}
         </span>
-        <span className={`px-1.5 py-0.5 rounded-md text-[11px] font-semibold ${
+        <span className={`px-1.5 py-0.5 rounded-md text-xs font-semibold ${
           allFilteredSelected ? 'bg-quantum-accent/20 text-quantum-accent' : 'bg-quantum-border/60 text-quantum-fgMuted'
         }`}>
           {allFilteredSelected ? selected.size : filtered.length}

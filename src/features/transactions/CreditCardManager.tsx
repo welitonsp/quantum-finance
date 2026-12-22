@@ -90,7 +90,7 @@ function CardVisual({ card, limitNeedsReview, invoicesReady }: {
       <div className="relative z-10 flex min-w-0 flex-col gap-3">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
-            <p className="text-[11px] font-medium text-slate-300">
+            <p className="text-xs font-medium text-slate-300">
               Quantum Finance
             </p>
             <p className="break-words text-base font-semibold text-white mt-0.5">{card.name}</p>
@@ -126,13 +126,13 @@ function CardVisual({ card, limitNeedsReview, invoicesReady }: {
           )}
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <p className="text-[11px] text-slate-300 mb-0.5">Limite estimado</p>
+              <p className="text-xs text-slate-300 mb-0.5">Limite estimado</p>
               <p className="break-words text-sm font-semibold font-mono text-white">
                 {!invoicesReady || limitNeedsReview ? 'Não confirmado' : formatCurrency(fromCentavos(metrics.effectiveAvailableCents))}
               </p>
             </div>
             <div className="text-right">
-              <p className="text-[11px] text-slate-300 mb-0.5">Limite Total</p>
+              <p className="text-xs text-slate-300 mb-0.5">Limite Total</p>
               <p className="break-words text-sm font-semibold font-mono text-white">
                 {formatCurrency(fromCentavos(metrics.limitCents))}
               </p>
@@ -279,7 +279,7 @@ function PayInvoiceModal({ card, initialMonth, accounts, onClose, onPay }: PayIn
           <button
             type="submit"
             disabled={!canSubmit}
-            className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-semibold bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+            className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-semibold bg-quantum-accent hover:bg-quantum-accent/90 text-[var(--q-on-accent)] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
           >
             {isSubmitting ? 'Registrando...' : <><Save className="w-4 h-4" />Confirmar pagamento</>}
           </button>
@@ -592,15 +592,15 @@ export default function CreditCardManager({
 
                       <div className="grid grid-cols-2 gap-2 text-center sm:grid-cols-3">
                         <div className="bg-quantum-bgSecondary rounded-xl p-2.5">
-                          <p className="text-[11px] text-quantum-fgMuted mb-1">Fatura atual</p>
+                          <p className="text-xs text-quantum-fgMuted mb-1">Fatura atual</p>
                           <p className="break-words text-xs font-semibold text-quantum-fg font-mono">{formatCurrency(fromCentavos(card.metrics.faturaCents))}</p>
                         </div>
                         <div className="bg-quantum-bgSecondary rounded-xl p-2.5">
-                          <p className="text-[11px] text-quantum-fgMuted mb-1">Limite estimado</p>
+                          <p className="text-xs text-quantum-fgMuted mb-1">Limite estimado</p>
                           <p className="break-words text-xs font-semibold text-quantum-fg font-mono">{balanceToReview > 0 ? 'Não confirmado' : formatCurrency(fromCentavos(card.metrics.effectiveAvailableCents))}</p>
                         </div>
                         <div className="bg-quantum-bgSecondary rounded-xl p-2.5">
-                          <p className="text-[11px] text-quantum-fgMuted mb-1">Fechamento</p>
+                          <p className="text-xs text-quantum-fgMuted mb-1">Fechamento</p>
                           <p className="text-xs font-semibold text-quantum-fg">Dia {card.closingDay}</p>
                         </div>
                       </div>
@@ -617,7 +617,7 @@ export default function CreditCardManager({
 
                       {(card.metrics.closedInvoiceCents ?? 0) > 0 && card.metrics.closedDueDateISO && (
                         <div className="flex items-center justify-between bg-red-500/10 border border-red-500/20 rounded-xl p-2.5" data-testid="fatura-fechada">
-                          <span className="text-[11px] text-quantum-fg">Fatura fechada · vence {formatDiaMes(card.metrics.closedDueDateISO)}</span>
+                          <span className="text-xs text-quantum-fg">Fatura fechada · vence {formatDiaMes(card.metrics.closedDueDateISO)}</span>
                           <span className="break-words text-xs font-semibold text-quantum-fg font-mono">{formatCurrency(fromCentavos(card.metrics.closedInvoiceCents ?? 0))}</span>
                         </div>
                       )}
@@ -625,18 +625,18 @@ export default function CreditCardManager({
                       {card.metrics.futureInvoices.length > 0 && (
                         <div className="bg-quantum-bgSecondary/60 rounded-xl p-2.5 space-y-1.5">
                           <div className="flex items-center justify-between">
-                            <span className="text-[11px] text-quantum-fgMuted">Comprometido futuro</span>
+                            <span className="text-xs text-quantum-fgMuted">Comprometido futuro</span>
                             <span className="text-xs font-semibold text-quantum-gold font-mono">{formatCurrency(fromCentavos(card.metrics.committedFutureCents))}</span>
                           </div>
                           <div className="space-y-1">
                             {card.metrics.futureInvoices.slice(0, 6).map(inv => (
-                              <div key={inv.competencia} className="flex items-center justify-between text-[11px]">
+                              <div key={inv.competencia} className="flex items-center justify-between text-xs">
                                 <span className="text-quantum-fgMuted">{formatCompetencia(inv.competencia)}</span>
                                 <span className="text-quantum-fg font-mono">{formatCurrency(fromCentavos(inv.netCents))}</span>
                               </div>
                             ))}
                             {card.metrics.futureInvoices.length > 6 && (
-                              <p className="text-[11px] text-quantum-fgMuted text-center pt-0.5">+{card.metrics.futureInvoices.length - 6} meses</p>
+                              <p className="text-xs text-quantum-fgMuted text-center pt-0.5">+{card.metrics.futureInvoices.length - 6} meses</p>
                             )}
                           </div>
                         </div>

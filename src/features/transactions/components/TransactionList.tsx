@@ -235,7 +235,7 @@ function LoadMoreButton({
         )}
       </button>
       {loadedCount !== undefined && (
-        <span className="text-[11px] text-quantum-fgMuted font-mono">
+        <span className="text-xs text-quantum-fgMuted font-mono">
           {loadedCount} movimentações carregadas
         </span>
       )}

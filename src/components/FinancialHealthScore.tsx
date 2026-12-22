@@ -50,7 +50,7 @@ function ScoreSparkline({ history }: { history: ScoreHistoryEntry[] }) {
   return (
     <div className="flex items-end gap-3">
       <div>
-        <p className="text-[11px] font-semibold text-quantum-fgMuted mb-1">Histórico 6M</p>
+        <p className="text-xs font-semibold text-quantum-fgMuted mb-1">Histórico 6M</p>
         <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} className="overflow-visible">
           <defs>
             <linearGradient id="scoreGrad" x1="0" y1="0" x2="0" y2="1">
@@ -77,8 +77,8 @@ function ScoreSparkline({ history }: { history: ScoreHistoryEntry[] }) {
         </svg>
       </div>
       <div className="pb-2 text-right shrink-0">
-        <p className="text-[11px] font-semibold" style={{ color: trendColor }}>{trend} {Math.abs(lastScore - prevScore)}pts</p>
-        <p className="text-[11px] text-quantum-fgMuted">vs mês anterior</p>
+        <p className="text-xs font-semibold" style={{ color: trendColor }}>{trend} {Math.abs(lastScore - prevScore)}pts</p>
+        <p className="text-xs text-quantum-fgMuted">vs mês anterior</p>
       </div>
     </div>
   );
@@ -237,16 +237,16 @@ export default function FinancialHealthScore({ metrics, loading, history = [] }:
           </div>
           <div>
             <h3 className="text-sm font-semibold text-quantum-fg">Score de Saúde Financeira</h3>
-            <p className="text-[11px] text-quantum-fgMuted">Decomposição por pilar · máximo 100 pts</p>
+            <p className="text-xs text-quantum-fgMuted">Decomposição por pilar · máximo 100 pts</p>
           </div>
         </div>
 
         <div className="flex items-center gap-3 flex-wrap">
           <div className="text-right">
             <p className={`text-3xl font-semibold font-mono ${oc.text}`}>{totalScore}</p>
-            <p className="text-[11px] text-quantum-fgMuted">/ 100</p>
+            <p className="text-xs text-quantum-fgMuted">/ 100</p>
           </div>
-          <span className={`text-[11px] font-semibold px-2 py-1 rounded-lg border ${oc.badge}`}>
+          <span className={`text-xs font-semibold px-2 py-1 rounded-lg border ${oc.badge}`}>
             {STATUS_LABEL[overallStatus]}
           </span>
           <div className="flex gap-2">
@@ -301,11 +301,11 @@ export default function FinancialHealthScore({ metrics, loading, history = [] }:
                   <span className="text-xs font-semibold text-quantum-fg">{p.label}</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className={`text-[11px] font-semibold px-1.5 py-0.5 rounded-md border ${c.badge}`}>
+                  <span className={`text-xs font-semibold px-1.5 py-0.5 rounded-md border ${c.badge}`}>
                     {STATUS_LABEL[p.status]}
                   </span>
                   <span className={`text-sm font-semibold font-mono ${c.text}`}>
-                    {p.score}<span className="text-quantum-fgMuted font-normal text-[11px]">/{p.maxScore}</span>
+                    {p.score}<span className="text-quantum-fgMuted font-normal text-xs">/{p.maxScore}</span>
                   </span>
                 </div>
               </div>
@@ -318,8 +318,8 @@ export default function FinancialHealthScore({ metrics, loading, history = [] }:
                 />
               </div>
               <div className="flex items-center justify-between">
-                <p className="text-[11px] text-quantum-fgMuted leading-snug">{p.tip}</p>
-                <span className={`text-[11px] font-semibold ml-3 shrink-0 ${c.text}`}>{p.value}</span>
+                <p className="text-xs text-quantum-fgMuted leading-snug">{p.tip}</p>
+                <span className={`text-xs font-semibold ml-3 shrink-0 ${c.text}`}>{p.value}</span>
               </div>
             </div>
           );

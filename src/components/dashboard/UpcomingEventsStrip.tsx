@@ -229,7 +229,7 @@ export function UpcomingEventsStrip({
             >
               <div className="grid h-[42px] w-[42px] flex-none place-content-center rounded-[10px] border border-quantum-border bg-quantum-bgSecondary text-center leading-none text-quantum-fg">
                 <span className="text-[15px] font-semibold tabular-nums">{ev.day}</span>
-                <span className="mt-0.5 text-[11px] font-medium text-quantum-fgMuted">{MONTH_SHORT[ev.month]}</span>
+                <span className="mt-0.5 text-xs font-medium text-quantum-fgMuted">{MONTH_SHORT[ev.month]}</span>
               </div>
               <div className="min-w-0 flex-1">
                 {onOpenSource ? (

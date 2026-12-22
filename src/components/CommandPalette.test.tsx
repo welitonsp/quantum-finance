@@ -7,8 +7,9 @@ vi.mock('../contexts/PrivacyContext', () => ({
   usePrivacy: () => ({ isPrivacyMode: false, togglePrivacy: vi.fn() }),
 }));
 
+const setCurrentPage = vi.hoisted(() => vi.fn());
 vi.mock('../contexts/NavigationContext', () => ({
-  useNavigation: () => ({ currentPage: 'dashboard', setCurrentPage: vi.fn() }),
+  useNavigation: () => ({ currentPage: 'dashboard', setCurrentPage }),
 }));
 
 
@@ -51,6 +52,21 @@ describe('CommandPalette — foco do input ao abrir', () => {
     } finally {
       window.removeEventListener('keydown', behind);
     }
+  });
+
+  it('Enter abre o primeiro resultado mesmo com o cursor parado sobre a lista', () => {
+    setCurrentPage.mockClear();
+    render(<CommandPalette onNewTransaction={vi.fn()} isOpen onClose={vi.fn()} />);
+    const options = screen.getAllByRole('option');
+    fireEvent.mouseEnter(options[5]!);
+    expect(options[0]).toHaveAttribute('aria-selected', 'true');
+    fireEvent.mouseMove(options[5]!);
+    expect(options[5]).toHaveAttribute('aria-selected', 'true');
+
+    const input = screen.getByRole('searchbox', { name: 'Paleta de Comandos' });
+    fireEvent.change(input, { target: { value: 'Cofre & Governança' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(setCurrentPage).toHaveBeenCalledExactlyOnceWith('cofre');
   });
 
   it('limpa rAF e timeout ao desmontar', () => {

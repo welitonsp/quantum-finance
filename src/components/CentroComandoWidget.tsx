@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import {
   AlertTriangle, CreditCard, Repeat, CheckCircle2, Zap,
 } from 'lucide-react';
@@ -50,10 +50,14 @@ function diasParaRecorrente(task: RecurringTask): number | null {
   return next ? Math.round((next.getTime() - today.getTime()) / 86_400_000) : null;
 }
 
+/** Os mais urgentes vêm primeiro; o resto abre em "Ver mais". */
+const FIRST_ALERTS = 3;
+
 export default function CentroComandoWidget({
   budgetAlerts, budgetCoverageNotice, recurringTasks, recurringStatus, cards, cardsStatus, invoiceHistoryReady, cardsWithUnconfirmedPayment, loading = false, otherWarning = null,
 }: Props) {
   const { setCurrentPage } = useNavigation();
+  const [showAll, setShowAll] = useState(false);
   const coverageNotice = [
     budgetCoverageNotice,
     recurringStatus === 'loading' ? 'Carregando recorrências para os alertas.'
@@ -190,6 +194,7 @@ export default function CentroComandoWidget({
     );
   }
 
+  const visibleItems = showAll ? actionItems : actionItems.slice(0, FIRST_ALERTS);
   const criticas = actionItems.filter(i => i.urgencia === 'critica').length;
 
   const URGENCIA_CONFIG = {
@@ -217,14 +222,14 @@ export default function CentroComandoWidget({
           </div>
           <div>
             <h2 className="text-sm font-semibold text-quantum-fg">Alertas</h2>
-            <p className="text-[11px] text-quantum-fgMuted">
+            <p className="text-xs text-quantum-fgMuted">
               {criticas > 0
-                ? `${criticas} ação${criticas > 1 ? 'ões' : ''} crítica${criticas > 1 ? 's' : ''} — atenção imediata`
-                : `${actionItems.length} item${actionItems.length > 1 ? 's' : ''} para sua atenção`}
+                ? `${criticas} ${criticas > 1 ? 'alertas urgentes' : 'alerta urgente'}`
+                : `${actionItems.length} ${actionItems.length > 1 ? 'itens' : 'item'} para sua atenção`}
             </p>
           </div>
         </div>
-        <span className="text-[11px] text-quantum-fgMuted font-mono">{actionItems.length} item{actionItems.length > 1 ? 's' : ''}</span>
+        <span className="text-xs text-quantum-fgMuted font-mono">{actionItems.length} {actionItems.length > 1 ? 'itens' : 'item'}</span>
       </div>
 
       {coverageNotice && (
@@ -233,7 +238,7 @@ export default function CentroComandoWidget({
 
       {/* Lista de ações */}
       <div className="p-4 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-        {actionItems.map((item) => {
+        {visibleItems.map((item) => {
           const cfg = URGENCIA_CONFIG[item.urgencia];
           const Icon = TIPO_ICON[item.tipo];
           const showBudgetBar =
@@ -254,13 +259,13 @@ export default function CentroComandoWidget({
                   <Icon className="w-4 h-4" />
                 </div>
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold text-quantum-fg truncate group-hover:text-white transition-colors">
+                  <p className="text-sm font-semibold text-quantum-fg truncate group-hover:text-quantum-accent transition-colors">
                     {item.titulo}
                   </p>
                   <p className="text-xs text-quantum-fgMuted mt-0.5 truncate">{item.descricao}</p>
                 </div>
-                <span className={`ml-auto shrink-0 text-[11px] font-semibold px-2 py-0.5 rounded-full border ${cfg.badge}`}>
-                  {item.urgencia === 'critica' ? 'Urgente' : item.urgencia === 'alta' ? 'Hoje' : 'Esta semana'}
+                <span className={`ml-auto shrink-0 text-xs font-semibold px-2 py-0.5 rounded-full border ${cfg.badge}`}>
+                  {item.urgencia === 'critica' ? 'Urgente' : item.urgencia === 'alta' ? 'Em breve' : 'Esta semana'}
                 </span>
               </div>
 
@@ -272,7 +277,7 @@ export default function CentroComandoWidget({
                       style={{ width: `${Math.min(item.percentUsed as number, 100)}%` }}
                     />
                   </div>
-                  <div className="mt-2 flex items-baseline justify-between gap-3 text-[11px] w-full">
+                  <div className="mt-2 flex items-baseline justify-between gap-3 text-xs w-full">
                     <span className="font-mono font-semibold text-quantum-fg">
                       {formatCurrency(item.spentCents, { cents: true })}
                     </span>
@@ -286,6 +291,13 @@ export default function CentroComandoWidget({
           );
         })}
       </div>
+      {actionItems.length > FIRST_ALERTS && (
+        <div className="px-4 pb-4">
+          <button type="button" aria-expanded={showAll} onClick={() => setShowAll(v => !v)} className="btn-quantum-secondary w-full">
+            {showAll ? 'Mostrar menos' : `Ver mais ${actionItems.length - FIRST_ALERTS}`}
+          </button>
+        </div>
+      )}
     </section>
   );
 }

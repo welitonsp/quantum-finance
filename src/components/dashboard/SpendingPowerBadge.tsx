@@ -21,13 +21,14 @@ const ZONE_CONFIG = {
 export function SpendingPowerBadge({ power, remainingDays, onOpenSource, onOpenForecast }: Props) {
   const cfg = ZONE_CONFIG[power.zone];
   const isNegative = power.availableCents < 0;
+  const reserved = power.reservedCents ?? 0;
   const absCents = Math.abs(power.availableCents) as Centavos;
 
   return (
     <div className={`h-full rounded-xl border p-4 ${cfg.bg} ${cfg.border}`}>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-sm font-semibold text-quantum-fg">Posso gastar hoje?</h2>
-        <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${cfg.border} ${cfg.bg} ${cfg.text}`}>
+        <span className={`text-xs font-semibold px-2 py-0.5 rounded-full border ${cfg.border} ${cfg.bg} ${cfg.text}`}>
           {cfg.label}
         </span>
       </div>
@@ -42,7 +43,7 @@ export function SpendingPowerBadge({ power, remainingDays, onOpenSource, onOpenF
       )}
       <p className="mt-2 text-xs text-quantum-fgMuted [overflow-wrap:anywhere]">Estimativa após os fixos e faturas considerados abaixo; não é a previsão de fechamento do mês.</p>
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1">
-        <SourceAmount label="Saldo" destination="Contas" page="accounts" amount={formatBRL(power.saldoCents)} onOpenSource={onOpenSource} />
+        <SourceAmount label={reserved ? 'Conta corrente' : 'Saldo'} destination="Contas" page="accounts" amount={formatBRL(power.saldoCents)} onOpenSource={onOpenSource} />
         {power.pendingCommitmentsCents > 0 && (
           <SourceAmount label="Fixos" destination="Despesas Fixas" page="recurring"
             amount={`−${formatBRL(power.pendingCommitmentsCents)}`} deduction onOpenSource={onOpenSource} />
@@ -52,6 +53,11 @@ export function SpendingPowerBadge({ power, remainingDays, onOpenSource, onOpenF
             amount={`−${formatBRL(power.cardInvoiceCents)}`} deduction onOpenSource={onOpenSource} />
         )}
       </div>
+      {reserved > 0 && (
+        <p className="mt-1 text-xs text-quantum-fgMuted [overflow-wrap:anywhere]">
+          Fora da conta: {formatBRL(reserved as Centavos)} em poupança e investimentos.
+        </p>
+      )}
       {power.pendingCommitments.length > 0 && (
         <details className="mt-2 border-t border-quantum-border pt-1">
           <summary className="min-h-11 cursor-pointer rounded py-3 text-xs font-medium text-quantum-fg focus-visible:outline focus-visible:outline-2 focus-visible:outline-quantum-accent">

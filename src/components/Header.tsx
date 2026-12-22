@@ -70,8 +70,8 @@ function BurnRateHUD({ metrics }: { metrics: TopBarMetrics }) {
       </div>
       <div className="flex flex-col gap-1 min-w-[120px]">
         <div className="flex items-center justify-between">
-          <span className="text-[11px] text-quantum-fgMuted font-medium">Gasto por dia</span>
-          <span className={`text-[11px] font-semibold font-mono ${color.text}`}>{percentDoMes}% do mês</span>
+          <span className="text-xs text-quantum-fgMuted font-medium">Gasto por dia</span>
+          <span className={`text-xs font-semibold font-mono ${color.text}`}>{percentDoMes}% do mês</span>
         </div>
         <div className="w-full h-1 bg-quantum-border rounded-full overflow-hidden">
           <div
@@ -137,7 +137,7 @@ function SurvivalKPIs({ metrics }: { metrics: TopBarMetrics }) {
             <CalendarClock className="w-3.5 h-3.5" />
           </div>
           <div className="flex flex-col">
-            <span className="text-[11px] text-quantum-fgMuted font-medium leading-none mb-1">Saldo dura</span>
+            <span className="text-xs text-quantum-fgMuted font-medium leading-none mb-1">Saldo dura</span>
             <span className={`text-xs font-semibold font-mono leading-none ${d2zColor.text}`}>
               {d2zDisplay}
             </span>
@@ -155,7 +155,7 @@ function SurvivalKPIs({ metrics }: { metrics: TopBarMetrics }) {
             <Wind className="w-3.5 h-3.5" />
           </div>
           <div className="flex flex-col">
-            <span className="text-[11px] text-quantum-fgMuted font-medium leading-none mb-1">Livre por dia</span>
+            <span className="text-xs text-quantum-fgMuted font-medium leading-none mb-1">Livre por dia</span>
             <span className={`text-xs font-semibold font-mono leading-none ${libColor.text}`}>
               {fmtCurrency(liberdadeDiaria)}
             </span>

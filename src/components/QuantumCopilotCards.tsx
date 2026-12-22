@@ -61,7 +61,7 @@ function InsightCard({ insight, index }: { insight: CopilotInsight; index: numbe
           <p className="text-sm font-semibold text-quantum-fg leading-tight">{insight.title}</p>
         </div>
         {insight.metric && (
-          <span className={`shrink-0 text-[11px] font-semibold px-2 py-0.5 rounded-full border ${s.badge}`}>
+          <span className={`shrink-0 text-xs font-semibold px-2 py-0.5 rounded-full border ${s.badge}`}>
             {insight.metric}
           </span>
         )}
@@ -71,7 +71,7 @@ function InsightCard({ insight, index }: { insight: CopilotInsight; index: numbe
 
       <div className="flex items-center gap-1.5 mt-auto pt-1">
         <SeverityIcon severity={insight.severity} className={`w-3 h-3 shrink-0 ${s.icon}`} />
-        <span className={`text-[11px] font-semibold ${s.icon}`}>
+        <span className={`text-xs font-semibold ${s.icon}`}>
           {insight.severity === 'critical' ? 'Alerta Crítico'
             : insight.severity === 'warning' ? 'Atenção'
             : insight.severity === 'positive' ? 'Positivo'
@@ -97,7 +97,7 @@ export default function QuantumCopilotCards({ insights, coverageNotice = '' }: P
         </div>
         <div className="flex-1 min-w-0">
           <h2 className="text-sm font-semibold text-quantum-fg">Quantum Copilot</h2>
-          <p className="text-[11px] text-quantum-fgMuted">
+          <p className="text-xs text-quantum-fgMuted">
             {insights.length > 0 ? `${insights.length} insight${insights.length !== 1 ? 's' : ''} proativo${insights.length !== 1 ? 's' : ''}` : 'Aguardando dados'}
           </p>
         </div>

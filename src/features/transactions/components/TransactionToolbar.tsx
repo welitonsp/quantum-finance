@@ -469,10 +469,10 @@ export function TransactionToolbar({
                   className="absolute inset-x-0 top-full z-50 mt-2 rounded-2xl border border-quantum-border bg-quantum-card p-3 shadow-2xl sm:left-auto sm:w-60"
                   onClick={e => e.stopPropagation()}
                 >
-                  <p className="text-[11px] font-semibold text-quantum-fgMuted mb-3">Período do Relatório</p>
+                  <p className="text-xs font-semibold text-quantum-fgMuted mb-3">Período do Relatório</p>
                   <div className="grid grid-cols-2 gap-2 mb-3">
                     <div>
-                      <label htmlFor={`${fieldId}-month`} className="text-[11px] text-quantum-fgMuted">Mês</label>
+                      <label htmlFor={`${fieldId}-month`} className="text-xs text-quantum-fgMuted">Mês</label>
                       <select
                         id={`${fieldId}-month`}
                         value={reportMonth}
@@ -487,7 +487,7 @@ export function TransactionToolbar({
                       </select>
                     </div>
                     <div>
-                      <label htmlFor={`${fieldId}-year`} className="text-[11px] text-quantum-fgMuted">Ano</label>
+                      <label htmlFor={`${fieldId}-year`} className="text-xs text-quantum-fgMuted">Ano</label>
                       <select
                         id={`${fieldId}-year`}
                         value={reportYear}
@@ -544,7 +544,7 @@ export function TransactionToolbar({
 
                 {onServerCategoryFilter && (
                   <div className="relative">
-                    <span className="pointer-events-none absolute -top-1.5 left-2 z-10 rounded bg-quantum-bgSecondary px-1 text-[11px] font-semibold text-blue-400">
+                    <span className="pointer-events-none absolute -top-1.5 left-2 z-10 rounded bg-quantum-bgSecondary px-1 text-xs font-semibold text-blue-400">
                       Servidor
                     </span>
                     <Tag className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-blue-400/70" />
@@ -578,7 +578,7 @@ export function TransactionToolbar({
                 </div>
 
                 <div className="relative">
-                  <span className="pointer-events-none absolute -top-1.5 left-2 z-10 rounded bg-quantum-bgSecondary px-1 text-[11px] font-semibold text-quantum-fgMuted">
+                  <span className="pointer-events-none absolute -top-1.5 left-2 z-10 rounded bg-quantum-bgSecondary px-1 text-xs font-semibold text-quantum-fgMuted">
                     Conciliação
                   </span>
                   <Check className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-quantum-fgMuted" />
@@ -595,7 +595,7 @@ export function TransactionToolbar({
                 </div>
 
                 <div className="relative">
-                  <span className="pointer-events-none absolute -top-1.5 left-2 z-10 rounded bg-quantum-bgSecondary px-1 text-[11px] font-semibold text-quantum-fgMuted">
+                  <span className="pointer-events-none absolute -top-1.5 left-2 z-10 rounded bg-quantum-bgSecondary px-1 text-xs font-semibold text-quantum-fgMuted">
                     Risco
                   </span>
                   <select
@@ -643,7 +643,7 @@ export function TransactionToolbar({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label htmlFor="filter-date-from" className="block text-[11px] text-quantum-fgMuted mb-1">
+                  <label htmlFor="filter-date-from" className="block text-xs text-quantum-fgMuted mb-1">
                     Data início
                   </label>
                   <input
@@ -657,7 +657,7 @@ export function TransactionToolbar({
                   />
                 </div>
                 <div>
-                  <label htmlFor="filter-date-to" className="block text-[11px] text-quantum-fgMuted mb-1">
+                  <label htmlFor="filter-date-to" className="block text-xs text-quantum-fgMuted mb-1">
                     Data fim
                   </label>
                   <input
@@ -674,7 +674,7 @@ export function TransactionToolbar({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label htmlFor="filter-value-min" className="block text-[11px] text-quantum-fgMuted mb-1">
+                  <label htmlFor="filter-value-min" className="block text-xs text-quantum-fgMuted mb-1">
                     Valor mínimo
                   </label>
                   <input
@@ -688,7 +688,7 @@ export function TransactionToolbar({
                   />
                 </div>
                 <div>
-                  <label htmlFor="filter-value-max" className="block text-[11px] text-quantum-fgMuted mb-1">
+                  <label htmlFor="filter-value-max" className="block text-xs text-quantum-fgMuted mb-1">
                     Valor máximo
                   </label>
                   <input
@@ -719,7 +719,7 @@ export function TransactionToolbar({
             className="flex items-start gap-1.5 rounded-lg border border-quantum-gold/25 bg-quantum-goldDim/35 px-2.5 py-2"
           >
             <AlertTriangle className="w-3.5 h-3.5 text-quantum-gold shrink-0 mt-0.5" aria-hidden="true" />
-            <p className="text-[11px] leading-snug text-quantum-fgMuted">
+            <p className="text-xs leading-snug text-quantum-fgMuted">
               Atenção: o filtro de data atua apenas sobre as movimentações carregadas. Para consultar outro mês, altere o mês no topo.
             </p>
           </motion.div>
@@ -735,11 +735,11 @@ export function TransactionToolbar({
             exit={{ opacity: 0 }}
             className="flex flex-wrap items-center gap-1.5 rounded-lg border border-quantum-border bg-quantum-bgSecondary/50 px-2.5 py-2"
           >
-            <span className="text-[11px] text-quantum-fgMuted">Filtros aplicados:</span>
+            <span className="text-xs text-quantum-fgMuted">Filtros aplicados:</span>
             {activeFilters.map((f) => (
               <FilterChip key={f.id} label={f.label} onRemove={f.clear} />
             ))}
-            <button onClick={clearAllFilters} aria-label="Limpar todos os filtros" className="text-[11px] text-quantum-fgMuted hover:text-quantum-red transition-colors inline-flex items-center gap-1">
+            <button onClick={clearAllFilters} aria-label="Limpar todos os filtros" className="text-xs text-quantum-fgMuted hover:text-quantum-red transition-colors inline-flex items-center gap-1">
               <RotateCcw className="w-3 h-3" aria-hidden="true" /> Limpar tudo
             </button>
           </motion.div>

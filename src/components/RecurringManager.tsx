@@ -214,35 +214,35 @@ export default function RecurringManager({ uid, accounts = [], creditCards = [] 
                         <div className="flex items-center gap-2">
                           <h3 className="text-sm font-semibold text-quantum-fg">{item.description}</h3>
                           {isRecurringIncome(item) && (
-                            <span className="text-[11px] font-semibold bg-emerald-500/15 text-emerald-500 border border-emerald-500/25 px-2 py-0.5 rounded-full">
+                            <span className="text-xs font-semibold bg-emerald-500/15 text-emerald-500 border border-emerald-500/25 px-2 py-0.5 rounded-full">
                               Receita
                             </span>
                           )}
                           {isActive && period && <span className="text-xs text-quantum-fgMuted">{period}</span>}
                           {isActive && !period && executedThisMonth && (
-                            <span className="text-[11px] font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/25 px-2 py-0.5 rounded-full flex items-center gap-1">
+                            <span className="text-xs font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/25 px-2 py-0.5 rounded-full flex items-center gap-1">
                               <CheckCircle2 className="w-2.5 h-2.5" /> Executado
                             </span>
                           )}
                           {isActive && !period && !executedThisMonth && (
-                            <span className="text-[11px] font-semibold bg-amber-500/15 text-amber-400 border border-amber-500/25 px-2 py-0.5 rounded-full flex items-center gap-1">
+                            <span className="text-xs font-semibold bg-amber-500/15 text-amber-400 border border-amber-500/25 px-2 py-0.5 rounded-full flex items-center gap-1">
                               <Clock className="w-2.5 h-2.5" /> Pendente
                             </span>
                           )}
                           {!isActive && (
-                            <span className="text-[11px] font-semibold bg-quantum-bgSecondary text-quantum-fgMuted border border-quantum-border px-2 py-0.5 rounded-full">
+                            <span className="text-xs font-semibold bg-quantum-bgSecondary text-quantum-fgMuted border border-quantum-border px-2 py-0.5 rounded-full">
                               Pausado
                             </span>
                           )}
                         </div>
                         <div className="flex items-center gap-2 mt-1.5">
-                          <span className="text-[11px] font-semibold bg-quantum-bgSecondary text-quantum-fg px-2 py-0.5 rounded border border-quantum-border">{item.category}</span>
+                          <span className="text-xs font-semibold bg-quantum-bgSecondary text-quantum-fg px-2 py-0.5 rounded border border-quantum-border">{item.category}</span>
                           {item.cardId && cardName.get(item.cardId) && (
-                            <span className="text-[11px] font-semibold bg-violet-500/10 text-violet-400 border border-violet-500/25 px-2 py-0.5 rounded flex items-center gap-1">
+                            <span className="text-xs font-semibold bg-violet-500/10 text-violet-400 border border-violet-500/25 px-2 py-0.5 rounded flex items-center gap-1">
                               <CardIcon className="w-3 h-3" aria-hidden="true" /> {cardName.get(item.cardId)}
                             </span>
                           )}
-                          <span className="text-[11px] font-semibold bg-quantum-accent/30 text-quantum-accent border border-quantum-accent/50 px-2 py-0.5 rounded">
+                          <span className="text-xs font-semibold bg-quantum-accent/10 text-quantum-accent border border-quantum-accent/30 px-2 py-0.5 rounded">
                             {item.frequency === 'anual' && item.dueMonth
                               ? `Anual · ${['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'][(item.dueMonth - 1)] ?? ''} dia ${item.dueDay}`
                               : item.frequency === 'mensal'
@@ -302,20 +302,20 @@ export default function RecurringManager({ uid, accounts = [], creditCards = [] 
 
             <form onSubmit={(e) => void handleAddRecurring(e)} className="p-6 space-y-5">
               <div>
-                <label htmlFor={`${fieldId}-desc`} className="block text-[11px] font-semibold text-quantum-fgMuted mb-2">Descrição</label>
+                <label htmlFor={`${fieldId}-desc`} className="block text-xs font-semibold text-quantum-fgMuted mb-2">Descrição</label>
                 <input id={`${fieldId}-desc`} type="text" value={newDescription} onChange={e => setNewDescription(e.target.value)} required placeholder="Ex: Aluguel, Internet..."
                   className="w-full bg-quantum-bg border border-quantum-border rounded-xl px-4 py-3 text-sm text-quantum-fg focus:outline-none focus:border-quantum-accent/30 transition-colors placeholder:text-quantum-fgMuted" />
               </div>
 
               <div>
-                <label htmlFor={`${fieldId}-value`} className="block text-[11px] font-semibold text-quantum-fgMuted mb-2">Valor Fixo (R$)</label>
+                <label htmlFor={`${fieldId}-value`} className="block text-xs font-semibold text-quantum-fgMuted mb-2">Valor Fixo (R$)</label>
                 <input id={`${fieldId}-value`} type="text" inputMode="decimal" value={newValue} onChange={e => setNewValue(e.target.value)} required placeholder="0,00"
                   className="w-full bg-quantum-bg border border-quantum-border rounded-xl px-4 py-3 text-sm text-quantum-fg focus:outline-none focus:border-quantum-accent/30 font-mono transition-colors placeholder:text-quantum-fgMuted" />
               </div>
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label htmlFor={`${fieldId}-cat`} className="block text-[11px] font-semibold text-quantum-fgMuted mb-2">Categoria</label>
+                  <label htmlFor={`${fieldId}-cat`} className="block text-xs font-semibold text-quantum-fgMuted mb-2">Categoria</label>
                   <select id={`${fieldId}-cat`} value={selectedCategory} onChange={e => setNewCategory(e.target.value)} className="w-full bg-quantum-bg border border-quantum-border rounded-xl px-4 py-3 text-sm text-quantum-fg focus:outline-none focus:border-quantum-accent/30 transition-colors">
                     {categoryNames.map(c => (
                       <option key={c} value={c}>{c}</option>
@@ -323,7 +323,7 @@ export default function RecurringManager({ uid, accounts = [], creditCards = [] 
                   </select>
                 </div>
                 <div>
-                  <label htmlFor={`${fieldId}-freq`} className="block text-[11px] font-semibold text-quantum-fgMuted mb-2">Frequência</label>
+                  <label htmlFor={`${fieldId}-freq`} className="block text-xs font-semibold text-quantum-fgMuted mb-2">Frequência</label>
                   <select id={`${fieldId}-freq`} value={newFrequency} onChange={e => setNewFrequency(e.target.value as 'mensal' | 'anual')} className="w-full bg-quantum-bg border border-quantum-border rounded-xl px-4 py-3 text-sm text-quantum-fg focus:outline-none focus:border-quantum-accent/30 transition-colors">
                     <option value="mensal">Mensal</option>
                     <option value="anual">Anual</option>
@@ -358,7 +358,7 @@ export default function RecurringManager({ uid, accounts = [], creditCards = [] 
               ) : (
                 <div className={`grid gap-4 ${newFrequency === 'anual' ? 'grid-cols-2' : 'grid-cols-1'}`}>
                   <div>
-                    <label htmlFor={`${fieldId}-dueday`} className="block text-[11px] font-semibold text-quantum-fgMuted mb-2">Dia de Vencimento</label>
+                    <label htmlFor={`${fieldId}-dueday`} className="block text-xs font-semibold text-quantum-fgMuted mb-2">Dia de Vencimento</label>
                     <input
                       id={`${fieldId}-dueday`}
                       type="number" min={1} max={31} value={newDueDay}
@@ -368,7 +368,7 @@ export default function RecurringManager({ uid, accounts = [], creditCards = [] 
                   </div>
                   {newFrequency === 'anual' && (
                     <div>
-                      <label htmlFor={`${fieldId}-duemonth`} className="block text-[11px] font-semibold text-quantum-fgMuted mb-2">Mês de Vencimento</label>
+                      <label htmlFor={`${fieldId}-duemonth`} className="block text-xs font-semibold text-quantum-fgMuted mb-2">Mês de Vencimento</label>
                       <select id={`${fieldId}-duemonth`} value={newDueMonth} onChange={e => setNewDueMonth(Number(e.target.value))} className="w-full bg-quantum-bg border border-quantum-border rounded-xl px-4 py-3 text-sm text-quantum-fg focus:outline-none focus:border-quantum-accent/30 transition-colors">
                         {['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'].map((m, i) => (
                           <option key={m} value={i + 1}>{m}</option>
@@ -381,7 +381,7 @@ export default function RecurringManager({ uid, accounts = [], creditCards = [] 
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label htmlFor={`${fieldId}-account`} className="block text-[11px] font-semibold text-quantum-fgMuted mb-2">Onde sai</label>
+                  <label htmlFor={`${fieldId}-account`} className="block text-xs font-semibold text-quantum-fgMuted mb-2">Onde sai</label>
                   <select id={`${fieldId}-account`} value={newAccountId} onChange={e => setNewAccountId(e.target.value)} className="w-full bg-quantum-bg border border-quantum-border rounded-xl px-4 py-3 text-sm text-quantum-fg focus:outline-none focus:border-quantum-accent/30 transition-colors">
                     <option value="">Sem conta</option>
                     {cardsForRecurring.length > 0 ? (
@@ -403,7 +403,7 @@ export default function RecurringManager({ uid, accounts = [], creditCards = [] 
                   </select>
                 </div>
                 <div>
-                  <label htmlFor={`${fieldId}-dayrule`} className="block text-[11px] font-semibold text-quantum-fgMuted mb-2">Fim de semana ou feriado</label>
+                  <label htmlFor={`${fieldId}-dayrule`} className="block text-xs font-semibold text-quantum-fgMuted mb-2">Fim de semana ou feriado</label>
                   <select id={`${fieldId}-dayrule`} value={newDayRule} onChange={e => setNewDayRule(e.target.value as BusinessDayRule)} className="w-full bg-quantum-bg border border-quantum-border rounded-xl px-4 py-3 text-sm text-quantum-fg focus:outline-none focus:border-quantum-accent/30 transition-colors">
                     {(Object.keys(BUSINESS_DAY_LABEL) as BusinessDayRule[]).map(r => (
                       <option key={r} value={r}>{BUSINESS_DAY_LABEL[r]}</option>
