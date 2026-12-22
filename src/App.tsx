@@ -288,7 +288,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
     [currentPage, debtCardsStatus, creditCards, transactions, invoiceReferenceDate],
   );
   const accountsCardInvoiceDateUnconfirmed = useMemo(
-    () => currentPage === 'accounts' && historyCoverage === 'complete' && creditCardsReady &&
+    () => (currentPage === 'accounts' || currentPage === 'patrimonio') && historyCoverage === 'complete' && creditCardsReady &&
       hasUnconfirmedCurrentInvoiceTotal(creditCards, transactions, invoiceReferenceDate),
     [currentPage, historyCoverage, creditCardsReady, creditCards, transactions, invoiceReferenceDate],
   );
@@ -453,7 +453,8 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
 
   return (
     <div className="flex h-screen h-[100dvh] overflow-hidden font-sans transition-colors duration-500 relative">
-      <Toaster position="bottom-right" />
+      {/* Abaixo de lg o menu inferior ocupa a base: o aviso sobe para não cobri-lo. */}
+      <Toaster position="bottom-right" containerClassName="max-lg:!bottom-[calc(5.5rem+env(safe-area-inset-bottom))]" />
       <OfflineIndicator />
       <ConfirmDeleteModal
         transaction={isPrivacyMode ? null : transactionToDelete}
@@ -742,7 +743,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                 {renderedPage === 'remuneracao' && <RemuneracaoPage uid={safeUID} mode="monthly" />}
                 {renderedPage === 'remuneracao-anual' && <RemuneracaoPage uid={safeUID} mode="annual" />}
                 {renderedPage === 'ir'          && <IRPage key={safeUID} uid={safeUID} />}
-                {renderedPage === 'patrimonio' && <PatrimonioPage uid={safeUID} />}
+                {renderedPage === 'patrimonio' && <PatrimonioPage uid={safeUID} cardInvoiceCents={totalFaturaCents} liabilitiesCoverage={accountsLiabilitiesCoverage} />}
                 {(['cofre', 'shared-finance'] as const).some(t => t === renderedPage) && (
                   <>
                     {renderedPage === 'cofre'          && <GovernancePage uid={safeUID} onOpenCategories={() => setIsSettingsOpen(true)} />}

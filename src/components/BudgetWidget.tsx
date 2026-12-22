@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, useRef, useId, type FormEvent } from 'react';
+import { useState, useMemo, useEffect, useId, type FormEvent } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Target, Plus, Trash2, X, TrendingUp,
@@ -27,6 +27,27 @@ interface StatusCfg {
   label:  string;
 }
 
+/** `danger` também cobre a projeção do mês: só diz "Excedido" se o gasto já passou. */
+function statusLabel(insight: BudgetInsight): string {
+  if (insight.status === 'danger' && insight.progress < 1) return 'Deve passar';
+  return STATUS_CFG[insight.status].label;
+}
+
+const ALERTED_KEY = 'quantum_budget_alerted';
+
+/** Avisos já dados neste mês. Fica no aparelho para não repetir a cada visita. */
+function readAlerted(month: string): Set<string> {
+  try {
+    const saved = JSON.parse(localStorage.getItem(ALERTED_KEY) ?? 'null') as { month?: unknown; ids?: unknown } | null;
+    if (saved?.month === month && Array.isArray(saved.ids)) return new Set(saved.ids.filter(id => typeof id === 'string'));
+  } catch { /* armazenamento bloqueado ou inválido: avisa de novo */ }
+  return new Set();
+}
+
+function saveAlerted(month: string, ids: Set<string>): void {
+  try { localStorage.setItem(ALERTED_KEY, JSON.stringify({ month, ids: [...ids] })); } catch { /* sem armazenamento */ }
+}
+
 const STATUS_CFG: Record<BudgetInsight['status'], StatusCfg> = {
   success: {
     bar:    'bg-emerald-500',
@@ -34,7 +55,7 @@ const STATUS_CFG: Record<BudgetInsight['status'], StatusCfg> = {
     border: 'border-quantum-border',
     bg:     'bg-quantum-card',
     icon:   CheckCircle2,
-    label:  'No limite',
+    label:  'Dentro do limite',
   },
   warning: {
     bar:    'bg-amber-500',
@@ -102,7 +123,7 @@ function BudgetCard({ insight, onRemove }: BudgetCardProps) {
         <div className="flex items-center gap-1.5 shrink-0">
           <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border inline-flex items-center gap-1 ${cfg.badge}`}>
             <Icon className="w-2.5 h-2.5" />
-            {cfg.label}
+            {statusLabel(insight)}
           </span>
           <button
             onClick={() => onRemove(insight.id)}
@@ -473,22 +494,23 @@ export default function BudgetWidget({ uid, transactions }: Props) {
     [categories],
   );
 
-  // ── Budget alerts at 80% and 100% ────────────────────────────────────────
-  const alertedRef = useRef<Set<string>>(new Set());
+  // ── Aviso de 80% e 100%: um só, e uma vez por mês para cada orçamento ─────
   useEffect(() => {
     if (loading) return;
+    const month   = currentMonthStr();
+    const alerted = readAlerted(month);
+    const news: BudgetInsight[] = [];
     for (const insight of insights) {
-      if (insight.month !== currentMonthStr()) continue;
-      const key80  = `${insight.id}-80`;
-      const key100 = `${insight.id}-100`;
-      if (insight.progress >= 1.0 && !alertedRef.current.has(key100)) {
-        alertedRef.current.add(key100);
-        toast.error(`🚨 ${insight.category}: limite de orçamento atingido! (${formatPercent(insight.progress * 100, 0)})`, { duration: 7000 });
-      } else if (insight.progress >= 0.8 && !alertedRef.current.has(key80)) {
-        alertedRef.current.add(key80);
-        toast(`⚠️ ${insight.category}: 80% do orçamento utilizado.`, { duration: 5000, icon: '⚠️' });
-      }
+      if (insight.month !== month || insight.progress < 0.8) continue;
+      const key = `${insight.id}-${insight.progress >= 1 ? 100 : 80}`;
+      if (alerted.has(key)) continue;
+      alerted.add(key);
+      news.push(insight);
     }
+    if (news.length === 0) return;
+    saveAlerted(month, alerted);
+    const text = news.map(i => `${i.category} (${formatPercent(i.progress * 100, 0)})`).join(', ');
+    toast(`Orçamento perto do limite ou acima dele: ${text}.`, { id: 'budget-alert', duration: 6000, icon: '⚠️' });
   }, [insights, loading]);
 
   // ── Budget AI suggestions ────────────────────────────────────────────────
@@ -528,6 +550,8 @@ export default function BudgetWidget({ uid, transactions }: Props) {
   );
 
   const dangerCount  = visibleInsights.filter(i => i.status === 'danger').length;
+  const exceededCount = visibleInsights.filter(i => i.progress >= 1).length;
+  const atRiskCount  = visibleInsights.filter(i => i.status === 'danger' && i.progress < 1).length;
   const warningCount = visibleInsights.filter(i => i.status === 'warning').length;
 
   const handleRemove = async (id: string) => {
@@ -567,13 +591,14 @@ export default function BudgetWidget({ uid, transactions }: Props) {
 
           <div>
             <p className="text-sm font-semibold text-quantum-fg group-hover:text-quantum-accent transition-colors">
-              Orçamentos Quânticos
+              Orçamentos
             </p>
             <p className="text-[11px] text-quantum-fgMuted">
               {insights.length === 0
                 ? 'Nenhuma categoria monitorada'
                 : `${insights.length} ${insights.length === 1 ? 'categoria' : 'categorias'}`
-                  + (dangerCount  > 0 ? ` · ${dangerCount} excedida${dangerCount  > 1 ? 's' : ''}` : '')
+                  + (exceededCount > 0 ? ` · ${exceededCount} excedida${exceededCount > 1 ? 's' : ''}` : '')
+                  + (atRiskCount  > 0 ? ` · ${atRiskCount} ${atRiskCount > 1 ? 'devem' : 'deve'} passar` : '')
                   + (warningCount > 0 ? ` · ${warningCount} em atenção` : '')
               }
             </p>
