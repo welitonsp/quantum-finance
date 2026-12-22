@@ -195,6 +195,7 @@ export default function CalendarPage({ uid }: Props) {
                   key={i}
                   onClick={() => isValid && setSelectedDay(prev => prev === day ? null : day)}
                   disabled={!isValid}
+                  aria-hidden={!isValid || undefined}
                   className={[
                     'relative min-h-[72px] p-1.5 border-b border-r border-quantum-border/30 flex flex-col items-start transition-colors',
                     !isValid    ? 'cursor-default' : 'cursor-pointer hover:bg-quantum-bgSecondary/50',

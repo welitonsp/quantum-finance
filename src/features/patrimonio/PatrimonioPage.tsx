@@ -10,18 +10,23 @@ import { useCreditCards } from '../../hooks/useCreditCards';
 import { useDebts } from '../../hooks/useDebts';
 import { useGoals } from '../../hooks/useGoals';
 import { formatBRL } from '../../shared/types/money';
+import type { AccountsLiabilitiesCoverage } from '../transactions/accountsNetWorth';
 import type { Centavos } from '../../shared/types/money';
 import { LoadingPage } from '../../shared/components/ui';
 import { SummaryTile, SummaryTiles } from '../../shared/components/ui/ModuleLayout';
 
 interface Props {
   uid: string;
+  /** Faturas a pagar de todos os cartões, já calculadas com os lançamentos. */
+  cardInvoiceCents: Centavos;
+  /** Só com 'complete' as faturas e dívidas estão confirmadas. */
+  liabilitiesCoverage: AccountsLiabilitiesCoverage;
 }
 
-export default function PatrimonioPage({ uid }: Props) {
+export default function PatrimonioPage({ uid, cardInvoiceCents, liabilitiesCoverage }: Props) {
   const { setCurrentPage }    = useNavigation();
   const { accounts, loadingAccounts }  = useAccounts(uid);
-  const { cards, totalFaturaCents, loading: loadingCards } = useCreditCards(uid);
+  const { cards, loading: loadingCards } = useCreditCards(uid);
   const { debts, loading: loadingDebts } = useDebts(uid);
   const { goals, loading: loadingGoals } = useGoals(uid);
 
@@ -40,8 +45,8 @@ export default function PatrimonioPage({ uid }: Props) {
   );
 
   const totalLiabilitiesCents = useMemo<Centavos>(
-    () => (totalDebtRemainingCents + totalFaturaCents) as Centavos,
-    [totalDebtRemainingCents, totalFaturaCents],
+    () => (totalDebtRemainingCents + cardInvoiceCents) as Centavos,
+    [totalDebtRemainingCents, cardInvoiceCents],
   );
 
   const netWorthCents = useMemo<Centavos>(
@@ -53,6 +58,9 @@ export default function PatrimonioPage({ uid }: Props) {
 
   if (loading) return <LoadingPage label="Carregando patrimônio..." />;
 
+  // Mesma regra da tela Contas: sem faturas e dívidas confirmadas, não mostra um total errado.
+  const confirmed = liabilitiesCoverage === 'complete';
+  const pendingHint = liabilitiesCoverage === 'loading' ? 'Conferindo faturas e dívidas' : 'Faturas ou dívidas sem confirmação. Veja a tela Contas.';
   const isPositive = netWorthCents >= 0;
 
   const modules = [
@@ -73,8 +81,8 @@ export default function PatrimonioPage({ uid }: Props) {
       color:       'text-blue-400',
       bg:          'bg-blue-500/10',
       border:      'border-blue-500/20',
-      summary:     `${cards.length} cartão${cards.length !== 1 ? 'ões' : ''}`,
-      detail:      `Fatura total: ${formatBRL(totalFaturaCents)}`,
+      summary:     `${cards.length} ${cards.length === 1 ? 'cartão' : 'cartões'}`,
+      detail:      confirmed ? `Faturas a pagar: ${formatBRL(cardInvoiceCents)}` : pendingHint,
     },
     {
       id:          'debts',
@@ -110,9 +118,9 @@ export default function PatrimonioPage({ uid }: Props) {
       <SummaryTiles columns={3}>
         <SummaryTile label="Total de Ativos" value={formatBRL(totalAssetsCents)} tone="green" mono
           hint={`${accounts.length} conta${accounts.length !== 1 ? 's' : ''}`} />
-        <SummaryTile label="Total de Passivos" value={formatBRL(totalLiabilitiesCents)} tone="red" mono hint="Cartões + dívidas ativas" />
-        <SummaryTile label="Patrimônio Líquido" value={formatBRL(netWorthCents)} tone={isPositive ? 'green' : 'red'} mono wideOnMobile
-          {...(!isPositive ? { hint: (
+        <SummaryTile label="Total de Passivos" value={confirmed ? formatBRL(totalLiabilitiesCents) : '—'} tone="red" mono hint={confirmed ? 'Cartões + dívidas ativas' : pendingHint} />
+        <SummaryTile label="Patrimônio Líquido" value={confirmed ? formatBRL(netWorthCents) : '—'} tone={isPositive ? 'green' : 'red'} mono wideOnMobile
+          {...(!confirmed ? {} : !isPositive ? { hint: (
             <span className="flex items-center gap-1 text-red-400">
               <AlertCircle aria-hidden="true" className="w-3 h-3 shrink-0" />Passivos superam ativos
             </span>

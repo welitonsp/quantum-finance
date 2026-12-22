@@ -106,11 +106,11 @@ function MacroSlider({ label, value, min, max, step = 1, unit, hint, onChange }:
         <span className="text-xs font-mono font-semibold text-quantum-accent tabular-nums">{value}{unit}</span>
       </div>
       <input
-        type="range" min={min} max={max} step={step} value={value}
+        type="range" aria-label={label} aria-valuetext={`${value}${unit}`} min={min} max={max} step={step} value={value}
         onChange={e => onChange(Number(e.target.value))}
-        className="w-full h-1.5 appearance-none rounded-full bg-slate-700 cursor-pointer
+        className="w-full h-2 appearance-none rounded-full bg-quantum-border cursor-pointer
                    [&::-webkit-slider-thumb]:appearance-none
-                   [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4
+                   [&::-webkit-slider-thumb]:w-7 [&::-webkit-slider-thumb]:h-7 sm:[&::-webkit-slider-thumb]:w-4 sm:[&::-webkit-slider-thumb]:h-4
                    [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-quantum-accent
                   
                    [&::-webkit-slider-thumb]:cursor-pointer"
@@ -315,7 +315,7 @@ function SimulationCenterWithHistory({ stats, startingBalanceCents: saldoCents }
         transition={{ type: 'spring', stiffness: 300, damping: 28 }}
         className="quantum-page-workspace max-w-[1800px] mx-auto px-4 md:px-6 py-8 space-y-6"
       >
-        <ModuleHeader icon={FlaskConical} title="Centro de Simulação" subtitle="Monte Carlo · 1.000 iterações · Box-Muller" />
+        <ModuleHeader icon={FlaskConical} title="Centro de Simulação" subtitle="1.000 cenários possíveis para o seu saldo" />
         <div
           role="status"
           className={`${moduleCard} p-10 flex flex-col items-center text-center gap-4`}
@@ -345,7 +345,7 @@ function SimulationCenterWithHistory({ stats, startingBalanceCents: saldoCents }
       className="quantum-page-workspace max-w-[1800px] mx-auto px-4 md:px-6 py-8 space-y-6"
     >
       <div className="flex items-start justify-between gap-4">
-        <ModuleHeader icon={FlaskConical} title="Centro de Simulação" subtitle="Monte Carlo · 1.000 iterações · Box-Muller" />
+        <ModuleHeader icon={FlaskConical} title="Centro de Simulação" subtitle="1.000 cenários possíveis para o seu saldo" />
         <button
           onClick={runSimulation}
           disabled={isCalculating}
@@ -422,7 +422,7 @@ function SimulationCenterWithHistory({ stats, startingBalanceCents: saldoCents }
                         <span className={`text-6xl font-semibold font-mono tabular-nums ${probColor.text}`} style={{ textShadow: `0 0 30px ${probColor.glow}` }}>
                           {prob !== null ? <CountUp end={prob} duration={1.2} suffix="%" /> : '–'}
                         </span>
-                        <span className={`text-lg font-semibold ${probColor.text} opacity-70`}>{probColor.label}</span>
+                        <span className={`text-lg font-semibold ${probColor.text}`}>{probColor.label}</span>
                       </motion.div>
                     )}
                 </div>
@@ -473,7 +473,7 @@ function SimulationCenterWithHistory({ stats, startingBalanceCents: saldoCents }
               ) : isCalculating || chartData.length === 0 ? (
                 <motion.div key="chart-loading" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="h-72 flex flex-col items-center justify-center gap-3 text-quantum-fgMuted">
                   <Loader2 className="w-8 h-8 animate-spin text-quantum-accent" />
-                  <span className="text-xs animate-pulse">A correr {(1000).toLocaleString('pt-BR')} iterações…</span>
+                  <span className="text-xs animate-pulse">Calculando 1.000 cenários…</span>
                 </motion.div>
               ) : (
                 <motion.div key="chart-ready" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.4 }} className="h-72">
@@ -509,7 +509,7 @@ function SimulationCenterWithHistory({ stats, startingBalanceCents: saldoCents }
           </div>
 
           <p className="text-[11px] text-quantum-fgMuted text-center px-4 leading-relaxed">
-            Simulação estocástica via transformação Box-Muller · 1.000 iterações independentes ·
+            Simulação de Monte Carlo com 1.000 cenários independentes ·
             P10/P50/P90 representam os percentis 10%, 50% e 90% das trajetórias simuladas.
             Não constitui aconselhamento financeiro.
           </p>

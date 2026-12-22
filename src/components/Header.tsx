@@ -39,6 +39,12 @@ const PAGE_TITLES: Record<string, string> = {
   calendar:           'Calendário Financeiro',
 };
 
+// Só estas telas leem o mês do topo. Nas outras o seletor não mudava nada e, no
+// celular, ocupava uma linha inteira.
+const MONTH_PAGES = new Set([
+  'dashboard', 'history', 'reports', 'copilot', 'quantum', 'gemelo', 'simulation', 'purchase-simulator',
+]);
+
 // ─── HUD de Burn Rate ──────────────────────────────────────────────────────────
 function BurnRateHUD({ metrics }: { metrics: TopBarMetrics }) {
   const { isPrivacyMode } = usePrivacy();
@@ -58,13 +64,13 @@ function BurnRateHUD({ metrics }: { metrics: TopBarMetrics }) {
     : `R$ ${burnRate.toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}/dia`;
 
   return (
-    <div className="hidden lg:flex items-center gap-3 px-4 py-2 bg-quantum-bg border border-quantum-border rounded-xl" title="Gasto médio por dia no mês escolhido no topo">
+    <div className="hidden lg:flex items-center gap-3 px-4 py-2 bg-quantum-bg border border-quantum-border rounded-xl" title="Gasto médio por dia no mês escolhido">
       <div className={`p-1.5 rounded-lg bg-quantum-bgSecondary ${color.text}`}>
         <Flame className="w-3.5 h-3.5" />
       </div>
       <div className="flex flex-col gap-1 min-w-[120px]">
         <div className="flex items-center justify-between">
-          <span className="text-[11px] text-quantum-fgMuted font-medium">Burn Rate</span>
+          <span className="text-[11px] text-quantum-fgMuted font-medium">Gasto por dia</span>
           <span className={`text-[11px] font-semibold font-mono ${color.text}`}>{percentDoMes}% do mês</span>
         </div>
         <div className="w-full h-1 bg-quantum-border rounded-full overflow-hidden">
@@ -131,7 +137,7 @@ function SurvivalKPIs({ metrics }: { metrics: TopBarMetrics }) {
             <CalendarClock className="w-3.5 h-3.5" />
           </div>
           <div className="flex flex-col">
-            <span className="text-[11px] text-quantum-fgMuted font-medium leading-none mb-1">Dias p/ Zero</span>
+            <span className="text-[11px] text-quantum-fgMuted font-medium leading-none mb-1">Saldo dura</span>
             <span className={`text-xs font-semibold font-mono leading-none ${d2zColor.text}`}>
               {d2zDisplay}
             </span>
@@ -149,7 +155,7 @@ function SurvivalKPIs({ metrics }: { metrics: TopBarMetrics }) {
             <Wind className="w-3.5 h-3.5" />
           </div>
           <div className="flex flex-col">
-            <span className="text-[11px] text-quantum-fgMuted font-medium leading-none mb-1">Liberdade Diária</span>
+            <span className="text-[11px] text-quantum-fgMuted font-medium leading-none mb-1">Livre por dia</span>
             <span className={`text-xs font-semibold font-mono leading-none ${libColor.text}`}>
               {fmtCurrency(liberdadeDiaria)}
             </span>
@@ -222,6 +228,7 @@ export default function Header({
     () => computeTopBarMetrics(historyTx, saldoCents, currentMonth, currentYear, localToday()),
     [historyTx, saldoCents, currentMonth, currentYear],
   );
+  const showMonth = MONTH_PAGES.has(currentPage);
   const pageTitle = PAGE_TITLES[currentPage] ?? 'Quantum Finance';
   const focusRing = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-quantum-accent focus-visible:ring-offset-2 focus-visible:ring-offset-quantum-bg';
   const iconControl = `inline-flex h-11 min-w-11 shrink-0 items-center justify-center rounded-xl border transition-colors motion-reduce:transition-none ${focusRing}`;
@@ -256,7 +263,7 @@ export default function Header({
       </div>
 
       {/* Centro */}
-      <div className="col-span-2 row-start-2 flex min-w-0 items-center gap-3 2xl:col-span-1 2xl:col-start-2 2xl:row-start-1">
+      {showMonth && <div className="col-span-2 row-start-2 flex min-w-0 items-center gap-3 2xl:col-span-1 2xl:col-start-2 2xl:row-start-1">
         {(currentPage === 'dashboard' || currentPage === 'history' || currentPage === 'reports') && (
           <div className="hidden items-center gap-2 lg:flex">
             <SurvivalKPIs metrics={metrics} />
@@ -268,11 +275,11 @@ export default function Header({
           <button onClick={handlePrevMonth} className={`grid h-11 w-11 shrink-0 place-items-center rounded-lg text-quantum-fgMuted transition-colors hover:bg-quantum-cardHover hover:text-quantum-fg ${focusRing}`} aria-label="Mês anterior">
             <ChevronLeft className="w-4 md:w-5 h-4 md:h-5" />
           </button>
-          <div className="flex min-w-[4rem] flex-col items-center justify-center px-1 xl:min-w-[5.5rem]" aria-live="polite">
-            <span className="text-xs md:text-sm font-semibold text-quantum-fg">
+          <div className="flex min-w-[4rem] items-baseline justify-center gap-1.5 px-1 md:flex-col md:items-center md:gap-0 xl:min-w-[5.5rem]" aria-live="polite">
+            <span className="text-sm font-semibold text-quantum-fg">
               {nomeMeses && currentMonth ? nomeMeses[currentMonth - 1] : 'MÊS'}
             </span>
-            <span className="text-[11px] md:text-xs tabular-nums text-quantum-fgMuted">
+            <span className="text-sm md:text-xs tabular-nums text-quantum-fgMuted">
               {currentYear || new Date().getFullYear()}
             </span>
           </div>
@@ -280,7 +287,7 @@ export default function Header({
             <ChevronRight className="w-4 md:w-5 h-4 md:h-5" />
           </button>
         </div>
-      </div>
+      </div>}
 
       {/* Direita */}
       <div className="col-start-2 row-start-1 flex shrink-0 items-center gap-1 sm:gap-2 2xl:col-start-3">
