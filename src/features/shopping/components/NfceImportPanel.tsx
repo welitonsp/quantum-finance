@@ -45,6 +45,7 @@ interface ReviewItem {
   productName: string;
   identity: ProductIdentity;
   quantity: string;
+  quantityConfirmed: boolean;
   unit: string;
   unitConfirmed: boolean;
   /** Preço unitário em centavos; 0 = pendente de ajuste manual. */
@@ -66,16 +67,17 @@ function mapUnidade(uCom: string): string | undefined {
   return map[key];
 }
 
-/** "2.0000"/"0,748" → string decimal enxuta ("2"/"0.748"); inválida → "1". */
-function normalizeQuantidade(raw: string): string {
+/** "2.0000"/"0,748" → string decimal enxuta ("2"/"0.748"); inválida → null, sem correspondência automática. */
+function normalizeQuantidade(raw: string): string | null {
   const normalized = raw.trim().replace(/\./g, (m, _i, s) =>
     s.includes(',') ? '' : m).replace(',', '.');
+  if (!/^\d+(?:\.\d+)?$/.test(normalized)) return null;
   try {
     const d = new Decimal(normalized);
-    if (d.isNaN() || d.lessThanOrEqualTo(0)) return '1';
+    if (!d.isFinite() || d.lessThanOrEqualTo(0)) return null;
     return d.toString();
   } catch {
-    return '1';
+    return null;
   }
 }
 
@@ -160,14 +162,16 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
     setParsed(result);
     const reviewItems: ReviewItem[] = result.itens.map((item) => {
       const knownUnit = mapUnidade(item.unidade);
-      const quantity = normalizeQuantidade(item.quantidadeStr);
+      const parsedQuantity = normalizeQuantidade(item.quantidadeStr);
+      const quantity = parsedQuantity ?? '';
       return {
         include: true,
         recorded: false,
         productName: item.descricaoFiscal.slice(0, 120),
         identity: classifyProduct({ description: item.descricaoFiscal, gtin: item.ean, issuerCnpj: result.emitenteCnpj, fiscalCode: item.codigo, commercialUnit: item.unidade }),
         quantity,
-        unit: knownUnit ?? 'un',
+        quantityConfirmed: parsedQuantity !== null,
+        unit: knownUnit ?? '',
         unitConfirmed: knownUnit !== undefined,
         ...(source === 'pdf' ? { documentTotalCents: item.totalCents } : {}),
         unitPriceCents: deriveUnitPriceCents(item.valorUnitarioStr, item.totalCents, quantity, source),
@@ -326,6 +330,10 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
     }
     if (pendingPrice > 0) {
       toast.error(`${pendingPrice} item(ns) sem preço unitário válido. Use até duas casas decimais, como 12,34 ou 12.34.`);
+      return;
+    }
+    if (included.some(({ item }) => !item.quantityConfirmed || !item.unitConfirmed)) {
+      toast.error('Confirme a quantidade positiva e a unidade dos itens selecionados.');
       return;
     }
     const confirmedAt = confirmedAtRef.current ?? new Date();
@@ -530,8 +538,8 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
                 <AlertTriangle size={12} className="mt-0.5 shrink-0" />
                 <span>
                   {alreadyRecorded === items.length ? 'Esta nota parece já ter sido importada: todos os' : `${alreadyRecorded} de ${items.length}`}
-                  {' '}itens já têm o mesmo preço gravado nesta loja e nesta data. Eles ficaram desmarcados para não repetir.
-                  {' '}Marque de novo só se for outra compra.
+                  {' '}itens já têm o mesmo preço e quantidade gravados nesta loja e nesta data. Eles ficaram desmarcados para não repetir.
+                  {' '}Essa coincidência não confirma a chave da nota. Marque de novo se for outra compra.
                 </span>
               </p>
             )}
@@ -563,13 +571,16 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
                   )}
                   {item.recorded && <p className="pl-6 text-xs text-quantum-muted">Preço já registrado.</p>}
                   {item.include && !item.recorded && item.unitConfirmed && (
-                    <PriorPriceNote observation={references.get(nfcePriceKey(item.productName, item.unit))} />
+                    <PriorPriceNote observation={references.get(nfcePriceKey(item.productName, item.unit))} currentCents={item.unitPriceCents} />
                   )}
                   {item.include && !item.recorded && item.documentTotalCents !== undefined && (
                     <p className="pl-6 text-xs text-quantum-muted">
                       Total do item no PDF: {formatBRL(item.documentTotalCents)}.
                       {item.unitPriceCents <= 0 ? ' Confira o preço unitário antes de continuar.' : ''}
                     </p>
+                  )}
+                  {item.include && !item.recorded && (!item.quantityConfirmed || !item.unitConfirmed) && (
+                    <p className="pl-6 text-xs text-amber-400" role="status">Confira a quantidade e a unidade antes de registrar este item.</p>
                   )}
                   {item.include && !item.recorded && (
                     <fieldset disabled={saving} className="grid grid-cols-3 gap-2 pl-6">
@@ -593,7 +604,12 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
                           type="text"
                           inputMode="decimal"
                           value={item.quantity}
-                          onChange={(e) => updateItem(i, { quantity: e.target.value })}
+                          onChange={(e) => {
+                            const raw = e.target.value;
+                            const valid = /^\d+(?:[.,]\d+)?$/.test(raw) && Number.isFinite(Number(raw.replace(',', '.'))) && Number(raw.replace(',', '.')) > 0;
+                            updateItem(i, { quantity: raw, quantityConfirmed: valid });
+                          }}
+                          aria-invalid={!item.quantityConfirmed}
                           className="w-full mt-1 bg-quantum-bg border border-quantum-border rounded-lg px-2 py-1.5 text-sm font-mono text-quantum-fg focus:outline-none focus:border-blue-500"
                         />
                       </label>
@@ -601,9 +617,11 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
                         Unidade
                         <select
                           value={item.unit}
-                          onChange={(e) => updateItem(i, { unit: e.target.value, unitConfirmed: true })}
+                          onChange={(e) => updateItem(i, { unit: e.target.value, unitConfirmed: e.target.value !== '' })}
+                          aria-invalid={!item.unitConfirmed}
                           className="w-full mt-1 bg-quantum-bg border border-quantum-border rounded-lg px-2 py-1.5 text-sm text-quantum-fg focus:outline-none focus:border-blue-500"
                         >
+                          <option value="">Confirme a unidade</option>
                           {UNIT_OPTIONS.map((u) => <option key={u} value={u}>{u}</option>)}
                         </select>
                       </label>
@@ -681,12 +699,19 @@ function TributosResumo({ parsed }: { parsed: NfceParseResult }) {
   );
 }
 
-function PriorPriceNote({ observation }: { observation: PriceObservation | undefined }) {
+function PriorPriceNote({ observation, currentCents }: { observation: PriceObservation | undefined; currentCents: number }) {
   if (!observation) return null;
   const date = observation.observedAt.split('-').reverse().join('/');
+  const difference = Number.isSafeInteger(currentCents) && currentCents > 0
+    ? currentCents - observation.unitPriceCents : null;
   return (
     <p className="pl-6 text-xs text-quantum-muted">
       Referência no histórico carregado: {formatBRL(observation.unitPriceCents)} por {observation.unit}, em {date}, para o mesmo nome de loja.
+      {difference !== null && (
+        <span className="block">
+          {difference === 0 ? 'Mesmo preço unitário.' : `${formatBRL(Math.abs(difference))} ${difference > 0 ? 'mais caro' : 'mais barato'} por ${observation.unit} que a referência.`}
+        </span>
+      )}
     </p>
   );
 }

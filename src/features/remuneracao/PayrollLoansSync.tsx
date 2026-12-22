@@ -96,6 +96,7 @@ export default function PayrollLoansSync({ uid, preview, format }: {
 
   if (!loans.length && !plan.some(p => p.kind === 'missing')) return null;
   const proposals = plan.filter((p): p is Extract<LoanPlan, { kind: 'propose' }> => p.kind === 'propose');
+  const reviews = plan.filter((p): p is Extract<LoanPlan, { kind: 'review' }> => p.kind === 'review');
   const missing = plan.filter((p): p is Extract<LoanPlan, { kind: 'missing' }> => p.kind === 'missing');
 
   return <section className={`space-y-3 ${moduleCard} p-4`} aria-label="Consignados em Dívidas">
@@ -113,12 +114,19 @@ export default function PayrollLoansSync({ uid, preview, format }: {
         {applying ? 'Atualizando…' : 'Atualizar parcelas em Dívidas'}
       </button>
     </div>}
+    {reviews.map(r => <p key={r.loan.code} role="alert">
+      {r.loan.description} (rubrica {r.loan.code}): {r.reason === 'rubric_repeated'
+        ? 'há mais de uma ocorrência desta rubrica no contracheque'
+        : r.reason === 'multiple_debts' ? 'há mais de uma dívida ativa com esta rubrica'
+          : 'o prazo ou a data estimada de início não corresponde à dívida cadastrada'}.
+      Confira o contrato em Dívidas antes de atualizar; nenhuma parcela desta rubrica foi alterada.
+    </p>)}
     {missing.map(m => <p key={m.debtId} role="alert">
       {m.name} não aparece neste contracheque ({m.paid} de {m.total} parcelas pagas). Confira se foi quitado ou renegociado; a dívida não foi alterada.
     </p>)}
     {proposals.map(p => <LoanProposal key={p.loan.code} loan={p.loan} startDate={p.startDate} format={format}
       onCreate={data => addDebt(data).then(() => undefined)} />)}
-    {!loading && !proposals.length && !missing.length && !updated.length && !pendingUpdates.length && <p className="text-quantum-fgMuted">Consignados deste contracheque já estão em Dívidas.</p>}
+    {!loading && !proposals.length && !missing.length && !reviews.length && !updated.length && !pendingUpdates.length && <p className="text-quantum-fgMuted">Consignados deste contracheque já estão em Dívidas.</p>}
   </section>;
 }
 

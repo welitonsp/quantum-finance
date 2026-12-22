@@ -12,6 +12,7 @@ const mockUseForecast = vi.fn();
 const mockScoreHistory = vi.fn().mockReturnValue({ history: [], loading: false });
 const mockUseFinancialMetrics = vi.fn().mockReturnValue({ metrics: null, loadingMetrics: false });
 let navigationMonth = { currentMonth: 5, currentYear: 2026 };
+const setCurrentPageMock = vi.fn();
 const setCurrentMonthMock = vi.fn();
 const setCurrentYearMock = vi.fn();
 
@@ -27,7 +28,7 @@ vi.mock('react-countup', () => ({
 }));
 
 vi.mock('../contexts/NavigationContext', () => ({
-  useNavigation: () => ({ ...navigationMonth, setCurrentPage: vi.fn(), setCurrentMonth: setCurrentMonthMock, setCurrentYear: setCurrentYearMock }),
+  useNavigation: () => ({ ...navigationMonth, setCurrentPage: setCurrentPageMock, setCurrentMonth: setCurrentMonthMock, setCurrentYear: setCurrentYearMock }),
 }));
 
 vi.mock('../hooks/useFinancialData', () => ({
@@ -571,6 +572,8 @@ describe('DashboardContent budget alerts', () => {
     const spending = within(screen.getByRole('region', { name: 'Posso gastar hoje?' }));
     expect(spending.getByRole('status')).toHaveTextContent(notice);
     expect(spending.queryByText(/R\$/)).not.toBeInTheDocument();
+    expect(spending.queryByRole('button')).not.toBeInTheDocument();
+    expect(spending.queryByText('Ver despesas fixas que entraram no cálculo')).not.toBeInTheDocument();
     expect(spending.queryByText('Zona segura')).not.toBeInTheDocument();
   });
 
@@ -581,6 +584,34 @@ describe('DashboardContent budget alerts', () => {
     const spending = within(screen.getByRole('region', { name: 'Posso gastar hoje?' }));
     expect(spending.getByText('Estimativa disponível')).toBeInTheDocument();
     expect(spending.queryByRole('status')).not.toBeInTheDocument();
+    fireEvent.click(spending.getByRole('button', { name: /Saldo.*conferir em Contas/ }));
+    expect(setCurrentPageMock).toHaveBeenLastCalledWith('accounts');
+  });
+
+  it('leva à fatura incluída no cálculo somente quando o saldo é de caixa', () => {
+    renderDashboard([transaction({ value_cents: cents(8500) })], {
+      saldoIsCash: true, cashForecastBalanceReady: true, spendingCommitmentsStatus: 'ready',
+      totalFaturaCents: cents(12000),
+    });
+    const spending = within(screen.getByRole('region', { name: 'Posso gastar hoje?' }));
+    fireEvent.click(spending.getByRole('button', { name: /Fatura.*conferir em Cartões/ }));
+    expect(setCurrentPageMock).toHaveBeenLastCalledWith('cards');
+  });
+
+  it('expõe os fixos que formam a estimativa e o atalho da origem', () => {
+    renderDashboard([transaction({ value_cents: cents(8500) })], {
+      cashForecastBalanceReady: true, spendingCommitmentsStatus: 'ready',
+      recurringTasks: [{ id: 'origem', description: 'Aluguel fictício da base', type: 'saida', active: true,
+        value: 125, value_cents: cents(12500), category: 'Moradia', dueDay: 1, frequency: 'mensal' }],
+    });
+    const spending = within(screen.getByRole('region', { name: 'Posso gastar hoje?' }));
+    const details = spending.getByText('Ver despesas fixas que entraram no cálculo').closest('details')!;
+    const items = within(details).getAllByRole('listitem', { hidden: true });
+    expect(items).toHaveLength(1);
+    expect(items[0]).toHaveTextContent('Aluguel fictício da base');
+    expect(items[0]).toHaveTextContent('125,00');
+    fireEvent.click(spending.getByRole('button', { name: /Fixos.*Despesas Fixas/ }));
+    expect(setCurrentPageMock).toHaveBeenLastCalledWith('recurring');
   });
 
   it('não mostra o saldo de abertura ou um diagnóstico quando falta o saldo confirmado', () => {
@@ -997,9 +1028,12 @@ describe('H0.1 · modo privacidade na Home', () => {
       ];
       const { container } = renderDashboard(txs, {
         creditCards: [creditCardWithInvoice(12000)], creditCardScheduleStatus: 'ready', totalFaturaCents: cents(12000),
+        recurringTasks: [{ id: 'privado', description: 'Compromisso privado fictício', type: 'saida', active: true,
+          value: 125, value_cents: cents(12500), category: 'Moradia', dueDay: 1, frequency: 'mensal' }],
         saldoIsCash: true, cashForecastBalanceReady: true, spendingCommitmentsStatus: 'ready',
       });
       expect(exposedMoney(container)).toEqual([]);
+      expect(container.textContent).not.toContain('Compromisso privado fictício');
       // A Home continua: título e aviso, sem gráficos nem regiões com valores.
       expect(screen.getByRole('heading', { name: 'Hoje' })).toBeVisible();
       expect(screen.getByText(/Dados ocultos pelo modo privacidade/)).toBeVisible();

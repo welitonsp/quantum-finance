@@ -483,6 +483,13 @@ function GemeloFinanceiroSimulation({
 
       {annualExpenses}
 
+      <p className="text-sm text-quantum-fgMuted">
+        Esta é uma projeção futura de cenários, não o valor disponível para gastar hoje.{' '}
+        <button type="button" className="underline text-quantum-accent" onClick={() => setCurrentPage('dashboard')}>
+          Consultar estimativa em Hoje
+        </button>
+      </p>
+
       {/* Seção 1 — DNA Financeiro */}
       <div className={`${moduleCard} p-6 space-y-4`}>
         <div className="flex items-center justify-between gap-3 pb-3 border-b border-quantum-border">

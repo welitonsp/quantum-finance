@@ -553,7 +553,7 @@ export default function DashboardContent({
         {hasFinancialData && (
           <section aria-label="Posso gastar hoje?" className="min-w-0 flex-[1_1_20rem]">
             {spendingPowerNotice === null ? (
-              <SpendingPowerBadge power={spendingPower} remainingDays={remainingDays} />
+              <SpendingPowerBadge power={spendingPower} remainingDays={remainingDays} onOpenSource={setCurrentPage} />
             ) : (
               <div className="h-full rounded-xl border border-quantum-border bg-quantum-card p-4">
                 <h2 className="text-sm font-semibold text-quantum-fg">Posso gastar hoje?</h2>
@@ -563,6 +563,7 @@ export default function DashboardContent({
           </section>
         )}
         <UpcomingEventsStrip
+          onOpenSource={setCurrentPage}
           className="min-w-0 flex-[2_1_30rem]"
           recurringEventsStatus={recurringStatus}
           cardEventsStatus={creditCardScheduleStatus !== 'ready' ? creditCardScheduleStatus

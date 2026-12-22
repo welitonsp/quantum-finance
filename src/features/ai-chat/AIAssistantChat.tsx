@@ -6,6 +6,7 @@ import { CHAT_PANEL_POSITION, CHAT_PANEL_TOP } from './chatPanelLayout';
 import { GeminiService } from './GeminiService';
 import { ConversationMemory } from './ConversationMemory';
 import { logSanitizedFirebaseError } from '../../shared/lib/firebaseErrorHandling';
+import { spendingQuestionKind, spendingPowerAnswer, type SpendingPowerSnapshot } from './spendingPowerAnswer';
 import { fromCentavos, toCentavos, type Centavos } from '../../shared/types/money';
 import { getTransactionAbsCentavos } from '../../utils/transactionUtils';
 import type { Transaction, ModuleBalances, RecurringTask } from '../../shared/types/transaction';
@@ -37,6 +38,7 @@ interface Message {
   text:       string;
   citations?: CitationTransaction[];
   sampleLimited?: boolean;
+  localSpending?: boolean;
 }
 
 const HISTORY_NOTICES = {
@@ -66,6 +68,7 @@ interface Props {
   accounts?:       AccountRef[];
   /** Tarefas recorrentes — enriquece o contexto enviado ao Gemini. */
   recurringTasks?: RecurringTask[];
+  spendingPower?: SpendingPowerSnapshot | null;
   isOpen:       boolean;
   onClose:      () => void;
   /**
@@ -296,7 +299,7 @@ function ChatMarkdown({ text }: { text: string }) {
 
 // ─── Main component ───────────────────────────────────────────────────────────
 
-export const AIAssistantChat = ({ uid = '', transactions, balances, historyCoverage, loadingMore = false, onLoadMore, period, accounts = [], recurringTasks = [], isOpen, onClose, onActionExecuted, onRegisterPurchase }: Props) => {
+export const AIAssistantChat = ({ uid = '', transactions, balances, historyCoverage, loadingMore = false, onLoadMore, period, accounts = [], recurringTasks = [], spendingPower, isOpen, onClose, onActionExecuted, onRegisterPurchase }: Props) => {
   const memory = useMemo(() => new ConversationMemory(uid), [uid]);
 
   const [messages, setMessages] = useState<Message[]>([
@@ -315,12 +318,20 @@ export const AIAssistantChat = ({ uid = '', transactions, balances, historyCover
   );
   const [isLoading,    setIsLoading]    = useState(false);
   const requestScope = useRef(0);
+  const localSpendingFollowUp = useRef(false);
   // Limpa o estado antes de pintar o novo recorte, e invalida respostas em
   // trânsito ao fechar/desmontar o chat, trocar de conta ou perder cobertura.
   useLayoutEffect(() => {
     setIsLoading(false);
     return () => { requestScope.current++; };
   }, [uid, period?.month, period?.year, historyCoverage, isOpen]);
+
+  // Uma estimativa antiga não deve permanecer visível após mudança de fonte/escopo.
+  useLayoutEffect(() => {
+    localSpendingFollowUp.current = false;
+    setMessages(prev => prev.some(m => m.localSpending) ? prev.filter(m => !m.localSpending) : prev);
+  }, [uid, period?.month, period?.year, historyCoverage, isOpen, spendingPower?.availableCents,
+    spendingPower?.saldoCents, spendingPower?.pendingCommitmentsCents, spendingPower?.cardInvoiceCents]);
 
   const [callCount,    setCallCount]    = useState(0);
 
@@ -478,13 +489,15 @@ export const AIAssistantChat = ({ uid = '', transactions, balances, historyCover
     const isCurrent = () => scopeVersion === requestScope.current
       && purgeVersion === ConversationMemory.purgeVersion;
 
+    const spendingKind = spendingQuestionKind(userText, localSpendingFollowUp.current);
+    localSpendingFollowUp.current = false;
     setInputMessage('');
-    const newMessages: Message[] = [...messages, { role: 'user', text: userText }];
+    const newMessages: Message[] = [...messages, { role: 'user', text: userText, ...(spendingKind ? { localSpending: true } : {}) }];
     setMessages(newMessages);
     setIsLoading(true);
 
     // Persist user turn to memory
-    memory.append({ role: 'user', content: userText, timestamp: new Date().toISOString() });
+    if (!spendingKind) memory.append({ role: 'user', content: userText, timestamp: new Date().toISOString() });
 
     const routerEnabled = import.meta.env.VITE_ENABLE_AGENT_ROUTER === 'true';
 
@@ -569,6 +582,15 @@ export const AIAssistantChat = ({ uid = '', transactions, balances, historyCover
       return;
     }
 
+    // Disponível hoje é uma estimativa local, não um saldo inferido pelo provedor.
+    // Não persista a resposta financeira na memória enviada à IA.
+    if (spendingKind) {
+      localSpendingFollowUp.current = true;
+      setMessages(prev => [...prev, { role: 'ai', localSpending: true, text: spendingPowerAnswer(historyCoverage === 'complete' ? spendingPower : null, spendingKind) }]);
+      setIsLoading(false);
+      return;
+    }
+
     // Não envie uma análise financeira, nem peça classificação externa, se a
     // consulta local ainda não tem cobertura. Comandos explícitos acima
     // continuam disponíveis apenas com confirmação.
@@ -641,7 +663,7 @@ export const AIAssistantChat = ({ uid = '', transactions, balances, historyCover
     const sampleLimited = transactions.length > contextTxs.length;
     const scope = period ? `${String(period.month).padStart(2, '0')}/${period.year}` : 'mês selecionado';
     const contextualPrompt = [
-      `[ESCOPO FINANCEIRO] Receitas e despesas referem-se apenas ao recorte selecionado (${scope}); saldo não é fechamento histórico desse mês. Não afirme totais ou tendências de outros meses e não infira o saldo de fatura pelo recorte.`,
+      `[ESCOPO FINANCEIRO] Receitas e despesas referem-se apenas ao recorte selecionado (${scope}); saldo não é fechamento histórico desse mês. Não afirme totais ou tendências de outros meses e não infira o saldo de fatura pelo recorte. Não deduza quanto se pode gastar hoje a partir do saldo bruto ou de projeções; para isso, encaminhe à estimativa local do painel Hoje.`,
       ...(sampleLimited ? [
         `As ${contextTxs.length} linhas são uma amostra de ${transactions.length} no recorte. Não tire conclusões de gasto por categoria, ritmo de gastos, projeções ou ausência de operações a partir dessa amostra. Para os totais de receitas e despesas use apenas os agregados fornecidos.`,
       ] : []),

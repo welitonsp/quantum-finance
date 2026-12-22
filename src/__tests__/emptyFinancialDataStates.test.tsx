@@ -1072,6 +1072,18 @@ describe('Gêmeo — transparência das fontes de receita', () => {
     }
   });
 
+  it('distingue projeção futura do saldo disponível e leva ao painel Hoje', () => {
+    vi.setSystemTime(new Date(2026, 11, 9, 12));
+    try {
+      renderIncome([salary], [recurringSalary]);
+      expect(screen.getByText(/projeção futura de cenários, não o valor disponível para gastar hoje/i)).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Consultar estimativa em Hoje' }));
+      expect(mockSetCurrentPage).toHaveBeenLastCalledWith('dashboard');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('identifica a média histórica como estimativa quando não há renda recorrente', async () => {
     vi.setSystemTime(new Date(2026, 11, 9, 12));
     try {

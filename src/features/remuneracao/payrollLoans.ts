@@ -14,7 +14,7 @@ import Decimal from 'decimal.js';
 import type { Centavos } from '../../shared/types/money';
 
 export type PayslipItem = { code: string; description: string; quantity: string | null; cents: Centavos; nature: 'Provento' | 'Desconto' };
-export type PayrollLoan = { code: string; description: string; installmentCents: Centavos; paid: number; total: number };
+export type PayrollLoan = { code: string; description: string; installmentCents: Centavos; paid: number; total: number; ambiguous?: boolean };
 export type LoanDebt = {
   id: string; name: string; category: string; active: boolean;
   installments: number; paidInstallments: number; startDate: string;
@@ -24,12 +24,13 @@ export type LoanPlan =
   | { kind: 'propose'; loan: PayrollLoan; startDate: string }
   | { kind: 'update'; loan: PayrollLoan; debtId: string; from: number }
   | { kind: 'current'; loan: PayrollLoan; debtId: string }
+  | { kind: 'review'; loan: PayrollLoan; reason: 'rubric_repeated' | 'contract_divergent' | 'multiple_debts' }
   | { kind: 'missing'; debtId: string; name: string; paid: number; total: number };
 
 const X_DE_Y = /^(\d{1,3})\s+de\s+(\d{1,3})$/i;
 const MARK = /\(rubrica (\d{6})\)$/;
 
-/** Descontos com quantidade "x de y" (1 ≤ x ≤ y ≤ 600). Mesma rubrica repetida: fica a de maior x. */
+/** Descontos com quantidade "x de y" (1 ≤ x ≤ y ≤ 600). Mesma rubrica repetida exige conferência; não inferir o contrato. */
 export function extractPayrollLoans(items: readonly PayslipItem[]): PayrollLoan[] {
   const byCode = new Map<string, PayrollLoan>();
   for (const item of items) {
@@ -39,7 +40,9 @@ export function extractPayrollLoans(items: readonly PayslipItem[]): PayrollLoan[
     const paid = Number(m[1]); const total = Number(m[2]);
     if (paid < 1 || paid > total || total > 600 || !Number.isSafeInteger(item.cents) || item.cents <= 0) continue;
     const prev = byCode.get(item.code);
-    if (!prev || paid > prev.paid) {
+    if (prev) {
+      byCode.set(item.code, { ...prev, ambiguous: true });
+    } else {
       byCode.set(item.code, { code: item.code, description: item.description.trim(), installmentCents: item.cents, paid, total });
     }
   }
@@ -108,19 +111,34 @@ export function estimatedStartDate(reference: string, paid: number): string {
  * `reference` é a competência do contracheque ("YYYY-MM").
  */
 export function planLoanSync(reference: string, loans: readonly PayrollLoan[], debts: readonly LoanDebt[]): LoanPlan[] {
-  const linked = new Map<string, LoanDebt>();
+  const linked = new Map<string, LoanDebt[]>();
   // Quitadas com o mesmo marcador: o contracheque da quitação ainda traz a rubrica
   // e não pode convidar a criar de novo a dívida que acabou de ser quitada.
   const settled = new Map<string, LoanDebt[]>();
   for (const debt of debts) {
     const code = rubricOf(debt.name);
     if (!code || debt.category !== 'emprestimo') continue;
-    if (debt.active) { if (!linked.has(code)) linked.set(code, debt); }
+    if (debt.active) linked.set(code, [...(linked.get(code) ?? []), debt]);
     else settled.set(code, [...(settled.get(code) ?? []), debt]);
   }
   const plan: LoanPlan[] = [];
   for (const loan of loans) {
-    const debt = linked.get(loan.code);
+    const active = linked.get(loan.code) ?? [];
+    if (loan.ambiguous) {
+      plan.push({ kind: 'review', loan, reason: 'rubric_repeated' });
+      continue;
+    }
+    if (active.length > 1) {
+      plan.push({ kind: 'review', loan, reason: 'multiple_debts' });
+      continue;
+    }
+    const debt = active[0];
+    const expectedStart = monthIndex(estimatedStartDate(reference, loan.paid));
+    if (debt && (debt.installments !== loan.total || expectedStart === null
+      || !(Math.abs((monthIndex(debt.startDate) ?? Number.NaN) - expectedStart) <= 1))) {
+      plan.push({ kind: 'review', loan, reason: 'contract_divergent' });
+      continue;
+    }
     if (!debt) {
       // Mesmo prazo e mesmo início (±1 mês): é a dívida quitada, mesmo que o saldo tenha
       // zerado antes da contagem do contracheque. Outro prazo ou outro início: contrato novo.
@@ -136,14 +154,16 @@ export function planLoanSync(reference: string, loans: readonly PayrollLoan[], d
   }
   const present = new Set(loans.map(l => l.code));
   const competence = shiftMonth(reference, 0);
-  for (const [code, debt] of linked) {
-    if (present.has(code) || debt.paidInstallments >= debt.installments) continue;
-    // Só alerta se a competência cai dentro do prazo da dívida (contracheque antigo não acusa).
-    const start = debt.startDate.slice(0, 7);
-    if (!/^\d{4}-\d{2}$/.test(start)) continue;
-    const end = shiftMonth(start, debt.installments - 1);
-    if (shiftMonth(start, 0) <= competence && competence <= end) {
-      plan.push({ kind: 'missing', debtId: debt.id, name: debt.name, paid: debt.paidInstallments, total: debt.installments });
+  for (const [code, linkedDebts] of linked) {
+    for (const debt of linkedDebts) {
+      if (present.has(code) || debt.paidInstallments >= debt.installments) continue;
+      // Só alerta se a competência cai dentro do prazo da dívida (contracheque antigo não acusa).
+      const start = debt.startDate.slice(0, 7);
+      if (!/^\d{4}-\d{2}$/.test(start)) continue;
+      const end = shiftMonth(start, debt.installments - 1);
+      if (shiftMonth(start, 0) <= competence && competence <= end) {
+        plan.push({ kind: 'missing', debtId: debt.id, name: debt.name, paid: debt.paidInstallments, total: debt.installments });
+      }
     }
   }
   return plan;

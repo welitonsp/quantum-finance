@@ -12,6 +12,7 @@ export interface SpendingPower {
   availableCents: Centavos;
   saldoCents: Centavos;
   pendingCommitmentsCents: Centavos;
+  pendingCommitments: ReadonlyArray<{ id: string; label: string; amountCents: Centavos }>;
   cardInvoiceCents: Centavos;
   zone: SpendingZone;
 }
@@ -51,7 +52,7 @@ export function useSpendingPower({
     const saldoCents = toCentavos(saldo);
 
     // Soma apenas saídas fixas mensais que ainda não foram registradas este mês.
-    const pendingCommitmentsCents = recurringTasks
+    const pendingCommitments = recurringTasks
       .filter(t =>
         t.active && scheduledDueDate(parseTxDate(currentYYYYMM + '-01'), t) &&
         !isIncome(t.type ?? '') &&
@@ -59,7 +60,8 @@ export function useSpendingPower({
         (t.frequency !== 'anual' || t.dueMonth === Number(currentYYYYMM.slice(5, 7))) &&
         t.lastExecutedMonth !== currentYYYYMM,
       )
-      .reduce((sum, t) => sum + (t.value_cents ?? toCentavos(t.value)), 0) as Centavos;
+      .map(t => ({ id: t.id, label: t.description, amountCents: t.value_cents ?? toCentavos(t.value) }));
+    const pendingCommitmentsCents = pendingCommitments.reduce((sum, t) => sum + t.amountCents, 0) as Centavos;
 
     const invoiceCents = (
       subtractCardInvoice && Number.isSafeInteger(cardInvoiceCents) && cardInvoiceCents > 0
@@ -82,6 +84,7 @@ export function useSpendingPower({
       availableCents: available,
       saldoCents,
       pendingCommitmentsCents,
+      pendingCommitments,
       cardInvoiceCents: invoiceCents,
       zone,
     };
