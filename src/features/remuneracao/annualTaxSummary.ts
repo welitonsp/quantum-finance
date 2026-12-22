@@ -48,6 +48,7 @@ const decimo = /(?<!\bART(?:IGO)?\.?|\bLEI|\bINC(?:ISO)?\.?)(?:^|[^\d/])13(?:º|
 const withheld = /\bIRRF\b|\bI\.? ?R\.? ?R\.? ?F\b|\bIR\b|\bI\.R\.|IMPOSTO (?:DE )?RENDA/;
 const alimony = /PENSAO ALIMENT|ALIMENTOS/;
 const privatePension = /FUNPRESP|PREVCOM|PREV(?:IDENCIA)?\.? ?COMPLEMENTAR|PREVIDENCIA PRIVADA/;
+const employerShare = /\b(?:PATROCINADOR(?:A|ES|AS)?|PATRONAL|PATRONAIS|EMPREGADOR(?:A|ES|AS)?)\b/;
 const health = /IPASGO|PLANO DE SAUDE|ASSIST(?:ENCIA)? (?:MEDICA|A SAUDE|SAUDE)|\bSAUDE\b|ODONTO|UNIMED/;
 const officialPension = /GOIASPREV|\bSPSM\b|PROTECAO SOCIAL|PREVIDENCIA|CONTRIB(?:UICAO)?\.? PREV|\bRPPS\b|\bINSS\b|\bPREV\b|PREVIDENCIARI/;
 const association = /ASSOCIA|SINDICA/;
@@ -90,6 +91,8 @@ export function suggestTaxDeductionType(description: string): Exclude<TaxDeducti
   if (alimony.test(name)) return 'alimony';
   // A descrição genérica de previdência não torna um prêmio VGBL dedutível.
   if (/VGBL|VIDA GERADOR DE BENEFICIOS? LIVRES?/.test(name)) return null;
+  // A rubrica pode misturar a parcela da pessoa com a do patrocinador.
+  if (employerShare.test(name) && (privatePension.test(name) || officialPension.test(name))) return null;
   if (privatePension.test(name)) return 'privatePension';
   // Associação ou sindicato com "saúde" no nome: pode ser plano de saúde ou só mensalidade; a pessoa decide.
   if (association.test(name)) return health.test(name) ? null : 'other';
