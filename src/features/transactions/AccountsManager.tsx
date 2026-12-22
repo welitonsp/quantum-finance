@@ -73,7 +73,7 @@ const STATEMENT_TYPES = new Set<Account['type']>(['corrente', 'poupanca', 'inves
 export default function AccountsManager({
   uid, liabilitiesCoverage, cardInvoiceCents = 0, debtsRemainingCents = 0, transactions, historyCoverage = 'loading', cards,
 }: Props) {
-  const { accounts, loadingAccounts, addAccount, updateAccount, removeAccount, manualCashReviewRevision, accountBalanceSnapshot } = useAccounts(uid, true);
+  const { accounts, loadingAccounts, accountsLoadFailed, addAccount, updateAccount, removeAccount, manualCashReviewRevision, accountBalanceSnapshot } = useAccounts(uid, true);
   const fieldId = useId();
   const [isModalOpen,     setIsModalOpen]     = useState(false);
   const [accountToDelete, setAccountToDelete] = useState<Account | null>(null);
@@ -298,6 +298,15 @@ export default function AccountsManager({
 
       {loadingAccounts ? (
         <div className="text-center py-10 text-quantum-fgMuted animate-pulse font-semibold">Carregando contas...</div>
+      ) : accounts.length === 0 && accountsLoadFailed ? (
+        <div role="alert">
+          <ModuleEmpty
+            icon={Wallet}
+            message="Não foi possível carregar suas contas"
+            hint="Verifique sua conexão. O que você já cadastrou continua salvo."
+            action={<button type="button" onClick={() => window.location.reload()} className="btn-quantum-primary min-h-11 px-4 text-sm">Tentar de novo</button>}
+          />
+        </div>
       ) : accounts.length === 0 ? (
         <ModuleEmpty
           icon={Wallet}

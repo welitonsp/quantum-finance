@@ -245,7 +245,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
     undoLastBulkUpdate, isUndoing, hasUndoSnapshot, clearBulkSnapshot,
     hasMoreTransactions, isLoadingMore, loadedCount, loadMoreTransactions,
   } = useTransactions(safeUID, userCategoryRules, undefined, serverSearch);
-  const { accounts, loadingAccounts, unassignedCashCents, cashPositionReady } =
+  const { accounts, loadingAccounts, accountsLoadFailed, unassignedCashCents, cashPositionReady } =
     useAccounts(safeUID, DATA_BACKEND === 'supabase');
   const historyCoverage = loading || loadingAccounts ? 'loading' : transactionsError ? 'unavailable'
     : serverSearch ? 'filtered' : hasMoreTransactions ? 'partial' : 'complete';
@@ -340,8 +340,9 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
   // some sozinho assim que o usuário tiver 1+ conta ou 1+ transação. "Pular" só evita
   // reaparecer enquanto ambos continuam vazios. Aguarda os 2 primeiros snapshots
   // (loading/loadingAccounts) para não piscar o wizard antes dos dados carregarem.
+  // Leitura que falhou não é cadastro vazio: sem isso, quem já usa o app via o "bem-vindo".
   const showOnboarding = !onboardingDismissed && !loading && !loadingAccounts
-    && accounts.length === 0 && transactions.length === 0;
+    && !transactionsError && !accountsLoadFailed && accounts.length === 0 && transactions.length === 0;
 
   const [isTransferFormOpen,    setIsTransferFormOpen]    = useState(false);
   const [transferInitialValues, setTransferInitialValues] = useState<import('./features/transactions/TransferForm').TransferInitialValues>({});
