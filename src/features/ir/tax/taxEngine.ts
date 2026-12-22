@@ -7,7 +7,7 @@
  * (docs/tax/RULE-REGISTRY.md, ponto 3).
  *
  * Fora do escopo (o resultado diz isso em vez de calcular errado): anos sem regra
- * registrada, previdência complementar (limite ainda não registrado), tributação mínima
+ * registrada, tributação mínima
  * de altas rendas, rendimentos recebidos acumuladamente, Carnê-Leão e exterior.
  */
 
@@ -205,8 +205,10 @@ export interface AnnualInput {
   prepaymentsCents?: number;
   officialPensionCents?: number;
   privatePensionCents?: number;
-  /** Contribui ao regime geral ou próprio (condição da dedução da previdência complementar). Padrão: há previdência oficial informada. */
+  /** O titular confirmou contribuição ao RGPS ou RPPS, observado o mínimo exigido. O valor da rubrica não confirma a elegibilidade. */
   contributesToOfficialPension?: boolean;
+  /** Aposentadoria ou pensão concedida pelo RGPS/RPPS. Não inferir de idade ou reserva militar. */
+  receivesOfficialRetirementOrPension?: boolean;
   healthCents?: number;
   alimonyCents?: number;
   dependents?: number;
@@ -232,6 +234,11 @@ export interface AnnualOption {
   reductionCents: number;
   assessedTaxCents: number;
   calculationTrace: TraceStep[];
+}
+
+export function eligibleForPrivatePension(input: AnnualInput): boolean {
+  return input.receivesOfficialRetirementOrPension === true ||
+    input.contributesToOfficialPension === true;
 }
 
 export interface AnnualResult {
@@ -333,7 +340,7 @@ export function computeAnnualAdjustment(input: AnnualInput): AnnualResult {
   let privateDeduction = 0;
   let privateDetail = '';
   if (privatePension > 0) {
-    const eligible = input.contributesToOfficialPension ?? official > 0;
+    const eligible = eligibleForPrivatePension(input);
     if (eligible) {
       const cap = roundCents(new Decimal(taxableIncome).mul(a.privatePensionCapRate), 'Teto da previdência complementar', ctx);
       privateDeduction = Math.min(privatePension, cap);
@@ -341,7 +348,7 @@ export function computeAnnualAdjustment(input: AnnualInput): AnnualResult {
       if (privatePension > cap) warnings.push(`Previdência complementar acima do teto de 12%: deduzidos ${money(cap)} de ${money(privatePension)}.`);
     } else {
       status = 'partial';
-      missingData.push('Previdência complementar só é dedutível para quem contribui ao regime geral ou próprio: informe a previdência oficial para considerar o valor.');
+      missingData.push('Confirme contribuição que atende ao mínimo ou recebimento de aposentadoria ou pensão do RGPS ou RPPS para considerar o PGBL/FAPI.');
     }
   }
 

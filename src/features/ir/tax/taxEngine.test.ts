@@ -205,7 +205,7 @@ describe('Ajuste anual 2026 — casos manuais', () => {
   });
 
   it('previdência complementar é deduzida até 12% dos rendimentos tributáveis (Lei 9.532/1997, art. 11)', () => {
-    const within = computeAnnualAdjustment({ calendarYear: 2026, taxableIncomeCents: 10_000_000, withholdingCents: 0, officialPensionCents: 1_000_000, privatePensionCents: 500_000 });
+    const within = computeAnnualAdjustment({ calendarYear: 2026, taxableIncomeCents: 10_000_000, withholdingCents: 0, officialPensionCents: 1_000_000, contributesToOfficialPension: true, privatePensionCents: 500_000 });
     expect(within.status).toBe('complete');
     expect(within.complete?.deductionsCents).toBe(1_500_000);
     const above = computeAnnualAdjustment({ calendarYear: 2026, taxableIncomeCents: 10_000_000, withholdingCents: 0, contributesToOfficialPension: true, privatePensionCents: 2_000_000 });

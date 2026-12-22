@@ -159,3 +159,27 @@ describe('MOV01 — recorte de Movimentações com histórico parcial', () => {
     expect(rows.join('\n')).not.toContain('DEMAE');
   });
 });
+
+it('MOV01: 501 registros, apenas DEMAE na página seguinte, seleção e CSV coincidem', async () => {
+  const records = [...loaded, demae];
+  h.getTransactions.mockResolvedValue(records);
+  const view = renderManager();
+  search('DEMAE');
+  await act(async () => { await vi.advanceTimersByTimeAsync(400); });
+  expect(screen.queryByText('Conta DEMAE fictícia')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Exportar CSV' }));
+  fireEvent.click(screen.getByRole('button', { name: /Carregar todo o histórico e exportar/ }));
+  await waitFor(() => expect(h.downloadCSV).toHaveBeenCalledTimes(1));
+  expect(csvRows(0)).toHaveLength(1);
+  expect(csvRows(0)[0]).toContain('Conta DEMAE fictícia');
+  view.unmount();
+  renderManager({ transactions: records, hasMoreTransactions: false });
+  search('DEMAE');
+  await act(async () => { await vi.advanceTimersByTimeAsync(400); });
+  fireEvent.click(screen.getByRole('button', { name: 'Marcar todos os resultados' }));
+  expect(screen.getByRole('button', { name: /^Apagar 1$/ })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Desmarcar movimentação Conta DEMAE fictícia' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Exportar CSV' }));
+  await waitFor(() => expect(h.downloadCSV).toHaveBeenCalledTimes(2));
+  expect(csvRows(1)).toEqual(csvRows(0));
+});
