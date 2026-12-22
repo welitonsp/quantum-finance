@@ -230,10 +230,10 @@ export default function GovernancePage({ uid, onOpenCategories }: Props) {
             ))}
           </div>
           <p className="text-[11px] text-quantum-fgMuted mt-4 leading-relaxed border-t border-quantum-border/30 pt-3">
-            Quando você usa o chat, os relatórios ou a categorização por IA, o app envia ao Google Gemini (ou ao OpenRouter, se ele for o provedor configurado) a sua pergunta, os totais do mês e os lançamentos necessários: data, valor, categoria e descrição. CPF, telefone, e-mail, chave Pix e nomes de pessoas em transferências são ocultados antes do envio, mas um nome em formato incomum pode passar. Para interromper o envio, desmarque "Processamento por IA" em Consentimentos, nesta página.
+            A IA nunca altera seus dados sozinha: toda ação sugerida precisa da sua confirmação e fica registrada na auditoria.
           </p>
           <p className="text-xs text-quantum-fgMuted mt-3 leading-relaxed">
-            A IA nunca altera seus dados sozinha: toda ação sugerida precisa da sua confirmação e fica registrada na auditoria.
+            Quando você usa o chat, os relatórios ou a categorização por IA, o app envia ao Google Gemini (ou ao OpenRouter, se ele for o provedor configurado) a sua pergunta, os totais do mês e os lançamentos necessários: data, valor, categoria e descrição. CPF, telefone, e-mail, chave Pix e nomes de pessoas em transferências são ocultados antes do envio, mas um nome em formato incomum pode passar. Para interromper o envio, desmarque "Processamento por IA" em Consentimentos, nesta página.
           </p>
         </div>
       </section>
