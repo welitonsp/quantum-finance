@@ -9,12 +9,13 @@ function uniqueId(text: string, pattern: RegExp) {
 function check(condition: unknown): asserts condition {
   if (!condition) throw new Error('Informe incompatível, incompleto ou duplicado. Confira os PDFs originais do mesmo titular e fonte, um por ano.');
 }
+export class AmbiguousIncomeSignError extends Error {}
+
 function values(section: string, count: number) {
+  // Após a união das células, um hífen do rótulo e um sinal de menos podem ser idênticos.
+  if (/[-−(] ?\*+ ?\d/.test(section)) throw new AmbiguousIncomeSignError('Sinal ambíguo antes do valor.');
   const matches = Array.from(section.matchAll(amount), match => {
     // A extração une células com espaços. Preserve títulos numerados como "3. Diárias".
-    // O PDF pode separar o sinal dos asteriscos em duas células. Os espaços já foram normalizados.
-    const prefix = section.slice(Math.max(0, match.index - 2), match.index);
-    check(!/[-−(] ?$/.test(prefix));
     const tail = section.slice(match.index + match[0].length);
     check(!/^\s+(?:[.,]\d|[%+−-](?=\s|$)|[-+−]?\d+(?:\.\d{3})*(?:,\d+)?(?=\s|\*|$))/.test(tail));
     return Number(match[1]?.replace(/[.,]/g, ''));

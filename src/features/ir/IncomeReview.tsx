@@ -1,7 +1,7 @@
 import DocumentComparison from './DocumentComparison';
 import { useState } from 'react';
 import { formatBRL } from '../../shared/types/money';
-import { parseIncomeFiles } from './tax/goIncome';
+import { AmbiguousIncomeSignError, parseIncomeFiles } from './tax/goIncome';
 import type { PayrollTaxPrefill } from './tax/fromPayrollSummary';
 
 export default function IncomeReview({ payroll }: { payroll: PayrollTaxPrefill | undefined }) {
@@ -25,7 +25,11 @@ export default function IncomeReview({ payroll }: { payroll: PayrollTaxPrefill |
         texts.push(pages.flat().map(cell => cell.text).join(' '));
       }
       setRows(parseIncomeFiles(texts));
-    } catch {
+    } catch (error) {
+      if (error instanceof AmbiguousIncomeSignError) {
+        setError('Há um sinal antes de um valor. Confira no PDF original se ele indica um valor negativo ou apenas separa o texto. Nenhum informe deste lote foi importado.');
+        return;
+      }
       setError('Confira os PDFs originais de Goiás, sem senha, da mesma pessoa e fonte, com um informe por ano. Tente um arquivo por vez.');
     } finally {
       setBusy(false);

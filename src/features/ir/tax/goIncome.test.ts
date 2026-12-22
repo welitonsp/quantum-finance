@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseIncomeFiles } from './goIncome';
+import { AmbiguousIncomeSignError, parseIncomeFiles } from './goIncome';
 
 const plan = 'Plano de Saúde - IPASGO - CNPJ 00.000.000/0001-00 ***120,50';
 const portal = 'Os valores relativos ao Plano de Saúde-Ipasgo poderão ser obtidos no Portal do Beneficiário';
@@ -57,8 +57,8 @@ describe('Informe de rendimentos de Goiás', () => {
     });
   it.each(['- ', '−\u00a0', '(\n'])('recusa sinal em célula separada no início do quadro (%s)', prefix => {
     const raw = sample(2021);
-    for (const value of ['***50.000,00', '***999,00', '***120,50']) {
-      expect(() => parseIncomeFiles([raw.replace(value, prefix + value)])).toThrow();
+    for (const value of ['***50.000,00', '***999,00', '***120,50', '***900,50']) {
+      expect(() => parseIncomeFiles([raw.replace(value, prefix + value)])).toThrow(AmbiguousIncomeSignError);
     }
   });
   it('recusa exercício inconsistente, quadro ausente ou valor perdido', () => {

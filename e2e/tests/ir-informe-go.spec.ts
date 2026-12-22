@@ -24,6 +24,8 @@ Plano de saude - IPASGO 22.222.222/2222-22 *100,00
   // A célula seguinte não pode ser descartada ao interpretar o valor.
   await documentPage.setContent(template.replace('*1.000,00', '*1.000,00    ,01'));
   const fragmented = { ...file, name: 'fragmentado.pdf', buffer: await documentPage.pdf() };
+  await documentPage.setContent(template.replace('*1.000,00', '-    *1.000,00'));
+  const signed = { ...file, name: 'sinal.pdf', buffer: await documentPage.pdf() };
   await documentPage.close();
 
   await page.goto('/');
@@ -37,8 +39,13 @@ Plano de saude - IPASGO 22.222.222/2222-22 *100,00
   await input.setInputFiles(fragmented);
   await expect(error).toBeVisible();
   await expect(annual).toHaveCount(0);
+  const signWarning = page.getByText(/Há um sinal antes de um valor/);
+  await input.setInputFiles(signed);
+  await expect(signWarning).toBeVisible();
+  await expect(annual).toHaveCount(0);
   await input.setInputFiles(file);
   await annual.click();
+  await expect(signWarning).toHaveCount(0);
   await expect(error).toHaveCount(0);
   await expect(page.getByText(/quanto você pagou e quanto o patrocinador pagou/)).toBeVisible();
   const pension = annual.locator('..').getByText('Previdência complementar e Fapi', { exact: true }).locator('..');
