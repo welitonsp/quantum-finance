@@ -46,6 +46,11 @@ export function checkReceipt(raw: string, row: PaymentRow): ReceiptCheck {
 
 // A descrição apenas orienta a revisão. Nenhuma classificação gera dedução.
 function screenService(text: string, kind: PaymentRow['kind']) {
+  // A indicação explícita de falta de detalhamento prevalece sobre o nome do serviço.
+  const missingDetail = /\bSEM (?:DISCRIMINACAO|DETALHAMENTO)(?: (?:DE |DOS? |DAS? )?(?:ITENS|SERVICOS?|DESPESAS?|VALOR(?:ES)?)\b|(?=[.;,]|$))/;
+  const notDetailed = /\b(?:ITENS|SERVICOS?|DESPESAS?|VALOR(?:ES)?) NAO (?:DISCRIMINAD[OA]S?|DETALHAD[OA]S?)\b/;
+  if (missingDetail.test(text) || notDetailed.test(text))
+    return { review: true, message: 'Solicite o detalhamento dos itens antes de considerar o valor integral.' };
   if (kind === 'education') {
     if (/\b(MATERIAL ESCOLAR|MATERIAIS ESCOLARES|TRANSPORTE ESCOLAR|TRANSPORTES ESCOLARES|UNIFORMES?|CURSOS? DE (?:IDIOMAS?|INGLES)|AULA PARTICULAR|AULAS PARTICULARES)\b/.test(text))
       return { review: true, message: 'Separe material, transporte, uniforme e cursos livres da mensalidade escolar.' };

@@ -46,3 +46,14 @@ it.each(['medicamentos', 'farmácias', 'reembolsos'])('mantém conta médica com
   expect(check.screening).toContain('hospitalar');
   expect(check.needsItemization).toBe(true);
 });
+
+it.each([
+  { description: 'Consulta médica sem discriminação dos itens', kind: 'health' as const },
+  { description: 'Ensino fundamental com despesas não detalhadas', kind: 'education' as const },
+  { description: 'Consulta médica sem detalhamento.', kind: 'health' as const },
+])('prioriza o aviso de falta de detalhamento em $description', ({ description, kind }) => {
+  const text = kind === 'education' ? receipt.replace('Paciente', 'Aluno') : receipt;
+  const check = checkReceipt(text + ' ' + description, { ...row, kind });
+  expect(check.needsItemization).toBe(true);
+  expect(check.issues.length).toBeGreaterThan(0);
+});
