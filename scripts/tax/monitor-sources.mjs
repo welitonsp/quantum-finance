@@ -39,14 +39,40 @@ export function compare(previous, current) {
 async function fetchText(url) {
   const res = await fetch(url, { signal: AbortSignal.timeout(30_000), headers: { 'user-agent': 'quantum-finance-tax-monitor' } });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return pageText(await res.text());
+  const text = pageText(await res.text());
+  if (!text) throw new Error('página sem texto');
+  return text;
 }
 
-function selfTest() {
+async function collect(sources, previous, read = fetchText) {
+  const current = { ...previous };
+  const failures = [];
+  for (const s of sources) {
+    try {
+      current[s.id] = sha256(await read(s.url));
+    } catch {
+      // Preserve o último hash válido. Nunca use uma falha como nova referência.
+      failures.push(s.id);
+    }
+  }
+  return { current, failures, changed: compare(previous, current) };
+}
+
+async function selfTest() {
   assert.equal(pageText('<p>Art.&nbsp;1º</p><script>x()</script>  <b>texto</b>'), 'Art. 1º texto');
   assert.equal(pageText('<div>a</div>\n\n<div>b</div>'), pageText('<span>a</span> <span>b</span>'));
   assert.deepEqual(compare({ A: '1', B: '2' }, { A: '1', B: '3', C: '9' }), ['B']);
   assert.deepEqual(compare({}, { A: '1' }), []);
+  const sources = ['A', 'B', 'C'].map(id => ({ id, url: id }));
+  const fail = () => { throw new Error('HTTP 503'); };
+  const partial = await collect(sources, { A: '1', B: '2' }, url => url === 'B' ? 'novo' : fail());
+  assert.deepEqual(partial.current, { A: '1', B: sha256('novo') });
+  assert.deepEqual(partial.changed, ['B']);
+  assert.deepEqual(partial.failures, ['A', 'C']);
+  assert.equal((await collect(sources, {}, fail)).failures.length, 3);
+  const recovered = await collect(sources, partial.current, () => 'novo');
+  assert.deepEqual(recovered.changed, ['A']);
+  assert.deepEqual(recovered.failures, []);
   console.log('self-test ok');
 }
 
@@ -56,16 +82,7 @@ async function main() {
   if (!statePath || !reportPath) throw new Error('uso: monitor-sources.mjs <estado.json> <relatorio.md>');
   const { sources } = JSON.parse(readFileSync(new URL('../../docs/tax/monitored-sources.json', import.meta.url), 'utf8'));
   const previous = existsSync(statePath) ? JSON.parse(readFileSync(statePath, 'utf8')) : {};
-  const current = { ...previous };
-  const failures = [];
-  for (const s of sources) {
-    try {
-      current[s.id] = sha256(await fetchText(s.url));
-    } catch (e) {
-      failures.push(`${s.label}: ${e instanceof Error ? e.message : 'falha'}`);
-    }
-  }
-  const changed = compare(previous, current);
+  const { current, failures, changed } = await collect(sources, previous);
   writeFileSync(statePath, JSON.stringify(current, null, 2));
   const byId = Object.fromEntries(sources.map(s => [s.id, s]));
   const lines = [];
@@ -76,7 +93,8 @@ async function main() {
   }
   writeFileSync(reportPath, lines.join('\n'));
   console.log(`fontes: ${sources.length} · mudaram: ${changed.length} · falhas: ${failures.length}`);
-  for (const f of failures) console.log(`falha: ${f}`);
+  for (const id of failures) console.error(`::error::IRPF — coleta incompleta em ${id}`);
+  if (failures.length) process.exitCode = 1;
 }
 
 main().catch(e => { console.error(e instanceof Error ? e.message : e); process.exit(1); });

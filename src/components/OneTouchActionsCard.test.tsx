@@ -18,12 +18,13 @@ vi.mock('../hooks/useAgentAction', () => ({
   useAgentAction: () => ({ status: 'idle', error: null, runAction, reset }),
 }));
 
-function Fixture() {
+function Fixture({ cardId }: { cardId?: string } = {}) {
   const { togglePrivacy } = usePrivacy();
   const task: RecurringTask = {
     id: 'mensal-teste', description: 'Conta fictícia', value: 45.67,
     value_cents: 4567 as Centavos, category: 'Moradia', type: 'saida',
     frequency: 'mensal', dueDay: new Date().getDate(), active: true,
+    ...(cardId ? { cardId } : {}),
   };
   return (
     <>
@@ -41,6 +42,29 @@ describe('OneTouchActionsCard', () => {
   beforeEach(() => {
     localStorage.clear();
     vi.resetAllMocks();
+  });
+
+  it('despesa fixa no cartão lança a compra no mesmo cartão', async () => {
+    runAction.mockResolvedValue({ id: 'lancamento-ficticio', decisionId: null });
+    mark.mockResolvedValue(undefined);
+    render(<PrivacyProvider><Fixture cardId="cartao-ficticio" /></PrivacyProvider>);
+    fireEvent.click(screen.getByRole('button', { name: 'Registrar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar' }));
+    await waitFor(() => expect(mark).toHaveBeenCalledTimes(1));
+    const proposal = runAction.mock.calls[0]?.[0] as { kind: string; payload: Record<string, unknown> };
+    expect(proposal.kind).toBe('register_purchase');
+    expect(proposal.payload).toMatchObject({ cardId: 'cartao-ficticio', amountCents: 4567 });
+  });
+
+  it('despesa fixa sem cartão não manda cartão', async () => {
+    runAction.mockResolvedValue({ id: 'lancamento-ficticio', decisionId: null });
+    mark.mockResolvedValue(undefined);
+    render(<PrivacyProvider><Fixture /></PrivacyProvider>);
+    fireEvent.click(screen.getByRole('button', { name: 'Registrar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar' }));
+    await waitFor(() => expect(mark).toHaveBeenCalledTimes(1));
+    const proposal = runAction.mock.calls[0]?.[0] as { payload: Record<string, unknown> };
+    expect(proposal.payload).not.toHaveProperty('cardId');
   });
 
   it('oculta a lista e descarta a prévia não confirmada ao ligar a privacidade', () => {

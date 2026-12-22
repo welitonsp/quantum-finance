@@ -95,6 +95,7 @@ vi.mock('react-hot-toast', () => ({
 // ─── Import após mocks ────────────────────────────────────────────────────────
 
 import ImportButton from '../ImportButton';
+import { NavigationProvider, useNavigation } from '../../../contexts/NavigationContext';
 import type { Transaction } from '../../../shared/types/transaction';
 
 // ─── Factory ──────────────────────────────────────────────────────────────────
@@ -260,6 +261,59 @@ describe('ImportButton — confirmação do pagamento de fatura', () => {
   });
 });
 
+describe('ImportButton — fatura importada no cartão', () => {
+  const card = { id: 'c1', name: 'PERSONALITE', closingDay: 29, dueDay: 10, limit: 1_000_000, active: true };
+  const fatura = [
+    { id: 'mercado', description: 'SUPERMERCADO', value_cents: 12_000, type: 'saida', category: 'Outros', date: '2026-11-10', source: 'pdf', account: 'cartao_credito' },
+    { id: 'parcela', description: 'LOJA 03/10', value_cents: 5_000, type: 'saida', category: 'Outros', date: '2026-05-12', source: 'pdf', account: 'cartao_credito' },
+    { id: 'pagamento', description: 'PAGAMENTO EFETUADO', value_cents: 609_384, type: 'entrada', category: 'Outros', date: '2026-11-30', source: 'pdf', account: 'cartao_credito' },
+  ];
+
+  it('sugere o cartão e a fatura, lança as compras no cartão e deixa o pagamento de fora', async () => {
+    accountsMock.mockReturnValue([{ id: 'acc-a', name: 'Conta corrente', type: 'corrente' }]);
+    cardsMock.mockReturnValue([card]);
+    parseMock.mockResolvedValue(fatura.map(row => ({ ...row })));
+    const save = vi.fn().mockResolvedValue({ added: 2, duplicates: 0 });
+    render(<ImportButton uid="uid-test" existingTransactions={[]} onImportTransactions={save} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Importar arquivo de extrato' }));
+    fireEvent.drop(screen.getByRole('button', { name: 'Importar arquivo de extrato bancário' }), {
+      dataTransfer: { files: [new File(['fatura fictícia'], 'fatura.pdf', { type: 'application/pdf' })] },
+    });
+    expect(await screen.findByLabelText('Onde lançar')).toHaveValue('card:c1');
+    expect(screen.getByLabelText('De qual fatura é o arquivo')).toHaveValue('2026-10');
+    fireEvent.click(screen.getByRole('button', { name: 'Conferir extrato' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Revisar vínculos' }));
+    expect(screen.getByText(/1 pagamento da fatura ficou de fora/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Importar 2 transações' }));
+    await waitFor(() => expect(save).toHaveBeenCalledOnce());
+    const saved = save.mock.calls[0]?.[0] as Transaction[];
+    expect(saved.map(tx => [tx.description, tx.date, tx.cardId, tx.accountId])).toEqual([
+      ['SUPERMERCADO', '2026-11-10', 'c1', undefined],
+      ['LOJA 03/10', '2026-11-12', 'c1', undefined],
+    ]);
+  });
+
+  it('com destino conta, a fatura entra na conta como antes', async () => {
+    accountsMock.mockReturnValue([{ id: 'acc-a', name: 'Conta corrente', type: 'corrente' }]);
+    cardsMock.mockReturnValue([card]);
+    parseMock.mockResolvedValue(fatura.slice(0, 1).map(row => ({ ...row })));
+    const save = vi.fn().mockResolvedValue({ added: 1, duplicates: 0 });
+    render(<ImportButton uid="uid-test" existingTransactions={[]} onImportTransactions={save} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Importar arquivo de extrato' }));
+    fireEvent.drop(screen.getByRole('button', { name: 'Importar arquivo de extrato bancário' }), {
+      dataTransfer: { files: [new File(['fatura fictícia'], 'fatura.pdf', { type: 'application/pdf' })] },
+    });
+    fireEvent.change(await screen.findByLabelText('Onde lançar'), { target: { value: 'acc-a' } });
+    expect(screen.queryByLabelText('De qual fatura é o arquivo')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Conferir extrato' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Revisar vínculos' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Importar 1 transação' }));
+    await waitFor(() => expect(save).toHaveBeenCalledOnce());
+    expect(save.mock.calls[0]?.[0]?.[0]).toMatchObject({ accountId: 'acc-a' });
+    expect(save.mock.calls[0]?.[0]?.[0]).not.toHaveProperty('cardId');
+  });
+});
+
 describe('ImportButton — conferência por conta de extrato', () => {
   it.each(['acc-a', 'acc-b'])('só trata como duplicata na conta de destino %s', async (target) => {
     accountsMock.mockReturnValue([
@@ -283,7 +337,7 @@ describe('ImportButton — conferência por conta de extrato', () => {
     fireEvent.drop(screen.getByRole('button', { name: 'Importar arquivo de extrato bancário' }), {
       dataTransfer: { files: [new File(['fictício'], 'ficticio.ofx')] },
     });
-    fireEvent.change(await screen.findByLabelText('Conta do extrato'), { target: { value: target } });
+    fireEvent.change(await screen.findByLabelText('Onde lançar'), { target: { value: target } });
     fireEvent.click(screen.getByRole('button', { name: 'Conferir extrato' }));
 
     if (target === 'acc-a') {
@@ -312,7 +366,7 @@ it('explica como reexportar um OFX misto sem chegar à escolha de conta ou à gr
     dataTransfer: { files: [new File(['ambiente fictício'], 'misto.ofx')] },
   });
   expect(await screen.findByRole('alert')).toHaveTextContent(/Exporte um arquivo separado por conta/);
-  expect(screen.queryByLabelText('Conta do extrato')).not.toBeInTheDocument();
+  expect(screen.queryByLabelText('Onde lançar')).not.toBeInTheDocument();
   expect(reconcileHistoryMock).not.toHaveBeenCalled();
   expect(save).not.toHaveBeenCalled();
 });
@@ -339,7 +393,7 @@ it.each([
   expect(alert).toHaveTextContent(code === 'OFX_UNSUPPORTED_CURRENCY' ? /Exporte um extrato em reais/ : /Baixe um novo extrato no banco/);
   expect(alert).toHaveTextContent(/Nenhum lançamento foi importado/);
   expect(alert).not.toHaveTextContent(/detalhe interno/);
-  expect(screen.queryByLabelText('Conta do extrato')).not.toBeInTheDocument();
+  expect(screen.queryByLabelText('Onde lançar')).not.toBeInTheDocument();
   expect(reconcileHistoryMock).not.toHaveBeenCalled();
   expect(save).not.toHaveBeenCalled();
   expect(balanceMock).not.toHaveBeenCalled();
@@ -399,10 +453,10 @@ it.each([
   fireEvent.drop(screen.getByRole('button', { name: 'Importar arquivo de extrato bancário' }), {
     dataTransfer: { files: [new File(['fictício'], 'ficticio.ofx')] },
   });
-  fireEvent.change(await screen.findByLabelText('Conta do extrato'), { target: { value: 'acc-a' } });
+  fireEvent.change(await screen.findByLabelText('Onde lançar'), { target: { value: 'acc-a' } });
   fireEvent.click(screen.getByRole('button', { name: 'Conferir extrato' }));
   expect(await screen.findByRole('alert')).toHaveTextContent(message);
-  expect(screen.getByLabelText('Conta do extrato')).toHaveValue('acc-a');
+  expect(screen.getByLabelText('Onde lançar')).toHaveValue('acc-a');
   expect(screen.queryByRole('button', { name: 'Revisar vínculos' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Ajustar saldo' })).not.toBeInTheDocument();
   expect(save).not.toHaveBeenCalled();
@@ -434,7 +488,7 @@ describe('ImportButton — ajuste de saldo OFX', () => {
     fireEvent.drop(screen.getByRole('button', { name: 'Importar arquivo de extrato bancário' }), {
       dataTransfer: { files: [new File(['fictício'], 'ficticio.ofx')] },
     });
-    fireEvent.change(await screen.findByLabelText('Conta do extrato'), { target: { value: 'acc-a' } });
+    fireEvent.change(await screen.findByLabelText('Onde lançar'), { target: { value: 'acc-a' } });
     fireEvent.click(screen.getByRole('button', { name: 'Conferir extrato' }));
   }
 
@@ -486,7 +540,7 @@ describe('ImportButton — ajuste de saldo OFX', () => {
       { ...first, ...change, id: 'anterior', accountId: 'acc-a' },
     ], save);
     expect(await screen.findByRole('alert')).toHaveTextContent(/já existe nesta conta com outra data ou valor/);
-    expect(screen.getByLabelText('Conta do extrato')).toHaveValue('acc-a');
+    expect(screen.getByLabelText('Onde lançar')).toHaveValue('acc-a');
     expect(screen.queryByRole('button', { name: 'Revisar vínculos' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Ajustar saldo' })).not.toBeInTheDocument();
     expect(save).not.toHaveBeenCalled();
@@ -570,5 +624,38 @@ describe('ImportButton — ajuste de saldo OFX', () => {
     }
     expect(save).not.toHaveBeenCalled();
     if (deleted) expect(balanceMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('Extrato → convite do IR', () => {
+  it.each([true, false])('só oferece revisão após a gravação da despesa (%s)', async committed => {
+    cardsMock.mockReturnValue([]);
+    parseMock.mockResolvedValue([{ id: 'clinica', description: 'Clinica Ficticia', value_cents: 35000,
+      type: 'saida', category: 'Outros', date: '2026-01-03', source: 'csv' }]);
+    const save = vi.fn().mockResolvedValue({ added: Number(committed), duplicates: Number(!committed) });
+    function CurrentSection() { return <output aria-label="Tela selecionada">{useNavigation().currentPage}</output>; }
+    render(<NavigationProvider>
+      <ImportButton uid="uid-test" onImportTransactions={save} />
+      <CurrentSection />
+    </NavigationProvider>);
+    fireEvent.click(screen.getByRole('button', { name: 'Importar arquivo de extrato' }));
+    fireEvent.drop(screen.getByRole('button', { name: 'Importar arquivo de extrato bancário' }), {
+      dataTransfer: { files: [new File(['relatório fictício'], 'ficticio.csv', { type: 'text/csv' })] },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Conferir extrato' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Revisar vínculos' }));
+    expect(screen.queryByRole('button', { name: 'Ver no IR' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Importar 1 transação' }));
+    await screen.findByText('Ingestão Concluída');
+    expect(save).toHaveBeenCalledOnce();
+    expect(screen.getByLabelText('Tela selecionada')).toHaveTextContent('dashboard');
+    if (committed) {
+      fireEvent.click(screen.getByRole('button', { name: 'Ver no IR' }));
+      expect(screen.getByLabelText('Tela selecionada')).toHaveTextContent('ir');
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(save).toHaveBeenCalledOnce();
+    } else {
+      expect(screen.queryByRole('button', { name: 'Ver no IR' })).not.toBeInTheDocument();
+    }
   });
 });

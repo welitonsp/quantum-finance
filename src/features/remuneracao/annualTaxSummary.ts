@@ -135,6 +135,8 @@ export function annualTaxSummary(
   if (income.taxable + income.exempt + income.pending !== composition.gross - decimoTotal) return null;
   return {
     year: payroll.year,
+    monthsToCheck: payroll.months.flatMap((month, i) =>
+      month.payment === 'não liberado' || (!month.gross && !month.discounts) ? [i + 1] : []),
     earnings: { withoutDecimo: composition.gross - decimoTotal, decimo: decimoTotal, unclassified: composition.totals.pending },
     income,
     incomeRows,

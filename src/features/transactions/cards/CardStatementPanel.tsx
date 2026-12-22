@@ -10,6 +10,9 @@ import { getTransactionAbsCentavos, isIncome } from '../../../utils/transactionU
 import { buildCardStatement, defaultInvoice, type CardInvoiceStatus, type CardStatementInvoice } from '../../../lib/cardStatement';
 import { moduleCard } from '../../../shared/components/ui/ModuleLayout';
 import CardCharts from './CardCharts';
+import CardInvoiceBreakdown from './CardInvoiceBreakdown';
+import CardLimitStrip from './CardLimitStrip';
+import CardMerchants from './CardMerchants';
 import { invoiceCompetenciaForDate } from '../../../lib/cardProjection';
 
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
@@ -79,6 +82,8 @@ export default function CardStatementPanel({ card, transactions, todayISO, onClo
         </button>
       </div>
 
+      <CardLimitStrip card={card} todayISO={todayISO} />
+
       {invoices.length === 0 || !selected ? (
         <p role="status" className="rounded-xl border border-quantum-border bg-quantum-bgSecondary p-4 text-sm text-quantum-fgMuted">
           Nenhuma compra ou pagamento ligado a este cartão ainda. Quando você lançar compras no cartão, ou ligar um pagamento de fatura a ele, as faturas aparecem aqui.
@@ -130,6 +135,12 @@ export default function CardStatementPanel({ card, transactions, todayISO, onClo
               ))}
             </dl>
 
+            {selected.withoutDetail && (
+              <p className="text-xs text-quantum-fgMuted">
+                As compras desta fatura não estão no Quantum. Por isso o valor pago continua contando como gasto no mês do pagamento; quando você lançar ou importar as compras, ele passa a ser só a quitação da fatura.
+              </p>
+            )}
+
             {selected.status === 'sem-pagamento' && (
               <p className="text-xs text-quantum-fgMuted">
                 Nenhum pagamento está ligado a esta fatura no Quantum. Se você pagou pelo banco, ligue o pagamento a ela para a conta e o cartão baterem.
@@ -145,6 +156,8 @@ export default function CardStatementPanel({ card, transactions, todayISO, onClo
                 <Banknote className="h-3.5 w-3.5" aria-hidden="true" /> Pagar {invoiceTitle(selected).toLowerCase()}
               </button>
             )}
+
+            <CardInvoiceBreakdown invoices={invoices} selected={selected} title={invoiceTitle(selected)} />
 
             <div>
               <h4 className="mb-1.5 text-xs font-semibold text-quantum-fg">Compras desta fatura</h4>
@@ -179,6 +192,8 @@ export default function CardStatementPanel({ card, transactions, todayISO, onClo
               title={invoiceTitle(selected)}
               currentCompetencia={invoiceCompetenciaForDate(todayISO, card.closingDay)}
             />
+
+            <CardMerchants invoices={invoices} currentCompetencia={invoiceCompetenciaForDate(todayISO, card.closingDay)} />
 
             {selected.payments.length > 0 && (
               <div>

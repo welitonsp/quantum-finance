@@ -317,3 +317,17 @@ it('triagem de altas rendas soma 13º e demais rendimentos uma única vez, antes
   expect(computeAnnualAdjustment({ ...input, otherIncomeCents: 2_000_001 }).best).toBeNull();
   expect(() => computeAnnualAdjustment({ ...input, otherIncomeCents: -1 })).toThrow(RangeError);
 });
+
+it('HT01: exercício 2027 não habilita o ano-calendário 2027 sem pacote', () => {
+  expect(rulesFor(2026)?.fiscalYear).toBe(2027);
+  expect(rulesFor(2027)).toBeNull();
+  const input = { calendarYear: 2027, taxableIncomeCents: 600_000 };
+  expect(computeMonthlyWithholding(input)).toMatchObject({
+    status: 'blocked', ruleVersion: null, taxCents: 0,
+  });
+  expect(computeAnnualAdjustment({ ...input, withholdingCents: 12_300 })).toMatchObject({
+    status: 'blocked', fiscalYear: null, ruleVersion: null,
+    best: null, complete: null, simplified: null,
+    projectedRefundCents: 0, projectedTaxDueCents: 0,
+  });
+});

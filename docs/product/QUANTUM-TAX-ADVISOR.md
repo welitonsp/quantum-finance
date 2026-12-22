@@ -123,6 +123,8 @@ O motor já recebe totais da folha e campos manuais. A comparação familiar atu
 
 ### Extrato → IR: usar o pagamento sem lançar de novo (TAX-013/021)
 
+**Estado em 22/12/2026:** o fluxo principal foi integrado pelos #1091 e #1100; os requisitos abaixo são critérios de produto e de aceite, não uma declaração de homologação integral. O checklist único TX01 ainda exige homologação autenticada (dados sintéticos) e conferência de persistência e confirmação em lote. Nenhuma migração é autorizada por esta documentação.
+
 **Experiência.** A importação bancária segue normalmente. Após gravar as movimentações, mostrar só um resumo opcional quando houver sugestões: “Encontramos possíveis despesas para o IR” → **Ver no IR**. Não fazer a pessoa classificar uma lista no importador. No IR, exibir um cartão compacto **Pagamentos do extrato** para o ano selecionado, com contagem de sugestões, resumo do que já entrou na simulação e dois jeitos de agir:
 
 1. **Revisar sugestões.** O reconhecimento inicial de saúde e educação reaproveita a triagem existente. Mostrar data, estabelecimento, valor e motivo da sugestão. Revisar beneficiário, comprovante e valores quando necessário. Permitir confirmar vários pagamentos selecionados e sem pendências de uma vez, ignorar ou desfazer. Itens ambíguos ficam para conferência, nunca pré-marcados para inclusão.
