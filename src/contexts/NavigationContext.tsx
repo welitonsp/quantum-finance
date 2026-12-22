@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useCallback, type ReactNode } from 'react';
+import { createContext, useContext, useState, useCallback, useEffect, type ReactNode } from 'react';
 
 interface NavigationContextValue {
   currentPage:    string;
@@ -13,6 +13,27 @@ interface NavigationContextValue {
   handleNextMonth: () => void;
 }
 
+const HOME = 'dashboard';
+
+/** Telas que podem ser abertas pelo endereço (`#/accounts`). Qualquer outra cai em Hoje. */
+const ADDRESSABLE_PAGES = new Set([
+  HOME, 'history', 'accounts', 'cards', 'recurring', 'copilot', 'quantum', 'anti-tarifa',
+  'reports', 'timeline', 'calendar', 'remuneracao', 'remuneracao-anual', 'ir',
+  'planning', 'debts', 'gemelo', 'simulation', 'purchase-simulator',
+  'cofre', 'shared-finance', 'shopping', 'patrimonio',
+]);
+
+/** Só o formato `#/tela` é nosso: `#access_token=...` e afins são do login e ficam intactos. */
+function pageFromAddress(): string {
+  const page = /^#\/([a-z-]+)$/.exec(window.location.hash)?.[1];
+  return page && ADDRESSABLE_PAGES.has(page) ? page : HOME;
+}
+
+function addressFor(page: string): string {
+  const base = window.location.pathname + window.location.search;
+  return page === HOME ? base : `${base}#/${page}`;
+}
+
 const NavigationContext = createContext<NavigationContextValue | undefined>(undefined);
 
 export const useOptionalNavigation = () => useContext(NavigationContext);
@@ -24,10 +45,27 @@ export const useNavigation = (): NavigationContextValue => {
 };
 
 export const NavigationProvider = ({ children }: { children: ReactNode }) => {
-  const [currentPage,  setCurrentPage]  = useState('dashboard');
+  const [currentPage,  setPage]         = useState(pageFromAddress);
   const [currentMonth, setCurrentMonth] = useState(new Date().getMonth() + 1);
   const [currentYear,  setCurrentYear]  = useState(new Date().getFullYear());
   const [activeModule, setActiveModule] = useState('geral');
+
+  // Cada tela entra no histórico do navegador: voltar retorna à tela anterior em
+  // vez de sair do app, e recarregar mantém a tela. O endereço leva só o nome dela.
+  const setCurrentPage = useCallback((page: string) => {
+    if (page !== pageFromAddress()) window.history.pushState(null, '', addressFor(page));
+    setPage(page);
+  }, []);
+
+  useEffect(() => {
+    const syncFromAddress = () => setPage(pageFromAddress());
+    window.addEventListener('popstate', syncFromAddress);
+    return () => {
+      window.removeEventListener('popstate', syncFromAddress);
+      // Fim da sessão: a próxima pessoa a entrar neste aparelho começa em Hoje.
+      if (pageFromAddress() !== HOME) window.history.replaceState(null, '', addressFor(HOME));
+    };
+  }, []);
 
   const handlePrevMonth = useCallback(() => {
     if (currentMonth === 1) { setCurrentMonth(12); setCurrentYear(y => y - 1); }
