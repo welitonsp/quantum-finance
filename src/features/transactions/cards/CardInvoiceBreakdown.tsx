@@ -59,7 +59,7 @@ function CategoryRow({ line, open, onToggle }: { line: CategoryLine; open: boole
           <span className={`block h-2 rounded-full ${barClass(line.category)}`} style={{ width: `${Math.max(line.sharePct, line.cents > 0 ? 2 : 0)}%` }} />
         </span>
         {(line.previousCents !== null || line.averageCents !== null) && (
-          <span className="flex flex-wrap gap-x-3 gap-y-0.5 text-[11px]">
+          <span className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs">
             <Change value={line.cents} base={line.previousCents} label="anterior" />
             {line.averageCents !== null && line.averageCents > 0 && (
               <span className="text-quantum-fgMuted">média {brl(line.averageCents)}</span>

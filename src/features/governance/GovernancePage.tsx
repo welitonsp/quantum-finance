@@ -35,17 +35,17 @@ function DecisionRow({ decision }: { decision: AIDecision }) {
       <Icon className={`w-4 h-4 shrink-0 ${cfg.cls}`} />
       <div className="flex-1 min-w-0">
         <p className="text-xs font-semibold text-quantum-fg truncate">{label}</p>
-        <p className="text-[11px] text-quantum-fgMuted truncate">{decision.question || decision.intent}</p>
+        <p className="text-xs text-quantum-fgMuted truncate">{decision.question || decision.intent}</p>
       </div>
       <div className="flex items-center gap-2 shrink-0">
-        <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${
+        <span className={`text-xs font-semibold px-2 py-0.5 rounded-full border ${
           decision.outcomeStatus === 'applied'
             ? 'border-emerald-500/25 bg-emerald-500/10 text-emerald-400'
             : decision.outcomeStatus === 'reverted'
               ? 'border-amber-500/25 bg-amber-500/10 text-amber-400'
               : 'border-quantum-border bg-quantum-bg/60 text-quantum-fgMuted'
         }`}>{cfg.label}</span>
-        <span className="text-[11px] text-quantum-fgMuted font-mono">{dateStr}</span>
+        <span className="text-xs text-quantum-fgMuted font-mono">{dateStr}</span>
       </div>
     </div>
   );
@@ -88,11 +88,11 @@ export default function GovernancePage({ uid, onOpenCategories }: Props) {
         subtitle="Privacidade (LGPD), auditoria, histórico de alterações e permissões da IA"
       />
 
-      {/* Selo de Integridade */}
+      {/* Proteção dos seus dados */}
       <section aria-labelledby="integrity-heading">
         <div className="flex items-center gap-2 mb-4">
           <Award className="w-4 h-4 text-quantum-fgMuted" />
-          <h2 id="integrity-heading" className="text-sm font-semibold text-quantum-fgMuted">Selo de Integridade</h2>
+          <h2 id="integrity-heading" className="text-sm font-semibold text-quantum-fgMuted">Proteção dos seus dados</h2>
         </div>
         <div className={`${moduleCard} p-5`}>
           <div className="flex items-center gap-3 mb-5">
@@ -100,11 +100,11 @@ export default function GovernancePage({ uid, onOpenCategories }: Props) {
               <ShieldFull className="w-5 h-5 text-emerald-400" />
             </div>
             <div>
-              <p className="text-sm font-semibold text-quantum-fg">Sistema Verificável &amp; Auditável</p>
-              <p className="text-xs text-quantum-fgMuted mt-0.5">4 pilares de integridade ativos em produção</p>
+              <p className="text-sm font-semibold text-quantum-fg">Seus dados protegidos e verificáveis</p>
+              <p className="text-xs text-quantum-fgMuted mt-0.5">4 proteções sempre ligadas</p>
             </div>
-            <span className="ml-auto text-[11px] font-semibold px-3 py-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 text-emerald-400">
-              Nível Premium
+            <span className="ml-auto text-xs font-semibold px-3 py-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 text-emerald-400">
+              Ativo
             </span>
           </div>
           <div className="grid grid-cols-2 gap-3">
@@ -114,7 +114,7 @@ export default function GovernancePage({ uid, onOpenCategories }: Props) {
                 <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
                 <span className="text-xs font-semibold text-quantum-fg">Rastreabilidade</span>
               </div>
-              <p className="text-[11px] text-quantum-fgMuted leading-relaxed">Toda alteração nas suas transações fica registrada em um histórico que não pode ser editado (ele só é apagado se você excluir sua conta)</p>
+              <p className="text-xs text-quantum-fgMuted leading-relaxed">Toda alteração nas suas transações fica registrada em um histórico que não pode ser editado (ele só é apagado se você excluir sua conta)</p>
             </div>
             {/* Pilar 2: IA Verificável */}
             <div className="bg-quantum-bg/60 border border-quantum-border rounded-xl p-3.5">
@@ -123,9 +123,9 @@ export default function GovernancePage({ uid, onOpenCategories }: Props) {
                 <span className="text-xs font-semibold text-quantum-fg">IA Verificável</span>
               </div>
               {loadingDecisions ? (
-                <p className="text-[11px] text-quantum-fgMuted">Carregando…</p>
+                <p className="text-xs text-quantum-fgMuted">Carregando…</p>
               ) : (
-                <p className="text-[11px] text-quantum-fgMuted leading-relaxed">
+                <p className="text-xs text-quantum-fgMuted leading-relaxed">
                   {stats.total === 0
                     ? 'Nenhuma decisão registrada ainda'
                     : `${stats.confirmed} confirmada${stats.confirmed !== 1 ? 's' : ''} · ${stats.reverted > 0 ? `${stats.reverted} revertida${stats.reverted !== 1 ? 's' : ''}` : '0 revertidas'}`
@@ -139,7 +139,7 @@ export default function GovernancePage({ uid, onOpenCategories }: Props) {
                 <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
                 <span className="text-xs font-semibold text-quantum-fg">LGPD Ativo</span>
               </div>
-              <p className="text-[11px] text-quantum-fgMuted leading-relaxed">Você pode baixar seus dados ou excluir sua conta a qualquer momento, conforme a LGPD</p>
+              <p className="text-xs text-quantum-fgMuted leading-relaxed">Você pode baixar seus dados ou excluir sua conta a qualquer momento, conforme a LGPD</p>
             </div>
             {/* Pilar 4: Idempotência */}
             <div className="bg-quantum-bg/60 border border-quantum-border rounded-xl p-3.5">
@@ -147,7 +147,7 @@ export default function GovernancePage({ uid, onOpenCategories }: Props) {
                 <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
                 <span className="text-xs font-semibold text-quantum-fg">Sem Duplicidade</span>
               </div>
-              <p className="text-[11px] text-quantum-fgMuted leading-relaxed">Transações e transferências são gravadas uma única vez, mesmo se você tocar duas vezes ou a conexão cair</p>
+              <p className="text-xs text-quantum-fgMuted leading-relaxed">Transações e transferências são gravadas uma única vez, mesmo se você tocar duas vezes ou a conexão cair</p>
             </div>
           </div>
         </div>
@@ -183,9 +183,9 @@ export default function GovernancePage({ uid, onOpenCategories }: Props) {
               <div className="w-1.5 h-1.5 rounded-full bg-quantum-accent/60 mt-1.5 shrink-0" />
               <div className="min-w-0">
                 <p className="text-xs font-semibold text-quantum-fg truncate">{log.title}</p>
-                <p className="text-[11px] text-quantum-fgMuted mt-0.5">{log.subtitle}</p>
+                <p className="text-xs text-quantum-fgMuted mt-0.5">{log.subtitle}</p>
               </div>
-              <span className="text-[11px] text-quantum-fgMuted shrink-0 font-mono">
+              <span className="text-xs text-quantum-fgMuted shrink-0 font-mono">
                 {new Date(log.timestamp).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}
               </span>
             </div>
@@ -219,7 +219,7 @@ export default function GovernancePage({ uid, onOpenCategories }: Props) {
                 <span className={`text-xs ${allowed ? 'text-quantum-fg' : 'text-quantum-fgMuted line-through'}`}>
                   {label}
                 </span>
-                <span className={`ml-auto text-[11px] font-semibold px-2 py-0.5 rounded-full border shrink-0 ${
+                <span className={`ml-auto text-xs font-semibold px-2 py-0.5 rounded-full border shrink-0 ${
                   allowed
                     ? 'text-emerald-400 border-emerald-500/30 bg-emerald-500/10'
                     : 'text-red-400 border-red-500/25 bg-red-500/8'
@@ -229,7 +229,7 @@ export default function GovernancePage({ uid, onOpenCategories }: Props) {
               </div>
             ))}
           </div>
-          <p className="text-[11px] text-quantum-fgMuted mt-4 leading-relaxed border-t border-quantum-border/30 pt-3">
+          <p className="text-xs text-quantum-fgMuted mt-4 leading-relaxed border-t border-quantum-border/30 pt-3">
             A IA nunca altera seus dados sozinha: toda ação sugerida precisa da sua confirmação e fica registrada na auditoria.
           </p>
           <p className="text-xs text-quantum-fgMuted mt-3 leading-relaxed">
@@ -263,11 +263,11 @@ export default function GovernancePage({ uid, onOpenCategories }: Props) {
             <div className="flex items-center gap-2 shrink-0">
               {stats.total > 0 && (
                 <div className="flex items-center gap-1.5">
-                  <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-400">
+                  <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-400">
                     {stats.confirmed} aplicadas
                   </span>
                   {stats.reverted > 0 && (
-                    <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-amber-500/10 border border-amber-500/25 text-amber-400">
+                    <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-500/10 border border-amber-500/25 text-amber-400">
                       {stats.reverted} revertidas
                     </span>
                   )}
@@ -319,7 +319,7 @@ export default function GovernancePage({ uid, onOpenCategories }: Props) {
                 <ChevronRight className="w-3.5 h-3.5 text-quantum-fgMuted" />
               </button>
             ) : (
-              <span className="text-[11px] text-quantum-fgMuted px-3 py-1.5 border border-quantum-border rounded-xl">
+              <span className="text-xs text-quantum-fgMuted px-3 py-1.5 border border-quantum-border rounded-xl">
                 Em Configurações (⚙️)
               </span>
             )}
@@ -376,7 +376,7 @@ export default function GovernancePage({ uid, onOpenCategories }: Props) {
             <p className="text-xs text-red-400/70 mt-2">{pushError}</p>
           )}
           {!pushSupported && (
-            <p className="text-[11px] text-quantum-fgMuted mt-3 border-t border-quantum-border/30 pt-3">
+            <p className="text-xs text-quantum-fgMuted mt-3 border-t border-quantum-border/30 pt-3">
               As notificações dependem de um navegador compatível e ainda não estão disponíveis em todos os aparelhos.
             </p>
           )}

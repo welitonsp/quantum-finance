@@ -586,7 +586,7 @@ export default function TransactionsManager({
             </div>
           ))}
           {subscriptionAlerts.length > 3 && (
-            <p className="text-[11px] text-amber-400/70">+{subscriptionAlerts.length - 3} outros alertas</p>
+            <p className="text-xs text-amber-400/70">+{subscriptionAlerts.length - 3} outros alertas</p>
           )}
         </div>
       )}

@@ -130,7 +130,7 @@ function MacroSlider({ label, value, min, max, step = 1, unit, hint, onChange }:
                   
                    [&::-webkit-slider-thumb]:cursor-pointer"
       />
-      <div className="flex justify-between text-[11px] text-quantum-fgMuted">
+      <div className="flex justify-between text-xs text-quantum-fgMuted">
         <span>{min}{unit}</span><span>{max}{unit}</span>
       </div>
     </div>
@@ -183,7 +183,7 @@ function DnaCell({ label, value, sign, accent, isPrivacyMode, Icon }: DnaCardPro
     <div className="bg-quantum-card/60 border border-quantum-border rounded-xl px-4 py-3">
       <div className="flex items-center gap-1.5 mb-1">
         {Icon && <Icon className={`w-3.5 h-3.5 ${accent}`} />}
-        <span className="text-[11px] font-semibold text-quantum-fgMuted">{label}</span>
+        <span className="text-xs font-semibold text-quantum-fgMuted">{label}</span>
       </div>
       <p className={`text-sm font-semibold font-mono ${accent}`}>
         {isPrivacyMode ? '•••••' : `${prefix}${fmtBRL(value)}`}
@@ -437,7 +437,7 @@ function GemeloFinanceiroSimulation({
         transition={{ type: 'spring', stiffness: 300, damping: 28 }}
         className="quantum-page-workspace max-w-[1800px] mx-auto px-4 md:px-6 py-8 space-y-6"
       >
-        <ModuleHeader icon={Dna} title="Gêmeo Financeiro" subtitle="Digital Twin · Compromissos reais · Monte Carlo" />
+        <ModuleHeader icon={Dna} title="Gêmeo Financeiro" subtitle="Como seu saldo pode evoluir com seus compromissos reais" />
         <div
           role="status"
           className={`${moduleCard} p-10 flex flex-col items-center text-center gap-4`}
@@ -470,7 +470,7 @@ function GemeloFinanceiroSimulation({
       className="quantum-page-workspace max-w-[1800px] mx-auto px-4 md:px-6 py-8 space-y-6"
     >
       <div className="flex items-start justify-between gap-4">
-        <ModuleHeader icon={Dna} title="Gêmeo Financeiro" subtitle="Digital Twin · Compromissos reais · Monte Carlo" />
+        <ModuleHeader icon={Dna} title="Gêmeo Financeiro" subtitle="Como seu saldo pode evoluir com seus compromissos reais" />
         <button
           onClick={runSimulation}
           disabled={isCalculating}
@@ -497,7 +497,7 @@ function GemeloFinanceiroSimulation({
             <Dna className="w-4 h-4 text-quantum-accent" />
             <h3 className="text-xs font-semibold text-quantum-fg">DNA Financeiro</h3>
           </div>
-          <span className="text-[11px] font-mono text-quantum-fgMuted">
+          <span className="text-xs font-mono text-quantum-fgMuted">
             {dna.sources.recurringCount} recorrentes · {dna.sources.activeDebtCount} dívidas · {dna.sources.cardCount} cartões
           </span>
         </div>
@@ -505,10 +505,10 @@ function GemeloFinanceiroSimulation({
         <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
           <DnaCell label="Renda Fixa"       value={dna.fixedIncomeCents}   sign="+" accent="text-emerald-400" isPrivacyMode={isPrivacyMode} Icon={ArrowUpRight} />
           <DnaCell label="Gastos Fixos"     value={dna.fixedExpensesCents} sign="-" accent="text-red-400"     isPrivacyMode={isPrivacyMode} Icon={ArrowDownRight} />
-          <DnaCell label="Dívidas (PMT)"    value={dna.debtPaymentsCents}  sign="-" accent="text-orange-400"  isPrivacyMode={isPrivacyMode} Icon={ArrowDownRight} />
+          <DnaCell label="Parcelas de dívidas"    value={dna.debtPaymentsCents}  sign="-" accent="text-orange-400"  isPrivacyMode={isPrivacyMode} Icon={ArrowDownRight} />
           <DnaCell label="Cartão (média futura)" value={dna.cardCommittedCents} sign="-" accent="text-quantum-fgMuted" isPrivacyMode={isPrivacyMode} Icon={ArrowDownRight} />
           <div className="col-span-2 bg-quantum-card/60 border border-quantum-border rounded-xl px-4 py-3 flex flex-col justify-center">
-            <span className="text-[11px] font-semibold text-quantum-fgMuted mb-1">Resultado Mensal Base</span>
+            <span className="text-xs font-semibold text-quantum-fgMuted mb-1">Resultado Mensal Base</span>
             <div className="flex items-center gap-2">
               <p className={`text-lg font-semibold font-mono ${netPositive ? 'text-emerald-400' : 'text-rose-400'}`}>
                 {isPrivacyMode ? '•••••' : `= ${fmtBRL(dna.netMonthlyCents)}`}
@@ -563,7 +563,7 @@ function GemeloFinanceiroSimulation({
               As prestações estimadas das dívidas são projetadas a partir do próximo mês, apenas pelo número de parcelas restantes. O resultado mensal base é uma referência inicial, não uma despesa permanente nem um calendário exato de vencimentos.
             </p>
           )}
-          <p className="text-[11px] text-quantum-fgMuted">
+          <p className="text-xs text-quantum-fgMuted">
             O resultado base vem dos compromissos confirmados.
             {histStats
               ? ' As médias usadas na projeção consideram apenas meses encerrados.'
@@ -598,7 +598,7 @@ function GemeloFinanceiroSimulation({
             <MacroSlider label="Horizonte"         value={meses}          min={6} max={60} step={6} unit=" meses" hint="Número de meses simulados" onChange={setMeses} />
             <button
               onClick={() => { setInflacao(DEFAULTS.inflacao); setCorteDespesas(DEFAULTS.corteDespesas); setAumentoSalario(DEFAULTS.aumentoSalario); setMeses(DEFAULTS.meses); }}
-              className="w-full py-2 text-[11px] font-semibold text-quantum-fgMuted hover:text-quantum-fg border border-quantum-border hover:border-quantum-border rounded-xl transition-colors"
+              className="w-full py-2 text-xs font-semibold text-quantum-fgMuted hover:text-quantum-fg border border-quantum-border hover:border-quantum-border rounded-xl transition-colors"
             >
               Restaurar Padrões
             </button>
@@ -606,7 +606,7 @@ function GemeloFinanceiroSimulation({
 
           {/* Seção 3 — Cenários Rápidos */}
           <div className={`${moduleCard} p-5 space-y-3`}>
-            <h3 className="text-[11px] font-semibold text-quantum-fgMuted pb-2 border-b border-quantum-border">Cenários Rápidos</h3>
+            <h3 className="text-xs font-semibold text-quantum-fgMuted pb-2 border-b border-quantum-border">Cenários Rápidos</h3>
             {PRESETS.map(preset => {
               const Icon = preset.icon;
               return (
@@ -636,8 +636,8 @@ function GemeloFinanceiroSimulation({
                   <ProbIcon className="w-8 h-8" />
                 </motion.div>
                 <div>
-                  <p className="text-[11px] font-semibold text-quantum-fgMuted mb-1">Probabilidade de Sobrevivência</p>
-                  <p className="text-[11px] text-quantum-fgMuted mb-1">Trajetórias sem saldo negativo no início e nos fechamentos mensais. Não mede déficits dentro do mês.</p>
+                  <p className="text-xs font-semibold text-quantum-fgMuted mb-1">Probabilidade de Sobrevivência</p>
+                  <p className="text-xs text-quantum-fgMuted mb-1">Trajetórias sem saldo negativo no início e nos fechamentos mensais. Não mede déficits dentro do mês.</p>
                     {isCalculating ? (
                       <motion.div key="loading" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
                         <Loader2 className={`w-12 h-12 animate-spin ${probColor.text}`} />
@@ -662,7 +662,7 @@ function GemeloFinanceiroSimulation({
                   <div key={label} className={`bg-quantum-card/60 border ${border} rounded-xl px-4 py-3 min-w-[130px]`}>
                     <div className="flex items-center gap-1.5 mb-1">
                       <Icon className={`w-3.5 h-3.5 ${color}`} />
-                      <span className="text-[11px] font-semibold text-quantum-fgMuted">{label}</span>
+                      <span className="text-xs font-semibold text-quantum-fgMuted">{label}</span>
                     </div>
                     <p className={`text-sm font-semibold font-mono ${color}`}>
                       {isCalculating ? '…' : value === null || value === undefined ? '–' : isPrivacyMode ? '•••••' : fmtBRL(value)}
@@ -677,9 +677,9 @@ function GemeloFinanceiroSimulation({
             <div className="flex items-center justify-between mb-5">
               <div>
                 <h3 className="text-sm font-semibold text-quantum-fg">Cone de Incerteza</h3>
-                <p className="text-[11px] text-quantum-fgMuted">{meses} meses · Distribuição P10 / P50 / P90</p>
+                <p className="text-xs text-quantum-fgMuted">{meses} meses · Distribuição P10 / P50 / P90</p>
               </div>
-              <div className="hidden sm:flex items-center gap-4 text-[11px] text-quantum-fgMuted">
+              <div className="hidden sm:flex items-center gap-4 text-xs text-quantum-fgMuted">
                 {([
                   { color: 'bg-quantum-accent',   label: 'P90 Otimista'   },
                   { color: 'bg-yellow-400', label: 'P50 Provável'   },
@@ -732,7 +732,7 @@ function GemeloFinanceiroSimulation({
               )}
           </div>
 
-          <p className="text-[11px] text-quantum-fgMuted text-center px-4 leading-relaxed">
+          <p className="text-xs text-quantum-fgMuted text-center px-4 leading-relaxed">
             Projeção de Monte Carlo com 1.000 cenários independentes ·
             base construída dos seus compromissos reais (recorrentes, dívidas e parcelas de cartão).
             Não constitui aconselhamento financeiro.

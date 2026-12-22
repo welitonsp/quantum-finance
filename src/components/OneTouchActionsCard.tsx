@@ -322,7 +322,7 @@ function OneTouchActionsCard({ uid, recurringTasks }: Props) {
         </div>
         <div className="min-w-0">
           <h2 className="text-sm font-semibold text-quantum-fg">Ação de 1 Toque</h2>
-          <p className="text-[11px] text-quantum-muted">Recorrentes a vencer — confirme em 1 toque</p>
+          <p className="text-xs text-quantum-muted">Recorrentes a vencer — confirme em 1 toque</p>
         </div>
       </div>
 
@@ -337,7 +337,7 @@ function OneTouchActionsCard({ uid, recurringTasks }: Props) {
               className={`flex items-center gap-3 rounded-lg px-3 py-2 hover:bg-quantum-bg transition-colors ${linkUnconfirmed ? 'flex-wrap' : ''}`}
             >
               <span
-                className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border shrink-0 ${badgeClass(daysUntilDue)}`}
+                className={`text-xs font-semibold px-2 py-0.5 rounded-full border shrink-0 ${badgeClass(daysUntilDue)}`}
               >
                 {dueLabel(daysUntilDue)}
               </span>

@@ -66,7 +66,7 @@ function GoalCard({
           <div>
             <p className="text-sm font-semibold text-quantum-fg leading-tight">{goal.name}</p>
             {days !== null && (
-              <p className={`text-[11px] flex items-center gap-1 mt-0.5 ${days < 30 ? 'text-red-400' : 'text-quantum-fgMuted'}`}>
+              <p className={`text-xs flex items-center gap-1 mt-0.5 ${days < 30 ? 'text-red-400' : 'text-quantum-fgMuted'}`}>
                 <Calendar className="w-2.5 h-2.5" />
                 {days > 0 ? `${days} ${days === 1 ? 'dia restante' : 'dias restantes'}` : days === 0 ? 'Prazo hoje!' : 'Prazo expirado'}
               </p>
@@ -119,7 +119,7 @@ function GoalCard({
           </motion.div>
         ) : (
           <motion.div key="info" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-1">
-            <div className="flex items-center justify-between text-[11px] text-quantum-fgMuted">
+            <div className="flex items-center justify-between text-xs text-quantum-fgMuted">
               <span>
                 <span className="font-semibold text-quantum-fg">{formatBRL(goal.currentCents)}</span>
                 {' / '}
@@ -131,7 +131,7 @@ function GoalCard({
               <span className="font-mono font-semibold">{formatPercent(pct, 0)}</span>
             </div>
             {!done && goal.monthlyContributionNeeded > 0 && (
-              <div className="flex items-center gap-1 text-[11px] text-quantum-fgMuted">
+              <div className="flex items-center gap-1 text-xs text-quantum-fgMuted">
                 <TrendingUp className="w-3 h-3 shrink-0 text-blue-400" />
                 <span>
                   Economize{' '}
@@ -143,7 +143,7 @@ function GoalCard({
               </div>
             )}
             {!done && goal.inflatedTargetCents > goal.targetCents && (
-              <p className="text-[11px] text-quantum-fgMuted" title={`IPCA de referência de ${formatReferenceIpca()} ao ano; não é previsão.`}>
+              <p className="text-xs text-quantum-fgMuted" title={`IPCA de referência de ${formatReferenceIpca()} ao ano; não é previsão.`}>
                 Em valores de hoje: no prazo, a meta vai custar{' '}
                 <span className="font-semibold text-amber-400">{formatBRL(goal.inflatedTargetCents)}</span>
                 {goal.currentCents < goal.inflatedTargetCents && goal.monthlyContributionNeededReal > 0 && (
@@ -285,7 +285,7 @@ export default function GoalsPanel({ uid, ativosCents, monthlyExpensesCents }: P
           </div>
           <div>
             <h3 className="text-sm font-semibold text-quantum-fg">Metas de Poupança</h3>
-            <p className="text-[11px] text-quantum-fgMuted">
+            <p className="text-xs text-quantum-fgMuted">
               {goals.length === 0 ? 'Nenhuma meta definida' : `${goals.length} meta${goals.length > 1 ? 's' : ''}`}
               {ativosCents !== undefined && ativosCents > 0 && (
                 <> · Base: {formatBRL(ativosCents)}</>

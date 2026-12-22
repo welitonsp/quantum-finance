@@ -90,7 +90,7 @@ export function DashboardHero({
               <span className="rounded-full border border-white/25 bg-white/10 px-2 py-0.5 text-[12px] font-semibold text-[#d7eddd]">Hoje</span>
             </div>
             <div className="mt-2 flex flex-wrap items-baseline gap-3">
-              <h1 className="font-mono font-semibold leading-[1.12] tracking-[-0.055em] text-[clamp(30px,3.4vw,54px)] break-words [overflow-wrap:anywhere]">
+              <h1 className="font-mono font-semibold leading-[1.12] tracking-[-0.055em] text-[clamp(26px,9vw,34px)] sm:text-[clamp(30px,3.4vw,54px)] break-words [overflow-wrap:anywhere]">
                 {balanceNotice ? '—' : formatCurrency(saldo)}
               </h1>
             </div>
@@ -125,7 +125,7 @@ export function DashboardHero({
                   <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
                   Entradas (Mês)
                 </p>
-                <p className="mt-0.5 text-lg sm:text-xl font-semibold font-mono tabular-nums text-[#f5fff7] [overflow-wrap:anywhere]">
+                <p className="mt-0.5 text-[clamp(14px,4.6vw,18px)] sm:text-xl font-semibold font-mono tabular-nums text-[#f5fff7] [overflow-wrap:anywhere]">
                   {monthlyTotalsStatus === 'unavailable' ? '—' : formatCurrency(receitas)}
                 </p>
               </div>
@@ -134,17 +134,17 @@ export function DashboardHero({
                   <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
                   Saídas (Mês)
                 </p>
-                <p className="mt-0.5 text-lg sm:text-xl font-semibold font-mono tabular-nums text-[#f5fff7] [overflow-wrap:anywhere]">
+                <p className="mt-0.5 text-[clamp(14px,4.6vw,18px)] sm:text-xl font-semibold font-mono tabular-nums text-[#f5fff7] [overflow-wrap:anywhere]">
                   {monthlyTotalsStatus === 'unavailable' ? '—' : formatCurrency(despesas)}
                 </p>
               </div>
               {showInvestido && (
                 <div className="col-span-2 sm:col-span-1 min-w-0" title="Aplicações menos resgates: não contam como entrada nem saída">
                   <p className="text-[12px] font-medium text-[#d7eddd]">Investido (Mês)</p>
-                  <p className="mt-0.5 text-lg sm:text-xl font-semibold font-mono tabular-nums text-[#f5fff7] [overflow-wrap:anywhere]">
+                  <p className="mt-0.5 text-[clamp(14px,4.6vw,18px)] sm:text-xl font-semibold font-mono tabular-nums text-[#f5fff7] [overflow-wrap:anywhere]">
                     {formatCurrency(investido)}
                   </p>
-                  <p className="text-[11px] text-[#d7eddd]">Fora de entradas e saídas</p>
+                  <p className="text-xs text-[#d7eddd]">Fora de entradas e saídas</p>
                 </div>
               )}
             </div>

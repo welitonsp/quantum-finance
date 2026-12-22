@@ -234,14 +234,14 @@ export default function ProactiveBriefing({
           <div className="flex items-center gap-2 flex-wrap">
             <span className="text-sm font-semibold text-quantum-fg">Briefing IA</span>
             {!aiLoading && briefing && (
-              <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${cfg.badgeClass}`}>
+              <span className={`text-xs font-semibold px-2 py-0.5 rounded-full border ${cfg.badgeClass}`}>
                 <SevIcon className="inline w-3 h-3 mr-1 -mt-0.5" />
                 {cfg.label}
               </span>
             )}
           </div>
           {aiLoading && (
-            <p className="text-[11px] text-quantum-accent animate-pulse mt-0.5">
+            <p className="text-xs text-quantum-accent animate-pulse mt-0.5">
               Quantum AI a analisar padrões…
             </p>
           )}
@@ -305,7 +305,7 @@ export default function ProactiveBriefing({
                       <p role="status" className="text-xs text-quantum-fgMuted">Simulação probabilística indisponível.</p>
                     ) : monteCarloData.insight ? (
                       <div className="rounded-xl border border-quantum-border/60 bg-quantum-bg/40 p-3 space-y-2">
-                        <p className="text-[11px] font-semibold text-quantum-fgMuted">
+                        <p className="text-xs font-semibold text-quantum-fgMuted">
                           Previsão Monte Carlo · 30 dias
                         </p>
                         <p className="text-sm text-quantum-fg leading-relaxed">

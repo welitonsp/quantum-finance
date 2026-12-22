@@ -1,5 +1,5 @@
 import type { SpendingPower } from '../../hooks/useSpendingPower';
-export type SpendingPowerSnapshot = Pick<SpendingPower, 'availableCents' | 'saldoCents' | 'pendingCommitmentsCents' | 'cardInvoiceCents'>;
+export type SpendingPowerSnapshot = Pick<SpendingPower, 'availableCents' | 'saldoCents' | 'pendingCommitmentsCents' | 'cardInvoiceCents' | 'reservedCents'>;
 import { formatBRL } from '../../shared/types/money';
 
 export type SpendingQuestionKind = 'today' | 'future' | 'purchase';
@@ -23,6 +23,7 @@ export function spendingPowerAnswer(power: SpendingPowerSnapshot | null | undefi
   return [
     'Estimativa disponível hoje: ' + formatBRL(power.availableCents) + '.',
     'Saldo de referência: ' + formatBRL(power.saldoCents) + '.',
+    ...(power.reservedCents ? ['Poupança e investimentos ficam fora da conta: ' + formatBRL(power.reservedCents) + '.'] : []),
     'Despesas fixas descontadas: ' + formatBRL(power.pendingCommitmentsCents) + '.',
     'Fatura descontada: ' + formatBRL(power.cardInvoiceCents) + '.',
     'Um valor zero descontado não significa inexistência de compromisso. Confira as origens em Hoje. É uma estimativa dos compromissos registrados, não uma garantia ou autorização para uma compra nem uma projeção do Gêmeo Financeiro.',

@@ -179,7 +179,7 @@ export function DailyBriefingCard({
       {/* Header */}
       <div className="flex items-center gap-2">
         <Sparkles className="h-4 w-4 text-quantum-accent" />
-        <p className="text-[11px] font-semibold text-quantum-fgMuted">Briefing de Hoje</p>
+        <p className="text-xs font-semibold text-quantum-fgMuted">Briefing de Hoje</p>
       </div>
       {forecastNotice && <p role="status" className="text-xs text-quantum-fgMuted">{forecastNotice}</p>}
       {/* Items */}
@@ -198,7 +198,7 @@ export function DailyBriefingCard({
                 {onNavigate && (
                   <button
                     onClick={() => onNavigate(item.navTarget)}
-                    className={`text-[11px] font-semibold ${sev.icon} opacity-70 hover:opacity-100 transition-opacity`}
+                    className={`text-xs font-semibold ${sev.icon} opacity-70 hover:opacity-100 transition-opacity`}
                   >
                     Ver →
                   </button>
@@ -206,14 +206,14 @@ export function DailyBriefingCard({
                 {onPropose && item.budgetProposal && (
                   <button
                     onClick={() => onPropose(item.budgetProposal!.proposal, item.budgetProposal!.pres)}
-                    className="text-[11px] font-semibold text-quantum-accent opacity-80 hover:opacity-100 transition-opacity flex items-center gap-0.5"
+                    className="text-xs font-semibold text-quantum-accent opacity-80 hover:opacity-100 transition-opacity flex items-center gap-0.5"
                   >
                     Criar orçamento <ChevronRight className="w-2.5 h-2.5" />
                   </button>
                 )}
               </div>
             </div>
-            <span className={`text-[11px] font-semibold px-1.5 py-0.5 rounded-full border shrink-0 ${sev.badge}`}>
+            <span className={`text-xs font-semibold px-1.5 py-0.5 rounded-full border shrink-0 ${sev.badge}`}>
               {sev.label}
             </span>
           </div>

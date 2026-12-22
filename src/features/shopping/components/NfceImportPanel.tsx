@@ -440,7 +440,7 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
               {access && (
                 <>
                   {access.directConsultationUrl && (
-                    <a href={access.directConsultationUrl} target="_blank" rel="noopener noreferrer" className="mr-2 inline-block rounded-lg bg-blue-600 px-3 py-2 text-sm font-medium text-white">
+                    <a href={access.directConsultationUrl} target="_blank" rel="noopener noreferrer" className="mr-2 inline-block rounded-lg bg-quantum-accent px-3 py-2 text-sm font-medium text-[var(--q-on-accent)]">
                       Abrir nota pela chave na Sefaz
                     </a>
                   )}
@@ -494,7 +494,7 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
               <button
                 onClick={() => handleAnalyze(rawInput)}
                 disabled={busy || rawInput.trim().length === 0}
-                className="px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-sm rounded-xl font-medium"
+                className="px-4 py-2 bg-quantum-accent hover:bg-quantum-accent/90 disabled:opacity-50 text-[var(--q-on-accent)] text-sm rounded-xl font-medium"
               >
                 Analisar
               </button>
@@ -694,7 +694,7 @@ function TributosResumo({ parsed }: { parsed: NfceParseResult }) {
           {ibsCents !== null && <> IBS <span className="font-mono text-quantum-fg">{formatBRL(ibsCents)}</span></>}
         </p>
       )}
-      <p className="text-[11px] text-quantum-muted/80">Valores informados pela loja na nota fiscal.</p>
+      <p className="text-xs text-quantum-muted/80">Valores informados pela loja na nota fiscal.</p>
     </div>
   );
 }

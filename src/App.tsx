@@ -13,7 +13,7 @@ import { usePrivacy } from './contexts/PrivacyContext';
 import { NavigationProvider, useNavigation } from './contexts/NavigationContext';
 import { useTransactions } from './hooks/useTransactions';
 import { useAutoLoadFullHistory, isAutoLoadPausedForE2E } from './hooks/useAutoLoadFullHistory';
-import { useSpendingPower } from './hooks/useSpendingPower';
+import { onlyReserveAccounts, reserveCents, useSpendingPower } from './hooks/useSpendingPower';
 import { useFinancialData } from './hooks/useFinancialData';
 import { DATA_BACKEND } from './shared/config/backend';
 import { useDashboardTotals } from './hooks/supabase/useDashboardTotalsSupabase';
@@ -327,13 +327,15 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
     && historyCoverage === 'complete'
     && simulationStartingBalanceCents !== null
     && dashboardCommitmentsCoverage.spendingCommitmentsStatus === 'ready'
-    && (!spendingCashBasis || !hasUnconfirmedCurrentInvoiceTotal(creditCards, spendingTxs, invoiceReferenceDate));
+    && (!spendingCashBasis || (!onlyReserveAccounts(accounts)
+      && !hasUnconfirmedCurrentInvoiceTotal(creditCards, spendingTxs, invoiceReferenceDate)));
   const spendingPower = useSpendingPower({
     saldo: spendingPowerConfirmed && typeof overallBalance === 'number' ? overallBalance : 0,
     recurringTasks: spendingPowerConfirmed ? recurringTasks : [],
     cardInvoiceCents: spendingPowerConfirmed ? totalFaturaCents : 0 as Centavos,
     currentYYYYMM: invoiceReferenceDate.slice(0, 7),
     subtractCardInvoice: spendingCashBasis,
+    reservedCents: spendingPowerConfirmed && spendingCashBasis ? reserveCents(accounts) : 0 as Centavos,
   });
 
   // Onboarding — condição sempre derivada do estado real (nunca um "passo" artificial):

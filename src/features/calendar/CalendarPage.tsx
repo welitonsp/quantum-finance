@@ -164,7 +164,7 @@ export default function CalendarPage({ uid }: Props) {
         {(Object.entries(KIND_CFG) as [EventKind, (typeof KIND_CFG)[EventKind]][]).map(([kind, cfg]) => (
           <div key={kind} className="flex items-center gap-1.5">
             <div className={`w-2.5 h-2.5 rounded-full ${cfg.dot}`} />
-            <span className="text-[11px] text-quantum-fgMuted font-medium">{cfg.name}</span>
+            <span className="text-xs text-quantum-fgMuted font-medium">{cfg.name}</span>
           </div>
         ))}
       </div>
@@ -175,7 +175,7 @@ export default function CalendarPage({ uid }: Props) {
           {/* Cabeçalho dos dias da semana */}
           <div className="grid grid-cols-7 border-b border-quantum-border">
             {DIAS_SEMANA.map(d => (
-              <div key={d} className="py-2.5 text-center text-[11px] font-semibold text-quantum-fgMuted">
+              <div key={d} className="py-2.5 text-center text-xs font-semibold text-quantum-fgMuted">
                 {d}
               </div>
             ))}
@@ -218,7 +218,7 @@ export default function CalendarPage({ uid }: Props) {
                           <div key={evt.id} className={`w-1.5 h-1.5 rounded-full ${KIND_CFG[evt.kind].dot}`} />
                         ))}
                         {events.length > 3 && (
-                          <span className="text-[11px] text-quantum-fgMuted font-semibold">+{events.length - 3}</span>
+                          <span className="text-xs text-quantum-fgMuted font-semibold">+{events.length - 3}</span>
                         )}
                       </div>
                     </>
@@ -245,7 +245,7 @@ export default function CalendarPage({ uid }: Props) {
                   <p className="text-sm font-semibold text-quantum-fg">
                     {String(selectedDay).padStart(2, '0')}/{String(month + 1).padStart(2, '0')}/{year}
                   </p>
-                  <p className="text-[11px] text-quantum-fgMuted">
+                  <p className="text-xs text-quantum-fgMuted">
                     {selectedEvents.length} evento{selectedEvents.length !== 1 ? 's' : ''}
                   </p>
                 </div>

@@ -60,7 +60,7 @@ export default function MarketBudgetCard({ summary, monthLabel, onSave }: Props)
       <button
         onClick={handleSave}
         disabled={saving}
-        className="px-3 py-1.5 text-xs bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded-lg font-medium"
+        className="px-3 py-1.5 text-xs bg-quantum-accent hover:bg-quantum-accent/90 disabled:opacity-50 text-[var(--q-on-accent)] rounded-lg font-medium"
       >
         Salvar
       </button>

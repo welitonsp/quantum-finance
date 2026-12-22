@@ -112,7 +112,7 @@ export default function CardStatementPanel({ card, transactions, todayISO, onClo
 
           <div role="region" aria-label={invoiceTitle(selected)} className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className={`rounded-md border px-2 py-0.5 text-[11px] font-semibold ${STATUS_CLASS[selected.status]}`}>
+              <span className={`rounded-md border px-2 py-0.5 text-xs font-semibold ${STATUS_CLASS[selected.status]}`}>
                 {STATUS_LABEL[selected.status]}
               </span>
               <span className="text-xs text-quantum-fgMuted">
@@ -129,7 +129,7 @@ export default function CardStatementPanel({ card, transactions, todayISO, onClo
                 ['Falta pagar', selected.netCents],
               ].map(([label, cents]) => (
                 <div key={label as string} className="rounded-xl bg-quantum-bgSecondary p-2.5">
-                  <dt className="mb-1 text-[11px] text-quantum-fgMuted">{label}</dt>
+                  <dt className="mb-1 text-xs text-quantum-fgMuted">{label}</dt>
                   <dd className="break-words font-mono text-xs font-semibold text-quantum-fg">{brl(cents as number)}</dd>
                 </div>
               ))}

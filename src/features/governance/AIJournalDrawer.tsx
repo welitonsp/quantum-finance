@@ -44,7 +44,7 @@ function JournalRow({ decision, index }: { decision: AIDecision; index: number }
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 mb-0.5">
             <p className="text-xs font-semibold text-quantum-fg">{label}</p>
-            <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${
+            <span className={`text-xs font-semibold px-2 py-0.5 rounded-full border ${
               decision.outcomeStatus === 'applied'
                 ? 'border-emerald-500/25 bg-emerald-500/10 text-emerald-400'
                 : decision.outcomeStatus === 'reverted'
@@ -52,9 +52,9 @@ function JournalRow({ decision, index }: { decision: AIDecision; index: number }
                   : 'border-quantum-border bg-quantum-bg/60 text-quantum-fgMuted'
             }`}>{cfg.label}</span>
           </div>
-          <p className="text-[11px] text-quantum-fgMuted truncate">{decision.question || decision.intent}</p>
+          <p className="text-xs text-quantum-fgMuted truncate">{decision.question || decision.intent}</p>
         </div>
-        <span className="text-[11px] text-quantum-fgMuted font-mono shrink-0">
+        <span className="text-xs text-quantum-fgMuted font-mono shrink-0">
           {decision.createdAt?.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit' }) ?? '—'}
         </span>
       </div>
@@ -153,7 +153,7 @@ function JournalPanel({ decisions, stats, loading, onClose }: Omit<Props, 'uid' 
               <BrainCircuit className="w-4 h-4 text-quantum-accent" />
             </div>
             <div>
-              <p className="text-[11px] text-quantum-accent font-semibold">Copiloto que Cumpre</p>
+              <p className="text-xs text-quantum-accent font-semibold">Copiloto que Cumpre</p>
               <h2 className="text-sm font-semibold text-quantum-fg">Diário de Decisões</h2>
             </div>
           </div>
@@ -172,22 +172,22 @@ function JournalPanel({ decisions, stats, loading, onClose }: Omit<Props, 'uid' 
           <div className="grid grid-cols-4 gap-2">
             <div className="bg-quantum-bgSecondary border border-quantum-border rounded-xl p-3 text-center">
               <p className="text-2xl font-semibold text-quantum-fg">{stats.total}</p>
-              <p className="text-[11px] text-quantum-fgMuted mt-0.5">Total</p>
+              <p className="text-xs text-quantum-fgMuted mt-0.5">Total</p>
             </div>
             <div className="bg-quantum-bgSecondary border border-quantum-border rounded-xl p-3 text-center">
               <p className="text-2xl font-semibold text-emerald-400">{stats.confirmed}</p>
-              <p className="text-[11px] text-quantum-fgMuted mt-0.5">Confirm.</p>
+              <p className="text-xs text-quantum-fgMuted mt-0.5">Confirm.</p>
             </div>
             <div className="bg-quantum-bgSecondary border border-quantum-border rounded-xl p-3 text-center">
               <p className="text-2xl font-semibold text-amber-400">{stats.reverted}</p>
-              <p className="text-[11px] text-quantum-fgMuted mt-0.5">Revert.</p>
+              <p className="text-xs text-quantum-fgMuted mt-0.5">Revert.</p>
             </div>
             <div className="bg-quantum-bgSecondary border border-quantum-border rounded-xl p-3 text-center">
               <p className="text-2xl font-semibold text-quantum-accent">{fulfillmentRate}%</p>
-              <p className="text-[11px] text-quantum-fgMuted mt-0.5">Taxa</p>
+              <p className="text-xs text-quantum-fgMuted mt-0.5">Taxa</p>
             </div>
           </div>
-          <p className="text-[11px] text-quantum-fgMuted text-center mt-2.5">
+          <p className="text-xs text-quantum-fgMuted text-center mt-2.5">
             Taxa de cumprimento: <span className="font-semibold text-quantum-fg">{fulfillmentRate}%</span> das decisões confirmadas
           </p>
         </div>
@@ -199,7 +199,7 @@ function JournalPanel({ decisions, stats, loading, onClose }: Omit<Props, 'uid' 
               <button
                 key={tab.id}
                 onClick={() => setFilter(tab.id)}
-                className={`flex-1 text-[11px] font-semibold px-2.5 py-1.5 rounded-lg border transition-colors ${
+                className={`flex-1 text-xs font-semibold px-2.5 py-1.5 rounded-lg border transition-colors ${
                   filter === tab.id
                     ? 'bg-quantum-accent/10 border-quantum-accent/40 text-quantum-accent'
                     : 'bg-quantum-bgSecondary border-quantum-border text-quantum-fgMuted hover:text-quantum-fg'

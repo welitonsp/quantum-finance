@@ -104,7 +104,7 @@ export default function ReportsDashboard({ transactions, balances, categories = 
           <p className={`text-3xl font-semibold font-mono ${savingsRate >= 20 ? 'text-emerald-400' : savingsRate > 0 ? 'text-amber-400' : 'text-red-400'}`}>
             {formatPercent(savingsRate, 1)}
           </p>
-          <p className="text-[11px] text-quantum-fgMuted mt-2">
+          <p className="text-xs text-quantum-fgMuted mt-2">
             {savingsRate >= 20 ? 'Excelente capacidade de retenção' : 'Atenção aos gastos excessivos'}
           </p>
         </div>
@@ -117,7 +117,7 @@ export default function ReportsDashboard({ transactions, balances, categories = 
           <p className="text-3xl font-semibold font-mono text-quantum-fg">
             {formatCurrency(despesas)}
           </p>
-          <p className="text-[11px] text-quantum-fgMuted mt-2">Total queimado neste mês</p>
+          <p className="text-xs text-quantum-fgMuted mt-2">Total queimado neste mês</p>
         </div>
 
         <div className="glass-card-quantum p-6 lg:col-span-2 bg-quantum-bgSecondary border border-quantum-border">
@@ -174,7 +174,7 @@ export default function ReportsDashboard({ transactions, balances, categories = 
                 </PieChart>
               </ResponsiveContainer>
               <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none pb-10">
-                <span className="text-[11px] text-quantum-fgMuted">Total Gasto</span>
+                <span className="text-xs text-quantum-fgMuted">Total Gasto</span>
                 <span className="text-xl font-semibold font-mono text-quantum-fg">{formatCurrency(despesas)}</span>
               </div>
             </div>

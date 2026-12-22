@@ -292,7 +292,7 @@ export default function CategorySettings({ uid, onClose, transactions }: Props) 
                 {rules.map((rule) => (
                   <div key={rule.id} className="group bg-quantum-bg/50 border border-quantum-border hover:border-quantum-border rounded-xl p-3 flex items-center justify-between transition-colors hover:bg-quantum-card/80">
                     <div className="flex items-center gap-3 overflow-hidden">
-                      <span className="px-2 py-1 bg-quantum-bgSecondary text-quantum-fgMuted text-[11px] font-semibold font-mono rounded-lg border border-quantum-border truncate max-w-[100px]">
+                      <span className="px-2 py-1 bg-quantum-bgSecondary text-quantum-fgMuted text-xs font-semibold font-mono rounded-lg border border-quantum-border truncate max-w-[100px]">
                         {rule.keyword}
                       </span>
                       <ArrowRight className="w-3 h-3 text-quantum-fgMuted flex-shrink-0" />

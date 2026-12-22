@@ -56,7 +56,7 @@ export function DropZone({ onFile, fileInputRef }: DropZoneProps) {
         </p>
         <div className="mt-5 flex gap-2">
           {['CSV','OFX','PDF'].map(f => (
-            <span key={f} className="text-[11px] font-mono font-semibold px-2.5 py-1 bg-quantum-bgSecondary border border-quantum-border rounded-lg text-quantum-fgMuted">
+            <span key={f} className="text-xs font-mono font-semibold px-2.5 py-1 bg-quantum-bgSecondary border border-quantum-border rounded-lg text-quantum-fgMuted">
               .{f.toLowerCase()}
             </span>
           ))}

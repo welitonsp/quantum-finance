@@ -40,7 +40,7 @@ export default function ShoppingRadarCard({ observations, onShowPriceHistory }: 
         </div>
         <div className="min-w-0">
           <h2 className="text-sm font-semibold text-quantum-fg">Radar de Compras</h2>
-          <p className="text-[11px] text-quantum-muted">Derivado das suas notas fiscais reais</p>
+          <p className="text-xs text-quantum-muted">Derivado das suas notas fiscais reais</p>
         </div>
       </div>
 
@@ -84,7 +84,7 @@ export default function ShoppingRadarCard({ observations, onShowPriceHistory }: 
       {/* Alertas de alta */}
       {radar.alerts.length > 0 && (
         <div className="pt-1 border-t border-quantum-border/60 space-y-1.5">
-          <p className="text-[11px] font-semibold text-quantum-muted pt-2">
+          <p className="text-xs font-semibold text-quantum-muted pt-2">
             Subiram de preço
           </p>
           {radar.alerts.map((a) => (
