@@ -48,6 +48,22 @@ describe('resumo anual para o Imposto de Renda', () => {
     expect(suggestTaxDeductionType('Empréstimo consignado')).toBe('other');
     expect(suggestTaxDeductionType('Irmandade fictícia')).toBeNull();
   });
+  it('deixa reversões para conferência e preserva escolhas manuais', () => {
+    for (const name of [
+      'Estorno de IRRF', 'Devolução IRRF 13º', 'Cancelamento FUNPRESP', 'Estorno INSS',
+      'Reembolso plano de saúde', 'Estorno de previdência privada PGBL', 'IRRF devolvido',
+      'Devoluções de previdência complementar', 'Contribuições canceladas INSS',
+    ]) {
+      expect(suggestTaxDeductionType(name)).toBeNull();
+    }
+    const reversed = {
+      ...payroll,
+      rubrics: payroll.rubrics.slice(2, 3).map(row => ({ ...row, description: 'Estorno de IRRF' })),
+    };
+    expect(suggestTaxClassification(reversed, { choices: {}, suggested: new Set() }).choices).toEqual({});
+    const manual = { choices: { 0: 'other' as const }, suggested: new Set<number>() };
+    expect(suggestTaxClassification(reversed, manual)).toEqual(manual);
+  });
   it('separa o 13º dos rendimentos e soma descontos por tipo, fechando com a ficha', () => {
     const tax = suggestTaxClassification(payroll, { choices: { 6: 'health' }, suggested: new Set() });
     expect(tax.choices).toEqual({ 2: 'withheld', 3: 'withheldDecimo', 4: 'officialPension', 5: 'health', 6: 'health' });

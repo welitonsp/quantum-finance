@@ -87,6 +87,8 @@ export function suggestIncomeTaxClassification(
 // Sugestão conservadora pelo nome da rubrica de desconto; a pessoa confere antes de usar.
 export function suggestTaxDeductionType(description: string): Exclude<TaxDeductionType, 'pending'> | null {
   const name = fold(description);
+  // Uma reversão pode reduzir o desconto original. A pessoa precisa conferir o sentido do lançamento.
+  if (/\b(?:ESTORNOS?|ESTORNAD[OA]S?|DEVOLUCAO|DEVOLUCOES|DEVOLVID[OA]S?|CANCELAMENTOS?|CANCELAD[OA]S?|REEMBOLSOS?|REEMBOLSAD[OA]S?)\b/.test(name)) return null;
   if (withheld.test(name)) return decimo.test(name) ? 'withheldDecimo' : 'withheld';
   // A descrição genérica de previdência não torna um prêmio VGBL dedutível.
   if (/VGBL|VIDA GERADOR DE BENEFICIOS? LIVRES?/.test(name)) return null;
