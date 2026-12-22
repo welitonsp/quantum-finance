@@ -64,6 +64,12 @@ export default function IncomeReview({ payroll }: { payroll: PayrollTaxPrefill |
           return (
             <details key={row.year} className="border-t border-quantum-border">
               <summary className="cursor-pointer py-3 font-medium">Ano {row.year} · Exercício {row.exercise} · IRRF anual {formatBRL(row.withheld)}</summary>
+              {row.privatePension > 0 && (
+                <p className="py-2 text-quantum-fgMuted">
+                  Previdência complementar e Fapi aparecem em um único total. Se houver patrocínio, confira no extrato do plano
+                  quanto você pagou e quanto o patrocinador pagou, mesmo que o total coincida com a ficha.
+                </p>
+              )}
               <DocumentComparison row={row} payroll={payroll} />
               <div className="space-y-2 py-3">
                 {figures.map(([label, value]) => (

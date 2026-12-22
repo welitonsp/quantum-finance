@@ -8,7 +8,7 @@ test('IR · lê PDF sintético, separa os planos e rejeita o ano repetido', asyn
 Exercicio de 2026 | Ano-calendario de 2025
 1. Fonte pagadora 00.000.000/0000-00
 2. Pessoa fisica beneficiaria 000.000.000-00
-3. Rendimentos tributaveis *1.000,00 *12,00 *0,00 *0,00 *1,00
+3. Rendimentos tributaveis *1.000,00 *12,00 *45,67 *0,00 *1,00
 4. Rendimentos isentos
 3. Diarias e ajudas de custo
 *0,00 *0,00 *0,00 *0,00 *0,00 *0,00 *0,00 *0,00 *0,00
@@ -40,10 +40,14 @@ Plano de saude - IPASGO 22.222.222/2222-22 *100,00
   await input.setInputFiles(file);
   await annual.click();
   await expect(error).toHaveCount(0);
+  await expect(page.getByText(/quanto você pagou e quanto o patrocinador pagou/)).toBeVisible();
+  const pension = annual.locator('..').getByText('Previdência complementar e Fapi', { exact: true }).locator('..');
+  await expect(pension).toContainText('45,67');
   await expect(page.getByText(/IPASGO · CNPJ 11\.111\.111\/1111-11 · R\$\s*20,00/)).toBeVisible();
   await expect(page.getByText(/IPASGO · CNPJ 22\.222\.222\/2222-22 · R\$\s*100,00/)).toBeVisible();
   await expect(page.getByText('IPASGO no informe').locator('..')).toContainText('120,00');
   await input.setInputFiles([file, { ...file, name: 'copia.pdf' }]);
   await expect(error).toBeVisible();
   await expect(annual).toHaveCount(0);
+  await expect(page.getByText(/quanto você pagou e quanto o patrocinador pagou/)).toHaveCount(0);
 });
