@@ -12,8 +12,9 @@ function check(condition: unknown): asserts condition {
 function values(section: string, count: number) {
   const matches = Array.from(section.matchAll(amount), match => {
     // A extração une células com espaços. Preserve títulos numerados como "3. Diárias".
-    // Um sinal colado aos asteriscos não pode transformar uma reversão em valor positivo.
-    check(!/[-−(]/.test(section.charAt(match.index - 1)));
+    // O PDF pode separar o sinal dos asteriscos em duas células. Os espaços já foram normalizados.
+    const prefix = section.slice(Math.max(0, match.index - 2), match.index);
+    check(!/[-−(] ?$/.test(prefix));
     const tail = section.slice(match.index + match[0].length);
     check(!/^\s+(?:[.,]\d|[%+−-](?=\s|$)|[-+−]?\d+(?:\.\d{3})*(?:,\d+)?(?=\s|\*|$))/.test(tail));
     return Number(match[1]?.replace(/[.,]/g, ''));
