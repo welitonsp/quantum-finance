@@ -248,7 +248,7 @@ function AddDebtModal({ onClose, onSave }: AddDebtModalProps) {
             <button
               type="submit"
               disabled={saving}
-              className="px-5 py-2.5 rounded-xl font-semibold bg-blue-600 hover:bg-blue-700 text-white transition-colors disabled:opacity-50 flex items-center gap-2"
+              className="px-5 py-2.5 rounded-xl font-semibold bg-quantum-accent hover:bg-quantum-accent/90 text-[var(--q-on-accent)] transition-colors disabled:opacity-50 flex items-center gap-2"
             >
               {saving && <Loader2 className="w-4 h-4 animate-spin" />}
               Salvar

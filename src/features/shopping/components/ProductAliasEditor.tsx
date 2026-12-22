@@ -109,7 +109,7 @@ export default function ProductAliasEditor({ identity, memory }: Props) {
           {scope === 'description' && <p className="text-xs text-quantum-muted">Abrange somente este texto normalizado. Não confirma igualdade de marca, peso ou SKU.</p>}
           <div className="flex gap-2">
             <button type="button" disabled={busy || !memory.ready || !target || !validConfirmedFamily(family, category)}
-              onClick={() => void save('confirm')} className="bg-blue-600 text-white rounded-lg px-3 py-2 text-xs disabled:opacity-50">
+              onClick={() => void save('confirm')} className="bg-quantum-accent text-[var(--q-on-accent)] rounded-lg px-3 py-2 text-xs disabled:opacity-50">
               {busy ? 'Registrando…' : 'Confirmar e guardar classificação'}
             </button>
             <button type="button" disabled={busy} onClick={() => setOpen(false)} className="text-xs text-quantum-muted">Cancelar</button>
