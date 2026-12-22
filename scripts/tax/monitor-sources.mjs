@@ -39,7 +39,7 @@ export function compare(previous, current) {
 // Nunca registrar mensagens arbitrárias, URLs de redirecionamento ou conteúdo remoto.
 function failureReason(error) {
   if (error?.name === 'TimeoutError') return 'timeout';
-  if (/^HTTP [1-5][0-9]{2}$/.test(error?.message) || error?.message === 'página sem texto') return error.message;
+  if (/^HTTP [1-5][0-9]{2}$/.test(error?.message) || ['página sem texto', 'documento inesperado'].includes(error?.message)) return error.message;
   const code = error?.cause?.code;
   if (['EAI_AGAIN', 'ECONNRESET', 'ETIMEDOUT', 'ENOTFOUND', 'ECONNREFUSED',
     'UND_ERR_CONNECT_TIMEOUT', 'UND_ERR_SOCKET', 'CERT_HAS_EXPIRED',
@@ -47,15 +47,28 @@ function failureReason(error) {
   return 'falha não identificada';
 }
 
-async function fetchOnce(url) {
+// HTTP 200 também pode trazer uma tela de erro. Validar sem alterar o texto usado no hash.
+function matchesDocument(id, text) {
+  const normalized = text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toUpperCase();
+  if (id === 'RFB2026') {
+    return /\bTRIBUTACAO DE 2026\b/.test(normalized) &&
+      /\bBASE DE CALCULO\b.{0,80}\bALIQUOTA\b/.test(normalized);
+  }
+  // Usar a primeira lei do cabeçalho, não as referências a outras leis no corpo.
+  const heading = normalized.match(/\bLEI N[^0-9]{0,12}(\d{1,2})\s*\.?\s*(\d{3})\b/);
+  return !!heading && id === 'L' + heading[1] + heading[2] && /\bART\.?\s*1(?!\d)/.test(normalized);
+}
+
+async function fetchOnce(url, id) {
   const res = await fetch(url, { signal: AbortSignal.timeout(30_000), headers: { 'user-agent': 'quantum-finance-tax-monitor' } });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const text = pageText(await res.text());
   if (!text) throw new Error('página sem texto');
+  if (!matchesDocument(id, text)) throw new Error('documento inesperado');
   return text;
 }
 
-async function fetchText(url, read = fetchOnce, wait = () => new Promise(resolve => setTimeout(resolve, 1500))) {
+async function fetchText(url, read, wait = () => new Promise(resolve => setTimeout(resolve, 1500))) {
   try {
     return await read(url);
   } catch (error) {
@@ -67,13 +80,17 @@ async function fetchText(url, read = fetchOnce, wait = () => new Promise(resolve
   }
 }
 
-async function collect(sources, previous, read = fetchText) {
+function readSource(url, id) {
+  return fetchText(url, target => fetchOnce(target, id));
+}
+
+async function collect(sources, previous, read = readSource) {
   const current = { ...previous };
   const failures = [];
   const reasons = new Map();
   for (const s of sources) {
     try {
-      current[s.id] = sha256(await read(s.url));
+      current[s.id] = sha256(await read(s.url, s.id));
     } catch (error) {
       reasons.set(s.id, failureReason(error));
       // Preserve o último hash válido. Nunca use uma falha como nova referência.
@@ -116,6 +133,13 @@ async function selfTest() {
   assert.equal(await fetchText('A', retry, () => {}), 'ok');
   assert.equal(attempts, 2);
   await assert.rejects(fetchText('A', () => { throw new Error('HTTP 403'); }, () => assert.fail()), /HTTP 403/);
+  const law = pageText('<b>Lei nº 15.270</b> Art. 1º Altera a Lei nº 9.250.');
+  assert.equal(matchesDocument('L15270', law), true);
+  assert.equal(matchesDocument('L9250', law), false);
+  assert.equal(matchesDocument('L15270', 'Lei nº 15.270 Art. 10'), false);
+  assert.equal(matchesDocument('RFB2026', 'Tributação de 2026 Base de cálculo Alíquota'), true);
+  assert.equal(matchesDocument('RFB2026', 'Tributação de 2025 Base de cálculo Alíquota'), false);
+  assert.equal(matchesDocument('RFB2026', 'Serviço indisponível'), false);
   console.log('self-test ok');
 }
 
