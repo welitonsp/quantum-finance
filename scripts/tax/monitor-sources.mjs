@@ -36,7 +36,18 @@ export function compare(previous, current) {
   return changed;
 }
 
-async function fetchText(url) {
+// Nunca registrar mensagens arbitrárias, URLs de redirecionamento ou conteúdo remoto.
+function failureReason(error) {
+  if (error?.name === 'TimeoutError') return 'timeout';
+  if (/^HTTP [1-5][0-9]{2}$/.test(error?.message) || error?.message === 'página sem texto') return error.message;
+  const code = error?.cause?.code;
+  if (['EAI_AGAIN', 'ECONNRESET', 'ETIMEDOUT', 'ENOTFOUND', 'ECONNREFUSED',
+    'UND_ERR_CONNECT_TIMEOUT', 'UND_ERR_SOCKET', 'CERT_HAS_EXPIRED',
+    'UNABLE_TO_VERIFY_LEAF_SIGNATURE', 'UNABLE_TO_GET_ISSUER_CERT_LOCALLY'].includes(code)) return code;
+  return 'falha não identificada';
+}
+
+async function fetchOnce(url) {
   const res = await fetch(url, { signal: AbortSignal.timeout(30_000), headers: { 'user-agent': 'quantum-finance-tax-monitor' } });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const text = pageText(await res.text());
@@ -44,18 +55,32 @@ async function fetchText(url) {
   return text;
 }
 
+async function fetchText(url, read = fetchOnce, wait = () => new Promise(resolve => setTimeout(resolve, 1500))) {
+  try {
+    return await read(url);
+  } catch (error) {
+    const transient = ['HTTP 502', 'HTTP 503', 'HTTP 504', 'timeout', 'EAI_AGAIN',
+      'ECONNRESET', 'ETIMEDOUT', 'UND_ERR_CONNECT_TIMEOUT', 'UND_ERR_SOCKET'];
+    if (!transient.includes(failureReason(error))) throw error;
+    await wait();
+    return read(url);
+  }
+}
+
 async function collect(sources, previous, read = fetchText) {
   const current = { ...previous };
   const failures = [];
+  const reasons = new Map();
   for (const s of sources) {
     try {
       current[s.id] = sha256(await read(s.url));
-    } catch {
+    } catch (error) {
+      reasons.set(s.id, failureReason(error));
       // Preserve o último hash válido. Nunca use uma falha como nova referência.
       failures.push(s.id);
     }
   }
-  return { current, failures, changed: compare(previous, current) };
+  return { current, failures, reasons, changed: compare(previous, current) };
 }
 
 async function selfTest() {
@@ -73,6 +98,13 @@ async function selfTest() {
   const recovered = await collect(sources, partial.current, () => 'novo');
   assert.deepEqual(recovered.changed, ['A']);
   assert.deepEqual(recovered.failures, []);
+  assert.equal(partial.reasons.get('A'), 'HTTP 503');
+  assert.equal(failureReason(new Error('conteúdo externo')), 'falha não identificada');
+  let attempts = 0;
+  const retry = () => ++attempts === 1 ? fail() : 'ok';
+  assert.equal(await fetchText('A', retry, () => {}), 'ok');
+  assert.equal(attempts, 2);
+  await assert.rejects(fetchText('A', () => { throw new Error('HTTP 403'); }, () => assert.fail()), /HTTP 403/);
   console.log('self-test ok');
 }
 
@@ -82,7 +114,7 @@ async function main() {
   if (!statePath || !reportPath) throw new Error('uso: monitor-sources.mjs <estado.json> <relatorio.md>');
   const { sources } = JSON.parse(readFileSync(new URL('../../docs/tax/monitored-sources.json', import.meta.url), 'utf8'));
   const previous = existsSync(statePath) ? JSON.parse(readFileSync(statePath, 'utf8')) : {};
-  const { current, failures, changed } = await collect(sources, previous);
+  const { current, failures, reasons, changed } = await collect(sources, previous);
   writeFileSync(statePath, JSON.stringify(current, null, 2));
   const byId = Object.fromEntries(sources.map(s => [s.id, s]));
   const lines = [];
@@ -93,7 +125,7 @@ async function main() {
   }
   writeFileSync(reportPath, lines.join('\n'));
   console.log(`fontes: ${sources.length} · mudaram: ${changed.length} · falhas: ${failures.length}`);
-  for (const id of failures) console.error(`::error::IRPF — coleta incompleta em ${id}`);
+  for (const id of failures) console.error(`::error::IRPF — coleta incompleta em ${id} (${reasons.get(id)})`);
   if (failures.length) process.exitCode = 1;
 }
 
