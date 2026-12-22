@@ -102,7 +102,9 @@ export default function CommandPalette({ isOpen, onClose, onNewTransaction }: Pr
     return allCommands.filter(c => c.label.toLowerCase().includes(q) || c.description.toLowerCase().includes(q));
   }, [query, allCommands]);
 
-  useEffect(() => { setFocusIdx(0); }, [filtered.length]);
+  // A seleção volta ao primeiro item na mesma atualização do texto: se ficasse para
+  // um efeito, um Enter logo após digitar usaria a posição da lista antiga e não abriria nada.
+  const search = (text: string) => { setQuery(text); setFocusIdx(0); };
 
   // Foco robusto ao abrir: imediato (input já montado no commit), reforçado no
   // próximo frame e após um pequeno atraso — cobre a montagem animada do
@@ -138,7 +140,7 @@ export default function CommandPalette({ isOpen, onClose, onNewTransaction }: Pr
       // Keep this event in the palette even when the query is already empty.
       e.preventDefault();
       e.stopPropagation();
-      if (query !== '') setQuery('');
+      if (query !== '') search('');
       else onClose();
     }
   };
@@ -197,7 +199,7 @@ export default function CommandPalette({ isOpen, onClose, onNewTransaction }: Pr
                   aria-autocomplete="list" aria-controls="cp-listbox"
                   aria-activedescendant={filtered.length > 0 ? `command-item-${focusIdx}` : undefined}
                   value={query}
-                  onChange={e => setQuery(e.target.value)}
+                  onChange={e => search(e.target.value)}
                   onKeyDown={handleKeyDown}
                   placeholder="Pesquisar comandos…"
                   className="flex-1 bg-transparent text-quantum-fg text-base sm:text-sm outline-none placeholder-slate-500"
@@ -233,7 +235,8 @@ export default function CommandPalette({ isOpen, onClose, onNewTransaction }: Pr
                             id={`command-item-${globalIdx}`}
                             role="option" aria-selected={isActive}
                             onClick={() => { cmd.action(); onClose(); }}
-                            onMouseEnter={() => setFocusIdx(globalIdx)}
+                            // Só o mouse em movimento escolhe: a lista pode surgir debaixo de um cursor parado.
+                            onMouseMove={() => setFocusIdx(globalIdx)}
                             className={`w-full flex items-center gap-3 px-4 py-2.5 min-h-11 text-left transition-colors ${isActive ? 'bg-quantum-accent/15 text-quantum-fg' : 'text-quantum-fg hover:bg-quantum-bgSecondary'}`}
                           >
                             <div className={`p-1.5 rounded-lg shrink-0 ${isActive ? 'bg-quantum-accent/20 text-quantum-accent' : 'bg-quantum-bgSecondary text-quantum-fgMuted'}`}>
