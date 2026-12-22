@@ -20,6 +20,7 @@ interface Props {
   currentYear: number;
   /** YYYY-MM-DD, injected for testability; defaults to real today */
   today?: string;
+  onOpenSource?: (page: 'recurring' | 'cards') => void;
 }
 
 type EventKind = 'recurring' | 'card-closing' | 'card-due';
@@ -108,6 +109,7 @@ export function UpcomingEventsStrip({
   transactions,
   cardEventsStatus = 'ready',
   today,
+  onOpenSource,
 }: Props): JSX.Element | null {
   const datesOnly = cardEventsStatus === 'dates-only';
   const cardsConfirmed = cardEventsStatus === 'ready' || datesOnly;
@@ -230,7 +232,14 @@ export function UpcomingEventsStrip({
                 <span className="mt-0.5 text-[11px] font-medium text-quantum-fgMuted">{MONTH_SHORT[ev.month]}</span>
               </div>
               <div className="min-w-0 flex-1">
-                <p className="text-[13px] font-semibold text-quantum-fg [overflow-wrap:anywhere]">{ev.label}</p>
+                {onOpenSource ? (
+                  <button type="button"
+                    aria-label={`${ev.label} · ${cfg.label} · conferir em ${ev.kind === 'recurring' ? 'Despesas Fixas' : 'Cartões'}`}
+                    onClick={() => onOpenSource(ev.kind === 'recurring' ? 'recurring' : 'cards')}
+                    className="min-h-11 rounded text-left text-[13px] font-semibold text-quantum-fg underline underline-offset-4 decoration-quantum-border [overflow-wrap:anywhere] hover:text-quantum-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-quantum-accent">
+                    {ev.label}
+                  </button>
+                ) : <p className="text-[13px] font-semibold text-quantum-fg [overflow-wrap:anywhere]">{ev.label}</p>}
                 <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[12px] text-quantum-fgMuted">
                   <span className={`inline-grid h-4 w-4 place-items-center rounded ${cfg.token}`}>
                     <cfg.Icon className="h-3 w-3" aria-hidden="true" />

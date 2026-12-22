@@ -13,6 +13,7 @@ import { usePrivacy } from './contexts/PrivacyContext';
 import { NavigationProvider, useNavigation } from './contexts/NavigationContext';
 import { useTransactions } from './hooks/useTransactions';
 import { useAutoLoadFullHistory, isAutoLoadPausedForE2E } from './hooks/useAutoLoadFullHistory';
+import { useSpendingPower } from './hooks/useSpendingPower';
 import { useFinancialData } from './hooks/useFinancialData';
 import { DATA_BACKEND } from './shared/config/backend';
 import { useDashboardTotals } from './hooks/supabase/useDashboardTotalsSupabase';
@@ -316,6 +317,24 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
       && (DATA_BACKEND !== 'supabase' || (activeModule === 'geral' && cashPositionReady === true))
       ? toBalanceCents(overallBalance)
       : null;
+
+  // A consulta local do chat usa o mesmo motor e as mesmas coberturas do painel Hoje.
+  // Usa o histórico inteiro, jamais o mês selecionado ou uma amostra enviada à IA.
+  const spendingTxs = allTransactions.length > 0 ? allTransactions : displayedTransactions;
+  const spendingCashBasis = unassignedCashCents !== undefined;
+  const spendingPowerConfirmed = !isPrivacyMode
+    && (accounts.length > 0 || spendingTxs.length > 0)
+    && historyCoverage === 'complete'
+    && simulationStartingBalanceCents !== null
+    && dashboardCommitmentsCoverage.spendingCommitmentsStatus === 'ready'
+    && (!spendingCashBasis || !hasUnconfirmedCurrentInvoiceTotal(creditCards, spendingTxs, invoiceReferenceDate));
+  const spendingPower = useSpendingPower({
+    saldo: spendingPowerConfirmed && typeof overallBalance === 'number' ? overallBalance : 0,
+    recurringTasks: spendingPowerConfirmed ? recurringTasks : [],
+    cardInvoiceCents: spendingPowerConfirmed ? totalFaturaCents : 0 as Centavos,
+    currentYYYYMM: invoiceReferenceDate.slice(0, 7),
+    subtractCardInvoice: spendingCashBasis,
+  });
 
   // Onboarding — condição sempre derivada do estado real (nunca um "passo" artificial):
   // some sozinho assim que o usuário tiver 1+ conta ou 1+ transação. "Pular" só evita
@@ -794,6 +813,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
               period={{ month: currentMonth, year: currentYear }}
               accounts={accounts}
               recurringTasks={recurringTasks}
+              spendingPower={spendingPowerConfirmed ? spendingPower : null}
               isOpen={isAIChatOpen && !aiConsentLoading}
               onClose={closeChat}
               onRegisterPurchase={(prefill) => {

@@ -3,10 +3,12 @@ import { formatBRL } from '../../shared/types/money';
 import type { Centavos } from '../../shared/types/money';
 import type { SpendingPower } from '../../hooks/useSpendingPower';
 
+type SourcePage = 'accounts' | 'recurring' | 'cards';
 interface Props {
   power: SpendingPower;
   /** Days remaining in current month — if provided, shows daily spending rate. */
   remainingDays?: number;
+  onOpenSource?: (page: SourcePage) => void;
 }
 
 const ZONE_CONFIG = {
@@ -15,7 +17,7 @@ const ZONE_CONFIG = {
   danger:  { bg: 'bg-red-500/10',     border: 'border-red-500/25',     text: 'text-[var(--q-badge-danger-fg)]',     label: 'Comprometido' },
 } as const;
 
-export function SpendingPowerBadge({ power, remainingDays }: Props) {
+export function SpendingPowerBadge({ power, remainingDays, onOpenSource }: Props) {
   const cfg = ZONE_CONFIG[power.zone];
   const isNegative = power.availableCents < 0;
   const absCents = Math.abs(power.availableCents) as Centavos;
@@ -46,21 +48,48 @@ export function SpendingPowerBadge({ power, remainingDays }: Props) {
         </p>
       )}
       <p className="mt-2 text-xs text-quantum-fgMuted [overflow-wrap:anywhere]">Estimativa com base no saldo e nos compromissos registrados.</p>
-      <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span className="text-xs text-quantum-fgMuted [overflow-wrap:anywhere]">
-          Saldo <span className="font-semibold text-quantum-fg">{formatBRL(power.saldoCents)}</span>
-        </span>
+      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1">
+        <SourceAmount label="Saldo" destination="Contas" page="accounts" amount={formatBRL(power.saldoCents)} onOpenSource={onOpenSource} />
         {power.pendingCommitmentsCents > 0 && (
-          <span className="text-xs text-quantum-fgMuted [overflow-wrap:anywhere]">
-            Fixos <span className="font-semibold text-[var(--q-badge-danger-fg)]">−{formatBRL(power.pendingCommitmentsCents)}</span>
-          </span>
+          <SourceAmount label="Fixos" destination="Despesas Fixas" page="recurring"
+            amount={`−${formatBRL(power.pendingCommitmentsCents)}`} deduction onOpenSource={onOpenSource} />
         )}
         {power.cardInvoiceCents > 0 && (
-          <span className="text-xs text-quantum-fgMuted [overflow-wrap:anywhere]">
-            Fatura <span className="font-semibold text-[var(--q-badge-danger-fg)]">−{formatBRL(power.cardInvoiceCents)}</span>
-          </span>
+          <SourceAmount label="Fatura" destination="Cartões" page="cards"
+            amount={`−${formatBRL(power.cardInvoiceCents)}`} deduction onOpenSource={onOpenSource} />
         )}
       </div>
+      {power.pendingCommitments.length > 0 && (
+        <details className="mt-2 border-t border-quantum-border pt-1">
+          <summary className="min-h-11 cursor-pointer rounded py-3 text-xs font-medium text-quantum-fg">
+            Ver despesas fixas que entraram no cálculo
+          </summary>
+          <ul className="mb-1 divide-y divide-quantum-border text-xs text-quantum-fgMuted">
+            {power.pendingCommitments.map(item => (
+              <li key={item.id} className="flex flex-wrap justify-between gap-x-3 gap-y-1 py-2">
+                <span className="min-w-0 [overflow-wrap:anywhere]">{item.label}</span>
+                <span className="tabular-nums">{formatBRL(item.amountCents)}</span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
     </div>
   );
+}
+
+
+function SourceAmount({ label, destination, page, amount, deduction, onOpenSource }: {
+  label: string; destination: string; page: SourcePage; amount: string; deduction?: boolean;
+  onOpenSource?: Props['onOpenSource'];
+}) {
+  const content = <>{label}{' '}
+    <span className={`font-semibold ${deduction ? 'text-[var(--q-badge-danger-fg)]' : 'text-quantum-fg'}`}>{amount}</span></>;
+  const style = 'min-w-0 text-xs text-quantum-fgMuted [overflow-wrap:anywhere]';
+  if (!onOpenSource) return <span className={style}>{content}</span>;
+  return <button type="button" aria-label={`${label} ${amount} · conferir em ${destination}`}
+    className={`${style} min-h-11 rounded text-left underline underline-offset-4 decoration-quantum-border hover:text-quantum-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-quantum-accent`}
+    onClick={() => onOpenSource(page)}>
+    {content}
+  </button>;
 }
