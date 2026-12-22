@@ -20,7 +20,8 @@ describe('Campos explícitos dos recibos', () => {
   it('destaca diferença de um centavo e dia incorreto', () => {
     expect(checkReceipt(receipt.replace('15/03', '16/03').replace(',00', ',01'), row).issues).toHaveLength(2);
   });
-  it.each([' Paciente: Ana Outra', ' Valor pago 200,00', ' Pago em 20/04/2026', ' Reembolso', ' Cancelado'])('revisa campo adicional %s', extra => {
+  it.each([' Paciente: Ana Outra', ' Valor pago 200,00', ' Pago em 20/04/2026', ' Reembolso', ' Cancelado',
+    ' Estornos', ' Devoluções', ' Cancelamentos', ' Canceladas'])('revisa campo adicional %s', extra => {
     expect(checkReceipt(receipt + extra, row).issues.length).toBeGreaterThan(0);
   });
   it('não reaproveita beneficiário entre homônimos já atribuídos a pessoas distintas', () => {
