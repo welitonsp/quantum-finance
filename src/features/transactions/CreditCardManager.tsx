@@ -70,7 +70,8 @@ function CardVisual({ card, limitNeedsReview, invoicesReady }: {
 
   return (
     <div
-      className="relative w-full rounded-2xl p-4 sm:p-5 overflow-hidden select-none"
+      // Fundo sempre escuro: `dark` mantém os tons de texto claros também no tema claro.
+      className="dark relative w-full rounded-2xl p-4 sm:p-5 overflow-hidden select-none"
       style={{
         background:  `linear-gradient(135deg, rgba(19,26,42,0.95) 0%, rgba(10,14,23,0.99) 100%)`,
         border:      `1px solid ${color}30`,

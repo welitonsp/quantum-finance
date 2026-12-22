@@ -1,3 +1,25 @@
+import colors from 'tailwindcss/colors';
+import plugin from 'tailwindcss/plugin';
+
+/**
+ * Tons 300 a 500 foram escolhidos para fundo escuro. Como TEXTO sobre o tema
+ * claro, ficavam entre 1,7:1 e 2,8:1 (o mínimo legível é 4,5:1). Aqui, só para
+ * `text-*`, o tema claro usa um tom escuro da mesma cor; o tema escuro mantém o
+ * original. Fundos, bordas e gráficos não mudam.
+ */
+const LIGHT_TEXT_SHADE = {
+  red: 700, rose: 700, pink: 700, purple: 700, violet: 700, indigo: 700, blue: 700,
+  sky: 800, cyan: 800, teal: 800, emerald: 800, green: 800, lime: 800,
+  yellow: 800, amber: 800, orange: 800,
+};
+const DARK_FIRST_SHADES = [300, 400, 500];
+const channels = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)).join(' ');
+const textVar = (hue, shade) => `--q-text-${hue}-${shade}`;
+const eachTextTone = pick => Object.fromEntries(Object.keys(LIGHT_TEXT_SHADE).flatMap(hue =>
+  DARK_FIRST_SHADES.map(shade => [textVar(hue, shade), channels(colors[hue][pick(hue, shade)])])));
+const readableText = Object.fromEntries(Object.keys(LIGHT_TEXT_SHADE).map(hue => [hue, Object.fromEntries(
+  DARK_FIRST_SHADES.map(shade => [shade, `rgb(var(${textVar(hue, shade)}) / <alpha-value>)`]))]));
+
 /** @type {import('tailwindcss').Config} */
 export default {
   content: [
@@ -34,6 +56,7 @@ export default {
           purpleDim:   'rgba(138, 43, 226, 0.15)',
         }
       },
+      textColor: readableText,
       animation: {
         // Loops decorativos desligados (redesign Unslop): nada pulsa ou flutua
         // sem estar vivo. As classes ficam para não quebrar quem ainda as usa.
@@ -62,5 +85,10 @@ export default {
       },
     },
   },
-  plugins: [],
+  plugins: [
+    plugin(({ addBase }) => addBase({
+      ':root': eachTextTone(hue => LIGHT_TEXT_SHADE[hue]),
+      '.dark': eachTextTone((_hue, shade) => shade),
+    })),
+  ],
 }
