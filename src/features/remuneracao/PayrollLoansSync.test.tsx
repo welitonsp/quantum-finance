@@ -57,6 +57,16 @@ describe('contracheque abate consignado em Dívidas', () => {
     expect(await screen.findByText(/50500 abatidos do saldo/)).toBeTruthy();
   });
 
+  it('contrato divergente não oferece pagamento nem duplicação', async () => {
+    debts.list = [{ ...debt, installments: 72 }];
+    render(<PayrollLoansSync uid="sintetico" preview={preview} format={v => String(v)} />);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/prazo ou a data estimada/);
+    expect(screen.queryByRole('button', { name: /Atualizar parcelas|Criar dívida/ })).toBeNull();
+    expect(payments.register).not.toHaveBeenCalled();
+    expect(debts.update).not.toHaveBeenCalled();
+    expect(debts.add).not.toHaveBeenCalled();
+  });
+
   it('sem o histórico no banco, só avança as parcelas como antes', async () => {
     payments.enabled = false;
     render(<PayrollLoansSync uid="sintetico" preview={preview} format={v => String(v)} />);

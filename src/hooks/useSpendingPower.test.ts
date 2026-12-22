@@ -42,7 +42,7 @@ describe('useSpendingPower', () => {
         saldo: 1000,
         recurringTasks: [
           task({ id: 'a', value_cents: 30000 as Centavos, lastExecutedMonth: '2026-06' }),
-          task({ id: 'b', value: 200 }),
+          task({ id: 'b', description: 'Internet', value: 200 }),
         ],
         cardInvoiceCents: 0 as Centavos,
         currentYYYYMM: '2026-07',
@@ -50,6 +50,10 @@ describe('useSpendingPower', () => {
     );
     // 30000 (value_cents) + 20000 (toCentavos(200))
     expect(result.current.pendingCommitmentsCents).toBe(50000);
+    expect(result.current.pendingCommitments).toEqual([
+      { id: 'a', label: 'Aluguel', amountCents: 30000 },
+      { id: 'b', label: 'Internet', amountCents: 20000 },
+    ]);
     expect(result.current.availableCents).toBe(50000);
   });
 
