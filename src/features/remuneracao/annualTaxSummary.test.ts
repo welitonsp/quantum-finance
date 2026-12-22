@@ -36,6 +36,9 @@ describe('resumo anual para o Imposto de Renda', () => {
     expect(suggestTaxDeductionType('Prevcom participante + patrocinadora')).toBeNull();
     expect(suggestTaxDeductionType('Previdência complementar patronal')).toBeNull();
     expect(suggestTaxDeductionType('INSS do empregador')).toBeNull();
+    expect(suggestTaxDeductionType('SPSM-GO inatividade - cota patronal')).toBeNull();
+    expect(suggestTaxDeductionType('Proteção social pensão militar do empregador')).toBeNull();
+    expect(suggestTaxDeductionType('SPSM inatividade + VGBL')).toBeNull();
     expect(suggestTaxDeductionType('Prevcom - contribuição do participante')).toBe('privatePension');
     expect(suggestTaxDeductionType('Previdência privada VGBL')).toBeNull();
     expect(suggestTaxDeductionType('PREV. COMPLEMENTAR - vgbl')).toBeNull();

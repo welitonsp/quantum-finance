@@ -88,11 +88,12 @@ export function suggestIncomeTaxClassification(
 export function suggestTaxDeductionType(description: string): Exclude<TaxDeductionType, 'pending'> | null {
   const name = fold(description);
   if (withheld.test(name)) return decimo.test(name) ? 'withheldDecimo' : 'withheld';
-  if (alimony.test(name)) return 'alimony';
   // A descrição genérica de previdência não torna um prêmio VGBL dedutível.
   if (/VGBL|VIDA GERADOR DE BENEFICIOS? LIVRES?/.test(name)) return null;
   // A rubrica pode misturar a parcela da pessoa com a do patrocinador.
-  if (employerShare.test(name) && (privatePension.test(name) || officialPension.test(name))) return null;
+  if (employerShare.test(name) && (privatePension.test(name) || officialPension.test(name) ||
+    /\bSPSM(?:-?[A-Z]{2})?\b|PROTECAO SOCIAL/.test(name))) return null;
+  if (alimony.test(name)) return 'alimony';
   if (privatePension.test(name)) return 'privatePension';
   // Associação ou sindicato com "saúde" no nome: pode ser plano de saúde ou só mensalidade; a pessoa decide.
   if (association.test(name)) return health.test(name) ? null : 'other';
