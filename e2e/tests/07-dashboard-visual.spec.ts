@@ -5,6 +5,7 @@ import { seedAccounts } from '../helpers/emulator';
 for (const viewport of [
   { width: 1920, height: 1080 },
   { width: 1440, height: 900 },
+  { width: 1280, height: 800 },
   { width: 390, height: 844 },
   { width: 320, height: 740 },
 ]) {
@@ -39,6 +40,19 @@ for (const viewport of [
         const summaryBounds = await summary.boundingBox();
         expect(summaryBounds!.width).toBeGreaterThan(mainBounds!.width - 105);
       }
+      const cashBox = await summary.getByTestId('hoje-caixa').boundingBox();
+      const monthlyBox = await summary.getByTestId('hoje-resumo-mensal').boundingBox();
+      expect(cashBox).not.toBeNull();
+      expect(monthlyBox).not.toBeNull();
+      // O conteúdo responde ao espaço real e preserva a ordem de leitura no celular.
+      if (viewport.width >= 1280) {
+        expect(monthlyBox!.x).toBeGreaterThan(cashBox!.x + cashBox!.width);
+        expect(Math.abs(monthlyBox!.y - cashBox!.y)).toBeLessThanOrEqual(2);
+      } else {
+        expect(monthlyBox!.y).toBeGreaterThan(cashBox!.y + cashBox!.height);
+      }
+      await cta.focus();
+      await expect(cta).toBeFocused();
       const bounds = await cta.boundingBox();
       expect(bounds).not.toBeNull();
       expect(bounds!.width).toBeGreaterThanOrEqual(44);

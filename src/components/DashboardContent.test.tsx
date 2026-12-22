@@ -586,6 +586,25 @@ describe('DashboardContent budget alerts', () => {
     expect(spending.queryByRole('status')).not.toBeInTheDocument();
     fireEvent.click(spending.getByRole('button', { name: /Saldo.*conferir em Contas/ }));
     expect(setCurrentPageMock).toHaveBeenLastCalledWith('accounts');
+    expect(spending.getByText(/não é a previsão de fechamento do mês/)).toBeInTheDocument();
+    fireEvent.click(spending.getByRole('button', { name: 'Consultar projeções no Gêmeo Financeiro' }));
+    expect(setCurrentPageMock).toHaveBeenLastCalledWith('gemelo');
+  });
+
+  it('atualiza os dias restantes na virada de competência sem remontar o painel', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date(2026, 10, 29, 12));
+      const txs = [transaction({ value_cents: cents(8500) })];
+      const view = renderDashboard(txs, { historyCoverage: 'complete' });
+      const spending = within(screen.getByRole('region', { name: 'Posso gastar hoje?' }));
+      expect(spending.getByText(/por 1 dia restante/)).toBeInTheDocument();
+      vi.setSystemTime(new Date(2026, 11, 1, 12));
+      view.rerender(dashboardElement(txs, { historyCoverage: 'complete' }));
+      expect(spending.getByText(/por 30 dias restantes/)).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('leva à fatura incluída no cálculo somente quando o saldo é de caixa', () => {
@@ -630,7 +649,7 @@ describe('DashboardContent budget alerts', () => {
       historyCoverage: 'partial', saldoIsCash: true, cashForecastBalanceReady: true,
     });
     const summary = within(screen.getByRole('region', { name: 'Resumo financeiro' }));
-    expect(summary.getByRole('heading', { level: 1 })).toHaveTextContent('R$ 1000');
+    expect(summary.getByRole('heading', { level: 1 })).toHaveTextContent(/R\$\s?1\.000,00/);
     expect(summary.queryByText('Status Operacional:')).not.toBeInTheDocument();
     expect(summary.queryByTestId('spark-line')).not.toBeInTheDocument();
   });
