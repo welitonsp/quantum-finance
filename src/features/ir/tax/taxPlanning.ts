@@ -94,15 +94,28 @@ function dependentRecommendation(base: AnnualInput, baseResult: AnnualResult, c:
   const education = c.educationCents ?? 0;
   const baseEducation = base.educationByPersonCents ?? [];
   const dependents = base.dependents ?? 0;
-  // Posições: titular + dependentes já declarados; completa com zero antes de somar a nova pessoa.
-  const padded = [...baseEducation, ...Array(Math.max(0, dependents + 1 - baseEducation.length)).fill(0)];
-  const joint = computeAnnualAdjustment({
-    ...base,
+  const totals = {
     taxableIncomeCents: base.taxableIncomeCents + c.taxableIncomeCents,
     otherIncomeCents: (base.otherIncomeCents ?? 0) + (c.otherIncomeCents ?? 0),
     withholdingCents: base.withholdingCents + c.withholdingCents,
     officialPensionCents: (base.officialPensionCents ?? 0) + (c.officialPensionCents ?? 0),
     healthCents: (base.healthCents ?? 0) + (c.healthCents ?? 0),
+  };
+  if (dependents >= 99 || !Object.values(totals).every(Number.isSafeInteger)) {
+    return {
+      id: `dependente-${i}`, title: 'Comparação de dependente indisponível',
+      status: 'NOT_SUPPORTED', savingsCents: 0, outlayCents: 0, netBenefitCents: 0, deadline: null,
+      explanation: dependents >= 99
+        ? 'O simulador aceita até 99 dependentes. Não é possível incluir mais uma pessoa nesta comparação.'
+        : 'A soma dos valores excede a precisão do simulador. Confira os valores informados.',
+      cautions: [], references: [],
+    };
+  }
+  // Posições: titular + dependentes já declarados; completa com zero antes de somar a nova pessoa.
+  const padded = [...baseEducation, ...Array(Math.max(0, dependents + 1 - baseEducation.length)).fill(0)];
+  const joint = computeAnnualAdjustment({
+    ...base,
+    ...totals,
     dependents: dependents + 1,
     educationByPersonCents: [...padded, education],
   });

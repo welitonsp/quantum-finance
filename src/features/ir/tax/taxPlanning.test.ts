@@ -94,3 +94,17 @@ it.each([
     expect(compare(other - 1)?.savingsCents).toBe(compare(0)?.savingsCents);
   }
 });
+
+it.each([
+  { dependents: 98, withholdingCents: 0, blocked: false },
+  { dependents: 99, withholdingCents: 0, blocked: true },
+  { dependents: 1, withholdingCents: Number.MAX_SAFE_INTEGER, blocked: true },
+])('preserva o plano com $dependents dependentes e retenção $withholdingCents', ({ dependents, withholdingCents, blocked }) => {
+  const input = { ...base, dependents };
+  const recs = planTaxes({ base: input, dependentCandidates: [{ label: 'Teste', taxableIncomeCents: 0, withholdingCents }] });
+  expect(recs.filter(r => r.id !== 'dependente-0')).toEqual(planTaxes({ base: input }));
+  const candidate = recs.find(r => r.id === 'dependente-0');
+  expect(candidate).toBeDefined();
+  expect(candidate?.status === 'NOT_SUPPORTED').toBe(blocked);
+  if (blocked) expect(candidate?.savingsCents).toBe(0);
+});

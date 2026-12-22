@@ -176,7 +176,7 @@ function Recommendation({ rec, historical, actionable }: { rec: PlanRecommendati
           {rec.cautions.map(c => <li key={c}>{c}</li>)}
         </ul>
       )}
-      <p className="mt-2 text-xs text-quantum-fgMuted">
+      {rec.references.length > 0 && <p className="mt-2 text-xs text-quantum-fgMuted">
         Fundamento:{' '}
         {rec.references.map((ref, i) => (
           <span key={ref.norm + ref.provision}>
@@ -184,7 +184,7 @@ function Recommendation({ rec, historical, actionable }: { rec: PlanRecommendati
             <a className="underline" href={ref.url} target="_blank" rel="noreferrer noopener">{ref.norm}, {ref.provision}</a>
           </span>
         ))}
-      </p>
+      </p>}
     </li>
   );
 }
