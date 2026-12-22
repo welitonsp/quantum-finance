@@ -30,6 +30,7 @@ import ProductAliasMemoryPanel from './components/ProductAliasMemoryPanel';
 import { useProductAliasMemory } from './hooks/useProductAliasMemory';
 import ShoppingRadarCard from './components/ShoppingRadarCard';
 import type { AddItemPayload } from './hooks/useShoppingLists';
+import { modulePrimaryButton, moduleSecondaryButton } from '../../shared/components/ui/ModuleLayout';
 
 interface Props {
   uid: string;
@@ -202,13 +203,13 @@ export default function ShoppingPage({ uid, transactions = NO_TRANSACTIONS }: Pr
         <div className="flex shrink-0 flex-wrap items-center gap-2">
           <button
             onClick={() => setShowNfceImport(true)}
-            className="flex items-center gap-2 px-4 py-2 border border-blue-500/40 text-blue-400 hover:bg-blue-500/10 text-sm rounded-xl transition-colors font-medium"
+            className={moduleSecondaryButton}
           >
             <ClipboardPaste size={16} /> Importar NFC-e
           </button>
           <button
             onClick={() => setShowForm(true)}
-            className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm rounded-xl transition-colors font-medium"
+            className={modulePrimaryButton}
           >
             <Plus size={16} /> Nova lista
           </button>
@@ -299,20 +300,17 @@ export default function ShoppingPage({ uid, transactions = NO_TRANSACTIONS }: Pr
             return (
               <div
                 key={list.id}
-                role="button"
-                tabIndex={0}
-                aria-label={`Abrir lista ${list.name}`}
-                className={`bg-quantum-card border rounded-xl p-4 cursor-pointer hover:border-blue-500/40 transition-colors group focus:outline-none focus-visible:ring-2 focus-visible:ring-quantum-accent/50 ${
+                className={`relative bg-quantum-card border rounded-xl p-4 hover:border-quantum-accent/40 transition-colors ${
                   list.status === 'done' ? 'border-quantum-border/50 opacity-70' : 'border-quantum-border'
                 }`}
-                onClick={() => setSelectedListId(list.id)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    setSelectedListId(list.id);
-                  }
-                }}
               >
+                {/* Cobre o cartão; excluir fica ao lado, e não dentro, deste botão. */}
+                <button
+                  type="button"
+                  aria-label={`Abrir lista ${list.name}`}
+                  onClick={() => setSelectedListId(list.id)}
+                  className="absolute inset-0 rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-quantum-accent"
+                />
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2">
@@ -351,10 +349,12 @@ export default function ShoppingPage({ uid, transactions = NO_TRANSACTIONS }: Pr
                       </span>
                     )}
                     <button
-                      onClick={(e) => { e.stopPropagation(); handleDeleteList(list.id, list.name); }}
-                      className="text-quantum-muted hover:text-red-400 transition-colors opacity-0 group-hover:opacity-100"
+                      type="button"
+                      onClick={() => handleDeleteList(list.id, list.name)}
+                      aria-label={`Excluir lista ${list.name}`}
+                      className="relative -mb-3 -mr-3 grid h-11 w-11 place-items-center rounded-lg text-quantum-fgMuted hover:text-quantum-red transition-colors"
                     >
-                      <Trash2 size={14} />
+                      <Trash2 size={16} aria-hidden="true" />
                     </button>
                   </div>
                 </div>
