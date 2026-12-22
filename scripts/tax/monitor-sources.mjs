@@ -9,7 +9,7 @@
  *   node scripts/tax/monitor-sources.mjs --self-test
  */
 import { createHash } from 'node:crypto';
-import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { appendFileSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { strict as assert } from 'node:assert';
 
 export function pageText(html) {
@@ -83,6 +83,13 @@ async function collect(sources, previous, read = fetchText) {
   return { current, failures, reasons, changed: compare(previous, current) };
 }
 
+// Um hash em cache pode ter sido preservado após falha. Só conte leituras desta execução.
+function coverage(sources, previous, failures) {
+  const read = sources.filter(({ id }) => !failures.includes(id));
+  const compared = read.filter(({ id }) => previous[id]).length;
+  return { collected: read.length, compared, initial: read.length - compared };
+}
+
 async function selfTest() {
   assert.equal(pageText('<p>Art.&nbsp;1º</p><script>x()</script>  <b>texto</b>'), 'Art. 1º texto');
   assert.equal(pageText('<div>a</div>\n\n<div>b</div>'), pageText('<span>a</span> <span>b</span>'));
@@ -94,10 +101,14 @@ async function selfTest() {
   assert.deepEqual(partial.current, { A: '1', B: sha256('novo') });
   assert.deepEqual(partial.changed, ['B']);
   assert.deepEqual(partial.failures, ['A', 'C']);
-  assert.equal((await collect(sources, {}, fail)).failures.length, 3);
+  assert.deepEqual(coverage(sources, { A: '1', B: '2' }, partial.failures), { collected: 1, compared: 1, initial: 0 });
+  const unavailable = await collect(sources, {}, fail);
+  assert.equal(unavailable.failures.length, 3);
+  assert.deepEqual(coverage(sources, {}, unavailable.failures), { collected: 0, compared: 0, initial: 0 });
   const recovered = await collect(sources, partial.current, () => 'novo');
   assert.deepEqual(recovered.changed, ['A']);
   assert.deepEqual(recovered.failures, []);
+  assert.deepEqual(coverage(sources, partial.current, recovered.failures), { collected: 3, compared: 2, initial: 1 });
   assert.equal(partial.reasons.get('A'), 'HTTP 503');
   assert.equal(failureReason(new Error('conteúdo externo')), 'falha não identificada');
   let attempts = 0;
@@ -125,6 +136,18 @@ async function main() {
   }
   writeFileSync(reportPath, lines.join('\n'));
   console.log(`fontes: ${sources.length} · mudaram: ${changed.length} · falhas: ${failures.length}`);
+  const { collected, compared, initial } = coverage(sources, previous, failures);
+  const summary = [
+    '### IRPF — cobertura da coleta',
+    '',
+    `- Fontes lidas nesta execução — ${collected}/${sources.length}`,
+    `- Comparadas com leitura anterior — ${compared}/${sources.length}`,
+    `- Primeiras leituras — ${initial}`,
+    `- Falhas — ${failures.length}`,
+    compared ? `- Mudanças de texto — ${changed.length}/${compared} comparações` : '- Mudanças de texto — sem comparação disponível',
+  ].join('\n');
+  console.log(summary);
+  if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary + '\n\n');
   for (const id of failures) console.error(`::error::IRPF — coleta incompleta em ${id} (${reasons.get(id)})`);
   if (failures.length) process.exitCode = 1;
 }
