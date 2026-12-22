@@ -12,8 +12,10 @@ function check(condition: unknown): asserts condition {
 function values(section: string, count: number) {
   const matches = Array.from(section.matchAll(amount), match => {
     // A extração une células com espaços. Preserve títulos numerados como "3. Diárias".
+    // Um sinal colado aos asteriscos não pode transformar uma reversão em valor positivo.
+    check(!/[-−(]/.test(section.charAt(match.index - 1)));
     const tail = section.slice(match.index + match[0].length);
-    check(!/^\s+(?:[.,]\d|[%+−-](?=\s|$)|\d+(?:,\d+)?(?=\s|$))/.test(tail));
+    check(!/^\s+(?:[.,]\d|[%+−-](?=\s|$)|[-+−]?\d+(?:\.\d{3})*(?:,\d+)?(?=\s|\*|$))/.test(tail));
     return Number(match[1]?.replace(/[.,]/g, ''));
   });
   check(matches.length === count && matches.every(v => Number.isSafeInteger(v) && v <= 999_999_999_999));
