@@ -65,6 +65,7 @@ function AnnualForm({ history, prefill, uid = '', syncDependents = false }: Annu
   const [fields, setFields] = useState(() => initialFields(prefill));
   const sync = syncDependents && Boolean(uid);
   const [dependents, setDependents] = useState(sync ? '' : '0');
+  const [pensionBasis, setPensionBasis] = useState('unknown');
   const [months65, setMonths65] = useState(() => String(prefill?.input.retirement65?.months ?? 0));
   const [education, setEducation] = useState<string[]>(['']);
   const [showTrace, setShowTrace] = useState(false);
@@ -114,13 +115,15 @@ function AnnualForm({ history, prefill, uid = '', syncDependents = false }: Annu
       calendarYear,
       otherIncomeCents: money('otherIncome'), unclassifiedIncomeCents: prefill?.input.unclassifiedIncomeCents ?? 0,
       taxableIncomeCents: money('taxable'), withholdingCents: money('withholding'), prepaymentsCents: money('prepayments'),
+      contributesToOfficialPension: pensionBasis === 'contributor',
+      receivesOfficialRetirementOrPension: pensionBasis === 'benefit',
       officialPensionCents: money('official'), privatePensionCents: money('private'), healthCents: health,
       alimonyCents: money('alimony'), dependents: deps ?? 0, educationByPersonCents: instruction,
       exclusive: { decimoCents: money('decimo'), decimoWithholdingCents: money('decimoWithholding') },
       ...(r65 > 0 || r65Decimo > 0 ? { retirement65: { incomeCents: r65, months: months !== null && months <= 12 ? months : 0, decimoCents: r65Decimo } } : {}),
     };
     return { input, errors: [...new Set(errors)] };
-  }, [fields, dependents, education, calendarYear, months65, prefill, bank]);
+  }, [fields, dependents, education, calendarYear, months65, pensionBasis, prefill, bank]);
 
   const computed = useMemo(
     () => (hasRules && parsed.errors.length === 0 ? computeAnnualAdjustment(parsed.input) : null),
@@ -264,6 +267,18 @@ function AnnualForm({ history, prefill, uid = '', syncDependents = false }: Annu
         <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
           {(['alimony', 'private', 'prepayments', 'otherIncome', 'decimo', 'decimoWithholding'] as const).map(moneyInput)}
         </div>
+
+        <label className="mt-3 block text-sm text-quantum-fgMuted">
+          Condição do titular para deduzir PGBL ou FAPI
+          <select className={input} value={pensionBasis} onChange={e => setPensionBasis(e.target.value)}>
+            <option value="unknown">Ainda não confirmei ou não se aplica</option>
+            <option value="contributor">Contribuo para o RGPS ou RPPS e confirmo o mínimo exigido</option>
+            <option value="benefit">Recebo aposentadoria ou pensão do RGPS ou RPPS</option>
+          </select>
+        </label>
+        <p className="mt-1 text-xs text-quantum-fgMuted">
+          Não inclua VGBL. Não use o valor de desconto no contracheque como única confirmação. Se houver apenas contribuição ao sistema de proteção militar, mantenha a condição sem confirmação até validar o enquadramento.
+        </p>
 
       <fieldset className="mt-3 space-y-2">
         <legend className="text-sm font-medium text-quantum-fg">Aposentadoria, pensão, reserva remunerada ou reforma (65 anos ou mais)</legend>

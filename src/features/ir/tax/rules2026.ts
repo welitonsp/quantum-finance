@@ -73,7 +73,7 @@ const VERIFIED = '2026-12-16';
 export const RULES_2026: TaxRuleSet = Object.freeze({
   calendarYear: 2026,
   fiscalYear: 2027,
-  version: 'irpf-2026.2',
+  version: 'irpf-2026.3',
   status: 'ACTIVE',
   monthly: {
     brackets: [
@@ -125,7 +125,7 @@ export const RULES_2026: TaxRuleSet = Object.freeze({
     { ruleId: 'irpf.2026.anual.dependente', norm: 'Lei 9.250/1995', provision: 'art. 8º, II, c', url: PLANALTO_9250, verifiedOn: VERIFIED },
     { ruleId: 'irpf.2026.anual.instrucao', norm: 'Lei 9.250/1995', provision: 'art. 8º, II, b', url: PLANALTO_9250, verifiedOn: VERIFIED },
     { ruleId: 'irpf.2026.anual.deducoes', norm: 'Lei 9.250/1995', provision: 'art. 8º, II, a, d, f (saúde, previdência oficial, pensão alimentícia)', url: PLANALTO_9250, verifiedOn: VERIFIED },
-    { ruleId: 'irpf.2026.anual.previdencia_complementar', norm: 'Lei 9.532/1997 (red. Lei 10.887/2004)', provision: 'art. 11 (até 12% dos rendimentos tributáveis; exige contribuição ao regime geral ou próprio)', url: PLANALTO_9532, verifiedOn: VERIFIED },
+    { ruleId: 'irpf.2026.anual.previdencia_complementar', norm: 'Lei 9.532/1997 (red. Lei 10.887/2004)', provision: 'art. 11, caput e § 5º (12% dos tributáveis do ajuste, dispensa de contribuição para aposentados e pensionistas do RGPS/RPPS)', url: PLANALTO_9532, verifiedOn: '2026-12-21' },
   ],
 }) as TaxRuleSet;
 

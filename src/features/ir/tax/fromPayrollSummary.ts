@@ -54,6 +54,8 @@ export function prefillFromPayrollSummary(summary: AnnualTaxSummary): PayrollTax
       unclassifiedIncomeCents: cents(summary.income.pending, 'rendimentos a revisar'),
       taxableIncomeCents: cents(summary.income.taxable, 'rendimentos tributáveis'),
       withholdingCents: cents(d.withheld, 'imposto retido'),
+      // A ficha agrega regimes diferentes, inclusive o SPSM. O titular confirma a condição.
+      contributesToOfficialPension: false,
       officialPensionCents: cents(d.officialPension, 'previdência oficial'),
       privatePensionCents: cents(d.privatePension, 'previdência complementar'),
       healthCents: cents(d.health, 'saúde'),
