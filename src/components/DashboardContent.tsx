@@ -467,6 +467,9 @@ export default function DashboardContent({
   // hooks para não mudar a ordem deles entre renders.
   if (isPrivacyMode) return <PrivateMoneyWorkspace title="Hoje" />;
 
+  // No celular a Home abre com saldo, alertas, "Posso gastar?" e próximos 7 dias.
+  const startsOnPhone = window.matchMedia?.('(max-width: 639px)')?.matches ?? false;
+
   return (
     <motion.div
       variants={containerVariants}
@@ -579,7 +582,7 @@ export default function DashboardContent({
       {/* ════════════════════════════════════════════════════════
           INSIGHTS & METAS — aberto por padrão, abaixo da dobra
           ════════════════════════════════════════════════════════ */}
-      <DashboardSection title="Insights & Metas" icon={Target} collapsible defaultCollapsed={false}>
+      <DashboardSection title="Insights & Metas" icon={Target} collapsible defaultCollapsed={startsOnPhone}>
         <div className="space-y-6 pt-2">
           <Suspense fallback={<div className="py-10 flex justify-center"><Spinner /></div>}>
 
