@@ -7,6 +7,9 @@ import { markInvoicesWithoutDetail } from '../../lib/invoiceDetail';
 import { useFinancialMetrics } from '../../hooks/useFinancialMetrics';
 import { useAccounts } from '../../hooks/useAccounts';
 import BudgetWidget from '../../components/BudgetWidget';
+import MonthPlanCard from './monthPlan/MonthPlanCard';
+import { currentMonthStr, useBudgets } from '../../hooks/useBudgets';
+import { todayLocalISO } from '../../shared/lib/txDate';
 import GoalsPanel from '../../components/GoalsPanel';
 import { LoadingPage } from '../../shared/components/ui';
 import PayrollReferenceCard from '../remuneracao/PayrollReferenceCard';
@@ -24,6 +27,8 @@ export default function PlanningPage({ uid }: Props) {
   const { cards } = useCreditCards(uid, rawTransactions);
   const transactions = useMemo(() => markInvoicesWithoutDetail(rawTransactions, cards), [rawTransactions, cards]);
   const { setCurrentPage } = useNavigation();
+
+  const { budgets, loading: budgetsLoading, addBudget } = useBudgets(uid, transactions);
 
   const { accounts } = useAccounts(uid);
   const hoje = new Date();
@@ -48,6 +53,16 @@ export default function PlanningPage({ uid }: Props) {
         icon={Target}
         title="Planejamento"
         subtitle="Orçamentos por categoria e metas de poupança"
+      />
+
+      {/* Plano do mês: conta do mês típico e limites com um toque */}
+      <MonthPlanCard
+        transactions={transactions}
+        budgets={budgets}
+        loading={budgetsLoading}
+        month={currentMonthStr()}
+        todayISO={todayLocalISO()}
+        addBudget={addBudget}
       />
 
       {/* Atalho para a renda conferida (D1 da P15: módulo próprio, com atalho aqui) */}
