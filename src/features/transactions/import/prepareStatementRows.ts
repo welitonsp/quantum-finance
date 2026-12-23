@@ -94,3 +94,38 @@ export function prepareStatementRows(
   }
   return { fresh, duplicates, repeatedIds, overlaps };
 }
+
+export type StatementReview = ReturnType<typeof prepareStatementRows>;
+
+/**
+ * Lançamentos do arquivo que a pessoa já tinha excluído. Eles não voltam
+ * sozinhos (quem apagou uma repetição não quer vê-la de novo), mas também não
+ * ficam travados: a tela pergunta e usa `without` ou `restoring`.
+ */
+export function reviewStatementWithDeleted(
+  parsed: readonly ParsedTransaction[],
+  history: readonly Transaction[],
+  accountId: string,
+): { deletedBefore: ParsedTransaction[]; without: StatementReview; restoring: StatementReview } {
+  const isDeleted = (tx: Transaction) => tx.isDeleted === true || Boolean(tx.deletedAt);
+  const without = prepareStatementRows(parsed, history, accountId);
+  if (!history.some(isDeleted)) return { deletedBefore: [], without, restoring: without };
+
+  const restoring = prepareStatementRows(parsed, history.filter(tx => !isDeleted(tx)), accountId);
+  const deletedFitIds = new Set(
+    scopeImportHistory(history, accountId, true)
+      .filter(tx => isDeleted(tx) && tx.source === 'ofx' && tx.fitId?.trim())
+      .map(tx => tx.fitId!.trim()),
+  );
+  const freshIds = new Set(without.fresh.map(tx => tx.id));
+  // Editado antes de ser excluído: o identificador do banco ainda reconhece.
+  const deletedBefore = restoring.fresh.filter(tx =>
+    !freshIds.has(tx.id) || (tx.source === 'ofx' && deletedFitIds.has(tx.fitId?.trim() ?? '')));
+  const deletedIds = new Set(deletedBefore.map(tx => tx.id));
+  const fresh = without.fresh.filter(tx => !deletedIds.has(tx.id));
+  return {
+    deletedBefore,
+    without: { ...without, fresh, duplicates: without.duplicates + (without.fresh.length - fresh.length) },
+    restoring,
+  };
+}

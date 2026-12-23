@@ -21,6 +21,7 @@ export interface AuditTimelineRow {
 
 const ENTITY_LABELS: Record<string, string> = {
   transactions: 'Transação',
+  transaction_purges: 'Lançamentos',
   accounts: 'Conta',
   categories: 'Categoria',
   category_rules: 'Regra de categoria',
@@ -51,7 +52,9 @@ const ORIGIN_LABELS: Record<string, string> = {
 
 export function mapAuditTimelineRow(row: AuditTimelineRow): AuditView {
   const entity = ENTITY_LABELS[row.entity ?? ''] ?? 'Registro';
-  const action = ACTION_LABELS[row.action ?? ''] ?? 'alteração';
+  const action = row.entity === 'transaction_purges'
+    ? 'exclusão definitiva por período'
+    : ACTION_LABELS[row.action ?? ''] ?? 'alteração';
   const origin = ORIGIN_LABELS[row.origin ?? ''];
   const label = row.label?.trim();
   const subtitle = [label || 'Sem descrição', origin].filter(Boolean).join(' • ');
@@ -76,7 +79,7 @@ function pageCursor(row: AuditTimelineRow): AuditCursor {
   // Preserva microssegundos e limita os valores usados na sintaxe crua do PostgREST.
   const timestamp = row.created_at;
   if (!timestamp || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/.test(timestamp)
-      || !/^(?:tx|acc|plan)-\d+$/.test(row.id)) {
+      || !/^(?:tx|acc|plan|purge)-\d+$/.test(row.id)) {
     throw new Error('Invalid audit timeline cursor');
   }
   return { createdAt: timestamp, id: row.id };
