@@ -43,16 +43,16 @@ function buildCommands({ navigate, togglePrivacy, isPrivacyMode, onNewTransactio
     }]),
     { id: 'go-dashboard',         label: 'Início',                    description: 'Ir para o painel principal',                icon: TrendingUp,   shortcut: null,    group: 'Navegar',  action: () => { navigate('dashboard');          toast.success('Início'); } },
     { id: 'go-history',           label: 'Movimentações',             description: 'Histórico completo de transações',           icon: Clock,        shortcut: null,    group: 'Navegar',  action: () => { navigate('history');            toast.success('Movimentações'); } },
-    { id: 'go-reports',           label: 'BI & Relatórios',           description: 'Gráficos e análises financeiras',            icon: BarChart2,    shortcut: null,    group: 'Navegar',  action: () => { navigate('reports');            toast.success('BI & Relatórios'); } },
+    { id: 'go-reports',           label: 'Relatórios',           description: 'Gráficos e análises financeiras',            icon: BarChart2,    shortcut: null,    group: 'Navegar',  action: () => { navigate('reports');            toast.success('Relatórios'); } },
     { id: 'go-accounts',          label: 'Contas',                    description: 'Gerenciar contas bancárias',                 icon: Landmark,     shortcut: null,    group: 'Navegar',  action: () => { navigate('accounts');           toast.success('Contas'); } },
     { id: 'go-cards',             label: 'Cartões de Crédito',        description: 'Gerenciar cartões e faturas',                icon: CreditCard,   shortcut: null,    group: 'Navegar',  action: () => { navigate('cards');              toast.success('Cartões de Crédito'); } },
     { id: 'go-recurring',         label: 'Despesas Fixas',            description: 'Gerenciar assinaturas e recorrências',       icon: Repeat,       shortcut: null,    group: 'Navegar',  action: () => { navigate('recurring');          toast.success('Despesas Fixas'); } },
     { id: 'go-debts',             label: 'Dívidas',                   description: 'Plano de quitação de dívidas',               icon: TrendingDown, shortcut: null,    group: 'Navegar',  action: () => { navigate('debts');              toast.success('Dívidas'); } },
-    { id: 'go-simulation',        label: 'Simulação Monte Carlo',     description: 'Simulador de cenários financeiros',           icon: FlaskConical, shortcut: null,    group: 'Navegar',  action: () => { navigate('simulation');         toast.success('Simulação Monte Carlo'); } },
+    { id: 'go-simulation',        label: 'Simulação de cenários',     description: 'Simulação Monte Carlo do seu saldo',           icon: FlaskConical, shortcut: null,    group: 'Navegar',  action: () => { navigate('simulation');         toast.success('Simulação de cenários'); } },
     { id: 'go-ir',                label: 'Imposto de Renda',          description: 'Em Remuneração: ajuste anual, ganho de capital e DARF',               icon: Receipt,      shortcut: null,    group: 'Navegar',  action: () => { navigate('ir');                 toast.success('Imposto de Renda'); } },
     { id: 'go-shopping',          label: 'Compras Inteligentes',      description: 'Listas e histórico de preços',               icon: ShoppingBag,  shortcut: null,    group: 'Navegar',  action: () => { navigate('shopping');           toast.success('Compras Inteligentes'); } },
     { id: 'go-purchase-simulator',label: 'Simulador de Compra',       description: 'Decidir se vale a pena comprar agora',       icon: ShoppingCart, shortcut: null,    group: 'Navegar',  action: () => { navigate('purchase-simulator'); toast.success('Simulador de Compra'); } },
-    { id: 'go-shared-finance',    label: 'Finanças Compartilhadas',   description: 'Split de despesas entre grupos',             icon: Users,        shortcut: null,    group: 'Navegar',  action: () => { navigate('shared-finance');     toast.success('Finanças Compartilhadas'); } },
+    { id: 'go-shared-finance',    label: 'Finanças Compartilhadas',   description: 'Dividir despesas em grupo',             icon: Users,        shortcut: null,    group: 'Navegar',  action: () => { navigate('shared-finance');     toast.success('Finanças Compartilhadas'); } },
     { id: 'go-quantum',           label: 'Quantum AI',                description: 'Inteligência artificial financeira',         icon: BrainCircuit, shortcut: null,    group: 'Navegar',  action: () => { navigate('quantum');            toast.success('Quantum AI'); } },
     { id: 'go-anti-tarifa',       label: 'Agente Anti-Tarifa',        description: 'Detectar cobranças bancárias ocultas',       icon: ShieldAlert,   shortcut: null,    group: 'Navegar',  action: () => { navigate('anti-tarifa');        toast.success('Agente Anti-Tarifa'); } },
     { id: 'go-timeline',          label: 'Timeline Financeira',       description: 'Passado registrado + futuro projetado 90d',  icon: CalendarRange, shortcut: null,    group: 'Navegar',  action: () => { navigate('timeline');           toast.success('Timeline Financeira'); } },
@@ -176,7 +176,7 @@ export default function CommandPalette({ isOpen, onClose, onNewTransaction }: Pr
           <motion.div
             key="cp-modal"
             role="dialog" aria-modal="true"
-            aria-label="Palete de Comandos"
+            aria-label="Paleta de Comandos"
             initial={{ opacity: 0, scale: 0.95, y: -8 }}
             animate={{ opacity: 1, scale: 1,    y: 0   }}
             exit={{   opacity: 0, scale: 0.95, y: -8   }}

@@ -278,8 +278,8 @@ describe('GemeloFinanceiro — estado vazio', () => {
   ] as const)('não usa uma amostra atraente quando o histórico é %s', async (coverage, notice) => {
     renderGemelo(historyTransactions, [], coverage);
     expect(screen.getByRole('status')).toHaveTextContent(notice);
-    expect(screen.queryByText('DNA Financeiro')).not.toBeInTheDocument();
-    expect(screen.queryByText('Cone de Incerteza')).not.toBeInTheDocument();
+    expect(screen.queryByText('Sua base mensal')).not.toBeInTheDocument();
+    expect(screen.queryByText('Faixa de saldos possíveis')).not.toBeInTheDocument();
     await new Promise(r => setTimeout(r, 400));
     expect(workerPostMessage).not.toHaveBeenCalled();
   });
@@ -326,13 +326,13 @@ describe('GemeloFinanceiro — estado vazio', () => {
     await waitFor(() => expect(pendingWorkerResponses).toHaveLength(1));
     act(() => pendingWorkerResponses[0]!(FAKE_RESULT));
     expect(await screen.findByText(/R\$\s?22\.222/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Reexecutar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Calcular de novo' }));
     expect(screen.queryByText(/R\$\s?22\.222/)).not.toBeInTheDocument();
     await waitFor(() => expect(pendingWorkerResponses).toHaveLength(2));
     act(() => pendingWorkerResponses[1]!({ success: false, error: 'falha sintética' }));
-    expect(await screen.findByText('Simulação indisponível. Reexecute para tentar novamente.')).toBeInTheDocument();
+    expect(await screen.findByText('Simulação indisponível. Toque em Calcular de novo para tentar outra vez.')).toBeInTheDocument();
     expect(screen.queryByTestId('projection-chart-months')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Reexecutar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Calcular de novo' }));
     await waitFor(() => expect(pendingWorkerResponses).toHaveLength(3));
     act(() => pendingWorkerResponses[2]!(FAKE_RESULT));
     expect(await screen.findByText(/R\$\s?22\.222/)).toBeInTheDocument();
@@ -401,7 +401,7 @@ describe('GemeloFinanceiro — estado vazio', () => {
     );
 
     expect(screen.getByRole('status')).toHaveTextContent('Saldo de partida indisponível');
-    expect(screen.queryByText('DNA Financeiro')).not.toBeInTheDocument();
+    expect(screen.queryByText('Sua base mensal')).not.toBeInTheDocument();
     expect(screen.queryByText(/R\$\s?22\.222/)).not.toBeInTheDocument();
     expect(workerTerminate).toHaveBeenCalledTimes(1);
     expect(workerPostMessage).toHaveBeenCalledTimes(1);
@@ -447,9 +447,9 @@ describe('GemeloFinanceiro — estado vazio', () => {
 
     expect(screen.getByText('Dados insuficientes para simular')).toBeInTheDocument();
     expect(screen.getByText(/lançamentos de um mês encerrado ou compromissos confirmados/i)).toBeInTheDocument();
-    expect(screen.queryByText('Cone de Incerteza')).not.toBeInTheDocument();
-    expect(screen.queryByText('DNA Financeiro')).not.toBeInTheDocument();
-    expect(screen.queryByText('Probabilidade de Sobrevivência')).not.toBeInTheDocument();
+    expect(screen.queryByText('Faixa de saldos possíveis')).not.toBeInTheDocument();
+    expect(screen.queryByText('Sua base mensal')).not.toBeInTheDocument();
+    expect(screen.queryByText('Chance de não ficar no vermelho')).not.toBeInTheDocument();
     expect(document.body.textContent ?? '').not.toMatch(EXAMPLE_VALUES);
 
     // Nenhuma simulação é disparada com números inventados.
@@ -484,7 +484,7 @@ describe('GemeloFinanceiro — estado vazio', () => {
     try {
       renderGemelo([tx({ type: 'entrada', value_cents: cents(10_000), date: '2026-12-05' })]);
       expect(screen.getByRole('status')).toHaveTextContent(/mês encerrado/i);
-      expect(screen.queryByText('Cone de Incerteza')).not.toBeInTheDocument();
+      expect(screen.queryByText('Faixa de saldos possíveis')).not.toBeInTheDocument();
       await new Promise(resolve => setTimeout(resolve, 400));
       expect(workerPostMessage).not.toHaveBeenCalled();
     } finally {
@@ -526,8 +526,8 @@ describe('GemeloFinanceiro — estado vazio', () => {
     renderGemelo([], [salario]);
 
     expect(screen.queryByText('Dados insuficientes para simular')).not.toBeInTheDocument();
-    expect(screen.getByText('DNA Financeiro')).toBeInTheDocument();
-    expect(screen.getByText('Cone de Incerteza')).toBeInTheDocument();
+    expect(screen.getByText('Sua base mensal')).toBeInTheDocument();
+    expect(screen.getByText('Faixa de saldos possíveis')).toBeInTheDocument();
     await waitFor(() => expect(workerPostMessage).toHaveBeenCalledTimes(1));
     // Receita vem do recorrente (R$ 5.000 real), não de histórico nem de exemplo.
     expect(workerPostMessage.mock.calls[0]![0]).toMatchObject({ receitaMensalCents: 500000, despesaFixaCents: 0 });
@@ -575,9 +575,9 @@ describe('GemeloFinanceiro — estado vazio', () => {
     renderGemelo(historyTransactions);
 
     expect(screen.queryByText('Dados insuficientes para simular')).not.toBeInTheDocument();
-    expect(screen.getByText('DNA Financeiro')).toBeInTheDocument();
-    expect(screen.getByText('Cone de Incerteza')).toBeInTheDocument();
-    expect(screen.getByText('Probabilidade de Sobrevivência')).toBeInTheDocument();
+    expect(screen.getByText('Sua base mensal')).toBeInTheDocument();
+    expect(screen.getByText('Faixa de saldos possíveis')).toBeInTheDocument();
+    expect(screen.getByText('Chance de não ficar no vermelho')).toBeInTheDocument();
 
     await waitFor(() => expect(workerPostMessage).toHaveBeenCalledTimes(1));
     // P50 vindo do worker (2.222.200 centavos = R$ 22.222).
@@ -627,13 +627,13 @@ describe('SimulationCenter — estado vazio', () => {
     await waitFor(() => expect(pendingWorkerResponses).toHaveLength(1));
     act(() => pendingWorkerResponses[0]!(FAKE_RESULT));
     expect(await screen.findByText(/R\$\s?22\.222/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Reexecutar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Calcular de novo' }));
     expect(screen.queryByText(/R\$\s?22\.222/)).not.toBeInTheDocument();
     await waitFor(() => expect(pendingWorkerResponses).toHaveLength(2));
     act(() => pendingWorkerResponses[1]!({ success: false, error: 'falha sintética' }));
-    expect(await screen.findByText('Simulação indisponível. Reexecute para tentar novamente.')).toBeInTheDocument();
+    expect(await screen.findByText('Simulação indisponível. Toque em Calcular de novo para tentar outra vez.')).toBeInTheDocument();
     expect(screen.queryByTestId('projection-chart-months')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Reexecutar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Calcular de novo' }));
     await waitFor(() => expect(pendingWorkerResponses).toHaveLength(3));
     act(() => pendingWorkerResponses[2]!(FAKE_RESULT));
     expect(await screen.findByText(/R\$\s?22\.222/)).toBeInTheDocument();
@@ -648,7 +648,7 @@ describe('SimulationCenter — estado vazio', () => {
     const props = { transactions: historyTransactions, startingBalanceCents: cents(0), historyCoverage };
     render(<SimulationCenter {...props} />);
     expect(screen.getByRole('status')).toHaveTextContent(notice);
-    expect(screen.queryByText('Cone de Incerteza')).not.toBeInTheDocument();
+    expect(screen.queryByText('Faixa de saldos possíveis')).not.toBeInTheDocument();
     await new Promise(r => setTimeout(r, 400));
     expect(workerPostMessage).not.toHaveBeenCalled();
   });
@@ -671,7 +671,7 @@ describe('SimulationCenter — estado vazio', () => {
   it('não substitui saldo de partida indisponível por zero', async () => {
     render(<SimulationCenter historyCoverage="complete" transactions={historyTransactions} startingBalanceCents={null} />);
     expect(screen.getByRole('status')).toHaveTextContent('Saldo de partida indisponível');
-    expect(screen.queryByText('Cone de Incerteza')).not.toBeInTheDocument();
+    expect(screen.queryByText('Faixa de saldos possíveis')).not.toBeInTheDocument();
     await new Promise(r => setTimeout(r, 400));
     expect(workerPostMessage).not.toHaveBeenCalled();
   });
@@ -697,9 +697,9 @@ describe('SimulationCenter — estado vazio', () => {
     render(<SimulationCenter historyCoverage="complete" transactions={[]} startingBalanceCents={cents(0)} />);
 
     expect(screen.getByText('Dados insuficientes para simular')).toBeInTheDocument();
-    expect(screen.queryByText('Base de Cálculo')).not.toBeInTheDocument();
+    expect(screen.queryByText('Base de cálculo')).not.toBeInTheDocument();
     expect(screen.queryByText('Provável P50')).not.toBeInTheDocument();
-    expect(screen.queryByText('Cone de Incerteza')).not.toBeInTheDocument();
+    expect(screen.queryByText('Faixa de saldos possíveis')).not.toBeInTheDocument();
     expect(document.body.textContent ?? '').not.toMatch(EXAMPLE_VALUES);
 
     await new Promise(r => setTimeout(r, 450));
@@ -729,9 +729,9 @@ describe('SimulationCenter — estado vazio', () => {
     render(<SimulationCenter historyCoverage="complete" transactions={historyTransactions} startingBalanceCents={cents(0)} />);
 
     expect(screen.queryByText('Dados insuficientes para simular')).not.toBeInTheDocument();
-    expect(screen.getByText('Base de Cálculo')).toBeInTheDocument();
+    expect(screen.getByText('Base de cálculo')).toBeInTheDocument();
     expect(screen.getByText('Receita Mensal Média')).toBeInTheDocument();
-    expect(screen.getByText('Cone de Incerteza')).toBeInTheDocument();
+    expect(screen.getByText('Faixa de saldos possíveis')).toBeInTheDocument();
     // Receita média real: (4.000 + 4.000) / 2 = R$ 4.000.
     expect(screen.getByText(/R\$\s?4\.000/)).toBeInTheDocument();
 
@@ -821,7 +821,7 @@ describe('SimulationCenter — buckets de mês', () => {
     try {
       render(<SimulationCenter historyCoverage="complete" transactions={transactions} startingBalanceCents={cents(0)} />);
       expect(screen.getByRole('status')).toHaveTextContent(/mês encerrado/i);
-      expect(screen.queryByText('Cone de Incerteza')).not.toBeInTheDocument();
+      expect(screen.queryByText('Faixa de saldos possíveis')).not.toBeInTheDocument();
       await new Promise(resolve => setTimeout(resolve, 400));
       expect(workerPostMessage).not.toHaveBeenCalled();
     } finally {
@@ -961,7 +961,7 @@ describe('Convergência do histórico dos simuladores', () => {
       expect(workerPostMessage).toHaveBeenCalledTimes(1);
       view.rerender(simulator(kind, [salary, malformed]));
       expect(screen.getByRole('status')).toHaveTextContent(message);
-      expect(screen.queryByText('Cone de Incerteza')).not.toBeInTheDocument();
+      expect(screen.queryByText('Faixa de saldos possíveis')).not.toBeInTheDocument();
       expect(screen.queryByText(/R\$\s?22\.222/)).not.toBeInTheDocument();
       expect(workerTerminate).toHaveBeenCalledTimes(1);
       await new Promise(resolve => setTimeout(resolve, 400));
@@ -1008,7 +1008,7 @@ describe('Convergência do histórico dos simuladores', () => {
       };
       render(simulator('Gêmeo', [invalid], [recurring]));
       expect(screen.getByRole('status')).toHaveTextContent('sem valor monetário válido');
-      expect(screen.queryByText('Cone de Incerteza')).not.toBeInTheDocument();
+      expect(screen.queryByText('Faixa de saldos possíveis')).not.toBeInTheDocument();
       await new Promise(resolve => setTimeout(resolve, 400));
       expect(workerPostMessage).not.toHaveBeenCalled();
     } finally {
@@ -1424,7 +1424,7 @@ describe('Gêmeo — programação das faturas futuras', () => {
         ]} startingBalanceCents={cents(450_000)} />);
       await waitFor(() => expect(workerPostMessage).toHaveBeenCalledTimes(1));
       expect(workerPostMessage.mock.calls[0]![0]).toMatchObject({ saldoCents: 450_000, cardInvoicePayments: [] });
-      expect(screen.getByText(/o saldo legado pode já descontar compras no cartão/i)).toBeInTheDocument();
+      expect(screen.getByText(/o saldo de hoje pode já descontar compras no cartão/i)).toBeInTheDocument();
     } finally {
       vi.useRealTimers();
     }
