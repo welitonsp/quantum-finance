@@ -18,18 +18,38 @@ import type { DailyBalance, TimelineEvent } from '../../lib/cashflowTimeline';
 interface Props {
   uid: string;
   currentBalanceCents: Centavos;
+  /**
+   * Saldo de caixa confirmado (compras no cartão ainda não saíram dele). Só aí
+   * as compras no cartão entram na data do pagamento da fatura.
+   */
+  cashBasis?: boolean;
 }
 
 /** Dias com evento mostrados de início; o resto abre sob demanda. */
 const FIRST_DAYS = 14;
 
-type EventFilter = 'todos' | 'recorrentes' | 'parcelas' | 'projecao';
+type EventFilter = 'todos' | 'recorrentes' | 'faturas' | 'parcelas' | 'projecao';
 
 const FILTER_LABELS: Record<EventFilter, string> = {
   todos:       'Todos',
   recorrentes: 'Despesas Fixas',
+  faturas:     'Faturas do cartão',
   parcelas:    'Parcelas',
   projecao:    'Média diária',
+};
+
+const FILTER_TYPE: Record<Exclude<EventFilter, 'todos'>, TimelineEvent['type']> = {
+  recorrentes: 'recurring',
+  faturas:     'invoice',
+  parcelas:    'installment',
+  projecao:    'projection',
+};
+
+const EVENT_BADGE: Record<TimelineEvent['type'], { label: string; variant: 'warning' | 'default' | 'info' | 'muted' }> = {
+  recurring:   { label: 'Fixo', variant: 'warning' },
+  invoice:     { label: 'Fatura', variant: 'default' },
+  installment: { label: 'Parcela', variant: 'info' },
+  projection:  { label: 'Projeção', variant: 'muted' },
 };
 
 function todayISO(): string {
@@ -53,10 +73,7 @@ function EventRow({ event }: { event: TimelineEvent }) {
           {isIn ? <ArrowUp className="w-3 h-3" /> : <ArrowDown className="w-3 h-3" />}
         </div>
         <span className="text-xs text-quantum-fg truncate">{event.description}</span>
-        <Badge
-          label={event.type === 'recurring' ? 'Fixo' : event.type === 'installment' ? 'Parcela' : 'Projeção'}
-          variant={event.type === 'recurring' ? 'warning' : event.type === 'installment' ? 'info' : 'muted'}
-        />
+        <Badge label={EVENT_BADGE[event.type].label} variant={EVENT_BADGE[event.type].variant} />
       </div>
       <span className={`text-xs font-semibold font-mono shrink-0 ${isIn ? 'text-emerald-400' : 'text-red-400'}`}>
         {isIn ? '+' : '-'}{formatBRL(event.amountCents)}
@@ -119,9 +136,15 @@ function DayRow({ day, isToday }: { day: DailyBalance; isToday: boolean }) {
   );
 }
 
-export default function TimelinePage({ uid, currentBalanceCents }: Props) {
+export default function TimelinePage({ uid, currentBalanceCents, cashBasis = false }: Props) {
   const { transactions: rawTransactions, loading: loadingTx } = useTransactions(uid);
-  const { cards } = useCreditCards(uid, rawTransactions);
+  const { cards, readyForEstimates } = useCreditCards(uid, rawTransactions);
+  // Sem caixa confirmado o saldo pode já descontar compras no cartão: mantém a
+  // projeção antiga para não tirar a mesma compra duas vezes.
+  const timelineCards = useMemo(
+    () => (cashBasis && readyForEstimates !== false ? cards : undefined),
+    [cashBasis, readyForEstimates, cards],
+  );
   const transactions = useMemo(() => markInvoicesWithoutDetail(rawTransactions, cards), [rawTransactions, cards]);
   const { recurringTasks, loading: loadingRec } = useRecurring(uid);
   const [eventFilter, setEventFilter] = useState<EventFilter>('todos');
@@ -138,8 +161,9 @@ export default function TimelinePage({ uid, currentBalanceCents }: Props) {
       today,
       daysAhead: 90,
       incomeScenario: 'median',
+      ...(timelineCards ? { cards: timelineCards } : {}),
     }),
-    [currentBalanceCents, transactions, recurringTasks, today],
+    [currentBalanceCents, transactions, recurringTasks, today, timelineCards],
   );
 
   const filteredTimeline = useMemo((): DailyBalance[] => {
@@ -151,10 +175,7 @@ export default function TimelinePage({ uid, currentBalanceCents }: Props) {
     }
     return base.map(d => ({
       ...d,
-      events: d.events.filter(ev => ev.type === (
-        eventFilter === 'recorrentes' ? 'recurring' :
-        eventFilter === 'parcelas'    ? 'installment' : 'projection'
-      )),
+      events: d.events.filter(ev => ev.type === FILTER_TYPE[eventFilter]),
     })).filter(d => d.events.length > 0);
   }, [timeline, showPast, eventFilter, today]);
 
@@ -194,6 +215,11 @@ export default function TimelinePage({ uid, currentBalanceCents }: Props) {
         title="Timeline Financeira"
         subtitle="Passado registrado e futuro projetado em 90 dias"
       />
+      {timelineCards && timelineCards.length > 0 && (
+        <p className="text-xs text-quantum-fgMuted -mt-3">
+          Compras no cartão saem do saldo no dia do vencimento da fatura, quando o pagamento sai da conta.
+        </p>
+      )}
 
       {/* KPIs */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -220,6 +246,7 @@ export default function TimelinePage({ uid, currentBalanceCents }: Props) {
         transactions={transactions}
         recurringTasks={recurringTasks}
         currentBalanceCents={currentBalanceCents}
+        {...(timelineCards ? { cards: timelineCards } : {})}
       />
 
       {/* Filtros da lista */}

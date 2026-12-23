@@ -694,6 +694,8 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                       <TimelinePage
                         uid={safeUID}
                         currentBalanceCents={toBalanceCents(moduleBalances?.geral?.saldo ?? 0) as Centavos}
+                        cashBasis={DATA_BACKEND === 'supabase' && activeModule === 'geral'
+                          && cashPositionReady === true && unassignedCashCents !== undefined}
                       />
                     )}
                     {renderedPage === 'calendar' && <CalendarPage uid={safeUID} />}

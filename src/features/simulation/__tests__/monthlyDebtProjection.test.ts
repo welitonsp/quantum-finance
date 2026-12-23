@@ -258,3 +258,20 @@ describe('Monte Carlo mensal — dimensões válidas', () => {
     expect(result.probabilidadeSobrevivencia).toBe(100);
   });
 });
+
+describe('Monte Carlo mensal — despesa fixa no cartão (lote F)', () => {
+  it('"Reduzir gastos" corta a assinatura futura no cartão, mas não a cobrança já na fatura', () => {
+    const base = {
+      receitaMensalCents: 0, meses: 2,
+      cardInvoicePayments: [{ month: 1, paymentCents: 10_000 }], // já lançada: devida
+      adjustableCardPayments: [{ month: 2, paymentCents: 10_000 }], // próxima ocorrência
+    };
+    const semCorte = simulate(base);
+    postMessage.mockClear();
+    const comCorte = simulate({ ...base, corteDespesasBps: 2_000 });
+    expect(semCorte.chartData[1]?.p50).toBe(-10_000);
+    expect(comCorte.chartData[1]?.p50).toBe(-10_000);
+    expect(semCorte.chartData[2]?.p50).toBe(-20_000);
+    expect(comCorte.chartData[2]?.p50).toBe(-18_000);
+  });
+});

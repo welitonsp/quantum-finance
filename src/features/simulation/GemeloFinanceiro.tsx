@@ -304,8 +304,9 @@ function GemeloFinanceiroSimulation({
     );
     return {
       receitaMensalCents,
-      despesaFixaCents: dna.fixedExpensesCents,
+      despesaFixaCents: dna.fixedCashExpensesCents,
       cardInvoicePayments: dna.cardInvoicePayments,
+      adjustableCardPayments: dna.cardRecurringPayments,
       debtPaymentTerms: dna.debtPaymentTerms,
       mediaVariavelCents: Math.max(0, mediaVariavelCents),
       desvioVariavelCents: histStats?.desvioVariavelCents ?? 0,
@@ -621,7 +622,7 @@ function GemeloFinanceiroSimulation({
             >
             <div className="space-y-5">
             <MacroSlider label="Inflação Anual"    value={inflacao}       min={0} max={20} unit="%"      hint="Ajusta gastos recorrentes e variáveis, sem reajustar parcelas de dívidas ou faturas já projetadas" onChange={setInflacao} />
-            <MacroSlider label="Corte de Despesas" value={corteDespesas}  min={0} max={40} unit="%"      hint="Reduz gastos recorrentes e variáveis, sem reduzir parcelas de dívidas ou faturas já projetadas" onChange={setCorteDespesas} />
+            <MacroSlider label="Corte de Despesas" value={corteDespesas}  min={0} max={40} unit="%"      hint="Reduz gastos recorrentes e variáveis, sem reduzir parcelas de dívidas nem compras já lançadas no cartão" onChange={setCorteDespesas} />
             <MacroSlider label="Aumento Salarial"  value={aumentoSalario} min={0} max={30} unit="%"      hint="Aumento aplicado à receita mensal" onChange={setAumentoSalario} />
             <MacroSlider label="Horizonte"         value={meses}          min={6} max={60} step={6} unit=" meses" hint="Número de meses simulados" onChange={setMeses} />
             <button
