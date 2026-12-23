@@ -4,14 +4,15 @@ import { FinanceWorkspaceHeader } from '../features/transactions/components/Fina
 /**
  * H0.1b · Privacidade negada por padrão. Só estas telas continuam montadas com
  * o modo privacidade ligado, porque comprovadamente não expõem valores:
- * - dashboard: a própria Home devolve a versão privada (H0.1, teste com varredura);
+ * - dashboard e hoje-*: a própria Home devolve a versão privada (H0.1, teste com varredura);
  * - copilot: remove cartões e detalhes no modo privacidade (P6, E2E 10);
  * - remuneracao / remuneracao-anual: o painel não monta o leitor do contracheque;
- * - cofre: governança e LGPD, sem montantes.
+ * - cofre e cofre-*: governança e LGPD, sem montantes.
  * Qualquer outra tela, inclusive uma nova, vira o aviso de dados ocultos.
  */
 export const PRIVACY_SAFE_PAGES: ReadonlySet<string> = new Set([
-  'dashboard', 'copilot', 'remuneracao', 'remuneracao-anual', 'cofre',
+  'dashboard', 'hoje-metas', 'hoje-saude', 'hoje-projecoes',
+  'copilot', 'remuneracao', 'remuneracao-anual', 'cofre', 'cofre-ia', 'cofre-privacidade',
 ]);
 
 export const PRIVATE_PAGE_TITLES: Readonly<Record<string, string>> = {

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CreditCardWithMetrics, Transaction, ModuleBalances } from '../shared/types/transaction';
@@ -86,7 +87,7 @@ vi.mock('./KPICards', () => ({ default: () => <div data-testid="kpi-cards" /> })
 vi.mock('./QuantumInsights', () => ({ default: () => <div data-testid="quantum-insights" /> }));
 vi.mock('./TimelineWidget', () => ({ default: () => <div data-testid="timeline-widget" /> }));
 
-import DashboardContent from './DashboardContent';
+import DashboardContent, { type DashboardView } from './DashboardContent';
 import { projectCardInvoices } from '../lib/cardProjection';
 import { buildForecastEvents } from '../features/simulation/forecastMonteCarlo';
 import { getDashboardCommitmentsCoverage } from './dashboard/dashboardCommitmentsCoverage';
@@ -133,6 +134,20 @@ function creditCardWithInvoice(amount: number): CreditCardWithMetrics {
   };
 }
 
+/** Troca de página como no App: a aba muda só `view`, sem remontar a tela. */
+function DashboardPages(props: Parameters<typeof DashboardContent>[0]) {
+  const [view, setView] = useState<DashboardView>('resumo');
+  return (
+    <>
+      <button type="button" onClick={() => setView('resumo')}>Aba Resumo</button>
+      <button type="button" onClick={() => setView('metas')}>Aba Metas</button>
+      <button type="button" onClick={() => setView('saude')}>Aba Saúde</button>
+      <button type="button" onClick={() => setView('projecoes')}>Aba Projeções</button>
+      <DashboardContent {...props} view={view} />
+    </>
+  );
+}
+
 function dashboardElement(
   transactions: Transaction[] = [],
   briefing: Partial<Pick<Parameters<typeof DashboardContent>[0], 'briefingAllowed' | 'historyCoverage' | 'historyLoadingMore' | 'onLoadMoreHistory' | 'cashForecastBalanceReady' | 'spendingCommitmentsStatus' | 'saldoIsCash' | 'monthlyTotalsStatus' | 'healthDebtStatus' | 'recurringStatus' | 'accounts' | 'recurringTasks' | 'creditCards' | 'creditCardScheduleStatus' | 'totalFaturaCents'>> = {},
@@ -148,7 +163,7 @@ function dashboardElement(
   } as ModuleBalances;
 
   return (
-    <DashboardContent
+    <DashboardPages
       user={{ uid: 'uid-dashboard' }}
       transactions={transactions}
       allTransactions={transactions}
@@ -420,7 +435,7 @@ describe('DashboardContent budget alerts', () => {
     expect(alerts.getByRole('status')).toHaveTextContent(notice);
     expect(alerts.queryByRole('button', { name: 'Orçamento em atenção: Alimentação' })).not.toBeInTheDocument();
     expect(screen.queryByText('Alertas — Tudo sob controle')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Expandir Análises & Projeções' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Aba Projeções' }));
     const budgets = within(await screen.findByRole('region', { name: 'Orçamentos do mês' }));
     expect(budgets.getByRole('status')).toHaveTextContent(notice);
     expect(budgets.queryByTestId('budget-widget')).not.toBeInTheDocument();
@@ -434,7 +449,7 @@ describe('DashboardContent budget alerts', () => {
     ['complete', null],
   ] as const)('protege o briefing quando a cobertura é %s', async (coverage, notice) => {
     renderDashboard([transaction({ value_cents: cents(8500) })], { briefingAllowed: true, historyCoverage: coverage });
-    fireEvent.click(screen.getByRole('button', { name: 'Expandir Saúde Financeira' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Aba Saúde' }));
     if (coverage === 'complete') {
       expect(await screen.findByTestId('proactive-briefing')).toBeInTheDocument();
     } else {
@@ -450,7 +465,7 @@ describe('DashboardContent budget alerts', () => {
       renderDashboard([transaction({ value_cents: cents(8500) })], {
         briefingAllowed: true, saldoIsCash: true, cashForecastBalanceReady: true, spendingCommitmentsStatus,
       });
-      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Expandir Saúde Financeira' })); });
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Aba Saúde' })); });
       expect(await screen.findByTestId('proactive-briefing', undefined, { timeout: 3500 })).toHaveAttribute('data-projection', 'false');
       expect(screen.getByText(/Projeção do Briefing IA pausada/)).toBeInTheDocument();
       expect(mockUseForecast).toHaveBeenLastCalledWith(expect.any(Array), expect.any(Number), 30, undefined, false);
@@ -461,7 +476,7 @@ describe('DashboardContent budget alerts', () => {
     const txs = [transaction({ value_cents: cents(8500) })];
     const confirmed = { briefingAllowed: true, saldoIsCash: true, cashForecastBalanceReady: true, spendingCommitmentsStatus: 'ready' } as const;
     const { rerender } = renderDashboard(txs, confirmed);
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Expandir Saúde Financeira' })); });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Aba Saúde' })); });
     const oldBriefing = await screen.findByTestId('proactive-briefing', undefined, { timeout: 3500 });
     expect(oldBriefing).toHaveAttribute('data-projection', 'true');
 
@@ -506,7 +521,7 @@ describe('DashboardContent budget alerts', () => {
       const unconfirmed = renderProps(makePayment(paymentDate as Transaction['date']));
       expect(buildForecastEvents([], unconfirmed.props.creditCards, today)).toEqual(unsafeEvents);
       const { rerender } = renderDashboard(confirmed.transactions, confirmed.props);
-      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Expandir Saúde Financeira' })); });
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Aba Saúde' })); });
       const previous = await screen.findByTestId('proactive-briefing', undefined, { timeout: 3500 });
       expect(previous).toHaveAttribute('data-projection', 'true');
 
@@ -554,7 +569,7 @@ describe('DashboardContent budget alerts', () => {
     renderDashboard([transaction({ value_cents: cents(8500) })], {
       briefingAllowed: true, saldoIsCash: false, cashForecastBalanceReady: true, spendingCommitmentsStatus: 'unavailable',
     });
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Expandir Saúde Financeira' })); });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Aba Saúde' })); });
     expect(await screen.findByTestId('proactive-briefing', undefined, { timeout: 3500 })).toHaveAttribute('data-projection', 'true');
     expect(screen.queryByText(/Projeção do Briefing IA pausada/)).not.toBeInTheDocument();
     expect(mockUseForecast).toHaveBeenLastCalledWith(expect.any(Array), expect.any(Number), 30, undefined, true);
@@ -573,7 +588,7 @@ describe('DashboardContent budget alerts', () => {
     expect(spending.getByRole('status')).toHaveTextContent(notice);
     expect(spending.queryByText(/R\$/)).not.toBeInTheDocument();
     expect(spending.queryByRole('button')).not.toBeInTheDocument();
-    expect(spending.queryByText('Ver despesas fixas que entraram no cálculo')).not.toBeInTheDocument();
+    expect(spending.queryByText('Como calculamos')).not.toBeInTheDocument();
     expect(spending.queryByText('Zona segura')).not.toBeInTheDocument();
   });
 
@@ -624,7 +639,7 @@ describe('DashboardContent budget alerts', () => {
         value: 125, value_cents: cents(12500), category: 'Moradia', dueDay: 1, frequency: 'mensal' }],
     });
     const spending = within(screen.getByRole('region', { name: 'Posso gastar hoje?' }));
-    const details = spending.getByText('Ver despesas fixas que entraram no cálculo').closest('details')!;
+    const details = spending.getByText('Como calculamos').closest('details')!;
     const items = within(details).getAllByRole('listitem', { hidden: true });
     expect(items).toHaveLength(1);
     expect(items[0]).toHaveTextContent('Aluguel fictício da base');
@@ -658,12 +673,14 @@ describe('DashboardContent budget alerts', () => {
     const month = new Date().toLocaleDateString('sv-SE').slice(0, 7);
     const entries = [transaction({ type: 'entrada', value_cents: cents(100000), date: `${month}-01` })];
     const first = renderDashboard(entries, { historyCoverage: 'partial' });
+    fireEvent.click(screen.getByRole('button', { name: 'Aba Metas' }));
     expect(await screen.findByText(/Briefing de Hoje pausado.*Ainda faltam lançamentos/)).toBeInTheDocument();
     expect(screen.queryByText('Taxa de poupança do mês')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Criar orçamento' })).not.toBeInTheDocument();
     first.unmount();
 
     renderDashboard(entries, { historyCoverage: 'complete' });
+    fireEvent.click(screen.getByRole('button', { name: 'Aba Metas' }));
     expect(await screen.findByText('Briefing de Hoje')).toBeInTheDocument();
     expect(screen.getByText('Taxa de poupança do mês')).toBeInTheDocument();
   });
@@ -674,6 +691,7 @@ describe('DashboardContent budget alerts', () => {
       vi.setSystemTime(new Date(2026, 0, 10, 12));
       const entries = [transaction({ type: 'entrada', value_cents: cents(100000), date: '2026-01-01' })];
       const { rerender } = renderDashboard(entries, { recurringStatus: 'unavailable', historyCoverage: 'complete' });
+      fireEvent.click(screen.getByRole('button', { name: 'Aba Metas' }));
       expect(await screen.findByText('Taxa de poupança do mês')).toBeInTheDocument();
       expect(screen.queryByText(/Resultado previsto do mês/)).not.toBeInTheDocument();
       expect(screen.getByText(/Receitas recorrentes não confirmadas/)).toBeInTheDocument();
@@ -692,7 +710,7 @@ describe('DashboardContent budget alerts', () => {
       recurringTasks: [{ id: 'internet', description: 'Internet sintética', type: 'saida', active: true,
         dueDay: 1, value: 89, category: 'Outros', value_cents: cents(8900) }],
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Expandir Saúde Financeira' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Aba Saúde' }));
     const weekly = within(screen.getByRole('region', { name: 'Fluxo de Caixa Semanal' }));
     expect(weekly.getByRole('status')).toHaveTextContent('Ainda faltam lançamentos');
     expect(weekly.queryByLabelText('Fluxo de caixa semanal')).not.toBeInTheDocument();
@@ -702,7 +720,7 @@ describe('DashboardContent budget alerts', () => {
 
   it.each(['loading', 'unavailable'] as const)('não projeta sem recorrentes, mas preserva o histórico (%s)', (recurringStatus) => {
     renderDashboard([], { historyCoverage: 'complete', recurringStatus });
-    fireEvent.click(screen.getByRole('button', { name: 'Expandir Saúde Financeira' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Aba Saúde' }));
     const weekly = within(screen.getByRole('region', { name: 'Fluxo de Caixa Semanal' }));
     expect(weekly.getByRole('status')).toHaveTextContent('recorrências');
     expect(weekly.getByLabelText('Fluxo de caixa semanal')).toBeInTheDocument();
@@ -711,7 +729,7 @@ describe('DashboardContent budget alerts', () => {
 
   it('identifica a estimativa quando as duas fontes estão disponíveis', () => {
     renderDashboard([], { historyCoverage: 'complete', recurringStatus: 'ready' });
-    fireEvent.click(screen.getByRole('button', { name: 'Expandir Saúde Financeira' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Aba Saúde' }));
     const weekly = within(screen.getByRole('region', { name: 'Fluxo de Caixa Semanal' }));
     expect(weekly.getByText('Resultado estimado em 2 semanas')).toBeInTheDocument();
   });
@@ -725,7 +743,7 @@ describe('DashboardContent budget alerts', () => {
     function openCopilot(options: Parameters<typeof renderDashboard>[1]) {
       const date = new Date().toISOString().slice(0, 10);
       renderDashboard([transaction({ date, value_cents: cents(300000) })], { recurringTasks: [...subscriptions], ...options });
-      fireEvent.click(screen.getByRole('button', { name: 'Expandir Saúde Financeira' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Aba Saúde' }));
       return within(screen.getByRole('region', { name: 'Quantum Copilot' }));
     }
 
@@ -752,7 +770,7 @@ describe('DashboardContent budget alerts', () => {
     };
     mockChallenges.mockReturnValue({ challenges: [challenge], loading: false, updateXP: updateChallengeXP, createChallenge: vi.fn(), deleteChallenge: vi.fn() });
     const partial = renderDashboard([], { historyCoverage: 'partial' });
-    fireEvent.click(screen.getByRole('button', { name: 'Expandir Saúde Financeira' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Aba Saúde' }));
     const health = within(screen.getByRole('region', { name: 'Saúde Financeira' }));
     expect(health.getByText(/^Desafio de Economia pausado/)).toBeInTheDocument();
     expect(health.queryByRole('button', { name: 'Novo desafio' })).not.toBeInTheDocument();
@@ -761,7 +779,7 @@ describe('DashboardContent budget alerts', () => {
     partial.unmount();
 
     renderDashboard([transaction({ date: '2025-01-15', value_cents: cents(10050) })], { historyCoverage: 'complete' });
-    fireEvent.click(screen.getByRole('button', { name: 'Expandir Saúde Financeira' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Aba Saúde' }));
     expect(await screen.findByRole('button', { name: 'Novo desafio' })).toBeInTheDocument();
     await waitFor(() => expect(updateChallengeXP).toHaveBeenCalledWith('desafio-sintetico', 0, 'lost'));
     expect(updateChallengeXP.mock.calls.every(([, xp, status]) => xp === 0 && status === 'lost')).toBe(true);
@@ -780,7 +798,7 @@ describe('DashboardContent budget alerts', () => {
   ] as const)('não mostra nem grava Saúde Financeira sem cobertura: %o', (availability, notice) => {
     mockUseFinancialMetrics.mockReturnValue({ metrics: sampleMetrics, loadingMetrics: false });
     renderDashboard([transaction({ value_cents: cents(8500) })], availability);
-    fireEvent.click(screen.getByRole('button', { name: 'Expandir Saúde Financeira' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Aba Saúde' }));
     const health = within(screen.getByRole('region', { name: 'Saúde Financeira' }));
     expect(health.getAllByRole('status').find(el => el.textContent?.includes('Saúde Financeira'))).toHaveTextContent(notice);
     expect(health.queryByTestId('intel-strip')).not.toBeInTheDocument();
@@ -816,11 +834,11 @@ describe('DashboardContent budget alerts', () => {
       };
       const pending = state(paymentDate as Transaction['date']);
       const view = renderDashboard(pending.txs, pending.props);
-      fireEvent.click(screen.getByRole('button', { name: 'Expandir Saúde Financeira' }));
       const spending = within(screen.getByRole('region', { name: 'Posso gastar hoje?' }));
-      const health = within(screen.getByRole('region', { name: 'Saúde Financeira' }));
       expect(spending.getByRole('status')).toHaveTextContent(/Confira a data de pagamento da fatura/);
       expect(spending.queryByText(/R\$/)).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Aba Saúde' }));
+      const health = within(screen.getByRole('region', { name: 'Saúde Financeira' }));
       expect(health.getByText(/Saúde Financeira pausada.*data de pagamento/)).toBeInTheDocument();
       expect(health.queryByTestId('patrimonio-hero')).not.toBeInTheDocument();
       expect(mockScoreHistory).toHaveBeenLastCalledWith('uid-dashboard', null);
@@ -828,9 +846,12 @@ describe('DashboardContent budget alerts', () => {
 
       const confirmed = state('2026-12-13');
       view.rerender(dashboardElement(confirmed.txs, confirmed.props));
-      expect(spending.queryByRole('status')).not.toBeInTheDocument();
       expect(health.getByTestId('patrimonio-hero')).toBeInTheDocument();
       expect(mockScoreHistory).toHaveBeenLastCalledWith('uid-dashboard', sampleMetrics);
+      fireEvent.click(screen.getByRole('button', { name: 'Aba Resumo' }));
+      const confirmedSpending = within(screen.getByRole('region', { name: 'Posso gastar hoje?' }));
+      expect(confirmedSpending.queryByRole('status')).not.toBeInTheDocument();
+      expect(confirmedSpending.getAllByText(/R\$/).length).toBeGreaterThan(0);
     } finally {
       vi.useRealTimers();
     }
@@ -846,7 +867,7 @@ describe('DashboardContent budget alerts', () => {
       recurring: complete, cards: complete,
     });
     renderDashboard([transaction({ value_cents: cents(8500) })], coverage);
-    fireEvent.click(screen.getByRole('button', { name: 'Expandir Saúde Financeira' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Aba Saúde' }));
     const health = within(screen.getByRole('region', { name: 'Saúde Financeira' }));
     expect(health.getByText(/As dívidas estão indisponíveis/)).toBeInTheDocument();
     expect(health.queryByTestId('patrimonio-hero')).not.toBeInTheDocument();
@@ -864,7 +885,7 @@ describe('DashboardContent budget alerts', () => {
     const spending = within(screen.getByRole('region', { name: 'Posso gastar hoje?' }));
     expect(spending.getByRole('status')).toHaveTextContent('Não foi possível conferir faturas ou despesas fixas.');
     expect(spending.queryByText(/R\$/)).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Expandir Saúde Financeira' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Aba Saúde' }));
     const weekly = within(screen.getByRole('region', { name: 'Fluxo de Caixa Semanal' }));
     expect(weekly.getByRole('status')).toHaveTextContent('Não foi possível carregar as recorrências.');
     expect(weekly.getByLabelText('Fluxo de caixa semanal')).toBeInTheDocument();
@@ -878,7 +899,7 @@ describe('DashboardContent budget alerts', () => {
     const metrics = sampleMetrics;
     mockUseFinancialMetrics.mockReturnValue({ metrics, loadingMetrics: false });
     const past = renderDashboard([transaction({ value_cents: cents(8500) })], { historyCoverage: 'complete' });
-    fireEvent.click(screen.getByRole('button', { name: 'Expandir Saúde Financeira' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Aba Saúde' }));
     expect(screen.getByTestId('intel-strip')).toBeInTheDocument();
     expect(mockScoreHistory).toHaveBeenLastCalledWith('uid-dashboard', null);
     past.unmount();
@@ -947,9 +968,21 @@ describe('DashboardContent budget alerts', () => {
     }
   });
 
+  it('mostra uma parte de Hoje por vez, conforme a página escolhida', async () => {
+    renderDashboard([transaction({ value_cents: cents(8500) })], { historyCoverage: 'complete' });
+    const regions = () => ['Resumo financeiro', 'Insights & Metas', 'Saúde Financeira', 'Análises & Projeções']
+      .filter(name => screen.queryByRole('region', { name }));
+    expect(regions()).toEqual(['Resumo financeiro']);
+    for (const [tab, region] of [['Metas', 'Insights & Metas'], ['Saúde', 'Saúde Financeira'], ['Projeções', 'Análises & Projeções'], ['Resumo', 'Resumo financeiro']]) {
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: `Aba ${tab}` })); });
+      expect(regions()).toEqual([region]);
+    }
+    expect(screen.queryByRole('button', { name: /^Expandir/ })).not.toBeInTheDocument();
+  });
+
   it('não monta briefing sem permissão mesmo com histórico completo', () => {
     renderDashboard([transaction({ value_cents: cents(8500) })], { briefingAllowed: false, historyCoverage: 'complete' });
-    fireEvent.click(screen.getByRole('button', { name: 'Expandir Saúde Financeira' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Aba Saúde' }));
     expect(screen.queryByTestId('proactive-briefing')).not.toBeInTheDocument();
   });
 
@@ -959,7 +992,7 @@ describe('DashboardContent budget alerts', () => {
     ['unavailable', /Indicadores e gráficos indisponíveis/],
   ] as const)('não mostra totais locais se o histórico está %s', async (historyCoverage, notice) => {
     renderDashboard([transaction({ value_cents: cents(8500) })], { historyCoverage, onLoadMoreHistory: vi.fn() });
-    fireEvent.click(screen.getByRole('button', { name: 'Expandir Análises & Projeções' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Aba Projeções' }));
     expect(await screen.findByText(notice)).toBeInTheDocument();
     expect(screen.queryByTestId('kpi-cards')).not.toBeInTheDocument();
     expect(screen.queryByTestId('wealth-kpis')).not.toBeInTheDocument();
@@ -970,7 +1003,7 @@ describe('DashboardContent budget alerts', () => {
   it.each([false, true])('oferece paginação exclusiva no histórico parcial (carregando=%s)', async historyLoadingMore => {
     const onLoadMoreHistory = vi.fn().mockResolvedValue(undefined);
     renderDashboard([transaction({ value_cents: cents(8500) })], { historyCoverage: 'partial', historyLoadingMore, onLoadMoreHistory });
-    fireEvent.click(screen.getByRole('button', { name: 'Expandir Análises & Projeções' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Aba Projeções' }));
     const button = await screen.findByRole('button', { name: historyLoadingMore ? 'Carregando lançamentos…' : 'Carregar mais lançamentos' });
     if (historyLoadingMore) expect(button).toBeDisabled();
     fireEvent.click(button);
@@ -980,7 +1013,7 @@ describe('DashboardContent budget alerts', () => {
 
   it('libera os gráficos e mostra o período selecionado com histórico completo', async () => {
     renderDashboard([transaction({ value_cents: cents(8500) })], { historyCoverage: 'complete' });
-    fireEvent.click(screen.getByRole('button', { name: 'Expandir Análises & Projeções' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Aba Projeções' }));
     expect(await screen.findByTestId('dashboard-charts')).toBeInTheDocument();
     expect(screen.getByTestId('wealth-kpis')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '30 dias' })).toHaveAttribute('aria-pressed', 'true');
@@ -993,7 +1026,7 @@ describe('DashboardContent budget alerts', () => {
     ['unavailable', /Projeção de caixa indisponível/],
   ] as const)('não monta a projeção com histórico %s', async (historyCoverage, notice) => {
     renderDashboard([transaction({ value_cents: cents(8500) })], { historyCoverage });
-    fireEvent.click(screen.getByRole('button', { name: 'Expandir Análises & Projeções' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Aba Projeções' }));
     const region = within(await screen.findByRole('region', { name: 'Projeção de Fluxo de Caixa' }));
     expect(region.getByRole('status')).toHaveTextContent(notice);
     expect(region.queryByTestId('forecast-widget')).not.toBeInTheDocument();
@@ -1001,13 +1034,13 @@ describe('DashboardContent budget alerts', () => {
 
   it('só monta a previsão com histórico completo e não vazio', async () => {
     const empty = renderDashboard([], { historyCoverage: 'complete' });
-    fireEvent.click(screen.getByRole('button', { name: 'Expandir Análises & Projeções' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Aba Projeções' }));
     const region = within(await screen.findByRole('region', { name: 'Projeção de Fluxo de Caixa' }));
     expect(region.getByRole('status')).toHaveTextContent('Sem lançamentos para estimar o fluxo de caixa.');
     expect(region.queryByTestId('forecast-widget')).not.toBeInTheDocument();
     empty.unmount();
     renderDashboard([transaction({ value_cents: cents(8500) })], { historyCoverage: 'complete' });
-    fireEvent.click(screen.getByRole('button', { name: 'Expandir Análises & Projeções' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Aba Projeções' }));
     const populated = within(await screen.findByRole('region', { name: 'Projeção de Fluxo de Caixa' }));
     expect(await populated.findByTestId('forecast-widget')).toBeInTheDocument();
     expect(populated.queryByRole('status')).not.toBeInTheDocument();
@@ -1016,11 +1049,11 @@ describe('DashboardContent budget alerts', () => {
     renderDashboard([transaction({ value_cents: cents(8500) })], {
       historyCoverage: 'complete', briefingAllowed: true, cashForecastBalanceReady: false,
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Expandir Análises & Projeções' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Aba Projeções' }));
     const region = within(await screen.findByRole('region', { name: 'Projeção de Fluxo de Caixa' }));
     expect(region.getByRole('status')).toHaveTextContent('Não foi possível confirmar o saldo de referência');
     expect(region.queryByTestId('forecast-widget')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Expandir Saúde Financeira' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Aba Saúde' }));
     expect(await screen.findByTestId('proactive-briefing')).toHaveAttribute('data-projection', 'false');
   });
 

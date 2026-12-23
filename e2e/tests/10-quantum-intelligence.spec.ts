@@ -154,7 +154,7 @@ test('Central Quantum AI e Briefing IA aguardam histórico completo', async ({ p
   await page.reload();
   await dismissOnboardingIfPresent(page);
   const nav = page.getByRole('navigation', { name: 'Módulos do sistema' });
-  await page.getByRole('button', { name: 'Expandir Saúde Financeira' }).click();
+  await page.getByRole('tab', { name: 'Saúde', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: /Briefing IA pausado.*Carregue os lançamentos/ })).toBeVisible();
   expect(briefingExpenses).toEqual([]);
   const health = page.getByRole('region', { name: 'Saúde Financeira' });
@@ -171,13 +171,20 @@ test('Central Quantum AI e Briefing IA aguardam histórico completo', async ({ p
   const scoreMonth = `http://127.0.0.1:8080/v1/${root}/users/${owner.uid}/scoreHistory/${date.slice(0, 7)}`;
   const getScore = () => request.get(scoreMonth, { headers: { Authorization: 'Bearer owner' } });
   expect((await getScore()).status()).toBe(404);
+  await page.getByRole('tab', { name: 'Metas', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: /Briefing de Hoje pausado.*Ainda faltam lançamentos/ })).toBeVisible();
   await expect(page.getByText(/Resultado previsto do mês/)).toHaveCount(0);
-  await page.getByRole('button', { name: 'Expandir Análises & Projeções' }).click();
+  await page.getByRole('tab', { name: 'Projeções', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: /Indicadores e gráficos pausados.*Ainda faltam lançamentos/ })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Carregar mais lançamentos', exact: true })).toBeEnabled();
   await expect(page.getByRole('heading', { name: 'Evolução do período', exact: true })).toHaveCount(0);
   await expect(page.getByRole('region', { name: 'Indicadores do mês' })).toHaveCount(0);
+  const budgets = page.getByRole('region', { name: 'Orçamentos do mês' });
+  await expect(budgets.getByRole('status')).toContainText('Ainda faltam lançamentos');
+  const cashForecast = page.getByRole('region', { name: 'Projeção de Fluxo de Caixa' });
+  await expect(cashForecast.getByRole('status')).toContainText('Ainda faltam lançamentos');
+  await expect(cashForecast.getByText('Saldo em 30 dias', { exact: true })).toHaveCount(0);
+  await page.getByRole('tab', { name: 'Resumo', exact: true }).click();
   const summary = page.getByRole('region', { name: 'Resumo financeiro' });
   await expect(summary.getByRole('heading', { level: 1 })).toHaveText('—');
   await expect(summary.getByLabel('Score de saúde financeira: indisponível')).toBeVisible();
@@ -186,13 +193,8 @@ test('Central Quantum AI e Briefing IA aguardam histórico completo', async ({ p
   await expect(spending.getByRole('status')).toContainText('Ainda faltam lançamentos');
   await expect(spending.getByText(/R\$/)).toHaveCount(0);
   const alerts = page.getByRole('region', { name: 'Alertas e ações urgentes' });
-  const budgets = page.getByRole('region', { name: 'Orçamentos do mês' });
   await expect(alerts.getByRole('status')).toContainText('Ainda faltam lançamentos');
   await expect(alerts.getByRole('button', { name: 'Orçamento em atenção: Outros' })).toHaveCount(0);
-  await expect(budgets.getByRole('status')).toContainText('Ainda faltam lançamentos');
-  const cashForecast = page.getByRole('region', { name: 'Projeção de Fluxo de Caixa' });
-  await expect(cashForecast.getByRole('status')).toContainText('Ainda faltam lançamentos');
-  await expect(cashForecast.getByText('Saldo em 30 dias', { exact: true })).toHaveCount(0);
   await nav.getByRole('button', { name: 'IA', exact: true }).click();
   await page.getByRole('tab', { name: 'Quantum AI', exact: true }).click();
   const main = page.getByRole('main');
@@ -208,7 +210,7 @@ test('Central Quantum AI e Briefing IA aguardam histórico completo', async ({ p
   await expect(main.getByText(/o relatório não será gerado com uma parte dos dados/)).toBeVisible();
 
   await nav.getByRole('button', { name: 'Hoje', exact: true }).click();
-  await page.getByRole('button', { name: 'Expandir Saúde Financeira' }).click();
+  await page.getByRole('tab', { name: 'Saúde', exact: true }).click();
   await expect(main.getByText('Resumo sintético do Playwright.')).toBeVisible();
   expect(briefingExpenses).toContain(501);
   await expect(health.getByText('Score de Saúde', { exact: true })).toBeVisible();
@@ -217,21 +219,27 @@ test('Central Quantum AI e Briefing IA aguardam histórico completo', async ({ p
   await expect(health.getByRole('button', { name: 'Novo desafio', exact: true })).toBeVisible();
   await expect.poll(async () => (await getScore()).status()).toBe(200);
   await expect(copilot.getByText(/Histórico incompleto/)).toHaveCount(0);
+  await page.getByRole('tab', { name: 'Metas', exact: true }).click();
   if (now.getDate() < new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate()) {
     await expect(main.getByText(/Resultado previsto do mês/)).toBeVisible();
   }
-  await page.getByRole('button', { name: 'Expandir Análises & Projeções' }).click();
+  await page.getByRole('tab', { name: 'Projeções', exact: true }).click();
   await expect(main.getByRole('heading', { name: 'Evolução do período', exact: true })).toBeVisible();
   await expect(main.getByRole('list', { name: 'Valores por categoria' })).toContainText(/501,00/);
   await expect(cashForecast.getByText('Saldo em 30 dias', { exact: true })).toBeVisible();
+  await expect(budgets.getByText(/1 categoria/)).toBeVisible();
+  await page.getByRole('tab', { name: 'Resumo', exact: true }).click();
   const overBudget = alerts.getByRole('button', { name: 'Orçamento estourado: Outros' });
   await expect(overBudget).toContainText(/501,00/);
   await expect(overBudget).toContainText(/500,50/);
-  await expect(spending.getByText('Estimativa após os fixos e faturas considerados abaixo; não é a previsão de fechamento do mês.', { exact: true })).toBeVisible();
+  // A ressalva mora junto do cálculo, num toque.
+  await spending.getByText('Como calculamos', { exact: true }).click();
+  await expect(spending.getByText(/^Estimativa após os fixos e faturas acima; não é a previsão de fechamento do mês\./)).toBeVisible();
   await expect(spending.getByRole('button', { name: 'Consultar projeções no Gêmeo Financeiro' })).toBeVisible();
   await expect(summary.getByRole('heading', { level: 1 })).toContainText('R$');
   await expect(summary.getByText('Situação:', { exact: true })).toBeVisible();
-  await expect(budgets.getByText(/1 categoria/)).toBeVisible();
+  await page.getByRole('tab', { name: 'Saúde', exact: true }).click();
+  await expect(main.getByText('Resumo sintético do Playwright.')).toBeVisible();
   const requestsBeforePrivacy = briefingExpenses.length;
 
   await page.getByRole('banner').getByRole('button', { name: 'Ativar modo privacidade', exact: true }).click();
