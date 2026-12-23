@@ -1,52 +1,23 @@
-import { expect, test, type Locator } from '@playwright/test';
-import { countAgentTransactions, getAnonUsers, seedAccounts } from '../helpers/emulator';
+import type { Locator } from '@playwright/test';
+import { expect, monthDate, test } from '../helpers/app';
 import { dismissOnboardingIfPresent } from '../helpers/onboarding';
 
 for (const { width, theme } of [{ width: 320, theme: 'dark' }, { width: 1440, theme: 'light' }] as const) {
-  test(`Movimentações, Contas e Cartões a ${width}px`, async ({ page, request }, testInfo) => {
+  test(`Movimentações, Contas e Cartões a ${width}px`, async ({ page, account }, testInfo) => {
     await page.setViewportSize({ width, height: 900 });
     await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
     await page.addInitScript(value => localStorage.setItem('theme', value), theme);
     await page.goto('/');
     await dismissOnboardingIfPresent(page);
-    await seedAccounts([{ id: 'p7-account', name: 'Conta fictícia P7' }]);
-    const users = await getAnonUsers();
-    expect(users.length).toBeGreaterThan(0);
-    const headers = { Authorization: 'Bearer owner' };
-    const now = new Date();
-    const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
-    const closed = new Date(now.getFullYear(), now.getMonth() - 2, 1);
-    const closedDate = [closed.getFullYear(), String(closed.getMonth() + 1).padStart(2, '0'), '01'].join('-');
-    for (const { project, uid } of users) {
-      const root = `http://127.0.0.1:8080/v1/projects/${project}/databases/(default)/documents/users/${uid}`;
-      const card = await request.patch(`${root}/creditCards/p7-card`, {
-        headers, data: { fields: {
-          name: { stringValue: 'Cartão fictício P7' }, limit: { integerValue: '987654' },
-          closingDay: { integerValue: '25' }, dueDay: { integerValue: '5' },
-          active: { booleanValue: true },
-        } },
-      });
-      expect(card.ok()).toBeTruthy();
-      const tx = await request.patch(`${root}/transactions/p7-expense`, {
-        headers, data: { fields: {
-          title: { stringValue: 'Despesa fictícia P7' }, description: { stringValue: 'Despesa fictícia P7' },
-          accountId: { stringValue: 'p7-account' }, type: { stringValue: 'saida' }, category: { stringValue: 'Outros' },
-          value_cents: { integerValue: '43210' }, schemaVersion: { integerValue: '2' },
-          date: { stringValue: date }, createdAt: { timestampValue: now.toISOString() },
-        } },
-      });
-      expect(tx.ok()).toBeTruthy();
-      const oldCharge = await request.patch(`${root}/transactions/p7-closed-charge`, {
-        headers, data: { fields: {
-          title: { stringValue: 'Compra em fatura antiga P7' }, description: { stringValue: 'Compra em fatura antiga P7' },
-          cardId: { stringValue: 'p7-card' }, type: { stringValue: 'saida' }, category: { stringValue: 'Outros' },
-          value_cents: { integerValue: '20003' }, schemaVersion: { integerValue: '2' },
-          date: { stringValue: closedDate }, createdAt: { timestampValue: now.toISOString() },
-        } },
-      });
-      expect(oldCharge.ok()).toBeTruthy();
-    }
-    const before = await countAgentTransactions();
+    const accountId = await account.seedAccount('Conta fictícia P7');
+    const [card] = await account.seed('credit_cards', [
+      { name: 'Cartão fictício P7', limit_cents: 987654, closing_day: 25, due_day: 5 },
+    ]);
+    await account.seedTransactions([
+      { description: 'Despesa fictícia P7', value_cents: 43210, date: monthDate(), account_id: accountId },
+      { description: 'Compra em fatura antiga P7', value_cents: 20003, date: monthDate(1, -2), card_id: card!.id as string },
+    ]);
+    const before = await account.countTransactions();
     expect(before).toBeGreaterThan(0);
     await page.reload();
     await dismissOnboardingIfPresent(page);
@@ -89,9 +60,9 @@ for (const { width, theme } of [{ width: 320, theme: 'dark' }, { width: 1440, th
     await expect(nav.getByRole('button', { name: 'Movimentações', exact: true })).toHaveAttribute('aria-current', 'location');
     await expect(main.getByRole('heading', { name: 'Contas', exact: true })).toBeVisible();
     await expect(main.getByRole('region', { name: 'Resumo das contas' })).toBeVisible();
-    const account = main.getByRole('button', { name: 'Nova Conta' });
-    await checkTarget(account);
-    await account.click();
+    const newAccount = main.getByRole('button', { name: 'Nova Conta' });
+    await checkTarget(newAccount);
+    await newAccount.click();
     await expect(main.getByLabel('Nome da Instituição')).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(main.getByLabel('Nome da Instituição')).toHaveCount(0);
@@ -122,7 +93,7 @@ for (const { width, theme } of [{ width: 320, theme: 'dark' }, { width: 1440, th
     await confirm.getByRole('button', { name: 'Cancelar' }).click();
     await expect(main.getByText('Cartão fictício P7', { exact: true })).toBeVisible();
     await expect.poll(() => main.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
-    expect(await countAgentTransactions()).toBe(before);
+    expect(await account.countTransactions()).toBe(before);
     await testInfo.attach(`cartoes-${theme}`, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' });
 
     await page.getByRole('button', { name: 'Ativar modo privacidade', exact: true }).click();
@@ -144,6 +115,6 @@ for (const { width, theme } of [{ width: 320, theme: 'dark' }, { width: 1440, th
 
     await page.getByRole('button', { name: 'Desativar modo privacidade', exact: true }).click();
     await expect(main.getByRole('region', { name: 'Resumo do período' }).getByText(/432,10/).first()).toBeVisible();
-    expect(await countAgentTransactions()).toBe(before);
+    expect(await account.countTransactions()).toBe(before);
   });
 }

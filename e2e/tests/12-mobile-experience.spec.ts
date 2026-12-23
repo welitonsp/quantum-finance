@@ -1,29 +1,37 @@
-import { expect, test } from '@playwright/test';
-import { countAgentTransactions, getAnonUsers, seedAiConsent } from '../helpers/emulator';
+import { expect, test } from '../helpers/app';
 import { dismissOnboardingIfPresent } from '../helpers/onboarding';
+
+test('zoom de 400% (320×256): o topo rola junto e não ocupa a tela', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 256 });
+  await page.goto('/#/history');
+  await dismissOnboardingIfPresent(page);
+  const main = page.getByRole('main');
+  await expect(main.getByRole('tablist')).toBeVisible();
+
+  const header = page.getByRole('banner');
+  await main.hover();
+  await page.mouse.wheel(0, 400);
+  await expect(header).not.toBeInViewport();
+  await expect(page.getByRole('navigation', { name: 'Navegação principal' })).not.toBeInViewport();
+  await expect(main).toBeInViewport();
+
+  // Trocar de tela volta ao começo, com o menu à vista.
+  await page.goto('/#/planning');
+  await expect(header).toBeInViewport();
+});
 
 for (const { width, height, consent } of [
   { width: 320, height: 480, consent: true },
   { width: 390, height: 844, consent: false },
   { width: 768, height: 600, consent: true },
 ]) {
-  test(`navegação e assistente sem sobreposição em ${width}×${height}`, async ({ page, request }, testInfo) => {
+  test(`navegação e assistente sem sobreposição em ${width}×${height}`, async ({ page, account }, testInfo) => {
     await page.setViewportSize({ width, height });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/');
     await dismissOnboardingIfPresent(page);
 
-    if (consent) {
-      await seedAiConsent();
-    } else {
-      for (const { project, uid } of await getAnonUsers()) {
-        const response = await request.patch(`http://127.0.0.1:8080/v1/projects/${project}/databases/(default)/documents/users/${uid}/consents/current`, {
-          headers: { Authorization: 'Bearer owner' },
-          data: { fields: { ai: { booleanValue: false } } },
-        });
-        expect(response.ok()).toBeTruthy();
-      }
-    }
+    await account.setAiConsent(consent);
     await page.reload();
     await dismissOnboardingIfPresent(page);
 
@@ -60,7 +68,7 @@ for (const { width, height, consent } of [
     await expect.poll(() => main.evaluate(el => el.scrollTop)).toBe(0);
     const launch = main.getByRole('button', { name: 'Abrir assistente Quantum AI' });
     await expect(main.getByText(consent ? /Consentimento ativo/ : /Consentimento desativado/)).toBeVisible();
-    const before = await countAgentTransactions();
+    const before = await account.countTransactions();
     await launch.click();
     const dialog = page.getByRole('dialog', { name: consent ? 'Assistente Quantum AI' : 'Consentimento de IA necessário' });
     const close = dialog.getByRole('button', { name: consent ? 'Fechar assistente' : 'Fechar aviso de consentimento' });
@@ -82,6 +90,6 @@ for (const { width, height, consent } of [
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
     await expect(launch).toBeFocused();
-    expect(await countAgentTransactions()).toBe(before);
+    expect(await account.countTransactions()).toBe(before);
   });
 }

@@ -89,6 +89,19 @@ describe('TransactionForm', () => {
     mockCreateInstallment.mockResolvedValue('grp-1');
   });
 
+  it('o foco automático não tira a pessoa do campo que ela já escolheu', () => {
+    vi.useFakeTimers();
+    try {
+      render(<TransactionForm uid="uid-test" onSave={vi.fn()} editingTransaction={null} onCancelEdit={vi.fn()} creditCards={[]} />);
+      const amount = screen.getByPlaceholderText('0,00');
+      amount.focus();
+      act(() => vi.advanceTimersByTime(150));
+      expect(amount).toHaveFocus();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('não retoma o foco nem fecha a edição enquanto a busca está por cima', () => {
     vi.useFakeTimers();
     try {

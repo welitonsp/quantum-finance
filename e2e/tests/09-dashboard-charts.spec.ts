@@ -1,48 +1,26 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../helpers/app';
 import { dismissOnboardingIfPresent } from '../helpers/onboarding';
-import { getAnonUsers, seedAccounts } from '../helpers/emulator';
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`gráficos excluem transferências e principal de investimentos no tema ${theme}`, async ({ page, request }, testInfo) => {
+  test(`gráficos excluem transferências e principal de investimentos no tema ${theme}`, async ({ page, account }, testInfo) => {
     await page.setViewportSize(theme === 'dark' ? { width: 390, height: 844 } : { width: 1440, height: 900 });
     await page.addInitScript((value) => localStorage.setItem('theme', value), theme);
     await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
     await page.goto('/');
     await dismissOnboardingIfPresent(page);
-    await seedAccounts([{ id: 'chart-demo', name: 'Conta fictícia do gráfico' }]);
-    const users = await getAnonUsers();
-    expect(users.length).toBeGreaterThan(0);
-    const now = new Date().toISOString();
-    const date = now.slice(0, 10);
-    for (const { project, uid } of users) {
-      for (const [id, type, cents, description, category, invoiceMonth] of [
-        ['renda', 'entrada', 126007, 'Renda fictícia', 'Renda fictícia', ''],
-        ['despesa', 'saida', 31042, 'Gasto fictício', 'Alimentação fictícia', ''],
-        ['aporte', 'saida', 50000, 'Aplicação CDB', 'Investimento', ''],
-        ['resgate', 'entrada', 35000, 'Resgate CDB', 'Investimento', ''],
-        ['transferencia', 'transferencia', 20000, 'Transferência interna', 'Transferência fictícia', ''],
-        ['fatura', 'saida', 10000, 'Liquidação de fatura', 'Fatura fictícia', date.slice(0, 7)],
-      ] as const) {
-        const response = await request.patch(`http://127.0.0.1:8080/v1/projects/${project}/databases/(default)/documents/users/${uid}/transactions/chart-fixture-${id}`, {
-          headers: { Authorization: 'Bearer owner' },
-          data: {
-            fields: {
-              title: { stringValue: 'Movimentação fictícia P5' },
-              description: { stringValue: description },
-              accountId: { stringValue: 'chart-demo' },
-              date: { stringValue: date },
-              createdAt: { timestampValue: now },
-              type: { stringValue: type },
-              category: { stringValue: category },
-              ...(invoiceMonth ? { paidInvoiceMonth: { stringValue: invoiceMonth } } : {}),
-              value_cents: { integerValue: String(cents) },
-              schemaVersion: { integerValue: '2' },
-            },
-          },
-        });
-        expect(response.ok()).toBeTruthy();
-      }
-    }
+    const date = new Date().toLocaleDateString('sv-SE');
+    const accountId = await account.seedAccount('Conta fictícia do gráfico');
+    await account.seedTransactions(([
+      ['entrada', 126007, 'Renda fictícia', 'Renda fictícia'],
+      ['saida', 31042, 'Gasto fictício', 'Alimentação fictícia'],
+      ['saida', 50000, 'Aplicação CDB', 'Investimento'],
+      ['entrada', 35000, 'Resgate CDB', 'Investimento'],
+      ['transferencia', 20000, 'Transferência interna', 'Transferência fictícia'],
+      ['saida', 10000, 'Liquidação de fatura', 'Fatura fictícia', date.slice(0, 7)],
+    ] as const).map(([type, value_cents, description, category, invoiceMonth]) => ({
+      type, value_cents, description, category, date, account_id: accountId,
+      ...(invoiceMonth ? { paid_invoice_month: invoiceMonth } : {}),
+    })));
 
     await page.reload();
     await dismissOnboardingIfPresent(page);

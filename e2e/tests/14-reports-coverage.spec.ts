@@ -1,35 +1,16 @@
-import { test, expect } from '@playwright/test';
-import { clearEmulatorData, getAnonUsers } from '../helpers/emulator';
+import { expect, test } from '../helpers/app';
 import { dismissOnboardingIfPresent } from '../helpers/onboarding';
 
-test('Análises inclui outros meses e não renderiza gráficos no modo privacidade', async ({ page, request }) => {
-  await clearEmulatorData();
+test('Análises inclui outros meses e não renderiza gráficos no modo privacidade', async ({ page, account }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
+  const previous = new Date();
+  previous.setDate(previous.getDate() - 40);
+  const date = previous.toLocaleDateString('sv-SE');
+  await account.seedTransactions([
+    { description: 'Mercado fictício anterior', category: 'Mercado fictício anterior', value_cents: 7500, date },
+    { description: 'Lazer fictício anterior', category: 'Lazer fictício anterior', value_cents: 2500, date },
+  ]);
   await page.goto('/');
-  await dismissOnboardingIfPresent(page);
-  const users = await getAnonUsers();
-  expect(users.length).toBeGreaterThan(0);
-  const now = new Date();
-  const previous = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 40);
-  const date = `${previous.getFullYear()}-${String(previous.getMonth() + 1).padStart(2, '0')}-${String(previous.getDate()).padStart(2, '0')}`;
-  for (const { project, uid } of users) {
-    for (const [id, category, amount] of [
-      ['reports-a', 'Mercado fictício anterior', '7500'],
-      ['reports-b', 'Lazer fictício anterior', '2500'],
-    ]) {
-      const url = `http://127.0.0.1:8080/v1/projects/${project}/databases/(default)/documents/users/${uid}/transactions/${id}`;
-      const res = await request.patch(url, {
-        headers: { Authorization: 'Bearer owner' },
-        data: { fields: {
-          description: { stringValue: category! }, type: { stringValue: 'saida' }, category: { stringValue: category! },
-          value_cents: { integerValue: amount! }, schemaVersion: { integerValue: '2' },
-          date: { stringValue: date }, createdAt: { timestampValue: now.toISOString() },
-        } },
-      });
-      expect(res.ok()).toBeTruthy();
-    }
-  }
-  await page.reload();
   await dismissOnboardingIfPresent(page);
   await page.getByRole('navigation', { name: 'Módulos do sistema' }).getByRole('button', { name: 'Análises', exact: true }).click();
   const reports = page.getByRole('tabpanel', { name: 'Análise Pareto (80/20)' });

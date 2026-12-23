@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../helpers/app';
 import { dismissOnboardingIfPresent } from '../helpers/onboarding';
 
 function fixture({ short = false, differentNet = false, prior = false, annualCase = '' } = {}) {
@@ -63,7 +63,7 @@ test('confere duas páginas no RHNet sem persistir e recusa leitura parcial', as
   await expect(section.getByText('09/2030')).toBeVisible();
   await expect(section.getByText(/^R\$\s*4\.860,05$/)).toBeVisible();
   await expect(section.getByText(/Adicional de teste de atividade ficticia/)).toBeVisible();
-  await expect(section.getByText(/Desconto de teste.*2 de 6/)).toBeVisible();
+  await expect(section.getByRole('cell', { name: /Desconto de teste.*2 de 6/ })).toBeVisible();
   await expect(section.getByText(/Cadastro Ficticio/)).toHaveCount(0);
   expect(writes).toEqual([]);
 

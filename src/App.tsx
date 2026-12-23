@@ -174,7 +174,7 @@ const ConfirmDeleteModal = ({ transaction, onCancel, onConfirm }: ConfirmDeleteM
         <div className="flex items-center gap-4 mb-4">
           <div className="p-3 bg-red-500/20 text-red-500 rounded-2xl"><AlertTriangle /></div>
           <div>
-            <h3 className="text-lg font-semibold text-quantum-fg">Apagar Registo?</h3>
+            <h3 className="text-lg font-semibold text-quantum-fg">Apagar registro?</h3>
             <p className="text-sm text-quantum-fgMuted">Esta ação não pode ser desfeita.</p>
           </div>
         </div>
@@ -775,7 +775,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
           aria-label="Abrir assistente Quantum AI"
           aria-haspopup="dialog"
           data-testid="ai-chat-fab"
-          className="fixed bottom-8 right-8 z-30 hidden h-14 w-14 items-center justify-center rounded-2xl border border-white/20 bg-quantum-accent shadow-lg hover:bg-quantum-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-quantum-accent lg:flex"
+          className="fixed bottom-8 right-8 z-30 hidden h-14 w-14 items-center justify-center rounded-2xl border border-white/20 bg-quantum-accent shadow-lg hover:bg-quantum-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-quantum-accent lg:flex short:!hidden"
         >
           <BrainCircuit aria-hidden="true" className="h-7 w-7 text-[var(--q-on-accent)]" />
         </button>

@@ -1,5 +1,7 @@
 # M-03 — Checklist de Verificações Reais (owner-pending)
 
+> **23/12/2026:** este roteiro foi escrito para o Firebase, que saiu de produção. O login com autenticador hoje é do Supabase e já tem teste automático (`e2e/local-supabase/mfa-ui.mjs`); o push está desligado. Continua valendo a conferência em iPhone físico.
+
 > Finding **M-03** da Auditoria Big Four (`docs/audit/AUDITORIA_BIG_FOUR_2026-07-09.md`).
 > Estas verificações **não podem ser automatizadas** — exigem um dispositivo físico / console real.
 > Este documento é o roteiro passo a passo para o **owner** executar e registrar o resultado.

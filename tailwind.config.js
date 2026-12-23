@@ -86,6 +86,9 @@ export default {
     },
   },
   plugins: [
+    // Tela muito baixa (zoom de 400% num computador vira 320×256): as barras
+    // deixam de ser fixas, para sobrar espaço de leitura.
+    plugin(({ addVariant }) => addVariant('short', '@media (max-height: 330px)')),
     plugin(({ addBase }) => addBase({
       ':root': eachTextTone(hue => LIGHT_TEXT_SHADE[hue]),
       '.dark': eachTextTone((_hue, shade) => shade),

@@ -16,13 +16,13 @@ de arredondamento e garantindo precisão bancária em todos os cálculos.
 
 ## Stack
 
-React 19 · TypeScript · Vite · Tailwind CSS · Firebase/Firestore · Cloud Functions · Framer Motion · Chart.js · pdfjs-dist · Gemini AI
+React 19 · TypeScript · Vite · Tailwind CSS · Supabase (Postgres, Auth, Edge Functions) · Vercel · Framer Motion · Chart.js · pdfjs-dist · Gemini AI
 
 ## Features Principais
 
 - Importação de extratos: CSV, OFX, PDF (com suporte a senha)
 - Templates de mapeamento para 10+ bancos brasileiros (Nubank, Inter, Itaú, Bradesco, BB, Caixa, Santander, C6, Mercado Pago, PicPay)
-- Deduplicação tricamada: fingerprint local, SHA-256 (importHash) e busca cross-page no Firestore
+- Deduplicação tricamada: fingerprint local, SHA-256 (importHash) e busca no histórico completo
 - Conciliação interativa com explicabilidade (confiança, razões do match) e status persistente
 - Filtros avançados: data, valor, origem, tipo, categoria, status de conciliação
 - Auditoria por transação com snapshot before/after e timeline global
@@ -30,7 +30,7 @@ React 19 · TypeScript · Vite · Tailwind CSS · Firebase/Firestore · Cloud Fu
 - Orçamentos por categoria com acompanhamento mensal
 - Previsão financeira Monte Carlo
 - Acessibilidade WCAG 2.1 AA (focus trap, aria-live, retorno de foco, navegação por teclado)
-- Segurança: isolamento por usuário (`users/{uid}/...`), Firestore Rules com schema versionado, Cloud Functions server-trusted
+- Segurança: login com autenticador obrigatório, isolamento por usuário com RLS no Postgres e gravações sensíveis por RPC
 
 ## Como Rodar
 
@@ -41,23 +41,19 @@ npm install
 npm run dev
 ```
 
-Crie um arquivo `.env.local` na raiz com as variáveis do Firebase:
+Crie um arquivo `.env.local` na raiz:
 
 ```env
-VITE_FIREBASE_API_KEY="sua_api_key"
-VITE_FIREBASE_AUTH_DOMAIN="seu_projeto.firebaseapp.com"
-VITE_FIREBASE_PROJECT_ID="seu_projeto"
-VITE_FIREBASE_STORAGE_BUCKET="seu_projeto.appspot.com"
-VITE_FIREBASE_MESSAGING_SENDER_ID="123456789"
-VITE_FIREBASE_APP_ID="1:123456789:web:abcdef"
+VITE_AUTH_PROVIDER=supabase
+VITE_SUPABASE_URL="https://seu-projeto.supabase.co"
+VITE_SUPABASE_ANON_KEY="sua_chave_publicavel"
 ```
 
-Chaves de IA (Gemini) devem ser configuradas exclusivamente no backend via Firebase Secret Manager:
+Para um banco local descartável com as migrations do repositório, use
+`bash e2e/local-supabase/start.sh`: o endereço e a chave ficam no arquivo de status que ele informa.
 
-```bash
-firebase functions:secrets:set GEMINI_API_KEY
-firebase deploy --only functions
-```
+A chave do Gemini fica só no servidor, como segredo da função `quantum-ai` (`GEMINI_API_KEY`).
+Publicação de banco, função e site: [runbook](docs/RUNBOOK-VERCEL-SUPABASE.md).
 
 ## Comandos
 
@@ -68,7 +64,8 @@ npm run typecheck    # verificação de tipos
 npm run lint         # linting
 npm run test         # testes unitários (watch)
 npm run test -- --run  # testes unitários (one-shot)
-npm run test:rules   # testes de Firestore Rules (requer Java/JDK e emulator)
+npm run test:e2e     # testes no navegador (ver e2e/README.md)
+npm run test:rules   # regras do Firestore, legado (requer Java/JDK e emulator)
 ```
 
 > `npm run test:rules` requer Java instalado. Em caso de erro `Could not spawn java -version`:
@@ -88,14 +85,17 @@ src/
     ai-chat/      # Chat com IA assistiva
     reports/      # Relatórios e análises
     transactions/ # Movimentações, importação, conciliação
-  hooks/          # Hooks de acesso ao Firestore (useTransactions, useAccounts, ...)
-  shared/         # Schemas Zod, serviços Firebase, parsers de arquivo, tipos centrais
+  hooks/          # Hooks de acesso aos dados (useTransactions, useAccounts, ...)
+  shared/         # Schemas Zod, serviços Supabase, parsers de arquivo, tipos centrais
   utils/          # Formatadores e motores matemáticos independentes de UI
 ```
 
-Toda persistência financeira passa por `LedgerService` ou `FirestoreService`.
-Auditoria é registrada em `users/{uid}/transactions/{txId}/history` e `users/{uid}/audit_logs`.
-Firestore Rules implementam validação de schema na camada de segurança (schema version 2).
+Em produção, os dados passam por `src/shared/services/supabase` e `src/shared/api/supabase`. As tabelas,
+as políticas RLS e as RPCs ficam em `supabase/migrations/`, com testes em `supabase/tests/`; a IA, em
+`supabase/functions/quantum-ai`. O histórico de cada lançamento fica em `transaction_history`.
+
+O código do Firebase (`functions/`, `firestore.rules`, `FirestoreService`, hooks `*Firebase`) é legado:
+continua no repositório até a limpeza e não é inicializado no app publicado.
 
 ### Política de `importHash`
 
@@ -136,7 +136,9 @@ Princípios inegociáveis:
   `ActionProposal` validada por Zod `.strict()` + confirmação humana explícita.
 - PII mascarada (`maskPII`) antes de qualquer envio ao LLM; chave Gemini só no backend.
 
-## Firebase App Check
+## Firebase App Check (legado)
+
+> Vale só para o build antigo com Firebase. O app publicado usa Supabase.
 
 Quantum Finance usa Firebase App Check com reCAPTCHA v3 para proteger os endpoints do Firebase contra abusos.
 

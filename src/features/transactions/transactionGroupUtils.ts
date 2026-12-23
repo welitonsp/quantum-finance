@@ -26,9 +26,6 @@ export interface Group {
   netCents:      number;
 }
 
-export const RUNNING_BALANCE_HELP =
-  'Considera apenas os lançamentos visíveis/carregados após filtros. Não representa o saldo da conta.';
-
 // ─── Totais ───────────────────────────────────────────────────────────────────
 
 export function calculateTransactionTotalsCents(transactions: TransactionTotalSource[]) {

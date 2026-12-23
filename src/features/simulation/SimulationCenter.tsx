@@ -1,6 +1,7 @@
 /**
  * SimulationCenter.tsx — Centro de Simulação Monte Carlo
  */
+import { formatCompactCurrency } from '../../utils/formatters';
 import { useEffect, useState, useMemo, useCallback } from 'react';
 import { motion } from 'framer-motion';
 import {
@@ -78,13 +79,6 @@ const DEFAULTS    = { inflacao: 5, corteDespesas: 0, aumentoSalario: 0, meses: 2
 const fmtBRL = (cents: number) =>
   (cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
 
-const fmtBRLShort = (val: number): string => {
-  const abs = Math.abs(val);
-  if (abs >= 1_000_000) return `${(val / 1_000_000).toFixed(1)}M`;
-  if (abs >= 1_000)     return `${(val / 1_000).toFixed(0)}K`;
-  return String(val);
-};
-
 // ─── MacroSlider ──────────────────────────────────────────────────────────────
 interface MacroSliderProps {
   label:    string;
@@ -147,7 +141,7 @@ function ChartTooltip({ active, payload, label, isPrivacyMode }: ChartTooltipPro
             <div className={`w-2 h-2 rounded-full ${color}`} />
             <span className="text-quantum-fgMuted">{lbl}</span>
             <span className={`font-mono font-semibold ml-auto pl-3 ${cls}`}>
-              {isPrivacyMode ? mask : val !== null && val !== undefined ? fmtBRLShort(val) : '—'}
+              {isPrivacyMode ? mask : val !== null && val !== undefined ? formatCompactCurrency(val) : '—'}
             </span>
           </div>
         ))}
@@ -439,7 +433,7 @@ function SimulationCenterWithHistory({ stats, startingBalanceCents: saldoCents }
               ) : (
                 <motion.div key="chart-ready" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.4 }} className="h-56 sm:h-72">
                   <ResponsiveContainer width="100%" height="100%">
-                    <ComposedChart data={chartData} margin={{ top: 5, right: 10, left: 10, bottom: 5 }}>
+                    <ComposedChart data={chartData} margin={{ top: 5, right: 10, left: 0, bottom: 5 }}>
                       <defs>
                         <linearGradient id="coneGradient" x1="0" y1="0" x2="0" y2="1">
                           <stop offset="0%"   stopColor="rgba(148,163,184,0.15)" />
@@ -449,9 +443,9 @@ function SimulationCenterWithHistory({ stats, startingBalanceCents: saldoCents }
                       <CartesianGrid strokeDasharray="2 4" stroke="rgba(255,255,255,0.04)" />
                       <XAxis dataKey="label" tick={{ fill: '#475569', fontSize: 10, fontFamily: 'monospace' }} axisLine={false} tickLine={false} interval="preserveStartEnd" />
                       <YAxis
-                        tickFormatter={isPrivacyMode ? () => '••••' : (v: number) => fmtBRLShort(v)}
+                        tickFormatter={isPrivacyMode ? () => '••••' : (v: number) => formatCompactCurrency(v)}
                         tick={{ fill: '#475569', fontSize: 10, fontFamily: 'monospace' }}
-                        axisLine={false} tickLine={false} width={55}
+                        axisLine={false} tickLine={false} width={68}
                       />
                       <ReferenceLine y={0} stroke="rgba(255,71,87,0.3)" strokeDasharray="4 4" strokeWidth={1} />
                       <Area type="monotone" dataKey="coneBase"   stackId="cone" fill="transparent"           stroke="none" legendType="none" isAnimationActive={false} />
