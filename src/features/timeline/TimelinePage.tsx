@@ -29,7 +29,7 @@ const FILTER_LABELS: Record<EventFilter, string> = {
   todos:       'Todos',
   recorrentes: 'Despesas Fixas',
   parcelas:    'Parcelas',
-  projecao:    'Projeção Receita',
+  projecao:    'Média diária',
 };
 
 function todayISO(): string {
@@ -68,6 +68,8 @@ function EventRow({ event }: { event: TimelineEvent }) {
 function DayRow({ day, isToday }: { day: DailyBalance; isToday: boolean }) {
   const [open, setOpen] = useState(isToday);
   const hasEvents = day.events.length > 0;
+  // A média diária existe em todo dia futuro: só conta quando é o que está na tela.
+  const dated = day.events.filter(ev => ev.type !== 'projection').length;
   const isNeg = day.balanceCents < 0;
 
   return (
@@ -93,7 +95,7 @@ function DayRow({ day, isToday }: { day: DailyBalance; isToday: boolean }) {
           <span className="text-xs font-semibold text-quantum-fgMuted">{formatDisplayDate(day.date)}</span>
           {hasEvents && (
             <span className="text-xs text-quantum-fgMuted">
-              {day.events.length} evento{day.events.length > 1 ? 's' : ''}
+              {dated > 0 ? `${dated} evento${dated > 1 ? 's' : ''}` : 'Média do dia'}
             </span>
           )}
         </div>
@@ -159,12 +161,13 @@ export default function TimelinePage({ uid, currentBalanceCents }: Props) {
   const visibleDays = showAll ? filteredTimeline : filteredTimeline.slice(0, FIRST_DAYS);
   const hiddenDays = filteredTimeline.length - visibleDays.length;
 
-  // KPIs
+  // Entradas e saídas somam tudo o que move o saldo projetado, inclusive a média
+  // diária: saldo atual + entradas − saídas = saldo em 90 dias.
   const totalOutCents = useMemo(() =>
     timeline
       .filter(d => d.date >= today)
       .flatMap(d => d.events)
-      .filter(ev => ev.direction === 'out' && ev.type !== 'projection')
+      .filter(ev => ev.direction === 'out')
       .reduce((acc, ev) => acc + ev.amountCents, 0) as Centavos,
     [timeline, today],
   );
@@ -226,7 +229,7 @@ export default function TimelinePage({ uid, currentBalanceCents }: Props) {
             <button
               key={key}
               onClick={() => setEventFilter(key)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+              className={`min-h-11 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
                 eventFilter === key
                   ? 'bg-quantum-accent/20 text-quantum-accent border border-quantum-accent/30'
                   : 'text-quantum-fgMuted hover:text-quantum-fg'
@@ -239,7 +242,7 @@ export default function TimelinePage({ uid, currentBalanceCents }: Props) {
 
         <button
           onClick={() => setShowPast(p => !p)}
-          className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border transition-colors ${
+          className={`flex min-h-11 items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border transition-colors ${
             showPast
               ? 'bg-quantum-bgSecondary text-quantum-fgMuted border-quantum-border'
               : 'bg-quantum-card/60 text-quantum-fgMuted border-quantum-border hover:text-quantum-fg'

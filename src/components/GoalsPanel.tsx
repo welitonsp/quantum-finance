@@ -75,10 +75,10 @@ function GoalCard({
         </div>
         <div className="flex items-center gap-1 shrink-0">
           {done && <Check className="w-4 h-4 text-emerald-400 mr-1" />}
-          <button onClick={openEdit} title="Atualizar progresso" className="p-1 rounded-lg text-quantum-fgMuted hover:text-quantum-fgMuted hover:bg-quantum-bgSecondary transition-colors">
+          <button onClick={openEdit} title="Atualizar progresso" aria-label={`Atualizar progresso de ${goal.name}`} className="grid h-11 w-9 place-items-center rounded-lg text-quantum-fgMuted hover:text-quantum-fgMuted hover:bg-quantum-bgSecondary transition-colors">
             <Pencil className="w-3.5 h-3.5" />
           </button>
-          <button onClick={() => onDelete(goal.id)} className="p-1 rounded-lg text-quantum-fgMuted hover:text-red-400 hover:bg-red-500/10 transition-colors" aria-label={`Remover meta ${goal.name}`}>
+          <button onClick={() => onDelete(goal.id)} className="grid h-11 w-9 place-items-center rounded-lg text-quantum-fgMuted hover:text-red-400 hover:bg-red-500/10 transition-colors" aria-label={`Remover meta ${goal.name}`}>
             <Trash2 className="w-3.5 h-3.5" />
           </button>
         </div>
@@ -296,7 +296,7 @@ export default function GoalsPanel({ uid, ativosCents, monthlyExpensesCents }: P
         {!adding && (
           <button
             onClick={() => setAdding(true)}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border border-quantum-border text-quantum-fgMuted hover:bg-quantum-bgSecondary transition-colors"
+            className="flex min-h-11 shrink-0 items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border border-quantum-border text-quantum-fgMuted hover:bg-quantum-bgSecondary transition-colors"
           >
             <Plus className="w-3.5 h-3.5" /> Nova meta
           </button>

@@ -114,7 +114,10 @@ for (const width of [320, 1280]) {
     expect(await button.evaluate(el => el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
     const title = page.getByRole('main').getByRole('heading', { name: 'Planejamento', level: 1, exact: true });
     await expect(title).toBeVisible();
-    await expect.poll(() => title.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    // No celular o nome visível da tela é o do topo; o h1 fica só para leitores de tela.
+    const visibleTitle = mobile ? page.getByRole('banner').getByRole('heading', { name: 'Planejamento', exact: true }) : title;
+    await expect(visibleTitle).toBeVisible();
+    await expect.poll(() => visibleTitle.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
     await testInfo.attach(`planejamento-${theme}`, {
       body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png',
     });

@@ -31,7 +31,7 @@ async function typeSearch(value: string) {
 }
 const salvar = () => screen.queryByRole('button', { name: 'Salvar este filtro' });
 const contador = (n: number) => screen.getByText((_, el) =>
-  el?.tagName === 'SPAN' && el.textContent === `Resultado filtrado/carregado: ${n} registros`);
+  el?.tagName === 'SPAN' && el.textContent === `${n} ${n === 1 ? 'lançamento' : 'lançamentos'} na lista`);
 
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });

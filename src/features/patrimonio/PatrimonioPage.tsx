@@ -144,11 +144,11 @@ export default function PatrimonioPage({ uid, cardInvoiceCents, liabilitiesCover
                 <Icon className="w-5 h-5" />
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-sm font-semibold text-quantum-fg group-hover:text-white transition-colors">{label}</p>
+                <p className="text-sm font-semibold text-quantum-fg">{label}</p>
                 <p className="text-xs font-semibold text-quantum-fgMuted mt-0.5">{summary}</p>
-                <p className="text-xs text-quantum-fgMuted mt-1 truncate">{detail}</p>
+                <p className="text-xs text-quantum-fgMuted mt-1">{detail}</p>
               </div>
-              <ArrowUpRight className="w-4 h-4 text-quantum-fgMuted group-hover:text-white transition-colors shrink-0 mt-1" />
+              <ArrowUpRight className="w-4 h-4 text-quantum-fgMuted group-hover:text-quantum-fg transition-colors shrink-0 mt-1" />
             </button>
           ))}
         </div>

@@ -172,7 +172,7 @@ export default function EmergencyFundCalculator({
               step={1}
               value={targetMonths}
               onChange={e => { setTargetMonths(Number(e.target.value)); setCreated(false); }}
-              className="w-full accent-quantum-accent h-1.5 rounded-full cursor-pointer"
+              className="w-full accent-quantum-accent h-6 rounded-full cursor-pointer"
               aria-label="Meses de cobertura"
             />
             <div className="flex justify-between text-xs text-quantum-fgMuted font-mono">

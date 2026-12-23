@@ -282,17 +282,17 @@ function DebtRow({ debt, onMarkPaid, onAbate, onDelete, isProcessing, historyUid
   );
   const dueDays   = daysUntilDue(debt.dueDayOfMonth);
   const dueLabel  = dueDays < 0
-    ? `Venceu há ${Math.abs(dueDays)} dia(s)`
+    ? `Venceu há ${Math.abs(dueDays)} ${dueDays === -1 ? 'dia' : 'dias'}`
     : dueDays === 0
       ? 'Vence hoje'
-      : `Vence em ${dueDays} dia(s)`;
+      : `Vence em ${dueDays} ${dueDays === 1 ? 'dia' : 'dias'}`;
   // Quitada pelas parcelas ou pelo saldo (um abatimento pode zerar o saldo antes da última parcela).
   const isPaid    = debt.paidInstallments >= debt.installments || debt.remainingCents <= 0;
 
   return (
-    <div className={`rounded-xl border p-4 ${STATUS_CLASSES[color]} transition-colors`}>
+    <div className={`relative rounded-xl border p-4 ${STATUS_CLASSES[color]} transition-colors`}>
       <div className="flex items-start justify-between gap-3 flex-wrap">
-        <div className="min-w-0 grow basis-full sm:basis-0">
+        <div className="min-w-0 grow basis-full max-sm:pr-10 sm:basis-0">
           <div className="flex items-center gap-2 mb-0.5 flex-wrap">
             <span className="break-words font-semibold text-quantum-fg">{debt.name}</span>
             <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${BADGE_CLASSES[color]}`}>
@@ -322,16 +322,17 @@ function DebtRow({ debt, onMarkPaid, onAbate, onDelete, isProcessing, historyUid
               onClick={() => onMarkPaid(debt)}
               disabled={isProcessing}
               title="Registrar pagamento"
-              className="grid h-11 w-11 place-items-center rounded-xl text-quantum-accent hover:bg-quantum-accent/10 transition-colors disabled:opacity-50"
+              className="flex min-h-11 items-center gap-1 px-3 py-1.5 rounded-xl text-quantum-accent hover:bg-quantum-accent/10 text-xs font-semibold transition-colors disabled:opacity-50"
             >
-              <CheckCircle2 className="w-4 h-4" />
+              <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" /> Paguei a parcela
             </button>
           )}
           <button
             onClick={() => onDelete(debt)}
             disabled={isProcessing}
             title="Excluir dívida"
-            className="grid h-11 w-11 place-items-center rounded-xl text-red-400 hover:bg-red-500/10 transition-colors disabled:opacity-50"
+            aria-label={`Excluir dívida ${debt.name}`}
+            className="grid h-11 w-11 place-items-center rounded-xl text-red-400 max-sm:absolute max-sm:right-2 max-sm:top-2 hover:bg-red-500/10 transition-colors disabled:opacity-50"
           >
             <Trash2 className="w-4 h-4" />
           </button>
@@ -385,14 +386,14 @@ function monthsLabel(months: number): string {
   const m = months % 12;
   if (y === 0) return `${m} ${m === 1 ? 'mês' : 'meses'}`;
   if (m === 0) return `${y} ${y === 1 ? 'ano' : 'anos'}`;
-  return `${y}a ${m}m`;
+  return `${y} ${y === 1 ? 'ano' : 'anos'} e ${m} ${m === 1 ? 'mês' : 'meses'}`;
 }
 
-function StrategyCard({ result, isRecommended }: { result: DebtStrategyResult; isRecommended: boolean }) {
+function StrategyCard({ result, isRecommended, title }: { result: DebtStrategyResult; isRecommended: boolean; title?: string }) {
   return (
     <div className={`rounded-xl border p-4 space-y-2 ${isRecommended ? 'border-blue-500/40 bg-blue-500/5' : 'border-quantum-border bg-quantum-bg'}`}>
       <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-semibold text-quantum-fg">{STRATEGY_LABELS[result.strategy]}</span>
+        <span className="text-xs font-semibold text-quantum-fg">{title ?? STRATEGY_LABELS[result.strategy]}</span>
         {isRecommended && (
           <span className="text-xs font-semibold px-2 py-0.5 rounded-full text-quantum-accent bg-quantum-accent/10">
             Recomendada
@@ -413,7 +414,7 @@ function StrategyCard({ result, isRecommended }: { result: DebtStrategyResult; i
             <span className="text-xs text-quantum-fgMuted">Total desembolsado</span>
             <span className="text-sm font-semibold text-quantum-fg">{formatBRL(result.totalPaidCents)}</span>
           </div>
-          {result.order.length > 0 && (
+          {result.order.length > 1 && (
             <p className="text-xs text-quantum-fgMuted pt-1 border-t border-quantum-border/60">
               Ordem: {result.order.map(o => o.name).join(' → ')}
             </p>
@@ -455,13 +456,17 @@ function PayoffPlanner({ debts, defaultBudgetCents }: { debts: Debt[]; defaultBu
 
   const comparison = useMemo(() => compareDebtStrategies(inputs, budgetCents), [inputs, budgetCents]);
 
+  // Com uma dívida só, as duas estratégias são a mesma conta: mostra um quadro.
+  const single = inputs.length === 1;
   const bothFeasible = comparison.avalanche.feasible && comparison.snowball.feasible;
 
   return (
     <ModuleSection
       title="Plano de Quitação"
       icon={Target}
-      description="Compare quitar primeiro o maior juro ou a menor dívida."
+      description={single
+        ? 'Veja quando a dívida acaba e quanto ela custa em juros.'
+        : 'Compare quitar primeiro o maior juro ou a menor dívida.'}
     >
       <div className="space-y-1.5">
         <label htmlFor="payoff-budget" className="block text-xs font-semibold text-quantum-fgMuted">
@@ -481,10 +486,14 @@ function PayoffPlanner({ debts, defaultBudgetCents }: { debts: Debt[]; defaultBu
         </p>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <StrategyCard result={comparison.avalanche} isRecommended={comparison.recommended === 'avalanche'} />
-        <StrategyCard result={comparison.snowball} isRecommended={comparison.recommended === 'snowball'} />
-      </div>
+      {single ? (
+        <StrategyCard result={comparison.avalanche} isRecommended={false} title="Com esse pagamento por mês" />
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <StrategyCard result={comparison.avalanche} isRecommended={comparison.recommended === 'avalanche'} />
+          <StrategyCard result={comparison.snowball} isRecommended={comparison.recommended === 'snowball'} />
+        </div>
+      )}
 
       {bothFeasible && comparison.interestSavingsCents > 0 && (
         <div className="flex items-start gap-2 text-xs bg-blue-500/5 border border-blue-500/20 rounded-xl p-3">
@@ -636,13 +645,13 @@ export default function DebtModule({ uid, cards, cardsStatus, transactions }: Pr
         <SummaryTile
           label="Pagamento Mensal Estimado"
           value={formatBRL(totalMonthlyPaymentCents)}
-          hint="Baseado em juros compostos"
+          hint="Já com os juros de cada dívida"
           mono
         />
         <SummaryTile
           label="Dívidas Ativas"
           value={String(activeDebts.length)}
-          hint={debts.length > activeDebts.length ? `${debts.length - activeDebts.length} quitada(s)` : 'Todas ativas'}
+          hint={debts.length > activeDebts.length ? `${debts.length - activeDebts.length} já ${debts.length - activeDebts.length === 1 ? 'quitada' : 'quitadas'}` : 'Nenhuma quitada ainda'}
           tone="blue"
           wideOnMobile
         />

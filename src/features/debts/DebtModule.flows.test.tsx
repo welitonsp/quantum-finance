@@ -80,7 +80,7 @@ describe('Controle de Dívidas — leitura', () => {
     expect(within(card('Dívida Total Restante')).getByText(money('R$ 1.800,00'))).toBeInTheDocument();
     expect(within(card('Pagamento Mensal Estimado')).getByText(money('R$ 200,00'))).toBeInTheDocument();
     expect(within(card('Dívidas Ativas')).getByText('2')).toBeInTheDocument();
-    expect(within(card('Dívidas Ativas')).getByText('1 quitada(s)')).toBeInTheDocument();
+    expect(within(card('Dívidas Ativas')).getByText('1 já quitada')).toBeInTheDocument();
     expect(screen.getByText('Quitadas')).toBeInTheDocument();
     expect(screen.getByText('Quitado')).toBeInTheDocument();
     // A quitada não oferece registrar pagamento; as duas ativas oferecem.

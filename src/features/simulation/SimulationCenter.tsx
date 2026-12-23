@@ -1,6 +1,7 @@
 /**
  * SimulationCenter.tsx — Centro de Simulação Monte Carlo
  */
+import { PAGE_NAMES } from '../../shared/config/pageNames';
 import { formatCompactCurrency } from '../../utils/formatters';
 import { useEffect, useState, useMemo, useCallback } from 'react';
 import { motion } from 'framer-motion';
@@ -177,7 +178,7 @@ export default function SimulationCenter({ historyCoverage, transactions, starti
 
   return (
     <section className="quantum-page-workspace max-w-[1800px] mx-auto px-4 md:px-6 py-8 space-y-4">
-      <h1 className="text-xl font-semibold text-quantum-fg">Centro de Simulação</h1>
+      <h1 className="text-xl font-semibold text-quantum-fg">{PAGE_NAMES.simulation}</h1>
       <p role="status" className="text-sm text-quantum-fgMuted">{notice}</p>
     </section>
   );
@@ -294,11 +295,11 @@ function SimulationCenterWithHistory({ stats, startingBalanceCents: saldoCents }
 
   const prob = result?.probabilidadeSobrevivencia ?? null;
   const probColor = prob === null
-    ? { text: 'text-quantum-fgMuted', glow: 'transparent', label: '–' }
-    : prob >= 80 ? { text: 'text-quantum-accent',   glow: 'rgba(0,230,138,0.5)',  label: 'Excelente'   }
-    : prob >= 60 ? { text: 'text-yellow-400', glow: 'rgba(255,184,0,0.5)',  label: 'Moderado'    }
-    : prob >= 40 ? { text: 'text-orange-400', glow: 'rgba(255,100,0,0.5)',  label: 'Em Risco'    }
-    :              { text: 'text-rose-400',   glow: 'rgba(255,71,87,0.5)',  label: 'Crítico'     };
+    ? { text: 'text-quantum-fgMuted', label: '–' }
+    : prob >= 80 ? { text: 'text-quantum-accent',  label: 'Excelente'   }
+    : prob >= 60 ? { text: 'text-yellow-400',  label: 'Moderado'    }
+    : prob >= 40 ? { text: 'text-orange-400',  label: 'Em Risco'    }
+    :              { text: 'text-rose-400',  label: 'Crítico'     };
 
   const ProbIcon = prob === null ? FlaskConical : prob >= 60 ? ShieldCheck : AlertTriangle;
 
@@ -310,7 +311,7 @@ function SimulationCenterWithHistory({ stats, startingBalanceCents: saldoCents }
         transition={{ type: 'spring', stiffness: 300, damping: 28 }}
         className="quantum-page-workspace max-w-[1800px] mx-auto px-4 md:px-6 py-8 space-y-6"
       >
-        <ModuleHeader icon={FlaskConical} title="Centro de Simulação" subtitle="1.000 cenários possíveis para o seu saldo" />
+        <ModuleHeader icon={FlaskConical} title={PAGE_NAMES.simulation} subtitle="1.000 cenários possíveis para o seu saldo" />
         <div
           role="status"
           className={`${moduleCard} p-10 flex flex-col items-center text-center gap-4`}
@@ -340,11 +341,11 @@ function SimulationCenterWithHistory({ stats, startingBalanceCents: saldoCents }
       className="quantum-page-workspace max-w-[1800px] mx-auto px-4 md:px-6 py-4 sm:py-8 space-y-4 sm:space-y-6"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <ModuleHeader icon={FlaskConical} title="Centro de Simulação" subtitle="1.000 cenários possíveis para o seu saldo" />
+        <ModuleHeader icon={FlaskConical} title={PAGE_NAMES.simulation} subtitle="1.000 cenários possíveis para o seu saldo" />
         <button
           onClick={runSimulation}
           disabled={isCalculating}
-          className="flex items-center gap-2 px-4 py-2 bg-quantum-accent/10 hover:bg-quantum-accent/20 border border-quantum-accent/20 text-quantum-accent rounded-xl text-sm font-semibold transition-colors disabled:opacity-50"
+          className="flex min-h-11 items-center gap-2 px-4 py-2 bg-quantum-accent/10 hover:bg-quantum-accent/20 border border-quantum-accent/20 text-quantum-accent rounded-xl text-sm font-semibold transition-colors disabled:opacity-50"
         >
           {isCalculating ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
           {isCalculating ? 'Calculando…' : 'Calcular de novo'}
@@ -358,13 +359,11 @@ function SimulationCenterWithHistory({ stats, startingBalanceCents: saldoCents }
           <div className={`${moduleCard} p-4 sm:p-6`}>
             <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 sm:gap-6">
               <div className="flex items-center gap-5">
-                <motion.div
-                  animate={{ boxShadow: prob !== null ? [`0 0 20px ${probColor.glow}`, `0 0 40px ${probColor.glow}`, `0 0 20px ${probColor.glow}`] : 'none' }}
-                  transition={{ repeat: Infinity, duration: 2.5 }}
+                <div
                   className={`hidden sm:block p-4 rounded-xl bg-quantum-card/60 border border-quantum-border ${probColor.text}`}
                 >
                   <ProbIcon className="w-8 h-8" />
-                </motion.div>
+                </div>
                 <div>
                   <p className="text-xs font-semibold text-quantum-fgMuted mb-1">Chance de não ficar no vermelho</p>
                   <p className="text-xs text-quantum-fgMuted mb-1">Cenários em que o saldo não fica negativo hoje nem no fim de cada mês. Não mede faltas dentro do mês.</p>
@@ -374,7 +373,7 @@ function SimulationCenterWithHistory({ stats, startingBalanceCents: saldoCents }
                       </motion.div>
                     ) : (
                       <motion.div key={prob} initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} transition={{ type: 'spring', stiffness: 350, damping: 25 }} className="flex items-baseline gap-2">
-                        <span className={`text-5xl sm:text-6xl font-semibold font-mono tabular-nums ${probColor.text}`} style={{ textShadow: `0 0 30px ${probColor.glow}` }}>
+                        <span className={`text-5xl sm:text-6xl font-semibold font-mono tabular-nums ${probColor.text}`}>
                           {prob !== null ? <CountUp end={prob} duration={1.2} suffix="%" /> : '–'}
                         </span>
                         <span className={`text-lg font-semibold ${probColor.text}`}>{probColor.label}</span>
@@ -407,7 +406,7 @@ function SimulationCenterWithHistory({ stats, startingBalanceCents: saldoCents }
           <div className={`${moduleCard} p-4 sm:p-6`}>
             <div className="flex items-center justify-between mb-3 sm:mb-5">
               <div>
-                <h3 className="text-sm font-semibold text-quantum-fg">Faixa de saldos possíveis</h3>
+                <h2 className="text-sm font-semibold text-quantum-fg">Faixa de saldos possíveis</h2>
                 <p className="text-xs text-quantum-fgMuted">Próximos {meses} meses, do cenário pessimista ao otimista</p>
               </div>
               <div className="hidden sm:flex items-center gap-4 text-xs text-quantum-fgMuted">
@@ -440,22 +439,22 @@ function SimulationCenterWithHistory({ stats, startingBalanceCents: saldoCents }
                           <stop offset="100%" stopColor="rgba(148,163,184,0.03)" />
                         </linearGradient>
                       </defs>
-                      <CartesianGrid strokeDasharray="2 4" stroke="rgba(255,255,255,0.04)" />
-                      <XAxis dataKey="label" tick={{ fill: '#475569', fontSize: 10, fontFamily: 'monospace' }} axisLine={false} tickLine={false} interval="preserveStartEnd" />
+                      <CartesianGrid strokeDasharray="2 4" stroke="var(--q-border)" />
+                      <XAxis dataKey="label" tick={{ fill: 'var(--q-fg-muted)', fontSize: 11 }} axisLine={false} tickLine={false} interval="preserveStartEnd" minTickGap={24} />
                       <YAxis
                         tickFormatter={isPrivacyMode ? () => '••••' : (v: number) => formatCompactCurrency(v)}
-                        tick={{ fill: '#475569', fontSize: 10, fontFamily: 'monospace' }}
+                        tick={{ fill: 'var(--q-fg-muted)', fontSize: 11 }}
                         axisLine={false} tickLine={false} width={68}
                       />
                       <ReferenceLine y={0} stroke="rgba(255,71,87,0.3)" strokeDasharray="4 4" strokeWidth={1} />
                       <Area type="monotone" dataKey="coneBase"   stackId="cone" fill="transparent"           stroke="none" legendType="none" isAnimationActive={false} />
                       <Area type="monotone" dataKey="coneHeight" stackId="cone" fill="url(#coneGradient)"   stroke="none" legendType="none" isAnimationActive={false} />
-                      <Line type="monotone" dataKey="p90" stroke="#22d3ee" strokeWidth={1.5} strokeDasharray="4 3" dot={false} isAnimationActive animationDuration={800} />
+                      <Line type="monotone" dataKey="p90" stroke="var(--q-accent)" strokeWidth={1.5} strokeDasharray="4 3" dot={false} isAnimationActive animationDuration={800} />
                       <Line type="monotone" dataKey="p50" stroke="#facc15" strokeWidth={2.5}                  dot={false} isAnimationActive animationDuration={900} />
                       <Line type="monotone" dataKey="p10" stroke="#fb7185" strokeWidth={1.5} strokeDasharray="4 3" dot={false} isAnimationActive animationDuration={800} />
                       <Tooltip
                         content={(props) => <ChartTooltip {...props} isPrivacyMode={isPrivacyMode} />}
-                        cursor={{ stroke: 'rgba(255,255,255,0.1)', strokeWidth: 1 }}
+                        cursor={{ stroke: 'var(--q-border)', strokeWidth: 1 }}
                       />
                     </ComposedChart>
                   </ResponsiveContainer>

@@ -432,9 +432,9 @@ export default function CreditCardManager({
             exit={{ opacity: 0, height: 0 }}
             className={`${moduleCard} p-5`}
           >
-            <h3 className="text-sm font-semibold text-quantum-fg mb-4">
+            <h2 className="text-sm font-semibold text-quantum-fg mb-4">
               {editingCard ? 'Editar Cartão' : 'Adicionar Novo Cartão'}
-            </h3>
+            </h2>
             <CardForm
               initial={editingCard}
               onSave={data => void handleSave(data)}
@@ -480,7 +480,7 @@ export default function CreditCardManager({
                 <div className={`${moduleCard} p-4 space-y-3`}>
                   <div className="flex items-center gap-2">
                     <CreditCard aria-hidden="true" className="h-5 w-5 shrink-0" style={{ color: card.color ?? '#00E68A' }} />
-                    <h3 className="min-w-0 break-words text-base font-semibold text-quantum-fg">{card.name}</h3>
+                    <h2 className="min-w-0 break-words text-base font-semibold text-quantum-fg">{card.name}</h2>
                   </div>
                   {paymentNeedsReview && (
                     <p role="status" className="text-xs text-quantum-fgMuted">

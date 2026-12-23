@@ -140,6 +140,13 @@ describe('useBudgets — insights', () => {
     expect(ins.vsLastMonthPct).toBeNull();
   });
 
+  it('informa quanto passou do limite, sem parar em 100%', () => {
+    withBudgets([budgetDoc('b1', { category: 'Alimentação', targetAmount: 100000, month: '2026-05', createdAt: 1 })]);
+    const { result } = renderHook(() => useBudgets('u1', [tx({ category: 'Alimentação', value_cents: 136000, date: '2026-05-10' })]));
+    expect(result.current.insights[0]!.usedPct).toBeCloseTo(136);
+    expect(result.current.insights[0]!.progress).toBe(1);
+  });
+
   it('projeta o gasto até o fim do mês corrente', async () => {
     withBudgets([budgetDoc('b1', { category: 'Alimentação', targetAmount: 100000, month: '2026-06', createdAt: 1 })]);
     const txs = [tx({ category: 'Alimentação', value_cents: 10000, date: '2026-06-10' })];

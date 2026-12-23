@@ -99,7 +99,7 @@ export default function MarketBudgetCard({ summary, monthLabel, onSave }: Props)
         {!editing && (
           <button
             onClick={() => { setValue(String(fromCentavos(summary.targetCents)).replace('.', ',')); setEditing(true); }}
-            className="text-quantum-muted hover:text-quantum-fg"
+            className="-my-3 -mr-3 grid h-11 w-11 place-items-center rounded-lg text-quantum-muted hover:text-quantum-fg"
             aria-label="Mudar o teto do mercado"
           >
             <Pencil size={13} />
@@ -108,7 +108,7 @@ export default function MarketBudgetCard({ summary, monthLabel, onSave }: Props)
       </div>
       {editing ? form : (
         <>
-          <div className="flex justify-between text-sm">
+          <div className="flex flex-wrap justify-between gap-x-3 text-sm">
             <span className="text-quantum-muted">Gasto {formatBRL(summary.spentCents)} de {formatBRL(summary.targetCents)}</span>
             <span className={summary.remainingCents >= 0 ? 'text-quantum-fg font-mono' : 'text-rose-400 font-mono'}>
               {summary.remainingCents >= 0 ? `Sobram ${formatBRL(summary.remainingCents)}` : `Passou ${formatBRL(-summary.remainingCents)}`}

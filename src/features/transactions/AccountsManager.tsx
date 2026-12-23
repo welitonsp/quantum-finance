@@ -235,7 +235,7 @@ export default function AccountsManager({
       {accountToDelete && (
         <div className="fixed inset-0 z-[300] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
           <div className="bg-white dark:bg-quantum-card w-full max-w-sm rounded-3xl p-6 shadow-2xl border dark:border-quantum-border animate-in zoom-in-95">
-            <h3 className="text-lg font-semibold text-quantum-fg mb-2">Excluir a conta "{accountToDelete.name}"?</h3>
+            <h2 className="text-lg font-semibold text-quantum-fg mb-2">Excluir a conta "{accountToDelete.name}"?</h2>
             <p className="text-sm text-quantum-fgMuted mb-6">
               Os lançamentos dessa conta <strong>não são apagados</strong>: eles continuam em Movimentações, só que sem conta.
               Os fechamentos de mês dela saem junto. Não dá para desfazer.
@@ -336,7 +336,7 @@ export default function AccountsManager({
                       {getIcon(acc.type)}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <h4 className="break-words text-sm font-semibold leading-tight text-quantum-fg">{acc.name}</h4>
+                      <h2 className="break-words text-sm font-semibold leading-tight text-quantum-fg">{acc.name}</h2>
                       <p className="mt-0.5 text-xs text-quantum-fgMuted">{TYPE_LABELS[acc.type] ?? acc.type}</p>
                     </div>
                     {unavailable
@@ -437,7 +437,7 @@ export default function AccountsManager({
         <div className="fixed inset-0 z-[200] flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-quantum-card/60 backdrop-blur-sm" onClick={closeModal} aria-hidden="true" />
           <div className="bg-white dark:bg-quantum-card max-h-[85dvh] w-full max-w-md overflow-y-auto rounded-3xl p-4 sm:p-6 relative z-10 shadow-2xl border dark:border-quantum-border animate-in zoom-in-95 duration-200">
-            <h3 className="text-lg font-semibold text-quantum-fg mb-6">{editing ? 'Editar conta' : 'Nova Conta'}</h3>
+            <h2 className="text-lg font-semibold text-quantum-fg mb-6">{editing ? 'Editar conta' : 'Nova Conta'}</h2>
             <form onSubmit={e => void handleSave(e)} className="space-y-4">
               <div>
                 <label htmlFor={`${fieldId}-name`} className="block text-xs font-semibold text-quantum-fgMuted mb-2">Nome da Instituição</label>

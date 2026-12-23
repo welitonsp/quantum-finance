@@ -45,7 +45,7 @@ export function ModuleHeader({ title, subtitle, icon: Icon, iconClassName = 'tex
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div className="min-w-0">
-        <h1 className="text-2xl font-semibold text-quantum-fg flex items-center gap-2">
+        <h1 className="max-sm:sr-only text-2xl font-semibold text-quantum-fg flex items-center gap-2">
           {Icon && <Icon aria-hidden="true" className={`${iconClassName} shrink-0`} size={26} />}
           <span className="min-w-0 break-words">{title}</span>
         </h1>

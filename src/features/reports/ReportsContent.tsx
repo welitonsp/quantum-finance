@@ -226,8 +226,8 @@ export default function ReportsContent({ transactions, accounts, accountBalances
     <div className="quantum-page-workspace space-y-6 md:space-y-8 animate-in fade-in duration-500 relative z-10">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h2 className="text-xl font-semibold text-quantum-fg tracking-tight">Relatórios</h2>
-          <p className="text-xs text-quantum-fgMuted mt-1">Veja para onde vai o seu dinheiro e como isso muda no tempo.</p>
+          <h1 className="max-sm:sr-only text-2xl font-semibold text-quantum-fg">Relatórios</h1>
+          <p className="text-sm text-quantum-fgMuted sm:mt-1">Veja para onde vai o seu dinheiro e como isso muda no tempo.</p>
         </div>
       </div>
 
@@ -261,7 +261,7 @@ export default function ReportsContent({ transactions, accounts, accountBalances
               <div className="flex items-start gap-4">
                 <div className="p-3 bg-blue-500/10 rounded-xl"><Filter aria-hidden="true" className="w-6 h-6 text-blue-400" /></div>
                 <div>
-                  <h3 className="text-lg font-semibold text-quantum-fg">Maiores gastos (regra 80/20)</h3>
+                  <h2 className="text-lg font-semibold text-quantum-fg">Maiores gastos (regra 80/20)</h2>
                   <p className="text-sm text-quantum-fgMuted mt-1 max-w-lg">As poucas categorias que somam 80% do que você gasta.</p>
                 </div>
               </div>
@@ -269,7 +269,7 @@ export default function ReportsContent({ transactions, accounts, accountBalances
               <div className="flex flex-wrap items-center gap-3 bg-quantum-card/50 p-2 rounded-xl border border-quantum-border">
                 <div className="flex items-center gap-1 bg-quantum-bg/50 p-1 rounded-xl border border-quantum-border">
                   <Calendar className="w-4 h-4 text-quantum-fgMuted ml-2" />
-                  <select aria-label="Período das despesas" value={timeFilter} onChange={e => setTimeFilter(e.target.value as TimeFilter)} className="bg-transparent text-xs font-semibold text-quantum-fg px-2 py-1.5 focus:outline-none cursor-pointer">
+                  <select aria-label="Período das despesas" value={timeFilter} onChange={e => setTimeFilter(e.target.value as TimeFilter)} className="min-h-11 min-w-0 bg-transparent text-xs font-semibold text-quantum-fg px-2 py-1.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-quantum-accent rounded-lg cursor-pointer">
                     <option value="30d">Últimos 30 Dias</option>
                     <option value="90d">Últimos 3 Meses</option>
                     <option value="180d">Últimos 6 Meses</option>
@@ -278,7 +278,7 @@ export default function ReportsContent({ transactions, accounts, accountBalances
                 </div>
                 <div className="flex items-center gap-1 bg-quantum-bg/50 p-1 rounded-xl border border-quantum-border">
                   <Scissors className="w-4 h-4 text-quantum-fgMuted ml-2" />
-                  <select aria-label="Tipo de despesa" value={expenseFilter} onChange={e => setExpenseFilter(e.target.value as ExpenseFilter)} className="bg-transparent text-xs font-semibold text-quantum-fg px-2 py-1.5 focus:outline-none cursor-pointer">
+                  <select aria-label="Tipo de despesa" value={expenseFilter} onChange={e => setExpenseFilter(e.target.value as ExpenseFilter)} className="min-h-11 min-w-0 bg-transparent text-xs font-semibold text-quantum-fg px-2 py-1.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-quantum-accent rounded-lg cursor-pointer">
                     <option value="all">Todas as Despesas</option>
                     <option value="variables">Apenas Variáveis (Cortáveis)</option>
                   </select>
@@ -310,9 +310,9 @@ export default function ReportsContent({ transactions, accounts, accountBalances
                   </ContextualAIButton>
                 </div>}
 
-                <h4 className="text-sm font-semibold text-quantum-fg">
+                <h3 className="text-sm font-semibold text-quantum-fg">
                   Onde você mais gasta ({topCategoriesCount} {topCategoriesCount === 1 ? 'categoria' : 'categorias'} = {formatCurrency(top80Value)})
-                </h4>
+                </h3>
                 <p className="mb-4 mt-1 text-sm text-quantum-fgMuted">Somadas, chegam a {formatPercent(top80Percent)} das despesas do período.</p>
                 <CategoryBars items={paretoData.filter(d => d.isTop80)} max={paretoData[0]!.valor} strong />
                 {paretoData.length > topCategoriesCount && (
@@ -340,9 +340,9 @@ export default function ReportsContent({ transactions, accounts, accountBalances
       {canShow && activeTab === 'tendencias' && (
         <div role="tabpanel" id="tabpanel-tendencias" aria-labelledby="tab-tendencias" className="space-y-6 animate-in slide-in-from-bottom-4">
           <div className={`${moduleCard} p-5`}>
-            <h3 className="text-sm font-semibold text-quantum-fgMuted mb-4">
+            <h2 className="text-sm font-semibold text-quantum-fgMuted mb-4">
               Evolução estimada dos saldos (6 meses)
-            </h3>
+            </h2>
             {patrimonyData.length > 0 ? (
               <ResponsiveContainer width="100%" height={300}>
                 <AreaChart data={patrimonyData}>
@@ -360,9 +360,9 @@ export default function ReportsContent({ transactions, accounts, accountBalances
           </div>
 
           <div className={`${moduleCard} p-5`}>
-            <h3 className="text-sm font-semibold text-quantum-fgMuted mb-4">
+            <h2 className="text-sm font-semibold text-quantum-fgMuted mb-4">
               Pareto 80/20 — Despesas
-            </h3>
+            </h2>
             {trends.undatedExpenses && (
               <p role="status" className="mb-4 text-sm text-quantum-fgMuted">
                 O gráfico exclui despesas sem data válida. Confira as datas em Movimentações.

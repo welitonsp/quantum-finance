@@ -31,6 +31,8 @@ export interface BudgetInsight extends Budget {
   remaining:           number;
   remainingCents:      Centavos;
   progress:            number; // clamped [0, 1] — never NaN, never > 1
+  /** Percentual gasto do limite, sem teto (136 = passou 36%). Só para exibição. */
+  usedPct:             number;
   projectedSpend:      number;
   projectedSpendCents: Centavos;
   status:              'success' | 'warning' | 'danger';
@@ -220,6 +222,7 @@ export function useBudgets(uid: string, transactions: Transaction[]): UseBudgets
           remaining:      fromCentavos(remainingCents),
           remainingCents,
           progress,
+          usedPct:        Math.max(spentCents / safeTarget, 0) * 100,
           projectedSpend: projected,
           projectedSpendCents: projectedCents,
           status:         calcStatus(progress, projProgress),
