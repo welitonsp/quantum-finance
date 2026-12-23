@@ -1,28 +1,9 @@
-import { test, expect } from '@playwright/test';
+import { expect, test } from '../helpers/app';
 import { dismissOnboardingIfPresent } from '../helpers/onboarding';
 import { syntheticStatementPdf } from '../fixtures/syntheticStatementPdf';
 
-test('PDF fictício passa pelo leitor real e não grava ao conferir ou cancelar', async ({ page, request }) => {
+test('PDF fictício passa pelo leitor real e não grava ao conferir ou cancelar', async ({ page, account }) => {
   test.setTimeout(60_000);
-  const project = encodeURIComponent(process.env.VITE_FIREBASE_PROJECT_ID ?? 'demo-quantum-finance');
-  const database = `projects/${project}/databases/(default)`;
-  const emulator = 'http://127.0.0.1:8080';
-  // Consulta estrita ao emulador: erro ou ausência do banco não podem passar por zero.
-  const expectNoTransactions = async () => {
-    const response = await request.post(
-      `${emulator}/v1/${database}/documents:runQuery`,
-      {
-        headers: { Authorization: 'Bearer owner' },
-        data: { structuredQuery: { from: [{ collectionId: 'transactions', allDescendants: true }] } },
-      },
-    );
-    await expect(response).toBeOK();
-    const rows = await response.json() as Array<{ document?: unknown }>;
-    expect(rows.filter(row => row.document)).toEqual([]);
-  };
-
-  const reset = await request.delete(`${emulator}/emulator/v1/${database}/documents`);
-  await expect(reset).toBeOK();
   await page.goto('/');
   await expect(page.getByText('Saldo em Caixa').first()).toBeVisible({ timeout: 20_000 });
   await dismissOnboardingIfPresent(page);
@@ -45,9 +26,9 @@ test('PDF fictício passa pelo leitor real e não grava ao conferir ou cancelar'
   await expect(refund.getByRole('cell', { name: /^\+R\$\s*7,04$/ })).toBeVisible();
   await expect(dialog.getByText('Data invalida', { exact: true })).toHaveCount(0);
   await expect(dialog.getByRole('button', { name: 'Importar 2 transações', exact: true })).toBeEnabled();
-  await expectNoTransactions();
+  expect(await account.countTransactions()).toBe(0);
 
   await dialog.getByRole('button', { name: 'Fechar diálogo de importação', exact: true }).click();
   await expect(dialog).toHaveCount(0);
-  await expectNoTransactions();
+  expect(await account.countTransactions()).toBe(0);
 });

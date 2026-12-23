@@ -1,6 +1,5 @@
-import { test, expect } from '@playwright/test';
+import { expect, test } from '../helpers/app';
 import { dismissOnboardingIfPresent } from '../helpers/onboarding';
-import { seedAccounts } from '../helpers/emulator';
 
 for (const viewport of [
   { width: 1920, height: 1080 },
@@ -10,8 +9,8 @@ for (const viewport of [
   { width: 320, height: 740 },
 ]) {
   for (const theme of ['light', 'dark'] as const) {
-    test(`dashboard ${viewport.width}px ${theme}`, async ({ page }, testInfo) => {
-      // A primeira execução inclui dois carregamentos e a inicialização do emulador.
+    test(`dashboard ${viewport.width}px ${theme}`, async ({ page, account }, testInfo) => {
+      // A primeira execução inclui dois carregamentos do app.
       test.setTimeout(60_000);
       await page.setViewportSize(viewport);
       await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
@@ -19,7 +18,7 @@ for (const viewport of [
       await page.goto('/', { waitUntil: 'domcontentloaded' });
       await expect(page.getByText('Saldo em Caixa', { exact: true }).first()).toBeVisible({ timeout: 20_000 });
       await dismissOnboardingIfPresent(page);
-      await seedAccounts([{ id: 'visual-demo', name: 'Conta de teste visual' }]);
+      await account.seedAccount('Conta de teste visual');
       await page.reload({ waitUntil: 'domcontentloaded' });
       await dismissOnboardingIfPresent(page);
       const balance = page.getByText('Saldo em Caixa', { exact: true }).first();

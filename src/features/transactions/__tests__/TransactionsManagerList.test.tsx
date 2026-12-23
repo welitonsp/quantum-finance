@@ -55,24 +55,14 @@ function renderManager(transactions: Transaction[], pagination: { hasMoreTransac
   );
 }
 
-describe('TransactionsManager running balance UI', () => {
-  it('renderiza o rotulo Acumulado visivel por linha', () => {
+describe('TransactionsManager: lista, busca e conciliação', () => {
+  it('não mostra acumulado parcial, que se confunde com o saldo da conta', () => {
     renderManager([
       tx({ id: 'income', description: 'Salario', type: 'entrada', value_cents: cents(100000), date: '2026-05-01' }),
     ]);
 
-    expect(screen.getByText('Acumulado visível')).toBeInTheDocument();
-    expect(screen.queryByText('Fluxo acumulado')).not.toBeInTheDocument();
-  });
-
-  it('explica que o acumulado considera somente lancamentos visiveis e carregados', () => {
-    renderManager([
-      tx({ id: 'income', description: 'Salario', type: 'entrada', value_cents: cents(100000), date: '2026-05-01' }),
-    ]);
-
-    expect(screen.getByTitle(
-      'Considera apenas os lançamentos visíveis/carregados após filtros. Não representa o saldo da conta.',
-    )).toBeInTheDocument();
+    expect(screen.getByText('Salario')).toBeInTheDocument();
+    expect(screen.queryByText(/acumulado/i)).not.toBeInTheDocument();
   });
 
   it('mantem base vazia sem NaN ou Infinity', () => {

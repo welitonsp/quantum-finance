@@ -242,7 +242,7 @@ export default function ProactiveBriefing({
           </div>
           {aiLoading && (
             <p className="text-xs text-quantum-accent animate-pulse mt-0.5">
-              Quantum AI a analisar padrões…
+              Quantum AI analisando padrões…
             </p>
           )}
         </div>

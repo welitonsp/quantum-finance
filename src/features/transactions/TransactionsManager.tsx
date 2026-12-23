@@ -160,7 +160,6 @@ export default function TransactionsManager({
     filtered,
     groups,
     stats,
-    runningBalances,
     virtualRowEntries,
     useVirtualList,
     catCounts,
@@ -597,7 +596,6 @@ export default function TransactionsManager({
         filtered={filtered}
         groups={groups}
         activeFiltersCount={activeFilters.length}
-        runningBalances={runningBalances}
         selected={selected}
         onToggle={toggleOne}
         onEdit={onEdit}

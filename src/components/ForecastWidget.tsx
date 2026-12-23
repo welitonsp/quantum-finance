@@ -38,7 +38,7 @@ export default function ForecastWidget({ transactions, currentBalance }: Props) 
 
   const chartData = useMemo(
     () => points.map(p => ({
-      date:    p.date.slice(5),   // MM-DD
+      date:    `${p.date.slice(8, 10)}/${p.date.slice(5, 7)}`,
       balance: p.balance,
     })),
     [points],
@@ -97,11 +97,11 @@ export default function ForecastWidget({ transactions, currentBalance }: Props) 
       {chartData.length > 0 ? (
         <div className="flex-1 min-h-[200px]">
           <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={chartData} margin={{ top: 8, right: 8, left: -24, bottom: 0 }}>
+            <LineChart data={chartData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
               <XAxis
                 dataKey="date"
                 stroke={colors.fgMuted}
-                fontSize={9}
+                fontSize={11}
                 tickLine={false}
                 axisLine={false}
                 dy={8}
@@ -109,10 +109,11 @@ export default function ForecastWidget({ transactions, currentBalance }: Props) 
               />
               <YAxis
                 stroke={colors.fgMuted}
-                fontSize={9}
+                fontSize={11}
                 tickLine={false}
                 axisLine={false}
                 tickFormatter={(v: number) => formatCompactCurrency(v)}
+                width={68}
               />
               <Tooltip
                 contentStyle={{

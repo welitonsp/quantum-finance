@@ -352,7 +352,7 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
         if ((taxRetry || included.length === 0) && resultado === 'salvo') toast.success('Tributos da nota registrados.');
       } catch {
         taxFailed = true;
-        toast.error('Não foi possível guardar os impostos desta nota.');
+        toast.error('Não foi possível salvar os impostos desta nota.');
       }
     }
     const store = parsed.emitenteNome.slice(0, 80);

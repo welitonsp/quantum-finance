@@ -347,8 +347,8 @@ export default function ReportsContent({ transactions, accounts, accountBalances
               <ResponsiveContainer width="100%" height={300}>
                 <AreaChart data={patrimonyData}>
                   <XAxis dataKey="monthLabel" stroke="#64748B" fontSize={11} tickLine={false} axisLine={false} />
-                  <YAxis stroke="#64748B" fontSize={11} tickLine={false} axisLine={false} tickFormatter={(v: number) => formatCompactCurrency(v)} />
-                  <Tooltip contentStyle={{ backgroundColor: 'var(--q-card)', borderColor: 'var(--q-border)', borderRadius: '12px', color: 'var(--q-fg)' }} />
+                  <YAxis stroke="#64748B" fontSize={11} tickLine={false} axisLine={false} tickFormatter={(v: number) => formatCompactCurrency(v)} width={76} />
+                  <Tooltip contentStyle={{ backgroundColor: 'var(--q-card)', borderColor: 'var(--q-border)', borderRadius: '12px', color: 'var(--q-fg)' }} formatter={value => [formatCurrency(typeof value === 'number' ? value : 0), 'Saldo']} />
                   <Area type="monotone" dataKey="patrimonio" stroke="#6366F1" fill="#6366F1" fillOpacity={0.15} strokeWidth={2} />
                 </AreaChart>
               </ResponsiveContainer>

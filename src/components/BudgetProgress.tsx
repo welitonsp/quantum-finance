@@ -47,7 +47,7 @@ export default function BudgetProgress({ totalExpenses, monthlyGoal, onSetGoal }
               <h3 className="text-lg font-semibold text-quantum-fg flex items-center gap-2 transition-colors">
                 Teto de Gastos {monthlyGoal === 0 && <Sparkles className="w-4 h-4 text-quantum-accent dark:text-quantum-accent animate-pulse" />}
               </h3>
-              <p className="text-xs text-quantum-fgMuted dark:text-quantum-fgMuted">{monthlyGoal > 0 ? 'Monitorização ativa do seu orçamento.' : 'Defina uma meta para ativar a IA.'}</p>
+              <p className="text-xs text-quantum-fgMuted dark:text-quantum-fgMuted">{monthlyGoal > 0 ? 'Acompanhamento ativo do seu orçamento.' : 'Defina uma meta para ativar a IA.'}</p>
             </div>
           </div>
           <button onClick={onSetGoal} className="px-4 py-2 bg-slate-100 dark:bg-quantum-bgSecondary/80 hover:bg-slate-200 dark:hover:bg-slate-700 text-quantum-fg text-xs font-semibold rounded-xl transition-colors border border-slate-200 dark:border-quantum-border hover:border-quantum-accent/50 shadow-sm dark:shadow-none whitespace-nowrap">

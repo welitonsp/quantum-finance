@@ -75,8 +75,8 @@ export function FullHistorySearch({ ref, loadAll, applyFilter, onEdit, loadedCou
           {state.status === 'error'
             ? 'Não consegui ler o histórico completo agora. Tente de novo.'
             : foundHere === 0
-              ? `Nada encontrado nos ${loadedCount} lançamentos carregados. Há mais histórico guardado.`
-              : `O filtro olhou só os ${loadedCount} lançamentos carregados. Há mais histórico guardado.`}
+              ? `Nada encontrado nos ${loadedCount} lançamentos carregados. Há mais histórico salvo.`
+              : `O filtro olhou só os ${loadedCount} lançamentos carregados. Há mais histórico salvo.`}
         </p>
         <button
           type="button"
