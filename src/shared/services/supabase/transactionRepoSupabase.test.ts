@@ -457,6 +457,21 @@ describe('transactionGatewaySupabase', () => {
     expect(pages).toHaveLength(3);
   });
 
+  it('gravação desta aba recarrega a lista mesmo sem evento em tempo real', async () => {
+    const pages: unknown[] = [];
+    const stop = gateway.subscribeWindow('u1', {}, p => pages.push(p), () => {});
+    await flush();
+    vi.useFakeTimers();
+    await repo.softDeleteTransactionWithHistory('u1', 't1');
+    await vi.advanceTimersByTimeAsync(REALTIME_DEBOUNCE_MS);
+    expect(pages).toHaveLength(2);
+    stop();
+    await repo.softDeleteTransactionWithHistory('u1', 't1');
+    await vi.advanceTimersByTimeAsync(REALTIME_DEBOUNCE_MS);
+    vi.useRealTimers();
+    expect(pages).toHaveLength(2);
+  });
+
   it('erro na janela vai para onError', async () => {
     results = [{ data: null, error: { code: '42501' } }];
     const onError = vi.fn();

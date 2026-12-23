@@ -309,6 +309,16 @@ function fitScope(accountId: unknown, cardId: unknown): string | null {
   return typeof cardId === 'string' && cardId ? `card:${cardId}` : null;
 }
 
+/**
+ * Gravações desta aba avisam as listas abertas. O tempo real continua valendo
+ * para outras abas e aparelhos, mas sozinho não basta: com o canal fora do ar,
+ * a pessoa importava um extrato e a lista não mudava até recarregar a página.
+ */
+const localWriteListeners = new Set<() => void>();
+function notifyLocalWrite(): void {
+  localWriteListeners.forEach(listener => listener());
+}
+
 export const transactionRepoSupabase = {
   /**
    * Histórico COMPLETO das transações ativas (IR, relatórios). O PostgREST
@@ -356,7 +366,7 @@ export const transactionRepoSupabase = {
       .insert(cols)
       .select('id')
       .single();
-    if (!error && row) return (row as { id: string }).id;
+    if (!error && row) { notifyLocalWrite(); return (row as { id: string }).id; }
 
     if (txId !== undefined && (error as { code?: string } | null)?.code === UNIQUE_VIOLATION) {
       const { data: existing } = await getSupabase()
@@ -380,6 +390,7 @@ export const transactionRepoSupabase = {
     if (Object.keys(cols).length === 0) return;
     const { error } = await updateWithOrigin([id], cols, historyEvent?.origin ?? 'manual');
     if (error) fail('transaction_update', error, 'Não foi possível atualizar a transação.');
+    notifyLocalWrite();
   },
 
   async softDeleteTransactionWithHistory(uid: string, id: string, _historyEvent?: unknown): Promise<void> {
@@ -390,6 +401,7 @@ export const transactionRepoSupabase = {
       .eq('id', id)
       .is('deleted_at', null);
     if (error) fail('transaction_delete', error, 'Não foi possível excluir a transação.');
+    notifyLocalWrite();
   },
 
   async deleteBatchTransactionsWithHistory(uid: string, transactions: Transaction[]): Promise<void> {
@@ -404,6 +416,7 @@ export const transactionRepoSupabase = {
         .is('deleted_at', null);
       if (error) fail('transaction_delete_batch', error, 'Não foi possível excluir as transações.');
     }
+    notifyLocalWrite();
   },
 
   async batchUpdateTransactionsWithHistory(
@@ -420,6 +433,7 @@ export const transactionRepoSupabase = {
       const { error } = await updateWithOrigin(ids, cols, 'bulk');
       if (error) fail('transaction_bulk_update', error, 'Não foi possível atualizar as transações.');
     }
+    notifyLocalWrite();
   },
 
   /** Desfaz uma edição em lote: cada transação volta para a categoria anterior. */
@@ -443,6 +457,7 @@ export const transactionRepoSupabase = {
         if (error) fail('transaction_bulk_undo', error, 'Não foi possível desfazer a edição em lote.');
       }
     }
+    notifyLocalWrite();
   },
 
   /**
@@ -552,6 +567,7 @@ export const transactionRepoSupabase = {
     }
     if (error) fail('transaction_import', error, 'Não foi possível importar as transações. Nada foi gravado.');
     const added = (data ?? []).length;
+    notifyLocalWrite();
     const { duplicates, conflicts } = attempt;
     return { added, duplicates, invalid, ...(conflicts ? { conflicts } : {}) };
 
@@ -639,6 +655,7 @@ export const transactionGatewaySupabase: TransactionGateway = {
     // Voltou a conexão (rede móvel): eventos perdidos enquanto offline → recarrega.
     const onOnline = (): void => schedule();
     if (typeof window !== 'undefined') window.addEventListener('online', onOnline);
+    localWriteListeners.add(schedule);
 
     void run();
     const channel = getSupabase()
@@ -651,6 +668,7 @@ export const transactionGatewaySupabase: TransactionGateway = {
 
     return () => {
       active = false;
+      localWriteListeners.delete(schedule);
       if (debounceTimer !== null) clearTimeout(debounceTimer);
       if (typeof window !== 'undefined') window.removeEventListener('online', onOnline);
       void getSupabase().removeChannel(channel);
@@ -708,5 +726,6 @@ export async function splitTransactionSupabase(transactionId: string, parts: rea
   const payload = parts.map(part => ({ category: part.category.trim(), value_cents: part.valueCents }));
   const { data, error } = await getSupabase().rpc('split_transaction', { p_id: transactionId, p_parts: payload });
   if (error) fail('transaction_update', error, 'Não foi possível dividir o lançamento.');
+  notifyLocalWrite();
   return Array.isArray(data) ? data.map(String) : [];
 }

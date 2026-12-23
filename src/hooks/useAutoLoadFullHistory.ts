@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 
-/** Teto de páginas buscadas automaticamente por sessão (500 por página ⇒ ~10 mil lançamentos). */
-export const AUTO_LOAD_MAX_PAGES = 20;
+/** Teto de páginas buscadas automaticamente por sessão (500 por página ⇒ ~30 mil lançamentos). */
+export const AUTO_LOAD_MAX_PAGES = 60;
 
 export interface AutoLoadFullHistoryParams {
   /** Usuário atual — a contagem recomeça quando ele muda. */

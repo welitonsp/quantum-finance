@@ -235,26 +235,22 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
     asUserRules: userCategoryRules, rules: categoryRules, addRule, removeRule,
   } = useCategoryRules(safeUID);
   const { categories } = useCategories(safeUID);
-  const [serverCategoryFilter, setServerCategoryFilter] = useState('');
-  const serverSearch = serverCategoryFilter.trim()
-    ? { category: serverCategoryFilter }
-    : undefined;
   const {
     transactions: rawTransactions, loading, error: transactionsError, add, remove, removeBatch, update,
     bulkUpdateTransactions, isBulkUpdating,
     undoLastBulkUpdate, isUndoing, hasUndoSnapshot, clearBulkSnapshot,
     hasMoreTransactions, isLoadingMore, loadedCount, loadMoreTransactions,
-  } = useTransactions(safeUID, userCategoryRules, undefined, serverSearch);
+  } = useTransactions(safeUID, userCategoryRules);
   const { accounts, loadingAccounts, accountsLoadFailed, unassignedCashCents, cashPositionReady } =
     useAccounts(safeUID, DATA_BACKEND === 'supabase');
   const historyCoverage = loading || loadingAccounts ? 'loading' : transactionsError ? 'unavailable'
-    : serverSearch ? 'filtered' : hasMoreTransactions ? 'partial' : 'complete';
+    : hasMoreTransactions ? 'partial' : 'complete';
   // Busca sozinho as páginas restantes (500 por página): sem isso, quem tem mais de
   // 500 lançamentos ficava com IA, briefing, projeção e orçamentos pausados até clicar
   // em "Carregar mais movimentações".
   useAutoLoadFullHistory({
     uid: safeUID,
-    enabled: !loading && !transactionsError && !serverSearch && !isAutoLoadPausedForE2E(),
+    enabled: !loading && !transactionsError && !isAutoLoadPausedForE2E(),
     hasMore: hasMoreTransactions,
     isLoadingMore,
     loadMore: loadMoreTransactions,
@@ -281,7 +277,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
   // Dívidas · lote A: o saldo dos cartões só aparece com histórico completo e cartões confirmados.
   const debtCardsStatus: CardDebtsStatus = creditCardsLoading || historyCoverage === 'loading' ? 'loading'
     : !creditCardsReady || historyCoverage === 'unavailable' ? 'unavailable'
-      : historyCoverage === 'complete' ? 'ready' : historyCoverage === 'filtered' ? 'filtered' : 'partial';
+      : historyCoverage === 'complete' ? 'ready' : 'partial';
   const invoiceReferenceDate = todayLocalISO();
   const debtCards = useMemo(
     () => currentPage === 'debts' && debtCardsStatus === 'ready' ? cardsWithConfirmedPayments(creditCards, transactions, invoiceReferenceDate) : creditCards,
@@ -618,8 +614,6 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                         isLoadingMore={isLoadingMore}
                         loadedCount={loadedCount}
                         loadMoreTransactions={loadMoreTransactions}
-                        serverCategoryFilter={serverCategoryFilter}
-                        onServerCategoryFilter={setServerCategoryFilter}
                         onAddNew={() => setIsFormOpen(true)}
                         cards={creditCards}
                       />
@@ -635,7 +629,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                           loading,
                           error: transactionsError,
                           hasMore: hasMoreTransactions,
-                          filtered: serverSearch !== undefined,
+                          filtered: false,
                         }}
                         aiGranted={aiConsentGranted}
                         aiLoading={aiConsentLoading}
