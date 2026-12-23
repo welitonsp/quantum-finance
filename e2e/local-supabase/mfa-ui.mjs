@@ -82,8 +82,8 @@ try {
   const failed = page.waitForResponse(response => cashRequest(new URL(response.url())) && response.status() === 503);
   await page.reload();
   await failed;
-  const projections = page.getByRole('button', { name: 'Expandir Análises & Projeções' });
-  await projections.click();
+  const projections = page.getByRole('tab', { name: 'Projeções', exact: true });
+  const overview = page.getByRole('tab', { name: 'Resumo', exact: true });
   const forecast = page.getByRole('region', { name: 'Projeção de Fluxo de Caixa' });
   const spending = page.getByRole('region', { name: 'Posso gastar hoje?' });
   const summary = page.getByRole('region', { name: 'Resumo financeiro' });
@@ -92,13 +92,14 @@ try {
   await expect(summary.getByText('Situação:', { exact: true })).toHaveCount(0);
   await expect(spending.getByRole('status')).toContainText('Não foi possível confirmar o saldo atual');
   await expect(spending.getByText(/R\$/)).toHaveCount(0);
+  await projections.click();
   await expect(forecast.getByRole('status')).toContainText('Não foi possível confirmar o saldo de referência');
   await expect(forecast.getByText('Saldo em 30 dias', { exact: true })).toHaveCount(0);
 
   await page.unroute(cashRequest, rejectCashRequest);
   await page.reload();
-  await projections.click();
   await expect(forecast.getByText('Saldo em 30 dias', { exact: true })).toBeVisible();
+  await overview.click();
   await expect(spending.getByText('Estimativa disponível', { exact: true })).toBeVisible();
   await expect(summary.getByRole('heading', { level: 1 })).toHaveText(/410,00/);
   console.log('PASS: resumo de Hoje não exibe abertura como saldo e volta com R$ 410,00 confirmado.');
