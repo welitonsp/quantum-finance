@@ -101,8 +101,8 @@ try {
   // Exclusão por período, com senha e código recentes.
   must(await client.auth.signInWithPassword({ email, password }), 'entrar de novo');
   must(await client.auth.mfa.challengeAndVerify({ factorId: factor.id, code: await stableTotp(secret) }), 'código');
-  assert.equal(must(await client.rpc('delete_my_transactions', { p_from: `${month}-01`, p_to: `${month}-01` }), 'excluir período'), 2);
-  assert.equal((await rows()).length, 0);
+  assert.equal(must(await client.rpc('delete_my_transactions', { p_from: `${month}-01`, p_to: `${month}-01` }), 'excluir período'), 1);
+  assert.equal((await rows()).length, 1, 'fora do período nada é apagado');
   step('exclusão por período remove os lançamentos.');
 
   // 20 mil lançamentos em cinco anos.
