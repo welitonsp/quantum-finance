@@ -1,5 +1,5 @@
 import ImportButton from '../features/transactions/ImportButton';
-import { useId, useMemo, useState } from 'react';
+import { useCallback, useId, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import { ListChecks, TrendingUp, TrendingDown, Scale, CalendarRange, PiggyBank, type LucideIcon } from 'lucide-react';
 import { FinanceWorkspaceHeader } from '../features/transactions/components/FinanceWorkspaceHeader';
@@ -12,6 +12,10 @@ import type { UserCategory } from '../shared/schemas/categorySchemas';
 import { filterTransactionsByPeriod, periodBounds, type HistoryPeriod } from '../features/transactions/historyPeriod';
 import { isInDisplayedMonth } from '../hooks/useFinancialData';
 import { moduleCard } from '../shared/components/ui/ModuleLayout';
+import type { CategoryRule } from '../hooks/useCategoryRules';
+import DiversosReviewQueue, { type DiversosApplyResult } from '../features/transactions/diversos/DiversosReviewQueue';
+import { sameRuleKeyword, type DiversosGroup } from '../features/transactions/diversos/diversosQueue';
+import { FALLBACK_CATEGORY } from '../utils/aiCategorize';
 
 type PeriodKind = HistoryPeriod['kind'];
 
@@ -91,6 +95,13 @@ interface Props {
   serverCategoryFilter?: string;
   onServerCategoryFilter?: (cat: string) => void;
   onAddNew?: () => void;
+  // ── Revisar Diversos ─────────────────────────────────────────────────────
+  /** Regras gravadas: a fila não cria outra com o mesmo texto. */
+  categoryRules?: CategoryRule[];
+  onAddRule?: (keyword: string, category: string) => Promise<void>;
+  onRemoveRule?: (ruleId: string) => Promise<void>;
+  /** Esconde a fila (modo privacidade esconde valores e não deixa mudar em lote). */
+  hideDiversosReview?: boolean;
 }
 
 export default function HistoryPage({
@@ -121,6 +132,10 @@ export default function HistoryPage({
   onServerCategoryFilter,
   onAddNew,
   cards,
+  categoryRules = [],
+  onAddRule,
+  onRemoveRule,
+  hideDiversosReview = false,
 }: Props) {
   const [periodKind, setPeriodKind] = useState<PeriodKind>('month');
   const [periodYear, setPeriodYear] = useState(currentYear);
@@ -197,6 +212,30 @@ export default function HistoryPage({
 
   const netPositive = stats.net >= 0;
 
+  // Revisar Diversos: muda os lançamentos do pagador e cria a regra para os próximos.
+  const applyDiversos = useCallback(async (group: DiversosGroup, category: string): Promise<DiversosApplyResult> => {
+    if (!onBulkUpdate) throw new Error('Sem atualização em lote.');
+    await onBulkUpdate(group.ids, { category });
+    const ruleExists = categoryRules.some(rule => sameRuleKeyword(rule.keyword, group.keyword));
+    if (!group.canCreateRule || !onAddRule || ruleExists) return { ruleCreated: false };
+    try {
+      await onAddRule(group.keyword, category);
+      return { ruleCreated: true };
+    } catch {
+      return { ruleCreated: false };
+    }
+  }, [onBulkUpdate, onAddRule, categoryRules]);
+
+  // Desfazer volta os mesmos lançamentos para Diversos (não depende da última
+  // ação em lote da lista) e tira a regra que a fila criou.
+  const undoDiversos = useCallback(async (group: DiversosGroup, category: string, ruleCreated: boolean) => {
+    if (!onBulkUpdate) return;
+    await onBulkUpdate(group.ids, { category: FALLBACK_CATEGORY });
+    if (!ruleCreated || !onRemoveRule) return;
+    const rule = categoryRules.find(r => r.category === category && sameRuleKeyword(r.keyword, group.keyword));
+    if (rule) await onRemoveRule(rule.id);
+  }, [onBulkUpdate, onRemoveRule, categoryRules]);
+
   return (
     <div className="space-y-5 animate-in fade-in duration-500 relative z-10 min-w-0">
 
@@ -222,6 +261,16 @@ export default function HistoryPage({
             showLabel
           />
         </section>
+      )}
+
+      {!loading && !hideDiversosReview && onBulkUpdate && (
+        <DiversosReviewQueue
+          transactions={allTransactions ?? monthTransactions}
+          categories={categories}
+          {...(importRules ? { userRules: importRules } : {})}
+          onApply={applyDiversos}
+          onUndo={undoDiversos}
+        />
       )}
 
       {!loading && stats.count > 0 && (
@@ -251,7 +300,7 @@ export default function HistoryPage({
       )}
 
       {allTransactions && (
-        <div className="flex flex-wrap items-center gap-1 rounded-xl border border-quantum-border bg-quantum-card/50 p-1.5 sm:gap-2 sm:p-2" role="group" aria-label="Período">
+        <div className="flex flex-wrap items-center gap-1 rounded-xl border border-quantum-border bg-quantum-card p-1.5 sm:gap-2 sm:p-2" role="group" aria-label="Período">
           <CalendarRange className="w-4 h-4 text-quantum-fgMuted max-sm:hidden" aria-hidden="true" />
           {PERIOD_OPTIONS.map(opt => (
             <button
