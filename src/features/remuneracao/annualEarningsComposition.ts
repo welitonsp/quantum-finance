@@ -36,14 +36,14 @@ export const earningTypeOf = (choices: EarningChoices, index: number): EarningTy
   return choice && earningTypes.includes(choice) ? choice : 'pending';
 };
 
-const fold = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toUpperCase().replace(/\s+/g, ' ').trim();
+export const foldRubric = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toUpperCase().replace(/\s+/g, ' ').trim();
 // Sugestões conservadoras pelo nome da rubrica. Nunca entram sozinhas: a pessoa pede e confere.
 export const decimoNames = /(?<!\bART(?:IGO)?\.?|\bLEI|\bINC(?:ISO)?\.?)(?:^|[^\d/])(?<!\d[.,])13(?![.,]\d)(?:º|ª|O)?(?![\d/])(?!\s*(?:(?:ANOS?|DIAS?|HORAS?|MES(?:ES)?)\b|%))|DECIMO TERCEIRO|NATALINA/;
 const extraNames = /FERIAS|\b1\/3\b|\bEXTRA|DIARIA|RETROATIV|INDENIZ|AJUDA DE CUSTO|ABONO PECUNIARIO|PREMIO|\bPLR\b|PARTICIPACAO NOS LUCROS|\bATRASAD|\bDIFERENCA|\bAC-? ?4\b/;
 const regularNames = /VENCIMENTO|SUBSIDIO|\bSOLDO\b|\bSALARIO\b|ANUENIO|QUINQUENIO|TRIENIO|ABONO (?:DE )?PERMANENCIA/;
 
 export function suggestEarningType(description: string): Exclude<EarningType, 'pending'> | null {
-  const name = fold(description);
+  const name = foldRubric(description);
   if (decimoNames.test(name)) return 'decimo';
   if (extraNames.test(name)) return 'extra';
   if (regularNames.test(name)) return 'regular';

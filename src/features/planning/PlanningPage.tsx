@@ -9,6 +9,8 @@ import { useAccounts } from '../../hooks/useAccounts';
 import BudgetWidget from '../../components/BudgetWidget';
 import GoalsPanel from '../../components/GoalsPanel';
 import { LoadingPage } from '../../shared/components/ui';
+import PayrollReferenceCard from '../remuneracao/PayrollReferenceCard';
+import { PAYROLL_SAVE_ENABLED } from '../remuneracao/payrollSaveEnabled';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { toCentavos } from '../../shared/types/money';
 import type { Centavos } from '../../shared/types/money';
@@ -61,6 +63,8 @@ export default function PlanningPage({ uid }: Props) {
         </span>
         <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-quantum-fgMuted" />
       </button>
+
+      {PAYROLL_SAVE_ENABLED && <PayrollReferenceCard uid={uid} />}
 
       {/* Orçamentos */}
       <section aria-labelledby="budgets-heading">

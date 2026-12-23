@@ -4,6 +4,7 @@
 // (Escape, clique no backdrop, role=dialog) — inclusive os guardas de
 // salvamento e o Escape tratado pela confirmação de exclusão do DataPrivacyPanel.
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import toast from 'react-hot-toast';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // ─── Mocks ────────────────────────────────────────────────────────────────────
@@ -343,5 +344,51 @@ describe('CategorySettings — sugestões para Diversos', () => {
     expect(screen.getByLabelText('Categoria para Drogasil')).toHaveValue('Saúde');
     fireEvent.click(screen.getByRole('button', { name: 'Criar regra' }));
     await waitFor(() => expect(h.addRule).toHaveBeenCalledWith('drogasil', 'Saúde'));
+  });
+
+  describe('criar todas as regras escolhidas', () => {
+    const tx = (id: string, description: string, category = 'Diversos') =>
+      ({ id, description, category, type: 'saida', date: '2026-12-01' }) as never;
+    const list = [tx('1', 'Drogasil'), tx('2', 'Drogasil'), tx('5', 'Drogasil', 'Saúde'),
+      tx('3', 'Loja Ficticia'), tx('4', 'Loja Ficticia'), tx('6', 'Outra Qualquer'), tx('7', 'Outra Qualquer')];
+    const open = (onRecategorize = vi.fn().mockResolvedValue(undefined)) => {
+      h.addRule.mockReset().mockResolvedValue(undefined);
+      vi.mocked(toast.success).mockClear();
+      vi.mocked(toast.error).mockClear();
+      render(<CategorySettings uid="uid-test" onClose={vi.fn()} transactions={list} onRecategorize={onRecategorize} />);
+      fireEvent.change(screen.getByLabelText('Categoria para Loja Ficticia'), { target: { value: 'Viagem' } });
+      return onRecategorize;
+    };
+
+    it('grava só as linhas com categoria e classifica os antigos', async () => {
+      const onRecategorize = open();
+      fireEvent.click(screen.getByRole('button', { name: 'Criar as 2 regras escolhidas' }));
+      await waitFor(() => expect(toast.success).toHaveBeenCalledWith('2 regras criadas e 4 lançamentos classificados.'));
+      expect(h.addRule.mock.calls).toEqual(expect.arrayContaining([['drogasil', 'Saúde'], ['loja ficticia', 'Viagem']]));
+      expect(h.addRule).toHaveBeenCalledTimes(2);
+      expect(onRecategorize).toHaveBeenCalledWith(['1', '2'], 'Saúde');
+      expect(onRecategorize).toHaveBeenCalledWith(['3', '4'], 'Viagem');
+    });
+
+    it('uma falha não interrompe as outras e é contada', async () => {
+      const onRecategorize = open();
+      h.addRule.mockImplementation((keyword: string) => (keyword === 'drogasil' ? Promise.reject(new Error('x')) : Promise.resolve()));
+      fireEvent.click(screen.getByRole('button', { name: 'Criar as 2 regras escolhidas' }));
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith('1 regra criada. Uma regra não foi salva e continua na lista.'));
+      expect(onRecategorize).toHaveBeenCalledTimes(1);
+      expect(onRecategorize).toHaveBeenCalledWith(['3', '4'], 'Viagem');
+    });
+
+    it('avisa quando as regras foram salvas mas os antigos não mudaram', async () => {
+      open(vi.fn().mockRejectedValue(new Error('x')));
+      fireEvent.click(screen.getByRole('button', { name: 'Criar as 2 regras escolhidas' }));
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/^2 regras criadas, mas parte dos lançamentos antigos não mudou/)));
+      expect(toast.success).not.toHaveBeenCalled();
+    });
+
+    it('fica desligado sem nenhuma categoria escolhida', () => {
+      render(<CategorySettings uid="uid-test" onClose={vi.fn()} transactions={[tx('6', 'Xpto Loja'), tx('7', 'Xpto Loja')]} />);
+      expect(screen.getByRole('button', { name: 'Escolha ao menos uma categoria' })).toBeDisabled();
+    });
   });
 });

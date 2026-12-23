@@ -1,10 +1,14 @@
 import { nextPendingRecurringDueDate, scheduledDueDate } from '../simulation/recurringDueDate';
 import { PageHeader } from '../../shared/components/ui/PageHeader';
 import { useState, useMemo } from 'react';
-import { ChevronLeft, ChevronRight, CalendarDays, Repeat, CreditCard, Target } from 'lucide-react';
+import { ChevronLeft, ChevronRight, CalendarDays, Repeat, CreditCard, Target, Banknote, Landmark } from 'lucide-react';
 import { useRecurring } from '../../hooks/useRecurring';
 import { useCreditCards } from '../../hooks/useCreditCards';
 import { useGoals } from '../../hooks/useGoals';
+import { useDebts } from '../../hooks/useDebts';
+import { usePayrollReference } from '../remuneracao/usePayrollReference';
+import { hasPayrollPref, readPayrollPref } from '../remuneracao/payrollPayDay';
+import { hasSalaryRecurring, payrollLoanEnds, payrollPaymentIn } from '../remuneracao/payrollReference';
 import { MoneyDisplay } from '../../shared/components/ui';
 import type { Centavos } from '../../shared/types/money';
 import type { LucideIcon } from 'lucide-react';
@@ -13,7 +17,7 @@ import { parseTxDate, todayLocalISO } from '../../shared/lib/txDate';
 
 interface Props { uid: string }
 
-type EventKind = 'expense' | 'income' | 'bill-due' | 'bill-closing' | 'goal';
+type EventKind = 'expense' | 'income' | 'bill-due' | 'bill-closing' | 'goal' | 'payroll' | 'loan-end';
 
 interface CalEvent {
   id:          string;
@@ -36,6 +40,8 @@ const KIND_CFG: Record<EventKind, {
   'bill-due':   { dot: 'bg-blue-400',    badge: 'bg-blue-500/10 border-blue-500/25 text-blue-400',        text: 'text-blue-400',    icon: CreditCard, name: 'Venc. Fatura'    },
   'bill-closing': { dot: 'bg-amber-400', badge: 'bg-amber-500/10 border-amber-500/25 text-amber-400',     text: 'text-amber-400',   icon: CreditCard, name: 'Fechamento'      },
   goal:         { dot: 'bg-quantum-accent',  badge: 'bg-quantum-bgSecondary border-quantum-border text-quantum-fgMuted',  text: 'text-quantum-fgMuted',  icon: Target,     name: 'Prazo de Meta'   },
+  payroll:      { dot: 'bg-emerald-400', badge: 'bg-emerald-500/10 border-emerald-500/25 text-emerald-400', text: 'text-emerald-400', icon: Banknote,   name: 'Salário previsto' },
+  'loan-end':   { dot: 'bg-quantum-accent', badge: 'bg-quantum-bgSecondary border-quantum-border text-quantum-fgMuted', text: 'text-quantum-fgMuted', icon: Landmark, name: 'Fim de consignado' },
 };
 
 const MESES = [
@@ -58,6 +64,9 @@ export default function CalendarPage({ uid }: Props) {
   const { recurringTasks } = useRecurring(uid);
   const { cards }          = useCreditCards(uid);
   const { goals }          = useGoals(uid);
+  const { debts }          = useDebts(uid);
+  // A folha só informa a data; com o salário nas receitas fixas, vale a receita.
+  const payroll            = usePayrollReference(uid, hasPayrollPref() && !hasSalaryRecurring(recurringTasks));
 
   const todayKey = todayLocalISO(today);
   const nextDue = useMemo(() => {
@@ -145,8 +154,28 @@ export default function CalendarPage({ uid }: Props) {
       }
     }
 
+    const monthKey = `${year}-${String(month + 1).padStart(2, '0')}`;
+    if (payroll.status === 'ready') {
+      for (const source of payroll.payrolls) {
+        const payment = payrollPaymentIn(monthKey, source, readPayrollPref(uid, source.label).day);
+        if (payment) push(Number(payment.date.slice(8)), {
+          id: `payroll-${source.source}`,
+          kind: 'payroll',
+          label: `Salário previsto · ${source.label} (${payment.estimated ? 'referência' : 'folha'} ${source.reference.split('-').reverse().join('/')})`,
+          amountCents: source.net,
+        });
+      }
+    }
+    for (const loan of payrollLoanEnds(debts)) {
+      if (loan.endMonth !== monthKey) continue;
+      const day = debts.find(debt => debt.id === loan.debtId)?.dueDayOfMonth ?? 1;
+      push(Math.min(Math.max(day, 1), daysInMonth), {
+        id: `loan-${loan.debtId}`, kind: 'loan-end', label: `Última parcela prevista · ${loan.name}`, amountCents: 0 as Centavos,
+      });
+    }
+
     return map;
-  }, [year, month, daysInMonth, recurringTasks, cards, goals]);
+  }, [uid, year, month, daysInMonth, recurringTasks, cards, goals, debts, payroll]);
 
   const goToMonth = (step: number) => {
     const target = new Date(year, month + step, 1);

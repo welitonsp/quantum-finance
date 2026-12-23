@@ -6,6 +6,8 @@ import PayslipOverview from './PayslipOverview';
 import { loadMonthIndex, loadSavedMonths, savedYear, type SavedMonth } from './savedPayroll';
 
 import AnnualEarningsCompositionPanel from './AnnualEarningsCompositionPanel';
+import AnnualPayrollReportPanel from './AnnualPayrollReportPanel';
+import SavedPayrollChange from './SavedPayrollChange';
 import AnnualTaxSummaryPanel from './AnnualTaxSummaryPanel';
 import { emptyEarningClassification } from './annualEarningsComposition';
 import { emptyIncomeTaxClassification, emptyTaxClassification, type AnnualTaxSummary } from './annualTaxSummary';
@@ -17,26 +19,34 @@ type Props = {
 };
 
 // O componente pai é remontado pela chave das folhas. As escolhas não
-// acompanham outra fonte, competência ou sessão.
-function SavedTaxReview({ data, sources, open }: {
-  data: ReturnType<typeof savedYear>; sources: number; open: (summary: AnnualTaxSummary) => void;
+// acompanham outra fonte, competência ou sessão. A classificação dos proventos
+// vale para o relatório e para o IR: a pessoa classifica uma vez só.
+function SavedYearReview({ data, sources, open }: {
+  data: ReturnType<typeof savedYear>; sources: number; open?: ((summary: AnnualTaxSummary) => void) | undefined;
 }) {
   const [earnings, setEarnings] = useState(emptyEarningClassification);
   const [tax, setTax] = useState(emptyTaxClassification);
   const [income, setIncome] = useState(emptyIncomeTaxClassification);
+  const [report, setReport] = useState(false);
   const { payroll, present } = data;
-  return <details className="space-y-3">
-    <summary className="cursor-pointer py-3 font-semibold text-quantum-accent">
-      Preparar Imposto de Renda · {payroll.year}
-    </summary>
-    <p className="text-sm">Confira os tipos de provento, a tributação e os descontos antes de simular.
-      {' '}A consulta considera apenas a fonte selecionada e os {present.size} meses salvos.
-      {sources > 1 && ' Há outras fontes neste ano. Elas não foram somadas.'}</p>
+  return <div className="space-y-3">
     <AnnualEarningsCompositionPanel payroll={payroll} present={present} classification={earnings} onClassificationChange={setEarnings} />
-    <AnnualTaxSummaryPanel payroll={payroll} earnings={earnings.choices} classification={tax} onClassificationChange={setTax}
-      income={income} onIncomeChange={setIncome}
-      onOpenInIR={summary => open({ ...summary, savedCoverage: { months: present.size, sources } })} />
-  </details>;
+    <button type="button" aria-expanded={report} className="min-h-11 text-sm font-semibold text-quantum-accent" onClick={() => setReport(value => !value)}>
+      {report ? 'Ocultar relatório de rubricas' : 'Consultar e baixar rubricas'} · {payroll.year}
+    </button>
+    {report && <AnnualPayrollReportPanel payroll={payroll} choices={earnings.choices} present={present} />}
+    {open && <details className="space-y-3">
+      <summary className="cursor-pointer py-3 font-semibold text-quantum-accent">
+        Preparar Imposto de Renda · {payroll.year}
+      </summary>
+      <p className="text-sm">Confira os tipos de provento em Composição dos proventos, a tributação e os descontos antes de simular.
+        {' '}A consulta considera apenas a fonte selecionada e os {present.size} meses salvos.
+        {sources > 1 && ' Há outras fontes neste ano. Elas não foram somadas.'}</p>
+      <AnnualTaxSummaryPanel payroll={payroll} earnings={earnings.choices} classification={tax} onClassificationChange={setTax}
+        income={income} onIncomeChange={setIncome}
+        onOpenInIR={summary => open({ ...summary, savedCoverage: { months: present.size, sources } })} />
+    </details>}
+  </div>;
 }
 
 type Request<T> = { status: 'loading' | 'error' } | { status: 'ready'; value: T };
@@ -70,7 +80,7 @@ function Pending({ status, retry }: { status: 'loading' | 'error'; retry: () => 
     </div>;
 }
 
-function SavedDetails({ uid, records, mode, sources, onOpenInIR }: Props & { records: SavedMonth[]; sources: number }) {
+function SavedDetails({ uid, records, mode, sources, previous, onOpenInIR }: Props & { records: SavedMonth[]; sources: number; previous?: SavedMonth | undefined }) {
   const { result, retry } = useRequest(async signal => {
     const sheets = await loadSavedMonths(uid, records, signal);
     return mode === 'annual' ? savedYear(sheets) : sheets[0]!;
@@ -85,10 +95,11 @@ function SavedDetails({ uid, records, mode, sources, onOpenInIR }: Props & { rec
           .filter((_, i) => !data.present.has(i)).join(', ') + '.'}
       </p>
       <AnnualOverview payroll={data.payroll} present={data.present} format={formatBRL} />
-      {onOpenInIR && <SavedTaxReview data={data} sources={sources} open={onOpenInIR} />}
+      <SavedYearReview data={data} sources={sources} open={onOpenInIR} />
     </>
     : <>
       <PayslipOverview preview={data} format={formatBRL} />
+      {records[0] && <SavedPayrollChange uid={uid} current={data} record={records[0]} previous={previous} />}
       {records[0] && <SavedAnnualLink uid={uid} recordId={records[0].id} reference={records[0].reference} onOpenInIR={onOpenInIR} />}
     </>;
 }
@@ -103,6 +114,8 @@ function Periods({ uid, mode, rows, onOpenInIR }: Props & { rows: SavedMonth[] }
   const matches = rows.filter(row => periodOf(row) === period);
   const sources = new Map(matches.map(row => [row.source, row.label]));
   const records = matches.filter(row => row.source === source);
+  // O índice vem do mais novo para o mais antigo.
+  const previous = annual ? undefined : rows.find(row => row.source === source && row.reference < period);
   return <div className="space-y-4">
     <div className="flex flex-wrap items-end gap-3">
       <label className="min-w-36 text-sm text-quantum-fgMuted">{annual ? 'Ano de análise' : 'Competência'}
@@ -121,7 +134,7 @@ function Periods({ uid, mode, rows, onOpenInIR }: Props & { rows: SavedMonth[] }
         </select>
       </label> : <p className="min-w-0 break-words pb-3 text-sm text-quantum-fgMuted">{sources.get(source)}</p>}
     </div>
-    <SavedDetails key={records.map(row => row.id).join(':')} uid={uid} mode={mode} records={records} sources={sources.size} onOpenInIR={onOpenInIR} />
+    <SavedDetails key={records.map(row => row.id).join(':')} uid={uid} mode={mode} records={records} previous={previous} sources={sources.size} onOpenInIR={onOpenInIR} />
   </div>;
 }
 

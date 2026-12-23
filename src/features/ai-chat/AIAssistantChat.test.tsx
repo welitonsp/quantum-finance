@@ -29,6 +29,7 @@ vi.mock('framer-motion', () => {
 
 // Hooks/serviços que tocam firebase ou o LLM são isolados via vi.hoisted.
 const h = vi.hoisted(() => ({
+  payrollMock: vi.fn(),
   classifyMock: vi.fn(),
   adviceMock: vi.fn(),
   runActionMock: vi.fn(),
@@ -51,6 +52,12 @@ vi.mock('../../hooks/useAgentAction', () => ({
     runAction: h.runActionMock,
     reset: h.resetAgentMock,
   }),
+}));
+
+vi.mock('../remuneracao/payrollSaveEnabled', () => ({ PAYROLL_SAVE_ENABLED: true }));
+vi.mock('../remuneracao/payrollChat', async original => ({
+  ...await original<typeof import('../remuneracao/payrollChat')>(),
+  payrollChatAnswer: (...args: unknown[]) => h.payrollMock(...args),
 }));
 
 import { AIAssistantChat, preserveLineBreaks } from './AIAssistantChat';
@@ -626,5 +633,18 @@ describe('preserveLineBreaks (pré-processador puro)', () => {
   it('não duplica hard break já existente', () => {
     expect(preserveLineBreaks('a  \nb')).toBe('a  \nb');
     expect(preserveLineBreaks('a\\\nb')).toBe('a\\\nb');
+  });
+});
+
+describe('AIAssistantChat — perguntas sobre contracheque ficam no aparelho', () => {
+  it('responde pela folha salva sem chamar a IA nem guardar na memória', async () => {
+    h.payrollMock.mockReset().mockResolvedValue('Líquido fictício de 12/2030');
+    const { container } = renderChat('partial');
+    sendMessage(container, 'Por que meu salário caiu?');
+    expect(await screen.findByText('Líquido fictício de 12/2030')).toBeInTheDocument();
+    expect(h.payrollMock).toHaveBeenCalledWith('u1', 'Por que meu salário caiu?');
+    expect(h.adviceMock).not.toHaveBeenCalled();
+    expect(h.classifyMock).not.toHaveBeenCalled();
+    expect(JSON.stringify({ ...localStorage, ...sessionStorage })).not.toMatch(/salário caiu|Líquido fictício/);
   });
 });

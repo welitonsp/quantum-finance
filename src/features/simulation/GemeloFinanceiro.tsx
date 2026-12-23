@@ -26,6 +26,8 @@ import { buildSimulationHistory, INVALID_SIMULATION_DATE_NOTICE, INVALID_SIMULAT
 import type { Centavos } from '../../shared/types/money';
 import { logSanitizedFirebaseError } from '../../shared/lib/firebaseErrorHandling';
 import { ModuleHeader, moduleCard } from '../../shared/components/ui/ModuleLayout';
+import { PayrollReferenceLine } from '../remuneracao/PayrollReferenceCard';
+import { PAYROLL_SAVE_ENABLED } from '../remuneracao/payrollSaveEnabled';
 import MobileDisclosure from '../../shared/components/ui/MobileDisclosure';
 
 interface RechartsTooltipPayloadEntry {
@@ -223,7 +225,7 @@ export default function GemeloFinanceiro(props: Props) {
 }
 
 function GemeloFinanceiroComHistorico({
-  recurringTasks, debts, creditCards, transactions, startingBalanceCents, histStats, confirmedCashBasis = false,
+  uid, recurringTasks, debts, creditCards, transactions, startingBalanceCents, histStats, confirmedCashBasis = false,
 }: Props & { startingBalanceCents: Centavos; histStats: SimulationHistoryStats | null }) {
   const dna = useGemeloData({
     recurringTasks,
@@ -264,13 +266,13 @@ function GemeloFinanceiroComHistorico({
     );
   }
 
-  return <GemeloFinanceiroSimulation dna={dna} saldoCents={startingBalanceCents}
+  return <GemeloFinanceiroSimulation uid={uid} dna={dna} saldoCents={startingBalanceCents}
     histStats={histStats} confirmedCashBasis={confirmedCashBasis} recurringTasks={recurringTasks} />;
 }
 
 function GemeloFinanceiroSimulation({
-  dna, saldoCents, histStats, confirmedCashBasis, recurringTasks,
-}: { dna: GemeloDNA; saldoCents: Centavos; histStats: SimulationHistoryStats | null; confirmedCashBasis: boolean; recurringTasks: RecurringTask[] }) {
+  uid, dna, saldoCents, histStats, confirmedCashBasis, recurringTasks,
+}: { uid: string; dna: GemeloDNA; saldoCents: Centavos; histStats: SimulationHistoryStats | null; confirmedCashBasis: boolean; recurringTasks: RecurringTask[] }) {
   const { isPrivacyMode }             = usePrivacy();
   const { setCurrentPage } = useNavigation();
   const annualExpenses = !isPrivacyMode && <AnnualExpenseCalendar tasks={recurringTasks} />;
@@ -701,6 +703,7 @@ function GemeloFinanceiroSimulation({
               </dd>
             </div>
           </dl>
+          {PAYROLL_SAVE_ENABLED && <PayrollReferenceLine uid={uid} />}
           {dna.cardInvoicePayments.length > 0 && (
             <p className="text-xs text-quantum-fgMuted">
               A média das faturas futuras é referência do resultado base e do residual histórico, não uma despesa permanente.

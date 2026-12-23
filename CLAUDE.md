@@ -13,7 +13,7 @@
 
 ## Comece pelo checklist vivo
 
-Antes de abrir ou retomar um PR, leia [onde estamos e o que vem a seguir](docs/PENDENCIAS.md#retomada-do-projeto--2026-12-15). Essa seção tem prioridade sobre os resumos históricos abaixo. Para a Home, siga a [especificação P14](docs/product/P14-HOME-HOJE.md).
+Antes de abrir ou retomar um PR, leia [as pendências](docs/PENDENCIAS.md), a única lista do que falta. Ela tem prioridade sobre os resumos históricos abaixo; o registro das entregas antigas está em [docs/HISTORICO-PENDENCIAS.md](docs/HISTORICO-PENDENCIAS.md). Não abra lista de pendências em outro arquivo. Para a Home, siga a [especificação P14](docs/product/P14-HOME-HOJE.md).
 
 ## Quantum Intelligence (P6)
 
@@ -27,6 +27,8 @@ Antes de abrir ou retomar um PR, leia [onde estamos e o que vem a seguir](docs/P
 - **Monitor:** `production-monitor.yml` confere de hora em hora página, login, banco e função da IA. Abre uma issue em falha e fecha sozinho.
 - **Tempo real:** o banco emite um evento por linha. Quem ouve usa `subscribeSharedChannel` (agrupa rajadas) ou o debounce da janela de lançamentos. Nunca ligar uma consulta direto ao evento.
 - **Função `quantum-ai`:** desde 23/12/2026 (v16) a produção é igual ao repositório e só aceita, pelo navegador, o domínio do app, as prévias da Vercel e localhost. Domínio novo entra no secret `ALLOWED_ORIGINS`. O monitor confere a barreira.
+- **Folha salva fora de Remuneração:** Hoje, Planejamento, Gêmeo, Calendário e chat só leem a última folha (`usePayrollReference`, `payrollChat.ts`). É referência: nunca entra em saldo, projeção ou "Posso gastar", e as perguntas sobre contracheque não vão ao provedor de IA.
+- **Regras de categoria:** casar sempre por `categoryFromUserRules` (`src/utils/userCategoryRules.ts`), que aceita o texto do extrato e a forma sem números.
 - **Backup:** automação pronta (`backup-daily.yml`), desligada até o dono configurar os segredos. Nunca rodou.
 
 ### Registro de 2026-07-15
@@ -35,7 +37,7 @@ Antes de abrir ou retomar um PR, leia [onde estamos e o que vem a seguir](docs/P
 
 - Branch principal: `main` — PRs #363–#448 mergeados. **CI verde** (incidente #440→#447 resolvido: E2E realinhado à navegação 7 destinos + code-split `vendor-react`).
 - Suíte: **1982 unit + 227 rules + 303 functions + 28 E2E**. Gates de cobertura: **stmts 77 / branches 68 / funcs 79 / lines 80** — regra permanente: só ratchetar com ≥0,5% de margem real medida no CI (incidente #382/#383).
-- **Pendências: fonte única em [docs/PENDENCIAS.md](docs/PENDENCIAS.md).** Resumo: código = zerado (itens 1–5 fechados; resta decisão de produto sobre `cardId` inerte no TransactionForm); owner/infra = required checks no branch protection, M-03 (verificações reais em dispositivo — [roteiro](docs/audit/M03_CHECKLIST_VERIFICACOES_REAIS.md)), F-09 restante (billing/quotas), F-15 (SLOs/alertas); produto = fases 2–5 da Tese (próxima: **Ação de 1 Toque**).
+- **Pendências: fonte única em [docs/PENDENCIAS.md](docs/PENDENCIAS.md).**
 - **Auditorias (concluídas e registradas):**
   - Big Four 2026-07-09 — **8.7/10** ([laudo](docs/audit/AUDITORIA_BIG_FOUR_2026-07-09.md)); M-01/M-02/L-01 fechados; M-03 owner-pending.
   - Externa independente 2026-07-11 — **6,2/10 pré-remediação** ([registro + dossiê de re-auditoria](docs/audit/AUDITORIA_EXTERNA_2026-07-11.md)); **placar 2026-07-15: 13 fechados · 1 parcial (F-09) · 1 aberto (F-15)** — pendências de código zeradas; **solicitar re-auditoria**.

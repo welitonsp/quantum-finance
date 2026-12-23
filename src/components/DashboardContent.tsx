@@ -60,6 +60,7 @@ import type { ActionProposal } from '../shared/schemas/agentSchemas';
 import { SpendingPaceCard } from './dashboard/SpendingPaceCard';
 import { RecentTransactionsCard } from './dashboard/RecentTransactionsCard';
 import { buildSpendingPace } from '../lib/spendingPace';
+import { usePayrollPayments } from '../features/remuneracao/usePayrollReference';
 import { UpcomingEventsStrip } from './dashboard/UpcomingEventsStrip';
 import { CrisisModeCard } from './dashboard/CrisisModeCard';
 import { PatrimonioHeroCard } from './dashboard/PatrimonioHeroCard';
@@ -162,6 +163,7 @@ export default function DashboardContent({
 }: Props) {
   const { currentMonth, currentYear, setCurrentPage, setCurrentMonth, setCurrentYear } = useNavigation();
   const { isPrivacyMode } = usePrivacy();
+  const payrollPayments = usePayrollPayments(user?.uid ?? '', recurringTasks, view === 'resumo' && !isPrivacyMode);
   // ── Hero metrics from existing moduleBalances prop ────────────────────────
   const saldo    = moduleBalances?.geral?.saldo    ?? 0;
   const receitas = moduleBalances?.geral?.receitas ?? 0;
@@ -590,6 +592,7 @@ export default function DashboardContent({
           onOpenSource={setCurrentPage}
           limit={3}
           onSeeAll={() => setCurrentPage('calendar')}
+          payrollPayments={payrollPayments}
           className="min-w-0 xl:col-span-5"
           recurringEventsStatus={recurringStatus}
           cardEventsStatus={creditCardScheduleStatus !== 'ready' ? creditCardScheduleStatus

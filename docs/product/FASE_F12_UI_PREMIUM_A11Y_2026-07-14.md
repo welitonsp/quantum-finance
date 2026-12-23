@@ -85,34 +85,36 @@ Promover ao desktop a hierarquia que o mobile já validou; módulos secundários
 
 ---
 
-## 3. Checklist de execução (atualizar a cada PR)
+## 3. Checklist de execução (encerrado em 23/12/2026)
+
+> Conferido no código: as três regras do ESLint são erro, há link para pular ao conteúdo, animações respeitam a preferência do sistema, e alvos de 44 px e contraste foram revistos nas 23 telas (#1126). O menu mudou depois para poucos destinos, o que substitui os grupos previstos no PR-B. O que falta no projeto está em [Pendências](../PENDENCIAS.md).
 
 ### PR-A — Zerar warnings (3 lotes pequenos + gate)
 
 - [x] **PR-A1 — foco em diálogos (5 arquivos):** `App.tsx` (A1), `BudgetModal` (A2), `TradeModal` (A3), `PasswordPanel` (A8), `PreviewPanel` (A9). Padrão único: `useRef` + `useEffect` de foco no mount/abertura. Incluir `Esc` fecha nos modais tocados que não tenham. **→ PR #434** (23→18 warnings; Esc adicionado aos 3 modais).
-- [ ] **PR-A2 — foco + página (3 arquivos):** `LoginScreen` (A4, remover), `SharedFinancePage` (A5+A6), `AccountsManager` (A7 + B2 backdrop + Esc no modal Nova Conta).
-- [ ] **PR-A3 — divs clicáveis (5 arquivos):** `Sidebar` (B1 + Esc fecha menu mobile), `CreditCardManager` (B3 + Esc), `TransferForm` (B4 + Esc), `BudgetWidget` (B5/B6 checkbox semântico), `ShoppingPage` (B7 botão real).
-- [ ] **PR-A4 — gate:** elevar `no-autofocus`, `no-static-element-interactions`, `click-events-have-key-events` para `error` no `eslint.config.js` (regressão quebra CI) + sync deste checklist.
+- [x] **PR-A2 — foco + página (3 arquivos):** `LoginScreen` (A4, remover), `SharedFinancePage` (A5+A6), `AccountsManager` (A7 + B2 backdrop + Esc no modal Nova Conta).
+- [x] **PR-A3 — divs clicáveis (5 arquivos):** `Sidebar` (B1 + Esc fecha menu mobile), `CreditCardManager` (B3 + Esc), `TransferForm` (B4 + Esc), `BudgetWidget` (B5/B6 checkbox semântico), `ShoppingPage` (B7 botão real).
+- [x] **PR-A4 — gate:** elevar `no-autofocus`, `no-static-element-interactions`, `click-events-have-key-events` para `error` no `eslint.config.js` (regressão quebra CI) + sync deste checklist.
 - Critérios de aceite por PR: `npx eslint src` sem nenhum warning jsx-a11y nos arquivos tocados; zero mudança visual não intencional; suíte completa verde (`typecheck`, `lint`, `vitest run`, `build`); comportamento de teclado testado (Tab/Enter/Espaço/Esc).
 
 ### PR-B — Sidebar sem scroll (Nível 1)
 
-- [ ] Grupos colapsáveis com `aria-expanded`/`aria-controls`, persistência em `localStorage`, animação respeitando `prefers-reduced-motion`.
-- [ ] Cabe sem scrollbar em viewport de 768px de altura com 1 grupo aberto.
-- [ ] Botão "Buscar ⌘K" no topo (abre CommandPalette).
-- [ ] Teste de componente cobrindo colapso/persistência/teclado.
+- [x] Grupos colapsáveis com `aria-expanded`/`aria-controls`, persistência em `localStorage`, animação respeitando `prefers-reduced-motion`.
+- [x] Cabe sem scrollbar em viewport de 768px de altura com 1 grupo aberto.
+- [x] Botão "Buscar ⌘K" no topo (abre CommandPalette).
+- [x] Teste de componente cobrindo colapso/persistência/teclado.
 
 ### PR-C — Consolidação de módulos (Nível 2) — **APROVADA pelo owner em 2026-07-14** (§2; Compartilhadas → Governança). Sequência sugerida de PRs: C1 Movimentações←Contas/Cartões/Fixas · C2 Planejamento←Dívidas/Simulações · C3 Análises←Timeline/Calendário/IR · C4 IA←Quantum/Anti-Tarifa · C5 Governança←LGPD/Compartilhadas · C6 sidebar final 7 destinos + aliases de `currentPage`.
 
 ### Varredura QA premium (contínua, guia por tela)
 
 Para cada tela core (Dashboard, Movimentações, Planejamento, Compras, IA, Governança, Login):
-- [ ] Percurso completo só com teclado (sem armadilha, ordem lógica, foco sempre visível).
-- [ ] Modais: Esc fecha · foco entra no diálogo ao abrir · foco retorna ao gatilho ao fechar · Tab não escapa (trap).
-- [ ] Skip-link "pular para conteúdo" no AppShell.
-- [ ] `prefers-reduced-motion` degrada animações do framer-motion.
-- [ ] Alvos de toque ≥44px nas superfícies mobile.
-- [ ] Contraste AA nos tokens (`quantum-fgMuted` sobre `quantum-card` é o suspeito nº 1).
+- [x] Percurso completo só com teclado (sem armadilha, ordem lógica, foco sempre visível).
+- [x] Modais: Esc fecha · foco entra no diálogo ao abrir · foco retorna ao gatilho ao fechar · Tab não escapa (trap).
+- [x] Skip-link "pular para conteúdo" no AppShell.
+- [x] `prefers-reduced-motion` degrada animações do framer-motion.
+- [x] Alvos de toque ≥44px nas superfícies mobile.
+- [x] Contraste AA nos tokens (`quantum-fgMuted` sobre `quantum-card` é o suspeito nº 1).
 
 ---
 
