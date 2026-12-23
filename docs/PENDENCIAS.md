@@ -4,6 +4,14 @@
 
 **Fila operacional para Claude Code, Codex e revisores.** Corte em [6df9a65](https://github.com/welitonsp/quantum-finance/commit/6df9a65c7c84409a43dc4f278f8f00c3172afc76). Leia a [auditoria com evidências e testes](audit/REVISAO-2026-12-15.md) e o [inventário](audit/inventario-2026-12-15.csv). Esta fila prevalece sobre as ordens e estados anteriores no mesmo arquivo. O histórico conserva os critérios de domínio que ainda se aplicam.
 
+**Situação em 23/12.** Conferidos contra o código e a produção: folha real já salva pela tela (60 meses, RM01) e autenticador real cadastrado (DB01). Os registros mais antigos abaixo que citam esses dois pontos como pendentes estão superados. PRs: [#1119](https://github.com/welitonsp/quantum-finance/pull/1119) (lote de 22 e 23/12) e [#1069](https://github.com/welitonsp/quantum-finance/pull/1069) (grupos, parado).
+
+- [x] **Lote 22 e 23/12 (#1119):** exclusão por período registrada na linha do tempo; reimportar pergunta sobre lançamentos já excluídos; CSV protegido contra fórmula; categoria "Pagamento de Fatura"; bloqueio após 30 minutos sem uso; monitor do app publicado; teste de criar, importar e excluir no Supabase; lista que não atualizava sem tempo real; milhares de consultas de saldo depois de uma importação grande; filtro "Servidor" retirado de Movimentações porque não filtrava a lista.
+  - Medido no Supabase local com 20 mil lançamentos fictícios, em modo de desenvolvimento: a tela abre em cerca de 4 s e o histórico inteiro fica pronto em cerca de 30 a 45 s, em segundo plano.
+- [ ] **Backup (dono):** a automação está pronta e nunca rodou. Falta ligar `QF_BACKUP_ENABLED` e os segredos ([roteiro](QUANTUM-BACKUP-RECOVERY.md)).
+- [ ] **CORS da função `quantum-ai` (decisão do dono):** produção aceita qualquer origem; o repositório tem a versão restrita.
+- [ ] **Senhas vazadas no Supabase (dono):** a proteção do painel depende do plano pago. O app já faz a própria conferência.
+
 **Incidente de repositório, 17/12.** O módulo de IR feito na Calculadora AC4 saiu de lá (v104) e nada foi copiado para cá. A conferência do motor do Quantum contra os erros encontrados está no [relatório](audit/INCIDENTE-IR-CALCULADORA-AC4.md): IR-002 corrigido no [#1012](https://github.com/welitonsp/quantum-finance/pull/1012); pendências fechadas em 17/12: IR-002b (#1016), IR-004b (#1017), IR-006b (#1018), IR-007b (#1019) e IR-008b (conferido, nada a incluir).
 
 **Situação em 16/12 (manhã).** O lote de 15/12 está integrado e publicado; banco de produção em dia com a `main` (inclui as migrations da folha do #960, aplicadas em 16/12 às 08:44). Quase todos os itens abaixo dependem agora de **conferência real no app**, não de código. Trabalho de código ainda aberto: GR01 etapa 2 e as lacunas de QA01. PRs abertos: nenhum em 16/12 à tarde (#985 mesclado; #988 e #954 fechados após integração).
