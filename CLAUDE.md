@@ -26,7 +26,7 @@ Antes de abrir ou retomar um PR, leia [onde estamos e o que vem a seguir](docs/P
 - **Testes sobre o Supabase:** `e2e/local-supabase/` (MFA, inscrição, criar/importar/excluir lançamentos e 20 mil linhas) roda no workflow `supabase-mfa-local.yml`. Os E2E de `e2e/tests/` também usam o Supabase local, com uma conta nova por teste ([como rodar](e2e/README.md)).
 - **Monitor:** `production-monitor.yml` confere de hora em hora página, login, banco e função da IA. Abre uma issue em falha e fecha sozinho.
 - **Tempo real:** o banco emite um evento por linha. Quem ouve usa `subscribeSharedChannel` (agrupa rajadas) ou o debounce da janela de lançamentos. Nunca ligar uma consulta direto ao evento.
-- **Função `quantum-ai`:** o `cors.ts` publicado é diferente do repositório de propósito, até decisão do dono. Republicar mantendo o da produção.
+- **Função `quantum-ai`:** desde 23/12/2026 (v16) a produção é igual ao repositório e só aceita, pelo navegador, o domínio do app, as prévias da Vercel e localhost. Domínio novo entra no secret `ALLOWED_ORIGINS`. O monitor confere a barreira.
 - **Backup:** automação pronta (`backup-daily.yml`), desligada até o dono configurar os segredos. Nunca rodou.
 
 ### Registro de 2026-07-15
