@@ -79,13 +79,9 @@ vi.mock('./ProactiveBriefing', () => ({
 vi.mock('./SurvivalHeatmap', () => ({ default: () => <div data-testid="survival-heatmap" /> }));
 vi.mock('./WealthKPIs', () => ({ default: () => <div data-testid="wealth-kpis" /> }));
 vi.mock('./DashboardCharts', () => ({ default: () => <div data-testid="dashboard-charts" /> }));
-vi.mock('./BudgetWidget', () => ({ default: () => <div data-testid="budget-widget" /> }));
 vi.mock('./HealthGauge', () => ({ HealthGauge: () => <div data-testid="health-gauge" /> }));
 vi.mock('./SparkLine', () => ({ SparkLine: () => <div data-testid="spark-line" /> }));
-vi.mock('./IntelStrip', () => ({ IntelStrip: () => <div data-testid="intel-strip" /> }));
 vi.mock('./KPICards', () => ({ default: () => <div data-testid="kpi-cards" /> }));
-vi.mock('./QuantumInsights', () => ({ default: () => <div data-testid="quantum-insights" /> }));
-vi.mock('./TimelineWidget', () => ({ default: () => <div data-testid="timeline-widget" /> }));
 
 import DashboardContent, { type DashboardView } from './DashboardContent';
 import { projectCardInvoices } from '../lib/cardProjection';
@@ -438,7 +434,7 @@ describe('DashboardContent budget alerts', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Aba Projeções' }));
     const budgets = within(await screen.findByRole('region', { name: 'Orçamentos do mês' }));
     expect(budgets.getByRole('status')).toHaveTextContent(notice);
-    expect(budgets.queryByTestId('budget-widget')).not.toBeInTheDocument();
+    expect(budgets.queryByRole('button')).not.toBeInTheDocument();
   });
 
   it.each([
@@ -710,7 +706,7 @@ describe('DashboardContent budget alerts', () => {
       recurringTasks: [{ id: 'internet', description: 'Internet sintética', type: 'saida', active: true,
         dueDay: 1, value: 89, category: 'Outros', value_cents: cents(8900) }],
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Aba Saúde' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Aba Projeções' }));
     const weekly = within(screen.getByRole('region', { name: 'Fluxo de Caixa Semanal' }));
     expect(weekly.getByRole('status')).toHaveTextContent('Ainda faltam lançamentos');
     expect(weekly.queryByLabelText('Fluxo de caixa semanal')).not.toBeInTheDocument();
@@ -720,7 +716,7 @@ describe('DashboardContent budget alerts', () => {
 
   it.each(['loading', 'unavailable'] as const)('não projeta sem recorrentes, mas preserva o histórico (%s)', (recurringStatus) => {
     renderDashboard([], { historyCoverage: 'complete', recurringStatus });
-    fireEvent.click(screen.getByRole('button', { name: 'Aba Saúde' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Aba Projeções' }));
     const weekly = within(screen.getByRole('region', { name: 'Fluxo de Caixa Semanal' }));
     expect(weekly.getByRole('status')).toHaveTextContent('recorrências');
     expect(weekly.getByLabelText('Fluxo de caixa semanal')).toBeInTheDocument();
@@ -729,7 +725,7 @@ describe('DashboardContent budget alerts', () => {
 
   it('identifica a estimativa quando as duas fontes estão disponíveis', () => {
     renderDashboard([], { historyCoverage: 'complete', recurringStatus: 'ready' });
-    fireEvent.click(screen.getByRole('button', { name: 'Aba Saúde' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Aba Projeções' }));
     const weekly = within(screen.getByRole('region', { name: 'Fluxo de Caixa Semanal' }));
     expect(weekly.getByText('Resultado estimado em 2 semanas')).toBeInTheDocument();
   });
@@ -770,16 +766,16 @@ describe('DashboardContent budget alerts', () => {
     };
     mockChallenges.mockReturnValue({ challenges: [challenge], loading: false, updateXP: updateChallengeXP, createChallenge: vi.fn(), deleteChallenge: vi.fn() });
     const partial = renderDashboard([], { historyCoverage: 'partial' });
-    fireEvent.click(screen.getByRole('button', { name: 'Aba Saúde' }));
-    const health = within(screen.getByRole('region', { name: 'Saúde Financeira' }));
-    expect(health.getByText(/^Desafio de Economia pausado/)).toBeInTheDocument();
-    expect(health.queryByRole('button', { name: 'Novo desafio' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Aba Metas' }));
+    const goals = within(screen.getByRole('region', { name: 'Insights & Metas' }));
+    expect(goals.getByText(/^Desafio de Economia pausado/)).toBeInTheDocument();
+    expect(goals.queryByRole('button', { name: 'Novo desafio' })).not.toBeInTheDocument();
     expect(mockChallenges).not.toHaveBeenCalled();
     expect(updateChallengeXP).not.toHaveBeenCalled();
     partial.unmount();
 
     renderDashboard([transaction({ date: '2025-01-15', value_cents: cents(10050) })], { historyCoverage: 'complete' });
-    fireEvent.click(screen.getByRole('button', { name: 'Aba Saúde' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Aba Metas' }));
     expect(await screen.findByRole('button', { name: 'Novo desafio' })).toBeInTheDocument();
     await waitFor(() => expect(updateChallengeXP).toHaveBeenCalledWith('desafio-sintetico', 0, 'lost'));
     expect(updateChallengeXP.mock.calls.every(([, xp, status]) => xp === 0 && status === 'lost')).toBe(true);
@@ -801,7 +797,7 @@ describe('DashboardContent budget alerts', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Aba Saúde' }));
     const health = within(screen.getByRole('region', { name: 'Saúde Financeira' }));
     expect(health.getAllByRole('status').find(el => el.textContent?.includes('Saúde Financeira'))).toHaveTextContent(notice);
-    expect(health.queryByTestId('intel-strip')).not.toBeInTheDocument();
+    expect(health.queryByRole('region', { name: 'Score de Saúde' })).not.toBeInTheDocument();
     expect(health.queryByTestId('patrimonio-hero')).not.toBeInTheDocument();
     expect(mockScoreHistory).toHaveBeenLastCalledWith('uid-dashboard', null);
   });
@@ -811,7 +807,7 @@ describe('DashboardContent budget alerts', () => {
     [5, '2026-11-30', '2026-11', '2026-12-14', 22000],
     [20, '2026-12-10', '2026-11', '2026-12-40', 15000],
     [20, '2026-12-10', '2026-11', undefined, 15000],
-  ] as const)('preserva dados realizados e pausa caixa e Saúde com fatura incerta (%s %s %s %s)', (closingDay, chargeDate, competence, paymentDate, paymentCents) => {
+  ] as const)('preserva dados realizados e pausa caixa e Saúde com fatura incerta (%s %s %s %s)', async (closingDay, chargeDate, competence, paymentDate, paymentCents) => {
     vi.useFakeTimers({ toFake: ['Date'] });
     try {
       vi.setSystemTime(new Date(2026, 11, 13, 12));
@@ -842,11 +838,13 @@ describe('DashboardContent budget alerts', () => {
       expect(health.getByText(/Saúde Financeira pausada.*data de pagamento/)).toBeInTheDocument();
       expect(health.queryByTestId('patrimonio-hero')).not.toBeInTheDocument();
       expect(mockScoreHistory).toHaveBeenLastCalledWith('uid-dashboard', null);
-      expect(screen.getByLabelText('Fluxo de caixa semanal')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Aba Projeções' }));
+      expect(await screen.findByLabelText('Fluxo de caixa semanal')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Aba Saúde' }));
 
       const confirmed = state('2026-12-13');
       view.rerender(dashboardElement(confirmed.txs, confirmed.props));
-      expect(health.getByTestId('patrimonio-hero')).toBeInTheDocument();
+      expect(screen.getByTestId('patrimonio-hero')).toBeInTheDocument();
       expect(mockScoreHistory).toHaveBeenLastCalledWith('uid-dashboard', sampleMetrics);
       fireEvent.click(screen.getByRole('button', { name: 'Aba Resumo' }));
       const confirmedSpending = within(screen.getByRole('region', { name: 'Posso gastar hoje?' }));
@@ -885,14 +883,14 @@ describe('DashboardContent budget alerts', () => {
     const spending = within(screen.getByRole('region', { name: 'Posso gastar hoje?' }));
     expect(spending.getByRole('status')).toHaveTextContent('Não foi possível conferir faturas ou despesas fixas.');
     expect(spending.queryByText(/R\$/)).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Aba Saúde' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Aba Projeções' }));
     const weekly = within(screen.getByRole('region', { name: 'Fluxo de Caixa Semanal' }));
     expect(weekly.getByRole('status')).toHaveTextContent('Não foi possível carregar as recorrências.');
     expect(weekly.getByLabelText('Fluxo de caixa semanal')).toBeInTheDocument();
     expect(weekly.queryByText('Resultado estimado em 2 semanas')).not.toBeInTheDocument();
   });
 
-  it('mostra mês anterior sem gravá-lo no score do mês atual', () => {
+  it('mostra mês anterior sem gravá-lo no score do mês atual', async () => {
     const now = new Date();
     const earlier = new Date(now.getFullYear(), now.getMonth() - 1, 1);
     navigationMonth = { currentMonth: earlier.getMonth() + 1, currentYear: earlier.getFullYear() };
@@ -900,7 +898,7 @@ describe('DashboardContent budget alerts', () => {
     mockUseFinancialMetrics.mockReturnValue({ metrics, loadingMetrics: false });
     const past = renderDashboard([transaction({ value_cents: cents(8500) })], { historyCoverage: 'complete' });
     fireEvent.click(screen.getByRole('button', { name: 'Aba Saúde' }));
-    expect(screen.getByTestId('intel-strip')).toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: 'Score de Saúde' })).toBeInTheDocument();
     expect(mockScoreHistory).toHaveBeenLastCalledWith('uid-dashboard', null);
     past.unmount();
 
@@ -994,6 +992,8 @@ describe('DashboardContent budget alerts', () => {
     renderDashboard([transaction({ value_cents: cents(8500) })], { historyCoverage, onLoadMoreHistory: vi.fn() });
     fireEvent.click(screen.getByRole('button', { name: 'Aba Projeções' }));
     expect(await screen.findByText(notice)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Evolução' }));
+    expect(screen.getByText(notice)).toBeInTheDocument();
     expect(screen.queryByTestId('kpi-cards')).not.toBeInTheDocument();
     expect(screen.queryByTestId('wealth-kpis')).not.toBeInTheDocument();
     expect(screen.queryByTestId('dashboard-charts')).not.toBeInTheDocument();
@@ -1008,13 +1008,16 @@ describe('DashboardContent budget alerts', () => {
     if (historyLoadingMore) expect(button).toBeDisabled();
     fireEvent.click(button);
     expect(onLoadMoreHistory).toHaveBeenCalledTimes(historyLoadingMore ? 0 : 1);
+    fireEvent.click(screen.getByRole('button', { name: 'Evolução' }));
     expect(screen.queryByTestId('dashboard-charts')).not.toBeInTheDocument();
   });
 
   it('libera os gráficos e mostra o período selecionado com histórico completo', async () => {
     renderDashboard([transaction({ value_cents: cents(8500) })], { historyCoverage: 'complete' });
     fireEvent.click(screen.getByRole('button', { name: 'Aba Projeções' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Evolução' }));
     expect(await screen.findByTestId('dashboard-charts')).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Projeção de Fluxo de Caixa' })).not.toBeInTheDocument();
     expect(screen.getByTestId('wealth-kpis')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '30 dias' })).toHaveAttribute('aria-pressed', 'true');
   });

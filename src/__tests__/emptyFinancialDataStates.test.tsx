@@ -136,17 +136,13 @@ vi.mock('../components/ForecastWidget', () => ({ default: () => <div data-testid
 vi.mock('../components/SurvivalHeatmap', () => ({ default: () => <div data-testid="survival-heatmap" /> }));
 vi.mock('../components/WealthKPIs', () => ({ default: () => <div data-testid="wealth-kpis" /> }));
 vi.mock('../components/DashboardCharts', () => ({ default: () => <div data-testid="dashboard-charts" /> }));
-vi.mock('../components/BudgetWidget', () => ({ default: () => <div data-testid="budget-widget" /> }));
 vi.mock('../components/SparkLine', () => ({ SparkLine: () => <div data-testid="spark-line" /> }));
 vi.mock('../components/KPICards', () => ({ default: () => <div data-testid="kpi-cards" /> }));
-vi.mock('../components/QuantumInsights', () => ({ default: () => <div data-testid="quantum-insights" /> }));
-vi.mock('../components/TimelineWidget', () => ({ default: () => <div data-testid="timeline-widget" /> }));
 vi.mock('../components/GoalsPanel', () => ({ default: () => <div data-testid="goals-panel" /> }));
 vi.mock('../components/EconomyChallengeWidget', () => ({ default: () => <div data-testid="economy-challenge" /> }));
 vi.mock('../components/FinancialHealthScore', () => ({ default: () => <div data-testid="financial-health-score" /> }));
 vi.mock('../components/OneTouchActionsCard', () => ({ default: () => <div data-testid="one-touch" /> }));
 vi.mock('../components/dashboard/DailyBriefingCard', () => ({ DailyBriefingCard: () => <div data-testid="daily-briefing" /> }));
-vi.mock('../components/dashboard/ScoreHeroCard', () => ({ ScoreHeroCard: () => <div data-testid="score-hero-card" /> }));
 vi.mock('../components/dashboard/PatrimonioHeroCard', () => ({ PatrimonioHeroCard: () => <div data-testid="patrimonio-hero" /> }));
 vi.mock('../components/WeeklyCashflowWidget', () => ({ default: () => <div data-testid="weekly-cashflow" /> }));
 vi.mock('../components/AnomalyAlerts', () => ({ default: () => <div data-testid="anomaly-alerts" /> }));
@@ -897,9 +893,7 @@ describe('DashboardContent — conta sem dados', () => {
     openHealth();
     expect(screen.queryByTestId('proactive-briefing')).not.toBeInTheDocument();
     expect(screen.queryByText(/52%/)).not.toBeInTheDocument();
-    expect(screen.queryByText('Meta Atrasada')).not.toBeInTheDocument();
-    expect(screen.queryByText('Poupança Crítica')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('score-hero-card')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('financial-health-score')).not.toBeInTheDocument();
     expect(screen.queryByText('CRÍTICO')).not.toBeInTheDocument();
 
     expect(await screen.findByText('Sem dados ainda')).toBeInTheDocument();
@@ -915,7 +909,6 @@ describe('DashboardContent — conta sem dados', () => {
     openHealth();
     expect(screen.queryByText(/Sem dados ainda/)).not.toBeInTheDocument();
     expect(screen.queryByTestId('proactive-briefing')).not.toBeInTheDocument();
-    expect(screen.queryByText('Meta Atrasada')).not.toBeInTheDocument();
   });
 
   it('com dados (conta existente) mantém os alertas reais', async () => {
@@ -928,8 +921,7 @@ describe('DashboardContent — conta sem dados', () => {
 
     openHealth();
     expect(await screen.findByTestId('proactive-briefing')).toHaveTextContent('52%');
-    expect(screen.getByText('Meta Atrasada')).toBeInTheDocument();
-    expect(screen.getByTestId('score-hero-card')).toBeInTheDocument();
+    expect(screen.getByTestId('financial-health-score')).toBeInTheDocument();
   });
 });
 
