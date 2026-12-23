@@ -34,7 +34,9 @@ const ASSET_ACCOUNT_TYPES = new Set<Account['type']>(['corrente', 'poupanca', 'i
 
 export default function RecurringManager({ uid, accounts = [], creditCards = [] }: Props) {
   const fieldId = useId();
-  const { recurringTasks, loading, addRecurring, updateRecurring, removeRecurring } = useRecurring(uid);
+  const { recurringTasks: allTasks, loading, addRecurring, updateRecurring, removeRecurring } = useRecurring(uid);
+  // Conta de uma vez só (início = fim) mora em Contas a pagar, não aqui.
+  const recurringTasks = useMemo(() => (allTasks ?? []).filter(t => !t.endDate || t.startDate !== t.endDate), [allTasks]);
   const { categories } = useCategories(uid);
   const today = todayLocalISO();
   const [startDate, setStartDate] = useState(today);
@@ -278,6 +280,7 @@ export default function RecurringManager({ uid, accounts = [], creditCards = [] 
                             {item.businessDayRule && item.businessDayRule !== 'nenhum'
                               ? ` · ${BUSINESS_DAY_LABEL[item.businessDayRule].toLowerCase()}`
                               : ''}
+                            {item.autoPost === false ? ' · você confirma o pagamento' : ''}
                             {item.accountId && accountName.get(item.accountId)
                               ? ` · ${accountName.get(item.accountId)}`
                               : ''}
@@ -376,6 +379,7 @@ export default function RecurringManager({ uid, accounts = [], creditCards = [] 
                   {startDate && <p className="text-xs text-quantum-fgMuted" aria-live="polite">
                     {newFrequency === 'mensal' ? 'Todo mês, dia ' + Number(startDate.slice(8)) : 'Todo ano em ' + br(startDate).slice(0, 5)}
                     {' · a partir de ' + br(startDate)}{limited && endDate && ' até ' + br(endDate) + ' (inclusive)'}.
+                    {' '}Ela é lançada sozinha no vencimento; para confirmar cada pagamento, cadastre em Contas a pagar.
                     {' '}Em meses mais curtos, vale o último dia. O ajuste para dia útil respeita o período.
                   </p>}
                   {limited && endDate && endDate < startDate && <p role="alert" className="text-xs text-red-400">A data final deve ser igual ou posterior ao primeiro vencimento.</p>}

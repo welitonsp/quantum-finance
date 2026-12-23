@@ -25,6 +25,7 @@ export interface RecurringRow {
   account_id?: string | null;
   card_id?: string | null;
   business_day_rule?: string | null;
+  auto_post?: boolean | null;
 }
 
 const BUSINESS_DAY_RULES: readonly BusinessDayRule[] = ['nenhum', 'antecipar', 'postergar'];
@@ -47,6 +48,7 @@ export function mapRecurringRow(row: RecurringRow): RecurringTask {
     accountId: row.account_id ?? null,
     cardId: row.card_id ?? null,
     businessDayRule: parseBusinessDayRule(row.business_day_rule),
+    autoPost: row.auto_post !== false,
   };
   if (row.due_month !== null) task.dueMonth = row.due_month;
   if (row.last_executed_month) task.lastExecutedMonth = row.last_executed_month;
@@ -76,12 +78,13 @@ export function toRecurringColumns(data: Partial<RecurringTask>): Record<string,
   if (data.accountId !== undefined) cols['account_id'] = data.accountId || null;
   if (data.cardId !== undefined) cols['card_id'] = data.cardId || null;
   if (data.businessDayRule !== undefined) cols['business_day_rule'] = parseBusinessDayRule(data.businessDayRule);
+  if (data.autoPost !== undefined) cols['auto_post'] = data.autoPost;
   return cols;
 }
 
 const RECURRING_OPTIONS = {
   table: 'recurring_tasks',
-  columns: 'id, description, value_cents, category, type, frequency, due_day, due_month, start_date, end_date, active, last_executed_month, account_id, card_id, business_day_rule',
+  columns: 'id, description, value_cents, category, type, frequency, due_day, due_month, start_date, end_date, active, last_executed_month, account_id, card_id, business_day_rule, auto_post',
   orderBy: 'due_day',
   verifyFullCount: true,
   map: mapRecurringRow,

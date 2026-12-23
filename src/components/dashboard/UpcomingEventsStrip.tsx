@@ -21,7 +21,7 @@ interface Props {
   currentYear: number;
   /** YYYY-MM-DD, injected for testability; defaults to real today */
   today?: string;
-  onOpenSource?: (page: 'recurring' | 'cards' | 'remuneracao') => void;
+  onOpenSource?: (page: 'recurring' | 'contas-a-pagar' | 'cards' | 'remuneracao') => void;
   /** Pagamento previsto pela última folha salva. Só informa: não entra em conta nenhuma. */
   payrollPayments?: readonly PayrollPayment[];
   /** Quantos eventos mostrar; o resto fica no calendário (`onSeeAll`). */
@@ -35,6 +35,8 @@ interface UpcomingEvent {
   id: string;
   kind: EventKind;
   label: string;
+  /** Conta que espera confirmação de pagamento. */
+  manual?: boolean;
   valueCents: Centavos | null;
   daysFromNow: number; // 0..7
   /** Dia e mês do evento, só para exibição no bloco de data. */
@@ -49,6 +51,7 @@ const KIND_CFG = {
   payroll: { Icon: Banknote, token: 'bg-quantum-bgSecondary text-quantum-fgMuted', tone: 'text-quantum-fgMuted', label: 'Salário previsto' },
 } as const;
 
+const BILL_SOURCE = { page: 'contas-a-pagar', name: 'Contas a pagar' } as const;
 const SOURCE = {
   recurring: { page: 'recurring', name: 'Despesas Fixas' },
   'card-closing': { page: 'cards', name: 'Cartões' },
@@ -165,6 +168,7 @@ export function UpcomingEventsStrip({
         id: `rec-${t.id}`,
         kind: 'recurring',
         label: t.description,
+        manual: t.autoPost === false,
         valueCents,
         daysFromNow: days,
         day: dueDate.getDate(),
@@ -262,6 +266,7 @@ export function UpcomingEventsStrip({
       <ul className="mt-3 grid grid-cols-[repeat(auto-fit,minmax(min(100%,19rem),1fr))] gap-x-5">
         {events.slice(0, limit).map(ev => {
           const cfg = KIND_CFG[ev.kind];
+          const source = ev.manual ? BILL_SOURCE : SOURCE[ev.kind];
           return (
             <li
               key={ev.id}
@@ -274,8 +279,8 @@ export function UpcomingEventsStrip({
               <div className="min-w-0 flex-1">
                 {onOpenSource ? (
                   <button type="button"
-                    aria-label={`${ev.label} · ${cfg.label} · conferir em ${SOURCE[ev.kind].name}`}
-                    onClick={() => onOpenSource(SOURCE[ev.kind].page)}
+                    aria-label={`${ev.label} · ${cfg.label} · conferir em ${source.name}`}
+                    onClick={() => onOpenSource(source.page)}
                     className="-my-2.5 min-h-11 rounded text-left text-sm font-medium text-quantum-fg [overflow-wrap:anywhere] hover:text-quantum-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-quantum-accent">
                     {ev.label}
                   </button>
@@ -284,7 +289,7 @@ export function UpcomingEventsStrip({
                   <span className={`inline-grid h-4 w-4 place-items-center rounded ${cfg.token}`}>
                     <cfg.Icon className="h-3 w-3" aria-hidden="true" />
                   </span>
-                  <span className={`font-semibold ${cfg.tone}`}>{ev.valueCents === null ? (ev.kind === 'card-due' ? 'Dia de vencimento' : 'Dia de fechamento') : cfg.label}</span>
+                  <span className={`font-semibold ${cfg.tone}`}>{ev.manual ? 'Conta a pagar' : ev.valueCents === null ? (ev.kind === 'card-due' ? 'Dia de vencimento' : 'Dia de fechamento') : cfg.label}</span>
                   <span aria-hidden="true">·</span>
                   <span>{relLabel(ev.daysFromNow)}</span>
                 </p>

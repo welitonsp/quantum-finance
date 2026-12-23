@@ -205,7 +205,8 @@ function OneTouchActionsCard({ uid, recurringTasks }: Props) {
 
     return recurringTasks
       .flatMap((task) => {
-        if (!task.active) return [];
+        // Conta que espera confirmação é paga em Contas a pagar, onde dá para desfazer.
+        if (!task.active || task.autoPost === false) return [];
         if ((task.startDate && localDate(today) < task.startDate) || (task.endDate && localDate(today) > task.endDate)) return [];
         const occurrence = scheduledDueDate(nextOneTouchOccurrence(task, today), task);
         if (!occurrence) return [];

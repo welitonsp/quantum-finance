@@ -3,12 +3,13 @@ import { AnimatePresence, motion } from 'framer-motion';
 import toast from 'react-hot-toast';
 import {
   Search, Plus, BarChart2, Clock, CalendarRange, CalendarDays, Target, Wallet, ShieldCheck, Landmark, BrainCircuit,
-  Eye, EyeOff, CreditCard, Repeat,
+  Eye, EyeOff, CreditCard, Repeat, CalendarCheck,
   TrendingUp, Zap, Command,
   TrendingDown, FlaskConical, Receipt, ShoppingBag, ShoppingCart, Users, ShieldAlert, Banknote,
   type LucideIcon,
 } from 'lucide-react';
 import { usePrivacy } from '../contexts/PrivacyContext';
+import { DATA_BACKEND } from '../shared/config/backend';
 import { PAGE_NAMES } from '../shared/config/pageNames';
 import { useNavigation } from '../contexts/NavigationContext';
 
@@ -24,7 +25,7 @@ interface CommandItem {
 
 const NAV_IDS = new Set([
   'go-dashboard','go-history','go-reports','go-accounts','go-cards',
-  'go-recurring','go-debts','go-simulation','go-ir',
+  'go-recurring','go-contas-a-pagar','go-debts','go-simulation','go-ir',
   'go-shopping','go-purchase-simulator','go-shared-finance',
   'go-quantum','go-anti-tarifa','go-timeline','go-planning','go-remuneracao','go-remuneracao-anual','go-patrimonio','go-copilot','go-cofre','go-calendar',
 ]);
@@ -49,6 +50,7 @@ function buildCommands({ navigate, togglePrivacy, isPrivacyMode, onNewTransactio
     { id: 'go-accounts', label: PAGE_NAMES.accounts, description: 'Gerenciar contas bancárias',                 icon: Landmark,     shortcut: null,    group: 'Navegar',  action: () => go('accounts') },
     { id: 'go-cards', label: PAGE_NAMES.cards, description: 'Cartões de crédito e faturas',                icon: CreditCard,   shortcut: null,    group: 'Navegar',  action: () => go('cards') },
     { id: 'go-recurring', label: PAGE_NAMES.recurring, description: 'Gerenciar assinaturas e recorrências',       icon: Repeat,       shortcut: null,    group: 'Navegar',  action: () => go('recurring') },
+    ...(DATA_BACKEND === 'supabase' ? [{ id: 'go-contas-a-pagar', label: PAGE_NAMES['contas-a-pagar'], description: 'O que vence, o que foi pago e o que atrasou', icon: CalendarCheck, shortcut: null, group: 'Navegar', action: () => go('contas-a-pagar') }] : []),
     { id: 'go-debts', label: PAGE_NAMES.debts, description: 'Plano de quitação de dívidas',               icon: TrendingDown, shortcut: null,    group: 'Navegar',  action: () => go('debts') },
     { id: 'go-simulation', label: PAGE_NAMES.simulation, description: 'Simulação Monte Carlo só com o seu histórico',           icon: FlaskConical, shortcut: null,    group: 'Navegar',  action: () => go('simulation') },
     { id: 'go-ir', label: PAGE_NAMES.ir, description: 'Em Remuneração: ajuste anual, ganho de capital e DARF',               icon: Receipt,      shortcut: null,    group: 'Navegar',  action: () => go('ir') },

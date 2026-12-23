@@ -8,6 +8,7 @@ export const PAGE_NAMES = {
   accounts: 'Contas',
   cards: 'Cartões',
   recurring: 'Despesas Fixas',
+  'contas-a-pagar': 'Contas a pagar',
   patrimonio: 'Patrimônio',
   planning: 'Planejamento',
   debts: 'Dívidas',
