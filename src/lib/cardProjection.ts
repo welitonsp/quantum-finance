@@ -146,6 +146,14 @@ export function futureInvoiceDueMonth(competencia: string, closingDay: number, d
     : closingMonth;
 }
 
+/**
+ * Data de vencimento (YYYY-MM-DD) da fatura de competência `competencia`
+ * (início da janela). É o dia em que o pagamento sai da conta.
+ */
+export function invoiceDueDateISO(competencia: string, closingDay: number, dueDay: number): string {
+  return closedInvoiceDueDate(shiftMonth(competencia, 1), closingDay, dueDay);
+}
+
 function txDateYMD(tx: Transaction): string {
   return String(tx.date || tx.createdAt || '').slice(0, 10);
 }

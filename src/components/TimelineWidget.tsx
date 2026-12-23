@@ -12,6 +12,7 @@ import {
 import { AlertTriangle, TrendingDown, TrendingUp, Calendar } from 'lucide-react';
 import { useTheme } from '../contexts/ThemeContext';
 import { computeCashflowTimeline, firstNegativeDate } from '../lib/cashflowTimeline';
+import type { TimelineCard } from '../lib/cashflowTimeline';
 import type { IncomeScenario } from '../lib/cashflowTimeline';
 import { fromCentavos } from '../shared/types/money';
 import { formatCompactCurrency, formatCurrency } from '../utils/formatters';
@@ -23,6 +24,8 @@ interface Props {
   recurringTasks: RecurringTask[];
   currentBalanceCents: Centavos;
   today?: string; // YYYY-MM-DD, defaults to actual today
+  /** Com caixa confirmado: compras no cartão entram no vencimento da fatura. */
+  cards?: readonly TimelineCard[];
 }
 
 function todayISO(): string {
@@ -85,6 +88,7 @@ export default function TimelineWidget({
   recurringTasks,
   currentBalanceCents,
   today,
+  cards,
 }: Props) {
   const { theme } = useTheme();
   void theme; // used for memoization trigger
@@ -107,10 +111,11 @@ export default function TimelineWidget({
         today: todayStr,
         daysAhead: 90,
         incomeScenario: s,
+        ...(cards ? { cards } : {}),
       });
     }
     return result;
-  }, [currentBalanceCents, transactions, recurringTasks, todayStr]);
+  }, [currentBalanceCents, transactions, recurringTasks, todayStr, cards]);
 
   const activeTimeline = timelines[scenario];
 
