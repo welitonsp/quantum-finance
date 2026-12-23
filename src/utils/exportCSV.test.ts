@@ -174,6 +174,15 @@ describe('generateMonthlyReportCSV', () => {
   });
 });
 
+describe('proteção contra fórmulas na planilha', () => {
+  it.each(['=HYPERLINK("http://x")', '+1', '-1', '@SUM(A1)', '\tx', '  =1'])('texto %j sai com apóstrofo nos dois arquivos', description => {
+    const tx = { id: '1', description, value_cents: 100, type: 'saida', category: 'Outros', date: '2026-01-02' } as never;
+    const cell = `'${description}`.replace(/"/g, '""');
+    expect(transactionsToCSV([tx])).toContain(cell);
+    expect(generateMonthlyReportCSV([tx], 2026, 1)).toContain(cell);
+  });
+});
+
 describe('transactionsToCSV', () => {
   it('inclui BOM UTF-8 no início', () => {
     const csv = transactionsToCSV([]);

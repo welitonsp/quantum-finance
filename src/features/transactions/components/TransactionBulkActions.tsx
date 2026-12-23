@@ -213,7 +213,7 @@ export function TransactionBulkActions({
                       className="flex items-center gap-1.5 px-3 py-1.5 bg-quantum-gold text-quantum-bg rounded-lg text-xs font-semibold hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       {(isBulkUpdating || isUndoing)
-                        ? <><span className="w-3.5 h-3.5 border-2 border-quantum-bg/40 border-t-quantum-bg rounded-full animate-spin inline-block" /> A processar...</>
+                        ? <><span className="w-3.5 h-3.5 border-2 border-quantum-bg/40 border-t-quantum-bg rounded-full animate-spin inline-block" /> Processando...</>
                         : <><Check className="w-3.5 h-3.5" /> Aplicar</>
                       }
                     </button>

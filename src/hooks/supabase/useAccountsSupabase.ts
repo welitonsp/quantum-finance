@@ -219,7 +219,7 @@ export function useAccountsSupabase(uid: string, verifyBalanceCoverage = false):
 
   const addAccount = useCallback(async (data: AddAccountInput): Promise<string> => {
     if (TEST_MANUAL_CASH) setReview(null);
-    if (!uid) throw new Error('Utilizador não autenticado.');
+    if (!uid) throw new Error('Usuário não autenticado.');
     const { data: row, error } = await getSupabase()
       .from('accounts')
       .insert({

@@ -61,7 +61,7 @@ export const AI_CATEGORIES = [
   'Alimentação', 'Restaurantes', 'Transporte', 'Moradia', 'Contas da Casa',
   'Saúde', 'Educação', 'Assinaturas', 'Impostos/Taxas', 'Tarifas Bancárias',
   'Seguros', 'Cuidados Pessoais', 'Filhos', 'Pets', 'Lazer', 'Viagem',
-  'Vestuário', 'Presentes/Doações',
+  'Vestuário', 'Presentes/Doações', 'Pagamento de Fatura',
   'Salário', '13º Salário', 'Freelance', 'Investimento', 'Aluguel Recebido', 'Reembolso',
   'Diversos', 'Outros',
 ] as const;

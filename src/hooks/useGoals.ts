@@ -119,7 +119,7 @@ function useGoalStoreFirebase(uid: string): GoalStore {
   }, [uid]);
 
   const addGoal = useCallback(async (data: GoalCreateInput): Promise<string> => {
-    if (!uid) throw new Error('Utilizador não autenticado.');
+    if (!uid) throw new Error('Usuário não autenticado.');
     const ref = collection(db, 'users', uid, 'goals');
     const docRef = await addDoc(ref, {
       ...data,

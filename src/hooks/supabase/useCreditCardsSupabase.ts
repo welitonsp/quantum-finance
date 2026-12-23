@@ -112,7 +112,7 @@ export function useCreditCardStoreSupabase(uid: string): CreditCardStore {
   }, [uid, refresh]);
 
   const addCard = useCallback(async (data: CreditCardWriteInput): Promise<string> => {
-    if (!uid) throw new Error('Utilizador não autenticado.');
+    if (!uid) throw new Error('Usuário não autenticado.');
     const { data: row, error } = await getSupabase()
       .from('credit_cards')
       .insert({ ...toCreditCardColumns(data), active: data.active ?? true })

@@ -129,7 +129,7 @@ export interface CSVHeaders {
 export async function getCSVHeaders(file: File): Promise<CSVHeaders> {
   const text      = await readFileAsText(file);
   const lines     = text.split(/\r?\n/).filter(l => l.trim());
-  if (lines.length < 1) throw new Error('Ficheiro CSV vazio.');
+  if (lines.length < 1) throw new Error('Arquivo CSV vazio.');
 
   const firstLine = lines[0] ?? '';
   const separator  = detectSeparator(firstLine);

@@ -84,7 +84,7 @@ export function useShoppingListsSupabase(uid: string): UseShoppingListsReturn {
   }, [refresh]);
 
   const createList = useCallback(async (name: string, scheduledDate?: string): Promise<string> => {
-    if (!uid) throw new Error('Utilizador não autenticado.');
+    if (!uid) throw new Error('Usuário não autenticado.');
     const parsed = shoppingListCreateSchema.parse({
       name: name.trim(),
       scheduledDate,

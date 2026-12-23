@@ -180,7 +180,7 @@ describe('DropZone', () => {
   it('entrega o arquivo solto e volta ao estado normal', () => {
     const { onFile, zone } = setup();
     fireEvent.dragOver(zone);
-    expect(screen.getByText('Largar aqui!')).toBeInTheDocument();
+    expect(screen.getByText('Solte aqui')).toBeInTheDocument();
     expect(screen.getByText('Arquivo sobre a área de soltar. Solte para importar.')).toBeInTheDocument();
     fireEvent.drop(zone, { dataTransfer: { files: [csv] } });
     expect(onFile).toHaveBeenCalledWith(csv);

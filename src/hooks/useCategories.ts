@@ -73,6 +73,7 @@ const DEFAULT_META: Record<string, { type: CategoryType; color: string; icon: st
   'Pets':           { type: 'saida',   color: '#a16207', icon: '🐾' },
   'Viagem':         { type: 'saida',   color: '#0891b2', icon: '✈️' },
   'Presentes/Doações': { type: 'saida', color: '#e11d48', icon: '🎁' },
+  'Pagamento de Fatura': { type: 'saida', color: '#475569', icon: '💳' },
   '13º Salário':    { type: 'entrada', color: '#059669', icon: '💰' },
   'Aluguel Recebido': { type: 'entrada', color: '#65a30d', icon: '🏘️' },
   'Reembolso':      { type: 'entrada', color: '#0d9488', icon: '↩️' },

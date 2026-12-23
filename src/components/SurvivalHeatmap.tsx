@@ -144,7 +144,7 @@ export default function SurvivalHeatmap({ transactions, currentMonth, currentYea
           </div>
           <div>
             <h3 className="text-sm font-semibold text-quantum-fg">Mapa de Calor Financeiro</h3>
-            <p className="text-xs text-quantum-fgMuted">Padrão de gastos — mês actual</p>
+            <p className="text-xs text-quantum-fgMuted">Padrão de gastos — mês atual</p>
           </div>
         </div>
         <div className="hidden sm:flex items-center gap-2 text-xs text-quantum-fgMuted">

@@ -20,6 +20,14 @@ export const normalizeCategoryText = (text: string): string =>
     .trim();
 
 
+/** Categoria pelo dicionário de palavras-chave, para um texto já normalizado. */
+function categoryFromKeywords(normalized: string): string | undefined {
+  for (const [category, keywords] of Object.entries(CATEGORY_KEYWORDS)) {
+    if (keywords.some(kw => normalized.includes(kw.toLowerCase()))) return category;
+  }
+  return undefined;
+}
+
 function topCategory(catMap: Map<string, number>): string {
   let top = '';
   let max = 0;
@@ -77,13 +85,7 @@ export function categorizeTransaction(
   }
 
   // 3. Keyword fallback
-  for (const [category, keywords] of Object.entries(CATEGORY_KEYWORDS)) {
-    for (const kw of keywords) {
-      if (normalized.includes(kw.toLowerCase())) return category;
-    }
-  }
-
-  return undefined;
+  return categoryFromKeywords(normalized);
 }
 
 /**
@@ -147,7 +149,7 @@ export interface CategoryRuleSuggestion {
   example: string;
   /** Quantos lançamentos com essa descrição estão em Diversos ou sem categoria. */
   uncategorizedCount: number;
-  /** Categoria mais usada nos lançamentos já classificados com essa descrição, se houver. */
+  /** Mais usada nos lançamentos já classificados com essa descrição; sem histórico, a do dicionário. */
   suggestedCategory?: string;
 }
 
@@ -254,6 +256,7 @@ export function suggestCategoryRules(
         suggestedCategory = category;
       }
     }
+    suggestedCategory ??= categoryFromKeywords(keyword);
     suggestions.push({
       keyword,
       example: group.example,

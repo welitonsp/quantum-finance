@@ -20,7 +20,16 @@ Antes de abrir ou retomar um PR, leia [onde estamos e o que vem a seguir](docs/P
 - A aba IA separa análises locais de ferramentas com consentimento. Os cartões usam lançamentos disponíveis no dispositivo, identificam período e fontes, e não enviam informações ao provedor de IA. O modo privacidade remove os cartões e os detalhes acessíveis.
 - Consultar análises ou navegar para Planejamento não grava nem gera evento de auditoria. O contrato de consentimento, confirmação humana e auditoria das ferramentas existentes permanece inalterado no servidor.
 
-## Estado Atual — 2026-07-15 (F-12 e F-13 fechados; pronto p/ re-auditoria)
+## Estado Atual — 2026-12-23
+
+- **O que vale hoje:** produção em Supabase + Vercel, dados reais em uso, login com autenticador obrigatório e folha salva pelo app. Os números e PRs das linhas de 07/2026 abaixo são históricos.
+- **Testes sobre o Supabase:** `e2e/local-supabase/` (MFA, inscrição, criar/importar/excluir lançamentos e 20 mil linhas) roda no workflow `supabase-mfa-local.yml`. Os E2E de `e2e/tests/` ainda usam o Firebase legado.
+- **Monitor:** `production-monitor.yml` confere de hora em hora página, login, banco e função da IA. Abre uma issue em falha e fecha sozinho.
+- **Tempo real:** o banco emite um evento por linha. Quem ouve usa `subscribeSharedChannel` (agrupa rajadas) ou o debounce da janela de lançamentos. Nunca ligar uma consulta direto ao evento.
+- **Função `quantum-ai`:** o `cors.ts` publicado é diferente do repositório de propósito, até decisão do dono. Republicar mantendo o da produção.
+- **Backup:** automação pronta (`backup-daily.yml`), desligada até o dono configurar os segredos. Nunca rodou.
+
+### Registro de 2026-07-15
 
 - **2026-11-21 — virada para Supabase + Vercel:** produção roda com `VITE_AUTH_PROVIDER=supabase` (`.env.production`); o Firebase não é inicializado nesse build. Banco/RLS/RPCs em `supabase/migrations/` (testes em `supabase/tests/`), IA na função de borda `supabase/functions/quantum-ai` (secret `GEMINI_API_KEY`), recorrentes pelo pg_cron (`run_due_recurring_tasks`, 04:00 UTC). Login: e-mail e senha ou Google + TOTP. Push FCM desligado no Supabase. Código Firebase (`functions/`, `firestore.rules`, hooks `*Firebase`) segue no repositório até a limpeza; as seções abaixo sobre Cloud Functions/Firestore descrevem o legado.
 

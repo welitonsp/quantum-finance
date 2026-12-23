@@ -6,9 +6,13 @@ on:
       - .github/workflows/supabase-mfa-local.yml
       - e2e/local-supabase/mfa.mjs
       - e2e/local-supabase/mfa-ui.mjs
+      - e2e/local-supabase/core-flow.mjs
+      - src/features/transactions/**
+      - src/hooks/**
+      - src/shared/api/supabase/**
+      - src/shared/services/supabase/**
       - src/components/LoginScreen.tsx
       - src/features/settings/MfaPanelSupabase.tsx
-      - src/shared/api/supabase/auth.ts
       - src/shared/auth/**
       - supabase/migrations/**
       - supabase/functions/quantum-ai/**
@@ -20,7 +24,7 @@ jobs:
   local-supabase:
     name: Auth TOTP e RPCs
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     env:
       SUPABASE_EXPERIMENTAL_STACK: '1'
     steps:
@@ -80,6 +84,11 @@ jobs:
             sleep 1
           done
           node e2e/local-supabase/mfa-ui.mjs
+      - name: Validar lançamentos, importação, exclusão e histórico grande no navegador
+        env:
+          QF_SUPABASE_STATUS_FILE: ${{ runner.temp }}/qf-local-supabase.json
+          QF_APP_URL: http://127.0.0.1:4174
+        run: node e2e/local-supabase/core-flow.mjs
       - name: Parar frontend de teste
         if: always()
         run: |

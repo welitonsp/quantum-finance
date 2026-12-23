@@ -300,10 +300,36 @@ describe('CategorySettings — sugestões para Diversos', () => {
     expect(list).not.toHaveTextContent('Avulso');
 
     const button = screen.getByRole('button', { name: 'Criar regra' });
-    expect(button).toBeDisabled();
-    fireEvent.change(screen.getByLabelText('Categoria para Posto Shell 01'), { target: { value: 'Transporte' } });
+    // Sem histórico, a categoria vem do dicionário; a pessoa pode trocar.
+    expect(screen.getByLabelText('Categoria para Posto Shell 01')).toHaveValue('Transporte');
+    fireEvent.change(screen.getByLabelText('Categoria para Posto Shell 01'), { target: { value: 'Viagem' } });
     fireEvent.click(button);
-    await waitFor(() => expect(h.addRule).toHaveBeenCalledWith('posto shell', 'Transporte'));
+    await waitFor(() => expect(h.addRule).toHaveBeenCalledWith('posto shell', 'Viagem'));
+  });
+
+  it('não deixa criar regra sem categoria quando nada a sugere', () => {
+    render(<CategorySettings uid="uid-test" onClose={vi.fn()} transactions={[diversos('Xpto Loja 1'), diversos('Xpto Loja 2')]} />);
+    expect(screen.getByRole('button', { name: 'Criar regra' })).toBeDisabled();
+  });
+
+  it.each([true, false])('classifica os antigos em Diversos só quando marcado (%s)', async marked => {
+    const onRecategorize = vi.fn().mockResolvedValue(undefined);
+    const tx = (id: string, category: string) =>
+      ({ id, description: `ITAU BLACK ${id}`, category, type: 'saida', date: '2026-12-01' }) as never;
+    render(
+      <CategorySettings
+        uid="uid-test"
+        onClose={vi.fn()}
+        transactions={[tx('1', 'Diversos'), tx('2', 'Diversos'), tx('3', 'Viagem')]}
+        onRecategorize={onRecategorize}
+      />,
+    );
+    if (!marked) fireEvent.click(screen.getByRole('checkbox', { name: /lançamentos antigos/ }));
+    fireEvent.change(screen.getByLabelText('Categoria para ITAU BLACK 1'), { target: { value: 'Pagamento de Fatura' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Criar regra' }));
+    await waitFor(() => expect(h.addRule).toHaveBeenCalledWith('itau black', 'Pagamento de Fatura'));
+    if (marked) await waitFor(() => expect(onRecategorize).toHaveBeenCalledWith(['1', '2'], 'Pagamento de Fatura'));
+    else expect(onRecategorize).not.toHaveBeenCalled();
   });
 
   it('pré-seleciona a categoria já usada para a mesma descrição', async () => {

@@ -711,7 +711,7 @@ export default function BudgetWidget({ uid, transactions }: Props) {
                   <div>
                     <p className="text-sm font-semibold text-quantum-fg">Nenhum orçamento definido</p>
                     <p className="text-xs text-quantum-fgMuted mt-1 max-w-xs leading-relaxed">
-                      Crie limites por categoria para monitorizar os seus gastos mês a mês.
+                      Crie limites por categoria para acompanhar seus gastos mês a mês.
                     </p>
                   </div>
                 </div>

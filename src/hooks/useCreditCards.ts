@@ -127,7 +127,7 @@ function useCreditCardStoreFirebase(uid: string): CreditCardStore {
   }, [uid]);
 
   const addCard = useCallback(async (data: CreditCardWriteInput): Promise<string> => {
-    if (!uid) throw new Error('Utilizador não autenticado.');
+    if (!uid) throw new Error('Usuário não autenticado.');
     const ref = collection(db, 'users', uid, 'creditCards');
     const docRef = await addDoc(ref, {
       ...data,
@@ -172,7 +172,7 @@ export function useCreditCards(uid: string, transactions: Transaction[] = []): U
     fromAccountId: string,
     invoiceMonth: string,
   ): Promise<void> => {
-    if (!uid) throw new Error('Utilizador não autenticado.');
+    if (!uid) throw new Error('Usuário não autenticado.');
     if (!Number.isSafeInteger(amountCents) || amountCents <= 0 || !fromAccountId) {
       throw new Error('Escolha a conta de origem e informe um valor válido.');
     }
