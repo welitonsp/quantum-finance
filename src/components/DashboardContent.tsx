@@ -2,7 +2,7 @@ import { useMemo, useCallback, useEffect, useState, lazy, Suspense } from 'react
 import { motion } from 'framer-motion';
 import {
   AlertTriangle,
-  CheckCircle2, Activity, Landmark, Info, Target,
+  CheckCircle2, Activity, ChevronRight, Landmark, Info, Target,
 } from 'lucide-react';
 
 import { useNavigation } from '../contexts/NavigationContext';
@@ -24,8 +24,6 @@ import {
 } from '../utils/dashboardUtils';
 import { useForecast } from '../hooks/useForecast';
 import { useBudgets } from '../hooks/useBudgets';
-const BudgetWidget     = lazy(() => import('./BudgetWidget'));
-import { IntelStrip } from './IntelStrip';
 import { pendingRecurringIncomeCents } from '../lib/recurringIncome';
 import KPICards from './KPICards';
 import type { Transaction, ModuleBalances, CategoryDataPoint, Account, RecurringTask } from '../shared/types/transaction';
@@ -33,7 +31,6 @@ import { fromCentavos, toCentavos, type Centavos } from '../shared/types/money';
 import { getTransactionAbsCentavos, isExpense, isIncome, isInvestmentMovement } from '../utils/transactionUtils';
 import { useFinancialMetrics } from '../hooks/useFinancialMetrics';
 import type { CreditCardWithMetrics } from '../shared/types/transaction';
-import QuantumInsights from './QuantumInsights';
 import QuantumCopilotCards from './QuantumCopilotCards';
 import { useQuantumCopilot } from '../hooks/useQuantumCopilot';
 import { useScoreHistory } from '../hooks/useScoreHistory';
@@ -41,8 +38,6 @@ import { computeHealthScore, heroStatusFromScore } from '../lib/healthScore';
 const FinancialHealthScore = lazy(() => import('./FinancialHealthScore'));
 import WeeklyCashflowWidget from './WeeklyCashflowWidget';
 import { useWeeklyCashflow } from '../hooks/useWeeklyCashflow';
-const TimelineWidget   = lazy(() => import('./TimelineWidget'));
-import { toCentavos as toBalanceCents } from '../shared/schemas/financialSchemas';
 // EconomyChallengeWidget/GoalsPanel — code-split via lazy (reduz o bundle eager do
 // dashboard, mesmo padrão dos widgets analíticos acima; P2 hardening — listeners).
 const EconomyChallengeWidget = lazy(() => import('./EconomyChallengeWidget'));
@@ -66,7 +61,6 @@ import { SpendingPaceCard } from './dashboard/SpendingPaceCard';
 import { RecentTransactionsCard } from './dashboard/RecentTransactionsCard';
 import { buildSpendingPace } from '../lib/spendingPace';
 import { UpcomingEventsStrip } from './dashboard/UpcomingEventsStrip';
-import { ScoreHeroCard } from './dashboard/ScoreHeroCard';
 import { CrisisModeCard } from './dashboard/CrisisModeCard';
 import { PatrimonioHeroCard } from './dashboard/PatrimonioHeroCard';
 
@@ -127,6 +121,8 @@ const itemVariants = {
   hidden:  { opacity: 0, y: 30 },
   visible: { opacity: 1, y: 0, transition: { type: 'spring' as const, stiffness: 80, damping: 15 } },
 };
+
+const PAGE_LINK = 'flex min-h-11 w-full items-center justify-between gap-3 rounded-xl border border-quantum-border bg-quantum-card px-4 py-2.5 text-sm font-semibold text-quantum-accent transition-colors hover:border-quantum-accent/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-quantum-accent';
 
 const TIME_RANGE_LABELS: { value: TimeRange; label: string }[] = [
   { value: '7d',  label: '7 dias'  },
@@ -272,13 +268,15 @@ export default function DashboardContent({
     [saldo, receitas, despesas, patrimonio, dividas, metaEcon],
   );
 
-  const { score, savingsRate, debtRatio, goalProgress } = st;
+  const { score, goalProgress } = st;
 
   const currentYYYYMM = `${currentYear}-${String(currentMonth).padStart(2, '0')}`;
   const today = new Date();
   const todayYYYYMM = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
   // QF-06: cada card diz a que período se refere. Saldo, alertas, "Posso gastar
   // hoje?" e os próximos 7 dias são sempre de hoje; o resumo e o score seguem o mês do topo.
+  const monthBudgetCount = budgets.filter(b => b.month === todayYYYYMM).length;
+  const monthBudgetAlertCount = budgetAlerts.filter(a => a.month === todayYYYYMM).length;
   const viewingOtherMonth = currentYYYYMM !== todayYYYYMM;
   const periodLabel = PERIOD_FORMATTER.format(new Date(currentYear, currentMonth - 1, 1));
   const todayShortLabel = TODAY_FORMATTER.format(today);
@@ -446,6 +444,7 @@ export default function DashboardContent({
   const { weeks: cashflowWeeks, futureEvents } = useWeeklyCashflow(allTransactions, recurringTasks);
 
   // ── Insight → ActionProposal (create_budget via DailyBriefingCard) ───────────
+  const [projectionPart, setProjectionPart] = useState<'previsao' | 'evolucao'>('previsao');
   const [insightProposal, setInsightProposal] = useState<{
     proposal: ActionProposal;
     title: string;
@@ -651,6 +650,23 @@ export default function DashboardContent({
               <OneTouchActionsCard uid={user?.uid ?? ''} recurringTasks={recurringTasks} />
             </motion.div>
 
+            {/* Desafio de economia — uma meta também, por isso mora aqui */}
+            <motion.div variants={itemVariants}>
+              {historyReady ? (
+                <EconomyChallengeWidget
+                  categories={categories}
+                  uid={user?.uid ?? ''}
+                  transactions={allTransactions}
+                  loading={loading}
+                />
+              ) : (
+                <section aria-label="Desafio de Economia" className="bg-quantum-card border border-quantum-border rounded-xl p-4">
+                  <h3 className="text-sm font-semibold text-quantum-fg">Desafio de Economia</h3>
+                  <p role="status" className="mt-2 text-sm text-quantum-fgMuted">{challengeCoverageNotice}</p>
+                </section>
+              )}
+            </motion.div>
+
           </Suspense>
         </div>
       </DashboardSection>
@@ -677,26 +693,15 @@ export default function DashboardContent({
       )}
       {!healthCoverageNotice && (
         <>
-        {/* KPIs de saúde — taxa poupança, endividamento, metas */}
+        {/* Um cartão só para o score: antes a mesma leitura aparecia em quatro. */}
         {hasFinancialData && (
           <motion.div variants={itemVariants}>
-            <IntelStrip
-              savingsRate={savingsRate}
-              debtRatio={debtRatio}
-              goalProgress={goalProgress}
-              savingsGoalPercent={metaEcon}
-            />
-          </motion.div>
-        )}
-
-        {/* Score de saúde — ring compacto + trend */}
-        {hasFinancialData && (
-          <motion.div variants={itemVariants}>
-            <ScoreHeroCard
+            <FinancialHealthScore
               metrics={metrics}
               loading={loadingMetrics}
               history={scoreHistory}
               selectedMonth={currentYYYYMM}
+              savingsGoal={{ percent: metaEcon, progress: goalProgress }}
             />
           </motion.div>
         )}
@@ -705,41 +710,8 @@ export default function DashboardContent({
         <motion.div variants={itemVariants}>
           <PatrimonioHeroCard metrics={metrics} loading={loadingMetrics} />
         </motion.div>
-
-        <QuantumInsights metrics={metrics} loading={loadingMetrics} />
-
-        {hasFinancialData && (
-          <motion.div variants={itemVariants}>
-            <FinancialHealthScore metrics={metrics} loading={loadingMetrics} history={scoreHistory} />
-          </motion.div>
-        )}
         </>
       )}
-
-      <motion.div variants={itemVariants}>
-        <WeeklyCashflowWidget
-          weeks={cashflowWeeks}
-          futureEvents={futureEvents}
-          historyNotice={weeklyHistoryNotice}
-          recurringNotice={weeklyRecurringNotice}
-        />
-      </motion.div>
-
-      <motion.div variants={itemVariants}>
-        {historyReady ? (
-          <EconomyChallengeWidget
-            categories={categories}
-            uid={user?.uid ?? ''}
-            transactions={allTransactions}
-            loading={loading}
-          />
-        ) : (
-          <section aria-label="Desafio de Economia" className="bg-quantum-card border border-quantum-border rounded-xl p-4">
-            <h3 className="text-sm font-semibold text-quantum-fg">Desafio de Economia</h3>
-            <p role="status" className="mt-2 text-sm text-quantum-fgMuted">{challengeCoverageNotice}</p>
-          </section>
-        )}
-      </motion.div>
 
       {(copilotInsights.length > 0 || copilotCoverageNotice) && (
         <motion.div variants={itemVariants}>
@@ -806,40 +778,26 @@ export default function DashboardContent({
         <div className="space-y-6 pt-2">
         <Suspense fallback={<div className="py-10 flex justify-center"><Spinner /></div>}>
 
+      <div role="group" aria-label="O que mostrar" className="grid grid-cols-2 gap-1.5 rounded-xl border border-quantum-border bg-quantum-card/50 p-1.5 sm:max-w-md">
+        {([['previsao', 'Previsão'], ['evolucao', 'Evolução']] as const).map(([value, label]) => (
+          <button
+            type="button"
+            key={value}
+            onClick={() => setProjectionPart(value)}
+            aria-pressed={projectionPart === value}
+            className={`min-h-11 rounded-lg border px-2 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-quantum-accent ${
+              projectionPart === value
+                ? 'border-quantum-accent/60 bg-quantum-accent/10 text-quantum-fg'
+                : 'border-transparent text-quantum-fgMuted hover:text-quantum-fg'
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
       {/* Cartões e gráficos dependem dos lançamentos locais, não dos totais do servidor. */}
-      {historyCoverage === 'complete' ? (
-        <>
-          <motion.div variants={itemVariants}>
-            <KPICards
-              transactions={transactions}
-              currentPeriod={currentYYYYMM === todayYYYYMM}
-              pendingIncomeCents={currentYYYYMM === todayYYYYMM ? pendingIncomeCents : undefined}
-            />
-          </motion.div>
-          <motion.div variants={itemVariants} className="space-y-4">
-            <div className="flex items-center gap-2 flex-wrap" role="group" aria-label="Período dos gráficos">
-              <span className="text-xs font-semibold text-quantum-fgMuted mr-1">Período:</span>
-              {TIME_RANGE_LABELS.map(({ value, label }) => (
-                <button
-                  type="button"
-                  key={value}
-                  onClick={() => setTimeRange(value)}
-                  aria-pressed={timeRange === value}
-                  className={`px-4 py-1.5 rounded-xl text-xs font-semibold transition-colors border ${
-                    timeRange === value
-                      ? 'bg-quantum-accent/20 text-quantum-accent border-quantum-accent/40'
-                      : 'bg-quantum-card text-quantum-fgMuted border-quantum-border hover:border-quantum-accent/30 hover:text-quantum-fg'
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            <WealthKPIs kpis={kpis} loading={dashLoading} />
-            <DashboardCharts timelineData={timelineData} categoryData={dashCategoryData} />
-          </motion.div>
-        </>
-      ) : (
+      {historyCoverage !== 'complete' && (
         <div className="space-y-2">
           <p role="status" className="text-sm text-quantum-fgMuted">
             {historyCoverage === 'loading' ? 'Carregando histórico para os indicadores e gráficos…'
@@ -855,22 +813,7 @@ export default function DashboardContent({
         </div>
       )}
 
-      {/* ── MAPA DE CALOR ─────────────────────────────────────── */}
-      <motion.div variants={itemVariants}>
-        <SurvivalHeatmap transactions={transactions} currentMonth={currentMonth} currentYear={currentYear} />
-      </motion.div>
-
-      {/* ── ORÇAMENTOS QUÂNTICOS ─────────────────────────────── */}
-      <motion.div variants={itemVariants}>
-        <section aria-label="Orçamentos do mês">
-          {budgetCoverageNotice === null ? (
-            <BudgetWidget uid={user?.uid ?? ''} transactions={txSet} />
-          ) : (
-            <p role="status" className="text-sm text-quantum-fgMuted">{budgetCoverageNotice}</p>
-          )}
-        </section>
-      </motion.div>
-
+      {projectionPart === 'previsao' && (<>
       {/* ── PROJEÇÃO QUÂNTICA ─────────────────────────────────── */}
       <motion.div variants={itemVariants} className="grid grid-cols-1 gap-6">
         <section aria-label="Projeção de Fluxo de Caixa" className="flex flex-col gap-2">
@@ -882,21 +825,86 @@ export default function DashboardContent({
           {cashForecastNotice ? (
             <p role="status" className="text-sm text-quantum-fgMuted">{cashForecastNotice}</p>
           ) : (
-            <div className="bg-quantum-card rounded-xl p-4 border border-quantum-border min-h-[400px]">
+            <div className="bg-quantum-card rounded-xl p-4 border border-quantum-border min-h-[320px]">
               <ForecastWidget transactions={txSet} currentBalance={saldo} />
             </div>
           )}
+          <button type="button" className={PAGE_LINK} onClick={() => setCurrentPage('timeline')}>
+            Ver 90 dias, com cenários
+            <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0" />
+          </button>
         </section>
       </motion.div>
 
-      {/* ── TIMELINE 90 DIAS ──────────────────────────────────── */}
       <motion.div variants={itemVariants}>
-        <TimelineWidget
-          transactions={txSet}
-          recurringTasks={recurringTasks}
-          currentBalanceCents={toBalanceCents(saldo)}
+        <WeeklyCashflowWidget
+          weeks={cashflowWeeks}
+          futureEvents={futureEvents}
+          historyNotice={weeklyHistoryNotice}
+          recurringNotice={weeklyRecurringNotice}
         />
       </motion.div>
+
+      <section aria-label="Orçamentos do mês">
+        {budgetCoverageNotice === null ? (
+          <button type="button" className={PAGE_LINK} onClick={() => setCurrentPage('planning')}>
+            <span className="min-w-0 text-left">
+              Orçamentos do mês
+              <span className="block text-xs font-normal text-quantum-fgMuted">
+                {budgetsLoading ? 'Carregando orçamentos…'
+                  : monthBudgetCount === 0 ? 'Nenhum orçamento criado'
+                  : `${monthBudgetCount} ${monthBudgetCount === 1 ? 'categoria' : 'categorias'} · ${monthBudgetAlertCount === 0 ? 'nenhuma em atenção' : `${monthBudgetAlertCount} em atenção`}`}
+              </span>
+            </span>
+            <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0" />
+          </button>
+        ) : (
+          <p role="status" className="text-sm text-quantum-fgMuted">{budgetCoverageNotice}</p>
+        )}
+      </section>
+      </>)}
+
+      {projectionPart === 'evolucao' && (<>
+      {historyCoverage === 'complete' && (
+        <>
+          <motion.div variants={itemVariants}>
+            <KPICards
+              transactions={transactions}
+              currentPeriod={currentYYYYMM === todayYYYYMM}
+              pendingIncomeCents={currentYYYYMM === todayYYYYMM ? pendingIncomeCents : undefined}
+            />
+          </motion.div>
+          <motion.div variants={itemVariants} className="space-y-4">
+            <div className="grid grid-cols-4 items-center gap-2 sm:flex" role="group" aria-label="Período dos gráficos">
+              <span className="hidden text-xs font-semibold text-quantum-fgMuted mr-1 sm:inline">Período:</span>
+              {TIME_RANGE_LABELS.map(({ value, label }) => (
+                <button
+                  type="button"
+                  key={value}
+                  onClick={() => setTimeRange(value)}
+                  aria-pressed={timeRange === value}
+                  className={`min-h-11 px-1 py-1.5 sm:px-4 rounded-xl text-xs font-semibold transition-colors border ${
+                    timeRange === value
+                      ? 'bg-quantum-accent/20 text-quantum-accent border-quantum-accent/40'
+                      : 'bg-quantum-card text-quantum-fgMuted border-quantum-border hover:border-quantum-accent/30 hover:text-quantum-fg'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <WealthKPIs kpis={kpis} loading={dashLoading} />
+            <DashboardCharts timelineData={timelineData} categoryData={dashCategoryData} />
+          </motion.div>
+        </>
+      )}
+
+      {/* ── MAPA DE CALOR ─────────────────────────────────────── */}
+      <motion.div variants={itemVariants}>
+        <SurvivalHeatmap transactions={transactions} currentMonth={currentMonth} currentYear={currentYear} />
+      </motion.div>
+
+      </>)}
 
         </Suspense>
         </div>
