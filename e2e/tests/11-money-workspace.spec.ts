@@ -87,7 +87,7 @@ for (const { width, theme } of [{ width: 320, theme: 'dark' }, { width: 1440, th
 
     await main.getByRole('tab', { name: 'Contas', exact: true }).click();
     await expect(nav.getByRole('button', { name: 'Movimentações', exact: true })).toHaveAttribute('aria-current', 'location');
-    await expect(main.getByRole('heading', { name: 'Suas Contas' })).toBeVisible();
+    await expect(main.getByRole('heading', { name: 'Contas', exact: true })).toBeVisible();
     await expect(main.getByRole('region', { name: 'Resumo das contas' })).toBeVisible();
     const account = main.getByRole('button', { name: 'Nova Conta' });
     await checkTarget(account);
@@ -95,6 +95,7 @@ for (const { width, theme } of [{ width: 320, theme: 'dark' }, { width: 1440, th
     await expect(main.getByLabel('Nome da Instituição')).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(main.getByLabel('Nome da Instituição')).toHaveCount(0);
+    await main.getByLabel('Opções de Conta fictícia P7').click();
     await checkTarget(main.getByRole('button', { name: 'Editar Conta fictícia P7' }));
     await testInfo.attach(`contas-${theme}`, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' });
 
@@ -104,7 +105,7 @@ for (const { width, theme } of [{ width: 320, theme: 'dark' }, { width: 1440, th
     await expect(main.getByText('Fatura atual', { exact: true })).toBeVisible();
     await expect(main.getByText('Saldo a conferir em faturas fechadas', { exact: true })).toBeVisible();
     await expect(main.getByText(/200,03/)).toBeVisible();
-    await expect(main.getByText('Não confirmado', { exact: true })).toHaveCount(2);
+    await expect(main.getByText('Não confirmado', { exact: true })).toHaveCount(1);
     await expect(main.getByText('Margem Segura', { exact: true })).toHaveCount(0);
     const newCard = main.getByRole('button', { name: 'Novo Cartão' });
     await checkTarget(newCard);

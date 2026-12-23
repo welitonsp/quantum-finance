@@ -64,6 +64,7 @@ export default function ShoppingPage({ uid, transactions = NO_TRANSACTIONS }: Pr
   const aliasMemory = useProductAliasMemory(uid);
   const { resumoMensal, salvar: salvarTributos } = useNfceTributos(uid);
   const [showForm, setShowForm] = useState(false);
+  const [showDone, setShowDone] = useState(false);
   const [showNfceImport, setShowNfceImport] = useState(false);
   const [selectedListId, setSelectedListId] = useState<string | null>(null);
   const [priceHistoryProduct, setPriceHistoryProduct] = useState<string | null>(null);
@@ -159,6 +160,12 @@ export default function ShoppingPage({ uid, transactions = NO_TRANSACTIONS }: Pr
   // Stats
   const resumoPrecos = useMemo(() => resumirPrecos(observations), [observations]);
   const openCount = lists.filter((l) => l.status !== 'done').length;
+  const doneLists = lists.filter((l) => l.status === 'done');
+  // Em andamento primeiro; as concluídas só ocupam a tela quando não há lista aberta.
+  const visibleLists = [
+    ...lists.filter((l) => l.status === 'in_progress'), ...lists.filter((l) => l.status === 'open'),
+    ...(showDone || openCount === 0 ? doneLists : []),
+  ];
   const totalEstimated = lists
     .filter((l) => l.status !== 'done')
     .reduce((acc, l) => acc + l.estimatedTotalCents, 0) as Centavos;
@@ -194,7 +201,7 @@ export default function ShoppingPage({ uid, transactions = NO_TRANSACTIONS }: Pr
         <div className="min-w-0">
           <h1 className="text-2xl font-semibold text-quantum-fg flex items-center gap-2">
             <ShoppingCart className="text-blue-400" size={26} />
-            Compras Inteligentes
+            Compras
           </h1>
           <p className="text-quantum-muted text-sm mt-1">
             Planeje suas compras e acompanhe gastos reais vs estimados
@@ -239,46 +246,13 @@ export default function ShoppingPage({ uid, transactions = NO_TRANSACTIONS }: Pr
         </div>
       )}
 
-      {!budgetsLoading && (
-        <MarketBudgetCard summary={marketSummary} monthLabel={monthName(month)} onSave={handleSaveMarketBudget} />
-      )}
-
-      {observations.length > 0 && (
-        <CestaNoTempoCard
-          restock={restock}
-          inflation={inflation}
-          official={officialComparison}
-          onCreateRestockList={handleCreateRestockList}
-        />
-      )}
-
-      <PackageCompareCard comparisons={packageComparisons} />
-
-      <ImpostosDasComprasCard resumo={resumoMensal} />
-
-      {/* Radar de Compras — sinal acionável (economia + altas) sobre notas reais */}
-      <ShoppingRadarCard
-        observations={observations}
-        onShowPriceHistory={handleShowPriceHistory}
-      />
-
-      {/* Inteligência de preços (aparece quando há observações registradas) */}
-      <PriceIntelligencePanel
-        observations={observations}
-        activeList={lists.find((l) => l.status !== 'done' && l.items.length > 0) ?? null}
-        onShowPriceHistory={handleShowPriceHistory}
-      />
-
-      {referenceReady && <ProductIdentityPanel observations={observations} aliases={aliasMemory.ready ? aliasMemory.aliases : undefined} />}
-      <ProductAliasMemoryPanel memory={aliasMemory} />
-
-      {/* Lists */}
+      {/* A lista em aberto vem antes das análises: é o que se usa no mercado. */}
       {loading ? (
         <div className="flex justify-center py-12">
           <div className="w-6 h-6 rounded-full border-2 border-blue-500/30 border-t-blue-500 animate-spin" />
         </div>
       ) : lists.length === 0 ? (
-        <div className="text-center py-16 space-y-3">
+        <div className="text-center py-8 space-y-3">
           <ShoppingCart size={40} className="text-quantum-border mx-auto" />
           <p className="text-quantum-muted">Nenhuma lista criada ainda.</p>
           <button
@@ -291,10 +265,7 @@ export default function ShoppingPage({ uid, transactions = NO_TRANSACTIONS }: Pr
       ) : (
         <div className="space-y-3">
           {/* Active lists first, done at bottom */}
-          {[...lists].sort((a, b) => {
-            const order = { open: 0, in_progress: 1, done: 2 };
-            return order[a.status] - order[b.status];
-          }).map((list) => {
+          {visibleLists.map((list) => {
             const checkedCount = list.items.filter((it) => it.checked).length;
             const totalItems = list.items.length;
             return (
@@ -361,8 +332,47 @@ export default function ShoppingPage({ uid, transactions = NO_TRANSACTIONS }: Pr
               </div>
             );
           })}
+          {doneLists.length > 0 && openCount > 0 && (
+            <button type="button" aria-expanded={showDone} onClick={() => setShowDone(v => !v)}
+              className="min-h-11 text-sm font-semibold text-quantum-accent">
+              {showDone ? 'Ocultar' : 'Ver'} {doneLists.length === 1 ? '1 lista concluída' : `${doneLists.length} listas concluídas`}
+            </button>
+          )}
         </div>
       )}
+
+      {!budgetsLoading && (
+        <MarketBudgetCard summary={marketSummary} monthLabel={monthName(month)} onSave={handleSaveMarketBudget} />
+      )}
+
+      {observations.length > 0 && (
+        <CestaNoTempoCard
+          restock={restock}
+          inflation={inflation}
+          official={officialComparison}
+          onCreateRestockList={handleCreateRestockList}
+        />
+      )}
+
+      <PackageCompareCard comparisons={packageComparisons} />
+
+      <ImpostosDasComprasCard resumo={resumoMensal} />
+
+      {/* Radar de Compras — sinal acionável (economia + altas) sobre notas reais */}
+      <ShoppingRadarCard
+        observations={observations}
+        onShowPriceHistory={handleShowPriceHistory}
+      />
+
+      {/* Inteligência de preços (aparece quando há observações registradas) */}
+      <PriceIntelligencePanel
+        observations={observations}
+        activeList={lists.find((l) => l.status !== 'done' && l.items.length > 0) ?? null}
+        onShowPriceHistory={handleShowPriceHistory}
+      />
+
+      {referenceReady && <ProductIdentityPanel observations={observations} aliases={aliasMemory.ready ? aliasMemory.aliases : undefined} />}
+      <ProductAliasMemoryPanel memory={aliasMemory} />
 
       {/* Modals */}
       {showForm && (

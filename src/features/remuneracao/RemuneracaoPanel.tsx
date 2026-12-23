@@ -9,6 +9,7 @@ import PayrollDeductionsReview from './PayrollDeductionsReview';
 import PayslipOverview from './PayslipOverview';
 import PayrollSavePanel from './PayrollSavePanel';
 import AnnualPayrollSavePanel from './AnnualPayrollSavePanel';
+import PayrollExample from './PayrollExample';
 import SavedPayrollView from './SavedPayrollView';
 import PayrollHistoryPanel from './PayrollHistoryPanel';
 import { DATA_BACKEND } from '../../shared/config/backend';
@@ -226,6 +227,7 @@ function Reader({ uid, mode, onOpenInIR, onSwitchMode }: {
     {browsing && <SavedPayrollView uid={uid} mode={mode} onOpenInIR={onOpenInIR} />}
     {!browsing && state.type === 'idle' && <article className={moduleCard}>
       <ModuleEmpty icon={mode === 'monthly' ? FileText : ChartColumn} message={copy.idle} />
+      <div className="px-4 pb-6"><PayrollExample mode={mode} /></div>
     </article>}
     {document?.kind === 'annual' && <AnnualDocument uid={uid} payroll={document.preview} onOpenInIR={onOpenInIR} onSaved={() => setHistoryVersion(v => v + 1)} />}
     {preview && <div className="mt-4 space-y-4">

@@ -33,7 +33,7 @@ test('portabilidade preserva o núcleo financeiro mas não o histórico interno,
   await page.keyboard.press('Control+k');
   const palette = page.getByRole('searchbox', { name: 'Paleta de Comandos' });
   await expect(palette).toBeFocused();
-  await palette.fill('Cofre & Governança');
+  await palette.fill('Governança');
   await page.keyboard.press('Enter');
   await page.getByRole('tab', { name: 'Privacidade e meus dados', exact: true }).click();
   const button = page.getByRole('button', { name: 'Baixar meus dados' });

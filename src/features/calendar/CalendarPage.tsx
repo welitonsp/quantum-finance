@@ -1,4 +1,4 @@
-import { scheduledDueDate } from '../simulation/recurringDueDate';
+import { nextPendingRecurringDueDate, scheduledDueDate } from '../simulation/recurringDueDate';
 import { PageHeader } from '../../shared/components/ui/PageHeader';
 import { useState, useMemo } from 'react';
 import { ChevronLeft, ChevronRight, CalendarDays, Repeat, CreditCard, Target } from 'lucide-react';
@@ -9,6 +9,7 @@ import { MoneyDisplay } from '../../shared/components/ui';
 import type { Centavos } from '../../shared/types/money';
 import type { LucideIcon } from 'lucide-react';
 import { moduleCard } from '../../shared/components/ui/ModuleLayout';
+import { parseTxDate, todayLocalISO } from '../../shared/lib/txDate';
 
 interface Props { uid: string }
 
@@ -44,15 +45,46 @@ const MESES = [
 
 const DIAS_SEMANA = ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'] as const;
 
+/** Dia 31 em mês curto cai no último dia. */
+function dayInMonth(year: number, month: number, day: number): Date {
+  return new Date(year, month, Math.min(day, new Date(year, month + 1, 0).getDate()));
+}
+
 export default function CalendarPage({ uid }: Props) {
   const today = new Date();
-  const [year,        setYear]        = useState(today.getFullYear());
-  const [month,       setMonth]       = useState(today.getMonth());
-  const [selectedDay, setSelectedDay] = useState<number | null>(today.getDate());
+  // null = a pessoa ainda não navegou: a tela segue o próximo vencimento.
+  const [picked, setPicked] = useState<{ year: number; month: number; day: number | null } | null>(null);
 
   const { recurringTasks } = useRecurring(uid);
   const { cards }          = useCreditCards(uid);
   const { goals }          = useGoals(uid);
+
+  const todayKey = todayLocalISO(today);
+  const nextDue = useMemo(() => {
+    const start = parseTxDate(todayKey);
+    start.setHours(0, 0, 0, 0);
+    const dues: { date: Date; label: string }[] = [];
+    for (const task of recurringTasks) {
+      if (!task.active || task.type === 'entrada' || task.type === 'receita') continue;
+      const date = nextPendingRecurringDueDate(start, task);
+      if (date) dues.push({ date, label: task.description });
+    }
+    for (const card of cards) {
+      if (!card.active) continue;
+      const thisMonth = dayInMonth(start.getFullYear(), start.getMonth(), card.dueDay);
+      dues.push({
+        date: thisMonth >= start ? thisMonth : dayInMonth(start.getFullYear(), start.getMonth() + 1, card.dueDay),
+        label: `Fatura ${card.name}`,
+      });
+    }
+    return dues.sort((a, b) => a.date.getTime() - b.date.getTime())[0] ?? null;
+  }, [recurringTasks, cards, todayKey]);
+
+  const focus = nextDue?.date ?? today;
+  const { year, month, day: selectedDay } = picked
+    ?? { year: focus.getFullYear(), month: focus.getMonth(), day: focus.getDate() };
+  const showingNextDue = nextDue !== null && year === nextDue.date.getFullYear()
+    && month === nextDue.date.getMonth() && selectedDay === nextDue.date.getDate();
 
   const daysInMonth    = new Date(year, month + 1, 0).getDate();
   const firstDayOfWeek = new Date(year, month, 1).getDay();
@@ -85,13 +117,13 @@ export default function CalendarPage({ uid }: Props) {
 
     for (const card of cards) {
       if (!card.active) continue;
-      push(card.dueDay, {
+      push(Math.min(card.dueDay, daysInMonth), {
         id:          `bill-${card.id}`,
         kind:        'bill-due',
         label:       `Fatura ${card.name}`,
         amountCents: 0 as Centavos,
       });
-      push(card.closingDay, {
+      push(Math.min(card.closingDay, daysInMonth), {
         id:          `close-${card.id}`,
         kind:        'bill-closing',
         label:       `Fechamento ${card.name}`,
@@ -116,15 +148,9 @@ export default function CalendarPage({ uid }: Props) {
     return map;
   }, [year, month, daysInMonth, recurringTasks, cards, goals]);
 
-  const prevMonth = () => {
-    if (month === 0) { setYear(y => y - 1); setMonth(11); }
-    else               setMonth(m => m - 1);
-    setSelectedDay(null);
-  };
-  const nextMonth = () => {
-    if (month === 11) { setYear(y => y + 1); setMonth(0); }
-    else                setMonth(m => m + 1);
-    setSelectedDay(null);
+  const goToMonth = (step: number) => {
+    const target = new Date(year, month + step, 1);
+    setPicked({ year: target.getFullYear(), month: target.getMonth(), day: null });
   };
 
   const isToday = (day: number) =>
@@ -140,20 +166,31 @@ export default function CalendarPage({ uid }: Props) {
         subtitle="Vencimentos, fechamentos de cartão e prazos de metas"
       />
 
+      {nextDue && (
+        <div className={`${moduleCard} flex flex-wrap items-center justify-between gap-2 p-4`}>
+          <p className="min-w-0 break-words text-sm text-quantum-fgMuted">
+            Próximo vencimento: <strong className="font-semibold text-quantum-fg">{nextDue.label}, {nextDue.date.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}</strong>
+          </p>
+          {!showingNextDue && (
+            <button type="button" onClick={() => setPicked(null)} className="min-h-11 text-sm font-semibold text-quantum-accent">Ir para o dia</button>
+          )}
+        </div>
+      )}
+
       {/* Navegação */}
       <div className="flex items-center justify-between">
         <button
-          onClick={prevMonth}
+          onClick={() => goToMonth(-1)}
           aria-label="Mês anterior"
-          className="p-2 rounded-xl bg-quantum-card border border-quantum-border hover:border-quantum-accent/40 text-quantum-fgMuted hover:text-quantum-fg transition-colors"
+          className="grid h-11 w-11 place-items-center rounded-xl bg-quantum-card border border-quantum-border hover:border-quantum-accent/40 text-quantum-fgMuted hover:text-quantum-fg transition-colors"
         >
           <ChevronLeft className="w-5 h-5" />
         </button>
         <h2 className="text-lg font-semibold text-quantum-fg">{MESES[month]} {year}</h2>
         <button
-          onClick={nextMonth}
+          onClick={() => goToMonth(1)}
           aria-label="Próximo mês"
-          className="p-2 rounded-xl bg-quantum-card border border-quantum-border hover:border-quantum-accent/40 text-quantum-fgMuted hover:text-quantum-fg transition-colors"
+          className="grid h-11 w-11 place-items-center rounded-xl bg-quantum-card border border-quantum-border hover:border-quantum-accent/40 text-quantum-fgMuted hover:text-quantum-fg transition-colors"
         >
           <ChevronRight className="w-5 h-5" />
         </button>
@@ -193,7 +230,7 @@ export default function CalendarPage({ uid }: Props) {
               return (
                 <button
                   key={i}
-                  onClick={() => isValid && setSelectedDay(prev => prev === day ? null : day)}
+                  onClick={() => isValid && setPicked({ year, month, day: selectedDay === day ? null : day })}
                   disabled={!isValid}
                   aria-hidden={!isValid || undefined}
                   className={[

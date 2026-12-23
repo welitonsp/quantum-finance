@@ -64,7 +64,7 @@ describe('CommandPalette — foco do input ao abrir', () => {
     expect(options[5]).toHaveAttribute('aria-selected', 'true');
 
     const input = screen.getByRole('searchbox', { name: 'Paleta de Comandos' });
-    fireEvent.change(input, { target: { value: 'Cofre & Governança' } });
+    fireEvent.change(input, { target: { value: 'Governança' } });
     fireEvent.keyDown(input, { key: 'Enter' });
     expect(setCurrentPage).toHaveBeenCalledExactlyOnceWith('cofre');
   });

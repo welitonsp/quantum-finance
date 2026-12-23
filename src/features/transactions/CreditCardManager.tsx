@@ -52,97 +52,7 @@ function formatCompetencia(competencia: string): string {
   return `${COMPETENCIA_MESES[idx] ?? '???'}/${year ?? ''}`;
 }
 
-// ─── CardVisual ───────────────────────────────────────────────────────────────
-function CardVisual({ card, limitNeedsReview, invoicesReady }: {
-  card: CreditCardWithMetrics;
-  limitNeedsReview: boolean;
-  invoicesReady: boolean;
-}) {
-  const { metrics } = card;
-  const color = card.color ?? '#00E68A';
-
-  const alertColors = {
-    safe:     { bar: color,     text: 'text-emerald-400' },
-    warning:  { bar: '#FFB800', text: 'text-yellow-400'  },
-    critical: { bar: '#FF4757', text: 'text-red-400'     },
-  } as const;
-  const ac = alertColors[metrics.alertLevel] ?? alertColors.safe;
-
-  return (
-    <div
-      // Fundo sempre escuro: `dark` mantém os tons de texto claros também no tema claro.
-      className="dark relative w-full rounded-2xl p-4 sm:p-5 overflow-hidden select-none"
-      style={{
-        background:  `linear-gradient(135deg, rgba(19,26,42,0.95) 0%, rgba(10,14,23,0.99) 100%)`,
-        border:      `1px solid ${color}30`,
-        boxShadow:   `0 8px 32px rgba(0,0,0,0.4), 0 0 20px ${color}15, inset 0 1px 0 rgba(255,255,255,0.05)`,
-      }}
-    >
-      <div className="absolute inset-0 pointer-events-none overflow-hidden">
-        <div className="hidden absolute -top-8 -right-8 w-40 h-40 rounded-full blur-3xl opacity-20" style={{ background: color }} />
-        <div className="hidden absolute -bottom-8 -left-8 w-32 h-32 rounded-full blur-3xl opacity-10" style={{ background: color }} />
-        <svg className="absolute inset-0 w-full h-full opacity-5" viewBox="0 0 400 252">
-          <path d="M0 100 Q200 50 400 100" stroke="white" strokeWidth="1" fill="none" />
-          <path d="M0 150 Q200 100 400 150" stroke="white" strokeWidth="0.5" fill="none" />
-        </svg>
-      </div>
-
-      <div className="relative z-10 flex min-w-0 flex-col gap-3">
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0">
-            <p className="text-xs font-medium text-slate-300">
-              Quantum Finance
-            </p>
-            <p className="break-words text-base font-semibold text-white mt-0.5">{card.name}</p>
-          </div>
-          <div className="p-2 rounded-xl" style={{ background: `${color}20`, border: `1px solid ${color}30` }}>
-            <CreditCard className="w-5 h-5" style={{ color }} />
-          </div>
-        </div>
-
-        <div className="flex items-center gap-3">
-          <div className="w-9 h-7 rounded-md border-2 opacity-60" style={{ borderColor: `${color}60`, background: `${color}15` }} />
-          <div className="h-0.5 w-12 opacity-20" style={{ background: color }} />
-          <div className="h-0.5 w-8 opacity-10"  style={{ background: color }} />
-        </div>
-
-        <div>
-          {invoicesReady && (
-            <>
-              <div className="flex justify-between text-xs mb-1.5">
-                <span className="text-slate-300">Uso da fatura atual</span>
-                <span className={`font-semibold font-mono ${ac.text}`}>{formatPercent(metrics.compromisso, 1)}</span>
-              </div>
-              <div className="w-full h-1.5 rounded-full overflow-hidden mb-3" style={{ background: 'rgba(255,255,255,0.08)' }}>
-                <motion.div
-                  initial={{ width: 0 }}
-                  animate={{ width: `${metrics.compromisso}%` }}
-                  transition={{ duration: 1, ease: 'easeOut' }}
-                  className="h-full rounded-full"
-                  style={{ background: ac.bar }}
-                />
-              </div>
-            </>
-          )}
-          <div className="grid grid-cols-2 gap-2">
-            <div>
-              <p className="text-xs text-slate-300 mb-0.5">Limite estimado</p>
-              <p className="break-words text-sm font-semibold font-mono text-white">
-                {!invoicesReady || limitNeedsReview ? 'Não confirmado' : formatCurrency(fromCentavos(metrics.effectiveAvailableCents))}
-              </p>
-            </div>
-            <div className="text-right">
-              <p className="text-xs text-slate-300 mb-0.5">Limite Total</p>
-              <p className="break-words text-sm font-semibold font-mono text-white">
-                {formatCurrency(fromCentavos(metrics.limitCents))}
-              </p>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
+const USE_BAR = { safe: 'var(--q-accent)', warning: '#FFB800', critical: '#FF4757' } as const;
 
 // ─── PayInvoiceModal ──────────────────────────────────────────────────────────
 interface PayInvoiceModalProps {
@@ -497,7 +407,7 @@ export default function CreditCardManager({
   return (
     <div className="space-y-6">
       <FinanceWorkspaceHeader
-        title="Cartões de Crédito"
+        title="Cartões"
         icon={CreditCard}
         description="Acompanhe as faturas pelos seus lançamentos. O emissor confirma o limite disponível."
         action={(
@@ -565,9 +475,11 @@ export default function CreditCardManager({
                 transition={{ delay: i * 0.07 }}
                 className="min-w-0 space-y-3"
               >
-                <CardVisual card={card} limitNeedsReview={balanceToReview > 0} invoicesReady={invoicesReady && !paymentNeedsReview} />
-
                 <div className={`${moduleCard} p-4 space-y-3`}>
+                  <div className="flex items-center gap-2">
+                    <CreditCard aria-hidden="true" className="h-5 w-5 shrink-0" style={{ color: card.color ?? '#00E68A' }} />
+                    <h3 className="min-w-0 break-words text-base font-semibold text-quantum-fg">{card.name}</h3>
+                  </div>
                   {paymentNeedsReview && (
                     <p role="status" className="text-xs text-quantum-fgMuted">
                       Pagamento agendado ou com data inválida. Confira a data em Movimentações antes de consultar a fatura, estimar o limite ou registrar outro pagamento.
@@ -575,36 +487,13 @@ export default function CreditCardManager({
                   )}
                   {invoicesReady && !paymentNeedsReview && (
                     <>
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                          {alertIcon(balanceToReview > 0 ? 'warning' : card.metrics.alertLevel)}
-                          <span className="text-xs font-semibold text-quantum-fg">
-                            {balanceToReview > 0 ? 'Limite a conferir'
-                              : card.metrics.alertLevel === 'critical' ? 'Uso muito alto'
-                                : card.metrics.alertLevel === 'warning' ? 'Uso alto'
-                                  : 'Uso calculado'}
-                          </span>
-                        </div>
+                      <div>
+                        <p className="text-xs text-quantum-fgMuted">Fatura atual</p>
+                        <p className="break-words text-3xl font-semibold tabular-nums tracking-tight text-quantum-fg">{formatCurrency(fromCentavos(card.metrics.faturaCents))}</p>
                         {openDueDate && (
-                          <span className="text-xs text-quantum-fgMuted">Fatura aberta · vence {formatDiaMes(openDueDate)}</span>
+                          <p className="mt-1 text-sm font-medium text-quantum-fg">Fatura aberta · vence {formatDiaMes(openDueDate)}</p>
                         )}
                       </div>
-
-                      <div className="grid grid-cols-2 gap-2 text-center sm:grid-cols-3">
-                        <div className="bg-quantum-bgSecondary rounded-xl p-2.5">
-                          <p className="text-xs text-quantum-fgMuted mb-1">Fatura atual</p>
-                          <p className="break-words text-xs font-semibold text-quantum-fg font-mono">{formatCurrency(fromCentavos(card.metrics.faturaCents))}</p>
-                        </div>
-                        <div className="bg-quantum-bgSecondary rounded-xl p-2.5">
-                          <p className="text-xs text-quantum-fgMuted mb-1">Limite estimado</p>
-                          <p className="break-words text-xs font-semibold text-quantum-fg font-mono">{balanceToReview > 0 ? 'Não confirmado' : formatCurrency(fromCentavos(card.metrics.effectiveAvailableCents))}</p>
-                        </div>
-                        <div className="bg-quantum-bgSecondary rounded-xl p-2.5">
-                          <p className="text-xs text-quantum-fgMuted mb-1">Fechamento</p>
-                          <p className="text-xs font-semibold text-quantum-fg">Dia {card.closingDay}</p>
-                        </div>
-                      </div>
-
                       {balanceToReview > 0 && (
                         <div className="rounded-xl border border-quantum-border bg-quantum-bgSecondary p-2.5 text-xs">
                           <div className="flex flex-wrap items-center justify-between gap-1.5">
@@ -621,6 +510,32 @@ export default function CreditCardManager({
                           <span className="break-words text-xs font-semibold text-quantum-fg font-mono">{formatCurrency(fromCentavos(card.metrics.closedInvoiceCents ?? 0))}</span>
                         </div>
                       )}
+
+                      {card.metrics.invoicePaymentOptions.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => { setPayingMonth(undefined); setPayingCardId(card.id); }}
+                          className={`${modulePrimaryButton} min-h-11 w-full`}
+                        >
+                          <Banknote className="h-4 w-4" aria-hidden="true" /> Pagar fatura
+                        </button>
+                      )}
+
+                      <div>
+                        <div className="flex items-center justify-between gap-2 text-xs">
+                          <span className="flex items-center gap-1.5 text-quantum-fg">
+                            {alertIcon(balanceToReview > 0 ? 'warning' : card.metrics.alertLevel)}
+                            {balanceToReview > 0 ? 'Limite a conferir'
+                              : card.metrics.alertLevel === 'critical' ? 'Uso muito alto'
+                                : card.metrics.alertLevel === 'warning' ? 'Uso alto'
+                                  : 'Uso do limite'}
+                          </span>
+                          <span className="font-semibold tabular-nums text-quantum-fg">{formatPercent(card.metrics.compromisso, 1)}</span>
+                        </div>
+                        <div aria-hidden="true" className="mt-1.5 h-2 overflow-hidden rounded-full bg-quantum-bgSecondary">
+                          <div className="h-full rounded-full" style={{ width: `${Math.min(100, card.metrics.compromisso)}%`, background: USE_BAR[card.metrics.alertLevel] ?? USE_BAR.safe }} />
+                        </div>
+                      </div>
 
                       {card.metrics.futureInvoices.length > 0 && (
                         <div className="bg-quantum-bgSecondary/60 rounded-xl p-2.5 space-y-1.5">
@@ -644,6 +559,23 @@ export default function CreditCardManager({
                     </>
                   )}
 
+                  <dl className="grid grid-cols-3 gap-2 text-xs">
+                    <div className="min-w-0">
+                      <dt className="text-quantum-fgMuted">Limite estimado</dt>
+                      <dd className="break-words font-semibold tabular-nums text-quantum-fg">
+                        {!invoicesReady || paymentNeedsReview || balanceToReview > 0 ? 'Não confirmado' : formatCurrency(fromCentavos(card.metrics.effectiveAvailableCents))}
+                      </dd>
+                    </div>
+                    <div className="min-w-0">
+                      <dt className="text-quantum-fgMuted">Limite total</dt>
+                      <dd className="break-words font-semibold tabular-nums text-quantum-fg">{formatCurrency(fromCentavos(card.metrics.limitCents))}</dd>
+                    </div>
+                    <div className="min-w-0">
+                      <dt className="text-quantum-fgMuted">Fechamento</dt>
+                      <dd className="font-semibold text-quantum-fg">Dia {card.closingDay}</dd>
+                    </div>
+                  </dl>
+
                   <div className="flex flex-wrap gap-2">
                     {invoicesReady && !paymentNeedsReview && (
                       <button
@@ -655,17 +587,9 @@ export default function CreditCardManager({
                         <Receipt className="w-3.5 h-3.5" aria-hidden="true" /> Ver faturas
                       </button>
                     )}
-                    {invoicesReady && !paymentNeedsReview && card.metrics.invoicePaymentOptions.length > 0 && (
-                      <button
-                        onClick={() => { setPayingMonth(undefined); setPayingCardId(card.id); }}
-                        className="flex min-h-11 flex-1 basis-auto items-center justify-center gap-1.5 px-2 py-2 bg-blue-500/10 border border-blue-500/20 rounded-xl text-xs text-blue-400 hover:text-blue-300 hover:border-blue-400/40 transition-colors"
-                      >
-                        <Banknote className="w-3.5 h-3.5" /> Pagar fatura
-                      </button>
-                    )}
                     <button
                       onClick={() => { setEditingCard(card); setShowForm(false); }}
-                      className="flex min-h-11 flex-1 basis-auto items-center justify-center gap-1.5 px-2 py-2 bg-quantum-bgSecondary border border-quantum-border rounded-xl text-xs text-quantum-fgMuted hover:text-quantum-fg hover:border-quantum-accent/30 transition-colors"
+                      className="inline-flex min-h-11 items-center justify-center gap-1.5 px-2 text-xs font-medium text-quantum-fgMuted transition-colors hover:text-quantum-fg"
                     >
                       <Edit2 className="w-3.5 h-3.5" /> Editar
                     </button>
@@ -681,7 +605,7 @@ export default function CreditCardManager({
                         type="button"
                         onClick={() => setDeletingId(card.id)}
                         aria-label={`Excluir cartão ${card.name}`}
-                        className="flex min-h-11 basis-full items-center justify-center gap-1.5 rounded-xl border border-quantum-border bg-quantum-bgSecondary px-3 py-2 text-xs text-quantum-fgMuted transition-colors hover:border-red-500/40 hover:text-quantum-fg focus-visible:outline focus-visible:outline-2 focus-visible:outline-quantum-accent sm:basis-auto"
+                        className="inline-flex min-h-11 items-center justify-center gap-1.5 px-2 text-xs font-medium text-quantum-fgMuted transition-colors hover:text-quantum-fg focus-visible:outline focus-visible:outline-2 focus-visible:outline-quantum-accent"
                       >
                         <Trash2 aria-hidden="true" className="h-3.5 w-3.5" /> Excluir
                       </button>

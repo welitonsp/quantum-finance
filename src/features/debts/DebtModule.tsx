@@ -292,9 +292,9 @@ function DebtRow({ debt, onMarkPaid, onAbate, onDelete, isProcessing, historyUid
   return (
     <div className={`rounded-xl border p-4 ${STATUS_CLASSES[color]} transition-colors`}>
       <div className="flex items-start justify-between gap-3 flex-wrap">
-        <div className="flex-1 min-w-0">
+        <div className="min-w-0 grow basis-full sm:basis-0">
           <div className="flex items-center gap-2 mb-0.5 flex-wrap">
-            <span className="font-semibold text-quantum-fg truncate">{debt.name}</span>
+            <span className="break-words font-semibold text-quantum-fg">{debt.name}</span>
             <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${BADGE_CLASSES[color]}`}>
               {CATEGORY_LABELS[debt.category]}
             </span>
@@ -306,13 +306,13 @@ function DebtRow({ debt, onMarkPaid, onAbate, onDelete, isProcessing, historyUid
           </div>
           <p className="text-xs text-quantum-fgMuted">{debt.creditor}</p>
         </div>
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2">
           {!isPaid && onAbate && debt.remainingCents > 0 && (
             <button
               type="button"
               onClick={() => onAbate(debt)}
               disabled={isProcessing}
-              className="flex items-center gap-1 px-3 py-1.5 rounded-xl border border-blue-500/40 text-blue-400 hover:bg-blue-500/10 text-xs font-semibold transition-colors disabled:opacity-50"
+              className="flex min-h-11 items-center gap-1 px-3 py-1.5 rounded-xl border border-blue-500/40 text-blue-400 hover:bg-blue-500/10 text-xs font-semibold transition-colors disabled:opacity-50"
             >
               <MinusCircle className="w-3.5 h-3.5" aria-hidden="true" /> Abater pagamento
             </button>
@@ -322,7 +322,7 @@ function DebtRow({ debt, onMarkPaid, onAbate, onDelete, isProcessing, historyUid
               onClick={() => onMarkPaid(debt)}
               disabled={isProcessing}
               title="Registrar pagamento"
-              className="p-2 rounded-xl text-quantum-accent hover:bg-quantum-accent/10 transition-colors disabled:opacity-50"
+              className="grid h-11 w-11 place-items-center rounded-xl text-quantum-accent hover:bg-quantum-accent/10 transition-colors disabled:opacity-50"
             >
               <CheckCircle2 className="w-4 h-4" />
             </button>
@@ -331,7 +331,7 @@ function DebtRow({ debt, onMarkPaid, onAbate, onDelete, isProcessing, historyUid
             onClick={() => onDelete(debt)}
             disabled={isProcessing}
             title="Excluir dívida"
-            className="p-2 rounded-xl text-red-400 hover:bg-red-500/10 transition-colors disabled:opacity-50"
+            className="grid h-11 w-11 place-items-center rounded-xl text-red-400 hover:bg-red-500/10 transition-colors disabled:opacity-50"
           >
             <Trash2 className="w-4 h-4" />
           </button>
@@ -617,7 +617,7 @@ export default function DebtModule({ uid, cards, cardsStatus, transactions }: Pr
     <ModulePage>
       <ModuleHeader
         icon={TrendingDown}
-        title="Controle de Dívidas"
+        title="Dívidas"
         subtitle="Gerencie e acompanhe todas as suas dívidas"
         actions={(
           <button type="button" onClick={() => setIsAddOpen(true)} className={modulePrimaryButton}>
@@ -654,11 +654,6 @@ export default function DebtModule({ uid, cards, cardsStatus, transactions }: Pr
         <DebtImportSuggestions uid={historyUid} debts={activeDebts} transactions={transactions} />
       )}
 
-      {/* Plano de quitação (avalanche × bola de neve) */}
-      {activeDebts.length > 0 && (
-        <PayoffPlanner debts={activeDebts} defaultBudgetCents={totalMonthlyPaymentCents} />
-      )}
-
       {/* Debt list */}
       {activeDebts.length === 0 ? (
         <ModuleEmpty
@@ -686,6 +681,11 @@ export default function DebtModule({ uid, cards, cardsStatus, transactions }: Pr
             />
           ))}
         </div>
+      )}
+
+      {/* Plano de quitação depois das dívidas: primeiro o que se deve, depois a estratégia */}
+      {activeDebts.length > 0 && (
+        <PayoffPlanner debts={activeDebts} defaultBudgetCents={totalMonthlyPaymentCents} />
       )}
 
       {/* Paid-off debts */}

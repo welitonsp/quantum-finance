@@ -9,39 +9,17 @@ import type { ImportResult, Transaction } from '../shared/types/transaction';
 import { fromCentavos } from '../shared/types/money';
 import { computeTopBarMetrics, type TopBarMetrics } from '../lib/topBarMetrics';
 import { localToday } from '../lib/burnRate';
+import { PAGE_NAMES } from '../shared/config/pageNames';
 
 // A importação (leitores de arquivo, conferência, modal) fica fora do pacote inicial.
 const ImportButton = lazy(() => import('../features/transactions/ImportButton'));
 
 const PAGE_TITLES: Record<string, string> = {
-  dashboard:          'Hoje',
-  'hoje-metas':       'Hoje',
-  'hoje-saude':       'Hoje',
-  'hoje-projecoes':   'Hoje',
-  history:            'Movimentações',
-  reports:            'Relatórios',
-  accounts:           'Contas',
-  cards:              'Cartões de Crédito',
-  recurring:          'Despesas Fixas',
-  debts:              'Dívidas',
-  simulation:         'Simulação de cenários',
-  gemelo:             'Gêmeo Financeiro',
-  ir:                 'Imposto de Renda',
-  shopping:           'Compras Inteligentes',
-  'purchase-simulator': 'Simulador de Compra',
-  'shared-finance':   'Finanças Compartilhadas',
-  quantum:            'Quantum AI',
-  'anti-tarifa':      'Agente Anti-Tarifa',
-  timeline:           'Timeline Financeira',
-  planning:           'Planejamento',
-  remuneracao:        'Remuneração',
-  'remuneracao-anual': 'Remuneração',
-  patrimonio:         'Patrimônio & Objetivos',
-  copilot:            'Quantum Intelligence',
-  cofre:              'Cofre & Governança',
-  'cofre-ia':         'Cofre & Governança',
-  'cofre-privacidade': 'Cofre & Governança',
-  calendar:           'Calendário Financeiro',
+  ...PAGE_NAMES,
+  // Telas divididas em abas mostram no topo o nome da área.
+  'hoje-metas': PAGE_NAMES.dashboard, 'hoje-saude': PAGE_NAMES.dashboard, 'hoje-projecoes': PAGE_NAMES.dashboard,
+  remuneracao: 'Remuneração', 'remuneracao-anual': 'Remuneração',
+  'cofre-ia': PAGE_NAMES.cofre, 'cofre-privacidade': PAGE_NAMES.cofre,
 };
 
 // Só estas telas leem o mês do topo. Nas outras o seletor não mudava nada e, no

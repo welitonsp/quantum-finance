@@ -83,7 +83,7 @@ export default function IRPage({ uid }: Props) {
         ))}
       </nav>
 
-      <div id="ir-planning" hidden={section !== 'planning'}>
+      <div id="ir-planning" className="space-y-4" hidden={section !== 'planning'}>
         <IncomeReview payroll={payrollPrefill ?? undefined} />
         <AnnualAdjustmentPanel syncDependents history={{ transactions, loading, error, reload }} uid={uid} {...(payrollPrefill ? { prefill: payrollPrefill } : {})} />
       </div>

@@ -92,6 +92,7 @@ try {
   console.log(`PASS: fluxo de alterações do Realtime entregando (sonda após ${probeWrites} gravação/ões).`);
   const totals = page.getByRole('region', { name: 'Resumo das contas' });
   await expect(totals.getByText(/6\.160,00/)).toBeVisible();
+  await page.getByLabel('Opções de Corrente fictícia').click();
   await page.getByRole('button', { name: 'Comparar extrato de Corrente fictícia' }).click();
   const compare = page.getByRole('form', { name: 'Comparação de saldo de Corrente fictícia' });
   const accountDate = await page.evaluate(() => new Date().toLocaleDateString('sv-SE'));

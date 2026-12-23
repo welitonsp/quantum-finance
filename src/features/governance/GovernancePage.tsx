@@ -88,7 +88,7 @@ export default function GovernancePage({ view = 'protecao', uid, onOpenCategorie
     <div className="quantum-page-workspace max-w-5xl mx-auto space-y-6">
       <PageHeader
         icon={ShieldCheck}
-        title="Cofre & Governança"
+        title="Governança"
         subtitle="Privacidade (LGPD), auditoria, histórico de alterações e permissões da IA"
       />
 
