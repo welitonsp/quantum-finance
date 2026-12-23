@@ -52,7 +52,7 @@ export function DropZone({ onFile, fileInputRef }: DropZoneProps) {
           Formatos suportados: <span className="text-quantum-fg font-mono">CSV</span>,{' '}
           <span className="text-quantum-fg font-mono">OFX</span> e{' '}
           <span className="text-quantum-fg font-mono">PDF</span>.
-          Processado localmente — o Motor Gemini categoriza automaticamente.
+          O arquivo é lido no seu aparelho. Se você autorizou a IA, descrições e valores vão ao provedor de IA para sugerir categorias.
         </p>
         <div className="mt-5 flex gap-2">
           {['CSV','OFX','PDF'].map(f => (

@@ -1,4 +1,5 @@
 import type { Transaction } from '../types/transaction';
+import { maskStatementNames } from './statementNames';
 import { getTransactionCentavos } from '../../utils/transactionUtils';
 
 const CPF_RE      = /\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b/g;
@@ -20,7 +21,7 @@ const AGENCIA_RE  = /\b(?:ag\.?|agencia|cc|c\.c\.|conta)\s*[\d./-]+/gi;
 export function maskPII(text: string | undefined | null): string {
   if (!text) return '';
   if (!text || typeof text !== 'string') return text ?? '';
-  return text
+  const masked = text
     .replace(CPF_RE,       '[CPF]')
     .replace(CNPJ_RE,      '[CNPJ]')
     .replace(CNPJ_PURE_RE, '[CNPJ]')
@@ -35,6 +36,7 @@ export function maskPII(text: string | undefined | null): string {
     .replace(TRANSF_RE,          'TRANSFERENCIA BANCARIA')
     .replace(PAGTO_NOME_RE,      'TRANSFERENCIA BANCARIA')
     .replace(AGENCIA_RE,         '[CONTA]');
+  return maskStatementNames(masked);
 }
 
 export function maskTransaction(tx: Transaction): Transaction {
