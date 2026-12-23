@@ -6,8 +6,9 @@
 
 **Situação em 23/12.** Conferidos contra o código e a produção: folha real já salva pela tela (60 meses, RM01) e autenticador real cadastrado (DB01). Os registros mais antigos abaixo que citam esses dois pontos como pendentes estão superados. PRs: [#1119](https://github.com/welitonsp/quantum-finance/pull/1119) (lote de 22 e 23/12) e [#1069](https://github.com/welitonsp/quantum-finance/pull/1069) (grupos, parado).
 
-- [x] **Lote 22 e 23/12 (#1119):** exclusão por período registrada na linha do tempo; reimportar pergunta sobre lançamentos já excluídos; CSV protegido contra fórmula; categoria "Pagamento de Fatura"; bloqueio após 30 minutos sem uso; monitor do app publicado; teste de criar, importar e excluir no Supabase; lista que não atualizava sem tempo real; milhares de consultas de saldo depois de uma importação grande; filtro "Servidor" retirado de Movimentações porque não filtrava a lista.
+- [x] **Lote 22 e 23/12 (#1119):** CSV protegido contra fórmula; categoria "Pagamento de Fatura"; bloqueio após 30 minutos sem uso; monitor do app publicado; teste de criar, importar e excluir no Supabase; lista que não atualizava sem tempo real; milhares de consultas de saldo depois de uma importação grande; filtro "Servidor" retirado de Movimentações porque não filtrava a lista.
   - Medido no Supabase local com 20 mil lançamentos fictícios, em modo de desenvolvimento: a tela abre em cerca de 4 s e o histórico inteiro fica pronto em cerca de 30 a 45 s, em segundo plano.
+- [ ] **Exclusão registrada e reimportação de excluídos:** código pronto, em PR separado. Depende de o dono aplicar a migration `20261223010000` no banco antes do merge.
 - [ ] **Backup (dono):** a automação está pronta e nunca rodou. Falta ligar `QF_BACKUP_ENABLED` e os segredos ([roteiro](QUANTUM-BACKUP-RECOVERY.md)).
 - [ ] **CORS da função `quantum-ai` (decisão do dono):** produção aceita qualquer origem; o repositório tem a versão restrita.
 - [ ] **Senhas vazadas no Supabase (dono):** a proteção do painel depende do plano pago. O app já faz a própria conferência.

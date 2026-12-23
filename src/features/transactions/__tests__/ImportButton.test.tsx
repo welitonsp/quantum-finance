@@ -616,8 +616,6 @@ describe('ImportButton — ajuste de saldo OFX', () => {
     const save = vi.fn();
     await openStatement([first], [{ ...first, id: 'anterior', accountId: 'acc-a', isDeleted: deleted }], save);
     if (deleted) {
-      historyMock.mockResolvedValueOnce({ status: 'complete', rows: [{ ...first, id: 'anterior', accountId: 'acc-a', isDeleted: true }] });
-      fireEvent.click(await screen.findByRole('button', { name: 'Deixar de fora' }));
       expect(await screen.findByText(/O saldo não será ajustado/)).toBeVisible();
       expect(screen.queryByRole('button', { name: 'Ajustar saldo' })).not.toBeInTheDocument();
     } else {
@@ -626,29 +624,6 @@ describe('ImportButton — ajuste de saldo OFX', () => {
     }
     expect(save).not.toHaveBeenCalled();
     if (deleted) expect(balanceMock).not.toHaveBeenCalled();
-  });
-});
-
-describe('Extrato com lançamento que a pessoa já excluiu', () => {
-  it('pergunta antes e só importa de novo quando a pessoa pede', async () => {
-    accountsMock.mockReturnValue([]);
-    cardsMock.mockReturnValue([]);
-    const row = { id: 'padaria', description: 'Padaria Fictícia', value_cents: 500, type: 'saida',
-      category: 'Outros', date: '2026-01-03', source: 'csv' };
-    parseMock.mockResolvedValue([row]);
-    const save = vi.fn().mockResolvedValue({ added: 1, duplicates: 0 });
-    render(<ImportButton uid="uid-test" onImportTransactions={save}
-      existingTransactions={[{ ...row, id: 'antigo', isDeleted: true } as never]} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Importar arquivo de extrato' }));
-    fireEvent.drop(screen.getByRole('button', { name: 'Importar arquivo de extrato bancário' }), {
-      dataTransfer: { files: [new File(['fictício'], 'ficticio.csv', { type: 'text/csv' })] },
-    });
-    fireEvent.click(await screen.findByRole('button', { name: 'Conferir extrato' }));
-    expect(await screen.findByText('Você já excluiu 1 lançamento deste arquivo.')).toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: 'Importar de novo' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Revisar vínculos' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Importar 1 transação' }));
-    await waitFor(() => expect(save).toHaveBeenCalledOnce());
   });
 });
 

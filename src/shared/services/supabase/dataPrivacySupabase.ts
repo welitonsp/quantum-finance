@@ -9,7 +9,6 @@ import type { DataProcessingEventType, DataProcessingLogEntry } from '../DataPro
 export const EXPORTABLE_TABLES: ReadonlyArray<{ table: string; order: string | readonly string[] }> = [
   { table: 'transactions', order: 'id' },
   { table: 'transaction_history', order: 'id' },
-  { table: 'transaction_purges', order: 'id' },
   { table: 'accounts', order: 'id' },
   { table: 'account_history', order: 'id' },
   { table: 'credit_cards', order: 'id' },

@@ -69,15 +69,6 @@ describe('mapAuditTimelineRow', () => {
     });
   });
 
-  it('mostra a exclusão por período com quantidade e datas', () => {
-    expect(mapAuditTimelineRow(row(3, {
-      id: 'purge-3', entity: 'transaction_purges', action: 'DELETE', label: '2 lançamentos, de 01/03/2026 a 31/03/2026',
-    }))).toMatchObject({
-      title: 'Lançamentos: exclusão definitiva por período',
-      subtitle: '2 lançamentos, de 01/03/2026 a 31/03/2026',
-    });
-  });
-
   it('valores desconhecidos têm textos neutros', () => {
     const v = mapAuditTimelineRow(row(2, { entity: 'x', action: 'y', origin: 'manual', label: '  ', created_at: null }));
     expect(v).toMatchObject({ title: 'Registro: alteração', subtitle: 'Sem descrição', timestamp: 0 });
