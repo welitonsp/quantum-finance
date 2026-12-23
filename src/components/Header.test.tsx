@@ -17,13 +17,13 @@ const renderHeader = (currentPage: string) => render(
 );
 
 describe('Header — seletor de mês', () => {
-  it.each(['dashboard', 'history', 'copilot', 'simulation', 'purchase-simulator'])('aparece em %s', page => {
+  it.each(['dashboard', 'history', 'reports', 'copilot'])('aparece em %s', page => {
     renderHeader(page);
     expect(screen.getByRole('button', { name: 'Mês anterior' })).toBeInTheDocument();
     expect(screen.getByText('Dez')).toBeInTheDocument();
   });
 
-  it.each(['accounts', 'cards', 'debts', 'ir', 'shopping', 'calendar', 'cofre'])('não aparece em %s, que não usa o mês', page => {
+  it.each(['accounts', 'cards', 'debts', 'gemelo', 'simulation', 'purchase-simulator', 'ir', 'shopping', 'calendar', 'cofre'])('não aparece em %s, que não usa o mês', page => {
     renderHeader(page);
     expect(screen.queryByRole('button', { name: 'Mês anterior' })).not.toBeInTheDocument();
   });

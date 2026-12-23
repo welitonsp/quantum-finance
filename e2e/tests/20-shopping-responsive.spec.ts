@@ -35,7 +35,7 @@ test('Linha do Tempo quebra a linha de filtros em 320px', async ({ page }) => {
     .getByRole('button', { name: 'Análises', exact: true }).click();
   const main = page.getByRole('main');
   await main.getByRole('tab', { name: 'Timeline Financeira', exact: true }).click();
-  const filter = main.getByRole('button', { name: 'Projeção Receita', exact: true });
+  const filter = main.getByRole('button', { name: 'Média diária', exact: true });
   await filter.scrollIntoViewIfNeeded();
   await expect(filter).toBeInViewport({ ratio: 1 });
   await filter.click();

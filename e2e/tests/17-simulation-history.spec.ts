@@ -16,9 +16,9 @@ test('Centro usa os meses encerrados do histórico geral, independentemente do m
 
   await expect(search).not.toBeVisible();
   const main = page.getByRole('main');
-  await expect(main.getByRole('heading', { name: 'Centro de Simulação', exact: true })).toBeVisible();
+  await expect(main.getByRole('heading', { name: 'Simulação de cenários', exact: true })).toBeVisible();
   const row = main.getByText('Receita Mensal Média', { exact: true }).locator('..');
   await expect(row).toContainText(/R\$\s*550/);
-  await page.getByRole('button', { name: 'Mês anterior', exact: true }).click();
-  await expect(row).toContainText(/R\$\s*550/);
+  // O mês do topo não muda esta conta, então o seletor nem aparece.
+  await expect(page.getByRole('button', { name: 'Mês anterior', exact: true })).toHaveCount(0);
 });

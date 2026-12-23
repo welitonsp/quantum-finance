@@ -25,7 +25,7 @@ const PAGE_TITLES: Record<string, string> = {
 // Só estas telas leem o mês do topo. Nas outras o seletor não mudava nada e, no
 // celular, ocupava uma linha inteira.
 const MONTH_PAGES = new Set([
-  'dashboard', 'hoje-metas', 'hoje-saude', 'hoje-projecoes', 'history', 'reports', 'copilot', 'quantum', 'gemelo', 'simulation', 'purchase-simulator',
+  'dashboard', 'hoje-metas', 'hoje-saude', 'hoje-projecoes', 'history', 'reports', 'copilot', 'quantum',
 ]);
 
 // ─── HUD de Burn Rate ──────────────────────────────────────────────────────────
@@ -212,6 +212,8 @@ export default function Header({
     [historyTx, saldoCents, currentMonth, currentYear],
   );
   const showMonth = MONTH_PAGES.has(currentPage);
+  // Em Relatórios o mês só muda os números do topo, que não aparecem no celular.
+  const monthOnlyWide = currentPage === 'reports';
   const showHud = currentPage === 'history' || currentPage === 'reports';
   const pageTitle = PAGE_TITLES[currentPage] ?? 'Quantum Finance';
   const focusRing = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-quantum-accent focus-visible:ring-offset-2 focus-visible:ring-offset-quantum-bg';
@@ -247,7 +249,7 @@ export default function Header({
       </div>
 
       {/* Centro */}
-      {showMonth && <div className={`col-span-2 row-start-2 flex min-w-0 items-center gap-3 2xl:col-span-1 2xl:col-start-2 2xl:row-start-1 ${showHud ? '' : 'xl:col-span-1 xl:col-start-2 xl:row-start-1'}`}>
+      {showMonth && <div className={`col-span-2 row-start-2 ${monthOnlyWide ? 'hidden lg:flex' : 'flex'} min-w-0 items-center gap-3 2xl:col-span-1 2xl:col-start-2 2xl:row-start-1 ${showHud ? '' : 'xl:col-span-1 xl:col-start-2 xl:row-start-1'}`}>
         {/* Hoje já traz esses números no conteúdo, com o cálculo à vista. */}
         {showHud && (
           <div className="hidden items-center gap-2 lg:flex">

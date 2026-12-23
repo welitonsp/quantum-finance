@@ -289,7 +289,7 @@ export function DebtPaymentHistory({ uid, debtId, refreshKey }: { uid: string; d
         type="button"
         onClick={toggle}
         aria-expanded={open}
-        className="flex items-center gap-1 text-xs font-semibold text-quantum-fgMuted hover:text-quantum-fg"
+        className="flex min-h-11 items-center gap-1 text-xs font-semibold text-quantum-fgMuted hover:text-quantum-fg"
       >
         <History className="w-3.5 h-3.5" aria-hidden="true" />
         {open ? 'Esconder pagamentos' : 'Ver pagamentos'}

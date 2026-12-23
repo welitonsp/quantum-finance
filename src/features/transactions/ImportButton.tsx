@@ -80,11 +80,13 @@ interface Props {
   uid?:                 string | undefined;
   existingTransactions?: Transaction[];
   userRules?:           import('../../hooks/useCategoryRules').UserCategoryRule[] | undefined;
+  /** Mostra o nome do botão também no celular (fora da barra do topo). */
+  showLabel?:           boolean;
 }
 
 // ─── Componente Principal ─────────────────────────────────────────────────────
 
-export default function ImportButton({ onImportTransactions, uid, existingTransactions = [], userRules }: Props) {
+export default function ImportButton({ onImportTransactions, uid, existingTransactions = [], userRules, showLabel = false }: Props) {
   const navigation = useOptionalNavigation();
   const [showTaxReview, setShowTaxReview] = useState(false);
   const [isOpen,              setIsOpen]              = useState(false);
@@ -642,7 +644,7 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
     <>
       <button ref={triggerRef} onClick={() => setIsOpen(true)} aria-label="Importar arquivo de extrato" className="btn-quantum-secondary flex items-center gap-2">
         <FileUp className="w-4 h-4" aria-hidden="true" />
-        <span className="hidden sm:inline">Importar Arquivo</span>
+        <span className={showLabel ? undefined : 'hidden sm:inline'}>Importar Arquivo</span>
       </button>
 
       {typeof document !== 'undefined' && createPortal(

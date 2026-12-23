@@ -232,7 +232,7 @@ export default function SharedFinancePage({ uid, displayName, email }: Props) {
               <button
                 onClick={handleCheckInvite}
                 disabled={joinLoading || !joinGroupId.trim() || !email}
-                className="w-full py-2 bg-quantum-bgSecondary text-quantum-fg text-sm rounded-lg hover:bg-quantum-cardHover disabled:opacity-50 transition-colors"
+                className="w-full min-h-11 py-2 bg-quantum-bgSecondary text-quantum-fg text-sm rounded-lg hover:bg-quantum-cardHover disabled:opacity-50 transition-colors"
               >
                 {joinLoading ? 'Verificando…' : 'Verificar convite'}
               </button>

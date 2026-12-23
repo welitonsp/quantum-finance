@@ -91,6 +91,13 @@ function buildMonthOptions(): { value: string; label: string }[] {
 
 const MONTH_OPTIONS = buildMonthOptions();
 
+/** '2026-12' → 'dezembro de 2026'. */
+function monthLabel(month: string): string {
+  const [year, mon] = month.split('-').map(Number);
+  if (!year || !mon) return month;
+  return new Date(year, mon - 1, 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+}
+
 // ─── Budget card ──────────────────────────────────────────────────────────────
 
 interface BudgetCardProps {
@@ -101,7 +108,7 @@ interface BudgetCardProps {
 function BudgetCard({ insight, onRemove }: BudgetCardProps) {
   const cfg          = STATUS_CFG[insight.status];
   const Icon         = cfg.icon;
-  const pctDisplay   = formatPercent(insight.progress * 100, 0);
+  const pctDisplay   = formatPercent(insight.usedPct, 0);
   const isCurrentMon = insight.month === currentMonthStr();
   const showProj     = isCurrentMon && insight.projectedSpend > insight.spent + 0.01;
 
@@ -118,7 +125,7 @@ function BudgetCard({ insight, onRemove }: BudgetCardProps) {
       <div className="flex items-start justify-between gap-2 mb-3">
         <div className="flex-1 min-w-0">
           <p className="text-sm font-semibold text-quantum-fg truncate">{insight.category}</p>
-          <p className="text-xs text-quantum-fgMuted font-mono mt-0.5">{insight.month}</p>
+          <p className="text-xs text-quantum-fgMuted mt-0.5">{monthLabel(insight.month)}</p>
         </div>
         <div className="flex items-center gap-1.5 shrink-0">
           <span className={`text-xs font-semibold px-2 py-0.5 rounded-full border inline-flex items-center gap-1 ${cfg.badge}`}>
@@ -128,7 +135,7 @@ function BudgetCard({ insight, onRemove }: BudgetCardProps) {
           <button
             onClick={() => onRemove(insight.id)}
             aria-label={`Remover orçamento de ${insight.category}`}
-            className="p-1 text-quantum-fgMuted hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors"
+            className="-my-2.5 -mr-2 grid h-11 w-11 place-items-center text-quantum-fgMuted hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors"
           >
             <Trash2 className="w-3.5 h-3.5" />
           </button>
@@ -153,7 +160,7 @@ function BudgetCard({ insight, onRemove }: BudgetCardProps) {
         <span className={`font-semibold ${insight.remaining >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
           {insight.remaining >= 0
             ? `Restam ${formatCurrency(insight.remaining)}`
-            : `+${formatCurrency(Math.abs(insight.remaining))}`}
+            : `Passou ${formatCurrency(Math.abs(insight.remaining))}`}
         </span>
       </div>
 
@@ -175,7 +182,7 @@ function BudgetCard({ insight, onRemove }: BudgetCardProps) {
         <div className="flex items-center gap-1 text-xs text-quantum-fgMuted mt-1">
           <TrendingUp className={`w-3 h-3 shrink-0 ${roundForDisplay(insight.vsLastMonthPct, 0) > 0 ? 'text-red-400 rotate-0' : 'text-emerald-400 rotate-180'}`} />
           <span>
-            vs mês anterior:{' '}
+            Em relação ao mês anterior:{' '}
             <span className={`font-semibold ${roundForDisplay(insight.vsLastMonthPct, 0) > 0 ? 'text-red-400' : 'text-emerald-400'}`}>
               {roundForDisplay(insight.vsLastMonthPct, 0) > 0 ? '+' : ''}{formatPercent(insight.vsLastMonthPct, 0)}
             </span>
@@ -509,7 +516,7 @@ export default function BudgetWidget({ uid, transactions }: Props) {
     }
     if (news.length === 0) return;
     saveAlerted(month, alerted);
-    const text = news.map(i => `${i.category} (${formatPercent(i.progress * 100, 0)})`).join(', ');
+    const text = news.map(i => `${i.category} (${formatPercent(i.usedPct, 0)})`).join(', ');
     toast(`Orçamento perto do limite ou acima dele: ${text}.`, { id: 'budget-alert', duration: 6000, icon: '⚠️' });
   }, [insights, loading]);
 
@@ -690,7 +697,7 @@ export default function BudgetWidget({ uid, transactions }: Props) {
                           : 'bg-quantum-card text-quantum-fgMuted border-quantum-border hover:border-quantum-accent/30'
                       }`}
                     >
-                      {m}
+                      {monthLabel(m)}
                     </button>
                   ))}
                 </div>

@@ -199,12 +199,12 @@ export default function ShoppingPage({ uid, transactions = NO_TRANSACTIONS }: Pr
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
-          <h1 className="text-2xl font-semibold text-quantum-fg flex items-center gap-2">
+          <h1 className="max-sm:sr-only text-2xl font-semibold text-quantum-fg flex items-center gap-2">
             <ShoppingCart className="text-blue-400" size={26} />
             Compras
           </h1>
           <p className="text-quantum-muted text-sm mt-1">
-            Planeje suas compras e acompanhe gastos reais vs estimados
+            Planeje suas compras e acompanhe os gastos reais e estimados
           </p>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2">

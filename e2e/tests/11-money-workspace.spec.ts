@@ -38,7 +38,10 @@ for (const { width, theme } of [{ width: 320, theme: 'dark' }, { width: 1440, th
 
     const title = main.getByRole('heading', { name: 'Movimentações', level: 1, exact: true });
     await expect(title).toBeVisible();
-    await expect.poll(() => title.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    // No celular o nome visível da tela é o do topo; o h1 fica só para leitores de tela.
+    const visibleTitle = width < 640 ? page.getByRole('banner').getByRole('heading', { name: 'Movimentações', exact: true }) : title;
+    await expect(visibleTitle).toBeVisible();
+    await expect.poll(() => visibleTitle.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
     const summary = main.getByRole('region', { name: 'Resumo do período' });
     await expect(summary.getByText('1 lançamento', { exact: true })).toBeVisible();
     await expect(summary.getByText(/432,10/).first()).toBeVisible();

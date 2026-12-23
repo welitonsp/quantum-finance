@@ -252,9 +252,9 @@ export default function PurchaseSimulator({ balances, onRegisterPurchase, credit
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         {/* ── Painel de entrada ─────────────────────────────────────── */}
         <div className={`${moduleCard} p-5 space-y-4`}>
-          <h3 className="text-xs font-semibold text-quantum-fgMuted pb-2 border-b border-quantum-border flex items-center gap-2">
+          <h2 className="text-xs font-semibold text-quantum-fgMuted pb-2 border-b border-quantum-border flex items-center gap-2">
             <CreditCard className="w-3.5 h-3.5" /> Dados da Compra
-          </h3>
+          </h2>
 
           {/* Valor */}
           <div className="space-y-1.5">
@@ -351,9 +351,9 @@ export default function PurchaseSimulator({ balances, onRegisterPurchase, credit
             </div>
           </div>
 
-          <h3 className="text-xs font-semibold text-quantum-fgMuted pb-2 pt-1 border-b border-quantum-border flex items-center gap-2">
+          <h2 className="text-xs font-semibold text-quantum-fgMuted pb-2 pt-1 border-b border-quantum-border flex items-center gap-2">
             <Info className="w-3.5 h-3.5" /> Contexto Financeiro (opcional)
-          </h3>
+          </h2>
 
           {/* Renda e já comprometido */}
           <div className="grid grid-cols-2 gap-3">
@@ -502,9 +502,9 @@ export default function PurchaseSimulator({ balances, onRegisterPurchase, credit
 
                 {/* Métricas */}
                 <div className={`${moduleCard} p-5 space-y-3`}>
-                  <h3 className="text-xs font-semibold text-quantum-fgMuted pb-2 border-b border-quantum-border">
+                  <h2 className="text-xs font-semibold text-quantum-fgMuted pb-2 border-b border-quantum-border">
                     Resumo Financeiro
-                  </h3>
+                  </h2>
                   {[
                     {
                       label: 'Valor da parcela',
@@ -553,9 +553,9 @@ export default function PurchaseSimulator({ balances, onRegisterPurchase, credit
                 {/* Impacto nas faturas */}
                 {result.invoiceImpact.length > 0 && (
                   <div className={`${moduleCard} p-5 space-y-3`}>
-                    <h3 className="text-xs font-semibold text-quantum-fgMuted pb-2 border-b border-quantum-border flex items-center gap-2">
+                    <h2 className="text-xs font-semibold text-quantum-fgMuted pb-2 border-b border-quantum-border flex items-center gap-2">
                       <TrendingUp className="w-3.5 h-3.5" /> Impacto nas Faturas
-                    </h3>
+                    </h2>
                     <div className="flex flex-wrap gap-2">
                       {result.invoiceImpact.map(({ competencia, additionalCents }) => (
                         <div

@@ -37,9 +37,9 @@ const SCENARIO_LABELS: Record<IncomeScenario, string> = {
 };
 
 const SCENARIO_COLORS: Record<IncomeScenario, string> = {
-  pessimistic: '#F87171',
-  median:      '#22D3EE',
-  optimistic:  '#34D399',
+  pessimistic: 'var(--q-danger)',
+  median:      'var(--q-accent)',
+  optimistic:  '#10B981',
 };
 
 interface TooltipEvent { direction: string; description: string; amountCents: number }
@@ -152,8 +152,8 @@ export default function TimelineWidget({
             <Calendar className="w-4 h-4 text-quantum-accent" />
           </div>
           <div>
-            <h2 className="text-sm font-semibold text-quantum-fg">Timeline 90 dias</h2>
-            <p className="text-xs text-quantum-fgMuted">Saldo projetado com recorrentes + parcelas</p>
+            <h2 className="text-sm font-semibold text-quantum-fg">Saldo nos próximos 90 dias</h2>
+            <p className="text-xs text-quantum-fgMuted">Despesas fixas, parcelas e a sua média diária</p>
           </div>
         </div>
 
@@ -163,12 +163,11 @@ export default function TimelineWidget({
             <button
               key={s}
               onClick={() => setScenario(s)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+              className={`min-h-11 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
                 scenario === s
-                  ? 'text-slate-900 shadow-sm'
+                  ? 'bg-quantum-accent text-[var(--q-on-accent)]'
                   : 'text-quantum-fgMuted hover:text-quantum-fg'
               }`}
-              style={scenario === s ? { backgroundColor: SCENARIO_COLORS[s] } : {}}
             >
               {SCENARIO_LABELS[s]}
             </button>
@@ -235,13 +234,14 @@ export default function TimelineWidget({
 
             <XAxis
               dataKey="date"
-              tick={{ fontSize: 9, fill: '#6B7A94' }}
+              tick={{ fontSize: 11, fill: 'var(--q-fg-muted)' }}
               tickLine={false}
               axisLine={false}
-              interval={13}
+              interval="preserveStartEnd"
+              minTickGap={28}
             />
             <YAxis
-              tick={{ fontSize: 9, fill: '#6B7A94' }}
+              tick={{ fontSize: 11, fill: 'var(--q-fg-muted)' }}
               tickLine={false}
               axisLine={false}
               tickFormatter={(v: number) => formatCompactCurrency(v)}

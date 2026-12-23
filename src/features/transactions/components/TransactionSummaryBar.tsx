@@ -20,6 +20,8 @@ interface TransactionSummaryBarProps {
   someSelected: boolean;
   filterCat: string;
   loadedCount?: number | undefined;
+  /** Sem filtro, os totais repetem o resumo do período logo acima (some no celular). */
+  isFiltered?: boolean;
   onSelectAll: () => void;
   onClearSelected: () => void;
   onSelectByType: (type: 'entrada' | 'saida') => void;
@@ -34,18 +36,19 @@ export function TransactionSummaryBar({
   someSelected,
   filterCat,
   loadedCount,
+  isFiltered = true,
   onSelectAll,
   onClearSelected,
   onSelectByType,
   onSelectByCategory,
 }: TransactionSummaryBarProps) {
   return (
-    <div className="flex items-center gap-3 px-4 md:px-5 py-3 bg-quantum-bg/20 border-b border-quantum-border text-xs overflow-x-auto custom-scrollbar">
+    <div className="flex items-center gap-3 px-4 md:px-5 py-3 bg-quantum-bg/20 border-b border-quantum-border text-xs flex-wrap gap-y-1.5">
       <button
         onClick={allFilteredSelected ? onClearSelected : onSelectAll}
         aria-label={allFilteredSelected ? 'Desmarcar resultados' : 'Marcar todos os resultados'}
         title={allFilteredSelected ? 'Desmarcar tudo' : `Marcar todos os ${filtered.length} visíveis`}
-        className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border font-semibold transition-colors shrink-0 ${
+        className={`flex items-center gap-1.5 px-2.5 py-1.5 min-h-11 sm:min-h-9 rounded-lg border font-semibold transition-colors shrink-0 ${
           allFilteredSelected
             ? 'bg-quantum-accentDim border-quantum-accent/40 text-quantum-accent'
             : someSelected
@@ -59,8 +62,8 @@ export function TransactionSummaryBar({
           ? <MinusSquare  className="w-3.5 h-3.5" />
           : <Square       className="w-3.5 h-3.5" />
         }
-        <span className="hidden sm:inline">
-          {allFilteredSelected ? 'Desmarcar' : 'Marcar resultados'}
+        <span>
+          {allFilteredSelected ? 'Desmarcar' : 'Marcar todos'}
         </span>
         <span className={`px-1.5 py-0.5 rounded-md text-xs font-semibold ${
           allFilteredSelected ? 'bg-quantum-accent/20 text-quantum-accent' : 'bg-quantum-border/60 text-quantum-fgMuted'
@@ -69,42 +72,38 @@ export function TransactionSummaryBar({
         </span>
       </button>
 
-      <div className="w-px h-4 bg-quantum-border shrink-0" />
       <span className="text-quantum-fgMuted shrink-0">
-        Resultado filtrado/carregado: <span className="font-semibold text-quantum-fg">{stats.count}</span> registros
+        <span className="font-semibold text-quantum-fg">{stats.count}</span> {stats.count === 1 ? 'lançamento na lista' : 'lançamentos na lista'}
       </span>
       {loadedCount !== undefined && (
         <>
-          <div className="w-px h-3 bg-quantum-border shrink-0" />
-          <span className="text-quantum-fgMuted shrink-0">
+              <span className="text-quantum-fgMuted shrink-0">
             Carregadas: <span className="font-semibold text-quantum-fg">{loadedCount}</span>
           </span>
         </>
       )}
-      <div className="w-px h-3 bg-quantum-border shrink-0" />
+      <div className={`${isFiltered ? 'flex' : 'hidden sm:flex'} flex-wrap items-center gap-x-3 gap-y-1`}>
       <span className="text-quantum-fgMuted shrink-0">
         Entradas: <span className="font-semibold text-quantum-accent">{formatCurrency(stats.totalInCents, { cents: true })}</span>
       </span>
-      <div className="w-px h-3 bg-quantum-border shrink-0" />
       <span className="text-quantum-fgMuted shrink-0">
         Saídas: <span className="font-semibold text-quantum-red">{formatCurrency(stats.totalOutCents, { cents: true })}</span>
       </span>
       {(stats.investedCents ?? 0) !== 0 && (
         <>
-          <div className="w-px h-3 bg-quantum-border shrink-0" />
-          <span className="text-quantum-fgMuted shrink-0" title="Aplicações menos resgates: não contam como entrada nem saída">
+              <span className="text-quantum-fgMuted shrink-0" title="Aplicações menos resgates: não contam como entrada nem saída">
             Investido: <span className="font-semibold text-quantum-fg">{formatCurrency(stats.investedCents ?? 0, { cents: true })}</span>
           </span>
         </>
       )}
-      <div className="w-px h-3 bg-quantum-border shrink-0" />
       <span className="text-quantum-fgMuted shrink-0">
         Saldo: <span className={`font-semibold ${stats.netCents >= 0 ? 'text-quantum-accent' : 'text-quantum-red'}`}>
           {stats.netCents >= 0 ? '+' : ''}{formatCurrency(stats.netCents, { cents: true })}
         </span>
       </span>
+      </div>
 
-      <div className="ml-auto flex items-center gap-1.5 shrink-0">
+      <div className="ml-auto hidden items-center gap-1.5 shrink-0 sm:flex">
         <span className="text-quantum-fgMuted hidden md:inline">Selecionar:</span>
         <button onClick={() => onSelectByType('entrada')} className="text-quantum-accent hover:underline font-semibold">Entradas</button>
         <span className="text-quantum-border">·</span>
