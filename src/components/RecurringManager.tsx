@@ -321,7 +321,16 @@ export default function RecurringManager({ uid, accounts = [], creditCards = [],
         </div>
       </div>
 
-      {transactions && transactions.length > 0 && <DetectedBillsPanel transactions={transactions} />}
+      {transactions && transactions.length > 0 && (
+        <DetectedBillsPanel
+          transactions={transactions}
+          existingTasks={allTasks ?? []}
+          {...(DATA_BACKEND === 'supabase' ? {
+            onTrack: (task: Omit<RecurringTask, 'id'>) => addRecurring(task),
+            onUntrack: (id: string) => removeRecurring(id),
+          } : {})}
+        />
+      )}
 
       {/* Modal: Nova Despesa */}
       {isAddModalOpen && (

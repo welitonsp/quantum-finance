@@ -1,7 +1,7 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Transaction } from '../../shared/types/transaction';
-import { billLabel, detectRecurringBills } from './detectedBills';
+import { billLabel, billToTask, detectRecurringBills, isBillTracked } from './detectedBills';
 import DetectedBillsPanel from './DetectedBillsPanel';
 
 // Dados fictícios.
@@ -115,5 +115,71 @@ describe('DetectedBillsPanel', () => {
   it('avisa até onde vão os extratos', () => {
     render(<DetectedBillsPanel transactions={[...water, ...phone, coverage]} today={TODAY} />);
     expect(screen.getByText(/Os extratos vão até 22\/12/)).toBeInTheDocument();
+  });
+});
+
+describe('Levar a Contas a pagar', () => {
+  beforeEach(() => localStorage.clear());
+  const bills = () => detectRecurringBills([...water, ...phone, coverage], TODAY).bills;
+
+  it('conta que não saiu no mês começa neste mês, sem lançar sozinha', () => {
+    const agua = bills().find(b => b.label === 'DA AGUA CIDADE')!;
+    expect(billToTask(agua, TODAY)).toEqual({
+      description: 'DA AGUA CIDADE', value: 155, category: 'Moradia', type: 'saida', frequency: 'mensal',
+      dueDay: 20, startDate: '2026-12-20', accountId: null, cardId: null, autoPost: false, active: true,
+    });
+  });
+
+  it('conta que já saiu no mês começa no próximo', () => {
+    const tel = bills().find(b => b.label === 'PIX QRS TELEFONE')!;
+    expect(billToTask(tel, TODAY).startDate).toBe('2027-01-02');
+  });
+
+  it('reconhece a conta que já existe pelo nome sem números', () => {
+    const agua = bills().find(b => b.label === 'DA AGUA CIDADE')!;
+    expect(isBillTracked(agua, [{ description: 'DA AGUA CIDADE' }])).toBe(true);
+    expect(isBillTracked(agua, [{ description: 'Da Agua Cidade 9999' }])).toBe(true);
+    expect(isBillTracked(agua, [{ description: 'DA AGUA CIDADE', active: false }])).toBe(false);
+    expect(isBillTracked(agua, [{ description: 'CONDOMINIO' }])).toBe(false);
+  });
+
+  it('o botão leva a conta e Desfazer apaga a que foi criada', async () => {
+    const onTrack = vi.fn().mockResolvedValue('task-1');
+    const onUntrack = vi.fn().mockResolvedValue(undefined);
+    render(<DetectedBillsPanel transactions={[...water, ...phone, coverage]} today={TODAY} onTrack={onTrack} onUntrack={onUntrack} />);
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Levar DA AGUA CIDADE para Contas a pagar' })); });
+    expect(onTrack).toHaveBeenCalledWith(expect.objectContaining({ description: 'DA AGUA CIDADE', autoPost: false, startDate: '2026-12-20' }));
+    expect(screen.getByRole('status')).toHaveTextContent('DA AGUA CIDADE está em Contas a pagar: todo mês no dia 20');
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Desfazer/ })); });
+    expect(onUntrack).toHaveBeenCalledWith('task-1');
+    expect(screen.getByRole('status')).toHaveTextContent('saiu de Contas a pagar');
+  });
+
+  it('conta que já existe mostra o selo no lugar do botão', () => {
+    render(<DetectedBillsPanel transactions={[...water, ...phone, coverage]} today={TODAY} onTrack={vi.fn()} existingTasks={[{ description: 'DA AGUA CIDADE', active: true }]} />);
+    expect(screen.queryByRole('button', { name: 'Levar DA AGUA CIDADE para Contas a pagar' })).not.toBeInTheDocument();
+    expect(screen.getByText('Em Contas a pagar')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Levar PIX QRS TELEFONE para Contas a pagar' })).toBeInTheDocument();
+  });
+
+  it('falha ao gravar mostra aviso', async () => {
+    const onTrack = vi.fn().mockRejectedValue(new Error('rede'));
+    render(<DetectedBillsPanel transactions={[...water, ...phone, coverage]} today={TODAY} onTrack={onTrack} />);
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Levar DA AGUA CIDADE para Contas a pagar' })); });
+    expect(screen.getByRole('alert')).toHaveTextContent('Nada foi gravado');
+  });
+
+  it('fatura de cartão não tem botão: Contas a pagar já mostra a fatura', () => {
+    const fatura = monthly('FATURA PAGA CARTAO', [['2026-08', 5, 300_000], ['2026-09', 5, 310_000], ['2026-10', 5, 290_000], ['2026-11', 5, 305_000]], { paidInvoiceMonth: '2026-10' } as Partial<Transaction>);
+    const [bill] = detectRecurringBills([...fatura, coverage], TODAY).bills;
+    expect(bill!.cardInvoice).toBe(true);
+    render(<DetectedBillsPanel transactions={[...fatura, coverage]} today={TODAY} onTrack={vi.fn()} />);
+    expect(screen.queryByRole('button', { name: /Levar/ })).not.toBeInTheDocument();
+    expect(screen.getByText('Fatura do cartão: já aparece sozinha em Contas a pagar.')).toBeInTheDocument();
+  });
+
+  it('sem onTrack não há botão', () => {
+    render(<DetectedBillsPanel transactions={[...water, ...phone, coverage]} today={TODAY} />);
+    expect(screen.queryByRole('button', { name: /Contas a pagar/ })).not.toBeInTheDocument();
   });
 });
