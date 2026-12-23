@@ -177,7 +177,7 @@ interface DnaCardProps {
 function DnaCell({ label, value, sign, accent, isPrivacyMode, Icon }: DnaCardProps) {
   const prefix = sign === '=' ? '' : sign === '+' ? '+' : '−';
   return (
-    <div className="bg-quantum-card/60 border border-quantum-border rounded-xl px-4 py-3">
+    <div className="bg-quantum-bg border border-quantum-border rounded-xl px-4 py-3">
       <div className="flex items-center gap-1.5 mb-1">
         {Icon && <Icon className={`w-3.5 h-3.5 ${accent}`} />}
         <span className="text-xs font-semibold text-quantum-fgMuted">{label}</span>
@@ -244,7 +244,7 @@ function GemeloFinanceiroComHistorico({
     return (
       <div
         role="status"
-        className="glass-panel p-8 text-center space-y-2"
+        className={`${moduleCard} p-4 text-center space-y-2`}
       >
         <p className="font-semibold text-quantum-fg">Simulação pausada: pagamento de fatura com data futura ou inválida.</p>
         <p className="text-sm text-quantum-fgMuted">
@@ -499,14 +499,14 @@ function GemeloFinanceiroSimulation({
         </div>
       )}
 
-      <div className="flex flex-col xl:flex-row gap-5">
+      <div className="flex flex-col xl:flex-row gap-4">
         {/* Main area */}
         <div className="flex-1 space-y-4 min-w-0">
-          <div className={`${moduleCard} p-4 sm:p-6`}>
+          <div className={`${moduleCard} p-4`}>
             <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 sm:gap-6">
               <div className="flex items-center gap-5">
                 <div
-                  className={`hidden sm:block p-4 rounded-xl bg-quantum-card/60 border border-quantum-border ${probColor.text}`}
+                  className={`hidden sm:block p-4 rounded-xl bg-quantum-bg border border-quantum-border ${probColor.text}`}
                 >
                   <ProbIcon className="w-8 h-8" />
                 </div>
@@ -534,7 +534,7 @@ function GemeloFinanceiroSimulation({
                   { label: 'Provável',   value: result?.p50Final, color: 'text-yellow-400', border: 'border-yellow-500/20', icon: TrendingUp   },
                   { label: 'Otimista',   value: result?.p90Final, color: 'text-quantum-accent',   border: 'border-quantum-accent/20',   icon: TrendingUp   },
                 ] as const).map(({ label, value, color, border, icon: Icon }) => (
-                  <div key={label} className={`bg-quantum-card/60 border ${border} flex items-center justify-between gap-3 rounded-xl px-3 py-2 sm:block sm:px-4 sm:py-3 sm:min-w-[130px]`}>
+                  <div key={label} className={`bg-quantum-bg border ${border} flex items-center justify-between gap-3 rounded-xl px-3 py-2 sm:block sm:px-4 sm:py-3 sm:min-w-[130px]`}>
                     <div className="flex items-center gap-1.5 sm:mb-1">
                       <Icon className={`w-3.5 h-3.5 ${color}`} />
                       <span className="text-xs font-semibold text-quantum-fgMuted">{label}</span>
@@ -548,7 +548,7 @@ function GemeloFinanceiroSimulation({
             </div>
           </div>
 
-          <div className={`${moduleCard} p-4 sm:p-6`}>
+          <div className={`${moduleCard} p-4`}>
             <div className="flex items-center justify-between mb-3 sm:mb-5">
               <div>
                 <h2 className="text-sm font-semibold text-quantum-fg">Faixa de saldos possíveis</h2>
@@ -615,7 +615,7 @@ function GemeloFinanceiroSimulation({
 
         {/* Seção 2 — Ajustes + Presets */}
         <div className="xl:w-72 shrink-0 space-y-4">
-          <div className={`${moduleCard} p-4 sm:p-5`}>
+          <div className={`${moduleCard} p-4`}>
             <MobileDisclosure
               title="Ajustes de cenário"
               headingLevel="h3"
@@ -638,7 +638,7 @@ function GemeloFinanceiroSimulation({
           </div>
 
           {/* Seção 3 — Cenários Rápidos */}
-          <div className={`${moduleCard} p-4 sm:p-5 space-y-3`}>
+          <div className={`${moduleCard} p-4 space-y-3`}>
             <h2 className="text-sm font-semibold text-quantum-fg">Cenários rápidos</h2>
             <div className="grid grid-cols-3 gap-2 xl:grid-cols-1">
             {PRESETS.map(preset => {
@@ -647,7 +647,7 @@ function GemeloFinanceiroSimulation({
                 <button
                   key={preset.label}
                   onClick={() => applyPreset(preset)}
-                  className="w-full min-h-[44px] flex flex-col items-center gap-1 px-2 py-2.5 text-center sm:flex-row sm:gap-3 sm:px-3 sm:text-left bg-quantum-card/60 hover:bg-quantum-accent/10 border border-quantum-border hover:border-quantum-accent/20 rounded-xl transition-colors group"
+                  className="w-full min-h-[44px] flex flex-col items-center gap-1 px-2 py-2.5 text-center sm:flex-row sm:gap-3 sm:px-3 sm:text-left bg-quantum-bg hover:bg-quantum-accent/10 border border-quantum-border hover:border-quantum-accent/20 rounded-xl transition-colors group"
                 >
                   <Icon className="w-4 h-4 text-quantum-accent transition-transform" />
                   <span className="text-xs font-semibold text-quantum-fg">{preset.label}</span>
@@ -660,7 +660,7 @@ function GemeloFinanceiroSimulation({
       </div>
 
       {/* Base mensal: de onde sai a projeção */}
-      <div className={`${moduleCard} p-4 sm:p-6`}>
+      <div className={`${moduleCard} p-4`}>
       <MobileDisclosure
         title="Sua base mensal"
         headingLevel="h3"
@@ -675,7 +675,7 @@ function GemeloFinanceiroSimulation({
           <DnaCell label="Gastos Fixos"     value={dna.fixedExpensesCents} sign="-" accent="text-red-400"     isPrivacyMode={isPrivacyMode} Icon={ArrowDownRight} />
           <DnaCell label="Parcelas de dívidas"    value={dna.debtPaymentsCents}  sign="-" accent="text-orange-400"  isPrivacyMode={isPrivacyMode} Icon={ArrowDownRight} />
           <DnaCell label="Cartão (média futura)" value={dna.cardCommittedCents} sign="-" accent="text-quantum-fgMuted" isPrivacyMode={isPrivacyMode} Icon={ArrowDownRight} />
-          <div className="col-span-2 bg-quantum-card/60 border border-quantum-border rounded-xl px-4 py-3 flex flex-col justify-center">
+          <div className="col-span-2 bg-quantum-bg border border-quantum-border rounded-xl px-4 py-3 flex flex-col justify-center">
             <span className="text-xs font-semibold text-quantum-fgMuted mb-1">Resultado por mês</span>
             <div className="flex items-center gap-2">
               <p className={`text-lg font-semibold font-mono ${netPositive ? 'text-emerald-400' : 'text-rose-400'}`}>
