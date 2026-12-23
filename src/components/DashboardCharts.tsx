@@ -135,7 +135,7 @@ export default function DashboardCharts({ timelineData, categoryData }: Props) {
         className="min-w-0 !p-3 sm:!p-5"
       >
         {hasCategories ? (
-          <ResponsiveContainer width="100%" height={270} minWidth={1}>
+          <ResponsiveContainer width="100%" height={220} minWidth={1}>
             <PieChart accessibilityLayer={false}>
               <Pie data={categories} dataKey="value" nameKey="name" innerRadius="47%" outerRadius="78%" paddingAngle={2} isAnimationActive={false}>
                 {categories.map(({ name, color }) => <Cell key={name} fill={color} stroke="var(--q-card)" strokeWidth={2} />)}

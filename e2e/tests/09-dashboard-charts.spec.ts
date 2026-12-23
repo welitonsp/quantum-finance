@@ -47,6 +47,7 @@ for (const theme of ['light', 'dark'] as const) {
     await page.reload();
     await dismissOnboardingIfPresent(page);
     await page.getByRole('tab', { name: 'Projeções', exact: true }).click();
+    await page.getByRole('button', { name: 'Evolução', exact: true }).click();
     const monthly = page.getByRole('region', { name: 'Indicadores do mês' });
     await expect(monthly.getByText('Resultado do mês', { exact: true })).toBeVisible();
     await expect(monthly).toContainText(/1\.260,07/);
@@ -86,6 +87,7 @@ for (const theme of ['light', 'dark'] as const) {
     // Navegação de mês conferida com a privacidade desligada (a página continua a mesma).
     await page.getByRole('banner').getByRole('button', { name: 'Desativar modo privacidade', exact: true }).click();
     await page.getByRole('tab', { name: 'Projeções', exact: true }).click();
+    await page.getByRole('button', { name: 'Evolução', exact: true }).click();
     await page.getByRole('banner').getByRole('button', { name: 'Mês anterior' }).click();
     await expect(monthly.getByText('Resultado do mês', { exact: true })).toBeVisible();
     await expect(monthly.getByText('Resultado projetado (fim do mês)', { exact: true })).toHaveCount(0);

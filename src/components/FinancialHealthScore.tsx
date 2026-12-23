@@ -1,16 +1,29 @@
 // src/components/FinancialHealthScore.tsx
 import { useRef, useCallback } from 'react';
 import { motion } from 'framer-motion';
-import { Star, Download, Share2 } from 'lucide-react';
+import { ChevronDown, Download, Share2 } from 'lucide-react';
 import type { FinancialMetrics } from '../hooks/useFinancialMetrics';
 import type { ScoreHistoryEntry } from '../hooks/useScoreHistory';
 import { computeHealthScore, computePillars, type Pillar } from '../lib/healthScore';
+import { formatPercent } from '../utils/formatters';
 import toast from 'react-hot-toast';
 
 interface Props {
   metrics: FinancialMetrics | null;
   loading: boolean;
   history?: ScoreHistoryEntry[];
+  /** Mês exibido (YYYY-MM): a variação compara com o último mês gravado antes dele. */
+  selectedMonth: string;
+  /** Meta de economia do mês: percentual desejado da renda e quanto dele já foi alcançado. */
+  savingsGoal?: { percent: number; progress: number };
+}
+
+const STATUS_ORDER: Record<Pillar['status'], number> = { critical: 0, warn: 1, ok: 2, great: 3 };
+
+/** Próximo passo: o pilar em pior situação. Sem pilar a melhorar, não inventa recomendação. */
+function nextStep(pillars: Pillar[]): string {
+  const worst = [...pillars].sort((a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status] || a.score - b.score)[0];
+  return !worst || worst.status === 'great' ? 'Todos os itens estão em ótimo nível.' : `${worst.label}: ${worst.tip}`;
 }
 
 const STATUS_COLORS = {
@@ -42,15 +55,9 @@ function ScoreSparkline({ history }: { history: ScoreHistoryEntry[] }) {
   const lastPt  = points[points.length - 1] ?? [PAD, H - PAD] as [number, number];
   const area    = `${path} L${lastPt[0].toFixed(1)},${(H - PAD).toFixed(1)} L${PAD},${(H - PAD).toFixed(1)} Z`;
 
-  const lastScore  = scores[scores.length - 1] ?? 0;
-  const prevScore  = scores[scores.length - 2] ?? 0;
-  const trend      = lastScore >= prevScore ? '↑' : '↓';
-  const trendColor = lastScore >= prevScore ? 'var(--q-success)' : 'var(--q-danger)';
-
   return (
-    <div className="flex items-end gap-3">
-      <div>
-        <p className="text-xs font-semibold text-quantum-fgMuted mb-1">Histórico 6M</p>
+    <div>
+        <p className="text-xs font-semibold text-quantum-fgMuted mb-1">Histórico de 6 meses</p>
         <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} className="overflow-visible">
           <defs>
             <linearGradient id="scoreGrad" x1="0" y1="0" x2="0" y2="1">
@@ -75,11 +82,6 @@ function ScoreSparkline({ history }: { history: ScoreHistoryEntry[] }) {
             );
           })}
         </svg>
-      </div>
-      <div className="pb-2 text-right shrink-0">
-        <p className="text-xs font-semibold" style={{ color: trendColor }}>{trend} {Math.abs(lastScore - prevScore)}pts</p>
-        <p className="text-xs text-quantum-fgMuted">vs mês anterior</p>
-      </div>
     </div>
   );
 }
@@ -192,8 +194,8 @@ function drawShareCard(score: number, status: string, pillars: Pillar[], month: 
 
 // ─── Main component ───────────────────────────────────────────────────────────
 
-export default function FinancialHealthScore({ metrics, loading, history = [] }: Props) {
-  const cardRef = useRef<HTMLDivElement>(null);
+export default function FinancialHealthScore({ metrics, loading, history = [], selectedMonth, savingsGoal }: Props) {
+  const cardRef = useRef<HTMLElement>(null);
 
   const handleExport = useCallback(() => {
     if (!metrics) return;
@@ -221,110 +223,101 @@ export default function FinancialHealthScore({ metrics, loading, history = [] }:
   const overallStatus: Pillar['status'] = totalScore >= 85 ? 'great' : totalScore >= 60 ? 'ok' : totalScore >= 35 ? 'warn' : 'critical';
   const oc           = STATUS_COLORS[overallStatus];
 
+  const earlier      = history.filter(entry => entry.month < selectedMonth);
+  const previous     = earlier[earlier.length - 1];
+  const delta        = previous ? totalScore - previous.score : null;
+
   return (
-    <motion.div
+    <motion.section
       ref={cardRef}
+      aria-labelledby="health-score-title"
       initial={{ opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.4 }}
-      className="bg-quantum-card border border-quantum-border rounded-xl p-4"
+      className="rounded-xl border border-quantum-border bg-quantum-card p-4"
     >
-      {/* Header */}
-      <div className="flex items-center justify-between mb-4 flex-wrap gap-3">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-yellow-500/15 flex items-center justify-center border border-yellow-500/25">
-            <Star className="w-5 h-5 text-yellow-400" />
-          </div>
-          <div>
-            <h3 className="text-sm font-semibold text-quantum-fg">Score de Saúde Financeira</h3>
-            <p className="text-xs text-quantum-fgMuted">Decomposição por pilar · máximo 100 pts</p>
-          </div>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h3 id="health-score-title" className="text-xs font-semibold text-quantum-fgMuted">Score de Saúde</h3>
+          <p className="mt-1 flex flex-wrap items-baseline gap-x-2">
+            <span className={`font-mono text-3xl font-semibold ${oc.text}`}>{totalScore}</span>
+            <span className="text-xs text-quantum-fgMuted">de 100</span>
+            <span className={`text-sm font-semibold ${oc.text}`}>{STATUS_LABEL[overallStatus]}</span>
+          </p>
+          {delta !== null && (
+            <p className="text-xs text-quantum-fgMuted">
+              {delta === 0 ? 'Igual ao mês anterior' : `${Math.abs(delta)} ${Math.abs(delta) === 1 ? 'ponto' : 'pontos'} ${delta > 0 ? 'acima' : 'abaixo'} do mês anterior`}
+            </p>
+          )}
         </div>
-
-        <div className="flex items-center gap-3 flex-wrap">
-          <div className="text-right">
-            <p className={`text-3xl font-semibold font-mono ${oc.text}`}>{totalScore}</p>
-            <p className="text-xs text-quantum-fgMuted">/ 100</p>
-          </div>
-          <span className={`text-xs font-semibold px-2 py-1 rounded-lg border ${oc.badge}`}>
-            {STATUS_LABEL[overallStatus]}
-          </span>
-          <div className="flex gap-2">
-            <button
-              onClick={handleExport}
-              title="Exportar card como PNG"
-              className="p-2 rounded-xl text-quantum-fgMuted hover:text-quantum-accent hover:bg-quantum-accent/10 border border-quantum-border transition-colors"
-            >
-              <Download className="w-4 h-4" />
-            </button>
-            <button
-              onClick={() => {
-                const text = `🏆 Meu Score de Saúde Financeira: ${totalScore}/100 (${STATUS_LABEL[overallStatus]}) via Quantum Finance`;
-                void navigator.clipboard?.writeText(text).then(() => toast.success('Texto copiado para a área de transferência!'));
-              }}
-              title="Copiar para partilhar"
-              className="p-2 rounded-xl text-quantum-fgMuted hover:text-quantum-accent hover:bg-quantum-accent/10 border border-quantum-border transition-colors"
-            >
-              <Share2 className="w-4 h-4" />
-            </button>
-          </div>
+        <div className="flex shrink-0 gap-2">
+          <button
+            type="button"
+            onClick={handleExport}
+            aria-label="Baixar o score como imagem"
+            title="Baixar o score como imagem"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-quantum-border text-quantum-fgMuted transition-colors hover:text-quantum-accent"
+          >
+            <Download aria-hidden="true" className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              const text = `Meu Score de Saúde Financeira: ${totalScore}/100 (${STATUS_LABEL[overallStatus]}) via Quantum Finance`;
+              void navigator.clipboard?.writeText(text).then(() => toast.success('Texto copiado para a área de transferência!'));
+            }}
+            aria-label="Copiar o score para compartilhar"
+            title="Copiar o score para compartilhar"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-quantum-border text-quantum-fgMuted transition-colors hover:text-quantum-accent"
+          >
+            <Share2 aria-hidden="true" className="h-4 w-4" />
+          </button>
         </div>
       </div>
 
-      {/* Score bar */}
-      <div className="h-2 rounded-full bg-quantum-bgSecondary mb-5 overflow-hidden">
-        <motion.div
-          initial={{ width: 0 }}
-          animate={{ width: `${totalScore}%` }}
-          transition={{ duration: 0.8, ease: 'easeOut' }}
-          className={`h-full rounded-full ${oc.bar}`}
-        />
-      </div>
+      <p className="mt-3 text-sm leading-snug text-quantum-fg">{nextStep(pillars)}</p>
 
-      {/* History sparkline */}
-      {history.length >= 2 && (
-        <div className="mb-5 border-b border-quantum-border pb-4">
-          <ScoreSparkline history={history} />
-        </div>
-      )}
-
-      {/* Pillars */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <ul aria-label="Itens do score" className="mt-3 grid grid-cols-1 gap-x-8 sm:grid-cols-2">
         {pillars.map(p => {
-          const c   = STATUS_COLORS[p.status];
-          const pct = (p.score / p.maxScore) * 100;
+          const c = STATUS_COLORS[p.status];
           return (
-            <div key={p.label} className="bg-quantum-bgSecondary/60 border border-quantum-border rounded-xl p-4">
-              <div className="flex items-center justify-between mb-2">
-                <div className="flex items-center gap-2">
-                  <p.icon className={`w-4 h-4 ${c.text}`} />
-                  <span className="text-xs font-semibold text-quantum-fg">{p.label}</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className={`text-xs font-semibold px-1.5 py-0.5 rounded-md border ${c.badge}`}>
-                    {STATUS_LABEL[p.status]}
-                  </span>
-                  <span className={`text-sm font-semibold font-mono ${c.text}`}>
-                    {p.score}<span className="text-quantum-fgMuted font-normal text-xs">/{p.maxScore}</span>
-                  </span>
-                </div>
+            <li key={p.label} className="border-t border-quantum-border py-2.5">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+                <span className="text-sm text-quantum-fg">{p.label}</span>
+                <span className="text-xs text-quantum-fgMuted">
+                  <span className="font-mono text-sm font-semibold text-quantum-fg">{p.value}</span>{' '}
+                  <span className={`font-semibold ${c.text}`}>{STATUS_LABEL[p.status]}</span>
+                </span>
               </div>
-              <div className="h-1.5 rounded-full bg-quantum-card mb-2 overflow-hidden">
-                <motion.div
-                  initial={{ width: 0 }}
-                  animate={{ width: `${pct}%` }}
-                  transition={{ duration: 0.7, ease: 'easeOut', delay: 0.1 }}
-                  className={`h-full rounded-full ${c.bar}`}
-                />
+              <div aria-hidden="true" className="mt-1.5 h-1 overflow-hidden rounded-full bg-quantum-bgSecondary">
+                <div className={`h-full rounded-full ${c.bar}`} style={{ width: `${(p.score / p.maxScore) * 100}%` }} />
               </div>
-              <div className="flex items-center justify-between">
-                <p className="text-xs text-quantum-fgMuted leading-snug">{p.tip}</p>
-                <span className={`text-xs font-semibold ml-3 shrink-0 ${c.text}`}>{p.value}</span>
-              </div>
-            </div>
+            </li>
           );
         })}
-      </div>
-    </motion.div>
+      </ul>
+
+      {savingsGoal && (
+        <p className="border-t border-quantum-border pt-2.5 text-xs text-quantum-fgMuted">
+          Meta de guardar {formatPercent(savingsGoal.percent, 0)} da renda: {formatPercent(savingsGoal.progress, 0)} alcançada neste mês.
+        </p>
+      )}
+
+      <details className="group mt-1">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 text-sm font-semibold text-quantum-accent [&::-webkit-details-marker]:hidden">
+          Entender os pontos e o histórico
+          <ChevronDown aria-hidden="true" className="h-4 w-4 transition-transform group-open:rotate-180" />
+        </summary>
+        <dl className="space-y-3 pb-2 text-xs">
+          {pillars.map(p => (
+            <div key={p.label}>
+              <dt className="font-semibold text-quantum-fg">{p.label}: {p.score} de {p.maxScore} pontos</dt>
+              <dd className="mt-0.5 leading-snug text-quantum-fgMuted">{p.tip}</dd>
+            </div>
+          ))}
+        </dl>
+        {history.length >= 2 && <div className="mt-2 border-t border-quantum-border pt-3"><ScoreSparkline history={history} /></div>}
+      </details>
+    </motion.section>
   );
 }
