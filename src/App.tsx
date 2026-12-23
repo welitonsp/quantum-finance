@@ -608,7 +608,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                     {renderedPage === 'contas-a-pagar' && DATA_BACKEND === 'supabase' && (
                       <BillsPage uid={safeUID} accounts={accounts} onOpenCards={() => setCurrentPage('cards')} />
                     )}
-                    {renderedPage === 'recurring' && <RecurringManager uid={safeUID} accounts={accounts} creditCards={creditCards} />}
+                    {renderedPage === 'recurring' && <RecurringManager uid={safeUID} accounts={accounts} creditCards={creditCards} {...(isPrivacyMode ? {} : { transactions: allTransactions })} />}
                     {renderedPage === 'history'   && (
                       <HistoryPage
                         transactions={displayedTransactions}
