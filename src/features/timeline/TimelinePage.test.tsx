@@ -10,7 +10,8 @@ const recurringTasks = [
   { id: 'r', description: 'Aluguel', value_cents: 180_000, category: 'Moradia', type: 'saida', frequency: 'mensal', dueDay: 26, active: true },
 ];
 vi.mock('../../hooks/useTransactions', () => ({ useTransactions: () => ({ transactions, loading: false }) }));
-vi.mock('../../hooks/useCreditCards', () => ({ useCreditCards: () => ({ cards: [] }) }));
+const mockCards: { cards: unknown[] } = { cards: [] };
+vi.mock('../../hooks/useCreditCards', () => ({ useCreditCards: () => ({ cards: mockCards.cards, readyForEstimates: true }) }));
 vi.mock('../../hooks/useRecurring', () => ({ useRecurring: () => ({ recurringTasks, loading: false }) }));
 vi.mock('../../components/TimelineWidget', () => ({ default: () => null }));
 
@@ -41,5 +42,21 @@ describe('TimelinePage', () => {
     expect(within(day).getByText('1 evento')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Média diária' }));
     expect(screen.getAllByText('Média do dia').length).toBeGreaterThan(0);
+  });
+
+  it('com caixa confirmado, a compra no cartão aparece como fatura no vencimento', () => {
+    mockCards.cards = [{ id: 'c1', name: 'PERSONALITE', closingDay: 29, dueDay: 5, limit: 1000, color: '', active: true }];
+    transactions.push({ id: 'cc', date: '2026-12-10', type: 'saida', value_cents: 50_000, category: 'Lazer', description: 'Cinema', cardId: 'c1' } as never);
+    try {
+      render(<TimelinePage uid="u" currentBalanceCents={START} cashBasis />);
+      expect(screen.getByText(/saem do saldo no dia do vencimento da fatura/)).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Faturas do cartão' }));
+      const day = screen.getByRole('button', { name: /05\/01/ });
+      fireEvent.click(day);
+      expect(within(day.parentElement!).getAllByText('Fatura PERSONALITE').length).toBeGreaterThan(0);
+    } finally {
+      mockCards.cards = [];
+      transactions.pop();
+    }
   });
 });

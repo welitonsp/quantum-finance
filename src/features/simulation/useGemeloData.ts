@@ -1,4 +1,4 @@
-import { scheduledDueDate } from './recurringDueDate';
+import { nextScheduledAfter, scheduledDueDate } from './recurringDueDate';
 import { parseTxDate } from '../../shared/lib/txDate';
 import { useMemo } from 'react';
 import { toCentavos } from '../../shared/types/money';
@@ -10,13 +10,20 @@ import type {
 } from '../../shared/types/transaction';
 import type { Debt } from '../../hooks/useDebts';
 import { calcMonthlyPaymentCents } from '../../hooks/useDebts';
-import { projectCardInvoices, futureInvoiceDueMonth } from '../../lib/cardProjection';
+import { projectCardInvoices, futureInvoiceDueMonth, invoiceCompetenciaForDate } from '../../lib/cardProjection';
 import { isIncome } from '../../utils/transactionUtils';
 import type { DebtPaymentTerm, CardInvoicePayment } from './workers/monteCarloWorker';
 
 export interface GemeloDNA {
   fixedIncomeCents: Centavos;
   fixedExpensesCents: Centavos;
+  /** Despesas fixas que saem da conta no próprio dia (sem as do cartão). */
+  fixedCashExpensesCents: Centavos;
+  /**
+   * Despesas fixas no cartão ainda não lançadas, no mês em que a fatura delas
+   * vence. Seguem o corte e a inflação do cenário; as já lançadas ficam nas faturas.
+   */
+  cardRecurringPayments: CardInvoicePayment[];
   debtPaymentsCents: Centavos;
   debtPaymentTerms: DebtPaymentTerm[];
   cardCommittedCents: Centavos;
@@ -43,6 +50,9 @@ interface Props {
   confirmedCashBasis?: boolean;
 }
 
+/** Mesmo teto de meses do motor de simulação. */
+const GEMELO_MAX_MONTHS = 60;
+
 function localDateKey(date = new Date()): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
@@ -67,15 +77,38 @@ export function useGemeloData({
       .filter(t => t.active && !isIncome(t.type ?? '') && t.frequency !== 'anual')
       .reduce((sum, t) => sum + (t.value_cents ?? toCentavos(t.value)), 0) as Centavos;
 
-    // Despesa fixa no cartão já entra todo mês em fixedExpensesCents. As compras
-    // que ela gerou na fatura não podem entrar de novo como pagamento de fatura.
-    const normDesc = (d: string) => d.trim().toLowerCase();
-    const cardRecurringKeys = new Set(currentTasks
-      .filter(t => t.active && t.cardId && !isIncome(t.type ?? '') && t.frequency !== 'anual')
-      .map(t => `${t.cardId}|${normDesc(t.description)}`));
-    const cardTransactions = cardRecurringKeys.size === 0 ? transactions : transactions.filter(tx =>
-      !(tx.isRecurring === true && tx.cardId && !tx.paidInvoiceMonth
-        && cardRecurringKeys.has(`${tx.cardId}|${normDesc(tx.description)}`)));
+    // Despesa fixa no cartão: a compra já lançada fica na fatura, com valor
+    // fixo (já é devida). As próximas ocorrências entram no mês em que a fatura
+    // delas vence e seguem o corte e a inflação do cenário, como as demais fixas.
+    const cardById = new Map(creditCards
+      .filter(cc => cc.id && cc.closingDay && Number.isInteger(cc.dueDay) && cc.dueDay >= 1 && cc.dueDay <= 31)
+      .map(cc => [cc.id, cc] as const));
+    const todayMonth = Number(today.slice(0, 4)) * 12 + Number(today.slice(5, 7));
+    const monthIndex = (ym: string) => Number(ym.slice(0, 4)) * 12 + Number(ym.slice(5, 7)) - todayMonth;
+    const cardRecurringByMonth = new Map<number, number>();
+    let fixedCashExpensesCents = fixedExpensesCents as number;
+    const yesterdayISO = localDateKey(new Date(Number(today.slice(0, 4)), Number(today.slice(5, 7)) - 1, Number(today.slice(8, 10)) - 1));
+    for (const t of currentTasks) {
+      if (!t.active || !t.cardId || isIncome(t.type ?? '') || t.frequency === 'anual') continue;
+      const cc = cardById.get(t.cardId);
+      if (!cc) continue; // cartão sem datas conhecidas: continua como fixa comum
+      const amount = t.value_cents ?? toCentavos(t.value);
+      fixedCashExpensesCents -= amount;
+      // Primeira ocorrência ainda não lançada (a de hoje conta se o mês não foi gerado).
+      let occurrence = nextScheduledAfter(t, yesterdayISO);
+      if (occurrence && t.lastExecutedMonth === occurrence.slice(0, 7)) occurrence = nextScheduledAfter(t, occurrence);
+      for (let guard = 0; occurrence && guard < GEMELO_MAX_MONTHS + 2; guard++) {
+        const competencia = invoiceCompetenciaForDate(occurrence, cc.closingDay);
+        const month = Math.max(1, monthIndex(futureInvoiceDueMonth(competencia, cc.closingDay, cc.dueDay)));
+        if (month > GEMELO_MAX_MONTHS) break;
+        cardRecurringByMonth.set(month, (cardRecurringByMonth.get(month) ?? 0) + amount);
+        occurrence = nextScheduledAfter(t, occurrence);
+      }
+    }
+    const cardRecurringPayments = [...cardRecurringByMonth.entries()]
+      .sort(([a], [b]) => a - b)
+      .map(([month, paymentCents]) => ({ month, paymentCents }));
+    const cardTransactions = transactions;
 
     const activeDebts = debts.filter(d => d.active);
     const debtPaymentTerms: DebtPaymentTerm[] = [];
@@ -92,7 +125,6 @@ export function useGemeloData({
     let hasUnverifiedClosedInvoices = false;
     let hasUnverifiedPaymentDates = false;
     const cardPaymentsByMonth = new Map<number, number>();
-    const todayMonth = Number(today.slice(0, 4)) * 12 + Number(today.slice(5, 7));
     const addInvoice = (competencia: string, amount: number, closingDay: number, dueDay: number) => {
       if (amount <= 0) return;
       const dueMonth = futureInvoiceDueMonth(competencia, closingDay, dueDay);
@@ -152,6 +184,8 @@ export function useGemeloData({
     return {
       fixedIncomeCents,
       fixedExpensesCents,
+      fixedCashExpensesCents: fixedCashExpensesCents as Centavos,
+      cardRecurringPayments,
       debtPaymentsCents,
       debtPaymentTerms,
       cardCommittedCents,
