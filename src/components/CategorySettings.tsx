@@ -232,16 +232,16 @@ export default function CategorySettings({ uid, onClose, transactions, onRecateg
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="bg-quantum-card w-full max-w-2xl rounded-3xl overflow-hidden shadow-2xl border border-quantum-border zoom-in-95 flex flex-col max-h-[90vh]"
+        className="bg-quantum-card w-full max-w-2xl rounded-xl overflow-hidden shadow-2xl border border-quantum-border zoom-in-95 flex flex-col max-h-[90vh]"
       >
 
-        <div className="flex items-center justify-between p-6 border-b border-quantum-border/50 bg-quantum-card/50">
+        <div className="flex items-center justify-between p-4 border-b border-quantum-border">
           <div className="flex items-center gap-4">
-            <div className="p-3 bg-quantum-bgSecondary text-quantum-fgMuted rounded-2xl border border-quantum-border">
-              <Settings className="w-6 h-6" />
+            <div className="p-2 bg-quantum-bgSecondary text-quantum-fgMuted rounded-xl border border-quantum-border">
+              <Settings className="w-5 h-5" />
             </div>
             <div>
-              <h2 id={titleId} className="text-xl font-semibold text-quantum-fg">Categorias e regras</h2>
+              <h2 id={titleId} className="text-lg font-semibold text-quantum-fg">Categorias e regras</h2>
               <p className="text-sm text-quantum-fgMuted font-medium mt-1">Suas categorias e as regras automáticas para novas movimentações</p>
             </div>
           </div>
@@ -250,7 +250,7 @@ export default function CategorySettings({ uid, onClose, transactions, onRecateg
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto custom-scrollbar p-6 space-y-8">
+        <div className="flex-1 overflow-y-auto custom-scrollbar p-4 space-y-6">
 
           <CategoryManager
             categories={categories}
@@ -261,7 +261,7 @@ export default function CategorySettings({ uid, onClose, transactions, onRecateg
             onBusyChange={setManagerBusy}
           />
 
-          <div className="bg-quantum-card/30 rounded-2xl p-5 border border-quantum-border">
+          <div className="bg-quantum-card rounded-xl p-4 border border-quantum-border">
             <h3 className="text-sm font-semibold text-quantum-fg mb-4 flex items-center gap-2">
               <Plus className="w-4 h-4 text-quantum-fgMuted" /> Nova Regra
             </h3>
@@ -274,13 +274,13 @@ export default function CategorySettings({ uid, onClose, transactions, onRecateg
                 <input
                   type="text" value={keyword} onChange={e => setKeyword(e.target.value)}
                   placeholder="Ex: uber, ifood, netflix..."
-                  className="w-full pl-10 pr-4 py-3 bg-quantum-bg/50 border border-quantum-border rounded-xl text-quantum-fg text-sm focus:outline-none focus:border-quantum-border focus:ring-1 focus:ring-quantum-border transition-colors placeholder:text-quantum-fgMuted"
+                  className="w-full pl-10 pr-4 py-3 bg-quantum-bg border border-quantum-border rounded-lg text-quantum-fg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/50 transition-colors placeholder:text-quantum-fgMuted"
                 />
               </div>
 
               <div className="md:col-span-4">
                 <select aria-label="Categoria da regra" value={category} onChange={e => setCategory(e.target.value)}
-                  className="w-full px-4 py-3 bg-quantum-bg/50 border border-quantum-border rounded-xl text-quantum-fg text-sm focus:outline-none focus:border-quantum-border focus:ring-1 focus:ring-quantum-border transition-colors appearance-none cursor-pointer">
+                  className="w-full px-4 py-3 bg-quantum-bg border border-quantum-border rounded-lg text-quantum-fg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/50 transition-colors appearance-none cursor-pointer">
                   <option value="" className="text-quantum-fgMuted">Selecionar Categoria...</option>
                   {CATEGORIES.map(cat => (
                     <option key={cat} value={cat} className="bg-quantum-card text-quantum-fg">{cat}</option>
@@ -298,7 +298,7 @@ export default function CategorySettings({ uid, onClose, transactions, onRecateg
           </div>
 
           {suggestions.length > 0 && (
-            <section aria-labelledby={suggestionsTitleId} className="bg-quantum-card/30 rounded-2xl p-5 border border-quantum-border">
+            <section aria-labelledby={suggestionsTitleId} className="bg-quantum-card rounded-xl p-4 border border-quantum-border">
               <h3 id={suggestionsTitleId} className="text-sm font-semibold text-quantum-fg flex items-center gap-2">
                 <Lightbulb className="w-4 h-4 text-quantum-fgMuted" aria-hidden="true" /> Sugestões para o que caiu em Diversos
               </h3>
@@ -319,7 +319,7 @@ export default function CategorySettings({ uid, onClose, transactions, onRecateg
                   const value = suggestionChoices[suggestion.keyword] ?? prefill ?? '';
                   const isThisSaving = savingSuggestion === suggestion.keyword;
                   return (
-                    <li key={suggestion.keyword} className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center bg-quantum-bg/50 border border-quantum-border rounded-xl p-3">
+                    <li key={suggestion.keyword} className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center bg-quantum-bg border border-quantum-border rounded-xl p-3">
                       <div className="md:col-span-5 min-w-0">
                         <p className="text-sm font-semibold text-quantum-fg truncate" title={suggestion.example}>{suggestion.example}</p>
                         <p className="text-xs text-quantum-fgMuted">
@@ -331,7 +331,7 @@ export default function CategorySettings({ uid, onClose, transactions, onRecateg
                           aria-label={`Categoria para ${suggestion.example}`}
                           value={value}
                           onChange={e => setSuggestionChoices(prev => ({ ...prev, [suggestion.keyword]: e.target.value }))}
-                          className="w-full px-3 py-2 bg-quantum-bg/50 border border-quantum-border rounded-xl text-quantum-fg text-sm focus:outline-none focus:ring-1 focus:ring-quantum-border appearance-none cursor-pointer"
+                          className="w-full px-3 py-2 bg-quantum-bg border border-quantum-border rounded-lg text-quantum-fg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/50 appearance-none cursor-pointer"
                         >
                           <option value="">Escolher categoria...</option>
                           {CATEGORIES.filter(cat => cat !== 'Diversos').map(cat => (
@@ -381,7 +381,7 @@ export default function CategorySettings({ uid, onClose, transactions, onRecateg
                 <p className="text-sm font-semibold animate-pulse">Carregando regras...</p>
               </div>
             ) : rules.length === 0 ? (
-              <div className="text-center py-12 border border-dashed border-quantum-border rounded-2xl bg-quantum-bgSecondary">
+              <div className="text-center py-12 border border-dashed border-quantum-border rounded-xl bg-quantum-bgSecondary">
                 <Tag className="w-10 h-10 text-quantum-fgMuted mx-auto mb-3" />
                 <p className="text-sm font-semibold text-quantum-fgMuted">Nenhuma regra definida.</p>
                 <p className="text-xs text-quantum-fgMuted mt-1">Crie a sua primeira regra acima.</p>
@@ -389,7 +389,7 @@ export default function CategorySettings({ uid, onClose, transactions, onRecateg
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {rules.map((rule) => (
-                  <div key={rule.id} className="group bg-quantum-bg/50 border border-quantum-border hover:border-quantum-border rounded-xl p-3 flex items-center justify-between transition-colors hover:bg-quantum-card/80">
+                  <div key={rule.id} className="group bg-quantum-bg border border-quantum-border hover:border-quantum-border rounded-xl p-3 flex items-center justify-between transition-colors hover:bg-quantum-card">
                     <div className="flex items-center gap-3 overflow-hidden">
                       <span className="px-2 py-1 bg-quantum-bgSecondary text-quantum-fgMuted text-xs font-semibold font-mono rounded-lg border border-quantum-border truncate max-w-[100px]">
                         {rule.keyword}

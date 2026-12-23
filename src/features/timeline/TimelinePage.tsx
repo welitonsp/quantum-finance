@@ -94,7 +94,7 @@ function DayRow({ day, isToday }: { day: DailyBalance; isToday: boolean }) {
       isToday
         ? 'border-quantum-accent/40 bg-quantum-accent/5'
         : hasEvents
-        ? 'border-quantum-border bg-quantum-card/30 hover:border-quantum-border/70'
+        ? 'border-quantum-border bg-quantum-card hover:border-quantum-border/70'
         : 'border-quantum-border/30 bg-transparent opacity-50'
     }`}>
       <button
@@ -229,7 +229,7 @@ export default function TimelinePage({ uid, currentBalanceCents, cashBasis = fal
           { label: 'Entradas previstas', value: totalInCents, icon: TrendingUp, color: 'text-emerald-400' },
           { label: 'Eventos futuros', value: null, icon: Repeat, color: 'text-quantum-accent', text: `${upcomingCount} ${upcomingCount === 1 ? 'item' : 'itens'}` },
         ].map(({ label, value, icon: Icon, color, text }) => (
-          <div key={label} className="bg-quantum-card/50 border border-quantum-border rounded-xl p-4">
+          <div key={label} className="bg-quantum-card border border-quantum-border rounded-xl p-4">
             <div className="flex items-center gap-2 mb-2">
               <Icon className={`w-4 h-4 ${color}`} />
               <span className="text-xs text-quantum-fgMuted">{label}</span>
@@ -251,7 +251,7 @@ export default function TimelinePage({ uid, currentBalanceCents, cashBasis = fal
 
       {/* Filtros da lista */}
       <div className="flex flex-wrap items-center gap-3">
-        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1 bg-quantum-card/60 border border-quantum-border rounded-xl p-1">
+        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1 bg-quantum-card border border-quantum-border rounded-xl p-1">
           {(Object.entries(FILTER_LABELS) as [EventFilter, string][]).map(([key, lbl]) => (
             <button
               key={key}
@@ -272,7 +272,7 @@ export default function TimelinePage({ uid, currentBalanceCents, cashBasis = fal
           className={`flex min-h-11 items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border transition-colors ${
             showPast
               ? 'bg-quantum-bgSecondary text-quantum-fgMuted border-quantum-border'
-              : 'bg-quantum-card/60 text-quantum-fgMuted border-quantum-border hover:text-quantum-fg'
+              : 'bg-quantum-card text-quantum-fgMuted border-quantum-border hover:text-quantum-fg'
           }`}
         >
           <Clock className="w-3.5 h-3.5" />

@@ -636,6 +636,10 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                         loadMoreTransactions={loadMoreTransactions}
                         onAddNew={() => setIsFormOpen(true)}
                         cards={creditCards}
+                        categoryRules={categoryRules}
+                        onAddRule={addRule}
+                        onRemoveRule={removeRule}
+                        hideDiversosReview={isPrivacyMode}
                       />
                     )}
                   </>
