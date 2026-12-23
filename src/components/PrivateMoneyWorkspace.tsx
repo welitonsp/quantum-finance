@@ -1,4 +1,5 @@
 import { EyeOff } from 'lucide-react';
+import { PAGE_NAMES } from '../shared/config/pageNames';
 import { FinanceWorkspaceHeader } from '../features/transactions/components/FinanceWorkspaceHeader';
 
 /**
@@ -15,30 +16,9 @@ export const PRIVACY_SAFE_PAGES: ReadonlySet<string> = new Set([
   'copilot', 'remuneracao', 'remuneracao-anual', 'cofre', 'cofre-ia', 'cofre-privacidade',
 ]);
 
-export const PRIVATE_PAGE_TITLES: Readonly<Record<string, string>> = {
-  history: 'Movimentações',
-  accounts: 'Contas',
-  cards: 'Cartões',
-  reports: 'Análises',
-  recurring: 'Recorrências',
-  timeline: 'Linha do tempo',
-  calendar: 'Calendário',
-  planning: 'Planejamento',
-  debts: 'Dívidas',
-  gemelo: 'Gêmeo financeiro',
-  simulation: 'Simulações',
-  'purchase-simulator': 'Simulador de compra',
-  quantum: 'Quantum AI',
-  'anti-tarifa': 'Anti-tarifa',
-  shopping: 'Compras',
-  ir: 'Imposto de Renda',
-  patrimonio: 'Patrimônio',
-  'shared-finance': 'Finanças compartilhadas',
-};
-
 export function privateMoneyWorkspaceTitle(page: string): string | undefined {
   if (PRIVACY_SAFE_PAGES.has(page)) return undefined;
-  return PRIVATE_PAGE_TITLES[page] ?? 'Esta tela';
+  return (PAGE_NAMES as Readonly<Record<string, string>>)[page] ?? 'Esta tela';
 }
 
 // Do not render the original workspace: its dialogs, labels and charts can

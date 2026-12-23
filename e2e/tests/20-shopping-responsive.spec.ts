@@ -12,7 +12,7 @@ for (const width of [320, 390]) {
       .getByRole('button', { name: 'Compras', exact: true }).click();
 
     const main = page.getByRole('main');
-    await expect(main.getByRole('heading', { name: 'Compras Inteligentes' })).toBeVisible();
+    await expect(main.getByRole('heading', { name: 'Compras', exact: true })).toBeVisible();
     for (const name of ['Importar NFC-e', 'Nova lista']) {
       const button = main.getByRole('button', { name, exact: true });
       await expect(button).toBeInViewport({ ratio: 1 });

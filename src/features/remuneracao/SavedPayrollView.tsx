@@ -1,3 +1,4 @@
+import PayrollExample from './PayrollExample';
 import { useEffect, useState } from 'react';
 import { formatBRL } from '../../shared/types/money';
 import { AnnualOverview } from './AnnualPayrollPanel';
@@ -128,7 +129,10 @@ function SavedIndex(props: Props) {
   const { result, retry } = useRequest(signal => loadMonthIndex(props.uid, signal));
   if (result.status !== 'ready') return <Pending status={result.status} retry={retry} />;
   return result.value.length ? <Periods {...props} rows={result.value} />
-    : <p className="text-sm text-quantum-fgMuted">Nenhuma folha salva. Importe um PDF para começar.</p>;
+    : <div className="space-y-4">
+      <p className="text-sm text-quantum-fgMuted">Nenhuma folha salva. Importe um PDF para começar.</p>
+      <PayrollExample mode={props.mode} />
+    </div>;
 }
 
 export default function SavedPayrollView(props: Props) {

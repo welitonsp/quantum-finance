@@ -70,7 +70,7 @@ describe('RecurringManager — leitura', () => {
   it('mostra o carregamento enquanto o hook não respondeu', () => {
     hook.state.loading = true;
     render(<RecurringManager uid="u1" />);
-    expect(screen.getByText('Carregando contratos...')).toBeInTheDocument();
+    expect(screen.getByText('Carregando despesas fixas...')).toBeInTheDocument();
   });
 
   it('mostra a lista vazia sem contratos', () => {
@@ -88,13 +88,13 @@ describe('RecurringManager — leitura', () => {
     render(<RecurringManager uid="u1" />);
 
     // 150,00 + 1.200,00/12 = 250,00 por mês; 150,00 × 12 + 1.200,00 = 3.000,00 por ano.
-    const impacto = screen.getByText('Impacto Mensal').closest('div')!.parentElement!;
+    const impacto = screen.getByText('Por mês').closest('div')!.parentElement!;
     expect(within(impacto).getByText(money('R$ 250,00'))).toBeInTheDocument();
     expect(within(impacto).getByText(money('+ R$ 5.000,00 em receitas fixas'))).toBeInTheDocument();
-    const anual = screen.getByText('Projeção Anual').closest('div')!.parentElement!;
+    const anual = screen.getByText('Por ano').closest('div')!.parentElement!;
     expect(within(anual).getByText(money('R$ 3.000,00'))).toBeInTheDocument();
     // Ativos: 2 despesas + 1 receita; o pausado não conta.
-    const ativos = screen.getByText('Contratos Ativos').parentElement!;
+    const ativos = screen.getByText('Ativas').parentElement!;
     expect(within(ativos).getByText('3')).toBeInTheDocument();
   });
 
@@ -103,7 +103,7 @@ describe('RecurringManager — leitura', () => {
       task({ id: 'a', description: 'Seguro fictício', value: 100.01, value_cents: 10001 as Centavos, frequency: 'anual', dueMonth: 1 }),
     ];
     render(<RecurringManager uid="u1" />);
-    const impacto = screen.getByText('Impacto Mensal').closest('div')!.parentElement!;
+    const impacto = screen.getByText('Por mês').closest('div')!.parentElement!;
     // 10.001 centavos / 12 = 833 centavos inteiros (o resto não vira centavo extra).
     expect(within(impacto).getByText(money('R$ 8,33'))).toBeInTheDocument();
   });
@@ -138,13 +138,29 @@ describe('RecurringManager — leitura', () => {
   });
 });
 
+describe('RecurringManager — próximo vencimento', () => {
+  it('mostra no topo a despesa que vence primeiro, sem contar receita nem pausada', () => {
+    vi.useFakeTimers({ now: new Date(2026, 11, 10, 12), toFake: ['Date'] });
+    try {
+      hook.state.recurringTasks = [
+        task({ id: 'r', description: 'Salário fictício', type: 'entrada', dueDay: 11 }),
+        task({ id: 'p', description: 'Pausada fictícia', active: false, dueDay: 11 }),
+        task({ id: 'b', description: 'Internet fictícia', dueDay: 20 }),
+        task({ id: 'a', description: 'Aluguel fictício', dueDay: 15 }),
+      ];
+      render(<RecurringManager uid="u1" />);
+      expect(screen.getByTestId('proximo-vencimento')).toHaveTextContent('Aluguel fictício, 15/12');
+    } finally { vi.useRealTimers(); }
+  });
+});
+
 describe('RecurringManager — cadastro', () => {
   function openForm() {
-    fireEvent.click(screen.getByTitle('Novo Contrato Fixo'));
+    fireEvent.click(screen.getByTitle('Nova despesa fixa'));
     return {
       desc: screen.getByLabelText('Descrição'),
       value: screen.getByLabelText('Valor Fixo (R$)'),
-      submit: screen.getByRole('button', { name: 'Salvar Compromisso' }),
+      submit: screen.getByRole('button', { name: 'Salvar despesa fixa' }),
     };
   }
 
@@ -298,7 +314,7 @@ describe('RecurringManager — cadastro', () => {
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Erro ao salvar a despesa fixa. Tente de novo.'));
     expect(logError).toHaveBeenCalledWith('recurring_create', expect.any(Error));
     expect(screen.getByLabelText('Descrição')).toHaveValue('Internet fictícia');
-    expect(screen.getByRole('button', { name: 'Salvar Compromisso' })).not.toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Salvar despesa fixa' })).not.toBeDisabled();
   });
 });
 
@@ -313,7 +329,7 @@ describe('RecurringManager — pausa e exclusão', () => {
     render(<RecurringManager uid="u1" />);
     fireEvent.click(screen.getByTitle('Pausar'));
     await waitFor(() => expect(hook.state.updateRecurring).toHaveBeenCalledWith('t1', { active: false }));
-    expect(toast.success).toHaveBeenCalledWith('Contrato pausado.');
+    expect(toast.success).toHaveBeenCalledWith('Despesa pausada.');
   });
 
   it('reativa um contrato pausado e avisa se falhar', async () => {
@@ -322,24 +338,24 @@ describe('RecurringManager — pausa e exclusão', () => {
     render(<RecurringManager uid="u1" />);
     fireEvent.click(screen.getByTitle('Reativar'));
     await waitFor(() => expect(hook.state.updateRecurring).toHaveBeenCalledWith('t1', { active: true }));
-    expect(toast.error).toHaveBeenCalledWith('Erro ao atualizar contrato.');
+    expect(toast.error).toHaveBeenCalledWith('Erro ao atualizar a despesa.');
     expect(logError).toHaveBeenCalledWith('recurring_update', expect.any(Error));
   });
 
   it('só exclui depois de confirmar, e cancelar não apaga nada', async () => {
     render(<RecurringManager uid="u1" />);
     fireEvent.click(screen.getByTitle('Remover'));
-    const dialog = screen.getByText('Excluir Contrato?').closest('.max-w-sm') as HTMLElement;
+    const dialog = screen.getByText('Excluir despesa fixa?').closest('.max-w-sm') as HTMLElement;
     expect(within(dialog).getByText('"Aluguel fictício"')).toBeInTheDocument();
     expect(within(dialog).getByText(money('R$ 150,00'))).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
     expect(hook.state.removeRecurring).not.toHaveBeenCalled();
-    expect(screen.queryByText('Excluir Contrato?')).not.toBeInTheDocument();
+    expect(screen.queryByText('Excluir despesa fixa?')).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByTitle('Remover'));
     fireEvent.click(screen.getByRole('button', { name: 'Excluir' }));
     await waitFor(() => expect(hook.state.removeRecurring).toHaveBeenCalledWith('t1'));
-    await waitFor(() => expect(screen.queryByText('Excluir Contrato?')).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText('Excluir despesa fixa?')).not.toBeInTheDocument());
   });
 
   it('mantém a confirmação aberta se a exclusão falhar', async () => {
@@ -347,8 +363,8 @@ describe('RecurringManager — pausa e exclusão', () => {
     render(<RecurringManager uid="u1" />);
     fireEvent.click(screen.getByTitle('Remover'));
     fireEvent.click(screen.getByRole('button', { name: 'Excluir' }));
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Erro ao remover o contrato.'));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Erro ao remover a despesa.'));
     expect(logError).toHaveBeenCalledWith('recurring_delete', expect.any(Error));
-    expect(screen.getByText('Excluir Contrato?')).toBeInTheDocument();
+    expect(screen.getByText('Excluir despesa fixa?')).toBeInTheDocument();
   });
 });

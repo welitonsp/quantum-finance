@@ -1,7 +1,7 @@
 import { useState, useMemo, useEffect, useRef } from 'react';
 import {
   Users, Plus, Trash2, ChevronRight, ArrowRight,
-  Check, Receipt, X, ChevronDown, Mail, UserPlus, Clock,
+  Check, Copy, Receipt, X, ChevronDown, Mail, UserPlus, Clock,
 } from 'lucide-react';
 import { useGroups, useGroupExpenses, useGroupInvites } from './hooks/useGroups';
 import { splitIgual, splitProporcional, calcularBalancete } from '../../lib/sharedSplitEngine';
@@ -10,12 +10,23 @@ import type { SplitMethod, Group, SharedExpense, SharedExpenseCreatePayload, Gro
 import type { Centavos } from '../../shared/types/money';
 import type { SplitParticipant } from '../../lib/sharedSplitEngine';
 import { todayLocalISO } from '../../shared/lib/txDate';
+import { modulePrimaryButton, moduleSecondaryButton } from '../../shared/components/ui/ModuleLayout';
 import { useCategories } from '../../hooks/useCategories';
 
 interface Props {
   uid: string;
   displayName: string;
   email?: string;
+}
+
+/** O convite viaja como link; o campo aceita o link inteiro ou só o código. */
+function inviteLink(groupId: string): string {
+  return `${window.location.origin}${window.location.pathname}#/shared-finance?convite=${encodeURIComponent(groupId)}`;
+}
+function inviteCode(text: string): string {
+  const raw = /[?&]convite=([^&\s]+)/.exec(text)?.[1];
+  if (!raw) return text.trim();
+  try { return decodeURIComponent(raw); } catch { return raw; }
 }
 
 export default function SharedFinancePage({ uid, displayName, email }: Props) {
@@ -30,8 +41,8 @@ export default function SharedFinancePage({ uid, displayName, email }: Props) {
   const [newGroupName, setNewGroupName] = useState('');
   const groupNameRef = useRef<HTMLInputElement>(null);
 
-  // Estado do fluxo "Entrar em grupo por ID"
-  const [joinGroupId, setJoinGroupId] = useState('');
+  // Entrar em um grupo pelo link de convite
+  const [joinGroupId, setJoinGroupId] = useState(() => window.location.hash.includes('convite=') ? inviteCode(window.location.hash) : '');
   const [joinInvite, setJoinInvite] = useState<GroupInvite | null>(null);
   const [joinLoading, setJoinLoading] = useState(false);
   const [joinError, setJoinError] = useState('');
@@ -53,13 +64,14 @@ export default function SharedFinancePage({ uid, displayName, email }: Props) {
   }
 
   async function handleCheckInvite() {
-    if (!email || !joinGroupId.trim()) return;
+    const code = inviteCode(joinGroupId);
+    if (!email || !code) return;
     setJoinLoading(true);
     setJoinError('');
     setJoinInvite(null);
     setJoinSuccess('');
     try {
-      const inv = await checkGroupInvite(joinGroupId.trim(), email);
+      const inv = await checkGroupInvite(code, email);
       if (!inv) {
         setJoinError('Nenhum convite pendente encontrado para o seu e-mail neste grupo.');
       } else {
@@ -120,13 +132,15 @@ export default function SharedFinancePage({ uid, displayName, email }: Props) {
             <Users className="w-5 h-5 text-quantum-fgMuted" />
             <h1 className="text-base font-semibold text-quantum-fg">Grupos</h1>
           </div>
-          <button
-            onClick={() => setShowCreateGroup((v) => !v)}
-            className="grid h-11 w-11 place-items-center rounded-lg hover:bg-quantum-cardHover transition-colors text-quantum-fgMuted hover:text-quantum-fg"
-            aria-label="Criar grupo"
-          >
-            <Plus className="w-4 h-4" />
-          </button>
+          {groups.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setShowCreateGroup((v) => !v)}
+              className={`${moduleSecondaryButton} min-h-11`}
+            >
+              <Plus className="w-4 h-4" aria-hidden="true" /> Criar grupo
+            </button>
+          )}
         </div>
 
         {showCreateGroup && (
@@ -150,7 +164,11 @@ export default function SharedFinancePage({ uid, displayName, email }: Props) {
         )}
 
         {groups.length === 0 ? (
-          <p className="text-sm text-quantum-fgMuted px-1">Nenhum grupo ainda. Crie um para começar.</p>
+          !showCreateGroup && (
+            <button type="button" onClick={() => setShowCreateGroup(true)} className={`${modulePrimaryButton} min-h-11 w-full`}>
+              <Plus className="w-4 h-4" aria-hidden="true" /> Criar grupo
+            </button>
+          )
         ) : (
           groups.map((g) => (
             <GroupItem
@@ -204,7 +222,8 @@ export default function SharedFinancePage({ uid, displayName, email }: Props) {
             <div className="space-y-1.5">
               <input
                 type="text"
-                placeholder="ID do grupo"
+                aria-label="Link do convite"
+                placeholder="Cole o link do convite"
                 value={joinGroupId}
                 onChange={(e) => { setJoinGroupId(e.target.value); setJoinError(''); setJoinSuccess(''); }}
                 onKeyDown={(e) => e.key === 'Enter' && handleCheckInvite()}
@@ -237,9 +256,13 @@ export default function SharedFinancePage({ uid, displayName, email }: Props) {
             onInvite={createInvite}
           />
         ) : (
-          <div className="flex flex-col items-center justify-center h-64 text-quantum-fgMuted gap-2">
+          <div className="flex flex-col items-center justify-center py-8 md:h-64 text-quantum-fgMuted gap-2">
             <Users className="w-10 h-10 opacity-30" />
-            <p className="text-sm">Selecione um grupo para ver as despesas</p>
+            <p className="max-w-xs text-center text-sm">
+              {groups.length === 0
+                ? 'Crie um grupo para dividir a casa, uma viagem ou um presente. O app calcula quanto cada pessoa deve.'
+                : 'Selecione um grupo para ver as despesas'}
+            </p>
           </div>
         )}
       </div>
@@ -340,13 +363,21 @@ function GroupDetail({
     setInviteMsg('');
     try {
       await onInvite(group.id, group.name, targetEmail, displayName);
-      setInviteMsg(`Convite enviado para ${targetEmail}. Compartilhe o ID do grupo: ${group.id}`);
+      setInviteMsg(`Convite criado para ${targetEmail}. O app não envia e-mail: copie o link e mande para a pessoa.`);
       setInviteEmail('');
-      setShowInviteForm(false);
     } catch {
-      setInviteMsg('Erro ao enviar convite. Tente novamente.');
+      setInviteMsg('Não foi possível criar o convite. Tente de novo.');
     } finally {
       setInviteLoading(false);
+    }
+  }
+
+  async function handleCopyLink() {
+    try {
+      await navigator.clipboard.writeText(inviteLink(group.id));
+      setInviteMsg('Link copiado.');
+    } catch {
+      setInviteMsg(`Copie o link: ${inviteLink(group.id)}`);
     }
   }
 
@@ -357,11 +388,6 @@ function GroupDetail({
         <div>
           <h2 className="text-lg font-semibold text-quantum-fg">{group.name}</h2>
           <p className="text-xs text-quantum-fgMuted">{group.memberUids.length} membros · {expenses.length} despesas</p>
-          {isOwner && (
-            <p className="text-xs text-quantum-fgMuted mt-0.5">
-              ID do grupo: <span className="font-mono select-all">{group.id}</span>
-            </p>
-          )}
         </div>
         <div className="flex gap-2">
           <button
@@ -410,10 +436,14 @@ function GroupDetail({
               disabled={inviteLoading || !inviteEmail.trim()}
               className="px-4 py-2 bg-quantum-accent text-[var(--q-on-accent)] text-sm rounded-lg hover:bg-quantum-accent disabled:opacity-50"
             >
-              {inviteLoading ? 'Enviando…' : 'Enviar'}
+              {inviteLoading ? 'Criando…' : 'Criar convite'}
             </button>
           </div>
-          {inviteMsg && <p className="text-xs text-quantum-fgMuted">{inviteMsg}</p>}
+          {inviteMsg && <p role="status" className="text-sm text-quantum-fg">{inviteMsg}</p>}
+          <button type="button" onClick={() => void handleCopyLink()} className={`${moduleSecondaryButton} min-h-11`}>
+            <Copy className="w-4 h-4" aria-hidden="true" /> Copiar link do convite
+          </button>
+          <p className="text-xs text-quantum-fgMuted">O link só funciona para quem entrar com o e-mail convidado.</p>
 
           {/* Convites pendentes */}
           {invites.length > 0 && (

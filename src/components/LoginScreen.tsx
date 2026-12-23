@@ -190,22 +190,24 @@ export default function LoginScreen({ onLogin, emailAuth, mfaPending = false, on
                   onSubmit={(e) => { e.preventDefault(); void handleEmailSubmit(); }}
                 >
                   <p className="text-center text-xs text-quantum-fgMuted">ou com e-mail</p>
+                  <label htmlFor="login-email" className="block text-sm font-medium text-quantum-fg">E-mail</label>
                   <input
+                    id="login-email"
                     type="email"
                     autoComplete="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="seu@email.com"
-                    aria-label="E-mail"
                     className="w-full bg-quantum-bg border border-quantum-border placeholder:text-quantum-fgMuted rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-quantum-accent/30"
                   />
+                  <label htmlFor="login-password" className="block text-sm font-medium text-quantum-fg">Senha</label>
                   <input
+                    id="login-password"
                     type="password"
                     autoComplete={signUpMode ? 'new-password' : 'current-password'}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder={signUpMode ? 'Crie uma senha (mín. 8 caracteres)' : 'Senha'}
-                    aria-label="Senha"
+                    placeholder={signUpMode ? 'Mínimo de 8 caracteres' : 'Sua senha'}
                     className="w-full bg-quantum-bg border border-quantum-border placeholder:text-quantum-fgMuted rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-quantum-accent/30"
                   />
                   <button

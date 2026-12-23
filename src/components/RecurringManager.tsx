@@ -1,5 +1,6 @@
 import { DATA_BACKEND } from '../shared/config/backend';
-import { todayLocalISO } from '../shared/lib/txDate';
+import { parseTxDate, todayLocalISO } from '../shared/lib/txDate';
+import { nextPendingRecurringDueDate } from '../features/simulation/recurringDueDate';
 import { useState, useMemo, useId } from 'react';
 import { Plus, Trash2, Repeat, AlertTriangle, X, CheckCircle2, Pause, Play, Clock, CreditCard as CardIcon } from 'lucide-react';
 import { useRecurring } from '../hooks/useRecurring';
@@ -117,22 +118,36 @@ export default function RecurringManager({ uid, accounts = [], creditCards = [] 
     }
   };
 
+  // Próxima data em aberto de cada item ativo; mês já lançado não volta a aparecer.
+  const dueDates = useMemo(() => {
+    const start = parseTxDate(today);
+    start.setHours(0, 0, 0, 0);
+    const dates = new Map<string, Date>();
+    for (const task of recurringTasks ?? []) {
+      const date = task.active === false ? null : nextPendingRecurringDueDate(start, task);
+      if (date) dates.set(task.id, date);
+    }
+    return dates;
+  }, [recurringTasks, today]);
+
   const sortedTasks = useMemo(() => {
     const rank = (t: RecurringTask) => {
       if (!t.active) return 2;
       if (t.lastExecutedMonth === thisMonth) return 1;
       return 0;
     };
-    return [...(recurringTasks ?? [])].sort((a, b) => rank(a) - rank(b));
-  }, [recurringTasks, thisMonth]);
+    const due = (t: RecurringTask) => dueDates.get(t.id)?.getTime() ?? Number.MAX_SAFE_INTEGER;
+    return [...(recurringTasks ?? [])].sort((a, b) => rank(a) - rank(b) || due(a) - due(b));
+  }, [recurringTasks, thisMonth, dueDates]);
+  const nextDue = sortedTasks.find(t => dueDates.has(t.id) && !isRecurringIncome(t)) ?? null;
 
   const handleToggleActive = async (item: RecurringTask) => {
     try {
       await updateRecurring(item.id, { active: !item.active });
-      toast.success(item.active ? 'Contrato pausado.' : 'Contrato reativado.');
+      toast.success(item.active ? 'Despesa pausada.' : 'Despesa reativada.');
     } catch (err) {
       logSanitizedFirebaseError('recurring_update', err);
-      toast.error('Erro ao atualizar contrato.');
+      toast.error('Erro ao atualizar a despesa.');
     }
   };
 
@@ -140,11 +155,11 @@ export default function RecurringManager({ uid, accounts = [], creditCards = [] 
     if (!itemToDelete) return;
     try {
       await removeRecurring(itemToDelete.id);
-      toast.success('Contrato excluído.');
+      toast.success('Despesa fixa excluída.');
       setItemToDelete(null);
     } catch (err) {
       logSanitizedFirebaseError('recurring_delete', err);
-      toast.error('Erro ao remover o contrato.');
+      toast.error('Erro ao remover a despesa.');
     }
   };
 
@@ -152,7 +167,7 @@ export default function RecurringManager({ uid, accounts = [], creditCards = [] 
     return (
       <div role="status" className="space-y-2 py-12 text-center text-sm text-quantum-fgMuted">
         <div aria-hidden="true" className="mx-auto h-6 w-6 animate-spin rounded-full border-2 border-blue-500/30 border-t-blue-500" />
-        <p>Carregando contratos...</p>
+        <p>Carregando despesas fixas...</p>
       </div>
     );
   }
@@ -162,31 +177,41 @@ export default function RecurringManager({ uid, accounts = [], creditCards = [] 
 
       <ModuleHeader
         title="Despesas Fixas"
-        subtitle="Motor de gestão de contratos, assinaturas e compromissos recorrentes."
+        subtitle="Contas que se repetem: aluguel, assinaturas, mensalidades."
         icon={Repeat}
         actions={(
-          <button type="button" onClick={() => setIsAddModalOpen(true)} className={modulePrimaryButton} title="Novo Contrato Fixo">
-            <Plus aria-hidden="true" className="w-4 h-4" /> Novo contrato
+          <button type="button" onClick={() => setIsAddModalOpen(true)} className={modulePrimaryButton} title="Nova despesa fixa">
+            <Plus aria-hidden="true" className="w-4 h-4" /> Nova despesa fixa
           </button>
         )}
       />
 
+      {nextDue && (
+        <div className={`${moduleCard} p-4`} data-testid="proximo-vencimento">
+          <p className="text-xs text-quantum-fgMuted">Próximo vencimento</p>
+          <p className="mt-1 break-words text-lg font-semibold text-quantum-fg">
+            {nextDue.description}, {br(todayLocalISO(dueDates.get(nextDue.id)!)).slice(0, 5)}
+            <span className="ml-2 font-mono">{formatBRL(recurringCents(nextDue))}</span>
+          </p>
+        </div>
+      )}
+
       <SummaryTiles columns={3} testId="recorrentes-resumo">
         <SummaryTile
-          label="Impacto Mensal"
+          label="Por mês"
           value={formatBRL(resumo.despesaMensalCents)}
           tone="red"
           mono
           {...(resumo.receitasAtivas > 0 ? { hint: `+ ${formatBRL(resumo.receitaMensalCents)} em receitas fixas (fora do impacto)` } : {})}
         />
-        <SummaryTile label="Projeção Anual" value={formatBRL(resumo.despesaAnualCents)} tone="amber" mono />
-        <SummaryTile label="Contratos Ativos" value={itensAtivos} tone="blue" wideOnMobile />
+        <SummaryTile label="Por ano" value={formatBRL(resumo.despesaAnualCents)} tone="amber" mono />
+        <SummaryTile label="Ativas" value={itensAtivos} tone="blue" wideOnMobile />
       </SummaryTiles>
 
       <div className={`flex-1 ${moduleCard} overflow-hidden flex flex-col`}>
         <div className="p-4 border-b border-quantum-border flex justify-between items-center">
           <h2 className="text-sm font-semibold text-quantum-fg flex items-center gap-2">
-            <Repeat aria-hidden="true" className="w-4 h-4 text-blue-400" /> Lista de Contratos
+            <Repeat aria-hidden="true" className="w-4 h-4 text-blue-400" /> Suas despesas fixas
           </h2>
         </div>
 
@@ -195,7 +220,7 @@ export default function RecurringManager({ uid, accounts = [], creditCards = [] 
             <ModuleEmpty
               icon={Repeat}
               message="Nenhuma despesa fixa registrada."
-              hint="Use o botão Novo contrato acima para adicionar."
+              hint="Use o botão Nova despesa fixa acima para adicionar."
             />
           ) : (
             <div className="divide-y divide-slate-800/50">
@@ -264,17 +289,17 @@ export default function RecurringManager({ uid, accounts = [], creditCards = [] 
                       <span className={`font-mono text-base font-semibold ${isRecurringIncome(item) ? 'text-emerald-500' : 'text-quantum-fg'}`}>
                         {isRecurringIncome(item) ? '+ ' : ''}{formatBRL(recurringCents(item))}
                       </span>
-                      <div className="flex items-center gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-colors">
+                      <div className="flex items-center gap-1">
                         <button
                           onClick={() => void handleToggleActive(item)}
-                          className={`p-2.5 rounded-xl transition-colors ${isActive ? 'text-quantum-fgMuted hover:text-amber-400 hover:bg-amber-500/10' : 'text-quantum-fgMuted hover:text-emerald-400 hover:bg-emerald-500/10'}`}
+                          className={`grid h-11 w-11 place-items-center rounded-xl transition-colors ${isActive ? 'text-quantum-fgMuted hover:text-amber-400 hover:bg-amber-500/10' : 'text-quantum-fgMuted hover:text-emerald-400 hover:bg-emerald-500/10'}`}
                           title={isActive ? 'Pausar' : 'Reativar'}
                         >
                           {isActive ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
                         </button>
                         <button
                           onClick={() => setItemToDelete(item)}
-                          className="p-2.5 text-quantum-fgMuted hover:text-red-400 hover:bg-red-500/10 rounded-xl transition-colors"
+                          className="grid h-11 w-11 place-items-center text-quantum-fgMuted hover:text-red-400 hover:bg-red-500/10 rounded-xl transition-colors"
                           title="Remover"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -294,7 +319,7 @@ export default function RecurringManager({ uid, accounts = [], creditCards = [] 
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-quantum-bg/80 backdrop-blur-sm animate-in fade-in duration-200">
           <div className="bg-quantum-card border border-quantum-border rounded-3xl w-full max-w-md shadow-2xl max-h-[92dvh] overflow-y-auto animate-in zoom-in-95 duration-200">
             <div className="p-6 border-b border-quantum-border flex justify-between items-center bg-quantum-bg/50">
-              <h3 className="text-sm font-semibold text-quantum-fg">Novo Contrato Fixo</h3>
+              <h3 className="text-sm font-semibold text-quantum-fg">Nova despesa fixa</h3>
               <button onClick={() => setIsAddModalOpen(false)} className="text-quantum-fgMuted hover:text-quantum-fg transition-colors bg-quantum-bgSecondary/50 hover:bg-quantum-bgSecondary p-2 rounded-full">
                 <X className="w-4 h-4" />
               </button>
@@ -420,7 +445,7 @@ export default function RecurringManager({ uid, accounts = [], creditCards = [] 
 
               <div className="pt-4">
                 <button type="submit" disabled={isProcessing} className="w-full bg-quantum-accent hover:bg-quantum-accent text-[var(--q-on-accent)] font-semibold py-3.5 rounded-xl transition-colors disabled:opacity-50 active:scale-[0.98]">
-                  {isProcessing ? 'Processando...' : 'Salvar Compromisso'}
+                  {isProcessing ? 'Processando...' : 'Salvar despesa fixa'}
                 </button>
               </div>
             </form>
@@ -437,7 +462,7 @@ export default function RecurringManager({ uid, accounts = [], creditCards = [] 
                 <AlertTriangle className="w-6 h-6" />
               </div>
               <div>
-                <h3 className="text-lg font-semibold text-quantum-fg">Excluir Contrato?</h3>
+                <h3 className="text-lg font-semibold text-quantum-fg">Excluir despesa fixa?</h3>
                 <p className="text-xs text-quantum-fgMuted mt-1">Ação irreversível.</p>
               </div>
             </div>

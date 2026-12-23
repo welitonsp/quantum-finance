@@ -256,6 +256,42 @@ export default function PurchaseSimulator({ balances, onRegisterPurchase, credit
             <CreditCard className="w-3.5 h-3.5" /> Dados da Compra
           </h3>
 
+          {/* Valor */}
+          <div className="space-y-1.5">
+            <label htmlFor={`${fieldId}-price`} className="text-xs font-semibold text-quantum-fg">Valor da compra (R$)</label>
+            <input
+              id={`${fieldId}-price`}
+              type="text"
+              inputMode="decimal"
+              placeholder="0,00"
+              value={priceRaw}
+              onChange={e => setPriceRaw(e.target.value)}
+              className="w-full bg-quantum-card/60 border border-quantum-border rounded-xl px-3 py-2.5 text-sm text-quantum-fg placeholder-quantum-fgMuted focus:outline-none focus:border-quantum-border transition-colors"
+            />
+          </div>
+
+          {/* Parcelas */}
+          <div className="space-y-1.5">
+            <label htmlFor={`${fieldId}-inst`} className="text-xs font-semibold text-quantum-fg">Parcelas</label>
+            <select
+              id={`${fieldId}-inst`}
+              value={installments}
+              onChange={e => setInstallments(Number(e.target.value))}
+              className="w-full bg-quantum-card/60 border border-quantum-border rounded-xl px-3 py-2.5 text-sm text-quantum-fg focus:outline-none focus:border-quantum-border transition-colors"
+            >
+              {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(n => (
+                <option key={n} value={n}>{n === 1 ? 'À vista' : `${n}x`}</option>
+              ))}
+            </select>
+          </div>
+
+          {/* O veredito sai com valor e parcelas; o resto só refina. */}
+          <details className="border-t border-quantum-border pt-1">
+            <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold text-quantum-accent">
+              Mais opções
+              <span className="block text-xs font-normal text-quantum-fgMuted">Cartão, data, renda, CDI e desconto à vista</span>
+            </summary>
+            <div className="space-y-4 pt-2">
           {/* Seletor de cartão — visível apenas se houver cartões cadastrados */}
           {creditCards && creditCards.length > 0 && (
             <div className="space-y-1.5">
@@ -283,61 +319,6 @@ export default function PurchaseSimulator({ balances, onRegisterPurchase, credit
               )}
             </div>
           )}
-
-          {/* Valor */}
-          <div className="space-y-1.5">
-            <label htmlFor={`${fieldId}-price`} className="text-xs font-semibold text-quantum-fg">Valor da compra (R$)</label>
-            <input
-              id={`${fieldId}-price`}
-              type="text"
-              inputMode="decimal"
-              placeholder="0,00"
-              value={priceRaw}
-              onChange={e => setPriceRaw(e.target.value)}
-              className="w-full bg-quantum-card/60 border border-quantum-border rounded-xl px-3 py-2.5 text-sm text-quantum-fg placeholder-quantum-fgMuted focus:outline-none focus:border-quantum-border transition-colors"
-            />
-          </div>
-
-          {/* Descrição e categoria (usados ao registrar) */}
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <label htmlFor={`${fieldId}-desc`} className="text-xs font-semibold text-quantum-fg">Descrição</label>
-              <input
-                id={`${fieldId}-desc`}
-                type="text"
-                placeholder="ex: Notebook"
-                value={description}
-                onChange={e => setDescription(e.target.value)}
-                className="w-full bg-quantum-card/60 border border-quantum-border rounded-xl px-3 py-2.5 text-sm text-quantum-fg placeholder-quantum-fgMuted focus:outline-none focus:border-quantum-border transition-colors"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <label htmlFor={`${fieldId}-cat`} className="text-xs font-semibold text-quantum-fg">Categoria</label>
-              <input
-                id={`${fieldId}-cat`}
-                type="text"
-                placeholder="Outros"
-                value={category}
-                onChange={e => setCategory(e.target.value)}
-                className="w-full bg-quantum-card/60 border border-quantum-border rounded-xl px-3 py-2.5 text-sm text-quantum-fg placeholder-quantum-fgMuted focus:outline-none focus:border-quantum-border transition-colors"
-              />
-            </div>
-          </div>
-
-          {/* Parcelas */}
-          <div className="space-y-1.5">
-            <label htmlFor={`${fieldId}-inst`} className="text-xs font-semibold text-quantum-fg">Parcelas</label>
-            <select
-              id={`${fieldId}-inst`}
-              value={installments}
-              onChange={e => setInstallments(Number(e.target.value))}
-              className="w-full bg-quantum-card/60 border border-quantum-border rounded-xl px-3 py-2.5 text-sm text-quantum-fg focus:outline-none focus:border-quantum-border transition-colors"
-            >
-              {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(n => (
-                <option key={n} value={n}>{n === 1 ? 'À vista' : `${n}x`}</option>
-              ))}
-            </select>
-          </div>
 
           {/* Data e fechamento */}
           <div className="grid grid-cols-2 gap-3">
@@ -451,6 +432,9 @@ export default function PurchaseSimulator({ balances, onRegisterPurchase, credit
               className="w-full bg-quantum-card/60 border border-quantum-border rounded-xl px-3 py-2.5 text-sm text-quantum-fg placeholder-quantum-fgMuted focus:outline-none focus:border-quantum-border transition-colors"
             />
           </div>
+
+            </div>
+          </details>
 
           {/* Saldo / Limite efetivo (informativo) */}
           <div className="flex items-center justify-between pt-1 text-xs text-quantum-fgMuted border-t border-quantum-border">
@@ -593,6 +577,32 @@ export default function PurchaseSimulator({ balances, onRegisterPurchase, credit
                 {/* Registrar — assistente (à vista) + formulário */}
                 {onRegisterPurchase && (
                   <div className="space-y-2">
+          {/* Só fazem falta para registrar a compra */}
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <label htmlFor={`${fieldId}-desc`} className="text-xs font-semibold text-quantum-fg">Descrição</label>
+              <input
+                id={`${fieldId}-desc`}
+                type="text"
+                placeholder="ex: Notebook"
+                value={description}
+                onChange={e => setDescription(e.target.value)}
+                className="w-full bg-quantum-card/60 border border-quantum-border rounded-xl px-3 py-2.5 text-sm text-quantum-fg placeholder-quantum-fgMuted focus:outline-none focus:border-quantum-border transition-colors"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <label htmlFor={`${fieldId}-cat`} className="text-xs font-semibold text-quantum-fg">Categoria</label>
+              <input
+                id={`${fieldId}-cat`}
+                type="text"
+                placeholder="Outros"
+                value={category}
+                onChange={e => setCategory(e.target.value)}
+                className="w-full bg-quantum-card/60 border border-quantum-border rounded-xl px-3 py-2.5 text-sm text-quantum-fg placeholder-quantum-fgMuted focus:outline-none focus:border-quantum-border transition-colors"
+              />
+            </div>
+          </div>
+
                     <button
                       type="button"
                       onClick={openAgentConfirm}

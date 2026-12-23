@@ -40,7 +40,7 @@ test('Análises inclui outros meses e não renderiza gráficos no modo privacida
   const main = page.getByRole('main');
   await page.getByRole('button', { name: 'Ativar modo privacidade', exact: true }).click();
   await expect(main.getByText(/Dados ocultos pelo modo privacidade/)).toBeVisible();
-  await expect(main.getByRole('heading', { name: 'Análises', exact: true })).toBeVisible();
+  await expect(main.getByRole('heading', { name: 'Relatórios', exact: true })).toBeVisible();
   await expect(main.getByRole('tabpanel', { includeHidden: true })).toHaveCount(0);
   await expect(main.getByText(/Mercado fictício anterior|75,00/)).toHaveCount(0);
 

@@ -111,6 +111,20 @@ function LocalInsights({ transactions, loading, error, hasMore, filtered }: Loca
   );
 }
 
+/** A tela abre pela principal descoberta do mês; o detalhe com valores está no cartão abaixo. */
+function LeadFinding({ transactions, loading, error }: LocalData) {
+  const { currentMonth, currentYear } = useNavigation();
+  const now = new Date();
+  const isCurrent = currentYear === now.getFullYear() && currentMonth === now.getMonth() + 1;
+  const { trend, anomalies } = useInsightsEngine(transactions, currentYear, currentMonth);
+  if (loading || error) return null;
+  const spending = trend?.type === 'spending_up' || trend?.type === 'spending_down';
+  const text = trend
+    ? `${isCurrent ? 'Até hoje, você' : 'Você'} ${spending ? 'gastou' : 'recebeu'} ${formatPercent(Math.abs(trend.ratio) * 100, 0)} ${trend.ratio > 0 ? 'a mais' : 'a menos'} que ${isCurrent ? 'no mesmo período do mês passado' : 'no mês anterior'}.`
+    : anomalies[0] ? `Há um gasto fora do padrão em ${anomalies[0].category}.` : null;
+  return text && <p className="mt-3 max-w-2xl text-lg font-semibold text-quantum-fg">{text}</p>;
+}
+
 export default function CopilotPage({ localData, aiGranted, aiLoading, onOpenChat }: {
   localData: LocalData;
   aiGranted: boolean;
@@ -127,8 +141,9 @@ export default function CopilotPage({ localData, aiGranted, aiLoading, onOpenCha
           <BrainCircuit aria-hidden="true" className="h-5 w-5" /> Copiloto financeiro
         </span>
         <h1 className="mt-2 text-2xl font-semibold text-quantum-fg sm:text-4xl">Quantum Intelligence</h1>
+        {!isPrivacyMode && <LeadFinding {...localData} />}
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-quantum-fgMuted">
-          Veja o que mudou nas suas finanças e explore as ferramentas de análise. Você decide o próximo passo.
+          Esta tela analisa no seu aparelho. O Quantum AI fica em outra aba porque envia dados ao provedor e pede a sua autorização.
         </p>
         {isPrivacyMode ? (
           <p className="mt-4 text-sm text-quantum-fgMuted">Assistente oculto no modo privacidade.</p>

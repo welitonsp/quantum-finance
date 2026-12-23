@@ -23,9 +23,9 @@ const ADDRESSABLE_PAGES = new Set([
   'cofre', 'cofre-ia', 'cofre-privacidade', 'shared-finance', 'shopping', 'patrimonio',
 ]);
 
-/** Só o formato `#/tela` é nosso: `#access_token=...` e afins são do login e ficam intactos. */
+/** Só o formato `#/tela` é nosso (com `?convite=` nos grupos): `#access_token=...` e afins são do login e ficam intactos. */
 function pageFromAddress(): string {
-  const page = /^#\/([a-z-]+)$/.exec(window.location.hash)?.[1];
+  const page = /^#\/([a-z-]+)(?:\?.*)?$/.exec(window.location.hash)?.[1];
   return page && ADDRESSABLE_PAGES.has(page) ? page : HOME;
 }
 

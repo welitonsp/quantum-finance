@@ -110,8 +110,8 @@ export default function PatrimonioPage({ uid, cardInvoiceCents, liabilitiesCover
     <div className="quantum-page-workspace max-w-5xl mx-auto space-y-6">
       <PageHeader
         icon={Wallet}
-        title="Patrimônio & Objetivos"
-        subtitle="Visão consolidada de ativos, passivos e metas"
+        title="Patrimônio"
+        subtitle="O que você tem, o que você deve e quanto sobra"
       />
 
       {/* Net Worth KPIs */}

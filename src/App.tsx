@@ -42,6 +42,8 @@ import Header from './components/Header';
 import { AppShell } from './shared/components/layout/AppShell';
 import { MobileBottomNav } from './shared/components/layout/MobileBottomNav';
 import { TopTabs } from './shared/components/layout/TopTabs';
+import { ProjectionSwitch } from './features/simulation/ProjectionSwitch';
+import { PAGE_NAMES } from './shared/config/pageNames';
 import { LoadingPage } from './shared/components/ui';
 import OfflineIndicator from './shared/components/OfflineIndicator';
 import LoginScreen from './components/LoginScreen';
@@ -61,6 +63,7 @@ import type { Transaction } from './shared/types/transaction';
 
 // Keep navigation outside the lazy content boundary so loading another tab
 // does not hide the focused tab or prevent switching again.
+const tab = (id: keyof typeof PAGE_NAMES) => ({ id: id as string, label: PAGE_NAMES[id] as string });
 const WORKSPACE_TABS = [
   // Hoje em páginas (pedido do owner, 22/12/2026): cada parte é uma tela com endereço próprio.
   [
@@ -70,39 +73,26 @@ const WORKSPACE_TABS = [
     { id: 'hoje-projecoes', label: 'Projeções' },
   ],
   [
-    { id: 'history', label: 'Movimentações' },
-    { id: 'accounts', label: 'Contas' },
-    { id: 'cards', label: 'Cartões' },
-    { id: 'recurring', label: 'Despesas Fixas' },
+    tab('history'),    tab('accounts'), tab('cards'), tab('recurring'),
   ],
   [
-    { id: 'copilot', label: 'Análises locais' },
-    { id: 'quantum', label: 'Quantum AI' },
-    { id: 'anti-tarifa', label: 'Agente Anti-Tarifa' },
+    tab('copilot'), tab('quantum'), tab('anti-tarifa'),
   ],
   [
-    { id: 'reports', label: 'Relatórios' },
-    { id: 'timeline', label: 'Timeline Financeira' },
-    { id: 'calendar', label: 'Calendário Financeiro' },
+    tab('reports'), tab('timeline'), tab('calendar'),
   ],
   // Imposto de Renda vive dentro de Remuneração (decisão do owner, 16/12/2026).
   [
-    { id: 'remuneracao', label: 'Contracheque' },
-    { id: 'remuneracao-anual', label: 'Ficha anual' },
-    { id: 'ir', label: 'Imposto de Renda' },
+    tab('remuneracao'), tab('remuneracao-anual'), tab('ir'),
   ],
   [
-    { id: 'planning', label: 'Planejamento' },
-    { id: 'debts', label: 'Dívidas' },
-    { id: 'gemelo', label: 'Gêmeo' },
-    { id: 'simulation', label: 'Simulação de cenários' },
-    { id: 'purchase-simulator', label: 'Simulador de Compra' },
+    tab('planning'), tab('debts'), tab('gemelo'), tab('purchase-simulator'),
   ],
   [
     { id: 'cofre', label: 'Proteção' },
     { id: 'cofre-ia', label: 'Inteligência artificial' },
     { id: 'cofre-privacidade', label: 'Privacidade e meus dados' },
-    { id: 'shared-finance', label: 'Finanças Compartilhadas' },
+    tab('shared-finance'),
   ],
 ];
 
@@ -210,6 +200,7 @@ const PAGE_GROUP_LABELS: Record<string, string> = {
   planning: 'Planejamento', debts: 'Planejamento', simulation: 'Planejamento', gemelo: 'Planejamento', 'purchase-simulator': 'Planejamento',
   cofre: 'Governança', 'cofre-ia': 'Governança', 'cofre-privacidade': 'Governança', 'shared-finance': 'Governança',
   shopping: 'Compras',
+  patrimonio: 'Patrimônio',
   remuneracao: 'Remuneração', 'remuneracao-anual': 'Remuneração', ir: 'Remuneração',
 };
 function pageGroupLabel(page: string): string {
@@ -397,7 +388,9 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
     }
   }, [addRule, removeRule, bulkUpdateTransactions]);
 
-  const pageTabs = WORKSPACE_TABS.find(tabs => tabs.some(tab => tab.id === currentPage));
+  // As duas projeções dividem a aba do Gêmeo; a troca fica dentro da tela.
+  const tabPage = currentPage === 'simulation' ? 'gemelo' : currentPage;
+  const pageTabs = WORKSPACE_TABS.find(tabs => tabs.some(tab => tab.id === tabPage));
   // A primeira aba é o destino de entrada do grupo nos dois menus.
   const activeSection = pageTabs?.[0]?.id ?? currentPage;
   const chatTriggerRef = useRef<HTMLButtonElement>(null);
@@ -539,7 +532,8 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
           />
         }
       >
-        {pageTabs && <TopTabs tabs={pageTabs} activeTab={currentPage} onTabChange={setCurrentPage} />}
+        {pageTabs && <TopTabs tabs={pageTabs} activeTab={tabPage} onTabChange={setCurrentPage} />}
+        {tabPage === 'gemelo' && !privateWorkspaceTitle && <ProjectionSwitch page={currentPage} onChange={setCurrentPage} />}
         <ErrorBoundary label={pageGroupLabel(currentPage)} resetKey={currentPage}>
           <Suspense fallback={<QuantumLoader />}>
                 {hojeView && (

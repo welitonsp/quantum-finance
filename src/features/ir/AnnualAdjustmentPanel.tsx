@@ -1,7 +1,7 @@
 import DependentCount from './DependentCount';
 import FamilyReview, { type ConfirmedExpenses } from './FamilyReview';
 import type { AllTransactionsState } from '../../hooks/useAllTransactions';
-import { useCallback, useEffect, useId, useMemo, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useState, type ReactNode } from 'react';
 import { Calculator, ChevronDown, ChevronUp } from 'lucide-react';
 import { formatBRL } from '../../shared/types/money';
 import { parseBRLToCents } from '../transactions/transactionGroupUtils';
@@ -180,10 +180,6 @@ function AnnualForm({ history, prefill, uid = '', syncDependents = false }: Annu
         </p>
       )}
 
-      <DependentCount uid={uid} year={calendarYear} value={dependents} change={setDependents} sync={sync} />
-      {history && <FamilyReview key={reviewScope} history={history} uid={uid} year={calendarYear}
-        dependents={depCount} payrollHealth={prefill?.input.healthCents ?? 0} {...(hasRules ? { onConfirmed: applyBankReview } : {})} />}
-
       {!hasRules && (
         <p role="alert" className="text-sm text-[var(--q-badge-warning-fg)]">
           A ficha é de {calendarYear}, e o Quantum ainda não tem a tabela do Imposto de Renda desse ano.
@@ -199,70 +195,32 @@ function AnnualForm({ history, prefill, uid = '', syncDependents = false }: Annu
       )}
 
       {result && result.best && result.complete && result.simplified && (
-        <div className="space-y-3" aria-live="polite">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div aria-live="polite" className="sticky -top-3 z-10 rounded-xl border border-quantum-border bg-quantum-card p-3 shadow-sm lg:p-4">
+          <div className="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3">
+            {result.projectedRefundCents > 0
+              ? <Figure main label="Restituição estimada" value={formatBRL(result.projectedRefundCents)} tone="good" />
+              : <Figure main label="Imposto a pagar estimado" value={formatBRL(result.projectedTaxDueCents)} tone={result.projectedTaxDueCents > 0 ? 'bad' : 'neutral'} />}
             <Figure label="Imposto devido no ano" value={formatBRL(result.best.assessedTaxCents)} />
             <Figure label="Já pago (retido e antecipado)" value={formatBRL(result.eligibleWithholdingCents + result.eligiblePrepaymentsCents)} />
-            {result.projectedRefundCents > 0
-              ? <Figure label="Restituição estimada" value={formatBRL(result.projectedRefundCents)} tone="good" />
-              : <Figure label="Imposto a pagar estimado" value={formatBRL(result.projectedTaxDueCents)} tone={result.projectedTaxDueCents > 0 ? 'bad' : 'neutral'} />}
           </div>
-          <p className="text-sm text-quantum-fg">
-            {partial ? 'Comparação provisória com os dados informados' : 'Modalidade mais vantajosa'}: <strong>{result.best.model === 'complete' ? 'completa' : 'simplificada'}</strong>
-            {' '}(completa {formatBRL(result.complete.assessedTaxCents)} · simplificada {formatBRL(result.simplified.assessedTaxCents)}).
-          </p>
-          {result.retirement65Exempt.totalCents > 0 && (
-            <p className="text-sm text-quantum-fg">
-              Parcela isenta de 65 anos: <strong>{formatBRL(result.retirement65Exempt.totalCents)}</strong>
-              {' '}(ajuste {formatBRL(result.retirement65Exempt.annualCents)} · 13º {formatBRL(result.retirement65Exempt.decimoCents)}).
-              Vai em rendimentos isentos da declaração.
-            </p>
-          )}
-          {partial && <p className="text-sm text-[var(--q-badge-warning-fg)]">Resultado parcial.</p>}
-          {partial && <p className="text-sm">Confira as pendências antes de usar o planejamento e o guia de preenchimento.</p>}
-          {missing.length > 0 && (
-            <ul className="list-disc space-y-1 pl-5 text-sm text-[var(--q-badge-warning-fg)]">
-              {missing.map(m => <li key={m}>{m}</li>)}
-            </ul>
-          )}
-          {result.warnings.length > 0 && (
-            <ul className="list-disc space-y-1 pl-5 text-xs text-quantum-fgMuted">
-              {result.warnings.map(w => <li key={w}>{w}</li>)}
-            </ul>
-          )}
-          <button
-            type="button" className="flex min-h-11 items-center gap-2 text-sm font-medium text-quantum-accent"
-            aria-expanded={showTrace} onClick={() => setShowTrace(v => !v)}
-          >
-            Memória de cálculo {showTrace ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-          </button>
-          {showTrace && (
-            <div className="space-y-3">
-              <Trace option={result.best} />
-              <ul className="space-y-1 text-xs text-quantum-fgMuted">
-                {result.legalReferences.map(r => (
-                  <li key={r.ruleId}>
-                    <a className="underline" href={r.url} target="_blank" rel="noreferrer noopener">{r.norm}, {r.provision}</a>
-                    {' '}· verificado em {r.verifiedOn.split('-').reverse().join('/')}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-          {!partial && <>
-            <TaxPlanningPanel input={parsed.input} />
-            {!bank?.count ? <FilingGuidePanel input={parsed.input} result={result} /> :
-              <p className="text-xs text-quantum-fgMuted">Os pagamentos do extrato entram apenas na simulação. Use os comprovantes e informes para preencher a declaração.</p>}
-          </>}
+          {partial && <p className="mt-2 text-sm text-[var(--q-badge-warning-fg)]"><span>Resultado parcial.</span> Veja as pendências no passo 4.</p>}
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        {(['taxable', 'withholding', 'official', 'health'] as const).map(moneyInput)}
-      </div>
+      <Step number={1} title="Renda e imposto já pago" hint="Use os totais do ano do informe de rendimentos" open>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {(['taxable', 'withholding', 'official'] as const).map(moneyInput)}
+        </div>
+      </Step>
 
-      <details className="space-y-3" open={optionalOpen}>
-        <summary className="min-h-11 cursor-pointer py-2 text-sm font-medium text-quantum-accent">Outras deduções, 13º e pagamentos antecipados</summary>
+      <Step number={2} title="Dependentes e despesas médicas" hint="Quantidade de dependentes, saúde e conferência do extrato" open>
+        <DependentCount uid={uid} year={calendarYear} value={dependents} change={setDependents} sync={sync} />
+        {moneyInput('health')}
+        {history && <FamilyReview key={reviewScope} history={history} uid={uid} year={calendarYear}
+          dependents={depCount} payrollHealth={prefill?.input.healthCents ?? 0} {...(hasRules ? { onConfirmed: applyBankReview } : {})} />}
+      </Step>
+
+      <Step number={3} title="Outras deduções, 13º e pagamentos antecipados" hint="Previdência complementar, pensão, 65 anos e instrução" open={optionalOpen}>
         <p className="mt-2 text-sm text-quantum-fgMuted">Outros rendimentos e o 13º entram apenas na verificação do limite de altas rendas. Não repita valores incluídos nos tributáveis.</p>
         <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
           {(['alimony', 'private', 'prepayments', 'otherIncome', 'decimo', 'decimoWithholding'] as const).map(moneyInput)}
@@ -309,18 +267,85 @@ function AnnualForm({ history, prefill, uid = '', syncDependents = false }: Annu
           ))}
         </div>
       </fieldset>
-      </details>
+      </Step>
+
+      {result && result.best && result.complete && result.simplified && (
+        <Step number={4} title="Detalhes do resultado" hint="Completa ou simplificada, pendências, memória de cálculo e guia" open={false}>
+          <p className="text-sm text-quantum-fg">
+            {partial ? 'Comparação provisória com os dados informados' : 'Modalidade mais vantajosa'}: <strong>{result.best.model === 'complete' ? 'completa' : 'simplificada'}</strong>
+            {' '}(completa {formatBRL(result.complete.assessedTaxCents)} · simplificada {formatBRL(result.simplified.assessedTaxCents)}).
+          </p>
+          {result.retirement65Exempt.totalCents > 0 && (
+            <p className="text-sm text-quantum-fg">
+              Parcela isenta de 65 anos: <strong>{formatBRL(result.retirement65Exempt.totalCents)}</strong>
+              {' '}(ajuste {formatBRL(result.retirement65Exempt.annualCents)} · 13º {formatBRL(result.retirement65Exempt.decimoCents)}).
+              Vai em rendimentos isentos da declaração.
+            </p>
+          )}
+          {partial && <p className="text-sm">Confira as pendências antes de usar o planejamento e o guia de preenchimento.</p>}
+          {missing.length > 0 && (
+            <ul className="list-disc space-y-1 pl-5 text-sm text-[var(--q-badge-warning-fg)]">
+              {missing.map(m => <li key={m}>{m}</li>)}
+            </ul>
+          )}
+          {result.warnings.length > 0 && (
+            <ul className="list-disc space-y-1 pl-5 text-xs text-quantum-fgMuted">
+              {result.warnings.map(w => <li key={w}>{w}</li>)}
+            </ul>
+          )}
+          <button
+            type="button" className="flex min-h-11 items-center gap-2 text-sm font-medium text-quantum-accent"
+            aria-expanded={showTrace} onClick={() => setShowTrace(v => !v)}
+          >
+            Memória de cálculo {showTrace ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+          </button>
+          {showTrace && (
+            <div className="space-y-3">
+              <Trace option={result.best} />
+              <ul className="space-y-1 text-xs text-quantum-fgMuted">
+                {result.legalReferences.map(r => (
+                  <li key={r.ruleId}>
+                    <a className="underline" href={r.url} target="_blank" rel="noreferrer noopener">{r.norm}, {r.provision}</a>
+                    {' '}· verificado em {r.verifiedOn.split('-').reverse().join('/')}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {!partial && <>
+            <TaxPlanningPanel input={parsed.input} />
+            {!bank?.count ? <FilingGuidePanel input={parsed.input} result={result} /> :
+              <p className="text-xs text-quantum-fgMuted">Os pagamentos do extrato entram apenas na simulação. Use os comprovantes e informes para preencher a declaração.</p>}
+          </>}
+        </Step>
+      )}
 
     </section>
   );
 }
 
-function Figure({ label, value, tone = 'neutral' }: { label: string; value: string; tone?: 'good' | 'bad' | 'neutral' }) {
+function Step({ number, title, hint, open, children }: {
+  number: number; title: string; hint?: string; open: boolean; children: ReactNode;
+}) {
+  return (
+    <details open={open} className="rounded-xl border border-quantum-border px-4">
+      <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold text-quantum-fg">
+        {number}. {title}
+        {hint && <span className="block text-xs font-normal text-quantum-fgMuted">{hint}</span>}
+      </summary>
+      <div className="space-y-3 pb-4">{children}</div>
+    </details>
+  );
+}
+
+function Figure({ label, value, tone = 'neutral', main = false }: {
+  label: string; value: string; tone?: 'good' | 'bad' | 'neutral'; main?: boolean;
+}) {
   const color = tone === 'good' ? 'text-quantum-accent' : tone === 'bad' ? 'text-[var(--q-badge-danger-fg)]' : 'text-quantum-fg';
   return (
-    <div className="rounded-xl border border-quantum-border p-3 lg:p-5">
+    <div className={main ? 'col-span-2 sm:col-span-1' : ''}>
       <p className="text-xs text-quantum-fgMuted">{label}</p>
-      <p className={`mt-1 break-words text-xl font-semibold tabular-nums lg:text-3xl ${color}`}>{value}</p>
+      <p className={`break-words font-semibold tabular-nums ${main ? 'text-2xl lg:text-3xl' : 'text-sm sm:text-lg'} ${color}`}>{value}</p>
     </div>
   );
 }

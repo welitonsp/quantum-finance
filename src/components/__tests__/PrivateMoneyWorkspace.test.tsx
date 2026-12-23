@@ -3,17 +3,18 @@ import { resolve } from 'node:path';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import {
-  PRIVACY_SAFE_PAGES, PRIVATE_PAGE_TITLES, PrivateMoneyWorkspace, privateMoneyWorkspaceTitle,
+  PRIVACY_SAFE_PAGES, PrivateMoneyWorkspace, privateMoneyWorkspaceTitle,
 } from '../PrivateMoneyWorkspace';
+import { PAGE_NAMES } from '../../shared/config/pageNames';
 
 describe('PrivateMoneyWorkspace', () => {
   it.each([
     ['history', 'Movimentações'],
     ['accounts', 'Contas'],
     ['cards', 'Cartões'],
-    ['reports', 'Análises'],
+    ['reports', 'Relatórios'],
     // H0.1b: telas que não leem o modo privacidade e mostravam valores.
-    ['recurring', 'Recorrências'],
+    ['recurring', 'Despesas Fixas'],
     ['debts', 'Dívidas'],
     ['ir', 'Imposto de Renda'],
     ['patrimonio', 'Patrimônio'],
@@ -49,7 +50,7 @@ describe('H0.1b · toda tela do App está classificada para o modo privacidade',
   });
 
   it('cada tela é liberada de propósito ou tem título próprio de dados ocultos', () => {
-    const unclassified = [...pages].filter(p => !PRIVACY_SAFE_PAGES.has(p) && !(p in PRIVATE_PAGE_TITLES));
+    const unclassified = [...pages].filter(p => !PRIVACY_SAFE_PAGES.has(p) && !(p in PAGE_NAMES));
     expect(unclassified).toEqual([]);
   });
 

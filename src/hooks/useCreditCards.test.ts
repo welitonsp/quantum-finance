@@ -437,14 +437,14 @@ describe('registrar pagamento com fatura escolhida', () => {
       expect(screen.getByText(/pagamento agendado ou com data inválida/i)).toBeInTheDocument();
       expect(screen.queryByRole('dialog', { name: 'Pagar fatura' })).not.toBeInTheDocument();
       expect(screen.getAllByRole('button', { name: 'Pagar fatura' })).toHaveLength(1);
-      expect(screen.getAllByText(/920,00/)).toHaveLength(2);
+      expect(screen.getAllByText(/920,00/)).toHaveLength(1);
       expect(screen.queryByText(/820,00/)).not.toBeInTheDocument();
 
       rerender(createElement(CreditCardManager, { ...props, transactions: [...purchases, { ...payment, date: '2026-12-20' }] }));
       expect(screen.queryByText(/pagamento agendado ou com data inválida/i)).not.toBeInTheDocument();
       expect(screen.queryByRole('dialog', { name: 'Pagar fatura' })).not.toBeInTheDocument();
       expect(screen.getAllByRole('button', { name: 'Pagar fatura' })).toHaveLength(2);
-      expect(screen.getAllByText(/820,00/)).toHaveLength(2);
+      expect(screen.getAllByText(/820,00/)).toHaveLength(1);
       expect(mockRegisterTransaction).not.toHaveBeenCalled();
     },
   );
@@ -460,7 +460,7 @@ describe('registrar pagamento com fatura escolhida', () => {
     }));
     expect(screen.getByText('Saldo a conferir em faturas fechadas')).toBeInTheDocument();
     expect(screen.getByText(/164,48/)).toBeInTheDocument();
-    expect(screen.getAllByText('Não confirmado')).toHaveLength(2);
+    expect(screen.getAllByText('Não confirmado')).toHaveLength(1);
     expect(screen.queryByText(/950,00/)).not.toBeInTheDocument();
     expect(screen.queryByText('Margem Segura')).not.toBeInTheDocument();
     expect(screen.queryByText(/\b(?:em atraso|inadimplente|quitada)\b/i)).not.toBeInTheDocument();
@@ -470,8 +470,8 @@ describe('registrar pagamento com fatura escolhida', () => {
       accounts: [account],
     }));
     expect(screen.queryByText('Saldo a conferir em faturas fechadas')).not.toBeInTheDocument();
-    expect(screen.getAllByText('Limite estimado')).toHaveLength(2);
-    expect(screen.getAllByText(/950,00/)).toHaveLength(2);
+    expect(screen.getAllByText('Limite estimado')).toHaveLength(1);
+    expect(screen.getAllByText(/950,00/)).toHaveLength(1);
     expect(mockRegisterTransaction).not.toHaveBeenCalled();
   });
 

@@ -101,6 +101,7 @@ describe('AccountsManager', () => {
     const summary = within(screen.getByRole('region', { name: 'Resumo das contas' }));
     expect(summary.getAllByText('—')).toHaveLength(3);
     expect(screen.getByText('Cobertura parcial dos saldos. Totais não exibidos.')).toBeVisible();
+    fireEvent.click(screen.getByLabelText('Opções de Corrente fictícia'));
     expect(screen.getByRole('button', { name: 'Comparar extrato de Corrente fictícia' })).toBeVisible();
     expect(mockUseAccounts).toHaveBeenCalledWith('uid-test', true);
   });
@@ -184,8 +185,10 @@ describe('AccountsManager', () => {
     expect(screen.getByRole('option', { name: 'Cartão de Crédito (antigo)' })).toBeInTheDocument();
   });
 
-  it('Editar e Excluir ficam visíveis em cada conta', () => {
+  it('Editar e Excluir aparecem em Opções de cada conta', () => {
     render(<AccountsManager uid="uid-test" liabilitiesCoverage="complete" />);
+    expect(screen.getByRole('button', { name: 'Editar Cartao Teste' })).not.toBeVisible();
+    fireEvent.click(screen.getByLabelText('Opções de Cartao Teste'));
     expect(screen.getByRole('button', { name: 'Editar Cartao Teste' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Excluir Cartao Teste' })).toBeVisible();
   });
