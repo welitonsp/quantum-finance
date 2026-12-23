@@ -35,6 +35,7 @@ test('portabilidade preserva o núcleo financeiro mas não o histórico interno,
   await expect(palette).toBeFocused();
   await palette.fill('Cofre & Governança');
   await page.keyboard.press('Enter');
+  await page.getByRole('tab', { name: 'Privacidade e meus dados', exact: true }).click();
   const button = page.getByRole('button', { name: 'Baixar meus dados' });
   await expect(button).toBeVisible();
   const [download] = await Promise.all([page.waitForEvent('download', { timeout: 35_000 }), button.click()]);

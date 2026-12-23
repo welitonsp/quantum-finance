@@ -21,6 +21,9 @@ interface Props {
   /** YYYY-MM-DD, injected for testability; defaults to real today */
   today?: string;
   onOpenSource?: (page: 'recurring' | 'cards') => void;
+  /** Quantos eventos mostrar; o resto fica no calendário (`onSeeAll`). */
+  limit?: number;
+  onSeeAll?: () => void;
 }
 
 type EventKind = 'recurring' | 'card-closing' | 'card-due';
@@ -110,6 +113,8 @@ export function UpcomingEventsStrip({
   cardEventsStatus = 'ready',
   today,
   onOpenSource,
+  limit = Infinity,
+  onSeeAll,
 }: Props): JSX.Element | null {
   const datesOnly = cardEventsStatus === 'dates-only';
   const cardsConfirmed = cardEventsStatus === 'ready' || datesOnly;
@@ -214,18 +219,23 @@ export function UpcomingEventsStrip({
   if (events.length === 0 && !coverageNotice) return null;
 
   return (
-    <section aria-label="Próximos 7 dias" className={`rounded-xl border border-quantum-border bg-quantum-card px-4 pb-1 pt-4 ${className}`}>
-      <h2 className="text-sm font-semibold text-quantum-fg">
-        Próximos 7 dias
-      </h2>
+    <section aria-label="Próximos 7 dias" className={`rounded-xl border border-quantum-border bg-quantum-card px-4 pb-1 pt-4 sm:px-5 ${className}`}>
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-sm font-semibold text-quantum-fg">Próximos 7 dias</h2>
+        {onSeeAll && (
+          <button type="button" onClick={onSeeAll} className="-my-3 min-h-11 shrink-0 rounded text-[13px] font-medium text-quantum-accent hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-quantum-accent">
+            {events.length > limit ? `Ver mais ${events.length - limit} no calendário` : 'Ver calendário'}
+          </button>
+        )}
+      </div>
       {coverageNotice && <p role="status" className="mt-1 text-[13px] text-quantum-fgMuted">{coverageNotice}</p>}
-      <ul className="mt-1 grid grid-cols-[repeat(auto-fit,minmax(min(100%,19rem),1fr))] gap-x-5">
-        {events.map(ev => {
+      <ul className="mt-3 grid grid-cols-[repeat(auto-fit,minmax(min(100%,19rem),1fr))] gap-x-5">
+        {events.slice(0, limit).map(ev => {
           const cfg = KIND_CFG[ev.kind];
           return (
             <li
               key={ev.id}
-              className="flex min-h-[61px] min-w-0 items-center gap-3 border-t border-quantum-border/70 py-2.5"
+              className="flex min-h-[60px] min-w-0 items-center gap-3 border-t border-quantum-border py-2 first:border-t-0"
             >
               <div className="grid h-[42px] w-[42px] flex-none place-content-center rounded-[10px] border border-quantum-border bg-quantum-bgSecondary text-center leading-none text-quantum-fg">
                 <span className="text-[15px] font-semibold tabular-nums">{ev.day}</span>
@@ -236,7 +246,7 @@ export function UpcomingEventsStrip({
                   <button type="button"
                     aria-label={`${ev.label} · ${cfg.label} · conferir em ${ev.kind === 'recurring' ? 'Despesas Fixas' : 'Cartões'}`}
                     onClick={() => onOpenSource(ev.kind === 'recurring' ? 'recurring' : 'cards')}
-                    className="min-h-11 rounded text-left text-[13px] font-semibold text-quantum-fg underline underline-offset-4 decoration-quantum-border [overflow-wrap:anywhere] hover:text-quantum-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-quantum-accent">
+                    className="-my-2.5 min-h-11 rounded text-left text-sm font-medium text-quantum-fg [overflow-wrap:anywhere] hover:text-quantum-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-quantum-accent">
                     {ev.label}
                   </button>
                 ) : <p className="text-[13px] font-semibold text-quantum-fg [overflow-wrap:anywhere]">{ev.label}</p>}

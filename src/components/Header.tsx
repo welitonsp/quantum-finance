@@ -15,6 +15,9 @@ const ImportButton = lazy(() => import('../features/transactions/ImportButton'))
 
 const PAGE_TITLES: Record<string, string> = {
   dashboard:          'Hoje',
+  'hoje-metas':       'Hoje',
+  'hoje-saude':       'Hoje',
+  'hoje-projecoes':   'Hoje',
   history:            'Movimentações',
   reports:            'Relatórios',
   accounts:           'Contas',
@@ -36,13 +39,15 @@ const PAGE_TITLES: Record<string, string> = {
   patrimonio:         'Patrimônio & Objetivos',
   copilot:            'Quantum Intelligence',
   cofre:              'Cofre & Governança',
+  'cofre-ia':         'Cofre & Governança',
+  'cofre-privacidade': 'Cofre & Governança',
   calendar:           'Calendário Financeiro',
 };
 
 // Só estas telas leem o mês do topo. Nas outras o seletor não mudava nada e, no
 // celular, ocupava uma linha inteira.
 const MONTH_PAGES = new Set([
-  'dashboard', 'history', 'reports', 'copilot', 'quantum', 'gemelo', 'simulation', 'purchase-simulator',
+  'dashboard', 'hoje-metas', 'hoje-saude', 'hoje-projecoes', 'history', 'reports', 'copilot', 'quantum', 'gemelo', 'simulation', 'purchase-simulator',
 ]);
 
 // ─── HUD de Burn Rate ──────────────────────────────────────────────────────────
@@ -229,13 +234,14 @@ export default function Header({
     [historyTx, saldoCents, currentMonth, currentYear],
   );
   const showMonth = MONTH_PAGES.has(currentPage);
+  const showHud = currentPage === 'history' || currentPage === 'reports';
   const pageTitle = PAGE_TITLES[currentPage] ?? 'Quantum Finance';
   const focusRing = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-quantum-accent focus-visible:ring-offset-2 focus-visible:ring-offset-quantum-bg';
   const iconControl = `inline-flex h-11 min-w-11 shrink-0 items-center justify-center rounded-xl border transition-colors motion-reduce:transition-none ${focusRing}`;
   const neutralControl = 'border-transparent bg-transparent text-quantum-fgMuted hover:bg-quantum-cardHover hover:text-quantum-fg';
 
   return (
-    <header className="grid min-w-0 shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-2 border-b border-quantum-border bg-quantum-card px-3 pb-2 pt-[calc(0.5rem+env(safe-area-inset-top))] z-40 relative sm:px-4 2xl:grid-cols-[minmax(0,1fr)_auto_auto] 2xl:gap-x-4 md:px-6 xl:px-8 2xl:px-10 xl:pb-3 xl:pt-[calc(0.75rem+env(safe-area-inset-top))]">
+    <header className={`grid min-w-0 shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-2 border-b border-quantum-border bg-quantum-card px-3 pb-2 pt-[calc(0.5rem+env(safe-area-inset-top))] z-40 relative sm:px-4 2xl:grid-cols-[minmax(0,1fr)_auto_auto] 2xl:gap-x-4 ${showHud ? '' : 'xl:grid-cols-[minmax(0,1fr)_auto_auto] xl:gap-x-4'} md:px-6 xl:px-8 2xl:px-10 xl:pb-3 xl:pt-[calc(0.75rem+env(safe-area-inset-top))]`}>
       {/* Esquerda */}
       <div className="col-start-1 row-start-1 flex min-w-0 items-center gap-2 xl:gap-3">
         <button
@@ -263,8 +269,9 @@ export default function Header({
       </div>
 
       {/* Centro */}
-      {showMonth && <div className="col-span-2 row-start-2 flex min-w-0 items-center gap-3 2xl:col-span-1 2xl:col-start-2 2xl:row-start-1">
-        {(currentPage === 'dashboard' || currentPage === 'history' || currentPage === 'reports') && (
+      {showMonth && <div className={`col-span-2 row-start-2 flex min-w-0 items-center gap-3 2xl:col-span-1 2xl:col-start-2 2xl:row-start-1 ${showHud ? '' : 'xl:col-span-1 xl:col-start-2 xl:row-start-1'}`}>
+        {/* Hoje já traz esses números no conteúdo, com o cálculo à vista. */}
+        {showHud && (
           <div className="hidden items-center gap-2 lg:flex">
             <SurvivalKPIs metrics={metrics} />
             <BurnRateHUD metrics={metrics} />
@@ -290,7 +297,7 @@ export default function Header({
       </div>}
 
       {/* Direita */}
-      <div className="col-start-2 row-start-1 flex shrink-0 items-center gap-1 sm:gap-2 2xl:col-start-3">
+      <div className={`col-start-2 row-start-1 flex shrink-0 items-center gap-1 sm:gap-2 2xl:col-start-3 ${showHud ? '' : 'xl:col-start-3'}`}>
         {onOpenCommandPalette && (
           <button
             onClick={onOpenCommandPalette}

@@ -12,6 +12,7 @@
  * não carrega na main (FirebaseError auth/invalid-api-key ao importar o SDK);
  * aqui o módulo Firebase é mockado.
  */
+import { useState } from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Account, CreditCardWithMetrics, ModuleBalances, RecurringTask, Transaction } from '../shared/types/transaction';
@@ -152,7 +153,7 @@ vi.mock('../components/AnomalyAlerts', () => ({ default: () => <div data-testid=
 
 import GemeloFinanceiro from '../features/simulation/GemeloFinanceiro';
 import SimulationCenter from '../features/simulation/SimulationCenter';
-import DashboardContent from '../components/DashboardContent';
+import DashboardContent, { type DashboardView } from '../components/DashboardContent';
 
 // ─── Fixtures ────────────────────────────────────────────────────────────────
 
@@ -849,9 +850,20 @@ describe('SimulationCenter — buckets de mês', () => {
 // ─── Dashboard "Hoje" ────────────────────────────────────────────────────────
 
 describe('DashboardContent — conta sem dados', () => {
+  function DashboardPages(props: Parameters<typeof DashboardContent>[0]) {
+    const [view, setView] = useState<DashboardView>('resumo');
+    return (
+      <>
+        <button type="button" onClick={() => setView('saude')}>Aba Saúde</button>
+        <DashboardContent {...props} view={view} />
+      </>
+    );
+  }
+  const openHealth = () => fireEvent.click(screen.getByRole('button', { name: 'Aba Saúde' }));
+
   function renderDashboard({ accounts = [], transactions = [], loading = false }: { accounts?: Account[]; transactions?: Transaction[]; loading?: boolean }) {
     return render(
-      <DashboardContent
+      <DashboardPages
         user={{ uid: 'uid-test' }}
         transactions={transactions}
         allTransactions={transactions}
@@ -878,10 +890,11 @@ describe('DashboardContent — conta sem dados', () => {
   it('sem contas e sem transações: sem modo crise, sem % de risco, sem meta atrasada e score neutro', async () => {
     renderDashboard({});
 
-    fireEvent.click(screen.getByRole('button', { name: 'Expandir Saúde Financeira' }));
-
     expect(screen.queryByText('Atenção: limite crítico')).not.toBeInTheDocument();
     expect(screen.queryByText('Saldo comprometido')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Score de saúde financeira: sem dados ainda')).toHaveTextContent('—');
+
+    openHealth();
     expect(screen.queryByTestId('proactive-briefing')).not.toBeInTheDocument();
     expect(screen.queryByText(/52%/)).not.toBeInTheDocument();
     expect(screen.queryByText('Meta Atrasada')).not.toBeInTheDocument();
@@ -889,21 +902,20 @@ describe('DashboardContent — conta sem dados', () => {
     expect(screen.queryByTestId('score-hero-card')).not.toBeInTheDocument();
     expect(screen.queryByText('CRÍTICO')).not.toBeInTheDocument();
 
-    expect(screen.getByLabelText('Score de saúde financeira: sem dados ainda')).toHaveTextContent('—');
     expect(await screen.findByText('Sem dados ainda')).toBeInTheDocument();
   });
 
   it('enquanto o primeiro snapshot carrega: nem estado neutro nem alertas', () => {
     renderDashboard({ loading: true });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Expandir Saúde Financeira' }));
-
-    expect(screen.queryByText('Sem dados ainda')).not.toBeInTheDocument();
     expect(screen.queryByText(/Sem dados ainda/)).not.toBeInTheDocument();
     expect(screen.queryByText('Atenção: limite crítico')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Score de saúde financeira: carregando')).toBeInTheDocument();
+
+    openHealth();
+    expect(screen.queryByText(/Sem dados ainda/)).not.toBeInTheDocument();
     expect(screen.queryByTestId('proactive-briefing')).not.toBeInTheDocument();
     expect(screen.queryByText('Meta Atrasada')).not.toBeInTheDocument();
-    expect(screen.getByLabelText('Score de saúde financeira: carregando')).toBeInTheDocument();
   });
 
   it('com dados (conta existente) mantém os alertas reais', async () => {
@@ -914,7 +926,7 @@ describe('DashboardContent — conta sem dados', () => {
     expect(screen.getByText('Atenção: limite crítico')).toBeInTheDocument();
     expect(screen.queryByLabelText('Score de saúde financeira: sem dados ainda')).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Expandir Saúde Financeira' }));
+    openHealth();
     expect(await screen.findByTestId('proactive-briefing')).toHaveTextContent('52%');
     expect(screen.getByText('Meta Atrasada')).toBeInTheDocument();
     expect(screen.getByTestId('score-hero-card')).toBeInTheDocument();

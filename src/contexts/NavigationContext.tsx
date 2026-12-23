@@ -17,10 +17,10 @@ const HOME = 'dashboard';
 
 /** Telas que podem ser abertas pelo endereço (`#/accounts`). Qualquer outra cai em Hoje. */
 const ADDRESSABLE_PAGES = new Set([
-  HOME, 'history', 'accounts', 'cards', 'recurring', 'copilot', 'quantum', 'anti-tarifa',
+  HOME, 'hoje-metas', 'hoje-saude', 'hoje-projecoes', 'history', 'accounts', 'cards', 'recurring', 'copilot', 'quantum', 'anti-tarifa',
   'reports', 'timeline', 'calendar', 'remuneracao', 'remuneracao-anual', 'ir',
   'planning', 'debts', 'gemelo', 'simulation', 'purchase-simulator',
-  'cofre', 'shared-finance', 'shopping', 'patrimonio',
+  'cofre', 'cofre-ia', 'cofre-privacidade', 'shared-finance', 'shopping', 'patrimonio',
 ]);
 
 /** Só o formato `#/tela` é nosso: `#access_token=...` e afins são do login e ficam intactos. */

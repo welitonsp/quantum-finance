@@ -62,12 +62,19 @@ import { DailyBriefingCard, type BudgetProposalPresentation } from './dashboard/
 import { ActionConfirmationSheet } from '../features/ai-agent/ActionConfirmationSheet';
 import { useAgentAction } from '../hooks/useAgentAction';
 import type { ActionProposal } from '../shared/schemas/agentSchemas';
+import { SpendingPaceCard } from './dashboard/SpendingPaceCard';
+import { RecentTransactionsCard } from './dashboard/RecentTransactionsCard';
+import { buildSpendingPace } from '../lib/spendingPace';
 import { UpcomingEventsStrip } from './dashboard/UpcomingEventsStrip';
 import { ScoreHeroCard } from './dashboard/ScoreHeroCard';
 import { CrisisModeCard } from './dashboard/CrisisModeCard';
 import { PatrimonioHeroCard } from './dashboard/PatrimonioHeroCard';
 
+/** Partes da tela Hoje. Cada uma é uma página com aba e endereço próprios. */
+export type DashboardView = 'resumo' | 'metas' | 'saude' | 'projecoes';
+
 interface Props {
+  view?: DashboardView;
   user: { uid: string } | null;
   transactions: Transaction[];
   allTransactions: Transaction[];
@@ -129,6 +136,7 @@ const TIME_RANGE_LABELS: { value: TimeRange; label: string }[] = [
 ];
 
 export default function DashboardContent({
+  view = 'resumo',
   user,
   transactions,
   allTransactions,
@@ -366,7 +374,13 @@ export default function DashboardContent({
       setIsFormOpen(true);
     }
   }, [onEditTransaction, setTransactionToEdit, setIsFormOpen]);
-  void handleEditTx;
+
+  const spendingPace = useMemo(
+    () => historyReady ? buildSpendingPace(txSet, currentMonth, currentYear, todayISO) : null,
+    [historyReady, txSet, currentMonth, currentYear, todayISO],
+  );
+  // Com filtro ativo ou leitura falha, a lista não seria a das últimas de verdade.
+  const recentReady = historyCoverage === 'complete' || historyCoverage === 'partial';
 
   // ── Dashboard data hook (real-time, with timeRange) ───────────────────────
   const {
@@ -469,22 +483,20 @@ export default function DashboardContent({
   // hooks para não mudar a ordem deles entre renders.
   if (isPrivacyMode) return <PrivateMoneyWorkspace title="Hoje" />;
 
-  // No celular a Home abre com saldo, alertas, "Posso gastar?" e próximos 7 dias.
-  const startsOnPhone = window.matchMedia?.('(max-width: 639px)')?.matches ?? false;
-
   return (
     <motion.div
       variants={containerVariants}
       initial={false}
       animate="visible"
-      className="w-full min-w-0 py-2 md:py-4 space-y-5 md:space-y-6"
+      className="w-full min-w-0 py-2 md:py-4 lg:pb-20 space-y-4 md:space-y-6"
     >
       {/* ════════════════════════════════════════════════════════
-          ACIMA DA DOBRA — 4 elementos fixos
-          1. Hero (saldo + resumo do mês)  2. Alertas  3. Posso gastar?  4. Próximos 7 dias
+          RESUMO — a ordem dos apps de referência, sem projeção inventada:
+          quanto tenho → o que pede ação → quanto posso gastar → como o mês
+          anda → o que vence → o que aconteceu por último
           ════════════════════════════════════════════════════════ */}
 
-      {viewingOtherMonth && (
+      {viewingOtherMonth && (view === 'resumo' || view === 'saude') && (
         <motion.div variants={itemVariants}>
           <div role="note" aria-label="Período dos cards" className="flex flex-col gap-2 rounded-xl border border-quantum-border bg-quantum-card px-5 py-3 text-sm text-quantum-fgMuted sm:flex-row sm:items-center sm:justify-between">
             <p>
@@ -502,6 +514,7 @@ export default function DashboardContent({
         </motion.div>
       )}
 
+      {view === 'resumo' && (<>
       {/* 1. Hero — saldo, resumo do mês e saúde numa linha + CTA principal */}
       <DashboardHero
         saldo={saldo}
@@ -524,6 +537,10 @@ export default function DashboardContent({
         txSet={txSet}
         onNewTransaction={() => setIsFormOpen(true)}
         periodLabel={periodLabel}
+        otherMonth={viewingOtherMonth}
+        accountCount={accounts.length}
+        onOpenAccounts={() => setCurrentPage('accounts')}
+        onOpenHealth={() => setCurrentPage('hoje-saude')}
       />
 
       {/* 2. Alertas acionáveis, depois do saldo; uma linha quando está tudo certo */}
@@ -552,10 +569,9 @@ export default function DashboardContent({
         </motion.div>
       )}
 
-      {/* Faixa de decisão: usa o espaço depois da barra lateral, não a largura da janela. */}
-      <motion.div variants={itemVariants} className="flex flex-wrap items-stretch gap-4 empty:hidden">
+      <motion.div variants={itemVariants} className="grid grid-cols-1 gap-4 empty:hidden xl:grid-cols-12">
         {hasFinancialData && (
-          <section aria-label="Posso gastar hoje?" className="min-w-0 flex-[1_1_20rem]">
+          <section aria-label="Posso gastar hoje?" className="min-w-0 xl:col-span-5">
             {spendingPowerNotice === null ? (
               <SpendingPowerBadge power={spendingPower} remainingDays={remainingDays} onOpenSource={setCurrentPage} onOpenForecast={() => setCurrentPage('gemelo')} />
             ) : (
@@ -566,9 +582,16 @@ export default function DashboardContent({
             )}
           </section>
         )}
+        {spendingPace && (
+          <div className="min-w-0 xl:col-span-7">
+            <SpendingPaceCard pace={spendingPace} month={currentMonth} onOpenDetails={() => setCurrentPage('reports')} />
+          </div>
+        )}
         <UpcomingEventsStrip
           onOpenSource={setCurrentPage}
-          className="min-w-0 flex-[2_1_30rem]"
+          limit={3}
+          onSeeAll={() => setCurrentPage('calendar')}
+          className="min-w-0 xl:col-span-5"
           recurringEventsStatus={recurringStatus}
           cardEventsStatus={creditCardScheduleStatus !== 'ready' ? creditCardScheduleStatus
             : historyReady ? 'ready' : 'dates-only'}
@@ -579,12 +602,17 @@ export default function DashboardContent({
           currentMonth={currentMonth}
           currentYear={currentYear}
         />
+        {recentReady && (
+          <div className="min-w-0 empty:hidden xl:col-span-7">
+            <RecentTransactionsCard transactions={txSet} today={todayISO} onOpen={handleEditTx} onSeeAll={() => setCurrentPage('history')} />
+          </div>
+        )}
       </motion.div>
 
-      {/* ════════════════════════════════════════════════════════
-          INSIGHTS & METAS — aberto por padrão, abaixo da dobra
-          ════════════════════════════════════════════════════════ */}
-      <DashboardSection title="Insights & Metas" icon={Target} collapsible defaultCollapsed={startsOnPhone}>
+      </>)}
+
+      {view === 'metas' && (
+      <DashboardSection title="Insights & Metas" icon={Target}>
         <div className="space-y-6 pt-2">
           <Suspense fallback={<div className="py-10 flex justify-center"><Spinner /></div>}>
 
@@ -626,11 +654,10 @@ export default function DashboardContent({
           </Suspense>
         </div>
       </DashboardSection>
+      )}
 
-      {/* ════════════════════════════════════════════════════════
-          SAÚDE FINANCEIRA & INSIGHTS — recolhido por padrão
-          ════════════════════════════════════════════════════════ */}
-      <DashboardSection title="Saúde Financeira" icon={Activity} collapsible defaultCollapsed>
+      {view === 'saude' && (
+      <DashboardSection title="Saúde Financeira" icon={Activity}>
         <div className="space-y-6 pt-2">
         <Suspense fallback={<div className="py-10 flex justify-center"><Spinner /></div>}>
 
@@ -772,11 +799,10 @@ export default function DashboardContent({
         </Suspense>
         </div>
       </DashboardSection>
+      )}
 
-      {/* ════════════════════════════════════════════════════════
-          ANÁLISES & PROJEÇÕES — recolhido por padrão
-          ════════════════════════════════════════════════════════ */}
-      <DashboardSection title="Análises & Projeções" icon={Landmark} collapsible defaultCollapsed>
+      {view === 'projecoes' && (
+      <DashboardSection title="Análises & Projeções" icon={Landmark}>
         <div className="space-y-6 pt-2">
         <Suspense fallback={<div className="py-10 flex justify-center"><Spinner /></div>}>
 
@@ -875,6 +901,7 @@ export default function DashboardContent({
         </Suspense>
         </div>
       </DashboardSection>
+      )}
 
       {/* ── CONFIRMAÇÃO DE ORÇAMENTO VIA INSIGHT ─────────────── */}
       {dailyBriefingNotice === null && insightProposal && (

@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, lazy, Suspense, useCallback, useMemo } from 'react';
 import { auth } from './shared/api/firebase/index';
 import { onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signOut, signInAnonymously } from 'firebase/auth';
+import type { DashboardView } from './components/DashboardContent';
+import type { GovernanceView } from './features/governance/GovernancePage';
 import type { MultiFactorError, User } from 'firebase/auth';
 import { isMfaRequiredError, resolveTotpSignIn } from './shared/lib/mfa';
 import { appUserFromFirebase, type AppUser } from './shared/auth/appUser';
@@ -60,6 +62,13 @@ import type { Transaction } from './shared/types/transaction';
 // Keep navigation outside the lazy content boundary so loading another tab
 // does not hide the focused tab or prevent switching again.
 const WORKSPACE_TABS = [
+  // Hoje em páginas (pedido do owner, 22/12/2026): cada parte é uma tela com endereço próprio.
+  [
+    { id: 'dashboard', label: 'Resumo' },
+    { id: 'hoje-metas', label: 'Metas' },
+    { id: 'hoje-saude', label: 'Saúde' },
+    { id: 'hoje-projecoes', label: 'Projeções' },
+  ],
   [
     { id: 'history', label: 'Movimentações' },
     { id: 'accounts', label: 'Contas' },
@@ -90,10 +99,19 @@ const WORKSPACE_TABS = [
     { id: 'purchase-simulator', label: 'Simulador de Compra' },
   ],
   [
-    { id: 'cofre', label: 'Cofre & Governança' },
+    { id: 'cofre', label: 'Proteção' },
+    { id: 'cofre-ia', label: 'Inteligência artificial' },
+    { id: 'cofre-privacidade', label: 'Privacidade e meus dados' },
     { id: 'shared-finance', label: 'Finanças Compartilhadas' },
   ],
 ];
+
+const HOJE_VIEWS: Partial<Record<string, DashboardView>> = {
+  dashboard: 'resumo', 'hoje-metas': 'metas', 'hoje-saude': 'saude', 'hoje-projecoes': 'projecoes',
+};
+const GOVERNANCE_VIEWS: Partial<Record<string, GovernanceView>> = {
+  cofre: 'protecao', 'cofre-ia': 'ia', 'cofre-privacidade': 'privacidade',
+};
 
 // ─── Lazy-loaded pages ───────────────────────────────────────────────────────
 const ReportsContent    = lazy(() => import('./features/reports/ReportsContent'));
@@ -190,7 +208,7 @@ const PAGE_GROUP_LABELS: Record<string, string> = {
   copilot: 'IA', quantum: 'IA', 'anti-tarifa': 'IA',
   reports: 'Análises', timeline: 'Análises', calendar: 'Análises',
   planning: 'Planejamento', debts: 'Planejamento', simulation: 'Planejamento', gemelo: 'Planejamento', 'purchase-simulator': 'Planejamento',
-  cofre: 'Governança', 'shared-finance': 'Governança',
+  cofre: 'Governança', 'cofre-ia': 'Governança', 'cofre-privacidade': 'Governança', 'shared-finance': 'Governança',
   shopping: 'Compras',
   remuneracao: 'Remuneração', 'remuneracao-anual': 'Remuneração', ir: 'Remuneração',
 };
@@ -215,6 +233,8 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
   // H0.1b · Negado por padrão: com a privacidade ligada, só monta a tela que
   // privateMoneyWorkspaceTitle libera; qualquer outra não casa com nenhum bloco.
   const renderedPage = privateWorkspaceTitle ? '__privacidade__' : currentPage;
+  const hojeView = HOJE_VIEWS[renderedPage];
+  const governanceView = GOVERNANCE_VIEWS[renderedPage];
 
   const safeUID = user.uid;
   // A meta legada não tem dono verificável; não a atribua à conta ativa.
@@ -526,8 +546,9 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
         {pageTabs && <TopTabs tabs={pageTabs} activeTab={currentPage} onTabChange={setCurrentPage} />}
         <ErrorBoundary label={pageGroupLabel(currentPage)} resetKey={currentPage}>
           <Suspense fallback={<QuantumLoader />}>
-                {renderedPage === 'dashboard' && (
+                {hojeView && (
                   <DashboardContent
+                    view={hojeView}
                     user={user}
                     transactions={displayedTransactions}
                     allTransactions={allTransactions}
@@ -647,7 +668,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                       <AiConsentGate
                         aiGranted={aiConsentGranted}
                         loading={false}
-                        onOpenPrivacy={() => setCurrentPage('cofre')}
+                        onOpenPrivacy={() => setCurrentPage('cofre-privacidade')}
                       >
                         {renderedPage === 'quantum' && (
                           <QuantumAIPage
@@ -746,9 +767,9 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                 {renderedPage === 'remuneracao-anual' && <RemuneracaoPage uid={safeUID} mode="annual" />}
                 {renderedPage === 'ir'          && <IRPage key={safeUID} uid={safeUID} />}
                 {renderedPage === 'patrimonio' && <PatrimonioPage uid={safeUID} cardInvoiceCents={totalFaturaCents} liabilitiesCoverage={accountsLiabilitiesCoverage} />}
-                {(['cofre', 'shared-finance'] as const).some(t => t === renderedPage) && (
+                {(governanceView || renderedPage === 'shared-finance') && (
                   <>
-                    {renderedPage === 'cofre'          && <GovernancePage uid={safeUID} onOpenCategories={() => setIsSettingsOpen(true)} />}
+                    {governanceView && <GovernancePage view={governanceView} uid={safeUID} onOpenCategories={() => setIsSettingsOpen(true)} />}
                     {renderedPage === 'shared-finance' && (
                       <SharedFinancePage uid={safeUID} displayName={user?.displayName ?? 'Você'} {...(user?.email ? { email: user.email } : {})} />
                     )}
@@ -799,7 +820,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
           <AiConsentGate
             aiGranted={false}
             loading={false}
-            onOpenPrivacy={() => { setIsAIChatOpen(false); setCurrentPage('cofre'); }}
+            onOpenPrivacy={() => { setIsAIChatOpen(false); setCurrentPage('cofre-privacidade'); }}
           >
             <span />
           </AiConsentGate>

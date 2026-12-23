@@ -16,7 +16,11 @@ import { LoadingPage, Spinner } from '../../shared/components/ui';
 import { usePushNotifications } from '../../shared/hooks/usePushNotifications';
 import { moduleCard } from '../../shared/components/ui/ModuleLayout';
 
+/** Partes da Governança. Cada uma é uma página com aba e endereço próprios. */
+export type GovernanceView = 'protecao' | 'ia' | 'privacidade';
+
 interface Props {
+  view?: GovernanceView;
   uid: string;
   /** Abre o painel de Configurações (categorias e regras). Sem ele, o card só informa onde fica. */
   onOpenCategories?: () => void;
@@ -62,7 +66,7 @@ const AI_PERMISSIONS = [
   { label: 'Uso da IA sem o seu consentimento',               allowed: false },
 ];
 
-export default function GovernancePage({ uid, onOpenCategories }: Props) {
+export default function GovernancePage({ view = 'protecao', uid, onOpenCategories }: Props) {
   const { logs, loading: loadingLogs } = useAuditLogs(uid);
   const { decisions, loading: loadingDecisions, stats } = useDecisions(uid);
   const [showAuditTimeline, setShowAuditTimeline] = useState(false);
@@ -88,6 +92,7 @@ export default function GovernancePage({ uid, onOpenCategories }: Props) {
         subtitle="Privacidade (LGPD), auditoria, histórico de alterações e permissões da IA"
       />
 
+      {view === 'protecao' && (<>
       {/* Proteção dos seus dados */}
       <section aria-labelledby="integrity-heading">
         <div className="flex items-center gap-2 mb-4">
@@ -107,7 +112,7 @@ export default function GovernancePage({ uid, onOpenCategories }: Props) {
               Ativo
             </span>
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {/* Pilar 1: Rastreabilidade */}
             <div className="bg-quantum-bg/60 border border-quantum-border rounded-xl p-3.5">
               <div className="flex items-center gap-2 mb-1.5">
@@ -172,7 +177,7 @@ export default function GovernancePage({ uid, onOpenCategories }: Props) {
               className="flex items-center gap-2 px-4 py-2 bg-quantum-bgSecondary border border-quantum-border rounded-xl text-xs font-semibold text-quantum-fg hover:border-quantum-accent/40 transition-colors"
             >
               <Clock className="w-3.5 h-3.5" />
-              Ver Timeline
+              Ver histórico
               <ChevronRight className="w-3.5 h-3.5 text-quantum-fgMuted" />
             </button>
           </div>
@@ -196,7 +201,9 @@ export default function GovernancePage({ uid, onOpenCategories }: Props) {
           )}
         </div>
       </section>
+      </>)}
 
+      {view === 'ia' && (<>
       {/* Permissões de IA */}
       <section aria-labelledby="ai-perms-heading">
         <div className="flex items-center gap-2 mb-4">
@@ -233,7 +240,7 @@ export default function GovernancePage({ uid, onOpenCategories }: Props) {
             A IA nunca altera seus dados sozinha: toda ação sugerida precisa da sua confirmação e fica registrada na auditoria.
           </p>
           <p className="text-xs text-quantum-fgMuted mt-3 leading-relaxed">
-            Quando você usa o chat, os relatórios ou a categorização por IA, o app envia ao Google Gemini (ou ao OpenRouter, se ele for o provedor configurado) a sua pergunta, os totais do mês e os lançamentos necessários: data, valor, categoria e descrição. CPF, telefone, e-mail, chave Pix e nomes de pessoas em transferências são ocultados antes do envio, mas um nome em formato incomum pode passar. Para interromper o envio, desmarque "Processamento por IA" em Consentimentos, nesta página.
+            Quando você usa o chat, os relatórios ou a categorização por IA, o app envia ao Google Gemini (ou ao OpenRouter, se ele for o provedor configurado) a sua pergunta, os totais do mês e os lançamentos necessários: data, valor, categoria e descrição. CPF, telefone, e-mail, chave Pix e nomes de pessoas em transferências são ocultados antes do envio, mas um nome em formato incomum pode passar. Para interromper o envio, desmarque "Processamento por IA" em Consentimentos, na aba "Privacidade e meus dados".
           </p>
         </div>
       </section>
@@ -242,7 +249,7 @@ export default function GovernancePage({ uid, onOpenCategories }: Props) {
       <section aria-labelledby="decisions-heading">
         <div className="flex items-center gap-2 mb-4">
           <TrendingUp className="w-4 h-4 text-quantum-fgMuted" />
-          <h2 id="decisions-heading" className="text-sm font-semibold text-quantum-fgMuted">Diário de Decisões IA</h2>
+          <h2 id="decisions-heading" className="text-sm font-semibold text-quantum-fgMuted">Diário de decisões da IA</h2>
         </div>
         <div className={`${moduleCard} p-5 space-y-4`}>
           {/* Stats header */}
@@ -296,7 +303,9 @@ export default function GovernancePage({ uid, onOpenCategories }: Props) {
           )}
         </div>
       </section>
+      </>)}
 
+      {view === 'protecao' && (<>
       {/* Categorias */}
       <section aria-labelledby="categories-heading">
         <div className="flex items-center gap-2 mb-4">
@@ -382,7 +391,9 @@ export default function GovernancePage({ uid, onOpenCategories }: Props) {
           )}
         </div>
       </section>
+      </>)}
 
+      {view === 'privacidade' && (<>
       {/* LGPD / Privacidade */}
       <section aria-labelledby="lgpd-heading">
         <div className="flex items-center gap-2 mb-4">
@@ -391,6 +402,7 @@ export default function GovernancePage({ uid, onOpenCategories }: Props) {
         </div>
         <DataPrivacyPanel uid={uid} />
       </section>
+      </>)}
 
       {/* AuditTimeline drawer */}
       <AuditTimeline uid={uid} open={showAuditTimeline} onClose={() => setShowAuditTimeline(false)} />

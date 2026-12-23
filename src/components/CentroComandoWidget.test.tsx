@@ -17,7 +17,7 @@ describe('CentroComandoWidget', () => {
     const props = { budgetAlerts: [], recurringTasks: tasks, recurringStatus: 'ready', cards: [], cardsStatus: 'ready', invoiceHistoryReady: true, loading: false };
     render(<CentroComandoWidget {...props as unknown as ComponentProps<typeof CentroComandoWidget>} />);
     expect(screen.getAllByText(/Despesa fixa/)).toHaveLength(3);
-    expect(screen.getByText('5 alertas urgentes')).toBeInTheDocument();
+    expect(screen.getByText('5 urgentes de 5')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Ver mais 2' }));
     expect(screen.getAllByText(/Despesa fixa/)).toHaveLength(5);
     expect(screen.getByRole('button', { name: 'Mostrar menos' })).toHaveAttribute('aria-expanded', 'true');

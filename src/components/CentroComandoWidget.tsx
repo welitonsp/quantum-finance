@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import {
-  AlertTriangle, CreditCard, Repeat, CheckCircle2, Zap,
+  AlertTriangle, CreditCard, Repeat, CheckCircle2,
 } from 'lucide-react';
 import { useNavigation } from '../contexts/NavigationContext';
 import { formatBRL, toCentavos } from '../shared/types/money';
@@ -34,6 +34,8 @@ interface ActionItem {
   id: string;
   tipo: 'fatura' | 'recorrente' | 'orcamento';
   titulo: string;
+  /** Texto curto da linha; o título completo segue como nome acessível. */
+  nome?: string;
   descricao: string;
   urgencia: 'critica' | 'alta' | 'media';
   navTarget?: string;
@@ -81,6 +83,7 @@ export default function CentroComandoWidget({
           id:          `budget-${alert.id}`,
           tipo:        'orcamento',
           titulo:      `Orçamento estourado: ${alert.category}`,
+          nome:        alert.category,
           descricao:   `${formatPercent(alert.percentUsed, 0)} do limite atingido em ${alert.month}`,
           urgencia:    'critica',
           navTarget:   'reports',
@@ -93,6 +96,7 @@ export default function CentroComandoWidget({
           id:          `budget-${alert.id}`,
           tipo:        'orcamento',
           titulo:      `Orçamento em atenção: ${alert.category}`,
+          nome:        alert.category,
           descricao:   `${formatPercent(alert.percentUsed, 0)} do limite usado em ${alert.month}`,
           urgencia:    'media',
           navTarget:   'reports',
@@ -198,9 +202,9 @@ export default function CentroComandoWidget({
   const criticas = actionItems.filter(i => i.urgencia === 'critica').length;
 
   const URGENCIA_CONFIG = {
-    critica: { border: 'border-red-500/30',   bg: 'bg-red-500/8',    icon: 'text-red-400',   badge: 'bg-red-500/15 text-red-400 border-red-500/30' },
-    alta:    { border: 'border-amber-500/30',  bg: 'bg-amber-500/8',  icon: 'text-amber-400', badge: 'bg-amber-500/15 text-amber-400 border-amber-500/30' },
-    media:   { border: 'border-blue-500/20',   bg: 'bg-blue-500/5',   icon: 'text-blue-400',  badge: 'bg-blue-500/10 text-blue-400 border-blue-500/20' },
+    critica: { icon: 'text-[var(--q-badge-danger-fg)]',  bar: 'bg-[var(--q-badge-danger-fg)]',  label: 'Urgente' },
+    alta:    { icon: 'text-[var(--q-badge-warning-fg)]', bar: 'bg-[var(--q-badge-warning-fg)]', label: 'Em breve' },
+    media:   { icon: 'text-[var(--q-badge-warning-fg)]', bar: 'bg-[var(--q-badge-warning-fg)]', label: 'Esta semana' },
   } as const;
 
   const TIPO_ICON = {
@@ -214,86 +218,60 @@ export default function CentroComandoWidget({
       className="rounded-xl border border-quantum-border bg-quantum-card overflow-hidden"
       aria-label="Alertas e ações urgentes"
     >
-      {/* Cabeçalho */}
-      <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-quantum-border">
-        <div className="flex items-center gap-2.5">
-          <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${criticas > 0 ? 'bg-red-500/10 text-red-400 border border-red-500/25' : 'bg-amber-500/10 text-amber-400 border border-amber-500/25'}`}>
-            <Zap className="w-4 h-4" />
-          </div>
-          <div>
-            <h2 className="text-sm font-semibold text-quantum-fg">Alertas</h2>
-            <p className="text-xs text-quantum-fgMuted">
-              {criticas > 0
-                ? `${criticas} ${criticas > 1 ? 'alertas urgentes' : 'alerta urgente'}`
-                : `${actionItems.length} ${actionItems.length > 1 ? 'itens' : 'item'} para sua atenção`}
-            </p>
-          </div>
-        </div>
-        <span className="text-xs text-quantum-fgMuted font-mono">{actionItems.length} {actionItems.length > 1 ? 'itens' : 'item'}</span>
+      <div className="flex items-baseline justify-between gap-3 px-4 pt-4 sm:px-5">
+        <h2 className="text-sm font-semibold text-quantum-fg">Alertas</h2>
+        <p className="text-xs text-quantum-fgMuted">
+          {criticas > 0
+            ? `${criticas} ${criticas > 1 ? 'urgentes' : 'urgente'} de ${actionItems.length}`
+            : `${actionItems.length} para sua atenção`}
+        </p>
       </div>
 
       {coverageNotice && (
         <p role="status" className="px-5 pt-3 text-xs text-quantum-fgMuted">{coverageNotice}</p>
       )}
 
-      {/* Lista de ações */}
-      <div className="p-4 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+      {/* Lista de ações: uma linha por aviso, sem um quadro dentro do outro. */}
+      <ul className="grid grid-cols-1 gap-x-6 px-4 pt-2 sm:px-5 lg:grid-cols-3">
         {visibleItems.map((item) => {
           const cfg = URGENCIA_CONFIG[item.urgencia];
           const Icon = TIPO_ICON[item.tipo];
-          const showBudgetBar =
-            item.tipo === 'orcamento' &&
-            item.percentUsed !== undefined &&
-            item.spentCents !== undefined &&
-            item.limitCents !== undefined;
-          const barColor = item.urgencia === 'critica' ? 'bg-red-400' : 'bg-amber-400';
+          const isBudget = item.percentUsed !== undefined && item.spentCents !== undefined && item.limitCents !== undefined;
           return (
-            <button
-              key={item.id}
-              onClick={() => item.navTarget && setCurrentPage(item.navTarget)}
-              className={`text-left flex flex-col p-4 rounded-xl border ${cfg.border} ${cfg.bg} hover:brightness-110 transition-colors group`}
-              aria-label={item.titulo}
-            >
-              <div className="flex items-start gap-3 w-full">
-                <div className={`p-1.5 rounded-lg bg-quantum-bgSecondary ${cfg.icon} shrink-0`}>
-                  <Icon className="w-4 h-4" />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-quantum-fg truncate group-hover:text-quantum-accent transition-colors">
-                    {item.titulo}
-                  </p>
-                  <p className="text-xs text-quantum-fgMuted mt-0.5 truncate">{item.descricao}</p>
-                </div>
-                <span className={`ml-auto shrink-0 text-xs font-semibold px-2 py-0.5 rounded-full border ${cfg.badge}`}>
-                  {item.urgencia === 'critica' ? 'Urgente' : item.urgencia === 'alta' ? 'Em breve' : 'Esta semana'}
+            <li key={item.id} className="min-w-0 border-t border-quantum-border first:border-t-0 lg:[&:nth-child(-n+3)]:border-t-0">
+              <button
+                type="button"
+                onClick={() => item.navTarget && setCurrentPage(item.navTarget)}
+                className="group flex min-h-[60px] w-full items-center gap-3 rounded py-2.5 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-quantum-accent"
+                aria-label={item.titulo}
+              >
+                <Icon aria-hidden="true" className={`h-4 w-4 shrink-0 ${cfg.icon}`} />
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-baseline justify-between gap-3">
+                    <span className="min-w-0 truncate text-sm font-medium text-quantum-fg group-hover:text-quantum-accent">{item.nome ?? item.titulo}</span>
+                    <span className={`shrink-0 text-xs font-semibold tabular-nums ${cfg.icon}`}>
+                      {isBudget ? `${formatPercent(item.percentUsed as number, 0)} do limite` : cfg.label}
+                    </span>
+                  </span>
+                  {isBudget && (
+                    <span className="mt-1.5 block h-1 w-full overflow-hidden rounded-full bg-quantum-border">
+                      <span className={`block h-full rounded-full ${cfg.bar}`} style={{ width: `${Math.min(item.percentUsed as number, 100)}%` }} />
+                    </span>
+                  )}
+                  <span className="mt-1 block truncate text-xs tabular-nums text-quantum-fgMuted">
+                    {isBudget
+                      ? `${formatCurrency(item.spentCents, { cents: true })} de ${formatCurrency(item.limitCents, { cents: true })} no orçamento`
+                      : item.descricao}
+                  </span>
                 </span>
-              </div>
-
-              {showBudgetBar && (
-                <>
-                  <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-quantum-border/50">
-                    <div
-                      className={`h-full rounded-full ${barColor}`}
-                      style={{ width: `${Math.min(item.percentUsed as number, 100)}%` }}
-                    />
-                  </div>
-                  <div className="mt-2 flex items-baseline justify-between gap-3 text-xs w-full">
-                    <span className="font-mono font-semibold text-quantum-fg">
-                      {formatCurrency(item.spentCents, { cents: true })}
-                    </span>
-                    <span className="text-quantum-fgMuted">
-                      de {formatCurrency(item.limitCents, { cents: true })}
-                    </span>
-                  </div>
-                </>
-              )}
-            </button>
+              </button>
+            </li>
           );
         })}
-      </div>
+      </ul>
       {actionItems.length > FIRST_ALERTS && (
-        <div className="px-4 pb-4">
-          <button type="button" aria-expanded={showAll} onClick={() => setShowAll(v => !v)} className="btn-quantum-secondary w-full">
+        <div className="border-t border-quantum-border px-4 sm:px-5">
+          <button type="button" aria-expanded={showAll} onClick={() => setShowAll(v => !v)} className="min-h-11 rounded text-[13px] font-medium text-quantum-accent hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-quantum-accent">
             {showAll ? 'Mostrar menos' : `Ver mais ${actionItems.length - FIRST_ALERTS}`}
           </button>
         </div>
