@@ -13,6 +13,7 @@ import CardCharts from './CardCharts';
 import CardInvoiceBreakdown from './CardInvoiceBreakdown';
 import CardLimitStrip from './CardLimitStrip';
 import CardMerchants from './CardMerchants';
+import CardBudget from './CardBudget';
 import { invoiceCompetenciaForDate } from '../../../lib/cardProjection';
 
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
@@ -52,9 +53,13 @@ interface Props {
   onClose: () => void;
   /** Abre o registro de pagamento já na fatura escolhida (YYYY-MM). */
   onPay?: (competencia: string) => void;
+  /** Orçamentos mensais por categoria (lote C). */
+  budgets?: ReadonlyArray<{ category: string; month: string; targetAmountCents: number }>;
+  /** Cria o orçamento do mês corrente da categoria. */
+  onCreateBudget?: (category: string, targetCents: number) => Promise<void>;
 }
 
-export default function CardStatementPanel({ card, transactions, todayISO, onClose, onPay }: Props) {
+export default function CardStatementPanel({ card, transactions, todayISO, onClose, onPay, budgets = [], onCreateBudget }: Props) {
   const invoices = useMemo(() => buildCardStatement({
     cardId: card.id, closingDay: card.closingDay, dueDay: card.dueDay, transactions, todayISO,
   }), [card.id, card.closingDay, card.dueDay, transactions, todayISO]);
@@ -158,6 +163,14 @@ export default function CardStatementPanel({ card, transactions, todayISO, onClo
             )}
 
             <CardInvoiceBreakdown invoices={invoices} selected={selected} title={invoiceTitle(selected)} />
+
+            <CardBudget
+              transactions={transactions}
+              budgets={budgets}
+              cardId={card.id}
+              todayISO={todayISO}
+              {...(onCreateBudget ? { onCreateBudget } : {})}
+            />
 
             <div>
               <h4 className="mb-1.5 text-xs font-semibold text-quantum-fg">Compras desta fatura</h4>
