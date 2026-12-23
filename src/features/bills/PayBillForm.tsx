@@ -3,7 +3,7 @@ import { todayLocalISO } from '../../shared/lib/txDate';
 import { formatBRL, type Centavos } from '../../shared/types/money';
 import type { Account } from '../../shared/types/transaction';
 import { modulePrimaryButton } from '../../shared/components/ui/ModuleLayout';
-import { shortDate, type Bill } from './bills';
+import { FinalInstallmentError, shortDate, type Bill } from './bills';
 import { fieldClass, labelClass, parseAmount } from './BillForm';
 import { findPaymentCandidates, type PayInput, type PaymentCandidate } from './useBills';
 
@@ -54,15 +54,17 @@ export function PayBillForm({ bill, accounts, onPay }: Props) {
     setSaving(true);
     try {
       await onPay({ valueCents: cents, paidOn: linked ? linked.date : paidOn, accountId: accountId || null, transactionId: linked?.id });
-    } catch {
-      setError('Não foi possível registrar o pagamento. Tente de novo.');
+    } catch (err) {
+      setError(err instanceof FinalInstallmentError ? err.message : 'Não foi possível registrar o pagamento. Tente de novo.');
       setSaving(false);
     }
   };
 
   return (
     <form onSubmit={(e) => { void submit(e); }} className="space-y-4" noValidate>
-      <p className="text-sm text-quantum-fgMuted [overflow-wrap:anywhere]">{bill.description}, vencimento {shortDate(bill.dueDate)}</p>
+      <p className="text-sm text-quantum-fgMuted [overflow-wrap:anywhere]">{bill.description}, vencimento {shortDate(bill.dueDate)}
+        {bill.kind === 'divida' && '. O saldo em Dívidas é atualizado junto.'}
+      </p>
       <label className={labelClass}>Valor pago (R$)
         <input value={value} onChange={e => { setValue(e.target.value); setChoice(''); }} inputMode="decimal" className={`${fieldClass} tabular-nums`} />
       </label>

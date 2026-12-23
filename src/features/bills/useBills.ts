@@ -4,7 +4,7 @@ import { subscribeSharedChannel } from '../../shared/api/supabase/sharedChannel'
 import { notifyLocalChange, reloadWhenVisible, tableChannelName } from '../../hooks/supabase/useSupabaseTable';
 import { logSanitizedFirebaseError } from '../../shared/lib/firebaseErrorHandling';
 import type { Centavos } from '../../shared/types/money';
-import { mapBill, type Bill } from './bills';
+import { FinalInstallmentError, mapBill, type Bill } from './bills';
 
 export interface PaymentCandidate { id: string; description: string; date: string }
 
@@ -54,7 +54,7 @@ export function useBills(uid: string): UseBills {
     const filter = `user_id=eq.${uid}`;
     const leave = subscribeSharedChannel(
       `bills:${uid}`,
-      [{ table: 'recurring_tasks', filter }, { table: 'transactions', filter }, { table: 'credit_cards', filter }],
+      [{ table: 'recurring_tasks', filter }, { table: 'transactions', filter }, { table: 'credit_cards', filter }, { table: 'debts', filter }],
       () => { void refresh(); },
       () => { void refresh(); },
     );
@@ -62,34 +62,40 @@ export function useBills(uid: string): UseBills {
     return () => { latest.current += 1; stopVisible(); leave(); };
   }, [uid, refresh]);
 
-  const afterChange = useCallback(async () => {
-    notifyLocalChange(tableChannelName('recurring_tasks', uid));
+  const afterChange = useCallback(async (bill: Bill) => {
+    notifyLocalChange(tableChannelName(bill.kind === 'divida' ? 'debts' : 'recurring_tasks', uid));
     await refresh();
   }, [uid, refresh]);
 
   const pay = useCallback(async (bill: Bill, input: PayInput) => {
-    const { error } = await getSupabase().rpc('pay_bill', {
-      p_task_id: bill.refId,
+    const payment = {
       p_month: bill.month,
       p_value_cents: input.valueCents,
       p_paid_on: input.paidOn,
       p_account_id: input.transactionId ? null : input.accountId,
       p_transaction_id: input.transactionId ?? null,
-    });
+    };
+    // Parcela de dívida também abate o saldo em Dívidas, na mesma transação do banco.
+    const { error } = bill.kind === 'divida'
+      ? await getSupabase().rpc('pay_debt_bill', { p_debt_id: bill.refId, ...payment })
+      : await getSupabase().rpc('pay_bill', { p_task_id: bill.refId, ...payment });
     if (error) {
       logSanitizedFirebaseError('bill_pay', error);
+      if ((error as { details?: string | null }).details === 'final_installment_short') throw new FinalInstallmentError();
       throw new Error('Não foi possível registrar o pagamento.');
     }
-    await afterChange();
+    await afterChange(bill);
   }, [afterChange]);
 
   const undo = useCallback(async (bill: Bill) => {
-    const { error } = await getSupabase().rpc('undo_bill_payment', { p_task_id: bill.refId, p_month: bill.month });
+    const { error } = bill.kind === 'divida'
+      ? await getSupabase().rpc('undo_debt_bill', { p_debt_id: bill.refId, p_month: bill.month })
+      : await getSupabase().rpc('undo_bill_payment', { p_task_id: bill.refId, p_month: bill.month });
     if (error) {
       logSanitizedFirebaseError('bill_undo', error);
       throw new Error('Não foi possível desfazer o pagamento.');
     }
-    await afterChange();
+    await afterChange(bill);
   }, [afterChange]);
 
   const current = state?.uid === uid ? state : null;
@@ -120,12 +126,19 @@ export async function findPaymentCandidates(valueCents: Centavos, dueDate: strin
   }
   const rows = (data ?? []) as PaymentCandidate[];
   if (rows.length === 0) return [];
-  const { data: links, error: linkError } = await db.from('recurring_execution_links')
-    .select('origin_transaction_id').in('origin_transaction_id', rows.map(r => r.id));
+  const ids = rows.map(r => r.id);
+  const [recurring, debts] = await Promise.all([
+    db.from('recurring_execution_links').select('origin_transaction_id').in('origin_transaction_id', ids),
+    db.from('debt_payments').select('transaction_id').in('transaction_id', ids).is('undone_at', null),
+  ]);
+  const linkError = recurring.error ?? debts.error;
   if (linkError) {
     logSanitizedFirebaseError('bills_load', linkError);
     throw new Error('Não foi possível conferir os lançamentos.');
   }
-  const used = new Set((links ?? []).map(l => (l as { origin_transaction_id: string }).origin_transaction_id));
+  const used = new Set([
+    ...(recurring.data ?? []).map(l => (l as { origin_transaction_id: string }).origin_transaction_id),
+    ...(debts.data ?? []).map(l => (l as { transaction_id: string }).transaction_id),
+  ]);
   return rows.filter(r => !used.has(r.id)).slice(0, 3);
 }

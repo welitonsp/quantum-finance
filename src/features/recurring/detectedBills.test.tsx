@@ -118,7 +118,7 @@ describe('DetectedBillsPanel', () => {
   });
 });
 
-describe('Levar a Contas a pagar', () => {
+describe('Acompanhar uma conta achada', () => {
   beforeEach(() => localStorage.clear());
   const bills = () => detectRecurringBills([...water, ...phone, coverage], TODAY).bills;
 
@@ -147,25 +147,25 @@ describe('Levar a Contas a pagar', () => {
     const onTrack = vi.fn().mockResolvedValue('task-1');
     const onUntrack = vi.fn().mockResolvedValue(undefined);
     render(<DetectedBillsPanel transactions={[...water, ...phone, coverage]} today={TODAY} onTrack={onTrack} onUntrack={onUntrack} />);
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Levar DA AGUA CIDADE para Contas a pagar' })); });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Acompanhar DA AGUA CIDADE' })); });
     expect(onTrack).toHaveBeenCalledWith(expect.objectContaining({ description: 'DA AGUA CIDADE', autoPost: false, startDate: '2026-12-20' }));
-    expect(screen.getByRole('status')).toHaveTextContent('DA AGUA CIDADE está em Contas a pagar: todo mês no dia 20');
+    expect(screen.getByRole('status')).toHaveTextContent('DA AGUA CIDADE está cadastrada: todo mês no dia 20');
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Desfazer/ })); });
     expect(onUntrack).toHaveBeenCalledWith('task-1');
-    expect(screen.getByRole('status')).toHaveTextContent('saiu de Contas a pagar');
+    expect(screen.getByRole('status')).toHaveTextContent('saiu das contas cadastradas');
   });
 
   it('conta que já existe mostra o selo no lugar do botão', () => {
     render(<DetectedBillsPanel transactions={[...water, ...phone, coverage]} today={TODAY} onTrack={vi.fn()} existingTasks={[{ description: 'DA AGUA CIDADE', active: true }]} />);
-    expect(screen.queryByRole('button', { name: 'Levar DA AGUA CIDADE para Contas a pagar' })).not.toBeInTheDocument();
-    expect(screen.getByText('Em Contas a pagar')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Levar PIX QRS TELEFONE para Contas a pagar' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Acompanhar DA AGUA CIDADE' })).not.toBeInTheDocument();
+    expect(screen.getByText('Já cadastrada')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Acompanhar PIX QRS TELEFONE' })).toBeInTheDocument();
   });
 
   it('falha ao gravar mostra aviso', async () => {
     const onTrack = vi.fn().mockRejectedValue(new Error('rede'));
     render(<DetectedBillsPanel transactions={[...water, ...phone, coverage]} today={TODAY} onTrack={onTrack} />);
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Levar DA AGUA CIDADE para Contas a pagar' })); });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Acompanhar DA AGUA CIDADE' })); });
     expect(screen.getByRole('alert')).toHaveTextContent('Nada foi gravado');
   });
 
@@ -174,12 +174,12 @@ describe('Levar a Contas a pagar', () => {
     const [bill] = detectRecurringBills([...fatura, coverage], TODAY).bills;
     expect(bill!.cardInvoice).toBe(true);
     render(<DetectedBillsPanel transactions={[...fatura, coverage]} today={TODAY} onTrack={vi.fn()} />);
-    expect(screen.queryByRole('button', { name: /Levar/ })).not.toBeInTheDocument();
-    expect(screen.getByText('Fatura do cartão: já aparece sozinha em Contas a pagar.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Acompanhar/ })).not.toBeInTheDocument();
+    expect(screen.getByText('Fatura do cartão: já aparece sozinha em Este mês.')).toBeInTheDocument();
   });
 
   it('sem onTrack não há botão', () => {
     render(<DetectedBillsPanel transactions={[...water, ...phone, coverage]} today={TODAY} />);
-    expect(screen.queryByRole('button', { name: /Contas a pagar/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Acompanhar/ })).not.toBeInTheDocument();
   });
 });

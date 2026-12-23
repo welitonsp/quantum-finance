@@ -177,5 +177,106 @@ begin
   end if;
 end $$;
 
+-- parcelas de Dívidas: datas fixas (o gatilho trocaria a data de criação, por isso fica desligado aqui)
+set local session_replication_role = replica;
+insert into public.debts (id, user_id, name, total_cents, remaining_cents, interest_rate, installments, paid_installments, due_day_of_month, start_date, category, created_at) values
+  ('00000000-0000-0000-0000-0000000b13d1', '00000000-0000-0000-0000-0000000b1102', 'Carro',   500000, 100000, 0.02, 12, 2, 31, '2024-10-01', 'financiamento', '2025-01-01 12:00-03'),
+  ('00000000-0000-0000-0000-0000000b13d2', '00000000-0000-0000-0000-0000000b1102', 'Celular',  30000,  10000, 0,     3, 2,  5, '2024-11-01', 'outro',         '2025-01-01 12:00-03'),
+  ('00000000-0000-0000-0000-0000000b13d3', '00000000-0000-0000-0000-0000000b1102', 'Consignado (rubrica 123456)', 90000, 90000, 0, 9, 0, 10, '2025-01-01', 'emprestimo', '2025-01-01 12:00-03'),
+  ('00000000-0000-0000-0000-0000000b13d4', '00000000-0000-0000-0000-0000000b1102', 'Quitada',  30000,      0, 0,     3, 3,  5, '2024-11-01', 'outro',         '2025-01-01 12:00-03');
+set local session_replication_role = origin;
+do $$
+declare u uuid := '00000000-0000-0000-0000-0000000b1102'; s text;
+begin
+  -- dia 31 vira 28 em fevereiro; última parcela aparece uma vez só; consignado e quitada ficam fora
+  select string_agg(concat_ws(':', description, month, due_date, status, amount_cents), ' ' order by due_date, description) into s
+    from public.bills_of(u, '2025-02-12') where kind = 'divida';
+  if s is distinct from 'Carro:2025-01:2025-01-31:a_conferir:11133 Celular:2025-02:2025-02-05:a_conferir:10000 Carro:2025-02:2025-02-28:a_vencer:11133' then
+    raise exception 'FALHA: parcelas: %', s;
+  end if;
+  -- pagamento feito em Dívidas em 02/02 é da parcela de 31/01
+  insert into public.debt_payments (user_id, debt_id, amount_cents, applied_cents, counts_installment, installment_applied, paid_on, source)
+  values (u, '00000000-0000-0000-0000-0000000b13d1', 11133, 11133, true, true, '2025-02-02', 'manual');
+  if (select status || amount_cents || can_undo from public.bills_of(u, '2025-02-12') where ref_id = '00000000-0000-0000-0000-0000000b13d1' and month = '2025-01') is distinct from 'paga11133false' then
+    raise exception 'FALHA: pagamento de Dívidas não apareceu';
+  end if;
+end $$;
+
+-- parcelas: confirmar e desfazer pela tela
+insert into public.debts (id, user_id, name, total_cents, remaining_cents, interest_rate, installments, paid_installments, due_day_of_month, start_date, category)
+select v.id::uuid, v.u::uuid, v.n, v.r, v.r, v.j, 10, v.p, extract(day from h.d)::int, h.d, 'outro'
+  from hoje h, (values
+    ('00000000-0000-0000-0000-0000000b14d1', '00000000-0000-0000-0000-0000000b1101', 'Carro', 100000, 0.02, 0),
+    ('00000000-0000-0000-0000-0000000b14d2', '00000000-0000-0000-0000-0000000b1101', 'Final', 5000, 0, 9),
+    ('00000000-0000-0000-0000-0000000b14d9', '00000000-0000-0000-0000-0000000b1102', 'Alheia', 5000, 0, 0)) as v(id, u, n, r, j, p);
+set local role authenticated;
+do $$
+declare
+  d date := (select h.d from hoje h);
+  m text := to_char(d, 'YYYY-MM');
+  carro uuid := '00000000-0000-0000-0000-0000000b14d1';
+  final uuid := '00000000-0000-0000-0000-0000000b14d2';
+  tx uuid; existente uuid;
+begin
+  begin
+    perform public.pay_debt_bill('00000000-0000-0000-0000-0000000b14d9', m, 500, d);
+    raise exception 'FALHA: pagou dívida alheia';
+  exception when sqlstate 'P0002' then null;
+  end;
+  begin
+    perform public.pay_debt_bill(carro, to_char(d + interval '3 months', 'YYYY-MM'), 11133, d);
+    raise exception 'FALHA: pagou parcela fora da lista';
+  exception when invalid_parameter_value then null;
+  end;
+
+  -- 11133 menos 2% de 100000 de juros = 9133 abatidos; toque repetido não duplica
+  tx := public.pay_debt_bill(carro, m, 11133, d, '00000000-0000-0000-0000-0000000b11a1');
+  if public.pay_debt_bill(carro, m, 11133, d) is distinct from tx then raise exception 'FALHA: parcela em dobro'; end if;
+  if (select remaining_cents || ':' || paid_installments from public.debts where id = carro) is distinct from '90867:1' then
+    raise exception 'FALHA: saldo da dívida';
+  end if;
+  if not exists (select 1 from public.transactions where id = tx and value_cents = 11133 and date = d) then raise exception 'FALHA: lançamento da parcela'; end if;
+  if not exists (select 1 from public.my_bills() b where b ->> 'ref_id' = carro::text and b ->> 'month' = m and b ->> 'status' = 'paga'
+                  and (b ->> 'amount_cents')::bigint = 11133 and (b ->> 'can_undo')::boolean) then
+    raise exception 'FALHA: parcela paga não aparece';
+  end if;
+  begin
+    perform public.pay_debt_bill(carro, m, 500, d);
+    raise exception 'FALHA: aceitou segundo pagamento';
+  exception when unique_violation then null;
+  end;
+  perform public.undo_debt_bill(carro, m);
+  if (select remaining_cents || ':' || paid_installments from public.debts where id = carro) is distinct from '100000:0' then
+    raise exception 'FALHA: desfazer não devolveu o saldo';
+  end if;
+  if exists (select 1 from public.transactions where id = tx and deleted_at is null) then raise exception 'FALHA: desfazer deixou o lançamento'; end if;
+  begin
+    perform public.undo_debt_bill(carro, m);
+    raise exception 'FALHA: desfez duas vezes';
+  exception when sqlstate 'P0002' then null;
+  end;
+
+  -- última parcela: menos que o saldo é recusado e nada fica gravado
+  begin
+    perform public.pay_debt_bill(final, m, 4000, d);
+    raise exception 'FALHA: última parcela parcial';
+  exception when invalid_parameter_value then null;
+  end;
+  if exists (select 1 from public.transactions where description = 'Final') then raise exception 'FALHA: lançamento sem pagamento'; end if;
+  insert into public.transactions (description, value_cents, type, category, date)
+  values ('PIX LOJA', 5000, 'saida', 'Outros', d) returning id into existente;
+  perform public.pay_debt_bill(final, m, 5000, d, null, existente);
+  if (select active from public.debts where id = final) then raise exception 'FALHA: dívida não quitou'; end if;
+  begin
+    perform public.pay_debt_bill(carro, m, 5000, d, null, existente);
+    raise exception 'FALHA: mesmo lançamento em duas dívidas';
+  exception when unique_violation then null;
+  end;
+  perform public.undo_debt_bill(final, m);
+  if not (select active from public.debts where id = final) then raise exception 'FALHA: dívida não reabriu'; end if;
+  if not exists (select 1 from public.transactions where id = existente and deleted_at is null) then raise exception 'FALHA: desfazer apagou o extrato'; end if;
+end $$;
+reset role;
+
 rollback;
 \echo 'OK: contas a pagar e lembrete'

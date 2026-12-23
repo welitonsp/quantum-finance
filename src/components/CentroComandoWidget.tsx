@@ -139,7 +139,7 @@ export default function CentroComandoWidget({
             ? formatBRL(task.value_cents)
             : task.value !== null && task.value !== undefined ? formatBRL(toCentavos(task.value)) : task.description,
           urgencia:  dias === 0 ? 'critica' : dias <= 2 ? 'alta' : 'media',
-          navTarget: 'recurring',
+          navTarget: 'contas-a-pagar',
         });
       }
     }

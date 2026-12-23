@@ -49,8 +49,9 @@ function buildCommands({ navigate, togglePrivacy, isPrivacyMode, onNewTransactio
     { id: 'go-reports', label: PAGE_NAMES.reports, description: 'Gráficos e análises financeiras',            icon: BarChart2,    shortcut: null,    group: 'Navegar',  action: () => go('reports') },
     { id: 'go-accounts', label: PAGE_NAMES.accounts, description: 'Gerenciar contas bancárias',                 icon: Landmark,     shortcut: null,    group: 'Navegar',  action: () => go('accounts') },
     { id: 'go-cards', label: PAGE_NAMES.cards, description: 'Cartões de crédito e faturas',                icon: CreditCard,   shortcut: null,    group: 'Navegar',  action: () => go('cards') },
-    { id: 'go-recurring', label: PAGE_NAMES.recurring, description: 'Gerenciar assinaturas e recorrências',       icon: Repeat,       shortcut: null,    group: 'Navegar',  action: () => go('recurring') },
-    ...(DATA_BACKEND === 'supabase' ? [{ id: 'go-contas-a-pagar', label: PAGE_NAMES['contas-a-pagar'], description: 'O que vence, o que foi pago e o que atrasou', icon: CalendarCheck, shortcut: null, group: 'Navegar', action: () => go('contas-a-pagar') }] : []),
+    DATA_BACKEND === 'supabase'
+      ? { id: 'go-contas-a-pagar', label: PAGE_NAMES['contas-a-pagar'], description: 'O que vence, o que foi pago e as despesas fixas', icon: CalendarCheck, shortcut: null, group: 'Navegar', action: () => go('contas-a-pagar') }
+      : { id: 'go-recurring', label: PAGE_NAMES.recurring, description: 'Gerenciar assinaturas e recorrências', icon: Repeat, shortcut: null, group: 'Navegar', action: () => go('recurring') },
     { id: 'go-debts', label: PAGE_NAMES.debts, description: 'Plano de quitação de dívidas',               icon: TrendingDown, shortcut: null,    group: 'Navegar',  action: () => go('debts') },
     { id: 'go-simulation', label: PAGE_NAMES.simulation, description: 'Simulação Monte Carlo só com o seu histórico',           icon: FlaskConical, shortcut: null,    group: 'Navegar',  action: () => go('simulation') },
     { id: 'go-ir', label: PAGE_NAMES.ir, description: 'Em Remuneração: ajuste anual, ganho de capital e DARF',               icon: Receipt,      shortcut: null,    group: 'Navegar',  action: () => go('ir') },
