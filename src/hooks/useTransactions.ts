@@ -600,7 +600,7 @@ export function useTransactions(
     const enriched: Partial<Transaction> = normalizeWriteData(data);
     if (!enriched.category && enriched.description) {
       // FIX P0.1: regras do usuário aplicadas antes do histórico/dicionário
-      const suggested = categorizeTransaction(enriched.description, transactionsRef.current, userRules);
+      const suggested = categorizeTransaction(enriched.description, transactionsRef.current, userRules, enriched.type);
       if (suggested) enriched.category = suggested;
     }
 
@@ -750,7 +750,7 @@ export function useTransactions(
       const enriched: Partial<Transaction> = normalizeWriteData(data);
       if (!enriched.category && enriched.description) {
         // FIX P0.1: regras do usuário aplicadas antes do histórico/dicionário
-      const suggested = categorizeTransaction(enriched.description, transactionsRef.current, userRules);
+      const suggested = categorizeTransaction(enriched.description, transactionsRef.current, userRules, enriched.type);
         if (suggested) enriched.category = suggested;
       }
 

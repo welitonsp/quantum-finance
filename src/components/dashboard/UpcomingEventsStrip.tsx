@@ -1,11 +1,12 @@
 import { useMemo, type JSX } from 'react';
-import { CalendarClock, CreditCard, Wallet } from 'lucide-react';
+import { Banknote, CalendarClock, CreditCard, Wallet } from 'lucide-react';
 
 import { formatBRL, toCentavos, type Centavos } from '../../shared/types/money';
 import type { RecurringTask, CreditCardWithMetrics, Transaction } from '../../shared/types/transaction';
 import { getTransactionAbsCentavos, isExpense, isIncome } from '../../utils/transactionUtils';
 import { hasPaymentDateThrough, invoiceCompetenciaForDate, isExplicitCardCreditLine } from '../../lib/cardProjection';
 import { cardDateForDay, nextCardMonthlyDate } from '../../lib/cardCalendar';
+import type { PayrollPayment } from '../../features/remuneracao/payrollReference';
 import { nextPendingRecurringDueDate } from '../../features/simulation/recurringDueDate';
 
 interface Props {
@@ -20,13 +21,15 @@ interface Props {
   currentYear: number;
   /** YYYY-MM-DD, injected for testability; defaults to real today */
   today?: string;
-  onOpenSource?: (page: 'recurring' | 'cards') => void;
+  onOpenSource?: (page: 'recurring' | 'cards' | 'remuneracao') => void;
+  /** Pagamento previsto pela última folha salva. Só informa: não entra em conta nenhuma. */
+  payrollPayments?: readonly PayrollPayment[];
   /** Quantos eventos mostrar; o resto fica no calendário (`onSeeAll`). */
   limit?: number;
   onSeeAll?: () => void;
 }
 
-type EventKind = 'recurring' | 'card-closing' | 'card-due';
+type EventKind = 'recurring' | 'card-closing' | 'card-due' | 'payroll';
 
 interface UpcomingEvent {
   id: string;
@@ -43,7 +46,17 @@ const KIND_CFG = {
   recurring: { Icon: CalendarClock, token: 'bg-quantum-goldDim text-[var(--q-badge-warning-fg)]', tone: 'text-[var(--q-badge-warning-fg)]', label: 'Recorrente' },
   'card-closing': { Icon: CreditCard, token: 'bg-quantum-bgSecondary text-quantum-fgMuted', tone: 'text-quantum-fgMuted', label: 'Fechamento' },
   'card-due': { Icon: Wallet, token: 'bg-quantum-redDim text-[var(--q-badge-danger-fg)]', tone: 'text-[var(--q-badge-danger-fg)]', label: 'Vencimento' },
+  payroll: { Icon: Banknote, token: 'bg-quantum-bgSecondary text-quantum-fgMuted', tone: 'text-quantum-fgMuted', label: 'Salário previsto' },
 } as const;
+
+const SOURCE = {
+  recurring: { page: 'recurring', name: 'Despesas Fixas' },
+  'card-closing': { page: 'cards', name: 'Cartões' },
+  'card-due': { page: 'cards', name: 'Cartões' },
+  payroll: { page: 'remuneracao', name: 'Remuneração' },
+} as const;
+
+const NO_PAYMENTS: readonly PayrollPayment[] = [];
 
 const MONTH_SHORT = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'] as const;
 
@@ -115,6 +128,7 @@ export function UpcomingEventsStrip({
   onOpenSource,
   limit = Infinity,
   onSeeAll,
+  payrollPayments = NO_PAYMENTS,
 }: Props): JSX.Element | null {
   const datesOnly = cardEventsStatus === 'dates-only';
   const cardsConfirmed = cardEventsStatus === 'ready' || datesOnly;
@@ -202,12 +216,28 @@ export function UpcomingEventsStrip({
       }
     }
 
+    // ── Folha salva (referência, sem somar a nada) ───────────────────────────
+    for (const payment of payrollPayments) {
+      const [y = 0, m = 0, d = 0] = payment.date.split('-').map(Number);
+      const days = daysDiff(new Date(y, m - 1, d));
+      if (days < 0 || days > 7) continue;
+      result.push({
+        id: `payroll-${payment.source}`,
+        kind: 'payroll',
+        label: payment.label,
+        valueCents: payment.net,
+        daysFromNow: days,
+        day: d,
+        month: m - 1,
+      });
+    }
+
     result.sort((a, b) => a.daysFromNow - b.daysFromNow);
     return result;
-  }, [recurringTasks, recurringEventsStatus, creditCards, cardsWithUnconfirmedPayment, transactions, today, datesOnly, cardsConfirmed]);
+  }, [recurringTasks, recurringEventsStatus, creditCards, cardsWithUnconfirmedPayment, transactions, today, datesOnly, cardsConfirmed, payrollPayments]);
   const cardNotice = cardEventsStatus === 'loading' ? 'Carregando cartões para conferir as faturas.'
     : cardEventsStatus === 'unavailable' ? 'Não foi possível confirmar os cartões.'
-      : events.some(event => event.kind !== 'recurring' && event.valueCents === null)
+      : events.some(event => event.valueCents === null && event.kind !== 'recurring')
         ? 'Valores das faturas não confirmados. As datas são as cadastradas no cartão.'
         : null;
 
@@ -244,8 +274,8 @@ export function UpcomingEventsStrip({
               <div className="min-w-0 flex-1">
                 {onOpenSource ? (
                   <button type="button"
-                    aria-label={`${ev.label} · ${cfg.label} · conferir em ${ev.kind === 'recurring' ? 'Despesas Fixas' : 'Cartões'}`}
-                    onClick={() => onOpenSource(ev.kind === 'recurring' ? 'recurring' : 'cards')}
+                    aria-label={`${ev.label} · ${cfg.label} · conferir em ${SOURCE[ev.kind].name}`}
+                    onClick={() => onOpenSource(SOURCE[ev.kind].page)}
                     className="-my-2.5 min-h-11 rounded text-left text-sm font-medium text-quantum-fg [overflow-wrap:anywhere] hover:text-quantum-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-quantum-accent">
                     {ev.label}
                   </button>
@@ -266,6 +296,11 @@ export function UpcomingEventsStrip({
           );
         })}
       </ul>
+      {events.some(event => event.kind === 'payroll') && (
+        <p className="border-t border-quantum-border py-2 text-xs text-quantum-fgMuted">
+          Salário previsto: líquido da última folha salva, só como referência. Não entra no saldo nem em Posso gastar hoje.
+        </p>
+      )}
     </section>
   );
 }

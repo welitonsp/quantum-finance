@@ -23,7 +23,7 @@
 | P14.1 · Bases da Home | [#683](https://github.com/welitonsp/quantum-finance/pull/683), SHA `5792c92`, [CI](https://github.com/welitonsp/quantum-finance/actions/runs/47539847186). Contrato e fórmulas integrados, sem uso na tela publicada. |
 | P14.2 · Protótipo isolado | [#684](https://github.com/welitonsp/quantum-finance/pull/684), SHA `782a79f`, [CI](https://github.com/welitonsp/quantum-finance/actions/runs/47541631079). Protótipo fictício e protocolo integrados; 32 cenários técnicos no Chromium, sem teste humano e sem mudança na Home publicada. |
 
-**Etapas abertas:** consulte [Pendências](PENDENCIAS.md#retomada-do-projeto--2026-12-15). Esta tabela registra apenas marcos concluídos.
+**Etapas abertas:** consulte [Pendências](PENDENCIAS.md). Esta tabela registra apenas marcos concluídos.
 
 
 ## Estado Consolidado — Auditorias 2026-07 (Big Four + Externa) + Fases NFC-e/Cesta/FCM/Radar (#346–#430) (2026-07-14)

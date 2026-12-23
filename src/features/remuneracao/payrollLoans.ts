@@ -60,7 +60,7 @@ export function rubricOf(debtName: string): string | null {
 }
 
 /** "YYYY-MM" mais `delta` meses, como "YYYY-MM-01". */
-function shiftMonth(reference: string, delta: number): string {
+export function shiftMonth(reference: string, delta: number): string {
   const m = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(reference);
   if (!m) throw new RangeError('Competência inválida.');
   const index = Number(m[1]) * 12 + Number(m[2]) - 1 + delta;

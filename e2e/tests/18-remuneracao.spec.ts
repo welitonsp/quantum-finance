@@ -384,3 +384,28 @@ test('confere as duas fontes da mesma competência sem combinar documentos diver
   await page.getByRole('banner').getByRole('button', { name: 'Ativar modo privacidade' }).click();
   await expect(group).toHaveCount(0);
 });
+
+test('lê três PDFs em fila, um deles inválido, sem salvar nada sozinho', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/#/remuneracao');
+  await dismissOnboardingIfPresent(page);
+  const section = page.getByRole('region', { name: 'Contracheque mensal', exact: true });
+  const writes: string[] = [];
+  page.on('request', request => { if (/save_my_monthly_payroll/.test(request.url())) writes.push(request.url()); });
+  await section.getByLabel('Selecionar contracheque mensal em PDF').setInputFiles([
+    { name: 'setembro.pdf', mimeType: 'application/pdf', buffer: fixture() },
+    { name: 'quebrado.pdf', mimeType: 'application/pdf', buffer: Buffer.from('isto não é um PDF') },
+    { name: 'agosto.pdf', mimeType: 'application/pdf', buffer: fixture({ prior: true }) },
+  ]);
+  const queue = section.getByRole('region', { name: 'Contracheques escolhidos' });
+  await expect(queue.getByText('2 de 3 arquivos lidos.')).toBeVisible();
+  const items = queue.getByRole('list', { name: 'Arquivos da fila' }).locator(':scope > li');
+  await expect(items).toHaveCount(3);
+  await expect(items.nth(0)).toContainText('08/2030');
+  await expect(items.nth(1)).toContainText('09/2030');
+  await expect(items.nth(2)).toContainText('quebrado.pdf');
+  await items.nth(0).getByRole('button', { name: /Conferir 08\/2030/ }).click();
+  await expect(items.nth(0).getByText(/Salario de teste/i).first()).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  expect(writes).toEqual([]);
+});

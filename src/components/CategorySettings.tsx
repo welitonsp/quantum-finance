@@ -11,9 +11,13 @@ import { useCategories } from '../hooks/useCategories';
 import CategoryManager from './CategoryManager';
 import { FALLBACK_CATEGORY, suggestCategoryRules } from '../utils/aiCategorize';
 import type { Transaction } from '../shared/types/transaction';
+import { isIncome } from '../utils/transactionUtils';
 import { similarTransactions } from '../features/transactions/ruleFromEdit';
 
 const MfaPanel = DATA_BACKEND === 'supabase' ? MfaPanelSupabase : MfaPanelFirebase;
+
+/** Marca o salvamento em lote; nenhuma palavra-chave de regra tem este formato. */
+const ALL_SUGGESTIONS = '*todas*';
 
 interface Props {
   uid: string;
@@ -103,6 +107,18 @@ export default function CategorySettings({ uid, onClose, transactions, onRecateg
     }
   };
 
+  const clearChoices = (keywords: readonly string[]) => setSuggestionChoices(prev =>
+    Object.fromEntries(Object.entries(prev).filter(([key]) => !keywords.includes(key))));
+
+  /** Só o que está sem categoria: o que a pessoa já classificou fica como está. */
+  const pastWithoutCategory = (suggestionKeyword: string, chosen: string): string[] => (applyToPast && onRecategorize
+    ? similarTransactions(transactions ?? [], suggestionKeyword, chosen)
+      .filter(tx => !tx.category?.trim() || tx.category === FALLBACK_CATEGORY)
+      // Entrada não é pagamento de fatura, mesmo com o mesmo nome no extrato.
+      .filter(tx => !(isIncome(tx.type) && chosen === 'Pagamento de Fatura'))
+      .map(tx => tx.id)
+    : []);
+
   const handleAcceptSuggestion = async (suggestionKeyword: string, fallbackCategory?: string) => {
     const chosen = suggestionChoices[suggestionKeyword] ?? fallbackCategory ?? '';
     if (!chosen) {
@@ -112,13 +128,8 @@ export default function CategorySettings({ uid, onClose, transactions, onRecateg
     setSavingSuggestion(suggestionKeyword);
     setIsSaving(true);
     try {
+      const past = pastWithoutCategory(suggestionKeyword, chosen);
       await addRule(suggestionKeyword, chosen);
-      // Só o que está sem categoria: o que a pessoa já classificou fica como está.
-      const past = applyToPast && onRecategorize
-        ? similarTransactions(transactions ?? [], suggestionKeyword, chosen)
-          .filter(tx => !tx.category?.trim() || tx.category === FALLBACK_CATEGORY)
-          .map(tx => tx.id)
-        : [];
       if (past.length > 0 && onRecategorize) {
         try {
           await onRecategorize(past, chosen);
@@ -130,14 +141,65 @@ export default function CategorySettings({ uid, onClose, transactions, onRecateg
       } else {
         toast.success('Regra criada. Vale para os próximos lançamentos.');
       }
-      setSuggestionChoices(prev => {
-        const next = { ...prev };
-        delete next[suggestionKeyword];
-        return next;
-      });
+      clearChoices([suggestionKeyword]);
     } catch (error) {
       logSanitizedFirebaseError('category_settings_save', error);
       toast.error('Não foi possível salvar a regra.');
+    } finally {
+      setSavingSuggestion(null);
+      setIsSaving(false);
+    }
+  };
+
+  const prefillOf = (suggested: string | undefined) => (suggested && CATEGORIES.includes(suggested) ? suggested : undefined);
+  const chosenSuggestions = suggestions
+    .map(item => ({ keyword: item.keyword, category: suggestionChoices[item.keyword] ?? prefillOf(item.suggestedCategory) ?? '' }))
+    .filter(item => item.category !== '');
+
+  /**
+   * Cria de uma vez as regras de todas as linhas com categoria. A lista e os
+   * lançamentos de cada regra são fixados no toque: criar uma regra muda as
+   * sugestões na tela. Uma falha não interrompe as demais.
+   */
+  const handleAcceptAll = async () => {
+    const claimed = new Set<string>();
+    const batch = chosenSuggestions.map(item => {
+      const past = pastWithoutCategory(item.keyword, item.category).filter(id => !claimed.has(id));
+      past.forEach(id => claimed.add(id));
+      return { ...item, past };
+    });
+    if (batch.length === 0) return;
+    setSavingSuggestion(ALL_SUGGESTIONS);
+    setIsSaving(true);
+    const created: string[] = [];
+    let classified = 0;
+    let pastFailed = false;
+    try {
+      for (const item of batch) {
+        try {
+          await addRule(item.keyword, item.category);
+          created.push(item.keyword);
+        } catch (error) {
+          logSanitizedFirebaseError('category_settings_save', error);
+          continue;
+        }
+        if (item.past.length === 0 || !onRecategorize) continue;
+        try {
+          await onRecategorize(item.past, item.category);
+          classified += item.past.length;
+        } catch (error) {
+          logSanitizedFirebaseError('transaction_bulk_update', error);
+          pastFailed = true;
+        }
+      }
+      clearChoices(created);
+      const rulesText = created.length === 1 ? '1 regra criada' : `${created.length} regras criadas`;
+      const failed = batch.length - created.length;
+      if (created.length === 0) toast.error('Não foi possível salvar as regras.');
+      else if (failed > 0) toast.error(`${rulesText}. ${failed === 1 ? 'Uma regra não foi salva e continua' : `${failed} regras não foram salvas e continuam`} na lista.`);
+      else if (pastFailed) toast.error(`${rulesText}, mas parte dos lançamentos antigos não mudou. Use a seleção em lote em Movimentações.`);
+      else if (classified > 0) toast.success(`${rulesText} e ${classified === 1 ? '1 lançamento classificado' : `${classified} lançamentos classificados`}.`);
+      else toast.success(`${rulesText}. ${created.length === 1 ? 'Vale' : 'Valem'} para os próximos lançamentos.`);
     } finally {
       setSavingSuggestion(null);
       setIsSaving(false);
@@ -242,7 +304,7 @@ export default function CategorySettings({ uid, onClose, transactions, onRecateg
               </h3>
               <p className="text-xs text-quantum-fgMuted mt-1 mb-4">
                 {onRecategorize
-                  ? 'Descrições que se repetem sem categoria. Confira a categoria e crie a regra.'
+                  ? 'Descrições que se repetem sem categoria. Escolha a categoria de cada uma e toque em criar: só escolher não salva.'
                   : 'Descrições que se repetem sem categoria. A regra vale para os próximos lançamentos; para reclassificar os que já existem, use a seleção em lote em Movimentações.'}
               </p>
               {onRecategorize && (
@@ -253,9 +315,7 @@ export default function CategorySettings({ uid, onClose, transactions, onRecateg
               )}
               <ul className="space-y-3" data-testid="category-rule-suggestions">
                 {suggestions.map(suggestion => {
-                  const prefill = suggestion.suggestedCategory && CATEGORIES.includes(suggestion.suggestedCategory)
-                    ? suggestion.suggestedCategory
-                    : undefined;
+                  const prefill = prefillOf(suggestion.suggestedCategory);
                   const value = suggestionChoices[suggestion.keyword] ?? prefill ?? '';
                   const isThisSaving = savingSuggestion === suggestion.keyword;
                   return (
@@ -293,6 +353,17 @@ export default function CategorySettings({ uid, onClose, transactions, onRecateg
                   );
                 })}
               </ul>
+              <button
+                type="button"
+                disabled={isSaving || chosenSuggestions.length === 0}
+                onClick={() => void handleAcceptAll()}
+                className="mt-4 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-quantum-accent px-4 py-2 text-sm font-semibold text-[var(--q-on-accent)] transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {savingSuggestion === ALL_SUGGESTIONS && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+                {savingSuggestion === ALL_SUGGESTIONS ? 'Criando as regras...'
+                  : chosenSuggestions.length === 0 ? 'Escolha ao menos uma categoria'
+                    : chosenSuggestions.length === 1 ? 'Criar a regra escolhida' : `Criar as ${chosenSuggestions.length} regras escolhidas`}
+              </button>
             </section>
           )}
 

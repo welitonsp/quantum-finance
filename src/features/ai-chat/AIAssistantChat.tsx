@@ -6,6 +6,8 @@ import { CHAT_PANEL_POSITION, CHAT_PANEL_TOP } from './chatPanelLayout';
 import { GeminiService } from './GeminiService';
 import { ConversationMemory } from './ConversationMemory';
 import { logSanitizedFirebaseError } from '../../shared/lib/firebaseErrorHandling';
+import { PAYROLL_SAVE_ENABLED } from '../remuneracao/payrollSaveEnabled';
+import { isPayrollQuestion, payrollChatAnswer } from '../remuneracao/payrollChat';
 import { spendingQuestionKind, spendingPowerAnswer, type SpendingPowerSnapshot } from './spendingPowerAnswer';
 import { fromCentavos, toCentavos, type Centavos } from '../../shared/types/money';
 import { getTransactionAbsCentavos } from '../../utils/transactionUtils';
@@ -490,14 +492,17 @@ export const AIAssistantChat = ({ uid = '', transactions, balances, historyCover
       && purgeVersion === ConversationMemory.purgeVersion;
 
     const spendingKind = spendingQuestionKind(userText, localSpendingFollowUp.current);
+    // Folha salva: valores pessoais ficam no aparelho, fora da memória enviada à IA.
+    const payrollQuestion = PAYROLL_SAVE_ENABLED && isPayrollQuestion(userText);
+    const staysLocal = spendingKind !== null || payrollQuestion;
     localSpendingFollowUp.current = false;
     setInputMessage('');
-    const newMessages: Message[] = [...messages, { role: 'user', text: userText, ...(spendingKind ? { localSpending: true } : {}) }];
+    const newMessages: Message[] = [...messages, { role: 'user', text: userText, ...(staysLocal ? { localSpending: true } : {}) }];
     setMessages(newMessages);
     setIsLoading(true);
 
     // Persist user turn to memory
-    if (!spendingKind) memory.append({ role: 'user', content: userText, timestamp: new Date().toISOString() });
+    if (!staysLocal) memory.append({ role: 'user', content: userText, timestamp: new Date().toISOString() });
 
     const routerEnabled = import.meta.env.VITE_ENABLE_AGENT_ROUTER === 'true';
 
@@ -571,6 +576,19 @@ export const AIAssistantChat = ({ uid = '', transactions, balances, historyCover
         return;
       }
       // Só a intenção ainda não reconhecida passa pelo classificador de ações.
+    }
+
+    // ── (2a) Folha salva: resposta local a partir do histórico conferido ────────
+    // Lê só a última folha e a anterior da mesma fonte. Nada vai ao provedor de IA.
+    if (payrollQuestion) {
+      const text = await payrollChatAnswer(uid, userText);
+      if (!isCurrent()) {
+        if (scopeVersion === requestScope.current) setIsLoading(false);
+        return;
+      }
+      setMessages(prev => [...prev, { role: 'ai', localSpending: true, text }]);
+      setIsLoading(false);
+      return;
     }
 
     // ── (2b) Imposto de renda: resposta local do motor de regras ────────────────

@@ -11,6 +11,7 @@ import { DEFAULT_IR_CALENDAR_YEAR } from '../ir/tax/rules2026';
 
 import { useParserWorker } from '../../shared/lib/useParserWorker';
 import { batchCategorizeDescriptions } from '../../utils/aiCategorize';
+import { categoryFromUserRules } from '../../utils/userCategoryRules';
 import { ALLOWED_CATEGORIES } from '../../shared/schemas/financialSchemas';
 import { CATEGORY_KEYWORDS } from '../../shared/data/categoryKeywords';
 import { useCategories } from '../../hooks/useCategories';
@@ -192,16 +193,10 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
     const forAI: ParsedTransaction[] = [];
     txs.forEach(tx => {
       const upper = tx.description.toUpperCase();
-      let found = false;
       // FIX P0.1: regras do usuário têm prioridade sobre dicionário
-      for (const rule of (userRules ?? [])) {
-        for (const kw of rule.keywords) {
-          if (upper.includes(kw.toUpperCase())) {
-            tx.category = rule.category as AllowedCategory; found = true; break;
-          }
-        }
-        if (found) break;
-      }
+      const byRule = categoryFromUserRules(tx.description, tx.type, userRules ?? []);
+      let found = byRule !== undefined;
+      if (byRule) tx.category = byRule as AllowedCategory;
       if (!found) {
         for (const [category, keywords] of Object.entries(CATEGORY_KEYWORDS)) {
           for (const kw of keywords) {
