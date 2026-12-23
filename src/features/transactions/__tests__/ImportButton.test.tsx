@@ -144,11 +144,11 @@ describe('ImportButton — abertura e estrutura do modal', () => {
     const dialog  = screen.getByRole('dialog');
     const labelId = dialog.getAttribute('aria-labelledby');
     expect(labelId).toBeTruthy();
-    expect(document.getElementById(labelId!)).toHaveTextContent('Ingestão Quântica');
+    expect(document.getElementById(labelId!)).toHaveTextContent('Importar extrato');
   });
 
-  it('exibe o título "Ingestão Quântica"', () => {
-    expect(screen.getByText('Ingestão Quântica')).toBeInTheDocument();
+  it('exibe o título "Importar extrato"', () => {
+    expect(screen.getByText('Importar extrato')).toBeInTheDocument();
   });
 
   it('exibe o subtítulo com formatos suportados', () => {

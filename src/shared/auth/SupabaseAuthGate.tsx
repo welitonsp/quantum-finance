@@ -1,9 +1,11 @@
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import toast, { Toaster } from 'react-hot-toast';
 import LoginScreen from '../../components/LoginScreen';
 import MfaPanelSupabase from '../../features/settings/MfaPanelSupabase';
 import { useSupabaseAuth } from './useSupabaseAuth';
 import type { AppUser } from './appUser';
+import { IdleLock } from './IdleLock';
+import { clearLastActivity } from './useIdleLock';
 
 interface Props {
   /** Renderiza o app autenticado; só é chamado com sessão aal2. */
@@ -18,10 +20,15 @@ interface Props {
 export default function SupabaseAuthGate({ children }: Props) {
   const { ready, stage, appUser, login, loginWithEmail, signUpWithEmail, submitMfaCode, cancelMfa, logout } = useSupabaseAuth();
 
+  // Só um código digitado agora recomeça o prazo de inatividade. Passar pela
+  // tela de entrada não basta: ela também aparece quando a sessão não pôde ser lida.
+  const freshLoginRef = useRef(false);
+  if (stage === 'needs_enrollment') freshLoginRef.current = true;
+
   if (!ready) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-quantum-bg text-quantum-accent font-semibold animate-pulse">
-        A inicializar o Quantum Finance...
+        Abrindo o Quantum Finance...
       </div>
     );
   }
@@ -63,10 +70,13 @@ export default function SupabaseAuthGate({ children }: Props) {
         emailAuth={{ onSignIn: loginWithEmail, onSignUp: signUpWithEmail }}
         mfaPending={stage === 'needs_mfa'}
         onSubmitMfaCode={async (code) => {
+          // Antes do envio: a sessão pode abrir o app antes de a chamada voltar.
+          freshLoginRef.current = true;
           try {
             await submitMfaCode(code);
             toast.success('Bem-vindo de volta.');
           } catch {
+            freshLoginRef.current = false;
             toast.error('Código inválido ou expirado. Tente novamente.');
           }
         }}
@@ -77,5 +87,14 @@ export default function SupabaseAuthGate({ children }: Props) {
     );
   }
 
-  return <>{children(appUser, logout)}</>;
+  const leave = async () => {
+    await logout();
+    freshLoginRef.current = false;
+    clearLastActivity();
+  };
+  return (
+    <IdleLock key={appUser.uid} freshLogin={freshLoginRef.current} onVerify={submitMfaCode} onLogout={leave}>
+      {children(appUser, leave)}
+    </IdleLock>
+  );
 }

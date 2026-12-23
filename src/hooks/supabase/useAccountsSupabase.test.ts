@@ -36,6 +36,7 @@ vi.mock('../../shared/config/manualCashReview', () => ({ TEST_MANUAL_CASH: true 
 vi.mock('../../shared/api/supabase/client', () => ({ getSupabase: () => client }));
 vi.mock('../../shared/lib/firebaseErrorHandling', () => ({ logSanitizedFirebaseError: vi.fn() }));
 
+import { CHANGE_BURST_MS } from '../../shared/api/supabase/sharedChannel';
 import { useAccountsSupabase, mapAccountRow, centsFromBigint, parseCashPosition } from './useAccountsSupabase';
 
 beforeEach(() => {
@@ -306,26 +307,31 @@ describe('escopo para a conferência manual', () => {
     expect(calls).toContainEqual({ op: 'select', args: [expect.any(String), { count: 'exact' }] });
     const change = channel.on.mock.calls.find(args => args[1]?.table === 'transactions')?.[2];
     expect(change).toBeTypeOf('function');
+    // Eventos em sequência são agrupados: espera o intervalo do canal entre um e outro.
+    const changeAndSettle = () => act(async () => {
+      change();
+      await new Promise(resolve => setTimeout(resolve, CHANGE_BURST_MS + 50));
+    });
 
     selectResult = { data: [valid], error: null, count: 2 };
-    await act(async () => { change(); });
+    await changeAndSettle();
     expect(result.current.manualCashReviewRevision).toBeUndefined();
 
     selectResult = { data: [{ ...valid, type: 'desconhecida' }], error: null, count: 1 };
-    await act(async () => { change(); });
+    await changeAndSettle();
     expect(result.current.manualCashReviewRevision).toBeUndefined();
 
     selectResult = { data: [valid], error: null, count: 1 };
-    await act(async () => { change(); });
+    await changeAndSettle();
     const revision = result.current.manualCashReviewRevision;
     expect(revision).toBeDefined();
 
-    await act(async () => { change(); });
+    await changeAndSettle();
     expect(result.current.manualCashReviewRevision).toBeDefined();
     expect(result.current.manualCashReviewRevision).not.toBe(revision);
 
     selectResult = { data: null, error: { code: 'unavailable' }, count: 1 };
-    await act(async () => { change(); });
+    await changeAndSettle();
     expect(result.current.manualCashReviewRevision).toBeUndefined();
   });
 });

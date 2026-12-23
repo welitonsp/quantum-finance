@@ -679,8 +679,8 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
                       <UploadCloud className="w-5 h-5 text-quantum-accent" />
                     </div>
                     <div>
-                      <h3 id="import-dialog-title" className="font-semibold text-quantum-fg text-sm">Ingestão Quântica</h3>
-                      <p className="text-xs text-quantum-fgMuted">CSV · OFX · PDF · IA Categorization</p>
+                      <h3 id="import-dialog-title" className="font-semibold text-quantum-fg text-sm">Importar extrato</h3>
+                      <p className="text-xs text-quantum-fgMuted">CSV, OFX ou PDF, com sugestão de categoria</p>
                     </div>
                   </div>
                   {!(['parsing','ai_processing','importing'] as ImportStatus[]).includes(status) && (

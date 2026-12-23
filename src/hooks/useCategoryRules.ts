@@ -53,7 +53,7 @@ function useCategoryRuleStoreFirebase(uid: string): CategoryRuleStore {
   }, [uid]);
 
   const addRule = useCallback(async (keyword: string, category: string): Promise<void> => {
-    if (!uid) throw new Error('Utilizador não autenticado.');
+    if (!uid) throw new Error('Usuário não autenticado.');
     await addDoc(collection(db, 'users', uid, 'categoryRules'), { keyword, category });
   }, [uid]);
 

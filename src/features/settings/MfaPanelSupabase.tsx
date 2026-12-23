@@ -160,7 +160,7 @@ export default function MfaPanelSupabase({ mandatory = true }: Props = {}) {
             disabled={busy}
             className="text-xs font-semibold bg-quantum-accent/15 text-quantum-accent border border-quantum-accent/40 rounded-lg px-4 py-2 hover:bg-quantum-accent/25 transition-colors disabled:opacity-60"
           >
-            {busy ? 'A preparar…' : mandatory ? 'Configurar app autenticador' : 'Ativar verificação em duas etapas'}
+            {busy ? 'Preparando…' : mandatory ? 'Configurar app autenticador' : 'Ativar verificação em duas etapas'}
           </button>
         </div>
       ) : (

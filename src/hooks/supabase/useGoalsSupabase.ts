@@ -56,7 +56,7 @@ export function useGoalStoreSupabase(uid: string): GoalStore {
   const { items, loading, refresh } = useSupabaseTable<GoalRow, SavingsGoal>(uid, GOAL_OPTIONS);
 
   const addGoal = useCallback(async (data: GoalCreateInput): Promise<string> => {
-    if (!uid) throw new Error('Utilizador não autenticado.');
+    if (!uid) throw new Error('Usuário não autenticado.');
     const { data: row, error } = await getSupabase()
       .from('goals').insert(toGoalColumns(data)).select('id').single();
     if (error || !row) {

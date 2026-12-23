@@ -21,6 +21,7 @@ const BY_CATEGORY: Record<string, CategoryColor> = {
   'Cuidados Pessoais': { bar: 'bg-fuchsia-400', hex: '#e879f9' },
   'Filhos': { bar: 'bg-emerald-400', hex: '#34d399' },
   'Presentes/Doações': { bar: 'bg-teal-400', hex: '#2dd4bf' },
+  'Pagamento de Fatura': { bar: 'bg-slate-400', hex: '#94a3b8' },
 };
 
 const NEUTRAL: CategoryColor = { bar: 'bg-slate-400', hex: '#94a3b8' };

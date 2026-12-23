@@ -127,7 +127,7 @@ function useAccountsFirebase(uid: string): UseAccountsReturn {
 
   // ── WRITE: SEMPRE schemaVersion: 2 + balance em centavos ───────────────────
   const addAccount = useCallback(async (data: AddAccountInput): Promise<string> => {
-    if (!uid) throw new Error('Utilizador não autenticado.');
+    if (!uid) throw new Error('Usuário não autenticado.');
     const accountsRef = collection(db, 'users', uid, 'accounts');
     const accountRef = doc(accountsRef);
     const batch = writeBatch(db);
