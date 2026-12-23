@@ -652,7 +652,7 @@ export const AIAssistantChat = ({ uid = '', transactions, balances, historyCover
     const historyPrefix = history.length >= 2
       ? history
           .slice(0, -1) // exclude the turn we just added
-          .map(t => `${t.role === 'user' ? 'Utilizador' : 'Assistente'}: ${t.content}`)
+          .map(t => `${t.role === 'user' ? 'Usuário' : 'Assistente'}: ${t.content}`)
           .join('\n') + '\n\n'
       : '';
 
