@@ -4,7 +4,9 @@
 # Variáveis:
 #   QF_BACKUP_DB_URL         origem (postgresql://...). Fora de 127.0.0.1/localhost a conexão
 #                            usa TLS verify-full com a CA do Supabase (QF_BACKUP_CA_FILE).
-#   QF_BACKUP_RECIPIENT      impressão digital completa da chave pública GPG de recuperação.
+#   QF_BACKUP_RECIPIENT      impressão digital completa da chave pública GPG de recuperação, OU
+#   QF_BACKUP_PASSPHRASE_FILE arquivo privado com a senha de recuperação (cifra simétrica AES-256).
+#   QF_BACKUP_RETENTION_DAYS opcional, só com rclone: apaga do destino as cópias qf-* mais antigas.
 #   QF_BACKUP_WORKDIR        diretório privado (modo 700) para arquivos temporários.
 #   QF_BACKUP_DEST           rclone (padrão: qf-backup:QuantumFinance/Backups) ou dir:<caminho absoluto>.
 #   QF_BACKUP_VERIFY_DB_URL  opcional: Postgres local DESCARTÁVEL onde o dump é restaurado e
@@ -49,7 +51,17 @@ case "$dest" in
   dir:/*) out_dir=${dest#dir:}; [[ -d "$out_dir" && -O "$out_dir" ]] || fail 'Destination directory missing' ;;
   *) fail 'QF_BACKUP_DEST must be rclone or dir:<absolute path>' ;;
 esac
-[[ "${QF_BACKUP_RECIPIENT:-}" =~ ^([[:xdigit:]]{40}|[[:xdigit:]]{64})$ ]] || fail 'Use full GPG public key fingerprint'
+if [[ -n "${QF_BACKUP_PASSPHRASE_FILE:-}" ]]; then
+  [[ -z "${QF_BACKUP_RECIPIENT:-}" ]] || fail 'Use either a GPG recipient or a passphrase, not both'
+  [[ -f "$QF_BACKUP_PASSPHRASE_FILE" && -O "$QF_BACKUP_PASSPHRASE_FILE" ]] || fail 'Passphrase file missing'
+  [[ "$(stat -c '%a' "$QF_BACKUP_PASSPHRASE_FILE")" == 600 ]] || fail 'Passphrase file must have mode 600'
+  (( $(head -n 1 "$QF_BACKUP_PASSPHRASE_FILE" | tr -d '\r\n' | wc -c) >= 20 )) || fail 'Passphrase must have at least 20 characters'
+  QF_BACKUP_PASSPHRASE_FILE=$(cd "$(dirname "$QF_BACKUP_PASSPHRASE_FILE")" && pwd -P)/$(basename "$QF_BACKUP_PASSPHRASE_FILE")
+else
+  [[ "${QF_BACKUP_RECIPIENT:-}" =~ ^([[:xdigit:]]{40}|[[:xdigit:]]{64})$ ]] || fail 'Use full GPG public key fingerprint'
+fi
+retention=${QF_BACKUP_RETENTION_DAYS:-}
+[[ -z "$retention" || ( "$retention" =~ ^[0-9]+$ && "$retention" -ge 7 && "$dest" == rclone ) ]] || fail 'Retention needs rclone and at least 7 days'
 [[ -n "${QF_BACKUP_WORKDIR:-}" && -d "$QF_BACKUP_WORKDIR" && -O "$QF_BACKUP_WORKDIR" ]] || fail 'Configure private encrypted working directory'
 [[ "$(stat -c '%a' "$QF_BACKUP_WORKDIR")" == 700 ]] || fail 'Working directory must have mode 700'
 QF_BACKUP_WORKDIR=$(cd "$QF_BACKUP_WORKDIR" && pwd -P)
@@ -62,7 +74,13 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 cd "$work" # the CLI writes supabase/.temp under the current directory
 # Tool output can contain database connection details. Keep it private and ephemeral.
-gpg --batch --list-keys "$QF_BACKUP_RECIPIENT" >"$work/key.log" 2>&1 || fail 'Recovery public key unavailable'
+if [[ -n "${QF_BACKUP_PASSPHRASE_FILE:-}" ]]; then
+  cipher=(--symmetric --pinentry-mode loopback --passphrase-file "$QF_BACKUP_PASSPHRASE_FILE"
+    --s2k-mode 3 --s2k-digest-algo SHA512 --s2k-count 65011712)
+else
+  gpg --batch --list-keys "$QF_BACKUP_RECIPIENT" >"$work/key.log" 2>&1 || fail 'Recovery public key unavailable'
+  cipher=(--trust-model always --recipient "$QF_BACKUP_RECIPIENT" --encrypt)
+fi
 supabase db dump --help >"$work/help.log" 2>&1 || fail 'Supabase CLI unavailable'
 grep -q -- '--dry-run' "$work/help.log" || fail 'Unsupported Supabase CLI; verify version before changing script'
 if grep -q -- '--remote\[' "$work/help.log"; then target=(--remote="$QF_BACKUP_DB_URL"); else target=(--db-url "$QF_BACKUP_DB_URL"); fi
@@ -106,7 +124,7 @@ fi
 name="qf-$(date -u +%Y%m%dT%H%M%SZ)-$(basename "$work").tar.gz.gpg"
 # Never write an unencrypted archive to cloud or Git. Recovery private key stays offline.
 tar -C "$work/payload" -czf - "${files[@]}" manifest.txt SHA256SUMS |
-  gpg --batch --yes --trust-model always --recipient "$QF_BACKUP_RECIPIENT" --cipher-algo AES256 --encrypt --output "$work/$name" 2>"$work/encrypt.log" ||
+  gpg --batch --yes "${cipher[@]}" --cipher-algo AES256 --output "$work/$name" 2>"$work/encrypt.log" ||
   fail 'Encryption failed; no upload'
 [[ -s "$work/$name" ]] || fail 'Empty encrypted archive'
 rm -rf -- "$work/payload"
@@ -127,4 +145,8 @@ else
 fi
 [[ "$marker" == "$local_hash  $name" ]] || fail 'Verification marker mismatch'
 printf 'BACKUP_TRANSFER_VERIFIED %s %s\n' "$name" "$local_hash"
-# Retention stays manual (rclone) or follows the artifact retention (GitHub Actions).
+# Retention: only after today's copy is verified, only this job's files, never the newest ones.
+if [[ -n "$retention" ]]; then
+  rclone delete "$remote" --min-age "${retention}d" --include 'qf-*.tar.gz.gpg' --include 'qf-*.tar.gz.gpg.sha256' \
+    >"$work/retention.log" 2>&1 || fail 'Retention cleanup failed (backup itself is verified)'
+fi
