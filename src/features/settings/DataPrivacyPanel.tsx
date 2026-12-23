@@ -313,7 +313,7 @@ export default function DataPrivacyPanel({ uid }: Props) {
               <div>
                 <span className="text-sm font-medium text-quantum-fg">Processamento por IA</span>
                 <p className="text-xs text-quantum-fgMuted mt-0.5">
-                  Permite que o assistente Quantum AI analise suas transações para gerar insights personalizados.
+                  Permite enviar suas perguntas, totais e lançamentos ao provedor de IA (Google Gemini) para o chat, os relatórios e a sugestão de categorias.
                 </p>
               </div>
             </label>

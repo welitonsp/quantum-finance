@@ -6,6 +6,7 @@
 // Dinheiro só em centavos inteiros (value_cents); o campo legado `value` não é lido.
 
 import { parseProductAiRows, type ProductAiRow } from './productPrompt.ts';
+import { maskStatementNames } from './statementNames.ts';
 
 // Modelo padrão do Gemini: o alias "latest" acompanha o Flash vigente, para a
 // função não quebrar quando o Google aposentar uma versão fixa (o gemini-2.5-flash
@@ -28,11 +29,13 @@ const PHONE_LANDLINE_RE = /\(\d{2}\)[\s-]?\d{4}[\s-]?\d{4}\b/g;
 const PIX_PARA_RE  = /\bpix\s+(?:para|envio|pgto|pag\.?|transf\.?)\s+[A-Za-zÀ-ÿ][\w\sÀ-ÿ'.]{2,39}/gi;
 const PIX_DE_RE    = /\bpix\s+(?:de|rec(?:ebido)?\.?|rece?b?\.?)\s+[A-Za-zÀ-ÿ][\w\sÀ-ÿ'.]{2,39}/gi;
 const TRANSF_RE    = /\b(?:ted|doc)\s+(?:para|de)\s+[A-Za-zÀ-ÿ][\w\sÀ-ÿ'.]{2,39}/gi;
+// Verb + preposition + proper name (title-case) — sem prefixo "pix"
+const PAGTO_NOME_RE = /\b(?:[Pp]agamento|PAGAMENTO|[Pp]gto|PGTO|[Rr]ecebimento|RECEBIMENTO|[Tt]ransfer[eê]ncia|TRANSFERENCIA|[Tt]ransf|TRANSF|[Ee]nvio|ENVIO)\s+(?:[Pp]ara|PARA|[Dd]e|DE)\s+[A-ZÁÉÍÓÚÀÂÊÔÃÕÇ][A-Za-záéíóúàâêôãõçÁÉÍÓÚÀÂÊÔÃÕÇ]+(?:\s+[A-ZÁÉÍÓÚÀÂÊÔÃÕÇ][A-Za-záéíóúàâêôãõçÁÉÍÓÚÀÂÊÔÃÕÇ]+){1,3}/g;
 const AGENCIA_RE   = /\b(?:ag\.?|agencia|cc|c\.c\.|conta)\s*[\d./-]+/gi;
 
 export function maskPII(text: unknown): string {
   if (typeof text !== 'string' || !text) return '';
-  return text
+  const masked = text
     .replace(CPF_RE, '[CPF]')
     .replace(CNPJ_RE, '[CNPJ]')
     .replace(CNPJ_PURE_RE, '[CNPJ]')
@@ -45,7 +48,9 @@ export function maskPII(text: unknown): string {
     .replace(PIX_PARA_RE, 'PIX ENVIADO')
     .replace(PIX_DE_RE, 'PIX RECEBIDO')
     .replace(TRANSF_RE, 'TRANSFERENCIA BANCARIA')
+    .replace(PAGTO_NOME_RE, 'TRANSFERENCIA BANCARIA')
     .replace(AGENCIA_RE, '[CONTA]');
+  return maskStatementNames(masked);
 }
 
 // ─── Dinheiro e categorias ───────────────────────────────────────────────────

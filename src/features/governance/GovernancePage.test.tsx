@@ -33,3 +33,13 @@ describe('GovernancePage — atalho de categorias', () => {
     expect(screen.getByText(/Em Configurações/)).toBeInTheDocument();
   });
 });
+
+describe('GovernancePage — transparência sobre a IA', () => {
+  it('informa que há envio ao provedor de IA e não o declara bloqueado', () => {
+    render(<GovernancePage uid="u1" />);
+    expect(screen.queryByText('Envio de dados financeiros para terceiros')).not.toBeInTheDocument();
+    const row = screen.getByText('Envio de dados ao provedor de IA, com o seu consentimento').parentElement;
+    expect(row).toHaveTextContent('Permitido');
+    expect(screen.getByText(/envia ao Google Gemini/)).toBeInTheDocument();
+  });
+});
