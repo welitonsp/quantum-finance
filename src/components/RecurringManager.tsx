@@ -11,6 +11,8 @@ import toast from 'react-hot-toast';
 import type { Account, BusinessDayRule, CreditCard, RecurringTask } from '../shared/types/transaction';
 import { formatBRL, fromCentavos, toCentavos } from '../shared/types/money';
 import { isRecurringIncome, recurringCents, summarizeRecurring } from '../lib/recurringSummary';
+import type { Transaction } from '../shared/types/transaction';
+import DetectedBillsPanel from '../features/recurring/DetectedBillsPanel';
 import {
   ModuleEmpty, ModuleHeader, SummaryTile, SummaryTiles, moduleCard, modulePrimaryButton,
 } from '../shared/components/ui/ModuleLayout';
@@ -20,6 +22,8 @@ interface Props {
   accounts?: Account[];
   /** Cartões do usuário: a despesa fixa pode cair na fatura (só no Supabase). */
   creditCards?: CreditCard[];
+  /** Histórico para achar as contas que se repetem (só leitura). Sem ele, o quadro não aparece. */
+  transactions?: Transaction[];
 }
 
 /** Valor do campo "Onde sai": id da conta, ou `card:<id>` para cartão. */
@@ -32,7 +36,7 @@ const BUSINESS_DAY_LABEL: Record<BusinessDayRule, string> = {
 };
 const ASSET_ACCOUNT_TYPES = new Set<Account['type']>(['corrente', 'poupanca', 'investimento']);
 
-export default function RecurringManager({ uid, accounts = [], creditCards = [] }: Props) {
+export default function RecurringManager({ uid, accounts = [], creditCards = [], transactions }: Props) {
   const fieldId = useId();
   const { recurringTasks, loading, addRecurring, updateRecurring, removeRecurring } = useRecurring(uid);
   const { categories } = useCategories(uid);
@@ -313,6 +317,8 @@ export default function RecurringManager({ uid, accounts = [], creditCards = [] 
           )}
         </div>
       </div>
+
+      {transactions && transactions.length > 0 && <DetectedBillsPanel transactions={transactions} />}
 
       {/* Modal: Nova Despesa */}
       {isAddModalOpen && (
