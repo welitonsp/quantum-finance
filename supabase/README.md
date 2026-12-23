@@ -29,3 +29,13 @@ psql -v ON_ERROR_STOP=1 -f supabase/tests/rls_core_financeiro.sql
 | Rollups mensais | views `monthly_totals` e `monthly_category_totals` |
 | callable `createTransfer` | RPC `create_transfer` (atômica, idempotente); cliente não grava transferência direto |
 | `accounts/{id}/history` | `account_history` append-only, inclusive para conta apagada |
+
+## Lembrete de contas (função `lembrete-contas`)
+
+Depois das migrations `20261223170000` e `20261223171000`, com autorização do dono:
+
+1. Publicar `functions/lembrete-contas` (`index.ts` e `webPush.ts`) com `verify_jwt` desligado: quem chama é o banco, com a senha guardada em `push_server`.
+2. Gravar o endereço: `update public.push_server set function_url = 'https://<ref>.supabase.co/functions/v1/lembrete-contas';`
+3. Rodar `select public.push_deliver();` uma vez. A função gera as chaves de envio e `push_server.vapid_public_key` deixa de ser nula.
+
+Sem o passo 2 nada é enviado. Não apagar `push_server`: chaves novas obrigam cada aparelho a ligar o lembrete de novo.

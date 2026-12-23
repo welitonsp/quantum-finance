@@ -1,0 +1,59 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+
+const { find } = vi.hoisted(() => ({ find: vi.fn() }));
+vi.mock('./useBills', () => ({ findPaymentCandidates: find }));
+
+import { PayBillForm } from './PayBillForm';
+import { mapBill } from './bills';
+
+const bill = mapBill({
+  kind: 'conta', ref_id: 't1', month: '2026-12', description: 'Condomínio', category: 'Moradia',
+  amount_cents: 123_456, due_date: '2026-12-20', status: 'atrasada', auto_post: false, frequency: 'mensal',
+});
+const confirm = () => screen.findByRole('button', { name: 'Confirmar pagamento' });
+
+describe('PayBillForm', () => {
+  beforeEach(() => { find.mockReset().mockResolvedValue([]); });
+
+  it('procura o lançamento antes de liberar e envia centavos inteiros', async () => {
+    const onPay = vi.fn().mockResolvedValue(undefined);
+    render(<PayBillForm bill={bill} accounts={[]} onPay={onPay} />);
+    expect(screen.getByRole('button', { name: 'Conferindo lançamentos...' })).toBeDisabled();
+    fireEvent.click(await confirm());
+    await waitFor(() => expect(onPay).toHaveBeenCalledWith(expect.objectContaining({ valueCents: 123_456, transactionId: undefined })));
+    expect(find).toHaveBeenCalledWith(123_456, '2026-12-20');
+  });
+
+  it('com um lançamento igual, exige a escolha e liga em vez de criar outro', async () => {
+    find.mockResolvedValue([{ id: 'tx9', description: 'BOLETO COND', date: '2026-12-19' }]);
+    const onPay = vi.fn().mockResolvedValue(undefined);
+    render(<PayBillForm bill={bill} accounts={[]} onPay={onPay} />);
+    fireEvent.click(await confirm());
+    expect(screen.getByRole('alert')).toHaveTextContent('já está nos lançamentos');
+    expect(onPay).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByLabelText(/BOLETO COND/));
+    fireEvent.click(await confirm());
+    await waitFor(() => expect(onPay).toHaveBeenCalledWith(expect.objectContaining({ transactionId: 'tx9', paidOn: '2026-12-19' })));
+  });
+
+  it('avisa quando não deu para conferir o extrato e quando o pagamento falha', async () => {
+    find.mockRejectedValue(new Error('rede'));
+    render(<PayBillForm bill={bill} accounts={[]} onPay={vi.fn().mockRejectedValue(new Error('x'))} />);
+    expect(await screen.findByText(/Não deu para conferir/)).toBeInTheDocument();
+    fireEvent.click(await confirm());
+    expect(await screen.findByText(/Não foi possível registrar o pagamento/)).toBeInTheDocument();
+  });
+
+  it('recusa valor zero e data futura', async () => {
+    const onPay = vi.fn();
+    render(<PayBillForm bill={bill} accounts={[]} onPay={onPay} />);
+    fireEvent.change(screen.getByLabelText('Data do pagamento'), { target: { value: '2999-01-01' } });
+    fireEvent.click(await confirm());
+    expect(screen.getByRole('alert')).toHaveTextContent('futuro');
+    fireEvent.change(screen.getByLabelText('Valor pago (R$)'), { target: { value: '0' } });
+    fireEvent.click(await confirm());
+    expect(screen.getByRole('alert')).toHaveTextContent('maior que zero');
+    expect(onPay).not.toHaveBeenCalled();
+  });
+});

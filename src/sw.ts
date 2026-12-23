@@ -113,14 +113,37 @@ if (import.meta.env.VITE_AUTH_PROVIDER !== 'supabase'
   }
 }
 
+// ── Web Push do Supabase (função lembrete-contas) ────────────────────────────
+
+if (import.meta.env.VITE_AUTH_PROVIDER === 'supabase') {
+  self.addEventListener('push', (event) => {
+    let message: { title?: unknown; body?: unknown; page?: unknown } = {};
+    try { message = (event.data?.json() ?? {}) as typeof message; } catch { /* aviso sem conteúdo legível */ }
+    const text = (value: unknown, fallback: string) => (typeof value === 'string' && value ? value : fallback);
+    // O navegador exige mostrar algo a cada aviso recebido.
+    event.waitUntil(self.registration.showNotification(text(message.title, 'Quantum Finance'), {
+      body: text(message.body, 'Abra o app para conferir.'),
+      icon: '/pwa-192x192.png',
+      tag: 'quantum-contas',
+      data: { page: message.page },
+    }));
+  });
+}
+
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
+  const page = (event.notification.data as { page?: unknown } | null)?.page;
+  // Só o nome de uma tela do app; nunca um endereço vindo de fora.
+  const url = typeof page === 'string' && /^[a-z-]+$/.test(page) ? `/#/${page}` : '/';
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
       for (const client of list) {
-        if ('focus' in client) return client.focus();
+        if (!('focus' in client)) continue;
+        return client.focus()
+          .then(focused => (url === '/' ? focused : focused.navigate(url)))
+          .catch(() => self.clients.openWindow(url));
       }
-      return self.clients.openWindow('/');
+      return self.clients.openWindow(url);
     }),
   );
 });

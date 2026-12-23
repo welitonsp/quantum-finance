@@ -73,7 +73,8 @@ const WORKSPACE_TABS = [
     { id: 'hoje-projecoes', label: 'Projeções' },
   ],
   [
-    tab('history'),    tab('accounts'), tab('cards'), tab('recurring'),
+    tab('history'),    tab('accounts'), tab('cards'),
+    ...(DATA_BACKEND === 'supabase' ? [tab('contas-a-pagar')] : []), tab('recurring'),
   ],
   [
     tab('copilot'), tab('quantum'), tab('anti-tarifa'),
@@ -110,6 +111,7 @@ const AIAssistantChat   = lazy(() =>
 );
 const AccountsManager   = lazy(() => import('./features/transactions/AccountsManager'));
 const CreditCardManager = lazy(() => import('./features/transactions/CreditCardManager'));
+const BillsPage         = lazy(() => import('./features/bills/BillsPage'));
 const RecurringManager  = lazy(() => import('./components/RecurringManager'));
 const QuantumAIPage     = lazy(() => import('./components/QuantumAIPage'));
 const HistoryPage       = lazy(() => import('./components/HistoryPage'));
@@ -194,7 +196,7 @@ const ConfirmDeleteModal = ({ transaction, onCancel, onConfirm }: ConfirmDeleteM
 // Cada página herda o rótulo do seu grupo de navegação; usado no fallback do
 // ErrorBoundary de conteúdo ("Anomalia em {label}").
 const PAGE_GROUP_LABELS: Record<string, string> = {
-  history: 'Movimentações', accounts: 'Movimentações', cards: 'Movimentações', recurring: 'Movimentações',
+  history: 'Movimentações', accounts: 'Movimentações', cards: 'Movimentações', recurring: 'Movimentações', 'contas-a-pagar': 'Movimentações',
   copilot: 'IA', quantum: 'IA', 'anti-tarifa': 'IA',
   reports: 'Análises', timeline: 'Análises', calendar: 'Análises',
   planning: 'Planejamento', debts: 'Planejamento', simulation: 'Planejamento', gemelo: 'Planejamento', 'purchase-simulator': 'Planejamento',
@@ -580,7 +582,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                   />
                 )}
                 {privateWorkspaceTitle && <PrivateMoneyWorkspace title={privateWorkspaceTitle} />}
-                {(['history', 'accounts', 'cards', 'recurring'] as const).some(t => t === renderedPage) && (
+                {(['history', 'accounts', 'cards', 'contas-a-pagar', 'recurring'] as const).some(t => t === renderedPage) && (
                   <>
                     {renderedPage === 'accounts'  && (
                       <AccountsManager
@@ -602,6 +604,9 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                         historyLoadingMore={isLoadingMore}
                         onLoadMoreHistory={loadMoreTransactions}
                       />
+                    )}
+                    {renderedPage === 'contas-a-pagar' && DATA_BACKEND === 'supabase' && (
+                      <BillsPage uid={safeUID} accounts={accounts} onOpenCards={() => setCurrentPage('cards')} />
                     )}
                     {renderedPage === 'recurring' && <RecurringManager uid={safeUID} accounts={accounts} creditCards={creditCards} />}
                     {renderedPage === 'history'   && (

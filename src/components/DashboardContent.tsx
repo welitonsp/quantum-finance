@@ -62,6 +62,8 @@ import { RecentTransactionsCard } from './dashboard/RecentTransactionsCard';
 import { buildSpendingPace } from '../lib/spendingPace';
 import { usePayrollPayments } from '../features/remuneracao/usePayrollReference';
 import { UpcomingEventsStrip } from './dashboard/UpcomingEventsStrip';
+import { OverdueBillsNotice } from '../features/bills/OverdueBillsNotice';
+import { DATA_BACKEND } from '../shared/config/backend';
 import { CrisisModeCard } from './dashboard/CrisisModeCard';
 import { PatrimonioHeroCard } from './dashboard/PatrimonioHeroCard';
 
@@ -559,6 +561,10 @@ export default function DashboardContent({
           otherWarning={foldWarning}
         />
       </motion.div>
+
+      {DATA_BACKEND === 'supabase' && user?.uid && (
+        <OverdueBillsNotice uid={user.uid} onOpen={() => setCurrentPage('contas-a-pagar')} />
+      )}
 
       {/* Modo crise — condicional, substitui/complementa SpendingPower em danger */}
       {hasFinancialData && spendingPowerNotice === null && spendingPower.zone === 'danger' && (

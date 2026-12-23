@@ -31,7 +31,7 @@
 | Financeiros | transações, saldos, faturas, dívidas, metas, orçamentos (`value_cents`) | **Alta (P0)** |
 | Documentos importados | extratos CSV/OFX/PDF, comprovantes | **Alta (P0)** |
 | Comportamentais | categorização, recorrências, decisões do agente (`/decisions`) | Média |
-| Técnicos | tokens FCM, logs sanitizados, App Check | Baixa |
+| Técnicos | inscrição de aviso do aparelho (`push_tokens`, só com permissão; o aviso é cifrado e leva só quantidades de contas), tokens FCM (legado), logs sanitizados, App Check | Baixa |
 
 Inventário completo e localização: [`DATA_INVENTORY.md`](./DATA_INVENTORY.md). Todos os
 dados pessoais residem sob `users/{uid}/...` no Firestore.

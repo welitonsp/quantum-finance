@@ -46,7 +46,7 @@ for (const { width, height, consent } of [
     await nav.getByRole('button', { name: 'Movimentações', exact: true }).click();
     const tablist = main.getByRole('tablist');
     const tabs = tablist.getByRole('tab');
-    await expect(tabs).toHaveCount(4);
+    await expect(tabs).toHaveCount(5);
     for (const tab of await tabs.all()) {
       const box = await tab.boundingBox();
       expect(box).not.toBeNull();

@@ -17,7 +17,7 @@ const HOME = 'dashboard';
 
 /** Telas que podem ser abertas pelo endereço (`#/accounts`). Qualquer outra cai em Hoje. */
 const ADDRESSABLE_PAGES = new Set([
-  HOME, 'hoje-metas', 'hoje-saude', 'hoje-projecoes', 'history', 'accounts', 'cards', 'recurring', 'copilot', 'quantum', 'anti-tarifa',
+  HOME, 'hoje-metas', 'hoje-saude', 'hoje-projecoes', 'history', 'accounts', 'cards', 'recurring', 'contas-a-pagar', 'copilot', 'quantum', 'anti-tarifa',
   'reports', 'timeline', 'calendar', 'remuneracao', 'remuneracao-anual', 'ir',
   'planning', 'debts', 'gemelo', 'simulation', 'purchase-simulator',
   'cofre', 'cofre-ia', 'cofre-privacidade', 'shared-finance', 'shopping', 'patrimonio',
