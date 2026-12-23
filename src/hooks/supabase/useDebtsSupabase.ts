@@ -95,7 +95,7 @@ export function useDebtsSupabase(uid: string): UseDebtsReturn {
   const { items, loading, error, readyForEstimates, refresh } = useSupabaseTable<DebtRow, Debt>(uid, DEBT_OPTIONS);
 
   const addDebt = useCallback(async (data: DebtCreateDTO): Promise<string> => {
-    if (!uid) throw new Error('Utilizador não autenticado.');
+    if (!uid) throw new Error('Usuário não autenticado.');
     const { data: row, error } = await getSupabase()
       .from('debts').insert(toDebtColumns(data)).select('id').single();
     if (error || !row) {

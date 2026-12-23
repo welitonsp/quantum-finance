@@ -185,7 +185,7 @@ export default function EmergencyFundCalculator({
             <div className="flex items-center justify-between text-xs">
               <span className="text-quantum-fgMuted">Cobertura atual</span>
               <span className="font-semibold text-quantum-fg">
-                {coverageMonths.toFixed(1)} / {targetMonths} meses
+                {coverageMonths.toFixed(1).replace('.', ',')} de {targetMonths} meses
               </span>
             </div>
             <div className="h-2 rounded-full bg-quantum-card overflow-hidden">

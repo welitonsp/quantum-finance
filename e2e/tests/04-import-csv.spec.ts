@@ -3,7 +3,7 @@ import { dismissOnboardingIfPresent } from '../helpers/onboarding';
 import { clearEmulatorData, countAgentTransactions } from '../helpers/emulator';
 
 /**
- * Fluxo: importação de arquivo CSV via modal "Ingestão Quântica".
+ * Fluxo: importação de arquivo CSV via modal "Importar extrato".
  * O botão de importação fica no Header e está visível no Dashboard (xl+).
  * O processamento real do CSV é coberto por testes unitários (ImportButton.test.tsx).
  */
@@ -22,13 +22,13 @@ test.describe('Importação CSV', () => {
     await expect(importBtn).toBeVisible({ timeout: 10_000 });
   });
 
-  test('clicar no botão de importação abre o modal Ingestão Quântica', async ({ page }) => {
+  test('clicar no botão de importação abre o modal Importar extrato', async ({ page }) => {
     const importBtn = page.getByRole('button', { name: 'Importar arquivo de extrato' }).first();
     await expect(importBtn).toBeVisible({ timeout: 10_000 });
     await importBtn.click();
 
-    // Modal com título "Ingestão Quântica" deve aparecer.
-    await expect(page.getByRole('dialog', { name: 'Ingestão Quântica' }).first())
+    // Modal com título "Importar extrato" deve aparecer.
+    await expect(page.getByRole('dialog', { name: 'Importar extrato' }).first())
       .toBeVisible({ timeout: 10_000 });
   });
 
@@ -37,7 +37,7 @@ test.describe('Importação CSV', () => {
     await expect(importBtn).toBeVisible({ timeout: 10_000 });
     await importBtn.click();
 
-    const dialog = page.getByRole('dialog', { name: 'Ingestão Quântica' }).first();
+    const dialog = page.getByRole('dialog', { name: 'Importar extrato' }).first();
     await expect(dialog).toBeVisible({ timeout: 10_000 });
 
     // Input de arquivo deve estar presente dentro do dialog
@@ -56,7 +56,7 @@ test('no celular, recusa OFX misto e não duplica o CSV reimportado', async ({ p
   const main = page.getByRole('main');
   const start = main.getByRole('region', { name: 'Conferência mensal' })
     .getByRole('button', { name: 'Importar arquivo de extrato', exact: true });
-  const importDialog = page.getByRole('dialog', { name: 'Ingestão Quântica' });
+  const importDialog = page.getByRole('dialog', { name: 'Importar extrato' });
   const now = new Date();
   const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
   const statement = {
@@ -116,7 +116,7 @@ test('confirma duas compras iguais sem FITID e separa extrato sobreposto sem gra
     .getByRole('button', { name: 'Movimentações', exact: true }).click();
   const start = page.getByRole('main').getByRole('region', { name: 'Conferência mensal' })
     .getByRole('button', { name: 'Importar arquivo de extrato', exact: true });
-  const dialog = page.getByRole('dialog', { name: 'Ingestão Quântica' });
+  const dialog = page.getByRole('dialog', { name: 'Importar extrato' });
   const now = new Date();
   const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
   const line = `${date},Supermercado ficticio repetido,-12.50`;

@@ -14,7 +14,7 @@ describe('suggestCategoryRules', () => {
       tx('Mercado Bom Preço'),
     ]);
     expect(result).toEqual([
-      { keyword: 'pagifood', example: 'PAG*IFOOD 123', uncategorizedCount: 2 },
+      { keyword: 'pagifood', example: 'PAG*IFOOD 123', uncategorizedCount: 2, suggestedCategory: 'Restaurantes' },
     ]);
   });
 

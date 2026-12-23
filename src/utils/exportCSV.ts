@@ -2,9 +2,14 @@ import type { Transaction } from '../shared/types/transaction';
 import { getTransactionAbsCentavos, isIncome, isExpense, isInvoicePayment } from './transactionUtils';
 import { fromCentavos } from '../shared/types/money';
 
-/** Escapa valor para célula CSV: envolve em aspas se contém vírgula, aspas ou quebra de linha. */
+/**
+ * Escapa valor para célula CSV: envolve em aspas se contém vírgula, aspas ou
+ * quebra de linha. Texto que a planilha leria como fórmula (= + - @) ganha um
+ * apóstrofo na frente: descrições vêm de extratos, que qualquer um pode escrever.
+ */
 function escapeCSV(val: unknown): string {
-  const s = String(val ?? '');
+  const raw = String(val ?? '');
+  const s = /^\s*[=+\-@]|^[\t\r]/.test(raw) ? `'${raw}` : raw;
   if (/[",\n\r]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
   return s;
 }

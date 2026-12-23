@@ -181,12 +181,13 @@ export default defineConfig({
             return 'vendor-react';
           }
 
-          if (
-            normalizedId.includes('/node_modules/recharts/') ||
-            normalizedId.includes('/node_modules/chart.js/') ||
-            normalizedId.includes('/node_modules/react-chartjs-2/') ||
-            normalizedId.includes('/node_modules/d3-')
-          ) {
+          // Cálculos dos gráficos à parte do recharts: os dois juntos encostavam
+          // no limite de 500 KB por arquivo.
+          if (normalizedId.includes('/node_modules/d3-') || normalizedId.includes('/node_modules/victory-vendor/')) {
+            return 'vendor-d3';
+          }
+
+          if (normalizedId.includes('/node_modules/recharts/')) {
             return 'vendor-charts';
           }
 

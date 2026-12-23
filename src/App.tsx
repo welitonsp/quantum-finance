@@ -778,6 +778,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
             uid={safeUID}
             onClose={() => setIsSettingsOpen(false)}
             transactions={isPrivacyMode ? undefined : transactions}
+            onRecategorize={isPrivacyMode ? undefined : (ids, category) => bulkUpdateTransactions(ids, { category })}
           />
         </ErrorBoundary>
       )}
@@ -981,7 +982,7 @@ function FirebaseApp() {
   if (!authReady) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-quantum-bg text-quantum-accent font-semibold animate-pulse">
-        A inicializar o Quantum Finance...
+        Abrindo o Quantum Finance...
       </div>
     );
   }

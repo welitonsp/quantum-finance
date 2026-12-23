@@ -456,7 +456,7 @@ export function anosDisponiveis(transactions: Transaction[]): number[] {
  * o Excel trate o conteúdo como fórmula).
  */
 export function csvText(value: string): string {
-  const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+  const safe = /^\s*[=+\-@]|^[\t\r]/.test(value) ? `'${value}` : value;
   return `"${safe.replace(/"/g, '""')}"`;
 }
 

@@ -31,12 +31,20 @@ export function AppShell({ sidebar, header, children, bottomNav, pageKey }: Prop
 
   return (
     <div className="relative z-10 flex w-full h-full pointer-events-none">
+      {/* Primeiro Tab da página. Botão, não link: o endereço (#/tela) é da navegação. */}
+      <button
+        type="button"
+        onClick={() => main.current?.focus()}
+        className="sr-only pointer-events-auto focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-[60] focus:rounded-xl focus:bg-quantum-card focus:px-4 focus:py-3 focus:text-sm focus:font-semibold focus:text-quantum-fg focus:outline focus:outline-2 focus:outline-quantum-accent"
+      >
+        Pular para o conteúdo
+      </button>
       <div className="pointer-events-auto">{sidebar}</div>
 
       <div className="flex-1 min-w-0 flex flex-col w-full overflow-hidden pointer-events-auto bg-quantum-bg">
         {header}
 
-        <main ref={main} className="quantum-shell-content min-h-0 flex-1 overflow-y-auto overscroll-y-contain p-4 md:p-6 xl:p-8 2xl:px-10">
+        <main ref={main} tabIndex={-1} className="focus:outline-none quantum-shell-content min-h-0 flex-1 overflow-y-auto overscroll-y-contain p-4 md:p-6 xl:p-8 2xl:px-10">
           {children}
         </main>
 

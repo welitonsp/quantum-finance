@@ -28,7 +28,7 @@ test('PDF fictício passa pelo leitor real e não grava ao conferir ou cancelar'
   await dismissOnboardingIfPresent(page);
   await page.getByRole('button', { name: 'Importar arquivo de extrato', exact: true }).first().click();
 
-  const dialog = page.getByRole('dialog', { name: 'Ingestão Quântica' });
+  const dialog = page.getByRole('dialog', { name: 'Importar extrato' });
   await dialog.locator('input[type="file"]').setInputFiles({
     name: 'fatura-ficticia.pdf', mimeType: 'application/pdf', buffer: syntheticStatementPdf(),
   });

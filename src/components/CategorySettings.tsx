@@ -9,8 +9,9 @@ import { DATA_BACKEND } from '../shared/config/backend';
 import { useCategoryRules } from '../hooks/useCategoryRules';
 import { useCategories } from '../hooks/useCategories';
 import CategoryManager from './CategoryManager';
-import { suggestCategoryRules } from '../utils/aiCategorize';
+import { FALLBACK_CATEGORY, suggestCategoryRules } from '../utils/aiCategorize';
 import type { Transaction } from '../shared/types/transaction';
+import { similarTransactions } from '../features/transactions/ruleFromEdit';
 
 const MfaPanel = DATA_BACKEND === 'supabase' ? MfaPanelSupabase : MfaPanelFirebase;
 
@@ -22,9 +23,11 @@ interface Props {
    * esconde as sugestões, que exibem descrições.
    */
   transactions?: readonly Transaction[] | undefined;
+  /** Muda a categoria de lançamentos já registrados, com histórico. Ausente esconde a opção. */
+  onRecategorize?: ((ids: string[], category: string) => Promise<void>) | undefined;
 }
 
-export default function CategorySettings({ uid, onClose, transactions }: Props) {
+export default function CategorySettings({ uid, onClose, transactions, onRecategorize }: Props) {
   const { rules: rawRules, loading, addRule, removeRule } = useCategoryRules(uid);
   const {
     categories,
@@ -44,6 +47,7 @@ export default function CategorySettings({ uid, onClose, transactions }: Props) 
   const [category, setCategory] = useState('');
   const [isSaving, setIsSaving] = useState(false);
   const [suggestionChoices, setSuggestionChoices] = useState<Record<string, string>>({});
+  const [applyToPast, setApplyToPast] = useState(true);
   const [savingSuggestion, setSavingSuggestion] = useState<string | null>(null);
   const titleId = useId();
   const suggestionsTitleId = useId();
@@ -89,11 +93,11 @@ export default function CategorySettings({ uid, onClose, transactions }: Props) 
     setIsSaving(true);
     try {
       await addRule(keyword.trim().toLowerCase(), category);
-      toast.success('Regra Quântica ativada!');
+      toast.success('Regra criada. Vale para os próximos lançamentos.');
       setKeyword(''); setCategory('');
     } catch (error) {
       logSanitizedFirebaseError('category_settings_save', error);
-      toast.error('Interferência ao salvar regra.');
+      toast.error('Não foi possível salvar a regra.');
     } finally {
       setIsSaving(false);
     }
@@ -109,7 +113,23 @@ export default function CategorySettings({ uid, onClose, transactions }: Props) 
     setIsSaving(true);
     try {
       await addRule(suggestionKeyword, chosen);
-      toast.success('Regra criada. Vale para os próximos lançamentos.');
+      // Só o que está sem categoria: o que a pessoa já classificou fica como está.
+      const past = applyToPast && onRecategorize
+        ? similarTransactions(transactions ?? [], suggestionKeyword, chosen)
+          .filter(tx => !tx.category?.trim() || tx.category === FALLBACK_CATEGORY)
+          .map(tx => tx.id)
+        : [];
+      if (past.length > 0 && onRecategorize) {
+        try {
+          await onRecategorize(past, chosen);
+          toast.success(`Regra criada e ${past.length === 1 ? '1 lançamento classificado' : `${past.length} lançamentos classificados`} em ${chosen}.`);
+        } catch (error) {
+          logSanitizedFirebaseError('transaction_bulk_update', error);
+          toast.error('A regra foi criada, mas os lançamentos antigos não mudaram. Use a seleção em lote em Movimentações.');
+        }
+      } else {
+        toast.success('Regra criada. Vale para os próximos lançamentos.');
+      }
       setSuggestionChoices(prev => {
         const next = { ...prev };
         delete next[suggestionKeyword];
@@ -117,7 +137,7 @@ export default function CategorySettings({ uid, onClose, transactions }: Props) 
       });
     } catch (error) {
       logSanitizedFirebaseError('category_settings_save', error);
-      toast.error('Interferência ao salvar regra.');
+      toast.error('Não foi possível salvar a regra.');
     } finally {
       setSavingSuggestion(null);
       setIsSaving(false);
@@ -221,8 +241,16 @@ export default function CategorySettings({ uid, onClose, transactions }: Props) 
                 <Lightbulb className="w-4 h-4 text-quantum-fgMuted" aria-hidden="true" /> Sugestões para o que caiu em Diversos
               </h3>
               <p className="text-xs text-quantum-fgMuted mt-1 mb-4">
-                Descrições que se repetem sem categoria. A regra vale para os próximos lançamentos; para reclassificar os que já existem, use a seleção em lote em Movimentações.
+                {onRecategorize
+                  ? 'Descrições que se repetem sem categoria. Confira a categoria e crie a regra.'
+                  : 'Descrições que se repetem sem categoria. A regra vale para os próximos lançamentos; para reclassificar os que já existem, use a seleção em lote em Movimentações.'}
               </p>
+              {onRecategorize && (
+                <label className="mb-4 flex min-h-[44px] items-center gap-2 text-sm text-quantum-fg">
+                  <input type="checkbox" checked={applyToPast} onChange={e => setApplyToPast(e.target.checked)} />
+                  Classificar também os lançamentos antigos que estão em Diversos
+                </label>
+              )}
               <ul className="space-y-3" data-testid="category-rule-suggestions">
                 {suggestions.map(suggestion => {
                   const prefill = suggestion.suggestedCategory && CATEGORIES.includes(suggestion.suggestedCategory)
@@ -279,7 +307,7 @@ export default function CategorySettings({ uid, onClose, transactions }: Props) 
             {loading ? (
               <div className="flex flex-col items-center justify-center py-12 text-quantum-fgMuted">
                 <Loader2 className="w-8 h-8 animate-spin text-quantum-fgMuted mb-4" />
-                <p className="text-sm font-semibold animate-pulse">A ler Cérebro Quântico...</p>
+                <p className="text-sm font-semibold animate-pulse">Carregando regras...</p>
               </div>
             ) : rules.length === 0 ? (
               <div className="text-center py-12 border border-dashed border-quantum-border rounded-2xl bg-quantum-bgSecondary">

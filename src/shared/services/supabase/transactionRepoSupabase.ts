@@ -447,7 +447,8 @@ export const transactionRepoSupabase = {
 
   /**
    * Importação: insere em lotes. Linhas cujo import_hash já existe são contadas
-   * como duplicadas (o índice único do banco é a garantia final).
+   * como duplicadas (o índice único do banco é a garantia final). Um lançamento
+   * excluído não conta: quem chama decide antes se ele volta (ImportButton).
    */
   async saveAllTransactions(uid: string, transactions: Array<Partial<Transaction>>): Promise<ImportResult> {
     if (!uid || !transactions.length) return { added: 0, duplicates: 0, invalid: 0 };
@@ -487,7 +488,8 @@ export const transactionRepoSupabase = {
           const { data, error } = await getSupabase()
             .from('transactions')
             .select('import_hash')
-            .in('import_hash', hashes);
+            .in('import_hash', hashes)
+            .is('deleted_at', null);
           if (error) fail('transaction_import', error, 'Não foi possível importar as transações.');
           for (const r of (data ?? []) as Array<{ import_hash: string | null }>) {
             if (r.import_hash) existing.add(r.import_hash);
@@ -501,7 +503,8 @@ export const transactionRepoSupabase = {
           const { data, error } = await getSupabase()
             .from('transactions')
             .select('account_id, card_id, fit_id, value_cents, split_total_cents, type, date')
-            .in('fit_id', fitIds);
+            .in('fit_id', fitIds)
+            .is('deleted_at', null);
           if (error) fail('transaction_import', error, 'Não foi possível importar as transações.');
           for (const r of (data ?? []) as Array<{ account_id: string | null; card_id?: string | null; fit_id: string | null; value_cents: number | string; split_total_cents?: number | string | null; type: string; date?: string | null }>) {
             // Lançamento dividido: o extrato traz o valor de antes da divisão.

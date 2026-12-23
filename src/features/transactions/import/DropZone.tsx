@@ -46,7 +46,7 @@ export function DropZone({ onFile, fileInputRef }: DropZoneProps) {
           <UploadCloud className={`w-8 h-8 transition-colors ${dragging ? 'text-quantum-accent' : 'text-quantum-fgMuted'}`} />
         </motion.div>
         <p className="font-semibold text-quantum-fg mb-1.5">
-          {dragging ? 'Largar aqui!' : 'Arraste o seu extrato'}
+          {dragging ? 'Solte aqui' : 'Arraste o seu extrato'}
         </p>
         <p className="text-xs text-quantum-fgMuted max-w-xs leading-relaxed">
           Formatos suportados: <span className="text-quantum-fg font-mono">CSV</span>,{' '}
