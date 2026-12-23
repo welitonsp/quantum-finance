@@ -50,7 +50,7 @@ describe('mapRecurringRow / toRecurringColumns', () => {
     expect(mapRecurringRow(aluguel)).toEqual({
       id: 'r1', description: 'Aluguel', value_cents: 150000, value: 1500, category: 'Moradia',
       dueDay: 5, active: true, type: 'saida', frequency: 'mensal', lastExecutedMonth: '2026-10',
-      accountId: null, cardId: null, businessDayRule: 'nenhum',
+      accountId: null, cardId: null, businessDayRule: 'nenhum', autoPost: true,
     });
   });
 
@@ -67,6 +67,12 @@ describe('mapRecurringRow / toRecurringColumns', () => {
     expect(mapRecurringRow({ ...aluguel, card_id: 'card-1' })).toMatchObject({ cardId: 'card-1', accountId: null });
     expect(toRecurringColumns({ accountId: null, cardId: 'card-1' })).toEqual({ account_id: null, card_id: 'card-1' });
     expect(toRecurringColumns({ cardId: '' })).toEqual({ card_id: null });
+  });
+
+  it('débito automático: ida e volta; sem a coluna, segue lançando sozinho', () => {
+    expect(mapRecurringRow({ ...aluguel, auto_post: false }).autoPost).toBe(false);
+    expect(mapRecurringRow(aluguel).autoPost).not.toBe(false);
+    expect(toRecurringColumns({ autoPost: false })).toEqual({ auto_post: false });
   });
 
   it('anual traz o mês de vencimento', () => {

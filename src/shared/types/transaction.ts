@@ -94,6 +94,8 @@ export interface RecurringTask {
   active: boolean;
   type?: TransactionType;
   frequency?: 'mensal' | 'anual';
+  /** false: só vira lançamento quando o dono confirma o pagamento (Contas a pagar). Ausente = lança sozinha. */
+  autoPost?: boolean;
   /** Mês de vencimento para tarefas anuais (1–12). Ignorado em tarefas mensais. */
   dueMonth?: number;
   /** Formato YYYY-MM — último mês em que esta tarefa foi materializada automaticamente. */

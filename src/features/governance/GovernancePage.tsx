@@ -76,6 +76,8 @@ export default function GovernancePage({ view = 'protecao', uid, onOpenCategorie
     loading:    pushLoading,
     error:      pushError,
     isSupported: pushSupported,
+    active:     pushActive,
+    needsInstall: pushNeedsInstall,
     requestPermission: requestPush,
     revokePermission:  revokePush,
   } = usePushNotifications(uid);
@@ -349,27 +351,27 @@ export default function GovernancePage({ view = 'protecao', uid, onOpenCategorie
               <p className="text-xs text-quantum-fgMuted mt-0.5">
                 {!pushSupported
                   ? 'Não disponível neste navegador ou ambiente'
-                  : pushPermission === 'granted'
-                    ? 'Ativas — alertas de orçamento, faturas e metas'
+                  : pushActive
+                    ? 'Ativas: contas que vencem hoje ou amanhã e contas atrasadas'
                     : pushPermission === 'denied'
                       ? 'Bloqueadas pelo navegador'
-                      : 'Receba alertas de orçamento, faturas e metas'
+                      : 'Receba aviso de contas que vencem hoje ou amanhã e de contas atrasadas'
                 }
               </p>
             </div>
             {pushSupported && pushPermission !== 'denied' && (
               <button
-                onClick={pushPermission === 'granted' ? revokePush : requestPush}
+                onClick={() => { void (pushActive ? revokePush() : requestPush()); }}
                 disabled={pushLoading}
                 className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-colors shrink-0 ${
-                  pushPermission === 'granted'
+                  pushActive
                     ? 'bg-red-500/10 border border-red-500/30 text-red-400 hover:bg-red-500/20'
                     : 'bg-quantum-bgSecondary border border-quantum-border text-quantum-fg hover:border-quantum-accent/40'
                 }`}
               >
                 {pushLoading
                   ? <Spinner size="sm" />
-                  : pushPermission === 'granted'
+                  : pushActive
                     ? <><BellOff className="w-3.5 h-3.5" />Desativar</>
                     : <><Bell className="w-3.5 h-3.5" />Ativar</>
                 }
@@ -386,7 +388,9 @@ export default function GovernancePage({ view = 'protecao', uid, onOpenCategorie
           )}
           {!pushSupported && (
             <p className="text-xs text-quantum-fgMuted mt-3 border-t border-quantum-border/30 pt-3">
-              As notificações dependem de um navegador compatível e ainda não estão disponíveis em todos os aparelhos.
+              {pushNeedsInstall
+                ? 'No iPhone, adicione o Quantum à Tela de Início pelo Safari e abra por lá para ligar os avisos.'
+                : 'As notificações dependem de um navegador compatível e ainda não estão disponíveis em todos os aparelhos.'}
             </p>
           )}
         </div>

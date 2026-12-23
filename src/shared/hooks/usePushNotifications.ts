@@ -2,6 +2,7 @@ import { useState, useCallback } from 'react';
 import { doc, setDoc, deleteDoc, serverTimestamp } from 'firebase/firestore';
 import { db, app } from '../api/firebase/index';
 import { DATA_BACKEND } from '../config/backend';
+import { usePushNotificationsSupabase } from './usePushNotificationsSupabase';
 
 export interface PushNotificationState {
   permission: NotificationPermission;
@@ -10,7 +11,19 @@ export interface PushNotificationState {
   error: string | null;
 }
 
-function usePushNotificationsFirebase(uid: string | null) {
+export interface PushNotifications extends PushNotificationState {
+  isSupported: boolean;
+  /** Este aparelho está recebendo avisos. */
+  active: boolean;
+  /** iPhone fora da Tela de Início: o Safari só avisa com o app instalado. */
+  needsInstall?: boolean;
+  notice?: string | null;
+  requestPermission: () => Promise<void>;
+  revokePermission: () => Promise<void>;
+  sendTest?: () => Promise<void>;
+}
+
+function usePushNotificationsFirebase(uid: string | null): PushNotifications {
   const [permission, setPermission] = useState<NotificationPermission>(
     () => (typeof Notification !== 'undefined' ? Notification.permission : 'default'),
   );
@@ -80,27 +93,11 @@ function usePushNotificationsFirebase(uid: string | null) {
     loading,
     error,
     isSupported,
+    active: permission === 'granted',
     requestPermission,
     revokePermission,
   };
 }
 
-/**
- * Supabase: o push atual depende do Firebase Cloud Messaging (tokens no Firestore
- * e envio pela Cloud Function agendada). Até existir um envio próprio, o painel
- * mostra "não suportado" em vez de oferecer uma inscrição que nunca dispara.
- */
-function usePushNotificationsUnavailable(_uid: string | null): ReturnType<typeof usePushNotificationsFirebase> {
-  return {
-    permission: typeof Notification !== 'undefined' ? Notification.permission : 'default',
-    token: null,
-    loading: false,
-    error: null,
-    isSupported: false,
-    requestPermission: async () => {},
-    revokePermission: async () => {},
-  };
-}
-
-export const usePushNotifications =
-  DATA_BACKEND === 'supabase' ? usePushNotificationsUnavailable : usePushNotificationsFirebase;
+export const usePushNotifications: (uid: string | null) => PushNotifications =
+  DATA_BACKEND === 'supabase' ? usePushNotificationsSupabase : usePushNotificationsFirebase;
