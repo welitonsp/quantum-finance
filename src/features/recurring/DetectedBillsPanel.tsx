@@ -3,13 +3,13 @@
 // falta (Monarch: calendário de recorrências; Copilot: recorrências por nome,
 // dia e valor). Só leitura: não cria despesa fixa nem lançamento.
 import { useMemo, useState } from 'react';
-import { CalendarDays, EyeOff } from 'lucide-react';
-import type { Transaction } from '../../shared/types/transaction';
+import { BellRing, CalendarDays, Check, EyeOff, Undo2 } from 'lucide-react';
+import type { RecurringTask, Transaction } from '../../shared/types/transaction';
 import { fromCentavos } from '../../shared/schemas/financialSchemas';
 import { formatCurrency } from '../../utils/formatters';
 import { todayLocalISO } from '../../shared/lib/txDate';
-import { ModuleSection, moduleSecondaryButton } from '../../shared/components/ui/ModuleLayout';
-import { daysInMonth, detectRecurringBills, type BillStatus, type DetectedBill } from './detectedBills';
+import { ModuleSection, modulePrimaryButton, moduleSecondaryButton } from '../../shared/components/ui/ModuleLayout';
+import { billToTask, daysInMonth, detectRecurringBills, isBillTracked, type BillStatus, type DetectedBill } from './detectedBills';
 
 const HIDDEN_KEY = 'quantum_hidden_bills';
 const WEEKDAYS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
@@ -50,13 +50,24 @@ interface Props {
   transactions: readonly Transaction[];
   /** Data de hoje (AAAA-MM-DD); nos testes vem fixa. */
   today?: string;
+  /** Contas e despesas fixas que já existem: a conta achada não aparece de novo para levar. */
+  existingTasks?: ReadonlyArray<Pick<RecurringTask, 'description' | 'active'>>;
+  /** Grava a conta em Contas a pagar (sem lançar sozinha) e devolve o id. */
+  onTrack?: (task: Omit<RecurringTask, 'id'>) => Promise<string | undefined>;
+  /** Desfaz a última conta levada. */
+  onUntrack?: (id: string) => Promise<void>;
 }
 
-export default function DetectedBillsPanel({ transactions, today = todayLocalISO() }: Props) {
+interface Tracked { bill: DetectedBill; id?: string; undone: boolean }
+
+export default function DetectedBillsPanel({ transactions, today = todayLocalISO(), existingTasks = [], onTrack, onUntrack }: Props) {
   const result = useMemo(() => detectRecurringBills(transactions, today), [transactions, today]);
   const [hidden, setHidden] = useState<string[]>(readHidden);
   const [showHidden, setShowHidden] = useState(false);
   const [selectedDay, setSelectedDay] = useState<number | null>(null);
+  const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [last, setLast] = useState<Tracked | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   const visible = result.bills.filter(b => showHidden || !hidden.includes(b.key));
   if (result.bills.length === 0) return null;
@@ -81,6 +92,34 @@ export default function DetectedBillsPanel({ transactions, today = todayLocalISO
   const list = selectedDay === null ? visible : (byDay.get(selectedDay) ?? []);
   const hiddenCount = result.bills.filter(b => hidden.includes(b.key)).length;
 
+  const track = async (bill: DetectedBill) => {
+    if (!onTrack || busyKey) return;
+    setBusyKey(bill.key);
+    setError(null);
+    try {
+      const id = await onTrack(billToTask(bill, today));
+      setLast({ bill, ...(id ? { id } : {}), undone: false });
+    } catch {
+      setError('Não deu para levar a conta agora. Nada foi gravado; tente de novo.');
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const untrack = async () => {
+    if (!last?.id || !onUntrack || busyKey) return;
+    setBusyKey(last.bill.key);
+    setError(null);
+    try {
+      await onUntrack(last.id);
+      setLast({ ...last, undone: true });
+    } catch {
+      setError('Não deu para desfazer agora. Você pode apagar a conta em Contas a pagar.');
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
   const toggleHidden = (key: string) => {
     const next = hidden.includes(key) ? hidden.filter(k => k !== key) : [...hidden, key];
     setHidden(next);
@@ -92,7 +131,9 @@ export default function DetectedBillsPanel({ transactions, today = todayLocalISO
       testId="contas-detectadas"
       icon={CalendarDays}
       title="Contas que se repetem"
-      description="Achadas nos seus extratos dos últimos 12 meses. Servem para ver o mês: não lançam nada."
+      description={onTrack
+        ? 'Achadas nos seus extratos dos últimos 12 meses. Leve a Contas a pagar as que quer acompanhar: lá você confirma cada pagamento e recebe o lembrete.'
+        : 'Achadas nos seus extratos dos últimos 12 meses. Servem para ver o mês: não lançam nada.'}
     >
       <dl className="grid grid-cols-3 gap-2 text-center">
         <div className="rounded-lg border border-quantum-border bg-quantum-bg p-2">
@@ -163,6 +204,27 @@ export default function DetectedBillsPanel({ transactions, today = todayLocalISO
         </button>
       )}
 
+      {last && (
+        <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-quantum-border bg-quantum-bg px-3 py-2 text-sm">
+          <p className="flex min-w-0 items-start gap-2 text-quantum-fg">
+            <Check aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-green-400" />
+            <span className="min-w-0 break-words">
+              {last.undone
+                ? `Desfeito: ${last.bill.label} saiu de Contas a pagar.`
+                : `${last.bill.label} está em Contas a pagar: todo mês no dia ${last.bill.typicalDay}, ${brl(last.bill.typicalCents)}. Não lança sozinha; você confirma cada pagamento.`}
+            </span>
+          </p>
+          {!last.undone && last.id && onUntrack && (
+            <button type="button" onClick={() => void untrack()} disabled={busyKey !== null} className={`${moduleSecondaryButton} min-h-11 px-3 text-sm`}>
+              <Undo2 aria-hidden="true" className="h-4 w-4" />
+              Desfazer
+            </button>
+          )}
+        </div>
+      )}
+
+      {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
+
       <ul className="divide-y divide-quantum-border rounded-lg border border-quantum-border bg-quantum-bg" data-testid="contas-detectadas-lista">
         {list.map(bill => {
           const isHidden = hidden.includes(bill.key);
@@ -180,6 +242,25 @@ export default function DetectedBillsPanel({ transactions, today = todayLocalISO
                 {bill.increasePct !== undefined && (
                   <p className="text-xs text-amber-400">Subiu {bill.increasePct}% em relação aos meses anteriores.</p>
                 )}
+                {onTrack && !isHidden && bill.cardInvoice && (
+                  <p className="mt-1 text-xs text-quantum-fgMuted">Fatura do cartão: já aparece sozinha em Contas a pagar.</p>
+                )}
+                {onTrack && !isHidden && !bill.cardInvoice && (isBillTracked(bill, existingTasks) ? (
+                  <p className="mt-1 flex items-center gap-1 text-xs text-green-400">
+                    <Check aria-hidden="true" className="h-3.5 w-3.5" /> Em Contas a pagar
+                  </p>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => void track(bill)}
+                    disabled={busyKey !== null}
+                    aria-label={`Levar ${bill.label} para Contas a pagar`}
+                    className={`${modulePrimaryButton} mt-2 min-h-11 px-3 text-sm`}
+                  >
+                    <BellRing aria-hidden="true" className="h-4 w-4" />
+                    {busyKey === bill.key ? 'Levando…' : 'Levar a Contas a pagar'}
+                  </button>
+                ))}
               </div>
               <div className="flex shrink-0 flex-col items-end gap-1">
                 <span className="font-mono text-sm font-semibold text-quantum-fg">{brl(bill.typicalCents)}</span>

@@ -3,9 +3,10 @@
 // Puro e só leitura: não cria despesa fixa nem lançamento. As despesas fixas
 // do app lançam sozinhas todo mês; como os extratos importados já trazem estas
 // contas, criar uma despesa fixa para elas lançaria cada conta em dobro.
-import type { Transaction } from '../../shared/types/transaction';
+import type { RecurringTask, Transaction } from '../../shared/types/transaction';
+import { fromCentavos, type Centavos } from '../../shared/types/money';
 import { normalizeCategoryText } from '../../utils/aiCategorize';
-import { getTransactionAbsCentavos, isExpense, isTransfer } from '../../utils/transactionUtils';
+import { getTransactionAbsCentavos, isExpense, isInvoicePayment, isTransfer } from '../../utils/transactionUtils';
 
 export type BillStatus = 'paid' | 'due' | 'late';
 
@@ -30,6 +31,8 @@ export interface DetectedBill {
   paidCents?: number;
   /** Subiu mais de 10% em relação ao valor típico anterior (em %, arredondado). */
   increasePct?: number;
+  /** Pagamento de fatura de cartão: Contas a pagar já mostra a fatura sozinha. */
+  cardInvoice: boolean;
 }
 
 export interface DetectedBillsMonth {
@@ -45,7 +48,7 @@ export interface DetectedBillsMonth {
 }
 
 type BillInput = Pick<Transaction, 'id' | 'description' | 'category' | 'type' | 'date' | 'value_cents' | 'value' | 'schemaVersion'> &
-  Partial<Pick<Transaction, 'isDeleted' | 'deletedAt' | 'fromAccountId' | 'toAccountId' | 'installmentCount'>>;
+  Partial<Pick<Transaction, 'isDeleted' | 'deletedAt' | 'fromAccountId' | 'toAccountId' | 'installmentCount' | 'paidInvoiceMonth'>>;
 
 /** Mínimo de meses com pagamento nos últimos 12. */
 const MIN_MONTHS = 4;
@@ -163,6 +166,7 @@ export function detectRecurringBills(transactions: readonly BillInput[], today: 
       key,
       name: (last.description ?? '').trim(),
       label: billLabel(last.description ?? ''),
+      cardInvoice: isInvoicePayment(last),
       category: (last.category ?? '').trim() || 'Diversos',
       typicalDay,
       typicalCents,
@@ -192,4 +196,42 @@ export function detectRecurringBills(transactions: readonly BillInput[], today: 
   }
 
   return { month, coveredUntil, bills, typicalTotalCents, paidCount, paidCents, pendingCents };
+}
+
+// ─── Levar para Contas a pagar ──────────────────────────────────────────────
+
+type TaskLike = Pick<RecurringTask, 'description'> & Partial<Pick<RecurringTask, 'active'>>;
+
+/** Já existe uma conta ou despesa fixa ativa com o mesmo nome (sem os números). */
+export function isBillTracked(bill: Pick<DetectedBill, 'key' | 'label'>, tasks: readonly TaskLike[]): boolean {
+  const label = normalizeCategoryText(bill.label);
+  return tasks.some(task => {
+    if (task.active === false) return false;
+    const name = normalizeCategoryText(task.description ?? '');
+    return name !== '' && (name === bill.key || name === label);
+  });
+}
+
+/**
+ * Conta de Contas a pagar para uma conta achada: todo mês, no dia típico, com
+ * o valor típico, sem lançar sozinha (o dono confirma cada pagamento, e o
+ * pagamento pode ligar o lançamento que já veio do extrato). Se já saiu neste
+ * mês, começa no próximo, para não aparecer de novo como a pagar.
+ */
+export function billToTask(bill: DetectedBill, today: string): Omit<RecurringTask, 'id'> {
+  const month = bill.status === 'paid' ? monthsBefore(today.slice(0, 7), -1) : today.slice(0, 7);
+  const day = Math.min(bill.typicalDay, daysInMonth(month));
+  return {
+    description: bill.label,
+    value: fromCentavos(bill.typicalCents as Centavos),
+    category: bill.category,
+    type: 'saida',
+    frequency: 'mensal',
+    dueDay: Math.max(1, Math.min(31, bill.typicalDay)),
+    startDate: `${month}-${String(day).padStart(2, '0')}`,
+    accountId: null,
+    cardId: null,
+    autoPost: false,
+    active: true,
+  };
 }
