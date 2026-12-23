@@ -117,7 +117,7 @@ export default function TimelineWidget({
   const chartData = useMemo(
     () =>
       activeTimeline.map(day => ({
-        date:         day.date.slice(5), // MM-DD
+        date:         `${day.date.slice(8, 10)}/${day.date.slice(5, 7)}`,
         fullDate:     day.date,
         balance:      fromCentavos(day.balanceCents),
         pessimistic:  fromCentavos(timelines.pessimistic.find(d => d.date === day.date)?.balanceCents ?? currentBalanceCents),
@@ -245,7 +245,7 @@ export default function TimelineWidget({
               tickLine={false}
               axisLine={false}
               tickFormatter={(v: number) => formatCompactCurrency(v)}
-              width={52}
+              width={64}
             />
             <Tooltip content={<CustomTooltip />} />
 

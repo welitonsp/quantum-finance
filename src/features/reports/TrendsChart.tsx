@@ -77,7 +77,7 @@ export default function TrendsChart({ transactions }: Props) {
       <h3 className="text-lg font-semibold text-quantum-fg mb-6">Tendência Histórica (6 Meses)</h3>
       <div className="h-72 w-full min-h-[288px]">
         <ResponsiveContainer width="100%" height="100%" minWidth={1} minHeight={288}>
-          <AreaChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+          <AreaChart data={chartData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
             <defs>
               <linearGradient id="colorReceitas" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="5%"  stopColor="#10b981" stopOpacity={0.3} />
@@ -92,7 +92,7 @@ export default function TrendsChart({ transactions }: Props) {
             <XAxis dataKey="name" stroke="#8b949e" fontSize={12} tickLine={false} axisLine={false} />
             <YAxis
               stroke="#8b949e" fontSize={12} tickLine={false} axisLine={false}
-              tickFormatter={(value: number) => formatCompactCurrency(value)}
+              tickFormatter={(value: number) => formatCompactCurrency(value)} width={80}
             />
             <Tooltip
               contentStyle={{ backgroundColor: '#1e1e2d', borderColor: '#30363d', borderRadius: '12px', color: '#fff' }}
