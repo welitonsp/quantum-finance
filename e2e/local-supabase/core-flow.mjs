@@ -95,15 +95,23 @@ try {
   await page.getByRole('button', { name: 'Excluir movimentação Mercado ficticio importado' }).first().click();
   await page.getByRole('button', { name: 'Apagar', exact: true }).click();
   await expect.poll(active).toBe(1);
-  assert.equal((await rows()).length, 2, 'o excluído continua guardado');
-  step('lançamento excluído pela tela.');
+  await openReview();
+  const question = dialog.getByRole('region', { name: 'Lançamentos que você já excluiu' });
+  await expect(question).toContainText('Você já excluiu 1 lançamento deste arquivo.');
+  await question.getByRole('button', { name: 'Importar de novo' }).click();
+  await approveAndImport();
+  await expect.poll(active).toBe(2);
+  assert.equal((await rows()).length, 3, 'o excluído continua guardado');
+  step('lançamento excluído volta quando a pessoa pede.');
 
   // Exclusão por período, com senha e código recentes.
   must(await client.auth.signInWithPassword({ email, password }), 'entrar de novo');
   must(await client.auth.mfa.challengeAndVerify({ factorId: factor.id, code: await stableTotp(secret) }), 'código');
-  assert.equal(must(await client.rpc('delete_my_transactions', { p_from: `${month}-01`, p_to: `${month}-01` }), 'excluir período'), 1);
-  assert.equal((await rows()).length, 1, 'fora do período nada é apagado');
-  step('exclusão por período remove os lançamentos.');
+  assert.equal(must(await client.rpc('delete_my_transactions', { p_from: `${month}-01`, p_to: `${month}-01` }), 'excluir período'), 2);
+  const logged = must(await client.from('audit_timeline').select('label').eq('entity', 'transaction_purges'), 'linha do tempo');
+  const day = `01/${month.slice(5)}/${month.slice(0, 4)}`;
+  assert.deepEqual(logged, [{ label: `2 lançamentos, de ${day} a ${day}` }]);
+  step('exclusão por período fica registrada na linha do tempo.');
 
   // 20 mil lançamentos em cinco anos.
   const TOTAL = 20_000;

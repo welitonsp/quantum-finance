@@ -42,7 +42,7 @@ import {
   EMPTY_IMPORT_STATS, CROSS_PAGE_CANDIDATE_TIMEOUT_MS,
   buildImportStats, buildImportDedupeFingerprint, scopeImportHistory,
 } from './import/importConstants';
-import { hasConflictingOFXHistory, prepareStatementRows } from './import/prepareStatementRows';
+import { hasConflictingOFXHistory, prepareStatementRows, reviewStatementWithDeleted } from './import/prepareStatementRows';
 import { processResolvedImportBatch } from './import/processResolvedImportBatch';
 import {
   cardIdFromTarget, cardTarget, competenciaForDueDate, guessInvoiceCompetencia, invoiceOptions, looksLikeCardStatement,
@@ -94,6 +94,8 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
   const [stats,               setStats]               = useState<ImportStats>(EMPTY_IMPORT_STATS);
   const [colMapState,         setColMapState]         = useState<ColMapState | null>(null);
   const [statementOverlaps, setStatementOverlaps] = useState<ParsedTransaction[]>([]);
+  /** Itens do arquivo que a pessoa já excluiu: espera a escolha antes de seguir. */
+  const [deletedBefore, setDeletedBefore] = useState<ParsedTransaction[]>([]);
   const [repeatedForPreview, setRepeatedForPreview] = useState<ParsedTransaction[]>([]);
   const [reconciliationQueue, setReconciliationQueue] = useState<ParsedTransaction[]>([]);
   const [crossPageStatus,              setCrossPageStatus]              = useState<CrossPageStatus>('idle');
@@ -161,6 +163,7 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
   /** Escolhe o destino; para cartão, já sugere a fatura do arquivo. */
   const chooseTarget = useCallback((target: string, rows: readonly ParsedTransaction[]) => {
     setTargetAccount(target);
+    setDeletedBefore([]);
     setCardImportNote(null);
     const cardId = cardIdFromTarget(target);
     const card = cardId ? activeCards.find(c => c.id === cardId) : undefined;
@@ -223,6 +226,7 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
     setReconciliationQueue([]);
     setRepeatedForPreview([]);
     setStatementOverlaps([]);
+    setDeletedBefore([]);
     setColMapState(null);
     setStats(EMPTY_IMPORT_STATS);
     setShowTaxReview(false);
@@ -364,7 +368,7 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
     }
   }, [parseFile, parseFileWithMapping, accounts, activeCards, chooseTarget]);
 
-  const prepareImport = useCallback(async () => {
+  const prepareImport = useCallback(async (deletedChoice?: 'leave' | 'restore') => {
     if (!parsedStatement || loadingAccounts) return;
     const { rows: statementRows, file } = parsedStatement;
     const accountId = targetAccount;
@@ -391,6 +395,7 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
     }
     setBalanceHasActiveCoverage(false);
     setStatementOverlaps([]);
+    setDeletedBefore([]);
     setConfirmBalance(false);
     setErrorMessage('');
     setStatus('parsing');
@@ -415,12 +420,20 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
         storedInPeriod = history.rows;
       }
       const knownHistory = [...existingTransactions, ...storedInPeriod];
-      if (hasConflictingOFXHistory(parsed, knownHistory, accountId)) {
+      // Um excluído não bloqueia o arquivo: ele entra na pergunta logo abaixo.
+      const activeHistory = knownHistory.filter(tx => tx.isDeleted !== true && !tx.deletedAt);
+      if (hasConflictingOFXHistory(parsed, activeHistory, accountId)) {
         setErrorMessage('Um lançamento deste OFX já existe nesta conta com outra data ou valor. Confira em Movimentações ou baixe um extrato corrigido. Nada foi importado nem ajustado.');
         setStatus('account_selection');
         return;
       }
-      const { fresh, duplicates, repeatedIds, overlaps } = prepareStatementRows(parsed, knownHistory, accountId);
+      const review = reviewStatementWithDeleted(parsed, knownHistory, accountId);
+      if (review.deletedBefore.length > 0 && !deletedChoice) {
+        setDeletedBefore(review.deletedBefore);
+        setStatus('account_selection');
+        return;
+      }
+      const { fresh, duplicates, repeatedIds, overlaps } = deletedChoice === 'restore' ? review.restoring : review.without;
       if (balance && accountId) {
         // O histórico do Supabase é a referência; linhas apagadas continuam
         // deduplicadas, mas não contam como cobertura para ajustar o saldo.
@@ -783,9 +796,37 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
                           {errorMessage && (
                             <p role="alert" className="text-xs text-quantum-red">{errorMessage}</p>
                           )}
+                          {deletedBefore.length > 0 ? (
+                            <section aria-label="Lançamentos que você já excluiu" className="space-y-2 rounded-xl border border-quantum-border p-3">
+                              <p role="status" className="text-sm font-semibold text-quantum-fg">
+                                {deletedBefore.length === 1
+                                  ? 'Você já excluiu 1 lançamento deste arquivo.'
+                                  : `Você já excluiu ${deletedBefore.length} lançamentos deste arquivo.`}
+                              </p>
+                              <ul className="max-h-36 space-y-1 overflow-y-auto text-xs text-quantum-fgMuted">
+                                {deletedBefore.slice(0, 50).map(tx => (
+                                  <li key={tx.id} className="break-words">
+                                    {String(tx.date).slice(0, 10).split('-').reverse().join('/')} · {tx.description} · {formatBRL(getTransactionAbsCentavos(tx))}
+                                  </li>
+                                ))}
+                              </ul>
+                              {deletedBefore.length > 50 && (
+                                <p className="text-xs text-quantum-fgMuted">Mostrando os 50 primeiros.</p>
+                              )}
+                              <div className="flex flex-wrap gap-2">
+                                <button type="button" className="btn-quantum-primary" onClick={() => void prepareImport('leave')}>
+                                  Deixar de fora
+                                </button>
+                                <button type="button" className="btn-quantum-secondary" onClick={() => void prepareImport('restore')}>
+                                  Importar de novo
+                                </button>
+                              </div>
+                            </section>
+                          ) : (
                           <button type="button" className="btn-quantum-primary" disabled={loadingAccounts} onClick={() => void prepareImport()}>
                             Conferir extrato
                           </button>
+                          )}
                         </div>
                       </motion.div>
                     )}

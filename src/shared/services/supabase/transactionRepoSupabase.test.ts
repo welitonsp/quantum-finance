@@ -233,6 +233,8 @@ describe('transactionRepoSupabase', () => {
     const res = await repo.saveAllTransactions('u1', [ofx('F1', 15232), ofx('F2', 999)]);
     expect(res).toEqual({ added: 1, duplicates: 1, invalid: 0 });
     expect(calls).toContainEqual({ op: 'in', args: ['fit_id', ['F1', 'F2']] });
+    // Excluídos não contam como repetidos: a tela já perguntou.
+    expect(calls.filter(c => c.op === 'is' && c.args[0] === 'deleted_at')).toHaveLength(2);
     const inserted = calls.find(c => c.op === 'insert')!.args[0] as Array<Record<string, unknown>>;
     expect(inserted.map(r => r['fit_id'])).toEqual(['F2']);
   });
