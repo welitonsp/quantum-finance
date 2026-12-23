@@ -38,6 +38,10 @@ vi.mock('../shared/api/firebase/index', () => ({
 }));
 
 const { mockRegisterTransaction } = vi.hoisted(() => ({ mockRegisterTransaction: vi.fn() }));
+// A tela do cartão também lê os orçamentos; aqui eles não importam.
+vi.mock('./useBudgets', () => ({
+  useBudgets: () => ({ budgets: [], insights: [], loading: false, addBudget: async () => undefined, removeBudget: async () => undefined, updateBudget: async () => undefined }),
+}));
 vi.mock('../shared/services/transactionRepo', () => ({
   transactionRepo: { createManualTransactionWithHistory: mockRegisterTransaction },
 }));

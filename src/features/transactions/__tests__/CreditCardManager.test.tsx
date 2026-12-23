@@ -24,6 +24,10 @@ vi.mock('framer-motion', async () => {
 
 const { store, payInvoice } = vi.hoisted(() => ({ store: vi.fn(), payInvoice: vi.fn() }));
 vi.mock('../../../hooks/useCreditCards', () => ({ useCreditCards: store }));
+const budgetStore = vi.hoisted(() => ({ addBudget: vi.fn(async () => undefined) }));
+vi.mock('../../../hooks/useBudgets', () => ({
+  useBudgets: () => ({ budgets: [], insights: [], loading: false, addBudget: budgetStore.addBudget, removeBudget: vi.fn(), updateBudget: vi.fn() }),
+}));
 
 const card = {
   id: 'card-1', name: 'Cartão fictício', limit: 100000, closingDay: 20, dueDay: 5,

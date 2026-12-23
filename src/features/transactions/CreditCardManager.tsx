@@ -8,6 +8,7 @@ import {
 import toast from 'react-hot-toast';
 import { FinanceWorkspaceHeader } from './components/FinanceWorkspaceHeader';
 import { useCreditCards } from '../../hooks/useCreditCards';
+import { useBudgets } from '../../hooks/useBudgets';
 import { cardsWithUnconfirmedInvoicePayments } from '../../lib/cardProjection';
 import { todayLocalISO } from '../../shared/lib/txDate';
 import { logSanitizedFirebaseError } from '../../shared/lib/firebaseErrorHandling';
@@ -333,6 +334,7 @@ export default function CreditCardManager({
 }: Props) {
   const { cards, loading, readyForEstimates, addCard, updateCard, removeCard, payInvoice } =
     useCreditCards(uid, transactions ?? []);
+  const { budgets, addBudget } = useBudgets(uid, transactions ?? []);
   const [showForm,    setShowForm]    = useState(false);
   const [editingCard, setEditingCard] = useState<CreditCardWithMetrics | null>(null);
   const [deletingId,  setDeletingId]  = useState<string | null>(null);
@@ -626,6 +628,10 @@ export default function CreditCardManager({
           todayISO={todayISO}
           onClose={() => setStatementCardId(null)}
           onPay={competencia => { setPayingMonth(competencia); setPayingCardId(statementCard.id); }}
+          budgets={budgets}
+          onCreateBudget={(category, targetCents) => addBudget({
+            category, targetAmount: fromCentavos(targetCents), month: todayISO.slice(0, 7), period: 'monthly',
+          })}
         />
       )}
 
