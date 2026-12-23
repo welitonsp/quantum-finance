@@ -25,6 +25,14 @@ insert into public.group_expense_shares (expense_id, user_id, display_name, amou
   ('9000000e-0000-0000-0000-0000000d0101', '0000000b-0000-0000-0000-0000000d0101', 'B', 10000, true),
   ('9000000e-0000-0000-0000-0000000d0101', '0000000c-0000-0000-0000-0000000d0101', 'C', 10000, false);
 
+-- Convites aceitos por B e C guardam o e-mail deles; o pendente é de quem não é membro.
+update public.group_members set email = 'b@exemplo.test' where user_id = '0000000b-0000-0000-0000-0000000d0101';
+update public.group_members set email = 'c@exemplo.test' where user_id = '0000000c-0000-0000-0000-0000000d0101';
+insert into public.group_invites (group_id, group_name, inviter_id, inviter_display_name, invitee_email, status) values
+  ('9000000a-0000-0000-0000-0000000d0101', 'Grupo fictício', '0000000a-0000-0000-0000-0000000d0101', 'A', 'b@exemplo.test', 'accepted'),
+  ('9000000a-0000-0000-0000-0000000d0101', 'Grupo fictício', '0000000a-0000-0000-0000-0000000d0101', 'A', 'c@exemplo.test', 'accepted'),
+  ('9000000a-0000-0000-0000-0000000d0101', 'Grupo fictício', '0000000a-0000-0000-0000-0000000d0101', 'A', 'e@exemplo.test', 'pending');
+
 create function pg_temp.try_delete(uid text) returns text language plpgsql as $$
 begin
   perform set_config('request.jwt.claim.sub', uid, true);
@@ -104,6 +112,10 @@ begin
       and count(*) filter (where s.user_id is null and s.display_name = 'Conta excluída') = 2
       and count(*) filter (where s.user_id = '0000000a-0000-0000-0000-0000000d0101' and s.display_name = 'A') = 1
   ) then raise exception 'GR01: histórico quitado perdido ou identificável'; end if;
+  -- O e-mail de quem saiu não fica no convite; o convite de outra pessoa continua.
+  if (select array_agg(invitee_email) from public.group_invites) is distinct from array['e@exemplo.test'] then
+    raise exception 'GR01: e-mail de conta excluída continua no convite do grupo';
+  end if;
   -- Um membro comum não herda autorização do pagador removido.
   perform set_config('request.jwt.claim.sub', '0000000d-0000-0000-0000-0000000d0101', true);
   begin
@@ -114,6 +126,21 @@ begin
   end;
 end $$;
 rollback to savepoint s_c;
+
+-- Todos os membros saem: o grupo e o histórico são apagados junto com o último.
+do $$
+declare u text;
+begin
+  foreach u in array array['0000000b', '0000000c', '0000000a', '0000000d'] loop
+    if pg_temp.try_delete(u || '-0000-0000-0000-0000000d0101') <> 'excluida' then
+      raise exception 'FALHA: % não foi excluída', u;
+    end if;
+  end loop;
+  if exists (select 1 from public.groups) or exists (select 1 from public.group_expenses)
+     or exists (select 1 from public.group_expense_shares) or exists (select 1 from public.group_invites) then
+    raise exception 'GR01: sobrou registro de grupo sem membros';
+  end if;
+end $$;
 
 rollback;
 \echo 'rls_excluir_conta_grupos: OK'

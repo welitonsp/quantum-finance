@@ -449,6 +449,10 @@ export default function DataPrivacyPanel({ uid }: Props) {
               Antes de excluir, o aplicativo baixa uma cópia dos seus dados. Confirme que o arquivo foi salvo.
               Se alguma coleção não puder ser lida, nada é excluído até você decidir.
             </p>
+            <p className="text-xs text-quantum-fgMuted">
+              Nos grupos, as despesas já quitadas continuam para os outros membros, com “Conta excluída” no lugar do seu nome.
+              A descrição escrita em cada despesa não muda.
+            </p>
             {deleteError && (
               <p role="alert" className="text-sm text-red-400">{deleteError}</p>
             )}

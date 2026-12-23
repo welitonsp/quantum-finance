@@ -56,6 +56,20 @@ revoke all on function public.gr01_remove_member() from public, anon, authentica
 create trigger gr01_remove_member before update of user_id on public.group_expense_shares
   for each row when (new.user_id is null) execute function public.gr01_remove_member();
 
+-- O convite aceito guarda o e-mail de quem entrou e os membros do grupo o leem.
+-- Quando a pessoa sai do grupo (hoje, só pela exclusão da conta), ele é apagado.
+create function public.gr01_forget_member_invites() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  delete from public.group_invites
+   where group_id = old.group_id and invitee_email = lower(btrim(old.email));
+  return null;
+end;
+$$;
+revoke all on function public.gr01_forget_member_invites() from public, anon, authenticated;
+create trigger gr01_forget_member_invites after delete on public.group_members
+  for each row execute function public.gr01_forget_member_invites();
+
 -- Comparação de autorização segura quando payer_id é NULL.
 -- Preserva a guarda MFA da migration QF-H01 e recusa uma definição inesperada.
 do $gr01$
