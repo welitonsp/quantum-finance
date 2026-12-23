@@ -7,6 +7,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 const APP_URL = 'https://quantum-finance-pi.vercel.app';
+const OTHER_SITE = 'https://site-estranho.example';
 const ATTEMPTS = 3;
 const TIMEOUT_MS = 20_000;
 
@@ -46,11 +47,16 @@ export function buildChecks({ url, key }, request) {
     }],
     ['Função da IA', async () => {
       // OPTIONS inicia a função sem login e sem gastar cota do provedor de IA.
-      const res = await request(`${url}/functions/v1/quantum-ai`, {
+      const ask = origin => request(`${url}/functions/v1/quantum-ai`, {
         method: 'OPTIONS',
-        headers: { origin: APP_URL, 'access-control-request-method': 'POST' },
+        headers: { origin, 'access-control-request-method': 'POST' },
       });
-      return res.ok ? null : `a função respondeu ${res.status}`;
+      const app = await ask(APP_URL);
+      if (!app.ok) return `a função respondeu ${app.status}`;
+      // Só o endereço do app pode usar a IA pelo navegador (supabase/functions/quantum-ai/cors.ts).
+      if (app.headers.get('access-control-allow-origin') !== APP_URL) return 'a função não libera o endereço do app';
+      const other = await ask(OTHER_SITE);
+      return other.headers.has('access-control-allow-origin') ? 'a função aceita chamadas de outros sites' : null;
     }],
   ];
 }
@@ -89,15 +95,16 @@ async function selfTest() {
   readPublicEnv(readFileSync('.env.production', 'utf8'));
 
   const js = { 'content-type': 'application/javascript' };
+  const allow = value => new Response(null, { status: 204, headers: value ? { 'access-control-allow-origin': value } : {} });
   const healthy = {
     [`${APP_URL}/`]: () => new Response('<script type="module" crossorigin src="/assets/index-a.js"></script>'),
     [`${APP_URL}/assets/index-a.js`]: () => new Response('1', { headers: js }),
     'https://banco.test/auth/v1/health': () => new Response('{}'),
     'https://banco.test/rest/v1/accounts?select=id&limit=1': () => new Response('{"code":"42501"}', { status: 401 }),
-    'https://banco.test/functions/v1/quantum-ai': () => new Response(null, { status: 204 }),
+    'https://banco.test/functions/v1/quantum-ai': init => allow(init.headers.origin === APP_URL ? APP_URL : null),
   };
   const run = async (over = {}) => runChecks(
-    buildChecks(env, async href => ({ ...healthy, ...over })[href]()), { attempts: 2, wait: async () => {} });
+    buildChecks(env, async (href, init) => ({ ...healthy, ...over })[href](init)), { attempts: 2, wait: async () => {} });
   assert.deepEqual(await run(), []);
   const names = async over => (await run(over)).map(f => f.name);
   // Página que devolve HTML no lugar do programa: tela branca para quem abre.
@@ -106,6 +113,9 @@ async function selfTest() {
   // Chave recusada também é 401, mas não é o banco respondendo.
   assert.deepEqual(await names({ 'https://banco.test/rest/v1/accounts?select=id&limit=1': () => new Response('Invalid API key', { status: 401 }) }), ['Banco de dados']);
   assert.deepEqual(await names({ 'https://banco.test/functions/v1/quantum-ai': () => new Response('', { status: 503 }) }), ['Função da IA']);
+  assert.deepEqual(await names({ 'https://banco.test/functions/v1/quantum-ai': () => allow('*') }), ['Função da IA'], 'aberta a qualquer site');
+  assert.deepEqual(await names({ 'https://banco.test/functions/v1/quantum-ai': init => allow(init.headers.origin) }), ['Função da IA'], 'devolve qualquer origem');
+  assert.deepEqual(await names({ 'https://banco.test/functions/v1/quantum-ai': () => allow(null) }), ['Função da IA'], 'app barrado');
   let calls = 0;
   assert.deepEqual(await names({ 'https://banco.test/auth/v1/health': () => new Response('', { status: ++calls === 1 ? 500 : 200 }) }), [], 'uma falha passageira não avisa');
   assert.match(report([{ name: 'Login', reason: 'x' }], 'hoje'), /uma falha[\s\S]*\*\*Login\*\*: x/);
