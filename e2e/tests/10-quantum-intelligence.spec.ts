@@ -181,12 +181,12 @@ test('Central Quantum AI e Briefing IA aguardam histórico completo', async ({ p
   const summary = page.getByRole('region', { name: 'Resumo financeiro' });
   await expect(summary.getByRole('heading', { level: 1 })).toHaveText('—');
   await expect(summary.getByLabel('Score de saúde financeira: indisponível')).toBeVisible();
-  await expect(summary.getByText('Status Operacional:', { exact: true })).toHaveCount(0);
+  await expect(summary.getByText('Situação:', { exact: true })).toHaveCount(0);
   const spending = page.getByRole('region', { name: 'Posso gastar hoje?' });
   await expect(spending.getByRole('status')).toContainText('Ainda faltam lançamentos');
   await expect(spending.getByText(/R\$/)).toHaveCount(0);
   const alerts = page.getByRole('region', { name: 'Alertas e ações urgentes' });
-  const budgets = page.getByRole('region', { name: 'Orçamentos Quânticos' });
+  const budgets = page.getByRole('region', { name: 'Orçamentos do mês' });
   await expect(alerts.getByRole('status')).toContainText('Ainda faltam lançamentos');
   await expect(alerts.getByRole('button', { name: 'Orçamento em atenção: Outros' })).toHaveCount(0);
   await expect(budgets.getByRole('status')).toContainText('Ainda faltam lançamentos');
@@ -230,7 +230,7 @@ test('Central Quantum AI e Briefing IA aguardam histórico completo', async ({ p
   await expect(spending.getByText('Estimativa após os fixos e faturas considerados abaixo; não é a previsão de fechamento do mês.', { exact: true })).toBeVisible();
   await expect(spending.getByRole('button', { name: 'Consultar projeções no Gêmeo Financeiro' })).toBeVisible();
   await expect(summary.getByRole('heading', { level: 1 })).toContainText('R$');
-  await expect(summary.getByText('Status Operacional:', { exact: true })).toBeVisible();
+  await expect(summary.getByText('Situação:', { exact: true })).toBeVisible();
   await expect(budgets.getByText(/1 categoria/)).toBeVisible();
   const requestsBeforePrivacy = briefingExpenses.length;
 

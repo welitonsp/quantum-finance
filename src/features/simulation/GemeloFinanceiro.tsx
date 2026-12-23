@@ -25,6 +25,7 @@ import { buildSimulationHistory, INVALID_SIMULATION_DATE_NOTICE, INVALID_SIMULAT
 import type { Centavos } from '../../shared/types/money';
 import { logSanitizedFirebaseError } from '../../shared/lib/firebaseErrorHandling';
 import { ModuleHeader, moduleCard } from '../../shared/components/ui/ModuleLayout';
+import MobileDisclosure from '../../shared/components/ui/MobileDisclosure';
 
 interface RechartsTooltipPayloadEntry {
   dataKey?: string | number | ((obj: unknown) => unknown);
@@ -152,9 +153,9 @@ function ChartTooltip({ active, payload, label, isPrivacyMode }: ChartTooltipPro
       <p className="font-semibold text-quantum-fg mb-2">{label as string}</p>
       <div className="space-y-1.5">
         {[
-          { color: 'bg-quantum-accent',   label: 'Otimista (P90):',   val: p90, cls: 'text-quantum-accent'   },
-          { color: 'bg-yellow-400', label: 'Provável (P50):',   val: p50, cls: 'text-yellow-400' },
-          { color: 'bg-rose-400',   label: 'Pessimista (P10):', val: p10, cls: 'text-rose-400'   },
+          { color: 'bg-quantum-accent',   label: 'Otimista:',   val: p90, cls: 'text-quantum-accent'   },
+          { color: 'bg-yellow-400', label: 'Provável:',   val: p50, cls: 'text-yellow-400' },
+          { color: 'bg-rose-400',   label: 'Pessimista:', val: p10, cls: 'text-rose-400'   },
         ].map(({ color, label: lbl, val, cls }) => (
           <div key={lbl} className="flex items-center gap-2">
             <div className={`w-2 h-2 rounded-full ${color}`} />
@@ -428,6 +429,12 @@ function GemeloFinanceiroSimulation({
   const ProbIcon = prob === null ? Dna : prob >= 60 ? ShieldCheck : AlertTriangle;
 
   const netPositive = dna.netMonthlyCents >= 0;
+  const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
+  const sourcesLabel = [
+    plural(dna.sources.recurringCount, 'recorrente', 'recorrentes'),
+    plural(dna.sources.activeDebtCount, 'dívida', 'dívidas'),
+    plural(dna.sources.cardCount, 'cartão', 'cartões'),
+  ].join(' · ');
 
   if (!canSimulate) {
     return (
@@ -467,9 +474,9 @@ function GemeloFinanceiroSimulation({
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ type: 'spring', stiffness: 300, damping: 28 }}
-      className="quantum-page-workspace max-w-[1800px] mx-auto px-4 md:px-6 py-8 space-y-6"
+      className="quantum-page-workspace max-w-[1800px] mx-auto px-4 md:px-6 py-4 sm:py-8 space-y-4 sm:space-y-6"
     >
-      <div className="flex items-start justify-between gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <ModuleHeader icon={Dna} title="Gêmeo Financeiro" subtitle="Como seu saldo pode evoluir com seus compromissos reais" />
         <button
           onClick={runSimulation}
@@ -477,11 +484,9 @@ function GemeloFinanceiroSimulation({
           className="flex items-center gap-2 px-4 py-2 bg-quantum-accent/10 hover:bg-quantum-accent/20 border border-quantum-accent/20 text-quantum-accent rounded-xl text-sm font-semibold transition-colors disabled:opacity-50"
         >
           {isCalculating ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
-          {isCalculating ? 'Calculando…' : 'Reexecutar'}
+          {isCalculating ? 'Calculando…' : 'Calcular de novo'}
         </button>
       </div>
-
-      {annualExpenses}
 
       <p className="text-sm text-quantum-fgMuted">
         Esta é uma projeção futura de cenários, não o valor disponível para gastar hoje.{' '}
@@ -490,25 +495,193 @@ function GemeloFinanceiroSimulation({
         </button>
       </p>
 
-      {/* Seção 1 — DNA Financeiro */}
-      <div className={`${moduleCard} p-6 space-y-4`}>
-        <div className="flex items-center justify-between gap-3 pb-3 border-b border-quantum-border">
-          <div className="flex items-center gap-2">
-            <Dna className="w-4 h-4 text-quantum-accent" />
-            <h3 className="text-xs font-semibold text-quantum-fg">DNA Financeiro</h3>
+      {(legacyCardNotice || closedCardNotice) && (
+        <div className="space-y-1 rounded-xl border border-quantum-border px-4 py-3 text-xs text-quantum-fgMuted">
+          {legacyCardNotice && <p>As faturas atuais e fechadas ficam fora desta projeção: o saldo de hoje pode já descontar compras no cartão.</p>}
+          {closedCardNotice && <p>Há faturas fechadas sem vencimento futuro confirmado. Saldos locais vencidos não confirmam inadimplência; confira os pagamentos no emissor.</p>}
+        </div>
+      )}
+
+      <div className="flex flex-col xl:flex-row gap-5">
+        {/* Main area */}
+        <div className="flex-1 space-y-4 min-w-0">
+          <div className={`${moduleCard} p-4 sm:p-6`}>
+            <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 sm:gap-6">
+              <div className="flex items-center gap-5">
+                <motion.div
+                  animate={{ boxShadow: prob !== null ? [`0 0 20px ${probColor.glow}`, `0 0 40px ${probColor.glow}`, `0 0 20px ${probColor.glow}`] : 'none' }}
+                  transition={{ repeat: Infinity, duration: 2.5 }}
+                  className={`hidden sm:block p-4 rounded-xl bg-quantum-card/60 border border-quantum-border ${probColor.text}`}
+                >
+                  <ProbIcon className="w-8 h-8" />
+                </motion.div>
+                <div>
+                  <p className="text-xs font-semibold text-quantum-fgMuted mb-1">Chance de não ficar no vermelho</p>
+                  <p className="text-xs text-quantum-fgMuted mb-1">Cenários em que o saldo não fica negativo hoje nem no fim de cada mês. Não mede faltas dentro do mês.</p>
+                    {isCalculating ? (
+                      <motion.div key="loading" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+                        <Loader2 className={`w-12 h-12 animate-spin ${probColor.text}`} />
+                      </motion.div>
+                    ) : (
+                      <motion.div key={prob} initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} transition={{ type: 'spring', stiffness: 350, damping: 25 }} className="flex items-baseline gap-2">
+                        <span className={`text-5xl sm:text-6xl font-semibold font-mono tabular-nums ${probColor.text}`} style={{ textShadow: `0 0 30px ${probColor.glow}` }}>
+                          {prob !== null ? <CountUp end={prob} duration={1.2} suffix="%" /> : '–'}
+                        </span>
+                        <span className={`text-lg font-semibold ${probColor.text} opacity-70`}>{probColor.label}</span>
+                      </motion.div>
+                    )}
+                </div>
+              </div>
+
+              <div className="flex w-full flex-col gap-2 sm:ml-auto sm:w-auto sm:flex-row sm:flex-wrap sm:gap-3">
+                {([
+                  { label: 'Pessimista', value: result?.p10Final, color: 'text-rose-400',   border: 'border-rose-500/20',   icon: TrendingDown },
+                  { label: 'Provável',   value: result?.p50Final, color: 'text-yellow-400', border: 'border-yellow-500/20', icon: TrendingUp   },
+                  { label: 'Otimista',   value: result?.p90Final, color: 'text-quantum-accent',   border: 'border-quantum-accent/20',   icon: TrendingUp   },
+                ] as const).map(({ label, value, color, border, icon: Icon }) => (
+                  <div key={label} className={`bg-quantum-card/60 border ${border} flex items-center justify-between gap-3 rounded-xl px-3 py-2 sm:block sm:px-4 sm:py-3 sm:min-w-[130px]`}>
+                    <div className="flex items-center gap-1.5 sm:mb-1">
+                      <Icon className={`w-3.5 h-3.5 ${color}`} />
+                      <span className="text-xs font-semibold text-quantum-fgMuted">{label}</span>
+                    </div>
+                    <p className={`text-sm font-semibold font-mono ${color}`}>
+                      {isCalculating ? '…' : value === null || value === undefined ? '–' : isPrivacyMode ? '•••••' : fmtBRL(value)}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
           </div>
-          <span className="text-xs font-mono text-quantum-fgMuted">
-            {dna.sources.recurringCount} recorrentes · {dna.sources.activeDebtCount} dívidas · {dna.sources.cardCount} cartões
-          </span>
+
+          <div className={`${moduleCard} p-4 sm:p-6`}>
+            <div className="flex items-center justify-between mb-3 sm:mb-5">
+              <div>
+                <h3 className="text-sm font-semibold text-quantum-fg">Faixa de saldos possíveis</h3>
+                <p className="text-xs text-quantum-fgMuted">Próximos {meses} meses, do cenário pessimista ao otimista</p>
+              </div>
+              <div className="hidden sm:flex items-center gap-4 text-xs text-quantum-fgMuted">
+                {([
+                  { color: 'bg-quantum-accent',   label: 'Otimista'   },
+                  { color: 'bg-yellow-400', label: 'Provável'   },
+                  { color: 'bg-rose-400',   label: 'Pessimista' },
+                ] as const).map(({ color, label }) => (
+                  <div key={label} className="flex items-center gap-1.5">
+                    <div className={`w-3 h-1.5 rounded-full ${color}`} />
+                    <span>{label}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+              {simulationFailed ? (
+                <p role="status" className="h-56 sm:h-72 flex items-center justify-center text-sm text-quantum-fgMuted">Simulação indisponível. Toque em Calcular de novo para tentar outra vez.</p>
+              ) : isCalculating || chartData.length === 0 ? (
+                <motion.div key="chart-loading" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="h-56 sm:h-72 flex flex-col items-center justify-center gap-3 text-quantum-fgMuted">
+                  <Loader2 className="w-8 h-8 animate-spin text-quantum-accent" />
+                  <span className="text-xs animate-pulse">Calculando 1.000 cenários…</span>
+                </motion.div>
+              ) : (
+                <motion.div key="chart-ready" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.4 }} className="h-56 sm:h-72">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <ComposedChart data={chartData} margin={{ top: 5, right: 10, left: 10, bottom: 5 }}>
+                      <defs>
+                        <linearGradient id="gemeloConeGradient" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%"   stopColor="rgba(148,163,184,0.15)" />
+                          <stop offset="100%" stopColor="rgba(148,163,184,0.03)" />
+                        </linearGradient>
+                      </defs>
+                      <CartesianGrid strokeDasharray="2 4" stroke="rgba(255,255,255,0.04)" />
+                      <XAxis dataKey="label" tick={{ fill: '#475569', fontSize: 10, fontFamily: 'monospace' }} axisLine={false} tickLine={false} interval="preserveStartEnd" />
+                      <YAxis
+                        tickFormatter={isPrivacyMode ? () => '••••' : (v: number) => fmtBRLShort(v)}
+                        tick={{ fill: '#475569', fontSize: 10, fontFamily: 'monospace' }}
+                        axisLine={false} tickLine={false} width={55}
+                      />
+                      <ReferenceLine y={0} stroke="rgba(255,71,87,0.3)" strokeDasharray="4 4" strokeWidth={1} />
+                      <Area type="monotone" dataKey="coneBase"   stackId="cone" fill="transparent"                stroke="none" legendType="none" isAnimationActive={false} />
+                      <Area type="monotone" dataKey="coneHeight" stackId="cone" fill="url(#gemeloConeGradient)"   stroke="none" legendType="none" isAnimationActive={false} />
+                      <Line type="monotone" dataKey="p90" stroke="#22d3ee" strokeWidth={1.5} strokeDasharray="4 3" dot={false} isAnimationActive animationDuration={800} />
+                      <Line type="monotone" dataKey="p50" stroke="#facc15" strokeWidth={2.5}                  dot={false} isAnimationActive animationDuration={900} />
+                      <Line type="monotone" dataKey="p10" stroke="#fb7185" strokeWidth={1.5} strokeDasharray="4 3" dot={false} isAnimationActive animationDuration={800} />
+                      <Tooltip
+                        content={(props) => <ChartTooltip {...props} isPrivacyMode={isPrivacyMode} />}
+                        cursor={{ stroke: 'rgba(255,255,255,0.1)', strokeWidth: 1 }}
+                      />
+                    </ComposedChart>
+                  </ResponsiveContainer>
+                </motion.div>
+              )}
+          </div>
+
+          <p className="text-xs text-quantum-fgMuted text-center px-4 leading-relaxed">
+            São 1.000 cenários simulados a partir dos seus compromissos (recorrentes, dívidas e parcelas de cartão).
+            De cada 10, 1 termina abaixo do pessimista e 1 acima do otimista. Não é recomendação financeira.
+          </p>
         </div>
 
+        {/* Seção 2 — Ajustes + Presets */}
+        <div className="xl:w-72 shrink-0 space-y-4">
+          <div className={`${moduleCard} p-4 sm:p-5`}>
+            <MobileDisclosure
+              title="Ajustes de cenário"
+              headingLevel="h3"
+              summary={`Inflação ${inflacao}% · corte ${corteDespesas}% · aumento ${aumentoSalario}% · ${meses} meses`}
+              icon={<GitCompare className="w-4 h-4 shrink-0 text-quantum-accent" />}
+            >
+            <div className="space-y-5">
+            <MacroSlider label="Inflação Anual"    value={inflacao}       min={0} max={20} unit="%"      hint="Ajusta gastos recorrentes e variáveis, sem reajustar parcelas de dívidas ou faturas já projetadas" onChange={setInflacao} />
+            <MacroSlider label="Corte de Despesas" value={corteDespesas}  min={0} max={40} unit="%"      hint="Reduz gastos recorrentes e variáveis, sem reduzir parcelas de dívidas ou faturas já projetadas" onChange={setCorteDespesas} />
+            <MacroSlider label="Aumento Salarial"  value={aumentoSalario} min={0} max={30} unit="%"      hint="Aumento aplicado à receita mensal" onChange={setAumentoSalario} />
+            <MacroSlider label="Horizonte"         value={meses}          min={6} max={60} step={6} unit=" meses" hint="Número de meses simulados" onChange={setMeses} />
+            <button
+              onClick={() => { setInflacao(DEFAULTS.inflacao); setCorteDespesas(DEFAULTS.corteDespesas); setAumentoSalario(DEFAULTS.aumentoSalario); setMeses(DEFAULTS.meses); }}
+              className="w-full py-2 text-xs font-semibold text-quantum-fgMuted hover:text-quantum-fg border border-quantum-border hover:border-quantum-border rounded-xl transition-colors"
+            >
+              Restaurar padrões
+            </button>
+            </div>
+            </MobileDisclosure>
+          </div>
+
+          {/* Seção 3 — Cenários Rápidos */}
+          <div className={`${moduleCard} p-4 sm:p-5 space-y-3`}>
+            <h3 className="text-sm font-semibold text-quantum-fg">Cenários rápidos</h3>
+            <div className="grid grid-cols-3 gap-2 xl:grid-cols-1">
+            {PRESETS.map(preset => {
+              const Icon = preset.icon;
+              return (
+                <button
+                  key={preset.label}
+                  onClick={() => applyPreset(preset)}
+                  className="w-full min-h-[44px] flex flex-col items-center gap-1 px-2 py-2.5 text-center sm:flex-row sm:gap-3 sm:px-3 sm:text-left bg-quantum-card/60 hover:bg-quantum-accent/10 border border-quantum-border hover:border-quantum-accent/20 rounded-xl transition-colors group"
+                >
+                  <Icon className="w-4 h-4 text-quantum-accent transition-transform" />
+                  <span className="text-xs font-semibold text-quantum-fg">{preset.label}</span>
+                </button>
+              );
+            })}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Base mensal: de onde sai a projeção */}
+      <div className={`${moduleCard} p-4 sm:p-6`}>
+      <MobileDisclosure
+        title="Sua base mensal"
+        headingLevel="h3"
+        summary="Renda, gastos, dívidas e cartões usados na conta"
+        icon={<Dna className="w-4 h-4 shrink-0 text-quantum-accent" />}
+        aside={<span className="text-xs font-mono text-quantum-fgMuted">{sourcesLabel}</span>}
+      >
+      <div className="space-y-4">
+        <p className="text-xs text-quantum-fgMuted sm:hidden">{sourcesLabel}</p>
         <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
           <DnaCell label="Renda Fixa"       value={dna.fixedIncomeCents}   sign="+" accent="text-emerald-400" isPrivacyMode={isPrivacyMode} Icon={ArrowUpRight} />
           <DnaCell label="Gastos Fixos"     value={dna.fixedExpensesCents} sign="-" accent="text-red-400"     isPrivacyMode={isPrivacyMode} Icon={ArrowDownRight} />
           <DnaCell label="Parcelas de dívidas"    value={dna.debtPaymentsCents}  sign="-" accent="text-orange-400"  isPrivacyMode={isPrivacyMode} Icon={ArrowDownRight} />
           <DnaCell label="Cartão (média futura)" value={dna.cardCommittedCents} sign="-" accent="text-quantum-fgMuted" isPrivacyMode={isPrivacyMode} Icon={ArrowDownRight} />
           <div className="col-span-2 bg-quantum-card/60 border border-quantum-border rounded-xl px-4 py-3 flex flex-col justify-center">
-            <span className="text-xs font-semibold text-quantum-fgMuted mb-1">Resultado Mensal Base</span>
+            <span className="text-xs font-semibold text-quantum-fgMuted mb-1">Resultado por mês</span>
             <div className="flex items-center gap-2">
               <p className={`text-lg font-semibold font-mono ${netPositive ? 'text-emerald-400' : 'text-rose-400'}`}>
                 {isPrivacyMode ? '•••••' : `= ${fmtBRL(dna.netMonthlyCents)}`}
@@ -548,16 +721,6 @@ function GemeloFinanceiroSimulation({
               Incluídas uma única vez na programação; valores a vencer neste mês entram no primeiro ponto futuro, sem modificar o saldo de hoje.
             </p>
           )}
-          {legacyCardNotice && (
-            <p className="text-xs text-quantum-fgMuted">
-              Faturas atuais e fechadas não integram esta programação: o saldo legado pode já descontar compras no cartão.
-            </p>
-          )}
-          {closedCardNotice && (
-            <p className="text-xs text-quantum-fgMuted">
-              Há faturas fechadas sem obrigação futura verificável. Saldos locais vencidos ou sem vencimento válido não confirmam inadimplência; confira os pagamentos no emissor.
-            </p>
-          )}
           {dna.debtPaymentTerms.length > 0 && (
             <p className="text-xs text-quantum-fgMuted">
               As prestações estimadas das dívidas são projetadas a partir do próximo mês, apenas pelo número de parcelas restantes. O resultado mensal base é uma referência inicial, não uma despesa permanente nem um calendário exato de vencimentos.
@@ -583,162 +746,10 @@ function GemeloFinanceiroSimulation({
           ) : null}
         </div>
       </div>
-
-      <div className="flex flex-col xl:flex-row gap-5">
-        {/* Seção 2 — Ajustes + Presets */}
-        <div className="xl:w-72 shrink-0 space-y-4">
-          <div className={`${moduleCard} p-5 space-y-5`}>
-            <div className="flex items-center gap-2 pb-3 border-b border-quantum-border">
-              <GitCompare className="w-4 h-4 text-quantum-accent" />
-              <h3 className="text-xs font-semibold text-quantum-fg">Ajustes de Cenário</h3>
-            </div>
-            <MacroSlider label="Inflação Anual"    value={inflacao}       min={0} max={20} unit="%"      hint="Ajusta gastos recorrentes e variáveis, sem reajustar parcelas de dívidas ou faturas já projetadas" onChange={setInflacao} />
-            <MacroSlider label="Corte de Despesas" value={corteDespesas}  min={0} max={40} unit="%"      hint="Reduz gastos recorrentes e variáveis, sem reduzir parcelas de dívidas ou faturas já projetadas" onChange={setCorteDespesas} />
-            <MacroSlider label="Aumento Salarial"  value={aumentoSalario} min={0} max={30} unit="%"      hint="Aumento aplicado à receita mensal" onChange={setAumentoSalario} />
-            <MacroSlider label="Horizonte"         value={meses}          min={6} max={60} step={6} unit=" meses" hint="Número de meses simulados" onChange={setMeses} />
-            <button
-              onClick={() => { setInflacao(DEFAULTS.inflacao); setCorteDespesas(DEFAULTS.corteDespesas); setAumentoSalario(DEFAULTS.aumentoSalario); setMeses(DEFAULTS.meses); }}
-              className="w-full py-2 text-xs font-semibold text-quantum-fgMuted hover:text-quantum-fg border border-quantum-border hover:border-quantum-border rounded-xl transition-colors"
-            >
-              Restaurar Padrões
-            </button>
-          </div>
-
-          {/* Seção 3 — Cenários Rápidos */}
-          <div className={`${moduleCard} p-5 space-y-3`}>
-            <h3 className="text-xs font-semibold text-quantum-fgMuted pb-2 border-b border-quantum-border">Cenários Rápidos</h3>
-            {PRESETS.map(preset => {
-              const Icon = preset.icon;
-              return (
-                <button
-                  key={preset.label}
-                  onClick={() => applyPreset(preset)}
-                  className="w-full flex items-center gap-3 px-3 py-2.5 bg-quantum-card/60 hover:bg-quantum-accent/10 border border-white/8 hover:border-quantum-accent/20 rounded-xl text-left transition-colors group"
-                >
-                  <Icon className="w-4 h-4 text-quantum-accent transition-transform" />
-                  <span className="text-xs font-semibold text-quantum-fg">{preset.label}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Main area */}
-        <div className="flex-1 space-y-4 min-w-0">
-          <div className={`${moduleCard} p-6`}>
-            <div className="flex flex-col sm:flex-row items-start sm:items-center gap-6">
-              <div className="flex items-center gap-5">
-                <motion.div
-                  animate={{ boxShadow: prob !== null ? [`0 0 20px ${probColor.glow}`, `0 0 40px ${probColor.glow}`, `0 0 20px ${probColor.glow}`] : 'none' }}
-                  transition={{ repeat: Infinity, duration: 2.5 }}
-                  className={`p-4 rounded-xl bg-quantum-card/60 border border-quantum-border ${probColor.text}`}
-                >
-                  <ProbIcon className="w-8 h-8" />
-                </motion.div>
-                <div>
-                  <p className="text-xs font-semibold text-quantum-fgMuted mb-1">Probabilidade de Sobrevivência</p>
-                  <p className="text-xs text-quantum-fgMuted mb-1">Trajetórias sem saldo negativo no início e nos fechamentos mensais. Não mede déficits dentro do mês.</p>
-                    {isCalculating ? (
-                      <motion.div key="loading" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                        <Loader2 className={`w-12 h-12 animate-spin ${probColor.text}`} />
-                      </motion.div>
-                    ) : (
-                      <motion.div key={prob} initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} transition={{ type: 'spring', stiffness: 350, damping: 25 }} className="flex items-baseline gap-2">
-                        <span className={`text-6xl font-semibold font-mono tabular-nums ${probColor.text}`} style={{ textShadow: `0 0 30px ${probColor.glow}` }}>
-                          {prob !== null ? <CountUp end={prob} duration={1.2} suffix="%" /> : '–'}
-                        </span>
-                        <span className={`text-lg font-semibold ${probColor.text} opacity-70`}>{probColor.label}</span>
-                      </motion.div>
-                    )}
-                </div>
-              </div>
-
-              <div className="flex flex-wrap gap-3 sm:ml-auto">
-                {([
-                  { label: 'Pessimista P10', value: result?.p10Final, color: 'text-rose-400',   border: 'border-rose-500/20',   icon: TrendingDown },
-                  { label: 'Provável P50',   value: result?.p50Final, color: 'text-yellow-400', border: 'border-yellow-500/20', icon: TrendingUp   },
-                  { label: 'Otimista P90',   value: result?.p90Final, color: 'text-quantum-accent',   border: 'border-quantum-accent/20',   icon: TrendingUp   },
-                ] as const).map(({ label, value, color, border, icon: Icon }) => (
-                  <div key={label} className={`bg-quantum-card/60 border ${border} rounded-xl px-4 py-3 min-w-[130px]`}>
-                    <div className="flex items-center gap-1.5 mb-1">
-                      <Icon className={`w-3.5 h-3.5 ${color}`} />
-                      <span className="text-xs font-semibold text-quantum-fgMuted">{label}</span>
-                    </div>
-                    <p className={`text-sm font-semibold font-mono ${color}`}>
-                      {isCalculating ? '…' : value === null || value === undefined ? '–' : isPrivacyMode ? '•••••' : fmtBRL(value)}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          <div className={`${moduleCard} p-6`}>
-            <div className="flex items-center justify-between mb-5">
-              <div>
-                <h3 className="text-sm font-semibold text-quantum-fg">Cone de Incerteza</h3>
-                <p className="text-xs text-quantum-fgMuted">{meses} meses · Distribuição P10 / P50 / P90</p>
-              </div>
-              <div className="hidden sm:flex items-center gap-4 text-xs text-quantum-fgMuted">
-                {([
-                  { color: 'bg-quantum-accent',   label: 'P90 Otimista'   },
-                  { color: 'bg-yellow-400', label: 'P50 Provável'   },
-                  { color: 'bg-rose-400',   label: 'P10 Pessimista' },
-                ] as const).map(({ color, label }) => (
-                  <div key={label} className="flex items-center gap-1.5">
-                    <div className={`w-3 h-1.5 rounded-full ${color}`} />
-                    <span>{label}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-              {simulationFailed ? (
-                <p role="status" className="h-72 flex items-center justify-center text-sm text-quantum-fgMuted">Simulação indisponível. Reexecute para tentar novamente.</p>
-              ) : isCalculating || chartData.length === 0 ? (
-                <motion.div key="chart-loading" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="h-72 flex flex-col items-center justify-center gap-3 text-quantum-fgMuted">
-                  <Loader2 className="w-8 h-8 animate-spin text-quantum-accent" />
-                  <span className="text-xs animate-pulse">Calculando 1.000 cenários…</span>
-                </motion.div>
-              ) : (
-                <motion.div key="chart-ready" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.4 }} className="h-72">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <ComposedChart data={chartData} margin={{ top: 5, right: 10, left: 10, bottom: 5 }}>
-                      <defs>
-                        <linearGradient id="gemeloConeGradient" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="0%"   stopColor="rgba(148,163,184,0.15)" />
-                          <stop offset="100%" stopColor="rgba(148,163,184,0.03)" />
-                        </linearGradient>
-                      </defs>
-                      <CartesianGrid strokeDasharray="2 4" stroke="rgba(255,255,255,0.04)" />
-                      <XAxis dataKey="label" tick={{ fill: '#475569', fontSize: 10, fontFamily: 'monospace' }} axisLine={false} tickLine={false} interval="preserveStartEnd" />
-                      <YAxis
-                        tickFormatter={isPrivacyMode ? () => '••••' : (v: number) => fmtBRLShort(v)}
-                        tick={{ fill: '#475569', fontSize: 10, fontFamily: 'monospace' }}
-                        axisLine={false} tickLine={false} width={55}
-                      />
-                      <ReferenceLine y={0} stroke="rgba(255,71,87,0.3)" strokeDasharray="4 4" strokeWidth={1} />
-                      <Area type="monotone" dataKey="coneBase"   stackId="cone" fill="transparent"                stroke="none" legendType="none" isAnimationActive={false} />
-                      <Area type="monotone" dataKey="coneHeight" stackId="cone" fill="url(#gemeloConeGradient)"   stroke="none" legendType="none" isAnimationActive={false} />
-                      <Line type="monotone" dataKey="p90" stroke="#22d3ee" strokeWidth={1.5} strokeDasharray="4 3" dot={false} isAnimationActive animationDuration={800} />
-                      <Line type="monotone" dataKey="p50" stroke="#facc15" strokeWidth={2.5}                  dot={false} isAnimationActive animationDuration={900} />
-                      <Line type="monotone" dataKey="p10" stroke="#fb7185" strokeWidth={1.5} strokeDasharray="4 3" dot={false} isAnimationActive animationDuration={800} />
-                      <Tooltip
-                        content={(props) => <ChartTooltip {...props} isPrivacyMode={isPrivacyMode} />}
-                        cursor={{ stroke: 'rgba(255,255,255,0.1)', strokeWidth: 1 }}
-                      />
-                    </ComposedChart>
-                  </ResponsiveContainer>
-                </motion.div>
-              )}
-          </div>
-
-          <p className="text-xs text-quantum-fgMuted text-center px-4 leading-relaxed">
-            Projeção de Monte Carlo com 1.000 cenários independentes ·
-            base construída dos seus compromissos reais (recorrentes, dívidas e parcelas de cartão).
-            Não constitui aconselhamento financeiro.
-          </p>
-        </div>
+      </MobileDisclosure>
       </div>
+
+      {annualExpenses}
     </motion.div>
   );
 }

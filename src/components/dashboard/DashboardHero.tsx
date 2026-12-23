@@ -179,7 +179,7 @@ export function DashboardHero({
             </p>
             {hasScore ? (
               <p>
-                <span className="mr-2 text-[12px] font-semibold text-[#d7eddd]">Status Operacional:</span>
+                <span className="mr-2 text-[12px] font-semibold text-[#d7eddd]">Situação:</span>
                 <span className="text-[#f5fff7]">{rec}</span>
               </p>
             ) : scoreLoading || scoreUnavailable ? null : (

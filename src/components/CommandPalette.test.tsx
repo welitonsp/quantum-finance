@@ -94,7 +94,7 @@ describe('CommandPalette — só comandos que funcionam, dentro da tela', () => 
   // O framer-motion anula translate por classe; centralizar assim tirava metade da paleta da tela.
   it('centraliza sem depender de translate', () => {
     render(<CommandPalette onNewTransaction={vi.fn()} isOpen onClose={vi.fn()} />);
-    const dialog = screen.getByRole('dialog', { name: 'Palete de Comandos' });
+    const dialog = screen.getByRole('dialog', { name: 'Paleta de Comandos' });
     expect(dialog.className).not.toContain('translate-x');
     expect(dialog).toHaveClass('inset-x-0', 'mx-auto');
   });

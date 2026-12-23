@@ -16,12 +16,12 @@ const ImportButton = lazy(() => import('../features/transactions/ImportButton'))
 const PAGE_TITLES: Record<string, string> = {
   dashboard:          'Hoje',
   history:            'Movimentações',
-  reports:            'BI & Relatórios',
+  reports:            'Relatórios',
   accounts:           'Contas',
   cards:              'Cartões de Crédito',
   recurring:          'Despesas Fixas',
   debts:              'Dívidas',
-  simulation:         'Simulação Monte Carlo',
+  simulation:         'Simulação de cenários',
   gemelo:             'Gêmeo Financeiro',
   ir:                 'Imposto de Renda',
   shopping:           'Compras Inteligentes',
@@ -295,7 +295,7 @@ export default function Header({
           <button
             onClick={onOpenCommandPalette}
             className={`${iconControl} ${neutralControl} hidden gap-1.5 px-2 lg:flex`}
-            title="Palete de Comandos (Ctrl+K)"
+            title="Paleta de Comandos (Ctrl+K)"
             aria-label="Abrir palete de comandos"
           >
             <Command className="w-3.5 h-3.5" />
