@@ -22,11 +22,14 @@ interface Props {
  * e é passado como `children`. Fundação para o MobileBottomNav (PR 6) via `bottomNav`.
  *
  * No celular, a barra inferior ocupa sua própria linha e não cobre a área rolável.
+ * Em tela muito baixa (zoom de 400%), topo, conteúdo e barra rolam juntos.
  */
 export function AppShell({ sidebar, header, children, bottomNav, pageKey }: Props) {
   const main = useRef<HTMLElement>(null);
+  const column = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (main.current) main.current.scrollTop = 0;
+    if (column.current) column.current.scrollTop = 0;
   }, [pageKey]);
 
   return (
@@ -41,10 +44,10 @@ export function AppShell({ sidebar, header, children, bottomNav, pageKey }: Prop
       </button>
       <div className="pointer-events-auto">{sidebar}</div>
 
-      <div className="flex-1 min-w-0 flex flex-col w-full overflow-hidden pointer-events-auto bg-quantum-bg">
+      <div ref={column} className="flex-1 min-w-0 flex flex-col w-full overflow-hidden short:overflow-y-auto pointer-events-auto bg-quantum-bg">
         {header}
 
-        <main ref={main} tabIndex={-1} className="focus:outline-none quantum-shell-content min-h-0 flex-1 overflow-y-auto overscroll-y-contain p-4 md:p-6 xl:p-8 2xl:px-10">
+        <main ref={main} tabIndex={-1} className="focus:outline-none quantum-shell-content min-h-0 flex-1 overflow-y-auto overscroll-y-contain short:flex-none short:overflow-visible p-4 md:p-6 xl:p-8 2xl:px-10">
           {children}
         </main>
 

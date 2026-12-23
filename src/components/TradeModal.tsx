@@ -90,7 +90,7 @@ export default function TradeModal({ isOpen, onClose, assetSymbol }: Props) {
             type="submit" disabled={isSubmitting || !quantity}
             className="w-full py-3.5 font-semibold rounded-xl transition-colors shadow-lg bg-quantum-accent text-[var(--q-on-accent)] hover:bg-quantum-accent disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            {isSubmitting ? 'A Processar...' : 'Confirmar Ordem Fictícia'}
+            {isSubmitting ? 'Processando...' : 'Confirmar Ordem Fictícia'}
           </button>
         </form>
       </div>

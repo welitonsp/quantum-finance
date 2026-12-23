@@ -23,7 +23,7 @@ Antes de abrir ou retomar um PR, leia [onde estamos e o que vem a seguir](docs/P
 ## Estado Atual — 2026-12-23
 
 - **O que vale hoje:** produção em Supabase + Vercel, dados reais em uso, login com autenticador obrigatório e folha salva pelo app. Os números e PRs das linhas de 07/2026 abaixo são históricos.
-- **Testes sobre o Supabase:** `e2e/local-supabase/` (MFA, inscrição, criar/importar/excluir lançamentos e 20 mil linhas) roda no workflow `supabase-mfa-local.yml`. Os E2E de `e2e/tests/` ainda usam o Firebase legado.
+- **Testes sobre o Supabase:** `e2e/local-supabase/` (MFA, inscrição, criar/importar/excluir lançamentos e 20 mil linhas) roda no workflow `supabase-mfa-local.yml`. Os E2E de `e2e/tests/` também usam o Supabase local, com uma conta nova por teste ([como rodar](e2e/README.md)).
 - **Monitor:** `production-monitor.yml` confere de hora em hora página, login, banco e função da IA. Abre uma issue em falha e fecha sozinho.
 - **Tempo real:** o banco emite um evento por linha. Quem ouve usa `subscribeSharedChannel` (agrupa rajadas) ou o debounce da janela de lançamentos. Nunca ligar uma consulta direto ao evento.
 - **Função `quantum-ai`:** o `cors.ts` publicado é diferente do repositório de propósito, até decisão do dono. Republicar mantendo o da produção.
@@ -103,7 +103,7 @@ Antes de abrir ou retomar um PR, leia [onde estamos e o que vem a seguir](docs/P
 - `value` legado, `uid`, `id`, `createdAt` bloqueados em deltas de history.
 - Firestore Rules alinhadas com código e deploy real; não alterar sem ampliar cobertura de emulator (`test:rules`).
 
-## Cloud Functions — 12 Callables (estado atual)
+## Cloud Functions — 12 Callables (legado Firebase, fora do app publicado)
 
 `functions/src/index.ts` define `ENFORCE_APP_CHECK = process.env.FUNCTIONS_EMULATOR !== 'true'`. Todas as callables usam `enforceAppCheck: ENFORCE_APP_CHECK` e `consumeAppCheckToken: ENFORCE_APP_CHECK`. Em produção: ON. Sob Functions Emulator: OFF (permite E2E/local sem token real).
 
@@ -124,7 +124,7 @@ Antes de abrir ou retomar um PR, leia [onde estamos e o que vem a seguir](docs/P
 
 Replay protection (`consumeAppCheckToken`) **ativo** em todas em produção.
 
-## LGPD — Estado Atual (Blaze)
+## LGPD — Firebase (legado)
 
 - `DataPrivacyService.ts`: `exportAllUserData()` + `deleteUserAccount()`.
 - `DataPrivacyPanel.tsx`: acessível via Settings na sidebar.
@@ -192,9 +192,10 @@ npm run build
 npm --prefix functions test
 npm --prefix functions run build
 
-# E2E (requer emulators rodando)
-firebase emulators:start --only auth,firestore,functions
+# E2E (Supabase local descartável, sem Docker)
+bash e2e/local-supabase/start.sh
 npm run test:e2e
+bash e2e/local-supabase/start.sh stop
 ```
 
 ## Convenções de Commit
@@ -272,7 +273,7 @@ Recorrentes (`ADD_RECURRING`/`UPDATE_RECURRING`/`DELETE_RECURRING`) permanecem *
 - **Histórico de fases e PRs:** [docs/HISTORICO-FASES.md](docs/HISTORICO-FASES.md)
 - **Decisões arquiteturais:** [docs/DECISOES-ARQUITETURA.md](docs/DECISOES-ARQUITETURA.md)
 
-## Collections Firestore
+## Collections Firestore (legado Firebase)
 
 Todas sob `/users/{userId}/`:
 
@@ -351,9 +352,9 @@ Todas sob `/users/{userId}/`:
 | `firestore.indexes.json` | Índices compostos para queries paginadas |
 | `functions/src/index.ts` | Cloud Functions (TS→`lib/`): 12 callables + 2 scheduled |
 | `functions/src/agentActionValidation.ts` | Validador puro de ações do Agente (server-trusted) |
-| `playwright.config.ts` | Config E2E: Chromium, webServer com VITE_USE_EMULATOR |
-| `e2e/tests/` | 6 suítes E2E: smoke, create, filters, import-csv, goals, agent-confirmed-mutation |
+| `playwright.config.ts` | Config E2E: Chromium, build de produção contra o Supabase local |
+| `e2e/tests/` | Suítes E2E das telas e fluxos ([lista](e2e/README.md)) |
 
 ## Hooks Presentes
 
-`useAccounts`, `useAgentAction`, `useAppLogic`, `useAuditLogs`, `useBudgets`, `useCategories`, `useCategoryRules`, `useCreditCards`, `useFinancialData`, `useFinancialKPIs`, `useFinancialMetrics`, `useForecast`, `useGoals`, `useImportActions`, `useInsightsEngine`, `useModalState`, `usePriceObservations`, `useRecurring`, `useRunningBalance`, `useShoppingLists`, `useTransactionActions`, `useTransactionHistory`, `useTransactions`, `useTransactionsPagination`
+`useAccounts`, `useAgentAction`, `useAppLogic`, `useAuditLogs`, `useBudgets`, `useCategories`, `useCategoryRules`, `useCreditCards`, `useFinancialData`, `useFinancialKPIs`, `useFinancialMetrics`, `useForecast`, `useGoals`, `useImportActions`, `useInsightsEngine`, `useModalState`, `usePriceObservations`, `useRecurring`, `useShoppingLists`, `useTransactionActions`, `useTransactionHistory`, `useTransactions`, `useTransactionsPagination`

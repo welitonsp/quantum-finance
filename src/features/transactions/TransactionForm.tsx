@@ -316,7 +316,14 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
 
   useEffect(() => {
     if (keyboardSuspended || newCatMode) return;
-    const t = setTimeout(() => descRef.current?.focus(), 120);
+    const t = setTimeout(() => {
+      const description = descRef.current;
+      const active = document.activeElement;
+      // Quem já tocou em outro campo continua nele: o foco automático atrasado
+      // fazia o valor digitado cair na descrição.
+      if (active !== description && active?.matches('input, textarea, select') && description?.form?.contains(active)) return;
+      description?.focus();
+    }, 120);
     return () => clearTimeout(t);
   }, [keyboardSuspended, newCatMode]);
 
@@ -713,7 +720,7 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
             <button type="submit" disabled={isSubmitting}
               className={`flex-[2] flex items-center justify-center gap-2 py-3 rounded-xl font-semibold text-sm transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed ${saved ? 'bg-emerald-500/20 border border-emerald-500/50 text-emerald-300' : 'btn-quantum-primary'}`}>
               {saved ? (
-                <><CheckCircle className="w-4 h-4" /> Guardado!</>
+                <><CheckCircle className="w-4 h-4" /> Salvo!</>
               ) : isSubmitting ? (
                 <><span className="w-4 h-4 border-2 border-slate-900/50 border-t-slate-900 rounded-full animate-spin" /> Salvando...</>
               ) : (

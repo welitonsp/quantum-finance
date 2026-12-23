@@ -8,7 +8,7 @@ import config from '../../tailwind.config.js';
 function baseVars(): Record<string, Record<string, string>> {
   const out: Record<string, Record<string, string>> = {};
   for (const p of config.plugins as unknown as { handler: (api: unknown) => void }[]) {
-    p.handler({ addBase: (rules: typeof out) => Object.assign(out, rules) });
+    p.handler({ addVariant: () => {}, addBase: (rules: typeof out) => Object.assign(out, rules) });
   }
   return out;
 }

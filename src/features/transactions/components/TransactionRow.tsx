@@ -7,7 +7,7 @@ import {
   Edit3, Trash2, History, AlertTriangle, Check, ShieldAlert, CreditCard, Landmark,
 } from 'lucide-react';
 import type { Transaction } from '../../../shared/types/transaction';
-import { fromCentavos, type Centavos } from '../../../shared/types/money';
+import { fromCentavos } from '../../../shared/types/money';
 import {
   getTransactionAbsCentavos,
   getTransactionOriginLabel,
@@ -18,7 +18,7 @@ import {
 } from '../../../utils/transactionUtils';
 import { formatCurrency } from '../../../utils/formatters';
 import { getCategoryStyle as catStyle } from '../../../shared/lib/categoryStyles';
-import { formatDateShort, RUNNING_BALANCE_HELP } from '../transactionGroupUtils';
+import { formatDateShort } from '../transactionGroupUtils';
 import { visibleTags } from '../tagUtils';
 import type { Names } from '../movementSearch';
 
@@ -56,7 +56,6 @@ export function whereBadgeFor(tx: Transaction, names: Names): WhereBadge | null 
 
 export interface TransactionRowProps {
   tx:                     Transaction;
-  runningBalanceCents?:   Centavos | undefined;
   isSelected:             boolean;
   onToggle:               (id: string) => void;
   onEdit:                 (tx: Transaction) => void;
@@ -69,7 +68,6 @@ export interface TransactionRowProps {
 
 export const TransactionRow = React.memo(function TransactionRow({
   tx,
-  runningBalanceCents,
   isSelected,
   onToggle,
   onEdit,
@@ -81,7 +79,6 @@ export const TransactionRow = React.memo(function TransactionRow({
   const isTransfer      = tx.type === 'transferencia';
   const cs              = catStyle(tx.category ?? 'Diversos');
   const tags            = visibleTags(tx.tags);
-  const runningIsPositive = (runningBalanceCents ?? 0) >= 0;
   const where           = whereBadgeFor(tx, useContext(TransactionNamesContext));
   // No celular a linha mostra nome, categoria, conta e valor; tocar nela abre o
   // resto (selos, acumulado e ações). A partir de `md` tudo aparece sempre.
@@ -197,7 +194,7 @@ export const TransactionRow = React.memo(function TransactionRow({
                 type="button"
                 onClick={e => { e.stopPropagation(); onInstallmentClick?.(tx); }}
                 className="relative inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-quantum-bgSecondary border border-quantum-border text-quantum-fgMuted text-xs font-semibold hover:bg-quantum-bgSecondary transition-colors"
-                title={`Parcela ${tx.installmentIndex} de ${tx.installmentCount} — clique para gerir`}
+                title={`Parcela ${tx.installmentIndex} de ${tx.installmentCount} — clique para gerenciar`}
               >
                 <CreditCard className="w-2.5 h-2.5" />
                 {tx.installmentIndex}/{tx.installmentCount}
@@ -272,19 +269,6 @@ export const TransactionRow = React.memo(function TransactionRow({
         }`}>
           {isTransfer ? '⇄ ' : isIncome ? '+' : '-'}{formatCurrency(fromCentavos(getTransactionAbsCentavos(tx)))}
         </p>
-        {runningBalanceCents !== undefined && (
-          <div
-            className={`${expanded ? '' : 'hidden md:block'} text-right leading-none`}
-            title={RUNNING_BALANCE_HELP}
-            aria-label={`Acumulado visível. ${RUNNING_BALANCE_HELP}`}
-          >
-            <p className="text-xs text-quantum-fgMuted">Acumulado visível</p>
-            <span className="sr-only">{RUNNING_BALANCE_HELP}</span>
-            <p className={`text-xs font-mono font-semibold ${runningIsPositive ? 'text-quantum-accent' : 'text-quantum-red'}`}>
-              {runningIsPositive ? '+' : ''}{formatCurrency(runningBalanceCents, { cents: true })}
-            </p>
-          </div>
-        )}
       </div>
 
       <div id={detailsId} className={`${expanded ? 'flex' : 'hidden'} relative mt-3 w-full justify-between sm:justify-end gap-1 border-t border-quantum-border pt-2 md:mt-0 md:flex md:w-auto md:border-0 md:pt-0 items-center md:gap-1 md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100 md:has-[:focus-visible]:opacity-100 transition-opacity shrink-0`}>

@@ -5,7 +5,6 @@ import { AnimatePresence } from 'framer-motion';
 import { Filter, RotateCcw, ChevronDown, Search } from 'lucide-react';
 import type { VirtualItem, Virtualizer } from '@tanstack/react-virtual';
 import type { Transaction } from '../../../shared/types/transaction';
-import type { Centavos } from '../../../shared/types/money';
 import { GroupHeader } from './GroupHeader';
 import { TransactionRow } from './TransactionRow';
 
@@ -27,7 +26,6 @@ interface TransactionListProps {
   filtered: Transaction[];
   groups: TransactionGroup[];
   activeFiltersCount: number;
-  runningBalances: Record<string, Centavos>;
   selected: Set<string>;
   onToggle: (id: string) => void;
   onEdit: (tx: Transaction) => void;
@@ -55,7 +53,6 @@ export function TransactionList({
   filtered,
   groups,
   activeFiltersCount,
-  runningBalances,
   selected,
   onToggle,
   onEdit,
@@ -143,7 +140,6 @@ export function TransactionList({
                   ) : entry?.kind === 'row' ? (
                     <TransactionRow
                       tx={entry.tx}
-                      runningBalanceCents={runningBalances[entry.tx.id]}
                       isSelected={selected.has(entry.tx.id)}
                       onToggle={onToggle}
                       onEdit={onEdit}
@@ -177,7 +173,6 @@ export function TransactionList({
                     <TransactionRow
                       key={tx.id}
                       tx={tx}
-                      runningBalanceCents={runningBalances[tx.id]}
                       isSelected={selected.has(tx.id)}
                       onToggle={onToggle}
                       onEdit={onEdit}

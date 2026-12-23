@@ -195,7 +195,7 @@ export class GeminiService {
 
     const prompt = [
       `Você é um CFO pessoal especialista em finanças pessoais brasileiras.`,
-      `Analise os dados financeiros reais do utilizador referentes aos ${periodo}:`,
+      `Analise os dados financeiros reais do usuário referentes aos ${periodo}:`,
       ``,
       `DADOS HISTÓRICOS DO PERÍODO:`,
       `• Movimento líquido acumulado dos lançamentos (não é saldo bancário): R$ ${kpis.totalBalance.toFixed(2)}`,
