@@ -217,7 +217,7 @@ export default function GemeloFinanceiro(props: Props) {
 
   // Desmontar o simulador invalida o worker e resultados do recorte anterior.
   return (
-    <section className="quantum-page-workspace max-w-[1800px] mx-auto px-4 md:px-6 py-8 space-y-4">
+    <section className="space-y-4">
       <h1 className="text-xl font-semibold text-quantum-fg">Gêmeo Financeiro</h1>
       <p role="status" className="text-sm text-quantum-fgMuted">{notice}</p>
     </section>
@@ -256,7 +256,7 @@ function GemeloFinanceiroComHistorico({
 
   if (!confirmedCashBasis && dna.cardInvoicePayments.length > 0) {
     return (
-      <section className="quantum-page-workspace max-w-[1800px] mx-auto px-4 md:px-6 py-8 space-y-4">
+      <section className="space-y-4">
         <h1 className="text-xl font-semibold text-quantum-fg">Gêmeo Financeiro</h1>
         <p role="status" className="text-sm text-quantum-fgMuted">
           Simulação pausada. O saldo legado pode já descontar parcelas futuras de cartão.
@@ -439,7 +439,7 @@ function GemeloFinanceiroSimulation({
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ type: 'spring', stiffness: 300, damping: 28 }}
-        className="quantum-page-workspace max-w-[1800px] mx-auto px-4 md:px-6 py-8 space-y-6"
+        className="space-y-6"
       >
         <ModuleHeader icon={Dna} title="Gêmeo Financeiro" subtitle="Como seu saldo pode evoluir com seus compromissos reais" />
         <div
@@ -471,7 +471,7 @@ function GemeloFinanceiroSimulation({
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ type: 'spring', stiffness: 300, damping: 28 }}
-      className="quantum-page-workspace max-w-[1800px] mx-auto px-4 md:px-6 py-4 sm:py-8 space-y-4 sm:space-y-6"
+      className="space-y-4 sm:space-y-6"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <ModuleHeader icon={Dna} title="Gêmeo Financeiro" subtitle="Como seu saldo pode evoluir com seus compromissos reais" />
@@ -501,7 +501,7 @@ function GemeloFinanceiroSimulation({
 
       <div className="flex flex-col xl:flex-row gap-4">
         {/* Main area */}
-        <div className="flex-1 space-y-4 min-w-0">
+        <div className="flex min-w-0 flex-1 flex-col gap-4 [&>div]:grow">
           <div className={`${moduleCard} p-4`}>
             <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 sm:gap-6">
               <div className="flex items-center gap-5">
@@ -606,15 +606,10 @@ function GemeloFinanceiroSimulation({
                 </motion.div>
               )}
           </div>
-
-          <p className="text-xs text-quantum-fgMuted text-center px-4 leading-relaxed">
-            São 1.000 cenários simulados a partir dos seus compromissos (recorrentes, dívidas e parcelas de cartão).
-            De cada 10, 1 termina abaixo do pessimista e 1 acima do otimista. Não é recomendação financeira.
-          </p>
         </div>
 
         {/* Seção 2 — Ajustes + Presets */}
-        <div className="xl:w-72 shrink-0 space-y-4">
+        <div className="flex shrink-0 flex-col gap-4 xl:w-72 [&>*]:grow">
           <div className={`${moduleCard} p-4`}>
             <MobileDisclosure
               title="Ajustes de cenário"
@@ -659,6 +654,11 @@ function GemeloFinanceiroSimulation({
         </div>
       </div>
 
+      <p className="text-xs text-quantum-fgMuted leading-relaxed">
+        São 1.000 cenários simulados a partir dos seus compromissos (recorrentes, dívidas e parcelas de cartão).
+        De cada 10, 1 termina abaixo do pessimista e 1 acima do otimista. Não é recomendação financeira.
+      </p>
+
       {/* Base mensal: de onde sai a projeção */}
       <div className={`${moduleCard} p-4`}>
       <MobileDisclosure
@@ -670,12 +670,12 @@ function GemeloFinanceiroSimulation({
       >
       <div className="space-y-4">
         <p className="text-xs text-quantum-fgMuted sm:hidden">{sourcesLabel}</p>
-        <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+        <div className="quantum-fill-row [--fill-min:9rem]">
           <DnaCell label="Renda Fixa"       value={dna.fixedIncomeCents}   sign="+" accent="text-emerald-400" isPrivacyMode={isPrivacyMode} Icon={ArrowUpRight} />
           <DnaCell label="Gastos Fixos"     value={dna.fixedExpensesCents} sign="-" accent="text-red-400"     isPrivacyMode={isPrivacyMode} Icon={ArrowDownRight} />
           <DnaCell label="Parcelas de dívidas"    value={dna.debtPaymentsCents}  sign="-" accent="text-orange-400"  isPrivacyMode={isPrivacyMode} Icon={ArrowDownRight} />
           <DnaCell label="Cartão (média futura)" value={dna.cardCommittedCents} sign="-" accent="text-quantum-fgMuted" isPrivacyMode={isPrivacyMode} Icon={ArrowDownRight} />
-          <div className="col-span-2 bg-quantum-bg border border-quantum-border rounded-xl px-4 py-3 flex flex-col justify-center">
+          <div className="bg-quantum-bg border border-quantum-border rounded-xl px-4 py-3 flex flex-col justify-center">
             <span className="text-xs font-semibold text-quantum-fgMuted mb-1">Resultado por mês</span>
             <div className="flex items-center gap-2">
               <p className={`text-lg font-semibold font-mono ${netPositive ? 'text-emerald-400' : 'text-rose-400'}`}>

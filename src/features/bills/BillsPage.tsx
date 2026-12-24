@@ -5,7 +5,7 @@ import { useCategories } from '../../hooks/useCategories';
 import { useRecurring } from '../../hooks/useRecurring';
 import { BottomSheet } from '../../shared/components/ui/BottomSheet';
 import {
-  ModuleEmpty, ModuleHeader, ModuleLoading, ModulePage, SummaryTile, SummaryTiles, moduleCard,
+  ModuleColumn, ModuleColumns, ModuleEmpty, ModuleHeader, ModuleLoading, ModulePage, SummaryTile, SummaryTiles, moduleCard,
   modulePrimaryButton, moduleSecondaryButton,
 } from '../../shared/components/ui/ModuleLayout';
 import { todayLocalISO } from '../../shared/lib/txDate';
@@ -131,7 +131,7 @@ export default function BillsPage({ uid, accounts, creditCards, transactions, on
         )}
       />
 
-      <div role="group" aria-label="Parte da tela" className="grid max-w-xl grid-cols-2 gap-1.5 rounded-xl border border-quantum-border bg-quantum-card p-1.5">
+      <div role="group" aria-label="Parte da tela" className="grid grid-cols-2 gap-1.5 rounded-xl border border-quantum-border bg-quantum-card p-1.5">
         {VIEWS.map(option => (
           <button key={option.id} type="button" aria-pressed={view === option.id} onClick={() => setView(option.id)}
             className={`min-h-11 rounded-lg px-2 text-sm font-semibold leading-tight transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-quantum-accent ${
@@ -166,10 +166,16 @@ export default function BillsPage({ uid, accounts, creditCards, transactions, on
               <SummaryTile label="A pagar nos próximos 35 dias" value={formatBRL(sumBills(open))} hint={groups.late.length ? 'Inclui o atrasado' : undefined} mono />
             </SummaryTiles>
           )}
-          {section('Atrasadas', groups.late, 'contas-atrasadas')}
-          {section('Para conferir', groups.check, 'contas-conferir')}
-          {section('A vencer', groups.upcoming, 'contas-a-vencer')}
-          {section('Pagas neste mês', groups.paid, 'contas-pagas')}
+          <ModuleColumns>
+            <ModuleColumn>
+              {section('Atrasadas', groups.late, 'contas-atrasadas')}
+              {section('Para conferir', groups.check, 'contas-conferir')}
+            </ModuleColumn>
+            <ModuleColumn>
+              {section('A vencer', groups.upcoming, 'contas-a-vencer')}
+              {section('Pagas neste mês', groups.paid, 'contas-pagas')}
+            </ModuleColumn>
+          </ModuleColumns>
           {bills.length === 0 && !failed && (
             <ModuleEmpty icon={CalendarCheck} message="Nenhuma conta para os próximos 35 dias." hint="Cadastre um boleto, o condomínio ou o IPTU. As faturas dos cartões e as parcelas de Dívidas aparecem aqui sozinhas." />
           )}

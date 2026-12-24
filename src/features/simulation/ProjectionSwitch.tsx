@@ -6,7 +6,7 @@ const OPTIONS = [
 /** As duas projeções respondem à mesma pergunta com bases diferentes: ficam juntas, com a base à escolha. */
 export function ProjectionSwitch({ page, onChange }: { page: string; onChange: (page: string) => void }) {
   return (
-    <div role="group" aria-label="Base da projeção" className="mx-auto mb-2 grid max-w-xl grid-cols-2 gap-1.5 rounded-xl border border-quantum-border bg-quantum-card p-1.5">
+    <div role="group" aria-label="Base da projeção" className="mb-4 grid grid-cols-2 gap-1.5 rounded-xl border border-quantum-border bg-quantum-card p-1.5">
       {OPTIONS.map(option => (
         <button
           key={option.page}

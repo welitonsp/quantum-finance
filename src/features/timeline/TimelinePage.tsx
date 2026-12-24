@@ -209,7 +209,7 @@ export default function TimelinePage({ uid, currentBalanceCents, cashBasis = fal
   if (loadingTx || loadingRec) return <LoadingPage label="Carregando timeline..." />;
 
   return (
-    <div className="quantum-page-workspace max-w-5xl mx-auto space-y-6">
+    <div className="space-y-6">
       <PageHeader
         icon={CalendarRange}
         title="Timeline Financeira"

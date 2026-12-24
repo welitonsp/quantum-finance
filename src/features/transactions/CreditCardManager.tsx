@@ -481,7 +481,7 @@ export default function CreditCardManager({
       )}
 
       {!loading && tab === 'gastos' && spendingCard && (
-        <div role="tabpanel" id="tabpanel-gastos" aria-labelledby="tab-gastos" className="mx-auto max-w-3xl space-y-4">
+        <div role="tabpanel" id="tabpanel-gastos" aria-labelledby="tab-gastos" className="space-y-4">
           {cards.length > 1 && (
             <div role="group" aria-label="Cartão dos gastos" className="flex gap-2 overflow-x-auto pb-1">
               {cards.map(card => (
@@ -526,7 +526,7 @@ export default function CreditCardManager({
           <ModuleEmpty icon={CreditCard} message="Sem cartões registrados. Adicione o primeiro cartão." />
         </motion.div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+        <div className="quantum-fill-row">
           <AnimatePresence>
             {cardsToDisplay.map(({ card, balanceToReview, openDueDate, paymentNeedsReview }, i) => (
               <motion.div
@@ -535,9 +535,11 @@ export default function CreditCardManager({
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, scale: 0.9 }}
                 transition={{ delay: i * 0.07 }}
-                className="min-w-0 space-y-3"
-              >
-                <div className={`${moduleCard} p-4 space-y-3`}>
+                >
+                <div className={`${moduleCard} h-full space-y-3 p-4`}>
+                  {/* Cartão largo (um só cadastrado): fatura de um lado, gastos e limite do outro. */}
+                  <div className="quantum-fill-row">
+                  <div className="space-y-3">
                   <div className="flex items-center gap-2">
                     <CreditCard aria-hidden="true" className="h-5 w-5 shrink-0" style={{ color: card.color ?? '#00E68A' }} />
                     <h2 className="min-w-0 break-words text-base font-semibold text-quantum-fg">{card.name}</h2>
@@ -582,7 +584,11 @@ export default function CreditCardManager({
                           <Banknote className="h-4 w-4" aria-hidden="true" /> Pagar fatura
                         </button>
                       )}
-
+                    </>
+                  )}
+                  </div>
+                  {invoicesReady && !paymentNeedsReview && (
+                    <div className="space-y-3">
                       <CardSpendingPreview card={card} transactions={transactions ?? []} todayISO={todayISO} onOpen={() => openSpending(card.id)} />
 
                       <div>
@@ -620,8 +626,9 @@ export default function CreditCardManager({
                           </div>
                         </div>
                       )}
-                    </>
+                    </div>
                   )}
+                  </div>
 
                   <dl className="grid grid-cols-3 gap-2 text-xs">
                     <div className="min-w-0">

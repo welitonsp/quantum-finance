@@ -107,7 +107,7 @@ export default function PatrimonioPage({ uid, cardInvoiceCents, liabilitiesCover
   ] as const;
 
   return (
-    <div className="quantum-page-workspace max-w-5xl mx-auto space-y-6">
+    <div className="space-y-6">
       <PageHeader
         icon={Wallet}
         title="Patrimônio"

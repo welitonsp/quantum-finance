@@ -250,7 +250,7 @@ export default function InvestmentsPage({ uid, transactions, historyCoverage, on
                   </div>
                 </section>
               )}
-              <ul className="space-y-4">{investments.map(card)}</ul>
+              <ul className="quantum-fill-row">{investments.map(card)}</ul>
               <details className="text-sm text-quantum-fgMuted">
                 <summary className="min-h-11 cursor-pointer py-3 font-medium hover:text-quantum-fg">Como é calculado</summary>
                 <p>O ganho é o saldo final menos o inicial, menos o que você aplicou, mais o que resgatou. A porcentagem compara esse ganho com o dinheiro que ficou investido, contando os dias de cada aporte. Imposto e taxa lançados no investimento já entram como desconto. Vale o saldo que você informou: se ele é bruto, o resultado também é.</p>

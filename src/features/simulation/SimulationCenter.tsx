@@ -177,7 +177,7 @@ export default function SimulationCenter({ historyCoverage, transactions, starti
     : HISTORY_NOTICES[historyCoverage];
 
   return (
-    <section className="quantum-page-workspace max-w-[1800px] mx-auto px-4 md:px-6 py-8 space-y-4">
+    <section className="space-y-4">
       <h1 className="text-xl font-semibold text-quantum-fg">{PAGE_NAMES.simulation}</h1>
       <p role="status" className="text-sm text-quantum-fgMuted">{notice}</p>
     </section>
@@ -309,7 +309,7 @@ function SimulationCenterWithHistory({ stats, startingBalanceCents: saldoCents }
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ type: 'spring', stiffness: 300, damping: 28 }}
-        className="quantum-page-workspace max-w-[1800px] mx-auto px-4 md:px-6 py-8 space-y-6"
+        className="space-y-6"
       >
         <ModuleHeader icon={FlaskConical} title={PAGE_NAMES.simulation} subtitle="1.000 cenários possíveis para o seu saldo" />
         <div
@@ -338,7 +338,7 @@ function SimulationCenterWithHistory({ stats, startingBalanceCents: saldoCents }
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ type: 'spring', stiffness: 300, damping: 28 }}
-      className="quantum-page-workspace max-w-[1800px] mx-auto px-4 md:px-6 py-4 sm:py-8 space-y-4 sm:space-y-6"
+      className="space-y-4 sm:space-y-6"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <ModuleHeader icon={FlaskConical} title={PAGE_NAMES.simulation} subtitle="1.000 cenários possíveis para o seu saldo" />
@@ -354,7 +354,7 @@ function SimulationCenterWithHistory({ stats, startingBalanceCents: saldoCents }
 
       <div className="flex flex-col xl:flex-row gap-5">
         {/* Main area */}
-        <div className="flex-1 space-y-4 min-w-0">
+        <div className="flex min-w-0 flex-1 flex-col gap-4 [&>div]:grow">
           {/* KPI */}
           <div className={`${moduleCard} p-4 sm:p-6`}>
             <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 sm:gap-6">
@@ -461,15 +461,10 @@ function SimulationCenterWithHistory({ stats, startingBalanceCents: saldoCents }
                 </motion.div>
               )}
           </div>
-
-          <p className="text-xs text-quantum-fgMuted text-center px-4 leading-relaxed">
-            São 1.000 cenários simulados a partir do seu histórico.
-            De cada 10, 1 termina abaixo do pessimista e 1 acima do otimista. Não é recomendação financeira.
-          </p>
         </div>
 
         {/* Sidebar */}
-        <div className="xl:w-72 shrink-0 space-y-4">
+        <div className="flex shrink-0 flex-col gap-4 xl:w-72 [&>*]:grow">
           <div className={`${moduleCard} p-4 sm:p-5`}>
             <MobileDisclosure
               title="Ajustes de cenário"
@@ -516,6 +511,11 @@ function SimulationCenterWithHistory({ stats, startingBalanceCents: saldoCents }
           </div>
         </div>
       </div>
+
+      <p className="text-xs text-quantum-fgMuted leading-relaxed">
+        São 1.000 cenários simulados a partir do seu histórico.
+        De cada 10, 1 termina abaixo do pessimista e 1 acima do otimista. Não é recomendação financeira.
+      </p>
     </motion.div>
   );
 }

@@ -174,7 +174,7 @@ export default function ShoppingPage({ uid, transactions = NO_TRANSACTIONS, hist
 
   if (selectedList) {
     return (
-      <div className="max-w-2xl mx-auto space-y-4">
+      <div className="space-y-4">
         <ShoppingListView
           list={selectedList}
           onBack={() => setSelectedListId(null)}
@@ -197,7 +197,7 @@ export default function ShoppingPage({ uid, transactions = NO_TRANSACTIONS, hist
   }
 
   return (
-    <div className="quantum-page-workspace max-w-3xl mx-auto space-y-6">
+    <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">

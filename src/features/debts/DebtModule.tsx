@@ -678,17 +678,19 @@ export default function DebtModule({ uid, cards, cardsStatus, transactions }: Pr
       ) : (
         <div className="space-y-3">
           <ModuleGroupTitle icon={AlertCircle}>Dívidas Ativas</ModuleGroupTitle>
-          {activeDebts.map(debt => (
-            <DebtRow
-              key={debt.id}
-              debt={debt}
-              onMarkPaid={handleMarkPaid}
-              onAbate={(d: Debt) => setAbateId(d.id)}
-              onDelete={setDebtToDelete}
-              isProcessing={processingId === debt.id}
-              historyUid={historyUid}
-            />
-          ))}
+          <div className="quantum-fill-row">
+            {activeDebts.map(debt => (
+              <DebtRow
+                key={debt.id}
+                debt={debt}
+                onMarkPaid={handleMarkPaid}
+                onAbate={(d: Debt) => setAbateId(d.id)}
+                onDelete={setDebtToDelete}
+                isProcessing={processingId === debt.id}
+                historyUid={historyUid}
+              />
+            ))}
+          </div>
         </div>
       )}
 
@@ -701,16 +703,18 @@ export default function DebtModule({ uid, cards, cardsStatus, transactions }: Pr
       {debts.filter(d => !d.active).length > 0 && (
         <div className="space-y-3">
           <ModuleGroupTitle icon={CheckCircle2} iconClassName="text-green-400">Quitadas</ModuleGroupTitle>
-          {debts.filter(d => !d.active).map(debt => (
-            <DebtRow
-              key={debt.id}
-              debt={debt}
-              onMarkPaid={handleMarkPaid}
-              onDelete={setDebtToDelete}
-              isProcessing={processingId === debt.id}
-              historyUid={historyUid}
-            />
-          ))}
+          <div className="quantum-fill-row">
+            {debts.filter(d => !d.active).map(debt => (
+              <DebtRow
+                key={debt.id}
+                debt={debt}
+                onMarkPaid={handleMarkPaid}
+                onDelete={setDebtToDelete}
+                isProcessing={processingId === debt.id}
+                historyUid={historyUid}
+              />
+            ))}
+          </div>
         </div>
       )}
 

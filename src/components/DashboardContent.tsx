@@ -813,7 +813,7 @@ export default function DashboardContent({
         <div className="space-y-6 pt-2">
         <Suspense fallback={<div className="py-10 flex justify-center"><Spinner /></div>}>
 
-      <div role="group" aria-label="O que mostrar" className="grid grid-cols-2 gap-1.5 rounded-xl border border-quantum-border bg-quantum-card/50 p-1.5 sm:max-w-md">
+      <div role="group" aria-label="O que mostrar" className="grid grid-cols-2 gap-1.5 rounded-xl border border-quantum-border bg-quantum-card/50 p-1.5">
         {([['previsao', 'Previsão'], ['evolucao', 'Evolução']] as const).map(([value, label]) => (
           <button
             type="button"

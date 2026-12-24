@@ -31,7 +31,7 @@ export default function AntiTarifaPage({ uid }: Props) {
   const baixoRisco = relatorio.tarifas.filter((t) => t.risco === 'baixo').sort(porCustoAnual);
 
   return (
-    <div className="space-y-6 p-4 max-w-3xl mx-auto">
+    <div className="space-y-6">
       {/* Cabeçalho */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
@@ -168,7 +168,7 @@ function GrupoTarifas({
           {tarifas.length}
         </span>
       </div>
-      <div className="space-y-2">
+      <div className="quantum-fill-row">
         {tarifas.map((t) => (
           <TarifaCard
             key={t.descricaoNormalizada}
