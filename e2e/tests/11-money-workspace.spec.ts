@@ -77,8 +77,10 @@ for (const { width, theme } of [{ width: 320, theme: 'dark' }, { width: 1440, th
     await expect(main.getByText('Cartão fictício P7', { exact: true })).toBeVisible();
     await expect(main.getByText(/9\.876,54/).first()).toBeVisible();
     await expect(main.getByText('Fatura atual', { exact: true })).toBeVisible();
-    await expect(main.getByText('Saldo a conferir em faturas fechadas', { exact: true })).toBeVisible();
-    await expect(main.getByText(/200,03/)).toBeVisible();
+    const pending = main.getByText('Saldo a conferir em faturas fechadas', { exact: true });
+    await expect(pending).toBeVisible();
+    await expect(pending.locator('..')).toContainText('200,03');
+    await expect(main.getByRole('button', { name: /Ver gastos/ })).toContainText('200,03');
     await expect(main.getByText('Não confirmado', { exact: true })).toHaveCount(1);
     await expect(main.getByText('Margem Segura', { exact: true })).toHaveCount(0);
     const newCard = main.getByRole('button', { name: 'Novo Cartão' });
