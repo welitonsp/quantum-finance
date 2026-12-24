@@ -278,5 +278,37 @@ begin
 end $$;
 reset role;
 
+-- financiamento SAC: parcela = saldo/faltam + juros + taxas; depósito com sobra não adianta a dívida
+insert into public.debts (id, user_id, name, total_cents, remaining_cents, interest_rate, installments, paid_installments, due_day_of_month, start_date, category, amortization, monthly_fee_cents)
+select '00000000-0000-0000-0000-0000000b15d1', '00000000-0000-0000-0000-0000000b1101', 'Imovel', 20000000, 12000000, 0.005, 200, 80, extract(day from h.d)::int, h.d, 'financiamento', 'sac', 1500 from hoje h;
+set local role authenticated;
+do $$
+declare
+  d date := (select h.d from hoje h);
+  m text := to_char((select h.d from hoje h), 'YYYY-MM');
+  imovel constant uuid := '00000000-0000-0000-0000-0000000b15d1';
+  pix uuid;
+begin
+  -- 100000 de amortização + 60000 de juros + 1500 de taxas
+  if (select (b ->> 'amount_cents')::bigint from public.my_bills() b where b ->> 'ref_id' = imovel::text and b ->> 'month' = m) is distinct from 161500 then
+    raise exception 'FALHA: parcela SAC';
+  end if;
+  insert into public.transactions (description, value_cents, type, category, date)
+  values ('PIX PROPRIO', 162000, 'saida', 'Outros', d) returning id into pix;
+  if public.pay_debt_bill(imovel, m, 162000, d, null, pix) is distinct from pix then raise exception 'FALHA: não ligou o Pix'; end if;
+  if (select remaining_cents || ':' || paid_installments from public.debts where id = imovel) is distinct from '11900000:81' then
+    raise exception 'FALHA: abate SAC';
+  end if;
+  if (select count(*) from public.transactions where description = 'Imovel') <> 0 then raise exception 'FALHA: gasto em dobro'; end if;
+  perform public.undo_debt_bill(imovel, m);
+  if (select remaining_cents || ':' || paid_installments from public.debts where id = imovel) is distinct from '12000000:80' then
+    raise exception 'FALHA: desfazer SAC';
+  end if;
+  -- pagamento bem menor que a parcela: só entra o que passa dos juros e das taxas
+  perform public.pay_debt_bill(imovel, m, 100000, d);
+  if (select remaining_cents from public.debts where id = imovel) is distinct from 11961500 then raise exception 'FALHA: parcela SAC menor'; end if;
+end $$;
+reset role;
+
 rollback;
 \echo 'OK: contas a pagar e lembrete'

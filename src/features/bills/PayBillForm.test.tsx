@@ -26,7 +26,7 @@ describe('PayBillForm', () => {
   });
 
   it('com um lançamento igual, exige a escolha e liga em vez de criar outro', async () => {
-    find.mockResolvedValue([{ id: 'tx9', description: 'BOLETO COND', date: '2026-12-19' }]);
+    find.mockResolvedValue([{ id: 'tx9', description: 'BOLETO COND', date: '2026-12-19', valueCents: 123_456 }]);
     const onPay = vi.fn().mockResolvedValue(undefined);
     render(<PayBillForm bill={bill} accounts={[]} onPay={onPay} />);
     fireEvent.click(await confirm());
@@ -35,6 +35,16 @@ describe('PayBillForm', () => {
     fireEvent.click(screen.getByLabelText(/BOLETO COND/));
     fireEvent.click(await confirm());
     await waitFor(() => expect(onPay).toHaveBeenCalledWith(expect.objectContaining({ transactionId: 'tx9', paidOn: '2026-12-19' })));
+  });
+
+  it('na parcela de dívida, liga o Pix de valor parecido e usa o valor dele', async () => {
+    find.mockResolvedValue([{ id: 'tx1', description: 'PIX PROPRIO', date: '2026-12-10', valueCents: 124_000 }]);
+    const onPay = vi.fn().mockResolvedValue(undefined);
+    render(<PayBillForm bill={{ ...bill, kind: 'divida' }} accounts={[]} onPay={onPay} />);
+    fireEvent.click(await screen.findByLabelText(/PIX PROPRIO, 10\/12, R\$\s1\.240,00/));
+    fireEvent.click(await confirm());
+    await waitFor(() => expect(onPay).toHaveBeenCalledWith(expect.objectContaining({ transactionId: 'tx1', valueCents: 124_000 })));
+    expect(find).toHaveBeenCalledWith(123_456, '2026-12-20', true);
   });
 
   it('avisa quando não deu para conferir o extrato e quando o pagamento falha', async () => {

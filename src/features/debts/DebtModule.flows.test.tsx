@@ -401,3 +401,49 @@ describe('applyDebtPayment', () => {
       .toEqual({ remainingCents: 0, paidInstallments: 2, active: false });
   });
 });
+
+describe('Controle de Dívidas — financiamento com parcela que diminui', () => {
+  const imovel = () => debt({
+    id: 'casa', name: 'Imóvel fictício', category: 'financiamento', totalCents: 20_000_000 as Centavos, remainingCents: 12_000_000 as Centavos,
+    interestRate: 0.005, installments: 200, paidInstallments: 80, amortization: 'sac', monthlyFeeCents: 1_500 as Centavos,
+  });
+
+  it('mostra a parcela separada e abate só a amortização', async () => {
+    hook.state.debts = [imovel()];
+    render(<DebtModule uid="u1" />);
+    expect(within(card('Pagamento Mensal Estimado')).getByText(money('R$ 1.615,00'))).toBeInTheDocument();
+    expect(screen.getByText(money('R$ 1.000,00 abatem a dívida e R$ 600,00 são juros, mais R$ 15,00 de seguro e taxas'))).toBeInTheDocument();
+    fireEvent.click(screen.getByTitle('Registrar pagamento'));
+    await waitFor(() => expect(hook.state.updateDebt).toHaveBeenCalledWith('casa', { paidInstallments: 81, remainingCents: 11_900_000, active: true }));
+  });
+
+  it('atualiza o saldo e as parcelas com os números do banco', async () => {
+    hook.state.debts = [imovel()];
+    render(<DebtModule uid="u1" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Atualizar saldo' }));
+    const dialog = screen.getByRole('dialog', { name: 'Atualizar saldo' });
+    fireEvent.change(within(dialog).getByLabelText('Saldo devedor (R$)'), { target: { value: '300.000,00' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Atualizar' }));
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('não pode passar do valor total');
+    fireEvent.change(within(dialog).getByLabelText('Saldo devedor (R$)'), { target: { value: '120.350,10' } });
+    fireEvent.change(within(dialog).getByLabelText('Parcelas que faltam'), { target: { value: '119' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Atualizar' }));
+    await waitFor(() => expect(hook.state.updateDebt).toHaveBeenCalledWith('casa', { remainingCents: 12_035_010, paidInstallments: 81 }));
+  });
+
+  it('cadastra com o saldo de hoje e as taxas do mês', async () => {
+    render(<DebtModule uid="u1" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Adicionar Dívida' }));
+    const fill = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    fill('Como é a parcela', 'sac');
+    fill('Nome da dívida', 'Imóvel'); fill('Credor', 'Banco'); fill('Valor total (R$)', '200.000,00');
+    fill('Taxa de juros a.m. (%)', '0,5'); fill('Nº de parcelas', '200'); fill('Parcelas já pagas', '80'); fill('Dia do vencimento', '12');
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    expect(await screen.findByText('Informe o saldo devedor de hoje')).toBeInTheDocument();
+    fill('Saldo devedor hoje (R$)', '120.000,00'); fill('Seguro e taxas por mês (R$)', '15,00');
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    await waitFor(() => expect(hook.state.addDebt).toHaveBeenCalledWith(expect.objectContaining({
+      totalCents: 20_000_000, remainingCents: 12_000_000, amortization: 'sac', monthlyFeeCents: 1_500, interestRate: 0.005, paidInstallments: 80,
+    })));
+  });
+});

@@ -119,7 +119,7 @@ export default function BillsPage({ uid, accounts, creditCards, transactions, on
   const open = [...groups.late, ...groups.upcoming];
 
   return (
-    <ModulePage>
+    <ModulePage width="full">
       <ModuleHeader
         title="Contas a pagar"
         subtitle="O que vence, o que já foi pago e tudo o que se repete."

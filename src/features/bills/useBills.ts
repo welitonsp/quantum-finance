@@ -3,10 +3,12 @@ import { getSupabase } from '../../shared/api/supabase/client';
 import { subscribeSharedChannel } from '../../shared/api/supabase/sharedChannel';
 import { notifyLocalChange, reloadWhenVisible, tableChannelName } from '../../hooks/supabase/useSupabaseTable';
 import { logSanitizedFirebaseError } from '../../shared/lib/firebaseErrorHandling';
+import { centsFromBigint } from '../../hooks/supabase/useAccountsSupabase';
+import { installmentTolerance } from '../../hooks/useDebts';
 import type { Centavos } from '../../shared/types/money';
 import { FinalInstallmentError, mapBill, type Bill } from './bills';
 
-export interface PaymentCandidate { id: string; description: string; date: string }
+export interface PaymentCandidate { id: string; description: string; date: string; valueCents: Centavos }
 
 export interface PayInput {
   valueCents: Centavos;
@@ -111,20 +113,30 @@ function shiftDays(iso: string, days: number): string {
  * Saídas do mesmo valor perto do vencimento que podem ser este pagamento (vieram
  * do extrato). Só sugere: quem decide é a pessoa. Falha de leitura é erro, porque
  * confirmar sem conferir pode duplicar o gasto.
+ *
+ * `similar` (parcela de dívida): aceita também valor até 5% diferente, feito de
+ * 20 dias antes a 10 dias depois do vencimento. É o caso de quem manda um valor
+ * redondo para a conta onde o banco debita a parcela.
  */
-export async function findPaymentCandidates(valueCents: Centavos, dueDate: string): Promise<PaymentCandidate[]> {
+export async function findPaymentCandidates(valueCents: Centavos, dueDate: string, similar = false): Promise<PaymentCandidate[]> {
   const db = getSupabase();
+  const slack = similar ? installmentTolerance(valueCents) : 0;
   const { data, error } = await db.from('transactions')
-    .select('id, description, date')
-    .eq('type', 'saida').eq('value_cents', valueCents)
+    .select('id, description, date, value_cents')
+    .eq('type', 'saida').gte('value_cents', valueCents - slack).lte('value_cents', valueCents + slack)
     .is('deleted_at', null).is('paid_invoice_month', null)
     .gte('date', shiftDays(dueDate, -20)).lte('date', shiftDays(dueDate, 60))
-    .order('date', { ascending: false }).limit(10);
+    .order('date', { ascending: false }).limit(similar ? 50 : 10);
   if (error) {
     logSanitizedFirebaseError('bills_load', error);
     throw new Error('Não foi possível conferir os lançamentos.');
   }
-  const rows = (data ?? []) as PaymentCandidate[];
+  const similarUntil = shiftDays(dueDate, 10);
+  const rows = ((data ?? []) as { id: string; description: string; date: string; value_cents: number | string }[])
+    .map((r): PaymentCandidate => ({ id: r.id, description: r.description, date: r.date, valueCents: centsFromBigint(r.value_cents) }))
+    .filter(r => r.valueCents === valueCents || r.date <= similarUntil)
+    // sort estável: entre valores igualmente próximos, vale o mais recente
+    .sort((a, b) => Math.abs(a.valueCents - valueCents) - Math.abs(b.valueCents - valueCents));
   if (rows.length === 0) return [];
   const ids = rows.map(r => r.id);
   const [recurring, debts] = await Promise.all([

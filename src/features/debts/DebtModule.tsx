@@ -1,5 +1,5 @@
 import { useState, useMemo, useCallback } from 'react';
-import { Loader2, Plus, Trash2, CheckCircle2, TrendingDown, AlertCircle, CreditCard, Target, MinusCircle } from 'lucide-react';
+import { Loader2, Plus, Trash2, CheckCircle2, TrendingDown, AlertCircle, CreditCard, Target, MinusCircle, RefreshCw } from 'lucide-react';
 import { LoadingPage } from '../../shared/components/ui';
 import {
   ModuleEmpty,
@@ -16,10 +16,10 @@ import toast from 'react-hot-toast';
 
 import {
   useDebts,
-  calcMonthlyPaymentCents,
-  calcRemainingAfterPaymentCents,
+  debtInstallment,
   daysUntilDue,
   type Debt,
+  type DebtAmortization,
   type DebtCategory,
   type DebtCreateDTO,
 } from '../../hooks/useDebts';
@@ -37,6 +37,7 @@ import { todayLocalISO } from '../../shared/lib/txDate';
 import type { CreditCardWithMetrics, Transaction } from '../../shared/types/transaction';
 import { buildCardDebts, sumCardDebts } from './cardDebts';
 import CardDebtsSection, { type CardDebtsStatus } from './CardDebtsSection';
+import DebtBalanceModal, { type DebtBalanceUpdate } from './DebtBalanceModal';
 import DebtPaymentModal, { applyDebtPayment, type DebtPaymentInput } from './DebtPaymentModal';
 import { DebtPaymentHistory, debtPaymentsEnabled, registerDebtPayment } from './debtPayments';
 import DebtImportSuggestions from './DebtImportSuggestions';
@@ -105,12 +106,18 @@ const EMPTY_FORM = {
   installments:     '',
   dueDayOfMonth:    '',
   category:         'emprestimo' as DebtCategory,
+  amortization:     'price' as DebtAmortization,
+  balanceCents:     '',   // saldo devedor de hoje (SAC)
+  feeCents:         '',   // seguro e taxas por mês (opcional)
 };
 
 function AddDebtModal({ onClose, onSave }: AddDebtModalProps) {
   const [form,     setForm]     = useState(() => ({ ...EMPTY_FORM, startDate: todayLocalISO() }));
   const [saving,   setSaving]   = useState(false);
   const [errors,   setErrors]   = useState<Record<string, string>>({});
+
+  // No SAC o saldo tem correção: total menos o já pago não dá o saldo do contrato.
+  const sac = form.amortization === 'sac';
 
   const validate = (): boolean => {
     const errs: Record<string, string> = {};
@@ -125,7 +132,23 @@ function AddDebtModal({ onClose, onSave }: AddDebtModalProps) {
       errs['totalCents'] = 'Valor inválido';
     }
     // Lote B: valor já pago e parcelas já pagas (opcionais; em branco = 0).
-    if (form.paidCents.trim() !== '' && !errs['totalCents']) {
+    if (sac && !errs['totalCents']) {
+      try {
+        const balance = toCentavos(form.balanceCents);
+        if (balance <= 0) errs['balanceCents'] = 'Informe o saldo devedor de hoje';
+        else if (balance > toCentavos(form.totalCents)) errs['balanceCents'] = 'O saldo não pode passar do valor total';
+      } catch {
+        errs['balanceCents'] = 'Informe o saldo devedor de hoje';
+      }
+    }
+    if (form.feeCents.trim() !== '') {
+      try {
+        if (toCentavos(form.feeCents) < 0) errs['feeCents'] = 'Valor não pode ser negativo';
+      } catch {
+        errs['feeCents'] = 'Valor inválido';
+      }
+    }
+    if (!sac && form.paidCents.trim() !== '' && !errs['totalCents']) {
       try {
         const paid = toCentavos(form.paidCents);
         if (paid < 0) errs['paidCents'] = 'Valor não pode ser negativo';
@@ -168,7 +191,7 @@ function AddDebtModal({ onClose, onSave }: AddDebtModalProps) {
         name:             form.name.trim(),
         creditor:         form.creditor.trim(),
         totalCents,
-        remainingCents:   (totalCents - paidCents) as Centavos,   // total menos o já pago
+        remainingCents:   sac ? toCentavos(form.balanceCents) : (totalCents - paidCents) as Centavos,   // total menos o já pago
         interestRate:     Number(form.interestRate.replace(',', '.')) / 100, // percent → rate
         installments:     parseInt(form.installments),
         paidInstallments: form.paidInstallments.trim() === '' ? 0 : Number(form.paidInstallments),
@@ -176,6 +199,8 @@ function AddDebtModal({ onClose, onSave }: AddDebtModalProps) {
         startDate:        form.startDate,
         category:         form.category,
         active:           true,
+        amortization:     form.amortization,
+        monthlyFeeCents:  form.feeCents.trim() === '' ? 0 as Centavos : toCentavos(form.feeCents),
       });
       toast.success('Dívida adicionada com sucesso.');
       onClose();
@@ -216,8 +241,24 @@ function AddDebtModal({ onClose, onSave }: AddDebtModalProps) {
           {field('name',          'Nome da dívida',      'Ex: Empréstimo pessoal Caixa')}
           {field('creditor',      'Credor',              'Ex: Banco Caixa')}
           {field('totalCents',    'Valor total (R$)',     '0,00')}
-          {field('paidCents',     'Valor já pago (R$)',   '0,00')}
+          <div>
+            <label htmlFor="amortization" className="block text-xs font-semibold text-quantum-fgMuted mb-1">Como é a parcela</label>
+            <select
+              id="amortization"
+              value={form.amortization}
+              onChange={e => setForm(f => ({ ...f, amortization: e.target.value as DebtAmortization }))}
+              className="w-full bg-quantum-bg border border-quantum-border rounded-xl px-3 py-2 text-sm text-quantum-fg focus:outline-none focus:border-quantum-accent/50"
+            >
+              <option value="price">Igual todo mês (Price)</option>
+              <option value="sac">Diminui todo mês (SAC, comum em imóveis)</option>
+            </select>
+          </div>
+          {sac
+            ? field('balanceCents', 'Saldo devedor hoje (R$)', '0,00')
+            : field('paidCents',    'Valor já pago (R$)',   '0,00')}
           {field('interestRate',  'Taxa de juros a.m. (%)', '1.85')}
+          {sac && <p className="text-xs text-quantum-fgMuted">Se o contrato mostra a taxa ao ano, divida por 12: 6% ao ano vira 0,5.</p>}
+          {field('feeCents',      'Seguro e taxas por mês (R$)', '0,00')}
           {field('installments',  'Nº de parcelas',      '12', 'number')}
           {field('paidInstallments', 'Parcelas já pagas', '0', 'number')}
           {field('dueDayOfMonth', 'Dia do vencimento',   '10', 'number')}
@@ -265,21 +306,18 @@ interface DebtRowProps {
   debt:         Debt;
   onMarkPaid:   (debt: Debt) => void;
   onAbate?:     (debt: Debt) => void;
+  onUpdateBalance?: (debt: Debt) => void;
   onDelete:     (debt: Debt) => void;
   isProcessing: boolean;
   /** Lote C: mostra o histórico de pagamentos (só no Supabase). */
   historyUid?:  string | undefined;
 }
 
-function DebtRow({ debt, onMarkPaid, onAbate, onDelete, isProcessing, historyUid }: DebtRowProps) {
+function DebtRow({ debt, onMarkPaid, onAbate, onUpdateBalance, onDelete, isProcessing, historyUid }: DebtRowProps) {
   const color     = debtStatusColor(debt);
   const progress  = debt.installments > 0 ? debt.paidInstallments / debt.installments : 0;
-  const remaining = debt.installments - debt.paidInstallments;
-  const monthlyPaymentCents = calcMonthlyPaymentCents(
-    debt.remainingCents,
-    debt.interestRate,
-    remaining > 0 ? remaining : 1,
-  );
+  const installment = debtInstallment(debt);
+  const isSac     = debt.amortization === 'sac';
   const dueDays   = daysUntilDue(debt.dueDayOfMonth);
   const dueLabel  = dueDays < 0
     ? `Venceu há ${Math.abs(dueDays)} ${dueDays === -1 ? 'dia' : 'dias'}`
@@ -315,6 +353,16 @@ function DebtRow({ debt, onMarkPaid, onAbate, onDelete, isProcessing, historyUid
               className="flex min-h-11 items-center gap-1 px-3 py-1.5 rounded-xl border border-blue-500/40 text-blue-400 hover:bg-blue-500/10 text-xs font-semibold transition-colors disabled:opacity-50"
             >
               <MinusCircle className="w-3.5 h-3.5" aria-hidden="true" /> Abater pagamento
+            </button>
+          )}
+          {!isPaid && onUpdateBalance && (
+            <button
+              type="button"
+              onClick={() => onUpdateBalance(debt)}
+              disabled={isProcessing}
+              className="flex min-h-11 items-center gap-1 px-3 py-1.5 rounded-xl text-quantum-fgMuted hover:text-quantum-fg text-xs font-semibold transition-colors disabled:opacity-50"
+            >
+              <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" /> Atualizar saldo
             </button>
           )}
           {!isPaid && (
@@ -359,15 +407,22 @@ function DebtRow({ debt, onMarkPaid, onAbate, onDelete, isProcessing, historyUid
           <span className="text-quantum-fg font-semibold">{formatBRL(debt.remainingCents)}</span> restante
         </span>
         <span>
-          Parcela: <span className="text-quantum-fg font-semibold">{formatBRL(monthlyPaymentCents)}</span>
+          Parcela: <span className="text-quantum-fg font-semibold">{formatBRL(installment.totalCents)}</span>
         </span>
         <span>
-          Juros: <span className="text-quantum-fg font-semibold">{formatPercent(debt.interestRate * 100, 2)} a.m.</span>
+          Juros: <span className="text-quantum-fg font-semibold">{isSac ? `${formatPercent(debt.interestRate * 1200, 2)} a.a.` : `${formatPercent(debt.interestRate * 100, 2)} a.m.`}</span>
         </span>
         <span className={color === 'red' ? 'text-red-400 font-semibold' : ''}>
           {dueLabel} (dia {debt.dueDayOfMonth})
         </span>
       </div>
+
+      {!isPaid && (isSac || installment.feeCents > 0) && (
+        <p className="mt-2 text-xs text-quantum-fgMuted">
+          Da próxima parcela, {formatBRL(installment.principalCents)} abatem a dívida e {formatBRL(installment.interestCents)} são juros
+          {installment.feeCents > 0 && `, mais ${formatBRL(installment.feeCents)} de seguro e taxas`}.
+        </p>
+      )}
 
       {historyUid && <DebtPaymentHistory uid={historyUid} debtId={debt.id} refreshKey={`${debt.remainingCents}:${debt.paidInstallments}`} />}
     </div>
@@ -427,8 +482,28 @@ function StrategyCard({ result, isRecommended, title }: { result: DebtStrategyRe
   );
 }
 
-function PayoffPlanner({ debts, defaultBudgetCents }: { debts: Debt[]; defaultBudgetCents: Centavos }) {
+function PayoffPlanner({ debts }: { debts: Debt[] }) {
   const [budgetRaw, setBudgetRaw] = useState('');
+
+  const inputs = useMemo<DebtStrategyInput[]>(
+    () => debts.map(d => {
+      const { totalCents, feeCents } = debtInstallment(d);
+      return {
+        id: d.id,
+        name: d.name,
+        remainingCents: d.remainingCents,
+        monthlyInterestRate: d.interestRate,
+        // seguro e taxas não abatem a dívida: ficam fora do plano
+        minPaymentCents: (totalCents - feeCents) as Centavos,
+      };
+    }),
+    [debts],
+  );
+  const defaultBudgetCents = useMemo(
+    () => inputs.reduce((sum, d) => sum + d.minPaymentCents, 0) as Centavos,
+    [inputs],
+  );
+  const sacDebts = debts.filter(d => d.amortization === 'sac');
 
   const budgetCents = useMemo<Centavos>(() => {
     if (!budgetRaw.trim()) return defaultBudgetCents;
@@ -439,20 +514,6 @@ function PayoffPlanner({ debts, defaultBudgetCents }: { debts: Debt[]; defaultBu
       return defaultBudgetCents;
     }
   }, [budgetRaw, defaultBudgetCents]);
-
-  const inputs = useMemo<DebtStrategyInput[]>(
-    () => debts.map(d => {
-      const remainingInst = Math.max(1, d.installments - d.paidInstallments);
-      return {
-        id: d.id,
-        name: d.name,
-        remainingCents: d.remainingCents,
-        monthlyInterestRate: d.interestRate,
-        minPaymentCents: calcMonthlyPaymentCents(d.remainingCents, d.interestRate, remainingInst),
-      };
-    }),
-    [debts],
-  );
 
   const comparison = useMemo(() => compareDebtStrategies(inputs, budgetCents), [inputs, budgetCents]);
 
@@ -484,6 +545,12 @@ function PayoffPlanner({ debts, defaultBudgetCents }: { debts: Debt[]; defaultBu
         <p className="text-xs text-quantum-fgMuted">
           Vazio usa o mínimo estimado ({formatBRL(defaultBudgetCents)}). Aumente para acelerar a quitação.
         </p>
+        {sacDebts.length > 0 && (
+          <p className="text-xs text-quantum-fgMuted">
+            Este plano mantém o pagamento sempre igual, sem seguro, taxas nem correção do saldo. A parcela de {sacDebts.map(d => d.name).join(', ')} diminui
+            todo mês, então a sobra adianta a dívida e o prazo aqui fica menor que o do contrato.
+          </p>
+        )}
       </div>
 
       {single ? (
@@ -528,6 +595,8 @@ export default function DebtModule({ uid, cards, cardsStatus, transactions }: Pr
     () => (abateId ? debts.find(d => d.id === abateId && d.active && d.remainingCents > 0) ?? null : null),
     [abateId, debts],
   );
+  const [balanceId,     setBalanceId]     = useState<string | null>(null);
+  const debtToUpdate = useMemo(() => (balanceId ? debts.find(d => d.id === balanceId) ?? null : null), [balanceId, debts]);
   const paymentsEnabled = debtPaymentsEnabled();
   const historyUid = paymentsEnabled && uid ? uid : undefined;
 
@@ -545,10 +614,7 @@ export default function DebtModule({ uid, cards, cardsStatus, transactions }: Pr
 
   const totalMonthlyPaymentCents = useMemo<Centavos>(() => {
     return activeDebts.reduce((sum, d) => {
-      const remaining = d.installments - d.paidInstallments;
-      if (remaining <= 0) return sum;
-      const monthly = calcMonthlyPaymentCents(d.remainingCents, d.interestRate, remaining);
-      return (sum + monthly) as Centavos;
+      return (sum + debtInstallment(d).totalCents) as Centavos;
     }, 0 as Centavos);
   }, [activeDebts]);
 
@@ -558,7 +624,20 @@ export default function DebtModule({ uid, cards, cardsStatus, transactions }: Pr
     setProcessingId(debt.id);
     try {
       const newPaid      = debt.paidInstallments + 1;
-      const newRemaining = calcRemainingAfterPaymentCents(debt.remainingCents, debt.interestRate, remaining);
+      const { principalCents } = debtInstallment(debt);
+      if (paymentsEnabled) {
+        // Pelo banco: guarda no histórico e a parcela do mês sai de Contas a pagar.
+        const result = await registerDebtPayment(uid, {
+          debtId: debt.id,
+          amountCents: principalCents,
+          countsInstallment: true,
+          paidOn: todayLocalISO(),
+          source: 'manual',
+        });
+        toast.success(result.active ? 'Pagamento registrado.' : 'Dívida quitada!');
+        return;
+      }
+      const newRemaining = (debt.remainingCents - principalCents) as Centavos;
       const isNowPaid    = newPaid >= debt.installments || newRemaining <= 0;
       await updateDebt(debt.id, {
         paidInstallments: newPaid,
@@ -572,6 +651,11 @@ export default function DebtModule({ uid, cards, cardsStatus, transactions }: Pr
     } finally {
       setProcessingId(null);
     }
+  }, [paymentsEnabled, uid, updateDebt]);
+
+  const handleUpdateBalance = useCallback(async (debt: Debt, update: DebtBalanceUpdate) => {
+    await updateDebt(debt.id, update);
+    toast.success('Saldo atualizado.');
   }, [updateDebt]);
 
   const handleAbate = useCallback(async (debt: Debt, payment: DebtPaymentInput) => {
@@ -623,7 +707,7 @@ export default function DebtModule({ uid, cards, cardsStatus, transactions }: Pr
   if (loading) return <LoadingPage label="Carregando dívidas..." />;
 
   return (
-    <ModulePage>
+    <ModulePage width="full">
       <ModuleHeader
         icon={TrendingDown}
         title="Dívidas"
@@ -684,6 +768,7 @@ export default function DebtModule({ uid, cards, cardsStatus, transactions }: Pr
               debt={debt}
               onMarkPaid={handleMarkPaid}
               onAbate={(d: Debt) => setAbateId(d.id)}
+              onUpdateBalance={(d: Debt) => setBalanceId(d.id)}
               onDelete={setDebtToDelete}
               isProcessing={processingId === debt.id}
               historyUid={historyUid}
@@ -694,7 +779,7 @@ export default function DebtModule({ uid, cards, cardsStatus, transactions }: Pr
 
       {/* Plano de quitação depois das dívidas: primeiro o que se deve, depois a estratégia */}
       {activeDebts.length > 0 && (
-        <PayoffPlanner debts={activeDebts} defaultBudgetCents={totalMonthlyPaymentCents} />
+        <PayoffPlanner debts={activeDebts} />
       )}
 
       {/* Paid-off debts */}
@@ -712,6 +797,10 @@ export default function DebtModule({ uid, cards, cardsStatus, transactions }: Pr
             />
           ))}
         </div>
+      )}
+
+      {debtToUpdate && (
+        <DebtBalanceModal debt={debtToUpdate} onClose={() => setBalanceId(null)} onConfirm={handleUpdateBalance} />
       )}
 
       {debtToDelete && (

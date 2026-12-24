@@ -87,6 +87,33 @@ test('parcela de dívida: Paguei abate o saldo e Desfazer devolve', async ({ pag
   await expect.poll(() => account.countTransactions()).toBe(0);
 });
 
+test('financiamento SAC: o Pix de valor redondo é ligado à parcela e abate só a amortização', async ({ page, account }) => {
+  const due = isoDaysFromToday(5);
+  await account.seed('debts', [{
+    name: 'Financiamento do imóvel', creditor: 'Banco fictício', total_cents: 20_000_000, remaining_cents: 12_000_000, interest_rate: 0.005, installments: 200,
+    paid_installments: 80, due_day_of_month: Number(due.slice(8)), start_date: isoDaysFromToday(-400), category: 'financiamento',
+    amortization: 'sac', monthly_fee_cents: 1_500,
+  }]);
+  await account.seedTransactions([{ description: 'PIX PROPRIO', value_cents: 162_000, date: isoDaysFromToday(0) }]);
+  await openBills(page);
+  const upcoming = page.getByTestId('contas-a-vencer');
+  await expect(upcoming).toContainText('1.615,00');
+  await upcoming.getByRole('button', { name: /Paguei Financiamento do imóvel/ }).first().click();
+  const sheet = page.getByRole('dialog');
+  await sheet.getByLabel(/PIX PROPRIO.*1\.620,00/).check();
+  await sheet.getByRole('button', { name: 'Confirmar pagamento' }).click();
+  await expect(page.getByTestId('contas-pagas')).toContainText('Financiamento do imóvel');
+  expect(await account.rows('debts')).toMatchObject([{ remaining_cents: 11_900_000, paid_installments: 81 }]);
+  expect(await account.countTransactions()).toBe(1);
+
+  await page.goto('/#/debts');
+  await expect(page.getByText(/abatem a dívida e/)).toContainText('595,00');
+  await page.getByRole('button', { name: 'Atualizar saldo' }).click();
+  await page.getByRole('dialog').getByLabel('Saldo devedor (R$)').fill('119.500,00');
+  await page.getByRole('dialog').getByRole('button', { name: 'Atualizar' }).click();
+  await expect.poll(async () => (await account.rows('debts'))[0]?.remaining_cents).toBe(11_950_000);
+});
+
 test('endereço antigo de Despesas Fixas abre a tela única; cadastra no cartão, pausa e exclui', async ({ page, account }) => {
   await account.seed('credit_cards', [{ name: 'Cartão Teste', closing_day: 5, due_day: 15 }]);
   await page.goto('/#/recurring');
