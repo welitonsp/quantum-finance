@@ -28,11 +28,11 @@ A Receita não publicou exemplo numérico do ajuste anual com o redutor até 16/
 | A26-04 | tributáveis 100.000,00; previdência oficial 14.000,00; 2 dependentes; IRRF 12.000,00 | completo: 14.000 + 4.550,16 = 18.550,16 (maior que 17.640,00); base 81.449,84; tabela 81.449,84 × 27,5% − 10.904,66 = 11.494,05; sem redução | imposto **11.494,05**, modalidade **completa**, restituição **505,95** |
 | A26-05 | 13º de 10.000,00 com IRRF 1.500,00 junto com A26-02 | 13º é tributação exclusiva: não entra na base nem no IRRF compensável | igual a A26-02; IRRF do 13º listado à parte |
 | A26-06 | tributáveis 700.000,00 | tributação mínima de altas rendas não implementada | status **blocked** |
-| A26-07 | ano-calendário 2025 | sem regra registrada | status **blocked** (não suportado) |
+| A26-07 | ano-calendário 2024 | sem regra registrada | status **blocked** (não suportado) |
 | A26-08 | tributáveis 60.000,01; sem deduções | simplificado: base 48.000,01; tabela 2.694,15; redutor 8.429,73 − 0,095575 × 60.000,01 = 2.695,23, limitado a 2.694,15 · completo: tabela 5.595,34 − 2.695,23 = 2.900,11 | imposto **0,00**, modalidade **simplificada** |
 | A26-09 | tributáveis 88.200,00; sem deduções | simplificado no teto 17.640,00; base 70.560,00; tabela 8.499,34; redutor 8.429,73 − 8.429,715 = 0,015 → 0,02 (meio para cima, com aviso) | imposto **8.499,32** (ver ponto 3 do registro) |
 | A26-10 | tributáveis 88.200,01 | acima da faixa do redutor | imposto **8.499,34**, sem redução |
-| A26-11 | ficha anual de 2025 ou de 2031 no painel | ano sem regra registrada: o painel avisa e não usa as regras de 2026 | sem simulação |
+| A26-11 | ficha anual de 2024 ou de 2027 no painel | ano sem regra registrada: o painel avisa e não usa as regras de outro ano | sem simulação |
 
 Verificação aritmética de A26-04: 81.449,84 × 0,275 = 22.398,706 → 22.398,71 (fração de centavo: aviso); 22.398,71 − 10.904,66 = 11.494,05.
 
@@ -44,8 +44,21 @@ Casos de regressão sintéticos do ajuste anual de 2026, exercício de 2027.
 | --- | --- | --- |
 | A26-12 | R$ 550.000 tributáveis, R$ 30.000 de 13º e R$ 20.000 de outros rendimentos | No limite exato, a triagem não bloqueia. Um centavo a mais bloqueia, inclusive antes da dedução de 65 anos. |
 | A26-13 | Titular R$ 590.000, candidato a dependente R$ 10.000,01 | Sem comparação ou economia estimada se o cenário conjunto está bloqueado. |
-| A26-14 | Nove meses salvos e duas fontes | Simulação parcial, sem guia nem planejamento. Não consolidar as fontes automaticamente. |
+| A26-14 | Nove meses salvos e duas fontes | Simulação parcial, sem guia nem planejamento. Não consolidar as fontes automaticamente. Com 12 meses, a pendência da segunda fonte sai quando a pessoa informa os valores dela. |
 | A26-15 | Troca de ano na ficha salva | A seleção pertence à fonte e ao ano ativos. Classificações anteriores são descartadas. |
+| A26-16 | Duas fontes de R$ 4.000,00 por mês, sem retenção em nenhuma | Soma 96.000,00; simplificado no teto 17.640,00; base 78.360,00 × 27,5% − 10.904,66 = 10.644,34; acima de 88.200,00, sem redução. Imposto a pagar **10.644,34**. |
+
+## Anual — ano-calendário 2025 (exercício 2026)
+
+Casos manuais. Sem redução da Lei 15.270/2025.
+
+| ID | Entrada | Passos | Esperado |
+| --- | --- | --- | --- |
+| A25-01 | tributáveis 100.000,00; previdência oficial 11.000,00; 1 dependente; IRRF 9.000,00 | simplificado no teto 16.754,34: base 83.245,66 × 27,5% − 10.853,78 = 12.038,78 · completo: deduções 13.275,08, base 86.724,92 → 12.995,57 | simplificada; a pagar **3.038,78** |
+| A25-02 | tributáveis 60.000,00; simplificado | base 48.000,00 × 22,5% − 8.054,97 | **2.745,03** (em 2026 seria zero) |
+| A25-03 | tributáveis 28.467,20 e 28.468,00; completo sem deduções | fronteira da faixa isenta; 28.468,00 × 7,5% − 2.135,04 = 0,06 | **0,00** e **0,06** |
+| A25-04 | tributáveis 700.000,00 | a tributação mínima só vale a partir de 2026 | não bloqueia |
+| A25-05 | proventos 65+ de 60.000,00 em 12 meses | 12 × 1.903,98 | isento **22.847,76** |
 
 ### TX01 · TAX-019–021 · Conferência familiar
 

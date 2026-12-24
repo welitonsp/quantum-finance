@@ -54,7 +54,7 @@ export interface PlanningInput {
 const PLANALTO_9250 = 'https://www.planalto.gov.br/ccivil_03/leis/l9250compilado.htm';
 const PLANALTO_9532 = 'https://www.planalto.gov.br/ccivil_03/leis/l9532.htm';
 
-const REF_MODALITY: PlanReference = { norm: 'Lei 9.250/1995 (red. Lei 15.270/2025)', provision: 'art. 10 (desconto simplificado) e art. 8º (deduções)', url: PLANALTO_9250 };
+const REF_MODALITY: PlanReference = { norm: 'Lei 9.250/1995', provision: 'art. 10 (desconto simplificado) e art. 8º (deduções)', url: PLANALTO_9250 };
 const REF_DEPENDENT: PlanReference = { norm: 'Lei 9.250/1995', provision: 'art. 35 (quem pode ser dependente) e art. 8º, II, c (dedução)', url: PLANALTO_9250 };
 const REF_PGBL: PlanReference = { norm: 'Lei 9.532/1997 (red. Lei 10.887/2004)', provision: 'art. 11, caput e § 5º (teto de 12% e exceção para aposentados e pensionistas)', url: PLANALTO_9532 };
 

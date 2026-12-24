@@ -6,6 +6,8 @@
  * Valores em centavos inteiros; alíquotas e coeficientes como texto decimal exato.
  */
 
+import { RULES_2025 } from './rules2025';
+
 export type TaxRuleStatus = 'ACTIVE';
 
 export interface TaxLegalReference {
@@ -33,30 +35,36 @@ export interface ReductionRule {
   coefficient: string;
 }
 
+export interface MonthlyRules {
+  brackets: readonly ProgressiveBracket[];
+  reduction: ReductionRule;
+  simplifiedDiscountCents: number;
+  dependentCents: number;
+  /** Parcela isenta mensal de aposentadoria, reserva remunerada ou reforma a partir dos 65 anos. */
+  retirement65ExemptionCents: number;
+}
+
 export interface TaxRuleSet {
   calendarYear: number;
   fiscalYear: number;
   version: string;
   status: TaxRuleStatus;
-  monthly: {
-    brackets: readonly ProgressiveBracket[];
-    reduction: ReductionRule;
-    simplifiedDiscountCents: number;
-    dependentCents: number;
-    /** Parcela isenta mensal de aposentadoria, reserva remunerada ou reforma a partir dos 65 anos. */
-    retirement65ExemptionCents: number;
-  };
+  /** null = retenção mensal do ano não suportada. */
+  monthly: MonthlyRules | null;
   annual: {
     brackets: readonly ProgressiveBracket[];
-    reduction: ReductionRule;
+    /** Redução da Lei 15.270/2025; null antes de 2026. */
+    reduction: ReductionRule | null;
     simplifiedRate: string;
     simplifiedCapCents: number;
     dependentCents: number;
     educationCapPerPersonCents: number;
     /** Previdência complementar (PGBL/fundos): teto sobre os rendimentos tributáveis do ajuste. */
     privatePensionCapRate: string;
-    /** Acima disto vale a tributação mínima de altas rendas, ainda não implementada. */
-    highIncomeBlockAboveCents: number;
+    /** Parcela isenta de 65 anos por mês de direito, somada no ajuste. */
+    retirement65MonthlyExemptionCents: number;
+    /** Acima disto vale a tributação mínima de altas rendas, ainda não implementada; null antes de 2026. */
+    highIncomeBlockAboveCents: number | null;
   };
   references: readonly TaxLegalReference[];
 }
@@ -70,7 +78,7 @@ const PLANALTO_9532 = 'https://www.planalto.gov.br/ccivil_03/leis/l9532.htm';
 const RFB_2026 = 'https://www.gov.br/receitafederal/pt-br/assuntos/meu-imposto-de-renda/tabelas/2026';
 const VERIFIED = '2026-12-16';
 
-export const RULES_2026: TaxRuleSet = Object.freeze({
+export const RULES_2026: TaxRuleSet & { monthly: MonthlyRules } = Object.freeze({
   calendarYear: 2026,
   fiscalYear: 2027,
   version: 'irpf-2026.3',
@@ -108,6 +116,7 @@ export const RULES_2026: TaxRuleSet = Object.freeze({
     dependentCents: 227_508,
     educationCapPerPersonCents: 356_150,
     privatePensionCapRate: '0.12',
+    retirement65MonthlyExemptionCents: 190_398,
     highIncomeBlockAboveCents: 60_000_000,
   },
   references: [
@@ -127,11 +136,20 @@ export const RULES_2026: TaxRuleSet = Object.freeze({
     { ruleId: 'irpf.2026.anual.deducoes', norm: 'Lei 9.250/1995', provision: 'art. 8º, II, a, d, f (saúde, previdência oficial, pensão alimentícia)', url: PLANALTO_9250, verifiedOn: VERIFIED },
     { ruleId: 'irpf.2026.anual.previdencia_complementar', norm: 'Lei 9.532/1997 (red. Lei 10.887/2004)', provision: 'art. 11, caput e § 5º (12% dos tributáveis do ajuste, dispensa de contribuição para aposentados e pensionistas do RGPS/RPPS)', url: PLANALTO_9532, verifiedOn: '2026-12-21' },
   ],
-}) as TaxRuleSet;
+}) as TaxRuleSet & { monthly: MonthlyRules };
 
 export const DEFAULT_IR_CALENDAR_YEAR = 2026;
 
-const RULES_BY_YEAR: Readonly<Record<number, TaxRuleSet>> = { 2026: RULES_2026 };
+const RULES_BY_YEAR: Readonly<Record<number, TaxRuleSet>> = { 2025: RULES_2025, 2026: RULES_2026 };
+
+/**
+ * Anos oferecidos na simulação. 2027 aparece para explicar por que ainda não há cálculo:
+ * a Receita não publicou a tabela, e repetir a de 2026 seria presumir que nada mudou.
+ */
+export const IR_CALENDAR_YEARS: readonly number[] = [2027, 2026, 2025];
+
+/** Última conferência da lista de tabelas da Receita, sem a de 2027 (dd/mm/aaaa). */
+export const RULES_CHECKED_ON = '23/12/2026';
 
 /** Regra homologada do ano-calendário, ou null quando o ano não é suportado. */
 export function rulesFor(calendarYear: number): TaxRuleSet | null {
