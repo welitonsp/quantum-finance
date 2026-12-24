@@ -1,4 +1,4 @@
-import { useMemo, useCallback, useEffect, useState, lazy, Suspense } from 'react';
+import { useMemo, useCallback, useEffect, useState, lazy, Suspense, type ComponentProps } from 'react';
 import { motion } from 'framer-motion';
 import {
   AlertTriangle,
@@ -61,6 +61,10 @@ import { buildSpendingPace } from '../lib/spendingPace';
 import { usePayrollPayments } from '../features/remuneracao/usePayrollReference';
 import { UpcomingEventsStrip } from './dashboard/UpcomingEventsStrip';
 import { OverdueBillsNotice } from '../features/bills/OverdueBillsNotice';
+import { StaleStatementsNotice } from '../features/home/StaleStatementsNotice';
+import type { StatementSource } from '../features/home/model/staleStatements';
+import type { UserCategoryRule } from '../hooks/useCategoryRules';
+const ImportButton = lazy(() => import('../features/transactions/ImportButton'));
 import { DATA_BACKEND } from '../shared/config/backend';
 import { CrisisModeCard } from './dashboard/CrisisModeCard';
 import { PatrimonioHeroCard } from './dashboard/PatrimonioHeroCard';
@@ -108,6 +112,9 @@ interface Props {
   historyCoverage?: 'loading' | 'partial' | 'filtered' | 'unavailable' | 'complete';
   historyLoadingMore?: boolean;
   onLoadMoreHistory?: () => Promise<void>;
+  /** Importa o extrato (mesmo fluxo de Movimentações); liga o botão do aviso de extrato atrasado. */
+  onBatchImport?: ComponentProps<typeof ImportButton>['onImportTransactions'];
+  userRules?: UserCategoryRule[];
 }
 
 const PERIOD_FORMATTER = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' });
@@ -160,6 +167,8 @@ export default function DashboardContent({
   historyCoverage = 'loading',
   historyLoadingMore = false,
   onLoadMoreHistory,
+  onBatchImport,
+  userRules,
 }: Props) {
   const { currentMonth, currentYear, setCurrentPage, setCurrentMonth, setCurrentYear } = useNavigation();
   const payrollPayments = usePayrollPayments(user?.uid ?? '', recurringTasks, view === 'resumo');
@@ -203,6 +212,14 @@ export default function DashboardContent({
     : null;
 
   const historyReady = historyCoverage === 'complete';
+  const statementSources = useMemo<StatementSource[]>(() => [
+    ...accounts
+      .filter(a => a.type === 'corrente' || a.type === 'poupanca')
+      .map(a => ({ kind: 'account' as const, id: a.id, name: a.name })),
+    ...creditCards
+      .filter(c => c.active !== false)
+      .map(c => ({ kind: 'card' as const, id: c.id, name: c.name })),
+  ], [accounts, creditCards]);
   const todayISO = todayLocalISO();
   const cardsWithUnconfirmedPayment = useMemo(
     () => historyReady ? cardsWithUnconfirmedInvoicePayments(txSet, todayISO) : new Set<string>(),
@@ -555,6 +572,25 @@ export default function DashboardContent({
       {DATA_BACKEND === 'supabase' && user?.uid && (
         <OverdueBillsNotice uid={user.uid} onOpen={() => setCurrentPage('contas-a-pagar')} />
       )}
+
+      {/* Extrato atrasado: conta ou cartão há mais de 7 dias sem lançamento novo */}
+      <StaleStatementsNotice
+        transactions={allTransactions}
+        sources={statementSources}
+        todayISO={todayISO}
+        ready={historyReady}
+        importAction={onBatchImport && user?.uid ? (
+          <Suspense fallback={null}>
+            <ImportButton
+              uid={user.uid}
+              existingTransactions={allTransactions}
+              {...(userRules ? { userRules } : {})}
+              onImportTransactions={onBatchImport}
+              showLabel
+            />
+          </Suspense>
+        ) : undefined}
+      />
 
       {/* Modo crise — condicional, substitui/complementa SpendingPower em danger */}
       {hasFinancialData && spendingPowerNotice === null && spendingPower.zone === 'danger' && (

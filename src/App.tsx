@@ -573,6 +573,8 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                     briefingAllowed={!isPrivacyMode && !aiConsentLoading && aiConsentGranted}
                     historyCoverage={historyCoverage}
                     historyLoadingMore={isLoadingMore}
+                    onBatchImport={handleImport}
+                    userRules={userCategoryRules}
                     onLoadMoreHistory={loadMoreTransactions}
                     monthlyTotalsStatus={
                       DATA_BACKEND === 'supabase' && (activeModule !== 'geral' || !serverTotals)
