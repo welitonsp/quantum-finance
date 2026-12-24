@@ -202,9 +202,4 @@ describe('HistoryPage — Revisar Diversos', () => {
     await waitFor(() => expect(onRemoveRule).toHaveBeenCalledWith('r9'));
     expect(onBulkUpdate).toHaveBeenLastCalledWith([list[0]!.id, list[1]!.id], { category: 'Diversos' });
   });
-
-  it('fica escondida no modo privacidade', () => {
-    renderPage({ hideDiversosReview: true });
-    expect(screen.queryByTestId('diversos-review-queue')).not.toBeInTheDocument();
-  });
 });

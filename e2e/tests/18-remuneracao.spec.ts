@@ -75,10 +75,10 @@ test('confere duas páginas no RHNet sem persistir e recusa leitura parcial', as
 
   await select(fixture());
   await expect(section.getByRole('status')).toHaveText('Totais conferidos até o centavo.');
-  await page.getByRole('banner').getByRole('button', { name: 'Ativar modo privacidade' }).click();
-  await expect(section.getByRole('group', { name: 'Rubricas conferidas' })).toHaveCount(0);
-  await page.getByRole('banner').getByRole('button', { name: 'Desativar modo privacidade' }).click();
-  await expect(section.getByRole('group', { name: 'Rubricas conferidas' })).toHaveCount(0);
+  await page.getByRole('banner').getByRole('button', { name: 'Esconder valores' }).click();
+  await expect(section.getByRole('group', { name: 'Rubricas conferidas' })).not.toContainText(/R\$\s*-?\d|\d,\d{2}(?!\d|%)/);
+  await page.getByRole('banner').getByRole('button', { name: 'Mostrar valores' }).click();
+  await expect(section.getByRole('group', { name: 'Rubricas conferidas' })).toContainText(/R\$\s*\d/);
   expect(writes).toEqual([]);
 });
 
@@ -111,8 +111,8 @@ test('explica o líquido entre meses apenas com confirmação e apaga comparaç�
   await expect(confirm).not.toBeChecked();
   await confirm.check();
   await expect(impacts).toBeVisible();
-  await page.getByRole('banner').getByRole('button', { name: 'Ativar modo privacidade' }).click();
-  await expect(impacts).toHaveCount(0);
+  await page.getByRole('banner').getByRole('button', { name: 'Esconder valores' }).click();
+  await expect(impacts).not.toContainText(/R\$\s*-?\d|\d,\d{2}(?!\d|%)/);
 });
 
 test('categoriza desconto em folha na prévia e descarta a escolha ao trocar ou limpar o PDF', async ({ page }) => {
@@ -142,9 +142,9 @@ test('categoriza desconto em folha na prévia e descarta a escolha ao trocar ou 
   await expect(section.getByText('08/2030')).toBeVisible();
   await expect(category).toHaveValue('');
   await category.selectOption('other');
-  await page.getByRole('banner').getByRole('button', { name: 'Ativar modo privacidade' }).click();
-  await expect(group).toHaveCount(0);
-  await page.getByRole('banner').getByRole('button', { name: 'Desativar modo privacidade' }).click();
+  await page.getByRole('banner').getByRole('button', { name: 'Esconder valores' }).click();
+  await expect(group).not.toContainText(/R\$\s*-?\d|\d,\d{2}(?!\d|%)/);
+  await page.getByRole('banner').getByRole('button', { name: 'Mostrar valores' }).click();
   await input.setInputFiles(pdf());
   await expect(category).toHaveValue('');
   expect(writes).toEqual([]);
@@ -232,8 +232,8 @@ test('abre a ficha anual local, mantém meses em branco e recusa total divergent
   await expect(panel).toHaveCount(0);
   await select(annualFixture());
   await expect(panel).toBeVisible();
-  await page.getByRole('banner').getByRole('button', { name: 'Ativar modo privacidade' }).click();
-  await expect(panel).toHaveCount(0);
+  await page.getByRole('banner').getByRole('button', { name: 'Esconder valores' }).click();
+  await expect(panel).not.toContainText(/R\$\s*-?\d|\d,\d{2}(?!\d|%)/);
   expect(writes).toEqual([]);
 });
 
@@ -269,8 +269,8 @@ test('explica a variação entre competências da ficha anual e limpa a análise
   await first.selectOption('0');
   await second.selectOption('1');
   await expect(impacts).toBeVisible();
-  await page.getByRole('banner').getByRole('button', { name: 'Ativar modo privacidade' }).click();
-  await expect(analysis).toHaveCount(0);
+  await page.getByRole('banner').getByRole('button', { name: 'Esconder valores' }).click();
+  await expect(analysis).not.toContainText(/R\$\s*-?\d|\d,\d{2}(?!\d|%)/);
 });
 
 test('filtra relatório anual e baixa apenas as rubricas exibidas em CSV e PDF', async ({ page }) => {
@@ -318,8 +318,8 @@ test('filtra relatório anual e baixa apenas as rubricas exibidas em CSV e PDF',
   await select(annualFixture());
   await expect(search).toHaveValue('');
   await expect(period).toHaveValue('all');
-  await page.getByRole('banner').getByRole('button', { name: 'Ativar modo privacidade' }).click();
-  await expect(report).toHaveCount(0);
+  await page.getByRole('banner').getByRole('button', { name: 'Esconder valores' }).click();
+  await expect(report).not.toContainText(/R\$\s*-?\d|\d,\d{2}(?!\d|%)/);
 });
 
 test('classifica proventos só depois de escolha explícita na ficha anual', async ({ page }) => {
@@ -351,8 +351,8 @@ test('classifica proventos só depois de escolha explícita na ficha anual', asy
   await composition.getByText('Composição dos proventos', { exact: true }).click();
   await expect(period).toHaveValue('all');
   await expect(base).toHaveValue('pending');
-  await page.getByRole('banner').getByRole('button', { name: 'Ativar modo privacidade' }).click();
-  await expect(composition).toHaveCount(0);
+  await page.getByRole('banner').getByRole('button', { name: 'Esconder valores' }).click();
+  await expect(composition).not.toContainText(/R\$\s*-?\d|\d,\d{2}(?!\d|%)/);
 });
 
 test('confere as duas fontes da mesma competência sem combinar documentos divergentes', async ({ page }) => {
@@ -381,8 +381,8 @@ test('confere as duas fontes da mesma competência sem combinar documentos diver
   await expect(group.getByText('Os totais coincidem, mas há diferença nas rubricas.')).toBeVisible();
   await expect(group.getByRole('list', { name: 'Rubricas divergentes' })).toContainText('900002');
   await expect(group.getByRole('list', { name: 'Rubricas divergentes' })).toContainText('900006');
-  await page.getByRole('banner').getByRole('button', { name: 'Ativar modo privacidade' }).click();
-  await expect(group).toHaveCount(0);
+  await page.getByRole('banner').getByRole('button', { name: 'Esconder valores' }).click();
+  await expect(group).not.toContainText(/R\$\s*-?\d|\d,\d{2}(?!\d|%)/);
 });
 
 test('lê três PDFs em fila, um deles inválido, sem salvar nada sozinho', async ({ page }) => {

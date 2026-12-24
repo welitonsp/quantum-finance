@@ -3,33 +3,24 @@ import { PAGE_NAMES } from '../shared/config/pageNames';
 import { FinanceWorkspaceHeader } from '../features/transactions/components/FinanceWorkspaceHeader';
 
 /**
- * H0.1b · Privacidade negada por padrão. Só estas telas continuam montadas com
- * o modo privacidade ligado, porque comprovadamente não expõem valores:
- * - dashboard e hoje-*: a própria Home devolve a versão privada (H0.1, teste com varredura);
- * - copilot: remove cartões e detalhes no modo privacidade (P6, E2E 10);
- * - remuneracao / remuneracao-anual: o painel não monta o leitor do contracheque;
- * - cofre e cofre-*: governança e LGPD, sem montantes.
- * Qualquer outra tela, inclusive uma nova, vira o aviso de dados ocultos.
+ * H0.1c · Com os valores escondidos, as telas continuam abertas e a máscara
+ * (`shared/lib/valueMask.ts`) troca o dinheiro por «••••». Fica fechada só a tela
+ * de texto livre da IA: a resposta pode citar um valor num formato que a máscara
+ * não reconhece. O assistente em janela segue a mesma regra, em App.tsx.
  */
-export const PRIVACY_SAFE_PAGES: ReadonlySet<string> = new Set([
-  'dashboard', 'hoje-metas', 'hoje-saude', 'hoje-projecoes',
-  'copilot', 'remuneracao', 'remuneracao-anual', 'cofre', 'cofre-ia', 'cofre-privacidade',
-]);
+const CLOSED_PAGES: ReadonlySet<string> = new Set(['quantum']);
 
 export function privateMoneyWorkspaceTitle(page: string): string | undefined {
-  if (PRIVACY_SAFE_PAGES.has(page)) return undefined;
-  return (PAGE_NAMES as Readonly<Record<string, string>>)[page] ?? 'Esta tela';
+  return CLOSED_PAGES.has(page) ? (PAGE_NAMES as Readonly<Record<string, string>>)[page] : undefined;
 }
 
-// Do not render the original workspace: its dialogs, labels and charts can
-// expose financial details even if the visible currency text is masked.
 export function PrivateMoneyWorkspace({ title }: { title: string }) {
   return (
     <div className="mx-auto w-full max-w-6xl p-3 sm:p-6">
       <FinanceWorkspaceHeader
         icon={EyeOff}
         title={title}
-        description="Dados ocultos pelo modo privacidade. Para consultar ou editar, desative o modo no topo."
+        description="Indisponível com os valores escondidos. Para usar, toque no olho no topo."
       />
     </div>
   );
