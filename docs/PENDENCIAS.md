@@ -27,8 +27,7 @@
 
 Nada aqui impede o uso. A ordem é a sugerida.
 
-- [ ] **Cópia de dados (EX02):** incluir o número de dependentes informado no Imposto de Renda (`ir_dependent_counts`), as despesas de grupo do próprio titular e o contador de uso da IA.
-- [ ] **Desfazer parcela pela tela Dívidas:** hoje devolve o saldo da dívida, mas deixa o lançamento criado em Contas a pagar. Por Contas a pagar, desfazer já acerta os dois.
+- [ ] **Cópia de dados (EX02):** incluir as despesas de grupo do próprio titular e o contador de uso da IA.
 - [ ] **SMS do cartão, parcela e estorno:** reconhecer os dois formatos, depois que chegarem os textos reais.
 - [ ] **Imposto de Renda (TX01):** imposto mínimo de altas rendas, regras de 2027 (sem tabela publicada na conferência de 23/12), arredondamento oficial (TAX-004) e conciliação com comprovantes de várias fontes. Critérios em [Quantum Tax Advisor](product/QUANTUM-TAX-ADVISOR.md).
 - [ ] **Rotinas automáticas ainda sem prova:**
