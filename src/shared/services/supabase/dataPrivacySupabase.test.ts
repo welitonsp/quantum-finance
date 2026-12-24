@@ -135,6 +135,14 @@ describe('exportAllUserDataSupabase', () => {
       .toEqual([[0, 999], [1000, 1999]]);
   });
 
+  it('leva o número de dependentes informado no Imposto de Renda, ano a ano', async () => {
+    tableData = { ir_dependent_counts: [[{ user_id: 'u1', calendar_year: 2025, dependent_count: 1 }, { user_id: 'u1', calendar_year: 2026, dependent_count: 2 }]] };
+    await exportAllUserDataSupabase('u1');
+    const [, collections] = mockDownload.mock.calls[0] as unknown as [string, Record<string, unknown[]>];
+    expect(collections['ir_dependent_counts']).toEqual([{ calendar_year: 2025, dependent_count: 1 }, { calendar_year: 2026, dependent_count: 2 }]);
+    expect(calls.filter(c => c.op === 'order' && c.args[0] === 'ir_dependent_counts').map(c => c.args[1])).toEqual(['calendar_year']);
+  });
+
   it('exporta vínculos e snapshots com ordem composta determinística e sem user_id', async () => {
     const rows = Array.from({ length: 1000 }, (_, i) => ({
       origin_task_id: 'task1', occurrence_month: String(i), user_id: 'u1',

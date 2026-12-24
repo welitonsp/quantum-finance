@@ -22,6 +22,7 @@ export const EXPORTABLE_TABLES: ReadonlyArray<{ table: string; order: string | r
   { table: 'recurring_tasks', order: 'id' },
   { table: 'recurring_execution_links', order: ['origin_task_id', 'occurrence_month'] },
   { table: 'planning_history', order: 'id' },
+  { table: 'ir_dependent_counts', order: 'calendar_year' },
   { table: 'score_history', order: 'month' },
   { table: 'challenges', order: 'id' },
   { table: 'user_consents', order: 'created_at' },
