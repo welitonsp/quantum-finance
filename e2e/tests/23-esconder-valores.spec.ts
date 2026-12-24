@@ -12,10 +12,9 @@ const PAGES = [
 
 async function seedMoney(account: TestAccount) {
   await account.setAiConsent(true);
-  const [bank, , fund] = await account.seed('accounts', [
+  const [bank] = await account.seed('accounts', [
     { name: 'Conta fictícia', type: 'corrente', balance_cents: 812345 },
     { name: 'Reserva fictícia', type: 'poupanca', balance_cents: 456789 },
-    { name: 'Fundo fictício', type: 'investimento', balance_cents: 0 },
   ]);
   const [card] = await account.seed('credit_cards', [{ name: 'Cartão fictício', limit_cents: 987654, closing_day: 28, due_day: 10 }]);
   const account_id = bank!.id as string;
@@ -25,6 +24,7 @@ async function seedMoney(account: TestAccount) {
     { description: 'Tarifa pacote serviços', category: 'Tarifas Bancárias', value_cents: 4567, date: monthDate(1, month), account_id },
     { description: 'Compra no cartão', category: 'Lazer', value_cents: 34567, date: monthDate(1, month), card_id: card!.id as string },
   ]));
+  const [fund] = await account.seed('accounts', [{ name: 'Fundo fictício', type: 'investimento', balance_cents: 490123, opening_date: monthDate(0, -2) }]);
   await account.seed('account_reconciliations', [[-1, 501234], [0, 512345]].map(([offset, statement_cents]) => {
     const reference_date = monthDate(0, offset);
     return { account_id: fund!.id as string, month: reference_date.slice(0, 7), reference_date, statement_cents, computed_cents: 0 };
