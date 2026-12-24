@@ -332,7 +332,7 @@ function CardForm({ initial, onSave, onCancel }: CardFormProps) {
 export default function CreditCardManager({
   uid, transactions, accounts, historyCoverage, historyLoadingMore = false, onLoadMoreHistory,
 }: Props) {
-  const { cards, loading, readyForEstimates, addCard, updateCard, removeCard, payInvoice } =
+  const { cards, loading, readyForEstimates, addCard, updateCard, removeCard, payInvoice, linkInvoicePayment } =
     useCreditCards(uid, transactions ?? []);
   const { budgets, addBudget } = useBudgets(uid, transactions ?? [], { historyComplete: historyCoverage === 'complete' });
   const [showForm,    setShowForm]    = useState(false);
@@ -628,6 +628,15 @@ export default function CreditCardManager({
           todayISO={todayISO}
           onClose={() => setStatementCardId(null)}
           onPay={competencia => { setPayingMonth(competencia); setPayingCardId(statementCard.id); }}
+          onLinkPayment={async (payment, competencia) => {
+            try {
+              await linkInvoicePayment(statementCard.id, payment, competencia);
+              toast.success('Pagamento ligado à fatura.');
+            } catch (err) {
+              logSanitizedFirebaseError('transaction_update', err);
+              toast.error('Não foi possível ligar o pagamento. Tente de novo.');
+            }
+          }}
           budgets={budgets}
           onCreateBudget={(category, targetCents) => addBudget({
             category, targetAmount: fromCentavos(targetCents), month: todayISO.slice(0, 7), period: 'monthly',

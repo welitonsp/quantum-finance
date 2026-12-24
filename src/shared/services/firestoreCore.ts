@@ -191,6 +191,7 @@ export interface TransactionUpdateDTO {
   account?: string;
   accountId?: string;
   cardId?: string;
+  paidInvoiceMonth?: string;
   isRecurring?: boolean;
   tags?: string[];
   notes?: string;
@@ -479,6 +480,7 @@ export function normalizeUpdatePayload(data: TransactionUpdateDTO): Record<strin
   if (data.account !== undefined) payload['account'] = data.account;
   if (data.accountId !== undefined) payload['accountId'] = data.accountId;
   if (data.cardId !== undefined) payload['cardId'] = data.cardId;
+  if (data.paidInvoiceMonth !== undefined) payload['paidInvoiceMonth'] = data.paidInvoiceMonth;
   if (data.fitId !== undefined) payload['fitId'] = data.fitId;
   if (data.tags !== undefined) payload['tags'] = data.tags;
   if (data.isRecurring !== undefined) payload['isRecurring'] = data.isRecurring;

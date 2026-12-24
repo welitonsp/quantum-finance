@@ -75,6 +75,7 @@ interface UseCreditCardsReturn {
   removeCard: (id: string) => Promise<void>;
   /** Registra o pagamento da fatura de um cartão a partir de uma conta bancária. */
   payInvoice: (cardId: string, amountCents: Centavos, fromAccountId: string, invoiceMonth: string) => Promise<void>;
+  linkInvoicePayment: (cardId: string, payment: Transaction, invoiceMonth: string) => Promise<void>;
 }
 
 export type CreditCardWriteInput = Omit<CreditCard, 'id' | 'limit'> & {
@@ -208,6 +209,24 @@ export function useCreditCards(uid: string, transactions: Transaction[] = []): U
     });
   }, [uid, cards, transactions]);
 
+  // Só liga: valor, data e conta do lançamento não mudam, então o saldo é o mesmo.
+  const linkInvoicePayment = useCallback(async (
+    cardId: string,
+    payment: Transaction,
+    invoiceMonth: string,
+  ): Promise<void> => {
+    if (!uid) throw new Error('Usuário não autenticado.');
+    if (!cards.some(c => c.id === cardId)) throw new Error('Cartão indisponível.');
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(invoiceMonth)) throw new Error('Fatura inválida.');
+    if (payment.cardId || payment.paidInvoiceMonth !== undefined) throw new Error('O pagamento já está ligado a um cartão.');
+    await transactionRepo.updateTransactionWithHistory(uid, payment.id, { cardId, paidInvoiceMonth: invoiceMonth }, {
+      before: {},
+      after: { cardId },
+      changedFields: ['cardId', 'paidInvoiceMonth'],
+      origin: 'manual',
+    });
+  }, [uid, cards]);
+
   const totalFaturaCents = useMemo(
     () => cardsWithMetrics.reduce(
       // fatura fechada a pagar + fatura aberta: tudo o que ainda vai sair da conta
@@ -217,5 +236,5 @@ export function useCreditCards(uid: string, transactions: Transaction[] = []): U
     [cardsWithMetrics],
   );
 
-  return { cards: cardsWithMetrics, totalFaturaCents, loading, readyForEstimates, addCard, updateCard, removeCard, payInvoice };
+  return { cards: cardsWithMetrics, totalFaturaCents, loading, readyForEstimates, addCard, updateCard, removeCard, payInvoice, linkInvoicePayment };
 }
