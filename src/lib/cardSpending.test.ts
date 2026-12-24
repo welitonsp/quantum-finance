@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest';
 import type { Transaction } from '../shared/types/transaction';
 import type { Centavos } from '../shared/types/money';
 import { buildCardStatement } from './cardStatement';
-import { biggestChanges, cardSpending, groupResolver, spendByInvoice, spendGroup } from './cardSpending';
+import {
+  aboveUsual, biggestChanges, cardSpending, groupResolver, invoicePace, purchasesToCheck, spendByInvoice, spendGroup, usualByGroup,
+} from './cardSpending';
 
 let n = 0;
 const tx = (description: string, category: string, cents: number, date: string, over: Partial<Transaction> = {}): Transaction => ({
@@ -78,5 +80,43 @@ describe('cardSpending', () => {
       up: { name: 'Mercado', diffCents: 30_001 }, down: { name: 'Vestuário', diffCents: -9_000 },
     });
     expect(biggestChanges(now, now)).toEqual({ up: null, down: null });
+  });
+});
+
+describe('ritmo, normal e compras a conferir', () => {
+  const months = ['2026-08', '2026-09', '2026-10'].map(m => tx('MERCADO SOL', 'Alimentação', 10_000, `${m}-05`));
+
+  it('acumula por dia desde a abertura da fatura, com estorno abatendo, até o dia pedido', () => {
+    const [inv] = build([
+      tx('MERCADO', 'Alimentação', 10_000, '2026-10-29'), tx('ESTORNO MERCADO', 'Reembolso', 4_000, '2026-10-31', { type: 'entrada' }),
+      tx('MERCADO', 'Alimentação', 2_000, '2026-11-28'),
+    ]);
+    const all = invoicePace(inv!);
+    expect(all).toHaveLength(31);
+    expect(all.slice(0, 4)).toEqual([10_000, 10_000, 6_000, 6_000]);
+    expect(all[30]).toBe(8_000);
+    expect(invoicePace(inv!, '2026-10-31')).toEqual([10_000, 10_000, 6_000]);
+  });
+
+  it('o normal é a média das faturas anteriores e precisa de três', () => {
+    const invoices = build([...months, tx('MERCADO SOL', 'Alimentação', 16_000, '2026-11-05'), tx('CINEMA', 'Lazer', 3_000, '2026-08-06')]);
+    const groupOf = groupResolver(invoices);
+    expect(usualByGroup(invoices.slice(1, 3), groupOf)).toBeNull();
+    const usual = usualByGroup(invoices.slice(1), groupOf)!;
+    expect([...usual]).toEqual([['Mercado', 10_000], ['Lazer', 1_000]]);
+    expect(aboveUsual(cardSpending([invoices[0]!], groupOf).lines, usual)).toEqual([{ name: 'Mercado', cents: 16_000, usualCents: 10_000 }]);
+  });
+
+  it('aponta cobrança repetida e compra muito acima da média da loja', () => {
+    const invoices = build([
+      ...months, tx('MERCADO SOL', 'Alimentação', 30_000, '2026-11-05'),
+      tx('POSTO LUA', 'Transporte', 8_000, '2026-11-06'), tx('POSTO LUA', 'Transporte', 8_000, '2026-11-06'),
+      tx('CAFE', 'Alimentação', 500, '2026-11-06'), tx('CAFE', 'Alimentação', 500, '2026-11-06'),
+      tx('LOJA 01/03', 'Lazer', 9_000, '2026-11-06'), tx('LOJA 01/03', 'Lazer', 9_000, '2026-11-06'),
+      tx('BAR', 'Lazer', 7_000, '2026-11-07'), tx('BAR', 'Lazer', 7_000, '2026-11-07'), tx('ESTORNO BAR', 'Reembolso', 7_000, '2026-11-08', { type: 'entrada' }),
+    ]);
+    expect(purchasesToCheck(invoices[0]!, invoices).map(p => [p.tx.description, p.reason, p.times, p.averageCents])).toEqual([
+      ['POSTO LUA', 'repetida', 2, 0], ['MERCADO SOL', 'alta', 1, 10_000],
+    ]);
   });
 });

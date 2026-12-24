@@ -52,6 +52,7 @@ import { getDashboardCommitmentsCoverage } from './components/dashboard/dashboar
 import TransactionForm from './features/transactions/TransactionForm';
 import TransferForm from './features/transactions/TransferForm';
 import RuleFromEditPrompt, { type RuleFromEditChoice } from './features/transactions/RuleFromEditPrompt';
+import type { CategoryChange } from './features/transactions/cards/ChangeCategorySheet';
 import { ruleOfferFromEdit, type RuleOffer } from './features/transactions/ruleFromEdit';
 import { CHAT_NOTICE_HEIGHT, CHAT_PANEL_POSITION } from './features/ai-chat/chatPanelLayout';
 import { ConversationMemory } from './features/ai-chat/ConversationMemory';
@@ -393,6 +394,37 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
     }
   }, [addRule, removeRule, bulkUpdateTransactions]);
 
+  // Troca de categoria na aba Gastos de Cartões. A regra só nasce se a pessoa marcar.
+  const spendCategories = useMemo(() => categories
+    .filter(c => c.isActive && c.type !== 'entrada' && c.name !== 'Pagamento de Fatura').map(c => c.name), [categories]);
+  const changeCardCategory = useCallback(async ({ tx, ids, category, always }: CategoryChange) => {
+    try {
+      await bulkUpdateTransactions(ids, { category });
+      const rule = always ? ruleOfferFromEdit(tx, { category }, categoryRules) : null;
+      if (rule) {
+        await addRule(rule.keyword, category);
+        if (rule.replacesRule) await removeRule(rule.replacesRule.id);
+      }
+    } catch (error) {
+      logSanitizedFirebaseError('transaction_bulk_update', error);
+      throw error;
+    }
+    toast(t => (
+      <span className="flex items-center gap-3 text-sm">
+        {ids.length === 1 ? 'Compra' : `${ids.length} compras`} em {category}.{always ? ' Vale para as próximas.' : ''}
+        <button type="button" className="min-h-11 font-semibold text-quantum-accent" onClick={() => {
+          toast.dismiss(t.id);
+          undoLastBulkUpdate()
+            .then(() => toast.success(always ? 'Compras de volta à categoria anterior. A regra continua em Movimentações.' : 'Categoria anterior de volta.'))
+            .catch((error: unknown) => {
+              logSanitizedFirebaseError('transaction_bulk_undo', error);
+              toast.error('Não foi possível desfazer. Tente de novo pela compra.');
+            });
+        }}>Desfazer</button>
+      </span>
+    ), { duration: 10_000 });
+  }, [bulkUpdateTransactions, undoLastBulkUpdate, categoryRules, addRule, removeRule]);
+
   // As duas projeções dividem a aba do Gêmeo; a troca fica dentro da tela.
   const tabPage = currentPage === 'simulation' ? 'gemelo' : currentPage;
   const pageTabs = WORKSPACE_TABS.find(tabs => tabs.some(tab => tab.id === tabPage));
@@ -607,7 +639,8 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                         historyCoverage={historyCoverage}
                         historyLoadingMore={isLoadingMore}
                         onLoadMoreHistory={loadMoreTransactions}
-                        onOpenTransactions={() => setCurrentPage('history')}
+                        categories={spendCategories}
+                        onChangeCategory={changeCardCategory}
                       />
                     )}
                     {renderedPage === 'contas-a-pagar' && DATA_BACKEND === 'supabase' && (

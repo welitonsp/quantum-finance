@@ -5,9 +5,10 @@
 // Referências: rosca e barras com toque para abrir os lançamentos (Monarch),
 // troca entre categoria e loja (Revolut), mês contra mês anterior e lista do
 // maior para o menor (Copilot), Mercado e Restaurantes separados e pequenos
-// gastos de até R$ 30 (Itaú).
+// gastos de até R$ 30 (Itaú). Ritmo dia a dia (Copilot), compras em dobro
+// (Rocket Money) e trocar a categoria no próprio lançamento (Itaú, Monarch).
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDownRight, ArrowLeft, ArrowUpRight, ChevronLeft, ChevronRight, CircleHelp, Coffee, Store } from 'lucide-react';
+import { ArrowDownRight, ArrowLeft, ArrowUpRight, ChevronLeft, ChevronRight, CircleHelp, Coffee, Layers, Pencil, Store, TriangleAlert } from 'lucide-react';
 import type { CreditCardWithMetrics, Transaction } from '../../../shared/types/transaction';
 import { fromCentavos } from '../../../shared/schemas/financialSchemas';
 import { moduleCard } from '../../../shared/components/ui/ModuleLayout';
@@ -16,12 +17,16 @@ import { getTransactionAbsCentavos, isIncome } from '../../../utils/transactionU
 import { buildCardStatement } from '../../../lib/cardStatement';
 import { invoiceCompetenciaForDate } from '../../../lib/cardProjection';
 import { changePct } from '../../../lib/cardInsights';
-import { invoiceMonthLabel } from '../../../lib/cardCharts';
-import { invoicesInPeriod, merchantKey, topMerchants } from '../../../lib/cardMerchants';
+import { invoiceMonthLabel, valueTicks } from '../../../lib/cardCharts';
+import { invoicesInPeriod, merchantKey, merchantLabel, topMerchants } from '../../../lib/cardMerchants';
 import {
-  biggestChanges, cardSpending, groupResolver, hasPurchases, LANCHES, MERCADO, OUTROS_ALIMENTACAO, SEM_CATEGORIA, spendByInvoice,
+  aboveUsual, biggestChanges, cardSpending, groupResolver, invoicePace, isInstallmentPurchase, LANCHES, MERCADO,
+  OUTROS_ALIMENTACAO, purchasesToCheck, SEM_CATEGORIA, spendByInvoice, spentInvoices, usualByGroup,
 } from '../../../lib/cardSpending';
+import { PaceChart } from '../../../shared/components/ui/PaceChart';
+import CardBudget from './CardBudget';
 import CardSubscriptions from './CardSubscriptions';
+import ChangeCategorySheet, { type CategoryChange } from './ChangeCategorySheet';
 import { InvoiceColumns, SpendDonut } from './CardSpendingCharts';
 import { REST_COLOR, spendColors, spendIcon } from './spendStyles';
 
@@ -74,7 +79,9 @@ function Change({ value, base, label }: { value: number; base: number; label: st
   );
 }
 
-function PurchaseList({ purchases, label }: { purchases: readonly Transaction[]; label: string }) {
+function PurchaseList({ purchases, label, onEdit }: {
+  purchases: readonly Transaction[]; label: string; onEdit: ((tx: Transaction) => void) | undefined;
+}) {
   const [all, setAll] = useState(false);
   const shown = all ? purchases : purchases.slice(0, FIRST_PURCHASES);
   return (
@@ -82,15 +89,26 @@ function PurchaseList({ purchases, label }: { purchases: readonly Transaction[];
       <ul aria-label={label} className="divide-y divide-quantum-border">
         {shown.map(tx => {
           const credit = isIncome(tx.type);
-          return (
-            <li key={tx.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
-              <div className="min-w-0">
-                <p className="truncate font-medium text-quantum-fg">{tx.description}</p>
-                <p className="text-xs text-quantum-fgMuted">{diaMes(String(tx.date))} · {tx.category ?? 'Diversos'}</p>
-              </div>
+          const body = (
+            <>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-medium text-quantum-fg">{tx.description}</span>
+                <span className="block text-xs text-quantum-fgMuted">{diaMes(String(tx.date))} · {tx.category ?? 'Diversos'}</span>
+              </span>
               <span className={`shrink-0 font-semibold tabular-nums ${credit ? 'text-emerald-400' : 'text-quantum-fg'}`}>
                 {credit ? '−' : ''}{brl(getTransactionAbsCentavos(tx))}
               </span>
+            </>
+          );
+          return (
+            <li key={tx.id} className="text-sm">
+              {onEdit && !credit ? (
+                <button type="button" onClick={() => onEdit(tx)} className="flex min-h-11 w-full items-center gap-3 py-2.5 text-left transition-colors hover:bg-quantum-cardHover">
+                  {body}
+                  <Pencil aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-quantum-fgMuted" />
+                  <span className="sr-only">Trocar categoria</span>
+                </button>
+              ) : <div className="flex items-center gap-3 py-2.5">{body}{onEdit && <span className="w-3.5" />}</div>}
             </li>
           );
         })}
@@ -106,10 +124,10 @@ function PurchaseList({ purchases, label }: { purchases: readonly Transaction[];
 
 interface RowProps {
   name: string; cents: number; pct: number; hint: React.ReactNode; color: string;
-  icon: React.ReactNode; max: number; onOpen: () => void;
+  icon: React.ReactNode; max: number; usual?: number; onOpen: () => void;
 }
 
-function SpendRow({ name, cents, pct, hint, color, icon, max, onOpen }: RowProps) {
+function SpendRow({ name, cents, pct, hint, color, icon, max, usual, onOpen }: RowProps) {
   return (
     <li>
       <button type="button" onClick={onOpen} className="flex w-full items-center gap-3 rounded-xl px-1 py-2.5 text-left transition-colors hover:bg-quantum-cardHover">
@@ -122,8 +140,11 @@ function SpendRow({ name, cents, pct, hint, color, icon, max, onOpen }: RowProps
             <span className="min-w-0 truncate font-semibold text-quantum-fg">{name}</span>
             <span className="shrink-0 font-semibold tabular-nums text-quantum-fg">{cents < 0 ? '−' : ''}{brl(Math.abs(cents))}</span>
           </span>
-          <span aria-hidden="true" className="my-1.5 block h-1.5 rounded-full bg-quantum-bgSecondary">
+          <span aria-hidden="true" className="relative my-1.5 block h-1.5 rounded-full bg-quantum-bgSecondary">
             <span className="block h-full rounded-full" style={{ width: `${cents > 0 && max > 0 ? Math.max(2, (cents / max) * 100) : 0}%`, background: color }} />
+            {usual !== undefined && usual > 0 && max > 0 && (
+              <span className="absolute -inset-y-1 w-0.5 rounded bg-quantum-fg" style={{ left: `calc(${Math.min(100, (usual / max) * 100)}% - 1px)` }} />
+            )}
           </span>
           <span className="flex items-baseline justify-between gap-2 text-xs text-quantum-fgMuted">
             <span className="min-w-0">{hint}</span>
@@ -140,16 +161,21 @@ interface Props {
   card: CreditCardWithMetrics;
   transactions: readonly Transaction[];
   todayISO: string;
-  /** Abre Movimentações, para classificar o que está sem categoria. */
-  onOpenTransactions?: () => void;
+  /** Categorias de despesa oferecidas na troca. */
+  categories?: readonly string[];
+  /** Grava a troca de categoria. Sem ela, os lançamentos são só leitura. */
+  onChangeCategory?: (change: CategoryChange) => Promise<void>;
+  budgets?: React.ComponentProps<typeof CardBudget>['budgets'];
+  onCreateBudget?: (category: string, targetCents: number) => Promise<void>;
 }
 
-export default function CardSpendingPanel({ card, transactions, todayISO, onOpenTransactions }: Props) {
+export default function CardSpendingPanel({ card, transactions, todayISO, categories = [], onChangeCategory, budgets = [], onCreateBudget }: Props) {
   const [period, setPeriod] = useState<Period>('fatura');
   const [chosen, setChosen] = useState<string | null>(null);
   const [view, setView] = useState<'categorias' | 'lojas'>('categorias');
   const [drill, setDrill] = useState<Drill | null>(null);
   const [allRows, setAllRows] = useState(false);
+  const [editing, setEditing] = useState<Transaction | null>(null);
   const backRef = useRef<HTMLButtonElement>(null);
   useEffect(() => { if (drill) backRef.current?.focus(); }, [drill]);
 
@@ -157,8 +183,7 @@ export default function CardSpendingPanel({ card, transactions, todayISO, onOpen
     const statement = buildCardStatement({
       cardId: card.id, closingDay: card.closingDay, dueDay: card.dueDay, transactions, todayISO,
     });
-    // Só faturas com compras lançadas e que já começaram: parcela futura ainda não é gasto do período.
-    const invoices = statement.filter(i => i.status !== 'futura' && hasPurchases(i));
+    const invoices = spentInvoices(statement);
     const latest = invoices[0];
     const year = latest ? invoicesInPeriod(invoices, latest.competencia, 12) : [];
     const groupOf = groupResolver(statement);
@@ -184,12 +209,24 @@ export default function CardSpendingPanel({ card, transactions, todayISO, onOpen
   const open = single && selected.status === 'aberta';
   const previous = single && !open && older && invoicesInPeriod(invoices, selected.competencia, 2).includes(older) ? older : null;
   const spending = cardSpending(inPeriod, groupOf, previous);
-  const shops = topMerchants(inPeriod, 15);
+  const shops = topMerchants(inPeriod, Infinity);
   const previousLabel = previous ? invoiceMonthLabel(previous) : '';
   const periodLabel = single ? `Fatura de ${invoiceMonthLabel(selected)}` : `Últimas ${inPeriod.length} faturas`;
   const active = new Set(inPeriod.map(i => i.competencia));
   const pick = (competencia: string) => { setChosen(competencia); setPeriod('fatura'); };
   const openDrill = (next: Drill) => setDrill(next);
+  const onEdit = onChangeCategory ? setEditing : undefined;
+  const sheet = editing && onChangeCategory && (
+    <ChangeCategorySheet
+      key={editing.id}
+      tx={editing}
+      storeName={merchantLabel(merchantKey(editing.description))}
+      sameStore={base.statement.flatMap(i => i.purchases).filter(tx => !isIncome(tx.type) && merchantKey(tx.description) === merchantKey(editing.description))}
+      categories={categories}
+      onSave={onChangeCategory}
+      onClose={() => setEditing(null)}
+    />
+  );
 
   const picker = (
     <div className="space-y-3">
@@ -259,9 +296,10 @@ export default function CardSpendingPanel({ card, transactions, todayISO, onOpen
         )}
         <div className={`${moduleCard} p-4`}>
           <h3 className="mb-1 text-sm font-semibold text-quantum-fg">Lançamentos</h3>
-          {line ? <PurchaseList key={`${drill.id}-${periodLabel}`} purchases={line.purchases} label={`Lançamentos de ${drill.name}`} />
+          {line ? <PurchaseList key={`${drill.id}-${periodLabel}`} purchases={line.purchases} onEdit={onEdit} label={`Lançamentos de ${drill.name}`} />
             : <p className="py-2 text-sm text-quantum-fgMuted">Nada em {drill.name} neste período.</p>}
         </div>
+        {sheet}
       </section>
     );
   }
@@ -277,6 +315,24 @@ export default function CardSpendingPanel({ card, transactions, todayISO, onOpen
   const uncategorized = spending.lines.find(l => l.name === SEM_CATEGORIA && l.cents > 0);
   const changes = previous ? biggestChanges(spending.lines, cardSpending([previous], groupOf).lines) : null;
   const average = Math.round(spending.totalCents / inPeriod.length);
+  // O normal da pessoa: média de até 6 faturas anteriores à que está na tela.
+  const before = single ? invoicesInPeriod(invoices, selected.competencia, 7).filter(i => i !== selected) : [];
+  const usual = usualByGroup(before, groupOf);
+  const above = usual ? aboveUsual(spending.lines, usual).filter(l => l.name !== SEM_CATEGORIA).slice(0, 2) : [];
+  const toCheck = single ? purchasesToCheck(selected, invoices) : [];
+  const barMax = Math.max(positive[0]?.cents ?? 0, ...rows.map(l => usual?.get(l.name) ?? 0));
+  const pace = single ? invoicePace(selected, open ? todayISO : undefined) : [];
+  const neighbor = older && invoicesInPeriod(invoices, selected.competencia, 2).includes(older) ? older : null;
+  const olderPace = single && neighbor ? invoicePace(neighbor) : null;
+  const sameDay = olderPace ? olderPace[Math.min(pace.length, olderPace.length) - 1]! : null;
+  const dayOf = (day: number) => {
+    const d = new Date(`${selected.startDateISO}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + day - 1);
+    return diaMes(d.toISOString());
+  };
+  const paceDays = Math.max(invoicePace(selected).length, olderPace?.length ?? 0);
+  const installments = single ? selected.purchases.filter(tx => !isIncome(tx.type) && isInstallmentPurchase(tx)) : [];
+  const installmentCents = installments.reduce((s, tx) => s + getTransactionAbsCentavos(tx), 0);
 
   return (
     <section aria-label={`Gastos do cartão ${card.name}`} className="space-y-4">
@@ -288,11 +344,25 @@ export default function CardSpendingPanel({ card, transactions, todayISO, onOpen
           <p className="mt-1 text-xs text-quantum-fgMuted">
             {previous && spending.previousTotalCents !== null
               ? <Change value={spending.totalCents} base={spending.previousTotalCents} label={previousLabel} />
-              : single ? compras(spending.purchaseCount) : `${brl(average)} por fatura, em média`}
+              : open && neighbor && sameDay !== null ? <Change value={spending.totalCents} base={sameDay} label={`${invoiceMonthLabel(neighbor)} até este dia`} />
+                : single ? compras(spending.purchaseCount) : `${brl(average)} por fatura, em média`}
           </p>
         </div>
         <InvoiceColumns label="Gasto em cada fatura" months={spendByInvoice(year, groupOf)} active={active} onPick={pick} />
       </div>
+
+      {single && pace.length > 1 && (
+        <section aria-label="Ritmo da fatura" className={`${moduleCard} flex flex-col p-4`}>
+          <h2 className="text-base font-semibold text-quantum-fg">Ritmo da fatura</h2>
+          <p className="mt-0.5 text-xs text-quantum-fgMuted">Quanto já tinha sido gasto em cada dia. Passe o dedo para ver o valor.</p>
+          <PaceChart
+            current={pace} currentName={invoiceMonthLabel(selected)}
+            previous={olderPace} previousName={neighbor ? invoiceMonthLabel(neighbor) : 'Fatura anterior'}
+            days={paceDays} dayLabel={dayOf} axis={[dayOf(1), dayOf(Math.round(paceDays / 2)), dayOf(paceDays)]}
+            ticks={valueTicks(Math.max(0, ...pace, ...(olderPace ?? [])))}
+          />
+        </section>
+      )}
 
       <div className={`${moduleCard} p-4`}>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
@@ -310,7 +380,7 @@ export default function CardSpendingPanel({ card, transactions, todayISO, onOpen
                   const Icon = spendIcon(l.name);
                   const diff = l.previousCents === null ? 0 : l.cents - l.previousCents;
                   return (
-                    <SpendRow key={l.name} name={l.name} cents={l.cents} pct={l.sharePct} color={colorOf(l.name)} max={positive[0]?.cents ?? 0}
+                    <SpendRow key={l.name} name={l.name} cents={l.cents} pct={l.sharePct} color={colorOf(l.name)} max={barMax} {...(usual ? { usual: usual.get(l.name) ?? 0 } : {})}
                       icon={<Icon className="h-5 w-5" />} onOpen={() => openDrill({ kind: 'categoria', id: l.name, name: l.name })}
                       hint={<>
                         {l.count > 0 ? compras(l.count) : 'estornos'}
@@ -319,6 +389,7 @@ export default function CardSpendingPanel({ card, transactions, todayISO, onOpen
                   );
                 })}
               </ol>
+              {usual && <p className="pt-1 text-xs text-quantum-fgMuted">O traço em cada barra marca a sua média das {before.length} faturas anteriores.</p>}
               {spending.lines.length > rows.length && (
                 <button type="button" onClick={() => setAllRows(true)} className="min-h-11 w-full text-sm font-semibold text-quantum-accent">
                   Ver as {spending.lines.length} categorias
@@ -337,7 +408,7 @@ export default function CardSpendingPanel({ card, transactions, todayISO, onOpen
             </ol>
             {!allRows && shops.top.length > FIRST_ROWS && (
               <button type="button" onClick={() => setAllRows(true)} className="min-h-11 w-full text-sm font-semibold text-quantum-accent">
-                Ver as {shops.top.length} maiores
+                Ver as {shops.top.length} lojas
               </button>
             )}
           </>
@@ -347,16 +418,49 @@ export default function CardSpendingPanel({ card, transactions, todayISO, onOpen
             <CircleHelp aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-quantum-gold" />
             <p>
               <strong className="tabular-nums">{brl(uncategorized.cents)}</strong> em {compras(uncategorized.count)} ({uncategorized.sharePct}%) ainda sem categoria.
-              {' '}Ao classificar em Movimentações, este painel se atualiza.
-              {onOpenTransactions && (
-                <button type="button" onClick={onOpenTransactions} className="mt-1 block min-h-11 font-semibold text-quantum-accent">Abrir Movimentações</button>
+              {onEdit && (
+                <button type="button" onClick={() => openDrill({ kind: 'categoria', id: SEM_CATEGORIA, name: SEM_CATEGORIA })}
+                  className="mt-1 block min-h-11 font-semibold text-quantum-accent">Classificar agora</button>
               )}
             </p>
           </div>
         )}
       </div>
 
-      {(changes?.up || changes?.down || shops.small.count > 0) && (
+      {(toCheck.length > 0 || above.length > 0) && (
+        <section aria-label="Vale conferir" className={`${moduleCard} p-4`}>
+          <h2 className="mb-1 flex items-center gap-2 text-sm font-semibold text-quantum-fg">
+            <TriangleAlert aria-hidden="true" className="h-4 w-4 text-quantum-gold" /> Vale conferir
+          </h2>
+          <ul className="divide-y divide-quantum-border text-sm text-quantum-fg">
+            {toCheck.slice(0, 4).map(({ tx, reason, times, averageCents }) => (
+              <li key={tx.id}>
+                <button type="button" onClick={() => openDrill({ kind: 'loja', id: merchantKey(tx.description), name: merchantLabel(merchantKey(tx.description)) })}
+                  className="flex min-h-11 w-full items-center gap-3 py-2.5 text-left hover:bg-quantum-cardHover">
+                  <span className="min-w-0 flex-1">
+                    <strong className="font-semibold">{merchantLabel(merchantKey(tx.description))}</strong>
+                    {reason === 'repetida'
+                      ? `: ${times} cobranças iguais de ${brl(getTransactionAbsCentavos(tx))} em ${diaMes(String(tx.date))}.`
+                      : `: ${brl(getTransactionAbsCentavos(tx))} em ${diaMes(String(tx.date))}, e a sua média ali é ${brl(averageCents)}.`}
+                  </span>
+                  <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-quantum-fgMuted" />
+                </button>
+              </li>
+            ))}
+            {above.map(l => (
+              <li key={l.name}>
+                <button type="button" onClick={() => openDrill({ kind: 'categoria', id: l.name, name: l.name })}
+                  className="flex min-h-11 w-full items-center gap-3 py-2.5 text-left hover:bg-quantum-cardHover">
+                  <span className="min-w-0 flex-1"><strong className="font-semibold">{l.name}</strong> está {brl(l.cents - l.usualCents)} acima da sua média de {brl(l.usualCents)}.</span>
+                  <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-quantum-fgMuted" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {(changes?.up || changes?.down || shops.small.count > 0 || installmentCents > 0) && (
         <div className={`${moduleCard} p-4`}>
           <h2 className="mb-1 text-sm font-semibold text-quantum-fg">{changes ? `O que mudou desde ${previousLabel}` : 'Vale notar'}</h2>
           <ul className="space-y-2.5 pt-1 text-sm text-quantum-fg">
@@ -368,6 +472,10 @@ export default function CardSpendingPanel({ card, transactions, todayISO, onOpen
               <li className="flex gap-2.5"><ArrowDownRight aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
                 <span><strong>{changes.down.name}</strong> foi o que mais caiu: {brl(-changes.down.diffCents)} a menos.</span></li>
             )}
+            {installmentCents > 0 && (
+              <li className="flex gap-2.5"><Layers aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-quantum-accent" />
+                <span>Parcelas nesta fatura: {installments.length}, somando <strong className="tabular-nums">{brl(installmentCents)}</strong>.</span></li>
+            )}
             {shops.small.count > 0 && (
               <li className="flex gap-2.5"><Coffee aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-quantum-gold" />
                 <span>Compras de até {brl(shops.small.limitCents)}: {shops.small.count}, somando <strong className="tabular-nums">{brl(shops.small.totalCents)}</strong>.</span></li>
@@ -376,11 +484,14 @@ export default function CardSpendingPanel({ card, transactions, todayISO, onOpen
         </div>
       )}
 
+      <CardBudget transactions={transactions} budgets={budgets} cardId={card.id} todayISO={todayISO} {...(onCreateBudget ? { onCreateBudget } : {})} />
+
       <CardSubscriptions invoices={base.statement} currentCompetencia={invoiceCompetenciaForDate(todayISO, card.closingDay)} />
 
       <p className="text-xs text-quantum-fgMuted">
         Soma as compras de cada fatura e desconta os estornos. O pagamento da fatura não conta como gasto, e cada parcela entra na fatura em que é cobrada.
       </p>
+      {sheet}
     </section>
   );
 }

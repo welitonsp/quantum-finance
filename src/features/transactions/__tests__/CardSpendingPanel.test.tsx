@@ -1,5 +1,5 @@
 // Aba Gastos do cartão. Dados fictícios.
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { CreditCardWithMetrics, Transaction } from '../../../shared/types/transaction';
 import type { Centavos } from '../../../shared/types/money';
@@ -55,18 +55,45 @@ describe('CardSpendingPanel', () => {
     expect(within(screen.getByRole('list', { name: 'Gastos por loja' })).getAllByRole('listitem')[0]).toHaveTextContent(/Supermercado Sol.*1\.000,00.*2 compras/);
   });
 
-  it('diz quanto está sem categoria e leva a Movimentações', () => {
-    const onOpenTransactions = vi.fn();
-    show({ onOpenTransactions });
+  it('classifica o que está sem categoria sem sair da aba', async () => {
+    const onChangeCategory = vi.fn(async () => undefined);
+    show({ onChangeCategory, categories: ['Educação', 'Lazer'], transactions: [...transactions, tx('LOJA X', 'Diversos', 1_000, '2026-10-05', { id: 'outra' })] });
     expect(screen.getByText(/ainda sem categoria/)).toHaveTextContent(/80,00 em 1 compra \(8%\)/);
-    fireEvent.click(screen.getByRole('button', { name: 'Abrir Movimentações' }));
-    expect(onOpenTransactions).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole('button', { name: 'Classificar agora' }));
+    fireEvent.click(screen.getByRole('button', { name: /LOJA X.*Trocar categoria/ }));
+    const dialog = screen.getByRole('dialog', { name: 'Trocar categoria' });
+    const save = within(dialog).getByRole('button', { name: 'Salvar' });
+    expect(save).toBeDisabled();
+    fireEvent.click(within(dialog).getByRole('radio', { name: 'Lazer' }));
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: /a outra compra em Loja X/ }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Salvar em 2 compras' }));
+    const sem = transactions.find(t => t.description === 'LOJA X')!;
+    expect(onChangeCategory).toHaveBeenCalledWith({ tx: sem, ids: [sem.id, 'outra'], category: 'Lazer', always: false });
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
-  it('fatura aberta não é comparada com a fechada', () => {
-    show({ transactions: [...transactions, tx('SUPERMERCADO SOL', 'Alimentação', 1_000, '2026-12-01')] });
+  it('falha ao gravar mantém a janela aberta e avisa', async () => {
+    show({ onChangeCategory: vi.fn(async () => { throw new Error('x'); }), categories: ['Lazer'] });
+    fireEvent.click(screen.getByRole('button', { name: 'Classificar agora' }));
+    fireEvent.click(screen.getByRole('button', { name: /LOJA X.*Trocar categoria/ }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Lazer' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível salvar');
+  });
+
+  it('o gráfico de barras tem a média e as linhas de valor em R$', () => {
+    show();
+    expect(screen.getByText(/Média por fatura/)).toHaveTextContent(/R\$\s700,00/);
+    expect(screen.getByTestId('linha-media')).toHaveStyle({ bottom: '70%' });
+    // Uma escala no gráfico de barras e outra no ritmo da fatura.
+    expect(screen.getAllByText(/^R\$\s500$/)).toHaveLength(2);
+  });
+
+  it('fatura aberta é comparada com a anterior até o mesmo dia', () => {
+    show({ transactions: [...transactions, tx('SUPERMERCADO SOL', 'Alimentação', 1_000, '2026-12-01')], todayISO: '2026-12-02' });
     expect(screen.getByText(/ainda aberta/)).toBeInTheDocument();
-    expect(screen.queryByText(/a menos/)).not.toBeInTheDocument();
+    // No 4º dia a fatura anterior ainda estava zerada: a primeira compra dela foi no 5º.
+    expect(screen.getByText(/10,00 a mais que dez\/26 até este dia/)).toBeInTheDocument();
   });
 
   it('cartão sem compras explica o que fazer', () => {

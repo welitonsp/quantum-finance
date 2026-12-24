@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Transaction } from '../shared/types/transaction';
 import type { Centavos } from '../shared/types/money';
 import { buildCardStatement } from './cardStatement';
-import { futureCommitments, invoiceHistory, invoiceMonthLabel } from './cardCharts';
+import { futureCommitments, invoiceHistory, invoiceMonthLabel, valueTicks } from './cardCharts';
 
 const tx = (id: string, over: Partial<Transaction>): Transaction => ({
   id, description: `Compra ${id}`, value_cents: 10_000 as Centavos, schemaVersion: 2,
@@ -57,4 +57,11 @@ describe('cardCharts', () => {
     ]);
     expect(futureCommitments(invoices).map(p => [p.label, p.cents])).toEqual([['fev/27', 7_000], ['mar/27', 7_000]]);
   });
+});
+
+describe('valueTicks', () => {
+  it.each([
+    [0, [0, 10_000]], [100_000, [0, 25_000, 50_000, 75_000, 100_000]], [609_384, [0, 200_000, 400_000, 600_000, 800_000]],
+    [960_000, [0, 250_000, 500_000, 750_000, 1_000_000]],
+  ])('%i cobre o maior valor em passos redondos', (max, ticks) => { expect(valueTicks(max)).toEqual(ticks); });
 });

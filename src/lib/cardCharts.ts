@@ -62,3 +62,11 @@ export function futureCommitments(invoices: readonly CardStatementInvoice[]): Fu
     .reverse()
     .map(inv => ({ competencia: inv.competencia, label: invoiceMonthLabel(inv), cents: inv.netCents }));
 }
+
+/** Linhas de valor de um gráfico em centavos: de zero até cobrir o maior, em passos redondos (2 a 4 passos). */
+export function valueTicks(maxCents: number): number[] {
+  if (maxCents <= 0) return [0, 10_000];
+  const unit = 10 ** Math.floor(Math.log10(maxCents));
+  const step = [0.25, 0.5, 1, 2, 2.5, 5].map(m => m * unit).find(size => maxCents / size <= 4) ?? unit * 5;
+  return Array.from({ length: Math.ceil(maxCents / step) + 1 }, (_, i) => i * step);
+}

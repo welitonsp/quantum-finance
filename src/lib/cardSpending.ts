@@ -11,9 +11,11 @@
  *   - estorno abate o grupo da compra na mesma loja. Sem compra igual, fica em
  *     "Estornos" quando a categoria dele é genérica (Reembolso).
  */
+import type { Centavos } from '../shared/types/money';
 import type { Transaction } from '../shared/types/transaction';
 import { getTransactionAbsCentavos, isIncome } from '../utils/transactionUtils';
 import type { CardStatementInvoice } from './cardStatement';
+import { daysBetween } from './cardInsights';
 import { merchantKey } from './cardMerchants';
 
 export const MERCADO = 'Mercado';
@@ -22,7 +24,7 @@ export const OUTROS_ALIMENTACAO = 'Outros de alimentação';
 export const SEM_CATEGORIA = 'Sem categoria';
 export const ESTORNOS = 'Estornos';
 
-const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toUpperCase().trim();
+const fold = (s: string | undefined) => (s ?? '').normalize('NFD').replace(/\p{M}/gu, '').toUpperCase().trim();
 
 // Lojas virtuais têm "mercado" no nome e vendem de tudo: o nome não diz o que foi comprado.
 const MARKETPLACE = /MERCADO ?LIVRE|MERCADO ?PAGO|AMAZON|SHOPEE|MAGALU|ALIEXPRESS/;
@@ -47,7 +49,7 @@ export function spendGroup(tx: Pick<Transaction, 'category' | 'description'>): s
   return MERCADO_NOME.test(name) ? MERCADO : OUTROS_ALIMENTACAO;
 }
 
-const compactKey = (tx: Transaction) => merchantKey(tx.description).replace(/ /g, '');
+const compactKey = (tx: Transaction) => merchantKey(tx.description ?? '').replace(/ /g, '');
 const MIN_PREFIX = 8;
 
 /**
@@ -116,6 +118,10 @@ function sumByGroup(invoices: readonly CardStatementInvoice[], groupOf: (tx: Tra
 }
 
 export const hasPurchases = (inv: CardStatementInvoice): boolean => inv.purchases.some(tx => !isIncome(tx.type));
+
+/** Faturas com compras que já começaram, da mais nova para a mais antiga: parcela futura ainda não é gasto. */
+export const spentInvoices = (statement: readonly CardStatementInvoice[]): CardStatementInvoice[] =>
+  statement.filter(i => i.status !== 'futura' && hasPurchases(i));
 
 /** Gasto das faturas `period` por grupo, do maior para o menor, comparado com a fatura `previous`. */
 export function cardSpending(
@@ -189,4 +195,98 @@ export function biggestChanges(lines: readonly SpendLine[], previousLines: reado
     up: top && top.diffCents >= minCents ? top : null,
     down: bottom && bottom.diffCents <= -minCents ? bottom : null,
   };
+}
+
+// ─── Ritmo, normal e compras a conferir ──────────────────────────────────────
+
+/** Compras − estornos acumulados por dia da fatura (índice 0 = primeiro dia), até `untilISO`. */
+export function invoicePace(invoice: CardStatementInvoice, untilISO?: string): Centavos[] {
+  const length = daysBetween(invoice.startDateISO, invoice.closingDateISO);
+  const days = untilISO ? Math.min(length, Math.max(1, daysBetween(invoice.startDateISO, untilISO) + 1)) : length;
+  const perDay = Array.from({ length: days }, () => 0);
+  for (const tx of invoice.purchases) {
+    const day = Math.max(0, daysBetween(invoice.startDateISO, String(tx.date).slice(0, 10)));
+    if (day < days) perDay[day]! += signed(tx);
+  }
+  let total = 0;
+  return perDay.map(cents => (total += cents) as Centavos);
+}
+
+export const MIN_USUAL = 3;
+
+/**
+ * Média por grupo das faturas anteriores: é o "normal" da pessoa. Fatura sem o
+ * grupo conta como zero. null com menos de 3 faturas.
+ */
+export function usualByGroup(
+  before: readonly CardStatementInvoice[],
+  groupOf: (tx: Transaction) => string,
+): Map<string, number> | null {
+  if (before.length < MIN_USUAL) return null;
+  return new Map([...sumByGroup(before, groupOf)].map(([name, cents]) => [name, Math.round(cents / before.length)]));
+}
+
+/** Grupos bem acima da média: 25% e R$ 50,00 ou mais. Os maiores excessos primeiro. */
+export function aboveUsual(lines: readonly SpendLine[], usual: ReadonlyMap<string, number>): { name: string; cents: number; usualCents: number }[] {
+  return lines
+    .map(l => ({ name: l.name, cents: l.cents, usualCents: Math.max(0, usual.get(l.name) ?? 0) }))
+    .filter(l => l.usualCents > 0 && l.cents - l.usualCents >= 5000 && l.cents * 4 >= l.usualCents * 5)
+    .sort((a, b) => (b.cents - b.usualCents) - (a.cents - a.usualCents));
+}
+
+export const isInstallmentPurchase = (tx: Transaction): boolean =>
+  !!tx.installmentGroupId || (tx.installmentCount ?? 0) > 1 || /\b\d{1,2}\s*\/\s*\d{1,2}\b/.test(tx.description);
+
+export interface PurchaseToCheck {
+  tx: Transaction;
+  /** `repetida`: mesma loja, valor e dia. `alta`: o dobro ou mais da média da loja. */
+  reason: 'repetida' | 'alta';
+  /** Quantas vezes apareceu (repetida). */
+  times: number;
+  /** Média das compras anteriores na loja (alta). */
+  averageCents: number;
+}
+
+/**
+ * Compras da fatura que valem uma olhada: cobrança igual no mesmo dia (a partir
+ * de R$ 10,00) e compra muito acima da média da loja (3 compras anteriores ou
+ * mais e pelo menos R$ 50,00 acima). Parcelas e partes de uma compra dividida
+ * ficam de fora, e a repetida que já foi estornada também.
+ */
+export function purchasesToCheck(invoice: CardStatementInvoice, all: readonly CardStatementInvoice[]): PurchaseToCheck[] {
+  const plain = (tx: Transaction) => !isIncome(tx.type) && !tx.splitGroupId && !isInstallmentPurchase(tx);
+  const out: PurchaseToCheck[] = [];
+
+  const same = new Map<string, Transaction[]>();
+  for (const tx of invoice.purchases.filter(plain)) {
+    const cents = getTransactionAbsCentavos(tx);
+    if (cents < 1000) continue;
+    const key = `${compactKey(tx)}|${cents}|${String(tx.date).slice(0, 10)}`;
+    same.set(key, [...(same.get(key) ?? []), tx]);
+  }
+  const refunded = (tx: Transaction) => all.some(inv => inv.purchases.some(credit =>
+    isIncome(credit.type) && compactKey(credit) === compactKey(tx)
+    && getTransactionAbsCentavos(credit) === getTransactionAbsCentavos(tx) && String(credit.date) >= String(tx.date)));
+  for (const txs of same.values()) {
+    if (txs.length > 1 && !refunded(txs[0]!)) out.push({ tx: txs[0]!, reason: 'repetida', times: txs.length, averageCents: 0 });
+  }
+
+  const history = new Map<string, number[]>();
+  for (const inv of all) {
+    if (inv.competencia >= invoice.competencia) continue;
+    for (const tx of inv.purchases.filter(plain)) {
+      const key = compactKey(tx);
+      history.set(key, [...(history.get(key) ?? []), getTransactionAbsCentavos(tx)]);
+    }
+  }
+  const high: PurchaseToCheck[] = [];
+  for (const tx of invoice.purchases.filter(plain)) {
+    const past = history.get(compactKey(tx)) ?? [];
+    if (past.length < MIN_USUAL) continue;
+    const averageCents = Math.round(past.reduce((s, v) => s + v, 0) / past.length);
+    const cents = getTransactionAbsCentavos(tx);
+    if (cents >= averageCents * 2 && cents - averageCents >= 5000) high.push({ tx, reason: 'alta', times: 1, averageCents });
+  }
+  high.sort((a, b) => (getTransactionAbsCentavos(b.tx) - b.averageCents) - (getTransactionAbsCentavos(a.tx) - a.averageCents));
+  return [...out, ...high];
 }
