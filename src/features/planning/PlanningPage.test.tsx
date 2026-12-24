@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 const setCurrentPage = vi.fn();
 
 vi.mock('../../contexts/NavigationContext', () => ({ useNavigation: () => ({ setCurrentPage }) }));
-vi.mock('../../hooks/useTransactions', () => ({ useTransactions: () => ({ transactions: [], loading: false }) }));
+vi.mock('../../hooks/useTransactions', () => ({ useTransactions: () => ({ transactions: [], loading: false, error: null, hasMoreTransactions: false, isLoadingMore: false, loadMoreTransactions: vi.fn() }) }));
 vi.mock('../../hooks/useAccounts', () => ({ useAccounts: () => ({ accounts: [] }) }));
 vi.mock('../../hooks/useFinancialMetrics', () => ({ useFinancialMetrics: () => ({ metrics: null }) }));
 vi.mock('../../components/BudgetWidget', () => ({ default: () => null }));

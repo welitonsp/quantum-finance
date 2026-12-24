@@ -8,7 +8,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { useBudgets, currentMonthStr, BudgetUserError } from '../hooks/useBudgets';
+import { useBudgets, currentMonthStr, prevMonthStr, BudgetUserError } from '../hooks/useBudgets';
 import { useCategories } from '../hooks/useCategories';
 import { formatCurrency, formatPercent, roundForDisplay } from '../utils/formatters';
 import type { Transaction } from '../shared/types/transaction';
@@ -98,14 +98,71 @@ function monthLabel(month: string): string {
   return new Date(year, mon - 1, 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
 }
 
+/** '2026-11' → 'novembro'. */
+function monthNameOnly(month: string): string {
+  return monthLabel(month).split(' ')[0] ?? month;
+}
+
+// ─── Sobra do mês anterior ────────────────────────────────────────────────────
+
+/** O que mostrar no lugar do valor quando não há sobra a somar. */
+function noCarryText(insight: BudgetInsight, prev: string): string {
+  switch (insight.noCarryReason) {
+    case 'history-loading': return 'Conferindo os lançamentos…';
+    case 'month-open':      return `Entra quando ${prev} terminar`;
+    case 'no-entries':      return `Sem lançamentos de ${prev}`;
+    case 'no-previous':     return `Sem limite em ${prev}`;
+    default:                return `Nada sobrou de ${prev}`;
+  }
+}
+
+function CarryOverRow({ insight, onToggle }: { insight: BudgetInsight; onToggle: (insight: BudgetInsight) => Promise<void> }) {
+  const [busy, setBusy] = useState(false);
+  const prev = monthNameOnly(prevMonthStr(insight.month));
+  const on = insight.carryOver === true;
+
+  if (insight.month < currentMonthStr()) {
+    return insight.carriedCents > 0
+      ? <p className="mt-1.5 text-xs text-quantum-fgMuted">Inclui {formatCurrency(insight.carriedCents, { cents: true })} de {prev}</p>
+      : null;
+  }
+  // Desligado, só aparece quando há o que somar agora ou depois que o mês fechar.
+  if (!on && insight.availableCents <= 0 && insight.noCarryReason !== 'month-open') return null;
+
+  const toggle = async () => {
+    setBusy(true);
+    try { await onToggle(insight); } finally { setBusy(false); }
+  };
+
+  return (
+    <label className="mt-1.5 flex min-h-11 cursor-pointer items-center gap-2.5 border-t border-quantum-border pt-1.5 text-xs">
+      <input
+        type="checkbox"
+        checked={on}
+        disabled={busy}
+        onChange={() => void toggle()}
+        aria-label={`Somar a sobra de ${prev} em ${insight.category}`}
+        className="h-5 w-5 shrink-0 accent-blue-500"
+      />
+      <span className="min-w-0 flex-1 text-quantum-fg">Somar a sobra de {prev}</span>
+      <span className={`shrink-0 text-right ${on && insight.carriedCents > 0 ? 'font-semibold text-emerald-400' : 'text-quantum-fgMuted'}`}>
+        {insight.availableCents > 0
+          ? `${on ? '+ ' : ''}${formatCurrency(insight.availableCents, { cents: true })}`
+          : noCarryText(insight, prev)}
+      </span>
+    </label>
+  );
+}
+
 // ─── Budget card ──────────────────────────────────────────────────────────────
 
 interface BudgetCardProps {
   insight:  BudgetInsight;
   onRemove: (id: string) => void;
+  onToggleCarry: (insight: BudgetInsight) => Promise<void>;
 }
 
-function BudgetCard({ insight, onRemove }: BudgetCardProps) {
+function BudgetCard({ insight, onRemove, onToggleCarry }: BudgetCardProps) {
   const cfg          = STATUS_CFG[insight.status];
   const Icon         = cfg.icon;
   const pctDisplay   = formatPercent(insight.usedPct, 0);
@@ -151,10 +208,10 @@ function BudgetCard({ insight, onRemove }: BudgetCardProps) {
       </div>
 
       {/* Spent / Target */}
-      <div className="flex items-baseline justify-between text-xs mb-1">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-xs mb-1">
         <span>
           <span className="font-semibold text-quantum-fg">{formatCurrency(insight.spent)}</span>
-          <span className="text-quantum-fgMuted"> / {formatCurrency(insight.targetAmount)}</span>
+          <span className="text-quantum-fgMuted"> / {formatCurrency(insight.limitAmount)}</span>
           <span className="text-quantum-fgMuted ml-1">({pctDisplay})</span>
         </span>
         <span className={`font-semibold ${insight.remaining >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
@@ -170,7 +227,7 @@ function BudgetCard({ insight, onRemove }: BudgetCardProps) {
           <TrendingUp className="w-3 h-3 shrink-0" />
           <span>
             Projeção fim do mês:{' '}
-            <span className={`font-semibold ${insight.projectedSpend > insight.targetAmount ? 'text-red-400' : 'text-amber-400'}`}>
+            <span className={`font-semibold ${insight.projectedSpend > insight.limitAmount ? 'text-red-400' : 'text-amber-400'}`}>
               {formatCurrency(insight.projectedSpend)}
             </span>
           </span>
@@ -190,6 +247,8 @@ function BudgetCard({ insight, onRemove }: BudgetCardProps) {
           </span>
         </div>
       )}
+
+      <CarryOverRow insight={insight} onToggle={onToggleCarry} />
     </motion.div>
   );
 }
@@ -485,15 +544,17 @@ function SuggestModal({ suggestions, onApprove, onClose }: SuggestModalProps) {
 interface Props {
   uid:          string;
   transactions: Transaction[];
+  /** Todos os lançamentos já carregaram: libera a conta da sobra do mês anterior. */
+  historyComplete?: boolean;
 }
 
-export default function BudgetWidget({ uid, transactions }: Props) {
+export default function BudgetWidget({ uid, transactions, historyComplete = false }: Props) {
   const [showAdd,      setShowAdd]      = useState(false);
   const [filterMon,    setFilterMon]    = useState<string>('all');
   const [collapsed,    setCollapsed]    = useState(false);
   const [showSuggest,  setShowSuggest]  = useState(false);
 
-  const { insights, budgets, loading, addBudget, removeBudget } = useBudgets(uid, transactions);
+  const { insights, budgets, loading, addBudget, removeBudget, updateBudget } = useBudgets(uid, transactions, { historyComplete });
   const { categories } = useCategories(uid);
   // Orçamento é teto de gasto: categorias só de receita (Salário, Investimento...) ficam fora.
   const budgetCategories = useMemo(
@@ -567,6 +628,14 @@ export default function BudgetWidget({ uid, transactions }: Props) {
       toast.success('Orçamento removido.');
     } catch {
       toast.error('Erro ao remover orçamento.');
+    }
+  };
+
+  const handleToggleCarry = async (insight: BudgetInsight) => {
+    try {
+      await updateBudget(insight.id, { carryOver: insight.carryOver !== true });
+    } catch {
+      toast.error('Não foi possível mudar a sobra. Tente de novo.');
     }
   };
 
@@ -730,6 +799,7 @@ export default function BudgetWidget({ uid, transactions }: Props) {
                         key={insight.id}
                         insight={insight}
                         onRemove={handleRemove}
+                        onToggleCarry={handleToggleCarry}
                       />
                     ))}
                   </AnimatePresence>

@@ -2,12 +2,14 @@ import { PageHeader } from '../../shared/components/ui/PageHeader';
 import { useMemo } from 'react';
 import { Target, BookMarked, Banknote, ChevronRight } from 'lucide-react';
 import { useTransactions } from '../../hooks/useTransactions';
+import { useAutoLoadFullHistory } from '../../hooks/useAutoLoadFullHistory';
 import { useCreditCards } from '../../hooks/useCreditCards';
 import { markInvoicesWithoutDetail } from '../../lib/invoiceDetail';
 import { useFinancialMetrics } from '../../hooks/useFinancialMetrics';
 import { useAccounts } from '../../hooks/useAccounts';
 import BudgetWidget from '../../components/BudgetWidget';
 import MonthPlanCard from './monthPlan/MonthPlanCard';
+import NonMonthlyCard from './nonMonthly/NonMonthlyCard';
 import { currentMonthStr, useBudgets } from '../../hooks/useBudgets';
 import { todayLocalISO } from '../../shared/lib/txDate';
 import GoalsPanel from '../../components/GoalsPanel';
@@ -23,12 +25,19 @@ interface Props {
 }
 
 export default function PlanningPage({ uid }: Props) {
-  const { transactions: rawTransactions, loading } = useTransactions(uid);
+  const {
+    transactions: rawTransactions, loading, error, hasMoreTransactions, isLoadingMore, loadMoreTransactions,
+  } = useTransactions(uid);
+  // Médias, gasto do mês e sobra do mês passado precisam do histórico inteiro.
+  useAutoLoadFullHistory({
+    uid, enabled: !loading && !error, hasMore: hasMoreTransactions, isLoadingMore, loadMore: loadMoreTransactions,
+  });
+  const historyComplete = !loading && !error && !hasMoreTransactions;
   const { cards } = useCreditCards(uid, rawTransactions);
   const transactions = useMemo(() => markInvoicesWithoutDetail(rawTransactions, cards), [rawTransactions, cards]);
   const { setCurrentPage } = useNavigation();
 
-  const { budgets, loading: budgetsLoading, addBudget } = useBudgets(uid, transactions);
+  const { budgets, loading: budgetsLoading, addBudget, updateBudget } = useBudgets(uid, transactions, { historyComplete });
 
   const { accounts } = useAccounts(uid);
   const hoje = new Date();
@@ -63,7 +72,11 @@ export default function PlanningPage({ uid }: Props) {
         month={currentMonthStr()}
         todayISO={todayLocalISO()}
         addBudget={addBudget}
+        updateBudget={updateBudget}
       />
+
+      {/* Gastos de época: picos acima do normal e quanto separar por mês */}
+      <NonMonthlyCard transactions={transactions} todayISO={todayLocalISO()} />
 
       {/* Atalho para a renda conferida (D1 da P15: módulo próprio, com atalho aqui) */}
       <button
@@ -89,7 +102,7 @@ export default function PlanningPage({ uid }: Props) {
             Orçamentos por Categoria
           </h2>
         </div>
-        <BudgetWidget uid={uid} transactions={transactions} />
+        <BudgetWidget uid={uid} transactions={transactions} historyComplete={historyComplete} />
       </section>
 
       {/* Metas */}

@@ -17,6 +17,12 @@ export interface PlanBudget {
   category: string;
   month: string;
   targetAmountCents: number;
+  /** Ligado: recebe a sobra do mês anterior. */
+  carryOver?: boolean;
+  /** Sobra do mês anterior, ligada ou não. */
+  availableCents?: number;
+  /** Parte da sobra já somada ao limite. */
+  carriedCents?: number;
 }
 
 export interface PlanSuggestion {
@@ -33,6 +39,7 @@ export interface PlanSuggestion {
 
 export interface PlanLine {
   category: string;
+  /** Limite do mês, já com a sobra somada. */
   targetCents: number;
   spentCents: number;
   /** Limite − gasto (negativo quando passou). */
@@ -56,7 +63,12 @@ export interface MonthPlan {
   suggestions: PlanSuggestion[];
   /** Limites do mês, com o gasto de cada um. */
   lines: PlanLine[];
+  /** Soma dos limites, sem a sobra (que não sai da renda deste mês). */
   plannedCents: number;
+  /** Sobra do mês anterior já somada aos limites. */
+  carriedCents: number;
+  /** Limites com sobra do mês anterior ainda não somada. */
+  carryOffers: Array<{ id: string; category: string; cents: number }>;
   spentInPlanCents: number;
   /** Quanto ainda cabe nos limites (nunca conta o que passou de um para outro). */
   leftCents: number;
@@ -179,11 +191,16 @@ export function buildMonthPlan(
   const lines: PlanLine[] = monthBudgets
     .map(b => {
       const spentCents = spendThisMonth.get(normCat(b.category))?.cents ?? 0;
-      return { category: b.category, targetCents: b.targetAmountCents, spentCents, leftCents: b.targetAmountCents - spentCents };
+      const targetCents = b.targetAmountCents + (b.carriedCents ?? 0);
+      return { category: b.category, targetCents, spentCents, leftCents: targetCents - spentCents };
     })
     .sort((a, b) => a.leftCents - b.leftCents || b.targetCents - a.targetCents);
 
-  const plannedCents = lines.reduce((s, l) => s + l.targetCents, 0);
+  const plannedCents = monthBudgets.reduce((s, b) => s + b.targetAmountCents, 0);
+  const carriedCents = monthBudgets.reduce((s, b) => s + (b.carriedCents ?? 0), 0);
+  const carryOffers = monthBudgets
+    .filter(b => b.carryOver !== true && (b.availableCents ?? 0) > 0)
+    .map(b => ({ id: b.id, category: b.category, cents: b.availableCents ?? 0 }));
   const spentInPlanCents = lines.reduce((s, l) => s + l.spentCents, 0);
   const leftCents = lines.reduce((s, l) => s + Math.max(0, l.leftCents), 0);
 
@@ -210,6 +227,8 @@ export function buildMonthPlan(
     suggestions,
     lines,
     plannedCents,
+    carriedCents,
+    carryOffers,
     spentInPlanCents,
     leftCents,
     outside,
