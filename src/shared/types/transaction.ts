@@ -138,6 +138,8 @@ export interface Account {
   openingBalance?: Centavos;
   /** Data do saldo de abertura (YYYY-MM-DD). */
   openingDate?: string;
+  /** Investimento: data do último saldo informado, que é a base de `balance`. */
+  informedOn?: string;
   createdAt?: Timestamp | number | null;
   updatedAt?: Timestamp | number | null;
 }
