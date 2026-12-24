@@ -951,6 +951,7 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
                           crossPageMatchedFingerprints={crossPageMatchedFingerprints}
                           crossPageMatchCount={crossPageMatchCount}
                           categories={userCategories}
+                          repeatedConfirmed={parsedStatement?.cardInvoice?.matchesTotal === true}
                         />
                         )}
                       </motion.div>
