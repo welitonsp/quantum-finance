@@ -5,6 +5,7 @@
  * Usa a mesma regra do saldo da conta no banco (função cash_position):
  *   - entrada na conta soma; saída na conta subtrai;
  *   - compra no cartão (saída com cartão e sem mês de fatura) não sai da conta;
+ *   - estorno no cartão (entrada com cartão) abate a fatura, não entra na conta;
  *   - pagamento de fatura (saída com cartão e mês de fatura) sai da conta;
  *   - transferência soma na conta de destino e subtrai na de origem;
  *   - só contam lançamentos depois da data de abertura.
@@ -63,9 +64,10 @@ export function accountMove(tx: Transaction, accountId: string): AccountMove | n
     return null;
   }
   if (tx.accountId !== accountId) return null;
+  // Compra ou estorno no cartão: entra na fatura, não na conta.
+  if (tx.cardId && tx.paidInvoiceMonth === undefined) return null;
   if (tx.type === 'entrada') return { tx, kind: 'entrada', deltaCents: v };
   if (tx.type === 'saida') {
-    if (tx.cardId && tx.paidInvoiceMonth === undefined) return null; // compra no cartão: sai na fatura
     return { tx, kind: tx.cardId ? 'fatura' : 'saida', deltaCents: -v };
   }
   return null;
