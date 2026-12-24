@@ -110,4 +110,29 @@ describe('Cartões com histórico de lançamentos', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Fechar faturas' }));
     expect(screen.queryByRole('region', { name: `Faturas do cartão ${card.name}` })).not.toBeInTheDocument();
   });
+
+  it('a aba Gastos só soma com o histórico completo', () => {
+    const { rerender } = render(<CreditCardManager uid="teste" historyCoverage="partial" transactions={[]} />);
+    expect(screen.queryByRole('button', { name: 'Ver gastos' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Gastos' }));
+    expect(screen.getByRole('status')).toHaveTextContent('Ainda faltam lançamentos');
+    expect(screen.queryByText(/Nenhuma compra lançada/)).not.toBeInTheDocument();
+    rerender(<CreditCardManager uid="teste" historyCoverage="complete" transactions={[]} />);
+    expect(screen.getByText(/Nenhuma compra lançada neste cartão/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Cartões e faturas' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ver gastos' }));
+    expect(screen.getByRole('tab', { name: 'Gastos' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('reler os cartões não fecha a categoria aberta em Gastos', () => {
+    const compra = { id: 't', description: 'SUPERMERCADO SOL', category: 'Alimentação', value_cents: 1000, date: '2026-10-02', type: 'saida', cardId: 'card-1', schemaVersion: 2 };
+    const props = { uid: 'teste', historyCoverage: 'complete' as const, transactions: [compra] as never };
+    const { rerender } = render(<CreditCardManager {...props} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Ver gastos' }));
+    fireEvent.click(screen.getByRole('button', { name: /Mercado.*1 compra/ }));
+    store.mockReturnValue({ readyForEstimates: false, loading: false, cards: [card], payInvoice });
+    rerender(<CreditCardManager {...props} />);
+    expect(screen.getByRole('region', { name: 'Gastos em Mercado' })).toBeInTheDocument();
+    expect(screen.queryByText(/Cartões indisponíveis/)).not.toBeInTheDocument();
+  });
 });
