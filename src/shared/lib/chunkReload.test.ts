@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { installChunkReloadHandler, installServiceWorkerUpdateReload, isChunkLoadError, reloadOnceForChunkError } from './chunkReload';
+import { installChunkReloadHandler, installServiceWorkerUpdateReload, installUpdateCheck, isChunkLoadError, reloadOnceForChunkError } from './chunkReload';
 
 function fakeWindow() {
   const store = new Map<string, string>();
@@ -83,21 +83,52 @@ describe('installServiceWorkerUpdateReload', () => {
 
   it('versão nova assume a página: recarrega uma vez só', () => {
     const { win, listeners } = swWindow({});
-    installServiceWorkerUpdateReload(win as never);
+    installServiceWorkerUpdateReload(vi.fn(), win as never);
     listeners.controllerchange!();
     listeners.controllerchange!();
     expect(win.location.reload).toHaveBeenCalledTimes(1);
   });
 
+  it('com o app em uso, avisa em vez de recarregar', () => {
+    const { win, listeners } = swWindow({});
+    const onReady = vi.fn();
+    let time = 0;
+    installServiceWorkerUpdateReload(onReady, win as never, () => time);
+    time = 60_000;
+    listeners.controllerchange!();
+    expect(win.location.reload).not.toHaveBeenCalled();
+    (onReady.mock.calls[0]![0] as () => void)();
+    expect(win.location.reload).toHaveBeenCalledTimes(1);
+  });
+
   it('primeira instalação (sem controlador) não recarrega', () => {
     const { win, listeners } = swWindow(null);
-    installServiceWorkerUpdateReload(win as never);
+    installServiceWorkerUpdateReload(vi.fn(), win as never);
     expect(listeners.controllerchange).toBeUndefined();
     expect(win.location.reload).not.toHaveBeenCalled();
   });
 
   it('navegador sem service worker não quebra', () => {
     const win = { ...fakeWindow(), navigator: {} };
-    expect(() => installServiceWorkerUpdateReload(win as never)).not.toThrow();
+    expect(() => installServiceWorkerUpdateReload(vi.fn(), win as never)).not.toThrow();
+  });
+});
+
+describe('installUpdateCheck', () => {
+  it('procura versão nova ao voltar para o app e a cada 30 minutos', async () => {
+    vi.useFakeTimers();
+    const update = vi.fn().mockResolvedValue(undefined);
+    const doc = Object.assign(new EventTarget(), { visibilityState: 'visible' });
+    installUpdateCheck(doc as never, { getRegistration: () => Promise.resolve({ update }) } as never);
+    doc.dispatchEvent(new Event('visibilitychange'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(update).toHaveBeenCalledTimes(1);
+    doc.visibilityState = 'hidden';
+    await vi.advanceTimersByTimeAsync(30 * 60_000);
+    expect(update).toHaveBeenCalledTimes(1);
+    doc.visibilityState = 'visible';
+    await vi.advanceTimersByTimeAsync(30 * 60_000);
+    expect(update).toHaveBeenCalledTimes(2);
+    vi.useRealTimers();
   });
 });
