@@ -7,7 +7,6 @@
 **Decisões**
 
 - [ ] **Bens em Patrimônio.** Um financiamento entra como dívida, mas o app não registra o valor do bem, e o patrimônio líquido fica menor do que é. Decidir se o app passa a registrar bens.
-- [ ] **Entrada automática de SMS no banco.** O painel da chave saiu de Configurações. Decidir se também saem do banco `card_sms_keys`, `card_sms_inbox`, `receive_card_sms` e a exceção em `api_pre_request`, que ficaram sem uso.
 - [ ] **Vídeo institucional.** Dar a opinião sobre a versão de 10 segundos.
 
 **A partir de janeiro de 2027**
