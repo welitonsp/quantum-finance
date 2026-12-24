@@ -3,7 +3,7 @@ import React, { useState, useRef, useEffect, useId, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   CreditCard, Plus, Trash2, Edit2, CheckCircle,
-  AlertTriangle, ShieldAlert, Banknote, X, Save, Receipt, ChartPie,
+  AlertTriangle, ShieldAlert, Banknote, X, Save, Receipt, ChartPie, MessageSquareText,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { FinanceWorkspaceHeader } from './components/FinanceWorkspaceHeader';
@@ -15,6 +15,7 @@ import { logSanitizedFirebaseError } from '../../shared/lib/firebaseErrorHandlin
 import { fromCentavos } from '../../shared/schemas/financialSchemas';
 import { formatCurrency, formatPercent } from '../../utils/formatters';
 import { formatBRL } from '../../shared/types/money';
+import { getTransactionAbsCentavos } from '../../utils/transactionUtils';
 import type { CreditCard as CreditCardType, CreditCardWithMetrics, Transaction, Account } from '../../shared/types/transaction';
 import type { Centavos, MoneyInput } from '../../shared/types/money';
 import { ModuleEmpty, moduleCard, modulePrimaryButton, moduleSecondaryButton } from '../../shared/components/ui/ModuleLayout';
@@ -23,6 +24,9 @@ import CardSpendingPreview from './cards/CardSpendingPreview';
 import CardSpendingPanel from './cards/CardSpendingPanel';
 import type { CategoryChange } from './cards/ChangeCategorySheet';
 import CardStatementPanel from './cards/CardStatementPanel';
+import { PasteSmsSheet } from '../cardSms/PasteSmsSheet';
+import { smsMissingFromInvoice } from '../../lib/cardSms';
+import { DATA_BACKEND } from '../../shared/config/backend';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 interface Props {
@@ -342,6 +346,7 @@ export default function CreditCardManager({
   const { cards, loading, readyForEstimates, addCard, updateCard, removeCard, payInvoice, linkInvoicePayment } =
     useCreditCards(uid, transactions ?? []);
   const { budgets, addBudget } = useBudgets(uid, transactions ?? [], { historyComplete: historyCoverage === 'complete' });
+  const [pastingSms,  setPastingSms]  = useState(false);
   const [showForm,    setShowForm]    = useState(false);
   const [editingCard, setEditingCard] = useState<CreditCardWithMetrics | null>(null);
   const [deletingId,  setDeletingId]  = useState<string | null>(null);
@@ -369,6 +374,7 @@ export default function CreditCardManager({
   // Os gastos dependem só do histórico completo: a releitura dos cartões, que pausa
   // limites e pagamento, não fecha a categoria que a pessoa abriu.
   const spendingReady = !loading && historyCoverage === 'complete';
+  const smsAlone = useMemo(() => smsMissingFromInvoice(transactions ?? [], cards), [transactions, cards]);
   const spendingCard = cards.find(card => card.id === spendingCardId) ?? cards[0];
   const openSpending = (id: string) => { setSpendingCardId(id); setTab('gastos'); };
 
@@ -428,15 +434,38 @@ export default function CreditCardManager({
         icon={CreditCard}
         description="Acompanhe as faturas pelos seus lançamentos. O emissor confirma o limite disponível."
         action={(
-          <button
-            type="button"
-            onClick={() => { setEditingCard(null); setShowForm(true); }}
-            className={`${modulePrimaryButton} min-h-11 w-full sm:w-auto`}
-          >
-            <Plus aria-hidden="true" className="h-4 w-4" /> Novo Cartão
-          </button>
+          <>
+            {DATA_BACKEND === 'supabase' && !loading && cards.length > 0 && (
+              <button type="button" onClick={() => setPastingSms(true)} className={`${modulePrimaryButton} min-h-11 flex-1 sm:flex-none`}>
+                <MessageSquareText aria-hidden="true" className="h-4 w-4" /> Colar SMS
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => { setEditingCard(null); setShowForm(true); }}
+              className={`${cards.length > 0 ? moduleSecondaryButton : modulePrimaryButton} min-h-11 flex-1 sm:flex-none`}
+            >
+              <Plus aria-hidden="true" className="h-4 w-4" /> Novo Cartão
+            </button>
+          </>
         )}
       />
+
+      {pastingSms && <PasteSmsSheet uid={uid} cards={cards} transactions={transactions ?? []} onClose={() => setPastingSms(false)} />}
+
+      {spendingReady && smsAlone.length > 0 && (
+        <div role="status" className={`${moduleCard} space-y-2 p-4 text-sm text-quantum-fg`}>
+          <p>
+            {smsAlone.length === 1 ? 'Uma compra lançada por SMS não apareceu' : `${smsAlone.length} compras lançadas por SMS não apareceram`} na fatura já importada.
+            {' '}Pode vir na próxima fatura ou ter sido cancelada. Se foi cancelada, exclua em Movimentações.
+          </p>
+          <ul className="text-quantum-fgMuted">
+            {smsAlone.slice(0, 5).map(tx => (
+              <li key={tx.id}>{tx.description}, {formatBRL(getTransactionAbsCentavos(tx))}, {tx.date.slice(0, 10).split('-').reverse().join('/')}</li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       <AnimatePresence>
         {(showForm || editingCard) && (

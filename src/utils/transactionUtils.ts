@@ -141,10 +141,17 @@ export function canonicalizeTransactionType(
   return isIncome(type ?? '') ? 'entrada' : 'saida';
 }
 
+export const SMS_PURCHASE_PREFIX = 'sms:';
+
+/** Compra de cartão lançada pelo SMS, enquanto a linha da fatura não chega. */
+export const isSmsPurchase = (tx: Pick<Transaction, 'fitId'>): boolean =>
+  tx.fitId?.startsWith(SMS_PURCHASE_PREFIX) === true;
+
 /**
  * Identifica a etiqueta de exibição para a origem da transação.
  */
-export function getTransactionOriginLabel(tx: Pick<Transaction, 'source'>): string {
+export function getTransactionOriginLabel(tx: Pick<Transaction, 'source' | 'fitId'>): string {
+  if (isSmsPurchase(tx)) return 'SMS';
   if (!tx.source || tx.source === 'manual') return 'Manual';
   const labels: Record<string, string> = {
     csv: 'CSV',
