@@ -10,7 +10,7 @@ import { logSanitizedFirebaseError } from '../shared/lib/firebaseErrorHandling';
 import Decimal from 'decimal.js';
 import type { Transaction, Account } from '../shared/types/transaction';
 import { fromCentavos, type Centavos } from '../shared/types/money';
-import { getTransactionCentavos, isCardRefund, isInvoicePayment, isInvestmentMovement } from '../utils/transactionUtils';
+import { getTransactionCentavos, isCardPixBridge, isCardRefund, isInvoicePayment, isInvestmentMovement } from '../utils/transactionUtils';
 import { parseTxDate } from '../shared/lib/txDate';
 
 // ─── Public types ─────────────────────────────────────────────────────────────
@@ -112,7 +112,7 @@ export function computeEssentialMonthlyCents(
     if (!key) continue;
     activeMonths.add(key);
     const refund = isCardRefund(tx);
-    if ((!refund && !isExpense(tx.type)) || isInvoicePayment(tx) || !isEssentialCategory(tx.category)) continue;
+    if ((!refund && !isExpense(tx.type)) || isInvoicePayment(tx) || isCardPixBridge(tx) || !isEssentialCategory(tx.category)) continue;
     const cents = Number(getTxCentavos(tx));
     if (!Number.isFinite(cents)) continue;
     essentialByMonth.set(key, (essentialByMonth.get(key) ?? new Decimal(0)).plus(refund ? -Math.abs(cents) : Math.abs(cents)));
@@ -205,7 +205,7 @@ export function computeFinancialMetrics(
     if (!txMatchesPeriod(tx, currentMonth, currentYear)) continue;
     // Aplicar não é gastar e resgatar não é ganhar: o aporte fica como
     // poupança na taxa (sai da despesa) e o resgate não infla a receita.
-    if (isInvestmentMovement(tx)) continue;
+    if (isInvestmentMovement(tx) || isCardPixBridge(tx)) continue;
 
     const amount = getTxCentavos(tx);
     const rawVal = Number(amount);

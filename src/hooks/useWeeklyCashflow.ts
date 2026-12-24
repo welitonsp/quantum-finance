@@ -3,7 +3,7 @@ import type { Transaction, RecurringTask } from '../shared/types/transaction';
 import { todayLocalISO } from '../shared/lib/txDate';
 import { scheduledDueDate } from '../features/simulation/recurringDueDate';
 import { getTransactionCentavos } from '../utils/transactionUtils';
-import { isIncome as checkIncome, isExpense as checkExpense, isCardRefund, isInvoicePayment } from '../utils/transactionUtils';
+import { isIncome as checkIncome, isExpense as checkExpense, isCardPixBridge, isCardRefund, isInvoicePayment } from '../utils/transactionUtils';
 
 export interface WeekBucket {
   label:        string; // e.g. "Sem 1", "Semana 23/06"
@@ -88,7 +88,7 @@ export function useWeeklyCashflow(
     // ── Accumulate real transactions into historical buckets ──
     for (const tx of transactions) {
       const txDay = transactionCivilDay(tx.date);
-      if (!txDay || txDay > todayKey) continue;
+      if (!txDay || txDay > todayKey || isCardPixBridge(tx)) continue;
       for (const bucket of weeks) {
         if (txDay >= bucket.startDate && txDay <= bucket.endDate) {
           const cents = Math.abs(getTransactionCentavos(tx) ?? 0);

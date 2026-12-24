@@ -65,12 +65,29 @@ export const isCardRefund = (
 ): boolean =>
   isIncome(tx.type) && Boolean(tx.cardId) && tx.paidInvoiceMonth === undefined && isExplicitCardCreditLine(tx.description);
 
+const CARD_PIX_CREDIT = /^CREDITO LIBERAD[OA]? PIX\b/;
+const CARD_PIX_DEBIT = /^(PIX CARTAO|EST CRED LIB PIX)\b/;
+
+/**
+ * Pix pago com o cartão, visto no extrato da conta: o banco credita o valor
+ * ("CREDITO LIBERAD PIX"), o Pix sai ("PIX CARTAO") e a compra vem na fatura.
+ * O par da conta se anula: não é receita nem gasto (mesma regra de
+ * card_pix_bridge no banco). Só vale para linha importada fora do cartão.
+ */
+export function isCardPixBridge(
+  tx: Pick<Transaction, 'type'> & Partial<Pick<Transaction, 'cardId' | 'description' | 'source'>>,
+): boolean {
+  if (tx.cardId || !isImportedTransaction(tx)) return false;
+  const d = String(tx.description ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().trim();
+  return isIncome(tx.type) ? CARD_PIX_CREDIT.test(d) : isExpense(tx.type) && CARD_PIX_DEBIT.test(d);
+}
+
 /**
  * Classificação do orçamento; não usar para conciliar os saldos das contas.
  * Estorno de cartão é 'expense' com valor negativo: some com `budgetFlowCents`.
  */
 export function budgetFlowDirection(tx: Transaction): 'income' | 'expense' | null {
-  if (isTransfer(tx.type) || isInvoicePayment(tx) || isInvestmentMovement(tx)) return null;
+  if (isTransfer(tx.type) || isInvoicePayment(tx) || isInvestmentMovement(tx) || isCardPixBridge(tx)) return null;
   if (isCardRefund(tx)) return 'expense';
   if (isIncome(tx.type)) return 'income';
   return isExpense(tx.type) ? 'expense' : null;
@@ -83,11 +100,11 @@ export function budgetFlowCents(tx: Transaction): number {
 }
 
 /**
- * Returns true for real consumption expenses, excluding invoice payments.
+ * Returns true for real consumption expenses, excluding invoice payments and the account side of a Pix paid with the card.
  * Use this — not `isExpense`/`isExpenseTx` — in spending, budget, and category analytics.
  */
 export const isConsumptionExpense = (tx: Transaction): boolean =>
-  isExpenseTx(tx) && !isInvoicePayment(tx);
+  isExpenseTx(tx) && !isInvoicePayment(tx) && !isCardPixBridge(tx);
 
 /**
  * Quanto o lançamento soma ao gasto de um limite de orçamento: consumo positivo,
@@ -140,7 +157,7 @@ export function getTransactionOriginLabel(tx: Pick<Transaction, 'source'>): stri
 /**
  * Retorna true se a transação foi importada (não manual).
  */
-export function isImportedTransaction(tx: Pick<Transaction, 'source'>): boolean {
+export function isImportedTransaction(tx: Partial<Pick<Transaction, 'source'>>): boolean {
   return tx.source === 'csv' || tx.source === 'ofx' || tx.source === 'pdf';
 }
 

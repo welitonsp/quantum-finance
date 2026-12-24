@@ -12,7 +12,7 @@
 
 import type { Transaction, Account } from '../shared/types/transaction';
 import { type Centavos, fromCentavos } from '../shared/types/money';
-import { budgetFlowCents, isCardRefund, isInvoicePayment } from '../utils/transactionUtils';
+import { budgetFlowCents, isCardPixBridge, isCardRefund, isInvoicePayment } from '../utils/transactionUtils';
 import Decimal from 'decimal.js';
 
 // ─── Context ──────────────────────────────────────────────────────────────────
@@ -84,12 +84,12 @@ function isExpenseTx(tx: Transaction): boolean {
 }
 
 function isIncomeTx(tx: Transaction): boolean {
-  return (tx.type === 'entrada' || tx.type === 'receita') && !isCardRefund(tx);
+  return (tx.type === 'entrada' || tx.type === 'receita') && !isCardRefund(tx) && !isCardPixBridge(tx);
 }
 
 /** Consumo, com o estorno de cartão abatendo (some com budgetFlowCents). */
 function isConsumptionExpenseTx(tx: Transaction): boolean {
-  return isCardRefund(tx) || (isExpenseTx(tx) && !isInvoicePayment(tx));
+  return isCardRefund(tx) || (isExpenseTx(tx) && !isInvoicePayment(tx) && !isCardPixBridge(tx));
 }
 
 /** Parse YYYY-MM-DD sem usar new Date(string) para evitar timezone bugs */

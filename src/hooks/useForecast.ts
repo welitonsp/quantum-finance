@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import type { Transaction } from '../shared/types/transaction';
 import { calculateForecast } from '../utils/forecastEngine';
 import { isIncome as checkIncomeStr, isConsumptionExpense } from '../utils/transactionUtils';
-import { budgetFlowCents, isCardRefund } from '../utils/transactionUtils';
+import { budgetFlowCents, isCardPixBridge, isCardRefund } from '../utils/transactionUtils';
 import { fromCentavos } from '../shared/types/money';
 import { todayLocalISO } from '../shared/lib/txDate';
 import type { ForecastResult, ForecastHealth, ForecastPoint } from '../utils/forecastEngine';
@@ -100,7 +100,7 @@ export function computeMCInputs(
 
   for (const tx of recent) {
     if (!tx.date) continue;
-    if (tx.value_cents === undefined) continue;
+    if (tx.value_cents === undefined || isCardPixBridge(tx)) continue;
     const v = budgetFlowCents(tx);
     // Transferência entre contas próprias não é gasto nem renda; pagamento de
     // fatura quita compras que já entraram como despesa (não contar duas vezes).
