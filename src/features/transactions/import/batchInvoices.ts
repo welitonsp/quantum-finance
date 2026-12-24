@@ -5,7 +5,7 @@
 // motivo, e a pessoa abre o arquivo sozinho para conferir linha a linha.
 import type { CreditCard, Transaction } from '../../../shared/types/transaction';
 import type { CardInvoiceSummary } from '../../../shared/lib/itauCardInvoice';
-import { getTransactionAbsCentavos, isIncome } from '../../../utils/transactionUtils';
+import { getTransactionAbsCentavos, isIncome, isSmsPurchase } from '../../../utils/transactionUtils';
 import { findMergeCandidate } from '../ReconciliationEngine';
 import type { ParsedTransaction } from './importTypes';
 import { addDays, cardTarget, competenciaForDueDate, prepareCardStatementRows } from './cardStatementImport';
@@ -128,8 +128,9 @@ export function reviewInvoice(invoice: BatchInvoice, cardId: string, history: re
     else missingRepeats++;
   }
 
-  // Cada lançamento manual explica no máximo uma linha da fatura.
-  let manual = live.filter(tx => tx.source === 'manual');
+  // Cada lançamento manual explica no máximo uma linha da fatura. A compra do SMS
+  // fica de fora: ao gravar, o banco põe a linha da fatura no lugar dela.
+  let manual = live.filter(tx => tx.source === 'manual' && !isSmsPurchase(tx));
   const manualMatches = new Set<string>();
   for (const tx of restoring.fresh) {
     const sameDirection = manual.filter(row => isIncome(row.type) === isIncome(tx.type));

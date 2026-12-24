@@ -14,7 +14,8 @@
 
 Nada aqui impede o uso. A ordem é a sugerida.
 
-- [ ] **SMS do cartão, segunda parte:** a entrada pelo iPhone já guarda o texto em Configurações. Falta ler compra, parcela e estorno no formato real do banco, lançar a compra provisória e fazer a linha da fatura tomar o lugar dela, sem contar duas vezes.
+- [ ] **SMS do cartão, parcela e estorno:** a compra à vista já entra colando o SMS em Cartões. Falta o texto real do banco para compra parcelada e estorno; até lá o app mostra o trecho como não reconhecido e não lança.
+- [ ] **SMS do cartão, entrada automática:** decidir se a chave do app Atalhos em Configurações continua, já que o dono escolheu colar o texto.
 - [ ] **Imposto de Renda (TX01):** imposto mínimo de altas rendas, regras de 2027 (a Receita ainda não publicou a tabela, conferido em 23/12; o monitor avisa), arredondamento oficial (TAX-004) e conciliação com comprovantes de várias fontes. Critérios em [Quantum Tax Advisor](product/QUANTUM-TAX-ADVISOR.md).
 - [ ] **Cópia de dados (EX02):** incluir as despesas de grupo do próprio titular e o contador de uso da IA.
 - [ ] **Recorrentes:** acompanhar a primeira execução real do agendador, que só acontece quando houver uma despesa fixa cadastrada, e recuperar a "Ação de 1 Toque" depois de recarregar a página.
