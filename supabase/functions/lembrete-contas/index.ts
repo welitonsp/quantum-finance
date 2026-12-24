@@ -61,7 +61,7 @@ Deno.serve(async (req) => {
     const { data: queue, error: claimError } = await db.from('push_outbox')
       .update({ claimed_at: new Date().toISOString() })
       .is('claimed_at', null).gt('created_at', new Date(Date.now() - MAX_AGE_MS).toISOString())
-      .select('user_id, title, body');
+      .select('user_id, title, body, dedupe_key');
     if (claimError) throw new Error(`claim_${claimError.code}`);
 
     let sent = 0, removed = 0;
@@ -69,7 +69,9 @@ Deno.serve(async (req) => {
     for (const item of queue ?? []) {
       const { data: devices, error: deviceError } = await db.from('push_tokens').select('token').eq('user_id', item.user_id);
       if (deviceError) throw new Error(`devices_${deviceError.code}`);
-      const message = JSON.stringify({ title: item.title, body: item.body, page: 'contas-a-pagar' });
+      // Aviso de extrato abre a tela Hoje; os demais, Contas a pagar.
+      const page = String(item.dedupe_key ?? '').startsWith('extrato-') ? 'dashboard' : 'contas-a-pagar';
+      const message = JSON.stringify({ title: item.title, body: item.body, page });
       for (const { token } of devices ?? []) {
         const target = parseTarget(token);
         let status = 'invalid';
