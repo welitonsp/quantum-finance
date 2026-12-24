@@ -82,7 +82,7 @@ export function buildTaxChatAnswer(snapshot: TaxSimulationSnapshot | null): stri
   else if (snapshot.dueCents > 0) lines.push(`- Imposto a pagar previsto: **${formatBRL(snapshot.dueCents)}**`);
   else lines.push('- Sem restituição e sem imposto a pagar.');
   const notes = [
-    'Valores calculados pelo motor de regras de 2026 com as fontes oficiais citadas na memória de cálculo, não pela IA.',
+    `Valores calculados pelo motor de regras de ${snapshot.calendarYear} com as fontes oficiais citadas na memória de cálculo, não pela IA.`,
   ];
   if (snapshot.status !== 'complete' || snapshot.missingCount > 0) {
     notes.unshift('A simulação ainda tem dados pendentes; o resultado pode mudar quando você completar.');

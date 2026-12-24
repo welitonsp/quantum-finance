@@ -38,13 +38,28 @@ Os textos do Planalto e da Câmara avisam que não substituem o DOU. A conferên
 1. **Base do redutor.** O redutor usa os **rendimentos tributáveis brutos** do mês (ou do ano), não a base de cálculo. O exemplo 2 da Receita (R$ 6.000,00) aplica o redutor sobre 6.000, não sobre 5.392,80.
 2. **Ordem.** Deduções (ou desconto simplificado) → tabela → redução, limitada ao imposto da tabela.
 3. **Arredondamento.** Nenhuma das fontes define o arredondamento de frações de centavo (7,5% × base, 0,133145 × rendimento). O motor arredonda ao centavo, meio para cima, e **registra um aviso na memória de cálculo** sempre que houver fração. Premissa a confirmar no item TAX-004.
-4. **Rendimentos de várias fontes.** Cada fonte aplica a redução mensal sozinha; a diferença aparece no ajuste anual (exemplo da Receita: duas fontes de R$ 4.000,00). O motor anual soma todas as fontes.
+4. **Rendimentos de várias fontes.** Cada fonte aplica a redução mensal sozinha; a diferença aparece no ajuste anual (exemplo da Receita: duas fontes de R$ 4.000,00). O motor anual soma todas as fontes; a tela recebe até 20, e o guia mostra uma linha por fonte. Vetor A26-16.
 5. **Triagem de altas rendas (irpf-2026.2, 18/12/2026)**. Lei 9.250/1995, art. 16-A, caput e § 1º, incluído pela [Lei 15.270/2025](https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2025/lei/l15270.htm). A soma conhecida acima de R$ 600.000,00 bloqueia a estimativa comum. A triagem considera os tributáveis brutos antes da parcela 65+, 13º, demais rendimentos informados fora do ajuste e proventos da ficha a classificar, sem somar as retenções. As exclusões legais, créditos e o cálculo do imposto mínimo não foram implementados. O aviso não afirma que há tributo adicional. Dados de outras fontes não são coletados automaticamente.
 6. **Planejamento com dependentes (lote 4).** O motor compara "juntos" (rendimentos, retenções e deduções do dependente somados aos do titular, mais a dedução por dependente) com "separados" (cada um na própria declaração). A regra de que o titular declara os rendimentos do dependente segue as orientações da Receita sobre dependentes; o dispositivo exato na IN RFB está pendente de registro (UNDER_REVIEW) e não muda a conta.
+
+## Ano-calendário 2025 · exercício 2026
+
+Verificado em 23/12/2026. Só o **ajuste anual** está em código (`rules2025.ts`, versão `irpf-2025.1`). Fontes: **[RFB2025]** Receita Federal, "Tributação de 2025" (última atualização da página: 27/04/2026) — [gov.br](https://www.gov.br/receitafederal/pt-br/assuntos/meu-imposto-de-renda/tabelas/2025) — e as leis da seção anterior.
+
+| ID | Regra | Valor | Dispositivo | Fontes | Estado |
+| --- | --- | --- | --- | --- | --- |
+| `irpf.2025.anual.tabela` | Tabela progressiva anual | até 28.467,20: 0 · até 33.919,80: 7,5% − 2.135,04 · até 45.012,60: 15% − 4.679,03 · até 55.976,16: 22,5% − 8.054,97 · acima: 27,5% − 10.853,78 | Lei 11.482, art. 1º, parágrafo único: 4 × a tabela de jan–abr (isento até 2.259,20, Lei 14.848/2024) + 8 × a de mai–dez (isento até 2.428,80, Lei 15.191/2025) | L11482, L15191, RFB2025 | APPROVED |
+| `irpf.2025.anual.simplificado` | Desconto simplificado anual | 20%, limitado a 16.754,34 | Lei 9.250, art. 10, IX | L9250, RFB2025 | APPROVED |
+| `irpf.2025.anual.dependente` | Dedução por dependente | 2.275,08 | Lei 9.250, art. 8º, II, c | L9250, RFB2025 | APPROVED |
+| `irpf.2025.anual.instrucao` | Limite de instrução por pessoa | 3.561,50 | Lei 9.250, art. 8º, II, b | L9250, RFB2025 | APPROVED |
+| `irpf.2025.anual.previdencia_complementar` | PGBL e fundos | 12% dos tributáveis, mesmas condições de 2026 | Lei 9.532, art. 11 | L9532 | UNDER_REVIEW |
+| `irpf.2025.anual.isencao65` | Parcela isenta de 65 anos | 1.903,98 por mês; 13º com parcela própria | Lei 7.713, art. 6º, XV, i; RIR/2018, art. 700, IV | RFB2025 | APPROVED |
+
+Não existem em 2025: a redução do imposto (arts. 3º-A e 11-A) e a tributação mínima de altas rendas (art. 16-A). A Lei 15.270/2025 só produz efeitos a partir de 01/01/2026 (art. 8º). A retenção mensal de 2025 teve duas tabelas, não é usada por nenhuma tela e segue sem suporte.
 
 ## Anos não suportados
 
 | Ano-calendário | Situação |
 | --- | --- |
-| 2025 (exercício 2026) | Tabela mista (jan–abr e mai–dez) e sem redutor. **Não suportado** no motor anual até ter registro e vetores próprios. |
-| 2027 em diante | Sem regra homologada. Usar 2026 seria presumir que nada mudou: **não suportado**. |
+| 2024 e anteriores | Sem regra registrada. |
+| 2027 em diante | **Tabela não publicada.** Conferido em 23/12/2026: a [lista de tabelas da Receita](https://www.gov.br/receitafederal/pt-br/assuntos/meu-imposto-de-renda/tabelas) vai até 2026 e a página de 2027 não existe. As leis em vigor não têm prazo final, mas há mudança em discussão ([PL 5397/2026](https://www12.senado.leg.br/radio/1/noticia/2026/09/21/projeto-atualiza-tabelas-de-reducao-do-imposto-de-renda-pelo-ipca), correção pelo IPCA) e a Lei 15.270, art. 6º, prevê uma política de atualização. Usar 2026 seria presumir que nada mudou: **não suportado**. O monitor vigia a lista e abre issue quando ela mudar. Ao publicar: criar `rules2027.ts`, vetores e atualizar `RULES_CHECKED_ON`. |

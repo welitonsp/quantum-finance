@@ -144,12 +144,12 @@ export function computeMonthlyWithholding(input: MonthlyInput): MonthlyResult {
 
   const ctx: Ctx = { trace: [], warnings: [] };
   const rules = rulesFor(input.calendarYear);
-  if (!rules) {
+  if (!rules?.monthly) {
     return {
       calendarYear: input.calendarYear, ruleVersion: null, status: 'blocked', deductionUsed: null,
       deductionsCents: 0, calculationBaseCents: 0, tableTaxCents: 0, reductionCents: 0, taxCents: 0,
       calculationTrace: [], legalReferences: [],
-      warnings: [`Ano-calendário ${input.calendarYear} sem regra homologada: cálculo não suportado.`],
+      warnings: [`Ano-calendário ${input.calendarYear} sem regra mensal homologada: cálculo não suportado.`],
     };
   }
   const m = rules.monthly;
@@ -266,16 +266,19 @@ export interface AnnualResult {
   warnings: string[];
 }
 
+const annualRuleId = (rules: TaxRuleSet, rule: string) => `irpf.${rules.calendarYear}.anual.${rule}`;
+
 function annualOption(
   rules: TaxRuleSet, model: AnnualOption['model'], income: number, deductions: number, deductionTrace: TraceStep[], warnings: string[],
 ): AnnualOption {
   const ctx: Ctx = { trace: [...deductionTrace], warnings };
   const base = Math.max(0, income - deductions);
+  const id = (rule: string) => annualRuleId(rules, rule);
   ctx.trace.push({ step: 'Base de cálculo', ruleId: null, valueCents: base, detail: `${money(income)} − ${money(deductions)}` });
-  const tableTax = progressiveTax(rules.annual.brackets, base, 'irpf.2026.anual.tabela', ctx);
-  const red = reduction(rules.annual.reduction, income, tableTax, 'irpf.2026.anual.reducao', ctx);
+  const tableTax = progressiveTax(rules.annual.brackets, base, id('tabela'), ctx);
+  const red = rules.annual.reduction ? reduction(rules.annual.reduction, income, tableTax, id('reducao'), ctx) : 0;
   const assessed = tableTax - red;
-  ctx.trace.push({ step: 'Imposto devido', ruleId: null, valueCents: assessed, detail: `${money(tableTax)} − ${money(red)}` });
+  ctx.trace.push({ step: 'Imposto devido', ruleId: null, valueCents: assessed, detail: rules.annual.reduction ? `${money(tableTax)} − ${money(red)}` : 'igual ao imposto da tabela' });
   return { model, deductionsCents: deductions, calculationBaseCents: base, tableTaxCents: tableTax, reductionCents: red, assessedTaxCents: assessed, calculationTrace: ctx.trace };
 }
 
@@ -316,11 +319,11 @@ export function computeAnnualAdjustment(input: AnnualInput): AnnualResult {
     return { ...empty, warnings: [`Ano-calendário ${input.calendarYear} sem regra homologada: ajuste anual não suportado.`] };
   }
   const a = rules.annual;
-  const base = { ...empty, fiscalYear: rules.fiscalYear, ruleVersion: rules.version, legalReferences: referencesOf(rules, 'irpf.2026.anual') };
-  const exempt65 = Math.min(retirement65.incomeCents, retirement65.months * rules.monthly.retirement65ExemptionCents);
+  const base = { ...empty, fiscalYear: rules.fiscalYear, ruleVersion: rules.version, legalReferences: referencesOf(rules, `irpf.${rules.calendarYear}.anual`) };
+  const exempt65 = Math.min(retirement65.incomeCents, retirement65.months * a.retirement65MonthlyExemptionCents);
   const taxableIncome = input.taxableIncomeCents - exempt65;
   // 13º: uma parcela de até R$ 1.903,98, só para quem já tinha o direito no ano (meses ≥ 1).
-  const exempt65Decimo = retirement65.months > 0 ? Math.min(decimo65, rules.monthly.retirement65ExemptionCents) : 0;
+  const exempt65Decimo = retirement65.months > 0 ? Math.min(decimo65, a.retirement65MonthlyExemptionCents) : 0;
   const retirement65Exempt = { annualCents: exempt65, decimoCents: exempt65Decimo, totalCents: exempt65 + exempt65Decimo };
   // Bloqueio de altas rendas usa o valor bruto de propósito: a tributação mínima da
   // Lei 15.270/2025 olha os rendimentos totais, isentos inclusive.
@@ -329,7 +332,7 @@ export function computeAnnualAdjustment(input: AnnualInput): AnnualResult {
   assertCents('otherIncomeCents', other);
   assertCents('unclassifiedIncomeCents', pending);
   const gross = BigInt(input.taxableIncomeCents) + BigInt(exclusive.decimoCents) + BigInt(other) + BigInt(pending);
-  if (gross > BigInt(a.highIncomeBlockAboveCents)) {
+  if (a.highIncomeBlockAboveCents !== null && gross > BigInt(a.highIncomeBlockAboveCents)) {
     return { ...base, warnings: [`Rendimentos acima de ${money(a.highIncomeBlockAboveCents)}: a tributação mínima de altas rendas ainda não foi implementada. Confira o art. 16-A da Lei 9.250/1995 e as exclusões legais. O bloqueio não indica imposto adicional devido.`] };
   }
 
@@ -356,17 +359,17 @@ export function computeAnnualAdjustment(input: AnnualInput): AnnualResult {
   const dependentsTotal = dependents * a.dependentCents;
   const legal = official + privateDeduction + health + alimony + dependentsTotal + educationCapped;
   const exemptTrace: TraceStep[] = exempt65 > 0 ? [{
-    step: 'Parcela isenta (65 anos ou mais)', ruleId: 'irpf.2026.anual.isencao65', valueCents: exempt65,
-    detail: `menor entre proventos elegíveis ${money(retirement65.incomeCents)} e ${retirement65.months} × ${money(rules.monthly.retirement65ExemptionCents)}; fica fora dos tributáveis`,
+    step: 'Parcela isenta (65 anos ou mais)', ruleId: annualRuleId(rules, 'isencao65'), valueCents: exempt65,
+    detail: `menor entre proventos elegíveis ${money(retirement65.incomeCents)} e ${retirement65.months} × ${money(a.retirement65MonthlyExemptionCents)}; fica fora dos tributáveis`,
   }] : [];
   const completeTrace: TraceStep[] = [...exemptTrace, {
-    step: 'Deduções legais', ruleId: 'irpf.2026.anual.deducoes', valueCents: legal,
+    step: 'Deduções legais', ruleId: annualRuleId(rules, 'deducoes'), valueCents: legal,
     detail: `previdência oficial ${money(official)} + saúde ${money(health)} + pensão ${money(alimony)} + ${dependents} dependente(s) × ${money(a.dependentCents)} + instrução ${money(educationCapped)} (teto ${money(a.educationCapPerPersonCents)} por pessoa)${privateDetail}`,
   }];
   const simplifiedRaw = roundCents(new Decimal(taxableIncome).mul(a.simplifiedRate), 'Desconto simplificado', ctx);
   const simplifiedDeduction = Math.min(simplifiedRaw, a.simplifiedCapCents);
   const simplifiedTrace: TraceStep[] = [...exemptTrace, {
-    step: 'Desconto simplificado', ruleId: 'irpf.2026.anual.simplificado', valueCents: simplifiedDeduction,
+    step: 'Desconto simplificado', ruleId: annualRuleId(rules, 'simplificado'), valueCents: simplifiedDeduction,
     detail: `20% de ${money(taxableIncome)} = ${money(simplifiedRaw)}, teto ${money(a.simplifiedCapCents)}`,
   }];
 
