@@ -6,7 +6,6 @@
 
 - [ ] **Categorias em Diversos.** Em Configurações, conferir as sugestões e tocar em "Criar as regras escolhidas". Escolher a categoria sem tocar no botão não salva.
 - [ ] **Conferência rápida no app**, com dados reais: importar um OFX e reimportar o mesmo arquivo; exportar um CSV filtrado; pagar uma fatura e ver Contas, Cartões e Hoje; levar um pagamento do extrato ao Imposto de Renda; baixar a cópia em Privacidade.
-- [ ] **Lembrete no iPhone.** Adicionar o app à Tela de Início pelo Safari, entrar, abrir Contas a pagar, ligar o lembrete e tocar em "Enviar um teste".
 - [ ] **iPhone físico.** Abrir as telas principais, o teclado nos formulários e a leitura do QR da nota ([roteiro](audit/M03_CHECKLIST_VERIFICACOES_REAIS.md)).
 - [ ] **Teste com cinco pessoas.** Cinco segundos na tela Hoje e três perguntas ([roteiro](product/P14.3-TESTE-CINCO-SEGUNDOS.md)). Meta: 80% de acerto por pergunta.
 - [ ] **Backup, por último** (decisão de 23/12). A automação está pronta e nunca rodou: falta configurar os segredos e ligar `QF_BACKUP_ENABLED` ([roteiro](QUANTUM-BACKUP-RECOVERY.md)). Depois, provar uma restauração.
@@ -15,6 +14,7 @@
 
 Nada aqui impede o uso. A ordem é a sugerida.
 
+- [ ] **SMS do cartão, segunda parte:** a entrada pelo iPhone já guarda o texto em Configurações. Falta ler compra, parcela e estorno no formato real do banco, lançar a compra provisória e fazer a linha da fatura tomar o lugar dela, sem contar duas vezes.
 - [ ] **Imposto de Renda (TX01):** imposto mínimo de altas rendas, regras de 2027 (a Receita ainda não publicou a tabela, conferido em 23/12; o monitor avisa), arredondamento oficial (TAX-004) e conciliação com comprovantes de várias fontes. Critérios em [Quantum Tax Advisor](product/QUANTUM-TAX-ADVISOR.md).
 - [ ] **Cópia de dados (EX02):** incluir as despesas de grupo do próprio titular e o contador de uso da IA.
 - [ ] **Recorrentes:** acompanhar a primeira execução real do agendador, que só acontece quando houver uma despesa fixa cadastrada, e recuperar a "Ação de 1 Toque" depois de recarregar a página.

@@ -36,6 +36,7 @@ export const FIREBASE_ERROR_OPERATIONS = [
   'bill_pay',
   'bill_undo',
   'push_subscribe',
+  'card_sms',
   'auth_login',
   'auth_login_screen',
   'auth_mfa_resolve',

@@ -60,6 +60,7 @@ const COLLECTION_LABELS: Record<string, string> = {
   shopping_lists: 'Listas de compras',
   price_observations: 'Histórico de preços',
   push_tokens: 'Notificações',
+  card_sms_inbox: 'SMS do cartão',
   ai_decisions: 'Decisões do assistente',
   account_reconciliations: 'Conferências de saldo',
   nfce_tributos: 'Tributos das notas',
