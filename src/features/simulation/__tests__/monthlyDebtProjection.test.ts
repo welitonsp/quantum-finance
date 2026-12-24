@@ -55,6 +55,12 @@ describe('Monte Carlo mensal — dívidas com prazo', () => {
     expect(simulate({ despesaFixaCents: 100_000 }).p50Final).toBe(9_600_000);
   });
 
+  it('prestação que diminui (SAC) cai um pouco a cada mês', () => {
+    const result = simulate({ debtPaymentTerms: [{ paymentCents: 100_000, remainingMonths: 3, monthlyDecreaseCents: 10_000 }] });
+    // 100.000 + 90.000 + 80.000 em vez de 300.000
+    expect(result.p50Final).toBe(12_000_000 - 270_000);
+  });
+
   it('não lança termo encerrado', () => {
     expect(simulate({ debtPaymentTerms: [{ paymentCents: 100_000, remainingMonths: 0 }] }).p50Final)
       .toBe(12_000_000);

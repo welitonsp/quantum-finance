@@ -20,6 +20,9 @@ export type DebtCategory =
   | 'cheque_especial'
   | 'outro';
 
+/** 'price' = parcela fixa; 'sac' = a parte que abate a dívida é fixa e a parcela diminui. */
+export type DebtAmortization = 'price' | 'sac';
+
 export interface Debt {
   id: string;
   uid: string;
@@ -34,6 +37,10 @@ export interface Debt {
   startDate: string;           // YYYY-MM-DD
   category: DebtCategory;
   active: boolean;
+  /** Ausente = 'price' (dívidas antigas). */
+  amortization?: DebtAmortization;
+  /** Seguro e taxas cobrados junto da parcela, que não abatem a dívida. */
+  monthlyFeeCents?: Centavos;
   createdAt: string;
   updatedAt: string;
 }
@@ -182,6 +189,45 @@ export function calcMonthlyPaymentCents(
 
   return pmt.toDecimalPlaces(0, Decimal.ROUND_HALF_UP).toNumber() as Centavos;
 }
+
+export interface DebtInstallment {
+  /** O que o banco cobra no mês: amortização + juros + taxas. */
+  totalCents: Centavos;
+  /** A parte que abate o saldo devedor. */
+  principalCents: Centavos;
+  interestCents: Centavos;
+  feeCents: Centavos;
+}
+
+export type DebtInstallmentTerms = Pick<Debt, 'remainingCents' | 'interestRate' | 'installments' | 'paidInstallments' | 'amortization' | 'monthlyFeeCents'>;
+
+const roundCents = (value: Decimal): number => value.toDecimalPlaces(0, Decimal.ROUND_HALF_UP).toNumber();
+
+/**
+ * Próxima parcela da dívida, separada em amortização, juros e taxas.
+ * No SAC a amortização é o saldo dividido pelas parcelas que faltam; por isso a
+ * parcela cai todo mês. Mesma conta de debt_installment_cents no banco.
+ */
+export function debtInstallment(debt: DebtInstallmentTerms): DebtInstallment {
+  const left = debt.installments - debt.paidInstallments;
+  if (left <= 0 || debt.remainingCents <= 0) {
+    const zero = 0 as Centavos;
+    return { totalCents: zero, principalCents: zero, interestCents: zero, feeCents: zero };
+  }
+  const feeCents = debt.monthlyFeeCents ?? (0 as Centavos);
+  const interestCents = roundCents(new Decimal(debt.remainingCents).times(debt.interestRate.toString())) as Centavos;
+  if (debt.amortization === 'sac') {
+    const principalCents = roundCents(new Decimal(debt.remainingCents).dividedBy(left)) as Centavos;
+    return { totalCents: (principalCents + interestCents + feeCents) as Centavos, principalCents, interestCents, feeCents };
+  }
+  const paymentCents = calcMonthlyPaymentCents(debt.remainingCents, debt.interestRate, left);
+  const principalCents = (debt.remainingCents - calcRemainingAfterPaymentCents(debt.remainingCents, debt.interestRate, left)) as Centavos;
+  return { totalCents: (paymentCents + feeCents) as Centavos, principalCents, interestCents, feeCents };
+}
+
+/** Folga para reconhecer um pagamento como a parcela inteira: 5%, no mínimo R$ 1. */
+export const installmentTolerance = (expectedCents: number): number =>
+  Math.max(100, roundCents(new Decimal(expectedCents).times('0.05')));
 
 /**
  * Saldo devedor depois de pagar UMA parcela (Tabela Price).

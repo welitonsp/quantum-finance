@@ -130,6 +130,10 @@ describe('Dívidas · lote D — quanto sai do saldo', () => {
     expect(importPaymentPlan(10000, consignado)).toEqual({ abatedCents: 10000, countsInstallment: false, needsManual: false });
     expect(importPaymentPlan(48000, consignado)).toEqual({ abatedCents: 48000, countsInstallment: true, needsManual: false });
     expect(importAmortizationCents(2000000, consignado)).toBe(1000000);
+    // SAC: 1.000 do saldo + 600 de juros + 15 de taxas; o depósito arredondado não adianta a dívida
+    const imovel = { remainingCents: 12_000_000 as never, interestRate: 0.005, installments: 200, paidInstallments: 80, amortization: 'sac' as const, monthlyFeeCents: 1_500 as never };
+    expect(importPaymentPlan(162_000, imovel)).toEqual({ abatedCents: 100_000, countsInstallment: true, needsManual: false });
+    expect(importPaymentPlan(100_000, imovel)).toEqual({ abatedCents: 38_500, countsInstallment: false, needsManual: true });
     expect(importAmortizationCents(500, { ...consignado, remainingCents: 0 as never })).toBe(0);
   });
 });

@@ -21,13 +21,13 @@ export const moduleCard = 'bg-quantum-card border border-quantum-border rounded-
 
 interface ModulePageProps {
   children: ReactNode;
-  /** 'normal' = coluna única de Compras; 'wide' = telas com tabelas ou duas colunas. */
-  width?: 'normal' | 'wide';
+  /** 'normal' = coluna única de Compras; 'wide' = telas com tabelas ou duas colunas; 'full' = toda a largura (padrão pedido pelo dono para tela nova ou alterada). */
+  width?: 'normal' | 'wide' | 'full';
   className?: string;
 }
 
 export function ModulePage({ children, width = 'normal', className = '' }: ModulePageProps) {
-  const max = width === 'wide' ? 'max-w-5xl' : 'max-w-3xl';
+  const max = { normal: 'max-w-3xl', wide: 'max-w-5xl', full: 'max-w-none' }[width];
   return <div className={`${max} mx-auto space-y-6 ${className}`}>{children}</div>;
 }
 
