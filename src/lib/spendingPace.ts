@@ -1,6 +1,6 @@
 import type { Transaction } from '../shared/types/transaction';
 import { subtractCentavos, type Centavos } from '../shared/types/money';
-import { budgetFlowDirection, getTransactionAbsCentavos } from '../utils/transactionUtils';
+import { budgetFlowCents, budgetFlowDirection } from '../utils/transactionUtils';
 
 /**
  * Gasto acumulado dia a dia do mês escolhido, ao lado do mês anterior.
@@ -49,7 +49,7 @@ export function buildSpendingPace(
   for (const tx of transactions) {
     if (tx.isDeleted === true || tx.deletedAt || budgetFlowDirection(tx) !== 'expense') continue;
     const day = String(tx.date ?? tx.createdAt ?? '').slice(0, 10);
-    perDay.set(day, (perDay.get(day) ?? 0) + getTransactionAbsCentavos(tx));
+    perDay.set(day, (perDay.get(day) ?? 0) + budgetFlowCents(tx));
   }
 
   const isCurrentMonth = viewed === todayMonth;

@@ -3,7 +3,7 @@
 // os meses no vermelho, para onde foi o dinheiro e o que mudou em relação a
 // um período de comparação. Puro e em centavos inteiros: a tela só lê.
 import type { Transaction } from '../../../shared/types/transaction';
-import { budgetFlowDirection } from '../../../utils/transactionUtils';
+import { budgetFlowDirection, isCardRefund } from '../../../utils/transactionUtils';
 
 export const MONTH_NAMES = [
   'janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho',
@@ -110,7 +110,7 @@ function isLive(tx: Transaction): boolean {
 
 function centsOf(tx: Transaction): number {
   const v = tx.value_cents;
-  return typeof v === 'number' && Number.isSafeInteger(v) ? Math.abs(v) : 0;
+  return typeof v === 'number' && Number.isSafeInteger(v) ? Math.abs(v) * (isCardRefund(tx) ? -1 : 1) : 0;
 }
 
 function normCat(cat: string): string {
@@ -226,7 +226,7 @@ function changes(categories: readonly CategoryRow[]) {
 
 function biggestOf(rows: readonly Row[], months: ReadonlySet<string>): BigExpense[] {
   return rows
-    .filter(r => r.direction === 'expense' && months.has(r.month) && !r.invoiceWithoutDetail)
+    .filter(r => r.direction === 'expense' && r.cents > 0 && months.has(r.month) && !r.invoiceWithoutDetail)
     .sort((a, b) => b.cents - a.cents || a.date.localeCompare(b.date))
     .slice(0, BIGGEST_COUNT)
     .map(r => ({ id: r.id, date: r.date, description: r.description, category: r.category, cents: r.cents }));

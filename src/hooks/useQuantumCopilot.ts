@@ -3,7 +3,7 @@ import { useMemo } from 'react';
 import type { Transaction, RecurringTask } from '../shared/types/transaction';
 import { formatBRL, toCentavos } from '../shared/types/money';
 import type { Centavos } from '../shared/types/money';
-import { budgetFlowDirection, getTransactionCentavos, isInvoicePayment } from '../utils/transactionUtils';
+import { budgetFlowDirection, getTransactionCentavos, isCardRefund, isInvoicePayment } from '../utils/transactionUtils';
 import type { TimeRange } from './useFinancialData';
 import { parseTxDate, todayLocalISO } from '../shared/lib/txDate';
 import { recurringCents } from '../lib/recurringSummary';
@@ -31,15 +31,17 @@ interface Params {
   healthScore?:   number;
 }
 
+/** Negativo no estorno de cartão, que abate o gasto. */
 function txCents(tx: Transaction): number {
-  return Math.abs(getTransactionCentavos(tx) ?? 0);
+  const cents = Math.abs(getTransactionCentavos(tx) ?? 0);
+  return isCardRefund(tx) ? -cents : cents;
 }
 
 function isExpense(tx: Transaction): boolean {
-  return (tx.type === 'saida' || tx.type === 'despesa') && !isInvoicePayment(tx);
+  return isCardRefund(tx) || ((tx.type === 'saida' || tx.type === 'despesa') && !isInvoicePayment(tx));
 }
 function isIncome(tx: Transaction): boolean {
-  return tx.type === 'entrada' || tx.type === 'receita';
+  return (tx.type === 'entrada' || tx.type === 'receita') && !isCardRefund(tx);
 }
 
 function groupByCat(txs: Transaction[]): Record<string, number> {

@@ -8,12 +8,12 @@
  *
  * Convenção de unidades:
  *   - balances.geral.* → REAIS (já convertidos por fromCentavos em useFinancialData)
- *   - getTransactionAbsCentavos(tx) → CENTAVOS → usa formatBRL(cents)
+ *   - budgetFlowCents(tx) → CENTAVOS (negativo no estorno de cartão) → usa formatBRL(cents)
  */
 import type { AgentIntent } from '../../shared/schemas/agentSchemas';
 import type { Transaction, ModuleBalances } from '../../shared/types/transaction';
 import { formatBRL, toCentavos } from '../../shared/types/money';
-import { getTransactionAbsCentavos } from '../../utils/transactionUtils';
+import { budgetFlowCents, isCardRefund } from '../../utils/transactionUtils';
 
 function fmtReais(reais: number): string {
   return reais.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -71,8 +71,8 @@ function buildMonthContext(transactions: Transaction[]): string | null {
   let totalIncome = 0;
 
   for (const tx of monthTxs) {
-    const cents = getTransactionAbsCentavos(tx);
-    if (tx.type === 'saida' || tx.type === 'despesa') {
+    const cents = budgetFlowCents(tx);
+    if (isCardRefund(tx) || tx.type === 'saida' || tx.type === 'despesa') {
       const cat = tx.category ?? 'Outros';
       byCat[cat] = (byCat[cat] ?? 0) + cents;
       totalExpenses += cents;
@@ -82,6 +82,7 @@ function buildMonthContext(transactions: Transaction[]): string | null {
   }
 
   const topCats = Object.entries(byCat)
+    .filter(([, cents]) => cents > 0)
     .sort((a, b) => b[1] - a[1])
     .slice(0, 6)
     .map(([cat, cents]) => `  - ${cat}: ${formatBRL(cents)}`);
@@ -109,8 +110,8 @@ function buildCashflowContext(
 
   const monthlyExpenses = months.map(ym =>
     transactions
-      .filter(tx => (tx.date ?? '').startsWith(ym) && (tx.type === 'saida' || tx.type === 'despesa'))
-      .reduce((sum, tx) => sum + getTransactionAbsCentavos(tx), 0),
+      .filter(tx => (tx.date ?? '').startsWith(ym) && (isCardRefund(tx) || tx.type === 'saida' || tx.type === 'despesa'))
+      .reduce((sum, tx) => sum + budgetFlowCents(tx), 0),
   );
 
   const nonZero = monthlyExpenses.filter(v => v > 0);
@@ -148,7 +149,7 @@ function buildInvoiceContext(transactions: Transaction[]): string | null {
 
   if (cardTxs.length === 0) return null;
 
-  const totalCents = cardTxs.reduce((sum, tx) => sum + getTransactionAbsCentavos(tx), 0);
+  const totalCents = cardTxs.reduce((sum, tx) => sum + budgetFlowCents(tx), 0);
   return [
     `[TRANSAÇÕES DE CARTÃO IDENTIFICADAS — ${ym}]`,
     `• Total identificado: ${formatBRL(totalCents)} em ${cardTxs.length} transação(ões)`,

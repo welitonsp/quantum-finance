@@ -18,7 +18,9 @@
  */
 import type { Centavos } from '../shared/types/money';
 import type { CardInvoicePaymentOption, CreditCardWithMetrics, Transaction } from '../shared/types/transaction';
-import { getTransactionAbsCentavos, isExpense, isIncome } from '../utils/transactionUtils';
+import { getTransactionAbsCentavos, isExpense, isExplicitCardCreditLine, isIncome } from '../utils/transactionUtils';
+
+export { isExplicitCardCreditLine };
 
 // ─── Tipos públicos ───────────────────────────────────────────────────────────
 
@@ -200,17 +202,6 @@ export function hasUnconfirmedCurrentInvoiceTotal(
 }
 
 // ─── Função principal ─────────────────────────────────────────────────────────
-
-const CARD_PAYMENT_LINE = /\b(PAG|PAGTO|PGTO|PAGAMENTO|PAGAMENTOS|FATURA|DEB(ITO)?\s+AUT(OMATICO)?)\b/;
-
-const CARD_EXPLICIT_CREDIT = /\b(ESTORNO|CASHBACK|REEMBOLSO|DEVOLUCAO)\b/;
-const CARD_OTHER_PAYMENT_LINE = /\bPAYMENTS?\b/;
-
-/** Só abate créditos explicitamente identificados; termos de pagamento tornam a linha ambígua. */
-export function isExplicitCardCreditLine(description: unknown): boolean {
-  const d = String(description ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
-  return CARD_EXPLICIT_CREDIT.test(d) && !CARD_PAYMENT_LINE.test(d) && !CARD_OTHER_PAYMENT_LINE.test(d);
-}
 
 export function projectCardInvoices(input: CardProjectionInput): CardProjectionResult {
   const { cardId, closingDay, limitCents, transactions, referenceDateISO } = input;

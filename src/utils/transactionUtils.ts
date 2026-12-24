@@ -46,11 +46,40 @@ export function isInvestmentMovement(tx: Pick<Transaction, 'type' | 'category' |
   return /\bresgate\b|\bres aplic|\baplic(?:acao|acoes|\b)/.test(d);
 }
 
-/** Classificação do orçamento; não usar para conciliar os saldos das contas. */
+const CARD_PAYMENT_LINE = /\b(PAG|PAGTO|PGTO|PAGAMENTO|PAGAMENTOS|FATURA|DEB(ITO)?\s+AUT(OMATICO)?)\b/;
+const CARD_EXPLICIT_CREDIT = /\b(ESTORNO|CASHBACK|REEMBOLSO|DEVOLUCAO)\b/;
+const CARD_OTHER_PAYMENT_LINE = /\bPAYMENTS?\b/;
+
+/** Só abate créditos explicitamente identificados; termos de pagamento tornam a linha ambígua. */
+export function isExplicitCardCreditLine(description: unknown): boolean {
+  const d = String(description ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+  return CARD_EXPLICIT_CREDIT.test(d) && !CARD_PAYMENT_LINE.test(d) && !CARD_OTHER_PAYMENT_LINE.test(d);
+}
+
+/**
+ * Estorno de cartão: crédito que abate a fatura. Reduz o gasto e não é receita
+ * (mesma regra de dashboard_totals no banco).
+ */
+export const isCardRefund = (
+  tx: Pick<Transaction, 'type'> & Partial<Pick<Transaction, 'cardId' | 'paidInvoiceMonth' | 'description'>>,
+): boolean =>
+  isIncome(tx.type) && Boolean(tx.cardId) && tx.paidInvoiceMonth === undefined && isExplicitCardCreditLine(tx.description);
+
+/**
+ * Classificação do orçamento; não usar para conciliar os saldos das contas.
+ * Estorno de cartão é 'expense' com valor negativo: some com `budgetFlowCents`.
+ */
 export function budgetFlowDirection(tx: Transaction): 'income' | 'expense' | null {
   if (isTransfer(tx.type) || isInvoicePayment(tx) || isInvestmentMovement(tx)) return null;
+  if (isCardRefund(tx)) return 'expense';
   if (isIncome(tx.type)) return 'income';
   return isExpense(tx.type) ? 'expense' : null;
+}
+
+/** Valor a somar na direção de `budgetFlowDirection`: negativo só no estorno de cartão. */
+export function budgetFlowCents(tx: Transaction): number {
+  const cents = getTransactionAbsCentavos(tx);
+  return isCardRefund(tx) ? -cents : cents;
 }
 
 /**
@@ -59,6 +88,16 @@ export function budgetFlowDirection(tx: Transaction): 'income' | 'expense' | nul
  */
 export const isConsumptionExpense = (tx: Transaction): boolean =>
   isExpenseTx(tx) && !isInvoicePayment(tx);
+
+/**
+ * Quanto o lançamento soma ao gasto de um limite de orçamento: consumo positivo,
+ * estorno de cartão negativo, o resto zero. Sem `value_cents`, não conta.
+ */
+export function budgetSpentCents(tx: Transaction): Centavos {
+  if (tx.value_cents === undefined) return 0 as Centavos;
+  if (!isCardRefund(tx) && !isConsumptionExpense(tx)) return 0 as Centavos;
+  return budgetFlowCents(tx) as Centavos;
+}
 
 /**
  * Canonical read helper for financial calculations.

@@ -3,7 +3,7 @@ import type { Transaction, RecurringTask } from '../shared/types/transaction';
 import { todayLocalISO } from '../shared/lib/txDate';
 import { scheduledDueDate } from '../features/simulation/recurringDueDate';
 import { getTransactionCentavos } from '../utils/transactionUtils';
-import { isIncome as checkIncome, isExpense as checkExpense, isInvoicePayment } from '../utils/transactionUtils';
+import { isIncome as checkIncome, isExpense as checkExpense, isCardRefund, isInvoicePayment } from '../utils/transactionUtils';
 
 export interface WeekBucket {
   label:        string; // e.g. "Sem 1", "Semana 23/06"
@@ -92,12 +92,16 @@ export function useWeeklyCashflow(
       for (const bucket of weeks) {
         if (txDay >= bucket.startDate && txDay <= bucket.endDate) {
           const cents = Math.abs(getTransactionCentavos(tx) ?? 0);
-          if (checkIncome(tx.type)) bucket.incomeCents += cents;
+          if (isCardRefund(tx)) bucket.expenseCents -= cents;
+          else if (checkIncome(tx.type)) bucket.incomeCents += cents;
           if (checkExpense(tx.type) && !isInvoicePayment(tx)) bucket.expenseCents += cents;
           break;
         }
       }
     }
+
+    // Semana em que só houve estorno de cartão: gasto zero, não negativo.
+    for (const bucket of weeks) bucket.expenseCents = Math.max(0, bucket.expenseCents);
 
     // ── Build 2 forecast week buckets: as próximas 2 semanas ──
     // A semana corrente já é o último bucket histórico (dados reais, parcial). Antes a 1ª

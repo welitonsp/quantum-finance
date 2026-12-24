@@ -4,7 +4,7 @@ import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'rec
 import { Filter, AlertCircle, Calendar, Scissors, TrendingUp, BarChart3 } from 'lucide-react';
 import { formatCompactCurrency, formatCurrency, formatPercent } from '../../utils/formatters';
 import type { Transaction, Account } from '../../shared/types/transaction';
-import { budgetFlowDirection, getTransactionAbsCentavos, isExpense, isIncome, isInvoicePayment } from '../../utils/transactionUtils';
+import { budgetFlowCents, budgetFlowDirection, isExpense, isIncome, isInvoicePayment } from '../../utils/transactionUtils';
 import { fromCentavos } from '../../shared/types/money';
 import { calcPareto, calcPatrimonyEvolution } from '../../utils/reportEngine';
 import { normalizeCategoryName, type UserCategory } from '../../shared/schemas/categorySchemas';
@@ -151,12 +151,13 @@ export default function ReportsContent({ transactions, accounts, accountBalances
       if (timeFilter === '180d' && diffDias > 180) continue;
 
       const cat = tx.category ?? 'Diversos';
-      const cents = getTransactionAbsCentavos(tx);
-      catTotalsCents[cat] = (catTotalsCents[cat] ?? 0) + cents;
-      grandTotalCents += cents;
+      catTotalsCents[cat] = (catTotalsCents[cat] ?? 0) + budgetFlowCents(tx);
     }
 
-    const sorted = Object.entries(catTotalsCents).sort((a, b) => b[1] - a[1]);
+    // Categoria em que o estorno cobriu o gasto não entra na lista nem no total.
+    const spent = Object.entries(catTotalsCents).filter(([, cents]) => cents > 0);
+    for (const [, cents] of spent) grandTotalCents += cents;
+    const sorted = spent.sort((a, b) => b[1] - a[1]);
     let acumuladoCents = 0;
     // Menor acumulado em centavos que cobre pelo menos 80% do total.
     const cutoffCents = grandTotalCents - Math.floor(grandTotalCents / 5);

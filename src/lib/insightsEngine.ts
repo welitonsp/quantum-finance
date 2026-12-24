@@ -12,7 +12,7 @@
 
 import type { Transaction, Account } from '../shared/types/transaction';
 import { type Centavos, fromCentavos } from '../shared/types/money';
-import { getTransactionAbsCentavos, isInvoicePayment } from '../utils/transactionUtils';
+import { budgetFlowCents, isCardRefund, isInvoicePayment } from '../utils/transactionUtils';
 import Decimal from 'decimal.js';
 
 // ─── Context ──────────────────────────────────────────────────────────────────
@@ -84,11 +84,12 @@ function isExpenseTx(tx: Transaction): boolean {
 }
 
 function isIncomeTx(tx: Transaction): boolean {
-  return tx.type === 'entrada' || tx.type === 'receita';
+  return (tx.type === 'entrada' || tx.type === 'receita') && !isCardRefund(tx);
 }
 
+/** Consumo, com o estorno de cartão abatendo (some com budgetFlowCents). */
 function isConsumptionExpenseTx(tx: Transaction): boolean {
-  return isExpenseTx(tx) && !isInvoicePayment(tx);
+  return isCardRefund(tx) || (isExpenseTx(tx) && !isInvoicePayment(tx));
 }
 
 /** Parse YYYY-MM-DD sem usar new Date(string) para evitar timezone bugs */
@@ -174,7 +175,7 @@ export function computeAnomalies(ctx: InsightContext): AnomalyResult[] {
     if (!isConsumptionExpenseTx(tx)) continue;
     if (!byMonth[key]) byMonth[key] = {};
     const cat = tx.category ?? 'Outros';
-    byMonth[key]![cat] = (byMonth[key]![cat] ?? 0) + getTransactionAbsCentavos(tx);
+    byMonth[key]![cat] = (byMonth[key]![cat] ?? 0) + budgetFlowCents(tx);
   }
 
   const monthCount = activeMonths.size;
@@ -197,13 +198,13 @@ export function computeAnomalies(ctx: InsightContext): AnomalyResult[] {
   for (const tx of currentTxs) {
     if (!isConsumptionExpenseTx(tx)) continue;
     const cat = tx.category ?? 'Outros';
-    currentByCat[cat] = (currentByCat[cat] ?? 0) + getTransactionAbsCentavos(tx);
+    currentByCat[cat] = (currentByCat[cat] ?? 0) + budgetFlowCents(tx);
   }
 
   const results: AnomalyResult[] = [];
   for (const [cat, currentRaw] of Object.entries(currentByCat)) {
     const avg = avgByCat[cat] ?? (0 as Centavos);
-    if (avg === 0) continue;
+    if (avg <= 0) continue;
     const deltaPct = Math.round(((currentRaw - avg) / avg) * 100);
     if (Math.abs(deltaPct) < ANOMALY_THRESHOLD_PCT) continue;
 
@@ -255,7 +256,7 @@ export function computeHealthScore(ctx: InsightContext): HealthScore {
     // Filtrar mês corrente para KPIs transacionais
     if (parts.y !== curY || parts.m !== curM) continue;
 
-    const abs = new Decimal(getTransactionAbsCentavos(tx));
+    const abs = new Decimal(budgetFlowCents(tx));
     if (isIncomeTx(tx)) {
       receita = receita.plus(abs);
     } else if (isConsumptionExpenseTx(tx)) {
@@ -384,7 +385,7 @@ export function computeForecast(ctx: InsightContext): ForecastResult {
     const parts = parseDateParts(tx.date);
     if (!parts || parts.y !== curY || parts.m !== curM) continue;
 
-    const abs = new Decimal(getTransactionAbsCentavos(tx));
+    const abs = new Decimal(budgetFlowCents(tx));
     if (isIncomeTx(tx)) {
       incomeCents = incomeCents.plus(abs);
     } else if (isConsumptionExpenseTx(tx)) {
@@ -452,7 +453,7 @@ export function computeKPIs(ctx: InsightContext): KPIResult {
     const parts = parseDateParts(tx.date);
     if (!parts || parts.y !== curY || parts.m !== curM || isAfterDay(parts, cutoff)) continue;
 
-    const abs = new Decimal(getTransactionAbsCentavos(tx));
+    const abs = new Decimal(budgetFlowCents(tx));
     if (isIncomeTx(tx))                  incomeCents  = incomeCents.plus(abs);
     else if (isConsumptionExpenseTx(tx)) expenseCents = expenseCents.plus(abs);
   }

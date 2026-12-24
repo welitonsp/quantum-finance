@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import Decimal from 'decimal.js';
 import type { Transaction } from '../shared/types/transaction';
 import { type Centavos } from '../shared/types/money';
-import { budgetFlowDirection, getTransactionCentavos } from '../utils/transactionUtils';
+import { budgetFlowDirection, getTransactionCentavos, isCardRefund } from '../utils/transactionUtils';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -113,14 +113,17 @@ export function computeTopExpenses(transactions: Transaction[], topN = 5): Categ
     if (!cents) continue;
     const cat = tx.category ?? 'Outros';
     const entry = totals.get(cat) ?? { cents: new Decimal(0), count: 0 };
-    totals.set(cat, { cents: entry.cents.plus(cents), count: entry.count + 1 });
+    totals.set(cat, isCardRefund(tx)
+      ? { cents: entry.cents.minus(cents), count: entry.count }
+      : { cents: entry.cents.plus(cents), count: entry.count + 1 });
   }
 
-  const grandTotal = [...totals.values()].reduce(
-    (acc, v) => acc.plus(v.cents), new Decimal(0),
+  const spent = [...totals.entries()].filter(([, v]) => v.cents.greaterThan(0));
+  const grandTotal = spent.reduce(
+    (acc, [, v]) => acc.plus(v.cents), new Decimal(0),
   );
 
-  const sorted = [...totals.entries()]
+  const sorted = spent
     .sort((a, b) => b[1].cents.comparedTo(a[1].cents))
     .slice(0, topN);
 
@@ -139,7 +142,8 @@ export function computeTrend(
   const sumCents = (txs: Transaction[], filter: (t: Transaction) => boolean) =>
     txs.filter(filter).reduce((acc, tx) => {
       const c = getTransactionCentavos(tx);
-      return c ? acc.plus(c) : acc;
+      if (!c) return acc;
+      return isCardRefund(tx) ? acc.minus(c) : acc.plus(c);
     }, new Decimal(0));
 
   const curExpense  = sumCents(current,  isConsumptionExpenseTx);
@@ -173,7 +177,7 @@ export function computeTrend(
 }
 
 export function detectAnomalies(transactions: Transaction[], threshold = 3): AnomalyInsight[] {
-  const expenses = transactions.filter(isConsumptionExpenseTx);
+  const expenses = transactions.filter(tx => isConsumptionExpenseTx(tx) && !isCardRefund(tx));
   const byCategory = new Map<string, number[]>();
 
   for (const tx of expenses) {
