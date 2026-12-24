@@ -22,13 +22,14 @@ function linha(id: string, description: string, date: string, cents: number, typ
 describe('looksLikeInvoicePayment', () => {
   it('reconhece as descrições comuns dos bancos', () => {
     for (const d of ['PAGTO FATURA ITAU CARD', 'Pagamento de fatura', 'PGTO CARTAO NUBANK',
-                     'INT PAG FAT CARTAO', 'Pag Fatura Cartão Crédito']) {
+                     'INT PAG FAT CARTAO', 'Pag Fatura Cartão Crédito',
+                     'ITAU BLACK 3110 4286', 'INT MC BLACK', 'ITAU VISA 0512 1163']) {
       expect(looksLikeInvoicePayment(d)).toBe(true);
     }
   });
   it('ignora compras, estorno e cashback', () => {
     for (const d of ['SUPERMERCADO PAGUE MENOS', 'Uber *Trip', 'ESTORNO FATURA', 'Cashback cartão',
-                     'PIX ENVIADO MARIA']) {
+                     'PIX ENVIADO MARIA', 'LOJA BLACK FRIDAY', 'PIX ITAU 0512', 'ITAU SEGUROS']) {
       expect(looksLikeInvoicePayment(d)).toBe(false);
     }
   });

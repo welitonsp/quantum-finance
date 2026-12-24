@@ -8,7 +8,9 @@
 //     fica de fora para não contar duas vezes;
 //   - toda linha cai na fatura escolhida. Parcela antiga (data da compra
 //     original) anda de mês em mês, no mesmo dia, até a janela dessa fatura,
-//     igual ao que o app faz com uma compra parcelada lançada à mão.
+//     igual ao que o app faz com uma compra parcelada lançada à mão;
+//   - compra à vista a poucos dias da janela (o banco fechou antes do dia
+//     cadastrado) vai só até a borda, sem pular um mês inteiro.
 import type { CreditCard } from '../../../shared/types/transaction';
 import { closedInvoiceDueDate, invoiceCompetenciaForDate, isExplicitCardCreditLine } from '../../../lib/cardProjection';
 import { isExpense, isIncome } from '../../../utils/transactionUtils';
@@ -144,11 +146,36 @@ export function dateInsideInvoice(dateISO: string, competencia: string, closingD
   return clampedDate(competencia, closingDay);
 }
 
+/** Folga entre o fechamento cadastrado e o dia em que o banco fechou de fato. */
+const CLOSING_SLACK_DAYS = 5;
+const INSTALLMENT_SUFFIX = /\d{1,2}\/\d{1,2}\s*$/;
+
+function addDays(dateISO: string, days: number): string {
+  const d = new Date(`${dateISO}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+/**
+ * O banco nem sempre fecha no dia cadastrado: uma compra à vista de 27/02 pode
+ * vir na fatura que, pelo cadastro, começa em 28/02. Ela vai para a borda mais
+ * próxima da janela. Só vale para compra à vista: parcela anda de mês em mês, e
+ * estorno mantém a regra antiga para reimportar sem duplicar o já gravado.
+ */
+function nearInvoiceEdge(tx: ParsedTransaction, date: string, competencia: string, closingDay: number): string | null {
+  if (!isExpense(tx.type) || INSTALLMENT_SUFFIX.test(tx.description ?? '')) return null;
+  const first = clampedDate(competencia, closingDay);
+  const last = addDays(clampedDate(shiftMonth(competencia, 1), closingDay), -1);
+  if (date < first && date >= addDays(first, -CLOSING_SLACK_DAYS)) return first;
+  if (date > last && date <= addDays(last, CLOSING_SLACK_DAYS)) return last;
+  return null;
+}
+
 export interface CardStatementPrepared {
   rows: ParsedTransaction[];
   /** Pagamentos da fatura que ficaram de fora (já estão na conta). */
   skippedPayments: number;
-  /** Linhas com data levada para a fatura escolhida (parcelas antigas). */
+  /** Linhas com data levada para a fatura escolhida (parcelas antigas e compras na borda). */
   movedToInvoice: number;
 }
 
@@ -163,7 +190,9 @@ export function prepareCardStatementRows(
   for (const tx of rows) {
     if (isCardStatementPayment(tx)) { skippedPayments++; continue; }
     const date = dateOf(tx);
-    const inside = VALID_DATE.test(date) ? dateInsideInvoice(date, competencia, card.closingDay) : date;
+    const inside = VALID_DATE.test(date)
+      ? nearInvoiceEdge(tx, date, competencia, card.closingDay) ?? dateInsideInvoice(date, competencia, card.closingDay)
+      : date;
     if (inside !== date) movedToInvoice++;
     const next: ParsedTransaction = { ...tx, date: inside, cardId: card.id };
     delete next.accountId;

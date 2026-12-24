@@ -17,6 +17,8 @@ interface PreviewPanelProps {
   crossPageMatchedFingerprints?: Set<string>;
   crossPageMatchCount?:          number;
   categories?:                   UserCategory[];
+  /** A soma do arquivo bate com o total do banco: linhas iguais são compras diferentes. */
+  repeatedConfirmed?:            boolean;
 }
 
 export { calculatePreviewTotals };
@@ -24,19 +26,20 @@ export { calculatePreviewTotals };
 export function PreviewPanel({
   transactions, onConfirm, onCancel,
   crossPageStatus, crossPageMatchedFingerprints, crossPageMatchCount, categories,
+  repeatedConfirmed = false,
 }: PreviewPanelProps) {
-  const [items,     setItems]     = useState<PreviewItem[]>(() => transactions.map(tx => ({ ...tx, _selected: !tx._importOccurrence })));
+  const [items,     setItems]     = useState<PreviewItem[]>(() => transactions.map(tx => ({ ...tx, _selected: repeatedConfirmed || !tx._importOccurrence })));
   const [editingId, setEditingId] = useState<string | null>(null);
   const editSelectRef = useRef<HTMLSelectElement>(null);
 
   useEffect(() => { if (editingId) editSelectRef.current?.focus(); }, [editingId]);
 
   const selected   = items.filter(t => t._selected);
-  const ordinaryItems = items.filter(t => !t._importOccurrence);
+  const ordinaryItems = items.filter(t => repeatedConfirmed || !t._importOccurrence);
   const allChecked = selected.length > 0 && ordinaryItems.every(t => t._selected);
 
   const toggle    = (id: string) => setItems(prev => prev.map(t => t.id === id ? { ...t, _selected: !t._selected } : t));
-  const toggleAll = () => setItems(prev => prev.map(t => ({ ...t, _selected: !allChecked && !t._importOccurrence })));
+  const toggleAll = () => setItems(prev => prev.map(t => ({ ...t, _selected: !allChecked && (repeatedConfirmed || !t._importOccurrence) })));
   const setCat    = (id: string, cat: string) => setItems(prev => prev.map(t => t.id === id ? { ...t, category: cat } : t));
 
   const { totEntry, totExit } = calculatePreviewTotals(selected);
@@ -90,7 +93,9 @@ export function PreviewPanel({
 
       {items.some(tx => tx._importOccurrence) && (
         <p role="note" className="text-xs text-quantum-fgMuted">
-          Há linhas iguais sem identificador no arquivo. Marque cada linha adicional apenas se ela for outro lançamento.
+          {repeatedConfirmed
+            ? 'Há linhas iguais na fatura. Elas já vêm marcadas porque a soma com todas é igual ao total do banco.'
+            : 'Há linhas iguais sem identificador no arquivo. Marque cada linha adicional apenas se ela for outro lançamento.'}
         </p>
       )}
 
