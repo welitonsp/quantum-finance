@@ -8,6 +8,7 @@ import { useFinancialMetrics } from '../../hooks/useFinancialMetrics';
 import { useAccounts } from '../../hooks/useAccounts';
 import BudgetWidget from '../../components/BudgetWidget';
 import MonthPlanCard from './monthPlan/MonthPlanCard';
+import NonMonthlyCard from './nonMonthly/NonMonthlyCard';
 import { currentMonthStr, useBudgets } from '../../hooks/useBudgets';
 import { todayLocalISO } from '../../shared/lib/txDate';
 import GoalsPanel from '../../components/GoalsPanel';
@@ -64,6 +65,9 @@ export default function PlanningPage({ uid }: Props) {
         todayISO={todayLocalISO()}
         addBudget={addBudget}
       />
+
+      {/* Gastos de época: picos acima do normal e quanto separar por mês */}
+      <NonMonthlyCard transactions={transactions} todayISO={todayLocalISO()} />
 
       {/* Atalho para a renda conferida (D1 da P15: módulo próprio, com atalho aqui) */}
       <button
