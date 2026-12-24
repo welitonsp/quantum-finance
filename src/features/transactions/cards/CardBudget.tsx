@@ -68,7 +68,7 @@ function BudgetRow({ line }: { line: CardBudgetLine }) {
 
 interface Props {
   transactions: readonly Transaction[];
-  budgets: ReadonlyArray<{ category: string; month: string; targetAmountCents: number }>;
+  budgets: ReadonlyArray<{ category: string; month: string; targetAmountCents: number; limitCents?: number }>;
   cardId: string;
   todayISO: string;
   /** Cria o orçamento do mês da categoria. Sem ela, as sugestões só aparecem como texto. */

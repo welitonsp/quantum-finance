@@ -12,12 +12,13 @@ import { parseBRLToCents } from '../../transactions/transactionGroupUtils';
 import {
   ModuleSection, SummaryTile, SummaryTiles, modulePrimaryButton, moduleSecondaryButton,
 } from '../../../shared/components/ui/ModuleLayout';
-import { buildMonthPlan, type PlanBudget, type PlanSuggestion } from './monthPlan';
+import { buildMonthPlan, shiftMonth, type PlanBudget, type PlanSuggestion } from './monthPlan';
 
 /** Dias sem lançamento novo a partir dos quais o cartão avisa. */
 const STALE_DAYS = 7;
 const OUTSIDE_ROWS = 3;
 const ALERT_ROWS = 3;
+const CARRY_NAMES = 3;
 
 const brl = (cents: number) => formatCurrency(fromCentavos(cents));
 
@@ -59,6 +60,7 @@ interface Props {
   /** Hoje (AAAA-MM-DD), para avisar quando os lançamentos estão atrasados. */
   todayISO: string;
   addBudget: (data: BudgetWriteData) => Promise<void>;
+  updateBudget: (id: string, data: Partial<BudgetWriteData>) => Promise<void>;
 }
 
 interface Draft {
@@ -66,7 +68,7 @@ interface Draft {
   value: string;
 }
 
-export default function MonthPlanCard({ transactions, budgets, loading = false, month, todayISO, addBudget }: Props) {
+export default function MonthPlanCard({ transactions, budgets, loading = false, month, todayISO, addBudget, updateBudget }: Props) {
   const baseId = useId();
   const plan = useMemo(() => buildMonthPlan(transactions, budgets, month), [transactions, budgets, month]);
 
@@ -80,7 +82,7 @@ export default function MonthPlanCard({ transactions, budgets, loading = false, 
   if (loading) return null;
 
   const name = monthName(month);
-  const prevName = monthName(plan.previousBudgets[0]?.month ?? '');
+  const prevName = monthName(shiftMonth(month, -1));
   const windowLabel = `${shortMonth(plan.lookback[0] ?? '')}–${shortMonth(plan.lookback[plan.lookback.length - 1] ?? '')}`;
   const hasPlan = plan.lines.length > 0;
   const stale = plan.lastEntryDate !== null && daysBetween(plan.lastEntryDate, todayISO) > STALE_DAYS;
@@ -101,7 +103,7 @@ export default function MonthPlanCard({ transactions, budgets, loading = false, 
   const setDraft = (category: string, next: Partial<Draft>, base: Draft) =>
     setDrafts(prev => ({ ...prev, [category]: { ...base, ...prev[category], ...next } }));
 
-  const createMany = async (items: ReadonlyArray<{ category: string; cents: number }>, message: string) => {
+  const createMany = async (items: ReadonlyArray<{ category: string; cents: number; carryOver?: boolean }>, message: string) => {
     if (saving || items.length === 0) return;
     setSaving(true);
     setError(null);
@@ -110,7 +112,10 @@ export default function MonthPlanCard({ transactions, budgets, loading = false, 
       // Uma por vez: se uma falhar, as anteriores ficam e a mensagem diz isso.
       let created = 0;
       for (const item of items) {
-        await addBudget({ category: item.category, targetAmount: fromCentavos(item.cents), month, period: 'monthly' });
+        await addBudget({
+          category: item.category, targetAmount: fromCentavos(item.cents), month, period: 'monthly',
+          ...(item.carryOver ? { carryOver: true } : {}),
+        });
         created += 1;
       }
       setBuilding(false);
@@ -129,9 +134,25 @@ export default function MonthPlanCard({ transactions, budgets, loading = false, 
   );
 
   const repeatPrevious = () => createMany(
-    plan.previousBudgets.map(b => ({ category: b.category, cents: b.targetAmountCents })),
+    plan.previousBudgets.map(b => ({ category: b.category, cents: b.targetAmountCents, carryOver: b.carryOver === true })),
     `Plano de ${prevName} repetido em ${name}: {n}.`,
   );
+
+  const offerTotal = plan.carryOffers.reduce((sum, o) => sum + o.cents, 0);
+  const carryLeftovers = async () => {
+    if (saving || busyCategory) return;
+    setSaving(true);
+    setError(null);
+    setDone(null);
+    try {
+      for (const offer of plan.carryOffers) await updateBudget(offer.id, { carryOver: true });
+      setDone(`${brl(offerTotal)} que sobraram de ${prevName} entraram nos limites de ${name}.`);
+    } catch {
+      setError('Não deu para somar toda a sobra agora. O que já entrou ficou; tente de novo para o resto.');
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const includeOutside = async (category: string, cents: number) => {
     if (busyCategory || saving) return;
@@ -173,9 +194,10 @@ export default function MonthPlanCard({ transactions, budgets, loading = false, 
       {hasPlan ? (
         <SummaryTiles columns={3} testId="month-plan-tiles">
           <SummaryTile label="Planejado" value={brl(plan.plannedCents)} mono
-            hint={income > 0 ? `Renda típica ${brl(income)}` : undefined} />
+            hint={plan.carriedCents > 0 ? `+ ${brl(plan.carriedCents)} de ${prevName}`
+              : income > 0 ? `Renda típica ${brl(income)}` : undefined} />
           <SummaryTile label="Gasto no plano" value={brl(plan.spentInPlanCents)} mono
-            tone={plan.spentInPlanCents > plan.plannedCents ? 'red' : 'default'} />
+            tone={plan.spentInPlanCents > plan.plannedCents + plan.carriedCents ? 'red' : 'default'} />
           <SummaryTile label="Ainda cabe" value={brl(plan.leftCents)} mono wideOnMobile
             tone={plan.leftCents > 0 ? 'green' : 'amber'}
             hint={income > 0 ? `Sobra prevista ${brl(surplus)}` : undefined} />
@@ -262,6 +284,23 @@ export default function MonthPlanCard({ transactions, budgets, loading = false, 
               Cancelar
             </button>
           </div>
+        </div>
+      )}
+
+      {hasPlan && plan.carryOffers.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-quantum-border bg-quantum-bg px-3 py-2" data-testid="month-plan-carry">
+          <p className="min-w-0 flex-1 basis-52 text-sm text-quantum-fg">
+            Sobraram {brl(offerTotal)} de {prevName}
+            <span className="block text-xs text-quantum-fgMuted">
+              em {plan.carryOffers.slice(0, CARRY_NAMES).map(o => o.category).join(', ')}
+              {plan.carryOffers.length > CARRY_NAMES && ` e mais ${plan.carryOffers.length - CARRY_NAMES}`}. Só entra se você quiser.
+            </span>
+          </p>
+          <button type="button" onClick={() => void carryLeftovers()} disabled={saving || busyCategory !== null}
+            className={`${moduleSecondaryButton} min-h-11 shrink-0 px-4 text-sm`}>
+            <Plus aria-hidden="true" className="h-4 w-4" />
+            {saving ? 'Somando…' : `Somar a ${name}`}
+          </button>
         </div>
       )}
 

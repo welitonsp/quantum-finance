@@ -36,6 +36,8 @@ interface Props {
   uid: string;
   /** Lançamentos para medir o gasto do mês com mercado (categoria Alimentação). */
   transactions?: Transaction[];
+  /** Todos os lançamentos já carregaram (necessário para a sobra do mês passado). */
+  historyComplete?: boolean;
 }
 
 const NO_TRANSACTIONS: Transaction[] = [];
@@ -58,7 +60,7 @@ const STATUS_ICON: Record<ShoppingList['status'], React.ReactNode> = {
   done: <CheckCircle2 size={14} className="text-green-400" />,
 };
 
-export default function ShoppingPage({ uid, transactions = NO_TRANSACTIONS }: Props) {
+export default function ShoppingPage({ uid, transactions = NO_TRANSACTIONS, historyComplete = false }: Props) {
   const { lists, loading, createList, deleteList, addItem, checkItem, removeItem, finishList } = useShoppingLists(uid);
   const { observations, forProduct, addObservation, referenceReady } = usePriceObservations(uid);
   const aliasMemory = useProductAliasMemory(uid);
@@ -68,7 +70,7 @@ export default function ShoppingPage({ uid, transactions = NO_TRANSACTIONS }: Pr
   const [showNfceImport, setShowNfceImport] = useState(false);
   const [selectedListId, setSelectedListId] = useState<string | null>(null);
   const [priceHistoryProduct, setPriceHistoryProduct] = useState<string | null>(null);
-  const { insights: budgetInsights, budgets, loading: budgetsLoading, addBudget, updateBudget } = useBudgets(uid, transactions);
+  const { insights: budgetInsights, budgets, loading: budgetsLoading, addBudget, updateBudget } = useBudgets(uid, transactions, { historyComplete });
 
   const month = currentMonthStr();
   const marketInsight = budgetInsights.find(
@@ -76,7 +78,7 @@ export default function ShoppingPage({ uid, transactions = NO_TRANSACTIONS }: Pr
   ) ?? null;
   const marketBudget = useMemo(
     () => (marketInsight
-      ? { targetCents: marketInsight.targetAmountCents, spentCents: marketInsight.spentCents }
+      ? { targetCents: marketInsight.limitCents, spentCents: marketInsight.spentCents }
       : null),
     [marketInsight],
   );
@@ -342,7 +344,7 @@ export default function ShoppingPage({ uid, transactions = NO_TRANSACTIONS }: Pr
       )}
 
       {!budgetsLoading && (
-        <MarketBudgetCard summary={marketSummary} monthLabel={monthName(month)} onSave={handleSaveMarketBudget} />
+        <MarketBudgetCard summary={marketSummary} carriedCents={marketInsight?.carriedCents ?? 0} monthLabel={monthName(month)} onSave={handleSaveMarketBudget} />
       )}
 
       {observations.length > 0 && (
