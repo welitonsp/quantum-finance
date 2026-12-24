@@ -5,7 +5,7 @@ const { find } = vi.hoisted(() => ({ find: vi.fn() }));
 vi.mock('./useBills', () => ({ findPaymentCandidates: find }));
 
 import { PayBillForm } from './PayBillForm';
-import { mapBill } from './bills';
+import { FinalInstallmentError, mapBill } from './bills';
 
 const bill = mapBill({
   kind: 'conta', ref_id: 't1', month: '2026-12', description: 'Condomínio', category: 'Moradia',
@@ -43,6 +43,13 @@ describe('PayBillForm', () => {
     expect(await screen.findByText(/Não deu para conferir/)).toBeInTheDocument();
     fireEvent.click(await confirm());
     expect(await screen.findByText(/Não foi possível registrar o pagamento/)).toBeInTheDocument();
+  });
+
+  it('na última parcela de uma dívida, explica por que o valor menor foi recusado', async () => {
+    render(<PayBillForm bill={{ ...bill, kind: 'divida' }} accounts={[]} onPay={vi.fn().mockRejectedValue(new FinalInstallmentError())} />);
+    expect(screen.getByText(/O saldo em Dívidas é atualizado junto/)).toBeInTheDocument();
+    fireEvent.click(await confirm());
+    expect(await screen.findByRole('alert')).toHaveTextContent('precisa quitar o saldo da dívida');
   });
 
   it('recusa valor zero e data futura', async () => {

@@ -28,6 +28,7 @@ test('cadastra uma conta, registra o pagamento e desfaz', async ({ page, account
   const form = page.getByRole('dialog');
   await form.getByLabel('Nome da conta').fill('Condomínio');
   await form.getByLabel('Valor (R$)').fill('1.234,56');
+  await form.getByLabel('Repete').selectOption('unica');
   await form.getByLabel('Vencimento').fill(isoDaysFromToday(1));
   await form.getByRole('button', { name: 'Salvar conta' }).click();
 
@@ -65,6 +66,53 @@ test('conta atrasada avisa na tela Hoje e o pagamento do extrato é ligado, sem 
   expect(await account.countTransactions()).toBe(1);
 });
 
+test('parcela de dívida: Paguei abate o saldo e Desfazer devolve', async ({ page, account }) => {
+  const due = isoDaysFromToday(0);
+  await account.seed('debts', [{
+    name: 'Financiamento do carro', total_cents: 1_000_000, remaining_cents: 900_000, interest_rate: 0, installments: 10,
+    paid_installments: 1, due_day_of_month: Number(due.slice(8)), start_date: due, category: 'financiamento',
+  }]);
+  await openBills(page);
+  const upcoming = page.getByTestId('contas-a-vencer');
+  await expect(upcoming).toContainText('Parcela de Dívidas');
+  await upcoming.getByRole('button', { name: /Paguei Financiamento do carro/ }).first().click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Confirmar pagamento' }).click();
+  await expect(page.getByTestId('contas-pagas')).toContainText('Financiamento do carro');
+  expect(await account.rows('debts')).toMatchObject([{ remaining_cents: 800_000, paid_installments: 2 }]);
+  expect(await account.countTransactions()).toBe(1);
+
+  await page.getByRole('button', { name: /Desfazer o pagamento de Financiamento do carro/ }).click();
+  await expect(page.getByTestId('contas-pagas')).toHaveCount(0);
+  expect(await account.rows('debts')).toMatchObject([{ remaining_cents: 900_000, paid_installments: 1 }]);
+  await expect.poll(() => account.countTransactions()).toBe(0);
+});
+
+test('endereço antigo de Despesas Fixas abre a tela única; cadastra no cartão, pausa e exclui', async ({ page, account }) => {
+  await account.seed('credit_cards', [{ name: 'Cartão Teste', closing_day: 5, due_day: 15 }]);
+  await page.goto('/#/recurring');
+  await expect(page.getByRole('heading', { name: 'Contas a pagar' }).first()).toBeVisible({ timeout: 20_000 });
+  await dismissOnboardingIfPresent(page);
+  await page.getByRole('button', { name: 'Contas cadastradas' }).click();
+  await page.getByRole('button', { name: 'Nova conta' }).click();
+  const form = page.getByRole('dialog');
+  await form.getByLabel('Nome da conta').fill('Streaming');
+  await form.getByLabel('Valor (R$)').fill('39,90');
+  await form.getByLabel('Vencimento').fill(isoDaysFromToday(3));
+  await form.getByText('Cartão', { exact: true }).first().click();
+  await expect(form.getByLabel('Repete').getByRole('option')).toHaveCount(2);
+  await form.getByRole('button', { name: 'Salvar conta' }).click();
+
+  const list = page.getByTestId('contas-cadastradas');
+  await expect(list).toContainText('no cartão Cartão Teste');
+  await expect(page.getByTestId('cadastradas-resumo')).toContainText('39,90');
+  expect(await account.rows('recurring_tasks')).toMatchObject([{ auto_post: true, frequency: 'mensal', value_cents: 3990 }]);
+  await list.getByRole('button', { name: 'Pausar Streaming' }).click();
+  await expect(list).toContainText('Pausada');
+  await list.getByRole('button', { name: 'Excluir Streaming' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Excluir conta' }).click();
+  await expect(page.getByText('Nenhuma conta cadastrada.')).toBeVisible();
+});
+
 for (const viewport of [{ width: 320, height: 640 }, { width: 390, height: 844 }, { width: 1280, height: 800 }]) {
   test(`cabe na tela de ${viewport.width}px`, async ({ page, account }, info) => {
     await page.setViewportSize(viewport);
@@ -73,11 +121,22 @@ for (const viewport of [{ width: 320, height: 640 }, { width: 390, height: 844 }
       oneOff('Internet', isoDaysFromToday(0), 11_990),
       { ...oneOff('Academia', monthDate(1), 9_900), end_date: null, start_date: isoDaysFromToday(5), due_day: Number(isoDaysFromToday(5).slice(8)), auto_post: true },
     ]);
+    await account.seed('debts', [{
+      name: 'Financiamento do carro', total_cents: 1_000_000, remaining_cents: 900_000, interest_rate: 0.015, installments: 24,
+      paid_installments: 3, due_day_of_month: Number(isoDaysFromToday(8).slice(8)), start_date: isoDaysFromToday(0), category: 'financiamento',
+    }]);
     await openBills(page);
     await expect(page.getByTestId('contas-atrasadas')).toBeVisible();
     await expect(page.getByTestId('contas-a-vencer')).toContainText('Vence hoje');
     await expect(page.getByTestId('contas-a-vencer')).toContainText('débito automático');
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
     await page.screenshot({ path: info.outputPath('contas.png'), fullPage: true });
+    await page.getByRole('button', { name: 'Contas cadastradas' }).click();
+    await expect(page.getByTestId('contas-cadastradas')).toContainText('débito automático');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+    await page.screenshot({ path: info.outputPath('cadastradas.png'), fullPage: true });
+    await page.getByRole('button', { name: 'Nova conta' }).click();
+    await expect(page.getByRole('dialog').getByLabel('Nome da conta')).toBeVisible();
+    await page.screenshot({ path: info.outputPath('nova-conta.png') });
   });
 }

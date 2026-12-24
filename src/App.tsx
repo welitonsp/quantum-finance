@@ -74,7 +74,8 @@ const WORKSPACE_TABS = [
   ],
   [
     tab('history'),    tab('accounts'), tab('cards'),
-    ...(DATA_BACKEND === 'supabase' ? [tab('contas-a-pagar')] : []), tab('recurring'),
+    // Uma tela só para contas e despesas fixas (decisão do owner, 23/12/2026).
+    tab(DATA_BACKEND === 'supabase' ? 'contas-a-pagar' : 'recurring'),
   ],
   [
     tab('copilot'), tab('quantum'), tab('anti-tarifa'),
@@ -608,9 +609,9 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                       />
                     )}
                     {renderedPage === 'contas-a-pagar' && DATA_BACKEND === 'supabase' && (
-                      <BillsPage uid={safeUID} accounts={accounts} onOpenCards={() => setCurrentPage('cards')} />
+                      <BillsPage uid={safeUID} accounts={accounts} creditCards={creditCards} {...(isPrivacyMode ? {} : { transactions: allTransactions })} onOpenCards={() => setCurrentPage('cards')} />
                     )}
-                    {renderedPage === 'recurring' && <RecurringManager uid={safeUID} accounts={accounts} creditCards={creditCards} {...(isPrivacyMode ? {} : { transactions: allTransactions })} />}
+                    {renderedPage === 'recurring' && <RecurringManager uid={safeUID} accounts={accounts} />}
                     {renderedPage === 'history'   && (
                       <HistoryPage
                         transactions={displayedTransactions}

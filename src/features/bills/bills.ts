@@ -6,7 +6,8 @@ export type BillStatus = 'a_vencer' | 'atrasada' | 'a_conferir' | 'paga';
 export interface Bill {
   /** Única por ocorrência: a mesma conta aparece uma vez por mês. */
   key: string;
-  kind: 'conta' | 'cartao';
+  /** 'divida' = parcela de uma dívida; o controle dela continua em Dívidas. */
+  kind: 'conta' | 'cartao' | 'divida';
   refId: string;
   month: string;
   description: string;
@@ -22,6 +23,14 @@ export interface Bill {
   canUndo: boolean;
   /** Fatura ainda aberta: o valor pode mudar até fechar. */
   partial: boolean;
+}
+
+/** A última parcela da dívida só conta se quitar o saldo (regra do banco). */
+export class FinalInstallmentError extends Error {
+  constructor() {
+    super('Esta é a última parcela: o valor precisa quitar o saldo da dívida. Para um pagamento parcial, use Dívidas.');
+    this.name = 'FinalInstallmentError';
+  }
 }
 
 const STATUSES: readonly BillStatus[] = ['a_vencer', 'atrasada', 'a_conferir', 'paga'];
@@ -41,7 +50,7 @@ export function mapBill(raw: unknown): Bill {
   const frequency = r['frequency'];
   return {
     key: `${r['ref_id']}:${r['month']}`,
-    kind: r['kind'] === 'cartao' ? 'cartao' : 'conta',
+    kind: r['kind'] === 'cartao' || r['kind'] === 'divida' ? r['kind'] : 'conta',
     refId: r['ref_id'],
     month: r['month'],
     description: text(r['description']) ?? '',
@@ -100,6 +109,7 @@ export function billSituation(bill: Bill, today: string): string {
 
 export function billDetail(bill: Bill): string {
   if (bill.kind === 'cartao') return bill.partial ? 'Fatura aberta, valor até agora' : 'Fatura do cartão';
+  if (bill.kind === 'divida') return 'Parcela de Dívidas';
   const repeat = bill.frequency === 'unica' ? 'Uma vez' : bill.frequency === 'anual' ? 'Todo ano' : 'Todo mês';
   return bill.autoPost ? `${repeat} · débito automático` : repeat;
 }

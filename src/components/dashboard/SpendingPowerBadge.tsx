@@ -3,7 +3,7 @@ import { formatBRL } from '../../shared/types/money';
 import type { Centavos } from '../../shared/types/money';
 import type { SpendingPower } from '../../hooks/useSpendingPower';
 
-type SourcePage = 'accounts' | 'recurring' | 'cards';
+type SourcePage = 'accounts' | 'contas-a-pagar' | 'cards';
 interface Props {
   power: SpendingPower;
   /** Days remaining in current month — if provided, shows daily spending rate. */
@@ -44,7 +44,7 @@ export function SpendingPowerBadge({ power, remainingDays, onOpenSource, onOpenF
       <div className="my-2 grid grid-cols-[repeat(auto-fit,minmax(6rem,1fr))] gap-x-3">
         <SourceAmount label={reserved ? 'Conta corrente' : 'Saldo'} destination="Contas" page="accounts" amount={formatBRL(power.saldoCents)} onOpenSource={onOpenSource} />
         {power.pendingCommitmentsCents > 0 && (
-          <SourceAmount label="Fixos" destination="Despesas Fixas" page="recurring"
+          <SourceAmount label="Fixos" destination="Contas a pagar" page="contas-a-pagar"
             amount={`−${formatBRL(power.pendingCommitmentsCents)}`} deduction onOpenSource={onOpenSource} />
         )}
         {power.cardInvoiceCents > 0 && (

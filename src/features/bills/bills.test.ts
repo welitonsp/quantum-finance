@@ -38,6 +38,7 @@ describe('situação em texto', () => {
 
   it('explica repetição, débito automático e fatura aberta', () => {
     expect(billDetail(bill())).toBe('Todo mês');
+    expect(billDetail(bill({ kind: 'divida' }))).toBe('Parcela de Dívidas');
     expect(billDetail(bill({ frequency: 'unica' }))).toBe('Uma vez');
     expect(billDetail(bill({ auto_post: true }))).toBe('Todo mês · débito automático');
     expect(billDetail(bill({ kind: 'cartao', partial: true }))).toBe('Fatura aberta, valor até agora');

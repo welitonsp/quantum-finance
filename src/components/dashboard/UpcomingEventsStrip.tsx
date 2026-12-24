@@ -21,7 +21,7 @@ interface Props {
   currentYear: number;
   /** YYYY-MM-DD, injected for testability; defaults to real today */
   today?: string;
-  onOpenSource?: (page: 'recurring' | 'contas-a-pagar' | 'cards' | 'remuneracao') => void;
+  onOpenSource?: (page: 'contas-a-pagar' | 'cards' | 'remuneracao') => void;
   /** Pagamento previsto pela última folha salva. Só informa: não entra em conta nenhuma. */
   payrollPayments?: readonly PayrollPayment[];
   /** Quantos eventos mostrar; o resto fica no calendário (`onSeeAll`). */
@@ -53,7 +53,7 @@ const KIND_CFG = {
 
 const BILL_SOURCE = { page: 'contas-a-pagar', name: 'Contas a pagar' } as const;
 const SOURCE = {
-  recurring: { page: 'recurring', name: 'Despesas Fixas' },
+  recurring: BILL_SOURCE,
   'card-closing': { page: 'cards', name: 'Cartões' },
   'card-due': { page: 'cards', name: 'Cartões' },
   payroll: { page: 'remuneracao', name: 'Remuneração' },

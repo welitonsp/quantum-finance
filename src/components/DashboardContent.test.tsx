@@ -640,8 +640,8 @@ describe('DashboardContent budget alerts', () => {
     expect(items).toHaveLength(1);
     expect(items[0]).toHaveTextContent('Aluguel fictício da base');
     expect(items[0]).toHaveTextContent('125,00');
-    fireEvent.click(spending.getByRole('button', { name: /Fixos.*Despesas Fixas/ }));
-    expect(setCurrentPageMock).toHaveBeenLastCalledWith('recurring');
+    fireEvent.click(spending.getByRole('button', { name: /Fixos.*Contas a pagar/ }));
+    expect(setCurrentPageMock).toHaveBeenLastCalledWith('contas-a-pagar');
   });
 
   it('não mostra o saldo de abertura ou um diagnóstico quando falta o saldo confirmado', () => {

@@ -1,4 +1,4 @@
-// "Contas que se repetem" em Despesas Fixas: o app acha no histórico as contas
+// "Contas que se repetem" em Contas a pagar: o app acha no histórico as contas
 // que saem todo mês e mostra o mês num calendário, com o que já saiu e o que
 // falta (Monarch: calendário de recorrências; Copilot: recorrências por nome,
 // dia e valor). Só leitura: não cria despesa fixa nem lançamento.
@@ -100,7 +100,7 @@ export default function DetectedBillsPanel({ transactions, today = todayLocalISO
       const id = await onTrack(billToTask(bill, today));
       setLast({ bill, ...(id ? { id } : {}), undone: false });
     } catch {
-      setError('Não deu para levar a conta agora. Nada foi gravado; tente de novo.');
+      setError('Não deu para cadastrar a conta agora. Nada foi gravado; tente de novo.');
     } finally {
       setBusyKey(null);
     }
@@ -114,7 +114,7 @@ export default function DetectedBillsPanel({ transactions, today = todayLocalISO
       await onUntrack(last.id);
       setLast({ ...last, undone: true });
     } catch {
-      setError('Não deu para desfazer agora. Você pode apagar a conta em Contas a pagar.');
+      setError('Não deu para desfazer agora. Você pode excluir a conta na lista de cadastradas.');
     } finally {
       setBusyKey(null);
     }
@@ -132,10 +132,10 @@ export default function DetectedBillsPanel({ transactions, today = todayLocalISO
       icon={CalendarDays}
       title="Contas que se repetem"
       description={onTrack
-        ? 'Achadas nos seus extratos dos últimos 12 meses. Leve a Contas a pagar as que quer acompanhar: lá você confirma cada pagamento e recebe o lembrete.'
+        ? 'Achadas nos seus extratos dos últimos 12 meses. Toque em Acompanhar nas que quer cadastrar: você confirma cada pagamento e recebe o lembrete.'
         : 'Achadas nos seus extratos dos últimos 12 meses. Servem para ver o mês: não lançam nada.'}
     >
-      <dl className="grid grid-cols-3 gap-2 text-center">
+      <dl className="grid grid-cols-[repeat(auto-fit,minmax(6.5rem,1fr))] gap-2 text-center">
         <div className="rounded-lg border border-quantum-border bg-quantum-bg p-2">
           <dt className="text-xs text-quantum-fgMuted">Por mês</dt>
           <dd className="font-mono text-sm font-semibold text-quantum-fg">{brl(typical)}</dd>
@@ -210,8 +210,8 @@ export default function DetectedBillsPanel({ transactions, today = todayLocalISO
             <Check aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-green-400" />
             <span className="min-w-0 break-words">
               {last.undone
-                ? `Desfeito: ${last.bill.label} saiu de Contas a pagar.`
-                : `${last.bill.label} está em Contas a pagar: todo mês no dia ${last.bill.typicalDay}, ${brl(last.bill.typicalCents)}. Não lança sozinha; você confirma cada pagamento.`}
+                ? `Desfeito: ${last.bill.label} saiu das contas cadastradas.`
+                : `${last.bill.label} está cadastrada: todo mês no dia ${last.bill.typicalDay}, ${brl(last.bill.typicalCents)}. Não lança sozinha; você confirma cada pagamento.`}
             </span>
           </p>
           {!last.undone && last.id && onUntrack && (
@@ -243,22 +243,22 @@ export default function DetectedBillsPanel({ transactions, today = todayLocalISO
                   <p className="text-xs text-amber-400">Subiu {bill.increasePct}% em relação aos meses anteriores.</p>
                 )}
                 {onTrack && !isHidden && bill.cardInvoice && (
-                  <p className="mt-1 text-xs text-quantum-fgMuted">Fatura do cartão: já aparece sozinha em Contas a pagar.</p>
+                  <p className="mt-1 text-xs text-quantum-fgMuted">Fatura do cartão: já aparece sozinha em Este mês.</p>
                 )}
                 {onTrack && !isHidden && !bill.cardInvoice && (isBillTracked(bill, existingTasks) ? (
                   <p className="mt-1 flex items-center gap-1 text-xs text-green-400">
-                    <Check aria-hidden="true" className="h-3.5 w-3.5" /> Em Contas a pagar
+                    <Check aria-hidden="true" className="h-3.5 w-3.5" /> Já cadastrada
                   </p>
                 ) : (
                   <button
                     type="button"
                     onClick={() => void track(bill)}
                     disabled={busyKey !== null}
-                    aria-label={`Levar ${bill.label} para Contas a pagar`}
+                    aria-label={`Acompanhar ${bill.label}`}
                     className={`${modulePrimaryButton} mt-2 min-h-11 px-3 text-sm`}
                   >
                     <BellRing aria-hidden="true" className="h-4 w-4" />
-                    {busyKey === bill.key ? 'Levando…' : 'Levar a Contas a pagar'}
+                    {busyKey === bill.key ? 'Cadastrando…' : 'Acompanhar'}
                   </button>
                 ))}
               </div>
