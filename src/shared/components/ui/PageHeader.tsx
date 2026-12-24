@@ -25,7 +25,7 @@ export function PageHeader({ title, subtitle, icon: Icon, actions, className = '
           {Icon && <Icon aria-hidden="true" className="shrink-0 text-blue-400" size={26} />}
           <span className="min-w-0 break-words">{title}</span>
         </h1>
-        {subtitle && <p className="mt-1 max-w-prose text-sm text-quantum-fgMuted">{subtitle}</p>}
+        {subtitle && <p className="mt-1 max-w-prose text-sm text-quantum-fgMuted lg:max-w-none">{subtitle}</p>}
       </div>
       {actions && <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">{actions}</div>}
     </div>

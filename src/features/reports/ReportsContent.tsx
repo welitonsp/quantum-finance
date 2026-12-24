@@ -225,7 +225,7 @@ export default function ReportsContent({ transactions, accounts, accountBalances
         : 'Sem histórico de saldos suficiente.';
 
   return (
-    <div className="quantum-page-workspace space-y-6 md:space-y-8 animate-in fade-in duration-500 relative z-10">
+    <div className="space-y-6 md:space-y-8 animate-in fade-in duration-500 relative z-10">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <h1 className="max-sm:sr-only text-2xl font-semibold text-quantum-fg">Relatórios</h1>

@@ -31,7 +31,7 @@ bash e2e/local-supabase/start.sh stop     # para e apaga
 
 | Onde | O quê |
 |---|---|
-| `tests/` | telas e fluxos: lançamentos, filtros, CSV e PDF, metas, agente com confirmação, celular, exportar e restaurar, contas a pagar, isolamento entre contas, remuneração, compras e IR |
+| `tests/` | telas e fluxos: lançamentos, filtros, CSV e PDF, metas, agente com confirmação, celular, exportar e restaurar, contas a pagar, isolamento entre contas, remuneração, compras, IR e largura de todas as telas |
 | `local-supabase/mfa.mjs`, `mfa-ui.mjs` | inscrição e login com autenticador |
 | `local-supabase/core-flow.mjs` | criar, importar e excluir, e histórico com 20 mil lançamentos |
 

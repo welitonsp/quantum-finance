@@ -156,7 +156,7 @@ export default function CentroComandoWidget({
         aria-label="Alertas e ações urgentes"
         aria-busy="true"
       >
-        <div className="p-4 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+        <div className="quantum-fill-row p-4 [--fill-min:18rem]">
           {[0, 1, 2].map(item => (
             <div key={item} className="h-24 rounded-xl bg-quantum-bgSecondary animate-pulse" />
           ))}
@@ -232,7 +232,7 @@ export default function CentroComandoWidget({
       )}
 
       {/* Lista de ações: uma linha por aviso, sem um quadro dentro do outro. */}
-      <ul className="grid grid-cols-1 gap-x-6 px-4 pt-2 sm:px-5 lg:grid-cols-3">
+      <ul className="quantum-fill-row !gap-x-6 !gap-y-0 px-4 pt-2 sm:px-5 [--fill-min:18rem]">
         {visibleItems.map((item) => {
           const cfg = URGENCIA_CONFIG[item.urgencia];
           const Icon = TIPO_ICON[item.tipo];

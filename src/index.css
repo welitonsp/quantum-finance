@@ -296,23 +296,29 @@
   }
 }
 
-/* Desktop: o espaço disponível pertence à tela; a largura depende da tarefa.
- * Fora de layers: os limites existentes em Tailwind continuam valendo no celular. */
+/* A largura da janela é da tela: nenhuma página tem largura máxima (docs/QUANTUM-LAYOUT-DESKTOP.md). */
 @media (min-width: 1024px) {
   main.quantum-shell-content {
     padding-inline: clamp(24px, 2.5vw, 48px);
     scrollbar-gutter: stable;
   }
+}
 
-  .quantum-shell-content .quantum-page-workspace,
-  .quantum-shell-content .quantum-page-reading {
-    width: 100%;
-    min-width: 0;
-    margin-inline: auto;
-  }
+/* No fim da página, o botão do assistente não fica por cima do último cartão. */
+@media (min-width: 1024px) and (min-height: 331px) {
+  main.quantum-shell-content { padding-bottom: 104px; }
+}
 
-  .quantum-shell-content .quantum-page-workspace { max-width: none; }
-  .quantum-shell-content .quantum-page-reading { max-width: 1120px; }
+/* Cartões lado a lado que sempre fecham a linha: cabem quantos a largura permitir e os da
+ * última linha crescem até a borda. --fill-min é a menor largura de cada um. */
+.quantum-fill-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+.quantum-fill-row > * {
+  flex: 1 1 min(100%, var(--fill-min, 22rem));
+  min-width: 0;
 }
 
 /* Valores escondidos (src/shared/lib/valueMask.ts): campo de dinheiro já preenchido

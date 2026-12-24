@@ -176,7 +176,7 @@ export default function RecurringManager({ uid, accounts = [], creditCards = [] 
   }
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-500 relative z-10 flex flex-col h-full w-full max-w-[1600px] mx-auto pb-12">
+    <div className="space-y-6 animate-in fade-in duration-500 relative z-10 flex flex-col h-full w-full pb-12">
 
       <ModuleHeader
         title="Despesas Fixas"

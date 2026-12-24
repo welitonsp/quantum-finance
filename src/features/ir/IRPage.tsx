@@ -56,7 +56,7 @@ export default function IRPage({ uid }: Props) {
   const temDados = informe.rendimentos.length > 0 || informe.ganhoCapital.length > 0;
 
   return (
-    <div className="mx-auto w-full min-w-0 lg:max-w-none space-y-5 sm:space-y-6">
+    <div className="w-full min-w-0 space-y-5 sm:space-y-6">
       <ModuleHeader
         title="Imposto de Renda"
         icon={FileText}

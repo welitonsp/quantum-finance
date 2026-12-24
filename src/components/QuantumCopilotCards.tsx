@@ -108,7 +108,7 @@ export default function QuantumCopilotCards({ insights, coverageNotice = '' }: P
         {coverageNotice && <p role="status" className="text-xs text-quantum-fgMuted mb-3">{coverageNotice}</p>}
         {insights.length > 0 && (
           <AnimatePresence initial={false}>
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+            <div className="quantum-fill-row [--fill-min:17rem]">
               {insights.map((insight, i) => (
                 <InsightCard key={insight.id} insight={insight} index={i} />
               ))}

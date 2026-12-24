@@ -21,14 +21,25 @@ export const moduleCard = 'bg-quantum-card border border-quantum-border rounded-
 
 interface ModulePageProps {
   children: ReactNode;
-  /** 'normal' = coluna única de Compras; 'wide' = telas com tabelas ou duas colunas; 'full' = toda a largura (padrão pedido pelo dono para tela nova ou alterada). */
-  width?: 'normal' | 'wide' | 'full';
   className?: string;
 }
 
-export function ModulePage({ children, width = 'normal', className = '' }: ModulePageProps) {
-  const max = { normal: 'max-w-3xl', wide: 'max-w-5xl', full: 'max-w-none' }[width];
-  return <div className={`${max} mx-auto space-y-6 ${className}`}>{children}</div>;
+/** A tela ocupa toda a largura disponível, em qualquer aparelho. */
+export function ModulePage({ children, className = '' }: ModulePageProps) {
+  return <div className={`min-w-0 space-y-6 ${className}`}>{children}</div>;
+}
+
+/**
+ * Duas colunas independentes a partir de 1024 px; no celular, uma embaixo da outra.
+ * Cada filho deve ser um `ModuleColumn`. Coluna sem cartão some e a outra ocupa a largura toda.
+ */
+export function ModuleColumns({ children }: { children: ReactNode }) {
+  return <div className="flex flex-col gap-4 lg:flex-row">{children}</div>;
+}
+
+/** Os cartões crescem para as duas colunas terminarem na mesma altura. */
+export function ModuleColumn({ children }: { children: ReactNode }) {
+  return <div className="flex min-w-0 flex-col gap-4 empty:hidden lg:flex-1 lg:basis-0 [&>*]:grow">{children}</div>;
 }
 
 interface ModuleHeaderProps {

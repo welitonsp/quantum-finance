@@ -124,7 +124,7 @@ export default function SharedFinancePage({ uid, displayName, email }: Props) {
   }
 
   return (
-    <div className="quantum-page-workspace flex flex-col md:flex-row gap-0 md:gap-4 h-full min-w-0 max-w-5xl mx-auto">
+    <div className="flex flex-col md:flex-row gap-0 md:gap-4 h-full min-w-0">
       {/* Painel lateral: lista de grupos */}
       <aside className="w-full md:w-64 flex-shrink-0 space-y-2">
         <div className="flex items-center justify-between mb-3">

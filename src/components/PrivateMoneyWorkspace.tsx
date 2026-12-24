@@ -16,7 +16,7 @@ export function privateMoneyWorkspaceTitle(page: string): string | undefined {
 
 export function PrivateMoneyWorkspace({ title }: { title: string }) {
   return (
-    <div className="mx-auto w-full max-w-6xl p-3 sm:p-6">
+    <div className="min-w-0">
       <FinanceWorkspaceHeader
         icon={EyeOff}
         title={title}
