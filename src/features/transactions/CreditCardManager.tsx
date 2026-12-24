@@ -334,7 +334,7 @@ export default function CreditCardManager({
 }: Props) {
   const { cards, loading, readyForEstimates, addCard, updateCard, removeCard, payInvoice } =
     useCreditCards(uid, transactions ?? []);
-  const { budgets, addBudget } = useBudgets(uid, transactions ?? []);
+  const { budgets, addBudget } = useBudgets(uid, transactions ?? [], { historyComplete: historyCoverage === 'complete' });
   const [showForm,    setShowForm]    = useState(false);
   const [editingCard, setEditingCard] = useState<CreditCardWithMetrics | null>(null);
   const [deletingId,  setDeletingId]  = useState<string | null>(null);

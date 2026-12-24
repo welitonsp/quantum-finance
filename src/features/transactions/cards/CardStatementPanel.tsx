@@ -54,7 +54,7 @@ interface Props {
   /** Abre o registro de pagamento já na fatura escolhida (YYYY-MM). */
   onPay?: (competencia: string) => void;
   /** Orçamentos mensais por categoria (lote C). */
-  budgets?: ReadonlyArray<{ category: string; month: string; targetAmountCents: number }>;
+  budgets?: ReadonlyArray<{ category: string; month: string; targetAmountCents: number; limitCents?: number }>;
   /** Cria o orçamento do mês corrente da categoria. */
   onCreateBudget?: (category: string, targetCents: number) => Promise<void>;
 }

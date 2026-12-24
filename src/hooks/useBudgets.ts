@@ -10,6 +10,7 @@ import type { Transaction } from '../shared/types/transaction';
 import { absCentavos, addCentavos, fromCentavos, toCentavos, type Centavos } from '../shared/types/money';
 import { isExpense as checkExpense, isInvoicePayment } from '../utils/transactionUtils';
 import { DATA_BACKEND } from '../shared/config/backend';
+import { withCarryOver, type CarryOver } from '../lib/budgetCarryOver';
 import { useBudgetStoreSupabase } from './supabase/useBudgetsSupabase';
 export { BudgetUserError } from './supabase/useBudgetsSupabase';
 
@@ -23,9 +24,15 @@ export interface Budget {
   period:            'monthly';
   month:             string; // YYYY-MM
   createdAt:         number;
+  /** Ligado: recebe a sobra da mesma categoria no mês anterior. */
+  carryOver?:        boolean;
 }
 
-export interface BudgetInsight extends Budget {
+/** Orçamento com a sobra do mês anterior já calculada (`limitCents` = limite + sobra). */
+export type BudgetWithCarry = Budget & CarryOver;
+
+export interface BudgetInsight extends BudgetWithCarry {
+  limitAmount:         number;
   spent:               number;
   spentCents:          Centavos;
   remaining:           number;
@@ -45,7 +52,7 @@ export interface BudgetInsight extends Budget {
 export type BudgetWriteData = Omit<Budget, 'id' | 'createdAt' | 'targetAmountCents'>;
 
 export interface UseBudgetsReturn {
-  budgets:      Budget[];
+  budgets:      BudgetWithCarry[];
   insights:     BudgetInsight[];
   loading:      boolean;
   addBudget:    (data: BudgetWriteData) => Promise<void>;
@@ -148,8 +155,10 @@ function useBudgetStoreFirebase(uid: string): BudgetStore {
   // ── CRUD ──────────────────────────────────────────────────────────────────
   const addBudget = useCallback(async (data: BudgetWriteData) => {
     if (!uid) return;
+    // Levar a sobra só existe no Supabase; as Rules do legado recusam o campo.
+    const { carryOver: _carryOver, ...fields } = data;
     await addDoc(collection(db, 'users', uid, 'budgets'), {
-      ...data,
+      ...fields,
       targetAmount: toCentavos(data.targetAmount),
       schemaVersion: 2,
       createdAt: serverTimestamp(),
@@ -164,7 +173,8 @@ function useBudgetStoreFirebase(uid: string): BudgetStore {
 
   const updateBudget = useCallback(async (id: string, data: Partial<BudgetWriteData>) => {
     if (!uid) return;
-    const payload: Record<string, unknown> = { ...data, updatedAt: serverTimestamp() };
+    const { carryOver: _carryOver, ...fields } = data;
+    const payload: Record<string, unknown> = { ...fields, updatedAt: serverTimestamp() };
     if (data.targetAmount !== undefined) payload['targetAmount'] = toCentavos(data.targetAmount);
     await updateDoc(doc(db, 'users', uid, 'budgets', id), payload);
   }, [uid]);
@@ -175,8 +185,20 @@ function useBudgetStoreFirebase(uid: string): BudgetStore {
 const useBudgetStore: (uid: string) => BudgetStore =
   DATA_BACKEND === 'supabase' ? useBudgetStoreSupabase : useBudgetStoreFirebase;
 
-export function useBudgets(uid: string, transactions: Transaction[]): UseBudgetsReturn {
-  const { budgets, loading, addBudget, removeBudget, updateBudget } = useBudgetStore(uid);
+/**
+ * `historyComplete`: todos os lançamentos já carregaram. Sem isso a sobra do mês
+ * anterior fica fora do limite, porque o gasto pareceria menor que o real.
+ */
+export function useBudgets(
+  uid: string,
+  transactions: Transaction[],
+  { historyComplete = false }: { historyComplete?: boolean } = {},
+): UseBudgetsReturn {
+  const { budgets: stored, loading, addBudget, removeBudget, updateBudget } = useBudgetStore(uid);
+  const budgets = useMemo(
+    () => withCarryOver(stored, transactions, { currentMonth: currentMonthStr(), historyComplete }),
+    [stored, transactions, historyComplete],
+  );
 
   const insights = useMemo<BudgetInsight[]>(() => {
     return budgets
@@ -193,13 +215,13 @@ export function useBudgets(uid: string, transactions: Transaction[]): UseBudgets
         }, 0 as Centavos);
         const spent = fromCentavos(spentCents);
 
-        // Zero-division guard: if targetAmount is 0, treat as 1 for ratio calc only
-        const safeTarget     = budget.targetAmountCents > 0 ? budget.targetAmountCents : 1;
+        // Zero-division guard: if the limit is 0, treat as 1 for ratio calc only
+        const safeTarget     = budget.limitCents > 0 ? budget.limitCents : 1;
         const progress       = Math.min(Math.max(spentCents / safeTarget, 0), 1);
         const projected      = calcProjected(spent, budget.month);
         const projectedCents = toCentavos(projected);
         const projProgress   = Math.min(Math.max(projectedCents / safeTarget, 0), 1);
-        const remainingCents = addCentavos(budget.targetAmountCents, -spentCents);
+        const remainingCents = addCentavos(budget.limitCents, -spentCents);
 
         // Previous month spending for the same category (excludes invoice payments)
         const prevMonth = prevMonthStr(budget.month);
@@ -217,6 +239,7 @@ export function useBudgets(uid: string, transactions: Transaction[]): UseBudgets
 
         return {
           ...budget,
+          limitAmount:    fromCentavos(budget.limitCents),
           spent,
           spentCents,
           remaining:      fromCentavos(remainingCents),
