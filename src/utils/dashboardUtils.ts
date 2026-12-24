@@ -1,6 +1,6 @@
 import type { Transaction } from '../shared/types/transaction';
-import { absCentavos, addCentavos, type Centavos } from '../shared/types/money';
-import { isExpense as checkExpense, isInvoicePayment } from './transactionUtils';
+import { addCentavos, type Centavos } from '../shared/types/money';
+import { budgetSpentCents } from './transactionUtils';
 
 export const MONO = "'JetBrains Mono','Fira Code','SF Mono',ui-monospace,monospace";
 
@@ -116,12 +116,10 @@ export function calculateBudgetAlerts(
 
       const spentCents = transactions.reduce((sum, tx) => {
         if (tx.isDeleted === true) return sum;
-        if (!checkExpense(tx.type) || isInvoicePayment(tx)) return sum;
         if ((tx.date ?? '').slice(0, 7) !== budgetMonth) return sum;
         if (normalizeCategory(tx.category) !== budgetCategory) return sum;
-        if (tx.value_cents === undefined) return sum;
 
-        return addCentavos(sum, absCentavos(tx.value_cents));
+        return addCentavos(sum, budgetSpentCents(tx));
       }, 0 as Centavos);
 
       const percentUsed = limitCents > 0 ? (spentCents / limitCents) * 100 : 0;

@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { renderHook } from '@testing-library/react';
 import type { Transaction } from '../shared/types/transaction';
+import type { Centavos } from '../shared/types/money';
 import { budgetFlowCents, budgetFlowDirection, isCardRefund } from './transactionUtils';
 import { computeMonthlyReport } from './exportCSV';
 import { calcPareto } from './reportEngine';
@@ -18,6 +19,9 @@ import { calculateForecast } from './forecastEngine';
 import { calculateTransactionTotalsCents } from '../features/transactions/transactionGroupUtils';
 import { buildMonthPlan } from '../features/planning/monthPlan/monthPlan';
 import { buildYearReview } from '../features/reports/retrospective/yearReview';
+import { buildNonMonthly, shiftMonth } from '../features/planning/nonMonthly/nonMonthly';
+import { calculateBudgetAlerts } from './dashboardUtils';
+import { withCarryOver } from '../lib/budgetCarryOver';
 import { buildSimulationHistory } from '../features/simulation/simulationHistory';
 
 const tx = (over: Record<string, unknown>) => ({
@@ -91,6 +95,21 @@ describe('estorno de cartão nas somas do mês', () => {
     expect(buildYearReview(month, '2026', '2026-11-02')).toMatchObject({ incomeCents: 100000, expenseCents: 20000 });
     expect(buildMonthPlan(month, [], '2026-10').outside).toEqual([expect.objectContaining({ category: 'Compras', spentCents: 20000 })]);
     expect(buildSimulationHistory(month, '2026-11')).toMatchObject({ stats: { receitaTotalCents: 100000, despesaTotalCents: 20000 } });
+  });
+
+  it('orçamento: gasto, alerta e sobra do mês seguinte', () => {
+    expect(calculateBudgetAlerts([{ id: 'b', category: 'Compras', month: '2026-10', targetAmountCents: 20000 }], month)[0])
+      .toMatchObject({ spentCents: 20000, percentUsed: 100 });
+    const limit = (m: string) => ({ category: 'Compras', month: m, targetAmountCents: 50000 as Centavos, carryOver: true });
+    const [, nov] = withCarryOver([limit('2026-10'), limit('2026-11')], month, { currentMonth: '2026-11', historyComplete: true });
+    expect(nov!.carriedCents).toBe(30000);
+  });
+
+  it('gastos que não vêm todo mês: estorno não vira pico', () => {
+    const steady = Array.from({ length: 12 }, (_, i) =>
+      tx({ description: `LOJA ${i}`, value_cents: 10000, cardId: 'c1', date: `${shiftMonth('2025-12', i)}-05` }));
+    const big = [tx({ description: 'TV', value_cents: 40000, cardId: 'c1', date: '2026-08-05' }), tx({ description: 'ESTORNO TV', value_cents: 40000, type: 'entrada', cardId: 'c1', date: '2026-08-09' })];
+    expect(buildNonMonthly([...steady, ...big], '2026-12-24')?.items ?? []).toEqual([]);
   });
 
   it('análises por categoria', () => {

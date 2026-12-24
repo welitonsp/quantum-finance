@@ -4,7 +4,7 @@
 // flexível do Monarch, montada sozinha a partir do histórico. Pura, em
 // centavos inteiros; a tela só lê.
 import type { Transaction } from '../../../shared/types/transaction';
-import { budgetFlowDirection } from '../../../utils/transactionUtils';
+import { budgetFlowDirection, isCardRefund } from '../../../utils/transactionUtils';
 
 /** Meses fechados olhados para trás. */
 export const NON_MONTHLY_WINDOW = 12;
@@ -112,7 +112,7 @@ export function buildNonMonthly(transactions: readonly Transaction[], todayISO: 
     if (isInvoiceCategory(key) || tx.invoiceWithoutDetail === true) continue;
     let entry = byCategory.get(key);
     if (!entry) { entry = { name, byMonth: new Map() }; byCategory.set(key, entry); }
-    entry.byMonth.set(month, (entry.byMonth.get(month) ?? 0) + cents);
+    entry.byMonth.set(month, (entry.byMonth.get(month) ?? 0) + (isCardRefund(tx) ? -cents : cents));
   }
 
   if (monthsWithData.size < NON_MONTHLY_MIN_MONTHS) return null;

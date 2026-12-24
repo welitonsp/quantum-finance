@@ -90,6 +90,16 @@ export const isConsumptionExpense = (tx: Transaction): boolean =>
   isExpenseTx(tx) && !isInvoicePayment(tx);
 
 /**
+ * Quanto o lançamento soma ao gasto de um limite de orçamento: consumo positivo,
+ * estorno de cartão negativo, o resto zero. Sem `value_cents`, não conta.
+ */
+export function budgetSpentCents(tx: Transaction): Centavos {
+  if (tx.value_cents === undefined) return 0 as Centavos;
+  if (!isCardRefund(tx) && !isConsumptionExpense(tx)) return 0 as Centavos;
+  return budgetFlowCents(tx) as Centavos;
+}
+
+/**
  * Canonical read helper for financial calculations.
  * v2 documents must contain value_cents. Legacy `value` is only converted when
  * the document is explicitly pre-v2/unknown, so new corrupt writes do not get

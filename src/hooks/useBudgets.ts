@@ -7,8 +7,8 @@ import {
 } from 'firebase/firestore';
 import { db } from '../shared/api/firebase/index';
 import type { Transaction } from '../shared/types/transaction';
-import { absCentavos, addCentavos, fromCentavos, toCentavos, type Centavos } from '../shared/types/money';
-import { isExpense as checkExpense, isInvoicePayment } from '../utils/transactionUtils';
+import { addCentavos, fromCentavos, toCentavos, type Centavos } from '../shared/types/money';
+import { budgetSpentCents } from '../utils/transactionUtils';
 import { DATA_BACKEND } from '../shared/config/backend';
 import { withCarryOver, type CarryOver } from '../lib/budgetCarryOver';
 import { useBudgetStoreSupabase } from './supabase/useBudgetsSupabase';
@@ -207,11 +207,9 @@ export function useBudgets(
 
         // Sum expenses matching category + month (excludes invoice payments)
         const spentCents = transactions.reduce((sum, tx) => {
-          const isExpense = checkExpense(tx.type) && !isInvoicePayment(tx);
           const txMonth   = (tx.date ?? '').slice(0, 7);
-          if (!isExpense || txMonth !== budget.month || normCat(tx.category) !== normKey) return sum;
-          if (tx.value_cents === undefined) return sum;
-          return addCentavos(sum, absCentavos(tx.value_cents));
+          if (txMonth !== budget.month || normCat(tx.category) !== normKey) return sum;
+          return addCentavos(sum, budgetSpentCents(tx));
         }, 0 as Centavos);
         const spent = fromCentavos(spentCents);
 
@@ -226,11 +224,9 @@ export function useBudgets(
         // Previous month spending for the same category (excludes invoice payments)
         const prevMonth = prevMonthStr(budget.month);
         const prevMonthSpentCents = transactions.reduce((sum, tx) => {
-          const isExpense = checkExpense(tx.type) && !isInvoicePayment(tx);
           const txMonth   = (tx.date ?? '').slice(0, 7);
-          if (!isExpense || txMonth !== prevMonth || normCat(tx.category) !== normKey) return sum;
-          if (tx.value_cents === undefined) return sum;
-          return addCentavos(sum, absCentavos(tx.value_cents));
+          if (txMonth !== prevMonth || normCat(tx.category) !== normKey) return sum;
+          return addCentavos(sum, budgetSpentCents(tx));
         }, 0 as Centavos);
 
         const vsLastMonthPct: number | null = prevMonthSpentCents > 0

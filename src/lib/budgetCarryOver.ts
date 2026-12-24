@@ -3,8 +3,8 @@
 // (`carryOver`); a sobra é sempre calculada na hora, nunca gravada, então um
 // lançamento atrasado corrige o valor sozinho. Puro e em centavos inteiros.
 import type { Transaction } from '../shared/types/transaction';
-import { absCentavos, addCentavos, type Centavos } from '../shared/types/money';
-import { isExpense, isInvoicePayment } from '../utils/transactionUtils';
+import { addCentavos, type Centavos } from '../shared/types/money';
+import { budgetSpentCents } from '../utils/transactionUtils';
 
 export interface CarryOverBudget {
   category: string;
@@ -51,7 +51,7 @@ function previousMonth(month: string): string {
  * - a sobra acumula: se novembro já recebeu a de outubro, a de novembro conta
  *   com ela. Basta um mês sem a opção ligada para a corrente parar.
  * O gasto é o mesmo do cartão do orçamento (saída da categoria, sem pagamento
- * de fatura), para a sobra bater com o "Restam" do mês anterior.
+ * de fatura e com o estorno de cartão abatido), para a sobra bater com o "Restam" do mês anterior.
  */
 export function withCarryOver<T extends CarryOverBudget>(
   budgets: readonly T[],
@@ -64,9 +64,10 @@ export function withCarryOver<T extends CarryOverBudget>(
     if (tx.isDeleted === true || tx.deletedAt) continue;
     const month = (tx.date ?? '').slice(0, 7);
     monthsWithEntries.add(month);
-    if (!isExpense(tx.type) || isInvoicePayment(tx) || tx.value_cents === undefined) continue;
+    const cents = budgetSpentCents(tx);
+    if (cents === 0) continue;
     const key = keyOf(month, tx.category);
-    spent.set(key, addCentavos(spent.get(key) ?? ZERO, absCentavos(tx.value_cents)));
+    spent.set(key, addCentavos(spent.get(key) ?? ZERO, cents));
   }
 
   // Do mês mais antigo para o mais novo: o limite anterior já está pronto.
