@@ -78,6 +78,8 @@ export interface DashboardBudgetAlertSource {
   category: string;
   month: string;
   targetAmountCents: Centavos | number;
+  /** Limite com a sobra do mês anterior; sem ela, vale targetAmountCents. */
+  limitCents?: Centavos | number;
 }
 
 export interface DashboardBudgetAlert {
@@ -108,7 +110,7 @@ export function calculateBudgetAlerts(
 ): DashboardBudgetAlert[] {
   return budgets
     .map(budget => {
-      const limitCents = safeCentavos(budget.targetAmountCents);
+      const limitCents = safeCentavos(budget.limitCents ?? budget.targetAmountCents);
       const budgetMonth = budget.month;
       const budgetCategory = normalizeCategory(budget.category);
 

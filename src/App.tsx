@@ -762,7 +762,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                     )}
                   </>
                 )}
-                {renderedPage === 'shopping'   && <ShoppingPage uid={safeUID} transactions={allTransactions} />}
+                {renderedPage === 'shopping'   && <ShoppingPage uid={safeUID} transactions={allTransactions} historyComplete={historyCoverage === 'complete'} />}
                 {renderedPage === 'remuneracao' && <RemuneracaoPage uid={safeUID} mode="monthly" />}
                 {renderedPage === 'remuneracao-anual' && <RemuneracaoPage uid={safeUID} mode="annual" />}
                 {renderedPage === 'ir'          && <IRPage key={safeUID} uid={safeUID} />}

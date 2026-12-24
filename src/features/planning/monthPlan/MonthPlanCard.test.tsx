@@ -26,7 +26,7 @@ const b = (category: string, month: string, cents: number): PlanBudget => ({ id:
 function renderCard(props: Partial<Parameters<typeof MonthPlanCard>[0]> = {}) {
   const addBudget = vi.fn().mockResolvedValue(undefined);
   render(
-    <MonthPlanCard transactions={history} budgets={[]} month="2026-12" todayISO="2026-12-05" addBudget={addBudget} {...props} />,
+    <MonthPlanCard transactions={history} budgets={[]} month="2026-12" todayISO="2026-12-05" addBudget={addBudget} updateBudget={vi.fn()} {...props} />,
   );
   return addBudget;
 }
@@ -105,8 +105,47 @@ describe('MonthPlanCard — com plano', () => {
 
   it('não mostra nada enquanto carrega', () => {
     const { container } = render(
-      <MonthPlanCard transactions={history} budgets={[]} loading month="2026-12" todayISO="2026-12-05" addBudget={vi.fn()} />,
+      <MonthPlanCard transactions={history} budgets={[]} loading month="2026-12" todayISO="2026-12-05" addBudget={vi.fn()} updateBudget={vi.fn()} />,
     );
     expect(container).toBeEmptyDOMElement();
+  });
+});
+
+describe('MonthPlanCard: sobra do mês passado', () => {
+  const withLeft = (category: string, cents: number, extra: Partial<PlanBudget> = {}): PlanBudget =>
+    ({ ...b(category, '2026-12', 50_000), availableCents: cents, carriedCents: 0, ...extra });
+
+  it('oferece a sobra e só soma quando a pessoa toca', async () => {
+    const updateBudget = vi.fn().mockResolvedValue(undefined);
+    renderCard({ budgets: [withLeft('Alimentação', 20_000), withLeft('Lazer', 5_000), withLeft('Saúde', 0)], updateBudget });
+    const offer = screen.getByTestId('month-plan-carry');
+    expect(offer).toHaveTextContent(/Sobraram R\$\s250,00 de novembro/);
+    expect(offer).toHaveTextContent('Alimentação, Lazer');
+    expect(updateBudget).not.toHaveBeenCalled();
+    fireEvent.click(within(offer).getByRole('button', { name: 'Somar a dezembro' }));
+    await waitFor(() => expect(updateBudget).toHaveBeenCalledTimes(2));
+    expect(updateBudget).toHaveBeenCalledWith('Alimentação-2026-12', { carryOver: true });
+    expect(await screen.findByRole('status')).toHaveTextContent(/250,00 que sobraram de novembro/);
+  });
+
+  it('com a sobra somada, "Ainda cabe" cresce e "Planejado" continua sendo só os limites', () => {
+    renderCard({ budgets: [withLeft('Lazer', 20_000, { carryOver: true, carriedCents: 20_000 })] });
+    expect(screen.queryByTestId('month-plan-carry')).not.toBeInTheDocument();
+    const tiles = screen.getByTestId('month-plan-tiles');
+    expect(tiles).toHaveTextContent(/Planejado\s*R\$\s500,00/);
+    expect(tiles).toHaveTextContent(/\+ R\$\s200,00 de novembro/);
+    expect(tiles).toHaveTextContent(/Ainda cabe\s*R\$\s700,00/);
+  });
+
+  it('repetir o mês passado mantém a opção ligada', async () => {
+    const addBudget = renderCard({ budgets: [{ ...b('Lazer', '2026-11', 50_000), carryOver: true }] });
+    fireEvent.click(screen.getByRole('button', { name: /Repetir novembro/ }));
+    await waitFor(() => expect(addBudget).toHaveBeenCalledWith(expect.objectContaining({ category: 'Lazer', month: '2026-12', carryOver: true })));
+  });
+
+  it('avisa se parte da sobra não entrou', async () => {
+    renderCard({ budgets: [withLeft('Lazer', 5_000)], updateBudget: vi.fn().mockRejectedValue(new Error('x')) });
+    fireEvent.click(screen.getByRole('button', { name: 'Somar a dezembro' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Não deu para somar toda a sobra');
   });
 });

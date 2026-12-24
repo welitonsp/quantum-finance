@@ -247,7 +247,7 @@ export default function DashboardContent({
   const forecast = useForecast(txSet, saldo, 30, forecastEvents, briefingAllowed && briefingForecastAvailable);
 
   // Budget insights — lifted here so ProactiveBriefing and BudgetWidget share one subscription
-  const { budgets, insights: budgetInsights, loading: budgetsLoading } = useBudgets(user?.uid ?? '', txSet);
+  const { budgets, insights: budgetInsights, loading: budgetsLoading } = useBudgets(user?.uid ?? '', txSet, { historyComplete: historyReady });
   const dailyBriefingNotice = historyCoverage === 'loading' ? 'Carregando histórico para o Briefing de Hoje…'
     : historyCoverage === 'filtered' ? 'Briefing de Hoje pausado. Remova os filtros em Movimentações.'
     : historyCoverage === 'partial' ? 'Briefing de Hoje pausado. Ainda faltam lançamentos no histórico.'

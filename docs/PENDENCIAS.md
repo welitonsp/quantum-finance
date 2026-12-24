@@ -19,7 +19,6 @@ Nada aqui impede o uso. A ordem é a sugerida.
 - [ ] **Cópia de dados (EX02):** incluir as despesas de grupo do próprio titular e o contador de uso da IA.
 - [ ] **Recorrentes:** acompanhar a primeira execução real do agendador, que só acontece quando houver uma despesa fixa cadastrada, e recuperar a "Ação de 1 Toque" depois de recarregar a página.
 - [ ] **Acessibilidade de Movimentações:** percurso completo com leitor de tela ([#987](https://github.com/welitonsp/quantum-finance/issues/987)).
-- [ ] **Orçamento:** levar a sobra de um mês para o seguinte.
 - [ ] **Investimentos:** rentabilidade por período.
 - [ ] **Restaurar a cópia de dados pela tela** (hoje a cópia só é baixada).
 - [ ] **Notas fiscais (NF01):** registro fiscal por item, com reimportação, desconto e tributos.

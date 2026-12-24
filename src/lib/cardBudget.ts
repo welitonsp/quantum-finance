@@ -43,6 +43,8 @@ interface BudgetInput {
   category: string;
   month: string;
   targetAmountCents: number;
+  /** Limite com a sobra do mês anterior; sem ela, vale targetAmountCents. */
+  limitCents?: number;
 }
 
 const norm = (s: string | undefined) => (s ?? '').trim().toLowerCase();
@@ -114,7 +116,7 @@ export function cardBudget(
       const spentCents = Math.max(0, row?.total.get(month) ?? 0);
       const cardCents = Math.max(0, row?.card.get(month) ?? 0);
       const projectedCents = today > 0 ? Math.round((spentCents / today) * daysInMonth(month)) : spentCents;
-      const targetCents = b.targetAmountCents;
+      const targetCents = b.limitCents ?? b.targetAmountCents;
       return {
         category: b.category,
         targetCents,

@@ -143,7 +143,7 @@ export default function ProactiveBriefing({
       const rawBudgetContext = alertingBudgets
         .map(b =>
           `${b.category.trim()}: ${b.status.toUpperCase()}, ` +
-          `gasto ${safe(b.spent).toFixed(2)} de ${safe(b.targetAmount).toFixed(2)}, ` +
+          `gasto ${safe(b.spent).toFixed(2)} de ${safe(b.limitAmount).toFixed(2)}, ` +
           `proj. ${safe(b.projectedSpend).toFixed(2)}`,
         )
         .join('\n')
