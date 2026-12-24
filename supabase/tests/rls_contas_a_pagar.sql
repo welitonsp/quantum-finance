@@ -216,7 +216,7 @@ declare
   m text := to_char(d, 'YYYY-MM');
   carro uuid := '00000000-0000-0000-0000-0000000b14d1';
   final uuid := '00000000-0000-0000-0000-0000000b14d2';
-  tx uuid; existente uuid;
+  tx uuid; existente uuid; r jsonb;
 begin
   begin
     perform public.pay_debt_bill('00000000-0000-0000-0000-0000000b14d9', m, 500, d);
@@ -255,6 +255,21 @@ begin
     raise exception 'FALHA: desfez duas vezes';
   exception when sqlstate 'P0002' then null;
   end;
+
+  -- desfazer pela tela Dívidas acerta o saldo e o gasto, como em Contas a pagar
+  tx := public.pay_debt_bill(carro, m, 11133, d);
+  r := public.undo_debt_payment((select id from public.debt_payments where transaction_id = tx and undone_at is null));
+  if (select remaining_cents || ':' || paid_installments from public.debts where id = carro) is distinct from '100000:0' then
+    raise exception 'FALHA: Dívidas não devolveu o saldo';
+  end if;
+  if exists (select 1 from public.transactions where id = tx and deleted_at is null) then raise exception 'FALHA: Dívidas deixou o lançamento'; end if;
+  if not (r ->> 'transaction_removed')::boolean then raise exception 'FALHA: Dívidas não avisou que tirou o lançamento'; end if;
+  insert into public.transactions (description, value_cents, type, category, date)
+  values ('PIX PARCELA', 11133, 'saida', 'Outros', d) returning id into existente;
+  perform public.pay_debt_bill(carro, m, 11133, d, null, existente);
+  r := public.undo_debt_payment((select id from public.debt_payments where transaction_id = existente and undone_at is null));
+  if not exists (select 1 from public.transactions where id = existente and deleted_at is null) then raise exception 'FALHA: Dívidas apagou o extrato'; end if;
+  if (r ->> 'transaction_removed')::boolean then raise exception 'FALHA: Dívidas disse que tirou o extrato'; end if;
 
   -- última parcela: menos que o saldo é recusado e nada fica gravado
   begin

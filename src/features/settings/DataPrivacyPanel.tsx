@@ -53,6 +53,7 @@ const COLLECTION_LABELS: Record<string, string> = {
   recurring_tasks: 'Recorrências',
   recurring_execution_links: 'Execuções de recorrências',
   planning_history: 'Histórico de planejamento',
+  ir_dependent_counts: 'Dependentes no Imposto de Renda',
   score_history: 'Histórico do score',
   challenges: 'Desafios',
   user_consents: 'Consentimentos',
