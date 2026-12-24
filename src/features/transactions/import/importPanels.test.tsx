@@ -169,7 +169,7 @@ describe('DropZone', () => {
   function setup() {
     const onFile = vi.fn();
     const ref = createRef<HTMLInputElement>();
-    render(<DropZone onFile={onFile} fileInputRef={ref} />);
+    render(<DropZone onFiles={([file]) => onFile(file)} fileInputRef={ref} />);
     const zone = screen.getByRole('button', { name: 'Importar arquivo de extrato bancário' });
     return { onFile, ref, zone };
   }

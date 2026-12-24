@@ -7,7 +7,7 @@ import { buildImportDedupeFingerprint, scopeImportHistory } from './importConsta
 import type { ParsedTransaction } from './importTypes';
 
 /** Repetições no arquivo não provam que são a mesma operação, nem operações distintas. */
-function overlapFingerprint(tx: ParsedTransaction | Transaction): string {
+export function overlapFingerprint(tx: ParsedTransaction | Transaction): string {
   // CSV, OFX e PDF podem representar o mesmo movimento sem compartilhar
   // identificador. O cruzamento só gera revisão, nunca prova de identidade.
   const source = tx.source === 'csv' || tx.source === 'ofx' || tx.source === 'pdf' ? undefined : tx.source;

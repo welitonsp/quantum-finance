@@ -60,6 +60,8 @@ import { SuccessPanel } from './import/SuccessPanel';
 import { ErrorPanel }   from './import/ErrorPanel';
 import { PasswordPanel } from './import/PasswordPanel';
 import { CardInvoiceCheck } from './import/CardInvoiceCheck';
+import { BatchInvoicePanel } from './import/BatchInvoicePanel';
+import { historyPeriod } from './import/batchInvoices';
 import type { CardInvoiceSummary } from '../../shared/lib/itauCardInvoice';
 import {
   getUserFriendlyErrorMessage,
@@ -77,13 +79,16 @@ interface ImportResult {
 }
 
 interface Props {
-  onImportTransactions: (txs: ParsedTransaction[]) => Promise<ImportResult | void>;
+  onImportTransactions: (txs: ParsedTransaction[], options?: { quiet?: boolean }) => Promise<ImportResult | void>;
   uid?:                 string | undefined;
   existingTransactions?: Transaction[];
   userRules?:           import('../../hooks/useCategoryRules').UserCategoryRule[] | undefined;
   /** Mostra o nome do botão também no celular (fora da barra do topo). */
   showLabel?:           boolean;
 }
+
+/** Teto de descrições que a função de IA aceita por pedido. */
+const AI_CATEGORY_BATCH = 100;
 
 // ─── Componente Principal ─────────────────────────────────────────────────────
 
@@ -124,6 +129,10 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
     /** Resumo da fatura do cartão quando o leitor do banco reconheceu o arquivo (Itaú). */
     cardInvoice: CardInvoiceSummary | null;
   } | null>(null);
+
+  // Várias faturas de uma vez.
+  const [batchFiles, setBatchFiles] = useState<File[]>([]);
+  const [batchBusy, setBatchBusy] = useState(false);
 
   const fileInputRef   = useRef<HTMLInputElement>(null);
   const triggerRef     = useRef<HTMLButtonElement>(null);
@@ -214,8 +223,32 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
     return forAI;
   };
 
+  /** Regras e dicionário primeiro; a IA só recebe o que sobrou, sem repetir descrição. */
+  const categorizeRows = async (rows: readonly ParsedTransaction[]): Promise<void> => {
+    const forAI = localCategorize([...rows]);
+    const uniqueDescs = [...new Set(forAI.map(tx => tx.description).filter(Boolean))];
+    if (uniqueDescs.length === 0) return;
+    const ownCategoryNames = userCategories.filter(c => c.isActive).map(c => c.name);
+    const categoryMap: Record<string, string> = {};
+    for (let i = 0; i < uniqueDescs.length; i += AI_CATEGORY_BATCH) {
+      Object.assign(categoryMap, await batchCategorizeDescriptions(uniqueDescs.slice(i, i + AI_CATEGORY_BATCH), ownCategoryNames));
+    }
+    forAI.forEach(tx => {
+      const aiCat = categoryMap[tx.description];
+      if (aiCat) { tx.category = aiCat; tx._aiCategorized = true; }
+    });
+  };
+
+  const loadCardHistory = async (cardId: string, rows: readonly ParsedTransaction[]): Promise<Transaction[] | null> => {
+    if (DATA_BACKEND !== 'supabase') return existingTransactions;
+    const period = historyPeriod(rows);
+    if (!uid || !period) return null;
+    const history = await listTransactionsInPeriodForDedupe(period.start, period.end, null, cardId);
+    return history.status === 'complete' ? history.rows : null;
+  };
+
   const closeModal = () => {
-    if (status === 'parsing' || status === 'ai_processing' || status === 'importing') return;
+    if (status === 'parsing' || status === 'ai_processing' || status === 'importing' || batchBusy) return;
     importGeneration.current++;
     setIsOpen(false);
     setStatus('idle');
@@ -242,6 +275,7 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
     setCardImportNote(null);
     setParsedStatement(null);
     setInvoiceLinks({});
+    setBatchFiles([]);
     if (fileInputRef.current) fileInputRef.current.value = '';
     setTimeout(() => triggerRef.current?.focus(), 0);
   };
@@ -494,17 +528,7 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
       }
 
       setStatus('ai_processing');
-      const forAI = localCategorize(fresh);
-
-      if (forAI.length > 0) {
-        const uniqueDescs = [...new Set(forAI.map(tx => tx.description).filter(Boolean))];
-        const ownCategoryNames = userCategories.filter(c => c.isActive).map(c => c.name);
-        const categoryMap = await batchCategorizeDescriptions(uniqueDescs, ownCategoryNames);
-        forAI.forEach(tx => {
-          const aiCat = categoryMap[tx.description];
-          if (aiCat) { tx.category = aiCat; tx._aiCategorized = true; }
-        });
-      }
+      await categorizeRows(fresh);
 
       const repeated = fresh.filter(tx => repeatedIds.has(tx.id));
       const queue = fresh.filter(tx => !repeatedIds.has(tx.id));
@@ -680,7 +704,7 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
                 exit={{ opacity: 0, scale: 0.95, y: 20 }}
                 transition={{ type: 'spring', stiffness: 380, damping: 30 }}
                 className={`bg-quantum-card w-full max-h-[90vh] rounded-3xl border border-quantum-border flex flex-col ${
-                  status === 'preview' ? 'max-w-2xl' : 'max-w-lg'
+                  status === 'preview' || status === 'batch' ? 'max-w-2xl' : 'max-w-lg'
                 }`}
               >
                 <div className="p-4 border-b border-quantum-border flex items-center justify-between bg-quantum-bg/60">
@@ -693,7 +717,7 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
                       <p className="text-xs text-quantum-fgMuted">CSV, OFX ou PDF, com sugestão de categoria</p>
                     </div>
                   </div>
-                  {!(['parsing','ai_processing','importing'] as ImportStatus[]).includes(status) && (
+                  {!batchBusy && !(['parsing','ai_processing','importing'] as ImportStatus[]).includes(status) && (
                     <button ref={closeButtonRef} onClick={closeModal} aria-label="Fechar diálogo de importação" className="p-2 text-quantum-fgMuted hover:text-quantum-fg hover:bg-quantum-bgSecondary rounded-xl transition-colors">
                       <X className="w-5 h-5" />
                     </button>
@@ -706,7 +730,32 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
                   <AnimatePresence mode="wait">
                     {status === 'idle' && (
                       <motion.div key="idle" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                        <DropZone onFile={f => void processFile(f)} fileInputRef={fileInputRef} />
+                        <DropZone
+                          onFiles={files => {
+                            if (files.length === 1) { void processFile(files[0]!); return; }
+                            setBatchFiles(files);
+                            setStatus('batch');
+                          }}
+                          fileInputRef={fileInputRef}
+                        />
+                      </motion.div>
+                    )}
+
+                    {status === 'batch' && (
+                      <motion.div key="batch" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+                        <BatchInvoicePanel
+                          files={batchFiles}
+                          uid={uid}
+                          cards={activeCards}
+                          parseFile={parseFile as unknown as React.ComponentProps<typeof BatchInvoicePanel>['parseFile']}
+                          loadHistory={loadCardHistory}
+                          categorize={categorizeRows}
+                          onSave={rows => onImportTransactions(rows, { quiet: true })}
+                          onBusyChange={setBatchBusy}
+                          onOpenSingle={file => void processFile(file)}
+                          onRestart={() => { setBatchFiles([]); setStatus('idle'); }}
+                          onClose={closeModal}
+                        />
                       </motion.div>
                     )}
 
