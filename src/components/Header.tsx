@@ -294,8 +294,8 @@ export default function Header({
           ref={privacyToggleRef}
           onClick={togglePrivacy}
           className={`${iconControl} ${isPrivacyMode ? 'border-quantum-accent/40 bg-quantum-accent/10 text-quantum-fg' : neutralControl}`}
-          title="Modo Privacidade (Alt + P)"
-          aria-label={isPrivacyMode ? 'Desativar modo privacidade' : 'Ativar modo privacidade'}
+          title={`${isPrivacyMode ? 'Mostrar' : 'Esconder'} valores (Alt + P)`}
+          aria-label={isPrivacyMode ? 'Mostrar valores' : 'Esconder valores'}
         >
           {isPrivacyMode ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
         </button>
@@ -309,7 +309,7 @@ export default function Header({
           {resolvedTheme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
         </button>
 
-        {currentPage === 'dashboard' && !isPrivacyMode && (
+        {currentPage === 'dashboard' && (
           <>
             <div className="hidden xl:block">
               <Suspense fallback={null}>

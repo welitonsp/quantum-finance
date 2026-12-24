@@ -100,8 +100,6 @@ interface Props {
   categoryRules?: CategoryRule[];
   onAddRule?: (keyword: string, category: string) => Promise<void>;
   onRemoveRule?: (ruleId: string) => Promise<void>;
-  /** Esconde a fila (modo privacidade esconde valores e não deixa mudar em lote). */
-  hideDiversosReview?: boolean;
 }
 
 export default function HistoryPage({
@@ -135,7 +133,6 @@ export default function HistoryPage({
   categoryRules = [],
   onAddRule,
   onRemoveRule,
-  hideDiversosReview = false,
 }: Props) {
   const [periodKind, setPeriodKind] = useState<PeriodKind>('month');
   const [periodYear, setPeriodYear] = useState(currentYear);
@@ -263,7 +260,7 @@ export default function HistoryPage({
         </section>
       )}
 
-      {!loading && !hideDiversosReview && onBulkUpdate && (
+      {!loading && onBulkUpdate && (
         <DiversosReviewQueue
           transactions={allTransactions ?? monthTransactions}
           categories={categories}

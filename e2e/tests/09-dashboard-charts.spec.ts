@@ -53,17 +53,14 @@ for (const theme of ['light', 'dark'] as const) {
       });
     }
 
-    // H0.1: com a privacidade ligada, a Home não monta gráficos, indicadores nem valores.
-    await page.getByRole('banner').getByRole('button', { name: 'Ativar modo privacidade', exact: true }).click();
+    // H0.1c: a tela continua aberta, com os gráficos, e só os valores somem.
+    await page.getByRole('banner').getByRole('button', { name: 'Esconder valores', exact: true }).click();
     const main = page.getByRole('main');
-    await expect(main.getByText(/Dados ocultos pelo modo privacidade/)).toBeVisible();
-    await expect(trends).toHaveCount(0);
-    await expect(categories).toHaveCount(0);
-    await expect(monthly).toHaveCount(0);
+    await expect(main).toContainText('R$ ••••');
     await expect(main).not.toContainText(/1\.260,07|310,42|949,65/);
 
     // Navegação de mês conferida com a privacidade desligada (a página continua a mesma).
-    await page.getByRole('banner').getByRole('button', { name: 'Desativar modo privacidade', exact: true }).click();
+    await page.getByRole('banner').getByRole('button', { name: 'Mostrar valores', exact: true }).click();
     await page.getByRole('tab', { name: 'Projeções', exact: true }).click();
     await page.getByRole('button', { name: 'Evolução', exact: true }).click();
     await page.getByRole('banner').getByRole('button', { name: 'Mês anterior' }).click();

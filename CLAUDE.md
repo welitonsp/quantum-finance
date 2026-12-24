@@ -17,7 +17,7 @@ Antes de abrir ou retomar um PR, leia [as pendências](docs/PENDENCIAS.md), a ú
 
 ## Quantum Intelligence (P6)
 
-- A aba IA separa análises locais de ferramentas com consentimento. Os cartões usam lançamentos disponíveis no dispositivo, identificam período e fontes, e não enviam informações ao provedor de IA. O modo privacidade remove os cartões e os detalhes acessíveis.
+- A aba IA separa análises locais de ferramentas com consentimento. Os cartões usam lançamentos disponíveis no dispositivo, identificam período e fontes, e não enviam informações ao provedor de IA. Com os valores escondidos, os cartões ficam e só o dinheiro vira «••••».
 - Consultar análises ou navegar para Planejamento não grava nem gera evento de auditoria. O contrato de consentimento, confirmação humana e auditoria das ferramentas existentes permanece inalterado no servidor.
 
 ## Estado Atual — 2026-12-23
@@ -31,6 +31,7 @@ Antes de abrir ou retomar um PR, leia [as pendências](docs/PENDENCIAS.md), a ú
 - **Contas a pagar** (`src/features/bills/`): conta = `recurring_tasks` com `auto_post` (falso = espera o "Paguei"; verdadeiro = o agendador lança). A situação sai só de `bills_of`/`my_bills` no banco; tela e lembrete não a recalculam. Fatura vencida sem pagamento ligado é "a conferir", nunca "atrasada". É a tela única de contas: Despesas Fixas saiu do menu em 23/12/2026 (`RecurringManager` só existe no build Firebase) e `recurring` leva a `contas-a-pagar`. Parcela de dívida entra em `bills_of` com `kind = 'divida'` e só se paga por `pay_debt_bill`; vencida sem registro é "a conferir", e consignado do contracheque fica fora.
 - **Investimentos** (`src/features/investments/`): rentabilidade só pelo motor `performance.ts`, com o saldo informado por mês em `account_reconciliations`. O saldo de hoje de uma conta de investimento é o último informado + o que entrou e saiu depois (`investmentValues.ts`, aplicado em `useAccountsSupabase`); não somar `cash_position` direto para essas contas. Aporte e resgate lançados na conta usam «Aplicação em»/«Resgate em», que `isInvestmentMovement` tira de receitas e gastos.
 - **Lembrete no celular:** Web Push sem Firebase. pg_cron `qf-lembrete-contas` (11:00 UTC) → `push_outbox` → função `lembrete-contas` (publicar com `verify_jwt` desligado; ela confere o `x-call-token` de `push_server`). O aviso leva só quantidades. A chave VAPID nasce na primeira execução: não apagar `push_server`, ou os aparelhos precisam ligar de novo.
+- **Esconder valores (olho no topo):** a máscara é única, em `src/shared/lib/valueMask.ts`, e vale para a página inteira. Tela nova já nasce coberta: não criar máscara própria. Campo de dinheiro precisa de `inputMode="decimal"` (ou `type="number"` com `step`) para virar bolinhas. Texto livre de IA fica fechado nesse modo.
 - **Regras de categoria:** casar sempre por `categoryFromUserRules` (`src/utils/userCategoryRules.ts`), que aceita o texto do extrato e a forma sem números.
 - **Backup:** automação pronta (`backup-daily.yml`), desligada até o dono configurar os segredos. Nunca rodou.
 

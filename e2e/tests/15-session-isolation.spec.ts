@@ -30,7 +30,7 @@ test('logout separa a meta mensal da próxima conta no mesmo navegador', async (
 
   await page.getByRole('navigation', { name: 'Módulos do sistema' })
     .getByRole('button', { name: 'Análises', exact: true }).click();
-  await expect(page.getByRole('main').getByText(/Dados ocultos pelo modo privacidade/)).toBeVisible();
+  await expect(page.getByRole('main').getByRole('tabpanel').first()).toBeVisible();
   await page.getByRole('button', { name: 'Sair do sistema', exact: true }).click();
 
   // Outra pessoa entra no mesmo navegador.
@@ -42,7 +42,7 @@ test('logout separa a meta mensal da próxima conta no mesmo navegador', async (
   expect(goals[firstKey]).toBe('37');
   expect(Object.entries(goals).filter(([key]) => key !== firstKey).map(([, value]) => value)).toEqual(['0']);
   expect(await page.evaluate(() => localStorage.getItem('quantum_monthly_goal'))).toBe('91');
-  await expect(page.getByRole('button', { name: 'Desativar modo privacidade', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Mostrar valores', exact: true })).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Módulos do sistema' })
     .getByRole('button', { name: 'Hoje', exact: true })).toHaveAttribute('aria-current', 'page');
   await other.remove();

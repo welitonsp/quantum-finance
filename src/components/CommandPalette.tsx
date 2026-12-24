@@ -40,10 +40,10 @@ interface BuildCommandsArgs {
 function buildCommands({ navigate, togglePrivacy, isPrivacyMode, onNewTransaction }: BuildCommandsArgs): CommandItem[] {
   const go = (page: keyof typeof PAGE_NAMES) => { navigate(page); toast.success(PAGE_NAMES[page]); };
   return [
-    ...(isPrivacyMode ? [] : [{
+    {
       id: 'new-transaction', label: 'Nova Transação', description: 'Adicionar receita ou despesa',
       icon: Plus, shortcut: 'Alt+N', group: 'Ações', action: onNewTransaction,
-    }]),
+    },
     { id: 'go-dashboard', label: PAGE_NAMES.dashboard, description: 'Início: resumo do mês, metas, saúde e projeções',                icon: TrendingUp,   shortcut: null,    group: 'Navegar',  action: () => go('dashboard') },
     { id: 'go-history', label: PAGE_NAMES.history, description: 'Histórico completo de transações',           icon: Clock,        shortcut: null,    group: 'Navegar',  action: () => go('history') },
     { id: 'go-reports', label: PAGE_NAMES.reports, description: 'Gráficos e análises financeiras',            icon: BarChart2,    shortcut: null,    group: 'Navegar',  action: () => go('reports') },
@@ -73,12 +73,12 @@ function buildCommands({ navigate, togglePrivacy, isPrivacyMode, onNewTransactio
     { id: 'go-calendar', label: PAGE_NAMES.calendar, description: 'Vencimentos, fechamentos de cartão e prazos de metas', icon: CalendarDays, shortcut: null,    group: 'Navegar',  action: () => go('calendar') },
     {
       id:          'toggle-privacy',
-      label:       isPrivacyMode ? 'Desativar Modo Privacidade' : 'Ativar Modo Privacidade',
-      description: isPrivacyMode ? 'Voltar a exibir os dados ocultos' : 'Ocultar dados nas áreas compatíveis',
+      label:       isPrivacyMode ? 'Mostrar valores' : 'Esconder valores',
+      description: isPrivacyMode ? 'Voltar a exibir os valores em reais' : 'Trocar os valores em reais por •••• em todas as telas',
       icon:        isPrivacyMode ? Eye : EyeOff,
       shortcut:    'Alt+P',
       group:       'Preferências',
-      action: () => { togglePrivacy(); toast.success(isPrivacyMode ? 'Privacidade desativada' : 'Privacidade ativada'); },
+      action: () => { togglePrivacy(); toast.success(isPrivacyMode ? 'Valores à mostra' : 'Valores escondidos'); },
     },
   ];
 }

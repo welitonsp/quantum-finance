@@ -1,4 +1,4 @@
-import { ArrowUpRight, BrainCircuit, Cpu, EyeOff, ShieldAlert, ShieldCheck } from 'lucide-react';
+import { ArrowUpRight, BrainCircuit, Cpu, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { usePrivacy } from '../../contexts/PrivacyContext';
 import type { Transaction } from '../../shared/types/transaction';
@@ -141,12 +141,12 @@ export default function CopilotPage({ localData, aiGranted, aiLoading, onOpenCha
           <BrainCircuit aria-hidden="true" className="h-5 w-5" /> Copiloto financeiro
         </span>
         <h1 className="mt-2 text-2xl font-semibold text-quantum-fg sm:text-4xl">Quantum Intelligence</h1>
-        {!isPrivacyMode && <LeadFinding {...localData} />}
+        <LeadFinding {...localData} />
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-quantum-fgMuted">
           Esta tela analisa no seu aparelho. O Quantum AI fica em outra aba porque envia dados ao provedor e pede a sua autorização.
         </p>
         {isPrivacyMode ? (
-          <p className="mt-4 text-sm text-quantum-fgMuted">Assistente oculto no modo privacidade.</p>
+          <p className="mt-4 text-sm text-quantum-fgMuted">Assistente indisponível com os valores escondidos.</p>
         ) : (
           <button
             type="button"
@@ -165,11 +165,7 @@ export default function CopilotPage({ localData, aiGranted, aiLoading, onOpenCha
           <ShieldCheck aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
           Calculadas no dispositivo, sem enviar dados ao provedor de IA.
         </p>
-        {isPrivacyMode ? (
-          <p className="flex items-start gap-2 rounded-2xl border border-quantum-border p-4 text-sm text-quantum-fgMuted">
-            <EyeOff aria-hidden="true" className="h-5 w-5 shrink-0" /> Análises ocultas no modo privacidade.
-          </p>
-        ) : <LocalInsights {...localData} />}
+        <LocalInsights {...localData} />
       </section>
 
       <section aria-labelledby="agents-heading" className="space-y-3">

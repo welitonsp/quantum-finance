@@ -99,24 +99,21 @@ for (const { width, theme } of [{ width: 320, theme: 'dark' }, { width: 1440, th
     expect(await account.countTransactions()).toBe(before);
     await testInfo.attach(`cartoes-${theme}`, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' });
 
-    await page.getByRole('button', { name: 'Ativar modo privacidade', exact: true }).click();
-    const privateNotice = main.getByText(/Dados ocultos pelo modo privacidade/);
-    await expect(privateNotice).toBeVisible();
-    await expect(main.getByText(/9\.876,54|Cartão fictício P7/)).toHaveCount(0);
-    await expect(main.getByRole('button', { name: 'Novo Cartão' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Esconder valores', exact: true }).click();
+    await expect(main.getByText(/Cartão fictício P7/).first()).toBeVisible();
+    await expect(main).toContainText('R$ ••••');
+    await expect(main).not.toContainText('9.876,54');
+    await expect(main.getByRole('button', { name: 'Novo Cartão' })).toBeVisible();
 
     await main.getByRole('tab', { name: 'Contas', exact: true }).click();
-    await expect(privateNotice).toBeVisible();
-    await expect(main.getByText('Conta fictícia P7', { exact: true })).toHaveCount(0);
-    await expect(main.getByRole('region', { name: 'Resumo das contas', includeHidden: true })).toHaveCount(0);
-    await expect(main.getByRole('button', { name: 'Editar Conta fictícia P7', includeHidden: true })).toHaveCount(0);
+    await expect(main.getByRole('region', { name: 'Resumo das contas' })).toContainText('R$ ••••');
+    await expect(main.getByText('Conta fictícia P7', { exact: true }).first()).toBeVisible();
 
     await main.getByRole('tab', { name: 'Movimentações', exact: true }).click();
-    await expect(privateNotice).toBeVisible();
-    await expect(main.getByText(/432,10|Despesa fictícia P7/)).toHaveCount(0);
-    await expect(main.getByRole('region', { name: 'Resumo do período', includeHidden: true })).toHaveCount(0);
+    await expect(main.getByRole('region', { name: 'Resumo do período' })).toContainText('R$ ••••');
+    await expect(main).not.toContainText('432,10');
 
-    await page.getByRole('button', { name: 'Desativar modo privacidade', exact: true }).click();
+    await page.getByRole('button', { name: 'Mostrar valores', exact: true }).click();
     await expect(main.getByRole('region', { name: 'Resumo do período' }).getByText(/432,10/).first()).toBeVisible();
     expect(await account.countTransactions()).toBe(before);
   });

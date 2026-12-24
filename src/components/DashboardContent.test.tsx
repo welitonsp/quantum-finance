@@ -1104,12 +1104,9 @@ describe('H0.1 · modo privacidade na Home', () => {
         saldoIsCash: true, cashForecastBalanceReady: true, spendingCommitmentsStatus: 'ready',
       });
       expect(exposedMoney(container)).toEqual([]);
-      expect(container.textContent).not.toContain('Compromisso privado fictício');
-      // A Home continua: título e aviso, sem gráficos nem regiões com valores.
-      expect(screen.getByRole('heading', { name: 'Hoje' })).toBeVisible();
-      expect(screen.getByText(/Dados ocultos pelo modo privacidade/)).toBeVisible();
-      expect(screen.queryByRole('region', { name: 'Posso gastar hoje?' })).not.toBeInTheDocument();
-      expect(container.querySelector('svg[role="img"], canvas, .recharts-wrapper')).toBeNull();
+      // H0.1c: a tela continua inteira, só com os valores trocados.
+      expect(screen.getByRole('region', { name: 'Posso gastar hoje?' })).toBeVisible();
+      expect(container.textContent).toContain('R$ ••••');
     } finally {
       vi.useRealTimers();
       localStorage.removeItem('quantum_privacy_mode');

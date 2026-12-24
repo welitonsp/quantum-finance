@@ -41,7 +41,7 @@ test('modo privacidade desmonta o chat aberto e não deixa uma resposta atrasada
   await input.fill('Quanto gastei este mês?');
   await input.press('Enter');
   const banner = page.getByRole('banner');
-  const turnOff = banner.getByRole('button', { name: 'Desativar modo privacidade', exact: true });
+  const turnOff = banner.getByRole('button', { name: 'Mostrar valores', exact: true });
   const access = page.getByRole('main').getByRole('button', { name: 'Abrir assistente Quantum AI' });
   try {
     await expect.poll(() => chatRequests).toBe(2);
@@ -54,7 +54,7 @@ test('modo privacidade desmonta o chat aberto e não deixa uma resposta atrasada
     const nav = page.getByRole('navigation', { name: 'Módulos do sistema' });
     await nav.getByRole('button', { name: 'IA', exact: true }).click();
     await expect(access).toHaveCount(0);
-    await expect(page.getByText('Assistente oculto no modo privacidade.')).toBeVisible();
+    await expect(page.getByText('Assistente indisponível com os valores escondidos.')).toBeVisible();
   } finally {
     release();
   }

@@ -226,8 +226,8 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
     handlePrevMonth, handleNextMonth,
   } = useNavigation();
   const privateWorkspaceTitle = isPrivacyMode ? privateMoneyWorkspaceTitle(currentPage) : undefined;
-  // H0.1b · Negado por padrão: com a privacidade ligada, só monta a tela que
-  // privateMoneyWorkspaceTitle libera; qualquer outra não casa com nenhum bloco.
+  // H0.1c · Os valores são escondidos dentro das telas (valueMask). Só a tela que
+  // a máscara não cobre (texto livre da IA) deixa de montar.
   const renderedPage = privateWorkspaceTitle ? '__privacidade__' : currentPage;
   const hojeView = HOJE_VIEWS[renderedPage];
   const governanceView = GOVERNANCE_VIEWS[renderedPage];
@@ -430,10 +430,9 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
   }, [setTransactionToEdit, setIsFormOpen]);
 
   const openNewTransaction = useCallback(() => {
-    if (isPrivacyMode) return;
     setTransactionToEdit(null);
     setIsFormOpen(true);
-  }, [isPrivacyMode, setTransactionToEdit, setIsFormOpen]);
+  }, [setTransactionToEdit, setIsFormOpen]);
 
   const handleCloseForm = useCallback(() => {
     setIsFormOpen(false);
@@ -473,7 +472,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
       <Toaster position="bottom-right" containerClassName="max-lg:!bottom-[calc(5.5rem+env(safe-area-inset-bottom))]" />
       <OfflineIndicator />
       <ConfirmDeleteModal
-        transaction={isPrivacyMode ? null : transactionToDelete}
+        transaction={transactionToDelete}
         onCancel={() => setTransactionToDelete(null)}
         onConfirm={confirmDelete}
       />
@@ -611,7 +610,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                       />
                     )}
                     {renderedPage === 'contas-a-pagar' && DATA_BACKEND === 'supabase' && (
-                      <BillsPage uid={safeUID} accounts={accounts} creditCards={creditCards} {...(isPrivacyMode ? {} : { transactions: allTransactions })} onOpenCards={() => setCurrentPage('cards')} />
+                      <BillsPage uid={safeUID} accounts={accounts} creditCards={creditCards} transactions={allTransactions} onOpenCards={() => setCurrentPage('cards')} />
                     )}
                     {renderedPage === 'recurring' && <RecurringManager uid={safeUID} accounts={accounts} />}
                     {renderedPage === 'history'   && (
@@ -644,7 +643,6 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                         categoryRules={categoryRules}
                         onAddRule={addRule}
                         onRemoveRule={removeRule}
-                        hideDiversosReview={isPrivacyMode}
                       />
                     )}
                   </>
@@ -805,8 +803,8 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
           <CategorySettings
             uid={safeUID}
             onClose={() => setIsSettingsOpen(false)}
-            transactions={isPrivacyMode ? undefined : transactions}
-            onRecategorize={isPrivacyMode ? undefined : (ids, category) => bulkUpdateTransactions(ids, { category })}
+            transactions={transactions}
+            onRecategorize={(ids, category) => bulkUpdateTransactions(ids, { category })}
           />
         </ErrorBoundary>
       )}
@@ -871,7 +869,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
           />
         </Suspense>
       </ErrorBoundary>
-      {!isPrivacyMode && isFormOpen && (
+      {isFormOpen && (
         <TransactionForm
           key={transactionToEdit ? `edit:${transactionToEdit.id ?? 'prefill'}` : 'new'}
           uid={safeUID}
@@ -882,7 +880,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
           creditCards={creditCards}
         />
       )}
-      {!isPrivacyMode && ruleOffer && (
+      {ruleOffer && (
         <RuleFromEditPrompt
           offer={ruleOffer}
           transactions={transactions}
@@ -891,7 +889,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
           onClose={() => setRuleOffer(null)}
         />
       )}
-      {!isPrivacyMode && isTransferFormOpen && (
+      {isTransferFormOpen && (
         <TransferForm
           uid={safeUID}
           accounts={accounts}
