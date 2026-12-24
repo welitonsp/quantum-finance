@@ -1,6 +1,11 @@
 import { defineConfig, devices } from '@playwright/test';
 import { APP_URL, localSupabase } from './e2e/helpers/stack';
 
+// O app e o banco contam o dia por Brasília. Sem isto, entre 21h e meia-noite o
+// computador do CI (em UTC) já está no dia seguinte e o banco recusa a data como futura.
+const TIME_ZONE = 'America/Sao_Paulo';
+process.env.TZ = TIME_ZONE;
+
 const { API_URL, ANON_KEY } = localSupabase();
 // Fora de dist/: o build de teste nunca se mistura com o de produção.
 const OUT = 'node_modules/.cache/e2e-dist';
@@ -16,6 +21,7 @@ export default defineConfig({
 
   use: {
     baseURL: APP_URL,
+    timezoneId: TIME_ZONE,
     // O service worker responderia no lugar das rotas simuladas dos testes.
     serviceWorkers: 'block',
     trace: 'on-first-retry',

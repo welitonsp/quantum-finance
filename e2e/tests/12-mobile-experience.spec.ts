@@ -46,7 +46,7 @@ for (const { width, height, consent } of [
     await nav.getByRole('button', { name: 'Movimentações', exact: true }).click();
     const tablist = main.getByRole('tablist');
     const tabs = tablist.getByRole('tab');
-    await expect(tabs).toHaveCount(5);
+    await expect(tabs).toHaveCount(4);
     for (const tab of await tabs.all()) {
       const box = await tab.boundingBox();
       expect(box).not.toBeNull();
@@ -57,8 +57,8 @@ for (const { width, height, consent } of [
     await expect.poll(() => tablist.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
     await tabs.first().focus();
     await page.keyboard.press('End');
-    await expect(tablist.getByRole('tab', { name: 'Despesas Fixas' })).toBeFocused();
-    await expect(tablist.getByRole('tab', { name: 'Despesas Fixas' })).toHaveAttribute('aria-selected', 'true');
+    await expect(tablist.getByRole('tab', { name: 'Contas a pagar' })).toBeFocused();
+    await expect(tablist.getByRole('tab', { name: 'Contas a pagar' })).toHaveAttribute('aria-selected', 'true');
     await page.keyboard.press('Home');
     await expect(tablist.getByRole('tab', { name: 'Movimentações' })).toBeFocused();
     await expect(tablist.getByRole('tab', { name: 'Movimentações' })).toHaveAttribute('aria-selected', 'true');

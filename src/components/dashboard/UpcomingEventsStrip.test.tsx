@@ -310,9 +310,9 @@ it('leva à tela de origem sem atribuir R$ 0 à fatura ainda não confirmada', (
   render(<UpcomingEventsStrip today="2026-07-29" recurringTasks={[recurringTask({})]}
     creditCards={[card({})]} transactions={[]} currentMonth={7} currentYear={2026}
     cardEventsStatus="dates-only" onOpenSource={open} />);
-  fireEvent.click(screen.getByRole('button', { name: /Conta recorrente.*Despesas Fixas/ }));
+  fireEvent.click(screen.getByRole('button', { name: /Conta recorrente.*Contas a pagar/ }));
   fireEvent.click(screen.getByRole('button', { name: /Cartão Principal.*Vencimento.*Cartões/ }));
-  expect(open.mock.calls).toEqual([['recurring'], ['cards']]);
+  expect(open.mock.calls).toEqual([['contas-a-pagar'], ['cards']]);
   expect(screen.getByRole('status')).toHaveTextContent('Valores das faturas não confirmados');
   expect(screen.queryByText(/R\$\s?0,00/)).not.toBeInTheDocument();
 });

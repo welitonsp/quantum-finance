@@ -1,3 +1,4 @@
+import { DATA_BACKEND } from '../shared/config/backend';
 import { createContext, useContext, useState, useCallback, useEffect, type ReactNode } from 'react';
 
 interface NavigationContextValue {
@@ -23,10 +24,16 @@ const ADDRESSABLE_PAGES = new Set([
   'cofre', 'cofre-ia', 'cofre-privacidade', 'shared-finance', 'shopping', 'patrimonio',
 ]);
 
+/** Despesas Fixas virou parte de Contas a pagar: atalhos e endereços antigos continuam valendo. */
+function currentName(page: string): string {
+  if (page !== 'recurring' && page !== 'contas-a-pagar') return page;
+  return DATA_BACKEND === 'supabase' ? 'contas-a-pagar' : 'recurring';
+}
+
 /** Só o formato `#/tela` é nosso (com `?convite=` nos grupos): `#access_token=...` e afins são do login e ficam intactos. */
 function pageFromAddress(): string {
   const page = /^#\/([a-z-]+)(?:\?.*)?$/.exec(window.location.hash)?.[1];
-  return page && ADDRESSABLE_PAGES.has(page) ? page : HOME;
+  return page && ADDRESSABLE_PAGES.has(page) ? currentName(page) : HOME;
 }
 
 function addressFor(page: string): string {
@@ -52,7 +59,8 @@ export const NavigationProvider = ({ children }: { children: ReactNode }) => {
 
   // Cada tela entra no histórico do navegador: voltar retorna à tela anterior em
   // vez de sair do app, e recarregar mantém a tela. O endereço leva só o nome dela.
-  const setCurrentPage = useCallback((page: string) => {
+  const setCurrentPage = useCallback((target: string) => {
+    const page = currentName(target);
     if (page !== pageFromAddress()) window.history.pushState(null, '', addressFor(page));
     setPage(page);
   }, []);

@@ -32,7 +32,7 @@ type EventFilter = 'todos' | 'recorrentes' | 'faturas' | 'parcelas' | 'projecao'
 
 const FILTER_LABELS: Record<EventFilter, string> = {
   todos:       'Todos',
-  recorrentes: 'Despesas Fixas',
+  recorrentes: 'Contas cadastradas',
   faturas:     'Faturas do cartão',
   parcelas:    'Parcelas',
   projecao:    'Média diária',
@@ -285,7 +285,7 @@ export default function TimelinePage({ uid, currentBalanceCents, cashBasis = fal
         <EmptyState
           icon={CalendarRange}
           title="Nenhum evento encontrado"
-          description="Tente remover os filtros ou adicionar despesas fixas."
+          description="Tente remover os filtros ou cadastrar contas em Contas a pagar."
         />
       ) : (
         <div className="space-y-2">
