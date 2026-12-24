@@ -1,5 +1,5 @@
 // Tela do cartão: faturas por mês, compras e pagamento a partir da fatura. Dados fictícios.
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { ReactNode } from 'react';
 import type { CreditCardWithMetrics, Transaction } from '../../../shared/types/transaction';
@@ -267,5 +267,28 @@ describe('Orçamento do mês (lote C)', () => {
   it('sem faturas no cartão, o quadro de orçamento não aparece', () => {
     render(<CardStatementPanel card={card} transactions={[]} todayISO="2026-12-19" onClose={vi.fn()} />);
     expect(screen.queryByRole('region', { name: 'Orçamento do mês' })).not.toBeInTheDocument();
+  });
+});
+
+describe('Ligar pagamento já gravado', () => {
+  const soltos = [
+    tx('compra', { description: 'Mercado', date: '2026-10-10' }),
+    tx('solto', { description: 'ITAU BLACK 0000', date: '2026-11-10', accountId: 'acc', cardId: undefined as unknown as string }),
+  ];
+
+  it('oferece o pagamento com o valor da fatura e liga com um toque', async () => {
+    const onLinkPayment = vi.fn(async () => undefined);
+    render(<CardStatementPanel card={card} transactions={soltos} todayISO="2026-12-19" onClose={vi.fn()} onLinkPayment={onLinkPayment} />);
+    fireEvent.click(screen.getByRole('button', { name: /Fatura de nov\/2026/ }));
+    const botao = screen.getByRole('button', { name: /Ligar o pagamento ITAU BLACK 0000 de 10\/11\/2026/ });
+    fireEvent.click(botao);
+    await waitFor(() => expect(onLinkPayment).toHaveBeenCalledWith(expect.objectContaining({ id: 'solto' }), '2026-09'));
+    await waitFor(() => expect(botao).toBeEnabled());
+  });
+
+  it('sem a ação, a tela segue só de leitura', () => {
+    render(<CardStatementPanel card={card} transactions={soltos} todayISO="2026-12-19" onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: /Fatura de nov\/2026/ }));
+    expect(screen.queryByRole('button', { name: /Ligar o pagamento/ })).not.toBeInTheDocument();
   });
 });

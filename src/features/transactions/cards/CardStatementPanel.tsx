@@ -15,6 +15,7 @@ import CardLimitStrip from './CardLimitStrip';
 import CardMerchants from './CardMerchants';
 import CardBudget from './CardBudget';
 import { invoiceCompetenciaForDate } from '../../../lib/cardProjection';
+import { linkableInvoicePayments } from '../../../lib/invoicePaymentLink';
 
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 
@@ -53,18 +54,30 @@ interface Props {
   onClose: () => void;
   /** Abre o registro de pagamento já na fatura escolhida (YYYY-MM). */
   onPay?: (competencia: string) => void;
+  /** Liga um pagamento já gravado na conta à fatura escolhida (YYYY-MM). */
+  onLinkPayment?: (payment: Transaction, competencia: string) => Promise<void>;
   /** Orçamentos mensais por categoria (lote C). */
   budgets?: ReadonlyArray<{ category: string; month: string; targetAmountCents: number; limitCents?: number }>;
   /** Cria o orçamento do mês corrente da categoria. */
   onCreateBudget?: (category: string, targetCents: number) => Promise<void>;
 }
 
-export default function CardStatementPanel({ card, transactions, todayISO, onClose, onPay, budgets = [], onCreateBudget }: Props) {
+export default function CardStatementPanel({ card, transactions, todayISO, onClose, onPay, onLinkPayment, budgets = [], onCreateBudget }: Props) {
   const invoices = useMemo(() => buildCardStatement({
     cardId: card.id, closingDay: card.closingDay, dueDay: card.dueDay, transactions, todayISO,
   }), [card.id, card.closingDay, card.dueDay, transactions, todayISO]);
   const [chosen, setChosen] = useState<string | null>(null);
   const selected = invoices.find(i => i.competencia === chosen) ?? defaultInvoice(invoices);
+  const [linking, setLinking] = useState(false);
+  const linkable = useMemo(
+    () => (onLinkPayment && selected ? linkableInvoicePayments(selected, transactions) : []),
+    [onLinkPayment, selected, transactions],
+  );
+  const link = async (payment: Transaction, competencia: string) => {
+    if (!onLinkPayment || linking) return;
+    setLinking(true);
+    try { await onLinkPayment(payment, competencia); } finally { setLinking(false); }
+  };
   const payable = new Set(card.metrics.invoicePaymentOptions.map(o => o.competencia));
 
   return (
@@ -150,6 +163,30 @@ export default function CardStatementPanel({ card, transactions, todayISO, onClo
               <p className="text-xs text-quantum-fgMuted">
                 Nenhum pagamento está ligado a esta fatura no Quantum. Se você pagou pelo banco, ligue o pagamento a ela para a conta e o cartão baterem.
               </p>
+            )}
+
+            {linkable.length > 0 && (
+              <div className="space-y-2 rounded-xl border border-quantum-border bg-quantum-bgSecondary p-3">
+                <p className="text-xs text-quantum-fg">Este pagamento da conta tem o valor desta fatura:</p>
+                <ul aria-label="Pagamentos que podem ser desta fatura" className="space-y-2">
+                  {linkable.map(tx => (
+                    <li key={tx.id} className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <span className="min-w-0 break-words text-quantum-fgMuted">
+                        {dataBR(String(tx.date))} · {tx.description} · <span className="font-mono">{brl(getTransactionAbsCentavos(tx))}</span>
+                      </span>
+                      <button
+                        type="button"
+                        disabled={linking}
+                        onClick={() => void link(tx, selected.competencia)}
+                        aria-label={`Ligar o pagamento ${tx.description} de ${dataBR(String(tx.date))} a esta fatura`}
+                        className="min-h-11 rounded-xl border border-quantum-border px-3 font-semibold text-quantum-fg hover:bg-quantum-cardHover disabled:opacity-50"
+                      >
+                        Ligar a esta fatura
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             )}
 
             {onPay && payable.has(selected.competencia) && selected.netCents > 0 && (
