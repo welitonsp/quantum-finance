@@ -150,7 +150,7 @@ export function dateInsideInvoice(dateISO: string, competencia: string, closingD
 const CLOSING_SLACK_DAYS = 5;
 const INSTALLMENT_SUFFIX = /\d{1,2}\/\d{1,2}\s*$/;
 
-function addDays(dateISO: string, days: number): string {
+export function addDays(dateISO: string, days: number): string {
   const d = new Date(`${dateISO}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);

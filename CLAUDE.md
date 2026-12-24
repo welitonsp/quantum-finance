@@ -34,6 +34,7 @@ Antes de abrir ou retomar um PR, leia [as pendências](docs/PENDENCIAS.md), a ú
 - **Sobra do orçamento:** `budgets.carry_over` liga a sobra por limite; o valor nunca é gravado, sai de `withCarryOver` (`src/lib/budgetCarryOver.ts`). Telas e avisos leem `limitCents` (limite + sobra); para editar ou repetir o limite, `targetAmountCents`. Sem o histórico inteiro carregado a sobra não entra.
 - **Estorno de cartão:** reduz o gasto, nunca é receita. Somar só com `budgetFlowDirection` + `budgetFlowCents` (ou `budgetSpentCents` nos limites) de `transactionUtils.ts`; `dashboard_totals` usa a mesma regra (`card_credit_line`).
 - **Esconder valores (olho no topo):** a máscara é única, em `src/shared/lib/valueMask.ts`, e vale para a página inteira. Tela nova já nasce coberta: não criar máscara própria. Campo de dinheiro precisa de `inputMode="decimal"` (ou `type="number"` com `step`) para virar bolinhas. Texto livre de IA fica fechado nesse modo.
+- **Faturas em lote:** vários arquivos na importação abrem `BatchInvoicePanel`; a decisão do que entra fica só em `import/batchInvoices.ts` (soma igual ao total impresso, também depois de preparar as linhas). A IA de categorias aceita até 100 descrições por pedido.
 - **Regras de categoria:** casar sempre por `categoryFromUserRules` (`src/utils/userCategoryRules.ts`), que aceita o texto do extrato e a forma sem números.
 - **Backup:** automação pronta (`backup-daily.yml`), desligada até o dono configurar os segredos. Nunca rodou.
 

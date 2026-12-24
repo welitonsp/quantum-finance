@@ -43,7 +43,8 @@ vi.mock('../../../hooks/useCreditCards', () => ({
   useCreditCards: () => ({ cards: cardsMock() }),
 }));
 
-vi.mock('../ReconciliationEngine', () => ({
+vi.mock('../ReconciliationEngine', async importOriginal => ({
+  ...await importOriginal<typeof import('../ReconciliationEngine')>(),
   default: ({ queue, existingTransactions, onComplete }: {
     queue: unknown[]; existingTransactions: unknown[]; onComplete: (rows: unknown[]) => void;
   }) => {
@@ -311,6 +312,28 @@ describe('ImportButton — fatura importada no cartão', () => {
     await waitFor(() => expect(save).toHaveBeenCalledOnce());
     expect(save.mock.calls[0]?.[0]?.[0]).toMatchObject({ accountId: 'acc-a' });
     expect(save.mock.calls[0]?.[0]?.[0]).not.toHaveProperty('cardId');
+  });
+});
+
+describe('ImportButton — várias faturas de uma vez', () => {
+  it('lê todos os arquivos soltos e grava sem um aviso por fatura', async () => {
+    cardsMock.mockReturnValue([{ id: 'c1', name: 'Cartão', closingDay: 28, dueDay: 5, limit: 1, active: true }]);
+    const invoice = (dueDateISO: string, date: string) => Object.assign(
+      [{ id: 'a', description: 'COMPRA', value_cents: 1000, type: 'saida', category: 'Outros', date, source: 'pdf', account: 'cartao_credito', schemaVersion: 2 }],
+      { cardInvoice: { bank: 'itau', dueDateISO, totalCents: 1000, sumCents: 1000, matchesTotal: true, checkedAgainstCents: 1000, rowCount: 1, futureInstallmentsSkipped: 0 } },
+    );
+    parseMock.mockReset();
+    parseMock.mockResolvedValueOnce(invoice('2026-01-05', '2025-12-10')).mockResolvedValueOnce(invoice('2026-02-05', '2026-01-10'));
+    const save = vi.fn().mockResolvedValue({ added: 1, duplicates: 0 });
+    render(<ImportButton uid="uid-test" existingTransactions={[]} onImportTransactions={save} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Importar arquivo de extrato' }));
+    fireEvent.drop(screen.getByRole('button', { name: 'Importar arquivo de extrato bancário' }), {
+      dataTransfer: { files: [new File(['1'], 'jan.pdf'), new File(['2'], 'fev.pdf')] },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Importar 2 lançamentos' }));
+    expect(await screen.findByText('2 lançamentos gravados em 2 faturas')).toBeInTheDocument();
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(save.mock.calls[0]?.[1]).toEqual({ quiet: true });
   });
 });
 

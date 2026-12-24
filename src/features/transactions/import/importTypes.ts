@@ -3,7 +3,7 @@ import type { Transaction } from '../../../shared/types/transaction';
 export type ImportStatus =
   | 'idle' | 'parsing' | 'col_mapping' | 'ai_processing'
   | 'account_selection' | 'preview' | 'importing' | 'success' | 'error' | 'reconciliation'
-  | 'password_required';
+  | 'password_required' | 'batch';
 
 export type CrossPageStatus = 'idle' | 'loading' | 'success' | 'skipped' | 'failed';
 
