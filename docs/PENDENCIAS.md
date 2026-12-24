@@ -6,7 +6,6 @@
 
 **Decisões**
 
-- [ ] **Chave do app Atalhos.** Decidir se o painel da chave sai de Configurações (#1157), já que a escolha foi colar o texto do SMS em Cartões (#1158).
 - [ ] **Vídeo institucional.** Dar a opinião sobre a versão de 10 segundos.
 
 **A partir de janeiro de 2027**

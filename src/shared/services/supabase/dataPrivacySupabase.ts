@@ -31,7 +31,6 @@ export const EXPORTABLE_TABLES: ReadonlyArray<{ table: string; order: string | r
   { table: 'shopping_lists', order: 'id' },
   { table: 'price_observations', order: 'id' },
   { table: 'push_tokens', order: 'token' },
-  { table: 'card_sms_inbox', order: 'id' },
   { table: 'ai_decisions', order: 'id' },
   { table: 'account_reconciliations', order: 'id' },
   { table: 'nfce_tributos', order: 'id' },

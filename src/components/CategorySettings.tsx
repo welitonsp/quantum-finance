@@ -5,7 +5,6 @@ import toast from 'react-hot-toast';
 import DataPrivacyPanel from '../features/settings/DataPrivacyPanel';
 import MfaPanelFirebase from '../features/settings/MfaPanel';
 import MfaPanelSupabase from '../features/settings/MfaPanelSupabase';
-import { CardSmsPanel } from '../features/cardSms/CardSmsPanel';
 import { DATA_BACKEND } from '../shared/config/backend';
 import { useCategoryRules } from '../hooks/useCategoryRules';
 import { useCategories } from '../hooks/useCategories';
@@ -410,13 +409,6 @@ export default function CategorySettings({ uid, onClose, transactions, onRecateg
               </div>
             )}
           </div>
-          {/* ── SMS do cartão ─────────────────────────────────────────────── */}
-          {DATA_BACKEND === 'supabase' && uid && (
-            <div className="border-t border-quantum-border/50 pt-6">
-              <CardSmsPanel uid={uid} />
-            </div>
-          )}
-
           {/* ── Segurança da conta (MFA TOTP) ──────────────────────────────── */}
           <div className="border-t border-quantum-border/50 pt-6">
             <MfaPanel />
