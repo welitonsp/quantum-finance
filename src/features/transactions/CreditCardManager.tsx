@@ -19,7 +19,9 @@ import type { CreditCard as CreditCardType, CreditCardWithMetrics, Transaction, 
 import type { Centavos, MoneyInput } from '../../shared/types/money';
 import { ModuleEmpty, moduleCard, modulePrimaryButton, moduleSecondaryButton } from '../../shared/components/ui/ModuleLayout';
 import { TopTabs } from '../../shared/components/ui/TopTabs';
+import CardSpendingPreview from './cards/CardSpendingPreview';
 import CardSpendingPanel from './cards/CardSpendingPanel';
+import type { CategoryChange } from './cards/ChangeCategorySheet';
 import CardStatementPanel from './cards/CardStatementPanel';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -30,7 +32,9 @@ interface Props {
   historyCoverage: 'loading' | 'unavailable' | 'filtered' | 'partial' | 'complete';
   historyLoadingMore?: boolean;
   onLoadMoreHistory?: () => Promise<void>;
-  onOpenTransactions?: () => void;
+  /** Categorias de despesa para a troca na aba Gastos. */
+  categories?: readonly string[];
+  onChangeCategory?: (change: CategoryChange) => Promise<void>;
 }
 
 interface CardFormData {
@@ -333,7 +337,7 @@ function CardForm({ initial, onSave, onCancel }: CardFormProps) {
 
 // ─── Componente Principal ─────────────────────────────────────────────────────
 export default function CreditCardManager({
-  uid, transactions, accounts, historyCoverage, historyLoadingMore = false, onLoadMoreHistory, onOpenTransactions,
+  uid, transactions, accounts, historyCoverage, historyLoadingMore = false, onLoadMoreHistory, categories = [], onChangeCategory,
 }: Props) {
   const { cards, loading, readyForEstimates, addCard, updateCard, removeCard, payInvoice, linkInvoicePayment } =
     useCreditCards(uid, transactions ?? []);
@@ -501,7 +505,12 @@ export default function CreditCardManager({
               card={spendingCard}
               transactions={transactions ?? []}
               todayISO={todayISO}
-              {...(onOpenTransactions ? { onOpenTransactions } : {})}
+              budgets={budgets}
+              onCreateBudget={(category, targetCents) => addBudget({
+                category, targetAmount: fromCentavos(targetCents), month: todayISO.slice(0, 7), period: 'monthly',
+              })}
+              categories={categories}
+              {...(onChangeCategory ? { onChangeCategory } : {})}
             />
           )}
         </div>
@@ -574,6 +583,8 @@ export default function CreditCardManager({
                         </button>
                       )}
 
+                      <CardSpendingPreview card={card} transactions={transactions ?? []} todayISO={todayISO} onOpen={() => openSpending(card.id)} />
+
                       <div>
                         <div className="flex items-center justify-between gap-2 text-xs">
                           <span className="flex items-center gap-1.5 text-quantum-fg">
@@ -640,15 +651,6 @@ export default function CreditCardManager({
                         <Receipt className="w-3.5 h-3.5" aria-hidden="true" /> Ver faturas
                       </button>
                     )}
-                    {invoicesReady && (
-                      <button
-                        type="button"
-                        onClick={() => openSpending(card.id)}
-                        className="flex min-h-11 flex-1 basis-auto items-center justify-center gap-1.5 px-2 py-2 bg-quantum-bgSecondary border border-quantum-border rounded-xl text-xs text-quantum-fg hover:border-quantum-accent/30 transition-colors"
-                      >
-                        <ChartPie className="w-3.5 h-3.5" aria-hidden="true" /> Ver gastos
-                      </button>
-                    )}
                     <button
                       onClick={() => { setEditingCard(card); setShowForm(false); }}
                       className="inline-flex min-h-11 items-center justify-center gap-1.5 px-2 text-xs font-medium text-quantum-fgMuted transition-colors hover:text-quantum-fg"
@@ -698,10 +700,6 @@ export default function CreditCardManager({
               toast.error('Não foi possível ligar o pagamento. Tente de novo.');
             }
           }}
-          budgets={budgets}
-          onCreateBudget={(category, targetCents) => addBudget({
-            category, targetAmount: fromCentavos(targetCents), month: todayISO.slice(0, 7), period: 'monthly',
-          })}
         />
       )}
 

@@ -1,9 +1,9 @@
-// Gráficos da aba Gastos: colunas por fatura (cada coluna é um botão) e rosca
+// Gráficos da aba Gastos: colunas por fatura (cada coluna é um botão, com escala em R$ e média) e rosca
 // por categoria. SVG e botões simples, sem biblioteca. Os valores vêm prontos.
-import { invoiceMonthLabel } from '../../../lib/cardCharts';
+import { invoiceMonthLabel, valueTicks } from '../../../lib/cardCharts';
 import type { SpendMonth } from '../../../lib/cardSpending';
 import { fromCentavos } from '../../../shared/schemas/financialSchemas';
-import { formatCurrency } from '../../../utils/formatters';
+import { formatCompactCurrency, formatCurrency } from '../../../utils/formatters';
 
 const brl = (cents: number) => formatCurrency(fromCentavos(cents));
 
@@ -16,33 +16,65 @@ interface ColumnsProps {
   onPick: (competencia: string) => void;
 }
 
+const HEIGHT = 'h-36';
+
+/** Colunas por fatura, com linhas de valor em R$ e a linha da média das faturas fechadas. */
 export function InvoiceColumns({ months, active, color = 'var(--q-accent)', label, onPick }: ColumnsProps) {
-  const max = Math.max(1, ...months.map(m => m.cents));
+  const closed = months.filter(m => m.invoice.status !== 'aberta');
+  const average = closed.length > 1 ? Math.round(closed.reduce((s, m) => s + m.cents, 0) / closed.length) : 0;
+  const ticks = valueTicks(Math.max(0, ...months.map(m => m.cents)));
+  const top = ticks[ticks.length - 1]!;
+  const at = (cents: number) => `${(Math.max(0, cents) / top) * 100}%`;
   return (
-    <div role="group" aria-label={label} className="flex items-end gap-0.5 sm:gap-2">
-      {months.map(({ invoice, cents }) => {
-        const on = active.has(invoice.competencia);
-        const name = invoiceMonthLabel(invoice);
-        return (
-          <button
-            key={invoice.competencia}
-            type="button"
-            aria-pressed={on}
-            aria-label={`Fatura de ${name}${invoice.status === 'aberta' ? ', aberta' : ''}: ${brl(cents)}`}
-            title={`${name}: ${brl(cents)}`}
-            onClick={() => onPick(invoice.competencia)}
-            className="group flex min-w-0 flex-1 flex-col items-center gap-1.5 rounded-lg pt-1"
-          >
-            <span className="flex h-24 w-full items-end justify-center">
-              <span
-                className={`block w-full max-w-5 rounded-t transition-opacity ${on ? '' : 'opacity-30 group-hover:opacity-60'}`}
-                style={{ height: `${cents > 0 ? Math.max(3, (cents / max) * 100) : 0}%`, background: color }}
-              />
-            </span>
-            <span className={`text-xs ${on ? 'font-semibold text-quantum-fg' : 'text-quantum-fgMuted'}`}>{name.slice(0, 3)}</span>
-          </button>
-        );
-      })}
+    <div>
+      {average > 0 && (
+        <p className="mb-3 flex items-center gap-2 text-xs text-quantum-fgMuted">
+          <span aria-hidden="true" className="w-5 border-t-2 border-dashed border-quantum-fg" />
+          <span>Média por fatura: <strong className="font-semibold tabular-nums text-quantum-fg">{brl(average)}</strong></span>
+        </p>
+      )}
+      <div className="flex gap-2">
+        <div aria-hidden="true" className={`relative ${HEIGHT} w-12 shrink-0 text-right text-[11px] tabular-nums text-quantum-fgMuted`}>
+          {ticks.map(t => (
+            <span key={t} className="absolute right-0 translate-y-1/2 whitespace-nowrap leading-none" style={{ bottom: at(t) }}>{formatCompactCurrency(fromCentavos(t))}</span>
+          ))}
+        </div>
+        <div className="relative min-w-0 flex-1">
+          <div aria-hidden="true" className={`pointer-events-none absolute inset-x-0 top-0 ${HEIGHT}`}>
+            {ticks.map(t => <span key={t} className="absolute inset-x-0 border-t border-quantum-border" style={{ bottom: at(t) }} />)}
+          </div>
+          <div role="group" aria-label={label} className="relative flex items-end gap-0.5 sm:gap-2">
+            {months.map(({ invoice, cents }) => {
+              const on = active.has(invoice.competencia);
+              const name = invoiceMonthLabel(invoice);
+              return (
+                <button
+                  key={invoice.competencia}
+                  type="button"
+                  aria-pressed={on}
+                  aria-label={`Fatura de ${name}${invoice.status === 'aberta' ? ', aberta' : ''}: ${brl(cents)}`}
+                  title={`${name}: ${brl(cents)}`}
+                  onClick={() => onPick(invoice.competencia)}
+                  className="group flex min-w-0 flex-1 flex-col items-center gap-1.5 rounded-lg"
+                >
+                  <span className={`flex ${HEIGHT} w-full items-end justify-center`}>
+                    <span
+                      className="block w-full max-w-6 rounded-t transition-colors"
+                      style={{ height: cents > 0 ? `max(3px, ${at(cents)})` : 0, background: on ? color : `color-mix(in srgb, ${color} 32%, var(--q-card))` }}
+                    />
+                  </span>
+                  <span className={`text-xs ${on ? 'font-semibold text-quantum-fg' : 'text-quantum-fgMuted'}`}>{name.slice(0, 3)}</span>
+                </button>
+              );
+            })}
+          </div>
+          {average > 0 && (
+            <div aria-hidden="true" className={`pointer-events-none absolute inset-x-0 top-0 ${HEIGHT}`}>
+              <span data-testid="linha-media" className="absolute inset-x-0 border-t-2 border-dashed border-quantum-fg" style={{ bottom: at(average) }} />
+            </div>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

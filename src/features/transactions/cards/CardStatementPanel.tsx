@@ -11,7 +11,6 @@ import { buildCardStatement, defaultInvoice, type CardInvoiceStatus, type CardSt
 import { moduleCard } from '../../../shared/components/ui/ModuleLayout';
 import CardCharts from './CardCharts';
 import CardLimitStrip from './CardLimitStrip';
-import CardBudget from './CardBudget';
 import { invoiceCompetenciaForDate } from '../../../lib/cardProjection';
 import { linkableInvoicePayments } from '../../../lib/invoicePaymentLink';
 
@@ -54,15 +53,11 @@ interface Props {
   onPay?: (competencia: string) => void;
   /** Liga um pagamento já gravado na conta à fatura escolhida (YYYY-MM). */
   onLinkPayment?: (payment: Transaction, competencia: string) => Promise<void>;
-  /** Orçamentos mensais por categoria (lote C). */
-  budgets?: ReadonlyArray<{ category: string; month: string; targetAmountCents: number; limitCents?: number }>;
-  /** Cria o orçamento do mês corrente da categoria. */
-  onCreateBudget?: (category: string, targetCents: number) => Promise<void>;
   /** Abre a aba Gastos neste cartão. */
   onOpenSpending?: () => void;
 }
 
-export default function CardStatementPanel({ card, transactions, todayISO, onClose, onPay, onLinkPayment, budgets = [], onCreateBudget, onOpenSpending }: Props) {
+export default function CardStatementPanel({ card, transactions, todayISO, onClose, onPay, onLinkPayment, onOpenSpending }: Props) {
   const invoices = useMemo(() => buildCardStatement({
     cardId: card.id, closingDay: card.closingDay, dueDay: card.dueDay, transactions, todayISO,
   }), [card.id, card.closingDay, card.dueDay, transactions, todayISO]);
@@ -208,14 +203,6 @@ export default function CardStatementPanel({ card, transactions, todayISO, onClo
                 <ChartPie className="h-3.5 w-3.5" aria-hidden="true" /> Ver para onde foi o dinheiro
               </button>
             )}
-
-            <CardBudget
-              transactions={transactions}
-              budgets={budgets}
-              cardId={card.id}
-              todayISO={todayISO}
-              {...(onCreateBudget ? { onCreateBudget } : {})}
-            />
 
             <div>
               <h4 className="mb-1.5 text-xs font-semibold text-quantum-fg">Compras desta fatura</h4>
