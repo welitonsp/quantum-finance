@@ -16,7 +16,7 @@ interface ColumnsProps {
   onPick: (competencia: string) => void;
 }
 
-const HEIGHT = 'h-36';
+const HEIGHT = 'h-36 lg:h-48';
 
 /** Colunas por fatura, com linhas de valor em R$ e a linha da média das faturas fechadas. */
 export function InvoiceColumns({ months, active, color = 'var(--q-accent)', label, onPick }: ColumnsProps) {
@@ -59,7 +59,7 @@ export function InvoiceColumns({ months, active, color = 'var(--q-accent)', labe
                 >
                   <span className={`flex ${HEIGHT} w-full items-end justify-center`}>
                     <span
-                      className="block w-full max-w-6 rounded-t transition-colors"
+                      className="block w-full max-w-6 rounded-t lg:max-w-10 transition-colors"
                       style={{ height: cents > 0 ? `max(3px, ${at(cents)})` : 0, background: on ? color : `color-mix(in srgb, ${color} 32%, var(--q-card))` }}
                     />
                   </span>

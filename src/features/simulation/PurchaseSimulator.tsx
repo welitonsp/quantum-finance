@@ -244,7 +244,7 @@ export default function PurchaseSimulator({ balances, onRegisterPurchase, credit
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ type: 'spring', stiffness: 300, damping: 28 }}
-      className="quantum-page-reading max-w-[900px] mx-auto px-4 md:px-6 py-8 space-y-6"
+      className="space-y-6"
     >
       {/* Cabeçalho */}
       <ModuleHeader icon={ShoppingCart} title="Simulador de Compra" subtitle="Posso comprar isso agora?" />
@@ -457,7 +457,7 @@ export default function PurchaseSimulator({ balances, onRegisterPurchase, credit
         </div>
 
         {/* ── Painel de resultado ────────────────────────────────────── */}
-        <div className="space-y-4">
+        <div className="flex min-w-0 flex-col [&>*]:grow">
           <AnimatePresence mode="wait">
             {!result ? (
               <motion.div

@@ -11,7 +11,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDownRight, ArrowLeft, ArrowUpRight, ChevronLeft, ChevronRight, CircleHelp, Coffee, Layers, Pencil, Store, TriangleAlert } from 'lucide-react';
 import type { CreditCardWithMetrics, Transaction } from '../../../shared/types/transaction';
 import { fromCentavos } from '../../../shared/schemas/financialSchemas';
-import { moduleCard } from '../../../shared/components/ui/ModuleLayout';
+import { ModuleColumn, ModuleColumns, moduleCard } from '../../../shared/components/ui/ModuleLayout';
 import { formatCurrency } from '../../../utils/formatters';
 import { getTransactionAbsCentavos, isIncome } from '../../../utils/transactionUtils';
 import { buildCardStatement } from '../../../lib/cardStatement';
@@ -265,40 +265,46 @@ export default function CardSpendingPanel({ card, transactions, todayISO, catego
         <button ref={backRef} type="button" onClick={() => setDrill(null)} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg pr-3 text-sm font-semibold text-quantum-accent">
           <ArrowLeft aria-hidden="true" className="h-4 w-4" /> Todos os gastos
         </button>
-        <div className={`${moduleCard} space-y-4 p-4`}>
-          {picker}
-          <div>
-            <h2 className="text-sm text-quantum-fgMuted">{drill.name}</h2>
-            <p className="text-3xl font-semibold tabular-nums tracking-tight text-quantum-fg">{cents < 0 ? '−' : ''}{brl(Math.abs(cents))}</p>
-            <p className="mt-1 flex flex-wrap gap-x-3 text-xs text-quantum-fgMuted">
-              <span>{compras(line?.count ?? 0)}{pct !== null && ` · ${pct}% do gasto`}</span>
-              {previous && line && <Change value={cents} base={line.previousCents ?? 0} label={previousLabel} />}
-              {!single && <span>{brl(Math.round(cents / inPeriod.length))} por fatura, em média</span>}
-            </p>
-          </div>
-          <InvoiceColumns label={`${drill.name} em cada fatura`} months={spendByInvoice(year, keyOf, drill.id)} active={active} color={color} onPick={pick} />
-          {splitFood && (
-            <p className="text-xs text-quantum-fgMuted">Alimentação é separada aqui pelo nome da loja. A categoria gravada em cada compra não muda.</p>
-          )}
-        </div>
-        {drill.kind === 'categoria' && drillShops.top.length > 1 && (
-          <div className={`${moduleCard} p-4`}>
-            <h3 className="mb-1 text-sm font-semibold text-quantum-fg">Onde você gastou</h3>
-            <ol aria-label={`Lojas de ${drill.name}`}>
-              {drillShops.top.map(s => (
-                <li key={s.key} className="flex items-baseline justify-between gap-3 py-2 text-sm">
-                  <span className="min-w-0 truncate text-quantum-fg">{s.name} <span className="text-xs text-quantum-fgMuted">· {compras(s.count)}</span></span>
-                  <span className="shrink-0 font-semibold tabular-nums text-quantum-fg">{brl(s.totalCents)}</span>
-                </li>
-              ))}
-            </ol>
-          </div>
-        )}
-        <div className={`${moduleCard} p-4`}>
-          <h3 className="mb-1 text-sm font-semibold text-quantum-fg">Lançamentos</h3>
-          {line ? <PurchaseList key={`${drill.id}-${periodLabel}`} purchases={line.purchases} onEdit={onEdit} label={`Lançamentos de ${drill.name}`} />
-            : <p className="py-2 text-sm text-quantum-fgMuted">Nada em {drill.name} neste período.</p>}
-        </div>
+        <ModuleColumns>
+          <ModuleColumn>
+            <div className={`${moduleCard} space-y-4 p-4`}>
+              {picker}
+              <div>
+                <h2 className="text-sm text-quantum-fgMuted">{drill.name}</h2>
+                <p className="text-3xl font-semibold tabular-nums tracking-tight text-quantum-fg">{cents < 0 ? '−' : ''}{brl(Math.abs(cents))}</p>
+                <p className="mt-1 flex flex-wrap gap-x-3 text-xs text-quantum-fgMuted">
+                  <span>{compras(line?.count ?? 0)}{pct !== null && ` · ${pct}% do gasto`}</span>
+                  {previous && line && <Change value={cents} base={line.previousCents ?? 0} label={previousLabel} />}
+                  {!single && <span>{brl(Math.round(cents / inPeriod.length))} por fatura, em média</span>}
+                </p>
+              </div>
+              <InvoiceColumns label={`${drill.name} em cada fatura`} months={spendByInvoice(year, keyOf, drill.id)} active={active} color={color} onPick={pick} />
+              {splitFood && (
+                <p className="text-xs text-quantum-fgMuted">Alimentação é separada aqui pelo nome da loja. A categoria gravada em cada compra não muda.</p>
+              )}
+            </div>
+            {drill.kind === 'categoria' && drillShops.top.length > 1 && (
+              <div className={`${moduleCard} p-4`}>
+                <h3 className="mb-1 text-sm font-semibold text-quantum-fg">Onde você gastou</h3>
+                <ol aria-label={`Lojas de ${drill.name}`}>
+                  {drillShops.top.map(s => (
+                    <li key={s.key} className="flex items-baseline justify-between gap-3 py-2 text-sm">
+                      <span className="min-w-0 truncate text-quantum-fg">{s.name} <span className="text-xs text-quantum-fgMuted">· {compras(s.count)}</span></span>
+                      <span className="shrink-0 font-semibold tabular-nums text-quantum-fg">{brl(s.totalCents)}</span>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            )}
+          </ModuleColumn>
+          <ModuleColumn>
+            <div className={`${moduleCard} p-4`}>
+              <h3 className="mb-1 text-sm font-semibold text-quantum-fg">Lançamentos</h3>
+              {line ? <PurchaseList key={`${drill.id}-${periodLabel}`} purchases={line.purchases} onEdit={onEdit} label={`Lançamentos de ${drill.name}`} />
+                : <p className="py-2 text-sm text-quantum-fgMuted">Nada em {drill.name} neste período.</p>}
+            </div>
+          </ModuleColumn>
+        </ModuleColumns>
         {sheet}
       </section>
     );
@@ -336,157 +342,162 @@ export default function CardSpendingPanel({ card, transactions, todayISO, catego
 
   return (
     <section aria-label={`Gastos do cartão ${card.name}`} className="space-y-4">
-      <div className={`${moduleCard} space-y-4 p-4`}>
-        {picker}
-        <div className="text-center">
-          <p className="text-xs text-quantum-fgMuted">{single ? 'Você gastou' : `Você gastou nas ${inPeriod.length} faturas`}</p>
-          <p className="text-4xl font-semibold tabular-nums tracking-tight text-quantum-fg">{brl(spending.totalCents)}</p>
-          <p className="mt-1 text-xs text-quantum-fgMuted">
-            {previous && spending.previousTotalCents !== null
-              ? <Change value={spending.totalCents} base={spending.previousTotalCents} label={previousLabel} />
-              : open && neighbor && sameDay !== null ? <Change value={spending.totalCents} base={sameDay} label={`${invoiceMonthLabel(neighbor)} até este dia`} />
-                : single ? compras(spending.purchaseCount) : `${brl(average)} por fatura, em média`}
-          </p>
-        </div>
-        <InvoiceColumns label="Gasto em cada fatura" months={spendByInvoice(year, groupOf)} active={active} onPick={pick} />
-      </div>
-
-      {single && pace.length > 1 && (
-        <section aria-label="Ritmo da fatura" className={`${moduleCard} flex flex-col p-4`}>
-          <h2 className="text-base font-semibold text-quantum-fg">Ritmo da fatura</h2>
-          <p className="mt-0.5 text-xs text-quantum-fgMuted">Quanto já tinha sido gasto em cada dia. Passe o dedo para ver o valor.</p>
-          <PaceChart
-            current={pace} currentName={invoiceMonthLabel(selected)}
-            previous={olderPace} previousName={neighbor ? invoiceMonthLabel(neighbor) : 'Fatura anterior'}
-            days={paceDays} dayLabel={dayOf} axis={[dayOf(1), dayOf(Math.round(paceDays / 2)), dayOf(paceDays)]}
-            ticks={valueTicks(Math.max(0, ...pace, ...(olderPace ?? [])))}
-          />
-        </section>
-      )}
-
-      <div className={`${moduleCard} p-4`}>
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-base font-semibold text-quantum-fg">Onde você mais gasta</h2>
-          <Segmented label="Ver gastos por" value={view} onChange={v => { setView(v); setAllRows(false); }}
-            options={[{ id: 'categorias', label: 'Categorias' }, { id: 'lojas', label: 'Lojas' }]} />
-        </div>
-        {view === 'categorias' ? (
-          <div className="grid gap-4 lg:grid-cols-[minmax(0,15rem)_1fr] lg:items-start lg:gap-8">
-            <SpendDonut slices={slices} totalCents={spending.totalCents} caption={single ? 'Total' : `${inPeriod.length} faturas`}
-              onPick={name => (name === 'Demais categorias' ? setAllRows(true) : openDrill({ kind: 'categoria', id: name, name }))} />
-            <div>
-              <ol aria-label="Gastos por categoria">
-                {rows.map(l => {
-                  const Icon = spendIcon(l.name);
-                  const diff = l.previousCents === null ? 0 : l.cents - l.previousCents;
-                  return (
-                    <SpendRow key={l.name} name={l.name} cents={l.cents} pct={l.sharePct} color={colorOf(l.name)} max={barMax} {...(usual ? { usual: usual.get(l.name) ?? 0 } : {})}
-                      icon={<Icon className="h-5 w-5" />} onOpen={() => openDrill({ kind: 'categoria', id: l.name, name: l.name })}
-                      hint={<>
-                        {l.count > 0 ? compras(l.count) : 'estornos'}
-                        {diff !== 0 && <span className={diff > 0 ? 'text-rose-400' : 'text-emerald-400'}> · {brl(Math.abs(diff))} {diff > 0 ? 'a mais' : 'a menos'}</span>}
-                      </>} />
-                  );
-                })}
-              </ol>
-              {usual && <p className="pt-1 text-xs text-quantum-fgMuted">O traço em cada barra marca a sua média das {before.length} faturas anteriores.</p>}
-              {spending.lines.length > rows.length && (
-                <button type="button" onClick={() => setAllRows(true)} className="min-h-11 w-full text-sm font-semibold text-quantum-accent">
-                  Ver as {spending.lines.length} categorias
-                </button>
-              )}
+      <ModuleColumns>
+        <ModuleColumn>
+          <div className={`${moduleCard} space-y-4 p-4`}>
+            {picker}
+            <div className="text-center">
+              <p className="text-xs text-quantum-fgMuted">{single ? 'Você gastou' : `Você gastou nas ${inPeriod.length} faturas`}</p>
+              <p className="text-4xl font-semibold tabular-nums tracking-tight text-quantum-fg">{brl(spending.totalCents)}</p>
+              <p className="mt-1 text-xs text-quantum-fgMuted">
+                {previous && spending.previousTotalCents !== null
+                  ? <Change value={spending.totalCents} base={spending.previousTotalCents} label={previousLabel} />
+                  : open && neighbor && sameDay !== null ? <Change value={spending.totalCents} base={sameDay} label={`${invoiceMonthLabel(neighbor)} até este dia`} />
+                    : single ? compras(spending.purchaseCount) : `${brl(average)} por fatura, em média`}
+              </p>
             </div>
+            <InvoiceColumns label="Gasto em cada fatura" months={spendByInvoice(year, groupOf)} active={active} onPick={pick} />
           </div>
-        ) : (
-          <>
-            <ol aria-label="Gastos por loja">
-              {(allRows ? shops.top : shops.top.slice(0, FIRST_ROWS)).map(s => (
-                <SpendRow key={s.key} name={s.name} cents={s.totalCents} pct={s.sharePct} color="var(--q-accent)" max={shops.top[0]?.totalCents ?? 0}
-                  icon={<Store className="h-5 w-5" />} hint={`${compras(s.count)} · ${brl(s.averageCents)} em média`}
-                  onOpen={() => openDrill({ kind: 'loja', id: s.key, name: s.name })} />
-              ))}
-            </ol>
-            {!allRows && shops.top.length > FIRST_ROWS && (
-              <button type="button" onClick={() => setAllRows(true)} className="min-h-11 w-full text-sm font-semibold text-quantum-accent">
-                Ver as {shops.top.length} lojas
-              </button>
+
+          <div className={`${moduleCard} p-4`}>
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-base font-semibold text-quantum-fg">Onde você mais gasta</h2>
+              <Segmented label="Ver gastos por" value={view} onChange={v => { setView(v); setAllRows(false); }}
+                options={[{ id: 'categorias', label: 'Categorias' }, { id: 'lojas', label: 'Lojas' }]} />
+            </div>
+            {view === 'categorias' ? (
+              <div className="grid gap-4 md:grid-cols-[minmax(0,15rem)_1fr] md:items-start md:gap-8 lg:grid-cols-1 lg:gap-4">
+                <SpendDonut slices={slices} totalCents={spending.totalCents} caption={single ? 'Total' : `${inPeriod.length} faturas`}
+                  onPick={name => (name === 'Demais categorias' ? setAllRows(true) : openDrill({ kind: 'categoria', id: name, name }))} />
+                <div>
+                  <ol aria-label="Gastos por categoria">
+                    {rows.map(l => {
+                      const Icon = spendIcon(l.name);
+                      const diff = l.previousCents === null ? 0 : l.cents - l.previousCents;
+                      return (
+                        <SpendRow key={l.name} name={l.name} cents={l.cents} pct={l.sharePct} color={colorOf(l.name)} max={barMax} {...(usual ? { usual: usual.get(l.name) ?? 0 } : {})}
+                          icon={<Icon className="h-5 w-5" />} onOpen={() => openDrill({ kind: 'categoria', id: l.name, name: l.name })}
+                          hint={<>
+                            {l.count > 0 ? compras(l.count) : 'estornos'}
+                            {diff !== 0 && <span className={diff > 0 ? 'text-rose-400' : 'text-emerald-400'}> · {brl(Math.abs(diff))} {diff > 0 ? 'a mais' : 'a menos'}</span>}
+                          </>} />
+                      );
+                    })}
+                  </ol>
+                  {usual && <p className="pt-1 text-xs text-quantum-fgMuted">O traço em cada barra marca a sua média das {before.length} faturas anteriores.</p>}
+                  {spending.lines.length > rows.length && (
+                    <button type="button" onClick={() => setAllRows(true)} className="min-h-11 w-full text-sm font-semibold text-quantum-accent">
+                      Ver as {spending.lines.length} categorias
+                    </button>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <>
+                <ol aria-label="Gastos por loja">
+                  {(allRows ? shops.top : shops.top.slice(0, FIRST_ROWS)).map(s => (
+                    <SpendRow key={s.key} name={s.name} cents={s.totalCents} pct={s.sharePct} color="var(--q-accent)" max={shops.top[0]?.totalCents ?? 0}
+                      icon={<Store className="h-5 w-5" />} hint={`${compras(s.count)} · ${brl(s.averageCents)} em média`}
+                      onOpen={() => openDrill({ kind: 'loja', id: s.key, name: s.name })} />
+                  ))}
+                </ol>
+                {!allRows && shops.top.length > FIRST_ROWS && (
+                  <button type="button" onClick={() => setAllRows(true)} className="min-h-11 w-full text-sm font-semibold text-quantum-accent">
+                    Ver as {shops.top.length} lojas
+                  </button>
+                )}
+              </>
             )}
-          </>
-        )}
-        {uncategorized && view === 'categorias' && (
-          <div className="mt-3 flex items-start gap-2.5 rounded-xl bg-quantum-bgSecondary p-3 text-xs text-quantum-fg">
-            <CircleHelp aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-quantum-gold" />
-            <p>
-              <strong className="tabular-nums">{brl(uncategorized.cents)}</strong> em {compras(uncategorized.count)} ({uncategorized.sharePct}%) ainda sem categoria.
-              {onEdit && (
-                <button type="button" onClick={() => openDrill({ kind: 'categoria', id: SEM_CATEGORIA, name: SEM_CATEGORIA })}
-                  className="mt-1 block min-h-11 font-semibold text-quantum-accent">Classificar agora</button>
-              )}
-            </p>
+            {uncategorized && view === 'categorias' && (
+              <div className="mt-3 flex items-start gap-2.5 rounded-xl bg-quantum-bgSecondary p-3 text-xs text-quantum-fg">
+                <CircleHelp aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-quantum-gold" />
+                <p>
+                  <strong className="tabular-nums">{brl(uncategorized.cents)}</strong> em {compras(uncategorized.count)} ({uncategorized.sharePct}%) ainda sem categoria.
+                  {onEdit && (
+                    <button type="button" onClick={() => openDrill({ kind: 'categoria', id: SEM_CATEGORIA, name: SEM_CATEGORIA })}
+                      className="mt-1 block min-h-11 font-semibold text-quantum-accent">Classificar agora</button>
+                  )}
+                </p>
+              </div>
+            )}
           </div>
-        )}
-      </div>
+        </ModuleColumn>
+        <ModuleColumn>
+          {single && pace.length > 1 && (
+            <section aria-label="Ritmo da fatura" className={`${moduleCard} flex !grow-[3] flex-col p-4`}>
+              <h2 className="text-base font-semibold text-quantum-fg">Ritmo da fatura</h2>
+              <p className="mt-0.5 text-xs text-quantum-fgMuted">Quanto já tinha sido gasto em cada dia. Passe o dedo para ver o valor.</p>
+              <PaceChart
+                current={pace} currentName={invoiceMonthLabel(selected)}
+                previous={olderPace} previousName={neighbor ? invoiceMonthLabel(neighbor) : 'Fatura anterior'}
+                days={paceDays} dayLabel={dayOf} axis={[dayOf(1), dayOf(Math.round(paceDays / 2)), dayOf(paceDays)]}
+                ticks={valueTicks(Math.max(0, ...pace, ...(olderPace ?? [])))}
+              />
+            </section>
+          )}
 
-      {(toCheck.length > 0 || above.length > 0) && (
-        <section aria-label="Vale conferir" className={`${moduleCard} p-4`}>
-          <h2 className="mb-1 flex items-center gap-2 text-sm font-semibold text-quantum-fg">
-            <TriangleAlert aria-hidden="true" className="h-4 w-4 text-quantum-gold" /> Vale conferir
-          </h2>
-          <ul className="divide-y divide-quantum-border text-sm text-quantum-fg">
-            {toCheck.slice(0, 4).map(({ tx, reason, times, averageCents }) => (
-              <li key={tx.id}>
-                <button type="button" onClick={() => openDrill({ kind: 'loja', id: merchantKey(tx.description), name: merchantLabel(merchantKey(tx.description)) })}
-                  className="flex min-h-11 w-full items-center gap-3 py-2.5 text-left hover:bg-quantum-cardHover">
-                  <span className="min-w-0 flex-1">
-                    <strong className="font-semibold">{merchantLabel(merchantKey(tx.description))}</strong>
-                    {reason === 'repetida'
-                      ? `: ${times} cobranças iguais de ${brl(getTransactionAbsCentavos(tx))} em ${diaMes(String(tx.date))}.`
-                      : `: ${brl(getTransactionAbsCentavos(tx))} em ${diaMes(String(tx.date))}, e a sua média ali é ${brl(averageCents)}.`}
-                  </span>
-                  <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-quantum-fgMuted" />
-                </button>
-              </li>
-            ))}
-            {above.map(l => (
-              <li key={l.name}>
-                <button type="button" onClick={() => openDrill({ kind: 'categoria', id: l.name, name: l.name })}
-                  className="flex min-h-11 w-full items-center gap-3 py-2.5 text-left hover:bg-quantum-cardHover">
-                  <span className="min-w-0 flex-1"><strong className="font-semibold">{l.name}</strong> está {brl(l.cents - l.usualCents)} acima da sua média de {brl(l.usualCents)}.</span>
-                  <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-quantum-fgMuted" />
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+          {(toCheck.length > 0 || above.length > 0) && (
+            <section aria-label="Vale conferir" className={`${moduleCard} p-4`}>
+              <h2 className="mb-1 flex items-center gap-2 text-sm font-semibold text-quantum-fg">
+                <TriangleAlert aria-hidden="true" className="h-4 w-4 text-quantum-gold" /> Vale conferir
+              </h2>
+              <ul className="divide-y divide-quantum-border text-sm text-quantum-fg">
+                {toCheck.slice(0, 4).map(({ tx, reason, times, averageCents }) => (
+                  <li key={tx.id}>
+                    <button type="button" onClick={() => openDrill({ kind: 'loja', id: merchantKey(tx.description), name: merchantLabel(merchantKey(tx.description)) })}
+                      className="flex min-h-11 w-full items-center gap-3 py-2.5 text-left hover:bg-quantum-cardHover">
+                      <span className="min-w-0 flex-1">
+                        <strong className="font-semibold">{merchantLabel(merchantKey(tx.description))}</strong>
+                        {reason === 'repetida'
+                          ? `: ${times} cobranças iguais de ${brl(getTransactionAbsCentavos(tx))} em ${diaMes(String(tx.date))}.`
+                          : `: ${brl(getTransactionAbsCentavos(tx))} em ${diaMes(String(tx.date))}, e a sua média ali é ${brl(averageCents)}.`}
+                      </span>
+                      <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-quantum-fgMuted" />
+                    </button>
+                  </li>
+                ))}
+                {above.map(l => (
+                  <li key={l.name}>
+                    <button type="button" onClick={() => openDrill({ kind: 'categoria', id: l.name, name: l.name })}
+                      className="flex min-h-11 w-full items-center gap-3 py-2.5 text-left hover:bg-quantum-cardHover">
+                      <span className="min-w-0 flex-1"><strong className="font-semibold">{l.name}</strong> está {brl(l.cents - l.usualCents)} acima da sua média de {brl(l.usualCents)}.</span>
+                      <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-quantum-fgMuted" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
 
-      {(changes?.up || changes?.down || shops.small.count > 0 || installmentCents > 0) && (
-        <div className={`${moduleCard} p-4`}>
-          <h2 className="mb-1 text-sm font-semibold text-quantum-fg">{changes ? `O que mudou desde ${previousLabel}` : 'Vale notar'}</h2>
-          <ul className="space-y-2.5 pt-1 text-sm text-quantum-fg">
-            {changes?.up && (
-              <li className="flex gap-2.5"><ArrowUpRight aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
-                <span><strong>{changes.up.name}</strong> foi o que mais subiu: {brl(changes.up.diffCents)} a mais.</span></li>
-            )}
-            {changes?.down && (
-              <li className="flex gap-2.5"><ArrowDownRight aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
-                <span><strong>{changes.down.name}</strong> foi o que mais caiu: {brl(-changes.down.diffCents)} a menos.</span></li>
-            )}
-            {installmentCents > 0 && (
-              <li className="flex gap-2.5"><Layers aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-quantum-accent" />
-                <span>Parcelas nesta fatura: {installments.length}, somando <strong className="tabular-nums">{brl(installmentCents)}</strong>.</span></li>
-            )}
-            {shops.small.count > 0 && (
-              <li className="flex gap-2.5"><Coffee aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-quantum-gold" />
-                <span>Compras de até {brl(shops.small.limitCents)}: {shops.small.count}, somando <strong className="tabular-nums">{brl(shops.small.totalCents)}</strong>.</span></li>
-            )}
-          </ul>
-        </div>
-      )}
+          {(changes?.up || changes?.down || shops.small.count > 0 || installmentCents > 0) && (
+            <div className={`${moduleCard} p-4`}>
+              <h2 className="mb-1 text-sm font-semibold text-quantum-fg">{changes ? `O que mudou desde ${previousLabel}` : 'Vale notar'}</h2>
+              <ul className="space-y-2.5 pt-1 text-sm text-quantum-fg">
+                {changes?.up && (
+                  <li className="flex gap-2.5"><ArrowUpRight aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
+                    <span><strong>{changes.up.name}</strong> foi o que mais subiu: {brl(changes.up.diffCents)} a mais.</span></li>
+                )}
+                {changes?.down && (
+                  <li className="flex gap-2.5"><ArrowDownRight aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
+                    <span><strong>{changes.down.name}</strong> foi o que mais caiu: {brl(-changes.down.diffCents)} a menos.</span></li>
+                )}
+                {installmentCents > 0 && (
+                  <li className="flex gap-2.5"><Layers aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-quantum-accent" />
+                    <span>Parcelas nesta fatura: {installments.length}, somando <strong className="tabular-nums">{brl(installmentCents)}</strong>.</span></li>
+                )}
+                {shops.small.count > 0 && (
+                  <li className="flex gap-2.5"><Coffee aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-quantum-gold" />
+                    <span>Compras de até {brl(shops.small.limitCents)}: {shops.small.count}, somando <strong className="tabular-nums">{brl(shops.small.totalCents)}</strong>.</span></li>
+                )}
+              </ul>
+            </div>
+          )}
 
-      <CardBudget transactions={transactions} budgets={budgets} cardId={card.id} todayISO={todayISO} {...(onCreateBudget ? { onCreateBudget } : {})} />
+          <CardBudget transactions={transactions} budgets={budgets} cardId={card.id} todayISO={todayISO} {...(onCreateBudget ? { onCreateBudget } : {})} />
 
-      <CardSubscriptions invoices={base.statement} currentCompetencia={invoiceCompetenciaForDate(todayISO, card.closingDay)} />
+          <CardSubscriptions invoices={base.statement} currentCompetencia={invoiceCompetenciaForDate(todayISO, card.closingDay)} />
+        </ModuleColumn>
+      </ModuleColumns>
 
       <p className="text-xs text-quantum-fgMuted">
         Soma as compras de cada fatura e desconta os estornos. O pagamento da fatura não conta como gasto, e cada parcela entra na fatura em que é cobrada.

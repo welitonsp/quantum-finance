@@ -87,7 +87,7 @@ export default function GovernancePage({ view = 'protecao', uid, onOpenCategorie
   const recentCount = logs.length;
 
   return (
-    <div className="quantum-page-workspace max-w-5xl mx-auto space-y-6">
+    <div className="space-y-6">
       <PageHeader
         icon={ShieldCheck}
         title="Governança"

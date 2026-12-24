@@ -774,7 +774,7 @@ export default function BudgetWidget({ uid, transactions, historyComplete = fals
 
               {/* Cards grid */}
               {loading ? (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                <div className="quantum-fill-row [--fill-min:17rem]">
                   {[0, 1, 2].map(i => (
                     <div key={i} className="h-28 rounded-xl bg-quantum-bgSecondary animate-pulse" />
                   ))}
@@ -792,7 +792,7 @@ export default function BudgetWidget({ uid, transactions, historyComplete = fals
                   </div>
                 </div>
               ) : (
-                <motion.div layout className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                <motion.div layout className="quantum-fill-row [--fill-min:17rem]">
                   <AnimatePresence>
                     {visibleInsights.map(insight => (
                       <BudgetCard
