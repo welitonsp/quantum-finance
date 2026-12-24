@@ -18,7 +18,7 @@ import { useCategories } from '../../hooks/useCategories';
 import ReconciliationEngine from './ReconciliationEngine';
 import type { Transaction } from '../../shared/types/transaction';
 import type { AllowedCategory } from '../../shared/schemas/financialSchemas';
-import { getTransactionAbsCentavos, isExpense } from '../../utils/transactionUtils';
+import { getTransactionAbsCentavos, isExpense, isSmsPurchase } from '../../utils/transactionUtils';
 import { findImportCandidateTransactions } from './importCandidateSearch';
 import { useAccounts } from '../../hooks/useAccounts';
 import { useCreditCards } from '../../hooks/useCreditCards';
@@ -671,7 +671,8 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
           {status === 'reconciliation' && (
             <ReconciliationEngine
               queue={reconciliationQueue}
-              existingTransactions={accountHistory}
+              // A compra do SMS não se concilia à mão: o banco põe a linha da fatura no lugar dela.
+              existingTransactions={targetCardId ? accountHistory.filter(tx => !isSmsPurchase(tx)) : accountHistory}
               onComplete={(resolvedTxs: Transaction[]) => {
                 setPreview([...resolvedTxs as ParsedTransaction[], ...repeatedForPreview]);
                 setStatus('preview');
