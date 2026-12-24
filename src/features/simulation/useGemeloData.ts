@@ -1,6 +1,7 @@
 import { nextScheduledAfter, scheduledDueDate } from './recurringDueDate';
 import { parseTxDate } from '../../shared/lib/txDate';
 import { useMemo } from 'react';
+import Decimal from 'decimal.js';
 import { toCentavos } from '../../shared/types/money';
 import type { Centavos } from '../../shared/types/money';
 import type {
@@ -9,7 +10,7 @@ import type {
   CreditCardWithMetrics,
 } from '../../shared/types/transaction';
 import type { Debt } from '../../hooks/useDebts';
-import { calcMonthlyPaymentCents } from '../../hooks/useDebts';
+import { debtInstallment } from '../../hooks/useDebts';
 import { projectCardInvoices, futureInvoiceDueMonth, invoiceCompetenciaForDate } from '../../lib/cardProjection';
 import { isIncome } from '../../utils/transactionUtils';
 import type { DebtPaymentTerm, CardInvoicePayment } from './workers/monteCarloWorker';
@@ -115,8 +116,12 @@ export function useGemeloData({
     for (const d of activeDebts) {
       const remainingMonths = Math.max(0, d.installments - d.paidInstallments);
       if (remainingMonths === 0) continue;
-      const paymentCents = calcMonthlyPaymentCents(d.remainingCents, d.interestRate, remainingMonths);
-      if (paymentCents > 0) debtPaymentTerms.push({ paymentCents, remainingMonths });
+      const { totalCents: paymentCents, principalCents } = debtInstallment(d);
+      if (paymentCents <= 0) continue;
+      // SAC: os juros caem todo mês pelo que foi abatido no mês anterior.
+      const monthlyDecreaseCents = d.amortization === 'sac'
+        ? new Decimal(principalCents).times(d.interestRate.toString()).toDecimalPlaces(0, Decimal.ROUND_HALF_UP).toNumber() : 0;
+      debtPaymentTerms.push({ paymentCents, remainingMonths, ...(monthlyDecreaseCents > 0 ? { monthlyDecreaseCents } : {}) });
     }
     const debtPaymentsCents = debtPaymentTerms.reduce((sum, term) => sum + term.paymentCents, 0) as Centavos;
 

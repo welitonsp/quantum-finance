@@ -38,7 +38,7 @@ vi.mock('../shared/api/firebase/index', () => ({ db: { _isMock: true } }));
 vi.mock('../shared/lib/firebaseErrorHandling', () => ({ logSanitizedFirebaseError: mockLog }));
 
 import {
-  useDebts, calcMonthlyPaymentCents, calcRemainingAfterPaymentCents, nextDueDateStr, daysUntilDue,
+  useDebts, calcMonthlyPaymentCents, calcRemainingAfterPaymentCents, debtInstallment, nextDueDateStr, daysUntilDue,
 } from './useDebts';
 import type { Centavos } from '../shared/types/money';
 
@@ -70,6 +70,30 @@ describe('calcMonthlyPaymentCents', () => {
     expect(pmt).toBeGreaterThan(Math.round(100000 / 12));
     expect(pmt).toBeLessThan(100000);
     expect(Number.isInteger(pmt)).toBe(true);
+  });
+});
+
+describe('debtInstallment', () => {
+  const base = { remainingCents: 12_000_000 as Centavos, interestRate: 0.005, installments: 200, paidInstallments: 80, monthlyFeeCents: 1_500 as Centavos };
+
+  it('SAC: amortização fixa mais juros do saldo mais taxas, e a parcela cai no mês seguinte', () => {
+    expect(debtInstallment({ ...base, amortization: 'sac' }))
+      .toEqual({ totalCents: 161_500, principalCents: 100_000, interestCents: 60_000, feeCents: 1_500 });
+    expect(debtInstallment({ ...base, amortization: 'sac', remainingCents: 11_900_000 as Centavos, paidInstallments: 81 }).totalCents).toBe(161_000);
+  });
+
+  it('SAC quita exatamente na última parcela, sem resíduo', () => {
+    let remainingCents = 1_000_001 as Centavos;
+    for (let paidInstallments = 0; paidInstallments < 7; paidInstallments++) {
+      remainingCents = (remainingCents - debtInstallment({ ...base, amortization: 'sac', installments: 7, paidInstallments, remainingCents }).principalCents) as Centavos;
+    }
+    expect(remainingCents).toBe(0);
+  });
+
+  it('sem sistema informado continua Price, com as mesmas contas de antes', () => {
+    const { totalCents, principalCents } = debtInstallment({ remainingCents: 1_000_000 as Centavos, interestRate: 0.05, installments: 12, paidInstallments: 0 });
+    expect([totalCents, principalCents]).toEqual([112_825, 62_825]);
+    expect(debtInstallment({ ...base, paidInstallments: 200 }).totalCents).toBe(0);
   });
 });
 

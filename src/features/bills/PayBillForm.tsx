@@ -32,13 +32,13 @@ export function PayBillForm({ bill, accounts, onPay }: Props) {
     if (cents === null) return;
     let active = true;
     const timer = setTimeout(() => {
-      findPaymentCandidates(cents, bill.dueDate).then(
+      (bill.kind === 'divida' ? findPaymentCandidates(cents, bill.dueDate, true) : findPaymentCandidates(cents, bill.dueDate)).then(
         items => { if (active) setFound({ cents, items, failed: false }); },
         () => { if (active) setFound({ cents, items: [], failed: true }); },
       );
     }, 250);
     return () => { active = false; clearTimeout(timer); };
-  }, [cents, bill.dueDate]);
+  }, [cents, bill.dueDate, bill.kind]);
 
   const search = found && found.cents === cents ? found : null;
   const candidates = search?.items ?? [];
@@ -53,7 +53,7 @@ export function PayBillForm({ bill, accounts, onPay }: Props) {
     setError('');
     setSaving(true);
     try {
-      await onPay({ valueCents: cents, paidOn: linked ? linked.date : paidOn, accountId: accountId || null, transactionId: linked?.id });
+      await onPay({ valueCents: linked ? linked.valueCents : cents, paidOn: linked ? linked.date : paidOn, accountId: accountId || null, transactionId: linked?.id });
     } catch (err) {
       setError(err instanceof FinalInstallmentError ? err.message : 'Não foi possível registrar o pagamento. Tente de novo.');
       setSaving(false);
@@ -75,7 +75,7 @@ export function PayBillForm({ bill, accounts, onPay }: Props) {
           {candidates.map(c => (
             <label key={c.id} className="flex min-h-11 items-center gap-3 text-sm text-quantum-fg">
               <input type="radio" name="pagamento" checked={choice === c.id} onChange={() => setChoice(c.id)} className="h-4 w-4 shrink-0" />
-              <span className="min-w-0 [overflow-wrap:anywhere]">Sim: {c.description}, {shortDate(c.date)}</span>
+              <span className="min-w-0 [overflow-wrap:anywhere]">Sim: {c.description}, {shortDate(c.date)}{c.valueCents !== cents && `, ${formatBRL(c.valueCents)}`}</span>
             </label>
           ))}
           <label className="flex min-h-11 items-center gap-3 text-sm text-quantum-fg">

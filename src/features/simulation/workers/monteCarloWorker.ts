@@ -20,6 +20,8 @@ const ctx = self as unknown as DedicatedWorkerGlobalScope;
 export interface DebtPaymentTerm {
   paymentCents: number;
   remainingMonths: number;
+  /** Quanto a prestação cai a cada mês (SAC). Ausente = prestação fixa. */
+  monthlyDecreaseCents?: number;
 }
 
 export interface CardInvoicePayment {
@@ -135,7 +137,7 @@ function runMonteCarloSimulation(config: MonteCarloRequest): Omit<MonteCarloSucc
   for (const amount of [saldoCents, receitaMensalCents, despesaFixaCents, mediaVariavelCents, desvioVariavelCents]) {
     safeCents(amount);
   }
-  for (const term of debtPaymentTerms) safeCents(term.paymentCents);
+  for (const term of debtPaymentTerms) { safeCents(term.paymentCents); safeCents(term.monthlyDecreaseCents ?? 0); }
   for (const payment of cardInvoicePayments) safeCents(payment.paymentCents);
   for (const payment of adjustableCardPayments) safeCents(payment.paymentCents);
 
@@ -149,7 +151,8 @@ function runMonteCarloSimulation(config: MonteCarloRequest): Omit<MonteCarloSucc
   const nominalPaymentsByMonth = Array.from({ length: meses }, (_, index) => {
     const month = index + 1;
     const debtCents = debtPaymentTerms.reduce(
-      (sum, term) => safeCents(sum + (month <= term.remainingMonths ? term.paymentCents : 0)), 0,
+      (sum, term) => safeCents(sum + (month <= term.remainingMonths
+        ? Math.max(0, term.paymentCents - (term.monthlyDecreaseCents ?? 0) * (month - 1)) : 0)), 0,
     );
     const cardCents = cardInvoicePayments.reduce(
       (sum, payment) => safeCents(sum + (payment.month === month ? payment.paymentCents : 0)), 0,
