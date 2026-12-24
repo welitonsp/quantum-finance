@@ -18,6 +18,7 @@ export const EXPORTABLE_TABLES: ReadonlyArray<{ table: string; order: string | r
   { table: 'budgets', order: 'id' },
   { table: 'goals', order: 'id' },
   { table: 'debts', order: 'id' },
+  { table: 'assets', order: 'id' },
   { table: 'debt_payments', order: 'id' },
   { table: 'recurring_tasks', order: 'id' },
   { table: 'recurring_execution_links', order: ['origin_task_id', 'occurrence_month'] },

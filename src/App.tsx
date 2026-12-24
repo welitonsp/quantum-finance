@@ -29,6 +29,7 @@ import { markInvoicesWithoutDetail } from './lib/invoiceDetail';
 import { hasUnconfirmedCurrentInvoiceTotal } from './lib/cardProjection';
 import { todayLocalISO } from './shared/lib/txDate';
 import { useDebts } from './hooks/useDebts';
+import { sumAssetsCents, useAssets } from './hooks/useAssets';
 import { getAccountsLiabilitiesCoverage } from './features/transactions/accountsNetWorth';
 import type { CardDebtsStatus } from './features/debts/CardDebtsSection';
 import { cardsWithConfirmedPayments } from './features/debts/cardDebts';
@@ -285,6 +286,8 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
     [rawTransactions, creditCards],
   );
   const { debts, loading: debtsLoading, error: debtsError, readyForEstimates: debtsReady } = useDebts(safeUID);
+  const { assets, status: assetsStatus } = useAssets(safeUID);
+  const assetsCents = useMemo(() => sumAssetsCents(assets), [assets]);
   const dashboardCommitmentsCoverage = getDashboardCommitmentsCoverage({
     requiresFullCount: DATA_BACKEND === 'supabase',
     debts: { loading: debtsLoading, error: !!debtsError, readyForEstimates: debtsReady },
@@ -313,6 +316,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
     hasCards: creditCards.length > 0,
     cardInvoiceDateUnconfirmed: accountsCardInvoiceDateUnconfirmed,
     historyCoverage,
+    assetsStatus,
   });
   // Saldo restante das dívidas ativas: passivo do patrimônio e do endividamento.
   const debtsRemainingCents = useMemo(
@@ -600,6 +604,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                     creditCardScheduleStatus={creditCardsLoading ? 'loading' : creditCardsReady ? 'ready' : 'unavailable'}
                     totalFaturaCents={totalFaturaCents}
                     debtsRemainingCents={debtsRemainingCents}
+                    assetsCents={assetsCents}
                     saldoIsCash={unassignedCashCents !== undefined}
                     cashForecastBalanceReady={DATA_BACKEND !== 'supabase'
                       || (activeModule === 'geral' && cashPositionReady === true)}
@@ -626,6 +631,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                         liabilitiesCoverage={accountsLiabilitiesCoverage}
                         cardInvoiceCents={totalFaturaCents}
                         debtsRemainingCents={debtsRemainingCents}
+                        assetsCents={assetsCents}
                         transactions={allTransactions}
                         historyCoverage={historyCoverage}
                         cards={creditCards}

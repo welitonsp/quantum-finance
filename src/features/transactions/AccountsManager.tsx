@@ -59,6 +59,8 @@ interface Props {
   cardInvoiceCents?: number;
   /** Saldo restante das dívidas ativas (centavos) — passivo, vem do App. */
   debtsRemainingCents?: number;
+  /** Bens cadastrados em Patrimônio: entram no patrimônio líquido, não nos saldos. */
+  assetsCents?: number;
   /** Lançamentos carregados, para o extrato de cada conta. Sem eles não há extrato. */
   transactions?: readonly Transaction[];
   /**
@@ -78,7 +80,7 @@ const TYPE_LABELS: Partial<Record<Account['type'], string>> = {
 const STATEMENT_TYPES = new Set<Account['type']>(['corrente', 'poupanca', 'investimento']);
 
 export default function AccountsManager({
-  uid, liabilitiesCoverage, cardInvoiceCents = 0, debtsRemainingCents = 0, transactions, historyCoverage = 'loading', cards,
+  uid, liabilitiesCoverage, cardInvoiceCents = 0, debtsRemainingCents = 0, assetsCents = 0, transactions, historyCoverage = 'loading', cards,
 }: Props) {
   const { accounts, loadingAccounts, accountsLoadFailed, addAccount, updateAccount, removeAccount, manualCashReviewRevision, accountBalanceSnapshot } = useAccounts(uid, true);
   const navigation = useOptionalNavigation();
@@ -111,8 +113,8 @@ export default function AccountsManager({
   const showNetWorth = showTotals && liabilitiesCoverage === 'complete';
   const liabilityStatus = {
     complete: '',
-    loading: 'Faturas e dívidas em conferência. Passivos e patrimônio ainda indisponíveis.',
-    unavailable: 'Não foi possível obter a confirmação das faturas e dívidas. Passivos e patrimônio indisponíveis.',
+    loading: 'Faturas, dívidas e bens em conferência. Passivos e patrimônio ainda indisponíveis.',
+    unavailable: 'Não foi possível obter a confirmação das faturas, das dívidas e dos bens. Passivos e patrimônio indisponíveis.',
     'payment-date': 'Confira a data de pagamento da fatura para ver passivos e patrimônio.',
     history: 'Confira o histórico completo de lançamentos em Movimentações, sem filtros, para ver passivos e patrimônio.',
   }[liabilitiesCoverage];
@@ -178,8 +180,8 @@ export default function AccountsManager({
   // Antes só as contas entravam: com dívida e fatura cadastradas, a tela
   // mostrava passivo zero e patrimônio maior que o real.
   const { totalAtivos, totalPassivos, patrimonioLiquido, passivosExtrasCents } = useMemo(
-    () => computeAccountsNetWorth(accounts, cardInvoiceCents, debtsRemainingCents),
-    [accounts, cardInvoiceCents, debtsRemainingCents],
+    () => computeAccountsNetWorth(accounts, cardInvoiceCents, debtsRemainingCents, assetsCents),
+    [accounts, cardInvoiceCents, debtsRemainingCents, assetsCents],
   );
 
   const handleSave = async (e: React.FormEvent) => {
@@ -290,7 +292,8 @@ export default function AccountsManager({
             mono
             wideOnMobile
           />
-          <SummaryTile label="Total de Ativos" value={showTotals ? formatCurrency(totalAtivos) : '—'} mono />
+          <SummaryTile label="Total de Ativos" value={showTotals ? formatCurrency(totalAtivos) : '—'} mono
+            {...(showTotals && assetsCents > 0 ? { hint: `Inclui ${formatCurrency(fromCentavos(assetsCents))} em bens` } : {})} />
           <SummaryTile
             label="Total de Passivos"
             value={showNetWorth ? formatCurrency(totalPassivos) : '—'}

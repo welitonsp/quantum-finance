@@ -100,6 +100,7 @@ interface Props {
   totalFaturaCents: Centavos;
   /** Saldo restante das dívidas ativas (módulo Dívidas), em centavos. */
   debtsRemainingCents?: Centavos;
+  assetsCents?: Centavos;
   /** true quando o saldo é o de caixa de hoje (cash_position); a fatura aberta ainda vai sair dele. */
   saldoIsCash?: boolean;
   cashForecastBalanceReady?: boolean;
@@ -156,6 +157,7 @@ export default function DashboardContent({
   creditCards,
   totalFaturaCents,
   debtsRemainingCents,
+  assetsCents,
   saldoIsCash = false,
   cashForecastBalanceReady = true,
   spendingCommitmentsStatus = 'ready',
@@ -338,6 +340,7 @@ export default function DashboardContent({
     currentYear,
     totalFaturaCents,
     debtsRemainingCents,
+    assetsCents,
   );
 
   const canonicalScore = metrics ? computeHealthScore(metrics) : score;
