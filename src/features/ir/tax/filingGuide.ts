@@ -117,6 +117,7 @@ export function buildFilingGuide(input: AnnualInput, result: AnnualResult | null
     ficha: 'Bens e Direitos',
     fields: [{ field: 'Contas, aplicações, imóveis e veículos com a situação em 31/12 do ano anterior e do ano-calendário', valueCents: null, source: 'Informes dos bancos e corretoras; documentos dos bens' }],
     checks: [
+      { level: 'info', text: 'Imóvel ou veículo financiado, com o próprio bem em garantia: some à situação do ano anterior o que foi pago no ano, com juros e encargos. O preço total do contrato não entra.' },
       { level: 'info', text: 'Bens ficam pelo custo de aquisição, não pelo valor de mercado. Contas e investimentos pelo saldo em 31/12 dos informes.' },
       { level: 'warning', text: 'O aumento do patrimônio no ano precisa caber na renda disponível (rendimentos menos imposto e gastos). Uma declaração completa e coerente é a que mais ajuda em análises de crédito; nunca use valores que não sejam os reais.' },
     ],
@@ -124,8 +125,10 @@ export function buildFilingGuide(input: AnnualInput, result: AnnualResult | null
 
   sections.push({
     ficha: 'Dívidas e Ônus Reais',
-    fields: [{ field: 'Financiamentos e empréstimos com saldo em 31/12', valueCents: null, source: 'Informes das instituições financeiras' }],
-    checks: [{ level: 'info', text: 'Declare as dívidas: elas explicam bens comprados a prazo e completam o quadro patrimonial.' }],
+    fields: [{ field: 'Empréstimos sem bem em garantia, com saldo acima de R$ 5.000,00 em 31/12', valueCents: null, source: 'Informes das instituições financeiras' }],
+    checks: [
+      { level: 'warning', text: 'O saldo do financiamento da casa (SFH) ou de bem em alienação fiduciária, hipoteca ou penhor não entra aqui. Ele aparece só em Bens e Direitos, pelo valor já pago.' },
+    ],
   });
 
   if (best && result) {

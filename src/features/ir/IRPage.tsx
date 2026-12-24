@@ -1,3 +1,4 @@
+import HousingLoanReview from './HousingLoanReview';
 import IncomeReview from './IncomeReview';
 import {
   ModuleEmpty, ModuleHeader, SummaryTile, SummaryTiles, moduleCard, modulePrimaryButton,
@@ -85,6 +86,7 @@ export default function IRPage({ uid }: Props) {
 
       <div id="ir-planning" className="space-y-4" hidden={section !== 'planning'}>
         <IncomeReview payroll={payrollPrefill ?? undefined} />
+        <HousingLoanReview />
         <AnnualAdjustmentPanel syncDependents history={{ transactions, loading, error, reload }} uid={uid} {...(payrollPrefill ? { prefill: payrollPrefill } : {})} />
       </div>
 
