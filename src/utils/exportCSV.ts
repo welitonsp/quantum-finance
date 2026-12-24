@@ -1,5 +1,5 @@
 import type { Transaction } from '../shared/types/transaction';
-import { getTransactionAbsCentavos, isIncome, isExpense, isInvoicePayment } from './transactionUtils';
+import { budgetFlowCents, getTransactionAbsCentavos, isCardRefund, isIncome, isExpense, isInvoicePayment } from './transactionUtils';
 import { fromCentavos } from '../shared/types/money';
 
 /**
@@ -67,10 +67,11 @@ export function computeMonthlyReport(
   const catMap = new Map<string, number>();
 
   for (const tx of txs) {
-    const cents = getTransactionAbsCentavos(tx);
+    const cents = budgetFlowCents(tx);
+    const refund = isCardRefund(tx);
     if (tx.type === 'transferencia') { transferCount++; continue; }
-    if (isIncome(tx.type))  { incomeCents  += cents; }
-    if (isExpense(tx.type) && !isInvoicePayment(tx)) {
+    if (isIncome(tx.type) && !refund) { incomeCents  += cents; }
+    if (refund || (isExpense(tx.type) && !isInvoicePayment(tx))) {
       expenseCents += cents;
       const cat = tx.category ?? 'Outros';
       catMap.set(cat, (catMap.get(cat) ?? 0) + cents);
@@ -81,6 +82,7 @@ export function computeMonthlyReport(
   const savingsRate = incomeCents > 0 ? (netCents / incomeCents) * 100 : 0;
 
   const topCategories = [...catMap.entries()]
+    .filter(([, cents]) => cents > 0)
     .sort((a, b) => b[1] - a[1])
     .slice(0, 5)
     .map(([name, cents]) => ({

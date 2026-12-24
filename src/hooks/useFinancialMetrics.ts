@@ -10,7 +10,7 @@ import { logSanitizedFirebaseError } from '../shared/lib/firebaseErrorHandling';
 import Decimal from 'decimal.js';
 import type { Transaction, Account } from '../shared/types/transaction';
 import { fromCentavos, type Centavos } from '../shared/types/money';
-import { getTransactionCentavos, isInvoicePayment, isInvestmentMovement } from '../utils/transactionUtils';
+import { getTransactionCentavos, isCardRefund, isInvoicePayment, isInvestmentMovement } from '../utils/transactionUtils';
 import { parseTxDate } from '../shared/lib/txDate';
 
 // ─── Public types ─────────────────────────────────────────────────────────────
@@ -111,10 +111,11 @@ export function computeEssentialMonthlyCents(
     const key = txMonthKey(tx);
     if (!key) continue;
     activeMonths.add(key);
-    if (!isExpense(tx.type) || isInvoicePayment(tx) || !isEssentialCategory(tx.category)) continue;
+    const refund = isCardRefund(tx);
+    if ((!refund && !isExpense(tx.type)) || isInvoicePayment(tx) || !isEssentialCategory(tx.category)) continue;
     const cents = Number(getTxCentavos(tx));
     if (!Number.isFinite(cents)) continue;
-    essentialByMonth.set(key, (essentialByMonth.get(key) ?? new Decimal(0)).plus(Math.abs(cents)));
+    essentialByMonth.set(key, (essentialByMonth.get(key) ?? new Decimal(0)).plus(refund ? -Math.abs(cents) : Math.abs(cents)));
   }
 
   if (!currentMonth || !currentYear) {
@@ -209,10 +210,12 @@ export function computeFinancialMetrics(
     const amount = getTxCentavos(tx);
     const rawVal = Number(amount);
     if (!Number.isFinite(rawVal)) continue;
-    const val = new Decimal(Math.abs(rawVal));
-    if (isIncome(tx.type)) {
+    const refund = isCardRefund(tx);
+    // Estorno de cartão abate o gasto; não é renda.
+    const val = new Decimal(refund ? -Math.abs(rawVal) : Math.abs(rawVal));
+    if (isIncome(tx.type) && !refund) {
       receita = receita.plus(val);
-    } else if (isExpense(tx.type) && !isInvoicePayment(tx)) {
+    } else if (refund || (isExpense(tx.type) && !isInvoicePayment(tx))) {
       despesa = despesa.plus(val);
       if (isFixedCategory(tx.category)) {
         custoFixoMensal = custoFixoMensal.plus(val);

@@ -1,5 +1,5 @@
 import type { Transaction } from '../shared/types/transaction';
-import { getTransactionAbsCentavos, isConsumptionExpense, isIncome } from '../utils/transactionUtils';
+import { budgetFlowCents, isCardRefund, isConsumptionExpense, isIncome } from '../utils/transactionUtils';
 
 /**
  * Ritmo de gasto do mês e projeção até o fim do mês (centavos inteiros).
@@ -61,12 +61,13 @@ export function computeBurnRate(
     const p = ym(tx.date as string | undefined);
     if (!p) continue;
     const idx = monthIndex(p.y, p.m);
-    const cents = getTransactionAbsCentavos(tx);
+    const cents = budgetFlowCents(tx);
+    const spending = isConsumptionExpense(tx) || isCardRefund(tx);
     if (idx === target) {
       if (target === now && p.d > today.d) continue; // agendado, ainda não aconteceu
-      if (isConsumptionExpense(tx)) gasto += cents;
+      if (spending) gasto += cents;
       else if (isIncome(tx.type)) receitas += cents;
-    } else if (idx < target && idx >= target - 3 && isConsumptionExpense(tx)) {
+    } else if (idx < target && idx >= target - 3 && spending) {
       hist += cents;
       histMonths.add(idx);
     }

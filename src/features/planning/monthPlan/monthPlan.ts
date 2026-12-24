@@ -3,7 +3,7 @@
 // flexível do Monarch e do "planejado × gasto" do Mobills. Tudo em centavos
 // inteiros e puro: a tela só lê o resultado e grava quando a pessoa toca.
 import type { Transaction } from '../../../shared/types/transaction';
-import { budgetFlowDirection } from '../../../utils/transactionUtils';
+import { budgetFlowDirection, isCardRefund } from '../../../utils/transactionUtils';
 
 /** Meses fechados usados para as médias. */
 export const PLAN_LOOKBACK_MONTHS = 3;
@@ -89,7 +89,7 @@ export function shiftMonth(month: string, delta: number): string {
 
 function centsOf(tx: Transaction): number {
   const v = tx.value_cents;
-  return typeof v === 'number' && Number.isSafeInteger(v) ? Math.abs(v) : 0;
+  return typeof v === 'number' && Number.isSafeInteger(v) ? Math.abs(v) * (isCardRefund(tx) ? -1 : 1) : 0;
 }
 
 function isLive(tx: Transaction): boolean {
@@ -206,7 +206,7 @@ export function buildMonthPlan(
 
   const outside: OutsideLine[] = [];
   for (const [key, entry] of spendThisMonth) {
-    if (budgeted.has(key)) continue;
+    if (budgeted.has(key) || entry.cents <= 0) continue;
     const avg = avgOf(key);
     outside.push({
       category: entry.name,

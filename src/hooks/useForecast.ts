@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import type { Transaction } from '../shared/types/transaction';
 import { calculateForecast } from '../utils/forecastEngine';
 import { isIncome as checkIncomeStr, isConsumptionExpense } from '../utils/transactionUtils';
-import { getTransactionAbsCentavos } from '../utils/transactionUtils';
+import { budgetFlowCents, isCardRefund } from '../utils/transactionUtils';
 import { fromCentavos } from '../shared/types/money';
 import { todayLocalISO } from '../shared/lib/txDate';
 import type { ForecastResult, ForecastHealth, ForecastPoint } from '../utils/forecastEngine';
@@ -101,11 +101,12 @@ export function computeMCInputs(
   for (const tx of recent) {
     if (!tx.date) continue;
     if (tx.value_cents === undefined) continue;
-    const v = getTransactionAbsCentavos(tx);
+    const v = budgetFlowCents(tx);
     // Transferência entre contas próprias não é gasto nem renda; pagamento de
     // fatura quita compras que já entraram como despesa (não contar duas vezes).
-    if (isIncomeTx(tx))                dailyInc.set(tx.date, (dailyInc.get(tx.date) ?? 0) + v);
-    else if (isConsumptionExpense(tx)) dailyExp.set(tx.date, (dailyExp.get(tx.date) ?? 0) + v);
+    // Estorno de cartão abate o gasto do dia.
+    if (isCardRefund(tx) || isConsumptionExpense(tx)) dailyExp.set(tx.date, (dailyExp.get(tx.date) ?? 0) + v);
+    else if (isIncomeTx(tx)) dailyInc.set(tx.date, (dailyInc.get(tx.date) ?? 0) + v);
   }
 
   // Build 30-point daily expense vector (0 for empty days)

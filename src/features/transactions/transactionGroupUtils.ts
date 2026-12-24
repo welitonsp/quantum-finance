@@ -6,13 +6,14 @@ import {
   getTransactionAbsCentavos,
   isIncome as checkIncome,
   isExpense as checkExpense,
+  isCardRefund,
   isInvestmentMovement,
 } from '../../utils/transactionUtils';
 
 // ─── Tipos exportados ─────────────────────────────────────────────────────────
 
 export type TransactionTotalSource = Pick<Transaction, 'type' | 'value_cents' | 'value' | 'schemaVersion'>
-  & Partial<Pick<Transaction, 'category' | 'description'>>;
+  & Partial<Pick<Transaction, 'category' | 'description' | 'cardId' | 'paidInvoiceMonth'>>;
 
 export interface Group {
   key:           string;
@@ -42,10 +43,17 @@ export function calculateTransactionTotalsCents(transactions: TransactionTotalSo
       else if (checkIncome(tx.type)) investedCents -= cents;
       return;
     }
-    // Transferência entre contas próprias não é entrada nem saída.
-    if (checkIncome(tx.type))       totalInCents  += cents;
+    // Estorno de cartão abate as saídas; transferência entre contas próprias não é nenhum dos dois.
+    if (isCardRefund(tx))           totalOutCents -= cents;
+    else if (checkIncome(tx.type))       totalInCents  += cents;
     else if (checkExpense(tx.type)) totalOutCents += cents;
   });
+
+  // Lista só com estornos (um dia, um filtro): mostra o que voltou, sem saída negativa.
+  if (totalOutCents < 0) {
+    totalInCents -= totalOutCents;
+    totalOutCents = 0;
+  }
 
   return { totalInCents, totalOutCents, investedCents, netCents: totalInCents - totalOutCents - investedCents };
 }
