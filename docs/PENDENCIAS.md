@@ -15,11 +15,10 @@
 
 Nada aqui impede o uso. A ordem é a sugerida.
 
-- [ ] **Imposto de Renda (TX01):** imposto mínimo de altas rendas, regras de 2025 e de 2027, arredondamento oficial (TAX-004), vários pagadores e conciliação com comprovantes. Critérios em [Quantum Tax Advisor](product/QUANTUM-TAX-ADVISOR.md).
+- [ ] **Imposto de Renda (TX01):** imposto mínimo de altas rendas, regras de 2027 (a Receita ainda não publicou a tabela, conferido em 23/12; o monitor avisa), arredondamento oficial (TAX-004) e conciliação com comprovantes de várias fontes. Critérios em [Quantum Tax Advisor](product/QUANTUM-TAX-ADVISOR.md).
 - [ ] **Cópia de dados (EX02):** incluir as despesas de grupo do próprio titular e o contador de uso da IA.
 - [ ] **Recorrentes:** acompanhar a primeira execução real do agendador, que só acontece quando houver uma despesa fixa cadastrada, e recuperar a "Ação de 1 Toque" depois de recarregar a página.
 - [ ] **Acessibilidade de Movimentações:** percurso completo com leitor de tela ([#987](https://github.com/welitonsp/quantum-finance/issues/987)).
-- [ ] **Investimentos:** rentabilidade por período.
 - [ ] **Restaurar a cópia de dados pela tela** (hoje a cópia só é baixada).
 - [ ] **Notas fiscais (NF01):** registro fiscal por item, com reimportação, desconto e tributos.
 - [ ] **Selo de Integridade** (rastrear cada número até a fonte) e **Copiloto que Cumpre** (compromissos verificáveis no Diário de Decisões).

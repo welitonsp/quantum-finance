@@ -2,11 +2,12 @@ import { useMemo } from 'react';
 import { ClipboardList } from 'lucide-react';
 import { formatBRL } from '../../shared/types/money';
 import type { AnnualInput, AnnualResult } from './tax/taxEngine';
+import type { PayerIncome } from './tax/payers';
 import { buildFilingGuide } from './tax/filingGuide';
 
 /** Guia de preenchimento ficha a ficha com os valores da simulação (TX01 lote 5). */
-export default function FilingGuidePanel({ input, result }: { input: AnnualInput; result: AnnualResult | null }) {
-  const guide = useMemo(() => buildFilingGuide(input, result), [input, result]);
+export default function FilingGuidePanel({ input, result, payers }: { input: AnnualInput; result: AnnualResult | null; payers?: readonly PayerIncome[] }) {
+  const guide = useMemo(() => buildFilingGuide(input, result, payers), [input, result, payers]);
   return (
     <details className="border-t border-quantum-border pt-4">
       <summary className="flex min-h-11 cursor-pointer items-center gap-2 py-2 text-sm font-medium text-quantum-accent">

@@ -5,6 +5,8 @@
     { "id": "L15191", "label": "Lei 15.191/2025 (Planalto)", "url": "https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2025/lei/L15191.htm" },
     { "id": "L9250", "label": "Lei 9.250/1995 compilada (Planalto)", "url": "https://www.planalto.gov.br/ccivil_03/leis/l9250compilado.htm" },
     { "id": "L9532", "label": "Lei 9.532/1997 (Planalto)", "url": "https://www.planalto.gov.br/ccivil_03/leis/l9532.htm" },
-    { "id": "RFB2026", "label": "Receita Federal: tabelas de 2026", "url": "https://www.gov.br/receitafederal/pt-br/assuntos/meu-imposto-de-renda/tabelas/2026" }
+    { "id": "RFB2026", "label": "Receita Federal: tabelas de 2026", "url": "https://www.gov.br/receitafederal/pt-br/assuntos/meu-imposto-de-renda/tabelas/2026" },
+    { "id": "RFB2025", "label": "Receita Federal: tabelas de 2025", "url": "https://www.gov.br/receitafederal/pt-br/assuntos/meu-imposto-de-renda/tabelas/2025" },
+    { "id": "RFBTABELAS", "label": "Receita Federal: lista de tabelas (avisa quando sair a de 2027)", "url": "https://www.gov.br/receitafederal/pt-br/assuntos/meu-imposto-de-renda/tabelas" }
   ]
 }

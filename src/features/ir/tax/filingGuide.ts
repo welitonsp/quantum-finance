@@ -7,6 +7,7 @@
  * nem substitui o programa oficial ou um contador.
  */
 import { formatBRL } from '../../../shared/types/money';
+import { payerLabel, type PayerIncome } from './payers';
 import { eligibleForPrivatePension, type AnnualInput, type AnnualResult } from './taxEngine';
 
 export interface GuideField {
@@ -36,7 +37,18 @@ export interface FilingGuide {
 const DISCLAIMER =
   'Guia de orientação: confira os nomes dos campos no programa da Receita do ano e informe só valores que constam nos seus documentos. Não substitui um contador.';
 
-export function buildFilingGuide(input: AnnualInput, result: AnnualResult | null): FilingGuide {
+function payerFields(payer: PayerIncome, prefix = ''): GuideField[] {
+  const source = 'Informe de rendimentos';
+  return [
+    { field: `${prefix}Rendimentos recebidos de pessoa jurídica`, valueCents: payer.taxableCents, source: `${source} da fonte pagadora` },
+    { field: `${prefix}Contribuição previdenciária oficial`, valueCents: payer.officialPensionCents, source },
+    { field: `${prefix}Imposto retido na fonte`, valueCents: payer.withholdingCents, source },
+    { field: `${prefix}13º salário`, valueCents: payer.decimoCents, source },
+    { field: `${prefix}IRRF sobre o 13º salário`, valueCents: payer.decimoWithholdingCents, source },
+  ];
+}
+
+export function buildFilingGuide(input: AnnualInput, result: AnnualResult | null, payers: readonly PayerIncome[] = []): FilingGuide {
   const best = result?.best ?? null;
   const model = best ? (best.model === 'complete' ? 'completa' : 'simplificada') : null;
   const dependents = input.dependents ?? 0;
@@ -76,13 +88,12 @@ export function buildFilingGuide(input: AnnualInput, result: AnnualResult | null
   incomeChecks.push({ level: 'info', text: 'Use uma linha por fonte pagadora, com o CNPJ do informe de rendimentos.' });
   sections.push({
     ficha: 'Rendimentos Tributáveis Recebidos de Pessoa Jurídica',
-    fields: [
-      { field: 'Rendimentos recebidos de pessoa jurídica', valueCents: input.taxableIncomeCents, source: 'Informe de rendimentos da fonte pagadora' },
-      { field: 'Contribuição previdenciária oficial', valueCents: official, source: 'Informe de rendimentos' },
-      { field: 'Imposto retido na fonte', valueCents: input.withholdingCents, source: 'Informe de rendimentos' },
-      { field: '13º salário', valueCents: decimo, source: 'Informe de rendimentos' },
-      { field: 'IRRF sobre o 13º salário', valueCents: decimoWithholding, source: 'Informe de rendimentos' },
-    ],
+    fields: payers.length > 1
+      ? payers.flatMap((payer, i) => payerFields(payer, `${payerLabel(i, payer.name)}: `))
+      : payerFields({
+        name: '', taxableCents: input.taxableIncomeCents, officialPensionCents: official,
+        withholdingCents: input.withholdingCents, decimoCents: decimo, decimoWithholdingCents: decimoWithholding,
+      }),
     checks: incomeChecks,
   });
 

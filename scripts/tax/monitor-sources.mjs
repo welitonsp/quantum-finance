@@ -50,8 +50,11 @@ function failureReason(error) {
 // HTTP 200 também pode trazer uma tela de erro. Validar sem alterar o texto usado no hash.
 function matchesDocument(id, text) {
   const normalized = text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toUpperCase();
-  if (id === 'RFB2026') {
-    return /\bTRIBUTACAO DE 2026\b/.test(normalized) &&
+  // A lista de tabelas muda quando a Receita publica a de um ano novo.
+  if (id === 'RFBTABELAS') return /\bTRIBUTACAO DE 2026\b/.test(normalized) && /\bTRIBUTACAO DE 2025\b/.test(normalized);
+  const table = id.match(/^RFB(\d{4})$/);
+  if (table) {
+    return new RegExp(`\\bTRIBUTACAO DE ${table[1]}\\b`).test(normalized) &&
       /\bBASE DE CALCULO\b.{0,80}\bALIQUOTA\b/.test(normalized);
   }
   // Usar a primeira lei do cabeçalho, não as referências a outras leis no corpo.
@@ -139,6 +142,9 @@ async function selfTest() {
   assert.equal(matchesDocument('L15270', 'Lei nº 15.270 Art. 10'), false);
   assert.equal(matchesDocument('RFB2026', 'Tributação de 2026 Base de cálculo Alíquota'), true);
   assert.equal(matchesDocument('RFB2026', 'Tributação de 2025 Base de cálculo Alíquota'), false);
+  assert.equal(matchesDocument('RFB2025', 'Tributação de 2025 Base de cálculo Alíquota'), true);
+  assert.equal(matchesDocument('RFBTABELAS', 'Tabelas Tributação de 2026 Tributação de 2025'), true);
+  assert.equal(matchesDocument('RFBTABELAS', 'Serviço indisponível'), false);
   assert.equal(matchesDocument('RFB2026', 'Serviço indisponível'), false);
   console.log('self-test ok');
 }
@@ -156,7 +162,7 @@ async function main() {
   if (changed.length) {
     lines.push('O texto destas fontes oficiais mudou desde a última verificação:', '');
     for (const id of changed) lines.push(`- [${byId[id].label}](${byId[id].url}) (\`${id}\`)`);
-    lines.push('', 'Revise o que mudou e, se a regra do IRPF foi alterada, atualize `docs/tax/RULE-REGISTRY.md`, `docs/tax/TEST-VECTORS.md` e `src/features/ir/tax/rules2026.ts` em um PR com fonte e vetor. O monitor não altera regras sozinho; mudança de layout da página também dispara este aviso.');
+    lines.push('', 'Revise o que mudou e, se a regra do IRPF foi alterada, atualize `docs/tax/RULE-REGISTRY.md`, `docs/tax/TEST-VECTORS.md` e o arquivo do ano em `src/features/ir/tax/` em um PR com fonte e vetor. O monitor não altera regras sozinho; mudança de layout da página também dispara este aviso.');
   }
   writeFileSync(reportPath, lines.join('\n'));
   console.log(`fontes: ${sources.length} · mudaram: ${changed.length} · falhas: ${failures.length}`);
