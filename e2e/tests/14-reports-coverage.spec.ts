@@ -1,7 +1,7 @@
 import { expect, test } from '../helpers/app';
 import { dismissOnboardingIfPresent } from '../helpers/onboarding';
 
-test('Análises inclui outros meses e não renderiza gráficos no modo privacidade', async ({ page, account }) => {
+test('Análises inclui outros meses e esconde só os valores', async ({ page, account }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const previous = new Date();
   previous.setDate(previous.getDate() - 40);
@@ -19,19 +19,18 @@ test('Análises inclui outros meses e não renderiza gráficos no modo privacida
   await expect(reports.getByText('#1 Mercado fictício anterior', { exact: true })).toBeVisible();
 
   const main = page.getByRole('main');
-  await page.getByRole('button', { name: 'Ativar modo privacidade', exact: true }).click();
-  await expect(main.getByText(/Dados ocultos pelo modo privacidade/)).toBeVisible();
-  await expect(main.getByRole('heading', { name: 'Relatórios', exact: true })).toBeVisible();
-  await expect(main.getByRole('tabpanel', { includeHidden: true })).toHaveCount(0);
-  await expect(main.getByText(/Mercado fictício anterior|75,00/)).toHaveCount(0);
+  await page.getByRole('button', { name: 'Esconder valores', exact: true }).click();
+  // A tela não recarrega: o período escolhido continua valendo.
+  await expect(reports.getByLabel('Período das despesas')).toHaveValue('90d');
+  await expect(reports.getByText('#1 Mercado fictício anterior', { exact: true })).toBeVisible();
+  await expect(main).not.toContainText('75,00');
 
-  await page.getByRole('button', { name: 'Desativar modo privacidade', exact: true }).click();
-  await reports.getByLabel('Período das despesas').selectOption('90d');
+  await page.getByRole('button', { name: 'Mostrar valores', exact: true }).click();
   await expect(reports.getByText('#1 Mercado fictício anterior', { exact: true })).toBeVisible();
 
   await page.getByRole('tab', { name: 'Tendências' }).click();
   await expect(main.getByRole('heading', { name: 'Evolução estimada dos saldos (6 meses)' })).toBeVisible();
-  await page.getByRole('button', { name: 'Ativar modo privacidade', exact: true }).click();
-  await expect(main.getByRole('tabpanel', { includeHidden: true })).toHaveCount(0);
-  await expect(main.getByText(/Evolução estimada dos saldos/)).toHaveCount(0);
+  await page.getByRole('button', { name: 'Esconder valores', exact: true }).click();
+  await expect(main.getByRole('heading', { name: 'Evolução estimada dos saldos (6 meses)' })).toBeVisible();
+  await expect(main).not.toContainText(/R\$\s*-?\d/);
 });

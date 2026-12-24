@@ -1,6 +1,5 @@
 import { useId, useRef, useState, type ChangeEvent } from 'react';
 import { ChartColumn, FileText, Upload } from 'lucide-react';
-import { usePrivacy } from '../../contexts/PrivacyContext';
 import { fromCentavos, type Centavos } from '../../shared/types/money';
 import AnnualPayrollPanel from './AnnualPayrollPanel';
 import AnnualPayrollReportPanel from './AnnualPayrollReportPanel';
@@ -270,11 +269,10 @@ export default function RemuneracaoPanel({ uid, mode = 'monthly', onOpenInIR, on
   onOpenInIR?: ((summary: AnnualTaxSummary) => void) | undefined;
   onSwitchMode?: ((mode: RemuneracaoMode) => void) | undefined;
 }) {
-  const { isPrivacyMode } = usePrivacy();
   const heading = useId();
   return <section aria-labelledby={heading} className="space-y-4 text-quantum-fg">
     <h2 id={heading} className={PAYROLL_SAVE_ENABLED ? 'sr-only' : 'text-base font-semibold'}>{mode === 'annual' ? 'Ficha financeira anual' : 'Contracheque mensal'}</h2>
     {!PAYROLL_SAVE_ENABLED && <p className="text-sm text-quantum-fgMuted">{mode === 'annual' ? 'Confira a ficha financeira anual do RHNet neste dispositivo.' : 'Confira o contracheque mensal do RHNet neste dispositivo.'} Nada é salvo ou lançado em Movimentações nesta etapa.</p>}
-    {isPrivacyMode ? <p className="text-sm">A conferência fica oculta no modo privacidade.</p> : <Reader key={`${uid}:${mode}`} uid={uid} mode={mode} onOpenInIR={onOpenInIR} onSwitchMode={onSwitchMode} />}
+    <Reader key={`${uid}:${mode}`} uid={uid} mode={mode} onOpenInIR={onOpenInIR} onSwitchMode={onSwitchMode} />
   </section>;
 }
