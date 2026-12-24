@@ -11,6 +11,7 @@ import { normalizeCategoryName, type UserCategory } from '../../shared/schemas/c
 import { TopTabs, ContextualAIButton, EmptyState } from '../../shared/components/ui';
 import { parseTxDate, todayLocalISO } from '../../shared/lib/txDate';
 import { moduleCard } from '../../shared/components/ui/ModuleLayout';
+import YearReviewPanel from './retrospective/YearReviewPanel';
 
 interface Props {
   transactions: Transaction[];
@@ -106,7 +107,7 @@ function CategoryBars({ items, max, strong = false }: {
 }
 
 export default function ReportsContent({ transactions, accounts, accountBalancesConfirmed, categories = [], coverage = 'complete', loadingMore, onLoadMore }: Props) {
-  const [activeTab,      setActiveTab]      = useState<'pareto' | 'tendencias'>('pareto');
+  const [activeTab,      setActiveTab]      = useState<'pareto' | 'tendencias' | 'retrospectiva'>('pareto');
   const [timeFilter,     setTimeFilter]     = useState<TimeFilter>('30d');
   const [expenseFilter,  setExpenseFilter]  = useState<ExpenseFilter>('all');
   const complete = coverage === 'complete';
@@ -246,10 +247,11 @@ export default function ReportsContent({ transactions, accounts, accountBalances
         <TopTabs
           ariaLabel="Análises"
           activeId={activeTab}
-          onChange={(id) => setActiveTab(id as 'pareto' | 'tendencias')}
+          onChange={(id) => setActiveTab(id as 'pareto' | 'tendencias' | 'retrospectiva')}
           tabs={[
             { id: 'pareto',     label: 'Análise Pareto (80/20)' },
             { id: 'tendencias', label: 'Tendências' },
+            { id: 'retrospectiva', label: 'Retrospectiva' },
           ]}
         />
       )}
@@ -334,6 +336,18 @@ export default function ReportsContent({ transactions, accounts, accountBalances
               </div>
             )}
           </div>
+        </div>
+      )}
+
+      {canShow && activeTab === 'retrospectiva' && (
+        <div role="tabpanel" id="tabpanel-retrospectiva" aria-labelledby="tab-retrospectiva" className="animate-in slide-in-from-bottom-4">
+          {complete ? (
+            <YearReviewPanel transactions={transactions} />
+          ) : (
+            <div className={`${moduleCard} p-4`}>
+              <p role="status" className="text-sm text-quantum-fgMuted">A retrospectiva precisa do histórico inteiro. Carregue todos os lançamentos para ver o ano.</p>
+            </div>
+          )}
         </div>
       )}
 
