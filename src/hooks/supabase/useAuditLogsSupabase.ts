@@ -28,6 +28,7 @@ const ENTITY_LABELS: Record<string, string> = {
   budgets: 'Orçamento',
   goals: 'Meta',
   debts: 'Dívida',
+  assets: 'Bem',
   recurring_tasks: 'Recorrente',
 };
 

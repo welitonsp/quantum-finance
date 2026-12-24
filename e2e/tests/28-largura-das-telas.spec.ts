@@ -51,6 +51,10 @@ async function seedEverything(account: TestAccount) {
       { name: 'Financiamento do carro', creditor: 'Banco Aurora', total_cents: 4_800_000, remaining_cents: 3_100_000, interest_rate: 0.0149, installments: 48, paid_installments: 17, due_day_of_month: 12, start_date: monthDate(1, -17), category: 'financiamento' },
       { name: 'Empréstimo pessoal', creditor: 'Banco Serra', total_cents: 900_000, remaining_cents: 420_000, interest_rate: 0.0235, installments: 24, paid_installments: 13, due_day_of_month: 20, start_date: monthDate(1, -13), category: 'emprestimo' },
     ]),
+    account.seed('assets', [
+      { name: 'Apartamento fictício', kind: 'imovel', value_cents: 32_000_000, valued_on: monthDate() },
+      { name: 'Carro fictício', kind: 'veiculo', value_cents: 5_400_000, valued_on: monthDate() },
+    ]),
     account.seed('goals', [
       { name: 'Reserva de emergência', target_cents: 3_000_000, current_cents: 1_250_000, deadline: monthDate(1, 14) },
       { name: 'Viagem', target_cents: 800_000, current_cents: 310_000, deadline: monthDate(1, 7) },

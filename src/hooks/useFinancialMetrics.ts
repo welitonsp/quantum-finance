@@ -18,9 +18,9 @@ import { parseTxDate } from '../shared/lib/txDate';
 export interface FinancialMetrics {
   receita:           number;
   despesa:           number;
-  /** Saldo líquido das contas de ativos (corrente + poupança + investimento) em reais */
+  /** Contas de ativos (corrente + poupança + investimento) mais os bens cadastrados, em reais */
   ativos:            number;
-  /** Saldo líquido das contas de ativos em centavos inteiros — fonte canônica para GoalsPanel */
+  /** Saldo líquido das contas de ativos em centavos inteiros — sem os bens; fonte canônica para GoalsPanel */
   ativosCents:       number;
   /** Soma absoluta das contas de passivos (cartão + dívida) */
   passivos:          number;
@@ -195,6 +195,11 @@ export function computeFinancialMetrics(
    * e não do mês visto no topo (QF-06). Sem ele, usa o mês informado acima.
    */
   reserveReference?: { month: number; year: number },
+  /**
+   * Bens (casa, carro) em centavos. Contam no patrimônio e no endividamento;
+   * nunca na reserva nem em `ativosCents`, que são dinheiro disponível.
+   */
+  assetsCents = 0,
 ): FinancialMetrics {
   // ── 1. Receitas, despesas e custos fixos das transações ────────────────
   let receita = new Decimal(0);
@@ -263,8 +268,11 @@ export function computeFinancialMetrics(
     passivos = passivos.plus(new Decimal(Math.abs(Math.trunc(debtsRemainingCents))));
   }
 
+  // ── 2d. Bens: riqueza que não é dinheiro disponível ───────────────────
+  const ativosComBens = ativos.plus(Math.max(0, Math.trunc(assetsCents)));
+
   // ── 3. KPIs derivados ─────────────────────────────────────────────────
-  const patrimonioLiquido = ativos.minus(passivos);
+  const patrimonioLiquido = ativosComBens.minus(passivos);
 
   const taxaPoupanca = receita.greaterThan(0)
     ? receita.minus(despesa).dividedBy(receita).times(100)
@@ -272,7 +280,7 @@ export function computeFinancialMetrics(
 
   // Endividamento = passivos / (ativos + passivos) * 100
   // Mede % do capital total comprometido com dívidas
-  const totalCapital = ativos.plus(passivos);
+  const totalCapital = ativosComBens.plus(passivos);
   const endividamento = totalCapital.greaterThan(0)
     ? passivos.dividedBy(totalCapital).times(100)
     : new Decimal(0);
@@ -296,7 +304,7 @@ export function computeFinancialMetrics(
   return {
     receita:           fromCentavos(receita.toNumber()),
     despesa:           fromCentavos(despesa.toNumber()),
-    ativos:            fromCentavos(ativos.toNumber()),
+    ativos:            fromCentavos(ativosComBens.toNumber()),
     ativosCents:       ativos.toDecimalPlaces(0, Decimal.ROUND_FLOOR).toNumber(),
     passivos:          fromCentavos(passivos.toNumber()),
     patrimonioLiquido: fromCentavos(patrimonioLiquido.toNumber()),
@@ -328,6 +336,7 @@ export function useFinancialMetrics(
   currentYear?: number,
   cardOpenInvoicesCents?: number,
   debtsRemainingCents?: number,
+  assetsCents = 0,
 ): UseFinancialMetricsReturn {
   // Mês civil de hoje: base da reserva, que não muda com o mês visto no topo.
   const now = new Date();
@@ -344,12 +353,13 @@ export function useFinancialMetrics(
       return computeFinancialMetrics(
         transactions ?? [], accounts, currentMonth, currentYear, cardOpenInvoicesCents, debtsRemainingCents,
         { month: todayMonth, year: todayYear },
+        assetsCents,
       );
     } catch (err) {
       logSanitizedFirebaseError('financial_metrics_compute', err);
       return null;
     }
-  }, [uid, transactions, accounts, currentMonth, currentYear, cardOpenInvoicesCents, debtsRemainingCents, todayMonth, todayYear]);
+  }, [uid, transactions, accounts, currentMonth, currentYear, cardOpenInvoicesCents, debtsRemainingCents, todayMonth, todayYear, assetsCents]);
 
   return {
     metrics,

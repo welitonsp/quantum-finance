@@ -6,7 +6,6 @@
 
 **Decisões**
 
-- [ ] **Bens em Patrimônio.** Um financiamento entra como dívida, mas o app não registra o valor do bem, e o patrimônio líquido fica menor do que é. Decidir se o app passa a registrar bens.
 - [ ] **Chave do app Atalhos.** Decidir se o painel da chave sai de Configurações (#1157), já que a escolha foi colar o texto do SMS em Cartões (#1158).
 - [ ] **Vídeo institucional.** Dar a opinião sobre a versão de 10 segundos.
 

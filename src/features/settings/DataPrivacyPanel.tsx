@@ -50,6 +50,7 @@ const COLLECTION_LABELS: Record<string, string> = {
   budgets: 'Orçamentos',
   goals: 'Metas',
   debts: 'Dívidas',
+  assets: 'Bens',
   recurring_tasks: 'Recorrências',
   recurring_execution_links: 'Execuções de recorrências',
   planning_history: 'Histórico de planejamento',
