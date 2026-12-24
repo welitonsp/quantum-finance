@@ -1,5 +1,5 @@
 import type { Transaction } from '../shared/types/transaction';
-import { budgetFlowCents, getTransactionAbsCentavos, isCardRefund, isIncome, isExpense, isInvoicePayment } from './transactionUtils';
+import { budgetFlowCents, getTransactionAbsCentavos, isCardPixBridge, isCardRefund, isIncome, isExpense, isInvoicePayment } from './transactionUtils';
 import { fromCentavos } from '../shared/types/money';
 
 /**
@@ -70,6 +70,7 @@ export function computeMonthlyReport(
     const cents = budgetFlowCents(tx);
     const refund = isCardRefund(tx);
     if (tx.type === 'transferencia') { transferCount++; continue; }
+    if (isCardPixBridge(tx)) continue;
     if (isIncome(tx.type) && !refund) { incomeCents  += cents; }
     if (refund || (isExpense(tx.type) && !isInvoicePayment(tx))) {
       expenseCents += cents;

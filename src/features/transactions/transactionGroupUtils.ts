@@ -6,6 +6,7 @@ import {
   getTransactionAbsCentavos,
   isIncome as checkIncome,
   isExpense as checkExpense,
+  isCardPixBridge,
   isCardRefund,
   isInvestmentMovement,
 } from '../../utils/transactionUtils';
@@ -13,7 +14,7 @@ import {
 // ─── Tipos exportados ─────────────────────────────────────────────────────────
 
 export type TransactionTotalSource = Pick<Transaction, 'type' | 'value_cents' | 'value' | 'schemaVersion'>
-  & Partial<Pick<Transaction, 'category' | 'description' | 'cardId' | 'paidInvoiceMonth'>>;
+  & Partial<Pick<Transaction, 'category' | 'description' | 'cardId' | 'paidInvoiceMonth' | 'source'>>;
 
 export interface Group {
   key:           string;
@@ -43,6 +44,8 @@ export function calculateTransactionTotalsCents(transactions: TransactionTotalSo
       else if (checkIncome(tx.type)) investedCents -= cents;
       return;
     }
+    // Pix pago com o cartão: a compra está na fatura e o par da conta se anula.
+    if (isCardPixBridge(tx)) return;
     // Estorno de cartão abate as saídas; transferência entre contas próprias não é nenhum dos dois.
     if (isCardRefund(tx))           totalOutCents -= cents;
     else if (checkIncome(tx.type))       totalInCents  += cents;

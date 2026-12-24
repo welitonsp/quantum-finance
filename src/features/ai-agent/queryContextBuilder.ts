@@ -13,7 +13,7 @@
 import type { AgentIntent } from '../../shared/schemas/agentSchemas';
 import type { Transaction, ModuleBalances } from '../../shared/types/transaction';
 import { formatBRL, toCentavos } from '../../shared/types/money';
-import { budgetFlowCents, isCardRefund } from '../../utils/transactionUtils';
+import { budgetFlowCents, isCardPixBridge, isCardRefund } from '../../utils/transactionUtils';
 
 function fmtReais(reais: number): string {
   return reais.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -71,6 +71,7 @@ function buildMonthContext(transactions: Transaction[]): string | null {
   let totalIncome = 0;
 
   for (const tx of monthTxs) {
+    if (isCardPixBridge(tx)) continue;
     const cents = budgetFlowCents(tx);
     if (isCardRefund(tx) || tx.type === 'saida' || tx.type === 'despesa') {
       const cat = tx.category ?? 'Outros';
@@ -110,7 +111,7 @@ function buildCashflowContext(
 
   const monthlyExpenses = months.map(ym =>
     transactions
-      .filter(tx => (tx.date ?? '').startsWith(ym) && (isCardRefund(tx) || tx.type === 'saida' || tx.type === 'despesa'))
+      .filter(tx => (tx.date ?? '').startsWith(ym) && !isCardPixBridge(tx) && (isCardRefund(tx) || tx.type === 'saida' || tx.type === 'despesa'))
       .reduce((sum, tx) => sum + budgetFlowCents(tx), 0),
   );
 

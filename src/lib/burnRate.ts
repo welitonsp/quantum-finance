@@ -1,5 +1,5 @@
 import type { Transaction } from '../shared/types/transaction';
-import { budgetFlowCents, isCardRefund, isConsumptionExpense, isIncome } from '../utils/transactionUtils';
+import { budgetFlowCents, isCardPixBridge, isCardRefund, isConsumptionExpense, isIncome } from '../utils/transactionUtils';
 
 /**
  * Ritmo de gasto do mês e projeção até o fim do mês (centavos inteiros).
@@ -59,7 +59,7 @@ export function computeBurnRate(
 
   for (const tx of transactions) {
     const p = ym(tx.date as string | undefined);
-    if (!p) continue;
+    if (!p || isCardPixBridge(tx)) continue;
     const idx = monthIndex(p.y, p.m);
     const cents = budgetFlowCents(tx);
     const spending = isConsumptionExpense(tx) || isCardRefund(tx);

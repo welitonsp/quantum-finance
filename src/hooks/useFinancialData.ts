@@ -1,7 +1,7 @@
 import { useState, useMemo } from 'react';
 import Decimal from 'decimal.js';
 import type { Transaction, Account, ModuleBalances, CategoryDataPoint } from '../shared/types/transaction';
-import { budgetFlowCents, budgetFlowDirection, isCardRefund, isIncome as checkIncome, isExpense as checkExpense, isInvoicePayment, isInvestmentMovement, isTransfer } from '../utils/transactionUtils';
+import { budgetFlowCents, budgetFlowDirection, isCardPixBridge, isCardRefund, isIncome as checkIncome, isExpense as checkExpense, isInvoicePayment, isInvestmentMovement, isTransfer } from '../utils/transactionUtils';
 import type { DashboardTotals } from './supabase/useDashboardTotalsSupabase';
 import { getTransactionCentavos } from '../utils/transactionUtils';
 import { fromCentavos, type Centavos } from '../shared/types/money';
@@ -119,7 +119,7 @@ export function useFinancialData(
         // Aplicação e resgate não são receita nem despesa do mês (mesma regra do
         // dashboard_totals); o saldo acumulado acima continua contando o caixa.
         if (txDate && txDate.getMonth() + 1 === currentMonth && txDate.getFullYear() === currentYear
-          && !isInvestmentMovement(tx)) {
+          && !isInvestmentMovement(tx) && !isCardPixBridge(tx)) {
           if (isCardRefund(tx)) despesasMes = despesasMes.minus(val);
           else if (isIncome)    receitasMes = receitasMes.plus(val);
           else if (!isInvPay)   despesasMes = despesasMes.plus(val);
@@ -173,7 +173,7 @@ export function useFinancialData(
     const map: Record<string, number> = {};
     displayedTransactions.forEach(tx => {
       const refund = isCardRefund(tx);
-      if (refund || (checkExpense(tx.type) && !isInvoicePayment(tx))) {
+      if (refund || (checkExpense(tx.type) && !isInvoicePayment(tx) && !isCardPixBridge(tx))) {
         const cat = tx.category || 'Diversos';
         const current = map[cat] ? new Decimal(map[cat]) : new Decimal(0);
         const val = new Decimal(Math.abs(txValueCents(tx)));

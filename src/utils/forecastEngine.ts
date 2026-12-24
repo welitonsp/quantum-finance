@@ -1,7 +1,7 @@
 // Forecast Engine — Deterministic, immutable, UTC-strict, float-safe
 import { todayLocalISO } from '../shared/lib/txDate';
 import type { Transaction } from '../shared/types/transaction';
-import { isIncome as isIncomeStr, isCardRefund, isConsumptionExpense } from './transactionUtils';
+import { isIncome as isIncomeStr, isCardPixBridge, isCardRefund, isConsumptionExpense } from './transactionUtils';
 import { addCentavos, absCentavos, fromCentavos, toCentavos, type Centavos } from '../shared/types/money';
 
 // ─── Public types ─────────────────────────────────────────────────────────────
@@ -76,7 +76,7 @@ export function calculateForecast(
   const todayStr = todayLocalISO(now);
 
   // ── 1. Immutable sort (chronological) ─────────────────────────────────────
-  const sorted = [...transactions].sort((a, b) =>
+  const sorted = transactions.filter(tx => !isCardPixBridge(tx)).sort((a, b) =>
     (a.date ?? '').localeCompare(b.date ?? ''),
   );
 

@@ -97,5 +97,32 @@ begin
   end if;
 end $$;
 
+-- Pix pago com o cartão (junho/2026): o par do extrato não é receita nem gasto;
+-- a compra na fatura é. Lançamento manual com o mesmo texto continua contando.
+reset role;
+insert into public.transactions (user_id, description, value_cents, type, category, date, card_id, source) values
+  ('00000000-0000-0000-0000-0000000000e1', 'CREDITO LIBERAD PIX 7745', 28000, 'entrada', 'Diversos', '2026-06-06', null, 'ofx'),
+  ('00000000-0000-0000-0000-0000000000e1', 'PIX CARTAO WALDIR 03 04',  28000, 'saida',   'Diversos', '2026-06-06', null, 'ofx'),
+  ('00000000-0000-0000-0000-0000000000e1', 'CREDITO LIBERAD PIX 7745', 51500, 'entrada', 'Diversos', '2026-06-07', null, 'ofx'),
+  ('00000000-0000-0000-0000-0000000000e1', 'EST CRED LIB PIX 7745',    51500, 'saida',   'Diversos', '2026-06-07', null, 'ofx'),
+  ('00000000-0000-0000-0000-0000000000e1', 'PIX WALDIR WERLEI DE CA',  28000, 'saida',   'Outros',   '2026-06-03', '00000000-0000-0000-0000-00000000c0e1', 'pdf'),
+  ('00000000-0000-0000-0000-0000000000e1', 'Pix cartão do João',        1000, 'saida',   'Outros',   '2026-06-08', null, 'manual'),
+  ('00000000-0000-0000-0000-0000000000e1', 'PIX TRANSF WALDIR 03 04',   2000, 'saida',   'Outros',   '2026-06-09', null, 'ofx');
+set local role authenticated;
+do $$
+declare
+  r record;
+begin
+  perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000e1', true);
+  select * into r from public.dashboard_totals('2026-06-01', '2026-06-30');
+  if r.income_cents <> 0 or r.expense_cents <> 31000 then
+    raise exception 'FALHA: Pix no cartão: receita % (esperado 0), despesa % (esperado 31000)', r.income_cents, r.expense_cents;
+  end if;
+  -- 452555 − 28000 − 1000 − 2000: o par se anula no líquido
+  if r.net_all_cents <> 421555 then
+    raise exception 'FALHA: líquido com Pix no cartão % (esperado 421555)', r.net_all_cents;
+  end if;
+end $$;
+
 rollback;
 \echo 'rls_totais_do_painel: OK'

@@ -3,7 +3,7 @@ import { useMemo } from 'react';
 import type { Transaction, RecurringTask } from '../shared/types/transaction';
 import { formatBRL, toCentavos } from '../shared/types/money';
 import type { Centavos } from '../shared/types/money';
-import { budgetFlowDirection, getTransactionCentavos, isCardRefund, isInvoicePayment } from '../utils/transactionUtils';
+import { budgetFlowDirection, getTransactionCentavos, isCardPixBridge, isCardRefund, isInvoicePayment } from '../utils/transactionUtils';
 import type { TimeRange } from './useFinancialData';
 import { parseTxDate, todayLocalISO } from '../shared/lib/txDate';
 import { recurringCents } from '../lib/recurringSummary';
@@ -38,10 +38,10 @@ function txCents(tx: Transaction): number {
 }
 
 function isExpense(tx: Transaction): boolean {
-  return isCardRefund(tx) || ((tx.type === 'saida' || tx.type === 'despesa') && !isInvoicePayment(tx));
+  return isCardRefund(tx) || ((tx.type === 'saida' || tx.type === 'despesa') && !isInvoicePayment(tx) && !isCardPixBridge(tx));
 }
 function isIncome(tx: Transaction): boolean {
-  return (tx.type === 'entrada' || tx.type === 'receita') && !isCardRefund(tx);
+  return (tx.type === 'entrada' || tx.type === 'receita') && !isCardRefund(tx) && !isCardPixBridge(tx);
 }
 
 function groupByCat(txs: Transaction[]): Record<string, number> {
