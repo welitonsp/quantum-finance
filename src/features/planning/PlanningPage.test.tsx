@@ -9,6 +9,10 @@ vi.mock('../../hooks/useTransactions', () => ({ useTransactions: () => ({ transa
 vi.mock('../../hooks/useAccounts', () => ({ useAccounts: () => ({ accounts: [] }) }));
 vi.mock('../../hooks/useFinancialMetrics', () => ({ useFinancialMetrics: () => ({ metrics: null }) }));
 vi.mock('../../components/BudgetWidget', () => ({ default: () => null }));
+vi.mock('../../hooks/useBudgets', () => ({
+  currentMonthStr: () => '2026-12',
+  useBudgets: () => ({ budgets: [], insights: [], loading: false, addBudget: vi.fn(), removeBudget: vi.fn(), updateBudget: vi.fn() }),
+}));
 vi.mock('../../components/GoalsPanel', () => ({ default: () => null }));
 
 import PlanningPage from './PlanningPage';
@@ -19,5 +23,13 @@ describe('PlanningPage — atalho para Remuneração', () => {
     expect(screen.queryByText('Conferência do RHNet')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Abrir Remuneração/ }));
     expect(setCurrentPage).toHaveBeenCalledWith('remuneracao');
+  });
+});
+
+describe('PlanningPage — plano do mês', () => {
+  it('mostra o plano do mês no topo, antes dos orçamentos', () => {
+    render(<PlanningPage uid="uid-ficticio" />);
+    expect(screen.getByTestId('month-plan')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Plano de dezembro/ })).toBeInTheDocument();
   });
 });

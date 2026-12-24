@@ -62,7 +62,9 @@ const BUDGET_OPTIONS = {
 } as const;
 
 export function useBudgetStoreSupabase(uid: string): BudgetStore {
-  const { items, loading, refresh } = useSupabaseTable<BudgetRow, Budget>(uid, BUDGET_OPTIONS);
+  // Depois de gravar, recarrega todas as telas abertas que leem os orçamentos
+  // (o Plano do mês e Orçamentos por categoria ficam na mesma página).
+  const { items, loading, refreshEverywhere: refresh } = useSupabaseTable<BudgetRow, Budget>(uid, BUDGET_OPTIONS);
 
   const addBudget = useCallback(async (data: BudgetWriteData): Promise<void> => {
     if (!uid) return;
