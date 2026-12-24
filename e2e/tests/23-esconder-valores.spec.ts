@@ -7,7 +7,7 @@ import type { Page } from '@playwright/test';
 const PAGES = [
   'dashboard', 'hoje-metas', 'hoje-saude', 'hoje-projecoes', 'history', 'accounts', 'cards', 'contas-a-pagar',
   'copilot', 'anti-tarifa', 'reports', 'timeline', 'calendar', 'remuneracao', 'remuneracao-anual', 'ir',
-  'planning', 'debts', 'gemelo', 'simulation', 'purchase-simulator', 'shared-finance', 'shopping', 'patrimonio',
+  'planning', 'debts', 'gemelo', 'simulation', 'purchase-simulator', 'shared-finance', 'shopping', 'patrimonio', 'investimentos',
 ];
 
 async function seedMoney(account: TestAccount) {
@@ -24,6 +24,11 @@ async function seedMoney(account: TestAccount) {
     { description: 'Tarifa pacote serviços', category: 'Tarifas Bancárias', value_cents: 4567, date: monthDate(1, month), account_id },
     { description: 'Compra no cartão', category: 'Lazer', value_cents: 34567, date: monthDate(1, month), card_id: card!.id as string },
   ]));
+  const [fund] = await account.seed('accounts', [{ name: 'Fundo fictício', type: 'investimento', balance_cents: 490123, opening_date: monthDate(0, -2) }]);
+  await account.seed('account_reconciliations', [[-1, 501234], [0, 512345]].map(([offset, statement_cents]) => {
+    const reference_date = monthDate(0, offset);
+    return { account_id: fund!.id as string, month: reference_date.slice(0, 7), reference_date, statement_cents, computed_cents: 0 };
+  }));
   const month = monthDate().slice(0, 7);
   await account.seed('budgets', [{ category: 'Alimentação', month, target_cents: 150075 }]);
   await account.seed('goals', [{ name: 'Viagem fictícia', target_cents: 654321, current_cents: 234567, deadline: monthDate(1, 8) }]);

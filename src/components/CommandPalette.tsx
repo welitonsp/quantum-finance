@@ -27,7 +27,7 @@ const NAV_IDS = new Set([
   'go-dashboard','go-history','go-reports','go-accounts','go-cards',
   'go-recurring','go-contas-a-pagar','go-debts','go-simulation','go-ir',
   'go-shopping','go-purchase-simulator','go-shared-finance',
-  'go-quantum','go-anti-tarifa','go-timeline','go-planning','go-remuneracao','go-remuneracao-anual','go-patrimonio','go-copilot','go-cofre','go-calendar',
+  'go-quantum','go-anti-tarifa','go-timeline','go-planning','go-remuneracao','go-remuneracao-anual','go-patrimonio','go-investimentos','go-copilot','go-cofre','go-calendar',
 ]);
 
 interface BuildCommandsArgs {
@@ -65,6 +65,9 @@ function buildCommands({ navigate, togglePrivacy, isPrivacyMode, onNewTransactio
     { id: 'go-remuneracao', label: PAGE_NAMES.remuneracao, description: 'Em Remuneração: conferir o contracheque mensal do RHNet', icon: Banknote,     shortcut: null,    group: 'Navegar',  action: () => go('remuneracao') },
     { id: 'go-remuneracao-anual', label: PAGE_NAMES['remuneracao-anual'], description: 'Em Remuneração: ficha financeira anual do RHNet', icon: Banknote,     shortcut: null,    group: 'Navegar',  action: () => go('remuneracao-anual') },
     { id: 'go-patrimonio', label: PAGE_NAMES.patrimonio, description: 'O que você tem e o que você deve', icon: Wallet,       shortcut: null,    group: 'Navegar',  action: () => go('patrimonio') },
+    ...(DATA_BACKEND === 'supabase'
+      ? [{ id: 'go-investimentos', label: PAGE_NAMES.investimentos, description: 'Quanto rendeu cada investimento por período', icon: TrendingUp, shortcut: null, group: 'Navegar', action: () => go('investimentos') }]
+      : []),
     { id: 'go-copilot', label: PAGE_NAMES.copilot, description: 'Análises locais e ferramentas de IA', icon: BrainCircuit, shortcut: null,    group: 'Navegar',  action: () => go('copilot') },
     { id: 'go-cofre', label: PAGE_NAMES.cofre, description: 'Cofre: LGPD, auditoria, permissões da IA e histórico',         icon: ShieldCheck,  shortcut: null,    group: 'Navegar',  action: () => go('cofre') },
     { id: 'go-calendar', label: PAGE_NAMES.calendar, description: 'Vencimentos, fechamentos de cartão e prazos de metas', icon: CalendarDays, shortcut: null,    group: 'Navegar',  action: () => go('calendar') },

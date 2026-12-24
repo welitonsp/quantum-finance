@@ -4,6 +4,7 @@ import { useState, useMemo, useId, useEffect, useRef } from 'react';
 import toast from 'react-hot-toast';
 import { Plus, Building2, PiggyBank, TrendingUp, CreditCard, Landmark, Trash2, Wallet, Pencil, ClipboardCheck, Loader2, ScrollText, Info } from 'lucide-react';
 import { useAccounts } from '../../hooks/useAccounts';
+import { useOptionalNavigation } from '../../contexts/NavigationContext';
 import { logSanitizedFirebaseError } from '../../shared/lib/firebaseErrorHandling';
 import Decimal from 'decimal.js';
 import { formatCurrency } from '../../utils/formatters';
@@ -21,7 +22,8 @@ import { ModuleEmpty, SummaryTile, SummaryTiles, moduleCard, modulePrimaryButton
 
 // Fechamento do mês só existe no Supabase (RPC reconcile_account), para contas de ativo.
 const CAN_RECONCILE = DATA_BACKEND === 'supabase';
-const RECONCILABLE_TYPES = new Set<Account['type']>(['corrente', 'poupanca', 'investimento']);
+// Investimento informa o saldo na tela Investimentos: lá a diferença é rendimento, não erro.
+const RECONCILABLE_TYPES = new Set<Account['type']>(['corrente', 'poupanca']);
 
 /**
  * Lê o valor de um <input type="number">. O navegador sempre entrega esse
@@ -79,6 +81,7 @@ export default function AccountsManager({
   uid, liabilitiesCoverage, cardInvoiceCents = 0, debtsRemainingCents = 0, transactions, historyCoverage = 'loading', cards,
 }: Props) {
   const { accounts, loadingAccounts, accountsLoadFailed, addAccount, updateAccount, removeAccount, manualCashReviewRevision, accountBalanceSnapshot } = useAccounts(uid, true);
+  const navigation = useOptionalNavigation();
   const fieldId = useId();
   const [isModalOpen,     setIsModalOpen]     = useState(false);
   const [accountToDelete, setAccountToDelete] = useState<Account | null>(null);
@@ -328,7 +331,7 @@ export default function AccountsManager({
               const calculated = calculatedBalance(acc);
               const unavailable = accountBalanceSnapshot !== undefined && calculated === undefined;
               const canCompare = acc.type === 'corrente' || acc.type === 'poupanca';
-              const hasStatement = transactions && STATEMENT_TYPES.has(acc.type) && acc.openingBalance !== undefined && calculated !== undefined;
+              const hasStatement = transactions && STATEMENT_TYPES.has(acc.type) && !acc.informedOn && acc.openingBalance !== undefined && calculated !== undefined;
               return (
                 <li key={acc.id} className="p-4">
                   <div className="flex items-center gap-3">
@@ -337,7 +340,9 @@ export default function AccountsManager({
                     </div>
                     <div className="min-w-0 flex-1">
                       <h2 className="break-words text-sm font-semibold leading-tight text-quantum-fg">{acc.name}</h2>
-                      <p className="mt-0.5 text-xs text-quantum-fgMuted">{TYPE_LABELS[acc.type] ?? acc.type}</p>
+                      <p className="mt-0.5 text-xs text-quantum-fgMuted">
+                        {TYPE_LABELS[acc.type] ?? acc.type}{acc.informedOn && `, saldo informado em ${formatIsoDateBR(acc.informedOn)}`}
+                      </p>
                     </div>
                     {unavailable
                       ? <p className="shrink-0 text-sm font-semibold text-quantum-fgMuted">Indisponível</p>
@@ -362,6 +367,16 @@ export default function AccountsManager({
                         className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-quantum-accent"
                       >
                         <ScrollText className="h-4 w-4" aria-hidden="true" /> Ver extrato
+                      </button>
+                    )}
+                    {CAN_RECONCILE && acc.type === 'investimento' && navigation && (
+                      <button
+                        type="button"
+                        onClick={() => navigation.setCurrentPage('investimentos')}
+                        aria-label={`Ver rentabilidade de ${acc.name}`}
+                        className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-quantum-accent"
+                      >
+                        <TrendingUp className="h-4 w-4" aria-hidden="true" /> Ver rentabilidade
                       </button>
                     )}
                     <details className="min-w-0 open:basis-full">

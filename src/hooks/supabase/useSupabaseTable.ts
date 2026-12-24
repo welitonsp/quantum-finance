@@ -204,7 +204,7 @@ const localListeners = new Map<string, Set<() => void>>();
  * categoria criada em Configurações não chegou a Movimentações até recarregar a
  * página). Quem grava avisa aqui; as leituras pedidas juntas viram uma só (sharedRead).
  */
-function listenLocalChanges(name: string, onChange: () => void): () => void {
+export function listenLocalChanges(name: string, onChange: () => void): () => void {
   let listeners = localListeners.get(name);
   if (!listeners) { listeners = new Set(); localListeners.set(name, listeners); }
   const own = () => onChange();

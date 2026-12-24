@@ -10,6 +10,7 @@ export const PAGE_NAMES = {
   recurring: 'Despesas Fixas',
   'contas-a-pagar': 'Contas a pagar',
   patrimonio: 'Patrimônio',
+  investimentos: 'Investimentos',
   planning: 'Planejamento',
   debts: 'Dívidas',
   gemelo: 'Gêmeo Financeiro',

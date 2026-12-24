@@ -83,6 +83,7 @@ const WORKSPACE_TABS = [
   [
     tab('reports'), tab('timeline'), tab('calendar'),
   ],
+  ...(DATA_BACKEND === 'supabase' ? [[tab('patrimonio'), tab('investimentos')]] : []),
   // Imposto de Renda vive dentro de Remuneração (decisão do owner, 16/12/2026).
   [
     tab('remuneracao'), tab('remuneracao-anual'), tab('ir'),
@@ -129,6 +130,7 @@ const TimelinePage      = lazy(() => import('./features/timeline/TimelinePage'))
 const PlanningPage      = lazy(() => import('./features/planning/PlanningPage'));
 const RemuneracaoPage   = lazy(() => import('./features/remuneracao/RemuneracaoPage'));
 const PatrimonioPage    = lazy(() => import('./features/patrimonio/PatrimonioPage'));
+const InvestmentsPage   = lazy(() => import('./features/investments/InvestmentsPage'));
 const CopilotPage       = lazy(() => import('./features/copilot/CopilotPage'));
 const GovernancePage    = lazy(() => import('./features/governance/GovernancePage'));
 const CalendarPage      = lazy(() => import('./features/calendar/CalendarPage'));
@@ -203,7 +205,7 @@ const PAGE_GROUP_LABELS: Record<string, string> = {
   planning: 'Planejamento', debts: 'Planejamento', simulation: 'Planejamento', gemelo: 'Planejamento', 'purchase-simulator': 'Planejamento',
   cofre: 'Governança', 'cofre-ia': 'Governança', 'cofre-privacidade': 'Governança', 'shared-finance': 'Governança',
   shopping: 'Compras',
-  patrimonio: 'Patrimônio',
+  patrimonio: 'Patrimônio', investimentos: 'Patrimônio',
   remuneracao: 'Remuneração', 'remuneracao-anual': 'Remuneração', ir: 'Remuneração',
 };
 function pageGroupLabel(page: string): string {
@@ -767,6 +769,9 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                 {renderedPage === 'remuneracao-anual' && <RemuneracaoPage uid={safeUID} mode="annual" />}
                 {renderedPage === 'ir'          && <IRPage key={safeUID} uid={safeUID} />}
                 {renderedPage === 'patrimonio' && <PatrimonioPage uid={safeUID} cardInvoiceCents={totalFaturaCents} liabilitiesCoverage={accountsLiabilitiesCoverage} />}
+                {renderedPage === 'investimentos' && DATA_BACKEND === 'supabase' && (
+                  <InvestmentsPage uid={safeUID} transactions={allTransactions} historyCoverage={historyCoverage} onAddTransaction={add} />
+                )}
                 {(governanceView || renderedPage === 'shared-finance') && (
                   <>
                     {governanceView && <GovernancePage view={governanceView} uid={safeUID} onOpenCategories={() => setIsSettingsOpen(true)} />}
