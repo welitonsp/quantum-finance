@@ -36,6 +36,7 @@ async function seedMoney(account: TestAccount) {
     name: 'Empréstimo fictício', total_cents: 543210, remaining_cents: 321098, interest_rate: 0.0185,
     installments: 12, paid_installments: 4, due_day_of_month: 12, start_date: monthDate(1, -4), category: 'emprestimo',
   }]);
+  await account.seed('assets', [{ name: 'Casa fictícia', kind: 'imovel', value_cents: 23456789, valued_on: monthDate() }]);
   await account.seed('recurring_tasks', [{
     description: 'Aluguel fictício', value_cents: 178900, category: 'Moradia', type: 'saida', frequency: 'mensal',
     due_day: 20, start_date: monthDate(20), auto_post: false,

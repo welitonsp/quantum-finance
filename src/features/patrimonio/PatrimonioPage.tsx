@@ -9,6 +9,9 @@ import { useAccounts } from '../../hooks/useAccounts';
 import { useCreditCards } from '../../hooks/useCreditCards';
 import { useDebts } from '../../hooks/useDebts';
 import { useGoals } from '../../hooks/useGoals';
+import { sumAssetsCents, useAssets } from '../../hooks/useAssets';
+import { DATA_BACKEND } from '../../shared/config/backend';
+import AssetsSection from './AssetsSection';
 import { formatBRL } from '../../shared/types/money';
 import type { AccountsLiabilitiesCoverage } from '../transactions/accountsNetWorth';
 import type { Centavos } from '../../shared/types/money';
@@ -19,7 +22,7 @@ interface Props {
   uid: string;
   /** Faturas a pagar de todos os cartões, já calculadas com os lançamentos. */
   cardInvoiceCents: Centavos;
-  /** Só com 'complete' as faturas e dívidas estão confirmadas. */
+  /** Só com 'complete' as faturas, as dívidas e os bens estão confirmados. */
   liabilitiesCoverage: AccountsLiabilitiesCoverage;
 }
 
@@ -29,13 +32,17 @@ export default function PatrimonioPage({ uid, cardInvoiceCents, liabilitiesCover
   const { cards, loading: loadingCards } = useCreditCards(uid);
   const { debts, loading: loadingDebts } = useDebts(uid);
   const { goals, loading: loadingGoals } = useGoals(uid);
+  const assetStore = useAssets(uid);
+  const { assets } = assetStore;
 
   const loading = loadingAccounts || loadingCards || loadingDebts || loadingGoals;
 
-  const totalAssetsCents = useMemo<Centavos>(
+  const accountsCents = useMemo<Centavos>(
     () => accounts.reduce((acc, a) => acc + a.balance, 0) as Centavos,
     [accounts],
   );
+  // Bens contam no patrimônio, mas não no saldo das contas.
+  const totalAssetsCents = (accountsCents + sumAssetsCents(assets)) as Centavos;
 
   const activeDebts = useMemo(() => debts.filter(d => d.active), [debts]);
 
@@ -58,9 +65,9 @@ export default function PatrimonioPage({ uid, cardInvoiceCents, liabilitiesCover
 
   if (loading) return <LoadingPage label="Carregando patrimônio..." />;
 
-  // Mesma regra da tela Contas: sem faturas e dívidas confirmadas, não mostra um total errado.
+  // Mesma regra da tela Contas: sem faturas, dívidas e bens confirmados, não mostra um total errado.
   const confirmed = liabilitiesCoverage === 'complete';
-  const pendingHint = liabilitiesCoverage === 'loading' ? 'Conferindo faturas e dívidas' : 'Faturas ou dívidas sem confirmação. Veja a tela Contas.';
+  const pendingHint = liabilitiesCoverage === 'loading' ? 'Conferindo faturas, dívidas e bens' : 'Faturas, dívidas ou bens sem confirmação. Veja a tela Contas.';
   const isPositive = netWorthCents >= 0;
 
   const modules = [
@@ -72,7 +79,7 @@ export default function PatrimonioPage({ uid, cardInvoiceCents, liabilitiesCover
       bg:          'bg-emerald-500/10',
       border:      'border-emerald-500/20',
       summary:     `${accounts.length} conta${accounts.length !== 1 ? 's' : ''}`,
-      detail:      `Saldo total: ${formatBRL(totalAssetsCents)}`,
+      detail:      `Saldo total: ${formatBRL(accountsCents)}`,
     },
     {
       id:          'cards',
@@ -117,7 +124,10 @@ export default function PatrimonioPage({ uid, cardInvoiceCents, liabilitiesCover
       {/* Net Worth KPIs */}
       <SummaryTiles columns={3}>
         <SummaryTile label="Total de Ativos" value={formatBRL(totalAssetsCents)} tone="green" mono
-          hint={`${accounts.length} conta${accounts.length !== 1 ? 's' : ''}`} />
+          hint={[
+            `${accounts.length} conta${accounts.length !== 1 ? 's' : ''}`,
+            ...(assets.length > 0 ? [`${assets.length} ${assets.length === 1 ? 'bem' : 'bens'}`] : []),
+          ].join(' + ')} />
         <SummaryTile label="Total de Passivos" value={confirmed ? formatBRL(totalLiabilitiesCents) : '—'} tone="red" mono hint={confirmed ? 'Cartões + dívidas ativas' : pendingHint} />
         <SummaryTile label="Patrimônio Líquido" value={confirmed ? formatBRL(netWorthCents) : '—'} tone={isPositive ? 'green' : 'red'} mono wideOnMobile
           {...(!confirmed ? {} : !isPositive ? { hint: (
@@ -128,6 +138,8 @@ export default function PatrimonioPage({ uid, cardInvoiceCents, liabilitiesCover
             hint: `${activeGoals.length} meta${activeGoals.length !== 1 ? 's' : ''} em andamento`,
           } : {})} />
       </SummaryTiles>
+
+      {DATA_BACKEND === 'supabase' && <AssetsSection {...assetStore} />}
 
       {/* Módulos */}
       <section aria-label="Módulos de patrimônio">

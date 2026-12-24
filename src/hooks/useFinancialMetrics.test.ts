@@ -26,6 +26,21 @@ const mkAcc = (overrides: Partial<Account>): Account => ({
   ...overrides,
 } as Account);
 
+describe('computeFinancialMetrics - bens', () => {
+  it('bem aumenta o patrimônio, mas não a reserva nem o dinheiro disponível', () => {
+    const txs = [1, 2, 3].map(m => mkTx({ id: `m${m}`, value_cents: c(100000), category: 'Moradia', date: `2026-0${m}-05` }));
+    const run = (assets?: number) => computeFinancialMetrics(
+      txs, [mkAcc({ balance: c(500000) })], 4, 2026, 0, 4_000_000, undefined, assets);
+    const without = run();
+    const withHouse = run(20_000_000);
+    expect(without.patrimonioLiquido).toBe(-35000);
+    expect(withHouse.patrimonioLiquido).toBe(165000);
+    expect(withHouse.endividamento).toBeLessThan(without.endividamento);
+    expect(withHouse.reservaMeses).toBe(without.reservaMeses);
+    expect(withHouse.ativosCents).toBe(500000);
+  });
+});
+
 describe('computeFinancialMetrics - centavos canônicos', () => {
   it('calcula receitas, despesas e poupança a partir de value_cents', () => {
     const txs: Transaction[] = [
