@@ -52,20 +52,15 @@ for (const { width, theme } of [{ width: 320, theme: 'dark' }, { width: 1440, th
 
     const before = await account.countTransactions();
     expect(before).toBeGreaterThan(0);
-    await page.getByRole('banner').getByRole('button', { name: 'Ativar modo privacidade', exact: true }).click();
-    await expect(local.getByText('Análises ocultas no modo privacidade.')).toBeVisible();
-    await expect(local.getByText(/Categoria fictícia P6/)).toHaveCount(0);
-    await expect(sources).toHaveCount(0);
+    await page.getByRole('banner').getByRole('button', { name: 'Esconder valores', exact: true }).click();
+    await expect(local.getByText(/Categoria fictícia P6/).first()).toBeVisible();
+    await expect(local).not.toContainText(/R\$\s*-?\d/);
 
-    // H0.1b: com a privacidade ligada, Quantum AI e Anti-tarifa não montam,
-    // com ou sem consentimento de IA (o portão de consentimento não lê o modo).
+    // H0.1c: só o texto livre da IA fica fechado; as outras telas abrem sem valores.
     const main = page.getByRole('main');
     await agents.getByRole('button', { name: 'Ir para Quantum AI' }).click();
     await expect(main.getByRole('heading', { name: 'Quantum AI' })).toBeVisible();
-    await expect(main.getByText(/Dados ocultos pelo modo privacidade/)).toBeVisible();
-    await page.getByRole('tab', { name: 'Agente Anti-Tarifa' }).click();
-    await expect(main.getByRole('heading', { name: 'Anti-tarifa' })).toBeVisible();
-    await expect(main.getByText(/Dados ocultos pelo modo privacidade/)).toBeVisible();
+    await expect(main.getByText(/Indisponível com os valores escondidos/)).toBeVisible();
     expect(await account.countTransactions()).toBe(before);
   });
 }
@@ -185,7 +180,7 @@ test('Central Quantum AI e Briefing IA aguardam histórico completo', async ({ p
   await expect(main.getByText('Resumo sintético do Playwright.')).toBeVisible();
   const requestsBeforePrivacy = briefingExpenses.length;
 
-  await page.getByRole('banner').getByRole('button', { name: 'Ativar modo privacidade', exact: true }).click();
+  await page.getByRole('banner').getByRole('button', { name: 'Esconder valores', exact: true }).click();
   await expect(main.getByText('Resumo sintético do Playwright.')).toHaveCount(0);
   await expect(main.getByRole('button', { name: /Briefing IA/ })).toHaveCount(0);
   expect(briefingExpenses).toHaveLength(requestsBeforePrivacy);
