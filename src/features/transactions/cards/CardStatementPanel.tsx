@@ -2,7 +2,7 @@
 // Tela do cartão: faturas por mês, com as compras, os pagamentos e a situação de cada uma.
 // Só leitura: os números vêm de `buildCardStatement` (mesmas regras do limite do cartão).
 import { useMemo, useState } from 'react';
-import { Banknote, CreditCard, X } from 'lucide-react';
+import { Banknote, ChartPie, CreditCard, X } from 'lucide-react';
 import type { CreditCardWithMetrics, Transaction } from '../../../shared/types/transaction';
 import { fromCentavos } from '../../../shared/schemas/financialSchemas';
 import { formatCurrency } from '../../../utils/formatters';
@@ -10,9 +10,7 @@ import { getTransactionAbsCentavos, isIncome } from '../../../utils/transactionU
 import { buildCardStatement, defaultInvoice, type CardInvoiceStatus, type CardStatementInvoice } from '../../../lib/cardStatement';
 import { moduleCard } from '../../../shared/components/ui/ModuleLayout';
 import CardCharts from './CardCharts';
-import CardInvoiceBreakdown from './CardInvoiceBreakdown';
 import CardLimitStrip from './CardLimitStrip';
-import CardMerchants from './CardMerchants';
 import CardBudget from './CardBudget';
 import { invoiceCompetenciaForDate } from '../../../lib/cardProjection';
 import { linkableInvoicePayments } from '../../../lib/invoicePaymentLink';
@@ -60,9 +58,11 @@ interface Props {
   budgets?: ReadonlyArray<{ category: string; month: string; targetAmountCents: number; limitCents?: number }>;
   /** Cria o orçamento do mês corrente da categoria. */
   onCreateBudget?: (category: string, targetCents: number) => Promise<void>;
+  /** Abre a aba Gastos neste cartão. */
+  onOpenSpending?: () => void;
 }
 
-export default function CardStatementPanel({ card, transactions, todayISO, onClose, onPay, onLinkPayment, budgets = [], onCreateBudget }: Props) {
+export default function CardStatementPanel({ card, transactions, todayISO, onClose, onPay, onLinkPayment, budgets = [], onCreateBudget, onOpenSpending }: Props) {
   const invoices = useMemo(() => buildCardStatement({
     cardId: card.id, closingDay: card.closingDay, dueDay: card.dueDay, transactions, todayISO,
   }), [card.id, card.closingDay, card.dueDay, transactions, todayISO]);
@@ -199,7 +199,15 @@ export default function CardStatementPanel({ card, transactions, todayISO, onClo
               </button>
             )}
 
-            <CardInvoiceBreakdown invoices={invoices} selected={selected} title={invoiceTitle(selected)} />
+            {onOpenSpending && selected.purchases.length > 0 && (
+              <button
+                type="button"
+                onClick={onOpenSpending}
+                className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-quantum-border px-3 text-xs font-semibold text-quantum-fg transition-colors hover:bg-quantum-cardHover"
+              >
+                <ChartPie className="h-3.5 w-3.5" aria-hidden="true" /> Ver para onde foi o dinheiro
+              </button>
+            )}
 
             <CardBudget
               transactions={transactions}
@@ -238,12 +246,8 @@ export default function CardStatementPanel({ card, transactions, todayISO, onClo
 
             <CardCharts
               invoices={invoices}
-              selected={selected}
-              title={invoiceTitle(selected)}
               currentCompetencia={invoiceCompetenciaForDate(todayISO, card.closingDay)}
             />
-
-            <CardMerchants invoices={invoices} currentCompetencia={invoiceCompetenciaForDate(todayISO, card.closingDay)} />
 
             {selected.payments.length > 0 && (
               <div>

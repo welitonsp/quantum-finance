@@ -71,6 +71,11 @@
     /* Misc */
     --q-scrollbar:    #CFDBCE;
     --q-progress-bg:  #E2E8DF;
+
+    /* Gráficos por categoria: ordem fixa, conferida para daltonismo entre vizinhas */
+    --q-chart-1: #257DE0; --q-chart-2: #F47230; --q-chart-3: #00B894; --q-chart-4: #F2A600;
+    --q-chart-5: #EE7FAC; --q-chart-6: #008A17; --q-chart-7: #6A4CE2; --q-chart-8: #EC4647;
+    --q-chart-rest: #8A9A91;
   }
 
   /* ─── Tokens de Tema (Dark) — verde-escuro ─── */
@@ -130,6 +135,10 @@
     /* Misc */
     --q-scrollbar:    #26352F;
     --q-progress-bg:  #1C2A25;
+
+    --q-chart-1: #338CED; --q-chart-2: #E76624; --q-chart-3: #00A888; --q-chart-4: #D28E05;
+    --q-chart-5: #E24D8B; --q-chart-6: #0AAC23; --q-chart-7: #9887EF; --q-chart-8: #EB6263;
+    --q-chart-rest: #6F8178;
   }
 
   body {

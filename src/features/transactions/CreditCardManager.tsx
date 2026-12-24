@@ -3,7 +3,7 @@ import React, { useState, useRef, useEffect, useId, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   CreditCard, Plus, Trash2, Edit2, CheckCircle,
-  AlertTriangle, ShieldAlert, Banknote, X, Save, Receipt,
+  AlertTriangle, ShieldAlert, Banknote, X, Save, Receipt, ChartPie,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { FinanceWorkspaceHeader } from './components/FinanceWorkspaceHeader';
@@ -18,6 +18,8 @@ import { formatBRL } from '../../shared/types/money';
 import type { CreditCard as CreditCardType, CreditCardWithMetrics, Transaction, Account } from '../../shared/types/transaction';
 import type { Centavos, MoneyInput } from '../../shared/types/money';
 import { ModuleEmpty, moduleCard, modulePrimaryButton, moduleSecondaryButton } from '../../shared/components/ui/ModuleLayout';
+import { TopTabs } from '../../shared/components/ui/TopTabs';
+import CardSpendingPanel from './cards/CardSpendingPanel';
 import CardStatementPanel from './cards/CardStatementPanel';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -28,6 +30,7 @@ interface Props {
   historyCoverage: 'loading' | 'unavailable' | 'filtered' | 'partial' | 'complete';
   historyLoadingMore?: boolean;
   onLoadMoreHistory?: () => Promise<void>;
+  onOpenTransactions?: () => void;
 }
 
 interface CardFormData {
@@ -330,7 +333,7 @@ function CardForm({ initial, onSave, onCancel }: CardFormProps) {
 
 // ─── Componente Principal ─────────────────────────────────────────────────────
 export default function CreditCardManager({
-  uid, transactions, accounts, historyCoverage, historyLoadingMore = false, onLoadMoreHistory,
+  uid, transactions, accounts, historyCoverage, historyLoadingMore = false, onLoadMoreHistory, onOpenTransactions,
 }: Props) {
   const { cards, loading, readyForEstimates, addCard, updateCard, removeCard, payInvoice, linkInvoicePayment } =
     useCreditCards(uid, transactions ?? []);
@@ -341,6 +344,8 @@ export default function CreditCardManager({
   const [payingCardId, setPayingCardId] = useState<string | null>(null);
   const [payingMonth, setPayingMonth] = useState<string | undefined>(undefined);
   const [statementCardId, setStatementCardId] = useState<string | null>(null);
+  const [tab, setTab] = useState<'cartoes' | 'gastos'>('cartoes');
+  const [spendingCardId, setSpendingCardId] = useState<string | null>(null);
   const invoicesReady = !loading && readyForEstimates && historyCoverage === 'complete';
   const todayISO = todayLocalISO();
   const cardsWithUnconfirmedPayment = useMemo(
@@ -356,6 +361,12 @@ export default function CreditCardManager({
   const statementCard = invoicesReady && statementCardId !== null && !cardsWithUnconfirmedPayment.has(statementCardId)
     ? cards.find(card => card.id === statementCardId)
     : undefined;
+
+  // Os gastos dependem só do histórico completo: a releitura dos cartões, que pausa
+  // limites e pagamento, não fecha a categoria que a pessoa abriu.
+  const spendingReady = !loading && historyCoverage === 'complete';
+  const spendingCard = cards.find(card => card.id === spendingCardId) ?? cards[0];
+  const openSpending = (id: string) => { setSpendingCardId(id); setTab('gastos'); };
 
   const historyNotice = !readyForEstimates ? 'Cartões indisponíveis. Não foi possível confirmar a lista.'
     : historyCoverage === 'loading' ? 'Carregando lançamentos para calcular faturas e limites.'
@@ -444,7 +455,7 @@ export default function CreditCardManager({
         )}
       </AnimatePresence>
 
-      {!loading && !invoicesReady && (cards.length > 0 || !readyForEstimates) && (
+      {!loading && !(tab === 'gastos' && cards.length > 0 ? spendingReady : invoicesReady) && (cards.length > 0 || !readyForEstimates) && (
         <div className={`${moduleCard} flex flex-wrap items-center gap-3 p-4`}>
           <p role="status" className="text-sm text-quantum-fgMuted">{historyNotice}</p>
           {readyForEstimates && historyCoverage === 'partial' && onLoadMoreHistory && (
@@ -456,7 +467,47 @@ export default function CreditCardManager({
         </div>
       )}
 
-      {loading ? (
+      {!loading && cards.length > 0 && (
+        <TopTabs
+          ariaLabel="Cartões"
+          activeId={tab}
+          onChange={id => setTab(id as 'cartoes' | 'gastos')}
+          tabs={[{ id: 'cartoes', label: 'Cartões e faturas', icon: CreditCard }, { id: 'gastos', label: 'Gastos', icon: ChartPie }]}
+        />
+      )}
+
+      {!loading && tab === 'gastos' && spendingCard && (
+        <div role="tabpanel" id="tabpanel-gastos" aria-labelledby="tab-gastos" className="mx-auto max-w-3xl space-y-4">
+          {cards.length > 1 && (
+            <div role="group" aria-label="Cartão dos gastos" className="flex gap-2 overflow-x-auto pb-1">
+              {cards.map(card => (
+                <button
+                  key={card.id}
+                  type="button"
+                  aria-pressed={card.id === spendingCard.id}
+                  onClick={() => setSpendingCardId(card.id)}
+                  className={`min-h-11 shrink-0 rounded-xl border px-4 text-sm font-semibold transition-colors ${
+                    card.id === spendingCard.id ? 'border-quantum-accent bg-quantum-accentDim text-quantum-fg' : 'border-quantum-border text-quantum-fgMuted hover:text-quantum-fg'
+                  }`}
+                >
+                  {card.name}
+                </button>
+              ))}
+            </div>
+          )}
+          {spendingReady && (
+            <CardSpendingPanel
+              key={spendingCard.id}
+              card={spendingCard}
+              transactions={transactions ?? []}
+              todayISO={todayISO}
+              {...(onOpenTransactions ? { onOpenTransactions } : {})}
+            />
+          )}
+        </div>
+      )}
+
+      {tab === 'gastos' && !loading && cards.length > 0 ? null : loading ? (
         <div role="status" className="flex items-center justify-center py-12 text-quantum-fgMuted">
           <div aria-hidden="true" className="w-6 h-6 border-2 border-blue-500/30 border-t-blue-500 rounded-full animate-spin" />
           <span className="sr-only">Carregando cartões…</span>
@@ -589,6 +640,15 @@ export default function CreditCardManager({
                         <Receipt className="w-3.5 h-3.5" aria-hidden="true" /> Ver faturas
                       </button>
                     )}
+                    {invoicesReady && (
+                      <button
+                        type="button"
+                        onClick={() => openSpending(card.id)}
+                        className="flex min-h-11 flex-1 basis-auto items-center justify-center gap-1.5 px-2 py-2 bg-quantum-bgSecondary border border-quantum-border rounded-xl text-xs text-quantum-fg hover:border-quantum-accent/30 transition-colors"
+                      >
+                        <ChartPie className="w-3.5 h-3.5" aria-hidden="true" /> Ver gastos
+                      </button>
+                    )}
                     <button
                       onClick={() => { setEditingCard(card); setShowForm(false); }}
                       className="inline-flex min-h-11 items-center justify-center gap-1.5 px-2 text-xs font-medium text-quantum-fgMuted transition-colors hover:text-quantum-fg"
@@ -620,13 +680,14 @@ export default function CreditCardManager({
         </div>
       )}
 
-      {statementCard && (
+      {tab === 'cartoes' && statementCard && (
         <CardStatementPanel
           key={statementCard.id}
           card={statementCard}
           transactions={transactions ?? []}
           todayISO={todayISO}
           onClose={() => setStatementCardId(null)}
+          onOpenSpending={() => openSpending(statementCard.id)}
           onPay={competencia => { setPayingMonth(competencia); setPayingCardId(statementCard.id); }}
           onLinkPayment={async (payment, competencia) => {
             try {

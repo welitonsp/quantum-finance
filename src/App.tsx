@@ -607,6 +607,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                         historyCoverage={historyCoverage}
                         historyLoadingMore={isLoadingMore}
                         onLoadMoreHistory={loadMoreTransactions}
+                        onOpenTransactions={() => setCurrentPage('history')}
                       />
                     )}
                     {renderedPage === 'contas-a-pagar' && DATA_BACKEND === 'supabase' && (
