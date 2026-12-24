@@ -16,7 +16,7 @@ for (const width of [320, 390, 768, 1024, 1280, 1440, 1536, 1920]) {
       width < 1024 ? 'Abrir menu mobile' : 'Recolher Menu',
       'Mês anterior',
       'Próximo mês',
-      'Ativar modo privacidade',
+      'Esconder valores',
       theme === 'dark' ? 'Ativar Modo Claro' : 'Ativar Modo Sistema',
       'Registrar transferência entre contas',
       'Adicionar nova transação',

@@ -305,3 +305,9 @@
   .quantum-shell-content .quantum-page-workspace { max-width: none; }
   .quantum-shell-content .quantum-page-reading { max-width: 1120px; }
 }
+
+/* Valores escondidos (src/shared/lib/valueMask.ts): campo de dinheiro já preenchido
+   vira bolinhas. O que a pessoa digita agora continua legível, para ela conferir. */
+[data-values-hidden] input:is([inputmode='decimal'], [type='number'][step]):not([data-value-typed], :placeholder-shown) {
+  -webkit-text-security: disc;
+}
