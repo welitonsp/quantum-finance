@@ -92,3 +92,46 @@ test('a cópia leva as despesas de grupo do titular e nada das outras pessoas', 
     await other.remove();
   }
 });
+
+test('restaurar pela tela repõe o que sumiu, com transferência, e não duplica', async ({ page, account }) => {
+  test.setTimeout(90_000);
+  const [from, to] = await account.seed('accounts', [
+    { name: 'Conta fictícia', type: 'corrente', balance_cents: 100000 }, { name: 'Reserva fictícia', type: 'poupanca', balance_cents: 0 },
+  ]);
+  await account.seed('transactions', [
+    { type: 'saida', category: 'Outros', description: 'Compra fictícia', date: '2026-12-01', value_cents: 4321, account_id: from!.id },
+    { type: 'transferencia', category: 'Transferência', description: 'Guardar', date: '2026-12-02', value_cents: 5000, from_account_id: from!.id, to_account_id: to!.id },
+  ]);
+  await account.seed('goals', [{ name: 'Meta fictícia', target_cents: 90000, current_cents: 1000, deadline: '2027-12-01' }]);
+  const tables = ['accounts', 'transactions', 'goals'] as const;
+  const visible = async (table: string) => (await account.rows(table))
+    .map(({ created_at: _c, updated_at: _u, ...row }) => row).sort((a, b) => String(a.id).localeCompare(String(b.id)));
+  const before = Object.fromEntries(await Promise.all(tables.map(async t => [t, await visible(t)] as const)));
+
+  const copy = await downloadCopy(page);
+  expect(copy.unavailableCollections).toEqual([]);
+  for (const table of ['transactions', 'goals', 'accounts']) await account.deleteRows(table);
+
+  const file = { name: 'copia.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(copy)) };
+  const section = page.getByRole('region', { name: 'Restaurar uma cópia' });
+  await section.getByLabel('Escolher arquivo da cópia').setInputFiles(file);
+  await expect(section.getByText('Movimentações', { exact: true })).toBeVisible();
+  expect(await account.rows('accounts')).toHaveLength(0);
+  for (const width of [390, 1366, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    await section.scrollIntoViewIfNeeded();
+    if (process.env.QF_SHOTS) await section.screenshot({ path: `${process.env.QF_SHOTS}/restaurar-${width}.png` });
+    expect(await section.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  }
+  await section.getByRole('button', { name: 'Repor o que falta' }).click();
+  await expect(section.getByRole('status')).toContainText('Movimentações: 2 registros', { timeout: 20_000 });
+  for (const table of tables) expect(await visible(table)).toEqual(before[table]);
+
+  await section.getByLabel('Escolher arquivo da cópia').setInputFiles(file);
+  await section.getByRole('button', { name: 'Repor o que falta' }).click();
+  await expect(section.getByRole('status')).toContainText('Nada faltava');
+  expect(await account.rows('transactions')).toHaveLength(2);
+
+  await section.getByLabel('Escolher arquivo da cópia').setInputFiles({ ...file, buffer: Buffer.from('{"a":1}') });
+  await expect(section.getByRole('alert')).toContainText('não é uma cópia');
+});

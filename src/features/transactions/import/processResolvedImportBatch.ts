@@ -1,4 +1,3 @@
-import { serverTimestamp } from 'firebase/firestore';
 import { transactionCreateSchema } from '../../../shared/schemas/financialSchemas';
 import { toCentavos, type Centavos } from '../../../shared/types/money';
 import { FirestoreService } from '../../../shared/services/FirestoreService';
@@ -81,7 +80,7 @@ export async function processResolvedImportBatch(
           ...validData,
           reconciliationStatus: 'reconciled',
           reconciliationSource: 'import',
-          reconciledAt: serverTimestamp() as unknown as Exclude<Transaction['reconciledAt'], undefined>,
+          reconciledAt: new Date().toISOString(),
           reconciledBy: uid,
         },
         before: existingTransactionById.get(previewId),

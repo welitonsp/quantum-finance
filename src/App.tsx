@@ -43,6 +43,7 @@ import Header from './components/Header';
 import { AppShell } from './shared/components/layout/AppShell';
 import { MobileBottomNav } from './shared/components/layout/MobileBottomNav';
 import { TopTabs } from './shared/components/layout/TopTabs';
+import { useDialogFocus } from './shared/lib/useDialogFocus';
 import { ProjectionSwitch } from './features/simulation/ProjectionSwitch';
 import { PAGE_NAMES } from './shared/config/pageNames';
 import { LoadingPage } from './shared/components/ui';
@@ -51,13 +52,11 @@ import LoginScreen from './components/LoginScreen';
 import DashboardContent from './components/DashboardContent';
 import { getDashboardCommitmentsCoverage } from './components/dashboard/dashboardCommitmentsCoverage';
 import TransactionForm from './features/transactions/TransactionForm';
-import TransferForm from './features/transactions/TransferForm';
 import RuleFromEditPrompt, { type RuleFromEditChoice } from './features/transactions/RuleFromEditPrompt';
 import type { CategoryChange } from './features/transactions/cards/ChangeCategorySheet';
 import { ruleOfferFromEdit, type RuleOffer } from './features/transactions/ruleFromEdit';
 import { CHAT_NOTICE_HEIGHT, CHAT_PANEL_POSITION } from './features/ai-chat/chatPanelLayout';
 import { ConversationMemory } from './features/ai-chat/ConversationMemory';
-import CategorySettings from './components/CategorySettings';
 import { OnboardingWizard } from './components/onboarding/OnboardingWizard';
 import { AiConsentGate } from './components/AiConsentGate';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -116,6 +115,9 @@ const AIAssistantChat   = lazy(() =>
 const AccountsManager   = lazy(() => import('./features/transactions/AccountsManager'));
 const CreditCardManager = lazy(() => import('./features/transactions/CreditCardManager'));
 const BillsPage         = lazy(() => import('./features/bills/BillsPage'));
+// Abertas por botão: fora do carregamento inicial.
+const CategorySettings = lazy(() => import('./components/CategorySettings'));
+const TransferForm = lazy(() => import('./features/transactions/TransferForm'));
 const RecurringManager  = lazy(() => import('./components/RecurringManager'));
 const QuantumAIPage     = lazy(() => import('./components/QuantumAIPage'));
 const HistoryPage       = lazy(() => import('./components/HistoryPage'));
@@ -167,6 +169,8 @@ interface ConfirmDeleteModalProps {
 }
 const ConfirmDeleteModal = ({ transaction, onCancel, onConfirm }: ConfirmDeleteModalProps) => {
   const cancelRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(panelRef, transaction !== null);
   useEffect(() => { if (transaction) cancelRef.current?.focus(); }, [transaction]);
   useEffect(() => {
     if (!transaction) return;
@@ -176,16 +180,16 @@ const ConfirmDeleteModal = ({ transaction, onCancel, onConfirm }: ConfirmDeleteM
   }, [transaction, onCancel]);
   if (!transaction) return null;
   return (
-    <div role="dialog" aria-modal="true" className="fixed inset-0 z-[100] flex items-center justify-center bg-quantum-bg/80 backdrop-blur-sm p-4 animate-in fade-in duration-200">
+    <div ref={panelRef} role="alertdialog" aria-modal="true" aria-labelledby="confirm-delete-title" aria-describedby="confirm-delete-text" className="fixed inset-0 z-[100] flex items-center justify-center bg-quantum-bg/80 backdrop-blur-sm p-4 animate-in fade-in duration-200">
       <div className="bg-quantum-card w-full max-w-md rounded-3xl p-6 shadow-2xl border border-quantum-border zoom-in-95">
         <div className="flex items-center gap-4 mb-4">
           <div className="p-3 bg-red-500/20 text-red-500 rounded-2xl"><AlertTriangle /></div>
           <div>
-            <h3 className="text-lg font-semibold text-quantum-fg">Apagar registro?</h3>
+            <h2 id="confirm-delete-title" className="text-lg font-semibold text-quantum-fg">Apagar registro?</h2>
             <p className="text-sm text-quantum-fgMuted">Esta ação não pode ser desfeita.</p>
           </div>
         </div>
-        <div className="bg-quantum-bg p-3 rounded-xl mb-6 border border-quantum-border">
+        <div id="confirm-delete-text" className="bg-quantum-bg p-3 rounded-xl mb-6 border border-quantum-border">
           <p className="text-sm font-semibold truncate text-quantum-fg">"{transaction.description}"</p>
         </div>
         <div className="flex justify-end gap-3">
@@ -840,12 +844,14 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
 
       {isSettingsOpen && (
         <ErrorBoundary label="Configurações">
-          <CategorySettings
-            uid={safeUID}
-            onClose={() => setIsSettingsOpen(false)}
-            transactions={transactions}
-            onRecategorize={(ids, category) => bulkUpdateTransactions(ids, { category })}
-          />
+          <Suspense fallback={null}>
+            <CategorySettings
+              uid={safeUID}
+              onClose={() => setIsSettingsOpen(false)}
+              transactions={transactions}
+              onRecategorize={(ids, category) => bulkUpdateTransactions(ids, { category })}
+            />
+          </Suspense>
         </ErrorBoundary>
       )}
       {!isPrivacyMode && (isAIChatOpen && !aiConsentLoading && !aiConsentGranted ? (
@@ -930,12 +936,14 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
         />
       )}
       {isTransferFormOpen && (
-        <TransferForm
-          uid={safeUID}
-          accounts={accounts}
-          initialValues={transferInitialValues}
-          onClose={() => { setIsTransferFormOpen(false); setTransferInitialValues({}); }}
-        />
+        <Suspense fallback={null}>
+          <TransferForm
+            uid={safeUID}
+            accounts={accounts}
+            initialValues={transferInitialValues}
+            onClose={() => { setIsTransferFormOpen(false); setTransferInitialValues({}); }}
+          />
+        </Suspense>
       )}
     </div>
   );
