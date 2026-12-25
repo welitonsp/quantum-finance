@@ -28,6 +28,7 @@ const CATEGORIES: UserCategory[] = [
   { id: 'c-diversos', uid: 'u', name: 'Diversos', normalizedName: 'diversos', type: 'ambos',   color: '#64748b', icon: '📦', isDefault: true, isActive: true },
   { id: 'c-mercado',  uid: 'u', name: 'Mercado',  normalizedName: 'mercado',  type: 'saida',   color: '#f59e0b', icon: '🛒', isDefault: true, isActive: true },
   { id: 'c-salario',  uid: 'u', name: 'Salário',  normalizedName: 'salario',  type: 'entrada', color: '#10b981', icon: '💰', isDefault: true, isActive: true },
+  { id: 'c-13',       uid: 'u', name: '13º Salário', normalizedName: '13o salario', type: 'entrada', color: '#059669', icon: '💰', isDefault: true, isActive: true },
   // criada pela pessoa em Configurações
   { id: 'c-energia',  uid: 'u', name: 'Energia',  normalizedName: 'energia',  type: 'saida',   color: '#64748b', icon: '•',  isDefault: false, isActive: true },
 ];
@@ -87,6 +88,19 @@ describe('TransactionForm', () => {
   beforeEach(() => {
     mockCreateInstallment.mockReset();
     mockCreateInstallment.mockResolvedValue('grp-1');
+  });
+
+  it('o foco automático não tira a pessoa do campo que ela já escolheu', () => {
+    vi.useFakeTimers();
+    try {
+      render(<TransactionForm uid="uid-test" onSave={vi.fn()} editingTransaction={null} onCancelEdit={vi.fn()} creditCards={[]} />);
+      const amount = screen.getByPlaceholderText('0,00');
+      amount.focus();
+      act(() => vi.advanceTimersByTime(150));
+      expect(amount).toHaveFocus();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('não retoma o foco nem fecha a edição enquanto a busca está por cima', () => {
@@ -231,15 +245,54 @@ describe('TransactionForm', () => {
     expect(names[0]).toMatch(/Energia/);
   });
 
-  it('busca sem resultado no tipo atual avisa que a categoria existe no outro tipo', () => {
+  it('busca sem resultado no tipo atual explica e não troca o tipo do lançamento', () => {
     setup();
     fireEvent.click(screen.getByRole('button', { name: /Receita/ }));
     fireEvent.change(screen.getByPlaceholderText('Buscar categoria...'), { target: { value: 'ener' } });
-    expect(screen.getByText(/“Energia” está cadastrada como despesa/)).toBeTruthy();
+    expect(screen.getByText(/“Energia” é categoria de despesa e não aparece numa receita/)).toBeTruthy();
+    // Nenhum atalho muda o tipo pela categoria: o tipo só muda pelo seletor do topo.
+    expect(screen.queryByRole('button', { name: /Usar como/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Energia/ })).toBeNull();
+    expect(screen.getByRole('button', { name: /Receita/ }).getAttribute('aria-pressed')).toBe('true');
+  });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Usar como despesa' }));
-    expect(screen.queryByText(/está cadastrada como/)).toBeNull();
+  it('ao editar uma saída, Salário e 13º Salário não aparecem', () => {
+    setup({ editingTransaction: {
+      id: 'tx-energia', description: 'Pagamento de energia', type: 'saida',
+      category: 'Energia', date: '2026-12-01', value_cents: cents(23100),
+    } });
     expect(screen.getByRole('button', { name: /Energia/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^💰\s*Salário/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /13º Salário/ })).toBeNull();
+    fireEvent.change(screen.getByPlaceholderText('Buscar categoria...'), { target: { value: 'salario' } });
+    expect(screen.queryByRole('button', { name: /Salário/ })).toBeNull();
+  });
+
+  it('ao editar uma entrada, categorias de despesa não aparecem', () => {
+    setup({ editingTransaction: {
+      id: 'tx-pix', description: 'PIX recebido', type: 'entrada',
+      category: 'Salário', date: '2026-12-01', value_cents: cents(23100),
+    } });
+    expect(screen.getByRole('button', { name: /13º Salário/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Mercado/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Energia/ })).toBeNull();
+  });
+
+  it('entrada gravada com categoria de despesa avisa e não salva até escolher outra', async () => {
+    const { onSave } = setup({ editingTransaction: {
+      id: 'tx-231', description: 'PIX TRANSF', type: 'entrada',
+      category: 'Energia', date: '2026-08-24', value_cents: cents(23100),
+    } });
+    expect(screen.getByText(/“Energia” é categoria de despesa e não vale para uma receita/)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Atualizar' }));
+    expect(await screen.findByText('“Energia” é categoria de despesa. Escolha uma categoria de receita.')).toBeTruthy();
+    expect(onSave).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: /Diversos/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Atualizar' }));
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ type: 'entrada', category: 'Diversos' }));
   });
 
   it('Esc chama onCancelEdit', () => {

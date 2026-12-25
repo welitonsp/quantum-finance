@@ -12,6 +12,8 @@ interface Props {
   uid: string;
 }
 
+const porCustoAnual = (a: TarifaDetectada, b: TarifaDetectada) => b.projecaoAnualCents - a.projecaoAnualCents;
+
 export default function AntiTarifaPage({ uid }: Props) {
   // Histórico inteiro: a lista da tela traz só os 500 mais recentes, o que
   // pode não cobrir os 12 meses e esconder tarifas antigas.
@@ -24,12 +26,12 @@ export default function AntiTarifaPage({ uid }: Props) {
     [transactions, janela],
   );
 
-  const altoRisco = relatorio.tarifas.filter((t) => t.risco === 'alto');
-  const medioRisco = relatorio.tarifas.filter((t) => t.risco === 'medio');
-  const baixoRisco = relatorio.tarifas.filter((t) => t.risco === 'baixo');
+  const altoRisco = relatorio.tarifas.filter((t) => t.risco === 'alto').sort(porCustoAnual);
+  const medioRisco = relatorio.tarifas.filter((t) => t.risco === 'medio').sort(porCustoAnual);
+  const baixoRisco = relatorio.tarifas.filter((t) => t.risco === 'baixo').sort(porCustoAnual);
 
   return (
-    <div className="space-y-6 p-4 max-w-3xl mx-auto">
+    <div className="space-y-6">
       {/* Cabeçalho */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
@@ -53,7 +55,7 @@ export default function AntiTarifaPage({ uid }: Props) {
           Carregando todo o seu histórico de lançamentos…
         </p>
       ) : error ? (
-        <div role="alert" className="flex flex-col items-center gap-3 p-8 text-center text-sm text-red-700 dark:text-red-300 bg-red-500/10 border border-red-500/20 rounded-xl">
+        <div role="alert" className="flex flex-col items-center gap-3 p-8 text-center text-sm text-red-800 dark:text-red-300 bg-red-500/10 border border-red-500/20 rounded-xl">
           <p>Não foi possível carregar o histórico. A análise não foi feita para não sair incompleta.</p>
           <button
             type="button"
@@ -65,35 +67,21 @@ export default function AntiTarifaPage({ uid }: Props) {
         </div>
       ) : (
       <>
-      {/* Resumo */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-red-500/10 border border-red-500/20 rounded-xl p-4" data-testid="anti-tarifa-card-alto">
-          <p className="text-xs font-medium text-red-600 dark:text-red-400">Alto Risco</p>
-          <p className="text-3xl font-semibold text-red-700 dark:text-red-300 mt-1">{altoRisco.length}</p>
-          <p className="text-xs text-quantum-fgMuted mt-1">cobranças suspeitas</p>
-        </div>
-        <div className="bg-amber-500/10 border border-amber-500/20 rounded-xl p-4" data-testid="anti-tarifa-card-medio">
-          <p className="text-xs font-medium text-amber-700 dark:text-amber-400">Médio Risco</p>
-          <p className="text-3xl font-semibold text-amber-700 dark:text-amber-300 mt-1">{medioRisco.length}</p>
-          <p className="text-xs text-quantum-fgMuted mt-1">cobranças a monitorar</p>
-        </div>
-        <div className="bg-orange-500/10 border border-orange-500/20 rounded-xl p-4" data-testid="anti-tarifa-card-custo">
-          <p className="text-xs font-medium text-orange-700 dark:text-orange-400">Custo Est. Anual</p>
-          <p className="text-2xl font-semibold text-orange-700 dark:text-orange-300 mt-1">
-            {formatBRL(relatorio.totalEstimadoAnualCents)}
+      {/* Primeiro quanto custa por ano; depois o que cancelar. */}
+      <div className="rounded-xl border border-orange-500/20 bg-orange-500/10 p-5" data-testid="anti-tarifa-card-custo">
+        <p className="text-sm font-medium text-orange-800 dark:text-orange-400">Custo por ano em possíveis tarifas</p>
+        <p className="mt-1 break-words text-4xl font-semibold tabular-nums text-orange-800 dark:text-orange-300">
+          {formatBRL(relatorio.totalEstimadoAnualCents)}
+        </p>
+        <div className="mt-3 flex flex-wrap gap-2 text-sm">
+          <p className="rounded-lg border border-red-500/20 bg-red-500/10 px-3 py-1.5 text-quantum-fg" data-testid="anti-tarifa-card-alto">
+            <strong className="font-semibold">{altoRisco.length}</strong> para cancelar
           </p>
-          <p className="text-xs text-quantum-fgMuted mt-1">em possíveis tarifas</p>
+          <p className="rounded-lg border border-amber-500/20 bg-amber-500/10 px-3 py-1.5 text-quantum-fg" data-testid="anti-tarifa-card-medio">
+            <strong className="font-semibold">{medioRisco.length}</strong> para conferir
+          </p>
         </div>
       </div>
-
-      {/* Contexto da análise */}
-      <p className="text-xs text-quantum-fgMuted">
-        Analisadas <strong>{relatorio.transacoesAnalisadas}</strong> transações de saída nos últimos{' '}
-        <strong>{relatorio.periodoAnalisadoMeses} meses</strong>.
-        Ficam de fora cobranças que aparecem em apenas 1 mês, compras de consumo (mercado, transporte, restaurante)
-        e valores acima de R$ 80,00, exceto juros, IOF, encargos e o que está na categoria Tarifas Bancárias.
-        O custo anual soma só alto e médio risco.
-      </p>
 
       {relatorio.tarifas.length === 0 ? (
         <EmptyState />
@@ -101,7 +89,7 @@ export default function AntiTarifaPage({ uid }: Props) {
         <div className="space-y-4">
           {altoRisco.length > 0 && (
             <GrupoTarifas
-              titulo="Tarifas de Alto Risco"
+              titulo="Peça o cancelamento ao banco"
               tarifas={altoRisco}
               risco="alto"
               expandido={expandido}
@@ -110,7 +98,7 @@ export default function AntiTarifaPage({ uid }: Props) {
           )}
           {medioRisco.length > 0 && (
             <GrupoTarifas
-              titulo="Cobranças Suspeitas"
+              titulo="Confira se você usa"
               tarifas={medioRisco}
               risco="medio"
               expandido={expandido}
@@ -119,7 +107,7 @@ export default function AntiTarifaPage({ uid }: Props) {
           )}
           {baixoRisco.length > 0 && (
             <GrupoTarifas
-              titulo="Possíveis Cobranças"
+              titulo="Provavelmente normais"
               tarifas={baixoRisco}
               risco="baixo"
               expandido={expandido}
@@ -128,6 +116,17 @@ export default function AntiTarifaPage({ uid }: Props) {
           )}
         </div>
       )}
+
+      <details className="text-sm text-quantum-fgMuted">
+        <summary className="min-h-11 cursor-pointer py-3 font-medium text-quantum-accent">Como a análise é feita</summary>
+        <p className="pb-2">
+          Analisadas <strong>{relatorio.transacoesAnalisadas}</strong> transações de saída nos últimos{' '}
+          <strong>{relatorio.periodoAnalisadoMeses} meses</strong>.
+          Ficam de fora cobranças que aparecem em apenas 1 mês, compras de consumo (mercado, transporte, restaurante)
+          e valores acima de R$ 80,00, exceto juros, IOF, encargos e o que está na categoria Tarifas Bancárias.
+          O custo por ano soma o que está para cancelar e para conferir.
+        </p>
+      </details>
       </>
       )}
     </div>
@@ -143,8 +142,8 @@ const RISCO_CONFIG: Record<TarifaRisco, {
   cor: string;
   badge: string;
 }> = {
-  alto:  { icon: ShieldAlert,    cor: 'text-red-600 dark:text-red-400',     badge: 'bg-red-500/15 text-red-700 dark:text-red-300'     },
-  medio: { icon: ShieldQuestion, cor: 'text-amber-600 dark:text-amber-400', badge: 'bg-amber-500/15 text-amber-700 dark:text-amber-300' },
+  alto:  { icon: ShieldAlert,    cor: 'text-red-800 dark:text-red-400',     badge: 'bg-red-500/15 text-red-800 dark:text-red-300'     },
+  medio: { icon: ShieldQuestion, cor: 'text-amber-800 dark:text-amber-400', badge: 'bg-amber-500/15 text-amber-800 dark:text-amber-300' },
   baixo: { icon: ShieldCheck,    cor: 'text-blue-600 dark:text-blue-400',   badge: 'bg-blue-500/15 text-blue-700 dark:text-blue-300'   },
 };
 
@@ -169,7 +168,7 @@ function GrupoTarifas({
           {tarifas.length}
         </span>
       </div>
-      <div className="space-y-2">
+      <div className="quantum-fill-row">
         {tarifas.map((t) => (
           <TarifaCard
             key={t.descricaoNormalizada}
@@ -192,8 +191,6 @@ function TarifaCard({
   aberto: boolean;
   onToggle: () => void;
 }) {
-  const cfg = RISCO_CONFIG[tarifa.risco];
-
   return (
     <div className="bg-quantum-card border border-quantum-border rounded-xl overflow-hidden">
       <button
@@ -202,19 +199,16 @@ function TarifaCard({
         aria-expanded={aberto}
       >
         <div className="flex items-center gap-3 min-w-0">
-          <span className={`text-xs px-2 py-0.5 rounded-full font-medium flex-shrink-0 ${cfg.badge}`}>
-            {tarifa.risco.toUpperCase()}
-          </span>
-          <span className="text-sm font-medium text-quantum-fg truncate">
+          <span className="text-sm font-medium text-quantum-fg break-words">
             {tarifa.descricaoExemplo}
           </span>
         </div>
         <div className="flex items-center gap-3 flex-shrink-0 ml-3">
-          <div className="text-right hidden sm:block">
-            <p className="text-xs text-quantum-fgMuted">{tarifa.frequencia} meses</p>
-            <p className="text-sm font-semibold text-quantum-fg">
-              {formatBRL(tarifa.ultimoValorCents)}<span className="text-xs font-normal text-quantum-fgMuted">/mês</span>
+          <div className="text-right">
+            <p className="text-sm font-semibold tabular-nums text-quantum-fg">
+              {formatBRL(tarifa.projecaoAnualCents)}<span className="text-xs font-normal text-quantum-fgMuted"> por ano</span>
             </p>
+            <p className="text-xs text-quantum-fgMuted">{formatBRL(tarifa.ultimoValorCents)} na última vez</p>
           </div>
           {aberto ? <ChevronUp className="w-4 h-4 text-quantum-fgMuted" /> : <ChevronDown className="w-4 h-4 text-quantum-fgMuted" />}
         </div>

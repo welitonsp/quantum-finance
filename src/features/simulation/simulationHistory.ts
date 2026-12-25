@@ -1,5 +1,5 @@
 import type { Transaction } from '../../shared/types/transaction';
-import { budgetFlowDirection, getTransactionCentavos } from '../../utils/transactionUtils';
+import { budgetFlowDirection, getTransactionCentavos, isCardRefund } from '../../utils/transactionUtils';
 
 export interface SimulationHistoryStats {
   receitaMensalCents: number;
@@ -59,7 +59,7 @@ export function buildSimulationHistory(
     if (amount === null) return { status: 'unavailable', stats: null, reason: 'amount' };
     const month = byMonth[key] ?? (byMonth[key] = { r: 0, d: 0 });
     if (direction === 'income') month.r += amount;
-    else month.d += amount;
+    else month.d += isCardRefund(tx) ? -amount : amount;
   }
 
   const months = Object.values(byMonth);

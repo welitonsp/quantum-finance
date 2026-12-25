@@ -1,8 +1,7 @@
 import {
   LineChart, Line, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
 } from 'recharts';
-import { EyeOff, TrendingUp, Wallet } from 'lucide-react';
-import { usePrivacy } from '../contexts/PrivacyContext';
+import { TrendingUp, Wallet } from 'lucide-react';
 import { formatCompactCurrency, formatCurrency } from '../utils/formatters';
 import { ChartCard, EmptyState } from '../shared/components/ui';
 import type { TimelineDataPoint, CategoryChartPoint } from '../hooks/useFinancialData';
@@ -72,17 +71,8 @@ function CategoryDetails({ data }: { data: Array<CategoryChartPoint & { color: s
 }
 
 export default function DashboardCharts({ timelineData, categoryData }: Props) {
-  const { isPrivacyMode } = usePrivacy();
   const hasTimeline = timelineData.length > 0;
   const hasCategories = categoryData.length > 0;
-
-  if (isPrivacyMode) {
-    return (
-      <div className="rounded-xl border border-quantum-border bg-quantum-card">
-        <EmptyState icon={EyeOff} title="Gráficos ocultos no modo privacidade." description="Desative o modo privacidade para ver os dados." />
-      </div>
-    );
-  }
 
   if (!hasTimeline && !hasCategories) {
     return (
@@ -135,7 +125,7 @@ export default function DashboardCharts({ timelineData, categoryData }: Props) {
         className="min-w-0 !p-3 sm:!p-5"
       >
         {hasCategories ? (
-          <ResponsiveContainer width="100%" height={270} minWidth={1}>
+          <ResponsiveContainer width="100%" height={220} minWidth={1}>
             <PieChart accessibilityLayer={false}>
               <Pie data={categories} dataKey="value" nameKey="name" innerRadius="47%" outerRadius="78%" paddingAngle={2} isAnimationActive={false}>
                 {categories.map(({ name, color }) => <Cell key={name} fill={color} stroke="var(--q-card)" strokeWidth={2} />)}

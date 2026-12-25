@@ -7,14 +7,15 @@ import {
 import toast from 'react-hot-toast';
 import { ALLOWED_CATEGORIES } from '../../shared/schemas/financialSchemas';
 import type { Transaction, CreditCard as CreditCardType } from '../../shared/types/transaction';
+import { useDialogFocus } from '../../shared/lib/useDialogFocus';
 import { formatBRL, fromCentavos, toCentavos } from '../../shared/types/money';
 import { isIncome } from '../../utils/transactionUtils';
+import { categoriesForDirections, categoryFitsType, categoryTypeLookup, directionLabel } from '../../utils/categoryDirection';
 import { useCategories } from '../../hooks/useCategories';
 import { normalizeCategoryName, type UserCategory } from '../../shared/schemas/categorySchemas';
 import { getCategoryMeta } from '../../shared/lib/categoryStyles';
 import { todayLocalISO } from '../../shared/lib/txDate';
 import { FirestoreService } from '../../shared/services/FirestoreService';
-import { DATA_BACKEND } from '../../shared/config/backend';
 import { splitTransactionSupabase, type SplitPart } from '../../shared/services/supabase/transactionRepoSupabase';
 import { SplitTransactionDialog } from './SplitTransactionDialog';
 import { canSplitTransaction } from './splitPlan';
@@ -23,7 +24,6 @@ import { removeReceipt, uploadReceipt } from '../../shared/services/supabase/rec
 import NotesReceiptField, { commitReceiptDraft, type ReceiptDraft } from './NotesReceiptField';
 
 // Observação e comprovante só existem no banco Supabase (colunas e armazenamento grátis).
-const NOTES_RECEIPT_ENABLED = DATA_BACKEND === 'supabase';
 
 function formatCurrencyDisplay(raw: string): string | null {
   if (!raw.trim()) return null;
@@ -40,6 +40,9 @@ function formatFormMoney(value: number | undefined): string {
   if (value === undefined || !Number.isFinite(value)) return '';
   return value.toFixed(2).replace('.', ',');
 }
+
+/** Categoria que vale para receita e despesa: destino ao trocar o tipo. */
+const NEUTRAL_CATEGORY = 'Diversos';
 
 const backdropVariants = { hidden: { opacity: 0 }, visible: { opacity: 1 } };
 const panelVariants = {
@@ -58,7 +61,7 @@ function TypeToggle({ value, onChange }: TypeToggleProps) {
         { val: 'entrada' as const, label: 'Receita', Icon: TrendingUp,   active: 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300' },
       ]).map(({ val, label, Icon, active }) => (
         <button
-          key={val} type="button" onClick={() => onChange(val)}
+          key={val} type="button" aria-pressed={value === val} onClick={() => onChange(val)}
           className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg text-sm font-semibold transition-colors duration-200 border ${value === val ? `${active} shadow-sm` : 'border-transparent text-quantum-fgMuted hover:text-quantum-fg'}`}
         >
           <Icon className="w-4 h-4" />{label}
@@ -109,6 +112,7 @@ function CategoryPicker({ value, onChange, categories, search, onSearchChange }:
           value={search}
           onChange={e => onSearchChange(e.target.value)}
           placeholder="Buscar categoria..."
+          aria-label="Buscar categoria"
           className="input-quantum w-full pr-9 text-xs py-2"
         />
         {search && (
@@ -116,6 +120,7 @@ function CategoryPicker({ value, onChange, categories, search, onSearchChange }:
             type="button"
             onClick={() => onSearchChange('')}
             title="Limpar busca de categoria"
+            aria-label="Limpar busca de categoria"
             className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-md text-quantum-fgMuted hover:text-quantum-fg hover:bg-quantum-bgSecondary transition-colors"
           >
             <X className="w-3.5 h-3.5" />
@@ -126,9 +131,9 @@ function CategoryPicker({ value, onChange, categories, search, onSearchChange }:
       {displayCategories.length > 0 ? (
         <div className="max-h-60 overflow-y-auto pr-1 space-y-2 scrollbar-thin scrollbar-thumb-slate-700 scrollbar-track-transparent">
           {groups.map(group => (
-            <div key={group.key}>
+            <div key={group.key} role="group" aria-label={`Categoria: ${group.title}`}>
               {showGroupTitles && (
-                <p className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-quantum-fgMuted">{group.title}</p>
+                <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-quantum-fgMuted">{group.title}</p>
               )}
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
                 {group.items.map(cat => {
@@ -137,10 +142,10 @@ function CategoryPicker({ value, onChange, categories, search, onSearchChange }:
                   const isActive = value === cat.name;
                   return (
                     <button
-                      key={cat.id ?? cat.normalizedName} type="button" onClick={() => onChange(cat.name)}
+                      key={cat.id ?? cat.normalizedName} type="button" aria-pressed={isActive} onClick={() => onChange(cat.name)}
                       className={`flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-semibold border transition-colors duration-150 ${meta.color} ${isActive ? 'ring-2 ring-offset-1 ring-offset-slate-900 ring-white/20 scale-[1.03] shadow-md' : 'opacity-60 hover:opacity-90'}`}
                     >
-                      <span className="text-sm leading-none">{icon}</span>
+                      <span aria-hidden="true" className="text-sm leading-none">{icon}</span>
                       <span className="truncate">{cat.name}</span>
                       {isActive && <CheckCircle className="w-3 h-3 ml-auto shrink-0" />}
                     </button>
@@ -183,6 +188,8 @@ interface Props {
 export default function TransactionForm({ uid, onSave, editingTransaction, onCancelEdit, creditCards, keyboardSuspended = false }: Props) {
   const isEditing = Boolean(editingTransaction);
   const fieldId = useId();
+  const panelRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(panelRef);
   const {
     categories,
     loading: loadingCategories,
@@ -215,7 +222,7 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
   const [installmentCount, setInstallmentCount] = useState(2);
   const descRef = useRef<HTMLInputElement>(null);
   const [splitOpen, setSplitOpen] = useState(false);
-  const splittable = DATA_BACKEND === 'supabase' && canSplitTransaction(editingTransaction);
+  const splittable = canSplitTransaction(editingTransaction);
   const splitCategoryNames = useMemo(() => {
     const type = editingTransaction && isIncome(editingTransaction.type) ? 'entrada' : 'saida';
     return categories
@@ -235,13 +242,18 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
     onCancelEdit();
   }, [editingTransaction, onCancelEdit]);
 
-  const filteredCategories = useMemo(() => {
-    const allowed = categories.filter(category =>
-      category.type === 'ambos' || category.type === formData.type,
-    );
+  // Trava por tipo: receita só mostra categorias de receita e despesa só de despesa.
+  const categoryTypes = useMemo(() => categoryTypeLookup(categories), [categories]);
+  const categoryFits = categoryFitsType(formData.category, formData.type, categoryTypes);
+  const currentCategoryType = categoryTypes(formData.category);
 
+  const filteredCategories = useMemo(() => {
+    const allowed = categoriesForDirections(categories, [formData.type]);
+
+    // Nome antigo, sem tipo conhecido: continua visível para não sumir na edição.
     if (
       formData.category &&
+      categoryTypes(formData.category) === undefined &&
       !allowed.some(category => category.name === formData.category)
     ) {
       return [
@@ -261,10 +273,11 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
     }
 
     return allowed;
-  }, [categories, formData.category, formData.type, uid]);
+  }, [categories, categoryTypes, formData.category, formData.type, uid]);
 
   // Busca sem resultado neste tipo, mas a categoria existe no outro (ex.: "Energia"
-  // foi criada como despesa e o formulário está em Receita): avisa em vez de sumir.
+  // é despesa e o formulário está em Receita): explica por que ela não aparece.
+  // O tipo do lançamento só muda pelo seletor do topo, nunca pela categoria.
   const otherTypeMatches = useMemo(() => {
     const query = normalizeCategoryName(categorySearch);
     if (!query) return [];
@@ -274,14 +287,6 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
       .filter(category => category.normalizedName.includes(query))
       .slice(0, 3);
   }, [categories, categorySearch, filteredCategories, formData.type]);
-
-  const pickOtherTypeCategory = useCallback((category: UserCategory) => {
-    if (category.type === 'ambos') return;
-    const type = category.type;
-    setFormData(prev => ({ ...prev, type, category: category.name }));
-    setCategorySearch('');
-    setError('');
-  }, []);
 
   useEffect(() => {
     if (editingTransaction) {
@@ -316,7 +321,14 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
 
   useEffect(() => {
     if (keyboardSuspended || newCatMode) return;
-    const t = setTimeout(() => descRef.current?.focus(), 120);
+    const t = setTimeout(() => {
+      const description = descRef.current;
+      const active = document.activeElement;
+      // Quem já tocou em outro campo continua nele: o foco automático atrasado
+      // fazia o valor digitado cair na descrição.
+      if (active !== description && active?.matches('input, textarea, select') && description?.form?.contains(active)) return;
+      description?.focus();
+    }, 120);
     return () => clearTimeout(t);
   }, [keyboardSuspended, newCatMode]);
 
@@ -334,18 +346,15 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
 
   const handleTypeChange = useCallback((type: 'entrada' | 'saida') => {
     setFormData(prev => {
-      const current = categories.find(category => category.name === prev.category);
-      if (current && (current.type === 'ambos' || current.type === type)) {
-        return { ...prev, type };
-      }
-
-      const firstCompatible = categories.find(category =>
-        category.type === 'ambos' || category.type === type,
-      );
-      return { ...prev, type, category: firstCompatible?.name ?? prev.category };
+      if (categoryFitsType(prev.category, type, categoryTypes)) return { ...prev, type };
+      // A categoria de antes não serve no outro lado: volta para uma neutra, que a
+      // pessoa vê e troca, em vez de cair na primeira da lista sem aviso.
+      const fitting = categoriesForDirections(categories, [type]);
+      const neutral = fitting.find(category => category.name === NEUTRAL_CATEGORY) ?? fitting[0];
+      return { ...prev, type, category: neutral?.name ?? NEUTRAL_CATEGORY };
     });
     setError('');
-  }, [categories]);
+  }, [categories, categoryTypes]);
 
   const confirmNewCategory = useCallback(async () => {
     const name = newCatName.trim();
@@ -386,6 +395,11 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
       return;
     }
 
+    if (!categoryFitsType(formData.category, formData.type, categoryTypes)) {
+      setError(`“${formData.category}” é categoria de ${directionLabel(formData.type === 'entrada' ? 'saida' : 'entrada')}. Escolha uma categoria de ${directionLabel(formData.type)}.`);
+      return;
+    }
+
     setIsSubmitting(true); setError('');
     try {
       if (installmentMode && !isEditing && formData.type === 'saida') {
@@ -402,15 +416,13 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
       } else {
         const value = fromCentavos(valueCents);
         const { notes, ...rest } = formData;
-        const receiptCommit = NOTES_RECEIPT_ENABLED
-          ? await commitReceiptDraft(uid, receipt, uploadReceipt)
-          : {};
+        const receiptCommit = await commitReceiptDraft(uid, receipt, uploadReceipt);
         try {
           await onSave({
             ...rest,
             value,
             value_cents: valueCents,
-            ...(NOTES_RECEIPT_ENABLED ? { notes } : {}),
+            notes,
             ...(receiptCommit.receiptPath !== undefined ? { receiptPath: receiptCommit.receiptPath } : {}),
           });
         } catch (saveError) {
@@ -444,6 +456,10 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
       onClick={e => { if (e.target === e.currentTarget) onCancelEdit(); }}
     >
       <motion.div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={`${fieldId}-title`}
         variants={panelVariants} initial="hidden" animate="visible" exit="exit"
         className="relative w-full sm:max-w-lg bg-quantum-card border border-quantum-border rounded-t-3xl sm:rounded-2xl shadow-2xl max-h-[92dvh] overflow-y-auto overscroll-contain pb-[env(safe-area-inset-bottom)]"
         style={{ boxShadow: '0 8px 24px rgba(0,0,0,0.24)' }}
@@ -460,7 +476,7 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
               {isReceita ? <TrendingUp className="w-5 h-5 text-emerald-400" /> : <TrendingDown className="w-5 h-5 text-red-400" />}
             </div>
             <div>
-              <h2 className="text-base font-semibold text-quantum-fg leading-tight">{isEditing ? 'Editar Transação' : 'Nova Transação'}</h2>
+              <h2 id={`${fieldId}-title`} className="text-base font-semibold text-quantum-fg leading-tight">{isEditing ? 'Editar Transação' : 'Nova Transação'}</h2>
               {displayAmount && (
                 <span className={`text-sm font-semibold ${isReceita ? 'text-emerald-400' : 'text-red-400'}`}>
                   {isReceita ? '+' : '-'}{displayAmount}
@@ -468,7 +484,7 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
               )}
             </div>
           </div>
-          <button type="button" onClick={onCancelEdit} className="w-8 h-8 rounded-lg flex items-center justify-center text-quantum-fgMuted hover:text-quantum-fg hover:bg-quantum-bgSecondary transition-colors">
+          <button type="button" onClick={onCancelEdit} aria-label="Fechar formulário" className="w-8 h-8 rounded-lg flex items-center justify-center text-quantum-fgMuted hover:text-quantum-fg hover:bg-quantum-bgSecondary transition-colors">
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -489,22 +505,22 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
 
         <form onSubmit={(e) => void handleSubmit(e)} className="px-6 pb-6 space-y-5">
           <div>
-            <span className="block text-[11px] font-semibold text-quantum-fgMuted mb-2">Tipo</span>
+            <span className="block text-xs font-semibold text-quantum-fgMuted mb-2">Tipo</span>
             <TypeToggle value={formData.type} onChange={handleTypeChange} />
           </div>
 
           <div>
-            <label className="flex items-center justify-between text-[11px] font-semibold text-quantum-fgMuted mb-2">
-              <span className="flex items-center gap-1.5"><FileText className="w-3 h-3" /> Descrição</span>
+            <div className="flex items-center justify-between text-xs font-semibold text-quantum-fgMuted mb-2">
+              <label htmlFor={`${fieldId}-description`} className="flex items-center gap-1.5"><FileText className="w-3 h-3" /> Descrição</label>
               <span className={descLen > 80 ? 'text-amber-400' : 'text-quantum-fgMuted'}>{descLen}/100</span>
-            </label>
-            <input ref={descRef} type="text" name="description" value={formData.description} onChange={handleChange}
+            </div>
+            <input ref={descRef} id={`${fieldId}-description`} type="text" name="description" value={formData.description} onChange={handleChange}
               maxLength={100} placeholder="Ex: Supermercado Extra" className="input-quantum w-full" />
           </div>
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label htmlFor={`${fieldId}-value`} className="flex items-center gap-1.5 text-[11px] font-semibold text-quantum-fgMuted mb-2">
+              <label htmlFor={`${fieldId}-value`} className="flex items-center gap-1.5 text-xs font-semibold text-quantum-fgMuted mb-2">
                 <DollarSign className="w-3 h-3" /> Valor (R$)
               </label>
               <div className="relative">
@@ -514,7 +530,7 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
               </div>
             </div>
             <div>
-              <label htmlFor={`${fieldId}-date`} className="flex items-center gap-1.5 text-[11px] font-semibold text-quantum-fgMuted mb-2">
+              <label htmlFor={`${fieldId}-date`} className="flex items-center gap-1.5 text-xs font-semibold text-quantum-fgMuted mb-2">
                 <Calendar className="w-3 h-3" /> Data
               </label>
               <input id={`${fieldId}-date`} type="date" name="date" value={formData.date} onChange={handleChange} className="input-quantum w-full" />
@@ -526,12 +542,13 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
             <div>
               <button
                 type="button"
+                aria-pressed={installmentMode}
                 onClick={() => { setInstallmentMode(prev => !prev); setError(''); }}
-                className={`flex items-center gap-2 text-[11px] font-semibold rounded-lg px-3 py-2 border transition-colors w-full ${installmentMode ? 'bg-blue-500/15 border-blue-500/40 text-blue-300' : 'border-quantum-border text-quantum-fgMuted hover:text-quantum-fg hover:bg-quantum-bgSecondary'}`}
+                className={`flex items-center gap-2 text-xs font-semibold rounded-lg px-3 py-2 border transition-colors w-full ${installmentMode ? 'bg-blue-500/15 border-blue-500/40 text-blue-300' : 'border-quantum-border text-quantum-fgMuted hover:text-quantum-fg hover:bg-quantum-bgSecondary'}`}
               >
                 <CreditCard className="w-3.5 h-3.5 shrink-0" />
                 Parcelado?
-                <span className={`ml-auto text-[11px] font-semibold ${installmentMode ? 'text-blue-300' : 'text-quantum-fgMuted'}`}>
+                <span className={`ml-auto text-xs font-semibold ${installmentMode ? 'text-blue-300' : 'text-quantum-fgMuted'}`}>
                   {installmentMode ? 'Ativo' : 'Não'}
                 </span>
               </button>
@@ -545,7 +562,7 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
                     className="overflow-hidden"
                   >
                     <div className="mt-2 flex items-center gap-3">
-                      <label htmlFor={`${fieldId}-installments`} className="text-[11px] font-semibold text-quantum-fgMuted whitespace-nowrap">
+                      <label htmlFor={`${fieldId}-installments`} className="text-xs font-semibold text-quantum-fgMuted whitespace-nowrap">
                         Nº de parcelas
                       </label>
                       <input
@@ -562,7 +579,7 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
                           const cents = toCentavos(formData.value);
                           if (cents > 0 && installmentCount >= 2) {
                             return (
-                              <span className="text-[11px] text-quantum-fgMuted">
+                              <span className="text-xs text-quantum-fgMuted">
                                 ≈ {formatBRL(Math.floor(cents / installmentCount))} / parcela
                               </span>
                             );
@@ -578,12 +595,12 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
           )}
 
           <div>
-            <label className="flex items-center gap-1.5 text-[11px] font-semibold text-quantum-fgMuted mb-2">
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-quantum-fgMuted mb-2">
               <Tag className="w-3 h-3" /> Categoria
-              <span className="ml-auto text-quantum-fgMuted normal-case text-[11px]">
+              <span className="ml-auto text-quantum-fgMuted normal-case text-xs">
                 {loadingCategories ? 'Carregando…' : `${getCategoryMeta(formData.category).emoji} ${formData.category}`}
               </span>
-            </label>
+            </div>
             <CategoryPicker
               value={formData.category}
               onChange={v => setField('category', v)}
@@ -591,26 +608,23 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
               search={categorySearch}
               onSearchChange={setCategorySearch}
             />
+            {!categoryFits && currentCategoryType && currentCategoryType !== 'ambos' && (
+              <p role="status" className="mt-1.5 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-300">
+                “{formData.category}” é categoria de {directionLabel(currentCategoryType)} e não vale para {formData.type === 'entrada' ? 'uma receita' : 'uma despesa'}. Escolha uma categoria de {directionLabel(formData.type)} acima.
+              </p>
+            )}
             {otherTypeMatches.length > 0 && (
-              <div className="mt-1.5 space-y-1 rounded-lg border border-quantum-border bg-quantum-bgSecondary px-3 py-2 text-[11px] text-quantum-fgMuted">
+              <div className="mt-1.5 space-y-1 rounded-lg border border-quantum-border bg-quantum-bgSecondary px-3 py-2 text-xs text-quantum-fgMuted">
                 {otherTypeMatches.map(category => (
-                  <div key={category.id ?? category.normalizedName} className="flex items-center gap-2">
-                    <span className="flex-1">
-                      “{category.name}” está cadastrada como {category.type === 'saida' ? 'despesa' : 'receita'}.
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => pickOtherTypeCategory(category)}
-                      className="shrink-0 rounded-md px-2 py-1 font-semibold text-quantum-fg hover:bg-quantum-bg"
-                    >
-                      Usar como {category.type === 'saida' ? 'despesa' : 'receita'}
-                    </button>
-                  </div>
+                  <p key={category.id ?? category.normalizedName}>
+                    “{category.name}” é categoria de {category.type === 'saida' ? 'despesa' : 'receita'} e não aparece {formData.type === 'entrada' ? 'numa receita' : 'numa despesa'}.
+                  </p>
                 ))}
+                <p>Se o lançamento é {formData.type === 'entrada' ? 'uma despesa' : 'uma receita'}, mude o tipo no topo do formulário.</p>
               </div>
             )}
             {categoriesError && (
-              <p className="mt-1.5 text-[11px] text-amber-400">
+              <p className="mt-1.5 text-xs text-amber-400">
                 Não foi possível carregar categorias salvas. Usando categorias padrão.
               </p>
             )}
@@ -636,6 +650,7 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
                         if (e.key === 'Escape') { e.stopPropagation(); setNewCatMode(false); setNewCatName(''); }
                       }}
                       placeholder="Nome da categoria…"
+                      aria-label="Nome da nova categoria"
                       maxLength={40}
                       className="input-quantum flex-1 text-xs py-1.5"
                     />
@@ -645,6 +660,7 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
                       disabled={!newCatName.trim() || loadingCategories}
                       className="px-2.5 py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/30 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                       title="Confirmar"
+                      aria-label="Criar categoria"
                     >
                       <CheckCircle className="w-3.5 h-3.5" />
                     </button>
@@ -653,6 +669,7 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
                       onClick={() => { setNewCatMode(false); setNewCatName(''); }}
                       className="px-2.5 py-1.5 rounded-lg bg-quantum-bgSecondary border border-quantum-border text-quantum-fgMuted hover:text-quantum-fg transition-colors"
                       title="Cancelar"
+                      aria-label="Cancelar nova categoria"
                     >
                       <X className="w-3.5 h-3.5" />
                     </button>
@@ -665,7 +682,7 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
                   animate={{ opacity: 1 }}
                   type="button"
                   onClick={() => setNewCatMode(true)}
-                  className="mt-1.5 flex items-center gap-1 text-[11px] text-quantum-accent hover:underline font-semibold"
+                  className="mt-1.5 flex items-center gap-1 text-xs text-quantum-accent hover:underline font-semibold"
                 >
                   <Plus className="w-3 h-3" /> Nova categoria
                 </motion.button>
@@ -681,7 +698,7 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
             />
           )}
 
-          {NOTES_RECEIPT_ENABLED && !(installmentMode && !isEditing && formData.type === 'saida') && (
+          {!(installmentMode && !isEditing && formData.type === 'saida') && (
             <NotesReceiptField
               notes={formData.notes}
               onNotesChange={notes => setFormData(prev => ({ ...prev, notes }))}
@@ -713,7 +730,7 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
             <button type="submit" disabled={isSubmitting}
               className={`flex-[2] flex items-center justify-center gap-2 py-3 rounded-xl font-semibold text-sm transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed ${saved ? 'bg-emerald-500/20 border border-emerald-500/50 text-emerald-300' : 'btn-quantum-primary'}`}>
               {saved ? (
-                <><CheckCircle className="w-4 h-4" /> Guardado!</>
+                <><CheckCircle className="w-4 h-4" /> Salvo!</>
               ) : isSubmitting ? (
                 <><span className="w-4 h-4 border-2 border-slate-900/50 border-t-slate-900 rounded-full animate-spin" /> Salvando...</>
               ) : (
@@ -722,7 +739,7 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
             </button>
           </div>
 
-          <p className="text-center text-[11px] text-quantum-fgMuted -mt-2">
+          <p className="text-center text-xs text-quantum-fgMuted -mt-2">
             Pressione <kbd className="px-1 py-0.5 bg-quantum-bgSecondary rounded text-quantum-fgMuted">Esc</kbd> para fechar
           </p>
         </form>

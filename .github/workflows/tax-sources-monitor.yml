@@ -46,14 +46,11 @@ jobs:
           key: tax-sources-${{ github.run_id }}
           restore-keys: tax-sources-
       - name: Check sources
+        id: collect
+        continue-on-error: true
         run: |
           mkdir -p .tax-monitor
           node scripts/tax/monitor-sources.mjs .tax-monitor/state.json .tax-monitor/report.md
-      - name: Save hashes
-        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: .tax-monitor/state.json
-          key: tax-sources-${{ github.run_id }}
       - name: Open issue when a source changed
         env:
           GH_TOKEN: ${{ github.token }}
@@ -62,3 +59,14 @@ jobs:
           if [ -s .tax-monitor/report.md ]; then
             gh issue create --title "IRPF: fonte oficial mudou ($(date -u +%Y-%m-%d))" --body-file .tax-monitor/report.md
           fi
+      - name: Save hashes
+        if: hashFiles('.tax-monitor/state.json') != '' && hashFiles('.tax-monitor/report.md') != ''
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: .tax-monitor/state.json
+          key: tax-sources-${{ github.run_id }}
+      - name: Fail incomplete checks
+        if: steps.collect.outcome == 'failure'
+        run: |
+          echo 'Verificação incompleta. Confira as fontes com erro no log.' >> "$GITHUB_STEP_SUMMARY"
+          exit 1

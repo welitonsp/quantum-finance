@@ -34,7 +34,7 @@ function compare(base: AnnualInput, kind: Kind, person: number, amount: number) 
   };
 }
 
-export default function PaymentScenario({ input, box }: { input: AnnualInput; box: string }) {
+export default function PaymentScenario({ input, box, historical = false }: { input: AnnualInput; box: string; historical?: boolean }) {
   const [kind, setKind] = useState<Kind>('health');
   const [person, setPerson] = useState(0);
   const [raw, setRaw] = useState('');
@@ -44,9 +44,9 @@ export default function PaymentScenario({ input, box }: { input: AnnualInput; bo
   const pension = kind === 'pgbl';
   return (
     <details className="rounded-lg border border-quantum-border px-3 text-sm text-quantum-fg">
-      <summary className="cursor-pointer py-3 font-medium text-quantum-accent">Se eu pagar mais, quanto muda meu IR?</summary>
+      <summary className="cursor-pointer py-3 font-medium text-quantum-accent">{historical ? 'Quanto teria mudado no IR?' : 'Se eu pagar mais, quanto muda meu IR?'}</summary>
       <div className="space-y-3 pb-4">
-        <p>Hipótese para {input.calendarYear}. Use apenas valores adicionais que ainda não entraram no ajuste. Nada será gravado.</p>
+        <p>Hipótese para {input.calendarYear}. {historical ? 'Compare apenas pagamentos que teriam ocorrido naquele ano.' : 'Use apenas valores adicionais que ainda não entraram no ajuste.'} Nada será gravado.</p>
         <label className="block">Tipo de pagamento
           <select className={box} value={kind} onChange={e => { setKind(e.target.value as Kind); setRaw(''); setPerson(0); }}>
             {Object.entries(options).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
@@ -61,14 +61,14 @@ export default function PaymentScenario({ input, box }: { input: AnnualInput; bo
         <p className="text-quantum-fgMuted">
           {kind === 'health' && 'Informe só a parte elegível paga por você, descontados reembolsos do mesmo ano. Confira o informe por beneficiário e não repita o plano do contracheque.'}
           {kind === 'education' && 'Use mensalidades de ensino elegível. Exclua transporte, material e curso de idiomas. O teto é individual.'}
-          {pension && 'Simulação para PGBL elegível com previdência oficial informada. VGBL não gera essa dedução. Confirme o regime e o prazo da instituição.'}
+          {pension && 'Confirme a condição do titular em Outras deduções para simular o PGBL. VGBL não gera essa dedução. Confirme o regime e o prazo da instituição.'}
         </p>
         <label className="block">Valor adicional (R$)
           <input className={box} inputMode="decimal" autoComplete="off" placeholder="0,00" value={raw} onChange={e => setRaw(e.target.value)} />
         </label>
         <div aria-live="polite" className="space-y-1">
           {raw.trim() && !valid && <p>Informe de R$ 0,01 até R$ 999.999.999,99.</p>}
-          {valid && !result && <p>Comparação indisponível. Confira o ajuste e a previdência oficial.</p>}
+          {valid && !result && <p>Comparação indisponível. Confira o ajuste e a condição do titular.</p>}
           {valid && result && <>
             <p className="font-semibold">Redução estimada no IR anual de {formatBRL(result.reduction)}</p>
             <p>IR devido antes e depois, pelo melhor modelo em cada cenário</p>
@@ -76,7 +76,7 @@ export default function PaymentScenario({ input, box }: { input: AnnualInput; bo
             <p>Dedução adicional na completa de {formatBRL(result.deduction)}.</p>
             {result.deduction < amount && <p>O limite deixa {formatBRL(amount - result.deduction)} fora da dedução.</p>}
             {result.reduction === 0 && <p>O pagamento não reduz o imposto neste cenário.</p>}
-            {pension ? <p>O aporte fica investido. A redução atual é diferimento. No resgate, o IR incide sobre o valor total. Avalie taxas e liquidez.</p>
+            {pension ? <p>O aporte fica investido. {historical ? 'A redução simulada seria diferimento.' : 'A redução atual é diferimento.'} No resgate, o IR incide sobre o valor total. Avalie taxas e liquidez.</p>
               : <p>Custo após o efeito fiscal de {formatBRL(amount - result.reduction)}.</p>}
           </>}
         </div>

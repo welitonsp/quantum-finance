@@ -1,20 +1,16 @@
-import { useEffect, useState } from 'react';
-import {
-  collection,
-  onSnapshot,
-  orderBy,
-  query,
-  limit,
-  type Unsubscribe,
-} from 'firebase/firestore';
 
-import { db } from '../shared/api/firebase';
-import type { TransactionHistoryAction } from '../shared/services/AuditService';
-import { DATA_BACKEND } from '../shared/config/backend';
 import { useTransactionHistorySupabase } from './supabase/useTransactionHistorySupabase';
 
+export type TransactionHistoryAction =
+  | 'CREATE'
+  | 'UPDATE'
+  | 'SOFT_DELETE'
+  | 'RESTORE'
+  | 'BULK_UPDATE'
+  | 'UNDO_BULK_UPDATE'
+  | 'IMPORT';
+
 const DEFAULT_ACTION: TransactionHistoryAction = 'UPDATE';
-const HISTORY_LIMIT = 50;
 
 export type TransactionHistoryView = {
   id: string;
@@ -160,64 +156,5 @@ export function mapTransactionHistoryDoc(doc: HistoryDoc): TransactionHistoryVie
   return event;
 }
 
-function useTransactionHistoryFirebase(
-  uid: string | undefined,
-  transactionId: string | undefined,
-): UseTransactionHistoryReturn {
-  const [events, setEvents] = useState<TransactionHistoryView[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect((): Unsubscribe | undefined => {
-    if (!uid || !transactionId) {
-      setEvents([]);
-      setLoading(false);
-      setError(null);
-      return undefined;
-    }
-
-    setLoading(true);
-    setError(null);
-
-    const historyRef = collection(
-      db,
-      'users',
-      uid,
-      'transactions',
-      transactionId,
-      'history',
-    );
-
-    const historyQuery = query(historyRef, orderBy('createdAt', 'desc'), limit(HISTORY_LIMIT));
-
-    const unsubscribe = onSnapshot(
-      historyQuery,
-      snapshot => {
-        const mappedEvents = snapshot.docs
-          .map(doc => mapTransactionHistoryDoc(doc))
-          .sort((a, b) => b.timestamp - a.timestamp);
-
-        setEvents(mappedEvents);
-        setLoading(false);
-        setError(null);
-      },
-      rawError => {
-        const message = rawError instanceof Error
-          ? rawError.message
-          : 'Falha ao carregar histórico da movimentação.';
-
-        setEvents([]);
-        setLoading(false);
-        setError(message);
-      },
-    );
-
-    return unsubscribe;
-  }, [uid, transactionId]);
-
-  return { events, loading, error };
-}
-
-/** Firebase ou Supabase, escolhido no build (VITE_AUTH_PROVIDER). */
 export const useTransactionHistory: (uid: string | undefined, transactionId: string | undefined) => UseTransactionHistoryReturn =
-  DATA_BACKEND === 'supabase' ? useTransactionHistorySupabase : useTransactionHistoryFirebase;
+  useTransactionHistorySupabase;

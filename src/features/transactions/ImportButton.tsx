@@ -9,40 +9,33 @@ import { useOptionalNavigation } from '../../contexts/NavigationContext';
 import { familyReview } from '../ir/tax/familyReview';
 import { DEFAULT_IR_CALENDAR_YEAR } from '../ir/tax/rules2026';
 
+import { MAX_BATCH_FILES } from '../../shared/lib/importLimits';
 import { useParserWorker } from '../../shared/lib/useParserWorker';
-import { batchCategorizeDescriptions } from '../../utils/aiCategorize';
 import { ALLOWED_CATEGORIES } from '../../shared/schemas/financialSchemas';
-import { CATEGORY_KEYWORDS } from '../../shared/data/categoryKeywords';
 import { useCategories } from '../../hooks/useCategories';
 import ReconciliationEngine from './ReconciliationEngine';
 import type { Transaction } from '../../shared/types/transaction';
-import type { AllowedCategory } from '../../shared/schemas/financialSchemas';
-import { getTransactionAbsCentavos, isExpense } from '../../utils/transactionUtils';
+import { categoryTypeLookup } from '../../utils/categoryDirection';
+import { isSmsPurchase } from '../../utils/transactionUtils';
 import { findImportCandidateTransactions } from './importCandidateSearch';
 import { useAccounts } from '../../hooks/useAccounts';
 import { useCreditCards } from '../../hooks/useCreditCards';
 import { detectInvoicePayments, listImportInvoiceTargets, applyConfirmedInvoiceTarget, type ImportInvoiceTarget } from './import/invoicePaymentMatch';
-import { DATA_BACKEND } from '../../shared/config/backend';
 import { todayLocalISO } from '../../shared/lib/txDate';
 import { formatBRL } from '../../shared/types/money';
 import { applyStatementBalanceSupabase } from '../../shared/services/supabase/reconciliationSupabase';
 import { listTransactionsInPeriodForDedupe } from '../../shared/services/supabase/transactionRepoSupabase';
 import {
   NEW_IMPORT_ACCOUNT, bankAccountsForImport, defaultImportAccount, earliestDate,
-  OFX_MULTIPLE_STATEMENTS, OFX_MULTIPLE_STATEMENTS_MESSAGE,
   type OFXStatementBalance,
 } from '../../shared/lib/ofxStatementBalance';
-import { OFX_UNSUPPORTED_CURRENCY, OFX_UNSUPPORTED_CURRENCY_MESSAGE } from '../../shared/lib/ofxCurrency';
-import { OFX_INVALID_TRANSACTION_DATE, OFX_INVALID_TRANSACTION_DATE_MESSAGE } from '../../shared/lib/ofxTransactionDate';
-import { OFX_INVALID_TRANSACTION_AMOUNT, OFX_INVALID_TRANSACTION_AMOUNT_MESSAGE } from '../../shared/lib/ofxTransactionAmount';
-import { OFX_CONFLICTING_FITID, OFX_CONFLICTING_FITID_MESSAGE } from '../../shared/lib/ofxFitId';
 
 import type { ImportStatus, CrossPageStatus, ParsedTransaction, ColMapState, ImportStats, LoadingStatus, ParseError } from './import/importTypes';
 import {
   EMPTY_IMPORT_STATS, CROSS_PAGE_CANDIDATE_TIMEOUT_MS,
   buildImportStats, buildImportDedupeFingerprint, scopeImportHistory,
 } from './import/importConstants';
-import { hasConflictingOFXHistory, prepareStatementRows } from './import/prepareStatementRows';
+import { hasConflictingOFXHistory, prepareStatementRows, reviewStatementWithDeleted } from './import/prepareStatementRows';
 import { processResolvedImportBatch } from './import/processResolvedImportBatch';
 import {
   cardIdFromTarget, cardTarget, competenciaForDueDate, guessInvoiceCompetencia, invoiceOptions, looksLikeCardStatement,
@@ -50,15 +43,22 @@ import {
 } from './import/cardStatementImport';
 import { invoiceCompetenciaForDate } from '../../lib/cardProjection';
 import { calculatePreviewTotals } from './import/importHelpers';
-import { StepBar }      from './import/StepBar';
-import { DropZone }     from './import/DropZone';
+import { StepBar } from './import/StepBar';
+import { DropZone } from './import/DropZone';
 import { LoadingPanel } from './import/LoadingPanel';
 import { ColumnMapper } from './import/ColumnMapper';
 import { PreviewPanel } from './import/PreviewPanel';
 import { SuccessPanel } from './import/SuccessPanel';
-import { ErrorPanel }   from './import/ErrorPanel';
+import { ErrorPanel } from './import/ErrorPanel';
 import { PasswordPanel } from './import/PasswordPanel';
-import { CardInvoiceCheck } from './import/CardInvoiceCheck';
+import { AccountSelectionPanel } from './import/AccountSelectionPanel';
+import { TargetSummary } from './import/TargetSummary';
+import { StatementOverlaps } from './import/StatementOverlaps';
+import { InvoicePaymentLinks } from './import/InvoicePaymentLinks';
+import { categorizeImportRows } from './import/categorizeImportRows';
+import { blockedFileMessage } from './import/parseErrorMessage';
+import { BatchInvoicePanel } from './import/BatchInvoicePanel';
+import { historyPeriod } from './import/batchInvoices';
 import type { CardInvoiceSummary } from '../../shared/lib/itauCardInvoice';
 import {
   getUserFriendlyErrorMessage,
@@ -76,15 +76,17 @@ interface ImportResult {
 }
 
 interface Props {
-  onImportTransactions: (txs: ParsedTransaction[]) => Promise<ImportResult | void>;
+  onImportTransactions: (txs: ParsedTransaction[], options?: { quiet?: boolean }) => Promise<ImportResult | void>;
   uid?:                 string | undefined;
   existingTransactions?: Transaction[];
   userRules?:           import('../../hooks/useCategoryRules').UserCategoryRule[] | undefined;
+  /** Mostra o nome do botão também no celular (fora da barra do topo). */
+  showLabel?:           boolean;
 }
 
 // ─── Componente Principal ─────────────────────────────────────────────────────
 
-export default function ImportButton({ onImportTransactions, uid, existingTransactions = [], userRules }: Props) {
+export default function ImportButton({ onImportTransactions, uid, existingTransactions = [], userRules, showLabel = false }: Props) {
   const navigation = useOptionalNavigation();
   const [showTaxReview, setShowTaxReview] = useState(false);
   const [isOpen,              setIsOpen]              = useState(false);
@@ -94,6 +96,8 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
   const [stats,               setStats]               = useState<ImportStats>(EMPTY_IMPORT_STATS);
   const [colMapState,         setColMapState]         = useState<ColMapState | null>(null);
   const [statementOverlaps, setStatementOverlaps] = useState<ParsedTransaction[]>([]);
+  /** Itens do arquivo que a pessoa já excluiu: espera a escolha antes de seguir. */
+  const [deletedBefore, setDeletedBefore] = useState<ParsedTransaction[]>([]);
   const [repeatedForPreview, setRepeatedForPreview] = useState<ParsedTransaction[]>([]);
   const [reconciliationQueue, setReconciliationQueue] = useState<ParsedTransaction[]>([]);
   const [crossPageStatus,              setCrossPageStatus]              = useState<CrossPageStatus>('idle');
@@ -119,6 +123,10 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
     /** Resumo da fatura do cartão quando o leitor do banco reconheceu o arquivo (Itaú). */
     cardInvoice: CardInvoiceSummary | null;
   } | null>(null);
+
+  // Várias faturas de uma vez.
+  const [batchFiles, setBatchFiles] = useState<File[]>([]);
+  const [batchBusy, setBatchBusy] = useState(false);
 
   const fileInputRef   = useRef<HTMLInputElement>(null);
   const triggerRef     = useRef<HTMLButtonElement>(null);
@@ -161,6 +169,7 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
   /** Escolhe o destino; para cartão, já sugere a fatura do arquivo. */
   const chooseTarget = useCallback((target: string, rows: readonly ParsedTransaction[]) => {
     setTargetAccount(target);
+    setDeletedBefore([]);
     setCardImportNote(null);
     const cardId = cardIdFromTarget(target);
     const card = cardId ? activeCards.find(c => c.id === cardId) : undefined;
@@ -183,39 +192,20 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
     return byDate;
   }, [preview, cards, existingTransactions, invoiceSuggestions]);
 
-  const localCategorize = (txs: ParsedTransaction[]): ParsedTransaction[] => {
-    const forAI: ParsedTransaction[] = [];
-    txs.forEach(tx => {
-      const upper = tx.description.toUpperCase();
-      let found = false;
-      // FIX P0.1: regras do usuário têm prioridade sobre dicionário
-      for (const rule of (userRules ?? [])) {
-        for (const kw of rule.keywords) {
-          if (upper.includes(kw.toUpperCase())) {
-            tx.category = rule.category as AllowedCategory; found = true; break;
-          }
-        }
-        if (found) break;
-      }
-      if (!found) {
-        for (const [category, keywords] of Object.entries(CATEGORY_KEYWORDS)) {
-          for (const kw of keywords) {
-            if (upper.includes(kw.toUpperCase())) {
-              tx.category = category as AllowedCategory; found = true; break;
-            }
-          }
-          if (found) break;
-        }
-      }
-      // Categoria impressa pelo banco na fatura (Itaú): depois das regras e do dicionário.
-      if (!found && tx._bankCategory) { tx.category = tx._bankCategory as AllowedCategory; found = true; }
-      if (!found && isExpense(tx.type)) forAI.push(tx);
-    });
-    return forAI;
+  const categorizeRows = (rows: readonly ParsedTransaction[]) => categorizeImportRows(
+    rows, userRules ?? [], userCategories.filter(c => c.isActive).map(c => c.name),
+    categoryTypeLookup(userCategories),
+  );
+
+  const loadCardHistory = async (cardId: string, rows: readonly ParsedTransaction[]): Promise<Transaction[] | null> => {
+    const period = historyPeriod(rows);
+    if (!uid || !period) return null;
+    const history = await listTransactionsInPeriodForDedupe(period.start, period.end, null, cardId);
+    return history.status === 'complete' ? history.rows : null;
   };
 
   const closeModal = () => {
-    if (status === 'parsing' || status === 'ai_processing' || status === 'importing') return;
+    if (status === 'parsing' || status === 'ai_processing' || status === 'importing' || batchBusy) return;
     importGeneration.current++;
     setIsOpen(false);
     setStatus('idle');
@@ -223,6 +213,7 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
     setReconciliationQueue([]);
     setRepeatedForPreview([]);
     setStatementOverlaps([]);
+    setDeletedBefore([]);
     setColMapState(null);
     setStats(EMPTY_IMPORT_STATS);
     setShowTaxReview(false);
@@ -241,6 +232,7 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
     setCardImportNote(null);
     setParsedStatement(null);
     setInvoiceLinks({});
+    setBatchFiles([]);
     if (fileInputRef.current) fileInputRef.current.value = '';
     setTimeout(() => triggerRef.current?.focus(), 0);
   };
@@ -303,24 +295,9 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
           : await parseFile(file, pdfPassword ? { password: pdfPassword } : {}) as ParsedWithBalance;
       } catch (rawErr) {
         const err = rawErr as ParseError;
-        if (err.code === OFX_MULTIPLE_STATEMENTS) {
-          setErrorMessage(OFX_MULTIPLE_STATEMENTS_MESSAGE);
-          setStatus('error');
-          return;
-        }
-        if (err.code === OFX_UNSUPPORTED_CURRENCY) {
-          setErrorMessage(OFX_UNSUPPORTED_CURRENCY_MESSAGE);
-          setStatus('error');
-          return;
-        }
-        if (err.code === OFX_CONFLICTING_FITID) {
-          setErrorMessage(OFX_CONFLICTING_FITID_MESSAGE);
-          setStatus('error');
-          return;
-        }
-        if (err.code === OFX_INVALID_TRANSACTION_DATE || err.code === OFX_INVALID_TRANSACTION_AMOUNT) {
-          setErrorMessage(err.code === OFX_INVALID_TRANSACTION_DATE
-            ? OFX_INVALID_TRANSACTION_DATE_MESSAGE : OFX_INVALID_TRANSACTION_AMOUNT_MESSAGE);
+        const blocked = blockedFileMessage(err.code);
+        if (blocked) {
+          setErrorMessage(blocked);
           setStatus('error');
           return;
         }
@@ -346,7 +323,7 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
       if (!parsed || parsed.length === 0) throw new Error('Nenhuma transação válida encontrada no arquivo.');
 
       // O ajuste pelo saldo do banco existe só no Supabase (RPC apply_statement_balance).
-      const balance = DATA_BACKEND === 'supabase' ? (parsed.statementBalance ?? null) : null;
+      const balance = (parsed.statementBalance ?? null);
       setStatementBalance(balance);
       setFileFirstDate(earliestDate(parsed));
       // Fatura de cartão (PDF) com um cartão só: já sugere o cartão.
@@ -364,7 +341,7 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
     }
   }, [parseFile, parseFileWithMapping, accounts, activeCards, chooseTarget]);
 
-  const prepareImport = useCallback(async () => {
+  const prepareImport = useCallback(async (deletedChoice?: 'leave' | 'restore') => {
     if (!parsedStatement || loadingAccounts) return;
     const { rows: statementRows, file } = parsedStatement;
     const accountId = targetAccount;
@@ -391,6 +368,7 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
     }
     setBalanceHasActiveCoverage(false);
     setStatementOverlaps([]);
+    setDeletedBefore([]);
     setConfirmBalance(false);
     setErrorMessage('');
     setStatus('parsing');
@@ -399,7 +377,7 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
       // com tudo o que já está gravado no período do arquivo.
       const dates = parsed.map(tx => (tx.date ?? '').substring(0, 10)).filter(Boolean).sort();
       let storedInPeriod: Transaction[] = [];
-      if (DATA_BACKEND === 'supabase' && accountId !== NEW_IMPORT_ACCOUNT) {
+      if (accountId !== NEW_IMPORT_ACCOUNT) {
         const history = uid && dates.length
           ? await (cardId
             ? listTransactionsInPeriodForDedupe(dates[0]!, dates[dates.length - 1]!, null, cardId)
@@ -415,12 +393,20 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
         storedInPeriod = history.rows;
       }
       const knownHistory = [...existingTransactions, ...storedInPeriod];
-      if (hasConflictingOFXHistory(parsed, knownHistory, accountId)) {
+      // Um excluído não bloqueia o arquivo: ele entra na pergunta logo abaixo.
+      const activeHistory = knownHistory.filter(tx => tx.isDeleted !== true && !tx.deletedAt);
+      if (hasConflictingOFXHistory(parsed, activeHistory, accountId)) {
         setErrorMessage('Um lançamento deste OFX já existe nesta conta com outra data ou valor. Confira em Movimentações ou baixe um extrato corrigido. Nada foi importado nem ajustado.');
         setStatus('account_selection');
         return;
       }
-      const { fresh, duplicates, repeatedIds, overlaps } = prepareStatementRows(parsed, knownHistory, accountId);
+      const review = reviewStatementWithDeleted(parsed, knownHistory, accountId);
+      if (review.deletedBefore.length > 0 && !deletedChoice) {
+        setDeletedBefore(review.deletedBefore);
+        setStatus('account_selection');
+        return;
+      }
+      const { fresh, duplicates, repeatedIds, overlaps } = deletedChoice === 'restore' ? review.restoring : review.without;
       if (balance && accountId) {
         // O histórico do Supabase é a referência; linhas apagadas continuam
         // deduplicadas, mas não contam como cobertura para ajustar o saldo.
@@ -484,17 +470,7 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
       }
 
       setStatus('ai_processing');
-      const forAI = localCategorize(fresh);
-
-      if (forAI.length > 0) {
-        const uniqueDescs = [...new Set(forAI.map(tx => tx.description).filter(Boolean))];
-        const ownCategoryNames = userCategories.filter(c => c.isActive).map(c => c.name);
-        const categoryMap = await batchCategorizeDescriptions(uniqueDescs, ownCategoryNames);
-        forAI.forEach(tx => {
-          const aiCat = categoryMap[tx.description];
-          if (aiCat) { tx.category = aiCat; tx._aiCategorized = true; }
-        });
-      }
+      await categorizeRows(fresh);
 
       const repeated = fresh.filter(tx => repeatedIds.has(tx.id));
       const queue = fresh.filter(tx => !repeatedIds.has(tx.id));
@@ -629,7 +605,7 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
     <>
       <button ref={triggerRef} onClick={() => setIsOpen(true)} aria-label="Importar arquivo de extrato" className="btn-quantum-secondary flex items-center gap-2">
         <FileUp className="w-4 h-4" aria-hidden="true" />
-        <span className="hidden sm:inline">Importar Arquivo</span>
+        <span className={showLabel ? undefined : 'hidden sm:inline'}>Importar Arquivo</span>
       </button>
 
       {typeof document !== 'undefined' && createPortal(
@@ -637,7 +613,8 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
           {status === 'reconciliation' && (
             <ReconciliationEngine
               queue={reconciliationQueue}
-              existingTransactions={accountHistory}
+              // A compra do SMS não se concilia à mão: o banco põe a linha da fatura no lugar dela.
+              existingTransactions={targetCardId ? accountHistory.filter(tx => !isSmsPurchase(tx)) : accountHistory}
               onComplete={(resolvedTxs: Transaction[]) => {
                 setPreview([...resolvedTxs as ParsedTransaction[], ...repeatedForPreview]);
                 setStatus('preview');
@@ -670,7 +647,7 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
                 exit={{ opacity: 0, scale: 0.95, y: 20 }}
                 transition={{ type: 'spring', stiffness: 380, damping: 30 }}
                 className={`bg-quantum-card w-full max-h-[90vh] rounded-3xl border border-quantum-border flex flex-col ${
-                  status === 'preview' ? 'max-w-2xl' : 'max-w-lg'
+                  status === 'preview' || status === 'batch' ? 'max-w-2xl' : 'max-w-lg'
                 }`}
               >
                 <div className="p-4 border-b border-quantum-border flex items-center justify-between bg-quantum-bg/60">
@@ -679,11 +656,11 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
                       <UploadCloud className="w-5 h-5 text-quantum-accent" />
                     </div>
                     <div>
-                      <h3 id="import-dialog-title" className="font-semibold text-quantum-fg text-sm">Ingestão Quântica</h3>
-                      <p className="text-[11px] text-quantum-fgMuted">CSV · OFX · PDF · IA Categorization</p>
+                      <h3 id="import-dialog-title" className="font-semibold text-quantum-fg text-sm">Importar extrato</h3>
+                      <p className="text-xs text-quantum-fgMuted">CSV, OFX ou PDF, com sugestão de categoria</p>
                     </div>
                   </div>
-                  {!(['parsing','ai_processing','importing'] as ImportStatus[]).includes(status) && (
+                  {!batchBusy && !(['parsing','ai_processing','importing'] as ImportStatus[]).includes(status) && (
                     <button ref={closeButtonRef} onClick={closeModal} aria-label="Fechar diálogo de importação" className="p-2 text-quantum-fgMuted hover:text-quantum-fg hover:bg-quantum-bgSecondary rounded-xl transition-colors">
                       <X className="w-5 h-5" />
                     </button>
@@ -696,7 +673,36 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
                   <AnimatePresence mode="wait">
                     {status === 'idle' && (
                       <motion.div key="idle" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                        <DropZone onFile={f => void processFile(f)} fileInputRef={fileInputRef} />
+                        <DropZone
+                          onFiles={files => {
+                            if (files.length === 1) { void processFile(files[0]!); return; }
+                            if (files.length > MAX_BATCH_FILES) {
+                              toast.error(`Escolha até ${MAX_BATCH_FILES} arquivos por vez.`);
+                              return;
+                            }
+                            setBatchFiles(files);
+                            setStatus('batch');
+                          }}
+                          fileInputRef={fileInputRef}
+                        />
+                      </motion.div>
+                    )}
+
+                    {status === 'batch' && (
+                      <motion.div key="batch" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+                        <BatchInvoicePanel
+                          files={batchFiles}
+                          uid={uid}
+                          cards={activeCards}
+                          parseFile={parseFile as unknown as React.ComponentProps<typeof BatchInvoicePanel>['parseFile']}
+                          loadHistory={loadCardHistory}
+                          categorize={categorizeRows}
+                          onSave={rows => onImportTransactions(rows, { quiet: true })}
+                          onBusyChange={setBatchBusy}
+                          onOpenSingle={file => void processFile(file)}
+                          onRestart={() => { setBatchFiles([]); setStatus('idle'); }}
+                          onClose={closeModal}
+                        />
                       </motion.div>
                     )}
 
@@ -735,160 +741,50 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
 
                     {status === 'account_selection' && (
                       <motion.div key="account-selection" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                        <div className="p-3 rounded-2xl border border-quantum-border bg-quantum-bg/60 space-y-2">
-                            <label htmlFor="import-target-account" className="block text-xs font-semibold text-quantum-fgMuted">
-                              Onde lançar
-                            </label>
-                            <select
-                              id="import-target-account"
-                              value={targetAccount}
-                              onChange={e => { chooseTarget(e.target.value, parsedStatement?.rows ?? []); setErrorMessage(''); }}
-                              className="w-full bg-quantum-bg border border-quantum-border rounded-xl px-3 py-2.5 text-sm text-quantum-fg"
-                            >
-                              <option value="">Sem conta</option>
-                              <optgroup label="Contas">
-                                {bankAccounts.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
-                                {canApplyBalance && <option value={NEW_IMPORT_ACCOUNT}>Criar conta corrente nova</option>}
-                              </optgroup>
-                              {activeCards.length > 0 && (
-                                <optgroup label="Cartões (fatura)">
-                                  {activeCards.map(c => <option key={c.id} value={cardTarget(c.id)}>{c.name}</option>)}
-                                </optgroup>
-                              )}
-                            </select>
-                          {parsedStatement?.cardInvoice && (
-                            <CardInvoiceCheck summary={parsedStatement.cardInvoice} />
-                          )}
-                          {targetCard && (
-                            <>
-                              <label htmlFor="import-card-invoice" className="block text-xs font-semibold text-quantum-fgMuted">
-                                De qual fatura é o arquivo
-                              </label>
-                              <select
-                                id="import-card-invoice"
-                                value={cardInvoice}
-                                onChange={e => { setCardInvoice(e.target.value); setErrorMessage(''); }}
-                                className="w-full bg-quantum-bg border border-quantum-border rounded-xl px-3 py-2.5 text-sm text-quantum-fg"
-                              >
-                                {cardInvoiceOptions.map(o => <option key={o.competencia} value={o.competencia}>{o.label}</option>)}
-                              </select>
-                              <p className="text-xs text-quantum-fgMuted">
-                                As compras entram no cartão, nesta fatura. Parcelas de compras antigas entram nesta fatura com o mesmo dia da compra. O pagamento da fatura fica de fora, porque já está no extrato da conta.
-                              </p>
-                            </>
-                          )}
-                          <p className="text-xs text-quantum-fgMuted">
-                            A conferência procura repetições só {targetCard ? 'no cartão escolhido' : 'na conta escolhida'}.
-                          </p>
-                          {errorMessage && (
-                            <p role="alert" className="text-xs text-quantum-red">{errorMessage}</p>
-                          )}
-                          <button type="button" className="btn-quantum-primary" disabled={loadingAccounts} onClick={() => void prepareImport()}>
-                            Conferir extrato
-                          </button>
-                        </div>
+                        <AccountSelectionPanel
+                          targetAccount={targetAccount}
+                          bankAccounts={bankAccounts}
+                          cards={activeCards}
+                          canCreateAccount={canApplyBalance}
+                          cardSummary={parsedStatement?.cardInvoice ?? null}
+                          targetCard={targetCard}
+                          cardInvoice={cardInvoice}
+                          cardInvoiceOptions={cardInvoiceOptions}
+                          errorMessage={errorMessage}
+                          deletedBefore={deletedBefore}
+                          loadingAccounts={loadingAccounts}
+                          onTargetChange={target => { chooseTarget(target, parsedStatement?.rows ?? []); setErrorMessage(''); }}
+                          onCardInvoiceChange={competencia => { setCardInvoice(competencia); setErrorMessage(''); }}
+                          onReview={choice => void prepareImport(choice)}
+                        />
                       </motion.div>
                     )}
 
                     {status === 'preview' && (
                       <motion.div key="preview" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                        <div className="mb-4 p-3 rounded-2xl border border-quantum-border bg-quantum-bg/60 space-y-2">
-                          <p className="text-xs text-quantum-fgMuted">
-                            {targetCard ? 'Cartão' : 'Conta do extrato'}: <strong className="text-quantum-fg">
-                              {targetCard
-                                ? `${targetCard.name} · ${cardInvoiceOptions.find(o => o.competencia === cardInvoice)?.label ?? cardInvoice}`
-                                : targetAccount === NEW_IMPORT_ACCOUNT ? 'Nova conta corrente'
-                                  : bankAccounts.find(account => account.id === targetAccount)?.name ?? 'Sem conta'}
-                            </strong>
-                          </p>
-                          {targetCard && cardImportNote && cardImportNote.skippedPayments > 0 && (
-                            <p className="text-xs text-quantum-fgMuted">
-                              {cardImportNote.skippedPayments === 1
-                                ? '1 pagamento da fatura ficou de fora, porque já está no extrato da conta.'
-                                : `${cardImportNote.skippedPayments} pagamentos da fatura ficaram de fora, porque já estão no extrato da conta.`}
-                            </p>
-                          )}
-                          {canApplyBalance && statementBalance && targetAccount && !targetCard && (
-                            balancePredatesStatement ? (
-                              <p className="text-xs text-quantum-fgMuted">O saldo não será ajustado porque a data do saldo é anterior ao primeiro lançamento do arquivo.</p>
-                            ) : balanceInFuture ? (
-                              <p className="text-xs text-quantum-fgMuted">O saldo não será ajustado porque a data do saldo do extrato está no futuro.</p>
-                            ) : canOfferBalance ? (
-                              <div className="space-y-1 text-xs text-quantum-fgMuted">
-                                {preview.length > 0 ? (
-                                  <label className="flex items-start gap-2">
-                                    <input type="checkbox" checked={confirmBalance} onChange={e => setConfirmBalance(e.target.checked)} />
-                                    <span>Ajustar saldo para {formatBRL(statementBalance.cents)} em {statementBalance.date.split('-').reverse().join('/')}, se todos os lançamentos forem confirmados.</span>
-                                  </label>
-                                ) : (
-                                  <p>Saldo no extrato: {formatBRL(statementBalance.cents)} em {statementBalance.date.split('-').reverse().join('/')}.</p>
-                                )}
-                                <p>O ajuste também pode vincular à conta lançamentos OFX sem conta no mesmo período.</p>
-                              </div>
-                            ) : (
-                              <p className="text-xs text-quantum-fgMuted">O saldo não será ajustado porque nem todos os lançamentos do extrato estão confirmados.</p>
-                            )
-                          )}
-                        </div>
-                        {statementOverlaps.length > 0 && (
-                          <section aria-label="Possíveis duplicatas para revisão" className="mb-4 space-y-2 rounded-2xl border border-quantum-border bg-quantum-bg/60 p-3">
-                            <p className="text-xs font-semibold text-quantum-gold">
-                              {statementOverlaps.length} {statementOverlaps.length === 1 ? 'linha para revisar' : 'linhas para revisar'}
-                            </p>
-                            <p className="text-xs text-quantum-fgMuted">
-                              Há lançamentos parecidos no histórico desta conta, mas falta um identificador para confirmar.
-                              Estas linhas não serão importadas. Se alguma for uma operação diferente, registre-a manualmente após conferir.
-                            </p>
-                            <ul className="max-h-36 space-y-1 overflow-y-auto text-xs text-quantum-fg">
-                              {statementOverlaps.slice(0, 50).map(tx => (
-                                <li key={tx.id} className="break-words">
-                                  {String(tx.date).slice(0, 10).split('-').reverse().join('/')} · {tx.description} · {isExpense(tx.type) ? 'Saída' : 'Entrada'} de {formatBRL(getTransactionAbsCentavos(tx))}
-                                </li>
-                              ))}
-                            </ul>
-                            {statementOverlaps.length > 50 && (
-                              <p className="text-xs text-quantum-fgMuted">Mostrando 50 linhas. Use extratos de períodos menores para conferir as demais.</p>
-                            )}
-                          </section>
-                        )}
+                        <TargetSummary
+                          targetName={targetCard
+                            ? `${targetCard.name} · ${cardInvoiceOptions.find(o => o.competencia === cardInvoice)?.label ?? cardInvoice}`
+                            : targetAccount === NEW_IMPORT_ACCOUNT ? 'Nova conta corrente'
+                              : bankAccounts.find(account => account.id === targetAccount)?.name ?? 'Sem conta'}
+                          isCard={targetCard !== undefined}
+                          skippedPayments={cardImportNote?.skippedPayments ?? 0}
+                          balance={canApplyBalance && targetAccount ? statementBalance : null}
+                          balanceState={balancePredatesStatement ? 'before' : balanceInFuture ? 'future' : canOfferBalance ? 'offer' : 'incomplete'}
+                          hasRows={preview.length > 0}
+                          confirmBalance={confirmBalance}
+                          onConfirmBalanceChange={setConfirmBalance}
+                        />
+                        {statementOverlaps.length > 0 && <StatementOverlaps rows={statementOverlaps} />}
                         {invoiceSuggestions.length > 0 && (
-                          <div className="mb-4 p-3 rounded-2xl border border-quantum-border bg-quantum-bg/60 space-y-2">
-                            <p className="text-xs font-semibold text-quantum-fgMuted">
-                              Pagamento de fatura ({invoiceSuggestions.length})
-                            </p>
-                            <p className="text-xs text-quantum-fgMuted">
-                              Confira no emissor qual fatura foi paga. Sem confirmação, o lançamento fica sem vínculo com cartão.
-                            </p>
-                            {invoiceSuggestions.map(sug => {
-                              const tx = preview.find(p => p.id === sug.txId);
-                              if (!tx) return null;
-                              const selectId = `invoice-link-${sug.txId}`;
-                              const targets = invoiceTargetsByDate.get(String(tx.date).slice(0, 10)) ?? [];
-                              const cardSuggestion = cards.find(card => card.id === sug.cardId)?.name;
-                              return (
-                                <div key={sug.txId} className="flex flex-col gap-1.5">
-                                  <label htmlFor={selectId} className="flex-1 text-sm text-quantum-fg truncate">
-                                    {tx.description} · {String(tx.date).split('-').reverse().join('/')} · {formatBRL(tx.value_cents ?? 0)}
-                                    {cardSuggestion ? ` · cartão sugerido: ${cardSuggestion}` : ''}
-                                  </label>
-                                  <select
-                                    id={selectId}
-                                    value={invoiceLinks[sug.txId] ?? ''}
-                                    onChange={e => setInvoiceLinks(prev => ({ ...prev, [sug.txId]: e.target.value }))}
-                                    className="bg-quantum-bg border border-quantum-border rounded-xl px-3 py-2 text-sm text-quantum-fg"
-                                  >
-                                    <option value="">Sem vínculo com fatura</option>
-                                    {targets.map(target => (
-                                      <option key={target.key} value={target.key}>
-                                        {target.cardName} · fechamento {target.closingDateISO.split('-').reverse().join('/')}
-                                        {target.dueDateISO ? ` · venc. ${target.dueDateISO.split('-').reverse().join('/')}` : ''}
-                                      </option>
-                                    ))}
-                                  </select>
-                                </div>
-                              );
-                            })}
-                          </div>
+                          <InvoicePaymentLinks
+                            suggestions={invoiceSuggestions}
+                            rows={preview}
+                            cards={cards}
+                            targetsByDate={invoiceTargetsByDate}
+                            links={invoiceLinks}
+                            onLinkChange={(txId, key) => setInvoiceLinks(prev => ({ ...prev, [txId]: key }))}
+                          />
                         )}
                         {preview.length === 0 ? (
                           <div className="space-y-4">
@@ -913,6 +809,7 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
                           crossPageMatchedFingerprints={crossPageMatchedFingerprints}
                           crossPageMatchCount={crossPageMatchCount}
                           categories={userCategories}
+                          repeatedConfirmed={parsedStatement?.cardInvoice?.matchesTotal === true}
                         />
                         )}
                       </motion.div>

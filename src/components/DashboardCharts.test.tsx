@@ -48,15 +48,14 @@ describe('Gráficos do Dashboard P5', () => {
     expect(table.closest('[role="img"]')).toBeNull();
   });
 
-  it('não monta gráficos, nomes de categoria ou valores enquanto a privacidade está ativa', () => {
+  it('mantém os gráficos e troca os valores enquanto eles estão escondidos', () => {
     renderCharts();
     fireEvent.click(screen.getByRole('button', { name: 'Alternar privacidade' }));
-    expect(screen.getByText('Gráficos ocultos no modo privacidade.')).toBeInTheDocument();
-    expect(screen.queryByText('Alimentação de teste')).not.toBeInTheDocument();
-    expect(screen.queryByText(currencyText(310.42))).not.toBeInTheDocument();
-    expect(screen.queryByRole('img')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Alternar privacidade' }));
     expect(screen.getByText('Alimentação de teste')).toBeInTheDocument();
+    expect(screen.getAllByText('R$ ••••').length).toBeGreaterThan(0);
+    expect(screen.queryByText(currencyText(310.42))).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Alternar privacidade' }));
+    expect(screen.getAllByText(currencyText(310.42)).length).toBeGreaterThan(0);
   });
 
   it('diferencia período vazio de evolução sem despesas', () => {

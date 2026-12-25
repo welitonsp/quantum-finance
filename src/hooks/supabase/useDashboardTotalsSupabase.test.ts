@@ -1,9 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, waitFor } from '@testing-library/react';
 
-const backend = vi.hoisted(() => ({ DATA_BACKEND: 'supabase' as 'supabase' | 'firebase' }));
-vi.mock('../../shared/config/backend', () => backend);
-
 const rpc = vi.fn();
 vi.mock('../../shared/api/supabase/client', () => ({ getSupabase: () => ({ rpc }) }));
 
@@ -11,7 +8,6 @@ import { monthRange, fetchDashboardTotals, useDashboardTotals } from './useDashb
 
 beforeEach(() => {
   rpc.mockReset();
-  backend.DATA_BACKEND = 'supabase';
 });
 
 describe('monthRange', () => {
@@ -93,12 +89,5 @@ describe('useDashboardTotals', () => {
     await waitFor(() => expect(rpc).toHaveBeenCalledTimes(1));
     rerender({ k: 'b' });
     await waitFor(() => expect(rpc).toHaveBeenCalledTimes(2));
-  });
-
-  it('no build Firebase não chama o servidor', () => {
-    backend.DATA_BACKEND = 'firebase';
-    const { result } = renderHook(() => useDashboardTotals('u1', 3, 2026, 0));
-    expect(result.current).toBeNull();
-    expect(rpc).not.toHaveBeenCalled();
   });
 });

@@ -3,15 +3,32 @@ import { parseTxDate } from '../shared/lib/txDate';
 import { useMemo } from 'react';
 import { toCentavos } from '../shared/types/money';
 import type { Centavos } from '../shared/types/money';
-import type { RecurringTask } from '../shared/types/transaction';
+import type { Account, RecurringTask } from '../shared/types/transaction';
 import { isIncome } from '../utils/transactionUtils';
+
+/** Reserva: guardada para outro fim, não entra no dinheiro do dia a dia. */
+const RESERVE_TYPES = new Set<Account['type']>(['poupanca', 'investimento']);
+
+/** Soma, em centavos, do saldo de hoje das contas de poupança e investimento. */
+export function reserveCents(accounts: readonly Account[]): Centavos {
+  return accounts.reduce((sum, a) => (RESERVE_TYPES.has(a.type) ? sum + a.balance : sum), 0) as Centavos;
+}
+
+/** Há reserva cadastrada, mas nenhuma conta corrente de onde gastar. */
+export function onlyReserveAccounts(accounts: readonly Account[]): boolean {
+  return accounts.some(a => RESERVE_TYPES.has(a.type)) && !accounts.some(a => a.type === 'corrente');
+}
 
 export type SpendingZone = 'safe' | 'caution' | 'danger';
 
 export interface SpendingPower {
   availableCents: Centavos;
+  /** Saldo usado na conta, já sem a reserva. */
   saldoCents: Centavos;
+  /** Poupança e investimentos que ficaram de fora (0 quando nada foi separado). */
+  reservedCents?: Centavos;
   pendingCommitmentsCents: Centavos;
+  pendingCommitments: ReadonlyArray<{ id: string; label: string; amountCents: Centavos }>;
   cardInvoiceCents: Centavos;
   zone: SpendingZone;
 }
@@ -31,11 +48,17 @@ interface Props {
    * legado, em que as compras no cartão já foram subtraídas do saldo.
    */
   subtractCardInvoice?: boolean;
+  /**
+   * Poupança e investimentos incluídos em `saldo`, a deixar de fora (decisão do
+   * dono, 22/12/2026: só a conta corrente conta para gastar hoje). Só no saldo
+   * de caixa, em que `saldo` é a soma dos saldos de hoje das contas.
+   */
+  reservedCents?: Centavos;
 }
 
 /**
  * Motor puro (só useMemo) do "Posso gastar hoje?" — o saldo livre:
- * saldo − compromissos fixos mensais ainda não registrados neste mês
+ * saldo sem a reserva (poupança e investimentos) − compromissos fixos mensais ainda não registrados neste mês
  * − fatura aberta dos cartões (só quando o saldo é de caixa; ver subtractCardInvoice).
  *
  * `cardInvoiceCents` devolvido é o valor efetivamente descontado (0 quando não é).
@@ -46,12 +69,13 @@ export function useSpendingPower({
   cardInvoiceCents,
   currentYYYYMM,
   subtractCardInvoice = false,
+  reservedCents = 0 as Centavos,
 }: Props): SpendingPower {
   return useMemo(() => {
-    const saldoCents = toCentavos(saldo);
+    const saldoCents = (toCentavos(saldo) - reservedCents) as Centavos;
 
     // Soma apenas saídas fixas mensais que ainda não foram registradas este mês.
-    const pendingCommitmentsCents = recurringTasks
+    const pendingCommitments = recurringTasks
       .filter(t =>
         t.active && scheduledDueDate(parseTxDate(currentYYYYMM + '-01'), t) &&
         !isIncome(t.type ?? '') &&
@@ -59,7 +83,8 @@ export function useSpendingPower({
         (t.frequency !== 'anual' || t.dueMonth === Number(currentYYYYMM.slice(5, 7))) &&
         t.lastExecutedMonth !== currentYYYYMM,
       )
-      .reduce((sum, t) => sum + (t.value_cents ?? toCentavos(t.value)), 0) as Centavos;
+      .map(t => ({ id: t.id, label: t.description, amountCents: t.value_cents ?? toCentavos(t.value) }));
+    const pendingCommitmentsCents = pendingCommitments.reduce((sum, t) => sum + t.amountCents, 0) as Centavos;
 
     const invoiceCents = (
       subtractCardInvoice && Number.isSafeInteger(cardInvoiceCents) && cardInvoiceCents > 0
@@ -81,9 +106,11 @@ export function useSpendingPower({
     return {
       availableCents: available,
       saldoCents,
+      reservedCents,
       pendingCommitmentsCents,
+      pendingCommitments,
       cardInvoiceCents: invoiceCents,
       zone,
     };
-  }, [saldo, recurringTasks, cardInvoiceCents, currentYYYYMM, subtractCardInvoice]);
+  }, [saldo, recurringTasks, cardInvoiceCents, currentYYYYMM, subtractCardInvoice, reservedCents]);
 }

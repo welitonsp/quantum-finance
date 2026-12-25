@@ -13,6 +13,7 @@ import { toCentavos } from '../../shared/schemas/financialSchemas';
 import type { Account } from '../../shared/types/transaction';
 import type { Centavos } from '../../shared/types/money';
 import type { AccountBalanceSnapshot, AddAccountInput, UpdateAccountInput, UseAccountsReturn } from '../useAccounts';
+import { investmentValuesToday, onInformedValuesChange, type TodayValue } from './investmentValues';
 import { reloadWhenVisible } from './useSupabaseTable';
 
 const ACCOUNT_TYPES: ReadonlySet<Account['type']> = new Set([
@@ -119,6 +120,7 @@ function todayISO(): string {
 export function useAccountsSupabase(uid: string, verifyBalanceCoverage = false): UseAccountsReturn {
   const [accounts, setAccounts]               = useState<Account[]>([]);
   const [loadingAccounts, setLoadingAccounts] = useState(true);
+  const [accountsLoadFailed, setAccountsLoadFailed] = useState(false);
   const [unassignedCashCents, setUnassignedCashCents] = useState<Centavos>(0 as Centavos);
 
   // Só a resposta da consulta mais recente vale: evita que uma resposta atrasada
@@ -138,6 +140,7 @@ export function useAccountsSupabase(uid: string, verifyBalanceCoverage = false):
       supabase.rpc('cash_position', { p_today: date }),
     ]);
     if (request !== latestRequest.current) return;
+    setAccountsLoadFailed(Boolean(error));
     if (error) {
       logSanitizedFirebaseError('accounts_load', error);
       return;
@@ -145,8 +148,22 @@ export function useAccountsSupabase(uid: string, verifyBalanceCoverage = false):
     // Sem o saldo do servidor, mostra a abertura (melhor que zero).
     const cash = position.error ? null : parseCashPosition(position.data);
     if (position.error) logSanitizedFirebaseError('accounts_load', position.error);
-    setAccounts((data ?? []).map(r => {
-      const acc = mapAccountRow(r as AccountRow);
+    const mapped = (data ?? []).map(r => mapAccountRow(r as AccountRow));
+    // Investimento: vale o saldo informado, não só a soma dos lançamentos.
+    const investments = mapped.filter(a => a.type === 'investimento');
+    let values: Map<string, TodayValue> | null = new Map();
+    if (cash && investments.length > 0) {
+      try {
+        values = await investmentValuesToday(investments, cash.byAccount, date);
+      } catch (err) {
+        logSanitizedFirebaseError('accounts_load', err);
+        values = null;
+      }
+      if (request !== latestRequest.current) return;
+    }
+    setAccounts(mapped.map(acc => {
+      const value = values?.get(acc.id);
+      if (value) return { ...acc, balance: value.cents, informedOn: value.informedOn };
       const today = cash?.byAccount.get(acc.id);
       return today === undefined ? acc : { ...acc, balance: today };
     }));
@@ -156,6 +173,9 @@ export function useAccountsSupabase(uid: string, verifyBalanceCoverage = false):
       && new Set(data.map((r: AccountRow) => r.id)).size === count;
     if (!position.error && Array.isArray(position.data) && date === todayISO()) {
       const byAccount = safeBalancesForComparison(position.data);
+      values?.forEach((value, id) => byAccount.set(id, value.cents));
+      // Sem saber o que foi informado, o saldo do investimento não está confirmado.
+      if (values === null) investments.forEach(a => byAccount.delete(a.id));
       // A RPC deve devolver exatamente um saldo válido por conta e uma linha
       // explícita (inclusive zero) para lançamentos sem conta.
       const unassigned = position.data.filter(row => row?.account_id === null);
@@ -187,6 +207,7 @@ export function useAccountsSupabase(uid: string, verifyBalanceCoverage = false):
     }
     let active = true;
     setAccounts([]);
+    setAccountsLoadFailed(false);
     setLoadingAccounts(true);
     void refresh().finally(() => { if (active) setLoadingAccounts(false); });
 
@@ -205,18 +226,20 @@ export function useAccountsSupabase(uid: string, verifyBalanceCoverage = false):
 
     // Exclusões em outra aba/aparelho: o Realtime não filtra DELETE (ver reloadWhenVisible).
     const stopVisible = reloadWhenVisible(() => { void refresh(); });
+    const stopInformed = onInformedValuesChange(uid, () => { void refresh(); });
 
     return () => {
       active = false;
       latestRequest.current += 1;
       stopVisible();
+      stopInformed();
       leaveChannel();
     };
   }, [uid, refresh]);
 
   const addAccount = useCallback(async (data: AddAccountInput): Promise<string> => {
     if (TEST_MANUAL_CASH) setReview(null);
-    if (!uid) throw new Error('Utilizador não autenticado.');
+    if (!uid) throw new Error('Usuário não autenticado.');
     const { data: row, error } = await getSupabase()
       .from('accounts')
       .insert({
@@ -264,7 +287,7 @@ export function useAccountsSupabase(uid: string, verifyBalanceCoverage = false):
   }, [uid, refresh]);
 
   return {
-    accounts, loadingAccounts, addAccount, updateAccount, removeAccount, unassignedCashCents,
+    accounts, loadingAccounts, accountsLoadFailed, addAccount, updateAccount, removeAccount, unassignedCashCents,
     accountBalanceSnapshot: balanceSnapshot?.uid === uid ? balanceSnapshot : null,
     cashPositionReady: balanceSnapshot?.uid === uid && balanceSnapshot.date === todayISO()
       && balanceSnapshot.completeCashPosition,

@@ -14,7 +14,8 @@ vi.mock('../../shared/hooks/usePushNotifications', () => ({
   }),
 }));
 vi.mock('../../components/AuditTimeline', () => ({ default: () => null }));
-vi.mock('./AIJournalDrawer', () => ({ default: () => null }));
+vi.mock('./DecisionDiary', () => ({ default: () => null }));
+vi.mock('./IntegrityCheck', () => ({ default: () => null }));
 vi.mock('../settings/DataPrivacyPanel', () => ({ default: () => null }));
 
 import GovernancePage from './GovernancePage';
@@ -31,5 +32,15 @@ describe('GovernancePage — atalho de categorias', () => {
     render(<GovernancePage uid="u1" />);
     expect(screen.queryByRole('button', { name: /Abrir Configurações/ })).not.toBeInTheDocument();
     expect(screen.getByText(/Em Configurações/)).toBeInTheDocument();
+  });
+});
+
+describe('GovernancePage — transparência sobre a IA', () => {
+  it('informa que há envio ao provedor de IA e não o declara bloqueado', () => {
+    render(<GovernancePage uid="u1" view="ia" />);
+    expect(screen.queryByText('Envio de dados financeiros para terceiros')).not.toBeInTheDocument();
+    const row = screen.getByText('Envio de dados ao provedor de IA, com o seu consentimento').parentElement;
+    expect(row).toHaveTextContent('Permitido');
+    expect(screen.getByText(/envia ao Google Gemini/)).toBeInTheDocument();
   });
 });

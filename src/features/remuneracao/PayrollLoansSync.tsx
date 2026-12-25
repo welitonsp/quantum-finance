@@ -4,7 +4,7 @@ import { toCentavos, multiplyCentavos, type Centavos } from '../../shared/types/
 import { useDebts } from '../../hooks/useDebts';
 import { logSanitizedFirebaseError } from '../../shared/lib/firebaseErrorHandling';
 import type { RhnetPreview } from './readRhnetPayslip';
-import { DebtPaymentError, debtPaymentsEnabled, registerPayrollInstallment } from '../debts/debtPayments';
+import { DebtPaymentError, registerPayrollInstallment } from '../debts/debtPayments';
 import {
   extractPayrollLoans, installmentPaidOn, loanAmortizationCents, loanDebtName, planLoanSync, type LoanPlan, type PayrollLoan,
 } from './payrollLoans';
@@ -35,8 +35,6 @@ export default function PayrollLoansSync({ uid, preview, format }: {
   const [alreadyRegistered, setAlreadyRegistered] = useState(false);
   const pendingUpdates = plan.filter((p): p is LoanUpdate => p.kind === 'update');
 
-  const historyEnabled = debtPaymentsEnabled();
-
   /**
    * Com o histórico de pagamentos (Supabase): cada parcela nova vira um pagamento
    * de origem "contracheque", que abate do saldo a parte que amortiza e soma a parcela.
@@ -45,7 +43,7 @@ export default function PayrollLoansSync({ uid, preview, format }: {
   async function applyOne(item: LoanUpdate): Promise<string> {
     const base = `${item.loan.description}: ${item.from} → ${item.loan.paid} de ${item.loan.total} parcelas pagas`;
     const debt = debts.find(d => d.id === item.debtId);
-    if (!historyEnabled || !debt || !(debt.remainingCents > 0)) {
+    if (!debt || !(debt.remainingCents > 0)) {
       await updateDebt(item.debtId, { paidInstallments: item.loan.paid });
       return base;
     }
@@ -96,6 +94,7 @@ export default function PayrollLoansSync({ uid, preview, format }: {
 
   if (!loans.length && !plan.some(p => p.kind === 'missing')) return null;
   const proposals = plan.filter((p): p is Extract<LoanPlan, { kind: 'propose' }> => p.kind === 'propose');
+  const reviews = plan.filter((p): p is Extract<LoanPlan, { kind: 'review' }> => p.kind === 'review');
   const missing = plan.filter((p): p is Extract<LoanPlan, { kind: 'missing' }> => p.kind === 'missing');
 
   return <section className={`space-y-3 ${moduleCard} p-4`} aria-label="Consignados em Dívidas">
@@ -107,18 +106,25 @@ export default function PayrollLoansSync({ uid, preview, format }: {
       <ul className="list-disc pl-5">{pendingUpdates.map(item => <li key={item.debtId}>
         {item.loan.description}: {item.from} → {item.loan.paid} de {item.loan.total} parcelas pagas
       </li>)}</ul>
-      {historyEnabled && <p className="text-quantum-fgMuted">Cada parcela abate do saldo devedor a parte que amortiza a dívida e entra no histórico de pagamentos.</p>}
+      <p className="text-quantum-fgMuted">Cada parcela abate do saldo devedor a parte que amortiza a dívida e entra no histórico de pagamentos.</p>
       {updateError && <p role="alert">Não foi possível atualizar todas as dívidas. Tente de novo.</p>}
       <button type="button" disabled={applying} onClick={() => void applyUpdates()} className={modulePrimaryButton}>
         {applying ? 'Atualizando…' : 'Atualizar parcelas em Dívidas'}
       </button>
     </div>}
+    {reviews.map(r => <p key={r.loan.code} role="alert">
+      {r.loan.description} (rubrica {r.loan.code}): {r.reason === 'rubric_repeated'
+        ? 'há mais de uma ocorrência desta rubrica no contracheque'
+        : r.reason === 'multiple_debts' ? 'há mais de uma dívida ativa com esta rubrica'
+          : 'o prazo ou a data estimada de início não corresponde à dívida cadastrada'}.
+      Confira o contrato em Dívidas antes de atualizar; nenhuma parcela desta rubrica foi alterada.
+    </p>)}
     {missing.map(m => <p key={m.debtId} role="alert">
       {m.name} não aparece neste contracheque ({m.paid} de {m.total} parcelas pagas). Confira se foi quitado ou renegociado; a dívida não foi alterada.
     </p>)}
     {proposals.map(p => <LoanProposal key={p.loan.code} loan={p.loan} startDate={p.startDate} format={format}
       onCreate={data => addDebt(data).then(() => undefined)} />)}
-    {!loading && !proposals.length && !missing.length && !updated.length && !pendingUpdates.length && <p className="text-quantum-fgMuted">Consignados deste contracheque já estão em Dívidas.</p>}
+    {!loading && !proposals.length && !missing.length && !reviews.length && !updated.length && !pendingUpdates.length && <p className="text-quantum-fgMuted">Consignados deste contracheque já estão em Dívidas.</p>}
   </section>;
 }
 

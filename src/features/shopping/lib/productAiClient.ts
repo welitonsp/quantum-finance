@@ -1,8 +1,7 @@
-import { DATA_BACKEND } from '../../../shared/config/backend';
 import { callQuantumAiSupabase } from '../../ai-chat/quantumAiSupabase';
 import { PRODUCT_CATEGORIES, type ProductCategory } from './productIdentity';
 
-export const PRODUCT_AI_ENABLED = DATA_BACKEND === 'supabase' && import.meta.env.VITE_ENABLE_PRODUCT_AI === 'true';
+export const PRODUCT_AI_ENABLED = import.meta.env.VITE_ENABLE_PRODUCT_AI === 'true';
 export const PRODUCT_AI_MAX_BATCH = 20;
 
 export interface ProductAiRow { id: string; description: string }

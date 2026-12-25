@@ -119,7 +119,7 @@ export default function NotesReceiptField({
           className="input-quantum w-full resize-y disabled:opacity-60"
         />
         {notes.length > NOTES_MAX_LENGTH - 50 && (
-          <p className="text-[11px] text-quantum-fgMuted text-right">
+          <p className="text-xs text-quantum-fgMuted text-right">
             {notes.length}/{NOTES_MAX_LENGTH}
           </p>
         )}
@@ -144,7 +144,7 @@ export default function NotesReceiptField({
           />
           <div className="flex flex-wrap items-center gap-2">
             {receipt.file && (
-              <span className="inline-flex max-w-full items-center gap-1 truncate rounded-md border border-quantum-border bg-quantum-bgSecondary px-2 py-1 text-[11px] font-semibold text-quantum-fg">
+              <span className="inline-flex max-w-full items-center gap-1 truncate rounded-md border border-quantum-border bg-quantum-bgSecondary px-2 py-1 text-xs font-semibold text-quantum-fg">
                 {receipt.file.name}
               </span>
             )}
@@ -179,9 +179,9 @@ export default function NotesReceiptField({
             )}
           </div>
           {receipt.removed && !receipt.file && (
-            <p className="text-[11px] text-quantum-fgMuted">O comprovante sai quando você salvar.</p>
+            <p className="text-xs text-quantum-fgMuted">O comprovante sai quando você salvar.</p>
           )}
-          {message && <p role="alert" className="text-[11px] text-red-300">{message}</p>}
+          {message && <p role="alert" className="text-xs text-red-300">{message}</p>}
         </div>
       )}
     </div>

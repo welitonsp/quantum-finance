@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { CheckSquare, Square, Loader2, RotateCcw, Zap, ChevronDown } from 'lucide-react';
 import { ALLOWED_CATEGORIES } from '../../../shared/schemas/financialSchemas';
 import { getTransactionAbsCentavos } from '../../../utils/transactionUtils';
+import { categoriesForDirections, categoryFitsType, directionOf } from '../../../utils/categoryDirection';
 import { fromCentavos } from '../../../shared/types/money';
 import type { UserCategory } from '../../../shared/schemas/categorySchemas';
 import type { ParsedTransaction, CrossPageStatus, PreviewItem } from './importTypes';
@@ -17,6 +18,8 @@ interface PreviewPanelProps {
   crossPageMatchedFingerprints?: Set<string>;
   crossPageMatchCount?:          number;
   categories?:                   UserCategory[];
+  /** A soma do arquivo bate com o total do banco: linhas iguais são compras diferentes. */
+  repeatedConfirmed?:            boolean;
 }
 
 export { calculatePreviewTotals };
@@ -24,19 +27,20 @@ export { calculatePreviewTotals };
 export function PreviewPanel({
   transactions, onConfirm, onCancel,
   crossPageStatus, crossPageMatchedFingerprints, crossPageMatchCount, categories,
+  repeatedConfirmed = false,
 }: PreviewPanelProps) {
-  const [items,     setItems]     = useState<PreviewItem[]>(() => transactions.map(tx => ({ ...tx, _selected: !tx._importOccurrence })));
+  const [items,     setItems]     = useState<PreviewItem[]>(() => transactions.map(tx => ({ ...tx, _selected: repeatedConfirmed || !tx._importOccurrence })));
   const [editingId, setEditingId] = useState<string | null>(null);
   const editSelectRef = useRef<HTMLSelectElement>(null);
 
   useEffect(() => { if (editingId) editSelectRef.current?.focus(); }, [editingId]);
 
   const selected   = items.filter(t => t._selected);
-  const ordinaryItems = items.filter(t => !t._importOccurrence);
+  const ordinaryItems = items.filter(t => repeatedConfirmed || !t._importOccurrence);
   const allChecked = selected.length > 0 && ordinaryItems.every(t => t._selected);
 
   const toggle    = (id: string) => setItems(prev => prev.map(t => t.id === id ? { ...t, _selected: !t._selected } : t));
-  const toggleAll = () => setItems(prev => prev.map(t => ({ ...t, _selected: !allChecked && !t._importOccurrence })));
+  const toggleAll = () => setItems(prev => prev.map(t => ({ ...t, _selected: !allChecked && (repeatedConfirmed || !t._importOccurrence) })));
   const setCat    = (id: string, cat: string) => setItems(prev => prev.map(t => t.id === id ? { ...t, category: cat } : t));
 
   const { totEntry, totExit } = calculatePreviewTotals(selected);
@@ -53,15 +57,15 @@ export function PreviewPanel({
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-4">
       <div className="grid grid-cols-3 gap-2">
         <div className="bg-quantum-bgSecondary rounded-xl p-3 text-center border border-quantum-border">
-          <p className="text-[11px] text-quantum-fgMuted mb-1">Total</p>
+          <p className="text-xs text-quantum-fgMuted mb-1">Total</p>
           <p className="text-sm font-semibold text-quantum-fg font-mono">{items.length}</p>
         </div>
         <div className="bg-quantum-accentDim border border-quantum-accent/20 rounded-xl p-3 text-center">
-          <p className="text-[11px] text-quantum-accent mb-1">Entradas</p>
+          <p className="text-xs text-quantum-accent mb-1">Entradas</p>
           <p className="text-xs font-semibold text-quantum-accent font-mono">{fmt(totEntry)}</p>
         </div>
         <div className="bg-quantum-redDim border border-quantum-red/20 rounded-xl p-3 text-center">
-          <p className="text-[11px] text-quantum-red mb-1">Saídas</p>
+          <p className="text-xs text-quantum-red mb-1">Saídas</p>
           <p className="text-xs font-semibold text-quantum-red font-mono">{fmt(totExit)}</p>
         </div>
       </div>
@@ -90,7 +94,9 @@ export function PreviewPanel({
 
       {items.some(tx => tx._importOccurrence) && (
         <p role="note" className="text-xs text-quantum-fgMuted">
-          Há linhas iguais sem identificador no arquivo. Marque cada linha adicional apenas se ela for outro lançamento.
+          {repeatedConfirmed
+            ? 'Há linhas iguais na fatura. Elas já vêm marcadas porque a soma com todas é igual ao total do banco.'
+            : 'Há linhas iguais sem identificador no arquivo. Marque cada linha adicional apenas se ela for outro lançamento.'}
         </p>
       )}
 
@@ -145,7 +151,7 @@ export function PreviewPanel({
                       {crossPageMatchedFingerprints?.has(buildImportDedupeFingerprint(tx)) && (
                         <span
                           aria-label="Duplicata provável no histórico"
-                          className="inline-flex mt-0.5 px-1.5 py-0.5 rounded text-[11px] font-semibold bg-quantum-goldDim border border-quantum-gold/30 text-quantum-gold leading-none"
+                          className="inline-flex mt-0.5 px-1.5 py-0.5 rounded text-xs font-semibold bg-quantum-goldDim border border-quantum-gold/30 text-quantum-gold leading-none"
                         >
                           Duplicata provável no histórico
                         </span>
@@ -159,12 +165,19 @@ export function PreviewPanel({
                           onChange={e => { setCat(tx.id, e.target.value); setEditingId(null); }}
                           onBlur={() => setEditingId(null)}
                           aria-label={`Selecionar categoria da transação ${tx.description || 'sem descrição'}`}
-                          className="bg-quantum-bgSecondary border border-quantum-accent/30 rounded-lg px-1 py-0.5 text-[11px] text-quantum-fg outline-none"
+                          className="bg-quantum-bgSecondary border border-quantum-accent/30 rounded-lg px-1 py-0.5 text-xs text-quantum-fg outline-none"
                         >
                           {(() => {
-                            const defaults = (categories ?? []).filter(c => c.isDefault);
-                            const custom   = (categories ?? []).filter(c => !c.isDefault);
-                            const base     = defaults.length > 0 ? defaults : [...ALLOWED_CATEGORIES].map(n => ({ id: n, name: n } as UserCategory));
+                            // Só categorias do mesmo lado da linha: entrada com receita, saída com despesa.
+                            const direction = directionOf(tx.type);
+                            const fitting  = categoriesForDirections(categories ?? [], [direction]);
+                            const defaults = fitting.filter(c => c.isDefault);
+                            const custom   = fitting.filter(c => !c.isDefault);
+                            const base     = defaults.length > 0
+                              ? defaults
+                              : [...ALLOWED_CATEGORIES]
+                                .filter(n => categoryFitsType(n, tx.type))
+                                .map(n => ({ id: n, name: n } as UserCategory));
                             return custom.length > 0 ? (
                               <>
                                 <optgroup label="Padrão">
@@ -182,7 +195,7 @@ export function PreviewPanel({
                       ) : (
                         <button
                           onClick={() => setEditingId(tx.id)}
-                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border text-[11px] font-semibold transition-colors hover:opacity-80 ${catClass(tx.category)}`}
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border text-xs font-semibold transition-colors hover:opacity-80 ${catClass(tx.category)}`}
                           title="Clique para editar"
                           aria-label={`Editar categoria da transação ${tx.description || 'sem descrição'}`}
                         >

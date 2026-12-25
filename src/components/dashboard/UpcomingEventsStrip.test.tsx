@@ -1,5 +1,5 @@
-import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
 
 import { UpcomingEventsStrip } from './UpcomingEventsStrip';
 import { projectCardInvoices } from '../../lib/cardProjection';
@@ -302,5 +302,37 @@ describe('UpcomingEventsStrip', () => {
 
     expect(screen.queryByText('Seguro anual')).toBeNull();
     expect(container.firstChild).toBeNull();
+  });
+});
+
+it('leva à tela de origem sem atribuir R$ 0 à fatura ainda não confirmada', () => {
+  const open = vi.fn();
+  render(<UpcomingEventsStrip today="2026-07-29" recurringTasks={[recurringTask({})]}
+    creditCards={[card({})]} transactions={[]} currentMonth={7} currentYear={2026}
+    cardEventsStatus="dates-only" onOpenSource={open} />);
+  fireEvent.click(screen.getByRole('button', { name: /Conta recorrente.*Contas a pagar/ }));
+  fireEvent.click(screen.getByRole('button', { name: /Cartão Principal.*Vencimento.*Cartões/ }));
+  expect(open.mock.calls).toEqual([['contas-a-pagar'], ['cards']]);
+  expect(screen.getByRole('status')).toHaveTextContent('Valores das faturas não confirmados');
+  expect(screen.queryByText(/R\$\s?0,00/)).not.toBeInTheDocument();
+});
+
+describe('UpcomingEventsStrip — salário previsto pela folha salva', () => {
+  const payment = { source: 's', label: 'Fonte fictícia', reference: '2026-11', net: cents(400_000), date: '2026-12-28', estimated: false };
+  const strip = (date: string) => render(<UpcomingEventsStrip recurringTasks={[]} creditCards={[]} transactions={[]}
+    currentMonth={12} currentYear={2026} today="2026-12-23" payrollPayments={[{ ...payment, date }]} onOpenSource={open} />);
+  const open = vi.fn();
+
+  it('mostra a data como referência e abre Remuneração', () => {
+    strip('2026-12-28');
+    expect(screen.getByText('Salário previsto')).toBeInTheDocument();
+    expect(screen.getByText(/Não entra no saldo nem em Posso gastar hoje/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Fonte fictícia · Salário previsto · conferir em Remuneração/ }));
+    expect(open).toHaveBeenCalledWith('remuneracao');
+  });
+
+  it('fica fora quando o pagamento não cai nos próximos 7 dias', () => {
+    strip('2027-01-05');
+    expect(screen.queryByText('Fonte fictícia')).not.toBeInTheDocument();
   });
 });

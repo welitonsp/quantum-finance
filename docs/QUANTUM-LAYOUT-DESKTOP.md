@@ -1,21 +1,23 @@
-# Quantum Finance: largura responsiva no desktop
+# Quantum Finance: largura das telas
 
-O espaço não deve ser resolvido com zoom, alteração da escala global, nem alargando todos os cards da mesma forma. A página usa a largura disponível **depois** da navegação lateral.
+Pedido do dono (24/12/2026): em nenhuma parte do sistema os cartões ficam numa coluna estreita com espaço vazio dos lados. Vale no celular, no notebook e no computador.
 
-| Uso | Padrão no desktop | Exemplo |
-|---|---|---|
-| Espaço de trabalho com tabelas, gráficos ou várias colunas | `quantum-page-workspace`, preenche a área útil da janela | Análises, Calendário, Planejamento e Compras |
-| Fluxo focado de leitura ou preenchimento | `quantum-page-reading`, até 1.120 px | Copiloto e Simulador de compra |
-| Diálogo, formulário curto ou texto dentro de uma página | Manter a largura local | Não aplicar os contêineres aos modais |
+## Regra
 
-Os padrões entram em 1.024 px e não substituem os limites móveis. O AppShell reserva margem lateral e espaço da barra de rolagem no desktop. Tabelas largas podem ter rolagem própria; a página não deve rolar horizontalmente como consequência.
+1. **A tela não tem largura máxima.** Nada de `max-w-*` com `mx-auto` no bloco da página. A margem é só a do `AppShell`.
+2. **Sobrou largura, distribua em colunas** em vez de só esticar:
 
-## Primeiro lote
+| Caso | Use |
+|---|---|
+| Cartões do mesmo tipo, em quantidade variável (cartões, dívidas, orçamentos) | classe `quantum-fill-row`: cabem quantos a largura permitir e os da última linha crescem até a borda. `[--fill-min:17rem]` muda a menor largura |
+| Blocos diferentes, de alturas diferentes (Gastos, Contas a pagar) | `ModuleColumns` com dois `ModuleColumn` (`ModuleLayout.tsx`): duas colunas a partir de 1.024 px, terminando na mesma altura. Coluna sem cartão some |
+| Quantidade fixa de blocos | `grid` com exatamente esse número de colunas |
 
-Calendário, Cofre, Patrimônio, Planejamento, Linha do Tempo, Compras, Finanças compartilhadas, Análises, Copiloto, Simulador de compra, Centro de Simulação e Gêmeo Financeiro. A casca comum também recebe margens consistentes. Contas, Cartões, Hoje, Movimentações e Dívidas ainda precisam de verificação visual específica por rota; não presumir que a alteração da casca valida todos os cards. O ajuste de Contracheque, Ficha Anual e IRPF no #1050 permanece separado para evitar conflito. Ao incorporar esse lote, usar o mesma largura fluida nas três telas.
+3. **`max-w-*` continua valendo** em janelas (diálogos), parágrafos e textos cortados com reticências.
 
-## Validação
+Não resolver com zoom nem com escala global. Tabela larga rola dentro do próprio cartão; a página nunca rola para o lado.
 
-- Conferir 320/390 px no celular, 1.024/1.280 px para notebooks e 1.440/1.736/1.920/2.560 px no desktop; testar com e sem navegação expandida quando possível.
-- Conferir cartões, filtros, tabelas com valores fictícios longos, foco por teclado, leitura em claro e escuro e exportações afetadas. Preservar recorte, formato dos valores e todas as regras financeiras.
-- Antes de homologar, conferir cada fluxo com dados sintéticos no ambiente apropriado. Um teste do AppShell não é aprovação visual de todos os módulos.
+## Testes que impedem a volta do problema
+
+- `src/__tests__/pageWidthPolicy.test.ts`: recusa largura máxima com centralização no código.
+- `e2e/tests/28-largura-das-telas.spec.ts`: abre todas as telas em 390, 1.366 e 1.920 px, com dados fictícios, e mede o espaço vazio ao lado dos cartões, as colunas vazias e o conteúdo cortado. **Tela nova entra na lista `PAGES`.** Para ver as imagens: `QF_SHOTS=/tmp/telas npm run test:e2e -- e2e/tests/28-largura-das-telas.spec.ts`.

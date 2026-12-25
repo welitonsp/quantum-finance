@@ -10,11 +10,11 @@ import type { BulkUpdate } from '../../hooks/useTransactions';
 import { useCategories } from '../../hooks/useCategories';
 import { useAccounts } from '../../hooks/useAccounts';
 import { transactionRepo } from '../../shared/services/transactionRepo';
-import { auth } from '../../shared/api/firebase/auth';
 import AuditTimeline from '../../components/AuditTimeline';
 import TransactionHistoryDrawer from '../../components/TransactionHistoryDrawer';
 import InstallmentGroupDrawer from './components/InstallmentGroupDrawer';
 import type { UserCategory } from '../../shared/schemas/categorySchemas';
+import { categoriesForDirections, directionOf, type Direction } from '../../utils/categoryDirection';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import {
   getUserFriendlyErrorMessage,
@@ -49,7 +49,7 @@ interface Props {
   isUndoing?: boolean | undefined;
   hasUndoSnapshot?: boolean | undefined;
   clearBulkSnapshot?: (() => void) | undefined;
-  /** UID do utilizador autenticado. Fallback automático para auth.currentUser. */
+  /** UID do utilizador autenticado. */
   uid?: string;
   categories?: UserCategory[];
   // ── Paginação ────────────────────────────────────────────────────────────
@@ -105,8 +105,7 @@ export default function TransactionsManager({
   outsidePeriod,
   cards = NO_CARDS,
 }: Props) {
-  // `auth` só existe no build Firebase (no Supabase o uid sempre vem por prop)
-  const effectiveUid = uid ?? auth?.currentUser?.uid ?? '';
+  const effectiveUid = uid ?? '';
   const { categories: loadedCategories } = useCategories(providedCategories ? '' : effectiveUid);
   const categories = providedCategories ?? loadedCategories;
   const { accounts } = useAccounts(effectiveUid);
@@ -160,7 +159,6 @@ export default function TransactionsManager({
     filtered,
     groups,
     stats,
-    runningBalances,
     virtualRowEntries,
     useVirtualList,
     catCounts,
@@ -232,6 +230,18 @@ export default function TransactionsManager({
     () => searching ? new Set(filtered.filter(tx => selectedIds.has(tx.id)).map(tx => tx.id)) : selectedIds,
     [filtered, searching, selectedIds],
   );
+
+  // Trava por tipo no lote: entradas só recebem categoria de receita, saídas só de
+  // despesa. Seleção com os dois lados só aceita as que valem para ambos.
+  const bulkDirections = useMemo(() => {
+    const directions = new Set<Direction>();
+    for (const tx of transactions) if (selected.has(tx.id)) directions.add(directionOf(tx.type));
+    return directions;
+  }, [transactions, selected]);
+  const bulkCategoryOptions = useMemo(
+    () => categoriesForDirections(categories, bulkDirections).map(category => category.name),
+    [categories, bulkDirections],
+  );
   const allTransactionsSelected = !searching && allLoadedSelected;
   const someSelected = selected.size > 0 && !allFilteredSelected;
   const handleSearchChange = (value: string) => {
@@ -272,12 +282,12 @@ export default function TransactionsManager({
     return () => window.removeEventListener('keydown', handler);
   }, [auditOpen, historyTx, cancelBatch, onAddNew]);
 
-  // Sincroniza newCat com as categorias disponíveis
+  // Sincroniza newCat com as categorias que servem para a seleção
   useEffect(() => {
-    if (categoryOptions.length > 0 && !categoryOptions.includes(newCat)) {
-      setNewCat(categoryOptions[0]!);
+    if (bulkCategoryOptions.length > 0 && !bulkCategoryOptions.includes(newCat)) {
+      setNewCat(bulkCategoryOptions[0]!);
     }
-  }, [categoryOptions, newCat, setNewCat]);
+  }, [bulkCategoryOptions, newCat, setNewCat]);
 
   // Limpa seleção ao mudar filtros — evita batch actions sobre itens obsoletos
   useEffect(() => {
@@ -309,6 +319,7 @@ export default function TransactionsManager({
   const handleBatchRecategorize = useCallback(async () => {
     const ids = Array.from(selected);
     if (!ids.length || !newCat || !onBulkUpdate) return;
+    if (!bulkCategoryOptions.includes(newCat)) return;
     const loadingId = toast.loading(`A re-categorizar ${ids.length} transações...`);
     try {
       await onBulkUpdate(ids, { category: newCat });
@@ -368,7 +379,7 @@ export default function TransactionsManager({
       logSanitizedFirebaseError('transaction_bulk_update', error);
       toast.error(getUserFriendlyErrorMessage(error, 'transaction_bulk_update'), { id: loadingId });
     }
-  }, [selected, newCat, onBulkUpdate, undoLastBulkUpdate, clearBulkSnapshot, clearSelected]);
+  }, [selected, newCat, bulkCategoryOptions, onBulkUpdate, undoLastBulkUpdate, clearBulkSnapshot, clearSelected]);
 
   // MOV03: com filtro ativo e mais histórico no servidor, a lista vazia também
   // oferece a busca no histórico completo (mesma busca do aviso acima).
@@ -388,6 +399,14 @@ export default function TransactionsManager({
 
   return (
     <div className="flex flex-col h-full">
+      {/* Região única e sempre presente: o que aparece junto com o texto não é anunciado. */}
+      <p className="sr-only" aria-live="polite" aria-atomic="true">
+        {selected.size > 0
+          ? `${selected.size} ${selected.size === 1 ? 'selecionada' : 'selecionadas'}`
+          : activeFilters.length > 0 && !invalid && filtered.length > 0
+            ? `${filtered.length} ${filtered.length === 1 ? 'lançamento encontrado' : 'lançamentos encontrados'}`
+            : ''}
+      </p>
 
       {/* ═══ BARRA DE FILTROS ═══════════════════════════════════════════════ */}
       <TransactionToolbar
@@ -521,6 +540,7 @@ export default function TransactionsManager({
         someSelected={someSelected}
         filterCat={filterCat}
         loadedCount={loadedCount}
+        isFiltered={activeFilters.length > 0}
         onSelectAll={selectAll}
         onClearSelected={clearSelected}
         onSelectByType={selectByType}
@@ -532,7 +552,8 @@ export default function TransactionsManager({
         selected={selected}
         transactions={transactions}
         filtered={filtered}
-        categoryOptions={categoryOptions}
+        categoryOptions={bulkCategoryOptions}
+        mixedDirections={bulkDirections.size > 1}
         allFilteredSelected={allFilteredSelected}
         allTransactionsSelected={allTransactionsSelected}
         canExpandSelection={!searching}
@@ -586,7 +607,7 @@ export default function TransactionsManager({
             </div>
           ))}
           {subscriptionAlerts.length > 3 && (
-            <p className="text-[11px] text-amber-400/70">+{subscriptionAlerts.length - 3} outros alertas</p>
+            <p className="text-xs text-amber-400/70">+{subscriptionAlerts.length - 3} outros alertas</p>
           )}
         </div>
       )}
@@ -597,7 +618,6 @@ export default function TransactionsManager({
         filtered={filtered}
         groups={groups}
         activeFiltersCount={activeFilters.length}
-        runningBalances={runningBalances}
         selected={selected}
         onToggle={toggleOne}
         onEdit={onEdit}

@@ -92,7 +92,7 @@ function ImpactPreview({ currentBalanceCents, amountCents, direction }: ImpactPr
           <span className={`font-mono text-base font-semibold ${afterColor}`}>
             {formatBRL(afterCents)}
           </span>
-          <span className={`flex items-center gap-0.5 font-mono text-[11px] ${afterColor}`}>
+          <span className={`flex items-center gap-0.5 font-mono text-xs ${afterColor}`}>
             <DeltaIcon className="w-3 h-3 shrink-0" />
             {isNeutral ? 'sem mudança no total' : formatBRL(deltaCents)}
           </span>
@@ -100,7 +100,7 @@ function ImpactPreview({ currentBalanceCents, amountCents, direction }: ImpactPr
       </div>
 
       {isNeutral && (
-        <p className="text-[11px] text-quantum-fgMuted leading-relaxed">
+        <p className="text-xs text-quantum-fgMuted leading-relaxed">
           Transferência entre contas — seu saldo total não muda.
         </p>
       )}
@@ -195,7 +195,7 @@ export function ActionConfirmationSheet({
 
         {/* Nota de governança / auditoria */}
         {!succeeded && (
-          <p className="flex items-start gap-2 text-[11px] text-quantum-fgMuted leading-relaxed">
+          <p className="flex items-start gap-2 text-xs text-quantum-fgMuted leading-relaxed">
             <ShieldCheck className="w-3.5 h-3.5 mt-0.5 shrink-0 text-emerald-400" />
             <span>
               Ao confirmar, o assistente registra esta ação com trilha de auditoria no Diário de

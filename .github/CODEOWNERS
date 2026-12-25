@@ -9,9 +9,8 @@ src/hooks/useAccounts.ts @welitonsp
 src/shared/types/money.ts @welitonsp
 src/shared/schemas/financialSchemas.ts @welitonsp
 
-# Security — PII and Firestore rules
+# Security — PII
 src/shared/lib/piiMasker.ts @welitonsp
-firestore.rules @welitonsp
 
 # CI/CD
 .github/workflows/ @welitonsp

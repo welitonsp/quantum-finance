@@ -22,7 +22,7 @@ vi.mock('../../api/supabase/client', () => ({ getSupabase: () => client }));
 vi.mock('../../lib/firebaseErrorHandling', () => ({ logSanitizedFirebaseError: vi.fn() }));
 
 import { installmentRepoSupabase as repo } from './installmentRepoSupabase';
-import { TransferOutcomeUnknownError, transferRepoSupabase } from '../transferRepo';
+import { TransferOutcomeUnknownError, transferRepo } from '../transferRepo';
 import { buildInstallmentPlan } from '../firestoreCore';
 
 beforeEach(() => {
@@ -92,12 +92,12 @@ describe('installmentRepoSupabase', () => {
   });
 });
 
-describe('transferRepoSupabase', () => {
+describe('transferRepo', () => {
   const dto = { fromAccountId: 'a1', toAccountId: 'a2', value_cents: 5000 as never, date: '2026-11-12', description: ' Reserva ' };
 
   it('chama a RPC create_transfer com chave de idempotência', async () => {
     results = [{ data: 't9', error: null }];
-    expect(await transferRepoSupabase.createTransferWithHistory('u1', dto)).toBe('t9');
+    expect(await transferRepo.createTransferWithHistory('u1', dto)).toBe('t9');
     const [fn, args] = calls.find(c => c.op === 'rpc')!.args as [string, Record<string, unknown>];
     expect(fn).toBe('create_transfer');
     expect(args).toMatchObject({ p_from_account_id: 'a1', p_to_account_id: 'a2', p_value_cents: 5000, p_date: '2026-11-12', p_description: 'Reserva' });
@@ -106,7 +106,7 @@ describe('transferRepoSupabase', () => {
 
   it('recusa de permissão vira mensagem amigável', async () => {
     results = [{ data: null, status: 403, error: { code: '42501' } }];
-    await expect(transferRepoSupabase.createTransferWithHistory('u1', dto)).rejects.toThrow('Não foi possível concluir a transferência.');
+    await expect(transferRepo.createTransferWithHistory('u1', dto)).rejects.toThrow('Não foi possível concluir a transferência.');
   });
 
   it.each([
@@ -117,16 +117,16 @@ describe('transferRepoSupabase', () => {
   ])('preserva a confirmação manual quando HTTP $status chega sem ID', async (response) => {
     results = [response, { status: 200, data: 't9', error: null }];
     const key = crypto.randomUUID();
-    await expect(transferRepoSupabase.createTransferWithHistory('u1', dto, key))
+    await expect(transferRepo.createTransferWithHistory('u1', dto, key))
       .rejects.toBeInstanceOf(TransferOutcomeUnknownError);
     expect(client.rpc).toHaveBeenCalledTimes(1);
-    expect(await transferRepoSupabase.createTransferWithHistory('u1', dto, key)).toBe('t9');
+    expect(await transferRepo.createTransferWithHistory('u1', dto, key)).toBe('t9');
     expect(client.rpc.mock.calls[1]).toEqual(client.rpc.mock.calls[0]);
   });
 
   it('falha de rede repete uma vez com a MESMA chave de idempotência', async () => {
     results = [{ data: null, status: 0, error: { code: '', message: 'fetch failed' } }, { data: 't9', error: null }];
-    expect(await transferRepoSupabase.createTransferWithHistory('u1', dto)).toBe('t9');
+    expect(await transferRepo.createTransferWithHistory('u1', dto)).toBe('t9');
     const rpcs = calls.filter(c => c.op === 'rpc').map(c => (c.args[1] as Record<string, unknown>)['p_idempotency_key']);
     expect(rpcs).toHaveLength(2);
     expect(rpcs[0]).toBe(rpcs[1]);
@@ -135,7 +135,7 @@ describe('transferRepoSupabase', () => {
   it('orienta conferir o extrato após duas respostas perdidas', async () => {
     const failure = { data: null, status: 0, error: { code: '', message: 'fetch failed' } };
     results = [failure, failure];
-    await expect(transferRepoSupabase.createTransferWithHistory('u1', dto))
+    await expect(transferRepo.createTransferWithHistory('u1', dto))
       .rejects.toThrow('confira Movimentações antes de registrar outra.');
     expect(client.rpc).toHaveBeenCalledTimes(2);
   });
@@ -156,22 +156,22 @@ describe('transferRepoSupabase', () => {
     client.rpc.mockImplementationOnce(lost).mockImplementationOnce(lost)
       .mockImplementationOnce(ok).mockImplementationOnce(ok);
     const key = crypto.randomUUID();
-    await expect(transferRepoSupabase.createTransferWithHistory('u1', dto, key))
+    await expect(transferRepo.createTransferWithHistory('u1', dto, key))
       .rejects.toThrow('Não foi possível confirmar');
-    expect(await transferRepoSupabase.createTransferWithHistory('u1', dto, key)).toBe('t1');
+    expect(await transferRepo.createTransferWithHistory('u1', dto, key)).toBe('t1');
     expect(recorded.size).toBe(1);
-    expect(await transferRepoSupabase.createTransferWithHistory('u1', dto, crypto.randomUUID())).toBe('t2');
+    expect(await transferRepo.createTransferWithHistory('u1', dto, crypto.randomUUID())).toBe('t2');
     expect(recorded.size).toBe(2);
   });
 
   it('erro do banco (com código) não repete', async () => {
     results = [{ data: null, error: { code: '42501' } }];
-    await expect(transferRepoSupabase.createTransferWithHistory('u1', dto)).rejects.toThrow();
+    await expect(transferRepo.createTransferWithHistory('u1', dto)).rejects.toThrow();
     expect(client.rpc).toHaveBeenCalledTimes(1);
   });
 
   it('valida antes de chamar o banco', async () => {
-    await expect(transferRepoSupabase.createTransferWithHistory('u1', { ...dto, toAccountId: 'a1' })).rejects.toThrow();
+    await expect(transferRepo.createTransferWithHistory('u1', { ...dto, toAccountId: 'a1' })).rejects.toThrow();
     expect(client.rpc).not.toHaveBeenCalled();
   });
 });

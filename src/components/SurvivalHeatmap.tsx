@@ -57,8 +57,8 @@ function HeatTooltip({ day, spent, label, isPrivacyMode, anchorRect, containerRe
   return (
     <div className="absolute z-50 pointer-events-none -translate-x-1/2 -translate-y-full" style={{ left, top }}>
       <div className="bg-quantum-card/95 border border-white/15 backdrop-blur-xl rounded-xl px-3 py-2 shadow-2xl shadow-black/50 whitespace-nowrap">
-        <p className="text-[11px] font-semibold text-quantum-fg">{day}</p>
-        <p className="text-[11px] text-quantum-fg font-mono">{formattedValue}</p>
+        <p className="text-xs font-semibold text-quantum-fg">{day}</p>
+        <p className="text-xs text-quantum-fg font-mono">{formattedValue}</p>
         <div className="flex items-center gap-1 mt-0.5">
           <div className={`w-2 h-2 rounded-sm ${
             label === 'Dia Limpo' ? 'bg-slate-600'   :
@@ -66,7 +66,7 @@ function HeatTooltip({ day, spent, label, isPrivacyMode, anchorRect, containerRe
             label === 'Normal'    ? 'bg-green-400'   :
             label === 'Médio'     ? 'bg-yellow-400'  : 'bg-red-500'
           }`} />
-          <span className="text-[11px] text-quantum-fgMuted">{label}</span>
+          <span className="text-xs text-quantum-fgMuted">{label}</span>
         </div>
         <div className="absolute left-1/2 -translate-x-1/2 bottom-[-5px] w-2.5 h-2.5 bg-quantum-card/95 border-r border-b border-white/15 rotate-45" />
       </div>
@@ -144,10 +144,10 @@ export default function SurvivalHeatmap({ transactions, currentMonth, currentYea
           </div>
           <div>
             <h3 className="text-sm font-semibold text-quantum-fg">Mapa de Calor Financeiro</h3>
-            <p className="text-[11px] text-quantum-fgMuted">Padrão de gastos — mês actual</p>
+            <p className="text-xs text-quantum-fgMuted">Padrão de gastos — mês atual</p>
           </div>
         </div>
-        <div className="hidden sm:flex items-center gap-2 text-[11px] text-quantum-fgMuted">
+        <div className="hidden sm:flex items-center gap-2 text-xs text-quantum-fgMuted">
           <span>Menos</span>
           {['bg-slate-700/80','bg-emerald-500/80','bg-green-400/80','bg-yellow-400/80','bg-red-500/80'].map((c, i) => (
             <div key={i} className={`w-3 h-3 rounded-sm ${c}`} />
@@ -158,7 +158,7 @@ export default function SurvivalHeatmap({ transactions, currentMonth, currentYea
 
       <div className="grid grid-cols-7 gap-1 mb-1 px-0.5">
         {weekLabels.map((l, i) => (
-          <div key={i} className="text-center text-[11px] font-semibold text-quantum-fgMuted">{l}</div>
+          <div key={i} className="text-center text-xs font-semibold text-quantum-fgMuted">{l}</div>
         ))}
       </div>
 
@@ -200,7 +200,7 @@ export default function SurvivalHeatmap({ transactions, currentMonth, currentYea
         />
       )}
 
-      <div className="flex items-center justify-between mt-4 pt-3 border-t border-quantum-border text-[11px] text-quantum-fgMuted">
+      <div className="flex items-center justify-between mt-4 pt-3 border-t border-quantum-border text-xs text-quantum-fgMuted">
         <span>
           {days.filter(d => d.spent > 0).length} dias com gastos ·{' '}
           {days.filter(d => d.spent === 0 && d.day <= (todayDay ?? days.length)).length} dias limpos

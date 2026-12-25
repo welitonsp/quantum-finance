@@ -20,7 +20,7 @@ describe('ProductAliasEditor', () => {
     fireEvent.change(screen.getByLabelText('Família'), { target: { value: 'Arroz' } });
     fireEvent.change(screen.getByLabelText('Categoria'), { target: { value: 'Mercearia' } });
     expect(m.record).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Confirmar e guardar classificação' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar e salvar classificação' }));
     await waitFor(() => expect(m.record).toHaveBeenCalledTimes(1));
     expect(m.record).toHaveBeenCalledWith(expect.objectContaining({
       scope: 'issuer', issuer_cnpj: '11222333000181', fiscal_code: 'ABC',
@@ -37,9 +37,9 @@ describe('ProductAliasEditor', () => {
     fireEvent.change(screen.getByLabelText('Família'), { target: { value: 'Arroz' } });
     fireEvent.change(screen.getByLabelText('Categoria'), { target: { value: 'Mercearia' } });
     fireEvent.change(screen.getByLabelText('Escopo da memória'), { target: { value: 'description' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Confirmar e guardar classificação' }));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Confirmar e guardar classificação' })).toBeEnabled());
-    fireEvent.click(screen.getByRole('button', { name: 'Confirmar e guardar classificação' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar e salvar classificação' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Confirmar e salvar classificação' })).toBeEnabled());
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar e salvar classificação' }));
     await waitFor(() => expect(record).toHaveBeenCalledTimes(2));
     expect(record.mock.calls[0]?.[0]).toEqual(record.mock.calls[1]?.[0]);
     expect(record.mock.calls[1]?.[0]).toMatchObject({ scope: 'description', issuer_cnpj: null, fiscal_code: null });
@@ -53,14 +53,14 @@ describe('ProductAliasEditor', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Confirmar família / categoria' }));
     fireEvent.change(screen.getByLabelText('Família'), { target: { value: 'Arroz' } });
     fireEvent.change(screen.getByLabelText('Categoria'), { target: { value: 'Mercearia' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Confirmar e guardar classificação' }));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Confirmar e guardar classificação' })).toBeEnabled());
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar e salvar classificação' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Confirmar e salvar classificação' })).toBeEnabled());
     rerender(<ProductAliasEditor identity={identity} memory={{ ...m, ready: false }} />);
-    expect(screen.getByRole('button', { name: 'Confirmar e guardar classificação' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Confirmar e salvar classificação' })).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: 'Recarregar memória para continuar' }));
     await waitFor(() => expect(m.refresh).toHaveBeenCalledTimes(1));
     rerender(<ProductAliasEditor identity={identity} memory={m} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Confirmar e guardar classificação' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar e salvar classificação' }));
     await waitFor(() => expect(record).toHaveBeenCalledTimes(2));
     expect(record.mock.calls[0]?.[0]).toEqual(record.mock.calls[1]?.[0]);
   });

@@ -55,8 +55,8 @@ export function CopilotInsightCard({ type, confidence, dataSources, title, descr
         </div>
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap mb-1">
-            <span className={`text-[11px] font-semibold ${typeCfg.color}`}>{typeCfg.label}</span>
-            <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${confidenceCfg.chip}`}>
+            <span className={`text-xs font-semibold ${typeCfg.color}`}>{typeCfg.label}</span>
+            <span className={`text-xs font-semibold px-2 py-0.5 rounded-full border ${confidenceCfg.chip}`}>
               {confidenceCfg.label}
             </span>
           </div>
@@ -82,7 +82,7 @@ export function CopilotInsightCard({ type, confidence, dataSources, title, descr
           <div id={sourcesId} hidden={!showSources}>
             <div className="flex flex-wrap gap-1.5 pb-2">
               {dataSources.map(src => (
-                <span key={src} className="text-[11px] px-2 py-0.5 rounded-full border border-quantum-border bg-quantum-card/60 text-quantum-fgMuted">
+                <span key={src} className="text-xs px-2 py-0.5 rounded-full border border-quantum-border bg-quantum-card/60 text-quantum-fgMuted">
                   {src}
                 </span>
               ))}

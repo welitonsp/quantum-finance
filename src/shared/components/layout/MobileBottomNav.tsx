@@ -36,7 +36,7 @@ const DEFAULT_ITEMS: MobileNavItem[] = [
 export function MobileBottomNav({ activeSection, currentPage, onNavigate, onOpenMenu, isMenuOpen = false, items = DEFAULT_ITEMS }: Props) {
   const cell =
     'flex flex-col items-center justify-center gap-1 flex-1 min-w-0 min-h-11 py-2 ' +
-    'text-[11px] transition-colors motion-reduce:transition-none focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-current rounded-lg';
+    'text-xs transition-colors motion-reduce:transition-none focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-current rounded-lg';
 
   return (
     <nav

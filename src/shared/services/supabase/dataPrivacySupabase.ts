@@ -2,13 +2,25 @@
 // exclusão da conta (RPC delete_my_account, com login recente, em cascata).
 import { createSupabaseForAccessToken, getSupabase } from '../../api/supabase/client';
 import { logSanitizedFirebaseError } from '../../lib/firebaseErrorHandling';
+import { takeAllReceipts } from './receiptStorage';
 import { prepareUserExport } from '../DataPrivacyService';
 import type { DataProcessingEventType, DataProcessingLogEntry } from '../DataProcessingLog';
 
-/** Tabelas exportadas e as colunas que dão ordem estável para paginar. */
-export const EXPORTABLE_TABLES: ReadonlyArray<{ table: string; order: string | readonly string[] }> = [
+interface ExportableTable {
+  table: string;
+  /** Colunas que dão ordem estável para paginar. */
+  order: string | readonly string[];
+  /** Colunas lidas; sem isso, todas. */
+  columns?: string;
+  /** Coluna do titular, quando a permissão do banco também mostra linhas de outras pessoas. */
+  ownerColumn?: string;
+}
+
+/** Tabelas exportadas. */
+export const EXPORTABLE_TABLES: ReadonlyArray<ExportableTable> = [
   { table: 'transactions', order: 'id' },
   { table: 'transaction_history', order: 'id' },
+  { table: 'transaction_purges', order: 'id' },
   { table: 'accounts', order: 'id' },
   { table: 'account_history', order: 'id' },
   { table: 'credit_cards', order: 'id' },
@@ -17,10 +29,12 @@ export const EXPORTABLE_TABLES: ReadonlyArray<{ table: string; order: string | r
   { table: 'budgets', order: 'id' },
   { table: 'goals', order: 'id' },
   { table: 'debts', order: 'id' },
+  { table: 'assets', order: 'id' },
   { table: 'debt_payments', order: 'id' },
   { table: 'recurring_tasks', order: 'id' },
   { table: 'recurring_execution_links', order: ['origin_task_id', 'occurrence_month'] },
   { table: 'planning_history', order: 'id' },
+  { table: 'ir_dependent_counts', order: 'calendar_year' },
   { table: 'score_history', order: 'month' },
   { table: 'challenges', order: 'id' },
   { table: 'user_consents', order: 'created_at' },
@@ -31,7 +45,21 @@ export const EXPORTABLE_TABLES: ReadonlyArray<{ table: string; order: string | r
   { table: 'ai_decisions', order: 'id' },
   { table: 'account_reconciliations', order: 'id' },
   { table: 'nfce_tributos', order: 'id' },
+  { table: 'nfce_notas', order: 'id' },
   { table: 'shopping_product_alias_events', order: 'id' },
+  { table: 'ai_usage', order: 'day' },
+  // Grupos: o membro enxerga dados dos outros, mas a cópia leva só os do titular.
+  // Não entram e-mails, nomes nem valores de outras pessoas, nem convites.
+  { table: 'groups', order: 'id', columns: 'id, name, description, created_at, updated_at' },
+  { table: 'group_members', order: 'group_id', columns: 'group_id, display_name, email, joined_at', ownerColumn: 'user_id' },
+  {
+    table: 'group_expenses', order: 'id', ownerColumn: 'payer_id',
+    columns: 'id, group_id, description, total_cents, category, date, payer_display_name, split_method, created_at, updated_at',
+  },
+  {
+    table: 'group_expense_shares', order: 'share_id', ownerColumn: 'user_id',
+    columns: 'share_id, expense_id, display_name, amount_cents, paid, paid_at, group_expenses(group_id, description, category, date)',
+  },
 ];
 
 const EXPORT_CHUNK = 1000;
@@ -74,16 +102,19 @@ async function bindPrivacyClient(uid: string) {
   return createSupabaseForAccessToken(token);
 }
 
-async function readTable(client: Awaited<ReturnType<typeof bindPrivacyClient>>, table: string, order: string | readonly string[]): Promise<Record<string, unknown>[]> {
+async function readTable(
+  client: Awaited<ReturnType<typeof bindPrivacyClient>>, uid: string, { table, order, columns = '*', ownerColumn }: ExportableTable,
+): Promise<Record<string, unknown>[]> {
   const rows: Record<string, unknown>[] = [];
   for (let from = 0; ; from += EXPORT_CHUNK) {
-    let query = client.from(table).select('*');
+    let query = client.from(table).select(columns);
+    if (ownerColumn) query = query.eq(ownerColumn, uid);
     for (const column of typeof order === 'string' ? [order] : order) {
       query = query.order(column, { ascending: true });
     }
     const { data, error } = await query.range(from, from + EXPORT_CHUNK - 1);
     if (error) throw error;
-    const chunk = (data ?? []) as Record<string, unknown>[];
+    const chunk = (data ?? []) as unknown as Record<string, unknown>[];
     rows.push(...chunk.map(row => sanitizeExportRow(row, table)));
     if (chunk.length < EXPORT_CHUNK) return rows;
   }
@@ -207,9 +238,10 @@ async function exportWithBoundClient(uid: string, client: Awaited<ReturnType<typ
   const collections: Record<string, unknown[]> = {};
   const unavailableCollections: string[] = [];
   let sessionRejected = false;
-  for (const { table, order } of EXPORTABLE_TABLES) {
+  for (const source of EXPORTABLE_TABLES) {
+    const { table } = source;
     try {
-      collections[table] = await readTable(client, table, order);
+      collections[table] = await readTable(client, uid, source);
     } catch (err) {
       // Uma página que falha invalida a tabela inteira: nunca entregar só o começo.
       logSanitizedFirebaseError('data_export', err);
@@ -270,8 +302,23 @@ export async function deleteUserAccountSupabase(
     throw new ExportIncompleteError(unavailableCollections);
   }
   await currentSessionToken(uid);
+  // Os arquivos saem antes da conta: depois dela, ninguém mais teria acesso
+  // para apagá-los. Se o banco recusar a exclusão, eles voltam para o lugar.
+  let restoreReceipts: () => Promise<void>;
+  try {
+    restoreReceipts = await takeAllReceipts(uid, client);
+  } catch (err) {
+    logSanitizedFirebaseError('data_delete_account', err);
+    throw new Error('RECEIPTS_NOT_DELETED');
+  }
   const { error } = await client.rpc('delete_my_account_with_payroll_copy', { p_expected_user_id: uid, p_copy_version: payrollCopyVersion });
   if (error) {
+    try {
+      await restoreReceipts();
+    } catch (err) {
+      logSanitizedFirebaseError('data_delete_account', err);
+      throw new Error('RECEIPTS_NOT_RESTORED');
+    }
     const code = (error as { code?: unknown }).code;
     if (code === 'QF401' || code === '42501' || code === 'PGRST301') throw new Error('REQUIRES_RECENT_LOGIN');
     // D1: valor em aberto em grupo compartilhado bloqueia a exclusão no banco.

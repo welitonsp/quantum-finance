@@ -27,12 +27,12 @@ A Receita não publicou exemplo numérico do ajuste anual com o redutor até 16/
 | A26-03 | tributáveis 100.000,00; previdência oficial 11.000,00; 1 dependente; IRRF 9.000,00 | completo: 11.000 + 2.275,08 = 13.275,08; simplificado: 20% = 20.000 → teto 17.640,00 (maior); base 82.360,00; tabela 82.360 × 27,5% − 10.904,66 = 11.744,34; sem redução | imposto **11.744,34**, modalidade **simplificada**, saldo a pagar **2.744,34** |
 | A26-04 | tributáveis 100.000,00; previdência oficial 14.000,00; 2 dependentes; IRRF 12.000,00 | completo: 14.000 + 4.550,16 = 18.550,16 (maior que 17.640,00); base 81.449,84; tabela 81.449,84 × 27,5% − 10.904,66 = 11.494,05; sem redução | imposto **11.494,05**, modalidade **completa**, restituição **505,95** |
 | A26-05 | 13º de 10.000,00 com IRRF 1.500,00 junto com A26-02 | 13º é tributação exclusiva: não entra na base nem no IRRF compensável | igual a A26-02; IRRF do 13º listado à parte |
-| A26-06 | tributáveis 700.000,00 | tributação mínima de altas rendas não implementada | status **blocked** |
-| A26-07 | ano-calendário 2025 | sem regra registrada | status **blocked** (não suportado) |
+| A26-06 | tributáveis 700.000,00, sem conferir o que a lei deixa fora | tributação mínima de altas rendas | status **blocked** |
+| A26-07 | ano-calendário 2024 | sem regra registrada | status **blocked** (não suportado) |
 | A26-08 | tributáveis 60.000,01; sem deduções | simplificado: base 48.000,01; tabela 2.694,15; redutor 8.429,73 − 0,095575 × 60.000,01 = 2.695,23, limitado a 2.694,15 · completo: tabela 5.595,34 − 2.695,23 = 2.900,11 | imposto **0,00**, modalidade **simplificada** |
 | A26-09 | tributáveis 88.200,00; sem deduções | simplificado no teto 17.640,00; base 70.560,00; tabela 8.499,34; redutor 8.429,73 − 8.429,715 = 0,015 → 0,02 (meio para cima, com aviso) | imposto **8.499,32** (ver ponto 3 do registro) |
 | A26-10 | tributáveis 88.200,01 | acima da faixa do redutor | imposto **8.499,34**, sem redução |
-| A26-11 | ficha anual de 2025 ou de 2031 no painel | ano sem regra registrada: o painel avisa e não usa as regras de 2026 | sem simulação |
+| A26-11 | ficha anual de 2024 ou de 2027 no painel | ano sem regra registrada: o painel avisa e não usa as regras de outro ano | sem simulação |
 
 Verificação aritmética de A26-04: 81.449,84 × 0,275 = 22.398,706 → 22.398,71 (fração de centavo: aviso); 22.398,71 − 10.904,66 = 11.494,05.
 
@@ -44,8 +44,43 @@ Casos de regressão sintéticos do ajuste anual de 2026, exercício de 2027.
 | --- | --- | --- |
 | A26-12 | R$ 550.000 tributáveis, R$ 30.000 de 13º e R$ 20.000 de outros rendimentos | No limite exato, a triagem não bloqueia. Um centavo a mais bloqueia, inclusive antes da dedução de 65 anos. |
 | A26-13 | Titular R$ 590.000, candidato a dependente R$ 10.000,01 | Sem comparação ou economia estimada se o cenário conjunto está bloqueado. |
-| A26-14 | Nove meses salvos e duas fontes | Simulação parcial, sem guia nem planejamento. Não consolidar as fontes automaticamente. |
+| A26-14 | Nove meses salvos e duas fontes | Simulação parcial, sem guia nem planejamento. Não consolidar as fontes automaticamente. Com 12 meses, a pendência da segunda fonte sai quando a pessoa informa os valores dela. |
 | A26-15 | Troca de ano na ficha salva | A seleção pertence à fonte e ao ano ativos. Classificações anteriores são descartadas. |
+| A26-16 | Duas fontes de R$ 4.000,00 por mês, sem retenção em nenhuma | Soma 96.000,00; simplificado no teto 17.640,00; base 78.360,00 × 27,5% − 10.904,66 = 10.644,34; acima de 88.200,00, sem redução. Imposto a pagar **10.644,34**. |
+
+## Tributação mínima de altas rendas · 25/12/2026
+
+Casos manuais. Tributáveis de 120.000,00 (simplificada: 102.360,00 × 27,5% − 10.904,66 = 17.244,34) e retenção de 20.000,00.
+
+| Caso | Dados | Resultado esperado |
+| --- | --- | --- |
+| A26-17 | Outros 780.000,00; retenção de dividendos 10.000,00 | Base 900.000,00; alíquota 5%; mínimo 45.000,00; complemento 27.755,66; saldo a pagar **15.000,00**. |
+| A26-18 | Outros 1.080.000,00 e 1.880.000,00 | Base 1.200.000,00 e 2.000.000,00: 10%, **120.000,00** e **200.000,00**. |
+| A26-19 | Exclusão de 300.000,00 e de 299.999,99 | No limite exato não há mínimo; um centavo acima há, com complemento **0,00**. |
+| A26-20 | 13º de 10.000,00 (imposto 1.000,00), exclusão 10.000,00 e 4.000,00 pagos em definitivo | Complemento **22.755,66**. Pago em definitivo maior que o mínimo: complemento zero, nunca crédito. |
+
+### HT08 — referências externas do mínimo bruto
+
+A [tabela do Ministério da Fazenda](https://www.gov.br/fazenda/pt-br/acesso-a-informacao/perguntas-frequentes/isencao-irpf/isencao-irpf/tributacao-minima-para-altas-rendas/como-funciona-a-tributacao-minima), consultada em 25/12/2026, fornece a base, a alíquota e o mínimo bruto. A composição é sintética, com 120.000,00 tributáveis e o restante em outros rendimentos, sem exclusões. O teste mantém o resultado parcial. A tabela não valida o saldo após créditos ou retenções.
+
+| Caso | Outros rendimentos | Base | Alíquota | Mínimo bruto |
+| --- | ---: | ---: | ---: | ---: |
+| A26-21 | 630.000,00 | 750.000,00 | 2,5% | 18.750,00 |
+| A26-22 | 930.000,00 | 1.050.000,00 | 7,5% | 78.750,00 |
+
+Os outros três pontos da tabela já aparecem em A26-19 (limite), A26-17 e A26-18. A cobertura desses pontos não mede a precisão em declarações reais.
+
+## Anual — ano-calendário 2025 (exercício 2026)
+
+Casos manuais. Sem redução da Lei 15.270/2025.
+
+| ID | Entrada | Passos | Esperado |
+| --- | --- | --- | --- |
+| A25-01 | tributáveis 100.000,00; previdência oficial 11.000,00; 1 dependente; IRRF 9.000,00 | simplificado no teto 16.754,34: base 83.245,66 × 27,5% − 10.853,78 = 12.038,78 · completo: deduções 13.275,08, base 86.724,92 → 12.995,57 | simplificada; a pagar **3.038,78** |
+| A25-02 | tributáveis 60.000,00; simplificado | base 48.000,00 × 22,5% − 8.054,97 | **2.745,03** (em 2026 seria zero) |
+| A25-03 | tributáveis 28.467,20 e 28.468,00; completo sem deduções | fronteira da faixa isenta; 28.468,00 × 7,5% − 2.135,04 = 0,06 | **0,00** e **0,06** |
+| A25-04 | tributáveis 700.000,00 | a tributação mínima só vale a partir de 2026 | não bloqueia |
+| A25-05 | proventos 65+ de 60.000,00 em 12 meses | 12 × 1.903,98 | isento **22.847,76** |
 
 ### TX01 · TAX-019–021 · Conferência familiar
 
@@ -73,7 +108,7 @@ Corte de 21/12/2026 em [38f7764](https://github.com/welitonsp/quantum-finance/co
 
 ### Referência inicial de validação (IT-005)
 
-- Corpus anterior a este PR com 21 IDs, seis mensais e quinze anuais ou de fluxo. Só M26-01 e M26-02 estão rotulados como oficiais. Nenhum dos 15 anuais está rotulado como exemplo oficial. Há 16 IDs explícitos no [teste do motor](../../src/features/ir/tax/taxEngine.test.ts). A26-11 a A26-15 exigem rastreio adicional. Contagem de IDs não mede acurácia.
+- Corpus inicial do #1103 com 21 IDs, seis mensais e quinze anuais ou de fluxo. Só M26-01 e M26-02 estavam rotulados como oficiais. Nenhum dos 15 anuais está rotulado como exemplo oficial. Havia 16 IDs explícitos no [teste do motor](../../src/features/ir/tax/taxEngine.test.ts). O rastreio de A26-11 a A26-15 está ao final deste documento. Contagem de IDs não mede acurácia.
 - [Playwright na main](https://github.com/welitonsp/quantum-finance/actions/runs/50713431547/job/156491919482) passou em 86 de 86 testes gerais. Um PDF sintético não estima a precisão de extração em documentos diversos. Cobertura fiscal revisada, completude, conciliação real, erro de previsão e acerto de sinal permanecem sem medição independente.
 - Para cada novo caso, registrar ID, origem e data, ano e competência, versão, entrada sintética, resultado esperado independente em centavos ou motivo do bloqueio, revisão e SHA. Separar exemplos oficiais, cálculos manuais revisados e testes funcionais. Não gerar o esperado pelo motor avaliado.
 - Exigir correspondência de todos os vetores obrigatórios no centavo salvo tolerância oficial documentada. Medir extração por campo correto sobre campos rotulados legíveis. Para projeções, congelar entradas por data e comparar com saldo final independente por antecedência. Separar bloqueados, empates, imposto e restituição. Sem denominador, exibir “sem medição”.
@@ -82,3 +117,23 @@ Corte de 21/12/2026 em [38f7764](https://github.com/welitonsp/quantum-finance/co
 ### HT01 — Exercício e ano-calendário
 
 O exercício 2027 do AC 2026 não habilita o AC 2027. Para o AC 2027 sem pacote, a retenção mensal e o ajuste anual devem bloquear. Mesmo havendo retenção informada, nenhum modelo pode ser selecionado ou saldo apresentado como restituição.
+
+### HT02 — Retenção mensal com seleção automática
+
+[Exemplos 2 a 5 da Receita](https://www.gov.br/receitafederal/pt-br/assuntos/meu-imposto-de-renda/tabelas/exemplos-de-aplicacao-da-lei-15-270-2025), conferidos em 21/12/2026. Testes em `taxEngine.test.ts`. Valores em reais.
+
+| ID | Bruto | Contribuição | Dedução escolhida | Base | Tabela | Redução | IRRF |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| M26-07 | 4.000,00 | 373,41 | 607,20 | 3.392,80 | 114,76 | 114,76 | 0,00 |
+| M26-10 | 5.000,00 | 509,60 | 607,20 | 4.392,80 | 312,89 | 312,89 | 0,00 |
+| M26-08 | 6.000,00 | 649,60 | 649,60 | 5.350,40 | 562,63 | 179,75 | 382,88 |
+| M26-09 | 7.607,20 | 0,00 | 607,20 | 7.000,00 | 1.016,27 | 0,00 | 1.016,27 |
+
+A referência de M26-02 usa o simplificado e resulta em 394,54. M26-08 usa dedução legal e resulta em 382,88. O exemplo 1 da Receita mostra uma base divergente em 0,80 e fica fora da medição. TAX-004 continua aberto.
+
+### Rastreabilidade dos testes anuais existentes
+
+- A26-11 e A26-14 em `AnnualAdjustmentPanel.test.tsx` cobrem anos sem pacote e lacunas com mais de uma fonte.
+- A26-12 em `taxEngine.test.ts` cobre a fronteira da triagem antes da parcela isenta.
+- A26-13 em `taxPlanning.test.ts` bloqueia a comparação conjunta incompleta.
+- A26-15 em `SavedPayrollView.test.tsx` reinicia a classificação ao trocar de ano e limita a seleção à fonte ativa.

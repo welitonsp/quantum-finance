@@ -11,15 +11,18 @@ interface Props {
   onTabChange: (id: string) => void;
 }
 
-/** Related destinations stay visible in a two-column grid on narrow screens. */
+/** No celular todas as abas ficam à vista: quatro curtas numa linha, ou três por linha quando isso economiza uma (com cinco ou mais, a coluna acompanha a palavra maior, para não partir "Movimentações"). */
 export function TopTabs({ tabs, activeTab, onTabChange }: Props) {
+  const threeColumns = tabs.length === 3 || tabs.length >= 5;
+  const oneRow = tabs.length === 4 && tabs.every(tab => tab.label.length <= 9);
   const listRef = useRef<HTMLDivElement>(null);
 
   return (
     <div
       ref={listRef}
       role="tablist"
-      className="mb-5 grid min-w-0 grid-cols-2 gap-1.5 rounded-xl border border-quantum-border bg-quantum-card/50 p-1.5 md:flex md:flex-wrap md:rounded-none md:border-0 md:border-b md:bg-transparent md:p-0"
+      aria-label="Seções desta área"
+      className={`mb-4 md:mb-5 grid min-w-0 ${oneRow ? 'grid-cols-4' : tabs.length >= 5 ? 'grid-cols-[repeat(3,auto)]' : threeColumns ? 'grid-cols-3' : 'grid-cols-2'} gap-1.5 rounded-xl border border-quantum-border bg-quantum-card/50 p-1.5 md:flex md:flex-wrap md:rounded-none md:border-0 md:border-b md:bg-transparent md:p-0`}
     >
       {tabs.map((tab, index) => (
         <button
@@ -44,8 +47,8 @@ export function TopTabs({ tabs, activeTab, onTabChange }: Props) {
             const buttons = listRef.current?.querySelectorAll<HTMLButtonElement>('button');
             Array.from(buttons ?? []).find(button => button.dataset.tabId === nextId)?.focus();
           }}
-          className={`min-h-11 min-w-0 break-words rounded-lg border px-2 py-1.5 text-xs font-semibold leading-tight transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-quantum-accent md:rounded-none md:border-0 md:border-b-2 md:px-4 md:text-sm ${
-            tabs.length % 2 !== 0 && index === tabs.length - 1 ? 'col-span-2' : ''
+          className={`min-h-11 ${tabs.length >= 5 ? '' : 'min-w-0'} break-words rounded-lg border ${oneRow ? 'px-0.5' : 'px-2'} py-1.5 text-xs font-semibold leading-tight transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-quantum-accent md:rounded-none md:border-0 md:border-b-2 md:px-4 md:text-sm ${
+            !threeColumns && tabs.length % 2 !== 0 && index === tabs.length - 1 ? 'col-span-2' : ''
           } ${
             activeTab === tab.id
               ? 'border-quantum-accent/60 bg-quantum-accent/10 text-quantum-fg md:border-quantum-accent md:bg-transparent'

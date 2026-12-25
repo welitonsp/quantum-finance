@@ -36,8 +36,13 @@ export function importResultMessage({ added, duplicates, invalid, conflicts = 0 
   return parts.join(' ');
 }
 
+export interface ImportOptions {
+  /** Sem avisos na tela: quem chama mostra o resultado (importação em lote). */
+  quiet?: boolean;
+}
+
 interface UseImportActionsReturn {
-  handleImport: (parsedData: Partial<Transaction>[]) => Promise<ImportResult | undefined>;
+  handleImport: (parsedData: Partial<Transaction>[], options?: ImportOptions) => Promise<ImportResult | undefined>;
 }
 
 export function useImportActions(
@@ -45,13 +50,13 @@ export function useImportActions(
 ): UseImportActionsReturn {
   const uid = user?.uid;
 
-  const handleImport = useCallback(async (parsedData: Partial<Transaction>[]): Promise<ImportResult | undefined> => {
+  const handleImport = useCallback(async (parsedData: Partial<Transaction>[], { quiet = false }: ImportOptions = {}): Promise<ImportResult | undefined> => {
     if (!uid || !parsedData.length) {
       toast.error('Arquivo vazio ou dados corrompidos.');
       return;
     }
 
-    const toastId = toast.loading('Sincronizando com o Cofre…');
+    const toastId = quiet ? undefined : toast.loading('Sincronizando com o Cofre…');
 
     try {
       // Converte legado controlado para centavos antes de delegar ao LedgerService.
@@ -62,6 +67,7 @@ export function useImportActions(
       }));
       const result = await FirestoreService.saveAllTransactions(uid, withCentavos);
 
+      if (toastId === undefined) return result;
       const message = importResultMessage(result);
       if (result.added > 0) {
         toast.success(message, { id: toastId, duration: result.conflicts ? 10000 : result.duplicates > 0 ? 6000 : 4000 });
@@ -73,7 +79,7 @@ export function useImportActions(
       return result;
     } catch (error) {
       logSanitizedFirebaseError('transaction_import', error);
-      toast.error(getUserFriendlyErrorMessage(error, 'transaction_import'), { id: toastId });
+      if (toastId !== undefined) toast.error(getUserFriendlyErrorMessage(error, 'transaction_import'), { id: toastId });
     }
   }, [uid]);
 

@@ -60,16 +60,42 @@ export function installChunkReloadHandler(win: Window = window): void {
   });
 }
 
+/** Logo depois de abrir, a pessoa ainda não digitou nada: pode recarregar direto. */
+const FRESH_PAGE_MS = 15_000;
+const UPDATE_CHECK_MS = 30 * 60_000;
+
 /**
  * Versão nova publicada: o service worker novo assume a página (skipWaiting +
  * clientsClaim), mas a aba continua com o JS antigo até recarregar. Quando o
- * controlador TROCA (já havia um antes), recarrega uma vez para mostrar a
- * versão nova. Na primeira instalação (sem controlador) não recarrega.
+ * controlador TROCA (já havia um antes), recarrega uma vez se a página acabou
+ * de abrir; com a pessoa usando o app, só avisa por `onReady`, para não apagar
+ * um formulário pela metade. Na primeira instalação (sem controlador) não faz nada.
  */
 export function installServiceWorkerUpdateReload(
+  onReady: (reload: () => void) => void,
   win: Pick<Window, 'location' | 'sessionStorage'> & { navigator: Pick<Navigator, 'serviceWorker'> } = window,
+  now: () => number = Date.now,
 ): void {
   const sw = win.navigator.serviceWorker as ServiceWorkerContainer | undefined;
   if (!sw || !sw.controller) return;
-  sw.addEventListener('controllerchange', () => { reloadOnceForChunkError(win); });
+  const openedAt = now();
+  sw.addEventListener('controllerchange', () => {
+    if (now() - openedAt < FRESH_PAGE_MS) reloadOnceForChunkError(win);
+    else onReady(() => win.location.reload());
+  });
+}
+
+/**
+ * O navegador só procura versão nova quando a página é aberta. Uma janela que
+ * fica aberta (app instalado no Windows ou no celular) ficava na antiga: aqui a
+ * procura acontece ao voltar para o app e a cada 30 minutos.
+ */
+export function installUpdateCheck(doc: Document = document, sw: ServiceWorkerContainer | undefined = navigator.serviceWorker): void {
+  if (!sw) return;
+  const check = () => {
+    if (doc.visibilityState !== 'visible') return;
+    void sw.getRegistration().then(registration => registration?.update()).catch(() => undefined);
+  };
+  doc.addEventListener('visibilitychange', check);
+  setInterval(check, UPDATE_CHECK_MS);
 }

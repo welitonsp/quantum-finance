@@ -1,7 +1,7 @@
 import { useState, useMemo } from 'react';
 import Decimal from 'decimal.js';
 import type { Transaction, Account, ModuleBalances, CategoryDataPoint } from '../shared/types/transaction';
-import { budgetFlowDirection, isIncome as checkIncome, isExpense as checkExpense, isInvoicePayment, isInvestmentMovement, isTransfer } from '../utils/transactionUtils';
+import { budgetFlowCents, budgetFlowDirection, isCardPixBridge, isCardRefund, isIncome as checkIncome, isExpense as checkExpense, isInvoicePayment, isInvestmentMovement, isTransfer } from '../utils/transactionUtils';
 import type { DashboardTotals } from './supabase/useDashboardTotalsSupabase';
 import { getTransactionCentavos } from '../utils/transactionUtils';
 import { fromCentavos, type Centavos } from '../shared/types/money';
@@ -119,8 +119,9 @@ export function useFinancialData(
         // Aplicação e resgate não são receita nem despesa do mês (mesma regra do
         // dashboard_totals); o saldo acumulado acima continua contando o caixa.
         if (txDate && txDate.getMonth() + 1 === currentMonth && txDate.getFullYear() === currentYear
-          && !isInvestmentMovement(tx)) {
-          if (isIncome)         receitasMes = receitasMes.plus(val);
+          && !isInvestmentMovement(tx) && !isCardPixBridge(tx)) {
+          if (isCardRefund(tx)) despesasMes = despesasMes.minus(val);
+          else if (isIncome)    receitasMes = receitasMes.plus(val);
           else if (!isInvPay)   despesasMes = despesasMes.plus(val);
         }
       }
@@ -171,15 +172,16 @@ export function useFinancialData(
   const categoryData = useMemo((): CategoryDataPoint[] => {
     const map: Record<string, number> = {};
     displayedTransactions.forEach(tx => {
-      if (checkExpense(tx.type) && !isInvoicePayment(tx)) {
+      const refund = isCardRefund(tx);
+      if (refund || (checkExpense(tx.type) && !isInvoicePayment(tx) && !isCardPixBridge(tx))) {
         const cat = tx.category || 'Diversos';
         const current = map[cat] ? new Decimal(map[cat]) : new Decimal(0);
         const val = new Decimal(Math.abs(txValueCents(tx)));
-        map[cat] = current.plus(val).toNumber();
+        map[cat] = (refund ? current.minus(val) : current.plus(val)).toNumber();
       }
     });
 
-    return Object.keys(map).map((name, idx) => ({
+    return Object.keys(map).filter(name => (map[name] ?? 0) > 0).map((name, idx) => ({
       name,
       value: fromCentavos(map[name] ?? 0),
       color: categoryColor(name, categories, idx),
@@ -269,7 +271,7 @@ export function useDashboardData(
   // para totais, evolução e categorias, sem mudar os lançamentos gravados.
   const budgetFlow = useMemo(() => filtered.flatMap(tx => {
     const direction = budgetFlowDirection(tx);
-    return direction ? [{ tx, direction, cents: Math.abs(txValueCents(tx)) }] : [];
+    return direction ? [{ tx, direction, cents: budgetFlowCents(tx) }] : [];
   }), [filtered]);
 
   const kpis = useMemo((): DashboardKPIs => {
@@ -331,6 +333,7 @@ export function useDashboardData(
     });
 
     return Array.from(map.entries())
+      .filter(([, val]) => val.greaterThan(0))
       .map(([name, val], index) => ({
         name,
         value: fromCentavos(val.toNumber()),

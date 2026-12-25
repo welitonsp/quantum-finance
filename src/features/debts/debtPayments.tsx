@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { History, Loader2, Undo2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { getSupabase } from '../../shared/api/supabase/client';
-import { DATA_BACKEND } from '../../shared/config/backend';
 import { logSanitizedFirebaseError } from '../../shared/lib/firebaseErrorHandling';
 import { formatBRL, type Centavos } from '../../shared/types/money';
 import { centsFromBigint } from '../../hooks/supabase/useAccountsSupabase';
@@ -11,7 +10,8 @@ import { notifyLocalChange, tableChannelName } from '../../hooks/supabase/useSup
 /**
  * Dívidas · lote C — histórico de pagamentos (tabela public.debt_payments).
  * Gravar é só pelas funções do banco: register_debt_payment abate e guarda o
- * histórico na mesma transação; undo_debt_payment devolve o que foi tirado.
+ * histórico na mesma transação; undo_debt_payment devolve o que foi tirado e
+ * exclui o lançamento, se ele nasceu do próprio pagamento em Contas a pagar.
  */
 
 export type DebtPaymentSource = 'manual' | 'extrato' | 'cartao' | 'contracheque';
@@ -83,11 +83,6 @@ export class DebtPaymentError extends Error {
 }
 
 const SOURCES: ReadonlySet<string> = new Set(['manual', 'extrato', 'cartao', 'contracheque']);
-
-/** Só o backend Supabase tem a tabela de histórico. */
-export function debtPaymentsEnabled(): boolean {
-  return DATA_BACKEND === 'supabase';
-}
 
 export function mapDebtPaymentRow(row: DebtPaymentRow): DebtPayment {
   return {
@@ -188,7 +183,12 @@ export async function registerPayrollInstallment(uid: string, input: RegisterPay
   return readResult(data);
 }
 
-export async function undoDebtPayment(uid: string, paymentId: string): Promise<Omit<DebtPaymentResult, 'paymentId' | 'appliedCents'>> {
+export interface UndoDebtPaymentResult extends Omit<DebtPaymentResult, 'paymentId' | 'appliedCents'> {
+  /** O lançamento criado junto com o pagamento também foi excluído. */
+  transactionRemoved: boolean;
+}
+
+export async function undoDebtPayment(uid: string, paymentId: string): Promise<UndoDebtPaymentResult> {
   const { data, error } = await getSupabase().rpc('undo_debt_payment', { p_payment_id: paymentId });
   if (error) {
     logSanitizedFirebaseError('debt_update', error);
@@ -196,7 +196,8 @@ export async function undoDebtPayment(uid: string, paymentId: string): Promise<O
   }
   notifyLocalChange(tableChannelName('debts', uid));
   const { remainingCents, paidInstallments, active } = readResult(data);
-  return { remainingCents, paidInstallments, active };
+  const transactionRemoved = (data as Record<string, unknown> | null)?.['transaction_removed'] === true;
+  return { remainingCents, paidInstallments, active, transactionRemoved };
 }
 
 const HISTORY_PAGE = 500;
@@ -272,8 +273,10 @@ export function DebtPaymentHistory({ uid, debtId, refreshKey }: { uid: string; d
   const undo = async (payment: DebtPayment) => {
     setUndoingId(payment.id);
     try {
-      await undoDebtPayment(uid, payment.id);
-      toast.success('Pagamento desfeito. O valor voltou ao saldo.');
+      const { transactionRemoved } = await undoDebtPayment(uid, payment.id);
+      toast.success(transactionRemoved
+        ? 'Pagamento desfeito. O valor voltou ao saldo e o lançamento criado com ele foi excluído.'
+        : 'Pagamento desfeito. O valor voltou ao saldo.');
       setConfirmId(null);
       await load();
     } catch (err) {
@@ -289,7 +292,7 @@ export function DebtPaymentHistory({ uid, debtId, refreshKey }: { uid: string; d
         type="button"
         onClick={toggle}
         aria-expanded={open}
-        className="flex items-center gap-1 text-xs font-semibold text-quantum-fgMuted hover:text-quantum-fg"
+        className="flex min-h-11 items-center gap-1 text-xs font-semibold text-quantum-fgMuted hover:text-quantum-fg"
       >
         <History className="w-3.5 h-3.5" aria-hidden="true" />
         {open ? 'Esconder pagamentos' : 'Ver pagamentos'}

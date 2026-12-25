@@ -46,6 +46,13 @@ describe('parseClassification', () => {
   });
 });
 
+it('o marcador de nome oculto não vira descrição da proposta', () => {
+  const slots = (description: string) => parseClassification(
+    JSON.stringify({ intent: 'simulate_purchase', confidence: 0.9, slots: { description, amount: 10 } })).slots;
+  expect(slots('[NOME]')).not.toHaveProperty('description');
+  expect(slots('presente [NOME]')['description']).toBe('presente');
+});
+
 describe('createGeminiIntentClassifier', () => {
   it('usa o transporte injetado e devolve classificação', async () => {
     const transport = vi.fn().mockResolvedValue('{"intent":"simulate_purchase","confidence":0.9,"slots":{"description":"TV","amount":3000}}');

@@ -1,13 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { mockServerTimestamp, mockUpdateTxWithHistory, mockLog } = vi.hoisted(() => ({
-  mockServerTimestamp:      vi.fn(() => ({ _serverTimestamp: true })),
+const { mockUpdateTxWithHistory, mockLog } = vi.hoisted(() => ({
   mockUpdateTxWithHistory:  vi.fn().mockResolvedValue(undefined),
   mockLog:                  vi.fn(),
-}));
-
-vi.mock('firebase/firestore', () => ({
-  serverTimestamp: mockServerTimestamp,
 }));
 
 vi.mock('../../../shared/services/FirestoreService', () => ({
@@ -311,4 +306,14 @@ describe('processResolvedImportBatch — lote misto', () => {
     expect(onImport.mock.calls[0]![0]).toHaveLength(1);
     expect(mockUpdateTxWithHistory).toHaveBeenCalledTimes(1);
   });
+});
+
+it('conciliar com um lançamento já registrado grava a data sem depender do Firebase', async () => {
+  const result = await processResolvedImportBatch(
+    'u1', [parsed({ id: 'tx-1', _reconciled: true })], vi.fn(), [{ id: 'tx-1' } as Transaction],
+  );
+  expect(result.reconciledCount).toBe(1);
+  const data = mockUpdateTxWithHistory.mock.calls[0]?.[2] as Partial<Transaction>;
+  expect(data.reconciliationStatus).toBe('reconciled');
+  expect(new Date(data.reconciledAt as string).toISOString()).toBe(data.reconciledAt);
 });

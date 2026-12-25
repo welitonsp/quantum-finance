@@ -7,6 +7,7 @@ import { parseImportedMoneyToCentavos } from '../importMoneyParser';
 import { assertSingleOFXStatement, extractOFXStatementBalance, type OFXStatementBalance } from '../ofxStatementBalance';
 import { requireOFXTransactionDate } from '../ofxTransactionDate';
 import { requireOFXTransactionAmount } from '../ofxTransactionAmount';
+import { FILE_TOO_LARGE, MAX_PDF_PAGES } from '../importLimits';
 import { requireBrlOFX } from '../ofxCurrency';
 import { createOFXFitIdTracker } from '../ofxFitId';
 import {
@@ -264,6 +265,12 @@ async function parsePDFBuffer(buffer: ArrayBuffer, password: string | null = nul
   catch (err: unknown) {
     const e=err as Error&{name?:string};
     if (e.name==='PasswordException'||e.message?.toLowerCase().includes('password')) throw new Error('PASSWORD_REQUIRED');
+    throw err;
+  }
+
+  if (pdf.numPages > MAX_PDF_PAGES) {
+    const err: WorkerError = new Error('PDF com páginas demais.');
+    err.code = FILE_TOO_LARGE;
     throw err;
   }
 
