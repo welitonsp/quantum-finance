@@ -19,6 +19,7 @@
 
 **Melhorias de código de 25/12.** Lista autorizada pelo dono; o que falta está em [Pendências](PENDENCIAS.md).
 
+- **Copiloto que Cumpre:** Governança mostra «Combinado e resultado»: limites, metas com prazo e ações confirmadas com a IA ao lado do que aconteceu, conferido nos lançamentos de hoje. A antiga «taxa de cumprimento» só contava confirmações e saiu.
 - **Selo de Integridade:** em Governança, «Conferir meus números» refaz saldos, receitas e gastos do mês lançamento por lançamento, compara com o banco e abre a origem de cada valor. Só lê. Bater não prova que todo extrato foi importado; para isso mostra também o último saldo de extrato informado.
 - **Imposto de Renda, altas rendas:** acima de R$ 600 mil no ano, o ajuste calcula o imposto mínimo da Lei 15.270/2025 depois que a pessoa confere o que fica fora; sempre como estimativa.
 - **Imposto de Renda, informes:** leitura do informe em PDF no modelo da Receita, de várias fontes, com comparação fonte a fonte antes de usar os valores.
