@@ -1,15 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  addDoc,
-  collection,
-  doc,
-  onSnapshot,
-  query,
-  serverTimestamp,
-  updateDoc,
-} from 'firebase/firestore';
-import { db } from '../shared/api/firebase/index';
-import { DATA_BACKEND } from '../shared/config/backend';
+import { useCallback, useMemo } from 'react';
 import { useCategoryStoreSupabase } from './supabase/useCategoriesSupabase';
 import { ALLOWED_CATEGORIES } from '../shared/schemas/financialSchemas';
 import {
@@ -45,7 +34,7 @@ export interface CategoryMoveResult {
 export type CategoryWritePayload = Omit<UserCategory, 'id' | 'uid' | 'createdAt' | 'updatedAt'>;
 export type CategoryPatch = Partial<Pick<UserCategory, 'name' | 'normalizedName' | 'type' | 'color' | 'icon' | 'isActive'>>;
 
-/** Camada de armazenamento das categorias do usuário (Firebase ou Supabase, escolhida no build). */
+/** Camada de armazenamento das categorias do usuário. */
 export interface CategoryStore {
   userCategories: UserCategory[];
   loading: boolean;
@@ -125,75 +114,8 @@ function mergeCategories(systemCategories: UserCategory[], userCategories: UserC
   return sortCategories([...byName.values()].filter(category => category.isActive));
 }
 
-function categoriesRef(uid: string) {
-  return collection(db, 'users', uid, 'categories');
-}
-
-function useCategoryStoreFirebase(uid: string): CategoryStore {
-  const [userCategories, setUserCategories] = useState<UserCategory[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<Error | null>(null);
-
-  useEffect(() => {
-    if (!uid) {
-      setUserCategories([]);
-      setLoading(false);
-      setError(null);
-      return;
-    }
-
-    setLoading(true);
-    const unsubscribe = onSnapshot(
-      query(categoriesRef(uid)),
-      (snapshot) => {
-        const parsed: UserCategory[] = [];
-        snapshot.docs.forEach((categoryDoc) => {
-          const result = userCategorySchema.safeParse({
-            id: categoryDoc.id,
-            uid,
-            ...categoryDoc.data(),
-          });
-          if (result.success) parsed.push(result.data);
-        });
-        setUserCategories(parsed);
-        setError(null);
-        setLoading(false);
-      },
-      (snapshotError) => {
-        setError(snapshotError instanceof Error ? snapshotError : new Error('Falha ao carregar categorias.'));
-        setLoading(false);
-      },
-    );
-
-    return unsubscribe;
-  }, [uid]);
-
-  const insertCategory = useCallback(async (payload: CategoryWritePayload): Promise<string> => {
-    const createdRef = await addDoc(categoriesRef(uid), {
-      ...payload,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
-    return createdRef.id;
-  }, [uid]);
-
-  const patchCategory = useCallback(async (categoryId: string, patch: CategoryPatch): Promise<void> => {
-    await updateDoc(doc(categoriesRef(uid), categoryId), { ...patch, updatedAt: serverTimestamp() });
-  }, [uid]);
-
-  const unsupported = useCallback(async (): Promise<CategoryMoveResult> => {
-    throw new Error('Renomear e excluir categorias exige o backend Supabase.');
-  }, []);
-
-  return {
-    userCategories, loading, error, insertCategory, patchCategory,
-    renameCategoryEverywhere: unsupported,
-    deleteCategoryMovingTo: unsupported,
-  };
-}
-
 const useCategoryStore: (uid: string) => CategoryStore =
-  DATA_BACKEND === 'supabase' ? useCategoryStoreSupabase : useCategoryStoreFirebase;
+  useCategoryStoreSupabase;
 
 export function useCategories(uid: string): UseCategoriesReturn {
   const systemCategories = useMemo(() => defaultCategories(uid), [uid]);

@@ -1,16 +1,10 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
-import {
-  collection, query, onSnapshot, addDoc, updateDoc, deleteDoc, doc, serverTimestamp
-} from 'firebase/firestore';
-import { db } from '../shared/api/firebase/index';
-import { logSanitizedFirebaseError } from '../shared/lib/firebaseErrorHandling';
-import { toCentavos, fromCentavos } from '../shared/schemas/financialSchemas';
+import { useCallback, useMemo } from 'react';
+import { fromCentavos } from '../shared/schemas/financialSchemas';
 import { transactionRepo } from '../shared/services/transactionRepo';
 import { projectCardInvoices } from '../lib/cardProjection';
 
 import type { CreditCard, CreditCardWithMetrics, CardMetrics, Transaction } from '../shared/types/transaction';
 import type { MoneyInput, Centavos } from '../shared/types/money';
-import { DATA_BACKEND } from '../shared/config/backend';
 import { useCreditCardStoreSupabase } from './supabase/useCreditCardsSupabase';
 
 const localYMD = (d: Date) =>
@@ -86,7 +80,7 @@ export type CreditCardUpdateInput = Partial<Omit<CreditCard, 'limit'>> & {
   limit?: MoneyInput;
 };
 
-/** Camada de armazenamento dos cartões (Firebase ou Supabase, escolhida no build). */
+/** Camada de armazenamento dos cartões. */
 export interface CreditCardStore {
   cards: CreditCard[];
   loading: boolean;
@@ -96,69 +90,8 @@ export interface CreditCardStore {
   removeCard: (id: string) => Promise<void>;
 }
 
-function useCreditCardStoreFirebase(uid: string): CreditCardStore {
-  const [cards, setCards]     = useState<CreditCard[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [readyUid, setReadyUid] = useState<string | null>(null);
-
-  useEffect(() => {
-    setReadyUid(null);
-    if (!uid) { setCards([]); setLoading(false); return; }
-
-    setLoading(true);
-    const ref = collection(db, 'users', uid, 'creditCards');
-    const q   = query(ref);
-
-    const unsub = onSnapshot(q,
-      (snap) => {
-        const data: CreditCard[] = snap.docs.map(d => ({
-          ...(d.data() as Omit<CreditCard, 'id'>),
-          id:    d.id,
-          limit: (d.data()['limit'] as number) ?? 0,
-        }));
-        data.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
-        setCards(data);
-        setReadyUid(uid);
-        setLoading(false);
-      },
-      (err) => { logSanitizedFirebaseError('credit_cards_load', err); setReadyUid(null); setLoading(false); }
-    );
-
-    return () => unsub();
-  }, [uid]);
-
-  const addCard = useCallback(async (data: CreditCardWriteInput): Promise<string> => {
-    if (!uid) throw new Error('Usuário não autenticado.');
-    const ref = collection(db, 'users', uid, 'creditCards');
-    const docRef = await addDoc(ref, {
-      ...data,
-      limit:     toCentavos(data.limit),
-      active:    data.active ?? true,
-      schemaVersion: 2,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
-    return docRef.id;
-  }, [uid]);
-
-  const updateCard = useCallback(async (id: string, data: CreditCardUpdateInput): Promise<void> => {
-    if (!uid || !id) return;
-    const payload: Record<string, unknown> = { ...data, updatedAt: serverTimestamp() };
-    if (data.limit !== undefined) payload['limit'] = toCentavos(data.limit);
-    payload['schemaVersion'] = 2;
-    await updateDoc(doc(db, 'users', uid, 'creditCards', id), payload);
-  }, [uid]);
-
-  const removeCard = useCallback(async (id: string): Promise<void> => {
-    if (!uid || !id) return;
-    await deleteDoc(doc(db, 'users', uid, 'creditCards', id));
-  }, [uid]);
-
-  return { cards, loading, readyForEstimates: readyUid === uid, addCard, updateCard, removeCard };
-}
-
 const useCreditCardStore: (uid: string) => CreditCardStore =
-  DATA_BACKEND === 'supabase' ? useCreditCardStoreSupabase : useCreditCardStoreFirebase;
+  useCreditCardStoreSupabase;
 
 export function useCreditCards(uid: string, transactions: Transaction[] = []): UseCreditCardsReturn {
   const { cards, loading, readyForEstimates, addCard, updateCard, removeCard } = useCreditCardStore(uid);

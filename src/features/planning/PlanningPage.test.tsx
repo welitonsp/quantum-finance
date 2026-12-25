@@ -8,6 +8,7 @@ vi.mock('../../contexts/NavigationContext', () => ({ useNavigation: () => ({ set
 vi.mock('../../hooks/useTransactions', () => ({ useTransactions: () => ({ transactions: [], loading: false, error: null, hasMoreTransactions: false, isLoadingMore: false, loadMoreTransactions: vi.fn() }) }));
 vi.mock('../../hooks/useAccounts', () => ({ useAccounts: () => ({ accounts: [] }) }));
 vi.mock('../../hooks/useFinancialMetrics', () => ({ useFinancialMetrics: () => ({ metrics: null }) }));
+vi.mock('../../hooks/useCreditCards', () => ({ useCreditCards: () => ({ cards: [], loading: false, readyForEstimates: true }) }));
 vi.mock('../../components/BudgetWidget', () => ({ default: () => null }));
 vi.mock('../../hooks/useBudgets', () => ({
   currentMonthStr: () => '2026-12',
