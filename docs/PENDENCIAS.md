@@ -13,7 +13,7 @@
 
 - [ ] **Diversos.** Classificação manual, no ritmo do dono, em Movimentações > Revisar Diversos. Em 24/12 eram 23% dos lançamentos.
 - [ ] **Conferência rápida no app**, com dados reais: exportar um CSV filtrado, levar um pagamento do extrato ao Imposto de Renda e baixar a cópia em Privacidade. A importação do extrato e das faturas já foi conferida.
-- [ ] **iPhone.** Abrir as telas principais, o teclado nos formulários e a leitura do QR da nota ([roteiro](audit/M03_CHECKLIST_VERIFICACOES_REAIS.md)). O lembrete de contas já está feito.
+- [ ] **iPhone.** Abrir as telas principais, o teclado nos formulários, a leitura do QR da nota e, se puder, Movimentações com o VoiceOver ligado ([roteiro](audit/M03_CHECKLIST_VERIFICACOES_REAIS.md)). O lembrete de contas já está feito.
 - [ ] **Teste com cinco pessoas.** Cinco segundos na tela Hoje e três perguntas ([roteiro](product/P14.3-TESTE-CINCO-SEGUNDOS.md)). Meta: 80% de acerto por pergunta.
 - [ ] **Backup, por último** (decisão de 23/12). A automação está pronta e nunca rodou: falta configurar os segredos e ligar `QF_BACKUP_ENABLED` ([roteiro](QUANTUM-BACKUP-RECOVERY.md)). Depois, provar uma restauração.
 
@@ -30,8 +30,6 @@ Nada aqui impede o uso. A ordem é a sugerida.
   - Monitor das fontes do Imposto de Renda: a única execução agendada, em 21/12, falhou. A correção foi publicada; a próxima é em 28/12.
   - Aviso de extrato atrasado: primeira execução em 25/12.
   - Lançamento automático de contas fixas: roda todo dia sem erro, mas não há conta fixa cadastrada para comprovar.
-- [ ] **Ação de 1 Toque:** recuperar uma confirmação pendente depois de recarregar a página.
-- [ ] **Acessibilidade de Movimentações:** percurso completo com leitor de tela ([#987](https://github.com/welitonsp/quantum-finance/issues/987)).
 - [ ] **Selo de Integridade** (rastrear cada número até a fonte) e **Copiloto que Cumpre** (compromissos verificáveis no Diário de Decisões).
 - [ ] **Manutenção:** dividir os componentes maiores, medir a cobertura de testes em todo o `src/` ([mapa](audit/QA01-LACUNAS-2026-12-15.md)) e remover o código do Firebase que saiu de produção.
 
