@@ -2,6 +2,7 @@
 // exclusão da conta (RPC delete_my_account, com login recente, em cascata).
 import { createSupabaseForAccessToken, getSupabase } from '../../api/supabase/client';
 import { logSanitizedFirebaseError } from '../../lib/firebaseErrorHandling';
+import { takeAllReceipts } from './receiptStorage';
 import { prepareUserExport } from '../DataPrivacyService';
 import type { DataProcessingEventType, DataProcessingLogEntry } from '../DataProcessingLog';
 
@@ -273,8 +274,23 @@ export async function deleteUserAccountSupabase(
     throw new ExportIncompleteError(unavailableCollections);
   }
   await currentSessionToken(uid);
+  // Os arquivos saem antes da conta: depois dela, ninguém mais teria acesso
+  // para apagá-los. Se o banco recusar a exclusão, eles voltam para o lugar.
+  let restoreReceipts: () => Promise<void>;
+  try {
+    restoreReceipts = await takeAllReceipts(uid, client);
+  } catch (err) {
+    logSanitizedFirebaseError('data_delete_account', err);
+    throw new Error('RECEIPTS_NOT_DELETED');
+  }
   const { error } = await client.rpc('delete_my_account_with_payroll_copy', { p_expected_user_id: uid, p_copy_version: payrollCopyVersion });
   if (error) {
+    try {
+      await restoreReceipts();
+    } catch (err) {
+      logSanitizedFirebaseError('data_delete_account', err);
+      throw new Error('RECEIPTS_NOT_RESTORED');
+    }
     const code = (error as { code?: unknown }).code;
     if (code === 'QF401' || code === '42501' || code === 'PGRST301') throw new Error('REQUIRES_RECENT_LOGIN');
     // D1: valor em aberto em grupo compartilhado bloqueia a exclusão no banco.

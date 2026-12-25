@@ -48,6 +48,28 @@ function builder(table: string) {
   return b;
 }
 
+// Pasta de comprovantes em memória.
+const bucketFiles = new Map<string, Blob>();
+let bucketError: { list?: unknown; download?: unknown; remove?: unknown; upload?: unknown } = {};
+const bucket = {
+  list: vi.fn(async (prefix: string, { limit, offset }: { limit: number; offset: number }) => bucketError.list
+    ? { data: null, error: bucketError.list }
+    : { error: null, data: [...bucketFiles.keys()].filter(k => k.startsWith(prefix + '/')).sort()
+      .slice(offset, offset + limit).map(k => ({ name: k.slice(prefix.length + 1) })) }),
+  download: vi.fn(async (path: string) => bucketError.download
+    ? { data: null, error: bucketError.download } : { data: bucketFiles.get(path)!, error: null }),
+  remove: vi.fn(async (paths: string[]) => {
+    calls.push({ op: 'remove', args: paths });
+    if (bucketError.remove) return { data: null, error: bucketError.remove };
+    return { data: paths.filter(p => bucketFiles.delete(p)), error: null };
+  }),
+  upload: vi.fn(async (path: string, blob: Blob) => {
+    if (bucketError.upload) return { data: null, error: bucketError.upload };
+    bucketFiles.set(path, blob);
+    return { data: { path }, error: null };
+  }),
+};
+
 let activeUid = 'u1';
 const getSession = vi.fn(async () => ({ data: { session: { user: { id: activeUid }, access_token: 'fixture-token-' + activeUid } }, error: null }));
 const getUser = vi.fn(async (token: string) => ({ data: { user: { id: token.replace('fixture-token-', '') } }, error: null }));
@@ -56,6 +78,7 @@ const client = {
   from: vi.fn((table: string) => builder(table)),
   rpc: vi.fn((...args: unknown[]) => { calls.push({ op: 'rpc', args }); return Promise.resolve(payrollMock(args[0], args[1] as Record<string, unknown> | undefined)); }),
   auth: { signOut, getSession, getUser },
+  storage: { from: () => bucket },
 };
 const { mockLog, mockDownload, duringPrepare } = vi.hoisted(() => ({
   mockLog: vi.fn(),
@@ -80,6 +103,8 @@ import {
 } from './dataPrivacySupabase';
 
 beforeEach(() => {
+  bucketFiles.clear();
+  bucketError = {};
   activeUid = 'u1';
   calls.length = 0;
   tableData = {};
@@ -216,6 +241,43 @@ describe('deleteUserAccountSupabase', () => {
     rpcResult = { data: null, error: { code: 'XX000' } };
     await expect(deleteUserAccountSupabase('u1')).rejects.toThrow('Não foi possível excluir a conta.');
     expect(mockLog).toHaveBeenCalledWith('data_delete_account', { code: 'XX000' });
+  });
+});
+
+describe('comprovantes na exclusão da conta', () => {
+  const deleteCall = () => calls.findIndex(c => c.op === 'rpc' && c.args[0] === 'delete_my_account_with_payroll_copy');
+  const fill = (n: number) => {
+    for (let i = 0; i < n; i += 1) bucketFiles.set(`u1/r${String(i).padStart(3, '0')}.pdf`, new Blob(['x'], { type: 'application/pdf' }));
+    bucketFiles.set('u2/outro.pdf', new Blob(['y']));
+  };
+
+  it('apaga todos os arquivos da conta antes dela e não toca nos de outra pessoa', async () => {
+    fill(130);
+    await deleteUserAccountSupabase('u1');
+    expect([...bucketFiles.keys()]).toEqual(['u2/outro.pdf']);
+    expect(calls.findIndex(c => c.op === 'remove')).toBeLessThan(deleteCall());
+  });
+
+  it('recoloca os arquivos quando o banco recusa a exclusão', async () => {
+    fill(2);
+    rpcResult = { data: null, error: { code: 'QF409' } };
+    await expect(deleteUserAccountSupabase('u1')).rejects.toThrow('GROUP_OBLIGATIONS_OPEN');
+    expect([...bucketFiles.keys()].sort()).toEqual(['u1/r000.pdf', 'u1/r001.pdf', 'u2/outro.pdf']);
+  });
+
+  it.each(['list', 'download', 'remove'] as const)('falha em %s: a conta não é excluída', async (step) => {
+    fill(2);
+    bucketError = { [step]: { message: 'x' } };
+    await expect(deleteUserAccountSupabase('u1')).rejects.toThrow('RECEIPTS_NOT_DELETED');
+    expect(deleteCall()).toBe(-1);
+    expect(bucketFiles.size).toBe(3);
+  });
+
+  it('avisa quando os arquivos não puderam voltar', async () => {
+    fill(1);
+    rpcResult = { data: null, error: { code: 'QF409' } };
+    bucketError = { upload: { message: 'x' } };
+    await expect(deleteUserAccountSupabase('u1')).rejects.toThrow('RECEIPTS_NOT_RESTORED');
   });
 });
 

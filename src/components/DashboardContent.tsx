@@ -61,6 +61,7 @@ import { buildSpendingPace } from '../lib/spendingPace';
 import { usePayrollPayments } from '../features/remuneracao/usePayrollReference';
 import { UpcomingEventsStrip } from './dashboard/UpcomingEventsStrip';
 import { OverdueBillsNotice } from '../features/bills/OverdueBillsNotice';
+import { MonthCloseNotice } from '../features/home/MonthCloseNotice';
 import { StaleStatementsNotice } from '../features/home/StaleStatementsNotice';
 import type { StatementSource } from '../features/home/model/staleStatements';
 import type { UserCategoryRule } from '../hooks/useCategoryRules';
@@ -594,6 +595,9 @@ export default function DashboardContent({
           </Suspense>
         ) : undefined}
       />
+
+      {/* Mês passado ainda não conferido com o extrato */}
+      {DATA_BACKEND === 'supabase' && user?.uid && <MonthCloseNotice uid={user.uid} accounts={accounts} />}
 
       {/* Modo crise — condicional, substitui/complementa SpendingPower em danger */}
       {hasFinancialData && spendingPowerNotice === null && spendingPower.zone === 'danger' && (

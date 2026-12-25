@@ -4,7 +4,8 @@ import { todayLocalISO } from '../../shared/lib/txDate';
 import { formatBRL, toCentavos, type Centavos } from '../../shared/types/money';
 import type { Account } from '../../shared/types/transaction';
 import { fieldClass, labelClass } from '../bills/BillForm';
-import { referenceDate, saoPauloDate } from '../transactions/ReconcileAccountDialog';
+import { referenceDate } from '../transactions/ReconcileAccountDialog';
+import { saoPauloDate } from '../../shared/lib/reconciliationMonth';
 import { formatRate, measureStretch, type Series } from './performance';
 
 export const dateBR = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
