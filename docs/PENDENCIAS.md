@@ -32,7 +32,6 @@ Nada aqui impede o uso. A ordem é a sugerida.
   - Lançamento automático de contas fixas: roda todo dia sem erro, mas não há conta fixa cadastrada para comprovar.
 - [ ] **Ação de 1 Toque:** recuperar uma confirmação pendente depois de recarregar a página.
 - [ ] **Acessibilidade de Movimentações:** percurso completo com leitor de tela ([#987](https://github.com/welitonsp/quantum-finance/issues/987)).
-- [ ] **Notas fiscais (NF01):** registro fiscal por item, com reimportação, desconto e tributos.
 - [ ] **Selo de Integridade** (rastrear cada número até a fonte) e **Copiloto que Cumpre** (compromissos verificáveis no Diário de Decisões).
 - [ ] **Manutenção:** dividir os componentes maiores, medir a cobertura de testes em todo o `src/` ([mapa](audit/QA01-LACUNAS-2026-12-15.md)) e remover o código do Firebase que saiu de produção.
 

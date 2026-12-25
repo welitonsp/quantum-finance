@@ -19,6 +19,7 @@
 
 **Melhorias de código de 25/12.** Lista autorizada pelo dono; o que falta está em [Pendências](PENDENCIAS.md).
 
+- **Notas fiscais (NF01):** a nota importada fica guardada inteira em Compras, com quantidade, desconto, acréscimo e tributos de cada item. Reler não repete, os preços escolhidos não mudam o documento e nada vira lançamento. Só o XML traz desconto e tributos por item; a página e o PDF aparecem como «Não informado».
 - **Cópia de dados, EX02, grupos:** a cópia leva os grupos, a participação, as despesas pagas pelo titular e as cotas dele, sem nome, e-mail ou valor de outras pessoas ([#1174](https://github.com/welitonsp/quantum-finance/pull/1174)).
 - **Cópia de dados, EX02, uso da IA:** a cópia leva o contador do dia, que o titular passou a ler (só a própria linha, sem escrever).
 - **Restaurar a cópia pela tela:** Privacidade mostra o conteúdo do arquivo e repõe só o que falta, em lotes, sem alterar o que existe nem duplicar ao repetir. Históricos, folha, grupos, consentimentos e decisões da IA não voltam por aqui.

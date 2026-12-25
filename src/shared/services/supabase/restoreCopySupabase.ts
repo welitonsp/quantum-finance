@@ -8,6 +8,7 @@ export const RESTORABLE_TABLES = [
   'accounts', 'credit_cards', 'categories', 'category_rules', 'budgets', 'goals', 'debts', 'assets',
   'recurring_tasks', 'transactions', 'recurring_execution_links', 'debt_payments', 'account_reconciliations',
   'ir_dependent_counts', 'score_history', 'challenges', 'shopping_lists', 'price_observations', 'nfce_tributos',
+  'nfce_notas',
 ] as const;
 export type RestorableTable = typeof RESTORABLE_TABLES[number];
 
