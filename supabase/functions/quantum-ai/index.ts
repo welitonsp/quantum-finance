@@ -16,7 +16,7 @@
 //    devolve 'unavailable' com reason 'provider_busy' em vez de falha interna;
 //  * CORS só para o domínio do app, prévias do projeto e localhost (cors.ts);
 //  * logs só com operação e código; nada do usuário (sem prompt, valor ou id).
-import { createClient } from 'npm:@supabase/supabase-js@2';
+import { createClient } from 'npm:@supabase/supabase-js@2.120.1';
 import {
   GEMINI_MODEL,
   SYSTEM_PERSONA,

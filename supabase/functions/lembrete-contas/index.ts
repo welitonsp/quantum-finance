@@ -10,7 +10,7 @@
 //    que nenhum papel da API consegue ler;
 //  * só envia para serviços de aviso conhecidos (isPushServiceUrl);
 //  * log só com contagens e códigos.
-import { createClient } from 'npm:@supabase/supabase-js@2';
+import { createClient } from 'npm:@supabase/supabase-js@2.120.1';
 import { encryptPayload, generateVapidKeys, parseTarget, vapidHeader, type VapidKeys } from './webPush.ts';
 
 const APP_URL = 'https://quantum-finance-pi.vercel.app';
