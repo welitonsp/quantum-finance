@@ -14,8 +14,8 @@ vi.mock('../../shared/hooks/usePushNotifications', () => ({
   }),
 }));
 vi.mock('../../components/AuditTimeline', () => ({ default: () => null }));
+vi.mock('./DecisionDiary', () => ({ default: () => null }));
 vi.mock('./IntegrityCheck', () => ({ default: () => null }));
-vi.mock('./AIJournalDrawer', () => ({ default: () => null }));
 vi.mock('../settings/DataPrivacyPanel', () => ({ default: () => null }));
 
 import GovernancePage from './GovernancePage';
