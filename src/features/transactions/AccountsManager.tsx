@@ -15,6 +15,7 @@ import AccountStatementPanel from './AccountStatementPanel';
 import { DATA_BACKEND } from '../../shared/config/backend';
 import { FinanceWorkspaceHeader } from './components/FinanceWorkspaceHeader';
 import ReconcileAccountDialog from './ReconcileAccountDialog';
+import { RECONCILABLE_TYPES } from '../../shared/lib/reconciliationMonth';
 import { computeAccountsNetWorth, type AccountsLiabilitiesCoverage } from './accountsNetWorth';
 import ManualCashReview from './ManualCashReview';
 import StatementBalanceCompare from './StatementBalanceCompare';
@@ -23,7 +24,6 @@ import { ModuleEmpty, SummaryTile, SummaryTiles, moduleCard, modulePrimaryButton
 // Fechamento do mês só existe no Supabase (RPC reconcile_account), para contas de ativo.
 const CAN_RECONCILE = DATA_BACKEND === 'supabase';
 // Investimento informa o saldo na tela Investimentos: lá a diferença é rendimento, não erro.
-const RECONCILABLE_TYPES = new Set<Account['type']>(['corrente', 'poupanca']);
 
 /**
  * Lê o valor de um <input type="number">. O navegador sempre entrega esse
