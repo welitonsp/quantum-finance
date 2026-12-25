@@ -228,144 +228,144 @@ export default function CategoryManager({
       ) : (
         <div className="space-y-4" data-testid="custom-categories">
           {customSections.map(({ group, items }) => (
-        <section key={group.key} aria-label={`Grupo ${group.label}`} className="space-y-2">
-          <GroupTitle icon={group.icon} label={group.label} color={group.color} count={items.length} />
-          <ul className="space-y-2">
-          {items.map(category => {
-            const isRenaming = mode.kind === 'rename' && mode.id === category.id;
-            const isDeleting = mode.kind === 'delete' && mode.id === category.id;
-            return (
-              <li key={category.id} className="bg-quantum-bg/50 border border-quantum-border rounded-xl p-3">
-                {isRenaming ? (
-                  <form
-                    className="flex flex-col sm:flex-row gap-2"
-                    onSubmit={e => { e.preventDefault(); handleRename(category, mode.value); }}
-                  >
-                    <label className="sr-only" htmlFor={`rename-${category.id}`}>Novo nome para {category.name}</label>
-                    <input
-                      id={`rename-${category.id}`}
-                      ref={focusOnMount}
-                      type="text"
-                      maxLength={60}
-                      value={mode.value}
-                      onChange={e => setMode({ kind: 'rename', id: category.id ?? '', value: e.target.value })}
-                      onKeyDown={cancelOnEscape}
-                      className={inputClass}
-                    />
-                    <div className="flex gap-2 shrink-0">
-                      <button type="submit" disabled={busy} className={primaryButton}>
-                        {busy ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : <Check className="w-4 h-4" aria-hidden="true" />}
-                        Salvar
-                      </button>
-                      <button type="button" disabled={busy} onClick={() => setMode({ kind: 'idle' })} className={ghostButton}>
-                        Cancelar
-                      </button>
-                    </div>
-                  </form>
-                ) : (
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="min-w-0 flex items-center gap-2.5">
-                      <span
-                        aria-hidden="true"
-                        style={categoryChipStyle(displayColorOf(category))}
-                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border text-base"
+            <section key={group.key} aria-label={`Grupo ${group.label}`} className="space-y-2">
+              <GroupTitle icon={group.icon} label={group.label} color={group.color} count={items.length} />
+              <ul className="space-y-2">
+              {items.map(category => {
+                const isRenaming = mode.kind === 'rename' && mode.id === category.id;
+                const isDeleting = mode.kind === 'delete' && mode.id === category.id;
+                return (
+                  <li key={category.id} className="bg-quantum-bg/50 border border-quantum-border rounded-xl p-3">
+                    {isRenaming ? (
+                      <form
+                        className="flex flex-col sm:flex-row gap-2"
+                        onSubmit={e => { e.preventDefault(); handleRename(category, mode.value); }}
                       >
-                        {displayIconOf(category)}
-                      </span>
-                      <div className="min-w-0">
-                        <p className="text-sm font-semibold text-quantum-fg truncate">{category.name}</p>
-                        <p className="text-xs text-quantum-fgMuted">{TYPE_LABEL[category.type]}</p>
-                      </div>
-                    </div>
-                    {!isDeleting && (
-                      <div className="flex items-center gap-1 shrink-0">
-                        {changeGroup && (
-                          <>
-                            <label className="sr-only" htmlFor={`group-${category.id}`}>Grupo de {category.name}</label>
-                            <select
-                              id={`group-${category.id}`}
+                        <label className="sr-only" htmlFor={`rename-${category.id}`}>Novo nome para {category.name}</label>
+                        <input
+                          id={`rename-${category.id}`}
+                          ref={focusOnMount}
+                          type="text"
+                          maxLength={60}
+                          value={mode.value}
+                          onChange={e => setMode({ kind: 'rename', id: category.id ?? '', value: e.target.value })}
+                          onKeyDown={cancelOnEscape}
+                          className={inputClass}
+                        />
+                        <div className="flex gap-2 shrink-0">
+                          <button type="submit" disabled={busy} className={primaryButton}>
+                            {busy ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : <Check className="w-4 h-4" aria-hidden="true" />}
+                            Salvar
+                          </button>
+                          <button type="button" disabled={busy} onClick={() => setMode({ kind: 'idle' })} className={ghostButton}>
+                            Cancelar
+                          </button>
+                        </div>
+                      </form>
+                    ) : (
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div className="min-w-0 flex items-center gap-2.5">
+                          <span
+                            aria-hidden="true"
+                            style={categoryChipStyle(displayColorOf(category))}
+                            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border text-base"
+                          >
+                            {displayIconOf(category)}
+                          </span>
+                          <div className="min-w-0">
+                            <p className="text-sm font-semibold text-quantum-fg truncate">{category.name}</p>
+                            <p className="text-xs text-quantum-fgMuted">{TYPE_LABEL[category.type]}</p>
+                          </div>
+                        </div>
+                        {!isDeleting && (
+                          <div className="flex items-center gap-1 shrink-0">
+                            {changeGroup && (
+                              <>
+                                <label className="sr-only" htmlFor={`group-${category.id}`}>Grupo de {category.name}</label>
+                                <select
+                                  id={`group-${category.id}`}
+                                  disabled={busy}
+                                  value={groupOfCategory(category).key}
+                                  onChange={e => handleChangeGroup(category, e.target.value as CategoryGroupKey)}
+                                  className="max-w-[11rem] px-2 min-h-[44px] bg-quantum-bg/50 border border-quantum-border rounded-xl text-quantum-fg text-xs appearance-none cursor-pointer"
+                                >
+                                  {CATEGORY_GROUPS.map(option => (
+                                    <option key={option.key} value={option.key}>{option.icon} {option.label}</option>
+                                  ))}
+                                </select>
+                              </>
+                            )}
+                            <button
+                              type="button"
                               disabled={busy}
-                              value={groupOfCategory(category).key}
-                              onChange={e => handleChangeGroup(category, e.target.value as CategoryGroupKey)}
-                              className="max-w-[11rem] px-2 min-h-[44px] bg-quantum-bg/50 border border-quantum-border rounded-xl text-quantum-fg text-xs appearance-none cursor-pointer"
+                              aria-label={`Renomear ${category.name}`}
+                              onClick={() => setMode({ kind: 'rename', id: category.id ?? '', value: category.name })}
+                              className={ghostButton}
                             >
-                              {CATEGORY_GROUPS.map(option => (
-                                <option key={option.key} value={option.key}>{option.icon} {option.label}</option>
-                              ))}
-                            </select>
-                          </>
+                              <Pencil className="w-4 h-4" aria-hidden="true" />
+                              <span className="hidden sm:inline">Renomear</span>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busy}
+                              aria-label={`Excluir ${category.name}`}
+                              onClick={() => startDelete(category)}
+                              className={`${ghostButton} hover:text-red-400 hover:bg-red-500/10`}
+                            >
+                              <Trash2 className="w-4 h-4" aria-hidden="true" />
+                              <span className="hidden sm:inline">Excluir</span>
+                            </button>
+                          </div>
                         )}
-                        <button
-                          type="button"
-                          disabled={busy}
-                          aria-label={`Renomear ${category.name}`}
-                          onClick={() => setMode({ kind: 'rename', id: category.id ?? '', value: category.name })}
-                          className={ghostButton}
-                        >
-                          <Pencil className="w-4 h-4" aria-hidden="true" />
-                          <span className="hidden sm:inline">Renomear</span>
-                        </button>
-                        <button
-                          type="button"
-                          disabled={busy}
-                          aria-label={`Excluir ${category.name}`}
-                          onClick={() => startDelete(category)}
-                          className={`${ghostButton} hover:text-red-400 hover:bg-red-500/10`}
-                        >
-                          <Trash2 className="w-4 h-4" aria-hidden="true" />
-                          <span className="hidden sm:inline">Excluir</span>
-                        </button>
                       </div>
                     )}
-                  </div>
-                )}
-
-                {isDeleting && (
-                  <form
-                    className="mt-3 pt-3 border-t border-quantum-border/60 space-y-2"
-                    onSubmit={e => { e.preventDefault(); handleDelete(category, mode.moveTo); }}
-                  >
-                    <label htmlFor={`move-${category.id}`} className="block text-xs font-semibold text-quantum-fg">
-                      Para onde mover os lançamentos de “{category.name}”?
-                    </label>
-                    <div className="flex flex-col sm:flex-row gap-2">
-                      <select
-                        id={`move-${category.id}`}
-                        ref={focusOnMount}
-                        value={mode.moveTo}
-                        onKeyDown={cancelOnEscape}
-                        onChange={e => setMode({ kind: 'delete', id: category.id ?? '', moveTo: e.target.value })}
-                        className={`${inputClass} appearance-none cursor-pointer`}
+    
+                    {isDeleting && (
+                      <form
+                        className="mt-3 pt-3 border-t border-quantum-border/60 space-y-2"
+                        onSubmit={e => { e.preventDefault(); handleDelete(category, mode.moveTo); }}
                       >
-                        <CategoryOptions
-                          names={categories.filter(c => c.id !== category.id).map(c => c.name)}
-                          categories={categories}
-                        />
-                      </select>
-                      <div className="flex gap-2 shrink-0">
-                        <button
-                          type="submit"
-                          disabled={busy || !mode.moveTo}
-                          className="flex items-center justify-center gap-2 bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white text-sm font-semibold rounded-xl px-4 min-h-[44px]"
-                        >
-                          {busy ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : <Trash2 className="w-4 h-4" aria-hidden="true" />}
-                          Excluir e mover
-                        </button>
-                        <button type="button" disabled={busy} onClick={() => setMode({ kind: 'idle' })} className={ghostButton}>
-                          <X className="w-4 h-4" aria-hidden="true" /> Cancelar
-                        </button>
-                      </div>
-                    </div>
-                    <p className="text-xs text-quantum-fgMuted">
-                      Recorrentes, regras e orçamentos dessa categoria também vão para a escolhida. Nenhum lançamento é apagado.
-                    </p>
-                  </form>
-                )}
-              </li>
-            );
-          })}
-          </ul>
-        </section>
+                        <label htmlFor={`move-${category.id}`} className="block text-xs font-semibold text-quantum-fg">
+                          Para onde mover os lançamentos de “{category.name}”?
+                        </label>
+                        <div className="flex flex-col sm:flex-row gap-2">
+                          <select
+                            id={`move-${category.id}`}
+                            ref={focusOnMount}
+                            value={mode.moveTo}
+                            onKeyDown={cancelOnEscape}
+                            onChange={e => setMode({ kind: 'delete', id: category.id ?? '', moveTo: e.target.value })}
+                            className={`${inputClass} appearance-none cursor-pointer`}
+                          >
+                            <CategoryOptions
+                              names={categories.filter(c => c.id !== category.id).map(c => c.name)}
+                              categories={categories}
+                            />
+                          </select>
+                          <div className="flex gap-2 shrink-0">
+                            <button
+                              type="submit"
+                              disabled={busy || !mode.moveTo}
+                              className="flex items-center justify-center gap-2 bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white text-sm font-semibold rounded-xl px-4 min-h-[44px]"
+                            >
+                              {busy ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : <Trash2 className="w-4 h-4" aria-hidden="true" />}
+                              Excluir e mover
+                            </button>
+                            <button type="button" disabled={busy} onClick={() => setMode({ kind: 'idle' })} className={ghostButton}>
+                              <X className="w-4 h-4" aria-hidden="true" /> Cancelar
+                            </button>
+                          </div>
+                        </div>
+                        <p className="text-xs text-quantum-fgMuted">
+                          Recorrentes, regras e orçamentos dessa categoria também vão para a escolhida. Nenhum lançamento é apagado.
+                        </p>
+                      </form>
+                    )}
+                  </li>
+                );
+              })}
+              </ul>
+            </section>
           ))}
         </div>
       )}
