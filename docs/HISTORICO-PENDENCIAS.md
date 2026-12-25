@@ -17,6 +17,11 @@
 - **PS05 Menor privilégio e PS03 Sessões, parte do servidor:** com autorização do dono, a migration `20261225020000` foi aplicada em produção em 25/12. Objeto novo do banco nasce fechado, as tabelas ficam só com o que o app usa e o código do autenticador tem prazo também no servidor. Conferido: permissões, leitura com a conta liberada e lançamentos iguais antes e depois. O teste `rls_permissoes_minimas.sql` reprova o CI se um objeto nascer aberto (este PR).
 - **PS08 Interfaces em uso:** a migration `20261225010000` foi aplicada pelo dono em 25/12 e conferida.
 
+**Melhorias de código de 25/12.** Lista autorizada pelo dono; o que falta está em [Pendências](PENDENCIAS.md).
+
+- **Imposto de Renda, altas rendas:** acima de R$ 600 mil no ano, o ajuste calcula o imposto mínimo da Lei 15.270/2025 depois que a pessoa confere o que fica fora; sempre como estimativa.
+- **Imposto de Renda, informes:** leitura do informe em PDF no modelo da Receita, de várias fontes, com comparação fonte a fonte antes de usar os valores.
+
 **Entregas de 23 e 24/12 (#1131 a #1163), todas publicadas.** Testes e detalhes estão em cada PR.
 
 - **Contas a pagar:** situação e lembrete no celular ([#1134](https://github.com/welitonsp/quantum-finance/pull/1134)), contas que se repetem achadas no histórico ([#1136](https://github.com/welitonsp/quantum-finance/pull/1136), [#1137](https://github.com/welitonsp/quantum-finance/pull/1137)) e tela única com as despesas fixas ([#1138](https://github.com/welitonsp/quantum-finance/pull/1138)).

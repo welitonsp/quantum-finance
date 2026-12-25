@@ -10,13 +10,14 @@ import { rememberTaxSimulation, snapshotFromResult } from './tax/taxChat';
 import { DEFAULT_IR_CALENDAR_YEAR, IR_CALENDAR_YEARS, RULES_CHECKED_ON, rulesFor } from './tax/rules2026';
 import TaxPlanningPanel from './TaxPlanningPanel';
 import FilingGuidePanel from './FilingGuidePanel';
-import ExtraPayers, { PAYER_LABELS, type ExtraPayer, type PayerMoneyField } from './ExtraPayers';
-import { payerLabel, sumPayers, type PayerIncome } from './tax/payers';
+import IncomeStatements from './IncomeStatements';
+import ExtraPayers, { canAddPayer, newPayer, PAYER_LABELS, type ExtraPayer, type PayerMoneyField } from './ExtraPayers';
+import { payerLabel, sumPayers, type PayerIncome, type PayerTotals } from './tax/payers';
 import type { PayrollTaxPrefill } from './tax/fromPayrollSummary';
 
 type MoneyField =
   | 'taxable' | 'withholding' | 'prepayments' | 'official' | 'private' | 'health' | 'alimony'
-  | 'otherIncome' | 'decimo' | 'decimoWithholding' | 'retire65' | 'retire65Decimo';
+  | 'otherIncome' | 'excluded' | 'definitiveTax' | 'dividendTax' | 'decimo' | 'decimoWithholding' | 'retire65' | 'retire65Decimo';
 
 const LABELS: Record<MoneyField, string> = {
   taxable: 'Rendimentos tributáveis no ano (sem o 13º)',
@@ -27,6 +28,9 @@ const LABELS: Record<MoneyField, string> = {
   health: 'Despesas médicas e plano de saúde',
   alimony: 'Pensão alimentícia judicial',
   otherIncome: 'Outros rendimentos isentos ou exclusivos (sem o 13º e sem valores já informados)',
+  excluded: 'Desses outros rendimentos, quanto a lei deixa fora',
+  definitiveTax: 'Imposto já pago só na fonte ou em definitivo sobre os demais (sem o do 13º)',
+  dividendTax: 'Retenção de 10% sobre dividendos',
   decimo: '13º salário',
   decimoWithholding: 'Imposto retido sobre o 13º',
   retire65: 'Proventos de aposentadoria, pensão, reserva ou reforma a partir do mês dos 65 anos (sem o 13º)',
@@ -36,10 +40,13 @@ const LABELS: Record<MoneyField, string> = {
 const toText = (cents: number | undefined) =>
   cents ? formatBRL(cents).replace(/^R\$\s?/, '').replace(/\s/g, '') : '';
 
+/** Como toText, mas zero aparece: no informe, 0,00 é um valor conferido. */
+const toField = (cents: number) => toText(cents) || '0,00';
+
 function initialFields(prefill?: PayrollTaxPrefill): Record<MoneyField, string> {
   const i = prefill?.input;
   return {
-    otherIncome: toText(i?.otherIncomeCents),
+    otherIncome: toText(i?.otherIncomeCents), excluded: '', definitiveTax: '', dividendTax: '',
     taxable: toText(i?.taxableIncomeCents), withholding: toText(i?.withholdingCents), prepayments: toText(i?.prepaymentsCents),
     official: toText(i?.officialPensionCents), private: toText(i?.privatePensionCents), health: toText(i?.healthCents),
     alimony: toText(i?.alimonyCents), decimo: toText(i?.exclusive?.decimoCents),
@@ -74,6 +81,7 @@ function AnnualForm({ history, prefill, uid = '', syncDependents = false, calend
   const [extraPayers, setExtraPayers] = useState<ExtraPayer[]>([]);
   const sync = syncDependents && Boolean(uid);
   const [dependents, setDependents] = useState(sync ? '' : '0');
+  const [highIncomeChecked, setHighIncomeChecked] = useState(false);
   const [pensionBasis, setPensionBasis] = useState('unknown');
   const [months65, setMonths65] = useState(() => String(prefill?.input.retirement65?.months ?? 0));
   const [education, setEducation] = useState<string[]>(['']);
@@ -137,9 +145,15 @@ function AnnualForm({ history, prefill, uid = '', syncDependents = false, calend
     if (!Number.isSafeInteger(health) || instruction.some(n => !Number.isSafeInteger(n))) {
       errors.push('Soma dos pagamentos do extrato');
     }
+    const otherIncome = money('otherIncome');
+    const excluded = money('excluded');
+    if (highIncomeChecked && excluded > otherIncome) errors.push(`${LABELS.excluded}: não pode passar dos outros rendimentos`);
+    const highIncome = highIncomeChecked
+      ? { excludedIncomeCents: excluded, definitiveTaxCents: money('definitiveTax'), dividendWithholdingCents: money('dividendTax') } : null;
     const input: AnnualInput = {
       calendarYear,
-      otherIncomeCents: money('otherIncome'), unclassifiedIncomeCents: prefill?.input.unclassifiedIncomeCents ?? 0,
+      ...(highIncome ? { highIncome } : {}),
+      otherIncomeCents: otherIncome, unclassifiedIncomeCents: prefill?.input.unclassifiedIncomeCents ?? 0,
       taxableIncomeCents: totals?.taxableCents ?? 0, withholdingCents: totals?.withholdingCents ?? 0, prepaymentsCents: money('prepayments'),
       contributesToOfficialPension: pensionBasis === 'contributor',
       receivesOfficialRetirementOrPension: pensionBasis === 'benefit',
@@ -149,7 +163,7 @@ function AnnualForm({ history, prefill, uid = '', syncDependents = false, calend
       ...(r65 > 0 || r65Decimo > 0 ? { retirement65: { incomeCents: r65, months: months !== null && months <= 12 ? months : 0, decimoCents: r65Decimo } } : {}),
     };
     return { input, payers, totals, errors: [...new Set(errors)] };
-  }, [fields, extraPayers, dependents, education, calendarYear, months65, pensionBasis, prefill, bank]);
+  }, [fields, extraPayers, dependents, education, calendarYear, months65, pensionBasis, highIncomeChecked, prefill, bank]);
 
   const computed = useMemo(
     () => (hasRules && parsed.errors.length === 0 ? computeAnnualAdjustment(parsed.input) : null),
@@ -174,6 +188,20 @@ function AnnualForm({ history, prefill, uid = '', syncDependents = false, calend
     // O chat não pode usar a seleção temporária depois que a tela for fechada.
     return hasBankExpenses ? () => rememberTaxSimulation(uid, null) : undefined;
   }, [uid, result, prefillMissing, hasBankExpenses]);
+  // Os campos ficam à vista enquanto a soma passar do limite, também depois de calculado.
+  const minimumLimit = rulesFor(calendarYear)?.annual.minimumTax?.aboveCents ?? null;
+  const totalIncome = parsed.input.taxableIncomeCents + (parsed.input.otherIncomeCents ?? 0) +
+    (parsed.input.unclassifiedIncomeCents ?? 0) + (parsed.input.exclusive?.decimoCents ?? 0);
+  const highIncomeYear = minimumLimit !== null && totalIncome > minimumLimit;
+  const minimum = result?.best?.minimumTax ?? null;
+  const applyStatement = (target: number, values: PayerTotals) => {
+    const text = {
+      taxable: toField(values.taxableCents), withholding: toField(values.withholdingCents), official: toField(values.officialPensionCents),
+      decimo: toField(values.decimoCents), decimoWithholding: toField(values.decimoWithholdingCents),
+    };
+    if (target === 0) setFields(f => ({ ...f, ...text }));
+    else setExtraPayers(list => target < 0 ? [...list, { ...newPayer(list), ...text }] : list.map((p, i) => i === target - 1 ? { ...p, ...text } : p));
+  };
   const missing = [...sheetMissing, ...(result?.missingData ?? [])];
   const visibleErrors = parsed.errors.filter(label => label !== 'Número de dependentes');
   const depCount = parsed.input.dependents ?? 0;
@@ -236,14 +264,43 @@ function AnnualForm({ history, prefill, uid = '', syncDependents = false, calend
         <p role="status" className="text-sm text-[var(--q-badge-warning-fg)]">{result.warnings.join(' ')}</p>
       )}
 
+      {highIncomeYear && (
+        <fieldset className="space-y-3 rounded-xl border border-quantum-border p-4">
+          <legend className="px-1 text-sm font-semibold text-quantum-fg">Tributação mínima de altas rendas</legend>
+          <p className="text-sm text-quantum-fgMuted">
+            Ficam fora: poupança, LCI, LCA, CRI, CRA e outros títulos isentos, herança e adiantamento de herança, indenizações por acidente
+            ou dano, ganho de capital fora da bolsa, rendimentos acumulados tributados só na fonte, aposentadoria por doença grave e lucros
+            apurados até 2025 com distribuição aprovada até 31/12/2025. Aplicação financeira comum e a parcela de 65 anos entram na conta.
+          </p>
+          <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-3">
+            {(['excluded', 'definitiveTax', 'dividendTax'] as const).map(moneyInput)}
+          </div>
+          <label className="flex min-h-11 items-center gap-2 text-sm text-quantum-fg">
+            <input type="checkbox" checked={highIncomeChecked} onChange={e => setHighIncomeChecked(e.target.checked)} />
+            Conferi o que fica fora e quero a estimativa
+          </label>
+          {minimum && (
+            <p role="status" className="text-sm text-quantum-fg">
+              Imposto mínimo <strong>{formatBRL(minimum.grossCents)}</strong> sobre {formatBRL(minimum.baseCents)}.
+              {' '}{minimum.additionalCents > 0
+                ? <>Complemento além do ajuste: <strong>{formatBRL(minimum.additionalCents)}</strong>.</>
+                : 'O imposto que você já deve ou pagou cobre esse mínimo: não há complemento.'}
+            </p>
+          )}
+          {highIncomeChecked && result?.best && !minimum && (
+            <p role="status" className="text-sm text-quantum-fg">Sem o que fica fora, a soma não passa de {formatBRL(minimumLimit)}: não há tributação mínima.</p>
+          )}
+        </fieldset>
+      )}
+
       {result && result.best && result.complete && result.simplified && (
         <div aria-live="polite" className="sticky -top-3 z-10 rounded-xl border border-quantum-border bg-quantum-card p-3 shadow-sm lg:p-4">
           <div className="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3">
             {result.projectedRefundCents > 0
               ? <Figure main label="Restituição estimada" value={formatBRL(result.projectedRefundCents)} tone="good" />
               : <Figure main label="Imposto a pagar estimado" value={formatBRL(result.projectedTaxDueCents)} tone={result.projectedTaxDueCents > 0 ? 'bad' : 'neutral'} />}
-            <Figure label="Imposto devido no ano" value={formatBRL(result.best.assessedTaxCents)} />
-            <Figure label="Já pago (retido e antecipado)" value={formatBRL(result.eligibleWithholdingCents + result.eligiblePrepaymentsCents)} />
+            <Figure label="Imposto devido no ano" value={formatBRL(totalTax(result.best))} />
+            <Figure label="Já pago (retido e antecipado)" value={formatBRL(result.eligibleWithholdingCents + result.eligiblePrepaymentsCents + (minimum ? minimum.additionalCents - minimum.balanceCents : 0))} />
           </div>
           {partial && <p className="mt-2 text-sm text-[var(--q-badge-warning-fg)]"><span>Resultado parcial.</span> Veja as pendências no passo 4.</p>}
         </div>
@@ -254,6 +311,7 @@ function AnnualForm({ history, prefill, uid = '', syncDependents = false, calend
           {(['taxable', 'withholding', 'official'] as const).map(moneyInput)}
         </div>
         <ExtraPayers payers={extraPayers} onChange={setExtraPayers} totals={parsed.totals} inputClass={input} />
+        <IncomeStatements year={calendarYear} payers={parsed.payers} canAdd={canAddPayer(extraPayers.length)} onUse={applyStatement} />
       </Step>
 
       <Step number={2} title="Dependentes e despesas médicas" hint="Quantidade de dependentes, saúde e conferência do extrato" open>
@@ -264,7 +322,7 @@ function AnnualForm({ history, prefill, uid = '', syncDependents = false, calend
       </Step>
 
       <Step number={3} title="Outras deduções, 13º e pagamentos antecipados" hint="Previdência complementar, pensão, 65 anos e instrução" open={optionalOpen}>
-        <p className="mt-2 text-sm text-quantum-fgMuted">{calendarYear >= 2026 ? 'Outros rendimentos e o 13º entram apenas na verificação do limite de altas rendas.' : 'Outros rendimentos e o 13º não mudam o ajuste anual.'} Não repita valores incluídos nos tributáveis.{extraPayers.length > 0 && ' O 13º abaixo é só da Fonte 1.'}</p>
+        <p className="mt-2 text-sm text-quantum-fgMuted">{calendarYear >= 2026 ? 'Outros rendimentos e o 13º só contam para a tributação mínima de altas rendas, acima de R$ 600.000,00 no ano.' : 'Outros rendimentos e o 13º não mudam o ajuste anual.'} Não repita valores incluídos nos tributáveis.{extraPayers.length > 0 && ' O 13º abaixo é só da Fonte 1.'}</p>
         <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
           {(['alimony', 'private', 'prepayments', 'otherIncome', 'decimo', 'decimoWithholding'] as const).map(moneyInput)}
         </div>
@@ -316,7 +374,7 @@ function AnnualForm({ history, prefill, uid = '', syncDependents = false, calend
         <Step number={4} title="Detalhes do resultado" hint="Completa ou simplificada, pendências, memória de cálculo e guia" open={false}>
           <p className="text-sm text-quantum-fg">
             {partial ? 'Comparação provisória com os dados informados' : 'Modalidade mais vantajosa'}: <strong>{result.best.model === 'complete' ? 'completa' : 'simplificada'}</strong>
-            {' '}(completa {formatBRL(result.complete.assessedTaxCents)} · simplificada {formatBRL(result.simplified.assessedTaxCents)}).
+            {' '}(completa {formatBRL(totalTax(result.complete))} · simplificada {formatBRL(totalTax(result.simplified))}{minimum && ', com o imposto mínimo'}).
           </p>
           {result.retirement65Exempt.totalCents > 0 && (
             <p className="text-sm text-quantum-fg">
@@ -366,6 +424,9 @@ function AnnualForm({ history, prefill, uid = '', syncDependents = false, calend
     </section>
   );
 }
+
+/** Ajuste mais o complemento do imposto mínimo, quando houver. */
+const totalTax = (option: AnnualOption) => option.assessedTaxCents + (option.minimumTax?.additionalCents ?? 0);
 
 function Step({ number, title, hint, open, children }: {
   number: number; title: string; hint?: string; open: boolean; children: ReactNode;
