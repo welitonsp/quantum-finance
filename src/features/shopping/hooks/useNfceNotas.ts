@@ -1,8 +1,7 @@
-// Notas fiscais guardadas (tabela public.nfce_notas, só no Supabase).
+// Notas fiscais guardadas (tabela public.nfce_notas).
 // Guardar uma nota não cria lançamento nem preço: é só o registro do documento.
 import { useCallback, useMemo } from 'react';
 import { getSupabase } from '../../../shared/api/supabase/client';
-import { DATA_BACKEND } from '../../../shared/config/backend';
 import { logSanitizedFirebaseError } from '../../../shared/lib/firebaseErrorHandling';
 import { useSupabaseTable } from '../../../hooks/supabase/useSupabaseTable';
 import { buildNota, type NfceNotaInsert, type NfceOrigem } from '../lib/nfceNote';
@@ -33,7 +32,7 @@ const NOTAS_OPTIONS = {
   loadOp: 'nfce_notas_load',
 } as const;
 
-function useNfceNotasSupabase(uid: string): UseNfceNotasReturn {
+export function useNfceNotas(uid: string): UseNfceNotasReturn {
   const { items: notas, refresh } = useSupabaseTable<NfceNota, NfceNota>(uid, NOTAS_OPTIONS);
 
   const guardar = useCallback(async (parsed: NfceParseResult, origem: NfceOrigem, confirmedAt?: Date): Promise<GuardarNotaResultado> => {
@@ -60,12 +59,3 @@ function useNfceNotasSupabase(uid: string): UseNfceNotasReturn {
   const chaves = useMemo(() => new Set(notas.map(n => n.chave_acesso)), [notas]);
   return { notas, chaves, noLimite: notas.length >= NFCE_NOTAS_LIMIT, guardar, excluir };
 }
-
-const VAZIO: UseNfceNotasReturn = {
-  notas: [], chaves: new Set(), noLimite: false,
-  guardar: async () => 'indisponivel',
-  excluir: async () => undefined,
-};
-
-export const useNfceNotas: (uid: string) => UseNfceNotasReturn =
-  DATA_BACKEND === 'supabase' ? useNfceNotasSupabase : () => VAZIO;

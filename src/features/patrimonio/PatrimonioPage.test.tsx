@@ -6,7 +6,6 @@ import type { UseAssetsReturn } from '../../hooks/useAssets';
 import { todayLocalISO } from '../../shared/lib/txDate';
 
 const store = vi.hoisted(() => ({ current: null as unknown }));
-vi.mock('../../shared/config/backend', () => ({ DATA_BACKEND: 'supabase' }));
 vi.mock('../../hooks/useAssets', () => ({
   useAssets: () => store.current,
   sumAssetsCents: (assets: { valueCents: number }[]) => assets.reduce((sum, a) => sum + a.valueCents, 0),

@@ -1,9 +1,6 @@
 // src/features/ai-chat/GeminiService.ts
-// Proxy da IA — a chave do Gemini fica exclusivamente no servidor (Cloud Functions
-// no Firebase; função de borda `quantum-ai` no Supabase, escolhida no build).
-import { httpsCallable } from 'firebase/functions';
-import { functions }     from '../../shared/api/firebase/index';
-import { DATA_BACKEND }  from '../../shared/config/backend';
+// Proxy da IA — a chave do Gemini fica exclusivamente no servidor (função de
+// borda `quantum-ai`).
 import { callQuantumAiSupabase, type AiCallableName } from './quantumAiSupabase';
 import { maskPII, buildSafePromptRows } from '../../shared/lib/piiMasker';
 import { contextLabel, maskProseNames } from '../../shared/lib/personalText';
@@ -57,15 +54,10 @@ export function aiErrorMessage(error: unknown, operation: AiErrorOperation): str
   return getUserFriendlyErrorMessage(error, operation);
 }
 
-// ─── Transporte da IA (escolhido no build) ───────────────────────────────────
+// ─── Transporte da IA ────────────────────────────────────────────────────────
 type AiCall = (name: AiCallableName, data: Record<string, unknown>, timeoutSeconds: number) => Promise<unknown>;
 
-const callAiFirebase: AiCall = async (name, data, timeoutSeconds) => {
-  const fn = httpsCallable(functions, name, { timeout: timeoutSeconds * 1000 });
-  return (await fn(data)).data;
-};
-
-const callAi: AiCall = DATA_BACKEND === 'supabase' ? callQuantumAiSupabase : callAiFirebase;
+const callAi: AiCall = callQuantumAiSupabase;
 
 export const FINANCIAL_CONTEXT_MAX_ROWS = 50;
 

@@ -3,13 +3,12 @@ import { AnimatePresence, motion } from 'framer-motion';
 import toast from 'react-hot-toast';
 import {
   Search, Plus, BarChart2, Clock, CalendarRange, CalendarDays, Target, Wallet, ShieldCheck, Landmark, BrainCircuit,
-  Eye, EyeOff, CreditCard, Repeat, CalendarCheck,
+  Eye, EyeOff, CreditCard, CalendarCheck,
   TrendingUp, Zap, Command,
   TrendingDown, FlaskConical, Receipt, ShoppingBag, ShoppingCart, Users, ShieldAlert, Banknote,
-  type LucideIcon,
+  type LucideIcon
 } from 'lucide-react';
 import { usePrivacy } from '../contexts/PrivacyContext';
-import { DATA_BACKEND } from '../shared/config/backend';
 import { PAGE_NAMES } from '../shared/config/pageNames';
 import { useNavigation } from '../contexts/NavigationContext';
 
@@ -49,9 +48,7 @@ function buildCommands({ navigate, togglePrivacy, isPrivacyMode, onNewTransactio
     { id: 'go-reports', label: PAGE_NAMES.reports, description: 'Gráficos e análises financeiras',            icon: BarChart2,    shortcut: null,    group: 'Navegar',  action: () => go('reports') },
     { id: 'go-accounts', label: PAGE_NAMES.accounts, description: 'Gerenciar contas bancárias',                 icon: Landmark,     shortcut: null,    group: 'Navegar',  action: () => go('accounts') },
     { id: 'go-cards', label: PAGE_NAMES.cards, description: 'Cartões de crédito e faturas',                icon: CreditCard,   shortcut: null,    group: 'Navegar',  action: () => go('cards') },
-    DATA_BACKEND === 'supabase'
-      ? { id: 'go-contas-a-pagar', label: PAGE_NAMES['contas-a-pagar'], description: 'O que vence, o que foi pago e as despesas fixas', icon: CalendarCheck, shortcut: null, group: 'Navegar', action: () => go('contas-a-pagar') }
-      : { id: 'go-recurring', label: PAGE_NAMES.recurring, description: 'Gerenciar assinaturas e recorrências', icon: Repeat, shortcut: null, group: 'Navegar', action: () => go('recurring') },
+    { id: 'go-contas-a-pagar', label: PAGE_NAMES['contas-a-pagar'], description: 'O que vence, o que foi pago e as despesas fixas', icon: CalendarCheck, shortcut: null, group: 'Navegar', action: () => go('contas-a-pagar') },
     { id: 'go-debts', label: PAGE_NAMES.debts, description: 'Plano de quitação de dívidas',               icon: TrendingDown, shortcut: null,    group: 'Navegar',  action: () => go('debts') },
     { id: 'go-simulation', label: PAGE_NAMES.simulation, description: 'Simulação Monte Carlo só com o seu histórico',           icon: FlaskConical, shortcut: null,    group: 'Navegar',  action: () => go('simulation') },
     { id: 'go-ir', label: PAGE_NAMES.ir, description: 'Em Remuneração: ajuste anual, ganho de capital e DARF',               icon: Receipt,      shortcut: null,    group: 'Navegar',  action: () => go('ir') },
@@ -65,9 +62,7 @@ function buildCommands({ navigate, togglePrivacy, isPrivacyMode, onNewTransactio
     { id: 'go-remuneracao', label: PAGE_NAMES.remuneracao, description: 'Em Remuneração: conferir o contracheque mensal do RHNet', icon: Banknote,     shortcut: null,    group: 'Navegar',  action: () => go('remuneracao') },
     { id: 'go-remuneracao-anual', label: PAGE_NAMES['remuneracao-anual'], description: 'Em Remuneração: ficha financeira anual do RHNet', icon: Banknote,     shortcut: null,    group: 'Navegar',  action: () => go('remuneracao-anual') },
     { id: 'go-patrimonio', label: PAGE_NAMES.patrimonio, description: 'O que você tem e o que você deve', icon: Wallet,       shortcut: null,    group: 'Navegar',  action: () => go('patrimonio') },
-    ...(DATA_BACKEND === 'supabase'
-      ? [{ id: 'go-investimentos', label: PAGE_NAMES.investimentos, description: 'Quanto rendeu cada investimento por período', icon: TrendingUp, shortcut: null, group: 'Navegar', action: () => go('investimentos') }]
-      : []),
+    ...([{ id: 'go-investimentos', label: PAGE_NAMES.investimentos, description: 'Quanto rendeu cada investimento por período', icon: TrendingUp, shortcut: null, group: 'Navegar', action: () => go('investimentos') }]),
     { id: 'go-copilot', label: PAGE_NAMES.copilot, description: 'Análises locais e ferramentas de IA', icon: BrainCircuit, shortcut: null,    group: 'Navegar',  action: () => go('copilot') },
     { id: 'go-cofre', label: PAGE_NAMES.cofre, description: 'Cofre: LGPD, auditoria, permissões da IA e histórico',         icon: ShieldCheck,  shortcut: null,    group: 'Navegar',  action: () => go('cofre') },
     { id: 'go-calendar', label: PAGE_NAMES.calendar, description: 'Vencimentos, fechamentos de cartão e prazos de metas', icon: CalendarDays, shortcut: null,    group: 'Navegar',  action: () => go('calendar') },

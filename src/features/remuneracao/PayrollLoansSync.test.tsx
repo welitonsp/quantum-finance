@@ -7,13 +7,13 @@ const debts = vi.hoisted(() => ({ list: [] as unknown[], update: vi.fn(), add: v
 vi.mock('../../hooks/useDebts', () => ({
   useDebts: () => ({ debts: debts.list, loading: false, addDebt: debts.add, updateDebt: debts.update }),
 }));
-const payments = vi.hoisted(() => ({ enabled: true, register: vi.fn() }));
+const payments = vi.hoisted(() => ({ register: vi.fn() }));
 vi.mock('../debts/debtPayments', () => {
   class DebtPaymentError extends Error {
     readonly code: string;
     constructor(code: string, message: string) { super(message); this.code = code; }
   }
-  return { DebtPaymentError, debtPaymentsEnabled: () => payments.enabled, registerPayrollInstallment: payments.register };
+  return { DebtPaymentError, registerPayrollInstallment: payments.register };
 });
 
 import PayrollLoansSync from './PayrollLoansSync';
@@ -32,7 +32,6 @@ const debt = {
 describe('contracheque abate consignado em Dívidas', () => {
   beforeEach(() => {
     debts.update.mockReset().mockResolvedValue(undefined);
-    payments.enabled = true;
     let remaining = 1_000_000; let paid = 4;
     payments.register.mockReset().mockImplementation(async (_uid: string, input: { amountCents: number }) => {
       remaining -= input.amountCents; paid += 1;
@@ -65,14 +64,6 @@ describe('contracheque abate consignado em Dívidas', () => {
     expect(payments.register).not.toHaveBeenCalled();
     expect(debts.update).not.toHaveBeenCalled();
     expect(debts.add).not.toHaveBeenCalled();
-  });
-
-  it('sem o histórico no banco, só avança as parcelas como antes', async () => {
-    payments.enabled = false;
-    render(<PayrollLoansSync uid="sintetico" preview={preview} format={v => String(v)} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Atualizar parcelas em Dívidas' }));
-    await waitFor(() => expect(debts.update).toHaveBeenCalledWith('d1', { paidInstallments: 6 }));
-    expect(payments.register).not.toHaveBeenCalled();
   });
 
   it('se o banco recusar, avisa e não marca como feito', async () => {

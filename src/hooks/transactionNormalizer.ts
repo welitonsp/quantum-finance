@@ -3,7 +3,6 @@
 // extraídas de useTransactions.ts para isolamento e testabilidade.
 import type { Transaction } from '../shared/types/transaction';
 import { fromCentavos, type Centavos } from '../shared/types/money';
-import type { Timestamp } from 'firebase/firestore';
 
 // ─── Normalização de leitura ──────────────────────────────────────────────────
 
@@ -142,12 +141,12 @@ export function computeChangedFields(
 // ─── Timestamp ────────────────────────────────────────────────────────────────
 
 /**
- * Normaliza qualquer forma de timestamp (Firestore Timestamp, number ms, string ISO)
+ * Normaliza qualquer forma de timestamp (objeto com toMillis, number ms, string ISO)
  * para milissegundos. Retorna 0 se não reconhecido.
  */
 export function toMillis(ts: Transaction['updatedAt'] | Transaction['createdAt']): number {
   if (ts === null || ts === undefined) return 0;
-  if (typeof ts === 'object' && 'toMillis' in ts) return (ts as Timestamp).toMillis();
+  if (typeof ts === 'object' && 'toMillis' in ts) return ts.toMillis();
   if (typeof ts === 'number') return ts;
   if (typeof ts === 'string') { const p = Date.parse(ts); return isNaN(p) ? 0 : p; }
   return 0;

@@ -44,7 +44,6 @@ npm run dev
 Crie um arquivo `.env.local` na raiz:
 
 ```env
-VITE_AUTH_PROVIDER=supabase
 VITE_SUPABASE_URL="https://seu-projeto.supabase.co"
 VITE_SUPABASE_ANON_KEY="sua_chave_publicavel"
 ```
@@ -88,8 +87,8 @@ Em produção, os dados passam por `src/shared/services/supabase` e `src/shared/
 as políticas RLS e as RPCs ficam em `supabase/migrations/`, com testes em `supabase/tests/`; a IA, em
 `supabase/functions/quantum-ai`. O histórico de cada lançamento fica em `transaction_history`.
 
-O servidor antigo do Firebase (Cloud Functions e regras do Firestore) foi retirado em 25/12/2026. O cliente legado (`FirestoreService`,
-hooks `*Firebase`) ainda sai em etapas e não é inicializado no app publicado.
+O Firebase saiu do projeto em 25/12/2026. Nomes como `FirestoreService` e `logSanitizedFirebaseError` ficaram só como
+nome: gravam e registram pelo Supabase.
 
 ### Política de `importHash`
 
@@ -101,11 +100,11 @@ Quantum Finance adota política restritiva de logging para reduzir risco de vaza
 
 - Console cru é proibido em produção para `console.error`, `console.log`, `console.debug` e `console.trace`.
 - `console.warn` e `console.info` só são permitidos quando protegidos por `import.meta.env.DEV` ou como exceções arquiteturais explícitas e documentadas.
-- Erros técnicos de Firebase/Firestore e fluxos sensíveis devem usar `logSanitizedFirebaseError`; o objeto bruto do erro não deve ser logado.
+- Erros técnicos do banco e fluxos sensíveis devem usar `logSanitizedFirebaseError`; o objeto bruto do erro não deve ser logado.
 - Nunca logar: `uid`, paths `users/{uid}`, `importHash`, payload financeiro, snapshots `before`/`after`, prompts ou respostas de IA, tokens ou secrets.
 - A política preventiva é protegida por `src/__tests__/consoleLoggingPolicy.test.ts`; novas exceções exigem justificativa explícita.
 - `useTransactions.ts` mantém exceção granular apenas para o log técnico conhecido: `[SyncQueue] operação descartada após tentativas`.
-- Mudanças em auditoria, Firestore Rules ou transações devem preservar o Modelo A: todo UPDATE de transaction exige `_lastOpId`, `history` deve ser pareado no mesmo batch e nenhuma política de logs pode enfraquecer a integridade financeira ou a trilha de auditoria.
+- Mudanças em auditoria, políticas do banco ou transações devem preservar o histórico: toda alteração grava `transaction_history` na mesma operação, e nenhuma política de logs pode enfraquecer a integridade financeira ou a trilha de auditoria.
 
 ## Governança do Agente Financeiro
 
@@ -129,32 +128,6 @@ Princípios inegociáveis:
 - Ferramentas da v1 são read-only (consulta e simulação); nenhuma ação executa sem
   `ActionProposal` validada por Zod `.strict()` + confirmação humana explícita.
 - PII mascarada (`maskPII`) antes de qualquer envio ao LLM; chave Gemini só no backend.
-
-## Firebase App Check (legado)
-
-> Vale só para o build antigo com Firebase. O app publicado usa Supabase.
-
-Quantum Finance usa Firebase App Check com reCAPTCHA v3 para proteger os endpoints do Firebase contra abusos.
-
-Estado atual:
-- Todas as Cloud Functions callable usam `enforceAppCheck` e `consumeAppCheckToken` por meio de `ENFORCE_APP_CHECK = process.env.FUNCTIONS_EMULATOR !== 'true'`.
-- Em produção, App Check e replay protection ficam habilitados.
-- Sob o Functions Emulator, o enforcement fica desabilitado para permitir desenvolvimento local e E2E sem token real.
-- Callables de IA como `chatWithQuantumAI`, `generateAuditReport`, `categorizeTransactionsBatch` e `executeAgentAction` seguem protegidas em produção.
-
-| Variável | Visibilidade | Uso |
-|---|---|---|
-| `VITE_RECAPTCHA_SITE_KEY` | Pública | Necessária para o bundle emitir tokens App Check |
-| `VITE_FIREBASE_APPCHECK_DEBUG_TOKEN` | **Sensível** | Apenas DEV/preview controlado; nunca commitar valor real |
-| `VITE_USE_EMULATOR` | Pública | Quando `true`, pula App Check e conecta Functions Emulator |
-
-App Check é ignorado quando `VITE_USE_EMULATOR=true`, em testes, ou quando `VITE_RECAPTCHA_SITE_KEY` não está definido. O bundle só emite tokens quando a site key está configurada.
-
-Para ambientes de preview ou DEV fora do emulador, manter estratégia operacional explícita:
-- configurar `VITE_RECAPTCHA_SITE_KEY` no ambiente que deve emitir token;
-- registrar domínios autorizados de forma controlada no Firebase/App Check;
-- usar `VITE_FIREBASE_APPCHECK_DEBUG_TOKEN` apenas em DEV ou preview controlado, sem commitar valor real;
-- evitar wildcard amplo ou domínio genérico inseguro para previews efêmeros.
 
 ## Licença
 

@@ -6,14 +6,13 @@ import {
   deleteUserAccount,
   type ExportIncompleteError,
 } from '../../shared/services/DataPrivacyService';
-import { DATA_BACKEND } from '../../shared/config/backend';
 import DeleteTransactionsSection from './DeleteTransactionsSection';
 import RestoreCopySection from './RestoreCopySection';
 import { getUserConsents, saveUserConsents, type UserConsents } from '../../shared/services/UserConsentsService';
 import {
-  getDataProcessingLog,
-  logDataProcessingEvent,
-  type DataProcessingLogEntry,
+getDataProcessingLog,
+logDataProcessingEvent,
+type DataProcessingLogEntry,
 } from '../../shared/services/DataProcessingLog';
 
 /**
@@ -447,7 +446,7 @@ export default function DataPrivacyPanel({ uid, part = 'all' }: Props) {
         )}
       </section>
 
-      {DATA_BACKEND === 'supabase' && <RestoreCopySection uid={uid} labelFor={collectionName} />}
+      {<RestoreCopySection uid={uid} labelFor={collectionName} />}
 
       {/* ── Zona de Perigo ───────────────────────────────────────────────── */}
       <section className="bg-quantum-card border border-red-800/60 rounded-2xl p-6 space-y-3">
@@ -553,7 +552,7 @@ export default function DataPrivacyPanel({ uid, part = 'all' }: Props) {
             </div>
           </div>
         )}
-        {DATA_BACKEND === 'supabase' && !showDeleteConfirm && <DeleteTransactionsSection uid={uid} />}
+        {!showDeleteConfirm && <DeleteTransactionsSection uid={uid} />}
       </section>
       </>)}
 

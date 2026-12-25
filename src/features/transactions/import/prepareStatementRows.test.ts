@@ -1,9 +1,7 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { prepareStatementRows, reviewStatementWithDeleted } from './prepareStatementRows';
 import type { ParsedTransaction } from './importTypes';
 import type { Transaction } from '../../../shared/types/transaction';
-
-vi.mock('../../../shared/api/firebase/index', () => ({ db: {} }));
 
 const first = {
   id: 'one', description: 'Padaria fictícia', value_cents: 500, type: 'saida',

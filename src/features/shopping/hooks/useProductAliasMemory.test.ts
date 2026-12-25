@@ -17,8 +17,6 @@ function builder() {
   };
   return b;
 }
-
-vi.mock('../../../shared/config/backend', () => ({ DATA_BACKEND: 'supabase' }));
 vi.mock('../../../shared/api/supabase/client', () => ({ getSupabase: () => ({ from: () => builder() }) }));
 vi.mock('../../../shared/lib/firebaseErrorHandling', () => ({ logSanitizedFirebaseError: vi.fn() }));
 vi.mock('../../../hooks/supabase/useSupabaseTable', () => ({ reloadWhenVisible: () => () => {} }));

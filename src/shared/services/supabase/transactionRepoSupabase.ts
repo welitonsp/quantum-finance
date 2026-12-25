@@ -319,6 +319,12 @@ function notifyLocalWrite(): void {
   localWriteListeners.forEach(listener => listener());
 }
 
+/** Só a origem é aproveitada; o gatilho do banco grava o antes e o depois. */
+interface WriteHistoryInput {
+  origin?: 'manual' | 'ai' | 'reconcile';
+  [detail: string]: unknown;
+}
+
 export const transactionRepoSupabase = {
   /**
    * Histórico COMPLETO das transações ativas (IR, relatórios). O PostgREST
@@ -383,7 +389,7 @@ export const transactionRepoSupabase = {
     uid: string,
     id: string,
     data: TransactionUpdateDTO,
-    historyEvent?: { origin?: 'manual' | 'ai' | 'reconcile' },
+    historyEvent?: WriteHistoryInput,
   ): Promise<void> {
     if (!uid || !id) throw new Error('Usuário ou transação ausente.');
     const cols = toTransactionColumns(normalizeUpdatePayload(data));

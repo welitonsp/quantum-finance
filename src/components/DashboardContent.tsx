@@ -9,16 +9,10 @@ import { useNavigation } from '../contexts/NavigationContext';
 import { useDashboardData } from '../hooks/useFinancialData';
 import ProactiveBriefing from './ProactiveBriefing';
 import OneTouchActionsCard from './OneTouchActionsCard';
-// Widgets analíticos pesados (gráficos) — code-split via lazy; só carregam ao expandir
-// as seções recolhíveis "Saúde Financeira & Insights" / "Análises & Projeções" (PR 8).
-const ForecastWidget   = lazy(() => import('./ForecastWidget'));
-const SurvivalHeatmap  = lazy(() => import('./SurvivalHeatmap'));
-const WealthKPIs       = lazy(() => import('./WealthKPIs'));
-const DashboardCharts  = lazy(() => import('./DashboardCharts'));
 import {
-  calcStatus,
-  calculateBudgetAlerts,
-  resolveSavingsGoalPercent,
+calcStatus,
+calculateBudgetAlerts,
+resolveSavingsGoalPercent,
 } from '../utils/dashboardUtils';
 import { useForecast } from '../hooks/useForecast';
 import { useBudgets } from '../hooks/useBudgets';
@@ -33,13 +27,8 @@ import QuantumCopilotCards from './QuantumCopilotCards';
 import { useQuantumCopilot } from '../hooks/useQuantumCopilot';
 import { useScoreHistory } from '../hooks/useScoreHistory';
 import { computeHealthScore, heroStatusFromScore } from '../lib/healthScore';
-const FinancialHealthScore = lazy(() => import('./FinancialHealthScore'));
 import WeeklyCashflowWidget from './WeeklyCashflowWidget';
 import { useWeeklyCashflow } from '../hooks/useWeeklyCashflow';
-// EconomyChallengeWidget/GoalsPanel — code-split via lazy (reduz o bundle eager do
-// dashboard, mesmo padrão dos widgets analíticos acima; P2 hardening — listeners).
-const EconomyChallengeWidget = lazy(() => import('./EconomyChallengeWidget'));
-const GoalsPanel = lazy(() => import('./GoalsPanel'));
 import AnomalyAlerts from './AnomalyAlerts';
 import CentroComandoWidget from './CentroComandoWidget';
 import { cardsWithUnconfirmedInvoicePayments, hasUnconfirmedCurrentInvoiceTotal, projectCardInvoices } from '../lib/cardProjection';
@@ -65,10 +54,20 @@ import { MonthCloseNotice } from '../features/home/MonthCloseNotice';
 import { StaleStatementsNotice } from '../features/home/StaleStatementsNotice';
 import type { StatementSource } from '../features/home/model/staleStatements';
 import type { UserCategoryRule } from '../hooks/useCategoryRules';
-const ImportButton = lazy(() => import('../features/transactions/ImportButton'));
-import { DATA_BACKEND } from '../shared/config/backend';
 import { CrisisModeCard } from './dashboard/CrisisModeCard';
 import { PatrimonioHeroCard } from './dashboard/PatrimonioHeroCard';
+// Widgets analíticos pesados (gráficos) — code-split via lazy; só carregam ao expandir
+// as seções recolhíveis "Saúde Financeira & Insights" / "Análises & Projeções" (PR 8).
+const ForecastWidget   = lazy(() => import('./ForecastWidget'));
+const SurvivalHeatmap  = lazy(() => import('./SurvivalHeatmap'));
+const WealthKPIs       = lazy(() => import('./WealthKPIs'));
+const DashboardCharts  = lazy(() => import('./DashboardCharts'));
+const FinancialHealthScore = lazy(() => import('./FinancialHealthScore'));
+// EconomyChallengeWidget/GoalsPanel — code-split via lazy (reduz o bundle eager do
+// dashboard, mesmo padrão dos widgets analíticos acima; P2 hardening — listeners).
+const EconomyChallengeWidget = lazy(() => import('./EconomyChallengeWidget'));
+const GoalsPanel = lazy(() => import('./GoalsPanel'));
+const ImportButton = lazy(() => import('../features/transactions/ImportButton'));
 
 /** Partes da tela Hoje. Cada uma é uma página com aba e endereço próprios. */
 export type DashboardView = 'resumo' | 'metas' | 'saude' | 'projecoes';
@@ -573,7 +572,7 @@ export default function DashboardContent({
         />
       </motion.div>
 
-      {DATA_BACKEND === 'supabase' && user?.uid && (
+      {user?.uid && (
         <OverdueBillsNotice uid={user.uid} onOpen={() => setCurrentPage('contas-a-pagar')} />
       )}
 
@@ -597,7 +596,7 @@ export default function DashboardContent({
       />
 
       {/* Mês passado ainda não conferido com o extrato */}
-      {DATA_BACKEND === 'supabase' && user?.uid && <MonthCloseNotice uid={user.uid} accounts={accounts} />}
+      {user?.uid && <MonthCloseNotice uid={user.uid} accounts={accounts} />}
 
       {/* Modo crise — condicional, substitui/complementa SpendingPower em danger */}
       {hasFinancialData && spendingPowerNotice === null && spendingPower.zone === 'danger' && (

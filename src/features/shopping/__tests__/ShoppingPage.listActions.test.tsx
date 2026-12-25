@@ -11,6 +11,9 @@ vi.mock('../hooks/useShoppingLists', () => ({
 }));
 vi.mock('../hooks/usePriceObservations', () => ({ usePriceObservations: () => ({ observations: [] }) }));
 vi.mock('../hooks/useNfceTributos', () => ({ useNfceTributos: () => ({ resumoMensal: [] }) }));
+vi.mock('../hooks/useNfceNotas', () => ({
+  useNfceNotas: () => ({ notas: [], chaves: new Set(), noLimite: false, guardar: vi.fn(), excluir: vi.fn() }),
+}));
 vi.mock('../../../hooks/useBudgets', () => ({
   currentMonthStr: () => '2026-12',
   useBudgets: () => ({ budgets: [], insights: [], loading: false, addBudget: vi.fn(), updateBudget: vi.fn() }),

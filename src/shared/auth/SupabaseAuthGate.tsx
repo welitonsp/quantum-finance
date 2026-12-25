@@ -14,8 +14,7 @@ interface Props {
 
 /**
  * Porta de entrada do login pelo Supabase (Google ou e-mail e senha + TOTP).
- * Carregada sob demanda (React.lazy) só quando VITE_AUTH_PROVIDER=supabase,
- * para o supabase-js não pesar no bundle enquanto o app roda no Firebase.
+ * Carregada sob demanda (React.lazy).
  */
 export default function SupabaseAuthGate({ children }: Props) {
   const { ready, stage, appUser, login, loginWithEmail, signUpWithEmail, submitMfaCode, cancelMfa, logout } = useSupabaseAuth();

@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { History, Loader2, Undo2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { getSupabase } from '../../shared/api/supabase/client';
-import { DATA_BACKEND } from '../../shared/config/backend';
 import { logSanitizedFirebaseError } from '../../shared/lib/firebaseErrorHandling';
 import { formatBRL, type Centavos } from '../../shared/types/money';
 import { centsFromBigint } from '../../hooks/supabase/useAccountsSupabase';
@@ -84,11 +83,6 @@ export class DebtPaymentError extends Error {
 }
 
 const SOURCES: ReadonlySet<string> = new Set(['manual', 'extrato', 'cartao', 'contracheque']);
-
-/** Só o backend Supabase tem a tabela de histórico. */
-export function debtPaymentsEnabled(): boolean {
-  return DATA_BACKEND === 'supabase';
-}
 
 export function mapDebtPaymentRow(row: DebtPaymentRow): DebtPayment {
   return {

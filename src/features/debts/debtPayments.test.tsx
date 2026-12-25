@@ -27,7 +27,6 @@ const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 const notify = vi.hoisted(() => vi.fn());
 
 vi.mock('../../shared/api/supabase/client', () => ({ getSupabase: () => ({ rpc: sb.rpc, from: sb.from }) }));
-vi.mock('../../shared/config/backend', () => ({ DATA_BACKEND: 'supabase' }));
 vi.mock('../../hooks/supabase/useSupabaseTable', () => ({
   notifyLocalChange: notify,
   tableChannelName: (table: string, uid: string) => `${table}:${uid}`,

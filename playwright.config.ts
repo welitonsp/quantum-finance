@@ -41,17 +41,16 @@ export default defineConfig({
   ],
 
   webServer: {
-    // O mesmo build que vai para a Vercel (sem Firebase), apontado para o Supabase local.
+    // O mesmo build que vai para a Vercel, apontado para o Supabase local.
     command: `npx vite build --outDir ${OUT} && npx vite preview --outDir ${OUT} --port 5173 --strictPort --host localhost`,
     url: APP_URL,
     env: {
-      VITE_AUTH_PROVIDER: 'supabase',
       VITE_SUPABASE_URL: API_URL,
       VITE_SUPABASE_ANON_KEY: ANON_KEY,
       // Ligado em produção; necessário para o ciclo propor, confirmar e gravar do Agente.
       VITE_ENABLE_AGENT_ROUTER: 'true',
       // Só libera a pausa da carga automática (qf:e2e:no-auto-load-history).
-      VITE_USE_EMULATOR: 'true',
+      VITE_E2E: 'true',
     },
     reuseExistingServer: !process.env.CI,
     timeout: 180_000,

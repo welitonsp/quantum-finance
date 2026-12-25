@@ -25,10 +25,10 @@ vi.mock('framer-motion', async () => {
 
 // ─── Mocks de dependências externas ──────────────────────────────────────────
 
-const { parseMock, cardsMock, accountsMock, reconcileHistoryMock, backendMock, historyMock, balanceMock, reconcileRowsMock } = vi.hoisted(() => ({
+const { parseMock, cardsMock, accountsMock, reconcileHistoryMock, historyMock, balanceMock, reconcileRowsMock } = vi.hoisted(() => ({
   parseMock: vi.fn(), cardsMock: vi.fn<() => unknown[]>(() => []),
   accountsMock: vi.fn<() => unknown[]>(() => []), reconcileHistoryMock: vi.fn(),
-  backendMock: { value: 'firebase' }, historyMock: vi.fn(), balanceMock: vi.fn(),
+  historyMock: vi.fn(), balanceMock: vi.fn(),
   reconcileRowsMock: vi.fn((rows: unknown[]) => rows),
 }));
 
@@ -56,8 +56,6 @@ vi.mock('../ReconciliationEngine', async importOriginal => ({
 vi.mock('../../../hooks/useAccounts', () => ({
   useAccounts: () => ({ accounts: accountsMock(), loadingAccounts: false, addAccount: vi.fn() }),
 }));
-
-vi.mock('../../../shared/config/backend', () => ({ get DATA_BACKEND() { return backendMock.value; } }));
 vi.mock('../../../shared/services/supabase/transactionRepoSupabase', () => ({
   listTransactionsInPeriodForDedupe: historyMock,
 }));
@@ -65,8 +63,8 @@ vi.mock('../../../shared/services/supabase/reconciliationSupabase', () => ({
   applyStatementBalanceSupabase: balanceMock,
 }));
 
+beforeEach(() => { historyMock.mockResolvedValue({ status: 'complete', rows: [] }); });
 afterEach(() => {
-  backendMock.value = 'firebase';
   historyMock.mockReset();
   balanceMock.mockReset();
   reconcileRowsMock.mockReset().mockImplementation(rows => rows);
@@ -400,7 +398,6 @@ it.each([
   ['OFX_INVALID_TRANSACTION_AMOUNT', 'sem valor válido'],
   ['OFX_CONFLICTING_FITID', 'mesmo identificador com datas ou valores diferentes'],
 ])('pede um novo OFX para %s sem chegar à importação', async (code, explanation) => {
-  backendMock.value = 'supabase';
   parseMock.mockRejectedValueOnce(Object.assign(new Error('detalhe interno do parser'), {
     code,
   }));
@@ -458,7 +455,6 @@ it.each([
   ['unavailable', 'Não foi possível conferir o histórico desta conta'],
   ['too_many', 'Exporte arquivos de períodos menores'],
 ])('não importa nem ajusta saldo com histórico %s e permite tentar sem reenviar o arquivo', async (status, message) => {
-  backendMock.value = 'supabase';
   accountsMock.mockReturnValue([{ id: 'acc-a', name: 'Conta fictícia', type: 'corrente' }]);
   cardsMock.mockReturnValue([]);
   const row = {
@@ -500,7 +496,6 @@ describe('ImportButton — ajuste de saldo OFX', () => {
   const second = { ...first, id: 'segunda', description: 'Compra fictícia B', fitId: 'ficticio-b' };
 
   async function openStatement(rows: typeof first[], history: unknown[], save: () => Promise<{ added: number; duplicates: number }>, balanceDate = '2026-12-04') {
-    backendMock.value = 'supabase';
     accountsMock.mockReturnValue([{ id: 'acc-a', name: 'Conta fictícia', type: 'corrente' }]);
     cardsMock.mockReturnValue([]);
     parseMock.mockResolvedValueOnce(Object.assign(rows, { statementBalance: { date: balanceDate, cents: 99_000 } }));

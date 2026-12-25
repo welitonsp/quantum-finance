@@ -63,7 +63,6 @@ jobs:
         run: |
           export VITE_SUPABASE_URL="$(node -e "const s=require(process.env.QF_SUPABASE_STATUS_FILE);process.stdout.write(s.env.API_URL)")"
           export VITE_SUPABASE_ANON_KEY="$(node -e "const s=require(process.env.QF_SUPABASE_STATUS_FILE);process.stdout.write(s.env.ANON_KEY)")"
-          export VITE_AUTH_PROVIDER=supabase
           npm run dev -- --host 127.0.0.1 --port 4174 > "$RUNNER_TEMP/qf-vite.log" 2>&1 &
           echo $! > "$RUNNER_TEMP/qf-vite.pid"
           for attempt in $(seq 1 30); do

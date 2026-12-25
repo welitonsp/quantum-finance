@@ -10,7 +10,6 @@ import { useDecisions } from '../../hooks/useDecisions';
 import AuditTimeline from '../../components/AuditTimeline';
 import DecisionDiary from './DecisionDiary';
 import IntegrityCheck from './IntegrityCheck';
-import { DATA_BACKEND } from '../../shared/config/backend';
 import DataPrivacyPanel from '../settings/DataPrivacyPanel';
 import { LoadingPage, Spinner } from '../../shared/components/ui';
 import { usePushNotifications } from '../../shared/hooks/usePushNotifications';
@@ -65,7 +64,7 @@ export default function GovernancePage({ view = 'protecao', uid, onOpenCategorie
       />
 
       {view === 'protecao' && (<>
-      {DATA_BACKEND === 'supabase' && <IntegrityCheck uid={uid} />}
+      {<IntegrityCheck uid={uid} />}
 
       {/* Proteção dos seus dados */}
       <section aria-labelledby="integrity-heading">

@@ -25,7 +25,6 @@ const client = {
 
 vi.mock('../../shared/api/supabase/client', () => ({ getSupabase: () => client }));
 vi.mock('../../shared/lib/firebaseErrorHandling', () => ({ logSanitizedFirebaseError: vi.fn() }));
-vi.mock('../../shared/config/backend', () => ({ DATA_BACKEND: 'supabase' }));
 
 import { mapTransactionHistoryRow, useTransactionHistorySupabase } from './useTransactionHistorySupabase';
 import { findImportCandidateTransactions } from '../../features/transactions/importCandidateSearch';

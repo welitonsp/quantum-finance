@@ -5,11 +5,6 @@ const { mockUpdateTxWithHistory, mockLog } = vi.hoisted(() => ({
   mockLog:                  vi.fn(),
 }));
 
-// No app publicado o Firebase não existe: qualquer chamada a ele falha.
-vi.mock('firebase/firestore', () => ({
-  serverTimestamp: () => { throw new Error('Firebase desligado neste build.'); },
-}));
-
 vi.mock('../../../shared/services/FirestoreService', () => ({
   FirestoreService: { updateTransactionWithHistory: mockUpdateTxWithHistory },
 }));

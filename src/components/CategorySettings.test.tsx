@@ -9,28 +9,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // ─── Mocks ────────────────────────────────────────────────────────────────────
 
-vi.mock('../shared/api/firebase', () => ({
-  db: {},
-  auth: { currentUser: null },
-}));
-
-vi.mock('firebase/firestore', () => ({
-  collection:  vi.fn(),
-  query:       vi.fn(),
-  onSnapshot:  vi.fn(() => vi.fn()),   // retorna unsubscribe no-op
-  addDoc:      vi.fn(),
-  deleteDoc:   vi.fn(),
-  doc:         vi.fn(),
-  getDoc:      vi.fn(),
-  getDocs:     vi.fn().mockResolvedValue({ docs: [] }),
-  writeBatch:  vi.fn().mockReturnValue({ delete: vi.fn(), commit: vi.fn() }),
-}));
-
-vi.mock('firebase/auth', () => ({
-  deleteUser: vi.fn(),
-  getAuth:    vi.fn(),
-}));
-
 vi.mock('react-hot-toast', () => ({
   default: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }),
 }));
@@ -434,7 +412,8 @@ describe('CategorySettings — submódulos', () => {
     expect(screen.getByText('Lembrete no celular')).toBeInTheDocument();
 
     go('Segurança');
-    expect(screen.getByText(/Verificação em duas etapas/)).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Verificação em duas etapas' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Outros aparelhos' })).toBeInTheDocument();
 
     go('Privacidade e IA');
     expect(screen.getByText('Consentimentos')).toBeInTheDocument();

@@ -7,12 +7,10 @@ import {
 import { logSanitizedFirebaseError } from '../shared/lib/firebaseErrorHandling';
 import toast from 'react-hot-toast';
 import DataPrivacyPanel from '../features/settings/DataPrivacyPanel';
-import MfaPanelFirebase from '../features/settings/MfaPanel';
 import MfaPanelSupabase from '../features/settings/MfaPanelSupabase';
 import OtherSessionsPanel from '../features/settings/OtherSessionsPanel';
 import AppearanceSettings from '../features/settings/AppearanceSettings';
 import { ReminderCard } from '../features/bills/ReminderCard';
-import { DATA_BACKEND } from '../shared/config/backend';
 import { useCategoryRules } from '../hooks/useCategoryRules';
 import { useCategories } from '../hooks/useCategories';
 import CategoryManager from './CategoryManager';
@@ -22,7 +20,7 @@ import { isIncome } from '../utils/transactionUtils';
 import { similarTransactions } from '../features/transactions/ruleFromEdit';
 import { ModuleSection, moduleCard, modulePrimaryButton } from '../shared/components/ui/ModuleLayout';
 
-const MfaPanel = DATA_BACKEND === 'supabase' ? MfaPanelSupabase : MfaPanelFirebase;
+const MfaPanel = MfaPanelSupabase;
 
 /** Marca o salvamento em lote; nenhuma palavra-chave de regra tem este formato. */
 const ALL_SUGGESTIONS = '*todas*';
@@ -346,7 +344,7 @@ export default function CategorySettings({
     const shortcuts: { page: string; label: string; hint: string; icon: LucideIcon }[] = [
       { page: 'accounts', label: 'Contas', hint: 'Bancos, carteiras e saldos', icon: Wallet },
       { page: 'cards', label: 'Cartões', hint: 'Limites, fechamento e vencimento', icon: CreditCard },
-      { page: DATA_BACKEND === 'supabase' ? 'contas-a-pagar' : 'recurring', label: 'Contas a pagar', hint: 'Contas fixas e lembretes', icon: CalendarClock },
+      { page: 'contas-a-pagar', label: 'Contas a pagar', hint: 'Contas fixas e lembretes', icon: CalendarClock },
       { page: 'cofre', label: 'Governança', hint: 'Auditoria e permissões da IA', icon: Landmark },
     ];
     return (
@@ -603,20 +601,16 @@ export default function CategorySettings({
         return (
           <div className="space-y-4">
             <ReminderCard uid={uid} />
-            {DATA_BACKEND === 'supabase' && (
-              <p className="text-xs text-quantum-fgMuted">
-                O mesmo aviso lembra, no máximo uma vez por semana, quando uma conta ou um cartão passa de 7 dias sem lançamento novo.
-              </p>
-            )}
+            <p className="text-xs text-quantum-fgMuted">
+              O mesmo aviso lembra, no máximo uma vez por semana, quando uma conta ou um cartão passa de 7 dias sem lançamento novo.
+            </p>
           </div>
         );
       case 'seguranca':
         return (
           <div className="space-y-4">
             <div className={`${moduleCard} p-4`}><MfaPanel /></div>
-            {DATA_BACKEND === 'supabase' && (
-              <div className={`${moduleCard} p-4 [&>section]:mt-0`}><OtherSessionsPanel /></div>
-            )}
+            <div className={`${moduleCard} p-4 [&>section]:mt-0`}><OtherSessionsPanel /></div>
           </div>
         );
       case 'privacidade':

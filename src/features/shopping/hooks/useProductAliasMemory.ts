@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { DATA_BACKEND } from '../../../shared/config/backend';
 import { getSupabase } from '../../../shared/api/supabase/client';
 import { logSanitizedFirebaseError } from '../../../shared/lib/firebaseErrorHandling';
 import { reloadWhenVisible } from '../../../hooks/supabase/useSupabaseTable';
 import { sameAliasEvent, validConfirmedFamily, type ProductAlias, type ProductAliasEvent } from '../lib/productAlias';
 
 export const PRODUCT_ALIAS_MEMORY_ENABLED =
-  DATA_BACKEND === 'supabase' && import.meta.env.VITE_ENABLE_PRODUCT_ALIAS_MEMORY === 'true';
+  import.meta.env.VITE_ENABLE_PRODUCT_ALIAS_MEMORY === 'true';
 /** Bloco por resposta: o PostgREST do Supabase corta cada resposta em 1000 linhas. */
 const PAGE = 1000;
 /** Teto de segurança: memória maior que isso fica indisponível em vez de parcial. */
