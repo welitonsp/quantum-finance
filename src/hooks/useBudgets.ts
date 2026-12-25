@@ -1,15 +1,7 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
-import {
-  collection, query, orderBy, onSnapshot,
-  addDoc, deleteDoc, updateDoc, doc,
-  serverTimestamp,
-  type Timestamp,
-} from 'firebase/firestore';
-import { db } from '../shared/api/firebase/index';
+import { useMemo } from 'react';
 import type { Transaction } from '../shared/types/transaction';
 import { addCentavos, fromCentavos, toCentavos, type Centavos } from '../shared/types/money';
 import { budgetSpentCents } from '../utils/transactionUtils';
-import { DATA_BACKEND } from '../shared/config/backend';
 import { withCarryOver, type CarryOver } from '../lib/budgetCarryOver';
 import { useBudgetStoreSupabase } from './supabase/useBudgetsSupabase';
 export { BudgetUserError } from './supabase/useBudgetsSupabase';
@@ -102,7 +94,7 @@ const STATUS_RANK: Record<BudgetInsight['status'], number> = { danger: 0, warnin
 
 // ─── Hook ─────────────────────────────────────────────────────────────────────
 
-/** Camada de armazenamento dos orçamentos (Firebase ou Supabase, escolhida no build). */
+/** Camada de armazenamento dos orçamentos. */
 export interface BudgetStore {
   budgets:      Budget[];
   loading:      boolean;
@@ -111,79 +103,8 @@ export interface BudgetStore {
   updateBudget: (id: string, data: Partial<BudgetWriteData>) => Promise<void>;
 }
 
-function useBudgetStoreFirebase(uid: string): BudgetStore {
-  const [budgets, setBudgets] = useState<Budget[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    if (!uid) { setLoading(false); return; }
-
-    const col   = collection(db, 'users', uid, 'budgets');
-    const q     = query(col, orderBy('createdAt', 'desc'));
-
-    const unsub = onSnapshot(
-      q,
-      snap => {
-        setBudgets(snap.docs.map(d => {
-          const r  = d.data();
-          const ts = r['createdAt'] as number | Timestamp | undefined;
-          return {
-            id:           d.id,
-            category:     String(r['category'] ?? ''),
-            targetAmountCents: typeof r['targetAmount'] === 'number' && Number.isSafeInteger(r['targetAmount'])
-              ? r['targetAmount'] as Centavos
-              : 0 as Centavos,
-            targetAmount: typeof r['targetAmount'] === 'number' && Number.isSafeInteger(r['targetAmount'])
-              ? fromCentavos(r['targetAmount'])
-              : 0,
-            period:       'monthly' as const,
-            month:        String(r['month'] ?? currentMonthStr()),
-            createdAt:    typeof ts === 'number'
-              ? ts
-              : (ts as Timestamp | undefined)?.toMillis?.() ?? Date.now(),
-          };
-        }));
-        setLoading(false);
-      },
-      () => setLoading(false), // silent error — keep previous state
-    );
-
-    return unsub;
-  }, [uid]);
-
-  // ── Compute insights (pure derivation — no extra Firestore calls) ─────────
-  // ── CRUD ──────────────────────────────────────────────────────────────────
-  const addBudget = useCallback(async (data: BudgetWriteData) => {
-    if (!uid) return;
-    // Levar a sobra só existe no Supabase; as Rules do legado recusam o campo.
-    const { carryOver: _carryOver, ...fields } = data;
-    await addDoc(collection(db, 'users', uid, 'budgets'), {
-      ...fields,
-      targetAmount: toCentavos(data.targetAmount),
-      schemaVersion: 2,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
-  }, [uid]);
-
-  const removeBudget = useCallback(async (id: string) => {
-    if (!uid) return;
-    await deleteDoc(doc(db, 'users', uid, 'budgets', id));
-  }, [uid]);
-
-  const updateBudget = useCallback(async (id: string, data: Partial<BudgetWriteData>) => {
-    if (!uid) return;
-    const { carryOver: _carryOver, ...fields } = data;
-    const payload: Record<string, unknown> = { ...fields, updatedAt: serverTimestamp() };
-    if (data.targetAmount !== undefined) payload['targetAmount'] = toCentavos(data.targetAmount);
-    await updateDoc(doc(db, 'users', uid, 'budgets', id), payload);
-  }, [uid]);
-
-  return { budgets, loading, addBudget, removeBudget, updateBudget };
-}
-
 const useBudgetStore: (uid: string) => BudgetStore =
-  DATA_BACKEND === 'supabase' ? useBudgetStoreSupabase : useBudgetStoreFirebase;
+  useBudgetStoreSupabase;
 
 /**
  * `historyComplete`: todos os lançamentos já carregaram. Sem isso a sobra do mês

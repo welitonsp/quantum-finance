@@ -1,17 +1,10 @@
 // src/hooks/useGoals.ts
 // CRUD de metas de poupança em users/{uid}/goals
-import { useState, useEffect, useCallback, useMemo } from 'react';
-import {
-  collection, query, orderBy, onSnapshot,
-  addDoc, updateDoc, deleteDoc, doc, serverTimestamp,
-} from 'firebase/firestore';
+import { useMemo } from 'react';
 import Decimal from 'decimal.js';
-import { db } from '../shared/api/firebase/index';
-import { logSanitizedFirebaseError } from '../shared/lib/firebaseErrorHandling';
 import type { SavingsGoal } from '../shared/types/transaction';
 import type { Centavos } from '../shared/types/money';
 import { todayLocalISO } from '../shared/lib/txDate';
-import { DATA_BACKEND } from '../shared/config/backend';
 import { useGoalStoreSupabase } from './supabase/useGoalsSupabase';
 import { inflateCents } from '../lib/inflation';
 
@@ -83,7 +76,7 @@ function enrichGoalForDay(goal: SavingsGoal, todayMs: number, civilToday: string
   return { ...goal, daysRemaining, monthlyContributionNeeded, inflatedTargetCents, monthlyContributionNeededReal };
 }
 
-/** Camada de armazenamento das metas (Firebase ou Supabase, escolhida no build). */
+/** Camada de armazenamento das metas. */
 export interface GoalStore {
   rawGoals:    SavingsGoal[];
   loading:     boolean;
@@ -93,68 +86,8 @@ export interface GoalStore {
   setProgress: (id: string, currentCents: Centavos) => Promise<void>;
 }
 
-function useGoalStoreFirebase(uid: string): GoalStore {
-  const [rawGoals, setRawGoals] = useState<SavingsGoal[]>([]);
-  const [loading,  setLoading]  = useState(true);
-
-  useEffect(() => {
-    if (!uid) { setRawGoals([]); setLoading(false); return; }
-    setLoading(true);
-
-    const ref = collection(db, 'users', uid, 'goals');
-    const q   = query(ref, orderBy('createdAt', 'asc'));
-
-    const unsub = onSnapshot(
-      q,
-      snap => {
-        setRawGoals(snap.docs.map(d => ({
-          ...(d.data() as Omit<SavingsGoal, 'id'>),
-          id: d.id,
-        })));
-        setLoading(false);
-      },
-      err => { logSanitizedFirebaseError('goals_load', err); setLoading(false); },
-    );
-    return () => unsub();
-  }, [uid]);
-
-  const addGoal = useCallback(async (data: GoalCreateInput): Promise<string> => {
-    if (!uid) throw new Error('Usuário não autenticado.');
-    const ref = collection(db, 'users', uid, 'goals');
-    const docRef = await addDoc(ref, {
-      ...data,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
-    return docRef.id;
-  }, [uid]);
-
-  const updateGoal = useCallback(async (id: string, data: GoalUpdateInput): Promise<void> => {
-    if (!uid || !id) return;
-    await updateDoc(doc(db, 'users', uid, 'goals', id), {
-      ...data,
-      updatedAt: serverTimestamp(),
-    });
-  }, [uid]);
-
-  const removeGoal = useCallback(async (id: string): Promise<void> => {
-    if (!uid || !id) return;
-    await deleteDoc(doc(db, 'users', uid, 'goals', id));
-  }, [uid]);
-
-  const setProgress = useCallback(async (id: string, currentCents: Centavos): Promise<void> => {
-    if (!uid || !id) return;
-    await updateDoc(doc(db, 'users', uid, 'goals', id), {
-      currentCents,
-      updatedAt: serverTimestamp(),
-    });
-  }, [uid]);
-
-  return { rawGoals, loading, addGoal, updateGoal, removeGoal, setProgress };
-}
-
 const useGoalStore: (uid: string) => GoalStore =
-  DATA_BACKEND === 'supabase' ? useGoalStoreSupabase : useGoalStoreFirebase;
+  useGoalStoreSupabase;
 
 export function useGoals(uid: string): UseGoalsReturn {
   const { rawGoals, ...actions } = useGoalStore(uid);
