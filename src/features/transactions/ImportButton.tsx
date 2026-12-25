@@ -15,6 +15,7 @@ import { ALLOWED_CATEGORIES } from '../../shared/schemas/financialSchemas';
 import { useCategories } from '../../hooks/useCategories';
 import ReconciliationEngine from './ReconciliationEngine';
 import type { Transaction } from '../../shared/types/transaction';
+import { categoryTypeLookup } from '../../utils/categoryDirection';
 import { isSmsPurchase } from '../../utils/transactionUtils';
 import { findImportCandidateTransactions } from './importCandidateSearch';
 import { useAccounts } from '../../hooks/useAccounts';
@@ -193,6 +194,7 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
 
   const categorizeRows = (rows: readonly ParsedTransaction[]) => categorizeImportRows(
     rows, userRules ?? [], userCategories.filter(c => c.isActive).map(c => c.name),
+    categoryTypeLookup(userCategories),
   );
 
   const loadCardHistory = async (cardId: string, rows: readonly ParsedTransaction[]): Promise<Transaction[] | null> => {

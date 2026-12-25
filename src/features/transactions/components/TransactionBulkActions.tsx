@@ -15,7 +15,10 @@ interface TransactionBulkActionsProps {
   selected: Set<string>;
   transactions: Transaction[];
   filtered: Transaction[];
+  /** Só as categorias que servem para o tipo dos lançamentos selecionados. */
   categoryOptions: string[];
+  /** A seleção tem entradas e saídas: só aparecem categorias que valem para as duas. */
+  mixedDirections?: boolean;
   allFilteredSelected: boolean;
   allTransactionsSelected: boolean;
   canExpandSelection: boolean;
@@ -39,6 +42,7 @@ export function TransactionBulkActions({
   transactions,
   filtered,
   categoryOptions,
+  mixedDirections = false,
   allFilteredSelected,
   allTransactionsSelected,
   canExpandSelection,
@@ -213,6 +217,11 @@ export function TransactionBulkActions({
                       <option key={c} value={c}>{c}</option>
                     ))}
                   </select>
+                  {mixedDirections && (
+                    <p role="status" className="basis-full text-xs text-quantum-fgMuted">
+                      A seleção tem entradas e saídas, então só aparecem categorias que valem para as duas. Para usar uma categoria de receita ou de despesa, selecione só um tipo.
+                    </p>
+                  )}
                   <div className="flex gap-2 shrink-0">
                     <button onClick={() => setBatchAction(null)} className="px-3 py-1.5 bg-quantum-bgSecondary border border-quantum-border rounded-lg text-xs text-quantum-fgMuted font-semibold hover:text-quantum-fg">
                       Cancelar

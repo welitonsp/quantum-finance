@@ -5,6 +5,7 @@
 import type { Transaction } from '../../../shared/types/transaction';
 import type { UserCategoryRule } from '../../../hooks/useCategoryRules';
 import { FALLBACK_CATEGORY, categorizeTransaction, normalizeCategoryText } from '../../../utils/aiCategorize';
+import type { CategoryTypeLookup } from '../../../utils/categoryDirection';
 import { getTransactionAbsCentavos, isIncome, isTransfer } from '../../../utils/transactionUtils';
 import { clampRuleKeyword, isUsefulRuleKeyword, ruleKeyword } from '../ruleFromEdit';
 
@@ -44,6 +45,8 @@ interface Options {
   userRules?: UserCategoryRule[];
   /** Nomes das categorias da pessoa: a sugestão só vale se existir entre elas. */
   categoryNames?: readonly string[];
+  /** Tipo das categorias da pessoa: a sugestão só usa categoria do mesmo lado. */
+  categoryTypes?: CategoryTypeLookup;
 }
 
 export function isInDiversos(category: string | undefined): boolean {
@@ -56,7 +59,7 @@ export function isInDiversos(category: string | undefined): boolean {
  * lançamentos excluídos. Ordem: maior total primeiro; empate, o mais recente.
  */
 export function diversosQueue(transactions: readonly QueueInput[], options: Options = {}): DiversosQueue {
-  const { userRules = [], categoryNames } = options;
+  const { userRules = [], categoryNames, categoryTypes } = options;
   const allowed = categoryNames ? new Set(categoryNames) : undefined;
 
   const groups = new Map<string, DiversosGroup>();
@@ -110,7 +113,7 @@ export function diversosQueue(transactions: readonly QueueInput[], options: Opti
 
   const list = [...groups.values()];
   for (const group of list) {
-    const guess = categorizeTransaction(group.example, history, userRules, group.type);
+    const guess = categorizeTransaction(group.example, history, userRules, group.type, categoryTypes);
     if (guess && guess !== FALLBACK_CATEGORY && (!allowed || allowed.has(guess))) {
       group.suggestedCategory = guess;
     }

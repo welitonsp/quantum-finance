@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { CheckSquare, Square, Loader2, RotateCcw, Zap, ChevronDown } from 'lucide-react';
 import { ALLOWED_CATEGORIES } from '../../../shared/schemas/financialSchemas';
 import { getTransactionAbsCentavos } from '../../../utils/transactionUtils';
+import { categoriesForDirections, categoryFitsType, directionOf } from '../../../utils/categoryDirection';
 import { fromCentavos } from '../../../shared/types/money';
 import type { UserCategory } from '../../../shared/schemas/categorySchemas';
 import type { ParsedTransaction, CrossPageStatus, PreviewItem } from './importTypes';
@@ -167,9 +168,16 @@ export function PreviewPanel({
                           className="bg-quantum-bgSecondary border border-quantum-accent/30 rounded-lg px-1 py-0.5 text-xs text-quantum-fg outline-none"
                         >
                           {(() => {
-                            const defaults = (categories ?? []).filter(c => c.isDefault);
-                            const custom   = (categories ?? []).filter(c => !c.isDefault);
-                            const base     = defaults.length > 0 ? defaults : [...ALLOWED_CATEGORIES].map(n => ({ id: n, name: n } as UserCategory));
+                            // Só categorias do mesmo lado da linha: entrada com receita, saída com despesa.
+                            const direction = directionOf(tx.type);
+                            const fitting  = categoriesForDirections(categories ?? [], [direction]);
+                            const defaults = fitting.filter(c => c.isDefault);
+                            const custom   = fitting.filter(c => !c.isDefault);
+                            const base     = defaults.length > 0
+                              ? defaults
+                              : [...ALLOWED_CATEGORIES]
+                                .filter(n => categoryFitsType(n, tx.type))
+                                .map(n => ({ id: n, name: n } as UserCategory));
                             return custom.length > 0 ? (
                               <>
                                 <optgroup label="Padrão">

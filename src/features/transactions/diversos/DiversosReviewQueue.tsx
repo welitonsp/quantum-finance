@@ -9,6 +9,8 @@ import type { UserCategoryRule } from '../../../hooks/useCategoryRules';
 import { fromCentavos } from '../../../shared/schemas/financialSchemas';
 import { formatCurrency } from '../../../utils/formatters';
 import { fitsType } from '../../../utils/userCategoryRules';
+import { categoryTypeLookup } from '../../../utils/categoryDirection';
+import type { CategoryType } from '../../../shared/schemas/categorySchemas';
 import { FALLBACK_CATEGORY } from '../../../utils/aiCategorize';
 import { ModuleSection, modulePrimaryButton, moduleSecondaryButton } from '../../../shared/components/ui/ModuleLayout';
 import { diversosQueue, type DiversosGroup } from './diversosQueue';
@@ -34,7 +36,7 @@ export interface DiversosApplyResult {
 
 interface Props {
   transactions: readonly Transaction[];
-  categories: ReadonlyArray<{ name: string }>;
+  categories: ReadonlyArray<{ name: string; type?: CategoryType }>;
   userRules?: UserCategoryRule[];
   /** Muda os lançamentos do grupo e, quando dá, grava a regra. */
   onApply: (group: DiversosGroup, category: string) => Promise<DiversosApplyResult>;
@@ -55,9 +57,13 @@ export default function DiversosReviewQueue({ transactions, categories, userRule
     () => categories.map(c => c.name).filter(name => name && name !== FALLBACK_CATEGORY),
     [categories],
   );
+  const categoryTypes = useMemo(
+    () => categoryTypeLookup(categories.flatMap(c => (c.type ? [{ name: c.name, type: c.type }] : []))),
+    [categories],
+  );
   const queue = useMemo(
-    () => diversosQueue(transactions, { ...(userRules ? { userRules } : {}), categoryNames }),
-    [transactions, userRules, categoryNames],
+    () => diversosQueue(transactions, { ...(userRules ? { userRules } : {}), categoryNames, categoryTypes }),
+    [transactions, userRules, categoryNames, categoryTypes],
   );
 
   const [choices, setChoices] = useState<Record<string, string>>({});
@@ -137,7 +143,7 @@ export default function DiversosReviewQueue({ transactions, categories, userRule
         <ul aria-labelledby={titleId} className="divide-y divide-quantum-border rounded-lg border border-quantum-border bg-quantum-bg">
           {rows.map((group, index) => {
             const chosen = choices[group.key] ?? group.suggestedCategory ?? '';
-            const options = categoryNames.filter(name => fitsType(name, group.type));
+            const options = categoryNames.filter(name => fitsType(name, group.type, categoryTypes));
             const busy = busyKey === group.key;
             const selectId = `${titleId}-categoria-${index}`;
             return (
