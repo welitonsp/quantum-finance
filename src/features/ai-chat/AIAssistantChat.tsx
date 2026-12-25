@@ -1,16 +1,17 @@
 import { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback } from 'react';
-import { X, Send, BrainCircuit, User, ChevronDown, AlertTriangle, Mic, MicOff } from 'lucide-react';
+import { X, Send, BrainCircuit, User, AlertTriangle, Mic, MicOff } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import Markdown, { type Components } from 'react-markdown';
 import { CHAT_PANEL_POSITION, CHAT_PANEL_TOP } from './chatPanelLayout';
+import { ChatMarkdown } from './ChatMarkdown';
+import { CitationDisclosure } from './CitationDisclosure';
+import { getSuggestedQuestions, pickCitations, type CitationTransaction } from './chatContext';
 import { GeminiService } from './GeminiService';
 import { ConversationMemory } from './ConversationMemory';
 import { logSanitizedFirebaseError } from '../../shared/lib/firebaseErrorHandling';
 import { PAYROLL_SAVE_ENABLED } from '../remuneracao/payrollSaveEnabled';
 import { isPayrollQuestion, payrollChatAnswer } from '../remuneracao/payrollChat';
 import { spendingQuestionKind, spendingPowerAnswer, type SpendingPowerSnapshot } from './spendingPowerAnswer';
-import { fromCentavos, toCentavos, type Centavos } from '../../shared/types/money';
-import { getTransactionAbsCentavos } from '../../utils/transactionUtils';
+import { toCentavos, type Centavos } from '../../shared/types/money';
 import type { Transaction, ModuleBalances, RecurringTask } from '../../shared/types/transaction';
 import { geminiIntentClassifier } from '../ai-agent/geminiIntentClassifier';
 import { routeIntent } from '../ai-agent/intentRouter';
@@ -25,15 +26,6 @@ import { useSpeechRecognition } from '../../shared/hooks/useSpeechRecognition';
 import { buildTaxChatAnswer, isTaxQuestion, lastTaxSimulation } from '../ir/tax/taxChat';
 
 // ─── Types ─────────────────────────────────────────────────────────────────────
-
-interface CitationTransaction {
-  id:          string;
-  description: string;
-  category:    string;
-  date:        string;
-  valueBRL:    string;
-  type:        string;
-}
 
 interface Message {
   role:       'ai' | 'user';
@@ -86,217 +78,11 @@ interface Props {
 
 // ─── Helpers ───────────────────────────────────────────────────────────────────
 
-function fmtBRL(cents: number): string {
-  return (cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-}
-
 /** Log de auditoria do fluxo do agente — somente DEV, sem PII/secrets (apenas ids/paths). */
 function agentLog(event: string, data?: Record<string, unknown>): void {
   if (import.meta.env.DEV) {
     console.info(`[agent] ${event}`, data ?? {});
   }
-}
-
-function isExpenseTx(tx: Transaction): boolean {
-  return tx.type === 'saida' || tx.type === 'despesa';
-}
-
-/**
- * Picks the top transactions that are most relevant to the user's query.
- * Priority: matches any word from the query in description or category,
- * then fallback to most recent.
- */
-function pickCitations(
-  userText: string,
-  txs: Transaction[],
-  limit = 5
-): CitationTransaction[] {
-  const words = userText
-    .toLowerCase()
-    .split(/\s+/)
-    .filter(w => w.length >= 3);
-
-  const scored = txs.map(tx => {
-    const hay = `${tx.description ?? ''} ${tx.category ?? ''}`.toLowerCase();
-    const score = words.filter(w => hay.includes(w)).length;
-    return { tx, score };
-  });
-
-  const sorted = scored
-    .sort((a, b) => b.score - a.score || (a.tx.date ?? '') < (b.tx.date ?? '') ? 1 : -1)
-    .slice(0, limit)
-    .map(({ tx }) => ({
-      id:          tx.id ?? '',
-      description: tx.description ?? '—',
-      category:    tx.category ?? 'Outros',
-      date:        tx.date ?? '',
-      valueBRL:    fmtBRL(getTransactionAbsCentavos(tx)),
-      type:        tx.type ?? 'saida',
-    }));
-
-  return sorted;
-}
-
-/** Returns context-aware suggested questions. */
-function getSuggestedQuestions(
-  transactions: Transaction[],
-  balances: Partial<ModuleBalances> | null
-): string[] {
-  const suggestions: string[] = [];
-
-  // Check if spending is up (expenses > income in current context)
-  const saldo    = balances?.geral?.saldo    ?? 0;
-  const receitas = balances?.geral?.receitas ?? 0;
-  const despesas = balances?.geral?.despesas ?? 0;
-
-  const hasDebts = transactions.some(tx =>
-    tx.category?.toLowerCase().includes('dívida') ||
-    tx.category?.toLowerCase().includes('emprestimo') ||
-    tx.category?.toLowerCase().includes('financiamento')
-  );
-
-  const spendingUp = despesas > receitas * 0.8;
-  const lowBalance = saldo < fromCentavos(
-    transactions.filter(isExpenseTx).reduce((s, tx) => s + getTransactionAbsCentavos(tx), 0) / Math.max(transactions.length, 1) * 10
-  );
-
-  if (hasDebts) {
-    suggestions.push('Como quitar minhas dívidas mais rápido?');
-  }
-  if (spendingUp) {
-    suggestions.push('Por que meus gastos aumentaram?');
-  }
-  if (lowBalance && !spendingUp) {
-    suggestions.push('Como aumentar minha reserva de emergência?');
-  }
-
-  suggestions.push('Qual minha saúde financeira?');
-  suggestions.push('Onde posso economizar?');
-
-  return suggestions.slice(0, 4);
-}
-
-// ─── Citation disclosure component ────────────────────────────────────────────
-
-function CitationDisclosure({ citations }: { citations: CitationTransaction[] }) {
-  const [open, setOpen] = useState(false);
-
-  return (
-    <details
-      open={open}
-      onToggle={e => setOpen((e.currentTarget as HTMLDetailsElement).open)}
-      className="mt-2 text-xs"
-    >
-      <summary className="cursor-pointer select-none flex items-center gap-1.5 text-quantum-fgMuted hover:text-quantum-accent transition-colors list-none">
-        <span className="text-base leading-none">📊</span>
-        <span>Baseado em {citations.length} transaç{citations.length === 1 ? 'ão' : 'ões'}</span>
-        <ChevronDown
-          className={`w-3 h-3 transition-transform ${open ? 'rotate-180' : ''}`}
-        />
-      </summary>
-      <div className="mt-2 space-y-1 pl-1 border-l-2 border-quantum-accent/20 ml-1">
-        {citations.map((c, i) => (
-          <div key={`${c.id}-${i}`} className="flex items-start gap-2 text-quantum-fgMuted">
-            <span className={`mt-0.5 w-1.5 h-1.5 rounded-full shrink-0 ${c.type === 'entrada' || c.type === 'receita' ? 'bg-quantum-accent' : 'bg-red-400'}`} />
-            <div className="min-w-0">
-              <span className="text-quantum-fg font-medium truncate block">{c.description}</span>
-              <span>{c.category} · {c.date} · {c.valueBRL}</span>
-            </div>
-          </div>
-        ))}
-      </div>
-    </details>
-  );
-}
-
-// ─── Markdown das respostas da IA ─────────────────────────────────────────────
-// Segurança: react-markdown ignora HTML cru por padrão (NÃO adicionar rehype-raw)
-// e o `urlTransform` padrão neutraliza esquemas perigosos (javascript:, data:…).
-// Links NÃO são clicáveis: descrições de transações podem carregar prompt
-// injection e induzir o modelo a emitir links de exfiltração/phishing — o texto
-// e a URL aparecem como texto puro. Imagens são descartadas pelo mesmo motivo
-// (`![](https://…?dados)` vazaria contexto via request automático).
-
-const FENCE_RE = /^ {0,3}(`{3,}|~{3,})/;
-
-/**
- * Preserva quebras de linha simples (o Gemini usa "linha\nlinha" como layout):
- * converte cada `\n` simples em hard break Markdown (dois espaços no fim da
- * linha) quando a próxima linha não é vazia. Blocos cercados (``` / ~~~) e
- * linhas em branco ficam intactos; itens de lista continuam sendo listas.
- */
-export function preserveLineBreaks(text: string): string {
-  const lines = text.split('\n');
-  let fence: string | null = null;
-  return lines
-    .map((line, i) => {
-      const marker = FENCE_RE.exec(line)?.[1];
-      if (fence !== null) {
-        if (marker !== undefined && marker[0] === fence[0] && marker.length >= fence.length) fence = null;
-        return line;
-      }
-      if (marker !== undefined) {
-        fence = marker;
-        return line;
-      }
-      const next = lines[i + 1];
-      if (line.trim() === '' || next === undefined || next.trim() === '') return line;
-      if (/ {2}$/.test(line) || line.endsWith('\\')) return line;
-      return `${line}  `;
-    })
-    .join('\n');
-}
-
-function linkLabel(children: React.ReactNode): string | null {
-  if (typeof children === 'string') return children;
-  if (Array.isArray(children) && children.every(c => typeof c === 'string')) return children.join('');
-  return null;
-}
-
-const CHAT_MARKDOWN_COMPONENTS: Components = {
-  p:      ({ children }) => <p className="my-2 first:mt-0 last:mb-0">{children}</p>,
-  ul:     ({ children }) => <ul className="my-2 list-disc pl-5 space-y-1">{children}</ul>,
-  ol:     ({ children }) => <ol className="my-2 list-decimal pl-5 space-y-1">{children}</ol>,
-  li:     ({ children }) => <li className="pl-0.5">{children}</li>,
-  strong: ({ children }) => <strong className="font-semibold text-quantum-fg">{children}</strong>,
-  em:     ({ children }) => <em className="italic">{children}</em>,
-  h1:     ({ children }) => <p className="my-2 font-semibold text-base">{children}</p>,
-  h2:     ({ children }) => <p className="my-2 font-semibold text-base">{children}</p>,
-  h3:     ({ children }) => <p className="my-2 font-semibold">{children}</p>,
-  h4:     ({ children }) => <p className="my-2 font-semibold">{children}</p>,
-  h5:     ({ children }) => <p className="my-2 font-semibold">{children}</p>,
-  h6:     ({ children }) => <p className="my-2 font-semibold">{children}</p>,
-  blockquote: ({ children }) => (
-    <blockquote className="my-2 border-l-2 border-quantum-accent/40 pl-3 text-quantum-fgMuted">{children}</blockquote>
-  ),
-  code:   ({ children }) => (
-    <code className="px-1 py-0.5 rounded bg-quantum-card border border-quantum-border font-mono text-[0.85em]">{children}</code>
-  ),
-  pre:    ({ children }) => (
-    <pre className="my-2 p-2 rounded-lg bg-quantum-card border border-quantum-border overflow-x-auto whitespace-pre text-xs [&>code]:p-0 [&>code]:border-0 [&>code]:bg-transparent">{children}</pre>
-  ),
-  a:      ({ href, children }) => {
-    const label = linkLabel(children);
-    const url = href ?? '';
-    const showUrl = url !== '' && url !== label && url.replace(/^mailto:/i, '') !== label;
-    return (
-      <span className="text-quantum-accent">
-        {children}
-        {showUrl && <span className="text-quantum-fgMuted break-all"> ({url})</span>}
-      </span>
-    );
-  },
-  hr:     () => <hr className="my-3 border-quantum-border" />,
-};
-
-function ChatMarkdown({ text }: { text: string }) {
-  return (
-    <div className="break-words">
-      <Markdown components={CHAT_MARKDOWN_COMPONENTS} disallowedElements={['img']} skipHtml>
-        {preserveLineBreaks(text)}
-      </Markdown>
-    </div>
-  );
 }
 
 // ─── Main component ───────────────────────────────────────────────────────────

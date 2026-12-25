@@ -60,7 +60,8 @@ vi.mock('../remuneracao/payrollChat', async original => ({
   payrollChatAnswer: (...args: unknown[]) => h.payrollMock(...args),
 }));
 
-import { AIAssistantChat, preserveLineBreaks } from './AIAssistantChat';
+import { AIAssistantChat } from './AIAssistantChat';
+import { preserveLineBreaks } from './ChatMarkdown';
 import { ConversationMemory } from './ConversationMemory';
 
 function renderChat(coverage: React.ComponentProps<typeof AIAssistantChat>['historyCoverage'] = 'complete') {
