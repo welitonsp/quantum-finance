@@ -10,6 +10,8 @@ import { useDecisions } from '../../hooks/useDecisions';
 import type { AIDecision } from '../../hooks/useDecisions';
 import AuditTimeline from '../../components/AuditTimeline';
 import AIJournalDrawer from './AIJournalDrawer';
+import IntegrityCheck from './IntegrityCheck';
+import { DATA_BACKEND } from '../../shared/config/backend';
 import { getOutcomeCfg, getKindLabel } from './decisionHelpers';
 import DataPrivacyPanel from '../settings/DataPrivacyPanel';
 import { LoadingPage, Spinner } from '../../shared/components/ui';
@@ -95,6 +97,8 @@ export default function GovernancePage({ view = 'protecao', uid, onOpenCategorie
       />
 
       {view === 'protecao' && (<>
+      {DATA_BACKEND === 'supabase' && <IntegrityCheck uid={uid} />}
+
       {/* Proteção dos seus dados */}
       <section aria-labelledby="integrity-heading">
         <div className="flex items-center gap-2 mb-4">
