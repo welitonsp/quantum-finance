@@ -1,49 +1,52 @@
 # Segurança
 
+Como o Quantum Finance protege os dados hoje (Supabase + Vercel). Atualizado em 25/12/2026. O código do Firebase que ainda está no repositório não faz parte do app publicado.
+
+## Relatar um problema
+
+Não abra issue nem PR com detalhes: o repositório é público. Fale com o dono em particular.
+
+## Acesso
+
+- Entrada por senha ou Google, sempre com o aplicativo autenticador. O banco confere as duas coisas em cada pedido.
+- Só contas liberadas pelo dono usam a API.
+- Cada aparelho pede o código do autenticador de novo depois de 30 dias. «Sair dos outros aparelhos», em Configurações, encerra as demais sessões.
+- O app fecha a sessão na tela depois de 30 minutos sem uso.
+
+## Dados
+
+- Cada linha pertence a uma conta, com regra de acesso por linha. Os testes `supabase/tests/rls_*.sql` tentam acessos indevidos a cada PR.
+- Valores em centavos inteiros. O próprio banco grava o histórico das alterações.
+- Quem acessa o quê está na [matriz de acessos](ACCESS_MATRIX.md), e onde cada dado fica, no [inventário](DATA_INVENTORY.md).
+
 ## Segredos
 
-O frontend nunca deve conter chaves Gemini, OpenAI, Firebase Admin ou qualquer segredo operacional. Variáveis `VITE_*` são públicas por definição no build do Vite.
+- Variáveis `VITE_*` são públicas. No app só podem estar o endereço do Supabase e a chave publicável.
+- Chaves de IA ficam nos segredos da função `quantum-ai`. Segredos de automação ficam no GitHub.
+- Nunca colocar segredo em código, log, issue ou conversa. Se vazar, trocar primeiro e investigar depois ([incidentes](INCIDENT_RESPONSE.md)).
 
-Permitido no frontend:
+## IA
 
-- Firebase Web API key e identificadores públicos do projeto.
-- Chamadas `httpsCallable` para Cloud Functions autenticadas.
-
-Proibido no frontend:
-
-- clientes diretos Gemini/OpenAI.
-- variáveis de ambiente de IA com prefixo `VITE_`.
-- credenciais de serviço Firebase Admin.
-
-Gemini deve ser configurado somente no backend:
-
-```bash
-firebase functions:secrets:set GEMINI_API_KEY
-firebase deploy --only functions
-```
-
-## IA via Cloud Functions
-
-`src/features/ai-chat/GeminiService.ts` é um wrapper de `httpsCallable`. A Cloud Function valida autenticação, aplica limite por usuário e usa o Secret Manager para ler a chave Gemini.
-
-Antes de enviar contexto financeiro, o cliente aplica `piiMasker` e o servidor aplica uma segunda camada de máscara. Respostas de categorização são restringidas a `ALLOWED_CATEGORIES`; qualquer categoria fora da lista vira `Outros`.
-
-## Firestore Rules
-
-`firestore.rules` valida subcoleções em `users/{uid}` e exige `request.auth.uid == uid`. Transações v2 devem usar `value_cents` inteiro, `schemaVersion == 2`, `type` canônico e `updatedAt == request.time`.
-
-`audit_logs` e `system_logs` são append-only. Deletes físicos de transações são bloqueados; o app usa soft delete com `isDeleted`, `deletedAt` e `updatedAt`.
+- Só funciona com consentimento, sessão com autenticador e cota diária, conferidos no servidor.
+- O aparelho reduz e filtra o texto antes do envio, e a função filtra de novo.
+- A IA nunca grava: propõe, e a pessoa confirma.
 
 ## Importação
 
-Importação financeira crítica passa pelo `LedgerService`, que usa IDs determinísticos por hash. Isso impede duplicidade em reprocessamento, refresh, retry de rede e importação repetida do mesmo arquivo.
+- Arquivos são lidos no aparelho, com limite de tamanho e de páginas.
+- Uma chave por lançamento evita duplicar o que já entrou.
 
-## CI de segurança
+## Página
 
-`.github/workflows/security.yml` bloqueia:
+- `vercel.json` define os destinos de rede e os recursos permitidos. Destino novo precisa entrar ali e no teste `vercelSecurityHeaders.test.ts`.
 
-- variável pública de Gemini com prefixo `VITE_` em arquivos versionáveis.
-- `.env` real versionado.
-- padrões comuns de segredo acidental.
+## Verificações automáticas
 
-O workflow não substitui Secret Manager nem revisão humana; ele reduz vazamento acidental antes de merge.
+| Verificação | Quando |
+|---|---|
+| Tipos, estilo, testes, build e bibliotecas | A cada PR |
+| Acesso por linha, login e autenticador em banco local | A cada PR |
+| Telas e fluxos no navegador | A cada PR |
+| Procura de segredos e análise de código | A cada PR |
+| App, login, banco e função da IA no ar | Várias vezes por dia |
+| Se os monitores continuam rodando | Duas vezes por dia e a cada publicação |

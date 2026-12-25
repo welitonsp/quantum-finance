@@ -1,41 +1,35 @@
-# Access Matrix Template
+# Matriz de acessos
 
-## Purpose
+Quem ou o que acessa cada parte do Quantum Finance hoje (Supabase + Vercel). Atualizada em 25/12/2026. Este arquivo é público: não escreva nomes de contas, chaves, endereços internos nem o resultado de uma revisão.
 
-This document is a template for reviewing access to Quantum Finance systems and operational resources. It must not contain real credentials, personal data, API keys, debug tokens, service account JSON, or private customer information.
+## Pessoas e serviços
 
-Use placeholders when documenting future roles, owners, and review evidence.
+| Recurso | Quem acessa | Nível | Como entra |
+|---|---|---|---|
+| App | Pessoa liberada na lista de contas | Só os próprios dados | Senha ou Google, mais o autenticador |
+| App | Conta criada, mas não liberada | Nenhum dado | O banco recusa |
+| App | Visitante sem login | Nenhum dado | Tela de entrada |
+| Painel do Supabase | Dono do projeto | Administração | Conta própria com segundo fator |
+| Painel da Vercel | Dono do projeto | Administração | Conta própria com segundo fator |
+| Repositório no GitHub | Dono do projeto | Administração | Conta própria com segundo fator |
+| Provedores de IA | Dono do projeto | Chaves e consumo | Conta própria com segundo fator |
 
-## Review Cadence
+O repositório é público para leitura. Só o dono grava, por PR com testes obrigatórios.
 
-| Control | Recommended Cadence | Evidence |
-|:---|:---|:---|
-| Role and permission review | Quarterly | Review record link or ticket ID |
-| Emergency access review | After each use | Incident or change ticket ID |
-| Service account review | Quarterly | Inventory snapshot ID |
-| Offboarding verification | Per offboarding event | Access removal checklist ID |
+## Automações
 
-## Access Matrix
+| Automação | Para que serve | Credencial | Limite |
+|---|---|---|---|
+| Função `quantum-ai` | Repassa à IA o texto permitido | Segredo no Supabase | Exige sessão com autenticador, consentimento e cota diária |
+| Função `lembrete-contas` | Envia o lembrete no celular | Código próprio guardado no banco | Leva só quantidades, sem nomes nem valores |
+| Agendador do banco | Lança contas fixas e monta lembretes | Interna do banco | Só as rotinas previstas nas migrations |
+| GitHub Actions | Testes, análises e monitores | Token temporário da execução | Leitura; os monitores também abrem e fecham avisos |
+| Backup | Cópia cifrada do banco | Segredos do GitHub, cadastrados pelo dono | Desligado até o dono configurar |
+| Assistentes de IA de desenvolvimento | Escrevem código e PRs | Conectores autorizados pelo dono | Produção, permissões e login só com autorização para cada caso |
 
-| Resource | Environment | Role / Group | Access Level | Business Justification | Approval Owner | Review Cadence | Notes |
-|:---|:---|:---|:---|:---|:---|:---|:---|
-| Firebase project | Development | `<role-or-group>` | Viewer / Editor / Admin | `<reason>` | `<owner>` | Quarterly | Use least privilege |
-| Firebase project | Production | `<role-or-group>` | Viewer / Editor / Admin | `<reason>` | `<owner>` | Quarterly | Admin access requires explicit approval |
-| GitHub repository | All | `<role-or-group>` | Read / Triage / Write / Maintain / Admin | `<reason>` | `<owner>` | Quarterly | Protect main branch |
-| CI/CD secrets | All | `<role-or-group>` | Read / Write / Admin | `<reason>` | `<owner>` | Quarterly | No secrets in docs or code |
-| Cloud Functions logs | Production | `<role-or-group>` | Viewer | `<reason>` | `<owner>` | Quarterly | Avoid exporting sensitive logs |
-| Firestore data console | Production | `<role-or-group>` | Viewer / Editor | `<reason>` | `<owner>` | Quarterly | Prefer read-only access |
+## Revisão
 
-## Minimum Expectations
-
-- Grant the minimum access needed for the task.
-- Prefer groups or teams over direct user grants.
-- Separate development and production privileges.
-- Review elevated access after incidents, production changes, and offboarding.
-- Document exceptions with an expiration date and an approval reference.
-
-## Exception Register
-
-| Exception ID | Resource | Temporary Access | Reason | Approved By | Expiration Date | Review Outcome |
-|:---|:---|:---|:---|:---|:---|:---|
-| `<EX-001>` | `<resource>` | `<role>` | `<reason>` | `<owner>` | `<YYYY-MM-DD>` | `<removed / renewed / pending>` |
+- **A cada três meses e depois de qualquer incidente:** conferir quem tem conta em cada painel, os aplicativos conectados ao GitHub, os conectores dos assistentes e a lista de contas liberadas no app.
+- **Ao perder um aparelho:** usar «Sair dos outros aparelhos» em Configurações e trocar a senha.
+- **Ao encerrar um serviço:** retirar o acesso e trocar as chaves que ele conhecia.
+- Registrar data e resultado fora deste repositório.

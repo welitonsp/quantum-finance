@@ -9,6 +9,10 @@ Migração do Firebase para Supabase + Vercel (plano: etapa 2 em diante).
 - `tests/local_auth_stub.sql` — simula `auth.uid()` e as roles `anon` e
   `authenticated` do Supabase. **Só para teste**: nunca aplicar no projeto real.
 
+## Conferir o que está na produção
+
+O registro de migrations da produção não tem os mesmos números destes arquivos: o conector grava a data da aplicação, e o que o dono roda no SQL Editor não entra no registro. Compare pelo nome e, na dúvida, pelo objeto (tabela, coluna, função ou política). Nunca reaplique um arquivo só porque o número dele não aparece lá.
+
 ## Rodar localmente
 
 ```bash
