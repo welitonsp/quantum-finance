@@ -21,6 +21,7 @@ export function TopTabs({ tabs, activeTab, onTabChange }: Props) {
     <div
       ref={listRef}
       role="tablist"
+      aria-label="Seções desta área"
       className={`mb-4 md:mb-5 grid min-w-0 ${oneRow ? 'grid-cols-4' : tabs.length >= 5 ? 'grid-cols-[repeat(3,auto)]' : threeColumns ? 'grid-cols-3' : 'grid-cols-2'} gap-1.5 rounded-xl border border-quantum-border bg-quantum-card/50 p-1.5 md:flex md:flex-wrap md:rounded-none md:border-0 md:border-b md:bg-transparent md:p-0`}
     >
       {tabs.map((tab, index) => (

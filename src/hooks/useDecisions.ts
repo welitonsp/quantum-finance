@@ -15,6 +15,8 @@ export interface AIDecision {
   outcomeStatus: 'pending' | 'applied' | 'reverted' | 'n/a';
   createdAt: Date | null;
   proposedAction: { kind: string; payload: Record<string, unknown> };
+  /** Registro que a ação criou ou mudou (lançamento, meta, dívida ou limite). */
+  resultId?: string;
 }
 
 export interface DecisionStats {

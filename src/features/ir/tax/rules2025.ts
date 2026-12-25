@@ -38,7 +38,7 @@ export const RULES_2025: TaxRuleSet = Object.freeze({
     educationCapPerPersonCents: 356_150,
     privatePensionCapRate: '0.12',
     retirement65MonthlyExemptionCents: 190_398,
-    highIncomeBlockAboveCents: null,
+    minimumTax: null,
   },
   references: [
     { ruleId: 'irpf.2025.anual.tabela', norm: 'Lei 11.482/2007 (red. Leis 14.848/2024 e 15.191/2025)', provision: 'art. 1º, parágrafo único (soma das tabelas mensais de 2025)', url: RFB_2025, verifiedOn: VERIFIED },
