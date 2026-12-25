@@ -1,8 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import type { Transaction } from '../../../shared/types/transaction';
-
-vi.mock('../../../shared/api/firebase/auth', () => ({ auth: { currentUser: null } }));
 vi.mock('../../../hooks/useCategories', () => ({ useCategories: vi.fn(() => ({ categories: [] })) }));
 vi.mock('../../../hooks/useAccounts', () => ({ useAccounts: vi.fn(() => ({ accounts: [] })) }));
 vi.mock('../../../components/AuditTimeline', () => ({ default: () => null }));

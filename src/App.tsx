@@ -1,11 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, lazy, Suspense, useCallback, useMemo } from 'react';
-import { auth } from './shared/api/firebase/index';
-import { onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signOut, signInAnonymously } from 'firebase/auth';
 import type { DashboardView } from './components/DashboardContent';
 import type { GovernanceView } from './features/governance/GovernancePage';
-import type { MultiFactorError, User } from 'firebase/auth';
-import { isMfaRequiredError, resolveTotpSignIn } from './shared/lib/mfa';
-import { appUserFromFirebase, type AppUser } from './shared/auth/appUser';
+import type { AppUser } from './shared/auth/appUser';
 import { BrainCircuit, AlertTriangle, Loader2, X } from 'lucide-react';
 import toast, { Toaster } from 'react-hot-toast';
 
@@ -17,7 +13,6 @@ import { useTransactions } from './hooks/useTransactions';
 import { useAutoLoadFullHistory, isAutoLoadPausedForE2E } from './hooks/useAutoLoadFullHistory';
 import { onlyReserveAccounts, reserveCents, useSpendingPower } from './hooks/useSpendingPower';
 import { useFinancialData } from './hooks/useFinancialData';
-import { DATA_BACKEND } from './shared/config/backend';
 import { useDashboardTotals } from './hooks/supabase/useDashboardTotalsSupabase';
 import { useAccounts } from './hooks/useAccounts';
 import { useRecurring } from './hooks/useRecurring';
@@ -48,7 +43,6 @@ import { ProjectionSwitch } from './features/simulation/ProjectionSwitch';
 import { PAGE_NAMES } from './shared/config/pageNames';
 import { LoadingPage } from './shared/components/ui';
 import OfflineIndicator from './shared/components/OfflineIndicator';
-import LoginScreen from './components/LoginScreen';
 import DashboardContent from './components/DashboardContent';
 import { getDashboardCommitmentsCoverage } from './components/dashboard/dashboardCommitmentsCoverage';
 import TransactionForm from './features/transactions/TransactionForm';
@@ -76,7 +70,7 @@ const WORKSPACE_TABS = [
   [
     tab('history'),    tab('accounts'), tab('cards'),
     // Uma tela só para contas e despesas fixas (decisão do owner, 23/12/2026).
-    tab(DATA_BACKEND === 'supabase' ? 'contas-a-pagar' : 'recurring'),
+    tab('contas-a-pagar'),
   ],
   [
     tab('copilot'), tab('quantum'), tab('anti-tarifa'),
@@ -84,7 +78,7 @@ const WORKSPACE_TABS = [
   [
     tab('reports'), tab('timeline'), tab('calendar'),
   ],
-  ...(DATA_BACKEND === 'supabase' ? [[tab('patrimonio'), tab('investimentos')]] : []),
+  ...([[tab('patrimonio'), tab('investimentos')]]),
   // Imposto de Renda vive dentro de Remuneração (decisão do owner, 16/12/2026).
   [
     tab('remuneracao'), tab('remuneracao-anual'), tab('ir'),
@@ -118,7 +112,6 @@ const BillsPage         = lazy(() => import('./features/bills/BillsPage'));
 // Abertas por botão: fora do carregamento inicial.
 const CategorySettings = lazy(() => import('./components/CategorySettings'));
 const TransferForm = lazy(() => import('./features/transactions/TransferForm'));
-const RecurringManager  = lazy(() => import('./components/RecurringManager'));
 const QuantumAIPage     = lazy(() => import('./components/QuantumAIPage'));
 const HistoryPage       = lazy(() => import('./components/HistoryPage'));
 const CommandPalette    = lazy(() => import('./components/CommandPalette'));
@@ -240,7 +233,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
 
   const safeUID = user.uid;
   // A meta legada não tem dono verificável; não a atribua à conta ativa.
-  const monthlyGoalKey = `quantum_monthly_goal:${AUTH_PROVIDER}:${safeUID}`;
+  const monthlyGoalKey = `quantum_monthly_goal:supabase:${safeUID}`;
 
   const [isSidebarCollapsed,     setIsSidebarCollapsed]     = useState(() => safeStorageGet('quantum_sidebar_collapsed', false));
   const [monthlyGoal,            setMonthlyGoal]            = useState(() => Number(safeStorageGet(monthlyGoalKey, 0)));
@@ -264,7 +257,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
     hasMoreTransactions, isLoadingMore, loadedCount, loadMoreTransactions,
   } = useTransactions(safeUID, userCategoryRules);
   const { accounts, loadingAccounts, accountsLoadFailed, unassignedCashCents, cashPositionReady } =
-    useAccounts(safeUID, DATA_BACKEND === 'supabase');
+    useAccounts(safeUID, true);
   const historyCoverage = loading || loadingAccounts ? 'loading' : transactionsError ? 'unavailable'
     : hasMoreTransactions ? 'partial' : 'complete';
   // Busca sozinho as páginas restantes (500 por página): sem isso, quem tem mais de
@@ -293,7 +286,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
   const { assets, status: assetsStatus } = useAssets(safeUID);
   const assetsCents = useMemo(() => sumAssetsCents(assets), [assets]);
   const dashboardCommitmentsCoverage = getDashboardCommitmentsCoverage({
-    requiresFullCount: DATA_BACKEND === 'supabase',
+    requiresFullCount: true,
     debts: { loading: debtsLoading, error: !!debtsError, readyForEstimates: debtsReady },
     recurring: { loading: recurringLoading, error: !!recurringError, readyForEstimates: recurringReady },
     cards: { loading: creditCardsLoading, readyForEstimates: creditCardsReady },
@@ -316,7 +309,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
     cardsLoading: creditCardsLoading,
     cardsReady: creditCardsReady,
     debtsLoading,
-    debtsReady: debtsError === null && (DATA_BACKEND !== 'supabase' || debtsReady === true),
+    debtsReady: debtsError === null && (debtsReady === true),
     hasCards: creditCards.length > 0,
     cardInvoiceDateUnconfirmed: accountsCardInvoiceDateUnconfirmed,
     historyCoverage,
@@ -335,7 +328,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
   const overallBalance = moduleBalances?.geral?.saldo;
   const simulationStartingBalanceCents =
     typeof overallBalance === 'number' && Number.isFinite(overallBalance)
-      && (DATA_BACKEND !== 'supabase' || (activeModule === 'geral' && cashPositionReady === true))
+      && ((activeModule === 'geral' && cashPositionReady === true))
       ? toBalanceCents(overallBalance)
       : null;
 
@@ -610,8 +603,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                     debtsRemainingCents={debtsRemainingCents}
                     assetsCents={assetsCents}
                     saldoIsCash={unassignedCashCents !== undefined}
-                    cashForecastBalanceReady={DATA_BACKEND !== 'supabase'
-                      || (activeModule === 'geral' && cashPositionReady === true)}
+                    cashForecastBalanceReady={(activeModule === 'geral' && cashPositionReady === true)}
                     {...dashboardCommitmentsCoverage}
                     briefingAllowed={!isPrivacyMode && !aiConsentLoading && aiConsentGranted}
                     historyCoverage={historyCoverage}
@@ -620,7 +612,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                     userRules={userCategoryRules}
                     onLoadMoreHistory={loadMoreTransactions}
                     monthlyTotalsStatus={
-                      DATA_BACKEND === 'supabase' && (activeModule !== 'geral' || !serverTotals)
+                      (activeModule !== 'geral' || !serverTotals)
                         ? (transactions.length > 0 && !transactionsError ? 'partial' : 'unavailable')
                         : undefined
                     }
@@ -653,10 +645,9 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                         onChangeCategory={changeCardCategory}
                       />
                     )}
-                    {renderedPage === 'contas-a-pagar' && DATA_BACKEND === 'supabase' && (
+                    {renderedPage === 'contas-a-pagar' && (
                       <BillsPage uid={safeUID} accounts={accounts} creditCards={creditCards} transactions={allTransactions} onOpenCards={() => setCurrentPage('cards')} />
                     )}
-                    {renderedPage === 'recurring' && <RecurringManager uid={safeUID} accounts={accounts} />}
                     {renderedPage === 'history'   && (
                       <HistoryPage
                         transactions={displayedTransactions}
@@ -739,7 +730,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                       <ReportsContent
                         transactions={allTransactions}
                         accounts={accounts}
-                        accountBalancesConfirmed={DATA_BACKEND !== 'supabase' || cashPositionReady === true}
+                        accountBalancesConfirmed={cashPositionReady === true}
                         categories={categories}
                         coverage={historyCoverage}
                         loadingMore={isLoadingMore}
@@ -750,7 +741,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                       <TimelinePage
                         uid={safeUID}
                         currentBalanceCents={toBalanceCents(moduleBalances?.geral?.saldo ?? 0) as Centavos}
-                        cashBasis={DATA_BACKEND === 'supabase' && activeModule === 'geral'
+                        cashBasis={activeModule === 'geral'
                           && cashPositionReady === true && unassignedCashCents !== undefined}
                       />
                     )}
@@ -778,12 +769,12 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                         commitmentCoverage={
                           recurringLoading || debtsLoading || creditCardsLoading ? 'loading'
                             : recurringError !== null || debtsError !== null || !creditCardsReady
-                              || (DATA_BACKEND === 'supabase' && (recurringReady !== true || debtsReady !== true)) ? 'unavailable'
+                              || ((recurringReady !== true || debtsReady !== true)) ? 'unavailable'
                               : 'complete'
                         }
                         transactions={allTransactions}
                         startingBalanceCents={simulationStartingBalanceCents}
-                        confirmedCashBasis={DATA_BACKEND === 'supabase' && activeModule === 'geral'
+                        confirmedCashBasis={activeModule === 'geral'
                           && cashPositionReady === true && unassignedCashCents !== undefined}
                       />
                     )}
@@ -813,7 +804,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                 {renderedPage === 'remuneracao-anual' && <RemuneracaoPage uid={safeUID} mode="annual" />}
                 {renderedPage === 'ir'          && <IRPage key={safeUID} uid={safeUID} />}
                 {renderedPage === 'patrimonio' && <PatrimonioPage uid={safeUID} cardInvoiceCents={totalFaturaCents} liabilitiesCoverage={accountsLiabilitiesCoverage} />}
-                {renderedPage === 'investimentos' && DATA_BACKEND === 'supabase' && (
+                {renderedPage === 'investimentos' && (
                   <InvestmentsPage uid={safeUID} transactions={allTransactions} historyCoverage={historyCoverage} onAddTransaction={add} />
                 )}
                 {(governanceView || renderedPage === 'shared-finance') && (
@@ -950,10 +941,6 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
 };
 
 // ─── Root ─────────────────────────────────────────────────────────────────────
-// Provedor de login: Firebase (padrão) ou Supabase (migração), por variável de build.
-// Migração em etapas: com 'supabase', o login já é Supabase, mas os hooks de dados e
-// callables ainda são Firebase. Não ligar em produção antes da camada de dados migrar.
-const AUTH_PROVIDER = import.meta.env.VITE_AUTH_PROVIDER === 'supabase' ? 'supabase' : 'firebase';
 const SupabaseAuthGate = lazy(() => import('./shared/auth/SupabaseAuthGate'));
 
 function SupabaseApp() {
@@ -986,96 +973,5 @@ export default function App() {
     try { localStorage.removeItem('quantum_ai_feedback_log'); } catch { /* armazenamento indisponível */ }
   }, []);
 
-  return AUTH_PROVIDER === 'supabase' ? <SupabaseApp /> : <FirebaseApp />;
-}
-
-function FirebaseApp() {
-  const [user,      setUser]      = useState<User | null>(null);
-  const [authReady, setAuthReady] = useState(false);
-  // Sign-in interrompido por MFA (auth/multi-factor-auth-required): guarda o
-  // erro original — o resolver TOTP precisa dele para concluir o login.
-  const [mfaError,  setMfaError]  = useState<MultiFactorError | null>(null);
-  // Visão do usuário independente do provedor (prepara a troca para o Supabase).
-  const appUser = useMemo(() => (user ? appUserFromFirebase(user) : null), [user]);
-
-  useEffect(() => {
-    const originalWarn = console.warn;
-    console.warn = (...args: unknown[]) => {
-      if (typeof args[0] === 'string' && args[0].includes('The width(-1) and height(-1)')) return;
-      originalWarn(...args);
-    };
-    return () => { console.warn = originalWarn; };
-  }, []);
-
-  useEffect(() => {
-    return onAuthStateChanged(auth, (u) => {
-      setUser(u);
-      setAuthReady(true);
-      // Em modo emulador (E2E), faz login anônimo automático para não bloquear nos testes
-      if (!u && import.meta.env.VITE_USE_EMULATOR === 'true') {
-        void signInAnonymously(auth);
-      }
-    });
-  }, []);
-
-  const handleLogin = async () => {
-    try {
-      await signInWithPopup(auth, new GoogleAuthProvider());
-      toast.success('Bem-vindo de volta.');
-    } catch (error) {
-      if (isMfaRequiredError(error)) {
-        setMfaError(error);
-        return;
-      }
-      logSanitizedFirebaseError('auth_login', error);
-      const err = error as { code?: string };
-      const msg = err.code === 'auth/popup-closed-by-user' ? 'Login cancelado.' : 'Falha ao autenticar.';
-      toast.error(msg);
-    }
-  };
-
-  // Conclui o login com o código TOTP; erro mantém o prompt aberto para nova tentativa.
-  const handleMfaCode = async (code: string) => {
-    if (!mfaError) return;
-    try {
-      await resolveTotpSignIn(auth, mfaError, code);
-      setMfaError(null);
-      toast.success('Bem-vindo de volta.');
-    } catch (error) {
-      logSanitizedFirebaseError('auth_mfa_resolve', error);
-      toast.error('Código inválido ou expirado. Tente novamente.');
-    }
-  };
-
-  const handleLogout = async () => {
-    // Privacidade (F-10): descarta memória de conversa do chat ao sair.
-    ConversationMemory.purgeAll();
-    try { await signOut(auth); } catch { toast.error('Erro ao sair.'); }
-  };
-
-  if (!authReady) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-quantum-bg text-quantum-accent font-semibold animate-pulse">
-        Abrindo o Quantum Finance...
-      </div>
-    );
-  }
-  if (!appUser) {
-    return (
-      <LoginScreen
-        onLogin={handleLogin}
-        mfaPending={mfaError !== null}
-        onSubmitMfaCode={handleMfaCode}
-        onCancelMfa={() => setMfaError(null)}
-      />
-    );
-  }
-
-  return (
-    <NavigationProvider key={appUser.uid}>
-      <ErrorBoundary label="Quantum Finance">
-        <AuthenticatedApp user={appUser} handleLogout={handleLogout} />
-      </ErrorBoundary>
-    </NavigationProvider>
-  );
+  return <SupabaseApp />;
 }

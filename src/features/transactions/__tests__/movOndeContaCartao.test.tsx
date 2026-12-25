@@ -3,8 +3,6 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { Transaction } from '../../../shared/types/transaction';
 import type { Centavos } from '../../../shared/types/money';
-
-vi.mock('../../../shared/api/firebase/auth', () => ({ auth: { currentUser: null } }));
 vi.mock('../../../hooks/useCategories', () => ({ useCategories: vi.fn(() => ({ categories: [] })) }));
 vi.mock('../../../hooks/useAccounts', () => ({
   useAccounts: vi.fn(() => ({ accounts: [{ id: 'acc-1', name: 'Conta corrente', type: 'corrente', balance: 0 }] })),

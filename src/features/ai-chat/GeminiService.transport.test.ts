@@ -3,9 +3,6 @@ import type { Centavos } from '../../shared/types/money';
 import type { RecurringTask, Transaction } from '../../shared/types/transaction';
 
 const send = vi.hoisted(() => vi.fn());
-vi.mock('firebase/functions', () => ({ httpsCallable: vi.fn() }));
-vi.mock('../../shared/api/firebase/index', () => ({ functions: undefined }));
-vi.mock('../../shared/config/backend', () => ({ DATA_BACKEND: 'supabase' }));
 vi.mock('./quantumAiSupabase', () => ({ callQuantumAiSupabase: send }));
 vi.mock('../../shared/lib/firebaseErrorHandling', () => ({
   getUserFriendlyErrorMessage: vi.fn(),

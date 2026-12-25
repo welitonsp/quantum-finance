@@ -74,7 +74,7 @@ interface Props {
   isOpen:       boolean;
   onClose:      () => void;
   /**
-   * Notificação após uma ação do agente ser executada com sucesso (callable retornou).
+   * Notificação após uma ação do agente ser executada com sucesso (o servidor respondeu).
    * A lista de Movimentações e o Dashboard já refletem a escrita via listener realtime
    * (`onSnapshot`), mas este hook permite invalidação/refresh explícito por consumidores
    * que não sejam realtime.
@@ -437,12 +437,12 @@ export const AIAssistantChat = ({ uid = '', transactions, balances, historyCover
       // A UI já reflete a escrita via onSnapshot; notifica consumidores para refresh explícito.
       onActionExecuted?.(result);
       agentLog('data refetch requested', { txId: result.id });
-      // Só após sucesso real da callable o chat confirma o registro.
+      // Só após sucesso real do servidor o chat confirma o registro.
       pushAiMessage(presentProposal(pendingAction.proposal).successMessage);
       setPendingAction(null);
     } catch {
       // Erro fica visível no sheet (com rota alternativa quando aplicável).
-      // O chat NÃO afirma "registrada" quando a callable falha.
+      // O chat NÃO afirma "registrada" quando o servidor falha.
     }
   }, [pendingAction, runAction, pushAiMessage, onActionExecuted]);
 
@@ -534,7 +534,7 @@ export const AIAssistantChat = ({ uid = '', transactions, balances, historyCover
     if (guard) {
       if (guard.type === 'expense_proposal' || guard.type === 'income_proposal') {
         // Despesa e receita compartilham a mesma cadeia segura: proposta pendente →
-        // confirmação humana → callable validada. O intent só muda a auditoria/rotulagem.
+        // confirmação humana → função validada. O intent só muda a auditoria/rotulagem.
         const intent: AgentIntent =
           guard.type === 'income_proposal' ? 'register_income_proposal' : 'simulate_purchase';
         setPendingAction({

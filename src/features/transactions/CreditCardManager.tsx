@@ -26,7 +26,6 @@ import type { CategoryChange } from './cards/ChangeCategorySheet';
 import CardStatementPanel from './cards/CardStatementPanel';
 import { PasteSmsSheet } from '../cardSms/PasteSmsSheet';
 import { smsMissingFromInvoice } from '../../lib/cardSms';
-import { DATA_BACKEND } from '../../shared/config/backend';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 interface Props {
@@ -435,7 +434,7 @@ export default function CreditCardManager({
         description="Acompanhe as faturas pelos seus lançamentos. O emissor confirma o limite disponível."
         action={(
           <>
-            {DATA_BACKEND === 'supabase' && !loading && cards.length > 0 && (
+            {!loading && cards.length > 0 && (
               <button type="button" onClick={() => setPastingSms(true)} className={`${modulePrimaryButton} min-h-11 flex-1 sm:flex-none`}>
                 <MessageSquareText aria-hidden="true" className="h-4 w-4" /> Colar SMS
               </button>

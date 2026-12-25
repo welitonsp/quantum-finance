@@ -15,7 +15,6 @@ import { normalizeCategoryName, type UserCategory } from '../../shared/schemas/c
 import { getCategoryMeta } from '../../shared/lib/categoryStyles';
 import { todayLocalISO } from '../../shared/lib/txDate';
 import { FirestoreService } from '../../shared/services/FirestoreService';
-import { DATA_BACKEND } from '../../shared/config/backend';
 import { splitTransactionSupabase, type SplitPart } from '../../shared/services/supabase/transactionRepoSupabase';
 import { SplitTransactionDialog } from './SplitTransactionDialog';
 import { canSplitTransaction } from './splitPlan';
@@ -24,7 +23,6 @@ import { removeReceipt, uploadReceipt } from '../../shared/services/supabase/rec
 import NotesReceiptField, { commitReceiptDraft, type ReceiptDraft } from './NotesReceiptField';
 
 // Observação e comprovante só existem no banco Supabase (colunas e armazenamento grátis).
-const NOTES_RECEIPT_ENABLED = DATA_BACKEND === 'supabase';
 
 function formatCurrencyDisplay(raw: string): string | null {
   if (!raw.trim()) return null;
@@ -220,7 +218,7 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
   const [installmentCount, setInstallmentCount] = useState(2);
   const descRef = useRef<HTMLInputElement>(null);
   const [splitOpen, setSplitOpen] = useState(false);
-  const splittable = DATA_BACKEND === 'supabase' && canSplitTransaction(editingTransaction);
+  const splittable = canSplitTransaction(editingTransaction);
   const splitCategoryNames = useMemo(() => {
     const type = editingTransaction && isIncome(editingTransaction.type) ? 'entrada' : 'saida';
     return categories
@@ -414,15 +412,13 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
       } else {
         const value = fromCentavos(valueCents);
         const { notes, ...rest } = formData;
-        const receiptCommit = NOTES_RECEIPT_ENABLED
-          ? await commitReceiptDraft(uid, receipt, uploadReceipt)
-          : {};
+        const receiptCommit = await commitReceiptDraft(uid, receipt, uploadReceipt);
         try {
           await onSave({
             ...rest,
             value,
             value_cents: valueCents,
-            ...(NOTES_RECEIPT_ENABLED ? { notes } : {}),
+            notes,
             ...(receiptCommit.receiptPath !== undefined ? { receiptPath: receiptCommit.receiptPath } : {}),
           });
         } catch (saveError) {
@@ -701,7 +697,7 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
             />
           )}
 
-          {NOTES_RECEIPT_ENABLED && !(installmentMode && !isEditing && formData.type === 'saida') && (
+          {!(installmentMode && !isEditing && formData.type === 'saida') && (
             <NotesReceiptField
               notes={formData.notes}
               onNotesChange={notes => setFormData(prev => ({ ...prev, notes }))}

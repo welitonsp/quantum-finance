@@ -1,13 +1,11 @@
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { httpsCallable } from 'firebase/functions';
 import { useAgentAction } from './useAgentAction';
 import type { ActionProposal } from '../shared/schemas/agentSchemas';
 
-vi.mock('firebase/functions', () => ({ httpsCallable: vi.fn() }));
-vi.mock('../shared/api/firebase/index', () => ({ functions: {} }));
+const callMock = vi.hoisted(() => vi.fn());
+vi.mock('./supabase/agentActionSupabase', () => ({ executeAgentActionSupabase: callMock }));
 
-const callMock = vi.fn();
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function pendingPurchase(): ActionProposal {
@@ -20,12 +18,11 @@ function pendingPurchase(): ActionProposal {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  (httpsCallable as unknown as ReturnType<typeof vi.fn>).mockReturnValue(callMock);
 });
 
 describe('useAgentAction', () => {
   it('envia proposta SELADA como confirmed + idempotencyKey UUID v4 e retorna id/decisionId', async () => {
-    callMock.mockResolvedValue({ data: { id: 'tx-1', decisionId: 'dec-1' } });
+    callMock.mockResolvedValue({ id: 'tx-1', decisionId: 'dec-1' });
     const { result } = renderHook(() => useAgentAction());
 
     let out: { id: string; decisionId: string | null } | undefined;
@@ -60,7 +57,7 @@ describe('useAgentAction', () => {
     const proposal = pendingPurchase();
     const ctx = { intent: 'simulate_purchase', question: 'q', idempotencyKey: key };
     callMock.mockRejectedValueOnce({ code: 'unavailable', message: 'Resposta fictícia perdida' })
-      .mockResolvedValueOnce({ data: { id: 'tx-1' } });
+      .mockResolvedValueOnce({ id: 'tx-1' });
     const { result } = renderHook(() => useAgentAction());
 
     await act(async () => {
@@ -74,7 +71,7 @@ describe('useAgentAction', () => {
   });
 
   it('normaliza decisionId ausente para null', async () => {
-    callMock.mockResolvedValue({ data: { id: 'tx-2' } });
+    callMock.mockResolvedValue({ id: 'tx-2' });
     const { result } = renderHook(() => useAgentAction());
     await act(async () => {
       await result.current.runAction(pendingPurchase(), { intent: 'simulate_purchase', question: 'q' });
@@ -119,7 +116,7 @@ describe('useAgentAction', () => {
   });
 
   it('reset volta ao estado idle', async () => {
-    callMock.mockResolvedValue({ data: { id: 'tx-3', decisionId: null } });
+    callMock.mockResolvedValue({ id: 'tx-3', decisionId: null });
     const { result } = renderHook(() => useAgentAction());
     await act(async () => {
       await result.current.runAction(pendingPurchase(), { intent: 'simulate_purchase', question: 'q' });

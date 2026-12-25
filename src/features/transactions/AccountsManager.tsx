@@ -12,7 +12,6 @@ import { fromCentavos } from '../../shared/schemas/financialSchemas';
 import { toCentavos } from '../../shared/types/money';
 import type { Account, Transaction } from '../../shared/types/transaction';
 import AccountStatementPanel from './AccountStatementPanel';
-import { DATA_BACKEND } from '../../shared/config/backend';
 import { FinanceWorkspaceHeader } from './components/FinanceWorkspaceHeader';
 import ReconcileAccountDialog from './ReconcileAccountDialog';
 import { RECONCILABLE_TYPES } from '../../shared/lib/reconciliationMonth';
@@ -22,7 +21,6 @@ import StatementBalanceCompare from './StatementBalanceCompare';
 import { ModuleEmpty, SummaryTile, SummaryTiles, moduleCard, modulePrimaryButton, moduleSecondaryButton } from '../../shared/components/ui/ModuleLayout';
 
 // Fechamento do mês só existe no Supabase (RPC reconcile_account), para contas de ativo.
-const CAN_RECONCILE = DATA_BACKEND === 'supabase';
 // Investimento informa o saldo na tela Investimentos: lá a diferença é rendimento, não erro.
 
 /**
@@ -275,7 +273,7 @@ export default function AccountsManager({
         )}
       />
 
-      {TEST_MANUAL_CASH && CAN_RECONCILE && uid && (
+      {TEST_MANUAL_CASH && uid && (
         <section className={`${moduleCard} p-4`} aria-label="Conferência de caixa">
           {manualCashReviewRevision !== undefined && !isSaving && !isDeleting && !accountToReconcile
             ? <ManualCashReview key={JSON.stringify([uid, manualCashReviewRevision])} accounts={accounts} revision={manualCashReviewRevision} />
@@ -372,7 +370,7 @@ export default function AccountsManager({
                         <ScrollText className="h-4 w-4" aria-hidden="true" /> Ver extrato
                       </button>
                     )}
-                    {CAN_RECONCILE && acc.type === 'investimento' && navigation && (
+                    {acc.type === 'investimento' && navigation && (
                       <button
                         type="button"
                         onClick={() => navigation.setCurrentPage('investimentos')}
@@ -395,7 +393,7 @@ export default function AccountsManager({
                         <button type="button" onClick={() => openEdit(acc)} aria-label={`Editar ${acc.name}`} className={`${moduleSecondaryButton} min-h-11`}>
                           <Pencil className="h-4 w-4" aria-hidden="true" /> Editar
                         </button>
-                        {CAN_RECONCILE && RECONCILABLE_TYPES.has(acc.type) && acc.openingDate && (
+                        {RECONCILABLE_TYPES.has(acc.type) && acc.openingDate && (
                           <button type="button" onClick={() => setAccountToReconcile(acc)} aria-label={`Fechar o mês de ${acc.name}`} className={`${moduleSecondaryButton} min-h-11`}>
                             <ClipboardCheck className="h-4 w-4" aria-hidden="true" /> Fechar o mês
                           </button>

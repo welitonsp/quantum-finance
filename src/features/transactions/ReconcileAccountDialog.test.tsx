@@ -7,7 +7,6 @@ const { mockLog } = vi.hoisted(() => ({ mockLog: vi.fn() }));
 
 vi.mock('../../shared/api/supabase/client', () => ({ getSupabase: () => ({ rpc }) }));
 vi.mock('../../shared/lib/firebaseErrorHandling', () => ({ logSanitizedFirebaseError: mockLog }));
-vi.mock('../../shared/api/firebase/index', () => ({ db: {} }));
 
 import { parseReconciliation, reconcileAccountSupabase } from '../../shared/services/supabase/reconciliationSupabase';
 import ReconcileAccountDialog from './ReconcileAccountDialog';

@@ -1,7 +1,7 @@
 // src/hooks/useAiConsent.ts
 // Espelho realtime do consentimento de IA em users/{uid}/consents/current.
 // O gate real é server-trusted (assertAiConsent, fail-closed); este hook só
-// permite refletir o estado na UI sem esperar o erro da callable.
+// permite refletir o estado na UI sem esperar o erro do servidor.
 import { useAiConsentSupabase } from './supabase/useAiConsentSupabase';
 
 export interface UseAiConsentReturn {

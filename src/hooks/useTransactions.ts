@@ -2,7 +2,6 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { useTransactionsPagination } from './useTransactionsPagination';
 import { transactionGateway } from './transactionGateway';
 import { FirestoreService } from '../shared/services/FirestoreService';
-import { AuditService } from '../shared/services/AuditService';
 import type { Transaction } from '../shared/types/transaction';
 import { fromCentavos, type Centavos } from '../shared/types/money';
 import { categorizeTransaction } from '../utils/aiCategorize';
@@ -270,7 +269,7 @@ export function useTransactions(
 
   /**
    * tempId → callback disparado pelo processQueue quando o docId real está disponível.
-   * Usado para aplicar a categoria da IA após o write no Firestore.
+   * Usado para aplicar a categoria da IA após o gravação.
    */
   const postAddCallbacks = useRef(new Map<string, (realId: string) => void>());
   const pendingAddResolvers = useRef(new Map<string, PendingAddResolver>());
@@ -423,10 +422,9 @@ export function useTransactions(
       try {
         switch (op.type) {
           case 'add': {
-            // Modo Blaze: callable server-trusted com App Check + audit atômico via Admin SDK.
-            debugSync('iniciando criação via callable server-trusted', 'transaction_add');
+            debugSync('iniciando criação no banco', 'transaction_add');
             const realId = await transactionGateway.create(uid, op.data, op.idempotencyKey);
-            debugSync('callable confirmado', 'transaction_add');
+            debugSync('criação confirmada', 'transaction_add');
             // O batch já escreveu transação + history de forma atômica — sem log CREATE separado
             const aiCb = postAddCallbacks.current.get(op.tempId);
             if (aiCb) {
@@ -652,7 +650,7 @@ export function useTransactions(
 
     // F-11: persiste a intenção de criação num outbox durável (IndexedDB) ANTES de
     // enfileirar. Se o app for recarregado/fechado offline, a criação é reproduzida
-    // ao voltar online (a callable dedup por idempotencyKey).
+    // ao voltar online (o banco evita repetição por idempotencyKey).
     const idempotencyKey = makeIdempotencyKey();
     void outboxPut({ idempotencyKey, uid, data: enriched as Record<string, unknown>, createdAt: now });
 
@@ -930,16 +928,6 @@ export function useTransactions(
         await FirestoreService.batchUpdateTransactionsWithHistory(uid, fullSnap, updates, bulkCorrId);
       }
 
-      // Auditoria global — fire-and-forget após todos os commits (nunca bloqueia UI)
-      void AuditService.logTransactionAudit({
-        action:  'BULK_UPDATE',
-        entity:  'TRANSACTION',
-        details: `Alterou ${ids.length} transações para '${updates.category ?? ''}'`,
-        metadata: {
-          count:   ids.length,
-          changes: snap.map(s => ({ id: s.id, from: s.oldCategory, to: updates.category ?? 'Outros' })),
-        },
-      });
     } catch (err) {
       // Update falhou — snapshot inválido, descarta
       snapshotRef.current = null;
@@ -966,17 +954,6 @@ export function useTransactions(
       const undoCorrId = generateSafeOperationId('undo');
       await FirestoreService.batchUndoBulkUpdateTransactionsWithHistory(uid, snap, undoCorrId);
 
-      // Auditoria global — fire-and-forget após todos os commits (nunca bloqueia UI)
-      void AuditService.logTransactionAudit({
-        action:  'UNDO_BULK_UPDATE',
-        entity:  'TRANSACTION',
-        details: `Desfez ${snap.length} transações`,
-        metadata: {
-          count:   snap.length,
-          // from = categoria aplicada pelo bulk update; to = categoria original restaurada
-          changes: snap.map(s => ({ id: s.id, from: s.newCategory ?? 'unknown', to: s.oldCategory })),
-        },
-      });
 
       snapshotRef.current = null;
       setHasUndoSnapshot(false);

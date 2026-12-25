@@ -146,7 +146,7 @@ export function createGeminiIntentClassifier(transport: LlmTransport): IntentCla
 }
 
 /**
- * Classificador de produção: usa o callable `chatWithQuantumAI` como transporte.
+ * Classificador de produção: usa a operação `chatWithQuantumAI` como transporte.
  * ⚠️ Requer validação com emulator antes de ligar no chat (ver docs/AI_TOOL_ROUTER.md §7.2).
  */
 export const geminiIntentClassifier: IntentClassifier = createGeminiIntentClassifier(

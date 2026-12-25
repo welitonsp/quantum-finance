@@ -1,4 +1,5 @@
-import type { Timestamp } from 'firebase/firestore';
+/** Data em objeto, com conversão para milissegundos. */
+export interface Timestamp { toMillis: () => number; toDate: () => Date }
 import type { Centavos } from './money';
 import type { AllowedCategory } from '../schemas/financialSchemas';
 
@@ -62,7 +63,7 @@ export interface Transaction {
   _lastOpId?: string;
   /** Lowercase version of description written on create/update — enables server-side prefix search. */
   descriptionLower?: string;
-  /** Client-computed statistical risk flag — not persisted to Firestore. */
+  /** Client-computed statistical risk flag — not persisted. */
   riskScore?: 'normal' | 'elevated' | 'anomalous';
   /** Competência da parcela no formato YYYY-MM: mês em que a fatura é cobrada, respeitando o closingDay do cartão. */
   competencia?: string;
@@ -133,7 +134,6 @@ export interface Account {
   /**
    * Saldo de abertura em centavos, na data `openingDate` (Supabase). `balance`
    * é o saldo de hoje: abertura + lançamentos da conta até hoje (cash_position).
-   * Ausente no build Firebase, onde `balance` é o próprio valor gravado.
    */
   openingBalance?: Centavos;
   /** Data do saldo de abertura (YYYY-MM-DD). */

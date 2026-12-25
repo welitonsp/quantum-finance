@@ -11,7 +11,6 @@ const DIST = 'dist/assets';
 const NAMED_BUDGETS = {
   'pdf.worker':      600,
   'parserWorker':    600,
-  'vendor-firebase': 600,
   'vendor-charts':   500,
   'index':           500,
 };

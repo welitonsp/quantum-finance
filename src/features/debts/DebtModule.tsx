@@ -38,8 +38,8 @@ import type { CreditCardWithMetrics, Transaction } from '../../shared/types/tran
 import { buildCardDebts, sumCardDebts } from './cardDebts';
 import CardDebtsSection, { type CardDebtsStatus } from './CardDebtsSection';
 import DebtBalanceModal, { type DebtBalanceUpdate } from './DebtBalanceModal';
-import DebtPaymentModal, { applyDebtPayment, type DebtPaymentInput } from './DebtPaymentModal';
-import { DebtPaymentHistory, debtPaymentsEnabled, registerDebtPayment } from './debtPayments';
+import DebtPaymentModal, { type DebtPaymentInput } from './DebtPaymentModal';
+import { DebtPaymentHistory, registerDebtPayment } from './debtPayments';
 import DebtImportSuggestions from './DebtImportSuggestions';
 
 // ─── Props ────────────────────────────────────────────────────────────────────
@@ -597,8 +597,7 @@ export default function DebtModule({ uid, cards, cardsStatus, transactions }: Pr
   );
   const [balanceId,     setBalanceId]     = useState<string | null>(null);
   const debtToUpdate = useMemo(() => (balanceId ? debts.find(d => d.id === balanceId) ?? null : null), [balanceId, debts]);
-  const paymentsEnabled = debtPaymentsEnabled();
-  const historyUid = paymentsEnabled && uid ? uid : undefined;
+  const historyUid = uid || undefined;
 
   // Only active debts shown by default; totals include all active
   const activeDebts = useMemo(() => debts.filter(d => d.active), [debts]);
@@ -623,35 +622,23 @@ export default function DebtModule({ uid, cards, cardsStatus, transactions }: Pr
     if (remaining <= 0 || debt.remainingCents <= 0) return;
     setProcessingId(debt.id);
     try {
-      const newPaid      = debt.paidInstallments + 1;
       const { principalCents } = debtInstallment(debt);
-      if (paymentsEnabled) {
-        // Pelo banco: guarda no histórico e a parcela do mês sai de Contas a pagar.
-        const result = await registerDebtPayment(uid, {
-          debtId: debt.id,
-          amountCents: principalCents,
-          countsInstallment: true,
-          paidOn: todayLocalISO(),
-          source: 'manual',
-        });
-        toast.success(result.active ? 'Pagamento registrado.' : 'Dívida quitada!');
-        return;
-      }
-      const newRemaining = (debt.remainingCents - principalCents) as Centavos;
-      const isNowPaid    = newPaid >= debt.installments || newRemaining <= 0;
-      await updateDebt(debt.id, {
-        paidInstallments: newPaid,
-        remainingCents:   newRemaining,
-        active:           !isNowPaid,
+      // Pelo banco: guarda no histórico e a parcela do mês sai de Contas a pagar.
+      const result = await registerDebtPayment(uid, {
+        debtId: debt.id,
+        amountCents: principalCents,
+        countsInstallment: true,
+        paidOn: todayLocalISO(),
+        source: 'manual',
       });
-      toast.success(isNowPaid ? 'Dívida quitada!' : 'Pagamento registrado.');
+      toast.success(result.active ? 'Pagamento registrado.' : 'Dívida quitada!');
     } catch (err) {
       logSanitizedFirebaseError('debt_update', err);
       toast.error('Erro ao registrar pagamento.');
     } finally {
       setProcessingId(null);
     }
-  }, [paymentsEnabled, uid, updateDebt]);
+  }, [uid]);
 
   const handleUpdateBalance = useCallback(async (debt: Debt, update: DebtBalanceUpdate) => {
     await updateDebt(debt.id, update);
@@ -661,28 +648,22 @@ export default function DebtModule({ uid, cards, cardsStatus, transactions }: Pr
   const handleAbate = useCallback(async (debt: Debt, payment: DebtPaymentInput) => {
     setProcessingId(debt.id);
     try {
-      if (paymentsEnabled) {
-        // Lote C: o banco abate e guarda o histórico na mesma transação.
-        const result = await registerDebtPayment(uid, {
-          debtId: debt.id,
-          amountCents: payment.amountCents,
-          countsInstallment: payment.countsInstallment,
-          paidOn: payment.paidOn,
-          source: 'manual',
-        });
-        toast.success(result.active ? 'Pagamento abatido.' : 'Dívida quitada!');
-        return;
-      }
-      const update = applyDebtPayment(debt, payment.amountCents, payment.countsInstallment);
-      await updateDebt(debt.id, update);
-      toast.success(update.active ? 'Pagamento abatido.' : 'Dívida quitada!');
+      // Lote C: o banco abate e guarda o histórico na mesma transação.
+      const result = await registerDebtPayment(uid, {
+        debtId: debt.id,
+        amountCents: payment.amountCents,
+        countsInstallment: payment.countsInstallment,
+        paidOn: payment.paidOn,
+        source: 'manual',
+      });
+      toast.success(result.active ? 'Pagamento abatido.' : 'Dívida quitada!');
     } catch (err) {
       logSanitizedFirebaseError('debt_update', err);
       throw err;
     } finally {
       setProcessingId(null);
     }
-  }, [paymentsEnabled, uid, updateDebt]);
+  }, [uid]);
 
   const handleDelete = useCallback(async () => {
     if (!debtToDelete) return;

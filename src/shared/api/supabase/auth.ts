@@ -4,7 +4,7 @@ import { checkPwnedPassword, type PwnedCheckResult } from '../../lib/pwnedPasswo
 import { logSanitizedFirebaseError } from '../../lib/firebaseErrorHandling';
 
 /**
- * Login no Supabase (migração Firebase → Supabase, etapa 3).
+ * Login no Supabase.
  *
  * Google ou e-mail e senha + TOTP opcional.
  * - Google via OAuth com redirect (PKCE). Popup não existe no Supabase.

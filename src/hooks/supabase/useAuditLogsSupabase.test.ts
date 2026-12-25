@@ -21,7 +21,6 @@ const { mockLog } = vi.hoisted(() => ({ mockLog: vi.fn() }));
 
 vi.mock('../../shared/api/supabase/client', () => ({ getSupabase: () => client }));
 vi.mock('../../shared/lib/firebaseErrorHandling', () => ({ logSanitizedFirebaseError: mockLog }));
-vi.mock('../../shared/api/firebase/index', () => ({ db: {} }));
 
 import { useAuditLogs } from '../useAuditLogs';
 import {

@@ -1,7 +1,6 @@
 // Bens da pessoa (casa, carro). Entram só no patrimônio líquido: nunca em saldo,
 // reserva, projeção ou "Posso gastar". Só existem no Supabase.
 import type { Centavos } from '../shared/types/money';
-import { DATA_BACKEND } from '../shared/config/backend';
 import { useAssetsSupabase } from './supabase/useAssetsSupabase';
 
 export type AssetKind = 'imovel' | 'veiculo' | 'outro';
@@ -32,10 +31,5 @@ export function sumAssetsCents(assets: readonly Pick<Asset, 'valueCents'>[]): Ce
   return assets.reduce((sum, asset) => sum + Math.max(0, asset.valueCents), 0) as Centavos;
 }
 
-const unsupported = () => Promise.reject(new Error('Bens não estão disponíveis nesta versão.'));
-const NO_ASSETS: UseAssetsReturn = {
-  assets: [], status: 'ready', addAsset: unsupported, updateAsset: unsupported, removeAsset: unsupported,
-};
-
 export const useAssets: (uid: string) => UseAssetsReturn =
-  DATA_BACKEND === 'supabase' ? useAssetsSupabase : () => NO_ASSETS;
+  useAssetsSupabase;
