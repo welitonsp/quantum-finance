@@ -165,7 +165,7 @@ test('Central Quantum AI e Briefing IA aguardam histórico completo', async ({ p
   await expect(budgets.getByText(/1 categoria/)).toBeVisible();
   await page.getByRole('button', { name: 'Evolução', exact: true }).click();
   await expect(main.getByRole('heading', { name: 'Evolução do período', exact: true })).toBeVisible();
-  await expect(main.getByRole('list', { name: 'Valores por categoria' })).toContainText(/501,00/);
+  await expect(main.getByRole('list', { name: 'Valores por grupo' })).toContainText(/501,00/);
   await page.getByRole('tab', { name: 'Resumo', exact: true }).click();
   const overBudget = alerts.getByRole('button', { name: 'Orçamento estourado: Outros' });
   await expect(overBudget).toContainText(/501,00/);
