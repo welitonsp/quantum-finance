@@ -8,6 +8,7 @@ import {
 } from '../../shared/services/DataPrivacyService';
 import { DATA_BACKEND } from '../../shared/config/backend';
 import DeleteTransactionsSection from './DeleteTransactionsSection';
+import RestoreCopySection from './RestoreCopySection';
 import { getUserConsents, saveUserConsents, type UserConsents } from '../../shared/services/UserConsentsService';
 import {
   getDataProcessingLog,
@@ -66,6 +67,12 @@ const COLLECTION_LABELS: Record<string, string> = {
   account_reconciliations: 'Conferências de saldo',
   nfce_tributos: 'Tributos das notas',
   shopping_product_alias_events: 'Memória de classificação de produtos',
+  ai_usage: 'Uso da IA no dia',
+  debt_payments: 'Pagamentos de dívidas',
+  transaction_purges: 'Registro de exclusões por período',
+  payroll_sources: 'Fontes da folha',
+  payroll_monthly_records: 'Contracheques',
+  payroll_rubric_entries: 'Itens dos contracheques',
   groups: 'Grupos',
   group_members: 'Sua participação nos grupos',
   group_expenses: 'Despesas de grupo pagas por você',
@@ -75,6 +82,11 @@ const COLLECTION_LABELS: Record<string, string> = {
 export function collectionLabel(table: string): string {
   const label = COLLECTION_LABELS[table];
   return label ? `${label} (${table})` : table;
+}
+
+/** Só o nome legível, para textos corridos. */
+function collectionName(table: string): string {
+  return COLLECTION_LABELS[table] ?? table;
 }
 
 interface ProcessingLogRow {
@@ -390,7 +402,7 @@ export default function DataPrivacyPanel({ uid }: Props) {
         <p className="text-sm text-quantum-fgMuted">
           Pela Lei Geral de Proteção de Dados (LGPD), você tem direito à portabilidade dos seus dados.
           Baixe em JSON os dados que o aplicativo conseguiu ler. O arquivo identifica as coleções que ficaram indisponíveis.
-          Ele contém dados financeiros: guarde-o em local seguro. É uma exportação de portabilidade, não um backup restaurável pelo app.
+          Ele contém dados financeiros: guarde-o em local seguro. Não inclui os comprovantes anexados.
         </p>
         <button
           onClick={() => void handleExport()}
@@ -420,6 +432,8 @@ export default function DataPrivacyPanel({ uid }: Props) {
           </div>
         )}
       </section>
+
+      {DATA_BACKEND === 'supabase' && <RestoreCopySection uid={uid} labelFor={collectionName} />}
 
       {/* ── Zona de Perigo ───────────────────────────────────────────────── */}
       <section className="bg-quantum-card border border-red-800/60 rounded-2xl p-6 space-y-3">
