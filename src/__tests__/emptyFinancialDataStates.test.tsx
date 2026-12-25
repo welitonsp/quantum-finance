@@ -124,7 +124,6 @@ vi.mock('../components/ForecastWidget', () => ({ default: () => <div data-testid
 vi.mock('../components/SurvivalHeatmap', () => ({ default: () => <div data-testid="survival-heatmap" /> }));
 vi.mock('../components/WealthKPIs', () => ({ default: () => <div data-testid="wealth-kpis" /> }));
 vi.mock('../components/DashboardCharts', () => ({ default: () => <div data-testid="dashboard-charts" /> }));
-vi.mock('../components/SparkLine', () => ({ SparkLine: () => <div data-testid="spark-line" /> }));
 vi.mock('../components/KPICards', () => ({ default: () => <div data-testid="kpi-cards" /> }));
 vi.mock('../components/GoalsPanel', () => ({ default: () => <div data-testid="goals-panel" /> }));
 vi.mock('../components/EconomyChallengeWidget', () => ({ default: () => <div data-testid="economy-challenge" /> }));

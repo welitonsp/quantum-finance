@@ -65,6 +65,7 @@ const COLLECTION_LABELS: Record<string, string> = {
   ai_decisions: 'Decisões do assistente',
   account_reconciliations: 'Conferências de saldo',
   nfce_tributos: 'Tributos das notas',
+  nfce_notas: 'Notas fiscais guardadas',
   shopping_product_alias_events: 'Memória de classificação de produtos',
   ai_usage: 'Uso da IA no dia',
   debt_payments: 'Pagamentos de dívidas',

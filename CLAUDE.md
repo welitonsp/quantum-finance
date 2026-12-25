@@ -47,6 +47,7 @@ Antes de abrir ou retomar um PR, leia [as pendências](docs/PENDENCIAS.md), a ú
 - **Combinado e resultado** (Governança > IA): o veredito de limites, metas e ações da IA sai só de `src/lib/commitments.ts`, calculado na hora e nunca gravado. Sem o histórico inteiro ou sem lançamentos no mês, o resultado é «Sem como conferir».
 - **Selo de Integridade** (Governança): `src/lib/integritySeal.ts` refaz no app o que `cash_position` e `dashboard_totals` somam no banco. Mudou a regra de um lado, mude o outro: a tela mostra a diferença.
 - **Restaurar a cópia de dados** (Privacidade, `RestoreCopySection`): grava só por `restore_copy_rows` no banco, que ignora o que já existe e define o dono pelo login. Tabela nova da pessoa entra em `EXPORTABLE_TABLES`, em `RESTORABLE_TABLES` (`restoreCopySupabase.ts`) e na lista da função; trilhas gravadas pelo servidor ficam fora.
+- **Notas fiscais guardadas** (`nfce_notas`, cartão em Compras): o documento inteiro, montado só por `buildNota` (`shopping/lib/nfceNote.ts`) e conferido no banco por `nfce_itens_valid`. Imutável, uma por chave, e nunca entra em gasto. Nulo é «a fonte não informa»; a diferença até o total é mostrada, nunca corrigida.
 - **Backup:** automação pronta (`backup-daily.yml`), desligada até o dono configurar os segredos. Nunca rodou.
 
 ### Registro de 2026-07-15
@@ -54,7 +55,7 @@ Antes de abrir ou retomar um PR, leia [as pendências](docs/PENDENCIAS.md), a ú
 - **2026-11-21 — virada para Supabase + Vercel:** só existe Supabase (o endereço fica em `.env.production`). Banco/RLS/RPCs em `supabase/migrations/` (testes em `supabase/tests/`), IA na função de borda `supabase/functions/quantum-ai` (secret `GEMINI_API_KEY`), recorrentes pelo pg_cron (`run_due_recurring_tasks`, 04:00 UTC). Login: e-mail e senha ou Google + TOTP. O Firebase saiu do repositório em 25/12/2026: servidor, cliente, pacote e testes. Ficaram só nomes, como `FirestoreService` e `logSanitizedFirebaseError`, que gravam e registram pelo Supabase; não recriar código, variável ou dependência do Firebase.
 
 - Branch principal: `main` — PRs #363–#448 mergeados. **CI verde** (incidente #440→#447 resolvido: E2E realinhado à navegação 7 destinos + code-split `vendor-react`).
-- Suíte: **1982 unit + 227 rules + 303 functions + 28 E2E**. Gates de cobertura: **stmts 77 / branches 68 / funcs 79 / lines 80** — regra permanente: só ratchetar com ≥0,5% de margem real medida no CI (incidente #382/#383).
+- Suíte: **1982 unit + 227 rules + 303 functions + 28 E2E**. Gates de cobertura: **stmts 80 / branches 75 / funcs 78 / lines 83**, contando todo o `src/` desde 25/12/2026 — regra permanente: só ratchetar com ≥0,5% de margem real medida no CI (incidente #382/#383).
 - **Pendências: fonte única em [docs/PENDENCIAS.md](docs/PENDENCIAS.md).**
 - **Auditorias (concluídas e registradas):**
   - Big Four 2026-07-09 — **8.7/10** ([laudo](docs/audit/AUDITORIA_BIG_FOUR_2026-07-09.md)); M-01/M-02/L-01 fechados; M-03 owner-pending.
