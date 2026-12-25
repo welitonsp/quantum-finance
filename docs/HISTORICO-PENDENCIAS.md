@@ -19,6 +19,7 @@
 
 **Melhorias de código de 25/12.** Lista autorizada pelo dono; o que falta está em [Pendências](PENDENCIAS.md).
 
+- **Servidor antigo do Firebase:** Cloud Functions, regras e índices do Firestore, `firebase.json` e os testes deles saíram do repositório e do CI. O que protege os dados hoje são as políticas em `supabase/`, com testes próprios. O último commit com esse código é `ec2d7249`.
 - **Copiloto que Cumpre:** Governança mostra «Combinado e resultado»: limites, metas com prazo e ações confirmadas com a IA ao lado do que aconteceu, conferido nos lançamentos de hoje. A antiga «taxa de cumprimento» só contava confirmações e saiu.
 - **Selo de Integridade:** em Governança, «Conferir meus números» refaz saldos, receitas e gastos do mês lançamento por lançamento, compara com o banco e abre a origem de cada valor. Só lê. Bater não prova que todo extrato foi importado; para isso mostra também o último saldo de extrato informado.
 - **Imposto de Renda, altas rendas:** acima de R$ 600 mil no ano, o ajuste calcula o imposto mínimo da Lei 15.270/2025 depois que a pessoa confere o que fica fora; sempre como estimativa.

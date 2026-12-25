@@ -65,13 +65,7 @@ npm run lint         # linting
 npm run test         # testes unitários (watch)
 npm run test -- --run  # testes unitários (one-shot)
 npm run test:e2e     # testes no navegador (ver e2e/README.md)
-npm run test:rules   # regras do Firestore, legado (requer Java/JDK e emulator)
 ```
-
-> `npm run test:rules` requer Java instalado. Em caso de erro `Could not spawn java -version`:
-> ```bash
-> winget install EclipseAdoptium.Temurin.21.JDK
-> ```
 
 ## Arquitetura
 
@@ -94,8 +88,8 @@ Em produção, os dados passam por `src/shared/services/supabase` e `src/shared/
 as políticas RLS e as RPCs ficam em `supabase/migrations/`, com testes em `supabase/tests/`; a IA, em
 `supabase/functions/quantum-ai`. O histórico de cada lançamento fica em `transaction_history`.
 
-O código do Firebase (`functions/`, `firestore.rules`, `FirestoreService`, hooks `*Firebase`) é legado:
-continua no repositório até a limpeza e não é inicializado no app publicado.
+O servidor antigo do Firebase (Cloud Functions e regras do Firestore) foi retirado em 25/12/2026. O cliente legado (`FirestoreService`,
+hooks `*Firebase`) ainda sai em etapas e não é inicializado no app publicado.
 
 ### Política de `importHash`
 
