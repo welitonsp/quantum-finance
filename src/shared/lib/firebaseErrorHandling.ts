@@ -58,6 +58,7 @@ export const FIREBASE_ERROR_OPERATIONS = [
   'callable_ai_briefing',
   'firestore_query',
   'data_export',
+  'data_restore',
   'data_delete_subcollections',
   'data_delete_auth_user',
   'data_delete_account',
