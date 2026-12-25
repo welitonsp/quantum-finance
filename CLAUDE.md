@@ -45,6 +45,7 @@ Antes de abrir ou retomar um PR, leia [as pendências](docs/PENDENCIAS.md), a ú
 - **Regras de categoria:** casar sempre por `categoryFromUserRules` (`src/utils/userCategoryRules.ts`), que aceita o texto do extrato e a forma sem números.
 - **Combinado e resultado** (Governança > IA): o veredito de limites, metas e ações da IA sai só de `src/lib/commitments.ts`, calculado na hora e nunca gravado. Sem o histórico inteiro ou sem lançamentos no mês, o resultado é «Sem como conferir».
 - **Selo de Integridade** (Governança): `src/lib/integritySeal.ts` refaz no app o que `cash_position` e `dashboard_totals` somam no banco. Mudou a regra de um lado, mude o outro: a tela mostra a diferença.
+- **Restaurar a cópia de dados** (Privacidade, `RestoreCopySection`): grava só por `restore_copy_rows` no banco, que ignora o que já existe e define o dono pelo login. Tabela nova da pessoa entra em `EXPORTABLE_TABLES`, em `RESTORABLE_TABLES` (`restoreCopySupabase.ts`) e na lista da função; trilhas gravadas pelo servidor ficam fora.
 - **Backup:** automação pronta (`backup-daily.yml`), desligada até o dono configurar os segredos. Nunca rodou.
 
 ### Registro de 2026-07-15
