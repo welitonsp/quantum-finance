@@ -63,8 +63,14 @@ export interface TaxRuleSet {
     privatePensionCapRate: string;
     /** Parcela isenta de 65 anos por mês de direito, somada no ajuste. */
     retirement65MonthlyExemptionCents: number;
-    /** Acima disto vale a tributação mínima de altas rendas, ainda não implementada; null antes de 2026. */
-    highIncomeBlockAboveCents: number | null;
+    /** Tributação mínima de altas rendas (Lei 9.250/1995, art. 16-A); null antes de 2026. */
+    minimumTax: {
+      /** Só acima desta soma de rendimentos. */
+      aboveCents: number;
+      /** A partir daqui a alíquota é a máxima; entre os dois limites, ela sobe em linha reta desde zero. */
+      fullFromCents: number;
+      maxRate: string;
+    } | null;
   };
   references: readonly TaxLegalReference[];
 }
@@ -81,7 +87,7 @@ const VERIFIED = '2026-12-16';
 export const RULES_2026: TaxRuleSet & { monthly: MonthlyRules } = Object.freeze({
   calendarYear: 2026,
   fiscalYear: 2027,
-  version: 'irpf-2026.3',
+  version: 'irpf-2026.4',
   status: 'ACTIVE',
   monthly: {
     brackets: [
@@ -117,7 +123,7 @@ export const RULES_2026: TaxRuleSet & { monthly: MonthlyRules } = Object.freeze(
     educationCapPerPersonCents: 356_150,
     privatePensionCapRate: '0.12',
     retirement65MonthlyExemptionCents: 190_398,
-    highIncomeBlockAboveCents: 60_000_000,
+    minimumTax: { aboveCents: 60_000_000, fullFromCents: 120_000_000, maxRate: '0.10' },
   },
   references: [
     { ruleId: 'irpf.2026.mensal.tabela', norm: 'Lei 11.482/2007 (red. Lei 15.191/2025)', provision: 'art. 1º, XII', url: PLANALTO_15191, verifiedOn: VERIFIED },
@@ -128,7 +134,7 @@ export const RULES_2026: TaxRuleSet & { monthly: MonthlyRules } = Object.freeze(
     { ruleId: 'irpf.2026.anual.isencao65', norm: 'Lei 7.713/1988 (red. Lei 13.149/2015)', provision: 'art. 6º, XV, i (R$ 1.903,98 por mês de direito, somados no ajuste)', url: PLANALTO_7713, verifiedOn: '2026-12-17' },
     { ruleId: 'irpf.2026.anual.isencao65.13', norm: 'Decreto 9.580/2018 (RIR/2018)', provision: 'art. 700, IV, c/c art. 711 (no 13º, tributado à parte, admite-se a parcela isenta de aposentadoria, pensão, reserva remunerada ou reforma a partir do mês dos 65 anos; também IN RFB 1.500/2014, art. 13, § 6º, II)', url: PLANALTO_RIR2018, verifiedOn: '2026-12-17' },
     { ruleId: 'irpf.2026.anual.tabela', norm: 'Lei 11.482/2007', provision: 'art. 1º, parágrafo único', url: RFB_2026, verifiedOn: VERIFIED },
-    { ruleId: 'irpf.2026.anual.triagem', norm: 'Lei 9.250/1995 (incl. Lei 15.270/2025)', provision: 'art. 16-A (triagem de altas rendas)', url: PLANALTO_15270, verifiedOn: '2026-12-18' },
+    { ruleId: 'irpf.2026.anual.minimo', norm: 'Lei 9.250/1995 (incl. Lei 15.270/2025)', provision: 'art. 16-A (tributação mínima de altas rendas)', url: PLANALTO_15270, verifiedOn: '2026-12-25' },
     { ruleId: 'irpf.2026.anual.reducao', norm: 'Lei 9.250/1995 (incl. Lei 15.270/2025)', provision: 'art. 11-A', url: PLANALTO_15270, verifiedOn: VERIFIED },
     { ruleId: 'irpf.2026.anual.simplificado', norm: 'Lei 9.250/1995 (red. Lei 15.270/2025)', provision: 'art. 10, X', url: PLANALTO_9250, verifiedOn: VERIFIED },
     { ruleId: 'irpf.2026.anual.dependente', norm: 'Lei 9.250/1995', provision: 'art. 8º, II, c', url: PLANALTO_9250, verifiedOn: VERIFIED },
@@ -149,7 +155,7 @@ const RULES_BY_YEAR: Readonly<Record<number, TaxRuleSet>> = { 2025: RULES_2025, 
 export const IR_CALENDAR_YEARS: readonly number[] = [2027, 2026, 2025];
 
 /** Última conferência da lista de tabelas da Receita, sem a de 2027 (dd/mm/aaaa). */
-export const RULES_CHECKED_ON = '23/12/2026';
+export const RULES_CHECKED_ON = '24/12/2026';
 
 /** Regra homologada do ano-calendário, ou null quando o ano não é suportado. */
 export function rulesFor(calendarYear: number): TaxRuleSet | null {
