@@ -35,6 +35,7 @@ function builder(table: string) {
   const record = (op: string) => (...args: unknown[]) => { calls.push({ op, args: [table, ...args] }); return b; };
   b['select'] = record('select');
   b['order'] = record('order');
+  b['eq'] = record('eq');
   b['range'] = (...args: unknown[]) => {
     calls.push({ op: 'range', args: [table, ...args] });
     if (tableError[table]) return Promise.resolve({ data: null, error: tableError[table] });
@@ -166,6 +167,19 @@ describe('exportAllUserDataSupabase', () => {
     const [, collections] = mockDownload.mock.calls[0] as unknown as [string, Record<string, unknown[]>];
     expect(collections['ir_dependent_counts']).toEqual([{ calendar_year: 2025, dependent_count: 1 }, { calendar_year: 2026, dependent_count: 2 }]);
     expect(calls.filter(c => c.op === 'order' && c.args[0] === 'ir_dependent_counts').map(c => c.args[1])).toEqual(['calendar_year']);
+  });
+
+  it('dos grupos, pede só o que é do titular e nunca o identificador ou o e-mail de outros', async () => {
+    await exportAllUserDataSupabase('u1');
+    expect(calls.filter(c => c.op === 'eq').map(c => c.args)).toEqual([
+      ['group_members', 'user_id', 'u1'], ['group_expenses', 'payer_id', 'u1'], ['group_expense_shares', 'user_id', 'u1'],
+    ]);
+    const selected = (table: string) => String(calls.find(c => c.op === 'select' && c.args[0] === table)?.args[1]);
+    for (const table of ['groups', 'group_members', 'group_expenses', 'group_expense_shares']) {
+      expect(selected(table)).not.toMatch(/\*|owner_id|payer_id|user_id/);
+    }
+    expect(EXPORTABLE_TABLES.map(t => t.table)).not.toContain('group_invites');
+    expect(selected('transactions')).toBe('*');
   });
 
   it('exporta vínculos e snapshots com ordem composta determinística e sem user_id', async () => {
