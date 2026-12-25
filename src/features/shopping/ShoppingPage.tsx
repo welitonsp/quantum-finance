@@ -20,6 +20,8 @@ import { resumirPrecos } from './lib/shoppingSummary';
 import { useShoppingLists } from './hooks/useShoppingLists';
 import { usePriceObservations } from './hooks/usePriceObservations';
 import { useNfceTributos, type ResumoMensalTributos } from './hooks/useNfceTributos';
+import { useNfceNotas } from './hooks/useNfceNotas';
+import NotasGuardadasCard from './components/NotasGuardadasCard';
 import ShoppingListForm from './components/ShoppingListForm';
 import ShoppingListView from './components/ShoppingListView';
 import PriceHistoryPanel from './components/PriceHistoryPanel';
@@ -65,6 +67,7 @@ export default function ShoppingPage({ uid, transactions = NO_TRANSACTIONS, hist
   const { observations, forProduct, addObservation, referenceReady } = usePriceObservations(uid);
   const aliasMemory = useProductAliasMemory(uid);
   const { resumoMensal, salvar: salvarTributos } = useNfceTributos(uid);
+  const { notas, chaves: notasGuardadas, noLimite: notasNoLimite, guardar: guardarNota, excluir: excluirNota } = useNfceNotas(uid);
   const [showForm, setShowForm] = useState(false);
   const [showDone, setShowDone] = useState(false);
   const [showNfceImport, setShowNfceImport] = useState(false);
@@ -360,6 +363,8 @@ export default function ShoppingPage({ uid, transactions = NO_TRANSACTIONS, hist
 
       <ImpostosDasComprasCard resumo={resumoMensal} />
 
+      <NotasGuardadasCard notas={notas} noLimite={notasNoLimite} onExcluir={excluirNota} />
+
       {/* Radar de Compras — sinal acionável (economia + altas) sobre notas reais */}
       <ShoppingRadarCard
         observations={observations}
@@ -390,6 +395,8 @@ export default function ShoppingPage({ uid, transactions = NO_TRANSACTIONS, hist
           onClose={() => setShowNfceImport(false)}
           onRecordObservation={addObservation}
           onRecordTributos={salvarTributos}
+          onRecordNota={guardarNota}
+          notasGuardadas={notasGuardadas}
         />
       )}
       {priceHistoryProduct && (
