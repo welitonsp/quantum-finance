@@ -241,16 +241,14 @@ const TRANSFER_SUCCESS_TEXT = 'Transferência registrada pelo assistente.';
 
 test.describe('Agente — transferência confirmada (propor → confirmar → gravar)', () => {
   /**
-   * Boota o app e seeda 2 contas. Navega para Movimentações → aba "Contas" (consolidação
-   * F-12 PR-C1) e aguarda os nomes para garantir
-   * que o `onSnapshot` de `useAccounts` já populou o estado do React (a guarda de
-   * transferência depende da lista de contas estar disponível ao chat) — sem reload,
-   * preservando a sessão/uid anônimo do seed.
+   * Recarrega depois de criar as contas: a tela Contas e o assistente recebem a
+   * lista em momentos diferentes, e ver o nome em uma não garante a outra.
    */
   async function bootWithAccounts(page: Page, account: TestAccount): Promise<void> {
     await bootApp(page, account);
     await account.seedAccount('Poupança', 'poupanca');
     await account.seedAccount('Corrente');
+    await page.reload();
     await page.getByRole('button', { name: 'Movimentações' }).first().click();
     await page.getByRole('tab', { name: 'Contas' }).first().click();
     await expect(page.getByRole('main').getByText('Poupança').first())
