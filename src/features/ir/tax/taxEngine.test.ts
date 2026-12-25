@@ -417,6 +417,17 @@ describe('tributação mínima de altas rendas (Lei 9.250/1995, art. 16-A)', () 
     highIncome: { excludedIncomeCents: 0, definitiveTaxCents: 0, dividendWithholdingCents: 1_000_000 }, ...over,
   });
 
+  // Referências do Ministério da Fazenda em docs/tax/TEST-VECTORS.md, antes dos créditos.
+  it.each([
+    ['A26-21', 63_000_000, 75_000_000, '2.5', 1_875_000],
+    ['A26-22', 93_000_000, 105_000_000, '7.5', 7_875_000],
+  ] as const)('%s: confere a alíquota e o mínimo bruto da tabela oficial',
+    (_id, otherIncomeCents, baseCents, ratePercent, grossCents) => {
+      const r = high({ otherIncomeCents });
+      expect(r.best?.minimumTax).toMatchObject({ baseCents, ratePercent, grossCents });
+      expect(r.status).toBe('partial');
+    });
+
   it('A26-17: base de 900 mil paga 5%, menos o imposto do ajuste e a retenção de dividendos', () => {
     const r = high();
     expect(r.best).toMatchObject({ assessedTaxCents: 1_724_434, minimumTax: {
