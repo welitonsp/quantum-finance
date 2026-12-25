@@ -6,8 +6,18 @@ import { takeAllReceipts } from './receiptStorage';
 import { prepareUserExport } from '../DataPrivacyService';
 import type { DataProcessingEventType, DataProcessingLogEntry } from '../DataProcessingLog';
 
-/** Tabelas exportadas e as colunas que dão ordem estável para paginar. */
-export const EXPORTABLE_TABLES: ReadonlyArray<{ table: string; order: string | readonly string[] }> = [
+interface ExportableTable {
+  table: string;
+  /** Colunas que dão ordem estável para paginar. */
+  order: string | readonly string[];
+  /** Colunas lidas; sem isso, todas. */
+  columns?: string;
+  /** Coluna do titular, quando a permissão do banco também mostra linhas de outras pessoas. */
+  ownerColumn?: string;
+}
+
+/** Tabelas exportadas. */
+export const EXPORTABLE_TABLES: ReadonlyArray<ExportableTable> = [
   { table: 'transactions', order: 'id' },
   { table: 'transaction_history', order: 'id' },
   { table: 'transaction_purges', order: 'id' },
@@ -36,6 +46,18 @@ export const EXPORTABLE_TABLES: ReadonlyArray<{ table: string; order: string | r
   { table: 'account_reconciliations', order: 'id' },
   { table: 'nfce_tributos', order: 'id' },
   { table: 'shopping_product_alias_events', order: 'id' },
+  // Grupos: o membro enxerga dados dos outros, mas a cópia leva só os do titular.
+  // Não entram e-mails, nomes nem valores de outras pessoas, nem convites.
+  { table: 'groups', order: 'id', columns: 'id, name, description, created_at, updated_at' },
+  { table: 'group_members', order: 'group_id', columns: 'group_id, display_name, email, joined_at', ownerColumn: 'user_id' },
+  {
+    table: 'group_expenses', order: 'id', ownerColumn: 'payer_id',
+    columns: 'id, group_id, description, total_cents, category, date, payer_display_name, split_method, created_at, updated_at',
+  },
+  {
+    table: 'group_expense_shares', order: 'share_id', ownerColumn: 'user_id',
+    columns: 'share_id, expense_id, display_name, amount_cents, paid, paid_at, group_expenses(group_id, description, category, date)',
+  },
 ];
 
 const EXPORT_CHUNK = 1000;
@@ -78,16 +100,19 @@ async function bindPrivacyClient(uid: string) {
   return createSupabaseForAccessToken(token);
 }
 
-async function readTable(client: Awaited<ReturnType<typeof bindPrivacyClient>>, table: string, order: string | readonly string[]): Promise<Record<string, unknown>[]> {
+async function readTable(
+  client: Awaited<ReturnType<typeof bindPrivacyClient>>, uid: string, { table, order, columns = '*', ownerColumn }: ExportableTable,
+): Promise<Record<string, unknown>[]> {
   const rows: Record<string, unknown>[] = [];
   for (let from = 0; ; from += EXPORT_CHUNK) {
-    let query = client.from(table).select('*');
+    let query = client.from(table).select(columns);
+    if (ownerColumn) query = query.eq(ownerColumn, uid);
     for (const column of typeof order === 'string' ? [order] : order) {
       query = query.order(column, { ascending: true });
     }
     const { data, error } = await query.range(from, from + EXPORT_CHUNK - 1);
     if (error) throw error;
-    const chunk = (data ?? []) as Record<string, unknown>[];
+    const chunk = (data ?? []) as unknown as Record<string, unknown>[];
     rows.push(...chunk.map(row => sanitizeExportRow(row, table)));
     if (chunk.length < EXPORT_CHUNK) return rows;
   }
@@ -211,9 +236,10 @@ async function exportWithBoundClient(uid: string, client: Awaited<ReturnType<typ
   const collections: Record<string, unknown[]> = {};
   const unavailableCollections: string[] = [];
   let sessionRejected = false;
-  for (const { table, order } of EXPORTABLE_TABLES) {
+  for (const source of EXPORTABLE_TABLES) {
+    const { table } = source;
     try {
-      collections[table] = await readTable(client, table, order);
+      collections[table] = await readTable(client, uid, source);
     } catch (err) {
       // Uma página que falha invalida a tabela inteira: nunca entregar só o começo.
       logSanitizedFirebaseError('data_export', err);

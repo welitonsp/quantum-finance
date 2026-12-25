@@ -29,7 +29,8 @@ function must<R extends { data: unknown; error: { message: string } | null }>(
   return result.data as NonNullable<Extract<R, { error: null }>['data']>;
 }
 
-async function insert(table: string, rows: Row[]): Promise<Row[]> {
+/** Grava linhas como o servidor, para tabelas sem `user_id` ou com mais de uma pessoa. */
+export async function insert(table: string, rows: Row[]): Promise<Row[]> {
   return must(await admin.from(table).insert(rows).select('*'), `semear ${table}`) as Row[];
 }
 

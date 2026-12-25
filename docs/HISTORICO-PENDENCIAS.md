@@ -13,7 +13,13 @@
 - **PS04 Mudanças, parte dos testes, e PS09 Dependências:** testes do banco e do login em todo PR, bibliotecas atualizadas e versões fixas ([#1168](https://github.com/welitonsp/quantum-finance/pull/1168)).
 - **PS10 Limites:** tamanho e lote iguais em importações e funções ([#1169](https://github.com/welitonsp/quantum-finance/pull/1169)).
 - **PS07 Conciliação, aviso, e PS12 Arquivos:** tela Hoje avisa quando falta conferir o mês; comprovantes saem junto com a conta ([#1171](https://github.com/welitonsp/quantum-finance/pull/1171)).
-- **PS06 Monitoramento e PS11 Documentos:** vigia dos monitores e documentos de segurança, acessos, dados e incidentes refeitos para Supabase e Vercel (este PR).
+- **PS06 Monitoramento e PS11 Documentos:** vigia dos monitores e documentos de segurança, acessos, dados e incidentes refeitos para Supabase e Vercel ([#1172](https://github.com/welitonsp/quantum-finance/pull/1172)).
+- **PS05 Menor privilégio e PS03 Sessões, parte do servidor:** com autorização do dono, a migration `20261225020000` foi aplicada em produção em 25/12. Objeto novo do banco nasce fechado, as tabelas ficam só com o que o app usa e o código do autenticador tem prazo também no servidor. Conferido: permissões, leitura com a conta liberada e lançamentos iguais antes e depois. O teste `rls_permissoes_minimas.sql` reprova o CI se um objeto nascer aberto (este PR).
+- **PS08 Interfaces em uso:** a migration `20261225010000` foi aplicada pelo dono em 25/12 e conferida.
+
+**Melhorias de código de 25/12.** Lista autorizada pelo dono; o que falta está em [Pendências](PENDENCIAS.md).
+
+- **Cópia de dados, EX02, grupos:** a cópia leva os grupos, a participação, as despesas pagas pelo titular e as cotas dele, sem nome, e-mail ou valor de outras pessoas (este PR).
 
 **Melhorias de código de 25/12.** Lista autorizada pelo dono; o que falta está em [Pendências](PENDENCIAS.md).
 

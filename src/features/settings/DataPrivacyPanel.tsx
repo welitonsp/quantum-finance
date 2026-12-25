@@ -66,6 +66,10 @@ const COLLECTION_LABELS: Record<string, string> = {
   account_reconciliations: 'Conferências de saldo',
   nfce_tributos: 'Tributos das notas',
   shopping_product_alias_events: 'Memória de classificação de produtos',
+  groups: 'Grupos',
+  group_members: 'Sua participação nos grupos',
+  group_expenses: 'Despesas de grupo pagas por você',
+  group_expense_shares: 'Suas cotas nas despesas de grupo',
 };
 
 export function collectionLabel(table: string): string {
