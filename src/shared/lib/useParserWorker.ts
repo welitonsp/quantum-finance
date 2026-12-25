@@ -4,6 +4,7 @@ import type { ParsedTransaction } from '../types/transaction';
 import type { ColumnMapping } from './csvParser';
 import type { OFXStatementBalance } from './ofxStatementBalance';
 import type { CardInvoiceSummary } from './itauCardInvoice';
+import { FILE_TOO_LARGE, FILE_TOO_LARGE_MESSAGE, MAX_IMPORT_BYTES } from './importLimits';
 import { logSanitizedFirebaseError } from './firebaseErrorHandling';
 
 /** Lançamentos do arquivo + saldo final informado pelo banco (só OFX) + resumo da fatura (Itaú). */
@@ -101,6 +102,12 @@ export function useParserWorker() {
       const worker = workerRef.current;
       if (!worker) {
         reject(new Error('Parser worker não está disponível.'));
+        return;
+      }
+
+      // Antes de ler: um arquivo enorme travaria a aba.
+      if (file.size > MAX_IMPORT_BYTES) {
+        reject(Object.assign(new Error(FILE_TOO_LARGE_MESSAGE), { code: FILE_TOO_LARGE }));
         return;
       }
 

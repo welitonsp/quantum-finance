@@ -242,7 +242,7 @@ export default function GovernancePage({ view = 'protecao', uid, onOpenCategorie
             A IA nunca altera seus dados sozinha: toda ação sugerida precisa da sua confirmação e fica registrada na auditoria.
           </p>
           <p className="text-xs text-quantum-fgMuted mt-3 leading-relaxed">
-            Quando você usa o chat, os relatórios ou a categorização por IA, o app envia ao Google Gemini (ou ao OpenRouter, se ele for o provedor configurado) a sua pergunta, os totais do mês e os lançamentos necessários: data, valor, categoria e descrição. CPF, telefone, e-mail, chave Pix e nomes de pessoas em transferências são ocultados antes do envio, mas um nome em formato incomum pode passar. Para interromper o envio, desmarque "Processamento por IA" em Consentimentos, na aba "Privacidade e meus dados".
+            Quando você usa o chat, os relatórios ou a categorização por IA, o app envia ao Google Gemini (ou ao OpenRouter, se ele for o provedor configurado) a sua pergunta, os totais do mês e os lançamentos necessários: data, valor, categoria e uma descrição reduzida. No chat e nos relatórios, da descrição só saem palavras comuns de comércio e de contas. Na categorização, vai o nome da loja, sem CPF, telefone, e-mail, chave Pix e nomes de pessoas; saúde, religião e família viram um rótulo geral. Um nome raro, ou o que você mesmo escrever na pergunta, ainda pode passar. Em planos gratuitos, o provedor pode usar esse conteúdo para melhorar os próprios serviços. Para interromper o envio, desmarque "Processamento por IA" em Consentimentos, na aba "Privacidade e meus dados".
           </p>
         </div>
       </section>

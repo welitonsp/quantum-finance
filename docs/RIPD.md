@@ -44,7 +44,9 @@ dados pessoais residem sob `users/{uid}/...` no Firestore.
   recomendações. Não há compartilhamento com terceiros nem publicidade.
 - **Minimização:** persiste-se apenas o dado normalizado necessário. Conteúdo bruto de
   documentos é processado preferencialmente em memória; não se loga conteúdo bruto.
-- **IA:** PII é mascarada (`maskPII`) antes de qualquer envio ao modelo; a chave Gemini
+- **IA:** PII é mascarada (`maskPII`) antes de qualquer envio ao modelo. No chat e nos relatórios,
+  da descrição só saem palavras conhecidas de comércio e contas; na categorização, nomes de pessoas
+  são ocultados e saúde, religião e família viram rótulo geral (`personalText.ts`); a chave Gemini
   reside apenas no backend (Secret Manager). Ver [`AI_AGENT_GUARDRAILS.md`](./AI_AGENT_GUARDRAILS.md).
 
 ---
