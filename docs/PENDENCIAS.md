@@ -33,6 +33,7 @@ Nada aqui impede o uso. A ordem é a sugerida.
 - [ ] **Notas fiscais (NF01):** registro fiscal por item, com reimportação, desconto e tributos.
 - [ ] **Selo de Integridade** (rastrear cada número até a fonte) e **Copiloto que Cumpre** (compromissos verificáveis no Diário de Decisões).
 - [ ] **Manutenção:** dividir os componentes maiores, medir a cobertura de testes em todo o `src/` ([mapa](audit/QA01-LACUNAS-2026-12-15.md)) e remover o cliente antigo do Firebase (`FirestoreService`, hooks `*Firebase`), que não roda no app publicado.
+- [ ] **Manutenção:** dividir os componentes maiores, medir a cobertura de testes em todo o `src/` ([mapa](audit/QA01-LACUNAS-2026-12-15.md)) e remover o código do Firebase que saiu de produção.
 
 ## 3. Depende de plano pago ou de decisão nova
 

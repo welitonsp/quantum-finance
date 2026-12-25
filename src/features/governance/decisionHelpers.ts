@@ -1,11 +1,12 @@
-import { CheckCircle2, RotateCcw, XCircle, Clock as ClockIcon } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, CircleHelp, Clock as ClockIcon, PencilLine, Trash2 } from 'lucide-react';
 import type { ComponentType } from 'react';
+import type { CommitmentStatus } from '../../lib/commitments';
 
 export const KIND_LABELS: Record<string, string> = {
   register_purchase:     'Compra registrada',
   register_income:       'Renda registrada',
-  contribute_to_goal:    'Meta contribuída',
-  register_debt_payment: 'Dívida quitada',
+  contribute_to_goal:    'Valor guardado na meta',
+  register_debt_payment: 'Pagamento de dívida',
   create_budget:         'Orçamento criado',
   register_transfer:     'Transferência',
 };
@@ -16,16 +17,15 @@ export interface OutcomeCfg {
   label: string;
 }
 
-export const OUTCOME_CONFIG: Record<string, OutcomeCfg> = {
-  applied:  { icon: CheckCircle2, cls: 'text-emerald-400',     label: 'Aplicada'  },
-  reverted: { icon: RotateCcw,    cls: 'text-amber-400',       label: 'Revertida' },
-  pending:  { icon: ClockIcon,    cls: 'text-blue-400',        label: 'Pendente'  },
-  'n/a':    { icon: XCircle,      cls: 'text-quantum-fgMuted', label: 'N/A'       },
+/** Resultado conferido nos dados de hoje (`src/lib/commitments.ts`). */
+export const RESULT_CONFIG: Record<CommitmentStatus, OutcomeCfg> = {
+  'cumprido':     { icon: CheckCircle2,  cls: 'text-emerald-400',     label: 'Cumprido'      },
+  'andamento':    { icon: ClockIcon,     cls: 'text-blue-400',        label: 'Em andamento'  },
+  'nao-cumprido': { icon: AlertTriangle, cls: 'text-amber-400',       label: 'Não cumprido'  },
+  'alterado':     { icon: PencilLine,    cls: 'text-quantum-fgMuted', label: 'Alterado depois' },
+  'desfeito':     { icon: Trash2,        cls: 'text-quantum-fgMuted', label: 'Desfeito'      },
+  'sem-prova':    { icon: CircleHelp,    cls: 'text-quantum-fgMuted', label: 'Sem como conferir' },
 };
-
-export function getOutcomeCfg(status: string): OutcomeCfg {
-  return OUTCOME_CONFIG[status] ?? OUTCOME_CONFIG['n/a']!;
-}
 
 export function getKindLabel(kind: string, intent: string): string {
   return KIND_LABELS[kind] ?? (kind || intent);

@@ -18,10 +18,12 @@ export interface DecisionRow {
   user_decision: string | null;
   outcome_status: string | null;
   proposed_action: unknown;
+  result?: unknown;
   created_at: string | null;
 }
 
 export function mapDecisionRow(row: DecisionRow): AIDecision {
+  const resultId = toStringField((row.result as { id?: unknown } | null | undefined)?.id);
   const ms = row.created_at ? Date.parse(row.created_at) : Number.NaN;
   return {
     id: row.id,
@@ -31,12 +33,13 @@ export function mapDecisionRow(row: DecisionRow): AIDecision {
     outcomeStatus: toOutcomeStatus(row.outcome_status),
     createdAt: Number.isNaN(ms) ? null : new Date(ms),
     proposedAction: toProposedAction(row.proposed_action),
+    ...(resultId ? { resultId } : {}),
   };
 }
 
 const DECISION_OPTIONS = {
   table: 'ai_decisions',
-  columns: 'id, intent, question, user_decision, outcome_status, proposed_action, created_at',
+  columns: 'id, intent, question, user_decision, outcome_status, proposed_action, result, created_at',
   orderBy: 'created_at',
   ascending: false,
   limit: DECISIONS_LIMIT,
