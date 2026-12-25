@@ -4,9 +4,6 @@
 
 ## 1. Com o dono
 
-**Decisões**
-
-
 **A partir de janeiro de 2027**
 
 - [ ] **SMS do cartão.** Começar a colar as compras em Cartões e enviar um texto real de compra parcelada e um de estorno. Até lá, o app mostra esses dois como não reconhecidos e não lança.
