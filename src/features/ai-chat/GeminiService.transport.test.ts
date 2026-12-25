@@ -52,11 +52,11 @@ describe('transporte do contexto financeiro para a IA', () => {
       expect(sent.transactions).toHaveLength(FINANCIAL_CONTEXT_MAX_ROWS);
       expect(sent.transactions[0]).toEqual({
         date: '2026-12-01', value_cents: 10001, type: 'saida',
-        category: 'Alimentação', description: 'Compra [EMAIL]',
+        category: 'Alimentação', description: 'Compra',
       });
       expect(sent.recurringTasks).toHaveLength(FINANCIAL_CONTEXT_MAX_ROWS);
       expect(sent.recurringTasks[49]).toEqual({
-        description: 'Mensalidade 50 [EMAIL]', value_cents: 245,
+        description: 'Mensalidade', value_cents: 245,
         type: 'saida', category: 'Moradia', dueDay: 5, active: true,
       });
       expect(JSON.stringify(sent)).not.toMatch(/interno-|usuario-ficticio|conta-ficticia|teste@example.test/);
