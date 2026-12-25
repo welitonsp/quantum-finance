@@ -6,6 +6,7 @@
 // Dinheiro só em centavos inteiros (value_cents); o campo legado `value` não é lido.
 
 import { parseProductAiRows, type ProductAiRow } from './productPrompt.ts';
+import { contextLabel, maskPersonalDescription, maskProseNames } from './personalText.ts';
 import { maskStatementNames } from './statementNames.ts';
 
 // Modelo padrão do Gemini: o alias "latest" acompanha o Flash vigente, para a
@@ -108,8 +109,9 @@ export function parseUserCategories(raw: unknown): UserCategoryName[] {
     const name = item.trim();
     // Mesmo limite das Configurações; nome fora dele não existe no app.
     if (!name || name.length > MAX_CATEGORY_NAME || CONTROL_CHARS.test(name) || seen.has(name)) continue;
-    const label = maskPII(name.replace(UNSAFE_NAME_CHARS, ' ')).replace(/\s+/g, ' ').trim().slice(0, MAX_CATEGORY_NAME).trim();
-    if (!label || seen.has(label)) continue;
+    const label = maskProseNames(maskPII(name.replace(UNSAFE_NAME_CHARS, ' '))).replace(/\s+/g, ' ').trim().slice(0, MAX_CATEGORY_NAME).trim();
+    // Categoria com nome de pessoa não vai à IA: sem o nome, não serviria para sugerir nada.
+    if (!label || label.includes('[NOME]') || seen.has(label)) continue;
     seen.add(name);
     seen.add(label);
     out.push({ label, name });
@@ -163,7 +165,7 @@ function sanitizeRow(raw: unknown): TxLike {
     type:        typeof r.type === 'string' ? r.type.slice(0, 20) : undefined,
     category:    typeof r.category === 'string' ? r.category.slice(0, 60) : undefined,
     date:        typeof r.date === 'string' ? r.date.slice(0, 10) : undefined,
-    description: maskPII(typeof r.description === 'string' ? r.description.slice(0, 256) : ''),
+    description: contextLabel(maskPII(typeof r.description === 'string' ? r.description.slice(0, 256) : '')),
     value_cents: txCents(r),
     active:      typeof r.active === 'boolean' ? r.active : undefined,
   };
@@ -307,7 +309,7 @@ export function parseAiRequest(body: unknown): ParseResult {
         .map((t, index) => ({
           id:          String(t.id).slice(0, 128),
           promptId:    toSafePromptId(t.id, index),
-          description: maskPII(String(t.description).slice(0, 256)),
+          description: maskPersonalDescription(maskPII(String(t.description).slice(0, 256))),
           value_cents: txCents(t),
         }));
       return { ok: true, request: { op: 'categorize', rows, userCategories: parseUserCategories(b.categories) } };
@@ -319,7 +321,7 @@ export function parseAiRequest(body: unknown): ParseResult {
 
 // ─── Prompts ─────────────────────────────────────────────────────────────────
 export function buildChatPrompt(prompt: string, ctx: FinancialContext, today: Today): string {
-  return `${buildFinancialContext(ctx, today)}\n\nPERGUNTA: ${maskPII(prompt)}`;
+  return `${buildFinancialContext(ctx, today)}\n\nPERGUNTA: ${maskProseNames(maskPII(prompt))}`;
 }
 
 export function buildAuditPrompt(ctx: FinancialContext, today: Today): string {

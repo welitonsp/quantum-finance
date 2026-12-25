@@ -6,6 +6,7 @@ import { functions }     from '../../shared/api/firebase/index';
 import { DATA_BACKEND }  from '../../shared/config/backend';
 import { callQuantumAiSupabase, type AiCallableName } from './quantumAiSupabase';
 import { maskPII, buildSafePromptRows } from '../../shared/lib/piiMasker';
+import { contextLabel, maskProseNames } from '../../shared/lib/personalText';
 import {
   getUserFriendlyErrorMessage,
   logSanitizedFirebaseError,
@@ -88,7 +89,7 @@ function buildFinancialPromptContext({
         date, value_cents, type, category, description,
       })),
     recurringTasks: recurringTasks.slice(0, FINANCIAL_CONTEXT_MAX_ROWS).map(t => ({
-      description: maskPII(t.description ?? ''),
+      description: contextLabel(maskPII(t.description ?? '')),
       value_cents: t.value_cents ?? toCentavos(t.value ?? 0),
       type: t.type ?? 'saida',
       category: t.category ?? 'Outros',
@@ -108,7 +109,7 @@ export class GeminiService {
   ): Promise<CategorizeResult[]> {
     if (!transactions?.length) return [];
 
-    const safeRows = buildSafePromptRows(transactions);
+    const safeRows = buildSafePromptRows(transactions, 'categorize');
     const categories = [...new Set(userCategories.map(name => name.trim()).filter(Boolean))];
     try {
       const result = await callAi(
@@ -131,7 +132,7 @@ export class GeminiService {
     const maskedContext = buildFinancialPromptContext(financialContext);
 
     try {
-      const result = await callAi('chatWithQuantumAI', { prompt: message, financialContext: maskedContext }, 60);
+      const result = await callAi('chatWithQuantumAI', { prompt: maskProseNames(maskPII(message)), financialContext: maskedContext }, 60);
       const data   = result as { reply?: string } | null;
       return data?.reply ?? '⚠️ Resposta vazia do servidor.';
     } catch (error) {
