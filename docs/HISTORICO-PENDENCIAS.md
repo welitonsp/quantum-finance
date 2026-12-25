@@ -19,6 +19,8 @@
 
 **Melhorias de código de 25/12.** Lista autorizada pelo dono; o que falta está em [Pendências](PENDENCIAS.md).
 
+- **Carregamento inicial menor:** Configurações e Transferência só são baixadas quando abertas; o arquivo principal caiu de 501 KB para 425 KB (limite 500 KB).
+- **Movimentações com teclado e leitor de tela ([#987](https://github.com/welitonsp/quantum-finance/issues/987)):** lista por dia com títulos, tipo do valor por extenso, anúncio do que a busca encontrou e da seleção, janelas com nome, foco preso e devolvido, rótulos no formulário. Coberto por `31-movimentacoes-leitor-de-tela.spec.ts`; a leitura em voz alta num aparelho real não foi feita.
 - **Conciliar na importação:** ligar uma linha do extrato a um lançamento já registrado voltou a funcionar; a data da conciliação ainda dependia do Firebase, que o app publicado não tem.
 - **Ação de 1 Toque:** depois de recarregar ou em outro aparelho, a conta já lançada aparece com «Concluir», sem criar outro lançamento (este PR).
 - **Cópia de dados, EX02, grupos:** a cópia leva os grupos, a participação, as despesas pagas pelo titular e as cotas dele, sem nome, e-mail ou valor de outras pessoas ([#1174](https://github.com/welitonsp/quantum-finance/pull/1174)).

@@ -7,6 +7,7 @@ import {
 import toast from 'react-hot-toast';
 import { ALLOWED_CATEGORIES } from '../../shared/schemas/financialSchemas';
 import type { Transaction, CreditCard as CreditCardType } from '../../shared/types/transaction';
+import { useDialogFocus } from '../../shared/lib/useDialogFocus';
 import { formatBRL, fromCentavos, toCentavos } from '../../shared/types/money';
 import { isIncome } from '../../utils/transactionUtils';
 import { useCategories } from '../../hooks/useCategories';
@@ -58,7 +59,7 @@ function TypeToggle({ value, onChange }: TypeToggleProps) {
         { val: 'entrada' as const, label: 'Receita', Icon: TrendingUp,   active: 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300' },
       ]).map(({ val, label, Icon, active }) => (
         <button
-          key={val} type="button" onClick={() => onChange(val)}
+          key={val} type="button" aria-pressed={value === val} onClick={() => onChange(val)}
           className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg text-sm font-semibold transition-colors duration-200 border ${value === val ? `${active} shadow-sm` : 'border-transparent text-quantum-fgMuted hover:text-quantum-fg'}`}
         >
           <Icon className="w-4 h-4" />{label}
@@ -109,6 +110,7 @@ function CategoryPicker({ value, onChange, categories, search, onSearchChange }:
           value={search}
           onChange={e => onSearchChange(e.target.value)}
           placeholder="Buscar categoria..."
+          aria-label="Buscar categoria"
           className="input-quantum w-full pr-9 text-xs py-2"
         />
         {search && (
@@ -116,6 +118,7 @@ function CategoryPicker({ value, onChange, categories, search, onSearchChange }:
             type="button"
             onClick={() => onSearchChange('')}
             title="Limpar busca de categoria"
+            aria-label="Limpar busca de categoria"
             className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-md text-quantum-fgMuted hover:text-quantum-fg hover:bg-quantum-bgSecondary transition-colors"
           >
             <X className="w-3.5 h-3.5" />
@@ -126,7 +129,7 @@ function CategoryPicker({ value, onChange, categories, search, onSearchChange }:
       {displayCategories.length > 0 ? (
         <div className="max-h-60 overflow-y-auto pr-1 space-y-2 scrollbar-thin scrollbar-thumb-slate-700 scrollbar-track-transparent">
           {groups.map(group => (
-            <div key={group.key}>
+            <div key={group.key} role="group" aria-label={`Categoria: ${group.title}`}>
               {showGroupTitles && (
                 <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-quantum-fgMuted">{group.title}</p>
               )}
@@ -137,10 +140,10 @@ function CategoryPicker({ value, onChange, categories, search, onSearchChange }:
                   const isActive = value === cat.name;
                   return (
                     <button
-                      key={cat.id ?? cat.normalizedName} type="button" onClick={() => onChange(cat.name)}
+                      key={cat.id ?? cat.normalizedName} type="button" aria-pressed={isActive} onClick={() => onChange(cat.name)}
                       className={`flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-semibold border transition-colors duration-150 ${meta.color} ${isActive ? 'ring-2 ring-offset-1 ring-offset-slate-900 ring-white/20 scale-[1.03] shadow-md' : 'opacity-60 hover:opacity-90'}`}
                     >
-                      <span className="text-sm leading-none">{icon}</span>
+                      <span aria-hidden="true" className="text-sm leading-none">{icon}</span>
                       <span className="truncate">{cat.name}</span>
                       {isActive && <CheckCircle className="w-3 h-3 ml-auto shrink-0" />}
                     </button>
@@ -183,6 +186,8 @@ interface Props {
 export default function TransactionForm({ uid, onSave, editingTransaction, onCancelEdit, creditCards, keyboardSuspended = false }: Props) {
   const isEditing = Boolean(editingTransaction);
   const fieldId = useId();
+  const panelRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(panelRef);
   const {
     categories,
     loading: loadingCategories,
@@ -451,6 +456,10 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
       onClick={e => { if (e.target === e.currentTarget) onCancelEdit(); }}
     >
       <motion.div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={`${fieldId}-title`}
         variants={panelVariants} initial="hidden" animate="visible" exit="exit"
         className="relative w-full sm:max-w-lg bg-quantum-card border border-quantum-border rounded-t-3xl sm:rounded-2xl shadow-2xl max-h-[92dvh] overflow-y-auto overscroll-contain pb-[env(safe-area-inset-bottom)]"
         style={{ boxShadow: '0 8px 24px rgba(0,0,0,0.24)' }}
@@ -467,7 +476,7 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
               {isReceita ? <TrendingUp className="w-5 h-5 text-emerald-400" /> : <TrendingDown className="w-5 h-5 text-red-400" />}
             </div>
             <div>
-              <h2 className="text-base font-semibold text-quantum-fg leading-tight">{isEditing ? 'Editar Transação' : 'Nova Transação'}</h2>
+              <h2 id={`${fieldId}-title`} className="text-base font-semibold text-quantum-fg leading-tight">{isEditing ? 'Editar Transação' : 'Nova Transação'}</h2>
               {displayAmount && (
                 <span className={`text-sm font-semibold ${isReceita ? 'text-emerald-400' : 'text-red-400'}`}>
                   {isReceita ? '+' : '-'}{displayAmount}
@@ -475,7 +484,7 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
               )}
             </div>
           </div>
-          <button type="button" onClick={onCancelEdit} className="w-8 h-8 rounded-lg flex items-center justify-center text-quantum-fgMuted hover:text-quantum-fg hover:bg-quantum-bgSecondary transition-colors">
+          <button type="button" onClick={onCancelEdit} aria-label="Fechar formulário" className="w-8 h-8 rounded-lg flex items-center justify-center text-quantum-fgMuted hover:text-quantum-fg hover:bg-quantum-bgSecondary transition-colors">
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -501,11 +510,11 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
           </div>
 
           <div>
-            <label className="flex items-center justify-between text-xs font-semibold text-quantum-fgMuted mb-2">
-              <span className="flex items-center gap-1.5"><FileText className="w-3 h-3" /> Descrição</span>
+            <div className="flex items-center justify-between text-xs font-semibold text-quantum-fgMuted mb-2">
+              <label htmlFor={`${fieldId}-description`} className="flex items-center gap-1.5"><FileText className="w-3 h-3" /> Descrição</label>
               <span className={descLen > 80 ? 'text-amber-400' : 'text-quantum-fgMuted'}>{descLen}/100</span>
-            </label>
-            <input ref={descRef} type="text" name="description" value={formData.description} onChange={handleChange}
+            </div>
+            <input ref={descRef} id={`${fieldId}-description`} type="text" name="description" value={formData.description} onChange={handleChange}
               maxLength={100} placeholder="Ex: Supermercado Extra" className="input-quantum w-full" />
           </div>
 
@@ -533,6 +542,7 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
             <div>
               <button
                 type="button"
+                aria-pressed={installmentMode}
                 onClick={() => { setInstallmentMode(prev => !prev); setError(''); }}
                 className={`flex items-center gap-2 text-xs font-semibold rounded-lg px-3 py-2 border transition-colors w-full ${installmentMode ? 'bg-blue-500/15 border-blue-500/40 text-blue-300' : 'border-quantum-border text-quantum-fgMuted hover:text-quantum-fg hover:bg-quantum-bgSecondary'}`}
               >
@@ -585,12 +595,12 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
           )}
 
           <div>
-            <label className="flex items-center gap-1.5 text-xs font-semibold text-quantum-fgMuted mb-2">
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-quantum-fgMuted mb-2">
               <Tag className="w-3 h-3" /> Categoria
               <span className="ml-auto text-quantum-fgMuted normal-case text-xs">
                 {loadingCategories ? 'Carregando…' : `${getCategoryMeta(formData.category).emoji} ${formData.category}`}
               </span>
-            </label>
+            </div>
             <CategoryPicker
               value={formData.category}
               onChange={v => setField('category', v)}
@@ -643,6 +653,7 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
                         if (e.key === 'Escape') { e.stopPropagation(); setNewCatMode(false); setNewCatName(''); }
                       }}
                       placeholder="Nome da categoria…"
+                      aria-label="Nome da nova categoria"
                       maxLength={40}
                       className="input-quantum flex-1 text-xs py-1.5"
                     />
@@ -652,6 +663,7 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
                       disabled={!newCatName.trim() || loadingCategories}
                       className="px-2.5 py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/30 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                       title="Confirmar"
+                      aria-label="Criar categoria"
                     >
                       <CheckCircle className="w-3.5 h-3.5" />
                     </button>
@@ -660,6 +672,7 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
                       onClick={() => { setNewCatMode(false); setNewCatName(''); }}
                       className="px-2.5 py-1.5 rounded-lg bg-quantum-bgSecondary border border-quantum-border text-quantum-fgMuted hover:text-quantum-fg transition-colors"
                       title="Cancelar"
+                      aria-label="Cancelar nova categoria"
                     >
                       <X className="w-3.5 h-3.5" />
                     </button>
