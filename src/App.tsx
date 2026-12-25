@@ -52,13 +52,11 @@ import LoginScreen from './components/LoginScreen';
 import DashboardContent from './components/DashboardContent';
 import { getDashboardCommitmentsCoverage } from './components/dashboard/dashboardCommitmentsCoverage';
 import TransactionForm from './features/transactions/TransactionForm';
-import TransferForm from './features/transactions/TransferForm';
 import RuleFromEditPrompt, { type RuleFromEditChoice } from './features/transactions/RuleFromEditPrompt';
 import type { CategoryChange } from './features/transactions/cards/ChangeCategorySheet';
 import { ruleOfferFromEdit, type RuleOffer } from './features/transactions/ruleFromEdit';
 import { CHAT_NOTICE_HEIGHT, CHAT_PANEL_POSITION } from './features/ai-chat/chatPanelLayout';
 import { ConversationMemory } from './features/ai-chat/ConversationMemory';
-import CategorySettings from './components/CategorySettings';
 import { OnboardingWizard } from './components/onboarding/OnboardingWizard';
 import { AiConsentGate } from './components/AiConsentGate';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -117,6 +115,9 @@ const AIAssistantChat   = lazy(() =>
 const AccountsManager   = lazy(() => import('./features/transactions/AccountsManager'));
 const CreditCardManager = lazy(() => import('./features/transactions/CreditCardManager'));
 const BillsPage         = lazy(() => import('./features/bills/BillsPage'));
+// Abertas por botão: fora do carregamento inicial.
+const CategorySettings = lazy(() => import('./components/CategorySettings'));
+const TransferForm = lazy(() => import('./features/transactions/TransferForm'));
 const RecurringManager  = lazy(() => import('./components/RecurringManager'));
 const QuantumAIPage     = lazy(() => import('./components/QuantumAIPage'));
 const HistoryPage       = lazy(() => import('./components/HistoryPage'));
@@ -843,12 +844,14 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
 
       {isSettingsOpen && (
         <ErrorBoundary label="Configurações">
-          <CategorySettings
-            uid={safeUID}
-            onClose={() => setIsSettingsOpen(false)}
-            transactions={transactions}
-            onRecategorize={(ids, category) => bulkUpdateTransactions(ids, { category })}
-          />
+          <Suspense fallback={null}>
+            <CategorySettings
+              uid={safeUID}
+              onClose={() => setIsSettingsOpen(false)}
+              transactions={transactions}
+              onRecategorize={(ids, category) => bulkUpdateTransactions(ids, { category })}
+            />
+          </Suspense>
         </ErrorBoundary>
       )}
       {!isPrivacyMode && (isAIChatOpen && !aiConsentLoading && !aiConsentGranted ? (
@@ -933,12 +936,14 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
         />
       )}
       {isTransferFormOpen && (
-        <TransferForm
-          uid={safeUID}
-          accounts={accounts}
-          initialValues={transferInitialValues}
-          onClose={() => { setIsTransferFormOpen(false); setTransferInitialValues({}); }}
-        />
+        <Suspense fallback={null}>
+          <TransferForm
+            uid={safeUID}
+            accounts={accounts}
+            initialValues={transferInitialValues}
+            onClose={() => { setIsTransferFormOpen(false); setTransferInitialValues({}); }}
+          />
+        </Suspense>
       )}
     </div>
   );
