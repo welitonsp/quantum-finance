@@ -43,6 +43,7 @@ import Header from './components/Header';
 import { AppShell } from './shared/components/layout/AppShell';
 import { MobileBottomNav } from './shared/components/layout/MobileBottomNav';
 import { TopTabs } from './shared/components/layout/TopTabs';
+import { useDialogFocus } from './shared/lib/useDialogFocus';
 import { ProjectionSwitch } from './features/simulation/ProjectionSwitch';
 import { PAGE_NAMES } from './shared/config/pageNames';
 import { LoadingPage } from './shared/components/ui';
@@ -167,6 +168,8 @@ interface ConfirmDeleteModalProps {
 }
 const ConfirmDeleteModal = ({ transaction, onCancel, onConfirm }: ConfirmDeleteModalProps) => {
   const cancelRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(panelRef, transaction !== null);
   useEffect(() => { if (transaction) cancelRef.current?.focus(); }, [transaction]);
   useEffect(() => {
     if (!transaction) return;
@@ -176,16 +179,16 @@ const ConfirmDeleteModal = ({ transaction, onCancel, onConfirm }: ConfirmDeleteM
   }, [transaction, onCancel]);
   if (!transaction) return null;
   return (
-    <div role="dialog" aria-modal="true" className="fixed inset-0 z-[100] flex items-center justify-center bg-quantum-bg/80 backdrop-blur-sm p-4 animate-in fade-in duration-200">
+    <div ref={panelRef} role="alertdialog" aria-modal="true" aria-labelledby="confirm-delete-title" aria-describedby="confirm-delete-text" className="fixed inset-0 z-[100] flex items-center justify-center bg-quantum-bg/80 backdrop-blur-sm p-4 animate-in fade-in duration-200">
       <div className="bg-quantum-card w-full max-w-md rounded-3xl p-6 shadow-2xl border border-quantum-border zoom-in-95">
         <div className="flex items-center gap-4 mb-4">
           <div className="p-3 bg-red-500/20 text-red-500 rounded-2xl"><AlertTriangle /></div>
           <div>
-            <h3 className="text-lg font-semibold text-quantum-fg">Apagar registro?</h3>
+            <h2 id="confirm-delete-title" className="text-lg font-semibold text-quantum-fg">Apagar registro?</h2>
             <p className="text-sm text-quantum-fgMuted">Esta ação não pode ser desfeita.</p>
           </div>
         </div>
-        <div className="bg-quantum-bg p-3 rounded-xl mb-6 border border-quantum-border">
+        <div id="confirm-delete-text" className="bg-quantum-bg p-3 rounded-xl mb-6 border border-quantum-border">
           <p className="text-sm font-semibold truncate text-quantum-fg">"{transaction.description}"</p>
         </div>
         <div className="flex justify-end gap-3">
