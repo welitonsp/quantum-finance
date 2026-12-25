@@ -1,6 +1,6 @@
 # Quantum Finance — Pendências
 
-**Este é o único documento com o que falta.** Atualizado em 24/12/2026, conferido contra o código, os PRs até o #1161 e o banco de produção (só leitura). Item concluído sai daqui no mesmo PR e o registro vai para o [histórico](HISTORICO-PENDENCIAS.md). Os outros documentos do repositório explicam regras e critérios, mas não mantêm lista própria.
+**Este é o único documento com o que falta.** Atualizado em 25/12/2026, conferido contra o código, os PRs até o #1161 e o banco de produção (só leitura). Item concluído sai daqui no mesmo PR e o registro vai para o [histórico](HISTORICO-PENDENCIAS.md). Os outros documentos do repositório explicam regras e critérios, mas não mantêm lista própria.
 
 ## 1. Com o dono
 
@@ -25,6 +25,10 @@
 
 Nada aqui impede o uso. A ordem é a sugerida.
 
+- [ ] **Plano de segurança e controles (auditoria de 25/12):** o que fazer e como conferir está no [guia](audit/PLANO-DE-ACAO-SEGURANCA.md). Não publicar detalhes dos achados aqui.
+  - [ ] Onda 1: PS01 Continuidade (é o item Backup acima, na ordem que o dono decidir), PS02 Privacidade na IA, PS08 Interfaces em uso.
+  - [ ] Onda 2: PS03 Sessões, PS04 Mudanças, PS05 Menor privilégio, PS09 Dependências.
+  - [ ] Onda 3: PS06 Monitoramento, PS07 Conciliação, PS10 Limites, PS11 Documentos, PS12 Ciclo de vida dos arquivos.
 - [ ] **Cópia de dados (EX02):** incluir as despesas de grupo do próprio titular e o contador de uso da IA.
 - [ ] **SMS do cartão, parcela e estorno:** reconhecer os dois formatos, depois que chegarem os textos reais.
 - [ ] **Imposto de Renda (TX01):** imposto mínimo de altas rendas, regras de 2027 (sem tabela publicada na conferência de 23/12), arredondamento oficial (TAX-004) e conciliação com comprovantes de várias fontes. Critérios em [Quantum Tax Advisor](product/QUANTUM-TAX-ADVISOR.md).
