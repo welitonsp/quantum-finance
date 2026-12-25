@@ -1,21 +1,9 @@
 name: Supabase local (MFA)
 
+# Roda em todo PR, sem filtro de caminho: é verificação obrigatória da main.
 on:
   pull_request:
-    paths:
-      - .github/workflows/supabase-mfa-local.yml
-      - e2e/local-supabase/mfa.mjs
-      - e2e/local-supabase/mfa-ui.mjs
-      - e2e/local-supabase/core-flow.mjs
-      - src/features/transactions/**
-      - src/hooks/**
-      - src/shared/api/supabase/**
-      - src/shared/services/supabase/**
-      - src/components/LoginScreen.tsx
-      - src/features/settings/MfaPanelSupabase.tsx
-      - src/shared/auth/**
-      - supabase/migrations/**
-      - supabase/functions/quantum-ai/**
+    branches: [main]
 
 permissions:
   contents: read
