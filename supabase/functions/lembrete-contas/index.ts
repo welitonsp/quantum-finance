@@ -10,12 +10,16 @@
 //    que nenhum papel da API consegue ler;
 //  * só envia para serviços de aviso conhecidos (isPushServiceUrl);
 //  * log só com contagens e códigos.
-import { createClient } from 'npm:@supabase/supabase-js@2';
+import { createClient } from 'npm:@supabase/supabase-js@2.120.1';
 import { encryptPayload, generateVapidKeys, parseTarget, vapidHeader, type VapidKeys } from './webPush.ts';
 
 const APP_URL = 'https://quantum-finance-pi.vercel.app';
 /** Aviso parado há mais tempo que isto já não interessa. */
 const MAX_AGE_MS = 6 * 3600 * 1000;
+/** Teto de avisos por execução (hoje é um por usuário). Se encher, o log avisa. */
+const MAX_BATCH = 500;
+/** Formato do call_token gravado no banco: 64 hexadecimais. */
+const TOKEN_RE = /^[0-9a-f]{64}$/;
 
 function serverKey(): string {
   try {
@@ -36,12 +40,15 @@ const reply = (status: number, body: unknown) =>
 
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return reply(405, { error: 'method' });
+  // Pedido sem código no formato certo nem chega ao banco.
+  const callToken = req.headers.get('x-call-token') ?? '';
+  if (!TOKEN_RE.test(callToken)) return reply(401, { error: 'token' });
   const db = createClient(Deno.env.get('SUPABASE_URL') ?? '', serverKey(), { auth: { persistSession: false } });
   try {
     const { data: server, error } = await db.from('push_server')
       .select('call_token, vapid_public_key, vapid_private_jwk').single();
     if (error) throw new Error(`config_${error.code}`);
-    if (!await sameSecret(req.headers.get('x-call-token') ?? '', server.call_token)) return reply(401, { error: 'token' });
+    if (!await sameSecret(callToken, server.call_token)) return reply(401, { error: 'token' });
 
     if (!server.vapid_public_key) {
       const fresh = await generateVapidKeys();
@@ -58,9 +65,14 @@ Deno.serve(async (req) => {
     const keys: VapidKeys = { publicKey: server.vapid_public_key, privateJwk: server.vapid_private_jwk };
 
     // Marca antes de enviar: na dúvida, perde um aviso em vez de repetir.
+    const { data: waiting, error: waitingError } = await db.from('push_outbox').select('id')
+      .is('claimed_at', null).gt('created_at', new Date(Date.now() - MAX_AGE_MS).toISOString())
+      .order('created_at').limit(MAX_BATCH);
+    if (waitingError) throw new Error(`queue_${waitingError.code}`);
+    if (waiting?.length === MAX_BATCH) console.error('[lembrete-contas]', JSON.stringify({ op: 'queue', code: 'batch_full' }));
     const { data: queue, error: claimError } = await db.from('push_outbox')
       .update({ claimed_at: new Date().toISOString() })
-      .is('claimed_at', null).gt('created_at', new Date(Date.now() - MAX_AGE_MS).toISOString())
+      .in('id', (waiting ?? []).map(({ id }) => id)).is('claimed_at', null)
       .select('user_id, title, body, dedupe_key');
     if (claimError) throw new Error(`claim_${claimError.code}`);
 

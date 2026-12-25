@@ -29,7 +29,6 @@ const ALLOWED_EXCEPTIONS: Record<string, ExceptionRule[]> = {
   // Sink oficial de logs sanitizados
   'src/shared/lib/firebaseErrorHandling.ts': [{ method: 'warn' }],
   // Mensagem estática tolerável sem payload
-  'src/shared/lib/pdfParser.ts': [{ method: 'warn' }],
   // Log técnico de falha final de sincronização (sem PII)
   'src/hooks/useTransactions.ts': [{ 
     method: 'warn', 

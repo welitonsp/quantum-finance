@@ -54,6 +54,13 @@ jobs:
           key: firebase-emulators-${{ runner.os }}-${{ hashFiles('**/package-lock.json') }}
           restore-keys: firebase-emulators-${{ runner.os }}-
 
+      # O que vai para o app publicado: qualquer alerta moderado barra. O restante
+      # (ferramentas de teste e build) barra a partir de alto.
+      - name: App Security Audit (deny moderate+ em produção, high+ no resto)
+        run: |
+          npm audit --omit=dev --audit-level=moderate
+          npm audit --audit-level=high
+
       - name: TypeScript
         run: npm run typecheck
 

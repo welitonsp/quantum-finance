@@ -1,4 +1,5 @@
 import type { Transaction } from '../types/transaction';
+import { contextLabel, maskPersonalDescription } from './personalText';
 import { maskStatementNames } from './statementNames';
 import { getTransactionCentavos } from '../../utils/transactionUtils';
 
@@ -48,13 +49,21 @@ export function maskTransactions(transactions: Transaction[] = []): Transaction[
   return transactions.map(maskTransaction);
 }
 
-export function buildSafePromptRows(transactions: Array<Partial<Transaction>> = []) {
+/**
+ * Linhas para a IA. `chat`: só palavras conhecidas (a categoria já vai à parte).
+ * `categorize`: mantém a loja, sem nomes de pessoas nem assuntos sensíveis.
+ */
+export function buildSafePromptRows(
+  transactions: Array<Partial<Transaction>> = [],
+  use: 'chat' | 'categorize' = 'chat',
+) {
+  const reduce = use === 'chat' ? contextLabel : maskPersonalDescription;
   return transactions.map(tx => ({
     id:          tx.id,
     date:        tx.date        || '',
     value_cents: getTransactionCentavos(tx) ?? 0,
     type:        tx.type        || 'saida',
     category:    tx.category    || 'Outros',
-    description: maskPII(tx.description),
+    description: reduce(maskPII(tx.description)),
   }));
 }

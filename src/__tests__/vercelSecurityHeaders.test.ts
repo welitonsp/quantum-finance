@@ -26,18 +26,21 @@ describe('vercel.json — headers de segurança', () => {
     expect(csp).not.toMatch(/script-src[^;]*'unsafe-(inline|eval)'/);
   });
 
-  it('libera a busca do IPCA no IBGE e nada além da lista conhecida', () => {
+  it('libera só o projeto Supabase do app, a busca do IPCA no IBGE e nada além da lista conhecida', () => {
     const csp = header('Content-Security-Policy');
     const connect = csp.split(';').map((d) => d.trim()).find((d) => d.startsWith('connect-src')) ?? '';
+    // Trocou o projeto em .env.production? Troque também no vercel.json.
+    const url = /^VITE_SUPABASE_URL=(.+)$/m.exec(readFileSync(resolve(root, '.env.production'), 'utf8'))?.[1]?.trim() ?? '';
+    expect(url).toMatch(/^https:\/\/[a-z]+\.supabase\.co$/);
     expect(connect.split(/\s+/).slice(1).sort()).toEqual([
       "'self'",
-      'https://*.supabase.co',
       'https://api.pwnedpasswords.com',
       'https://apisidra.ibge.gov.br',
       'https://fonts.googleapis.com',
       'https://fonts.gstatic.com',
-      'wss://*.supabase.co',
-    ]);
+      url,
+      url.replace('https:', 'wss:'),
+    ].sort());
   });
 
   it('bloqueia iframe, plugins e base/form para outros sites', () => {

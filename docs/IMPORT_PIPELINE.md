@@ -114,7 +114,6 @@ success ──── (auto-close após 3s) ──▶  idle
 | `src/features/transactions/ImportButton.tsx` | Orquestrador principal: máquina de estados, deduplicação, dicionário local, cola os parsers e a IA |
 | `src/shared/lib/workers/parserWorker.ts` | Web Worker: parsers de CSV, OFX e PDF isolados do main thread |
 | `src/shared/lib/useParserWorker.ts` | Hook React: interface Promise-based para o Worker via `postMessage` / `onmessage` |
-| `src/shared/lib/pdfParser.ts` | Parser PDF standalone (usado também fora do Worker quando necessário) |
 | `src/utils/aiCategorize.ts` | Batch categorization: extrai descrições únicas, chama GeminiService, devolve mapa desc→cat |
 | `src/features/transactions/ReconciliationEngine.tsx` | UI de reconciliação: diff card, edição inline, badge `IA` nos itens categorizados |
 | `src/shared/schemas/financialSchemas.ts` | Zod schemas estritos para transações, contas, recorrências e cartões |

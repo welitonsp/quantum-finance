@@ -321,7 +321,7 @@ export default function DataPrivacyPanel({ uid }: Props) {
               <div>
                 <span className="text-sm font-medium text-quantum-fg">Processamento por IA</span>
                 <p className="text-xs text-quantum-fgMuted mt-0.5">
-                  Permite enviar suas perguntas, totais e lançamentos ao provedor de IA (Google Gemini) para o chat, os relatórios e a sugestão de categorias.
+                  Permite enviar suas perguntas, totais e lançamentos ao provedor de IA (Google Gemini ou, se ele não estiver configurado, OpenRouter) para o chat, os relatórios e a sugestão de categorias. Em planos gratuitos, o provedor pode usar esse conteúdo para melhorar os próprios serviços.
                 </p>
               </div>
             </label>

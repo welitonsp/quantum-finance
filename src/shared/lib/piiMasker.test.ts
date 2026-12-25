@@ -215,8 +215,7 @@ describe('buildSafePromptRows', () => {
   it('description no prompt está mascarada', () => {
     const tx = fakeTx({ description: 'CPF 123.456.789-09 pagamento' });
     const [row] = buildSafePromptRows([tx]);
-    expect(row!.description).toContain('[CPF]');
-    expect(row!.description).not.toContain('123.456.789');
+    expect(row!.description).toBe('CPF pagamento');
   });
 
   it('date ausente resulta em string vazia', () => {
