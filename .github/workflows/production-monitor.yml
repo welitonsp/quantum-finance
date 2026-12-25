@@ -1,9 +1,11 @@
 name: Monitor do app publicado
-# Confere de hora em hora se o app, o login, o banco e a função da IA respondem.
+# Confere, mais ou menos de hora em hora, se o app, o login, o banco e a função da IA respondem.
 # Só leitura e sem login. Em falha abre UMA issue; quando tudo volta, fecha.
 on:
   schedule:
-    - cron: '23 * * * *'
+    # O GitHub atrasa ou descarta agendamentos em horas cheias; três horários por
+    # hora aumentam a chance de ao menos um rodar. Quem nota a falta é o monitor-watch.
+    - cron: '7,27,47 * * * *'
   workflow_dispatch:
   pull_request:
     paths:

@@ -6,6 +6,15 @@
 
 **Fila operacional para Claude Code, Codex e revisores.** Corte em [6df9a65](https://github.com/welitonsp/quantum-finance/commit/6df9a65c7c84409a43dc4f278f8f00c3172afc76). Leia a [auditoria com evidências e testes](audit/REVISAO-2026-12-15.md) e o [inventário](audit/inventario-2026-12-15.csv). Esta fila prevalece sobre as ordens e estados anteriores no mesmo arquivo. O histórico conserva os critérios de domínio que ainda se aplicam.
 
+**Melhorias de segurança de 25/12.** Itens do [plano](audit/PLANO-DE-ACAO-SEGURANCA.md) que não dependiam do dono; o restante está em [Pendências](PENDENCIAS.md).
+
+- **PS02 Privacidade na IA:** menos texto enviado e provedores informados na tela do consentimento ([#1167](https://github.com/welitonsp/quantum-finance/pull/1167)).
+- **PS03 Sessões, parte do app:** sair dos outros aparelhos e código do autenticador a cada 30 dias ([#1170](https://github.com/welitonsp/quantum-finance/pull/1170)).
+- **PS04 Mudanças, parte dos testes, e PS09 Dependências:** testes do banco e do login em todo PR, bibliotecas atualizadas e versões fixas ([#1168](https://github.com/welitonsp/quantum-finance/pull/1168)).
+- **PS10 Limites:** tamanho e lote iguais em importações e funções ([#1169](https://github.com/welitonsp/quantum-finance/pull/1169)).
+- **PS07 Conciliação, aviso, e PS12 Arquivos:** tela Hoje avisa quando falta conferir o mês; comprovantes saem junto com a conta ([#1171](https://github.com/welitonsp/quantum-finance/pull/1171)).
+- **PS06 Monitoramento e PS11 Documentos:** vigia dos monitores e documentos de segurança, acessos, dados e incidentes refeitos para Supabase e Vercel (este PR).
+
 **Entregas de 23 e 24/12 (#1131 a #1163), todas publicadas.** Testes e detalhes estão em cada PR.
 
 - **Contas a pagar:** situação e lembrete no celular ([#1134](https://github.com/welitonsp/quantum-finance/pull/1134)), contas que se repetem achadas no histórico ([#1136](https://github.com/welitonsp/quantum-finance/pull/1136), [#1137](https://github.com/welitonsp/quantum-finance/pull/1137)) e tela única com as despesas fixas ([#1138](https://github.com/welitonsp/quantum-finance/pull/1138)).

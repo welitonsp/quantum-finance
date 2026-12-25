@@ -26,9 +26,9 @@
 Nada aqui impede o uso. A ordem é a sugerida.
 
 - [ ] **Plano de segurança e controles (auditoria de 25/12):** o que fazer e como conferir está no [guia](audit/PLANO-DE-ACAO-SEGURANCA.md). Não publicar detalhes dos achados aqui.
-  - [ ] Onda 1: PS01 Continuidade (é o item Backup acima, na ordem que o dono decidir), PS02 Privacidade na IA, PS08 Interfaces em uso.
-  - [ ] Onda 2: PS03 Sessões, PS04 Mudanças, PS05 Menor privilégio, PS09 Dependências.
-  - [ ] Onda 3: PS06 Monitoramento, PS07 Conciliação, PS10 Limites, PS11 Documentos, PS12 Ciclo de vida dos arquivos.
+  - [ ] **Com o dono:** PS01 Continuidade (é o item Backup acima), PS08 Interfaces em uso, conferir o mês em cada conta quando a tela Hoje avisar (PS07), dizer quem fará a revisão separada (PS04) e fazer uma simulação curta de incidente (PS11).
+  - [ ] **Com autorização para o banco:** PS05 Menor privilégio e a parte de PS03 Sessões que fica no servidor.
+  - [ ] **Comprovar com o tempo:** PS06 Monitoramento, com sete dias de execuções no ritmo combinado.
 - [ ] **Cópia de dados (EX02):** incluir as despesas de grupo do próprio titular e o contador de uso da IA.
 - [ ] **SMS do cartão, parcela e estorno:** reconhecer os dois formatos, depois que chegarem os textos reais.
 - [ ] **Imposto de Renda (TX01):** imposto mínimo de altas rendas, regras de 2027 (sem tabela publicada na conferência de 23/12), arredondamento oficial (TAX-004) e conciliação com comprovantes de várias fontes. Critérios em [Quantum Tax Advisor](product/QUANTUM-TAX-ADVISOR.md).
