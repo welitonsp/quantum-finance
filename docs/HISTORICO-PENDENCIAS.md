@@ -20,9 +20,6 @@
 **Melhorias de código de 25/12.** Lista autorizada pelo dono; o que falta está em [Pendências](PENDENCIAS.md).
 
 - **Cópia de dados, EX02, grupos:** a cópia leva os grupos, a participação, as despesas pagas pelo titular e as cotas dele, sem nome, e-mail ou valor de outras pessoas (este PR).
-
-**Melhorias de código de 25/12.** Lista autorizada pelo dono; o que falta está em [Pendências](PENDENCIAS.md).
-
 - **Ação de 1 Toque:** depois de recarregar ou em outro aparelho, a conta já lançada aparece com «Concluir», sem criar outro lançamento (este PR).
 
 **Entregas de 23 e 24/12 (#1131 a #1163), todas publicadas.** Testes e detalhes estão em cada PR.
