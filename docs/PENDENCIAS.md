@@ -28,7 +28,7 @@ Nada aqui impede o uso. A ordem é a sugerida.
 - [ ] **Plano de segurança e controles (auditoria de 25/12):** o que fazer e como conferir está no [guia](audit/PLANO-DE-ACAO-SEGURANCA.md). Não publicar detalhes dos achados aqui.
   - [ ] **Com o dono:** PS01 Continuidade (é o item Backup acima), conferir o mês em cada conta quando a tela Hoje avisar (PS07), marcar os testes do banco, do login e a análise de código como obrigatórios na `main` e dizer quem fará a revisão separada (PS04) e fazer uma simulação curta de incidente (PS11).
   - [ ] **Comprovar com o tempo:** PS06 Monitoramento, com sete dias de execuções no ritmo combinado.
-- [ ] **Cópia de dados (EX02):** incluir as despesas de grupo do próprio titular e o contador de uso da IA.
+- [ ] **Cópia de dados (EX02):** incluir o contador de uso da IA. O app ainda não pode ler essa tabela; falta liberar a leitura da própria linha no banco.
 - [ ] **SMS do cartão, parcela e estorno:** reconhecer os dois formatos, depois que chegarem os textos reais.
 - [ ] **Imposto de Renda (TX01):** imposto mínimo de altas rendas, regras de 2027 (sem tabela publicada na conferência de 23/12), arredondamento oficial (TAX-004) e conciliação com comprovantes de várias fontes. Critérios em [Quantum Tax Advisor](product/QUANTUM-TAX-ADVISOR.md).
 - [ ] **Rotinas automáticas ainda sem prova:**

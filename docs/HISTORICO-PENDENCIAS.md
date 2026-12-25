@@ -20,6 +20,7 @@
 **Melhorias de código de 25/12.** Lista autorizada pelo dono; o que falta está em [Pendências](PENDENCIAS.md).
 
 - **Movimentações com teclado e leitor de tela ([#987](https://github.com/welitonsp/quantum-finance/issues/987)):** lista por dia com títulos, tipo do valor por extenso, anúncio do que a busca encontrou e da seleção, janelas com nome, foco preso e devolvido, rótulos no formulário. Coberto por `31-movimentacoes-leitor-de-tela.spec.ts`; a leitura em voz alta num aparelho real não foi feita.
+- **Cópia de dados, EX02, grupos:** a cópia leva os grupos, a participação, as despesas pagas pelo titular e as cotas dele, sem nome, e-mail ou valor de outras pessoas (este PR).
 
 **Entregas de 23 e 24/12 (#1131 a #1163), todas publicadas.** Testes e detalhes estão em cada PR.
 
