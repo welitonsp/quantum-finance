@@ -16,7 +16,7 @@ export function GroupHeader({ label, count, totalInCents, totalOutCents, netCent
   const partial = showNet ? 'hidden sm:inline' : '';
   return (
     <div className="flex items-center gap-3 py-2 px-1">
-      <span className="text-xs font-semibold text-quantum-fg whitespace-nowrap">{label}</span>
+      <h3 className="text-xs font-semibold text-quantum-fg whitespace-nowrap">{label}</h3>
       <div className="flex-1 h-px bg-quantum-border" />
       <span className="hidden sm:inline text-xs text-quantum-fgMuted whitespace-nowrap">{count} {count === 1 ? 'lançamento' : 'lançamentos'}</span>
       {totalInCents > 0 && (

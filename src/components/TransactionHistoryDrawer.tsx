@@ -6,6 +6,7 @@ import { useTransactionHistory, type TransactionHistoryView } from '../hooks/use
 import type { Transaction } from '../shared/types/transaction';
 import { fromCentavos } from '../shared/types/money';
 import { formatCurrency } from '../utils/formatters';
+import { useDialogFocus } from '../shared/lib/useDialogFocus';
 
 interface Props {
   isOpen: boolean;
@@ -175,6 +176,7 @@ function Drawer({ uid, transaction, onClose }: Omit<Props, 'isOpen'>) {
   const transactionId = transaction?.id;
   const { events, loading, error } = useTransactionHistory(uid, transactionId);
   const panelRef = useRef<HTMLElement | null>(null);
+  useDialogFocus(panelRef);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
