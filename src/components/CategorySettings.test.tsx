@@ -26,10 +26,10 @@ const h = vi.hoisted(() => ({
 }));
 
 vi.mock('../hooks/useCategories', async () => {
-  const { ALLOWED_CATEGORIES } = await vi.importActual<typeof import('../shared/schemas/financialSchemas')>(
-    '../shared/schemas/financialSchemas',
+  const { DEFAULT_CATEGORY_CATALOG } = await vi.importActual<typeof import('../shared/data/categoryCatalog')>(
+    '../shared/data/categoryCatalog',
   );
-  const categories = ALLOWED_CATEGORIES.map(name => ({
+  const categories = DEFAULT_CATEGORY_CATALOG.map(({ name }) => ({
     id: `default-${name}`, uid: 'u1', name, normalizedName: name.toLowerCase(),
     type: 'ambos' as const, color: '#64748b', isDefault: true, isActive: true,
   }));
@@ -37,6 +37,7 @@ vi.mock('../hooks/useCategories', async () => {
     categories,
     loading: false,
     addCategory: vi.fn(),
+    updateCategory: vi.fn(),
     renameCategory: vi.fn(),
     deleteCategory: vi.fn(),
   }) };
@@ -284,7 +285,7 @@ describe('CategorySettings — sugestões para Diversos', () => {
 
     const button = screen.getByRole('button', { name: 'Criar regra' });
     // Sem histórico, a categoria vem do dicionário; a pessoa pode trocar.
-    expect(screen.getByLabelText('Categoria para Posto Shell 01')).toHaveValue('Transporte');
+    expect(screen.getByLabelText('Categoria para Posto Shell 01')).toHaveValue('Combustível');
     fireEvent.change(screen.getByLabelText('Categoria para Posto Shell 01'), { target: { value: 'Viagem' } });
     fireEvent.click(button);
     await waitFor(() => expect(h.addRule).toHaveBeenCalledWith('posto shell', 'Viagem'));

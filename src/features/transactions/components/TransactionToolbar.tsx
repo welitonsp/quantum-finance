@@ -1,6 +1,8 @@
 // src/features/transactions/components/TransactionToolbar.tsx
 // Barra de filtros, busca, ordenação, tabs e exportação
 import { useEffect, useId, useRef, useState, type RefObject } from 'react';
+import CategoryOptions from '../../../shared/components/CategoryOptions';
+import type { GroupedCategoryLike } from '../../../shared/data/categoryCatalog';
 import toast from 'react-hot-toast';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -67,6 +69,8 @@ interface TransactionToolbarProps {
   valueMax: string;
   setValueMax: (v: string) => void;
   categoryOptions: string[];
+  /** Categorias da pessoa, para separar as opções por grupo. */
+  categoryGroups?: ReadonlyArray<GroupedCategoryLike>;
   catCounts: Record<string, number>;
 
   // Risk filter
@@ -162,6 +166,7 @@ export function TransactionToolbar({
   valueMax,
   setValueMax,
   categoryOptions,
+  categoryGroups,
   catCounts,
   filterRisk,
   setFilterRisk,
@@ -543,9 +548,11 @@ export function TransactionToolbar({
                     className="input-quantum pl-9 py-2 text-xs appearance-none"
                   >
                     <option value="">Todas as categorias</option>
-                    {categoryOptions.map(c => (
-                      <option key={c} value={c}>{c} ({catCounts[c] ?? 0})</option>
-                    ))}
+                    <CategoryOptions
+                      names={categoryOptions}
+                      categories={categoryGroups}
+                      label={c => `${c} (${catCounts[c] ?? 0})`}
+                    />
                   </select>
                 </div>
 
@@ -562,9 +569,7 @@ export function TransactionToolbar({
                       className="input-quantum pl-9 py-2 text-xs appearance-none border-blue-500/30 focus:border-blue-500/60"
                     >
                       <option value="">Todas (servidor)</option>
-                      {categoryOptions.map(c => (
-                        <option key={c} value={c}>{c}</option>
-                      ))}
+                      <CategoryOptions names={categoryOptions} categories={categoryGroups} />
                     </select>
                   </div>
                 )}

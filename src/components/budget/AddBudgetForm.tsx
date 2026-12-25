@@ -1,4 +1,6 @@
 import { useState, useId, type FormEvent } from 'react';
+import CategoryOptions from '../../shared/components/CategoryOptions';
+import type { GroupedCategoryLike } from '../../shared/data/categoryCatalog';
 import { motion } from 'framer-motion';
 import { Plus, X } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -11,11 +13,13 @@ import { MONTH_OPTIONS } from './budgetDisplay';
 interface AddFormProps {
   /** Categorias de despesa do usuário (padrão + criadas), só os nomes. */
   categories: string[];
+  /** Categorias da pessoa, para separar as opções por grupo. */
+  categoryGroups?: ReadonlyArray<GroupedCategoryLike>;
   onAdd:    (data: BudgetWriteData) => Promise<void>;
   onClose:  () => void;
 }
 
-export function AddForm({ categories, onAdd, onClose }: AddFormProps) {
+export function AddForm({ categories, categoryGroups, onAdd, onClose }: AddFormProps) {
   const [category, setCategory] = useState('');
   const [amount,   setAmount]   = useState('');
   const [month,    setMonth]    = useState(currentMonthStr());
@@ -74,9 +78,7 @@ export function AddForm({ categories, onAdd, onClose }: AddFormProps) {
               required
             >
               <option value="">— Selecionar —</option>
-              {categories.map(c => (
-                <option key={c} value={c}>{c}</option>
-              ))}
+              <CategoryOptions names={categories} categories={categoryGroups} />
             </select>
           </div>
 

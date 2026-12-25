@@ -435,6 +435,7 @@ export default function TransactionsManager({
         valueMax={valueMax}
         setValueMax={setValueMax}
         categoryOptions={categoryOptions}
+        categoryGroups={categories}
         catCounts={catCounts}
         filterRisk={filterRisk}
         setFilterRisk={setFilterRisk}
@@ -553,6 +554,7 @@ export default function TransactionsManager({
         transactions={transactions}
         filtered={filtered}
         categoryOptions={bulkCategoryOptions}
+        categoryGroups={categories}
         mixedDirections={bulkDirections.size > 1}
         allFilteredSelected={allFilteredSelected}
         allTransactionsSelected={allTransactionsSelected}

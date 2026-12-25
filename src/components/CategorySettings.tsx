@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import CategoryOptions from '../shared/components/CategoryOptions';
 import {
   X, Plus, Trash2, Settings, Tag, Search, Loader2, ArrowRight, Lightbulb, ChevronLeft, ChevronRight,
   LayoutGrid, Wand2, Palette, Bell, ShieldCheck, Lock, Database, Wallet, CreditCard, CalendarClock, Landmark,
@@ -107,6 +108,7 @@ export default function CategorySettings({
     categories,
     loading: categoriesLoading,
     addCategory,
+    updateCategory,
     renameCategory,
     deleteCategory,
   } = useCategories(uid);
@@ -433,9 +435,7 @@ export default function CategorySettings({
               <select aria-label="Categoria da regra" value={category} onChange={e => setCategory(e.target.value)}
                 className={`${inputClass} appearance-none cursor-pointer`}>
                 <option value="" className="text-quantum-fgMuted">Selecionar Categoria...</option>
-                {CATEGORIES.map(cat => (
-                  <option key={cat} value={cat} className="bg-quantum-card text-quantum-fg">{cat}</option>
-                ))}
+                <CategoryOptions names={CATEGORIES} categories={categories} optionClassName="bg-quantum-card text-quantum-fg" />
               </select>
             </div>
 
@@ -486,9 +486,11 @@ export default function CategorySettings({
                         className={`${inputClass} appearance-none cursor-pointer`}
                       >
                         <option value="">Escolher categoria...</option>
-                        {CATEGORIES.filter(cat => cat !== 'Diversos').map(cat => (
-                          <option key={cat} value={cat} className="bg-quantum-card text-quantum-fg">{cat}</option>
-                        ))}
+                        <CategoryOptions
+                          names={CATEGORIES.filter(cat => cat !== 'Diversos')}
+                          categories={categories}
+                          optionClassName="bg-quantum-card text-quantum-fg"
+                        />
                       </select>
                     </div>
                     <div className="md:col-span-3">
@@ -588,6 +590,7 @@ export default function CategorySettings({
             categories={categories}
             loading={categoriesLoading}
             addCategory={addCategory}
+            changeGroup={(categoryId, groupKey) => updateCategory(categoryId, { groupKey })}
             renameCategory={renameCategory}
             deleteCategory={deleteCategory}
             onBusyChange={setManagerBusy}

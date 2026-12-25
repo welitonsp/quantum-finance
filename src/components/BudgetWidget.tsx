@@ -212,6 +212,7 @@ export default function BudgetWidget({ uid, transactions, historyComplete = fals
                 {showAdd && (
                   <AddForm
                     categories={budgetCategories}
+                    categoryGroups={categories}
                     onAdd={async data => { await addBudget(data); }}
                     onClose={() => setShowAdd(false)}
                   />

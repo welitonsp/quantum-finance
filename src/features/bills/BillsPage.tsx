@@ -185,7 +185,7 @@ export default function BillsPage({ uid, accounts, creditCards, transactions, on
       {view === 'mes' && <ReminderCard uid={uid} />}
 
       <BottomSheet open={sheet?.mode === 'new'} onClose={close} title="Nova conta">
-        <BillForm categories={categoryNames} accounts={payingAccounts} cards={activeCards} onDone={close}
+        <BillForm categories={categoryNames} categoryGroups={categories} accounts={payingAccounts} cards={activeCards} onDone={close}
           onSave={async task => { await addRecurring(task); await refresh(); }} />
       </BottomSheet>
       <BottomSheet open={sheet?.mode === 'pay'} onClose={close} title="Registrar pagamento">

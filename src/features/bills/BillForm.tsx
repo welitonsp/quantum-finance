@@ -1,4 +1,6 @@
 import { useId, useState, type FormEvent } from 'react';
+import CategoryOptions from '../../shared/components/CategoryOptions';
+import type { GroupedCategoryLike } from '../../shared/data/categoryCatalog';
 import toast from 'react-hot-toast';
 import { todayLocalISO } from '../../shared/lib/txDate';
 import { fromCentavos, toCentavos, type Centavos } from '../../shared/types/money';
@@ -7,6 +9,8 @@ import { modulePrimaryButton } from '../../shared/components/ui/ModuleLayout';
 
 interface Props {
   categories: string[];
+  /** Categorias da pessoa, para separar as opções por grupo. */
+  categoryGroups?: ReadonlyArray<GroupedCategoryLike>;
   accounts: Account[];
   cards: CreditCard[];
   onSave: (task: Omit<RecurringTask, 'id'>) => Promise<unknown>;
@@ -36,7 +40,7 @@ const METHOD_HINT: Record<Method, string> = {
   cartao: 'O app lança sozinho na fatura do cartão escolhido.',
 };
 
-export function BillForm({ categories, accounts, cards, onSave, onDone }: Props) {
+export function BillForm({ categories, categoryGroups, accounts, cards, onSave, onDone }: Props) {
   const id = useId();
   const [description, setDescription] = useState('');
   const [value, setValue] = useState('');
@@ -141,7 +145,7 @@ export function BillForm({ categories, accounts, cards, onSave, onDone }: Props)
         </label>
         <label className={labelClass}>Categoria
           <select value={chosenCategory} onChange={e => setCategory(e.target.value)} className={fieldClass}>
-            {categories.map(c => <option key={c} value={c}>{c}</option>)}
+            <CategoryOptions names={categories} categories={categoryGroups} />
           </select>
         </label>
       </div>

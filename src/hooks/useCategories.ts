@@ -1,7 +1,9 @@
 import { useCallback, useMemo } from 'react';
-import { DEFAULT_CATEGORY_TYPES } from '../utils/categoryDirection';
 import { useCategoryStoreSupabase } from './supabase/useCategoriesSupabase';
-import { ALLOWED_CATEGORIES } from '../shared/schemas/financialSchemas';
+import {
+  DEFAULT_CATEGORY_CATALOG, NEUTRAL_CATEGORY_COLOR, OTHER_GROUP, categoryGroupByKey, isCategoryGroupKey,
+  type CategoryGroupKey,
+} from '../shared/data/categoryCatalog';
 import {
   normalizeCategoryName,
   userCategorySchema,
@@ -13,8 +15,8 @@ interface UseCategoriesReturn {
   categories: UserCategory[];
   loading: boolean;
   error: Error | null;
-  addCategory: (name: string, type?: CategoryType) => Promise<UserCategory>;
-  updateCategory: (categoryId: string, data: Partial<Pick<UserCategory, 'name' | 'type' | 'color' | 'icon' | 'isActive'>>) => Promise<void>;
+  addCategory: (name: string, type?: CategoryType, groupKey?: CategoryGroupKey) => Promise<UserCategory>;
+  updateCategory: (categoryId: string, data: Partial<Pick<UserCategory, 'name' | 'type' | 'color' | 'icon' | 'groupKey' | 'isActive'>>) => Promise<void>;
   deactivateCategory: (categoryId: string) => Promise<void>;
   /** Renomeia e leva o novo nome a lançamentos, recorrentes, regras e orçamentos. */
   renameCategory: (categoryId: string, newName: string) => Promise<CategoryMoveResult>;
@@ -33,7 +35,7 @@ export interface CategoryMoveResult {
 
 /** Campos gravados de uma categoria do usuário (sem id/uid/timestamps). */
 export type CategoryWritePayload = Omit<UserCategory, 'id' | 'uid' | 'createdAt' | 'updatedAt'>;
-export type CategoryPatch = Partial<Pick<UserCategory, 'name' | 'normalizedName' | 'type' | 'color' | 'icon' | 'isActive'>>;
+export type CategoryPatch = Partial<Pick<UserCategory, 'name' | 'normalizedName' | 'type' | 'color' | 'icon' | 'groupKey' | 'isActive'>>;
 
 /** Camada de armazenamento das categorias do usuário. */
 export interface CategoryStore {
@@ -52,48 +54,18 @@ export interface CategoryStore {
   deleteCategoryMovingTo: (categoryId: string, moveTo: string) => Promise<CategoryMoveResult>;
 }
 
-const DEFAULT_META: Record<string, { color: string; icon: string }> = {
-  'Alimentação':    { color: '#f59e0b', icon: '🛒' },
-  'Restaurantes':   { color: '#fb923c', icon: '🍽️' },
-  'Contas da Casa': { color: '#0ea5e9', icon: '💡' },
-  'Tarifas Bancárias': { color: '#dc2626', icon: '🏦' },
-  'Seguros':        { color: '#6366f1', icon: '🛡️' },
-  'Cuidados Pessoais': { color: '#d946ef', icon: '💇' },
-  'Filhos':         { color: '#f472b6', icon: '🧸' },
-  'Pets':           { color: '#a16207', icon: '🐾' },
-  'Viagem':         { color: '#0891b2', icon: '✈️' },
-  'Presentes/Doações': { color: '#e11d48', icon: '🎁' },
-  'Pagamento de Fatura': { color: '#475569', icon: '💳' },
-  '13º Salário':    { color: '#059669', icon: '💰' },
-  'Aluguel Recebido': { color: '#65a30d', icon: '🏘️' },
-  'Reembolso':      { color: '#0d9488', icon: '↩️' },
-  'Transporte':     { color: '#3b82f6', icon: '🚗' },
-  'Assinaturas':    { color: '#8b5cf6', icon: '📱' },
-  'Educação':       { color: '#06b6d4', icon: '📚' },
-  'Saúde':          { color: '#f43f5e', icon: '❤️' },
-  'Moradia':        { color: '#eab308', icon: '🏠' },
-  'Impostos/Taxas': { color: '#ef4444', icon: '📋' },
-  'Lazer':          { color: '#ec4899', icon: '🎮' },
-  'Vestuário':      { color: '#a855f7', icon: '👗' },
-  'Salário':        { color: '#10b981', icon: '💰' },
-  'Freelance':      { color: '#14b8a6', icon: '💼' },
-  'Investimento':   { color: '#84cc16', icon: '📈' },
-  'Diversos':       { color: '#64748b', icon: '📦' },
-  'Outros':         { color: '#64748b', icon: '•' },
-  'Importado':      { color: '#64748b', icon: '•' },
-};
-
 function defaultCategories(uid: string): UserCategory[] {
-  return ALLOWED_CATEGORIES.map((name) => {
-    const meta = DEFAULT_META[name] ?? { color: '#64748b', icon: '•' };
+  return DEFAULT_CATEGORY_CATALOG.map((category) => {
+    const group = categoryGroupByKey(category.group) ?? OTHER_GROUP;
     return {
-      id: `default-${normalizeCategoryName(name).replace(/\s+/g, '-')}`,
+      id: `default-${normalizeCategoryName(category.name).replace(/\s+/g, '-')}`,
       uid,
-      name,
-      normalizedName: normalizeCategoryName(name),
-      type: DEFAULT_CATEGORY_TYPES[name] ?? 'ambos',
-      color: meta.color,
-      icon: meta.icon,
+      name: category.name,
+      normalizedName: normalizeCategoryName(category.name),
+      type: category.type,
+      color: group.color,
+      icon: category.icon,
+      groupKey: category.group,
       isDefault: true,
       isActive: true,
     };
@@ -130,7 +102,11 @@ export function useCategories(uid: string): UseCategoriesReturn {
     [systemCategories, userCategories],
   );
 
-  const addCategory = useCallback(async (name: string, type: CategoryType = 'ambos'): Promise<UserCategory> => {
+  const addCategory = useCallback(async (
+    name: string,
+    type: CategoryType = 'ambos',
+    groupKey?: CategoryGroupKey,
+  ): Promise<UserCategory> => {
     if (!uid) throw new Error('Usuário não autenticado.');
 
     const trimmedName = name.trim().replace(/\s+/g, ' ');
@@ -144,8 +120,9 @@ export function useCategories(uid: string): UseCategoriesReturn {
       name: trimmedName,
       normalizedName,
       type,
-      color: '#64748b',
+      color: NEUTRAL_CATEGORY_COLOR,
       icon: '•',
+      ...(groupKey && isCategoryGroupKey(groupKey) ? { groupKey } : {}),
       isDefault: false,
       isActive: true,
     };
@@ -163,7 +140,7 @@ export function useCategories(uid: string): UseCategoriesReturn {
 
   const updateCategory = useCallback(async (
     categoryId: string,
-    data: Partial<Pick<UserCategory, 'name' | 'type' | 'color' | 'icon' | 'isActive'>>,
+    data: Partial<Pick<UserCategory, 'name' | 'type' | 'color' | 'icon' | 'groupKey' | 'isActive'>>,
   ): Promise<void> => {
     if (!uid) throw new Error('Usuário não autenticado.');
     const existing = categories.find(category => category.id === categoryId);
@@ -185,6 +162,10 @@ export function useCategories(uid: string): UseCategoriesReturn {
     if (data.type !== undefined) payload.type = data.type;
     if (data.color !== undefined) payload.color = data.color;
     if (data.icon !== undefined) payload.icon = data.icon;
+    if (data.groupKey !== undefined) {
+      if (!isCategoryGroupKey(data.groupKey)) throw new Error('Grupo inválido.');
+      payload.groupKey = data.groupKey;
+    }
     if (data.isActive !== undefined) payload.isActive = data.isActive;
 
     await patchCategory(categoryId, payload);

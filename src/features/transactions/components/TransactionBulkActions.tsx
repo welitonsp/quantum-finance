@@ -1,6 +1,8 @@
 // src/features/transactions/components/TransactionBulkActions.tsx
 // Barra de ações em lote: seleção múltipla, bulk update (re-categorizar), confirmação de exclusão
 import { useRef } from 'react';
+import CategoryOptions from '../../../shared/components/CategoryOptions';
+import type { GroupedCategoryLike } from '../../../shared/data/categoryCatalog';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Trash2, CheckSquare, Tag, X, Check,
@@ -17,6 +19,8 @@ interface TransactionBulkActionsProps {
   filtered: Transaction[];
   /** Só as categorias que servem para o tipo dos lançamentos selecionados. */
   categoryOptions: string[];
+  /** Categorias da pessoa, para separar as opções por grupo. */
+  categoryGroups?: ReadonlyArray<GroupedCategoryLike>;
   /** A seleção tem entradas e saídas: só aparecem categorias que valem para as duas. */
   mixedDirections?: boolean;
   allFilteredSelected: boolean;
@@ -42,6 +46,7 @@ export function TransactionBulkActions({
   transactions,
   filtered,
   categoryOptions,
+  categoryGroups,
   mixedDirections = false,
   allFilteredSelected,
   allTransactionsSelected,
@@ -213,9 +218,7 @@ export function TransactionBulkActions({
                     aria-label="Selecionar nova categoria"
                     className="input-quantum py-1.5 text-xs flex-1 min-w-[160px]"
                   >
-                    {categoryOptions.map(c => (
-                      <option key={c} value={c}>{c}</option>
-                    ))}
+                    <CategoryOptions names={categoryOptions} categories={categoryGroups} />
                   </select>
                   {mixedDirections && (
                     <p role="status" className="basis-full text-xs text-quantum-fgMuted">

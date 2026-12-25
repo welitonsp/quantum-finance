@@ -1,4 +1,4 @@
-// Gerenciar categorias: criar, renomear e excluir as categorias do usuário.
+// Gerenciar categorias: criar, renomear, mudar de grupo e excluir as categorias do usuário.
 // Renomear leva o novo nome aos lançamentos; excluir pede para onde mover os
 // lançamentos e só desativa a categoria (nenhum dado é apagado).
 // As categorias padrão ficam travadas: a categorização automática e os totais
@@ -8,11 +8,18 @@ import { Check, Loader2, Lock, Pencil, Plus, Tag, Trash2, X } from 'lucide-react
 import toast from 'react-hot-toast';
 import type { CategoryMoveResult } from '../hooks/useCategories';
 import type { CategoryType, UserCategory } from '../shared/schemas/categorySchemas';
+import {
+  CATEGORY_GROUPS, catalogCategory, categoryChipStyle, displayColorOf, displayIconOf, groupOfCategory,
+  sectionsByGroup, type CategoryGroupKey,
+} from '../shared/data/categoryCatalog';
+import CategoryOptions from '../shared/components/CategoryOptions';
 
 interface Props {
   categories: UserCategory[];
   loading: boolean;
-  addCategory: (name: string, type?: CategoryType) => Promise<UserCategory>;
+  addCategory: (name: string, type?: CategoryType, groupKey?: CategoryGroupKey) => Promise<UserCategory>;
+  /** Muda o grupo de uma categoria criada pela pessoa. */
+  changeGroup?: (categoryId: string, groupKey: CategoryGroupKey) => Promise<void>;
   renameCategory: (categoryId: string, newName: string) => Promise<CategoryMoveResult>;
   deleteCategory: (categoryId: string, moveTo: string) => Promise<CategoryMoveResult>;
   /** Avisa o modal pai para não fechar no meio de uma gravação. */
@@ -50,10 +57,11 @@ const ghostButton =
   'flex items-center justify-center gap-1.5 px-3 min-h-[44px] text-sm font-semibold text-quantum-fgMuted hover:text-quantum-fg hover:bg-quantum-bgSecondary rounded-xl transition-colors disabled:opacity-50';
 
 export default function CategoryManager({
-  categories, loading, addCategory, renameCategory, deleteCategory, onBusyChange,
+  categories, loading, addCategory, changeGroup, renameCategory, deleteCategory, onBusyChange,
 }: Props) {
   const [newName, setNewName] = useState('');
   const [newType, setNewType] = useState<CategoryType>('saida');
+  const [newGroup, setNewGroup] = useState<CategoryGroupKey>('outros');
   const [mode, setMode] = useState<Mode>({ kind: 'idle' });
   const [busy, setBusyState] = useState(false);
   const headingId = useId();
@@ -67,6 +75,8 @@ export default function CategoryManager({
 
   const custom = useMemo(() => categories.filter(c => !c.isDefault), [categories]);
   const defaults = useMemo(() => categories.filter(c => c.isDefault), [categories]);
+  const customSections = useMemo(() => sectionsByGroup(custom), [custom]);
+  const defaultSections = useMemo(() => sectionsByGroup(defaults), [defaults]);
 
   const setBusy = (value: boolean) => {
     setBusyState(value);
@@ -92,7 +102,7 @@ export default function CategoryManager({
     const alreadyExists = categories.some(c => c.name.toLocaleLowerCase('pt-BR') === name.toLocaleLowerCase('pt-BR'));
     void run(async () => {
       try {
-        await addCategory(name, newType);
+        await addCategory(name, newType, newGroup);
         toast.success(alreadyExists ? 'Essa categoria já existe.' : 'Categoria criada.');
         setNewName('');
       } catch (error) {
@@ -130,6 +140,19 @@ export default function CategoryManager({
     });
   };
 
+  const handleChangeGroup = (category: UserCategory, groupKey: CategoryGroupKey) => {
+    if (!changeGroup || groupOfCategory(category).key === groupKey) return;
+    void run(async () => {
+      try {
+        await changeGroup(category.id ?? '', groupKey);
+        const label = CATEGORY_GROUPS.find(group => group.key === groupKey)?.label ?? 'Outros';
+        toast.success(`“${category.name}” agora está em ${label}.`);
+      } catch (error) {
+        toast.error(errorMessage(error, 'Não foi possível mudar o grupo.'));
+      }
+    });
+  };
+
   const startDelete = (category: UserCategory) => {
     const firstOther = categories.find(c => c.id !== category.id)?.name ?? '';
     const moveTo = categories.some(c => c.name === FALLBACK_TARGET && c.id !== category.id)
@@ -150,7 +173,7 @@ export default function CategoryManager({
       </div>
 
       <form onSubmit={handleCreate} className="grid grid-cols-1 md:grid-cols-12 gap-3">
-        <div className="md:col-span-6">
+        <div className="md:col-span-4">
           <label className="sr-only" htmlFor={`${headingId}-name`}>Nome da nova categoria</label>
           <input
             id={`${headingId}-name`}
@@ -163,6 +186,19 @@ export default function CategoryManager({
           />
         </div>
         <div className="md:col-span-3">
+          <label className="sr-only" htmlFor={`${headingId}-group`}>Grupo da nova categoria</label>
+          <select
+            id={`${headingId}-group`}
+            value={newGroup}
+            onChange={e => setNewGroup(e.target.value as CategoryGroupKey)}
+            className={`${inputClass} appearance-none cursor-pointer`}
+          >
+            {CATEGORY_GROUPS.map(group => (
+              <option key={group.key} value={group.key}>{group.icon} {group.label}</option>
+            ))}
+          </select>
+        </div>
+        <div className="md:col-span-2">
           <label className="sr-only" htmlFor={`${headingId}-type`}>Tipo da nova categoria</label>
           <select
             id={`${headingId}-type`}
@@ -190,8 +226,12 @@ export default function CategoryManager({
       ) : custom.length === 0 ? (
         <p className="text-sm text-quantum-fgMuted">Você ainda não criou categorias. As padrão estão listadas abaixo.</p>
       ) : (
-        <ul className="space-y-2" data-testid="custom-categories">
-          {custom.map(category => {
+        <div className="space-y-4" data-testid="custom-categories">
+          {customSections.map(({ group, items }) => (
+        <section key={group.key} aria-label={`Grupo ${group.label}`} className="space-y-2">
+          <GroupTitle icon={group.icon} label={group.label} color={group.color} count={items.length} />
+          <ul className="space-y-2">
+          {items.map(category => {
             const isRenaming = mode.kind === 'rename' && mode.id === category.id;
             const isDeleting = mode.kind === 'delete' && mode.id === category.id;
             return (
@@ -223,13 +263,38 @@ export default function CategoryManager({
                     </div>
                   </form>
                 ) : (
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="text-sm font-semibold text-quantum-fg truncate">{category.name}</p>
-                      <p className="text-xs text-quantum-fgMuted">{TYPE_LABEL[category.type]}</p>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="min-w-0 flex items-center gap-2.5">
+                      <span
+                        aria-hidden="true"
+                        style={categoryChipStyle(displayColorOf(category))}
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border text-base"
+                      >
+                        {displayIconOf(category)}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-quantum-fg truncate">{category.name}</p>
+                        <p className="text-xs text-quantum-fgMuted">{TYPE_LABEL[category.type]}</p>
+                      </div>
                     </div>
                     {!isDeleting && (
-                      <div className="flex gap-1 shrink-0">
+                      <div className="flex items-center gap-1 shrink-0">
+                        {changeGroup && (
+                          <>
+                            <label className="sr-only" htmlFor={`group-${category.id}`}>Grupo de {category.name}</label>
+                            <select
+                              id={`group-${category.id}`}
+                              disabled={busy}
+                              value={groupOfCategory(category).key}
+                              onChange={e => handleChangeGroup(category, e.target.value as CategoryGroupKey)}
+                              className="max-w-[11rem] px-2 min-h-[44px] bg-quantum-bg/50 border border-quantum-border rounded-xl text-quantum-fg text-xs appearance-none cursor-pointer"
+                            >
+                              {CATEGORY_GROUPS.map(option => (
+                                <option key={option.key} value={option.key}>{option.icon} {option.label}</option>
+                              ))}
+                            </select>
+                          </>
+                        )}
                         <button
                           type="button"
                           disabled={busy}
@@ -272,9 +337,10 @@ export default function CategoryManager({
                         onChange={e => setMode({ kind: 'delete', id: category.id ?? '', moveTo: e.target.value })}
                         className={`${inputClass} appearance-none cursor-pointer`}
                       >
-                        {categories.filter(c => c.id !== category.id).map(c => (
-                          <option key={c.id} value={c.name}>{c.name}</option>
-                        ))}
+                        <CategoryOptions
+                          names={categories.filter(c => c.id !== category.id).map(c => c.name)}
+                          categories={categories}
+                        />
                       </select>
                       <div className="flex gap-2 shrink-0">
                         <button
@@ -298,7 +364,10 @@ export default function CategoryManager({
               </li>
             );
           })}
-        </ul>
+          </ul>
+        </section>
+          ))}
+        </div>
       )}
 
       {defaults.length > 0 && (
@@ -309,15 +378,43 @@ export default function CategoryManager({
           <p className="text-xs text-quantum-fgMuted mb-2">
             Não podem ser renomeadas nem excluídas: a categorização automática e os totais do painel dependem desses nomes.
           </p>
-          <ul className="flex flex-wrap gap-1.5" data-testid="default-categories">
-            {defaults.map(c => (
-              <li key={c.id} className="px-2.5 py-1 text-xs text-quantum-fg bg-quantum-bgSecondary border border-quantum-border rounded-lg">
-                {c.name}
-              </li>
+          <div className="space-y-3" data-testid="default-categories">
+            {defaultSections.map(({ group, items }) => (
+              <div key={group.key} className="space-y-1.5">
+                <GroupTitle icon={group.icon} label={group.label} color={group.color} count={items.length} />
+                <ul className="flex flex-wrap gap-1.5">
+                  {items.map(c => {
+                    const hint = catalogCategory(c.name)?.hint;
+                    return (
+                      <li
+                        key={c.id}
+                        style={categoryChipStyle(displayColorOf(c))}
+                        title={hint}
+                        className="flex items-center gap-1.5 px-2.5 py-1 text-xs text-quantum-fg border rounded-lg"
+                      >
+                        <span aria-hidden="true">{displayIconOf(c)}</span>
+                        {c.name}
+                        {hint && <span className="text-quantum-fgMuted">· {hint}</span>}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
             ))}
-          </ul>
+          </div>
         </details>
       )}
     </section>
+  );
+}
+
+function GroupTitle({ icon, label, color, count }: { icon: string; label: string; color: string; count: number }) {
+  return (
+    <h4 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-quantum-fgMuted">
+      <span aria-hidden="true" className="h-2 w-2 rounded-full" style={{ backgroundColor: color }} />
+      <span aria-hidden="true">{icon}</span>
+      {label}
+      <span className="font-normal normal-case tracking-normal">({count})</span>
+    </h4>
   );
 }
