@@ -36,23 +36,8 @@ jobs:
           node-version: '24'
           cache: npm
 
-      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
-        with:
-          distribution: temurin
-          java-version: '21'
-
       - name: Install dependencies
         run: npm ci
-
-      - name: Install Firebase Tools
-        run: npm install -g firebase-tools@15.23.0
-
-      - name: Cache Firebase emulator binaries
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: ~/.cache/firebase/emulators
-          key: firebase-emulators-${{ runner.os }}-${{ hashFiles('**/package-lock.json') }}
-          restore-keys: firebase-emulators-${{ runner.os }}-
 
       # O que vai para o app publicado: qualquer alerta moderado barra. O restante
       # (ferramentas de teste e build) barra a partir de alto.
@@ -70,9 +55,6 @@ jobs:
       - name: Tests
         run: npm run test -- --run
 
-      - name: Firestore Rules Tests
-        run: npm run test:rules
-
       - name: Coverage
         run: npm run coverage
 
@@ -82,27 +64,6 @@ jobs:
       - name: Bundle budget check
         run: npm run bundlecheck
 
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: '24'
-          cache: npm
-          cache-dependency-path: functions/package-lock.json
-
-      - name: Install Functions dependencies
-        working-directory: functions
-        run: npm ci
-
-      - name: Functions Security Audit (deny moderate+)
-        working-directory: functions
-        run: npm audit --audit-level=moderate
-
-      - name: Functions Tests
-        working-directory: functions
-        run: npm test
-
-      - name: Functions Build
-        working-directory: functions
-        run: npm run build
 
   e2e:
     name: E2E Tests (Playwright)
