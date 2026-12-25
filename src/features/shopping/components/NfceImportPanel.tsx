@@ -29,6 +29,8 @@ import type { ProductAliasMemory } from '../hooks/useProductAliasMemory';
 import { parseNfceClipboardHtml, parseNfceDocumentWithSource } from '../lib/nfceHtmlParser';
 import { NfceParseError, temTributos, type NfceParseResult } from '../lib/nfceParser';
 import type { SalvarTributosResultado } from '../hooks/useNfceTributos';
+import type { GuardarNotaResultado } from '../hooks/useNfceNotas';
+import type { NfceOrigem } from '../lib/nfceNote';
 
 interface Props {
   onClose: () => void;
@@ -37,6 +39,10 @@ interface Props {
   onRecordObservation: (payload: PriceObservationCreateInput) => Promise<string>;
   /** Guarda os impostos da nota para o resumo mensal (opcional). */
   onRecordTributos?: (parsed: NfceParseResult, confirmedAt: Date) => Promise<SalvarTributosResultado>;
+  /** Guarda o documento inteiro, item a item (opcional). Não cria lançamento. */
+  onRecordNota?: (parsed: NfceParseResult, origem: NfceOrigem, confirmedAt: Date) => Promise<GuardarNotaResultado>;
+  /** Chaves das notas já guardadas. */
+  notasGuardadas?: ReadonlySet<string>;
 }
 
 interface ReviewItem {
@@ -120,7 +126,7 @@ function parseManualUnitPrice(raw: string): Centavos | null {
     ? cents.toNumber() as Centavos : null;
 }
 
-export default function NfceImportPanel({ onClose, onRecordObservation, onRecordTributos, referenceHistory, aliasMemory }: Props) {
+export default function NfceImportPanel({ onClose, onRecordObservation, onRecordTributos, onRecordNota, notasGuardadas, referenceHistory, aliasMemory }: Props) {
   const [rawInput, setRawInput] = useState('');
   const [accessInput, setAccessInput] = useState('');
   const [fileLoading, setFileLoading] = useState(false);
@@ -138,6 +144,9 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
   const taxFinished = useRef(false);
+  const [origem, setOrigem] = useState<NfceOrigem>('xml');
+  const [noteSaved, setNoteSaved] = useState(false);
+  const [noteRetry, setNoteRetry] = useState(false);
   const confirmedAtRef = useRef<Date | null>(null);
   const [taxRetry, setTaxRetry] = useState(false);
   const [taxSaved, setTaxSaved] = useState(false);
@@ -159,6 +168,9 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
     confirmedAtRef.current = null;
     setTaxRetry(false);
     setTaxSaved(false);
+    setOrigem(source);
+    setNoteSaved(notasGuardadas?.has(result.chaveAcesso) ?? false);
+    setNoteRetry(false);
     setParsed(result);
     const reviewItems: ReviewItem[] = result.itens.map((item) => {
       const knownUnit = mapUnidade(item.unidade);
@@ -321,10 +333,12 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
     included.length === 0 && alreadyRecorded > 0 && !taxSaved && !!onRecordTributos &&
     parsed !== null && temTributos(parsed.tributos)
   );
+  // Guardar a nota não depende dos preços escolhidos: o documento é um só.
+  const canSaveNote = !!onRecordNota && !noteSaved;
 
   const handleConfirm = async () => {
     if (!parsed || savingRef.current) return;
-    if (included.length === 0 && !canSaveTaxOnly) {
+    if (included.length === 0 && !canSaveTaxOnly && !canSaveNote) {
       toast.error('Nenhum item selecionado.');
       return;
     }
@@ -341,6 +355,18 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
     const observedAt = nfceRecordingDate(parsed.emitidoEm, confirmedAt);
     savingRef.current = true;
     setSaving(true);
+    let noteFailed = false;
+    if (canSaveNote) {
+      try {
+        const resultado = await onRecordNota(parsed, origem, confirmedAt);
+        setNoteSaved(true);
+        if (resultado === 'guardada') toast.success('Nota guardada com todos os itens.');
+        if (resultado === 'ja_guardada') toast('Esta nota já estava guardada.');
+      } catch {
+        noteFailed = true;
+        toast.error('Não foi possível guardar a nota.');
+      }
+    }
     let taxFailed = false;
     if (!taxFinished.current && onRecordTributos && temTributos(parsed.tributos)) {
       try {
@@ -377,9 +403,10 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
     savingRef.current = false;
     setSaving(false);
     setTaxRetry(taxFailed);
+    setNoteRetry(noteFailed);
     if (ok > 0) toast.success(`${ok} preço${ok !== 1 ? 's' : ''} registrado${ok !== 1 ? 's' : ''} de ${store}.`);
     if (failed > 0) toast.error(`${failed} item(ns) falharam — tente novamente.`);
-    if (failed === 0 && !taxFailed) onClose();
+    if (failed === 0 && !taxFailed && !noteFailed) onClose();
   };
 
   return (
@@ -543,6 +570,15 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
                 </span>
               </p>
             )}
+            {onRecordNota && (
+              <p className="text-xs text-quantum-muted" role="status" data-testid="nfce-guardar">
+                {noteSaved
+                  ? 'Esta nota já está guardada com todos os itens e não será repetida.'
+                  : noteRetry
+                    ? 'A nota ainda não foi guardada. Ao tentar novamente, os preços já registrados não serão repetidos.'
+                    : 'Ao confirmar, a nota inteira também fica guardada em Compras, mesmo que você desmarque preços. Ela não vira lançamento.'}
+              </p>
+            )}
             {taxRetry && (
               <p className="text-xs text-amber-400" role="status">
                 Não foi possível confirmar o registro dos tributos. Ao tentar novamente, os preços já registrados não serão repetidos.
@@ -641,11 +677,12 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
               </button>
               <button
                 onClick={() => void handleConfirm()}
-                disabled={saving || (included.length === 0 && !canSaveTaxOnly)}
+                disabled={saving || (included.length === 0 && !canSaveTaxOnly && !canSaveNote)}
                 className="flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-sm rounded-xl font-medium"
               >
                 <CheckCircle2 size={16} />
                 {saving ? 'A registrar…' : included.length === 0 && canRetryTax ? 'Tentar tributos novamente'
+                  : included.length === 0 && canSaveNote ? 'Guardar só a nota'
                   : included.length === 0 && canSaveTaxOnly ? 'Registrar só os impostos'
                   : `Registrar ${included.length} preço${included.length !== 1 ? 's' : ''}`}
               </button>

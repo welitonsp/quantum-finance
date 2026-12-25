@@ -30,7 +30,6 @@ Nada aqui impede o uso. A ordem é a sugerida.
   - Monitor das fontes do Imposto de Renda: a única execução agendada, em 21/12, falhou. A correção foi publicada; a próxima é em 28/12.
   - Aviso de extrato atrasado: primeira execução em 25/12.
   - Lançamento automático de contas fixas: roda todo dia sem erro, mas não há conta fixa cadastrada para comprovar.
-- [ ] **Notas fiscais (NF01):** registro fiscal por item, com reimportação, desconto e tributos.
 - [ ] **Selo de Integridade** (rastrear cada número até a fonte) e **Copiloto que Cumpre** (compromissos verificáveis no Diário de Decisões).
 - [ ] **Manutenção:** dividir os componentes maiores, medir a cobertura de testes em todo o `src/` ([mapa](audit/QA01-LACUNAS-2026-12-15.md)) e remover o código do Firebase que saiu de produção.
 
