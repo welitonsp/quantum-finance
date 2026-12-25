@@ -20,7 +20,7 @@
 **Melhorias de código de 25/12.** Lista autorizada pelo dono; o que falta está em [Pendências](PENDENCIAS.md).
 
 - **Componentes grandes divididos:** importação, tela Hoje, estrutura do app, dívidas, chat da IA, orçamento, cartões e a fila de lançamentos viraram peças menores, sem mudar cálculo nem tela.
-- **Cobertura no app inteiro (QA01):** o CI mede todo o `src/`, e arquivo sem teste conta como 0%: linhas 84,1%, instruções 81,4%, funções 79,4% e ramos 75,5% (em 15/12: linhas 76,2% e ramos 67,6%). Onze componentes que nenhuma tela usava saíram, e contas a pagar, investimentos, grupo de parcelas e líquido da folha ganharam testes.
+- **Cobertura no app inteiro (QA01):** o CI mede todo o `src/`, e arquivo sem teste conta como 0%: linhas 83,9%, instruções 81,1%, funções 78,9% e ramos 75,2% (em 15/12: linhas 76,2% e ramos 67,6%). Onze componentes que nenhuma tela usava saíram, e contas a pagar, investimentos, grupo de parcelas e líquido da folha ganharam testes.
 - **App sem Firebase:** o cliente antigo, as telas e hooks que só ele usava, o pacote `firebase` e as variáveis dele saíram. Ficou um caminho só, o do Supabase, com os testes convertidos para ele. Nada muda para quem usa.
 - **Servidor antigo do Firebase:** Cloud Functions, regras e índices do Firestore, `firebase.json` e os testes deles saíram do repositório e do CI. O que protege os dados hoje são as políticas em `supabase/`, com testes próprios. O último commit com esse código é `ec2d7249`.
 - **Copiloto que Cumpre:** Governança mostra «Combinado e resultado»: limites, metas com prazo e ações confirmadas com a IA ao lado do que aconteceu, conferido nos lançamentos de hoje. A antiga «taxa de cumprimento» só contava confirmações e saiu.
