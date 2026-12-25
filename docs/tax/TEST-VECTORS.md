@@ -59,6 +59,17 @@ Casos manuais. Tributáveis de 120.000,00 (simplificada: 102.360,00 × 27,5% −
 | A26-19 | Exclusão de 300.000,00 e de 299.999,99 | No limite exato não há mínimo; um centavo acima há, com complemento **0,00**. |
 | A26-20 | 13º de 10.000,00 (imposto 1.000,00), exclusão 10.000,00 e 4.000,00 pagos em definitivo | Complemento **22.755,66**. Pago em definitivo maior que o mínimo: complemento zero, nunca crédito. |
 
+### HT08 — referências externas do mínimo bruto
+
+A [tabela do Ministério da Fazenda](https://www.gov.br/fazenda/pt-br/acesso-a-informacao/perguntas-frequentes/isencao-irpf/isencao-irpf/tributacao-minima-para-altas-rendas/como-funciona-a-tributacao-minima), consultada em 25/12/2026, fornece a base, a alíquota e o mínimo bruto. A composição é sintética, com 120.000,00 tributáveis e o restante em outros rendimentos, sem exclusões. O teste mantém o resultado parcial. A tabela não valida o saldo após créditos ou retenções.
+
+| Caso | Outros rendimentos | Base | Alíquota | Mínimo bruto |
+| --- | ---: | ---: | ---: | ---: |
+| A26-21 | 630.000,00 | 750.000,00 | 2,5% | 18.750,00 |
+| A26-22 | 930.000,00 | 1.050.000,00 | 7,5% | 78.750,00 |
+
+Os outros três pontos da tabela já aparecem em A26-19 (limite), A26-17 e A26-18. A cobertura desses pontos não mede a precisão em declarações reais.
+
 ## Anual — ano-calendário 2025 (exercício 2026)
 
 Casos manuais. Sem redução da Lei 15.270/2025.
