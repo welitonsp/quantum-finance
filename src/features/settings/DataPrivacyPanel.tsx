@@ -238,6 +238,12 @@ export default function DataPrivacyPanel({ uid }: Props) {
       } else if (err instanceof Error && err.message === 'REQUIRES_RECENT_LOGIN') {
         setDeleteMissing(null);
         setDeleteError('Por segurança, faça login novamente antes de excluir sua conta.');
+      } else if (err instanceof Error && err.message === 'RECEIPTS_NOT_DELETED') {
+        setDeleteMissing(null);
+        setDeleteError('A conta não foi excluída: não foi possível apagar os comprovantes. Tente novamente.');
+      } else if (err instanceof Error && err.message === 'RECEIPTS_NOT_RESTORED') {
+        setDeleteMissing(null);
+        setDeleteError('A conta não foi excluída, mas parte dos comprovantes já tinha sido apagada e não voltou. Confira os anexos dos seus lançamentos.');
       } else {
         setDeleteError('Não foi possível excluir a conta. Tente novamente.');
       }
@@ -454,6 +460,9 @@ export default function DataPrivacyPanel({ uid }: Props) {
             <p className="text-xs text-quantum-fgMuted">
               Nos grupos, as despesas já quitadas continuam para os outros membros, com “Conta excluída” no lugar do seu nome.
               A descrição escrita em cada despesa não muda.
+            </p>
+            <p className="text-xs text-quantum-fgMuted">
+              Os comprovantes anexados também são apagados e não entram na cópia. Abra e salve antes os que quiser guardar.
             </p>
             {deleteError && (
               <p role="alert" className="text-sm text-red-400">{deleteError}</p>

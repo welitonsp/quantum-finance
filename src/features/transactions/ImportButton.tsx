@@ -9,6 +9,7 @@ import { useOptionalNavigation } from '../../contexts/NavigationContext';
 import { familyReview } from '../ir/tax/familyReview';
 import { DEFAULT_IR_CALENDAR_YEAR } from '../ir/tax/rules2026';
 
+import { FILE_TOO_LARGE, FILE_TOO_LARGE_MESSAGE, MAX_BATCH_FILES } from '../../shared/lib/importLimits';
 import { useParserWorker } from '../../shared/lib/useParserWorker';
 import { batchCategorizeDescriptions } from '../../utils/aiCategorize';
 import { categoryFromUserRules } from '../../utils/userCategoryRules';
@@ -338,6 +339,11 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
           : await parseFile(file, pdfPassword ? { password: pdfPassword } : {}) as ParsedWithBalance;
       } catch (rawErr) {
         const err = rawErr as ParseError;
+        if (err.code === FILE_TOO_LARGE) {
+          setErrorMessage(FILE_TOO_LARGE_MESSAGE);
+          setStatus('error');
+          return;
+        }
         if (err.code === OFX_MULTIPLE_STATEMENTS) {
           setErrorMessage(OFX_MULTIPLE_STATEMENTS_MESSAGE);
           setStatus('error');
@@ -734,6 +740,10 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
                         <DropZone
                           onFiles={files => {
                             if (files.length === 1) { void processFile(files[0]!); return; }
+                            if (files.length > MAX_BATCH_FILES) {
+                              toast.error(`Escolha até ${MAX_BATCH_FILES} arquivos por vez.`);
+                              return;
+                            }
                             setBatchFiles(files);
                             setStatus('batch');
                           }}
