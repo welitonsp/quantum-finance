@@ -387,6 +387,14 @@ export default function TransactionsManager({
 
   return (
     <div className="flex flex-col h-full">
+      {/* Região única e sempre presente: o que aparece junto com o texto não é anunciado. */}
+      <p className="sr-only" aria-live="polite" aria-atomic="true">
+        {selected.size > 0
+          ? `${selected.size} ${selected.size === 1 ? 'selecionada' : 'selecionadas'}`
+          : activeFilters.length > 0 && !invalid && filtered.length > 0
+            ? `${filtered.length} ${filtered.length === 1 ? 'lançamento encontrado' : 'lançamentos encontrados'}`
+            : ''}
+      </p>
 
       {/* ═══ BARRA DE FILTROS ═══════════════════════════════════════════════ */}
       <TransactionToolbar

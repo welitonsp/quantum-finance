@@ -23,8 +23,15 @@ export const PAYER_LABELS: Record<PayerMoneyField, string> = {
   decimoWithholding: 'Imposto retido sobre o 13º',
 };
 
+/** Fonte em branco com um id ainda não usado na lista. */
+export function newPayer(payers: readonly ExtraPayer[]): ExtraPayer {
+  return { id: Math.max(0, ...payers.map(p => p.id)) + 1, name: '', taxable: '', withholding: '', official: '', decimo: '', decimoWithholding: '' };
+}
+
 const PAYER_FIELDS = Object.keys(PAYER_LABELS) as PayerMoneyField[];
 const MAX_EXTRA = 19;
+
+export const canAddPayer = (count: number) => count < MAX_EXTRA;
 
 /** Segunda fonte pagadora em diante. A primeira são os campos do passo 1. */
 export default function ExtraPayers({ payers, onChange, totals, inputClass }: {
@@ -33,7 +40,6 @@ export default function ExtraPayers({ payers, onChange, totals, inputClass }: {
   totals: PayerTotals | null;
   inputClass: string;
 }) {
-  const nextId = useRef(1);
   const addButton = useRef<HTMLButtonElement>(null);
   const newName = useRef<HTMLInputElement>(null);
   const focusNew = useRef(false);
@@ -45,7 +51,7 @@ export default function ExtraPayers({ payers, onChange, totals, inputClass }: {
 
   function add() {
     focusNew.current = true;
-    onChange([...payers, { id: nextId.current++, name: '', taxable: '', withholding: '', official: '', decimo: '', decimoWithholding: '' }]);
+    onChange([...payers, newPayer(payers)]);
   }
   function remove(id: number) {
     onChange(payers.filter(p => p.id !== id));
@@ -84,7 +90,7 @@ export default function ExtraPayers({ payers, onChange, totals, inputClass }: {
         );
       })}
 
-      {payers.length < MAX_EXTRA && (
+      {canAddPayer(payers.length) && (
         <button ref={addButton} type="button" onClick={add} className="flex min-h-11 items-center gap-2 text-sm font-medium text-quantum-accent">
           <Plus className="h-4 w-4" aria-hidden="true" /> Adicionar outra fonte pagadora
         </button>

@@ -27,13 +27,16 @@ let last: { uid: string; snapshot: TaxSimulationSnapshot } | null = null;
 
 export function snapshotFromResult(result: AnnualResult): TaxSimulationSnapshot | null {
   if (!result.best) return null;
+  const minimum = result.best.minimumTax;
   return {
     calendarYear: result.calendarYear,
     fiscalYear: result.fiscalYear,
     status: result.status,
     model: result.best.model,
-    assessedTaxCents: result.best.assessedTaxCents,
-    paidCents: result.eligibleWithholdingCents + result.eligiblePrepaymentsCents,
+    assessedTaxCents: result.best.assessedTaxCents + (minimum?.additionalCents ?? 0),
+    // Inclui a retenção de 10% sobre dividendos, que antecipa o imposto mínimo.
+    paidCents: result.eligibleWithholdingCents + result.eligiblePrepaymentsCents +
+      (minimum ? minimum.additionalCents - minimum.balanceCents : 0),
     refundCents: result.projectedRefundCents,
     dueCents: result.projectedTaxDueCents,
     missingCount: result.missingData.length,

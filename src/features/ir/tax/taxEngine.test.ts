@@ -410,3 +410,47 @@ describe('Várias fontes pagadoras', () => {
     expect(sumPayers([{ ...payer, taxableCents: Number.MAX_SAFE_INTEGER }, payer])).toBeNull();
   });
 });
+
+describe('tributação mínima de altas rendas (Lei 9.250/1995, art. 16-A)', () => {
+  const high = (over: Partial<Parameters<typeof computeAnnualAdjustment>[0]> = {}) => computeAnnualAdjustment({
+    calendarYear: 2026, taxableIncomeCents: 12_000_000, withholdingCents: 2_000_000, otherIncomeCents: 78_000_000,
+    highIncome: { excludedIncomeCents: 0, definitiveTaxCents: 0, dividendWithholdingCents: 1_000_000 }, ...over,
+  });
+
+  it('A26-17: base de 900 mil paga 5%, menos o imposto do ajuste e a retenção de dividendos', () => {
+    const r = high();
+    expect(r.best).toMatchObject({ assessedTaxCents: 1_724_434, minimumTax: {
+      baseCents: 90_000_000, ratePercent: '5', grossCents: 4_500_000, additionalCents: 2_775_566, balanceCents: 1_775_566 } });
+    expect(r.projectedTaxDueCents).toBe(1_500_000);
+    expect(r.status).toBe('partial');
+  });
+
+  it('A26-18: a partir de 1,2 milhão a alíquota é 10%', () => {
+    const r = high({ otherIncomeCents: 108_000_000 });
+    expect(r.best?.minimumTax).toMatchObject({ ratePercent: '10', grossCents: 12_000_000 });
+    expect(high({ otherIncomeCents: 188_000_000 }).best?.minimumTax?.grossCents).toBe(20_000_000);
+  });
+
+  it('A26-19: o que a lei deixa fora sai da base; no limite exato não há mínimo', () => {
+    const none = { definitiveTaxCents: 0, dividendWithholdingCents: 0 };
+    const r = high({ highIncome: { excludedIncomeCents: 30_000_000, ...none } });
+    expect(r.best?.minimumTax).toBeNull();
+    expect(r.status).toBe('complete');
+    const above = high({ highIncome: { excludedIncomeCents: 29_999_999, ...none } });
+    expect(above.best?.minimumTax).toMatchObject({ baseCents: 60_000_001, additionalCents: 0 });
+  });
+
+  it('A26-20: imposto do 13º e pago em definitivo abatem, sem complemento negativo', () => {
+    const r = high({ exclusive: { decimoCents: 1_000_000, decimoWithholdingCents: 100_000 },
+      highIncome: { excludedIncomeCents: 1_000_000, definitiveTaxCents: 400_000, dividendWithholdingCents: 0 } });
+    expect(r.best?.minimumTax).toMatchObject({ baseCents: 90_000_000, additionalCents: 2_275_566 });
+    const paid = high({ highIncome: { excludedIncomeCents: 0, definitiveTaxCents: 5_000_000, dividendWithholdingCents: 0 } });
+    expect(paid.best?.minimumTax?.additionalCents).toBe(0);
+    expect(paid.projectedRefundCents).toBe(275_566);
+  });
+
+  it('não vale para 2025 e recusa exclusão maior que os outros rendimentos', () => {
+    expect(high({ calendarYear: 2025 }).best?.minimumTax).toBeNull();
+    expect(() => high({ highIncome: { excludedIncomeCents: 78_000_001, definitiveTaxCents: 0, dividendWithholdingCents: 0 } })).toThrow(RangeError);
+  });
+});

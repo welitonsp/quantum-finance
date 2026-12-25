@@ -33,6 +33,12 @@ export interface NfceItem {
   totalCents: Centavos;
   /** Desconto do item em centavos (vDesc), 0 se ausente. */
   descontoCents: Centavos;
+  /** Frete, seguro e outras despesas do item (vFrete, vSeg, vOutro). Só no XML. */
+  acrescimoCents?: Centavos;
+  /** Código fiscal da mercadoria (NCM). Só no XML. */
+  ncm?: string | null;
+  /** Tributos que a nota informa para este item. Só no XML. */
+  tributos?: NfceTributos;
 }
 
 /**
@@ -69,6 +75,8 @@ export interface NfceParseResult {
   totalNotaCents: Centavos;
   /** Valores declarados na consulta HTML; não estima nem distribui descontos entre itens. */
   resumoHtml?: { valorBrutoCents: Centavos | null; descontoCents: Centavos | null; valorAPagarCents: Centavos | null };
+  /** Desconto e acréscimos totais que o XML declara (ICMSTot). */
+  ajustes?: { descontoCents: Centavos; acrescimoCents: Centavos };
   /** Soma de totalCents dos itens (conferência; difere de vNF com descontos globais). */
   somaItensCents: Centavos;
   /** Tributos que a nota informa (aproximados, IBS e CBS). */
@@ -177,6 +185,25 @@ export function extractTributosXml(infNFe: Element): NfceTributos {
   };
 }
 
+/** Soma os filhos diretos informados; ausente conta zero e valor malformado é recusado. */
+function sumFiscal(parent: Element, tags: readonly string[]): Centavos {
+  return tags.reduce((acc, tag) => {
+    const raw = childOf(parent, tag)?.textContent?.trim();
+    return acc + (raw ? fiscalToCents(raw, tag) : 0);
+  }, 0) as Centavos;
+}
+
+/** Tributos do próprio item (det/imposto); ausência vira null, nunca estimativa. */
+function extractTributosItem(det: Element): NfceTributos {
+  const imposto = childOf(det, 'imposto');
+  const ibsCbs = childOf(childOf(imposto, 'IBSCBS'), 'gIBSCBS');
+  return {
+    aproximadoCents: optionalFiscalToCents(childOf(imposto, 'vTotTrib')?.textContent?.trim() ?? null),
+    ibsCents: optionalFiscalToCents(childOf(ibsCbs, 'vIBS')?.textContent?.trim() ?? null),
+    cbsCents: optionalFiscalToCents(childOf(childOf(ibsCbs, 'gCBS'), 'vCBS')?.textContent?.trim() ?? null),
+  };
+}
+
 function textOf(parent: Element, tag: string): string | null {
   const el = parent.getElementsByTagName(tag)[0];
   const text = el?.textContent?.trim();
@@ -272,6 +299,7 @@ export function parseNfceXml(xml: string): NfceParseResult {
     }
     const eanRaw = textOf(prod, 'cEAN');
     const vDescRaw = textOf(prod, 'vDesc');
+    const ncmRaw = textOf(prod, 'NCM');
     return {
       codigo: requireText(prod, 'cProd'),
       ean: eanRaw && /^\d{8,14}$/.test(eanRaw) ? eanRaw : null,
@@ -281,6 +309,9 @@ export function parseNfceXml(xml: string): NfceParseResult {
       valorUnitarioStr: requireText(prod, 'vUnCom'),
       totalCents: fiscalToCents(requireText(prod, 'vProd'), 'vProd'),
       descontoCents: vDescRaw ? fiscalToCents(vDescRaw, 'vDesc') : (0 as Centavos),
+      acrescimoCents: sumFiscal(prod, ['vFrete', 'vSeg', 'vOutro']),
+      ncm: ncmRaw && /^\d{2,8}$/.test(ncmRaw) ? ncmRaw : null,
+      tributos: extractTributosItem(det),
     };
   });
 
@@ -296,6 +327,10 @@ export function parseNfceXml(xml: string): NfceParseResult {
     emitidoEm: requireText(ide, 'dhEmi'),
     itens,
     totalNotaCents: fiscalToCents(requireText(icmsTot, 'vNF'), 'vNF'),
+    ajustes: {
+      descontoCents: sumFiscal(icmsTot, ['vDesc']),
+      acrescimoCents: sumFiscal(icmsTot, ['vST', 'vFCPST', 'vFrete', 'vSeg', 'vII', 'vIPI', 'vIPIDevol', 'vOutro']),
+    },
     somaItensCents,
     tributos: extractTributosXml(infNFe),
   };

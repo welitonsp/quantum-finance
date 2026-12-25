@@ -40,9 +40,9 @@ const renderManager = () => render(
 describe('Movimentações — onde aconteceu cada lançamento', () => {
   it('cada linha mostra a conta, o cartão ou a fatura', () => {
     renderManager();
-    expect(screen.getByLabelText('Lançado na conta Conta corrente')).toBeInTheDocument();
-    expect(screen.getByLabelText('Lançado no cartão PERSONALITE')).toBeInTheDocument();
-    expect(screen.getByLabelText('Pagamento da fatura do cartão PERSONALITE, saiu da conta Conta corrente')).toBeInTheDocument();
+    expect(screen.getByText('Lançado na conta Conta corrente')).toBeInTheDocument();
+    expect(screen.getByText('Lançado no cartão PERSONALITE')).toBeInTheDocument();
+    expect(screen.getByText('Pagamento da fatura do cartão PERSONALITE, saiu da conta Conta corrente')).toBeInTheDocument();
   });
 
   it('escolher o cartão mostra só o que passou por ele', () => {

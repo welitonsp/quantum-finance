@@ -62,6 +62,8 @@ export interface TransactionRowProps {
   onDelete:               (tx: Transaction) => void;
   onHistory:              (tx: Transaction) => void;
   onInstallmentClick?:    (tx: Transaction) => void;
+  /** A linha é o próprio item da lista (na lista virtual, o item é o contêiner). */
+  inList?:                boolean;
 }
 
 // ─── Componente ───────────────────────────────────────────────────────────────
@@ -74,6 +76,7 @@ export const TransactionRow = React.memo(function TransactionRow({
   onDelete,
   onHistory,
   onInstallmentClick,
+  inList = false,
 }: TransactionRowProps) {
   const isIncome        = checkIncome(tx.type);
   const isTransfer      = tx.type === 'transferencia';
@@ -89,6 +92,7 @@ export const TransactionRow = React.memo(function TransactionRow({
   return (
     <motion.div
       layout
+      {...(inList ? { role: 'listitem' } : {})}
       initial={{ opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, x: -20 }}
@@ -155,12 +159,12 @@ export const TransactionRow = React.memo(function TransactionRow({
                   : 'border-orange-500/25 bg-orange-500/10 text-orange-400'
               }`}
               title={where.title}
-              aria-label={where.title}
             >
               {where.kind === 'account'
                 ? <Landmark className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
                 : <CreditCard className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />}
-              <span className="truncate">{where.label}</span>
+              <span className="sr-only">{where.title}</span>
+              <span aria-hidden="true" className="truncate">{where.label}</span>
             </span>
           )}
           {tags.length > 0 && (
@@ -260,6 +264,8 @@ export const TransactionRow = React.memo(function TransactionRow({
       </div>
 
       <div className="flex flex-col items-end gap-0.5 shrink-0 md:min-w-[118px]">
+        {/* Leitores de tela costumam pular o sinal de menos: o tipo vai por extenso. */}
+        <span className="sr-only">{isTransfer ? 'Transferência de' : isIncome ? 'Entrada de' : 'Saída de'}</span>
         <p className={`font-mono font-semibold text-sm leading-tight whitespace-nowrap ${
           isTransfer
             ? 'text-blue-400'
