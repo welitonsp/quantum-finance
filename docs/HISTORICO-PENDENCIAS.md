@@ -21,6 +21,7 @@
 
 - **Imposto de Renda, altas rendas:** acima de R$ 600 mil no ano, o ajuste calcula o imposto mínimo da Lei 15.270/2025 depois que a pessoa confere o que fica fora; sempre como estimativa.
 - **Imposto de Renda, informes:** leitura do informe em PDF no modelo da Receita, de várias fontes, com comparação fonte a fonte antes de usar os valores.
+- **Cópia de dados, EX02, grupos:** a cópia leva os grupos, a participação, as despesas pagas pelo titular e as cotas dele, sem nome, e-mail ou valor de outras pessoas (este PR).
 
 **Entregas de 23 e 24/12 (#1131 a #1163), todas publicadas.** Testes e detalhes estão em cada PR.
 

@@ -155,7 +155,7 @@ const RULES_BY_YEAR: Readonly<Record<number, TaxRuleSet>> = { 2025: RULES_2025, 
 export const IR_CALENDAR_YEARS: readonly number[] = [2027, 2026, 2025];
 
 /** Última conferência da lista de tabelas da Receita, sem a de 2027 (dd/mm/aaaa). */
-export const RULES_CHECKED_ON = '25/12/2026';
+export const RULES_CHECKED_ON = '24/12/2026';
 
 /** Regra homologada do ano-calendário, ou null quando o ano não é suportado. */
 export function rulesFor(calendarYear: number): TaxRuleSet | null {
