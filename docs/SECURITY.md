@@ -10,7 +10,7 @@ Não abra issue nem PR com detalhes: o repositório é público. Fale com o dono
 
 - Entrada por senha ou Google, sempre com o aplicativo autenticador. O banco confere as duas coisas em cada pedido.
 - Só contas liberadas pelo dono usam a API.
-- Cada aparelho pede o código do autenticador de novo depois de 30 dias. «Sair dos outros aparelhos», em Configurações, encerra as demais sessões.
+- Cada aparelho pede o código do autenticador de novo depois de 30 dias. «Sair dos outros aparelhos», em Configurações, encerra as demais sessões. O servidor recusa um código com mais de 31 dias.
 - O app fecha a sessão na tela depois de 30 minutos sem uso.
 
 ## Dados
