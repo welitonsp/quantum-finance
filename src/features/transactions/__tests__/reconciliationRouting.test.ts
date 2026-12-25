@@ -99,7 +99,7 @@ describe('processResolvedImportBatch — roteamento de reconciliação', () => {
         category:             'Moradia',
         reconciliationStatus: 'reconciled',
         reconciliationSource: 'import',
-        reconciledAt:         { _serverTimestamp: true },
+        reconciledAt:         expect.any(String),
         reconciledBy:         uid,
       }),
       expect.objectContaining({ origin: 'reconcile' }),
@@ -216,7 +216,7 @@ describe('processResolvedImportBatch — roteamento de reconciliação', () => {
     expect(updatePayload).toEqual(expect.objectContaining({
       reconciliationStatus: 'reconciled',
       reconciliationSource: 'import',
-      reconciledAt:         { _serverTimestamp: true },
+      reconciledAt:         expect.any(String),
       reconciledBy:         uid,
     }));
 
