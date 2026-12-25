@@ -1,8 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, lazy, Suspense, useCallback, useMemo } from 'react';
-import type { DashboardView } from './components/DashboardContent';
-import type { GovernanceView } from './features/governance/GovernancePage';
 import type { AppUser } from './shared/auth/appUser';
-import { BrainCircuit, AlertTriangle, Loader2, X } from 'lucide-react';
+import { BrainCircuit, Loader2, X } from 'lucide-react';
 import toast, { Toaster } from 'react-hot-toast';
 
 import { useTheme } from './contexts/ThemeContext';
@@ -29,77 +27,32 @@ import { getAccountsLiabilitiesCoverage } from './features/transactions/accounts
 import type { CardDebtsStatus } from './features/debts/CardDebtsSection';
 import { cardsWithConfirmedPayments } from './features/debts/cardDebts';
 import { useAiConsent } from './hooks/useAiConsent';
-import { logSanitizedFirebaseError } from './shared/lib/firebaseErrorHandling';
 import { toCentavos as toBalanceCents } from './shared/schemas/financialSchemas';
 import type { Centavos } from './shared/types/money';
 
+import { ConfirmDeleteModal } from './app/ConfirmDeleteModal';
+import { safeStorageGet, safeStorageSet } from './app/safeStorage';
+import { useCategoryChanges } from './app/useCategoryChanges';
+import { GOVERNANCE_VIEWS, HOJE_VIEWS, WORKSPACE_TABS, pageGroupLabel } from './app/workspaceTabs';
 import Sidebar from './components/Sidebar';
 import Header from './components/Header';
 import { AppShell } from './shared/components/layout/AppShell';
 import { MobileBottomNav } from './shared/components/layout/MobileBottomNav';
 import { TopTabs } from './shared/components/layout/TopTabs';
-import { useDialogFocus } from './shared/lib/useDialogFocus';
 import { ProjectionSwitch } from './features/simulation/ProjectionSwitch';
-import { PAGE_NAMES } from './shared/config/pageNames';
 import { LoadingPage } from './shared/components/ui';
 import OfflineIndicator from './shared/components/OfflineIndicator';
 import DashboardContent from './components/DashboardContent';
 import { getDashboardCommitmentsCoverage } from './components/dashboard/dashboardCommitmentsCoverage';
 import TransactionForm from './features/transactions/TransactionForm';
-import RuleFromEditPrompt, { type RuleFromEditChoice } from './features/transactions/RuleFromEditPrompt';
-import type { CategoryChange } from './features/transactions/cards/ChangeCategorySheet';
-import { ruleOfferFromEdit, type RuleOffer } from './features/transactions/ruleFromEdit';
+import RuleFromEditPrompt from './features/transactions/RuleFromEditPrompt';
 import { CHAT_NOTICE_HEIGHT, CHAT_PANEL_POSITION } from './features/ai-chat/chatPanelLayout';
 import { ConversationMemory } from './features/ai-chat/ConversationMemory';
 import { OnboardingWizard } from './components/onboarding/OnboardingWizard';
 import { AiConsentGate } from './components/AiConsentGate';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import type { Transaction } from './shared/types/transaction';
-
-// Keep navigation outside the lazy content boundary so loading another tab
-// does not hide the focused tab or prevent switching again.
-const tab = (id: keyof typeof PAGE_NAMES) => ({ id: id as string, label: PAGE_NAMES[id] as string });
-const WORKSPACE_TABS = [
-  // Hoje em páginas (pedido do owner, 22/12/2026): cada parte é uma tela com endereço próprio.
-  [
-    { id: 'dashboard', label: 'Resumo' },
-    { id: 'hoje-metas', label: 'Metas' },
-    { id: 'hoje-saude', label: 'Saúde' },
-    { id: 'hoje-projecoes', label: 'Projeções' },
-  ],
-  [
-    tab('history'),    tab('accounts'), tab('cards'),
-    // Uma tela só para contas e despesas fixas (decisão do owner, 23/12/2026).
-    tab('contas-a-pagar'),
-  ],
-  [
-    tab('copilot'), tab('quantum'), tab('anti-tarifa'),
-  ],
-  [
-    tab('reports'), tab('timeline'), tab('calendar'),
-  ],
-  ...([[tab('patrimonio'), tab('investimentos')]]),
-  // Imposto de Renda vive dentro de Remuneração (decisão do owner, 16/12/2026).
-  [
-    tab('remuneracao'), tab('remuneracao-anual'), tab('ir'),
-  ],
-  [
-    tab('planning'), tab('debts'), tab('gemelo'), tab('purchase-simulator'),
-  ],
-  [
-    { id: 'cofre', label: 'Proteção' },
-    { id: 'cofre-ia', label: 'Inteligência artificial' },
-    { id: 'cofre-privacidade', label: 'Privacidade e meus dados' },
-    tab('shared-finance'),
-  ],
-];
-
-const HOJE_VIEWS: Partial<Record<string, DashboardView>> = {
-  dashboard: 'resumo', 'hoje-metas': 'metas', 'hoje-saude': 'saude', 'hoje-projecoes': 'projecoes',
-};
-const GOVERNANCE_VIEWS: Partial<Record<string, GovernanceView>> = {
-  cofre: 'protecao', 'cofre-ia': 'ia', 'cofre-privacidade': 'privacidade',
-};
+import type { SettingsSectionId } from './components/CategorySettings';
 
 // ─── Lazy-loaded pages ───────────────────────────────────────────────────────
 const ReportsContent    = lazy(() => import('./features/reports/ReportsContent'));
@@ -142,74 +95,6 @@ const QuantumLoader = () => (
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 const MESES_DO_ANO = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'] as const;
-
-// ─── Safe storage helpers ─────────────────────────────────────────────────────
-function safeStorageGet<T>(key: string, defaultVal: T): T {
-  try {
-    const item = localStorage.getItem(key);
-    return item !== null ? (JSON.parse(item) as T) : defaultVal;
-  } catch { return defaultVal; }
-}
-function safeStorageSet(key: string, value: unknown) {
-  try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* silently fail */ }
-}
-
-// ─── ConfirmDeleteModal ───────────────────────────────────────────────────────
-interface ConfirmDeleteModalProps {
-  transaction: Transaction | null;
-  onCancel:    () => void;
-  onConfirm:   () => void;
-}
-const ConfirmDeleteModal = ({ transaction, onCancel, onConfirm }: ConfirmDeleteModalProps) => {
-  const cancelRef = useRef<HTMLButtonElement>(null);
-  const panelRef = useRef<HTMLDivElement>(null);
-  useDialogFocus(panelRef, transaction !== null);
-  useEffect(() => { if (transaction) cancelRef.current?.focus(); }, [transaction]);
-  useEffect(() => {
-    if (!transaction) return;
-    const onKeyDown = (e: KeyboardEvent) => { if (e.key === 'Escape') onCancel(); };
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [transaction, onCancel]);
-  if (!transaction) return null;
-  return (
-    <div ref={panelRef} role="alertdialog" aria-modal="true" aria-labelledby="confirm-delete-title" aria-describedby="confirm-delete-text" className="fixed inset-0 z-[100] flex items-center justify-center bg-quantum-bg/80 backdrop-blur-sm p-4 animate-in fade-in duration-200">
-      <div className="bg-quantum-card w-full max-w-md rounded-3xl p-6 shadow-2xl border border-quantum-border zoom-in-95">
-        <div className="flex items-center gap-4 mb-4">
-          <div className="p-3 bg-red-500/20 text-red-500 rounded-2xl"><AlertTriangle /></div>
-          <div>
-            <h2 id="confirm-delete-title" className="text-lg font-semibold text-quantum-fg">Apagar registro?</h2>
-            <p className="text-sm text-quantum-fgMuted">Esta ação não pode ser desfeita.</p>
-          </div>
-        </div>
-        <div id="confirm-delete-text" className="bg-quantum-bg p-3 rounded-xl mb-6 border border-quantum-border">
-          <p className="text-sm font-semibold truncate text-quantum-fg">"{transaction.description}"</p>
-        </div>
-        <div className="flex justify-end gap-3">
-          <button ref={cancelRef} onClick={onCancel} className="px-5 py-2.5 rounded-xl font-semibold text-quantum-fgMuted hover:text-quantum-fg hover:bg-quantum-bgSecondary transition-colors">Cancelar</button>
-          <button onClick={onConfirm} className="px-5 py-2.5 rounded-xl font-semibold bg-red-600 text-white hover:bg-red-700 transition-colors shadow-lg shadow-red-500/20">Apagar</button>
-        </div>
-      </div>
-    </div>
-  );
-};
-
-// ─── Page → label do grupo da sidebar ─────────────────────────────────────────
-// Cada página herda o rótulo do seu grupo de navegação; usado no fallback do
-// ErrorBoundary de conteúdo ("Anomalia em {label}").
-const PAGE_GROUP_LABELS: Record<string, string> = {
-  history: 'Movimentações', accounts: 'Movimentações', cards: 'Movimentações', recurring: 'Movimentações', 'contas-a-pagar': 'Movimentações',
-  copilot: 'IA', quantum: 'IA', 'anti-tarifa': 'IA',
-  reports: 'Análises', timeline: 'Análises', calendar: 'Análises',
-  planning: 'Planejamento', debts: 'Planejamento', simulation: 'Planejamento', gemelo: 'Planejamento', 'purchase-simulator': 'Planejamento',
-  cofre: 'Governança', 'cofre-ia': 'Governança', 'cofre-privacidade': 'Governança', 'shared-finance': 'Governança',
-  shopping: 'Compras',
-  patrimonio: 'Patrimônio', investimentos: 'Patrimônio',
-  remuneracao: 'Remuneração', 'remuneracao-anual': 'Remuneração', ir: 'Remuneração',
-};
-function pageGroupLabel(page: string): string {
-  return PAGE_GROUP_LABELS[page] ?? 'Hoje';
-}
 
 // ─── AuthenticatedApp ─────────────────────────────────────────────────────────
 interface AuthenticatedAppProps {
@@ -368,63 +253,15 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
     transactionToEdit, setTransactionToEdit, transactionToDelete, setTransactionToDelete,
     handleImport, handleSaveTransaction, confirmDelete, handleBatchDelete,
   } = useAppLogic(user, update, add, remove, removeBatch);
+  // Submódulo de Configurações a abrir (Governança leva direto a Categorias).
+  const [settingsSection, setSettingsSection] = useState<SettingsSectionId | undefined>(undefined);
+  const closeSettings = () => { setIsSettingsOpen(false); setSettingsSection(undefined); };
 
-  // Depois de mudar a categoria de um lançamento, oferece uma regra para os
-  // próximos com o mesmo texto (e, se a pessoa quiser, muda os parecidos).
-  const [ruleOffer, setRuleOffer] = useState<RuleOffer | null>(null);
-  const saveTransaction = useCallback(async (data: Partial<Transaction>) => {
-    const previous = transactionToEdit;
-    await handleSaveTransaction(data);
-    if (previous) setRuleOffer(ruleOfferFromEdit(previous, data, categoryRules));
-  }, [transactionToEdit, handleSaveTransaction, categoryRules]);
-  const confirmRuleFromEdit = useCallback(async (choice: RuleFromEditChoice) => {
-    if (!choice.ruleExists) await addRule(choice.keyword, choice.category);
-    for (const ruleId of choice.replaceRuleIds) await removeRule(ruleId);
-    if (choice.applyToIds.length > 0) {
-      try {
-        await bulkUpdateTransactions(choice.applyToIds, { category: choice.category });
-      } catch (error) {
-        logSanitizedFirebaseError('transaction_bulk_update', error);
-        throw new Error('A regra foi criada, mas não deu para mudar os lançamentos antigos. Tente de novo pela seleção em lote.');
-      }
-      toast.success(choice.applyToIds.length === 1
-        ? 'Regra criada e 1 lançamento antigo mudado.'
-        : `Regra criada e ${choice.applyToIds.length} lançamentos antigos mudados.`);
-    } else {
-      toast.success('Regra criada. Vale para os próximos lançamentos.');
-    }
-  }, [addRule, removeRule, bulkUpdateTransactions]);
-
-  // Troca de categoria na aba Gastos de Cartões. A regra só nasce se a pessoa marcar.
+  const { ruleOffer, setRuleOffer, saveTransaction, confirmRuleFromEdit, changeCardCategory } = useCategoryChanges({
+    transactionToEdit, handleSaveTransaction, categoryRules, addRule, removeRule, bulkUpdateTransactions, undoLastBulkUpdate,
+  });
   const spendCategories = useMemo(() => categories
     .filter(c => c.isActive && c.type !== 'entrada' && c.name !== 'Pagamento de Fatura').map(c => c.name), [categories]);
-  const changeCardCategory = useCallback(async ({ tx, ids, category, always }: CategoryChange) => {
-    try {
-      await bulkUpdateTransactions(ids, { category });
-      const rule = always ? ruleOfferFromEdit(tx, { category }, categoryRules) : null;
-      if (rule) {
-        await addRule(rule.keyword, category);
-        if (rule.replacesRule) await removeRule(rule.replacesRule.id);
-      }
-    } catch (error) {
-      logSanitizedFirebaseError('transaction_bulk_update', error);
-      throw error;
-    }
-    toast(t => (
-      <span className="flex items-center gap-3 text-sm">
-        {ids.length === 1 ? 'Compra' : `${ids.length} compras`} em {category}.{always ? ' Vale para as próximas.' : ''}
-        <button type="button" className="min-h-11 font-semibold text-quantum-accent" onClick={() => {
-          toast.dismiss(t.id);
-          undoLastBulkUpdate()
-            .then(() => toast.success(always ? 'Compras de volta à categoria anterior. A regra continua em Movimentações.' : 'Categoria anterior de volta.'))
-            .catch((error: unknown) => {
-              logSanitizedFirebaseError('transaction_bulk_undo', error);
-              toast.error('Não foi possível desfazer. Tente de novo pela compra.');
-            });
-        }}>Desfazer</button>
-      </span>
-    ), { duration: 10_000 });
-  }, [bulkUpdateTransactions, undoLastBulkUpdate, categoryRules, addRule, removeRule]);
 
   // As duas projeções dividem a aba do Gêmeo; a troca fica dentro da tela.
   const tabPage = currentPage === 'simulation' ? 'gemelo' : currentPage;
@@ -809,7 +646,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                 )}
                 {(governanceView || renderedPage === 'shared-finance') && (
                   <>
-                    {governanceView && <GovernancePage view={governanceView} uid={safeUID} onOpenCategories={() => setIsSettingsOpen(true)} />}
+                    {governanceView && <GovernancePage view={governanceView} uid={safeUID} onOpenCategories={() => { setSettingsSection('categorias'); setIsSettingsOpen(true); }} />}
                     {renderedPage === 'shared-finance' && (
                       <SharedFinancePage uid={safeUID} displayName={user?.displayName ?? 'Você'} {...(user?.email ? { email: user.email } : {})} />
                     )}
@@ -838,7 +675,9 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
           <Suspense fallback={null}>
             <CategorySettings
               uid={safeUID}
-              onClose={() => setIsSettingsOpen(false)}
+              onClose={closeSettings}
+              initialSection={settingsSection}
+              onNavigate={(page) => { closeSettings(); setCurrentPage(page); }}
               transactions={transactions}
               onRecategorize={(ids, category) => bulkUpdateTransactions(ids, { category })}
             />
