@@ -16,15 +16,20 @@ import type { ActionProposal } from '../shared/schemas/agentSchemas';
 import { isIncome } from '../utils/transactionUtils';
 import { transactionRepo } from '../shared/services/transactionRepo';
 import { DATA_BACKEND } from '../shared/config/backend';
-import { markRecurringExecutedSupabase } from '../hooks/supabase/recurringOneTouchSupabase';
+import {
+  markRecurringExecutedSupabase, occurrenceKeySupabase, occurrenceRef, readRegisteredOccurrences,
+} from '../hooks/supabase/recurringOneTouchSupabase';
 
 interface Props {
   uid: string;
   recurringTasks: RecurringTask[];
 }
 
-// Não reenviar uma solicitação antiga quando já não é seguro confiar na janela
-// de deduplicação do servidor; não trocar a chave silenciosamente.
+// No Supabase, o servidor guarda toda confirmação e diz se o mês já foi registrado.
+const SERVER_RECOVERY = DATA_BACKEND === 'supabase';
+
+// Só no Firebase: não reenviar uma solicitação antiga quando já não é seguro
+// confiar na janela de deduplicação; não trocar a chave silenciosamente.
 const MAX_RETRY_AGE_MS = 15 * 60 * 1000;
 
 interface DueTask {
@@ -188,6 +193,12 @@ function OneTouchActionsCard({ uid, recurringTasks }: Props) {
   const [dismissed, setDismissed] = useState<Set<string>>(new Set());
   const [unconfirmedLinks, setUnconfirmedLinks] = useState<Set<string>>(new Set());
 
+  // Lançamentos já criados que ainda não foram ligados à recorrente (chave → id).
+  const [registered, setRegistered] = useState<Map<string, string>>(new Map());
+  const [checkState, setCheckState] = useState<'checking' | 'ready' | 'failed'>(SERVER_RECOVERY ? 'checking' : 'ready');
+  const [checkAttempt, setCheckAttempt] = useState(0);
+  const [lookupError, setLookupError] = useState(false);
+
   const { status, error, runAction, reset } = useAgentAction();
 
   useEffect(() => {
@@ -219,6 +230,23 @@ function OneTouchActionsCard({ uid, recurringTasks }: Props) {
       .slice(0, 5);
   }, [recurringTasks]);
 
+  const dueKey = JSON.stringify(dueTasks.map(({ task, occurrenceMonth }) => [task.id, occurrenceMonth]));
+  useEffect(() => {
+    const due = JSON.parse(dueKey) as Array<[string, string]>;
+    if (!SERVER_RECOVERY || isPrivacyMode || due.length === 0) return;
+    let current = true;
+    setCheckState('checking');
+    readRegisteredOccurrences(due.map(([id, month]) => occurrenceRef(id, month))).then((found) => {
+      if (!current) return;
+      setRegistered(new Map(due.flatMap(([id, month]) => {
+        const transactionId = found.get(occurrenceRef(id, month))?.transactionId;
+        return transactionId ? [[occurrenceKey(uid, id, month), transactionId] as const] : [];
+      })));
+      setCheckState('ready');
+    }, () => { if (current) setCheckState('failed'); });
+    return () => { current = false; };
+  }, [uid, dueKey, isPrivacyMode, checkAttempt]);
+
   const visibleTasks = useMemo(
     () => dueTasks.filter(({ task }) => !dismissed.has(task.id)),
     [dueTasks, dismissed],
@@ -228,7 +256,8 @@ function OneTouchActionsCard({ uid, recurringTasks }: Props) {
 
   const handleRegister = (entry: DueTask) => {
     const { task, occurrenceMonth } = entry;
-    if (isPrivacyMode || confirming.current || unconfirmedLinks.has(occurrenceKey(uid, task.id, occurrenceMonth))) return;
+    const key = occurrenceKey(uid, task.id, occurrenceMonth);
+    if (isPrivacyMode || confirming.current || checkState !== 'ready' || unconfirmedLinks.has(key) || registered.has(key)) return;
     const amountCents = task.value_cents ?? toCentavos(task.value);
     const kind = isIncome(task.type ?? '') ? 'register_income' : 'register_purchase';
     const result = buildProposal(kind, {
@@ -242,10 +271,32 @@ function OneTouchActionsCard({ uid, recurringTasks }: Props) {
     if (!result.ok) return;
     retry.current = null;
     setRetryExpired(false);
+    setLookupError(false);
     reset();
     setActiveEntry(entry);
     setActiveProposal(result.proposal);
     setActiveQuestion(buildActionQuestion(result.proposal));
+  };
+
+  /** Liga à recorrente um lançamento que já existe, sem criar outro. */
+  const linkRegistered = async ({ task, occurrenceMonth }: DueTask, transactionId: string) => {
+    const key = occurrenceKey(uid, task.id, occurrenceMonth);
+    try {
+      await markRecurringExecuted(uid, task, transactionId, occurrenceMonth);
+      setDismissed((prev) => new Set(prev).add(task.id));
+    } catch {
+      // O lançamento já existe. Não repita seu registro para tentar confirmar o vínculo.
+      setUnconfirmedLinks((prev) => new Set(prev).add(key));
+    }
+  };
+
+  const handleFinish = async (entry: DueTask, transactionId: string) => {
+    if (isPrivacyMode || confirming.current) return;
+    confirming.current = true;
+    setIsConfirming(true);
+    await linkRegistered(entry, transactionId);
+    confirming.current = false;
+    setIsConfirming(false);
   };
 
   const handleConfirm = async () => {
@@ -255,7 +306,7 @@ function OneTouchActionsCard({ uid, recurringTasks }: Props) {
     if (unconfirmedLinks.has(key) || retryExpired) return;
     const now = Date.now();
     const previous = retry.current;
-    if (previous && (previous.uid !== uid || previous.proposal !== activeProposal
+    if (!SERVER_RECOVERY && previous && (previous.uid !== uid || previous.proposal !== activeProposal
       || now < previous.firstAttemptAt || now - previous.firstAttemptAt >= MAX_RETRY_AGE_MS)) {
       setRetryExpired(true);
       return;
@@ -264,20 +315,30 @@ function OneTouchActionsCard({ uid, recurringTasks }: Props) {
     retry.current = attempt;
     confirming.current = true;
     setIsConfirming(true);
+    setLookupError(false);
     try {
-      const actionResult = await runAction(activeProposal, {
+      let idempotencyKey = attempt.key;
+      const snapshotRef = occurrenceRef(activeTask.id, lastExecutedMonth);
+      let transactionId: string | null = null;
+      if (SERVER_RECOVERY) {
+        // Confere de novo: a confirmação pode ter sido gravada em outro aparelho.
+        try {
+          const record = (await readRegisteredOccurrences([snapshotRef])).get(snapshotRef);
+          transactionId = record?.transactionId ?? null;
+          idempotencyKey = await occurrenceKeySupabase(uid, snapshotRef, record?.attempts ?? 0);
+        } catch {
+          setLookupError(true);
+          return;
+        }
+      }
+      transactionId ??= (await runAction(activeProposal, {
         intent: activeProposal.kind === 'register_income' ? 'register_income_proposal' : 'cashflow_briefing',
         question: activeQuestion,
         toolsUsed: ['recurring_task_briefing'],
-        idempotencyKey: attempt.key,
-      });
-      try {
-        await markRecurringExecuted(uid, activeTask, actionResult.id, lastExecutedMonth);
-        setDismissed((prev) => new Set(prev).add(activeTask.id));
-      } catch {
-        // O lançamento já existe. Não repita seu registro para tentar confirmar o vínculo.
-        setUnconfirmedLinks((prev) => new Set(prev).add(key));
-      }
+        idempotencyKey,
+        ...(SERVER_RECOVERY ? { snapshotRef } : {}),
+      })).id;
+      await linkRegistered(activeEntry, transactionId);
       setActiveEntry(null);
       setActiveProposal(null);
       reset();
@@ -330,12 +391,14 @@ function OneTouchActionsCard({ uid, recurringTasks }: Props) {
       <ul className="space-y-1.5">
         {visibleTasks.map((entry) => {
           const { task, daysUntilDue, occurrenceMonth } = entry;
-          const linkUnconfirmed = unconfirmedLinks.has(occurrenceKey(uid, task.id, occurrenceMonth));
+          const key = occurrenceKey(uid, task.id, occurrenceMonth);
+          const linkUnconfirmed = unconfirmedLinks.has(key);
+          const registeredId = registered.get(key);
           const amountCents = task.value_cents ?? toCentavos(task.value);
           return (
             <li
               key={task.id}
-              className={`flex items-center gap-3 rounded-lg px-3 py-2 hover:bg-quantum-bg transition-colors ${linkUnconfirmed ? 'flex-wrap' : ''}`}
+              className={`flex items-center gap-3 rounded-lg px-3 py-2 hover:bg-quantum-bg transition-colors ${linkUnconfirmed || registeredId ? 'flex-wrap' : ''}`}
             >
               <span
                 className={`text-xs font-semibold px-2 py-0.5 rounded-full border shrink-0 ${badgeClass(daysUntilDue)}`}
@@ -353,10 +416,23 @@ function OneTouchActionsCard({ uid, recurringTasks }: Props) {
                   O lançamento foi criado, mas não foi possível confirmar o vínculo com a recorrência.
                   Confira em Movimentações antes de registrar de novo.
                 </p>
+              ) : registeredId ? (
+                <div className="basis-full flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs text-quantum-fgMuted">
+                    O lançamento já foi registrado. Falta só marcar a conta como paga no mês.
+                  </p>
+                  <button
+                    onClick={() => handleFinish(entry, registeredId)}
+                    disabled={isConfirming}
+                    className="text-xs font-semibold px-3 py-1 rounded-lg border border-amber-500/30 text-amber-400 hover:bg-amber-500/10 transition-colors shrink-0"
+                  >
+                    Concluir
+                  </button>
+                </div>
               ) : (
                 <button
                   onClick={() => handleRegister(entry)}
-                  disabled={isConfirming}
+                  disabled={isConfirming || checkState !== 'ready'}
                   className="text-xs font-semibold px-3 py-1 rounded-lg border border-amber-500/30 text-amber-400 hover:bg-amber-500/10 transition-colors shrink-0"
                 >
                   Registrar
@@ -367,6 +443,18 @@ function OneTouchActionsCard({ uid, recurringTasks }: Props) {
         })}
       </ul>
 
+      {checkState === 'failed' && (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-2 text-xs text-quantum-fgMuted">
+          <p>Não foi possível conferir se alguma destas contas já foi registrada.</p>
+          <button
+            onClick={() => setCheckAttempt((n) => n + 1)}
+            className="font-semibold px-3 py-1 rounded-lg border border-quantum-border hover:bg-quantum-bg transition-colors"
+          >
+            Tentar de novo
+          </button>
+        </div>
+      )}
+
       {activeTask !== null && (
         <ActionConfirmationSheet
           open
@@ -376,10 +464,12 @@ function OneTouchActionsCard({ uid, recurringTasks }: Props) {
           question={activeQuestion}
           rows={rows}
           confirmDisabled={retryExpired}
-          status={isConfirming ? 'running' : retryExpired ? 'error' : status}
+          status={isConfirming ? 'running' : retryExpired || lookupError ? 'error' : status}
           error={retryExpired
             ? { code: 'retry-expired', message: 'O prazo para repetir esta confirmação expirou. Confira em Movimentações se o lançamento foi criado antes de registrar de novo.' }
-            : error}
+            : lookupError
+              ? { code: 'unavailable', message: 'Não foi possível conferir se esta conta já foi registrada. Nada foi lançado agora. Tente de novo.' }
+              : error}
         />
       )}
     </section>
