@@ -42,7 +42,7 @@ const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : 
 function holdText(reason: HoldReason, summary: CardInvoiceSummary | null): string {
   switch (reason) {
     case 'locked': return 'O PDF tem senha.';
-    case 'unreadable': return 'Não consegui ler este arquivo.';
+    case 'unreadable': return 'Não consegui ler este arquivo. O limite é de 10 MB.';
     case 'not_invoice': return 'Não reconheci como fatura com total para conferir. Importe este arquivo sozinho.';
     case 'no_due_date': return 'Não achei o vencimento da fatura. Importe este arquivo sozinho.';
     case 'total_mismatch': return summary && summary.checkedAgainstCents !== null
