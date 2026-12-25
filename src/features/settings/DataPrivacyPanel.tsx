@@ -16,8 +16,15 @@ import {
   type DataProcessingLogEntry,
 } from '../../shared/services/DataProcessingLog';
 
+/**
+ * Parte do painel a mostrar. Configurações divide em dois submódulos
+ * (privacidade e dados); Governança mostra tudo.
+ */
+export type DataPrivacyPart = 'all' | 'privacy' | 'data';
+
 interface Props {
   uid: string;
+  part?: DataPrivacyPart;
 }
 
 function formatTs(entry: DataProcessingLogEntry): string {
@@ -125,7 +132,9 @@ function buildProcessingLogRows(log: DataProcessingLogEntry[]): ProcessingLogRow
   ));
 }
 
-export default function DataPrivacyPanel({ uid }: Props) {
+export default function DataPrivacyPanel({ uid, part = 'all' }: Props) {
+  const showPrivacy = part !== 'data';
+  const showData = part !== 'privacy';
   const fieldId = useId();
   // ── Export / Delete state ──────────────────────────────────────────────────
   const [isExporting,       setIsExporting]       = useState(false);
@@ -291,6 +300,7 @@ export default function DataPrivacyPanel({ uid }: Props) {
   return (
     <div className="space-y-6">
 
+      {showPrivacy && (<>
       {/* ── Consentimentos ────────────────────────────────────────────────── */}
       <section className="bg-quantum-card border border-quantum-border rounded-2xl p-6 space-y-4">
         <div className="flex items-center gap-2">
@@ -396,6 +406,9 @@ export default function DataPrivacyPanel({ uid }: Props) {
         )}
       </section>
 
+      </>)}
+
+      {showData && (<>
       {/* ── Portabilidade de Dados ────────────────────────────────────────── */}
       <section className="bg-quantum-card border border-quantum-border rounded-2xl p-6 space-y-3">
         <h2 className="text-lg font-semibold text-quantum-fg">Meus Dados (LGPD)</h2>
@@ -541,6 +554,7 @@ export default function DataPrivacyPanel({ uid }: Props) {
         )}
         {DATA_BACKEND === 'supabase' && !showDeleteConfirm && <DeleteTransactionsSection uid={uid} />}
       </section>
+      </>)}
 
     </div>
   );

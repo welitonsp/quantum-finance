@@ -61,6 +61,7 @@ import { OnboardingWizard } from './components/onboarding/OnboardingWizard';
 import { AiConsentGate } from './components/AiConsentGate';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import type { Transaction } from './shared/types/transaction';
+import type { SettingsSectionId } from './components/CategorySettings';
 
 // Keep navigation outside the lazy content boundary so loading another tab
 // does not hide the focused tab or prevent switching again.
@@ -375,6 +376,9 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
     transactionToEdit, setTransactionToEdit, transactionToDelete, setTransactionToDelete,
     handleImport, handleSaveTransaction, confirmDelete, handleBatchDelete,
   } = useAppLogic(user, update, add, remove, removeBatch);
+  // Submódulo de Configurações a abrir (Governança leva direto a Categorias).
+  const [settingsSection, setSettingsSection] = useState<SettingsSectionId | undefined>(undefined);
+  const closeSettings = () => { setIsSettingsOpen(false); setSettingsSection(undefined); };
 
   // Depois de mudar a categoria de um lançamento, oferece uma regra para os
   // próximos com o mesmo texto (e, se a pessoa quiser, muda os parecidos).
@@ -818,7 +822,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                 )}
                 {(governanceView || renderedPage === 'shared-finance') && (
                   <>
-                    {governanceView && <GovernancePage view={governanceView} uid={safeUID} onOpenCategories={() => setIsSettingsOpen(true)} />}
+                    {governanceView && <GovernancePage view={governanceView} uid={safeUID} onOpenCategories={() => { setSettingsSection('categorias'); setIsSettingsOpen(true); }} />}
                     {renderedPage === 'shared-finance' && (
                       <SharedFinancePage uid={safeUID} displayName={user?.displayName ?? 'Você'} {...(user?.email ? { email: user.email } : {})} />
                     )}
@@ -847,7 +851,9 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
           <Suspense fallback={null}>
             <CategorySettings
               uid={safeUID}
-              onClose={() => setIsSettingsOpen(false)}
+              onClose={closeSettings}
+              initialSection={settingsSection}
+              onNavigate={(page) => { closeSettings(); setCurrentPage(page); }}
               transactions={transactions}
               onRecategorize={(ids, category) => bulkUpdateTransactions(ids, { category })}
             />
