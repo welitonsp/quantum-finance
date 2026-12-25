@@ -24,6 +24,7 @@ Antes de abrir ou retomar um PR, leia [as pendências](docs/PENDENCIAS.md), a ú
 
 - **O que vale hoje:** produção em Supabase + Vercel, dados reais em uso, login com autenticador obrigatório e folha salva pelo app. Os números e PRs das linhas de 07/2026 abaixo são históricos.
 - **Testes sobre o Supabase:** `e2e/local-supabase/` (MFA, inscrição, criar/importar/excluir lançamentos e 20 mil linhas) roda no workflow `supabase-mfa-local.yml`. Os E2E de `e2e/tests/` também usam o Supabase local, com uma conta nova por teste ([como rodar](e2e/README.md)).
+- **Permissões do banco:** desde 25/12/2026 (`20261225020000`) tabela, sequência e função novas nascem sem acesso para o app. Toda migration nova precisa do `grant` explícito do que a tela usa para `authenticated`, nunca para `anon`; `rls_permissoes_minimas.sql` reprova o que nascer aberto.
 - **Monitor:** `production-monitor.yml` confere página, login, banco e função da IA (o GitHub atrasa ou pula agendamentos). `monitor-watch.yml` avisa quando um monitor agendado para. Os dois abrem uma issue em falha e fecham sozinhos.
 - **Tempo real:** o banco emite um evento por linha. Quem ouve usa `subscribeSharedChannel` (agrupa rajadas) ou o debounce da janela de lançamentos. Nunca ligar uma consulta direto ao evento.
 - **Função `quantum-ai`:** desde 23/12/2026 (v16) a produção é igual ao repositório e só aceita, pelo navegador, o domínio do app, as prévias da Vercel e localhost. Domínio novo entra no secret `ALLOWED_ORIGINS`. O monitor confere a barreira.
