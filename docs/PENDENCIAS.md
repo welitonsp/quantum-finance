@@ -4,10 +4,6 @@
 
 ## 1. Com o dono
 
-**Decisões**
-
-- [ ] **Vídeo institucional.** Dar a opinião sobre a versão de 10 segundos.
-
 **A partir de janeiro de 2027**
 
 - [ ] **SMS do cartão.** Começar a colar as compras em Cartões e enviar um texto real de compra parcelada e um de estorno. Até lá, o app mostra esses dois como não reconhecidos e não lança.
@@ -28,15 +24,12 @@ Nada aqui impede o uso. A ordem é a sugerida.
 - [ ] **Plano de segurança e controles (auditoria de 25/12):** o que fazer e como conferir está no [guia](audit/PLANO-DE-ACAO-SEGURANCA.md). Não publicar detalhes dos achados aqui.
   - [ ] **Com o dono:** PS01 Continuidade (é o item Backup acima), conferir o mês em cada conta quando a tela Hoje avisar (PS07), marcar os testes do banco, do login e a análise de código como obrigatórios na `main` e dizer quem fará a revisão separada (PS04) e fazer uma simulação curta de incidente (PS11).
   - [ ] **Comprovar com o tempo:** PS06 Monitoramento, com sete dias de execuções no ritmo combinado.
-- [ ] **Cópia de dados (EX02):** incluir o contador de uso da IA. O app ainda não pode ler essa tabela; falta liberar a leitura da própria linha no banco.
 - [ ] **SMS do cartão, parcela e estorno:** reconhecer os dois formatos, depois que chegarem os textos reais.
 - [ ] **Imposto de Renda (TX01):** imposto mínimo de altas rendas, regras de 2027 (sem tabela publicada na conferência de 23/12), arredondamento oficial (TAX-004) e conciliação com comprovantes de várias fontes. Critérios em [Quantum Tax Advisor](product/QUANTUM-TAX-ADVISOR.md).
 - [ ] **Rotinas automáticas ainda sem prova:**
   - Monitor das fontes do Imposto de Renda: a única execução agendada, em 21/12, falhou. A correção foi publicada; a próxima é em 28/12.
   - Aviso de extrato atrasado: primeira execução em 25/12.
   - Lançamento automático de contas fixas: roda todo dia sem erro, mas não há conta fixa cadastrada para comprovar.
-- [ ] **Ação de 1 Toque:** recuperar uma confirmação pendente depois de recarregar a página.
-- [ ] **Restaurar a cópia de dados pela tela** (hoje a cópia só é baixada).
 - [ ] **Notas fiscais (NF01):** registro fiscal por item, com reimportação, desconto e tributos.
 - [ ] **Selo de Integridade** (rastrear cada número até a fonte) e **Copiloto que Cumpre** (compromissos verificáveis no Diário de Decisões).
 - [ ] **Manutenção:** dividir os componentes maiores, medir a cobertura de testes em todo o `src/` ([mapa](audit/QA01-LACUNAS-2026-12-15.md)) e remover o código do Firebase que saiu de produção.

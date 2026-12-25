@@ -50,7 +50,7 @@ export type { DeleteUserAccountOptions, UserExportResult } from './supabase/data
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
-async function shortUidHash(uid: string): Promise<string> {
+export async function shortUidHash(uid: string): Promise<string> {
   const encoder = new TextEncoder();
   const data = encoder.encode(uid);
   const hashBuffer = await crypto.subtle.digest('SHA-256', data);
