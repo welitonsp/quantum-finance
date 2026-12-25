@@ -3,19 +3,15 @@ import { todayLocalISO as localDate } from '../shared/lib/txDate';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { usePrivacy } from '../contexts/PrivacyContext';
 import { Zap } from 'lucide-react';
-import { doc, getDoc, serverTimestamp, writeBatch } from 'firebase/firestore';
 import { formatBRL, toCentavos } from '../shared/types/money';
 import type { Centavos } from '../shared/types/money';
 import type { RecurringTask } from '../shared/types/transaction';
-import { db } from '../shared/api/firebase/index';
 import { ActionConfirmationSheet, type ActionSummaryRow } from '../features/ai-agent/ActionConfirmationSheet';
 import { useAgentAction } from '../hooks/useAgentAction';
 import { buildProposal } from '../features/ai-agent/proposalBuilders';
 import { buildActionQuestion } from '../features/ai-agent/intentRouter';
 import type { ActionProposal } from '../shared/schemas/agentSchemas';
 import { isIncome } from '../utils/transactionUtils';
-import { transactionRepo } from '../shared/services/transactionRepo';
-import { DATA_BACKEND } from '../shared/config/backend';
 import {
   markRecurringExecutedSupabase, occurrenceKeySupabase, occurrenceRef, readRegisteredOccurrences,
 } from '../hooks/supabase/recurringOneTouchSupabase';
@@ -26,11 +22,6 @@ interface Props {
 }
 
 // No Supabase, o servidor guarda toda confirmação e diz se o mês já foi registrado.
-const SERVER_RECOVERY = DATA_BACKEND === 'supabase';
-
-// Só no Firebase: não reenviar uma solicitação antiga quando já não é seguro
-// confiar na janela de deduplicação; não trocar a chave silenciosamente.
-const MAX_RETRY_AGE_MS = 15 * 60 * 1000;
 
 interface DueTask {
   task: RecurringTask;
@@ -67,22 +58,6 @@ function currentLocalDateKey(date = new Date()): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
 
-function recurringTaskSnapshot(task: RecurringTask): Record<string, unknown> {
-  const snapshot: Record<string, unknown> = {
-    description: task.description,
-    type: task.type,
-    category: task.category,
-    dueDay: task.dueDay,
-    active: task.active,
-    frequency: task.frequency ?? 'mensal',
-    schemaVersion: 2,
-  };
-  if (task.value_cents !== undefined) snapshot['value_cents'] = task.value_cents;
-  if (task.dueMonth !== undefined) snapshot['dueMonth'] = task.dueMonth;
-  if (task.lastExecutedMonth !== undefined) snapshot['lastExecutedMonth'] = task.lastExecutedMonth;
-  return snapshot;
-}
-
 function dueDateForMonth(date: Date, dueDay: number): Date {
   const year = date.getFullYear();
   const month = date.getMonth() + 1;
@@ -114,77 +89,13 @@ function nextOneTouchOccurrence(task: RecurringTask, today = todayAtStartOfDay()
   return dueDate;
 }
 
-/** Firebase: marca is_recurring na transação criada e o mês pago na recorrente (Modelo A). */
-async function markRecurringExecutedFirebase(
-  uid: string,
-  task: RecurringTask,
-  transactionId: string,
-  lastExecutedMonth: string,
-): Promise<void> {
-  if (!uid) return;
-  const createdTxRef = doc(db, 'users', uid, 'transactions', transactionId);
-  const createdTxSnap = await getDoc(createdTxRef);
-  if (createdTxSnap.exists()) {
-    const before = { id: transactionId, ...createdTxSnap.data() };
-    await transactionRepo.updateTransactionWithHistory(
-      uid,
-      transactionId,
-      { isRecurring: true },
-      {
-        before,
-        after: { ...before, isRecurring: true },
-        changedFields: ['isRecurring'],
-        origin: 'ai',
-      },
-    );
-  }
-
-  const opId = crypto.randomUUID();
-  const taskRef = doc(db, 'users', uid, 'recurringTasks', task.id);
-  const historyRef = doc(db, 'users', uid, 'recurringTasks', task.id, 'history', opId);
-  const before = recurringTaskSnapshot(task);
-  const after = {
-    ...before,
-    frequency: task.frequency ?? 'mensal',
-    lastExecutedMonth,
-  };
-  const updatePayload: Record<string, unknown> = {
-    lastExecutedMonth,
-    _lastOpId: opId,
-    updatedAt: serverTimestamp(),
-  };
-  const changedFields = ['lastExecutedMonth'];
-  if (!task.frequency) {
-    updatePayload['frequency'] = 'mensal';
-    changedFields.push('frequency');
-  }
-  const batch = writeBatch(db);
-  batch.update(taskRef, updatePayload);
-  batch.set(historyRef, {
-    action: 'UPDATE',
-    recurringTaskId: task.id,
-    before,
-    after,
-    changedFields,
-    origin: 'manual',
-    correlationId: opId,
-    createdAt: serverTimestamp(),
-    schemaVersion: 1,
-  });
-  await batch.commit();
-}
-
 /** Supabase: o servidor controla last_executed_month (RPC mark_recurring_executed). */
-const markRecurringExecuted = DATA_BACKEND === 'supabase'
-  ? (_uid: string, task: RecurringTask, transactionId: string, lastExecutedMonth: string) =>
-      markRecurringExecutedSupabase(task.id, transactionId, lastExecutedMonth)
-  : markRecurringExecutedFirebase;
+const markRecurringExecuted = (_uid: string, task: RecurringTask, transactionId: string, lastExecutedMonth: string) =>
+      markRecurringExecutedSupabase(task.id, transactionId, lastExecutedMonth);
 
 function OneTouchActionsCard({ uid, recurringTasks }: Props) {
   const { isPrivacyMode } = usePrivacy();
   const confirming = useRef(false);
-  const retry = useRef<{ uid: string; proposal: ActionProposal; key: string; firstAttemptAt: number } | null>(null);
-  const [retryExpired, setRetryExpired] = useState(false);
   const [isConfirming, setIsConfirming] = useState(false);
   const [activeEntry, setActiveEntry] = useState<DueTask | null>(null);
   const activeTask = activeEntry?.task ?? null;
@@ -195,7 +106,7 @@ function OneTouchActionsCard({ uid, recurringTasks }: Props) {
 
   // Lançamentos já criados que ainda não foram ligados à recorrente (chave → id).
   const [registered, setRegistered] = useState<Map<string, string>>(new Map());
-  const [checkState, setCheckState] = useState<'checking' | 'ready' | 'failed'>(SERVER_RECOVERY ? 'checking' : 'ready');
+  const [checkState, setCheckState] = useState<'checking' | 'ready' | 'failed'>('checking');
   const [checkAttempt, setCheckAttempt] = useState(0);
   const [lookupError, setLookupError] = useState(false);
 
@@ -203,8 +114,6 @@ function OneTouchActionsCard({ uid, recurringTasks }: Props) {
 
   useEffect(() => {
     if (!isPrivacyMode) return;
-    retry.current = null;
-    setRetryExpired(false);
     setActiveEntry(null);
     setActiveProposal(null);
     setActiveQuestion('');
@@ -233,7 +142,7 @@ function OneTouchActionsCard({ uid, recurringTasks }: Props) {
   const dueKey = JSON.stringify(dueTasks.map(({ task, occurrenceMonth }) => [task.id, occurrenceMonth]));
   useEffect(() => {
     const due = JSON.parse(dueKey) as Array<[string, string]>;
-    if (!SERVER_RECOVERY || isPrivacyMode || due.length === 0) return;
+    if (isPrivacyMode || due.length === 0) return;
     let current = true;
     setCheckState('checking');
     readRegisteredOccurrences(due.map(([id, month]) => occurrenceRef(id, month))).then((found) => {
@@ -269,8 +178,6 @@ function OneTouchActionsCard({ uid, recurringTasks }: Props) {
       ...(kind === 'register_purchase' && task.cardId ? { cardId: task.cardId } : {}),
     });
     if (!result.ok) return;
-    retry.current = null;
-    setRetryExpired(false);
     setLookupError(false);
     reset();
     setActiveEntry(entry);
@@ -303,40 +210,29 @@ function OneTouchActionsCard({ uid, recurringTasks }: Props) {
     if (isPrivacyMode || confirming.current || !activeProposal || !activeEntry) return;
     const { task: activeTask, occurrenceMonth: lastExecutedMonth } = activeEntry;
     const key = occurrenceKey(uid, activeTask.id, lastExecutedMonth);
-    if (unconfirmedLinks.has(key) || retryExpired) return;
-    const now = Date.now();
-    const previous = retry.current;
-    if (!SERVER_RECOVERY && previous && (previous.uid !== uid || previous.proposal !== activeProposal
-      || now < previous.firstAttemptAt || now - previous.firstAttemptAt >= MAX_RETRY_AGE_MS)) {
-      setRetryExpired(true);
-      return;
-    }
-    const attempt = previous ?? { uid, proposal: activeProposal, key: crypto.randomUUID(), firstAttemptAt: now };
-    retry.current = attempt;
+    if (unconfirmedLinks.has(key)) return;
     confirming.current = true;
     setIsConfirming(true);
     setLookupError(false);
     try {
-      let idempotencyKey = attempt.key;
+      let idempotencyKey: string;
       const snapshotRef = occurrenceRef(activeTask.id, lastExecutedMonth);
       let transactionId: string | null = null;
-      if (SERVER_RECOVERY) {
-        // Confere de novo: a confirmação pode ter sido gravada em outro aparelho.
-        try {
-          const record = (await readRegisteredOccurrences([snapshotRef])).get(snapshotRef);
-          transactionId = record?.transactionId ?? null;
-          idempotencyKey = await occurrenceKeySupabase(uid, snapshotRef, record?.attempts ?? 0);
-        } catch {
-          setLookupError(true);
-          return;
-        }
+      // Confere de novo: a confirmação pode ter sido gravada em outro aparelho.
+      try {
+        const record = (await readRegisteredOccurrences([snapshotRef])).get(snapshotRef);
+        transactionId = record?.transactionId ?? null;
+        idempotencyKey = await occurrenceKeySupabase(uid, snapshotRef, record?.attempts ?? 0);
+      } catch {
+        setLookupError(true);
+        return;
       }
       transactionId ??= (await runAction(activeProposal, {
         intent: activeProposal.kind === 'register_income' ? 'register_income_proposal' : 'cashflow_briefing',
         question: activeQuestion,
         toolsUsed: ['recurring_task_briefing'],
         idempotencyKey,
-        ...(SERVER_RECOVERY ? { snapshotRef } : {}),
+        snapshotRef,
       })).id;
       await linkRegistered(activeEntry, transactionId);
       setActiveEntry(null);
@@ -352,8 +248,6 @@ function OneTouchActionsCard({ uid, recurringTasks }: Props) {
 
   const handleClose = () => {
     if (confirming.current) return;
-    retry.current = null;
-    setRetryExpired(false);
     setActiveEntry(null);
     setActiveProposal(null);
     reset();
@@ -463,13 +357,10 @@ function OneTouchActionsCard({ uid, recurringTasks }: Props) {
           title="Registrar recorrente"
           question={activeQuestion}
           rows={rows}
-          confirmDisabled={retryExpired}
-          status={isConfirming ? 'running' : retryExpired || lookupError ? 'error' : status}
-          error={retryExpired
-            ? { code: 'retry-expired', message: 'O prazo para repetir esta confirmação expirou. Confira em Movimentações se o lançamento foi criado antes de registrar de novo.' }
-            : lookupError
-              ? { code: 'unavailable', message: 'Não foi possível conferir se esta conta já foi registrada. Nada foi lançado agora. Tente de novo.' }
-              : error}
+          status={isConfirming ? 'running' : lookupError ? 'error' : status}
+          error={lookupError
+            ? { code: 'unavailable', message: 'Não foi possível conferir se esta conta já foi registrada. Nada foi lançado agora. Tente de novo.' }
+            : error}
         />
       )}
     </section>

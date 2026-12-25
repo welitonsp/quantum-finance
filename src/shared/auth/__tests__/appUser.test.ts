@@ -1,18 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { appUserFromFirebase, appUserFromSupabase } from '../appUser';
-
-describe('appUserFromFirebase', () => {
-  it('copia só os campos usados pela UI', () => {
-    const u = appUserFromFirebase({ uid: 'u1', displayName: 'Ana', email: 'a@x.dev', photoURL: 'https://img/a.png' });
-    expect(u).toEqual({ uid: 'u1', displayName: 'Ana', email: 'a@x.dev', photoURL: 'https://img/a.png' });
-  });
-
-  it('normaliza ausentes e vazios para null', () => {
-    expect(appUserFromFirebase({ uid: 'u2', displayName: '  ' })).toEqual({
-      uid: 'u2', displayName: null, email: null, photoURL: null,
-    });
-  });
-});
+import { appUserFromSupabase } from '../appUser';
 
 describe('appUserFromSupabase', () => {
   it('lê nome e foto do user_metadata do Google', () => {

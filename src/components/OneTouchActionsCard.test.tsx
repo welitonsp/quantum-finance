@@ -8,8 +8,6 @@ import OneTouchActionsCard from './OneTouchActionsCard';
 const { runAction, mark, reset, lookup } = vi.hoisted(() => ({
   runAction: vi.fn(), mark: vi.fn(), reset: vi.fn(), lookup: vi.fn(),
 }));
-vi.mock('../shared/config/backend', () => ({ DATA_BACKEND: 'supabase' }));
-vi.mock('../shared/api/firebase/index', () => ({ db: undefined }));
 vi.mock('../shared/services/transactionRepo', () => ({ transactionRepo: {} }));
 vi.mock('../hooks/supabase/recurringOneTouchSupabase', async (original) => ({
   ...await original<typeof import('../hooks/supabase/recurringOneTouchSupabase')>(),

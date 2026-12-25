@@ -19,6 +19,7 @@
 
 **Melhorias de código de 25/12.** Lista autorizada pelo dono; o que falta está em [Pendências](PENDENCIAS.md).
 
+- **App sem Firebase:** o cliente antigo, as telas e hooks que só ele usava, o pacote `firebase` e as variáveis dele saíram. Ficou um caminho só, o do Supabase, com os testes convertidos para ele. Nada muda para quem usa.
 - **Servidor antigo do Firebase:** Cloud Functions, regras e índices do Firestore, `firebase.json` e os testes deles saíram do repositório e do CI. O que protege os dados hoje são as políticas em `supabase/`, com testes próprios. O último commit com esse código é `ec2d7249`.
 - **Movimentações com teclado e leitor de tela ([#987](https://github.com/welitonsp/quantum-finance/issues/987)):** lista por dia com títulos, tipo do valor por extenso, anúncio do que a busca encontrou e da seleção, janelas com nome, foco preso e devolvido, rótulos no formulário. Coberto por `31-movimentacoes-leitor-de-tela.spec.ts`; a leitura em voz alta num aparelho real não foi feita.
 - **Ação de 1 Toque:** depois de recarregar ou em outro aparelho, a conta já lançada aparece com «Concluir», sem criar outro lançamento (este PR).

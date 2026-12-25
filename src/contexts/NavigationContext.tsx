@@ -1,4 +1,3 @@
-import { DATA_BACKEND } from '../shared/config/backend';
 import { createContext, useContext, useState, useCallback, useEffect, type ReactNode } from 'react';
 
 interface NavigationContextValue {
@@ -21,13 +20,13 @@ const ADDRESSABLE_PAGES = new Set([
   HOME, 'hoje-metas', 'hoje-saude', 'hoje-projecoes', 'history', 'accounts', 'cards', 'recurring', 'contas-a-pagar', 'copilot', 'quantum', 'anti-tarifa',
   'reports', 'timeline', 'calendar', 'remuneracao', 'remuneracao-anual', 'ir',
   'planning', 'debts', 'gemelo', 'simulation', 'purchase-simulator',
-  'cofre', 'cofre-ia', 'cofre-privacidade', 'shared-finance', 'shopping', 'patrimonio', ...(DATA_BACKEND === 'supabase' ? ['investimentos'] : []),
+  'cofre', 'cofre-ia', 'cofre-privacidade', 'shared-finance', 'shopping', 'patrimonio', ...(['investimentos']),
 ]);
 
 /** Despesas Fixas virou parte de Contas a pagar: atalhos e endereços antigos continuam valendo. */
 function currentName(page: string): string {
   if (page !== 'recurring' && page !== 'contas-a-pagar') return page;
-  return DATA_BACKEND === 'supabase' ? 'contas-a-pagar' : 'recurring';
+  return 'contas-a-pagar';
 }
 
 /** Só o formato `#/tela` é nosso (com `?convite=` nos grupos): `#access_token=...` e afins são do login e ficam intactos. */

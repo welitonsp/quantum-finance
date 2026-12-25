@@ -49,9 +49,6 @@ vi.mock('../../../shared/services/FirestoreService', () => ({
     createInstallmentGroupWithHistory: (...args: unknown[]) => mockCreateInstallment(...args),
   },
 }));
-
-// Dividir só existe com o banco Supabase.
-vi.mock('../../../shared/config/backend', () => ({ DATA_BACKEND: 'supabase' }));
 vi.mock('../../../shared/services/supabase/transactionRepoSupabase', () => ({
   splitTransactionSupabase: vi.fn(),
 }));

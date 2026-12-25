@@ -24,7 +24,6 @@
     "@tanstack/react-virtual": "^3.15.3",
     "@tesseract.js-data/por": "1.0.0",
     "decimal.js": "^10.6.0",
-    "firebase": "^10.8.0",
     "framer-motion": "^12.43.0",
     "jsqr": "1.4.0",
     "lucide-react": "^0.577.0",
@@ -41,26 +40,9 @@
   },
   "overrides": {
     "form-data": "3.0.5",
-    "@firebase/auth": {
-      "undici": "6.29.2"
-    },
-    "@firebase/auth-compat": {
-      "undici": "6.29.2"
-    },
-    "@firebase/firestore": {
-      "@grpc/grpc-js": "1.14.7",
-      "undici": "6.29.2"
-    },
-    "@firebase/functions": {
-      "undici": "6.29.2"
-    },
-    "@firebase/storage": {
-      "undici": "6.29.2"
-    },
     "jsdom": {
       "undici": "7.30.5"
     },
-    "websocket-driver": "0.8.3",
     "workbox-build": {
       "glob": "15.0.0"
     }

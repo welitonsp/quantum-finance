@@ -4,7 +4,7 @@ import { toCentavos, multiplyCentavos, type Centavos } from '../../shared/types/
 import { useDebts } from '../../hooks/useDebts';
 import { logSanitizedFirebaseError } from '../../shared/lib/firebaseErrorHandling';
 import type { RhnetPreview } from './readRhnetPayslip';
-import { DebtPaymentError, debtPaymentsEnabled, registerPayrollInstallment } from '../debts/debtPayments';
+import { DebtPaymentError, registerPayrollInstallment } from '../debts/debtPayments';
 import {
   extractPayrollLoans, installmentPaidOn, loanAmortizationCents, loanDebtName, planLoanSync, type LoanPlan, type PayrollLoan,
 } from './payrollLoans';
@@ -35,8 +35,6 @@ export default function PayrollLoansSync({ uid, preview, format }: {
   const [alreadyRegistered, setAlreadyRegistered] = useState(false);
   const pendingUpdates = plan.filter((p): p is LoanUpdate => p.kind === 'update');
 
-  const historyEnabled = debtPaymentsEnabled();
-
   /**
    * Com o histórico de pagamentos (Supabase): cada parcela nova vira um pagamento
    * de origem "contracheque", que abate do saldo a parte que amortiza e soma a parcela.
@@ -45,7 +43,7 @@ export default function PayrollLoansSync({ uid, preview, format }: {
   async function applyOne(item: LoanUpdate): Promise<string> {
     const base = `${item.loan.description}: ${item.from} → ${item.loan.paid} de ${item.loan.total} parcelas pagas`;
     const debt = debts.find(d => d.id === item.debtId);
-    if (!historyEnabled || !debt || !(debt.remainingCents > 0)) {
+    if (!debt || !(debt.remainingCents > 0)) {
       await updateDebt(item.debtId, { paidInstallments: item.loan.paid });
       return base;
     }
@@ -108,7 +106,7 @@ export default function PayrollLoansSync({ uid, preview, format }: {
       <ul className="list-disc pl-5">{pendingUpdates.map(item => <li key={item.debtId}>
         {item.loan.description}: {item.from} → {item.loan.paid} de {item.loan.total} parcelas pagas
       </li>)}</ul>
-      {historyEnabled && <p className="text-quantum-fgMuted">Cada parcela abate do saldo devedor a parte que amortiza a dívida e entra no histórico de pagamentos.</p>}
+      <p className="text-quantum-fgMuted">Cada parcela abate do saldo devedor a parte que amortiza a dívida e entra no histórico de pagamentos.</p>
       {updateError && <p role="alert">Não foi possível atualizar todas as dívidas. Tente de novo.</p>}
       <button type="button" disabled={applying} onClick={() => void applyUpdates()} className={modulePrimaryButton}>
         {applying ? 'Atualizando…' : 'Atualizar parcelas em Dívidas'}

@@ -10,7 +10,6 @@ import type { BulkUpdate } from '../../hooks/useTransactions';
 import { useCategories } from '../../hooks/useCategories';
 import { useAccounts } from '../../hooks/useAccounts';
 import { transactionRepo } from '../../shared/services/transactionRepo';
-import { auth } from '../../shared/api/firebase/auth';
 import AuditTimeline from '../../components/AuditTimeline';
 import TransactionHistoryDrawer from '../../components/TransactionHistoryDrawer';
 import InstallmentGroupDrawer from './components/InstallmentGroupDrawer';
@@ -49,7 +48,7 @@ interface Props {
   isUndoing?: boolean | undefined;
   hasUndoSnapshot?: boolean | undefined;
   clearBulkSnapshot?: (() => void) | undefined;
-  /** UID do utilizador autenticado. Fallback automático para auth.currentUser. */
+  /** UID do utilizador autenticado. */
   uid?: string;
   categories?: UserCategory[];
   // ── Paginação ────────────────────────────────────────────────────────────
@@ -105,8 +104,7 @@ export default function TransactionsManager({
   outsidePeriod,
   cards = NO_CARDS,
 }: Props) {
-  // `auth` só existe no build Firebase (no Supabase o uid sempre vem por prop)
-  const effectiveUid = uid ?? auth?.currentUser?.uid ?? '';
+  const effectiveUid = uid ?? '';
   const { categories: loadedCategories } = useCategories(providedCategories ? '' : effectiveUid);
   const categories = providedCategories ?? loadedCategories;
   const { accounts } = useAccounts(effectiveUid);

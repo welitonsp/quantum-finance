@@ -1,6 +1,14 @@
 
-import type { TransactionHistoryAction } from '../shared/services/AuditService';
 import { useTransactionHistorySupabase } from './supabase/useTransactionHistorySupabase';
+
+export type TransactionHistoryAction =
+  | 'CREATE'
+  | 'UPDATE'
+  | 'SOFT_DELETE'
+  | 'RESTORE'
+  | 'BULK_UPDATE'
+  | 'UNDO_BULK_UPDATE'
+  | 'IMPORT';
 
 const DEFAULT_ACTION: TransactionHistoryAction = 'UPDATE';
 

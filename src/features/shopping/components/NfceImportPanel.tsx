@@ -6,7 +6,7 @@
 // Contrato de governança: NADA é gravado sem revisão humana — o usuário vê
 // os itens extraídos, ajusta preço/unidade, desmarca o que não quer e só
 // então confirma. Cada item confirmado vira uma priceObservation via a
-// callable server-trusted recordPriceObservation.
+// função do banco que registra o preço.
 
 import { useMemo, useRef, useState, type ClipboardEvent } from 'react';
 import { ClipboardPaste, X, AlertTriangle, CheckCircle2, Landmark } from 'lucide-react';

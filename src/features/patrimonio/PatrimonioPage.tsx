@@ -10,7 +10,6 @@ import { useCreditCards } from '../../hooks/useCreditCards';
 import { useDebts } from '../../hooks/useDebts';
 import { useGoals } from '../../hooks/useGoals';
 import { sumAssetsCents, useAssets } from '../../hooks/useAssets';
-import { DATA_BACKEND } from '../../shared/config/backend';
 import AssetsSection from './AssetsSection';
 import { formatBRL } from '../../shared/types/money';
 import type { AccountsLiabilitiesCoverage } from '../transactions/accountsNetWorth';
@@ -139,7 +138,7 @@ export default function PatrimonioPage({ uid, cardInvoiceCents, liabilitiesCover
           } : {})} />
       </SummaryTiles>
 
-      {DATA_BACKEND === 'supabase' && <AssetsSection {...assetStore} />}
+      {<AssetsSection {...assetStore} />}
 
       {/* Módulos */}
       <section aria-label="Módulos de patrimônio">

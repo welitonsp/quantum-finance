@@ -7,10 +7,6 @@
  *    números de exemplo (R$ 5.000 / R$ 3.000 / R$ 1.200); com dados → stats/gráfico.
  *  - DashboardContent: sem dados → sem CrisisModeCard, sem % de risco, sem
  *    "Meta Atrasada" e score neutro.
- *
- * Fica fora de `src/components/DashboardContent.test.tsx` porque aquele arquivo
- * não carrega na main (FirebaseError auth/invalid-api-key ao importar o SDK);
- * aqui o módulo Firebase é mockado.
  */
 import { useState } from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
@@ -21,14 +17,6 @@ import type { Debt } from '../hooks/useDebts';
 import type { ReactNode } from 'react';
 
 // ─── Mocks comuns ─────────────────────────────────────────────────────────────
-
-vi.mock('../shared/api/firebase', () => ({
-  FIREBASE_ENABLED: false,
-  app: {},
-  auth: {},
-  db: {},
-  functions: {},
-}));
 
 const mockSetCurrentPage = vi.fn();
 const navigationPeriod = { currentMonth: 5, currentYear: 2026 };
@@ -141,6 +129,9 @@ vi.mock('../components/KPICards', () => ({ default: () => <div data-testid="kpi-
 vi.mock('../components/GoalsPanel', () => ({ default: () => <div data-testid="goals-panel" /> }));
 vi.mock('../components/EconomyChallengeWidget', () => ({ default: () => <div data-testid="economy-challenge" /> }));
 vi.mock('../components/FinancialHealthScore', () => ({ default: () => <div data-testid="financial-health-score" /> }));
+// Avisos que leem o banco direto têm testes próprios.
+vi.mock('../features/bills/OverdueBillsNotice', () => ({ OverdueBillsNotice: () => null }));
+vi.mock('../features/home/MonthCloseNotice', () => ({ MonthCloseNotice: () => null }));
 vi.mock('../components/OneTouchActionsCard', () => ({ default: () => <div data-testid="one-touch" /> }));
 vi.mock('../components/dashboard/DailyBriefingCard', () => ({ DailyBriefingCard: () => <div data-testid="daily-briefing" /> }));
 vi.mock('../components/dashboard/PatrimonioHeroCard', () => ({ PatrimonioHeroCard: () => <div data-testid="patrimonio-hero" /> }));

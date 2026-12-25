@@ -24,7 +24,6 @@ import { findImportCandidateTransactions } from './importCandidateSearch';
 import { useAccounts } from '../../hooks/useAccounts';
 import { useCreditCards } from '../../hooks/useCreditCards';
 import { detectInvoicePayments, listImportInvoiceTargets, applyConfirmedInvoiceTarget, type ImportInvoiceTarget } from './import/invoicePaymentMatch';
-import { DATA_BACKEND } from '../../shared/config/backend';
 import { todayLocalISO } from '../../shared/lib/txDate';
 import { formatBRL } from '../../shared/types/money';
 import { applyStatementBalanceSupabase } from '../../shared/services/supabase/reconciliationSupabase';
@@ -41,24 +40,24 @@ import { OFX_CONFLICTING_FITID, OFX_CONFLICTING_FITID_MESSAGE } from '../../shar
 
 import type { ImportStatus, CrossPageStatus, ParsedTransaction, ColMapState, ImportStats, LoadingStatus, ParseError } from './import/importTypes';
 import {
-  EMPTY_IMPORT_STATS, CROSS_PAGE_CANDIDATE_TIMEOUT_MS,
-  buildImportStats, buildImportDedupeFingerprint, scopeImportHistory,
+EMPTY_IMPORT_STATS, CROSS_PAGE_CANDIDATE_TIMEOUT_MS,
+buildImportStats, buildImportDedupeFingerprint, scopeImportHistory,
 } from './import/importConstants';
 import { hasConflictingOFXHistory, prepareStatementRows, reviewStatementWithDeleted } from './import/prepareStatementRows';
 import { processResolvedImportBatch } from './import/processResolvedImportBatch';
 import {
-  cardIdFromTarget, cardTarget, competenciaForDueDate, guessInvoiceCompetencia, invoiceOptions, looksLikeCardStatement,
-  prepareCardStatementRows, type CardStatementPrepared,
+cardIdFromTarget, cardTarget, competenciaForDueDate, guessInvoiceCompetencia, invoiceOptions, looksLikeCardStatement,
+prepareCardStatementRows, type CardStatementPrepared,
 } from './import/cardStatementImport';
 import { invoiceCompetenciaForDate } from '../../lib/cardProjection';
 import { calculatePreviewTotals } from './import/importHelpers';
-import { StepBar }      from './import/StepBar';
-import { DropZone }     from './import/DropZone';
+import { StepBar } from './import/StepBar';
+import { DropZone } from './import/DropZone';
 import { LoadingPanel } from './import/LoadingPanel';
 import { ColumnMapper } from './import/ColumnMapper';
 import { PreviewPanel } from './import/PreviewPanel';
 import { SuccessPanel } from './import/SuccessPanel';
-import { ErrorPanel }   from './import/ErrorPanel';
+import { ErrorPanel } from './import/ErrorPanel';
 import { PasswordPanel } from './import/PasswordPanel';
 import { CardInvoiceCheck } from './import/CardInvoiceCheck';
 import { BatchInvoicePanel } from './import/BatchInvoicePanel';
@@ -241,7 +240,6 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
   };
 
   const loadCardHistory = async (cardId: string, rows: readonly ParsedTransaction[]): Promise<Transaction[] | null> => {
-    if (DATA_BACKEND !== 'supabase') return existingTransactions;
     const period = historyPeriod(rows);
     if (!uid || !period) return null;
     const history = await listTransactionsInPeriodForDedupe(period.start, period.end, null, cardId);
@@ -387,7 +385,7 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
       if (!parsed || parsed.length === 0) throw new Error('Nenhuma transação válida encontrada no arquivo.');
 
       // O ajuste pelo saldo do banco existe só no Supabase (RPC apply_statement_balance).
-      const balance = DATA_BACKEND === 'supabase' ? (parsed.statementBalance ?? null) : null;
+      const balance = (parsed.statementBalance ?? null);
       setStatementBalance(balance);
       setFileFirstDate(earliestDate(parsed));
       // Fatura de cartão (PDF) com um cartão só: já sugere o cartão.
@@ -441,7 +439,7 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
       // com tudo o que já está gravado no período do arquivo.
       const dates = parsed.map(tx => (tx.date ?? '').substring(0, 10)).filter(Boolean).sort();
       let storedInPeriod: Transaction[] = [];
-      if (DATA_BACKEND === 'supabase' && accountId !== NEW_IMPORT_ACCOUNT) {
+      if (accountId !== NEW_IMPORT_ACCOUNT) {
         const history = uid && dates.length
           ? await (cardId
             ? listTransactionsInPeriodForDedupe(dates[0]!, dates[dates.length - 1]!, null, cardId)
