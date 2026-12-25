@@ -7,8 +7,8 @@
  * (docs/tax/RULE-REGISTRY.md, ponto 3).
  *
  * Fora do escopo (o resultado diz isso em vez de calcular errado): anos sem regra
- * registrada, tributação mínima
- * de altas rendas, rendimentos recebidos acumuladamente, Carnê-Leão e exterior.
+ * registrada, redutor da empresa pagadora de dividendos (art. 16-B), rendimentos
+ * recebidos acumuladamente, Carnê-Leão e exterior.
  */
 
 import Decimal from 'decimal.js';
@@ -224,6 +224,30 @@ export interface AnnualInput {
    * R$ 1.903,98 (RIR/2018, art. 700, IV, c/c art. 711), só informativa: o 13º é exclusivo na fonte.
    */
   retirement65?: { incomeCents: number; months: number; decimoCents?: number };
+  /**
+   * Conferência da pessoa para a tributação mínima (Lei 9.250/1995, art. 16-A). Sem ela, rendimentos
+   * acima do limite bloqueiam o cálculo: o app não sabe sozinho o que a lei deixa fora da base.
+   */
+  highIncome?: {
+    /** Parte de otherIncomeCents que o § 1º deixa fora (poupança, LCI/LCA, herança, ganho de capital…). */
+    excludedIncomeCents: number;
+    /** IR pago só na fonte ou em definitivo sobre os outros rendimentos da base (§ 3º, II a IV), sem o do 13º. */
+    definitiveTaxCents: number;
+    /** Retenção de 10% sobre dividendos (art. 6º-A), antecipação do imposto mínimo (§ 5º). */
+    dividendWithholdingCents: number;
+  };
+}
+
+export interface MinimumTax {
+  baseCents: number;
+  /** Alíquota em %, exata, como texto decimal. */
+  ratePercent: string;
+  /** Alíquota × base, antes dos abatimentos. */
+  grossCents: number;
+  /** O que falta além do imposto do ajuste e do pago em definitivo; nunca negativo. */
+  additionalCents: number;
+  /** additional − retenção de 10% sobre dividendos: entra no saldo; negativo abate. */
+  balanceCents: number;
 }
 
 export interface AnnualOption {
@@ -233,6 +257,8 @@ export interface AnnualOption {
   tableTaxCents: number;
   reductionCents: number;
   assessedTaxCents: number;
+  /** null quando os rendimentos não passam do limite de altas rendas. */
+  minimumTax: MinimumTax | null;
   calculationTrace: TraceStep[];
 }
 
@@ -279,7 +305,36 @@ function annualOption(
   const red = rules.annual.reduction ? reduction(rules.annual.reduction, income, tableTax, id('reducao'), ctx) : 0;
   const assessed = tableTax - red;
   ctx.trace.push({ step: 'Imposto devido', ruleId: null, valueCents: assessed, detail: rules.annual.reduction ? `${money(tableTax)} − ${money(red)}` : 'igual ao imposto da tabela' });
-  return { model, deductionsCents: deductions, calculationBaseCents: base, tableTaxCents: tableTax, reductionCents: red, assessedTaxCents: assessed, calculationTrace: ctx.trace };
+  return { model, deductionsCents: deductions, calculationBaseCents: base, tableTaxCents: tableTax, reductionCents: red, assessedTaxCents: assessed, minimumTax: null, calculationTrace: ctx.trace };
+}
+
+/** Art. 16-A, §§ 2º a 6º, sobre uma das modalidades. `definitiveCents` inclui o IRRF do 13º. */
+function withMinimumTax(
+  rules: TaxRuleSet, option: AnnualOption, baseCents: number, definitiveCents: number, dividendCents: number, warnings: string[],
+): AnnualOption {
+  const rule = rules.annual.minimumTax!;
+  const ctx: Ctx = { trace: [...option.calculationTrace], warnings };
+  const ruleId = annualRuleId(rules, 'minimo');
+  // Base ÷ 60.000 − 10, em %, é a mesma reta escrita pelos limites da lei.
+  const share = Decimal.min(1, Decimal.max(0, new Decimal(baseCents).minus(rule.aboveCents).div(rule.fullFromCents - rule.aboveCents)));
+  const percent = share.mul(rule.maxRate).mul(100);
+  const gross = roundCents(
+    // Multiplica antes de dividir: a alíquota pode ser dízima.
+    share.eq(1) ? new Decimal(baseCents).mul(rule.maxRate)
+      : new Decimal(baseCents).mul(Decimal.max(0, baseCents - rule.aboveCents)).mul(rule.maxRate).div(rule.fullFromCents - rule.aboveCents),
+    'Imposto mínimo', ctx,
+  );
+  const additional = Math.max(0, gross - option.assessedTaxCents - definitiveCents);
+  const balance = additional - dividendCents;
+  const shown = percent.toDecimalPlaces(4).toString().replace('.', ',');
+  ctx.trace.push(
+    { step: 'Base da tributação mínima', ruleId, valueCents: baseCents, detail: 'todos os rendimentos do ano, menos os que a lei deixa fora' },
+    { step: 'Imposto mínimo', ruleId, valueCents: gross, detail: `${money(baseCents)} × ${shown}%` },
+    { step: 'Complemento do imposto mínimo', ruleId, valueCents: additional,
+      detail: `${money(gross)} − ajuste ${money(option.assessedTaxCents)} − pago em definitivo ${money(definitiveCents)}, nunca abaixo de zero` },
+  );
+  return { ...option, calculationTrace: ctx.trace,
+    minimumTax: { baseCents, ratePercent: percent.toString(), grossCents: gross, additionalCents: additional, balanceCents: balance } };
 }
 
 export function computeAnnualAdjustment(input: AnnualInput): AnnualResult {
@@ -325,15 +380,24 @@ export function computeAnnualAdjustment(input: AnnualInput): AnnualResult {
   // 13º: uma parcela de até R$ 1.903,98, só para quem já tinha o direito no ano (meses ≥ 1).
   const exempt65Decimo = retirement65.months > 0 ? Math.min(decimo65, a.retirement65MonthlyExemptionCents) : 0;
   const retirement65Exempt = { annualCents: exempt65, decimoCents: exempt65Decimo, totalCents: exempt65 + exempt65Decimo };
-  // Bloqueio de altas rendas usa o valor bruto de propósito: a tributação mínima da
+  // Altas rendas usam o valor bruto de propósito: a tributação mínima da
   // Lei 15.270/2025 olha os rendimentos totais, isentos inclusive.
   const other = input.otherIncomeCents ?? 0;
   const pending = input.unclassifiedIncomeCents ?? 0;
   assertCents('otherIncomeCents', other);
   assertCents('unclassifiedIncomeCents', pending);
+  const highIncome = input.highIncome;
+  if (highIncome) {
+    assertCents('highIncome.excludedIncomeCents', highIncome.excludedIncomeCents);
+    assertCents('highIncome.definitiveTaxCents', highIncome.definitiveTaxCents);
+    assertCents('highIncome.dividendWithholdingCents', highIncome.dividendWithholdingCents);
+    if (highIncome.excludedIncomeCents > other) throw new RangeError('highIncome.excludedIncomeCents não pode passar de otherIncomeCents');
+  }
   const gross = BigInt(input.taxableIncomeCents) + BigInt(exclusive.decimoCents) + BigInt(other) + BigInt(pending);
-  if (a.highIncomeBlockAboveCents !== null && gross > BigInt(a.highIncomeBlockAboveCents)) {
-    return { ...base, warnings: [`Rendimentos acima de ${money(a.highIncomeBlockAboveCents)}: a tributação mínima de altas rendas ainda não foi implementada. Confira o art. 16-A da Lei 9.250/1995 e as exclusões legais. O bloqueio não indica imposto adicional devido.`] };
+  const minimumRule = a.minimumTax;
+  const highIncomeYear = minimumRule !== null && gross > BigInt(minimumRule.aboveCents);
+  if (highIncomeYear && (!highIncome || gross > BigInt(Number.MAX_SAFE_INTEGER))) {
+    return { ...base, warnings: [`Rendimentos acima de ${money(minimumRule.aboveCents)}: pode haver tributação mínima de altas rendas (art. 16-A da Lei 9.250/1995). Confira o que a lei deixa fora da conta para calcular. O bloqueio não indica imposto adicional devido.`] };
   }
 
   const warnings: string[] = [];
@@ -373,12 +437,30 @@ export function computeAnnualAdjustment(input: AnnualInput): AnnualResult {
     detail: `20% de ${money(taxableIncome)} = ${money(simplifiedRaw)}, teto ${money(a.simplifiedCapCents)}`,
   }];
 
-  const complete = annualOption(rules, 'complete', taxableIncome, legal, completeTrace, warnings);
-  const simplified = annualOption(rules, 'simplified', taxableIncome, simplifiedDeduction, simplifiedTrace, warnings);
+  let complete = annualOption(rules, 'complete', taxableIncome, legal, completeTrace, warnings);
+  let simplified = annualOption(rules, 'simplified', taxableIncome, simplifiedDeduction, simplifiedTrace, warnings);
+  const minimumBase = highIncome ? Number(gross) - highIncome.excludedIncomeCents : 0;
+  if (highIncomeYear && highIncome && minimumRule && minimumBase > minimumRule.aboveCents) {
+    const definitive = exclusive.decimoWithholdingCents + highIncome.definitiveTaxCents;
+    complete = withMinimumTax(rules, complete, minimumBase, definitive, highIncome.dividendWithholdingCents, warnings);
+    simplified = withMinimumTax(rules, simplified, minimumBase, definitive, highIncome.dividendWithholdingCents, warnings);
+    // A Receita ainda não publicou a regulamentação nem o programa do exercício.
+    status = 'partial';
+    missingData.push('Tributação mínima de altas rendas: estimativa pela lei, sem regulamentação publicada. Confira no programa da Receita.');
+    if (pending > 0) missingData.push('Há proventos da ficha a classificar somados à base da tributação mínima.');
+    warnings.push('O redutor de lucros e dividendos (art. 16-B da Lei 9.250/1995) não é calculado: ele depende dos balanços da empresa e pode diminuir o imposto mínimo.');
+    if (highIncome.dividendWithholdingCents > complete.minimumTax!.additionalCents) {
+      warnings.push('A retenção de 10% sobre dividendos passa do complemento devido. A sobra foi abatida do saldo, leitura dos §§ 5º e 6º do art. 16-A ainda sem orientação da Receita.');
+    }
+  } else if (highIncome && highIncome.dividendWithholdingCents > 0) {
+    status = 'partial';
+    missingData.push('Retenção de 10% sobre dividendos informada sem imposto mínimo: confira a restituição no programa da Receita. Ela não entrou no saldo.');
+  }
   // Empate: a simplificada, que dispensa comprovar deduções.
-  const best = complete.assessedTaxCents < simplified.assessedTaxCents ? complete : simplified;
+  const total = (option: AnnualOption) => option.assessedTaxCents + (option.minimumTax?.additionalCents ?? 0);
+  const best = total(complete) < total(simplified) ? complete : simplified;
   const credits = input.withholdingCents + prepayments;
-  const balance = best.assessedTaxCents - credits;
+  const balance = best.assessedTaxCents + (best.minimumTax?.balanceCents ?? 0) - credits;
 
   if (exclusive.decimoWithholdingCents > 0 || exclusive.decimoCents > 0) {
     warnings.push('13º salário é tributação exclusiva na fonte: não entra na base nem no imposto retido compensável.');

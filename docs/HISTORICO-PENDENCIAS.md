@@ -19,6 +19,8 @@
 
 **Melhorias de código de 25/12.** Lista autorizada pelo dono; o que falta está em [Pendências](PENDENCIAS.md).
 
+- **Imposto de Renda, altas rendas:** acima de R$ 600 mil no ano, o ajuste calcula o imposto mínimo da Lei 15.270/2025 depois que a pessoa confere o que fica fora; sempre como estimativa.
+- **Imposto de Renda, informes:** leitura do informe em PDF no modelo da Receita, de várias fontes, com comparação fonte a fonte antes de usar os valores.
 - **Notas fiscais (NF01):** a nota importada fica guardada inteira em Compras, com quantidade, desconto, acréscimo e tributos de cada item. Reler não repete, os preços escolhidos não mudam o documento e nada vira lançamento. Só o XML traz desconto e tributos por item; a página e o PDF aparecem como «Não informado».
 - **Carregamento inicial menor:** Configurações e Transferência só são baixadas quando abertas; o arquivo principal caiu de 501 KB para 425 KB (limite 500 KB).
 - **Movimentações com teclado e leitor de tela ([#987](https://github.com/welitonsp/quantum-finance/issues/987)):** lista por dia com títulos, tipo do valor por extenso, anúncio do que a busca encontrou e da seleção, janelas com nome, foco preso e devolvido, rótulos no formulário. Coberto por `31-movimentacoes-leitor-de-tela.spec.ts`; a leitura em voz alta num aparelho real não foi feita.

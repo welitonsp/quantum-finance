@@ -25,7 +25,7 @@ Nada aqui impede o uso. A ordem é a sugerida.
   - [ ] **Com o dono:** PS01 Continuidade (é o item Backup acima), conferir o mês em cada conta quando a tela Hoje avisar (PS07), marcar os testes do banco, do login e a análise de código como obrigatórios na `main` e dizer quem fará a revisão separada (PS04) e fazer uma simulação curta de incidente (PS11).
   - [ ] **Comprovar com o tempo:** PS06 Monitoramento, com sete dias de execuções no ritmo combinado.
 - [ ] **SMS do cartão, parcela e estorno:** reconhecer os dois formatos, depois que chegarem os textos reais.
-- [ ] **Imposto de Renda (TX01):** imposto mínimo de altas rendas, regras de 2027 (sem tabela publicada na conferência de 23/12), arredondamento oficial (TAX-004) e conciliação com comprovantes de várias fontes. Critérios em [Quantum Tax Advisor](product/QUANTUM-TAX-ADVISOR.md).
+- [ ] **Imposto de Renda (TX01), à espera da Receita:** regras de 2027 (sem tabela publicada na conferência de 24/12), regulamentação da tributação mínima de altas rendas (o cálculo pela lei já existe, como estimativa) e confronto do arredondamento (TAX-004) com o programa de 2027. Critérios em [Quantum Tax Advisor](product/QUANTUM-TAX-ADVISOR.md).
 - [ ] **Rotinas automáticas ainda sem prova:**
   - Monitor das fontes do Imposto de Renda: a única execução agendada, em 21/12, falhou. A correção foi publicada; a próxima é em 28/12.
   - Aviso de extrato atrasado: primeira execução em 25/12.
