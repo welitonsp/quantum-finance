@@ -2,8 +2,6 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { Activity } from 'lucide-react';
 
-vi.mock('../SparkLine', () => ({ SparkLine: () => null }));
-vi.mock('../HealthGauge', () => ({ HealthGauge: () => <div data-testid="gauge" /> }));
 
 import { DashboardHero } from './DashboardHero';
 

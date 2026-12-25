@@ -87,8 +87,6 @@ vi.mock('./ProactiveBriefing', () => ({
 vi.mock('./SurvivalHeatmap', () => ({ default: () => <div data-testid="survival-heatmap" /> }));
 vi.mock('./WealthKPIs', () => ({ default: () => <div data-testid="wealth-kpis" /> }));
 vi.mock('./DashboardCharts', () => ({ default: () => <div data-testid="dashboard-charts" /> }));
-vi.mock('./HealthGauge', () => ({ HealthGauge: () => <div data-testid="health-gauge" /> }));
-vi.mock('./SparkLine', () => ({ SparkLine: () => <div data-testid="spark-line" /> }));
 vi.mock('./KPICards', () => ({ default: () => <div data-testid="kpi-cards" /> }));
 
 import DashboardContent, { type DashboardView } from './DashboardContent';
@@ -670,7 +668,6 @@ describe('DashboardContent budget alerts', () => {
     const summary = within(screen.getByRole('region', { name: 'Resumo financeiro' }));
     expect(summary.getByRole('heading', { level: 1 })).toHaveTextContent(/R\$\s?1\.000,00/);
     expect(summary.queryByText('Situação:')).not.toBeInTheDocument();
-    expect(summary.queryByTestId('spark-line')).not.toBeInTheDocument();
   });
 
   it('pausa o Briefing de Hoje até completar o histórico', async () => {

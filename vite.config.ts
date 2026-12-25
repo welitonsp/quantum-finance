@@ -206,24 +206,8 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       reporter: ['text', 'html', 'lcov', 'json-summary'],
-      include: [
-        'src/shared/types/**/*.ts',
-        'src/shared/schemas/**/*.ts',
-        'src/shared/lib/**/*.ts',
-        'src/shared/services/**/*.ts',
-        'src/lib/**/*.ts',
-        'src/utils/**/*.ts',
-        'src/hooks/**/*.ts',
-        // F-13: módulos pure-logic em features/ com testes dedicados
-        'src/features/simulation/forecastMonteCarlo.ts',
-        'src/features/transactions/import/importHelpers.ts',
-        'src/features/ai-agent/intentRegistry.ts',
-        'src/features/transactions/import/processResolvedImportBatch.ts',
-        'src/features/transactions/importCandidateSearch.ts',
-        // F-13 fase RTL: componentes de entrada de dinheiro com testes dedicados
-        'src/features/transactions/TransactionForm.tsx',
-        'src/features/transactions/TransferForm.tsx',
-      ],
+      // O app inteiro: um arquivo sem teste nenhum conta como 0%.
+      include: ['src/**/*.{ts,tsx}'],
       exclude: [
         '**/*.test.ts',
         '**/*.test.tsx',
@@ -235,55 +219,14 @@ export default defineConfig({
         // em offlineOutbox.test.ts; as branches de sucesso do IndexedDB rodam no browser real.
         'src/shared/lib/offlineOutbox.ts',
       ],
-      // Recalibrado em 2026-06-12: FASES 3-8 (#202-#207) mergearam com CI
-      // vermelho (main não compilava) e erodiram a cobertura sem o gate agir.
-      // Valores fixados logo abaixo do real atual para funcionar como catraca.
-      // Bump em 2026-07-02 (auditoria P3): statements 59→60, lines 63→64
-      // alinhados com baseline Codex (60% statements) e medição real (63.89 lines).
-      // Ratchet 2026-07-09 (finding M-01 PR #366): branches 50→51 (real 51.16%).
-      // Ratchet 2026-07-09 (PR #368): src/lib/** adicionado ao scope + 34 testes
-      // (cashflowTimeline, contextSerializer, ofxParser). Salto real:
-      // stmts 60.19→66.2, branches 51.16→56.27, funcs 60.75→66.24, lines 64.13→70.24.
-      // Ratchet 2026-07-09 (PR #370): +34 testes (ForecastChart + transactionsToCSV/escapeCSV).
-      // Salto real: stmts 66.2→66.96, branches 56.27→57.09, funcs 66.24→66.87, lines 70.24→70.97.
-      // Ratchet 2026-07-09 (PR #372): +16 testes (forecastEngine health/projection, hashGenerator, riskScore).
-      // Salto real: stmts 66.96→67.01, branches 57.09→57.32, funcs 66.87→66.87, lines 70.97→70.97.
-      // Ratchet 2026-07-09 (PR #374): +55 testes (insightsEngine, debtStrategy, cardProjection).
-      // Salto real: stmts 67.01→67.12, branches 57.32→57.75, funcs 66.87→66.87, lines 70.97→70.97.
-      // PR #376: fix Centavos type em insightsEngine/cardProjection + purchaseSimulator + shoppingRadar tiebreaker.
-      // Coverage estável (purchaseSimulator já atingia 97.95% branches via outros testes).
-      // Ratchet 2026-07-09 (PR #377): csvParser (26 testes) + cashflowTimeline branches (+11 testes).
-      // Salto real: stmts 67.12→67.69, branches 57.75→58.56, funcs 66.87→67.19, lines 70.97→71.38.
-      // Ratchet 2026-07-10 (PR #379): insightsEngine pilares (+16 testes) + exportCSV branches (+8 testes).
-      // Salto real: stmts 67.69→67.70, branches 58.56→59.18, funcs 67.19→67.19, lines 71.38→71.38.
-      // Ratchet 2026-07-10 (PR #381): ofxParser (+8 testes) + forecastEngine (+5 testes) branches adicionais.
-      // Bump conservador: branches 59→60. Meta final: branches 65 / lines 75.
-      // ⚠️ 2026-07-10 (PR #382): ratchet branches 59→60 ficou ACIMA da real (~59.8%) → CI do main vermelho.
-      // Corrigido em #383 com cobertura real (→60.04); #385 (→60.22), #387 (→60.47), #389 (→61.54).
-      // Ratchet 2026-07-10 (pós-#389 / #390): gates → stmts 68 / branches 61 / funcs 68 / lines 72.
-      // Ratchet 2026-07-10 (pós-#391 useWeeklyCashflow + #393 useForecast): real medido
-      // stmts 71.10 / branches 63.22 / funcs 71.01 / lines 74.50 → sobe todos 2 pts (margem ≥1% cada).
-      // 🎯 2026-07-10 (pós-#395 useGoals + #396 useBudgets): METAS FINAIS M-01 atingidas —
-      // real stmts 73.59 / branches 65.52 / funcs 74.30 / lines 76.94. branches≥65 e lines≥75.
-      // Gates fixados logo abaixo do real (catraca): stmts 72 / branches 64 / funcs 73 / lines 75.
-      // Reforço 2026-07-10 (pós-#398 useDebts + #399 useCategories + #400 useChallenges):
-      // real stmts 77.48 / branches 68.19 / funcs 79.40 / lines 80.78 → gates → 75 / 67 / 78 / 79.
-      // Reforço 2026-07-11 (pós-#402 updateRecurringWithHistory + #403 recurringRepo):
-      // real stmts 78.03 / branches 68.55 / funcs 79.83 / lines 81.29 → gates → 77 / 68 / 79 / 80.
-      // F-13 2026-07-14: scope expandido (+3 features pure-logic: forecastMonteCarlo, importHelpers,
-      // intentRegistry). Real pós-expansão: stmts 78.13 / branches 68.61 / funcs 79.89 / lines 81.37.
-      // Melhora <0,5% em todos os eixos → sem ratchet (regra: ≥0,5% margem real medida). Gates mantidos.
-      // F-13 2026-07-15: scope +2 (processResolvedImportBatch, importCandidateSearch) com 31 testes.
-      // Real pós-expansão: stmts 78.41 / branches 68.98 / funcs 80.04 / lines 81.64.
-      // Melhora <0,5% em todos os eixos vs. base → sem ratchet. Gates mantidos.
-      // F-13 fase RTL 2026-07-15: scope +2 tsx (TransactionForm, TransferForm) com 17 testes RTL.
-      // Real pós-expansão: stmts 78.62 / branches 69.22 / funcs 80.09 / lines 81.88.
-      // Melhora <0,5% em todos os eixos → sem ratchet. Gates mantidos.
+      // Catraca: só subir com 0,5 ponto de folga sobre o medido no CI.
+      // 25/12/2026, o gate passou a contar o app inteiro: linhas 83,92, instruções 81,12,
+      // funções 78,89 e ramos 75,23. As anteriores contavam só uma lista de arquivos.
       thresholds: {
-        lines: 80,
-        functions: 79,
-        branches: 68,
-        statements: 77,
+        lines: 83,
+        functions: 78,
+        branches: 74,
+        statements: 80,
       },
     },
   },
