@@ -44,6 +44,7 @@ Antes de abrir ou retomar um PR, leia [as pendências](docs/PENDENCIAS.md), a ú
 - **SMS do cartão** (`src/features/cardSms/`): botão «Colar SMS» em Cartões (`PasteSmsSheet`). A leitura e a comparação saem só de `src/lib/cardSms.ts`, e a compra é um lançamento manual com `fit_id` `sms:` (`isSmsPurchase`). Quem troca a compra pela linha da fatura é o gatilho `transactions_invoice_replaces_sms`, com as mesmas regras de par: mudou um lado, mude o outro. Texto não reconhecido nunca vira lançamento. Não existe entrada de SMS sem login: a do iPhone foi removida em 24/12/2026 (`20261225010000`).
 - **Regras de categoria:** casar sempre por `categoryFromUserRules` (`src/utils/userCategoryRules.ts`), que aceita o texto do extrato e a forma sem números.
 - **Combinado e resultado** (Governança > IA): o veredito de limites, metas e ações da IA sai só de `src/lib/commitments.ts`, calculado na hora e nunca gravado. Sem o histórico inteiro ou sem lançamentos no mês, o resultado é «Sem como conferir».
+- **Selo de Integridade** (Governança): `src/lib/integritySeal.ts` refaz no app o que `cash_position` e `dashboard_totals` somam no banco. Mudou a regra de um lado, mude o outro: a tela mostra a diferença.
 - **Backup:** automação pronta (`backup-daily.yml`), desligada até o dono configurar os segredos. Nunca rodou.
 
 ### Registro de 2026-07-15
