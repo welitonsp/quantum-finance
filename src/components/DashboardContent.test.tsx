@@ -63,6 +63,11 @@ vi.mock('../hooks/useFinancialMetrics', () => ({
 vi.mock('../hooks/useScoreHistory', () => ({
   useScoreHistory: (...args: unknown[]) => mockScoreHistory(...args),
 }));
+// Sem banco nos testes: toda tabela está lida e vazia.
+vi.mock('../hooks/supabase/useSupabaseTable', async importOriginal => ({
+  ...(await importOriginal<object>()),
+  useSupabaseTable: () => ({ items: [], loading: false, error: null, refresh: async () => undefined, readyUid: '' }),
+}));
 vi.mock('./dashboard/PatrimonioHeroCard', () => ({ PatrimonioHeroCard: () => <div data-testid="patrimonio-hero" /> }));
 
 vi.mock('../hooks/useBudgets', () => ({

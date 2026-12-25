@@ -1,37 +1,19 @@
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const {
-  mockCollection, mockQuery, mockDoc, mockOnSnapshot, mockAddDoc, mockUpdateDoc, mockServerTimestamp,
-} = vi.hoisted(() => ({
-  mockCollection: vi.fn((_db: unknown, ...s: string[]) => ({ path: s.join('/') })),
-  mockQuery:      vi.fn((ref: unknown) => ref),
-  mockDoc:        vi.fn((ref: unknown, id: string) => ({ id, _ref: ref })),
-  mockOnSnapshot: vi.fn(),
-  mockAddDoc:     vi.fn().mockResolvedValue({ id: 'new-cat' }),
-  mockUpdateDoc:  vi.fn().mockResolvedValue(undefined),
-  mockServerTimestamp: vi.fn(() => ({ _ts: true })),
+const { store } = vi.hoisted(() => ({
+  store: {
+    userCategories: [] as UserCategory[], loading: false, error: null,
+    insertCategory: vi.fn(), patchCategory: vi.fn(), renameCategoryEverywhere: vi.fn(), deleteCategoryMovingTo: vi.fn(),
+  },
 }));
-
-vi.mock('firebase/firestore', () => ({
-  collection: mockCollection, query: mockQuery, doc: mockDoc, onSnapshot: mockOnSnapshot,
-  addDoc: mockAddDoc, updateDoc: mockUpdateDoc, serverTimestamp: mockServerTimestamp,
-}));
-
-vi.mock('../shared/api/firebase/index', () => ({ db: { _isMock: true } }));
+vi.mock('./supabase/useCategoriesSupabase', () => ({ useCategoryStoreSupabase: () => store }));
 
 import { useCategories } from './useCategories';
+import type { UserCategory } from '../shared/schemas/categorySchemas';
 
-function catDoc(id: string, data: Record<string, unknown>) {
-  return { id, data: () => data };
-}
-
-function withUserCats(docs: ReturnType<typeof catDoc>[]) {
-  mockOnSnapshot.mockImplementation((_q: unknown, onNext: (s: unknown) => void) => {
-    onNext({ docs });
-    return () => {};
-  });
-}
+const catDoc = (id: string, data: Record<string, unknown>) => ({ id, ...data }) as unknown as UserCategory;
+function withUserCats(categories: UserCategory[]) { store.userCategories = categories; }
 
 const pet = (over: Record<string, unknown> = {}) => ({
   name: 'Pets', normalizedName: 'pets', type: 'saida', color: '#111827',
@@ -40,8 +22,7 @@ const pet = (over: Record<string, unknown> = {}) => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mockAddDoc.mockResolvedValue({ id: 'new-cat' });
-  mockUpdateDoc.mockResolvedValue(undefined);
+  store.insertCategory.mockResolvedValue('new-cat');
   withUserCats([]);
 });
 
@@ -49,7 +30,6 @@ describe('useCategories — carregamento e merge', () => {
   it('sem uid: só categorias de sistema, ordenadas e ativas', () => {
     const { result } = renderHook(() => useCategories(''));
     expect(result.current.loading).toBe(false);
-    expect(mockOnSnapshot).not.toHaveBeenCalled();
     expect(result.current.categories.length).toBeGreaterThan(0);
     expect(result.current.categories.every(c => c.isActive)).toBe(true);
     // ordenação alfabética pt-BR
@@ -57,27 +37,16 @@ describe('useCategories — carregamento e merge', () => {
     expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b, 'pt-BR', { sensitivity: 'base' })));
   });
 
-  it('mescla categorias do usuário (ativa inclui, inativa exclui, inválida ignora)', () => {
+  it('mescla categorias do usuário (ativa inclui, inativa exclui)', () => {
     withUserCats([
       catDoc('u1', pet({ name: 'Pets', normalizedName: 'pets' })),
       catDoc('u2', pet({ name: 'Oculta', normalizedName: 'oculta', isActive: false })),
-      catDoc('u3', { name: '' }), // inválida → schema falha → ignorada
     ]);
     const { result } = renderHook(() => useCategories('u1'));
     expect(result.current.loading).toBe(false);
     const norms = result.current.categories.map(c => c.normalizedName);
     expect(norms).toContain('pets');
     expect(norms).not.toContain('oculta');
-  });
-
-  it('erro no snapshot popula error e encerra loading', () => {
-    mockOnSnapshot.mockImplementation((_q: unknown, _n: unknown, onErr: (e: unknown) => void) => {
-      onErr(new Error('perm'));
-      return () => {};
-    });
-    const { result } = renderHook(() => useCategories('u1'));
-    expect(result.current.loading).toBe(false);
-    expect(result.current.error).toBeInstanceOf(Error);
   });
 });
 
@@ -94,14 +63,14 @@ describe('useCategories — addCategory', () => {
     const { result } = renderHook(() => useCategories('u1'));
     const created = await result.current.addCategory('Alimentação', 'saida');
     expect(created.normalizedName).toBe('alimentacao');
-    expect(mockAddDoc).not.toHaveBeenCalled();
+    expect(store.insertCategory).not.toHaveBeenCalled();
   });
 
   it('cria nova categoria e retorna com id gerado', async () => {
     const { result } = renderHook(() => useCategories('u1'));
     let created!: Awaited<ReturnType<typeof result.current.addCategory>>;
     await act(async () => { created = await result.current.addCategory('Academia', 'saida'); });
-    expect(mockAddDoc).toHaveBeenCalledTimes(1);
+    expect(store.insertCategory).toHaveBeenCalledTimes(1);
     expect(created.id).toBe('new-cat');
     expect(created.name).toBe('Academia');
   });
@@ -124,7 +93,7 @@ describe('useCategories — updateCategory / deactivateCategory', () => {
 
     // rename válido
     await act(async () => { await result.current.updateCategory('u-pets', { name: 'Animais', color: '#abc123' }); });
-    expect(mockUpdateDoc).toHaveBeenCalledTimes(1);
+    expect(store.patchCategory).toHaveBeenCalledTimes(1);
   });
 
   it('updateCategory rejeita nome vazio e persiste type/icon/isActive', async () => {
@@ -136,8 +105,8 @@ describe('useCategories — updateCategory / deactivateCategory', () => {
     await act(async () => {
       await result.current.updateCategory('u-pets', { type: 'entrada', icon: '🐾', isActive: true });
     });
-    expect(mockUpdateDoc).toHaveBeenCalledWith(
-      expect.anything(),
+    expect(store.patchCategory).toHaveBeenCalledWith(
+      'u-pets',
       expect.objectContaining({ type: 'entrada', icon: '🐾', isActive: true }),
     );
   });
@@ -157,7 +126,7 @@ describe('useCategories — updateCategory / deactivateCategory', () => {
 
     await expect(result.current.deactivateCategory('default-alimentacao')).rejects.toThrow(/padrão/);
     await act(async () => { await result.current.deactivateCategory('u-pets'); });
-    expect(mockUpdateDoc).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ isActive: false }));
+    expect(store.patchCategory).toHaveBeenCalledWith('u-pets', expect.objectContaining({ isActive: false }));
   });
 });
 
@@ -172,13 +141,5 @@ describe('useCategories — renomear e excluir', () => {
     await expect(result.current.renameCategory('c1', '   ')).rejects.toThrow(/Informe/);
     await expect(result.current.deleteCategory('c1', 'Não existe')).rejects.toThrow(/Escolha/);
     await expect(result.current.deleteCategory('c1', 'Pets')).rejects.toThrow(/outra categoria/);
-  });
-
-  it('no backend Firebase (legado) avisa que não há suporte', async () => {
-    withUserCats([catDoc('c1', pet())]);
-    const { result } = renderHook(() => useCategories('u1'));
-    await expect(result.current.renameCategory('c1', 'Bichos')).rejects.toThrow(/Supabase/);
-    await expect(result.current.deleteCategory('c1', 'Diversos')).rejects.toThrow(/Supabase/);
-    expect(mockUpdateDoc).not.toHaveBeenCalled();
   });
 });

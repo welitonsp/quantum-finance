@@ -1,8 +1,5 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
-import { collection, query, onSnapshot, addDoc, deleteDoc, doc } from 'firebase/firestore';
-import { db } from '../shared/api/firebase/index';
-import { DATA_BACKEND } from '../shared/config/backend';
-import { normalizeRules, useCategoryRuleStoreSupabase } from './supabase/useCategoryRulesSupabase';
+import { useMemo } from 'react';
+import { useCategoryRuleStoreSupabase } from './supabase/useCategoryRulesSupabase';
 
 export interface CategoryRule {
   id: string;
@@ -15,7 +12,7 @@ export interface UserCategoryRule {
   category: string;
 }
 
-/** Camada de armazenamento das regras (Firebase ou Supabase, escolhida no build). */
+/** Camada de armazenamento das regras. */
 export interface CategoryRuleStore {
   rules: CategoryRule[];
   loading: boolean;
@@ -29,44 +26,8 @@ interface UseCategoryRulesReturn extends CategoryRuleStore {
   asUserRules: UserCategoryRule[];
 }
 
-function useCategoryRuleStoreFirebase(uid: string): CategoryRuleStore {
-  const [rules, setRules]     = useState<CategoryRule[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    if (!uid) { setRules([]); setLoading(false); return; }
-
-    const q = query(collection(db, 'users', uid, 'categoryRules'));
-    const unsub = onSnapshot(
-      q,
-      snap => {
-        setRules(normalizeRules(snap.docs.map(d => ({
-          id:       d.id,
-          keyword:  String((d.data() as Record<string, unknown>)['keyword'] ?? ''),
-          category: String((d.data() as Record<string, unknown>)['category'] ?? ''),
-        }))));
-        setLoading(false);
-      },
-      () => setLoading(false),
-    );
-    return unsub;
-  }, [uid]);
-
-  const addRule = useCallback(async (keyword: string, category: string): Promise<void> => {
-    if (!uid) throw new Error('Usuário não autenticado.');
-    await addDoc(collection(db, 'users', uid, 'categoryRules'), { keyword, category });
-  }, [uid]);
-
-  const removeRule = useCallback(async (ruleId: string): Promise<void> => {
-    if (!uid || !ruleId) return;
-    await deleteDoc(doc(db, 'users', uid, 'categoryRules', ruleId));
-  }, [uid]);
-
-  return { rules, loading, addRule, removeRule };
-}
-
 const useCategoryRuleStore: (uid: string) => CategoryRuleStore =
-  DATA_BACKEND === 'supabase' ? useCategoryRuleStoreSupabase : useCategoryRuleStoreFirebase;
+  useCategoryRuleStoreSupabase;
 
 /**
  * Regras de categorização automática do usuário.

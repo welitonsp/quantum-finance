@@ -4,6 +4,11 @@ import SharedFinancePage from './SharedFinancePage';
 
 const { addExpense } = vi.hoisted(() => ({ addExpense: vi.fn() }));
 
+// Sem banco nos testes: toda tabela está lida e vazia.
+vi.mock('../../hooks/supabase/useSupabaseTable', async importOriginal => ({
+  ...(await importOriginal<object>()),
+  useSupabaseTable: () => ({ items: [], loading: false, error: null, refresh: async () => undefined, readyUid: '' }),
+}));
 vi.mock('./hooks/useGroups', () => ({
   useGroups: () => ({
     groups: [{

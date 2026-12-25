@@ -1,41 +1,13 @@
-import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const {
-  mockAddDoc,
-  mockCollection,
-  mockDeleteDoc,
-  mockDoc,
-  mockOnSnapshot,
-  mockQuery,
-  mockServerTimestamp,
-  mockUpdateDoc,
-} = vi.hoisted(() => ({
-  mockAddDoc:          vi.fn(),
-  mockCollection:      vi.fn((_db: unknown, ...segments: string[]) => ({ path: segments.join('/') })),
-  mockDeleteDoc:       vi.fn(),
-  mockDoc:             vi.fn((_db: unknown, ...segments: string[]) => ({ path: segments.join('/') })),
-  mockOnSnapshot:      vi.fn(),
-  mockQuery:           vi.fn((ref: unknown) => ref),
-  mockServerTimestamp: vi.fn(() => ({ _serverTimestamp: true })),
-  mockUpdateDoc:       vi.fn(),
+const { store } = vi.hoisted(() => ({
+  store: {
+    cards: [] as CreditCard[], loading: false, readyForEstimates: true,
+    addCard: async () => undefined, updateCard: async () => undefined, removeCard: async () => undefined,
+  },
 }));
-
-vi.mock('firebase/firestore', () => ({
-  addDoc:          mockAddDoc,
-  collection:      mockCollection,
-  deleteDoc:       mockDeleteDoc,
-  doc:             mockDoc,
-  onSnapshot:      mockOnSnapshot,
-  query:           mockQuery,
-  serverTimestamp: mockServerTimestamp,
-  updateDoc:       mockUpdateDoc,
-}));
-
-vi.mock('../shared/api/firebase/index', () => ({
-  db: { _isMock: true },
-  functions: { _isMock: true },
-}));
+vi.mock('./supabase/useCreditCardsSupabase', () => ({ useCreditCardStoreSupabase: () => store }));
 
 const { mockRegisterTransaction } = vi.hoisted(() => ({ mockRegisterTransaction: vi.fn() }));
 // A tela do cartão também lê os orçamentos; aqui eles não importam.
@@ -50,7 +22,7 @@ import { createElement } from 'react';
 import CreditCardManager from '../features/transactions/CreditCardManager';
 import { useCreditCards } from './useCreditCards';
 import { buildForecastEvents } from '../features/simulation/forecastMonteCarlo';
-import type { Account, Transaction } from '../shared/types/transaction';
+import type { Account, CreditCard, Transaction } from '../shared/types/transaction';
 import type { Centavos } from '../shared/types/money';
 
 function cardInput(limit: string) {
@@ -64,71 +36,16 @@ function cardInput(limit: string) {
   };
 }
 
-function addPayload(): Record<string, unknown> {
-  return mockAddDoc.mock.calls[0]?.[1] as Record<string, unknown>;
-}
-
-function updatePayload(): Record<string, unknown> {
-  return mockUpdateDoc.mock.calls[0]?.[1] as Record<string, unknown>;
+/** Cartões já gravados, na forma que o armazenamento entrega (limite em centavos). */
+function withCards(...cards: Array<{ id: string } & Record<string, unknown>>) {
+  store.cards = cards as unknown as CreditCard[];
 }
 
 describe('useCreditCards - limite em centavos', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    mockAddDoc.mockResolvedValue({ id: 'card-created' });
-    mockUpdateDoc.mockResolvedValue(undefined);
-    mockDeleteDoc.mockResolvedValue(undefined);
-    mockOnSnapshot.mockImplementation((_queryArg: unknown, onNext: (snap: { docs: never[] }) => void) => {
-      onNext({ docs: [] });
-      return vi.fn();
-    });
-  });
+  beforeEach(() => withCards());
 
-  it('cria cartão com limite 5000 persistindo 500000 centavos', async () => {
-    const { result, unmount } = renderHook(() => useCreditCards('uid-1'));
-
-    await act(async () => {
-      await result.current.addCard(cardInput('5000'));
-    });
-
-    const payload = addPayload();
-    expect(payload['limit']).toBe(500000);
-    expect(Object.keys(payload).filter(key => key.toLowerCase().includes('limit'))).toEqual(['limit']);
-    expect(payload['schemaVersion']).toBe(2);
-    expect(mockAddDoc).toHaveBeenCalledTimes(1);
-
-    unmount();
-  });
-
-  it('cria cartão com limite 1234.56 persistindo 123456 centavos', async () => {
-    const { result, unmount } = renderHook(() => useCreditCards('uid-1'));
-
-    await act(async () => {
-      await result.current.addCard(cardInput('1234.56'));
-    });
-
-    expect(addPayload()['limit']).toBe(123456);
-
-    unmount();
-  });
-
-  it('edita cartão já carregado em centavos sem multiplicar o limite por 100', async () => {
-    mockOnSnapshot.mockImplementation((_queryArg: unknown, onNext: (snap: { docs: Array<{ id: string; data: () => Record<string, unknown> }> }) => void) => {
-      onNext({
-        docs: [{
-          id:   'card-1',
-          data: () => ({
-            name:       'Visa',
-            limit:      123456,
-            closingDay: 5,
-            dueDay:     15,
-            color:      '#00E68A',
-            active:     true,
-          }),
-        }],
-      });
-      return vi.fn();
-    });
+  it('lê o limite em centavos sem multiplicar por 100', async () => {
+    withCards({ id: 'card-1', name: 'Visa', limit: 123456, closingDay: 5, dueDay: 15, color: '#00E68A', active: true });
     const { result, unmount } = renderHook(() => useCreditCards('uid-1'));
 
     await waitFor(() => expect(result.current.cards).toHaveLength(1));
@@ -136,69 +53,11 @@ describe('useCreditCards - limite em centavos', () => {
     expect(result.current.cards[0]?.metrics.limitVal).toBe(1234.56);
     expect(result.current.cards[0]?.metrics.disponivel).toBe(1234.56);
 
-    await act(async () => {
-      await result.current.updateCard('card-1', { limit: '1234.56' });
-    });
-
-    expect(updatePayload()['limit']).toBe(123456);
-    expect(updatePayload()['limit']).not.toBe(12345600);
-    expect(Object.keys(updatePayload()).filter(key => key.toLowerCase().includes('limit'))).toEqual(['limit']);
-
-    unmount();
-  });
-
-  it('onSnapshot error callback loga e para loading (linha 93)', async () => {
-    const firebaseErr = Object.assign(new Error('permission-denied'), { code: 'permission-denied' });
-    mockOnSnapshot.mockImplementation((_q: unknown, _onNext: unknown, onError: (e: Error) => void) => {
-      onError(firebaseErr);
-      return vi.fn();
-    });
-
-    const { result, unmount } = renderHook(() => useCreditCards('uid-1'));
-
-    await waitFor(() => expect(result.current.loading).toBe(false));
-    expect(result.current.cards).toEqual([]);
-
-    unmount();
-  });
-
-  it('removeCard com id vazio retorna sem chamar deleteDoc (linha 126)', async () => {
-    const { result, unmount } = renderHook(() => useCreditCards('uid-1'));
-
-    await act(async () => {
-      await result.current.removeCard('');
-    });
-
-    expect(mockDeleteDoc).not.toHaveBeenCalled();
-
-    unmount();
-  });
-
-  it('removeCard com id válido chama deleteDoc', async () => {
-    const { result, unmount } = renderHook(() => useCreditCards('uid-1'));
-
-    await act(async () => {
-      await result.current.removeCard('card-1');
-    });
-
-    expect(mockDeleteDoc).toHaveBeenCalledTimes(1);
-
     unmount();
   });
 
   it('calcCardMetrics alertLevel critical quando compromisso >= 90%', async () => {
-    mockOnSnapshot.mockImplementation((_q: unknown, onNext: (snap: { docs: Array<{ id: string; data: () => Record<string, unknown> }> }) => void) => {
-      onNext({
-        docs: [{
-          id: 'card-x',
-          data: () => ({
-            name: 'Card Quase Cheio', limit: 10000, closingDay: 1, dueDay: 15,
-            color: '#ff0000', active: true,
-          }),
-        }],
-      });
-      return vi.fn();
-    });
+    withCards({ id: 'card-x', name: 'Card Quase Cheio', limit: 10000, closingDay: 1, dueDay: 15, color: '#ff0000', active: true });
 
     const { result, unmount } = renderHook(() => useCreditCards('uid-1', [{
       id: 'tx-1', cardId: 'card-x', type: 'saida', value_cents: 9500,
@@ -213,12 +72,7 @@ describe('useCreditCards - limite em centavos', () => {
 
   it('calcula fatura e limite só com cobranças e pagamentos ativos', () => {
     const cardId = 'card-1';
-    mockOnSnapshot.mockImplementation((_query: unknown, onNext: (snap: {
-      docs: Array<{ id: string; data: () => Record<string, unknown> }>;
-    }) => void) => {
-      onNext({ docs: [{ id: cardId, data: () => ({ ...cardInput('100'), limit: 10000, closingDay: 1 }) }] });
-      return vi.fn();
-    });
+    withCards({ id: cardId, ...cardInput('100'), limit: 10000, closingDay: 1 });
     const today = new Date().toLocaleDateString('sv-SE');
     const charge = { id: 'compra', cardId, type: 'saida', date: '', createdAt: today, value_cents: 6000 } as Transaction;
     const payment = { ...charge, id: 'pagamento', value_cents: 1000, paidInvoiceMonth: today.slice(0, 7) } as Transaction;
@@ -250,18 +104,7 @@ describe('useCreditCards - limite em centavos', () => {
   });
 
   it('calcCardMetrics alertLevel warning quando compromisso 70-89%', async () => {
-    mockOnSnapshot.mockImplementation((_q: unknown, onNext: (snap: { docs: Array<{ id: string; data: () => Record<string, unknown> }> }) => void) => {
-      onNext({
-        docs: [{
-          id: 'card-y',
-          data: () => ({
-            name: 'Card Médio', limit: 10000, closingDay: 1, dueDay: 15,
-            color: '#ff0000', active: true,
-          }),
-        }],
-      });
-      return vi.fn();
-    });
+    withCards({ id: 'card-y', name: 'Card Médio', limit: 10000, closingDay: 1, dueDay: 15, color: '#ff0000', active: true });
 
     const { result, unmount } = renderHook(() => useCreditCards('uid-1', [{
       id: 'tx-2', cardId: 'card-y', type: 'saida', value_cents: 7500,
@@ -287,18 +130,7 @@ describe('useCreditCards - limite em centavos', () => {
       String(diaHoje).padStart(2, '0'),
     ].join('-');
 
-    mockOnSnapshot.mockImplementation((_q: unknown, onNext: (snap: { docs: Array<{ id: string; data: () => Record<string, unknown> }> }) => void) => {
-      onNext({
-        docs: [{
-          id: 'card-reg',
-          data: () => ({
-            name: 'Card Regressão', limit: 10000, closingDay: diaHoje, dueDay: 15,
-            color: '#ff0000', active: true,
-          }),
-        }],
-      });
-      return vi.fn();
-    });
+    withCards({ id: 'card-reg', name: 'Card Regressão', limit: 10000, closingDay: diaHoje, dueDay: 15, color: '#ff0000', active: true });
 
     const { result, unmount } = renderHook(() => useCreditCards('uid-1', [{
       id: 'tx-reg', cardId: 'card-reg', type: 'saida', value_cents: 9500,
@@ -317,18 +149,7 @@ describe('useCreditCards - limite em centavos', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(2027, 2, 1, 12, 0, 0)); // 01/03/2027, horário local
     try {
-      mockOnSnapshot.mockImplementation((_q: unknown, onNext: (snap: { docs: Array<{ id: string; data: () => Record<string, unknown> }> }) => void) => {
-        onNext({
-          docs: [{
-            id: 'card-31',
-            data: () => ({
-              name: 'Card 31', limit: 100000, closingDay: 31, dueDay: 10,
-              color: '#ff0000', active: true,
-            }),
-          }],
-        });
-        return vi.fn();
-      });
+      withCards({ id: 'card-31', name: 'Card 31', limit: 100000, closingDay: 31, dueDay: 10, color: '#ff0000', active: true });
 
       const { result, unmount } = renderHook(() => useCreditCards('uid-1', [
         // Fecha 28/02: esta é da fatura anterior (fev/27 rotulada 2027-01)
@@ -357,10 +178,7 @@ describe('registrar pagamento com fatura escolhida', () => {
   beforeEach(() => {
     vi.setSystemTime(new Date(2026, 11, 20, 12));
     mockRegisterTransaction.mockReset().mockResolvedValue('payment');
-    mockOnSnapshot.mockImplementation((_q, onNext) => {
-      onNext({ docs: [{ id: 'c1', data: () => ({ ...cardInput('1000'), limit: 100000 }) }] });
-      return vi.fn();
-    });
+    withCards({ id: 'c1', ...cardInput('1000'), limit: 100000 });
   });
 
   afterEach(() => vi.useRealTimers());
@@ -370,10 +188,7 @@ describe('registrar pagamento com fatura escolhida', () => {
     [2028, 29],
   ])('distingue a fatura fechada no último dia de fevereiro (%i) da fatura aberta', (year, day) => {
     vi.setSystemTime(new Date(year, 1, day, 12));
-    mockOnSnapshot.mockImplementation((_q, onNext) => {
-      onNext({ docs: [{ id: 'c1', data: () => ({ ...cardInput('1000'), limit: 100000, dueDay: 31 }) }] });
-      return vi.fn();
-    });
+    withCards({ id: 'c1', ...cardInput('1000'), limit: 100000, dueDay: 31 });
     const transactions = [
       { ...previous, date: `${year}-01-20` },
       { ...current, date: `${year}-02-20` },
@@ -392,10 +207,7 @@ describe('registrar pagamento com fatura escolhida', () => {
 
   it('projeção não antecipa a fatura aberta para o vencimento da fechada', () => {
     vi.setSystemTime(new Date(2027, 1, 28, 12));
-    mockOnSnapshot.mockImplementation((_q, onNext) => {
-      onNext({ docs: [{ id: 'c1', data: () => ({ ...cardInput('1000'), limit: 100000, dueDay: 31 }) }] });
-      return vi.fn();
-    });
+    withCards({ id: 'c1', ...cardInput('1000'), limit: 100000, dueDay: 31 });
     const { result } = renderHook(() => useCreditCards('uid-1', [
       { ...previous, date: '2027-01-20' },
       { ...current, date: '2027-02-20' },
@@ -418,13 +230,10 @@ describe('registrar pagamento com fatura escolhida', () => {
   it.each(['2026-12-21', '2026-12-32', ''])(
     'pausa apenas o cartão com pagamento de data %j e fecha o formulário que ficou desatualizado',
     date => {
-      mockOnSnapshot.mockImplementation((_q, onNext) => {
-        onNext({ docs: [
-          { id: 'c1', data: () => ({ ...cardInput('1000'), name: 'Cartão 1', limit: 100000 }) },
-          { id: 'c2', data: () => ({ ...cardInput('1000'), name: 'Cartão 2', limit: 100000 }) },
-        ] });
-        return vi.fn();
-      });
+      withCards(
+        { id: 'c1', ...cardInput('1000'), name: 'Cartão 1', limit: 100000 },
+        { id: 'c2', ...cardInput('1000'), name: 'Cartão 2', limit: 100000 },
+      );
       const props = { uid: 'uid-1', historyCoverage: 'complete' as const, accounts: [account] };
       const purchases = [
         { ...current, value_cents: 20000 as Centavos },
