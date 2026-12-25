@@ -19,6 +19,7 @@
 
 **Melhorias de código de 25/12.** Lista autorizada pelo dono; o que falta está em [Pendências](PENDENCIAS.md).
 
+- **Notas fiscais (NF01):** a nota importada fica guardada inteira em Compras, com quantidade, desconto, acréscimo e tributos de cada item. Reler não repete, os preços escolhidos não mudam o documento e nada vira lançamento. Só o XML traz desconto e tributos por item; a página e o PDF aparecem como «Não informado».
 - **Carregamento inicial menor:** Configurações e Transferência só são baixadas quando abertas; o arquivo principal caiu de 501 KB para 425 KB (limite 500 KB).
 - **Movimentações com teclado e leitor de tela ([#987](https://github.com/welitonsp/quantum-finance/issues/987)):** lista por dia com títulos, tipo do valor por extenso, anúncio do que a busca encontrou e da seleção, janelas com nome, foco preso e devolvido, rótulos no formulário. Coberto por `31-movimentacoes-leitor-de-tela.spec.ts`; a leitura em voz alta num aparelho real não foi feita.
 - **Conciliar na importação:** ligar uma linha do extrato a um lançamento já registrado voltou a funcionar; a data da conciliação ainda dependia do Firebase, que o app publicado não tem.
