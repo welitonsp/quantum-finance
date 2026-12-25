@@ -27,7 +27,7 @@ A Receita não publicou exemplo numérico do ajuste anual com o redutor até 16/
 | A26-03 | tributáveis 100.000,00; previdência oficial 11.000,00; 1 dependente; IRRF 9.000,00 | completo: 11.000 + 2.275,08 = 13.275,08; simplificado: 20% = 20.000 → teto 17.640,00 (maior); base 82.360,00; tabela 82.360 × 27,5% − 10.904,66 = 11.744,34; sem redução | imposto **11.744,34**, modalidade **simplificada**, saldo a pagar **2.744,34** |
 | A26-04 | tributáveis 100.000,00; previdência oficial 14.000,00; 2 dependentes; IRRF 12.000,00 | completo: 14.000 + 4.550,16 = 18.550,16 (maior que 17.640,00); base 81.449,84; tabela 81.449,84 × 27,5% − 10.904,66 = 11.494,05; sem redução | imposto **11.494,05**, modalidade **completa**, restituição **505,95** |
 | A26-05 | 13º de 10.000,00 com IRRF 1.500,00 junto com A26-02 | 13º é tributação exclusiva: não entra na base nem no IRRF compensável | igual a A26-02; IRRF do 13º listado à parte |
-| A26-06 | tributáveis 700.000,00 | tributação mínima de altas rendas não implementada | status **blocked** |
+| A26-06 | tributáveis 700.000,00, sem conferir o que a lei deixa fora | tributação mínima de altas rendas | status **blocked** |
 | A26-07 | ano-calendário 2024 | sem regra registrada | status **blocked** (não suportado) |
 | A26-08 | tributáveis 60.000,01; sem deduções | simplificado: base 48.000,01; tabela 2.694,15; redutor 8.429,73 − 0,095575 × 60.000,01 = 2.695,23, limitado a 2.694,15 · completo: tabela 5.595,34 − 2.695,23 = 2.900,11 | imposto **0,00**, modalidade **simplificada** |
 | A26-09 | tributáveis 88.200,00; sem deduções | simplificado no teto 17.640,00; base 70.560,00; tabela 8.499,34; redutor 8.429,73 − 8.429,715 = 0,015 → 0,02 (meio para cima, com aviso) | imposto **8.499,32** (ver ponto 3 do registro) |
@@ -47,6 +47,17 @@ Casos de regressão sintéticos do ajuste anual de 2026, exercício de 2027.
 | A26-14 | Nove meses salvos e duas fontes | Simulação parcial, sem guia nem planejamento. Não consolidar as fontes automaticamente. Com 12 meses, a pendência da segunda fonte sai quando a pessoa informa os valores dela. |
 | A26-15 | Troca de ano na ficha salva | A seleção pertence à fonte e ao ano ativos. Classificações anteriores são descartadas. |
 | A26-16 | Duas fontes de R$ 4.000,00 por mês, sem retenção em nenhuma | Soma 96.000,00; simplificado no teto 17.640,00; base 78.360,00 × 27,5% − 10.904,66 = 10.644,34; acima de 88.200,00, sem redução. Imposto a pagar **10.644,34**. |
+
+## Tributação mínima de altas rendas · 25/12/2026
+
+Casos manuais. Tributáveis de 120.000,00 (simplificada: 102.360,00 × 27,5% − 10.904,66 = 17.244,34) e retenção de 20.000,00.
+
+| Caso | Dados | Resultado esperado |
+| --- | --- | --- |
+| A26-17 | Outros 780.000,00; retenção de dividendos 10.000,00 | Base 900.000,00; alíquota 5%; mínimo 45.000,00; complemento 27.755,66; saldo a pagar **15.000,00**. |
+| A26-18 | Outros 1.080.000,00 e 1.880.000,00 | Base 1.200.000,00 e 2.000.000,00: 10%, **120.000,00** e **200.000,00**. |
+| A26-19 | Exclusão de 300.000,00 e de 299.999,99 | No limite exato não há mínimo; um centavo acima há, com complemento **0,00**. |
+| A26-20 | 13º de 10.000,00 (imposto 1.000,00), exclusão 10.000,00 e 4.000,00 pagos em definitivo | Complemento **22.755,66**. Pago em definitivo maior que o mínimo: complemento zero, nunca crédito. |
 
 ## Anual — ano-calendário 2025 (exercício 2026)
 
