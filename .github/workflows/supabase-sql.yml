@@ -1,10 +1,10 @@
 name: Supabase SQL (RLS)
 
+# Roda em todo PR, sem filtro de caminho: é verificação obrigatória da main, e um
+# PR em que ela não rodasse ficaria travado esperando.
 on:
   pull_request:
-    paths:
-      - 'supabase/**'
-      - '.github/workflows/supabase-sql.yml'
+    branches: [main]
   push:
     branches: [main]
     paths:
