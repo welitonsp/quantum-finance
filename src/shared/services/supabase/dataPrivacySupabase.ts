@@ -45,6 +45,7 @@ export const EXPORTABLE_TABLES: ReadonlyArray<ExportableTable> = [
   { table: 'ai_decisions', order: 'id' },
   { table: 'account_reconciliations', order: 'id' },
   { table: 'nfce_tributos', order: 'id' },
+  { table: 'nfce_notas', order: 'id' },
   { table: 'shopping_product_alias_events', order: 'id' },
   { table: 'ai_usage', order: 'day' },
   // Grupos: o membro enxerga dados dos outros, mas a cópia leva só os do titular.

@@ -105,13 +105,13 @@ export function TransactionSummaryBar({
 
       <div className="ml-auto hidden items-center gap-1.5 shrink-0 sm:flex">
         <span className="text-quantum-fgMuted hidden md:inline">Selecionar:</span>
-        <button onClick={() => onSelectByType('entrada')} className="text-quantum-accent hover:underline font-semibold">Entradas</button>
+        <button onClick={() => onSelectByType('entrada')} aria-label="Selecionar entradas" className="text-quantum-accent hover:underline font-semibold">Entradas</button>
         <span className="text-quantum-border">·</span>
-        <button onClick={() => onSelectByType('saida')}   className="text-quantum-red hover:underline font-semibold">Saídas</button>
+        <button onClick={() => onSelectByType('saida')} aria-label="Selecionar saídas" className="text-quantum-red hover:underline font-semibold">Saídas</button>
         {filterCat && (
           <>
             <span className="text-quantum-border">·</span>
-            <button onClick={() => onSelectByCategory(filterCat)} className="text-quantum-gold hover:underline font-semibold">{filterCat}</button>
+            <button onClick={() => onSelectByCategory(filterCat)} aria-label={`Selecionar ${filterCat}`} className="text-quantum-gold hover:underline font-semibold">{filterCat}</button>
           </>
         )}
       </div>

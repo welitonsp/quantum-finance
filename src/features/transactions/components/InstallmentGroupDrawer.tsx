@@ -1,12 +1,13 @@
 // src/features/transactions/components/InstallmentGroupDrawer.tsx
 // Drawer que exibe todas as parcelas de um grupo e permite cancelar as futuras.
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, CreditCard, CheckCircle, Clock, Trash2, AlertTriangle } from 'lucide-react';
 import type { Transaction } from '../../../shared/types/transaction';
 import { FirestoreService } from '../../../shared/services/FirestoreService';
 import { formatBRL } from '../../../shared/types/money';
 import { getTransactionAbsCentavos } from '../../../utils/transactionUtils';
+import { useDialogFocus } from '../../../shared/lib/useDialogFocus';
 import { logSanitizedFirebaseError } from '../../../shared/lib/firebaseErrorHandling';
 
 interface Props {
@@ -23,6 +24,16 @@ function isFuture(dateStr: string | undefined): boolean {
 }
 
 export default function InstallmentGroupDrawer({ uid, groupId, onClose, onCanceled }: Props) {
+  const panelRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  useDialogFocus(panelRef);
+  useEffect(() => { closeRef.current?.focus(); }, []);
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onClose]);
+
   const [installments, setInstallments] = useState<Transaction[]>([]);
   const [loading,      setLoading]      = useState(true);
   const [canceling,    setCanceling]    = useState(false);
@@ -69,6 +80,10 @@ export default function InstallmentGroupDrawer({ uid, groupId, onClose, onCancel
         onClick={e => { if (e.target === e.currentTarget) onClose(); }}
       >
         <motion.div
+          ref={panelRef}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Parcelamento"
           initial={{ opacity: 0, y: 40, scale: 0.97 }}
           animate={{ opacity: 1, y: 0,  scale: 1, transition: { type: 'spring', stiffness: 340, damping: 28 } }}
           exit={{ opacity: 0, y: 24, scale: 0.96, transition: { duration: 0.18 } }}
@@ -92,7 +107,7 @@ export default function InstallmentGroupDrawer({ uid, groupId, onClose, onCancel
                 </p>
               </div>
             </div>
-            <button onClick={onClose} className="w-8 h-8 rounded-lg flex items-center justify-center text-quantum-fgMuted hover:text-quantum-fg hover:bg-quantum-bgSecondary transition-colors">
+            <button ref={closeRef} onClick={onClose} aria-label="Fechar parcelamento" className="w-8 h-8 rounded-lg flex items-center justify-center text-quantum-fgMuted hover:text-quantum-fg hover:bg-quantum-bgSecondary transition-colors">
               <X className="w-4 h-4" />
             </button>
           </div>
@@ -104,6 +119,7 @@ export default function InstallmentGroupDrawer({ uid, groupId, onClose, onCancel
                 initial={{ opacity: 0, height: 0 }}
                 animate={{ opacity: 1, height: 'auto' }}
                 exit={{ opacity: 0, height: 0 }}
+                role="alert"
                 className="mx-6 mb-3 px-4 py-3 bg-red-500/10 border border-red-500/30 rounded-xl flex items-center gap-2.5 text-red-400 text-sm"
               >
                 <AlertTriangle className="w-4 h-4 shrink-0" />{error}
@@ -114,7 +130,7 @@ export default function InstallmentGroupDrawer({ uid, groupId, onClose, onCancel
           {/* Content */}
           <div className="flex-1 overflow-y-auto px-6 pb-6 space-y-2">
             {loading ? (
-              <div className="py-12 text-center text-quantum-fgMuted text-sm">Carregando parcelas…</div>
+              <div role="status" className="py-12 text-center text-quantum-fgMuted text-sm">Carregando parcelas…</div>
             ) : installments.length === 0 ? (
               <div className="py-12 text-center text-quantum-fgMuted text-sm">Nenhuma parcela encontrada.</div>
             ) : (
@@ -169,6 +185,7 @@ export default function InstallmentGroupDrawer({ uid, groupId, onClose, onCancel
                           <button
                             onClick={() => setConfirmFrom(idx)}
                             title={`Cancelar parcela ${idx} e seguintes`}
+                            aria-label={`Cancelar parcela ${idx} e seguintes`}
                             className="p-1.5 rounded-lg text-quantum-fgMuted hover:text-red-400 hover:bg-red-500/10 transition-colors"
                           >
                             <Trash2 className="w-3.5 h-3.5" />

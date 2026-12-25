@@ -1,11 +1,15 @@
 // src/features/transactions/components/TransactionBulkActions.tsx
 // Barra de ações em lote: seleção múltipla, bulk update (re-categorizar), confirmação de exclusão
+import { useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Trash2, CheckSquare, Tag, X, Check,
   ShieldAlert, AlertTriangle,
 } from 'lucide-react';
 import type { Transaction } from '../../../shared/types/transaction';
+
+/** Quem usa teclado ou leitor de tela cai direto na pergunta, na opção segura. */
+const focusOnOpen = (button: HTMLButtonElement | null) => button?.focus();
 
 interface TransactionBulkActionsProps {
   selected: Set<string>;
@@ -52,6 +56,7 @@ export function TransactionBulkActions({
   onSelectAllTransactions,
   onApplyRecategorize,
 }: TransactionBulkActionsProps) {
+  const deleteRef = useRef<HTMLButtonElement>(null);
   return (
     <AnimatePresence>
       {selected.size > 0 && (
@@ -65,7 +70,7 @@ export function TransactionBulkActions({
             <div className="flex flex-wrap items-center gap-2">
               <div className="flex items-center gap-2">
                 <CheckSquare className="w-4 h-4 text-quantum-accent" />
-                <span aria-live="polite" aria-atomic="true" className="text-sm font-semibold text-quantum-fg">
+                <span className="text-sm font-semibold text-quantum-fg">
                   {selected.size} selecionada{selected.size > 1 ? 's' : ''}
                 </span>
                 {allTransactionsSelected && (
@@ -77,6 +82,7 @@ export function TransactionBulkActions({
 
               <div className="flex flex-wrap gap-2 ml-2">
                 <button
+                  ref={deleteRef}
                   onClick={() => { setBatchAction('delete'); setConfirmDelete(true); }}
                   className="flex items-center gap-1.5 px-3 py-1.5 bg-quantum-redDim border border-quantum-red/30 text-quantum-red rounded-xl text-xs font-semibold hover:bg-quantum-red/20 transition-colors"
                 >
@@ -86,6 +92,7 @@ export function TransactionBulkActions({
                 <button
                   onClick={() => setBatchAction(a => a === 'recategorize' ? null : 'recategorize')}
                   disabled={isBulkUpdating || isUndoing}
+                  aria-expanded={batchAction === 'recategorize'}
                   className={`flex items-center gap-1.5 px-3 py-1.5 border rounded-xl text-xs font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
                     batchAction === 'recategorize'
                       ? 'bg-quantum-goldDim border-quantum-gold/30 text-quantum-gold'
@@ -134,6 +141,8 @@ export function TransactionBulkActions({
             <AnimatePresence>
               {batchAction === 'delete' && confirmDelete && (
                 <motion.div
+                  role="alertdialog"
+                  aria-label="Confirmar exclusão das movimentações selecionadas"
                   initial={{ opacity: 0, y: -8 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -8 }}
@@ -159,7 +168,8 @@ export function TransactionBulkActions({
                   </div>
                   <div className="flex gap-2 justify-end">
                     <button
-                      onClick={() => { setBatchAction(null); setConfirmDelete(false); }}
+                      ref={focusOnOpen}
+                      onClick={() => { setBatchAction(null); setConfirmDelete(false); deleteRef.current?.focus(); }}
                       className="px-3 py-1.5 bg-quantum-bgSecondary border border-quantum-border rounded-lg text-xs text-quantum-fgMuted hover:text-quantum-fg font-semibold"
                     >
                       Cancelar
