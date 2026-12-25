@@ -15,6 +15,10 @@
 - **PS07 Conciliação, aviso, e PS12 Arquivos:** tela Hoje avisa quando falta conferir o mês; comprovantes saem junto com a conta ([#1171](https://github.com/welitonsp/quantum-finance/pull/1171)).
 - **PS06 Monitoramento e PS11 Documentos:** vigia dos monitores e documentos de segurança, acessos, dados e incidentes refeitos para Supabase e Vercel (este PR).
 
+**Melhorias de código de 25/12.** Lista autorizada pelo dono; o que falta está em [Pendências](PENDENCIAS.md).
+
+- **Ação de 1 Toque:** depois de recarregar ou em outro aparelho, a conta já lançada aparece com «Concluir», sem criar outro lançamento (este PR).
+
 **Entregas de 23 e 24/12 (#1131 a #1163), todas publicadas.** Testes e detalhes estão em cada PR.
 
 - **Contas a pagar:** situação e lembrete no celular ([#1134](https://github.com/welitonsp/quantum-finance/pull/1134)), contas que se repetem achadas no histórico ([#1136](https://github.com/welitonsp/quantum-finance/pull/1136), [#1137](https://github.com/welitonsp/quantum-finance/pull/1137)) e tela única com as despesas fixas ([#1138](https://github.com/welitonsp/quantum-finance/pull/1138)).
