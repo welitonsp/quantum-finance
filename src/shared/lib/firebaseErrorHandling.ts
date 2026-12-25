@@ -39,6 +39,7 @@ export const FIREBASE_ERROR_OPERATIONS = [
   'card_sms',
   'auth_login',
   'auth_login_screen',
+  'auth_logout',
   'auth_mfa_resolve',
   'auth_mfa_enroll',
   'auth_mfa_unenroll',

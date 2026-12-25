@@ -7,6 +7,7 @@ import {
   normalizeTotpCode,
   onAuthStageChange,
   resolveAuthStage,
+  signOutOtherSessions,
   signInWithGoogle,
   startTotpEnrollment,
   verifyTotpSignIn,
@@ -62,6 +63,28 @@ describe('supabase auth', () => {
       getAuthenticatorAssuranceLevel: async () => ({ data: { currentLevel: 'aal2', nextLevel: 'aal2' }, error: null }),
     });
     expect((await resolveAuthStage(session, client)).kind).toBe('signed_in');
+  });
+
+  it.each([[29, 'signed_in'], [31, 'needs_mfa']])('código digitado há %i dias: %s', async (days, kind) => {
+    const { client } = fakeClient({
+      getAuthenticatorAssuranceLevel: async () => ({
+        data: {
+          currentLevel: 'aal2', nextLevel: 'aal2',
+          currentAuthenticationMethods: [
+            { method: 'totp', timestamp: Math.floor(Date.now() / 1000) - days * 86_400 },
+            { method: 'password', timestamp: 1 },
+          ],
+        },
+        error: null,
+      }),
+    });
+    expect((await resolveAuthStage(session, client)).kind).toBe(kind);
+  });
+
+  it('encerra só as outras sessões', async () => {
+    const { client, auth } = fakeClient();
+    await signOutOtherSessions(client);
+    expect(auth.signOut).toHaveBeenCalledWith({ scope: 'others' });
   });
 
   it('com MFA inscrito em aal1: exige código', async () => {
