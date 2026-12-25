@@ -19,7 +19,6 @@
 
 **Melhorias de código de 25/12.** Lista autorizada pelo dono; o que falta está em [Pendências](PENDENCIAS.md).
 
-- **Cópia de dados, EX02, grupos:** a cópia leva os grupos, a participação, as despesas pagas pelo titular e as cotas dele, sem nome, e-mail ou valor de outras pessoas (este PR).
 - **Ação de 1 Toque:** depois de recarregar ou em outro aparelho, a conta já lançada aparece com «Concluir», sem criar outro lançamento (este PR).
 - **Cópia de dados, EX02, grupos:** a cópia leva os grupos, a participação, as despesas pagas pelo titular e as cotas dele, sem nome, e-mail ou valor de outras pessoas ([#1174](https://github.com/welitonsp/quantum-finance/pull/1174)).
 - **Cópia de dados, EX02, uso da IA:** a cópia leva o contador do dia, que o titular passou a ler (só a própria linha, sem escrever).
