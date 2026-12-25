@@ -48,7 +48,7 @@ Antes de abrir ou retomar um PR, leia [as pendências](docs/PENDENCIAS.md), a ú
 
 ### Registro de 2026-07-15
 
-- **2026-11-21 — virada para Supabase + Vercel:** produção roda com `VITE_AUTH_PROVIDER=supabase` (`.env.production`); o Firebase não é inicializado nesse build. Banco/RLS/RPCs em `supabase/migrations/` (testes em `supabase/tests/`), IA na função de borda `supabase/functions/quantum-ai` (secret `GEMINI_API_KEY`), recorrentes pelo pg_cron (`run_due_recurring_tasks`, 04:00 UTC). Login: e-mail e senha ou Google + TOTP. Push FCM desligado no Supabase (o lembrete de contas usa Web Push). Código Firebase (`functions/`, `firestore.rules`, hooks `*Firebase`) segue no repositório até a limpeza; as seções abaixo sobre Cloud Functions/Firestore descrevem o legado.
+- **2026-11-21 — virada para Supabase + Vercel:** produção roda com `VITE_AUTH_PROVIDER=supabase` (`.env.production`); o Firebase não é inicializado nesse build. Banco/RLS/RPCs em `supabase/migrations/` (testes em `supabase/tests/`), IA na função de borda `supabase/functions/quantum-ai` (secret `GEMINI_API_KEY`), recorrentes pelo pg_cron (`run_due_recurring_tasks`, 04:00 UTC). Login: e-mail e senha ou Google + TOTP. Push FCM desligado no Supabase (o lembrete de contas usa Web Push). O servidor antigo (Cloud Functions, regras e índices do Firestore) saiu do repositório em 25/12/2026; o cliente legado (`FirestoreService`, hooks `*Firebase`) sai em etapas.
 
 - Branch principal: `main` — PRs #363–#448 mergeados. **CI verde** (incidente #440→#447 resolvido: E2E realinhado à navegação 7 destinos + code-split `vendor-react`).
 - Suíte: **1982 unit + 227 rules + 303 functions + 28 E2E**. Gates de cobertura: **stmts 77 / branches 68 / funcs 79 / lines 80** — regra permanente: só ratchetar com ≥0,5% de margem real medida no CI (incidente #382/#383).
@@ -62,8 +62,6 @@ Antes de abrir ou retomar um PR, leia [as pendências](docs/PENDENCIAS.md), a ú
 
 ### Fatos vivos herdados dos ciclos anteriores
 
-- **Cloud Functions: 12 callables** (`createTransaction`, `executeAgentAction`, `createTransfer`, `deleteUserData`, `categorizeTransactionsBatch`, `chatWithQuantumAI`, `generateAuditReport`, `logAuditEvent`, `recordPriceObservation`, `acceptGroupInvite`, `createGroupExpense`, `settleGroupExpenseShare`) + **2 scheduled** (`executeScheduledRecurrents` 04:00 UTC; `sendPushReminders` 11:00 UTC — briefing FCM sem PII).
-- **Hardening ativo:** `assertAiConsent` fail-closed nas callables de IA; step-up (`auth_time` ≤5 min) no `deleteUserData`; rate limit por uid nas callables de escrita; MFA TOTP ativo em produção; `maxInstances: 20`; Actions pinadas por SHA + `firebase-tools@15.23.0`.
 - **Offline:** `persistentLocalCache`+`persistentMultipleTabManager` (leituras + escritas diretas) e outbox IndexedDB (`src/shared/lib/offlineOutbox.ts`) para criação via callable.
 - **Logs/auditoria 100% server-trusted** onde viável (#336/#337). Mantidos client-side por decisão: recorrentes (P3 controlado) e `IMPORT_TRANSACTION` (acoplado ao `runTransaction` atômico do Modelo A).
 - **`OnboardingWizard.tsx`** (#342) abre quando `accounts.length === 0 && transactions.length === 0`. **E2E precisa descartá-lo:** helper `e2e/helpers/onboarding.ts` (`dismissOnboardingIfPresent`) nos specs (#345).
@@ -96,11 +94,10 @@ Antes de abrir ou retomar um PR, leia [as pendências](docs/PENDENCIAS.md), a ú
 - Trilha de histórico (`history append-only`).
 - Política de logs sanitizados (sem PII).
 - Idempotência server-side e App Check.
-- Os arquivos/camadas: `firestore.rules`, `Cloud Functions`, `package-lock.json`.
-- `functions/` **não importa** `src/` (zonas de domínio separadas).
+
 
 **Regras adicionais para features:**
-- AppShell/navegação **não pode alterar** `functions/`, `firestore.rules`, schemas, services financeiros, testes, `.env`, `package.json`.
+- AppShell/navegação **não pode alterar** migrations e RLS de `supabase/`, schemas, services financeiros, testes, `.env`, `package.json`.
 - Design System **não pode alterar** cálculos monetários nem centavos inteiros.
 - Toda feature com IA deve declarar: dados usados, ação sugerida, confirmação exigida, evento de auditoria registrado.
 - NFC-e por colagem (zero rede) está **entregue**; fetch automático de SEFAZ permanece **adiado** por decisão do owner (2026-07-04) — não implementar sem nova decisão explícita.
@@ -116,36 +113,9 @@ Antes de abrir ou retomar um PR, leia [as pendências](docs/PENDENCIAS.md), a ú
 - **Modelo A obrigatório:** todo UPDATE de `transactions/{txId}` exige `_lastOpId` + `history/{_lastOpId}` no mesmo `writeBatch`. Validado por `existsAfter` nas Firestore Rules.
 - `importHash` permanece na transação real. **Proibido** em `audit_logs`, `before`/`after` e history.
 - Logs sanitizados obrigatoriamente em `src/` — `console.*` cru bloqueado por `consoleLoggingPolicy.test.ts`.
-- Migração automática de float → `value_cents` continua **bloqueada** (script diagnóstico read-only: `functions/scripts/diagnoseLegacyTransactions.js`).
+- Migração automática de float → `value_cents` continua **bloqueada**.
 - `value` legado, `uid`, `id`, `createdAt` bloqueados em deltas de history.
-- Firestore Rules alinhadas com código e deploy real; não alterar sem ampliar cobertura de emulator (`test:rules`).
 
-## Cloud Functions — 12 Callables (legado Firebase, fora do app publicado)
-
-`functions/src/index.ts` define `ENFORCE_APP_CHECK = process.env.FUNCTIONS_EMULATOR !== 'true'`. Todas as callables usam `enforceAppCheck: ENFORCE_APP_CHECK` e `consumeAppCheckToken: ENFORCE_APP_CHECK`. Em produção: ON. Sob Functions Emulator: OFF (permite E2E/local sem token real).
-
-| Callable | Escopo |
-|---|---|
-| `createTransaction` | Criação de transação server-trusted |
-| `executeAgentAction` | Ações confirmadas do Agente (FASE H) |
-| `createTransfer` | Transferência server-trusted — move saldo das 2 contas, idempotente (PR #313) |
-| `deleteUserData` | Hard delete LGPD via Admin SDK |
-| `categorizeTransactionsBatch` | Categorização em lote via IA |
-| `chatWithQuantumAI` | Chat conversacional com Gemini |
-| `generateAuditReport` | Relatório de auditoria |
-| `logAuditEvent` | `audit_logs` de transação server-trusted (`BULK_UPDATE`/`UNDO_BULK_UPDATE`) — PR #337 |
-| `recordPriceObservation` | `priceObservations` server-trusted — PR #339 |
-| `acceptGroupInvite` | Aceite de convite de grupo atômico/single-use/expiração — PR #416 |
-| `createGroupExpense` | Despesa compartilhada server-trusted (shares: soma==total, uids do grupo) — PR #417 |
-| `settleGroupExpenseShare` | Quitação da própria cota em despesa de grupo — PR #417 |
-
-Replay protection (`consumeAppCheckToken`) **ativo** em todas em produção.
-
-## LGPD — Firebase (legado)
-
-- `DataPrivacyService.ts`: `exportAllUserData()` + `deleteUserAccount()`.
-- `DataPrivacyPanel.tsx`: acessível via Settings na sidebar.
-- **Hard delete:** `deleteUserData` callable usa `adminDb.recursiveDelete(users/{uid})` + `admin.auth().deleteUser(uid)`. **ATIVO** (requer Blaze — upgrade realizado).
 
 ## Tipos em `Transaction`
 
@@ -160,11 +130,6 @@ installmentTotalCents?: Centavos;
 dueMonth?:          number;        // 1–12, anuais
 lastExecutedMonth?: string;        // formato YYYY-MM
 ```
-
-## Migração Legada (FASE 10D)
-
-- Script de diagnóstico read-only: `functions/scripts/diagnoseLegacyTransactions.js`.
-- Migração automática de float → `value_cents` continua **bloqueada**.
 
 ## Orquestração de Modelos (Fable 5 analisa, Opus executa)
 
@@ -204,10 +169,7 @@ lastExecutedMonth?: string;        // formato YYYY-MM
 npm run typecheck
 npm run lint
 npm run test -- --run
-npm run test:rules          # requer emulator Firestore (Java/JDK Temurin 21)
 npm run build
-npm --prefix functions test
-npm --prefix functions run build
 
 # E2E (Supabase local descartável, sem Docker)
 bash e2e/local-supabase/start.sh
@@ -239,7 +201,7 @@ bash e2e/local-supabase/start.sh stop
 - Antes de criar `console.*`, prefira o helper sanitizado central.
 - Log de depuração local: envolva em `if (import.meta.env.DEV)`.
 - Rodar `npm run test -- --run` para validar política de logging.
-- Rodar `npm run test:rules` se houver alteração em Firestore Rules ou auditoria.
+
 
 ## Modelo A — Explicação Técnica
 
@@ -275,7 +237,6 @@ Recorrentes (`ADD_RECURRING`/`UPDATE_RECURRING`/`DELETE_RECURRING`) permanecem *
 - `useRecurring.ts` dispara `AuditService.logAction` em `void` (fire-and-forget). Não-atômico.
 - Risco contido em self-forgery dentro do próprio uid. Sem impacto em `value_cents`, `importHash` ou `LedgerService`.
 - Migração para Cloud Functions adiada até que recorrentes ganhem semântica de auto-execução. Reavaliar como FASE 6D se necessário.
-- Cobertura de Rules: bloco B19 (5 testes negativos) em `firestoreRules.audit.test.ts`.
 - Rationale completo: [docs/DECISOES-ARQUITETURA.md](docs/DECISOES-ARQUITETURA.md#auditoria-de-recorrentes--fase-6c-por-que-p3-controlado).
 
 ## Diretrizes e Documentos de Referência
@@ -289,40 +250,6 @@ Recorrentes (`ADD_RECURRING`/`UPDATE_RECURRING`/`DELETE_RECURRING`) permanecem *
 - **LGPD/RIPD:** `docs/RIPD.md`
 - **Histórico de fases e PRs:** [docs/HISTORICO-FASES.md](docs/HISTORICO-FASES.md)
 - **Decisões arquiteturais:** [docs/DECISOES-ARQUITETURA.md](docs/DECISOES-ARQUITETURA.md)
-
-## Collections Firestore (legado Firebase)
-
-Todas sob `/users/{userId}/`:
-
-| Subcoleção | Responsabilidade |
-|---|---|
-| `transactions/{txId}` | Transações financeiras (fonte canônica: `value_cents`) |
-| `transactions/{txId}/history/{historyId}` | History append-only por transação (Modelo A) |
-| `accounts/{accountId}` | Contas bancárias e carteiras |
-| `audit_logs/{logId}` | Logs de auditoria globais |
-| `system_logs/{logId}` | Logs de sistema sanitizados |
-| `usage/ai_calls` | Contador de chamadas de IA — server-only, deny client writes (PR #313) |
-| `budgets/{budgetId}` | Orçamentos por categoria |
-| `categoryRules/{ruleId}` | Regras automáticas de categorização |
-| `categories/{categoryId}` | Categorias personalizadas |
-| `creditCards/{cardId}` | Cartões de crédito (limite, closingDay, vencimento) |
-| `recurringTasks/{taskId}` | Tarefas recorrentes |
-| `recurring/{taskId}` | Recorrentes (alias) |
-| `simulations/{simId}` | Simulações Monte Carlo |
-| `debts/{debtId}` | Dívidas com juros e parcelamento |
-| `goals/{goalId}` | Metas de poupança |
-| `scoreHistory/{monthId}` | Score histórico mensal |
-| `challenges/{challengeId}` | Desafios de economia (gamification) |
-| `idempotency/{keyId}` | Chaves de idempotência — write exclusivo do Admin SDK (deny clients) |
-| `consents/{consentId}` | Consentimentos LGPD |
-| `dataProcessingLog/{logId}` | Log de processamento de dados (LGPD — server-only) |
-| `shoppingLists/{listId}` | Listas de compras com itens embutidos |
-| `priceObservations/{obsId}` | Histórico de preços por produto/loja — create server-only via callable `recordPriceObservation` (PR #339), update bloqueado |
-| `fcmTokens/{tokenId}` | Tokens FCM para push — owner escreve/deleta, leitura exclusiva Admin SDK |
-| `decisions/{decisionId}` | Diário de Decisões do Agente — append-mostly, update restrito a transição de status |
-| `/{document=**}` | Deny-all catch-all |
-
-**Coleção global (fora de `/users/`):** `groups/{groupId}` — finanças compartilhadas; entrada via convite e create/update de despesa são **server-only** (callables `acceptGroupInvite`/`createGroupExpense`/`settleGroupExpenseShare`, PRs #416/#417); `deleteUserData` limpa participação/ownership (#419).
 
 ## Referência Rápida de Arquivos Críticos
 
@@ -365,10 +292,6 @@ Todas sob `/users/{userId}/`:
 | `src/shared/schemas/financialSchemas.ts` | Schemas Zod para transações |
 | `src/shared/schemas/agentSchemas.ts` | `ActionProposal` Zod `.strict()` + `AGENT_INTENTS` |
 | `src/shared/lib/firebaseErrorHandling.ts` | `logSanitizedFirebaseError` + `FIREBASE_ERROR_OPERATIONS` |
-| `firestore.rules` | Regras de segurança com schema versionado |
-| `firestore.indexes.json` | Índices compostos para queries paginadas |
-| `functions/src/index.ts` | Cloud Functions (TS→`lib/`): 12 callables + 2 scheduled |
-| `functions/src/agentActionValidation.ts` | Validador puro de ações do Agente (server-trusted) |
 | `playwright.config.ts` | Config E2E: Chromium, build de produção contra o Supabase local |
 | `e2e/tests/` | Suítes E2E das telas e fluxos ([lista](e2e/README.md)) |
 
