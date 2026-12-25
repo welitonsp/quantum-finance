@@ -21,6 +21,7 @@ import { getCategoryStyle as catStyle } from '../../../shared/lib/categoryStyles
 import { formatDateShort } from '../transactionGroupUtils';
 import { visibleTags } from '../tagUtils';
 import type { Names } from '../movementSearch';
+import { amountKind, amountTone } from './amountTone';
 
 // ─── Onde: conta ou cartão ────────────────────────────────────────────────────
 
@@ -80,6 +81,7 @@ export const TransactionRow = React.memo(function TransactionRow({
 }: TransactionRowProps) {
   const isIncome        = checkIncome(tx.type);
   const isTransfer      = tx.type === 'transferencia';
+  const tone            = amountTone(tx.type);
   const cs              = catStyle(tx.category ?? 'Diversos');
   const tags            = visibleTags(tx.tags);
   const where           = whereBadgeFor(tx, useContext(TransactionNamesContext));
@@ -265,15 +267,12 @@ export const TransactionRow = React.memo(function TransactionRow({
 
       <div className="flex flex-col items-end gap-0.5 shrink-0 md:min-w-[118px]">
         {/* Leitores de tela costumam pular o sinal de menos: o tipo vai por extenso. */}
-        <span className="sr-only">{isTransfer ? 'Transferência de' : isIncome ? 'Entrada de' : 'Saída de'}</span>
-        <p className={`font-mono font-semibold text-sm leading-tight whitespace-nowrap ${
-          isTransfer
-            ? 'text-blue-400'
-            : isIncome
-              ? 'text-quantum-accent'
-              : 'text-quantum-fg'
-        }`}>
-          {isTransfer ? '⇄ ' : isIncome ? '+' : '-'}{formatCurrency(fromCentavos(getTransactionAbsCentavos(tx)))}
+        <span className="sr-only">{tone.srLabel}</span>
+        <p
+          data-amount-kind={amountKind(tx.type)}
+          className={`font-mono font-semibold text-sm leading-tight whitespace-nowrap ${tone.className}`}
+        >
+          {tone.sign}{formatCurrency(fromCentavos(getTransactionAbsCentavos(tx)))}
         </p>
       </div>
 
