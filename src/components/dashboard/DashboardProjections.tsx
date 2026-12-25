@@ -52,7 +52,7 @@ interface Props {
 export function DashboardProjections({
   part, onPartChange, historyCoverage, historyLoadingMore, onLoadMoreHistory, transactions, history, balance,
   cashForecastNotice, weeklyCashflow, budgetSummary, pendingIncomeCents, isCurrentMonth, currentMonth, currentYear,
-  dashboard: { kpis, timelineData, categoryData, timeRange, setTimeRange, loading }, onNavigate,
+  dashboard: { kpis, timelineData, categoryData, groupData, timeRange, setTimeRange, loading }, onNavigate,
 }: Props) {
   return (
     <DashboardSection title="Análises & Projeções" icon={Landmark}>
@@ -170,7 +170,7 @@ export function DashboardProjections({
                   ))}
                 </div>
                 <WealthKPIs kpis={kpis} loading={loading} />
-                <DashboardCharts timelineData={timelineData} categoryData={categoryData} />
+                <DashboardCharts timelineData={timelineData} categoryData={categoryData} groupData={groupData} />
               </motion.div>
             </>
           )}

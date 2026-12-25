@@ -129,9 +129,9 @@ describe('categorizeTransaction', () => {
   });
 
   it('keyword fallback do dicionário quando sem histórico nem regras', () => {
-    // 'farmacia' está no dicionário de keywords para Saúde
+    // 'farmacia' está no dicionário de keywords para Farmácia (grupo Saúde e bem-estar)
     const result = categorizeTransaction('Farmacia Popular', []);
-    expect(result).toBe('Saúde');
+    expect(result).toBe('Farmácia');
   });
 
   it('retorna undefined quando nada bate', () => {

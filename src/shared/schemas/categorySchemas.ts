@@ -11,6 +11,8 @@ export const userCategorySchema = z.object({
   type: categoryTypeSchema,
   color: z.string().trim().min(1).max(80),
   icon: z.string().trim().min(1).max(24).optional(),
+  /** Grupo escolhido pela pessoa (chave de CATEGORY_GROUPS). Sem ele, vale o do catálogo. */
+  groupKey: z.string().regex(/^[a-z_]{1,30}$/).optional(),
   isDefault: z.boolean(),
   isActive: z.boolean(),
   createdAt: z.unknown().optional(),

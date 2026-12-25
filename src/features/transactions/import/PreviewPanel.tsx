@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import CategoryOptions from '../../../shared/components/CategoryOptions';
 import { motion, AnimatePresence } from 'framer-motion';
 import { CheckSquare, Square, Loader2, RotateCcw, Zap, ChevronDown } from 'lucide-react';
 import { ALLOWED_CATEGORIES } from '../../../shared/schemas/financialSchemas';
@@ -171,25 +172,10 @@ export function PreviewPanel({
                             // Só categorias do mesmo lado da linha: entrada com receita, saída com despesa.
                             const direction = directionOf(tx.type);
                             const fitting  = categoriesForDirections(categories ?? [], [direction]);
-                            const defaults = fitting.filter(c => c.isDefault);
-                            const custom   = fitting.filter(c => !c.isDefault);
-                            const base     = defaults.length > 0
-                              ? defaults
-                              : [...ALLOWED_CATEGORIES]
-                                .filter(n => categoryFitsType(n, tx.type))
-                                .map(n => ({ id: n, name: n } as UserCategory));
-                            return custom.length > 0 ? (
-                              <>
-                                <optgroup label="Padrão">
-                                  {base.map(c => <option key={c.id ?? c.name} value={c.name}>{c.name}</option>)}
-                                </optgroup>
-                                <optgroup label="Personalizadas">
-                                  {custom.map(c => <option key={c.id ?? c.name} value={c.name}>{c.name}</option>)}
-                                </optgroup>
-                              </>
-                            ) : (
-                              base.map(c => <option key={c.id ?? c.name} value={c.name}>{c.name}</option>)
-                            );
+                            const names = fitting.length > 0
+                              ? fitting.map(c => c.name)
+                              : [...ALLOWED_CATEGORIES].filter(n => categoryFitsType(n, tx.type));
+                            return <CategoryOptions names={names} categories={categories} />;
                           })()}
                         </select>
                       ) : (

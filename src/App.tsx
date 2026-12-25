@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, lazy, Suspense, useCallback, useMemo } from 'react';
+import { groupOfCategory } from './shared/data/categoryCatalog';
 import type { AppUser } from './shared/auth/appUser';
 import { BrainCircuit, Loader2, X } from 'lucide-react';
 import toast, { Toaster } from 'react-hot-toast';
@@ -260,8 +261,9 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
   const { ruleOffer, setRuleOffer, saveTransaction, confirmRuleFromEdit, changeCardCategory } = useCategoryChanges({
     transactionToEdit, handleSaveTransaction, categoryRules, addRule, removeRule, bulkUpdateTransactions, undoLastBulkUpdate,
   });
+  // Gasto do dia a dia: sem o grupo Pagamento de cartão (as compras já entram uma a uma).
   const spendCategories = useMemo(() => categories
-    .filter(c => c.isActive && c.type !== 'entrada' && c.name !== 'Pagamento de Fatura').map(c => c.name), [categories]);
+    .filter(c => c.isActive && c.type !== 'entrada' && !groupOfCategory(c).outOfSpending).map(c => c.name), [categories]);
 
   // As duas projeções dividem a aba do Gêmeo; a troca fica dentro da tela.
   const tabPage = currentPage === 'simulation' ? 'gemelo' : currentPage;

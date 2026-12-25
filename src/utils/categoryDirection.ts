@@ -4,41 +4,15 @@
 // só estas funções para decidir o que aparece e o que pode ser gravado.
 import { normalizeCategoryName, type CategoryType } from '../shared/schemas/categorySchemas';
 import { isIncome } from './transactionUtils';
+import { DEFAULT_CATEGORY_CATALOG } from '../shared/data/categoryCatalog';
 
 /** Lado do lançamento. Transferência e pagamento contam como saída. */
 export type Direction = 'entrada' | 'saida';
 
-/** Tipo das categorias que já vêm com o app. Nome fora da lista vale para os dois lados. */
-export const DEFAULT_CATEGORY_TYPES: Readonly<Record<string, CategoryType>> = {
-  'Alimentação': 'saida',
-  'Restaurantes': 'saida',
-  'Transporte': 'saida',
-  'Moradia': 'saida',
-  'Contas da Casa': 'saida',
-  'Saúde': 'saida',
-  'Educação': 'saida',
-  'Assinaturas': 'saida',
-  'Impostos/Taxas': 'saida',
-  'Tarifas Bancárias': 'saida',
-  'Seguros': 'saida',
-  'Cuidados Pessoais': 'saida',
-  'Filhos': 'saida',
-  'Pets': 'saida',
-  'Lazer': 'saida',
-  'Viagem': 'saida',
-  'Vestuário': 'saida',
-  'Presentes/Doações': 'saida',
-  'Pagamento de Fatura': 'saida',
-  'Salário': 'entrada',
-  '13º Salário': 'entrada',
-  'Freelance': 'entrada',
-  'Investimento': 'entrada',
-  'Aluguel Recebido': 'entrada',
-  'Reembolso': 'entrada',
-  'Diversos': 'ambos',
-  'Outros': 'ambos',
-  'Importado': 'ambos',
-};
+/** Tipo das categorias que já vêm com o app (do catálogo). Nome fora da lista vale para os dois lados. */
+export const DEFAULT_CATEGORY_TYPES: Readonly<Record<string, CategoryType>> = Object.fromEntries(
+  DEFAULT_CATEGORY_CATALOG.map(category => [category.name, category.type]),
+);
 
 export const directionOf = (type: string | undefined): Direction =>
   type !== undefined && isIncome(type) ? 'entrada' : 'saida';

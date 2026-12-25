@@ -46,7 +46,7 @@ describe('CategoryManager', () => {
     fireEvent.change(screen.getByLabelText('Nome da nova categoria'), { target: { value: 'Pets' } });
     fireEvent.change(screen.getByLabelText('Tipo da nova categoria'), { target: { value: 'ambos' } });
     fireEvent.click(screen.getByRole('button', { name: 'Criar' }));
-    await waitFor(() => expect(props.addCategory).toHaveBeenCalledWith('Pets', 'ambos'));
+    await waitFor(() => expect(props.addCategory).toHaveBeenCalledWith('Pets', 'ambos', 'outros'));
     expect(toast.success).toHaveBeenCalledWith('Categoria criada.');
   });
 

@@ -66,7 +66,7 @@ describe('lote: categoria só do mesmo tipo', () => {
   it('entradas selecionadas não oferecem categoria de despesa', async () => {
     setup(ROWS, 'recebido');
     await waitFor(() => expect(screen.queryByText('Pix enviado')).not.toBeInTheDocument());
-    expect(await openRecategorize()).toEqual(['Diversos', 'Salário', '13º Salário']);
+    expect(await openRecategorize()).toEqual(['Salário', '13º Salário', 'Diversos']);
   });
 
   it('seleção com entradas e saídas só oferece o que vale para as duas e explica', async () => {

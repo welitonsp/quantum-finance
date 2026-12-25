@@ -236,9 +236,9 @@ describe('TransactionForm', () => {
     expect(screen.getByRole('button', { name: /Diversos/ })).toBeTruthy();
   });
 
-  it('mostra primeiro as categorias criadas pela pessoa', () => {
+  it('separa as categorias por grupo e mostra primeiro as criadas pela pessoa no grupo', () => {
     setup();
-    expect(screen.getByText('Suas categorias')).toBeTruthy();
+    expect(screen.getByRole('group', { name: 'Grupo: Outros' })).toBeTruthy();
     const names = screen.getAllByRole('button')
       .map(button => button.textContent ?? '')
       .filter(text => /Energia|Mercado|Diversos/.test(text));

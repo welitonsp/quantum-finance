@@ -13,7 +13,7 @@ import { isIncome } from '../../utils/transactionUtils';
 import { categoriesForDirections, categoryFitsType, categoryTypeLookup, directionLabel } from '../../utils/categoryDirection';
 import { useCategories } from '../../hooks/useCategories';
 import { normalizeCategoryName, type UserCategory } from '../../shared/schemas/categorySchemas';
-import { getCategoryMeta } from '../../shared/lib/categoryStyles';
+import { categoryChipStyle, displayColorOf, displayIconOf, sectionsByGroup } from '../../shared/data/categoryCatalog';
 import { todayLocalISO } from '../../shared/lib/txDate';
 import { FirestoreService } from '../../shared/services/FirestoreService';
 import { splitTransactionSupabase, type SplitPart } from '../../shared/services/supabase/transactionRepoSupabase';
@@ -94,15 +94,14 @@ function CategoryPicker({ value, onChange, categories, search, onSearchChange }:
   const displayCategories = selectedCategory && !selectedAlreadyVisible
     ? [selectedCategory, ...visibleCategories]
     : visibleCategories;
-  // As categorias criadas pela pessoa (Configurações) vêm primeiro: no meio das
-  // padrão, em ordem alfabética, ficavam escondidas lá embaixo da lista.
-  const own = displayCategories.filter(isOwnCategory);
-  const standard = displayCategories.filter(category => !isOwnCategory(category));
-  const groups = [
-    { key: 'own', title: 'Suas categorias', items: own },
-    { key: 'standard', title: 'Padrão', items: standard },
-  ].filter(group => group.items.length > 0);
-  const showGroupTitles = own.length > 0 && standard.length > 0;
+  // Separadas por grupo (Casa, Comida e bebida...), como nos apps de finanças:
+  // o grupo dá a cor e a ordem, e a categoria é o que fica gravado.
+  // Dentro do grupo, as criadas pela pessoa vêm primeiro.
+  const groups = sectionsByGroup([
+    ...displayCategories.filter(isOwnCategory),
+    ...displayCategories.filter(category => !isOwnCategory(category)),
+  ]);
+  const showGroupTitles = groups.length > 1;
 
   return (
     <div className="space-y-2">
@@ -130,22 +129,25 @@ function CategoryPicker({ value, onChange, categories, search, onSearchChange }:
 
       {displayCategories.length > 0 ? (
         <div className="max-h-60 overflow-y-auto pr-1 space-y-2 scrollbar-thin scrollbar-thumb-slate-700 scrollbar-track-transparent">
-          {groups.map(group => (
-            <div key={group.key} role="group" aria-label={`Categoria: ${group.title}`}>
+          {groups.map(({ group, items }) => (
+            <div key={group.key} role="group" aria-label={`Grupo: ${group.label}`}>
               {showGroupTitles && (
-                <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-quantum-fgMuted">{group.title}</p>
+                <p className="mb-1 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-quantum-fgMuted">
+                  <span aria-hidden="true" className="h-2 w-2 rounded-full" style={{ backgroundColor: group.color }} />
+                  <span aria-hidden="true">{group.icon}</span>
+                  {group.label}
+                </p>
               )}
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
-                {group.items.map(cat => {
-                  const meta     = getCategoryMeta(cat.name);
-                  const icon     = cat.icon ?? meta.emoji;
+                {items.map(cat => {
                   const isActive = value === cat.name;
                   return (
                     <button
                       key={cat.id ?? cat.normalizedName} type="button" aria-pressed={isActive} onClick={() => onChange(cat.name)}
-                      className={`flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-semibold border transition-colors duration-150 ${meta.color} ${isActive ? 'ring-2 ring-offset-1 ring-offset-slate-900 ring-white/20 scale-[1.03] shadow-md' : 'opacity-60 hover:opacity-90'}`}
+                      style={categoryChipStyle(displayColorOf(cat))}
+                      className={`flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-semibold border text-quantum-fg transition-colors duration-150 ${isActive ? 'ring-2 ring-offset-1 ring-offset-slate-900 ring-white/20 scale-[1.03] shadow-md' : 'opacity-70 hover:opacity-100'}`}
                     >
-                      <span aria-hidden="true" className="text-sm leading-none">{icon}</span>
+                      <span aria-hidden="true" className="text-sm leading-none">{displayIconOf(cat)}</span>
                       <span className="truncate">{cat.name}</span>
                       {isActive && <CheckCircle className="w-3 h-3 ml-auto shrink-0" />}
                     </button>
@@ -265,7 +267,7 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
           normalizedName: formData.category.toLowerCase(),
           type: 'ambos' as const,
           color: '#64748b',
-          icon: getCategoryMeta(formData.category).emoji,
+          icon: displayIconOf({ name: formData.category }),
           isDefault: false,
           isActive: true,
         },
@@ -598,7 +600,7 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
             <div className="flex items-center gap-1.5 text-xs font-semibold text-quantum-fgMuted mb-2">
               <Tag className="w-3 h-3" /> Categoria
               <span className="ml-auto text-quantum-fgMuted normal-case text-xs">
-                {loadingCategories ? 'Carregando…' : `${getCategoryMeta(formData.category).emoji} ${formData.category}`}
+                {loadingCategories ? 'Carregando…' : `${displayIconOf(categories.find(c => c.name === formData.category) ?? { name: formData.category })} ${formData.category}`}
               </span>
             </div>
             <CategoryPicker

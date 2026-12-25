@@ -6,6 +6,7 @@ import type { DashboardTotals } from './supabase/useDashboardTotalsSupabase';
 import { getTransactionCentavos } from '../utils/transactionUtils';
 import { fromCentavos, type Centavos } from '../shared/types/money';
 import { normalizeCategoryName, type UserCategory } from '../shared/schemas/categorySchemas';
+import { categoryGroupLookup, displayColorOf, sumByGroup } from '../shared/data/categoryCatalog';
 
 interface FirestoreTimestamp { toDate: () => Date; }
 
@@ -50,7 +51,9 @@ const CATEGORY_FALLBACK_COLORS = ['#ef4444','#06b6d4','#a855f7','#f59e0b','#10b9
 function categoryColor(name: string, categories: UserCategory[], index: number): string {
   const normalizedName = normalizeCategoryName(name);
   const meta = categories.find(category => category.normalizedName === normalizedName);
-  return meta?.color ?? CATEGORY_FALLBACK_COLORS[index % CATEGORY_FALLBACK_COLORS.length] ?? CATEGORY_FALLBACK_COLORS[0]!;
+  // Categoria conhecida usa a cor dela (ou a do grupo, se foi criada sem cor).
+  return meta ? displayColorOf(meta)
+    : CATEGORY_FALLBACK_COLORS[index % CATEGORY_FALLBACK_COLORS.length] ?? CATEGORY_FALLBACK_COLORS[0]!;
 }
 
 // ─── Existing hook (kept for App.tsx compatibility) ──────────────────────────
@@ -171,7 +174,10 @@ export function useFinancialData(
 
   const categoryData = useMemo((): CategoryDataPoint[] => {
     const map: Record<string, number> = {};
+    const groupOf = categoryGroupLookup(categories);
     displayedTransactions.forEach(tx => {
+      // Pagamento de cartão: as compras já entraram uma a uma.
+      if (groupOf(tx.category || 'Diversos').outOfSpending) return;
       const refund = isCardRefund(tx);
       if (refund || (checkExpense(tx.type) && !isInvoicePayment(tx) && !isCardPixBridge(tx))) {
         const cat = tx.category || 'Diversos';
@@ -239,6 +245,8 @@ export interface DashboardDataReturn {
   kpis:         DashboardKPIs;
   timelineData: TimelineDataPoint[];
   categoryData: CategoryChartPoint[];
+  /** As mesmas despesas somadas por grupo (Casa, Comida e bebida...). */
+  groupData:    CategoryChartPoint[];
   timeRange:    TimeRange;
   setTimeRange: (r: TimeRange) => void;
   loading:      boolean;
@@ -324,9 +332,12 @@ export function useDashboardData(
   const categoryData = useMemo((): CategoryChartPoint[] => {
     const map = new Map<string, Decimal>();
 
+    const groupOf = categoryGroupLookup(categories);
     budgetFlow.forEach(({ tx, direction, cents }) => {
       if (direction !== 'expense') return;
       const cat = tx.category || 'Diversos';
+      // Pagamento de cartão: as compras já entraram uma a uma.
+      if (groupOf(cat).outOfSpending) return;
       map.set(cat, (map.get(cat) ?? new Decimal(0)).plus(
         cents
       ));
@@ -342,5 +353,11 @@ export function useDashboardData(
       .sort((a, b) => b.value - a.value);
   }, [categories, budgetFlow]);
 
-  return { kpis, timelineData, categoryData, timeRange, setTimeRange, loading };
+  const groupData = useMemo(
+    (): CategoryChartPoint[] => sumByGroup(categoryData, categoryGroupLookup(categories))
+      .map(({ name, value, color }) => ({ name, value, color })),
+    [categories, categoryData],
+  );
+
+  return { kpis, timelineData, categoryData, groupData, timeRange, setTimeRange, loading };
 }

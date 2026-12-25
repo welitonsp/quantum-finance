@@ -32,8 +32,13 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(monthly).toContainText(/310,42/);
     await expect(monthly).toContainText(/949,65/);
     const trends = page.locator('figure').filter({ has: page.getByRole('heading', { name: 'Evolução do período' }) });
+    // O gráfico abre por grupo; a troca mostra as mesmas despesas por categoria.
+    const groups = page.locator('figure').filter({ has: page.getByRole('heading', { name: 'Despesas por grupo' }) });
     const categories = page.locator('figure').filter({ has: page.getByRole('heading', { name: 'Despesas por categoria' }) });
     await expect(trends.locator('svg.recharts-surface')).toBeVisible({ timeout: 15_000 });
+    await expect(groups.locator('svg.recharts-surface')).toBeVisible();
+    await expect(groups.getByRole('list', { name: 'Valores por grupo' })).toContainText(/310,42/);
+    await groups.getByRole('button', { name: 'Categorias', exact: true }).click();
     await expect(categories.locator('svg.recharts-surface')).toBeVisible();
     await trends.getByText('Ver valores por dia').click();
     const table = trends.getByRole('table', { name: 'Receitas e despesas por dia' });
