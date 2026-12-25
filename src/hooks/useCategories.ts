@@ -1,4 +1,5 @@
 import { useCallback, useMemo } from 'react';
+import { DEFAULT_CATEGORY_TYPES } from '../utils/categoryDirection';
 import { useCategoryStoreSupabase } from './supabase/useCategoriesSupabase';
 import { ALLOWED_CATEGORIES } from '../shared/schemas/financialSchemas';
 import {
@@ -51,46 +52,46 @@ export interface CategoryStore {
   deleteCategoryMovingTo: (categoryId: string, moveTo: string) => Promise<CategoryMoveResult>;
 }
 
-const DEFAULT_META: Record<string, { type: CategoryType; color: string; icon: string }> = {
-  'Alimentação':    { type: 'saida',   color: '#f59e0b', icon: '🛒' },
-  'Restaurantes':   { type: 'saida',   color: '#fb923c', icon: '🍽️' },
-  'Contas da Casa': { type: 'saida',   color: '#0ea5e9', icon: '💡' },
-  'Tarifas Bancárias': { type: 'saida', color: '#dc2626', icon: '🏦' },
-  'Seguros':        { type: 'saida',   color: '#6366f1', icon: '🛡️' },
-  'Cuidados Pessoais': { type: 'saida', color: '#d946ef', icon: '💇' },
-  'Filhos':         { type: 'saida',   color: '#f472b6', icon: '🧸' },
-  'Pets':           { type: 'saida',   color: '#a16207', icon: '🐾' },
-  'Viagem':         { type: 'saida',   color: '#0891b2', icon: '✈️' },
-  'Presentes/Doações': { type: 'saida', color: '#e11d48', icon: '🎁' },
-  'Pagamento de Fatura': { type: 'saida', color: '#475569', icon: '💳' },
-  '13º Salário':    { type: 'entrada', color: '#059669', icon: '💰' },
-  'Aluguel Recebido': { type: 'entrada', color: '#65a30d', icon: '🏘️' },
-  'Reembolso':      { type: 'entrada', color: '#0d9488', icon: '↩️' },
-  'Transporte':     { type: 'saida',   color: '#3b82f6', icon: '🚗' },
-  'Assinaturas':    { type: 'saida',   color: '#8b5cf6', icon: '📱' },
-  'Educação':       { type: 'saida',   color: '#06b6d4', icon: '📚' },
-  'Saúde':          { type: 'saida',   color: '#f43f5e', icon: '❤️' },
-  'Moradia':        { type: 'saida',   color: '#eab308', icon: '🏠' },
-  'Impostos/Taxas': { type: 'saida',   color: '#ef4444', icon: '📋' },
-  'Lazer':          { type: 'saida',   color: '#ec4899', icon: '🎮' },
-  'Vestuário':      { type: 'saida',   color: '#a855f7', icon: '👗' },
-  'Salário':        { type: 'entrada', color: '#10b981', icon: '💰' },
-  'Freelance':      { type: 'entrada', color: '#14b8a6', icon: '💼' },
-  'Investimento':   { type: 'entrada', color: '#84cc16', icon: '📈' },
-  'Diversos':       { type: 'ambos',   color: '#64748b', icon: '📦' },
-  'Outros':         { type: 'ambos',   color: '#64748b', icon: '•' },
-  'Importado':      { type: 'ambos',   color: '#64748b', icon: '•' },
+const DEFAULT_META: Record<string, { color: string; icon: string }> = {
+  'Alimentação':    { color: '#f59e0b', icon: '🛒' },
+  'Restaurantes':   { color: '#fb923c', icon: '🍽️' },
+  'Contas da Casa': { color: '#0ea5e9', icon: '💡' },
+  'Tarifas Bancárias': { color: '#dc2626', icon: '🏦' },
+  'Seguros':        { color: '#6366f1', icon: '🛡️' },
+  'Cuidados Pessoais': { color: '#d946ef', icon: '💇' },
+  'Filhos':         { color: '#f472b6', icon: '🧸' },
+  'Pets':           { color: '#a16207', icon: '🐾' },
+  'Viagem':         { color: '#0891b2', icon: '✈️' },
+  'Presentes/Doações': { color: '#e11d48', icon: '🎁' },
+  'Pagamento de Fatura': { color: '#475569', icon: '💳' },
+  '13º Salário':    { color: '#059669', icon: '💰' },
+  'Aluguel Recebido': { color: '#65a30d', icon: '🏘️' },
+  'Reembolso':      { color: '#0d9488', icon: '↩️' },
+  'Transporte':     { color: '#3b82f6', icon: '🚗' },
+  'Assinaturas':    { color: '#8b5cf6', icon: '📱' },
+  'Educação':       { color: '#06b6d4', icon: '📚' },
+  'Saúde':          { color: '#f43f5e', icon: '❤️' },
+  'Moradia':        { color: '#eab308', icon: '🏠' },
+  'Impostos/Taxas': { color: '#ef4444', icon: '📋' },
+  'Lazer':          { color: '#ec4899', icon: '🎮' },
+  'Vestuário':      { color: '#a855f7', icon: '👗' },
+  'Salário':        { color: '#10b981', icon: '💰' },
+  'Freelance':      { color: '#14b8a6', icon: '💼' },
+  'Investimento':   { color: '#84cc16', icon: '📈' },
+  'Diversos':       { color: '#64748b', icon: '📦' },
+  'Outros':         { color: '#64748b', icon: '•' },
+  'Importado':      { color: '#64748b', icon: '•' },
 };
 
 function defaultCategories(uid: string): UserCategory[] {
   return ALLOWED_CATEGORIES.map((name) => {
-    const meta = DEFAULT_META[name] ?? { type: 'ambos' as const, color: '#64748b', icon: '•' };
+    const meta = DEFAULT_META[name] ?? { color: '#64748b', icon: '•' };
     return {
       id: `default-${normalizeCategoryName(name).replace(/\s+/g, '-')}`,
       uid,
       name,
       normalizedName: normalizeCategoryName(name),
-      type: meta.type,
+      type: DEFAULT_CATEGORY_TYPES[name] ?? 'ambos',
       color: meta.color,
       icon: meta.icon,
       isDefault: true,

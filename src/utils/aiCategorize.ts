@@ -4,6 +4,7 @@ import type { Transaction } from '../shared/types/transaction';
 import { CATEGORY_KEYWORDS } from '../shared/data/categoryKeywords';
 import type { UserCategoryRule } from '../hooks/useCategoryRules';
 import { categoryFromUserRules, fitsType, normalizeCategoryText } from './userCategoryRules';
+import type { CategoryTypeLookup } from './categoryDirection';
 import { logSanitizedFirebaseError } from '../shared/lib/firebaseErrorHandling';
 
 export { normalizeCategoryText };
@@ -36,21 +37,23 @@ export function categorizeTransaction(
   description: string,
   history: Transaction[],
   userRules: UserCategoryRule[] = [],
-  /** Tipo do lançamento: uma entrada nunca vira "Pagamento de Fatura". */
+  /** Tipo do lançamento: a sugestão só usa categoria do mesmo lado (receita ou despesa). */
   type?: string,
+  /** Tipo das categorias da pessoa; sem ele, valem só os tipos das categorias padrão. */
+  lookup?: CategoryTypeLookup,
 ): string | undefined {
   if (!description?.trim()) return undefined;
   const normalized = normalizeCategoryText(description);
   if (!normalized) return undefined;
 
   // FIX P0.1: Regras do usuário > histórico > dicionário
-  const byRule = categoryFromUserRules(description, type, userRules);
+  const byRule = categoryFromUserRules(description, type, userRules, lookup);
   if (byRule) return byRule;
 
   // Build frequency map in one pass — O(n)
   const freq = new Map<string, Map<string, number>>();
   for (const tx of history) {
-    if (!tx.description || !tx.category || !fitsType(tx.category, type)) continue;
+    if (!tx.description || !tx.category || !fitsType(tx.category, type, lookup)) continue;
     const key = normalizeCategoryText(tx.description);
     if (!key) continue;
     let catMap = freq.get(key);
@@ -71,7 +74,7 @@ export function categorizeTransaction(
 
   // 3. Keyword fallback
   const byKeyword = categoryFromKeywords(normalized);
-  return byKeyword && fitsType(byKeyword, type) ? byKeyword : undefined;
+  return byKeyword && fitsType(byKeyword, type, lookup) ? byKeyword : undefined;
 }
 
 /**

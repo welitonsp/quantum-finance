@@ -10,6 +10,7 @@ import type { Transaction, CreditCard as CreditCardType } from '../../shared/typ
 import { useDialogFocus } from '../../shared/lib/useDialogFocus';
 import { formatBRL, fromCentavos, toCentavos } from '../../shared/types/money';
 import { isIncome } from '../../utils/transactionUtils';
+import { categoriesForDirections, categoryFitsType, categoryTypeLookup, directionLabel } from '../../utils/categoryDirection';
 import { useCategories } from '../../hooks/useCategories';
 import { normalizeCategoryName, type UserCategory } from '../../shared/schemas/categorySchemas';
 import { getCategoryMeta } from '../../shared/lib/categoryStyles';
@@ -39,6 +40,9 @@ function formatFormMoney(value: number | undefined): string {
   if (value === undefined || !Number.isFinite(value)) return '';
   return value.toFixed(2).replace('.', ',');
 }
+
+/** Categoria que vale para receita e despesa: destino ao trocar o tipo. */
+const NEUTRAL_CATEGORY = 'Diversos';
 
 const backdropVariants = { hidden: { opacity: 0 }, visible: { opacity: 1 } };
 const panelVariants = {
@@ -238,13 +242,18 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
     onCancelEdit();
   }, [editingTransaction, onCancelEdit]);
 
-  const filteredCategories = useMemo(() => {
-    const allowed = categories.filter(category =>
-      category.type === 'ambos' || category.type === formData.type,
-    );
+  // Trava por tipo: receita só mostra categorias de receita e despesa só de despesa.
+  const categoryTypes = useMemo(() => categoryTypeLookup(categories), [categories]);
+  const categoryFits = categoryFitsType(formData.category, formData.type, categoryTypes);
+  const currentCategoryType = categoryTypes(formData.category);
 
+  const filteredCategories = useMemo(() => {
+    const allowed = categoriesForDirections(categories, [formData.type]);
+
+    // Nome antigo, sem tipo conhecido: continua visível para não sumir na edição.
     if (
       formData.category &&
+      categoryTypes(formData.category) === undefined &&
       !allowed.some(category => category.name === formData.category)
     ) {
       return [
@@ -264,10 +273,11 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
     }
 
     return allowed;
-  }, [categories, formData.category, formData.type, uid]);
+  }, [categories, categoryTypes, formData.category, formData.type, uid]);
 
   // Busca sem resultado neste tipo, mas a categoria existe no outro (ex.: "Energia"
-  // foi criada como despesa e o formulário está em Receita): avisa em vez de sumir.
+  // é despesa e o formulário está em Receita): explica por que ela não aparece.
+  // O tipo do lançamento só muda pelo seletor do topo, nunca pela categoria.
   const otherTypeMatches = useMemo(() => {
     const query = normalizeCategoryName(categorySearch);
     if (!query) return [];
@@ -277,14 +287,6 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
       .filter(category => category.normalizedName.includes(query))
       .slice(0, 3);
   }, [categories, categorySearch, filteredCategories, formData.type]);
-
-  const pickOtherTypeCategory = useCallback((category: UserCategory) => {
-    if (category.type === 'ambos') return;
-    const type = category.type;
-    setFormData(prev => ({ ...prev, type, category: category.name }));
-    setCategorySearch('');
-    setError('');
-  }, []);
 
   useEffect(() => {
     if (editingTransaction) {
@@ -344,18 +346,15 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
 
   const handleTypeChange = useCallback((type: 'entrada' | 'saida') => {
     setFormData(prev => {
-      const current = categories.find(category => category.name === prev.category);
-      if (current && (current.type === 'ambos' || current.type === type)) {
-        return { ...prev, type };
-      }
-
-      const firstCompatible = categories.find(category =>
-        category.type === 'ambos' || category.type === type,
-      );
-      return { ...prev, type, category: firstCompatible?.name ?? prev.category };
+      if (categoryFitsType(prev.category, type, categoryTypes)) return { ...prev, type };
+      // A categoria de antes não serve no outro lado: volta para uma neutra, que a
+      // pessoa vê e troca, em vez de cair na primeira da lista sem aviso.
+      const fitting = categoriesForDirections(categories, [type]);
+      const neutral = fitting.find(category => category.name === NEUTRAL_CATEGORY) ?? fitting[0];
+      return { ...prev, type, category: neutral?.name ?? NEUTRAL_CATEGORY };
     });
     setError('');
-  }, [categories]);
+  }, [categories, categoryTypes]);
 
   const confirmNewCategory = useCallback(async () => {
     const name = newCatName.trim();
@@ -393,6 +392,11 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
 
     if (valueCents <= 0) {
       setError('Insira um valor válido maior que zero.');
+      return;
+    }
+
+    if (!categoryFitsType(formData.category, formData.type, categoryTypes)) {
+      setError(`“${formData.category}” é categoria de ${directionLabel(formData.type === 'entrada' ? 'saida' : 'entrada')}. Escolha uma categoria de ${directionLabel(formData.type)}.`);
       return;
     }
 
@@ -604,22 +608,19 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
               search={categorySearch}
               onSearchChange={setCategorySearch}
             />
+            {!categoryFits && currentCategoryType && currentCategoryType !== 'ambos' && (
+              <p role="status" className="mt-1.5 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-300">
+                “{formData.category}” é categoria de {directionLabel(currentCategoryType)} e não vale para {formData.type === 'entrada' ? 'uma receita' : 'uma despesa'}. Escolha uma categoria de {directionLabel(formData.type)} acima.
+              </p>
+            )}
             {otherTypeMatches.length > 0 && (
               <div className="mt-1.5 space-y-1 rounded-lg border border-quantum-border bg-quantum-bgSecondary px-3 py-2 text-xs text-quantum-fgMuted">
                 {otherTypeMatches.map(category => (
-                  <div key={category.id ?? category.normalizedName} className="flex items-center gap-2">
-                    <span className="flex-1">
-                      “{category.name}” está cadastrada como {category.type === 'saida' ? 'despesa' : 'receita'}.
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => pickOtherTypeCategory(category)}
-                      className="shrink-0 rounded-md px-2 py-1 font-semibold text-quantum-fg hover:bg-quantum-bg"
-                    >
-                      Usar como {category.type === 'saida' ? 'despesa' : 'receita'}
-                    </button>
-                  </div>
+                  <p key={category.id ?? category.normalizedName}>
+                    “{category.name}” é categoria de {category.type === 'saida' ? 'despesa' : 'receita'} e não aparece {formData.type === 'entrada' ? 'numa receita' : 'numa despesa'}.
+                  </p>
                 ))}
+                <p>Se o lançamento é {formData.type === 'entrada' ? 'uma despesa' : 'uma receita'}, mude o tipo no topo do formulário.</p>
               </div>
             )}
             {categoriesError && (

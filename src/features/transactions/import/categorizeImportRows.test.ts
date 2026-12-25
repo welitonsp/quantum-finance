@@ -6,6 +6,7 @@ vi.mock('../../../utils/aiCategorize', () => ({ batchCategorizeDescriptions: ask
 import type { UserCategoryRule } from '../../../hooks/useCategoryRules';
 import type { ParsedTransaction } from './importTypes';
 import { categorizeImportRows } from './categorizeImportRows';
+import { categoryTypeLookup } from '../../../utils/categoryDirection';
 import { blockedFileMessage } from './parseErrorMessage';
 import { FILE_TOO_LARGE, FILE_TOO_LARGE_MESSAGE } from '../../../shared/lib/importLimits';
 
@@ -38,6 +39,22 @@ describe('categorizeImportRows', () => {
     expect(rows.map(tx => [tx.category, tx._aiCategorized ?? false])).toEqual([
       ['Moradia', true], ['Moradia', true], ['Diversos', false], ['Diversos', false],
     ]);
+  });
+
+  it('nenhuma fonte põe categoria do outro lado: entrada sem despesa, saída sem receita', async () => {
+    const types = categoryTypeLookup([{ name: 'PAGAMENTO CARTÃO C6 BANK', type: 'saida' }]);
+    const rules = [{ category: 'PAGAMENTO CARTÃO C6 BANK', keywords: ['pix transf'] }];
+    askAi.mockResolvedValue({ 'ZZQX QWERT': 'Salário' });
+    const pixIn = row('PIX TRANSF WELITON', { type: 'entrada' });
+    const pixOut = row('PIX TRANSF WELITON', { id: 'out' });
+    const bankIn = row('ZZQX LOJA DEVOLVE', { type: 'entrada', _bankCategory: 'Alimentação' });
+    const semNada = row('ZZQX QWERT');
+    await categorizeImportRows([pixIn, pixOut, bankIn, semNada], rules, [], types);
+    expect(pixIn.category).toBe('Diversos');
+    expect(pixOut.category).toBe('PAGAMENTO CARTÃO C6 BANK');
+    expect(bankIn.category).toBe('Diversos');
+    expect(semNada.category).toBe('Diversos');
+    expect(semNada._aiCategorized).toBeUndefined();
   });
 
   it('pede à IA no máximo 100 descrições por vez', async () => {
