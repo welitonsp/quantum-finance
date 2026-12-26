@@ -178,7 +178,7 @@ function AnnualForm({ history, prefill, uid = '', syncDependents = false, calend
   );
   // Mesmo sem salário, a conferência de dividendos ou do mínimo pode produzir uma estimativa parcial.
   const hasOtherReview = parsed.totalIncome > 0 && computed?.status === 'partial' &&
-    (computed.best?.minimumTax != null || (parsed.input.highIncome?.dividendWithholdingCents ?? 0) > 0);
+    (Boolean(computed.best?.minimumTax) || (parsed.input.highIncome?.dividendWithholdingCents ?? 0) > 0);
   const result = parsed.input.taxableIncomeCents > 0 || hasOtherReview || computed?.status === 'blocked' ? computed : null;
   // A ficha traz uma fonte só: as outras contam quando a pessoa informa os valores delas.
   const filledExtras = extraPayers.filter(p => p.taxable.trim() !== '').length;
