@@ -90,7 +90,7 @@ export function suggestTaxDeductionType(description: string): Exclude<TaxDeducti
   if (/\b(?:ESTORNOS?|ESTORNAD[OA]S?|DEVOLUCAO|DEVOLUCOES|DEVOLVID[OA]S?|CANCELAMENTOS?|CANCELAD[OA]S?|REEMBOLSOS?|REEMBOLSAD[OA]S?)\b/.test(name)) return null;
   if (withheld.test(name)) return decimo.test(name) ? 'withheldDecimo' : 'withheld';
   // A descrição genérica de previdência não torna um prêmio VGBL dedutível.
-  if (/VGBL|VIDA GERADOR DE BENEFICIOS? LIVRES?/.test(name)) return null;
+  if (/VGBL|\bV\.? ?G\.? ?B\.? ?L\b|VIDA GERADOR DE BENEFICIOS? LIVRES?/.test(name)) return null;
   // A rubrica pode misturar a parcela da pessoa com a do patrocinador.
   if (employerShare.test(name) && (privatePension.test(name) || officialPension.test(name) ||
     /\bSPSM(?:-?[A-Z]{2})?\b|PROTECAO SOCIAL/.test(name))) return null;
