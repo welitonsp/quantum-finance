@@ -150,9 +150,9 @@ test('categoriza desconto em folha na prévia e descarta a escolha ao trocar ou 
   expect(writes).toEqual([]);
 });
 
-function annualFixture(inconsistent = false) {
+function annualFixture(inconsistent = false, partial = false) {
   const cells: [number, number, string][] = [
-    [300, 545, 'FICHA FINANCEIRA ANUAL'], [630, 525, 'Referencia:'], [700, 525, '2031'],
+    [300, 545, 'FICHA FINANCEIRA ANUAL'], [630, 525, 'Referencia:'], [700, 525, partial ? '2026' : '2031'],
     [36, 505, 'Nome: Cadastro Ficticio Nao Exibir'], [36, 480, 'Codigo'], [80, 480, 'Prov/Desc'],
   ];
   const labels = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez', 'Total'];
@@ -160,6 +160,12 @@ function annualFixture(inconsistent = false) {
   const base = Array<number>(12).fill(500000);
   const extra = [null, 10000, null, 0, ...Array<null>(8).fill(null)];
   const discounts = Array<number>(12).fill(100000);
+  if (partial) {
+    base.fill(800000, 0, 6).fill(0, 6);
+    discounts.fill(90000, 0, 6).fill(0, 6);
+    extra[1] = null;
+    extra[5] = 10000;
+  }
   const gross = base.map((n, i) => n + (extra[i] ?? 0));
   const net = gross.map((n, i) => n - discounts[i]!);
   function row(label: string, y: number, values: (number | null)[], corrupt = false) {
@@ -408,4 +414,45 @@ test('lê três PDFs em fila, um deles inválido, sem salvar nada sozinho', asyn
   await expect(items.nth(0).getByText(/Salario de teste/i).first()).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   expect(writes).toEqual([]);
+});
+
+test('HT11 · da ficha de janeiro a junho ao saldo de dezembro sem repetir o extra', async ({ page }) => {
+  await page.goto('/');
+  await dismissOnboardingIfPresent(page);
+  await page.getByRole('navigation', { name: 'Módulos do sistema' }).getByRole('button', { name: 'Remuneração', exact: true }).click();
+  await page.getByRole('tab', { name: 'Ficha anual', exact: true }).click();
+  const section = page.getByRole('region', { name: 'Ficha financeira anual', exact: true });
+  await section.getByLabel('Selecionar ficha financeira anual em PDF').setInputFiles({
+    name: 'seis-meses.pdf', mimeType: 'application/pdf', buffer: annualFixture(false, true),
+  });
+  const composition = section.getByRole('region', { name: 'Composição dos proventos' });
+  await composition.getByText('Composição dos proventos', { exact: true }).click();
+  await composition.getByLabel(/Tipo de provento: 900001/).selectOption('regular');
+  await composition.getByLabel(/Tipo de provento: 900002/).selectOption('extra');
+  await section.getByText('Revisar os proventos do ano', { exact: true }).click();
+  for (const code of ['900001', '900002']) {
+    await section.getByLabel(new RegExp('Tributação do provento: ' + code)).selectOption('taxable');
+  }
+  await section.getByText('Revisar os descontos do ano', { exact: true }).click();
+  await section.getByLabel(/Tipo de desconto para o IR: 900003/).selectOption('withheld');
+  await section.getByRole('button', { name: 'Simular o ajuste anual na aba Imposto de Renda' }).click();
+
+  await page.getByText('Simular até dezembro de 2026', { exact: true }).click();
+  await expect(page.getByText('Restituição estimada', { exact: true })).toHaveCount(0);
+  const salary = page.getByLabel('Salário tributável fixo por mês');
+  await expect(salary).toHaveValue('8.000,00');
+  await page.getByLabel('IR retido previsto por mês').fill('900,00');
+  await page.getByLabel('Previdência oficial prevista por mês').fill('0');
+  const confirm = page.getByLabel(/Conferi a ficha e os valores/);
+  const refund = page.getByText(/Restituição no cenário de dezembro/);
+  await expect(refund).toHaveCount(0);
+  await confirm.check();
+  // 96.100 anuais, 10.800 retidos e 10.671,84 de imposto.
+  await expect(refund).toContainText('128,16');
+  await salary.fill('10.000,00');
+  await expect(confirm).not.toBeChecked();
+  await expect(refund).toHaveCount(0);
+  await confirm.check();
+  await expect(page.getByText(/Imposto a pagar no cenário de dezembro/)).toContainText('3.171,84');
+  await expect(page.getByLabel('Rendimentos tributáveis no ano (sem o 13º)')).toHaveValue('48.100,00');
 });
