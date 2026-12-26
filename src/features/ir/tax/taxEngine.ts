@@ -449,9 +449,6 @@ export function computeAnnualAdjustment(input: AnnualInput): AnnualResult {
     missingData.push('Tributação mínima de altas rendas: estimativa pela lei, sem regulamentação publicada. Confira no programa da Receita.');
     if (pending > 0) missingData.push('Há proventos da ficha a classificar somados à base da tributação mínima.');
     warnings.push('O redutor de lucros e dividendos (art. 16-B da Lei 9.250/1995) não é calculado: ele depende dos balanços da empresa e pode diminuir o imposto mínimo.');
-    if (highIncome.dividendWithholdingCents > complete.minimumTax!.additionalCents) {
-      warnings.push('A retenção de 10% sobre dividendos passa do complemento devido. A sobra foi abatida do saldo, leitura dos §§ 5º e 6º do art. 16-A ainda sem orientação da Receita.');
-    }
   } else if (highIncome && highIncome.dividendWithholdingCents > 0) {
     status = 'partial';
     missingData.push('Retenção de 10% sobre dividendos informada sem imposto mínimo: confira a restituição no programa da Receita. Ela não entrou no saldo.');
@@ -459,6 +456,9 @@ export function computeAnnualAdjustment(input: AnnualInput): AnnualResult {
   // Empate: a simplificada, que dispensa comprovar deduções.
   const total = (option: AnnualOption) => option.assessedTaxCents + (option.minimumTax?.additionalCents ?? 0);
   const best = total(complete) < total(simplified) ? complete : simplified;
+  if (best.minimumTax && best.minimumTax.balanceCents < 0) {
+    warnings.push('A retenção de 10% sobre dividendos passa do complemento devido. A sobra foi abatida do saldo, leitura dos §§ 5º e 6º do art. 16-A ainda sem orientação da Receita.');
+  }
   const credits = input.withholdingCents + prepayments;
   const balance = best.assessedTaxCents + (best.minimumTax?.balanceCents ?? 0) - credits;
 
