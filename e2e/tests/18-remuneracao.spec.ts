@@ -449,10 +449,18 @@ test('HT11 · da ficha de janeiro a junho ao saldo de dezembro sem repetir o ext
   await confirm.check();
   // 96.100 anuais, 10.800 retidos e 10.671,84 de imposto.
   await expect(refund).toContainText('128,16');
+  await page.getByRole('button', { name: 'Manter cenário para comparar' }).click();
   await salary.fill('10.000,00');
   await expect(confirm).not.toBeChecked();
   await expect(refund).toHaveCount(0);
   await confirm.check();
   await expect(page.getByText(/Imposto a pagar no cenário de dezembro/)).toContainText('3.171,84');
+  await expect(page.getByText(/Saldos simulados entre/)).toHaveText(/128,16 a restituir.*3.171,84 a pagar/);
+  await page.getByLabel('IR retido previsto por mês').fill('1.500,00');
+  await expect(page.getByText(/Saldos simulados entre/)).toHaveCount(0);
+  await confirm.check();
+  await expect(refund).toContainText('428,16');
+  await page.getByRole('button', { name: 'Remover cenário 1' }).click();
+  await expect(page.getByRole('region', { name: 'Comparação de cenários' })).toHaveCount(0);
   await expect(page.getByLabel('Rendimentos tributáveis no ano (sem o 13º)')).toHaveValue('48.100,00');
 });

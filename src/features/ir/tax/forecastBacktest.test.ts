@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { projectPayroll } from './payrollForecast';
 import { computeAnnualAdjustment } from './taxEngine';
 
-// IT-045 / HT11. Experimento sintético, sem projeção ativa na interface.
+// IT-045 / HT11. Referência sintética da projeção por salário fixo.
 // npx vitest run src/features/ir/tax/forecastBacktest.test.ts
 // Valores em centavos. Positivo = pagar. IRRF arbitrário de 900/mês.
 // Referências congeladas fora do motor (Python Decimal, meio para cima).
@@ -73,4 +73,27 @@ it('HT11 · não repete extras e separa IRRF e previdência realizados dos previ
   expect(projectPayroll(1, [{ ...paid, withholdingCents: -1 }], fixed)).toBeNull();
   expect(projectPayroll(1, [paid], { ...fixed, officialPensionCents: 0.5 })).toBeNull();
   expect(projectPayroll(1, [paid], { ...fixed, taxableIncomeCents: Number.MAX_SAFE_INTEGER })).toBeNull();
+});
+
+// Em setembro, um extra de 2.000 com retenção adicional de 500.
+// Referências anuais independentes em centavos, base após desconto de 17.640.
+// Compara hipóteses informadas, sem supor que os reajustes já eram conhecidos.
+it.each([
+  [700_000, 60_000, 1_036_934, 1_040_000], // base 77.360
+  [800_000, 90_000, 1_119_434, 1_130_000], // base 80.360
+  [1_000_000, 130_000, 1_284_434, 1_250_000], // base 86.360
+])('HT11 · renda mensal %i com retenção %i após setembro', (salary, tax, assessed, withheld) => {
+  const rows = Array.from({ length: 9 }, (_, i) => ({
+    month: i + 1, taxableIncomeCents: i === 8 ? 1_000_000 : 800_000,
+    withholdingCents: i === 8 ? 140_000 : 90_000, officialPensionCents: 70_000,
+  }));
+  const projection = projectPayroll(9, rows, {
+    taxableIncomeCents: salary, withholdingCents: tax, officialPensionCents: 80_000,
+  })!;
+  expect(projection.annual.officialPensionCents).toBe(870_000);
+  expect(projection.annual.withholdingCents).toBe(withheld);
+  const result = computeAnnualAdjustment({ calendarYear: 2026, ...projection.annual });
+  expect(result.status).toBe('complete');
+  expect(result.best?.assessedTaxCents).toBe(assessed);
+  expect(result.projectedTaxDueCents - result.projectedRefundCents).toBe(assessed - withheld);
 });

@@ -334,7 +334,7 @@ function AnnualForm({ history, prefill, uid = '', syncDependents = false, calend
 
       {prefill?.incompleteYear && prefill.forecastHistory && prefill.forecastHistory.length > 0 && result?.status === 'complete' &&
         !extraPayers.length && !parsed.input.retirement65 && !parsed.input.highIncome &&
-        <PayrollScenario key={JSON.stringify(prefill.forecastHistory)} rows={prefill.forecastHistory}
+        <PayrollScenario key={JSON.stringify([prefill.forecastHistory, parsed.input])} rows={prefill.forecastHistory}
           current={parsed.input} inputClass={input} />}
 
       <Step number={1} title="Renda e imposto já pago" hint="Use os totais do ano do informe de rendimentos de cada fonte" open>
@@ -516,16 +516,25 @@ function PayrollScenario({ rows, current, inputClass }: {
   const [tax, setTax] = useState('');
   const [pension, setPension] = useState('');
   const [confirmed, setConfirmed] = useState(false);
-  const projection = projectPayroll(rows.length, rows, {
+  const [saved, setSaved] = useState<ScenarioPoint[]>([]);
+  const recurring = {
     taxableIncomeCents: parseBRLToCents(salary) ?? -1,
     withholdingCents: parseBRLToCents(tax) ?? -1,
     officialPensionCents: parseBRLToCents(pension) ?? -1,
-  });
+  };
+  const projection = projectPayroll(rows.length, rows, recurring);
   const matches = projection && projection.actual.taxableIncomeCents === current.taxableIncomeCents &&
     projection.actual.withholdingCents === current.withholdingCents &&
     projection.actual.officialPensionCents === current.officialPensionCents;
   const estimate = confirmed && projection && matches
     ? computeAnnualAdjustment({ ...current, ...projection.annual }) : null;
+  const point = estimate?.status === 'complete' && estimate.best && projection ? {
+    ...recurring,
+    balance: estimate.projectedTaxDueCents - estimate.projectedRefundCents,
+  } : null;
+  const duplicate = point && saved.some(item => item.taxableIncomeCents === point.taxableIncomeCents &&
+    item.withholdingCents === point.withholdingCents && item.officialPensionCents === point.officialPensionCents);
+  const comparison = point && !duplicate ? [...saved, point] : saved;
   const field = (label: string, value: string, update: (v: string) => void) => (
     <label className="block min-w-0">{label}
       <input className={inputClass} inputMode="decimal" value={value} onChange={e => {
@@ -558,7 +567,41 @@ function PayrollScenario({ rows, current, inputClass }: {
               : estimate.projectedTaxDueCents ? <>Imposto a pagar no cenário de dezembro — {formatBRL(estimate.projectedTaxDueCents)}</>
               : 'Cenário de dezembro sem saldo a pagar ou restituir.'}
           </p>}
+          {point && !duplicate && saved.length < 2 && <button type="button"
+            className="min-h-11 font-medium text-quantum-accent underline" onClick={() => setSaved([...saved, point])}>
+            Manter cenário para comparar
+          </button>}
         </>}
+      {saved.length > 0 && <section aria-label="Comparação de cenários" className="mt-2 space-y-2 border-t border-quantum-border pt-3">
+        <p>Altere os valores mensais acima e confirme para comparar. Os cenários ficam só nesta tela e são descartados ao alterar os dados do ajuste.</p>
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          {comparison.map((item, i) => (
+            <div key={i} className="min-w-0 rounded-lg border border-quantum-border p-3 [overflow-wrap:anywhere]">
+              <strong>{i === saved.length ? 'Atual' : `Cenário ${i + 1}`}</strong>
+              <p>Valores mensais previstos</p>
+              <p>Salário {formatBRL(item.taxableIncomeCents)}</p>
+              <p>IR retido {formatBRL(item.withholdingCents)}</p>
+              <p>Previdência {formatBRL(item.officialPensionCents)}</p>
+              <p className="mt-1 font-medium">{scenarioBalance(item.balance)}</p>
+              {i < saved.length && <button type="button" className="min-h-11 underline"
+                onClick={() => setSaved(saved.filter((_, index) => index !== i))}>Remover cenário {i + 1}</button>}
+            </div>
+          ))}
+        </div>
+        {comparison.length > 1 && <p aria-live="polite">Saldos simulados entre {scenarioBalance(Math.min(...comparison.map(item => item.balance)))} e {scenarioBalance(Math.max(...comparison.map(item => item.balance)))}.</p>}
+      </section>}
     </details>
   );
+}
+
+type ScenarioPoint = {
+  taxableIncomeCents: number;
+  withholdingCents: number;
+  officialPensionCents: number;
+  balance: number;
+};
+
+function scenarioBalance(cents: number) {
+  if (!cents) return 'saldo zero';
+  return formatBRL(Math.abs(cents)) + (cents > 0 ? ' a pagar' : ' a restituir');
 }
