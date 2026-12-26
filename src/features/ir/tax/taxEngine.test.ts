@@ -51,6 +51,7 @@ describe('IRRF mensal 2026 — casos manuais', () => {
     const r = computeMonthlyWithholding({ calendarYear: 2026, taxableIncomeCents: 500_000, officialPensionCents: 50_000 });
     expect(r.deductionUsed).toBe('simplified');
     expect(r.tableTaxCents).toBe(31_289);
+    expect(r.warnings.some(w => w.startsWith('Redução'))).toBe(false);
     expect(r.taxCents).toBe(0);
   });
 
@@ -64,11 +65,25 @@ describe('IRRF mensal 2026 — casos manuais', () => {
     expect(computeMonthlyWithholding({ calendarYear: 2026, taxableIncomeCents: 200_000 }).taxCents).toBe(0);
   });
 
+  // HT02 · Vizinhos dos limites da Receita em 2026. O arredondamento atual segue em revisão (TAX-004).
+  // https://www.gov.br/receitafederal/pt-br/assuntos/meu-imposto-de-renda/tabelas/2026
+  it.each([
+    [499_999, 31_289, 31_289, 0, false],
+    [500_001, 31_289, 31_289, 0, true],
+    [734_999, 94_554, 1, 94_553, true],
+    [735_001, 94_554, 0, 94_554, false],
+  ] as const)('HT02 · redutor mensal com rendimento de %i centavos',
+    (taxableIncomeCents, tableTaxCents, reductionCents, taxCents, rounded) => {
+      const r = computeMonthlyWithholding({ calendarYear: 2026, taxableIncomeCents, mode: 'simplified' });
+      expect(r).toMatchObject({ tableTaxCents, reductionCents, taxCents });
+      expect(r.warnings.some(w => w.startsWith('Redução'))).toBe(rounded);
+    });
+
   it('M26-06: fronteira de R$ 7.350,00 zera a redução e registra o arredondamento', () => {
     const r = computeMonthlyWithholding({ calendarYear: 2026, taxableIncomeCents: 735_000, mode: 'simplified' });
     expect(r.reductionCents).toBe(0);
     expect(r.taxCents).toBe(94_554);
-    expect(r.warnings.join(' ')).toMatch(/fração de centavo/);
+    expect(r.warnings.some(w => w.startsWith('Redução') && w.includes('fração de centavo'))).toBe(true);
   });
 
   // HT02 · AC 2026. Limites da Receita ± 1 centavo. Valores antes da redução.
@@ -124,6 +139,16 @@ describe('IRRF mensal 2026 — casos manuais', () => {
 });
 
 describe('Ajuste anual 2026 — casos manuais', () => {
+  it.each([
+    [5_999_999, 269_415, 269_415, 0, false],
+    [8_819_999, 849_934, 2, 849_932, true],
+  ] as const)('HT02 · um centavo antes do limite anual com rendimento de %i centavos',
+    (taxableIncomeCents, tableTaxCents, reductionCents, assessedTaxCents, rounded) => {
+      const r = computeAnnualAdjustment({ calendarYear: 2026, taxableIncomeCents, withholdingCents: 0 });
+      expect(r.simplified).toMatchObject({ tableTaxCents, reductionCents, assessedTaxCents });
+      expect(r.warnings.some(w => w.startsWith('Redução'))).toBe(rounded);
+    });
+
   it('A26-01: R$ 60.000,00 → imposto zero', () => {
     const r = computeAnnualAdjustment({ calendarYear: 2026, taxableIncomeCents: 6_000_000, withholdingCents: 0 });
     expect(r.simplified?.tableTaxCents).toBe(269_415);
