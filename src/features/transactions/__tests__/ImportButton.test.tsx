@@ -25,10 +25,10 @@ vi.mock('framer-motion', async () => {
 
 // ─── Mocks de dependências externas ──────────────────────────────────────────
 
-const { parseMock, cardsMock, accountsMock, reconcileHistoryMock, backendMock, historyMock, balanceMock, reconcileRowsMock } = vi.hoisted(() => ({
+const { parseMock, cardsMock, accountsMock, reconcileHistoryMock, historyMock, balanceMock, reconcileRowsMock } = vi.hoisted(() => ({
   parseMock: vi.fn(), cardsMock: vi.fn<() => unknown[]>(() => []),
   accountsMock: vi.fn<() => unknown[]>(() => []), reconcileHistoryMock: vi.fn(),
-  backendMock: { value: 'firebase' }, historyMock: vi.fn(), balanceMock: vi.fn(),
+  historyMock: vi.fn(), balanceMock: vi.fn(),
   reconcileRowsMock: vi.fn((rows: unknown[]) => rows),
 }));
 
@@ -43,7 +43,8 @@ vi.mock('../../../hooks/useCreditCards', () => ({
   useCreditCards: () => ({ cards: cardsMock() }),
 }));
 
-vi.mock('../ReconciliationEngine', () => ({
+vi.mock('../ReconciliationEngine', async importOriginal => ({
+  ...await importOriginal<typeof import('../ReconciliationEngine')>(),
   default: ({ queue, existingTransactions, onComplete }: {
     queue: unknown[]; existingTransactions: unknown[]; onComplete: (rows: unknown[]) => void;
   }) => {
@@ -55,8 +56,6 @@ vi.mock('../ReconciliationEngine', () => ({
 vi.mock('../../../hooks/useAccounts', () => ({
   useAccounts: () => ({ accounts: accountsMock(), loadingAccounts: false, addAccount: vi.fn() }),
 }));
-
-vi.mock('../../../shared/config/backend', () => ({ get DATA_BACKEND() { return backendMock.value; } }));
 vi.mock('../../../shared/services/supabase/transactionRepoSupabase', () => ({
   listTransactionsInPeriodForDedupe: historyMock,
 }));
@@ -64,8 +63,8 @@ vi.mock('../../../shared/services/supabase/reconciliationSupabase', () => ({
   applyStatementBalanceSupabase: balanceMock,
 }));
 
+beforeEach(() => { historyMock.mockResolvedValue({ status: 'complete', rows: [] }); });
 afterEach(() => {
-  backendMock.value = 'firebase';
   historyMock.mockReset();
   balanceMock.mockReset();
   reconcileRowsMock.mockReset().mockImplementation(rows => rows);
@@ -144,11 +143,11 @@ describe('ImportButton — abertura e estrutura do modal', () => {
     const dialog  = screen.getByRole('dialog');
     const labelId = dialog.getAttribute('aria-labelledby');
     expect(labelId).toBeTruthy();
-    expect(document.getElementById(labelId!)).toHaveTextContent('Ingestão Quântica');
+    expect(document.getElementById(labelId!)).toHaveTextContent('Importar extrato');
   });
 
-  it('exibe o título "Ingestão Quântica"', () => {
-    expect(screen.getByText('Ingestão Quântica')).toBeInTheDocument();
+  it('exibe o título "Importar extrato"', () => {
+    expect(screen.getByText('Importar extrato')).toBeInTheDocument();
   });
 
   it('exibe o subtítulo com formatos suportados', () => {
@@ -314,6 +313,28 @@ describe('ImportButton — fatura importada no cartão', () => {
   });
 });
 
+describe('ImportButton — várias faturas de uma vez', () => {
+  it('lê todos os arquivos soltos e grava sem um aviso por fatura', async () => {
+    cardsMock.mockReturnValue([{ id: 'c1', name: 'Cartão', closingDay: 28, dueDay: 5, limit: 1, active: true }]);
+    const invoice = (dueDateISO: string, date: string) => Object.assign(
+      [{ id: 'a', description: 'COMPRA', value_cents: 1000, type: 'saida', category: 'Outros', date, source: 'pdf', account: 'cartao_credito', schemaVersion: 2 }],
+      { cardInvoice: { bank: 'itau', dueDateISO, totalCents: 1000, sumCents: 1000, matchesTotal: true, checkedAgainstCents: 1000, rowCount: 1, futureInstallmentsSkipped: 0 } },
+    );
+    parseMock.mockReset();
+    parseMock.mockResolvedValueOnce(invoice('2026-01-05', '2025-12-10')).mockResolvedValueOnce(invoice('2026-02-05', '2026-01-10'));
+    const save = vi.fn().mockResolvedValue({ added: 1, duplicates: 0 });
+    render(<ImportButton uid="uid-test" existingTransactions={[]} onImportTransactions={save} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Importar arquivo de extrato' }));
+    fireEvent.drop(screen.getByRole('button', { name: 'Importar arquivo de extrato bancário' }), {
+      dataTransfer: { files: [new File(['1'], 'jan.pdf'), new File(['2'], 'fev.pdf')] },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Importar 2 lançamentos' }));
+    expect(await screen.findByText('2 lançamentos gravados em 2 faturas')).toBeInTheDocument();
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(save.mock.calls[0]?.[1]).toEqual({ quiet: true });
+  });
+});
+
 describe('ImportButton — conferência por conta de extrato', () => {
   it.each(['acc-a', 'acc-b'])('só trata como duplicata na conta de destino %s', async (target) => {
     accountsMock.mockReturnValue([
@@ -377,7 +398,6 @@ it.each([
   ['OFX_INVALID_TRANSACTION_AMOUNT', 'sem valor válido'],
   ['OFX_CONFLICTING_FITID', 'mesmo identificador com datas ou valores diferentes'],
 ])('pede um novo OFX para %s sem chegar à importação', async (code, explanation) => {
-  backendMock.value = 'supabase';
   parseMock.mockRejectedValueOnce(Object.assign(new Error('detalhe interno do parser'), {
     code,
   }));
@@ -435,7 +455,6 @@ it.each([
   ['unavailable', 'Não foi possível conferir o histórico desta conta'],
   ['too_many', 'Exporte arquivos de períodos menores'],
 ])('não importa nem ajusta saldo com histórico %s e permite tentar sem reenviar o arquivo', async (status, message) => {
-  backendMock.value = 'supabase';
   accountsMock.mockReturnValue([{ id: 'acc-a', name: 'Conta fictícia', type: 'corrente' }]);
   cardsMock.mockReturnValue([]);
   const row = {
@@ -477,7 +496,6 @@ describe('ImportButton — ajuste de saldo OFX', () => {
   const second = { ...first, id: 'segunda', description: 'Compra fictícia B', fitId: 'ficticio-b' };
 
   async function openStatement(rows: typeof first[], history: unknown[], save: () => Promise<{ added: number; duplicates: number }>, balanceDate = '2026-12-04') {
-    backendMock.value = 'supabase';
     accountsMock.mockReturnValue([{ id: 'acc-a', name: 'Conta fictícia', type: 'corrente' }]);
     cardsMock.mockReturnValue([]);
     parseMock.mockResolvedValueOnce(Object.assign(rows, { statementBalance: { date: balanceDate, cents: 99_000 } }));
@@ -616,6 +634,8 @@ describe('ImportButton — ajuste de saldo OFX', () => {
     const save = vi.fn();
     await openStatement([first], [{ ...first, id: 'anterior', accountId: 'acc-a', isDeleted: deleted }], save);
     if (deleted) {
+      historyMock.mockResolvedValueOnce({ status: 'complete', rows: [{ ...first, id: 'anterior', accountId: 'acc-a', isDeleted: true }] });
+      fireEvent.click(await screen.findByRole('button', { name: 'Deixar de fora' }));
       expect(await screen.findByText(/O saldo não será ajustado/)).toBeVisible();
       expect(screen.queryByRole('button', { name: 'Ajustar saldo' })).not.toBeInTheDocument();
     } else {
@@ -624,6 +644,29 @@ describe('ImportButton — ajuste de saldo OFX', () => {
     }
     expect(save).not.toHaveBeenCalled();
     if (deleted) expect(balanceMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('Extrato com lançamento que a pessoa já excluiu', () => {
+  it('pergunta antes e só importa de novo quando a pessoa pede', async () => {
+    accountsMock.mockReturnValue([]);
+    cardsMock.mockReturnValue([]);
+    const row = { id: 'padaria', description: 'Padaria Fictícia', value_cents: 500, type: 'saida',
+      category: 'Outros', date: '2026-01-03', source: 'csv' };
+    parseMock.mockResolvedValue([row]);
+    const save = vi.fn().mockResolvedValue({ added: 1, duplicates: 0 });
+    render(<ImportButton uid="uid-test" onImportTransactions={save}
+      existingTransactions={[{ ...row, id: 'antigo', isDeleted: true } as never]} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Importar arquivo de extrato' }));
+    fireEvent.drop(screen.getByRole('button', { name: 'Importar arquivo de extrato bancário' }), {
+      dataTransfer: { files: [new File(['fictício'], 'ficticio.csv', { type: 'text/csv' })] },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Conferir extrato' }));
+    expect(await screen.findByText('Você já excluiu 1 lançamento deste arquivo.')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Importar de novo' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Revisar vínculos' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Importar 1 transação' }));
+    await waitFor(() => expect(save).toHaveBeenCalledOnce());
   });
 });
 

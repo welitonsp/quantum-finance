@@ -1,10 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Centavos } from '../../../shared/types/money';
 
-vi.mock('../../../shared/api/firebase/auth', () => ({
-  auth: { currentUser: null },
-}));
-
 vi.mock('../../../hooks/useCategories', () => ({
   useCategories: vi.fn(() => ({ categories: [] })),
 }));
@@ -23,10 +19,6 @@ vi.mock('../../../utils/aiCategorize', () => ({
 
 vi.mock('../../../shared/services/FirestoreService', () => ({
   FirestoreService: { updateTransaction: vi.fn() },
-}));
-
-vi.mock('../../../shared/services/AuditService', () => ({
-  AuditService: { logTransactionHistory: vi.fn() },
 }));
 
 vi.mock('../ReconciliationEngine', () => ({

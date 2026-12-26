@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 
-/** Teto de páginas buscadas automaticamente por sessão (500 por página ⇒ ~10 mil lançamentos). */
-export const AUTO_LOAD_MAX_PAGES = 20;
+/** Teto de páginas buscadas automaticamente por sessão (500 por página ⇒ ~30 mil lançamentos). */
+export const AUTO_LOAD_MAX_PAGES = 60;
 
 export interface AutoLoadFullHistoryParams {
   /** Usuário atual — a contagem recomeça quando ele muda. */
@@ -41,15 +41,15 @@ export function useAutoLoadFullHistory({
   }, [uid, enabled, hasMore, isLoadingMore, loadMore, maxPages]);
 }
 
-/** Chave de sessionStorage que pausa a carga automática — só vale com o emulador (E2E). */
+/** Chave de sessionStorage que pausa a carga automática — só vale no build de teste (E2E). */
 export const E2E_NO_AUTO_LOAD_KEY = 'qf:e2e:no-auto-load-history';
 
 /**
  * Permite ao E2E observar o estado "histórico parcial" (avisos e pausas). Em produção
- * o emulador nunca está ligado, então esta função sempre devolve false.
+ * VITE_E2E nunca é definida, então esta função sempre devolve false.
  */
 export function isAutoLoadPausedForE2E(): boolean {
-  if (import.meta.env.VITE_USE_EMULATOR !== 'true') return false;
+  if (import.meta.env.VITE_E2E !== 'true') return false;
   try {
     return window.sessionStorage.getItem(E2E_NO_AUTO_LOAD_KEY) === '1';
   } catch {

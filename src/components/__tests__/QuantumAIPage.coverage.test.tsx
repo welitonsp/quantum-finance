@@ -4,9 +4,6 @@ import QuantumAIPage from '../QuantumAIPage';
 import { FINANCIAL_CONTEXT_MAX_ROWS, GeminiService } from '../../features/ai-chat/GeminiService';
 import type { Centavos } from '../../shared/types/money';
 import type { RecurringTask, Transaction } from '../../shared/types/transaction';
-
-vi.mock('firebase/functions', () => ({ httpsCallable: vi.fn() }));
-vi.mock('../../shared/api/firebase/index', () => ({ functions: undefined }));
 vi.mock('../../features/ai-chat/quantumAiSupabase', () => ({ callQuantumAiSupabase: vi.fn() }));
 vi.mock('../../features/ai-chat/GeminiService', async importOriginal => ({
   ...await importOriginal<typeof import('../../features/ai-chat/GeminiService')>(),

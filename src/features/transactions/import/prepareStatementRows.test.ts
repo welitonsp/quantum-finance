@@ -1,9 +1,7 @@
-import { describe, expect, it, vi } from 'vitest';
-import { prepareStatementRows } from './prepareStatementRows';
+import { describe, expect, it } from 'vitest';
+import { prepareStatementRows, reviewStatementWithDeleted } from './prepareStatementRows';
 import type { ParsedTransaction } from './importTypes';
 import type { Transaction } from '../../../shared/types/transaction';
-
-vi.mock('../../../shared/api/firebase/index', () => ({ db: {} }));
 
 const first = {
   id: 'one', description: 'Padaria fictícia', value_cents: 500, type: 'saida',
@@ -11,6 +9,31 @@ const first = {
 } as ParsedTransaction;
 const second = { ...first, id: 'two' };
 const accountId = 'conta-a';
+
+describe('lançamentos do arquivo que já foram excluídos', () => {
+  const ofx = { ...first, source: 'ofx', fitId: 'F1' } as ParsedTransaction;
+  const saved = { ...ofx, id: 'saved', accountId } as Transaction;
+
+  it.each([['com FITID', ofx, saved], ['sem FITID', first, { ...first, id: 'saved', accountId } as Transaction]] as const)(
+    '%s: fica de fora ou volta conforme a escolha', (_label, incoming, stored) => {
+      const review = reviewStatementWithDeleted([incoming], [{ ...stored, isDeleted: true }], accountId);
+      expect(review.deletedBefore).toEqual([incoming]);
+      expect(review.without.fresh).toEqual([]);
+      expect(review.restoring.fresh).toEqual([incoming]);
+    });
+
+  it('reconhece o excluído que tinha sido editado e não o traz de volta sozinho', () => {
+    const review = reviewStatementWithDeleted([ofx], [{ ...saved, value_cents: 700, isDeleted: true } as Transaction], accountId);
+    expect(review.deletedBefore).toEqual([ofx]);
+    expect(review.without).toMatchObject({ fresh: [], duplicates: 1 });
+  });
+
+  it('se o mesmo item também está ativo, continua sendo repetição', () => {
+    const review = reviewStatementWithDeleted([ofx], [saved, { ...saved, id: 'old', isDeleted: true }], accountId);
+    expect(review.deletedBefore).toEqual([]);
+    expect(review.restoring.fresh).toEqual([]);
+  });
+});
 
 describe('preparação de ocorrências sem FITID', () => {
   it('mostra ambas as linhas para revisar, sem presumir identidade pelos hashes', () => {

@@ -27,13 +27,16 @@ let last: { uid: string; snapshot: TaxSimulationSnapshot } | null = null;
 
 export function snapshotFromResult(result: AnnualResult): TaxSimulationSnapshot | null {
   if (!result.best) return null;
+  const minimum = result.best.minimumTax;
   return {
     calendarYear: result.calendarYear,
     fiscalYear: result.fiscalYear,
     status: result.status,
     model: result.best.model,
-    assessedTaxCents: result.best.assessedTaxCents,
-    paidCents: result.eligibleWithholdingCents + result.eligiblePrepaymentsCents,
+    assessedTaxCents: result.best.assessedTaxCents + (minimum?.additionalCents ?? 0),
+    // Inclui a retenção de 10% sobre dividendos, que antecipa o imposto mínimo.
+    paidCents: result.eligibleWithholdingCents + result.eligiblePrepaymentsCents +
+      (minimum ? minimum.additionalCents - minimum.balanceCents : 0),
     refundCents: result.projectedRefundCents,
     dueCents: result.projectedTaxDueCents,
     missingCount: result.missingData.length,
@@ -82,7 +85,7 @@ export function buildTaxChatAnswer(snapshot: TaxSimulationSnapshot | null): stri
   else if (snapshot.dueCents > 0) lines.push(`- Imposto a pagar previsto: **${formatBRL(snapshot.dueCents)}**`);
   else lines.push('- Sem restituição e sem imposto a pagar.');
   const notes = [
-    'Valores calculados pelo motor de regras de 2026 com as fontes oficiais citadas na memória de cálculo, não pela IA.',
+    `Valores calculados pelo motor de regras de ${snapshot.calendarYear} com as fontes oficiais citadas na memória de cálculo, não pela IA.`,
   ];
   if (snapshot.status !== 'complete' || snapshot.missingCount > 0) {
     notes.unshift('A simulação ainda tem dados pendentes; o resultado pode mudar quando você completar.');

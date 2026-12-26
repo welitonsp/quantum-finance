@@ -1,9 +1,11 @@
 import { nextScheduledAfter } from '../features/simulation/recurringDueDate';
+import { invoiceCompetenciaForDate, invoiceDueDateISO, projectCardInvoices } from './cardProjection';
 import type { Transaction, RecurringTask } from '../shared/types/transaction';
 import type { Centavos } from '../shared/types/money';
 
 export interface TimelineEvent {
-  type: 'recurring' | 'installment' | 'projection';
+  /** 'invoice': fatura de cartão, na data em que o pagamento sai da conta. */
+  type: 'recurring' | 'installment' | 'projection' | 'invoice';
   description: string;
   amountCents: Centavos;
   direction: 'in' | 'out';
@@ -16,6 +18,14 @@ export interface DailyBalance {
 }
 
 export type IncomeScenario = 'pessimistic' | 'median' | 'optimistic';
+
+/** Cartão com as datas da fatura. Só os campos que a linha do tempo usa. */
+export interface TimelineCard {
+  id: string;
+  name?: string;
+  closingDay: number;
+  dueDay: number;
+}
 
 /**
  * Parses YYYY-MM-DD without new Date(string) to avoid timezone issues.
@@ -70,11 +80,15 @@ function computeAvgDailyFlowsCents(
   today: string,
   recurringDescriptions: ReadonlySet<string>,
   scenario: IncomeScenario,
-): { incomeCents: number; expenseCents: number } {
+  cardIds: ReadonlySet<string> = new Set(),
+): { incomeCents: number; expenseCents: number; cardExpenseCents: Map<string, number> } {
   const cutoff = addDays(today, -WINDOW_DAYS);
 
   let income = 0;
   let expense = 0;
+  // Com as datas do cartão conhecidas, as compras no cartão saem da conta só no
+  // vencimento da fatura: ficam numa média separada por cartão.
+  const cardNet = new Map<string, number>();
   let earliest: string | null = null;
   for (const tx of transactions) {
     if (!tx.date || tx.date <= cutoff || tx.date > today) continue;
@@ -87,17 +101,29 @@ function computeAvgDailyFlowsCents(
     if (tx.installmentGroupId) continue;
     if (tx.isRecurring === true || recurringDescriptions.has(normDesc(tx.description))) continue;
     const v = Math.abs(tx.value_cents ?? 0);
-    if (tx.type === 'entrada' || tx.type === 'receita') income += v;
-    else if (tx.type === 'saida' || tx.type === 'despesa') expense += v;
+    const isIn = tx.type === 'entrada' || tx.type === 'receita';
+    const isOut = tx.type === 'saida' || tx.type === 'despesa';
+    if (tx.cardId && cardIds.has(tx.cardId) && tx.paidInvoiceMonth === undefined) {
+      // Estorno no cartão abate a fatura; não é dinheiro entrando na conta.
+      if (isIn || isOut) cardNet.set(tx.cardId, (cardNet.get(tx.cardId) ?? 0) + (isOut ? v : -v));
+      continue;
+    }
+    if (isIn) income += v;
+    else if (isOut) expense += v;
   }
-  if (earliest === null) return { incomeCents: 0, expenseCents: 0 };
+  if (earliest === null) return { incomeCents: 0, expenseCents: 0, cardExpenseCents: new Map() };
 
   const span = Math.min(WINDOW_DAYS, Math.max(30, daysBetween(earliest, today) + 1));
   const incomeMultiplier: Record<IncomeScenario, number> = { pessimistic: 0.75, median: 1, optimistic: 1.25 };
   const expenseMultiplier: Record<IncomeScenario, number> = { pessimistic: 1.15, median: 1, optimistic: 0.9 };
+  const cardExpenseCents = new Map<string, number>();
+  for (const [id, net] of cardNet) {
+    if (net > 0) cardExpenseCents.set(id, Math.round((net / span) * expenseMultiplier[scenario]));
+  }
   return {
     incomeCents: Math.round((income / span) * incomeMultiplier[scenario]),
     expenseCents: Math.round((expense / span) * expenseMultiplier[scenario]),
+    cardExpenseCents,
   };
 }
 
@@ -132,6 +158,12 @@ export function computeCashflowTimeline(params: {
   today: string;
   daysAhead?: number;
   incomeScenario?: IncomeScenario;
+  /**
+   * Cartões com datas de fechamento e vencimento. Só com saldo de caixa
+   * confirmado: aí as compras no cartão saem da conta no vencimento da fatura
+   * (faturas em aberto, despesas fixas no cartão e média de compras).
+   */
+  cards?: readonly TimelineCard[];
 }): DailyBalance[] {
   const {
     currentBalanceCents,
@@ -140,10 +172,29 @@ export function computeCashflowTimeline(params: {
     today,
     daysAhead = 90,
     incomeScenario = 'median',
+    cards = [],
   } = params;
 
+  const cardById = new Map(cards
+    .filter(c => c.id && c.closingDay >= 1 && c.closingDay <= 31 && Number.isInteger(c.dueDay) && c.dueDay >= 1 && c.dueDay <= 31)
+    .map(c => [c.id, c] as const));
+  const cardLabel = (c: TimelineCard) => `Fatura ${c.name?.trim() || 'do cartão'}`;
+  const dueDateFor = (c: TimelineCard, dateISO: string) =>
+    invoiceDueDateISO(invoiceCompetenciaForDate(dateISO, c.closingDay), c.closingDay, c.dueDay);
+  const endDate = addDays(today, daysAhead);
+  // Saída da fatura por dia de vencimento: uma linha por cartão e por dia.
+  const invoiceOutByDate = new Map<string, Map<string, number>>();
+  const addInvoiceOut = (c: TimelineCard, date: string, cents: number) => {
+    if (cents <= 0 || date <= today || date >= endDate) return;
+    const byCard = invoiceOutByDate.get(date) ?? new Map<string, number>();
+    byCard.set(c.id, (byCard.get(c.id) ?? 0) + cents);
+    invoiceOutByDate.set(date, byCard);
+  };
+
   // Collect future installment descriptions to avoid double-counting with recurring
-  const futureInstallments = getFutureInstallments(transactions, today);
+  // Parcela no cartão já está na fatura futura (vai no vencimento dela).
+  const futureInstallments = getFutureInstallments(transactions, today)
+    .filter(tx => !(tx.cardId && cardById.has(tx.cardId)));
   const installmentDescriptionsLower = new Set(
     futureInstallments.map(tx => tx.description.toLowerCase().trim()),
   );
@@ -174,16 +225,36 @@ export function computeCashflowTimeline(params: {
   // Build map: date -> events
   const recurringEventsByDate = new Map<string, TimelineEvent[]>();
 
-  const endDate = addDays(today, daysAhead);
-
   for (const task of activeTasks) {
+    const isIn = task.type === 'entrada' || task.type === 'receita';
+    const card = !isIn && task.cardId ? cardById.get(task.cardId) : undefined;
+    if (card) {
+      // Despesa fixa no cartão: a compra já lançada está na fatura em aberto;
+      // as próximas saem da conta no vencimento da fatura delas.
+      let occurrence = nextScheduledAfter(task, addDays(today, -1));
+      if (occurrence && task.lastExecutedMonth === occurrence.slice(0, 7)) occurrence = nextScheduledAfter(task, occurrence);
+      for (let iter = 0; occurrence && occurrence < endDate && iter < 15; iter++) {
+        const due = dueDateFor(card, occurrence);
+        if (due > today && due < endDate) {
+          const events = recurringEventsByDate.get(due) ?? [];
+          events.push({
+            type:        'recurring',
+            description: `${task.description} (no cartão)`,
+            amountCents: (task.value_cents ?? 0) as Centavos,
+            direction:   'out',
+          });
+          recurringEventsByDate.set(due, events);
+        }
+        occurrence = nextScheduledAfter(task, occurrence);
+      }
+      continue;
+    }
     let cursor = today;
     // Find all occurrences within window
     for (let iter = 0; iter < 15; iter++) { // max 15 occurrences per task (safety)
       const nextDate = nextScheduledAfter(task, cursor);
       if (!nextDate || nextDate >= endDate) break;
 
-      const isIn = task.type === 'entrada' || task.type === 'receita';
       const amountCents = (task.value_cents ?? 0) as Centavos;
 
       const events = recurringEventsByDate.get(nextDate) ?? [];
@@ -203,8 +274,33 @@ export function computeCashflowTimeline(params: {
   const recurringDescriptions = new Set(
     recurringTasks.filter(t => t.active !== false).map(t => normDesc(t.description)),
   );
-  const { incomeCents: dailyIncomeCents, expenseCents: dailyExpenseCents } =
-    computeAvgDailyFlowsCents(transactions, today, recurringDescriptions, incomeScenario);
+  const { incomeCents: dailyIncomeCents, expenseCents: dailyExpenseCents, cardExpenseCents } =
+    computeAvgDailyFlowsCents(transactions, today, recurringDescriptions, incomeScenario, new Set(cardById.keys()));
+
+  // Faturas em aberto (fechada a vencer, atual e futuras com parcelas),
+  // líquidas de pagamentos e estornos, no dia em que vencem.
+  for (const card of cardById.values()) {
+    const proj = projectCardInvoices({
+      cardId: card.id,
+      closingDay: card.closingDay,
+      dueDay: card.dueDay,
+      limitCents: 0 as Centavos,
+      transactions,
+      referenceDateISO: today,
+      paymentCutoff: 'reference-date',
+    });
+    if (proj.closedDueDateISO) addInvoiceOut(card, proj.closedDueDateISO, proj.closedInvoiceCents);
+    addInvoiceOut(card, invoiceDueDateISO(proj.currentCompetencia, card.closingDay, card.dueDay), proj.currentInvoiceCents);
+    for (const inv of proj.futureInvoices) {
+      addInvoiceOut(card, invoiceDueDateISO(inv.competencia, card.closingDay, card.dueDay), inv.netCents);
+    }
+    // Compras do dia a dia no cartão (média): cada dia futuro vai para a fatura
+    // que o contém e sai da conta no vencimento dela.
+    const daily = cardExpenseCents.get(card.id) ?? 0;
+    if (daily > 0) {
+      for (let i = 1; i <= daysAhead; i++) addInvoiceOut(card, dueDateFor(card, addDays(today, i)), daily);
+    }
+  }
 
   // Build the timeline
   const result: DailyBalance[] = [];
@@ -221,6 +317,18 @@ export function computeCashflowTimeline(params: {
     // Add recurring events
     const recEvents = recurringEventsByDate.get(date) ?? [];
     dayEvents.push(...recEvents);
+
+    // Faturas de cartão que vencem no dia
+    for (const [cardId, cents] of invoiceOutByDate.get(date) ?? []) {
+      const card = cardById.get(cardId);
+      if (!card) continue;
+      dayEvents.push({
+        type:        'invoice',
+        description: cardLabel(card),
+        amountCents: cents as Centavos,
+        direction:   'out',
+      });
+    }
 
     // Add income projection event only if there's projected income
     if (dailyIncomeCents > 0) {

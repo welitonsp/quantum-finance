@@ -3,11 +3,12 @@ import { motion } from 'framer-motion';
 import { UploadCloud } from 'lucide-react';
 
 interface DropZoneProps {
-  onFile:       (f: File) => void;
+  /** Um arquivo segue o fluxo normal; vários entram como faturas em lote. */
+  onFiles:      (files: File[]) => void;
   fileInputRef: React.RefObject<HTMLInputElement | null>;
 }
 
-export function DropZone({ onFile, fileInputRef }: DropZoneProps) {
+export function DropZone({ onFiles, fileInputRef }: DropZoneProps) {
   const [dragging, setDragging] = useState(false);
   return (
     <>
@@ -17,7 +18,7 @@ export function DropZone({ onFile, fileInputRef }: DropZoneProps) {
       <div
         onDragOver={e => { e.preventDefault(); setDragging(true); }}
         onDragLeave={() => setDragging(false)}
-        onDrop={e => { e.preventDefault(); setDragging(false); if (e.dataTransfer.files[0]) onFile(e.dataTransfer.files[0]); }}
+        onDrop={e => { e.preventDefault(); setDragging(false); const files = Array.from(e.dataTransfer.files); if (files.length) onFiles(files); }}
         onClick={() => fileInputRef.current?.click()}
         onKeyDown={e => {
           if (e.key === 'Enter' || e.key === ' ') {
@@ -35,9 +36,14 @@ export function DropZone({ onFile, fileInputRef }: DropZoneProps) {
         } focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-quantum-accent`}
       >
         <input
-          type="file" ref={fileInputRef} className="hidden" accept=".csv,.ofx,.pdf"
+          type="file" multiple ref={fileInputRef} className="hidden" accept=".csv,.ofx,.pdf"
           aria-hidden="true" tabIndex={-1}
-          onChange={e => { if (e.target.files?.[0]) onFile(e.target.files[0]); }}
+          onChange={e => {
+            const files = Array.from(e.target.files ?? []);
+            // Limpa a escolha: selecionar o mesmo arquivo de novo precisa funcionar.
+            e.target.value = '';
+            if (files.length) onFiles(files);
+          }}
         />
         <motion.div
           animate={dragging ? { scale: 1.1 } : { scale: 1 }}
@@ -46,17 +52,20 @@ export function DropZone({ onFile, fileInputRef }: DropZoneProps) {
           <UploadCloud className={`w-8 h-8 transition-colors ${dragging ? 'text-quantum-accent' : 'text-quantum-fgMuted'}`} />
         </motion.div>
         <p className="font-semibold text-quantum-fg mb-1.5">
-          {dragging ? 'Largar aqui!' : 'Arraste o seu extrato'}
+          {dragging ? 'Solte aqui' : 'Arraste o seu extrato'}
         </p>
         <p className="text-xs text-quantum-fgMuted max-w-xs leading-relaxed">
           Formatos suportados: <span className="text-quantum-fg font-mono">CSV</span>,{' '}
           <span className="text-quantum-fg font-mono">OFX</span> e{' '}
           <span className="text-quantum-fg font-mono">PDF</span>.
-          Processado localmente — o Motor Gemini categoriza automaticamente.
+          O arquivo é lido no seu aparelho. Se você autorizou a IA, descrições e valores vão ao provedor de IA para sugerir categorias.
+        </p>
+        <p className="mt-3 text-xs font-semibold text-quantum-fg max-w-xs">
+          Faturas do cartão em PDF: escolha ou arraste todas de uma vez.
         </p>
         <div className="mt-5 flex gap-2">
           {['CSV','OFX','PDF'].map(f => (
-            <span key={f} className="text-[11px] font-mono font-semibold px-2.5 py-1 bg-quantum-bgSecondary border border-quantum-border rounded-lg text-quantum-fgMuted">
+            <span key={f} className="text-xs font-mono font-semibold px-2.5 py-1 bg-quantum-bgSecondary border border-quantum-border rounded-lg text-quantum-fgMuted">
               .{f.toLowerCase()}
             </span>
           ))}

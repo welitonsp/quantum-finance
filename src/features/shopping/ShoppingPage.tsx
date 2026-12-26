@@ -20,6 +20,8 @@ import { resumirPrecos } from './lib/shoppingSummary';
 import { useShoppingLists } from './hooks/useShoppingLists';
 import { usePriceObservations } from './hooks/usePriceObservations';
 import { useNfceTributos, type ResumoMensalTributos } from './hooks/useNfceTributos';
+import { useNfceNotas } from './hooks/useNfceNotas';
+import NotasGuardadasCard from './components/NotasGuardadasCard';
 import ShoppingListForm from './components/ShoppingListForm';
 import ShoppingListView from './components/ShoppingListView';
 import PriceHistoryPanel from './components/PriceHistoryPanel';
@@ -30,11 +32,14 @@ import ProductAliasMemoryPanel from './components/ProductAliasMemoryPanel';
 import { useProductAliasMemory } from './hooks/useProductAliasMemory';
 import ShoppingRadarCard from './components/ShoppingRadarCard';
 import type { AddItemPayload } from './hooks/useShoppingLists';
+import { modulePrimaryButton, moduleSecondaryButton } from '../../shared/components/ui/ModuleLayout';
 
 interface Props {
   uid: string;
   /** Lançamentos para medir o gasto do mês com mercado (categoria Alimentação). */
   transactions?: Transaction[];
+  /** Todos os lançamentos já carregaram (necessário para a sobra do mês passado). */
+  historyComplete?: boolean;
 }
 
 const NO_TRANSACTIONS: Transaction[] = [];
@@ -57,16 +62,18 @@ const STATUS_ICON: Record<ShoppingList['status'], React.ReactNode> = {
   done: <CheckCircle2 size={14} className="text-green-400" />,
 };
 
-export default function ShoppingPage({ uid, transactions = NO_TRANSACTIONS }: Props) {
+export default function ShoppingPage({ uid, transactions = NO_TRANSACTIONS, historyComplete = false }: Props) {
   const { lists, loading, createList, deleteList, addItem, checkItem, removeItem, finishList } = useShoppingLists(uid);
   const { observations, forProduct, addObservation, referenceReady } = usePriceObservations(uid);
   const aliasMemory = useProductAliasMemory(uid);
   const { resumoMensal, salvar: salvarTributos } = useNfceTributos(uid);
+  const { notas, chaves: notasGuardadas, noLimite: notasNoLimite, guardar: guardarNota, excluir: excluirNota } = useNfceNotas(uid);
   const [showForm, setShowForm] = useState(false);
+  const [showDone, setShowDone] = useState(false);
   const [showNfceImport, setShowNfceImport] = useState(false);
   const [selectedListId, setSelectedListId] = useState<string | null>(null);
   const [priceHistoryProduct, setPriceHistoryProduct] = useState<string | null>(null);
-  const { insights: budgetInsights, budgets, loading: budgetsLoading, addBudget, updateBudget } = useBudgets(uid, transactions);
+  const { insights: budgetInsights, budgets, loading: budgetsLoading, addBudget, updateBudget } = useBudgets(uid, transactions, { historyComplete });
 
   const month = currentMonthStr();
   const marketInsight = budgetInsights.find(
@@ -74,7 +81,7 @@ export default function ShoppingPage({ uid, transactions = NO_TRANSACTIONS }: Pr
   ) ?? null;
   const marketBudget = useMemo(
     () => (marketInsight
-      ? { targetCents: marketInsight.targetAmountCents, spentCents: marketInsight.spentCents }
+      ? { targetCents: marketInsight.limitCents, spentCents: marketInsight.spentCents }
       : null),
     [marketInsight],
   );
@@ -158,13 +165,19 @@ export default function ShoppingPage({ uid, transactions = NO_TRANSACTIONS }: Pr
   // Stats
   const resumoPrecos = useMemo(() => resumirPrecos(observations), [observations]);
   const openCount = lists.filter((l) => l.status !== 'done').length;
+  const doneLists = lists.filter((l) => l.status === 'done');
+  // Em andamento primeiro; as concluídas só ocupam a tela quando não há lista aberta.
+  const visibleLists = [
+    ...lists.filter((l) => l.status === 'in_progress'), ...lists.filter((l) => l.status === 'open'),
+    ...(showDone || openCount === 0 ? doneLists : []),
+  ];
   const totalEstimated = lists
     .filter((l) => l.status !== 'done')
     .reduce((acc, l) => acc + l.estimatedTotalCents, 0) as Centavos;
 
   if (selectedList) {
     return (
-      <div className="max-w-2xl mx-auto space-y-4">
+      <div className="space-y-4">
         <ShoppingListView
           list={selectedList}
           onBack={() => setSelectedListId(null)}
@@ -187,28 +200,28 @@ export default function ShoppingPage({ uid, transactions = NO_TRANSACTIONS }: Pr
   }
 
   return (
-    <div className="quantum-page-workspace max-w-3xl mx-auto space-y-6">
+    <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
-          <h1 className="text-2xl font-semibold text-quantum-fg flex items-center gap-2">
+          <h1 className="max-sm:sr-only text-2xl font-semibold text-quantum-fg flex items-center gap-2">
             <ShoppingCart className="text-blue-400" size={26} />
-            Compras Inteligentes
+            Compras
           </h1>
           <p className="text-quantum-muted text-sm mt-1">
-            Planeje suas compras e acompanhe gastos reais vs estimados
+            Planeje suas compras e acompanhe os gastos reais e estimados
           </p>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2">
           <button
             onClick={() => setShowNfceImport(true)}
-            className="flex items-center gap-2 px-4 py-2 border border-blue-500/40 text-blue-400 hover:bg-blue-500/10 text-sm rounded-xl transition-colors font-medium"
+            className={moduleSecondaryButton}
           >
             <ClipboardPaste size={16} /> Importar NFC-e
           </button>
           <button
             onClick={() => setShowForm(true)}
-            className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm rounded-xl transition-colors font-medium"
+            className={modulePrimaryButton}
           >
             <Plus size={16} /> Nova lista
           </button>
@@ -238,46 +251,13 @@ export default function ShoppingPage({ uid, transactions = NO_TRANSACTIONS }: Pr
         </div>
       )}
 
-      {!budgetsLoading && (
-        <MarketBudgetCard summary={marketSummary} monthLabel={monthName(month)} onSave={handleSaveMarketBudget} />
-      )}
-
-      {observations.length > 0 && (
-        <CestaNoTempoCard
-          restock={restock}
-          inflation={inflation}
-          official={officialComparison}
-          onCreateRestockList={handleCreateRestockList}
-        />
-      )}
-
-      <PackageCompareCard comparisons={packageComparisons} />
-
-      <ImpostosDasComprasCard resumo={resumoMensal} />
-
-      {/* Radar de Compras — sinal acionável (economia + altas) sobre notas reais */}
-      <ShoppingRadarCard
-        observations={observations}
-        onShowPriceHistory={handleShowPriceHistory}
-      />
-
-      {/* Inteligência de preços (aparece quando há observações registradas) */}
-      <PriceIntelligencePanel
-        observations={observations}
-        activeList={lists.find((l) => l.status !== 'done' && l.items.length > 0) ?? null}
-        onShowPriceHistory={handleShowPriceHistory}
-      />
-
-      {referenceReady && <ProductIdentityPanel observations={observations} aliases={aliasMemory.ready ? aliasMemory.aliases : undefined} />}
-      <ProductAliasMemoryPanel memory={aliasMemory} />
-
-      {/* Lists */}
+      {/* A lista em aberto vem antes das análises: é o que se usa no mercado. */}
       {loading ? (
         <div className="flex justify-center py-12">
           <div className="w-6 h-6 rounded-full border-2 border-blue-500/30 border-t-blue-500 animate-spin" />
         </div>
       ) : lists.length === 0 ? (
-        <div className="text-center py-16 space-y-3">
+        <div className="text-center py-8 space-y-3">
           <ShoppingCart size={40} className="text-quantum-border mx-auto" />
           <p className="text-quantum-muted">Nenhuma lista criada ainda.</p>
           <button
@@ -290,29 +270,23 @@ export default function ShoppingPage({ uid, transactions = NO_TRANSACTIONS }: Pr
       ) : (
         <div className="space-y-3">
           {/* Active lists first, done at bottom */}
-          {[...lists].sort((a, b) => {
-            const order = { open: 0, in_progress: 1, done: 2 };
-            return order[a.status] - order[b.status];
-          }).map((list) => {
+          {visibleLists.map((list) => {
             const checkedCount = list.items.filter((it) => it.checked).length;
             const totalItems = list.items.length;
             return (
               <div
                 key={list.id}
-                role="button"
-                tabIndex={0}
-                aria-label={`Abrir lista ${list.name}`}
-                className={`bg-quantum-card border rounded-xl p-4 cursor-pointer hover:border-blue-500/40 transition-colors group focus:outline-none focus-visible:ring-2 focus-visible:ring-quantum-accent/50 ${
+                className={`relative bg-quantum-card border rounded-xl p-4 hover:border-quantum-accent/40 transition-colors ${
                   list.status === 'done' ? 'border-quantum-border/50 opacity-70' : 'border-quantum-border'
                 }`}
-                onClick={() => setSelectedListId(list.id)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    setSelectedListId(list.id);
-                  }
-                }}
               >
+                {/* Cobre o cartão; excluir fica ao lado, e não dentro, deste botão. */}
+                <button
+                  type="button"
+                  aria-label={`Abrir lista ${list.name}`}
+                  onClick={() => setSelectedListId(list.id)}
+                  className="absolute inset-0 rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-quantum-accent"
+                />
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2">
@@ -351,18 +325,61 @@ export default function ShoppingPage({ uid, transactions = NO_TRANSACTIONS }: Pr
                       </span>
                     )}
                     <button
-                      onClick={(e) => { e.stopPropagation(); handleDeleteList(list.id, list.name); }}
-                      className="text-quantum-muted hover:text-red-400 transition-colors opacity-0 group-hover:opacity-100"
+                      type="button"
+                      onClick={() => handleDeleteList(list.id, list.name)}
+                      aria-label={`Excluir lista ${list.name}`}
+                      className="relative -mb-3 -mr-3 grid h-11 w-11 place-items-center rounded-lg text-quantum-fgMuted hover:text-quantum-red transition-colors"
                     >
-                      <Trash2 size={14} />
+                      <Trash2 size={16} aria-hidden="true" />
                     </button>
                   </div>
                 </div>
               </div>
             );
           })}
+          {doneLists.length > 0 && openCount > 0 && (
+            <button type="button" aria-expanded={showDone} onClick={() => setShowDone(v => !v)}
+              className="min-h-11 text-sm font-semibold text-quantum-accent">
+              {showDone ? 'Ocultar' : 'Ver'} {doneLists.length === 1 ? '1 lista concluída' : `${doneLists.length} listas concluídas`}
+            </button>
+          )}
         </div>
       )}
+
+      {!budgetsLoading && (
+        <MarketBudgetCard summary={marketSummary} carriedCents={marketInsight?.carriedCents ?? 0} monthLabel={monthName(month)} onSave={handleSaveMarketBudget} />
+      )}
+
+      {observations.length > 0 && (
+        <CestaNoTempoCard
+          restock={restock}
+          inflation={inflation}
+          official={officialComparison}
+          onCreateRestockList={handleCreateRestockList}
+        />
+      )}
+
+      <PackageCompareCard comparisons={packageComparisons} />
+
+      <ImpostosDasComprasCard resumo={resumoMensal} />
+
+      <NotasGuardadasCard notas={notas} noLimite={notasNoLimite} onExcluir={excluirNota} />
+
+      {/* Radar de Compras — sinal acionável (economia + altas) sobre notas reais */}
+      <ShoppingRadarCard
+        observations={observations}
+        onShowPriceHistory={handleShowPriceHistory}
+      />
+
+      {/* Inteligência de preços (aparece quando há observações registradas) */}
+      <PriceIntelligencePanel
+        observations={observations}
+        activeList={lists.find((l) => l.status !== 'done' && l.items.length > 0) ?? null}
+        onShowPriceHistory={handleShowPriceHistory}
+      />
+
+      {referenceReady && <ProductIdentityPanel observations={observations} aliases={aliasMemory.ready ? aliasMemory.aliases : undefined} />}
+      <ProductAliasMemoryPanel memory={aliasMemory} />
 
       {/* Modals */}
       {showForm && (
@@ -378,6 +395,8 @@ export default function ShoppingPage({ uid, transactions = NO_TRANSACTIONS }: Pr
           onClose={() => setShowNfceImport(false)}
           onRecordObservation={addObservation}
           onRecordTributos={salvarTributos}
+          onRecordNota={guardarNota}
+          notasGuardadas={notasGuardadas}
         />
       )}
       {priceHistoryProduct && (

@@ -1,5 +1,7 @@
 # Architecture Risk Register — Quantum Finance
 
+> **Registro histórico do Firebase, encerrado em 25/12/2026.** O app publicado usa Supabase e Vercel. O que falta fazer está em [Pendências](PENDENCIAS.md), e os controles em uso, em [Segurança](SECURITY.md).
+
 ## 1. Resumo Executivo
 
 O Quantum Finance é atualmente um **Personal Finance Manager (PFM)** monousuário focado em integridade de dados e inteligência de dashboard. O sistema não deve ser classificado ou comparado a sistemas de core banking, adquirência ou carteiras digitais transacionais reguladas no seu estágio atual.

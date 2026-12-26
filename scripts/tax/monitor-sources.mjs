@@ -9,7 +9,7 @@
  *   node scripts/tax/monitor-sources.mjs --self-test
  */
 import { createHash } from 'node:crypto';
-import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { appendFileSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { strict as assert } from 'node:assert';
 
 export function pageText(html) {
@@ -36,17 +36,116 @@ export function compare(previous, current) {
   return changed;
 }
 
-async function fetchText(url) {
-  const res = await fetch(url, { signal: AbortSignal.timeout(30_000), headers: { 'user-agent': 'quantum-finance-tax-monitor' } });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return pageText(await res.text());
+// Nunca registrar mensagens arbitrárias, URLs de redirecionamento ou conteúdo remoto.
+function failureReason(error) {
+  if (error?.name === 'TimeoutError') return 'timeout';
+  if (/^HTTP [1-5][0-9]{2}$/.test(error?.message) || ['página sem texto', 'documento inesperado'].includes(error?.message)) return error.message;
+  const code = error?.cause?.code;
+  if (['EAI_AGAIN', 'ECONNRESET', 'ETIMEDOUT', 'ENOTFOUND', 'ECONNREFUSED',
+    'UND_ERR_CONNECT_TIMEOUT', 'UND_ERR_SOCKET', 'CERT_HAS_EXPIRED',
+    'UNABLE_TO_VERIFY_LEAF_SIGNATURE', 'UNABLE_TO_GET_ISSUER_CERT_LOCALLY'].includes(code)) return code;
+  return 'falha não identificada';
 }
 
-function selfTest() {
+// HTTP 200 também pode trazer uma tela de erro. Validar sem alterar o texto usado no hash.
+function matchesDocument(id, text) {
+  const normalized = text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toUpperCase();
+  // A lista de tabelas muda quando a Receita publica a de um ano novo.
+  if (id === 'RFBTABELAS') return /\bTRIBUTACAO DE 2026\b/.test(normalized) && /\bTRIBUTACAO DE 2025\b/.test(normalized);
+  const table = id.match(/^RFB(\d{4})$/);
+  if (table) {
+    return new RegExp(`\\bTRIBUTACAO DE ${table[1]}\\b`).test(normalized) &&
+      /\bBASE DE CALCULO\b.{0,80}\bALIQUOTA\b/.test(normalized);
+  }
+  // Usar a primeira lei do cabeçalho, não as referências a outras leis no corpo.
+  const heading = normalized.match(/\bLEI N[^0-9]{0,12}(\d{1,2})\s*\.?\s*(\d{3})\b/);
+  return !!heading && id === 'L' + heading[1] + heading[2] && /\bART\.?\s*1(?!\d)/.test(normalized);
+}
+
+async function fetchOnce(url, id) {
+  const res = await fetch(url, { signal: AbortSignal.timeout(30_000), headers: { 'user-agent': 'quantum-finance-tax-monitor' } });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const text = pageText(await res.text());
+  if (!text) throw new Error('página sem texto');
+  if (!matchesDocument(id, text)) throw new Error('documento inesperado');
+  return text;
+}
+
+async function fetchText(url, read, wait = () => new Promise(resolve => setTimeout(resolve, 1500))) {
+  try {
+    return await read(url);
+  } catch (error) {
+    const transient = ['HTTP 502', 'HTTP 503', 'HTTP 504', 'timeout', 'EAI_AGAIN',
+      'ECONNRESET', 'ETIMEDOUT', 'UND_ERR_CONNECT_TIMEOUT', 'UND_ERR_SOCKET'];
+    if (!transient.includes(failureReason(error))) throw error;
+    await wait();
+    return read(url);
+  }
+}
+
+function readSource(url, id) {
+  return fetchText(url, target => fetchOnce(target, id));
+}
+
+async function collect(sources, previous, read = readSource) {
+  const current = { ...previous };
+  const failures = [];
+  const reasons = new Map();
+  for (const s of sources) {
+    try {
+      current[s.id] = sha256(await read(s.url, s.id));
+    } catch (error) {
+      reasons.set(s.id, failureReason(error));
+      // Preserve o último hash válido. Nunca use uma falha como nova referência.
+      failures.push(s.id);
+    }
+  }
+  return { current, failures, reasons, changed: compare(previous, current) };
+}
+
+// Um hash em cache pode ter sido preservado após falha. Só conte leituras desta execução.
+function coverage(sources, previous, failures) {
+  const read = sources.filter(({ id }) => !failures.includes(id));
+  const compared = read.filter(({ id }) => previous[id]).length;
+  return { collected: read.length, compared, initial: read.length - compared };
+}
+
+async function selfTest() {
   assert.equal(pageText('<p>Art.&nbsp;1º</p><script>x()</script>  <b>texto</b>'), 'Art. 1º texto');
   assert.equal(pageText('<div>a</div>\n\n<div>b</div>'), pageText('<span>a</span> <span>b</span>'));
   assert.deepEqual(compare({ A: '1', B: '2' }, { A: '1', B: '3', C: '9' }), ['B']);
   assert.deepEqual(compare({}, { A: '1' }), []);
+  const sources = ['A', 'B', 'C'].map(id => ({ id, url: id }));
+  const fail = () => { throw new Error('HTTP 503'); };
+  const partial = await collect(sources, { A: '1', B: '2' }, url => url === 'B' ? 'novo' : fail());
+  assert.deepEqual(partial.current, { A: '1', B: sha256('novo') });
+  assert.deepEqual(partial.changed, ['B']);
+  assert.deepEqual(partial.failures, ['A', 'C']);
+  assert.deepEqual(coverage(sources, { A: '1', B: '2' }, partial.failures), { collected: 1, compared: 1, initial: 0 });
+  const unavailable = await collect(sources, {}, fail);
+  assert.equal(unavailable.failures.length, 3);
+  assert.deepEqual(coverage(sources, {}, unavailable.failures), { collected: 0, compared: 0, initial: 0 });
+  const recovered = await collect(sources, partial.current, () => 'novo');
+  assert.deepEqual(recovered.changed, ['A']);
+  assert.deepEqual(recovered.failures, []);
+  assert.deepEqual(coverage(sources, partial.current, recovered.failures), { collected: 3, compared: 2, initial: 1 });
+  assert.equal(partial.reasons.get('A'), 'HTTP 503');
+  assert.equal(failureReason(new Error('conteúdo externo')), 'falha não identificada');
+  let attempts = 0;
+  const retry = () => ++attempts === 1 ? fail() : 'ok';
+  assert.equal(await fetchText('A', retry, () => {}), 'ok');
+  assert.equal(attempts, 2);
+  await assert.rejects(fetchText('A', () => { throw new Error('HTTP 403'); }, () => assert.fail()), /HTTP 403/);
+  const law = pageText('<b>Lei nº 15.270</b> Art. 1º Altera a Lei nº 9.250.');
+  assert.equal(matchesDocument('L15270', law), true);
+  assert.equal(matchesDocument('L9250', law), false);
+  assert.equal(matchesDocument('L15270', 'Lei nº 15.270 Art. 10'), false);
+  assert.equal(matchesDocument('RFB2026', 'Tributação de 2026 Base de cálculo Alíquota'), true);
+  assert.equal(matchesDocument('RFB2026', 'Tributação de 2025 Base de cálculo Alíquota'), false);
+  assert.equal(matchesDocument('RFB2025', 'Tributação de 2025 Base de cálculo Alíquota'), true);
+  assert.equal(matchesDocument('RFBTABELAS', 'Tabelas Tributação de 2026 Tributação de 2025'), true);
+  assert.equal(matchesDocument('RFBTABELAS', 'Serviço indisponível'), false);
+  assert.equal(matchesDocument('RFB2026', 'Serviço indisponível'), false);
   console.log('self-test ok');
 }
 
@@ -56,27 +155,31 @@ async function main() {
   if (!statePath || !reportPath) throw new Error('uso: monitor-sources.mjs <estado.json> <relatorio.md>');
   const { sources } = JSON.parse(readFileSync(new URL('../../docs/tax/monitored-sources.json', import.meta.url), 'utf8'));
   const previous = existsSync(statePath) ? JSON.parse(readFileSync(statePath, 'utf8')) : {};
-  const current = { ...previous };
-  const failures = [];
-  for (const s of sources) {
-    try {
-      current[s.id] = sha256(await fetchText(s.url));
-    } catch (e) {
-      failures.push(`${s.label}: ${e instanceof Error ? e.message : 'falha'}`);
-    }
-  }
-  const changed = compare(previous, current);
+  const { current, failures, reasons, changed } = await collect(sources, previous);
   writeFileSync(statePath, JSON.stringify(current, null, 2));
   const byId = Object.fromEntries(sources.map(s => [s.id, s]));
   const lines = [];
   if (changed.length) {
     lines.push('O texto destas fontes oficiais mudou desde a última verificação:', '');
     for (const id of changed) lines.push(`- [${byId[id].label}](${byId[id].url}) (\`${id}\`)`);
-    lines.push('', 'Revise o que mudou e, se a regra do IRPF foi alterada, atualize `docs/tax/RULE-REGISTRY.md`, `docs/tax/TEST-VECTORS.md` e `src/features/ir/tax/rules2026.ts` em um PR com fonte e vetor. O monitor não altera regras sozinho; mudança de layout da página também dispara este aviso.');
+    lines.push('', 'Revise o que mudou e, se a regra do IRPF foi alterada, atualize `docs/tax/RULE-REGISTRY.md`, `docs/tax/TEST-VECTORS.md` e o arquivo do ano em `src/features/ir/tax/` em um PR com fonte e vetor. O monitor não altera regras sozinho; mudança de layout da página também dispara este aviso.');
   }
   writeFileSync(reportPath, lines.join('\n'));
   console.log(`fontes: ${sources.length} · mudaram: ${changed.length} · falhas: ${failures.length}`);
-  for (const f of failures) console.log(`falha: ${f}`);
+  const { collected, compared, initial } = coverage(sources, previous, failures);
+  const summary = [
+    '### IRPF — cobertura da coleta',
+    '',
+    `- Fontes lidas nesta execução — ${collected}/${sources.length}`,
+    `- Comparadas com leitura anterior — ${compared}/${sources.length}`,
+    `- Primeiras leituras — ${initial}`,
+    `- Falhas — ${failures.length}`,
+    compared ? `- Mudanças de texto — ${changed.length}/${compared} comparações` : '- Mudanças de texto — sem comparação disponível',
+  ].join('\n');
+  console.log(summary);
+  if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary + '\n\n');
+  for (const id of failures) console.error(`::error::IRPF — coleta incompleta em ${id} (${reasons.get(id)})`);
+  if (failures.length) process.exitCode = 1;
 }
 
 main().catch(e => { console.error(e instanceof Error ? e.message : e); process.exit(1); });

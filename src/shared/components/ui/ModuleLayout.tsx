@@ -8,27 +8,38 @@ import type { LucideIcon } from 'lucide-react';
  * Estrutura: ModulePage > ModuleHeader > SummaryTiles > ModuleSection(s) / ModuleEmpty.
  */
 
-/** Botão principal (azul cheio), como "Nova lista" em Compras. */
+/** Botão principal: o mesmo verde em todas as telas. */
 export const modulePrimaryButton =
-  'inline-flex items-center justify-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm rounded-xl transition-colors font-medium disabled:opacity-50 disabled:cursor-not-allowed';
+  'inline-flex items-center justify-center gap-2 btn-quantum-primary disabled:opacity-50 disabled:cursor-not-allowed';
 
-/** Botão secundário (contorno azul), como "Importar NFC-e" em Compras. */
+/** Botão secundário: contorno neutro, para não disputar com o principal. */
 export const moduleSecondaryButton =
-  'inline-flex items-center justify-center gap-2 px-4 py-2 border border-blue-500/40 text-blue-400 hover:bg-blue-500/10 text-sm rounded-xl transition-colors font-medium disabled:opacity-50 disabled:cursor-not-allowed';
+  'inline-flex items-center justify-center gap-2 btn-quantum-secondary disabled:opacity-50 disabled:cursor-not-allowed';
 
 /** Classe do cartão base (fundo, borda e cantos de Compras). */
 export const moduleCard = 'bg-quantum-card border border-quantum-border rounded-xl';
 
 interface ModulePageProps {
   children: ReactNode;
-  /** 'normal' = coluna única de Compras; 'wide' = telas com tabelas ou duas colunas. */
-  width?: 'normal' | 'wide';
   className?: string;
 }
 
-export function ModulePage({ children, width = 'normal', className = '' }: ModulePageProps) {
-  const max = width === 'wide' ? 'max-w-5xl' : 'max-w-3xl';
-  return <div className={`${max} mx-auto space-y-6 ${className}`}>{children}</div>;
+/** A tela ocupa toda a largura disponível, em qualquer aparelho. */
+export function ModulePage({ children, className = '' }: ModulePageProps) {
+  return <div className={`min-w-0 space-y-6 ${className}`}>{children}</div>;
+}
+
+/**
+ * Duas colunas independentes a partir de 1024 px; no celular, uma embaixo da outra.
+ * Cada filho deve ser um `ModuleColumn`. Coluna sem cartão some e a outra ocupa a largura toda.
+ */
+export function ModuleColumns({ children }: { children: ReactNode }) {
+  return <div className="flex flex-col gap-4 lg:flex-row">{children}</div>;
+}
+
+/** Os cartões crescem para as duas colunas terminarem na mesma altura. */
+export function ModuleColumn({ children }: { children: ReactNode }) {
+  return <div className="flex min-w-0 flex-col gap-4 empty:hidden lg:flex-1 lg:basis-0 [&>*]:grow">{children}</div>;
 }
 
 interface ModuleHeaderProps {
@@ -45,7 +56,7 @@ export function ModuleHeader({ title, subtitle, icon: Icon, iconClassName = 'tex
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div className="min-w-0">
-        <h1 className="text-2xl font-semibold text-quantum-fg flex items-center gap-2">
+        <h1 className="max-sm:sr-only text-2xl font-semibold text-quantum-fg flex items-center gap-2">
           {Icon && <Icon aria-hidden="true" className={`${iconClassName} shrink-0`} size={26} />}
           <span className="min-w-0 break-words">{title}</span>
         </h1>
@@ -102,7 +113,7 @@ export function SummaryTile({ label, value, hint, tone = 'default', mono = false
   return (
     <div className={`${moduleCard} p-4 min-w-0 ${wideOnMobile ? 'col-span-2 sm:col-span-1' : ''}`}>
       <p className="text-xs text-quantum-fgMuted">{label}</p>
-      <p className={`text-2xl font-semibold mt-1 break-words ${TONE_CLASS[tone]} ${mono ? 'font-mono' : ''}`}>{value}</p>
+      <p className={`text-[clamp(1.05rem,4.9vw,1.5rem)] sm:text-xl lg:text-2xl font-semibold mt-1 tracking-tight break-words ${TONE_CLASS[tone]} ${mono ? 'font-mono' : ''}`}>{value}</p>
       {hint && <p className="text-xs text-quantum-fgMuted mt-1">{hint}</p>}
     </div>
   );
@@ -180,7 +191,7 @@ export function ModuleEmpty({ icon: Icon, message, hint, action }: ModuleEmptyPr
 
 /** Botão de contorno do estado vazio ("Criar primeira lista"). */
 export const moduleEmptyButton =
-  'inline-flex items-center gap-2 px-4 py-2 text-sm text-blue-400 border border-blue-400/30 rounded-lg hover:bg-blue-500/10 transition-colors';
+  'inline-flex items-center gap-2 btn-quantum-secondary';
 
 /** Carregando, no mesmo giro azul de Compras. */
 export function ModuleLoading({ label = 'Carregando...' }: { label?: string }) {

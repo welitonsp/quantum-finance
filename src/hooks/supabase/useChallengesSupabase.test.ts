@@ -28,7 +28,6 @@ const client = {
 
 vi.mock('../../shared/api/supabase/client', () => ({ getSupabase: () => client }));
 vi.mock('../../shared/lib/firebaseErrorHandling', () => ({ logSanitizedFirebaseError: vi.fn() }));
-vi.mock('../../shared/api/firebase/index', () => ({ db: {} }));
 
 import { useChallengeStoreSupabase, mapChallengeRow, type ChallengeRow } from './useChallengesSupabase';
 import { challengeDates } from '../useChallenges';

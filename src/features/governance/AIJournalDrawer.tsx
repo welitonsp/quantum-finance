@@ -2,33 +2,36 @@ import { useRef, useEffect, useCallback, useState, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, BrainCircuit } from 'lucide-react';
-import { getOutcomeCfg, getKindLabel } from './decisionHelpers';
-import type { AIDecision, DecisionStats } from '../../hooks/useDecisions';
+import { RESULT_CONFIG, getKindLabel } from './decisionHelpers';
+import { commitmentScore, type CommitmentStatus } from '../../lib/commitments';
+import type { VerifiedDecision } from './DecisionDiary';
 
 // ─── Props ────────────────────────────────────────────────────────────────────
 
 interface Props {
-  uid: string;
-  decisions: AIDecision[];
-  stats: DecisionStats;
+  items: VerifiedDecision[];
   loading: boolean;
   open: boolean;
   onClose: () => void;
 }
 
-type FilterTab = 'all' | 'confirmed' | 'reverted' | 'other';
+type FilterTab = 'all' | 'kept' | 'open' | 'other';
 
 const TABS: { id: FilterTab; label: string }[] = [
-  { id: 'all',       label: 'Todas'      },
-  { id: 'confirmed', label: 'Aplicadas'  },
-  { id: 'reverted',  label: 'Revertidas' },
-  { id: 'other',     label: 'Pendentes'  },
+  { id: 'all',   label: 'Todas'        },
+  { id: 'kept',  label: 'Cumpridas'    },
+  { id: 'open',  label: 'Em andamento' },
+  { id: 'other', label: 'Outras'       },
 ];
+
+const TAB_OF: Record<CommitmentStatus, FilterTab> = {
+  'cumprido': 'kept', 'andamento': 'open', 'nao-cumprido': 'other', 'alterado': 'other', 'desfeito': 'other', 'sem-prova': 'other',
+};
 
 // ─── Row ──────────────────────────────────────────────────────────────────────
 
-function JournalRow({ decision, index }: { decision: AIDecision; index: number }) {
-  const cfg = getOutcomeCfg(decision.outcomeStatus);
+function JournalRow({ item: { decision, result }, index }: { item: VerifiedDecision; index: number }) {
+  const cfg = RESULT_CONFIG[result.status];
   const Icon = cfg.icon;
   const label = getKindLabel(decision.proposedAction.kind, decision.intent);
 
@@ -44,17 +47,12 @@ function JournalRow({ decision, index }: { decision: AIDecision; index: number }
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 mb-0.5">
             <p className="text-xs font-semibold text-quantum-fg">{label}</p>
-            <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${
-              decision.outcomeStatus === 'applied'
-                ? 'border-emerald-500/25 bg-emerald-500/10 text-emerald-400'
-                : decision.outcomeStatus === 'reverted'
-                  ? 'border-amber-500/25 bg-amber-500/10 text-amber-400'
-                  : 'border-quantum-border bg-quantum-bg/60 text-quantum-fgMuted'
-            }`}>{cfg.label}</span>
+            <span className="shrink-0 rounded-full border border-quantum-border px-2 py-0.5 text-xs font-semibold text-quantum-fg">{cfg.label}</span>
           </div>
-          <p className="text-[11px] text-quantum-fgMuted truncate">{decision.question || decision.intent}</p>
+          <p className="text-xs text-quantum-fgMuted truncate">{decision.question || decision.intent}</p>
+          <p className="mt-0.5 text-xs text-quantum-fg">{result.text}</p>
         </div>
-        <span className="text-[11px] text-quantum-fgMuted font-mono shrink-0">
+        <span className="text-xs text-quantum-fgMuted font-mono shrink-0">
           {decision.createdAt?.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit' }) ?? '—'}
         </span>
       </div>
@@ -64,7 +62,7 @@ function JournalRow({ decision, index }: { decision: AIDecision; index: number }
 
 // ─── Panel ────────────────────────────────────────────────────────────────────
 
-function JournalPanel({ decisions, stats, loading, onClose }: Omit<Props, 'uid' | 'open'>) {
+function JournalPanel({ items, loading, onClose }: Omit<Props, 'open'>) {
   const [filter, setFilter] = useState<FilterTab>('all');
 
   const containerRef   = useRef<HTMLDivElement>(null);
@@ -102,16 +100,12 @@ function JournalPanel({ decisions, stats, loading, onClose }: Omit<Props, 'uid' 
     }
   }, [onClose]);
 
-  const filtered = useMemo(() => {
-    if (filter === 'all') return decisions;
-    if (filter === 'confirmed') return decisions.filter(d => d.userDecision === 'confirmed' && d.outcomeStatus === 'applied');
-    if (filter === 'reverted') return decisions.filter(d => d.outcomeStatus === 'reverted');
-    return decisions.filter(d => d.outcomeStatus === 'pending' || d.userDecision === 'rejected');
-  }, [decisions, filter]);
-
-  const fulfillmentRate = stats.total > 0
-    ? Math.round((stats.confirmed / stats.total) * 100)
-    : 0;
+  const filtered = useMemo(
+    () => filter === 'all' ? items : items.filter(({ result }) => TAB_OF[result.status] === filter),
+    [items, filter],
+  );
+  const score = commitmentScore(items.map(i => i.result));
+  const open = items.filter(i => i.result.status === 'andamento').length;
 
   return (
     // Focus-trap (Tab/Escape) do modal — keydown em role="dialog" é o padrão
@@ -153,7 +147,7 @@ function JournalPanel({ decisions, stats, loading, onClose }: Omit<Props, 'uid' 
               <BrainCircuit className="w-4 h-4 text-quantum-accent" />
             </div>
             <div>
-              <p className="text-[11px] text-quantum-accent font-semibold">Copiloto que Cumpre</p>
+              <p className="text-xs text-quantum-accent font-semibold">Ações da IA</p>
               <h2 className="text-sm font-semibold text-quantum-fg">Diário de Decisões</h2>
             </div>
           </div>
@@ -169,27 +163,15 @@ function JournalPanel({ decisions, stats, loading, onClose }: Omit<Props, 'uid' 
 
         {/* Stats */}
         <div className="px-5 py-4 border-b border-quantum-border shrink-0">
-          <div className="grid grid-cols-4 gap-2">
-            <div className="bg-quantum-bgSecondary border border-quantum-border rounded-xl p-3 text-center">
-              <p className="text-2xl font-semibold text-quantum-fg">{stats.total}</p>
-              <p className="text-[11px] text-quantum-fgMuted mt-0.5">Total</p>
-            </div>
-            <div className="bg-quantum-bgSecondary border border-quantum-border rounded-xl p-3 text-center">
-              <p className="text-2xl font-semibold text-emerald-400">{stats.confirmed}</p>
-              <p className="text-[11px] text-quantum-fgMuted mt-0.5">Confirm.</p>
-            </div>
-            <div className="bg-quantum-bgSecondary border border-quantum-border rounded-xl p-3 text-center">
-              <p className="text-2xl font-semibold text-amber-400">{stats.reverted}</p>
-              <p className="text-[11px] text-quantum-fgMuted mt-0.5">Revert.</p>
-            </div>
-            <div className="bg-quantum-bgSecondary border border-quantum-border rounded-xl p-3 text-center">
-              <p className="text-2xl font-semibold text-quantum-accent">{fulfillmentRate}%</p>
-              <p className="text-[11px] text-quantum-fgMuted mt-0.5">Taxa</p>
-            </div>
-          </div>
-          <p className="text-[11px] text-quantum-fgMuted text-center mt-2.5">
-            Taxa de cumprimento: <span className="font-semibold text-quantum-fg">{fulfillmentRate}%</span> das decisões confirmadas
-          </p>
+          <dl className="grid grid-cols-3 gap-2 text-center">
+            {([['Ações', items.length], ['Cumpridas', score.kept], ['Em andamento', open]] as const).map(([label, value]) => (
+              <div key={label} className="flex flex-col-reverse rounded-xl border border-quantum-border bg-quantum-bgSecondary p-3">
+                <dt className="mt-0.5 text-xs text-quantum-fgMuted">{label}</dt>
+                <dd className="text-2xl font-semibold text-quantum-fg">{value}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="mt-2.5 text-xs text-quantum-fgMuted">O resultado é conferido agora, com os seus lançamentos de hoje.</p>
         </div>
 
         {/* Filtros */}
@@ -199,7 +181,7 @@ function JournalPanel({ decisions, stats, loading, onClose }: Omit<Props, 'uid' 
               <button
                 key={tab.id}
                 onClick={() => setFilter(tab.id)}
-                className={`flex-1 text-[11px] font-semibold px-2.5 py-1.5 rounded-lg border transition-colors ${
+                className={`flex-1 text-xs font-semibold px-2.5 py-1.5 rounded-lg border transition-colors ${
                   filter === tab.id
                     ? 'bg-quantum-accent/10 border-quantum-accent/40 text-quantum-accent'
                     : 'bg-quantum-bgSecondary border-quantum-border text-quantum-fgMuted hover:text-quantum-fg'
@@ -222,8 +204,8 @@ function JournalPanel({ decisions, stats, loading, onClose }: Omit<Props, 'uid' 
 
           {!loading && filtered.length > 0 && (
             <AnimatePresence initial={false}>
-              {filtered.map((decision, i) => (
-                <JournalRow key={decision.id} decision={decision} index={i} />
+              {filtered.map((item, i) => (
+                <JournalRow key={item.decision.id} item={item} index={i} />
               ))}
             </AnimatePresence>
           )}
@@ -236,7 +218,7 @@ function JournalPanel({ decisions, stats, loading, onClose }: Omit<Props, 'uid' 
               </p>
               <p className="text-xs text-quantum-fgMuted/70 max-w-[280px]">
                 {filter === 'all'
-                  ? 'Quando você confirmar uma ação do Copiloto, ela aparecerá aqui com rastreamento completo.'
+                  ? 'Quando você confirmar uma ação do Copiloto, ela aparecerá aqui com o resultado conferido.'
                   : 'Mude o filtro para ver outras decisões.'}
               </p>
             </div>
@@ -250,13 +232,12 @@ function JournalPanel({ decisions, stats, loading, onClose }: Omit<Props, 'uid' 
 // ─── Componente exportado (com portal) ────────────────────────────────────────
 
 export default function AIJournalDrawer(props: Props) {
-  const { decisions, stats, loading, open, onClose } = props;
+  const { items, loading, open, onClose } = props;
   return createPortal(
     <AnimatePresence>
       {open && (
         <JournalPanel
-          decisions={decisions}
-          stats={stats}
+          items={items}
           loading={loading}
           onClose={onClose}
         />

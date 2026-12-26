@@ -1,10 +1,15 @@
 import type { Transaction } from '../shared/types/transaction';
-import { getTransactionAbsCentavos, isIncome, isExpense, isInvoicePayment } from './transactionUtils';
+import { budgetFlowCents, getTransactionAbsCentavos, isCardPixBridge, isCardRefund, isIncome, isExpense, isInvoicePayment } from './transactionUtils';
 import { fromCentavos } from '../shared/types/money';
 
-/** Escapa valor para célula CSV: envolve em aspas se contém vírgula, aspas ou quebra de linha. */
+/**
+ * Escapa valor para célula CSV: envolve em aspas se contém vírgula, aspas ou
+ * quebra de linha. Texto que a planilha leria como fórmula (= + - @) ganha um
+ * apóstrofo na frente: descrições vêm de extratos, que qualquer um pode escrever.
+ */
 function escapeCSV(val: unknown): string {
-  const s = String(val ?? '');
+  const raw = String(val ?? '');
+  const s = /^\s*[=+\-@]|^[\t\r]/.test(raw) ? `'${raw}` : raw;
   if (/[",\n\r]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
   return s;
 }
@@ -62,10 +67,12 @@ export function computeMonthlyReport(
   const catMap = new Map<string, number>();
 
   for (const tx of txs) {
-    const cents = getTransactionAbsCentavos(tx);
+    const cents = budgetFlowCents(tx);
+    const refund = isCardRefund(tx);
     if (tx.type === 'transferencia') { transferCount++; continue; }
-    if (isIncome(tx.type))  { incomeCents  += cents; }
-    if (isExpense(tx.type) && !isInvoicePayment(tx)) {
+    if (isCardPixBridge(tx)) continue;
+    if (isIncome(tx.type) && !refund) { incomeCents  += cents; }
+    if (refund || (isExpense(tx.type) && !isInvoicePayment(tx))) {
       expenseCents += cents;
       const cat = tx.category ?? 'Outros';
       catMap.set(cat, (catMap.get(cat) ?? 0) + cents);
@@ -76,6 +83,7 @@ export function computeMonthlyReport(
   const savingsRate = incomeCents > 0 ? (netCents / incomeCents) * 100 : 0;
 
   const topCategories = [...catMap.entries()]
+    .filter(([, cents]) => cents > 0)
     .sort((a, b) => b[1] - a[1])
     .slice(0, 5)
     .map(([name, cents]) => ({

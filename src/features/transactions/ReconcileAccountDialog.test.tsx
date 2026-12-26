@@ -7,10 +7,10 @@ const { mockLog } = vi.hoisted(() => ({ mockLog: vi.fn() }));
 
 vi.mock('../../shared/api/supabase/client', () => ({ getSupabase: () => ({ rpc }) }));
 vi.mock('../../shared/lib/firebaseErrorHandling', () => ({ logSanitizedFirebaseError: mockLog }));
-vi.mock('../../shared/api/firebase/index', () => ({ db: {} }));
 
 import { parseReconciliation, reconcileAccountSupabase } from '../../shared/services/supabase/reconciliationSupabase';
-import ReconcileAccountDialog, { previousMonthISO } from './ReconcileAccountDialog';
+import ReconcileAccountDialog from './ReconcileAccountDialog';
+import { previousMonthISO } from '../../shared/lib/reconciliationMonth';
 import type { Centavos } from '../../shared/types/money';
 import type { Account } from '../../shared/types/transaction';
 

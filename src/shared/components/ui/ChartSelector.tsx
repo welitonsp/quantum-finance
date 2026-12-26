@@ -23,7 +23,7 @@ export function ChartSelector({ label = 'Análise', options, value, onChange, cl
   const id = useId();
   return (
     <div className={`flex items-center gap-2 ${className}`}>
-      <label htmlFor={id} className="text-[11px] font-semibold text-quantum-fgMuted">
+      <label htmlFor={id} className="text-xs font-semibold text-quantum-fgMuted">
         {label}
       </label>
       <select

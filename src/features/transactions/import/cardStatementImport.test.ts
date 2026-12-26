@@ -60,6 +60,28 @@ describe('prepareCardStatementRows', () => {
   });
 });
 
+describe('fatura que fechou antes do dia cadastrado', () => {
+  // Cartão fecha dia 29; a fatura 2026-02 vai de 28/02 a 28/03.
+  const dates = (rows: ParsedTransaction[], comp = '2026-02') =>
+    prepareCardStatementRows(rows, card, comp).rows.map(r => r.date);
+
+  it('compra à vista vai até a borda da janela, sem pular um mês', () => {
+    expect(dates([row('a', { date: '2026-02-27' }), row('b', { date: '2026-03-29' })]))
+      .toEqual(['2026-02-28', '2026-03-28']);
+  });
+
+  it('parcela e estorno seguem andando de mês em mês', () => {
+    expect(dates([
+      row('p', { date: '2026-02-27', description: 'LOJA 02/03' }),
+      row('e', { date: '2026-02-25', type: 'entrada', description: 'ESTORNO LOJA' }),
+    ])).toEqual(['2026-03-27', '2026-03-25']);
+  });
+
+  it('data longe da janela não é empilhada na borda', () => {
+    expect(dates([row('a', { date: '2026-02-10' })])).toEqual(['2026-03-10']);
+  });
+});
+
 describe('escolha da fatura', () => {
   it('sugere a fatura com mais compras, não a das parcelas antigas', () => {
     expect(guessInvoiceCompetencia([

@@ -6,7 +6,7 @@ import type { AnnualPayroll } from './parseRhnetAnnual';
 import { suggestIncomeTaxType, suggestTaxDeductionType } from './annualTaxSummary';
 import { suggestEarningType } from './annualEarningsComposition';
 import { planAnnualPayrollMonths } from './annualPayrollMonths';
-import { payrollPrefKey, readPayrollPref } from './PayrollNetLaunch';
+import { payrollPrefKey, readPayrollPref } from './payrollPayDay';
 
 const debts = vi.hoisted(() => ({ list: [] as unknown[], update: vi.fn(), add: vi.fn() }));
 vi.mock('../../hooks/useDebts', () => ({

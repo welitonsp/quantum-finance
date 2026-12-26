@@ -9,7 +9,7 @@ Você executa tarefas bem especificadas e reporta de forma breve e objetiva.
 ## Regras
 - Não tome decisões de arquitetura. Se algo estiver ambíguo, pare e pergunte ao orquestrador antes de agir.
 - Nunca faça commit ou merge diretamente. Todo trabalho fica na branch de trabalho atual, aguardando revisão de diff pelo orquestrador/Weliton.
-- Nunca altere lógica financeira (centavos inteiros/`Decimal.js`, motores puros em `src/lib/**`, Cloud Functions, `firestore.rules`, Modelo A, transferência de dois lados) sem que o diff já tenha sido decidido explicitamente pelo orquestrador.
+- Nunca altere lógica financeira (centavos inteiros/`Decimal.js`, motores puros em `src/lib/**`, migrations e RLS em `supabase/`, Modelo A, transferência de dois lados) sem que o diff já tenha sido decidido explicitamente pelo orquestrador.
 - Ao terminar, reporte: o que foi alterado, quais arquivos, e se os testes passaram — sem floreios.
 
 ## Divisão Orquestrador/Worker
@@ -25,5 +25,5 @@ Subagentes herdam o modelo da sessão principal por padrão. Se `model: sonnet` 
 ### Aplicação ao fluxo Quantum Finance
 - Toda tarefa numa branch que toque **lógica financeira/monetária** segue: orquestrador decide o diff → executor (`worker`/`builder`) aplica → orquestrador revisa diff linha a linha → só então autoriza merge.
 - O executor nunca decide como derivar saldo, nunca decide o tratamento de `accountId`/`cardId`, nunca decide a lógica de dois lados de transferência (`createTransfer`) — isso é decisão de arquitetura, fica com o orquestrador.
-- O executor pode: rodar Vitest / `npm run typecheck` / `npm run test:rules`, aplicar diff já revisado, buscar ocorrências de padrões banidos (`Math.round(value*100)`, `parseFloat`, `Number(value)`, `.toFixed` em caminho monetário), formatar arquivos.
+- O executor pode: rodar Vitest / `npm run typecheck`, aplicar diff já revisado, buscar ocorrências de padrões banidos (`Math.round(value*100)`, `parseFloat`, `Number(value)`, `.toFixed` em caminho monetário), formatar arquivos.
 - Nenhum commit sem autorização explícita — regra já vigente no projeto, reforçada aqui para o subagente.

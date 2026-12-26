@@ -10,7 +10,7 @@
 //
 // Motor puro, sem I/O. Centavos inteiros.
 import Decimal from 'decimal.js';
-import { calcMonthlyPaymentCents, type Debt } from '../../hooks/useDebts';
+import { debtInstallment, installmentTolerance, type Debt, type DebtInstallmentTerms } from '../../hooks/useDebts';
 import type { Transaction } from '../../shared/types/transaction';
 import type { Centavos } from '../../shared/types/money';
 import { getTransactionAbsCentavos, isExpenseTx, isInvoicePayment } from '../../utils/transactionUtils';
@@ -63,14 +63,13 @@ export function debtKeywords(debt: Pick<Debt, 'name' | 'creditor'>): string[] {
 }
 
 /** Parcela esperada hoje, pelo saldo, juros e parcelas que faltam. */
-export function expectedInstallmentCents(debt: Pick<Debt, 'remainingCents' | 'interestRate' | 'installments' | 'paidInstallments'>): Centavos | null {
-  const left = debt.installments - debt.paidInstallments;
-  if (left <= 0 || debt.remainingCents <= 0) return null;
-  return calcMonthlyPaymentCents(debt.remainingCents, debt.interestRate, left);
+export function expectedInstallmentCents(debt: DebtInstallmentTerms): Centavos | null {
+  const { totalCents } = debtInstallment(debt);
+  return totalCents > 0 ? totalCents : null;
 }
 
 function amountClose(amount: number, expected: number): boolean {
-  return Math.abs(amount - expected) <= Math.max(100, Math.round(expected * 0.05));
+  return Math.abs(amount - expected) <= installmentTolerance(expected);
 }
 
 function addDaysISO(iso: string, days: number): string {
@@ -144,14 +143,14 @@ export function findDebtPaymentCandidates(input: FindDebtPaymentsInput): DebtPay
  */
 export function importAmortizationCents(
   amountCents: number,
-  debt: Pick<Debt, 'remainingCents' | 'interestRate'>,
+  debt: Pick<Debt, 'remainingCents' | 'interestRate' | 'monthlyFeeCents'>,
 ): Centavos {
   const remaining = debt.remainingCents;
   if (!(remaining > 0) || !(amountCents > 0)) return 0 as Centavos;
-  let principal = amountCents;
+  let principal = amountCents - (debt.monthlyFeeCents ?? 0);
   if (debt.interestRate > 0 && debt.interestRate < 1) {
     const interest = new Decimal(remaining).mul(debt.interestRate).toDecimalPlaces(0, Decimal.ROUND_HALF_UP).toNumber();
-    principal = amountCents - interest;
+    principal -= interest;
   }
   return Math.min(Math.max(principal, 1), remaining) as Centavos;
 }
@@ -164,14 +163,19 @@ export function importAmortizationCents(
  */
 export function importPaymentPlan(
   amountCents: number,
-  debt: Pick<Debt, 'remainingCents' | 'interestRate' | 'installments' | 'paidInstallments'>,
+  debt: DebtInstallmentTerms,
 ): { abatedCents: Centavos; countsInstallment: boolean; needsManual: boolean } {
-  const abatedCents = importAmortizationCents(amountCents, debt);
   const isLast = debt.installments - debt.paidInstallments <= 1;
   const expected = expectedInstallmentCents(debt);
+  const coversInstallment = expected !== null && amountCents >= expected - installmentTolerance(expected);
+  // SAC: a parcela abate sempre o mesmo valor do contrato; uns reais a mais no
+  // depósito não adiantam a dívida.
+  const abatedCents = debt.amortization === 'sac' && coversInstallment
+    ? debtInstallment(debt).principalCents
+    : importAmortizationCents(amountCents, debt);
   const countsInstallment = isLast
     ? abatedCents >= debt.remainingCents
-    : expected === null || amountCents >= expected - Math.max(100, Math.round(expected * 0.05));
+    : expected === null || coversInstallment;
   // Parcial numa dívida com juros: não dá para saber quanto dos juros do mês
   // já foi pago por outra parte. Fica para a pessoa abater à mão.
   const needsManual = !countsInstallment && debt.interestRate > 0;

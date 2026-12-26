@@ -1,16 +1,10 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
-import {
-  collection, query, onSnapshot, addDoc, updateDoc, deleteDoc, doc, serverTimestamp
-} from 'firebase/firestore';
-import { db } from '../shared/api/firebase/index';
-import { logSanitizedFirebaseError } from '../shared/lib/firebaseErrorHandling';
-import { toCentavos, fromCentavos } from '../shared/schemas/financialSchemas';
+import { useCallback, useMemo } from 'react';
+import { fromCentavos } from '../shared/schemas/financialSchemas';
 import { transactionRepo } from '../shared/services/transactionRepo';
 import { projectCardInvoices } from '../lib/cardProjection';
 
 import type { CreditCard, CreditCardWithMetrics, CardMetrics, Transaction } from '../shared/types/transaction';
 import type { MoneyInput, Centavos } from '../shared/types/money';
-import { DATA_BACKEND } from '../shared/config/backend';
 import { useCreditCardStoreSupabase } from './supabase/useCreditCardsSupabase';
 
 const localYMD = (d: Date) =>
@@ -75,6 +69,7 @@ interface UseCreditCardsReturn {
   removeCard: (id: string) => Promise<void>;
   /** Registra o pagamento da fatura de um cartão a partir de uma conta bancária. */
   payInvoice: (cardId: string, amountCents: Centavos, fromAccountId: string, invoiceMonth: string) => Promise<void>;
+  linkInvoicePayment: (cardId: string, payment: Transaction, invoiceMonth: string) => Promise<void>;
 }
 
 export type CreditCardWriteInput = Omit<CreditCard, 'id' | 'limit'> & {
@@ -85,7 +80,7 @@ export type CreditCardUpdateInput = Partial<Omit<CreditCard, 'limit'>> & {
   limit?: MoneyInput;
 };
 
-/** Camada de armazenamento dos cartões (Firebase ou Supabase, escolhida no build). */
+/** Camada de armazenamento dos cartões. */
 export interface CreditCardStore {
   cards: CreditCard[];
   loading: boolean;
@@ -95,69 +90,8 @@ export interface CreditCardStore {
   removeCard: (id: string) => Promise<void>;
 }
 
-function useCreditCardStoreFirebase(uid: string): CreditCardStore {
-  const [cards, setCards]     = useState<CreditCard[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [readyUid, setReadyUid] = useState<string | null>(null);
-
-  useEffect(() => {
-    setReadyUid(null);
-    if (!uid) { setCards([]); setLoading(false); return; }
-
-    setLoading(true);
-    const ref = collection(db, 'users', uid, 'creditCards');
-    const q   = query(ref);
-
-    const unsub = onSnapshot(q,
-      (snap) => {
-        const data: CreditCard[] = snap.docs.map(d => ({
-          ...(d.data() as Omit<CreditCard, 'id'>),
-          id:    d.id,
-          limit: (d.data()['limit'] as number) ?? 0,
-        }));
-        data.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
-        setCards(data);
-        setReadyUid(uid);
-        setLoading(false);
-      },
-      (err) => { logSanitizedFirebaseError('credit_cards_load', err); setReadyUid(null); setLoading(false); }
-    );
-
-    return () => unsub();
-  }, [uid]);
-
-  const addCard = useCallback(async (data: CreditCardWriteInput): Promise<string> => {
-    if (!uid) throw new Error('Utilizador não autenticado.');
-    const ref = collection(db, 'users', uid, 'creditCards');
-    const docRef = await addDoc(ref, {
-      ...data,
-      limit:     toCentavos(data.limit),
-      active:    data.active ?? true,
-      schemaVersion: 2,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
-    return docRef.id;
-  }, [uid]);
-
-  const updateCard = useCallback(async (id: string, data: CreditCardUpdateInput): Promise<void> => {
-    if (!uid || !id) return;
-    const payload: Record<string, unknown> = { ...data, updatedAt: serverTimestamp() };
-    if (data.limit !== undefined) payload['limit'] = toCentavos(data.limit);
-    payload['schemaVersion'] = 2;
-    await updateDoc(doc(db, 'users', uid, 'creditCards', id), payload);
-  }, [uid]);
-
-  const removeCard = useCallback(async (id: string): Promise<void> => {
-    if (!uid || !id) return;
-    await deleteDoc(doc(db, 'users', uid, 'creditCards', id));
-  }, [uid]);
-
-  return { cards, loading, readyForEstimates: readyUid === uid, addCard, updateCard, removeCard };
-}
-
 const useCreditCardStore: (uid: string) => CreditCardStore =
-  DATA_BACKEND === 'supabase' ? useCreditCardStoreSupabase : useCreditCardStoreFirebase;
+  useCreditCardStoreSupabase;
 
 export function useCreditCards(uid: string, transactions: Transaction[] = []): UseCreditCardsReturn {
   const { cards, loading, readyForEstimates, addCard, updateCard, removeCard } = useCreditCardStore(uid);
@@ -172,7 +106,7 @@ export function useCreditCards(uid: string, transactions: Transaction[] = []): U
     fromAccountId: string,
     invoiceMonth: string,
   ): Promise<void> => {
-    if (!uid) throw new Error('Utilizador não autenticado.');
+    if (!uid) throw new Error('Usuário não autenticado.');
     if (!Number.isSafeInteger(amountCents) || amountCents <= 0 || !fromAccountId) {
       throw new Error('Escolha a conta de origem e informe um valor válido.');
     }
@@ -208,6 +142,24 @@ export function useCreditCards(uid: string, transactions: Transaction[] = []): U
     });
   }, [uid, cards, transactions]);
 
+  // Só liga: valor, data e conta do lançamento não mudam, então o saldo é o mesmo.
+  const linkInvoicePayment = useCallback(async (
+    cardId: string,
+    payment: Transaction,
+    invoiceMonth: string,
+  ): Promise<void> => {
+    if (!uid) throw new Error('Usuário não autenticado.');
+    if (!cards.some(c => c.id === cardId)) throw new Error('Cartão indisponível.');
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(invoiceMonth)) throw new Error('Fatura inválida.');
+    if (payment.cardId || payment.paidInvoiceMonth !== undefined) throw new Error('O pagamento já está ligado a um cartão.');
+    await transactionRepo.updateTransactionWithHistory(uid, payment.id, { cardId, paidInvoiceMonth: invoiceMonth }, {
+      before: {},
+      after: { cardId },
+      changedFields: ['cardId', 'paidInvoiceMonth'],
+      origin: 'manual',
+    });
+  }, [uid, cards]);
+
   const totalFaturaCents = useMemo(
     () => cardsWithMetrics.reduce(
       // fatura fechada a pagar + fatura aberta: tudo o que ainda vai sair da conta
@@ -217,5 +169,5 @@ export function useCreditCards(uid: string, transactions: Transaction[] = []): U
     [cardsWithMetrics],
   );
 
-  return { cards: cardsWithMetrics, totalFaturaCents, loading, readyForEstimates, addCard, updateCard, removeCard, payInvoice };
+  return { cards: cardsWithMetrics, totalFaturaCents, loading, readyForEstimates, addCard, updateCard, removeCard, payInvoice, linkInvoicePayment };
 }

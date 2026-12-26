@@ -10,7 +10,7 @@ import { logSanitizedFirebaseError } from '../shared/lib/firebaseErrorHandling';
 import Decimal from 'decimal.js';
 import type { Transaction, Account } from '../shared/types/transaction';
 import { fromCentavos, type Centavos } from '../shared/types/money';
-import { getTransactionCentavos, isInvoicePayment, isInvestmentMovement } from '../utils/transactionUtils';
+import { getTransactionCentavos, isCardPixBridge, isCardRefund, isInvoicePayment, isInvestmentMovement } from '../utils/transactionUtils';
 import { parseTxDate } from '../shared/lib/txDate';
 
 // ─── Public types ─────────────────────────────────────────────────────────────
@@ -18,9 +18,9 @@ import { parseTxDate } from '../shared/lib/txDate';
 export interface FinancialMetrics {
   receita:           number;
   despesa:           number;
-  /** Saldo líquido das contas de ativos (corrente + poupança + investimento) em reais */
+  /** Contas de ativos (corrente + poupança + investimento) mais os bens cadastrados, em reais */
   ativos:            number;
-  /** Saldo líquido das contas de ativos em centavos inteiros — fonte canônica para GoalsPanel */
+  /** Saldo líquido das contas de ativos em centavos inteiros — sem os bens; fonte canônica para GoalsPanel */
   ativosCents:       number;
   /** Soma absoluta das contas de passivos (cartão + dívida) */
   passivos:          number;
@@ -111,10 +111,11 @@ export function computeEssentialMonthlyCents(
     const key = txMonthKey(tx);
     if (!key) continue;
     activeMonths.add(key);
-    if (!isExpense(tx.type) || isInvoicePayment(tx) || !isEssentialCategory(tx.category)) continue;
+    const refund = isCardRefund(tx);
+    if ((!refund && !isExpense(tx.type)) || isInvoicePayment(tx) || isCardPixBridge(tx) || !isEssentialCategory(tx.category)) continue;
     const cents = Number(getTxCentavos(tx));
     if (!Number.isFinite(cents)) continue;
-    essentialByMonth.set(key, (essentialByMonth.get(key) ?? new Decimal(0)).plus(Math.abs(cents)));
+    essentialByMonth.set(key, (essentialByMonth.get(key) ?? new Decimal(0)).plus(refund ? -Math.abs(cents) : Math.abs(cents)));
   }
 
   if (!currentMonth || !currentYear) {
@@ -194,6 +195,11 @@ export function computeFinancialMetrics(
    * e não do mês visto no topo (QF-06). Sem ele, usa o mês informado acima.
    */
   reserveReference?: { month: number; year: number },
+  /**
+   * Bens (casa, carro) em centavos. Contam no patrimônio e no endividamento;
+   * nunca na reserva nem em `ativosCents`, que são dinheiro disponível.
+   */
+  assetsCents = 0,
 ): FinancialMetrics {
   // ── 1. Receitas, despesas e custos fixos das transações ────────────────
   let receita = new Decimal(0);
@@ -204,15 +210,17 @@ export function computeFinancialMetrics(
     if (!txMatchesPeriod(tx, currentMonth, currentYear)) continue;
     // Aplicar não é gastar e resgatar não é ganhar: o aporte fica como
     // poupança na taxa (sai da despesa) e o resgate não infla a receita.
-    if (isInvestmentMovement(tx)) continue;
+    if (isInvestmentMovement(tx) || isCardPixBridge(tx)) continue;
 
     const amount = getTxCentavos(tx);
     const rawVal = Number(amount);
     if (!Number.isFinite(rawVal)) continue;
-    const val = new Decimal(Math.abs(rawVal));
-    if (isIncome(tx.type)) {
+    const refund = isCardRefund(tx);
+    // Estorno de cartão abate o gasto; não é renda.
+    const val = new Decimal(refund ? -Math.abs(rawVal) : Math.abs(rawVal));
+    if (isIncome(tx.type) && !refund) {
       receita = receita.plus(val);
-    } else if (isExpense(tx.type) && !isInvoicePayment(tx)) {
+    } else if (refund || (isExpense(tx.type) && !isInvoicePayment(tx))) {
       despesa = despesa.plus(val);
       if (isFixedCategory(tx.category)) {
         custoFixoMensal = custoFixoMensal.plus(val);
@@ -260,8 +268,11 @@ export function computeFinancialMetrics(
     passivos = passivos.plus(new Decimal(Math.abs(Math.trunc(debtsRemainingCents))));
   }
 
+  // ── 2d. Bens: riqueza que não é dinheiro disponível ───────────────────
+  const ativosComBens = ativos.plus(Math.max(0, Math.trunc(assetsCents)));
+
   // ── 3. KPIs derivados ─────────────────────────────────────────────────
-  const patrimonioLiquido = ativos.minus(passivos);
+  const patrimonioLiquido = ativosComBens.minus(passivos);
 
   const taxaPoupanca = receita.greaterThan(0)
     ? receita.minus(despesa).dividedBy(receita).times(100)
@@ -269,7 +280,7 @@ export function computeFinancialMetrics(
 
   // Endividamento = passivos / (ativos + passivos) * 100
   // Mede % do capital total comprometido com dívidas
-  const totalCapital = ativos.plus(passivos);
+  const totalCapital = ativosComBens.plus(passivos);
   const endividamento = totalCapital.greaterThan(0)
     ? passivos.dividedBy(totalCapital).times(100)
     : new Decimal(0);
@@ -293,7 +304,7 @@ export function computeFinancialMetrics(
   return {
     receita:           fromCentavos(receita.toNumber()),
     despesa:           fromCentavos(despesa.toNumber()),
-    ativos:            fromCentavos(ativos.toNumber()),
+    ativos:            fromCentavos(ativosComBens.toNumber()),
     ativosCents:       ativos.toDecimalPlaces(0, Decimal.ROUND_FLOOR).toNumber(),
     passivos:          fromCentavos(passivos.toNumber()),
     patrimonioLiquido: fromCentavos(patrimonioLiquido.toNumber()),
@@ -325,6 +336,7 @@ export function useFinancialMetrics(
   currentYear?: number,
   cardOpenInvoicesCents?: number,
   debtsRemainingCents?: number,
+  assetsCents = 0,
 ): UseFinancialMetricsReturn {
   // Mês civil de hoje: base da reserva, que não muda com o mês visto no topo.
   const now = new Date();
@@ -341,12 +353,13 @@ export function useFinancialMetrics(
       return computeFinancialMetrics(
         transactions ?? [], accounts, currentMonth, currentYear, cardOpenInvoicesCents, debtsRemainingCents,
         { month: todayMonth, year: todayYear },
+        assetsCents,
       );
     } catch (err) {
       logSanitizedFirebaseError('financial_metrics_compute', err);
       return null;
     }
-  }, [uid, transactions, accounts, currentMonth, currentYear, cardOpenInvoicesCents, debtsRemainingCents, todayMonth, todayYear]);
+  }, [uid, transactions, accounts, currentMonth, currentYear, cardOpenInvoicesCents, debtsRemainingCents, todayMonth, todayYear, assetsCents]);
 
   return {
     metrics,

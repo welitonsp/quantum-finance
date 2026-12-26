@@ -6,6 +6,18 @@ import { computeAccountsNetWorth, getAccountsLiabilitiesCoverage } from './accou
 const acc = (type: Account['type'], balance: number) => ({ type, balance: balance as Centavos });
 
 describe('computeAccountsNetWorth', () => {
+  it('soma os bens ao patrimônio e mantém a dívida descontada', () => {
+    const r = computeAccountsNetWorth([acc('corrente', 100000)], 0, 4000000, 20000000);
+    expect(r).toMatchObject({ totalAtivos: 201000, totalPassivos: 40000, patrimonioLiquido: 161000 });
+  });
+
+  it('não confirma o patrimônio sem a lista de bens', () => {
+    const ok = { cardsLoading: false, cardsReady: true, debtsLoading: false, debtsReady: true, hasCards: false, historyCoverage: 'complete' as const };
+    expect(getAccountsLiabilitiesCoverage({ ...ok, assetsStatus: 'loading' })).toBe('loading');
+    expect(getAccountsLiabilitiesCoverage({ ...ok, assetsStatus: 'unavailable' })).toBe('unavailable');
+    expect(getAccountsLiabilitiesCoverage({ ...ok, assetsStatus: 'ready' })).toBe('complete');
+  });
+
   it('soma faturas e dívidas ao passivo e reduz o patrimônio', () => {
     const r = computeAccountsNetWorth([acc('corrente', 250000), acc('poupanca', 1000000)], 50000, 800000);
     expect(r.totalAtivos).toBe(12500);

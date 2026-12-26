@@ -1,7 +1,7 @@
 // Forecast Engine — Deterministic, immutable, UTC-strict, float-safe
 import { todayLocalISO } from '../shared/lib/txDate';
 import type { Transaction } from '../shared/types/transaction';
-import { isIncome as isIncomeStr, isConsumptionExpense } from './transactionUtils';
+import { isIncome as isIncomeStr, isCardPixBridge, isCardRefund, isConsumptionExpense } from './transactionUtils';
 import { addCentavos, absCentavos, fromCentavos, toCentavos, type Centavos } from '../shared/types/money';
 
 // ─── Public types ─────────────────────────────────────────────────────────────
@@ -76,7 +76,7 @@ export function calculateForecast(
   const todayStr = todayLocalISO(now);
 
   // ── 1. Immutable sort (chronological) ─────────────────────────────────────
-  const sorted = [...transactions].sort((a, b) =>
+  const sorted = transactions.filter(tx => !isCardPixBridge(tx)).sort((a, b) =>
     (a.date ?? '').localeCompare(b.date ?? ''),
   );
 
@@ -86,7 +86,7 @@ export function calculateForecast(
   const groups = new Map<string, GroupEntry>();
 
   sorted.forEach(tx => {
-    if (!tx.date || tx.date > todayStr) return;
+    if (!tx.date || tx.date > todayStr || isCardRefund(tx)) return;
     const cents = txCentavos(tx);
     if (cents === null) return;
     const key = `${tx.description ?? ''}\x00${tx.type}`;
@@ -145,12 +145,15 @@ export function calculateForecast(
 
   const incomeVals:  number[] = [];
   const expenseVals: number[] = [];
+  let refunds = 0;
 
   recent.forEach(tx => {
     const v = txCentavos(tx);
     if (v === null) return;
     // Transferências e pagamentos de fatura ficam de fora (ver isConsumptionExpense).
-    if (isIncome(tx))                    incomeVals.push(v);
+    // Estorno de cartão abate o gasto, fora do filtro de valores atípicos.
+    if (isCardRefund(tx))                refunds += v;
+    else if (isIncome(tx))               incomeVals.push(v);
     else if (isConsumptionExpense(tx))   expenseVals.push(v);
   });
 
@@ -162,7 +165,7 @@ export function calculateForecast(
   const filteredExp = medExp > 0 ? expenseVals.filter(v => v <= medExp * 3) : expenseVals;
 
   const totalInc = filteredInc.reduce((a, b) => a + b, 0);
-  const totalExp = filteredExp.reduce((a, b) => a + b, 0);
+  const totalExp = filteredExp.reduce((a, b) => a + b, 0) - refunds;
 
   const netRunRate = Math.round((totalInc - totalExp) / 30);
 

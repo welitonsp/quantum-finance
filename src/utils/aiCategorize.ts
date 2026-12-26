@@ -3,22 +3,21 @@ import { GeminiService } from '../features/ai-chat/GeminiService';
 import type { Transaction } from '../shared/types/transaction';
 import { CATEGORY_KEYWORDS } from '../shared/data/categoryKeywords';
 import type { UserCategoryRule } from '../hooks/useCategoryRules';
+import { categoryFromUserRules, fitsType, normalizeCategoryText } from './userCategoryRules';
+import type { CategoryTypeLookup } from './categoryDirection';
 import { logSanitizedFirebaseError } from '../shared/lib/firebaseErrorHandling';
+
+export { normalizeCategoryText };
 
 // ─── Deterministic categorization (no external AI) ───────────────────────────
 
-/**
- * Forma normalizada usada para casar regras e histórico. Regras do usuário são
- * comparadas com `includes` sobre este texto, então uma palavra-chave só casa
- * se for um trecho desta forma (sem dígitos nem pontuação).
- */
-export const normalizeCategoryText = (text: string): string =>
-  text
-    .toLowerCase()
-    .replace(/\d+/g, '')
-    .replace(/[^\w\s]/g, '')
-    .trim();
-
+/** Categoria pelo dicionário de palavras-chave, para um texto já normalizado. */
+function categoryFromKeywords(normalized: string): string | undefined {
+  for (const [category, keywords] of Object.entries(CATEGORY_KEYWORDS)) {
+    if (keywords.some(kw => normalized.includes(kw.toLowerCase()))) return category;
+  }
+  return undefined;
+}
 
 function topCategory(catMap: Map<string, number>): string {
   let top = '';
@@ -37,27 +36,24 @@ function topCategory(catMap: Map<string, number>): string {
 export function categorizeTransaction(
   description: string,
   history: Transaction[],
-  userRules: UserCategoryRule[] = []
+  userRules: UserCategoryRule[] = [],
+  /** Tipo do lançamento: a sugestão só usa categoria do mesmo lado (receita ou despesa). */
+  type?: string,
+  /** Tipo das categorias da pessoa; sem ele, valem só os tipos das categorias padrão. */
+  lookup?: CategoryTypeLookup,
 ): string | undefined {
   if (!description?.trim()) return undefined;
   const normalized = normalizeCategoryText(description);
   if (!normalized) return undefined;
 
   // FIX P0.1: Regras do usuário > histórico > dicionário
-  if (userRules.length > 0) {
-    for (const rule of userRules) {
-      for (const kw of rule.keywords) {
-        if (normalized.includes(kw.toLowerCase())) {
-          return rule.category;
-        }
-      }
-    }
-  }
+  const byRule = categoryFromUserRules(description, type, userRules, lookup);
+  if (byRule) return byRule;
 
   // Build frequency map in one pass — O(n)
   const freq = new Map<string, Map<string, number>>();
   for (const tx of history) {
-    if (!tx.description || !tx.category) continue;
+    if (!tx.description || !tx.category || !fitsType(tx.category, type, lookup)) continue;
     const key = normalizeCategoryText(tx.description);
     if (!key) continue;
     let catMap = freq.get(key);
@@ -77,13 +73,8 @@ export function categorizeTransaction(
   }
 
   // 3. Keyword fallback
-  for (const [category, keywords] of Object.entries(CATEGORY_KEYWORDS)) {
-    for (const kw of keywords) {
-      if (normalized.includes(kw.toLowerCase())) return category;
-    }
-  }
-
-  return undefined;
+  const byKeyword = categoryFromKeywords(normalized);
+  return byKeyword && fitsType(byKeyword, type, lookup) ? byKeyword : undefined;
 }
 
 /**
@@ -147,7 +138,7 @@ export interface CategoryRuleSuggestion {
   example: string;
   /** Quantos lançamentos com essa descrição estão em Diversos ou sem categoria. */
   uncategorizedCount: number;
-  /** Categoria mais usada nos lançamentos já classificados com essa descrição, se houver. */
+  /** Mais usada nos lançamentos já classificados com essa descrição; sem histórico, a do dicionário. */
   suggestedCategory?: string;
 }
 
@@ -254,6 +245,7 @@ export function suggestCategoryRules(
         suggestedCategory = category;
       }
     }
+    suggestedCategory ??= categoryFromKeywords(keyword);
     suggestions.push({
       keyword,
       example: group.example,

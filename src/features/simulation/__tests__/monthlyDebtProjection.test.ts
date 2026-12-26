@@ -55,6 +55,12 @@ describe('Monte Carlo mensal — dívidas com prazo', () => {
     expect(simulate({ despesaFixaCents: 100_000 }).p50Final).toBe(9_600_000);
   });
 
+  it('prestação que diminui (SAC) cai um pouco a cada mês', () => {
+    const result = simulate({ debtPaymentTerms: [{ paymentCents: 100_000, remainingMonths: 3, monthlyDecreaseCents: 10_000 }] });
+    // 100.000 + 90.000 + 80.000 em vez de 300.000
+    expect(result.p50Final).toBe(12_000_000 - 270_000);
+  });
+
   it('não lança termo encerrado', () => {
     expect(simulate({ debtPaymentTerms: [{ paymentCents: 100_000, remainingMonths: 0 }] }).p50Final)
       .toBe(12_000_000);
@@ -256,5 +262,22 @@ describe('Monte Carlo mensal — dimensões válidas', () => {
     expect(result.chartData).toHaveLength(61);
     expect(result.p50Final).toBe(30_000_000);
     expect(result.probabilidadeSobrevivencia).toBe(100);
+  });
+});
+
+describe('Monte Carlo mensal — despesa fixa no cartão (lote F)', () => {
+  it('"Reduzir gastos" corta a assinatura futura no cartão, mas não a cobrança já na fatura', () => {
+    const base = {
+      receitaMensalCents: 0, meses: 2,
+      cardInvoicePayments: [{ month: 1, paymentCents: 10_000 }], // já lançada: devida
+      adjustableCardPayments: [{ month: 2, paymentCents: 10_000 }], // próxima ocorrência
+    };
+    const semCorte = simulate(base);
+    postMessage.mockClear();
+    const comCorte = simulate({ ...base, corteDespesasBps: 2_000 });
+    expect(semCorte.chartData[1]?.p50).toBe(-10_000);
+    expect(comCorte.chartData[1]?.p50).toBe(-10_000);
+    expect(semCorte.chartData[2]?.p50).toBe(-20_000);
+    expect(comCorte.chartData[2]?.p50).toBe(-18_000);
   });
 });

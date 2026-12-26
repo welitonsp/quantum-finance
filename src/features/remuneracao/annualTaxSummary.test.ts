@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Centavos } from '../../shared/types/money';
 import type { AnnualPayroll } from './parseRhnetAnnual';
+import { suggestEarningType } from './annualEarningsComposition';
 import {
   annualTaxSummary, annualTaxSummaryCsv, suggestIncomeTaxClassification, suggestIncomeTaxType, suggestTaxClassification,
   suggestTaxDeductionType,
@@ -25,6 +26,18 @@ const payroll: AnnualPayroll = {
 };
 
 describe('resumo anual para o Imposto de Renda', () => {
+  it.each(['13,5%', '13.50 %', '0,13%', '13,13%', '13%', '13 dias'])('não interpreta %s como 13º', (suffix) => {
+    expect(suggestTaxDeductionType(`IRRF ${suffix}`)).toBe('withheld');
+    expect(suggestEarningType(`Vencimento ${suffix}`)).toBe('regular');
+    expect(suggestIncomeTaxType(`Vencimento ${suffix}`)).toBe('taxable');
+  });
+
+  it('preserva a indicação explícita de 13º junto do percentual', () => {
+    expect(suggestTaxDeductionType('IRRF 13,5% sobre 13º salário')).toBe('withheldDecimo');
+    expect(suggestEarningType('13º salário 13,5%')).toBe('decimo');
+    expect(suggestIncomeTaxType('13º salário 13,5%')).toBeNull();
+  });
+
   it('reconhece imposto retido, previdência, saúde e pensão pelo nome sem confundir com 13º de provento', () => {
     expect(suggestTaxDeductionType('IRRF')).toBe('withheld');
     expect(suggestTaxDeductionType('Imposto de Renda Retido')).toBe('withheld');
@@ -104,7 +117,9 @@ it('SC Cosit 101/2024: só sugere custeio militar com destinação identificada'
   expect(suggestTaxDeductionType('SPSM-GO inatividade e pensões militares')).toBe('officialPension');
   expect(suggestTaxDeductionType('Proteção social - pensão militar')).toBe('officialPension');
   for (const name of ['SPSM', 'Proteção social', 'SPSM GOIASPREV', 'SPSM assistência social',
-    'SPSM saúde', 'SPSM inatividade e saúde', 'Estorno SPSM pensões militares']) {
+    'SPSM saúde', 'SPSM inatividade e saúde', 'Estorno SPSM pensões militares',
+    'SPSM sem custeio de inatividade', 'SPSM não destinado a pensão militar', 'SPSM exceto inatividade',
+    'SPSM inatividade patronal', 'SPSM inatividade VGBL', 'SPSM inatividade reembolso']) {
     expect(suggestTaxDeductionType(name)).toBeNull();
   }
   expect(suggestTaxDeductionType('SPSM pensão alimentícia')).toBe('alimony');

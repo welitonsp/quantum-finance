@@ -111,7 +111,7 @@ export default function RuleFromEditPrompt({ offer, transactions, rules = [], on
           onChange={e => { setText(e.target.value); setError(null); }}
           className="w-full bg-quantum-bg border border-quantum-border rounded-xl px-3 py-2.5 text-sm text-quantum-fg"
         />
-        <p className="text-[11px] text-quantum-fgMuted mt-1">Pode encurtar para pegar variações, como “uber” em vez de “uber trip”.</p>
+        <p className="text-xs text-quantum-fgMuted mt-1">Pode encurtar para pegar variações, como “uber” em vez de “uber trip”.</p>
 
         {replaces && (
           <p className="text-xs text-amber-500 mt-3">

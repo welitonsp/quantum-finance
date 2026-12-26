@@ -347,7 +347,7 @@ export default function TransferForm({ uid, accounts, onClose, initialValues }: 
               type="submit"
               ref={submitRef}
               disabled={(!canSubmit && !retry) || isSubmitting || saved}
-              className="w-full flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-semibold transition-colors duration-200 bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-50 disabled:cursor-not-allowed"
+              className="w-full flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-semibold transition-colors duration-200 bg-quantum-accent hover:bg-quantum-accent/90 text-[var(--q-on-accent)] disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {saved ? (
                 <><CheckCircle className="w-4 h-4" />Transferência registrada!</>

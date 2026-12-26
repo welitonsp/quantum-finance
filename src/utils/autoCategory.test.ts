@@ -10,13 +10,14 @@ describe('autoCategorize — motor de regras', () => {
 
   it('categoriza por palavras-chave base (case-insensitive)', () => {
     expect(autoCategorize('SUPERMERCADO PÃO DE AÇÚCAR')).toBe('Alimentação');
-    expect(autoCategorize('iFood * pedido')).toBe('Restaurantes');
-    expect(autoCategorize('Uber Trip 34a')).toBe('Transporte');
-    expect(autoCategorize('Posto Shell')).toBe('Transporte');
-    expect(autoCategorize('Netflix.com')).toBe('Assinaturas');
-    expect(autoCategorize('SPOTIFY BR')).toBe('Assinaturas');
+    expect(autoCategorize('iFood * pedido')).toBe('Delivery');
+    expect(autoCategorize('Uber Trip 34a')).toBe('Transporte por app');
+    expect(autoCategorize('Posto Shell')).toBe('Combustível');
+    expect(autoCategorize('Netflix.com')).toBe('Streaming');
+    expect(autoCategorize('SPOTIFY BR')).toBe('Streaming');
     expect(autoCategorize('IOF sobre operação')).toBe('Tarifas Bancárias');
-    expect(autoCategorize('IPVA 2026')).toBe('Impostos/Taxas');
+    expect(autoCategorize('IPVA 2026')).toBe('IPVA e licenciamento');
+    expect(autoCategorize('IPTU 2026')).toBe('Impostos/Taxas');
     expect(autoCategorize('ENEL CONTA DE ENERGIA')).toBe('Contas da Casa');
   });
 
@@ -37,18 +38,18 @@ describe('autoCategorize — motor de regras', () => {
 
   it('cai nas regras base quando as regras do utilizador não casam', () => {
     const rules = [{ keywords: ['cripto'], category: 'Investimento' }];
-    expect(autoCategorize('Uber *trip', rules)).toBe('Transporte');
+    expect(autoCategorize('Uber *trip', rules)).toBe('Transporte por app');
   });
 
   it('lida com regra do utilizador sem keywords sem explodir', () => {
     const rules = [{ keywords: [] as string[], category: 'Vazio' }];
-    expect(autoCategorize('Uber *trip', rules)).toBe('Transporte');
+    expect(autoCategorize('Uber *trip', rules)).toBe('Transporte por app');
   });
 
   it('não casa substrings espúrias (as regras base usam includes — documenta o comportamento real)', () => {
     // Comportamento atual: includes('posto') casa em "postoxy" também.
     // Este teste documenta o comportamento para não regredir sem querer.
     expect(autoCategorize('postoxy lanches')).toBe('Restaurantes'); // ordem das regras importa
-    // 'Restaurantes' vem antes de 'Transporte' e tem 'lanches'
+    // 'Restaurantes' vem antes de 'Combustível' e tem 'lanches'
   });
 });

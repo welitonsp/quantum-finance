@@ -23,6 +23,37 @@ interface Entry {
   channel: RealtimeChannel;
   onChange: Set<() => void>;
   onSubscribed: Set<() => void>;
+  cancelPending: () => void;
+}
+
+/**
+ * Intervalo mínimo entre dois avisos de mudança do mesmo canal. O banco emite um
+ * evento por linha: sem isto, importar 1.000 lançamentos recarregava as contas
+ * 1.000 vezes seguidas, a ponto de o navegador recusar novas consultas.
+ */
+export const CHANGE_BURST_MS = 400;
+
+/** Avisa na hora e, numa rajada, no máximo uma vez por intervalo, sem perder o último evento. */
+function coalesceBurst(run: () => void): { fire: () => void; cancel: () => void } {
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let pending = false;
+  const open = (): void => {
+    timer = setTimeout(() => {
+      timer = null;
+      if (!pending) return;
+      pending = false;
+      open();
+      run();
+    }, CHANGE_BURST_MS);
+  };
+  return {
+    fire: () => {
+      if (timer !== null) { pending = true; return; }
+      open();
+      run();
+    },
+    cancel: () => { if (timer !== null) clearTimeout(timer); timer = null; pending = false; },
+  };
 }
 
 const registry = new Map<string, Entry>();
@@ -35,9 +66,10 @@ export function subscribeSharedChannel(
 ): () => void {
   let entry = registry.get(name);
   if (!entry) {
-    const created: Entry = { channel: undefined as unknown as RealtimeChannel, onChange: new Set(), onSubscribed: new Set() };
+    const created: Entry = { channel: undefined as unknown as RealtimeChannel, onChange: new Set(), onSubscribed: new Set(), cancelPending: () => undefined };
     let channel = getSupabase().channel(name);
-    const fire = () => { created.onChange.forEach((fn) => fn()); };
+    const { fire, cancel } = coalesceBurst(() => { created.onChange.forEach((fn) => fn()); });
+    created.cancelPending = cancel;
     for (const w of watches) {
       const where = { schema: 'public', table: w.table, ...(w.filter ? { filter: w.filter } : {}) };
       channel = w.insertUpdateOnly
@@ -64,6 +96,7 @@ export function subscribeSharedChannel(
     if (subscribed) current.onSubscribed.delete(subscribed);
     if (current.onChange.size === 0 && registry.get(name) === current) {
       registry.delete(name);
+      current.cancelPending();
       void getSupabase().removeChannel(current.channel);
     }
   };

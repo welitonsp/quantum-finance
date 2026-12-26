@@ -27,7 +27,6 @@ const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 const notify = vi.hoisted(() => vi.fn());
 
 vi.mock('../../shared/api/supabase/client', () => ({ getSupabase: () => ({ rpc: sb.rpc, from: sb.from }) }));
-vi.mock('../../shared/config/backend', () => ({ DATA_BACKEND: 'supabase' }));
 vi.mock('../../hooks/supabase/useSupabaseTable', () => ({
   notifyLocalChange: notify,
   tableChannelName: (table: string, uid: string) => `${table}:${uid}`,
@@ -160,6 +159,18 @@ describe('Dívidas · lote C — histórico com desfazer', () => {
     await waitFor(() => expect(sb.rpc).toHaveBeenCalledWith('undo_debt_payment', { p_payment_id: 'p1' }));
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Pagamento desfeito. O valor voltou ao saldo.'));
     await waitFor(() => expect(within(list).getAllByText('Desfeito')).toHaveLength(1));
+  });
+
+  it('avisa quando o lançamento criado com o pagamento também saiu', async () => {
+    sb.limit
+      .mockResolvedValueOnce({ data: [row()], error: null })
+      .mockResolvedValueOnce({ data: [row({ undone_at: '2026-12-11T00:00:00Z' })], error: null });
+    sb.rpc.mockResolvedValue({ data: { remaining_cents: 1000000, paid_installments: 4, active: true, transaction_removed: true }, error: null });
+    render(<DebtPaymentHistory uid="u1" debtId="d1" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Ver pagamentos' }));
+    fireEvent.click(await screen.findByRole('button', { name: /Desfazer pagamento de/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar' }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Pagamento desfeito. O valor voltou ao saldo e o lançamento criado com ele foi excluído.'));
   });
 
   it('com o histórico aberto, recarrega quando o saldo da dívida muda', async () => {

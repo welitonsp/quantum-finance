@@ -72,6 +72,16 @@ beforeEach(() => {
 });
 
 describe('mapeamento', () => {
+  it('preserva duas cotas anônimas distintas sem atribuí-las a membros ativos', () => {
+    const share = { user_id: null, display_name: 'Conta excluída', amount_cents: 500, paid: true, paid_at: null };
+    const expense = mapExpenseRow(expenseRow({
+      payer_id: null, payer_display_name: 'Conta excluída', group_expense_shares: [share, share],
+    }));
+    expect(expense.payerUid).toBeTruthy();
+    expect(new Set(expense.shares.map(s => s.uid)).size).toBe(2);
+    expect(expense.shares.reduce((sum, s) => sum + s.amountCents, 0)).toBe(expense.totalCents);
+  });
+
   it('grupo traz membros e uids a partir de group_members', () => {
     const g = mapGroupRow(groupRow());
     expect(g.ownerUid).toBe(OWNER);

@@ -1,5 +1,5 @@
 import type { AnnualPayroll } from './parseRhnetAnnual';
-import { annualEarningsComposition, earningTypeOf, type EarningChoices } from './annualEarningsComposition';
+import { annualEarningsComposition, decimoNames as decimo, earningTypeOf, type EarningChoices } from './annualEarningsComposition';
 import { formatPayrollReportMoney } from './annualPayrollReport';
 
 export const taxDeductionTypes = [
@@ -44,7 +44,6 @@ export const taxDeductionTypeOf = (choices: TaxDeductionChoices, index: number):
 };
 
 const fold = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toUpperCase().replace(/\s+/g, ' ').trim();
-const decimo = /(?<!\bART(?:IGO)?\.?|\bLEI|\bINC(?:ISO)?\.?)(?:^|[^\d/])13(?:º|ª|O)?(?![\d/])(?!\s*(?:(?:ANOS?|DIAS?|HORAS?|MES(?:ES)?)\b|%))|DECIMO TERCEIRO|NATALINA/;
 const withheld = /\bIRRF\b|\bI\.? ?R\.? ?R\.? ?F\b|\bIR\b|\bI\.R\.|IMPOSTO (?:DE )?RENDA/;
 const alimony = /PENSAO ALIMENT|ALIMENTOS/;
 const privatePension = /FUNPRESP|PREVCOM|PREV(?:IDENCIA)?\.? ?COMPLEMENTAR|PREVIDENCIA PRIVADA/;
@@ -92,8 +91,11 @@ export function suggestTaxDeductionType(description: string): Exclude<TaxDeducti
   if (alimony.test(name)) return 'alimony';
   // SC Cosit 101/2024, itens 17 e 18. A sigla, sozinha, não identifica a destinação.
   if (militaryProtection.test(name)) {
+    // Menção negada ou parcela de outra natureza exige conferência manual.
+    if (/\b(?:SEM|NAO|EXCETO|EXCLUID[OA]S?|PATRONAL|PATRONAIS|PATROCINADOR[A]?|EMPREGADOR[A]?|VGBL)\b/.test(name) ||
+      /REEMBOLS|ESTORN|DEVOL|CANCEL/.test(name)) return null;
     if (!militaryFunding.test(name) || health.test(name) || association.test(name) ||
-      privatePension.test(name) || other.test(name) || /ASSIST|FUNERAL|ESTORNO|DEVOLUCAO/.test(name)) return null;
+      privatePension.test(name) || other.test(name) || /ASSIST|FUNERAL/.test(name)) return null;
     return 'officialPension';
   }
   if (privatePension.test(name)) return 'privatePension';

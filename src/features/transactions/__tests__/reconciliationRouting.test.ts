@@ -22,19 +22,6 @@ vi.mock('../../../shared/services/FirestoreService', () => ({
   FirestoreService: { updateTransactionWithHistory: mockUpdateTransactionWithHistory },
 }));
 
-// Firebase — necessário para módulos no chain de importação do ImportButton
-vi.mock('firebase/firestore', () => ({
-  collection:      vi.fn(),
-  doc:             vi.fn(),
-  updateDoc:       vi.fn(),
-  addDoc:          vi.fn(),
-  getDoc:          vi.fn(),
-  serverTimestamp: vi.fn(() => ({ _serverTimestamp: true })),
-  deleteField:     vi.fn(() => ({ _deleteField: true })),
-}));
-
-vi.mock('../../../shared/api/firebase/index', () => ({ db: { _isMock: true }, functions: { _isMock: true } }));
-
 // Módulos com side effects que não são exercidos pelo path de teste
 vi.mock('../../../shared/lib/useParserWorker', () => ({ useParserWorker: vi.fn() }));
 vi.mock('../../../utils/aiCategorize', () => ({
@@ -99,7 +86,7 @@ describe('processResolvedImportBatch — roteamento de reconciliação', () => {
         category:             'Moradia',
         reconciliationStatus: 'reconciled',
         reconciliationSource: 'import',
-        reconciledAt:         { _serverTimestamp: true },
+        reconciledAt:         expect.any(String),
         reconciledBy:         uid,
       }),
       expect.objectContaining({ origin: 'reconcile' }),
@@ -216,7 +203,7 @@ describe('processResolvedImportBatch — roteamento de reconciliação', () => {
     expect(updatePayload).toEqual(expect.objectContaining({
       reconciliationStatus: 'reconciled',
       reconciliationSource: 'import',
-      reconciledAt:         { _serverTimestamp: true },
+      reconciledAt:         expect.any(String),
       reconciledBy:         uid,
     }));
 

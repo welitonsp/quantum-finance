@@ -95,7 +95,9 @@ function coerceCents(v: unknown): number | undefined {
 function mapSlots(raw: unknown): Slots {
   const r = (raw ?? {}) as Record<string, unknown>;
   const slots: Slots = {};
-  if (typeof r['description'] === 'string') slots['description'] = r['description'];
+  // O nome da pessoa é ocultado antes do envio; o marcador não pode virar descrição.
+  const description = typeof r['description'] === 'string' ? r['description'].split('[NOME]').join('').trim() : '';
+  if (description) slots['description'] = description;
   if (typeof r['category'] === 'string') slots['category'] = r['category'];
   if (typeof r['cardId'] === 'string') slots['cardId'] = r['cardId'];
   if (typeof r['debtId'] === 'string') slots['debtId'] = r['debtId'];
@@ -144,7 +146,7 @@ export function createGeminiIntentClassifier(transport: LlmTransport): IntentCla
 }
 
 /**
- * Classificador de produção: usa o callable `chatWithQuantumAI` como transporte.
+ * Classificador de produção: usa a operação `chatWithQuantumAI` como transporte.
  * ⚠️ Requer validação com emulator antes de ligar no chat (ver docs/AI_TOOL_ROUTER.md §7.2).
  */
 export const geminiIntentClassifier: IntentClassifier = createGeminiIntentClassifier(
