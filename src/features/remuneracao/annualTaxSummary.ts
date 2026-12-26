@@ -117,6 +117,50 @@ export function suggestTaxClassification(payroll: AnnualPayroll, current: TaxCla
   return { choices, suggested };
 }
 
+/** Totais sem identificadores, somente para competências consecutivas desde janeiro. */
+function forecastHistory(payroll: AnnualPayroll, earnings: EarningChoices, deductions: TaxDeductionChoices, income: IncomeTaxChoices) {
+  if (payroll.months.length !== 12) return {};
+  const history = [];
+  for (const [i, month] of payroll.months.entries()) {
+    if (month.payment === 'não liberado' || (!month.gross && !month.discounts)) {
+      if (month.gross || month.discounts) return {};
+      continue;
+    }
+    if (i !== history.length) return {};
+    let gross = 0, discounts = 0, taxableIncomeCents = 0, regularCents = 0, withholdingCents = 0, officialPensionCents = 0;
+    for (const [index, row] of payroll.rubrics.entries()) {
+      const value = row.months[i] ?? 0;
+      if (!Number.isSafeInteger(value) || value < 0) return {};
+      if (!value) continue;
+      if (row.nature === 'Desconto') {
+        discounts += value;
+        const type = taxDeductionTypeOf(deductions, index);
+        if (type === 'pending') return {};
+        if (type === 'withheld') withholdingCents += value;
+        if (type === 'officialPension') officialPensionCents += value;
+      } else {
+        gross += value;
+        const kind = earningTypeOf(earnings, index);
+        if (kind === 'decimo') continue;
+        const type = incomeTaxTypeOf(income, index);
+        if (kind === 'pending' || type === 'pending') return {};
+        if (type === 'taxable') {
+          taxableIncomeCents += value;
+          if (kind === 'regular') regularCents += value;
+        }
+      }
+    }
+    if (gross !== month.gross || discounts !== month.discounts) return {};
+    history.push({ month: i + 1, taxableIncomeCents, regularCents, withholdingCents, officialPensionCents });
+  }
+  if (!history.length || history.length === 12) return {};
+  for (const row of payroll.rubrics) {
+    if (row.months.length !== 12 || row.months.some((v, i) => i >= history.length && v) ||
+        row.months.reduce<bigint>((sum, v) => sum + BigInt(v ?? 0), 0n) !== BigInt(row.total)) return {};
+  }
+  return { forecastHistory: history };
+}
+
 export function annualTaxSummary(
   payroll: AnnualPayroll, earnings: EarningChoices, deductions: TaxDeductionChoices, incomeChoices: IncomeTaxChoices = {},
 ) {
@@ -141,6 +185,7 @@ export function annualTaxSummary(
   const decimoTotal = composition.totals.decimo;
   if (income.taxable + income.exempt + income.pending !== composition.gross - decimoTotal) return null;
   return {
+    ...forecastHistory(payroll, earnings, deductions, incomeChoices),
     year: payroll.year,
     monthsToCheck: payroll.months.flatMap((month, i) =>
       month.payment === 'não liberado' || (!month.gross && !month.discounts) ? [i + 1] : []),
