@@ -18,6 +18,28 @@ describe('AnnualAdjustmentPanel', () => {
     expect(screen.queryByText('Imposto devido no ano')).not.toBeInTheDocument();
   });
 
+  it('HT08 · permite corrigir exclusões após reduzir a renda e mantém a retenção pendente visível', () => {
+    render(<AnnualAdjustmentPanel />);
+    const other = 'Outros rendimentos isentos ou exclusivos (sem o 13º e sem valores já informados)';
+    const excluded = 'Desses outros rendimentos, quanto a lei deixa fora';
+    const dividend = 'Retenção de 10% sobre dividendos';
+    type('Rendimentos tributáveis no ano (sem o 13º)', '120.000,00');
+    type(other, '780.000,00');
+    type(excluded, '300.000,00');
+    type(dividend, '10.000,00');
+    fireEvent.click(screen.getByLabelText('Conferi o que fica fora e quero a estimativa'));
+    expect(screen.getByText(/Ela não entrou no saldo/)).toBeInTheDocument();
+    expect(screen.getByText('Resultado parcial.')).toBeInTheDocument();
+
+    type(other, '200.000,00');
+    expect(screen.getByLabelText(excluded)).toBeInTheDocument();
+    type(excluded, '0,00');
+    expect(screen.getByText(/Ela não entrou no saldo/)).toBeInTheDocument();
+    type(dividend, '0,00');
+    expect(screen.queryByText(/Ela não entrou no saldo/)).not.toBeInTheDocument();
+    expect(screen.getByText('Imposto devido no ano')).toBeInTheDocument();
+  });
+
   it('compara modalidades e mostra o saldo a pagar (vetor A26-03)', () => {
     render(<AnnualAdjustmentPanel />);
     type('Rendimentos tributáveis no ano (sem o 13º)', '100.000,00');
