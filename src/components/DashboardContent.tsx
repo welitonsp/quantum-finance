@@ -1,22 +1,13 @@
-import { useMemo, useCallback, useEffect, useState, lazy, Suspense } from 'react';
+import { useMemo, useCallback, useEffect, useState, lazy, Suspense, type ComponentProps } from 'react';
 import { motion } from 'framer-motion';
 import {
   AlertTriangle,
-  CheckCircle2, Activity, Landmark, Info, Target,
+  CheckCircle2, Activity, Target,
 } from 'lucide-react';
 
 import { useNavigation } from '../contexts/NavigationContext';
-import { usePrivacy } from '../contexts/PrivacyContext';
-import { PrivateMoneyWorkspace } from './PrivateMoneyWorkspace';
 import { useDashboardData } from '../hooks/useFinancialData';
-import ProactiveBriefing from './ProactiveBriefing';
 import OneTouchActionsCard from './OneTouchActionsCard';
-// Widgets analíticos pesados (gráficos) — code-split via lazy; só carregam ao expandir
-// as seções recolhíveis "Saúde Financeira & Insights" / "Análises & Projeções" (PR 8).
-const ForecastWidget   = lazy(() => import('./ForecastWidget'));
-const SurvivalHeatmap  = lazy(() => import('./SurvivalHeatmap'));
-const WealthKPIs       = lazy(() => import('./WealthKPIs'));
-const DashboardCharts  = lazy(() => import('./DashboardCharts'));
 import {
   calcStatus,
   calculateBudgetAlerts,
@@ -24,50 +15,59 @@ import {
 } from '../utils/dashboardUtils';
 import { useForecast } from '../hooks/useForecast';
 import { useBudgets } from '../hooks/useBudgets';
-const BudgetWidget     = lazy(() => import('./BudgetWidget'));
-import { IntelStrip } from './IntelStrip';
 import { pendingRecurringIncomeCents } from '../lib/recurringIncome';
-import KPICards from './KPICards';
 import type { Transaction, ModuleBalances, CategoryDataPoint, Account, RecurringTask } from '../shared/types/transaction';
 import { fromCentavos, toCentavos, type Centavos } from '../shared/types/money';
 import { getTransactionAbsCentavos, isExpense, isIncome, isInvestmentMovement } from '../utils/transactionUtils';
 import { useFinancialMetrics } from '../hooks/useFinancialMetrics';
 import type { CreditCardWithMetrics } from '../shared/types/transaction';
-import QuantumInsights from './QuantumInsights';
-import QuantumCopilotCards from './QuantumCopilotCards';
 import { useQuantumCopilot } from '../hooks/useQuantumCopilot';
 import { useScoreHistory } from '../hooks/useScoreHistory';
 import { computeHealthScore, heroStatusFromScore } from '../lib/healthScore';
-const FinancialHealthScore = lazy(() => import('./FinancialHealthScore'));
-import WeeklyCashflowWidget from './WeeklyCashflowWidget';
 import { useWeeklyCashflow } from '../hooks/useWeeklyCashflow';
-const TimelineWidget   = lazy(() => import('./TimelineWidget'));
-import { toCentavos as toBalanceCents } from '../shared/schemas/financialSchemas';
-// EconomyChallengeWidget/GoalsPanel — code-split via lazy (reduz o bundle eager do
-// dashboard, mesmo padrão dos widgets analíticos acima; P2 hardening — listeners).
-const EconomyChallengeWidget = lazy(() => import('./EconomyChallengeWidget'));
-const GoalsPanel = lazy(() => import('./GoalsPanel'));
-import AnomalyAlerts from './AnomalyAlerts';
 import CentroComandoWidget from './CentroComandoWidget';
 import { cardsWithUnconfirmedInvoicePayments, hasUnconfirmedCurrentInvoiceTotal, projectCardInvoices } from '../lib/cardProjection';
 import { todayLocalISO } from '../shared/lib/txDate';
 import { DashboardSection, Spinner } from '../shared/components/ui';
-import type { TimeRange } from '../hooks/useFinancialData';
 import type { UserCategory } from '../shared/schemas/categorySchemas';
 import { DashboardHero } from './dashboard/DashboardHero';
-import { useSpendingPower } from '../hooks/useSpendingPower';
+import { onlyReserveAccounts, reserveCents, useSpendingPower } from '../hooks/useSpendingPower';
 import { buildForecastEvents } from '../features/simulation/forecastMonteCarlo';
 import { SpendingPowerBadge } from './dashboard/SpendingPowerBadge';
 import { DailyBriefingCard, type BudgetProposalPresentation } from './dashboard/DailyBriefingCard';
 import { ActionConfirmationSheet } from '../features/ai-agent/ActionConfirmationSheet';
 import { useAgentAction } from '../hooks/useAgentAction';
 import type { ActionProposal } from '../shared/schemas/agentSchemas';
+import { SpendingPaceCard } from './dashboard/SpendingPaceCard';
+import { RecentTransactionsCard } from './dashboard/RecentTransactionsCard';
+import { buildSpendingPace } from '../lib/spendingPace';
+import { usePayrollPayments } from '../features/remuneracao/usePayrollReference';
 import { UpcomingEventsStrip } from './dashboard/UpcomingEventsStrip';
-import { ScoreHeroCard } from './dashboard/ScoreHeroCard';
+import { OverdueBillsNotice } from '../features/bills/OverdueBillsNotice';
+import { MonthCloseNotice } from '../features/home/MonthCloseNotice';
+import { StaleStatementsNotice } from '../features/home/StaleStatementsNotice';
+import type { StatementSource } from '../features/home/model/staleStatements';
+import type { UserCategoryRule } from '../hooks/useCategoryRules';
+import { DashboardHealth } from './dashboard/DashboardHealth';
+import { DashboardProjections, type ProjectionPart } from './dashboard/DashboardProjections';
+import { itemVariants } from './dashboard/motionVariants';
+import {
+  budgetCoverageNoticeFor, cashForecastNoticeFor, challengeCoverageNoticeFor, copilotCoverageNoticeFor, dailyBriefingNoticeFor,
+  healthCoverageNoticeFor, spendingPowerNoticeFor, weeklyHistoryNoticeFor, weeklyRecurringNoticeFor,
+  type HistoryCoverage, type SourceStatus,
+} from './dashboard/dashboardNotices';
 import { CrisisModeCard } from './dashboard/CrisisModeCard';
-import { PatrimonioHeroCard } from './dashboard/PatrimonioHeroCard';
+// EconomyChallengeWidget/GoalsPanel — code-split via lazy (reduz o bundle eager do
+// dashboard, mesmo padrão dos widgets analíticos acima; P2 hardening — listeners).
+const EconomyChallengeWidget = lazy(() => import('./EconomyChallengeWidget'));
+const GoalsPanel = lazy(() => import('./GoalsPanel'));
+const ImportButton = lazy(() => import('../features/transactions/ImportButton'));
+
+/** Partes da tela Hoje. Cada uma é uma página com aba e endereço próprios. */
+export type DashboardView = 'resumo' | 'metas' | 'saude' | 'projecoes';
 
 interface Props {
+  view?: DashboardView;
   user: { uid: string } | null;
   transactions: Transaction[];
   allTransactions: Transaction[];
@@ -94,18 +94,22 @@ interface Props {
   totalFaturaCents: Centavos;
   /** Saldo restante das dívidas ativas (módulo Dívidas), em centavos. */
   debtsRemainingCents?: Centavos;
+  assetsCents?: Centavos;
   /** true quando o saldo é o de caixa de hoje (cash_position); a fatura aberta ainda vai sair dele. */
   saldoIsCash?: boolean;
   cashForecastBalanceReady?: boolean;
-  spendingCommitmentsStatus?: 'loading' | 'unavailable' | 'ready';
-  creditCardScheduleStatus?: 'loading' | 'unavailable' | 'ready';
-  recurringStatus?: 'loading' | 'unavailable' | 'ready';
-  healthDebtStatus?: 'loading' | 'unavailable' | 'ready';
+  spendingCommitmentsStatus?: SourceStatus;
+  creditCardScheduleStatus?: SourceStatus;
+  recurringStatus?: SourceStatus;
+  healthDebtStatus?: SourceStatus;
   monthlyTotalsStatus?: 'partial' | 'unavailable' | undefined;
   briefingAllowed?: boolean;
-  historyCoverage?: 'loading' | 'partial' | 'filtered' | 'unavailable' | 'complete';
+  historyCoverage?: HistoryCoverage;
   historyLoadingMore?: boolean;
   onLoadMoreHistory?: () => Promise<void>;
+  /** Importa o extrato (mesmo fluxo de Movimentações); liga o botão do aviso de extrato atrasado. */
+  onBatchImport?: ComponentProps<typeof ImportButton>['onImportTransactions'];
+  userRules?: UserCategoryRule[];
 }
 
 const PERIOD_FORMATTER = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' });
@@ -116,19 +120,8 @@ const containerVariants = {
   visible: { opacity: 1, transition: { staggerChildren: 0.15, delayChildren: 0.1 } },
 };
 
-const itemVariants = {
-  hidden:  { opacity: 0, y: 30 },
-  visible: { opacity: 1, y: 0, transition: { type: 'spring' as const, stiffness: 80, damping: 15 } },
-};
-
-const TIME_RANGE_LABELS: { value: TimeRange; label: string }[] = [
-  { value: '7d',  label: '7 dias'  },
-  { value: '30d', label: '30 dias' },
-  { value: '90d', label: '90 dias' },
-  { value: 'all', label: 'Tudo'    },
-];
-
 export default function DashboardContent({
+  view = 'resumo',
   user,
   transactions,
   allTransactions,
@@ -144,6 +137,7 @@ export default function DashboardContent({
   creditCards,
   totalFaturaCents,
   debtsRemainingCents,
+  assetsCents,
   saldoIsCash = false,
   cashForecastBalanceReady = true,
   spendingCommitmentsStatus = 'ready',
@@ -155,9 +149,11 @@ export default function DashboardContent({
   historyCoverage = 'loading',
   historyLoadingMore = false,
   onLoadMoreHistory,
+  onBatchImport,
+  userRules,
 }: Props) {
   const { currentMonth, currentYear, setCurrentPage, setCurrentMonth, setCurrentYear } = useNavigation();
-  const { isPrivacyMode } = usePrivacy();
+  const payrollPayments = usePayrollPayments(user?.uid ?? '', recurringTasks, view === 'resumo');
   // ── Hero metrics from existing moduleBalances prop ────────────────────────
   const saldo    = moduleBalances?.geral?.saldo    ?? 0;
   const receitas = moduleBalances?.geral?.receitas ?? 0;
@@ -189,15 +185,17 @@ export default function DashboardContent({
   const financialDataStatus: 'loading' | 'empty' | 'ready' =
     accounts.length > 0 || txSet.length > 0 ? 'ready' : loading ? 'loading' : 'empty';
   const hasFinancialData = financialDataStatus === 'ready';
-  const cashForecastNotice = historyCoverage === 'loading' ? 'Carregando histórico para a projeção de caixa…'
-    : historyCoverage === 'filtered' ? 'Projeção de caixa pausada. Remova os filtros em Movimentações.'
-    : historyCoverage === 'partial' ? 'Projeção de caixa pausada. Ainda faltam lançamentos no histórico.'
-    : historyCoverage === 'unavailable' ? 'Projeção de caixa indisponível. O histórico não pôde ser carregado.'
-    : txSet.length === 0 ? 'Sem lançamentos para estimar o fluxo de caixa.'
-    : !cashForecastBalanceReady ? 'Projeção de caixa pausada. Não foi possível confirmar o saldo de referência.'
-    : null;
+  const cashForecastNotice = cashForecastNoticeFor(historyCoverage, { hasRows: txSet.length > 0, balanceReady: cashForecastBalanceReady });
 
   const historyReady = historyCoverage === 'complete';
+  const statementSources = useMemo<StatementSource[]>(() => [
+    ...accounts
+      .filter(a => a.type === 'corrente' || a.type === 'poupanca')
+      .map(a => ({ kind: 'account' as const, id: a.id, name: a.name })),
+    ...creditCards
+      .filter(c => c.active !== false)
+      .map(c => ({ kind: 'card' as const, id: c.id, name: c.name })),
+  ], [accounts, creditCards]);
   const todayISO = todayLocalISO();
   const cardsWithUnconfirmedPayment = useMemo(
     () => historyReady ? cardsWithUnconfirmedInvoicePayments(txSet, todayISO) : new Set<string>(),
@@ -239,17 +237,9 @@ export default function DashboardContent({
   const forecast = useForecast(txSet, saldo, 30, forecastEvents, briefingAllowed && briefingForecastAvailable);
 
   // Budget insights — lifted here so ProactiveBriefing and BudgetWidget share one subscription
-  const { budgets, insights: budgetInsights, loading: budgetsLoading } = useBudgets(user?.uid ?? '', txSet);
-  const dailyBriefingNotice = historyCoverage === 'loading' ? 'Carregando histórico para o Briefing de Hoje…'
-    : historyCoverage === 'filtered' ? 'Briefing de Hoje pausado. Remova os filtros em Movimentações.'
-    : historyCoverage === 'partial' ? 'Briefing de Hoje pausado. Ainda faltam lançamentos no histórico.'
-    : historyCoverage === 'unavailable' ? 'Briefing de Hoje indisponível. O histórico não pôde ser carregado.'
-    : null;
-  const budgetCoverageNotice = historyCoverage === 'loading' ? 'Carregando lançamentos para conferir os orçamentos…'
-    : historyCoverage === 'filtered' ? 'Orçamentos pausados. Remova os filtros em Movimentações.'
-    : historyCoverage === 'partial' ? 'Orçamentos pausados. Ainda faltam lançamentos no histórico.'
-    : historyCoverage === 'unavailable' ? 'Orçamentos indisponíveis. O histórico não pôde ser carregado.'
-    : null;
+  const { budgets, insights: budgetInsights, loading: budgetsLoading } = useBudgets(user?.uid ?? '', txSet, { historyComplete: historyReady });
+  const dailyBriefingNotice = dailyBriefingNoticeFor(historyCoverage);
+  const budgetCoverageNotice = budgetCoverageNoticeFor(historyCoverage);
   const budgetAlerts = useMemo(
     () => budgetCoverageNotice === null ? calculateBudgetAlerts(budgets, txSet) : [],
     [budgets, txSet, budgetCoverageNotice],
@@ -264,13 +254,15 @@ export default function DashboardContent({
     [saldo, receitas, despesas, patrimonio, dividas, metaEcon],
   );
 
-  const { score, savingsRate, debtRatio, goalProgress } = st;
+  const { score, goalProgress } = st;
 
   const currentYYYYMM = `${currentYear}-${String(currentMonth).padStart(2, '0')}`;
   const today = new Date();
   const todayYYYYMM = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
   // QF-06: cada card diz a que período se refere. Saldo, alertas, "Posso gastar
   // hoje?" e os próximos 7 dias são sempre de hoje; o resumo e o score seguem o mês do topo.
+  const monthBudgetCount = budgets.filter(b => b.month === todayYYYYMM).length;
+  const monthBudgetAlertCount = budgetAlerts.filter(a => a.month === todayYYYYMM).length;
   const viewingOtherMonth = currentYYYYMM !== todayYYYYMM;
   const periodLabel = PERIOD_FORMATTER.format(new Date(currentYear, currentMonth - 1, 1));
   const todayShortLabel = TODAY_FORMATTER.format(today);
@@ -282,27 +274,25 @@ export default function DashboardContent({
     [recurringTasks, todayYYYYMM],
   );
 
-  const remainingDays = useMemo(() => {
-    const today = new Date();
-    const daysInMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
-    return Math.max(0, daysInMonth - today.getDate());
-  }, []);
+  // Derive a mesma data civil do cabeçalho: não mantenha a divisão do mês anterior
+  // quando o painel re-renderiza depois de uma virada de dia.
+  const daysInMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
+  const remainingDays = Math.max(0, daysInMonth - today.getDate());
 
-  const spendingPowerNotice = historyCoverage === 'loading' ? 'Carregando lançamentos para calcular a estimativa…'
-    : historyCoverage === 'partial' ? 'Ainda faltam lançamentos para calcular a estimativa.'
-    : historyCoverage === 'filtered' ? 'Remova os filtros em Movimentações para calcular a estimativa.'
-    : historyCoverage === 'unavailable' ? 'O histórico não pôde ser carregado.'
-    : !cashForecastBalanceReady ? 'Não foi possível confirmar o saldo atual.'
-    : spendingCommitmentsStatus === 'loading' ? 'Carregando faturas e despesas fixas…'
-    : spendingCommitmentsStatus === 'unavailable' ? 'Não foi possível conferir faturas ou despesas fixas.'
-    : saldoIsCash && currentInvoiceTotalUnconfirmed ? 'Confira a data de pagamento da fatura para calcular quanto você pode gastar.'
-    : null;
+  const spendingPowerNotice = spendingPowerNoticeFor(historyCoverage, {
+    balanceReady: cashForecastBalanceReady,
+    commitments: spendingCommitmentsStatus,
+    balanceIsCash: saldoIsCash,
+    invoiceUnconfirmed: currentInvoiceTotalUnconfirmed,
+    onlyReserve: onlyReserveAccounts(accounts),
+  });
   const spendingPower = useSpendingPower({
     saldo,
     recurringTasks,
     cardInvoiceCents: totalFaturaCents,
     currentYYYYMM: todayYYYYMM,
     subtractCardInvoice: saldoIsCash,
+    reservedCents: saldoIsCash ? reserveCents(accounts) : 0 as Centavos,
   });
 
   const { metrics, loadingMetrics } = useFinancialMetrics(
@@ -313,6 +303,7 @@ export default function DashboardContent({
     currentYear,
     totalFaturaCents,
     debtsRemainingCents,
+    assetsCents,
   );
 
   const canonicalScore = metrics ? computeHealthScore(metrics) : score;
@@ -336,7 +327,7 @@ export default function DashboardContent({
   const spendingPowerShown = hasFinancialData && spendingPowerNotice === null;
   const foldWarning: string | null =
     spendingPowerShown && spendingPower.zone === 'danger'
-      ? 'O saldo de hoje não cobre as faturas e despesas fixas do mês. Veja "Posso gastar hoje?".'
+      ? `O saldo ${spendingPower.reservedCents ? 'da conta corrente' : 'de hoje'} não cobre as faturas e despesas fixas do mês. Veja "Posso gastar hoje?".`
       : spendingPowerShown && spendingPower.zone === 'caution'
         ? 'Sobra pouco do saldo depois das faturas e despesas fixas. Veja "Posso gastar hoje?".'
         : !viewingOtherMonth && heroScoreShown && !monthlyTotalsStatus && despesas > receitas
@@ -365,47 +356,31 @@ export default function DashboardContent({
       setIsFormOpen(true);
     }
   }, [onEditTransaction, setTransactionToEdit, setIsFormOpen]);
-  void handleEditTx;
+
+  const spendingPace = useMemo(
+    () => historyReady ? buildSpendingPace(txSet, currentMonth, currentYear, todayISO) : null,
+    [historyReady, txSet, currentMonth, currentYear, todayISO],
+  );
+  // Com filtro ativo ou leitura falha, a lista não seria a das últimas de verdade.
+  const recentReady = historyCoverage === 'complete' || historyCoverage === 'partial';
 
   // ── Dashboard data hook (real-time, with timeRange) ───────────────────────
-  const {
-    kpis,
-    timelineData,
-    categoryData: dashCategoryData,
-    timeRange,
-    setTimeRange,
-    loading: dashLoading,
-  // FIX: single source of truth for transactions
-  } = useDashboardData(allTransactions, loading, categories);
+  const dashboard = useDashboardData(allTransactions, loading, categories);
+  const { kpis, categoryData: dashCategoryData, timeRange, loading: dashLoading } = dashboard;
 
-  const healthCoverageNotice = historyCoverage === 'loading' ? 'Carregando histórico para a Saúde Financeira…'
-    : historyCoverage === 'filtered' ? 'Saúde Financeira pausada. Remova os filtros em Movimentações.'
-    : historyCoverage === 'partial' ? 'Saúde Financeira pausada. Ainda faltam lançamentos no histórico.'
-    : historyCoverage === 'unavailable' ? 'Saúde Financeira indisponível. O histórico não pôde ser carregado.'
-    : !heroBalanceReady ? 'Saúde Financeira pausada. O saldo atual não foi confirmado.'
-    : monthlyTotalsStatus ? 'Saúde Financeira pausada. Os totais do mês não foram confirmados.'
-    : healthDebtStatus === 'loading' ? 'Carregando dívidas para a Saúde Financeira…'
-    : healthDebtStatus === 'unavailable' ? 'Saúde Financeira pausada. As dívidas estão indisponíveis.'
-    : spendingCommitmentsStatus === 'loading' ? 'Carregando compromissos para a Saúde Financeira…'
-    : spendingCommitmentsStatus === 'unavailable' ? 'Saúde Financeira pausada. Os compromissos estão indisponíveis.'
-    : currentInvoiceTotalUnconfirmed ? 'Saúde Financeira pausada. Confira a data de pagamento da fatura.'
-    : null;
+  const healthCoverageNotice = healthCoverageNoticeFor(historyCoverage, {
+    balanceReady: heroBalanceReady,
+    monthlyTotalsConfirmed: !monthlyTotalsStatus,
+    debts: healthDebtStatus,
+    commitments: spendingCommitmentsStatus,
+    invoiceUnconfirmed: currentInvoiceTotalUnconfirmed,
+  });
   // O hook grava sob a chave do mês atual. Nunca envie métricas de outro mês
   // nem números calculados durante carregamento/falha das fontes.
   const currentScoreMetrics = heroDiagnosisReady && currentYYYYMM === todayYYYYMM ? metrics : null;
   const { history: scoreHistory } = useScoreHistory(user?.uid ?? '', currentScoreMetrics);
 
-  const copilotCoverageNotice = [
-    historyCoverage === 'loading' ? 'Carregando histórico.'
-      : historyCoverage === 'partial' ? 'Histórico incompleto: avaliações de gastos pausadas.'
-      : historyCoverage === 'filtered' ? 'Histórico filtrado: avaliações de gastos pausadas.'
-      : historyCoverage === 'unavailable' ? 'Histórico indisponível: avaliações de gastos pausadas.'
-      : '',
-    historyReady && !heroBalanceReady ? 'Saldo atual não confirmado: ritmo de uso do caixa indisponível.' : '',
-    recurringStatus === 'loading' ? 'Carregando recorrências.'
-      : recurringStatus === 'unavailable' ? 'Recorrências indisponíveis: assinaturas não avaliadas.'
-      : '',
-  ].filter(Boolean).join(' ');
+  const copilotCoverageNotice = copilotCoverageNoticeFor(historyCoverage, { balanceReady: heroBalanceReady, recurring: recurringStatus });
   const { insights: copilotInsights } = useQuantumCopilot({
     uid: user?.uid ?? '',
     transactions: allTransactions,
@@ -416,21 +391,13 @@ export default function DashboardContent({
     recurringReady: recurringStatus === 'ready',
   });
 
-  const challengeCoverageNotice = historyCoverage === 'loading' ? 'Carregando histórico para o Desafio de Economia…'
-    : historyCoverage === 'filtered' ? 'Desafio de Economia pausado. Remova os filtros em Movimentações.'
-    : historyCoverage === 'partial' ? 'Desafio de Economia pausado. Ainda faltam lançamentos no histórico.'
-    : 'Desafio de Economia indisponível. Não foi possível carregar o histórico.';
-  const weeklyHistoryNotice = historyCoverage === 'loading' ? 'Carregando histórico semanal…'
-    : historyCoverage === 'filtered' ? 'Remova os filtros em Movimentações para ver o fluxo semanal.'
-    : historyCoverage === 'partial' ? 'Ainda faltam lançamentos. Histórico semanal e estimativa pausados.'
-    : historyCoverage === 'unavailable' ? 'Não foi possível carregar o histórico semanal.'
-    : undefined;
-  const weeklyRecurringNotice = recurringStatus === 'loading' ? 'Carregando recorrências para a estimativa…'
-    : recurringStatus === 'unavailable' ? 'Estimativa pausada. Não foi possível carregar as recorrências.'
-    : undefined;
+  const challengeCoverageNotice = challengeCoverageNoticeFor(historyCoverage);
+  const weeklyHistoryNotice = weeklyHistoryNoticeFor(historyCoverage);
+  const weeklyRecurringNotice = weeklyRecurringNoticeFor(recurringStatus);
   const { weeks: cashflowWeeks, futureEvents } = useWeeklyCashflow(allTransactions, recurringTasks);
 
   // ── Insight → ActionProposal (create_budget via DailyBriefingCard) ───────────
+  const [projectionPart, setProjectionPart] = useState<ProjectionPart>('previsao');
   const [insightProposal, setInsightProposal] = useState<{
     proposal: ActionProposal;
     title: string;
@@ -461,26 +428,20 @@ export default function DashboardContent({
     });
   }, [dailyBriefingNotice, insightProposal, user?.uid, runInsightAction]);
 
-  // H0.1 · Privacidade fail-closed: a Home continua sendo a Home, mas nenhum
-  // widget com montante, série, dica ou rótulo acessível é montado. Mascarar
-  // widget a widget deixava valores no DOM; a versão mascarada rica virá do
-  // HomeViewModel único do P14 (máscara num lugar só). Fica depois de todos os
-  // hooks para não mudar a ordem deles entre renders.
-  if (isPrivacyMode) return <PrivateMoneyWorkspace title="Hoje" />;
-
   return (
     <motion.div
       variants={containerVariants}
-      initial="hidden"
+      initial={false}
       animate="visible"
-      className="w-full min-w-0 py-2 md:py-4 space-y-5 md:space-y-6"
+      className="w-full min-w-0 py-2 md:py-4 lg:pb-20 space-y-4 md:space-y-6"
     >
       {/* ════════════════════════════════════════════════════════
-          ACIMA DA DOBRA — 4 elementos fixos
-          1. Hero (saldo + resumo do mês)  2. Alertas  3. Posso gastar?  4. Próximos 7 dias
+          RESUMO — a ordem dos apps de referência, sem projeção inventada:
+          quanto tenho → o que pede ação → quanto posso gastar → como o mês
+          anda → o que vence → o que aconteceu por último
           ════════════════════════════════════════════════════════ */}
 
-      {viewingOtherMonth && (
+      {viewingOtherMonth && (view === 'resumo' || view === 'saude') && (
         <motion.div variants={itemVariants}>
           <div role="note" aria-label="Período dos cards" className="flex flex-col gap-2 rounded-xl border border-quantum-border bg-quantum-card px-5 py-3 text-sm text-quantum-fgMuted sm:flex-row sm:items-center sm:justify-between">
             <p>
@@ -498,6 +459,7 @@ export default function DashboardContent({
         </motion.div>
       )}
 
+      {view === 'resumo' && (<>
       {/* 1. Hero — saldo, resumo do mês e saúde numa linha + CTA principal */}
       <DashboardHero
         saldo={saldo}
@@ -520,6 +482,10 @@ export default function DashboardContent({
         txSet={txSet}
         onNewTransaction={() => setIsFormOpen(true)}
         periodLabel={periodLabel}
+        otherMonth={viewingOtherMonth}
+        accountCount={accounts.length}
+        onOpenAccounts={() => setCurrentPage('accounts')}
+        onOpenHealth={() => setCurrentPage('hoje-saude')}
       />
 
       {/* 2. Alertas acionáveis, depois do saldo; uma linha quando está tudo certo */}
@@ -538,6 +504,32 @@ export default function DashboardContent({
         />
       </motion.div>
 
+      {user?.uid && (
+        <OverdueBillsNotice uid={user.uid} onOpen={() => setCurrentPage('contas-a-pagar')} />
+      )}
+
+      {/* Extrato atrasado: conta ou cartão há mais de 7 dias sem lançamento novo */}
+      <StaleStatementsNotice
+        transactions={allTransactions}
+        sources={statementSources}
+        todayISO={todayISO}
+        ready={historyReady}
+        importAction={onBatchImport && user?.uid ? (
+          <Suspense fallback={null}>
+            <ImportButton
+              uid={user.uid}
+              existingTransactions={allTransactions}
+              {...(userRules ? { userRules } : {})}
+              onImportTransactions={onBatchImport}
+              showLabel
+            />
+          </Suspense>
+        ) : undefined}
+      />
+
+      {/* Mês passado ainda não conferido com o extrato */}
+      {user?.uid && <MonthCloseNotice uid={user.uid} accounts={accounts} />}
+
       {/* Modo crise — condicional, substitui/complementa SpendingPower em danger */}
       {hasFinancialData && spendingPowerNotice === null && spendingPower.zone === 'danger' && (
         <motion.div variants={itemVariants}>
@@ -548,12 +540,11 @@ export default function DashboardContent({
         </motion.div>
       )}
 
-      {/* Faixa de decisão: usa o espaço depois da barra lateral, não a largura da janela. */}
-      <motion.div variants={itemVariants} className="flex flex-wrap items-stretch gap-4 empty:hidden">
+      <motion.div variants={itemVariants} className="grid grid-cols-1 gap-4 empty:hidden xl:grid-cols-12">
         {hasFinancialData && (
-          <section aria-label="Posso gastar hoje?" className="min-w-0 flex-[1_1_20rem]">
+          <section aria-label="Posso gastar hoje?" className="min-w-0 xl:col-span-5">
             {spendingPowerNotice === null ? (
-              <SpendingPowerBadge power={spendingPower} remainingDays={remainingDays} />
+              <SpendingPowerBadge power={spendingPower} remainingDays={remainingDays} onOpenSource={setCurrentPage} onOpenForecast={() => setCurrentPage('gemelo')} />
             ) : (
               <div className="h-full rounded-xl border border-quantum-border bg-quantum-card p-4">
                 <h2 className="text-sm font-semibold text-quantum-fg">Posso gastar hoje?</h2>
@@ -562,8 +553,17 @@ export default function DashboardContent({
             )}
           </section>
         )}
+        {spendingPace && (
+          <div className="min-w-0 xl:col-span-7">
+            <SpendingPaceCard pace={spendingPace} month={currentMonth} onOpenDetails={() => setCurrentPage('reports')} />
+          </div>
+        )}
         <UpcomingEventsStrip
-          className="min-w-0 flex-[2_1_30rem]"
+          onOpenSource={setCurrentPage}
+          limit={3}
+          onSeeAll={() => setCurrentPage('calendar')}
+          payrollPayments={payrollPayments}
+          className="min-w-0 xl:col-span-5"
           recurringEventsStatus={recurringStatus}
           cardEventsStatus={creditCardScheduleStatus !== 'ready' ? creditCardScheduleStatus
             : historyReady ? 'ready' : 'dates-only'}
@@ -574,12 +574,17 @@ export default function DashboardContent({
           currentMonth={currentMonth}
           currentYear={currentYear}
         />
+        {recentReady && (
+          <div className="min-w-0 empty:hidden xl:col-span-7">
+            <RecentTransactionsCard transactions={txSet} today={todayISO} onOpen={handleEditTx} onSeeAll={() => setCurrentPage('history')} />
+          </div>
+        )}
       </motion.div>
 
-      {/* ════════════════════════════════════════════════════════
-          INSIGHTS & METAS — aberto por padrão, abaixo da dobra
-          ════════════════════════════════════════════════════════ */}
-      <DashboardSection title="Insights & Metas" icon={Target} collapsible defaultCollapsed={false}>
+      </>)}
+
+      {view === 'metas' && (
+      <DashboardSection title="Insights & Metas" icon={Target}>
         <div className="space-y-6 pt-2">
           <Suspense fallback={<div className="py-10 flex justify-center"><Spinner /></div>}>
 
@@ -618,258 +623,76 @@ export default function DashboardContent({
               <OneTouchActionsCard uid={user?.uid ?? ''} recurringTasks={recurringTasks} />
             </motion.div>
 
+            {/* Desafio de economia — uma meta também, por isso mora aqui */}
+            <motion.div variants={itemVariants}>
+              {historyReady ? (
+                <EconomyChallengeWidget
+                  categories={categories}
+                  uid={user?.uid ?? ''}
+                  transactions={allTransactions}
+                  loading={loading}
+                />
+              ) : (
+                <section aria-label="Desafio de Economia" className="bg-quantum-card border border-quantum-border rounded-xl p-4">
+                  <h3 className="text-sm font-semibold text-quantum-fg">Desafio de Economia</h3>
+                  <p role="status" className="mt-2 text-sm text-quantum-fgMuted">{challengeCoverageNotice}</p>
+                </section>
+              )}
+            </motion.div>
+
           </Suspense>
         </div>
       </DashboardSection>
-
-      {/* ════════════════════════════════════════════════════════
-          SAÚDE FINANCEIRA & INSIGHTS — recolhido por padrão
-          ════════════════════════════════════════════════════════ */}
-      <DashboardSection title="Saúde Financeira" icon={Activity} collapsible defaultCollapsed>
-        <div className="space-y-6 pt-2">
-        <Suspense fallback={<div className="py-10 flex justify-center"><Spinner /></div>}>
-
-      {financialDataStatus === 'empty' && (
-        <motion.div variants={itemVariants}>
-          <div role="status" className="rounded-xl border border-quantum-border bg-quantum-card p-4 text-center">
-            <p className="text-sm font-semibold text-quantum-fg">Sem dados ainda</p>
-            <p className="text-xs text-quantum-fgMuted mt-1">
-              Registre ou importe suas transações para ver sua saúde financeira.
-            </p>
-          </div>
-        </motion.div>
       )}
 
-      {healthCoverageNotice && (
-        <p role="status" className="text-sm text-quantum-fgMuted">{healthCoverageNotice}</p>
-      )}
-      {!healthCoverageNotice && (
-        <>
-        {/* KPIs de saúde — taxa poupança, endividamento, metas */}
-        {hasFinancialData && (
-          <motion.div variants={itemVariants}>
-            <IntelStrip
-              savingsRate={savingsRate}
-              debtRatio={debtRatio}
-              goalProgress={goalProgress}
-              savingsGoalPercent={metaEcon}
-            />
-          </motion.div>
-        )}
-
-        {/* Score de saúde — ring compacto + trend */}
-        {hasFinancialData && (
-          <motion.div variants={itemVariants}>
-            <ScoreHeroCard
-              metrics={metrics}
-              loading={loadingMetrics}
-              history={scoreHistory}
-              selectedMonth={currentYYYYMM}
-            />
-          </motion.div>
-        )}
-
-        {/* Patrimônio líquido — ativos vs passivos */}
-        <motion.div variants={itemVariants}>
-          <PatrimonioHeroCard metrics={metrics} loading={loadingMetrics} />
-        </motion.div>
-
-        <QuantumInsights metrics={metrics} loading={loadingMetrics} />
-
-        {hasFinancialData && (
-          <motion.div variants={itemVariants}>
-            <FinancialHealthScore metrics={metrics} loading={loadingMetrics} history={scoreHistory} />
-          </motion.div>
-        )}
-        </>
-      )}
-
-      <motion.div variants={itemVariants}>
-        <WeeklyCashflowWidget
-          weeks={cashflowWeeks}
-          futureEvents={futureEvents}
-          historyNotice={weeklyHistoryNotice}
-          recurringNotice={weeklyRecurringNotice}
-        />
-      </motion.div>
-
-      <motion.div variants={itemVariants}>
-        {historyReady ? (
-          <EconomyChallengeWidget
-            categories={categories}
-            uid={user?.uid ?? ''}
-            transactions={allTransactions}
-            loading={loading}
-          />
-        ) : (
-          <section aria-label="Desafio de Economia" className="bg-quantum-card border border-quantum-border rounded-xl p-4">
-            <h3 className="text-sm font-semibold text-quantum-fg">Desafio de Economia</h3>
-            <p role="status" className="mt-2 text-sm text-quantum-fgMuted">{challengeCoverageNotice}</p>
-          </section>
-        )}
-      </motion.div>
-
-      {(copilotInsights.length > 0 || copilotCoverageNotice) && (
-        <motion.div variants={itemVariants}>
-          <QuantumCopilotCards insights={copilotInsights} coverageNotice={copilotCoverageNotice} />
-        </motion.div>
-      )}
-
-      <motion.div variants={itemVariants}>
-        <AnomalyAlerts transactions={allTransactions} />
-      </motion.div>
-
-      {hasFinancialData && briefingAllowed && historyCoverage !== 'loading' && historyCoverage !== 'complete' && (
-        <p role="status" className="text-sm text-quantum-fgMuted">
-          {historyCoverage === 'partial'
-            ? 'Briefing IA pausado. Carregue os lançamentos restantes em Movimentações.'
-            : historyCoverage === 'filtered'
-              ? 'Briefing IA pausado. Remova os filtros em Movimentações.'
-              : 'Briefing IA pausado. O histórico está indisponível.'}
-        </p>
-      )}
-
-      {hasFinancialData && briefingAllowed && historyCoverage === 'complete' && (
-      <motion.div variants={itemVariants}>
-        {briefingNeedsCommitments && cashForecastBalanceReady && (
-          <p role="status" className="mb-2 text-sm text-quantum-fgMuted">
-            {spendingCommitmentsStatus === 'loading'
+      {view === 'saude' && (
+        <DashboardHealth
+          empty={financialDataStatus === 'empty'}
+          hasData={hasFinancialData}
+          coverageNotice={healthCoverageNotice}
+          score={{
+            metrics, loading: loadingMetrics, history: scoreHistory, selectedMonth: currentYYYYMM,
+            savingsGoal: { percent: metaEcon, progress: goalProgress },
+          }}
+          copilot={{ insights: copilotInsights, coverageNotice: copilotCoverageNotice }}
+          transactions={allTransactions}
+          historyCoverage={historyCoverage}
+          briefingAllowed={briefingAllowed}
+          forecastNotice={briefingNeedsCommitments && cashForecastBalanceReady
+            ? (spendingCommitmentsStatus === 'loading'
               ? 'Projeção do Briefing IA pausada enquanto faturas e recorrências carregam.'
               : briefingHasUnconfirmedInvoice
                 ? 'Projeção do Briefing IA pausada. Confira a data de pagamento da fatura.'
-                : 'Projeção do Briefing IA pausada. Faturas ou recorrências não confirmadas.'}
-          </p>
-        )}
-        {/* Não reaproveitar texto de uma projeção anterior no resumo só de histórico. */}
-        <ProactiveBriefing
-          key={`${user?.uid ?? ''}:${timeRange}:${briefingForecastAvailable ? 'com-projecao' : 'so-historico'}`}
-          uid={user?.uid ?? ''}
-          kpis={kpis}
-          categoryData={dashCategoryData}
-          timeRange={timeRange}
-          dataLoading={dashLoading}
-          budgets={budgetInsights}
-          {...(briefingForecastAvailable ? {
-            forecast,
-            monteCarloData: {
-              survivalRate:    forecast.survivalRate,
-              ruinProbability: forecast.ruinProbability,
-              riskLevel:       forecast.riskLevel,
-              insight:         forecast.insight,
-              mcLoading:       forecast.mcLoading,
-               mcError:         forecast.mcError,
-            },
-          } : {})}
+                : 'Projeção do Briefing IA pausada. Faturas ou recorrências não confirmadas.')
+            : null}
+          briefing={{
+            uid: user?.uid ?? '', kpis, categoryData: dashCategoryData, timeRange, dataLoading: dashLoading, budgets: budgetInsights,
+          }}
+          forecast={briefingForecastAvailable ? forecast : null}
         />
-      </motion.div>
       )}
 
-        </Suspense>
-        </div>
-      </DashboardSection>
-
-      {/* ════════════════════════════════════════════════════════
-          ANÁLISES & PROJEÇÕES — recolhido por padrão
-          ════════════════════════════════════════════════════════ */}
-      <DashboardSection title="Análises & Projeções" icon={Landmark} collapsible defaultCollapsed>
-        <div className="space-y-6 pt-2">
-        <Suspense fallback={<div className="py-10 flex justify-center"><Spinner /></div>}>
-
-      {/* Cartões e gráficos dependem dos lançamentos locais, não dos totais do servidor. */}
-      {historyCoverage === 'complete' ? (
-        <>
-          <motion.div variants={itemVariants}>
-            <KPICards
-              transactions={transactions}
-              currentPeriod={currentYYYYMM === todayYYYYMM}
-              pendingIncomeCents={currentYYYYMM === todayYYYYMM ? pendingIncomeCents : undefined}
-            />
-          </motion.div>
-          <motion.div variants={itemVariants} className="space-y-4">
-            <div className="flex items-center gap-2 flex-wrap" role="group" aria-label="Período dos gráficos">
-              <span className="text-xs font-semibold text-quantum-fgMuted mr-1">Período:</span>
-              {TIME_RANGE_LABELS.map(({ value, label }) => (
-                <button
-                  type="button"
-                  key={value}
-                  onClick={() => setTimeRange(value)}
-                  aria-pressed={timeRange === value}
-                  className={`px-4 py-1.5 rounded-xl text-xs font-semibold transition-colors border ${
-                    timeRange === value
-                      ? 'bg-quantum-accent/20 text-quantum-accent border-quantum-accent/40'
-                      : 'bg-quantum-card text-quantum-fgMuted border-quantum-border hover:border-quantum-accent/30 hover:text-quantum-fg'
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            <WealthKPIs kpis={kpis} loading={dashLoading} />
-            <DashboardCharts timelineData={timelineData} categoryData={dashCategoryData} />
-          </motion.div>
-        </>
-      ) : (
-        <div className="space-y-2">
-          <p role="status" className="text-sm text-quantum-fgMuted">
-            {historyCoverage === 'loading' ? 'Carregando histórico para os indicadores e gráficos…'
-              : historyCoverage === 'filtered' ? 'Indicadores e gráficos pausados. Remova os filtros em Movimentações.'
-              : historyCoverage === 'partial' ? 'Indicadores e gráficos pausados. Ainda faltam lançamentos no histórico.'
-              : 'Indicadores e gráficos indisponíveis. O histórico não pôde ser carregado.'}
-          </p>
-          {historyCoverage === 'partial' && onLoadMoreHistory && (
-            <button type="button" className="btn-quantum-secondary" onClick={() => void onLoadMoreHistory()} disabled={historyLoadingMore}>
-              {historyLoadingMore ? 'Carregando lançamentos…' : 'Carregar mais lançamentos'}
-            </button>
-          )}
-        </div>
-      )}
-
-      {/* ── MAPA DE CALOR ─────────────────────────────────────── */}
-      <motion.div variants={itemVariants}>
-        <SurvivalHeatmap transactions={transactions} currentMonth={currentMonth} currentYear={currentYear} />
-      </motion.div>
-
-      {/* ── ORÇAMENTOS QUÂNTICOS ─────────────────────────────── */}
-      <motion.div variants={itemVariants}>
-        <section aria-label="Orçamentos Quânticos">
-          {budgetCoverageNotice === null ? (
-            <BudgetWidget uid={user?.uid ?? ''} transactions={txSet} />
-          ) : (
-            <p role="status" className="text-sm text-quantum-fgMuted">{budgetCoverageNotice}</p>
-          )}
-        </section>
-      </motion.div>
-
-      {/* ── PROJEÇÃO QUÂNTICA ─────────────────────────────────── */}
-      <motion.div variants={itemVariants} className="grid grid-cols-1 gap-6">
-        <section aria-label="Projeção de Fluxo de Caixa" className="flex flex-col gap-2">
-          <div className="flex items-center gap-2">
-            <Landmark className="w-5 h-5 text-quantum-accent" />
-            <h2 className="text-sm font-semibold text-quantum-fg">Projeção de Fluxo de Caixa</h2>
-            <span title="Estimativa baseada no saldo de referência e no histórico de lançamentos."><Info className="w-4 h-4 text-quantum-fgMuted cursor-help" /></span>
-          </div>
-          {cashForecastNotice ? (
-            <p role="status" className="text-sm text-quantum-fgMuted">{cashForecastNotice}</p>
-          ) : (
-            <div className="bg-quantum-card rounded-xl p-4 border border-quantum-border min-h-[400px]">
-              <ForecastWidget transactions={txSet} currentBalance={saldo} />
-            </div>
-          )}
-        </section>
-      </motion.div>
-
-      {/* ── TIMELINE 90 DIAS ──────────────────────────────────── */}
-      <motion.div variants={itemVariants}>
-        <TimelineWidget
-          transactions={txSet}
-          recurringTasks={recurringTasks}
-          currentBalanceCents={toBalanceCents(saldo)}
+      {view === 'projecoes' && (
+        <DashboardProjections
+          part={projectionPart}
+          onPartChange={setProjectionPart}
+          historyCoverage={historyCoverage}
+          historyLoadingMore={historyLoadingMore}
+          onLoadMoreHistory={onLoadMoreHistory}
+          transactions={transactions}
+          history={txSet}
+          balance={saldo}
+          cashForecastNotice={cashForecastNotice}
+          weeklyCashflow={{ weeks: cashflowWeeks, futureEvents, historyNotice: weeklyHistoryNotice, recurringNotice: weeklyRecurringNotice }}
+          budgetSummary={{ notice: budgetCoverageNotice, loading: budgetsLoading, count: monthBudgetCount, alertCount: monthBudgetAlertCount }}
+          pendingIncomeCents={pendingIncomeCents}
+          isCurrentMonth={!viewingOtherMonth}
+          currentMonth={currentMonth}
+          currentYear={currentYear}
+          dashboard={dashboard}
+          onNavigate={setCurrentPage}
         />
-      </motion.div>
-
-        </Suspense>
-        </div>
-      </DashboardSection>
+      )}
 
       {/* ── CONFIRMAÇÃO DE ORÇAMENTO VIA INSIGHT ─────────────── */}
       {dailyBriefingNotice === null && insightProposal && (

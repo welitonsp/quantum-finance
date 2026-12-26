@@ -1,9 +1,9 @@
-import { test, expect } from '@playwright/test';
+import { expect, test } from '../helpers/app';
 import { dismissOnboardingIfPresent } from '../helpers/onboarding';
 
 /**
  * Smoke tests: verifica que a app carrega e os elementos principais são visíveis.
- * Requer: Firebase Auth Emulator (9099) + Firestore Emulator (8080) + Vite dev (5173).
+ * Requer o Supabase local (e2e/local-supabase/start.sh).
  */
 
 test.describe('Smoke — carregamento da app', () => {

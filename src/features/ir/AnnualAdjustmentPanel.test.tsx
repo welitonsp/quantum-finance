@@ -128,20 +128,32 @@ describe('prefillFromPayrollSummary', () => {
     expect(screen.queryByText('Resultado parcial.')).not.toBeInTheDocument();
   });
 
-  it('ficha de ano sem tabela cadastrada avisa e não simula com as regras de 2026', () => {
+  it('ficha de 2025 usa as regras de 2025, sem a redução de 2026', () => {
     render(<AnnualAdjustmentPanel prefill={prefillFromPayrollSummary({ ...summary(), year: '2025' })!} />);
     expect(screen.getByRole('heading', { name: /Ajuste anual 2025 \(declaração de 2026\)/ })).toBeInTheDocument();
-    expect(screen.getByRole('alert')).toHaveTextContent(/A ficha é de 2025.*ainda não tem a tabela do Imposto de Renda desse ano/);
-    expect(screen.queryByText('Imposto devido no ano')).not.toBeInTheDocument();
-    expect(screen.queryByText(/Modalidade mais vantajosa/)).not.toBeInTheDocument();
-    // Os valores da ficha continuam visíveis para conferência.
-    expect(screen.getByLabelText('Rendimentos tributáveis no ano (sem o 13º)')).toHaveValue('72.000,00');
+    // 72.000 − 14.400 = 57.600 × 27,5% − 10.853,78
+    expect(screen.getByText('Imposto devido no ano').nextSibling).toHaveTextContent('4.986,22');
+    fireEvent.click(screen.getByRole('button', { name: /Memória de cálculo/ }));
+    expect(screen.queryByText('Redução da Lei 15.270/2025')).not.toBeInTheDocument();
   });
 
-  it('ficha de ano futuro também não usa as regras de 2026', () => {
-    render(<AnnualAdjustmentPanel prefill={prefillFromPayrollSummary({ ...summary(), year: '2031' })!} />);
-    expect(screen.getByRole('alert')).toHaveTextContent('A ficha é de 2031');
-    expect(screen.queryByText('Imposto devido no ano')).not.toBeInTheDocument();
+  it.each([['2024', /não tem a tabela do Imposto de Renda de 2024/], ['2027', /Receita ainda não publicou a tabela do Imposto de Renda de 2027/]])(
+    'ficha de %s, sem tabela, avisa e não usa as regras de outro ano', (year, message) => {
+      render(<AnnualAdjustmentPanel prefill={prefillFromPayrollSummary({ ...summary(), year })!} />);
+      expect(screen.getByRole('alert')).toHaveTextContent(message);
+      expect(screen.queryByText('Imposto devido no ano')).not.toBeInTheDocument();
+      expect(screen.queryByText(/Modalidade mais vantajosa/)).not.toBeInTheDocument();
+      // Os valores da ficha continuam visíveis para conferência.
+      expect(screen.getByLabelText('Rendimentos tributáveis no ano (sem o 13º)')).toHaveValue('72.000,00');
+    });
+
+  it('trocar o ano não leva os valores da ficha de outro ano', () => {
+    render(<AnnualAdjustmentPanel prefill={prefillFromPayrollSummary(summary())!} />);
+    type('Ano dos rendimentos', '2025');
+    expect(screen.getByLabelText('Rendimentos tributáveis no ano (sem o 13º)')).toHaveValue('');
+    expect(screen.queryByText(/preenchidos pela ficha anual/)).not.toBeInTheDocument();
+    type('Ano dos rendimentos', '2026');
+    expect(screen.getByLabelText('Rendimentos tributáveis no ano (sem o 13º)')).toHaveValue('72.000,00');
   });
 
   it('itens da ficha a revisar deixam o resultado parcial e listam o que falta', () => {
@@ -262,4 +274,59 @@ it('impede planejamento definitivo com mês sem liberação no PDF anual', () =>
   render(<AnnualAdjustmentPanel prefill={data} />);
   expect(screen.getByText('Resultado parcial.')).toBeVisible();
   expect(screen.queryByText('Planejamento tributário')).toBeNull();
+});
+
+it('HT05: só considera a exceção do RGPS/RPPS após confirmação explícita', () => {
+  render(<AnnualAdjustmentPanel />);
+  type('Rendimentos tributáveis no ano (sem o 13º)', '120.000,00');
+  type('Previdência complementar', '5.000,00');
+  const pending = /Confirme contribuição que atende ao mínimo ou recebimento de aposentadoria ou pensão do RGPS ou RPPS para considerar/;
+  expect(screen.getByText(pending)).toBeInTheDocument();
+  const condition = screen.getByLabelText(/Condição do titular para deduzir/);
+  fireEvent.change(condition, { target: { value: 'benefit' } });
+  expect(screen.queryByText(pending)).toBeNull();
+  fireEvent.change(condition, { target: { value: 'unknown' } });
+  expect(screen.getByText(pending)).toBeInTheDocument();
+});
+
+describe('Várias fontes pagadoras', () => {
+  const add = () => fireEvent.click(screen.getByRole('button', { name: 'Adicionar outra fonte pagadora' }));
+  const main = 'Rendimentos tributáveis no ano (sem o 13º)';
+  const extra = 'Rendimentos tributáveis (sem o 13º)';
+
+  it('soma as fontes no ajuste (vetor A26-16), separa no guia e permite remover', () => {
+    render(<AnnualAdjustmentPanel />);
+    type(main, '48.000,00');
+    add();
+    expect(screen.getByLabelText('Nome da fonte (opcional)')).toHaveFocus();
+    type('Nome da fonte (opcional)', 'Escola Exemplo');
+    type(extra, '48.000,00');
+    expect(screen.getByText('Imposto a pagar estimado').nextSibling).toHaveTextContent('10.644,34');
+    expect(screen.getByText(/Soma das 2 fontes/)).toHaveTextContent('96.000,00');
+    const guide = screen.getByRole('region', { name: 'Rendimentos Tributáveis Recebidos de Pessoa Jurídica' });
+    expect(guide).toHaveTextContent('Fonte 1: Rendimentos');
+    expect(guide).toHaveTextContent('Fonte 2 · Escola Exemplo: Rendimentos');
+    fireEvent.click(screen.getByRole('button', { name: 'Remover Fonte 2' }));
+    expect(screen.getByText('Imposto a pagar estimado').nextSibling).toHaveTextContent('0,00');
+    expect(screen.queryByText(/Soma das/)).not.toBeInTheDocument();
+  });
+
+  it('valor inválido em outra fonte diz qual é e não calcula', () => {
+    render(<AnnualAdjustmentPanel />);
+    type(main, '48.000,00');
+    add();
+    type(extra, '1x');
+    expect(screen.getByRole('alert')).toHaveTextContent('Fonte 2, Rendimentos tributáveis');
+    expect(screen.queryByText('Imposto devido no ano')).not.toBeInTheDocument();
+  });
+
+  it('ficha com outra fonte salva fica parcial até a pessoa informar a que falta', () => {
+    const prefill = prefillFromPayrollSummary({ ...summary(), savedCoverage: { months: 12, sources: 2 } })!;
+    render(<AnnualAdjustmentPanel prefill={prefill} />);
+    expect(screen.getByText('Resultado parcial.')).toBeInTheDocument();
+    add();
+    type(extra, '10.000,00');
+    expect(screen.queryByText('Resultado parcial.')).not.toBeInTheDocument();
+    expect(screen.getByText('Planejamento tributário')).toBeInTheDocument();
+  });
 });

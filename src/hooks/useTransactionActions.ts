@@ -125,7 +125,7 @@ export function useTransactionActions({
     setTransactionToDelete(null);
     try {
       await remove(idToDelete);
-      toast.success('Registo eliminado permanentemente.');
+      toast.success('Registro excluído permanentemente.');
     } catch (error) {
       logSanitizedFirebaseError('transaction_delete', error);
       toast.error(getUserFriendlyErrorMessage(error, 'transaction_delete'));

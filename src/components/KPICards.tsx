@@ -97,7 +97,7 @@ export default function KPICards({ transactions, currentPeriod, pendingIncomeCen
             className={`bg-quantum-card border rounded-xl p-4 flex flex-col gap-3 transition-colors ${card.card_class}`}
           >
             <div className="flex items-start justify-between gap-2">
-              <p className="text-[11px] font-semibold text-quantum-fgMuted leading-tight">
+              <p className="text-xs font-semibold text-quantum-fgMuted leading-tight">
                 {card.label}
               </p>
               <div className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${card.icon_class}`}>
@@ -121,7 +121,7 @@ export default function KPICards({ transactions, currentPeriod, pendingIncomeCen
                 />
               </p>
               {card.sub && (
-                <p className="text-[11px] text-quantum-fgMuted mt-1.5 leading-tight">{card.sub}</p>
+                <p className="text-xs text-quantum-fgMuted mt-1.5 leading-tight">{card.sub}</p>
               )}
             </div>
           </motion.div>

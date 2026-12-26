@@ -1,5 +1,5 @@
 import ImportButton from '../features/transactions/ImportButton';
-import { useId, useMemo, useState } from 'react';
+import { useCallback, useId, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import { ListChecks, TrendingUp, TrendingDown, Scale, CalendarRange, PiggyBank, type LucideIcon } from 'lucide-react';
 import { FinanceWorkspaceHeader } from '../features/transactions/components/FinanceWorkspaceHeader';
@@ -12,6 +12,10 @@ import type { UserCategory } from '../shared/schemas/categorySchemas';
 import { filterTransactionsByPeriod, periodBounds, type HistoryPeriod } from '../features/transactions/historyPeriod';
 import { isInDisplayedMonth } from '../hooks/useFinancialData';
 import { moduleCard } from '../shared/components/ui/ModuleLayout';
+import type { CategoryRule } from '../hooks/useCategoryRules';
+import DiversosReviewQueue, { type DiversosApplyResult } from '../features/transactions/diversos/DiversosReviewQueue';
+import { sameRuleKeyword, type DiversosGroup } from '../features/transactions/diversos/diversosQueue';
+import { FALLBACK_CATEGORY } from '../utils/aiCategorize';
 
 type PeriodKind = HistoryPeriod['kind'];
 
@@ -39,14 +43,14 @@ function StatPill({ icon: Icon, label, value, colorClass }: StatPillProps) {
     <motion.div
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      className={`flex min-w-0 flex-col items-start gap-1 rounded-xl border bg-quantum-card p-4 ${colorClass}`}
+      className={`flex min-w-0 flex-col items-start gap-1 rounded-xl border bg-quantum-card px-3 py-2.5 sm:p-4 ${colorClass}`}
     >
       <div className="flex items-center gap-2">
         <Icon aria-hidden="true" className="w-4 h-4 shrink-0" />
         <p className="text-xs font-medium text-quantum-fgMuted">{label}</p>
       </div>
       <div className="min-w-0 w-full">
-        <p className="break-words text-xl font-semibold font-mono text-quantum-fg">{value}</p>
+        <p className="break-words text-base min-[360px]:text-lg sm:text-xl font-semibold font-mono text-quantum-fg">{value}</p>
       </div>
     </motion.div>
   );
@@ -91,6 +95,11 @@ interface Props {
   serverCategoryFilter?: string;
   onServerCategoryFilter?: (cat: string) => void;
   onAddNew?: () => void;
+  // ── Revisar Diversos ─────────────────────────────────────────────────────
+  /** Regras gravadas: a fila não cria outra com o mesmo texto. */
+  categoryRules?: CategoryRule[];
+  onAddRule?: (keyword: string, category: string) => Promise<void>;
+  onRemoveRule?: (ruleId: string) => Promise<void>;
 }
 
 export default function HistoryPage({
@@ -121,6 +130,9 @@ export default function HistoryPage({
   onServerCategoryFilter,
   onAddNew,
   cards,
+  categoryRules = [],
+  onAddRule,
+  onRemoveRule,
 }: Props) {
   const [periodKind, setPeriodKind] = useState<PeriodKind>('month');
   const [periodYear, setPeriodYear] = useState(currentYear);
@@ -197,6 +209,30 @@ export default function HistoryPage({
 
   const netPositive = stats.net >= 0;
 
+  // Revisar Diversos: muda os lançamentos do pagador e cria a regra para os próximos.
+  const applyDiversos = useCallback(async (group: DiversosGroup, category: string): Promise<DiversosApplyResult> => {
+    if (!onBulkUpdate) throw new Error('Sem atualização em lote.');
+    await onBulkUpdate(group.ids, { category });
+    const ruleExists = categoryRules.some(rule => sameRuleKeyword(rule.keyword, group.keyword));
+    if (!group.canCreateRule || !onAddRule || ruleExists) return { ruleCreated: false };
+    try {
+      await onAddRule(group.keyword, category);
+      return { ruleCreated: true };
+    } catch {
+      return { ruleCreated: false };
+    }
+  }, [onBulkUpdate, onAddRule, categoryRules]);
+
+  // Desfazer volta os mesmos lançamentos para Diversos (não depende da última
+  // ação em lote da lista) e tira a regra que a fila criou.
+  const undoDiversos = useCallback(async (group: DiversosGroup, category: string, ruleCreated: boolean) => {
+    if (!onBulkUpdate) return;
+    await onBulkUpdate(group.ids, { category: FALLBACK_CATEGORY });
+    if (!ruleCreated || !onRemoveRule) return;
+    const rule = categoryRules.find(r => r.category === category && sameRuleKeyword(r.keyword, group.keyword));
+    if (rule) await onRemoveRule(rule.id);
+  }, [onBulkUpdate, onRemoveRule, categoryRules]);
+
   return (
     <div className="space-y-5 animate-in fade-in duration-500 relative z-10 min-w-0">
 
@@ -207,10 +243,10 @@ export default function HistoryPage({
       />
 
       {onBatchImport && uid && (
-        <section aria-label="Conferência mensal" className={`flex flex-wrap items-center justify-between gap-3 ${moduleCard} p-4`}>
+        <section aria-label="Conferência mensal" className={`flex flex-wrap items-center justify-between gap-3 ${moduleCard} px-4 py-2 sm:py-4`}>
           <div className="min-w-0 max-w-prose">
             <h2 className="text-sm font-semibold text-quantum-fg">Conferência mensal</h2>
-            <p className="mt-1 text-xs leading-relaxed text-quantum-fgMuted">
+            <p className="mt-1 text-xs leading-relaxed text-quantum-fgMuted max-sm:hidden">
               Importe o extrato e revise os lançamentos. Depois, na aba Contas, compare com o saldo do banco usando “Fechar o mês”, se disponível na conta.
             </p>
           </div>
@@ -219,8 +255,19 @@ export default function HistoryPage({
             existingTransactions={allTransactions ?? monthTransactions}
             userRules={importRules}
             onImportTransactions={onBatchImport}
+            showLabel
           />
         </section>
+      )}
+
+      {!loading && onBulkUpdate && (
+        <DiversosReviewQueue
+          transactions={allTransactions ?? monthTransactions}
+          categories={categories}
+          {...(importRules ? { userRules: importRules } : {})}
+          onApply={applyDiversos}
+          onUndo={undoDiversos}
+        />
       )}
 
       {!loading && stats.count > 0 && (
@@ -228,12 +275,12 @@ export default function HistoryPage({
           <h2 className="text-sm font-semibold text-quantum-fg">Resumo do período</h2>
           <p className="text-xs text-quantum-fgMuted">Considera os lançamentos carregados do período, antes dos filtros da lista.</p>
           <motion.div
-            className={`grid grid-cols-2 gap-3 ${stats.invested !== 0 ? 'md:grid-cols-3 xl:grid-cols-5' : 'md:grid-cols-4'}`}
+            className={`grid grid-cols-2 gap-2 sm:gap-3 ${stats.invested !== 0 ? 'md:grid-cols-3 xl:grid-cols-5' : 'md:grid-cols-4'}`}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ delay: 0.1 }}
           >
-            <StatPill icon={ListChecks} label="Total"    value={`${stats.count} ${stats.count === 1 ? "lançamento" : "lançamentos"}`}              colorClass="border-quantum-border" />
+            <StatPill icon={ListChecks} label="Total" value={`${stats.count} ${stats.count === 1 ? 'lançamento' : 'lançamentos'}`} colorClass="border-quantum-border" />
             <StatPill icon={TrendingUp} label="Entradas" value={fmt(stats.totalIn)}                         colorClass="border-quantum-border text-quantum-accent" />
             <StatPill icon={TrendingDown} label="Saídas" value={fmt(stats.totalOut)}                        colorClass="border-quantum-border text-quantum-red" />
             {stats.invested !== 0 && (
@@ -250,15 +297,15 @@ export default function HistoryPage({
       )}
 
       {allTransactions && (
-        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-quantum-border bg-quantum-card/50 p-2" role="group" aria-label="Período">
-          <CalendarRange className="w-4 h-4 text-quantum-fgMuted" aria-hidden="true" />
+        <div className="flex flex-wrap items-center gap-1 rounded-xl border border-quantum-border bg-quantum-card p-1.5 sm:gap-2 sm:p-2" role="group" aria-label="Período">
+          <CalendarRange className="w-4 h-4 text-quantum-fgMuted max-sm:hidden" aria-hidden="true" />
           {PERIOD_OPTIONS.map(opt => (
             <button
               key={opt.kind}
               type="button"
               aria-pressed={periodKind === opt.kind}
               onClick={() => setPeriodKind(opt.kind)}
-              className={`min-h-11 px-3 py-1.5 rounded-lg text-sm font-medium border transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-quantum-accent ${
+              className={`min-h-11 px-1 py-1.5 max-sm:flex-1 sm:px-3 rounded-lg text-xs sm:text-sm font-medium border transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-quantum-accent ${
                 periodKind === opt.kind
                   ? 'bg-quantum-accent/15 border-quantum-accent/40 text-quantum-fg'
                   : 'border-quantum-border text-quantum-fgMuted hover:bg-quantum-bgSecondary'

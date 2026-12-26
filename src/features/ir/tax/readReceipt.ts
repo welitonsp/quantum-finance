@@ -1,7 +1,7 @@
 import { getSupabase } from '../../../shared/api/supabase/client';
 import { RECEIPT_BUCKET, RECEIPT_MAX_BYTES } from '../../../shared/services/supabase/receiptStorage';
 import { readRhnetCells } from '../../remuneracao/readRhnetPayslip';
-import { checkReceipt, type PaymentRow } from './receiptCheck';
+import { checkReceipt, paymentStatusIssue, type PaymentRow } from './receiptCheck';
 
 export async function readReceipt(row: PaymentRow, uid: string, signal: AbortSignal) {
   const path = row.receipt;
@@ -36,6 +36,10 @@ export async function readReceipt(row: PaymentRow, uid: string, signal: AbortSig
   await checkSession();
   const result = checkReceipt(recognized.text, row);
   result.ocr = true;
+  // O OCR pode omitir um aviso legível na camada de texto do PDF.
+  if (direct.issues.includes(paymentStatusIssue) && !result.issues.includes(paymentStatusIssue)) {
+    result.issues.push(paymentStatusIssue);
+  }
   if (content.some(page => page.trim())) result.issues.push('PDF com texto parcial. Confira todas as páginas.');
   if (!(recognized.confidence >= 85)) result.issues.push('Leitura incerta. Confira o documento original.');
   if ((direct.amount !== null && direct.amount !== result.amount) || (direct.date && direct.date !== result.date) ||

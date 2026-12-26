@@ -1,10 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, lazy, Suspense, useCallback, useMemo } from 'react';
-import { auth } from './shared/api/firebase/index';
-import { onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signOut, signInAnonymously } from 'firebase/auth';
-import type { MultiFactorError, User } from 'firebase/auth';
-import { isMfaRequiredError, resolveTotpSignIn } from './shared/lib/mfa';
-import { appUserFromFirebase, type AppUser } from './shared/auth/appUser';
-import { BrainCircuit, AlertTriangle, Loader2, X } from 'lucide-react';
+import { groupOfCategory } from './shared/data/categoryCatalog';
+import type { AppUser } from './shared/auth/appUser';
+import { BrainCircuit, Loader2, X } from 'lucide-react';
 import toast, { Toaster } from 'react-hot-toast';
 
 import { useTheme } from './contexts/ThemeContext';
@@ -13,8 +10,8 @@ import { usePrivacy } from './contexts/PrivacyContext';
 import { NavigationProvider, useNavigation } from './contexts/NavigationContext';
 import { useTransactions } from './hooks/useTransactions';
 import { useAutoLoadFullHistory, isAutoLoadPausedForE2E } from './hooks/useAutoLoadFullHistory';
+import { onlyReserveAccounts, reserveCents, useSpendingPower } from './hooks/useSpendingPower';
 import { useFinancialData } from './hooks/useFinancialData';
-import { DATA_BACKEND } from './shared/config/backend';
 import { useDashboardTotals } from './hooks/supabase/useDashboardTotalsSupabase';
 import { useAccounts } from './hooks/useAccounts';
 import { useRecurring } from './hooks/useRecurring';
@@ -26,73 +23,37 @@ import { markInvoicesWithoutDetail } from './lib/invoiceDetail';
 import { hasUnconfirmedCurrentInvoiceTotal } from './lib/cardProjection';
 import { todayLocalISO } from './shared/lib/txDate';
 import { useDebts } from './hooks/useDebts';
+import { sumAssetsCents, useAssets } from './hooks/useAssets';
 import { getAccountsLiabilitiesCoverage } from './features/transactions/accountsNetWorth';
 import type { CardDebtsStatus } from './features/debts/CardDebtsSection';
 import { cardsWithConfirmedPayments } from './features/debts/cardDebts';
 import { useAiConsent } from './hooks/useAiConsent';
-import { logSanitizedFirebaseError } from './shared/lib/firebaseErrorHandling';
 import { toCentavos as toBalanceCents } from './shared/schemas/financialSchemas';
 import type { Centavos } from './shared/types/money';
 
+import { ConfirmDeleteModal } from './app/ConfirmDeleteModal';
+import { safeStorageGet, safeStorageSet } from './app/safeStorage';
+import { useCategoryChanges } from './app/useCategoryChanges';
+import { GOVERNANCE_VIEWS, HOJE_VIEWS, WORKSPACE_TABS, pageGroupLabel } from './app/workspaceTabs';
 import Sidebar from './components/Sidebar';
 import Header from './components/Header';
 import { AppShell } from './shared/components/layout/AppShell';
 import { MobileBottomNav } from './shared/components/layout/MobileBottomNav';
 import { TopTabs } from './shared/components/layout/TopTabs';
+import { ProjectionSwitch } from './features/simulation/ProjectionSwitch';
 import { LoadingPage } from './shared/components/ui';
 import OfflineIndicator from './shared/components/OfflineIndicator';
-import LoginScreen from './components/LoginScreen';
 import DashboardContent from './components/DashboardContent';
 import { getDashboardCommitmentsCoverage } from './components/dashboard/dashboardCommitmentsCoverage';
 import TransactionForm from './features/transactions/TransactionForm';
-import TransferForm from './features/transactions/TransferForm';
-import RuleFromEditPrompt, { type RuleFromEditChoice } from './features/transactions/RuleFromEditPrompt';
-import { ruleOfferFromEdit, type RuleOffer } from './features/transactions/ruleFromEdit';
+import RuleFromEditPrompt from './features/transactions/RuleFromEditPrompt';
 import { CHAT_NOTICE_HEIGHT, CHAT_PANEL_POSITION } from './features/ai-chat/chatPanelLayout';
 import { ConversationMemory } from './features/ai-chat/ConversationMemory';
-import CategorySettings from './components/CategorySettings';
 import { OnboardingWizard } from './components/onboarding/OnboardingWizard';
 import { AiConsentGate } from './components/AiConsentGate';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import type { Transaction } from './shared/types/transaction';
-
-// Keep navigation outside the lazy content boundary so loading another tab
-// does not hide the focused tab or prevent switching again.
-const WORKSPACE_TABS = [
-  [
-    { id: 'history', label: 'Movimentações' },
-    { id: 'accounts', label: 'Contas' },
-    { id: 'cards', label: 'Cartões' },
-    { id: 'recurring', label: 'Despesas Fixas' },
-  ],
-  [
-    { id: 'copilot', label: 'Análises locais' },
-    { id: 'quantum', label: 'Quantum AI' },
-    { id: 'anti-tarifa', label: 'Agente Anti-Tarifa' },
-  ],
-  [
-    { id: 'reports', label: 'BI & Relatórios' },
-    { id: 'timeline', label: 'Timeline Financeira' },
-    { id: 'calendar', label: 'Calendário Financeiro' },
-  ],
-  // Imposto de Renda vive dentro de Remuneração (decisão do owner, 16/12/2026).
-  [
-    { id: 'remuneracao', label: 'Contracheque' },
-    { id: 'remuneracao-anual', label: 'Ficha anual' },
-    { id: 'ir', label: 'Imposto de Renda' },
-  ],
-  [
-    { id: 'planning', label: 'Planejamento' },
-    { id: 'debts', label: 'Dívidas' },
-    { id: 'gemelo', label: 'Gêmeo' },
-    { id: 'simulation', label: 'Simulação Monte Carlo' },
-    { id: 'purchase-simulator', label: 'Simulador de Compra' },
-  ],
-  [
-    { id: 'cofre', label: 'Cofre & Governança' },
-    { id: 'shared-finance', label: 'Finanças Compartilhadas' },
-  ],
-];
+import type { SettingsSectionId } from './components/CategorySettings';
 
 // ─── Lazy-loaded pages ───────────────────────────────────────────────────────
 const ReportsContent    = lazy(() => import('./features/reports/ReportsContent'));
@@ -101,7 +62,10 @@ const AIAssistantChat   = lazy(() =>
 );
 const AccountsManager   = lazy(() => import('./features/transactions/AccountsManager'));
 const CreditCardManager = lazy(() => import('./features/transactions/CreditCardManager'));
-const RecurringManager  = lazy(() => import('./components/RecurringManager'));
+const BillsPage         = lazy(() => import('./features/bills/BillsPage'));
+// Abertas por botão: fora do carregamento inicial.
+const CategorySettings = lazy(() => import('./components/CategorySettings'));
+const TransferForm = lazy(() => import('./features/transactions/TransferForm'));
 const QuantumAIPage     = lazy(() => import('./components/QuantumAIPage'));
 const HistoryPage       = lazy(() => import('./components/HistoryPage'));
 const CommandPalette    = lazy(() => import('./components/CommandPalette'));
@@ -117,6 +81,7 @@ const TimelinePage      = lazy(() => import('./features/timeline/TimelinePage'))
 const PlanningPage      = lazy(() => import('./features/planning/PlanningPage'));
 const RemuneracaoPage   = lazy(() => import('./features/remuneracao/RemuneracaoPage'));
 const PatrimonioPage    = lazy(() => import('./features/patrimonio/PatrimonioPage'));
+const InvestmentsPage   = lazy(() => import('./features/investments/InvestmentsPage'));
 const CopilotPage       = lazy(() => import('./features/copilot/CopilotPage'));
 const GovernancePage    = lazy(() => import('./features/governance/GovernancePage'));
 const CalendarPage      = lazy(() => import('./features/calendar/CalendarPage'));
@@ -132,71 +97,6 @@ const QuantumLoader = () => (
 // ─── Constants ───────────────────────────────────────────────────────────────
 const MESES_DO_ANO = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'] as const;
 
-// ─── Safe storage helpers ─────────────────────────────────────────────────────
-function safeStorageGet<T>(key: string, defaultVal: T): T {
-  try {
-    const item = localStorage.getItem(key);
-    return item !== null ? (JSON.parse(item) as T) : defaultVal;
-  } catch { return defaultVal; }
-}
-function safeStorageSet(key: string, value: unknown) {
-  try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* silently fail */ }
-}
-
-// ─── ConfirmDeleteModal ───────────────────────────────────────────────────────
-interface ConfirmDeleteModalProps {
-  transaction: Transaction | null;
-  onCancel:    () => void;
-  onConfirm:   () => void;
-}
-const ConfirmDeleteModal = ({ transaction, onCancel, onConfirm }: ConfirmDeleteModalProps) => {
-  const cancelRef = useRef<HTMLButtonElement>(null);
-  useEffect(() => { if (transaction) cancelRef.current?.focus(); }, [transaction]);
-  useEffect(() => {
-    if (!transaction) return;
-    const onKeyDown = (e: KeyboardEvent) => { if (e.key === 'Escape') onCancel(); };
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [transaction, onCancel]);
-  if (!transaction) return null;
-  return (
-    <div role="dialog" aria-modal="true" className="fixed inset-0 z-[100] flex items-center justify-center bg-quantum-bg/80 backdrop-blur-sm p-4 animate-in fade-in duration-200">
-      <div className="bg-quantum-card w-full max-w-md rounded-3xl p-6 shadow-2xl border border-quantum-border zoom-in-95">
-        <div className="flex items-center gap-4 mb-4">
-          <div className="p-3 bg-red-500/20 text-red-500 rounded-2xl"><AlertTriangle /></div>
-          <div>
-            <h3 className="text-lg font-semibold text-quantum-fg">Apagar Registo?</h3>
-            <p className="text-sm text-quantum-fgMuted">Esta ação não pode ser desfeita.</p>
-          </div>
-        </div>
-        <div className="bg-quantum-bg p-3 rounded-xl mb-6 border border-quantum-border">
-          <p className="text-sm font-semibold truncate text-quantum-fg">"{transaction.description}"</p>
-        </div>
-        <div className="flex justify-end gap-3">
-          <button ref={cancelRef} onClick={onCancel} className="px-5 py-2.5 rounded-xl font-semibold text-quantum-fgMuted hover:text-quantum-fg hover:bg-quantum-bgSecondary transition-colors">Cancelar</button>
-          <button onClick={onConfirm} className="px-5 py-2.5 rounded-xl font-semibold bg-red-600 text-white hover:bg-red-700 transition-colors shadow-lg shadow-red-500/20">Apagar</button>
-        </div>
-      </div>
-    </div>
-  );
-};
-
-// ─── Page → label do grupo da sidebar ─────────────────────────────────────────
-// Cada página herda o rótulo do seu grupo de navegação; usado no fallback do
-// ErrorBoundary de conteúdo ("Anomalia em {label}").
-const PAGE_GROUP_LABELS: Record<string, string> = {
-  history: 'Movimentações', accounts: 'Movimentações', cards: 'Movimentações', recurring: 'Movimentações',
-  copilot: 'IA', quantum: 'IA', 'anti-tarifa': 'IA',
-  reports: 'Análises', timeline: 'Análises', calendar: 'Análises',
-  planning: 'Planejamento', debts: 'Planejamento', simulation: 'Planejamento', gemelo: 'Planejamento', 'purchase-simulator': 'Planejamento',
-  cofre: 'Governança', 'shared-finance': 'Governança',
-  shopping: 'Compras',
-  remuneracao: 'Remuneração', 'remuneracao-anual': 'Remuneração', ir: 'Remuneração',
-};
-function pageGroupLabel(page: string): string {
-  return PAGE_GROUP_LABELS[page] ?? 'Hoje';
-}
-
 // ─── AuthenticatedApp ─────────────────────────────────────────────────────────
 interface AuthenticatedAppProps {
   user:         AppUser;
@@ -211,13 +111,15 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
     handlePrevMonth, handleNextMonth,
   } = useNavigation();
   const privateWorkspaceTitle = isPrivacyMode ? privateMoneyWorkspaceTitle(currentPage) : undefined;
-  // H0.1b · Negado por padrão: com a privacidade ligada, só monta a tela que
-  // privateMoneyWorkspaceTitle libera; qualquer outra não casa com nenhum bloco.
+  // H0.1c · Os valores são escondidos dentro das telas (valueMask). Só a tela que
+  // a máscara não cobre (texto livre da IA) deixa de montar.
   const renderedPage = privateWorkspaceTitle ? '__privacidade__' : currentPage;
+  const hojeView = HOJE_VIEWS[renderedPage];
+  const governanceView = GOVERNANCE_VIEWS[renderedPage];
 
   const safeUID = user.uid;
   // A meta legada não tem dono verificável; não a atribua à conta ativa.
-  const monthlyGoalKey = `quantum_monthly_goal:${AUTH_PROVIDER}:${safeUID}`;
+  const monthlyGoalKey = `quantum_monthly_goal:supabase:${safeUID}`;
 
   const [isSidebarCollapsed,     setIsSidebarCollapsed]     = useState(() => safeStorageGet('quantum_sidebar_collapsed', false));
   const [monthlyGoal,            setMonthlyGoal]            = useState(() => Number(safeStorageGet(monthlyGoalKey, 0)));
@@ -234,26 +136,22 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
     asUserRules: userCategoryRules, rules: categoryRules, addRule, removeRule,
   } = useCategoryRules(safeUID);
   const { categories } = useCategories(safeUID);
-  const [serverCategoryFilter, setServerCategoryFilter] = useState('');
-  const serverSearch = serverCategoryFilter.trim()
-    ? { category: serverCategoryFilter }
-    : undefined;
   const {
     transactions: rawTransactions, loading, error: transactionsError, add, remove, removeBatch, update,
     bulkUpdateTransactions, isBulkUpdating,
     undoLastBulkUpdate, isUndoing, hasUndoSnapshot, clearBulkSnapshot,
     hasMoreTransactions, isLoadingMore, loadedCount, loadMoreTransactions,
-  } = useTransactions(safeUID, userCategoryRules, undefined, serverSearch);
-  const { accounts, loadingAccounts, unassignedCashCents, cashPositionReady } =
-    useAccounts(safeUID, DATA_BACKEND === 'supabase');
+  } = useTransactions(safeUID, userCategoryRules);
+  const { accounts, loadingAccounts, accountsLoadFailed, unassignedCashCents, cashPositionReady } =
+    useAccounts(safeUID, true);
   const historyCoverage = loading || loadingAccounts ? 'loading' : transactionsError ? 'unavailable'
-    : serverSearch ? 'filtered' : hasMoreTransactions ? 'partial' : 'complete';
+    : hasMoreTransactions ? 'partial' : 'complete';
   // Busca sozinho as páginas restantes (500 por página): sem isso, quem tem mais de
   // 500 lançamentos ficava com IA, briefing, projeção e orçamentos pausados até clicar
   // em "Carregar mais movimentações".
   useAutoLoadFullHistory({
     uid: safeUID,
-    enabled: !loading && !transactionsError && !serverSearch && !isAutoLoadPausedForE2E(),
+    enabled: !loading && !transactionsError && !isAutoLoadPausedForE2E(),
     hasMore: hasMoreTransactions,
     isLoadingMore,
     loadMore: loadMoreTransactions,
@@ -271,8 +169,10 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
     [rawTransactions, creditCards],
   );
   const { debts, loading: debtsLoading, error: debtsError, readyForEstimates: debtsReady } = useDebts(safeUID);
+  const { assets, status: assetsStatus } = useAssets(safeUID);
+  const assetsCents = useMemo(() => sumAssetsCents(assets), [assets]);
   const dashboardCommitmentsCoverage = getDashboardCommitmentsCoverage({
-    requiresFullCount: DATA_BACKEND === 'supabase',
+    requiresFullCount: true,
     debts: { loading: debtsLoading, error: !!debtsError, readyForEstimates: debtsReady },
     recurring: { loading: recurringLoading, error: !!recurringError, readyForEstimates: recurringReady },
     cards: { loading: creditCardsLoading, readyForEstimates: creditCardsReady },
@@ -280,14 +180,14 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
   // Dívidas · lote A: o saldo dos cartões só aparece com histórico completo e cartões confirmados.
   const debtCardsStatus: CardDebtsStatus = creditCardsLoading || historyCoverage === 'loading' ? 'loading'
     : !creditCardsReady || historyCoverage === 'unavailable' ? 'unavailable'
-      : historyCoverage === 'complete' ? 'ready' : historyCoverage === 'filtered' ? 'filtered' : 'partial';
+      : historyCoverage === 'complete' ? 'ready' : 'partial';
   const invoiceReferenceDate = todayLocalISO();
   const debtCards = useMemo(
     () => currentPage === 'debts' && debtCardsStatus === 'ready' ? cardsWithConfirmedPayments(creditCards, transactions, invoiceReferenceDate) : creditCards,
     [currentPage, debtCardsStatus, creditCards, transactions, invoiceReferenceDate],
   );
   const accountsCardInvoiceDateUnconfirmed = useMemo(
-    () => currentPage === 'accounts' && historyCoverage === 'complete' && creditCardsReady &&
+    () => (currentPage === 'accounts' || currentPage === 'patrimonio') && historyCoverage === 'complete' && creditCardsReady &&
       hasUnconfirmedCurrentInvoiceTotal(creditCards, transactions, invoiceReferenceDate),
     [currentPage, historyCoverage, creditCardsReady, creditCards, transactions, invoiceReferenceDate],
   );
@@ -295,10 +195,11 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
     cardsLoading: creditCardsLoading,
     cardsReady: creditCardsReady,
     debtsLoading,
-    debtsReady: debtsError === null && (DATA_BACKEND !== 'supabase' || debtsReady === true),
+    debtsReady: debtsError === null && (debtsReady === true),
     hasCards: creditCards.length > 0,
     cardInvoiceDateUnconfirmed: accountsCardInvoiceDateUnconfirmed,
     historyCoverage,
+    assetsStatus,
   });
   // Saldo restante das dívidas ativas: passivo do patrimônio e do endividamento.
   const debtsRemainingCents = useMemo(
@@ -313,16 +214,37 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
   const overallBalance = moduleBalances?.geral?.saldo;
   const simulationStartingBalanceCents =
     typeof overallBalance === 'number' && Number.isFinite(overallBalance)
-      && (DATA_BACKEND !== 'supabase' || (activeModule === 'geral' && cashPositionReady === true))
+      && ((activeModule === 'geral' && cashPositionReady === true))
       ? toBalanceCents(overallBalance)
       : null;
+
+  // A consulta local do chat usa o mesmo motor e as mesmas coberturas do painel Hoje.
+  // Usa o histórico inteiro, jamais o mês selecionado ou uma amostra enviada à IA.
+  const spendingTxs = allTransactions.length > 0 ? allTransactions : displayedTransactions;
+  const spendingCashBasis = unassignedCashCents !== undefined;
+  const spendingPowerConfirmed = !isPrivacyMode
+    && (accounts.length > 0 || spendingTxs.length > 0)
+    && historyCoverage === 'complete'
+    && simulationStartingBalanceCents !== null
+    && dashboardCommitmentsCoverage.spendingCommitmentsStatus === 'ready'
+    && (!spendingCashBasis || (!onlyReserveAccounts(accounts)
+      && !hasUnconfirmedCurrentInvoiceTotal(creditCards, spendingTxs, invoiceReferenceDate)));
+  const spendingPower = useSpendingPower({
+    saldo: spendingPowerConfirmed && typeof overallBalance === 'number' ? overallBalance : 0,
+    recurringTasks: spendingPowerConfirmed ? recurringTasks : [],
+    cardInvoiceCents: spendingPowerConfirmed ? totalFaturaCents : 0 as Centavos,
+    currentYYYYMM: invoiceReferenceDate.slice(0, 7),
+    subtractCardInvoice: spendingCashBasis,
+    reservedCents: spendingPowerConfirmed && spendingCashBasis ? reserveCents(accounts) : 0 as Centavos,
+  });
 
   // Onboarding — condição sempre derivada do estado real (nunca um "passo" artificial):
   // some sozinho assim que o usuário tiver 1+ conta ou 1+ transação. "Pular" só evita
   // reaparecer enquanto ambos continuam vazios. Aguarda os 2 primeiros snapshots
   // (loading/loadingAccounts) para não piscar o wizard antes dos dados carregarem.
+  // Leitura que falhou não é cadastro vazio: sem isso, quem já usa o app via o "bem-vindo".
   const showOnboarding = !onboardingDismissed && !loading && !loadingAccounts
-    && accounts.length === 0 && transactions.length === 0;
+    && !transactionsError && !accountsLoadFailed && accounts.length === 0 && transactions.length === 0;
 
   const [isTransferFormOpen,    setIsTransferFormOpen]    = useState(false);
   const [transferInitialValues, setTransferInitialValues] = useState<import('./features/transactions/TransferForm').TransferInitialValues>({});
@@ -332,34 +254,20 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
     transactionToEdit, setTransactionToEdit, transactionToDelete, setTransactionToDelete,
     handleImport, handleSaveTransaction, confirmDelete, handleBatchDelete,
   } = useAppLogic(user, update, add, remove, removeBatch);
+  // Submódulo de Configurações a abrir (Governança leva direto a Categorias).
+  const [settingsSection, setSettingsSection] = useState<SettingsSectionId | undefined>(undefined);
+  const closeSettings = () => { setIsSettingsOpen(false); setSettingsSection(undefined); };
 
-  // Depois de mudar a categoria de um lançamento, oferece uma regra para os
-  // próximos com o mesmo texto (e, se a pessoa quiser, muda os parecidos).
-  const [ruleOffer, setRuleOffer] = useState<RuleOffer | null>(null);
-  const saveTransaction = useCallback(async (data: Partial<Transaction>) => {
-    const previous = transactionToEdit;
-    await handleSaveTransaction(data);
-    if (previous) setRuleOffer(ruleOfferFromEdit(previous, data, categoryRules));
-  }, [transactionToEdit, handleSaveTransaction, categoryRules]);
-  const confirmRuleFromEdit = useCallback(async (choice: RuleFromEditChoice) => {
-    if (!choice.ruleExists) await addRule(choice.keyword, choice.category);
-    for (const ruleId of choice.replaceRuleIds) await removeRule(ruleId);
-    if (choice.applyToIds.length > 0) {
-      try {
-        await bulkUpdateTransactions(choice.applyToIds, { category: choice.category });
-      } catch (error) {
-        logSanitizedFirebaseError('transaction_bulk_update', error);
-        throw new Error('A regra foi criada, mas não deu para mudar os lançamentos antigos. Tente de novo pela seleção em lote.');
-      }
-      toast.success(choice.applyToIds.length === 1
-        ? 'Regra criada e 1 lançamento antigo mudado.'
-        : `Regra criada e ${choice.applyToIds.length} lançamentos antigos mudados.`);
-    } else {
-      toast.success('Regra criada. Vale para os próximos lançamentos.');
-    }
-  }, [addRule, removeRule, bulkUpdateTransactions]);
+  const { ruleOffer, setRuleOffer, saveTransaction, confirmRuleFromEdit, changeCardCategory } = useCategoryChanges({
+    transactionToEdit, handleSaveTransaction, categoryRules, addRule, removeRule, bulkUpdateTransactions, undoLastBulkUpdate,
+  });
+  // Gasto do dia a dia: sem o grupo Pagamento de cartão (as compras já entram uma a uma).
+  const spendCategories = useMemo(() => categories
+    .filter(c => c.isActive && c.type !== 'entrada' && !groupOfCategory(c).outOfSpending).map(c => c.name), [categories]);
 
-  const pageTabs = WORKSPACE_TABS.find(tabs => tabs.some(tab => tab.id === currentPage));
+  // As duas projeções dividem a aba do Gêmeo; a troca fica dentro da tela.
+  const tabPage = currentPage === 'simulation' ? 'gemelo' : currentPage;
+  const pageTabs = WORKSPACE_TABS.find(tabs => tabs.some(tab => tab.id === tabPage));
   // A primeira aba é o destino de entrada do grupo nos dois menus.
   const activeSection = pageTabs?.[0]?.id ?? currentPage;
   const chatTriggerRef = useRef<HTMLButtonElement>(null);
@@ -394,10 +302,9 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
   }, [setTransactionToEdit, setIsFormOpen]);
 
   const openNewTransaction = useCallback(() => {
-    if (isPrivacyMode) return;
     setTransactionToEdit(null);
     setIsFormOpen(true);
-  }, [isPrivacyMode, setTransactionToEdit, setIsFormOpen]);
+  }, [setTransactionToEdit, setIsFormOpen]);
 
   const handleCloseForm = useCallback(() => {
     setIsFormOpen(false);
@@ -433,10 +340,11 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
 
   return (
     <div className="flex h-screen h-[100dvh] overflow-hidden font-sans transition-colors duration-500 relative">
-      <Toaster position="bottom-right" />
+      {/* Abaixo de lg o menu inferior ocupa a base: o aviso sobe para não cobri-lo. */}
+      <Toaster position="bottom-right" containerClassName="max-lg:!bottom-[calc(5.5rem+env(safe-area-inset-bottom))]" />
       <OfflineIndicator />
       <ConfirmDeleteModal
-        transaction={isPrivacyMode ? null : transactionToDelete}
+        transaction={transactionToDelete}
         onCancel={() => setTransactionToDelete(null)}
         onConfirm={confirmDelete}
       />
@@ -500,11 +408,13 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
           />
         }
       >
-        {pageTabs && <TopTabs tabs={pageTabs} activeTab={currentPage} onTabChange={setCurrentPage} />}
+        {pageTabs && <TopTabs tabs={pageTabs} activeTab={tabPage} onTabChange={setCurrentPage} />}
+        {tabPage === 'gemelo' && !privateWorkspaceTitle && <ProjectionSwitch page={currentPage} onChange={setCurrentPage} />}
         <ErrorBoundary label={pageGroupLabel(currentPage)} resetKey={currentPage}>
           <Suspense fallback={<QuantumLoader />}>
-                {renderedPage === 'dashboard' && (
+                {hojeView && (
                   <DashboardContent
+                    view={hojeView}
                     user={user}
                     transactions={displayedTransactions}
                     allTransactions={allTransactions}
@@ -530,23 +440,25 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                     creditCardScheduleStatus={creditCardsLoading ? 'loading' : creditCardsReady ? 'ready' : 'unavailable'}
                     totalFaturaCents={totalFaturaCents}
                     debtsRemainingCents={debtsRemainingCents}
+                    assetsCents={assetsCents}
                     saldoIsCash={unassignedCashCents !== undefined}
-                    cashForecastBalanceReady={DATA_BACKEND !== 'supabase'
-                      || (activeModule === 'geral' && cashPositionReady === true)}
+                    cashForecastBalanceReady={(activeModule === 'geral' && cashPositionReady === true)}
                     {...dashboardCommitmentsCoverage}
                     briefingAllowed={!isPrivacyMode && !aiConsentLoading && aiConsentGranted}
                     historyCoverage={historyCoverage}
                     historyLoadingMore={isLoadingMore}
+                    onBatchImport={handleImport}
+                    userRules={userCategoryRules}
                     onLoadMoreHistory={loadMoreTransactions}
                     monthlyTotalsStatus={
-                      DATA_BACKEND === 'supabase' && (activeModule !== 'geral' || !serverTotals)
+                      (activeModule !== 'geral' || !serverTotals)
                         ? (transactions.length > 0 && !transactionsError ? 'partial' : 'unavailable')
                         : undefined
                     }
                   />
                 )}
                 {privateWorkspaceTitle && <PrivateMoneyWorkspace title={privateWorkspaceTitle} />}
-                {(['history', 'accounts', 'cards', 'recurring'] as const).some(t => t === renderedPage) && (
+                {(['history', 'accounts', 'cards', 'contas-a-pagar', 'recurring'] as const).some(t => t === renderedPage) && (
                   <>
                     {renderedPage === 'accounts'  && (
                       <AccountsManager
@@ -554,6 +466,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                         liabilitiesCoverage={accountsLiabilitiesCoverage}
                         cardInvoiceCents={totalFaturaCents}
                         debtsRemainingCents={debtsRemainingCents}
+                        assetsCents={assetsCents}
                         transactions={allTransactions}
                         historyCoverage={historyCoverage}
                         cards={creditCards}
@@ -567,9 +480,13 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                         historyCoverage={historyCoverage}
                         historyLoadingMore={isLoadingMore}
                         onLoadMoreHistory={loadMoreTransactions}
+                        categories={spendCategories}
+                        onChangeCategory={changeCardCategory}
                       />
                     )}
-                    {renderedPage === 'recurring' && <RecurringManager uid={safeUID} accounts={accounts} creditCards={creditCards} />}
+                    {renderedPage === 'contas-a-pagar' && (
+                      <BillsPage uid={safeUID} accounts={accounts} creditCards={creditCards} transactions={allTransactions} onOpenCards={() => setCurrentPage('cards')} />
+                    )}
                     {renderedPage === 'history'   && (
                       <HistoryPage
                         transactions={displayedTransactions}
@@ -595,10 +512,11 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                         isLoadingMore={isLoadingMore}
                         loadedCount={loadedCount}
                         loadMoreTransactions={loadMoreTransactions}
-                        serverCategoryFilter={serverCategoryFilter}
-                        onServerCategoryFilter={setServerCategoryFilter}
                         onAddNew={() => setIsFormOpen(true)}
                         cards={creditCards}
+                        categoryRules={categoryRules}
+                        onAddRule={addRule}
+                        onRemoveRule={removeRule}
                       />
                     )}
                   </>
@@ -612,7 +530,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                           loading,
                           error: transactionsError,
                           hasMore: hasMoreTransactions,
-                          filtered: serverSearch !== undefined,
+                          filtered: false,
                         }}
                         aiGranted={aiConsentGranted}
                         aiLoading={aiConsentLoading}
@@ -624,7 +542,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                       <AiConsentGate
                         aiGranted={aiConsentGranted}
                         loading={false}
-                        onOpenPrivacy={() => setCurrentPage('cofre')}
+                        onOpenPrivacy={() => setCurrentPage('cofre-privacidade')}
                       >
                         {renderedPage === 'quantum' && (
                           <QuantumAIPage
@@ -651,7 +569,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                       <ReportsContent
                         transactions={allTransactions}
                         accounts={accounts}
-                        accountBalancesConfirmed={DATA_BACKEND !== 'supabase' || cashPositionReady === true}
+                        accountBalancesConfirmed={cashPositionReady === true}
                         categories={categories}
                         coverage={historyCoverage}
                         loadingMore={isLoadingMore}
@@ -662,6 +580,8 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                       <TimelinePage
                         uid={safeUID}
                         currentBalanceCents={toBalanceCents(moduleBalances?.geral?.saldo ?? 0) as Centavos}
+                        cashBasis={activeModule === 'geral'
+                          && cashPositionReady === true && unassignedCashCents !== undefined}
                       />
                     )}
                     {renderedPage === 'calendar' && <CalendarPage uid={safeUID} />}
@@ -688,12 +608,12 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                         commitmentCoverage={
                           recurringLoading || debtsLoading || creditCardsLoading ? 'loading'
                             : recurringError !== null || debtsError !== null || !creditCardsReady
-                              || (DATA_BACKEND === 'supabase' && (recurringReady !== true || debtsReady !== true)) ? 'unavailable'
+                              || ((recurringReady !== true || debtsReady !== true)) ? 'unavailable'
                               : 'complete'
                         }
                         transactions={allTransactions}
                         startingBalanceCents={simulationStartingBalanceCents}
-                        confirmedCashBasis={DATA_BACKEND === 'supabase' && activeModule === 'geral'
+                        confirmedCashBasis={activeModule === 'geral'
                           && cashPositionReady === true && unassignedCashCents !== undefined}
                       />
                     )}
@@ -718,14 +638,17 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                     )}
                   </>
                 )}
-                {renderedPage === 'shopping'   && <ShoppingPage uid={safeUID} transactions={allTransactions} />}
+                {renderedPage === 'shopping'   && <ShoppingPage uid={safeUID} transactions={allTransactions} historyComplete={historyCoverage === 'complete'} />}
                 {renderedPage === 'remuneracao' && <RemuneracaoPage uid={safeUID} mode="monthly" />}
                 {renderedPage === 'remuneracao-anual' && <RemuneracaoPage uid={safeUID} mode="annual" />}
                 {renderedPage === 'ir'          && <IRPage key={safeUID} uid={safeUID} />}
-                {renderedPage === 'patrimonio' && <PatrimonioPage uid={safeUID} />}
-                {(['cofre', 'shared-finance'] as const).some(t => t === renderedPage) && (
+                {renderedPage === 'patrimonio' && <PatrimonioPage uid={safeUID} cardInvoiceCents={totalFaturaCents} liabilitiesCoverage={accountsLiabilitiesCoverage} />}
+                {renderedPage === 'investimentos' && (
+                  <InvestmentsPage uid={safeUID} transactions={allTransactions} historyCoverage={historyCoverage} onAddTransaction={add} />
+                )}
+                {(governanceView || renderedPage === 'shared-finance') && (
                   <>
-                    {renderedPage === 'cofre'          && <GovernancePage uid={safeUID} onOpenCategories={() => setIsSettingsOpen(true)} />}
+                    {governanceView && <GovernancePage view={governanceView} uid={safeUID} onOpenCategories={() => { setSettingsSection('categorias'); setIsSettingsOpen(true); }} />}
                     {renderedPage === 'shared-finance' && (
                       <SharedFinancePage uid={safeUID} displayName={user?.displayName ?? 'Você'} {...(user?.email ? { email: user.email } : {})} />
                     )}
@@ -743,7 +666,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
           aria-label="Abrir assistente Quantum AI"
           aria-haspopup="dialog"
           data-testid="ai-chat-fab"
-          className="fixed bottom-8 right-8 z-30 hidden h-14 w-14 items-center justify-center rounded-2xl border border-white/20 bg-quantum-accent shadow-lg hover:bg-quantum-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-quantum-accent lg:flex"
+          className="fixed bottom-8 right-8 z-30 hidden h-14 w-14 items-center justify-center rounded-2xl border border-white/20 bg-quantum-accent shadow-lg hover:bg-quantum-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-quantum-accent lg:flex short:!hidden"
         >
           <BrainCircuit aria-hidden="true" className="h-7 w-7 text-[var(--q-on-accent)]" />
         </button>
@@ -751,11 +674,16 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
 
       {isSettingsOpen && (
         <ErrorBoundary label="Configurações">
-          <CategorySettings
-            uid={safeUID}
-            onClose={() => setIsSettingsOpen(false)}
-            transactions={isPrivacyMode ? undefined : transactions}
-          />
+          <Suspense fallback={null}>
+            <CategorySettings
+              uid={safeUID}
+              onClose={closeSettings}
+              initialSection={settingsSection}
+              onNavigate={(page) => { closeSettings(); setCurrentPage(page); }}
+              transactions={transactions}
+              onRecategorize={(ids, category) => bulkUpdateTransactions(ids, { category })}
+            />
+          </Suspense>
         </ErrorBoundary>
       )}
       {!isPrivacyMode && (isAIChatOpen && !aiConsentLoading && !aiConsentGranted ? (
@@ -776,7 +704,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
           <AiConsentGate
             aiGranted={false}
             loading={false}
-            onOpenPrivacy={() => { setIsAIChatOpen(false); setCurrentPage('cofre'); }}
+            onOpenPrivacy={() => { setIsAIChatOpen(false); setCurrentPage('cofre-privacidade'); }}
           >
             <span />
           </AiConsentGate>
@@ -794,6 +722,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
               period={{ month: currentMonth, year: currentYear }}
               accounts={accounts}
               recurringTasks={recurringTasks}
+              spendingPower={spendingPowerConfirmed ? spendingPower : null}
               isOpen={isAIChatOpen && !aiConsentLoading}
               onClose={closeChat}
               onRegisterPurchase={(prefill) => {
@@ -818,7 +747,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
           />
         </Suspense>
       </ErrorBoundary>
-      {!isPrivacyMode && isFormOpen && (
+      {isFormOpen && (
         <TransactionForm
           key={transactionToEdit ? `edit:${transactionToEdit.id ?? 'prefill'}` : 'new'}
           uid={safeUID}
@@ -829,7 +758,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
           creditCards={creditCards}
         />
       )}
-      {!isPrivacyMode && ruleOffer && (
+      {ruleOffer && (
         <RuleFromEditPrompt
           offer={ruleOffer}
           transactions={transactions}
@@ -838,23 +767,21 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
           onClose={() => setRuleOffer(null)}
         />
       )}
-      {!isPrivacyMode && isTransferFormOpen && (
-        <TransferForm
-          uid={safeUID}
-          accounts={accounts}
-          initialValues={transferInitialValues}
-          onClose={() => { setIsTransferFormOpen(false); setTransferInitialValues({}); }}
-        />
+      {isTransferFormOpen && (
+        <Suspense fallback={null}>
+          <TransferForm
+            uid={safeUID}
+            accounts={accounts}
+            initialValues={transferInitialValues}
+            onClose={() => { setIsTransferFormOpen(false); setTransferInitialValues({}); }}
+          />
+        </Suspense>
       )}
     </div>
   );
 };
 
 // ─── Root ─────────────────────────────────────────────────────────────────────
-// Provedor de login: Firebase (padrão) ou Supabase (migração), por variável de build.
-// Migração em etapas: com 'supabase', o login já é Supabase, mas os hooks de dados e
-// callables ainda são Firebase. Não ligar em produção antes da camada de dados migrar.
-const AUTH_PROVIDER = import.meta.env.VITE_AUTH_PROVIDER === 'supabase' ? 'supabase' : 'firebase';
 const SupabaseAuthGate = lazy(() => import('./shared/auth/SupabaseAuthGate'));
 
 function SupabaseApp() {
@@ -887,96 +814,5 @@ export default function App() {
     try { localStorage.removeItem('quantum_ai_feedback_log'); } catch { /* armazenamento indisponível */ }
   }, []);
 
-  return AUTH_PROVIDER === 'supabase' ? <SupabaseApp /> : <FirebaseApp />;
-}
-
-function FirebaseApp() {
-  const [user,      setUser]      = useState<User | null>(null);
-  const [authReady, setAuthReady] = useState(false);
-  // Sign-in interrompido por MFA (auth/multi-factor-auth-required): guarda o
-  // erro original — o resolver TOTP precisa dele para concluir o login.
-  const [mfaError,  setMfaError]  = useState<MultiFactorError | null>(null);
-  // Visão do usuário independente do provedor (prepara a troca para o Supabase).
-  const appUser = useMemo(() => (user ? appUserFromFirebase(user) : null), [user]);
-
-  useEffect(() => {
-    const originalWarn = console.warn;
-    console.warn = (...args: unknown[]) => {
-      if (typeof args[0] === 'string' && args[0].includes('The width(-1) and height(-1)')) return;
-      originalWarn(...args);
-    };
-    return () => { console.warn = originalWarn; };
-  }, []);
-
-  useEffect(() => {
-    return onAuthStateChanged(auth, (u) => {
-      setUser(u);
-      setAuthReady(true);
-      // Em modo emulador (E2E), faz login anônimo automático para não bloquear nos testes
-      if (!u && import.meta.env.VITE_USE_EMULATOR === 'true') {
-        void signInAnonymously(auth);
-      }
-    });
-  }, []);
-
-  const handleLogin = async () => {
-    try {
-      await signInWithPopup(auth, new GoogleAuthProvider());
-      toast.success('Bem-vindo de volta.');
-    } catch (error) {
-      if (isMfaRequiredError(error)) {
-        setMfaError(error);
-        return;
-      }
-      logSanitizedFirebaseError('auth_login', error);
-      const err = error as { code?: string };
-      const msg = err.code === 'auth/popup-closed-by-user' ? 'Login cancelado.' : 'Falha ao autenticar.';
-      toast.error(msg);
-    }
-  };
-
-  // Conclui o login com o código TOTP; erro mantém o prompt aberto para nova tentativa.
-  const handleMfaCode = async (code: string) => {
-    if (!mfaError) return;
-    try {
-      await resolveTotpSignIn(auth, mfaError, code);
-      setMfaError(null);
-      toast.success('Bem-vindo de volta.');
-    } catch (error) {
-      logSanitizedFirebaseError('auth_mfa_resolve', error);
-      toast.error('Código inválido ou expirado. Tente novamente.');
-    }
-  };
-
-  const handleLogout = async () => {
-    // Privacidade (F-10): descarta memória de conversa do chat ao sair.
-    ConversationMemory.purgeAll();
-    try { await signOut(auth); } catch { toast.error('Erro ao sair.'); }
-  };
-
-  if (!authReady) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-quantum-bg text-quantum-accent font-semibold animate-pulse">
-        A inicializar o Quantum Finance...
-      </div>
-    );
-  }
-  if (!appUser) {
-    return (
-      <LoginScreen
-        onLogin={handleLogin}
-        mfaPending={mfaError !== null}
-        onSubmitMfaCode={handleMfaCode}
-        onCancelMfa={() => setMfaError(null)}
-      />
-    );
-  }
-
-  return (
-    <NavigationProvider key={appUser.uid}>
-      <ErrorBoundary label="Quantum Finance">
-        <AuthenticatedApp user={appUser} handleLogout={handleLogout} />
-      </ErrorBoundary>
-    </NavigationProvider>
-  );
+  return <SupabaseApp />;
 }

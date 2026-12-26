@@ -34,7 +34,7 @@ import Decimal from 'decimal.js';
 import type { Transaction } from '../shared/types/transaction';
 import type { Centavos } from '../shared/types/money';
 import { addCentavos, fromCentavos, toCentavos } from '../shared/types/money';
-import { isInvestmentMovement } from '../utils/transactionUtils';
+import { isCardPixBridge, isInvestmentMovement } from '../utils/transactionUtils';
 
 // ──────────────────────────────────────────────
 // Tipos públicos
@@ -184,7 +184,7 @@ function categorizeRendimento(tx: Transaction): IRCategory | null {
   if (hasTag(tx, TAG_VENDA_ATIVO)) return null; // vai para ganho de capital
   // resgate devolve o principal: não é rendimento (o rendimento vem no informe
   // do banco ou como lançamento próprio de "rendimento")
-  if (isInvestmentMovement(tx)) return null;
+  if (isInvestmentMovement(tx) || isCardPixBridge(tx)) return null;
   const cat = (tx.category ?? '').trim().toLowerCase();
   if (hasTag(tx, TAG_ISENTO) || CATS_ISENTO.has(cat)) return 'isento';
   if (tagsOf(tx).some(t => TAGS_13.has(t)) || CATS_EXCLUSIVA.has(cat)) return 'exclusiva';
@@ -456,7 +456,7 @@ export function anosDisponiveis(transactions: Transaction[]): number[] {
  * o Excel trate o conteúdo como fórmula).
  */
 export function csvText(value: string): string {
-  const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+  const safe = /^\s*[=+\-@]|^[\t\r]/.test(value) ? `'${value}` : value;
   return `"${safe.replace(/"/g, '""')}"`;
 }
 

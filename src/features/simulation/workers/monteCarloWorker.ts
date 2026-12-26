@@ -20,6 +20,8 @@ const ctx = self as unknown as DedicatedWorkerGlobalScope;
 export interface DebtPaymentTerm {
   paymentCents: number;
   remainingMonths: number;
+  /** Quanto a prestação cai a cada mês (SAC). Ausente = prestação fixa. */
+  monthlyDecreaseCents?: number;
 }
 
 export interface CardInvoicePayment {
@@ -36,6 +38,11 @@ export interface MonteCarloRequest {
   debtPaymentTerms?:    DebtPaymentTerm[];
   /** Faturas futuras líquidas, excluídas de despesaFixaCents. */
   cardInvoicePayments?: CardInvoicePayment[];
+  /**
+   * Despesas fixas no cartão ainda não lançadas, no mês de vencimento da fatura.
+   * Diferente das faturas já devidas, seguem o corte e a inflação do cenário.
+   */
+  adjustableCardPayments?: CardInvoicePayment[];
   mediaVariavelCents:   number;
   desvioVariavelCents:  number;
   inflacaoBps?:         number;
@@ -109,6 +116,7 @@ function runMonteCarloSimulation(config: MonteCarloRequest): Omit<MonteCarloSucc
     despesaFixaCents,
     debtPaymentTerms = [],
     cardInvoicePayments = [],
+    adjustableCardPayments = [],
     mediaVariavelCents,
     desvioVariavelCents,
     inflacaoBps        = 500,
@@ -129,8 +137,9 @@ function runMonteCarloSimulation(config: MonteCarloRequest): Omit<MonteCarloSucc
   for (const amount of [saldoCents, receitaMensalCents, despesaFixaCents, mediaVariavelCents, desvioVariavelCents]) {
     safeCents(amount);
   }
-  for (const term of debtPaymentTerms) safeCents(term.paymentCents);
+  for (const term of debtPaymentTerms) { safeCents(term.paymentCents); safeCents(term.monthlyDecreaseCents ?? 0); }
   for (const payment of cardInvoicePayments) safeCents(payment.paymentCents);
+  for (const payment of adjustableCardPayments) safeCents(payment.paymentCents);
 
   const corteMultiplier   = 1 - corteDespesasBps   / 10000;
   const salarioMultiplier = 1 + aumentoSalarialBps / 10000;
@@ -142,13 +151,19 @@ function runMonteCarloSimulation(config: MonteCarloRequest): Omit<MonteCarloSucc
   const nominalPaymentsByMonth = Array.from({ length: meses }, (_, index) => {
     const month = index + 1;
     const debtCents = debtPaymentTerms.reduce(
-      (sum, term) => safeCents(sum + (month <= term.remainingMonths ? term.paymentCents : 0)), 0,
+      (sum, term) => safeCents(sum + (month <= term.remainingMonths
+        ? Math.max(0, term.paymentCents - (term.monthlyDecreaseCents ?? 0) * (month - 1)) : 0)), 0,
     );
     const cardCents = cardInvoicePayments.reduce(
       (sum, payment) => safeCents(sum + (payment.month === month ? payment.paymentCents : 0)), 0,
     );
     return safeCents(debtCents + cardCents);
   });
+  // Despesas fixas futuras no cartão: ajustáveis como as demais fixas, mas no
+  // mês em que a fatura vence (não no mês da compra).
+  const adjustableCardByMonth = Array.from({ length: meses }, (_, index) => adjustableCardPayments.reduce(
+    (sum, payment) => safeCents(sum + (payment.month === index + 1 ? payment.paymentCents : 0)), 0,
+  ));
   const mediaVarAjust   = safeCents(Math.round(mediaVariavelCents * corteMultiplier));
   const rnd             = makePrng(20260428);
 
@@ -163,12 +178,13 @@ function runMonteCarloSimulation(config: MonteCarloRequest): Omit<MonteCarloSucc
       const infFator = Math.pow(1 + inflacaoMensal, m);
       const despFixaInfl = safeCents(Math.round(fixedOperatingAdjusted * infFator));
       const nominalPayments = nominalPaymentsByMonth[m - 1] ?? 0;
+      const cardFixedInfl = safeCents(Math.round((adjustableCardByMonth[m - 1] ?? 0) * corteMultiplier * infFator));
       const mediaVarInfl = safeCents(Math.round(mediaVarAjust * infFator));
 
       const ruido     = gaussianRandom(rnd);
       const variaveis = safeCents(Math.max(0, Math.round(mediaVarInfl + ruido * desvioVariavelCents)));
 
-      saldo = safeCents(safeCents(safeCents(safeCents(saldo + receitaAjustada) - despFixaInfl) - nominalPayments) - variaveis);
+      saldo = safeCents(safeCents(safeCents(safeCents(saldo + receitaAjustada) - despFixaInfl - cardFixedInfl) - nominalPayments) - variaveis);
       path[m] = safeCents(saldo);
     }
 

@@ -54,7 +54,7 @@ describe('Padrão de tela de Compras (ModuleLayout)', () => {
 
   it('estado vazio, título de grupo e carregando', () => {
     render(
-      <ModulePage width="wide">
+      <ModulePage>
         <ModuleGroupTitle>Quitadas</ModuleGroupTitle>
         <ModuleEmpty message="Nada aqui" hint="Cadastre algo" action={<button type="button">Criar</button>} />
         <ModuleLoading label="Carregando lista" />

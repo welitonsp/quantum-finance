@@ -20,7 +20,6 @@ const { mockLog } = vi.hoisted(() => ({ mockLog: vi.fn() }));
 
 vi.mock('../../shared/api/supabase/client', () => ({ getSupabase: () => client }));
 vi.mock('../../shared/lib/firebaseErrorHandling', () => ({ logSanitizedFirebaseError: mockLog }));
-vi.mock('../../shared/api/firebase/index', () => ({ db: {} }));
 
 import { useScoreHistorySupabase, mapScoreHistoryRow, clampMetric } from './useScoreHistorySupabase';
 import { currentMonthKey } from '../useScoreHistory';

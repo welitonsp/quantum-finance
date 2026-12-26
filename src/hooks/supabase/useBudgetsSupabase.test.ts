@@ -41,10 +41,10 @@ beforeEach(() => {
 
 describe('mapBudgetRow / toBudgetColumns', () => {
   it('mapeia a linha com centavos e reais derivados', () => {
-    expect(mapBudgetRow({ id: 'b1', category: 'Mercado', target_cents: '80000', month: '2026-11', created_at: '2026-11-01T00:00:00Z' }))
+    expect(mapBudgetRow({ id: 'b1', category: 'Mercado', target_cents: '80000', month: '2026-11', created_at: '2026-11-01T00:00:00Z', carry_over: true }))
       .toEqual({
         id: 'b1', category: 'Mercado', targetAmountCents: 80000, targetAmount: 800,
-        period: 'monthly', month: '2026-11', createdAt: Date.parse('2026-11-01T00:00:00Z'),
+        period: 'monthly', month: '2026-11', createdAt: Date.parse('2026-11-01T00:00:00Z'), carryOver: true,
       });
   });
 
@@ -70,6 +70,13 @@ describe('useBudgetStoreSupabase', () => {
       .rejects.toThrow('Já existe um orçamento para essa categoria neste mês.');
     await expect(result.current.addBudget({ category: 'Mercado', targetAmount: 10, month: '2026-11', period: 'monthly' }))
       .rejects.toBeInstanceOf(BudgetUserError);
+  });
+
+  it('liga a sobra do mês anterior sem mexer no limite', async () => {
+    const { result } = renderHook(() => useBudgetStoreSupabase('u1'));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    await act(async () => { await result.current.updateBudget('b1', { carryOver: true }); });
+    expect(calls).toContainEqual({ op: 'update', args: [{ carry_over: true }] });
   });
 
   it('updateBudget grava só campos informados em centavos', async () => {

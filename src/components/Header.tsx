@@ -9,35 +9,24 @@ import type { ImportResult, Transaction } from '../shared/types/transaction';
 import { fromCentavos } from '../shared/types/money';
 import { computeTopBarMetrics, type TopBarMetrics } from '../lib/topBarMetrics';
 import { localToday } from '../lib/burnRate';
+import { PAGE_NAMES } from '../shared/config/pageNames';
 
 // A importação (leitores de arquivo, conferência, modal) fica fora do pacote inicial.
 const ImportButton = lazy(() => import('../features/transactions/ImportButton'));
 
 const PAGE_TITLES: Record<string, string> = {
-  dashboard:          'Hoje',
-  history:            'Movimentações',
-  reports:            'BI & Relatórios',
-  accounts:           'Contas',
-  cards:              'Cartões de Crédito',
-  recurring:          'Despesas Fixas',
-  debts:              'Dívidas',
-  simulation:         'Simulação Monte Carlo',
-  gemelo:             'Gêmeo Financeiro',
-  ir:                 'Imposto de Renda',
-  shopping:           'Compras Inteligentes',
-  'purchase-simulator': 'Simulador de Compra',
-  'shared-finance':   'Finanças Compartilhadas',
-  quantum:            'Quantum AI',
-  'anti-tarifa':      'Agente Anti-Tarifa',
-  timeline:           'Timeline Financeira',
-  planning:           'Planejamento',
-  remuneracao:        'Remuneração',
-  'remuneracao-anual': 'Remuneração',
-  patrimonio:         'Patrimônio & Objetivos',
-  copilot:            'Quantum Intelligence',
-  cofre:              'Cofre & Governança',
-  calendar:           'Calendário Financeiro',
+  ...PAGE_NAMES,
+  // Telas divididas em abas mostram no topo o nome da área.
+  'hoje-metas': PAGE_NAMES.dashboard, 'hoje-saude': PAGE_NAMES.dashboard, 'hoje-projecoes': PAGE_NAMES.dashboard,
+  remuneracao: 'Remuneração', 'remuneracao-anual': 'Remuneração',
+  'cofre-ia': PAGE_NAMES.cofre, 'cofre-privacidade': PAGE_NAMES.cofre,
 };
+
+// Só estas telas leem o mês do topo. Nas outras o seletor não mudava nada e, no
+// celular, ocupava uma linha inteira.
+const MONTH_PAGES = new Set([
+  'dashboard', 'hoje-metas', 'hoje-saude', 'hoje-projecoes', 'history', 'reports', 'copilot', 'quantum',
+]);
 
 // ─── HUD de Burn Rate ──────────────────────────────────────────────────────────
 function BurnRateHUD({ metrics }: { metrics: TopBarMetrics }) {
@@ -58,14 +47,14 @@ function BurnRateHUD({ metrics }: { metrics: TopBarMetrics }) {
     : `R$ ${burnRate.toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}/dia`;
 
   return (
-    <div className="hidden lg:flex items-center gap-3 px-4 py-2 bg-quantum-bg border border-quantum-border rounded-xl" title="Gasto médio por dia no mês escolhido no topo">
+    <div className="hidden lg:flex items-center gap-3 px-4 py-2 bg-quantum-bg border border-quantum-border rounded-xl" title="Gasto médio por dia no mês escolhido">
       <div className={`p-1.5 rounded-lg bg-quantum-bgSecondary ${color.text}`}>
         <Flame className="w-3.5 h-3.5" />
       </div>
       <div className="flex flex-col gap-1 min-w-[120px]">
         <div className="flex items-center justify-between">
-          <span className="text-[11px] text-quantum-fgMuted font-medium">Burn Rate</span>
-          <span className={`text-[11px] font-semibold font-mono ${color.text}`}>{percentDoMes}% do mês</span>
+          <span className="text-xs text-quantum-fgMuted font-medium">Gasto por dia</span>
+          <span className={`text-xs font-semibold font-mono ${color.text}`}>{percentDoMes}% do mês</span>
         </div>
         <div className="w-full h-1 bg-quantum-border rounded-full overflow-hidden">
           <div
@@ -131,7 +120,7 @@ function SurvivalKPIs({ metrics }: { metrics: TopBarMetrics }) {
             <CalendarClock className="w-3.5 h-3.5" />
           </div>
           <div className="flex flex-col">
-            <span className="text-[11px] text-quantum-fgMuted font-medium leading-none mb-1">Dias p/ Zero</span>
+            <span className="text-xs text-quantum-fgMuted font-medium leading-none mb-1">Saldo dura</span>
             <span className={`text-xs font-semibold font-mono leading-none ${d2zColor.text}`}>
               {d2zDisplay}
             </span>
@@ -149,7 +138,7 @@ function SurvivalKPIs({ metrics }: { metrics: TopBarMetrics }) {
             <Wind className="w-3.5 h-3.5" />
           </div>
           <div className="flex flex-col">
-            <span className="text-[11px] text-quantum-fgMuted font-medium leading-none mb-1">Liberdade Diária</span>
+            <span className="text-xs text-quantum-fgMuted font-medium leading-none mb-1">Livre por dia</span>
             <span className={`text-xs font-semibold font-mono leading-none ${libColor.text}`}>
               {fmtCurrency(liberdadeDiaria)}
             </span>
@@ -222,13 +211,17 @@ export default function Header({
     () => computeTopBarMetrics(historyTx, saldoCents, currentMonth, currentYear, localToday()),
     [historyTx, saldoCents, currentMonth, currentYear],
   );
+  const showMonth = MONTH_PAGES.has(currentPage);
+  // Em Relatórios o mês só muda os números do topo, que não aparecem no celular.
+  const monthOnlyWide = currentPage === 'reports';
+  const showHud = currentPage === 'history' || currentPage === 'reports';
   const pageTitle = PAGE_TITLES[currentPage] ?? 'Quantum Finance';
   const focusRing = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-quantum-accent focus-visible:ring-offset-2 focus-visible:ring-offset-quantum-bg';
   const iconControl = `inline-flex h-11 min-w-11 shrink-0 items-center justify-center rounded-xl border transition-colors motion-reduce:transition-none ${focusRing}`;
   const neutralControl = 'border-transparent bg-transparent text-quantum-fgMuted hover:bg-quantum-cardHover hover:text-quantum-fg';
 
   return (
-    <header className="grid min-w-0 shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-2 border-b border-quantum-border bg-quantum-card px-3 pb-2 pt-[calc(0.5rem+env(safe-area-inset-top))] z-40 relative sm:px-4 2xl:grid-cols-[minmax(0,1fr)_auto_auto] 2xl:gap-x-4 md:px-6 xl:px-8 2xl:px-10 xl:pb-3 xl:pt-[calc(0.75rem+env(safe-area-inset-top))]">
+    <header className={`grid min-w-0 shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-2 border-b border-quantum-border bg-quantum-card px-3 pb-2 pt-[calc(0.5rem+env(safe-area-inset-top))] z-40 relative sm:px-4 2xl:grid-cols-[minmax(0,1fr)_auto_auto] 2xl:gap-x-4 ${showHud ? '' : 'xl:grid-cols-[minmax(0,1fr)_auto_auto] xl:gap-x-4'} md:px-6 xl:px-8 2xl:px-10 xl:pb-3 xl:pt-[calc(0.75rem+env(safe-area-inset-top))]`}>
       {/* Esquerda */}
       <div className="col-start-1 row-start-1 flex min-w-0 items-center gap-2 xl:gap-3">
         <button
@@ -256,8 +249,9 @@ export default function Header({
       </div>
 
       {/* Centro */}
-      <div className="col-span-2 row-start-2 flex min-w-0 items-center gap-3 2xl:col-span-1 2xl:col-start-2 2xl:row-start-1">
-        {(currentPage === 'dashboard' || currentPage === 'history' || currentPage === 'reports') && (
+      {showMonth && <div className={`col-span-2 row-start-2 ${monthOnlyWide ? 'hidden lg:flex' : 'flex'} min-w-0 items-center gap-3 2xl:col-span-1 2xl:col-start-2 2xl:row-start-1 ${showHud ? '' : 'xl:col-span-1 xl:col-start-2 xl:row-start-1'}`}>
+        {/* Hoje já traz esses números no conteúdo, com o cálculo à vista. */}
+        {showHud && (
           <div className="hidden items-center gap-2 lg:flex">
             <SurvivalKPIs metrics={metrics} />
             <BurnRateHUD metrics={metrics} />
@@ -268,11 +262,11 @@ export default function Header({
           <button onClick={handlePrevMonth} className={`grid h-11 w-11 shrink-0 place-items-center rounded-lg text-quantum-fgMuted transition-colors hover:bg-quantum-cardHover hover:text-quantum-fg ${focusRing}`} aria-label="Mês anterior">
             <ChevronLeft className="w-4 md:w-5 h-4 md:h-5" />
           </button>
-          <div className="flex min-w-[4rem] flex-col items-center justify-center px-1 xl:min-w-[5.5rem]" aria-live="polite">
-            <span className="text-xs md:text-sm font-semibold text-quantum-fg">
+          <div className="flex min-w-[4rem] items-baseline justify-center gap-1.5 px-1 md:flex-col md:items-center md:gap-0 xl:min-w-[5.5rem]" aria-live="polite">
+            <span className="text-sm font-semibold text-quantum-fg">
               {nomeMeses && currentMonth ? nomeMeses[currentMonth - 1] : 'MÊS'}
             </span>
-            <span className="text-[11px] md:text-xs tabular-nums text-quantum-fgMuted">
+            <span className="text-sm md:text-xs tabular-nums text-quantum-fgMuted">
               {currentYear || new Date().getFullYear()}
             </span>
           </div>
@@ -280,15 +274,15 @@ export default function Header({
             <ChevronRight className="w-4 md:w-5 h-4 md:h-5" />
           </button>
         </div>
-      </div>
+      </div>}
 
       {/* Direita */}
-      <div className="col-start-2 row-start-1 flex shrink-0 items-center gap-1 sm:gap-2 2xl:col-start-3">
+      <div className={`col-start-2 row-start-1 flex shrink-0 items-center gap-1 sm:gap-2 2xl:col-start-3 ${showHud ? '' : 'xl:col-start-3'}`}>
         {onOpenCommandPalette && (
           <button
             onClick={onOpenCommandPalette}
             className={`${iconControl} ${neutralControl} hidden gap-1.5 px-2 lg:flex`}
-            title="Palete de Comandos (Ctrl+K)"
+            title="Paleta de Comandos (Ctrl+K)"
             aria-label="Abrir palete de comandos"
           >
             <Command className="w-3.5 h-3.5" />
@@ -300,8 +294,8 @@ export default function Header({
           ref={privacyToggleRef}
           onClick={togglePrivacy}
           className={`${iconControl} ${isPrivacyMode ? 'border-quantum-accent/40 bg-quantum-accent/10 text-quantum-fg' : neutralControl}`}
-          title="Modo Privacidade (Alt + P)"
-          aria-label={isPrivacyMode ? 'Desativar modo privacidade' : 'Ativar modo privacidade'}
+          title={`${isPrivacyMode ? 'Mostrar' : 'Esconder'} valores (Alt + P)`}
+          aria-label={isPrivacyMode ? 'Mostrar valores' : 'Esconder valores'}
         >
           {isPrivacyMode ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
         </button>
@@ -315,7 +309,7 @@ export default function Header({
           {resolvedTheme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
         </button>
 
-        {currentPage === 'dashboard' && !isPrivacyMode && (
+        {currentPage === 'dashboard' && (
           <>
             <div className="hidden xl:block">
               <Suspense fallback={null}>

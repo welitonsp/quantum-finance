@@ -53,4 +53,11 @@ describe('buildFilingGuide', () => {
     expect(bens.checks.map(c => c.text).join(' ')).toContain('nunca use valores que não sejam os reais');
     expect(fichas(g)).not.toContain('Resumo da Declaração');
   });
+
+  it('financiamento com o bem em garantia vai só para Bens e Direitos', () => {
+    const g = buildFilingGuide(input, null);
+    const text = (ficha: string) => g.sections.find(s => s.ficha === ficha)!.checks.map(c => c.text).join(' ');
+    expect(text('Bens e Direitos')).toContain('o que foi pago no ano');
+    expect(text('Dívidas e Ônus Reais')).toContain('não entra aqui');
+  });
 });

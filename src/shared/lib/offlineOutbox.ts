@@ -1,16 +1,14 @@
 // src/shared/lib/offlineOutbox.ts
 // F-11 (frente 2) — Outbox DURÁVEL para a criação canônica de transações.
 //
-// A criação passa pela callable `createTransaction` (server-trusted, Modelo A), que
-// NÃO funciona offline. A fila do useTransactions é em memória (perde-se no reload).
+// A criação passa por uma função do banco, que NÃO funciona offline. A fila do useTransactions é em memória (perde-se no reload).
 // Este outbox persiste a INTENÇÃO de criar (idempotencyKey + payload) em IndexedDB,
 // escopada por uid, para reproduzi-la ao voltar online / reabrir o app.
 //
-// - Replay é seguro: a callable já usa `idempotencyKey` (dedup server-side).
-// - Escopo: apenas CRIAÇÃO (update/delete usam escrita direta ao Firestore, já
-//   durável via persistentLocalCache — frente 1).
-// - Armazenamento em TEXTO PURO (decisão do owner): consistente com o cache do
-//   Firestore, que também guarda dados financeiros em IndexedDB sem criptografia.
+// - Replay é seguro: o banco já usa `idempotencyKey` para não repetir.
+// - Escopo: apenas CRIAÇÃO; edição e exclusão feitas sem internet não sobrevivem ao
+//   fechamento do app.
+// - Armazenamento em TEXTO PURO (decisão do owner).
 // - Best-effort e FAIL-SAFE: sem IndexedDB (SSR/test/modo privado), tudo vira no-op
 //   e a criação segue pelo caminho online normal.
 

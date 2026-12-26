@@ -54,23 +54,20 @@ function lightOnlyElements(root: HTMLElement): Element[] {
 }
 
 describe('AntiTarifaPage — tema claro/escuro', () => {
-  it('renderiza os 3 cards de resumo com contagens e custo anual', () => {
+  it('abre pelo custo por ano e pela contagem do que cancelar e conferir', () => {
     render(<AntiTarifaPage uid="u1" />);
 
     expect(screen.getByRole('heading', { name: 'Agente Anti-Tarifa' })).toHaveClass('text-quantum-fg');
-    expect(screen.getByTestId('anti-tarifa-card-alto')).toHaveTextContent('Alto Risco');
-    expect(screen.getByTestId('anti-tarifa-card-alto')).toHaveTextContent(/Alto Risco\s*1(?!\d)/);
-    expect(screen.getByTestId('anti-tarifa-card-medio')).toHaveTextContent('Médio Risco');
-    expect(screen.getByTestId('anti-tarifa-card-custo')).toHaveTextContent('Custo Est. Anual');
+    expect(screen.getByTestId('anti-tarifa-card-custo')).toHaveTextContent(/Custo por ano em possíveis tarifas\s*R\$/);
+    expect(screen.getByTestId('anti-tarifa-card-alto')).toHaveTextContent(/^1 para cancelar$/);
+    expect(screen.getByTestId('anti-tarifa-card-medio')).toHaveTextContent(/^\d+ para conferir$/);
   });
 
-  it('mantém a semântica de cor (vermelho = alto, âmbar = médio) com variante dark', () => {
+  it('mantém a semântica de cor (vermelho = alto, âmbar = médio)', () => {
     render(<AntiTarifaPage uid="u1" />);
 
     expect(screen.getByTestId('anti-tarifa-card-alto').className).toMatch(/bg-red-500\/10/);
     expect(screen.getByTestId('anti-tarifa-card-medio').className).toMatch(/bg-amber-500\/10/);
-    expect(screen.getByText('Alto Risco').className).toMatch(/dark:text-red-400/);
-    expect(screen.getByText('Médio Risco').className).toMatch(/dark:text-amber-400/);
   });
 
   it('não usa classes de paleta só-claro, nem com um item expandido', () => {

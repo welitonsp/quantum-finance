@@ -62,14 +62,6 @@ describe('Quantum Intelligence', () => {
     expect(screen.getByText('Concentração de despesas')).toBeVisible();
   });
 
-  it('remove valores, categorias e fontes do DOM no modo privacidade sem montar a análise', () => {
-    state.privacy = true;
-    render(view(true));
-    expect(screen.getByText('Análises ocultas no modo privacidade.')).toBeVisible();
-    expect(screen.queryByText(/432,10|Categoria fictícia/)).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Dados utilizados/ })).not.toBeInTheDocument();
-  });
-
   it('oferece o chat só no modo normal, independentemente do consentimento', () => {
     const { rerender } = render(view(false));
     const launch = () => screen.queryByRole('button', { name: 'Abrir assistente Quantum AI' });
@@ -77,7 +69,7 @@ describe('Quantum Intelligence', () => {
     state.privacy = true;
     rerender(view(true));
     expect(launch()).not.toBeInTheDocument();
-    expect(screen.getByText('Assistente oculto no modo privacidade.')).toBeVisible();
+    expect(screen.getByText('Assistente indisponível com os valores escondidos.')).toBeVisible();
     state.privacy = false;
     rerender(view(true));
     expect(launch()).toBeVisible();

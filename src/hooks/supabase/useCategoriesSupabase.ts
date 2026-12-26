@@ -15,6 +15,7 @@ export interface CategoryRow {
   type: string | null;
   color: string | null;
   icon: string | null;
+  group_key?: string | null;
   is_default: boolean | null;
   is_active: boolean | null;
 }
@@ -32,6 +33,7 @@ export function mapCategoryRow(row: CategoryRow, uid: string): UserCategory | nu
     isActive: row.is_active !== false,
   };
   if (row.icon) candidate['icon'] = row.icon;
+  if (row.group_key) candidate['groupKey'] = row.group_key;
   const parsed = userCategorySchema.safeParse(candidate);
   return parsed.success ? parsed.data : null;
 }
@@ -42,6 +44,7 @@ const FIELD_TO_COLUMN: Record<keyof CategoryWritePayload, string> = {
   type: 'type',
   color: 'color',
   icon: 'icon',
+  groupKey: 'group_key',
   isDefault: 'is_default',
   isActive: 'is_active',
 };
@@ -77,7 +80,8 @@ export function toMoveResult(data: unknown): CategoryMoveResult {
 export function useCategoryStoreSupabase(uid: string): CategoryStore {
   const options = useMemo(() => ({
     table: 'categories',
-    columns: 'id, name, normalized_name, type, color, icon, is_default, is_active',
+    // '*' em vez da lista: o app novo funciona antes e depois da coluna group_key existir.
+    columns: '*',
     orderBy: 'name',
     map: (row: CategoryRow) => mapCategoryRow(row, uid),
     loadOp: 'categories_load' as const,
@@ -143,7 +147,7 @@ export function useCategoryStoreSupabase(uid: string): CategoryStore {
     // devolve a categoria como está no banco (o nome gravado pode diferir em caixa).
     const { data: existing } = await db
       .from('categories')
-      .select('id, name, normalized_name, type, color, icon, is_default, is_active')
+      .select('*')
       .eq('normalized_name', payload.normalizedName)
       .maybeSingle();
     await refreshEverywhere();

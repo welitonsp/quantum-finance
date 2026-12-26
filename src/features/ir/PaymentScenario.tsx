@@ -61,14 +61,14 @@ export default function PaymentScenario({ input, box, historical = false }: { in
         <p className="text-quantum-fgMuted">
           {kind === 'health' && 'Informe só a parte elegível paga por você, descontados reembolsos do mesmo ano. Confira o informe por beneficiário e não repita o plano do contracheque.'}
           {kind === 'education' && 'Use mensalidades de ensino elegível. Exclua transporte, material e curso de idiomas. O teto é individual.'}
-          {pension && 'Simulação para PGBL elegível com previdência oficial informada. VGBL não gera essa dedução. Confirme o regime e o prazo da instituição.'}
+          {pension && 'Confirme a condição do titular em Outras deduções para simular o PGBL. VGBL não gera essa dedução. Confirme o regime e o prazo da instituição.'}
         </p>
         <label className="block">Valor adicional (R$)
           <input className={box} inputMode="decimal" autoComplete="off" placeholder="0,00" value={raw} onChange={e => setRaw(e.target.value)} />
         </label>
         <div aria-live="polite" className="space-y-1">
           {raw.trim() && !valid && <p>Informe de R$ 0,01 até R$ 999.999.999,99.</p>}
-          {valid && !result && <p>Comparação indisponível. Confira o ajuste e a previdência oficial.</p>}
+          {valid && !result && <p>Comparação indisponível. Confira o ajuste e a condição do titular.</p>}
           {valid && result && <>
             <p className="font-semibold">Redução estimada no IR anual de {formatBRL(result.reduction)}</p>
             <p>IR devido antes e depois, pelo melhor modelo em cada cenário</p>

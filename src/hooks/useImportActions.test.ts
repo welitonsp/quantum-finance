@@ -1,6 +1,6 @@
 import { renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { User } from 'firebase/auth';
+import type { AppUser } from '../shared/auth/appUser';
 
 const { mockSaveAll, mockToast, mockLog, mockGetMsg } = vi.hoisted(() => ({
   mockSaveAll: vi.fn(),
@@ -21,7 +21,7 @@ vi.mock('../shared/lib/firebaseErrorHandling', () => ({
 import { importResultMessage, useImportActions } from './useImportActions';
 import type { Transaction, ImportResult } from '../shared/types/transaction';
 
-const user = { uid: 'u1' } as unknown as User;
+const user = { uid: 'u1' } as unknown as AppUser;
 
 function importResult(added: number): ImportResult {
   return { added, duplicates: 0, invalid: 0 };

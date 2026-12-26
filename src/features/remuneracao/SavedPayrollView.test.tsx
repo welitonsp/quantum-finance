@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { latestMonths, loadMonthIndex, restoreMonths, savedYear } from './savedPayroll';
 import SavedPayrollView, { SavedAnnualLink } from './SavedPayrollView';
@@ -154,4 +154,39 @@ it('não abre uma versão diferente se a competência recebeu uma revisão mais 
   fireEvent.click(screen.getByRole('button', { name: /Ver ficha anual/ }));
   expect(await screen.findByRole('alert')).toHaveTextContent('Esta versão não está no histórico atual');
   expect(selected).toHaveLength(0);
+});
+
+describe('por que o líquido mudou, pelo histórico salvo', () => {
+  it('compara com a folha anterior da mesma fonte e avisa dos meses que faltam', async () => {
+    mockDb();
+    render(<SavedPayrollView uid="u" mode="monthly" />);
+    const change = await screen.findByRole('region', { name: 'Por que o líquido mudou' });
+    await waitFor(() => expect(change).toHaveTextContent(/11\/2024 para 02\/2026: o líquido subiu R\$\s776,55/));
+    expect(change).toHaveTextContent('Há 14 meses sem folha salva entre as duas');
+    expect(change).toHaveTextContent('02/2026 versão 2');
+    fireEvent.change(screen.getByRole('combobox', { name: 'Competência' }), { target: { value: '2024-11' } });
+    expect(await screen.findByText(/Não há folha anterior salva desta fonte/)).toBeTruthy();
+  });
+
+  it('não usa a folha de outra fonte', async () => {
+    mockDb();
+    render(<SavedPayrollView uid="u" mode="monthly" />);
+    fireEvent.change(await screen.findByLabelText('Fonte pagadora'), { target: { value: 'B' } });
+    expect(await screen.findByText(/Não há folha anterior salva desta fonte/)).toBeTruthy();
+  });
+});
+
+it('consulta o relatório do ano salvo com a mesma classificação e só os meses com folha', async () => {
+  mockDb();
+  render(<SavedPayrollView uid="u" mode="annual" />);
+  fireEvent.click(await screen.findByText('Composição dos proventos'));
+  fireEvent.change(screen.getByLabelText(/Tipo de provento: 100 Base new/), { target: { value: 'extra' } });
+  fireEvent.click(screen.getByRole('button', { name: /Consultar e baixar rubricas · 2026/ }));
+  const report = screen.getByRole('region', { name: 'Relatório de rubricas' });
+  expect(within(report).getByLabelText('Competência do relatório')).toHaveTextContent('Meses salvos (1 de 12)');
+  expect(within(within(report).getByLabelText('Competência do relatório')).getAllByRole('option')).toHaveLength(2);
+  fireEvent.change(within(report).getByLabelText('Tipo de provento no relatório'), { target: { value: 'extra' } });
+  expect(within(report).getByRole('table')).toHaveTextContent('Base new');
+  expect(within(report).getByRole('table')).not.toHaveTextContent('Retenção');
+  expect(within(report).getByRole('button', { name: 'Baixar CSV do recorte' })).toBeEnabled();
 });

@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { expect, test } from '../helpers/app';
 import { dismissOnboardingIfPresent } from '../helpers/onboarding';
 
 test('IR · lê PDF sintético, separa os planos e rejeita o ano repetido', async ({ page, context }) => {

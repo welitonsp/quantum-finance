@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, waitFor, act } from '@testing-library/react';
 
 const calls: Array<{ op: string; args: unknown[] }> = [];
@@ -36,6 +36,7 @@ vi.mock('../../shared/config/manualCashReview', () => ({ TEST_MANUAL_CASH: true 
 vi.mock('../../shared/api/supabase/client', () => ({ getSupabase: () => client }));
 vi.mock('../../shared/lib/firebaseErrorHandling', () => ({ logSanitizedFirebaseError: vi.fn() }));
 
+import { CHANGE_BURST_MS } from '../../shared/api/supabase/sharedChannel';
 import { useAccountsSupabase, mapAccountRow, centsFromBigint, parseCashPosition } from './useAccountsSupabase';
 
 beforeEach(() => {
@@ -127,6 +128,57 @@ describe('useAccountsSupabase', () => {
     expect(result.current.unassignedCashCents).toBe(18500);
     expect(result.current.accountBalanceSnapshot?.byAccount.get('a1')).toBe(625000);
     expect(client.rpc).toHaveBeenCalledWith('cash_position', { p_today: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) });
+  });
+
+  describe('investimento com saldo informado', () => {
+    const investment = { id: 'i1', name: 'CDB', type: 'investimento', balance_cents: 100000, opening_date: '2026-01-31', created_at: null, updated_at: null };
+    let informed: { data: unknown; error: unknown };
+    beforeEach(() => {
+      selectResult = { data: [investment], error: null, count: 1 };
+      informed = { data: [{ account_id: 'i1', reference_date: '2026-02-28', statement_cents: 103000 }], error: null };
+      client.from.mockImplementation(((table: string) => {
+        if (table !== 'account_reconciliations') return builder();
+        return { select: () => ({ order: () => Promise.resolve(informed) }) } as unknown as ReturnType<typeof builder>;
+      }) as () => ReturnType<typeof builder>);
+      // Em 28/02 os lançamentos somavam 100.000; depois entrou um aporte de 20.000.
+      client.rpc.mockImplementation(((_: string, { p_today }: { p_today: string }) => Promise.resolve({
+        data: [{ account_id: 'i1', balance_cents: p_today === '2026-02-28' ? 100000 : 120000 }, { account_id: null, balance_cents: 0 }], error: null,
+      })) as () => Promise<typeof rpcResult>);
+    });
+    afterEach(() => {
+      client.from.mockImplementation(() => builder());
+      client.rpc.mockImplementation(() => Promise.resolve(rpcResult));
+    });
+
+    it('parte do valor informado e soma só o que veio depois', async () => {
+      const { result } = renderHook(() => useAccountsSupabase('u1'));
+      await waitFor(() => expect(result.current.accounts[0]?.balance).toBe(123000));
+      expect(result.current.accounts[0]).toMatchObject({ openingBalance: 100000, informedOn: '2026-02-28' });
+      expect(result.current.accountBalanceSnapshot?.byAccount.get('i1')).toBe(123000);
+      expect(result.current.cashPositionReady).toBe(true);
+    });
+
+    it('sem conseguir ler o informado, não confirma o saldo', async () => {
+      informed = { data: null, error: { code: '500' } };
+      const { result } = renderHook(() => useAccountsSupabase('u1'));
+      await waitFor(() => expect(result.current.accounts[0]?.balance).toBe(120000));
+      expect(result.current.accountBalanceSnapshot?.byAccount.has('i1')).toBe(false);
+      expect(result.current.cashPositionReady).toBe(false);
+    });
+  });
+
+  it('avisa quando a leitura das contas falha, em vez de parecer cadastro vazio', async () => {
+    selectResult = { data: null, error: { code: '500', message: 'x' } };
+    const { result } = renderHook(() => useAccountsSupabase('u1'));
+    await waitFor(() => expect(result.current.loadingAccounts).toBe(false));
+    expect(result.current.accounts).toHaveLength(0);
+    expect(result.current.accountsLoadFailed).toBe(true);
+  });
+
+  it('lista vazia lida com sucesso não é falha', async () => {
+    const { result } = renderHook(() => useAccountsSupabase('u1'));
+    await waitFor(() => expect(result.current.loadingAccounts).toBe(false));
+    expect(result.current.accountsLoadFailed).toBe(false);
   });
 
   it('se o saldo do servidor falhar, mostra a abertura', async () => {
@@ -292,26 +344,31 @@ describe('escopo para a conferência manual', () => {
     expect(calls).toContainEqual({ op: 'select', args: [expect.any(String), { count: 'exact' }] });
     const change = channel.on.mock.calls.find(args => args[1]?.table === 'transactions')?.[2];
     expect(change).toBeTypeOf('function');
+    // Eventos em sequência são agrupados: espera o intervalo do canal entre um e outro.
+    const changeAndSettle = () => act(async () => {
+      change();
+      await new Promise(resolve => setTimeout(resolve, CHANGE_BURST_MS + 50));
+    });
 
     selectResult = { data: [valid], error: null, count: 2 };
-    await act(async () => { change(); });
+    await changeAndSettle();
     expect(result.current.manualCashReviewRevision).toBeUndefined();
 
     selectResult = { data: [{ ...valid, type: 'desconhecida' }], error: null, count: 1 };
-    await act(async () => { change(); });
+    await changeAndSettle();
     expect(result.current.manualCashReviewRevision).toBeUndefined();
 
     selectResult = { data: [valid], error: null, count: 1 };
-    await act(async () => { change(); });
+    await changeAndSettle();
     const revision = result.current.manualCashReviewRevision;
     expect(revision).toBeDefined();
 
-    await act(async () => { change(); });
+    await changeAndSettle();
     expect(result.current.manualCashReviewRevision).toBeDefined();
     expect(result.current.manualCashReviewRevision).not.toBe(revision);
 
     selectResult = { data: null, error: { code: 'unavailable' }, count: 1 };
-    await act(async () => { change(); });
+    await changeAndSettle();
     expect(result.current.manualCashReviewRevision).toBeUndefined();
   });
 });

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../helpers/app';
 import { dismissOnboardingIfPresent } from '../helpers/onboarding';
 
 for (const width of [320, 390]) {
@@ -12,7 +12,7 @@ for (const width of [320, 390]) {
       .getByRole('button', { name: 'Compras', exact: true }).click();
 
     const main = page.getByRole('main');
-    await expect(main.getByRole('heading', { name: 'Compras Inteligentes' })).toBeVisible();
+    await expect(main.getByRole('heading', { name: 'Compras', exact: true })).toBeVisible();
     for (const name of ['Importar NFC-e', 'Nova lista']) {
       const button = main.getByRole('button', { name, exact: true });
       await expect(button).toBeInViewport({ ratio: 1 });
@@ -35,7 +35,7 @@ test('Linha do Tempo quebra a linha de filtros em 320px', async ({ page }) => {
     .getByRole('button', { name: 'Análises', exact: true }).click();
   const main = page.getByRole('main');
   await main.getByRole('tab', { name: 'Timeline Financeira', exact: true }).click();
-  const filter = main.getByRole('button', { name: 'Projeção Receita', exact: true });
+  const filter = main.getByRole('button', { name: 'Média diária', exact: true });
   await filter.scrollIntoViewIfNeeded();
   await expect(filter).toBeInViewport({ ratio: 1 });
   await filter.click();

@@ -2,7 +2,7 @@
 // Tela do cartão: faturas por mês, com as compras, os pagamentos e a situação de cada uma.
 // Só leitura: os números vêm de `buildCardStatement` (mesmas regras do limite do cartão).
 import { useMemo, useState } from 'react';
-import { Banknote, CreditCard, X } from 'lucide-react';
+import { Banknote, ChartPie, CreditCard, X } from 'lucide-react';
 import type { CreditCardWithMetrics, Transaction } from '../../../shared/types/transaction';
 import { fromCentavos } from '../../../shared/schemas/financialSchemas';
 import { formatCurrency } from '../../../utils/formatters';
@@ -10,10 +10,9 @@ import { getTransactionAbsCentavos, isIncome } from '../../../utils/transactionU
 import { buildCardStatement, defaultInvoice, type CardInvoiceStatus, type CardStatementInvoice } from '../../../lib/cardStatement';
 import { moduleCard } from '../../../shared/components/ui/ModuleLayout';
 import CardCharts from './CardCharts';
-import CardInvoiceBreakdown from './CardInvoiceBreakdown';
 import CardLimitStrip from './CardLimitStrip';
-import CardMerchants from './CardMerchants';
 import { invoiceCompetenciaForDate } from '../../../lib/cardProjection';
+import { linkableInvoicePayments } from '../../../lib/invoicePaymentLink';
 
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 
@@ -52,14 +51,28 @@ interface Props {
   onClose: () => void;
   /** Abre o registro de pagamento já na fatura escolhida (YYYY-MM). */
   onPay?: (competencia: string) => void;
+  /** Liga um pagamento já gravado na conta à fatura escolhida (YYYY-MM). */
+  onLinkPayment?: (payment: Transaction, competencia: string) => Promise<void>;
+  /** Abre a aba Gastos neste cartão. */
+  onOpenSpending?: () => void;
 }
 
-export default function CardStatementPanel({ card, transactions, todayISO, onClose, onPay }: Props) {
+export default function CardStatementPanel({ card, transactions, todayISO, onClose, onPay, onLinkPayment, onOpenSpending }: Props) {
   const invoices = useMemo(() => buildCardStatement({
     cardId: card.id, closingDay: card.closingDay, dueDay: card.dueDay, transactions, todayISO,
   }), [card.id, card.closingDay, card.dueDay, transactions, todayISO]);
   const [chosen, setChosen] = useState<string | null>(null);
   const selected = invoices.find(i => i.competencia === chosen) ?? defaultInvoice(invoices);
+  const [linking, setLinking] = useState(false);
+  const linkable = useMemo(
+    () => (onLinkPayment && selected ? linkableInvoicePayments(selected, transactions) : []),
+    [onLinkPayment, selected, transactions],
+  );
+  const link = async (payment: Transaction, competencia: string) => {
+    if (!onLinkPayment || linking) return;
+    setLinking(true);
+    try { await onLinkPayment(payment, competencia); } finally { setLinking(false); }
+  };
   const payable = new Set(card.metrics.invoicePaymentOptions.map(o => o.competencia));
 
   return (
@@ -112,7 +125,7 @@ export default function CardStatementPanel({ card, transactions, todayISO, onClo
 
           <div role="region" aria-label={invoiceTitle(selected)} className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className={`rounded-md border px-2 py-0.5 text-[11px] font-semibold ${STATUS_CLASS[selected.status]}`}>
+              <span className={`rounded-md border px-2 py-0.5 text-xs font-semibold ${STATUS_CLASS[selected.status]}`}>
                 {STATUS_LABEL[selected.status]}
               </span>
               <span className="text-xs text-quantum-fgMuted">
@@ -129,7 +142,7 @@ export default function CardStatementPanel({ card, transactions, todayISO, onClo
                 ['Falta pagar', selected.netCents],
               ].map(([label, cents]) => (
                 <div key={label as string} className="rounded-xl bg-quantum-bgSecondary p-2.5">
-                  <dt className="mb-1 text-[11px] text-quantum-fgMuted">{label}</dt>
+                  <dt className="mb-1 text-xs text-quantum-fgMuted">{label}</dt>
                   <dd className="break-words font-mono text-xs font-semibold text-quantum-fg">{brl(cents as number)}</dd>
                 </div>
               ))}
@@ -147,6 +160,30 @@ export default function CardStatementPanel({ card, transactions, todayISO, onClo
               </p>
             )}
 
+            {linkable.length > 0 && (
+              <div className="space-y-2 rounded-xl border border-quantum-border bg-quantum-bgSecondary p-3">
+                <p className="text-xs text-quantum-fg">Este pagamento da conta tem o valor desta fatura:</p>
+                <ul aria-label="Pagamentos que podem ser desta fatura" className="space-y-2">
+                  {linkable.map(tx => (
+                    <li key={tx.id} className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <span className="min-w-0 break-words text-quantum-fgMuted">
+                        {dataBR(String(tx.date))} · {tx.description} · <span className="font-mono">{brl(getTransactionAbsCentavos(tx))}</span>
+                      </span>
+                      <button
+                        type="button"
+                        disabled={linking}
+                        onClick={() => void link(tx, selected.competencia)}
+                        aria-label={`Ligar o pagamento ${tx.description} de ${dataBR(String(tx.date))} a esta fatura`}
+                        className="min-h-11 rounded-xl border border-quantum-border px-3 font-semibold text-quantum-fg hover:bg-quantum-cardHover disabled:opacity-50"
+                      >
+                        Ligar a esta fatura
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
             {onPay && payable.has(selected.competencia) && selected.netCents > 0 && (
               <button
                 type="button"
@@ -157,7 +194,15 @@ export default function CardStatementPanel({ card, transactions, todayISO, onClo
               </button>
             )}
 
-            <CardInvoiceBreakdown invoices={invoices} selected={selected} title={invoiceTitle(selected)} />
+            {onOpenSpending && selected.purchases.length > 0 && (
+              <button
+                type="button"
+                onClick={onOpenSpending}
+                className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-quantum-border px-3 text-xs font-semibold text-quantum-fg transition-colors hover:bg-quantum-cardHover"
+              >
+                <ChartPie className="h-3.5 w-3.5" aria-hidden="true" /> Ver para onde foi o dinheiro
+              </button>
+            )}
 
             <div>
               <h4 className="mb-1.5 text-xs font-semibold text-quantum-fg">Compras desta fatura</h4>
@@ -188,12 +233,8 @@ export default function CardStatementPanel({ card, transactions, todayISO, onClo
 
             <CardCharts
               invoices={invoices}
-              selected={selected}
-              title={invoiceTitle(selected)}
               currentCompetencia={invoiceCompetenciaForDate(todayISO, card.closingDay)}
             />
-
-            <CardMerchants invoices={invoices} currentCompetencia={invoiceCompetenciaForDate(todayISO, card.closingDay)} />
 
             {selected.payments.length > 0 && (
               <div>

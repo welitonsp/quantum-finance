@@ -1,11 +1,12 @@
 import { useState, useMemo } from 'react';
 import Decimal from 'decimal.js';
 import type { Transaction, Account, ModuleBalances, CategoryDataPoint } from '../shared/types/transaction';
-import { budgetFlowDirection, isIncome as checkIncome, isExpense as checkExpense, isInvoicePayment, isInvestmentMovement, isTransfer } from '../utils/transactionUtils';
+import { budgetFlowCents, budgetFlowDirection, isCardPixBridge, isCardRefund, isIncome as checkIncome, isExpense as checkExpense, isInvoicePayment, isInvestmentMovement, isTransfer } from '../utils/transactionUtils';
 import type { DashboardTotals } from './supabase/useDashboardTotalsSupabase';
 import { getTransactionCentavos } from '../utils/transactionUtils';
 import { fromCentavos, type Centavos } from '../shared/types/money';
 import { normalizeCategoryName, type UserCategory } from '../shared/schemas/categorySchemas';
+import { categoryGroupLookup, displayColorOf, sumByGroup } from '../shared/data/categoryCatalog';
 
 interface FirestoreTimestamp { toDate: () => Date; }
 
@@ -50,7 +51,9 @@ const CATEGORY_FALLBACK_COLORS = ['#ef4444','#06b6d4','#a855f7','#f59e0b','#10b9
 function categoryColor(name: string, categories: UserCategory[], index: number): string {
   const normalizedName = normalizeCategoryName(name);
   const meta = categories.find(category => category.normalizedName === normalizedName);
-  return meta?.color ?? CATEGORY_FALLBACK_COLORS[index % CATEGORY_FALLBACK_COLORS.length] ?? CATEGORY_FALLBACK_COLORS[0]!;
+  // Categoria conhecida usa a cor dela (ou a do grupo, se foi criada sem cor).
+  return meta ? displayColorOf(meta)
+    : CATEGORY_FALLBACK_COLORS[index % CATEGORY_FALLBACK_COLORS.length] ?? CATEGORY_FALLBACK_COLORS[0]!;
 }
 
 // ─── Existing hook (kept for App.tsx compatibility) ──────────────────────────
@@ -119,8 +122,9 @@ export function useFinancialData(
         // Aplicação e resgate não são receita nem despesa do mês (mesma regra do
         // dashboard_totals); o saldo acumulado acima continua contando o caixa.
         if (txDate && txDate.getMonth() + 1 === currentMonth && txDate.getFullYear() === currentYear
-          && !isInvestmentMovement(tx)) {
-          if (isIncome)         receitasMes = receitasMes.plus(val);
+          && !isInvestmentMovement(tx) && !isCardPixBridge(tx)) {
+          if (isCardRefund(tx)) despesasMes = despesasMes.minus(val);
+          else if (isIncome)    receitasMes = receitasMes.plus(val);
           else if (!isInvPay)   despesasMes = despesasMes.plus(val);
         }
       }
@@ -170,16 +174,20 @@ export function useFinancialData(
 
   const categoryData = useMemo((): CategoryDataPoint[] => {
     const map: Record<string, number> = {};
+    const groupOf = categoryGroupLookup(categories);
     displayedTransactions.forEach(tx => {
-      if (checkExpense(tx.type) && !isInvoicePayment(tx)) {
+      // Pagamento de cartão: as compras já entraram uma a uma.
+      if (groupOf(tx.category || 'Diversos').outOfSpending) return;
+      const refund = isCardRefund(tx);
+      if (refund || (checkExpense(tx.type) && !isInvoicePayment(tx) && !isCardPixBridge(tx))) {
         const cat = tx.category || 'Diversos';
         const current = map[cat] ? new Decimal(map[cat]) : new Decimal(0);
         const val = new Decimal(Math.abs(txValueCents(tx)));
-        map[cat] = current.plus(val).toNumber();
+        map[cat] = (refund ? current.minus(val) : current.plus(val)).toNumber();
       }
     });
 
-    return Object.keys(map).map((name, idx) => ({
+    return Object.keys(map).filter(name => (map[name] ?? 0) > 0).map((name, idx) => ({
       name,
       value: fromCentavos(map[name] ?? 0),
       color: categoryColor(name, categories, idx),
@@ -237,6 +245,8 @@ export interface DashboardDataReturn {
   kpis:         DashboardKPIs;
   timelineData: TimelineDataPoint[];
   categoryData: CategoryChartPoint[];
+  /** As mesmas despesas somadas por grupo (Casa, Comida e bebida...). */
+  groupData:    CategoryChartPoint[];
   timeRange:    TimeRange;
   setTimeRange: (r: TimeRange) => void;
   loading:      boolean;
@@ -269,7 +279,7 @@ export function useDashboardData(
   // para totais, evolução e categorias, sem mudar os lançamentos gravados.
   const budgetFlow = useMemo(() => filtered.flatMap(tx => {
     const direction = budgetFlowDirection(tx);
-    return direction ? [{ tx, direction, cents: Math.abs(txValueCents(tx)) }] : [];
+    return direction ? [{ tx, direction, cents: budgetFlowCents(tx) }] : [];
   }), [filtered]);
 
   const kpis = useMemo((): DashboardKPIs => {
@@ -322,15 +332,19 @@ export function useDashboardData(
   const categoryData = useMemo((): CategoryChartPoint[] => {
     const map = new Map<string, Decimal>();
 
+    const groupOf = categoryGroupLookup(categories);
     budgetFlow.forEach(({ tx, direction, cents }) => {
       if (direction !== 'expense') return;
       const cat = tx.category || 'Diversos';
+      // Pagamento de cartão: as compras já entraram uma a uma.
+      if (groupOf(cat).outOfSpending) return;
       map.set(cat, (map.get(cat) ?? new Decimal(0)).plus(
         cents
       ));
     });
 
     return Array.from(map.entries())
+      .filter(([, val]) => val.greaterThan(0))
       .map(([name, val], index) => ({
         name,
         value: fromCentavos(val.toNumber()),
@@ -339,5 +353,11 @@ export function useDashboardData(
       .sort((a, b) => b.value - a.value);
   }, [categories, budgetFlow]);
 
-  return { kpis, timelineData, categoryData, timeRange, setTimeRange, loading };
+  const groupData = useMemo(
+    (): CategoryChartPoint[] => sumByGroup(categoryData, categoryGroupLookup(categories))
+      .map(({ name, value, color }) => ({ name, value, color })),
+    [categories, categoryData],
+  );
+
+  return { kpis, timelineData, categoryData, groupData, timeRange, setTimeRange, loading };
 }

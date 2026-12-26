@@ -80,7 +80,7 @@ function drain(): void {
  * pre-check was removed because it caused each call to consume 2 quota units
  * instead of 1 (client increment + server increment = effective limit of 25/day).
  * System logging (AI_CALL/BATCH/ERROR) is written server-side by the
- * `categorizeTransactionsBatch` callable itself (Admin SDK) — no client uid needed here.
+ * `quantum-ai` function itself — no client uid needed here.
  */
 export async function categorizeWithAI(
   description: string

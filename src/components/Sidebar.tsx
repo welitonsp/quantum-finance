@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigation } from '../contexts/NavigationContext';
 import {
   LayoutDashboard, Clock, Target, ShieldCheck, Settings, LogOut,
-  BrainCircuit, ShoppingBag, Banknote,
+  BrainCircuit, ShoppingBag, Banknote, Wallet,
   PieChart, X, ChevronRight, Search,
   type LucideIcon,
 } from 'lucide-react';
@@ -32,13 +32,14 @@ interface Props {
 const SIDEBAR_GROUPS_STORAGE_KEY = 'quantum_sidebar_groups';
 const DEFAULT_OPEN = new Set(['Navegação']); // grupo único sempre aberto
 
-/** Navegação final: 8 destinos principais (F-12 PR-C6; Remuneração em 15/12) */
+/** Navegação final: 9 destinos principais (F-12 PR-C6; Remuneração em 15/12; Patrimônio em 23/12) */
 const NAV_GROUPS: NavGroup[] = [
   {
     title: 'Navegação',
     items: [
       { id: 'dashboard', icon: LayoutDashboard, label: 'Hoje'            },
       { id: 'history',   icon: Clock,           label: 'Movimentações'   },
+      { id: 'patrimonio', icon: Wallet,         label: 'Patrimônio'      },
       { id: 'planning',  icon: Target,          label: 'Planejamento'    },
       { id: 'remuneracao', icon: Banknote,      label: 'Remuneração'     },
       { id: 'reports',   icon: PieChart,        label: 'Análises'        },
@@ -197,7 +198,7 @@ export default function Sidebar({
             >
               <Search strokeWidth={1.5} className="w-4 h-4 flex-shrink-0" />
               <span className="flex-1 text-left">Buscar</span>
-              <kbd className="text-[11px] font-mono px-1 rounded border border-quantum-border">⌘K</kbd>
+              <kbd className="text-xs font-mono px-1 rounded border border-quantum-border">⌘K</kbd>
             </button>
           </div>
         )}

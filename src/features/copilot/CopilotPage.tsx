@@ -1,4 +1,4 @@
-import { ArrowUpRight, BrainCircuit, Cpu, EyeOff, ShieldAlert, ShieldCheck } from 'lucide-react';
+import { ArrowUpRight, BrainCircuit, Cpu, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { usePrivacy } from '../../contexts/PrivacyContext';
 import type { Transaction } from '../../shared/types/transaction';
@@ -111,6 +111,20 @@ function LocalInsights({ transactions, loading, error, hasMore, filtered }: Loca
   );
 }
 
+/** A tela abre pela principal descoberta do mês; o detalhe com valores está no cartão abaixo. */
+function LeadFinding({ transactions, loading, error }: LocalData) {
+  const { currentMonth, currentYear } = useNavigation();
+  const now = new Date();
+  const isCurrent = currentYear === now.getFullYear() && currentMonth === now.getMonth() + 1;
+  const { trend, anomalies } = useInsightsEngine(transactions, currentYear, currentMonth);
+  if (loading || error) return null;
+  const spending = trend?.type === 'spending_up' || trend?.type === 'spending_down';
+  const text = trend
+    ? `${isCurrent ? 'Até hoje, você' : 'Você'} ${spending ? 'gastou' : 'recebeu'} ${formatPercent(Math.abs(trend.ratio) * 100, 0)} ${trend.ratio > 0 ? 'a mais' : 'a menos'} que ${isCurrent ? 'no mesmo período do mês passado' : 'no mês anterior'}.`
+    : anomalies[0] ? `Há um gasto fora do padrão em ${anomalies[0].category}.` : null;
+  return text && <p className="mt-3 max-w-2xl text-lg font-semibold text-quantum-fg">{text}</p>;
+}
+
 export default function CopilotPage({ localData, aiGranted, aiLoading, onOpenChat }: {
   localData: LocalData;
   aiGranted: boolean;
@@ -121,17 +135,18 @@ export default function CopilotPage({ localData, aiGranted, aiLoading, onOpenCha
   const { isPrivacyMode } = usePrivacy();
 
   return (
-    <div className="quantum-page-reading mx-auto max-w-5xl space-y-8 pb-6">
+    <div className="space-y-8 pb-6">
       <header className="rounded-3xl border border-quantum-border bg-quantum-card px-4 py-6 sm:px-8 sm:py-8">
         <span className="inline-flex items-center gap-2 text-sm font-semibold text-quantum-fg">
           <BrainCircuit aria-hidden="true" className="h-5 w-5" /> Copiloto financeiro
         </span>
         <h1 className="mt-2 text-2xl font-semibold text-quantum-fg sm:text-4xl">Quantum Intelligence</h1>
+        <LeadFinding {...localData} />
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-quantum-fgMuted">
-          Veja o que mudou nas suas finanças e explore as ferramentas de análise. Você decide o próximo passo.
+          Esta tela analisa no seu aparelho. O Quantum AI fica em outra aba porque envia dados ao provedor e pede a sua autorização.
         </p>
         {isPrivacyMode ? (
-          <p className="mt-4 text-sm text-quantum-fgMuted">Assistente oculto no modo privacidade.</p>
+          <p className="mt-4 text-sm text-quantum-fgMuted">Assistente indisponível com os valores escondidos.</p>
         ) : (
           <button
             type="button"
@@ -150,11 +165,7 @@ export default function CopilotPage({ localData, aiGranted, aiLoading, onOpenCha
           <ShieldCheck aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
           Calculadas no dispositivo, sem enviar dados ao provedor de IA.
         </p>
-        {isPrivacyMode ? (
-          <p className="flex items-start gap-2 rounded-2xl border border-quantum-border p-4 text-sm text-quantum-fgMuted">
-            <EyeOff aria-hidden="true" className="h-5 w-5 shrink-0" /> Análises ocultas no modo privacidade.
-          </p>
-        ) : <LocalInsights {...localData} />}
+        <LocalInsights {...localData} />
       </section>
 
       <section aria-labelledby="agents-heading" className="space-y-3">

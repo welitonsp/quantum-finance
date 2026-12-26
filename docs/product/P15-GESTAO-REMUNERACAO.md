@@ -132,11 +132,13 @@ Registre a resposta aqui antes de executar o item que depende dela.
 
 Regras para todos os itens: branch própria, **no máximo 5 arquivos**, uma responsabilidade; `npm run typecheck`, `npm run lint`, `npm run test -- --run` e `npm run build` verdes; testes SQL/RLS quando houver migration; PR com escopo, testes e riscos; merge squash só com autorização do dono; deploy conferido pelo SHA no [domínio oficial](https://quantum-finance-pi.vercel.app/). Migration **não** é aplicada no banco hospedado sem janela autorizada pelo dono.
 
+**Roteiro concluído em 23/12/2026.** O que falta no projeto está só em [Pendências](../PENDENCIAS.md).
+
 Estado sincronizado em 17/12/2026 com a `main` em `d4ff040`. Os itens marcados foram entregues com outro recorte de PRs; o esquema real do banco é o do #960 (`payroll_*`), não o da seção 3. O que sobrou de cada item parcial virou um item novo, logo abaixo, para ser feito um por PR.
 
 ### Fase Alfa · base (sem tela)
 
-- [ ] **R0 · ADR.** Registrar em `docs/DECISOES-ARQUITETURA.md` a decisão do módulo (seções 1 e 7), o esquema real do #960 com seus dois portões (`payroll_write_control` e `VITE_ENABLE_PAYROLL_SAVE`) e as respostas D1–D6. Pronto quando: ADR mesclado.
+- [x] **R0 · ADR.** Registrar em `docs/DECISOES-ARQUITETURA.md` a decisão do módulo (seções 1 e 7), o esquema real do #960 com seus dois portões (`payroll_write_control` e `VITE_ENABLE_PAYROLL_SAVE`) e as respostas D1–D6. Pronto quando: ADR mesclado. **Entregue** (23/12/2026): seção "Remuneração" em `docs/DECISOES-ARQUITETURA.md`.
 - [x] **R1 · Banco.** Entregue com outro esquema pelo #960 (`be474ab`): `payroll_sources`, `payroll_monthly_records`, `payroll_rubric_entries` e portão `payroll_write_control`; migrations `20261216045900`, `20261216050000` e `20261216060000`, aplicadas em produção em 16/12.
 - [x] **R2 · Leitor RHNet.** Contracheque mensal no #916 (`dcc1718`) e ficha anual no #922 (`8d68582`), lidos só no aparelho; testes com PDF fictício.
 - [x] **R3 · Classificação, conferência e IR.** Conferência de totais no #916; classificação dos descontos no #921 (`f459dfc`) e dos proventos no #929 (`176eb86`); motor do IR 2026 com vetores oficiais no TX01 (#1003 `94bbf71`, #1006 `8ae6abd`).
@@ -145,12 +147,12 @@ Estado sincronizado em 17/12/2026 com a `main` em `d4ff040`. Os itens marcados f
 ### Fase Beta · o módulo
 
 - [x] **R5 · Importação com prévia.** #916 e botão Importar PDF no #957 (`c2f1baa`); cancelar não grava.
-- [ ] **R5b · Vários PDFs em fila (D5).** Escolher vários contracheques de uma vez; cada um passa pela própria conferência e prévia; um PDF com erro não bloqueia os outros; nada grava sem confirmação de cada folha. Pronto quando: teste com três PDFs fictícios, um deles inválido.
+- [x] **R5b · Vários PDFs em fila (D5).** Escolher vários contracheques de uma vez; cada um passa pela própria conferência e prévia; um PDF com erro não bloqueia os outros; nada grava sem confirmação de cada folha. Pronto quando: teste com três PDFs fictícios, um deles inválido. **Entregue** (23/12/2026): `PayrollBatchImport.tsx`, com teste de três PDFs fictícios, um deles inválido.
 - [x] **R6 · Painel.** Item próprio no menu (#955 `91a626e`, D1) e visual do painel (#996 `a580d5f`).
 - [x] **R7 · Contracheques e rubricas.** Comparação de duas competências (#918 `50b387a`), conferência ficha × contracheque (#930 `126f4d8`) e histórico salvo (#960).
-- [ ] **R7b · Variação do líquido no histórico.** Explicar em reais a variação entre competências comparáveis salvas; mensal, complementar e 13º separados; retificação e reenvio distinguidos; desconto que some não é quitação.
+- [x] **R7b · Variação do líquido no histórico.** Explicar em reais a variação entre competências comparáveis salvas; mensal, complementar e 13º separados; retificação e reenvio distinguidos; desconto que some não é quitação. **Entregue** (23/12/2026): `SavedPayrollChange.tsx`. O leitor só aceita folha mensal; complementar continua fora, e o 13º é separado pelo nome da rubrica.
 - [x] **R8 · Relatórios da ficha anual.** Filtros e CSV local (#926 `ea5f816`), PDF do recorte (#927 `be35474`), análise de variação (#923 `16f721b`).
-- [ ] **R8b · Relatórios do histórico.** Filtrar o histórico salvo por competência e rubrica; regular, extra e 13º separados; exportação só por ação explícita e sem dados cadastrais; CSV com a proteção de `exportCSV.ts`.
+- [x] **R8b · Relatórios do histórico.** Filtrar o histórico salvo por competência e rubrica; regular, extra e 13º separados; exportação só por ação explícita e sem dados cadastrais; CSV com a proteção de `exportCSV.ts`. **Entregue** (23/12/2026): relatório do ano salvo com os mesmos filtros e arquivos da ficha em PDF.
 
 ### Fase Gama · integrações de dinheiro
 
@@ -160,8 +162,8 @@ Estado sincronizado em 17/12/2026 com a `main` em `d4ff040`. Os itens marcados f
 
 ### Fase Delta · integrações de visão
 
-- [ ] **R12 · Hoje, Planejamento, Projeção, Gêmeo e Calendário (D4).** Cada um lê a última folha salva e conferida: renda prevista pelo líquido, 13º em dezembro, fim dos consignados e dia de pagamento da fonte. Sem folha salva, mostrar "sem base", nunca R$ 0; Gêmeo e Hoje não descontam de novo o que já é líquido; fórmulas existentes inalteradas.
-- [ ] **R13 · IA e LGPD.** Feito: chat da IA responde imposto com o motor (#1005 `1d514d5`); folha na cópia e na exclusão de dados (#960). Falta: contexto da IA com agregados da folha (só com consentimento, nunca rubrica a rubrica) e a seção da folha no `docs/RIPD.md`.
+- [x] **R12 · Hoje, Planejamento, Projeção, Gêmeo e Calendário (D4).** Cada um lê a última folha salva e conferida: renda prevista pelo líquido, 13º em dezembro, fim dos consignados e dia de pagamento da fonte. Sem folha salva, mostrar "sem base", nunca R$ 0; Gêmeo e Hoje não descontam de novo o que já é líquido; fórmulas existentes inalteradas. **Entregue** (23/12/2026): `payrollReference.ts`. A folha é referência ao lado dos números; não entra em saldo, projeção ou "Posso gastar".
+- [x] **R13 · IA e LGPD.** Feito: chat da IA responde imposto com o motor (#1005 `1d514d5`); folha na cópia e na exclusão de dados (#960). Falta: contexto da IA com agregados da folha (só com consentimento, nunca rubrica a rubrica) e a seção da folha no `docs/RIPD.md`. **Entregue** (23/12/2026): `payrollChat.ts` responde no aparelho e nada vai ao provedor; seção da folha no RIPD.
 
 ## 10. Limites
 

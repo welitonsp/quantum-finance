@@ -7,11 +7,8 @@
  *    números de exemplo (R$ 5.000 / R$ 3.000 / R$ 1.200); com dados → stats/gráfico.
  *  - DashboardContent: sem dados → sem CrisisModeCard, sem % de risco, sem
  *    "Meta Atrasada" e score neutro.
- *
- * Fica fora de `src/components/DashboardContent.test.tsx` porque aquele arquivo
- * não carrega na main (FirebaseError auth/invalid-api-key ao importar o SDK);
- * aqui o módulo Firebase é mockado.
  */
+import { useState } from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Account, CreditCardWithMetrics, ModuleBalances, RecurringTask, Transaction } from '../shared/types/transaction';
@@ -20,14 +17,6 @@ import type { Debt } from '../hooks/useDebts';
 import type { ReactNode } from 'react';
 
 // ─── Mocks comuns ─────────────────────────────────────────────────────────────
-
-vi.mock('../shared/api/firebase', () => ({
-  FIREBASE_ENABLED: false,
-  app: {},
-  auth: {},
-  db: {},
-  functions: {},
-}));
 
 const mockSetCurrentPage = vi.fn();
 const navigationPeriod = { currentMonth: 5, currentYear: 2026 };
@@ -135,24 +124,22 @@ vi.mock('../components/ForecastWidget', () => ({ default: () => <div data-testid
 vi.mock('../components/SurvivalHeatmap', () => ({ default: () => <div data-testid="survival-heatmap" /> }));
 vi.mock('../components/WealthKPIs', () => ({ default: () => <div data-testid="wealth-kpis" /> }));
 vi.mock('../components/DashboardCharts', () => ({ default: () => <div data-testid="dashboard-charts" /> }));
-vi.mock('../components/BudgetWidget', () => ({ default: () => <div data-testid="budget-widget" /> }));
-vi.mock('../components/SparkLine', () => ({ SparkLine: () => <div data-testid="spark-line" /> }));
 vi.mock('../components/KPICards', () => ({ default: () => <div data-testid="kpi-cards" /> }));
-vi.mock('../components/QuantumInsights', () => ({ default: () => <div data-testid="quantum-insights" /> }));
-vi.mock('../components/TimelineWidget', () => ({ default: () => <div data-testid="timeline-widget" /> }));
 vi.mock('../components/GoalsPanel', () => ({ default: () => <div data-testid="goals-panel" /> }));
 vi.mock('../components/EconomyChallengeWidget', () => ({ default: () => <div data-testid="economy-challenge" /> }));
 vi.mock('../components/FinancialHealthScore', () => ({ default: () => <div data-testid="financial-health-score" /> }));
+// Avisos que leem o banco direto têm testes próprios.
+vi.mock('../features/bills/OverdueBillsNotice', () => ({ OverdueBillsNotice: () => null }));
+vi.mock('../features/home/MonthCloseNotice', () => ({ MonthCloseNotice: () => null }));
 vi.mock('../components/OneTouchActionsCard', () => ({ default: () => <div data-testid="one-touch" /> }));
 vi.mock('../components/dashboard/DailyBriefingCard', () => ({ DailyBriefingCard: () => <div data-testid="daily-briefing" /> }));
-vi.mock('../components/dashboard/ScoreHeroCard', () => ({ ScoreHeroCard: () => <div data-testid="score-hero-card" /> }));
 vi.mock('../components/dashboard/PatrimonioHeroCard', () => ({ PatrimonioHeroCard: () => <div data-testid="patrimonio-hero" /> }));
 vi.mock('../components/WeeklyCashflowWidget', () => ({ default: () => <div data-testid="weekly-cashflow" /> }));
 vi.mock('../components/AnomalyAlerts', () => ({ default: () => <div data-testid="anomaly-alerts" /> }));
 
 import GemeloFinanceiro from '../features/simulation/GemeloFinanceiro';
 import SimulationCenter from '../features/simulation/SimulationCenter';
-import DashboardContent from '../components/DashboardContent';
+import DashboardContent, { type DashboardView } from '../components/DashboardContent';
 
 // ─── Fixtures ────────────────────────────────────────────────────────────────
 
@@ -278,8 +265,8 @@ describe('GemeloFinanceiro — estado vazio', () => {
   ] as const)('não usa uma amostra atraente quando o histórico é %s', async (coverage, notice) => {
     renderGemelo(historyTransactions, [], coverage);
     expect(screen.getByRole('status')).toHaveTextContent(notice);
-    expect(screen.queryByText('DNA Financeiro')).not.toBeInTheDocument();
-    expect(screen.queryByText('Cone de Incerteza')).not.toBeInTheDocument();
+    expect(screen.queryByText('Sua base mensal')).not.toBeInTheDocument();
+    expect(screen.queryByText('Faixa de saldos possíveis')).not.toBeInTheDocument();
     await new Promise(r => setTimeout(r, 400));
     expect(workerPostMessage).not.toHaveBeenCalled();
   });
@@ -326,13 +313,13 @@ describe('GemeloFinanceiro — estado vazio', () => {
     await waitFor(() => expect(pendingWorkerResponses).toHaveLength(1));
     act(() => pendingWorkerResponses[0]!(FAKE_RESULT));
     expect(await screen.findByText(/R\$\s?22\.222/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Reexecutar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Calcular de novo' }));
     expect(screen.queryByText(/R\$\s?22\.222/)).not.toBeInTheDocument();
     await waitFor(() => expect(pendingWorkerResponses).toHaveLength(2));
     act(() => pendingWorkerResponses[1]!({ success: false, error: 'falha sintética' }));
-    expect(await screen.findByText('Simulação indisponível. Reexecute para tentar novamente.')).toBeInTheDocument();
+    expect(await screen.findByText('Simulação indisponível. Toque em Calcular de novo para tentar outra vez.')).toBeInTheDocument();
     expect(screen.queryByTestId('projection-chart-months')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Reexecutar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Calcular de novo' }));
     await waitFor(() => expect(pendingWorkerResponses).toHaveLength(3));
     act(() => pendingWorkerResponses[2]!(FAKE_RESULT));
     expect(await screen.findByText(/R\$\s?22\.222/)).toBeInTheDocument();
@@ -401,7 +388,7 @@ describe('GemeloFinanceiro — estado vazio', () => {
     );
 
     expect(screen.getByRole('status')).toHaveTextContent('Saldo de partida indisponível');
-    expect(screen.queryByText('DNA Financeiro')).not.toBeInTheDocument();
+    expect(screen.queryByText('Sua base mensal')).not.toBeInTheDocument();
     expect(screen.queryByText(/R\$\s?22\.222/)).not.toBeInTheDocument();
     expect(workerTerminate).toHaveBeenCalledTimes(1);
     expect(workerPostMessage).toHaveBeenCalledTimes(1);
@@ -447,9 +434,9 @@ describe('GemeloFinanceiro — estado vazio', () => {
 
     expect(screen.getByText('Dados insuficientes para simular')).toBeInTheDocument();
     expect(screen.getByText(/lançamentos de um mês encerrado ou compromissos confirmados/i)).toBeInTheDocument();
-    expect(screen.queryByText('Cone de Incerteza')).not.toBeInTheDocument();
-    expect(screen.queryByText('DNA Financeiro')).not.toBeInTheDocument();
-    expect(screen.queryByText('Probabilidade de Sobrevivência')).not.toBeInTheDocument();
+    expect(screen.queryByText('Faixa de saldos possíveis')).not.toBeInTheDocument();
+    expect(screen.queryByText('Sua base mensal')).not.toBeInTheDocument();
+    expect(screen.queryByText('Chance de não ficar no vermelho')).not.toBeInTheDocument();
     expect(document.body.textContent ?? '').not.toMatch(EXAMPLE_VALUES);
 
     // Nenhuma simulação é disparada com números inventados.
@@ -484,7 +471,7 @@ describe('GemeloFinanceiro — estado vazio', () => {
     try {
       renderGemelo([tx({ type: 'entrada', value_cents: cents(10_000), date: '2026-12-05' })]);
       expect(screen.getByRole('status')).toHaveTextContent(/mês encerrado/i);
-      expect(screen.queryByText('Cone de Incerteza')).not.toBeInTheDocument();
+      expect(screen.queryByText('Faixa de saldos possíveis')).not.toBeInTheDocument();
       await new Promise(resolve => setTimeout(resolve, 400));
       expect(workerPostMessage).not.toHaveBeenCalled();
     } finally {
@@ -526,8 +513,8 @@ describe('GemeloFinanceiro — estado vazio', () => {
     renderGemelo([], [salario]);
 
     expect(screen.queryByText('Dados insuficientes para simular')).not.toBeInTheDocument();
-    expect(screen.getByText('DNA Financeiro')).toBeInTheDocument();
-    expect(screen.getByText('Cone de Incerteza')).toBeInTheDocument();
+    expect(screen.getByText('Sua base mensal')).toBeInTheDocument();
+    expect(screen.getByText('Faixa de saldos possíveis')).toBeInTheDocument();
     await waitFor(() => expect(workerPostMessage).toHaveBeenCalledTimes(1));
     // Receita vem do recorrente (R$ 5.000 real), não de histórico nem de exemplo.
     expect(workerPostMessage.mock.calls[0]![0]).toMatchObject({ receitaMensalCents: 500000, despesaFixaCents: 0 });
@@ -575,9 +562,9 @@ describe('GemeloFinanceiro — estado vazio', () => {
     renderGemelo(historyTransactions);
 
     expect(screen.queryByText('Dados insuficientes para simular')).not.toBeInTheDocument();
-    expect(screen.getByText('DNA Financeiro')).toBeInTheDocument();
-    expect(screen.getByText('Cone de Incerteza')).toBeInTheDocument();
-    expect(screen.getByText('Probabilidade de Sobrevivência')).toBeInTheDocument();
+    expect(screen.getByText('Sua base mensal')).toBeInTheDocument();
+    expect(screen.getByText('Faixa de saldos possíveis')).toBeInTheDocument();
+    expect(screen.getByText('Chance de não ficar no vermelho')).toBeInTheDocument();
 
     await waitFor(() => expect(workerPostMessage).toHaveBeenCalledTimes(1));
     // P50 vindo do worker (2.222.200 centavos = R$ 22.222).
@@ -627,13 +614,13 @@ describe('SimulationCenter — estado vazio', () => {
     await waitFor(() => expect(pendingWorkerResponses).toHaveLength(1));
     act(() => pendingWorkerResponses[0]!(FAKE_RESULT));
     expect(await screen.findByText(/R\$\s?22\.222/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Reexecutar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Calcular de novo' }));
     expect(screen.queryByText(/R\$\s?22\.222/)).not.toBeInTheDocument();
     await waitFor(() => expect(pendingWorkerResponses).toHaveLength(2));
     act(() => pendingWorkerResponses[1]!({ success: false, error: 'falha sintética' }));
-    expect(await screen.findByText('Simulação indisponível. Reexecute para tentar novamente.')).toBeInTheDocument();
+    expect(await screen.findByText('Simulação indisponível. Toque em Calcular de novo para tentar outra vez.')).toBeInTheDocument();
     expect(screen.queryByTestId('projection-chart-months')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Reexecutar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Calcular de novo' }));
     await waitFor(() => expect(pendingWorkerResponses).toHaveLength(3));
     act(() => pendingWorkerResponses[2]!(FAKE_RESULT));
     expect(await screen.findByText(/R\$\s?22\.222/)).toBeInTheDocument();
@@ -648,7 +635,7 @@ describe('SimulationCenter — estado vazio', () => {
     const props = { transactions: historyTransactions, startingBalanceCents: cents(0), historyCoverage };
     render(<SimulationCenter {...props} />);
     expect(screen.getByRole('status')).toHaveTextContent(notice);
-    expect(screen.queryByText('Cone de Incerteza')).not.toBeInTheDocument();
+    expect(screen.queryByText('Faixa de saldos possíveis')).not.toBeInTheDocument();
     await new Promise(r => setTimeout(r, 400));
     expect(workerPostMessage).not.toHaveBeenCalled();
   });
@@ -671,7 +658,7 @@ describe('SimulationCenter — estado vazio', () => {
   it('não substitui saldo de partida indisponível por zero', async () => {
     render(<SimulationCenter historyCoverage="complete" transactions={historyTransactions} startingBalanceCents={null} />);
     expect(screen.getByRole('status')).toHaveTextContent('Saldo de partida indisponível');
-    expect(screen.queryByText('Cone de Incerteza')).not.toBeInTheDocument();
+    expect(screen.queryByText('Faixa de saldos possíveis')).not.toBeInTheDocument();
     await new Promise(r => setTimeout(r, 400));
     expect(workerPostMessage).not.toHaveBeenCalled();
   });
@@ -697,9 +684,9 @@ describe('SimulationCenter — estado vazio', () => {
     render(<SimulationCenter historyCoverage="complete" transactions={[]} startingBalanceCents={cents(0)} />);
 
     expect(screen.getByText('Dados insuficientes para simular')).toBeInTheDocument();
-    expect(screen.queryByText('Base de Cálculo')).not.toBeInTheDocument();
+    expect(screen.queryByText('Base de cálculo')).not.toBeInTheDocument();
     expect(screen.queryByText('Provável P50')).not.toBeInTheDocument();
-    expect(screen.queryByText('Cone de Incerteza')).not.toBeInTheDocument();
+    expect(screen.queryByText('Faixa de saldos possíveis')).not.toBeInTheDocument();
     expect(document.body.textContent ?? '').not.toMatch(EXAMPLE_VALUES);
 
     await new Promise(r => setTimeout(r, 450));
@@ -729,9 +716,9 @@ describe('SimulationCenter — estado vazio', () => {
     render(<SimulationCenter historyCoverage="complete" transactions={historyTransactions} startingBalanceCents={cents(0)} />);
 
     expect(screen.queryByText('Dados insuficientes para simular')).not.toBeInTheDocument();
-    expect(screen.getByText('Base de Cálculo')).toBeInTheDocument();
+    expect(screen.getByText('Base de cálculo')).toBeInTheDocument();
     expect(screen.getByText('Receita Mensal Média')).toBeInTheDocument();
-    expect(screen.getByText('Cone de Incerteza')).toBeInTheDocument();
+    expect(screen.getByText('Faixa de saldos possíveis')).toBeInTheDocument();
     // Receita média real: (4.000 + 4.000) / 2 = R$ 4.000.
     expect(screen.getByText(/R\$\s?4\.000/)).toBeInTheDocument();
 
@@ -821,7 +808,7 @@ describe('SimulationCenter — buckets de mês', () => {
     try {
       render(<SimulationCenter historyCoverage="complete" transactions={transactions} startingBalanceCents={cents(0)} />);
       expect(screen.getByRole('status')).toHaveTextContent(/mês encerrado/i);
-      expect(screen.queryByText('Cone de Incerteza')).not.toBeInTheDocument();
+      expect(screen.queryByText('Faixa de saldos possíveis')).not.toBeInTheDocument();
       await new Promise(resolve => setTimeout(resolve, 400));
       expect(workerPostMessage).not.toHaveBeenCalled();
     } finally {
@@ -849,9 +836,20 @@ describe('SimulationCenter — buckets de mês', () => {
 // ─── Dashboard "Hoje" ────────────────────────────────────────────────────────
 
 describe('DashboardContent — conta sem dados', () => {
+  function DashboardPages(props: Parameters<typeof DashboardContent>[0]) {
+    const [view, setView] = useState<DashboardView>('resumo');
+    return (
+      <>
+        <button type="button" onClick={() => setView('saude')}>Aba Saúde</button>
+        <DashboardContent {...props} view={view} />
+      </>
+    );
+  }
+  const openHealth = () => fireEvent.click(screen.getByRole('button', { name: 'Aba Saúde' }));
+
   function renderDashboard({ accounts = [], transactions = [], loading = false }: { accounts?: Account[]; transactions?: Transaction[]; loading?: boolean }) {
     return render(
-      <DashboardContent
+      <DashboardPages
         user={{ uid: 'uid-test' }}
         transactions={transactions}
         allTransactions={transactions}
@@ -878,32 +876,29 @@ describe('DashboardContent — conta sem dados', () => {
   it('sem contas e sem transações: sem modo crise, sem % de risco, sem meta atrasada e score neutro', async () => {
     renderDashboard({});
 
-    fireEvent.click(screen.getByRole('button', { name: 'Expandir Saúde Financeira' }));
-
     expect(screen.queryByText('Atenção: limite crítico')).not.toBeInTheDocument();
     expect(screen.queryByText('Saldo comprometido')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Score de saúde financeira: sem dados ainda')).toHaveTextContent('—');
+
+    openHealth();
     expect(screen.queryByTestId('proactive-briefing')).not.toBeInTheDocument();
     expect(screen.queryByText(/52%/)).not.toBeInTheDocument();
-    expect(screen.queryByText('Meta Atrasada')).not.toBeInTheDocument();
-    expect(screen.queryByText('Poupança Crítica')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('score-hero-card')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('financial-health-score')).not.toBeInTheDocument();
     expect(screen.queryByText('CRÍTICO')).not.toBeInTheDocument();
 
-    expect(screen.getByLabelText('Score de saúde financeira: sem dados ainda')).toHaveTextContent('—');
     expect(await screen.findByText('Sem dados ainda')).toBeInTheDocument();
   });
 
   it('enquanto o primeiro snapshot carrega: nem estado neutro nem alertas', () => {
     renderDashboard({ loading: true });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Expandir Saúde Financeira' }));
-
-    expect(screen.queryByText('Sem dados ainda')).not.toBeInTheDocument();
     expect(screen.queryByText(/Sem dados ainda/)).not.toBeInTheDocument();
     expect(screen.queryByText('Atenção: limite crítico')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('proactive-briefing')).not.toBeInTheDocument();
-    expect(screen.queryByText('Meta Atrasada')).not.toBeInTheDocument();
     expect(screen.getByLabelText('Score de saúde financeira: carregando')).toBeInTheDocument();
+
+    openHealth();
+    expect(screen.queryByText(/Sem dados ainda/)).not.toBeInTheDocument();
+    expect(screen.queryByTestId('proactive-briefing')).not.toBeInTheDocument();
   });
 
   it('com dados (conta existente) mantém os alertas reais', async () => {
@@ -914,10 +909,9 @@ describe('DashboardContent — conta sem dados', () => {
     expect(screen.getByText('Atenção: limite crítico')).toBeInTheDocument();
     expect(screen.queryByLabelText('Score de saúde financeira: sem dados ainda')).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Expandir Saúde Financeira' }));
+    openHealth();
     expect(await screen.findByTestId('proactive-briefing')).toHaveTextContent('52%');
-    expect(screen.getByText('Meta Atrasada')).toBeInTheDocument();
-    expect(screen.getByTestId('score-hero-card')).toBeInTheDocument();
+    expect(screen.getByTestId('financial-health-score')).toBeInTheDocument();
   });
 });
 
@@ -961,7 +955,7 @@ describe('Convergência do histórico dos simuladores', () => {
       expect(workerPostMessage).toHaveBeenCalledTimes(1);
       view.rerender(simulator(kind, [salary, malformed]));
       expect(screen.getByRole('status')).toHaveTextContent(message);
-      expect(screen.queryByText('Cone de Incerteza')).not.toBeInTheDocument();
+      expect(screen.queryByText('Faixa de saldos possíveis')).not.toBeInTheDocument();
       expect(screen.queryByText(/R\$\s?22\.222/)).not.toBeInTheDocument();
       expect(workerTerminate).toHaveBeenCalledTimes(1);
       await new Promise(resolve => setTimeout(resolve, 400));
@@ -1008,7 +1002,7 @@ describe('Convergência do histórico dos simuladores', () => {
       };
       render(simulator('Gêmeo', [invalid], [recurring]));
       expect(screen.getByRole('status')).toHaveTextContent('sem valor monetário válido');
-      expect(screen.queryByText('Cone de Incerteza')).not.toBeInTheDocument();
+      expect(screen.queryByText('Faixa de saldos possíveis')).not.toBeInTheDocument();
       await new Promise(resolve => setTimeout(resolve, 400));
       expect(workerPostMessage).not.toHaveBeenCalled();
     } finally {
@@ -1067,6 +1061,18 @@ describe('Gêmeo — transparência das fontes de receita', () => {
       expect(screen.getByText(/Receitas complementares podem ficar de fora/i)).toBeInTheDocument();
       await waitFor(() => expect(workerPostMessage).toHaveBeenCalledTimes(1));
       expect(workerPostMessage.mock.calls[0]![0]).toMatchObject({ receitaMensalCents: 500_000 });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('distingue projeção futura do saldo disponível e leva ao painel Hoje', () => {
+    vi.setSystemTime(new Date(2026, 11, 9, 12));
+    try {
+      renderIncome([salary], [recurringSalary]);
+      expect(screen.getByText(/projeção futura de cenários, não o valor disponível para gastar hoje/i)).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Consultar estimativa em Hoje' }));
+      expect(mockSetCurrentPage).toHaveBeenLastCalledWith('dashboard');
     } finally {
       vi.useRealTimers();
     }
@@ -1412,7 +1418,7 @@ describe('Gêmeo — programação das faturas futuras', () => {
         ]} startingBalanceCents={cents(450_000)} />);
       await waitFor(() => expect(workerPostMessage).toHaveBeenCalledTimes(1));
       expect(workerPostMessage.mock.calls[0]![0]).toMatchObject({ saldoCents: 450_000, cardInvoicePayments: [] });
-      expect(screen.getByText(/o saldo legado pode já descontar compras no cartão/i)).toBeInTheDocument();
+      expect(screen.getByText(/o saldo de hoje pode já descontar compras no cartão/i)).toBeInTheDocument();
     } finally {
       vi.useRealTimers();
     }
