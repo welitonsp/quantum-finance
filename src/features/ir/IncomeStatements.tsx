@@ -81,8 +81,8 @@ export default function IncomeStatements({ year, payers, canAdd, onUse }: {
                   {canAdd && <option value={-1}>Fonte que ainda não está na tela</option>}
                 </select>
               </label>
-              <div className="overflow-x-auto" role="group" aria-label="Comparação dos valores do informe com a tela" tabIndex={0}>
-                <table className="w-full text-xs tabular-nums sm:text-sm">
+              <div className="overflow-x-auto">
+                <table aria-label="Comparação dos valores do informe com a tela" className="w-full text-xs tabular-nums sm:text-sm">
                   <thead className="text-left text-xs text-quantum-fgMuted">
                     <tr><th scope="col" className="py-1 font-medium">Valor</th><th scope="col" className="py-1 text-right font-medium">Informe</th><th scope="col" className="py-1 text-right font-medium">Tela</th></tr>
                   </thead>
