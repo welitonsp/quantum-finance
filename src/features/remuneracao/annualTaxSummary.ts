@@ -47,6 +47,7 @@ const fold = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').to
 const withheld = /\bIRRF\b|\bI\.? ?R\.? ?R\.? ?F\b|\bIR\b|\bI\.R\.|IMPOSTO (?:DE )?RENDA/;
 const alimony = /PENSAO ALIMENT|ALIMENTOS/;
 const privatePension = /FUNPRESP|PREVCOM|PREV(?:IDENCIA)?\.? ?COMPLEMENTAR|PREVIDENCIA PRIVADA/;
+const employerShare = /\b(?:PATROCINADOR(?:A|ES|AS)?|PATRONAL|PATRONAIS|EMPREGADOR(?:A|ES|AS)?)\b/;
 const health = /IPASGO|PLANO DE SAUDE|ASSIST(?:ENCIA)? (?:MEDICA|A SAUDE|SAUDE)|\bSAUDE\b|ODONTO|UNIMED/;
 const officialPension = /GOIASPREV|\bSPSM\b|PROTECAO SOCIAL|PREVIDENCIA|CONTRIB(?:UICAO)?\.? PREV|\bRPPS\b|\bINSS\b|\bPREV\b|PREVIDENCIARI/;
 const association = /ASSOCIA|SINDICA/;
@@ -85,7 +86,14 @@ export function suggestIncomeTaxClassification(
 // Sugestão conservadora pelo nome da rubrica de desconto; a pessoa confere antes de usar.
 export function suggestTaxDeductionType(description: string): Exclude<TaxDeductionType, 'pending'> | null {
   const name = fold(description);
+  // Uma reversão pode reduzir o desconto original. A pessoa precisa conferir o sentido do lançamento.
+  if (/\b(?:ESTORNOS?|ESTORNAD[OA]S?|DEVOLUCAO|DEVOLUCOES|DEVOLVID[OA]S?|CANCELAMENTOS?|CANCELAD[OA]S?|REEMBOLSOS?|REEMBOLSAD[OA]S?)\b/.test(name)) return null;
   if (withheld.test(name)) return decimo.test(name) ? 'withheldDecimo' : 'withheld';
+  // A descrição genérica de previdência não torna um prêmio VGBL dedutível.
+  if (/VGBL|\bV\.? ?G\.? ?B\.? ?L\b|VIDA GERADOR DE BENEFICIOS? LIVRES?/.test(name)) return null;
+  // A rubrica pode misturar a parcela da pessoa com a do patrocinador.
+  if (employerShare.test(name) && (privatePension.test(name) || officialPension.test(name) ||
+    /\bSPSM(?:-?[A-Z]{2})?\b|PROTECAO SOCIAL/.test(name))) return null;
   if (alimony.test(name)) return 'alimony';
   if (privatePension.test(name)) return 'privatePension';
   // Associação ou sindicato com "saúde" no nome: pode ser plano de saúde ou só mensalidade; a pessoa decide.
