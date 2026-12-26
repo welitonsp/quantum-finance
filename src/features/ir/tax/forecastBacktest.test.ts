@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { projectPayroll } from './payrollForecast';
 import { computeAnnualAdjustment } from './taxEngine';
 
 // IT-045 / HT11. Experimento sintético, sem projeção ativa na interface.
@@ -31,7 +32,12 @@ it('HT11 · reproduz nove cortes sem antecipar o reajuste de julho', () => {
       const known = year.slice(0, month);
       const paid = known.reduce((sum, x) => sum + x, 0);
       average.push(balance(Math.round(paid * 12 / month)));
-      fixed.push(balance(paid + known[month - 1]! * (12 - month)));
+      const rows = known.map((taxableIncomeCents, i) => ({
+        month: i + 1, taxableIncomeCents, withholdingCents: 90_000, officialPensionCents: 0,
+      }));
+      const projection = projectPayroll(month, rows, rows[month - 1]!);
+      expect(projection?.annual.withholdingCents).toBe(1_080_000);
+      fixed.push(balance(projection!.annual.taxableIncomeCents));
       actual.push(scenario.final);
     }
   }
@@ -48,4 +54,23 @@ it('HT11 · reproduz nove cortes sem antecipar o reajuste de julho', () => {
 
   expect(metrics(average)).toEqual({ count: 9, signs: 7, meanAbsolute: 176_702, maxAbsolute: 347_043 });
   expect(metrics(fixed)).toEqual({ count: 9, signs: 7, meanAbsolute: 150_454, maxAbsolute: 347_043 });
+});
+
+it('HT11 · não repete extras e separa IRRF e previdência realizados dos previstos', () => {
+  const fixed = { taxableIncomeCents: 800_000, withholdingCents: 90_000, officialPensionCents: 70_000 };
+  const paid = { month: 1, taxableIncomeCents: 950_000, withholdingCents: 130_000, officialPensionCents: 80_000 };
+  expect(projectPayroll(1, [paid], fixed)).toEqual({
+    actual: { taxableIncomeCents: 950_000, withholdingCents: 130_000, officialPensionCents: 80_000 },
+    future: { taxableIncomeCents: 8_800_000, withholdingCents: 990_000, officialPensionCents: 770_000 },
+    annual: { taxableIncomeCents: 9_750_000, withholdingCents: 1_120_000, officialPensionCents: 850_000 },
+  });
+  const year = Array.from({ length: 12 }, (_, i) => ({ ...fixed, month: i + 1 }));
+  expect(projectPayroll(12, year, fixed)?.future.taxableIncomeCents).toBe(0);
+  expect(projectPayroll(2, [paid], fixed)).toBeNull();
+  expect(projectPayroll(2, [paid, paid], fixed)).toBeNull();
+  expect(projectPayroll(2, [paid, { ...paid, month: 3 }], fixed)).toBeNull();
+  expect(projectPayroll(0, [], fixed)).toBeNull();
+  expect(projectPayroll(1, [{ ...paid, withholdingCents: -1 }], fixed)).toBeNull();
+  expect(projectPayroll(1, [paid], { ...fixed, officialPensionCents: 0.5 })).toBeNull();
+  expect(projectPayroll(1, [paid], { ...fixed, taxableIncomeCents: Number.MAX_SAFE_INTEGER })).toBeNull();
 });
