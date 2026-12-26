@@ -1,5 +1,5 @@
 import type { AnnualPayroll } from './parseRhnetAnnual';
-import { annualEarningsComposition, earningTypeOf, type EarningChoices } from './annualEarningsComposition';
+import { annualEarningsComposition, decimoNames as decimo, earningTypeOf, type EarningChoices } from './annualEarningsComposition';
 import { formatPayrollReportMoney } from './annualPayrollReport';
 
 export const taxDeductionTypes = [
@@ -44,7 +44,6 @@ export const taxDeductionTypeOf = (choices: TaxDeductionChoices, index: number):
 };
 
 const fold = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toUpperCase().replace(/\s+/g, ' ').trim();
-const decimo = /(?<!\bART(?:IGO)?\.?|\bLEI|\bINC(?:ISO)?\.?)(?:^|[^\d/])13(?:º|ª|O)?(?![\d/])(?!\s*(?:(?:ANOS?|DIAS?|HORAS?|MES(?:ES)?)\b|%))|DECIMO TERCEIRO|NATALINA/;
 const withheld = /\bIRRF\b|\bI\.? ?R\.? ?R\.? ?F\b|\bIR\b|\bI\.R\.|IMPOSTO (?:DE )?RENDA/;
 const alimony = /PENSAO ALIMENT|ALIMENTOS/;
 const privatePension = /FUNPRESP|PREVCOM|PREV(?:IDENCIA)?\.? ?COMPLEMENTAR|PREVIDENCIA PRIVADA/;

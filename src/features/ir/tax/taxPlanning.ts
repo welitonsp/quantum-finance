@@ -8,7 +8,7 @@
  */
 import Decimal from 'decimal.js';
 import { formatBRL } from '../../../shared/types/money';
-import { computeAnnualAdjustment, type AnnualInput, type AnnualResult } from './taxEngine';
+import { computeAnnualAdjustment, eligibleForPrivatePension, type AnnualInput, type AnnualResult } from './taxEngine';
 import { rulesFor } from './rules2026';
 
 export type PlanStatus = 'ELIGIBLE' | 'NO_BENEFIT' | 'NEEDS_DATA' | 'NOT_SUPPORTED';
@@ -40,6 +40,8 @@ export interface PlanRecommendation {
 export interface DependentCandidate {
   label: string;
   taxableIncomeCents: number;
+  /** Fora do ajuste, inclusive 13º. Usado somente na triagem. */
+  otherIncomeCents?: number;
   withholdingCents: number;
   officialPensionCents?: number;
   healthCents?: number;
@@ -54,9 +56,9 @@ export interface PlanningInput {
 const PLANALTO_9250 = 'https://www.planalto.gov.br/ccivil_03/leis/l9250compilado.htm';
 const PLANALTO_9532 = 'https://www.planalto.gov.br/ccivil_03/leis/l9532.htm';
 
-const REF_MODALITY: PlanReference = { norm: 'Lei 9.250/1995 (red. Lei 15.270/2025)', provision: 'art. 10 (desconto simplificado) e art. 8º (deduções)', url: PLANALTO_9250 };
+const REF_MODALITY: PlanReference = { norm: 'Lei 9.250/1995', provision: 'art. 10 (desconto simplificado) e art. 8º (deduções)', url: PLANALTO_9250 };
 const REF_DEPENDENT: PlanReference = { norm: 'Lei 9.250/1995', provision: 'art. 35 (quem pode ser dependente) e art. 8º, II, c (dedução)', url: PLANALTO_9250 };
-const REF_PGBL: PlanReference = { norm: 'Lei 9.532/1997 (red. Lei 10.887/2004)', provision: 'art. 11 (dedução até 12% dos rendimentos tributáveis)', url: PLANALTO_9532 };
+const REF_PGBL: PlanReference = { norm: 'Lei 9.532/1997 (red. Lei 10.887/2004)', provision: 'art. 11, caput e § 5º (teto de 12% e exceção para aposentados e pensionistas)', url: PLANALTO_9532 };
 
 function tax(r: AnnualResult): number {
   if (!r.best) throw new Error('Cenário indisponível para comparação.');
@@ -92,31 +94,46 @@ function dependentRecommendation(base: AnnualInput, baseResult: AnnualResult, c:
   const education = c.educationCents ?? 0;
   const baseEducation = base.educationByPersonCents ?? [];
   const dependents = base.dependents ?? 0;
+  const totals = {
+    taxableIncomeCents: base.taxableIncomeCents + c.taxableIncomeCents,
+    otherIncomeCents: (base.otherIncomeCents ?? 0) + (c.otherIncomeCents ?? 0),
+    withholdingCents: base.withholdingCents + c.withholdingCents,
+    officialPensionCents: (base.officialPensionCents ?? 0) + (c.officialPensionCents ?? 0),
+    healthCents: (base.healthCents ?? 0) + (c.healthCents ?? 0),
+  };
+  if (dependents >= 99 || !Object.values(totals).every(Number.isSafeInteger)) {
+    return {
+      id: `dependente-${i}`, title: 'Comparação de dependente indisponível',
+      status: 'NOT_SUPPORTED', savingsCents: 0, outlayCents: 0, netBenefitCents: 0, deadline: null,
+      explanation: dependents >= 99
+        ? 'O simulador aceita até 99 dependentes. Não é possível incluir mais uma pessoa nesta comparação.'
+        : 'A soma dos valores excede a precisão do simulador. Confira os valores informados.',
+      cautions: [], references: [],
+    };
+  }
   // Posições: titular + dependentes já declarados; completa com zero antes de somar a nova pessoa.
   const padded = [...baseEducation, ...Array(Math.max(0, dependents + 1 - baseEducation.length)).fill(0)];
   const joint = computeAnnualAdjustment({
     ...base,
-    taxableIncomeCents: base.taxableIncomeCents + c.taxableIncomeCents,
-    withholdingCents: base.withholdingCents + c.withholdingCents,
-    officialPensionCents: (base.officialPensionCents ?? 0) + (c.officialPensionCents ?? 0),
-    healthCents: (base.healthCents ?? 0) + (c.healthCents ?? 0),
+    ...totals,
     dependents: dependents + 1,
     educationByPersonCents: [...padded, education],
   });
   const separate = computeAnnualAdjustment({
     calendarYear: base.calendarYear,
     taxableIncomeCents: c.taxableIncomeCents,
+    otherIncomeCents: c.otherIncomeCents ?? 0,
     withholdingCents: c.withholdingCents,
     ...(c.officialPensionCents ? { officialPensionCents: c.officialPensionCents } : {}),
     ...(c.healthCents ? { healthCents: c.healthCents } : {}),
     ...(education ? { educationByPersonCents: [education] } : {}),
   });
-  if (joint.status !== 'complete' || separate.status !== 'complete' || !joint.best || !separate.best) {
+  if (baseResult.status !== 'complete' || joint.status !== 'complete' || separate.status !== 'complete' || !joint.best || !separate.best) {
     return {
       id: `dependente-${i}`, title: 'Comparação de dependente indisponível',
       status: 'NOT_SUPPORTED', savingsCents: 0, outlayCents: 0, netBenefitCents: 0, deadline: null,
       explanation: 'Um dos cenários não pôde ser calculado por completo. Confira os rendimentos antes de comparar.',
-      cautions: [...joint.warnings, ...separate.warnings], references: [REF_DEPENDENT],
+      cautions: [...new Set([...joint.warnings, ...separate.warnings])], references: [REF_DEPENDENT],
     };
   }
   const separateTotal = tax(baseResult) + tax(separate);
@@ -126,7 +143,7 @@ function dependentRecommendation(base: AnnualInput, baseResult: AnnualResult, c:
   const name = c.label.trim() || `Pessoa ${i + 1}`;
   return {
     id: `dependente-${i}`,
-    title: include ? `Declarar ${name} como dependente` : `${name}: declarar separado`,
+    title: diff === 0 ? `${name}: mesmo imposto nos dois cenários` : include ? `Declarar ${name} como dependente` : `${name}: declarar separado`,
     status: diff === 0 ? 'NO_BENEFIT' : 'ELIGIBLE',
     savingsCents: Math.abs(diff),
     outlayCents: 0,
@@ -140,7 +157,7 @@ function dependentRecommendation(base: AnnualInput, baseResult: AnnualResult, c:
     cautions: [
       'Quem entra como dependente tem todos os rendimentos e bens declarados pelo titular.',
       'Confira se a pessoa se enquadra como dependente (cônjuge, companheiro, filho e outras hipóteses do art. 35) e se não aparece em outra declaração.',
-      'Rendimento de MEI: só a parte tributável (lucro acima da parcela isenta e pró-labore) entra aqui.',
+      'Se houver MEI, separe a parcela tributável da isenta. Informe a isenta em outros rendimentos.',
     ],
     references: [REF_DEPENDENT],
   };
@@ -150,16 +167,16 @@ function pgblRecommendation(base: AnnualInput, baseResult: AnnualResult): PlanRe
   const rules = rulesFor(base.calendarYear);
   if (!rules) return null;
   const deadline = `${base.calendarYear}-12-31`;
-  const eligible = base.contributesToOfficialPension ?? (base.officialPensionCents ?? 0) > 0;
+  const eligible = eligibleForPrivatePension(base);
   const common = { id: 'pgbl', deadline, references: [REF_PGBL] };
   if (!eligible) {
     return {
       ...common, title: 'Aporte em PGBL', status: 'NEEDS_DATA', savingsCents: 0, outlayCents: 0, netBenefitCents: 0,
-      explanation: 'A dedução do PGBL exige contribuir ao INSS ou a regime próprio. Informe a previdência oficial para simular.',
+      explanation: 'Em Outras deduções, confirme contribuição ou recebimento de aposentadoria ou pensão do RGPS ou RPPS.',
       cautions: [],
     };
   }
-  const cap = new Decimal(base.taxableIncomeCents).mul(rules.annual.privatePensionCapRate).toDecimalPlaces(0, Decimal.ROUND_HALF_UP).toNumber();
+  const cap = new Decimal(baseResult.taxableIncomeCents).mul(rules.annual.privatePensionCapRate).toDecimalPlaces(0, Decimal.ROUND_HALF_UP).toNumber();
   const current = base.privatePensionCents ?? 0;
   const room = Math.max(0, cap - current);
   if (room === 0) {
@@ -168,7 +185,7 @@ function pgblRecommendation(base: AnnualInput, baseResult: AnnualResult): PlanRe
       explanation: `Os aportes informados já chegam ao teto de 12% (${money(cap)}).`, cautions: [],
     };
   }
-  const withPgbl = computeAnnualAdjustment({ ...base, privatePensionCents: cap, contributesToOfficialPension: true });
+  const withPgbl = computeAnnualAdjustment({ ...base, privatePensionCents: cap });
   if (!withPgbl.best) return null;
   const savings = Math.max(0, tax(baseResult) - tax(withPgbl));
   return {

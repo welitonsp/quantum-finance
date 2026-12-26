@@ -22,7 +22,6 @@ const client = {
 
 vi.mock('../../shared/api/supabase/client', () => ({ getSupabase: () => client }));
 vi.mock('../../shared/lib/firebaseErrorHandling', () => ({ logSanitizedFirebaseError: vi.fn() }));
-vi.mock('../../shared/api/firebase/index', () => ({ db: {} }));
 
 // Importa primeiro o módulo de entrada, na mesma ordem do app (import circular seguro).
 import { useDecisions, decisionStats } from '../useDecisions';

@@ -1,17 +1,9 @@
 name: Supabase local (MFA)
 
+# Roda em todo PR, sem filtro de caminho: é verificação obrigatória da main.
 on:
   pull_request:
-    paths:
-      - .github/workflows/supabase-mfa-local.yml
-      - e2e/local-supabase/mfa.mjs
-      - e2e/local-supabase/mfa-ui.mjs
-      - src/components/LoginScreen.tsx
-      - src/features/settings/MfaPanelSupabase.tsx
-      - src/shared/api/supabase/auth.ts
-      - src/shared/auth/**
-      - supabase/migrations/**
-      - supabase/functions/quantum-ai/**
+    branches: [main]
 
 permissions:
   contents: read
@@ -20,7 +12,7 @@ jobs:
   local-supabase:
     name: Auth TOTP e RPCs
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     env:
       SUPABASE_EXPERIMENTAL_STACK: '1'
     steps:
@@ -71,7 +63,6 @@ jobs:
         run: |
           export VITE_SUPABASE_URL="$(node -e "const s=require(process.env.QF_SUPABASE_STATUS_FILE);process.stdout.write(s.env.API_URL)")"
           export VITE_SUPABASE_ANON_KEY="$(node -e "const s=require(process.env.QF_SUPABASE_STATUS_FILE);process.stdout.write(s.env.ANON_KEY)")"
-          export VITE_AUTH_PROVIDER=supabase
           npm run dev -- --host 127.0.0.1 --port 4174 > "$RUNNER_TEMP/qf-vite.log" 2>&1 &
           echo $! > "$RUNNER_TEMP/qf-vite.pid"
           for attempt in $(seq 1 30); do
@@ -80,6 +71,11 @@ jobs:
             sleep 1
           done
           node e2e/local-supabase/mfa-ui.mjs
+      - name: Validar lançamentos, importação, exclusão e histórico grande no navegador
+        env:
+          QF_SUPABASE_STATUS_FILE: ${{ runner.temp }}/qf-local-supabase.json
+          QF_APP_URL: http://127.0.0.1:4174
+        run: node e2e/local-supabase/core-flow.mjs
       - name: Parar frontend de teste
         if: always()
         run: |

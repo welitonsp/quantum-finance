@@ -121,3 +121,23 @@ export async function applyStatementBalanceSupabase(
   if (!parsed) throw new Error('Não foi possível ajustar o saldo da conta agora.');
   return parsed;
 }
+
+// ─── Conferências já feitas ───────────────────────────────────────────────────
+
+/** Diferença (extrato − app) de cada conta conferida no mês. Lança se a leitura falhar. */
+export async function readMonthReconciliations(month: string): Promise<Map<string, Centavos>> {
+  const { data, error } = await getSupabase()
+    .from('account_reconciliations')
+    .select('account_id, difference_cents')
+    .eq('month', month);
+  if (error) {
+    logSanitizedFirebaseError('account_reconcile', error);
+    throw new Error('Não foi possível ler as conferências.');
+  }
+  const done = new Map<string, Centavos>();
+  for (const row of data) {
+    const cents = readSignedCents(row.difference_cents);
+    if (typeof row.account_id === 'string' && cents !== null) done.set(row.account_id, cents);
+  }
+  return done;
+}

@@ -64,12 +64,10 @@ begin
     raise exception 'FALHA: 51ª chamada passou';
   exception when sqlstate 'QF429' then null;
   end;
-  -- cliente não lê nem mexe no contador
-  begin
-    perform 1 from public.ai_usage;
-    raise exception 'FALHA: cliente leu ai_usage';
-  exception when insufficient_privilege then null;
-  end;
+  -- cliente lê só o próprio contador (cópia de dados) e não mexe nele
+  if exists (select 1 from public.ai_usage where user_id <> '00000000-0000-0000-0000-0000000000c1') then
+    raise exception 'FALHA: cliente leu ai_usage alheio';
+  end if;
   begin
     update public.ai_usage set calls = 0;
     raise exception 'FALHA: cliente zerou ai_usage';

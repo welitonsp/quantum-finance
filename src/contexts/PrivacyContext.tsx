@@ -1,4 +1,5 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useState, type ReactNode } from 'react';
+import { hideValues } from '../shared/lib/valueMask';
 
 interface PrivacyContextValue {
   isPrivacyMode: boolean;
@@ -16,6 +17,9 @@ export function PrivacyProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     localStorage.setItem('quantum_privacy_mode', JSON.stringify(isPrivacyMode));
   }, [isPrivacyMode]);
+
+  // Antes da pintura: ao abrir o app já escondido, nenhum valor aparece por um instante.
+  useLayoutEffect(() => (isPrivacyMode ? hideValues(document.body) : undefined), [isPrivacyMode]);
 
   const togglePrivacy = () => setIsPrivacyMode(prev => !prev);
 

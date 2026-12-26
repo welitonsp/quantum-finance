@@ -6,8 +6,6 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Transaction } from '../../../shared/types/transaction';
 import type { Centavos } from '../../../shared/types/money';
-
-vi.mock('../../../shared/api/firebase/auth', () => ({ auth: { currentUser: null } }));
 vi.mock('../../../hooks/useCategories', () => ({ useCategories: vi.fn(() => ({ categories: [] })) }));
 vi.mock('../../../hooks/useAccounts', () => ({ useAccounts: vi.fn(() => ({ accounts: [] })) }));
 vi.mock('../../../components/AuditTimeline', () => ({ default: () => null }));
@@ -58,7 +56,7 @@ async function typeValue(field: 'Valor mínimo' | 'Valor máximo', value: string
 // Linhas que saem da lista ficam um instante no DOM (animação de saída); o
 // contador da lista é a referência de quantos o filtro achou.
 const resultCount = (n: number) => screen.getByText((_, el) =>
-  el?.tagName === 'SPAN' && el.textContent === `Resultado filtrado/carregado: ${n} registros`);
+  el?.tagName === 'SPAN' && el.textContent === `${n} ${n === 1 ? 'lançamento' : 'lançamentos'} na lista`);
 const shownIds = () => all.map(t => t.id).filter(id => screen.queryByText(`Lançamento ${id}`));
 
 beforeEach(() => {

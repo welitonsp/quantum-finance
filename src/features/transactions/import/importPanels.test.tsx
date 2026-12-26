@@ -6,6 +6,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { ColumnMapper } from './ColumnMapper';
 import { PasswordPanel } from './PasswordPanel';
 import { DropZone } from './DropZone';
+import { PreviewPanel } from './PreviewPanel';
+import type { ParsedTransaction } from './importTypes';
 
 const noMap = { dateIdx: -1, descIdx: -1, valueIdx: -1 };
 
@@ -167,7 +169,7 @@ describe('DropZone', () => {
   function setup() {
     const onFile = vi.fn();
     const ref = createRef<HTMLInputElement>();
-    render(<DropZone onFile={onFile} fileInputRef={ref} />);
+    render(<DropZone onFiles={([file]) => onFile(file)} fileInputRef={ref} />);
     const zone = screen.getByRole('button', { name: 'Importar arquivo de extrato bancário' });
     return { onFile, ref, zone };
   }
@@ -180,7 +182,7 @@ describe('DropZone', () => {
   it('entrega o arquivo solto e volta ao estado normal', () => {
     const { onFile, zone } = setup();
     fireEvent.dragOver(zone);
-    expect(screen.getByText('Largar aqui!')).toBeInTheDocument();
+    expect(screen.getByText('Solte aqui')).toBeInTheDocument();
     expect(screen.getByText('Arquivo sobre a área de soltar. Solte para importar.')).toBeInTheDocument();
     fireEvent.drop(zone, { dataTransfer: { files: [csv] } });
     expect(onFile).toHaveBeenCalledWith(csv);
@@ -208,5 +210,26 @@ describe('DropZone', () => {
 
     fireEvent.change(ref.current!, { target: { files: [csv] } });
     expect(onFile).toHaveBeenCalledWith(csv);
+  });
+});
+
+describe('PreviewPanel — linhas iguais', () => {
+  const line = (id: string, extra: Partial<ParsedTransaction> = {}) => ({
+    id, description: 'Sorvete fictício', value_cents: 300, schemaVersion: 2, type: 'saida',
+    category: 'Alimentação', date: '2026-07-12', source: 'pdf', ...extra,
+  }) as ParsedTransaction;
+  const lines = [line('a'), line('b', { _importOccurrence: 2 })];
+
+  it('vêm marcadas quando a soma da fatura bate com o total do banco', () => {
+    const onConfirm = vi.fn();
+    render(<PreviewPanel transactions={lines} repeatedConfirmed onConfirm={onConfirm} onCancel={vi.fn()} />);
+    expect(screen.getByRole('note')).toHaveTextContent('já vêm marcadas');
+    fireEvent.click(screen.getByRole('button', { name: /Importar 2 transações/ }));
+    expect(onConfirm.mock.calls[0]?.[0]).toHaveLength(2);
+  });
+
+  it('sem essa conferência, só a primeira vem marcada', () => {
+    render(<PreviewPanel transactions={lines} onConfirm={vi.fn()} onCancel={vi.fn()} />);
+    expect(screen.getByRole('button', { name: /Importar 1 transação/ })).toBeInTheDocument();
   });
 });

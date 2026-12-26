@@ -13,11 +13,9 @@ export { resolveCompetencia } from './firestoreCore';
 import { transactionRepo } from './transactionRepo';
 import { transferRepo } from './transferRepo';
 import { installmentRepo } from './installmentRepo';
-import { recurringRepo } from './recurringRepo';
 
 export const FirestoreService = {
   ...transactionRepo,
   ...transferRepo,
   ...installmentRepo,
-  ...recurringRepo,
 };

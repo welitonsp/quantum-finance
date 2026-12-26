@@ -2,18 +2,12 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { useTransactionsPagination } from './useTransactionsPagination';
 import { transactionGateway } from './transactionGateway';
 import { FirestoreService } from '../shared/services/FirestoreService';
-import { AuditService } from '../shared/services/AuditService';
 import type { Transaction } from '../shared/types/transaction';
 import { fromCentavos, type Centavos } from '../shared/types/money';
 import { categorizeTransaction } from '../utils/aiCategorize';
 import { categorizeWithAI } from '../services/AICategorizationService';
 import { PAGE_SIZE, mergeTransactionPages } from '../utils/transactionPagination';
-import {
-  getFirebaseErrorCode,
-  getUserFriendlyErrorMessage,
-  logSanitizedFirebaseError,
-  type FirebaseErrorOperation,
-} from '../shared/lib/firebaseErrorHandling';
+import { getUserFriendlyErrorMessage, logSanitizedFirebaseError } from '../shared/lib/firebaseErrorHandling';
 import { generateSafeOperationId } from '../shared/lib/operationTrace';
 import { outboxPut, outboxDelete, outboxList } from '../shared/lib/offlineOutbox';
 import { todayLocalISO } from '../shared/lib/txDate';
@@ -26,203 +20,34 @@ import {
   computeChangedFields,
   toMillis,
 } from './transactionNormalizer';
+import {
+  type BulkUpdate,
+  type SnapshotWindow,
+  type ServerSearchParams,
+  type StreamedBatchResult,
+  type DeadLetterOp,
+  type BulkSnapshot,
+  MAX_RETRIES,
+  RETRY_INTERVAL_MS,
+  computeBackoffMs,
+  type Op,
+  type PendingAddResolver,
+  type UseTransactionsReturn,
+  makeTempId,
+  makeIdempotencyKey,
+  makeManualTransactionId,
+  isTemp,
+  getTxCentavos,
+  fetchTransactionForHistory,
+  shouldRetrySyncError,
+  userFacingSyncError,
+  debugSync,
+  operationFromQueueOp,
+} from './transactionQueue';
 // Re-export public API para compatibilidade com callers externos
 export { normalizeTransaction, sanitizeForHistory } from './transactionNormalizer';
 
-// ─── Bulk Update — tipo restrito (não expõe Partial<Transaction> livre) ────────
-export type BulkUpdate = {
-  category?: string;
-};
-
-// ─── SnapshotWindow — filtro server-side por intervalo de datas ───────────────
-export type SnapshotWindow = {
-  /** ISO date string YYYY-MM-DD — inclusive. */
-  dateFrom: string;
-  /** ISO date string YYYY-MM-DD — inclusive. */
-  dateTo: string;
-};
-
-// ─── ServerSearchParams — busca server-side por prefixo de descrição ou categoria ─
-export type ServerSearchParams = {
-  /** Minimum 2 characters. Triggers prefix search on descriptionLower field. */
-  term?: string;
-  /** Exact category filter. Applied server-side when term is absent. */
-  category?: string;
-};
-
-// ─── addBatchStreamed result ───────────────────────────────────────────────────
-export type StreamedBatchResult = {
-  succeeded: string[];
-  failed: Array<{ item: Partial<Transaction>; error: Error }>;
-};
-
-// ─── Dead Letter Queue — ops descartadas após MAX_RETRIES ─────────────────────
-export type DeadLetterOp = {
-  type: 'add' | 'update' | 'delete' | 'deleteBatch';
-  operation: FirebaseErrorOperation;
-  failedAt: number;
-};
-
-// ─── Bulk Snapshot — estado anterior para undo em memória ─────────────────────
-export type BulkSnapshot = {
-  id:          string;
-  oldCategory: string;
-  before?: Record<string, unknown>;
-  /** Categoria aplicada pelo bulk update — necessária para o log de undo (from → to). */
-  newCategory?: string;
-}[];
-
-// ─── Constantes ───────────────────────────────────────────────────────────────
-
-const MAX_RETRIES       = 5;
-const RETRY_INTERVAL_MS = 5_000;
-
-function computeBackoffMs(attempt: number): number {
-  const base   = 2_000;
-  const cap    = 60_000;
-  const jitter = Math.random() * 1_000;
-  return Math.min(base * 2 ** (attempt - 1), cap) + jitter;
-}
-
-// ─── Op Types (sem any) ───────────────────────────────────────────────────────
-
-interface AddOp {
-  type:            'add';
-  tempId:          string;
-  txId:            string;
-  idempotencyKey:  string;
-  data:            Partial<Transaction>;
-  retries:         number;
-  nextRetryAt:     number;
-}
-interface UpdateOp {
-  type:          'update';
-  itemId:        string;
-  data:          Partial<Transaction>;
-  requestedData: Partial<Transaction>;
-  previous:      Transaction | undefined;
-  retries:       number;
-  nextRetryAt:   number;
-}
-interface DeleteOp {
-  type:        'delete';
-  itemId:      string;
-  previous:    Transaction | undefined;
-  retries:     number;
-  nextRetryAt: number;
-}
-interface DeleteBatchOp {
-  type:          'deleteBatch';
-  ids:           string[];
-  previousBatch: Transaction[];
-  retries:       number;
-  nextRetryAt:   number;
-}
-type Op = AddOp | UpdateOp | DeleteOp | DeleteBatchOp;
-
-interface PendingAddResolver {
-  resolve: (realId: string) => void;
-  reject: (error: Error) => void;
-}
-
-// ─── Return Type ──────────────────────────────────────────────────────────────
-
-interface UseTransactionsReturn {
-  transactions:           Transaction[];
-  loading:                boolean;
-  error:                  Error | null;
-  isBulkUpdating:         boolean;
-  isUndoing:              boolean;
-  hasUndoSnapshot:        boolean;
-  // ── Paginação ────────────────────────────────────────────────────────────
-  hasMoreTransactions:    boolean;
-  isLoadingMore:          boolean;
-  loadedCount:            number;
-  loadMoreTransactions:   () => Promise<void>;
-  // ── Operações ────────────────────────────────────────────────────────────
-  add:                    (data: Partial<Transaction>) => Promise<string>;
-  addBatch:               (items: Partial<Transaction>[]) => Promise<string[]>;
-  addBatchStreamed:        (items: Partial<Transaction>[], onProgress?: (done: number, total: number) => void) => Promise<StreamedBatchResult>;
-  remove:                 (id: string) => Promise<void>;
-  removeBatch:            (ids: string[]) => Promise<void>;
-  update:                 (id: string, data: Partial<Transaction>) => Promise<void>;
-  bulkUpdateTransactions: (ids: string[], updates: BulkUpdate) => Promise<void>;
-  undoLastBulkUpdate:     () => Promise<void>;
-  clearBulkSnapshot:      () => void;
-  deadLetterOps:          DeadLetterOp[];
-}
-
-// ─── Helpers ──────────────────────────────────────────────────────────────────
-
-function makeTempId(): string {
-  return `__temp_${Date.now()}_${Math.random().toString(36).slice(2)}`;
-}
-
-function makeIdempotencyKey(): string {
-  return crypto.randomUUID();
-}
-
-function makeManualTransactionId(uid: string): string {
-  return transactionGateway.newId(uid);
-}
-
-function isTemp(id: string): boolean {
-  return id.startsWith('__temp_');
-}
-
-function getTxCentavos(tx: Partial<Transaction>): Centavos | undefined {
-  const c = tx.value_cents;
-  if (typeof c === 'number' && Number.isSafeInteger(c) && c >= 0) return c as Centavos;
-  return undefined;
-}
-
-
-async function fetchTransactionForHistory(uid: string, id: string): Promise<Transaction | undefined> {
-  const tx = await transactionGateway.fetchOne(uid, id);
-  return tx ? normalizeTransaction(tx) : undefined;
-}
-
-function getErrorMessage(err: unknown): string {
-  return err instanceof Error ? err.message : String(err);
-}
-
-function shouldRetrySyncError(err: unknown): boolean {
-  const code = getFirebaseErrorCode(err);
-  const message = getErrorMessage(err).toLowerCase();
-  if (code === 'failed-precondition') return false;
-  if (code === 'permission-denied' || message.includes('permission')) return false;
-  if (code === 'invalid-argument' || code === 'unauthenticated') return false;
-  if (message.includes('transação inválida') || message.includes('atualização inválida')) return false;
-  if (message.includes('invalid') || message.includes('inválid')) return false;
-  return true;
-}
-
-function userFacingSyncError(
-  err: unknown,
-  operation: FirebaseErrorOperation = 'transaction_sync',
-): Error {
-  return new Error(getUserFriendlyErrorMessage(err, operation));
-}
-
-function debugSync(message: string, operation: FirebaseErrorOperation): void {
-  if (!import.meta.env.DEV) return;
-  console.warn('[useTransactions]', { operation, message });
-}
-
-function operationFromQueueOp(type: Op['type']): FirebaseErrorOperation {
-  switch (type) {
-    case 'add':
-      return 'transaction_add';
-    case 'update':
-      return 'transaction_update';
-    case 'delete':
-      return 'transaction_delete';
-    case 'deleteBatch':
-      return 'transaction_delete_batch';
-  }
-}
-
-
+export type { BulkUpdate, SnapshotWindow, ServerSearchParams, StreamedBatchResult, DeadLetterOp, BulkSnapshot } from './transactionQueue';
 
 // ─── Hook ─────────────────────────────────────────────────────────────────────
 
@@ -270,7 +95,7 @@ export function useTransactions(
 
   /**
    * tempId → callback disparado pelo processQueue quando o docId real está disponível.
-   * Usado para aplicar a categoria da IA após o write no Firestore.
+   * Usado para aplicar a categoria da IA após o gravação.
    */
   const postAddCallbacks = useRef(new Map<string, (realId: string) => void>());
   const pendingAddResolvers = useRef(new Map<string, PendingAddResolver>());
@@ -423,10 +248,9 @@ export function useTransactions(
       try {
         switch (op.type) {
           case 'add': {
-            // Modo Blaze: callable server-trusted com App Check + audit atômico via Admin SDK.
-            debugSync('iniciando criação via callable server-trusted', 'transaction_add');
+            debugSync('iniciando criação no banco', 'transaction_add');
             const realId = await transactionGateway.create(uid, op.data, op.idempotencyKey);
-            debugSync('callable confirmado', 'transaction_add');
+            debugSync('criação confirmada', 'transaction_add');
             // O batch já escreveu transação + history de forma atômica — sem log CREATE separado
             const aiCb = postAddCallbacks.current.get(op.tempId);
             if (aiCb) {
@@ -600,7 +424,7 @@ export function useTransactions(
     const enriched: Partial<Transaction> = normalizeWriteData(data);
     if (!enriched.category && enriched.description) {
       // FIX P0.1: regras do usuário aplicadas antes do histórico/dicionário
-      const suggested = categorizeTransaction(enriched.description, transactionsRef.current, userRules);
+      const suggested = categorizeTransaction(enriched.description, transactionsRef.current, userRules, enriched.type);
       if (suggested) enriched.category = suggested;
     }
 
@@ -652,7 +476,7 @@ export function useTransactions(
 
     // F-11: persiste a intenção de criação num outbox durável (IndexedDB) ANTES de
     // enfileirar. Se o app for recarregado/fechado offline, a criação é reproduzida
-    // ao voltar online (a callable dedup por idempotencyKey).
+    // ao voltar online (o banco evita repetição por idempotencyKey).
     const idempotencyKey = makeIdempotencyKey();
     void outboxPut({ idempotencyKey, uid, data: enriched as Record<string, unknown>, createdAt: now });
 
@@ -750,7 +574,7 @@ export function useTransactions(
       const enriched: Partial<Transaction> = normalizeWriteData(data);
       if (!enriched.category && enriched.description) {
         // FIX P0.1: regras do usuário aplicadas antes do histórico/dicionário
-      const suggested = categorizeTransaction(enriched.description, transactionsRef.current, userRules);
+      const suggested = categorizeTransaction(enriched.description, transactionsRef.current, userRules, enriched.type);
         if (suggested) enriched.category = suggested;
       }
 
@@ -930,16 +754,6 @@ export function useTransactions(
         await FirestoreService.batchUpdateTransactionsWithHistory(uid, fullSnap, updates, bulkCorrId);
       }
 
-      // Auditoria global — fire-and-forget após todos os commits (nunca bloqueia UI)
-      void AuditService.logTransactionAudit({
-        action:  'BULK_UPDATE',
-        entity:  'TRANSACTION',
-        details: `Alterou ${ids.length} transações para '${updates.category ?? ''}'`,
-        metadata: {
-          count:   ids.length,
-          changes: snap.map(s => ({ id: s.id, from: s.oldCategory, to: updates.category ?? 'Outros' })),
-        },
-      });
     } catch (err) {
       // Update falhou — snapshot inválido, descarta
       snapshotRef.current = null;
@@ -966,17 +780,6 @@ export function useTransactions(
       const undoCorrId = generateSafeOperationId('undo');
       await FirestoreService.batchUndoBulkUpdateTransactionsWithHistory(uid, snap, undoCorrId);
 
-      // Auditoria global — fire-and-forget após todos os commits (nunca bloqueia UI)
-      void AuditService.logTransactionAudit({
-        action:  'UNDO_BULK_UPDATE',
-        entity:  'TRANSACTION',
-        details: `Desfez ${snap.length} transações`,
-        metadata: {
-          count:   snap.length,
-          // from = categoria aplicada pelo bulk update; to = categoria original restaurada
-          changes: snap.map(s => ({ id: s.id, from: s.newCategory ?? 'unknown', to: s.oldCategory })),
-        },
-      });
 
       snapshotRef.current = null;
       setHasUndoSnapshot(false);

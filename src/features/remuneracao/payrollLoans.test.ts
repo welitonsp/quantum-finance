@@ -63,6 +63,22 @@ describe('R10 · consignados em Dívidas (D3)', () => {
     expect(planLoanSync('2026-11', fresh, [settled])[0]?.kind).toBe('propose');
   });
 
+  it('não altera contrato ativo de mesma rubrica mas prazo ou início diferente', () => {
+    const [loan] = extractPayrollLoans([item({})]);
+    expect(planLoanSync('2026-11', [loan!], [debt({ installments: 120 })]))
+      .toEqual([{ kind: 'review', loan, reason: 'contract_divergent' }]);
+    expect(planLoanSync('2026-11', [loan!], [debt({ startDate: '2024-01-01' })]))
+      .toEqual([{ kind: 'review', loan, reason: 'contract_divergent' }]);
+  });
+
+  it('não escolhe arbitrariamente entre duas dívidas ativas ou rubricas repetidas', () => {
+    const loans = extractPayrollLoans([item({})]);
+    expect(planLoanSync('2026-11', loans, [debt({}), debt({id: 'd2'})])[0]?.kind).toBe('review');
+    const repeated = extractPayrollLoans([item({}), item({ quantity: '40 de 60' })]);
+    expect(planLoanSync('2026-11', repeated, [debt({})])[0]).toMatchObject({ kind: 'review', reason: 'rubric_repeated' });
+    expect(planLoanSync('2026-11', repeated, [])[0]?.kind).toBe('review');
+  });
+
   it('marcador do vínculo e data estimada', () => {
     const loan = extractPayrollLoans([item({ description: 'X'.repeat(100) })])[0]!;
     const name = loanDebtName(loan);

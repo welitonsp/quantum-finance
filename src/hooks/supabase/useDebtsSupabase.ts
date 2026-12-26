@@ -25,6 +25,8 @@ export interface DebtRow {
   start_date: string | null;
   category: string | null;
   active: boolean | null;
+  amortization?: string | null;
+  monthly_fee_cents?: number | string | null;
   created_at: string | null;
   updated_at: string | null;
 }
@@ -52,6 +54,8 @@ export function mapDebtRow(row: DebtRow): Debt {
     startDate: row.start_date ?? '',
     category,
     active: row.active !== false,
+    amortization: row.amortization === 'sac' ? 'sac' : 'price',
+    monthlyFeeCents: centsFromBigint(row.monthly_fee_cents ?? 0),
     createdAt: row.created_at ?? '',
     updatedAt: row.updated_at ?? '',
   };
@@ -68,6 +72,8 @@ const FIELD_TO_COLUMN: Record<string, string> = {
   startDate: 'start_date',
   category: 'category',
   active: 'active',
+  amortization: 'amortization',
+  monthlyFeeCents: 'monthly_fee_cents',
 };
 
 /** DTO do app → colunas. A taxa vai como string decimal (numeric exato no banco). */
@@ -83,7 +89,7 @@ export function toDebtColumns(data: DebtUpdateDTO): Record<string, unknown> {
 
 const DEBT_OPTIONS = {
   table: 'debts',
-  columns: 'id, user_id, name, creditor, total_cents, remaining_cents, interest_rate, installments, paid_installments, due_day_of_month, start_date, category, active, created_at, updated_at',
+  columns: 'id, user_id, name, creditor, total_cents, remaining_cents, interest_rate, installments, paid_installments, due_day_of_month, start_date, category, active, amortization, monthly_fee_cents, created_at, updated_at',
   orderBy: 'created_at',
   verifyFullCount: true,
   ascending: false,
@@ -95,7 +101,7 @@ export function useDebtsSupabase(uid: string): UseDebtsReturn {
   const { items, loading, error, readyForEstimates, refresh } = useSupabaseTable<DebtRow, Debt>(uid, DEBT_OPTIONS);
 
   const addDebt = useCallback(async (data: DebtCreateDTO): Promise<string> => {
-    if (!uid) throw new Error('Utilizador não autenticado.');
+    if (!uid) throw new Error('Usuário não autenticado.');
     const { data: row, error } = await getSupabase()
       .from('debts').insert(toDebtColumns(data)).select('id').single();
     if (error || !row) {

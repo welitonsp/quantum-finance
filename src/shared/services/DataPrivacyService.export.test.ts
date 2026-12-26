@@ -1,14 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-
-// Mocks mínimos para importar o módulo sem tocar Firebase real.
-vi.mock('../api/firebase/index', () => ({ db: {}, auth: { currentUser: null }, functions: {} }));
-vi.mock('firebase/firestore', () => ({
-  collection: vi.fn(), doc: vi.fn(), getDocs: vi.fn(), getDoc: vi.fn(),
-}));
-vi.mock('firebase/functions', () => ({ httpsCallable: vi.fn() }));
 vi.mock('../lib/firebaseErrorHandling', () => ({ logSanitizedFirebaseError: vi.fn() }));
 
-import { buildUserExportPayload, EXPORTABLE_SUBCOLLECTIONS } from './DataPrivacyService';
+import { buildUserExportPayload, downloadUserExport, EXPORTABLE_SUBCOLLECTIONS } from './DataPrivacyService';
 
 describe('F-04 — inventário de export LGPD', () => {
   it('cobre todas as subcoleções de dados do usuário (não só as 10 originais)', () => {
@@ -50,5 +43,25 @@ describe('JSON de portabilidade', () => {
     expect(decoded.purpose).toBe('data_portability');
     expect(decoded.unavailableCollections).toEqual(['audit_logs']);
     expect(decoded.collections).toEqual(fixture);
+  });
+});
+
+describe('arquivo baixado', () => {
+  it('identifica a conta só pelo hash curto, nunca pelo identificador', async () => {
+    let file: Blob | null = null;
+    vi.stubGlobal('URL', {
+      createObjectURL: (blob: Blob) => { file = blob; return 'blob:teste'; },
+      revokeObjectURL: vi.fn(),
+    });
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    try {
+      await downloadUserExport('identificador-ficticio', { goals: [] }, []);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    const text = await file!.text();
+    expect(click).toHaveBeenCalledOnce();
+    expect(text).not.toContain('identificador-ficticio');
+    expect(JSON.parse(text)).toMatchObject({ uid_hash: expect.stringMatching(/^[0-9a-f]{8}$/) });
   });
 });

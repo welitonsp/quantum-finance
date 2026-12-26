@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { GeminiService } from '../features/ai-chat/GeminiService';
 import { batchCategorizeDescriptions, categorizeTransaction, applyAICategories } from './aiCategorize';
+import { categoryFromUserRules } from './userCategoryRules';
 import type { Transaction } from '../shared/types/transaction';
 import type { Centavos } from '../shared/types/money';
 import type { UserCategoryRule } from '../hooks/useCategoryRules';
@@ -128,9 +129,9 @@ describe('categorizeTransaction', () => {
   });
 
   it('keyword fallback do dicionário quando sem histórico nem regras', () => {
-    // 'farmacia' está no dicionário de keywords para Saúde
+    // 'farmacia' está no dicionário de keywords para Farmácia (grupo Saúde e bem-estar)
     const result = categorizeTransaction('Farmacia Popular', []);
-    expect(result).toBe('Saúde');
+    expect(result).toBe('Farmácia');
   });
 
   it('retorna undefined quando nada bate', () => {
@@ -171,5 +172,25 @@ describe('applyAICategories', () => {
     const result = applyAICategories(original, { Cafe: 'Alimentação' });
     expect(original[0]!.category).toBe('Outros');
     expect(result[0]!.category).toBe('Alimentação');
+  });
+});
+
+describe('categoryFromUserRules', () => {
+  const rule = (keyword: string, category: string) => ({ category, keywords: [keyword] }) as UserCategoryRule;
+
+  it('casa a regra sugerida (sem números) com a descrição do extrato', () => {
+    const rules = [rule('ted   fulano s p', 'Salário')];
+    expect(categoryFromUserRules('TED 102.0001 1.FULANO S P', 'entrada', rules)).toBe('Salário');
+  });
+
+  it('continua casando a regra digitada com número ou pontuação', () => {
+    expect(categoryFromUserRules('POSTO 7 CENTRO', 'saida', [rule('posto 7', 'Transporte')])).toBe('Transporte');
+  });
+
+  it('não põe entrada em Pagamento de Fatura, nem pela regra nem pelo histórico', () => {
+    const rules = [rule('pix transf fulano', 'Pagamento de Fatura')];
+    const history = [{ description: 'PIX TRANSF FULANO', category: 'Pagamento de Fatura' }] as Transaction[];
+    expect(categorizeTransaction('PIX TRANSF FULANO12/06', history, rules, 'entrada')).toBeUndefined();
+    expect(categorizeTransaction('PIX TRANSF FULANO12/06', history, rules, 'saida')).toBe('Pagamento de Fatura');
   });
 });

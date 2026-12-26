@@ -366,7 +366,7 @@ export default function QuantumAIPage({ coverage, loadingMore = false, onLoadMor
           <span className="p-2 bg-quantum-purpleDim rounded-xl border border-quantum-purple/20">
             <BrainCircuit className="w-6 h-6 text-quantum-purple" aria-hidden="true" />
           </span>
-          Central Quantum AI
+          Quantum AI
         </h1>
         <p className="text-sm text-quantum-fgMuted ml-14">Análises do período selecionado</p>
       </div>

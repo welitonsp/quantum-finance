@@ -5,7 +5,6 @@ import { AnimatePresence } from 'framer-motion';
 import { Filter, RotateCcw, ChevronDown, Search } from 'lucide-react';
 import type { VirtualItem, Virtualizer } from '@tanstack/react-virtual';
 import type { Transaction } from '../../../shared/types/transaction';
-import type { Centavos } from '../../../shared/types/money';
 import { GroupHeader } from './GroupHeader';
 import { TransactionRow } from './TransactionRow';
 
@@ -27,7 +26,6 @@ interface TransactionListProps {
   filtered: Transaction[];
   groups: TransactionGroup[];
   activeFiltersCount: number;
-  runningBalances: Record<string, Centavos>;
   selected: Set<string>;
   onToggle: (id: string) => void;
   onEdit: (tx: Transaction) => void;
@@ -55,7 +53,6 @@ export function TransactionList({
   filtered,
   groups,
   activeFiltersCount,
-  runningBalances,
   selected,
   onToggle,
   onEdit,
@@ -75,6 +72,7 @@ export function TransactionList({
 }: TransactionListProps) {
   return (
     <div ref={listRef} className="flex-1 overflow-y-auto p-4 md:p-5 space-y-3 custom-scrollbar">
+      <h2 className="sr-only">Lançamentos</h2>
       {filtered.length === 0 ? (
         <div role="status" className="flex flex-col items-center justify-center py-20 gap-4 text-center">
           <div className="p-5 bg-quantum-card rounded-3xl border border-quantum-border">
@@ -112,6 +110,7 @@ export function TransactionList({
       ) : useVirtualList ? (
         <>
           <div
+            role="list"
             aria-label="Lista de movimentações"
             style={{ height: `${rowVirtualizer.getTotalSize()}px`, position: 'relative' }}
           >
@@ -123,6 +122,10 @@ export function TransactionList({
                   // Mede a altura real: no celular a linha passa dos 80px estimados.
                   ref={rowVirtualizer.measureElement}
                   data-index={virtualItem.index}
+                  // Só parte das linhas existe na página: sem isto o leitor de tela contaria só elas.
+                  role="listitem"
+                  aria-posinset={virtualItem.index + 1}
+                  aria-setsize={virtualRowEntries.length}
                   style={{
                     position: 'absolute',
                     top: 0,
@@ -143,7 +146,6 @@ export function TransactionList({
                   ) : entry?.kind === 'row' ? (
                     <TransactionRow
                       tx={entry.tx}
-                      runningBalanceCents={runningBalances[entry.tx.id]}
                       isSelected={selected.has(entry.tx.id)}
                       onToggle={onToggle}
                       onEdit={onEdit}
@@ -172,12 +174,12 @@ export function TransactionList({
                     netCents={group.netCents}
                   />
                 )}
-                <div className="space-y-1.5 mb-2">
+                <div role="list" aria-label={group.label || 'Lista de movimentações'} className="space-y-1.5 mb-2">
                   {group.items.map(tx => (
                     <TransactionRow
                       key={tx.id}
+                      inList
                       tx={tx}
-                      runningBalanceCents={runningBalances[tx.id]}
                       isSelected={selected.has(tx.id)}
                       onToggle={onToggle}
                       onEdit={onEdit}
@@ -235,7 +237,7 @@ function LoadMoreButton({
         )}
       </button>
       {loadedCount !== undefined && (
-        <span className="text-[11px] text-quantum-fgMuted font-mono">
+        <span role="status" className="text-xs text-quantum-fgMuted font-mono">
           {loadedCount} movimentações carregadas
         </span>
       )}

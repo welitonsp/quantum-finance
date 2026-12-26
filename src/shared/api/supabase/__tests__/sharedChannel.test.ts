@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 type Handler = () => void;
 let handlers: Handler[] = [];
@@ -19,7 +19,7 @@ const client = {
 };
 vi.mock('../client', () => ({ getSupabase: () => client }));
 
-import { subscribeSharedChannel } from '../sharedChannel';
+import { CHANGE_BURST_MS, subscribeSharedChannel } from '../sharedChannel';
 
 const watch = [{ table: 'categories', filter: 'user_id=eq.u1' }];
 
@@ -27,7 +27,9 @@ describe('subscribeSharedChannel', () => {
   beforeEach(() => {
     handlers = []; statusCb = undefined; subscribed = false;
     vi.clearAllMocks();
+    vi.useFakeTimers();
   });
+  afterEach(() => { vi.useRealTimers(); });
 
   it('dois assinantes do mesmo nome dividem um canal e ambos recebem eventos', () => {
     const a = vi.fn(); const b = vi.fn();
@@ -47,6 +49,7 @@ describe('subscribeSharedChannel', () => {
 
     leaveA();
     expect(client.removeChannel).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(CHANGE_BURST_MS);
     handlers[0]?.();
     expect(a).toHaveBeenCalledTimes(1);
     expect(b).toHaveBeenCalledTimes(2);
@@ -66,6 +69,23 @@ describe('subscribeSharedChannel', () => {
     subscribed = false;
     subscribeSharedChannel('accounts:u1', watch, fn)();
     expect(client.channel).toHaveBeenCalledTimes(2);
+  });
+
+  it('uma rajada de eventos avisa na hora e só mais uma vez por intervalo', () => {
+    const fn = vi.fn();
+    const leave = subscribeSharedChannel('accounts:u1', watch, fn);
+    for (let i = 0; i < 1000; i++) handlers[0]?.();
+    expect(fn).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(CHANGE_BURST_MS);
+    expect(fn).toHaveBeenCalledTimes(2); // o último evento da rajada não se perde
+    vi.advanceTimersByTime(CHANGE_BURST_MS * 5);
+    expect(fn).toHaveBeenCalledTimes(2);
+
+    handlers[0]?.();
+    handlers[0]?.();
+    leave(); // sair da tela cancela o aviso pendente
+    vi.advanceTimersByTime(CHANGE_BURST_MS);
+    expect(fn).toHaveBeenCalledTimes(3);
   });
 
   it('modo só INSERT/UPDATE assina os dois eventos e omite filtro vazio', () => {

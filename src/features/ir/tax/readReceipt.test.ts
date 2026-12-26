@@ -53,3 +53,12 @@ it('sinaliza baixa confiança mesmo com data e valor iguais', async () => {
   const checked = await readReceipt({ ...row, receipt: 'u/foto.png' }, 'u', new AbortController().signal);
   expect(checked.issues).toContain('Leitura incerta. Confira o documento original.');
 });
+
+it.each(['', ' Estornos'])('preserva o alerta de estorno uma única vez em PDF parcial com OCR "%s"', async extra => {
+  mocks.extract.mockResolvedValueOnce([[{ text: 'Estornos' }], []]);
+  ocr.mockResolvedValueOnce({ text: 'Aluno: Nome Fictício Pago em 10/05/2026 Valor pago 299,90' + extra, confidence: 94 });
+  const checked = await readReceipt(row, 'u', new AbortController().signal);
+  expect(checked.ocr).toBe(true);
+  expect(checked.issues.filter(issue => issue.includes('situação do pagamento'))).toHaveLength(1);
+  expect(checked.issues).toContain('PDF com texto parcial. Confira todas as páginas.');
+});

@@ -156,7 +156,7 @@ describe('ReportsContent — categorias que concentram 80% das despesas', () => 
       id: String(index), date, category: `Categoria ${index + 1}`, value_cents: cents(amount),
     }));
     render(<ReportsContent accountBalancesConfirmed transactions={rows} />);
-    expect(screen.getByRole('heading', { name: /TOP RALOS FINANCEIROS/ }))
+    expect(screen.getByRole('heading', { name: /Onde você mais gasta/ }))
       .toHaveTextContent(`(${count} ${count === 1 ? 'categoria' : 'categorias'} = R$ ${total})`);
     expect(screen.getByText(`#${count} Categoria ${count}`)).toBeVisible();
     expect(screen.queryByText(`#${count + 1} Categoria ${count + 1}`)).not.toBeInTheDocument();
@@ -172,7 +172,7 @@ describe('ReportsContent — consumo e investimentos', () => {
       expense({ id: 'aplicacao', date, category: 'Outros', description: 'Aplicação automática', value_cents: cents(50000) }),
     ]} />);
 
-    expect(screen.getByRole('heading', { name: /TOP RALOS FINANCEIROS/ }))
+    expect(screen.getByRole('heading', { name: /Onde você mais gasta/ }))
       .toHaveTextContent('(1 categoria = R$ 100,00)');
     expect(screen.getByText('#1 Mercado')).toBeVisible();
     expect(screen.queryByText(/#\d Investimento/)).not.toBeInTheDocument();

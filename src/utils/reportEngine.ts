@@ -1,5 +1,5 @@
 import type { Transaction, Account } from '../shared/types/transaction';
-import { budgetFlowDirection, isExpense, isIncome, isInvoicePayment } from './transactionUtils';
+import { budgetFlowDirection, isCardRefund, isExpense, isIncome, isInvoicePayment } from './transactionUtils';
 import { fromCentavos, toCentavos } from '../shared/types/money';
 
 export interface ParetoEntry {
@@ -57,13 +57,16 @@ export function calcPareto(transactions: Transaction[]): ParetoEntry[] {
     if (valueCentavos <= 0) continue;
 
     const category = tx.category ?? 'Diversos';
-    totalsCentavos[category] = (totalsCentavos[category] ?? 0) + valueCentavos;
-    grandCentavos += valueCentavos;
+    totalsCentavos[category] = (totalsCentavos[category] ?? 0) + (isCardRefund(tx) ? -valueCentavos : valueCentavos);
   }
+
+  // Categoria em que o estorno cobriu o gasto não entra na lista nem no total.
+  const spent = Object.entries(totalsCentavos).filter(([, cents]) => cents > 0);
+  for (const [, cents] of spent) grandCentavos += cents;
 
   if (grandCentavos === 0) return [];
 
-  const sorted = Object.entries(totalsCentavos).sort((a, b) => b[1] - a[1]);
+  const sorted = spent.sort((a, b) => b[1] - a[1]);
   const top20Cutoff = Math.max(1, Math.ceil(sorted.length * 0.2));
   let cumulativeCentavos = 0;
 

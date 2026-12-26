@@ -146,3 +146,20 @@
 - Manter revisão humana antes de gravar qualquer observação de preço.
 
 **Reversão:** exige nova decisão explícita do owner. Quando/se ocorrer, a implementação DEVE consumir o gate existente (resolver DNS → `assertResolvedAddressesAllowed` → conectar no MESMO endereço validado; redirects proibidos; limites de payload/timeout já normativos no módulo).
+
+---
+
+## Remuneração (P15) — módulo próprio, folha como referência (2026-12-23)
+
+**Contexto:** o dono recebe contracheque mensal e ficha anual em PDF do RHNet e precisa deles no controle do mês e no Imposto de Renda. O salário também aparece no extrato do banco.
+
+**Decisões:**
+- **Módulo próprio, com atalho em Planejamento (D1).** Especificação em `docs/product/P15-GESTAO-REMUNERACAO.md`.
+- **Esquema do #960:** `payroll_sources`, `payroll_monthly_records` (uma versão por retificação) e `payroll_rubric_entries`. O cliente só lê; a escrita passa por `save_my_monthly_payroll`, que confere titular, totais e versão esperada.
+- **Dois portões independentes:** `payroll_write_control.enabled` no banco e `VITE_ENABLE_PAYROLL_SAVE` no app. Desligar qualquer um interrompe a gravação sem apagar registros.
+- **O caixa é o extrato (D2, D4).** Salvar a folha não cria lançamento. O líquido só entra em Movimentações com confirmação, e um crédito igual já existente é aproveitado.
+- **Consignados (D3):** propostos em Dívidas na primeira folha e atualizados depois. Desconto que some gera aviso, nunca baixa.
+- **Vários PDFs (D5):** lidos em fila, cada um com a própria conferência e confirmação.
+- **Testes só com valores fictícios (D6).**
+- **Outras telas usam a folha só como referência (R12).** Hoje, Planejamento, Gêmeo e Calendário mostram a última folha ao lado dos números, sem somar a saldo, projeção ou "Posso gastar". Motivo: o mesmo salário já entra pelo extrato ou pela receita fixa. Sem folha, a tela diz que não há base e nunca mostra zero.
+- **IA (R13):** a especificação previa enviar totais da folha à IA com consentimento. Foi escolhida a alternativa mais restrita: a resposta é montada no aparelho, com valores exatos, e nada é enviado.

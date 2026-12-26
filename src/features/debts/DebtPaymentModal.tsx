@@ -114,7 +114,7 @@ export default function DebtPaymentModal({ debt, onClose, onConfirm }: {
             <button type="button" onClick={onClose} className="px-4 py-2 rounded-xl text-sm font-semibold text-quantum-fgMuted hover:text-quantum-fg">
               Cancelar
             </button>
-            <button type="submit" disabled={saving} className="px-4 py-2 rounded-xl text-sm font-semibold bg-blue-600 hover:bg-blue-700 text-white disabled:opacity-50 flex items-center gap-2">
+            <button type="submit" disabled={saving} className="px-4 py-2 rounded-xl text-sm font-semibold bg-quantum-accent hover:bg-quantum-accent/90 text-[var(--q-on-accent)] disabled:opacity-50 flex items-center gap-2">
               {saving && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
               Abater
             </button>

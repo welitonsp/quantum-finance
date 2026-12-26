@@ -9,12 +9,12 @@ Todo dia às 03:17 (Brasília) o workflow [`backup-daily.yml`](../.github/workfl
 
 1. Gera o dump lógico do banco de produção com o Supabase CLI: roles, esquema, dados (inclui `auth.users`) e histórico de migrations. A conexão usa o **session pooler** com TLS `verify-full` e a CA raiz do Supabase ([`supabase-root-ca.pem`](../scripts/backup/supabase-root-ca.pem)).
 2. **Restaura** o dump num Supabase local descartável dentro do runner e confere linha por linha de cada tabela, as políticas RLS e as tabelas com RLS ([`restore-check.sh`](../scripts/backup/restore-check.sh)). Se a restauração falhar, nada é guardado e o workflow fica vermelho.
-3. Cifra tudo com a **chave pública** GPG do owner (AES-256). A chave privada nunca sai do computador do owner.
-4. Guarda só o `.tar.gz.gpg` e o `.sha256` como artefato do Actions por 30 dias.
+3. Cifra tudo com a **senha de recuperação** do owner (GPG simétrico, AES-256).
+4. Envia só o `.tar.gz.gpg` e o `.sha256` para o **OneDrive** do owner, pasta `QuantumFinance/Backups`, relê o arquivo enviado e confere o SHA-256. Depois apaga dessa pasta as cópias `qf-*` com mais de 30 dias.
 
-O repositório é público: qualquer pessoa logada no GitHub consegue baixar o artefato, mas ele só abre com a chave privada do owner. O texto claro existe apenas dentro do runner efêmero.
+O texto claro existe apenas dentro do runner efêmero. Nada fica no GitHub além dos segredos do ambiente `backup`.
 
-Falha do backup chega por e-mail do GitHub (falha de workflow agendado). O mesmo script roda manualmente com rclone para o Google Drive (modo original do #984).
+Falha do backup chega por e-mail do GitHub (falha de workflow agendado). Se o OneDrive recusar o acesso, o log diz `OneDrive recusou o acesso`: gere o token de novo (passo 2 abaixo) e atualize o segredo. O mesmo script também roda à mão com chave pública GPG e qualquer destino do rclone.
 
 ### O que o backup NÃO cobre
 
@@ -24,17 +24,15 @@ Refazer à mão numa recuperação de desastre (passo 5 da recuperação):
 - Configuração do Auth (Site URL, login Google, MFA TOTP), segredos e código da função de borda `quantum-ai` (`GEMINI_API_KEY`), Vault e arquivos do Storage.
 - Não é PITR: perde-se o que entrou depois do último backup (RPO de até 24 h).
 
-## Ativar (owner, uma vez, ~15 min)
+## Ativar (owner, uma vez)
 
-1. **Par de chaves.** Instale o [Gpg4win](https://www.gpg4win.org/) e abra o Kleopatra → *Arquivo → Novo par de chaves → Criar um par de chaves OpenPGP pessoal*, com senha forte. Depois:
-   - *Exportar* a chave pública (arquivo `.asc`) — é ela que vai para o GitHub.
-   - *Fazer backup das chaves secretas* para um pendrive e um segundo lugar seguro, e guarde a senha em outro lugar. **Sem a chave privada e a senha, nenhum backup abre.** Nunca cadastre a chave privada no GitHub.
-2. **URL do banco.** No Supabase (projeto `quantum-finance`) → *Connect* → **Session pooler** (porta 5432; a conexão direta é só IPv6 e o GitHub não alcança). Se não souber a senha do banco, gere uma nova em *Database → Settings → Reset database password* usando só letras e números (o app não usa essa senha). A URL fica assim: `postgresql://postgres.axvsknfbyfhrmkwvbbcn:SENHA@aws-...pooler.supabase.com:5432/postgres`.
-3. **GitHub → Settings → Environments → New environment** `backup`. Em *Deployment branches and tags*, escolha *Selected branches* e adicione `main`. Nesse ambiente, crie dois *Environment secrets*:
-   - `QF_BACKUP_DB_URL`: a URL do passo 2.
-   - `QF_BACKUP_GPG_PUBLIC_KEY`: o conteúdo inteiro do `.asc` (de `-----BEGIN PGP PUBLIC KEY BLOCK-----` até `END`).
-4. **Settings → Secrets and variables → Actions → Variables → New repository variable** `QF_BACKUP_ENABLED` = `true`.
-5. **Actions → Backup diário (Supabase) → Run workflow.** Em ~5 min deve aparecer `RESTORE_VERIFIED ...` e `BACKUP_TRANSFER_VERIFIED ...` no log, e o artefato no fim da página. Confira se a impressão digital no log é a do Kleopatra.
+Todos os valores vão direto para o GitHub. Nunca cole senha ou token em chat.
+
+1. **Senha de recuperação.** No iPhone: Ajustes → Senhas → **+** → *Criar senha forte* (ou o gerador do seu gerenciador de senhas), com pelo menos 20 caracteres. Salve com o nome "Backup Quantum". **Sem ela nenhum backup abre.**
+2. **Acesso ao OneDrive** (precisa de um computador, uma vez). Baixe o rclone em [rclone.org/downloads](https://rclone.org/downloads/) e descompacte. No Windows, abra o PowerShell na pasta e rode `.\rclone.exe authorize "onedrive"`; no Mac, `./rclone authorize "onedrive"`. O navegador abre: entre na conta Microsoft do OneDrive e aceite. O terminal mostra um trecho que começa com `{"access_token"` e termina com `}`. Copie o trecho (pode copiar a saída inteira, o workflow separa). Serve para OneDrive pessoal ou de trabalho.
+3. **URL do banco.** No Supabase (projeto `quantum-finance`) → *Connect* → **Session pooler** (porta 5432; a conexão direta é só IPv6 e o GitHub não alcança). Se não souber a senha do banco, gere uma nova em *Database → Settings → Reset database password* usando só letras e números (o app não usa essa senha). A URL fica assim: `postgresql://postgres.axvsknfbyfhrmkwvbbcn:SENHA@aws-...pooler.supabase.com:5432/postgres`.
+4. **GitHub → Settings → Environments → New environment** `backup`. Em *Deployment branches and tags*, escolha *Selected branches* e adicione `main`. Nesse ambiente, crie três *Environment secrets*: `QF_BACKUP_PASSPHRASE` (passo 1), `QF_ONEDRIVE_TOKEN` (passo 2) e `QF_BACKUP_DB_URL` (passo 3).
+5. **Settings → Secrets and variables → Actions → Variables → New repository variable** `QF_BACKUP_ENABLED` = `true`. Depois **Actions → Backup diário (Supabase) → Run workflow**. Em ~5 min o log mostra `OneDrive conectado`, `RESTORE_VERIFIED ...` e `BACKUP_TRANSFER_VERIFIED ...`, e o arquivo aparece no OneDrive.
 
 Para desligar: apague a variável `QF_BACKUP_ENABLED`.
 
@@ -42,14 +40,14 @@ Para desligar: apague a variável `QF_BACKUP_ENABLED`.
 
 ### Ensaio (trimestral, sem tocar produção)
 
-1. Baixe o artefato `qf-backup-<número>` da execução desejada e descompacte o `.zip`.
-2. Confira e decifre (Linux/WSL com a chave privada importada):
+1. Baixe do OneDrive (`QuantumFinance/Backups`) o par `qf-<data>-....tar.gz.gpg` e `.sha256`.
+2. Confira e decifre (Linux/WSL ou Mac com gpg; pede a senha de recuperação):
    ```bash
    sha256sum -c qf-*.sha256
    mkdir -m 700 restaurado && gpg --decrypt qf-*.tar.gz.gpg | tar -xzf - -C restaurado
    cd restaurado && sha256sum -c SHA256SUMS && cat restore-check.txt
    ```
-   (No Windows, o Kleopatra decifra o `.gpg`; o `.tar.gz` abre com o 7-Zip.)
+   (No Windows, o Kleopatra do [Gpg4win](https://www.gpg4win.org/) decifra o `.gpg` pedindo a senha; o `.tar.gz` abre com o 7-Zip.)
 3. Suba um Supabase local vazio (`supabase init && supabase start`, Docker ligado) e rode
    `bash scripts/backup/restore-check.sh restaurado postgresql://postgres:postgres@127.0.0.1:54322/postgres`.
    Resultado esperado: `RESTORE_VERIFIED`. Apague a pasta `restaurado` ao terminar.

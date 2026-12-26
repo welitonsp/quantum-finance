@@ -7,6 +7,7 @@ import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'reac
 import type { Transaction } from '../../../shared/types/transaction';
 import { formatCurrency } from '../../../utils/formatters';
 import { getTransactionCentavos } from '../../../utils/transactionUtils';
+import { amountKind, amountTone } from './amountTone';
 
 export const FULL_HISTORY_SHOWN = 50;
 
@@ -75,8 +76,8 @@ export function FullHistorySearch({ ref, loadAll, applyFilter, onEdit, loadedCou
           {state.status === 'error'
             ? 'Não consegui ler o histórico completo agora. Tente de novo.'
             : foundHere === 0
-              ? `Nada encontrado nos ${loadedCount} lançamentos carregados. Há mais histórico guardado.`
-              : `O filtro olhou só os ${loadedCount} lançamentos carregados. Há mais histórico guardado.`}
+              ? `Nada encontrado nos ${loadedCount} lançamentos carregados. Há mais histórico salvo.`
+              : `O filtro olhou só os ${loadedCount} lançamentos carregados. Há mais histórico salvo.`}
         </p>
         <button
           type="button"
@@ -118,9 +119,14 @@ export function FullHistorySearch({ ref, loadAll, applyFilter, onEdit, loadedCou
               <li key={tx.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2">
                 <span className="w-20 shrink-0 tabular-nums text-quantum-fgMuted">{dateBR(tx.date)}</span>
                 <span className="min-w-0 flex-1 truncate text-quantum-fg">{tx.description || 'Sem descrição'}</span>
-                <span className="shrink-0 tabular-nums text-quantum-fg">
-                  {cents === null ? '—' : formatCurrency(Math.abs(cents), { cents: true })}
-                </span>
+                {cents === null ? (
+                  <span className="shrink-0 tabular-nums text-quantum-fgMuted">—</span>
+                ) : (
+                  <span data-amount-kind={amountKind(tx.type)} className={`shrink-0 font-semibold tabular-nums ${amountTone(tx.type).className}`}>
+                    <span className="sr-only">{amountTone(tx.type).srLabel} </span>
+                    {amountTone(tx.type).sign}{formatCurrency(Math.abs(cents), { cents: true })}
+                  </span>
+                )}
                 <button
                   type="button"
                   onClick={() => onEdit(tx)}

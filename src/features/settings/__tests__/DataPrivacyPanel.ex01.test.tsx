@@ -21,7 +21,6 @@ vi.mock('../../../shared/services/DataProcessingLog', () => ({
   logDataProcessingEvent: h.logDataProcessingEvent,
   getDataProcessingLog: vi.fn().mockResolvedValue([]),
 }));
-vi.mock('../../../shared/config/backend', () => ({ DATA_BACKEND: 'firebase' }));
 vi.mock('react-hot-toast', () => ({ default: { success: vi.fn(), error: vi.fn() } }));
 
 import DataPrivacyPanel from '../DataPrivacyPanel';

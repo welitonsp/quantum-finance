@@ -165,3 +165,14 @@ async function assertEdgeRejection(app, reason) {
 await assertEdgeRejection(aal1, 'mfa_required');
 await assertEdgeRejection(owner.app, 'ai_consent_required');
 console.log('Edge Function diferencia recusa de MFA e ausência de consentimento por HTTP.');
+
+// Prazo do código: o app lê o horário do TOTP no token. «Sair dos outros
+// aparelhos» derruba a outra sessão do titular e mantém a atual.
+const level = requireData('Consultar horário do TOTP', await owner.app.auth.mfa.getAuthenticatorAssuranceLevel());
+const totp = level.currentAuthenticationMethods.find((entry) => entry.method === 'totp');
+assert.ok(Number.isInteger(totp?.timestamp) && Math.abs(Date.now() / 1000 - totp.timestamp) < 600, 'Horário do TOTP ausente no token');
+requireData('Sair dos outros aparelhos', { data: true, ...await owner.app.auth.signOut({ scope: 'others' }) });
+const revoked = await aal1.auth.refreshSession();
+assert.ok(revoked.error, 'A outra sessão deveria estar encerrada');
+requireData('A sessão atual continua', await owner.app.auth.refreshSession());
+console.log('Prazo do TOTP e saída dos outros aparelhos aprovados.');

@@ -452,3 +452,109 @@ describe('computeCashflowTimeline — médias sem dupla contagem', () => {
     expect(last(run('pessimistic'))).toBeLessThan(last(run('median')));
   });
 });
+
+describe('computeCashflowTimeline — cartão na data do pagamento da fatura (lote F)', () => {
+  // Fecha dia 29 e vence dia 5, como o PERSONALITE.
+  const card = { id: 'card-p', name: 'PERSONALITE', closingDay: 29, dueDay: 5 };
+  const day = (timeline: DailyBalance[], date: string) => timeline.find(d => d.date === date);
+
+  it('despesa fixa no cartão sai da conta no vencimento da fatura, não no dia da cobrança', () => {
+    const timeline = computeCashflowTimeline({
+      currentBalanceCents: cents(100_000),
+      transactions: [],
+      recurringTasks: [recurringTask({ description: 'Streaming', dueDay: 15, value_cents: 5_000, cardId: card.id })],
+      today: TODAY,
+      cards: [card],
+    });
+    expect(day(timeline, '2026-07-15')!.events).toHaveLength(0);
+    expect(day(timeline, '2026-07-15')!.balanceCents).toBe(100_000);
+    // Cobrança de 15/07 está na fatura que fecha 29/07 e vence 05/08.
+    expect(day(timeline, '2026-08-05')!.events).toEqual([
+      { type: 'recurring', description: 'Streaming (no cartão)', amountCents: 5_000, direction: 'out' },
+    ]);
+    expect(day(timeline, '2026-08-05')!.balanceCents).toBe(95_000);
+    expect(day(timeline, '2026-09-05')!.balanceCents).toBe(90_000);
+    expect(day(timeline, '2026-10-05')!.balanceCents).toBe(85_000);
+  });
+
+  it('fatura em aberto e média de compras no cartão saem no vencimento, não no dia a dia', () => {
+    const compra = tx({ description: 'Mercado', date: '2026-07-01', value_cents: 30_000, cardId: card.id });
+    const timeline = computeCashflowTimeline({
+      currentBalanceCents: cents(200_000),
+      transactions: [compra],
+      recurringTasks: [],
+      today: TODAY,
+      cards: [card],
+    });
+    // Nenhum gasto diário sai da conta: só há compras no cartão no histórico.
+    expect(day(timeline, '2026-07-10')!.balanceCents).toBe(200_000);
+    expect(day(timeline, '2026-08-04')!.balanceCents).toBe(200_000);
+    // Média de R$ 10,00/dia (R$ 300 em 30 dias). Fatura de 05/08 = R$ 300 já
+    // gastos + 19 dias de média (10/07 a 28/07).
+    expect(day(timeline, '2026-08-05')!.events).toEqual([
+      { type: 'invoice', description: 'Fatura PERSONALITE', amountCents: 49_000, direction: 'out' },
+    ]);
+    // Fatura de 05/09: 29/07 a 28/08 (31 dias); de 05/10: 29/08 a 28/09 (31 dias).
+    expect(day(timeline, '2026-09-05')!.events[0]!.amountCents).toBe(31_000);
+    expect(day(timeline, '2026-10-05')!.events[0]!.amountCents).toBe(31_000);
+    expect(day(timeline, '2026-10-05')!.balanceCents).toBe(200_000 - 49_000 - 31_000 - 31_000);
+  });
+
+  it('estorno no cartão abate a fatura e não entra como dinheiro na conta', () => {
+    const timeline = computeCashflowTimeline({
+      currentBalanceCents: cents(100_000),
+      transactions: [
+        tx({ description: 'Loja', date: '2026-07-02', value_cents: 30_000, cardId: card.id }),
+        tx({ description: 'ESTORNO Loja', date: '2026-07-03', value_cents: 30_000, type: 'entrada', cardId: card.id }),
+      ],
+      recurringTasks: [],
+      today: TODAY,
+      cards: [card],
+    });
+    expect(timeline.every(d => d.balanceCents === 100_000)).toBe(true);
+    expect(timeline.flatMap(d => d.events)).toHaveLength(0);
+  });
+
+  it('parcela no cartão vai na fatura dela, não na data da parcela', () => {
+    const parcela = tx({
+      description: 'TV 2/10', date: '2026-08-10', value_cents: 20_000, cardId: card.id,
+      installmentGroupId: 'g1', installmentIndex: 2, installmentCount: 10,
+    });
+    const timeline = computeCashflowTimeline({
+      currentBalanceCents: cents(100_000), transactions: [parcela], recurringTasks: [], today: TODAY, cards: [card],
+    });
+    expect(day(timeline, '2026-08-10')!.events).toHaveLength(0);
+    // 10/08 está na janela 29/07–28/08, que vence 05/09.
+    const ev = day(timeline, '2026-09-05')!.events.find(e => e.type === 'invoice');
+    expect(ev?.amountCents).toBe(20_000);
+  });
+
+  it('pagamento de fatura já feito abate a fatura fechada', () => {
+    const timeline = computeCashflowTimeline({
+      currentBalanceCents: cents(100_000),
+      transactions: [
+        // Fatura de junho (29/05–28/06) vence 05/07: já venceu, não entra.
+        tx({ description: 'Compra antiga', date: '2026-06-10', value_cents: 50_000, cardId: card.id }),
+        tx({ description: 'Pagamento fatura', date: '2026-07-04', value_cents: 50_000, paidInvoiceMonth: '2026-05' }),
+      ],
+      recurringTasks: [],
+      today: TODAY,
+      cards: [card],
+    });
+    // Na fatura de 05/08 entra só a média (R$ 500 / 30 dias, por 19 dias), nada
+    // da fatura de junho, que já venceu e foi paga.
+    const ev = day(timeline, '2026-08-05')!.events.find(e => e.type === 'invoice');
+    expect(ev?.amountCents).toBe(19 * 1_667);
+    // O pagamento de fatura não é gasto do dia a dia da conta.
+    expect(day(timeline, '2026-07-10')!.balanceCents).toBe(100_000);
+  });
+
+  it('sem cartões informados mantém o comportamento antigo (compra no dia a dia)', () => {
+    const compra = tx({ description: 'Mercado', date: '2026-07-01', value_cents: 30_000, cardId: card.id });
+    const timeline = computeCashflowTimeline({
+      currentBalanceCents: cents(200_000), transactions: [compra], recurringTasks: [], today: TODAY,
+    });
+    expect(day(timeline, '2026-07-10')!.balanceCents).toBe(199_000);
+    expect(timeline.flatMap(d => d.events).some(e => e.type === 'invoice')).toBe(false);
+  });
+});

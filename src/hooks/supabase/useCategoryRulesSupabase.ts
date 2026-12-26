@@ -42,7 +42,7 @@ export function useCategoryRuleStoreSupabase(uid: string): CategoryRuleStore {
   );
 
   const addRule = useCallback(async (keyword: string, category: string): Promise<void> => {
-    if (!uid) throw new Error('Utilizador não autenticado.');
+    if (!uid) throw new Error('Usuário não autenticado.');
     const { error } = await getSupabase().from('category_rules').insert({ keyword, category });
     if (error) {
       logSanitizedFirebaseError('category_settings_save', error);

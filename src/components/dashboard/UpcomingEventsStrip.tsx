@@ -1,11 +1,12 @@
 import { useMemo, type JSX } from 'react';
-import { CalendarClock, CreditCard, Wallet } from 'lucide-react';
+import { Banknote, CalendarClock, CreditCard, Wallet } from 'lucide-react';
 
 import { formatBRL, toCentavos, type Centavos } from '../../shared/types/money';
 import type { RecurringTask, CreditCardWithMetrics, Transaction } from '../../shared/types/transaction';
 import { getTransactionAbsCentavos, isExpense, isIncome } from '../../utils/transactionUtils';
 import { hasPaymentDateThrough, invoiceCompetenciaForDate, isExplicitCardCreditLine } from '../../lib/cardProjection';
 import { cardDateForDay, nextCardMonthlyDate } from '../../lib/cardCalendar';
+import type { PayrollPayment } from '../../features/remuneracao/payrollReference';
 import { nextPendingRecurringDueDate } from '../../features/simulation/recurringDueDate';
 
 interface Props {
@@ -20,14 +21,22 @@ interface Props {
   currentYear: number;
   /** YYYY-MM-DD, injected for testability; defaults to real today */
   today?: string;
+  onOpenSource?: (page: 'contas-a-pagar' | 'cards' | 'remuneracao') => void;
+  /** Pagamento previsto pela última folha salva. Só informa: não entra em conta nenhuma. */
+  payrollPayments?: readonly PayrollPayment[];
+  /** Quantos eventos mostrar; o resto fica no calendário (`onSeeAll`). */
+  limit?: number;
+  onSeeAll?: () => void;
 }
 
-type EventKind = 'recurring' | 'card-closing' | 'card-due';
+type EventKind = 'recurring' | 'card-closing' | 'card-due' | 'payroll';
 
 interface UpcomingEvent {
   id: string;
   kind: EventKind;
   label: string;
+  /** Conta que espera confirmação de pagamento. */
+  manual?: boolean;
   valueCents: Centavos | null;
   daysFromNow: number; // 0..7
   /** Dia e mês do evento, só para exibição no bloco de data. */
@@ -39,7 +48,18 @@ const KIND_CFG = {
   recurring: { Icon: CalendarClock, token: 'bg-quantum-goldDim text-[var(--q-badge-warning-fg)]', tone: 'text-[var(--q-badge-warning-fg)]', label: 'Recorrente' },
   'card-closing': { Icon: CreditCard, token: 'bg-quantum-bgSecondary text-quantum-fgMuted', tone: 'text-quantum-fgMuted', label: 'Fechamento' },
   'card-due': { Icon: Wallet, token: 'bg-quantum-redDim text-[var(--q-badge-danger-fg)]', tone: 'text-[var(--q-badge-danger-fg)]', label: 'Vencimento' },
+  payroll: { Icon: Banknote, token: 'bg-quantum-bgSecondary text-quantum-fgMuted', tone: 'text-quantum-fgMuted', label: 'Salário previsto' },
 } as const;
+
+const BILL_SOURCE = { page: 'contas-a-pagar', name: 'Contas a pagar' } as const;
+const SOURCE = {
+  recurring: BILL_SOURCE,
+  'card-closing': { page: 'cards', name: 'Cartões' },
+  'card-due': { page: 'cards', name: 'Cartões' },
+  payroll: { page: 'remuneracao', name: 'Remuneração' },
+} as const;
+
+const NO_PAYMENTS: readonly PayrollPayment[] = [];
 
 const MONTH_SHORT = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'] as const;
 
@@ -108,6 +128,10 @@ export function UpcomingEventsStrip({
   transactions,
   cardEventsStatus = 'ready',
   today,
+  onOpenSource,
+  limit = Infinity,
+  onSeeAll,
+  payrollPayments = NO_PAYMENTS,
 }: Props): JSX.Element | null {
   const datesOnly = cardEventsStatus === 'dates-only';
   const cardsConfirmed = cardEventsStatus === 'ready' || datesOnly;
@@ -144,6 +168,7 @@ export function UpcomingEventsStrip({
         id: `rec-${t.id}`,
         kind: 'recurring',
         label: t.description,
+        manual: t.autoPost === false,
         valueCents,
         daysFromNow: days,
         day: dueDate.getDate(),
@@ -195,12 +220,28 @@ export function UpcomingEventsStrip({
       }
     }
 
+    // ── Folha salva (referência, sem somar a nada) ───────────────────────────
+    for (const payment of payrollPayments) {
+      const [y = 0, m = 0, d = 0] = payment.date.split('-').map(Number);
+      const days = daysDiff(new Date(y, m - 1, d));
+      if (days < 0 || days > 7) continue;
+      result.push({
+        id: `payroll-${payment.source}`,
+        kind: 'payroll',
+        label: payment.label,
+        valueCents: payment.net,
+        daysFromNow: days,
+        day: d,
+        month: m - 1,
+      });
+    }
+
     result.sort((a, b) => a.daysFromNow - b.daysFromNow);
     return result;
-  }, [recurringTasks, recurringEventsStatus, creditCards, cardsWithUnconfirmedPayment, transactions, today, datesOnly, cardsConfirmed]);
+  }, [recurringTasks, recurringEventsStatus, creditCards, cardsWithUnconfirmedPayment, transactions, today, datesOnly, cardsConfirmed, payrollPayments]);
   const cardNotice = cardEventsStatus === 'loading' ? 'Carregando cartões para conferir as faturas.'
     : cardEventsStatus === 'unavailable' ? 'Não foi possível confirmar os cartões.'
-      : events.some(event => event.kind !== 'recurring' && event.valueCents === null)
+      : events.some(event => event.valueCents === null && event.kind !== 'recurring')
         ? 'Valores das faturas não confirmados. As datas são as cadastradas no cartão.'
         : null;
 
@@ -212,30 +253,43 @@ export function UpcomingEventsStrip({
   if (events.length === 0 && !coverageNotice) return null;
 
   return (
-    <section aria-label="Próximos 7 dias" className={`rounded-xl border border-quantum-border bg-quantum-card px-4 pb-1 pt-4 ${className}`}>
-      <h2 className="text-sm font-semibold text-quantum-fg">
-        Próximos 7 dias
-      </h2>
+    <section aria-label="Próximos 7 dias" className={`rounded-xl border border-quantum-border bg-quantum-card px-4 pb-1 pt-4 sm:px-5 ${className}`}>
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-sm font-semibold text-quantum-fg">Próximos 7 dias</h2>
+        {onSeeAll && (
+          <button type="button" onClick={onSeeAll} className="-my-3 min-h-11 shrink-0 rounded text-[13px] font-medium text-quantum-accent hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-quantum-accent">
+            {events.length > limit ? `Ver mais ${events.length - limit} no calendário` : 'Ver calendário'}
+          </button>
+        )}
+      </div>
       {coverageNotice && <p role="status" className="mt-1 text-[13px] text-quantum-fgMuted">{coverageNotice}</p>}
-      <ul className="mt-1 grid grid-cols-[repeat(auto-fit,minmax(min(100%,19rem),1fr))] gap-x-5">
-        {events.map(ev => {
+      <ul className="mt-3 grid grid-cols-[repeat(auto-fit,minmax(min(100%,19rem),1fr))] gap-x-5">
+        {events.slice(0, limit).map(ev => {
           const cfg = KIND_CFG[ev.kind];
+          const source = ev.manual ? BILL_SOURCE : SOURCE[ev.kind];
           return (
             <li
               key={ev.id}
-              className="flex min-h-[61px] min-w-0 items-center gap-3 border-t border-quantum-border/70 py-2.5"
+              className="flex min-h-[60px] min-w-0 items-center gap-3 border-t border-quantum-border py-2 first:border-t-0"
             >
               <div className="grid h-[42px] w-[42px] flex-none place-content-center rounded-[10px] border border-quantum-border bg-quantum-bgSecondary text-center leading-none text-quantum-fg">
                 <span className="text-[15px] font-semibold tabular-nums">{ev.day}</span>
-                <span className="mt-0.5 text-[11px] font-medium text-quantum-fgMuted">{MONTH_SHORT[ev.month]}</span>
+                <span className="mt-0.5 text-xs font-medium text-quantum-fgMuted">{MONTH_SHORT[ev.month]}</span>
               </div>
               <div className="min-w-0 flex-1">
-                <p className="text-[13px] font-semibold text-quantum-fg [overflow-wrap:anywhere]">{ev.label}</p>
+                {onOpenSource ? (
+                  <button type="button"
+                    aria-label={`${ev.label} · ${cfg.label} · conferir em ${source.name}`}
+                    onClick={() => onOpenSource(source.page)}
+                    className="-my-2.5 min-h-11 rounded text-left text-sm font-medium text-quantum-fg [overflow-wrap:anywhere] hover:text-quantum-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-quantum-accent">
+                    {ev.label}
+                  </button>
+                ) : <p className="text-[13px] font-semibold text-quantum-fg [overflow-wrap:anywhere]">{ev.label}</p>}
                 <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[12px] text-quantum-fgMuted">
                   <span className={`inline-grid h-4 w-4 place-items-center rounded ${cfg.token}`}>
                     <cfg.Icon className="h-3 w-3" aria-hidden="true" />
                   </span>
-                  <span className={`font-semibold ${cfg.tone}`}>{ev.valueCents === null ? (ev.kind === 'card-due' ? 'Dia de vencimento' : 'Dia de fechamento') : cfg.label}</span>
+                  <span className={`font-semibold ${cfg.tone}`}>{ev.manual ? 'Conta a pagar' : ev.valueCents === null ? (ev.kind === 'card-due' ? 'Dia de vencimento' : 'Dia de fechamento') : cfg.label}</span>
                   <span aria-hidden="true">·</span>
                   <span>{relLabel(ev.daysFromNow)}</span>
                 </p>
@@ -247,6 +301,11 @@ export function UpcomingEventsStrip({
           );
         })}
       </ul>
+      {events.some(event => event.kind === 'payroll') && (
+        <p className="border-t border-quantum-border py-2 text-xs text-quantum-fgMuted">
+          Salário previsto: líquido da última folha salva, só como referência. Não entra no saldo nem em Posso gastar hoje.
+        </p>
+      )}
     </section>
   );
 }

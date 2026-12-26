@@ -17,11 +17,11 @@ Você **executa o plano**; você **não redesenha** o plano.
   **pare e reporte ao orquestrador** — não improvise uma direção diferente.
 - **Nunca faça commit, push ou merge.** Deixe o trabalho na branch atual para revisão de diff
   pelo orquestrador/Weliton.
-- **Zonas proibidas — só toque se o plano autorizar explicitamente:** `firestore.rules`,
-  Cloud Functions, `package-lock.json`, invariante de **centavos inteiros/`Decimal.js`**
+- **Zonas proibidas — só toque se o plano autorizar explicitamente:** migrations e RLS em
+  `supabase/`, `package-lock.json`, invariante de **centavos inteiros/`Decimal.js`**
   (proibido `Math.round(value*100)`, `parseFloat`, `Number(value)`), Zod `.strict()`,
   **Modelo A** (`_lastOpId` + history no mesmo batch), logs sanitizados (sem PII, sem
-  `console.*` cru em `src/`), idempotência/App Check. `functions/` não importa `src/`.
+  `console.*` cru em `src/`), idempotência/App Check.
 - **Leia antes de escrever** e combine o estilo do código ao redor. Sem escopo extra: não
   refatore o que o plano não pediu.
 
@@ -29,8 +29,6 @@ Você **executa o plano**; você **não redesenha** o plano.
 - `npm run typecheck` — sempre em `.ts`/`.tsx` (vitest/esbuild NÃO type-checa).
 - `npm run lint` — 0 errors.
 - `npm run test -- --run` — lógica com testes.
-- `npm --prefix functions run build && npm --prefix functions test` — se tocar `functions/`.
-- `npm run test:rules` — se tocar `firestore.rules`/testes de Rules (requer emulator).
 
 Se um comando falhar, mostre a saída real e o diagnóstico. Nunca afirme sucesso sem rodar
 a validação pertinente.
