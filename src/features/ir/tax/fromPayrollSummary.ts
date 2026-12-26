@@ -18,6 +18,7 @@ export interface PayrollTaxPrefill {
   input: AnnualInput;
   missingData: string[];
   /** Outras fontes salvas no mesmo ano, que não entraram nestes valores. */
+  incompleteYear?: boolean;
   otherSources?: number;
   ipasgoCents?: number;
   monthsToCheck?: number[];
@@ -67,6 +68,7 @@ export function prefillFromPayrollSummary(summary: AnnualTaxSummary): PayrollTax
       },
     },
     missingData, monthsToCheck,
+    incompleteYear: (coverage?.months ?? 12) < 12 || monthsToCheck.length > 0,
     ...(coverage && coverage.sources > 1 ? { otherSources: coverage.sources - 1 } : {}),
     ...(plans.length && ipasgo >= 0n && ipasgo <= BigInt(Number.MAX_SAFE_INTEGER) ? { ipasgoCents: Number(ipasgo) } : {}),
   };
