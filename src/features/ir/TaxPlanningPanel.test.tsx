@@ -81,3 +81,18 @@ describe('TaxPlanningPanel', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Imposto retido da pessoa');
   });
 });
+
+it('não permite comparar uma dedução de INSS sem renda tributável do dependente', () => {
+  render(<TaxPlanningPanel input={base} />);
+  const details = screen.getByText(/Comparar: incluir uma pessoa/).closest('details') as HTMLDetailsElement;
+  details.open = true;
+  fireEvent(details, new Event('toggle'));
+  fireEvent.change(screen.getByLabelText('Rendimentos tributáveis da pessoa no ano'), { target: { value: '0' } });
+  fireEvent.change(screen.getByLabelText(/Outros rendimentos da pessoa/), { target: { value: '150,00' } });
+  const inss = screen.getByLabelText('Previdência oficial da pessoa (INSS)');
+  fireEvent.change(inss, { target: { value: '81,05' } });
+  expect(screen.getByRole('alert')).toHaveTextContent('o INSS dela não reduz seu imposto');
+  expect(screen.getByLabelText(/Conferi a elegibilidade/)).toBeDisabled();
+  fireEvent.change(inss, { target: { value: '' } });
+  expect(screen.getByLabelText(/Conferi a elegibilidade/)).toBeEnabled();
+});

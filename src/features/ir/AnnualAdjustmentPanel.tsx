@@ -1,3 +1,4 @@
+import MeiContributionPlan from './MeiContributionPlan';
 import DependentCount from './DependentCount';
 import FamilyReview, { type ConfirmedExpenses } from './FamilyReview';
 import type { AllTransactionsState } from '../../hooks/useAllTransactions';
@@ -325,6 +326,7 @@ function AnnualForm({ history, prefill, uid = '', syncDependents = false, calend
 
       <Step number={2} title="Dependentes e despesas médicas" hint="Quantidade de dependentes, saúde e conferência do extrato" open>
         <DependentCount uid={uid} year={calendarYear} value={dependents} change={setDependents} sync={sync} />
+        {(calendarYear === 2026 || calendarYear === 2027) && <MeiContributionPlan key={calendarYear} year={calendarYear} />}
         {moneyInput('health')}
         {history && <FamilyReview key={reviewScope} history={history} uid={uid} year={calendarYear}
           dependents={depCount} payrollHealth={prefill?.input.healthCents ?? 0} {...(hasRules ? { onConfirmed: applyBankReview } : {})} />}
