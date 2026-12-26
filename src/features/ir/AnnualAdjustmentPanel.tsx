@@ -1,3 +1,4 @@
+import { projectPayroll } from './tax/payrollForecast';
 import MeiContributionPlan from './MeiContributionPlan';
 import DependentCount from './DependentCount';
 import FamilyReview, { type ConfirmedExpenses } from './FamilyReview';
@@ -331,6 +332,11 @@ function AnnualForm({ history, prefill, uid = '', syncDependents = false, calend
         </div>
       )}
 
+      {prefill?.incompleteYear && prefill.forecastHistory && prefill.forecastHistory.length > 0 && result?.status === 'complete' &&
+        !extraPayers.length && !parsed.input.retirement65 && !parsed.input.highIncome &&
+        <PayrollScenario key={JSON.stringify(prefill.forecastHistory)} rows={prefill.forecastHistory}
+          current={parsed.input} inputClass={input} />}
+
       <Step number={1} title="Renda e imposto já pago" hint="Use os totais do ano do informe de rendimentos de cada fonte" open>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {(['taxable', 'withholding', 'official'] as const).map(moneyInput)}
@@ -497,5 +503,62 @@ function Trace({ option }: { option: AnnualOption }) {
         ))}
       </tbody>
     </table>
+  );
+}
+
+function PayrollScenario({ rows, current, inputClass }: {
+  rows: NonNullable<PayrollTaxPrefill['forecastHistory']>;
+  current: AnnualInput;
+  inputClass: string;
+}) {
+  const last = rows[rows.length - 1]!;
+  const [salary, setSalary] = useState(toField(last.regularCents));
+  const [tax, setTax] = useState('');
+  const [pension, setPension] = useState('');
+  const [confirmed, setConfirmed] = useState(false);
+  const projection = projectPayroll(rows.length, rows, {
+    taxableIncomeCents: parseBRLToCents(salary) ?? -1,
+    withholdingCents: parseBRLToCents(tax) ?? -1,
+    officialPensionCents: parseBRLToCents(pension) ?? -1,
+  });
+  const matches = projection && projection.actual.taxableIncomeCents === current.taxableIncomeCents &&
+    projection.actual.withholdingCents === current.withholdingCents &&
+    projection.actual.officialPensionCents === current.officialPensionCents;
+  const estimate = confirmed && projection && matches
+    ? computeAnnualAdjustment({ ...current, ...projection.annual }) : null;
+  const field = (label: string, value: string, update: (v: string) => void) => (
+    <label className="block min-w-0">{label}
+      <input className={inputClass} inputMode="decimal" value={value} onChange={e => {
+        setConfirmed(false);
+        update(e.target.value);
+      }} />
+    </label>
+  );
+  return (
+    <details className="rounded-xl border border-quantum-border p-3 text-sm">
+      <summary className="cursor-pointer font-medium">Simular até dezembro de {current.calendarYear}</summary>
+      <p className="my-2">A ficha cobre {rows.length} de 12 meses. Simule apenas se os meses restantes ainda não tiverem sido pagos. Confira o salário regular do último mês e informe os descontos mensais previstos para os {12 - rows.length} meses restantes. Use 0 quando não houver desconto.</p>
+      <p>Sem repetir extras ou 13º. As outras deduções e antecipações mantêm os valores da tela. Nada será gravado.</p>
+      <div className="my-3 grid gap-3 sm:grid-cols-3">
+        {field('Salário tributável fixo por mês', salary, setSalary)}
+        {field('IR retido previsto por mês', tax, setTax)}
+        {field('Previdência oficial prevista por mês', pension, setPension)}
+      </div>
+      {!projection ? <p>Preencha os três valores em reais, sem sinal negativo.</p>
+        : !matches ? <p>Os valores da tela divergem da ficha. Confira renda, retenção e previdência antes de projetar.</p>
+        : <>
+          <p>Renda tributável da ficha {formatBRL(projection.actual.taxableIncomeCents)} + previsão {formatBRL(projection.future.taxableIncomeCents)} = {formatBRL(projection.annual.taxableIncomeCents)}.</p>
+          <label className="flex min-h-11 items-center gap-2">
+            <input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} />
+            Conferi a ficha e os valores que devem se repetir até dezembro
+          </label>
+          {estimate && <p role="status" className="font-medium">
+            {estimate.status !== 'complete' || !estimate.best ? 'Há pendências na projeção. Confira os rendimentos antes de usar o saldo.'
+              : estimate.projectedRefundCents ? <>Restituição no cenário de dezembro — {formatBRL(estimate.projectedRefundCents)}</>
+              : estimate.projectedTaxDueCents ? <>Imposto a pagar no cenário de dezembro — {formatBRL(estimate.projectedTaxDueCents)}</>
+              : 'Cenário de dezembro sem saldo a pagar ou restituir.'}
+          </p>}
+        </>}
+    </details>
   );
 }
