@@ -316,6 +316,9 @@ function AnnualForm({ history, prefill, uid = '', syncDependents = false, calend
 
       {result && result.best && result.complete && result.simplified && (
         <div aria-live="polite" className="sticky -top-3 z-10 rounded-xl border border-quantum-border bg-quantum-card p-3 shadow-sm lg:p-4">
+          {prefill?.incompleteYear ? (
+            <p className="text-sm font-medium">Ficha incompleta. Confira os meses pendentes antes de estimar quanto vai pagar ou receber. Os meses ausentes não foram projetados.</p>
+          ) : (
           <div className="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3">
             {result.projectedRefundCents > 0
               ? <Figure main label="Restituição estimada" value={formatBRL(result.projectedRefundCents)} tone="good" />
@@ -323,6 +326,7 @@ function AnnualForm({ history, prefill, uid = '', syncDependents = false, calend
             <Figure label="Imposto devido no ano" value={formatBRL(totalTax(result.best))} />
             <Figure label="Já pago (retido e antecipado)" value={formatBRL(result.eligibleWithholdingCents + result.eligiblePrepaymentsCents + (minimum ? minimum.additionalCents - minimum.balanceCents : 0))} />
           </div>
+          )}
           {partial && <p className="mt-2 text-sm text-[var(--q-badge-warning-fg)]"><span>Resultado parcial.</span> Veja as pendências no passo 4.</p>}
         </div>
       )}

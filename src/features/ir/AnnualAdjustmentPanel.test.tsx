@@ -244,6 +244,8 @@ describe('IRPF · triagem e cobertura da ficha', () => {
     const p = prefillFromPayrollSummary({ ...summary(), savedCoverage: { months: 9, sources: 2 } })!;
     render(<AnnualAdjustmentPanel prefill={p} />);
     expect(screen.getByText('Resultado parcial.')).toBeInTheDocument();
+    expect(screen.getByText(/Os meses ausentes não foram projetados/)).toBeVisible();
+    expect(screen.queryByText(/^(Restituição estimada|Imposto a pagar estimado|Imposto devido no ano)$/)).toBeNull();
     expect(screen.getByText(/9 de 12 meses/)).toBeInTheDocument();
     expect(screen.getByText(/demais fontes/)).toBeInTheDocument();
     expect(screen.queryByText('Planejamento tributário')).not.toBeInTheDocument();
