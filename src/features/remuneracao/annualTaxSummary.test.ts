@@ -79,6 +79,14 @@ describe('resumo anual para o Imposto de Renda', () => {
     const manual = { choices: { 0: 'other' as const }, suggested: new Set<number>() };
     expect(suggestTaxClassification(reversed, manual)).toEqual(manual);
   });
+
+  it('preserva a conferência manual de SPSM mesmo ao refazer sugestões', () => {
+    const military = { ...payroll, rubrics: payroll.rubrics.slice(2, 3).map(row => ({
+      ...row, description: 'SPSM-GO inatividade',
+    })) };
+    const review = { choices: { 0: 'other' as const }, suggested: new Set<number>() };
+    expect(suggestTaxClassification(military, review)).toEqual(review);
+  });
   it('separa o 13º dos rendimentos e soma descontos por tipo, fechando com a ficha', () => {
     const tax = suggestTaxClassification(payroll, { choices: { 6: 'health' }, suggested: new Set() });
     expect(tax.choices).toEqual({ 2: 'withheld', 3: 'withheldDecimo', 4: 'officialPension', 5: 'health', 6: 'health' });
