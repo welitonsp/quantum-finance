@@ -71,11 +71,42 @@ describe('IRRF mensal 2026 — casos manuais', () => {
     expect(r.warnings.join(' ')).toMatch(/fração de centavo/);
   });
 
-  it('fronteiras das faixas: último centavo de cada faixa', () => {
-    const tax = (cents: number) => computeMonthlyWithholding({ calendarYear: 2026, taxableIncomeCents: cents + 60_720, mode: 'simplified' }).tableTaxCents;
-    expect(tax(242_880)).toBe(0);
-    expect(tax(242_881)).toBe(0); // 2.428,81 × 7,5% − 182,16 = 0,00075 → 0
-    expect(tax(282_665)).toBe(2_984); // 2.826,65 × 7,5% − 182,16 = 29,83875
+  // HT02 · AC 2026. Limites da Receita ± 1 centavo. Valores antes da redução.
+  // https://www.gov.br/receitafederal/pt-br/assuntos/meu-imposto-de-renda/tabelas/2026
+  // O arredondamento meio para cima caracteriza o motor atual (TAX-004 em aberto).
+  // A alíquota distingue faixas mesmo quando o imposto arredondado coincide.
+  it.each([
+    ['mensal', 242879, '0%', 0],
+    ['mensal', 242880, '0%', 0],
+    ['mensal', 242881, '7,5%', 0],
+    ['mensal', 282664, '7,5%', 2984],
+    ['mensal', 282665, '7,5%', 2984],
+    ['mensal', 282666, '15%', 2984],
+    ['mensal', 375104, '15%', 16850],
+    ['mensal', 375105, '15%', 16850],
+    ['mensal', 375106, '22,5%', 16850],
+    ['mensal', 466467, '22,5%', 37406],
+    ['mensal', 466468, '22,5%', 37406],
+    ['mensal', 466469, '27,5%', 37406],
+    ['anual', 2914559, '0%', 0],
+    ['anual', 2914560, '0%', 0],
+    ['anual', 2914561, '7,5%', 0],
+    ['anual', 3391979, '7,5%', 35806],
+    ['anual', 3391980, '7,5%', 35807],
+    ['anual', 3391981, '15%', 35806],
+    ['anual', 4501259, '15%', 202198],
+    ['anual', 4501260, '15%', 202198],
+    ['anual', 4501261, '22,5%', 202199],
+    ['anual', 5597615, '22,5%', 448878],
+    ['anual', 5597616, '22,5%', 448879],
+    ['anual', 5597617, '27,5%', 448879],
+  ] as const)('HT02 %s · base %i centavos · faixa %s', (period, base, rate, tax) => {
+    const result = period === 'mensal'
+      ? computeMonthlyWithholding({ calendarYear: 2026, taxableIncomeCents: base + 60_720, mode: 'simplified' })
+      : computeAnnualAdjustment({ calendarYear: 2026, taxableIncomeCents: base, withholdingCents: 0 }).complete;
+    expect(result).toMatchObject({ calculationBaseCents: base, tableTaxCents: tax });
+    const step = result?.calculationTrace.find(item => item.ruleId === `irpf.2026.${period}.tabela`);
+    expect(step?.detail).toContain(`× ${rate} −`);
   });
 
   it('ano sem regra mensal fica bloqueado, sem valor calculado', () => {
