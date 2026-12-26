@@ -1,0 +1,42 @@
+import { describe, expect, it } from 'vitest';
+import type { Centavos } from '../shared/types/money';
+import type { Transaction } from '../shared/types/transaction';
+import { normalizeUpdatePayload } from '../shared/services/firestoreCore';
+import { linkableInvoicePayments } from './invoicePaymentLink';
+
+const invoice = { netCents: 50_000 as Centavos, dueDateISO: '2026-07-05', closingDateISO: '2026-06-29', status: 'sem-pagamento' as const };
+const tx = (id: string, over: Partial<Transaction> = {}) => ({
+  id, description: 'ITAU BLACK 0000 0000', value_cents: 50_000 as Centavos, schemaVersion: 2,
+  type: 'saida', category: 'Outros', date: '2026-07-06', accountId: 'conta', ...over,
+}) as Transaction;
+
+describe('linkableInvoicePayments', () => {
+  it('sugere a saída da conta com o valor exato perto do vencimento, a mais próxima primeiro', () => {
+    expect(linkableInvoicePayments(invoice, [tx('longe', { date: '2026-06-30' }), tx('perto')]).map(t => t.id))
+      .toEqual(['perto', 'longe']);
+  });
+
+  it('não sugere valor, data ou lançamento que não serve', () => {
+    expect(linkableInvoicePayments(invoice, [
+      tx('valor', { value_cents: 50_001 as Centavos }),
+      tx('data', { date: '2026-08-05' }),
+      tx('entrada', { type: 'entrada' }),
+      tx('compra', { cardId: 'c' }),
+      tx('ligado', { paidInvoiceMonth: '2026-04' }),
+      tx('apagado', { deletedAt: '2026-07-07' as unknown as NonNullable<Transaction['deletedAt']> }),
+      { ...tx('sem-conta'), accountId: undefined } as unknown as Transaction,
+    ])).toEqual([]);
+  });
+
+  it('fatura aberta ou já paga não recebe sugestão', () => {
+    expect(linkableInvoicePayments({ ...invoice, status: 'aberta' }, [tx('a')])).toEqual([]);
+    expect(linkableInvoicePayments({ ...invoice, netCents: 0 as Centavos }, [tx('a')])).toEqual([]);
+  });
+});
+
+describe('gravação do vínculo', () => {
+  it('a atualização leva o cartão e a fatura', () => {
+    expect(normalizeUpdatePayload({ cardId: 'c1', paidInvoiceMonth: '2026-05' })).toEqual({ cardId: 'c1', paidInvoiceMonth: '2026-05' });
+    expect(() => normalizeUpdatePayload({ paidInvoiceMonth: 'maio' })).toThrow(/Atualização inválida/);
+  });
+});

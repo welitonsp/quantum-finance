@@ -1,5 +1,6 @@
 import React from 'react';
 import type { Transaction } from '../../shared/types/transaction';
+import type { Centavos } from '../../shared/types/money';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within, act } from '@testing-library/react';
 
@@ -28,6 +29,7 @@ vi.mock('framer-motion', () => {
 
 // Hooks/serviços que tocam firebase ou o LLM são isolados via vi.hoisted.
 const h = vi.hoisted(() => ({
+  payrollMock: vi.fn(),
   classifyMock: vi.fn(),
   adviceMock: vi.fn(),
   runActionMock: vi.fn(),
@@ -52,7 +54,14 @@ vi.mock('../../hooks/useAgentAction', () => ({
   }),
 }));
 
-import { AIAssistantChat, preserveLineBreaks } from './AIAssistantChat';
+vi.mock('../remuneracao/payrollSaveEnabled', () => ({ PAYROLL_SAVE_ENABLED: true }));
+vi.mock('../remuneracao/payrollChat', async original => ({
+  ...await original<typeof import('../remuneracao/payrollChat')>(),
+  payrollChatAnswer: (...args: unknown[]) => h.payrollMock(...args),
+}));
+
+import { AIAssistantChat } from './AIAssistantChat';
+import { preserveLineBreaks } from './ChatMarkdown';
 import { ConversationMemory } from './ConversationMemory';
 
 function renderChat(coverage: React.ComponentProps<typeof AIAssistantChat>['historyCoverage'] = 'complete') {
@@ -137,6 +146,100 @@ describe('AIAssistantChat — cobertura de histórico', () => {
     expect(prompt).toContain('50 linhas são uma amostra de 51');
     expect(payload).toMatchObject({ currentMonth: 10, currentYear: 2026 });
     expect(payload.transactions).toHaveLength(50);
+  });
+});
+
+describe('AIAssistantChat — saldo livre local', () => {
+  const power = {
+    saldoCents: 100000 as Centavos, pendingCommitmentsCents: 20000 as Centavos,
+    cardInvoiceCents: 15000 as Centavos, availableCents: 65000 as Centavos, zone: 'safe' as const,
+  };
+
+  it('explica a composição local sem chamar IA ou guardar valores na memória enviada', () => {
+    vi.stubEnv('VITE_ENABLE_AGENT_ROUTER', 'true');
+    const { container } = render(<AIAssistantChat uid="spending-user" transactions={[]} balances={null}
+      historyCoverage="complete" spendingPower={power} isOpen onClose={() => {}} />);
+    sendMessage(container, 'Quanto posso gastar hoje?');
+    expect(screen.getByText(/Estimativa disponível hoje:.*650,00/)).toBeInTheDocument();
+    expect(screen.getByText(/Saldo de referência:.*1.000,00/)).toBeInTheDocument();
+    expect(screen.getByText(/Despesas fixas descontadas:.*200,00/)).toBeInTheDocument();
+    expect(screen.getByText(/Fatura descontada:.*150,00/)).toBeInTheDocument();
+    expect(h.classifyMock).not.toHaveBeenCalled();
+    expect(h.adviceMock).not.toHaveBeenCalled();
+    expect(JSON.stringify(new ConversationMemory('spending-user').getHistory())).not.toContain('650,00');
+  });
+
+  it('não confirma compra específica nem trata projeção futura como saldo livre', () => {
+    const { container } = render(<AIAssistantChat uid="spending-user" transactions={[]} balances={null}
+      historyCoverage="complete" spendingPower={power} isOpen onClose={() => {}} />);
+    sendMessage(container, 'Posso gastar R$ 500 numa compra?');
+    expect(screen.getByText(/Não posso confirmar uma compra, parcela ou dívida específica/)).toBeInTheDocument();
+    sendMessage(container, 'E amanhã?');
+    expect(screen.getByText(/não para uma data futura/)).toBeInTheDocument();
+    expect(screen.queryByText(/650,00/)).not.toBeInTheDocument();
+    expect(new ConversationMemory('spending-user').getHistory()).toEqual([]);
+    expect(h.classifyMock).not.toHaveBeenCalled();
+    expect(h.adviceMock).not.toHaveBeenCalled();
+  });
+
+  it('retira estimativa anterior da tela se a fonte deixa de estar pronta', () => {
+    const { container, rerender } = render(<AIAssistantChat uid="spending-user" transactions={[]} balances={null}
+      historyCoverage="complete" spendingPower={power} isOpen onClose={() => {}} />);
+    sendMessage(container, 'Posso gastar hoje?');
+    expect(screen.getByText(/Estimativa disponível hoje:.*650,00/)).toBeInTheDocument();
+    rerender(<AIAssistantChat uid="spending-user" transactions={[]} balances={null}
+      historyCoverage="partial" spendingPower={null} isOpen onClose={() => {}} />);
+    expect(screen.queryByText(/650,00/)).not.toBeInTheDocument();
+    expect(new ConversationMemory('spending-user').getHistory()).toEqual([]);
+  });
+
+  it('não mantém a pergunta ou resposta no titular seguinte nem após fechar o chat', () => {
+    const { container, rerender } = render(<AIAssistantChat uid="titular-a" transactions={[]} balances={null}
+      historyCoverage="complete" spendingPower={power} isOpen onClose={() => {}} />);
+    sendMessage(container, 'Posso gastar hoje?');
+    expect(screen.getByText(/650,00/)).toBeInTheDocument();
+    rerender(<AIAssistantChat uid="titular-b" transactions={[]} balances={null}
+      historyCoverage="complete" spendingPower={null} isOpen onClose={() => {}} />);
+    expect(screen.queryByText(/650,00/)).not.toBeInTheDocument();
+    expect(screen.queryByText('Posso gastar hoje?')).not.toBeInTheDocument();
+    expect(new ConversationMemory('titular-a').getHistory()).toEqual([]);
+    expect(new ConversationMemory('titular-b').getHistory()).toEqual([]);
+    rerender(<AIAssistantChat uid="titular-b" transactions={[]} balances={null}
+      historyCoverage="complete" spendingPower={power} isOpen onClose={() => {}} />);
+    sendMessage(container, 'Posso gastar hoje?');
+    rerender(<AIAssistantChat uid="titular-b" transactions={[]} balances={null}
+      historyCoverage="complete" spendingPower={power} isOpen={false} onClose={() => {}} />);
+    expect(screen.queryByText(/650,00/)).not.toBeInTheDocument();
+    expect(new ConversationMemory('titular-b').getHistory()).toEqual([]);
+  });
+
+  it('pergunta histórica de gasto não é confundida com saldo disponível após consulta local', async () => {
+    vi.stubEnv('VITE_ENABLE_AGENT_ROUTER', 'false');
+    const { container } = render(<AIAssistantChat uid="spending-user" transactions={[]} balances={null}
+      historyCoverage="complete" spendingPower={power} isOpen onClose={() => {}} />);
+    sendMessage(container, 'Quanto posso gastar hoje?');
+    sendMessage(container, 'Quanto gastei no mês?');
+    expect(await screen.findByText('resposta do chat')).toBeVisible();
+    expect(h.adviceMock).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(h.adviceMock.mock.calls)).not.toContain('650,00');
+    expect(JSON.stringify(h.adviceMock.mock.calls)).not.toContain('Quanto posso gastar hoje?');
+  });
+
+  it.each(['partial', 'loading', 'filtered', 'unavailable'] as const)('não exibe valor quando histórico %s', coverage => {
+    const { container } = render(<AIAssistantChat uid="u1" transactions={[]} balances={null} historyCoverage={coverage}
+      spendingPower={power} isOpen onClose={() => {}} />);
+    sendMessage(container, 'Posso gastar hoje?');
+    expect(screen.getByText(/Não foi possível confirmar quanto você pode gastar hoje/)).toBeInTheDocument();
+    expect(screen.queryByText(/650,00/)).not.toBeInTheDocument();
+    expect(h.adviceMock).not.toHaveBeenCalled();
+    expect(h.classifyMock).not.toHaveBeenCalled();
+  });
+
+  it('não deduz valor de um saldo quando compromissos ou fatura não estão confirmados', () => {
+    const { container } = renderChat();
+    sendMessage(container, 'Posso gastar?');
+    expect(screen.getByText(/Não foi possível confirmar quanto você pode gastar hoje/)).toBeInTheDocument();
+    expect(h.adviceMock).not.toHaveBeenCalled();
   });
 });
 
@@ -531,5 +634,18 @@ describe('preserveLineBreaks (pré-processador puro)', () => {
   it('não duplica hard break já existente', () => {
     expect(preserveLineBreaks('a  \nb')).toBe('a  \nb');
     expect(preserveLineBreaks('a\\\nb')).toBe('a\\\nb');
+  });
+});
+
+describe('AIAssistantChat — perguntas sobre contracheque ficam no aparelho', () => {
+  it('responde pela folha salva sem chamar a IA nem guardar na memória', async () => {
+    h.payrollMock.mockReset().mockResolvedValue('Líquido fictício de 12/2030');
+    const { container } = renderChat('partial');
+    sendMessage(container, 'Por que meu salário caiu?');
+    expect(await screen.findByText('Líquido fictício de 12/2030')).toBeInTheDocument();
+    expect(h.payrollMock).toHaveBeenCalledWith('u1', 'Por que meu salário caiu?');
+    expect(h.adviceMock).not.toHaveBeenCalled();
+    expect(h.classifyMock).not.toHaveBeenCalled();
+    expect(JSON.stringify({ ...localStorage, ...sessionStorage })).not.toMatch(/salário caiu|Líquido fictício/);
   });
 });

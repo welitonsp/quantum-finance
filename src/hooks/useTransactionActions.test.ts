@@ -1,6 +1,6 @@
 import { renderHook, act } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { User } from 'firebase/auth';
+import type { AppUser } from '../shared/auth/appUser';
 import type { Centavos } from '../shared/types/money';
 import type { Transaction } from '../shared/types/transaction';
 import { useTransactionActions } from './useTransactionActions';
@@ -16,7 +16,7 @@ vi.mock('react-hot-toast', () => ({
 }));
 
 describe('useTransactionActions', () => {
-  const user = { uid: 'uid-1' } as User;
+  const user = { uid: 'uid-1' } as AppUser;
   const baseTransaction = {
     id: 'tx-1',
     uid: 'uid-1',

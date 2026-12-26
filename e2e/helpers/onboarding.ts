@@ -9,7 +9,7 @@ import type { Page } from '@playwright/test';
  *
  * Chamar logo após `page.goto('/')` e antes de qualquer interação com o
  * dashboard. Idempotente — não faz nada se o wizard não estiver visível
- * (ex.: specs que já seedam contas via helpers/emulator.ts).
+ * (ex.: specs que semeiam contas antes de abrir).
  */
 export async function dismissOnboardingIfPresent(page: Page): Promise<void> {
   const skipButton = page.getByText('Pular por agora');
@@ -17,6 +17,6 @@ export async function dismissOnboardingIfPresent(page: Page): Promise<void> {
     await skipButton.waitFor({ state: 'visible', timeout: 5_000 });
     await skipButton.click();
   } catch {
-    // Wizard não apareceu (ex.: spec com contas seedadas via helpers/emulator.ts) — segue normalmente.
+    // Wizard não apareceu (ex.: spec com contas semeadas) — segue normalmente.
   }
 }

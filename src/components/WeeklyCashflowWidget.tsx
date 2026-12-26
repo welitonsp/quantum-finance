@@ -122,18 +122,18 @@ function EventsCallout({ events }: { events: FutureEvent[] }) {
         {visibleEvents.map((ev, i) => (
           <li key={i} className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2 min-w-0">
-              <time dateTime={ev.date} className="text-[11px] font-mono text-quantum-fgMuted shrink-0">{formatEventDate(ev.date)}</time>
-              <span className="text-[11px] text-quantum-fg truncate">{ev.description}</span>
+              <time dateTime={ev.date} className="text-xs font-mono text-quantum-fgMuted shrink-0">{formatEventDate(ev.date)}</time>
+              <span className="text-xs text-quantum-fg truncate">{ev.description}</span>
             </div>
-            <span className="text-[11px] font-semibold font-mono text-red-400 shrink-0">{formatBRL(ev.amountCents)}</span>
+            <span className="text-xs font-semibold font-mono text-red-400 shrink-0">{formatBRL(ev.amountCents)}</span>
           </li>
         ))}
       </ul>
-      <p className="mt-3 text-[11px] text-quantum-fgMuted">
+      <p className="mt-3 text-xs text-quantum-fgMuted">
         Total dos itens exibidos: <span className="font-mono font-semibold text-quantum-fg">{formatBRL(shownTotal)}</span>
       </p>
       {remaining > 0 && (
-        <p className="text-[11px] text-quantum-fgMuted mt-1">
+        <p className="text-xs text-quantum-fgMuted mt-1">
           +{remaining} {remaining === 1 ? 'outro vencimento cadastrado' : 'outros vencimentos cadastrados'}
         </p>
       )}
@@ -173,7 +173,7 @@ export default function WeeklyCashflowWidget({ weeks, futureEvents, historyNotic
           </div>
           <div>
             <h3 className="text-sm font-semibold text-quantum-fg">Fluxo de Caixa Semanal</h3>
-            <p className="text-[11px] text-quantum-fgMuted">{forecastWeeks.length ? 'Últimas 4 semanas · estimativa para as próximas 2' : 'Entradas e saídas por semana'}</p>
+            <p className="text-xs text-quantum-fgMuted">{forecastWeeks.length ? 'Últimas 4 semanas · estimativa para as próximas 2' : 'Entradas e saídas por semana'}</p>
           </div>
         </div>
 
@@ -186,7 +186,7 @@ export default function WeeklyCashflowWidget({ weeks, futureEvents, historyNotic
             <span className={`text-xs font-semibold font-mono ${netForecast >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
               {netForecast > 0 ? '+' : ''}{formatBRL(netForecast || 0)}
             </span>
-            <span className="text-[11px] text-quantum-fgMuted">Resultado estimado em 2 semanas</span>
+            <span className="text-xs text-quantum-fgMuted">Resultado estimado em 2 semanas</span>
           </div>
         )}
       </div>
@@ -200,18 +200,18 @@ export default function WeeklyCashflowWidget({ weeks, futureEvents, historyNotic
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-3">
             <div className="flex items-center gap-1.5">
               <div className="w-3 h-3 rounded-sm bg-emerald-500" />
-              <span className="text-[11px] text-quantum-fgMuted">Entradas</span>
+              <span className="text-xs text-quantum-fgMuted">Entradas</span>
             </div>
             <div className="flex items-center gap-1.5">
               <div className="w-3 h-3 rounded-sm bg-red-500" />
-              <span className="text-[11px] text-quantum-fgMuted">Saídas</span>
+              <span className="text-xs text-quantum-fgMuted">Saídas</span>
             </div>
             {forecastWeeks.length > 0 && <div className="flex items-center gap-1.5">
               <div className="w-3 h-3 rounded-sm bg-quantum-bgSecondary border border-dashed border-quantum-fgMuted opacity-60" />
-              <span className="text-[11px] text-quantum-fgMuted">Estimativa*</span>
+              <span className="text-xs text-quantum-fgMuted">Estimativa*</span>
             </div>}
             {lastClosedWeek && previousClosedWeek && weekDelta !== 0 && (
-              <span className={`ml-auto text-[11px] font-mono ${weekDelta > 0 ? 'text-red-400' : 'text-emerald-400'}`}>
+              <span className={`ml-auto text-xs font-mono ${weekDelta > 0 ? 'text-red-400' : 'text-emerald-400'}`}>
                 Gastos: {lastClosedWeek.label} a {formatEventDate(lastClosedWeek.endDate)} vs. {previousClosedWeek.label} a {formatEventDate(previousClosedWeek.endDate)} · {weekDelta > 0 ? '+' : ''}{formatBRL(weekDelta)}
               </span>
             )}

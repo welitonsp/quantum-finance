@@ -12,7 +12,7 @@ import { logSanitizedFirebaseError } from '../lib/firebaseErrorHandling';
 import { appUserFromSupabase, type AppUser } from './appUser';
 
 /**
- * Sessão do Supabase vista pela UI (migração Firebase → Supabase, etapa do login).
+ * Sessão do Supabase vista pela UI.
  *
  * - `ready` só vira true depois do primeiro evento (INITIAL_SESSION), para não
  *   piscar a tela de login com uma sessão válida guardada.

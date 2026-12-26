@@ -16,7 +16,7 @@
 //    devolve 'unavailable' com reason 'provider_busy' em vez de falha interna;
 //  * CORS só para o domínio do app, prévias do projeto e localhost (cors.ts);
 //  * logs só com operação e código; nada do usuário (sem prompt, valor ou id).
-import { createClient } from 'npm:@supabase/supabase-js@2';
+import { createClient } from 'npm:@supabase/supabase-js@2.120.1';
 import {
   GEMINI_MODEL,
   SYSTEM_PERSONA,
@@ -30,6 +30,7 @@ import {
 
 import { corsHeadersFor, parseExtraOrigins } from './cors.ts';
 import { classifyGateError } from './gateError.ts';
+import { readJsonBody } from './requestBody.ts';
 import { buildProductAiPrompt, parseProductAiResponse } from './productPrompt.ts';
 import {
   BATCH_ATTEMPT_CAP_MS,
@@ -193,13 +194,11 @@ async function handle(req: Request): Promise<Response> {
   const authorization = req.headers.get('Authorization') ?? '';
   if (!authorization.startsWith('Bearer ')) return fail('unauthenticated', 'Acesso negado.');
 
-  let body: unknown;
-  try {
-    body = await req.json();
-  } catch {
-    return fail('invalid-argument', 'Pedido inválido.');
+  const received = await readJsonBody(req);
+  if (!received.ok) {
+    return fail('invalid-argument', received.reason === 'too_large' ? 'Pedido grande demais.' : 'Pedido inválido.');
   }
-  const parsed = parseAiRequest(body);
+  const parsed = parseAiRequest(received.body);
   if (!parsed.ok) return fail('invalid-argument', parsed.message);
   const request = parsed.request;
 

@@ -13,6 +13,7 @@ export interface BudgetRow {
   target_cents: number | string | null;
   month: string | null;
   created_at: string | null;
+  carry_over: boolean | null;
 }
 
 export function mapBudgetRow(row: BudgetRow): Budget {
@@ -25,6 +26,7 @@ export function mapBudgetRow(row: BudgetRow): Budget {
     period: 'monthly',
     month: row.month ?? '',
     createdAt: millisOrNull(row.created_at) ?? 0,
+    carryOver: row.carry_over === true,
   };
 }
 
@@ -34,6 +36,7 @@ export function toBudgetColumns(data: Partial<BudgetWriteData>): Record<string, 
   if (typeof data.category === 'string')   cols['category'] = data.category;
   if (data.targetAmount !== undefined)     cols['target_cents'] = toCentavos(data.targetAmount);
   if (typeof data.month === 'string')      cols['month'] = data.month;
+  if (data.carryOver !== undefined)        cols['carry_over'] = data.carryOver;
   return cols;
 }
 
@@ -54,7 +57,7 @@ function friendlyBudgetError(error: { code?: string } | null, fallback: string):
 
 const BUDGET_OPTIONS = {
   table: 'budgets',
-  columns: 'id, category, target_cents, month, created_at',
+  columns: 'id, category, target_cents, month, created_at, carry_over',
   orderBy: 'created_at',
   ascending: false,
   map: mapBudgetRow,
@@ -62,7 +65,9 @@ const BUDGET_OPTIONS = {
 } as const;
 
 export function useBudgetStoreSupabase(uid: string): BudgetStore {
-  const { items, loading, refresh } = useSupabaseTable<BudgetRow, Budget>(uid, BUDGET_OPTIONS);
+  // Depois de gravar, recarrega todas as telas abertas que leem os orçamentos
+  // (o Plano do mês e Orçamentos por categoria ficam na mesma página).
+  const { items, loading, refreshEverywhere: refresh } = useSupabaseTable<BudgetRow, Budget>(uid, BUDGET_OPTIONS);
 
   const addBudget = useCallback(async (data: BudgetWriteData): Promise<void> => {
     if (!uid) return;

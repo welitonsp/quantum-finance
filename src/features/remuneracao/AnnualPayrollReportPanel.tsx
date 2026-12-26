@@ -5,7 +5,11 @@ import { annualPayrollCsv, annualPayrollReport, formatPayrollReportMoney } from 
 import { earningTypeLabels, earningTypes, type EarningChoices, type EarningType } from './annualEarningsComposition';
 import { moduleCard, moduleSecondaryButton } from '../../shared/components/ui/ModuleLayout';
 
-export default function AnnualPayrollReportPanel({ payroll, choices = {} }: { payroll: AnnualPayroll; choices?: EarningChoices }) {
+export default function AnnualPayrollReportPanel({ payroll, choices = {}, present }: {
+  payroll: AnnualPayroll; choices?: EarningChoices;
+  /** Meses com folha salva. Ausente: a ficha do PDF traz o ano inteiro. */
+  present?: ReadonlySet<number>;
+}) {
   const title = useId();
   const [month, setMonth] = useState<number | null>(null);
   const [nature, setNature] = useState<'all' | 'Provento' | 'Desconto'>('all');
@@ -43,7 +47,7 @@ export default function AnnualPayrollReportPanel({ payroll, choices = {} }: { pa
   }
   return <section aria-labelledby={title} className={`space-y-3 ${moduleCard} p-4`}>
     <h3 id={title} className="font-semibold">Relatório de rubricas</h3>
-    <p className="text-sm text-quantum-fgMuted">Consulte os valores da ficha, não os depósitos. Os subtotais abaixo refletem só as rubricas exibidas.</p>
+    <p className="text-sm text-quantum-fgMuted">Consulte os valores {present ? 'das folhas salvas' : 'da ficha'}, não os depósitos. Os subtotais abaixo refletem só as rubricas exibidas.</p>
     <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
       <label className="text-sm">Competência do relatório
         <select className={control} value={month ?? 'all'} onChange={event => {
@@ -51,8 +55,8 @@ export default function AnnualPayrollReportPanel({ payroll, choices = {} }: { pa
           setMonth(value === 'all' ? null : Number(value));
           setDownloadError(false);
         }}>
-          <option value="all">Ano completo</option>
-          {annualMonths.map((m, i) => <option value={i} key={m}>{m}</option>)}
+          <option value="all">{present ? `Meses salvos (${present.size} de 12)` : 'Ano completo'}</option>
+          {annualMonths.map((m, i) => (!present || present.has(i)) && <option value={i} key={m}>{m}</option>)}
         </select>
       </label>
       <label className="text-sm">Natureza da rubrica

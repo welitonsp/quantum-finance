@@ -1,13 +1,17 @@
 import { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback } from 'react';
-import { X, Send, BrainCircuit, User, ChevronDown, AlertTriangle, Mic, MicOff } from 'lucide-react';
+import { X, Send, BrainCircuit, User, AlertTriangle, Mic, MicOff } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import Markdown, { type Components } from 'react-markdown';
 import { CHAT_PANEL_POSITION, CHAT_PANEL_TOP } from './chatPanelLayout';
+import { ChatMarkdown } from './ChatMarkdown';
+import { CitationDisclosure } from './CitationDisclosure';
+import { getSuggestedQuestions, pickCitations, type CitationTransaction } from './chatContext';
 import { GeminiService } from './GeminiService';
 import { ConversationMemory } from './ConversationMemory';
 import { logSanitizedFirebaseError } from '../../shared/lib/firebaseErrorHandling';
-import { fromCentavos, toCentavos, type Centavos } from '../../shared/types/money';
-import { getTransactionAbsCentavos } from '../../utils/transactionUtils';
+import { PAYROLL_SAVE_ENABLED } from '../remuneracao/payrollSaveEnabled';
+import { isPayrollQuestion, payrollChatAnswer } from '../remuneracao/payrollChat';
+import { spendingQuestionKind, spendingPowerAnswer, type SpendingPowerSnapshot } from './spendingPowerAnswer';
+import { toCentavos, type Centavos } from '../../shared/types/money';
 import type { Transaction, ModuleBalances, RecurringTask } from '../../shared/types/transaction';
 import { geminiIntentClassifier } from '../ai-agent/geminiIntentClassifier';
 import { routeIntent } from '../ai-agent/intentRouter';
@@ -23,20 +27,12 @@ import { buildTaxChatAnswer, isTaxQuestion, lastTaxSimulation } from '../ir/tax/
 
 // ─── Types ─────────────────────────────────────────────────────────────────────
 
-interface CitationTransaction {
-  id:          string;
-  description: string;
-  category:    string;
-  date:        string;
-  valueBRL:    string;
-  type:        string;
-}
-
 interface Message {
   role:       'ai' | 'user';
   text:       string;
   citations?: CitationTransaction[];
   sampleLimited?: boolean;
+  localSpending?: boolean;
 }
 
 const HISTORY_NOTICES = {
@@ -66,10 +62,11 @@ interface Props {
   accounts?:       AccountRef[];
   /** Tarefas recorrentes — enriquece o contexto enviado ao Gemini. */
   recurringTasks?: RecurringTask[];
+  spendingPower?: SpendingPowerSnapshot | null;
   isOpen:       boolean;
   onClose:      () => void;
   /**
-   * Notificação após uma ação do agente ser executada com sucesso (callable retornou).
+   * Notificação após uma ação do agente ser executada com sucesso (o servidor respondeu).
    * A lista de Movimentações e o Dashboard já refletem a escrita via listener realtime
    * (`onSnapshot`), mas este hook permite invalidação/refresh explícito por consumidores
    * que não sejam realtime.
@@ -81,10 +78,6 @@ interface Props {
 
 // ─── Helpers ───────────────────────────────────────────────────────────────────
 
-function fmtBRL(cents: number): string {
-  return (cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-}
-
 /** Log de auditoria do fluxo do agente — somente DEV, sem PII/secrets (apenas ids/paths). */
 function agentLog(event: string, data?: Record<string, unknown>): void {
   if (import.meta.env.DEV) {
@@ -92,211 +85,9 @@ function agentLog(event: string, data?: Record<string, unknown>): void {
   }
 }
 
-function isExpenseTx(tx: Transaction): boolean {
-  return tx.type === 'saida' || tx.type === 'despesa';
-}
-
-/**
- * Picks the top transactions that are most relevant to the user's query.
- * Priority: matches any word from the query in description or category,
- * then fallback to most recent.
- */
-function pickCitations(
-  userText: string,
-  txs: Transaction[],
-  limit = 5
-): CitationTransaction[] {
-  const words = userText
-    .toLowerCase()
-    .split(/\s+/)
-    .filter(w => w.length >= 3);
-
-  const scored = txs.map(tx => {
-    const hay = `${tx.description ?? ''} ${tx.category ?? ''}`.toLowerCase();
-    const score = words.filter(w => hay.includes(w)).length;
-    return { tx, score };
-  });
-
-  const sorted = scored
-    .sort((a, b) => b.score - a.score || (a.tx.date ?? '') < (b.tx.date ?? '') ? 1 : -1)
-    .slice(0, limit)
-    .map(({ tx }) => ({
-      id:          tx.id ?? '',
-      description: tx.description ?? '—',
-      category:    tx.category ?? 'Outros',
-      date:        tx.date ?? '',
-      valueBRL:    fmtBRL(getTransactionAbsCentavos(tx)),
-      type:        tx.type ?? 'saida',
-    }));
-
-  return sorted;
-}
-
-/** Returns context-aware suggested questions. */
-function getSuggestedQuestions(
-  transactions: Transaction[],
-  balances: Partial<ModuleBalances> | null
-): string[] {
-  const suggestions: string[] = [];
-
-  // Check if spending is up (expenses > income in current context)
-  const saldo    = balances?.geral?.saldo    ?? 0;
-  const receitas = balances?.geral?.receitas ?? 0;
-  const despesas = balances?.geral?.despesas ?? 0;
-
-  const hasDebts = transactions.some(tx =>
-    tx.category?.toLowerCase().includes('dívida') ||
-    tx.category?.toLowerCase().includes('emprestimo') ||
-    tx.category?.toLowerCase().includes('financiamento')
-  );
-
-  const spendingUp = despesas > receitas * 0.8;
-  const lowBalance = saldo < fromCentavos(
-    transactions.filter(isExpenseTx).reduce((s, tx) => s + getTransactionAbsCentavos(tx), 0) / Math.max(transactions.length, 1) * 10
-  );
-
-  if (hasDebts) {
-    suggestions.push('Como quitar minhas dívidas mais rápido?');
-  }
-  if (spendingUp) {
-    suggestions.push('Por que meus gastos aumentaram?');
-  }
-  if (lowBalance && !spendingUp) {
-    suggestions.push('Como aumentar minha reserva de emergência?');
-  }
-
-  suggestions.push('Qual minha saúde financeira?');
-  suggestions.push('Onde posso economizar?');
-
-  return suggestions.slice(0, 4);
-}
-
-// ─── Citation disclosure component ────────────────────────────────────────────
-
-function CitationDisclosure({ citations }: { citations: CitationTransaction[] }) {
-  const [open, setOpen] = useState(false);
-
-  return (
-    <details
-      open={open}
-      onToggle={e => setOpen((e.currentTarget as HTMLDetailsElement).open)}
-      className="mt-2 text-xs"
-    >
-      <summary className="cursor-pointer select-none flex items-center gap-1.5 text-quantum-fgMuted hover:text-quantum-accent transition-colors list-none">
-        <span className="text-base leading-none">📊</span>
-        <span>Baseado em {citations.length} transaç{citations.length === 1 ? 'ão' : 'ões'}</span>
-        <ChevronDown
-          className={`w-3 h-3 transition-transform ${open ? 'rotate-180' : ''}`}
-        />
-      </summary>
-      <div className="mt-2 space-y-1 pl-1 border-l-2 border-quantum-accent/20 ml-1">
-        {citations.map((c, i) => (
-          <div key={`${c.id}-${i}`} className="flex items-start gap-2 text-quantum-fgMuted">
-            <span className={`mt-0.5 w-1.5 h-1.5 rounded-full shrink-0 ${c.type === 'entrada' || c.type === 'receita' ? 'bg-quantum-accent' : 'bg-red-400'}`} />
-            <div className="min-w-0">
-              <span className="text-quantum-fg font-medium truncate block">{c.description}</span>
-              <span>{c.category} · {c.date} · {c.valueBRL}</span>
-            </div>
-          </div>
-        ))}
-      </div>
-    </details>
-  );
-}
-
-// ─── Markdown das respostas da IA ─────────────────────────────────────────────
-// Segurança: react-markdown ignora HTML cru por padrão (NÃO adicionar rehype-raw)
-// e o `urlTransform` padrão neutraliza esquemas perigosos (javascript:, data:…).
-// Links NÃO são clicáveis: descrições de transações podem carregar prompt
-// injection e induzir o modelo a emitir links de exfiltração/phishing — o texto
-// e a URL aparecem como texto puro. Imagens são descartadas pelo mesmo motivo
-// (`![](https://…?dados)` vazaria contexto via request automático).
-
-const FENCE_RE = /^ {0,3}(`{3,}|~{3,})/;
-
-/**
- * Preserva quebras de linha simples (o Gemini usa "linha\nlinha" como layout):
- * converte cada `\n` simples em hard break Markdown (dois espaços no fim da
- * linha) quando a próxima linha não é vazia. Blocos cercados (``` / ~~~) e
- * linhas em branco ficam intactos; itens de lista continuam sendo listas.
- */
-export function preserveLineBreaks(text: string): string {
-  const lines = text.split('\n');
-  let fence: string | null = null;
-  return lines
-    .map((line, i) => {
-      const marker = FENCE_RE.exec(line)?.[1];
-      if (fence !== null) {
-        if (marker !== undefined && marker[0] === fence[0] && marker.length >= fence.length) fence = null;
-        return line;
-      }
-      if (marker !== undefined) {
-        fence = marker;
-        return line;
-      }
-      const next = lines[i + 1];
-      if (line.trim() === '' || next === undefined || next.trim() === '') return line;
-      if (/ {2}$/.test(line) || line.endsWith('\\')) return line;
-      return `${line}  `;
-    })
-    .join('\n');
-}
-
-function linkLabel(children: React.ReactNode): string | null {
-  if (typeof children === 'string') return children;
-  if (Array.isArray(children) && children.every(c => typeof c === 'string')) return children.join('');
-  return null;
-}
-
-const CHAT_MARKDOWN_COMPONENTS: Components = {
-  p:      ({ children }) => <p className="my-2 first:mt-0 last:mb-0">{children}</p>,
-  ul:     ({ children }) => <ul className="my-2 list-disc pl-5 space-y-1">{children}</ul>,
-  ol:     ({ children }) => <ol className="my-2 list-decimal pl-5 space-y-1">{children}</ol>,
-  li:     ({ children }) => <li className="pl-0.5">{children}</li>,
-  strong: ({ children }) => <strong className="font-semibold text-quantum-fg">{children}</strong>,
-  em:     ({ children }) => <em className="italic">{children}</em>,
-  h1:     ({ children }) => <p className="my-2 font-semibold text-base">{children}</p>,
-  h2:     ({ children }) => <p className="my-2 font-semibold text-base">{children}</p>,
-  h3:     ({ children }) => <p className="my-2 font-semibold">{children}</p>,
-  h4:     ({ children }) => <p className="my-2 font-semibold">{children}</p>,
-  h5:     ({ children }) => <p className="my-2 font-semibold">{children}</p>,
-  h6:     ({ children }) => <p className="my-2 font-semibold">{children}</p>,
-  blockquote: ({ children }) => (
-    <blockquote className="my-2 border-l-2 border-quantum-accent/40 pl-3 text-quantum-fgMuted">{children}</blockquote>
-  ),
-  code:   ({ children }) => (
-    <code className="px-1 py-0.5 rounded bg-quantum-card border border-quantum-border font-mono text-[0.85em]">{children}</code>
-  ),
-  pre:    ({ children }) => (
-    <pre className="my-2 p-2 rounded-lg bg-quantum-card border border-quantum-border overflow-x-auto whitespace-pre text-xs [&>code]:p-0 [&>code]:border-0 [&>code]:bg-transparent">{children}</pre>
-  ),
-  a:      ({ href, children }) => {
-    const label = linkLabel(children);
-    const url = href ?? '';
-    const showUrl = url !== '' && url !== label && url.replace(/^mailto:/i, '') !== label;
-    return (
-      <span className="text-quantum-accent">
-        {children}
-        {showUrl && <span className="text-quantum-fgMuted break-all"> ({url})</span>}
-      </span>
-    );
-  },
-  hr:     () => <hr className="my-3 border-quantum-border" />,
-};
-
-function ChatMarkdown({ text }: { text: string }) {
-  return (
-    <div className="break-words">
-      <Markdown components={CHAT_MARKDOWN_COMPONENTS} disallowedElements={['img']} skipHtml>
-        {preserveLineBreaks(text)}
-      </Markdown>
-    </div>
-  );
-}
-
 // ─── Main component ───────────────────────────────────────────────────────────
 
-export const AIAssistantChat = ({ uid = '', transactions, balances, historyCoverage, loadingMore = false, onLoadMore, period, accounts = [], recurringTasks = [], isOpen, onClose, onActionExecuted, onRegisterPurchase }: Props) => {
+export const AIAssistantChat = ({ uid = '', transactions, balances, historyCoverage, loadingMore = false, onLoadMore, period, accounts = [], recurringTasks = [], spendingPower, isOpen, onClose, onActionExecuted, onRegisterPurchase }: Props) => {
   const memory = useMemo(() => new ConversationMemory(uid), [uid]);
 
   const [messages, setMessages] = useState<Message[]>([
@@ -315,12 +106,20 @@ export const AIAssistantChat = ({ uid = '', transactions, balances, historyCover
   );
   const [isLoading,    setIsLoading]    = useState(false);
   const requestScope = useRef(0);
+  const localSpendingFollowUp = useRef(false);
   // Limpa o estado antes de pintar o novo recorte, e invalida respostas em
   // trânsito ao fechar/desmontar o chat, trocar de conta ou perder cobertura.
   useLayoutEffect(() => {
     setIsLoading(false);
     return () => { requestScope.current++; };
   }, [uid, period?.month, period?.year, historyCoverage, isOpen]);
+
+  // Uma estimativa antiga não deve permanecer visível após mudança de fonte/escopo.
+  useLayoutEffect(() => {
+    localSpendingFollowUp.current = false;
+    setMessages(prev => prev.some(m => m.localSpending) ? prev.filter(m => !m.localSpending) : prev);
+  }, [uid, period?.month, period?.year, historyCoverage, isOpen, spendingPower?.availableCents,
+    spendingPower?.saldoCents, spendingPower?.pendingCommitmentsCents, spendingPower?.cardInvoiceCents]);
 
   const [callCount,    setCallCount]    = useState(0);
 
@@ -424,12 +223,12 @@ export const AIAssistantChat = ({ uid = '', transactions, balances, historyCover
       // A UI já reflete a escrita via onSnapshot; notifica consumidores para refresh explícito.
       onActionExecuted?.(result);
       agentLog('data refetch requested', { txId: result.id });
-      // Só após sucesso real da callable o chat confirma o registro.
+      // Só após sucesso real do servidor o chat confirma o registro.
       pushAiMessage(presentProposal(pendingAction.proposal).successMessage);
       setPendingAction(null);
     } catch {
       // Erro fica visível no sheet (com rota alternativa quando aplicável).
-      // O chat NÃO afirma "registrada" quando a callable falha.
+      // O chat NÃO afirma "registrada" quando o servidor falha.
     }
   }, [pendingAction, runAction, pushAiMessage, onActionExecuted]);
 
@@ -478,13 +277,18 @@ export const AIAssistantChat = ({ uid = '', transactions, balances, historyCover
     const isCurrent = () => scopeVersion === requestScope.current
       && purgeVersion === ConversationMemory.purgeVersion;
 
+    const spendingKind = spendingQuestionKind(userText, localSpendingFollowUp.current);
+    // Folha salva: valores pessoais ficam no aparelho, fora da memória enviada à IA.
+    const payrollQuestion = PAYROLL_SAVE_ENABLED && isPayrollQuestion(userText);
+    const staysLocal = spendingKind !== null || payrollQuestion;
+    localSpendingFollowUp.current = false;
     setInputMessage('');
-    const newMessages: Message[] = [...messages, { role: 'user', text: userText }];
+    const newMessages: Message[] = [...messages, { role: 'user', text: userText, ...(staysLocal ? { localSpending: true } : {}) }];
     setMessages(newMessages);
     setIsLoading(true);
 
     // Persist user turn to memory
-    memory.append({ role: 'user', content: userText, timestamp: new Date().toISOString() });
+    if (!staysLocal) memory.append({ role: 'user', content: userText, timestamp: new Date().toISOString() });
 
     const routerEnabled = import.meta.env.VITE_ENABLE_AGENT_ROUTER === 'true';
 
@@ -516,7 +320,7 @@ export const AIAssistantChat = ({ uid = '', transactions, balances, historyCover
     if (guard) {
       if (guard.type === 'expense_proposal' || guard.type === 'income_proposal') {
         // Despesa e receita compartilham a mesma cadeia segura: proposta pendente →
-        // confirmação humana → callable validada. O intent só muda a auditoria/rotulagem.
+        // confirmação humana → função validada. O intent só muda a auditoria/rotulagem.
         const intent: AgentIntent =
           guard.type === 'income_proposal' ? 'register_income_proposal' : 'simulate_purchase';
         setPendingAction({
@@ -560,11 +364,33 @@ export const AIAssistantChat = ({ uid = '', transactions, balances, historyCover
       // Só a intenção ainda não reconhecida passa pelo classificador de ações.
     }
 
+    // ── (2a) Folha salva: resposta local a partir do histórico conferido ────────
+    // Lê só a última folha e a anterior da mesma fonte. Nada vai ao provedor de IA.
+    if (payrollQuestion) {
+      const text = await payrollChatAnswer(uid, userText);
+      if (!isCurrent()) {
+        if (scopeVersion === requestScope.current) setIsLoading(false);
+        return;
+      }
+      setMessages(prev => [...prev, { role: 'ai', localSpending: true, text }]);
+      setIsLoading(false);
+      return;
+    }
+
     // ── (2b) Imposto de renda: resposta local do motor de regras ────────────────
     // A IA não calcula imposto. A resposta vem da última simulação da aba Imposto
     // de Renda, montada no dispositivo, e não entra na memória enviada ao provedor.
     if (isTaxQuestion(userText)) {
       setMessages(prev => [...prev, { role: 'ai', text: buildTaxChatAnswer(lastTaxSimulation(uid)) }]);
+      setIsLoading(false);
+      return;
+    }
+
+    // Disponível hoje é uma estimativa local, não um saldo inferido pelo provedor.
+    // Não persista a resposta financeira na memória enviada à IA.
+    if (spendingKind) {
+      localSpendingFollowUp.current = true;
+      setMessages(prev => [...prev, { role: 'ai', localSpending: true, text: spendingPowerAnswer(historyCoverage === 'complete' ? spendingPower : null, spendingKind) }]);
       setIsLoading(false);
       return;
     }
@@ -630,7 +456,7 @@ export const AIAssistantChat = ({ uid = '', transactions, balances, historyCover
     const historyPrefix = history.length >= 2
       ? history
           .slice(0, -1) // exclude the turn we just added
-          .map(t => `${t.role === 'user' ? 'Utilizador' : 'Assistente'}: ${t.content}`)
+          .map(t => `${t.role === 'user' ? 'Usuário' : 'Assistente'}: ${t.content}`)
           .join('\n') + '\n\n'
       : '';
 
@@ -641,7 +467,7 @@ export const AIAssistantChat = ({ uid = '', transactions, balances, historyCover
     const sampleLimited = transactions.length > contextTxs.length;
     const scope = period ? `${String(period.month).padStart(2, '0')}/${period.year}` : 'mês selecionado';
     const contextualPrompt = [
-      `[ESCOPO FINANCEIRO] Receitas e despesas referem-se apenas ao recorte selecionado (${scope}); saldo não é fechamento histórico desse mês. Não afirme totais ou tendências de outros meses e não infira o saldo de fatura pelo recorte.`,
+      `[ESCOPO FINANCEIRO] Receitas e despesas referem-se apenas ao recorte selecionado (${scope}); saldo não é fechamento histórico desse mês. Não afirme totais ou tendências de outros meses e não infira o saldo de fatura pelo recorte. Não deduza quanto se pode gastar hoje a partir do saldo bruto ou de projeções; para isso, encaminhe à estimativa local do painel Hoje.`,
       ...(sampleLimited ? [
         `As ${contextTxs.length} linhas são uma amostra de ${transactions.length} no recorte. Não tire conclusões de gasto por categoria, ritmo de gastos, projeções ou ausência de operações a partir dessa amostra. Para os totais de receitas e despesas use apenas os agregados fornecidos.`,
       ] : []),

@@ -6,7 +6,6 @@ import AccountsManager from '../AccountsManager';
 
 const feed = vi.hoisted(() => vi.fn());
 vi.mock('../../../hooks/useAccounts', () => ({ useAccounts: feed }));
-vi.mock('../../../shared/config/backend', () => ({ DATA_BACKEND: 'supabase' }));
 vi.mock('../../../shared/config/manualCashReview', () => ({ TEST_MANUAL_CASH: true }));
 
 function synthetic(id: string, name: string, type: Account['type']): Account {

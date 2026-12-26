@@ -1,7 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import Decimal from 'decimal.js';
 import { computeMonthlyWithholding, computeAnnualAdjustment } from './taxEngine';
+import { RULES_2025 } from './rules2025';
 import { RULES_2026, rulesFor } from './rules2026';
+import { sumPayers } from './payers';
 
 // Vetores de docs/tax/TEST-VECTORS.md. Todos os valores são fictícios.
 
@@ -22,6 +24,19 @@ describe('IRRF mensal 2026 — exemplos oficiais da Receita', () => {
     expect(r.reductionCents).toBe(17_975);
     expect(r.taxCents).toBe(39_454);
     expect(r.warnings).toEqual([]);
+  });
+
+  // RFB, exemplos 2–5. O exemplo 3 também cobre M26-04 com a contribuição publicada.
+  it.each([
+    ['M26-07', 400_000, 37_341, 'simplified', 60_720, 339_280, 11_476, 11_476, 0],
+    ['M26-10', 500_000, 50_960, 'simplified', 60_720, 439_280, 31_289, 31_289, 0],
+    ['M26-08', 600_000, 64_960, 'legal', 64_960, 535_040, 56_263, 17_975, 38_288],
+    ['M26-09', 760_720, 0, 'simplified', 60_720, 700_000, 101_627, 0, 101_627],
+  ] as const)('%s — escolhe a dedução e confere cada etapa', (_id, taxableIncomeCents, officialPensionCents,
+    deductionUsed, deductionsCents, calculationBaseCents, tableTaxCents, reductionCents, taxCents) => {
+    expect(computeMonthlyWithholding({ calendarYear: 2026, taxableIncomeCents, officialPensionCents }))
+      .toMatchObject({ status: 'complete', deductionUsed, deductionsCents, calculationBaseCents,
+        tableTaxCents, reductionCents, taxCents });
   });
 });
 
@@ -63,7 +78,7 @@ describe('IRRF mensal 2026 — casos manuais', () => {
     expect(tax(282_665)).toBe(2_984); // 2.826,65 × 7,5% − 182,16 = 29,83875
   });
 
-  it('ano sem regra fica bloqueado, sem valor calculado', () => {
+  it('ano sem regra mensal fica bloqueado, sem valor calculado', () => {
     const r = computeMonthlyWithholding({ calendarYear: 2025, taxableIncomeCents: 600_000 });
     expect(r.status).toBe('blocked');
     expect(r.taxCents).toBe(0);
@@ -170,8 +185,8 @@ describe('Ajuste anual 2026 — casos manuais', () => {
     expect(r.best).toBeNull();
   });
 
-  it('A26-07: ano-calendário 2025 não suportado', () => {
-    const r = computeAnnualAdjustment({ calendarYear: 2025, taxableIncomeCents: 7_200_000, withholdingCents: 0 });
+  it('A26-07: ano-calendário 2024 não suportado', () => {
+    const r = computeAnnualAdjustment({ calendarYear: 2024, taxableIncomeCents: 7_200_000, withholdingCents: 0 });
     expect(r.status).toBe('blocked');
     expect(r.fiscalYear).toBeNull();
   });
@@ -192,7 +207,7 @@ describe('Ajuste anual 2026 — casos manuais', () => {
   });
 
   it('previdência complementar é deduzida até 12% dos rendimentos tributáveis (Lei 9.532/1997, art. 11)', () => {
-    const within = computeAnnualAdjustment({ calendarYear: 2026, taxableIncomeCents: 10_000_000, withholdingCents: 0, officialPensionCents: 1_000_000, privatePensionCents: 500_000 });
+    const within = computeAnnualAdjustment({ calendarYear: 2026, taxableIncomeCents: 10_000_000, withholdingCents: 0, officialPensionCents: 1_000_000, contributesToOfficialPension: true, privatePensionCents: 500_000 });
     expect(within.status).toBe('complete');
     expect(within.complete?.deductionsCents).toBe(1_500_000);
     const above = computeAnnualAdjustment({ calendarYear: 2026, taxableIncomeCents: 10_000_000, withholdingCents: 0, contributesToOfficialPension: true, privatePensionCents: 2_000_000 });
@@ -306,7 +321,7 @@ describe('Parcela isenta de 65 anos', () => {
   });
 });
 
-it('triagem de altas rendas soma 13º e demais rendimentos uma única vez, antes da isenção por idade', () => {
+it('A26-12: triagem de altas rendas soma 13º e demais rendimentos uma única vez, antes da isenção por idade', () => {
   const input = { calendarYear: 2026, taxableIncomeCents: 55_000_000, withholdingCents: 0,
     retirement65: { incomeCents: 30_000_000, months: 12 }, otherIncomeCents: 2_000_000,
     exclusive: { decimoCents: 3_000_000, decimoWithholdingCents: 100_000 } };
@@ -329,5 +344,142 @@ it('HT01: exercício 2027 não habilita o ano-calendário 2027 sem pacote', () =
     status: 'blocked', fiscalYear: null, ruleVersion: null,
     best: null, complete: null, simplified: null,
     projectedRefundCents: 0, projectedTaxDueCents: 0,
+  });
+});
+
+describe('Ajuste anual 2025 — casos manuais', () => {
+  const adjust = (input: object) => computeAnnualAdjustment({ calendarYear: 2025, taxableIncomeCents: 0, withholdingCents: 0, ...input });
+
+  it('A25-01: compara completa e simplificada com o teto de R$ 16.754,34', () => {
+    const r = adjust({ taxableIncomeCents: 10_000_000, withholdingCents: 900_000, officialPensionCents: 1_100_000, dependents: 1 });
+    expect(r).toMatchObject({ status: 'complete', fiscalYear: 2026, ruleVersion: 'irpf-2025.1', projectedTaxDueCents: 303_878 });
+    expect(r.simplified).toMatchObject({ deductionsCents: 1_675_434, calculationBaseCents: 8_324_566, assessedTaxCents: 1_203_878 });
+    expect(r.complete?.assessedTaxCents).toBe(1_299_557);
+    expect(r.best?.model).toBe('simplified');
+  });
+
+  it('A25-02: R$ 60.000,00 paga imposto, porque a redução só existe a partir de 2026', () => {
+    const r = adjust({ taxableIncomeCents: 6_000_000 });
+    expect(r.simplified).toMatchObject({ tableTaxCents: 274_503, reductionCents: 0, assessedTaxCents: 274_503 });
+    expect(r.simplified?.calculationTrace.some(t => t.step.startsWith('Redução'))).toBe(false);
+  });
+
+  it('A25-03: a faixa isenta vai até R$ 28.467,20', () => {
+    expect(adjust({ taxableIncomeCents: 2_846_720 }).complete?.assessedTaxCents).toBe(0);
+    expect(adjust({ taxableIncomeCents: 2_846_800 }).complete?.assessedTaxCents).toBe(6);
+  });
+
+  it('A25-04: a triagem de altas rendas não se aplica a 2025', () => {
+    expect(adjust({ taxableIncomeCents: 70_000_000 }).status).toBe('complete');
+  });
+
+  it('A25-05: a parcela isenta de 65 anos continua em R$ 1.903,98 por mês', () => {
+    expect(adjust({ taxableIncomeCents: 6_000_000, retirement65: { incomeCents: 6_000_000, months: 12 } }).retirement65Exempt.annualCents).toBe(2_284_776);
+  });
+
+  it('a tabela anual é a soma de quatro meses da tabela antiga e oito da nova, e é contínua', () => {
+    const { brackets } = RULES_2025.annual;
+    expect(brackets[0]!.upToCents).toBe(4 * 225_920 + 8 * 242_880);
+    brackets.slice(1).forEach((b, i) => {
+      const previous = brackets[i]!;
+      const limit = new Decimal(previous.upToCents!);
+      const gap = limit.mul(b.rate).minus(b.deductionCents).minus(limit.mul(previous.rate).minus(previous.deductionCents));
+      expect(gap.abs().lte(1)).toBe(true);
+    });
+  });
+
+  it('só cita referências do próprio ano', () => {
+    const r = adjust({ taxableIncomeCents: 6_000_000 });
+    expect(r.legalReferences.length).toBeGreaterThan(0);
+    expect(r.legalReferences.every(ref => ref.ruleId.startsWith('irpf.2025.'))).toBe(true);
+    expect(r.complete?.calculationTrace.every(t => t.ruleId === null || r.legalReferences.some(ref => ref.ruleId === t.ruleId))).toBe(true);
+  });
+});
+
+describe('Várias fontes pagadoras', () => {
+  const payer = { name: '', taxableCents: 4_800_000, withholdingCents: 0, officialPensionCents: 0, decimoCents: 0, decimoWithholdingCents: 0 };
+
+  it('A26-16: duas fontes de R$ 4.000,00 sem retenção geram imposto no ajuste', () => {
+    const totals = sumPayers([payer, payer])!;
+    expect(computeMonthlyWithholding({ calendarYear: 2026, taxableIncomeCents: 400_000 }).taxCents).toBe(0);
+    const r = computeAnnualAdjustment({ calendarYear: 2026, taxableIncomeCents: totals.taxableCents, withholdingCents: totals.withholdingCents });
+    expect(r.projectedTaxDueCents).toBe(1_064_434);
+  });
+
+  it('recusa soma fora do intervalo exato', () => {
+    expect(sumPayers([{ ...payer, taxableCents: Number.MAX_SAFE_INTEGER }, payer])).toBeNull();
+  });
+});
+
+describe('tributação mínima de altas rendas (Lei 9.250/1995, art. 16-A)', () => {
+  const high = (over: Partial<Parameters<typeof computeAnnualAdjustment>[0]> = {}) => computeAnnualAdjustment({
+    calendarYear: 2026, taxableIncomeCents: 12_000_000, withholdingCents: 2_000_000, otherIncomeCents: 78_000_000,
+    highIncome: { excludedIncomeCents: 0, definitiveTaxCents: 0, dividendWithholdingCents: 1_000_000 }, ...over,
+  });
+
+  // Referências do Ministério da Fazenda em docs/tax/TEST-VECTORS.md, antes dos créditos.
+  it.each([
+    ['A26-21', 63_000_000, 75_000_000, '2.5', 1_875_000],
+    ['A26-22', 93_000_000, 105_000_000, '7.5', 7_875_000],
+  ] as const)('%s: confere a alíquota e o mínimo bruto da tabela oficial',
+    (_id, otherIncomeCents, baseCents, ratePercent, grossCents) => {
+      const r = high({ otherIncomeCents });
+      expect(r.best?.minimumTax).toMatchObject({ baseCents, ratePercent, grossCents });
+      expect(r.status).toBe('partial');
+    });
+
+  it('A26-17: base de 900 mil paga 5%, menos o imposto do ajuste e a retenção de dividendos', () => {
+    const r = high();
+    expect(r.best).toMatchObject({ assessedTaxCents: 1_724_434, minimumTax: {
+      baseCents: 90_000_000, ratePercent: '5', grossCents: 4_500_000, additionalCents: 2_775_566, balanceCents: 1_775_566 } });
+    expect(r.projectedTaxDueCents).toBe(1_500_000);
+    expect(r.status).toBe('partial');
+  });
+
+  it('A26-18: a partir de 1,2 milhão a alíquota é 10%', () => {
+    const r = high({ otherIncomeCents: 108_000_000 });
+    expect(r.best?.minimumTax).toMatchObject({ ratePercent: '10', grossCents: 12_000_000 });
+    expect(high({ otherIncomeCents: 188_000_000 }).best?.minimumTax?.grossCents).toBe(20_000_000);
+  });
+
+  it('A26-19: o que a lei deixa fora sai da base; no limite exato não há mínimo', () => {
+    const none = { definitiveTaxCents: 0, dividendWithholdingCents: 0 };
+    const r = high({ highIncome: { excludedIncomeCents: 30_000_000, ...none } });
+    expect(r.best?.minimumTax).toBeNull();
+    expect(r.status).toBe('complete');
+    const above = high({ highIncome: { excludedIncomeCents: 29_999_999, ...none } });
+    expect(above.best?.minimumTax).toMatchObject({ baseCents: 60_000_001, additionalCents: 0 });
+  });
+
+  it.each([
+    ['A26-23', 2_499_999, 1, 0],
+    ['A26-24', 2_500_000, 0, 0],
+    ['A26-25', 2_500_001, 0, 1],
+  ] as const)('%s: antecipa dividendos uma vez e preserva o sinal no centavo',
+    (_id, dividendWithholdingCents, projectedTaxDueCents, projectedRefundCents) => {
+      const r = high({ highIncome: { excludedIncomeCents: 0, definitiveTaxCents: 0, dividendWithholdingCents } });
+      expect(r).toMatchObject({ status: 'partial', projectedTaxDueCents, projectedRefundCents });
+      expect(r.best?.minimumTax?.additionalCents).toBe(2_775_566);
+    });
+
+  it('A26-26: aplica o piso antes da antecipação e sinaliza a sobra na estimativa', () => {
+    const r = high({ highIncome: { excludedIncomeCents: 0, definitiveTaxCents: 5_000_000, dividendWithholdingCents: 500_000 } });
+    expect(r.best?.minimumTax).toMatchObject({ additionalCents: 0, balanceCents: -500_000 });
+    expect(r).toMatchObject({ status: 'partial', projectedTaxDueCents: 0, projectedRefundCents: 775_566 });
+    expect(r.warnings.some(w => /dividendos/i.test(w) && /sobra/i.test(w))).toBe(true);
+  });
+
+  it('A26-20: imposto do 13º e pago em definitivo abatem, sem complemento negativo', () => {
+    const r = high({ exclusive: { decimoCents: 1_000_000, decimoWithholdingCents: 100_000 },
+      highIncome: { excludedIncomeCents: 1_000_000, definitiveTaxCents: 400_000, dividendWithholdingCents: 0 } });
+    expect(r.best?.minimumTax).toMatchObject({ baseCents: 90_000_000, additionalCents: 2_275_566 });
+    const paid = high({ highIncome: { excludedIncomeCents: 0, definitiveTaxCents: 5_000_000, dividendWithholdingCents: 0 } });
+    expect(paid.best?.minimumTax?.additionalCents).toBe(0);
+    expect(paid.projectedRefundCents).toBe(275_566);
+  });
+
+  it('não vale para 2025 e recusa exclusão maior que os outros rendimentos', () => {
+    expect(high({ calendarYear: 2025 }).best?.minimumTax).toBeNull();
+    expect(() => high({ highIncome: { excludedIncomeCents: 78_000_001, definitiveTaxCents: 0, dividendWithholdingCents: 0 } })).toThrow(RangeError);
   });
 });

@@ -4,6 +4,8 @@
 > Tornam repetível a disciplina já praticada (ver `CLAUDE.md` §10 e §9).
 > Complementa [`CI_SETUP.md`](./CI_SETUP.md) e [`INCIDENT_RESPONSE.md`](./INCIDENT_RESPONSE.md).
 
+> **Modelo para repetir a cada entrega.** As caixas ficam vazias de propósito. O que falta no projeto está só em [Pendências](PENDENCIAS.md).
+
 ---
 
 ## 1. Checklist de PR (obrigatório antes do merge)

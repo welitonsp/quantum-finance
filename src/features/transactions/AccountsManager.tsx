@@ -4,6 +4,7 @@ import { useState, useMemo, useId, useEffect, useRef } from 'react';
 import toast from 'react-hot-toast';
 import { Plus, Building2, PiggyBank, TrendingUp, CreditCard, Landmark, Trash2, Wallet, Pencil, ClipboardCheck, Loader2, ScrollText, Info } from 'lucide-react';
 import { useAccounts } from '../../hooks/useAccounts';
+import { useOptionalNavigation } from '../../contexts/NavigationContext';
 import { logSanitizedFirebaseError } from '../../shared/lib/firebaseErrorHandling';
 import Decimal from 'decimal.js';
 import { formatCurrency } from '../../utils/formatters';
@@ -11,17 +12,16 @@ import { fromCentavos } from '../../shared/schemas/financialSchemas';
 import { toCentavos } from '../../shared/types/money';
 import type { Account, Transaction } from '../../shared/types/transaction';
 import AccountStatementPanel from './AccountStatementPanel';
-import { DATA_BACKEND } from '../../shared/config/backend';
 import { FinanceWorkspaceHeader } from './components/FinanceWorkspaceHeader';
 import ReconcileAccountDialog from './ReconcileAccountDialog';
+import { RECONCILABLE_TYPES } from '../../shared/lib/reconciliationMonth';
 import { computeAccountsNetWorth, type AccountsLiabilitiesCoverage } from './accountsNetWorth';
 import ManualCashReview from './ManualCashReview';
 import StatementBalanceCompare from './StatementBalanceCompare';
-import { ModuleEmpty, SummaryTile, SummaryTiles, moduleCard, modulePrimaryButton } from '../../shared/components/ui/ModuleLayout';
+import { ModuleEmpty, SummaryTile, SummaryTiles, moduleCard, modulePrimaryButton, moduleSecondaryButton } from '../../shared/components/ui/ModuleLayout';
 
 // Fechamento do mês só existe no Supabase (RPC reconcile_account), para contas de ativo.
-const CAN_RECONCILE = DATA_BACKEND === 'supabase';
-const RECONCILABLE_TYPES = new Set<Account['type']>(['corrente', 'poupanca', 'investimento']);
+// Investimento informa o saldo na tela Investimentos: lá a diferença é rendimento, não erro.
 
 /**
  * Lê o valor de um <input type="number">. O navegador sempre entrega esse
@@ -57,6 +57,8 @@ interface Props {
   cardInvoiceCents?: number;
   /** Saldo restante das dívidas ativas (centavos) — passivo, vem do App. */
   debtsRemainingCents?: number;
+  /** Bens cadastrados em Patrimônio: entram no patrimônio líquido, não nos saldos. */
+  assetsCents?: number;
   /** Lançamentos carregados, para o extrato de cada conta. Sem eles não há extrato. */
   transactions?: readonly Transaction[];
   /**
@@ -68,12 +70,18 @@ interface Props {
   cards?: ReadonlyArray<{ id: string; name: string }>;
 }
 
+const TYPE_LABELS: Partial<Record<Account['type'], string>> = {
+  corrente: 'Conta corrente', poupanca: 'Poupança', investimento: 'Investimento',
+  cartao: 'Cartão de crédito', divida: 'Dívida',
+};
+
 const STATEMENT_TYPES = new Set<Account['type']>(['corrente', 'poupanca', 'investimento']);
 
 export default function AccountsManager({
-  uid, liabilitiesCoverage, cardInvoiceCents = 0, debtsRemainingCents = 0, transactions, historyCoverage = 'loading', cards,
+  uid, liabilitiesCoverage, cardInvoiceCents = 0, debtsRemainingCents = 0, assetsCents = 0, transactions, historyCoverage = 'loading', cards,
 }: Props) {
-  const { accounts, loadingAccounts, addAccount, updateAccount, removeAccount, manualCashReviewRevision, accountBalanceSnapshot } = useAccounts(uid, true);
+  const { accounts, loadingAccounts, accountsLoadFailed, addAccount, updateAccount, removeAccount, manualCashReviewRevision, accountBalanceSnapshot } = useAccounts(uid, true);
+  const navigation = useOptionalNavigation();
   const fieldId = useId();
   const [isModalOpen,     setIsModalOpen]     = useState(false);
   const [accountToDelete, setAccountToDelete] = useState<Account | null>(null);
@@ -103,8 +111,8 @@ export default function AccountsManager({
   const showNetWorth = showTotals && liabilitiesCoverage === 'complete';
   const liabilityStatus = {
     complete: '',
-    loading: 'Faturas e dívidas em conferência. Passivos e patrimônio ainda indisponíveis.',
-    unavailable: 'Não foi possível obter a confirmação das faturas e dívidas. Passivos e patrimônio indisponíveis.',
+    loading: 'Faturas, dívidas e bens em conferência. Passivos e patrimônio ainda indisponíveis.',
+    unavailable: 'Não foi possível obter a confirmação das faturas, das dívidas e dos bens. Passivos e patrimônio indisponíveis.',
     'payment-date': 'Confira a data de pagamento da fatura para ver passivos e patrimônio.',
     history: 'Confira o histórico completo de lançamentos em Movimentações, sem filtros, para ver passivos e patrimônio.',
   }[liabilitiesCoverage];
@@ -170,8 +178,8 @@ export default function AccountsManager({
   // Antes só as contas entravam: com dívida e fatura cadastradas, a tela
   // mostrava passivo zero e patrimônio maior que o real.
   const { totalAtivos, totalPassivos, patrimonioLiquido, passivosExtrasCents } = useMemo(
-    () => computeAccountsNetWorth(accounts, cardInvoiceCents, debtsRemainingCents),
-    [accounts, cardInvoiceCents, debtsRemainingCents],
+    () => computeAccountsNetWorth(accounts, cardInvoiceCents, debtsRemainingCents, assetsCents),
+    [accounts, cardInvoiceCents, debtsRemainingCents, assetsCents],
   );
 
   const handleSave = async (e: React.FormEvent) => {
@@ -230,7 +238,7 @@ export default function AccountsManager({
       {accountToDelete && (
         <div className="fixed inset-0 z-[300] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
           <div className="bg-white dark:bg-quantum-card w-full max-w-sm rounded-3xl p-6 shadow-2xl border dark:border-quantum-border animate-in zoom-in-95">
-            <h3 className="text-lg font-semibold text-quantum-fg mb-2">Excluir a conta "{accountToDelete.name}"?</h3>
+            <h2 className="text-lg font-semibold text-quantum-fg mb-2">Excluir a conta "{accountToDelete.name}"?</h2>
             <p className="text-sm text-quantum-fgMuted mb-6">
               Os lançamentos dessa conta <strong>não são apagados</strong>: eles continuam em Movimentações, só que sem conta.
               Os fechamentos de mês dela saem junto. Não dá para desfazer.
@@ -251,7 +259,7 @@ export default function AccountsManager({
       )}
 
       <FinanceWorkspaceHeader
-        title="Suas Contas"
+        title="Contas"
         icon={Wallet}
         description="Acompanhe o saldo das suas contas, os ativos e as obrigações."
         action={(
@@ -265,7 +273,7 @@ export default function AccountsManager({
         )}
       />
 
-      {TEST_MANUAL_CASH && CAN_RECONCILE && uid && (
+      {TEST_MANUAL_CASH && uid && (
         <section className={`${moduleCard} p-4`} aria-label="Conferência de caixa">
           {manualCashReviewRevision !== undefined && !isSaving && !isDeleting && !accountToReconcile
             ? <ManualCashReview key={JSON.stringify([uid, manualCashReviewRevision])} accounts={accounts} revision={manualCashReviewRevision} />
@@ -282,7 +290,8 @@ export default function AccountsManager({
             mono
             wideOnMobile
           />
-          <SummaryTile label="Total de Ativos" value={showTotals ? formatCurrency(totalAtivos) : '—'} mono />
+          <SummaryTile label="Total de Ativos" value={showTotals ? formatCurrency(totalAtivos) : '—'} mono
+            {...(showTotals && assetsCents > 0 ? { hint: `Inclui ${formatCurrency(fromCentavos(assetsCents))} em bens` } : {})} />
           <SummaryTile
             label="Total de Passivos"
             value={showNetWorth ? formatCurrency(totalPassivos) : '—'}
@@ -298,6 +307,15 @@ export default function AccountsManager({
 
       {loadingAccounts ? (
         <div className="text-center py-10 text-quantum-fgMuted animate-pulse font-semibold">Carregando contas...</div>
+      ) : accounts.length === 0 && accountsLoadFailed ? (
+        <div role="alert">
+          <ModuleEmpty
+            icon={Wallet}
+            message="Não foi possível carregar suas contas"
+            hint="Verifique sua conexão. O que você já cadastrou continua salvo."
+            action={<button type="button" onClick={() => window.location.reload()} className="btn-quantum-primary min-h-11 px-4 text-sm">Tentar de novo</button>}
+          />
+        </div>
       ) : accounts.length === 0 ? (
         <ModuleEmpty
           icon={Wallet}
@@ -305,95 +323,96 @@ export default function AccountsManager({
           hint="Comece adicionando sua conta corrente ou seus investimentos."
         />
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {accounts.map(acc => {
-            const calculated = calculatedBalance(acc);
-            const canCompare = acc.type === 'corrente' || acc.type === 'poupanca';
-            return (
-            <div key={acc.id} className={`${moduleCard} p-5 hover:border-blue-500/40 transition-colors group relative overflow-hidden`}>
-              <div className={`hidden absolute -right-6 -bottom-6 w-24 h-24 rounded-full blur-2xl opacity-10 pointer-events-none ${
-                ['cartao','divida'].includes(acc.type) ? 'bg-red-500' : 'bg-emerald-500'
-              }`} />
-              <div className="flex justify-between items-start mb-4 relative z-10">
-                <div className="flex min-w-0 items-center gap-3">
-                  <div className="shrink-0 p-2.5 bg-slate-50 dark:bg-quantum-bgSecondary rounded-xl border border-slate-100 dark:border-quantum-border">
-                    {getIcon(acc.type)}
-                  </div>
-                  <div>
-                    <h4 className="break-words font-semibold text-quantum-fg text-sm leading-tight">{acc.name}</h4>
-                    <p className="text-[11px] font-semibold text-quantum-fgMuted mt-0.5">{acc.type}</p>
-                  </div>
-                </div>
-              </div>
-              <div className="relative z-10 mt-2">
-                  <>
-                    <p className="text-xs text-quantum-fgMuted mb-1">
-                      {accountBalanceSnapshot === undefined ? (acc.openingDate ? 'Saldo hoje' : 'Saldo Atual') : 'Saldo calculado'}
-                    </p>
-                    {accountBalanceSnapshot !== undefined && calculated === undefined ? (
-                      <p className="text-sm font-semibold text-quantum-fgMuted">Indisponível</p>
-                    ) : (
-                      <>
-                        <p className={`break-words text-xl font-semibold tabular-nums tracking-tight ${(calculated ?? acc.balance) < 0 ? 'text-red-500 dark:text-red-400' : 'text-quantum-fg'}`}>
+        <section aria-label="Lista de contas">
+          {snapshotDate && accounts.some(acc => calculatedBalance(acc) !== undefined) && (
+            <p className="mb-2 text-xs text-quantum-fgMuted">Saldos calculados. Referência: {formatIsoDateBR(snapshotDate)}</p>
+          )}
+          <ul className={`${moduleCard} divide-y divide-quantum-border`}>
+            {accounts.map(acc => {
+              const calculated = calculatedBalance(acc);
+              const unavailable = accountBalanceSnapshot !== undefined && calculated === undefined;
+              const canCompare = acc.type === 'corrente' || acc.type === 'poupanca';
+              const hasStatement = transactions && STATEMENT_TYPES.has(acc.type) && !acc.informedOn && acc.openingBalance !== undefined && calculated !== undefined;
+              return (
+                <li key={acc.id} className="p-4">
+                  <div className="flex items-center gap-3">
+                    <div className="shrink-0 rounded-xl border border-quantum-border bg-quantum-bgSecondary p-2.5">
+                      {getIcon(acc.type)}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <h2 className="break-words text-sm font-semibold leading-tight text-quantum-fg">{acc.name}</h2>
+                      <p className="mt-0.5 text-xs text-quantum-fgMuted">
+                        {TYPE_LABELS[acc.type] ?? acc.type}{acc.informedOn && `, saldo informado em ${formatIsoDateBR(acc.informedOn)}`}
+                      </p>
+                    </div>
+                    {unavailable
+                      ? <p className="shrink-0 text-sm font-semibold text-quantum-fgMuted">Indisponível</p>
+                      : (
+                        <p className={`shrink-0 text-lg font-semibold tabular-nums tracking-tight ${(calculated ?? acc.balance) < 0 ? 'text-red-500 dark:text-red-400' : 'text-quantum-fg'}`}>
                           {formatCurrency(fromCentavos(calculated ?? acc.balance))}
                         </p>
-                        {snapshotDate && <p className="text-[11px] text-quantum-fgMuted">Referência: {formatIsoDateBR(snapshotDate)}</p>}
-                      </>
+                      )}
+                  </div>
+                  {unavailable && acc.openingDate && acc.openingBalance !== undefined && (
+                    <p className="mt-2 text-xs text-quantum-fgMuted">
+                      Abertura: {formatCurrency(fromCentavos(acc.openingBalance))} em {formatIsoDateBR(acc.openingDate)}
+                    </p>
+                  )}
+                  <div className="mt-1 flex flex-wrap items-start gap-x-4">
+                    {hasStatement && (
+                      <button
+                        type="button"
+                        onClick={() => setStatementAccountId(id => id === acc.id ? null : acc.id)}
+                        aria-pressed={statementAccountId === acc.id}
+                        aria-label={`Ver extrato de ${acc.name}`}
+                        className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-quantum-accent"
+                      >
+                        <ScrollText className="h-4 w-4" aria-hidden="true" /> Ver extrato
+                      </button>
                     )}
-                    {acc.openingDate && acc.openingBalance !== undefined && (
-                      <p className="text-[11px] text-quantum-fgMuted mt-1">
-                        Abertura: {formatCurrency(fromCentavos(acc.openingBalance))} em {formatIsoDateBR(acc.openingDate)}
-                      </p>
+                    {acc.type === 'investimento' && navigation && (
+                      <button
+                        type="button"
+                        onClick={() => navigation.setCurrentPage('investimentos')}
+                        aria-label={`Ver rentabilidade de ${acc.name}`}
+                        className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-quantum-accent"
+                      >
+                        <TrendingUp className="h-4 w-4" aria-hidden="true" /> Ver rentabilidade
+                      </button>
                     )}
-                  </>
-              </div>
-              <div className="relative z-10 mt-4 pt-3 border-t border-slate-100 dark:border-quantum-border flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => openEdit(acc)}
-                  aria-label={`Editar ${acc.name}`}
-                  className="inline-flex min-h-11 items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-quantum-fgMuted border border-slate-200 dark:border-quantum-border hover:text-blue-400 hover:border-blue-500/40 hover:bg-blue-500/10 transition-colors"
-                >
-                  <Pencil className="w-3.5 h-3.5" /> Editar
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setAccountToDelete(acc)}
-                  aria-label={`Excluir ${acc.name}`}
-                  className="inline-flex min-h-11 items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-quantum-fgMuted border border-slate-200 dark:border-quantum-border hover:text-red-500 hover:border-red-500/40 hover:bg-red-500/10 transition-colors"
-                >
-                  <Trash2 className="w-3.5 h-3.5" /> Excluir
-                </button>
-                {transactions && STATEMENT_TYPES.has(acc.type) && acc.openingBalance !== undefined && calculated !== undefined && (
-                  <button
-                    type="button"
-                    onClick={() => setStatementAccountId(id => id === acc.id ? null : acc.id)}
-                    aria-pressed={statementAccountId === acc.id}
-                    aria-label={`Ver extrato de ${acc.name}`}
-                    className="inline-flex min-h-11 items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-quantum-fg border border-slate-200 dark:border-quantum-border hover:border-blue-500/40 hover:bg-blue-500/10 transition-colors"
-                  >
-                    <ScrollText className="w-3.5 h-3.5" aria-hidden="true" /> Ver extrato
-                  </button>
-                )}
-                {CAN_RECONCILE && RECONCILABLE_TYPES.has(acc.type) && acc.openingDate && (
-                  <button
-                    type="button"
-                    onClick={() => setAccountToReconcile(acc)}
-                    aria-label={`Fechar o mês de ${acc.name}`}
-                    className="inline-flex min-h-11 items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-quantum-fgMuted border border-slate-200 dark:border-quantum-border hover:text-emerald-400 hover:border-emerald-500/40 hover:bg-emerald-500/10 transition-colors"
-                  >
-                    <ClipboardCheck className="w-3.5 h-3.5" /> Fechar o mês
-                  </button>
-                )}
-              </div>
-              {canCompare && snapshotDate && calculated !== undefined && accountBalanceSnapshot && (
-                <StatementBalanceCompare key={`${uid}:${acc.id}:${accountBalanceSnapshot.revision}`}
-                  accountName={acc.name} date={snapshotDate} calculatedCents={calculated} />
-              )}
-            </div>
-            );
-          })}
-        </div>
+                    <details className="min-w-0 open:basis-full">
+                      <summary aria-label={`Opções de ${acc.name}`} className="min-h-11 cursor-pointer py-3 text-sm font-medium text-quantum-fgMuted hover:text-quantum-fg">
+                        Opções
+                      </summary>
+                      {!unavailable && acc.openingDate && acc.openingBalance !== undefined && (
+                        <p className="mb-2 text-xs text-quantum-fgMuted">
+                          Abertura: {formatCurrency(fromCentavos(acc.openingBalance))} em {formatIsoDateBR(acc.openingDate)}
+                        </p>
+                      )}
+                      <div className="flex flex-wrap gap-2">
+                        <button type="button" onClick={() => openEdit(acc)} aria-label={`Editar ${acc.name}`} className={`${moduleSecondaryButton} min-h-11`}>
+                          <Pencil className="h-4 w-4" aria-hidden="true" /> Editar
+                        </button>
+                        {RECONCILABLE_TYPES.has(acc.type) && acc.openingDate && (
+                          <button type="button" onClick={() => setAccountToReconcile(acc)} aria-label={`Fechar o mês de ${acc.name}`} className={`${moduleSecondaryButton} min-h-11`}>
+                            <ClipboardCheck className="h-4 w-4" aria-hidden="true" /> Fechar o mês
+                          </button>
+                        )}
+                        <button type="button" onClick={() => setAccountToDelete(acc)} aria-label={`Excluir ${acc.name}`} className={`${moduleSecondaryButton} min-h-11`}>
+                          <Trash2 className="h-4 w-4" aria-hidden="true" /> Excluir
+                        </button>
+                      </div>
+                      {canCompare && snapshotDate && calculated !== undefined && accountBalanceSnapshot && (
+                        <StatementBalanceCompare key={`${uid}:${acc.id}:${accountBalanceSnapshot.revision}`}
+                          accountName={acc.name} date={snapshotDate} calculatedCents={calculated} />
+                      )}
+                    </details>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
       )}
 
       {(() => {
@@ -434,7 +453,7 @@ export default function AccountsManager({
         <div className="fixed inset-0 z-[200] flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-quantum-card/60 backdrop-blur-sm" onClick={closeModal} aria-hidden="true" />
           <div className="bg-white dark:bg-quantum-card max-h-[85dvh] w-full max-w-md overflow-y-auto rounded-3xl p-4 sm:p-6 relative z-10 shadow-2xl border dark:border-quantum-border animate-in zoom-in-95 duration-200">
-            <h3 className="text-lg font-semibold text-quantum-fg mb-6">{editing ? 'Editar conta' : 'Nova Conta'}</h3>
+            <h2 className="text-lg font-semibold text-quantum-fg mb-6">{editing ? 'Editar conta' : 'Nova Conta'}</h2>
             <form onSubmit={e => void handleSave(e)} className="space-y-4">
               <div>
                 <label htmlFor={`${fieldId}-name`} className="block text-xs font-semibold text-quantum-fgMuted mb-2">Nome da Instituição</label>

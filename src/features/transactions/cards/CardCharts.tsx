@@ -1,16 +1,14 @@
 // src/features/transactions/cards/CardCharts.tsx
-// Gráficos da tela do cartão: evolução por categoria, fatura por categoria,
-// fatura x valor pago e parcelas futuras. O limite usado já aparece no cartão.
+// Gráficos das faturas: fatura x valor pago e parcelas futuras. O gasto por
+// categoria e por loja fica na aba Gastos (CardSpendingPanel).
 // Só leitura; os números vêm de cardCharts.ts (mesmas faturas da lista).
-import { Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { BarChart3, CalendarClock, PieChart as PieIcon } from 'lucide-react';
+import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { BarChart3, CalendarClock } from 'lucide-react';
 import { ChartCard } from '../../../shared/components/ui/ChartCard';
 import { fromCentavos } from '../../../shared/schemas/financialSchemas';
 import { formatCompactCurrency, formatCurrency } from '../../../utils/formatters';
 import type { CardStatementInvoice } from '../../../lib/cardStatement';
-import { futureCommitments, invoiceByCategory, invoiceHistory } from '../../../lib/cardCharts';
-import CardCategoryEvolution from './CardCategoryEvolution';
-import { categoryHex } from './categoryColors';
+import { futureCommitments, invoiceHistory } from '../../../lib/cardCharts';
 
 const chargesColor = 'var(--q-badge-danger-fg)';
 const paidColor = 'var(--q-badge-success-fg)';
@@ -46,14 +44,11 @@ function ValuesTable({ caption, head, rows }: { caption: string; head: string[];
 
 interface Props {
   invoices: readonly CardStatementInvoice[];
-  selected: CardStatementInvoice;
-  title: string;
   /** Fatura atual (YYYY-MM): o histórico vai até ela, 12 meses de calendário. */
   currentCompetencia: string;
 }
 
-export default function CardCharts({ invoices, selected, title, currentCompetencia }: Props) {
-  const slices = invoiceByCategory(selected);
+export default function CardCharts({ invoices, currentCompetencia }: Props) {
   const history = invoiceHistory(invoices, currentCompetencia);
   const future = futureCommitments(invoices);
   const historyData = history.map(p => ({
@@ -65,30 +60,6 @@ export default function CardCharts({ invoices, selected, title, currentCompetenc
 
   return (
     <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-      <CardCategoryEvolution invoices={invoices} currentCompetencia={currentCompetencia} />
-
-      <ChartCard
-        title="Fatura por categoria"
-        subtitle={title}
-        icon={PieIcon}
-        summary={slices.length > 0 ? slices.map(s => `${s.category} ${brl(s.cents)}`).join('; ') : 'Sem compras nesta fatura.'}
-        details={slices.length > 0 && (
-          <ValuesTable caption="Compras da fatura por categoria" head={['Categoria', 'Valor']} rows={slices.map(s => [s.category, brl(s.cents)])} />
-        )}
-      >
-        {slices.length === 0 ? <Empty text="Sem compras nesta fatura." /> : (
-          <ResponsiveContainer width="100%" height={220} minWidth={1}>
-            <PieChart>
-              <Pie data={slices.map(s => ({ name: s.category, value: fromCentavos(s.cents) }))} dataKey="value" nameKey="name" innerRadius={50} outerRadius={85} paddingAngle={2} isAnimationActive={false}>
-                {slices.map(s => <Cell key={s.category} fill={categoryHex(s.category)} stroke="var(--q-card)" strokeWidth={2} />)}
-              </Pie>
-              <Tooltip contentStyle={tooltipStyle} formatter={money} />
-              <Legend wrapperStyle={{ fontSize: 11 }} />
-            </PieChart>
-          </ResponsiveContainer>
-        )}
-      </ChartCard>
-
       <ChartCard
         title="Fatura x valor pago"
         subtitle="Compras e pagamentos ligados a cada fatura"

@@ -1,11 +1,27 @@
 // Leia o leiaute do comprovante, não o ano no nome do arquivo nem a data de impressão.
-const amount = /\*+\s*((?:\d{1,3}(?:\.\d{3})+|\d+),\d{2})(?!\d)/g;
-const cnpj = /\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}/;
+const amount = /\*+\s*((?:\d{1,3}(?:\.\d{3})+|\d+),\d{2})(?=\s|\*|$)/g;
+const cnpj = /\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}/g;
+function uniqueId(text: string, pattern: RegExp) {
+  const ids = new Set(text.match(pattern) ?? []);
+  check(ids.size === 1);
+  return [...ids][0]!;
+}
 function check(condition: unknown): asserts condition {
   if (!condition) throw new Error('Informe incompatível, incompleto ou duplicado. Confira os PDFs originais do mesmo titular e fonte, um por ano.');
 }
+export class AmbiguousIncomeSignError extends Error {}
+
 function values(section: string, count: number) {
-  const matches = Array.from(section.matchAll(amount), match => Number(match[1]?.replace(/[.,]/g, '')));
+  // Após a união das células, um hífen do rótulo e um sinal de menos podem ser idênticos.
+  if (/[-−(] ?\*+ ?\d/.test(section)) throw new AmbiguousIncomeSignError('Sinal ambíguo antes do valor.');
+  // Um campo extra malformado não pode desaparecer da contagem de valores.
+  check((section.match(/\*+\s*\d/g) ?? []).length === count);
+  const matches = Array.from(section.matchAll(amount), match => {
+    // A extração une células com espaços. Preserve títulos numerados como "3. Diárias".
+    const tail = section.slice(match.index + match[0].length);
+    check(!/^\s+(?:[.,]\d|[%+−-](?=\s|$)|[-+−]?\d+(?:\.\d{3})*(?:,\d+)?(?=\s|\*|$))/.test(tail));
+    return Number(match[1]?.replace(/[.,]/g, ''));
+  });
   check(matches.length === count && matches.every(v => Number.isSafeInteger(v) && v <= 999_999_999_999));
   return matches;
 }
@@ -21,9 +37,8 @@ function parse(raw: string) {
   const starts = titles.map(t => text.indexOf(t));
   check(starts.every((n, i) => n > (starts[i - 1] ?? -1)));
   const section = (i: number) => text.slice(starts[i - 1], starts[i]);
-  const source = section(1).match(cnpj)?.[0];
-  const holder = section(2).match(/\d{3}\.\d{3}\.\d{3}-\d{2}/)?.[0];
-  check(source && holder);
+  const source = uniqueId(section(1), cnpj);
+  const holder = uniqueId(section(2), /\d{3}\.\d{3}\.\d{3}-\d{2}/g);
   const ordinary = values(section(3), 5);
   const exempt = values(section(4), 9);
   check(section(4).includes('3. diarias e ajudas de custo'));
@@ -33,8 +48,8 @@ function parse(raw: string) {
   const portal = extra.includes('portal do beneficiario') && extra.includes('ipasgo');
   const plans = portal ? [] : extra.split(/plano de saude\s*-\s*/).slice(1);
   const health = plans.map(part => {
-    const id = part.match(cnpj)?.[0];
-    check(id && part.includes('ipasgo'));
+    const id = uniqueId(part, cnpj);
+    check(part.includes('ipasgo'));
     return { id, cents: values(part, 1)[0]! };
   });
   check(new Set(health.map(item => item.id)).size === health.length);

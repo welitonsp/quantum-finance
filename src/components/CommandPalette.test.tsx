@@ -7,8 +7,9 @@ vi.mock('../contexts/PrivacyContext', () => ({
   usePrivacy: () => ({ isPrivacyMode: false, togglePrivacy: vi.fn() }),
 }));
 
+const setCurrentPage = vi.hoisted(() => vi.fn());
 vi.mock('../contexts/NavigationContext', () => ({
-  useNavigation: () => ({ currentPage: 'dashboard', setCurrentPage: vi.fn() }),
+  useNavigation: () => ({ currentPage: 'dashboard', setCurrentPage }),
 }));
 
 
@@ -53,6 +54,21 @@ describe('CommandPalette — foco do input ao abrir', () => {
     }
   });
 
+  it('Enter abre o primeiro resultado mesmo com o cursor parado sobre a lista', () => {
+    setCurrentPage.mockClear();
+    render(<CommandPalette onNewTransaction={vi.fn()} isOpen onClose={vi.fn()} />);
+    const options = screen.getAllByRole('option');
+    fireEvent.mouseEnter(options[5]!);
+    expect(options[0]).toHaveAttribute('aria-selected', 'true');
+    fireEvent.mouseMove(options[5]!);
+    expect(options[5]).toHaveAttribute('aria-selected', 'true');
+
+    const input = screen.getByRole('searchbox', { name: 'Paleta de Comandos' });
+    fireEvent.change(input, { target: { value: 'Governança' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(setCurrentPage).toHaveBeenCalledExactlyOnceWith('cofre');
+  });
+
   it('limpa rAF e timeout ao desmontar', () => {
     const cancelSpy = vi.spyOn(window, 'cancelAnimationFrame');
     const clearSpy  = vi.spyOn(window, 'clearTimeout');
@@ -62,5 +78,24 @@ describe('CommandPalette — foco do input ao abrir', () => {
     expect(clearSpy).toHaveBeenCalled();
     cancelSpy.mockRestore();
     clearSpy.mockRestore();
+  });
+});
+
+describe('CommandPalette — só comandos que funcionam, dentro da tela', () => {
+  beforeEach(() => { Element.prototype.scrollIntoView = vi.fn(); });
+
+  it('não oferece comandos que ainda não existem', () => {
+    render(<CommandPalette onNewTransaction={vi.fn()} isOpen onClose={vi.fn()} />);
+    expect(screen.queryByText(/em breve/i)).not.toBeInTheDocument();
+    expect(screen.queryByText('Qual hábito está me matando?')).not.toBeInTheDocument();
+    expect(screen.getAllByRole('option')[0]).toHaveTextContent('Nova Transação');
+  });
+
+  // O framer-motion anula translate por classe; centralizar assim tirava metade da paleta da tela.
+  it('centraliza sem depender de translate', () => {
+    render(<CommandPalette onNewTransaction={vi.fn()} isOpen onClose={vi.fn()} />);
+    const dialog = screen.getByRole('dialog', { name: 'Paleta de Comandos' });
+    expect(dialog.className).not.toContain('translate-x');
+    expect(dialog).toHaveClass('inset-x-0', 'mx-auto');
   });
 });

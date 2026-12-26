@@ -26,6 +26,9 @@ const INVOICE_PATTERNS: readonly RegExp[] = [
   /\bFAT\b/,
   /\b(PAG|PAGTO|PGTO|PAGAMENTO|PAGAMENTOS)\b.*\b(CARTAO|CARD)\b/,
   /\b(CARTAO|CARD)\b.*\b(PAG|PAGTO|PGTO|PAGAMENTO)\b/,
+  // Extrato do Itaú: só o nome do cartão, como "ITAU BLACK 3110 4286" (débito
+  // automático) ou "INT MC BLACK" (pago pelo app do banco).
+  /^(INT )?(ITAU|MC) (VISA|MASTERCARD|BLACK|PLATINUM|GOLD|INFINITE|SIGNATURE)\b/,
 ];
 
 /** A descrição parece pagamento de fatura de cartão? */

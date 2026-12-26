@@ -1,18 +1,23 @@
-import { scheduledDueDate } from '../simulation/recurringDueDate';
+import { nextPendingRecurringDueDate, scheduledDueDate } from '../simulation/recurringDueDate';
 import { PageHeader } from '../../shared/components/ui/PageHeader';
 import { useState, useMemo } from 'react';
-import { ChevronLeft, ChevronRight, CalendarDays, Repeat, CreditCard, Target } from 'lucide-react';
+import { ChevronLeft, ChevronRight, CalendarDays, Repeat, CreditCard, Target, Banknote, Landmark } from 'lucide-react';
 import { useRecurring } from '../../hooks/useRecurring';
 import { useCreditCards } from '../../hooks/useCreditCards';
 import { useGoals } from '../../hooks/useGoals';
+import { useDebts } from '../../hooks/useDebts';
+import { usePayrollReference } from '../remuneracao/usePayrollReference';
+import { hasPayrollPref, readPayrollPref } from '../remuneracao/payrollPayDay';
+import { hasSalaryRecurring, payrollLoanEnds, payrollPaymentIn } from '../remuneracao/payrollReference';
 import { MoneyDisplay } from '../../shared/components/ui';
 import type { Centavos } from '../../shared/types/money';
 import type { LucideIcon } from 'lucide-react';
 import { moduleCard } from '../../shared/components/ui/ModuleLayout';
+import { parseTxDate, todayLocalISO } from '../../shared/lib/txDate';
 
 interface Props { uid: string }
 
-type EventKind = 'expense' | 'income' | 'bill-due' | 'bill-closing' | 'goal';
+type EventKind = 'expense' | 'income' | 'bill-due' | 'bill-closing' | 'goal' | 'payroll' | 'loan-end';
 
 interface CalEvent {
   id:          string;
@@ -35,6 +40,8 @@ const KIND_CFG: Record<EventKind, {
   'bill-due':   { dot: 'bg-blue-400',    badge: 'bg-blue-500/10 border-blue-500/25 text-blue-400',        text: 'text-blue-400',    icon: CreditCard, name: 'Venc. Fatura'    },
   'bill-closing': { dot: 'bg-amber-400', badge: 'bg-amber-500/10 border-amber-500/25 text-amber-400',     text: 'text-amber-400',   icon: CreditCard, name: 'Fechamento'      },
   goal:         { dot: 'bg-quantum-accent',  badge: 'bg-quantum-bgSecondary border-quantum-border text-quantum-fgMuted',  text: 'text-quantum-fgMuted',  icon: Target,     name: 'Prazo de Meta'   },
+  payroll:      { dot: 'bg-emerald-400', badge: 'bg-emerald-500/10 border-emerald-500/25 text-emerald-400', text: 'text-emerald-400', icon: Banknote,   name: 'Salário previsto' },
+  'loan-end':   { dot: 'bg-quantum-accent', badge: 'bg-quantum-bgSecondary border-quantum-border text-quantum-fgMuted', text: 'text-quantum-fgMuted', icon: Landmark, name: 'Fim de consignado' },
 };
 
 const MESES = [
@@ -44,15 +51,49 @@ const MESES = [
 
 const DIAS_SEMANA = ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'] as const;
 
+/** Dia 31 em mês curto cai no último dia. */
+function dayInMonth(year: number, month: number, day: number): Date {
+  return new Date(year, month, Math.min(day, new Date(year, month + 1, 0).getDate()));
+}
+
 export default function CalendarPage({ uid }: Props) {
   const today = new Date();
-  const [year,        setYear]        = useState(today.getFullYear());
-  const [month,       setMonth]       = useState(today.getMonth());
-  const [selectedDay, setSelectedDay] = useState<number | null>(today.getDate());
+  // null = a pessoa ainda não navegou: a tela segue o próximo vencimento.
+  const [picked, setPicked] = useState<{ year: number; month: number; day: number | null } | null>(null);
 
   const { recurringTasks } = useRecurring(uid);
   const { cards }          = useCreditCards(uid);
   const { goals }          = useGoals(uid);
+  const { debts }          = useDebts(uid);
+  // A folha só informa a data; com o salário nas receitas fixas, vale a receita.
+  const payroll            = usePayrollReference(uid, hasPayrollPref() && !hasSalaryRecurring(recurringTasks));
+
+  const todayKey = todayLocalISO(today);
+  const nextDue = useMemo(() => {
+    const start = parseTxDate(todayKey);
+    start.setHours(0, 0, 0, 0);
+    const dues: { date: Date; label: string }[] = [];
+    for (const task of recurringTasks) {
+      if (!task.active || task.type === 'entrada' || task.type === 'receita') continue;
+      const date = nextPendingRecurringDueDate(start, task);
+      if (date) dues.push({ date, label: task.description });
+    }
+    for (const card of cards) {
+      if (!card.active) continue;
+      const thisMonth = dayInMonth(start.getFullYear(), start.getMonth(), card.dueDay);
+      dues.push({
+        date: thisMonth >= start ? thisMonth : dayInMonth(start.getFullYear(), start.getMonth() + 1, card.dueDay),
+        label: `Fatura ${card.name}`,
+      });
+    }
+    return dues.sort((a, b) => a.date.getTime() - b.date.getTime())[0] ?? null;
+  }, [recurringTasks, cards, todayKey]);
+
+  const focus = nextDue?.date ?? today;
+  const { year, month, day: selectedDay } = picked
+    ?? { year: focus.getFullYear(), month: focus.getMonth(), day: focus.getDate() };
+  const showingNextDue = nextDue !== null && year === nextDue.date.getFullYear()
+    && month === nextDue.date.getMonth() && selectedDay === nextDue.date.getDate();
 
   const daysInMonth    = new Date(year, month + 1, 0).getDate();
   const firstDayOfWeek = new Date(year, month, 1).getDay();
@@ -85,13 +126,13 @@ export default function CalendarPage({ uid }: Props) {
 
     for (const card of cards) {
       if (!card.active) continue;
-      push(card.dueDay, {
+      push(Math.min(card.dueDay, daysInMonth), {
         id:          `bill-${card.id}`,
         kind:        'bill-due',
         label:       `Fatura ${card.name}`,
         amountCents: 0 as Centavos,
       });
-      push(card.closingDay, {
+      push(Math.min(card.closingDay, daysInMonth), {
         id:          `close-${card.id}`,
         kind:        'bill-closing',
         label:       `Fechamento ${card.name}`,
@@ -113,18 +154,32 @@ export default function CalendarPage({ uid }: Props) {
       }
     }
 
-    return map;
-  }, [year, month, daysInMonth, recurringTasks, cards, goals]);
+    const monthKey = `${year}-${String(month + 1).padStart(2, '0')}`;
+    if (payroll.status === 'ready') {
+      for (const source of payroll.payrolls) {
+        const payment = payrollPaymentIn(monthKey, source, readPayrollPref(uid, source.label).day);
+        if (payment) push(Number(payment.date.slice(8)), {
+          id: `payroll-${source.source}`,
+          kind: 'payroll',
+          label: `Salário previsto · ${source.label} (${payment.estimated ? 'referência' : 'folha'} ${source.reference.split('-').reverse().join('/')})`,
+          amountCents: source.net,
+        });
+      }
+    }
+    for (const loan of payrollLoanEnds(debts)) {
+      if (loan.endMonth !== monthKey) continue;
+      const day = debts.find(debt => debt.id === loan.debtId)?.dueDayOfMonth ?? 1;
+      push(Math.min(Math.max(day, 1), daysInMonth), {
+        id: `loan-${loan.debtId}`, kind: 'loan-end', label: `Última parcela prevista · ${loan.name}`, amountCents: 0 as Centavos,
+      });
+    }
 
-  const prevMonth = () => {
-    if (month === 0) { setYear(y => y - 1); setMonth(11); }
-    else               setMonth(m => m - 1);
-    setSelectedDay(null);
-  };
-  const nextMonth = () => {
-    if (month === 11) { setYear(y => y + 1); setMonth(0); }
-    else                setMonth(m => m + 1);
-    setSelectedDay(null);
+    return map;
+  }, [uid, year, month, daysInMonth, recurringTasks, cards, goals, debts, payroll]);
+
+  const goToMonth = (step: number) => {
+    const target = new Date(year, month + step, 1);
+    setPicked({ year: target.getFullYear(), month: target.getMonth(), day: null });
   };
 
   const isToday = (day: number) =>
@@ -133,27 +188,38 @@ export default function CalendarPage({ uid }: Props) {
   const selectedEvents = selectedDay !== null ? (dayEvents.get(selectedDay) ?? []) : [];
 
   return (
-    <div className="quantum-page-workspace max-w-5xl mx-auto space-y-6">
+    <div className="space-y-6">
       <PageHeader
         icon={CalendarDays}
         title="Calendário Financeiro"
         subtitle="Vencimentos, fechamentos de cartão e prazos de metas"
       />
 
+      {nextDue && (
+        <div className={`${moduleCard} flex flex-wrap items-center justify-between gap-2 p-4`}>
+          <p className="min-w-0 break-words text-sm text-quantum-fgMuted">
+            Próximo vencimento: <strong className="font-semibold text-quantum-fg">{nextDue.label}, {nextDue.date.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}</strong>
+          </p>
+          {!showingNextDue && (
+            <button type="button" onClick={() => setPicked(null)} className="min-h-11 text-sm font-semibold text-quantum-accent">Ir para o dia</button>
+          )}
+        </div>
+      )}
+
       {/* Navegação */}
       <div className="flex items-center justify-between">
         <button
-          onClick={prevMonth}
+          onClick={() => goToMonth(-1)}
           aria-label="Mês anterior"
-          className="p-2 rounded-xl bg-quantum-card border border-quantum-border hover:border-quantum-accent/40 text-quantum-fgMuted hover:text-quantum-fg transition-colors"
+          className="grid h-11 w-11 place-items-center rounded-xl bg-quantum-card border border-quantum-border hover:border-quantum-accent/40 text-quantum-fgMuted hover:text-quantum-fg transition-colors"
         >
           <ChevronLeft className="w-5 h-5" />
         </button>
         <h2 className="text-lg font-semibold text-quantum-fg">{MESES[month]} {year}</h2>
         <button
-          onClick={nextMonth}
+          onClick={() => goToMonth(1)}
           aria-label="Próximo mês"
-          className="p-2 rounded-xl bg-quantum-card border border-quantum-border hover:border-quantum-accent/40 text-quantum-fgMuted hover:text-quantum-fg transition-colors"
+          className="grid h-11 w-11 place-items-center rounded-xl bg-quantum-card border border-quantum-border hover:border-quantum-accent/40 text-quantum-fgMuted hover:text-quantum-fg transition-colors"
         >
           <ChevronRight className="w-5 h-5" />
         </button>
@@ -164,7 +230,7 @@ export default function CalendarPage({ uid }: Props) {
         {(Object.entries(KIND_CFG) as [EventKind, (typeof KIND_CFG)[EventKind]][]).map(([kind, cfg]) => (
           <div key={kind} className="flex items-center gap-1.5">
             <div className={`w-2.5 h-2.5 rounded-full ${cfg.dot}`} />
-            <span className="text-[11px] text-quantum-fgMuted font-medium">{cfg.name}</span>
+            <span className="text-xs text-quantum-fgMuted font-medium">{cfg.name}</span>
           </div>
         ))}
       </div>
@@ -175,7 +241,7 @@ export default function CalendarPage({ uid }: Props) {
           {/* Cabeçalho dos dias da semana */}
           <div className="grid grid-cols-7 border-b border-quantum-border">
             {DIAS_SEMANA.map(d => (
-              <div key={d} className="py-2.5 text-center text-[11px] font-semibold text-quantum-fgMuted">
+              <div key={d} className="py-2.5 text-center text-xs font-semibold text-quantum-fgMuted">
                 {d}
               </div>
             ))}
@@ -193,8 +259,9 @@ export default function CalendarPage({ uid }: Props) {
               return (
                 <button
                   key={i}
-                  onClick={() => isValid && setSelectedDay(prev => prev === day ? null : day)}
+                  onClick={() => isValid && setPicked({ year, month, day: selectedDay === day ? null : day })}
                   disabled={!isValid}
+                  aria-hidden={!isValid || undefined}
                   className={[
                     'relative min-h-[72px] p-1.5 border-b border-r border-quantum-border/30 flex flex-col items-start transition-colors',
                     !isValid    ? 'cursor-default' : 'cursor-pointer hover:bg-quantum-bgSecondary/50',
@@ -217,7 +284,7 @@ export default function CalendarPage({ uid }: Props) {
                           <div key={evt.id} className={`w-1.5 h-1.5 rounded-full ${KIND_CFG[evt.kind].dot}`} />
                         ))}
                         {events.length > 3 && (
-                          <span className="text-[11px] text-quantum-fgMuted font-semibold">+{events.length - 3}</span>
+                          <span className="text-xs text-quantum-fgMuted font-semibold">+{events.length - 3}</span>
                         )}
                       </div>
                     </>
@@ -229,7 +296,7 @@ export default function CalendarPage({ uid }: Props) {
         </div>
 
         {/* Painel do dia selecionado */}
-        <div className={`${moduleCard} p-4 h-fit`}>
+        <div className={`${moduleCard} p-4`}>
           {selectedDay !== null ? (
             <div>
               <div className="flex items-center gap-2 mb-4">
@@ -244,7 +311,7 @@ export default function CalendarPage({ uid }: Props) {
                   <p className="text-sm font-semibold text-quantum-fg">
                     {String(selectedDay).padStart(2, '0')}/{String(month + 1).padStart(2, '0')}/{year}
                   </p>
-                  <p className="text-[11px] text-quantum-fgMuted">
+                  <p className="text-xs text-quantum-fgMuted">
                     {selectedEvents.length} evento{selectedEvents.length !== 1 ? 's' : ''}
                   </p>
                 </div>

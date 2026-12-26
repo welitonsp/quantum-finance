@@ -9,6 +9,8 @@ interface Props {
   /** null quando ainda não há orçamento de Alimentação no mês. */
   summary: MarketMonthSummary | null;
   monthLabel: string;
+  /** Parte do teto que veio da sobra do mês anterior; não entra na edição. */
+  carriedCents?: number;
   /** Recebe o teto em reais; cria ou atualiza o orçamento do mês. */
   onSave: (targetReais: number) => Promise<void>;
 }
@@ -23,7 +25,7 @@ function sobraOuPassa(cents: number): string {
   return cents >= 0 ? `sobram ${formatBRL(cents)}` : `passa ${formatBRL(-cents)}`;
 }
 
-export default function MarketBudgetCard({ summary, monthLabel, onSave }: Props) {
+export default function MarketBudgetCard({ summary, monthLabel, carriedCents = 0, onSave }: Props) {
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState('');
   const [saving, setSaving] = useState(false);
@@ -60,7 +62,7 @@ export default function MarketBudgetCard({ summary, monthLabel, onSave }: Props)
       <button
         onClick={handleSave}
         disabled={saving}
-        className="px-3 py-1.5 text-xs bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded-lg font-medium"
+        className="px-3 py-1.5 text-xs bg-quantum-accent hover:bg-quantum-accent/90 disabled:opacity-50 text-[var(--q-on-accent)] rounded-lg font-medium"
       >
         Salvar
       </button>
@@ -98,8 +100,8 @@ export default function MarketBudgetCard({ summary, monthLabel, onSave }: Props)
         </h2>
         {!editing && (
           <button
-            onClick={() => { setValue(String(fromCentavos(summary.targetCents)).replace('.', ',')); setEditing(true); }}
-            className="text-quantum-muted hover:text-quantum-fg"
+            onClick={() => { setValue(String(fromCentavos(summary.targetCents - carriedCents)).replace('.', ',')); setEditing(true); }}
+            className="-my-3 -mr-3 grid h-11 w-11 place-items-center rounded-lg text-quantum-muted hover:text-quantum-fg"
             aria-label="Mudar o teto do mercado"
           >
             <Pencil size={13} />
@@ -108,7 +110,7 @@ export default function MarketBudgetCard({ summary, monthLabel, onSave }: Props)
       </div>
       {editing ? form : (
         <>
-          <div className="flex justify-between text-sm">
+          <div className="flex flex-wrap justify-between gap-x-3 text-sm">
             <span className="text-quantum-muted">Gasto {formatBRL(summary.spentCents)} de {formatBRL(summary.targetCents)}</span>
             <span className={summary.remainingCents >= 0 ? 'text-quantum-fg font-mono' : 'text-rose-400 font-mono'}>
               {summary.remainingCents >= 0 ? `Sobram ${formatBRL(summary.remainingCents)}` : `Passou ${formatBRL(-summary.remainingCents)}`}
@@ -117,6 +119,9 @@ export default function MarketBudgetCard({ summary, monthLabel, onSave }: Props)
           <div className="w-full bg-quantum-bg rounded-full h-2">
             <div className={`${BAR[summary.level]} h-2 rounded-full`} style={{ width: `${usedPct}%` }} />
           </div>
+          {carriedCents > 0 && (
+            <p className="text-xs text-quantum-muted">O teto inclui {formatBRL(carriedCents)} que sobraram do mês passado.</p>
+          )}
           {summary.openListsCents > 0 && (
             <p
               data-testid="orcamento-listas"

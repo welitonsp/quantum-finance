@@ -24,7 +24,7 @@ VITE_SUPABASE_ANON_KEY="$(node -e '
   if (!ANON_KEY) process.exit(1);
   process.stdout.write(ANON_KEY);
 ' "$QF_LOCAL_SUPABASE")"
-export VITE_SUPABASE_URL VITE_SUPABASE_ANON_KEY VITE_AUTH_PROVIDER=supabase VITE_TEST_MANUAL_CASH=true
+export VITE_SUPABASE_URL VITE_SUPABASE_ANON_KEY VITE_TEST_MANUAL_CASH=true
 # A primeira chamada ativa Auth no runtime nativo.
 curl -fsS --noproxy '*' --retry 10 --retry-all-errors --retry-max-time 180 --max-time 20 \
   -H "apikey: $VITE_SUPABASE_ANON_KEY" "$VITE_SUPABASE_URL/auth/v1/health" >/dev/null

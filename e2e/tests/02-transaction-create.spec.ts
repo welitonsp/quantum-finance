@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { expect, monthDate, test } from '../helpers/app';
 import { dismissOnboardingIfPresent } from '../helpers/onboarding';
 
 /**
@@ -45,7 +45,7 @@ test.describe('Criação manual de transação', () => {
     await expect(page.locator('input[name="date"]').first()).toBeVisible();
   });
 
-  test('preencher e submeter transação de despesa', async ({ page }) => {
+  test('preencher e submeter transação de despesa', async ({ page, account }) => {
     await page.getByText('Nova Movimentação').first().click();
 
     // Tipo: Saída (clica na tab Saída se existir)
@@ -65,38 +65,24 @@ test.describe('Criação manual de transação', () => {
     }
 
     // Submete
-    const saveBtn = page.getByRole('button', { name: /Guardar|Salvar|Confirmar/i }).first();
+    const saveBtn = page.getByRole('button', { name: /^Salvar/ }).first();
     await saveBtn.click();
 
-    // Feedback positivo (toast de sucesso ou formulário fecha)
-    await expect(
-      page.getByText(/sucesso|guardado|adicionad|criado/i).or(
-        page.locator('[role="status"]')
-      ).first()
-    ).toBeVisible({ timeout: 8_000 })
-      .catch(async () => {
-        // alternativa: o formulário fecha (dialog some).
-        // O save manual (Spark sync-queue → emulator) pode levar ~15s sob carga de CI;
-        // toleramos isso aqui para evitar flake (o teste já falhava intermitentemente na main,
-        // passando só via retry do Playwright). Ver investigação em roadmap_checklist.
-        await expect(page.getByPlaceholder('Ex: Supermercado Extra')).not.toBeVisible({ timeout: 20_000 });
-      });
+    // O formulário só fecha depois da gravação; o banco confirma o valor em centavos.
+    await expect(page.getByPlaceholder('Ex: Supermercado Extra')).not.toBeVisible({ timeout: 15_000 });
+    const saved = await account.rows('transactions');
+    expect(saved.map(row => [row.description, row.value_cents, row.type])).toEqual([['Supermercado E2E', 15000, 'saida']]);
   });
 
   test('aguarda confirmação e preserva o preenchimento se a gravação falhar', async ({ page }) => {
     let release!: () => void;
     const reply = new Promise<void>(resolve => { release = resolve; });
-    await page.route('**/createTransaction', async route => {
-      const cors = { 'Access-Control-Allow-Origin': '*',
-        'Access-Control-Allow-Headers': 'authorization,content-type,x-firebase-appcheck' };
-      if (route.request().method() === 'OPTIONS') {
-        await route.fulfill({ status: 204, headers: cors });
-        return;
-      }
+    await page.route('**/rest/v1/transactions*', async route => {
+      if (route.request().method() !== 'POST') return route.fallback();
       await reply;
-      await route.fulfill({
-        status: 400, headers: cors,
-        json: { error: { status: 'INVALID_ARGUMENT', message: 'Falha simulada de gravação' } },
+      return route.fulfill({
+        status: 400, headers: { 'Access-Control-Allow-Origin': '*' },
+        json: { code: '23514', message: 'Falha simulada de gravação' },
       });
     });
     await page.getByText('Nova Movimentação').first().click();
@@ -113,7 +99,7 @@ test.describe('Criação manual de transação', () => {
     await expect(page.getByRole('alert').filter({ hasText: /não|inválid|erro|falha/i }).first()).toBeVisible();
     await expect(description).toHaveValue('Despesa com envio interrompido');
     await expect(page.getByRole('button', { name: 'Salvar', exact: true })).toBeEnabled();
-    await expect(page.getByText(/Nova movimentação registrada|Guardado!/i)).toHaveCount(0);
+    await expect(page.getByText(/Nova movimentação registrada|Salvo!/i)).toHaveCount(0);
   });
 
   test('fechar o formulário com o botão X cancela sem salvar', async ({ page }) => {
@@ -127,26 +113,10 @@ test.describe('Criação manual de transação', () => {
   });
 });
 
-test('nova transação pela busca não conserva valores de uma edição aberta', async ({ page, request }) => {
-  const loggedIn = page.waitForResponse(response => response.ok()
-    && response.url().includes('127.0.0.1:9099') && response.url().includes('accounts:signUp'));
+test('nova transação pela busca não conserva valores de uma edição aberta', async ({ page, account }) => {
+  await account.seedTransactions([{ description: 'Despesa a editar', value_cents: 43210, date: monthDate() }]);
   await page.goto('/');
-  const { localId } = await (await loggedIn).json() as { localId: string };
-  expect(localId).toBeTruthy();
   await dismissOnboardingIfPresent(page);
-  const project = process.env.VITE_FIREBASE_PROJECT_ID ?? 'demo-quantum-finance';
-  const today = new Date();
-  const date = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-01`;
-  const seeded = await request.patch(
-    `http://127.0.0.1:8080/v1/projects/${project}/databases/(default)/documents/users/${localId}/transactions/edit-to-new`,
-    { headers: { Authorization: 'Bearer owner' }, data: { fields: {
-      description: { stringValue: 'Despesa a editar' }, category: { stringValue: 'Outros' },
-      type: { stringValue: 'saida' }, date: { stringValue: date },
-      value_cents: { integerValue: '43210' }, schemaVersion: { integerValue: '2' },
-      createdAt: { timestampValue: today.toISOString() },
-    } } },
-  );
-  expect(seeded.ok()).toBeTruthy();
   await page.getByRole('navigation', { name: 'Módulos do sistema' })
     .getByRole('button', { name: 'Movimentações', exact: true }).click();
   await page.getByRole('button', { name: 'Editar movimentação Despesa a editar' }).click();

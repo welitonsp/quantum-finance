@@ -1,8 +1,7 @@
 # Dependabot — configuração "silenciosa":
 # - um único PR semanal por ecossistema (npm e GitHub Actions);
 # - correções de segurança também chegam juntas, num único PR por ecossistema;
-# - majors ficam de fora (exigem migração manual);
-# - functions/ (backend Firebase legado, fora de produção) não é mais monitorada.
+# - majors ficam de fora (exigem migração manual).
 version: 2
 updates:
   - package-ecosystem: npm

@@ -1,10 +1,10 @@
 /**
- * useAgentAction.ts — Ponte client → callable server-trusted `executeAgentAction` (FASE H).
+ * useAgentAction.ts — Ponte entre a tela e a função `execute_agent_action` do banco (FASE H).
  *
  * É o ÚNICO caminho de escrita de uma ação proposta pelo Agente Financeiro. O gate de
  * governança é a CONFIRMAÇÃO HUMANA: este hook só é invocado quando o usuário confirma a
- * proposta, e envia `proposal.status === 'confirmed'`. O servidor revalida (App Check +
- * `validateAgentActionRequest`), escreve de forma atômica (tx + history origin 'ai' +
+ * proposta, e envia `proposal.status === 'confirmed'`. O servidor revalida (sessão com autenticador e
+ * regras da ação), escreve de forma atômica (tx + history origin 'ai' +
  * `/decisions`) e é idempotente por `idempotencyKey` (UUID v4).
  *
  * Erros do servidor chegam como `HttpsError` com `details.reason` ESTRUTURADO — ex.:
@@ -13,10 +13,7 @@
  * `docs/AI_AGENT_GUARDRAILS.md`.
  */
 import { useCallback, useState } from 'react';
-import { httpsCallable } from 'firebase/functions';
-import { functions } from '../shared/api/firebase/index';
 import { parseActionProposal, type ActionProposal } from '../shared/schemas/agentSchemas';
-import { DATA_BACKEND } from '../shared/config/backend';
 import { executeAgentActionSupabase } from './supabase/agentActionSupabase';
 
 export type AgentActionStatus = 'idle' | 'running' | 'success' | 'error';
@@ -57,18 +54,10 @@ interface ExecuteResponse {
   decisionId?: string | null;
 }
 
-async function executeAgentActionFirebase(envelope: Record<string, unknown>): Promise<ExecuteResponse> {
-  const call = httpsCallable<Record<string, unknown>, ExecuteResponse>(functions, 'executeAgentAction');
-  const res  = await call(envelope);
-  return res.data;
-}
+// Função execute_agent_action do banco.
+const executeAgentAction: (envelope: Record<string, unknown>) => Promise<ExecuteResponse> = executeAgentActionSupabase;
 
-// Backend escolhido no build (VITE_AUTH_PROVIDER): função execute_agent_action
-// no Supabase ou callable executeAgentAction no Firebase. Mesmo formato de erro.
-const executeAgentAction: (envelope: Record<string, unknown>) => Promise<ExecuteResponse> =
-  DATA_BACKEND === 'supabase' ? executeAgentActionSupabase : executeAgentActionFirebase;
-
-/** Lê `code`/`message`/`details.reason` de um erro de callable sem depender de tipos internos. */
+/** Lê `code`/`message`/`details.reason` de um erro do servidor sem depender de tipos internos. */
 function toAgentActionError(err: unknown): AgentActionError {
   const e = (err ?? {}) as { code?: unknown; message?: unknown; details?: unknown };
   const details = (e.details ?? null) as { reason?: unknown } | null;

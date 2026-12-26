@@ -12,7 +12,7 @@ node_modules/
 .env.*
 !.env.example
 !.env.production
-# Firebase Functions emulator secrets (defineSecret) — NUNCA commitar chaves reais.
+# Segredos locais — NUNCA commitar chaves reais.
 .secret.local
 **/.secret.local
 

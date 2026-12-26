@@ -1,6 +1,5 @@
-import { test, expect } from '@playwright/test';
+import { expect, monthDate, test } from '../helpers/app';
 import { dismissOnboardingIfPresent } from '../helpers/onboarding';
-import { clearEmulatorData, getAnonUsers } from '../helpers/emulator';
 
 /**
  * Fluxo: filtros de tipo no painel de Movimentações.
@@ -49,33 +48,13 @@ test.describe('Filtros de tipo em Movimentações', () => {
   });
 });
 
-test('busca DEMAE em Tudo e marca só as movimentações encontradas', async ({ page, request }) => {
-  await clearEmulatorData();
+test('busca DEMAE em Tudo e marca só as movimentações encontradas', async ({ page, account }) => {
+  await account.seedTransactions([
+    { description: 'Pagamento DEMAE fictício', value_cents: 100, date: monthDate(1, -1) },
+    { description: 'Mercado fictício da busca', value_cents: 100, date: monthDate() },
+  ]);
   await page.goto('/');
   await dismissOnboardingIfPresent(page);
-  const users = await getAnonUsers();
-  expect(users.length).toBeGreaterThan(0);
-  const now = new Date();
-  const previousMonth = new Date(Date.UTC(now.getFullYear(), now.getMonth() - 1, 1)).toISOString().slice(0, 10);
-  const thisMonth = new Date(Date.UTC(now.getFullYear(), now.getMonth(), 1)).toISOString().slice(0, 10);
-  const fixtures = [
-    { id: 'de-mae', description: 'Pagamento DEMAE fictício', date: previousMonth },
-    { id: 'market', description: 'Mercado fictício da busca', date: thisMonth },
-  ];
-  for (const { project, uid } of users) {
-    for (const t of fixtures) {
-      const res = await request.patch(`http://127.0.0.1:8080/v1/projects/${project}/databases/(default)/documents/users/${uid}/transactions/busca-${t.id}`, {
-        headers: { Authorization: 'Bearer owner' },
-        data: { fields: {
-          description: { stringValue: t.description }, category: { stringValue: 'Outros' },
-          type: { stringValue: 'saida' }, date: { stringValue: t.date },
-          createdAt: { timestampValue: now.toISOString() },
-          value_cents: { integerValue: '100' }, schemaVersion: { integerValue: '2' },
-        } },
-      });
-      expect(res.ok()).toBeTruthy();
-    }
-  }
   const movements = page.getByRole('navigation', { name: 'Módulos do sistema' })
     .getByRole('button', { name: 'Movimentações', exact: true });
   await expect(movements).toBeVisible();

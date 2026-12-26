@@ -288,7 +288,7 @@ export default function ShoppingListForm({ onSave, onClose }: Props) {
           <button
             onClick={handleSave}
             disabled={saving || !listName.trim()}
-            className="px-5 py-2 text-sm bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded-lg transition-colors font-medium"
+            className="px-5 py-2 text-sm bg-quantum-accent hover:bg-quantum-accent/90 disabled:opacity-50 text-[var(--q-on-accent)] rounded-lg transition-colors font-medium"
           >
             {saving ? 'Salvando…' : 'Criar lista'}
           </button>

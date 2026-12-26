@@ -1,13 +1,12 @@
-import { expect, test } from '@playwright/test';
-import { countAgentTransactions, seedAiConsent } from '../helpers/emulator';
+import { expect, mockAi, test } from '../helpers/app';
 import { dismissOnboardingIfPresent } from '../helpers/onboarding';
 
-test('modo privacidade desmonta o chat aberto e não deixa uma resposta atrasada voltar', async ({ page }) => {
+test('modo privacidade desmonta o chat aberto e não deixa uma resposta atrasada voltar', async ({ page, account }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
   await dismissOnboardingIfPresent(page);
-  await seedAiConsent();
+  await account.setAiConsent(true);
   await page.reload();
   await dismissOnboardingIfPresent(page);
 
@@ -15,31 +14,22 @@ test('modo privacidade desmonta o chat aberto e não deixa uma resposta atrasada
   const pending = new Promise<void>(resolve => { release = resolve; });
   let returned = false;
   let chatRequests = 0;
-  const callable = /\/chatWithQuantumAI(?:\?|$)/;
   const sent = 'Resposta fictícia visível no chat.';
   const fresh = 'Nova resposta no modo normal.';
   let thirdPrompt = '';
   const late = 'Resposta fictícia atrasada.';
-  await page.route(callable, async route => {
-    const headers = {
-      'access-control-allow-origin': 'http://localhost:5173',
-      'access-control-allow-methods': 'POST, OPTIONS',
-      'access-control-allow-headers': 'authorization, content-type, x-firebase-appcheck',
-    };
-    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
-    const prompt = String(route.request().postDataJSON()?.data?.prompt);
-    if (!prompt.startsWith('[ESCOPO FINANCEIRO]')) {
-      return route.fulfill({ headers, json: { result: { reply: '{"intent":"get_balances","confidence":0,"slots":{}}' } } });
-    }
+  await mockAi(page, async request => {
+    const prompt = String(request.prompt);
+    if (!prompt.startsWith('[ESCOPO FINANCEIRO]')) return '{"intent":"get_balances","confidence":0,"slots":{}}';
     const number = ++chatRequests;
-    const second = number === 2;
     if (number === 3) thirdPrompt = prompt;
-    if (second) await pending;
-    await route.fulfill({ headers, json: { result: { reply: second ? late : number === 3 ? fresh : sent } } });
-    if (second) returned = true;
+    if (number !== 2) return number === 3 ? fresh : sent;
+    await pending;
+    returned = true;
+    return late;
   });
 
-  const before = await countAgentTransactions();
+  const before = await account.countTransactions();
   const fab = page.getByTestId('ai-chat-fab');
   await fab.click();
   const dialog = page.getByRole('dialog', { name: 'Assistente Quantum AI' });
@@ -51,7 +41,7 @@ test('modo privacidade desmonta o chat aberto e não deixa uma resposta atrasada
   await input.fill('Quanto gastei este mês?');
   await input.press('Enter');
   const banner = page.getByRole('banner');
-  const turnOff = banner.getByRole('button', { name: 'Desativar modo privacidade', exact: true });
+  const turnOff = banner.getByRole('button', { name: 'Mostrar valores', exact: true });
   const access = page.getByRole('main').getByRole('button', { name: 'Abrir assistente Quantum AI' });
   try {
     await expect.poll(() => chatRequests).toBe(2);
@@ -64,7 +54,7 @@ test('modo privacidade desmonta o chat aberto e não deixa uma resposta atrasada
     const nav = page.getByRole('navigation', { name: 'Módulos do sistema' });
     await nav.getByRole('button', { name: 'IA', exact: true }).click();
     await expect(access).toHaveCount(0);
-    await expect(page.getByText('Assistente oculto no modo privacidade.')).toBeVisible();
+    await expect(page.getByText('Assistente indisponível com os valores escondidos.')).toBeVisible();
   } finally {
     release();
   }
@@ -85,5 +75,5 @@ test('modo privacidade desmonta o chat aberto e não deixa uma resposta atrasada
     key => key.startsWith('qf_conversation_') && sessionStorage.getItem(key)?.includes(text),
   ), late)).toBe(false);
   expect(chatRequests).toBe(3);
-  expect(await countAgentTransactions()).toBe(before);
+  expect(await account.countTransactions()).toBe(before);
 });

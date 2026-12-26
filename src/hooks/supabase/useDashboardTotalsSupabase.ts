@@ -4,7 +4,6 @@
 // errada. No build Firebase o hook devolve null e o painel segue com a soma local.
 import { useEffect, useState } from 'react';
 import { getSupabase } from '../../shared/api/supabase/client';
-import { DATA_BACKEND } from '../../shared/config/backend';
 import type { Centavos } from '../../shared/types/money';
 
 export interface DashboardTotals {
@@ -60,7 +59,7 @@ export function useDashboardTotals(
 ): DashboardTotals | null {
   // Guarda de qual usuário/mês é o total: trocar de mês não mostra o total do anterior.
   const [state, setState] = useState<{ key: string; totals: DashboardTotals | null } | null>(null);
-  const enabled = DATA_BACKEND === 'supabase' && !!uid;
+  const enabled = !!uid;
   const key = `${uid}|${year}-${month}`;
 
   useEffect(() => {

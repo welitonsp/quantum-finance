@@ -1,40 +1,28 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const {
-  mockCollection, mockQuery, mockWhere, mockOrderBy, mockLimit, mockGetDocs, mockLog,
-} = vi.hoisted(() => ({
-  mockCollection: vi.fn((_db: unknown, ...s: string[]) => ({ path: s.join('/') })),
-  mockQuery:      vi.fn((ref: unknown, ...clauses: unknown[]) => ({ ref, clauses })),
-  mockWhere:      vi.fn((field: string, op: string, value: unknown) => ({ _where: [field, op, value] })),
-  mockOrderBy:    vi.fn((field: string, dir: string) => ({ _orderBy: [field, dir] })),
-  mockLimit:      vi.fn((n: number) => ({ _limit: n })),
-  mockGetDocs:    vi.fn(),
-  mockLog:        vi.fn(),
+const { mockFrom, mockIs, mockGte, mockLte, mockOrder, mockLimit, mockLog } = vi.hoisted(() => ({
+  mockFrom: vi.fn(),
+  mockIs: vi.fn(),
+  mockGte: vi.fn(),
+  mockLte: vi.fn(),
+  mockOrder: vi.fn(),
+  mockLimit: vi.fn(),
+  mockLog: vi.fn(),
 }));
-
-vi.mock('firebase/firestore', () => ({
-  collection: mockCollection,
-  query:      mockQuery,
-  where:      mockWhere,
-  orderBy:    mockOrderBy,
-  limit:      mockLimit,
-  getDocs:    mockGetDocs,
-}));
-
-vi.mock('../../shared/api/firebase/index', () => ({ db: { _isMock: true } }));
 vi.mock('../../shared/lib/firebaseErrorHandling', () => ({ logSanitizedFirebaseError: mockLog }));
+vi.mock('../../shared/api/supabase/client', () => ({ getSupabase: () => ({ from: mockFrom }) }));
 
 import { findImportCandidateTransactions } from './importCandidateSearch';
 
 const VALID = { uid: 'u1', periodStart: '2026-01-01', periodEnd: '2026-01-31' };
 
-function snapshot(docs: Array<{ id: string; data: Record<string, unknown> }>) {
-  return { docs: docs.map(d => ({ id: d.id, data: () => d.data })) };
-}
-
 beforeEach(() => {
   vi.clearAllMocks();
-  mockGetDocs.mockResolvedValue(snapshot([]));
+  const query = {
+    select: vi.fn(() => query), is: mockIs, gte: mockGte, lte: mockLte, order: mockOrder, limit: mockLimit,
+  };
+  for (const step of [mockFrom, mockIs, mockGte, mockLte, mockOrder]) step.mockReturnValue(query);
+  mockLimit.mockResolvedValue({ data: [], error: null });
 });
 
 describe('findImportCandidateTransactions — guardas de entrada', () => {
@@ -49,7 +37,7 @@ describe('findImportCandidateTransactions — guardas de entrada', () => {
   ])('%s → retorna [] sem consultar', async (_label, params) => {
     const result = await findImportCandidateTransactions(params);
     expect(result).toEqual([]);
-    expect(mockGetDocs).not.toHaveBeenCalled();
+    expect(mockFrom).not.toHaveBeenCalled();
   });
 });
 
@@ -70,41 +58,37 @@ describe('findImportCandidateTransactions — resolveMaxCandidates (via limit)',
 });
 
 describe('findImportCandidateTransactions — montagem da query', () => {
-  it('usa collection users/{uid}/transactions (uid com trim) e cláusulas de data', async () => {
-    await findImportCandidateTransactions({ ...VALID, uid: '  u1  ' });
+  it('lê só lançamentos ativos do período, em ordem de data', async () => {
+    await findImportCandidateTransactions(VALID);
 
-    expect(mockCollection).toHaveBeenCalledWith(
-      { _isMock: true }, 'users', 'u1', 'transactions',
-    );
-    expect(mockWhere).toHaveBeenCalledWith('date', '>=', '2026-01-01');
-    expect(mockWhere).toHaveBeenCalledWith('date', '<=', '2026-01-31');
-    expect(mockOrderBy).toHaveBeenCalledWith('date', 'asc');
+    expect(mockFrom).toHaveBeenCalledWith('transactions');
+    expect(mockIs).toHaveBeenCalledWith('deleted_at', null);
+    expect(mockGte).toHaveBeenCalledWith('date', '2026-01-01');
+    expect(mockLte).toHaveBeenCalledWith('date', '2026-01-31');
+    expect(mockOrder).toHaveBeenCalledWith('date', { ascending: true });
   });
 });
 
-describe('findImportCandidateTransactions — mapeamento e filtro de soft-delete', () => {
-  it('mapeia docs e exclui isDeleted/deletedAt', async () => {
-    mockGetDocs.mockResolvedValue(snapshot([
-      { id: 'a', data: { description: 'Ativa', category: 'Outros' } },
-      { id: 'b', data: { description: 'Apagada flag', isDeleted: true } },
-      { id: 'c', data: { description: 'Apagada ts', deletedAt: 1710000000 } },
-      { id: 'd', data: { description: 'Ativa 2', isDeleted: false, deletedAt: null } },
-    ]));
+describe('findImportCandidateTransactions — mapeamento', () => {
+  it('converte a linha do banco em lançamento, com os centavos preservados', async () => {
+    mockLimit.mockResolvedValue({
+      data: [{ id: 'a', description: 'Ativa', category: 'Outros', value_cents: '12345', type: 'saida', date: '2026-01-10' }],
+      error: null,
+    });
 
     const result = await findImportCandidateTransactions(VALID);
 
-    expect(result.map(t => t.id)).toEqual(['a', 'd']);
-    expect(result[0]).toMatchObject({ id: 'a', description: 'Ativa', category: 'Outros' });
+    expect(result).toHaveLength(1);
+    expect(result[0]).toMatchObject({ id: 'a', description: 'Ativa', category: 'Outros', value_cents: 12345 });
   });
 });
 
 describe('findImportCandidateTransactions — erro', () => {
-  it('erro no getDocs → retorna [] e loga sanitizado', async () => {
-    mockGetDocs.mockRejectedValue(new Error('perm denied'));
+  it('erro do banco → retorna [] e loga sanitizado', async () => {
+    const failure = { message: 'perm denied' };
+    mockLimit.mockResolvedValue({ data: null, error: failure });
 
-    const result = await findImportCandidateTransactions(VALID);
-
-    expect(result).toEqual([]);
-    expect(mockLog).toHaveBeenCalledWith('import_candidate_search', expect.any(Error));
+    expect(await findImportCandidateTransactions(VALID)).toEqual([]);
+    expect(mockLog).toHaveBeenCalledWith('import_candidate_search', failure);
   });
 });

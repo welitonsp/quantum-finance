@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { expect, test } from '../helpers/app';
 import { dismissOnboardingIfPresent } from '../helpers/onboarding';
 
 /**
@@ -9,10 +9,12 @@ import { dismissOnboardingIfPresent } from '../helpers/onboarding';
 test.describe('Metas de Poupança', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/');
-    // Aguarda o dashboard carregar com o painel de metas
-    await expect(page.getByText('Metas de Poupança').first())
-      .toBeVisible({ timeout: 20_000 });
+    // Metas é uma página própria dentro de Hoje
+    const goalsTab = page.getByRole('tab', { name: 'Metas', exact: true });
+    await expect(goalsTab).toBeVisible({ timeout: 20_000 });
     await dismissOnboardingIfPresent(page);
+    await goalsTab.click();
+    await expect(page.getByText('Metas de Poupança').first()).toBeVisible();
   });
 
   test('painel de Metas é visível no Dashboard', async ({ page }) => {

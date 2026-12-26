@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed
+Substituído em 25/12/2026. Descreve o Firebase, que não faz parte do app publicado. A exclusão da conta existe e funciona no Supabase; o que fica e o que sai está no [inventário de dados](DATA_INVENTORY.md).
 
 ## Context
 

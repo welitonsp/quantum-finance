@@ -13,15 +13,18 @@ interface LiabilitySources {
   debtsReady: boolean;
   hasCards: boolean;
   cardInvoiceDateUnconfirmed?: boolean;
+  /** Bens cadastrados: sem a lista confirmada, o patrimônio sairia menor do que é. */
+  assetsStatus?: 'loading' | 'ready' | 'unavailable';
   historyCoverage: 'complete' | 'loading' | 'unavailable' | 'filtered' | 'partial';
 }
 
 /** Faturas são calculadas do histórico, exceto quando a lista confirmada de cartões está vazia. */
 export function getAccountsLiabilitiesCoverage({
   cardsLoading, cardsReady, debtsLoading, debtsReady, hasCards, historyCoverage, cardInvoiceDateUnconfirmed,
+  assetsStatus = 'ready',
 }: LiabilitySources): AccountsLiabilitiesCoverage {
-  if (cardsLoading || debtsLoading) return 'loading';
-  if (!cardsReady || !debtsReady) return 'unavailable';
+  if (cardsLoading || debtsLoading || assetsStatus === 'loading') return 'loading';
+  if (!cardsReady || !debtsReady || assetsStatus === 'unavailable') return 'unavailable';
   if (hasCards && historyCoverage === 'loading') return 'loading';
   if (hasCards && historyCoverage !== 'complete') return 'history';
   if (hasCards && cardInvoiceDateUnconfirmed) return 'payment-date';
@@ -47,6 +50,8 @@ export function computeAccountsNetWorth(
   accounts: readonly Pick<Account, 'type' | 'balance'>[],
   cardInvoiceCents = 0,
   debtsRemainingCents = 0,
+  /** Bens (casa, carro) pelo valor informado. Contam no patrimônio, não no dinheiro das contas. */
+  assetsCents = 0,
 ): AccountsNetWorth {
   let ativos = 0;
   let passivos = 0;
@@ -57,6 +62,7 @@ export function computeAccountsNetWorth(
   }
   const extras = Math.max(0, cardInvoiceCents) + Math.max(0, debtsRemainingCents);
   passivos += extras;
+  ativos += Math.max(0, assetsCents);
   return {
     totalAtivos: fromCentavos(ativos),
     totalPassivos: fromCentavos(passivos),

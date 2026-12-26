@@ -4,6 +4,7 @@ import { useId, useState } from 'react';
 import { X, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { formatBRL, toCentavos } from '../../shared/types/money';
 import type { Account } from '../../shared/types/transaction';
+import { previousMonthISO, saoPauloDate } from '../../shared/lib/reconciliationMonth';
 import {
   reconcileAccountSupabase,
   type ReconciliationResult,
@@ -14,17 +15,8 @@ interface Props {
   onClose: () => void;
 }
 
-// A RPC usa a data de Brasília mesmo quando o aparelho está em outro fuso.
-const saoPauloDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' });
-
-/** Mês anterior ao de Brasília em YYYY-MM. */
-export function previousMonthISO(today: Date = new Date()): string {
-  const y = Number(saoPauloDate.format(today).slice(0, 4));
-  const m = Number(saoPauloDate.format(today).slice(5, 7));
-  return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`;
-}
-
-function referenceDate(month: string, today: string): string | null {
+/** Data comparada pelo servidor: fim do mês, ou hoje no mês corrente. null = mês inválido. */
+export function referenceDate(month: string, today: string): string | null {
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month) || month > today.slice(0, 7)) return null;
   if (month === today.slice(0, 7)) return today;
   const start = new Date(month + '-01T00:00:00Z');

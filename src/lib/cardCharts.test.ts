@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Transaction } from '../shared/types/transaction';
 import type { Centavos } from '../shared/types/money';
 import { buildCardStatement } from './cardStatement';
-import { futureCommitments, invoiceByCategory, invoiceHistory, invoiceMonthLabel } from './cardCharts';
+import { futureCommitments, invoiceHistory, invoiceMonthLabel, valueTicks } from './cardCharts';
 
 const tx = (id: string, over: Partial<Transaction>): Transaction => ({
   id, description: `Compra ${id}`, value_cents: 10_000 as Centavos, schemaVersion: 2,
@@ -15,24 +15,6 @@ describe('cardCharts', () => {
   it('rotula a fatura pelo mês do vencimento', () => {
     expect(invoiceMonthLabel({ dueDateISO: '2027-01-10', closingDateISO: '2026-12-29' })).toBe('jan/27');
     expect(invoiceMonthLabel({ dueDateISO: null, closingDateISO: '2026-12-29' })).toBe('dez/26');
-  });
-
-  it('soma por categoria, sem estornos, e junta o excesso em "Outras"', () => {
-    const [aberta] = build([
-      tx('a', { category: 'Mercado', value_cents: 30_000 as Centavos }),
-      tx('b', { category: 'Mercado', value_cents: 5_000 as Centavos }),
-      tx('c', { category: 'Saúde', value_cents: 20_000 as Centavos }),
-      tx('d', { category: 'Lazer', value_cents: 1_000 as Centavos }),
-      tx('e', { category: 'Transporte', value_cents: 2_000 as Centavos }),
-      tx('f', { category: '', value_cents: 3_000 as Centavos }),
-      tx('g', { type: 'entrada', description: 'ESTORNO X', category: 'Mercado', value_cents: 9_999 as Centavos }),
-    ]);
-    expect(invoiceByCategory(aberta!, 4)).toEqual([
-      { category: 'Mercado', cents: 35_000 },
-      { category: 'Saúde', cents: 20_000 },
-      { category: 'Diversos', cents: 3_000 },
-      { category: 'Outras', cents: 3_000 },
-    ]);
   });
 
   it('histórico vai do mais antigo ao mais novo, sem as futuras, e mantém fatura só com pagamento', () => {
@@ -75,4 +57,11 @@ describe('cardCharts', () => {
     ]);
     expect(futureCommitments(invoices).map(p => [p.label, p.cents])).toEqual([['fev/27', 7_000], ['mar/27', 7_000]]);
   });
+});
+
+describe('valueTicks', () => {
+  it.each([
+    [0, [0, 10_000]], [100_000, [0, 25_000, 50_000, 75_000, 100_000]], [609_384, [0, 200_000, 400_000, 600_000, 800_000]],
+    [960_000, [0, 250_000, 500_000, 750_000, 1_000_000]],
+  ])('%i cobre o maior valor em passos redondos', (max, ticks) => { expect(valueTicks(max)).toEqual(ticks); });
 });

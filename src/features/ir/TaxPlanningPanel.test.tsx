@@ -9,6 +9,7 @@ const base: AnnualInput = {
   taxableIncomeCents: 12_000_000,
   withholdingCents: 1_500_000,
   officialPensionCents: 1_000_000,
+  contributesToOfficialPension: true,
   healthCents: 600_000,
   dependents: 1,
 };
@@ -37,7 +38,7 @@ describe('TaxPlanningPanel', () => {
   });
 
   it('PGBL sem previdência oficial pede o dado', () => {
-    render(<TaxPlanningPanel input={{ ...base, officialPensionCents: 0 }} />);
+    render(<TaxPlanningPanel input={{ ...base, officialPensionCents: 0, contributesToOfficialPension: false }} />);
     const item = screen.getByText('Aporte em PGBL').closest('li') as HTMLElement;
     expect(within(item).getByText('Falta dado')).toBeInTheDocument();
   });

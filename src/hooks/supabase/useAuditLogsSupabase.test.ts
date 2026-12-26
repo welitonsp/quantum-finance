@@ -21,7 +21,6 @@ const { mockLog } = vi.hoisted(() => ({ mockLog: vi.fn() }));
 
 vi.mock('../../shared/api/supabase/client', () => ({ getSupabase: () => client }));
 vi.mock('../../shared/lib/firebaseErrorHandling', () => ({ logSanitizedFirebaseError: mockLog }));
-vi.mock('../../shared/api/firebase/index', () => ({ db: {} }));
 
 import { useAuditLogs } from '../useAuditLogs';
 import {
@@ -66,6 +65,15 @@ describe('mapAuditTimelineRow', () => {
     expect(mapAuditTimelineRow(row(1, { origin: 'ai' }))).toEqual({
       id: 'tx-1', title: 'Transação: criação', subtitle: 'Compra 1 • pelo Agente',
       timestamp: Date.parse('2026-11-21T10:00:00Z'),
+    });
+  });
+
+  it('mostra a exclusão por período com quantidade e datas', () => {
+    expect(mapAuditTimelineRow(row(3, {
+      id: 'purge-3', entity: 'transaction_purges', action: 'DELETE', label: '2 lançamentos, de 01/03/2026 a 31/03/2026',
+    }))).toMatchObject({
+      title: 'Lançamentos: exclusão definitiva por período',
+      subtitle: '2 lançamentos, de 01/03/2026 a 31/03/2026',
     });
   });
 

@@ -13,6 +13,7 @@ describe('accountMove', () => {
     expect(accountMove(tx('e', { type: 'entrada' }), 'acc')?.deltaCents).toBe(10_000);
     expect(accountMove(tx('s', {}), 'acc')?.deltaCents).toBe(-10_000);
     expect(accountMove(tx('cartao', { cardId: 'c' }), 'acc')).toBeNull();
+    expect(accountMove(tx('estorno', { type: 'entrada', cardId: 'c' }), 'acc')).toBeNull();
     expect(accountMove(tx('fatura', { cardId: 'c', paidInvoiceMonth: '2026-11' }), 'acc')).toMatchObject({ kind: 'fatura', deltaCents: -10_000 });
     expect(accountMove(tx('tin', { type: 'transferencia', fromAccountId: 'b', toAccountId: 'acc' }), 'acc')?.deltaCents).toBe(10_000);
     expect(accountMove(tx('tout', { type: 'transferencia', fromAccountId: 'acc', toAccountId: 'b' }), 'acc')?.deltaCents).toBe(-10_000);

@@ -1,6 +1,6 @@
 /**
  * Usuário autenticado como o app o enxerga, independente do provedor
- * (Firebase hoje, Supabase na migração). Só o que a UI e os hooks usam:
+ * (hoje, Supabase). Só o que a UI e os hooks usam:
  * nada de tokens nem do objeto bruto do SDK.
  */
 export interface AppUser {
@@ -8,13 +8,6 @@ export interface AppUser {
   displayName: string | null;
   email: string | null;
   photoURL: string | null;
-}
-
-interface FirebaseLikeUser {
-  uid: string;
-  displayName?: string | null;
-  email?: string | null;
-  photoURL?: string | null;
 }
 
 interface SupabaseLikeUser {
@@ -25,15 +18,6 @@ interface SupabaseLikeUser {
 
 function str(value: unknown): string | null {
   return typeof value === 'string' && value.trim() !== '' ? value : null;
-}
-
-export function appUserFromFirebase(user: FirebaseLikeUser): AppUser {
-  return {
-    uid: user.uid,
-    displayName: str(user.displayName),
-    email: str(user.email),
-    photoURL: str(user.photoURL),
-  };
 }
 
 /** Google via Supabase grava nome/foto em user_metadata (full_name/name, avatar_url/picture). */

@@ -9,6 +9,7 @@ on:
 permissions:
   contents: read
 
+# O repositório é público: em falha, mostrar só arquivo e linha, nunca o conteúdo.
 jobs:
   secrets:
     name: Secret Hygiene
@@ -30,7 +31,7 @@ jobs:
           pattern="VITE_""GEMINI_API_KEY"
           matches="$(git grep -n -- "$pattern" -- ':!node_modules/**' ':!dist/**' ':!coverage/**' || true)"
           if [ -n "$matches" ]; then
-            echo "$matches"
+            echo "$matches" | cut -d: -f1,2
             echo "::error::Chave Gemini pública com prefixo VITE encontrada em arquivos versionáveis."
             exit 1
           fi
@@ -41,7 +42,7 @@ jobs:
             '(AIza[0-9A-Za-z_-]{35}|-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----|OPENAI_API_KEY|FIREBASE_PRIVATE_KEY)' \
             -- ':!node_modules/**' ':!dist/**' ':!coverage/**' ':!.github/workflows/security.yml' ':!package-lock.json' || true)"
           if [ -n "$matches" ]; then
-            echo "$matches"
+            echo "$matches" | cut -d: -f1,2
             echo "::error::Possível segredo encontrado em arquivo versionável."
             exit 1
           fi
@@ -56,7 +57,7 @@ jobs:
             '(sb_secret_[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{20,}|sk-or-v1-[A-Za-z0-9]{20,}|sk-ant-[A-Za-z0-9_-]{20,}|sk-proj-[A-Za-z0-9_-]{20,}|eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}|xox[baprs]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16})' \
             -- ':!node_modules/**' ':!dist/**' ':!coverage/**' ':!.github/workflows/security.yml' ':!package-lock.json' || true)"
           if [ -n "$matches" ]; then
-            echo "$matches" | cut -c1-120
+            echo "$matches" | cut -d: -f1,2
             echo "::error::Possível token ou chave secreta encontrado em arquivo versionável."
             exit 1
           fi

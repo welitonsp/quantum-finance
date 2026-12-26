@@ -6,7 +6,7 @@
 // Contrato de governança: NADA é gravado sem revisão humana — o usuário vê
 // os itens extraídos, ajusta preço/unidade, desmarca o que não quer e só
 // então confirma. Cada item confirmado vira uma priceObservation via a
-// callable server-trusted recordPriceObservation.
+// função do banco que registra o preço.
 
 import { useMemo, useRef, useState, type ClipboardEvent } from 'react';
 import { ClipboardPaste, X, AlertTriangle, CheckCircle2, Landmark } from 'lucide-react';
@@ -29,6 +29,8 @@ import type { ProductAliasMemory } from '../hooks/useProductAliasMemory';
 import { parseNfceClipboardHtml, parseNfceDocumentWithSource } from '../lib/nfceHtmlParser';
 import { NfceParseError, temTributos, type NfceParseResult } from '../lib/nfceParser';
 import type { SalvarTributosResultado } from '../hooks/useNfceTributos';
+import type { GuardarNotaResultado } from '../hooks/useNfceNotas';
+import type { NfceOrigem } from '../lib/nfceNote';
 
 interface Props {
   onClose: () => void;
@@ -37,6 +39,10 @@ interface Props {
   onRecordObservation: (payload: PriceObservationCreateInput) => Promise<string>;
   /** Guarda os impostos da nota para o resumo mensal (opcional). */
   onRecordTributos?: (parsed: NfceParseResult, confirmedAt: Date) => Promise<SalvarTributosResultado>;
+  /** Guarda o documento inteiro, item a item (opcional). Não cria lançamento. */
+  onRecordNota?: (parsed: NfceParseResult, origem: NfceOrigem, confirmedAt: Date) => Promise<GuardarNotaResultado>;
+  /** Chaves das notas já guardadas. */
+  notasGuardadas?: ReadonlySet<string>;
 }
 
 interface ReviewItem {
@@ -45,6 +51,7 @@ interface ReviewItem {
   productName: string;
   identity: ProductIdentity;
   quantity: string;
+  quantityConfirmed: boolean;
   unit: string;
   unitConfirmed: boolean;
   /** Preço unitário em centavos; 0 = pendente de ajuste manual. */
@@ -66,16 +73,17 @@ function mapUnidade(uCom: string): string | undefined {
   return map[key];
 }
 
-/** "2.0000"/"0,748" → string decimal enxuta ("2"/"0.748"); inválida → "1". */
-function normalizeQuantidade(raw: string): string {
+/** "2.0000"/"0,748" → string decimal enxuta ("2"/"0.748"); inválida → null, sem correspondência automática. */
+function normalizeQuantidade(raw: string): string | null {
   const normalized = raw.trim().replace(/\./g, (m, _i, s) =>
     s.includes(',') ? '' : m).replace(',', '.');
+  if (!/^\d+(?:\.\d+)?$/.test(normalized)) return null;
   try {
     const d = new Decimal(normalized);
-    if (d.isNaN() || d.lessThanOrEqualTo(0)) return '1';
+    if (!d.isFinite() || d.lessThanOrEqualTo(0)) return null;
     return d.toString();
   } catch {
-    return '1';
+    return null;
   }
 }
 
@@ -118,7 +126,7 @@ function parseManualUnitPrice(raw: string): Centavos | null {
     ? cents.toNumber() as Centavos : null;
 }
 
-export default function NfceImportPanel({ onClose, onRecordObservation, onRecordTributos, referenceHistory, aliasMemory }: Props) {
+export default function NfceImportPanel({ onClose, onRecordObservation, onRecordTributos, onRecordNota, notasGuardadas, referenceHistory, aliasMemory }: Props) {
   const [rawInput, setRawInput] = useState('');
   const [accessInput, setAccessInput] = useState('');
   const [fileLoading, setFileLoading] = useState(false);
@@ -136,6 +144,9 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
   const taxFinished = useRef(false);
+  const [origem, setOrigem] = useState<NfceOrigem>('xml');
+  const [noteSaved, setNoteSaved] = useState(false);
+  const [noteRetry, setNoteRetry] = useState(false);
   const confirmedAtRef = useRef<Date | null>(null);
   const [taxRetry, setTaxRetry] = useState(false);
   const [taxSaved, setTaxSaved] = useState(false);
@@ -157,17 +168,22 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
     confirmedAtRef.current = null;
     setTaxRetry(false);
     setTaxSaved(false);
+    setOrigem(source);
+    setNoteSaved(notasGuardadas?.has(result.chaveAcesso) ?? false);
+    setNoteRetry(false);
     setParsed(result);
     const reviewItems: ReviewItem[] = result.itens.map((item) => {
       const knownUnit = mapUnidade(item.unidade);
-      const quantity = normalizeQuantidade(item.quantidadeStr);
+      const parsedQuantity = normalizeQuantidade(item.quantidadeStr);
+      const quantity = parsedQuantity ?? '';
       return {
         include: true,
         recorded: false,
         productName: item.descricaoFiscal.slice(0, 120),
         identity: classifyProduct({ description: item.descricaoFiscal, gtin: item.ean, issuerCnpj: result.emitenteCnpj, fiscalCode: item.codigo, commercialUnit: item.unidade }),
         quantity,
-        unit: knownUnit ?? 'un',
+        quantityConfirmed: parsedQuantity !== null,
+        unit: knownUnit ?? '',
         unitConfirmed: knownUnit !== undefined,
         ...(source === 'pdf' ? { documentTotalCents: item.totalCents } : {}),
         unitPriceCents: deriveUnitPriceCents(item.valorUnitarioStr, item.totalCents, quantity, source),
@@ -317,10 +333,12 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
     included.length === 0 && alreadyRecorded > 0 && !taxSaved && !!onRecordTributos &&
     parsed !== null && temTributos(parsed.tributos)
   );
+  // Guardar a nota não depende dos preços escolhidos: o documento é um só.
+  const canSaveNote = !!onRecordNota && !noteSaved;
 
   const handleConfirm = async () => {
     if (!parsed || savingRef.current) return;
-    if (included.length === 0 && !canSaveTaxOnly) {
+    if (included.length === 0 && !canSaveTaxOnly && !canSaveNote) {
       toast.error('Nenhum item selecionado.');
       return;
     }
@@ -328,11 +346,27 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
       toast.error(`${pendingPrice} item(ns) sem preço unitário válido. Use até duas casas decimais, como 12,34 ou 12.34.`);
       return;
     }
+    if (included.some(({ item }) => !item.quantityConfirmed || !item.unitConfirmed)) {
+      toast.error('Confirme a quantidade positiva e a unidade dos itens selecionados.');
+      return;
+    }
     const confirmedAt = confirmedAtRef.current ?? new Date();
     confirmedAtRef.current = confirmedAt;
     const observedAt = nfceRecordingDate(parsed.emitidoEm, confirmedAt);
     savingRef.current = true;
     setSaving(true);
+    let noteFailed = false;
+    if (canSaveNote) {
+      try {
+        const resultado = await onRecordNota(parsed, origem, confirmedAt);
+        setNoteSaved(true);
+        if (resultado === 'guardada') toast.success('Nota guardada com todos os itens.');
+        if (resultado === 'ja_guardada') toast('Esta nota já estava guardada.');
+      } catch {
+        noteFailed = true;
+        toast.error('Não foi possível guardar a nota.');
+      }
+    }
     let taxFailed = false;
     if (!taxFinished.current && onRecordTributos && temTributos(parsed.tributos)) {
       try {
@@ -344,7 +378,7 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
         if ((taxRetry || included.length === 0) && resultado === 'salvo') toast.success('Tributos da nota registrados.');
       } catch {
         taxFailed = true;
-        toast.error('Não foi possível guardar os impostos desta nota.');
+        toast.error('Não foi possível salvar os impostos desta nota.');
       }
     }
     const store = parsed.emitenteNome.slice(0, 80);
@@ -369,9 +403,10 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
     savingRef.current = false;
     setSaving(false);
     setTaxRetry(taxFailed);
+    setNoteRetry(noteFailed);
     if (ok > 0) toast.success(`${ok} preço${ok !== 1 ? 's' : ''} registrado${ok !== 1 ? 's' : ''} de ${store}.`);
     if (failed > 0) toast.error(`${failed} item(ns) falharam — tente novamente.`);
-    if (failed === 0 && !taxFailed) onClose();
+    if (failed === 0 && !taxFailed && !noteFailed) onClose();
   };
 
   return (
@@ -432,7 +467,7 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
               {access && (
                 <>
                   {access.directConsultationUrl && (
-                    <a href={access.directConsultationUrl} target="_blank" rel="noopener noreferrer" className="mr-2 inline-block rounded-lg bg-blue-600 px-3 py-2 text-sm font-medium text-white">
+                    <a href={access.directConsultationUrl} target="_blank" rel="noopener noreferrer" className="mr-2 inline-block rounded-lg bg-quantum-accent px-3 py-2 text-sm font-medium text-[var(--q-on-accent)]">
                       Abrir nota pela chave na Sefaz
                     </a>
                   )}
@@ -486,7 +521,7 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
               <button
                 onClick={() => handleAnalyze(rawInput)}
                 disabled={busy || rawInput.trim().length === 0}
-                className="px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-sm rounded-xl font-medium"
+                className="px-4 py-2 bg-quantum-accent hover:bg-quantum-accent/90 disabled:opacity-50 text-[var(--q-on-accent)] text-sm rounded-xl font-medium"
               >
                 Analisar
               </button>
@@ -530,9 +565,18 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
                 <AlertTriangle size={12} className="mt-0.5 shrink-0" />
                 <span>
                   {alreadyRecorded === items.length ? 'Esta nota parece já ter sido importada: todos os' : `${alreadyRecorded} de ${items.length}`}
-                  {' '}itens já têm o mesmo preço gravado nesta loja e nesta data. Eles ficaram desmarcados para não repetir.
-                  {' '}Marque de novo só se for outra compra.
+                  {' '}itens já têm o mesmo preço e quantidade gravados nesta loja e nesta data. Eles ficaram desmarcados para não repetir.
+                  {' '}Essa coincidência não confirma a chave da nota. Marque de novo se for outra compra.
                 </span>
+              </p>
+            )}
+            {onRecordNota && (
+              <p className="text-xs text-quantum-muted" role="status" data-testid="nfce-guardar">
+                {noteSaved
+                  ? 'Esta nota já está guardada com todos os itens e não será repetida.'
+                  : noteRetry
+                    ? 'A nota ainda não foi guardada. Ao tentar novamente, os preços já registrados não serão repetidos.'
+                    : 'Ao confirmar, a nota inteira também fica guardada em Compras, mesmo que você desmarque preços. Ela não vira lançamento.'}
               </p>
             )}
             {taxRetry && (
@@ -563,13 +607,16 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
                   )}
                   {item.recorded && <p className="pl-6 text-xs text-quantum-muted">Preço já registrado.</p>}
                   {item.include && !item.recorded && item.unitConfirmed && (
-                    <PriorPriceNote observation={references.get(nfcePriceKey(item.productName, item.unit))} />
+                    <PriorPriceNote observation={references.get(nfcePriceKey(item.productName, item.unit))} currentCents={item.unitPriceCents} />
                   )}
                   {item.include && !item.recorded && item.documentTotalCents !== undefined && (
                     <p className="pl-6 text-xs text-quantum-muted">
                       Total do item no PDF: {formatBRL(item.documentTotalCents)}.
                       {item.unitPriceCents <= 0 ? ' Confira o preço unitário antes de continuar.' : ''}
                     </p>
+                  )}
+                  {item.include && !item.recorded && (!item.quantityConfirmed || !item.unitConfirmed) && (
+                    <p className="pl-6 text-xs text-amber-400" role="status">Confira a quantidade e a unidade antes de registrar este item.</p>
                   )}
                   {item.include && !item.recorded && (
                     <fieldset disabled={saving} className="grid grid-cols-3 gap-2 pl-6">
@@ -593,7 +640,12 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
                           type="text"
                           inputMode="decimal"
                           value={item.quantity}
-                          onChange={(e) => updateItem(i, { quantity: e.target.value })}
+                          onChange={(e) => {
+                            const raw = e.target.value;
+                            const valid = /^\d+(?:[.,]\d+)?$/.test(raw) && Number.isFinite(Number(raw.replace(',', '.'))) && Number(raw.replace(',', '.')) > 0;
+                            updateItem(i, { quantity: raw, quantityConfirmed: valid });
+                          }}
+                          aria-invalid={!item.quantityConfirmed}
                           className="w-full mt-1 bg-quantum-bg border border-quantum-border rounded-lg px-2 py-1.5 text-sm font-mono text-quantum-fg focus:outline-none focus:border-blue-500"
                         />
                       </label>
@@ -601,9 +653,11 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
                         Unidade
                         <select
                           value={item.unit}
-                          onChange={(e) => updateItem(i, { unit: e.target.value, unitConfirmed: true })}
+                          onChange={(e) => updateItem(i, { unit: e.target.value, unitConfirmed: e.target.value !== '' })}
+                          aria-invalid={!item.unitConfirmed}
                           className="w-full mt-1 bg-quantum-bg border border-quantum-border rounded-lg px-2 py-1.5 text-sm text-quantum-fg focus:outline-none focus:border-blue-500"
                         >
+                          <option value="">Confirme a unidade</option>
                           {UNIT_OPTIONS.map((u) => <option key={u} value={u}>{u}</option>)}
                         </select>
                       </label>
@@ -623,11 +677,12 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
               </button>
               <button
                 onClick={() => void handleConfirm()}
-                disabled={saving || (included.length === 0 && !canSaveTaxOnly)}
+                disabled={saving || (included.length === 0 && !canSaveTaxOnly && !canSaveNote)}
                 className="flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-sm rounded-xl font-medium"
               >
                 <CheckCircle2 size={16} />
                 {saving ? 'A registrar…' : included.length === 0 && canRetryTax ? 'Tentar tributos novamente'
+                  : included.length === 0 && canSaveNote ? 'Guardar só a nota'
                   : included.length === 0 && canSaveTaxOnly ? 'Registrar só os impostos'
                   : `Registrar ${included.length} preço${included.length !== 1 ? 's' : ''}`}
               </button>
@@ -676,17 +731,24 @@ function TributosResumo({ parsed }: { parsed: NfceParseResult }) {
           {ibsCents !== null && <> IBS <span className="font-mono text-quantum-fg">{formatBRL(ibsCents)}</span></>}
         </p>
       )}
-      <p className="text-[11px] text-quantum-muted/80">Valores informados pela loja na nota fiscal.</p>
+      <p className="text-xs text-quantum-muted/80">Valores informados pela loja na nota fiscal.</p>
     </div>
   );
 }
 
-function PriorPriceNote({ observation }: { observation: PriceObservation | undefined }) {
+function PriorPriceNote({ observation, currentCents }: { observation: PriceObservation | undefined; currentCents: number }) {
   if (!observation) return null;
   const date = observation.observedAt.split('-').reverse().join('/');
+  const difference = Number.isSafeInteger(currentCents) && currentCents > 0
+    ? currentCents - observation.unitPriceCents : null;
   return (
     <p className="pl-6 text-xs text-quantum-muted">
       Referência no histórico carregado: {formatBRL(observation.unitPriceCents)} por {observation.unit}, em {date}, para o mesmo nome de loja.
+      {difference !== null && (
+        <span className="block">
+          {difference === 0 ? 'Mesmo preço unitário.' : `${formatBRL(Math.abs(difference))} ${difference > 0 ? 'mais caro' : 'mais barato'} por ${observation.unit} que a referência.`}
+        </span>
+      )}
     </p>
   );
 }

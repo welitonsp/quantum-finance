@@ -7,7 +7,6 @@ import type { UserCategory } from '../../../shared/schemas/categorySchemas';
 import { fromCentavos } from '../../../shared/types/money';
 import { annotateRiskScores } from '../../../utils/riskScore';
 import {
-  calculateRunningBalances,
   getTransactionAbsCentavos,
   isIncome as checkIncome,
   isExpense as checkExpense,
@@ -267,12 +266,6 @@ export function useTransactionFilters(
     return { count: filtered.length, ...totals };
   }, [filtered]);
 
-  // ── Saldo acumulado ───────────────────────────────────────────────────────
-  const runningBalances = useMemo(
-    () => calculateRunningBalances(filtered),
-    [filtered],
-  );
-
   // ── Entradas para o virtualizador ─────────────────────────────────────────
   const virtualRowEntries = useMemo<VirtualRowEntry[]>(() => {
     const rows: VirtualRowEntry[] = [];
@@ -422,7 +415,6 @@ export function useTransactionFilters(
     filtered,
     groups,
     stats,
-    runningBalances,
     virtualRowEntries,
     useVirtualList,
     catCounts,

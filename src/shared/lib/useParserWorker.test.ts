@@ -1,5 +1,6 @@
 import { renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { FILE_TOO_LARGE, MAX_IMPORT_BYTES } from './importLimits';
 import { useParserWorker } from './useParserWorker';
 
 const workers = vi.hoisted(() => {
@@ -74,6 +75,17 @@ describe('leitura assíncrona de arquivos de importação', () => {
       error: 'Colunas não identificadas', ...metadata,
     } });
     await resultCheck;
+  });
+
+  it('recusa arquivo acima do limite sem ler nem enviar ao leitor', async () => {
+    const { result, worker } = open();
+    const read = vi.fn();
+    const file = Object.defineProperties(new File([], 'enorme.pdf'), {
+      size: { value: MAX_IMPORT_BYTES + 1 }, arrayBuffer: { value: read },
+    });
+    await expect(result.current.parseFile(file)).rejects.toMatchObject({ code: FILE_TOO_LARGE });
+    expect(read).not.toHaveBeenCalled();
+    expect(worker.postMessage).not.toHaveBeenCalled();
   });
 
   it('encerra a leitura pendente ao desmontar, mesmo antes de o arquivo ser lido', async () => {

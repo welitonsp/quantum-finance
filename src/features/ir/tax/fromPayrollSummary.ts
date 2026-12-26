@@ -17,6 +17,8 @@ import type { AnnualInput } from './taxEngine';
 export interface PayrollTaxPrefill {
   input: AnnualInput;
   missingData: string[];
+  /** Outras fontes salvas no mesmo ano, que não entraram nestes valores. */
+  otherSources?: number;
   ipasgoCents?: number;
   monthsToCheck?: number[];
 }
@@ -37,7 +39,6 @@ export function prefillFromPayrollSummary(summary: AnnualTaxSummary): PayrollTax
   const plans = summary.rows.filter(row => row.type === 'health' && /\bIPASGO\b/i.test(row.description));
   const ipasgo = plans.reduce((total, row) => total + BigInt(row.value), 0n);
   if (coverage && coverage.months < 12) missingData.push(`Apenas ${coverage.months} de 12 meses salvos. Confira o informe anual da fonte.`);
-  if (coverage && coverage.sources > 1) missingData.push('Somente a fonte selecionada foi incluída. Confira os informes das demais fontes.');
   if (summary.income.pending !== 0n || summary.pendingIncome > 0) {
     missingData.push('Há rendimentos da ficha ainda sem classificação (tributável ou isento): ficaram fora da base.');
   }
@@ -54,6 +55,8 @@ export function prefillFromPayrollSummary(summary: AnnualTaxSummary): PayrollTax
       unclassifiedIncomeCents: cents(summary.income.pending, 'rendimentos a revisar'),
       taxableIncomeCents: cents(summary.income.taxable, 'rendimentos tributáveis'),
       withholdingCents: cents(d.withheld, 'imposto retido'),
+      // A ficha agrega regimes diferentes, inclusive o SPSM. O titular confirma a condição.
+      contributesToOfficialPension: false,
       officialPensionCents: cents(d.officialPension, 'previdência oficial'),
       privatePensionCents: cents(d.privatePension, 'previdência complementar'),
       healthCents: cents(d.health, 'saúde'),
@@ -64,6 +67,7 @@ export function prefillFromPayrollSummary(summary: AnnualTaxSummary): PayrollTax
       },
     },
     missingData, monthsToCheck,
+    ...(coverage && coverage.sources > 1 ? { otherSources: coverage.sources - 1 } : {}),
     ...(plans.length && ipasgo >= 0n && ipasgo <= BigInt(Number.MAX_SAFE_INTEGER) ? { ipasgoCents: Number(ipasgo) } : {}),
   };
 }

@@ -32,10 +32,18 @@ describe('referência anterior de preço da NFC-e', () => {
 });
 
 describe('itens já gravados da mesma nota', () => {
-  const item = { productName: 'CAFÉ 500 G', unit: 'un', unitPriceCents: 1900 };
+  const item = { productName: 'CAFÉ 500 G', unit: 'un', unitPriceCents: 1900, quantity: '1', unitConfirmed: true, quantityConfirmed: true };
   it('cada observação cobre um item só, com mesma loja, dia, unidade e preço', () => {
     expect(matchAlreadyRecorded([observation], 'MERCADO FICTICIO', '2026-11-20', [item, item])).toEqual([true, false]);
     expect(matchAlreadyRecorded([observation, { ...observation, id: 'x' }], 'Mercado Fictício', '2026-11-20', [item, item])).toEqual([true, true]);
+  });
+  it('não desmarca compras de quantidades diferentes, unidades desconhecidas ou quantidades inválidas', () => {
+    expect(matchAlreadyRecorded([observation], observation.store, '2026-11-20', [
+      { ...item, quantity: '02' }, { ...item, unitConfirmed: false },
+      { ...item, quantityConfirmed: false }, { ...item, quantity: '0' },
+      { ...item, quantity: '01,00' },
+    ])).toEqual([false, false, false, false, true]);
+    expect(matchAlreadyRecorded([observation, observation], observation.store, '2026-11-20', [item, item])).toEqual([true, false]);
   });
   it('não marca com outro preço, unidade, loja, dia ou sem emissão', () => {
     expect(matchAlreadyRecorded([observation], observation.store, '2026-11-20', [{ ...item, unitPriceCents: 1901 }])).toEqual([false]);

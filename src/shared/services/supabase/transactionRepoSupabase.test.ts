@@ -233,6 +233,8 @@ describe('transactionRepoSupabase', () => {
     const res = await repo.saveAllTransactions('u1', [ofx('F1', 15232), ofx('F2', 999)]);
     expect(res).toEqual({ added: 1, duplicates: 1, invalid: 0 });
     expect(calls).toContainEqual({ op: 'in', args: ['fit_id', ['F1', 'F2']] });
+    // Excluídos não contam como repetidos: a tela já perguntou.
+    expect(calls.filter(c => c.op === 'is' && c.args[0] === 'deleted_at')).toHaveLength(2);
     const inserted = calls.find(c => c.op === 'insert')!.args[0] as Array<Record<string, unknown>>;
     expect(inserted.map(r => r['fit_id'])).toEqual(['F2']);
   });
@@ -453,6 +455,21 @@ describe('transactionGatewaySupabase', () => {
     vi.useRealTimers();
     await flush();
     expect(pages).toHaveLength(3);
+  });
+
+  it('gravação desta aba recarrega a lista mesmo sem evento em tempo real', async () => {
+    const pages: unknown[] = [];
+    const stop = gateway.subscribeWindow('u1', {}, p => pages.push(p), () => {});
+    await flush();
+    vi.useFakeTimers();
+    await repo.softDeleteTransactionWithHistory('u1', 't1');
+    await vi.advanceTimersByTimeAsync(REALTIME_DEBOUNCE_MS);
+    expect(pages).toHaveLength(2);
+    stop();
+    await repo.softDeleteTransactionWithHistory('u1', 't1');
+    await vi.advanceTimersByTimeAsync(REALTIME_DEBOUNCE_MS);
+    vi.useRealTimers();
+    expect(pages).toHaveLength(2);
   });
 
   it('erro na janela vai para onError', async () => {

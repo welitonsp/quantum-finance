@@ -20,7 +20,8 @@ describe('Campos explícitos dos recibos', () => {
   it('destaca diferença de um centavo e dia incorreto', () => {
     expect(checkReceipt(receipt.replace('15/03', '16/03').replace(',00', ',01'), row).issues).toHaveLength(2);
   });
-  it.each([' Paciente: Ana Outra', ' Valor pago 200,00', ' Pago em 20/04/2026', ' Reembolso', ' Cancelado'])('revisa campo adicional %s', extra => {
+  it.each([' Paciente: Ana Outra', ' Valor pago 200,00', ' Pago em 20/04/2026', ' Reembolso', ' Cancelado',
+    ' Estornos', ' Devoluções', ' Cancelamentos', ' Canceladas'])('revisa campo adicional %s', extra => {
     expect(checkReceipt(receipt + extra, row).issues.length).toBeGreaterThan(0);
   });
   it('não reaproveita beneficiário entre homônimos já atribuídos a pessoas distintas', () => {
@@ -34,12 +35,26 @@ describe('Campos explícitos dos recibos', () => {
   });
 });
 
-it('sinaliza material na mesma cobrança do ensino e evita sugestão automática', () => {
-  const check = checkReceipt(receipt.replace('Paciente', 'Aluno') + ' Ensino fundamental e material escolar', { ...row, kind: 'education' });
+it.each(['material escolar', 'materiais escolares', 'transportes escolares', 'uniformes', 'cursos de idiomas',
+  'cursos de inglês', 'curso de idioma', 'aulas particulares'])('sinaliza %s na mesma cobrança do ensino', item => {
+  const check = checkReceipt(receipt.replace('Paciente', 'Aluno') + ' Ensino fundamental e ' + item, { ...row, kind: 'education' });
   expect(check.screening).toContain('Separe material');
   expect(check.needsItemization).toBe(true);
   expect(check.issues.length).toBeGreaterThan(0);
 });
-it('mantém conta médica com medicamentos para conferência', () => {
-  expect(checkReceipt(receipt + ' Consulta médica e medicamentos', row).screening).toContain('hospitalar');
+it.each(['medicamentos', 'farmácias', 'reembolsos'])('mantém conta médica com %s para conferência', item => {
+  const check = checkReceipt(receipt + ' Consulta médica e ' + item, row);
+  expect(check.screening).toContain('hospitalar');
+  expect(check.needsItemization).toBe(true);
+});
+
+it.each([
+  { description: 'Consulta médica sem discriminação dos itens', kind: 'health' as const },
+  { description: 'Ensino fundamental com despesas não detalhadas', kind: 'education' as const },
+  { description: 'Consulta médica sem detalhamento.', kind: 'health' as const },
+])('prioriza o aviso de falta de detalhamento em $description', ({ description, kind }) => {
+  const text = kind === 'education' ? receipt.replace('Paciente', 'Aluno') : receipt;
+  const check = checkReceipt(text + ' ' + description, { ...row, kind });
+  expect(check.needsItemization).toBe(true);
+  expect(check.issues.length).toBeGreaterThan(0);
 });

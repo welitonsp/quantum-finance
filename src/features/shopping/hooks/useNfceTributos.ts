@@ -1,12 +1,10 @@
 // Impostos das compras (tabela public.nfce_tributos, só no Supabase).
 // Guarda, por nota fiscal, os impostos que a PRÓPRIA NFC-e informa
 // (aproximados da Lei 12.741/2012, IBS e CBS) e soma por mês. Nada é estimado.
-// No build Firebase (legado) o recurso fica desligado: lista vazia, sem gravação.
 import { useCallback, useMemo } from 'react';
 import Decimal from 'decimal.js';
 import { getSupabase } from '../../../shared/api/supabase/client';
 import { logSanitizedFirebaseError } from '../../../shared/lib/firebaseErrorHandling';
-import { DATA_BACKEND } from '../../../shared/config/backend';
 import type { Centavos } from '../../../shared/types/money';
 import { centsFromBigint } from '../../../hooks/supabase/useAccountsSupabase';
 import { useSupabaseTable } from '../../../hooks/supabase/useSupabaseTable';
@@ -155,10 +153,5 @@ function useNfceTributosSupabase(uid: string): UseNfceTributosReturn {
   return { registros, resumoMensal, loading, salvar };
 }
 
-function useNfceTributosDesligado(): UseNfceTributosReturn {
-  const salvar = useCallback(async (): Promise<SalvarTributosResultado> => 'indisponivel', []);
-  return { registros: [], resumoMensal: [], loading: false, salvar };
-}
-
 export const useNfceTributos: (uid: string) => UseNfceTributosReturn =
-  DATA_BACKEND === 'supabase' ? useNfceTributosSupabase : useNfceTributosDesligado;
+  useNfceTributosSupabase;
