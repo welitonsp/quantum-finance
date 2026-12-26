@@ -503,6 +503,11 @@ describe('tributação mínima de altas rendas (Lei 9.250/1995, art. 16-A)', () 
     const r = high({ highIncome: { excludedIncomeCents: 30_000_000, ...none } });
     expect(r.best?.minimumTax).toBeNull();
     expect(r.status).toBe('complete');
+    // Com retenção informada, o motor aguarda conferência sem antecipar a restituição.
+    const retained = high({ highIncome: { ...none, excludedIncomeCents: 30_000_000, dividendWithholdingCents: 1_000_000 } });
+    expect(retained).toMatchObject({ status: 'partial', projectedTaxDueCents: 0, projectedRefundCents: 275_566 });
+    expect(retained.best?.minimumTax).toBeNull();
+    expect(retained.missingData.some(item => item.includes('não entrou no saldo'))).toBe(true);
     const above = high({ highIncome: { excludedIncomeCents: 29_999_999, ...none } });
     expect(above.best?.minimumTax).toMatchObject({ baseCents: 60_000_001, additionalCents: 0 });
   });

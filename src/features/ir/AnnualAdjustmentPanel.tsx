@@ -192,7 +192,9 @@ function AnnualForm({ history, prefill, uid = '', syncDependents = false, calend
   const minimumLimit = rulesFor(calendarYear)?.annual.minimumTax?.aboveCents ?? null;
   const totalIncome = parsed.input.taxableIncomeCents + (parsed.input.otherIncomeCents ?? 0) +
     (parsed.input.unclassifiedIncomeCents ?? 0) + (parsed.input.exclusive?.decimoCents ?? 0);
-  const highIncomeYear = minimumLimit !== null && totalIncome > minimumLimit;
+  // Campos preenchidos ainda podem gerar pendências após reduzir a renda.
+  const showHighIncome = minimumLimit !== null && (totalIncome > minimumLimit || highIncomeChecked ||
+    [fields.excluded, fields.definitiveTax, fields.dividendTax].some(value => value !== ''));
   const minimum = result?.best?.minimumTax ?? null;
   const applyStatement = (target: number, values: PayerTotals) => {
     const text = {
@@ -264,7 +266,7 @@ function AnnualForm({ history, prefill, uid = '', syncDependents = false, calend
         <p role="status" className="text-sm text-[var(--q-badge-warning-fg)]">{result.warnings.join(' ')}</p>
       )}
 
-      {highIncomeYear && (
+      {showHighIncome && (
         <fieldset className="space-y-3 rounded-xl border border-quantum-border p-4">
           <legend className="px-1 text-sm font-semibold text-quantum-fg">Tributação mínima de altas rendas</legend>
           <p className="text-sm text-quantum-fgMuted">
