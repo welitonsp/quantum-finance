@@ -60,7 +60,7 @@ test('IR · confere os informes de duas fontes e soma as duas', async ({ page, c
   await first.getByRole('button', { name: 'Adicionar esta fonte' }).click();
   await expect(first.getByRole('status')).toContainText('Confere com a tela.');
   await expect(page.getByText('Soma das 2 fontes')).toContainText('98.000,00');
-  for (const width of [390, 1366, 1920]) {
+  for (const width of [320, 390, 768, 1280, 1366, 1920]) {
     await page.setViewportSize({ width, height: 900 });
     if (process.env.QF_SHOTS) { await first.scrollIntoViewIfNeeded(); await page.screenshot({ path: `${process.env.QF_SHOTS}/ir-${width}.png` }); }
     expect(await first.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
@@ -84,7 +84,7 @@ test('IR · altas rendas: calcula o imposto mínimo depois da conferência', asy
   await box.getByLabel(/Conferi o que fica fora/).check();
   await expect(box.getByRole('status')).toContainText('27.755,66');
   await expect(page.getByText('Imposto a pagar estimado', { exact: true }).locator('..')).toContainText('15.000,00');
-  for (const width of [390, 1366, 1920]) {
+  for (const width of [320, 390, 768, 1280, 1366, 1920]) {
     await page.setViewportSize({ width, height: 900 });
     if (process.env.QF_SHOTS) { await box.scrollIntoViewIfNeeded(); await page.screenshot({ path: `${process.env.QF_SHOTS}/altas-${width}.png` }); }
     expect(await box.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
