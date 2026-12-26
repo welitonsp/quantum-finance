@@ -109,3 +109,13 @@ it.each([
   expect(candidate?.status === 'NOT_SUPPORTED').toBe(blocked);
   if (blocked) expect(candidate?.savingsCents).toBe(0);
 });
+
+it('não recomenda declarar separado quando os dois cenários empatam', () => {
+  const candidate = planTaxes({
+    base: { calendarYear: 2026, taxableIncomeCents: 0, withholdingCents: 0 },
+    dependentCandidates: [{ label: 'Teste', taxableIncomeCents: 0, otherIncomeCents: 0, withholdingCents: 0 }],
+  }).find(r => r.id === 'dependente-0');
+  expect(candidate).toMatchObject({
+    title: 'Teste: mesmo imposto nos dois cenários', status: 'NO_BENEFIT', savingsCents: 0,
+  });
+});

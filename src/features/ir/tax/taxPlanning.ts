@@ -128,7 +128,7 @@ function dependentRecommendation(base: AnnualInput, baseResult: AnnualResult, c:
     ...(c.healthCents ? { healthCents: c.healthCents } : {}),
     ...(education ? { educationByPersonCents: [education] } : {}),
   });
-  if (joint.status !== 'complete' || separate.status !== 'complete' || !joint.best || !separate.best) {
+  if (baseResult.status !== 'complete' || joint.status !== 'complete' || separate.status !== 'complete' || !joint.best || !separate.best) {
     return {
       id: `dependente-${i}`, title: 'Comparação de dependente indisponível',
       status: 'NOT_SUPPORTED', savingsCents: 0, outlayCents: 0, netBenefitCents: 0, deadline: null,
@@ -143,7 +143,7 @@ function dependentRecommendation(base: AnnualInput, baseResult: AnnualResult, c:
   const name = c.label.trim() || `Pessoa ${i + 1}`;
   return {
     id: `dependente-${i}`,
-    title: include ? `Declarar ${name} como dependente` : `${name}: declarar separado`,
+    title: diff === 0 ? `${name}: mesmo imposto nos dois cenários` : include ? `Declarar ${name} como dependente` : `${name}: declarar separado`,
     status: diff === 0 ? 'NO_BENEFIT' : 'ELIGIBLE',
     savingsCents: Math.abs(diff),
     outlayCents: 0,
