@@ -1,68 +1,39 @@
-# Quantum Finance — E2E Tests (Playwright)
+# Testes E2E (Playwright)
 
-## Pré-requisitos
+Os testes abrem o app de produção (`vite build`) no navegador, contra um Supabase
+local descartável com as migrations do repositório. Não usam Docker, projeto
+vinculado, segredo nem dado real.
 
-1. **Java/JDK 11+** instalado (para o Firebase Emulator)
-2. **Firebase CLI** instalado globalmente: `npm install -g firebase-tools`
-3. **Playwright browsers**: `npx playwright install chromium`
+## Rodar
 
-## Executar os testes
-
-### Passo 1 — Iniciar os emuladores Firebase
 ```bash
-firebase emulators:start --only auth,firestore
-```
-
-### Passo 2 — Executar os testes (em outro terminal)
-```bash
+npx playwright install chromium           # só na primeira vez
+bash e2e/local-supabase/start.sh          # sobe o banco (cerca de 12 s depois do primeiro download)
 npm run test:e2e
+bash e2e/local-supabase/start.sh stop     # para e apaga
 ```
 
-### Ver relatório HTML após os testes
-```bash
-npm run test:e2e:report
-```
+- Um arquivo só: `npm run test:e2e -- e2e/tests/05-goals-panel.spec.ts`
+- Modo interativo: `npm run test:e2e:ui`. Relatório: `npm run test:e2e:report`
+- Para usar um Chromium já instalado: `QF_CHROMIUM=/caminho/do/chromium`
 
-### Modo interativo (debug)
-```bash
-npm run test:e2e:ui
-```
+## Como funciona
 
-## Estrutura
+- `helpers/app.ts`: cada teste recebe uma conta nova (`account`), já com login e
+  autenticador confirmados, e a apaga no fim. `account.seedTransactions(...)`,
+  `account.seedAccount(...)` e `account.rows(...)` gravam e conferem o banco.
+- `mockAi(page, resposta)` responde no lugar da função `quantum-ai`. Nenhum teste
+  chama um provedor de IA.
+- `helpers/stack.ts` lê o endereço do banco local e recusa qualquer outro.
+- `helpers/onboarding.ts` fecha o assistente de primeira experiência.
 
-```
-e2e/
-├── helpers/
-│   ├── auth.ts        # Helper de autenticação (auto-login anônimo via emulator)
-│   └── emulator.ts    # Helpers para limpar dados do emulator entre testes
-├── tests/
-│   ├── 01-smoke.spec.ts            # App carrega, sidebar, navegação
-│   ├── 02-transaction-create.spec.ts  # Criação manual de transação
-│   ├── 03-transaction-filters.spec.ts # Filtros Todas/Entradas/Saídas/Transferências
-│   ├── 04-import-csv.spec.ts          # Upload e preview de CSV
-│   └── 05-goals-panel.spec.ts         # Metas de poupança: criar, progresso
-└── README.md
-```
+## O que cobre
 
-## Como funciona a autenticação nos testes
+| Onde | O quê |
+|---|---|
+| `tests/` | telas e fluxos: lançamentos, filtros, CSV e PDF, metas, agente com confirmação, celular, exportar e restaurar, contas a pagar, isolamento entre contas, remuneração, compras, IR e largura de todas as telas |
+| `local-supabase/mfa.mjs`, `mfa-ui.mjs` | inscrição e login com autenticador |
+| `local-supabase/core-flow.mjs` | criar, importar e excluir, e histórico com 20 mil lançamentos |
 
-Os testes rodam com `VITE_USE_EMULATOR=true`. Isso faz o app:
-1. Conectar ao Firebase Auth Emulator (porta 9099) em vez do Firebase real
-2. Quando não há usuário logado, chama `signInAnonymously()` automaticamente
-3. Dados são isolados no emulator e não afetam produção
-
-## CI/CD
-
-Para rodar em CI, adicione ao workflow:
-```yaml
-- name: Start Firebase Emulators
-  run: firebase emulators:start --only auth,firestore &
-  
-- name: Wait for emulators
-  run: npx wait-on http://127.0.0.1:9099 http://127.0.0.1:8080
-
-- name: Run E2E tests
-  run: npm run test:e2e
-  env:
-    CI: true
-```
+`tests/` roda no job "E2E Tests (Playwright)" de `ci.yml`; `local-supabase/*.mjs`, em
+`supabase-mfa-local.yml`.

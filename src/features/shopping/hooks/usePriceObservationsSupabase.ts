@@ -58,7 +58,7 @@ export function usePriceObservationsSupabase(uid: string): UsePriceObservationsR
     useSupabaseTable<PriceObservationRow, PriceObservation>(uid, PRICE_OPTIONS);
 
   const addObservation = useCallback(async (payload: PriceObservationCreateInput): Promise<string> => {
-    if (!uid) throw new Error('Utilizador não autenticado.');
+    if (!uid) throw new Error('Usuário não autenticado.');
     const parsed = priceObservationCreateSchema.parse({
       ...payload,
       productName: normalizeProductName(payload.productName),

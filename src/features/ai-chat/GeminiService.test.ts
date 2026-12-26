@@ -1,9 +1,6 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import type { Transaction } from '../../shared/types/transaction';
 import type { Centavos } from '../../shared/types/money';
-
-vi.mock('firebase/functions', () => ({ httpsCallable: vi.fn(() => vi.fn()) }));
-vi.mock('../../shared/api/firebase/index', () => ({ functions: {} }));
 
 const { GeminiService } = await import('./GeminiService');
 

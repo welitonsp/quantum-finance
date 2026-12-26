@@ -32,7 +32,6 @@ const { mockLog } = vi.hoisted(() => ({ mockLog: vi.fn() }));
 
 vi.mock('../../api/supabase/client', () => ({ getSupabase: () => client, createSupabaseForAccessToken: (token: string) => bind(token) }));
 vi.mock('../../lib/firebaseErrorHandling', () => ({ logSanitizedFirebaseError: mockLog }));
-vi.mock('../../api/firebase/index', () => ({ db: {} }));
 
 import { getUserConsentsSupabase, saveUserConsentsSupabase } from './userConsentsSupabase';
 import { useAiConsentSupabase } from '../../../hooks/supabase/useAiConsentSupabase';

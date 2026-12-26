@@ -1,12 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
-import {
-  collection, doc, addDoc, updateDoc, deleteDoc,
-  onSnapshot, query, orderBy, serverTimestamp,
-} from 'firebase/firestore';
-import { db } from '../shared/api/firebase/index';
-import { logSanitizedFirebaseError } from '../shared/lib/firebaseErrorHandling';
 import { todayLocalISO } from '../shared/lib/txDate';
-import { DATA_BACKEND } from '../shared/config/backend';
 import { useChallengeStoreSupabase } from './supabase/useChallengesSupabase';
 
 export interface Challenge {
@@ -51,63 +43,8 @@ export interface ChallengeStore {
   deleteChallenge: (challengeId: string) => Promise<void>;
 }
 
-function useChallengesFirebase(uid: string): ChallengeStore {
-  const [challenges, setChallenges] = useState<Challenge[]>([]);
-  const [loading, setLoading]       = useState(true);
-
-  useEffect(() => {
-    if (!uid) { setLoading(false); return; }
-    const col = collection(db, 'users', uid, 'challenges');
-    const q   = query(col, orderBy('createdAt', 'desc'));
-    const unsub = onSnapshot(
-      q,
-      snap => {
-        setChallenges(
-          snap.docs.map(d => ({ id: d.id, ...d.data() } as Challenge)),
-        );
-        setLoading(false);
-      },
-      err => {
-        logSanitizedFirebaseError('challenges_load', err);
-        setLoading(false);
-      },
-    );
-    return unsub;
-  }, [uid]);
-
-  const createChallenge = useCallback(async (input: CreateChallengeInput) => {
-    if (!uid) return;
-    const { startDate: today, endDate } = challengeDates(input.deadlineDays);
-    await addDoc(collection(db, 'users', uid, 'challenges'), {
-      category:      input.category,
-      targetPct:     input.targetPct,
-      baselineCents: input.baselineCents,
-      deadlineDays:  input.deadlineDays,
-      startDate:     today,
-      endDate,
-      xp:            0,
-      status:        'active',
-      schemaVersion: 1,
-      createdAt:     serverTimestamp(),
-    });
-  }, [uid]);
-
-  const updateXP = useCallback(async (challengeId: string, newXP: number, status: Challenge['status']) => {
-    if (!uid) return;
-    await updateDoc(doc(db, 'users', uid, 'challenges', challengeId), { xp: newXP, status });
-  }, [uid]);
-
-  const deleteChallenge = useCallback(async (challengeId: string) => {
-    if (!uid) return;
-    await deleteDoc(doc(db, 'users', uid, 'challenges', challengeId));
-  }, [uid]);
-
-  return { challenges, loading, createChallenge, updateXP, deleteChallenge };
-}
-
-/** Firebase ou Supabase, escolhido no build (VITE_AUTH_PROVIDER). */
 export const useChallenges: (uid: string) => ChallengeStore =
-  DATA_BACKEND === 'supabase' ? useChallengeStoreSupabase : useChallengesFirebase;
+  useChallengeStoreSupabase;
 
 // ─── XP milestone computation ────────────────────────────────────────────────
 

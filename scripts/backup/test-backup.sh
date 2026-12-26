@@ -6,7 +6,7 @@ root=$(cd "$(dirname "$0")/../.." && pwd)
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
 mkdir -m 700 "$tmp/bin" "$tmp/gnupg" "$tmp/work" "$tmp/remote" "$tmp/restore"
-unset QF_BACKUP_VERIFY_DB_URL QF_BACKUP_DEST QF_BACKUP_CA_FILE QF_BACKUP_PG_IMAGE
+unset QF_BACKUP_VERIFY_DB_URL QF_BACKUP_DEST QF_BACKUP_CA_FILE QF_BACKUP_PG_IMAGE QF_BACKUP_PASSPHRASE_FILE QF_BACKUP_RETENTION_DAYS
 export GNUPGHOME="$tmp/gnupg" FAKE_REMOTE="$tmp/remote"
 gpg --batch --passphrase '' --quick-generate-key 'QF Synthetic Test <fixture@example.invalid>' rsa2048 encr 1d >/dev/null 2>&1
 export QF_BACKUP_RECIPIENT=$(gpg --batch --with-colons --list-keys | awk -F: '$1=="fpr" {print $10;exit}')
@@ -34,6 +34,7 @@ set -euo pipefail
 case "$1" in
   copyto) [[ "$2" == --immutable ]]; cp "$3" "$FAKE_REMOTE/$(basename "$4")";;
   cat) if [[ "${FAKE_CORRUPT:-0}" == 1 && "$2" == *.gpg ]]; then printf corrupted; else cat "$FAKE_REMOTE/$(basename "$2")"; fi;;
+  delete) printf '%s\n' "$*" >"$FAKE_REMOTE/.delete-args";;
   *) exit 1;;
 esac
 STUB
@@ -68,6 +69,24 @@ if QF_BACKUP_VERIFY_DB_URL='postgresql://u:p@127.0.0.1/postgres?host=db.example.
 if QF_BACKUP_DB_URL='postgresql://u:p@127.0.0.1/postgres?hostaddr=192.0.2.1' bash "$root/scripts/backup/backup.sh" --execute; then echo 'Host override in source accepted'; exit 1; fi
 if bash "$root/scripts/backup/restore-check.sh" "$tmp/restore" 'postgresql://u:p@localhost:5432/postgres?service=prod'; then echo 'Host override accepted by restore check'; exit 1; fi
 # Relative working directory is resolved before the script changes directory.
+# Passphrase mode (no GPG key pair) with retention on the rclone destination.
+printf '%s\n' 'correct horse battery staple fixture' >"$tmp/pass"
+chmod 600 "$tmp/pass"
+rm -f "$FAKE_REMOTE"/*
+QF_BACKUP_RECIPIENT='' QF_BACKUP_PASSPHRASE_FILE="$tmp/pass" QF_BACKUP_RETENTION_DAYS=30 bash "$root/scripts/backup/backup.sh" --execute
+grep -q -- '--min-age 30d' "$FAKE_REMOTE/.delete-args"
+archives=("$FAKE_REMOTE/"*.gpg)
+[[ ${#archives[@]} == 1 ]]
+if grep -aq 'SYNTHETIC_FIXTURE' "${archives[0]}"; then echo 'Plaintext leaked (passphrase)'; exit 1; fi
+mkdir -m 700 "$tmp/restore-pass"
+gpg --batch --pinentry-mode loopback --passphrase-file "$tmp/pass" --decrypt "${archives[0]}" 2>/dev/null | tar -xzf - -C "$tmp/restore-pass"
+(cd "$tmp/restore-pass"; sha256sum -c SHA256SUMS >/dev/null)
+printf '%s\n' 'wrong passphrase for fixture!!' >"$tmp/wrong"
+if gpg --batch --pinentry-mode loopback --passphrase-file "$tmp/wrong" --decrypt "${archives[0]}" >/dev/null 2>&1; then echo 'Wrong passphrase accepted'; exit 1; fi
+printf '%s\n' 'short' >"$tmp/short"; chmod 600 "$tmp/short"
+if QF_BACKUP_RECIPIENT='' QF_BACKUP_PASSPHRASE_FILE="$tmp/short" bash "$root/scripts/backup/backup.sh" --execute; then echo 'Short passphrase accepted'; exit 1; fi
+if QF_BACKUP_PASSPHRASE_FILE="$tmp/pass" bash "$root/scripts/backup/backup.sh" --execute; then echo 'Recipient and passphrase together accepted'; exit 1; fi
+if QF_BACKUP_DEST="dir:$tmp/out" QF_BACKUP_RETENTION_DAYS=30 bash "$root/scripts/backup/backup.sh" --execute; then echo 'Retention outside rclone accepted'; exit 1; fi
 (cd "$tmp" && QF_BACKUP_WORKDIR=work QF_BACKUP_DEST="dir:$tmp/out" bash "$root/scripts/backup/backup.sh" --execute)
 [[ -z "$(find "$tmp/work" -mindepth 1 -maxdepth 1 -type d -print)" ]]
-echo 'PASS: dry-run, TLS, encryption/decryption, checksums, dump failure, remote corruption, local destination, host overrides, relative workdir, guards, cleanup.'
+echo 'PASS: dry-run, TLS, encryption/decryption, checksums, dump failure, remote corruption, local destination, host overrides, relative workdir, passphrase, retention, guards, cleanup.'

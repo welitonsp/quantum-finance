@@ -1,0 +1,92 @@
+import { expect, test } from '../helpers/app';
+import { dismissOnboardingIfPresent } from '../helpers/onboarding';
+
+// Valores fictícios. Vetores A26-16 e A25-02 de docs/tax/TEST-VECTORS.md.
+test('IR · soma duas fontes pagadoras e troca as regras pelo ano escolhido', async ({ page }) => {
+  await page.goto('/');
+  await dismissOnboardingIfPresent(page);
+  await page.getByRole('button', { name: 'Remuneração', exact: true }).first().click();
+  await page.getByRole('tab', { name: 'Imposto de Renda' }).click();
+
+  const main = page.getByLabel('Rendimentos tributáveis no ano (sem o 13º)');
+  await main.fill('48.000,00');
+  await page.getByRole('button', { name: 'Adicionar outra fonte pagadora' }).click();
+  await expect(page.getByLabel('Nome da fonte (opcional)')).toBeFocused();
+  await page.getByLabel('Rendimentos tributáveis (sem o 13º)', { exact: true }).fill('48.000,00');
+  await expect(page.getByText('Imposto a pagar estimado', { exact: true }).locator('..')).toContainText('10.644,34');
+
+  const year = page.getByLabel('Ano dos rendimentos');
+  await year.selectOption('2025');
+  await expect(main).toHaveValue('');
+  await main.fill('60.000,00');
+  await expect(page.getByText('Imposto a pagar estimado', { exact: true }).locator('..')).toContainText('2.745,03');
+
+  await year.selectOption('2027');
+  await main.fill('60.000,00');
+  await expect(page.getByRole('alert').filter({ hasText: 'ainda não publicou a tabela' })).toBeVisible();
+  await expect(page.getByText('Imposto devido no ano')).toHaveCount(0);
+});
+
+const statement = (id: string, taxable: string, withheld: string) => `<body style="font:11px sans-serif">
+<p>MINISTÉRIO DA FAZENDA</p><p>Comprovante de Rendimentos Pagos e de Imposto sobre a Renda Retido na Fonte</p><p>Exercício de 2027 Ano-calendário de 2026</p>
+${[['1. Fonte Pagadora Pessoa Jurídica ou Pessoa Física'], [`CNPJ/CPF ${id}`], ['2. Pessoa Física Beneficiária dos Rendimentos'], ['CPF 000.000.000-00'],
+    ['3. Rendimentos Tributáveis, Deduções e Imposto sobre a Renda Retido na Fonte', 'Valores em reais'], ['1. Total dos rendimentos (inclusive férias)', taxable],
+    ['2. Contribuição previdenciária oficial', '0,00'], ['3. Contribuição a entidades de previdência complementar e a fundos (Fapi)', '0,00'],
+    ['4. Pensão alimentícia', '0,00'], ['5. Imposto sobre a renda retido na fonte', withheld],
+    ['4. Rendimentos Isentos e Não Tributáveis', 'Valores em reais'], ['1. Parcela isenta', '0,00'],
+    ['5. Rendimentos Sujeitos à Tributação Exclusiva', 'Valores em reais'], ['1. Décimo terceiro salário', '0,00'],
+    ['2. Imposto sobre a renda retido na fonte sobre 13º salário', '0,00'], ['3. Outros', '0,00'],
+    ['6. Rendimentos Recebidos Acumuladamente'], ['7. Informações Complementares'], ['8. Responsável pelas Informações']]
+    .map(([l, v = '']) => `<div style="display:flex;justify-content:space-between"><span>${l}</span><span>${v}</span></div>`).join('')}</body>`;
+
+test('IR · confere os informes de duas fontes e soma as duas', async ({ page, context }) => {
+  const files = [];
+  for (const [id, taxable, withheld] of [['11.111.111/0001-11', '50.000,00', '100,00'], ['22.222.222/0001-22', '48.000,00', '0,00']] as const) {
+    const paper = await context.newPage();
+    await paper.setContent(statement(id, taxable, withheld));
+    files.push({ name: `${id.slice(0, 2)}.pdf`, mimeType: 'application/pdf', buffer: await paper.pdf() });
+    await paper.close();
+  }
+  await page.goto('/');
+  await dismissOnboardingIfPresent(page);
+  await page.getByRole('button', { name: 'Remuneração', exact: true }).first().click();
+  await page.getByRole('tab', { name: 'Imposto de Renda' }).click();
+  await page.getByLabel('Rendimentos tributáveis no ano (sem o 13º)').fill('48.000,00');
+  await page.getByLabel('Conferir com os informes em PDF').setInputFiles(files);
+
+  const first = page.getByRole('region', { name: 'Informe da fonte 11.111.111/0001-11' });
+  const second = page.getByRole('region', { name: 'Informe da fonte 22.222.222/0001-22' });
+  await expect(second.getByRole('status')).toContainText('Confere com a tela.');
+  await first.getByRole('button', { name: 'Adicionar esta fonte' }).click();
+  await expect(first.getByRole('status')).toContainText('Confere com a tela.');
+  await expect(page.getByText('Soma das 2 fontes')).toContainText('98.000,00');
+  for (const width of [390, 1366, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    if (process.env.QF_SHOTS) { await first.scrollIntoViewIfNeeded(); await page.screenshot({ path: `${process.env.QF_SHOTS}/ir-${width}.png` }); }
+    expect(await first.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  }
+  await page.getByLabel('Conferir com os informes em PDF').setInputFiles(files[0]!);
+  await expect(page.getByText(/Já há um informe desta fonte/)).toBeVisible();
+});
+
+test('IR · altas rendas: calcula o imposto mínimo depois da conferência', async ({ page }) => {
+  await page.goto('/');
+  await dismissOnboardingIfPresent(page);
+  await page.getByRole('button', { name: 'Remuneração', exact: true }).first().click();
+  await page.getByRole('tab', { name: 'Imposto de Renda' }).click();
+  await page.getByLabel('Rendimentos tributáveis no ano (sem o 13º)').fill('120.000,00');
+  await page.getByLabel('Imposto retido na fonte (sem o do 13º)').fill('20.000,00');
+  await page.getByText('3. Outras deduções, 13º e pagamentos antecipados').click();
+  await page.getByLabel(/^Outros rendimentos isentos/).fill('780.000,00');
+  const box = page.getByRole('group', { name: 'Tributação mínima de altas rendas' });
+  await expect(page.getByText('Imposto devido no ano')).toHaveCount(0);
+  await box.getByLabel('Retenção de 10% sobre dividendos').fill('10.000,00');
+  await box.getByLabel(/Conferi o que fica fora/).check();
+  await expect(box.getByRole('status')).toContainText('27.755,66');
+  await expect(page.getByText('Imposto a pagar estimado', { exact: true }).locator('..')).toContainText('15.000,00');
+  for (const width of [390, 1366, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    if (process.env.QF_SHOTS) { await box.scrollIntoViewIfNeeded(); await page.screenshot({ path: `${process.env.QF_SHOTS}/altas-${width}.png` }); }
+    expect(await box.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  }
+});

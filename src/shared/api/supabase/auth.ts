@@ -4,7 +4,7 @@ import { checkPwnedPassword, type PwnedCheckResult } from '../../lib/pwnedPasswo
 import { logSanitizedFirebaseError } from '../../lib/firebaseErrorHandling';
 
 /**
- * Login no Supabase (migração Firebase → Supabase, etapa 3).
+ * Login no Supabase.
  *
  * Google ou e-mail e senha + TOTP opcional.
  * - Google via OAuth com redirect (PKCE). Popup não existe no Supabase.
@@ -135,6 +135,24 @@ export async function signOut(client: SupabaseClient = getSupabase()): Promise<v
   if (error) fail('sign_out_failed');
 }
 
+/** Encerra a sessão em todos os outros aparelhos; esta continua aberta. */
+export async function signOutOtherSessions(client: SupabaseClient = getSupabase()): Promise<void> {
+  const { error } = await client.auth.signOut({ scope: 'others' });
+  if (error) fail('sign_out_failed');
+}
+
+/** Depois deste prazo sem digitar o código do autenticador, a sessão pede o código de novo. */
+export const MFA_MAX_AGE_DAYS = 30;
+
+function mfaExpired(methods: readonly unknown[], now: number): boolean {
+  const times = methods.flatMap((m) => {
+    const entry = m as { method?: unknown; timestamp?: unknown } | null;
+    return entry?.method === 'totp' && typeof entry.timestamp === 'number' ? [entry.timestamp] : [];
+  });
+  // Sem horário no token não há prazo a conferir; o aal2 já foi exigido.
+  return times.length > 0 && now / 1000 - Math.max(...times) > MFA_MAX_AGE_DAYS * 86_400;
+}
+
 /** Decide a etapa do login a partir da sessão e do nível de garantia (AAL). */
 export async function resolveAuthStage(
   session: Session | null,
@@ -152,6 +170,7 @@ export async function resolveAuthStage(
   // Verificação em duas etapas obrigatória (decisão do dono, 04/12/2026):
   // sem fator verificado a sessão fica em aal1 e o app pede o cadastro.
   if (data.currentLevel !== 'aal2') return { kind: 'needs_enrollment', user: session.user };
+  if (mfaExpired(data.currentAuthenticationMethods ?? [], Date.now())) return { kind: 'needs_mfa', user: session.user };
   return { kind: 'signed_in', user: session.user };
 }
 

@@ -46,7 +46,7 @@ export default function CardLimitStrip({ card, todayISO }: { card: CreditCardWit
           <>
             <p className="flex items-baseline justify-between gap-2">
               <span className={`font-mono text-sm font-semibold ${lvl.text}`}>{info.usedPct}%</span>
-              <span className={`text-[11px] font-semibold ${lvl.text}`}>{lvl.label}</span>
+              <span className={`text-xs font-semibold ${lvl.text}`}>{lvl.label}</span>
             </p>
             <div
               className="h-2 w-full rounded-full bg-quantum-bg"
@@ -58,12 +58,12 @@ export default function CardLimitStrip({ card, todayISO }: { card: CreditCardWit
             >
               <div className={`h-2 rounded-full ${lvl.bar}`} style={{ width: `${Math.min(100, Math.max(info.usedPct, info.usedCents > 0 ? 2 : 0))}%` }} />
             </div>
-            <p className="text-[11px] text-quantum-fgMuted">
+            <p className="text-xs text-quantum-fgMuted">
               {brl(info.usedCents)} de {brl(info.limitCents)}, com as parcelas futuras. Livre: {brl(info.availableCents)}.
             </p>
           </>
         ) : (
-          <p className="text-[11px] text-quantum-fgMuted">Cadastre o limite do cartão para ver o uso.</p>
+          <p className="text-xs text-quantum-fgMuted">Cadastre o limite do cartão para ver o uso.</p>
         )}
       </div>
 
@@ -84,7 +84,7 @@ export default function CardLimitStrip({ card, todayISO }: { card: CreditCardWit
           <ShoppingBag className="h-3.5 w-3.5 text-blue-400" aria-hidden="true" /> Melhor dia de compra
         </p>
         <p className="font-mono text-sm font-semibold text-quantum-fg">Dia {info.bestDay}</p>
-        <p className="text-[11px] text-quantum-fgMuted">
+        <p className="text-xs text-quantum-fgMuted">
           Comprando a partir de {diaMes(info.closingDateISO)}, a compra só vence em {dataBR(info.bestDayDueISO)}.
         </p>
       </div>

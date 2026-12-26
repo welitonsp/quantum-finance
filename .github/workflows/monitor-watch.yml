@@ -1,0 +1,76 @@
+name: Vigia das verificações automáticas
+# Avisa quando um monitor agendado deixa de rodar. Também roda a cada publicação
+# na main, para não depender só do agendador do GitHub.
+on:
+  schedule:
+    - cron: '41 9,21 * * *'
+  push:
+    branches: [main]
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'scripts/monitor/**'
+      - '.github/workflows/monitor-watch.yml'
+permissions:
+  contents: read
+concurrency:
+  group: monitor-watch-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
+jobs:
+  self-test:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - run: node scripts/monitor/check-freshness.mjs --self-test
+      - name: Conferir agora (sem abrir aviso)
+        run: node scripts/monitor/check-freshness.mjs
+  watch:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TITLE: 'Verificação automática parada'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - name: Conferir a última execução de cada monitor
+        id: check
+        continue-on-error: true
+        run: node scripts/monitor/check-freshness.mjs "$RUNNER_TEMP/report.md"
+      - name: Abrir ou fechar o aviso
+        env:
+          OUTCOME: ${{ steps.check.outcome }}
+        run: |
+          open="$(gh api "repos/$GH_REPO/issues?state=open&creator=github-actions%5Bbot%5D&per_page=100" \
+            --jq "[.[] | select(.title == env.TITLE) | .number][0] // empty")"
+          if [ "$OUTCOME" = failure ] && [ -s "$RUNNER_TEMP/report.md" ]; then
+            if [ -z "$open" ]; then
+              gh issue create --title "$TITLE" --body-file "$RUNNER_TEMP/report.md" --assignee "$GITHUB_REPOSITORY_OWNER"
+            fi
+          elif [ "$OUTCOME" = success ] && [ -n "$open" ]; then
+            gh issue close "$open" --comment 'As verificações voltaram a rodar no prazo.'
+          fi
+      - name: Marcar a execução como falha
+        if: steps.check.outcome == 'failure'
+        run: exit 1

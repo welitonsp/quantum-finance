@@ -49,7 +49,7 @@ export default function TagInput({ tags, onChange, disabled = false }: Props) {
             return (
               <li
                 key={tag}
-                className="inline-flex items-center gap-1 rounded-md border border-quantum-border bg-quantum-bgSecondary px-2 py-0.5 text-[11px] font-semibold text-quantum-fg"
+                className="inline-flex items-center gap-1 rounded-md border border-quantum-border bg-quantum-bgSecondary px-2 py-0.5 text-xs font-semibold text-quantum-fg"
               >
                 #{tag}
                 {!locked && (
@@ -92,7 +92,7 @@ export default function TagInput({ tags, onChange, disabled = false }: Props) {
         onBlur={() => { if (draft.trim()) commit(draft); }}
         className="input-quantum w-full disabled:opacity-60"
       />
-      <p id={hintId} className="text-[11px] text-quantum-fgMuted">
+      <p id={hintId} className="text-xs text-quantum-fgMuted">
         {message || 'Aperte Enter para acrescentar. A busca da Movimentação também encontra pelas etiquetas.'}
       </p>
     </div>

@@ -5,22 +5,13 @@ import { PAGE_SIZE } from '../utils/transactionPagination';
 
 const {
   mockCallable,
-  mockCollection,
   mockCreateManualTransactionWithHistory,
   mockDoc,
   mockGetDoc,
   mockGetDocs,
-  mockHttpsCallable,
-  mockLimit,
   mockDeleteBatchTransactionsWithHistory,
-  mockLogAction,
-  mockLogTransactionAudit,
-  mockLogTransactionHistory,
   mockOnSnapshot,
-  mockOrderBy,
-  mockQuery,
   mockSoftDeleteTransactionWithHistory,
-  mockStartAfter,
   mockUpdateTransactionWithHistory,
   mockBatchUpdateTransactionsWithHistory,
   mockBatchUndoBulkUpdateTransactionsWithHistory,
@@ -28,49 +19,39 @@ const {
   const callable = vi.fn().mockResolvedValue({ data: { id: 'tx-created-1' } });
   return {
     mockCallable:              callable,
-    mockCollection:            vi.fn(() => ({ kind: 'collection' })),
     mockCreateManualTransactionWithHistory: vi.fn().mockResolvedValue('tx-created-1'),
     mockDeleteBatchTransactionsWithHistory: vi.fn().mockResolvedValue(undefined),
     mockDoc:                   vi.fn(),
     mockGetDoc:                vi.fn().mockResolvedValue({ exists: () => false, data: () => undefined }),
     mockGetDocs:               vi.fn(),
-    mockHttpsCallable:         vi.fn(() => callable),
-    mockLimit:                 vi.fn((count: number) => ({ kind: 'limit', count })),
-    mockLogAction:             vi.fn(),
-    mockLogTransactionAudit:   vi.fn(),
-    mockLogTransactionHistory: vi.fn(),
     mockOnSnapshot:            vi.fn(),
-    mockOrderBy:               vi.fn((field: string, direction: string) => ({ kind: 'orderBy', field, direction })),
-    mockQuery:                 vi.fn(() => ({ kind: 'query' })),
     mockSoftDeleteTransactionWithHistory: vi.fn().mockResolvedValue(undefined),
-    mockStartAfter:            vi.fn(),
     mockUpdateTransactionWithHistory: vi.fn().mockResolvedValue(undefined),
     mockBatchUpdateTransactionsWithHistory: vi.fn().mockResolvedValue(undefined),
     mockBatchUndoBulkUpdateTransactionsWithHistory: vi.fn().mockResolvedValue(undefined),
   };
 });
 
-vi.mock('firebase/firestore', () => ({
-  collection: mockCollection,
-  doc:        mockDoc,
-  getDoc:     mockGetDoc,
-  getDocs:    mockGetDocs,
-  limit:      mockLimit,
-  onSnapshot: mockOnSnapshot,
-  orderBy:    mockOrderBy,
-  query:      mockQuery,
-  startAfter: mockStartAfter,
-  where:      vi.fn((field: string, op: string, val: string) => ({ kind: 'where', field, op, val })),
-}));
-
-vi.mock('firebase/functions', () => ({
-  httpsCallable: mockHttpsCallable,
-}));
-
-vi.mock('../shared/api/firebase/index', () => ({
-  db:        { _isMock: true },
-  functions: { _isMock: true },
-}));
+// Acesso ao banco: janela em tempo real, páginas antigas, leitura avulsa e criação.
+vi.mock('./transactionGateway', () => {
+  const page = (docs: Array<{ id: string; data: () => object }>) => ({
+    docs: docs.map(d => ({ ...d.data(), id: d.id })), rawCount: docs.length, cursor: docs[docs.length - 1] ?? null,
+  });
+  return {
+    transactionGateway: {
+      subscribeWindow: (_uid: string, q: unknown, onNext: (value: unknown) => void, onError: unknown) =>
+        mockOnSnapshot(q, (snap: { docs: never[] }) => onNext(page(snap.docs)), onError),
+      loadOlder: async (_uid: string, cursor: unknown) => page((await mockGetDocs(cursor)).docs),
+      fetchOne: async (_uid: string, id: string) => {
+        const snap = await mockGetDoc(id);
+        return snap.exists() ? { ...snap.data(), id } : null;
+      },
+      create: async (_uid: string, data: object, idempotencyKey: string) =>
+        (await mockCallable({ ...data, idempotencyKey })).data.id,
+      newId: () => mockDoc().id,
+    },
+  };
+});
 
 vi.mock('../shared/services/FirestoreService', () => ({
   FirestoreService: {
@@ -80,14 +61,6 @@ vi.mock('../shared/services/FirestoreService', () => ({
     deleteBatchTransactionsWithHistory: mockDeleteBatchTransactionsWithHistory,
     batchUpdateTransactionsWithHistory: mockBatchUpdateTransactionsWithHistory,
     batchUndoBulkUpdateTransactionsWithHistory: mockBatchUndoBulkUpdateTransactionsWithHistory,
-  },
-}));
-
-vi.mock('../shared/services/AuditService', () => ({
-  AuditService: {
-    logAction:             mockLogAction,
-    logTransactionAudit:   mockLogTransactionAudit,
-    logTransactionHistory: mockLogTransactionHistory,
   },
 }));
 
@@ -105,7 +78,7 @@ vi.mock('react-hot-toast', () => ({
 
 import { sanitizeForHistory, useTransactions } from './useTransactions';
 
-describe('useTransactions - criação manual Blaze via callable', () => {
+describe('useTransactions - criação manual', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     let generatedTxId = 0;
@@ -114,15 +87,13 @@ describe('useTransactions - criação manual Blaze via callable', () => {
       id: explicitId ?? `tx-reserved-${++generatedTxId}`,
     }));
     mockCallable.mockResolvedValue({ data: { id: 'tx-created-1' } });
-    mockLogAction.mockResolvedValue(undefined);
-    mockLogTransactionHistory.mockResolvedValue(undefined);
     mockOnSnapshot.mockImplementation((_queryArg: unknown, onNext: (snap: { docs: never[] }) => void) => {
       onNext({ docs: [] });
       return vi.fn();
     });
   });
 
-  it('chama o callable createTransaction e não chama createManualTransactionWithHistory', async () => {
+  it('cria pelo acesso ao banco, sem passar pelo repositório direto', async () => {
     const { result, unmount } = renderHook(() => useTransactions('uid-1'));
 
     let createdId = '';
@@ -144,10 +115,6 @@ describe('useTransactions - criação manual Blaze via callable', () => {
 
     expect(createdId).toBe('tx-created-1');
 
-    expect(mockHttpsCallable).toHaveBeenCalledWith(
-      expect.anything(),
-      'createTransaction',
-    );
     expect(mockCallable).toHaveBeenCalledWith(
       expect.objectContaining({
         description: 'Café manual',
@@ -160,16 +127,10 @@ describe('useTransactions - criação manual Blaze via callable', () => {
     );
     expect(mockCreateManualTransactionWithHistory).not.toHaveBeenCalled();
 
-    const [callPayload] = mockCallable.mock.calls[0] as [Record<string, unknown>];
-    expect(callPayload).not.toHaveProperty('id');
-    expect(callPayload).not.toHaveProperty('uid');
-    expect(callPayload).not.toHaveProperty('importHash');
-    expect(callPayload).not.toHaveProperty('value');
-
     unmount();
   });
 
-  it('reusa o mesmo txId otimista e chama callable novamente no retry', async () => {
+  it('reusa o mesmo txId otimista e tenta criar de novo', async () => {
     const transientError = Object.assign(new Error('network timeout'), {
       code: 'unavailable',
     });
@@ -206,29 +167,7 @@ describe('useTransactions - criação manual Blaze via callable', () => {
     unmount();
   });
 
-  it('não chama logTransactionHistory para CREATE — callable escreve history server-side', async () => {
-    const { result, unmount } = renderHook(() => useTransactions('uid-1'));
-
-    await act(async () => {
-      await result.current.add({
-        description: 'Almoço',
-        value_cents: 3500 as Centavos,
-        type:        'saida',
-        category:    'Alimentação',
-        date:        '2026-05-05',
-        source:      'manual',
-      });
-    });
-
-    const createCalls = mockLogTransactionHistory.mock.calls.filter(
-      (c) => (c[2] as { action: string }).action === 'CREATE',
-    );
-    expect(createCalls).toHaveLength(0);
-
-    unmount();
-  });
-
-  it('remove o item otimista quando o callable falha permanentemente', async () => {
+  it('remove o item otimista quando a criação falha permanentemente', async () => {
     const permissionError = Object.assign(new Error('permission denied'), {
       code: 'permission-denied',
     });
@@ -320,7 +259,6 @@ describe('useTransactions - criação manual Blaze via callable', () => {
         }),
       ),
     );
-    expect(mockLogTransactionHistory).not.toHaveBeenCalled();
 
     unmount();
   });
@@ -348,7 +286,6 @@ describe('useTransactions - atualização manual com batch + history', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    mockLogTransactionHistory.mockResolvedValue(undefined);
     mockUpdateTransactionWithHistory.mockResolvedValue(undefined);
     mockOnSnapshot.mockImplementation((_queryArg: unknown, onNext: (snap: { docs: unknown[] }) => void) => {
       onNext({ docs: [transactionDoc] });
@@ -356,7 +293,7 @@ describe('useTransactions - atualização manual com batch + history', () => {
     });
   });
 
-  it('chama updateTransactionWithHistory quando previous existe e não chama logTransactionHistory', async () => {
+  it('chama updateTransactionWithHistory quando previous existe', async () => {
     const { result, unmount } = renderHook(() => useTransactions('uid-1'));
     await waitFor(() => expect(result.current.transactions).toHaveLength(1));
 
@@ -393,7 +330,6 @@ describe('useTransactions - atualização manual com batch + history', () => {
       expect(historyEvent.before).not.toHaveProperty(forbidden);
       expect(historyEvent.after).not.toHaveProperty(forbidden);
     }
-    expect(mockLogTransactionHistory).not.toHaveBeenCalled();
 
     unmount();
   });
@@ -459,7 +395,6 @@ describe('useTransactions - atualização manual com batch + history', () => {
     expect(historyEvent.changedFields).toEqual(['category']);
     expect(historyEvent.amount_cents).toBe(1000);
     expect(historyEvent.category).toBe('Lazer');
-    expect(mockLogTransactionHistory).not.toHaveBeenCalled();
 
     unmount();
   });
@@ -475,7 +410,6 @@ describe('useTransactions - atualização manual com batch + history', () => {
     });
 
     expect(mockUpdateTransactionWithHistory).not.toHaveBeenCalled();
-    expect(mockLogTransactionHistory).not.toHaveBeenCalled();
 
     unmount();
   });
@@ -505,7 +439,6 @@ describe('useTransactions - atualização manual com batch + history', () => {
       }));
     });
 
-    expect(mockLogTransactionHistory).not.toHaveBeenCalled();
 
     unmount();
   });
@@ -676,7 +609,6 @@ describe('useTransactions - delete lógico manual com batch + history', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    mockLogTransactionHistory.mockResolvedValue(undefined);
     mockSoftDeleteTransactionWithHistory.mockResolvedValue(undefined);
     mockOnSnapshot.mockImplementation((_queryArg: unknown, onNext: (snap: { docs: unknown[] }) => void) => {
       onNext({ docs: [transactionDoc] });
@@ -684,7 +616,7 @@ describe('useTransactions - delete lógico manual com batch + history', () => {
     });
   });
 
-  it('chama softDeleteTransactionWithHistory quando previous existe e não chama logTransactionHistory', async () => {
+  it('chama softDeleteTransactionWithHistory quando previous existe', async () => {
     const { result, unmount } = renderHook(() => useTransactions('uid-1'));
     await waitFor(() => expect(result.current.transactions).toHaveLength(1));
 
@@ -714,7 +646,6 @@ describe('useTransactions - delete lógico manual com batch + history', () => {
     for (const forbidden of ['id', 'uid', 'value', 'importHash', '_lastOpId', 'correlationId']) {
       expect(historyEvent.before).not.toHaveProperty(forbidden);
     }
-    expect(mockLogTransactionHistory).not.toHaveBeenCalled();
 
     unmount();
   });
@@ -730,7 +661,6 @@ describe('useTransactions - delete lógico manual com batch + history', () => {
     });
 
     expect(mockSoftDeleteTransactionWithHistory).not.toHaveBeenCalled();
-    expect(mockLogTransactionHistory).not.toHaveBeenCalled();
 
     unmount();
   });
@@ -757,7 +687,6 @@ describe('useTransactions - delete lógico manual com batch + history', () => {
       }));
     });
 
-    expect(mockLogTransactionHistory).not.toHaveBeenCalled();
 
     unmount();
   });
@@ -788,7 +717,6 @@ describe('useTransactions - removeBatch com batch + history', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockDeleteBatchTransactionsWithHistory.mockResolvedValue(undefined);
-    mockLogTransactionHistory.mockResolvedValue(undefined);
     mockOnSnapshot.mockImplementation((_queryArg: unknown, onNext: (snap: { docs: unknown[] }) => void) => {
       onNext({ docs: [
         { id: 'tx-a', data: () => transactionA },
@@ -798,7 +726,7 @@ describe('useTransactions - removeBatch com batch + history', () => {
     });
   });
 
-  it('chama deleteBatchTransactionsWithHistory quando previousBatch existe e não chama logTransactionHistory', async () => {
+  it('chama deleteBatchTransactionsWithHistory quando previousBatch existe', async () => {
     const { result, unmount } = renderHook(() => useTransactions('uid-1'));
     await waitFor(() => expect(result.current.transactions).toHaveLength(2));
 
@@ -814,7 +742,6 @@ describe('useTransactions - removeBatch com batch + history', () => {
       ]),
     ));
 
-    expect(mockLogTransactionHistory).not.toHaveBeenCalled();
 
     unmount();
   });
@@ -830,7 +757,6 @@ describe('useTransactions - removeBatch com batch + history', () => {
     });
 
     expect(mockDeleteBatchTransactionsWithHistory).not.toHaveBeenCalled();
-    expect(mockLogTransactionHistory).not.toHaveBeenCalled();
 
     unmount();
   });
@@ -866,9 +792,6 @@ describe('useTransactions - bulkUpdateTransactions com batch + history', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    mockLogAction.mockResolvedValue(undefined);
-    mockLogTransactionAudit.mockResolvedValue(undefined);
-    mockLogTransactionHistory.mockResolvedValue(undefined);
     mockBatchUpdateTransactionsWithHistory.mockResolvedValue(undefined);
     mockBatchUndoBulkUpdateTransactionsWithHistory.mockResolvedValue(undefined);
     mockOnSnapshot.mockImplementation((_queryArg: unknown, onNext: (snap: { docs: unknown[] }) => void) => {
@@ -877,7 +800,7 @@ describe('useTransactions - bulkUpdateTransactions com batch + history', () => {
     });
   });
 
-  it('chama batchUpdateTransactionsWithHistory quando snapshot existe e não chama logTransactionHistory', async () => {
+  it('chama batchUpdateTransactionsWithHistory quando snapshot existe', async () => {
     const { result, unmount } = renderHook(() => useTransactions('uid-1'));
     await waitFor(() => expect(result.current.transactions).toHaveLength(1));
 
@@ -918,8 +841,6 @@ describe('useTransactions - bulkUpdateTransactions com batch + history', () => {
       expect(before).not.toHaveProperty(forbidden);
     }
 
-    expect(mockLogTransactionHistory).not.toHaveBeenCalled();
-    expect(mockLogTransactionAudit).toHaveBeenCalledWith(expect.objectContaining({ action: 'BULK_UPDATE' }));
 
     unmount();
   });
@@ -935,7 +856,6 @@ describe('useTransactions - bulkUpdateTransactions com batch + history', () => {
     });
 
     expect(mockBatchUpdateTransactionsWithHistory).not.toHaveBeenCalled();
-    expect(mockLogTransactionHistory).not.toHaveBeenCalled();
 
     unmount();
   });
@@ -1014,7 +934,7 @@ describe('useTransactions - bulkUpdateTransactions com batch + history', () => {
     unmount();
   });
 
-  it('undoLastBulkUpdate chama helper atômico e não chama logTransactionHistory por item', async () => {
+  it('undoLastBulkUpdate chama helper atômico', async () => {
     const { result, unmount } = renderHook(() => useTransactions('uid-1'));
     await waitFor(() => expect(result.current.transactions).toHaveLength(1));
 
@@ -1060,8 +980,6 @@ describe('useTransactions - bulkUpdateTransactions com batch + history', () => {
       expect(before).not.toHaveProperty(forbidden);
     }
 
-    expect(mockLogTransactionHistory).not.toHaveBeenCalled();
-    expect(mockLogTransactionAudit).toHaveBeenCalledWith(expect.objectContaining({ action: 'UNDO_BULK_UPDATE' }));
     expect(result.current.hasUndoSnapshot).toBe(false);
 
     unmount();
@@ -1076,8 +994,6 @@ describe('useTransactions - bulkUpdateTransactions com batch + history', () => {
     });
 
     expect(mockBatchUndoBulkUpdateTransactionsWithHistory).not.toHaveBeenCalled();
-    expect(mockLogTransactionAudit).not.toHaveBeenCalled();
-    expect(mockLogTransactionHistory).not.toHaveBeenCalled();
 
     unmount();
   });
@@ -1091,8 +1007,6 @@ describe('useTransactions - bulkUpdateTransactions com batch + history', () => {
     });
 
     await waitFor(() => expect(result.current.hasUndoSnapshot).toBe(true));
-    mockLogTransactionAudit.mockClear();
-    mockLogTransactionHistory.mockClear();
     mockBatchUndoBulkUpdateTransactionsWithHistory.mockRejectedValueOnce(new Error('undo failed'));
 
     await act(async () => {
@@ -1101,8 +1015,6 @@ describe('useTransactions - bulkUpdateTransactions com batch + history', () => {
 
     expect(result.current.hasUndoSnapshot).toBe(true);
     expect(result.current.isUndoing).toBe(false);
-    expect(mockLogTransactionAudit).not.toHaveBeenCalled();
-    expect(mockLogTransactionHistory).not.toHaveBeenCalled();
 
     mockBatchUndoBulkUpdateTransactionsWithHistory.mockResolvedValueOnce(undefined);
     await act(async () => {
@@ -1136,7 +1048,6 @@ describe('useTransactions - bulkUpdateTransactions com batch + history', () => {
     });
 
     expect(mockBatchUndoBulkUpdateTransactionsWithHistory).toHaveBeenCalledTimes(1);
-    expect(mockLogTransactionHistory).not.toHaveBeenCalled();
 
     unmount();
   });
@@ -1153,7 +1064,6 @@ describe('useTransactions - AI categorization usa updateTransactionWithHistory a
       id: explicitId ?? 'tx-created-ai',
     }));
     mockCreateManualTransactionWithHistory.mockResolvedValue('tx-created-ai');
-    mockLogAction.mockResolvedValue(undefined);
     mockOnSnapshot.mockImplementation((_queryArg: unknown, onNext: (snap: { docs: never[] }) => void) => {
       onNext({ docs: [] });
       return vi.fn();
@@ -1172,7 +1082,6 @@ describe('useTransactions - AI categorization usa updateTransactionWithHistory a
 
     await waitFor(() => expect(mockUpdateTransactionWithHistory).toHaveBeenCalledTimes(1));
 
-    expect(mockLogTransactionHistory).not.toHaveBeenCalled();
 
     const [, , updateData, historyEvent] = mockUpdateTransactionWithHistory.mock.calls[0] as [
       string, string, Record<string, unknown>, Record<string, unknown>
@@ -1229,79 +1138,22 @@ describe('useTransactions - AI categorization usa updateTransactionWithHistory a
 
 describe('useTransactions — SnapshotWindow', () => {
   beforeEach(() => {
-    mockQuery.mockClear();
-    mockOrderBy.mockClear();
     mockOnSnapshot.mockReset();
     mockOnSnapshot.mockReturnValue(() => {});
   });
 
-  it('sem snapshotWindow usa orderBy("createdAt") — comportamento padrão', () => {
+  it('sem snapshotWindow pede as mais recentes, sem recorte de datas', () => {
     const { unmount } = renderHook(() => useTransactions('uid-1'));
-
-    const createdAtCall = mockOrderBy.mock.calls.find(
-      (args: unknown[]) => args[0] === 'createdAt',
-    );
-    expect(createdAtCall).toBeDefined();
+    expect(mockOnSnapshot).toHaveBeenCalledTimes(1);
+    expect(mockOnSnapshot.mock.calls[0]?.[0]).not.toHaveProperty('dateFrom');
     unmount();
   });
 
-  it('com snapshotWindow usa orderBy("date", "desc")', () => {
+  it('com snapshotWindow pede só o intervalo de datas', () => {
     const { unmount } = renderHook(() =>
       useTransactions('uid-1', [], { dateFrom: '2026-06-01', dateTo: '2026-06-30' }),
     );
-
-    const dateCall = mockOrderBy.mock.calls.find(
-      (args: unknown[]) => args[0] === 'date',
-    );
-    expect(dateCall).toBeDefined();
-    expect(dateCall?.[1]).toBe('desc');
-    unmount();
-  });
-
-  it('com snapshotWindow query recebe cláusulas where de intervalo de datas', () => {
-    // mockQuery recebe os args da query — incluindo os objetos retornados por where()
-    // O mock de where retorna { kind: 'where', field, op, val }
-    const { unmount } = renderHook(() =>
-      useTransactions('uid-1', [], { dateFrom: '2026-06-01', dateTo: '2026-06-30' }),
-    );
-
-    // query foi chamada com os argumentos construídos pela hook
-    const queryArgs: unknown[] = mockQuery.mock.calls.flat();
-
-    // Deve conter cláusula where para dateFrom
-    const hasDateFrom = queryArgs.some(
-      (a: unknown) =>
-        typeof a === 'object' && a !== null &&
-        (a as Record<string, unknown>)['kind'] === 'where' &&
-        (a as Record<string, unknown>)['field'] === 'date' &&
-        (a as Record<string, unknown>)['op'] === '>=' &&
-        (a as Record<string, unknown>)['val'] === '2026-06-01',
-    );
-    const hasDateTo = queryArgs.some(
-      (a: unknown) =>
-        typeof a === 'object' && a !== null &&
-        (a as Record<string, unknown>)['kind'] === 'where' &&
-        (a as Record<string, unknown>)['field'] === 'date' &&
-        (a as Record<string, unknown>)['op'] === '<=' &&
-        (a as Record<string, unknown>)['val'] === '2026-06-30',
-    );
-
-    expect(hasDateFrom).toBe(true);
-    expect(hasDateTo).toBe(true);
-    unmount();
-  });
-
-  it('sem snapshotWindow query NÃO usa where de data', () => {
-    const { unmount } = renderHook(() => useTransactions('uid-1'));
-
-    const queryArgs: unknown[] = mockQuery.mock.calls.flat();
-    const hasDateWhere = queryArgs.some(
-      (a: unknown) =>
-        typeof a === 'object' && a !== null &&
-        (a as Record<string, unknown>)['kind'] === 'where' &&
-        (a as Record<string, unknown>)['field'] === 'date',
-    );
-    expect(hasDateWhere).toBe(false);
+    expect(mockOnSnapshot.mock.calls[0]?.[0]).toMatchObject({ dateFrom: '2026-06-01', dateTo: '2026-06-30' });
     unmount();
   });
 

@@ -12,8 +12,6 @@ const h = vi.hoisted(() => ({
   toastSuccess: vi.fn(),
   toastError: vi.fn(),
 }));
-
-vi.mock('../../../shared/api/firebase/auth', () => ({ auth: { currentUser: null } }));
 vi.mock('../../../hooks/useCategories', () => ({ useCategories: vi.fn(() => ({ categories: [] })) }));
 vi.mock('../../../hooks/useAccounts', () => ({ useAccounts: vi.fn(() => ({ accounts: [] })) }));
 vi.mock('../../../components/AuditTimeline', () => ({ default: () => null }));

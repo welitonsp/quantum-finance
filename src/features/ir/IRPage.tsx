@@ -1,3 +1,4 @@
+import HousingLoanReview from './HousingLoanReview';
 import IncomeReview from './IncomeReview';
 import {
   ModuleEmpty, ModuleHeader, SummaryTile, SummaryTiles, moduleCard, modulePrimaryButton,
@@ -56,7 +57,7 @@ export default function IRPage({ uid }: Props) {
   const temDados = informe.rendimentos.length > 0 || informe.ganhoCapital.length > 0;
 
   return (
-    <div className="mx-auto w-full min-w-0 lg:max-w-none space-y-5 sm:space-y-6">
+    <div className="w-full min-w-0 space-y-5 sm:space-y-6">
       <ModuleHeader
         title="Imposto de Renda"
         icon={FileText}
@@ -83,8 +84,9 @@ export default function IRPage({ uid }: Props) {
         ))}
       </nav>
 
-      <div id="ir-planning" hidden={section !== 'planning'}>
+      <div id="ir-planning" className="space-y-4" hidden={section !== 'planning'}>
         <IncomeReview payroll={payrollPrefill ?? undefined} />
+        <HousingLoanReview />
         <AnnualAdjustmentPanel syncDependents history={{ transactions, loading, error, reload }} uid={uid} {...(payrollPrefill ? { prefill: payrollPrefill } : {})} />
       </div>
 

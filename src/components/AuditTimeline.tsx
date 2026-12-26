@@ -40,8 +40,8 @@ function TimelineItem({ log, index }: { log: AuditView; index: number }) {
       {/* Card */}
       <div className="flex-1 min-w-0 bg-quantum-bgSecondary/60 border border-quantum-border rounded-xl p-3 hover:border-quantum-accent/20 transition-colors">
         <p className="text-xs font-semibold text-quantum-fg leading-tight">{log.title}</p>
-        <p className="text-[11px] text-quantum-fgMuted mt-1 leading-relaxed">{log.subtitle}</p>
-        <p className="text-[11px] text-quantum-fgMuted/50 font-mono mt-2">
+        <p className="text-xs text-quantum-fgMuted mt-1 leading-relaxed">{log.subtitle}</p>
+        <p className="text-xs text-quantum-fgMuted/50 font-mono mt-2">
           {new Date(log.timestamp).toLocaleString('pt-BR')}
         </p>
       </div>
@@ -130,7 +130,7 @@ function Drawer({ uid, onClose }: { uid: string; onClose: () => void }) {
             </div>
             <div>
               <h2 className="text-sm font-semibold text-quantum-fg">Histórico de Ações</h2>
-              <p className="text-[11px] text-quantum-fgMuted">Operações registradas</p>
+              <p className="text-xs text-quantum-fgMuted">Operações registradas</p>
             </div>
           </div>
           <button
@@ -189,7 +189,7 @@ function Drawer({ uid, onClose }: { uid: string; onClose: () => void }) {
         {/* Rodapé */}
         {!loading && logs.length > 0 && (
           <div className="px-5 py-3 border-t border-quantum-border shrink-0 space-y-2">
-            <p className="text-[11px] text-quantum-fgMuted/50 text-center">
+            <p className="text-xs text-quantum-fgMuted/50 text-center">
               {logs.length} registro{logs.length !== 1 ? 's' : ''} carregado{logs.length !== 1 ? 's' : ''}
             </p>
             {hasMoreLogs && (

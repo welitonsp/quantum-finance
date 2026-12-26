@@ -389,7 +389,10 @@ describe('NfceImportPanel', () => {
     ]} />);
     await pasteAndAnalyze(XML_FIXTURE);
     expect(screen.getByText(/referência no histórico carregado/i)).toHaveTextContent(/19,00.*03\/07\/2026/i);
+    expect(screen.getByText(/2,45 mais caro por un/i)).toBeInTheDocument();
     expect(screen.getByDisplayValue('21,45')).toBeInTheDocument();
+    fireEvent.change(screen.getAllByLabelText(/preço unit\./i)[0]!, { target: { value: '18,00' } });
+    expect(screen.getByText(/1,00 mais barato por un/i)).toBeInTheDocument();
     expect(onRecord).not.toHaveBeenCalled();
   });
 
@@ -683,15 +686,15 @@ describe('NfceImportPanel', () => {
     const onRecordObservation = vi.fn().mockResolvedValue('obs');
     const onRecordTributos = vi.fn().mockResolvedValue('salvo');
     const onClose = vi.fn();
-    const recorded = (productName: string, unit: 'un' | 'kg', unitPriceCents: number): PriceObservation => ({
+    const recorded = (productName: string, unit: 'un' | 'kg', unitPriceCents: number, quantity: string): PriceObservation => ({
       id: productName, uid: 'ficticio', productName, store: 'supermercado exemplo ltda', observedAt: '2026-07-04',
-      createdAt: '2026-07-04T12:00:00Z', unitPriceCents: unitPriceCents as Centavos, quantity: '1', unit, schemaVersion: 1,
+      createdAt: '2026-07-04T12:00:00Z', unitPriceCents: unitPriceCents as Centavos, quantity, unit, schemaVersion: 1,
     });
     render(<NfceImportPanel onClose={onClose} onRecordObservation={onRecordObservation} onRecordTributos={onRecordTributos}
-      referenceHistory={[recorded('arroz tipo 1 5kg', 'un', 2145), recorded('tomate kg', 'kg', 899)]} />);
+      referenceHistory={[recorded('arroz tipo 1 5kg', 'un', 2145, '2'), recorded('tomate kg', 'kg', 899, '0,748')]} />);
     await pasteAndAnalyze(XML_FIXTURE.replace('<vNF>49.62</vNF>', '<vNF>49.62</vNF><vTotTrib>1.00</vTotTrib>'));
 
-    expect(await screen.findByTestId('nfce-ja-registrada')).toHaveTextContent(/todos os itens já têm o mesmo preço/i);
+    expect(await screen.findByTestId('nfce-ja-registrada')).toHaveTextContent(/todos os itens já têm o mesmo preço e quantidade/i);
     await userEvent.click(screen.getByRole('button', { name: /registrar só os impostos/i }));
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
     expect(onRecordTributos).toHaveBeenCalledTimes(1);
@@ -722,6 +725,38 @@ describe('NfceImportPanel', () => {
     await pasteAndAnalyze(XML_FIXTURE);
     expect(await screen.findByRole('button', { name: /registrar 2 preços/i })).toBeEnabled();
     expect(screen.queryByTestId('nfce-ja-registrada')).not.toBeInTheDocument();
+  });
+
+  it.each([['quantidade diferente', XML_FIXTURE, '1'], ['unidade desconhecida', XML_FIXTURE.replace('<uCom>UN</uCom>', '<uCom>M2</uCom>'), '2']])('não desmarca %s com preço idêntico', async (_case, xml, quantity) => {
+    const recorded = { ...PRICE_HISTORY[0]!, observedAt: '2026-07-04', unitPriceCents: 2145 as Centavos, quantity };
+    render(<NfceImportPanel onClose={vi.fn()} onRecordObservation={vi.fn()} referenceHistory={[recorded]} />);
+    await pasteAndAnalyze(xml);
+    expect(screen.queryByTestId('nfce-ja-registrada')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /registrar 2 preços/i })).toBeEnabled();
+  });
+
+  it('bloqueia quantidade ou unidade desconhecida e permite confirmar ou desmarcar', async () => {
+    const { onRecord } = setup();
+    const invalid = XML_FIXTURE.replace('<qCom>2.0000</qCom>', '<qCom>0</qCom>').replace('<uCom>UN</uCom>', '<uCom>M2</uCom>');
+    await pasteAndAnalyze(invalid);
+    expect(screen.getAllByLabelText('Qtde')[0]).toHaveValue('');
+    expect(screen.getAllByLabelText('Unidade')[0]).toHaveValue('');
+    await userEvent.click(screen.getByRole('button', { name: /registrar 2 preços/i }));
+    expect(onRecord).not.toHaveBeenCalled();
+    fireEvent.change(screen.getAllByLabelText('Qtde')[0]!, { target: { value: '2,5' } });
+    fireEvent.change(screen.getAllByLabelText('Unidade')[0]!, { target: { value: 'un' } });
+    await userEvent.click(screen.getByRole('button', { name: /registrar 2 preços/i }));
+    await waitFor(() => expect(onRecord).toHaveBeenCalledTimes(2));
+    expect(onRecord.mock.calls[0]?.[0]).toMatchObject({ quantity: '2,5', unit: 'un' });
+  });
+
+  it('não impede os demais itens válidos se o item pendente for desmarcado', async () => {
+    const { onRecord } = setup();
+    await pasteAndAnalyze(XML_FIXTURE.replace('<qCom>2.0000</qCom>', '<qCom>0</qCom>'));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'ARROZ TIPO 1 5KG' }));
+    await userEvent.click(screen.getByRole('button', { name: /registrar 1 preço/i }));
+    await waitFor(() => expect(onRecord).toHaveBeenCalledTimes(1));
+    expect(onRecord.mock.calls[0]?.[0]).toMatchObject({ productName: 'TOMATE KG' });
   });
 
   it('avisa quando a nota não informa impostos', async () => {

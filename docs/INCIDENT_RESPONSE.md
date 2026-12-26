@@ -10,7 +10,7 @@
 
 | Sev | Definição | Exemplos | Prazo de resposta |
 |---|---|---|---|
-| **SEV-1** | Exposição/perda de dados pessoais; acesso cruzado entre usuários | Bypass de Rules, vazamento de PII, chave de IA exposta | Imediato (≤ 1h) |
+| **SEV-1** | Exposição/perda de dados pessoais; acesso cruzado entre usuários | Regra de acesso que não barrou, vazamento de PII, chave de IA exposta | Imediato (≤ 1h) |
 | **SEV-2** | Risco de integridade financeira sem vazamento | Cálculo monetário incorreto em produção, perda de atomicidade | ≤ 4h |
 | **SEV-3** | Degradação sem dado em risco | Indisponibilidade, falha de deploy, quota | ≤ 24h |
 
@@ -20,13 +20,14 @@
 
 1. **Identificar** — confirmar o incidente; registrar horário, alcance e severidade.
 2. **Conter** — interromper a exposição:
-   - revogar credenciais/chaves comprometidas (rotacionar `GEMINI_API_KEY` via Secret Manager);
-   - se for falha de Rules, fazer deploy de regra restritiva (`allow … if false`) na coleção afetada;
-   - desabilitar a callable afetada se aplicável.
+   - trocar as chaves comprometidas nos segredos do Supabase ou do GitHub e no provedor;
+   - se for falha de acesso no banco, restringir a tabela ou a função afetada, com autorização do dono;
+   - se for uma conta ou aparelho, usar «Sair dos outros aparelhos», trocar a senha e, se preciso, retirar a conta da lista de liberadas;
+   - se for uma versão do app, voltar à anterior na Vercel ([runbook](RUNBOOK-VERCEL-SUPABASE.md)).
 3. **Comunicar** — notificar o controlador; para SEV-1 com dado pessoal, preparar
    comunicação à ANPD e aos titulares (LGPD art. 48) dentro do prazo razoável.
 4. **Remediar** — corrigir a causa-raiz com PR pequeno + teste de regressão
-   (ex.: novo caso em `firestoreRules.audit.test.ts` para falha de Rules).
+   (ex.: novo caso em `supabase/tests/rls_*.sql` para falha de acesso).
 5. **Aprender (post-mortem)** — registrar no [`ARCHITECTURE_RISK_REGISTER.md`](./ARCHITECTURE_RISK_REGISTER.md):
    linha do tempo, causa-raiz, ação corretiva e ação preventiva.
 
@@ -38,7 +39,6 @@
 - Produção (Supabase): aplicar política RLS restritiva na tabela afetada, com autorização e ensaio local (`supabase/tests/rls_*.sql`).
 - Cobrir o caso com teste negativo `rls_*` que falhe antes da correção.
 - Verificar `transaction_history`/`account_history` e o registro LGPD para alcance.
-- Legado Firebase (fora do build de produção): `firestore.rules` + teste no emulator.
 
 ### 3.2 PII em logs (SEV-1/2)
 - Identificar a origem (deve usar `logSanitizedFirebaseError`).

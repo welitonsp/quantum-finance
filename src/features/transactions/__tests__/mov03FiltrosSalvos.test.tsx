@@ -3,8 +3,6 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Transaction } from '../../../shared/types/transaction';
 import type { Centavos } from '../../../shared/types/money';
-
-vi.mock('../../../shared/api/firebase/auth', () => ({ auth: { currentUser: null } }));
 vi.mock('../../../hooks/useCategories', () => ({ useCategories: vi.fn(() => ({ categories: [] })) }));
 vi.mock('../../../hooks/useAccounts', () => ({ useAccounts: vi.fn(() => ({ accounts: [] })) }));
 vi.mock('../../../components/AuditTimeline', () => ({ default: () => null }));
@@ -31,7 +29,7 @@ async function typeSearch(value: string) {
 }
 const salvar = () => screen.queryByRole('button', { name: 'Salvar este filtro' });
 const contador = (n: number) => screen.getByText((_, el) =>
-  el?.tagName === 'SPAN' && el.textContent === `Resultado filtrado/carregado: ${n} registros`);
+  el?.tagName === 'SPAN' && el.textContent === `${n} ${n === 1 ? 'lançamento' : 'lançamentos'} na lista`);
 
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });

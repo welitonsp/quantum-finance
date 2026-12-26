@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import type { Transaction } from '../shared/types/transaction';
-import { getTransactionAbsCentavos, budgetFlowDirection } from '../utils/transactionUtils';
+import { budgetFlowCents, budgetFlowDirection } from '../utils/transactionUtils';
 import { fromCentavos } from '../shared/types/money';
 import type { Centavos } from '../shared/types/money';
 
@@ -31,8 +31,8 @@ export function computeKPIs(
 
   for (const tx of transactions) {
     const direction = budgetFlowDirection(tx);
-    if (direction === 'income') incomeCents += getTransactionAbsCentavos(tx);
-    else if (direction === 'expense') expenseCents += getTransactionAbsCentavos(tx);
+    if (direction === 'income') incomeCents += budgetFlowCents(tx);
+    else if (direction === 'expense') expenseCents += budgetFlowCents(tx);
   }
 
   const totalIncome = fromCentavos(incomeCents);

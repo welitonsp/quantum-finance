@@ -1,39 +1,42 @@
-# Data Inventory
+# Inventário de dados
 
-## Status
+Onde ficam os dados da pessoa no Quantum Finance (Supabase). Atualizado em 25/12/2026. Não escreva dados reais aqui. As colunas de cada tabela estão em [`supabase/migrations`](../supabase/migrations).
 
-Documentation-only inventory. This file does not implement retention, deletion, anonymization, TTL, schema changes, Firestore Rules changes, Cloud Functions, or client behavior.
+Todas as tabelas com dados da pessoa têm a conta dona da linha e regra de acesso por linha: só ela lê, com o autenticador confirmado.
 
-## Scope
+## Banco
 
-This inventory maps the current user-scoped Firestore data paths used by Quantum Finance. It is intended to support future retention, deletion, privacy, and access-review work without changing runtime behavior.
+| Assunto | Tabelas | Sensibilidade | Vai na cópia dos dados |
+|---|---|---|---|
+| Lançamentos | `transactions`, `transaction_history`, `transaction_purges` | Alta | Sim |
+| Contas e saldos | `accounts`, `account_history`, `account_reconciliations` | Alta | Sim |
+| Cartões | `credit_cards` | Alta | Sim |
+| Planejamento | `budgets`, `goals`, `recurring_tasks`, `recurring_execution_links`, `planning_history`, `score_history`, `challenges` | Alta | Sim |
+| Dívidas e bens | `debts`, `debt_payments`, `assets` | Alta | Sim |
+| Folha de pagamento | `payroll_sources`, `payroll_monthly_records`, `payroll_rubric_entries` | Alta | Sim |
+| Imposto de Renda | `ir_dependent_counts` | Alta | Sim |
+| Compras | `shopping_lists`, `price_observations`, `nfce_tributos`, `shopping_product_alias_events` | Média | Sim |
+| Categorias | `categories`, `category_rules` | Média | Sim |
+| IA | `ai_decisions` | Média | Sim |
+| Privacidade | `user_consents`, `data_processing_log` | Média | Sim |
+| Lembrete no celular | `push_tokens` | Média | Sim, sem o endereço do aparelho |
+| Grupos | `groups`, `group_members`, `group_invites`, `group_expenses`, `group_expense_shares` | Média | Não |
+| Controle interno | `ai_usage`, `app_allowed_users`, `push_outbox`, `push_server`, `payroll_write_control`, `payroll_portability_versions` | Baixa a média | Não |
 
-Do not add real personal data, secrets, service account material, CPF, real import hashes, financial descriptions, real amounts, or before/after payloads to this document.
+A lista exata da cópia está em `EXPORTABLE_TABLES` (`dataPrivacySupabase.ts`), com a folha tratada à parte.
 
-## Inventory Table
+## Fora do banco
 
-| Coleção / Path | Tipo de dado | Sensibilidade | Proprietário | Origem | History / Audit | Política futura sugerida | Risco LGPD | Observação de segurança |
-|:---|:---|:---|:---|:---|:---|:---|:---|:---|
-| `users/{uid}` | User root document and user-scoped container metadata | High | Authenticated user; platform governance for access controls | Firebase Auth and app initialization flows | No direct history documented; contains all scoped subcollections | Revisar; anonimizar ou hard delete only through future server-side account deletion | High, because `uid` links all financial records | Access must remain owner-scoped; do not store secrets or unnecessary personal data |
-| `users/{uid}/transactions/{transactionId}` | Financial transaction record, canonical amount in cents, category, date, source, optional import/reconciliation metadata | High | Authenticated user | Manual entry, import pipeline, callable-backed creation, reconciliation/update flows | Yes, paired `history`; `audit_logs` may exist for import/bulk events | Reter while the account is active; use soft delete for user-facing removal; hard delete only in future total account deletion | High, because it describes financial behavior | Physical client delete is blocked; preserve `history` and avoid raw legacy values in docs/logs |
-| `users/{uid}/transactions/{transactionId}/history/{historyId}` | Append-only transaction history event and sanitized snapshots | High | Authenticated user; audit/integrity governance | Transaction create, update, import, soft delete, restore, bulk operations | This is the transaction history trail | Reter for auditability; hard delete only as part of future server-side total account deletion after approved controls | High, because it can reveal financial change history | Client update/delete must remain blocked; snapshots must avoid forbidden fields and sensitive raw payloads |
-| `users/{uid}/accounts/{accountId}` | Financial account metadata and balance/state fields | High | Authenticated user | Account management UI and client-side account workflows | Yes, paired account `history` | Root account may support hard delete with paired history; future total deletion must be server-side | High, because it describes assets/liabilities | Hard delete must not imply history deletion by the client; validate owner and history pairing |
-| `users/{uid}/accounts/{accountId}/history/{historyId}` | Append-only account lifecycle/change history | High | Authenticated user; audit/integrity governance | Account create, update, delete flows | This is the account history trail | Reter for auditability; hard delete only in future server-side total account deletion | High, because it can reveal account state over time | Client update/delete must remain blocked |
-| `users/{uid}/recurringTasks/{taskId}` | Recurring financial task, schedule, category, amount-like financial planning data | High | Authenticated user | Recurring task UI and automation support | Yes, paired recurring task `history`; `audit_logs` may exist for recurring events | Root task may support hard delete with paired history; future total deletion must be server-side | High, because it reveals expected income/expense patterns | Hard delete must be paired with history; do not expose raw financial descriptions in logs |
-| `users/{uid}/recurringTasks/{taskId}/history/{historyId}` | Append-only recurring task lifecycle/change history | High | Authenticated user; audit/integrity governance | Recurring task create, update, delete flows | This is the recurring task history trail | Reter for auditability; hard delete only in future server-side total account deletion | High, because it can reveal recurring financial patterns | Client update/delete must remain blocked |
-| `users/{uid}/audit_logs/{logId}` | User-scoped audit event for financial/import/bulk/recurring actions | High | Authenticated user; audit/integrity governance | Import, bulk, recurring, and system-audited flows | Append-only audit collection | Reter for integrity; revisar future retention window with legal/product | High if details include operational context tied to financial activity | Append-only; details must stay sanitized and must not contain secrets, raw payloads, or real sensitive examples |
-| `users/{uid}/system_logs/{logId}` | User-scoped sanitized operational event | Medium | Authenticated user; platform operations | Client/service error handling and Cloud Functions logging helpers | Append-only system log collection | TTL or time-bound retention after review; reter only sanitized operational details | Medium, potentially High if logs become too detailed | Logs must remain generic and sanitized; never persist raw errors, secrets, tokens, or financial payloads |
-| `users/{uid}/usage/ai_calls` | AI usage counter/state document | Medium | Authenticated user; platform usage governance | AI callable/service usage tracking | No history documented | TTL, reset window, or anonimizar after review; delete only through future server-side lifecycle workflow | Medium, because usage can reveal behavior patterns | Store counters/status only; avoid prompts, responses, tokens, or financial content |
-| `users/{uid}/budgets/{budgetId}` | Budget configuration and planning thresholds | High | Authenticated user | Budget/planning UI | No dedicated history documented | Revisar; user-level hard delete may be acceptable, with future server-side purge for total deletion | High, because it reveals financial planning constraints | Enforce owner scope; do not log amounts or labels in operational logs |
-| `users/{uid}/categoryRules/{ruleId}` | Categorization rule, matching hints, user preferences | Medium | Authenticated user | Manual categorization and import/AI assistance flows | No dedicated history documented | Revisar; hard delete may be acceptable for user-managed rules; purge server-side on total account deletion | Medium, because rules may reveal merchants or spending habits | Avoid storing sensitive descriptions beyond what is required for categorization |
-| `users/{uid}/categories/{categoryId}` | User-defined category catalog and metadata | Medium | Authenticated user | Category management UI and defaults/customization | No dedicated history documented | Reter or revisar; client physical delete is currently blocked and future policy must preserve referential meaning | Medium, because categories can reveal financial habits | Avoid deleting categories without migration/impact review for historical transactions |
-| `users/{uid}/creditCards/{cardId}` | Credit card metadata for financial organization | High | Authenticated user | Credit card management UI | No dedicated history documented | Revisar; hard delete may be acceptable for root metadata, with server-side purge for total deletion | High, because card metadata can reveal financial relationships | Do not store PAN, CVV, secrets, or payment credentials; keep metadata minimal |
-| `users/{uid}/simulations/{simId}` | Forecast/simulation configuration and results/state | Medium | Authenticated user | Simulation/forecast UI | No dedicated history documented | Revisar; hard delete or TTL may be acceptable depending on future product requirements | Medium, because simulations can reveal financial expectations | Avoid storing raw transaction snapshots if derived data is enough |
+| Onde | O que guarda | Quando sai |
+|---|---|---|
+| Armazenamento, pasta `comprovantes` | Fotos e PDFs anexados a lançamentos | Ao excluir a conta. Não vão na cópia: a tela avisa para salvar antes |
+| Autenticação do Supabase | E-mail, sessões e autenticador | Ao excluir a conta |
+| Aparelho | Preferências, fila sem internet e arquivos do app | Ao limpar os dados do site |
+| Provedor de IA | Texto já filtrado das perguntas e descrições, só com consentimento | Conforme o termo do provedor ([RIPD](RIPD.md)) |
+| Registros do Supabase, Vercel e GitHub | Horário, rota e resultado, sem valores | Conforme o prazo de cada serviço |
 
-## Cross-Cutting Notes
+## Regras
 
-- This inventory describes current documentation assumptions and observed paths only.
-- Firestore subcollections are independent documents; deleting a parent document does not automatically delete nested subcollections.
-- Any future total account deletion must be implemented as a controlled server-side workflow using Admin SDK privileges, with dry-run, export/backup, sanitized logs, tests, rollback planning, and LGPD validation.
-- User-facing deletion does not always mean physical deletion. For financial records, soft delete and retained history preserve integrity and auditability.
-- Operational documentation must use placeholders only, such as `<uid>`, `<transactionId>`, `<amount_cents>`, and `<ticket-id>`.
+- Excluir um lançamento o tira das telas e mantém o histórico. A exclusão por período apaga de vez e registra só a contagem.
+- Excluir a conta apaga tudo o que é só da pessoa. Nos grupos, despesas quitadas ficam para os outros, sem o nome.
+- Tabela nova entra aqui, na cópia dos dados e nos testes de acesso no mesmo PR.

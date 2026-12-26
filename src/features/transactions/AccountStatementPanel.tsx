@@ -114,7 +114,7 @@ export default function AccountStatementPanel({ account, todayBalanceCents, acco
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-quantum-border bg-quantum-bgSecondary px-3 py-2 text-xs">
                 <span className="font-semibold text-quantum-fg">
                   {dataBR(day.date)}
-                  {day.future && <span className="ml-2 rounded-md border border-quantum-border px-1.5 py-0.5 text-[11px] font-semibold text-quantum-fgMuted">Previsto</span>}
+                  {day.future && <span className="ml-2 rounded-md border border-quantum-border px-1.5 py-0.5 text-xs font-semibold text-quantum-fgMuted">Previsto</span>}
                 </span>
                 <span className="text-quantum-fgMuted">
                   Saldo no fim do dia <span className={`font-mono font-semibold ${day.endBalanceCents < 0 ? 'text-red-400' : 'text-quantum-fg'}`}>{brl(day.endBalanceCents)}</span>

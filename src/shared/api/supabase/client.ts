@@ -2,14 +2,13 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { createResilientFetch } from './resilientFetch';
 
 /**
- * Cliente Supabase do navegador (migração Firebase → Supabase, etapa 1).
+ * Cliente Supabase do navegador.
  *
  * Usa só identificadores PÚBLICOS: a URL do projeto e a chave anônima/publishable.
  * A proteção dos dados é a RLS no banco (supabase/migrations), nunca a chave.
  * Chave service_role/secret JAMAIS entra no bundle — o guard abaixo recusa.
  *
- * Criação preguiçosa: enquanto o app ainda roda no Firebase, nada é inicializado
- * sem as variáveis, e nenhuma tela quebra.
+ * Criação preguiçosa: sem as variáveis, nada é inicializado.
  */
 
 export interface SupabasePublicConfig {

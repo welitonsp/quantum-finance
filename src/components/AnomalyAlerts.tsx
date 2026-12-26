@@ -53,7 +53,7 @@ export default function AnomalyAlerts({ transactions }: Props) {
         </div>
         <div>
           <h3 className="text-sm font-semibold text-quantum-fg">Alertas de Anomalia</h3>
-          <p className="text-[11px] text-quantum-fgMuted">
+          <p className="text-xs text-quantum-fgMuted">
             {anomalies.length} categoria{anomalies.length > 1 ? 's' : ''} com gasto atípico este mês
           </p>
         </div>
@@ -83,11 +83,11 @@ export default function AnomalyAlerts({ transactions }: Props) {
                 </div>
                 <div className="flex items-center gap-4 shrink-0 ml-3">
                   <div className="text-right hidden sm:block">
-                    <p className="text-[11px] text-quantum-fgMuted">Média</p>
+                    <p className="text-xs text-quantum-fgMuted">Média</p>
                     <p className="text-xs font-semibold text-quantum-fg">{formatBRL(a.avg)}</p>
                   </div>
                   <div className="text-right">
-                    <p className="text-[11px] text-quantum-fgMuted">Este mês</p>
+                    <p className="text-xs text-quantum-fgMuted">Este mês</p>
                     <p className="text-xs font-semibold text-quantum-fg">{formatBRL(a.current)}</p>
                   </div>
                   <span className={`text-sm font-semibold w-16 text-right ${color}`}>

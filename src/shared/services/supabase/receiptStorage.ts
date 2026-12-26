@@ -1,3 +1,4 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { getSupabase } from '../../api/supabase/client';
 
 /**
@@ -109,4 +110,52 @@ export async function removeReceipt(path: string): Promise<void> {
   } catch {
     // Melhor esforço: o arquivo órfão não aparece em lugar nenhum.
   }
+}
+
+const LIST_PAGE = 100;
+
+/**
+ * Apaga todos os arquivos da pasta da conta e devolve como pô-los de volta.
+ * Tudo é lido antes de apagar; qualquer falha recoloca o que já saiu e lança.
+ */
+export async function takeAllReceipts(
+  uid: string,
+  client: Pick<SupabaseClient, 'storage'>,
+): Promise<() => Promise<void>> {
+  const bucket = client.storage.from(RECEIPT_BUCKET);
+  const paths: string[] = [];
+  for (;;) {
+    const { data, error } = await bucket.list(uid, {
+      limit: LIST_PAGE, offset: paths.length, sortBy: { column: 'name', order: 'asc' },
+    });
+    if (error) throw error;
+    paths.push(...data.map(file => `${uid}/${file.name}`));
+    if (data.length < LIST_PAGE) break;
+  }
+
+  const files: Array<{ path: string; blob: Blob }> = [];
+  for (const path of paths) {
+    const { data, error } = await bucket.download(path);
+    if (error) throw error;
+    files.push({ path, blob: data });
+  }
+
+  const restore = async () => {
+    let failure: unknown = null;
+    for (const { path, blob } of files) {
+      const { error } = await bucket.upload(path, blob, { contentType: blob.type, upsert: true });
+      if (error) failure = error;
+    }
+    if (failure) throw failure;
+  };
+
+  for (let i = 0; i < paths.length; i += LIST_PAGE) {
+    const batch = paths.slice(i, i + LIST_PAGE);
+    const { data, error } = await bucket.remove(batch);
+    if (error || data.length !== batch.length) {
+      await restore();
+      throw error ?? new ReceiptError('Nem todos os comprovantes foram apagados.');
+    }
+  }
+  return restore;
 }

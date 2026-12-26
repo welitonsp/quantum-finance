@@ -28,6 +28,9 @@ insert into public.transactions (user_id, description, value_cents, type, catego
   ('00000000-0000-0000-0000-0000000000f1', 'Fatura paga',       25000,  'saida',   'Outros',  '2026-03-12', '00000000-0000-0000-0000-00000000b0f1', '00000000-0000-0000-0000-00000000c0f1', '2026-02', null),
   ('00000000-0000-0000-0000-0000000000f1', 'Excluída',          11111,  'saida',   'Outros',  '2026-03-13', '00000000-0000-0000-0000-00000000b0f1', null, null, now()),
   ('00000000-0000-0000-0000-0000000000f1', 'Parcela futura',    30000,  'saida',   'Outros',  '2026-04-20', '00000000-0000-0000-0000-00000000b0f1', null, null, null),
+  -- estorno no cartão abate a fatura; não é dinheiro entrando (com ou sem conta)
+  ('00000000-0000-0000-0000-0000000000f1', 'Estorno com conta', 3300,  'entrada', 'Reembolso', '2026-03-16', '00000000-0000-0000-0000-00000000b0f1', '00000000-0000-0000-0000-00000000c0f1', null, null),
+  ('00000000-0000-0000-0000-0000000000f1', 'Estorno sem conta', 4400,  'entrada', 'Reembolso', '2026-03-16', null, '00000000-0000-0000-0000-00000000c0f1', null, null),
   -- sem conta
   ('00000000-0000-0000-0000-0000000000f1', 'Pix recebido',      20000,  'entrada', 'Outros',  '2026-03-14', null, null, null, null),
   ('00000000-0000-0000-0000-0000000000f1', 'Padaria',            1500,  'saida',   'Alimentação', '2026-03-15', null, null, null, null),
@@ -48,7 +51,7 @@ begin
   perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000f1', true);
 
   select balance_cents into v_corrente from public.cash_position('2026-03-31') where account_id = '00000000-0000-0000-0000-00000000b0f1';
-  -- 300000 + 500000 − 150000 − 25000 (fatura); sem: antes/no dia da abertura, cartão, excluída, futura
+  -- 300000 + 500000 − 150000 − 25000 (fatura); sem: antes/no dia da abertura, compra e estorno no cartão, excluída, futura
   if v_corrente <> 625000 then
     raise exception 'FALHA: saldo da corrente % (esperado 625000)', v_corrente;
   end if;
@@ -59,7 +62,7 @@ begin
   end if;
 
   select balance_cents into v_sem from public.cash_position('2026-03-31') where account_id is null;
-  -- 20000 − 1500; sem compra no cartão nem futura
+  -- 20000 − 1500; sem compra nem estorno no cartão, nem futura
   if v_sem <> 18500 then
     raise exception 'FALHA: líquido sem conta % (esperado 18500)', v_sem;
   end if;

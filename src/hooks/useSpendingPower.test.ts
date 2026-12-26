@@ -1,9 +1,9 @@
 import { renderHook } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import { useSpendingPower } from './useSpendingPower';
+import { onlyReserveAccounts, reserveCents, useSpendingPower } from './useSpendingPower';
 import type { Centavos } from '../shared/types/money';
-import type { RecurringTask } from '../shared/types/transaction';
+import type { Account, RecurringTask } from '../shared/types/transaction';
 
 /** Constrói uma RecurringTask com defaults sensatos, sobrescrevíveis por caso. */
 function task(overrides: Partial<RecurringTask>): RecurringTask {
@@ -42,7 +42,7 @@ describe('useSpendingPower', () => {
         saldo: 1000,
         recurringTasks: [
           task({ id: 'a', value_cents: 30000 as Centavos, lastExecutedMonth: '2026-06' }),
-          task({ id: 'b', value: 200 }),
+          task({ id: 'b', description: 'Internet', value: 200 }),
         ],
         cardInvoiceCents: 0 as Centavos,
         currentYYYYMM: '2026-07',
@@ -50,6 +50,10 @@ describe('useSpendingPower', () => {
     );
     // 30000 (value_cents) + 20000 (toCentavos(200))
     expect(result.current.pendingCommitmentsCents).toBe(50000);
+    expect(result.current.pendingCommitments).toEqual([
+      { id: 'a', label: 'Aluguel', amountCents: 30000 },
+      { id: 'b', label: 'Internet', amountCents: 20000 },
+    ]);
     expect(result.current.availableCents).toBe(50000);
   });
 
@@ -183,5 +187,51 @@ describe('useSpendingPower — recorrentes anuais', () => {
       useSpendingPower({ saldo: 5000, recurringTasks: [ipva], cardInvoiceCents: 0 as Centavos, currentYYYYMM: '2027-01' }),
     );
     expect(result.current.pendingCommitmentsCents).toBe(0);
+  });
+});
+
+describe('useSpendingPower — reserva fora da conta', () => {
+  const account = (type: Account['type'], balance: number): Account =>
+    ({ id: `${type}-${balance}`, name: type, type, balance: balance as Centavos });
+  const accounts = [
+    account('corrente', 317042), account('poupanca', 1500000), account('investimento', 6200000), account('divida', 90000),
+  ];
+
+  it('soma só poupança e investimentos como reserva', () => {
+    expect(reserveCents(accounts)).toBe(7700000);
+    expect(reserveCents([])).toBe(0);
+  });
+
+  it('calcula o disponível a partir da conta corrente', () => {
+    const { result } = renderHook(() =>
+      useSpendingPower({
+        saldo: 80170.42,
+        recurringTasks: [task({ value_cents: 100000 as Centavos })],
+        cardInvoiceCents: 50000 as Centavos,
+        currentYYYYMM: '2026-12',
+        subtractCardInvoice: true,
+        reservedCents: reserveCents(accounts),
+      }),
+    );
+    expect(result.current.saldoCents).toBe(317042);
+    expect(result.current.reservedCents).toBe(7700000);
+    expect(result.current.availableCents).toBe(167042);
+  });
+
+  it('a reserva não esconde que a conta corrente ficou no vermelho', () => {
+    const { result } = renderHook(() =>
+      useSpendingPower({
+        saldo: 10000, recurringTasks: [task({ value_cents: 100000 as Centavos })], cardInvoiceCents: 0 as Centavos,
+        currentYYYYMM: '2026-12', subtractCardInvoice: true, reservedCents: 950000 as Centavos,
+      }),
+    );
+    expect(result.current.availableCents).toBe(-50000);
+    expect(result.current.zone).toBe('danger');
+  });
+
+  it('reconhece quem só cadastrou reserva', () => {
+    expect(onlyReserveAccounts([account('poupanca', 100)])).toBe(true);
+    expect(onlyReserveAccounts(accounts)).toBe(false);
+    expect(onlyReserveAccounts([])).toBe(false);
   });
 });

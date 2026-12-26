@@ -85,18 +85,40 @@ describe('FT01 — Cartões e Gêmeo na mesma data', () => {
   });
 
 
-  it('despesa fixa no cartão entra uma vez: no gasto fixo, não de novo na fatura', () => {
+  it('despesa fixa no cartão entra uma vez: a lançada na fatura (fixa), as próximas no vencimento', () => {
     const streaming = tx('streaming-jan', { description: 'Streaming', value_cents: c(3_990), date: '2027-01-02', isRecurring: true });
     const tarefa = {
       id: 'rec-streaming', description: 'Streaming', value: 39.9, value_cents: c(3_990), category: 'Lazer',
       type: 'saida' as const, frequency: 'mensal' as const, dueDay: 2, active: true, cardId: card.id,
+      lastExecutedMonth: '2027-01',
     };
     const dna = renderHook(() => useGemeloData({
       recurringTasks: [tarefa], debts: [], creditCards: [card] as never, transactions: [...base, streaming],
       historicalIncomeCents: c(0), historicalExpenseCents: c(0), confirmedCashBasis: true,
     })).result.current;
+    // Aparece nas despesas fixas, mas não sai da conta como fixa comum.
     expect(dna.fixedExpensesCents).toBe(3_990);
+    expect(dna.fixedCashExpensesCents).toBe(0);
+    // A compra de janeiro já está na fatura de janeiro (vence 10/02): valor devido.
     const total = dna.cardInvoicePayments.reduce((s, p) => s + p.paymentCents, 0);
-    expect(total).toBe(15_000 + 30_003);
+    expect(total).toBe(15_000 + 30_003 + 3_990);
+    // A de fevereiro (02/02) cai na fatura que vence 10/03, mês 2; uma por mês depois.
+    expect(dna.cardRecurringPayments[0]).toEqual({ month: 2, paymentCents: 3_990 });
+    expect(dna.cardRecurringPayments.every(p => p.paymentCents === 3_990)).toBe(true);
+    expect(dna.cardRecurringPayments.map(p => p.month)).toEqual(
+      Array.from({ length: dna.cardRecurringPayments.length }, (_, i) => i + 2));
+  });
+
+  it('despesa fixa num cartão sem datas conhecidas continua como fixa comum', () => {
+    const tarefa = {
+      id: 'rec-x', description: 'Academia', value: 100, value_cents: c(10_000), category: 'Saúde',
+      type: 'saida' as const, frequency: 'mensal' as const, dueDay: 8, active: true, cardId: 'cartao-apagado',
+    };
+    const dna = renderHook(() => useGemeloData({
+      recurringTasks: [tarefa], debts: [], creditCards: [card] as never, transactions: base,
+      historicalIncomeCents: c(0), historicalExpenseCents: c(0), confirmedCashBasis: true,
+    })).result.current;
+    expect(dna.fixedCashExpensesCents).toBe(10_000);
+    expect(dna.cardRecurringPayments).toEqual([]);
   });
 });

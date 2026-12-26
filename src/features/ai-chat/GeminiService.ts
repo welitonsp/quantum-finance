@@ -1,11 +1,9 @@
 // src/features/ai-chat/GeminiService.ts
-// Proxy da IA — a chave do Gemini fica exclusivamente no servidor (Cloud Functions
-// no Firebase; função de borda `quantum-ai` no Supabase, escolhida no build).
-import { httpsCallable } from 'firebase/functions';
-import { functions }     from '../../shared/api/firebase/index';
-import { DATA_BACKEND }  from '../../shared/config/backend';
+// Proxy da IA — a chave do Gemini fica exclusivamente no servidor (função de
+// borda `quantum-ai`).
 import { callQuantumAiSupabase, type AiCallableName } from './quantumAiSupabase';
 import { maskPII, buildSafePromptRows } from '../../shared/lib/piiMasker';
+import { contextLabel, maskProseNames } from '../../shared/lib/personalText';
 import {
   getUserFriendlyErrorMessage,
   logSanitizedFirebaseError,
@@ -56,15 +54,10 @@ export function aiErrorMessage(error: unknown, operation: AiErrorOperation): str
   return getUserFriendlyErrorMessage(error, operation);
 }
 
-// ─── Transporte da IA (escolhido no build) ───────────────────────────────────
+// ─── Transporte da IA ────────────────────────────────────────────────────────
 type AiCall = (name: AiCallableName, data: Record<string, unknown>, timeoutSeconds: number) => Promise<unknown>;
 
-const callAiFirebase: AiCall = async (name, data, timeoutSeconds) => {
-  const fn = httpsCallable(functions, name, { timeout: timeoutSeconds * 1000 });
-  return (await fn(data)).data;
-};
-
-const callAi: AiCall = DATA_BACKEND === 'supabase' ? callQuantumAiSupabase : callAiFirebase;
+const callAi: AiCall = callQuantumAiSupabase;
 
 export const FINANCIAL_CONTEXT_MAX_ROWS = 50;
 
@@ -88,7 +81,7 @@ function buildFinancialPromptContext({
         date, value_cents, type, category, description,
       })),
     recurringTasks: recurringTasks.slice(0, FINANCIAL_CONTEXT_MAX_ROWS).map(t => ({
-      description: maskPII(t.description ?? ''),
+      description: contextLabel(maskPII(t.description ?? '')),
       value_cents: t.value_cents ?? toCentavos(t.value ?? 0),
       type: t.type ?? 'saida',
       category: t.category ?? 'Outros',
@@ -108,7 +101,7 @@ export class GeminiService {
   ): Promise<CategorizeResult[]> {
     if (!transactions?.length) return [];
 
-    const safeRows = buildSafePromptRows(transactions);
+    const safeRows = buildSafePromptRows(transactions, 'categorize');
     const categories = [...new Set(userCategories.map(name => name.trim()).filter(Boolean))];
     try {
       const result = await callAi(
@@ -131,7 +124,7 @@ export class GeminiService {
     const maskedContext = buildFinancialPromptContext(financialContext);
 
     try {
-      const result = await callAi('chatWithQuantumAI', { prompt: message, financialContext: maskedContext }, 60);
+      const result = await callAi('chatWithQuantumAI', { prompt: maskProseNames(maskPII(message)), financialContext: maskedContext }, 60);
       const data   = result as { reply?: string } | null;
       return data?.reply ?? '⚠️ Resposta vazia do servidor.';
     } catch (error) {
@@ -195,7 +188,7 @@ export class GeminiService {
 
     const prompt = [
       `Você é um CFO pessoal especialista em finanças pessoais brasileiras.`,
-      `Analise os dados financeiros reais do utilizador referentes aos ${periodo}:`,
+      `Analise os dados financeiros reais do usuário referentes aos ${periodo}:`,
       ``,
       `DADOS HISTÓRICOS DO PERÍODO:`,
       `• Movimento líquido acumulado dos lançamentos (não é saldo bancário): R$ ${kpis.totalBalance.toFixed(2)}`,

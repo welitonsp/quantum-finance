@@ -7,25 +7,17 @@ import type { Centavos } from '../shared/types/money';
 
 // ─── Mocks ────────────────────────────────────────────────────────────────────
 
-vi.mock('../shared/api/firebase/index', () => ({
-  db: {},
-  auth: { currentUser: null },
-  functions: { _isMock: true },
-}));
-
 const mockGetDocs = vi.fn();
 
-vi.mock('firebase/firestore', () => ({
-  collection:  vi.fn(() => ({})),
-  query:       vi.fn(() => ({})),
-  orderBy:     vi.fn(() => ({})),
-  startAfter:  vi.fn(() => ({})),
-  limit:       vi.fn(() => ({})),
-  getDocs:     (...args: unknown[]) => mockGetDocs(...args),
-  onSnapshot:  vi.fn(() => vi.fn()),
-  doc:         vi.fn(),
-  getDoc:      vi.fn(),
-  where:       vi.fn(() => ({})),
+vi.mock('./transactionGateway', () => ({
+  transactionGateway: {
+    loadOlder: async (_uid: string, cursor: unknown) => {
+      const { docs } = await mockGetDocs(cursor) as { docs: Array<{ id: string; data: () => object }> };
+      return {
+        docs: docs.map(d => ({ ...d.data(), id: d.id })), rawCount: docs.length, cursor: docs[docs.length - 1] ?? null,
+      };
+    },
+  },
 }));
 
 vi.mock('react-hot-toast', () => ({
@@ -106,7 +98,7 @@ describe('useTransactionsPagination — estado inicial', () => {
 });
 
 describe('useTransactionsPagination — loadMoreTransactions sem cursor', () => {
-  it('não chama getDocs quando não há cursor (lastPageDocRef null)', async () => {
+  it('não chama loadOlder quando não há cursor (lastPageDocRef null)', async () => {
     mockGetDocs.mockClear();
     const { result } = setup();
     await act(async () => { await result.current.loadMoreTransactions(); });
@@ -119,7 +111,7 @@ describe('useTransactionsPagination — loadMoreTransactions com cursor', () => 
     mockGetDocs.mockClear();
   });
 
-  it('chama getDocs quando há cursor e retorna docs', async () => {
+  it('chama loadOlder quando há cursor e retorna docs', async () => {
     const docs = [makeDoc('tx-new-1'), makeDoc('tx-new-2')];
     mockGetDocs.mockResolvedValueOnce(makeSnap(docs));
 

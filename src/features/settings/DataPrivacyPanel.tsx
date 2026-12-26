@@ -6,17 +6,24 @@ import {
   deleteUserAccount,
   type ExportIncompleteError,
 } from '../../shared/services/DataPrivacyService';
-import { DATA_BACKEND } from '../../shared/config/backend';
 import DeleteTransactionsSection from './DeleteTransactionsSection';
+import RestoreCopySection from './RestoreCopySection';
 import { getUserConsents, saveUserConsents, type UserConsents } from '../../shared/services/UserConsentsService';
 import {
-  getDataProcessingLog,
-  logDataProcessingEvent,
-  type DataProcessingLogEntry,
+getDataProcessingLog,
+logDataProcessingEvent,
+type DataProcessingLogEntry,
 } from '../../shared/services/DataProcessingLog';
+
+/**
+ * Parte do painel a mostrar. Configurações divide em dois submódulos
+ * (privacidade e dados); Governança mostra tudo.
+ */
+export type DataPrivacyPart = 'all' | 'privacy' | 'data';
 
 interface Props {
   uid: string;
+  part?: DataPrivacyPart;
 }
 
 function formatTs(entry: DataProcessingLogEntry): string {
@@ -50,9 +57,11 @@ const COLLECTION_LABELS: Record<string, string> = {
   budgets: 'Orçamentos',
   goals: 'Metas',
   debts: 'Dívidas',
+  assets: 'Bens',
   recurring_tasks: 'Recorrências',
   recurring_execution_links: 'Execuções de recorrências',
   planning_history: 'Histórico de planejamento',
+  ir_dependent_counts: 'Dependentes no Imposto de Renda',
   score_history: 'Histórico do score',
   challenges: 'Desafios',
   user_consents: 'Consentimentos',
@@ -63,12 +72,28 @@ const COLLECTION_LABELS: Record<string, string> = {
   ai_decisions: 'Decisões do assistente',
   account_reconciliations: 'Conferências de saldo',
   nfce_tributos: 'Tributos das notas',
+  nfce_notas: 'Notas fiscais guardadas',
   shopping_product_alias_events: 'Memória de classificação de produtos',
+  ai_usage: 'Uso da IA no dia',
+  debt_payments: 'Pagamentos de dívidas',
+  transaction_purges: 'Registro de exclusões por período',
+  payroll_sources: 'Fontes da folha',
+  payroll_monthly_records: 'Contracheques',
+  payroll_rubric_entries: 'Itens dos contracheques',
+  groups: 'Grupos',
+  group_members: 'Sua participação nos grupos',
+  group_expenses: 'Despesas de grupo pagas por você',
+  group_expense_shares: 'Suas cotas nas despesas de grupo',
 };
 
 export function collectionLabel(table: string): string {
   const label = COLLECTION_LABELS[table];
   return label ? `${label} (${table})` : table;
+}
+
+/** Só o nome legível, para textos corridos. */
+function collectionName(table: string): string {
+  return COLLECTION_LABELS[table] ?? table;
 }
 
 interface ProcessingLogRow {
@@ -107,7 +132,9 @@ function buildProcessingLogRows(log: DataProcessingLogEntry[]): ProcessingLogRow
   ));
 }
 
-export default function DataPrivacyPanel({ uid }: Props) {
+export default function DataPrivacyPanel({ uid, part = 'all' }: Props) {
+  const showPrivacy = part !== 'data';
+  const showData = part !== 'privacy';
   const fieldId = useId();
   // ── Export / Delete state ──────────────────────────────────────────────────
   const [isExporting,       setIsExporting]       = useState(false);
@@ -236,6 +263,12 @@ export default function DataPrivacyPanel({ uid }: Props) {
       } else if (err instanceof Error && err.message === 'REQUIRES_RECENT_LOGIN') {
         setDeleteMissing(null);
         setDeleteError('Por segurança, faça login novamente antes de excluir sua conta.');
+      } else if (err instanceof Error && err.message === 'RECEIPTS_NOT_DELETED') {
+        setDeleteMissing(null);
+        setDeleteError('A conta não foi excluída: não foi possível apagar os comprovantes. Tente novamente.');
+      } else if (err instanceof Error && err.message === 'RECEIPTS_NOT_RESTORED') {
+        setDeleteMissing(null);
+        setDeleteError('A conta não foi excluída, mas parte dos comprovantes já tinha sido apagada e não voltou. Confira os anexos dos seus lançamentos.');
       } else {
         setDeleteError('Não foi possível excluir a conta. Tente novamente.');
       }
@@ -267,6 +300,7 @@ export default function DataPrivacyPanel({ uid }: Props) {
   return (
     <div className="space-y-6">
 
+      {showPrivacy && (<>
       {/* ── Consentimentos ────────────────────────────────────────────────── */}
       <section className="bg-quantum-card border border-quantum-border rounded-2xl p-6 space-y-4">
         <div className="flex items-center gap-2">
@@ -313,7 +347,7 @@ export default function DataPrivacyPanel({ uid }: Props) {
               <div>
                 <span className="text-sm font-medium text-quantum-fg">Processamento por IA</span>
                 <p className="text-xs text-quantum-fgMuted mt-0.5">
-                  Permite que o assistente Quantum AI analise suas transações para gerar insights personalizados.
+                  Permite enviar suas perguntas, totais e lançamentos ao provedor de IA (Google Gemini ou, se ele não estiver configurado, OpenRouter) para o chat, os relatórios e a sugestão de categorias. Em planos gratuitos, o provedor pode usar esse conteúdo para melhorar os próprios serviços.
                 </p>
               </div>
             </label>
@@ -372,13 +406,16 @@ export default function DataPrivacyPanel({ uid }: Props) {
         )}
       </section>
 
+      </>)}
+
+      {showData && (<>
       {/* ── Portabilidade de Dados ────────────────────────────────────────── */}
       <section className="bg-quantum-card border border-quantum-border rounded-2xl p-6 space-y-3">
         <h2 className="text-lg font-semibold text-quantum-fg">Meus Dados (LGPD)</h2>
         <p className="text-sm text-quantum-fgMuted">
           Pela Lei Geral de Proteção de Dados (LGPD), você tem direito à portabilidade dos seus dados.
           Baixe em JSON os dados que o aplicativo conseguiu ler. O arquivo identifica as coleções que ficaram indisponíveis.
-          Ele contém dados financeiros: guarde-o em local seguro. É uma exportação de portabilidade, não um backup restaurável pelo app.
+          Ele contém dados financeiros: guarde-o em local seguro. Não inclui os comprovantes anexados.
         </p>
         <button
           onClick={() => void handleExport()}
@@ -408,6 +445,8 @@ export default function DataPrivacyPanel({ uid }: Props) {
           </div>
         )}
       </section>
+
+      {<RestoreCopySection uid={uid} labelFor={collectionName} />}
 
       {/* ── Zona de Perigo ───────────────────────────────────────────────── */}
       <section className="bg-quantum-card border border-red-800/60 rounded-2xl p-6 space-y-3">
@@ -448,6 +487,13 @@ export default function DataPrivacyPanel({ uid }: Props) {
             <p className="text-xs text-quantum-fgMuted">
               Antes de excluir, o aplicativo baixa uma cópia dos seus dados. Confirme que o arquivo foi salvo.
               Se alguma coleção não puder ser lida, nada é excluído até você decidir.
+            </p>
+            <p className="text-xs text-quantum-fgMuted">
+              Nos grupos, as despesas já quitadas continuam para os outros membros, com “Conta excluída” no lugar do seu nome.
+              A descrição escrita em cada despesa não muda.
+            </p>
+            <p className="text-xs text-quantum-fgMuted">
+              Os comprovantes anexados também são apagados e não entram na cópia. Abra e salve antes os que quiser guardar.
             </p>
             {deleteError && (
               <p role="alert" className="text-sm text-red-400">{deleteError}</p>
@@ -506,8 +552,9 @@ export default function DataPrivacyPanel({ uid }: Props) {
             </div>
           </div>
         )}
-        {DATA_BACKEND === 'supabase' && !showDeleteConfirm && <DeleteTransactionsSection uid={uid} />}
+        {!showDeleteConfirm && <DeleteTransactionsSection uid={uid} />}
       </section>
+      </>)}
 
     </div>
   );

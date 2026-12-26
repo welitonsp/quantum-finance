@@ -176,7 +176,7 @@ export function AnnualOverview({ payroll, format, present }: {
             })}
           </div>
           {hasNegative && <p className="text-xs text-quantum-fgMuted">Barras abaixo da linha são valores negativos na ficha, como estornos.</p>}
-          <div aria-hidden="true" className="flex gap-0 text-[9px] sm:gap-1 sm:text-[11px] text-quantum-fgMuted">{annualMonths.map(m => <span key={m} className="min-w-0 flex-1 text-center">{m}</span>)}</div>
+          <div aria-hidden="true" className="flex gap-0 text-xs sm:gap-1 text-quantum-fgMuted">{annualMonths.map(m => <span key={m} className="min-w-0 flex-1 text-center">{m}</span>)}</div>
           <button type="button" onClick={() => { setSelected(null); setMonth(null); }} className="min-h-10 rounded-[10px] border border-quantum-border px-3">Limpar destaque</button>
         </> : month !== null ? <>
           <p className="font-semibold">{annualMonths[month]}/{payroll.year}</p>

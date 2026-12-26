@@ -1,6 +1,5 @@
 import { useId, useRef, useState, type ChangeEvent } from 'react';
 import { ChartColumn, FileText, Upload } from 'lucide-react';
-import { usePrivacy } from '../../contexts/PrivacyContext';
 import { fromCentavos, type Centavos } from '../../shared/types/money';
 import AnnualPayrollPanel from './AnnualPayrollPanel';
 import AnnualPayrollReportPanel from './AnnualPayrollReportPanel';
@@ -9,9 +8,11 @@ import PayrollDeductionsReview from './PayrollDeductionsReview';
 import PayslipOverview from './PayslipOverview';
 import PayrollSavePanel from './PayrollSavePanel';
 import AnnualPayrollSavePanel from './AnnualPayrollSavePanel';
+import PayrollExample from './PayrollExample';
 import SavedPayrollView from './SavedPayrollView';
 import PayrollHistoryPanel from './PayrollHistoryPanel';
-import { DATA_BACKEND } from '../../shared/config/backend';
+import PayrollBatchImport from './PayrollBatchImport';
+import { PAYROLL_SAVE_ENABLED } from './payrollSaveEnabled';
 import { ModuleEmpty, moduleCard, modulePrimaryButton, moduleSecondaryButton } from '../../shared/components/ui/ModuleLayout';
 import type { AnnualPayroll } from './parseRhnetAnnual';
 import { compareAnnualToPayslip } from './compareAnnualToPayslip';
@@ -143,7 +144,7 @@ function AnnualDocument({ uid, payroll, onOpenInIR, onSaved }: {
   const [taxClassification, setTaxClassification] = useState<TaxClassification>(emptyTaxClassification);
   const [incomeTaxClassification, setIncomeTaxClassification] = useState<IncomeTaxClassification>(emptyIncomeTaxClassification);
   return <>
-    {SAVE_ENABLED && <AnnualPayrollSavePanel key={payroll.year} uid={uid} payroll={payroll} onSaved={onSaved} />}
+    {PAYROLL_SAVE_ENABLED && <AnnualPayrollSavePanel key={payroll.year} uid={uid} payroll={payroll} onSaved={onSaved} />}
     <AnnualPayrollPanel payroll={payroll} format={format} classification={classification} onClassificationChange={setClassification} />
     <AnnualSourceReview annual={payroll} />
     <AnnualPayrollReportPanel payroll={payroll} choices={classification.choices} />
@@ -153,14 +154,12 @@ function AnnualDocument({ uid, payroll, onOpenInIR, onSaved }: {
   </>;
 }
 
-const SAVE_ENABLED = DATA_BACKEND === 'supabase' && import.meta.env.VITE_ENABLE_PAYROLL_SAVE === 'true';
-
 export type RemuneracaoMode = 'monthly' | 'annual';
 
 const MODE_COPY: Record<RemuneracaoMode, { title: string; hint: string; inputLabel: string; idle: string }> = {
   monthly: {
     title: 'Importe o contracheque do mês',
-    hint: 'Contracheque mensal do RHNet em PDF, até 2 MB.',
+    hint: 'Contracheque mensal do RHNet em PDF, até 2 MB. Você pode escolher vários meses de uma vez.',
     inputLabel: 'Selecionar contracheque mensal em PDF',
     idle: 'Confira o líquido, revise os descontos e compare com outro mês para ver o que mudou.',
   },
@@ -182,20 +181,36 @@ function Reader({ uid, mode, onOpenInIR, onSwitchMode }: {
   const importButton = useRef<HTMLButtonElement>(null);
   const [historyVersion, setHistoryVersion] = useState(0);
   const { state, read, clear } = useLocalPayslip();
+  // Vários contracheques de uma vez: cada PDF tem a própria prévia e confirmação.
+  const [batch, setBatch] = useState<{ id: number; files: File[] } | null>(null);
+  function choose(event: ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(event.target.files ?? []);
+    if (!files.length) return;
+    if (files.length === 1) { setBatch(null); void read(event); return; }
+    event.target.value = '';
+    clear();
+    setBatch(previous => ({ id: (previous?.id ?? 0) + 1, files }));
+  }
+  function goBack() {
+    clear();
+    setBatch(null);
+    requestAnimationFrame(() => importButton.current?.focus());
+  }
   const loaded = state.type === 'ready' ? state.document : null;
   // Cada aba abre só o seu tipo de documento; o outro tipo recebe um atalho para a aba certa.
   const mismatch = loaded && (loaded.kind === 'annual') !== (mode === 'annual');
   const document = mismatch ? null : loaded;
   const preview = document?.kind === 'monthly' ? document.preview : null;
   const copy = MODE_COPY[mode];
-  const browsing = SAVE_ENABLED && state.type === 'idle';
+  const idle = state.type === 'idle' && !batch;
+  const browsing = PAYROLL_SAVE_ENABLED && idle;
   return <>
     <div className={browsing ? '' : `space-y-3 ${moduleCard} p-4 sm:p-5`}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         {browsing ? <p className="self-center text-sm text-quantum-fgMuted">Folhas salvas · {mode === 'annual' ? 'Os contracheques salvos formam a ficha por ano e fonte. Use o PDF anual para conferir ou preencher meses ausentes.' : 'Salve o contracheque para atualizar a ficha anual e preparar o IR.'}</p> : <div className="space-y-1">
           <h3 className="text-sm font-semibold">{copy.title}</h3>
           <p className="text-sm text-quantum-fgMuted">{copy.hint}</p>
-          {SAVE_ENABLED && <p className="text-xs text-quantum-fgMuted">A prévia do PDF é local. Salvar ou lançar valores exige sua confirmação.</p>}
+          {PAYROLL_SAVE_ENABLED && <p className="text-xs text-quantum-fgMuted">A prévia do PDF é local. Salvar ou lançar valores exige sua confirmação.</p>}
         </div>}
         <button ref={importButton} type="button" onClick={() => input.current?.click()}
           aria-busy={state.type === 'loading'} disabled={state.type === 'loading'}
@@ -205,8 +220,8 @@ function Reader({ uid, mode, onOpenInIR, onSwitchMode }: {
         </button>
       </div>
       <label htmlFor={inputId} className="sr-only">{copy.inputLabel}</label>
-      <input ref={input} id={inputId} type="file" accept="application/pdf,.pdf" onChange={read} hidden />
-      {!browsing && state.type === 'idle' && <p className="text-xs text-quantum-fgMuted">A prévia abre aqui, sem enviar o PDF e sem criar lançamentos.</p>}
+      <input ref={input} id={inputId} type="file" accept="application/pdf,.pdf" multiple={mode === 'monthly'} onChange={choose} hidden />
+      {!browsing && idle && <p className="text-xs text-quantum-fgMuted">A prévia abre aqui, sem enviar o PDF e sem criar lançamentos.</p>}
       {mismatch && <div role="alert" className="space-y-2 rounded-lg border border-quantum-border p-3 text-sm">
         <p>{mode === 'monthly'
           ? 'Este PDF é uma ficha financeira anual. Ela é conferida na aba Ficha anual.'
@@ -218,14 +233,17 @@ function Reader({ uid, mode, onOpenInIR, onSwitchMode }: {
       </div>}
       {state.type === 'loading' && <p role="status" className="text-sm">Arquivo selecionado. Conferindo as páginas do PDF…</p>}
       {state.type === 'error' && <p role="alert" className="rounded-lg border border-quantum-border p-2 text-sm text-quantum-fg">{state.message}</p>}
-      {state.type !== 'idle' && <button type="button" onClick={() => { clear(); requestAnimationFrame(() => importButton.current?.focus()); }}
+      {!idle && <button type="button" onClick={goBack}
         className={moduleSecondaryButton}>
-        {SAVE_ENABLED ? 'Voltar às folhas salvas' : 'Limpar conferência'}
+        {PAYROLL_SAVE_ENABLED ? 'Voltar às folhas salvas' : 'Limpar conferência'}
       </button>}
     </div>
     {browsing && <SavedPayrollView uid={uid} mode={mode} onOpenInIR={onOpenInIR} />}
-    {!browsing && state.type === 'idle' && <article className={moduleCard}>
+    {batch && <PayrollBatchImport key={batch.id} uid={uid} files={batch.files} format={format} canSave={PAYROLL_SAVE_ENABLED}
+      onSaved={() => setHistoryVersion(v => v + 1)} onOpenInIR={onOpenInIR} />}
+    {!browsing && idle && <article className={moduleCard}>
       <ModuleEmpty icon={mode === 'monthly' ? FileText : ChartColumn} message={copy.idle} />
+      <div className="px-4 pb-6"><PayrollExample mode={mode} /></div>
     </article>}
     {document?.kind === 'annual' && <AnnualDocument uid={uid} payroll={document.preview} onOpenInIR={onOpenInIR} onSaved={() => setHistoryVersion(v => v + 1)} />}
     {preview && <div className="mt-4 space-y-4">
@@ -233,13 +251,13 @@ function Reader({ uid, mode, onOpenInIR, onSwitchMode }: {
       <div className="grid gap-4 lg:grid-cols-2 [&>*]:min-w-0">
         <PayrollDeductionsReview preview={preview} format={format} />
         <div className="space-y-4">
-          {SAVE_ENABLED && <PayrollSavePanel onOpenInIR={onOpenInIR} uid={uid} preview={preview} onSaved={() => setHistoryVersion(v => v + 1)} />}
-          {SAVE_ENABLED && <PayrollLoansSync uid={uid} preview={preview} format={format} />}
+          {PAYROLL_SAVE_ENABLED && <PayrollSavePanel onOpenInIR={onOpenInIR} uid={uid} preview={preview} onSaved={() => setHistoryVersion(v => v + 1)} />}
+          {PAYROLL_SAVE_ENABLED && <PayrollLoansSync uid={uid} preview={preview} format={format} />}
           <Comparison primary={preview} />
         </div>
       </div>
     </div>}
-    {SAVE_ENABLED && mode === 'monthly' && <details className="space-y-2">
+    {PAYROLL_SAVE_ENABLED && mode === 'monthly' && <details className="space-y-2">
       <summary className="cursor-pointer py-3 text-sm font-semibold">Histórico e lançamentos em Movimentações</summary>
       <PayrollHistoryPanel key={historyVersion} uid={uid} version={historyVersion} format={format} />
     </details>}
@@ -251,11 +269,10 @@ export default function RemuneracaoPanel({ uid, mode = 'monthly', onOpenInIR, on
   onOpenInIR?: ((summary: AnnualTaxSummary) => void) | undefined;
   onSwitchMode?: ((mode: RemuneracaoMode) => void) | undefined;
 }) {
-  const { isPrivacyMode } = usePrivacy();
   const heading = useId();
   return <section aria-labelledby={heading} className="space-y-4 text-quantum-fg">
-    <h2 id={heading} className={SAVE_ENABLED ? 'sr-only' : 'text-base font-semibold'}>{mode === 'annual' ? 'Ficha financeira anual' : 'Contracheque mensal'}</h2>
-    {!SAVE_ENABLED && <p className="text-sm text-quantum-fgMuted">{mode === 'annual' ? 'Confira a ficha financeira anual do RHNet neste dispositivo.' : 'Confira o contracheque mensal do RHNet neste dispositivo.'} Nada é salvo ou lançado em Movimentações nesta etapa.</p>}
-    {isPrivacyMode ? <p className="text-sm">A conferência fica oculta no modo privacidade.</p> : <Reader key={`${uid}:${mode}`} uid={uid} mode={mode} onOpenInIR={onOpenInIR} onSwitchMode={onSwitchMode} />}
+    <h2 id={heading} className={PAYROLL_SAVE_ENABLED ? 'sr-only' : 'text-base font-semibold'}>{mode === 'annual' ? 'Ficha financeira anual' : 'Contracheque mensal'}</h2>
+    {!PAYROLL_SAVE_ENABLED && <p className="text-sm text-quantum-fgMuted">{mode === 'annual' ? 'Confira a ficha financeira anual do RHNet neste dispositivo.' : 'Confira o contracheque mensal do RHNet neste dispositivo.'} Nada é salvo ou lançado em Movimentações nesta etapa.</p>}
+    <Reader key={`${uid}:${mode}`} uid={uid} mode={mode} onOpenInIR={onOpenInIR} onSwitchMode={onSwitchMode} />
   </section>;
 }

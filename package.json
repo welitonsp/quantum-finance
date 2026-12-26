@@ -13,8 +13,6 @@
     "test:run": "vitest run --pool=threads --maxWorkers=1",
     "test:ui": "vitest --ui",
     "coverage": "vitest run --coverage --pool=threads --maxWorkers=1",
-    "deploy": "npm run build && firebase deploy --only hosting",
-    "test:rules": "firebase emulators:exec --only firestore --project demo-quantum-finance \"vitest run src/__tests__/firestoreRules.audit.test.ts\"",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
     "test:e2e:report": "playwright show-report e2e-report",
@@ -26,7 +24,6 @@
     "@tanstack/react-virtual": "^3.15.3",
     "@tesseract.js-data/por": "1.0.0",
     "decimal.js": "^10.6.0",
-    "firebase": "^10.8.0",
     "framer-motion": "^12.43.0",
     "jsqr": "1.4.0",
     "lucide-react": "^0.577.0",
@@ -43,33 +40,15 @@
   },
   "overrides": {
     "form-data": "3.0.5",
-    "@firebase/auth": {
-      "undici": "6.29.2"
-    },
-    "@firebase/auth-compat": {
-      "undici": "6.29.2"
-    },
-    "@firebase/firestore": {
-      "@grpc/grpc-js": "1.14.7",
-      "undici": "6.29.2"
-    },
-    "@firebase/functions": {
-      "undici": "6.29.2"
-    },
-    "@firebase/storage": {
-      "undici": "6.29.2"
-    },
     "jsdom": {
       "undici": "7.30.5"
     },
-    "websocket-driver": "0.8.3",
     "workbox-build": {
       "glob": "15.0.0"
     }
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
-    "@firebase/rules-unit-testing": "^3.0.4",
     "@playwright/test": "^1.66.1",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.3",

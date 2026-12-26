@@ -6,6 +6,7 @@ import { useTransactionHistory, type TransactionHistoryView } from '../hooks/use
 import type { Transaction } from '../shared/types/transaction';
 import { fromCentavos } from '../shared/types/money';
 import { formatCurrency } from '../utils/formatters';
+import { useDialogFocus } from '../shared/lib/useDialogFocus';
 
 interface Props {
   isOpen: boolean;
@@ -161,11 +162,11 @@ function HistoryItem({ event, index }: { event: TransactionHistoryView; index: n
         {details.length > 0 && (
           <div className="mt-1 space-y-0.5">
             {details.map(detail => (
-              <p key={detail} className="text-[11px] text-quantum-fgMuted leading-relaxed">{detail}</p>
+              <p key={detail} className="text-xs text-quantum-fgMuted leading-relaxed">{detail}</p>
             ))}
           </div>
         )}
-        <p className="text-[11px] text-quantum-fgMuted/50 font-mono mt-2">{formatDate(event.timestamp)}</p>
+        <p className="text-xs text-quantum-fgMuted/50 font-mono mt-2">{formatDate(event.timestamp)}</p>
       </div>
     </motion.li>
   );
@@ -175,6 +176,7 @@ function Drawer({ uid, transaction, onClose }: Omit<Props, 'isOpen'>) {
   const transactionId = transaction?.id;
   const { events, loading, error } = useTransactionHistory(uid, transactionId);
   const panelRef = useRef<HTMLElement | null>(null);
+  useDialogFocus(panelRef);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
@@ -250,7 +252,7 @@ function Drawer({ uid, transaction, onClose }: Omit<Props, 'isOpen'>) {
             </div>
             <div className="min-w-0">
               <h2 className="text-sm font-semibold text-quantum-fg">Histórico da movimentação</h2>
-              <p className="text-[11px] text-quantum-fgMuted truncate">
+              <p className="text-xs text-quantum-fgMuted truncate">
                 {transaction?.description ?? 'Movimentação selecionada'}
               </p>
             </div>
