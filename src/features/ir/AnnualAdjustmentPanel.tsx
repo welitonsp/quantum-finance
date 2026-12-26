@@ -99,6 +99,7 @@ function AnnualForm({ history, prefill, uid = '', syncDependents = false, calend
   const [optionalOpen] = useState(() =>
     (['alimony', 'private', 'prepayments', 'otherIncome', 'decimo', 'decimoWithholding', 'retire65', 'retire65Decimo'] as const).some(f => fields[f] !== ''));
 
+  const minimumLimit = rulesFor(calendarYear)?.annual.minimumTax?.aboveCents ?? null;
   const parsed = useMemo(() => {
     const errors: string[] = [];
     const money = (field: MoneyField) => {
@@ -148,8 +149,14 @@ function AnnualForm({ history, prefill, uid = '', syncDependents = false, calend
     const otherIncome = money('otherIncome');
     const excluded = money('excluded');
     if (highIncomeChecked && excluded > otherIncome) errors.push(`${LABELS.excluded}: não pode passar dos outros rendimentos`);
+    const totalIncome = (totals?.taxableCents ?? 0) + otherIncome +
+      (prefill?.input.unclassifiedIncomeCents ?? 0) + (totals?.decimoCents ?? 0);
+    const dividendWithholdingCents = money('dividendTax');
+    // A retenção isolada gera uma pendência. Acima do limite, continua obrigatória a conferência.
+    const reviewDividend = minimumLimit !== null && totalIncome <= minimumLimit && dividendWithholdingCents > 0;
     const highIncome = highIncomeChecked
-      ? { excludedIncomeCents: excluded, definitiveTaxCents: money('definitiveTax'), dividendWithholdingCents: money('dividendTax') } : null;
+      ? { excludedIncomeCents: excluded, definitiveTaxCents: money('definitiveTax'), dividendWithholdingCents }
+      : reviewDividend ? { excludedIncomeCents: 0, definitiveTaxCents: 0, dividendWithholdingCents } : null;
     const input: AnnualInput = {
       calendarYear,
       ...(highIncome ? { highIncome } : {}),
@@ -162,8 +169,8 @@ function AnnualForm({ history, prefill, uid = '', syncDependents = false, calend
       exclusive: { decimoCents: totals?.decimoCents ?? 0, decimoWithholdingCents: totals?.decimoWithholdingCents ?? 0 },
       ...(r65 > 0 || r65Decimo > 0 ? { retirement65: { incomeCents: r65, months: months !== null && months <= 12 ? months : 0, decimoCents: r65Decimo } } : {}),
     };
-    return { input, payers, totals, errors: [...new Set(errors)] };
-  }, [fields, extraPayers, dependents, education, calendarYear, months65, pensionBasis, highIncomeChecked, prefill, bank]);
+    return { input, payers, totals, totalIncome, errors: [...new Set(errors)] };
+  }, [fields, extraPayers, dependents, education, calendarYear, months65, pensionBasis, highIncomeChecked, prefill, bank, minimumLimit]);
 
   const computed = useMemo(
     () => (hasRules && parsed.errors.length === 0 ? computeAnnualAdjustment(parsed.input) : null),
@@ -189,12 +196,9 @@ function AnnualForm({ history, prefill, uid = '', syncDependents = false, calend
     return hasBankExpenses ? () => rememberTaxSimulation(uid, null) : undefined;
   }, [uid, result, prefillMissing, hasBankExpenses]);
   // Os campos ficam à vista enquanto a soma passar do limite, também depois de calculado.
-  const minimumLimit = rulesFor(calendarYear)?.annual.minimumTax?.aboveCents ?? null;
-  const totalIncome = parsed.input.taxableIncomeCents + (parsed.input.otherIncomeCents ?? 0) +
-    (parsed.input.unclassifiedIncomeCents ?? 0) + (parsed.input.exclusive?.decimoCents ?? 0);
   // Campos preenchidos ainda podem gerar pendências após reduzir a renda.
-  const showHighIncome = minimumLimit !== null && (totalIncome > minimumLimit || highIncomeChecked ||
-    [fields.excluded, fields.definitiveTax, fields.dividendTax].some(value => value !== ''));
+  const showHighIncome = minimumLimit !== null && (parsed.totalIncome > minimumLimit || highIncomeChecked ||
+    [fields.excluded, fields.definitiveTax].some(value => value !== ''));
   const minimum = result?.best?.minimumTax ?? null;
   const applyStatement = (target: number, values: PayerTotals) => {
     const text = {
@@ -327,6 +331,7 @@ function AnnualForm({ history, prefill, uid = '', syncDependents = false, calend
         <p className="mt-2 text-sm text-quantum-fgMuted">{calendarYear >= 2026 ? 'Outros rendimentos e o 13º só contam para a tributação mínima de altas rendas, acima de R$ 600.000,00 no ano.' : 'Outros rendimentos e o 13º não mudam o ajuste anual.'} Não repita valores incluídos nos tributáveis.{extraPayers.length > 0 && ' O 13º abaixo é só da Fonte 1.'}</p>
         <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
           {(['alimony', 'private', 'prepayments', 'otherIncome', 'decimo', 'decimoWithholding'] as const).map(moneyInput)}
+          {minimumLimit !== null && !showHighIncome && moneyInput('dividendTax')}
         </div>
 
         <label className="mt-3 block text-sm text-quantum-fgMuted">

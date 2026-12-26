@@ -18,6 +18,25 @@ describe('AnnualAdjustmentPanel', () => {
     expect(screen.queryByText('Imposto devido no ano')).not.toBeInTheDocument();
   });
 
+  it('HT08 · retenção isolada não antecipa crédito nem confirma o cálculo acima do limite', () => {
+    render(<AnnualAdjustmentPanel />);
+    const other = 'Outros rendimentos isentos ou exclusivos (sem o 13º e sem valores já informados)';
+    const dividend = 'Retenção de 10% sobre dividendos';
+    type('Rendimentos tributáveis no ano (sem o 13º)', '120.000,00');
+    type('Imposto retido na fonte (sem o do 13º)', '20.000,00');
+    type(other, '100.000,00');
+    type(dividend, '10.000,00');
+    expect(screen.getByText(/Ela não entrou no saldo/)).toBeInTheDocument();
+    expect(screen.getByText('Resultado parcial.')).toBeInTheDocument();
+    expect(screen.getByText('Restituição estimada').nextSibling).toHaveTextContent('2.755,66');
+
+    type(other, '480.000,01');
+    expect(screen.getByLabelText(dividend)).toHaveValue('10.000,00');
+    expect(screen.getByLabelText('Conferi o que fica fora e quero a estimativa')).not.toBeChecked();
+    expect(screen.getByText(/art. 16-A/)).toBeInTheDocument();
+    expect(screen.queryByText('Restituição estimada')).not.toBeInTheDocument();
+  });
+
   it('HT08 · permite corrigir exclusões após reduzir a renda e mantém a retenção pendente visível', () => {
     render(<AnnualAdjustmentPanel />);
     const other = 'Outros rendimentos isentos ou exclusivos (sem o 13º e sem valores já informados)';
