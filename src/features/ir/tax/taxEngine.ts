@@ -444,9 +444,8 @@ export function computeAnnualAdjustment(input: AnnualInput): AnnualResult {
     const definitive = exclusive.decimoWithholdingCents + highIncome.definitiveTaxCents;
     complete = withMinimumTax(rules, complete, minimumBase, definitive, highIncome.dividendWithholdingCents, warnings);
     simplified = withMinimumTax(rules, simplified, minimumBase, definitive, highIncome.dividendWithholdingCents, warnings);
-    // A Receita ainda não publicou a regulamentação nem o programa do exercício.
     status = 'partial';
-    missingData.push('Tributação mínima de altas rendas: estimativa pela lei, sem regulamentação publicada. Confira no programa da Receita.');
+    missingData.push('Tributação mínima de altas rendas: estimativa parcial. Confira os créditos e o redutor no programa da Receita.');
     if (pending > 0) missingData.push('Há proventos da ficha a classificar somados à base da tributação mínima.');
     warnings.push('O redutor de lucros e dividendos (art. 16-B da Lei 9.250/1995) não é calculado: ele depende dos balanços da empresa e pode diminuir o imposto mínimo.');
   } else if (highIncome && highIncome.dividendWithholdingCents > 0) {
@@ -457,7 +456,7 @@ export function computeAnnualAdjustment(input: AnnualInput): AnnualResult {
   const total = (option: AnnualOption) => option.assessedTaxCents + (option.minimumTax?.additionalCents ?? 0);
   const best = total(complete) < total(simplified) ? complete : simplified;
   if (best.minimumTax && best.minimumTax.balanceCents < 0) {
-    warnings.push('A retenção de 10% sobre dividendos passa do complemento devido. A sobra foi abatida do saldo, leitura dos §§ 5º e 6º do art. 16-A ainda sem orientação da Receita.');
+    warnings.push('A retenção de 10% sobre dividendos passa do complemento devido. A sobra foi abatida do saldo estimado conforme o art. 16-A, §§ 5º e 6º. Confira o resultado no programa da Receita.');
   }
   const credits = input.withholdingCents + prepayments;
   const balance = best.assessedTaxCents + (best.minimumTax?.balanceCents ?? 0) - credits;

@@ -28,6 +28,10 @@ describe('AnnualAdjustmentPanel', () => {
     expect(screen.queryByText('Restituição estimada')).not.toBeInTheDocument();
     type(other, '900.000,00');
     expect(screen.getByText(/art. 16-A/)).toBeInTheDocument();
+    expect(screen.getByText(/entre 2026 e 2028 conforme o ato de aprovação/)).toBeInTheDocument();
+    expect(screen.getByText(/Não repita o imposto do 13º/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Consultar a Lei 15.270/2025' })).toHaveAttribute(
+      'href', 'https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2025/lei/l15270.htm');
     fireEvent.click(screen.getByLabelText('Conferi o que fica fora e quero a estimativa'));
     expect(screen.getByText('Imposto a pagar estimado').nextSibling).toHaveTextContent('35.000,00');
     expect(screen.getByText('Resultado parcial.')).toBeInTheDocument();
