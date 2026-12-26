@@ -81,20 +81,22 @@ export default function IncomeStatements({ year, payers, canAdd, onUse }: {
                   {canAdd && <option value={-1}>Fonte que ainda não está na tela</option>}
                 </select>
               </label>
-              <table className="w-full text-xs tabular-nums sm:text-sm">
-                <thead className="text-left text-xs text-quantum-fgMuted">
-                  <tr><th scope="col" className="py-1 font-medium">Valor</th><th scope="col" className="py-1 text-right font-medium">Informe</th><th scope="col" className="py-1 text-right font-medium">Tela</th></tr>
-                </thead>
-                <tbody className="divide-y divide-quantum-border">
-                  {rows.map(row => (
-                    <tr key={row.field}>
-                      <th scope="row" className="py-1.5 pr-2 text-left font-normal text-quantum-fg">{row.label}</th>
-                      <td className="py-1.5 text-right">{formatBRL(row.document)}</td>
-                      <td className={`py-1.5 pl-2 text-right ${row.difference !== 0 && row.field !== 'decimoCents' ? 'font-semibold text-[var(--q-badge-warning-fg)]' : ''}`}>{target < 0 ? '—' : formatBRL(row.screen)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              <div className="overflow-x-auto">
+                <table aria-label="Comparação dos valores do informe com a tela" className="w-full text-xs tabular-nums sm:text-sm">
+                  <thead className="text-left text-xs text-quantum-fgMuted">
+                    <tr><th scope="col" className="py-1 font-medium">Valor</th><th scope="col" className="py-1 text-right font-medium">Informe</th><th scope="col" className="py-1 text-right font-medium">Tela</th></tr>
+                  </thead>
+                  <tbody className="divide-y divide-quantum-border">
+                    {rows.map(row => (
+                      <tr key={row.field}>
+                        <th scope="row" className="py-1.5 pr-2 text-left [overflow-wrap:anywhere] font-normal text-quantum-fg">{row.label}</th>
+                        <td className="py-1.5 text-right">{formatBRL(row.document)}</td>
+                        <td className={`py-1.5 pl-2 text-right ${row.difference !== 0 && row.field !== 'decimoCents' ? 'font-semibold text-[var(--q-badge-warning-fg)]' : ''}`}>{target < 0 ? '—' : formatBRL(row.screen)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
               <p role="status" className={equal ? 'text-quantum-accent' : 'text-quantum-fgMuted'}>
                 {equal ? 'Confere com a tela.' : target < 0 ? 'Fonte ainda fora da soma.' : `${different} ${different === 1 ? 'valor diferente' : 'valores diferentes'}. Para a declaração, vale o informe.`}
                 {' '}No informe, o 13º já vem sem os descontos.

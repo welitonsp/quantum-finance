@@ -26,7 +26,7 @@ test('IR · lê o extrato do financiamento e diz onde declarar, sem gravar', asy
   await expect(guide).toContainText('Dívidas e Ônus Reais');
   await guide.getByLabel(/Valor da casa em 31\/12\/2024/).fill('150.000,00');
   await expect(guide.getByRole('status')).toContainText('159.600,00');
-  for (const width of [320, 390, 1280, 1920]) {
+  for (const width of [320, 390, 768, 1280, 1920]) {
     await page.setViewportSize({ width, height: 900 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     if (process.env.SHOT) { await guide.scrollIntoViewIfNeeded(); await page.screenshot({ path: `/tmp/ir-${width}.png` }); }
