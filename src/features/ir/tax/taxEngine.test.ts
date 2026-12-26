@@ -515,7 +515,11 @@ describe('tributação mínima de altas rendas (Lei 9.250/1995, art. 16-A)', () 
     (_id, dividendWithholdingCents, projectedTaxDueCents, projectedRefundCents) => {
       const r = high({ highIncome: { excludedIncomeCents: 0, definitiveTaxCents: 0, dividendWithholdingCents } });
       expect(r).toMatchObject({ status: 'partial', projectedTaxDueCents, projectedRefundCents });
+      expect(r.best?.model).toBe('simplified');
       expect(r.best?.minimumTax?.additionalCents).toBe(2_775_566);
+      // A retenção supera o complemento da completa, mas não o da opção selecionada.
+      expect(r.complete?.minimumTax?.balanceCents).toBeLessThan(0);
+      expect(r.warnings.some(w => /dividendos/i.test(w) && /sobra/i.test(w))).toBe(false);
     });
 
   it('A26-26: aplica o piso antes da antecipação e sinaliza a sobra na estimativa', () => {
