@@ -451,6 +451,24 @@ describe('tributação mínima de altas rendas (Lei 9.250/1995, art. 16-A)', () 
     expect(above.best?.minimumTax).toMatchObject({ baseCents: 60_000_001, additionalCents: 0 });
   });
 
+  it.each([
+    ['A26-23', 2_499_999, 1, 0],
+    ['A26-24', 2_500_000, 0, 0],
+    ['A26-25', 2_500_001, 0, 1],
+  ] as const)('%s: antecipa dividendos uma vez e preserva o sinal no centavo',
+    (_id, dividendWithholdingCents, projectedTaxDueCents, projectedRefundCents) => {
+      const r = high({ highIncome: { excludedIncomeCents: 0, definitiveTaxCents: 0, dividendWithholdingCents } });
+      expect(r).toMatchObject({ status: 'partial', projectedTaxDueCents, projectedRefundCents });
+      expect(r.best?.minimumTax?.additionalCents).toBe(2_775_566);
+    });
+
+  it('A26-26: aplica o piso antes da antecipação e sinaliza a sobra na estimativa', () => {
+    const r = high({ highIncome: { excludedIncomeCents: 0, definitiveTaxCents: 5_000_000, dividendWithholdingCents: 500_000 } });
+    expect(r.best?.minimumTax).toMatchObject({ additionalCents: 0, balanceCents: -500_000 });
+    expect(r).toMatchObject({ status: 'partial', projectedTaxDueCents: 0, projectedRefundCents: 775_566 });
+    expect(r.warnings.some(w => /dividendos/i.test(w) && /sobra/i.test(w))).toBe(true);
+  });
+
   it('A26-20: imposto do 13º e pago em definitivo abatem, sem complemento negativo', () => {
     const r = high({ exclusive: { decimoCents: 1_000_000, decimoWithholdingCents: 100_000 },
       highIncome: { excludedIncomeCents: 1_000_000, definitiveTaxCents: 400_000, dividendWithholdingCents: 0 } });

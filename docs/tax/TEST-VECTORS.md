@@ -70,6 +70,21 @@ A [tabela do Ministério da Fazenda](https://www.gov.br/fazenda/pt-br/acesso-a-i
 
 Os outros três pontos da tabela já aparecem em A26-19 (limite), A26-17 e A26-18. A cobertura desses pontos não mede a precisão em declarações reais.
 
+### HT08 — sinal do saldo e ordem dos créditos
+
+Vetores manuais de regressão sobre A26-17, AC 2026. Referência consultada em 25/12/2026, [art. 16-A, §§ 3º a 6º, introduzido pela Lei 15.270/2025](https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2025/lei/l15270.htm). Entradas sintéticas em reais. A estimativa continua parcial e exige revisão independente. Estes saldos não são exemplos oficiais.
+
+Sem outros créditos, o mínimo de 45.000,00 menos o imposto anual de 17.244,34 deixa 27.755,66 de complemento. Após somar o imposto anual e descontar 20.000,00 de IRRF comum, restam 25.000,00 antes da antecipação sobre dividendos.
+
+| Caso | Imposto definitivo adicional | Antecipação | Saldo esperado |
+| --- | ---: | ---: | --- |
+| A26-23 | 0,00 | 24.999,99 | Pagar 0,01 |
+| A26-24 | 0,00 | 25.000,00 | Zero nos dois campos |
+| A26-25 | 0,00 | 25.000,01 | Restituir 0,01 |
+| A26-26 | 50.000,00 | 5.000,00 | Restituir 7.755,66 com alerta |
+
+Em A26-26 o complemento fica em zero antes da antecipação. O excedente do imposto definitivo não gera crédito. A leitura em teste soma 5.000,00 à diferença de 20.000,00 menos 17.244,34. A confirmação da sobra no programa oficial continua pendente.
+
 ## Anual — ano-calendário 2025 (exercício 2026)
 
 Casos manuais. Sem redução da Lei 15.270/2025.
