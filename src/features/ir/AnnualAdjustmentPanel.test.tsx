@@ -18,6 +18,22 @@ describe('AnnualAdjustmentPanel', () => {
     expect(screen.queryByText('Imposto devido no ano')).not.toBeInTheDocument();
   });
 
+  it('HT08 · mostra a pendência e o mínimo mesmo sem rendimentos tributáveis comuns', () => {
+    render(<AnnualAdjustmentPanel />);
+    const other = 'Outros rendimentos isentos ou exclusivos (sem o 13º e sem valores já informados)';
+    type(other, '100.000,00');
+    type('Retenção de 10% sobre dividendos', '10.000,00');
+    expect(screen.getByText(/Ela não entrou no saldo/)).toBeInTheDocument();
+    expect(screen.getByText('Resultado parcial.')).toBeInTheDocument();
+    expect(screen.queryByText('Restituição estimada')).not.toBeInTheDocument();
+    type(other, '900.000,00');
+    expect(screen.getByText(/art. 16-A/)).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText('Conferi o que fica fora e quero a estimativa'));
+    expect(screen.getByText('Imposto a pagar estimado').nextSibling).toHaveTextContent('35.000,00');
+    expect(screen.getByText('Resultado parcial.')).toBeInTheDocument();
+    expect(screen.queryByText('Planejamento tributário')).not.toBeInTheDocument();
+  });
+
   it('HT08 · retenção isolada não antecipa crédito nem confirma o cálculo acima do limite', () => {
     render(<AnnualAdjustmentPanel />);
     const other = 'Outros rendimentos isentos ou exclusivos (sem o 13º e sem valores já informados)';

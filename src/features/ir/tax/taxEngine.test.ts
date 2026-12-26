@@ -116,9 +116,15 @@ describe('IRRF mensal 2026 — casos manuais', () => {
     ['anual', 5597616, '22,5%', 448879],
     ['anual', 5597617, '27,5%', 448879],
   ] as const)('HT02 %s · base %i centavos · faixa %s', (period, base, rate, tax) => {
-    const result = period === 'mensal'
-      ? computeMonthlyWithholding({ calendarYear: 2026, taxableIncomeCents: base + 60_720, mode: 'simplified' })
-      : computeAnnualAdjustment({ calendarYear: 2026, taxableIncomeCents: base, withholdingCents: 0 }).complete;
+    const annual = period === 'anual'
+      ? computeAnnualAdjustment({ calendarYear: 2026, taxableIncomeCents: base, withholdingCents: 0 })
+      : null;
+    // TAX-004 · ambos os lados da mudança de faixa têm fração de centavo.
+    if (annual && (base === 3_391_980 || base === 3_391_981)) {
+      expect(annual.warnings.some(w => w.startsWith('Imposto pela tabela: fração de centavo'))).toBe(true);
+    }
+    const result = annual ? annual.complete
+      : computeMonthlyWithholding({ calendarYear: 2026, taxableIncomeCents: base + 60_720, mode: 'simplified' });
     expect(result).toMatchObject({ calculationBaseCents: base, tableTaxCents: tax });
     const step = result?.calculationTrace.find(item => item.ruleId === `irpf.2026.${period}.tabela`);
     expect(step?.detail).toContain(`× ${rate} −`);
