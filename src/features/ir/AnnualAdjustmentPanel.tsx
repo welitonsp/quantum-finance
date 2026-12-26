@@ -278,9 +278,20 @@ function AnnualForm({ history, prefill, uid = '', syncDependents = false, calend
         <fieldset className="space-y-3 rounded-xl border border-quantum-border p-4">
           <legend className="px-1 text-sm font-semibold text-quantum-fg">Tributação mínima de altas rendas</legend>
           <p className="text-sm text-quantum-fgMuted">
-            Ficam fora: poupança, LCI, LCA, CRI, CRA e outros títulos isentos, herança e adiantamento de herança, indenizações por acidente
-            ou dano, ganho de capital fora da bolsa, rendimentos acumulados tributados só na fonte, aposentadoria por doença grave e lucros
-            apurados até 2025 com distribuição aprovada até 31/12/2025. Aplicação financeira comum e a parcela de 65 anos entram na conta.
+            Informe apenas as exclusões previstas no artigo 16-A, § 1º, como rendimentos de poupança, LCI, LCA, CRI e CRA.
+            Nem todo rendimento isento fica fora do mínimo. Confira as condições para ganhos de capital, indenizações
+            e aposentadorias. Lucros cessantes não entram na exclusão por indenização.
+          </p>
+          <p className="text-sm text-quantum-fgMuted">
+            Para lucros apurados até 2025, confira o prazo de aprovação pelo órgão competente e se o pagamento,
+            crédito, emprego ou entrega ocorreu entre 2026 e 2028 conforme o ato de aprovação. Em caso de dúvida
+            sobre o prazo, confirme a decisão judicial aplicável antes de excluir o valor.{' '}
+            <a className="underline" href="https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2025/lei/l15270.htm"
+              target="_blank" rel="noopener noreferrer">Consultar a Lei 15.270/2025</a>
+          </p>
+          <p className="text-sm text-quantum-fgMuted">
+            No campo de imposto pago, considere apenas rendimentos incluídos na base. Não repita o imposto do 13º
+            nem a retenção sobre dividendos, que têm campos próprios.
           </p>
           <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-3">
             {(['excluded', 'definitiveTax', 'dividendTax'] as const).map(moneyInput)}
