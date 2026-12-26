@@ -411,3 +411,27 @@ it('planeja o MEI sem preencher a previdência, alterar o ajuste ou liberar o IR
   expect(screen.queryByText('Imposto devido no ano')).toBeNull();
   expect(screen.getByRole('alert')).toHaveTextContent(/tabela do Imposto de Renda de 2027/);
 });
+
+it('HT11 · projeta só após conferência e retira o saldo quando muda a hipótese', () => {
+  const p = prefillFromPayrollSummary(summary())!;
+  p.incompleteYear = true;
+  p.forecastHistory = Array.from({ length: 6 }, (_, i) => ({
+    month: i + 1, taxableIncomeCents: 800000, regularCents: 800000, withholdingCents: 90000, officialPensionCents: 0,
+  }));
+  p.input.taxableIncomeCents = 4800000;
+  p.input.withholdingCents = 540000;
+  render(<AnnualAdjustmentPanel prefill={p} />);
+  fireEvent.click(screen.getByText(/Simular até dezembro/));
+  type('IR retido previsto por mês', '900,00');
+  type('Previdência oficial prevista por mês', '0');
+  expect(screen.queryByText(/Restituição no cenário/)).toBeNull();
+  fireEvent.click(screen.getByLabelText(/Conferi a ficha e os valores/));
+  expect(screen.getByText(/Restituição no cenário/)).toHaveTextContent('155,66');
+  expect(screen.queryByText('Restituição estimada')).toBeNull();
+  type('Salário tributável fixo por mês', '10.000,00');
+  expect(screen.queryByText(/Restituição no cenário/)).toBeNull();
+  fireEvent.click(screen.getByLabelText(/Conferi a ficha e os valores/));
+  expect(screen.getByText(/Imposto a pagar no cenário/)).toHaveTextContent('3.144,34');
+  type('Rendimentos tributáveis no ano (sem o 13º)', '55.000,00');
+  expect(screen.queryByText(/Imposto a pagar no cenário/)).toBeNull();
+});
