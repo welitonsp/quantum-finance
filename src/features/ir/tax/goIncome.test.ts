@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseIncomeFiles } from './goIncome';
+import { AmbiguousIncomeSignError, parseIncomeFiles } from './goIncome';
 
 const plan = 'Plano de Saúde - IPASGO - CNPJ 00.000.000/0001-00 ***120,50';
 const portal = 'Os valores relativos ao Plano de Saúde-Ipasgo poderão ser obtidos no Portal do Beneficiário';
@@ -36,6 +36,33 @@ describe('Informe de rendimentos de Goiás', () => {
   it('recusa fontes ou titulares misturados', () => {
     for (const id of ['000.000.000-00', '11.111.111/0001-00']) {
       expect(() => parseIncomeFiles([sample(2021), sample(2022).replace(id, '2' + id.slice(1))])).toThrow();
+    }
+  });
+  it.each(['11.111.111/0001-00', '000.000.000-00', '00.000.000/0001-00'])(
+    'distingue repetição de ambiguidade no mesmo quadro (%s)', id => {
+      const raw = sample(2021);
+      expect(parseIncomeFiles([raw.replace(id, id + ' ' + id)])).toEqual(parseIncomeFiles([raw]));
+      expect(() => parseIncomeFiles([raw.replace(id, id + ' 2' + id.slice(1))])).toThrow();
+    });
+  it.each(['***2,0', '***123,00X'])('recusa lote com campo extra malformado %s', extra => {
+    const invalid = sample(2022).replace('***900,50', '***900,50 ' + extra);
+    expect(() => parseIncomeFiles([sample(2021), invalid])).toThrow();
+  });
+  it.each([',01', '.01', 'X', '-', '/2', '%', '+'])('recusa valor com sufixo inesperado %s', suffix => {
+    expect(() => parseIncomeFiles([sample(2021).replace('***900,50', '***900,50' + suffix)])).toThrow();
+  });
+  it.each([',01', '.01', '1', '10,00', '%', '-', '+', '−'])(
+    'recusa continuação ambígua em outra célula (%s)', suffix => {
+      expect(() => parseIncomeFiles([sample(2021).replace('***900,50', '***900,50 ' + suffix)])).toThrow();
+    });
+  it.each(['-***900,50', '−***900,50', '(***900,50 )', '***900,50 -10,00', '***900,50 1.000,00'])(
+    'recusa sinal ou segundo valor monetário sem marcador (%s)', token => {
+      expect(() => parseIncomeFiles([sample(2021).replace('***900,50', token)])).toThrow();
+    });
+  it.each(['- ', '−\u00a0', '(\n'])('recusa sinal em célula separada no início do quadro (%s)', prefix => {
+    const raw = sample(2021);
+    for (const value of ['***50.000,00', '***999,00', '***120,50', '***900,50']) {
+      expect(() => parseIncomeFiles([raw.replace(value, prefix + value)])).toThrow(AmbiguousIncomeSignError);
     }
   });
   it('recusa exercício inconsistente, quadro ausente ou valor perdido', () => {

@@ -45,9 +45,39 @@ describe('resumo anual para o Imposto de Renda', () => {
     expect(suggestTaxDeductionType('IPASGO Saúde')).toBe('health');
     expect(suggestTaxDeductionType('Contribuição GOIASPREV')).toBe('officialPension');
     expect(suggestTaxDeductionType('Funpresp')).toBe('privatePension');
+    expect(suggestTaxDeductionType('FUNPRESP - contribuição do patrocinador')).toBeNull();
+    expect(suggestTaxDeductionType('Prevcom participante + patrocinadora')).toBeNull();
+    expect(suggestTaxDeductionType('Previdência complementar patronal')).toBeNull();
+    expect(suggestTaxDeductionType('INSS do empregador')).toBeNull();
+    expect(suggestTaxDeductionType('SPSM-GO inatividade - cota patronal')).toBeNull();
+    expect(suggestTaxDeductionType('Proteção social pensão militar do empregador')).toBeNull();
+    expect(suggestTaxDeductionType('SPSM inatividade + VGBL')).toBeNull();
+    expect(suggestTaxDeductionType('Prevcom - contribuição do participante')).toBe('privatePension');
+    expect(suggestTaxDeductionType('Previdência privada V.G.B.L.')).toBeNull();
+    expect(suggestTaxDeductionType('PREV. COMPLEMENTAR V G B L')).toBeNull();
+    expect(suggestTaxDeductionType('Previdência privada VGBL')).toBeNull();
+    expect(suggestTaxDeductionType('PREV. COMPLEMENTAR - vgbl')).toBeNull();
+    expect(suggestTaxDeductionType('Previdência privada Vida Gerador de Benefício Livre')).toBeNull();
+    expect(suggestTaxDeductionType('Previdência privada PGBL')).toBe('privatePension');
     expect(suggestTaxDeductionType('Pensão alimentícia')).toBe('alimony');
     expect(suggestTaxDeductionType('Empréstimo consignado')).toBe('other');
     expect(suggestTaxDeductionType('Irmandade fictícia')).toBeNull();
+  });
+  it('deixa reversões para conferência e preserva escolhas manuais', () => {
+    for (const name of [
+      'Estorno de IRRF', 'Devolução IRRF 13º', 'Cancelamento FUNPRESP', 'Estorno INSS',
+      'Reembolso plano de saúde', 'Estorno de previdência privada PGBL', 'IRRF devolvido',
+      'Devoluções de previdência complementar', 'Contribuições canceladas INSS',
+    ]) {
+      expect(suggestTaxDeductionType(name)).toBeNull();
+    }
+    const reversed = {
+      ...payroll,
+      rubrics: payroll.rubrics.slice(2, 3).map(row => ({ ...row, description: 'Estorno de IRRF' })),
+    };
+    expect(suggestTaxClassification(reversed, { choices: {}, suggested: new Set() }).choices).toEqual({});
+    const manual = { choices: { 0: 'other' as const }, suggested: new Set<number>() };
+    expect(suggestTaxClassification(reversed, manual)).toEqual(manual);
   });
   it('separa o 13º dos rendimentos e soma descontos por tipo, fechando com a ficha', () => {
     const tax = suggestTaxClassification(payroll, { choices: { 6: 'health' }, suggested: new Set() });

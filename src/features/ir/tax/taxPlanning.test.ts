@@ -80,8 +80,42 @@ describe('planTaxes', () => {
   });
 });
 
-it('um cenário conjunto bloqueado não vira economia de imposto', () => {
-  const recs = planTaxes({ base: { ...base, taxableIncomeCents: 59_000_000 },
-    dependentCandidates: [{ label: 'Teste', taxableIncomeCents: 1_000_001, withholdingCents: 0 }] });
-  expect(recs.find(r => r.id === 'dependente-0')).toMatchObject({ status: 'NOT_SUPPORTED', savingsCents: 0 });
+it.each([
+  [1_000_001, 0, 0],
+  [0, 0, 1_000_001],
+  [0, 500_000, 500_001],
+])('bloqueia comparação acima do limite com tributáveis %i e outros rendimentos %i + %i', (taxable, own, other) => {
+  const compare = (amount: number) => planTaxes({
+    base: { ...base, taxableIncomeCents: 59_000_000, otherIncomeCents: own },
+    dependentCandidates: [{ label: 'Teste', taxableIncomeCents: taxable, otherIncomeCents: amount, withholdingCents: 0 }],
+  }).find(r => r.id === 'dependente-0');
+  expect(compare(other)).toMatchObject({ status: 'NOT_SUPPORTED', savingsCents: 0 });
+  if (other > 0) {
+    expect(compare(other - 1)?.status).toBe('ELIGIBLE');
+    expect(compare(other - 1)?.savingsCents).toBe(compare(0)?.savingsCents);
+  }
+});
+
+it.each([
+  { dependents: 98, withholdingCents: 0, blocked: false },
+  { dependents: 99, withholdingCents: 0, blocked: true },
+  { dependents: 1, withholdingCents: Number.MAX_SAFE_INTEGER, blocked: true },
+])('preserva o plano com $dependents dependentes e retenção $withholdingCents', ({ dependents, withholdingCents, blocked }) => {
+  const input = { ...base, dependents };
+  const recs = planTaxes({ base: input, dependentCandidates: [{ label: 'Teste', taxableIncomeCents: 0, withholdingCents }] });
+  expect(recs.filter(r => r.id !== 'dependente-0')).toEqual(planTaxes({ base: input }));
+  const candidate = recs.find(r => r.id === 'dependente-0');
+  expect(candidate).toBeDefined();
+  expect(candidate?.status === 'NOT_SUPPORTED').toBe(blocked);
+  if (blocked) expect(candidate?.savingsCents).toBe(0);
+});
+
+it('não recomenda declarar separado quando os dois cenários empatam', () => {
+  const candidate = planTaxes({
+    base: { calendarYear: 2026, taxableIncomeCents: 0, withholdingCents: 0 },
+    dependentCandidates: [{ label: 'Teste', taxableIncomeCents: 0, otherIncomeCents: 0, withholdingCents: 0 }],
+  }).find(r => r.id === 'dependente-0');
+  expect(candidate).toMatchObject({
+    title: 'Teste: mesmo imposto nos dois cenários', status: 'NO_BENEFIT', savingsCents: 0,
+  });
 });

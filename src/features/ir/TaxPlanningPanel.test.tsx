@@ -48,9 +48,28 @@ describe('TaxPlanningPanel', () => {
     const details = screen.getByText(/Comparar: incluir uma pessoa/).closest('details') as HTMLDetailsElement;
     details.open = true;
     fireEvent(details, new Event('toggle'));
+    const confirmPerson = screen.getByLabelText(/Conferi a elegibilidade/);
+    expect(confirmPerson).toBeDisabled();
+    expect(screen.queryByText(/Declarar Pessoa comparada como dependente/)).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Quem (só para identificar aqui)'), { target: { value: 'Pessoa B' } });
     fireEvent.change(screen.getByLabelText('Rendimentos tributáveis da pessoa no ano'), { target: { value: '60.000,00' } });
+    expect(screen.queryByText('Pessoa B: declarar separado')).not.toBeInTheDocument();
+    expect(confirmPerson).toBeDisabled();
+    const other = screen.getByLabelText(/Outros rendimentos da pessoa/);
+    fireEvent.change(other, { target: { value: '0' } });
+    fireEvent.click(confirmPerson);
     expect(screen.getByText('Pessoa B: declarar separado')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Rendimentos tributáveis da pessoa no ano'), { target: { value: '0' } });
+    expect(confirmPerson).not.toBeChecked();
+    expect(screen.getByText(/Mesmo sem faturamento do MEI/)).toBeInTheDocument();
+    expect(screen.queryByText('Declarar Pessoa B como dependente')).not.toBeInTheDocument();
+    expect(screen.queryByText('Pessoa B: declarar separado')).not.toBeInTheDocument();
+    fireEvent.click(confirmPerson);
+    expect(screen.getByText('Declarar Pessoa B como dependente')).toBeInTheDocument();
+    fireEvent.change(other, { target: { value: '480.000,01' } });
+    expect(confirmPerson).not.toBeChecked();
+    fireEvent.click(confirmPerson);
+    expect(screen.getByText('Comparação de dependente indisponível')).toBeInTheDocument();
   });
 
   it('valor inválido na comparação avisa', () => {
