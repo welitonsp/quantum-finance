@@ -40,6 +40,8 @@ ${[['1. Fonte Pagadora Pessoa Jurídica ou Pessoa Física'], [`CNPJ/CPF ${id}`],
     .map(([l, v = '']) => `<div style="display:flex;justify-content:space-between"><span>${l}</span><span>${v}</span></div>`).join('')}</body>`;
 
 test('IR · confere os informes de duas fontes e soma as duas', async ({ page, context }) => {
+  await page.addInitScript(() => localStorage.setItem('theme', 'system'));
+  await page.emulateMedia({ colorScheme: 'light' });
   const files = [];
   for (const [id, taxable, withheld] of [['11.111.111/0001-11', '50.000,00', '100,00'], ['22.222.222/0001-22', '48.000,00', '0,00']] as const) {
     const paper = await context.newPage();
@@ -60,10 +62,17 @@ test('IR · confere os informes de duas fontes e soma as duas', async ({ page, c
   await first.getByRole('button', { name: 'Adicionar esta fonte' }).click();
   await expect(first.getByRole('status')).toContainText('Confere com a tela.');
   await expect(page.getByText('Soma das 2 fontes')).toContainText('98.000,00');
-  for (const width of [320, 390, 768, 1280, 1366, 1920]) {
-    await page.setViewportSize({ width, height: 900 });
-    if (process.env.QF_SHOTS) { await first.scrollIntoViewIfNeeded(); await page.screenshot({ path: `${process.env.QF_SHOTS}/ir-${width}.png` }); }
-    expect(await first.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  const table = first.getByRole('table', { name: 'Comparação dos valores do informe com a tela' });
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme });
+    await expect.poll(() => page.locator('html').evaluate(el => el.classList.contains('dark'))).toBe(colorScheme === 'dark');
+    for (const width of [320, 390, 768, 1280, 1366, 1920]) {
+      await page.setViewportSize({ width, height: 900 });
+      if (process.env.QF_SHOTS) { await first.scrollIntoViewIfNeeded(); await page.screenshot({ path: `${process.env.QF_SHOTS}/ir-${width}${colorScheme === 'dark' ? '-dark' : ''}.png` }); }
+      await expect(table).toBeVisible();
+      await expect(first.getByRole('status')).toContainText('Confere com a tela.');
+      expect(await first.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    }
   }
   await page.getByLabel('Conferir com os informes em PDF').setInputFiles(files[0]!);
   await expect(page.getByText(/Já há um informe desta fonte/)).toBeVisible();
