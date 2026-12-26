@@ -4,10 +4,10 @@ import MeiContributionPlan from './MeiContributionPlan';
 
 function open(year: 2026 | 2027) {
   render(<MeiContributionPlan year={year} />);
-  fireEvent.click(screen.getByText('Planejar INSS de dependente MEI'));
+  fireEvent.click(screen.getByText('Meu dependente é MEI'));
   return {
-    start: screen.getByLabelText('Competência inicial do MEI') as HTMLSelectElement,
-    end: screen.getByLabelText('Competência final do MEI') as HTMLSelectElement,
+    start: screen.getByLabelText('Primeiro mês do MEI') as HTMLSelectElement,
+    end: screen.getByLabelText('Último mês do MEI') as HTMLSelectElement,
     total: screen.getByText('INSS previsto').parentElement,
   };
 }
@@ -38,4 +38,16 @@ it('evita intervalo invertido e admite uma única competência', () => {
   expect(end.value).toBe('23');
   expect(end.options[22]?.disabled).toBe(true);
   expect(total).toHaveTextContent('87,15');
+});
+
+it('não presume renda pela existência do MEI e separa o pagamento da dedução', () => {
+  const { total } = open(2026);
+  const income = screen.getByLabelText(/essa pessoa teve renda tributável/);
+  expect(screen.getByText(/Mesmo sem lucro no MEI/)).toBeInTheDocument();
+  fireEvent.change(income, { target: { value: 'no' } });
+  expect(screen.getByText(/Não desconte o INSS dela/)).toBeInTheDocument();
+  expect(total).toHaveTextContent('972,60');
+  fireEvent.change(income, { target: { value: 'yes' } });
+  expect(screen.getByText(/Não use o valor total da guia/)).toBeInTheDocument();
+  expect(screen.queryByText(/Não desconte o INSS dela/)).toBeNull();
 });

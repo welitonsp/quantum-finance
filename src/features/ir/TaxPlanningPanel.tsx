@@ -57,6 +57,10 @@ export default function TaxPlanningPanel({ input, asOf }: { input: AnnualInput; 
   const [confirmedFor, setConfirmedFor] = useState<AnnualInput | null>(null);
   const confirmed = confirmedFor === input;
 
+  // Receita Federal, Perguntas e Respostas IRPF 2026, pergunta 338.
+  const reviewInss = parseBRLToCents(fields.taxable.trim()) === 0 && fields.taxable.trim() !== '' &&
+    (parseBRLToCents(fields.official.trim()) ?? 0) > 0;
+
   const candidate = useMemo((): { value: DependentCandidate | null; errors: string[] } => {
     if (!compare) return { value: null, errors: [] };
     const errors: string[] = [];
@@ -72,8 +76,8 @@ export default function TaxPlanningPanel({ input, asOf }: { input: AnnualInput; 
       taxableIncomeCents: money('taxable'), otherIncomeCents: money('other'), withholdingCents: money('withholding'),
       officialPensionCents: money('official'), healthCents: money('health'), educationCents: money('education'),
     };
-    return { value: errors.length || !fields.taxable.trim() || !fields.other.trim() || !confirmed ? null : value, errors };
-  }, [compare, fields, name, confirmed]);
+    return { value: reviewInss || errors.length || !fields.taxable.trim() || !fields.other.trim() || !confirmed ? null : value, errors };
+  }, [compare, fields, name, confirmed, reviewInss]);
 
   const recs = useMemo(
     () => planTaxes({ base: input, ...(candidate.value ? { dependentCandidates: [candidate.value] } : {}) }),
@@ -136,10 +140,15 @@ export default function TaxPlanningPanel({ input, asOf }: { input: AnnualInput; 
         </div>
         <p className="mt-2 text-sm text-quantum-fgMuted">
           Preencha os dois campos de renda, mesmo quando o valor for zero. Não repita valores. Outros rendimentos entram só na triagem de altas rendas. Os demais campos vazios contam como zero.
-          Mesmo sem faturamento do MEI, verifique as demais fontes de renda. Se faltarem comprovantes, deixe a confirmação desmarcada.
+          Mesmo sem faturamento do MEI ou sem lucro, confira as outras rendas. Se a pessoa já está na sua lista de dependentes, não a inclua aqui de novo. Se faltarem comprovantes, deixe a confirmação desmarcada.
         </p>
+        {reviewInss && (
+          <p role="alert" className="mt-2 text-sm text-[var(--q-badge-warning-fg)]">
+            Sem renda tributável dessa pessoa, o INSS dela não reduz seu imposto. Deixe o campo de INSS dela em branco ou corrija a renda para comparar.
+          </p>
+        )}
         <label className="mt-2 flex min-h-11 items-center gap-2 text-sm">
-          <input type="checkbox" checked={confirmed} disabled={!fields.taxable.trim() || !fields.other.trim() || candidate.errors.length > 0}
+          <input type="checkbox" checked={confirmed} disabled={reviewInss || !fields.taxable.trim() || !fields.other.trim() || candidate.errors.length > 0}
             onChange={e => setConfirmedFor(e.target.checked ? input : null)} />
           Conferi a elegibilidade e os comprovantes de todas as rendas e despesas, inclusive do MEI quando houver. A pessoa ainda não está incluída no ajuste nem em outra declaração.
         </label>

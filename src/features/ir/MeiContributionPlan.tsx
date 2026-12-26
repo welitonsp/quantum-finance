@@ -12,6 +12,7 @@ const months = rates.flatMap(rate => Array.from({ length: 12 }, (_, i) => ({
 })));
 
 export default function MeiContributionPlan({ year }: { year: 2026 | 2027 }) {
+  const [income, setIncome] = useState('');
   const first = months.findIndex(m => m.year === year);
   const [start, setStart] = useState(first);
   const [end, setEnd] = useState(first + 11);
@@ -22,13 +23,32 @@ export default function MeiContributionPlan({ year }: { year: 2026 | 2027 }) {
   return (
     <details className="rounded-xl border border-quantum-border px-3 text-sm">
       <summary className="min-h-11 cursor-pointer py-3 font-medium text-quantum-accent">
-        Planejar INSS de dependente MEI
+        Meu dependente é MEI
       </summary>
       <div className="space-y-3 pb-3 text-quantum-fgMuted">
-        <p>Previsão para um MEI comum, com 5% do salário mínimo. Exclui ICMS, ISS e encargos por atraso. Não se aplica ao MEI caminhoneiro.</p>
+        <p>Se você paga a guia do MEI de outra pessoa, o INSS continua sendo dela. Se já a incluiu como dependente, conte essa pessoa só uma vez.</p>
+        <label className="block font-medium text-quantum-fg">
+          Em {year}, essa pessoa teve renda tributável declarada com você?
+          <select className={select} value={income} onChange={e => setIncome(e.target.value)}>
+            <option value="">Ainda não sei</option>
+            <option value="no">Não</option>
+            <option value="yes">Sim</option>
+          </select>
+        </label>
+        <div aria-live="polite" className="rounded-lg bg-quantum-card p-3">
+          {income === 'no' ? (
+            <p><strong className="text-quantum-fg">Não desconte o INSS dela no seu imposto.</strong> Ela pode continuar como dependente se cumprir as condições da Receita.</p>
+          ) : income === 'yes' ? (
+            <p>Confira os rendimentos dela e os comprovantes de pagamento. Verifique a parte do INSS separadamente. Não use o valor total da guia como dedução.</p>
+          ) : (
+            <p>Mesmo sem lucro no MEI, confira se houve salário, aluguel ou pagamento pelo trabalho na empresa. Não use o faturamento da empresa como renda pessoal.</p>
+          )}
+        </div>
+        <h4 className="pt-1 font-semibold text-quantum-fg">Quanto vai para o INSS?</h4>
+        <p>Escolha os meses indicados nas guias do MEI (DAS). A previsão não altera seu Imposto de Renda.</p>
         <div className="grid grid-cols-2 gap-3">
-          <label>De
-            <select aria-label="Competência inicial do MEI" className={select} value={start} onChange={e => {
+          <label>Primeiro mês
+            <select aria-label="Primeiro mês do MEI" className={select} value={start} onChange={e => {
               const next = Number(e.target.value);
               setStart(next);
               setEnd(Math.max(next, end));
@@ -36,8 +56,8 @@ export default function MeiContributionPlan({ year }: { year: 2026 | 2027 }) {
               {months.map((m, i) => <option key={m.label} value={i}>{m.label}</option>)}
             </select>
           </label>
-          <label>Até
-            <select aria-label="Competência final do MEI" className={select} value={end} onChange={e => setEnd(Number(e.target.value))}>
+          <label>Último mês
+            <select aria-label="Último mês do MEI" className={select} value={end} onChange={e => setEnd(Number(e.target.value))}>
               {months.map((m, i) => <option key={m.label} value={i} disabled={i < start}>{m.label}</option>)}
             </select>
           </label>
@@ -56,8 +76,11 @@ export default function MeiContributionPlan({ year }: { year: 2026 | 2027 }) {
             <span>INSS previsto</span><span>{formatBRL(total)}</span>
           </p>
         </div>
-        <p>O período segue os meses de referência do DAS. A previsão não altera o IRPF nem comprova pagamento. Confira os comprovantes e a elegibilidade antes de informar qualquer dedução.</p>
-        <div className="flex flex-wrap gap-x-4 text-quantum-accent underline">
+        <p>O INSS do MEI comum corresponde a 5% do salário mínimo. A guia pode incluir outros impostos e juros. Esta previsão não vale para MEI caminhoneiro.</p>
+        <div className="flex flex-wrap gap-x-4 gap-y-2 text-quantum-accent underline">
+          <a href="https://www.gov.br/receitafederal/pt-br/centrais-de-conteudo/publicacoes/perguntas-e-respostas/dirpf/p-r-irpf-2026-v1-00-2026-04-23.pdf/#page=174" target="_blank" rel="noopener noreferrer">
+            Receita Federal · pergunta 338
+          </a>
           {rates.map(rate => <a key={rate.year} href={rate.source} target="_blank" rel="noopener noreferrer">
             {rate.year === 2026 ? 'Tabela do INSS 2026' : 'Decreto 13.219/2026'}
           </a>)}
