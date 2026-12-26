@@ -6,7 +6,7 @@ export type ExpenseKind = 'health' | 'education';
 export const normalizeExpenseSearch = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 const health = /\b(ipasgo|unimed|saude|odont\w*|dentista|hospital|clinica|medic[oa]s?|psicolog\w*|fisioterap\w*|laboratorio|exames?)\b/;
 const education = /\b(educacao|escola|colegio|creche|faculdade|universidade|mensalidade escolar|ensino)\b/;
-const returned = /\b(reembolso|estorno|devolucao|cancelamento)\b/;
+const returned = /\b(reembolsos?|estornos?|devolu(?:cao|coes)|cancelamentos?)\b/;
 
 function scan(transactions: readonly Transaction[], uid: string, year: number, manual: ReadonlyMap<string, ExpenseKind>) {
   const cutoff = todayLocalISO();
