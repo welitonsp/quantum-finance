@@ -387,3 +387,21 @@ describe('Várias fontes pagadoras', () => {
     expect(screen.getByText('Planejamento tributário')).toBeInTheDocument();
   });
 });
+
+it('planeja o MEI sem preencher a previdência, alterar o ajuste ou liberar o IR de 2027', () => {
+  render(<AnnualAdjustmentPanel />);
+  type('Rendimentos tributáveis no ano (sem o 13º)', '120.000,00');
+  type('Previdência oficial', '11.000,00');
+  const tax = () => screen.getByText('Imposto devido no ano').parentElement?.textContent;
+  const before = tax();
+  fireEvent.click(screen.getByText('Planejar INSS de dependente MEI'));
+  type('Competência final do MEI', '23');
+  expect(screen.getByText('INSS previsto').parentElement).toHaveTextContent('2.018,40');
+  expect(screen.getByLabelText('Previdência oficial')).toHaveValue('11.000,00');
+  expect(tax()).toBe(before);
+  type('Ano dos rendimentos', '2027');
+  fireEvent.click(screen.getByText('Planejar INSS de dependente MEI'));
+  expect(screen.getByText('INSS previsto').parentElement).toHaveTextContent('1.045,80');
+  expect(screen.queryByText('Imposto devido no ano')).toBeNull();
+  expect(screen.getByRole('alert')).toHaveTextContent(/tabela do Imposto de Renda de 2027/);
+});
