@@ -6,10 +6,11 @@ import { parseBRLToCents } from '../transactions/transactionGroupUtils';
 import type { AnnualInput } from './tax/taxEngine';
 import { planTaxes, type DependentCandidate, type PlanRecommendation, type PlanStatus } from './tax/taxPlanning';
 
-type CandidateField = 'taxable' | 'withholding' | 'official' | 'health' | 'education';
+type CandidateField = 'taxable' | 'other' | 'withholding' | 'official' | 'health' | 'education';
 
 const CANDIDATE_LABELS: Record<CandidateField, string> = {
   taxable: 'Rendimentos tributáveis da pessoa no ano',
+  other: 'Outros rendimentos da pessoa no ano, inclusive isentos e 13º',
   withholding: 'Imposto retido da pessoa',
   official: 'Previdência oficial da pessoa (INSS)',
   health: 'Despesas médicas da pessoa',
@@ -23,7 +24,7 @@ const STATUS_LABEL: Record<PlanStatus, string> = {
   NOT_SUPPORTED: 'Não suportado',
 };
 
-const EMPTY: Record<CandidateField, string> = { taxable: '', withholding: '', official: '', health: '', education: '' };
+const EMPTY: Record<CandidateField, string> = { taxable: '', other: '', withholding: '', official: '', health: '', education: '' };
 
 const brasiliaYear = new Intl.DateTimeFormat('en-US', { year: 'numeric', timeZone: 'America/Sao_Paulo' });
 
@@ -53,6 +54,9 @@ export default function TaxPlanningPanel({ input, asOf }: { input: AnnualInput; 
   const [fields, setFields] = useState(EMPTY);
   const [compare, setCompare] = useState(false);
 
+  const [confirmedFor, setConfirmedFor] = useState<AnnualInput | null>(null);
+  const confirmed = confirmedFor === input;
+
   const candidate = useMemo((): { value: DependentCandidate | null; errors: string[] } => {
     if (!compare) return { value: null, errors: [] };
     const errors: string[] = [];
@@ -65,11 +69,11 @@ export default function TaxPlanningPanel({ input, asOf }: { input: AnnualInput; 
     };
     const value: DependentCandidate = {
       label: name.trim() || 'Pessoa comparada',
-      taxableIncomeCents: money('taxable'), withholdingCents: money('withholding'),
+      taxableIncomeCents: money('taxable'), otherIncomeCents: money('other'), withholdingCents: money('withholding'),
       officialPensionCents: money('official'), healthCents: money('health'), educationCents: money('education'),
     };
-    return { value: errors.length ? null : value, errors };
-  }, [compare, fields, name]);
+    return { value: errors.length || !fields.taxable.trim() || !fields.other.trim() || !confirmed ? null : value, errors };
+  }, [compare, fields, name, confirmed]);
 
   const recs = useMemo(
     () => planTaxes({ base: input, ...(candidate.value ? { dependentCandidates: [candidate.value] } : {}) }),
@@ -114,18 +118,31 @@ export default function TaxPlanningPanel({ input, asOf }: { input: AnnualInput; 
         <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
           <label className="block text-sm text-quantum-fgMuted">
             Quem (só para identificar aqui)
-            <input className={box} autoComplete="off" value={name} onChange={e => setName(e.target.value)} />
+            <input className={box} autoComplete="off" value={name} onChange={e => { setConfirmedFor(null); setName(e.target.value); }} />
           </label>
           {(Object.keys(CANDIDATE_LABELS) as CandidateField[]).map(f => (
             <label key={f} className="block text-sm text-quantum-fgMuted">
               {CANDIDATE_LABELS[f]}
               <input
                 inputMode="decimal" autoComplete="off" placeholder="0,00" className={box}
-                value={fields[f]} onChange={e => setFields(v => ({ ...v, [f]: e.target.value }))}
+                value={fields[f]} onChange={e => {
+                  const amount = e.target.value;
+                  setConfirmedFor(null);
+                  setFields(v => ({ ...v, [f]: amount }));
+                }}
               />
             </label>
           ))}
         </div>
+        <p className="mt-2 text-sm text-quantum-fgMuted">
+          Preencha os dois campos de renda, mesmo quando o valor for zero. Não repita valores. Outros rendimentos entram só na triagem de altas rendas. Os demais campos vazios contam como zero.
+          Mesmo sem faturamento do MEI, verifique as demais fontes de renda. Se faltarem comprovantes, deixe a confirmação desmarcada.
+        </p>
+        <label className="mt-2 flex min-h-11 items-center gap-2 text-sm">
+          <input type="checkbox" checked={confirmed} disabled={!fields.taxable.trim() || !fields.other.trim() || candidate.errors.length > 0}
+            onChange={e => setConfirmedFor(e.target.checked ? input : null)} />
+          Conferi a elegibilidade e os comprovantes de todas as rendas e despesas, inclusive do MEI quando houver. A pessoa ainda não está incluída no ajuste nem em outra declaração.
+        </label>
         {candidate.errors.length > 0 && (
           <p role="alert" className="mt-2 text-sm text-[var(--q-badge-danger-fg)]">
             Valor inválido em: {candidate.errors.join(', ')}. Use o formato 1.234,56.
@@ -159,7 +176,7 @@ function Recommendation({ rec, historical, actionable }: { rec: PlanRecommendati
           {rec.cautions.map(c => <li key={c}>{c}</li>)}
         </ul>
       )}
-      <p className="mt-2 text-xs text-quantum-fgMuted">
+      {rec.references.length > 0 && <p className="mt-2 text-xs text-quantum-fgMuted">
         Fundamento:{' '}
         {rec.references.map((ref, i) => (
           <span key={ref.norm + ref.provision}>
@@ -167,7 +184,7 @@ function Recommendation({ rec, historical, actionable }: { rec: PlanRecommendati
             <a className="underline" href={ref.url} target="_blank" rel="noreferrer noopener">{ref.norm}, {ref.provision}</a>
           </span>
         ))}
-      </p>
+      </p>}
     </li>
   );
 }
