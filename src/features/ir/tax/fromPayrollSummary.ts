@@ -17,8 +17,9 @@ import type { AnnualInput } from './taxEngine';
 export interface PayrollTaxPrefill {
   input: AnnualInput;
   missingData: string[];
-  /** Outras fontes salvas no mesmo ano, que não entraram nestes valores. */
+  forecastHistory?: AnnualTaxSummary['forecastHistory'];
   incompleteYear?: boolean;
+  /** Outras fontes salvas no mesmo ano, que não entraram nestes valores. */
   otherSources?: number;
   ipasgoCents?: number;
   monthsToCheck?: number[];
@@ -68,6 +69,8 @@ export function prefillFromPayrollSummary(summary: AnnualTaxSummary): PayrollTax
       },
     },
     missingData, monthsToCheck,
+    ...(summary.forecastHistory && (!coverage || (coverage.sources === 1 && coverage.months === summary.forecastHistory.length))
+      ? { forecastHistory: summary.forecastHistory } : {}),
     incompleteYear: (coverage?.months ?? 12) < 12 || monthsToCheck.length > 0,
     ...(coverage && coverage.sources > 1 ? { otherSources: coverage.sources - 1 } : {}),
     ...(plans.length && ipasgo >= 0n && ipasgo <= BigInt(Number.MAX_SAFE_INTEGER) ? { ipasgoCents: Number(ipasgo) } : {}),

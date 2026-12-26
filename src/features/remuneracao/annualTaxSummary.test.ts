@@ -1,3 +1,4 @@
+import { prefillFromPayrollSummary } from '../ir/tax/fromPayrollSummary';
 import { describe, expect, it } from 'vitest';
 import type { Centavos } from '../../shared/types/money';
 import type { AnnualPayroll } from './parseRhnetAnnual';
@@ -149,4 +150,27 @@ describe('resumo anual para o Imposto de Renda', () => {
     expect(summary.incomeRows.map(row => row.code)).toEqual(['900001', '900003', '900004']);
     expect(summary.pendingIncome).toBe(1);
   });
+});
+
+it('HT11 · leva só totais mensais conciliados de uma fonte ao IR', () => {
+  const sheet: AnnualPayroll = {
+    ...payroll,
+    year: '2026',
+    months: [ { ...period, ...payroll.totals }, ...Array.from({ length: 11 }, () => period) ],
+    rubrics: payroll.rubrics.map(row => ({ ...row, months: [row.total, ...Array<null>(11).fill(null)] })),
+  };
+  const summarize = (kind: 'regular' | 'extra' = 'regular') => annualTaxSummary(sheet, { 0: kind, 1: 'decimo' }, {
+    2: 'withheld', 3: 'withheldDecimo', 4: 'officialPension', 5: 'health', 6: 'other', 7: 'other',
+  }, { 0: 'taxable' })!;
+  const summary = summarize();
+  expect(summarize('extra').forecastHistory?.[0]).toMatchObject({ regularCents: 0, taxableIncomeCents: 600000 });
+  expect(prefillFromPayrollSummary(summary)?.forecastHistory).toEqual([{
+    month: 1, taxableIncomeCents: 600000, regularCents: 600000, withholdingCents: 40000, officialPensionCents: 70000,
+  }]);
+  for (const savedCoverage of [{ months: 1, sources: 2 }, { months: 2, sources: 1 }]) {
+    expect(prefillFromPayrollSummary({ ...summary, savedCoverage })?.forecastHistory).toBeUndefined();
+  }
+  expect(annualTaxSummary(sheet, {}, {})?.forecastHistory).toBeUndefined();
+  sheet.months[2] = sheet.months[0]!;
+  expect(summarize().forecastHistory).toBeUndefined();
 });
