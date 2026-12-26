@@ -14,6 +14,8 @@ export class AmbiguousIncomeSignError extends Error {}
 function values(section: string, count: number) {
   // Após a união das células, um hífen do rótulo e um sinal de menos podem ser idênticos.
   if (/[-−(] ?\*+ ?\d/.test(section)) throw new AmbiguousIncomeSignError('Sinal ambíguo antes do valor.');
+  // Um campo extra malformado não pode desaparecer da contagem de valores.
+  check((section.match(/\*+\s*\d/g) ?? []).length === count);
   const matches = Array.from(section.matchAll(amount), match => {
     // A extração une células com espaços. Preserve títulos numerados como "3. Diárias".
     const tail = section.slice(match.index + match[0].length);
