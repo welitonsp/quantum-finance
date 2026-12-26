@@ -318,7 +318,7 @@ function AnnualForm({ history, prefill, uid = '', syncDependents = false, calend
       {result && result.best && result.complete && result.simplified && (
         <div aria-live="polite" className="sticky -top-3 z-10 rounded-xl border border-quantum-border bg-quantum-card p-3 shadow-sm lg:p-4">
           {prefill?.incompleteYear ? (
-            <p className="text-sm font-medium">Ficha incompleta. Confira os meses pendentes antes de estimar quanto vai pagar ou receber. Os meses ausentes não foram projetados.{prefill.forecastHistory && ' Use a simulação separada abaixo.'}</p>
+            <p className="text-sm font-medium">Ficha incompleta. Confira os meses pendentes antes de estimar quanto vai pagar ou receber. Os meses ausentes não foram projetados.</p>
           ) : (
           <div className="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3">
             {result.projectedRefundCents > 0
@@ -537,7 +537,7 @@ function PayrollScenario({ rows, current, inputClass }: {
   return (
     <details className="rounded-xl border border-quantum-border p-3 text-sm">
       <summary className="cursor-pointer font-medium">Simular até dezembro de {current.calendarYear}</summary>
-      <p className="my-2">A ficha cobre {rows.length} de 12 meses. Confira o salário regular do último mês e informe os descontos mensais previstos para os {12 - rows.length} meses restantes. Use 0 quando não houver desconto.</p>
+      <p className="my-2">A ficha cobre {rows.length} de 12 meses. Simule apenas se os meses restantes ainda não tiverem sido pagos. Confira o salário regular do último mês e informe os descontos mensais previstos para os {12 - rows.length} meses restantes. Use 0 quando não houver desconto.</p>
       <p>Sem repetir extras ou 13º. As outras deduções e antecipações mantêm os valores da tela. Nada será gravado.</p>
       <div className="my-3 grid gap-3 sm:grid-cols-3">
         {field('Salário tributável fixo por mês', salary, setSalary)}
