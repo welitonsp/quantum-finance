@@ -127,7 +127,9 @@ test('IR · altas rendas: calcula o imposto mínimo depois da conferência', asy
   await withheld.clear();
   await decimo.clear();
   await page.getByLabel(/^Outros rendimentos isentos/).fill('100.000,00');
-  await box.getByLabel(/Conferi o que fica fora/).uncheck();
+  // Desmarcar remove o grupo inteiro, inclusive o próprio checkbox.
+  await box.getByLabel(/Conferi o que fica fora/).click();
+  await expect(box).toHaveCount(0);
   const pending = await downloadMemory();
   expect(pending).toContain('não entraram no saldo');
   expect(pending).toContain('saldo anual omitido');
