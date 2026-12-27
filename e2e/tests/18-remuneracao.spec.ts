@@ -449,9 +449,21 @@ test('HT11 · da ficha de janeiro a junho ao saldo de dezembro sem repetir o ext
   await confirm.check();
   // 96.100 anuais, 10.800 retidos e 10.671,84 de imposto.
   await expect(refund).toContainText('128,16');
+  const exportScenario = page.getByRole('button', { name: 'Baixar cenário confirmado (TXT)' });
+  const [download] = await Promise.all([page.waitForEvent('download'), exportScenario.click()]);
+  expect(download.suggestedFilename()).toBe('irpf-2026-cenario.txt');
+  const stream = await download.createReadStream();
+  const parts: Buffer[] = [];
+  for await (const part of stream) parts.push(Buffer.from(part));
+  const memory = Buffer.concat(parts).toString('utf8');
+  expect(memory).toContain('6 meses da ficha e 6 projetados');
+  expect(memory).toContain('8.000,00');
+  expect(memory).toContain('128,16');
+  expect(memory).not.toMatch(/seis-meses\.pdf|900001|900002|900003/);
   await page.getByRole('button', { name: 'Manter cenário para comparar' }).click();
   await salary.fill('10.000,00');
   await expect(confirm).not.toBeChecked();
+  await expect(exportScenario).toHaveCount(0);
   await expect(refund).toHaveCount(0);
   await confirm.check();
   await expect(page.getByText(/Imposto a pagar no cenário de dezembro/)).toContainText('3.171,84');

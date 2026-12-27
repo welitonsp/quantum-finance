@@ -1,3 +1,4 @@
+import { annualMemory } from './tax/annualMemory';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { toCentavos } from '../../shared/types/money';
@@ -142,8 +143,10 @@ describe('AnnualAdjustmentPanel', () => {
     type('Dependentes', '2');
     expect(screen.getByLabelText('Dependente 2')).toBeInTheDocument();
     type('Rendimentos tributáveis no ano (sem o 13º)', '72.000,00');
+    fireEvent.click(screen.getByText(/Detalhes do resultado/, { selector: 'summary' }));
     fireEvent.click(screen.getByRole('button', { name: /Memória de cálculo/ }));
     expect(screen.getByText('Redução da Lei 15.270/2025')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Baixar ajuste informado (TXT)' })).toBeVisible();
     const links = screen.getAllByRole('link');
     expect(links.length).toBeGreaterThan(0);
     for (const a of links) expect(a.getAttribute('href')).toMatch(/^https:\/\/www\.(planalto\.gov\.br|gov\.br)\//);
@@ -446,4 +449,28 @@ it('HT11 · projeta só após conferência e retira o saldo quando muda a hipót
   type('Rendimentos tributáveis no ano (sem o 13º)', '55.000,00');
   expect(screen.queryByText(/Imposto a pagar no cenário/)).toBeNull();
   expect(screen.queryByLabelText('Comparação de cenários')).toBeNull();
+});
+
+describe('Memória local do ajuste anual', () => {
+  const input = { calendarYear: 2026, taxableIncomeCents: 9_610_000, withholdingCents: 1_080_000 };
+  const result = computeAnnualAdjustment(input);
+
+  it('inclui os dois modelos, a versão, a origem e o saldo do ajuste', () => {
+    const memory = annualMemory(result, []);
+    expect(memory).toContain('Modelo completo');
+    expect(memory).toContain('Modelo simplificado');
+    expect(memory).toContain('Regras ' + result.ruleVersion);
+    expect(memory).toContain(result.legalReferences[0]!.url);
+    expect(memory).toContain('128,16');
+    expect(memory).toContain('sem projetar meses futuros');
+  });
+
+  it('omite o saldo parcial e recusa cenário pendente ou ano bloqueado', () => {
+    const memory = annualMemory(result, ['Ficha incompleta']);
+    expect(memory).toContain('Ficha incompleta');
+    expect(memory).toContain('saldo anual omitido');
+    expect(memory).not.toContain('Restituição estimada');
+    expect(annualMemory(result, ['Revisar'], { months: 6, taxableIncomeCents: 800000, withholdingCents: 90000, officialPensionCents: 0 })).toBeNull();
+    expect(annualMemory(computeAnnualAdjustment({ ...input, calendarYear: 2099 }), [])).toBeNull();
+  });
 });
