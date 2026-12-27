@@ -179,7 +179,13 @@ async function main() {
   }
   const { _lastReadUtc, ...previous } = state;
   const { current, failures, reasons, changed } = await collect(sources, previous);
-  const dates = lastReads(sources, previous, failures, _lastReadUtc, new Date().toISOString());
+  const checkedAt = new Date().toISOString();
+  const dates = lastReads(sources, previous, failures, _lastReadUtc, checkedAt);
+  // Publicar apenas este JSON em docs/tax/source-readings.json por PR revisado.
+  const readings = sources.map(({ id, url }) => ({
+    id, url, checkedAt, failed: failures.includes(id), lastSuccess: dates[id] ?? null,
+  }));
+  console.log('IRPF_SOURCE_READINGS=' + JSON.stringify(readings));
   writeFileSync(statePath, JSON.stringify({ ...current, _lastReadUtc: dates }, null, 2));
   const byId = Object.fromEntries(sources.map(s => [s.id, s]));
   const lines = [];

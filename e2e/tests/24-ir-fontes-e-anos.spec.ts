@@ -9,6 +9,14 @@ test('IR · soma duas fontes pagadoras e troca as regras pelo ano escolhido', as
   await page.getByRole('button', { name: 'Remuneração', exact: true }).first().click();
   await page.getByRole('tab', { name: 'Imposto de Renda' }).click();
 
+  const sources = page.getByRole('group', { name: 'Fontes oficiais monitoradas' });
+  await sources.locator('summary').click();
+  await expect(sources.getByRole('link', { name: 'Receita Federal: tabelas de 2026' }))
+    .toHaveAttribute('href', 'https://www.gov.br/receitafederal/pt-br/assuntos/meu-imposto-de-renda/tabelas/2026');
+  await expect(sources.getByRole('listitem')).toHaveCount(7);
+  await expect(sources).toContainText('A leitura não confirma a vigência das regras');
+  await sources.locator('summary').click();
+
   const main = page.getByLabel('Rendimentos tributáveis no ano (sem o 13º)');
   await main.fill('48.000,00');
   await page.getByRole('button', { name: 'Adicionar outra fonte pagadora' }).click();
