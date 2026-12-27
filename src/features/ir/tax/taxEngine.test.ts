@@ -79,6 +79,17 @@ describe('IRRF mensal 2026 — casos manuais', () => {
       expect(r.warnings.some(w => w.startsWith('Redução'))).toBe(rounded);
     });
 
+  // HT02 / TAX-004: caracteriza a convenção atual, sem homologar o arredondamento.
+  // https://www.gov.br/receitafederal/pt-br/assuntos/meu-imposto-de-renda/tabelas/2026
+  it('registra o único empate de meio centavo da redução mensal de 2026', () => {
+    const r = computeMonthlyWithholding({ calendarYear: 2026, taxableIncomeCents: 700_000, mode: 'simplified' });
+    // 978,62 − 0,133145 × 7.000 = 46,605. Imposto pela tabela de 849,29.
+    expect(r.reductionCents).toBe(4_661);
+    expect(r.taxCents).toBe(80_268);
+    expect(r.calculationTrace.find(t => t.step.startsWith('Redução'))?.valueCents).toBe(4_661);
+    expect(r.warnings.some(w => w.startsWith('Redução') && w.includes('meio para cima'))).toBe(true);
+  });
+
   it('M26-06: fronteira de R$ 7.350,00 zera a redução e registra o arredondamento', () => {
     const r = computeMonthlyWithholding({ calendarYear: 2026, taxableIncomeCents: 735_000, mode: 'simplified' });
     expect(r.reductionCents).toBe(0);
@@ -177,6 +188,22 @@ describe('Ajuste anual 2026 — casos manuais', () => {
     expect(r.best?.model).toBe('simplified');
   });
 
+  it('HT02: confere a memória nos empates anuais antes da fronteira A26-09', () => {
+    // Em 60.200 reais a redução é 2.676,115. A cada 400 reais cai 38,23.
+    // Referência em centavos inteiros, independente da aritmética decimal do motor.
+    for (let i = 0; i < 70; i++) {
+      const taxableIncomeCents = 6_020_000 + i * 40_000;
+      const expected = 267_612 - i * 3_823;
+      const r = computeAnnualAdjustment({ calendarYear: 2026, taxableIncomeCents, withholdingCents: 0 });
+      const context = String(taxableIncomeCents);
+      for (const option of [r.complete, r.simplified]) {
+        expect(option?.reductionCents, context).toBe(expected);
+        expect(option?.calculationTrace.find(t => t.step.startsWith('Redução'))?.valueCents, context).toBe(expected);
+      }
+      expect(r.warnings.some(w => w.startsWith('Redução') && w.includes('meio para cima')), context).toBe(true);
+    }
+  });
+
   it('A26-09: R$ 88.200,00 → último valor da faixa parcial, redutor de fração de centavo', () => {
     const r = computeAnnualAdjustment({ calendarYear: 2026, taxableIncomeCents: 8_820_000, withholdingCents: 0 });
     // Simplificado no teto: base 70.560,00; tabela 70.560 × 27,5% − 10.904,66 = 8.499,34.
@@ -184,6 +211,9 @@ describe('Ajuste anual 2026 — casos manuais', () => {
     expect(r.best?.tableTaxCents).toBe(849_934);
     // 8.429,73 − 0,095575 × 88.200,00 = 0,015 → 0,02 (meio para cima, com aviso).
     expect(r.best?.reductionCents).toBe(2);
+    for (const option of [r.complete, r.simplified]) {
+      expect(option?.calculationTrace.find(t => t.step.startsWith('Redução'))?.valueCents).toBe(2);
+    }
     expect(r.best?.assessedTaxCents).toBe(849_932);
     expect(r.warnings.some(w => w.startsWith('Redução'))).toBe(true);
   });
