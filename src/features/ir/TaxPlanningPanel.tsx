@@ -179,6 +179,12 @@ function Recommendation({ rec, historical, actionable }: { rec: PlanRecommendati
           {rec.deadline && actionable && <div><dt className="text-xs text-quantum-fgMuted">Fim do ano-calendário</dt><dd className="font-medium text-quantum-fg">{rec.deadline.split('-').reverse().join('/')}</dd></div>}
         </dl>
       )}
+      {rec.id === 'pgbl' && rec.status === 'ELIGIBLE' && rec.outlayCents > 0 && (
+        <p className="mt-2 text-sm">
+          Aporte menos a redução estimada do imposto no ajuste: {formatBRL(rec.outlayCents - rec.savingsCents)}.
+          O desembolso na data do aporte é integral. Essa diferença não inclui taxas nem a tributação no resgate.
+        </p>
+      )}
       <p className="mt-2 text-sm text-quantum-fgMuted">{rec.explanation}</p>
       {rec.cautions.length > 0 && (
         <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-quantum-fgMuted">
