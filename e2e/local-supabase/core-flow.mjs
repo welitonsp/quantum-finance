@@ -177,7 +177,7 @@ try {
   await page.getByLabel(/Tipo de desconto para o IR: 900003/).selectOption('withheld');
   await page.getByRole('button', { name: 'Simular o ajuste anual na aba Imposto de Renda' }).click();
   await expect(count).toHaveValue('2');
-  const doc = await page.context().newPage();
+  const doc = await browser.newPage();
   await doc.setContent(`<pre style="font: 12px monospace">
 Exercicio de 2027 | Ano-calendario de 2026
 1. Fonte pagadora 00.000.000/0000-00
