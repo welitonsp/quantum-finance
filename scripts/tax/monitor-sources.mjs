@@ -9,7 +9,7 @@
  *   node scripts/tax/monitor-sources.mjs --self-test
  */
 import { createHash } from 'node:crypto';
-import { appendFileSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { strict as assert } from 'node:assert';
 
 export function pageText(html) {
@@ -171,7 +171,13 @@ async function main() {
   const [statePath, reportPath] = process.argv.slice(2);
   if (!statePath || !reportPath) throw new Error('uso: monitor-sources.mjs <estado.json> <relatorio.md>');
   const { sources } = JSON.parse(readFileSync(new URL('../../docs/tax/monitored-sources.json', import.meta.url), 'utf8'));
-  const { _lastReadUtc, ...previous } = existsSync(statePath) ? JSON.parse(readFileSync(statePath, 'utf8')) : {};
+  let state = {};
+  try {
+    state = JSON.parse(readFileSync(statePath, 'utf8'));
+  } catch (error) {
+    if (error?.code !== 'ENOENT') throw error;
+  }
+  const { _lastReadUtc, ...previous } = state;
   const { current, failures, reasons, changed } = await collect(sources, previous);
   const dates = lastReads(sources, previous, failures, _lastReadUtc, new Date().toISOString());
   writeFileSync(statePath, JSON.stringify({ ...current, _lastReadUtc: dates }, null, 2));
