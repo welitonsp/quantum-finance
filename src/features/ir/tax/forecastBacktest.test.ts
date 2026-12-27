@@ -170,3 +170,53 @@ it('HT11 · mede o erro quando extras e retenções divergem da hipótese inicia
   expect(metrics(september(without), september(actual)).meanAbsolute).toBe(22_375);
   expect(metrics(september(withExtras), september(actual)).meanAbsolute).toBe(25_708);
 });
+
+// IT-045. Seis trajetórias sintéticas pareadas, sem extras nem deduções legais.
+// Salário e IRRF mensais em reais a partir de julho, outubro e dezembro.
+// Última coluna em centavos, calculada fora do motor com Python Decimal:
+// (soma dos salários - 17.640) × 27,5% - 10.904,66 - soma do IRRF (AC 2026).
+it('HT11 · mede por mês o efeito de atualizar a retenção junto com o salário', () => {
+  const paths = [
+    [9000, 1100, 9000, 1100, 9000, 1100, 29_434],
+    [7500, 700, 7500, 700, 7500, 700, 21_934],
+    [9500, 1250, 8000, 900, 8000, 1050, -11_816],
+    [8500, 1100, 10000, 1300, 10500, 1450, 9_434],
+    [8000, 900, 9800, 1200, 9500, 1170, 37_684],
+    [10000, 1400, 7500, 850, 8200, 950, -17_566],
+  ] as const;
+  const period = (months: number, salary: number, tax: number) =>
+    Array.from({ length: months }, () => ({
+      taxableIncomeCents: salary * 100, withholdingCents: tax * 100, officialPensionCents: 0,
+    }));
+  const years = paths.map(([jul, taxJul, oct, taxOct, dec, taxDec]) =>
+    [...period(6, 8000, 900), ...period(3, jul, taxJul), ...period(2, oct, taxOct), ...period(1, dec, taxDec)]
+      .map((row, i) => ({ ...row, month: i + 1 })));
+  const actual = paths.map(row => row[6]);
+  const predict = (cut: number, updateTax: boolean) => years.map(year => {
+    const known = year.slice(0, cut);
+    const last = known[cut - 1]!;
+    const projection = projectPayroll(cut, known, {
+      taxableIncomeCents: last.taxableIncomeCents,
+      withholdingCents: updateTax ? last.withholdingCents : known[0]!.withholdingCents,
+      officialPensionCents: 0,
+    })!;
+    const result = computeAnnualAdjustment({ calendarYear: 2026, ...projection.annual });
+    expect(result.status).toBe('complete');
+    return result.projectedTaxDueCents - result.projectedRefundCents;
+  });
+  expect(predict(12, true)).toEqual(actual);
+  // Em junho todas as fichas são iguais. Nenhuma mudança futura pode afetar o saldo.
+  expect(predict(6, true)).toEqual(Array(6).fill(-15_566));
+  for (const [cut, signs, originalMean, originalMax, updatedMean, updatedMax] of [
+    [6, 2, 27_750, 53_250, 27_750, 53_250],
+    [9, 2, 82_750, 182_000, 30_250, 62_500],
+    [11, 5, 24_292, 41_250, 5_125, 15_000],
+  ] as const) {
+    expect(metrics(predict(cut, false), actual)).toEqual({
+      count: 6, signs, meanAbsolute: originalMean, maxAbsolute: originalMax,
+    });
+    expect(metrics(predict(cut, true), actual)).toEqual({
+      count: 6, signs, meanAbsolute: updatedMean, maxAbsolute: updatedMax,
+    });
+  }
+});
