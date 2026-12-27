@@ -79,6 +79,38 @@ try {
   await expect.poll(active).toBe(1);
   step('lançamento criado pela tela está no banco.');
 
+  // HT14 parcial: sessão MFA do navegador e banco local descartável, sem mocks.
+  await page.getByRole('navigation', { name: 'Módulos do sistema' })
+    .getByRole('button', { name: 'Remuneração', exact: true }).click();
+  await page.getByRole('tab', { name: 'Imposto de Renda' }).click();
+  const year = page.getByLabel('Ano dos rendimentos');
+  const count = page.getByLabel('Dependentes', { exact: true });
+  await year.selectOption('2026');
+  await expect(count).toBeEnabled();
+  await count.fill('2');
+  await page.getByRole('button', { name: 'Salvar em 2026', exact: true }).click();
+  await expect(page.getByText('Salvo · 2026', { exact: true })).toBeVisible();
+  await year.selectOption('2025');
+  await expect(count).toBeEnabled();
+  await expect(count).toHaveValue('0');
+  await year.selectOption('2026');
+  await expect(page.getByText('Salvo · 2026', { exact: true })).toBeVisible();
+  await expect(count).toHaveValue('2');
+  step('HT14 local MFA: dependentes persistem no ano correto.');
+
+  await page.getByLabel('Rendimentos tributáveis no ano (sem o 13º)').fill('96.000,00');
+  await page.locator('summary').filter({ hasText: 'Detalhes do resultado' }).click();
+  await page.getByRole('button', { name: 'Memória de cálculo', exact: true }).click();
+  const [memory] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Baixar ajuste informado (TXT)' }).click(),
+  ]);
+  assert.equal(memory.suggestedFilename(), 'irpf-2026-ajuste.txt');
+  const txt = readFileSync(await memory.path(), 'utf8');
+  assert.match(txt, /Tributáveis do ajuste .*96\.000,00/);
+  assert.match(txt, /Imposto a pagar estimado .*10\.644,34/);
+  step('HT14 local MFA: memória do ajuste de 2026 conferida.');
+
   await page.getByRole('navigation', { name: 'Módulos do sistema' })
     .getByRole('button', { name: 'Movimentações', exact: true }).click();
   await openReview();
