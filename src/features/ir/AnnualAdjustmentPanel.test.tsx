@@ -445,9 +445,11 @@ it('HT11 · projeta só após conferência e retira o saldo quando muda a hipót
   expect(screen.queryByText('Atual')).toBeNull();
   fireEvent.click(screen.getByLabelText(/Conferi a ficha e os valores/));
   expect(screen.getByText(/Saldos simulados entre/)).toHaveTextContent(/455,66 a restituir.*3.144,34 a pagar/);
+  expect(screen.getByText(/Um cenário indica restituição/)).toBeVisible();
   expect(screen.queryByText('Manter cenário para comparar')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Remover cenário 2' }));
   expect(screen.getByText(/Saldos simulados entre/)).toHaveTextContent(/455,66 a restituir.*155,66 a restituir/);
+  expect(screen.queryByText(/Um cenário indica restituição/)).toBeNull();
   type('Rendimentos tributáveis no ano (sem o 13º)', '55.000,00');
   expect(screen.queryByText(/Imposto a pagar no cenário/)).toBeNull();
   expect(screen.queryByLabelText('Comparação de cenários')).toBeNull();

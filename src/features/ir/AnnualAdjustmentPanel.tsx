@@ -597,6 +597,9 @@ function PayrollScenario({ rows, current, inputClass }: {
     item.variable?.withholdingCents === point.variable?.withholdingCents &&
     item.variable?.officialPensionCents === point.variable?.officialPensionCents);
   const comparison = point && !duplicate ? [...saved, point] : saved;
+  const balances = comparison.map(item => item.balance);
+  const low = Math.min(...balances);
+  const high = Math.max(...balances);
   const field = (label: string, value: string, update: (v: string) => void) => (
     <label className="block min-w-0">{label}
       <input className={inputClass} inputMode="decimal" value={value} onChange={e => {
@@ -677,7 +680,17 @@ function PayrollScenario({ rows, current, inputClass }: {
             </div>
           ))}
         </div>
-        {comparison.length > 1 && <p aria-live="polite">Saldos simulados entre {scenarioBalance(Math.min(...comparison.map(item => item.balance)))} e {scenarioBalance(Math.max(...comparison.map(item => item.balance)))}.</p>}
+        <div aria-live="polite" aria-atomic="true">
+          {comparison.length > 1 && <>
+            <p>Saldos simulados entre {scenarioBalance(low)} e {scenarioBalance(high)}.</p>
+            {low < 0 && high > 0 && (
+              <p className="mt-2 font-medium text-[var(--q-badge-warning-fg)]">
+                Um cenário indica restituição e outro, imposto a pagar. Antes de contar com a restituição,
+                confira o salário, os extras, a previdência e o IR retido no próximo contracheque.
+              </p>
+            )}
+          </>}
+        </div>
       </section>}
     </details>
   );

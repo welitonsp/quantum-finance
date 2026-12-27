@@ -488,11 +488,30 @@ test('HT11 · da ficha de janeiro a junho ao saldo de dezembro sem repetir o ext
   await confirm.check();
   await expect(page.getByText(/Imposto a pagar no cenário de dezembro/)).toContainText('3.171,84');
   await expect(page.getByText(/Saldos simulados entre/)).toHaveText(/128,16 a restituir.*3.171,84 a pagar/);
+  const warning = page.getByText(/Um cenário indica restituição/);
+  await expect(warning).toBeVisible();
   await page.getByLabel('IR retido previsto por mês').fill('1.500,00');
   await expect(page.getByText(/Saldos simulados entre/)).toHaveCount(0);
   await confirm.check();
   await expect(refund).toContainText('428,16');
+  await expect(warning).toHaveCount(0);
   await page.getByRole('button', { name: 'Remover cenário 1' }).click();
   await expect(page.getByRole('region', { name: 'Comparação de cenários' })).toHaveCount(0);
   await expect(page.getByLabel('Rendimentos tributáveis no ano (sem o 13º)')).toHaveValue('48.100,00');
+
+  // A simulação confirmada não pode substituir os dados parciais no TXT do ajuste.
+  await page.locator('summary').filter({ hasText: 'Detalhes do resultado' }).click();
+  await page.getByRole('button', { name: 'Memória de cálculo', exact: true }).click();
+  const [partial] = await Promise.all([
+    page.waitForEvent('download'), page.getByRole('button', { name: 'Baixar ajuste informado (TXT)' }).click(),
+  ]);
+  expect(partial.suggestedFilename()).toBe('irpf-2026-ajuste.txt');
+  const partialChunks: Buffer[] = [];
+  for await (const chunk of await partial.createReadStream()) partialChunks.push(Buffer.from(chunk));
+  const report = Buffer.concat(partialChunks).toString('utf8');
+  expect(report).toContain('Ficha com meses faltantes');
+  expect(report).toContain('saldo anual omitido');
+  expect(report).toContain('Não apura regimes separados em bolsa ou ganho de capital');
+  expect(report).toContain('Separado do ajuste • 13º informado');
+  expect(report).not.toMatch(/Cenário de dezembro|Restituição estimada|Imposto a pagar estimado|Saldo estimado zero/);
 });
