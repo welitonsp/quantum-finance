@@ -64,7 +64,41 @@ const approveAndImport = async () => {
 };
 const step = text => console.log(`PASS: ${text}`);
 
+// HT15: usar os mesmos dados salvos e a mesma sessão MFA do HT14.
+async function checkAction(label, action) {
+  const viewport = page.viewportSize();
+  for (const colorScheme of ['light', 'dark']) {
+    await page.emulateMedia({ colorScheme });
+    await expect.poll(() => page.evaluate(() => document.documentElement.classList.contains('dark')))
+      .toBe(colorScheme === 'dark');
+    for (const width of [320, 390, 768, 1280]) {
+      const context = label + ' ' + colorScheme + ' ' + width;
+      await page.setViewportSize({ width, height: 800 });
+      await expect(action, context).toBeVisible();
+      await expect(action, context).toBeEnabled();
+      await action.scrollIntoViewIfNeeded();
+      await expect.poll(() => action.evaluate(button => {
+        const rect = button.getBoundingClientRect();
+        return {
+          pageFits: document.documentElement.scrollWidth <= window.innerWidth,
+          fits: rect.left >= 0 && rect.right <= window.innerWidth && button.scrollWidth <= button.clientWidth,
+          target: rect.height >= 44,
+        };
+      }), { message: context }).toEqual({ pageFits: true, fits: true, target: true });
+      await action.focus();
+      await page.keyboard.press('Shift+Tab');
+      await expect(action, context).not.toBeFocused();
+      await page.keyboard.press('Tab');
+      await expect(action, context).toBeFocused();
+      step('HT15 ' + context + ' px: largura, alvo e foco por teclado.');
+    }
+  }
+  await page.emulateMedia({ colorScheme: null });
+  await page.setViewportSize(viewport);
+}
+
 try {
+  await page.addInitScript(() => localStorage.setItem('theme', 'system'));
   await page.goto(appUrl.href);
   await page.getByLabel('E-mail').fill(email);
   await page.getByLabel('Senha').fill(password);
@@ -175,7 +209,9 @@ try {
   }
   await page.getByText('Revisar os descontos do ano', { exact: true }).click();
   await page.getByLabel(/Tipo de desconto para o IR: 900003/).selectOption('withheld');
-  await page.getByRole('button', { name: 'Simular o ajuste anual na aba Imposto de Renda' }).click();
+  const simulate = page.getByRole('button', { name: 'Simular o ajuste anual na aba Imposto de Renda' });
+  await checkAction('Ficha salva', simulate);
+  await simulate.press('Enter');
   await expect(count).toHaveValue('2');
   const doc = await browser.newPage();
   await doc.setContent(incomeStatement('11.111.111/0001-11', '96.100,00', '10.800,00'));
@@ -196,9 +232,11 @@ try {
   await expect(page.getByText(/Na simulação: 1 pagamento/)).toContainText('150,00');
   await page.locator('summary').filter({ hasText: 'Detalhes do resultado' }).click();
   await page.getByRole('button', { name: 'Memória de cálculo', exact: true }).click();
+  const exportTxt = page.getByRole('button', { name: 'Baixar ajuste informado (TXT)' });
+  await checkAction('Ajuste anual', exportTxt);
   const [download] = await Promise.all([
     page.waitForEvent('download'),
-    page.getByRole('button', { name: 'Baixar ajuste informado (TXT)' }).click(),
+    exportTxt.press('Enter'),
   ]);
   const result = readFileSync(await download.path(), 'utf8');
   assert.match(result, /Tributáveis do ajuste .*96\.100,00/);
