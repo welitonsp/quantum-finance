@@ -247,6 +247,38 @@ try {
   await nav.getByRole('button', { name: 'Movimentações', exact: true }).click();
   await expect(page.getByPlaceholder(/^Descrição, valor/)).toBeVisible();
 
+  // HT13: duas sessões AAL2 da conta sintética enviam a mesma competência.
+  const secondSession = createClient(API_URL, ANON_KEY, memoryAuth);
+  must(await secondSession.auth.signInWithPassword({ email, password }), 'abrir segunda sessão');
+  must(await secondSession.auth.mfa.challengeAndVerify({ factorId: factor.id, code: await stableTotp(secret) }), 'confirmar segunda sessão');
+  const payload = {
+    p_expected_user_id: userId,
+    p_source_label: 'Fonte sintética HT13',
+    p_competence: '2037-01-01',
+    p_gross_cents: 500000,
+    p_withheld_cents: 100000,
+    p_net_cents: 400000,
+    p_confirmed: true,
+    p_rubrics: [
+      { code: 'P01', label: 'Provento fictício', nature: 'earning', amount_cents: 500000 },
+      { code: 'D01', label: 'Desconto fictício', nature: 'withholding', amount_cents: 100000 },
+    ],
+  };
+  const submissions = await Promise.all([
+    client.rpc('save_my_monthly_payroll', payload),
+    secondSession.rpc('save_my_monthly_payroll', payload),
+  ]);
+  const results = submissions.map(response => {
+    const data = must(response, 'gravação concorrente da folha');
+    assert.equal(data.length, 1);
+    return data[0];
+  });
+  assert.deepEqual(results.map(row => row.result).sort(), ['already_saved', 'saved']);
+  assert.ok(results[0].record_id);
+  assert.equal(results[0].record_id, results[1].record_id);
+  assert.deepEqual(results.map(row => row.revision), [1, 1]);
+  step('HT13 local MFA: dois envios da mesma folha retornaram uma única revisão.');
+
   // 20 mil lançamentos em cinco anos.
   const TOTAL = 20_000;
   const bulk = Array.from({ length: TOTAL }, (_, i) => {
