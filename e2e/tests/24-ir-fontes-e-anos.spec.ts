@@ -117,6 +117,18 @@ test('IR · confere os informes de duas fontes e soma as duas', async ({ page, c
   await expect(input).toBeFocused();
   await expect(summary).toHaveCount(0);
   await expect(sum).toContainText('98.000,00');
+
+  // O segundo informe ocupa a posição 21 e só deve entrar na próxima seleção.
+  const batch = Array.from({ length: 20 }, (_, i) => ({ ...files[0]!, name: `copia-${i}.pdf` }));
+  await input.setInputFiles([...batch, files[1]!]);
+  const limit = page.getByRole('alert').filter({ hasText: 'Limite de 20 arquivos por seleção' });
+  await expect(limit).toContainText('a partir do 21º ficaram de fora');
+  await expect(first).toBeVisible();
+  await expect(second).toHaveCount(0);
+  await input.setInputFiles(files[1]!);
+  await expect(summary).toContainText('2 de 2 lidos');
+  await expect(limit).toHaveCount(0);
+  await expect(sum).toContainText('98.000,00');
 });
 
 test('IR · altas rendas: calcula o imposto mínimo depois da conferência', async ({ page }) => {
