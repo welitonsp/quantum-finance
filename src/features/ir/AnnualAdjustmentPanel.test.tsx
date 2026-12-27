@@ -143,6 +143,7 @@ describe('AnnualAdjustmentPanel', () => {
     type('Dependentes', '2');
     expect(screen.getByLabelText('Dependente 2')).toBeInTheDocument();
     type('Rendimentos tributáveis no ano (sem o 13º)', '72.000,00');
+    fireEvent.click(screen.getByText(/Detalhes do resultado/, { selector: 'summary' }));
     fireEvent.click(screen.getByRole('button', { name: /Memória de cálculo/ }));
     expect(screen.getByText('Redução da Lei 15.270/2025')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Baixar ajuste informado (TXT)' })).toBeVisible();
