@@ -75,7 +75,19 @@ jobs:
         env:
           QF_SUPABASE_STATUS_FILE: ${{ runner.temp }}/qf-local-supabase.json
           QF_APP_URL: http://127.0.0.1:4174
-        run: node e2e/local-supabase/core-flow.mjs
+        run: |
+          # Apenas o banco descartável iniciado por este job. A trava nasce desligada.
+          node <<'NODE'
+          const { execFileSync } = require('node:child_process');
+          const db = new URL(require(process.env.QF_SUPABASE_STATUS_FILE).env.DB_URL);
+          if (!['127.0.0.1', 'localhost'].includes(db.hostname) || !db.port || db.pathname !== '/postgres') {
+            throw new Error('Banco local descartável obrigatório');
+          }
+          execFileSync('psql', ['-X', '-h', '127.0.0.1', '-p', db.port, '-U', 'postgres', '-d', 'postgres',
+            '-v', 'ON_ERROR_STOP=1', '-c', 'update public.payroll_write_control set enabled = true where singleton'],
+            { env: { PATH: process.env.PATH, PGPASSWORD: decodeURIComponent(db.password) } });
+          NODE
+          node e2e/local-supabase/core-flow.mjs
       - name: Parar frontend de teste
         if: always()
         run: |
