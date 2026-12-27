@@ -509,6 +509,27 @@ describe('tributação mínima de altas rendas (Lei 9.250/1995, art. 16-A)', () 
     highIncome: { excludedIncomeCents: 0, definitiveTaxCents: 0, dividendWithholdingCents: 1_000_000 }, ...over,
   });
 
+  it('HT08: mantém o mínimo parcial nos empates de meio centavo e nos centavos vizinhos', () => {
+    // TAX-004 em aberto. Em reais, base = 600.300 + 600i e taxa = (1 + 2i)/20.000.
+    // Em centavos, mínimo bruto = 3.001,5 + 6.006i + 6i². Um centavo de base
+    // altera o bruto em 0,10 a 0,30 centavo, separando os lados do empate.
+    for (let i = 0; i < 1_000; i++) {
+      const lower = 3_001 + 6_006 * i + 6 * i * i;
+      for (const delta of [-1, 0, 1]) {
+        const baseCents = 60_030_000 + 60_000 * i + delta;
+        const expected = delta < 0 ? lower : lower + 1;
+        const r = high({ otherIncomeCents: baseCents - 12_000_000 });
+        const context = String(baseCents);
+        expect(r.status, context).toBe('partial');
+        expect(r.warnings.some(w => w.startsWith('Imposto mínimo') && w.includes('meio para cima')), context).toBe(true);
+        for (const option of [r.complete, r.simplified]) {
+          expect(option?.minimumTax?.grossCents, context).toBe(expected);
+          expect(option?.calculationTrace.find(t => t.step === 'Imposto mínimo')?.valueCents, context).toBe(expected);
+        }
+      }
+    }
+  });
+
   // Referências do Ministério da Fazenda em docs/tax/TEST-VECTORS.md, antes dos créditos.
   it.each([
     ['A26-21', 63_000_000, 75_000_000, '2.5', 1_875_000],
