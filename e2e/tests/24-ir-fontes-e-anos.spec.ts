@@ -48,13 +48,24 @@ test('IR · confere os informes de duas fontes e soma as duas', async ({ page, c
   const first = page.getByRole('region', { name: 'Informe da fonte 11.111.111/0001-11' });
   const second = page.getByRole('region', { name: 'Informe da fonte 22.222.222/0001-22' });
   await expect(second.getByRole('status')).toContainText('Confere com a tela.');
+  const summary = page.getByRole('status', { name: 'Conferência dos informes' });
+  await expect(summary).toContainText('1 de 2 lidos');
   const add = first.getByRole('button', { name: 'Adicionar esta fonte' });
   await add.focus();
   await page.keyboard.press('Enter');
   await expect(first.getByRole('status')).toBeFocused();
   await expect(first.getByRole('status')).toContainText('Confere com a tela.');
   await expect(page.getByText('Soma das 2 fontes')).toContainText('98.000,00');
+  await expect(summary).toContainText('2 de 2 lidos');
+  await first.getByRole('combobox').selectOption('0');
+  await expect(summary).toContainText('0 de 2 lidos');
+  for (const card of [first, second]) {
+    await expect(card.getByRole('status')).toContainText('Há mais de um informe ligado a esta fonte');
+  }
+  await first.getByRole('combobox').selectOption('1');
+  await expect(summary).toContainText('2 de 2 lidos');
   await page.getByLabel('Rendimentos tributáveis no ano (sem o 13º)').fill('49.000,00');
+  await expect(summary).toContainText('1 de 2 lidos');
   await expect(second.getByRole('status')).toContainText('1 valor diferente');
   const difference = second.getByRole('rowheader', { name: /Valor diferente/ });
   await expect(difference).toBeVisible();
@@ -98,6 +109,7 @@ test('IR · confere os informes de duas fontes e soma as duas', async ({ page, c
   await second.getByRole('button', remove).press('Enter');
   await expect(second).toHaveCount(0);
   await expect(input).toBeFocused();
+  await expect(summary).toHaveCount(0);
   await expect(sum).toContainText('98.000,00');
 });
 

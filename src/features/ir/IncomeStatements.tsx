@@ -52,6 +52,19 @@ export default function IncomeStatements({ year, payers, canAdd, onUse }: {
     setBusy(false);
   }
 
+  const comparisons = items.map(item => {
+    const { statement } = item;
+    const target = item.target < payers.length ? item.target : -1;
+    const rows = compareStatement(statement, target < 0 ? NO_VALUES : totalsOf(payers[target]!));
+    // O 13º do informe é líquido; o da ficha é bruto. Não é divergência.
+    const differences = rows.filter(row => target >= 0 && row.difference !== 0 && row.field !== 'decimoCents');
+    const different = differences.length;
+    const equal = target >= 0 && different === 0;
+    const shared = target >= 0 && items.filter(entry => entry.target === target).length > 1;
+    return { statement, target, rows, differences, different, equal, shared };
+  });
+  const matched = comparisons.filter(entry => entry.equal && !entry.shared).length;
+
   return (
     <div className="space-y-3">
       <label className={`flex min-h-11 w-fit items-center gap-2 text-sm font-medium text-quantum-accent focus-within:outline focus-within:outline-2 focus-within:outline-quantum-accent ${busy ? 'opacity-60' : 'cursor-pointer'}`}>
@@ -64,17 +77,16 @@ export default function IncomeStatements({ year, payers, canAdd, onUse }: {
       {busy && <p role="status" className="text-sm">Lendo os informes neste aparelho…</p>}
       {errors.length > 0 && <ul role="alert" className="space-y-1 text-sm text-[var(--q-badge-danger-fg)]">{errors.map(e => <li key={e} className="break-words">{e}</li>)}</ul>}
       {items.length > 0 && (
-        <p className="text-xs text-quantum-fgMuted">Leitura neste aparelho, sem envio e sem gravar. Nada muda na simulação até você usar os valores. Retirar o informe mantém os valores já aplicados.</p>
+        <div className="space-y-1">
+          <p role="status" aria-label="Conferência dos informes" className="text-sm font-medium">
+            Informes com valores coincidentes em fontes distintas: {matched} de {items.length} lidos.
+          </p>
+          <p className="text-xs text-quantum-fgMuted">Confira se cada informe corresponde à fonte escolhida. O 13º bruto não entra nessa comparação.</p>
+          <p className="text-xs text-quantum-fgMuted">Leitura neste aparelho, sem envio e sem gravar. Nada muda na simulação até você usar os valores. Retirar o informe mantém os valores já aplicados.</p>
+        </div>
       )}
       <div className="grid gap-3 xl:grid-cols-2">
-        {items.map((item, index) => {
-          const { statement } = item;
-          const target = item.target < payers.length ? item.target : -1;
-          const rows = compareStatement(statement, target < 0 ? NO_VALUES : totalsOf(payers[target]!));
-          // O 13º do informe é líquido; o da ficha é bruto. Não é divergência.
-          const differences = rows.filter(row => target >= 0 && row.difference !== 0 && row.field !== 'decimoCents');
-          const different = differences.length;
-          const equal = target >= 0 && different === 0;
+        {comparisons.map(({ statement, target, rows, differences, different, equal, shared }, index) => {
           const setTarget = (value: number) => setItems(list => list.map((entry, i) => i === index ? { ...entry, target: value } : entry));
           return (
             <section key={statement.payerId} aria-label={`Informe da fonte ${statement.payerId}`} className="min-w-0 space-y-2 rounded-lg border border-quantum-border p-3 text-sm">
@@ -107,8 +119,9 @@ export default function IncomeStatements({ year, payers, canAdd, onUse }: {
                   </tbody>
                 </table>
               </div>
-              <p role="status" tabIndex={-1} className={equal ? 'text-quantum-accent' : 'text-quantum-fgMuted'}>
-                {equal ? 'Confere com a tela.' : target < 0 ? 'Fonte ainda fora da soma.' : `${different} ${different === 1 ? 'valor diferente' : 'valores diferentes'}. Para a declaração, vale o informe.`}
+              <p role="status" tabIndex={-1} className={equal && !shared ? 'text-quantum-accent' : 'text-quantum-fgMuted'}>
+                {shared && 'Há mais de um informe ligado a esta fonte. Revise a seleção. '}
+                {equal ? (shared ? 'Os valores coincidem, mas este informe não entra na contagem.' : 'Confere com a tela.') : target < 0 ? 'Fonte ainda fora da soma.' : `${different} ${different === 1 ? 'valor diferente' : 'valores diferentes'}. Para a declaração, vale o informe.`}
                 {' '}No informe, o 13º já vem sem os descontos.
               </p>
               {(statement.privatePensionCents > 0 || statement.alimonyCents > 0) && (
