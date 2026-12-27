@@ -279,6 +279,8 @@ export interface AnnualResult {
   simplified: AnnualOption | null;
   eligibleWithholdingCents: number;
   eligiblePrepaymentsCents: number;
+  /** Valores declarados para conferência. A presença não implica crédito no saldo. */
+  highIncomeReview?: NonNullable<AnnualInput['highIncome']>;
   projectedRefundCents: number;
   projectedTaxDueCents: number;
   exclusive: { decimoCents: number; decimoWithholdingCents: number };
@@ -474,6 +476,11 @@ export function computeAnnualAdjustment(input: AnnualInput): AnnualResult {
 
   return {
     ...base, status, best, complete, simplified, taxableIncomeCents: taxableIncome, retirement65Exempt,
+    ...(highIncome ? { highIncomeReview: {
+      excludedIncomeCents: highIncome.excludedIncomeCents,
+      definitiveTaxCents: highIncome.definitiveTaxCents,
+      dividendWithholdingCents: highIncome.dividendWithholdingCents,
+    } } : {}),
     projectedRefundCents: balance < 0 ? -balance : 0,
     projectedTaxDueCents: balance > 0 ? balance : 0,
     missingData, warnings: [...new Set(warnings)],

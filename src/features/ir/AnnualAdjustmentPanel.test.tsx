@@ -469,6 +469,35 @@ describe('Memória local do ajuste anual', () => {
     expect(memory).toContain('sem projetar meses futuros');
   });
 
+  it('HT08 · separa os créditos de A26-26 e mantém o saldo parcial fora do TXT', () => {
+    const computed = computeAnnualAdjustment({
+      calendarYear: 2026, taxableIncomeCents: 12_000_000, otherIncomeCents: 78_000_000, withholdingCents: 2_000_000,
+      highIncome: { excludedIncomeCents: 0, definitiveTaxCents: 5_000_000, dividendWithholdingCents: 500_000 },
+    });
+    const memory = annualMemory(computed, []);
+    expect(memory).toMatch(/Retenção compensável .*20\.000,00/);
+    expect(memory).toMatch(/Imposto definitivo informado sem o 13º .*50\.000,00/);
+    expect(memory).toMatch(/Retenção sobre dividendos .*5\.000,00/);
+    expect(memory).toContain('depois do complemento');
+    expect(memory).toContain('Confira os créditos e o redutor');
+    expect(memory).toContain('saldo anual omitido');
+    expect(memory).not.toContain('7.755,66');
+  });
+
+  it('HT08 · identifica retenção não usada quando as exclusões afastam o mínimo', () => {
+    const computed = computeAnnualAdjustment({
+      ...input, otherIncomeCents: 55_000_000,
+      highIncome: { excludedIncomeCents: 10_000_000, definitiveTaxCents: 0, dividendWithholdingCents: 123_456 },
+    });
+    const memory = annualMemory(computed, []);
+    expect(memory).toMatch(/Exclusões informadas .*100\.000,00/);
+    expect(memory).toMatch(/Retenção sobre dividendos .*1\.234,56/);
+    expect(memory).toContain('não entraram no saldo');
+    expect(memory).toContain('saldo anual omitido');
+    expect(memory).not.toContain('depois do complemento');
+    expect(annualMemory(result, [])).not.toContain('Conferência de altas rendas');
+  });
+
   it('omite o saldo parcial e recusa cenário pendente ou ano bloqueado', () => {
     const memory = annualMemory(result, ['Ficha incompleta']);
     expect(memory).toContain('Ficha incompleta');

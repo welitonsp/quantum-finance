@@ -15,6 +15,7 @@ export function annualMemory(result: AnnualResult, pending: readonly string[], f
   if (!best || !complete || !simplified || !ruleVersion || !fiscalYear || result.status === 'blocked') return null;
   const partial = result.status !== 'complete' || pending.length > 0 || result.missingData.length > 0;
   if (forecast && partial) return null;
+  const review = result.highIncomeReview;
   const balance = result.projectedRefundCents ? 'Restituição estimada — ' + formatBRL(result.projectedRefundCents)
     : result.projectedTaxDueCents ? 'Imposto a pagar estimado — ' + formatBRL(result.projectedTaxDueCents)
     : 'Saldo estimado zero';
@@ -40,6 +41,16 @@ export function annualMemory(result: AnnualResult, pending: readonly string[], f
     'Antecipações — ' + formatBRL(result.eligiblePrepaymentsCents),
     'Separado do ajuste • 13º informado ' + formatBRL(result.exclusive.decimoCents)
       + ' e retenção ' + formatBRL(result.exclusive.decimoWithholdingCents),
+    ...(review ? [
+      '', 'Conferência de altas rendas',
+      'Exclusões informadas — ' + formatBRL(review.excludedIncomeCents),
+      'Imposto definitivo informado sem o 13º — ' + formatBRL(review.definitiveTaxCents),
+      'Retenção sobre dividendos — ' + formatBRL(review.dividendWithholdingCents),
+      ...(best.minimumTax ? [
+        'O imposto definitivo e o IR do 13º já estão juntos no cálculo do complemento.',
+        'A retenção sobre dividendos é considerada depois do complemento. Não a some às antecipações do ajuste.',
+      ] : ['Sem cálculo de complemento. Os valores de imposto e retenção deste bloco não entraram no saldo.']),
+    ] : []),
     ...[complete, simplified].flatMap(option => [
       '',
       (option.model === 'complete' ? 'Modelo completo' : 'Modelo simplificado')
