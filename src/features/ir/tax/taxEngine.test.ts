@@ -499,7 +499,13 @@ describe('tributação mínima de altas rendas (Lei 9.250/1995, art. 16-A)', () 
   });
 
   it('A26-18: a partir de 1,2 milhão a alíquota é 10%', () => {
+    const below = high({ otherIncomeCents: 107_999_998 });
+    expect(below.best?.calculationTrace.find(t => t.step === 'Imposto mínimo')).toMatchObject({
+      valueCents: 11_999_999,
+      detail: '1.199.999,98 × 10% × (1.199.999,98 − 600.000,00) ÷ 600.000,00',
+    });
     const r = high({ otherIncomeCents: 108_000_000 });
+    expect(r.best?.calculationTrace.find(t => t.step === 'Imposto mínimo')?.detail).toBe('1.200.000,00 × 10%');
     expect(r.best?.minimumTax).toMatchObject({ ratePercent: '10', grossCents: 12_000_000 });
     expect(high({ otherIncomeCents: 188_000_000 }).best?.minimumTax?.grossCents).toBe(20_000_000);
   });
