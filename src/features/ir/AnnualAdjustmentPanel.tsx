@@ -1,3 +1,4 @@
+import { annualMemory, type ForecastBasis } from './tax/annualMemory';
 import { projectPayroll } from './tax/payrollForecast';
 import MeiContributionPlan from './MeiContributionPlan';
 import DependentCount from './DependentCount';
@@ -7,7 +8,7 @@ import { useCallback, useEffect, useId, useMemo, useState, type ReactNode } from
 import { Calculator, ChevronDown, ChevronUp } from 'lucide-react';
 import { formatBRL } from '../../shared/types/money';
 import { parseBRLToCents } from '../transactions/transactionGroupUtils';
-import { computeAnnualAdjustment, type AnnualInput, type AnnualOption } from './tax/taxEngine';
+import { computeAnnualAdjustment, type AnnualInput, type AnnualResult, type AnnualOption } from './tax/taxEngine';
 import { rememberTaxSimulation, snapshotFromResult } from './tax/taxChat';
 import { DEFAULT_IR_CALENDAR_YEAR, IR_CALENDAR_YEARS, RULES_CHECKED_ON, rulesFor } from './tax/rules2026';
 import TaxPlanningPanel from './TaxPlanningPanel';
@@ -435,6 +436,10 @@ function AnnualForm({ history, prefill, uid = '', syncDependents = false, calend
           </button>
           {showTrace && (
             <div className="space-y-3">
+              <MemoryDownload result={result} pending={[
+                ...(prefill?.incompleteYear ? ['Ficha com meses faltantes.'] : []),
+                ...(prefillMissing ? [String(prefillMissing) + ' pendência(s) da ficha. Confira o passo 4 no aplicativo.'] : []),
+              ]} />
               <Trace option={result.best} />
               <ul className="space-y-1 text-xs text-quantum-fgMuted">
                 {result.legalReferences.map(r => (
@@ -483,6 +488,34 @@ function Figure({ label, value, tone = 'neutral', main = false }: {
     <div className={main ? 'col-span-2 sm:col-span-1' : ''}>
       <p className="text-xs text-quantum-fgMuted">{label}</p>
       <p className={`break-words font-semibold tabular-nums ${main ? 'text-2xl lg:text-3xl' : 'text-sm sm:text-lg'} ${color}`}>{value}</p>
+    </div>
+  );
+}
+
+function MemoryDownload({ result, pending, forecast }: {
+  result: AnnualResult;
+  pending: string[];
+  forecast?: ForecastBasis;
+}) {
+  const download = () => {
+    const content = annualMemory(result, pending, forecast);
+    if (!content) return;
+    const url = URL.createObjectURL(new Blob([content], { type: 'text/plain;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'irpf-' + result.calendarYear + (forecast ? '-cenario' : '-ajuste') + '.txt';
+    try {
+      link.click();
+    } finally {
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+  };
+  return (
+    <div className="my-2 text-sm">
+      <button type="button" className="min-h-11 font-medium text-quantum-accent underline" onClick={download}>
+        {forecast ? 'Baixar cenário confirmado (TXT)' : 'Baixar ajuste informado (TXT)'}
+      </button>
+      <p>O arquivo contém valores financeiros dos dois modelos, avisos e fontes. Guarde em local seguro.</p>
     </div>
   );
 }
@@ -567,6 +600,7 @@ function PayrollScenario({ rows, current, inputClass }: {
               : estimate.projectedTaxDueCents ? <>Imposto a pagar no cenário de dezembro — {formatBRL(estimate.projectedTaxDueCents)}</>
               : 'Cenário de dezembro sem saldo a pagar ou restituir.'}
           </p>}
+          {point && estimate && <MemoryDownload result={estimate} pending={[]} forecast={{ months: rows.length, ...recurring }} />}
           {point && !duplicate && saved.length < 2 && <button type="button"
             className="min-h-11 font-medium text-quantum-accent underline" onClick={() => setSaved([...saved, point])}>
             Manter cenário para comparar
