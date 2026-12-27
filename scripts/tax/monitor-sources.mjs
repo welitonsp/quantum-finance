@@ -110,6 +110,17 @@ function coverage(sources, previous, failures) {
   return { collected: read.length, compared, initial: read.length - compared };
 }
 
+// O cache antigo guarda apenas hashes. Uma falha nunca renova a data.
+function lastReads(sources, previous, failures, priorDates, now) {
+  return Object.fromEntries(sources.flatMap(({ id }) => {
+    if (!failures.includes(id)) return [[id, now]];
+    const prior = priorDates?.[id];
+    if (!previous[id] || typeof prior !== 'string' || !Number.isFinite(Date.parse(prior))
+      || new Date(prior).toISOString() !== prior) return [];
+    return [[id, prior]];
+  }));
+}
+
 async function selfTest() {
   assert.equal(pageText('<p>Art.&nbsp;1º</p><script>x()</script>  <b>texto</b>'), 'Art. 1º texto');
   assert.equal(pageText('<div>a</div>\n\n<div>b</div>'), pageText('<span>a</span> <span>b</span>'));
@@ -122,6 +133,12 @@ async function selfTest() {
   assert.deepEqual(partial.changed, ['B']);
   assert.deepEqual(partial.failures, ['A', 'C']);
   assert.deepEqual(coverage(sources, { A: '1', B: '2' }, partial.failures), { collected: 1, compared: 1, initial: 0 });
+  const before = '2026-12-14T11:00:00.000Z';
+  const now = '2026-12-21T11:00:00.000Z';
+  const prior = { A: before, B: before, C: before };
+  assert.deepEqual(lastReads(sources, { A: '1', B: '2' }, partial.failures, prior, now), { A: before, B: now });
+  assert.deepEqual(lastReads(sources, { A: '1' }, partial.failures, undefined, now), { B: now });
+  assert.deepEqual(lastReads(sources, { A: '1' }, partial.failures, { A: 'inválida' }, now), { B: now });
   const unavailable = await collect(sources, {}, fail);
   assert.equal(unavailable.failures.length, 3);
   assert.deepEqual(coverage(sources, {}, unavailable.failures), { collected: 0, compared: 0, initial: 0 });
@@ -154,9 +171,10 @@ async function main() {
   const [statePath, reportPath] = process.argv.slice(2);
   if (!statePath || !reportPath) throw new Error('uso: monitor-sources.mjs <estado.json> <relatorio.md>');
   const { sources } = JSON.parse(readFileSync(new URL('../../docs/tax/monitored-sources.json', import.meta.url), 'utf8'));
-  const previous = existsSync(statePath) ? JSON.parse(readFileSync(statePath, 'utf8')) : {};
+  const { _lastReadUtc, ...previous } = existsSync(statePath) ? JSON.parse(readFileSync(statePath, 'utf8')) : {};
   const { current, failures, reasons, changed } = await collect(sources, previous);
-  writeFileSync(statePath, JSON.stringify(current, null, 2));
+  const dates = lastReads(sources, previous, failures, _lastReadUtc, new Date().toISOString());
+  writeFileSync(statePath, JSON.stringify({ ...current, _lastReadUtc: dates }, null, 2));
   const byId = Object.fromEntries(sources.map(s => [s.id, s]));
   const lines = [];
   if (changed.length) {
@@ -175,6 +193,12 @@ async function main() {
     `- Primeiras leituras — ${initial}`,
     `- Falhas — ${failures.length}`,
     compared ? `- Mudanças de texto — ${changed.length}/${compared} comparações` : '- Mudanças de texto — sem comparação disponível',
+    '',
+    'Última coleta bem-sucedida registrada (UTC). A leitura não indica aprovação fiscal.',
+    '',
+    '| Fonte | Nesta execução | Último sucesso |',
+    '| --- | --- | --- |',
+    ...sources.map(({ id, label }) => `| ${label} | ${failures.includes(id) ? 'Falha' : 'Lida'} | ${dates[id] ?? 'Sem data registrada'} |`),
   ].join('\n');
   console.log(summary);
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary + '\n\n');
