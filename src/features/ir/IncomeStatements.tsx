@@ -6,6 +6,7 @@ import {
   addStatement, compareStatement, IncomeStatementError, parseIncomeStatement, suggestTarget, type IncomeStatement,
 } from './tax/incomeStatement';
 
+const MAX_FILES_PER_BATCH = 20;
 const MAX_BYTES = 2 * 1024 * 1024;
 
 interface Item { statement: IncomeStatement; target: number }
@@ -36,7 +37,10 @@ export default function IncomeStatements({ year, payers, canAdd, onUse }: {
     const next = [...items];
     const problems: string[] = [];
     const { readRhnetCells } = await import('../remuneracao/readRhnetPayslip');
-    for (const file of files.slice(0, 20)) {
+    if (files.length > MAX_FILES_PER_BATCH) {
+      problems.push(`Limite de ${MAX_FILES_PER_BATCH} arquivos por seleção. Os arquivos a partir do ${MAX_FILES_PER_BATCH + 1}º ficaram de fora. Selecione esses arquivos em outro lote.`);
+    }
+    for (const file of files.slice(0, MAX_FILES_PER_BATCH)) {
       try {
         if (file.size > MAX_BYTES) throw new IncomeStatementError('O PDF passa de 2 MB.');
         const statement = parseIncomeStatement(await readRhnetCells(file));
