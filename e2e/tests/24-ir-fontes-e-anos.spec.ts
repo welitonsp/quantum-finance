@@ -98,4 +98,46 @@ test('IR · altas rendas: calcula o imposto mínimo depois da conferência', asy
     if (process.env.QF_SHOTS) { await box.scrollIntoViewIfNeeded(); await page.screenshot({ path: `${process.env.QF_SHOTS}/altas-${width}.png` }); }
     expect(await box.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   }
+
+  const decimo = page.getByLabel('13º salário', { exact: true });
+  const withheld = page.getByLabel('Imposto retido sobre o 13º', { exact: true });
+  const definitive = box.getByLabel(/^Imposto já pago só na fonte/);
+  await decimo.fill('8.800,33');
+  await withheld.fill('789,10');
+  await definitive.fill('1.234,56');
+  await page.locator('summary').filter({ hasText: 'Detalhes do resultado' }).click();
+  await page.getByRole('button', { name: 'Memória de cálculo', exact: true }).click();
+  const downloadMemory = async () => {
+    const [file] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: 'Baixar ajuste informado (TXT)' }).click(),
+    ]);
+    expect(file.suggestedFilename()).toBe('irpf-2026-ajuste.txt');
+    const parts: Buffer[] = [];
+    for await (const chunk of await file.createReadStream()) parts.push(Buffer.from(chunk));
+    return Buffer.concat(parts).toString('utf8');
+  };
+  const reviewed = await downloadMemory();
+  expect(reviewed).toMatch(/Separado do ajuste .*8\.800,33.*789,10/);
+  expect(reviewed).toMatch(/Retenção sobre dividendos .*10\.000,00/);
+  expect(reviewed).toMatch(/Imposto definitivo informado sem o 13º .*1\.234,56/);
+  expect(reviewed).toContain('depois do complemento');
+
+  await definitive.clear();
+  await withheld.clear();
+  await decimo.clear();
+  await page.getByLabel(/^Outros rendimentos isentos/).fill('100.000,00');
+  // Desmarcar remove o grupo inteiro, inclusive o próprio checkbox.
+  await box.getByLabel(/Conferi o que fica fora/).click();
+  await expect(box).toHaveCount(0);
+  const pending = await downloadMemory();
+  expect(pending).toContain('não entraram no saldo');
+  expect(pending).toContain('saldo anual omitido');
+  expect(pending).toMatch(/Retenção sobre dividendos .*10\.000,00/);
+  expect(pending).not.toMatch(/8\.800,33|789,10|1\.234,56/);
+
+  await page.getByLabel('Retenção de 10% sobre dividendos').fill('0');
+  const ordinary = await downloadMemory();
+  expect(ordinary).not.toMatch(/Conferência de altas rendas|Retenção sobre dividendos|saldo anual omitido/);
+  expect(ordinary).toContain('Restituição estimada');
 });
