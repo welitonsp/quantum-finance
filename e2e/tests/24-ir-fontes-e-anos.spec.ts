@@ -48,8 +48,24 @@ test('IR · confere os informes de duas fontes e soma as duas', async ({ page, c
   const first = page.getByRole('region', { name: 'Informe da fonte 11.111.111/0001-11' });
   const second = page.getByRole('region', { name: 'Informe da fonte 22.222.222/0001-22' });
   await expect(second.getByRole('status')).toContainText('Confere com a tela.');
-  await first.getByRole('button', { name: 'Adicionar esta fonte' }).click();
+  const add = first.getByRole('button', { name: 'Adicionar esta fonte' });
+  await add.focus();
+  await page.keyboard.press('Enter');
+  await expect(first.getByRole('status')).toBeFocused();
   await expect(first.getByRole('status')).toContainText('Confere com a tela.');
+  await expect(page.getByText('Soma das 2 fontes')).toContainText('98.000,00');
+  await page.getByLabel('Rendimentos tributáveis no ano (sem o 13º)').fill('49.000,00');
+  await expect(second.getByRole('status')).toContainText('1 valor diferente');
+  const difference = second.getByRole('rowheader', { name: /Valor diferente/ });
+  await expect(difference).toBeVisible();
+  await expect(first.getByText('Valor diferente', { exact: true })).toHaveCount(0);
+  await second.getByRole('combobox').focus();
+  await page.keyboard.press('Tab');
+  await expect(second.getByRole('button', { name: 'Usar os valores do informe' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(second.getByRole('status')).toBeFocused();
+  await expect(second.getByRole('status')).toContainText('Confere com a tela.');
+  await expect(difference).toHaveCount(0);
   await expect(page.getByText('Soma das 2 fontes')).toContainText('98.000,00');
   const table = first.getByRole('table', { name: 'Comparação dos valores do informe com a tela' });
   for (const colorScheme of ['light', 'dark'] as const) {
