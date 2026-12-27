@@ -328,10 +328,14 @@ function withMinimumTax(
   );
   const additional = Math.max(0, gross - option.assessedTaxCents - definitiveCents);
   const balance = additional - dividendCents;
-  const shown = percent.toDecimalPlaces(4).toString().replace('.', ',');
+  // Se a taxa exibida perder precisão, mostre a fração usada no cálculo.
+  const rate = percent.eq(percent.toDecimalPlaces(4))
+    ? percent.toString().replace('.', ',') + '%'
+    : new Decimal(rule.maxRate).mul(100).toString().replace('.', ',') + '% × ('
+      + money(baseCents) + ' − ' + money(rule.aboveCents) + ') ÷ ' + money(rule.fullFromCents - rule.aboveCents);
   ctx.trace.push(
     { step: 'Base da tributação mínima', ruleId, valueCents: baseCents, detail: 'todos os rendimentos do ano, menos os que a lei deixa fora' },
-    { step: 'Imposto mínimo', ruleId, valueCents: gross, detail: `${money(baseCents)} × ${shown}%` },
+    { step: 'Imposto mínimo', ruleId, valueCents: gross, detail: `${money(baseCents)} × ${rate}` },
     { step: 'Complemento do imposto mínimo', ruleId, valueCents: additional,
       detail: `${money(gross)} − ajuste ${money(option.assessedTaxCents)} − pago em definitivo ${money(definitiveCents)}, nunca abaixo de zero` },
   );
