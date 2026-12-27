@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { chromium, expect } from '@playwright/test';
 import { createClient } from '@supabase/supabase-js';
+import { annualFixture, statement as incomeStatement } from '../helpers/annualFixture.ts';
 import { stableTotp } from './totp.mjs';
 
 const status = JSON.parse(readFileSync(process.env.QF_SUPABASE_STATUS_FILE, 'utf8'));
@@ -84,7 +85,7 @@ try {
     .getByRole('button', { name: 'Remuneração', exact: true }).click();
   await page.getByRole('tab', { name: 'Imposto de Renda' }).click();
   const year = page.getByLabel('Ano dos rendimentos');
-  const count = page.getByLabel('Dependentes', { exact: true });
+  const count = page.getByRole('textbox', { name: 'Dependentes', exact: true });
   await year.selectOption('2026');
   await expect(count).toBeEnabled();
   await count.fill('2');
@@ -144,6 +145,69 @@ try {
   const day = `01/${month.slice(5)}/${month.slice(0, 4)}`;
   assert.deepEqual(logged, [{ label: `2 lançamentos, de ${day} a ${day}` }]);
   step('exclusão por período fica registrada na linha do tempo.');
+
+  // HT14: pagamento sintético do mesmo ano da ficha, sem depender do relógio.
+  must(await client.from('transactions').insert({
+    user_id: userId, description: 'Pagamento HT14', value_cents: 15000,
+    type: 'saida', category: 'Outros', date: '2026-06-10',
+  }), 'preparar pagamento sintético');
+  const nav = page.getByRole('navigation', { name: 'Módulos do sistema' });
+  await nav.getByRole('button', { name: 'Remuneração', exact: true }).click();
+  await page.getByRole('tab', { name: 'Ficha anual', exact: true }).click();
+  await page.getByLabel('Selecionar ficha financeira anual em PDF').setInputFiles({
+    name: 'ficha-ht14.pdf', mimeType: 'application/pdf', buffer: annualFixture(false, false, true),
+  });
+  await page.getByLabel('Fonte pagadora', { exact: true }).fill('Fonte HT14');
+  await page.getByLabel(/Confirmei que a ficha é minha/).check();
+  await page.getByRole('button', { name: 'Salvar 12 meses' }).click();
+  await expect(page.getByText(/Ficha de 2026 concluída no histórico/)).toBeVisible({ timeout: 30000 });
+  await page.getByRole('button', { name: 'Voltar às folhas salvas' }).click();
+  await expect(page.getByText(/12 de 12 competências salvas em 2026/)).toBeVisible();
+  step('HT14 local MFA: ficha salva e reaberta com 12 competências.');
+
+  await page.getByText('Composição dos proventos', { exact: true }).click();
+  await page.getByLabel(/Tipo de provento: 900001/).selectOption('regular');
+  await page.getByLabel(/Tipo de provento: 900002/).selectOption('extra');
+  await page.getByText(/Preparar Imposto de Renda · 2026/).click();
+  await page.getByText('Revisar os proventos do ano', { exact: true }).click();
+  for (const code of ['900001', '900002']) {
+    await page.getByLabel(new RegExp('Tributação do provento: ' + code)).selectOption('taxable');
+  }
+  await page.getByText('Revisar os descontos do ano', { exact: true }).click();
+  await page.getByLabel(/Tipo de desconto para o IR: 900003/).selectOption('withheld');
+  await page.getByRole('button', { name: 'Simular o ajuste anual na aba Imposto de Renda' }).click();
+  await expect(count).toHaveValue('2');
+  const doc = await browser.newPage();
+  await doc.setContent(incomeStatement('11.111.111/0001-11', '96.100,00', '10.800,00'));
+  const informe = await doc.pdf();
+  await doc.close();
+  await page.getByLabel('Conferir com os informes em PDF').setInputFiles({
+    name: 'informe-ht14.pdf', mimeType: 'application/pdf', buffer: informe,
+  });
+  await expect(page.getByRole('status').filter({ hasText: /^Confere com a tela\./ })).toBeVisible();
+  step('HT14 local MFA: informe conciliado com a ficha.');
+
+  await page.locator('summary').filter({ hasText: 'Conferir saúde e educação' }).click();
+  await page.getByText('Buscar um pagamento', { exact: true }).click();
+  await page.getByPlaceholder('Ex.: 350,00').fill('Pagamento HT14');
+  await page.getByRole('button', { name: 'Revisar como saúde' }).click();
+  await page.getByLabel(/Conferência de Pagamento HT14/).selectOption({ label: 'Titular' });
+  await page.getByLabel(/Usar na simulação. Conferi elegibilidade/).check();
+  await expect(page.getByText(/Na simulação: 1 pagamento/)).toContainText('150,00');
+  await page.locator('summary').filter({ hasText: 'Detalhes do resultado' }).click();
+  await page.getByRole('button', { name: 'Memória de cálculo', exact: true }).click();
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Baixar ajuste informado (TXT)' }).click(),
+  ]);
+  const result = readFileSync(await download.path(), 'utf8');
+  assert.match(result, /Tributáveis do ajuste .*96\.100,00/);
+  assert.match(result, /Retenção compensável .*10\.800,00/);
+  assert.match(result, /Restituição estimada .*128,16/);
+  assert.match(result, /[Ss]aúde .*150,00/);
+  step('HT14 local MFA: pagamento conferido e restituição de 128,16 no TXT.');
+  await nav.getByRole('button', { name: 'Movimentações', exact: true }).click();
+  await expect(page.getByPlaceholder(/^Descrição, valor/)).toBeVisible();
 
   // 20 mil lançamentos em cinco anos.
   const TOTAL = 20_000;
