@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { chromium, expect } from '@playwright/test';
 import { createClient } from '@supabase/supabase-js';
-import { annualFixture } from '../helpers/annualFixture.ts';
+import { annualFixture, statement as incomeStatement } from '../helpers/annualFixture.ts';
 import { stableTotp } from './totp.mjs';
 
 const status = JSON.parse(readFileSync(process.env.QF_SUPABASE_STATUS_FILE, 'utf8'));
@@ -178,19 +178,7 @@ try {
   await page.getByRole('button', { name: 'Simular o ajuste anual na aba Imposto de Renda' }).click();
   await expect(count).toHaveValue('2');
   const doc = await browser.newPage();
-  await doc.setContent(`<pre style="font: 12px monospace">
-Exercicio de 2027 | Ano-calendario de 2026
-1. Fonte pagadora 00.000.000/0000-00
-2. Pessoa fisica beneficiaria 000.000.000-00
-3. Rendimentos tributaveis *96.100,00 *0,00 *0,00 *0,00 *10.800,00
-4. Rendimentos isentos
-3. Diarias e ajudas de custo
-*0,00 *0,00 *0,00 *0,00 *0,00 *0,00 *0,00 *0,00 *0,00
-5. Rendimentos sujeitos a tributacao exclusiva *0,00 *0,00
-6. Rendimentos recebidos acumuladamente *0,00 *0,00 *0,00 *0,00 *0,00 *0,00
-7. Informacoes complementares
-8. Responsavel
-</pre>`);
+  await doc.setContent(incomeStatement('11.111.111/0001-11', '96.100,00', '10.800,00'));
   const informe = await doc.pdf();
   await doc.close();
   await page.getByLabel('Conferir com os informes em PDF').setInputFiles({

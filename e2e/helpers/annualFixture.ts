@@ -58,3 +58,15 @@ export function annualFixture(inconsistent = false, partial = false, full2026 = 
   pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${start}\n%%EOF\n`;
   return Buffer.from(pdf);
 }
+
+export const statement = (id: string, taxable: string, withheld: string) => `<body style="font:11px sans-serif">
+<p>MINISTÉRIO DA FAZENDA</p><p>Comprovante de Rendimentos Pagos e de Imposto sobre a Renda Retido na Fonte</p><p>Exercício de 2027 Ano-calendário de 2026</p>
+${[['1. Fonte Pagadora Pessoa Jurídica ou Pessoa Física'], [`CNPJ/CPF ${id}`], ['2. Pessoa Física Beneficiária dos Rendimentos'], ['CPF 000.000.000-00'],
+    ['3. Rendimentos Tributáveis, Deduções e Imposto sobre a Renda Retido na Fonte', 'Valores em reais'], ['1. Total dos rendimentos (inclusive férias)', taxable],
+    ['2. Contribuição previdenciária oficial', '0,00'], ['3. Contribuição a entidades de previdência complementar e a fundos (Fapi)', '0,00'],
+    ['4. Pensão alimentícia', '0,00'], ['5. Imposto sobre a renda retido na fonte', withheld],
+    ['4. Rendimentos Isentos e Não Tributáveis', 'Valores em reais'], ['1. Parcela isenta', '0,00'],
+    ['5. Rendimentos Sujeitos à Tributação Exclusiva', 'Valores em reais'], ['1. Décimo terceiro salário', '0,00'],
+    ['2. Imposto sobre a renda retido na fonte sobre 13º salário', '0,00'], ['3. Outros', '0,00'],
+    ['6. Rendimentos Recebidos Acumuladamente'], ['7. Informações Complementares'], ['8. Responsável pelas Informações']]
+    .map(([l, v = '']) => `<div style="display:flex;justify-content:space-between"><span>${l}</span><span>${v}</span></div>`).join('')}</body>`;
