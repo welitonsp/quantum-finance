@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { FileText } from 'lucide-react';
 import { formatBRL } from '../../shared/types/money';
 import { payerLabel, type PayerIncome, type PayerTotals } from './tax/payers';
@@ -21,6 +21,12 @@ export default function IncomeStatements({ year, payers, canAdd, onUse }: {
   const [items, setItems] = useState<Item[]>([]);
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
+
+  const pendingFocus = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    pendingFocus.current?.focus();
+    pendingFocus.current = null;
+  });
 
   async function read(files: File[]) {
     if (!files.length || busy) return;
@@ -65,7 +71,8 @@ export default function IncomeStatements({ year, payers, canAdd, onUse }: {
           const target = item.target < payers.length ? item.target : -1;
           const rows = compareStatement(statement, target < 0 ? NO_VALUES : totalsOf(payers[target]!));
           // O 13º do informe é líquido; o da ficha é bruto. Não é divergência.
-          const different = rows.filter(row => row.difference !== 0 && row.field !== 'decimoCents').length;
+          const differences = rows.filter(row => target >= 0 && row.difference !== 0 && row.field !== 'decimoCents');
+          const different = differences.length;
           const equal = target >= 0 && different === 0;
           const setTarget = (value: number) => setItems(list => list.map((entry, i) => i === index ? { ...entry, target: value } : entry));
           return (
@@ -89,15 +96,17 @@ export default function IncomeStatements({ year, payers, canAdd, onUse }: {
                   <tbody className="divide-y divide-quantum-border">
                     {rows.map(row => (
                       <tr key={row.field}>
-                        <th scope="row" className="py-1.5 pr-2 text-left [overflow-wrap:anywhere] font-normal text-quantum-fg">{row.label}</th>
+                        <th scope="row" className="py-1.5 pr-2 text-left [overflow-wrap:anywhere] font-normal text-quantum-fg">{row.label}
+                          {differences.includes(row) && <span className="block font-semibold">Valor diferente</span>}
+                        </th>
                         <td className="py-1.5 text-right">{formatBRL(row.document)}</td>
-                        <td className={`py-1.5 pl-2 text-right ${row.difference !== 0 && row.field !== 'decimoCents' ? 'font-semibold text-[var(--q-badge-warning-fg)]' : ''}`}>{target < 0 ? '—' : formatBRL(row.screen)}</td>
+                        <td className={`py-1.5 pl-2 text-right ${differences.includes(row) ? 'font-semibold text-[var(--q-badge-warning-fg)]' : ''}`}>{target < 0 ? '—' : formatBRL(row.screen)}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
-              <p role="status" className={equal ? 'text-quantum-accent' : 'text-quantum-fgMuted'}>
+              <p role="status" tabIndex={-1} className={equal ? 'text-quantum-accent' : 'text-quantum-fgMuted'}>
                 {equal ? 'Confere com a tela.' : target < 0 ? 'Fonte ainda fora da soma.' : `${different} ${different === 1 ? 'valor diferente' : 'valores diferentes'}. Para a declaração, vale o informe.`}
                 {' '}No informe, o 13º já vem sem os descontos.
               </p>
@@ -109,7 +118,9 @@ export default function IncomeStatements({ year, payers, canAdd, onUse }: {
               )}
               <div className="flex flex-wrap gap-x-4">
                 {!equal && (target >= 0 || canAdd) && (
-                  <button type="button" className="min-h-11 font-medium text-quantum-accent" onClick={() => {
+                  <button type="button" className="min-h-11 font-medium text-quantum-accent" onClick={event => {
+                    // O botão desaparece quando os valores conferem.
+                    pendingFocus.current = event.currentTarget.closest('section')?.querySelector<HTMLElement>('[role="status"]') ?? null;
                     onUse(target, statement.values);
                     if (target < 0) setTarget(payers.length);
                   }}>{target < 0 ? 'Adicionar esta fonte' : 'Usar os valores do informe'}</button>
