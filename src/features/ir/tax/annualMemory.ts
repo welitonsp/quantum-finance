@@ -1,8 +1,10 @@
+import type { PayrollAmounts } from './payrollForecast';
 import { formatBRL } from '../../../shared/types/money';
 import type { AnnualResult } from './taxEngine';
 
 export type ForecastBasis = {
   months: number;
+  variable?: PayrollAmounts;
   taxableIncomeCents: number;
   withholdingCents: number;
   officialPensionCents: number;
@@ -24,7 +26,12 @@ export function annualMemory(result: AnnualResult, pending: readonly string[], f
       'Cenário de dezembro • ' + forecast.months + ' meses da ficha e ' + (12 - forecast.months) + ' projetados',
       'Por mês previsto — salário tributável ' + formatBRL(forecast.taxableIncomeCents)
         + ', IR retido ' + formatBRL(forecast.withholdingCents) + ', previdência oficial ' + formatBRL(forecast.officialPensionCents),
-      'Sem repetir extras ou 13º. Demais deduções e antecipações mantidas.',
+      ...(forecast.variable ? [
+        'Extras futuros somados uma vez — renda ' + formatBRL(forecast.variable.taxableIncomeCents)
+          + ', IR retido ' + formatBRL(forecast.variable.withholdingCents)
+          + ', previdência oficial ' + formatBRL(forecast.variable.officialPensionCents),
+      ] : []),
+      'Sem repetir extras já pagos ou 13º. Demais deduções e antecipações mantidas.',
     ] : ['Ajuste com os dados informados, sem projetar meses futuros.']),
     partial ? 'Resultado parcial • saldo anual omitido. Confira as pendências.' : balance,
     'Cobertura do ajuste anual • modelos completo e simplificado. Não apura regimes separados em bolsa ou ganho de capital.',
