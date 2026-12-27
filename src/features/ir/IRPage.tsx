@@ -1,3 +1,4 @@
+import SourceReadings from './SourceReadings';
 import HousingLoanReview from './HousingLoanReview';
 import IncomeReview from './IncomeReview';
 import {
@@ -88,6 +89,7 @@ export default function IRPage({ uid }: Props) {
         <IncomeReview payroll={payrollPrefill ?? undefined} />
         <HousingLoanReview />
         <AnnualAdjustmentPanel syncDependents history={{ transactions, loading, error, reload }} uid={uid} {...(payrollPrefill ? { prefill: payrollPrefill } : {})} />
+        <SourceReadings />
       </div>
 
       <section id="ir-report" aria-labelledby="informe-ir-titulo" hidden={section !== 'report'} className="min-w-0 space-y-4">
