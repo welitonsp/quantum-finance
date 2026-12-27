@@ -279,6 +279,11 @@ function AnnualForm({ history, prefill, uid = '', syncDependents = false, calend
       {showHighIncome && (
         <fieldset className="space-y-3 rounded-xl border border-quantum-border p-4">
           <legend className="px-1 text-sm font-semibold text-quantum-fg">Tributação mínima de altas rendas</legend>
+          {parsed.errors.length === 0 && <details className="text-sm">
+            <summary className="min-h-11 cursor-pointer py-3 font-medium">Revisar fontes e créditos antes de confirmar</summary>
+            <p>Total para triagem antes das exclusões — {formatBRL(parsed.totalIncome)}. Confira cada informe, inclusive rendimentos exclusivos e isentos.</p>
+            <p>Separe retenções de dividendos dos demais créditos. Confira o redutor com os demonstrativos da empresa e o programa da Receita. Não o desconte manualmente como crédito.</p>
+          </details>
           <p className="text-sm text-quantum-fgMuted">
             Informe apenas as exclusões previstas no artigo 16-A, § 1º, como rendimentos de poupança, LCI, LCA, CRI e CRA.
             Nem todo rendimento isento fica fora do mínimo. Confira as condições para ganhos de capital, indenizações
@@ -342,6 +347,14 @@ function AnnualForm({ history, prefill, uid = '', syncDependents = false, calend
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {(['taxable', 'withholding', 'official'] as const).map(moneyInput)}
         </div>
+        {(parsed.input.officialPensionCents ?? 0) > 0 && (
+          <details className="text-sm">
+            <summary className="min-h-11 cursor-pointer py-3 font-medium">Conferir descontos de previdência e SPSM</summary>
+            <p>Compare {formatBRL(parsed.input.officialPensionCents ?? 0)} com os informes de todas as fontes. Separe saúde, previdência complementar e parcelas do 13º antes de ajustar o total.</p>
+            <p>Se houver SPSM, peça a discriminação do custeio de inatividade e pensões. A orientação mensal não confirma o tratamento anual nem a elegibilidade ao PGBL. Revise antes de usar a estimativa.</p>
+            <a className="underline" href="https://normas.receita.fazenda.gov.br/sijut2consulta/anexoOutros.action?idArquivoBinario=73582" target="_blank" rel="noopener noreferrer">Receita Federal · SC Cosit 101/2024</a>
+          </details>
+        )}
         <ExtraPayers payers={extraPayers} onChange={setExtraPayers} totals={parsed.totals} inputClass={input} />
         <IncomeStatements year={calendarYear} payers={parsed.payers} canAdd={canAddPayer(extraPayers.length)} onUse={applyStatement} />
       </Step>
@@ -549,24 +562,40 @@ function PayrollScenario({ rows, current, inputClass }: {
   const [tax, setTax] = useState('');
   const [pension, setPension] = useState('');
   const [confirmed, setConfirmed] = useState(false);
+  const [extras, setExtras] = useState(false);
+  const [incomeExtra, setIncomeExtra] = useState('');
+  const [taxExtra, setTaxExtra] = useState('');
+  const [pensionExtra, setPensionExtra] = useState('');
   const [saved, setSaved] = useState<ScenarioPoint[]>([]);
   const recurring = {
     taxableIncomeCents: parseBRLToCents(salary) ?? -1,
     withholdingCents: parseBRLToCents(tax) ?? -1,
     officialPensionCents: parseBRLToCents(pension) ?? -1,
   };
-  const projection = projectPayroll(rows.length, rows, recurring);
+  const variable = extras ? {
+    taxableIncomeCents: parseBRLToCents(incomeExtra) ?? -1,
+    withholdingCents: parseBRLToCents(taxExtra) ?? -1,
+    officialPensionCents: parseBRLToCents(pensionExtra) ?? -1,
+  } : undefined;
+  const projection = variable && variable.taxableIncomeCents <= 0
+    ? null : projectPayroll(rows.length, rows, recurring, variable);
+  const assumptions = { ...recurring, ...(variable ? { variable } : {}) };
   const matches = projection && projection.actual.taxableIncomeCents === current.taxableIncomeCents &&
     projection.actual.withholdingCents === current.withholdingCents &&
     projection.actual.officialPensionCents === current.officialPensionCents;
   const estimate = confirmed && projection && matches
     ? computeAnnualAdjustment({ ...current, ...projection.annual }) : null;
   const point = estimate?.status === 'complete' && estimate.best && projection ? {
-    ...recurring,
+    ...assumptions,
     balance: estimate.projectedTaxDueCents - estimate.projectedRefundCents,
   } : null;
+  const difference = point && estimate?.complete && estimate.simplified
+    ? Math.abs(totalTax(estimate.complete) - totalTax(estimate.simplified)) : 0;
   const duplicate = point && saved.some(item => item.taxableIncomeCents === point.taxableIncomeCents &&
-    item.withholdingCents === point.withholdingCents && item.officialPensionCents === point.officialPensionCents);
+    item.withholdingCents === point.withholdingCents && item.officialPensionCents === point.officialPensionCents &&
+    item.variable?.taxableIncomeCents === point.variable?.taxableIncomeCents &&
+    item.variable?.withholdingCents === point.variable?.withholdingCents &&
+    item.variable?.officialPensionCents === point.variable?.officialPensionCents);
   const comparison = point && !duplicate ? [...saved, point] : saved;
   const field = (label: string, value: string, update: (v: string) => void) => (
     <label className="block min-w-0">{label}
@@ -586,13 +615,29 @@ function PayrollScenario({ rows, current, inputClass }: {
         {field('IR retido previsto por mês', tax, setTax)}
         {field('Previdência oficial prevista por mês', pension, setPension)}
       </div>
-      {!projection ? <p>Preencha os três valores em reais, sem sinal negativo.</p>
+      <label className="flex min-h-11 items-center gap-2">
+        <input type="checkbox" checked={extras} onChange={event => {
+          setConfirmed(false);
+          setExtras(event.target.checked);
+        }} />
+        Incluir extras tributáveis previstos até dezembro
+      </label>
+      {extras && <fieldset className="my-2 space-y-2">
+        <legend className="font-medium">Total futuro, contado uma vez</legend>
+        <p>Some só os extras ainda não recebidos desta fonte. Exclua o 13º e valores já incluídos no salário mensal. Informe 0 nos descontos se não houver.</p>
+        <div className="grid gap-3 sm:grid-cols-3">
+          {field('Total de extras tributáveis', incomeExtra, setIncomeExtra)}
+          {field('IR retido sobre os extras', taxExtra, setTaxExtra)}
+          {field('Previdência oficial sobre os extras', pensionExtra, setPensionExtra)}
+        </div>
+      </fieldset>}
+      {!projection ? <p>Preencha os valores em reais, sem sinal negativo.{extras && ' O total de extras deve ser positivo.'}</p>
         : !matches ? <p>Os valores da tela divergem da ficha. Confira renda, retenção e previdência antes de projetar.</p>
         : <>
           <p>Renda tributável da ficha {formatBRL(projection.actual.taxableIncomeCents)} + previsão {formatBRL(projection.future.taxableIncomeCents)} = {formatBRL(projection.annual.taxableIncomeCents)}.</p>
           <label className="flex min-h-11 items-center gap-2">
             <input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} />
-            Conferi a ficha e os valores que devem se repetir até dezembro
+            Conferi a ficha e os valores previstos até dezembro
           </label>
           {estimate && <p role="status" className="font-medium">
             {estimate.status !== 'complete' || !estimate.best ? 'Há pendências na projeção. Confira os rendimentos antes de usar o saldo.'
@@ -600,7 +645,16 @@ function PayrollScenario({ rows, current, inputClass }: {
               : estimate.projectedTaxDueCents ? <>Imposto a pagar no cenário de dezembro — {formatBRL(estimate.projectedTaxDueCents)}</>
               : 'Cenário de dezembro sem saldo a pagar ou restituir.'}
           </p>}
-          {point && estimate && <MemoryDownload result={estimate} pending={[]} forecast={{ months: rows.length, ...recurring }} />}
+          {point && estimate?.best && difference > 0 && <p>
+            Neste cenário, o modelo {estimate.best.model === 'complete' ? 'completo' : 'simplificado'} reduz o imposto
+            em {formatBRL(difference)} em relação ao outro modelo. Confira os comprovantes antes de escolher.
+          </p>}
+          {point && point.balance > 0 && rows.length < 12 && <p>
+            Para cobrir esse saldo, reserve {formatBRL(Math.ceil(point.balance / (12 - rows.length)))} por mês
+            nos {12 - rows.length} meses projetados. Recalcule após cada pagamento.
+          </p>}
+          {estimate?.status === 'blocked' && <p>Revise o total anual de todas as fontes e as exclusões antes de planejar com esse cenário.</p>}
+          {point && estimate && <MemoryDownload result={estimate} pending={[]} forecast={{ months: rows.length, ...assumptions }} />}
           {point && !duplicate && saved.length < 2 && <button type="button"
             className="min-h-11 font-medium text-quantum-accent underline" onClick={() => setSaved([...saved, point])}>
             Manter cenário para comparar
@@ -616,6 +670,7 @@ function PayrollScenario({ rows, current, inputClass }: {
               <p>Salário {formatBRL(item.taxableIncomeCents)}</p>
               <p>IR retido {formatBRL(item.withholdingCents)}</p>
               <p>Previdência {formatBRL(item.officialPensionCents)}</p>
+              {item.variable && <p>Extras no período {formatBRL(item.variable.taxableIncomeCents)} · IR {formatBRL(item.variable.withholdingCents)} · previdência {formatBRL(item.variable.officialPensionCents)}</p>}
               <p className="mt-1 font-medium">{scenarioBalance(item.balance)}</p>
               {i < saved.length && <button type="button" className="min-h-11 underline"
                 onClick={() => setSaved(saved.filter((_, index) => index !== i))}>Remover cenário {i + 1}</button>}
@@ -629,6 +684,7 @@ function PayrollScenario({ rows, current, inputClass }: {
 }
 
 type ScenarioPoint = {
+  variable?: ForecastBasis['variable'];
   taxableIncomeCents: number;
   withholdingCents: number;
   officialPensionCents: number;

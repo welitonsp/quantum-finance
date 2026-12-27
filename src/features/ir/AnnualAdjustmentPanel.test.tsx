@@ -28,6 +28,7 @@ describe('AnnualAdjustmentPanel', () => {
     expect(screen.getByText('Resultado parcial.')).toBeInTheDocument();
     expect(screen.queryByText('Restituição estimada')).not.toBeInTheDocument();
     type(other, '900.000,00');
+    expect(screen.getByText(/Total para triagem antes das exclusões/)).toHaveTextContent('900.000,00');
     expect(screen.getByText(/art. 16-A/)).toBeInTheDocument();
     expect(screen.getByText(/entre 2026 e 2028 conforme o ato de aprovação/)).toBeInTheDocument();
     expect(screen.getByText(/Não repita o imposto do 13º/)).toBeInTheDocument();
@@ -438,6 +439,7 @@ it('HT11 · projeta só após conferência e retira o saldo quando muda a hipót
   expect(screen.queryByText(/Restituição no cenário/)).toBeNull();
   fireEvent.click(screen.getByLabelText(/Conferi a ficha e os valores/));
   expect(screen.getByText(/Imposto a pagar no cenário/)).toHaveTextContent('3.144,34');
+  expect(screen.getByText(/Para cobrir esse saldo/)).toHaveTextContent('524,06');
   keep();
   type('IR retido previsto por mês', '1.500,00');
   expect(screen.queryByText('Atual')).toBeNull();
@@ -473,4 +475,14 @@ describe('Memória local do ajuste anual', () => {
     expect(annualMemory(result, ['Revisar'], { months: 6, taxableIncomeCents: 800000, withholdingCents: 90000, officialPensionCents: 0 })).toBeNull();
     expect(annualMemory(computeAnnualAdjustment({ ...input, calendarYear: 2099 }), [])).toBeNull();
   });
+});
+
+it('orienta a conferir o SPSM sem presumir elegibilidade ao PGBL', () => {
+  const p = prefillFromPayrollSummary(summary())!;
+  p.input.officialPensionCents = 123456;
+  render(<AnnualAdjustmentPanel prefill={p} />);
+  fireEvent.click(screen.getByText('Conferir descontos de previdência e SPSM'));
+  expect(screen.getByText(/Compare .*com os informes de todas as fontes/)).toHaveTextContent('1.234,56');
+  expect(screen.getByText(/Se houver SPSM/)).toBeVisible();
+  expect(screen.getByRole('link', { name: /SC Cosit 101/ })).toHaveAttribute('href', 'https://normas.receita.fazenda.gov.br/sijut2consulta/anexoOutros.action?idArquivoBinario=73582');
 });

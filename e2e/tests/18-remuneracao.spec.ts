@@ -449,6 +449,26 @@ test('HT11 · da ficha de janeiro a junho ao saldo de dezembro sem repetir o ext
   await confirm.check();
   // 96.100 anuais, 10.800 retidos e 10.671,84 de imposto.
   await expect(refund).toContainText('128,16');
+  const includeExtra = page.getByLabel('Incluir extras tributáveis previstos até dezembro');
+  await includeExtra.check();
+  await expect(refund).toHaveCount(0);
+  await page.getByLabel('Total de extras tributáveis').fill('2.000,00');
+  await page.getByLabel('IR retido sobre os extras').fill('200,00');
+  await expect(confirm).toHaveCount(0);
+  await page.getByLabel('Previdência oficial sobre os extras').fill('0');
+  await confirm.check();
+  await expect(page.getByText(/Imposto a pagar no cenário de dezembro/)).toContainText('221,84');
+  await expect(page.getByText(/Para cobrir esse saldo/)).toContainText('36,98');
+  const [withExtras] = await Promise.all([
+    page.waitForEvent('download'), page.getByRole('button', { name: 'Baixar cenário confirmado (TXT)' }).click(),
+  ]);
+  const chunks: Buffer[] = [];
+  for await (const chunk of await withExtras.createReadStream()) chunks.push(Buffer.from(chunk));
+  expect(Buffer.concat(chunks).toString('utf8')).toMatch(/Extras futuros somados uma vez.*2\.000,00.*200,00/);
+  await includeExtra.uncheck();
+  await expect(confirm).not.toBeChecked();
+  await confirm.check();
+  await expect(refund).toContainText('128,16');
   const exportScenario = page.getByRole('button', { name: 'Baixar cenário confirmado (TXT)' });
   const [download] = await Promise.all([page.waitForEvent('download'), exportScenario.click()]);
   expect(download.suggestedFilename()).toBe('irpf-2026-cenario.txt');

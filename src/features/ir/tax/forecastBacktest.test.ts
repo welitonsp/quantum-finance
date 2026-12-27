@@ -97,3 +97,21 @@ it.each([
   expect(result.best?.assessedTaxCents).toBe(assessed);
   expect(result.projectedTaxDueCents - result.projectedRefundCents).toBe(assessed - withheld);
 });
+
+it('HT11 · soma o extra futuro uma vez em qualquer corte, sem contaminar o realizado', () => {
+  const fixed = { taxableIncomeCents: 800_000, withholdingCents: 90_000, officialPensionCents: 70_000 };
+  const extra = { taxableIncomeCents: 200_000, withholdingCents: 20_000, officialPensionCents: 10_000 };
+  for (const cut of [1, 6, 9, 11]) {
+    const rows = Array.from({ length: cut }, (_, i) => ({ ...fixed, month: i + 1 }));
+    const projection = projectPayroll(cut, rows, fixed, extra)!;
+    expect(projection.actual.taxableIncomeCents).toBe(cut * fixed.taxableIncomeCents);
+    expect(projection.annual).toEqual({ taxableIncomeCents: 9_800_000, withholdingCents: 1_100_000, officialPensionCents: 850_000 });
+    // Referência AC 2026 em reais (98.000 - 17.640) × 27,5% - 10.904,66 - 11.000.
+    expect(computeAnnualAdjustment({ calendarYear: 2026, ...projection.annual }).projectedTaxDueCents).toBe(19_434);
+    for (const invalid of [-1, 0.5, Number.MAX_SAFE_INTEGER]) {
+      expect(projectPayroll(cut, rows, fixed, { ...extra, withholdingCents: invalid })).toBeNull();
+    }
+  }
+  const year = Array.from({ length: 12 }, (_, i) => ({ ...fixed, month: i + 1 }));
+  expect(projectPayroll(12, year, fixed, extra)).toBeNull();
+});
