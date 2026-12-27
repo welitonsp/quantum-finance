@@ -9,6 +9,7 @@ on:
     paths:
       - 'scripts/tax/**'
       - 'docs/tax/monitored-sources.json'
+      - 'docs/tax/source-readings.json'
       - '.github/workflows/tax-sources-monitor.yml'
 permissions:
   contents: read

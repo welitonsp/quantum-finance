@@ -13,6 +13,7 @@ test('IR · soma duas fontes pagadoras e troca as regras pelo ano escolhido', as
   await sources.locator('summary').click();
   await expect(sources.getByRole('link', { name: 'Receita Federal: tabelas de 2026' }))
     .toHaveAttribute('href', 'https://www.gov.br/receitafederal/pt-br/assuntos/meu-imposto-de-renda/tabelas/2026');
+  await expect(sources.getByRole('status')).toContainText('Fontes monitoradas: 7.');
   await expect(sources.getByRole('listitem')).toHaveCount(7);
   await expect(sources).toContainText('A leitura não confirma a vigência das regras');
   await sources.locator('summary').click();

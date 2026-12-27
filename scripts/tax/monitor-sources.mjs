@@ -8,6 +8,7 @@
  *   node scripts/tax/monitor-sources.mjs <estado.json> <relatorio.md>
  *   node scripts/tax/monitor-sources.mjs --self-test
  */
+import { prepareReadings } from './prepare-readings.mjs';
 import { createHash } from 'node:crypto';
 import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { strict as assert } from 'node:assert';
@@ -122,6 +123,15 @@ function lastReads(sources, previous, failures, priorDates, now) {
 }
 
 async function selfTest() {
+  // Conferir também o arquivo que será empacotado no app, inclusive em PRs de dados.
+  const dir = new URL('../../docs/tax/', import.meta.url);
+  const catalog = JSON.parse(readFileSync(new URL('monitored-sources.json', dir), 'utf8'));
+  const snapshot = JSON.parse(readFileSync(new URL('source-readings.json', dir), 'utf8'));
+  assert.ok(Array.isArray(snapshot));
+  if (snapshot.length) {
+    assert.deepEqual(prepareReadings('IRPF_SOURCE_READINGS=' + JSON.stringify(snapshot),
+      catalog.sources, [], Date.now()), snapshot);
+  }
   assert.equal(pageText('<p>Art.&nbsp;1º</p><script>x()</script>  <b>texto</b>'), 'Art. 1º texto');
   assert.equal(pageText('<div>a</div>\n\n<div>b</div>'), pageText('<span>a</span> <span>b</span>'));
   assert.deepEqual(compare({ A: '1', B: '2' }, { A: '1', B: '3', C: '9' }), ['B']);
@@ -139,6 +149,19 @@ async function selfTest() {
   assert.deepEqual(lastReads(sources, { A: '1', B: '2' }, partial.failures, prior, now), { A: before, B: now });
   assert.deepEqual(lastReads(sources, { A: '1' }, partial.failures, undefined, now), { B: now });
   assert.deepEqual(lastReads(sources, { A: '1' }, partial.failures, { A: 'inválida' }, now), { B: now });
+  const registry = [{ id: 'A', url: 'https://example.org/a' }, { id: 'B', url: 'https://example.org/b' }];
+  const rows = registry.map((s, i) => ({ ...s, checkedAt: now, failed: i === 1, lastSuccess: i === 1 ? before : now }));
+  const log = data => '2026-12-21T11:00:01.000Z IRPF_SOURCE_READINGS=' + JSON.stringify(data);
+  const prepare = (data, priorRows = []) => prepareReadings(log(data), registry, priorRows, Date.parse(now));
+  assert.deepEqual(prepare(rows), rows);
+  assert.throws(() => prepare(rows, rows));
+  assert.throws(() => prepare([rows[0], rows[0]]));
+  assert.throws(() => prepare(rows.slice(1)));
+  for (const change of [{ url: 'other' }, { failed: 'false' }, { checkedAt: before },
+    { lastSuccess: now }, { lastSuccess: 'invalid' }, { unexpected: true }]) {
+    assert.throws(() => prepare([rows[0], { ...rows[1], ...change }]));
+  }
+  assert.throws(() => prepareReadings(log(rows) + '\n' + log(rows), registry, [], Date.parse(now)));
   const unavailable = await collect(sources, {}, fail);
   assert.equal(unavailable.failures.length, 3);
   assert.deepEqual(coverage(sources, {}, unavailable.failures), { collected: 0, compared: 0, initial: 0 });
@@ -181,7 +204,7 @@ async function main() {
   const { current, failures, reasons, changed } = await collect(sources, previous);
   const checkedAt = new Date().toISOString();
   const dates = lastReads(sources, previous, failures, _lastReadUtc, checkedAt);
-  // Publicar apenas este JSON em docs/tax/source-readings.json por PR revisado.
+  // Preparar o log com scripts/tax/prepare-readings.mjs antes do PR de publicação.
   const readings = sources.map(({ id, url }) => ({
     id, url, checkedAt, failed: failures.includes(id), lastSuccess: dates[id] ?? null,
   }));
