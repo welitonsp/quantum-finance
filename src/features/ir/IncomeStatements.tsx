@@ -63,6 +63,8 @@ export default function IncomeStatements({ year, payers, canAdd, onUse }: {
     const shared = target >= 0 && items.filter(entry => entry.target === target).length > 1;
     return { statement, target, rows, differences, different, equal, shared };
   });
+  const linked = new Set(comparisons.map(entry => entry.target).filter(index => index >= 0));
+  const missing = payers.flatMap((payer, index) => linked.has(index) ? [] : [payerLabel(index, payer.name)]);
   const matched = comparisons.filter(entry => entry.equal && !entry.shared).length;
 
   return (
@@ -79,6 +81,10 @@ export default function IncomeStatements({ year, payers, canAdd, onUse }: {
       {items.length > 0 && (
         <div className="space-y-1">
           <p role="status" aria-label="Conferência dos informes" className="text-sm font-medium">
+            <span className="block break-words">
+              Fontes da tela com informe associado: {linked.size} de {payers.length}.
+              {missing.length > 0 && ` Sem informe associado: ${missing.join(', ')}.`}
+            </span>
             Informes com valores coincidentes em fontes distintas: {matched} de {items.length} lidos.
           </p>
           <p className="text-xs text-quantum-fgMuted">Confira se cada informe corresponde à fonte escolhida. O 13º bruto não entra nessa comparação.</p>
