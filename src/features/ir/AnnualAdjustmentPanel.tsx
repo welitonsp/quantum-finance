@@ -283,7 +283,7 @@ function AnnualForm({ history, prefill, uid = '', syncDependents = false, calend
             <summary className="min-h-11 cursor-pointer py-3 font-medium">Revisar fontes e créditos antes de confirmar</summary>
             <p>Total para triagem antes das exclusões — {formatBRL(parsed.totalIncome)}. Confira cada informe, inclusive rendimentos exclusivos e isentos.</p>
             <p>Separe retenções de dividendos dos demais créditos. Confira o redutor com os demonstrativos da empresa e o programa da Receita. Não o desconte manualmente como crédito.</p>
-          </details>
+          </details>}
           <p className="text-sm text-quantum-fgMuted">
             Informe apenas as exclusões previstas no artigo 16-A, § 1º, como rendimentos de poupança, LCI, LCA, CRI e CRA.
             Nem todo rendimento isento fica fora do mínimo. Confira as condições para ganhos de capital, indenizações
