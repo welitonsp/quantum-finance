@@ -22,6 +22,7 @@ export default function IncomeStatements({ year, payers, canAdd, onUse }: {
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
 
+  const fileInput = useRef<HTMLInputElement>(null);
   const pendingFocus = useRef<HTMLElement | null>(null);
   useLayoutEffect(() => {
     pendingFocus.current?.focus();
@@ -56,14 +57,14 @@ export default function IncomeStatements({ year, payers, canAdd, onUse }: {
       <label className={`flex min-h-11 w-fit items-center gap-2 text-sm font-medium text-quantum-accent focus-within:outline focus-within:outline-2 focus-within:outline-quantum-accent ${busy ? 'opacity-60' : 'cursor-pointer'}`}>
         <FileText className="h-4 w-4" aria-hidden="true" /> Conferir com os informes em PDF
         <input
-          type="file" multiple accept="application/pdf,.pdf" className="sr-only" disabled={busy}
+          ref={fileInput} type="file" multiple accept="application/pdf,.pdf" className="sr-only" disabled={busy}
           onChange={e => { const files = Array.from(e.target.files ?? []); e.target.value = ''; void read(files); }}
         />
       </label>
       {busy && <p role="status" className="text-sm">Lendo os informes neste aparelho…</p>}
       {errors.length > 0 && <ul role="alert" className="space-y-1 text-sm text-[var(--q-badge-danger-fg)]">{errors.map(e => <li key={e} className="break-words">{e}</li>)}</ul>}
       {items.length > 0 && (
-        <p className="text-xs text-quantum-fgMuted">Leitura neste aparelho, sem envio e sem gravar. Nada muda na simulação até você usar os valores.</p>
+        <p className="text-xs text-quantum-fgMuted">Leitura neste aparelho, sem envio e sem gravar. Nada muda na simulação até você usar os valores. Retirar o informe mantém os valores já aplicados.</p>
       )}
       <div className="grid gap-3 xl:grid-cols-2">
         {items.map((item, index) => {
@@ -80,7 +81,7 @@ export default function IncomeStatements({ year, payers, canAdd, onUse }: {
               <h3 className="break-words font-medium text-quantum-fg">Informe da fonte {statement.payerId}</h3>
               <label className="block text-quantum-fgMuted">
                 Comparar com
-                <select
+                <select disabled={busy}
                   className="mt-1 block min-h-11 w-full rounded-lg border border-[var(--q-input-border)] bg-quantum-card px-3 py-2 text-quantum-fg"
                   value={target} onChange={e => setTarget(Number(e.target.value))}
                 >
@@ -118,14 +119,19 @@ export default function IncomeStatements({ year, payers, canAdd, onUse }: {
               )}
               <div className="flex flex-wrap gap-x-4">
                 {!equal && (target >= 0 || canAdd) && (
-                  <button type="button" className="min-h-11 font-medium text-quantum-accent" onClick={event => {
+                  <button type="button" disabled={busy} className="min-h-11 font-medium text-quantum-accent" onClick={event => {
                     // O botão desaparece quando os valores conferem.
                     pendingFocus.current = event.currentTarget.closest('section')?.querySelector<HTMLElement>('[role="status"]') ?? null;
                     onUse(target, statement.values);
                     if (target < 0) setTarget(payers.length);
                   }}>{target < 0 ? 'Adicionar esta fonte' : 'Usar os valores do informe'}</button>
                 )}
-                <button type="button" className="min-h-11 text-quantum-fgMuted" onClick={() => setItems(list => list.filter((_, i) => i !== index))}>Retirar da conferência</button>
+                <button type="button" disabled={busy} className="min-h-11 text-quantum-fgMuted" onClick={event => {
+                  const card = event.currentTarget.closest('section');
+                  const adjacent = card?.nextElementSibling ?? card?.previousElementSibling;
+                  pendingFocus.current = adjacent?.querySelector('select') ?? fileInput.current;
+                  setItems(list => list.filter(entry => entry.statement.payerId !== statement.payerId));
+                }}>Retirar da conferência</button>
               </div>
             </section>
           );

@@ -81,6 +81,24 @@ test('IR · confere os informes de duas fontes e soma as duas', async ({ page, c
   }
   await page.getByLabel('Conferir com os informes em PDF').setInputFiles(files[0]!);
   await expect(page.getByText(/Já há um informe desta fonte/)).toBeVisible();
+
+  const input = page.getByLabel('Conferir com os informes em PDF');
+  const sum = page.getByText('Soma das 2 fontes');
+  const remove = { name: 'Retirar da conferência' };
+  await first.getByRole('button', remove).press('Enter');
+  await expect(first).toHaveCount(0);
+  await expect(second.getByRole('combobox')).toBeFocused();
+  await expect(sum).toContainText('98.000,00');
+
+  // Recolocar o primeiro PDF no fim permite testar o retorno à fonte anterior.
+  await input.setInputFiles(files[0]!);
+  await first.getByRole('button', remove).press('Space');
+  await expect(first).toHaveCount(0);
+  await expect(second.getByRole('combobox')).toBeFocused();
+  await second.getByRole('button', remove).press('Enter');
+  await expect(second).toHaveCount(0);
+  await expect(input).toBeFocused();
+  await expect(sum).toContainText('98.000,00');
 });
 
 test('IR · altas rendas: calcula o imposto mínimo depois da conferência', async ({ page }) => {
