@@ -85,7 +85,7 @@ try {
     .getByRole('button', { name: 'Remuneração', exact: true }).click();
   await page.getByRole('tab', { name: 'Imposto de Renda' }).click();
   const year = page.getByLabel('Ano dos rendimentos');
-  const count = page.getByLabel('Dependentes', { exact: true });
+  const count = page.getByRole('textbox', { name: 'Dependentes', exact: true });
   await year.selectOption('2026');
   await expect(count).toBeEnabled();
   await count.fill('2');
@@ -196,7 +196,7 @@ Exercicio de 2027 | Ano-calendario de 2026
   await page.getByLabel('Conferir com os informes em PDF').setInputFiles({
     name: 'informe-ht14.pdf', mimeType: 'application/pdf', buffer: informe,
   });
-  await expect(page.getByText('Confere com a tela.', { exact: true })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: /^Confere com a tela\./ })).toBeVisible();
   step('HT14 local MFA: informe conciliado com a ficha.');
 
   await page.locator('summary').filter({ hasText: 'Conferir saúde e educação' }).click();
