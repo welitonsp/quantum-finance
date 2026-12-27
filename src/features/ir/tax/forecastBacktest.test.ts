@@ -20,6 +20,16 @@ function balance(taxableIncomeCents: number) {
   return result.projectedTaxDueCents - result.projectedRefundCents;
 }
 
+function metrics(predictions: number[], actual: number[]) {
+  const errors = predictions.map((x, i) => Math.abs(x - actual[i]!));
+  return {
+    count: errors.length,
+    signs: predictions.filter((x, i) => Math.sign(x) === Math.sign(actual[i]!)).length,
+    meanAbsolute: Math.round(errors.reduce((sum, x) => sum + x, 0) / errors.length),
+    maxAbsolute: Math.max(...errors),
+  };
+}
+
 it('HT11 · reproduz nove cortes sem antecipar o reajuste de julho', () => {
   const average: number[] = [];
   const fixed: number[] = [];
@@ -42,18 +52,8 @@ it('HT11 · reproduz nove cortes sem antecipar o reajuste de julho', () => {
     }
   }
 
-  function metrics(predictions: number[]) {
-    const errors = predictions.map((x, i) => Math.abs(x - actual[i]!));
-    return {
-      count: errors.length,
-      signs: predictions.filter((x, i) => Math.sign(x) === Math.sign(actual[i]!)).length,
-      meanAbsolute: Math.round(errors.reduce((sum, x) => sum + x, 0) / errors.length),
-      maxAbsolute: Math.max(...errors),
-    };
-  }
-
-  expect(metrics(average)).toEqual({ count: 9, signs: 7, meanAbsolute: 176_702, maxAbsolute: 347_043 });
-  expect(metrics(fixed)).toEqual({ count: 9, signs: 7, meanAbsolute: 150_454, maxAbsolute: 347_043 });
+  expect(metrics(average, actual)).toEqual({ count: 9, signs: 7, meanAbsolute: 176_702, maxAbsolute: 347_043 });
+  expect(metrics(fixed, actual)).toEqual({ count: 9, signs: 7, meanAbsolute: 150_454, maxAbsolute: 347_043 });
 });
 
 it('HT11 · não repete extras e separa IRRF e previdência realizados dos previstos', () => {
@@ -114,4 +114,59 @@ it('HT11 · soma o extra futuro uma vez em qualquer corte, sem contaminar o real
   }
   const year = Array.from({ length: 12 }, (_, i) => ({ ...fixed, month: i + 1 }));
   expect(projectPayroll(12, year, fixed, extra)).toBeNull();
+});
+
+// IT-045. Seis trajetórias fictícias, dois cortes correlacionados por trajetória.
+// Somente a parte já paga entra na projeção. Em junho a hipótese comum é
+// R$ 2.000 / R$ 200 de IRRF no semestre. Em setembro simula-se mais um
+// pagamento igual ao observado em julho. É uma hipótese de teste, não uma
+// sugestão automática de repetir extras no produto.
+it('HT11 · mede o erro quando extras e retenções divergem da hipótese inicial', () => {
+  const fixed = { taxableIncomeCents: 800_000, withholdingCents: 90_000, officialPensionCents: 0 };
+  // Julho e dezembro (extra, IRRF) e saldo de fechamento independente em centavos.
+  // Python Decimal, tabela acima: (96.000 + extras - 17.640) × 27,5% - 10.904,66 - 10.800 - IRRF extra.
+  const paths = [
+    [0, 0, 0, 0, -15_566],
+    [100_000, 10_000, 120_000, 15_000, 19_934],
+    [300_000, 70_000, 200_000, 10_000, 41_934],
+    [200_000, 10_000, 0, 0, 29_434],
+    [0, 0, 400_000, 40_000, 54_434],
+    [100_000, 35_000, 50_000, 15_000, -24_316],
+  ] as const;
+  const actual: number[] = [];
+  const without: number[] = [];
+  const withExtras: number[] = [];
+  for (const [july, julyTax, december, decemberTax, final] of paths) {
+    const year = Array.from({ length: 12 }, (_, i) => ({
+      month: i + 1, officialPensionCents: 0,
+      taxableIncomeCents: fixed.taxableIncomeCents + (i === 6 ? july : i === 11 ? december : 0),
+      withholdingCents: fixed.withholdingCents + (i === 6 ? julyTax : i === 11 ? decemberTax : 0),
+    }));
+    for (const cut of [6, 9, 12]) {
+      const known = year.slice(0, cut);
+      const predict = (income: number, tax: number) => {
+        const projected = projectPayroll(cut, known, fixed, {
+          taxableIncomeCents: income, withholdingCents: tax, officialPensionCents: 0,
+        })!;
+        const result = computeAnnualAdjustment({ calendarYear: 2026, ...projected.annual });
+        expect(result.status).toBe('complete');
+        return result.projectedTaxDueCents - result.projectedRefundCents;
+      };
+      if (cut === 12) {
+        expect(predict(0, 0)).toBe(final);
+        continue;
+      }
+      actual.push(final);
+      without.push(predict(0, 0));
+      const paid = known[6];
+      withExtras.push(paid ? predict(paid.taxableIncomeCents - fixed.taxableIncomeCents,
+        paid.withholdingCents - fixed.withholdingCents) : predict(200_000, 20_000));
+    }
+  }
+  expect(metrics(without, actual)).toEqual({ count: 12, signs: 6, meanAbsolute: 29_250, maxAbsolute: 70_000 });
+  expect(metrics(withExtras, actual)).toEqual({ count: 12, signs: 9, meanAbsolute: 25_083, maxAbsolute: 70_000 });
+  // O agregado esconde piora em setembro. Não promover a hipótese só pelo resultado global.
+  const september = (values: number[]) => values.filter((_, index) => index % 2 === 1);
+  expect(metrics(september(without), september(actual)).meanAbsolute).toBe(22_375);
+  expect(metrics(september(withExtras), september(actual)).meanAbsolute).toBe(25_708);
 });
