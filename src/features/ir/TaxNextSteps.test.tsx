@@ -20,9 +20,19 @@ it('aguarda confirmação, retira a orientação quando mudam os valores e respe
 });
 
 it('mostra o que conferir com dados incompletos, sem oferecer decisão financeira', () => {
-  render(<TaxNextSteps year={2026} hasRules pending result={result} missing={['Informe da segunda fonte ausente']} asOf={asOf} />);
-  expect(screen.getByText('Informe da segunda fonte ausente')).toBeInTheDocument();
+  render(<TaxNextSteps year={2026} hasRules pending result={result} missingCount={1} detailsId="pendencias" asOf={asOf} />);
+  expect(screen.getByRole('link', { name: 'Ver dados a conferir' })).toHaveAttribute('href', '#pendencias');
   expect(screen.getByText(/informes de todas as fontes/)).toBeInTheDocument();
   expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
   expect(screen.queryByText(/Considere reservar/)).not.toBeInTheDocument();
+});
+
+it('retira a orientação financeira quando há devolução ou despesa a revisar', () => {
+  const props = { year: 2026, hasRules: true, pending: false, result, asOf };
+  const { rerender } = render(<TaxNextSteps {...props} />);
+  fireEvent.click(screen.getByRole('checkbox'));
+  expect(screen.getByText(/Considere reservar/)).toBeInTheDocument();
+  rerender(<TaxNextSteps {...props} expensePending={1} expenseReviewId="despesas" />);
+  expect(screen.queryByText(/Considere reservar/)).not.toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Revisar despesas' })).toHaveAttribute('href', '#despesas');
 });

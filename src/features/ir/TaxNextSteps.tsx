@@ -4,19 +4,22 @@ import { planTaxes } from './tax/taxPlanning';
 import type { AnnualInput, AnnualResult } from './tax/taxEngine';
 import { useBrasiliaYear } from './useBrasiliaYear';
 
-export default function TaxNextSteps({ year, hasRules, result, pending, missing = [], input, asOf }: {
+export default function TaxNextSteps({ year, hasRules, result, pending, missingCount = 0, detailsId, expensePending = 0, expenseReviewId, input, asOf }: {
   year: number;
   hasRules: boolean;
   result: AnnualResult | null;
   pending: boolean;
-  missing?: readonly string[];
+  missingCount?: number;
+  detailsId?: string;
+  expensePending?: number;
+  expenseReviewId?: string;
   input?: AnnualInput;
   asOf?: Date;
 }) {
   const id = useId();
   const currentYear = useBrasiliaYear(asOf);
   const [confirmed, setConfirmed] = useState<AnnualResult | null>(null);
-  const eligible = hasRules && year <= currentYear && !pending && result?.status === 'complete' && Boolean(result.best);
+  const eligible = hasRules && year <= currentYear && !pending && expensePending === 0 && result?.status === 'complete' && Boolean(result.best);
   const ready = eligible && confirmed === result;
   const difference = ready && result?.complete && result.simplified
     ? result.simplified.assessedTaxCents - result.complete.assessedTaxCents : 0;
@@ -51,9 +54,12 @@ export default function TaxNextSteps({ year, hasRules, result, pending, missing 
           {due === 0 && difference === 0 && !pgbl && <p>Revise a simulação se surgir novo informe, pagamento ou reembolso.</p>}
         </>
       )}
-      {!ready && missing.length > 0 && <ul className="list-disc space-y-1 pl-5">
-        {[...new Set(missing)].map(item => <li key={item}>{item}</li>)}
-      </ul>}
+      {missingCount > 0 && <p>{missingCount} pendência(s) de dados fiscais.{' '}
+        {detailsId && <a className="underline" href={`#${detailsId}`}>Ver dados a conferir</a>}
+      </p>}
+      {expensePending > 0 && <p>{expensePending} pagamento(s) ou devolução(ões) a conferir antes de usar o saldo.{' '}
+        {expenseReviewId && <a className="underline" href={`#${expenseReviewId}`}>Revisar despesas</a>}
+      </p>}
       {eligible && <label className="flex min-h-11 items-center gap-2">
         <input type="checkbox" checked={ready} onChange={e => setConfirmed(e.target.checked ? result : null)} />
         Conferi os dados do ano e os comprovantes.

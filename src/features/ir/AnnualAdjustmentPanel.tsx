@@ -100,6 +100,14 @@ function AnnualForm({ history, prefill, uid = '', syncDependents = false, calend
   }, [reviewScope, transactions]);
   const bank = uid && history && !history.loading && !history.error &&
     bankReview?.scope === reviewScope && bankReview.transactions === transactions ? bankReview.totals : undefined;
+  const [expenseReview, setExpenseReview] = useState<{
+    scope: string; transactions: typeof transactions; count: number;
+  }>();
+  const reportExpenseReview = useCallback((count: number) => {
+    setExpenseReview({ scope: reviewScope, transactions, count });
+  }, [reviewScope, transactions]);
+  const expensePending = uid && history && !history.loading && !history.error &&
+    expenseReview?.scope === reviewScope && expenseReview.transactions === transactions ? expenseReview.count : 0;
   const [optionalOpen] = useState(() =>
     (['alimony', 'private', 'prepayments', 'otherIncome', 'decimo', 'decimoWithholding', 'retire65', 'retire65Decimo'] as const).some(f => fields[f] !== ''));
 
@@ -261,7 +269,10 @@ function AnnualForm({ history, prefill, uid = '', syncDependents = false, calend
         hasRules={hasRules}
         result={result}
         input={parsed.input}
-        missing={missing}
+        missingCount={new Set(missing).size}
+        detailsId={`${title}-pendencias`}
+        expensePending={expensePending}
+        expenseReviewId={`${title}-despesas`}
         pending={partial || Boolean(prefill?.incompleteYear) || visibleErrors.length > 0}
       />
 
@@ -280,7 +291,7 @@ function AnnualForm({ history, prefill, uid = '', syncDependents = false, calend
         </p>
       )}
 
-      {(!result || !result.best) && missing.length > 0 && <ul className="list-disc pl-5 text-sm">
+      {(!result || !result.best) && missing.length > 0 && <ul id={`${title}-pendencias`} className="list-disc pl-5 text-sm">
         {missing.map(m => <li key={m}>{m}</li>)}
       </ul>}
       {result && result.status === 'blocked' && (
@@ -370,12 +381,12 @@ function AnnualForm({ history, prefill, uid = '', syncDependents = false, calend
         <IncomeStatements year={calendarYear} payers={parsed.payers} canAdd={canAddPayer(extraPayers.length)} onUse={applyStatement} />
       </Step>
 
-      <Step number={2} title="Dependentes e despesas médicas" hint="Quantidade de dependentes, saúde e conferência do extrato" open>
+      <Step id={`${title}-despesas`} number={2} title="Dependentes e despesas médicas" hint="Quantidade de dependentes, saúde e conferência do extrato" open>
         <DependentCount uid={uid} year={calendarYear} value={dependents} change={setDependents} sync={sync} />
         {(calendarYear === 2026 || calendarYear === 2027) && <MeiContributionPlan key={calendarYear} year={calendarYear} />}
         {moneyInput('health')}
         {history && <FamilyReview key={reviewScope} history={history} uid={uid} year={calendarYear}
-          dependents={depCount} payrollHealth={prefill?.input.healthCents ?? 0} {...(hasRules ? { onConfirmed: applyBankReview } : {})} />}
+          dependents={depCount} onPending={reportExpenseReview} payrollHealth={prefill?.input.healthCents ?? 0} {...(hasRules ? { onConfirmed: applyBankReview } : {})} />}
       </Step>
 
       <Step number={3} title="Outras deduções, 13º e pagamentos antecipados" hint="Previdência complementar, pensão, 65 anos e instrução" open={optionalOpen}>
@@ -429,7 +440,7 @@ function AnnualForm({ history, prefill, uid = '', syncDependents = false, calend
       </Step>
 
       {result && result.best && result.complete && result.simplified && (
-        <Step number={4} title="Detalhes do resultado" hint="Completa ou simplificada, pendências, memória de cálculo e guia" open={false}>
+        <Step id={`${title}-pendencias`} number={4} title="Detalhes do resultado" hint="Completa ou simplificada, pendências, memória de cálculo e guia" open={false}>
           <p className="text-sm text-quantum-fg">
             {partial ? 'Comparação provisória com os dados informados' : 'Modalidade mais vantajosa'}: <strong>{result.best.model === 'complete' ? 'completa' : 'simplificada'}</strong>
             {' '}(completa {formatBRL(totalTax(result.complete))} · simplificada {formatBRL(totalTax(result.simplified))}{minimum && ', com o imposto mínimo'}).
@@ -490,12 +501,12 @@ function AnnualForm({ history, prefill, uid = '', syncDependents = false, calend
 /** Ajuste mais o complemento do imposto mínimo, quando houver. */
 const totalTax = (option: AnnualOption) => option.assessedTaxCents + (option.minimumTax?.additionalCents ?? 0);
 
-function Step({ number, title, hint, open, children }: {
-  number: number; title: string; hint?: string; open: boolean; children: ReactNode;
+function Step({ id, number, title, hint, open, children }: {
+  id?: string; number: number; title: string; hint?: string; open: boolean; children: ReactNode;
 }) {
   return (
     <details open={open} className="rounded-xl border border-quantum-border px-4">
-      <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold text-quantum-fg">
+      <summary id={id} className="min-h-11 cursor-pointer py-3 text-sm font-semibold text-quantum-fg">
         {number}. {title}
         {hint && <span className="block text-xs font-normal text-quantum-fgMuted">{hint}</span>}
       </summary>

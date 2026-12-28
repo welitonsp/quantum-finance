@@ -14,6 +14,7 @@ interface Props {
   year: number;
   dependents: number;
   payrollHealth: number;
+  onPending?: (count: number) => void;
   onConfirmed?: (totals: ConfirmedExpenses) => void;
 }
 
@@ -23,7 +24,7 @@ export default function FamilyReview(props: Props) {
   return <ReviewSession key={[props.uid, props.year, props.dependents].join(':')} {...props} />;
 }
 
-function ReviewSession({ history, uid, year, dependents, payrollHealth, onConfirmed }: Props) {
+function ReviewSession({ history, uid, year, dependents, payrollHealth, onPending, onConfirmed }: Props) {
   const [limit, setLimit] = useState(5);
   const [review, setReview] = useState(new Map<string, string>());
   const [links, setLinks] = useState(new Map<string, string>());
@@ -61,6 +62,10 @@ function ReviewSession({ history, uid, year, dependents, payrollHealth, onConfir
   useLayoutEffect(() => { onConfirmed?.(totals); }, [onConfirmed, totals]);
   const suggested = suggestPeople(checks, review, people);
   const reviewed = rows.filter(row => row.reversal ? !unresolved.includes(row) : review.get(row.id)).length;
+  const pendingCount = ready
+    ? unresolved.length + rows.filter(row => !row.reversal && (!review.has(row.id) || items.get(row.id)?.issue)).length
+    : 0;
+  useLayoutEffect(() => { onPending?.(pendingCount); }, [onPending, pendingCount]);
   function unlinkConfirmation(id: string) {
     setVerified(previous => {
       const next = new Set(previous);
