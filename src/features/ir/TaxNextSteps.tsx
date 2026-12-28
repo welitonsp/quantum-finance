@@ -1,13 +1,16 @@
-import { useId, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { formatBRL } from '../../shared/types/money';
-import type { AnnualResult } from './tax/taxEngine';
-import { useBrasiliaYear } from './TaxPlanningPanel';
+import { planTaxes } from './tax/taxPlanning';
+import type { AnnualInput, AnnualResult } from './tax/taxEngine';
+import { useBrasiliaYear } from './useBrasiliaYear';
 
-export default function TaxNextSteps({ year, hasRules, result, pending, asOf }: {
+export default function TaxNextSteps({ year, hasRules, result, pending, missing = [], input, asOf }: {
   year: number;
   hasRules: boolean;
   result: AnnualResult | null;
   pending: boolean;
+  missing?: readonly string[];
+  input?: AnnualInput;
   asOf?: Date;
 }) {
   const id = useId();
@@ -18,6 +21,10 @@ export default function TaxNextSteps({ year, hasRules, result, pending, asOf }: 
   const difference = ready && result?.complete && result.simplified
     ? result.simplified.assessedTaxCents - result.complete.assessedTaxCents : 0;
   const due = ready ? result?.projectedTaxDueCents ?? 0 : 0;
+
+  const pgbl = useMemo(() => ready && year === currentYear && input
+    ? planTaxes({ base: input }).find(rec => rec.id === 'pgbl' && rec.status === 'ELIGIBLE' && rec.savingsCents > 0)
+    : undefined, [ready, year, currentYear, input]);
 
   return (
     <aside aria-labelledby={id} className="space-y-2 rounded-lg border border-quantum-accent/40 p-3 text-sm">
@@ -34,9 +41,19 @@ export default function TaxNextSteps({ year, hasRules, result, pending, asOf }: 
             <strong>{formatBRL(due)}</strong> para o ajuste anual. O saldo usa os valores conferidos e pode mudar.</p>}
           {difference !== 0 && <p>Compare os comprovantes antes de escolher o modelo {difference > 0 ? 'completo' : 'simplificado'}.
             A diferença estimada é de <strong>{formatBRL(Math.abs(difference))}</strong>.</p>}
-          {due === 0 && difference === 0 && <p>Revise a simulação se surgir novo informe, pagamento ou reembolso.</p>}
+          {pgbl && <p>
+            Se você já planeja aportar em PGBL, compare taxas e liquidez antes de decidir.
+            { ' ' }Neste cenário, {formatBRL(pgbl.outlayCents)} de aporte reduziria o imposto do ajuste em {formatBRL(pgbl.savingsCents)}.
+            { ' ' }O imposto é diferido para o resgate. O ano-calendário encerra em 31/12 e a instituição pode exigir processamento antes.
+            {pgbl.references.map(ref => <a key={ref.url} className="ml-1 underline" href={ref.url}
+              target="_blank" rel="noreferrer noopener">{ref.norm}, {ref.provision}</a>)}
+          </p>}
+          {due === 0 && difference === 0 && !pgbl && <p>Revise a simulação se surgir novo informe, pagamento ou reembolso.</p>}
         </>
       )}
+      {!ready && missing.length > 0 && <ul className="list-disc space-y-1 pl-5">
+        {[...new Set(missing)].map(item => <li key={item}>{item}</li>)}
+      </ul>}
       {eligible && <label className="flex min-h-11 items-center gap-2">
         <input type="checkbox" checked={ready} onChange={e => setConfirmed(e.target.checked ? result : null)} />
         Conferi os dados do ano e os comprovantes.

@@ -20,7 +20,8 @@ it('aguarda confirmação, retira a orientação quando mudam os valores e respe
 });
 
 it('mostra o que conferir com dados incompletos, sem oferecer decisão financeira', () => {
-  render(<TaxNextSteps year={2026} hasRules pending result={result} asOf={asOf} />);
+  render(<TaxNextSteps year={2026} hasRules pending result={result} missing={['Informe da segunda fonte ausente']} asOf={asOf} />);
+  expect(screen.getByText('Informe da segunda fonte ausente')).toBeInTheDocument();
   expect(screen.getByText(/informes de todas as fontes/)).toBeInTheDocument();
   expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
   expect(screen.queryByText(/Considere reservar/)).not.toBeInTheDocument();

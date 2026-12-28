@@ -260,6 +260,8 @@ function AnnualForm({ history, prefill, uid = '', syncDependents = false, calend
         year={calendarYear}
         hasRules={hasRules}
         result={result}
+        input={parsed.input}
+        missing={missing}
         pending={partial || Boolean(prefill?.incompleteYear) || visibleErrors.length > 0}
       />
 
@@ -661,9 +663,10 @@ function PayrollScenario({ rows, current, inputClass }: {
             Neste cenário, o modelo {estimate.best.model === 'complete' ? 'completo' : 'simplificado'} reduz o imposto
             em {formatBRL(difference)} em relação ao outro modelo. Confira os comprovantes antes de escolher.
           </p>}
-          {point && point.balance > 0 && rows.length < 12 && <p>
+          {point && point.balance > 0 && rows.length < 12 && <p className="rounded-lg border border-quantum-accent/40 p-3">
+            <strong>Próximo passo do cenário confirmado.</strong>{' '}
             Para cobrir esse saldo, reserve {formatBRL(Math.ceil(point.balance / (12 - rows.length)))} por mês
-            nos {12 - rows.length} meses projetados. Recalcule após cada pagamento.
+            nos {12 - rows.length} meses projetados. Recalcule após cada pagamento. A reserva se baseia no cenário, com renda observada e hipóteses até dezembro.
           </p>}
           {estimate?.status === 'blocked' && <p>Revise o total anual de todas as fontes e as exclusões antes de planejar com esse cenário.</p>}
           {point && estimate && <MemoryDownload result={estimate} pending={[]} forecast={{ months: rows.length, ...assumptions }} />}

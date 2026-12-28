@@ -1,5 +1,6 @@
+import { useBrasiliaYear } from './useBrasiliaYear';
 import PaymentScenario from './PaymentScenario';
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { Lightbulb } from 'lucide-react';
 import { formatBRL } from '../../shared/types/money';
 import { parseBRLToCents } from '../transactions/transactionGroupUtils';
@@ -25,24 +26,6 @@ const STATUS_LABEL: Record<PlanStatus, string> = {
 };
 
 const EMPTY: Record<CandidateField, string> = { taxable: '', other: '', withholding: '', official: '', health: '', education: '' };
-
-const brasiliaYear = new Intl.DateTimeFormat('en-US', { year: 'numeric', timeZone: 'America/Sao_Paulo' });
-
-export function useBrasiliaYear(asOf?: Date) {
-  const [year, setYear] = useState(() => Number(brasiliaYear.format(new Date())));
-  useEffect(() => {
-    if (asOf) return;
-    const refresh = () => setYear(Number(brasiliaYear.format(new Date())));
-    refresh();
-    const interval = window.setInterval(refresh, 60_000);
-    window.addEventListener('focus', refresh);
-    return () => {
-      window.clearInterval(interval);
-      window.removeEventListener('focus', refresh);
-    };
-  }, [asOf]);
-  return asOf ? Number(brasiliaYear.format(asOf)) : year;
-}
 
 /** Planejamento tributário sobre os mesmos valores do ajuste anual (TX01 lote 4). */
 export default function TaxPlanningPanel({ input, asOf }: { input: AnnualInput; asOf?: Date }) {
