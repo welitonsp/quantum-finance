@@ -279,6 +279,42 @@ try {
   assert.deepEqual(results.map(row => row.revision), [1, 1]);
   step('HT13 local MFA: dois envios da mesma folha retornaram uma única revisão.');
 
+  // HT13: Storage real somente na instância descartável validada acima.
+  const receiptPath = userId + '/comprovante-ht13.pdf';
+  const bucket = client.storage.from('comprovantes');
+  const otherEmail = randomUUID() + '@example.com';
+  const otherPassword = 'Qf-' + randomUUID();
+  const otherUser = must(await admin.auth.admin.createUser({
+    email: otherEmail, password: otherPassword, email_confirm: true,
+  }), 'criar segundo titular sintético').user.id;
+  try {
+    must(await admin.from('app_allowed_users').insert({ user_id: otherUser }), 'liberar segundo titular');
+    const other = createClient(API_URL, ANON_KEY, memoryAuth);
+    must(await other.auth.signInWithPassword({ email: otherEmail, password: otherPassword }), 'entrar como segundo titular');
+    const otherFactor = must(await other.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'teste' }), 'cadastrar segundo autenticador');
+    must(await other.auth.mfa.challengeAndVerify({
+      factorId: otherFactor.id, code: await stableTotp(otherFactor.totp.secret),
+    }), 'confirmar segundo autenticador');
+    const aal1 = createClient(API_URL, ANON_KEY, memoryAuth);
+    must(await aal1.auth.signInWithPassword({ email, password }), 'abrir sessão sem segundo fator');
+
+    must(await bucket.upload(receiptPath, informe, { contentType: 'application/pdf' }), 'enviar comprovante sintético');
+    assert.equal((await fetch(bucket.getPublicUrl(receiptPath).data.publicUrl)).ok, false, 'comprovante público');
+    for (const restricted of [aal1, other]) {
+      const privateBucket = restricted.storage.from('comprovantes');
+      assert.ok((await privateBucket.download(receiptPath)).error, 'download fora da permissão');
+      assert.ok((await privateBucket.createSignedUrl(receiptPath, 300)).error, 'link assinado fora da permissão');
+    }
+    const downloaded = must(await bucket.download(receiptPath), 'baixar como titular AAL2');
+    assert.ok(Buffer.from(await downloaded.arrayBuffer()).equals(informe), 'arquivo diferente do comprovante sintético');
+    must(await bucket.remove([receiptPath]), 'excluir comprovante como titular');
+    assert.ok((await bucket.download(receiptPath)).error, 'comprovante ainda acessível após exclusão');
+    step('HT13 local MFA: comprovante privado, bloqueado para AAL1 e outro titular e removido pelo dono.');
+  } finally {
+    await admin.storage.from('comprovantes').remove([receiptPath]);
+    await admin.auth.admin.deleteUser(otherUser);
+  }
+
   // 20 mil lançamentos em cinco anos.
   const TOTAL = 20_000;
   const bulk = Array.from({ length: TOTAL }, (_, i) => {
