@@ -41,6 +41,13 @@ page.setDefaultTimeout(20_000);
 const pageErrors = [];
 page.on('pageerror', error => pageErrors.push(error.message));
 
+// HT13: registrar somente a ocorrência, sem incluir o conteúdo da mensagem no CI.
+let fiscalConsoleMatches = 0;
+const fiscalMarkers = /Fonte HT14|Pagamento HT14|ficha-ht14\.pdf|informe-ht14\.pdf|comprovante-ht13\.pdf/i;
+page.on('console', message => {
+  if (fiscalMarkers.test(message.text())) fiscalConsoleMatches += 1;
+});
+
 const month = new Date().toLocaleDateString('sv-SE').slice(0, 7);
 const statement = {
   name: 'extrato-ficticio.csv',
@@ -341,6 +348,8 @@ try {
   assert.ok(accountReads < 400, `${accountReads} leituras de contas durante a carga`);
   step(`Movimentações abriu em ${opened} ms e a busca achou um item do histórico em ${searched} ms, com ${TOTAL} lançamentos.`);
 
+  assert.equal(fiscalConsoleMatches, 0, 'Console exibiu marcadores dos dados fiscais sintéticos');
+  step('HT13 local MFA: console sem os marcadores fiscais inspecionados.');
   assert.deepEqual(pageErrors, []);
 } catch (error) {
   if (process.env.QF_SCREENSHOT) await page.screenshot({ path: process.env.QF_SCREENSHOT, fullPage: true });
