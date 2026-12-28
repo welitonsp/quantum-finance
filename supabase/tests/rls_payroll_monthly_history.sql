@@ -130,7 +130,7 @@ begin
 end $$;
 reset role;
 -- Verificar na conexão administrativa do CI, pois RLS pode ocultar linhas residuais.
-do $
+do $verify_removal$
 declare
   actor constant uuid := '00000000-0000-0000-0000-000000008151';
   other_actor constant uuid := '00000000-0000-0000-0000-000000008152';
@@ -146,5 +146,5 @@ begin
     or (select count(*) from public.payroll_rubric_entries where user_id = other_actor) <> 3 then
     raise exception 'Exclusão afetou os dados de folha de outro titular';
   end if;
-end $;
+end $verify_removal$;
 rollback;
