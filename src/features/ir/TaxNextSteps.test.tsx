@@ -1,0 +1,27 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import { expect, it } from 'vitest';
+import TaxNextSteps from './TaxNextSteps';
+import { computeAnnualAdjustment } from './tax/taxEngine';
+
+const result = computeAnnualAdjustment({ calendarYear: 2026, taxableIncomeCents: 12000000, withholdingCents: 0 });
+const asOf = new Date('2027-01-01T02:59:59Z');
+
+it('aguarda confirmação, retira a orientação quando mudam os valores e respeita a virada em Brasília', () => {
+  const props = { year: 2026, hasRules: true, pending: false, result, asOf };
+  const { rerender } = render(<TaxNextSteps {...props} />);
+  expect(screen.queryByText(/Considere reservar/)).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('checkbox'));
+  expect(screen.getByText(/Considere reservar/)).toBeInTheDocument();
+  rerender(<TaxNextSteps {...props} asOf={new Date('2027-01-01T03:00:00Z')} />);
+  expect(screen.queryByText(/Considere reservar/)).not.toBeInTheDocument();
+  expect(screen.getByText(/Ano encerrado/)).toBeInTheDocument();
+  rerender(<TaxNextSteps {...props} result={{ ...result }} />);
+  expect(screen.queryByText(/Considere reservar/)).not.toBeInTheDocument();
+});
+
+it('mostra o que conferir com dados incompletos, sem oferecer decisão financeira', () => {
+  render(<TaxNextSteps year={2026} hasRules pending result={result} asOf={asOf} />);
+  expect(screen.getByText(/informes de todas as fontes/)).toBeInTheDocument();
+  expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+  expect(screen.queryByText(/Considere reservar/)).not.toBeInTheDocument();
+});

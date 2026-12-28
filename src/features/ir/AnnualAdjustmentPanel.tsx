@@ -12,6 +12,7 @@ import { computeAnnualAdjustment, type AnnualInput, type AnnualResult, type Annu
 import { rememberTaxSimulation, snapshotFromResult } from './tax/taxChat';
 import { DEFAULT_IR_CALENDAR_YEAR, IR_CALENDAR_YEARS, RULES_CHECKED_ON, rulesFor } from './tax/rules2026';
 import TaxPlanningPanel from './TaxPlanningPanel';
+import TaxNextSteps from './TaxNextSteps';
 import FilingGuidePanel from './FilingGuidePanel';
 import IncomeStatements from './IncomeStatements';
 import ExtraPayers, { canAddPayer, newPayer, PAYER_LABELS, type ExtraPayer, type PayerMoneyField } from './ExtraPayers';
@@ -253,6 +254,14 @@ function AnnualForm({ history, prefill, uid = '', syncDependents = false, calend
           {prefill && <p className="mt-1 text-sm text-quantum-accent">Confira os valores preenchidos pela ficha anual.</p>}
         </div>
       </header>
+
+      <TaxNextSteps
+        key={uid}
+        year={calendarYear}
+        hasRules={hasRules}
+        result={result}
+        pending={partial || Boolean(prefill?.incompleteYear) || visibleErrors.length > 0}
+      />
 
       {visibleErrors.length > 0 && (
         <p role="alert" className="text-sm text-[var(--q-badge-danger-fg)]">

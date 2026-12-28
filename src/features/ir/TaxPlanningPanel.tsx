@@ -28,7 +28,7 @@ const EMPTY: Record<CandidateField, string> = { taxable: '', other: '', withhold
 
 const brasiliaYear = new Intl.DateTimeFormat('en-US', { year: 'numeric', timeZone: 'America/Sao_Paulo' });
 
-function useBrasiliaYear(asOf?: Date) {
+export function useBrasiliaYear(asOf?: Date) {
   const [year, setYear] = useState(() => Number(brasiliaYear.format(new Date())));
   useEffect(() => {
     if (asOf) return;
