@@ -34,10 +34,11 @@ export function reconcileFamily(rows: Row[], people: string[], review: ReadonlyM
     const refunded = refunds.get(row.id) ?? 0;
     const receiptIssue = row.sharedReceipt ? repeatedReceiptIssue
       : row.receipt && receiptsNeedingItemization?.has(row.receipt) ? itemizationIssue : null;
-    const issue = receiptIssue ?? (refunded > row.amount! ? 'Reembolso maior que o pagamento. Revise os vínculos.'
+    const blockingIssue = receiptIssue ?? (refunded > row.amount! ? 'Reembolso maior que o pagamento. Revise os vínculos.'
       : unresolved.some(c => !c.kind || c.kind === row.kind) ? 'Confira as devoluções pendentes desta categoria.'
-      : !verified.has(row.id) ? 'Aguardando conferência do comprovante.' : null);
-    return { row, person: review.get(row.id)!, refunded, issue, receiptIssue, net: issue ? null : row.amount! - refunded };
+      : null);
+    const issue = blockingIssue ?? (!verified.has(row.id) ? 'Aguardando conferência do comprovante.' : null);
+    return { row, person: review.get(row.id)!, refunded, issue, blockingIssue, net: issue ? null : row.amount! - refunded };
   });
   const groups = people.map(name => {
     const assigned = items.filter(item => item.person === name);
