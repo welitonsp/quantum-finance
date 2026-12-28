@@ -152,3 +152,30 @@ A referência de M26-02 usa o simplificado e resulta em 394,54. M26-08 usa dedu�
 - A26-12 em `taxEngine.test.ts` cobre a fronteira da triagem antes da parcela isenta.
 - A26-13 em `taxPlanning.test.ts` bloqueia a comparação conjunta incompleta.
 - A26-15 em `SavedPayrollView.test.tsx` reinicia a classificação ao trocar de ano e limita a seleção à fonte ativa.
+
+### TAX-004 e HT05 · Demonstrativos sintéticos para revisão
+
+Ano-calendário 2026, exercício 2027. Entidades e rubricas fictícias. Valores em reais. Cada caso tem 100.000,00 de rendimentos tributáveis do ajuste e 10.000,00 de previdência oficial. A contribuição mínima foi satisfeita. Sem outras deduções, retenções ou antecipações.
+
+A referência é o [art. 11, §§ 6º e 7º, da Lei 9.532/1997](https://www.planalto.gov.br/ccivil_03/leis/l9532.htm), o [manual de despesas dedutíveis da Receita](https://www.gov.br/receitafederal/pt-br/assuntos/meu-imposto-de-renda/preenchimento/manual-mir/pagamentos-ou-doacoes/despesas-dedutiveis) e a [tabela anual aplicável](https://www.gov.br/receitafederal/pt-br/assuntos/meu-imposto-de-renda/tabelas/2026). Os resultados são referências preliminares calculadas fora do motor. A ativação depende de revisão fiscal independente.
+
+| ID | Regime informado no demonstrativo | Participante até o limite do ente | Excedente pago pelo participante | Aporte do ente | PGBL do participante |
+| --- | --- | ---: | ---: | ---: | ---: |
+| PC26-01 | Complementar de servidor público | 8.000,00 | 10.000,00 | 8.000,00 | 5.000,00 |
+| PC26-02 | Complementar de servidor público | 5.000,00 | 0,00 | 5.000,00 | 15.000,00 |
+| PC26-03 | Plano comum, contribuição própria de 18.000,00 | — | — | — | 5.000,00 |
+| PC26-04 | Complementar de servidor público | 6.000,00 | 0,00 | 8.000,00 | 0,00 |
+
+| ID | Contribuição própria sujeita ao teto | Dedução complementar | Base legal | Imposto legal | Imposto simplificado | Menor imposto |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| PC26-01 | 15.000,00 | 20.000,00 | 70.000,00 | 8.345,34 | 11.744,34 | Legal |
+| PC26-02 | 15.000,00 | 17.000,00 | 73.000,00 | 9.170,34 | 11.744,34 | Legal |
+| PC26-03 | 23.000,00 | 12.000,00 | 78.000,00 | 10.545,34 | 11.744,34 | Legal |
+| PC26-04 | 0,00 | 6.000,00 | 84.000,00 | 12.195,34 | 11.744,34 | Simplificado |
+
+O teto conjunto é 12.000,00. A dedução complementar soma a parcela própria comprovada até o limite do ente e a menor quantia entre o teto e as contribuições sujeitas a ele. A base legal subtrai 10.000,00 e a dedução complementar dos 100.000,00. A base simplificada é 82.360,00. A fórmula da faixa é base × 27,5% − 10.904,66. O rendimento tributável do ajuste está acima dos limites da redução anual e abaixo do início da tributação mínima, nas premissas da ficha.
+
+Casos de conciliação para a mesma revisão:
+
+- PC26-05. Um informe registra a mesma contribuição própria de PC26-01 que já aparece na folha. O valor deve ser conciliado e contado uma vez. O resultado esperado é o de PC26-01.
+- PC26-06. Um informe traz um total de 26.000,00 com rubrica genérica, sem identificar a parte do participante ou a alíquota do ente. A identificação fica pendente. Esse total, sozinho, é insuficiente para calcular a dedução da parcela patrocinada.
