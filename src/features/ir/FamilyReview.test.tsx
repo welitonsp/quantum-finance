@@ -89,7 +89,7 @@ describe('Conciliação por beneficiário', () => {
   it('confirma o reembolso integral sem enviar valor à simulação', () => {
     const onConfirmed = vi.fn();
     render(<FamilyReview {...props} onConfirmed={onConfirmed}
-      history={{ ...props.history, transactions: [clinic, { ...refund, value_cents: clinic.value_cents }] }} />);
+      history={{ ...props.history, transactions: [clinic, { ...refund, value_cents: toCentavos('420,00') }] }} />);
     fireEvent.click(screen.getByText(/Conferir saúde/));
     change(/Conferência de Clínica/, 'Titular');
     expect(screen.getByRole('checkbox')).toBeDisabled();
