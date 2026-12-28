@@ -179,3 +179,22 @@ Casos de conciliação para a mesma revisão:
 
 - PC26-05. Um informe registra a mesma contribuição própria de PC26-01 que já aparece na folha. O valor deve ser conciliado e contado uma vez. O resultado esperado é o de PC26-01.
 - PC26-06. Um informe traz um total de 26.000,00 com rubrica genérica, sem identificar a parte do participante ou a alíquota do ente. A identificação fica pendente. Esse total, sozinho, é insuficiente para calcular a dedução da parcela patrocinada.
+
+### HT08 · Redutor da tributação mínima por fonte
+
+Referência preliminar revisitada em 28/12/2026. [Lei 15.270/2025, art. 2º, que acrescenta os arts. 16-A e 16-B à Lei 9.250/1995](https://planalto.gov.br/ccivil_03/_ato2023-2026/2025/lei/l15270.htm). Estes vetores isolam a operação do art. 16-B, § 2º. A alíquota efetiva da pessoa física entra como parâmetro já apurado, sem inferência da alíquota nominal. Todos os dados são fictícios.
+
+Para RD26-01 a RD26-04, cada fonte tem lucro contábil de R$ 1.000.000,00 antes dos tributos sobre a renda. IRPJ e CSLL devidos são, respectivamente por cenário, R$ 280.000,00, R$ 260.000,00, R$ 310.000,00 e R$ 390.000,00 em conjunto. A alíquota efetiva da pessoa física é fixada em 8% para isolar a aritmética. A categoria de cada pagadora é dada no cenário. O redutor é o montante distribuído vezes o excesso positivo da soma das alíquotas efetivas sobre o limite da categoria.
+
+| ID | Dividendos | Efetiva PJ | Efetiva PF | Limite da categoria | Redutor preliminar |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| RD26-01 | 100.000,00 | 28% | 8% | 34% | 2.000,00 |
+| RD26-02 | 100.000,00 | 26% | 8% | 34% | 0,00 |
+| RD26-03 | 200.000,00 | 31% | 8% | 40% | 0,00 |
+| RD26-04 | 150.000,00 | 39% | 8% | 45% | 3.000,00 |
+
+- RD26-05. Recebimentos de duas fontes, RD26-01 e RD26-03, com efetiva da pessoa física de 8% na premissa. O redutor soma R$ 2.000,00. O excesso negativo da segunda fonte não compensa a primeira.
+- RD26-06. Falta a demonstração financeira da fonte. A elegibilidade fica pendente e nenhum redutor estimado é aplicado.
+- RD26-07. A fonte informa lucro contábil zero e tributos positivos. A razão é indefinida. Sinalizar dados insuficientes para a apuração daquela fonte e conservar o saldo parcial.
+
+A validação independente deve confirmar a apuração da alíquota efetiva da pessoa física pelo acréscimo de imposto mínimo atribuível aos dividendos, o tratamento por exercício da fonte, o regulamento aplicável às demonstrações, o arredondamento e a ordem dos créditos e da retenção no saldo do art. 16-A. O catálogo não valida o cálculo completo nem o resultado do programa oficial.
