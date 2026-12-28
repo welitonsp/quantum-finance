@@ -129,4 +129,22 @@ begin
   end if;
 end $$;
 reset role;
+-- Verificar na conexão administrativa do CI, pois RLS pode ocultar linhas residuais.
+do $verify_removal$
+declare
+  actor constant uuid := '00000000-0000-0000-0000-000000008151';
+  other_actor constant uuid := '00000000-0000-0000-0000-000000008152';
+begin
+  if exists (select 1 from public.payroll_sources where user_id = actor)
+    or exists (select 1 from public.payroll_monthly_records where user_id = actor)
+    or exists (select 1 from public.payroll_rubric_entries where user_id = actor)
+    or exists (select 1 from public.payroll_portability_versions where user_id = actor) then
+    raise exception 'Exclusão deixou dados de folha residuais';
+  end if;
+  if (select count(*) from public.payroll_sources where user_id = other_actor) <> 1
+    or (select count(*) from public.payroll_monthly_records where user_id = other_actor) <> 1
+    or (select count(*) from public.payroll_rubric_entries where user_id = other_actor) <> 3 then
+    raise exception 'Exclusão afetou os dados de folha de outro titular';
+  end if;
+end $verify_removal$;
 rollback;
