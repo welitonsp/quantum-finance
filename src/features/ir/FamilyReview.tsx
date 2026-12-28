@@ -180,7 +180,7 @@ function ReviewSession({ history, uid, year, dependents, payrollHealth, onConfir
                   {item && <>
                     <p>Devoluções vinculadas · {formatBRL(item.refunded)}</p>
                     <label className="flex min-h-11 items-center gap-2">
-                      <input type="checkbox" disabled={Boolean(item.receiptIssue)} checked={!item.receiptIssue && verified.has(row.id)} onChange={e => {
+                      <input type="checkbox" disabled={Boolean(item.blockingIssue)} checked={!item.blockingIssue && verified.has(row.id)} onChange={e => {
                         if (e.target.checked) setVerified(previous => new Set(previous).add(row.id));
                         else unlinkConfirmation(row.id);
                       }} />

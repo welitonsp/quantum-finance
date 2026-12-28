@@ -37,13 +37,14 @@ describe('Conferência familiar', () => {
     fireEvent.change(select, { target: { value: 'Dependente 1' } });
     expect(screen.getByText(/Dependente 1 · Saúde/)).toHaveTextContent('420,00');
     fireEvent.change(select, { target: { value: 'Já consta na folha ou no ajuste' } });
-    expect(screen.queryByText(/Pagamentos brutos/)).toBeNull();
+    expect(screen.queryByText(/Dependente 1 · Saúde/)).toBeNull();
   });
   it('não soma duplicatas mesmo se atribuídas', () => {
     render(<FamilyReview {...props} history={{ ...props.history, transactions: [tx, { ...tx, id: 'b' }] }} />);
     fireEvent.click(screen.getByText(/Conferir saúde/));
     for (const field of screen.getAllByRole('combobox')) fireEvent.change(field, { target: { value: 'Titular' } });
-    expect(screen.queryByText(/Pagamentos brutos/)).toBeNull();
+    expect(screen.getAllByText(/Possível duplicidade/)).toHaveLength(2);
+    expect(screen.queryByRole('checkbox')).toBeNull();
   });
   it('distingue falha de histórico vazio', () => {
     render(<FamilyReview {...props} history={{ ...props.history, error: true }} />);
@@ -68,7 +69,9 @@ describe('Conciliação por beneficiário', () => {
   it('exige confirmação mesmo com anexo e vincula o reembolso uma vez', () => {
     startReview([clinic, refund]);
     expect(screen.getByText(/Devoluções a conferir/)).toBeVisible();
+    expect(screen.getByRole('checkbox')).toBeDisabled();
     change(/Destino de Reembolso/, 'a');
+    expect(screen.getByRole('checkbox')).toBeEnabled();
     expect(screen.getByText(/Aguardando conferência/)).toBeVisible();
     fireEvent.click(screen.getByRole('checkbox'));
     expect(screen.getByText(/Líquido conferido ·/)).toHaveTextContent('300,00');
@@ -79,9 +82,22 @@ describe('Conciliação por beneficiário', () => {
   it('impede saldo negativo ao acumular dois reembolsos', () => {
     startReview([clinic, refund, { ...refund, id: 'c', date: '2026-03-01', value_cents: toCentavos('320,00') }]);
     for (const option of screen.getAllByLabelText(/Destino de Reembolso/)) fireEvent.change(option, { target: { value: 'a' } });
-    fireEvent.click(screen.getByRole('checkbox'));
+    expect(screen.getByRole('checkbox')).toBeDisabled();
     expect(screen.getByText(/Reembolso maior/)).toBeVisible();
     expect(screen.queryByText(/Líquido conferido de/)).toBeNull();
+  });
+  it('confirma o reembolso integral sem enviar valor à simulação', () => {
+    const onConfirmed = vi.fn();
+    render(<FamilyReview {...props} onConfirmed={onConfirmed}
+      history={{ ...props.history, transactions: [clinic, { ...refund, value_cents: clinic.value_cents }] }} />);
+    fireEvent.click(screen.getByText(/Conferir saúde/));
+    change(/Conferência de Clínica/, 'Titular');
+    expect(screen.getByRole('checkbox')).toBeDisabled();
+    change(/Destino de Reembolso/, 'a');
+    expect(screen.getByRole('checkbox')).not.toBeChecked();
+    fireEvent.click(screen.getByRole('checkbox'));
+    expect(screen.getByText(/Líquido conferido de/)).toHaveTextContent('0,00');
+    expect(onConfirmed).toHaveBeenLastCalledWith({ health: 0, education: [0, 0], count: 0 });
   });
   it('impede vínculos com data anterior ou categoria diferente', () => {
     startReview([clinic, { ...refund, date: '2026-01-01' }, { ...refund, id: 'c', description: 'Estorno escola' }]);
