@@ -264,7 +264,7 @@ function AnnualForm({ history, prefill, uid = '', syncDependents = false, calend
       </header>
 
       <TaxNextSteps
-        key={uid}
+        key={expensePending > 0 ? 'despesas-pendentes' : 'despesas-conferidas'}
         year={calendarYear}
         hasRules={hasRules}
         result={result}

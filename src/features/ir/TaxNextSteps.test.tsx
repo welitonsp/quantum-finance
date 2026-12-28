@@ -36,3 +36,19 @@ it('retira a orientação financeira quando há devolução ou despesa a revisar
   expect(screen.queryByText(/Considere reservar/)).not.toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'Revisar despesas' })).toHaveAttribute('href', '#despesas');
 });
+
+it('mostra cenário PGBL somente com elegibilidade, benefício e ano corrente', () => {
+  const input = {
+    calendarYear: 2026, taxableIncomeCents: 12000000, withholdingCents: 0,
+    officialPensionCents: 1200000, contributesToOfficialPension: true,
+  };
+  const estimate = computeAnnualAdjustment(input);
+  const props = { year: 2026, hasRules: true, pending: false, result: estimate, asOf };
+  const view = render(<TaxNextSteps {...props} input={{ ...input, contributesToOfficialPension: false }} />);
+  fireEvent.click(screen.getByRole('checkbox'));
+  expect(screen.queryByText(/já planeja aportar/)).not.toBeInTheDocument();
+  view.rerender(<TaxNextSteps {...props} input={input} />);
+  expect(screen.getByText(/já planeja aportar/)).toBeInTheDocument();
+  view.rerender(<TaxNextSteps {...props} input={input} asOf={new Date('2027-01-01T03:00:00Z')} />);
+  expect(screen.queryByText(/já planeja aportar/)).not.toBeInTheDocument();
+});
