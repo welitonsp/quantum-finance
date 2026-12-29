@@ -109,7 +109,7 @@ export default function IRPage({ uid }: Props) {
           )}
         </section>
       )}
-      <div id="ir-planning" className="mx-auto max-w-[140rem] space-y-4" hidden={report || !!sheet}>
+      <div id="ir-planning" className="space-y-4" hidden={report || !!sheet}>
         <AnnualAdjustmentPanel key={revision}
           syncDependents history={{ transactions, loading, error, reload }} uid={uid}
           onReport={() => setReport(true)} onImport={importSheet}

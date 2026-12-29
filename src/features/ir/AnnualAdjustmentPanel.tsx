@@ -242,7 +242,7 @@ function AnnualForm({ history, prefill, onReport, onImport, uid = '', syncDepend
   );
 
   return (
-    <section aria-labelledby={title} className="ir-annual mx-auto min-w-0 space-y-3 text-quantum-fg sm:space-y-5">
+    <section aria-labelledby={title} className="ir-annual min-w-0 space-y-3 text-quantum-fg sm:space-y-5">
       <header className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
         <span aria-hidden="true" className="hidden text-3xl font-semibold tracking-tight lg:block">Simulação anual</span>
         <h2 id={title} className="sr-only">Ajuste anual {calendarYear} (declaração de {calendarYear + 1})</h2>
