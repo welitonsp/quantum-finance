@@ -35,7 +35,7 @@ export default function PayrollImpact({ input }: { input: AnnualInput }) {
   const official = moneyInput(pension);
   const result = amount && tax !== null && official !== null ? compareExtra(input, amount, tax, official) : null;
   return <PayTool title="Quanto sobra de um aumento ou extra após o IR?">
-    <p>Informe apenas os acréscimos do ano de {input.calendarYear} que ainda não entraram na simulação. Use valores sujeitos ao ajuste, sem 13º, isentos ou tributação exclusiva. Se não houver desconto, digite 0.</p>
+    <p>Informe apenas os acréscimos do ano de {input.calendarYear} que ainda não entraram na simulação. Inclua somente valores sujeitos ao ajuste anual. Deixe de fora o 13º, os rendimentos isentos e os tributados exclusivamente na fonte. Se não houver desconto, digite 0.</p>
     <div className="grid gap-3 lg:grid-cols-3">
       <Amount label="Acréscimo tributável no ano (R$)" value={extra} change={setExtra} />
       <Amount label="IR retido adicional (R$)" value={withheld} change={setWithheld} />
