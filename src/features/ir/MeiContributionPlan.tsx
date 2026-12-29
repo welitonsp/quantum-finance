@@ -21,11 +21,11 @@ export default function MeiContributionPlan({ year }: { year: 2026 | 2027 }) {
   const select = 'mt-1 block min-h-11 w-full rounded-lg border border-quantum-border bg-quantum-card px-2 text-quantum-fg';
 
   return (
-    <details className="rounded-xl border border-quantum-border px-3 text-sm">
+    <details className="group/mei rounded-xl border border-quantum-border px-3 text-sm">
       <summary className="min-h-11 cursor-pointer py-3 font-medium text-quantum-accent">
         Meu dependente é MEI
       </summary>
-      <div className="space-y-3 pb-3 text-quantum-fgMuted">
+      <div className="hidden space-y-3 pb-3 text-quantum-fgMuted group-open/mei:block">
         <p>Se você paga a guia do MEI de outra pessoa, o INSS continua sendo dela. Se já a incluiu como dependente, conte essa pessoa só uma vez.</p>
         <label className="block font-medium text-quantum-fg">
           Em {year}, essa pessoa teve renda tributável declarada com você?
