@@ -351,7 +351,7 @@ function AnnualForm({ history, prefill, onReport, onImport, uid = '', syncDepend
       <div className="ir-layout grid items-start gap-4">
         <div className="ir-summary min-w-0 gap-4">
           {hasRules && !result && !prefill && !visibleErrors.length && !showHighIncome && (
-            <div className="relative isolate overflow-hidden rounded-2xl bg-[#103f33] p-4 text-white sm:p-6">
+            <div className="ir-start relative isolate overflow-hidden rounded-2xl bg-[#103f33] p-4 text-white sm:p-6">
               <svg aria-hidden="true" viewBox="0 0 200 180" className="pointer-events-none absolute -right-4 top-0 -z-10 h-full text-[#78d9ac]/20" fill="none" stroke="currentColor">
                 {[36, 49, 62, 75, 88, 101, 114, 127, 140, 153].map(r => <circle key={r} cx="186" cy="16" r={r} />)}
               </svg>

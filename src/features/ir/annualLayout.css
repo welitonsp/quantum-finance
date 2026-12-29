@@ -20,3 +20,15 @@
 @container (min-width: 62rem) {
   .ir-primary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* Alinha as bases na abertura, sem esticar os vizinhos ao expandir uma revisão. */
+@container (min-width: 55rem) {
+  .ir-layout:has(.ir-start):not(:has(details details[open], .ir-fields > details[open], .ir-primary > details:not([open]))) {
+    align-items: stretch;
+  }
+  .ir-summary { grid-template-rows: auto 1fr; }
+  .ir-fields { grid-template-rows: 1fr; }
+  .ir-primary:not(:has(details details[open], > details:not([open]))) {
+    align-items: stretch;
+  }
+}
