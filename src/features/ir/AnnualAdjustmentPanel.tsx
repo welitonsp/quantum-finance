@@ -5,7 +5,7 @@ import DependentCount from './DependentCount';
 import FamilyReview, { type ConfirmedExpenses } from './FamilyReview';
 import type { AllTransactionsState } from '../../hooks/useAllTransactions';
 import { useCallback, useEffect, useId, useMemo, useState, type ReactNode } from 'react';
-import { CalendarDays, ChevronDown, ChevronUp, FileCheck2 } from 'lucide-react';
+import { CalendarDays, ChevronDown, ChevronUp, FileText, Upload, PenLine } from 'lucide-react';
 import { formatBRL } from '../../shared/types/money';
 import { parseBRLToCents } from '../transactions/transactionGroupUtils';
 import { computeAnnualAdjustment, type AnnualInput, type AnnualResult, type AnnualOption } from './tax/taxEngine';
@@ -64,6 +64,8 @@ interface AnnualProps {
   prefill?: PayrollTaxPrefill;
   uid?: string;
   syncDependents?: boolean;
+  onReport?: () => void;
+  onImport?: (file: File, year: number) => void;
 }
 
 export default function AnnualAdjustmentPanel(props: AnnualProps) {
@@ -75,7 +77,7 @@ export default function AnnualAdjustmentPanel(props: AnnualProps) {
     {...(prefill && sheetYear === year ? { prefill } : {})} />;
 }
 
-function AnnualForm({ history, prefill, uid = '', syncDependents = false, calendarYear, sheetYear, onYearChange }: AnnualProps & {
+function AnnualForm({ history, prefill, onReport, onImport, uid = '', syncDependents = false, calendarYear, sheetYear, onYearChange }: AnnualProps & {
   calendarYear: number; sheetYear: number | undefined; onYearChange: (year: number) => void;
 }) {
   const title = useId();
@@ -229,47 +231,73 @@ function AnnualForm({ history, prefill, uid = '', syncDependents = false, calend
 
   const input = 'mt-1 block w-full min-h-11 rounded-lg border border-[var(--q-input-border)] bg-quantum-card px-3 py-2 text-base text-quantum-fg focus:ring-2 focus:ring-quantum-accent focus:outline-none';
   const moneyInput = (field: MoneyField) => (
-    <label key={field} className="flex min-w-0 flex-col justify-end gap-1 text-sm font-medium text-quantum-fg">
+    <label key={field} className="flex min-w-0 flex-col justify-end text-sm font-medium text-quantum-fg">
       {LABELS[field]}
       <input
-        inputMode="decimal" autoComplete="off" placeholder="0,00" className={`${input} tabular-nums`}
+        id={`${title}-${field}`} inputMode="decimal" autoComplete="off" placeholder="0,00" className={`${input} tabular-nums`}
         value={fields[field]} onChange={e => setFields(f => ({ ...f, [field]: e.target.value }))}
       />
     </label>
   );
 
   return (
-    <section aria-labelledby={title} className="min-w-0 space-y-4 text-quantum-fg">
-      <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-        <div className="min-w-0">
-          <h2 id={title} className="text-xl font-semibold tracking-tight sm:text-2xl">
-            Ajuste anual {calendarYear} <span className="block text-sm font-normal tracking-normal text-quantum-fgMuted">(declaração de {calendarYear + 1})</span>
-          </h2>
-          {prefill && <p className="mt-1 text-sm text-quantum-accent">Confira os valores preenchidos pela ficha anual.</p>}
-        </div>
-        <div className="w-full min-w-0 sm:w-auto">
-          <label className="block text-sm font-medium">
-            <span className="flex items-center gap-2"><CalendarDays aria-hidden="true" size={16} /> Ano dos rendimentos</span>
-            <select aria-describedby={`${title}-ano`} className={input} value={calendarYear} onChange={e => onYearChange(Number(e.target.value))}>
-              {years.map(y => <option key={y} value={y}>{y} (declaração de {y + 1})</option>)}
-            </select>
-          </label>
-          <p id={`${title}-ano`} className="mt-1 text-xs text-quantum-fgMuted">Trocar o ano começa uma simulação nova.</p>
-        </div>
+    <section aria-labelledby={title} className="min-w-0 space-y-3 text-quantum-fg sm:space-y-4">
+      <header className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+        <h2 id={title} className="sr-only">Ajuste anual {calendarYear} (declaração de {calendarYear + 1})</h2>
+        <label className="relative flex min-h-11 min-w-0 items-center gap-2">
+          <CalendarDays aria-hidden="true" size={18} className="pointer-events-none absolute left-0 text-quantum-accent" />
+          <span className="sr-only">Ano dos rendimentos</span>
+          <select aria-label="Ano dos rendimentos" aria-describedby={`${title}-ano`} className="min-h-11 w-[6.5rem] appearance-none rounded-lg bg-transparent pl-6 pr-5 text-base font-semibold text-quantum-fg"
+            value={calendarYear} onChange={e => onYearChange(Number(e.target.value))}>
+            {years.map(y => <option className="bg-quantum-card" key={y} value={y}>{y}</option>)}
+          </select>
+          <ChevronDown size={16} aria-hidden="true" className="pointer-events-none absolute left-[4.5rem]" />
+          <span aria-hidden="true" className="-ml-4 text-xs font-medium text-quantum-fgMuted">Declaração {calendarYear + 1}</span>
+        </label>
+        {onReport && (
+          <button type="button" aria-controls="ir-report" aria-label="Informe de movimentações" onClick={onReport}
+            className="flex min-h-11 items-center gap-1.5 text-sm font-semibold text-quantum-accent">
+            <FileText size={16} aria-hidden="true" /> Informe<span className="hidden sm:inline"> de movimentações</span>
+          </button>
+        )}
+        <p id={`${title}-ano`} className={prefill || Object.values(fields).some(Boolean) || extraPayers.length || education.some(Boolean) || hasBankExpenses
+          ? 'w-full text-xs text-quantum-fgMuted' : 'sr-only'}>Trocar o ano começa uma simulação nova.</p>
       </header>
+      {prefill && <p className="text-sm text-quantum-accent">Confira os valores preenchidos pela ficha anual.</p>}
 
       {hasRules && !result && !prefill && !visibleErrors.length && !showHighIncome && (
-        <div className="flex items-center gap-4 rounded-2xl bg-quantum-accentDim p-4 sm:p-5">
-          <FileCheck2 className="hidden shrink-0 text-quantum-accent sm:block" size={36} aria-hidden="true" />
+        <div className="relative isolate overflow-hidden rounded-2xl bg-[#103f33] p-4 text-white sm:flex sm:items-center sm:justify-between sm:gap-5 sm:p-6">
+          <svg aria-hidden="true" viewBox="0 0 200 180" className="pointer-events-none absolute -right-4 top-0 -z-10 h-full text-[#78d9ac]/20" fill="none" stroke="currentColor">
+            {[36, 49, 62, 75, 88, 101, 114, 127, 140, 153].map(r => <circle key={r} cx="186" cy="16" r={r} />)}
+          </svg>
           <div>
-            <h3 className="font-semibold">Vou pagar ou receber?</h3>
-            <p className="mt-1 text-sm">Comece pelo informe de rendimentos. Preencha a renda do ano e o imposto retido para ver a estimativa aqui.</p>
+            <h3 className="text-xl font-semibold tracking-tight sm:text-2xl">Vou pagar ou receber?</h3>
+            <p className="mt-1 text-sm text-[#d0e8dc]">Use a ficha anual ou digite os valores abaixo.</p>
+          </div>
+          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 sm:mt-0 sm:shrink-0">
+            {onImport && <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl bg-[#e1f7e9] px-3 text-sm font-semibold text-[#103f33] focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-white">
+              <Upload size={17} aria-hidden="true" /> Importar ficha anual
+              <input type="file" className="sr-only" accept=".pdf,application/pdf"
+                aria-label="Importar ficha anual do RHNet em PDF" onChange={event => {
+                  const file = event.target.files?.[0];
+                  event.target.value = '';
+                  if (file) onImport(file, calendarYear);
+                }} />
+            </label>}
+            <button type="button" className="flex min-h-11 items-center gap-1.5 text-sm font-semibold" onClick={() => {
+              const field = document.getElementById(`${title}-taxable`);
+              const step = field?.closest('details');
+              if (step) step.open = true;
+              field?.focus();
+            }}>
+              <PenLine size={16} aria-hidden="true" /> Digitar
+            </button>
           </div>
         </div>
       )}
 
       {result && result.best && result.complete && result.simplified && (
-        <div id={`${title}-saldo`} tabIndex={-1} aria-live="polite" className="scroll-mt-24 rounded-2xl border border-quantum-border bg-quantum-card p-4 sm:p-6">
+        <div id={`${title}-saldo`} tabIndex={-1} aria-live="polite" className="scroll-mt-24 rounded-2xl bg-[#103f33] p-4 text-white sm:p-6">
           {prefill?.incompleteYear ? (
             <p className="text-sm font-medium">Ficha incompleta. Confira os meses pendentes antes de estimar quanto vai pagar ou receber. Os meses ausentes não foram projetados.</p>
           ) : (
@@ -281,7 +309,7 @@ function AnnualForm({ history, prefill, uid = '', syncDependents = false, calend
             <Figure label="Já pago (retido e antecipado)" value={formatBRL(result.eligibleWithholdingCents + result.eligiblePrepaymentsCents + (minimum ? minimum.additionalCents - minimum.balanceCents : 0))} />
           </div>
           )}
-          {partial && <p className="mt-2 text-sm text-[var(--q-badge-warning-fg)]"><span>Resultado parcial.</span> Veja as pendências no passo 4.</p>}
+          {partial && <p className="mt-2 text-sm text-[#ffe3a8]"><span>Resultado parcial.</span> Veja as pendências no passo 4.</p>}
         </div>
       )}
 
@@ -358,7 +386,7 @@ function AnnualForm({ history, prefill, uid = '', syncDependents = false, calend
           current={parsed.input} inputClass={input} />}
 
       <div className="grid min-w-0 items-stretch gap-4 xl:grid-cols-[minmax(0,1fr)_19rem]">
-        <Step number={1} title="Renda e imposto já pago" hint="Use os totais do ano do informe de rendimentos de cada fonte" open>
+        <Step number={1} title="Renda e imposto já pago" hint="Totais do informe em reais, sem o 13º" open>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             {(['taxable', 'withholding', 'official'] as const).map(moneyInput)}
           </div>
@@ -528,11 +556,11 @@ function Step({ id, number, title, hint, open, children }: {
 }) {
   return (
     <details open={open} className="group/step min-w-0 rounded-2xl border border-quantum-border bg-quantum-card px-4 sm:px-5">
-      <summary id={id} className="relative min-h-14 scroll-mt-24 cursor-pointer list-none py-4 pl-11 pr-6 text-base font-semibold text-quantum-fg [&::-webkit-details-marker]:hidden">
-        <span className="absolute left-0 top-4 grid h-8 w-8 place-items-center rounded-full bg-quantum-accentDim text-sm text-quantum-accent">{number}.</span>{' '}
+      <summary id={id} className="relative min-h-14 scroll-mt-24 cursor-pointer list-none py-3 pl-11 sm:py-4 pr-6 text-base font-semibold text-quantum-fg [&::-webkit-details-marker]:hidden">
+        <span className="absolute left-0 top-3 grid sm:top-4 h-8 w-8 place-items-center rounded-full bg-quantum-accentDim text-sm text-quantum-accent">{number}.</span>{' '}
         {title}
-        {hint && <span className="mt-1 block text-sm font-normal text-quantum-fgMuted">{hint}</span>}
-        <ChevronDown aria-hidden="true" className="absolute right-0 top-5 h-5 w-5 text-quantum-fgMuted group-open/step:rotate-180" />
+        {hint && <span className="mt-0.5 block text-xs font-normal text-quantum-fgMuted sm:text-sm">{hint}</span>}
+        <ChevronDown aria-hidden="true" className="absolute right-0 top-4 h-5 sm:top-5 w-5 text-quantum-fgMuted group-open/step:rotate-180" />
       </summary>
       <div className="space-y-3 pb-4">{children}</div>
     </details>
@@ -542,11 +570,11 @@ function Step({ id, number, title, hint, open, children }: {
 function Figure({ label, value, tone = 'neutral', main = false }: {
   label: string; value: string; tone?: 'good' | 'bad' | 'neutral'; main?: boolean;
 }) {
-  const color = tone === 'good' ? 'text-quantum-accent' : tone === 'bad' ? 'text-[var(--q-badge-danger-fg)]' : 'text-quantum-fg';
+  const color = tone === 'good' ? 'text-[#a2f2c4]' : tone === 'bad' ? 'text-[#ffcebc]' : 'text-white';
   return (
-    <div className={main ? 'col-span-2 min-w-0 border-b border-quantum-border pb-3 sm:col-span-1 sm:border-b-0 sm:border-r sm:pb-0 sm:pr-3' : 'min-w-0'}>
-      <p className="text-xs text-quantum-fgMuted">{label}</p>
-      <p className={`break-words font-semibold tabular-nums ${main ? 'text-2xl lg:text-3xl' : 'text-sm sm:text-lg'} ${color}`}>{value}</p>
+    <div className={main ? 'col-span-2 min-w-0 border-b border-white/20 pb-3 sm:col-span-1 sm:border-b-0 sm:border-r sm:pb-0 sm:pr-3' : 'min-w-0'}>
+      <p className="text-xs text-[#d0e8dc]">{label}</p>
+      <p className={`break-words font-semibold tabular-nums ${main ? 'text-3xl tracking-tight lg:text-4xl' : 'text-sm sm:text-lg'} ${color}`}>{value}</p>
     </div>
   );
 }

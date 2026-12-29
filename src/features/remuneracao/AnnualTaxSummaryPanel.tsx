@@ -12,7 +12,7 @@ import { deductionBasis, incomeBasis, type TaxBasis } from './taxBasis';
 import { moduleCard, modulePrimaryButton, moduleSecondaryButton } from '../../shared/components/ui/ModuleLayout';
 
 export default function AnnualTaxSummaryPanel({
-  payroll, earnings, classification, onClassificationChange, income, onIncomeChange, onOpenInIR,
+  payroll, earnings, classification, onClassificationChange, income, onIncomeChange, onOpenInIR, actionLabel,
 }: {
   payroll: AnnualPayroll;
   earnings: EarningChoices;
@@ -22,6 +22,7 @@ export default function AnnualTaxSummaryPanel({
   onIncomeChange: (next: IncomeTaxClassification) => void;
   /** Leva o resumo à aba Imposto de Renda para simular o ajuste anual (só em memória). */
   onOpenInIR?: (summary: AnnualTaxSummary) => void;
+  actionLabel?: string;
 }) {
   const title = useId();
   const [suggestionCount, setSuggestionCount] = useState<number | null>(null);
@@ -145,7 +146,7 @@ export default function AnnualTaxSummaryPanel({
         Há totais negativos ou fora do limite de cálculo. Confira os estornos e as categorias antes de simular.
       </p>}
       {onOpenInIR && canSimulatePayroll(summary) && <button type="button" onClick={() => onOpenInIR(summary)}
-        className={modulePrimaryButton}>Simular o ajuste anual na aba Imposto de Renda</button>}
+        className={modulePrimaryButton}>{actionLabel ?? 'Simular o ajuste anual na aba Imposto de Renda'}</button>}
     </>}
   </section>;
 }
