@@ -1,4 +1,4 @@
-import { statement } from '../helpers/annualFixture';
+import { annualFixture, statement } from '../helpers/annualFixture';
 import { expect, test } from '../helpers/app';
 import { dismissOnboardingIfPresent } from '../helpers/onboarding';
 
@@ -202,4 +202,65 @@ test('IR · altas rendas: calcula o imposto mínimo depois da conferência', asy
   const ordinary = await downloadMemory();
   expect(ordinary).not.toMatch(/Conferência de altas rendas|Retenção sobre dividendos|saldo anual omitido/);
   expect(ordinary).toContain('Restituição estimada');
+});
+
+test('IR · importa ficha anual diretamente e mostra o resultado no celular', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/#/ir');
+  await dismissOnboardingIfPresent(page);
+  const taxable = page.getByLabel('Rendimentos tributáveis no ano (sem o 13º)');
+  const withheld = page.getByLabel('Imposto retido na fonte (sem o do 13º)');
+  await expect(taxable).toBeInViewport({ ratio: 1 });
+  await expect(withheld).toBeInViewport({ ratio: 1 });
+  await expect(page.getByText('Restituição estimada', { exact: true })).toHaveCount(0);
+  await testInfo.attach('IR-inicio-celular', { body: await page.screenshot(), contentType: 'image/png' });
+  await page.getByLabel('Importar ficha anual do RHNet em PDF').setInputFiles({
+    name: 'ficha-ficticia.pdf', mimeType: 'application/pdf', buffer: annualFixture(false, false, true),
+  });
+  const review = page.getByRole('region', { name: 'Importação da ficha anual' });
+  await expect(review.getByText('Confira a ficha de 2026')).toBeVisible();
+  await review.getByText('Composição dos proventos', { exact: true }).click();
+  await review.getByLabel(/Tipo de provento: 900001/).selectOption('regular');
+  await review.getByLabel(/Tipo de provento: 900002/).selectOption('extra');
+  await review.getByText('Revisar os proventos do ano', { exact: true }).click();
+  for (const code of ['900001', '900002']) {
+    await review.getByLabel(new RegExp('Tributação do provento: ' + code)).selectOption('taxable');
+  }
+  await review.getByText('Revisar os descontos do ano', { exact: true }).click();
+  await review.getByLabel(/Tipo de desconto para o IR: 900003/).selectOption('withheld');
+  await review.getByRole('button', { name: 'Aplicar ficha à simulação' }).click();
+  await expect(taxable).toHaveValue('96.100,00');
+  await expect(withheld).toHaveValue('10.800,00');
+  const refund = page.getByText('Restituição estimada', { exact: true });
+  await expect(refund).toBeInViewport();
+  for (const width of [390, 1366]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await testInfo.attach(`IR-resumo-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
+  }
+});
+
+test('IR · limita os campos e equilibra os cartões em monitores largos', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 2560, height: 1214 });
+  await page.goto('/#/ir');
+  await dismissOnboardingIfPresent(page);
+  const income = page.getByLabel('Rendimentos tributáveis no ano (sem o 13º)');
+  const health = page.getByLabel('Despesas médicas e plano de saúde', { exact: true });
+  await expect(income).toBeVisible();
+  await expect(health).toBeVisible();
+  for (const width of [1920, 2560]) {
+    await page.setViewportSize({ width, height: 1214 });
+    const cards = await page.locator('.ir-primary > details, .ir-summary').evaluateAll(nodes =>
+      nodes.map(node => {
+        const { top, width } = node.getBoundingClientRect();
+        return { top, width };
+      }));
+    expect(cards).toHaveLength(3);
+    expect(Math.max(...cards.map(c => c.top)) - Math.min(...cards.map(c => c.top))).toBeLessThan(2);
+    expect(Math.max(...cards.map(c => c.width)) / Math.min(...cards.map(c => c.width))).toBeLessThan(1.5);
+    for (const field of [income, health]) {
+      expect(await field.evaluate(el => el.clientWidth)).toBeLessThanOrEqual(300);
+    }
+    await testInfo.attach(`IR-painel-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
+  }
 });

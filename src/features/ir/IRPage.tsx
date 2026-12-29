@@ -2,11 +2,11 @@ import SourceReadings from './SourceReadings';
 import HousingLoanReview from './HousingLoanReview';
 import IncomeReview from './IncomeReview';
 import {
-  ModuleEmpty, ModuleHeader, SummaryTile, SummaryTiles, moduleCard, modulePrimaryButton,
+  ModuleEmpty, SummaryTile, SummaryTiles, moduleCard, modulePrimaryButton,
 } from '../../shared/components/ui/ModuleLayout';
-import { useEffect, useState, useMemo } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, useMemo } from 'react';
 import {
-  FileText, Calculator, Download, TrendingUp, TrendingDown, Minus,
+  FileText, ArrowLeft, Download, TrendingUp, TrendingDown, Minus,
   AlertCircle, ChevronDown, ChevronUp, Info,
 } from 'lucide-react';
 import { useAllTransactions } from '../../hooks/useAllTransactions';
@@ -17,12 +17,12 @@ import type { IRGanhoCapital, IRRendimento } from '../../lib/irEngine';
 import AnnualAdjustmentPanel from './AnnualAdjustmentPanel';
 import { clearPayrollPrefill, peekPayrollPrefill } from './tax/payrollHandoff';
 
-const SECTIONS = [
-  { id: 'planning', label: 'Simulação anual', icon: Calculator },
-  { id: 'report', label: 'Informe de movimentações', icon: FileText },
-] as const;
+const PayrollReview = lazy(() => import('./PayrollReview'));
 
-type Section = (typeof SECTIONS)[number]['id'];
+type ImportState =
+  | { type: 'loading' }
+  | { type: 'error'; message: string }
+  | { type: 'review'; payroll: import('../remuneracao/parseRhnetAnnual').AnnualPayroll };
 
 interface Props {
   uid: string;
@@ -33,9 +33,40 @@ export default function IRPage({ uid }: Props) {
   const { transactions, loading, error, reload } = useAllTransactions(uid);
   const [anoSelecionado, setAnoSelecionado] = useState<number>(() => new Date().getFullYear() - 1);
   const [showGanhos, setShowGanhos] = useState(false);
-  const [section, setSection] = useState<Section>('planning');
+  const [report, setReport] = useState(false);
+  const [sheet, setSheet] = useState<ImportState | null>(null);
+  const request = useRef(0);
+  const [revision, setRevision] = useState(0);
+  const top = useRef<HTMLDivElement>(null);
+
+  function returnToForm() {
+    request.current++;
+    setSheet(null);
+    setReport(false);
+    top.current?.focus();
+    top.current?.scrollIntoView?.({ block: 'start' });
+  }
+
+  async function importSheet(file: File, year: number) {
+    const current = ++request.current;
+    setSheet({ type: 'loading' });
+    try {
+      const { readRhnetDocument } = await import('../remuneracao/readRhnetPayslip');
+      const doc = await readRhnetDocument(file);
+      if (current !== request.current) return;
+      if (doc.kind !== 'annual') {
+        setSheet({ type: 'error', message: 'Este é um contracheque mensal. Selecione a ficha financeira anual do RHNet.' });
+      } else if (Number(doc.preview.year) !== year) {
+        setSheet({ type: 'error', message: `A ficha é de ${doc.preview.year}. Selecione esse ano na simulação ou escolha a ficha de ${year}.` });
+      } else {
+        setSheet({ type: 'review', payroll: doc.preview });
+      }
+    } catch {
+      if (current === request.current) setSheet({ type: 'error', message: 'Não foi possível ler a ficha. Use o PDF anual original do RHNet, com até 2 MB.' });
+    }
+  }
   // Valores vindos da ficha anual da Remuneração (uso único, só em memória).
-  const [payrollPrefill] = useState(() => peekPayrollPrefill(uid));
+  const [payrollPrefill, setPayrollPrefill] = useState(() => peekPayrollPrefill(uid));
   useEffect(() => clearPayrollPrefill(), []);
 
   const anos = useMemo(() => [...new Set([anoSelecionado, ...anosDisponiveis(transactions)])].sort((a, b) => b - a), [transactions, anoSelecionado]);
@@ -58,34 +89,31 @@ export default function IRPage({ uid }: Props) {
   const temDados = informe.rendimentos.length > 0 || informe.ganhoCapital.length > 0;
 
   return (
-    <div className="w-full min-w-0 space-y-5 sm:space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <ModuleHeader title="Imposto de Renda" icon={FileText} iconClassName="text-quantum-accent" />
-        <nav aria-label="Seções do Imposto de Renda" className="grid w-full min-w-0 grid-cols-2 gap-1 rounded-2xl border border-quantum-border bg-quantum-card p-1 sm:w-auto sm:grid-cols-[auto_auto]">
-          {SECTIONS.map(({ id, label, icon: Icon }) => (
-            <button
-              key={id}
-              type="button"
-              aria-label={label}
-              aria-pressed={section === id}
-              aria-controls={`ir-${id}`}
-              onClick={() => setSection(id)}
-              className={`flex min-h-11 items-center justify-center gap-2 rounded-xl px-2 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-quantum-accent sm:px-4 ${
-                section === id
-                  ? 'bg-quantum-accent text-[var(--q-on-accent)]'
-                  : 'text-quantum-fgMuted hover:bg-quantum-cardHover'
-              }`}
-            >
-              <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span className="sm:hidden">{id === 'planning' ? 'Simulação' : 'Informe'}</span>
-              <span className="hidden sm:inline">{label}</span>
-            </button>
-          ))}
-        </nav>
-      </div>
-
-      <div id="ir-planning" className="space-y-4" hidden={section !== 'planning'}>
-        <AnnualAdjustmentPanel syncDependents history={{ transactions, loading, error, reload }} uid={uid} {...(payrollPrefill ? { prefill: payrollPrefill } : {})} />
+    <div ref={top} tabIndex={-1} className="w-full min-w-0 scroll-mt-24">
+      <h1 className="sr-only">Imposto de Renda</h1>
+      {sheet && (
+        <section aria-label="Importação da ficha anual" className="min-w-0 space-y-3 text-quantum-fg">
+          <button type="button" onClick={returnToForm} className="flex min-h-11 items-center gap-2 text-sm font-semibold text-quantum-accent">
+            <ArrowLeft size={18} aria-hidden="true" /> Cancelar importação
+          </button>
+          {sheet.type === 'loading' && <p role="status">Lendo o PDF neste aparelho…</p>}
+          {sheet.type === 'error' && <p role="alert">{sheet.message}</p>}
+          {sheet.type === 'review' && (
+            <Suspense fallback={<p role="status">Preparando a conferência…</p>}>
+              <PayrollReview payroll={sheet.payroll} onApply={next => {
+                setPayrollPrefill(next);
+                setRevision(n => n + 1);
+                returnToForm();
+              }} />
+            </Suspense>
+          )}
+        </section>
+      )}
+      <div id="ir-planning" className="space-y-4" hidden={report || !!sheet}>
+        <AnnualAdjustmentPanel key={revision}
+          syncDependents history={{ transactions, loading, error, reload }} uid={uid}
+          onReport={() => setReport(true)} onImport={importSheet}
+          {...(payrollPrefill ? { prefill: payrollPrefill } : {})} />
         <section aria-label="Conferências complementares" className="space-y-2 pt-2">
           <h2 className="text-base font-semibold text-quantum-fg">Conferências complementares</h2>
           <IncomeReview payroll={payrollPrefill ?? undefined} />
@@ -94,7 +122,10 @@ export default function IRPage({ uid }: Props) {
         </section>
       </div>
 
-      <section id="ir-report" aria-labelledby="informe-ir-titulo" hidden={section !== 'report'} className="min-w-0 space-y-4">
+      <section id="ir-report" aria-labelledby="informe-ir-titulo" hidden={!report} className="min-w-0 space-y-4">
+        <button type="button" onClick={returnToForm} aria-controls="ir-planning" className="flex min-h-11 items-center gap-2 text-sm font-semibold text-quantum-accent">
+          <ArrowLeft size={18} aria-hidden="true" /> Voltar à simulação anual
+        </button>
         <header className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h2 id="informe-ir-titulo" className="text-lg font-semibold text-quantum-fg">Informe de movimentações</h2>
