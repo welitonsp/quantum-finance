@@ -1,3 +1,4 @@
+import { ClipboardCheck, ExternalLink } from 'lucide-react';
 import { useId, useMemo, useState } from 'react';
 import { formatBRL } from '../../shared/types/money';
 import { planTaxes } from './tax/taxPlanning';
@@ -30,13 +31,13 @@ export default function TaxNextSteps({ year, hasRules, result, pending, missingC
     : undefined, [ready, year, currentYear, input]);
 
   return (
-    <aside aria-labelledby={id} className="space-y-2 rounded-lg border border-quantum-accent/40 p-3 text-sm">
-      <h3 id={id} className="font-semibold">Seu próximo passo no Imposto de Renda</h3>
+    <aside aria-labelledby={id} className="space-y-3 rounded-2xl border border-quantum-border bg-quantum-card p-4 text-sm leading-relaxed text-quantum-fg sm:p-5">
+      <h3 id={id} className="flex items-center gap-2 text-base font-semibold"><ClipboardCheck size={20} aria-hidden="true" className="text-quantum-accent" />Seu próximo passo</h3>
       {!hasRules || year > currentYear ? (
         <p>Confira a tabela oficial do ano antes de simular. Ainda não há estimativa utilizável para este ano.</p>
       ) : !ready ? (
-        <p>Confira os meses da ficha, os informes de todas as fontes e os comprovantes de deduções e reembolsos.
-          {pending ? ' Há dados pendentes. Se a ficha estiver parcial, use a projeção confirmada abaixo.' : ' Faça isso antes de usar o saldo para decidir.'}
+        <p>Confira os meses da ficha, os informes de todas as fontes e os comprovantes de despesas e reembolsos.
+          {pending ? ' Há dados pendentes. Se a ficha estiver parcial, use a projeção confirmada abaixo.' : ''}
         </p>
       ) : (
         <>
@@ -60,15 +61,16 @@ export default function TaxNextSteps({ year, hasRules, result, pending, missingC
       {expensePending > 0 && <p>{expensePending} pagamento(s) ou devolução(ões) a conferir antes de usar o saldo.{' '}
         {expenseReviewId && <a className="underline" href={`#${expenseReviewId}`}>Revisar despesas</a>}
       </p>}
-      {eligible && <label className="flex min-h-11 items-center gap-2">
-        <input type="checkbox" checked={ready} onChange={e => setConfirmed(e.target.checked ? result : null)} />
+      {eligible && <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl bg-quantum-accentDim p-3 font-medium">
+        <input type="checkbox" className="h-5 w-5 shrink-0 accent-[var(--q-accent)]" checked={ready} onChange={e => setConfirmed(e.target.checked ? result : null)} />
         Conferi os dados do ano e os comprovantes.
       </label>}
-      <p>{ready ? 'Confiança: estimativa baseada nos dados conferidos. ' : 'Completude: conferência pendente. '}
+      <p className="border-t border-quantum-border pt-3 text-quantum-fgMuted">
+        <span className="block font-medium text-quantum-fg">{ready ? 'Dados conferidos' : 'Conferência pendente'}</span>
         {year < currentYear ? 'Ano encerrado. Confira antes de entregar ou retificar.' : 'Revise antes de tomar uma decisão financeira.'}
       </p>
-      <a className="underline" href="https://www.gov.br/receitafederal/pt-br/assuntos/meu-imposto-de-renda/tabelas"
-        target="_blank" rel="noreferrer noopener">Tabelas oficiais da Receita Federal</a>
+      <a className="inline-flex min-h-11 items-center gap-2 font-medium text-quantum-accent underline underline-offset-4" href="https://www.gov.br/receitafederal/pt-br/assuntos/meu-imposto-de-renda/tabelas"
+        target="_blank" rel="noreferrer noopener">Tabelas oficiais da Receita Federal <ExternalLink size={15} aria-hidden="true" /></a>
     </aside>
   );
 }
