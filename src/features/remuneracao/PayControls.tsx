@@ -1,14 +1,12 @@
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 
 export const field = 'mt-1 block min-h-11 w-full rounded-lg border border-quantum-border bg-quantum-card px-3 text-base tabular-nums text-quantum-fg';
 
 export function PayTool({ title, children }: { title: string; children: ReactNode }) {
-  const [open, setOpen] = useState(false);
-  return <details className="min-w-0 border-t border-quantum-border px-4 text-sm [overflow-wrap:anywhere]"
-    onToggle={e => setOpen(e.currentTarget.open)}>
-    <summary className="min-h-11 cursor-pointer py-3 font-semibold text-quantum-accent">{title}</summary>
-    {open && <div className="space-y-3 pb-4">{children}</div>}
-  </details>;
+  return <section className="min-w-0 space-y-3 rounded-2xl border border-quantum-border bg-quantum-card p-4 text-sm [overflow-wrap:anywhere]">
+    <h4 className="text-base font-semibold">{title}</h4>
+    {children}
+  </section>;
 }
 
 export function Amount({ label, value, change }: { label: string; value: string; change: (v: string) => void }) {

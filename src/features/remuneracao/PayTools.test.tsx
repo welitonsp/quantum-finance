@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { expect, it } from 'vitest';
 import type { Centavos } from '../../shared/types/money';
-import PayTools from './PayTools';
+import PayTools, { HistoryInsights } from './PayTools';
 import PayrollImpact from '../ir/PayrollImpact';
 
 const sheet = {
@@ -31,18 +31,34 @@ it('compara o reajuste e o IR mensal sem modificar a folha', async () => {
 
 it('libera a parcela no mês seguinte ao último desconto', async () => {
   render(<PayTools sheet={sheet} />);
-  fireEvent.click(screen.getByText('Quando terminam as parcelas?'));
+  expect(screen.getByText(/Fim de parcelas/).textContent).toContain('02/2027');
+  expect(screen.getByText(/por mês se/).textContent).toContain('100,00');
+  fireEvent.click(screen.getByText('Calendário de parcelas'));
   expect((await screen.findByText(/01\/2027 · libera/)).parentElement?.textContent).toContain('7.200,00');
   expect(screen.getByText(/02\/2027 · libera/).parentElement?.textContent).toContain('7.300,00');
 });
 
 it('mostra o efeito de um extra somente após informar as retenções', async () => {
   render(<PayrollImpact input={{ calendarYear: 2026, taxableIncomeCents: 9600000, withholdingCents: 1440000 }} />);
-  fireEvent.click(screen.getByText(/Quanto sobra de um aumento/));
+
   await screen.findByLabelText('Acréscimo tributável no ano (R$)');
   fill('Acréscimo tributável no ano (R$)', '1000');
   expect(screen.queryByText(/Ganho após previdência/)).toBeNull();
   fill('IR retido adicional (R$)', '200');
   fill('Previdência oficial dedutível adicional (R$)', '0');
   expect(screen.getByText(/Ganho após previdência/).textContent).toContain('725,00');
+});
+
+it('mostra previsão e mudança sem precisar abrir ferramentas', () => {
+  const prior = ['09', '10', '11'].map(m => ({
+    ...sheet, reference: '2026-' + m, items: [
+      { code: '1', description: 'Salário', nature: 'Provento' as const, cents: sheet.gross, quantity: null },
+      { code: '2', description: 'Imposto', nature: 'Desconto' as const, cents: sheet.discounts, quantity: null },
+    ],
+  }));
+  const current = { ...sheet, items: [...prior[0]!.items, ...sheet.items], net: 710000 as Centavos, discounts: 290000 as Centavos };
+  render(<PayTools sheet={current} history={<HistoryInsights current={current} prior={prior} />} />);
+  expect(screen.getByText(/Líquido previsto/).parentElement?.textContent).toContain('7.200,00');
+  expect(screen.getByText(/Novo desconto/).parentElement?.textContent).toContain('-R$');
+  expect(screen.getByRole('button', { name: 'Simular reajuste e extras' }).getAttribute('aria-expanded')).toBe('false');
 });

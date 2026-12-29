@@ -73,7 +73,6 @@ export default function PayslipOverview({ preview, format, history }: {
   format: (value: Centavos) => string;
 }) {
   const slices = payslipSlices(preview);
-  const total = slices.reduce((sum, slice) => sum + slice.cents, 0) || 1;
   const indexed = preview.items.map((item, index) => ({ item, index }));
   const earnings = indexed.filter(({ item }) => item.nature === 'Provento');
   const discounts = indexed.filter(({ item }) => item.nature === 'Desconto');
@@ -85,20 +84,8 @@ export default function PayslipOverview({ preview, format, history }: {
       <p role="status" className="text-sm text-quantum-fgMuted">Totais conferidos até o centavo.</p>
     </header>
     <PayrollSummary net={format(preview.net)} gross={format(preview.gross)} discounts={format(preview.discounts)} />
-    <div className={`${moduleCard} pt-4`}>
-      <div aria-hidden="true" className="mx-4 flex h-2.5 overflow-hidden rounded-full bg-quantum-bgSecondary sm:mx-5">
-        {slices.map(slice => <span key={slice.label} className="block h-full"
-          style={{ width: `${(slice.cents / total) * 100}%`, background: slice.color }} />)}
-      </div>
-      <ul aria-label="Do bruto ao líquido" className="flex flex-wrap gap-x-4 gap-y-1 px-4 pb-5 pt-2 text-xs lg:text-sm text-quantum-fgMuted sm:px-5">
-        {slices.map(slice => <li key={slice.label} className="flex items-center gap-1.5">
-          <span aria-hidden="true" className="inline-block h-2 w-2 rounded-full" style={{ background: slice.color }} />
-          {slice.label} {Math.round((slice.cents / total) * 100)}%
-        </li>)}
-      </ul>
-    </div>
-    <PayFlow slices={slices} gross={preview.gross} />
-    <PayTools sheet={preview} history={history} />
+    <PayTools key={preview.reference} sheet={preview} history={history}
+      flow={<PayFlow slices={slices} gross={preview.gross} />} />
     <div role="group" aria-label="Rubricas conferidas" className="grid grid-cols-1 gap-4 lg:grid-cols-2">
       <RubricTable title="Vencimentos" rows={earnings} total={preview.gross} tone="earning" format={format} />
       <RubricTable title="Descontos" rows={discounts} total={preview.discounts} tone="discount" format={format} />

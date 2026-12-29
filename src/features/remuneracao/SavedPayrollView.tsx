@@ -95,11 +95,20 @@ function SavedDetails({ uid, records, mode, sources, previous, prior = [], onOpe
   const data = result.value;
   return 'payroll' in data
     ? <>
+      <section className="rounded-2xl border border-quantum-border bg-quantum-card p-4">
       <p className="text-sm">
         {data.present.size} de 12 competências salvas em {data.payroll.year} · {records[0]?.label}.
         {data.present.size < 12 && ' Meses sem folha: ' + ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
           .filter((_, i) => !data.present.has(i)).join(', ') + '.'}
       </p>
+      <div aria-hidden="true" className="mt-3 grid grid-cols-6 gap-2 text-center text-xs sm:grid-cols-12">
+        {['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'].map((name, i) =>
+          <div key={name} className={data.present.has(i) ? 'font-semibold text-quantum-accent' : 'text-quantum-fgMuted'}>
+            <span className={'mb-1 block h-2 rounded-full ' + (data.present.has(i) ? 'bg-quantum-accent' : 'border border-dashed border-quantum-fgMuted')} />
+            {name}
+          </div>)}
+      </div>
+      </section>
       <AnnualOverview payroll={data.payroll} present={data.present} format={formatBRL} />
       <SavedYearReview data={data} sources={sources} open={onOpenInIR} />
     </>
