@@ -59,37 +59,39 @@ export default function IRPage({ uid }: Props) {
 
   return (
     <div className="w-full min-w-0 space-y-5 sm:space-y-6">
-      <ModuleHeader
-        title="Imposto de Renda"
-        icon={FileText}
-      />
-      <nav aria-label="Seções do Imposto de Renda" className="grid min-w-0 grid-cols-2 gap-2">
-        {SECTIONS.map(({ id, label, icon: Icon }) => (
-          <button
-            key={id}
-            type="button"
-            aria-pressed={section === id}
-            aria-controls={`ir-${id}`}
-            onClick={() => setSection(id)}
-            className={`flex min-h-12 min-w-0 items-center gap-2 rounded-xl border px-3 py-2 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-quantum-accent sm:px-4 ${
-              section === id
-                ? 'border-quantum-accent bg-quantum-accentDim text-quantum-fg'
-                : 'border-quantum-border bg-quantum-card text-quantum-fg hover:bg-quantum-cardHover'
-            }`}
-          >
-            <Icon className="hidden h-5 w-5 shrink-0 text-quantum-accent sm:block" aria-hidden="true" />
-            <span className="min-w-0">
-              <span className="block text-sm font-semibold lg:text-base">{label}</span>
-            </span>
-          </button>
-        ))}
-      </nav>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <ModuleHeader title="Imposto de Renda" icon={FileText} iconClassName="text-quantum-accent" />
+        <nav aria-label="Seções do Imposto de Renda" className="grid w-full min-w-0 grid-cols-2 gap-1 rounded-2xl border border-quantum-border bg-quantum-card p-1 sm:w-auto sm:grid-cols-[auto_auto]">
+          {SECTIONS.map(({ id, label, icon: Icon }) => (
+            <button
+              key={id}
+              type="button"
+              aria-label={label}
+              aria-pressed={section === id}
+              aria-controls={`ir-${id}`}
+              onClick={() => setSection(id)}
+              className={`flex min-h-11 items-center justify-center gap-2 rounded-xl px-2 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-quantum-accent sm:px-4 ${
+                section === id
+                  ? 'bg-quantum-accent text-[var(--q-on-accent)]'
+                  : 'text-quantum-fgMuted hover:bg-quantum-cardHover'
+              }`}
+            >
+              <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span className="sm:hidden">{id === 'planning' ? 'Simulação' : 'Informe'}</span>
+              <span className="hidden sm:inline">{label}</span>
+            </button>
+          ))}
+        </nav>
+      </div>
 
       <div id="ir-planning" className="space-y-4" hidden={section !== 'planning'}>
-        <IncomeReview payroll={payrollPrefill ?? undefined} />
-        <HousingLoanReview />
         <AnnualAdjustmentPanel syncDependents history={{ transactions, loading, error, reload }} uid={uid} {...(payrollPrefill ? { prefill: payrollPrefill } : {})} />
-        <SourceReadings />
+        <section aria-label="Conferências complementares" className="space-y-2 pt-2">
+          <h2 className="text-base font-semibold text-quantum-fg">Conferências complementares</h2>
+          <IncomeReview payroll={payrollPrefill ?? undefined} />
+          <HousingLoanReview />
+          <SourceReadings />
+        </section>
       </div>
 
       <section id="ir-report" aria-labelledby="informe-ir-titulo" hidden={section !== 'report'} className="min-w-0 space-y-4">

@@ -14,6 +14,16 @@ const type = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
 
 describe('AnnualAdjustmentPanel', () => {
+  it('orienta o início sem exibir saldo fictício e dá acesso ao resumo após preencher', () => {
+    render(<AnnualAdjustmentPanel />);
+    expect(screen.getByRole('heading', { name: 'Vou pagar ou receber?' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Voltar ao resumo' })).not.toBeInTheDocument();
+    type('Rendimentos tributáveis no ano (sem o 13º)', '72.000,00');
+    expect(screen.queryByText('Vou pagar ou receber?')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Voltar ao resumo' }));
+    expect(document.activeElement).toContainElement(screen.getByText('Imposto devido no ano'));
+  });
+
   it('reinicia os dados e a confirmação do consultor ao trocar de titular', () => {
     const label = 'Rendimentos tributáveis no ano (sem o 13º)';
     const confirmation = 'Conferi os dados do ano e os comprovantes.';

@@ -5,7 +5,7 @@ import DependentCount from './DependentCount';
 import FamilyReview, { type ConfirmedExpenses } from './FamilyReview';
 import type { AllTransactionsState } from '../../hooks/useAllTransactions';
 import { useCallback, useEffect, useId, useMemo, useState, type ReactNode } from 'react';
-import { Calculator, ChevronDown, ChevronUp } from 'lucide-react';
+import { CalendarDays, ChevronDown, ChevronUp, FileCheck2 } from 'lucide-react';
 import { formatBRL } from '../../shared/types/money';
 import { parseBRLToCents } from '../transactions/transactionGroupUtils';
 import { computeAnnualAdjustment, type AnnualInput, type AnnualResult, type AnnualOption } from './tax/taxEngine';
@@ -227,54 +227,63 @@ function AnnualForm({ history, prefill, uid = '', syncDependents = false, calend
   const visibleErrors = parsed.errors.filter(label => label !== 'Número de dependentes');
   const depCount = parsed.input.dependents ?? 0;
 
-  const input = 'mt-1 block w-full min-h-11 rounded-lg border border-[var(--q-input-border)] bg-quantum-card px-3 py-2 text-sm text-quantum-fg focus:ring-2 focus:ring-quantum-accent focus:outline-none';
+  const input = 'mt-1 block w-full min-h-11 rounded-lg border border-[var(--q-input-border)] bg-quantum-card px-3 py-2 text-base text-quantum-fg focus:ring-2 focus:ring-quantum-accent focus:outline-none';
   const moneyInput = (field: MoneyField) => (
-    <label key={field} className="block text-sm text-quantum-fgMuted">
+    <label key={field} className="flex min-w-0 flex-col justify-end gap-1 text-sm font-medium text-quantum-fg">
       {LABELS[field]}
       <input
-        inputMode="decimal" autoComplete="off" placeholder="0,00" className={input}
+        inputMode="decimal" autoComplete="off" placeholder="0,00" className={`${input} tabular-nums`}
         value={fields[field]} onChange={e => setFields(f => ({ ...f, [field]: e.target.value }))}
       />
     </label>
   );
 
   return (
-    <section aria-labelledby={title} className="space-y-4 rounded-xl border border-quantum-border bg-quantum-card p-4 sm:p-5 lg:p-6">
-      <header className="flex items-start gap-3">
-        <Calculator className="mt-0.5 h-5 w-5 flex-shrink-0 text-quantum-accent" aria-hidden="true" />
-        <div>
-          <h2 id={title} className="text-lg font-semibold text-quantum-fg lg:text-xl">Ajuste anual {calendarYear} (declaração de {calendarYear + 1})</h2>
-          <details className="text-sm text-quantum-fgMuted">
-            <summary className="min-h-11 cursor-pointer py-3 font-medium text-quantum-accent">Como funciona</summary>
-            <p className="max-w-prose pb-2">
-              {hasRules && `Comparamos a declaração completa e a simplificada pelas regras de ${calendarYear}. `}
-              Confira o resultado com o informe e o programa da Receita. A simulação não cria lançamentos.
-              Só a quantidade de dependentes pode ser salva na conta. As marcações do extrato valem só nesta tela. Confira data, beneficiário, comprovante e reembolsos.
-            </p>
-          </details>
-          <label className="mt-1 block max-w-xs text-sm text-quantum-fgMuted">
-            Ano dos rendimentos
+    <section aria-labelledby={title} className="min-w-0 space-y-4 text-quantum-fg">
+      <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+        <div className="min-w-0">
+          <h2 id={title} className="text-xl font-semibold tracking-tight sm:text-2xl">
+            Ajuste anual {calendarYear} <span className="block text-sm font-normal tracking-normal text-quantum-fgMuted">(declaração de {calendarYear + 1})</span>
+          </h2>
+          {prefill && <p className="mt-1 text-sm text-quantum-accent">Confira os valores preenchidos pela ficha anual.</p>}
+        </div>
+        <div className="w-full min-w-0 sm:w-auto">
+          <label className="block text-sm font-medium">
+            <span className="flex items-center gap-2"><CalendarDays aria-hidden="true" size={16} /> Ano dos rendimentos</span>
             <select aria-describedby={`${title}-ano`} className={input} value={calendarYear} onChange={e => onYearChange(Number(e.target.value))}>
               {years.map(y => <option key={y} value={y}>{y} (declaração de {y + 1})</option>)}
             </select>
           </label>
           <p id={`${title}-ano`} className="mt-1 text-xs text-quantum-fgMuted">Trocar o ano começa uma simulação nova.</p>
-          {prefill && <p className="mt-1 text-sm text-quantum-accent">Confira os valores preenchidos pela ficha anual.</p>}
         </div>
       </header>
 
-      <TaxNextSteps
-        key={expensePending > 0 ? 'despesas-pendentes' : 'despesas-conferidas'}
-        year={calendarYear}
-        hasRules={hasRules}
-        result={result}
-        input={parsed.input}
-        missingCount={new Set(missing).size}
-        detailsId={`${title}-pendencias`}
-        expensePending={expensePending}
-        expenseReviewId={`${title}-despesas`}
-        pending={partial || Boolean(prefill?.incompleteYear) || visibleErrors.length > 0}
-      />
+      {hasRules && !result && !prefill && !visibleErrors.length && !showHighIncome && (
+        <div className="flex items-center gap-4 rounded-2xl bg-quantum-accentDim p-4 sm:p-5">
+          <FileCheck2 className="hidden shrink-0 text-quantum-accent sm:block" size={36} aria-hidden="true" />
+          <div>
+            <h3 className="font-semibold">Vou pagar ou receber?</h3>
+            <p className="mt-1 text-sm">Comece pelo informe de rendimentos. Preencha a renda do ano e o imposto retido para ver a estimativa aqui.</p>
+          </div>
+        </div>
+      )}
+
+      {result && result.best && result.complete && result.simplified && (
+        <div id={`${title}-saldo`} tabIndex={-1} aria-live="polite" className="scroll-mt-24 rounded-2xl border border-quantum-border bg-quantum-card p-4 sm:p-6">
+          {prefill?.incompleteYear ? (
+            <p className="text-sm font-medium">Ficha incompleta. Confira os meses pendentes antes de estimar quanto vai pagar ou receber. Os meses ausentes não foram projetados.</p>
+          ) : (
+          <div className="grid grid-cols-2 items-center gap-x-4 gap-y-4 sm:grid-cols-[1.4fr_1fr_1fr]">
+            {result.projectedRefundCents > 0
+              ? <Figure main label="Restituição estimada" value={formatBRL(result.projectedRefundCents)} tone="good" />
+              : <Figure main label="Imposto a pagar estimado" value={formatBRL(result.projectedTaxDueCents)} tone={result.projectedTaxDueCents > 0 ? 'bad' : 'neutral'} />}
+            <Figure label="Imposto devido no ano" value={formatBRL(totalTax(result.best))} />
+            <Figure label="Já pago (retido e antecipado)" value={formatBRL(result.eligibleWithholdingCents + result.eligiblePrepaymentsCents + (minimum ? minimum.additionalCents - minimum.balanceCents : 0))} />
+          </div>
+          )}
+          {partial && <p className="mt-2 text-sm text-[var(--q-badge-warning-fg)]"><span>Resultado parcial.</span> Veja as pendências no passo 4.</p>}
+        </div>
+      )}
 
       {visibleErrors.length > 0 && (
         <p role="alert" className="text-sm text-[var(--q-badge-danger-fg)]">
@@ -343,45 +352,52 @@ function AnnualForm({ history, prefill, uid = '', syncDependents = false, calend
         </fieldset>
       )}
 
-      {result && result.best && result.complete && result.simplified && (
-        <div aria-live="polite" className="sticky -top-3 z-10 rounded-xl border border-quantum-border bg-quantum-card p-3 shadow-sm lg:p-4">
-          {prefill?.incompleteYear ? (
-            <p className="text-sm font-medium">Ficha incompleta. Confira os meses pendentes antes de estimar quanto vai pagar ou receber. Os meses ausentes não foram projetados.</p>
-          ) : (
-          <div className="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3">
-            {result.projectedRefundCents > 0
-              ? <Figure main label="Restituição estimada" value={formatBRL(result.projectedRefundCents)} tone="good" />
-              : <Figure main label="Imposto a pagar estimado" value={formatBRL(result.projectedTaxDueCents)} tone={result.projectedTaxDueCents > 0 ? 'bad' : 'neutral'} />}
-            <Figure label="Imposto devido no ano" value={formatBRL(totalTax(result.best))} />
-            <Figure label="Já pago (retido e antecipado)" value={formatBRL(result.eligibleWithholdingCents + result.eligiblePrepaymentsCents + (minimum ? minimum.additionalCents - minimum.balanceCents : 0))} />
-          </div>
-          )}
-          {partial && <p className="mt-2 text-sm text-[var(--q-badge-warning-fg)]"><span>Resultado parcial.</span> Veja as pendências no passo 4.</p>}
-        </div>
-      )}
-
       {prefill?.incompleteYear && prefill.forecastHistory && prefill.forecastHistory.length > 0 && result?.status === 'complete' &&
         !extraPayers.length && !parsed.input.retirement65 && !parsed.input.highIncome &&
         <PayrollScenario key={JSON.stringify([prefill.forecastHistory, parsed.input])} rows={prefill.forecastHistory}
           current={parsed.input} inputClass={input} />}
 
-      <Step number={1} title="Renda e imposto já pago" hint="Use os totais do ano do informe de rendimentos de cada fonte" open>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {(['taxable', 'withholding', 'official'] as const).map(moneyInput)}
-        </div>
-        {(parsed.input.officialPensionCents ?? 0) > 0 && (
-          <details className="text-sm">
-            <summary className="min-h-11 cursor-pointer py-3 font-medium">Conferir descontos de previdência e SPSM</summary>
-            <p>Compare {formatBRL(parsed.input.officialPensionCents ?? 0)} com os informes de todas as fontes. Separe saúde, previdência complementar e parcelas do 13º antes de ajustar o total.</p>
-            <p>Se houver SPSM, peça a discriminação do custeio de inatividade e pensões. A orientação mensal não confirma o tratamento anual nem a elegibilidade ao PGBL. Revise antes de usar a estimativa.</p>
-            <a className="underline" href="https://normas.receita.fazenda.gov.br/sijut2consulta/anexoOutros.action?idArquivoBinario=73582" target="_blank" rel="noopener noreferrer">Receita Federal · SC Cosit 101/2024</a>
+      <div className="grid min-w-0 items-stretch gap-4 xl:grid-cols-[minmax(0,1fr)_19rem]">
+        <Step number={1} title="Renda e imposto já pago" hint="Use os totais do ano do informe de rendimentos de cada fonte" open>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            {(['taxable', 'withholding', 'official'] as const).map(moneyInput)}
+          </div>
+          {(parsed.input.officialPensionCents ?? 0) > 0 && (
+            <details className="text-sm">
+              <summary className="min-h-11 cursor-pointer py-3 font-medium">Conferir descontos de previdência e SPSM</summary>
+              <p>Compare {formatBRL(parsed.input.officialPensionCents ?? 0)} com os informes de todas as fontes. Separe saúde, previdência complementar e parcelas do 13º antes de ajustar o total.</p>
+              <p>Se houver SPSM, peça a discriminação do custeio de inatividade e pensões. A orientação mensal não confirma o tratamento anual nem a elegibilidade ao PGBL. Revise antes de usar a estimativa.</p>
+              <a className="underline" href="https://normas.receita.fazenda.gov.br/sijut2consulta/anexoOutros.action?idArquivoBinario=73582" target="_blank" rel="noopener noreferrer">Receita Federal · SC Cosit 101/2024</a>
+            </details>
+          )}
+          <ExtraPayers payers={extraPayers} onChange={setExtraPayers} totals={parsed.totals} inputClass={input} />
+          <IncomeStatements year={calendarYear} payers={parsed.payers} canAdd={canAddPayer(extraPayers.length)} onUse={applyStatement} />
+        </Step>
+        <div className="min-w-0 rounded-2xl border border-quantum-border bg-quantum-card">
+          <TaxNextSteps
+            key={expensePending > 0 ? 'despesas-pendentes' : 'despesas-conferidas'}
+            year={calendarYear}
+            hasRules={hasRules}
+            result={result}
+            input={parsed.input}
+            missingCount={new Set(missing).size}
+            detailsId={`${title}-pendencias`}
+            expensePending={expensePending}
+            expenseReviewId={`${title}-despesas`}
+            pending={partial || Boolean(prefill?.incompleteYear) || visibleErrors.length > 0}
+          />
+          <details className="border-t border-quantum-border px-4 text-sm">
+            <summary className="min-h-11 cursor-pointer py-3 font-medium">Como funciona</summary>
+            <p className="max-w-prose pb-4 leading-relaxed text-quantum-fgMuted">
+              {hasRules && `Comparamos a declaração completa e a simplificada pelas regras de ${calendarYear}. `}
+              Confira o resultado com o informe e o programa da Receita. A simulação não cria lançamentos.
+              Só a quantidade de dependentes pode ser salva na conta. As marcações do extrato valem só nesta tela. Confira data, beneficiário, comprovante e reembolsos.
+            </p>
           </details>
-        )}
-        <ExtraPayers payers={extraPayers} onChange={setExtraPayers} totals={parsed.totals} inputClass={input} />
-        <IncomeStatements year={calendarYear} payers={parsed.payers} canAdd={canAddPayer(extraPayers.length)} onUse={applyStatement} />
-      </Step>
+        </div>
+      </div>
 
-      <Step id={`${title}-despesas`} number={2} title="Dependentes e despesas médicas" hint="Quantidade de dependentes, saúde e conferência do extrato" open>
+      <Step id={`${title}-despesas`} number={2} title="Dependentes e despesas médicas" hint="Confira dependentes, MEI, despesas de saúde e reembolsos" open>
         <DependentCount uid={uid} year={calendarYear} value={dependents} change={setDependents} sync={sync} />
         {(calendarYear === 2026 || calendarYear === 2027) && <MeiContributionPlan key={calendarYear} year={calendarYear} />}
         {moneyInput('health')}
@@ -389,7 +405,7 @@ function AnnualForm({ history, prefill, uid = '', syncDependents = false, calend
           dependents={depCount} onPending={reportExpenseReview} payrollHealth={prefill?.input.healthCents ?? 0} {...(hasRules ? { onConfirmed: applyBankReview } : {})} />}
       </Step>
 
-      <Step number={3} title="Outras deduções, 13º e pagamentos antecipados" hint="Previdência complementar, pensão, 65 anos e instrução" open={optionalOpen}>
+      <Step number={3} title="Outras deduções, 13º e pagamentos antecipados" hint="Previdência complementar, pensão, educação e isenção aos 65 anos" open={optionalOpen}>
         <p className="mt-2 text-sm text-quantum-fgMuted">{calendarYear >= 2026 ? 'Outros rendimentos e o 13º só contam para a tributação mínima de altas rendas, acima de R$ 600.000,00 no ano.' : 'Outros rendimentos e o 13º não mudam o ajuste anual.'} Não repita valores incluídos nos tributáveis.{extraPayers.length > 0 && ' O 13º abaixo é só da Fonte 1.'}</p>
         <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
           {(['alimony', 'private', 'prepayments', 'otherIncome', 'decimo', 'decimoWithholding'] as const).map(moneyInput)}
@@ -430,7 +446,7 @@ function AnnualForm({ history, prefill, uid = '', syncDependents = false, calend
             <label key={i} className="block text-sm text-quantum-fgMuted">
               {i === 0 ? 'Titular' : `Dependente ${i}`}
               <input
-                inputMode="decimal" placeholder="0,00" className={input} value={education[i] ?? ''}
+                inputMode="decimal" placeholder="0,00" className={`${input} tabular-nums`} value={education[i] ?? ''}
                 onChange={e => setEducation(list => { const next = [...list]; next[i] = e.target.value; return next; })}
               />
             </label>
@@ -438,6 +454,12 @@ function AnnualForm({ history, prefill, uid = '', syncDependents = false, calend
         </div>
       </fieldset>
       </Step>
+
+      {result?.best && result.complete && result.simplified && (
+        <button type="button" onClick={() => document.getElementById(`${title}-saldo`)?.focus()} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-quantum-accent px-4 text-sm font-semibold text-[var(--q-on-accent)] xl:hidden">
+          <ChevronUp aria-hidden="true" size={18} /> Voltar ao resumo
+        </button>
+      )}
 
       {result && result.best && result.complete && result.simplified && (
         <Step id={`${title}-pendencias`} number={4} title="Detalhes do resultado" hint="Completa ou simplificada, pendências, memória de cálculo e guia" open={false}>
@@ -505,10 +527,12 @@ function Step({ id, number, title, hint, open, children }: {
   id?: string; number: number; title: string; hint?: string; open: boolean; children: ReactNode;
 }) {
   return (
-    <details open={open} className="rounded-xl border border-quantum-border px-4">
-      <summary id={id} className="min-h-11 cursor-pointer py-3 text-sm font-semibold text-quantum-fg">
-        {number}. {title}
-        {hint && <span className="block text-xs font-normal text-quantum-fgMuted">{hint}</span>}
+    <details open={open} className="group/step min-w-0 rounded-2xl border border-quantum-border bg-quantum-card px-4 sm:px-5">
+      <summary id={id} className="relative min-h-14 scroll-mt-24 cursor-pointer list-none py-4 pl-11 pr-6 text-base font-semibold text-quantum-fg [&::-webkit-details-marker]:hidden">
+        <span className="absolute left-0 top-4 grid h-8 w-8 place-items-center rounded-full bg-quantum-accentDim text-sm text-quantum-accent">{number}.</span>{' '}
+        {title}
+        {hint && <span className="mt-1 block text-sm font-normal text-quantum-fgMuted">{hint}</span>}
+        <ChevronDown aria-hidden="true" className="absolute right-0 top-5 h-5 w-5 text-quantum-fgMuted group-open/step:rotate-180" />
       </summary>
       <div className="space-y-3 pb-4">{children}</div>
     </details>
@@ -520,7 +544,7 @@ function Figure({ label, value, tone = 'neutral', main = false }: {
 }) {
   const color = tone === 'good' ? 'text-quantum-accent' : tone === 'bad' ? 'text-[var(--q-badge-danger-fg)]' : 'text-quantum-fg';
   return (
-    <div className={main ? 'col-span-2 sm:col-span-1' : ''}>
+    <div className={main ? 'col-span-2 min-w-0 border-b border-quantum-border pb-3 sm:col-span-1 sm:border-b-0 sm:border-r sm:pb-0 sm:pr-3' : 'min-w-0'}>
       <p className="text-xs text-quantum-fgMuted">{label}</p>
       <p className={`break-words font-semibold tabular-nums ${main ? 'text-2xl lg:text-3xl' : 'text-sm sm:text-lg'} ${color}`}>{value}</p>
     </div>
