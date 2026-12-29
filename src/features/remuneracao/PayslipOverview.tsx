@@ -1,3 +1,4 @@
+import PayFlow from './PayFlow';
 import type { ReactNode } from 'react';
 import PayTools from './PayTools';
 import { monthLabel } from './payrollDisplay';
@@ -96,6 +97,7 @@ export default function PayslipOverview({ preview, format, history }: {
         </li>)}
       </ul>
     </div>
+    <PayFlow slices={slices} gross={preview.gross} />
     <PayTools sheet={preview} history={history} />
     <div role="group" aria-label="Rubricas conferidas" className="grid grid-cols-1 gap-4 lg:grid-cols-2">
       <RubricTable title="Vencimentos" rows={earnings} total={preview.gross} tone="earning" format={format} />

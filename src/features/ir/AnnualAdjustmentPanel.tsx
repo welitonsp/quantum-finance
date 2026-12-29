@@ -1,3 +1,4 @@
+import PayrollImpact from './PayrollImpact';
 import './annualLayout.css';
 import PayrollScenario from './PayrollScenario';
 import MemoryDownload from './MemoryDownload';
@@ -538,6 +539,7 @@ function AnnualForm({ history, prefill, onReport, onImport, uid = '', syncDepend
                 </div>
               )}
               {!partial && <>
+                {!prefill?.incompleteYear && !visibleErrors.length && <PayrollImpact input={parsed.input} />}
                 <TaxPlanningPanel input={parsed.input} />
                 {!bank?.count ? <FilingGuidePanel input={parsed.input} result={result} payers={parsed.payers} /> :
                   <p className="text-xs text-quantum-fgMuted">Os pagamentos do extrato entram apenas na simulação. Use os comprovantes e informes para preencher a declaração.</p>}

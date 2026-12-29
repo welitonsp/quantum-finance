@@ -1,26 +1,12 @@
+import MonthlyImpact from './MonthlyImpact';
+import { Amount, PayTool, field } from './PayControls';
 import { useState, type ReactNode } from 'react';
 import { formatBRL as brl } from '../../shared/types/money';
 import type { RhnetPreview } from './readRhnetPayslip';
 import { monthLabel } from './payrollDisplay';
 import { inspectPay, installmentPlan, moneyInput, monthAfter, salaryScenario } from './payInsights';
 
-const field = 'mt-1 block min-h-11 w-full rounded-lg border border-quantum-border bg-quantum-card px-3 text-base tabular-nums text-quantum-fg';
 const signed = (v: number) => (v > 0 ? '+' : '') + brl(v);
-
-export function PayTool({ title, children }: { title: string; children: ReactNode }) {
-  const [open, setOpen] = useState(false);
-  return <details className="min-w-0 border-t border-quantum-border px-4 text-sm [overflow-wrap:anywhere]"
-    onToggle={e => setOpen(e.currentTarget.open)}>
-    <summary className="min-h-11 cursor-pointer py-3 font-semibold text-quantum-accent">{title}</summary>
-    {open && <div className="space-y-3 pb-4">{children}</div>}
-  </details>;
-}
-
-export function Amount({ label, value, change }: { label: string; value: string; change: (v: string) => void }) {
-  return <label className="block min-w-0">{label}
-    <input className={field} inputMode="decimal" placeholder="0,00" value={value} onChange={e => change(e.currentTarget.value)} />
-  </label>;
-}
 
 export function HistoryInsights({ current, prior }: { current: RhnetPreview; prior: RhnetPreview[] }) {
   const [months, setMonths] = useState(6);
@@ -79,6 +65,7 @@ function Raise({ sheet }: { sheet: RhnetPreview }) {
     {!result ? <p>Revise a base, os valores e o percentual. Use vírgula para decimais.</p> :
       <p className="rounded-xl bg-quantum-accentDim p-3">Aumento bruto {brl(result.raise)} · Variação {signed(result.delta)} · <strong>Líquido do cenário {brl(result.net)}</strong></p>}
     <p>Simulação de uma folha. Campos vazios valem zero. Informe os descontos adicionais, inclusive os de férias e 13º. Não calculamos automaticamente alíquotas militares.</p>
+    {result && result.raise > 0 && <MonthlyImpact year={Number(sheet.reference.slice(0, 4))} raise={result.raise} gross={sheet.gross} />}
   </>;
 }
 
