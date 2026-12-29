@@ -63,7 +63,14 @@ function ReviewSession({ history, uid, year, dependents, payrollHealth, onPendin
   const suggested = suggestPeople(checks, review, people);
   const reviewed = rows.filter(row => row.reversal ? !unresolved.includes(row) : review.get(row.id)).length;
   const pendingCount = ready
-    ? unresolved.length + rows.filter(row => !row.reversal && (!review.get(row.id) || items.get(row.id)?.issue)).length
+    ? unresolved.length + rows.filter(row => {
+      if (row.reversal) return false;
+      const selection = review.get(row.id);
+      if (!selection) return true;
+      if (!people.includes(selection)) return false;
+      const item = items.get(row.id);
+      return !item || Boolean(item.issue);
+    }).length
     : 0;
   useLayoutEffect(() => { onPending?.(pendingCount); }, [onPending, pendingCount]);
   function unlinkConfirmation(id: string) {

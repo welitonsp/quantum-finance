@@ -39,12 +39,14 @@ describe('Conferência familiar', () => {
     fireEvent.change(select, { target: { value: 'Já consta na folha ou no ajuste' } });
     expect(screen.queryByText(/Dependente 1 · Saúde/)).toBeNull();
   });
-  it('não soma duplicatas mesmo se atribuídas', () => {
-    render(<FamilyReview {...props} history={{ ...props.history, transactions: [tx, { ...tx, id: 'b' }] }} />);
+  it('mantém duplicatas pendentes até a exclusão explícita, mesmo se atribuídas', () => {
+    const onPending = vi.fn();
+    render(<FamilyReview {...props} onPending={onPending} history={{ ...props.history, transactions: [tx, { ...tx, id: 'b' }] }} />);
     fireEvent.click(screen.getByText(/Conferir saúde/));
     for (const field of screen.getAllByRole('combobox')) fireEvent.change(field, { target: { value: 'Titular' } });
     expect(screen.getAllByText(/Possível duplicidade/)).toHaveLength(2);
     expect(screen.queryByRole('checkbox')).toBeNull();
+    expect(onPending).toHaveBeenLastCalledWith(2);
   });
   it('distingue falha de histórico vazio', () => {
     render(<FamilyReview {...props} history={{ ...props.history, error: true }} />);
