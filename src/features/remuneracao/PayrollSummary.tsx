@@ -15,7 +15,7 @@ export default function PayrollSummary({ net, gross, discounts, percentage, part
   return <div className="payroll-summary min-w-0">
     <dl className="grid gap-3 text-sm font-medium">
       <div className="relative isolate overflow-hidden rounded-2xl bg-[#103f33] text-white">
-        <svg aria-hidden="true" viewBox="0 0 200 180" className="pointer-events-none absolute -right-4 top-0 -z-10 h-full text-[#78d9ac]/20" fill="none" stroke="currentColor">
+        <svg aria-hidden="true" viewBox="0 0 200 180" className="pointer-events-none absolute right-0 top-0 -z-10 h-full max-w-full text-[#78d9ac]/20" fill="none" stroke="currentColor">
           {[36, 49, 62, 75, 88, 101, 114, 127, 140, 153].map(r => <circle key={r} cx="186" cy="16" r={r} />)}
         </svg>
         <dt className="text-[#d0e8dc]"><Wallet size={18} aria-hidden="true" />
