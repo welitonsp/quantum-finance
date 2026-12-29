@@ -1,5 +1,6 @@
 import PayrollSummary from './PayrollSummary';
-import { useId, useState } from 'react';
+import { groupAnnualRubrics } from './annualRubrics';
+import { useId, useMemo, useState } from 'react';
 import { fromCentavos, type Centavos } from '../../shared/types/money';
 import AnnualEarningsCompositionPanel from './AnnualEarningsCompositionPanel';
 import AnnualPayrollComparison from './AnnualPayrollComparison';
@@ -14,8 +15,7 @@ const plain = (cents: Centavos) => plainNumber.format(fromCentavos(cents));
 
 type Filter = 'all' | 'Provento' | 'Desconto';
 type Rubric = AnnualPayroll['rubrics'][number];
-const rubricKey = (r: Rubric, index: number) => `${r.nature}:${r.code}:${index}`;
-const isEmpty = (r: Rubric) => r.months.every(v => v === null || v === undefined);
+type Highlight = { month: number } | { row: string } | null;
 
 function Change({ value, previous }: { value: Centavos | null | undefined; previous: Centavos | null | undefined }) {
   const now = value ?? 0;
@@ -54,16 +54,15 @@ export function AnnualOverview({ payroll, format, present }: {
   const [query, setQuery] = useState('');
   const [showChanges, setShowChanges] = useState(false);
   const [hideEmpty, setHideEmpty] = useState(true);
-  const [month, setMonth] = useState<number | null>(null);
-  const [selected, setSelected] = useState<string | null>(null);
+  const [highlight, setHighlight] = useState<Highlight>(null);
+  const month = highlight && 'month' in highlight ? highlight.month : null;
+  const selected = highlight && 'row' in highlight ? highlight.row : null;
   const { gross, discounts, net } = payroll.totals;
-  const needle = query.trim().toLocaleLowerCase('pt-BR');
-
-  const rubrics = payroll.rubrics.map((r, index) => ({ r, key: rubricKey(r, index) }));
-  const visible = (nature: Rubric['nature']) => rubrics.filter(({ r }) => r.nature === nature &&
-    (!hideEmpty || !isEmpty(r)) &&
-    (!needle || r.description.toLocaleLowerCase('pt-BR').includes(needle) || r.code.includes(needle)));
-  const picked = rubrics.find(({ key }) => key === selected)?.r ?? null;
+  const groups = useMemo(() => groupAnnualRubrics(payroll.rubrics, query, hideEmpty), [payroll.rubrics, query, hideEmpty]);
+  const picked = selected
+    ? groups.Provento.find(row => row.key === selected)?.r ?? groups.Desconto.find(row => row.key === selected)?.r
+    : null;
+  const clearRow = () => { if (selected) setHighlight(null); };
   const cellTone = (index: number) => month === index ? 'bg-quantum-goldDim' : '';
 
   const header = <thead>
@@ -71,19 +70,19 @@ export function AnnualOverview({ payroll, format, present }: {
       <th scope="col" className="sticky left-0 top-0 z-30 min-w-[132px] bg-quantum-card px-3 py-2 text-left font-normal sm:min-w-[200px]">Rubrica</th>
       {annualMonths.map((label, i) => <th key={label} scope="col"
         className={`sticky top-0 z-20 bg-quantum-card p-0 text-right font-normal ${month === i ? 'text-quantum-fg shadow-[inset_0_-2px_0_rgb(var(--q-accent-rgb))]' : ''}`}>
-        <button type="button" aria-pressed={month === i} onClick={() => { setSelected(null); setMonth(month === i ? null : i); }}
+        <button type="button" aria-pressed={month === i} onClick={() => setHighlight(month === i ? null : { month: i })}
           className="min-h-11 w-full px-3 text-right hover:text-quantum-fg">{label}</button>
       </th>)}
       <th scope="col" className="sticky top-0 z-20 border-l border-quantum-border bg-quantum-card px-3 py-2 text-right font-normal">Total</th>
     </tr>
   </thead>;
 
-  const rubricRows = (nature: Rubric['nature']) => visible(nature).map(({ r, key }) => {
+  const rubricRows = (nature: Rubric['nature']) => groups[nature].map(({ r, key }) => {
     const on = selected === key;
     const rowTone = on ? 'bg-quantum-goldDim' : 'bg-quantum-card';
     return <tr key={key} className="border-t border-quantum-border">
       <th scope="row" className={`sticky left-0 z-10 p-0 text-left font-normal ${rowTone}`}>
-        <button type="button" aria-pressed={on} onClick={() => { setMonth(null); setSelected(on ? null : key); }}
+        <button type="button" aria-pressed={on} onClick={() => setHighlight(on ? null : { row: key })}
           className="min-h-11 w-full px-3 py-2 text-left hover:text-quantum-accent">
           <span className="block text-xs tabular-nums text-quantum-fgMuted">{r.code}</span>
           <span className="block whitespace-normal">{r.description}</span>
@@ -111,7 +110,7 @@ export function AnnualOverview({ payroll, format, present }: {
   </tr>;
 
   const filterButton = (value: Filter, label: string) => <button type="button" aria-pressed={filter === value}
-    onClick={() => { setFilter(value); setSelected(null); }}
+    onClick={() => { setFilter(value); clearRow(); }}
     className={`min-h-11 rounded-[10px] border px-3 text-sm ${filter === value ? 'border-quantum-accent bg-quantum-accent text-[var(--q-on-accent)]' : 'border-quantum-border bg-quantum-card'}`}>{label}</button>;
 
   const max = picked ? Math.max(1, ...picked.months.map(v => Math.abs(v ?? 0))) : 1;
@@ -140,7 +139,7 @@ export function AnnualOverview({ payroll, format, present }: {
           <label className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={showChanges} onChange={e => setShowChanges(e.currentTarget.checked)} className="h-4 w-4" />Marcar o que mudou</label>
           <label className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={hideEmpty} onChange={e => setHideEmpty(e.currentTarget.checked)} className="h-4 w-4" />Ocultar rubricas vazias</label>
           <label htmlFor={searchId} className="sr-only">Buscar rubrica</label>
-          <input id={searchId} type="search" value={query} onChange={e => { setQuery(e.currentTarget.value); setSelected(null); }} placeholder="Buscar rubrica"
+          <input id={searchId} type="search" value={query} onChange={e => { setQuery(e.currentTarget.value); clearRow(); }} placeholder="Buscar rubrica"
             className="min-h-11 w-full rounded-[10px] border border-quantum-border bg-quantum-card px-3 text-base text-quantum-fg sm:w-56" />
         </div>
       </div>
@@ -175,14 +174,14 @@ export function AnnualOverview({ payroll, format, present }: {
           </div>
           {hasNegative && <p className="text-xs text-quantum-fgMuted">Barras abaixo da linha são valores negativos na ficha, como estornos.</p>}
           <div aria-hidden="true" className="flex gap-0 text-xs sm:gap-1 text-quantum-fgMuted">{annualMonths.map(m => <span key={m} className="min-w-0 flex-1 text-center">{m}</span>)}</div>
-          <button type="button" onClick={() => { setSelected(null); setMonth(null); }} className="min-h-11 rounded-[10px] border border-quantum-border px-3">Limpar destaque</button>
+          <button type="button" onClick={() => setHighlight(null)} className="min-h-11 rounded-[10px] border border-quantum-border px-3">Limpar destaque</button>
         </> : month !== null ? <>
           <p className="font-semibold">{annualMonths[month]}/{payroll.year}</p>
           {!hasMonth(month) ? <p>Sem folha salva para este mês.</p> : <>
             <p className="tabular-nums">Bruto {format(payroll.months[month]!.gross)} · Descontos <span className="text-quantum-red">{format(payroll.months[month]!.discounts)}</span> · Líquido <span className="text-quantum-accent">{format(payroll.months[month]!.net)}</span></p>
             {!present && <p className="text-quantum-fgMuted">Situação na ficha: {payroll.months[month]!.payment ?? 'não identificada'}.</p>}
           </>}
-          <button type="button" onClick={() => setMonth(null)} className="min-h-11 rounded-[10px] border border-quantum-border px-3">Limpar destaque</button>
+          <button type="button" onClick={() => setHighlight(null)} className="min-h-11 rounded-[10px] border border-quantum-border px-3">Limpar destaque</button>
         </> : <p className="text-quantum-fgMuted">Toque num mês para destacar a coluna ou numa rubrica para ver a evolução no ano.</p>}
       </div>
     </div>

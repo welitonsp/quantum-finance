@@ -1,3 +1,4 @@
+import { monthLabel } from './payrollDisplay';
 import PayrollSummary from './PayrollSummary';
 import type { Centavos } from '../../shared/types/money';
 import type { RhnetPreview } from './readRhnetPayslip';
@@ -29,7 +30,6 @@ export function payslipSlices(preview: Pick<RhnetPreview, 'net' | 'items'>): Sli
   ].filter(slice => slice.cents > 0);
 }
 
-const monthLabel = (value: string) => value.split('-').reverse().join('/');
 
 function RubricTable({ title, rows, total, tone, format }: {
   title: string;

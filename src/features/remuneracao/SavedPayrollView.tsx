@@ -1,3 +1,4 @@
+import { monthLabel } from './payrollDisplay';
 import PayrollExample from './PayrollExample';
 import { useEffect, useState } from 'react';
 import { formatBRL } from '../../shared/types/money';
@@ -9,8 +10,8 @@ import AnnualEarningsCompositionPanel from './AnnualEarningsCompositionPanel';
 import AnnualPayrollReportPanel from './AnnualPayrollReportPanel';
 import SavedPayrollChange from './SavedPayrollChange';
 import AnnualTaxSummaryPanel from './AnnualTaxSummaryPanel';
-import { emptyEarningClassification } from './annualEarningsComposition';
-import { emptyIncomeTaxClassification, emptyTaxClassification, type AnnualTaxSummary } from './annualTaxSummary';
+import { useAnnualReview } from './useAnnualReview';
+import type { AnnualTaxSummary } from './annualTaxSummary';
 
 type Props = {
   uid: string;
@@ -24,17 +25,15 @@ type Props = {
 function SavedYearReview({ data, sources, open }: {
   data: ReturnType<typeof savedYear>; sources: number; open?: ((summary: AnnualTaxSummary) => void) | undefined;
 }) {
-  const [earnings, setEarnings] = useState(emptyEarningClassification);
-  const [tax, setTax] = useState(emptyTaxClassification);
-  const [income, setIncome] = useState(emptyIncomeTaxClassification);
+  const { composition, summary: taxProps } = useAnnualReview();
   const [report, setReport] = useState(false);
   const { payroll, present } = data;
   return <div className="space-y-3">
-    <AnnualEarningsCompositionPanel payroll={payroll} present={present} classification={earnings} onClassificationChange={setEarnings} />
+    <AnnualEarningsCompositionPanel payroll={payroll} present={present} {...composition} />
     <button type="button" aria-expanded={report} className="min-h-11 rounded-xl bg-quantum-accentDim px-4 text-sm font-semibold text-quantum-accent" onClick={() => setReport(value => !value)}>
       {report ? 'Ocultar relatório de rubricas' : 'Consultar e baixar rubricas'} · {payroll.year}
     </button>
-    {report && <AnnualPayrollReportPanel payroll={payroll} choices={earnings.choices} present={present} />}
+    {report && <AnnualPayrollReportPanel payroll={payroll} choices={taxProps.earnings} present={present} />}
     {open && <details className="space-y-3">
       <summary className="cursor-pointer py-3 font-semibold text-quantum-accent">
         Preparar Imposto de Renda · {payroll.year}
@@ -42,8 +41,7 @@ function SavedYearReview({ data, sources, open }: {
       <p className="text-sm">Confira os tipos de provento em Composição dos proventos, a tributação e os descontos antes de simular.
         {' '}A consulta considera apenas a fonte selecionada e os {present.size} meses salvos.
         {sources > 1 && ' Há outras fontes neste ano. Elas não foram somadas.'}</p>
-      <AnnualTaxSummaryPanel payroll={payroll} earnings={earnings.choices} classification={tax} onClassificationChange={setTax}
-        income={income} onIncomeChange={setIncome}
+      <AnnualTaxSummaryPanel payroll={payroll} {...taxProps}
         onOpenInIR={summary => open({ ...summary, savedCoverage: { months: present.size, sources } })} />
     </details>}
   </div>;
@@ -125,7 +123,7 @@ function Periods({ uid, mode, rows, onOpenInIR }: Props & { rows: SavedMonth[] }
           setPeriod(next);
           if (!available.some(row => row.source === source)) setSource(available[0]!.source);
         }}>
-          {periods.map(p => <option key={p} value={p}>{p.split('-').reverse().join('/')}</option>)}
+          {periods.map(p => <option key={p} value={p}>{monthLabel(p)}</option>)}
         </select>
       </label>
       {sources.size > 1 ? <label className="min-w-0 max-w-full max-sm:w-full text-sm text-quantum-fgMuted">Fonte pagadora

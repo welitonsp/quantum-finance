@@ -1,3 +1,4 @@
+import { monthLabel } from './payrollDisplay';
 import { useEffect, useId, useMemo, useState } from 'react';
 import type { Centavos } from '../../shared/types/money';
 import { moduleCard, moduleSecondaryButton } from '../../shared/components/ui/ModuleLayout';
@@ -15,7 +16,6 @@ type Item =
   | { status: 'failed'; message: string }
   | { status: 'ready'; preview: RhnetPreview };
 
-const monthLabel = (reference: string) => reference.split('-').reverse().join('/');
 
 function BatchItem({ uid, name, item, repeated, canSave, format, onSaved, onOpenInIR }: {
   uid: string; name: string; item: Extract<Item, { status: 'ready' }>; repeated: boolean; canSave: boolean;
