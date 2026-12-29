@@ -1,0 +1,22 @@
+.ir-annual { container-type: inline-size; }
+.ir-summary { display: contents; }
+.ir-summary > :last-child { order: 2; }
+.ir-primary { container-type: inline-size; }
+.ir-primary > details { container-type: inline-size; }
+@container (min-width: 18rem) {
+  .ir-primary .ir-amount {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) min(46%, 17rem);
+    align-items: center;
+    gap: 1rem;
+  }
+  .ir-primary .ir-amount input { margin-top: 0; }
+}
+@container (min-width: 55rem) {
+  .ir-layout { grid-template-columns: minmax(0, 1fr) minmax(19rem, 28%); }
+  .ir-summary { display: grid; grid-column: 2; grid-row: 1; }
+  .ir-fields { grid-column: 1; grid-row: 1; }
+}
+@container (min-width: 62rem) {
+  .ir-primary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

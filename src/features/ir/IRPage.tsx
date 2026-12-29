@@ -90,7 +90,7 @@ export default function IRPage({ uid }: Props) {
 
   return (
     <div ref={top} tabIndex={-1} className="w-full min-w-0 scroll-mt-24">
-      <h1 className="mb-3 text-2xl font-semibold text-quantum-fg max-sm:sr-only">Imposto de Renda</h1>
+      <h1 className="sr-only">Imposto de Renda</h1>
       {sheet && (
         <section aria-label="Importação da ficha anual" className="min-w-0 space-y-3 text-quantum-fg">
           <button type="button" onClick={returnToForm} className="flex min-h-11 items-center gap-2 text-sm font-semibold text-quantum-accent">
@@ -109,7 +109,7 @@ export default function IRPage({ uid }: Props) {
           )}
         </section>
       )}
-      <div id="ir-planning" className="space-y-4" hidden={report || !!sheet}>
+      <div id="ir-planning" className="mx-auto max-w-[140rem] space-y-4" hidden={report || !!sheet}>
         <AnnualAdjustmentPanel key={revision}
           syncDependents history={{ transactions, loading, error, reload }} uid={uid}
           onReport={() => setReport(true)} onImport={importSheet}

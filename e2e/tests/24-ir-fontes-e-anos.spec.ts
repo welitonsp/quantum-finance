@@ -239,3 +239,28 @@ test('IR · importa ficha anual diretamente e mostra o resultado no celular', as
     await testInfo.attach(`IR-resumo-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
   }
 });
+
+test('IR · limita os campos e equilibra os cartões em monitores largos', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 2560, height: 1214 });
+  await page.goto('/#/ir');
+  await dismissOnboardingIfPresent(page);
+  const income = page.getByLabel('Rendimentos tributáveis no ano (sem o 13º)');
+  const health = page.getByLabel('Despesas médicas e plano de saúde', { exact: true });
+  await expect(income).toBeVisible();
+  await expect(health).toBeVisible();
+  for (const width of [1920, 2560]) {
+    await page.setViewportSize({ width, height: 1214 });
+    const cards = await page.locator('.ir-primary > details, .ir-summary').evaluateAll(nodes =>
+      nodes.map(node => {
+        const { top, width } = node.getBoundingClientRect();
+        return { top, width };
+      }));
+    expect(cards).toHaveLength(3);
+    expect(Math.max(...cards.map(c => c.top)) - Math.min(...cards.map(c => c.top))).toBeLessThan(2);
+    expect(Math.max(...cards.map(c => c.width)) / Math.min(...cards.map(c => c.width))).toBeLessThan(1.5);
+    for (const field of [income, health]) {
+      expect(await field.evaluate(el => el.clientWidth)).toBeLessThanOrEqual(300);
+    }
+    await testInfo.attach(`IR-painel-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
+  }
+});
