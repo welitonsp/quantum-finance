@@ -1,3 +1,6 @@
+import PayFlow from './PayFlow';
+import type { ReactNode } from 'react';
+import PayTools from './PayTools';
 import { monthLabel } from './payrollDisplay';
 import PayrollSummary from './PayrollSummary';
 import type { Centavos } from '../../shared/types/money';
@@ -64,7 +67,8 @@ function RubricTable({ title, rows, total, tone, format }: {
 }
 
 /** Contracheque no formato de holerite: conta do bruto ao líquido e vencimentos e descontos lado a lado. */
-export default function PayslipOverview({ preview, format }: {
+export default function PayslipOverview({ preview, format, history }: {
+  history?: ReactNode;
   preview: RhnetPreview;
   format: (value: Centavos) => string;
 }) {
@@ -93,6 +97,8 @@ export default function PayslipOverview({ preview, format }: {
         </li>)}
       </ul>
     </div>
+    <PayFlow slices={slices} gross={preview.gross} />
+    <PayTools sheet={preview} history={history} />
     <div role="group" aria-label="Rubricas conferidas" className="grid grid-cols-1 gap-4 lg:grid-cols-2">
       <RubricTable title="Vencimentos" rows={earnings} total={preview.gross} tone="earning" format={format} />
       <RubricTable title="Descontos" rows={discounts} total={preview.discounts} tone="discount" format={format} />

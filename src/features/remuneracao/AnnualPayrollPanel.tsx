@@ -1,3 +1,4 @@
+import RubricGuide from './RubricGuide';
 import PayrollSummary from './PayrollSummary';
 import { groupAnnualRubrics } from './annualRubrics';
 import { useId, useMemo, useState } from 'react';
@@ -159,6 +160,7 @@ export function AnnualOverview({ payroll, format, present }: {
       <div aria-live="polite" className="space-y-3 border-t border-quantum-border px-4 py-4 text-sm">
         {picked ? <>
           <p className="font-semibold">{picked.description} <span className="font-normal text-quantum-fgMuted">· {picked.code} · total {format(picked.total)}</span></p>
+          <RubricGuide row={picked} />
           <div aria-hidden="true" className={`flex gap-0.5 sm:gap-1 ${hasNegative ? 'h-24' : 'h-16'}`}>
             {picked.months.map((v, i) => {
               const cents = v ?? 0;

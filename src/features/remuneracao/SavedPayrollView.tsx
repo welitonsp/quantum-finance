@@ -1,3 +1,5 @@
+import { HistoryInsights } from './PayTools';
+import type { RhnetPreview } from './readRhnetPayslip';
 import { monthLabel } from './payrollDisplay';
 import PayrollExample from './PayrollExample';
 import { useEffect, useState } from 'react';
@@ -78,7 +80,13 @@ function Pending({ status, retry }: { status: 'loading' | 'error'; retry: () => 
     </div>;
 }
 
-function SavedDetails({ uid, records, mode, sources, previous, onOpenInIR }: Props & { records: SavedMonth[]; sources: number; previous?: SavedMonth | undefined }) {
+function SavedInsights({ uid, current, prior }: { uid: string; current: RhnetPreview; prior: SavedMonth[] }) {
+  const { result, retry } = useRequest(signal => prior.length ? loadSavedMonths(uid, prior, signal) : Promise.resolve([]));
+  if (result.status !== 'ready') return <Pending status={result.status} retry={retry} />;
+  return <HistoryInsights current={current} prior={result.value} />;
+}
+
+function SavedDetails({ uid, records, mode, sources, previous, prior = [], onOpenInIR }: Props & { prior?: SavedMonth[]; records: SavedMonth[]; sources: number; previous?: SavedMonth | undefined }) {
   const { result, retry } = useRequest(async signal => {
     const sheets = await loadSavedMonths(uid, records, signal);
     return mode === 'annual' ? savedYear(sheets) : sheets[0]!;
@@ -96,7 +104,8 @@ function SavedDetails({ uid, records, mode, sources, previous, onOpenInIR }: Pro
       <SavedYearReview data={data} sources={sources} open={onOpenInIR} />
     </>
     : <>
-      <PayslipOverview preview={data} format={formatBRL} />
+      <PayslipOverview preview={data} format={formatBRL}
+        history={<SavedInsights key={prior.map(r => r.id).join(':')} uid={uid} current={data} prior={prior} />} />
       {records[0] && <SavedPayrollChange uid={uid} current={data} record={records[0]} previous={previous} />}
       {records[0] && <SavedAnnualLink uid={uid} recordId={records[0].id} reference={records[0].reference} onOpenInIR={onOpenInIR} />}
     </>;
@@ -113,7 +122,7 @@ function Periods({ uid, mode, rows, onOpenInIR }: Props & { rows: SavedMonth[] }
   const sources = new Map(matches.map(row => [row.source, row.label]));
   const records = matches.filter(row => row.source === source);
   // O índice vem do mais novo para o mais antigo.
-  const previous = annual ? undefined : rows.find(row => row.source === source && row.reference < period);
+  const prior = annual ? [] : rows.filter(row => row.source === source && row.reference < period).slice(0, 12);
   return <div className="space-y-4">
     <div className="flex flex-wrap items-end gap-3 border-t border-quantum-border pt-3">
       <label className="min-w-36 max-sm:flex-1 text-sm text-quantum-fgMuted">{annual ? 'Ano de análise' : 'Competência'}
@@ -132,7 +141,7 @@ function Periods({ uid, mode, rows, onOpenInIR }: Props & { rows: SavedMonth[] }
         </select>
       </label> : <p className="min-w-0 break-words pb-3 text-sm text-quantum-fgMuted">{sources.get(source)}</p>}
     </div>
-    <SavedDetails key={records.map(row => row.id).join(':')} uid={uid} mode={mode} records={records} previous={previous} sources={sources.size} onOpenInIR={onOpenInIR} />
+    <SavedDetails key={records.map(row => row.id).join(':')} uid={uid} mode={mode} records={records} prior={prior} previous={prior[0]} sources={sources.size} onOpenInIR={onOpenInIR} />
   </div>;
 }
 

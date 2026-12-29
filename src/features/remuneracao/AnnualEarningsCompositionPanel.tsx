@@ -1,3 +1,5 @@
+import BuyingPowerPanel from './BuyingPowerPanel';
+import { PayTool } from './PayControls';
 import { useId, useState } from 'react';
 import { annualMonths, type AnnualPayroll } from './parseRhnetAnnual';
 import {
@@ -88,5 +90,6 @@ export default function AnnualEarningsCompositionPanel({ payroll, classification
         </div>}
       </div>
     </details>
+    <PayTool title="Meu salário acompanhou a inflação?"><BuyingPowerPanel rows={monthly} year={payroll.year} /></PayTool>
   </section>;
 }
