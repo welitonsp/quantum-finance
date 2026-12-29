@@ -1,0 +1,33 @@
+.payroll-summary { container-type: inline-size; }
+.payroll-summary dl > div {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  padding: 1rem;
+}
+.payroll-summary dt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.payroll-summary dd {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.payroll-summary dd:first-of-type { margin-top: 0.375rem; }
+.payroll-summary dl > div:not(:first-child) dd:first-of-type {
+  font-size: clamp(1rem, 3cqi, 1.625rem);
+  line-height: 1.25;
+}
+@container (min-width: 21rem) {
+  .payroll-summary dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .payroll-summary dl > div:first-child { grid-column: 1 / -1; }
+}
+@container (min-width: 48rem) {
+  .payroll-summary dl { grid-template-columns: minmax(0, 1.2fr) repeat(2, minmax(0, 1fr)); }
+  .payroll-summary dl > div:first-child { grid-column: auto; }
+  .payroll-summary dl > div { padding: 1.25rem 1.5rem; }
+}

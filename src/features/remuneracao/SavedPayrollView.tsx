@@ -31,7 +31,7 @@ function SavedYearReview({ data, sources, open }: {
   const { payroll, present } = data;
   return <div className="space-y-3">
     <AnnualEarningsCompositionPanel payroll={payroll} present={present} classification={earnings} onClassificationChange={setEarnings} />
-    <button type="button" aria-expanded={report} className="min-h-11 text-sm font-semibold text-quantum-accent" onClick={() => setReport(value => !value)}>
+    <button type="button" aria-expanded={report} className="min-h-11 rounded-xl bg-quantum-accentDim px-4 text-sm font-semibold text-quantum-accent" onClick={() => setReport(value => !value)}>
       {report ? 'Ocultar relatório de rubricas' : 'Consultar e baixar rubricas'} · {payroll.year}
     </button>
     {report && <AnnualPayrollReportPanel payroll={payroll} choices={earnings.choices} present={present} />}
@@ -117,8 +117,8 @@ function Periods({ uid, mode, rows, onOpenInIR }: Props & { rows: SavedMonth[] }
   // O índice vem do mais novo para o mais antigo.
   const previous = annual ? undefined : rows.find(row => row.source === source && row.reference < period);
   return <div className="space-y-4">
-    <div className="flex flex-wrap items-end gap-3">
-      <label className="min-w-36 text-sm text-quantum-fgMuted">{annual ? 'Ano de análise' : 'Competência'}
+    <div className="flex flex-wrap items-end gap-3 border-t border-quantum-border pt-3">
+      <label className="min-w-36 max-sm:flex-1 text-sm text-quantum-fgMuted">{annual ? 'Ano de análise' : 'Competência'}
         <select className={selectClass} value={period} onChange={event => {
           const next = event.currentTarget.value;
           const available = rows.filter(row => periodOf(row) === next);
@@ -128,7 +128,7 @@ function Periods({ uid, mode, rows, onOpenInIR }: Props & { rows: SavedMonth[] }
           {periods.map(p => <option key={p} value={p}>{p.split('-').reverse().join('/')}</option>)}
         </select>
       </label>
-      {sources.size > 1 ? <label className="min-w-0 max-w-full text-sm text-quantum-fgMuted">Fonte pagadora
+      {sources.size > 1 ? <label className="min-w-0 max-w-full max-sm:w-full text-sm text-quantum-fgMuted">Fonte pagadora
         <select className={selectClass} value={source} onChange={e => setSource(e.currentTarget.value)}>
           {[...sources].map(([id, name]) => <option key={id} value={id}>{name}</option>)}
         </select>
@@ -169,7 +169,7 @@ function LinkedYear({ uid, recordId, reference, onOpenInIR }: AnnualLinkProps) {
 export function SavedAnnualLink(props: AnnualLinkProps) {
   const [open, setOpen] = useState(false);
   return <div className="min-w-0 space-y-3">
-    <button type="button" aria-expanded={open} className="min-h-11 text-sm font-semibold text-quantum-accent"
+    <button type="button" aria-expanded={open} className="min-h-11 rounded-xl bg-quantum-accentDim px-4 text-sm font-semibold text-quantum-accent"
       onClick={() => setOpen(value => !value)}>
       {open ? 'Ocultar ficha anual' : 'Ver ficha anual e preparar IR'} · {props.reference.slice(0, 4)}
     </button>

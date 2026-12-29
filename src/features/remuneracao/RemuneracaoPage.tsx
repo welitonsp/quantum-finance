@@ -1,5 +1,3 @@
-import { Banknote } from 'lucide-react';
-import { ModuleHeader } from '../../shared/components/ui/ModuleLayout';
 import RemuneracaoPanel, { type RemuneracaoMode } from './RemuneracaoPanel';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { prefillFromPayrollSummary } from '../ir/tax/fromPayrollSummary';
@@ -25,13 +23,7 @@ export default function RemuneracaoPage({ uid, mode = 'monthly' }: Props) {
   };
   return (
     <div className="w-full min-w-0 space-y-6">
-      <ModuleHeader
-        icon={Banknote}
-        title="Remuneração"
-        subtitle={mode === 'annual'
-          ? 'Ficha financeira anual do RHNet, conferida neste dispositivo'
-          : 'Contracheque mensal do RHNet, conferido neste dispositivo'}
-      />
+      <h1 className="sr-only">Remuneração</h1>
       <RemuneracaoPanel uid={uid} mode={mode} onOpenInIR={openInIR}
         onSwitchMode={next => setCurrentPage(REMUNERACAO_PAGES[next])} />
     </div>
