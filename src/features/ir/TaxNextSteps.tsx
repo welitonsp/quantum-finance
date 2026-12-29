@@ -31,8 +31,8 @@ export default function TaxNextSteps({ year, hasRules, result, pending, missingC
     : undefined, [ready, year, currentYear, input]);
 
   return (
-    <aside aria-labelledby={id} className="space-y-3 rounded-2xl border border-quantum-border bg-quantum-card p-4 text-sm leading-relaxed text-quantum-fg sm:p-5">
-      <h3 id={id} className="flex items-center gap-2 text-base font-semibold"><ClipboardCheck size={20} aria-hidden="true" className="text-quantum-accent" />Seu próximo passo</h3>
+    <aside aria-labelledby={id} className="space-y-3 p-4 text-sm leading-relaxed text-quantum-fg sm:p-5">
+      <h3 id={id} className="flex items-center gap-2 text-base font-semibold"><ClipboardCheck size={20} aria-hidden="true" className="text-quantum-accent" />Seu próximo passo<span className="sr-only"> no Imposto de Renda</span></h3>
       {!hasRules || year > currentYear ? (
         <p>Confira a tabela oficial do ano antes de simular. Ainda não há estimativa utilizável para este ano.</p>
       ) : !ready ? (

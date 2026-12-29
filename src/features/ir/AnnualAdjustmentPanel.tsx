@@ -357,88 +357,23 @@ function AnnualForm({ history, prefill, uid = '', syncDependents = false, calend
         <PayrollScenario key={JSON.stringify([prefill.forecastHistory, parsed.input])} rows={prefill.forecastHistory}
           current={parsed.input} inputClass={input} />}
 
-      <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_19rem]">
-        <div className="min-w-0 space-y-3">
-          <Step number={1} title="Renda e imposto já pago" hint="Use os totais do ano do informe de rendimentos de cada fonte" open>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              {(['taxable', 'withholding', 'official'] as const).map(moneyInput)}
-            </div>
-            {(parsed.input.officialPensionCents ?? 0) > 0 && (
-              <details className="text-sm">
-                <summary className="min-h-11 cursor-pointer py-3 font-medium">Conferir descontos de previdência e SPSM</summary>
-                <p>Compare {formatBRL(parsed.input.officialPensionCents ?? 0)} com os informes de todas as fontes. Separe saúde, previdência complementar e parcelas do 13º antes de ajustar o total.</p>
-                <p>Se houver SPSM, peça a discriminação do custeio de inatividade e pensões. A orientação mensal não confirma o tratamento anual nem a elegibilidade ao PGBL. Revise antes de usar a estimativa.</p>
-                <a className="underline" href="https://normas.receita.fazenda.gov.br/sijut2consulta/anexoOutros.action?idArquivoBinario=73582" target="_blank" rel="noopener noreferrer">Receita Federal · SC Cosit 101/2024</a>
-              </details>
-            )}
-            <ExtraPayers payers={extraPayers} onChange={setExtraPayers} totals={parsed.totals} inputClass={input} />
-            <IncomeStatements year={calendarYear} payers={parsed.payers} canAdd={canAddPayer(extraPayers.length)} onUse={applyStatement} />
-          </Step>
-
-          <Step id={`${title}-despesas`} number={2} title="Dependentes e despesas médicas" hint="Confira dependentes, MEI, despesas de saúde e reembolsos" open>
-            <DependentCount uid={uid} year={calendarYear} value={dependents} change={setDependents} sync={sync} />
-            {(calendarYear === 2026 || calendarYear === 2027) && <MeiContributionPlan key={calendarYear} year={calendarYear} />}
-            {moneyInput('health')}
-            {history && <FamilyReview key={reviewScope} history={history} uid={uid} year={calendarYear}
-              dependents={depCount} onPending={reportExpenseReview} payrollHealth={prefill?.input.healthCents ?? 0} {...(hasRules ? { onConfirmed: applyBankReview } : {})} />}
-          </Step>
-
-          <Step number={3} title="Outras deduções, 13º e pagamentos antecipados" hint="Previdência complementar, pensão, educação e isenção aos 65 anos" open={optionalOpen}>
-            <p className="mt-2 text-sm text-quantum-fgMuted">{calendarYear >= 2026 ? 'Outros rendimentos e o 13º só contam para a tributação mínima de altas rendas, acima de R$ 600.000,00 no ano.' : 'Outros rendimentos e o 13º não mudam o ajuste anual.'} Não repita valores incluídos nos tributáveis.{extraPayers.length > 0 && ' O 13º abaixo é só da Fonte 1.'}</p>
-            <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {(['alimony', 'private', 'prepayments', 'otherIncome', 'decimo', 'decimoWithholding'] as const).map(moneyInput)}
-              {minimumLimit !== null && !showHighIncome && moneyInput('dividendTax')}
-            </div>
-
-            <label className="mt-3 block text-sm text-quantum-fgMuted">
-              Condição do titular para deduzir PGBL ou FAPI
-              <select className={input} value={pensionBasis} onChange={e => setPensionBasis(e.target.value)}>
-                <option value="unknown">Ainda não confirmei ou não se aplica</option>
-                <option value="contributor">Contribuo para o RGPS ou RPPS e confirmo o mínimo exigido</option>
-                <option value="benefit">Recebo aposentadoria ou pensão do RGPS ou RPPS</option>
-              </select>
-            </label>
-            <p className="mt-1 text-xs text-quantum-fgMuted">
-              Não inclua VGBL. Não use o valor de desconto no contracheque como única confirmação. Se houver apenas contribuição ao sistema de proteção militar, mantenha a condição sem confirmação até validar o enquadramento.
-            </p>
-
-          <fieldset className="mt-3 space-y-2">
-            <legend className="text-sm font-medium text-quantum-fg">Aposentadoria, pensão, reserva remunerada ou reforma (65 anos ou mais)</legend>
-            <p className="text-xs text-quantum-fgMuted">
-              Só esses proventos, a partir do mês em que completou 65 anos: até R$ 1.903,98 por mês ficam fora dos tributáveis, e o 13º tem parcela própria de até R$ 1.903,98
-              (Lei 7.713/1988, art. 6º, XV; RIR/2018, arts. 700, IV, e 711). Salário da ativa não entra.
-            </p>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              {(['retire65', 'retire65Decimo'] as const).map(moneyInput)}
-              <label className="block text-sm text-quantum-fgMuted">
-                Meses do ano com direito (0 a 12)
-                <input inputMode="numeric" className={input} value={months65} onChange={e => setMonths65(e.target.value)} />
-              </label>
-            </div>
-          </fieldset>
-
-          <fieldset className="mt-3 space-y-2">
-            <legend className="text-sm font-medium text-quantum-fg">Instrução por pessoa (teto legal aplicado a cada uma)</legend>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {Array.from({ length: Math.min(depCount, 99) + 1 }, (_, i) => (
-                <label key={i} className="block text-sm text-quantum-fgMuted">
-                  {i === 0 ? 'Titular' : `Dependente ${i}`}
-                  <input
-                    inputMode="decimal" placeholder="0,00" className={`${input} tabular-nums`} value={education[i] ?? ''}
-                    onChange={e => setEducation(list => { const next = [...list]; next[i] = e.target.value; return next; })}
-                  />
-                </label>
-              ))}
-            </div>
-          </fieldset>
-          </Step>
-        </div>
-        <div className="min-w-0 space-y-3">
-          {result?.best && result.complete && result.simplified && (
-            <button type="button" onClick={() => document.getElementById(`${title}-saldo`)?.focus()} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-quantum-accent px-4 text-sm font-semibold text-[var(--q-on-accent)] xl:hidden">
-              <ChevronUp aria-hidden="true" size={18} /> Voltar ao resumo
-            </button>
+      <div className="grid min-w-0 items-stretch gap-4 xl:grid-cols-[minmax(0,1fr)_19rem]">
+        <Step number={1} title="Renda e imposto já pago" hint="Use os totais do ano do informe de rendimentos de cada fonte" open>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            {(['taxable', 'withholding', 'official'] as const).map(moneyInput)}
+          </div>
+          {(parsed.input.officialPensionCents ?? 0) > 0 && (
+            <details className="text-sm">
+              <summary className="min-h-11 cursor-pointer py-3 font-medium">Conferir descontos de previdência e SPSM</summary>
+              <p>Compare {formatBRL(parsed.input.officialPensionCents ?? 0)} com os informes de todas as fontes. Separe saúde, previdência complementar e parcelas do 13º antes de ajustar o total.</p>
+              <p>Se houver SPSM, peça a discriminação do custeio de inatividade e pensões. A orientação mensal não confirma o tratamento anual nem a elegibilidade ao PGBL. Revise antes de usar a estimativa.</p>
+              <a className="underline" href="https://normas.receita.fazenda.gov.br/sijut2consulta/anexoOutros.action?idArquivoBinario=73582" target="_blank" rel="noopener noreferrer">Receita Federal · SC Cosit 101/2024</a>
+            </details>
           )}
+          <ExtraPayers payers={extraPayers} onChange={setExtraPayers} totals={parsed.totals} inputClass={input} />
+          <IncomeStatements year={calendarYear} payers={parsed.payers} canAdd={canAddPayer(extraPayers.length)} onUse={applyStatement} />
+        </Step>
+        <div className="min-w-0 rounded-2xl border border-quantum-border bg-quantum-card">
           <TaxNextSteps
             key={expensePending > 0 ? 'despesas-pendentes' : 'despesas-conferidas'}
             year={calendarYear}
@@ -451,7 +386,7 @@ function AnnualForm({ history, prefill, uid = '', syncDependents = false, calend
             expenseReviewId={`${title}-despesas`}
             pending={partial || Boolean(prefill?.incompleteYear) || visibleErrors.length > 0}
           />
-          <details className="rounded-xl border border-quantum-border bg-quantum-card px-4 text-sm">
+          <details className="border-t border-quantum-border px-4 text-sm">
             <summary className="min-h-11 cursor-pointer py-3 font-medium">Como funciona</summary>
             <p className="max-w-prose pb-4 leading-relaxed text-quantum-fgMuted">
               {hasRules && `Comparamos a declaração completa e a simplificada pelas regras de ${calendarYear}. `}
@@ -461,6 +396,70 @@ function AnnualForm({ history, prefill, uid = '', syncDependents = false, calend
           </details>
         </div>
       </div>
+
+      <Step id={`${title}-despesas`} number={2} title="Dependentes e despesas médicas" hint="Confira dependentes, MEI, despesas de saúde e reembolsos" open>
+        <DependentCount uid={uid} year={calendarYear} value={dependents} change={setDependents} sync={sync} />
+        {(calendarYear === 2026 || calendarYear === 2027) && <MeiContributionPlan key={calendarYear} year={calendarYear} />}
+        {moneyInput('health')}
+        {history && <FamilyReview key={reviewScope} history={history} uid={uid} year={calendarYear}
+          dependents={depCount} onPending={reportExpenseReview} payrollHealth={prefill?.input.healthCents ?? 0} {...(hasRules ? { onConfirmed: applyBankReview } : {})} />}
+      </Step>
+
+      <Step number={3} title="Outras deduções, 13º e pagamentos antecipados" hint="Previdência complementar, pensão, educação e isenção aos 65 anos" open={optionalOpen}>
+        <p className="mt-2 text-sm text-quantum-fgMuted">{calendarYear >= 2026 ? 'Outros rendimentos e o 13º só contam para a tributação mínima de altas rendas, acima de R$ 600.000,00 no ano.' : 'Outros rendimentos e o 13º não mudam o ajuste anual.'} Não repita valores incluídos nos tributáveis.{extraPayers.length > 0 && ' O 13º abaixo é só da Fonte 1.'}</p>
+        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {(['alimony', 'private', 'prepayments', 'otherIncome', 'decimo', 'decimoWithholding'] as const).map(moneyInput)}
+          {minimumLimit !== null && !showHighIncome && moneyInput('dividendTax')}
+        </div>
+
+        <label className="mt-3 block text-sm text-quantum-fgMuted">
+          Condição do titular para deduzir PGBL ou FAPI
+          <select className={input} value={pensionBasis} onChange={e => setPensionBasis(e.target.value)}>
+            <option value="unknown">Ainda não confirmei ou não se aplica</option>
+            <option value="contributor">Contribuo para o RGPS ou RPPS e confirmo o mínimo exigido</option>
+            <option value="benefit">Recebo aposentadoria ou pensão do RGPS ou RPPS</option>
+          </select>
+        </label>
+        <p className="mt-1 text-xs text-quantum-fgMuted">
+          Não inclua VGBL. Não use o valor de desconto no contracheque como única confirmação. Se houver apenas contribuição ao sistema de proteção militar, mantenha a condição sem confirmação até validar o enquadramento.
+        </p>
+
+      <fieldset className="mt-3 space-y-2">
+        <legend className="text-sm font-medium text-quantum-fg">Aposentadoria, pensão, reserva remunerada ou reforma (65 anos ou mais)</legend>
+        <p className="text-xs text-quantum-fgMuted">
+          Só esses proventos, a partir do mês em que completou 65 anos: até R$ 1.903,98 por mês ficam fora dos tributáveis, e o 13º tem parcela própria de até R$ 1.903,98
+          (Lei 7.713/1988, art. 6º, XV; RIR/2018, arts. 700, IV, e 711). Salário da ativa não entra.
+        </p>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          {(['retire65', 'retire65Decimo'] as const).map(moneyInput)}
+          <label className="block text-sm text-quantum-fgMuted">
+            Meses do ano com direito (0 a 12)
+            <input inputMode="numeric" className={input} value={months65} onChange={e => setMonths65(e.target.value)} />
+          </label>
+        </div>
+      </fieldset>
+
+      <fieldset className="mt-3 space-y-2">
+        <legend className="text-sm font-medium text-quantum-fg">Instrução por pessoa (teto legal aplicado a cada uma)</legend>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {Array.from({ length: Math.min(depCount, 99) + 1 }, (_, i) => (
+            <label key={i} className="block text-sm text-quantum-fgMuted">
+              {i === 0 ? 'Titular' : `Dependente ${i}`}
+              <input
+                inputMode="decimal" placeholder="0,00" className={`${input} tabular-nums`} value={education[i] ?? ''}
+                onChange={e => setEducation(list => { const next = [...list]; next[i] = e.target.value; return next; })}
+              />
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      </Step>
+
+      {result?.best && result.complete && result.simplified && (
+        <button type="button" onClick={() => document.getElementById(`${title}-saldo`)?.focus()} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-quantum-accent px-4 text-sm font-semibold text-[var(--q-on-accent)] xl:hidden">
+          <ChevronUp aria-hidden="true" size={18} /> Voltar ao resumo
+        </button>
+      )}
 
       {result && result.best && result.complete && result.simplified && (
         <Step id={`${title}-pendencias`} number={4} title="Detalhes do resultado" hint="Completa ou simplificada, pendências, memória de cálculo e guia" open={false}>
@@ -530,7 +529,7 @@ function Step({ id, number, title, hint, open, children }: {
   return (
     <details open={open} className="group/step min-w-0 rounded-2xl border border-quantum-border bg-quantum-card px-4 sm:px-5">
       <summary id={id} className="relative min-h-14 scroll-mt-24 cursor-pointer list-none py-4 pl-11 pr-6 text-base font-semibold text-quantum-fg [&::-webkit-details-marker]:hidden">
-        <span className="absolute left-0 top-4 grid h-8 w-8 place-items-center rounded-full bg-quantum-accentDim text-sm text-quantum-accent">{number}</span>
+        <span className="absolute left-0 top-4 grid h-8 w-8 place-items-center rounded-full bg-quantum-accentDim text-sm text-quantum-accent">{number}.</span>{' '}
         {title}
         {hint && <span className="mt-1 block text-sm font-normal text-quantum-fgMuted">{hint}</span>}
         <ChevronDown aria-hidden="true" className="absolute right-0 top-5 h-5 w-5 text-quantum-fgMuted group-open/step:rotate-180" />
