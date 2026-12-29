@@ -144,6 +144,7 @@ it('volta a contar a despesa pendente quando a classificação é desfeita', () 
   const onPending = vi.fn();
   render(<FamilyReview {...props} onPending={onPending} history={{ ...props.history, transactions: [clinic] }} />);
   expect(onPending).toHaveBeenLastCalledWith(1);
+  fireEvent.click(screen.getByText(/Conferir saúde/));
   change(/Conferência de Clínica/, 'Titular');
   fireEvent.click(screen.getByRole('checkbox'));
   expect(onPending).toHaveBeenLastCalledWith(0);
