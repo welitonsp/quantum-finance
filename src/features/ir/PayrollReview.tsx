@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import AnnualEarningsCompositionPanel from '../remuneracao/AnnualEarningsCompositionPanel';
 import AnnualTaxSummaryPanel from '../remuneracao/AnnualTaxSummaryPanel';
-import { emptyEarningClassification } from '../remuneracao/annualEarningsComposition';
-import { emptyIncomeTaxClassification, emptyTaxClassification } from '../remuneracao/annualTaxSummary';
+import { useAnnualReview } from '../remuneracao/useAnnualReview';
 import type { AnnualPayroll } from '../remuneracao/parseRhnetAnnual';
 import { prefillFromPayrollSummary, type PayrollTaxPrefill } from './tax/fromPayrollSummary';
 
@@ -10,9 +9,7 @@ export default function PayrollReview({ payroll, onApply }: {
   payroll: AnnualPayroll;
   onApply: (prefill: PayrollTaxPrefill) => void;
 }) {
-  const [earnings, setEarnings] = useState(emptyEarningClassification);
-  const [tax, setTax] = useState(emptyTaxClassification);
-  const [income, setIncome] = useState(emptyIncomeTaxClassification);
+  const { composition, summary: taxProps } = useAnnualReview();
   const [error, setError] = useState(false);
   return (
     <>
@@ -20,9 +17,8 @@ export default function PayrollReview({ payroll, onApply }: {
       <p className="text-sm text-quantum-fgMuted">
         Separe o 13º e confira os rendimentos e descontos. Ao aplicar, você inicia uma nova simulação com os valores da ficha e substitui os dados digitados.
       </p>
-      <AnnualEarningsCompositionPanel payroll={payroll} classification={earnings} onClassificationChange={setEarnings} />
-      <AnnualTaxSummaryPanel payroll={payroll} earnings={earnings.choices}
-        classification={tax} onClassificationChange={setTax} income={income} onIncomeChange={setIncome}
+      <AnnualEarningsCompositionPanel payroll={payroll} {...composition} />
+      <AnnualTaxSummaryPanel payroll={payroll} {...taxProps}
         actionLabel="Aplicar ficha à simulação"
         onOpenInIR={summary => {
           const next = prefillFromPayrollSummary(summary);
