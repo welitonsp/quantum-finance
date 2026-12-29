@@ -14,6 +14,20 @@ const type = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
 
 describe('AnnualAdjustmentPanel', () => {
+  it('reinicia os dados e a confirmação do consultor ao trocar de titular', () => {
+    const label = 'Rendimentos tributáveis no ano (sem o 13º)';
+    const confirmation = 'Conferi os dados do ano e os comprovantes.';
+    const { rerender } = render(<AnnualAdjustmentPanel uid="titular-teste-a" />);
+    type(label, '120.000,00');
+    fireEvent.click(screen.getByLabelText(confirmation));
+    expect(screen.getByLabelText(confirmation)).toBeChecked();
+    rerender(<AnnualAdjustmentPanel uid="titular-teste-b" />);
+    expect(screen.getByLabelText(label)).toHaveValue('');
+    expect(screen.queryByLabelText(confirmation)).not.toBeInTheDocument();
+    type(label, '120.000,00');
+    expect(screen.getByLabelText(confirmation)).not.toBeChecked();
+  });
+
   it('não calcula sem rendimento e não mostra valor definitivo', () => {
     render(<AnnualAdjustmentPanel />);
     expect(screen.queryByText('Imposto devido no ano')).not.toBeInTheDocument();

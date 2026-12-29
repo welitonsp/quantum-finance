@@ -433,6 +433,17 @@ test('HT11 · da ficha de janeiro a junho ao saldo de dezembro sem repetir o ext
   await expect(refund).toHaveCount(0);
   await confirm.check();
   await expect(page.getByText(/Imposto a pagar no cenário de dezembro/)).toContainText('3.171,84');
+  const nextSteps = page.getByRole('complementary', { name: 'Seu próximo passo no Imposto de Renda' });
+  const reserve = page.locator('p').filter({ hasText: 'Próximo passo do cenário confirmado.' });
+  await expect(nextSteps).toBeVisible();
+  await expect(reserve).toContainText('528,64');
+  const originalViewport = page.viewportSize();
+  if (originalViewport) {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(nextSteps).toBeVisible();
+    await expect(reserve).toBeVisible();
+    await page.setViewportSize(originalViewport);
+  }
   await expect(page.getByText(/Saldos simulados entre/)).toHaveText(/128,16 a restituir.*3.171,84 a pagar/);
   const warning = page.getByText(/Um cenário indica restituição/);
   await expect(warning).toBeVisible();
