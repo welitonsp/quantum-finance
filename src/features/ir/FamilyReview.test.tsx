@@ -139,3 +139,14 @@ it('abre um anexo no serviço privado sem marcar o pagamento como conferido', as
     url.mockRestore();
   }
 });
+
+it('volta a contar a despesa pendente quando a classificação é desfeita', () => {
+  const onPending = vi.fn();
+  render(<FamilyReview {...props} onPending={onPending} history={{ ...props.history, transactions: [clinic] }} />);
+  expect(onPending).toHaveBeenLastCalledWith(1);
+  change(/Conferência de Clínica/, 'Titular');
+  fireEvent.click(screen.getByRole('checkbox'));
+  expect(onPending).toHaveBeenLastCalledWith(0);
+  change(/Conferência de Clínica/, '');
+  expect(onPending).toHaveBeenLastCalledWith(1);
+});
