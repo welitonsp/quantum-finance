@@ -1,3 +1,4 @@
+import PayrollSummary from './PayrollSummary';
 import type { Centavos } from '../../shared/types/money';
 import type { RhnetPreview } from './readRhnetPayslip';
 import { moduleCard } from '../../shared/components/ui/ModuleLayout';
@@ -38,7 +39,7 @@ function RubricTable({ title, rows, total, tone, format }: {
   format: (value: Centavos) => string;
 }) {
   const color = tone === 'discount' ? 'text-quantum-red' : 'text-quantum-accent';
-  return <section aria-label={title} className="min-w-0">
+  return <section aria-label={title} className={`min-w-0 overflow-x-auto ${moduleCard}`}>
     <h4 className="flex items-center justify-between gap-2 px-4 py-3 text-sm font-semibold sm:px-5 lg:py-4 lg:text-base">
       <span>{title}</span><span className={`tabular-nums ${color}`}>{format(total)}</span>
     </h4>
@@ -51,7 +52,7 @@ function RubricTable({ title, rows, total, tone, format }: {
       <tbody>
         {rows.length ? rows.map(({ item, index }) => <tr key={`${item.code}-${index}`} className="border-t border-quantum-border">
           <td className="hidden px-5 py-2.5 align-top text-xs tabular-nums text-quantum-fgMuted sm:table-cell">{item.code}</td>
-          <td className="break-words px-4 py-2.5 align-top sm:px-0 lg:py-3">{item.description}{item.quantity
+          <td className="[overflow-wrap:anywhere] px-4 py-2.5 align-top sm:px-0 lg:py-3">{item.description}{item.quantity
             ? <span className="text-quantum-fgMuted"> · {item.quantity}</span> : null}</td>
           <td className="whitespace-nowrap px-4 py-2.5 text-right align-top tabular-nums sm:px-5">{format(item.cents)}</td>
         </tr>) : <tr className="border-t border-quantum-border">
@@ -72,31 +73,27 @@ export default function PayslipOverview({ preview, format }: {
   const indexed = preview.items.map((item, index) => ({ item, index }));
   const earnings = indexed.filter(({ item }) => item.nature === 'Provento');
   const discounts = indexed.filter(({ item }) => item.nature === 'Desconto');
-  return <article aria-label="Contracheque conferido" className={`overflow-hidden ${moduleCard}`}>
-    <header className="flex flex-wrap items-center justify-between gap-2 border-b border-quantum-border px-4 py-3 sm:px-5">
+  return <article aria-label="Contracheque conferido" className="min-w-0 space-y-4">
+    <header className="flex flex-wrap items-center justify-between gap-2">
       <dl className="flex items-baseline gap-2">
         <dt className="text-sm text-quantum-fgMuted">Competência</dt><dd className="text-lg font-semibold">{monthLabel(preview.reference)}</dd>
       </dl>
       <p role="status" className="text-sm text-quantum-fgMuted">Totais conferidos até o centavo.</p>
     </header>
-    <dl className="flex flex-wrap items-end gap-x-4 gap-y-2 px-4 pt-5 sm:px-5 lg:gap-x-6 lg:px-6 lg:pt-6">
-      <div><dt className="text-sm text-quantum-fgMuted">Bruto</dt><dd className="text-xl font-semibold tabular-nums lg:text-2xl">{format(preview.gross)}</dd></div>
-      <span aria-hidden="true" className="pb-0.5 text-xl text-quantum-fgMuted">−</span>
-      <div><dt className="text-sm text-quantum-fgMuted">Descontos</dt><dd className="text-xl font-semibold tabular-nums lg:text-2xl text-quantum-red">{format(preview.discounts)}</dd></div>
-      <span aria-hidden="true" className="pb-0.5 text-xl text-quantum-fgMuted">=</span>
-      <div className="basis-full sm:basis-auto"><dt className="text-sm text-quantum-fgMuted">Líquido</dt><dd className="text-3xl font-semibold tabular-nums lg:text-4xl text-quantum-accent">{format(preview.net)}</dd></div>
-    </dl>
-    <div aria-hidden="true" className="mx-4 mt-4 flex h-2.5 overflow-hidden rounded-full bg-quantum-bgSecondary sm:mx-5">
-      {slices.map(slice => <span key={slice.label} className="block h-full"
-        style={{ width: `${(slice.cents / total) * 100}%`, background: slice.color }} />)}
+    <PayrollSummary net={format(preview.net)} gross={format(preview.gross)} discounts={format(preview.discounts)} />
+    <div className={`${moduleCard} pt-4`}>
+      <div aria-hidden="true" className="mx-4 flex h-2.5 overflow-hidden rounded-full bg-quantum-bgSecondary sm:mx-5">
+        {slices.map(slice => <span key={slice.label} className="block h-full"
+          style={{ width: `${(slice.cents / total) * 100}%`, background: slice.color }} />)}
+      </div>
+      <ul aria-label="Do bruto ao líquido" className="flex flex-wrap gap-x-4 gap-y-1 px-4 pb-5 pt-2 text-xs lg:text-sm text-quantum-fgMuted sm:px-5">
+        {slices.map(slice => <li key={slice.label} className="flex items-center gap-1.5">
+          <span aria-hidden="true" className="inline-block h-2 w-2 rounded-full" style={{ background: slice.color }} />
+          {slice.label} {Math.round((slice.cents / total) * 100)}%
+        </li>)}
+      </ul>
     </div>
-    <ul aria-label="Do bruto ao líquido" className="flex flex-wrap gap-x-4 gap-y-1 px-4 pb-5 pt-2 text-xs lg:text-sm text-quantum-fgMuted sm:px-5">
-      {slices.map(slice => <li key={slice.label} className="flex items-center gap-1.5">
-        <span aria-hidden="true" className="inline-block h-2 w-2 rounded-full" style={{ background: slice.color }} />
-        {slice.label} {Math.round((slice.cents / total) * 100)}%
-      </li>)}
-    </ul>
-    <div role="group" aria-label="Rubricas conferidas" className="grid border-t border-quantum-border lg:grid-cols-2 lg:[&>section+section]:border-l [&>section+section]:border-t lg:[&>section+section]:border-t-0 [&>section]:border-quantum-border">
+    <div role="group" aria-label="Rubricas conferidas" className="grid grid-cols-1 gap-4 lg:grid-cols-2">
       <RubricTable title="Vencimentos" rows={earnings} total={preview.gross} tone="earning" format={format} />
       <RubricTable title="Descontos" rows={discounts} total={preview.discounts} tone="discount" format={format} />
     </div>

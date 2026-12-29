@@ -1,6 +1,32 @@
+import type { Locator, Page } from '@playwright/test';
 import { annualFixture } from '../helpers/annualFixture';
 import { expect, test } from '../helpers/app';
 import { dismissOnboardingIfPresent } from '../helpers/onboarding';
+
+async function checkPayrollLayout(page: Page, scope: Locator) {
+  const summary = scope.locator('.payroll-summary');
+  await expect(summary).toBeVisible();
+  for (const width of [320, 390, 1366, 1920, 2560]) {
+    await page.setViewportSize({ width, height: 900 });
+    const cards = await summary.locator('dl > div').evaluateAll(nodes => nodes.map(node => {
+      const { top, width } = node.getBoundingClientRect();
+      return { top, width, overflow: node.scrollWidth - node.clientWidth };
+    }));
+    expect(cards).toHaveLength(3);
+    expect(cards.every(card => card.overflow <= 1)).toBe(true);
+    expect(await summary.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
+    if (width >= 1366) {
+      expect(new Set(cards.map(card => card.top)).size).toBe(1);
+      expect(Math.max(...cards.map(card => card.width)) / Math.min(...cards.map(card => card.width))).toBeLessThan(1.3);
+    } else {
+      expect(cards[0]!.top).toBeLessThan(cards[1]!.top);
+    }
+    if (width === 390 || width === 1920) {
+      await test.info().attach(`Resumo-${width}`, { body: await summary.screenshot(), contentType: 'image/png' });
+    }
+  }
+  await page.setViewportSize({ width: 1280, height: 900 });
+}
 
 function fixture({ short = false, differentNet = false, prior = false, annualCase = '' } = {}) {
   const contents = (cells: [number, number, string][]) => cells.map(
@@ -62,6 +88,7 @@ test('confere duas páginas no RHNet sem persistir e recusa leitura parcial', as
   await select(fixture());
   await expect(section.getByRole('status')).toHaveText('Totais conferidos até o centavo.');
   await expect(section.getByText('09/2030')).toBeVisible();
+  await checkPayrollLayout(page, section);
   await expect(section.getByText(/^R\$\s*4\.860,05$/)).toBeVisible();
   await expect(section.getByText(/Adicional de teste de atividade ficticia/)).toBeVisible();
   await expect(section.getByRole('cell', { name: /Desconto de teste.*2 de 6/ })).toBeVisible();
@@ -168,6 +195,7 @@ test('abre a ficha anual local, mantém meses em branco e recusa total divergent
   const panel = section.getByRole('region', { name: 'Visão anual · 2031' });
   const table = panel.getByRole('table', { name: 'Ficha 2031 por rubrica e mês, valores em R$' });
   await expect(panel.getByRole('definition').filter({ hasText: /48\.100,00/ })).toBeVisible();
+  await checkPayrollLayout(page, panel);
   const extraCells = table.getByRole('row').filter({ has: page.getByRole('rowheader', { name: /900002/ }) }).getByRole('cell');
   await expect(extraCells.nth(0)).toContainText('Sem valor na ficha');
   await expect(extraCells.nth(1)).toHaveText('100,00');

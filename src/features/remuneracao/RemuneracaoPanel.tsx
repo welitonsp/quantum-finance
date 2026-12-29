@@ -206,8 +206,13 @@ function Reader({ uid, mode, onOpenInIR, onSwitchMode }: {
   const browsing = PAYROLL_SAVE_ENABLED && idle;
   return <>
     <div className={browsing ? '' : `space-y-3 ${moduleCard} p-4 sm:p-5`}>
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        {browsing ? <p className="self-center text-sm text-quantum-fgMuted">Folhas salvas · {mode === 'annual' ? 'Os contracheques salvos formam a ficha por ano e fonte. Use o PDF anual para conferir ou preencher meses ausentes.' : 'Salve o contracheque para atualizar a ficha anual e preparar o IR.'}</p> : <div className="space-y-1">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        {browsing ? <div className="min-w-0 flex-1 basis-64 space-y-1">
+          <h3 className="text-2xl font-semibold tracking-tight lg:text-3xl">{mode === 'annual' ? 'Ficha anual' : 'Contracheque'}</h3>
+          <p className="text-sm text-quantum-fgMuted">Folhas salvas · {mode === 'annual'
+            ? 'Confira os meses por fonte pagadora e importe o PDF anual para completar a ficha.'
+            : 'Salve o contracheque para atualizar a ficha anual e preparar o IR.'}</p>
+        </div> : <div className="space-y-1">
           <h3 className="text-sm font-semibold">{copy.title}</h3>
           <p className="text-sm text-quantum-fgMuted">{copy.hint}</p>
           {PAYROLL_SAVE_ENABLED && <p className="text-xs text-quantum-fgMuted">A prévia do PDF é local. Salvar ou lançar valores exige sua confirmação.</p>}
