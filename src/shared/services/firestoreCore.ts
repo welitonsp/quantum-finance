@@ -117,7 +117,8 @@ export interface TransactionUpdateDTO {
   cardFinal?: string;
   cardHolder?: string;
   cardChannel?: CardChannel;
-  paidInvoiceMonth?: string;
+  /** null tira o pagamento da fatura (desfaz o vínculo). */
+  paidInvoiceMonth?: string | null;
   isRecurring?: boolean;
   tags?: string[];
   notes?: string;

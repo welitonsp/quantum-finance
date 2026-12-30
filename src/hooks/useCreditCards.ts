@@ -71,6 +71,7 @@ interface UseCreditCardsReturn {
   /** Registra o pagamento da fatura de um cartão a partir de uma conta bancária. */
   payInvoice: (cardId: string, amountCents: Centavos, fromAccountId: string, invoiceMonth: string) => Promise<void>;
   linkInvoicePayment: (cardId: string, payment: Transaction, invoiceMonth: string) => Promise<void>;
+  unlinkInvoicePayment: (payment: Transaction) => Promise<void>;
 }
 
 export type CreditCardWriteInput = Omit<CreditCard, 'id' | 'limit'> & {
@@ -161,6 +162,19 @@ export function useCreditCards(uid: string, transactions: Transaction[] = []): U
     });
   }, [uid, cards]);
 
+  // Desfaz o vínculo: o lançamento volta a ser só uma saída da conta (valor,
+  // data e conta iguais), e a fatura volta a aparecer sem esse pagamento.
+  const unlinkInvoicePayment = useCallback(async (payment: Transaction): Promise<void> => {
+    if (!uid) throw new Error('Usuário não autenticado.');
+    if (!payment.accountId || payment.paidInvoiceMonth === undefined) throw new Error('Este pagamento não saiu de uma conta.');
+    await transactionRepo.updateTransactionWithHistory(uid, payment.id, { cardId: '', paidInvoiceMonth: null }, {
+      before: { cardId: payment.cardId },
+      after: {},
+      changedFields: ['cardId', 'paidInvoiceMonth'],
+      origin: 'manual',
+    });
+  }, [uid]);
+
   const totalFaturaCents = useMemo(
     () => cardsWithMetrics.reduce(
       // fatura fechada a pagar + fatura aberta: tudo o que ainda vai sair da conta
@@ -170,5 +184,5 @@ export function useCreditCards(uid: string, transactions: Transaction[] = []): U
     [cardsWithMetrics],
   );
 
-  return { cards: cardsWithMetrics, totalFaturaCents, loading, readyForEstimates, addCard, updateCard, removeCard, payInvoice, linkInvoicePayment };
+  return { cards: cardsWithMetrics, totalFaturaCents, loading, readyForEstimates, addCard, updateCard, removeCard, payInvoice, linkInvoicePayment, unlinkInvoicePayment };
 }
