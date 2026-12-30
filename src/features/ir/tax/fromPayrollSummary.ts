@@ -26,6 +26,7 @@ export interface PayrollTaxPrefill {
   /** Apenas a decomposição dos isentos, em centavos. Total já incluído em otherIncomeCents. */
   exemptBreakdown?: ReturnType<typeof splitExempt>;
   monthsToCheck?: number[];
+  contributions?: AnnualTaxSummary['contributions'];
 }
 
 function cents(value: bigint, field: string): number {
@@ -72,6 +73,7 @@ export function prefillFromPayrollSummary(summary: AnnualTaxSummary): PayrollTax
       },
     },
     missingData, monthsToCheck,
+    ...(summary.contributions ? { contributions: summary.contributions } : {}),
     exemptBreakdown: summary.pendingIncome || summary.income.pending !== 0n || summary.earnings.unclassified !== 0n
       ? null : splitExempt(summary),
     ...(summary.forecastHistory && (!coverage || (coverage.sources === 1 && coverage.months === summary.forecastHistory.length))

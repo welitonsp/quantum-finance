@@ -1,12 +1,14 @@
 import { useLayoutEffect, useMemo, useState } from 'react';
 import type { AllTransactionsState } from '../../hooks/useAllTransactions';
 import { formatBRL } from '../../shared/types/money';
-import { familyReview, searchPayments, type ExpenseKind } from './tax/familyReview';
+import { familyReview, isPension, searchPayments, type ExpenseKind } from './tax/familyReview';
+import type { PayrollContribution } from '../remuneracao/pension';
 import { canLink, excludedCredit, reconcileFamily } from './tax/familyReconciliation';
 import { useReceiptChecks } from './useReceiptChecks';
 import { suggestPeople } from './tax/receiptCheck';
 
-export type ConfirmedExpenses = { health: number; education: number[]; count: number };
+export type ConfirmedExpenses = { health: number; education: number[]; count: number; official?: number; complementary?: number };
+const labels = { health: 'Saúde', education: 'Educação', officialPension: 'Previdência oficial', privatePension: 'Previdência complementar' };
 
 interface Props {
   history: AllTransactionsState;
@@ -14,6 +16,8 @@ interface Props {
   year: number;
   dependents: number;
   payrollHealth: number;
+  contributions?: readonly PayrollContribution[] | undefined;
+  pensionScope?: string;
   onPending?: (count: number) => void;
   onConfirmed?: (totals: ConfirmedExpenses) => void;
 }
@@ -24,14 +28,25 @@ export default function FamilyReview(props: Props) {
   return <ReviewSession key={[props.uid, props.year, props.dependents].join(':')} {...props} />;
 }
 
-function ReviewSession({ history, uid, year, dependents, payrollHealth, onPending, onConfirmed }: Props) {
+function ReviewSession({ history, uid, year, dependents, payrollHealth, contributions, pensionScope, onPending, onConfirmed }: Props) {
   const [limit, setLimit] = useState(5);
   const [review, setReview] = useState(new Map<string, string>());
   const [links, setLinks] = useState(new Map<string, string>());
   const [verified, setVerified] = useState(new Set<string>());
   const [manual, setManual] = useState(new Map<string, ExpenseKind>());
   const [query, setQuery] = useState('');
-  const rows = useMemo(() => familyReview(history.transactions, uid, year, manual), [history.transactions, uid, year, manual]);
+  const rows = useMemo(() => familyReview(history.transactions, uid, year, manual, contributions),
+    [history.transactions, uid, year, manual, contributions]);
+  const [onlyPension, setOnlyPension] = useState(false);
+  const pensions = rows.filter(row => isPension(row.kind) || row.unspecified);
+  const visible = onlyPension && pensions.length ? pensions : rows;
+  const [previousPension, setPreviousPension] = useState(pensionScope);
+  if (previousPension !== pensionScope) {
+    setPreviousPension(pensionScope);
+    const next = new Set(verified);
+    for (const row of pensions) next.delete(row.id);
+    setVerified(next);
+  }
   const ready = !history.loading && !history.error && Boolean(uid);
   const matches = useMemo(() => ready ? searchPayments(history.transactions, uid, year, query) : [],
     [ready, history.transactions, uid, year, query]);
@@ -39,6 +54,7 @@ function ReviewSession({ history, uid, year, dependents, payrollHealth, onPendin
   if (previous !== history.transactions) {
     setPrevious(history.transactions);
     setManual(new Map());
+    setOnlyPension(false);
     setReview(new Map());
     setVerified(new Set());
     setLinks(new Map());
@@ -50,17 +66,23 @@ function ReviewSession({ history, uid, year, dependents, payrollHealth, onPendin
   const totals = useMemo(() => {
     const education = Array<number>(people.length).fill(0);
     let health = 0;
+    let official = 0;
+    let complementary = 0;
     let count = 0;
     if (ready) for (const item of items.values()) {
       if (!item.net) continue;
       if (item.row.kind === 'health') health += item.net;
       if (item.row.kind === 'education') education[people.indexOf(item.person)]! += item.net;
+      if (item.row.kind === 'officialPension') official += item.net;
+      if (item.row.kind === 'privatePension') complementary += item.net;
       count++;
     }
-    return { health, education, count };
+    return { health, education, count, ...(official ? { official } : {}), ...(complementary ? { complementary } : {}) };
   }, [ready, items, people]);
   useLayoutEffect(() => { onConfirmed?.(totals); }, [onConfirmed, totals]);
   const suggested = suggestPeople(checks, review, people);
+  // O nome no recibo e a conta debitada não provam de quem é a contribuição.
+  for (const row of pensions) suggested.delete(row.id);
   const reviewed = rows.filter(row => row.reversal ? !unresolved.includes(row) : review.get(row.id)).length;
   const pendingCount = ready
     ? unresolved.length + rows.filter(row => {
@@ -73,6 +95,10 @@ function ReviewSession({ history, uid, year, dependents, payrollHealth, onPendin
     }).length
     : 0;
   useLayoutEffect(() => { onPending?.(pendingCount); }, [onPending, pendingCount]);
+  function classify(id: string, kind: ExpenseKind) {
+    if (!isPension(kind)) setOnlyPension(false);
+    setManual(last => new Map(last).set(id, kind));
+  }
   function unlinkConfirmation(id: string) {
     setVerified(previous => {
       const next = new Set(previous);
@@ -83,13 +109,20 @@ function ReviewSession({ history, uid, year, dependents, payrollHealth, onPendin
   return (
     <details className="rounded-xl border border-quantum-border px-4 text-sm text-quantum-fg">
       <summary className="cursor-pointer py-4 font-medium">
-        Conferir saúde e educação
+        Conferir saúde e educação · Previdência
         {ready && rows.length > 0 && <span className="ml-2 inline-block text-xs tabular-nums text-quantum-fgMuted" role="status">
           {reviewed} de {rows.length} revisados
         </span>}
       </summary>
       <div className="space-y-3 pb-4">
         <p>Use apenas despesas que ainda não constam na folha, no informe ou nos campos manuais.</p>
+        {ready && pensions.length > 0 && <div className="rounded-lg bg-quantum-cardHover px-3 pb-3">
+          <button type="button" className="min-h-11 font-semibold text-quantum-accent" aria-pressed={onlyPension}
+            onClick={() => setOnlyPension(value => !value)}>{onlyPension ? 'Ver todos os pagamentos' : 'Só previdência (' + pensions.length + ')'}</button>
+          <p>Use apenas contribuições em seu CPF. O DAS de um dependente pertence a ele, mesmo quando sai da sua conta.</p>
+          <p>Confira a parcela paga por você. Exclua VGBL, a parte do empregador e o 13º.</p>
+          <p>Se alterar a previdência nos campos da simulação, confirme os pagamentos de novo.</p>
+        </div>}
         {reviewed > 0 && <p role="status">Alterar dependentes, saúde ou educação reinicia a conferência.</p>}
         {payrollHealth > 0 && <p className="rounded-lg bg-quantum-cardHover p-3">
           Saúde na ficha · {formatBRL(payrollHealth)}. Confira o informe por pessoa para não repetir IPASGO ou coparticipações.
@@ -105,10 +138,9 @@ function ReviewSession({ history, uid, year, dependents, payrollHealth, onPendin
             <p className="pb-3">Nenhum pagamento adicional encontrado. As sugestões automáticas aparecem abaixo.</p>}
           {matches.filter(row => !manual.has(row.id)).map(row => <div key={row.id} className="border-t border-quantum-border py-2">
             <p className="break-words">{row.label} · {row.date.split('-').reverse().join('/')} · {formatBRL(row.amount!)}</p>
-            <button type="button" className="mr-4 min-h-11 text-quantum-accent" onClick={() =>
-              setManual(last => new Map(last).set(row.id, 'health'))}>Revisar como saúde</button>
-            <button type="button" className="min-h-11 text-quantum-accent" onClick={() =>
-              setManual(last => new Map(last).set(row.id, 'education'))}>Revisar como educação</button>
+            {(Object.keys(labels) as ExpenseKind[]).filter(kind => row.allowPension || !isPension(kind)).map(kind =>
+              <button type="button" key={kind} className="mr-4 min-h-11 text-quantum-accent"
+                onClick={() => classify(row.id, kind)}>Revisar como {labels[kind].toLowerCase()}</button>)}
           </div>)}
         </details>}
         {history.loading ? <p role="status">Consultando movimentações…</p> : history.error ?
@@ -116,7 +148,9 @@ function ReviewSession({ history, uid, year, dependents, payrollHealth, onPendin
           : rows.length === 0 ? <p>Nenhuma movimentação identificada pelos filtros. Confira também os informes e recibos.</p>
           : <>
             {onConfirmed && totals.count > 0 && <p className="font-medium" role="status">
-              Na simulação: {totals.count} pagamento(s) · Saúde {formatBRL(totals.health)} · Educação {formatBRL(totals.education.reduce((a, b) => a + b, 0))} antes dos limites.
+              Na simulação: {totals.count} pagamento(s) · Saúde {formatBRL(totals.health)} · Educação {formatBRL(totals.education.reduce((a, b) => a + b, 0))}
+              {totals.official ? ' · Oficial ' + formatBRL(totals.official) : ''}
+              {totals.complementary ? ' · Complementar ' + formatBRL(totals.complementary) : ''} antes dos limites.
             </p>}
             {unresolved.length > 0 && <p role="alert">Devoluções a conferir · {unresolved.length}. Vincule o crédito ou marque “{excludedCredit}”.</p>}
             {count > 0 && <div className="space-y-1 rounded-lg bg-quantum-cardHover p-3">
@@ -134,11 +168,13 @@ function ReviewSession({ history, uid, year, dependents, payrollHealth, onPendin
               {groups.map(group => <div key={group.name}>
                 <p>{group.name} · Saúde {formatBRL(group.health)} · Educação {formatBRL(group.education)}</p>
                 <p className="font-medium">Líquido conferido · Saúde {formatBRL(group.netHealth)} · Educação {formatBRL(group.netEducation)}</p>
+                {(group.official > 0 || group.complementary > 0) &&
+                  <p>Previdência oficial {formatBRL(group.official)} · Complementar {formatBRL(group.complementary)}</p>}
                 {group.pending > 0 && <p>Pagamentos fora do líquido por pendência · {group.pending}</p>}
               </div>)}
             </div>}
             <ul className="divide-y divide-quantum-border">
-              {[...rows.filter(row => manual.has(row.id)), ...rows.filter(row => !manual.has(row.id))].slice(0, limit).map(row => {
+              {[...visible.filter(row => manual.has(row.id)), ...visible.filter(row => !manual.has(row.id))].slice(0, limit).map(row => {
                 const item = items.get(row.id);
                 const check = checks.get(row.id);
                 return (
@@ -148,8 +184,14 @@ function ReviewSession({ history, uid, year, dependents, payrollHealth, onPendin
                     <span>{row.amount === null ? 'Valor a conferir' : formatBRL(row.amount)}</span>
                   </div>
                   <p className="text-xs text-quantum-fgMuted">
-                    {row.date.split('-').reverse().join('/')} · {row.kind === 'education' ? 'Educação' : row.kind === 'health' ? 'Saúde' : 'Categoria ambígua'} · {row.receipt ? 'Com anexo' : 'Sem anexo'}
+                    {row.date.split('-').reverse().join('/')} · {row.kind ? labels[row.kind] : 'Categoria ambígua'} · {row.receipt ? 'Com anexo' : 'Sem anexo'}
                   </p>
+                  {row.unspecified && !row.kind && <div>
+                    <p>Confira o tipo de previdência no comprovante.</p>
+                    {(['officialPension', 'privatePension'] as const).map(kind =>
+                      <button key={kind} type="button" className="mr-4 min-h-11 text-quantum-accent"
+                        onClick={() => classify(row.id, kind)}>{labels[kind]}</button>)}
+                  </div>}
                   {row.receipt && <ReceiptButton path={row.receipt} />}
                   {check && <div className="rounded-lg border border-quantum-border p-2">
                     {check.ocr && <p>Leitura por imagem · Confira o original.</p>}
@@ -160,6 +202,7 @@ function ReviewSession({ history, uid, year, dependents, payrollHealth, onPendin
                   </div>}
                   {row.reversal && <p>Possível reembolso ou estorno. Atribua primeiro o pagamento ao beneficiário. Só créditos únicos do mesmo ano e categoria podem ser vinculados.</p>}
                   {row.duplicate && <p>Possível duplicidade de data, descrição e valor. Confira os dois registros.</p>}
+                  {row.inPayroll && <p>Possível repetição da folha. Este pagamento fica fora da soma automática.</p>}
                   {row.reversal ? <select aria-label={'Destino de ' + row.label + ' em ' + row.date}
                     className="min-h-11 w-full rounded-lg border border-quantum-border bg-quantum-card px-2"
                     value={unresolved.includes(row) ? '' : links.get(row.id) ?? ''}
@@ -183,7 +226,10 @@ function ReviewSession({ history, uid, year, dependents, payrollHealth, onPendin
                       setReview(previous => new Map(previous).set(row.id, value));
                     }}>
                     <option value="">A conferir</option>
-                    {people.map(name => <option key={name}>{name}</option>)}
+                    {isPension(row.kind) || row.unspecified ? <>
+                      <option>Titular</option>
+                      <option>De outra pessoa ou dependente</option>
+                    </> : people.map(name => <option key={name}>{name}</option>)}
                     <option>Já consta na folha ou no ajuste</option>
                     <option>Duplicado</option>
                     <option>Reembolso ou estorno</option>
@@ -196,7 +242,8 @@ function ReviewSession({ history, uid, year, dependents, payrollHealth, onPendin
                         if (e.target.checked) setVerified(previous => new Set(previous).add(row.id));
                         else unlinkConfirmation(row.id);
                       }} />
-                      {onConfirmed ? 'Usar na simulação. Conferi elegibilidade, data, comprovante, beneficiário e reembolsos. Não há duplicidade.'
+                      {onConfirmed && isPension(row.kind) ? 'Usar na simulação. Conferi meu CPF, o comprovante e a parcela elegível. O valor não está na folha nem nos campos manuais.'
+                        : onConfirmed ? 'Usar na simulação. Conferi elegibilidade, data, comprovante, beneficiário e reembolsos. Não há duplicidade.'
                           : 'Conferi o comprovante, o beneficiário e as devoluções do ano. O pagamento não consta na folha ou no ajuste.'}
                     </label>
                     <p>{item.issue ?? 'Líquido conferido de ' + formatBRL(item.net!)}</p>
@@ -204,7 +251,7 @@ function ReviewSession({ history, uid, year, dependents, payrollHealth, onPendin
                 </li>
               );})}
             </ul>
-            {limit < rows.length && <button type="button" className="min-h-11 text-quantum-accent" onClick={() => setLimit(n => n + 10)}>Ver mais lançamentos</button>}
+            {limit < visible.length && <button type="button" className="min-h-11 text-quantum-accent" onClick={() => setLimit(n => n + 10)}>Ver mais lançamentos</button>}
           </>}
         <a className="underline" target="_blank" rel="noopener noreferrer" href="https://www.gov.br/receitafederal/pt-br/assuntos/meu-imposto-de-renda/preenchimento/manual-mir/pagamentos-ou-doacoes/despesas-dedutiveis">Conferir despesas dedutíveis na Receita Federal</a>
       </div>
