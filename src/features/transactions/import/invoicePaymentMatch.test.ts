@@ -113,7 +113,7 @@ describe('autoInvoiceLink — baixa da fatura pelo extrato', () => {
   it('reconhece o nome com letra dobrada e liga sozinho quando o valor bate', () => {
     const [sug] = detectInvoicePayments([pagamento], [personalite, itau], compras);
     expect(sug).toEqual({ txId: 'pag', cardId: 'c-pers' });
-    const auto = autoInvoiceLink(pagamento, sug!, targets);
+    const auto = autoInvoiceLink(pagamento, sug!, targets, [personalite, itau]);
     expect(auto?.kind).toBe('exact');
     const linked = applyConfirmedInvoiceTarget(pagamento, auto!.key, targets);
     expect(linked).toMatchObject({ cardId: 'c-pers', paidInvoiceMonth: '2026-11' });
@@ -121,8 +121,21 @@ describe('autoInvoiceLink — baixa da fatura pelo extrato', () => {
 
   it('pagamento parcial liga à fatura fechada e mostra a diferença', () => {
     const parcial = linha('pag', 'FATURA PAGA Personnalite', '2026-12-30', 300000);
-    const auto = autoInvoiceLink(parcial, { txId: 'pag', cardId: 'c-pers' }, targets);
+    const auto = autoInvoiceLink(parcial, { txId: 'pag', cardId: 'c-pers' }, targets, [personalite]);
     expect(auto).toMatchObject({ kind: 'different', invoiceCents: 606042 });
+  });
+
+  it('valor diferente sem o nome do cartão não liga (conta de luz com "FATURA")', () => {
+    const luz = linha('pag', 'PAGAMENTO FATURA ENERGIA', '2026-12-30', 30000);
+    expect(autoInvoiceLink(luz, { txId: 'pag', cardId: 'c-pers' }, targets, [personalite])).toBeNull();
+  });
+
+  it('não liga ao cartão do valor quando a descrição nomeia outro cartão', () => {
+    const nuCompra = [compra(nubank.id, '2026-11-20', 20000), compra(itau.id, '2026-11-10', 10000)];
+    const pag = linha('p', 'PGTO CARTAO NUBANK', '2026-12-08', 10000);
+    const t = listImportInvoiceTargets(pag.date, [itau, nubank], nuCompra);
+    const [sug] = detectInvoicePayments([pag], [itau, nubank], nuCompra);
+    expect(autoInvoiceLink(pag, sug!, t, [itau, nubank])).toBeNull();
   });
 
   it('sem cartão certo e valor que não bate, não liga', () => {

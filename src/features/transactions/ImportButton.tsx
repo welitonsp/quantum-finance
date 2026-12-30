@@ -202,11 +202,11 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
     for (const suggestion of invoiceSuggestions) {
       const tx = preview.find(row => row.id === suggestion.txId);
       if (!tx) continue;
-      const auto = autoInvoiceLink(tx, suggestion, invoiceTargetsByDate.get(String(tx.date).slice(0, 10)) ?? []);
+      const auto = autoInvoiceLink(tx, suggestion, invoiceTargetsByDate.get(String(tx.date).slice(0, 10)) ?? [], activeCards);
       if (auto) out[suggestion.txId] = auto;
     }
     return out;
-  }, [invoiceSuggestions, preview, invoiceTargetsByDate]);
+  }, [invoiceSuggestions, preview, invoiceTargetsByDate, activeCards]);
   const effectiveInvoiceLinks = useMemo(() => {
     const out: Record<string, string> = {};
     for (const [txId, auto] of Object.entries(autoInvoiceLinks)) out[txId] = auto.key;

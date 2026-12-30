@@ -101,7 +101,7 @@ function nameTokens(name: string): string[] {
 /** "PERSONNALITE" e "PERSONALITE" são o mesmo nome: letra repetida não decide. */
 const collapseRepeats = (text: string) => text.replace(/([A-Z])\1+/g, '$1');
 
-function mentionsCard(description: string, cardName: string): boolean {
+export function mentionsCard(description: string, cardName: string): boolean {
   const desc = collapseRepeats(normalize(description));
   return nameTokens(cardName).some(t => desc.includes(collapseRepeats(t)));
 }
@@ -177,22 +177,29 @@ function paidNearClosing(target: ImportInvoiceTarget, dateISO: string): boolean 
 }
 
 export function autoInvoiceLink(
-  tx: { date?: string | null; value_cents?: number | null },
+  tx: { date?: string | null; value_cents?: number | null; description?: string | null },
   suggestion: InvoicePaymentSuggestion,
   targets: readonly ImportInvoiceTarget[],
+  cards: readonly Pick<ImportCard, 'id' | 'name'>[] = [],
 ): AutoInvoiceLink | null {
   const cents = Math.abs(Number(tx.value_cents ?? 0));
   const date = String(tx.date ?? '').slice(0, 10);
+  const description = tx.description ?? '';
   if (!Number.isSafeInteger(cents) || cents <= 0 || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+  // A descrição que nomeia outro cartão (e não este) desmente o valor: a pessoa escolhe.
+  const namedCards = cards.filter(card => mentionsCard(description, card.name)).map(card => card.id);
+  const contradicts = (cardId: string) => namedCards.length > 0 && !namedCards.includes(cardId);
   const pool = targets.filter(t => t.netCents > 0
     && (suggestion.cardId === null || t.cardId === suggestion.cardId)
-    && paidNearClosing(t, date));
+    && paidNearClosing(t, date)
+    && !contradicts(t.cardId));
 
   const exact = pool.filter(t => t.netCents === cents);
   if (exact.length === 1) return { key: exact[0]!.key, kind: 'exact' };
   if (exact.length > 1 || suggestion.cardId === null) return null;
 
-  const closed = pool.filter(t => t.status !== 'open');
+  // Valor diferente só liga com o nome do cartão na descrição ("FATURA ENERGIA" não serve).
+  const closed = pool.filter(t => t.status !== 'open' && mentionsCard(description, t.cardName));
   if (closed.length !== 1) return null;
   return { key: closed[0]!.key, kind: 'different', invoiceCents: closed[0]!.netCents };
 }
