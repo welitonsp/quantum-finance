@@ -5,7 +5,7 @@ import { notifyLocalChange, reloadWhenVisible, tableChannelName } from '../../ho
 import { logSanitizedFirebaseError } from '../../shared/lib/firebaseErrorHandling';
 import { centsFromBigint } from '../../hooks/supabase/useAccountsSupabase';
 import { installmentTolerance } from '../../hooks/useDebts';
-import { debtKeywords } from '../debts/debtPaymentMatch';
+import { debtKeywords, normalizeText } from '../debts/debtPaymentMatch';
 import type { Centavos } from '../../shared/types/money';
 import { FinalInstallmentError, mapBill, type Bill } from './bills';
 
@@ -124,13 +124,15 @@ async function findByDebtName(debtId: string, from: string, until: string): Prom
     .eq('type', 'saida').is('deleted_at', null).is('card_id', null).is('paid_invoice_month', null)
     .lte('value_cents', centsFromBigint(row!.remaining_cents))
     .gte('date', from).lte('date', until)
-    .or(words.map(w => `description.ilike.*${w}*`).join(','))
-    .order('date', { ascending: false }).limit(10);
+    // `ilike` diferencia acento: a letra que pode ter um vira `_`, e o filtro abaixo confere o nome.
+    .or(words.map(w => `description.ilike.*${w.replace(/[AEIOUCN]/g, '_')}*`).join(','))
+    .order('date', { ascending: false }).limit(200);
   if (found.error) {
     logSanitizedFirebaseError('bills_load', found.error);
     throw new Error('Não foi possível conferir os lançamentos.');
   }
-  return (found.data ?? []) as CandidateRow[];
+  return ((found.data ?? []) as CandidateRow[])
+    .filter(r => words.some(w => normalizeText(r.description).includes(w)));
 }
 
 /**

@@ -98,23 +98,23 @@ describe('findPaymentCandidates', () => {
     expect(await findPaymentCandidates(50_000 as Centavos, '2026-12-20', 'divida-1')).toEqual([]);
   });
 
-  it('no valor combinado, o Pix com o nome da dívida aparece com qualquer valor', async () => {
+  it('no valor combinado, o Pix com o nome da dívida aparece com qualquer valor, com ou sem acento', async () => {
     let lists = 0;
     const tables: Record<string, unknown> = {
       recurring_execution_links: none, debt_payments: none,
-      debts: { data: { name: 'Empréstimo Fulana', creditor: 'Fulana', remaining_cents: 420_000, fixed_payment_cents: 25_000 }, error: null },
+      debts: { data: { name: 'Empréstimo João', creditor: 'João', remaining_cents: 420_000, fixed_payment_cents: 25_000 }, error: null },
     };
     const or = vi.fn();
     from.mockImplementation((table: string) => {
-      const value = table === 'transactions' ? { data: lists++ === 0 ? [] : [tx('dobro', 50_000)], error: null } : tables[table];
+      const value = table === 'transactions' ? { data: lists++ === 0 ? [] : [{ ...tx('dobro', 50_000), description: 'PIX João' }, { ...tx('outro', 30_000), description: 'PIX Jairo' }], error: null } : tables[table];
       const query: Record<string, unknown> = { then: (ok: (v: unknown) => unknown) => Promise.resolve(value).then(ok) };
       for (const step of ['select', 'eq', 'gte', 'lte', 'is', 'in', 'order', 'limit', 'maybeSingle']) query[step] = () => query;
       query['or'] = (filter: string) => { or(filter); return query; };
       return query;
     });
     const found = await findPaymentCandidates(25_000 as Centavos, '2026-12-20', 'divida-1');
-    expect(found).toEqual([{ id: 'dobro', description: 'dobro', date: '2026-12-19', valueCents: 50_000 }]);
-    expect(or).toHaveBeenCalledWith('description.ilike.*FULANA*');
+    expect(found).toEqual([{ id: 'dobro', description: 'PIX João', date: '2026-12-19', valueCents: 50_000 }]);
+    expect(or).toHaveBeenCalledWith('description.ilike.*J___*');
   });
 
   it('sem conseguir conferir, é erro: confirmar às cegas duplicaria o gasto', async () => {
