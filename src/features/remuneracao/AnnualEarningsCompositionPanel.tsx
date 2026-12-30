@@ -28,7 +28,7 @@ export default function AnnualEarningsCompositionPanel({ payroll, classification
     setSuggestionCount(next.suggested.size - suggested.size);
     onClassificationChange(next);
   }
-  return <section aria-labelledby={title} className={`${moduleCard} p-4`}>
+  return <><section aria-labelledby={title} className={`${moduleCard} p-4`}>
     <details>
       <summary id={title} className="cursor-pointer font-semibold">Composição dos proventos</summary>
       <div className="mt-3 space-y-3">
@@ -90,6 +90,7 @@ export default function AnnualEarningsCompositionPanel({ payroll, classification
         </div>}
       </div>
     </details>
+  </section>
     <PayTool title="Meu salário acompanhou a inflação?"><BuyingPowerPanel rows={monthly} year={payroll.year} /></PayTool>
-  </section>;
+  </>;
 }

@@ -1,5 +1,6 @@
 import MonthlyImpact from './MonthlyImpact';
-import { Amount, PayTool, field } from './PayControls';
+import { CalendarDays, Calculator } from 'lucide-react';
+import { Amount } from './PayControls';
 import { useState, type ReactNode } from 'react';
 import { formatBRL as brl } from '../../shared/types/money';
 import type { RhnetPreview } from './readRhnetPayslip';
@@ -13,31 +14,66 @@ export function HistoryInsights({ current, prior }: { current: RhnetPreview; pri
   const [extras, setExtras] = useState('');
   const { count, alerts, sample, next, error } = inspectPay(current, prior, months);
   const extra = moneyInput(extras || '0');
+  const [expanded, setExpanded] = useState(false);
+  const recent = Array.from({ length: months }, (_, i) => {
+    const ref = monthAfter(current.reference, i + 1 - months);
+    return ref === current.reference ? current : prior.find(p => p.reference === ref);
+  });
+  const peak = Math.max(1, ...recent.map(p => p?.net ?? 0));
   return <>
-    <label className="block max-w-64">Histórico da mesma fonte
-      <select className={field} value={months} onChange={e => setMonths(Number(e.target.value))}>
-        {[3, 6, 12].map(n => <option key={n} value={n}>Últimos {n} meses</option>)}
+    <div className="flex flex-wrap items-start justify-between gap-2">
+      <div>
+        <h4 className="font-semibold">Líquido previsto · {monthLabel(monthAfter(current.reference, 1))}</h4>
+        {next && <p className="mt-1 text-2xl font-semibold tracking-tight text-quantum-accent tabular-nums">
+          {extra === null ? 'Revise os extras' : brl(next.net + extra)}
+        </p>}
+      </div>
+      <select aria-label="Histórico da mesma fonte" className="min-h-11 rounded-xl border border-quantum-border bg-quantum-card px-2"
+        value={months} onChange={e => setMonths(Number(e.target.value))}>
+        {[3, 6, 12].map(n => <option key={n} value={n}>{n} meses</option>)}
       </select>
-    </label>
-    <p>{count} de {months} folhas anteriores disponíveis. Meses ausentes ficam fora da análise.</p>
-    {count < 3 ? <p>Para conferir mudanças, salve pelo menos três folhas anteriores.</p> :
-      alerts.length ? <><p>Confira o impacto no líquido em relação à mediana. Uma diferença pode ser legítima.</p>
-        <ul className="divide-y divide-quantum-border">{alerts.map((a, index) => <li key={a.label + index} className="flex flex-wrap justify-between gap-2 py-2">
-          <span>{a.label} · {a.message}</span><strong>{signed(a.delta)}</strong>
-        </li>)}</ul></> : <p>Nenhuma mudança acima dos critérios de revisão.</p>}
-    <h4 className="font-semibold">Estimativa para {monthLabel(monthAfter(current.reference, 1))}</h4>
-    {!next ? <p>Sem base recorrente suficiente. São necessárias três folhas, incluindo a atual.</p> : <>
-      <p>Base de {sample} folhas, incluindo a atual · {sample < 6 ? 'histórico curto' : sample < months ? 'histórico com lacunas' : 'período completo'}. Bruto recorrente {brl(next.gross)} menos descontos habituais de {brl(next.discounts)}.</p>
-      <div className="max-w-80"><Amount label="Extras líquidos confirmados (R$)" value={extras} change={setExtras} /></div>
-      {extra === null ? <p>Confira o valor em reais.</p> : <p className="text-xl font-semibold text-quantum-accent">{brl(next.net + extra)}</p>}
-      <details><summary className="cursor-pointer py-2">Ver rubricas da estimativa</summary>
-        {next.regular.map(l => <p key={l.id}>{l.item.description} · {l.item.nature} · {brl(l.typical)}</p>)}
-      </details>
-      <p>Projeção histórica, sem recalcular impostos ou prever o fim de parcelas. Confira descontos ligados a extras.</p>
-    </>}
-    {error !== null && <p>Teste com o mês atual · o líquido observado ficou {signed(error)} em relação à estimativa feita só com os meses anteriores.</p>}
-    <details><summary className="cursor-pointer py-2">Como identificamos mudanças</summary>
-      <p>Usamos a mediana de cada rubrica presente em pelo menos dois terços das folhas. Excluímos 13º e proventos identificados como extras. A mudança deve alcançar o maior entre R$ 10, 10% e três desvios absolutos medianos. Também indicamos descontos novos e rubricas recorrentes ausentes.</p>
+    </div>
+    {next ? <p className="text-xs text-quantum-fgMuted">Base de {sample} folhas. Sem recalcular impostos ou antecipar o fim de parcelas.</p>
+      : <p>A previsão precisa de três folhas com renda recorrente, incluindo a atual.</p>}
+    {count > 0 && <figure>
+      <figcaption className="mb-2 text-xs text-quantum-fgMuted">Líquido recebido · meses sem folha aparecem com traço</figcaption>
+      <div className="flex items-end gap-1">
+        {recent.map((p, i) => {
+          const ref = monthLabel(monthAfter(current.reference, i + 1 - months));
+          const description = ref + ' · ' + (p ? brl(p.net) : 'sem folha');
+          return <div key={ref} title={description} className="min-w-0 flex-1 text-center text-xs">
+            <span className="sr-only">{description}</span>
+            <div aria-hidden="true" className="flex h-12 items-end justify-center">
+              {p ? <span className={p === current ? 'w-full rounded-t bg-quantum-accent' : 'w-full rounded-t bg-quantum-accent/40'}
+                style={{ height: Math.max(0, p.net / peak * 100) + '%' }} /> : '–'}
+            </div>
+            <span aria-hidden="true">{ref.slice(0, 2)}</span>
+          </div>;
+        })}
+      </div>
+    </figure>}
+    {count < 3 ? <p>Para identificar mudanças, salve três folhas anteriores da mesma fonte.</p> :
+      alerts.length ? <div>
+        <h4 className="font-semibold">Impacto no líquido em relação à mediana</h4>
+        {alerts.slice(0, expanded ? alerts.length : 1).map((a, i) =>
+          <p key={i} className="flex flex-wrap justify-between gap-1 pt-1">
+            <span>{a.label} · {a.message}</span><strong className={a.delta < 0 ? 'text-quantum-red' : 'text-quantum-accent'}>{signed(a.delta)}</strong>
+          </p>)}
+        {alerts.length > 1 && <button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}
+          className="min-h-11 font-semibold text-quantum-accent">{expanded ? 'Mostrar menos' : 'Ver todas as mudanças (' + alerts.length + ')'}</button>}
+      </div> : <p>Nenhuma mudança acima dos critérios de revisão.</p>}
+    <details className="border-t border-quantum-border">
+      <summary className="cursor-pointer py-3 font-medium text-quantum-accent">{next ? 'Ajustar extras e conferir previsão' : 'Como funciona a previsão'}</summary>
+      <div className="space-y-2">
+        <p>{count} de {months} folhas anteriores disponíveis. Meses ausentes ficam fora da análise.</p>
+        {next && <>
+          <Amount label="Extras líquidos confirmados (R$)" value={extras} change={setExtras} />
+          <p>Bruto recorrente {brl(next.gross)} menos descontos habituais de {brl(next.discounts)}. Confira descontos ligados a extras.</p>
+          {next.regular.map(l => <p key={l.id}>{l.item.description} · {l.item.nature} · {brl(l.typical)}</p>)}
+        </>}
+        {error !== null && <p>O líquido atual ficou {signed(error)} em relação à estimativa feita com os meses anteriores.</p>}
+        <p>Usamos a mediana de cada rubrica presente em pelo menos dois terços das folhas. Excluímos 13º e proventos identificados como extras. A mudança deve alcançar o maior entre R$ 10, 10% e três desvios absolutos medianos. Também indicamos descontos novos e rubricas recorrentes ausentes.</p>
+      </div>
     </details>
   </>;
 }
@@ -100,12 +136,45 @@ function Loans({ sheet }: { sheet: RhnetPreview }) {
   </>;
 }
 
-export default function PayTools({ sheet, history }: { sheet: RhnetPreview; history?: ReactNode }) {
-  return <div className="min-w-0 rounded-2xl border border-quantum-border bg-quantum-card">
-    <PayTool title="Conferir mudanças e prever o próximo pagamento">
-      {history ?? <p>Para comparar com a mesma fonte, abra esta competência nas folhas salvas.</p>}
-    </PayTool>
-    <PayTool title="Simular reajuste e extras"><Raise sheet={sheet} /></PayTool>
-    <PayTool title="Quando terminam as parcelas?"><Loans sheet={sheet} /></PayTool>
+export default function PayTools({ sheet, history, flow }: { sheet: RhnetPreview; history?: ReactNode; flow?: ReactNode }) {
+  const [active, setActive] = useState<'raise' | 'loans' | null>(null);
+  const loans = installmentPlan(sheet);
+  const eligible = loans.filter(l => !l.ambiguous);
+  const first = Math.min(...eligible.map(l => l.remaining));
+  const released = eligible.reduce((sum, l) => sum + (l.remaining === first ? l.installmentCents : 0), 0);
+  const card = 'min-w-0 rounded-2xl border border-quantum-border bg-quantum-card p-4 sm:p-5';
+  const action = 'flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 font-semibold';
+  return <div className="pay-insights space-y-3 text-sm [overflow-wrap:anywhere]">
+    <div className="pay-columns grid gap-3">
+      {history && <section aria-label="Previsão e mudanças" className={card + ' space-y-2'}>{history}</section>}
+      {flow && <div className={card + ' grid content-center'}>{flow}</div>}
+      {!history && <div className={card + ' grid content-center gap-2'}>
+        <h4 className="text-base font-semibold">Próximo pagamento</h4>
+        <p>Abra o mês nas folhas salvas para comparar os pagamentos e ver a previsão da mesma fonte.</p>
+      </div>}
+    </div>
+    <section aria-label="Parcelas e simulações" className={card}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0 flex-1 basis-60">
+          {released > 0 ? <>
+            <h4 className="font-semibold">Fim de parcelas · a partir de {monthLabel(monthAfter(sheet.reference, first + 1))}</h4>
+            <p><strong className="text-lg text-quantum-accent">{signed(released)}</strong> por mês se as parcelas forem fixas. Confira o contrato.</p>
+          </> : <h4 className="font-semibold">Sem parcelas com prazo confirmado</h4>}
+          {eligible.length < loans.length && <p>Códigos repetidos ficaram fora da projeção.</p>}
+        </div>
+        <div className="grid w-full gap-2 sm:flex sm:w-auto sm:flex-wrap">
+          <button type="button" aria-expanded={active === 'loans'} className={action + ' border border-quantum-border'}
+            onClick={() => setActive(active === 'loans' ? null : 'loans')}>
+            <CalendarDays size={16} aria-hidden="true" />{active === 'loans' ? 'Fechar calendário' : 'Calendário de parcelas'}
+          </button>
+          <button type="button" aria-expanded={active === 'raise'} className={action + ' bg-[#103f33] text-white'}
+            onClick={() => setActive(active === 'raise' ? null : 'raise')}>
+            <Calculator size={16} aria-hidden="true" />{active === 'raise' ? 'Fechar simulação' : 'Simular reajuste e extras'}
+          </button>
+        </div>
+      </div>
+      <div hidden={active !== 'raise'} className="mt-4 space-y-3 border-t border-quantum-border pt-4"><Raise sheet={sheet} /></div>
+      <div hidden={active !== 'loans'} className="mt-4 space-y-3 border-t border-quantum-border pt-4"><Loans sheet={sheet} /></div>
+    </section>
   </div>;
 }

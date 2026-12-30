@@ -31,3 +31,11 @@
   .payroll-summary dl > div:first-child { grid-column: auto; }
   .payroll-summary dl > div { padding: 1.25rem 1.5rem; }
 }
+
+.pay-insights, .pay-flow { container-type: inline-size; }
+@container (min-width: 26rem) {
+  .pay-flow > div { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+}
+@container (min-width: 56rem) {
+  .pay-insights > .pay-columns { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); }
+}
