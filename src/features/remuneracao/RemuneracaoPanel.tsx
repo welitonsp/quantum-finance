@@ -88,11 +88,11 @@ function Reader({ uid, mode, onOpenInIR, onSwitchMode }: {
   return <>
     <div className={browsing ? '' : `space-y-3 ${moduleCard} p-4 sm:p-5`}>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        {browsing ? <div className="min-w-0 flex-1 basis-64 space-y-1">
-          <h3 className="text-2xl font-semibold tracking-tight lg:text-3xl">{mode === 'annual' ? 'Ficha anual' : 'Contracheque'}</h3>
+        {browsing ? <div className="min-w-0 flex-1 basis-36 space-y-1">
+          <h3 className="text-xl font-semibold tracking-tight sm:text-2xl">{mode === 'annual' ? 'Ficha anual' : 'Contracheque'}</h3>
           <p className="text-sm text-quantum-fgMuted">Folhas salvas · {mode === 'annual'
-            ? 'Confira os meses por fonte pagadora e importe o PDF anual para completar a ficha.'
-            : 'Salve o contracheque para atualizar a ficha anual e preparar o IR.'}</p>
+            ? 'Veja o ano por fonte pagadora.'
+            : 'Cada mês salvo atualiza sua ficha anual.'}</p>
         </div> : <div className="space-y-1">
           <h3 className="text-sm font-semibold">{copy.title}</h3>
           <p className="text-sm text-quantum-fgMuted">{copy.hint}</p>
@@ -100,7 +100,7 @@ function Reader({ uid, mode, onOpenInIR, onSwitchMode }: {
         </div>}
         <button ref={importButton} type="button" onClick={() => input.current?.click()}
           aria-busy={state.type === 'loading'} disabled={state.type === 'loading'}
-          className={`${modulePrimaryButton} min-h-11 w-full sm:w-auto`}>
+          className={`${modulePrimaryButton} min-h-11 ${browsing ? 'shrink-0' : 'w-full sm:w-auto'}`}>
           <Upload aria-hidden="true" className="h-4 w-4" />
           {state.type === 'loading' ? 'Lendo PDF…' : state.type === 'ready' ? 'Importar outro PDF' : 'Importar PDF'}
         </button>

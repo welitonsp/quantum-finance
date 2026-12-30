@@ -240,7 +240,7 @@ function AnnualForm({ history, prefill, onReport, onImport, uid = '', syncDepend
   return (
     <section aria-labelledby={title} className="ir-annual min-w-0 space-y-3 text-quantum-fg sm:space-y-5">
       <header className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-        <span aria-hidden="true" className="hidden text-3xl font-semibold tracking-tight lg:block">Simulação anual</span>
+        <span aria-hidden="true" className="w-full text-xl font-semibold tracking-tight sm:w-auto sm:text-2xl">Simulação anual</span>
         <h2 id={title} className="sr-only">Ajuste anual {calendarYear} (declaração de {calendarYear + 1})</h2>
         <label className="relative mr-auto flex min-h-11 min-w-0 items-center gap-2 lg:ml-5">
           <CalendarDays aria-hidden="true" size={18} className="pointer-events-none absolute left-0 text-quantum-accent" />
@@ -352,12 +352,12 @@ function AnnualForm({ history, prefill, onReport, onImport, uid = '', syncDepend
                 {[36, 49, 62, 75, 88, 101, 114, 127, 140, 153].map(r => <circle key={r} cx="186" cy="16" r={r} />)}
               </svg>
               <div>
-                <Calculator aria-hidden="true" className="mb-4 hidden rounded-xl bg-white/10 p-2 text-[#b2f6d3] lg:block" size={44} />
+                <Calculator aria-hidden="true" className="float-left mr-4 hidden rounded-xl bg-white/10 p-2 text-[#b2f6d3] lg:block" size={44} />
                 <h3 className="text-xl font-semibold tracking-tight sm:text-2xl">Vou pagar ou receber?</h3>
                 <p className="mt-1 text-sm text-[#d0e8dc]">Importe a ficha anual ou informe a renda e o imposto retido.</p>
               </div>
               <div className="mt-1 flex">
-                <button type="button" className="flex min-h-11 items-center gap-1.5 text-sm font-semibold" onClick={() => {
+                <button type="button" className="flex min-h-11 items-center gap-2 rounded-xl bg-[#b2f6d3] px-4 text-sm font-semibold text-[#103f33]" onClick={() => {
                   const field = document.getElementById(`${title}-taxable`);
                   const step = field?.closest('details');
                   if (step) step.open = true;
@@ -370,7 +370,7 @@ function AnnualForm({ history, prefill, onReport, onImport, uid = '', syncDepend
           )}
 
           {result && result.best && result.complete && result.simplified && (
-            <div id={`${title}-saldo`} tabIndex={-1} aria-live="polite" className="scroll-mt-24 rounded-2xl bg-[#103f33] p-4 text-white sm:p-6">
+            <div id={`${title}-saldo`} tabIndex={-1} aria-live="polite" className="ir-balance scroll-mt-24 rounded-2xl bg-[#103f33] p-4 text-white sm:p-6">
               {prefill?.incompleteYear ? (
                 <p className="text-sm font-medium">Ficha incompleta. Confira os meses pendentes antes de estimar quanto vai pagar ou receber. Os meses ausentes não foram projetados.</p>
               ) : (
@@ -410,7 +410,7 @@ function AnnualForm({ history, prefill, onReport, onImport, uid = '', syncDepend
           </div>
         </div>
         <div className="ir-fields grid min-w-0 gap-4">
-          <div className="ir-primary grid min-w-0 items-start gap-4">
+          <div className="ir-primary grid min-w-0 items-start gap-3">
             <Step number={1} title="Renda e imposto já pago" hint="Totais do informe em reais, sem o 13º" open>
               <div className="grid grid-cols-1 gap-3">
                 {(['taxable', 'withholding', 'official'] as const).map(moneyInput)}
@@ -486,7 +486,7 @@ function AnnualForm({ history, prefill, onReport, onImport, uid = '', syncDepend
           </Step>
 
           {result?.best && result.complete && result.simplified && (
-            <button type="button" onClick={() => document.getElementById(`${title}-saldo`)?.focus()} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-quantum-accent px-4 text-sm font-semibold text-[var(--q-on-accent)] xl:hidden">
+            <button type="button" onClick={() => document.getElementById(`${title}-saldo`)?.focus()} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-quantum-accent px-4 text-sm font-semibold text-[var(--q-on-accent)]">
               <ChevronUp aria-hidden="true" size={18} /> Voltar ao resumo
             </button>
           )}

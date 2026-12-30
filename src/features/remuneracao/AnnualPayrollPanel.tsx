@@ -1,3 +1,4 @@
+import AnnualTrend from './AnnualTrend';
 import RubricGuide from './RubricGuide';
 import PayrollSummary from './PayrollSummary';
 import { groupAnnualRubrics } from './annualRubrics';
@@ -57,6 +58,7 @@ export function AnnualOverview({ payroll, format, present }: {
   const [hideEmpty, setHideEmpty] = useState(true);
   const [highlight, setHighlight] = useState<Highlight>(null);
   const month = highlight && 'month' in highlight ? highlight.month : null;
+  const selectMonth = (i: number) => setHighlight(month === i ? null : { month: i });
   const selected = highlight && 'row' in highlight ? highlight.row : null;
   const { gross, discounts, net } = payroll.totals;
   const groups = useMemo(() => groupAnnualRubrics(payroll.rubrics, query, hideEmpty), [payroll.rubrics, query, hideEmpty]);
@@ -71,7 +73,7 @@ export function AnnualOverview({ payroll, format, present }: {
       <th scope="col" className="sticky left-0 top-0 z-30 min-w-[132px] bg-quantum-card px-3 py-2 text-left font-normal sm:min-w-[200px]">Rubrica</th>
       {annualMonths.map((label, i) => <th key={label} scope="col"
         className={`sticky top-0 z-20 bg-quantum-card p-0 text-right font-normal ${month === i ? 'text-quantum-fg shadow-[inset_0_-2px_0_rgb(var(--q-accent-rgb))]' : ''}`}>
-        <button type="button" aria-pressed={month === i} onClick={() => setHighlight(month === i ? null : { month: i })}
+        <button type="button" aria-pressed={month === i} onClick={() => selectMonth(i)}
           className="min-h-11 w-full px-3 text-right hover:text-quantum-fg">{label}</button>
       </th>)}
       <th scope="col" className="sticky top-0 z-20 border-l border-quantum-border bg-quantum-card px-3 py-2 text-right font-normal">Total</th>
@@ -131,6 +133,7 @@ export function AnnualOverview({ payroll, format, present }: {
       percentage={gross > 0 ? percent.format(discounts / gross) : 'Não se aplica'}
       partial={!!present && present.size < 12} />
 
+    <AnnualTrend payroll={payroll} format={format} present={present} month={month} select={selectMonth} />
     <div className={`overflow-hidden ${moduleCard}`}>
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-quantum-border px-4 py-3">
         <div role="group" aria-label="Filtrar rubricas" className="flex flex-wrap gap-2">

@@ -67,8 +67,9 @@ function RubricTable({ title, rows, total, tone, format }: {
 }
 
 /** Contracheque no formato de holerite: conta do bruto ao líquido e vencimentos e descontos lado a lado. */
-export default function PayslipOverview({ preview, format, history }: {
+export default function PayslipOverview({ preview, format, history, comparison }: {
   history?: ReactNode;
+  comparison?: ReactNode;
   preview: RhnetPreview;
   format: (value: Centavos) => string;
 }) {
@@ -77,14 +78,14 @@ export default function PayslipOverview({ preview, format, history }: {
   const earnings = indexed.filter(({ item }) => item.nature === 'Provento');
   const discounts = indexed.filter(({ item }) => item.nature === 'Desconto');
   return <article aria-label="Contracheque conferido" className="min-w-0 space-y-4">
-    <header className="flex flex-wrap items-center justify-between gap-2">
+    <header className={history ? 'sr-only' : 'flex flex-wrap items-center justify-between gap-2'}>
       <dl className="flex items-baseline gap-2">
         <dt className="text-sm text-quantum-fgMuted">Competência</dt><dd className="text-lg font-semibold">{monthLabel(preview.reference)}</dd>
       </dl>
       <p role="status" className="text-sm text-quantum-fgMuted">Totais conferidos até o centavo.</p>
     </header>
     <PayrollSummary net={format(preview.net)} gross={format(preview.gross)} discounts={format(preview.discounts)} />
-    <PayTools key={preview.reference} sheet={preview} history={history}
+    <PayTools key={preview.reference} sheet={preview} history={history} comparison={comparison}
       flow={<PayFlow slices={slices} gross={preview.gross} />} />
     <div role="group" aria-label="Rubricas conferidas" className="grid grid-cols-1 gap-4 lg:grid-cols-2">
       <RubricTable title="Vencimentos" rows={earnings} total={preview.gross} tone="earning" format={format} />

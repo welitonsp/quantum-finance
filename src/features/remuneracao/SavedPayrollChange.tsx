@@ -1,11 +1,10 @@
-import { useEffect, useState } from 'react';
 import { formatBRL, type Centavos } from '../../shared/types/money';
 import { moduleCard } from '../../shared/components/ui/ModuleLayout';
 import { explainNetChange, type NetChange } from './explainNetChange';
+import { monthLabel } from './payrollDisplay';
 import type { RhnetPreview } from './readRhnetPayslip';
-import { loadSavedMonths, type SavedMonth } from './savedPayroll';
+import type { SavedMonth } from './savedPayroll';
 
-const monthLabel = (reference: string) => reference.split('-').reverse().join('/');
 const signed = (value: Centavos) => value > 0 ? `+${formatBRL(value)}` : formatBRL(value);
 
 function Explanation({ change, record, previous }: { change: NetChange; record: SavedMonth; previous: SavedMonth }) {
@@ -38,35 +37,17 @@ function Explanation({ change, record, previous }: { change: NetChange; record: 
 }
 
 /** Compara com a folha salva anterior da mesma fonte. A chave do pai muda com a folha. */
-export default function SavedPayrollChange({ uid, current, record, previous }: {
-  uid: string; current: RhnetPreview; record: SavedMonth; previous?: SavedMonth | undefined;
+export default function SavedPayrollChange({ current, record, previous, sheet }: {
+  current: RhnetPreview;
+  record: SavedMonth;
+  previous: SavedMonth | undefined;
+  sheet: RhnetPreview | undefined;
 }) {
-  const [attempt, setAttempt] = useState(0);
-  const [sheet, setSheet] = useState<RhnetPreview | 'loading' | 'error'>('loading');
-  const previousId = previous?.id;
-  useEffect(() => {
-    if (!previous) return undefined;
-    const controller = new AbortController();
-    const { signal } = controller;
-    setSheet('loading');
-    void loadSavedMonths(uid, [previous], signal).then(
-      sheets => { if (!signal.aborted) setSheet(sheets[0] ?? 'error'); },
-      () => { if (!signal.aborted) setSheet('error'); },
-    );
-    return () => controller.abort();
-  }, [uid, previousId, attempt]);
-
-  const change = typeof sheet === 'object' ? explainNetChange(sheet, current) : null;
-  return <section aria-label="Por que o líquido mudou" className={`${moduleCard} space-y-3 p-4 text-sm`}>
-    <h3 className="font-semibold">Por que o líquido mudou</h3>
-    {!previous && <p className="text-quantum-fgMuted">Não há folha anterior salva desta fonte para comparar.</p>}
-    {previous && sheet === 'loading' && <p role="status">Comparando com {monthLabel(previous.reference)}…</p>}
-    {previous && sheet === 'error' && <div role="alert" className="space-y-2">
-      <p>Não foi possível ler a folha anterior. Seus registros estão preservados.</p>
-      <button type="button" className="min-h-11 rounded-lg border border-quantum-border px-3" onClick={() => setAttempt(v => v + 1)}>Comparar de novo</button>
-    </div>}
-    {previous && typeof sheet === 'object' && (change
-      ? <Explanation change={change} record={record} previous={previous} />
-      : <p role="alert">A soma das rubricas não explica o líquido. Não foi possível comparar.</p>)}
+  const change = sheet && previous && sheet.reference === previous.reference ? explainNetChange(sheet, current) : null;
+  return <section aria-label="Por que o líquido mudou" className={`${moduleCard} min-w-0 space-y-3 p-4 text-sm sm:p-5`}>
+    <h3 className="text-base font-semibold">Por que o líquido mudou</h3>
+    {!previous ? <p className="text-quantum-fgMuted">Não há folha anterior salva desta fonte para comparar.</p> :
+      change ? <Explanation change={change} record={record} previous={previous} />
+        : <p role="alert">A soma das rubricas não explica o líquido. Não foi possível comparar.</p>}
   </section>;
 }

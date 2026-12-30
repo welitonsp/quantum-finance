@@ -36,7 +36,7 @@ export function HistoryInsights({ current, prior }: { current: RhnetPreview; pri
     {next ? <p className="text-xs text-quantum-fgMuted">Base de {sample} folhas. Sem recalcular impostos ou antecipar o fim de parcelas.</p>
       : <p>A previsão precisa de três folhas com renda recorrente, incluindo a atual.</p>}
     {count > 0 && <figure>
-      <figcaption className="mb-2 text-xs text-quantum-fgMuted">Líquido recebido · meses sem folha aparecem com traço</figcaption>
+      <figcaption className="mb-2 text-xs text-quantum-fgMuted">Líquido na folha · traço indica mês sem registro</figcaption>
       <div className="flex items-end gap-1">
         {recent.map((p, i) => {
           const ref = monthLabel(monthAfter(current.reference, i + 1 - months));
@@ -105,8 +105,7 @@ function Raise({ sheet }: { sheet: RhnetPreview }) {
   </>;
 }
 
-function Loans({ sheet }: { sheet: RhnetPreview }) {
-  const loans = installmentPlan(sheet);
+function Loans({ sheet, loans }: { sheet: RhnetPreview; loans: ReturnType<typeof installmentPlan> }) {
   const [manual, setManual] = useState('');
   const [remaining, setRemaining] = useState('');
   const amount = moneyInput(manual);
@@ -136,8 +135,13 @@ function Loans({ sheet }: { sheet: RhnetPreview }) {
   </>;
 }
 
-export default function PayTools({ sheet, history, flow }: { sheet: RhnetPreview; history?: ReactNode; flow?: ReactNode }) {
+export default function PayTools({ sheet, history, flow, comparison }: { sheet: RhnetPreview; history?: ReactNode; flow?: ReactNode; comparison?: ReactNode }) {
   const [active, setActive] = useState<'raise' | 'loans' | null>(null);
+  const [visited, setVisited] = useState({ raise: false, loans: false });
+  function toggle(tool: 'raise' | 'loans') {
+    setVisited(current => current[tool] ? current : { ...current, [tool]: true });
+    setActive(current => current === tool ? null : tool);
+  }
   const loans = installmentPlan(sheet);
   const eligible = loans.filter(l => !l.ambiguous);
   const first = Math.min(...eligible.map(l => l.remaining));
@@ -146,10 +150,11 @@ export default function PayTools({ sheet, history, flow }: { sheet: RhnetPreview
   const action = 'flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 font-semibold';
   return <div className="pay-insights space-y-3 text-sm [overflow-wrap:anywhere]">
     <div className="pay-columns grid gap-3">
+      {comparison}
       {history && <section aria-label="Previsão e mudanças" className={card + ' space-y-2'}>{history}</section>}
       {flow && <div className={card + ' grid content-center'}>{flow}</div>}
       {!history && <div className={card + ' grid content-center gap-2'}>
-        <h4 className="text-base font-semibold">Próximo pagamento</h4>
+        <h4 className="text-base font-semibold">Comparar pagamentos</h4>
         <p>Abra o mês nas folhas salvas para comparar os pagamentos e ver a previsão da mesma fonte.</p>
       </div>}
     </div>
@@ -164,17 +169,17 @@ export default function PayTools({ sheet, history, flow }: { sheet: RhnetPreview
         </div>
         <div className="grid w-full gap-2 sm:flex sm:w-auto sm:flex-wrap">
           <button type="button" aria-expanded={active === 'loans'} className={action + ' border border-quantum-border'}
-            onClick={() => setActive(active === 'loans' ? null : 'loans')}>
+            onClick={() => toggle('loans')}>
             <CalendarDays size={16} aria-hidden="true" />{active === 'loans' ? 'Fechar calendário' : 'Calendário de parcelas'}
           </button>
           <button type="button" aria-expanded={active === 'raise'} className={action + ' bg-[#103f33] text-white'}
-            onClick={() => setActive(active === 'raise' ? null : 'raise')}>
+            onClick={() => toggle('raise')}>
             <Calculator size={16} aria-hidden="true" />{active === 'raise' ? 'Fechar simulação' : 'Simular reajuste e extras'}
           </button>
         </div>
       </div>
-      <div hidden={active !== 'raise'} className="mt-4 space-y-3 border-t border-quantum-border pt-4"><Raise sheet={sheet} /></div>
-      <div hidden={active !== 'loans'} className="mt-4 space-y-3 border-t border-quantum-border pt-4"><Loans sheet={sheet} /></div>
+      {visited.raise && <div hidden={active !== 'raise'} className="mt-4 space-y-3 border-t border-quantum-border pt-4"><Raise sheet={sheet} /></div>}
+      {visited.loans && <div hidden={active !== 'loans'} className="mt-4 space-y-3 border-t border-quantum-border pt-4"><Loans sheet={sheet} loans={loans} /></div>}
     </section>
   </div>;
 }

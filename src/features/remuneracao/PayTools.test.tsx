@@ -62,3 +62,14 @@ it('mostra previsão e mudança sem precisar abrir ferramentas', () => {
   expect(screen.getByText(/Novo desconto/).parentElement?.textContent).toContain('-R$');
   expect(screen.getByRole('button', { name: 'Simular reajuste e extras' }).getAttribute('aria-expanded')).toBe('false');
 });
+
+it('adianta apenas o resumo e conserva a simulação ao consultar as parcelas', () => {
+  render(<PayTools sheet={sheet} />);
+  expect(screen.queryByLabelText('Base do reajuste (R$)')).toBeNull();
+  expect(screen.queryByLabelText('Outra parcela já descontada (R$)')).toBeNull();
+  fireEvent.click(screen.getByText('Simular reajuste e extras'));
+  fill('Base do reajuste (R$)', '1500');
+  fireEvent.click(screen.getByText('Calendário de parcelas'));
+  fireEvent.click(screen.getByText('Simular reajuste e extras'));
+  expect(screen.getByLabelText('Base do reajuste (R$)')).toHaveValue('1500');
+});
