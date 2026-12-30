@@ -4,7 +4,7 @@ import toast from 'react-hot-toast';
 import { motion } from 'framer-motion';
 import {
   CheckSquare, Square, ArrowUpRight, ArrowDownRight, ArrowRightLeft,
-  Edit3, Trash2, History, AlertTriangle, Check, ShieldAlert, CreditCard, Landmark,
+  Edit3, Trash2, History, AlertTriangle, Check, ShieldAlert, CreditCard, Landmark, User,
 } from 'lucide-react';
 import type { Transaction } from '../../../shared/types/transaction';
 import { fromCentavos } from '../../../shared/types/money';
@@ -21,12 +21,16 @@ import { getCategoryStyle as catStyle } from '../../../shared/lib/categoryStyles
 import { formatDateShort } from '../transactionGroupUtils';
 import { visibleTags } from '../tagUtils';
 import type { Names } from '../movementSearch';
+import { cardPeople, whoAndHow, type CardPeople } from '../../../lib/cardPeople';
 import { amountKind, amountTone } from './amountTone';
 
 // ─── Onde: conta ou cartão ────────────────────────────────────────────────────
 
 /** Nomes de contas e cartões para o selo de cada linha. Sem provedor, nenhum selo. */
 export const TransactionNamesContext = createContext<Names>({});
+
+/** Quem usou o cartão, segundo as faturas importadas. */
+export const CardPeopleContext = createContext<CardPeople>(cardPeople([]));
 
 export interface WhereBadge { kind: 'account' | 'card' | 'invoice'; label: string; title: string }
 
@@ -85,6 +89,7 @@ export const TransactionRow = React.memo(function TransactionRow({
   const cs              = catStyle(tx.category ?? 'Diversos');
   const tags            = visibleTags(tx.tags);
   const where           = whereBadgeFor(tx, useContext(TransactionNamesContext));
+  const who             = whoAndHow(tx, useContext(CardPeopleContext));
   // No celular a linha mostra nome, categoria, conta e valor; tocar nela abre o
   // resto (selos, acumulado e ações). A partir de `md` tudo aparece sempre.
   const [expanded, setExpanded] = useState(false);
@@ -149,13 +154,24 @@ export const TransactionRow = React.memo(function TransactionRow({
             }).catch(() => undefined);
           }}
         >{tx.description}</p>
-        <div className={`flex items-center gap-x-2 gap-y-1 mt-1 md:flex-wrap ${expanded ? 'flex-wrap' : 'overflow-hidden'}`}>
+        <div className={`flex items-center gap-x-2 gap-y-1 mt-1 md:flex-wrap ${expanded || who ? 'flex-wrap' : 'overflow-hidden'}`}>
           <span className={`shrink-0 text-xs font-semibold px-2 py-0.5 rounded-md border ${cs.bg} ${cs.text} ${cs.border}`}>
             {tx.category ?? 'Diversos'}
           </span>
+          {who && (
+            <span
+              className="inline-flex shrink-0 items-center gap-1 rounded-md border border-quantum-accent/25 bg-quantum-accent/10 px-1.5 py-0.5 text-xs font-semibold text-quantum-fg"
+              title={who.title}
+            >
+              <User className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
+              <span className="sr-only">{who.title}</span>
+              <span aria-hidden="true">{who.label}</span>
+            </span>
+          )}
+          {/* No celular fechado, o selo da pessoa já diz que foi no cartão. */}
           {where && (
             <span
-              className={`inline-flex min-w-0 max-w-[12rem] items-center gap-1 truncate rounded-md border px-1.5 py-0.5 text-xs font-semibold ${
+              className={`${who && !expanded ? 'hidden md:inline-flex' : 'inline-flex'} min-w-0 max-w-[12rem] items-center gap-1 truncate rounded-md border px-1.5 py-0.5 text-xs font-semibold ${
                 where.kind === 'account'
                   ? 'border-quantum-border bg-quantum-bgSecondary text-quantum-fgMuted'
                   : 'border-orange-500/25 bg-orange-500/10 text-orange-400'

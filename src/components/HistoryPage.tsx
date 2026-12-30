@@ -299,6 +299,7 @@ export default function HistoryPage({
           {...(onAddNew ? { onAddNew } : {})}
           {...(fullHistoryScope ? { fullHistoryScope } : {})}
           {...(outsidePeriod ? { outsidePeriod } : {})}
+          {...(allTransactions ? { loadedTransactions: allTransactions } : {})}
           {...(cards ? { cards } : {})}
         />
       </motion.div>

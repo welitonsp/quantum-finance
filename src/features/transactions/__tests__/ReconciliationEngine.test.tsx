@@ -234,6 +234,22 @@ describe('ReconciliationEngine — ações sobre a fila', () => {
     expect(resolved[0]!.id).toBe('single');
   });
 
+  it('Conciliar leva quem comprou e como pagou para o lançamento que já existia', async () => {
+    const onComplete = vi.fn();
+    const compra = { description: 'MERCADO SOL', type: 'saida' as const, value_cents: cents(1000), category: 'Alimentação' };
+    renderEngine(
+      [tx({ ...compra, id: 'nova', cardFinal: '1111', cardHolder: 'FULANA DE TAL', cardChannel: 'virtual' })],
+      [tx({ ...compra, id: 'antiga' })],
+      onComplete,
+    );
+    fireEvent.click(screen.getByTitle(/Conciliar/));
+    await act(async () => { vi.advanceTimersByTime(400); });
+    fireEvent.click(screen.getByRole('button', { name: /Salvar/ }));
+    expect(onComplete).toHaveBeenCalledWith([expect.objectContaining({
+      id: 'antiga', _reconciled: true, cardFinal: '1111', cardHolder: 'FULANA DE TAL', cardChannel: 'virtual',
+    })]);
+  });
+
   it('DoneScreen botão Cancelar e descartar chama onCancel', async () => {
     const onCancel = vi.fn();
     renderEngine([tx({ id: 'single' })], [], vi.fn(), onCancel);

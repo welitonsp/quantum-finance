@@ -128,7 +128,7 @@ export function matches(tx: Transaction, q: Query, names: Names) {
   const card = names.cards?.get(tx.cardId || tx.toAccountId || '');
   if (q.card && !tx.cardId && !card && !normalize(tx.description ?? '').includes('cartao') && !normalize(tx.category ?? '').includes('cartao')) return false;
   if (!q.terms.length) return true;
-  const fields = q.card ? [card,tx.description,tx.category] : [tx.description, tx.category, tx.account, card, ...(tx.tags ?? []),
+  const fields = q.card ? [card,tx.description,tx.category,tx.cardHolder] : [tx.description, tx.category, tx.account, tx.cardHolder, card, ...(tx.tags ?? []),
     ...[tx.accountId,tx.fromAccountId,tx.toAccountId].map(id => id && names.accounts?.get(id))];
   const haystack = fields.filter(Boolean).map(x => normalize(x!));
   return q.terms.every(term => haystack.some(v => v.includes(term)));

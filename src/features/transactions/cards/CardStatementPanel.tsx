@@ -9,6 +9,7 @@ import { formatCurrency } from '../../../utils/formatters';
 import { getTransactionAbsCentavos, isIncome } from '../../../utils/transactionUtils';
 import { buildCardStatement, defaultInvoice, type CardInvoiceStatus, type CardStatementInvoice } from '../../../lib/cardStatement';
 import { moduleCard } from '../../../shared/components/ui/ModuleLayout';
+import { cardPeople, whoAndHow } from '../../../lib/cardPeople';
 import CardCharts from './CardCharts';
 import CardLimitStrip from './CardLimitStrip';
 import { invoiceCompetenciaForDate } from '../../../lib/cardProjection';
@@ -61,6 +62,7 @@ export default function CardStatementPanel({ card, transactions, todayISO, onClo
   const invoices = useMemo(() => buildCardStatement({
     cardId: card.id, closingDay: card.closingDay, dueDay: card.dueDay, transactions, todayISO,
   }), [card.id, card.closingDay, card.dueDay, transactions, todayISO]);
+  const people = useMemo(() => cardPeople(transactions.filter(tx => tx.cardId === card.id)), [card.id, transactions]);
   const [chosen, setChosen] = useState<string | null>(null);
   const selected = invoices.find(i => i.competencia === chosen) ?? defaultInvoice(invoices);
   const [linking, setLinking] = useState(false);
@@ -212,6 +214,7 @@ export default function CardStatementPanel({ card, transactions, todayISO, onClo
                 <ul aria-label="Compras desta fatura" className="divide-y divide-quantum-border rounded-xl border border-quantum-border">
                   {selected.purchases.map(tx => {
                     const credit = isIncome(tx.type);
+                    const who = whoAndHow(tx, people);
                     return (
                       <li key={tx.id} className="flex items-center justify-between gap-3 px-3 py-2 text-xs">
                         <div className="min-w-0">
@@ -220,6 +223,7 @@ export default function CardStatementPanel({ card, transactions, todayISO, onClo
                             {diaMes(String(tx.date))} · {tx.category ?? 'Diversos'}
                             {tx.installmentIndex && tx.installmentCount ? ` · parcela ${tx.installmentIndex}/${tx.installmentCount}` : ''}
                           </p>
+                          {who && <p className="text-quantum-fgMuted" title={who.title}>{who.label}{tx.cardFinal ? ` · final ${tx.cardFinal}` : ''}</p>}
                         </div>
                         <span className={`shrink-0 font-mono font-semibold ${credit ? 'text-emerald-400' : 'text-quantum-fg'}`}>
                           {credit ? '−' : ''}{brl(getTransactionAbsCentavos(tx))}
