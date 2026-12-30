@@ -27,7 +27,7 @@ export default function AnnualTrend({ payroll, format, present, month, select }:
     <div className="mt-3 flex gap-0.5 sm:gap-2">
       {values.map((row, i) => {
         const net = row?.net ?? 0;
-        const label = annualMonths[i] + ' · ' + (row ? format(net) : 'Sem registro');
+        const label = annualMonths[i] + ' · ' + (row ? format(row.net) : 'Sem registro');
         return <button type="button" key={i} title={label} aria-label={'Destacar ' + label} aria-pressed={month === i}
           onClick={() => select(i)} className="min-w-0 flex-1 rounded-md px-0.5 text-xs hover:bg-quantum-accentDim focus-visible:outline focus-visible:outline-quantum-accent">
           <span aria-hidden="true" className="relative block h-16">

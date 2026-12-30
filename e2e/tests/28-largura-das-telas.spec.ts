@@ -124,6 +124,12 @@ for (const [device, width, height] of [['celular', 390, 844], ['notebook', 1366,
     for (const name of PAGES) {
       await open(page, name);
       const report = await measureWidth(page);
+      // Registra a primeira dobra das três telas da Remuneração usando somente a conta fictícia.
+      if (['remuneracao', 'remuneracao-anual', 'ir'].includes(name)) {
+        await test.info().attach(`${name}-${device}`, {
+          body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png',
+        });
+      }
       if (process.env.QF_AUDIT) console.log(device, name, JSON.stringify(report));
       if (SHOTS) {
         const full = await page.getByRole('main').evaluate(el => el.scrollHeight - el.clientHeight);
