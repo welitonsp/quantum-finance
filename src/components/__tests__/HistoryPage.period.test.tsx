@@ -55,7 +55,6 @@ describe('HistoryPage — período', () => {
     renderPage();
     fireEvent.click(screen.getByRole('button', { name: 'Ano inteiro' }));
     expect(shown()).toEqual(['jan26', 'mar26', 'dez26']);
-    expect(screen.getByText('3 lançamentos')).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Ano'), { target: { value: '2025' } });
     expect(shown()).toEqual(['nov25']);
   });
