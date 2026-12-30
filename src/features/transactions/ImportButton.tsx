@@ -56,6 +56,7 @@ import { TargetSummary } from './import/TargetSummary';
 import { StatementOverlaps } from './import/StatementOverlaps';
 import { InvoicePaymentLinks } from './import/InvoicePaymentLinks';
 import { categorizeImportRows } from './import/categorizeImportRows';
+import { earlierInstallmentPeriod } from './import/installmentCategory';
 import { blockedFileMessage } from './import/parseErrorMessage';
 import { BatchInvoicePanel } from './import/BatchInvoicePanel';
 import { historyPeriod } from './import/batchInvoices';
@@ -192,10 +193,19 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
     return byDate;
   }, [preview, cards, existingTransactions, invoiceSuggestions]);
 
-  const categorizeRows = (rows: readonly ParsedTransaction[]) => categorizeImportRows(
-    rows, userRules ?? [], userCategories.filter(c => c.isActive).map(c => c.name),
-    categoryTypeLookup(userCategories),
-  );
+  const categorizeRows = async (rows: readonly ParsedTransaction[]) => {
+    // Parcela nova segue a categoria da anterior, que está na fatura do mês passado.
+    // Sem o histórico do banco, vale o que já está na tela.
+    const period = uid ? earlierInstallmentPeriod(rows) : null;
+    const earlier = period
+      ? await listTransactionsInPeriodForDedupe(period.start, period.end, null, period.cardId)
+      : null;
+    await categorizeImportRows(
+      rows, userRules ?? [], userCategories.filter(c => c.isActive).map(c => c.name),
+      categoryTypeLookup(userCategories),
+      earlier?.status === 'complete' ? earlier.rows : existingTransactions,
+    );
+  };
 
   const loadCardHistory = async (cardId: string, rows: readonly ParsedTransaction[]): Promise<Transaction[] | null> => {
     const period = historyPeriod(rows);
