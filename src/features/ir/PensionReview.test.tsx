@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { toCentavos } from '../../shared/types/money';
 import type { Transaction } from '../../shared/types/transaction';
 import { suggestTaxDeductionType } from '../remuneracao/annualTaxSummary';
+import { rubricHint } from '../remuneracao/RubricGuide';
 import { familyReview, searchPayments } from './tax/familyReview';
 import { reconcileFamily } from './tax/familyReconciliation';
 import { lastTaxSimulation } from './tax/taxChat';
@@ -27,6 +28,20 @@ function assign(description: string) {
 const tax = () => lastTaxSimulation('u')?.assessedTaxCents;
 
 describe('Previdência na folha e no extrato', () => {
+  it.each(['PENSAO E INATIVIDADE', 'Pensão e Inatividade Militar', 'CONTRIB. INATIVIDADE E PENSÕES',
+    'PENS. / INATIV.', 'Inatividade e pensão'])('reconhece a contribuição militar %s', description => {
+    expect(suggestTaxDeductionType(description)).toBe('officialPension');
+    expect(rubricHint({ nature: 'Desconto', description }).basis).toBeNull();
+  });
+
+  it('não trata pensão isolada, reversões, parcela patronal ou 13º como contribuição oficial anual', () => {
+    expect(suggestTaxDeductionType('Pensão alimentícia')).toBe('alimony');
+    for (const label of ['Pensão militar', 'Inatividade', 'PENSÃO E INATIVIDADE patronal',
+      'Estorno pensão e inatividade', 'PENSÃO E INATIVIDADE sobre 13º', 'Pensão e inatividade + VGBL']) {
+      expect(suggestTaxDeductionType(label)).toBeNull();
+    }
+  });
+
   it('não permite importar DAS de dependente pelo extrato, pela busca ou por marcação manual', () => {
     const transactions = [
       payment('a', 'DAS-MEI INSS'), payment('b', 'INSS PGMEI'), payment('c', 'Pagamento D.A.S.'),

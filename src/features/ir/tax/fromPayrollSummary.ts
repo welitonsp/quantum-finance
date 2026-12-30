@@ -27,6 +27,7 @@ export interface PayrollTaxPrefill {
   exemptBreakdown?: ReturnType<typeof splitExempt>;
   monthsToCheck?: number[];
   contributions?: AnnualTaxSummary['contributions'];
+  hasPendingDiscounts?: boolean;
 }
 
 function cents(value: bigint, field: string): number {
@@ -38,6 +39,7 @@ export function prefillFromPayrollSummary(summary: AnnualTaxSummary): PayrollTax
   const calendarYear = Number(summary.year);
   if (!canSimulatePayroll(summary) || !/^20\d{2}$/.test(summary.year)) return null;
   const d = summary.deductions;
+  const hasPendingDiscounts = d.pending !== 0n || summary.pendingDeductions > 0;
   const missingData: string[] = [];
   const coverage = summary.savedCoverage;
   const monthsToCheck = summary.monthsToCheck ?? [];
@@ -51,7 +53,7 @@ export function prefillFromPayrollSummary(summary: AnnualTaxSummary): PayrollTax
   if (summary.earnings.unclassified !== 0n) {
     missingData.push('Há proventos sem tipo (regular, extra ou 13º) na Composição dos proventos.');
   }
-  if (d.pending !== 0n || summary.pendingDeductions > 0) {
+  if (hasPendingDiscounts) {
     missingData.push('Há descontos da ficha ainda a revisar: ficaram fora do imposto retido e das deduções.');
   }
   return {
@@ -73,6 +75,7 @@ export function prefillFromPayrollSummary(summary: AnnualTaxSummary): PayrollTax
       },
     },
     missingData, monthsToCheck,
+    ...(hasPendingDiscounts ? { hasPendingDiscounts } : {}),
     ...(summary.contributions ? { contributions: summary.contributions } : {}),
     exemptBreakdown: summary.pendingIncome || summary.income.pending !== 0n || summary.earnings.unclassified !== 0n
       ? null : splitExempt(summary),
