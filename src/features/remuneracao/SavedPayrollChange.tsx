@@ -46,7 +46,7 @@ function Explanation({ change, record, previous }: { change: NetChange; record: 
       {change.groups.some(group => group.kind !== 'deductions') && <p className="text-xs text-quantum-fgMuted">Regular, extra e 13º são reconhecidos pelo nome da rubrica.</p>}
     </details> : <p>Nenhuma rubrica mudou de valor.</p>}
     {change.goneDeductions.length > 0 && <p>
-      Desconto ausente nesta folha: {change.goneDeductions.join(', ')}. Isso não confirma quitação. Se for um empréstimo, confira o contrato.
+      Deixou de ser descontado: {change.goneDeductions.join(', ')}. Isso não confirma quitação. Se for um empréstimo, confira o contrato.
     </p>}
   </>;
 }

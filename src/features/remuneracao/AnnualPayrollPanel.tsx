@@ -133,11 +133,11 @@ export function AnnualOverview({ payroll, format, present }: {
   const max = picked ? Math.max(1, ...picked.months.map(v => Math.abs(v ?? 0))) : 1;
   const hasNegative = picked ? picked.months.some(v => (v ?? 0) < 0) : false;
 
-  return <section aria-labelledby={titleId} className="space-y-4">
+  return <section aria-labelledby={titleId} className="space-y-3 sm:space-y-4">
     <div className="space-y-1">
       <h3 id={titleId} className={present ? 'sr-only' : 'text-xl font-semibold tracking-tight'}>Visão anual · {payroll.year}</h3>
       {present ? <p role="status" className="text-sm text-quantum-fgMuted">
-        {present.size} de 12 meses salvos. {present.size < 12 && 'Traços indicam meses sem registro.'}
+        {present.size} de 12 meses salvos. {present.size < 12 && 'Traço = sem folha.'}
       </p> : <>
         <p role="status" className="text-sm">12 competências e total anual conferidos até o centavo.</p>
         <p className="text-sm text-quantum-fgMuted">Estes são valores da ficha, não depósitos confirmados. A prévia não salva dados nem altera o saldo.</p>
