@@ -7,7 +7,10 @@ import { ArrowLeft } from 'lucide-react';
 import { useAllTransactions } from '../../hooks/useAllTransactions';
 import TransactionReport from './TransactionReport';
 import { useAnnualSheet } from './useAnnualSheet';
-import AnnualAdjustmentPanel from './AnnualAdjustmentPanel';
+import { AnnualForm } from './AnnualAdjustmentPanel';
+import PayrollOrigin from './PayrollOrigin';
+import { useSavedPayrollIR } from './useSavedPayrollIR';
+import { DEFAULT_IR_CALENDAR_YEAR } from './tax/rules2026';
 import { clearPayrollPrefill, peekPayrollPrefill } from './tax/payrollHandoff';
 
 const PayrollReview = lazy(() => import('./PayrollReview'));
@@ -40,6 +43,18 @@ function IRSession({ uid }: Props) {
   // Valores vindos da ficha anual da Remuneração (uso único, só em memória).
   const [payrollPrefill, setPayrollPrefill] = useState(() => peekPayrollPrefill(uid));
   useEffect(() => clearPayrollPrefill(), []);
+  const sheetYear = payrollPrefill?.input.calendarYear;
+  const [year, setYear] = useState(sheetYear ?? DEFAULT_IR_CALENDAR_YEAR);
+  const explicit = sheetYear === year ? payrollPrefill : undefined;
+  const { result, select } = useSavedPayrollIR(uid, year, revision, Boolean(explicit));
+  const saved = result.kind === 'ready' ? result : undefined;
+  const prefill = explicit ?? saved?.prefill;
+
+  function startYear(next: number) {
+    setReview(null);
+    setYear(next);
+    setRevision(n => n + 1);
+  }
 
   return (
     <div ref={top} tabIndex={-1} className="w-full min-w-0 scroll-mt-24">
@@ -54,9 +69,8 @@ function IRSession({ uid }: Props) {
           {sheet.type === 'review' && (
             <Suspense fallback={<p role="status">Preparando a conferência…</p>}>
               <PayrollReview payroll={sheet.payroll} onApply={next => {
-                setReview(null);
                 setPayrollPrefill(next);
-                setRevision(n => n + 1);
+                startYear(next.input.calendarYear);
                 returnToForm();
               }} />
             </Suspense>
@@ -64,13 +78,32 @@ function IRSession({ uid }: Props) {
         </section>
       )}
       <div id="ir-planning" className="space-y-4" hidden={report === 'open' || !!sheet}>
-        <AnnualAdjustmentPanel key={revision} review={review}
-          syncDependents history={history} uid={uid}
-          onReport={() => setReport('open')} onImport={importSheet}
-          {...(payrollPrefill ? { prefill: payrollPrefill } : {})} />
+        {result.kind === 'empty' || result.kind === 'ready' ? (
+          <AnnualForm key={revision} review={review} calendarYear={year} sheetYear={sheetYear} onYearChange={startYear}
+            syncDependents history={history} uid={uid}
+            onReport={() => setReport('open')} onImport={importSheet}
+            origin={saved && <PayrollOrigin data={saved} />}
+            {...(prefill ? { prefill } : {})} />
+        ) : (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl border border-quantum-border bg-quantum-card p-4 text-sm">
+            {result.kind === 'loading' && <p role="status" aria-busy="true">Conferindo contracheques de {year}…</p>}
+            {result.kind === 'error' && <>
+              <p role="alert">Não foi possível conferir os contracheques de {year}.</p>
+              <button type="button" className="min-h-11 font-semibold text-quantum-accent" onClick={() => select()}>Tentar novamente</button>
+            </>}
+            {result.kind === 'choose' && <>
+              <p className="w-full">Escolha a fonte principal de {year}. Inclua as demais em “Adicionar outra fonte pagadora”.</p>
+              {[...result.sources].map(([id, label]) => (
+                <button key={id} type="button" className="min-h-11 break-words font-semibold text-quantum-accent"
+                  onClick={() => select(id)}>{label}</button>
+              ))}
+            </>}
+            <button type="button" className="min-h-11 text-quantum-accent underline" onClick={() => select(null)}>Preencher manualmente</button>
+          </div>
+        )}
         <section aria-label="Conferências complementares" className="space-y-2 pt-2">
           <h2 className="text-base font-semibold text-quantum-fg">Conferências complementares</h2>
-          <IncomeReview payroll={payrollPrefill ?? undefined} revision={revision} onReview={setReview} />
+          <IncomeReview payroll={prefill} revision={revision} onReview={setReview} />
           <HousingLoanReview />
           <SourceReadings />
         </section>

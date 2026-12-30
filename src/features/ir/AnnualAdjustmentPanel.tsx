@@ -60,6 +60,7 @@ function initialFields(prefill?: PayrollTaxPrefill): Record<MoneyField, string> 
 interface AnnualProps {
   history?: AllTransactionsState;
   prefill?: PayrollTaxPrefill;
+  origin?: ReactNode;
   review?: DocumentReview | null;
   uid?: string;
   syncDependents?: boolean;
@@ -76,7 +77,7 @@ export default function AnnualAdjustmentPanel(props: AnnualProps) {
     {...(prefill && sheetYear === year ? { prefill } : {})} />;
 }
 
-function AnnualForm({ history, prefill, review, onReport, onImport, uid = '', syncDependents = false, calendarYear, sheetYear, onYearChange }: AnnualProps & {
+export function AnnualForm({ history, prefill, origin, review, onReport, onImport, uid = '', syncDependents = false, calendarYear, sheetYear, onYearChange }: AnnualProps & {
   calendarYear: number; sheetYear: number | undefined; onYearChange: (year: number) => void;
 }) {
   const title = useId();
@@ -286,7 +287,7 @@ function AnnualForm({ history, prefill, review, onReport, onImport, uid = '', sy
           ? 'w-full text-xs text-quantum-fgMuted' : 'sr-only'}>Trocar o ano começa uma simulação nova.</p>
       </header>
       {prefill && <div className="space-y-1 text-sm">
-        <p className="text-quantum-accent">Confira os valores preenchidos pela ficha anual.</p>
+        {origin ?? <p className="text-quantum-accent">Confira os valores preenchidos pela ficha anual.</p>}
         {comparison && <p role="status">
           Ficha original e informe de Goiás · {comparison.differences} {comparison.differences === 1 ? 'diferença' : 'diferenças'}
           {' · '}{comparison.unavailable} {comparison.unavailable === 1 ? 'item sem comparação' : 'itens sem comparação'}.
