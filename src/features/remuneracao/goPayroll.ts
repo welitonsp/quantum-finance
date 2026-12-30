@@ -8,6 +8,7 @@ import {
 } from './annualTaxSummary';
 
 const reversal = /\b(?:ESTORN\w*|DEVOL\w*|CANCEL\w*|REEMBOLS\w*|RESTITU\w*|RESSARC\w*)\b/;
+const benefit = /\b(?:AUX(?:ILIO)?\.?\s*-?\s*(?:ALIMENTACAO|TRANSPORTE|FARDAMENTO)|FARDAMENTO|SALARIO[ -]FAMILIA)\b/;
 const allowance = /\b(?:DIARIAS?|AJUDAS? DE CUSTO)\b/;
 
 /** A pessoa escolhe o modelo de Goiás. Nunca substitui uma escolha, inclusive "a revisar". */
@@ -33,12 +34,13 @@ export function analyzeGoPayroll(payroll: AnnualPayroll, current: {
     }
     const ac4 = isAc4(name);
     if (ac4 && (decimoNames.test(name) || /\b(?:SUBSIDIO|SALARIO|VENCIMENTOS?|IRRF|PREVIDENCIA|SPSM)\b/.test(name))) return;
-    const kind = suggestEarningType(name);
+    // Benefícios fora do salário-base ficam separados da parte regular projetada.
+    const kind = suggestEarningType(name) ?? (benefit.test(name) || allowance.test(name) ? 'extra' : null);
     if (kind && earnings.choices[index] === undefined) {
       earnings.choices[index] = kind;
       earnings.suggested.add(index);
     }
-    if (earnings.choices[index] === 'decimo' || income.choices[index] !== undefined) return;
+    if (decimoNames.test(name) || earnings.choices[index] === 'decimo' || income.choices[index] !== undefined) return;
     const type = ac4 || allowance.test(name) ? 'exempt' : suggestIncomeTaxType(name);
     if (!type) return;
     income.choices[index] = type;

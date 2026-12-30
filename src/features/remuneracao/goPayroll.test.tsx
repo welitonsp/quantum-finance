@@ -62,6 +62,8 @@ describe('Modelo de Goiás', () => {
     const before = structuredClone(sheet);
     const prefill = prepare(sheet);
     expect(sheet).toEqual(before);
+    expect(prefill.missingData).toEqual([]);
+    expect(analyzeGoPayroll(sheet, empty).earnings.choices[3]).toBe('extra');
     expect(prefill.input).toMatchObject({ taxableIncomeCents: 7200000, otherIncomeCents: 840000,
       healthCents: 60000, withholdingCents: 360000, officialPensionCents: 720000,
       exclusive: { decimoCents: 600000, decimoWithholdingCents: 30000 } });
