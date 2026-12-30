@@ -13,7 +13,9 @@ export function reconcileIncome(report: Report, payroll: PayrollTaxPrefill | und
     ['Previdência complementar e Fapi', report.privatePension, sheet.privatePensionCents, 'Confira os informes dos planos e as rubricas da folha.'],
     ['Pensão alimentícia', report.alimony, sheet.alimonyCents, 'Revise os descontos de pensão na folha.'],
     ['IRRF do 13º', report.bonusWithheld, sheet.exclusive?.decimoWithholdingCents, 'Confira a folha específica do 13º.'],
-    ['IPASGO', report.healthTotal, payroll.ipasgoCents, 'Confira os CNPJs e o demonstrativo por beneficiário.'],
+    ['IPASGO', report.healthTotal, payroll.ipasgoCents, report.portal
+      ? 'Consulte o Portal do Beneficiário do IPASGO. O informe não traz o valor.'
+      : 'Confira os CNPJs e o demonstrativo por beneficiário do IPASGO.'],
   ];
   const exempt = payroll.exemptBreakdown;
   if (exempt !== undefined) {

@@ -90,7 +90,7 @@ export function buildTaxChatAnswer(snapshot: TaxSimulationSnapshot | null): stri
   }
   const check = snapshot.comparison;
   if (check && check.year === snapshot.calendarYear) {
-    lines.push(`- Ficha original e informe de Goiás: ${check.differences} diferenças e ${check.unavailable} itens sem comparação.`);
+    lines.push(`- Ficha original e informe de Goiás: ${check.differences} ${check.differences === 1 ? 'diferença' : 'diferenças'} e ${check.unavailable} ${check.unavailable === 1 ? 'item' : 'itens'} sem comparação.`);
     for (const action of check.actions.slice(0, 3)) lines.push('- ' + action);
     if (check.partial) lines.push('Confira os documentos antes de usar a estimativa. As diferenças não são imposto a pagar ou receber.');
   }

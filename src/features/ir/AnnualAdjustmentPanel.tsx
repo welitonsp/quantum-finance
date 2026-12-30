@@ -288,7 +288,8 @@ function AnnualForm({ history, prefill, review, onReport, onImport, uid = '', sy
       {prefill && <div className="space-y-1 text-sm">
         <p className="text-quantum-accent">Confira os valores preenchidos pela ficha anual.</p>
         {comparison && <p role="status">
-          Ficha original e informe de Goiás · {comparison.differences} diferenças · {comparison.unavailable} itens sem comparação.
+          Ficha original e informe de Goiás · {comparison.differences} {comparison.differences === 1 ? 'diferença' : 'diferenças'}
+          {' · '}{comparison.unavailable} {comparison.unavailable === 1 ? 'item sem comparação' : 'itens sem comparação'}.
           {' '}{comparison.actions[0]}
         </p>}
         <button type="button" className="min-h-11 font-semibold text-quantum-accent" onClick={() => {
