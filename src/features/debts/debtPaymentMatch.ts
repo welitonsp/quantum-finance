@@ -179,9 +179,10 @@ export function importPaymentPlan(
   const abatedCents = debt.amortization === 'sac' && coversInstallment
     ? debtInstallment(debt).principalCents
     : importAmortizationCents(amountCents, debt);
-  const countsInstallment = isLast
+  // Valor combinado: todo pagamento conta, também na última; o resto fica para o mês seguinte.
+  const countsInstallment = !!debt.fixedPaymentCents || (isLast
     ? abatedCents >= debt.remainingCents
-    : expected === null || coversInstallment || !!debt.fixedPaymentCents;
+    : expected === null || coversInstallment);
   // Parcial numa dívida com juros: não dá para saber quanto dos juros do mês
   // já foi pago por outra parte. Fica para a pessoa abater à mão.
   const needsManual = !countsInstallment && debt.interestRate > 0;

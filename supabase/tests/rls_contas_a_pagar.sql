@@ -349,6 +349,16 @@ begin
   if (select remaining_cents || ':' || paid_installments || ':' || installments from public.debts where id = fulana) is distinct from '420000:28:45' then
     raise exception 'FALHA: desfazer o dobro';
   end if;
+  -- duas parcelas em aberto: a segunda é só o que sobra
+  update public.debts set remaining_cents = 35000 where id = fulana;
+  if (select array_agg((b ->> 'amount_cents')::bigint order by b ->> 'due_date') from public.my_bills() b where b ->> 'ref_id' = fulana::text)
+     is distinct from array[25000, 10000]::bigint[] then raise exception 'FALHA: segunda parcela em aberto'; end if;
+  -- prazo de 600: pagar menos estica, sem recusar
+  update public.debts set remaining_cents = 1120000, fixed_payment_cents = 1867, paid_installments = 0 where id = fulana;
+  r := public.register_debt_payment(fulana, 1, true, d, 'manual', null, '');
+  if (select installments from public.debts where id = fulana) is distinct from 601 then raise exception 'FALHA: prazo além de 600'; end if;
+  perform public.undo_debt_payment((r ->> 'payment_id')::uuid);
+  update public.debts set fixed_payment_cents = 25000, paid_installments = 28 where id = fulana;
   -- na última, pagar menos deixa o resto; quitar e desfazer reabre
   update public.debts set remaining_cents = 20000 where id = fulana;
   if (select (b ->> 'amount_cents')::bigint from public.my_bills() b where b ->> 'ref_id' = fulana::text and b ->> 'month' = m) is distinct from 20000 then

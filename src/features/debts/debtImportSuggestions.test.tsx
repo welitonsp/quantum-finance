@@ -126,6 +126,7 @@ describe('Dívidas · valor combinado entre pessoas', () => {
   it('todo pagamento conta e abate o que foi pago', () => {
     expect(importPaymentPlan(50_000, fulana)).toEqual({ abatedCents: 50_000, countsInstallment: true, needsManual: false });
     expect(importPaymentPlan(13_700, fulana)).toEqual({ abatedCents: 13_700, countsInstallment: true, needsManual: false });
+    expect(importPaymentPlan(5_000, { ...fulana, remainingCents: 20_000 as Centavos, installments: 5, paidInstallments: 4 }).countsInstallment).toBe(true);
   });
 });
 

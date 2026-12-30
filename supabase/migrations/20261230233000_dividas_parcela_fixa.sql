@@ -26,7 +26,10 @@ alter table public.debts
   drop constraint if exists debts_fixed_payment_check,
   add constraint debts_fixed_payment_check check (
     fixed_payment_cents is null
-    or (fixed_payment_cents between 1 and 9007199254740991 and interest_rate = 0 and amortization = 'price'));
+    or (fixed_payment_cents between 1 and 9007199254740991 and interest_rate = 0 and amortization = 'price')),
+  -- pagar menos que o combinado estica o prazo: o teto de 600 não pode recusar o pagamento
+  drop constraint if exists debts_installments_check,
+  add constraint debts_installments_check check (installments >= 1 and (installments <= 600 or fixed_payment_cents is not null));
 
 -- Igual a debtInstallment (useDebts.ts), em centavos inteiros.
 create or replace function public.debt_installment_cents(
@@ -168,7 +171,12 @@ language sql stable set search_path = '' as $$
    where (charges - credits - payments > 0 and due <= p_today + 35)
       or (payments > 0 and charges - credits - payments <= 0 and greatest(due, paid_on) >= date_trunc('month', p_today)::date)
   union all
-  select 'divida', id, ym, name, null, amount, due,
+  -- valor combinado: a parcela seguinte já desconta as que estão em aberto antes dela
+  select 'divida', id, ym, name, null,
+         case when paid_on is null and fixed_payment_cents is not null
+              then public.debt_installment_cents(remaining_cents - (open_position - 1) * fixed_payment_cents, interest_rate,
+                                                 installments - paid_installments, amortization, monthly_fee_cents, fixed_payment_cents)
+              else amount end, due,
          case when paid_on is not null then 'paga'
               when due < p_today then 'a_conferir'
               else 'a_vencer' end,
