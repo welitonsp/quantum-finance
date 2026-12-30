@@ -186,17 +186,22 @@ export function autoInvoiceLink(
   const date = String(tx.date ?? '').slice(0, 10);
   const description = tx.description ?? '';
   if (!Number.isSafeInteger(cents) || cents <= 0 || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
-  // A descrição que nomeia outro cartão (e não este) desmente o valor: a pessoa escolhe.
+  // Nome que casa com mais de um cartão (Itaú Black x Itaú Platinum) não decide: a pessoa escolhe.
   const namedCards = cards.filter(card => mentionsCard(description, card.name)).map(card => card.id);
-  const contradicts = (cardId: string) => namedCards.length > 0 && !namedCards.includes(cardId);
-  const pool = targets.filter(t => t.netCents > 0
-    && (suggestion.cardId === null || t.cardId === suggestion.cardId)
-    && paidNearClosing(t, date)
-    && !contradicts(t.cardId));
+  if (namedCards.length > 1) return null;
+  const named = namedCards[0];
+  // Com o nome do cartão na descrição, só ele concorre; sem nome, todos os cartões
+  // concorrem pelo valor (um pagamento genérico pode ser adiantamento de outro cartão).
+  const eligible = targets.filter(t => t.netCents > 0
+    && (named === undefined || t.cardId === named)
+    && paidNearClosing(t, date));
+  const pool = eligible.filter(t => suggestion.cardId === null || t.cardId === suggestion.cardId);
 
-  const exact = pool.filter(t => t.netCents === cents);
-  if (exact.length === 1) return { key: exact[0]!.key, kind: 'exact' };
-  if (exact.length > 1 || suggestion.cardId === null) return null;
+  const exact = eligible.filter(t => t.netCents === cents);
+  if (exact.length === 1 && (suggestion.cardId === null || exact[0]!.cardId === suggestion.cardId)) {
+    return { key: exact[0]!.key, kind: 'exact' };
+  }
+  if (exact.length > 0 || suggestion.cardId === null) return null;
 
   // Valor diferente só liga com o nome do cartão na descrição ("FATURA ENERGIA" não serve).
   const closed = pool.filter(t => t.status !== 'open' && mentionsCard(description, t.cardName));

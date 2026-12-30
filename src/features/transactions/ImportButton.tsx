@@ -206,6 +206,10 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
       const auto = autoInvoiceLink(tx, suggestion, invoiceTargetsByDate.get(String(tx.date).slice(0, 10)) ?? [], activeCards);
       if (auto) out[suggestion.txId] = auto;
     }
+    // Dois pagamentos do mesmo extrato disputando a mesma fatura: nenhum liga sozinho.
+    const uses = new Map<string, number>();
+    for (const auto of Object.values(out)) uses.set(auto.key, (uses.get(auto.key) ?? 0) + 1);
+    for (const [txId, auto] of Object.entries(out)) if ((uses.get(auto.key) ?? 0) > 1) delete out[txId];
     return out;
   }, [invoiceSuggestions, preview, invoiceTargetsByDate, activeCards]);
   const effectiveInvoiceLinks = useMemo(() => {
@@ -604,10 +608,17 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
       }
       const savedPaidInvoices = paidInvoices.length > 0 && invalidCount === 0 && added + reconciledCount === selectedTxs.length;
       if (savedPaidInvoices) {
+        // "Paga" só quando o pagamento cobre o que faltava; senão, o valor foi abatido.
+        const settles = (tx: ParsedTransaction) => {
+          const target = (invoiceTargetsByDate.get(String(tx.date).slice(0, 10)) ?? [])
+            .find(option => option.key === effectiveInvoiceLinks[tx.id]);
+          return target !== undefined && Math.abs(tx.value_cents ?? 0) >= target.netCents;
+        };
         const cardName = paidInvoices.length === 1 ? cards.find(card => card.id === paidInvoices[0]!.cardId)?.name : undefined;
+        const allSettled = paidInvoices.every(settles);
         toast.success(cardName
-          ? `Fatura do ${cardName} dada como paga pelo extrato.`
-          : `${paidInvoices.length} faturas dadas como pagas pelo extrato.`);
+          ? (allSettled ? `Fatura do ${cardName} dada como paga pelo extrato.` : `Pagamento abatido da fatura do ${cardName}; ainda falta uma parte.`)
+          : (allSettled ? `${paidInvoices.length} faturas dadas como pagas pelo extrato.` : `${paidInvoices.length} pagamentos abatidos das faturas do cartão.`));
       }
       // Fatura importada depois do extrato: o pagamento dela já está na conta.
       // Com o valor exato e um candidato só, dá baixa na fatura sozinho.
@@ -616,10 +627,9 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
           cardId: targetCard.id, closingDay: targetCard.closingDay, dueDay: targetCard.dueDay,
           competencia: cardInvoice, existing: existingTransactions, imported: txs as Transaction[],
           todayISO: todayLocalISO(),
-          // Só "FATURA…"/"PAGTO CARTAO…", e nunca uma que nomeie outro cartão.
+          // Só "FATURA…"/"PAGTO CARTAO…", e nunca uma que também caiba em outro cartão.
           paysThisCard: description => looksLikeInvoicePayment(description)
-            && !activeCards.some(card => card.id !== targetCard.id && mentionsCard(description, card.name)
-              && !mentionsCard(description, targetCard.name)),
+            && !activeCards.some(card => card.id !== targetCard.id && mentionsCard(description, card.name)),
         });
         if (payment) {
           try {

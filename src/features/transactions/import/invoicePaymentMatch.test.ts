@@ -158,3 +158,20 @@ describe('autoInvoiceLink — baixa da fatura pelo extrato', () => {
     expect(autoInvoiceLink(pagamento, { txId: 'pag', cardId: 'c-pers' }, t)).toBeNull();
   });
 });
+
+describe('autoInvoiceLink — dúvidas entre cartões', () => {
+  it('pagamento genérico com valor igual em dois cartões não liga', () => {
+    const compras = [compra(itau.id, '2026-11-10', 10000), compra(nubank.id, '2026-12-01', 10000)];
+    const pag = linha('p', 'PAGAMENTO FATURA', '2026-12-08', 10000);
+    const t = listImportInvoiceTargets(pag.date, [itau, nubank], compras);
+    expect(autoInvoiceLink(pag, { txId: 'p', cardId: itau.id }, t, [itau, nubank])).toBeNull();
+  });
+
+  it('nome que cabe em dois cartões (Itaú Black e Itaú Platinum) não liga', () => {
+    const black = { id: 'c-black', name: 'Itaú Black', closingDay: 5, dueDay: 12, limit: 500000, active: true };
+    const compras = [compra(itau.id, '2026-11-10', 10000)];
+    const pag = linha('p', 'FATURA ITAU BLACK', '2026-12-08', 10000);
+    const t = listImportInvoiceTargets(pag.date, [itau, black], compras);
+    expect(autoInvoiceLink(pag, { txId: 'p', cardId: itau.id }, t, [itau, black])).toBeNull();
+  });
+});
