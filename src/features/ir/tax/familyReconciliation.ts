@@ -1,4 +1,4 @@
-import type { familyReview } from './familyReview';
+import { isPension, type familyReview } from './familyReview';
 
 type Row = ReturnType<typeof familyReview>[number];
 export const repeatedReceiptIssue = 'Anexo repetido. Confira as movimentações.';
@@ -16,6 +16,7 @@ export function canLink(credit: Row, payment: Row) {
 export function reconcileFamily(rows: Row[], people: string[], review: ReadonlyMap<string, string>,
   links: ReadonlyMap<string, string>, verified: ReadonlySet<string>, receiptsNeedingItemization?: ReadonlySet<string>) {
   const payments = rows.filter(row => !row.reversal && !row.duplicate && row.amount !== null &&
+    (!isPension(row.kind) || review.get(row.id) === 'Titular') &&
     row.kind !== null && people.includes(review.get(row.id) ?? ''));
   const targets = new Map(payments.map(row => [row.id, row]));
   const refunds = new Map<string, number>();
@@ -34,7 +35,8 @@ export function reconcileFamily(rows: Row[], people: string[], review: ReadonlyM
     const refunded = refunds.get(row.id) ?? 0;
     const receiptIssue = row.sharedReceipt ? repeatedReceiptIssue
       : row.receipt && receiptsNeedingItemization?.has(row.receipt) ? itemizationIssue : null;
-    const blockingIssue = receiptIssue ?? (refunded > row.amount! ? 'Reembolso maior que o pagamento. Revise os vínculos.'
+    const blockingIssue = receiptIssue ?? (row.inPayroll ? 'Mesmo mês, tipo e valor da folha. Confira antes de ajustar o campo manualmente.'
+      : refunded > row.amount! ? 'Reembolso maior que o pagamento. Revise os vínculos.'
       : unresolved.some(c => !c.kind || c.kind === row.kind) ? 'Confira as devoluções pendentes desta categoria.'
       : null);
     const issue = blockingIssue ?? (!verified.has(row.id) ? 'Aguardando conferência do comprovante.' : null);
@@ -46,7 +48,8 @@ export function reconcileFamily(rows: Row[], people: string[], review: ReadonlyM
       item.row.kind !== kind ? total : total + (net ? item.net ?? 0 : item.row.amount!), 0);
     return { name, count: assigned.length, pending: assigned.filter(item => item.issue).length,
       health: sum('health', false), education: sum('education', false),
-      netHealth: sum('health', true), netEducation: sum('education', true) };
+      netHealth: sum('health', true), netEducation: sum('education', true),
+      official: sum('officialPension', true), complementary: sum('privatePension', true) };
   }).filter(group => group.count);
   return { payments, groups, items: new Map(items.map(item => [item.row.id, item])), unresolved };
 }

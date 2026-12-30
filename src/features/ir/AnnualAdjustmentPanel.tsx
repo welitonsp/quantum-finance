@@ -156,9 +156,12 @@ export function AnnualForm({ history, prefill, origin, noSavedPayroll, review, o
     if (totals && r65 > totals.taxableCents) errors.push(`${LABELS.retire65}: não pode passar dos rendimentos tributáveis`);
     if (totals && r65Decimo > totals.decimoCents) errors.push(`${LABELS.retire65Decimo}: não pode passar do 13º salário`);
     const health = money('health') + (bank?.health ?? 0);
+    // O extrato é uma origem separada. Nunca atribuir uma guia à fonte pagadora.
+    const officialPensionCents = (totals?.officialPensionCents ?? 0) + (bank?.official ?? 0);
+    const privatePensionCents = money('private') + (bank?.complementary ?? 0);
     const instruction = Array.from({ length: (deps ?? 0) + 1 }, (_, i) =>
       (educationCents[i] ?? 0) + (bank?.education[i] ?? 0));
-    if (!Number.isSafeInteger(health) || instruction.some(n => !Number.isSafeInteger(n))) {
+    if (![health, officialPensionCents, privatePensionCents, ...instruction].every(Number.isSafeInteger)) {
       errors.push('Soma dos pagamentos do extrato');
     }
     const otherIncome = money('otherIncome');
@@ -179,7 +182,7 @@ export function AnnualForm({ history, prefill, origin, noSavedPayroll, review, o
       taxableIncomeCents: totals?.taxableCents ?? 0, withholdingCents: totals?.withholdingCents ?? 0, prepaymentsCents: money('prepayments'),
       contributesToOfficialPension: pensionBasis === 'contributor',
       receivesOfficialRetirementOrPension: pensionBasis === 'benefit',
-      officialPensionCents: totals?.officialPensionCents ?? 0, privatePensionCents: money('private'), healthCents: health,
+      officialPensionCents, privatePensionCents, healthCents: health,
       alimonyCents: money('alimony'), dependents: deps ?? 0, educationByPersonCents: instruction,
       exclusive: { decimoCents: totals?.decimoCents ?? 0, decimoWithholdingCents: totals?.decimoWithholdingCents ?? 0 },
       ...(r65 > 0 || r65Decimo > 0 ? { retirement65: { incomeCents: r65, months: months !== null && months <= 12 ? months : 0, decimoCents: r65Decimo } } : {}),
@@ -426,10 +429,18 @@ export function AnnualForm({ history, prefill, origin, noSavedPayroll, review, o
               <div className="grid grid-cols-1 gap-3">
                 {(['taxable', 'withholding', 'official'] as const).map(moneyInput)}
               </div>
+              {(bank?.official || bank?.complementary) && !visibleErrors.length ? (
+                <div role="status" className="space-y-1 rounded-xl bg-quantum-cardHover p-3 text-sm tabular-nums">
+                  <p className="font-semibold">Previdência na simulação</p>
+                  {bank.official && <p>Oficial · {formatBRL(parsed.input.officialPensionCents ?? 0)} incluindo {formatBRL(bank.official)} do extrato.</p>}
+                  {bank.complementary && <p>Complementar · {formatBRL(parsed.input.privatePensionCents ?? 0)} incluindo {formatBRL(bank.complementary)} do extrato, antes dos limites. Confira sua condição no passo 3.</p>}
+                  <p className="text-xs">Os campos editáveis mostram os valores sem o extrato. Não repita os pagamentos.</p>
+                </div>
+              ) : null}
               {(parsed.input.officialPensionCents ?? 0) > 0 && (
                 <details className="text-sm">
                   <summary className="min-h-11 cursor-pointer py-3 font-medium">Conferir descontos de previdência e SPSM</summary>
-                  <p>Compare {formatBRL(parsed.input.officialPensionCents ?? 0)} com os informes de todas as fontes. Separe saúde, previdência complementar e parcelas do 13º antes de ajustar o total.</p>
+                  <p>Compare {formatBRL(parsed.totals?.officialPensionCents ?? 0)} com os informes de todas as fontes. Separe saúde, previdência complementar e parcelas do 13º antes de ajustar o total.</p>
                   <p>Se houver SPSM, peça a discriminação do custeio de inatividade e pensões. A orientação mensal não confirma o tratamento anual nem a elegibilidade ao PGBL. Revise antes de usar a estimativa.</p>
                   <a className="underline" href="https://normas.receita.fazenda.gov.br/sijut2consulta/anexoOutros.action?idArquivoBinario=73582" target="_blank" rel="noopener noreferrer">Receita Federal · SC Cosit 101/2024</a>
                 </details>
@@ -438,11 +449,12 @@ export function AnnualForm({ history, prefill, origin, noSavedPayroll, review, o
               <IncomeStatements year={calendarYear} payers={parsed.payers} canAdd={canAddPayer(extraPayers.length)} onUse={applyStatement} />
             </Step>
 
-            <Step id={`${title}-despesas`} number={2} title="Dependentes e despesas médicas" hint="Confira dependentes, MEI, despesas de saúde e reembolsos" open>
+            <Step id={`${title}-despesas`} number={2} title="Dependentes e despesas médicas" hint="Confira MEI, saúde, educação e previdência no extrato" open>
               <DependentCount uid={uid} year={calendarYear} value={dependents} change={setDependents} sync={sync} />
               {(calendarYear === 2026 || calendarYear === 2027) && <MeiContributionPlan key={calendarYear} year={calendarYear} />}
               {moneyInput('health')}
               {history && <FamilyReview key={reviewScope} history={history} uid={uid} year={calendarYear}
+                contributions={prefill?.contributions} pensionScope={JSON.stringify([fields.official, fields.private, extraPayers.map(p => p.official)])}
                 dependents={depCount} onPending={reportExpenseReview} payrollHealth={prefill?.input.healthCents ?? 0} {...(hasRules ? { onConfirmed: applyBankReview } : {})} />}
             </Step>
             <div className="ir-summary min-w-0 rounded-2xl border border-quantum-border bg-quantum-card">
@@ -468,7 +480,7 @@ export function AnnualForm({ history, prefill, origin, noSavedPayroll, review, o
               </details>
             </div>
           </div>
-          <Step number={3} title="Outras deduções, 13º e pagamentos antecipados" hint="Previdência complementar, pensão, educação e isenção aos 65 anos" open={optionalOpen}>
+          <Step number={3} title="Outras deduções, 13º e pagamentos antecipados" hint="Previdência complementar, pensão, educação e isenção aos 65 anos" open={optionalOpen || Boolean(bank?.complementary)}>
             <p className="mt-2 text-sm text-quantum-fgMuted">{calendarYear >= 2026 ? 'Outros rendimentos e o 13º só contam para a tributação mínima de altas rendas, acima de R$ 600.000,00 no ano.' : 'Outros rendimentos e o 13º não mudam o ajuste anual.'} Não repita valores incluídos nos tributáveis.{extraPayers.length > 0 && ' O 13º abaixo é só da Fonte 1.'}</p>
             <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
               {(['alimony', 'private', 'prepayments', 'otherIncome', 'decimo', 'decimoWithholding'] as const).map(moneyInput)}

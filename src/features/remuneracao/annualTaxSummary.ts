@@ -1,4 +1,5 @@
 import type { AnnualPayroll } from './parseRhnetAnnual';
+import { pensionSignal, type PayrollContribution } from './pension';
 import { annualEarningsComposition, decimoNames as decimo, earningTypeOf, isAc4, type EarningChoices } from './annualEarningsComposition';
 import { formatPayrollReportMoney } from './annualPayrollReport';
 
@@ -46,8 +47,6 @@ export const taxDeductionTypeOf = (choices: TaxDeductionChoices, index: number):
 const fold = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toUpperCase().replace(/\s+/g, ' ').trim();
 const withheld = /\bIRRF\b|\bI\.? ?R\.? ?R\.? ?F\b|\bIR\b|\bI\.R\.|IMPOSTO (?:DE )?RENDA/;
 const alimony = /PENSAO ALIMENT|ALIMENTOS/;
-const privatePension = /FUNPRESP|PREVCOM|PREV(?:IDENCIA)?\.? ?COMPLEMENTAR|PREVIDENCIA PRIVADA/;
-const employerShare = /\b(?:PATROCINADOR(?:A|ES|AS)?|PATRONAL|PATRONAIS|EMPREGADOR(?:A|ES|AS)?)\b/;
 const health = /IPASGO|PLANO DE SAUDE|ASSIST(?:ENCIA)? (?:MEDICA|A SAUDE|SAUDE)|\bSAUDE\b|ODONTO|UNIMED/;
 const officialPension = /GOIASPREV|\bSPSM\b|PROTECAO SOCIAL|PREVIDENCIA|CONTRIB(?:UICAO)?\.? PREV|\bRPPS\b|\bINSS\b|\bPREV\b|PREVIDENCIARI/;
 const association = /ASSOCIA|SINDICA/;
@@ -90,16 +89,13 @@ export function suggestTaxDeductionType(description: string): Exclude<TaxDeducti
   // Uma reversão pode reduzir o desconto original. A pessoa precisa conferir o sentido do lançamento.
   if (/\b(?:ESTORNOS?|ESTORNAD[OA]S?|DEVOLUCAO|DEVOLUCOES|DEVOLVID[OA]S?|CANCELAMENTOS?|CANCELAD[OA]S?|REEMBOLSOS?|REEMBOLSAD[OA]S?)\b/.test(name)) return null;
   if (withheld.test(name)) return decimo.test(name) ? 'withheldDecimo' : 'withheld';
-  // A descrição genérica de previdência não torna um prêmio VGBL dedutível.
-  if (/VGBL|\bV\.? ?G\.? ?B\.? ?L\b|VIDA GERADOR DE BENEFICIOS? LIVRES?/.test(name)) return null;
-  // A rubrica pode misturar a parcela da pessoa com a do patrocinador.
-  if (employerShare.test(name) && (privatePension.test(name) || officialPension.test(name) ||
-    /\bSPSM(?:-?[A-Z]{2})?\b|PROTECAO SOCIAL/.test(name))) return null;
   if (alimony.test(name)) return 'alimony';
-  if (privatePension.test(name)) return 'privatePension';
   // Associação ou sindicato com "saúde" no nome: pode ser plano de saúde ou só mensalidade; a pessoa decide.
   if (association.test(name)) return health.test(name) ? null : 'other';
   if (health.test(name)) return 'health';
+  const pension = pensionSignal(name);
+  if (pension === 'blocked') return other.test(name) ? 'other' : null;
+  if (pension) return pension;
   if (officialPension.test(name)) return 'officialPension';
   if (other.test(name)) return 'other';
   return null;
@@ -175,9 +171,15 @@ export function annualTaxSummary(
     return [{ index: row.index, code: row.code, description: row.description, value: row.value, type }];
   });
   const totals = Object.fromEntries(taxDeductionTypes.map(type => [type, 0n])) as Record<TaxDeductionType, bigint>;
+  const contributions: PayrollContribution[] = [];
   const rows = payroll.rubrics.flatMap((row, index) => {
     if (row.nature !== 'Desconto') return [];
     const type = taxDeductionTypeOf(deductions, index);
+    if (type === 'officialPension' || type === 'privatePension') {
+      row.months.forEach((amount, i) => {
+        if (amount && amount > 0) contributions.push({ month: i + 1, kind: type, amount });
+      });
+    }
     totals[type] += BigInt(row.total);
     return [{ index, code: row.code, description: row.description, value: row.total, type }];
   });
@@ -195,6 +197,7 @@ export function annualTaxSummary(
     incomeRows,
     pendingIncome: incomeRows.filter(row => row.type === 'pending' && row.value !== 0).length,
     deductions: totals,
+    ...(contributions.length ? { contributions } : {}),
     rows,
     pendingDeductions: rows.filter(row => row.type === 'pending' && row.value !== 0).length,
   };
