@@ -57,6 +57,21 @@ describe('categorizeImportRows', () => {
     expect(semNada._aiCategorized).toBeUndefined();
   });
 
+  it('estorno de loja que está no dicionário de gastos vira Estorno de compra', async () => {
+    const estorno = row('ESTORNO Google One', { type: 'entrada', category: 'Importado' });
+    const compra = row('Google One');
+    await categorizeImportRows([estorno, compra], [], []);
+    expect(estorno.category).toBe('Estorno de compra');
+    expect(compra.category).toBe('Apps e nuvem');
+  });
+
+  it('a parcela nova segue a parcela anterior, antes da regra e da categoria do banco', async () => {
+    const saved = [{ ...row('LOJA FICTICIA 03/10', { cardId: 'c1', value_cents: 5000 as never }), category: 'Eletrônicos' }] as never[];
+    const parcela = row('LOJA FICTICIA 04/10', { cardId: 'c1', value_cents: 5000 as never, _bankCategory: 'Vestuário' });
+    await categorizeImportRows([parcela], [{ category: 'Lazer', keywords: ['loja'] }] as unknown as UserCategoryRule[], [], undefined, saved);
+    expect(parcela.category).toBe('Eletrônicos');
+  });
+
   it('pede à IA no máximo 100 descrições por vez', async () => {
     await categorizeImportRows(Array.from({ length: 101 }, (_, i) => row(`ZZQX ${'A'.repeat(i + 1)}Q`)), [], []);
     expect(askAi.mock.calls.map(call => (call[0] as string[]).length)).toEqual([100, 1]);
