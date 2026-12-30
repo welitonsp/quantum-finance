@@ -70,7 +70,9 @@ describe('Contracheques salvos no IR', () => {
     expect(index).not.toHaveBeenCalled();
     fireEvent.change(screen.getByLabelText(year), { target: { value: '2025' } });
     expect(await screen.findByLabelText(taxable)).toHaveValue('');
+    expect(screen.getByText(/Salve os contracheques de 2025/)).toBeVisible();
     fireEvent.change(screen.getByLabelText(year), { target: { value: '2026' } });
+    expect(await screen.findByText('Salvo · 2026')).toBeVisible();
     expect(screen.getByLabelText(taxable)).toHaveValue('123,45');
     expect(details).not.toHaveBeenCalled();
   });
@@ -90,6 +92,7 @@ describe('Contracheques salvos no IR', () => {
     fireEvent.change(screen.getByLabelText(taxable), { target: { value: '21,90' } });
     await act(async () => release());
     expect(index.mock.calls[0]![1].aborted).toBe(true);
+    expect(screen.queryByText(/Salve os contracheques/)).not.toBeInTheDocument();
     expect(details).not.toHaveBeenCalled();
     expect(screen.getByLabelText(taxable)).toHaveValue('21,90');
   });

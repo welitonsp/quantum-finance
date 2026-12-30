@@ -70,5 +70,5 @@ export function useSavedPayrollIR(uid: string, year: number, revision: number, e
   function select(next?: string | null) {
     setChoice(previous => ({ scope, attempt: (previous?.attempt ?? 0) + 1, source: next }));
   }
-  return { result, select };
+  return { result, select, noRecords: enabled && result.kind === 'empty' };
 }

@@ -46,7 +46,7 @@ function IRSession({ uid }: Props) {
   const sheetYear = payrollPrefill?.input.calendarYear;
   const [year, setYear] = useState(sheetYear ?? DEFAULT_IR_CALENDAR_YEAR);
   const explicit = sheetYear === year ? payrollPrefill : undefined;
-  const { result, select } = useSavedPayrollIR(uid, year, revision, Boolean(explicit));
+  const { result, select, noRecords } = useSavedPayrollIR(uid, year, revision, Boolean(explicit));
   const saved = result.kind === 'ready' ? result : undefined;
   const prefill = explicit ?? saved?.prefill;
 
@@ -80,7 +80,7 @@ function IRSession({ uid }: Props) {
       <div id="ir-planning" className="space-y-4" hidden={report === 'open' || !!sheet}>
         {result.kind === 'empty' || result.kind === 'ready' ? (
           <AnnualForm key={revision} review={review} calendarYear={year} sheetYear={sheetYear} onYearChange={startYear}
-            syncDependents history={history} uid={uid}
+            syncDependents history={history} uid={uid} noSavedPayroll={noRecords}
             onReport={() => setReport('open')} onImport={importSheet}
             origin={saved && <PayrollOrigin data={saved} />}
             {...(prefill ? { prefill } : {})} />
