@@ -16,7 +16,7 @@ async function payroll(page: Page) {
   await page.route('**/rest/v1/payroll_rubric_entries?*', route => {
     const ids = new URL(route.request().url()).searchParams.get('record_id') ?? '';
     const entries = records.filter(row => ids.includes(row.id)).flatMap(row =>
-      ['Subsídio', 'AC4', 'IRRF', 'IPASGO', row.id === 'jan' ? 'S.P.S.M. GO' : 'PENSAO E INATIVIDADE'].map((label, i) => ({
+      ['Subsídio', 'AC4', 'IRRF', 'IPASGO', row.id === 'jan' ? 'S.P.S.M. GO' : 'CONTRIBUICAO PENSAO E INATIVIDADE'].map((label, i) => ({
         label, record_id: row.id, line_no: i + 1, code: String(i + 1),
         nature: i < 2 ? 'earning' : 'withholding',
         amount_cents: [row.gross_cents - 50000, 50000, 30000, 5000, 60000][i],

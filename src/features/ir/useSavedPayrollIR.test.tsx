@@ -43,8 +43,8 @@ describe('Contracheques salvos no IR', () => {
       withheld_cents: 95000 + (i === 11 ? 60000 : 0), net_cents: 555000 - (i === 11 ? 60000 : 0),
     }))));
     details.mockImplementationOnce(async (_, records) => restoreMonths(records, records.flatMap(({ id }) =>
-      ['Subsídio', 'IRRF', 'CONTRIB. PENSÃO E INATIVIDADE MILITAR', 'IPASGO',
-        ...(id === 'm11' ? ['PENSÃO E INATIVIDADE 13º'] : [])].map((label, i) => ({
+      ['Subsídio', 'IRRF', 'CONTRIBUICAO PENSAO E INATIVIDADE', 'IPASGO',
+        ...(id === 'm11' ? ['CONTRIBUICAO PENSAO E INATIVIDADE 13º'] : [])].map((label, i) => ({
         label, record_id: id, line_no: i + 1, code: String(i + 1),
         nature: i === 0 ? 'earning' : 'withholding', amount_cents: [650000, 30000, 60000, 5000, 60000][i]!,
       })))));
