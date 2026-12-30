@@ -45,7 +45,8 @@ describe('BatchInvoicePanel', () => {
     expect(props.onSave).toHaveBeenCalledTimes(3);
     expect(props.categorize).toHaveBeenCalledOnce();
     expect(props.onSave.mock.calls.every(([rows]) => rows.every(tx => tx.cardId === 'c1'))).toBe(true);
-    expect(props.onBusyChange).toHaveBeenLastCalledWith(false);
+    // O aviso sai num efeito, que pode rodar logo depois de o texto final aparecer.
+    await waitFor(() => expect(props.onBusyChange).toHaveBeenLastCalledWith(false));
   });
 
   it('pede o cartão uma vez quando há mais de um', async () => {
