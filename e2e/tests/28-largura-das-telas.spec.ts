@@ -7,7 +7,7 @@ import type { Page } from '@playwright/test';
 const SHOTS = process.env.QF_SHOTS;
 
 const PAGES = [
-  'dashboard', 'hoje-metas', 'hoje-saude', 'hoje-projecoes', 'history', 'accounts', 'cards', 'gastos', 'contas-a-pagar',
+  'dashboard', 'hoje-metas', 'hoje-saude', 'hoje-projecoes', 'history', 'accounts', 'cards', 'gastos', 'contas-a-pagar', 'meses',
   'patrimonio', 'investimentos', 'planning', 'debts', 'gemelo', 'simulation', 'purchase-simulator',
   'reports', 'timeline', 'calendar', 'remuneracao', 'remuneracao-anual', 'ir', 'shopping', 'shared-finance',
   'copilot', 'quantum', 'anti-tarifa', 'cofre', 'cofre-ia', 'cofre-privacidade',
@@ -97,8 +97,9 @@ async function savedPayroll(page: Page) {
 }
 
 async function open(page: Page, name: string) {
-  await page.goto(name === 'dashboard' ? '/#/dashboard' : `/#/${name === 'gastos' ? 'cards' : name}`);
+  await page.goto(name === 'dashboard' ? '/#/dashboard' : `/#/${name === 'gastos' ? 'cards' : name === 'meses' ? 'contas-a-pagar' : name}`);
   if (name === 'gastos') await page.getByRole('tab', { name: 'Gastos' }).click();
+  if (name === 'meses') await page.getByRole('button', { name: 'Mês a mês' }).click();
   const main = page.getByRole('main');
   await expect(main.locator('[aria-busy="true"], .animate-spin, div.animate-pulse:empty')).toHaveCount(0, { timeout: 20_000 });
   // Espera a tela parar de crescer (dados e blocos carregados sob demanda).

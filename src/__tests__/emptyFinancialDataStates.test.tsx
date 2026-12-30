@@ -129,7 +129,7 @@ vi.mock('../components/GoalsPanel', () => ({ default: () => <div data-testid="go
 vi.mock('../components/EconomyChallengeWidget', () => ({ default: () => <div data-testid="economy-challenge" /> }));
 vi.mock('../components/FinancialHealthScore', () => ({ default: () => <div data-testid="financial-health-score" /> }));
 // Avisos que leem o banco direto têm testes próprios.
-vi.mock('../features/bills/OverdueBillsNotice', () => ({ OverdueBillsNotice: () => null }));
+vi.mock('../features/bills/HomeBills', () => ({ HomeBills: () => null }));
 vi.mock('../features/home/MonthCloseNotice', () => ({ MonthCloseNotice: () => null }));
 vi.mock('../components/OneTouchActionsCard', () => ({ default: () => <div data-testid="one-touch" /> }));
 vi.mock('../components/dashboard/DailyBriefingCard', () => ({ DailyBriefingCard: () => <div data-testid="daily-briefing" /> }));

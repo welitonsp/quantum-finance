@@ -9,9 +9,9 @@ import { fromCentavos } from '../../shared/schemas/financialSchemas';
 import { formatCurrency } from '../../utils/formatters';
 import { todayLocalISO } from '../../shared/lib/txDate';
 import { ModuleSection, modulePrimaryButton, moduleSecondaryButton } from '../../shared/components/ui/ModuleLayout';
+import { readHidden, writeHidden } from './hiddenBills';
 import { billToTask, daysInMonth, detectRecurringBills, isBillTracked, type BillStatus, type DetectedBill } from './detectedBills';
 
-const HIDDEN_KEY = 'quantum_hidden_bills';
 const WEEKDAYS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
 const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 
@@ -23,20 +23,6 @@ const DOT: Record<BillStatus, string> = {
   due: 'bg-blue-400',
   late: 'bg-amber-400',
 };
-
-function readHidden(): string[] {
-  try {
-    const raw = localStorage.getItem(HIDDEN_KEY);
-    const list: unknown = raw ? JSON.parse(raw) : [];
-    return Array.isArray(list) ? list.filter((k): k is string => typeof k === 'string') : [];
-  } catch {
-    return [];
-  }
-}
-
-function writeHidden(keys: string[]): void {
-  try { localStorage.setItem(HIDDEN_KEY, JSON.stringify(keys)); } catch { /* sem espaço: só não lembra */ }
-}
 
 function StatusText({ bill }: { bill: DetectedBill }) {
   if (bill.status === 'paid') {

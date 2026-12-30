@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { CalendarCheck, Plus, Trash2, Undo2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useCategories } from '../../hooks/useCategories';
@@ -14,9 +14,11 @@ import type { Account, CreditCard, RecurringTask, Transaction } from '../../shar
 import { BillForm } from './BillForm';
 import { PayBillForm } from './PayBillForm';
 import { isOneOff, RegisteredBills } from './RegisteredBills';
+import { MonthlyDebtView } from './MonthlyDebtView';
 import { ReminderCard } from './ReminderCard';
 import { billDetail, billSituation, countLabel, groupBills, shortDate, sumBills, type Bill } from './bills';
 import { useBills } from './useBills';
+import type { DebtSources } from './useMonthlyDebts';
 
 interface Props {
   uid: string;
@@ -25,13 +27,17 @@ interface Props {
   /** Histórico para achar as contas que se repetem (só leitura). */
   transactions?: Transaction[];
   onOpenCards: () => void;
+  debtSources: DebtSources;
+  initialView?: 'mes' | 'meses';
+  onLeave?: () => void;
 }
 
-type View = 'mes' | 'cadastradas';
+type View = 'mes' | 'meses' | 'cadastradas';
 type Sheet = { mode: 'new' } | { mode: 'pay'; bill: Bill } | { mode: 'delete'; id: string; description: string; once: boolean } | null;
 
 const VIEWS: ReadonlyArray<{ id: View; label: string }> = [
   { id: 'mes', label: 'Este mês' },
+  { id: 'meses', label: 'Mês a mês' },
   { id: 'cadastradas', label: 'Contas cadastradas' },
 ];
 
@@ -44,10 +50,12 @@ const TONE: Record<Bill['status'], string> = {
 const PAYING_ACCOUNTS: ReadonlySet<Account['type']> = new Set(['corrente', 'poupanca', 'investimento']);
 const iconButton = 'grid h-11 w-11 shrink-0 place-items-center rounded-xl text-quantum-fgMuted hover:bg-quantum-bgSecondary hover:text-quantum-fg focus-visible:outline focus-visible:outline-2 focus-visible:outline-quantum-accent';
 
-export default function BillsPage({ uid, accounts, creditCards, transactions, onOpenCards }: Props) {
+export default function BillsPage({ uid, accounts, creditCards, transactions, onOpenCards, debtSources, initialView = 'mes', onLeave }: Props) {
   const { bills, loading, failed, refresh, pay, undo } = useBills(uid);
   const { recurringTasks, loading: tasksLoading, error: tasksError, addRecurring, updateRecurring, removeRecurring } = useRecurring(uid);
-  const [view, setView] = useState<View>('mes');
+  const [view, setView] = useState<View>(initialView);
+  // A escolha feita em Hoje vale só para esta visita.
+  useEffect(() => onLeave, []);
   const { categories } = useCategories(uid);
   const [sheet, setSheet] = useState<Sheet>(null);
   const [busy, setBusy] = useState('');
@@ -131,7 +139,7 @@ export default function BillsPage({ uid, accounts, creditCards, transactions, on
         )}
       />
 
-      <div role="group" aria-label="Parte da tela" className="grid grid-cols-2 gap-1.5 rounded-xl border border-quantum-border bg-quantum-card p-1.5">
+      <div role="group" aria-label="Parte da tela" className="grid grid-cols-3 gap-1.5 rounded-xl border border-quantum-border bg-quantum-card p-1.5">
         {VIEWS.map(option => (
           <button key={option.id} type="button" aria-pressed={view === option.id} onClick={() => setView(option.id)}
             className={`min-h-11 rounded-lg px-2 text-sm font-semibold leading-tight transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-quantum-accent ${
@@ -149,6 +157,10 @@ export default function BillsPage({ uid, accounts, creditCards, transactions, on
           onDelete={task => setSheet({ mode: 'delete', id: task.id, description: task.description, once: isOneOff(task) })}
           onTrack={async (task: Omit<RecurringTask, 'id'>) => { const id = await addRecurring(task); await refresh(); return id; }}
           onUntrack={async id => { await removeRecurring(id); await refresh(); }} />
+      )}
+
+      {view === 'meses' && (
+        <MonthlyDebtView bills={bills} billsLoading={loading} billsFailed={failed} sources={debtSources} onRegister={() => setView('cadastradas')} />
       )}
 
       {view === 'mes' && failed && (
