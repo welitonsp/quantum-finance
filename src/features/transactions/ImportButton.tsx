@@ -628,7 +628,10 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
           competencia: cardInvoice, existing: existingTransactions, imported: txs as Transaction[],
           todayISO: todayLocalISO(),
           // Só "FATURA…"/"PAGTO CARTAO…", e nunca uma que também caiba em outro cartão.
+          // Com mais de um cartão, a descrição tem de nomear este (um "PAGAMENTO FATURA"
+          // genérico pode ser de outro cartão com o mesmo valor).
           paysThisCard: description => looksLikeInvoicePayment(description)
+            && (activeCards.length === 1 || mentionsCard(description, targetCard.name))
             && !activeCards.some(card => card.id !== targetCard.id && mentionsCard(description, card.name)),
         });
         if (payment) {
