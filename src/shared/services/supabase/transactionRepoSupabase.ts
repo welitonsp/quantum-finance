@@ -12,7 +12,7 @@
 import { getSupabase } from '../../api/supabase/client';
 import { logSanitizedFirebaseError } from '../../lib/firebaseErrorHandling';
 import { fromCentavos } from '../../types/money';
-import type { ImportResult, Transaction } from '../../types/transaction';
+import type { CardChannel, ImportResult, Transaction } from '../../types/transaction';
 import { centsFromBigint } from '../../../hooks/supabase/useAccountsSupabase';
 import {
   buildManualCreatePayload,
@@ -59,6 +59,9 @@ export interface TransactionRow {
   updated_at: string | null;
   notes?: string | null;
   receipt_path?: string | null;
+  card_final?: string | null;
+  card_holder?: string | null;
+  card_channel?: string | null;
 }
 
 export const TRANSACTION_COLUMNS = [
@@ -67,9 +70,10 @@ export const TRANSACTION_COLUMNS = [
   'installment_count', 'installment_total_cents', 'is_recurring', 'tags', 'source', 'fit_id',
   'import_hash', 'competencia', 'paid_invoice_month', 'reconciliation_status', 'reconciled_at',
   'split_group_id', 'split_total_cents', 'deleted_at', 'created_at', 'updated_at',
-  'notes', 'receipt_path',
+  'notes', 'receipt_path', 'card_final', 'card_holder', 'card_channel',
 ].join(', ');
 
+const CHANNELS: ReadonlySet<string> = new Set<CardChannel>(['carteira_digital', 'virtual', 'cartao_senha']);
 const SOURCES = new Set(['csv', 'ofx', 'pdf', 'manual']);
 
 function millis(iso: string | null): number | null {
@@ -98,6 +102,9 @@ export function mapTransactionRow(row: TransactionRow): Transaction {
   };
   if (row.account_id) tx.accountId = row.account_id;
   if (row.card_id) tx.cardId = row.card_id;
+  if (row.card_final) tx.cardFinal = row.card_final;
+  if (row.card_holder) tx.cardHolder = row.card_holder;
+  if (row.card_channel && CHANNELS.has(row.card_channel)) tx.cardChannel = row.card_channel as CardChannel;
   if (row.from_account_id) tx.fromAccountId = row.from_account_id;
   if (row.to_account_id) tx.toAccountId = row.to_account_id;
   if (row.installment_group_id) tx.installmentGroupId = row.installment_group_id;
@@ -133,6 +140,9 @@ export const TRANSACTION_FIELD_TO_COLUMN: Record<string, string> = {
   date: 'date',
   accountId: 'account_id',
   cardId: 'card_id',
+  cardFinal: 'card_final',
+  cardHolder: 'card_holder',
+  cardChannel: 'card_channel',
   fromAccountId: 'from_account_id',
   toAccountId: 'to_account_id',
   installmentGroupId: 'installment_group_id',
@@ -219,6 +229,7 @@ type WriteOrigin = 'manual' | 'ai' | 'reconcile' | 'bulk' | 'bulk_undo';
 const RPC_PATCH_COLUMNS = new Set([
   'description', 'value_cents', 'type', 'category', 'date', 'account_id', 'card_id', 'is_recurring',
   'tags', 'source', 'fit_id', 'competencia', 'paid_invoice_month', 'reconciliation_status', 'reconciled_at',
+  'card_final', 'card_holder', 'card_channel',
 ]);
 
 /**

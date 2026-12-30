@@ -9,10 +9,11 @@ import {
   Search, Filter, X, SlidersHorizontal,
   TrendingUp, TrendingDown, Minus, Tag, ArrowUpDown,
   Layers, History, Download, AlertTriangle, Check,
-  ArrowRightLeft, RotateCcw, Wallet,
+  ArrowRightLeft, RotateCcw, Wallet, User, Smartphone,
 } from 'lucide-react';
 import { transactionsToCSV, downloadCSV, generateMonthlyReportCSV } from '../../../utils/exportCSV';
 import type { Transaction } from '../../../shared/types/transaction';
+import { PAY_WAYS, type CardPerson, type PayWay } from '../../../lib/cardPeople';
 import { FilterChip } from './FilterChip';
 import {
   SOURCE_LABELS,
@@ -81,6 +82,13 @@ interface TransactionToolbarProps {
   filterWhere?: string;
   setFilterWhere?: (v: string) => void;
   whereOptions?: WhereOption[];
+
+  // Quem usou o cartão e como pagou (aparece quando alguma fatura informa)
+  people?: readonly CardPerson[];
+  filterPerson?: string;
+  setFilterPerson?: (v: string) => void;
+  filterPayWay?: PayWay | '';
+  setFilterPayWay?: (v: PayWay | '') => void;
 
   // Server category filter
   serverCategoryFilter?: string | undefined;
@@ -153,6 +161,11 @@ export function TransactionToolbar({
   filterWhere = '',
   setFilterWhere,
   whereOptions = [],
+  people = [],
+  filterPerson = '',
+  setFilterPerson,
+  filterPayWay = '',
+  setFilterPayWay,
   sortBy,
   setSortBy,
   groupBy,
@@ -349,6 +362,36 @@ export function TransactionToolbar({
                   </optgroup>
                 );
               })}
+            </select>
+          </div>
+        )}
+
+        {/* Quem comprou e como pagou, segundo a fatura do cartão */}
+        {setFilterPerson && people.length > 0 && (
+          <div className={`relative min-w-0 basis-full sm:basis-auto ${filtersOpen || filterPerson ? '' : 'max-sm:hidden'}`}>
+            <User className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-quantum-fgMuted" aria-hidden="true" />
+            <select
+              value={filterPerson}
+              onChange={e => setFilterPerson(e.target.value)}
+              aria-label="Quem usou o cartão"
+              className="input-quantum min-h-11 appearance-none py-2 pl-9 pr-3 text-xs font-semibold"
+            >
+              <option value="">Quem comprou</option>
+              {people.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}
+            </select>
+          </div>
+        )}
+        {setFilterPayWay && people.length > 0 && (
+          <div className={`relative min-w-0 basis-full sm:basis-auto ${filtersOpen || filterPayWay ? '' : 'max-sm:hidden'}`}>
+            <Smartphone className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-quantum-fgMuted" aria-hidden="true" />
+            <select
+              value={filterPayWay}
+              onChange={e => setFilterPayWay(e.target.value as PayWay | '')}
+              aria-label="Como a compra no cartão foi paga"
+              className="input-quantum min-h-11 appearance-none py-2 pl-9 pr-3 text-xs font-semibold"
+            >
+              <option value="">Como pagou</option>
+              {(Object.keys(PAY_WAYS) as PayWay[]).map(way => <option key={way} value={way}>{PAY_WAYS[way].label}</option>)}
             </select>
           </div>
         )}

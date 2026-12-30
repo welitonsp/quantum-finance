@@ -14,6 +14,8 @@ import {
   cardInvoiceSummary, isItauCardInvoice, itauInvoiceToParsedRows, parseItauCardInvoice,
   type CardInvoiceSummary, type PdfTextPage,
 } from '../itauCardInvoice';
+import { markPurchaseDates, paintedImages } from '../itauPurchaseMarks';
+import type { CardChannel } from '../../types/transaction';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfjsWorkerUrl;
 
@@ -32,6 +34,9 @@ interface ParsedTx {
   fitId?: string | null;
   account?: string;
   _bankCategory?: string;
+  cardFinal?: string;
+  cardHolder?: string;
+  cardChannel?: CardChannel;
 }
 
 interface ColumnMapping { dateIdx: number; descIdx: number; valueIdx: number; }
@@ -256,6 +261,20 @@ async function pdfTextPages(pdf: pdfjsLib.PDFDocumentProxy): Promise<PdfTextPage
   return pages;
 }
 
+/** Junta às datas o símbolo de celular, cartão virtual ou senha. Sem os símbolos, a fatura entra igual. */
+async function withPurchaseMarks(pdf: pdfjsLib.PDFDocumentProxy, pages: PdfTextPage[]): Promise<PdfTextPage[]> {
+  try {
+    const marked: PdfTextPage[] = [];
+    for (const [index, page] of pages.entries()) {
+      const operators = await (await pdf.getPage(index + 1)).getOperatorList();
+      marked.push({ items: markPurchaseDates(page.items, paintedImages(operators, pdfjsLib.OPS)) });
+    }
+    return marked;
+  } catch {
+    return pages;
+  }
+}
+
 async function parsePDFBuffer(buffer: ArrayBuffer, password: string | null = null): Promise<ParsedPdf> {
   const loadingOptions: { data: Uint8Array; password?: string } = { data:new Uint8Array(buffer) };
   if (password) loadingOptions.password = password;
@@ -278,7 +297,7 @@ async function parsePDFBuffer(buffer: ArrayBuffer, password: string | null = nul
   // parcelas das próximas faturas fora), conferido com o total da fatura.
   const textPages = await pdfTextPages(pdf);
   if (isItauCardInvoice(textPages)) {
-    const invoice = parseItauCardInvoice(textPages);
+    const invoice = parseItauCardInvoice(await withPurchaseMarks(pdf, textPages));
     if (invoice.rows.length === 0) throw new Error('Nenhuma transação encontrada no PDF.');
     return { transactions: itauInvoiceToParsedRows(invoice, 'pdf'), cardInvoice: cardInvoiceSummary(invoice) };
   }
