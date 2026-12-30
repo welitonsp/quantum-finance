@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { HistoryInsights } from './PayTools';
 import type { RhnetPreview } from './readRhnetPayslip';
 import { monthLabel } from './payrollDisplay';
@@ -16,6 +17,7 @@ import { useAnnualReview } from './useAnnualReview';
 import type { AnnualTaxSummary } from './annualTaxSummary';
 
 type Props = {
+  toolbar?: HTMLDivElement | null;
   uid: string;
   mode: 'annual' | 'monthly';
   onOpenInIR?: ((summary: AnnualTaxSummary) => void) | undefined;
@@ -117,7 +119,7 @@ function SavedDetails({ uid, records, mode, sources, prior = [], linked = false,
 }
 
 const selectClass = 'block min-h-11 max-w-full min-w-0 rounded-xl border border-quantum-border bg-quantum-card px-3 text-base font-semibold text-quantum-fg';
-function Periods({ uid, mode, rows, onOpenInIR }: Props & { rows: SavedMonth[] }) {
+function Periods({ uid, mode, rows, onOpenInIR, toolbar }: Props & { rows: SavedMonth[] }) {
   const annual = mode === 'annual';
   const periodOf = (row: SavedMonth) => annual ? row.reference.slice(0, 4) : row.reference;
   const periods = [...new Set(rows.map(periodOf))];
@@ -128,8 +130,8 @@ function Periods({ uid, mode, rows, onOpenInIR }: Props & { rows: SavedMonth[] }
   const records = matches.filter(row => row.source === source);
   // O índice vem do mais novo para o mais antigo.
   const prior = annual ? [] : rows.filter(row => row.source === source && row.reference < period).slice(0, 12);
-  return <div className="space-y-4">
-    <div className="flex flex-wrap items-center gap-3">
+  const controls = (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
       <label className="flex min-w-0 flex-wrap items-center gap-2 text-sm text-quantum-fgMuted">{annual ? 'Ano de análise' : 'Competência'}
         <select className={selectClass} value={period} onChange={event => {
           const next = event.currentTarget.value;
@@ -146,6 +148,9 @@ function Periods({ uid, mode, rows, onOpenInIR }: Props & { rows: SavedMonth[] }
         </select>
       </label> : <p className="min-w-0 break-words text-sm text-quantum-fgMuted">{sources.get(source)}</p>}
     </div>
+  );
+  return <div className="space-y-4">
+    {toolbar ? createPortal(controls, toolbar) : controls}
     <SavedDetails key={records.map(row => row.id).join(':')} uid={uid} mode={mode} records={records} prior={prior} sources={sources.size} onOpenInIR={onOpenInIR} />
   </div>;
 }

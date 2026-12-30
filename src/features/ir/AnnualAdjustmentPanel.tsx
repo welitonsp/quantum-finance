@@ -226,6 +226,18 @@ function AnnualForm({ history, prefill, onReport, onImport, uid = '', syncDepend
   const visibleErrors = parsed.errors.filter(label => label !== 'Número de dependentes');
   const depCount = parsed.input.dependents ?? 0;
 
+  const start = hasRules && !result && !prefill && !visibleErrors.length && !showHighIncome;
+  const importControl = onImport && <label className={'flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl px-3 text-sm font-semibold focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 ' +
+    (start ? 'bg-[#b2f6d3] text-[#103f33] focus-within:outline-white' : 'bg-quantum-accent text-[var(--q-on-accent)] focus-within:outline-quantum-accent')}>
+    <Upload size={17} aria-hidden="true" /> Importar ficha anual
+    <input type="file" className="sr-only" accept=".pdf,application/pdf"
+      aria-label="Importar ficha anual do RHNet em PDF" onChange={event => {
+        const file = event.target.files?.[0];
+        event.target.value = '';
+        if (file) onImport(file, calendarYear);
+      }} />
+  </label>;
+
   const input = 'mt-1 block w-full min-h-11 rounded-lg border border-[var(--q-input-border)] bg-quantum-card px-3 py-2 text-base text-quantum-fg focus:ring-2 focus:ring-quantum-accent focus:outline-none';
   const moneyInput = (field: MoneyField) => (
     <label key={field} className="ir-amount flex min-w-0 flex-col justify-end text-sm font-medium text-quantum-fg">
@@ -240,7 +252,7 @@ function AnnualForm({ history, prefill, onReport, onImport, uid = '', syncDepend
   return (
     <section aria-labelledby={title} className="ir-annual min-w-0 space-y-3 text-quantum-fg sm:space-y-5">
       <header className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-        <span aria-hidden="true" className="w-full text-xl font-semibold tracking-tight sm:w-auto sm:text-2xl">Simulação anual</span>
+        <span aria-hidden="true" className="hidden font-semibold tracking-tight sm:block sm:text-2xl">Simulação anual</span>
         <h2 id={title} className="sr-only">Ajuste anual {calendarYear} (declaração de {calendarYear + 1})</h2>
         <label className="relative mr-auto flex min-h-11 min-w-0 items-center gap-2 lg:ml-5">
           <CalendarDays aria-hidden="true" size={18} className="pointer-events-none absolute left-0 text-quantum-accent" />
@@ -258,15 +270,7 @@ function AnnualForm({ history, prefill, onReport, onImport, uid = '', syncDepend
             <FileText size={16} aria-hidden="true" /> Informe<span className="hidden sm:inline"> de movimentações</span>
           </button>
         )}
-        {onImport && <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl bg-quantum-accent px-3 text-sm font-semibold text-[var(--q-on-accent)] focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-quantum-accent">
-          <Upload size={17} aria-hidden="true" /> Importar ficha anual
-          <input type="file" className="sr-only" accept=".pdf,application/pdf"
-            aria-label="Importar ficha anual do RHNet em PDF" onChange={event => {
-              const file = event.target.files?.[0];
-              event.target.value = '';
-              if (file) onImport(file, calendarYear);
-            }} />
-        </label>}
+        {!start && importControl}
         <p id={`${title}-ano`} className={prefill || Object.values(fields).some(Boolean) || extraPayers.length || education.some(Boolean) || hasBankExpenses
           ? 'w-full text-xs text-quantum-fgMuted' : 'sr-only'}>Trocar o ano começa uma simulação nova.</p>
       </header>
@@ -345,7 +349,7 @@ function AnnualForm({ history, prefill, onReport, onImport, uid = '', syncDepend
           current={parsed.input} inputClass={input} />}
 
       <div className="ir-layout grid items-start gap-4">
-          {hasRules && !result && !prefill && !visibleErrors.length && !showHighIncome && (
+          {start && (
             <div className="ir-start relative isolate overflow-hidden rounded-2xl bg-[#103f33] p-4 text-white sm:p-6">
               <svg aria-hidden="true" viewBox="0 0 200 180" className="pointer-events-none absolute -right-4 top-0 -z-10 h-full text-[#78d9ac]/20" fill="none" stroke="currentColor">
                 {[36, 49, 62, 75, 88, 101, 114, 127, 140, 153].map(r => <circle key={r} cx="186" cy="16" r={r} />)}
@@ -353,10 +357,11 @@ function AnnualForm({ history, prefill, onReport, onImport, uid = '', syncDepend
               <div>
                 <Calculator aria-hidden="true" className="float-left mr-4 hidden rounded-xl bg-white/10 p-2 text-[#b2f6d3] lg:block" size={44} />
                 <h3 className="text-xl font-semibold tracking-tight sm:text-2xl">Vou pagar ou receber?</h3>
-                <p className="mt-1 text-sm text-[#d0e8dc]">Importe a ficha anual ou informe a renda e o imposto retido.</p>
+                <p className="mt-1 text-sm text-[#d0e8dc]">Use a renda e o imposto retido do ano para estimar o saldo.</p>
               </div>
-              <div className="mt-1 flex">
-                <button type="button" className="flex min-h-11 items-center gap-2 rounded-xl bg-[#b2f6d3] px-4 text-sm font-semibold text-[#103f33]" onClick={() => {
+              <div className="flex flex-wrap items-center gap-2">
+                {importControl}
+                <button type="button" className="flex min-h-11 items-center gap-2 rounded-xl border border-white/40 px-3 text-sm font-semibold text-white hover:bg-white/10" onClick={() => {
                   const field = document.getElementById(`${title}-taxable`);
                   const step = field?.closest('details');
                   if (step) step.open = true;

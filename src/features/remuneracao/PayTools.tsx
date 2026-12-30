@@ -1,3 +1,5 @@
+import MonthBars from './MonthBars';
+import { annualMonths } from './parseRhnetAnnual';
 import MonthlyImpact from './MonthlyImpact';
 import { CalendarDays, Calculator } from 'lucide-react';
 import { Amount } from './PayControls';
@@ -9,21 +11,34 @@ import { inspectPay, installmentPlan, moneyInput, monthAfter, salaryScenario } f
 
 const signed = (v: number) => (v > 0 ? '+' : '') + brl(v);
 
+function PayHistoryChart({ current, prior, months }: { current: RhnetPreview; prior: RhnetPreview[]; months: number }) {
+  const [selected, select] = useState(months - 1);
+  const recent = Array.from({ length: months }, (_, i) => {
+    const ref = monthAfter(current.reference, i + 1 - months);
+    const sheet = ref === current.reference ? current : prior.find(p => p.reference === ref);
+    const caption = monthLabel(ref) + ' · ' + (sheet ? brl(sheet.net) : 'sem folha');
+    return { label: annualMonths[Number(ref.slice(5)) - 1]!, net: sheet?.net, caption, description: 'Consultar ' + caption };
+  });
+  return <figure className="pay-trend">
+    <figcaption className="mb-2 flex flex-wrap justify-between gap-x-2 text-xs text-quantum-fgMuted">
+      <span>Líquido na folha</span>
+      <strong aria-live="polite" className="tabular-nums text-quantum-fg">{recent[selected]?.caption}</strong>
+    </figcaption>
+    <MonthBars points={recent} selected={selected} select={select} previewOnFocus />
+  </figure>;
+}
+
 export function HistoryInsights({ current, prior }: { current: RhnetPreview; prior: RhnetPreview[] }) {
   const [months, setMonths] = useState(6);
   const [extras, setExtras] = useState('');
   const { count, alerts, sample, next, error } = inspectPay(current, prior, months);
   const extra = moneyInput(extras || '0');
   const [expanded, setExpanded] = useState(false);
-  const recent = Array.from({ length: months }, (_, i) => {
-    const ref = monthAfter(current.reference, i + 1 - months);
-    return ref === current.reference ? current : prior.find(p => p.reference === ref);
-  });
-  const peak = Math.max(1, ...recent.map(p => p?.net ?? 0));
   return <>
     <div className="flex flex-wrap items-start justify-between gap-2">
       <div>
-        <h4 className="font-semibold">Líquido previsto · {monthLabel(monthAfter(current.reference, 1))}</h4>
+        <h4 className="text-base font-semibold">Líquido previsto</h4>
+        <span className="text-xs text-quantum-fgMuted">Para {monthLabel(monthAfter(current.reference, 1))}</span>
         {next && <p className="mt-1 text-2xl font-semibold tracking-tight text-quantum-accent tabular-nums">
           {extra === null ? 'Revise os extras' : brl(next.net + extra)}
         </p>}
@@ -34,25 +49,11 @@ export function HistoryInsights({ current, prior }: { current: RhnetPreview; pri
       </select>
     </div>
     {next ? <p className="text-xs text-quantum-fgMuted">Base de {sample} folhas. Sem recalcular impostos ou antecipar o fim de parcelas.</p>
-      : <p>A previsão precisa de três folhas com renda recorrente, incluindo a atual.</p>}
-    {count > 0 && <figure>
-      <figcaption className="mb-2 text-xs text-quantum-fgMuted">Líquido na folha · traço indica mês sem registro</figcaption>
-      <div className="flex items-end gap-1">
-        {recent.map((p, i) => {
-          const ref = monthLabel(monthAfter(current.reference, i + 1 - months));
-          const description = ref + ' · ' + (p ? brl(p.net) : 'sem folha');
-          return <div key={ref} title={description} className="min-w-0 flex-1 text-center text-xs">
-            <span className="sr-only">{description}</span>
-            <div aria-hidden="true" className="flex h-12 items-end justify-center">
-              {p ? <span className={p === current ? 'w-full rounded-t bg-quantum-accent' : 'w-full rounded-t bg-quantum-accent/40'}
-                style={{ height: Math.max(0, p.net / peak * 100) + '%' }} /> : '–'}
-            </div>
-            <span aria-hidden="true">{ref.slice(0, 2)}</span>
-          </div>;
-        })}
-      </div>
-    </figure>}
-    {count < 3 ? <p>Para identificar mudanças, salve três folhas anteriores da mesma fonte.</p> :
+      : <p className="text-quantum-fgMuted">{sample < 3
+        ? `${sample} de 3 folhas necessárias para estimar o próximo pagamento.`
+        : 'Não foi possível estimar o líquido com as rubricas recorrentes deste período.'}</p>}
+    {sample > 1 && <PayHistoryChart key={current.reference + ':' + months} current={current} prior={prior} months={months} />}
+    {count >= 3 && (
       alerts.length ? <div>
         <h4 className="font-semibold">Impacto no líquido em relação à mediana</h4>
         {alerts.slice(0, expanded ? alerts.length : 1).map((a, i) =>
@@ -61,11 +62,11 @@ export function HistoryInsights({ current, prior }: { current: RhnetPreview; pri
           </p>)}
         {alerts.length > 1 && <button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}
           className="min-h-11 font-semibold text-quantum-accent">{expanded ? 'Mostrar menos' : 'Ver todas as mudanças (' + alerts.length + ')'}</button>}
-      </div> : <p>Nenhuma mudança acima dos critérios de revisão.</p>}
+      </div> : <p>Nenhuma mudança acima dos critérios de revisão.</p>)}
     <details className="border-t border-quantum-border">
       <summary className="cursor-pointer py-3 font-medium text-quantum-accent">{next ? 'Ajustar extras e conferir previsão' : 'Como funciona a previsão'}</summary>
       <div className="space-y-2">
-        <p>{count} de {months} folhas anteriores disponíveis. Meses ausentes ficam fora da análise.</p>
+        <p>{count} de {months} folhas anteriores disponíveis. A previsão inclui o mês atual e precisa de três folhas com renda recorrente. A comparação com o padrão usa três ou mais folhas anteriores. Meses sem folha aparecem com um traço e ficam fora da análise.</p>
         {next && <>
           <Amount label="Extras líquidos confirmados (R$)" value={extras} change={setExtras} />
           <p>Bruto recorrente {brl(next.gross)} menos descontos habituais de {brl(next.discounts)}. Confira descontos ligados a extras.</p>
@@ -152,10 +153,9 @@ export default function PayTools({ sheet, history, flow, comparison }: { sheet: 
     <div className="pay-columns grid gap-3">
       {comparison}
       {history && <section aria-label="Previsão e mudanças" className={card + ' space-y-2'}>{history}</section>}
-      {flow && <div className={card + ' grid content-center'}>{flow}</div>}
-      {!history && <div className={card + ' grid content-center gap-2'}>
-        <h4 className="text-base font-semibold">Comparar pagamentos</h4>
-        <p>Abra o mês nas folhas salvas para comparar os pagamentos e ver a previsão da mesma fonte.</p>
+      {flow && <div className={card}>
+        {flow}
+        {!history && <p className="mt-3 text-xs text-quantum-fgMuted">Nas folhas salvas, compare os pagamentos e veja a previsão da mesma fonte.</p>}
       </div>}
     </div>
     <section aria-label="Parcelas e simulações" className={card}>

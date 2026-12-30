@@ -199,8 +199,12 @@ it('sincroniza o gráfico anual com a coluna sem tratar meses ausentes como zero
   const jan = within(graph).getByRole('button', { name: 'Destacar Jan · Sem registro' });
   expect(within(graph).getAllByRole('button')).toHaveLength(12);
   fireEvent.click(jan);
+  expect(graph).toHaveTextContent('Sem folha salva para este mês');
+  expect(graph.querySelector('dl')).toBeNull();
   expect(screen.getByRole('button', { name: 'Jan' })).toHaveAttribute('aria-pressed', 'true');
   fireEvent.click(screen.getByRole('button', { name: 'Fev' }));
+  expect(graph).toHaveTextContent('Fev/2026');
+  expect(graph.querySelector('dl')).toHaveTextContent(/Líquido.*899,00.*Bruto.*900,00.*Descontos.*1,00/);
   expect(jan).toHaveAttribute('aria-pressed', 'false');
   expect(within(graph).getByRole('button', { name: /Destacar Fev/ })).toHaveAttribute('aria-pressed', 'true');
 });

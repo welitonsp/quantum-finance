@@ -53,3 +53,11 @@
   }
   .pay-columns > :last-child:nth-child(3) { grid-column: auto; }
 }
+
+.pay-trend { container-type: inline-size; }
+@container (max-width: 18rem) {
+  .pay-trend .pay-months {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    row-gap: .5rem;
+  }
+}

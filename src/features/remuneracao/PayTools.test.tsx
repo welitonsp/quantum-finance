@@ -73,3 +73,16 @@ it('adianta apenas o resumo e conserva a simulação ao consultar as parcelas', 
   fireEvent.click(screen.getByText('Simular reajuste e extras'));
   expect(screen.getByLabelText('Base do reajuste (R$)')).toHaveValue('1500');
 });
+
+it('consulta meses pelo teclado e toque sem confundir ausência com líquido zero', () => {
+  const prior = [{ ...sheet, reference: '2026-11', net: 0 as Centavos, discounts: sheet.gross }];
+  render(<HistoryInsights current={sheet} prior={prior} />);
+  expect(screen.getByText(/2 de 3 folhas/)).toBeTruthy();
+  const caption = screen.getByText(/Líquido na folha/).parentElement;
+  fireEvent.focus(screen.getByRole('button', { name: /Consultar 10\/2026/ }));
+  expect(caption?.textContent).toContain('sem folha');
+  fireEvent.click(screen.getByRole('button', { name: /Consultar 11\/2026/ }));
+  expect(caption?.textContent).toMatch(/11\/2026 · R\$\s*0,00/);
+  fill('Histórico da mesma fonte', '3');
+  expect(screen.getByText(/Líquido na folha/).parentElement?.textContent).toContain('12/2026');
+});

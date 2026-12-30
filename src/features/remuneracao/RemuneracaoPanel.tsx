@@ -60,6 +60,7 @@ function Reader({ uid, mode, onOpenInIR, onSwitchMode }: {
   const inputId = useId();
   const input = useRef<HTMLInputElement>(null);
   const importButton = useRef<HTMLButtonElement>(null);
+  const [toolbar, setToolbar] = useState<HTMLDivElement | null>(null);
   const [historyVersion, setHistoryVersion] = useState(0);
   const { state, read, clear } = useRhnetReader();
   // Vários contracheques de uma vez: cada PDF tem a própria prévia e confirmação.
@@ -98,6 +99,7 @@ function Reader({ uid, mode, onOpenInIR, onSwitchMode }: {
           <p className="text-sm text-quantum-fgMuted">{copy.hint}</p>
           {PAYROLL_SAVE_ENABLED && <p className="text-xs text-quantum-fgMuted">A prévia do PDF é local. Salvar ou lançar valores exige sua confirmação.</p>}
         </div>}
+        {browsing && <div ref={setToolbar} className="order-last min-w-0 basis-full empty:hidden lg:order-none lg:basis-auto lg:max-w-[65%]" />}
         <button ref={importButton} type="button" onClick={() => input.current?.click()}
           aria-busy={state.type === 'loading'} disabled={state.type === 'loading'}
           className={`${modulePrimaryButton} min-h-11 ${browsing ? 'shrink-0' : 'w-full sm:w-auto'}`}>
@@ -124,7 +126,7 @@ function Reader({ uid, mode, onOpenInIR, onSwitchMode }: {
         {PAYROLL_SAVE_ENABLED ? 'Voltar às folhas salvas' : 'Limpar conferência'}
       </button>}
     </div>
-    {browsing && <SavedPayrollView uid={uid} mode={mode} onOpenInIR={onOpenInIR} />}
+    {browsing && <SavedPayrollView toolbar={toolbar} uid={uid} mode={mode} onOpenInIR={onOpenInIR} />}
     {batch && <PayrollBatchImport key={batch.id} uid={uid} files={batch.files} format={format} canSave={PAYROLL_SAVE_ENABLED}
       onSaved={() => setHistoryVersion(v => v + 1)} onOpenInIR={onOpenInIR} />}
     {!browsing && idle && <article className={moduleCard}>
