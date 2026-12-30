@@ -1,7 +1,7 @@
 import { parseTxDate, todayLocalISO } from '../../../shared/lib/txDate';
 import { isInvestmentMovement } from '../../../utils/transactionUtils';
 import type { Transaction } from '../../../shared/types/transaction';
-import { pensionSignal, type PensionKind, type PayrollContribution } from '../../remuneracao/pension';
+import { isMeiGuide, pensionSignal, type PensionKind, type PayrollContribution } from '../../remuneracao/pension';
 
 export type ExpenseKind = 'health' | 'education' | PensionKind;
 export const isPension = (kind: ExpenseKind | null): kind is PensionKind =>
@@ -25,6 +25,8 @@ function scan(transactions: readonly Transaction[], uid: string, year: number, m
       t.type === 'transferencia') continue;
     const label = normalizeExpenseSearch(t.description);
     const text = label + ' ' + normalizeExpenseSearch(t.category);
+    // Nem a busca manual pode importar o DAS como contribuição pessoal.
+    if ([t.description, t.category, t.notes ?? '', ...(t.tags ?? [])].some(isMeiGuide)) continue;
     const signal = pensionSignal(text);
     // Certos aportes são classificados como investimento pelo banco.
     if (isInvestmentMovement(t) && signal !== 'privatePension') continue;

@@ -3,7 +3,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { toCentavos } from '../../shared/types/money';
 import type { Transaction } from '../../shared/types/transaction';
 import { suggestTaxDeductionType } from '../remuneracao/annualTaxSummary';
-import { familyReview } from './tax/familyReview';
+import { familyReview, searchPayments } from './tax/familyReview';
+import { reconcileFamily } from './tax/familyReconciliation';
 import { lastTaxSimulation } from './tax/taxChat';
 import { computeAnnualAdjustment } from './tax/taxEngine';
 import AnnualAdjustmentPanel from './AnnualAdjustmentPanel';
@@ -26,6 +27,32 @@ function assign(description: string) {
 const tax = () => lastTaxSimulation('u')?.assessedTaxCents;
 
 describe('Previdência na folha e no extrato', () => {
+  it('não permite importar DAS de dependente pelo extrato, pela busca ou por marcação manual', () => {
+    const transactions = [
+      payment('a', 'DAS-MEI INSS'), payment('b', 'INSS PGMEI'), payment('c', 'Pagamento D.A.S.'),
+      { ...payment('d', 'INSS'), category: 'MEI' }, { ...payment('e', 'INSS'), notes: 'DAS do MEI de dependente' },
+      { ...payment('f', 'INSS'), tags: ['SIMEI'] },
+    ];
+    const manual = new Map(transactions.map(t => [t.id, 'officialPension'] as const));
+    expect(familyReview(transactions, 'u', 2026, manual)).toEqual([]);
+    expect(searchPayments(transactions, 'u', 2026, '200,00')).toEqual([]);
+    start(...transactions);
+    expect(screen.queryByText(/Só previdência/)).toBeNull();
+    expect(screen.getByLabelText(/Condição do titular para deduzir/)).toHaveValue('unknown');
+    expect(tax()).toBe(computeAnnualAdjustment(initial).best!.assessedTaxCents);
+  });
+
+  it('não atribui uma guia de outra pessoa ao titular da conta debitada', () => {
+    const guide = payment('a', 'INSS');
+    const rows = familyReview([guide], 'u', 2026);
+    expect(reconcileFamily(rows, ['Titular', 'Dependente 1'], new Map([['a', 'Dependente 1']]),
+      new Map(), new Set(['a'])).items.size).toBe(0);
+    start(guide);
+    fireEvent.change(screen.getByLabelText(/Conferência de INSS/), { target: { value: 'De outra pessoa ou dependente' } });
+    expect(screen.queryByRole('checkbox', { name: /Usar na simulação/ })).toBeNull();
+    expect(tax()).toBe(computeAnnualAdjustment(initial).best!.assessedTaxCents);
+  });
+
   it.each(['S.P.S.M. GO', 'GOIÁS PREV', 'CONTR. PREVID.', 'PROT. SOC. MIL.', 'RGPS', 'I.N.S.S.'])(
     'reconhece %s como oficial', name => expect(suggestTaxDeductionType(name)).toBe('officialPension'));
   it.each(['PGBL', 'F.A.P.I.', 'PREV. COMPL.', 'Plano Gerador de Benefício Livre'])(

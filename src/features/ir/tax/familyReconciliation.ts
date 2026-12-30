@@ -1,4 +1,4 @@
-import type { familyReview } from './familyReview';
+import { isPension, type familyReview } from './familyReview';
 
 type Row = ReturnType<typeof familyReview>[number];
 export const repeatedReceiptIssue = 'Anexo repetido. Confira as movimentações.';
@@ -16,6 +16,7 @@ export function canLink(credit: Row, payment: Row) {
 export function reconcileFamily(rows: Row[], people: string[], review: ReadonlyMap<string, string>,
   links: ReadonlyMap<string, string>, verified: ReadonlySet<string>, receiptsNeedingItemization?: ReadonlySet<string>) {
   const payments = rows.filter(row => !row.reversal && !row.duplicate && row.amount !== null &&
+    (!isPension(row.kind) || review.get(row.id) === 'Titular') &&
     row.kind !== null && people.includes(review.get(row.id) ?? ''));
   const targets = new Map(payments.map(row => [row.id, row]));
   const refunds = new Map<string, number>();

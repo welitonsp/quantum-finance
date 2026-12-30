@@ -54,6 +54,7 @@ test('IR · separa a previdência da folha dos pagamentos do extrato', async ({ 
     { type: 'saida', category: 'Outros', description: 'SPSM', date: '2026-01-07', value_cents: 60000 },
     { type: 'saida', category: 'Outros', description: 'INSS', date: '2026-01-09', value_cents: 20000 },
     { type: 'saida', category: 'Outros', description: 'PGBL', date: '2026-01-10', value_cents: 30000 },
+    { type: 'saida', category: 'Outros', description: 'DAS MEI INSS de dependente', date: '2026-01-12', value_cents: 9000 },
   ]);
   await page.goto('/#/ir');
   await dismissOnboardingIfPresent(page);
@@ -61,6 +62,8 @@ test('IR · separa a previdência da folha dos pagamentos do extrato', async ({ 
   await expect(official).toHaveValue('600,00');
   await page.locator('summary').filter({ hasText: 'Conferir saúde e educação' }).click();
   await page.getByRole('button', { name: 'Só previdência (3)' }).click();
+  await expect(page.getByLabel(/Conferência de DAS MEI/)).toHaveCount(0);
+  await expect(page.getByLabel(/Condição do titular para deduzir/)).toHaveValue('unknown');
   for (const name of ['SPSM', 'INSS', 'PGBL']) {
     const row = page.locator('li').filter({ has: page.getByLabel(new RegExp('Conferência de ' + name + ' em')) });
     await row.locator('select').selectOption({ label: 'Titular' });

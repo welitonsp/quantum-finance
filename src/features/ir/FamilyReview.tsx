@@ -81,6 +81,8 @@ function ReviewSession({ history, uid, year, dependents, payrollHealth, contribu
   }, [ready, items, people]);
   useLayoutEffect(() => { onConfirmed?.(totals); }, [onConfirmed, totals]);
   const suggested = suggestPeople(checks, review, people);
+  // O nome no recibo e a conta debitada não provam de quem é a contribuição.
+  for (const row of pensions) suggested.delete(row.id);
   const reviewed = rows.filter(row => row.reversal ? !unresolved.includes(row) : review.get(row.id)).length;
   const pendingCount = ready
     ? unresolved.length + rows.filter(row => {
@@ -117,7 +119,8 @@ function ReviewSession({ history, uid, year, dependents, payrollHealth, contribu
         {ready && pensions.length > 0 && <div className="rounded-lg bg-quantum-cardHover px-3 pb-3">
           <button type="button" className="min-h-11 font-semibold text-quantum-accent" aria-pressed={onlyPension}
             onClick={() => setOnlyPension(value => !value)}>{onlyPension ? 'Ver todos os pagamentos' : 'Só previdência (' + pensions.length + ')'}</button>
-          <p>Confira a parcela paga por você. Exclua VGBL, a parte do empregador e o 13º. Não use o total do DAS do MEI.</p>
+          <p>Use apenas contribuições em seu CPF. O DAS de um dependente pertence a ele, mesmo quando sai da sua conta.</p>
+          <p>Confira a parcela paga por você. Exclua VGBL, a parte do empregador e o 13º.</p>
           <p>Se alterar a previdência nos campos da simulação, confirme os pagamentos de novo.</p>
         </div>}
         {reviewed > 0 && <p role="status">Alterar dependentes, saúde ou educação reinicia a conferência.</p>}
@@ -223,7 +226,10 @@ function ReviewSession({ history, uid, year, dependents, payrollHealth, contribu
                       setReview(previous => new Map(previous).set(row.id, value));
                     }}>
                     <option value="">A conferir</option>
-                    {people.map(name => <option key={name}>{name}</option>)}
+                    {isPension(row.kind) || row.unspecified ? <>
+                      <option>Titular</option>
+                      <option>De outra pessoa ou dependente</option>
+                    </> : people.map(name => <option key={name}>{name}</option>)}
                     <option>Já consta na folha ou no ajuste</option>
                     <option>Duplicado</option>
                     <option>Reembolso ou estorno</option>
@@ -236,7 +242,8 @@ function ReviewSession({ history, uid, year, dependents, payrollHealth, contribu
                         if (e.target.checked) setVerified(previous => new Set(previous).add(row.id));
                         else unlinkConfirmation(row.id);
                       }} />
-                      {onConfirmed ? 'Usar na simulação. Conferi elegibilidade, data, comprovante, beneficiário e reembolsos. Não há duplicidade.'
+                      {onConfirmed && isPension(row.kind) ? 'Usar na simulação. Conferi meu CPF, o comprovante e a parcela elegível. O valor não está na folha nem nos campos manuais.'
+                        : onConfirmed ? 'Usar na simulação. Conferi elegibilidade, data, comprovante, beneficiário e reembolsos. Não há duplicidade.'
                           : 'Conferi o comprovante, o beneficiário e as devoluções do ano. O pagamento não consta na folha ou no ajuste.'}
                     </label>
                     <p>{item.issue ?? 'Líquido conferido de ' + formatBRL(item.net!)}</p>
