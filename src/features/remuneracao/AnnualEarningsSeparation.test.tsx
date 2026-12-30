@@ -53,7 +53,7 @@ describe('composição automática dos proventos', () => {
     expect(within(composition).getByLabelText(/Tipo de provento: 900002/)).toHaveValue('extra');
     expect(within(composition).getByLabelText(/Tipo de provento: 900003/)).toHaveValue('decimo');
     expect(within(composition).getByLabelText(/Tipo de provento: 900004/)).toHaveValue('pending');
-    expect(within(composition).getAllByText('Automático')).toHaveLength(3);
+    expect(within(composition).getAllByText(/^90000[1-3] · Automático$/)).toHaveLength(3);
 
     const monthly = within(composition).getByRole('table', { name: 'Composição por mês' });
     const feb = within(monthly).getByRole('row', { name: /^Fev/ });
@@ -71,10 +71,12 @@ describe('composição automática dos proventos', () => {
     expect(rows[0]).toHaveTextContent('13º salário');
 
     fireEvent.change(within(composition).getByLabelText(/Tipo de provento: 900003/), { target: { value: 'extra' } });
-    expect(within(composition).getAllByText('Automático')).toHaveLength(2);
+    expect(within(composition).getAllByText(/^90000[1-2] · Automático$/)).toHaveLength(2);
+    expect(within(composition).getByText('900003 · Escolha manual')).toBeInTheDocument();
     expect(within(report).getByRole('status')).toHaveTextContent('Nenhuma rubrica');
 
     fireEvent.click(within(composition).getByRole('button', { name: 'Restaurar classificação automática' }));
     expect(within(composition).getByLabelText(/Tipo de provento: 900003/)).toHaveValue('decimo');
+    expect(within(composition).getByText('900003 · Automático')).toBeInTheDocument();
   });
 });
