@@ -37,6 +37,25 @@ beforeEach(() => {
 });
 
 describe('Contracheques salvos no IR', () => {
+  it('soma a pensão e inatividade de doze folhas RHNet sem misturar a contribuição do 13º', async () => {
+    index.mockResolvedValue(latestMonths(Array.from({ length: 12 }, (_, i) => ({
+      ...row('m' + i, '2026-' + String(i + 1).padStart(2, '0') + '-01'),
+      withheld_cents: 95000 + (i === 11 ? 60000 : 0), net_cents: 555000 - (i === 11 ? 60000 : 0),
+    }))));
+    details.mockImplementationOnce(async (_, records) => restoreMonths(records, records.flatMap(({ id }) =>
+      ['Subsídio', 'IRRF', 'CONTRIBUICAO PENSAO E INATIVIDADE', 'IPASGO',
+        ...(id === 'm11' ? ['CONTRIBUICAO PENSAO E INATIVIDADE 13º'] : [])].map((label, i) => ({
+        label, record_id: id, line_no: i + 1, code: String(i + 1),
+        nature: i === 0 ? 'earning' : 'withholding', amount_cents: [650000, 30000, 60000, 5000, 60000][i]!,
+      })))));
+    render(<IRPage uid="conta" />);
+    expect(await screen.findByLabelText(taxable)).toHaveValue('78.000,00');
+    expect(screen.getByLabelText('Imposto retido na fonte (sem o do 13º)')).toHaveValue('3.600,00');
+    expect(screen.getByLabelText('Previdência oficial')).toHaveValue('7.200,00');
+    expect(screen.getByLabelText('Pensão alimentícia judicial')).toHaveValue('');
+    expect(screen.getByLabelText(/Condição do titular para deduzir/)).toHaveValue('unknown');
+  });
+
   it('carrega só as revisões atuais do ano e mantém AC4 separada do salário', async () => {
     index.mockResolvedValue(latestMonths([jan, row('revisado', jan.competence, 'A', 2),
       row('fev', '2026-02-01'), row('outro', '2025-11-01')]));

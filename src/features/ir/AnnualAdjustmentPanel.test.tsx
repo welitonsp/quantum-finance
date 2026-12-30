@@ -208,6 +208,16 @@ describe('prefillFromPayrollSummary', () => {
     expect(p?.missingData).toHaveLength(2);
   });
 
+  it('distingue previdência não identificada de zero confirmado no informe', () => {
+    render(<AnnualAdjustmentPanel prefill={prefillFromPayrollSummary(summary({ deductionPending: 25000n }))!} />);
+    const pension = screen.getByLabelText('Previdência oficial');
+    expect(pension).toHaveAttribute('placeholder', 'A conferir');
+    expect(screen.getByText(/Previdência não identificada na folha/)).toBeVisible();
+    type('Previdência oficial', '0,00');
+    expect(screen.queryByText(/Previdência não identificada na folha/)).toBeNull();
+    expect(screen.getByText('Resultado parcial.')).toBeInTheDocument();
+  });
+
   it('painel preenchido pela ficha avisa a origem e mostra o resultado', () => {
     render(<AnnualAdjustmentPanel prefill={prefillFromPayrollSummary(summary())!} />);
     expect(screen.getByText(/preenchidos pela ficha anual/)).toBeInTheDocument();

@@ -255,11 +255,14 @@ export function AnnualForm({ history, prefill, origin, noSavedPayroll, review, o
   </label>;
 
   const input = 'mt-1 block w-full min-h-11 rounded-lg border border-[var(--q-input-border)] bg-quantum-card px-3 py-2 text-base text-quantum-fg focus:ring-2 focus:ring-quantum-accent focus:outline-none';
+  const checkOfficial = prefill?.hasPendingDiscounts && !prefill.input.officialPensionCents && !fields.official.trim();
   const moneyInput = (field: MoneyField) => (
     <label key={field} className="ir-amount flex min-w-0 flex-col justify-end text-sm font-medium text-quantum-fg">
       {LABELS[field]}
       <input
-        id={`${title}-${field}`} inputMode="decimal" autoComplete="off" placeholder="0,00" className={`${input} text-right font-semibold tabular-nums`}
+        id={`${title}-${field}`} inputMode="decimal" autoComplete="off" className={`${input} text-right font-semibold tabular-nums`}
+        placeholder={field === 'official' && checkOfficial ? 'A conferir' : '0,00'}
+        aria-describedby={field === 'official' && checkOfficial ? `${title}-sem-previdencia` : undefined}
         value={fields[field]} onChange={e => setFields(f => ({ ...f, [field]: e.target.value }))}
       />
     </label>
@@ -429,6 +432,9 @@ export function AnnualForm({ history, prefill, origin, noSavedPayroll, review, o
               <div className="grid grid-cols-1 gap-3">
                 {(['taxable', 'withholding', 'official'] as const).map(moneyInput)}
               </div>
+              {checkOfficial && <p id={`${title}-sem-previdencia`} className="text-sm text-[var(--q-badge-warning-fg)]">
+                Previdência não identificada na folha. Confira os descontos pendentes e o item 3.2 do informe antes de usar o saldo.
+              </p>}
               {(bank?.official || bank?.complementary) && !visibleErrors.length ? (
                 <div role="status" className="space-y-1 rounded-xl bg-quantum-cardHover p-3 text-sm tabular-nums">
                   <p className="font-semibold">Previdência na simulação</p>

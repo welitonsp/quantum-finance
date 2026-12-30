@@ -3,6 +3,7 @@ import { formatBRL } from '../../shared/types/money';
 import { suggestEarningType, earningTypeLabels, foldRubric, isAc4 } from './annualEarningsComposition';
 import { suggestIncomeTaxType, suggestTaxDeductionType, incomeTaxLabels, taxDeductionLabels } from './annualTaxSummary';
 import { deductionBasis, incomeBasis } from './taxBasis';
+import { isMilitaryPension } from './pension';
 import type { AnnualPayroll } from './parseRhnetAnnual';
 
 type Row = AnnualPayroll['rubrics'][number];
@@ -11,7 +12,7 @@ export function rubricHint(row: Pick<Row, 'nature' | 'description'>) {
   const name = foldRubric(row.description);
   if (row.nature === 'Desconto') {
     const kind = suggestTaxDeductionType(name) ?? 'pending';
-    const special = /\bSPSM\b|PROTECAO SOCIAL/.test(name);
+    const special = isMilitaryPension(name);
     return { label: special ? 'Proteção social militar · confira a discriminação no informe' : taxDeductionLabels[kind],
       basis: special ? null : deductionBasis(kind) };
   }
