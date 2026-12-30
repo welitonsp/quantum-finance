@@ -22,7 +22,7 @@ import { useAccounts } from '../../hooks/useAccounts';
 import { useCreditCards } from '../../hooks/useCreditCards';
 import {
   detectInvoicePayments, listImportInvoiceTargets, applyConfirmedInvoiceTarget, autoInvoiceLink,
-  type AutoInvoiceLink, type ImportInvoiceTarget,
+  looksLikeInvoicePayment, mentionsCard, type AutoInvoiceLink, type ImportInvoiceTarget,
 } from './import/invoicePaymentMatch';
 import { todayLocalISO } from '../../shared/lib/txDate';
 import { formatBRL } from '../../shared/types/money';
@@ -611,11 +611,15 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
       }
       // Fatura importada depois do extrato: o pagamento dela já está na conta.
       // Com o valor exato e um candidato só, dá baixa na fatura sozinho.
-      if (targetCard && invalidCount === 0 && reconciledCount === 0 && !duplicates && added === txs.length) {
+      if (targetCard && selectedTxs.length === preview.length && invalidCount === 0 && reconciledCount === 0 && !duplicates && added === txs.length) {
         const payment = paymentForImportedInvoice({
           cardId: targetCard.id, closingDay: targetCard.closingDay, dueDay: targetCard.dueDay,
           competencia: cardInvoice, existing: existingTransactions, imported: txs as Transaction[],
           todayISO: todayLocalISO(),
+          // Só "FATURA…"/"PAGTO CARTAO…", e nunca uma que nomeie outro cartão.
+          paysThisCard: description => looksLikeInvoicePayment(description)
+            && !activeCards.some(card => card.id !== targetCard.id && mentionsCard(description, card.name)
+              && !mentionsCard(description, targetCard.name)),
         });
         if (payment) {
           try {
@@ -647,7 +651,7 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
       setErrorMessage(getUserFriendlyErrorMessage(rawErr, 'import_reconcile'));
       setStatus('error');
     }
-  }, [uid, onImportTransactions, existingTransactions, resolveTargetAccount, applyBalance, invoiceTargetsByDate, effectiveInvoiceLinks, cards, targetCard, cardInvoice, linkInvoicePayment, accountHistory, preview.length, canOfferBalance, confirmBalance, navigation]);
+  }, [uid, onImportTransactions, existingTransactions, resolveTargetAccount, applyBalance, invoiceTargetsByDate, effectiveInvoiceLinks, cards, targetCard, cardInvoice, linkInvoicePayment, activeCards, accountHistory, preview.length, canOfferBalance, confirmBalance, navigation]);
 
   const handleApplyMapping = useCallback((mapping: { dateIdx: number; descIdx: number; valueIdx: number }) => {
     if (colMapState?.file) void processFile(colMapState.file, mapping);

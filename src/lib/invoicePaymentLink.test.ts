@@ -55,10 +55,15 @@ describe('paymentForImportedInvoice', () => {
     { ...tx('c1', { description: 'Mercado', value_cents: 400_000 as Centavos, date: '2026-12-01', cardId: 'pers' }), accountId: undefined } as unknown as Transaction,
     { ...tx('c2', { description: 'Posto', value_cents: 206_042 as Centavos, date: '2026-12-20', cardId: 'pers' }), accountId: undefined } as unknown as Transaction,
   ];
-  const base = { cardId: 'pers', closingDay: 29, dueDay: 5, competencia: '2026-11', todayISO: '2026-12-31' };
+  const base = { cardId: 'pers', closingDay: 29, dueDay: 5, competencia: '2026-11', todayISO: '2026-12-31', paysThisCard: (d: string) => /FATURA/i.test(d) };
 
   it('acha o pagamento que já está na conta quando a fatura importada soma o mesmo valor', () => {
     expect(paymentForImportedInvoice({ ...base, existing: [pago], imported: compras })?.id).toBe('pago');
+  });
+
+  it('saída com o mesmo valor que não é pagamento de fatura (aluguel) não liga', () => {
+    const aluguel = { ...pago, id: 'aluguel', description: 'ALUGUEL DEZEMBRO' } as Transaction;
+    expect(paymentForImportedInvoice({ ...base, existing: [aluguel], imported: compras })).toBeNull();
   });
 
   it('valor diferente, fatura aberta ou dois candidatos: não liga sozinho', () => {
