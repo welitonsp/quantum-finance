@@ -2,6 +2,7 @@ import { useCallback, useMemo } from 'react';
 import { fromCentavos } from '../shared/schemas/financialSchemas';
 import { transactionRepo } from '../shared/services/transactionRepo';
 import { projectCardInvoices } from '../lib/cardProjection';
+import { cardCommitment, openInstallments } from '../lib/cardInstallments';
 
 import type { CreditCard, CreditCardWithMetrics, CardMetrics, Transaction } from '../shared/types/transaction';
 import type { MoneyInput, Centavos } from '../shared/types/money';
@@ -23,6 +24,9 @@ function calcCardMetrics(card: CreditCard, transactions: Transaction[]): CardMet
     referenceDateISO: localYMD(hoje),
     dueDay: card.dueDay,
   });
+  const commitment = cardCommitment(projection, limitCents, openInstallments({
+    cardId: card.id, closingDay: card.closingDay, transactions, todayISO: localYMD(hoje),
+  }));
   const faturaCents = projection.currentInvoiceCents;
   const faturaAtual = fromCentavos(faturaCents);
 
@@ -48,13 +52,10 @@ function calcCardMetrics(card: CreditCard, transactions: Transaction[]): CardMet
     daysUntilDue,
     isOverLimit: faturaAtual > limitVal,
     alertLevel:  compromisso >= 90 ? 'critical' : compromisso >= 70 ? 'warning' : 'safe',
-    committedFutureCents: projection.committedFutureCents,
-    openTotalCents: projection.openTotalCents,
-    effectiveAvailableCents: projection.effectiveAvailableCents,
+    ...commitment,
     closedInvoiceCents: projection.closedInvoiceCents,
     closedDueDateISO: projection.closedInvoiceCents > 0 ? projection.closedDueDateISO : null,
     invoicePaymentOptions: projection.invoicePaymentOptions,
-    futureInvoices: projection.futureInvoices.map(f => ({ competencia: f.competencia, netCents: f.netCents })),
   };
 }
 

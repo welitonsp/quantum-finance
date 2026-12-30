@@ -1,4 +1,4 @@
-import { expect, test, type SeedTransaction } from '../helpers/app';
+import { expect, monthDate, test, type SeedTransaction } from '../helpers/app';
 import { dismissOnboardingIfPresent } from '../helpers/onboarding';
 
 test('Cartões mostra onde mais se gasta e abre as compras da categoria', async ({ page, account }) => {
@@ -36,4 +36,18 @@ test('Cartões mostra onde mais se gasta e abre as compras da categoria', async 
   await expect(rows.nth(1)).toContainText(/Filhos.*250,00/);
   await page.getByRole('button', { name: 'Desfazer' }).click();
   await expect(rows.nth(1)).toContainText(/Educação.*250,00/);
+});
+
+test('o painel do cartão prevê as parcelas que faltam sem gravar nada', async ({ page, account }) => {
+  const [card] = await account.seed('credit_cards', [{ name: 'Cartão fictício', limit_cents: 500000, closing_day: 28, due_day: 5 }]);
+  await account.seedTransactions([
+    { description: 'LOJA MONTE 02/12', category: 'Eletrônicos', value_cents: 12_345, date: monthDate(5, -1), type: 'saida', card_id: String(card!.id) },
+  ]);
+  await page.goto('/#/cards');
+  await dismissOnboardingIfPresent(page);
+  const parcelas = page.getByRole('list', { name: 'Parcelas por vir' }).getByRole('listitem');
+  await expect(parcelas).toHaveCount(1, { timeout: 20_000 });
+  await expect(parcelas.first()).toContainText(/LOJA MONTE.*de 12 já cobradas.*123,45/);
+  await expect(page.getByTestId('faturas-seguintes')).toContainText('R$');
+  expect(await account.countTransactions()).toBe(1);
 });
