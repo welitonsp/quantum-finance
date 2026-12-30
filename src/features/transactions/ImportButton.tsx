@@ -42,6 +42,7 @@ import {
   prepareCardStatementRows, type CardStatementPrepared,
 } from './import/cardStatementImport';
 import { invoiceCompetenciaForDate } from '../../lib/cardProjection';
+import { paymentForImportedInvoice } from '../../lib/invoicePaymentLink';
 import { calculatePreviewTotals } from './import/importHelpers';
 import { StepBar } from './import/StepBar';
 import { DropZone } from './import/DropZone';
@@ -152,7 +153,7 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
 
   // Pagamento de fatura no extrato: liga ao cartão para não contar o gasto
   // duas vezes. A sugestão não grava vínculo; a pessoa escolhe cartão e ciclo.
-  const { cards } = useCreditCards(uid ?? '', existingTransactions);
+  const { cards, linkInvoicePayment } = useCreditCards(uid ?? '', existingTransactions);
   const activeCards = useMemo(() => cards.filter(card => card.active !== false), [cards]);
   const targetCard = targetCardId ? activeCards.find(card => card.id === targetCardId) : undefined;
   // Fatura importada no cartão não tem pagamento de fatura a ligar.
@@ -579,6 +580,23 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
       if (invalidCount > 0) {
         toast.error(`${invalidCount} transação(ões) inválida(s) ignorada(s).`);
       }
+      // Fatura importada depois do extrato: o pagamento dela já está na conta.
+      // Com o valor exato e um candidato só, dá baixa na fatura sozinho.
+      if (targetCard && invalidCount === 0 && reconciledCount === 0 && !duplicates && added === txs.length) {
+        const payment = paymentForImportedInvoice({
+          cardId: targetCard.id, closingDay: targetCard.closingDay, dueDay: targetCard.dueDay,
+          competencia: cardInvoice, existing: existingTransactions, imported: txs as Transaction[],
+          todayISO: todayLocalISO(),
+        });
+        if (payment) {
+          try {
+            await linkInvoicePayment(targetCard.id, payment, cardInvoice);
+            toast.success(`Fatura do ${targetCard.name} dada como paga: o pagamento de ${String(payment.date).slice(0, 10).split('-').reverse().join('/')} no extrato da conta tem o mesmo valor.`);
+          } catch (linkErr) {
+            logSanitizedFirebaseError('transaction_update', linkErr);
+          }
+        }
+      }
 
       setStats(prev => ({
         ...prev,
@@ -600,7 +618,7 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
       setErrorMessage(getUserFriendlyErrorMessage(rawErr, 'import_reconcile'));
       setStatus('error');
     }
-  }, [uid, onImportTransactions, existingTransactions, resolveTargetAccount, applyBalance, invoiceTargetsByDate, invoiceLinks, accountHistory, preview.length, canOfferBalance, confirmBalance, navigation]);
+  }, [uid, onImportTransactions, existingTransactions, resolveTargetAccount, applyBalance, invoiceTargetsByDate, invoiceLinks, targetCard, cardInvoice, linkInvoicePayment, accountHistory, preview.length, canOfferBalance, confirmBalance, navigation]);
 
   const handleApplyMapping = useCallback((mapping: { dateIdx: number; descIdx: number; valueIdx: number }) => {
     if (colMapState?.file) void processFile(colMapState.file, mapping);
