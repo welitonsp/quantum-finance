@@ -44,7 +44,9 @@ test('explica o líquido pelo histórico, abre o relatório do ano e mostra a fo
   await dismissOnboardingIfPresent(page);
   const change = page.getByRole('region', { name: 'Por que o líquido mudou', exact: true });
   await expect(change).toContainText(/o líquido subiu R\$\s1\.000,00/);
-  await expect(change).toContainText('Extras');
+  await expect(change).toContainText(/Remuneração fixa\s*\+R\$\s200,00/);
+  await expect(change).toContainText(/Rendimentos variáveis\s*\+R\$\s500,00/);
+  await expect(change).toContainText(/Menos descontos\s*\+R\$\s300,00/);
   await expect(change).toContainText('Deixou de ser descontado: EMPRESTIMO FICTICIO');
   await shot(page, 'contracheque');
 
