@@ -39,16 +39,16 @@ describe('relatório de rubricas da ficha anual', () => {
   });
   it('separa proventos por tipo escolhido e filtra o recorte pelo tipo', () => {
     const choices = { 0: 'regular' } as const;
-    expect(annualPayrollReport(fixture, full).byType).toEqual({ regular: 0n, extra: 0n, decimo: 0n, pending: 1010000n });
+    expect(annualPayrollReport(fixture, full).byType).toEqual({ regular: 0n, benefit: 0n, extra: 0n, occasional: 0n, decimo: 0n, pending: 1010000n });
     const typed = annualPayrollReport(fixture, full, choices);
-    expect(typed.byType).toEqual({ regular: 1010000n, extra: 0n, decimo: 0n, pending: 0n });
+    expect(typed.byType).toEqual({ regular: 1010000n, benefit: 0n, extra: 0n, occasional: 0n, decimo: 0n, pending: 0n });
     expect(typed.rows.map(row => row.type)).toEqual(['regular', null, null]);
     const onlyRegular = annualPayrollReport(fixture, { ...full, type: 'regular' }, choices);
     expect(onlyRegular).toMatchObject({ gross: 1010000n, discounts: 0n });
     expect(onlyRegular.rows).toHaveLength(1);
     expect(annualPayrollReport(fixture, { ...full, type: 'decimo' }, choices).rows).toEqual([]);
     expect(annualPayrollCsv(fixture, { ...full, month: 0, nature: 'Provento' }, choices)).toBe(
-      'Período;Código da rubrica;Natureza;Valor na ficha (BRL);Tipo de provento\r\n2031-01;000001;Provento;5000,00;Regular\r\n');
+      'Período;Código da rubrica;Natureza;Valor na ficha (BRL);Tipo de provento\r\n2031-01;000001;Provento;5000,00;Remuneração fixa\r\n');
   });
   it('formata os centavos sem perda por arredondamento', () => {
     expect(formatPayrollReportMoney(-9007199254740991n)).toBe('-R$ 90.071.992.547.409,91');

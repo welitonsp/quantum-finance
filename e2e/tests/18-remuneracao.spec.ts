@@ -314,7 +314,7 @@ test('filtra relatório anual e baixa apenas as rubricas exibidas em CSV e PDF',
   await expect(report).not.toContainText(/R\$\s*-?\d|\d,\d{2}(?!\d|%)/);
 });
 
-test('classifica proventos só depois de escolha explícita na ficha anual', async ({ page }) => {
+test('classifica proventos automaticamente e permite revisão na ficha anual', async ({ page }) => {
   await page.goto('/');
   await dismissOnboardingIfPresent(page);
   await page.getByRole('navigation', { name: 'Módulos do sistema' }).getByRole('button', { name: 'Remuneração', exact: true }).click();
@@ -330,15 +330,15 @@ test('classifica proventos só depois de escolha explícita na ficha anual', asy
   const extra = composition.getByLabel(/Tipo de provento: 900002/);
   const totals = composition.getByRole('definition');
   await period.selectOption('1');
-  await expect(extra).toHaveValue('pending');
-  await expect(totals.last()).toHaveText('R$ 5.100,00');
+  await expect(extra).toHaveValue('extra');
+  await expect(totals.last()).toHaveText('R$ 5.000,00');
   await base.selectOption('regular');
   await extra.selectOption('extra');
   await expect(totals.nth(0)).toHaveText('R$ 5.000,00');
-  await expect(totals.nth(1)).toHaveText('R$ 100,00');
+  await expect(totals.nth(2)).toHaveText('R$ 100,00');
   await period.selectOption('0');
   await expect(extra).toHaveCount(0);
-  await expect(totals.nth(1)).toHaveText('R$ 0,00');
+  await expect(totals.nth(2)).toHaveText('R$ 0,00');
   await select();
   await composition.getByText('Composição dos proventos', { exact: true }).click();
   await expect(period).toHaveValue('all');

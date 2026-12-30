@@ -51,7 +51,7 @@ export function prefillFromPayrollSummary(summary: AnnualTaxSummary): PayrollTax
     missingData.push('Há rendimentos da ficha ainda sem classificação (tributável ou isento): ficaram fora da base.');
   }
   if (summary.earnings.unclassified !== 0n) {
-    missingData.push('Há proventos sem tipo (regular, extra ou 13º) na Composição dos proventos.');
+    missingData.push('Há rubricas a classificar em Composição dos proventos.');
   }
   if (hasPendingDiscounts) {
     missingData.push('Há descontos da ficha ainda a revisar: ficaram fora do imposto retido e das deduções.');

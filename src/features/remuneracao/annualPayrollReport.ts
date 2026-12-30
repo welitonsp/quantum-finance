@@ -1,5 +1,5 @@
 import type { AnnualPayroll } from './parseRhnetAnnual';
-import { earningTypeLabels, earningTypeOf, type EarningChoices, type EarningType } from './annualEarningsComposition';
+import { proventoLabel, emptyEarningTotals, earningTypeLabels, earningTypeOf, type EarningChoices, type EarningType } from './annualEarningsComposition';
 
 type Nature = AnnualPayroll['rubrics'][number]['nature'];
 export type PayrollReportFilters = { month: number | null; nature: Nature | 'all'; search: string; type?: EarningType | 'all' };
@@ -11,12 +11,12 @@ export function annualPayrollReport(payroll: AnnualPayroll, filters: Filters, ch
   const typeFilter = filters.type ?? 'all';
   let gross = 0n;
   let discounts = 0n;
-  const byType = { regular: 0n, extra: 0n, decimo: 0n, pending: 0n };
+  const byType = emptyEarningTotals();
   const rows = payroll.rubrics.flatMap(({ code, description, nature, months, total }, index) => {
     if (filters.nature !== 'all' && filters.nature !== nature) return [];
     const type = nature === 'Provento' ? earningTypeOf(choices, index) : null;
     if (typeFilter !== 'all' && type !== typeFilter) return [];
-    if (!searchable(`${code} ${description}`).includes(query)) return [];
+    if (!searchable(`${code} ${proventoLabel({ code, description, nature })}`).includes(query)) return [];
     const cents = filters.month === null ? total : months[filters.month];
     if (cents === null || cents === undefined) return [];
     if (type) {

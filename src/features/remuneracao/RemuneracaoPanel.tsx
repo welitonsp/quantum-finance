@@ -25,7 +25,7 @@ import type { AnnualTaxSummary } from './annualTaxSummary';
 function AnnualDocument({ uid, payroll, onOpenInIR, onSaved }: {
   uid: string; payroll: AnnualPayroll; onOpenInIR?: ((summary: AnnualTaxSummary) => void) | undefined; onSaved: () => void;
 }) {
-  const { composition, summary } = useAnnualReview();
+  const { composition, summary } = useAnnualReview(payroll);
   return <>
     {PAYROLL_SAVE_ENABLED && <AnnualPayrollSavePanel key={payroll.year} uid={uid} payroll={payroll} onSaved={onSaved} />}
     <AnnualPayrollPanel payroll={payroll} format={format} {...composition} />
@@ -48,7 +48,7 @@ const MODE_COPY: Record<RemuneracaoMode, { title: string; hint: string; inputLab
     title: 'Importe a ficha financeira anual',
     hint: 'Ficha financeira anual do RHNet em PDF, até 2 MB.',
     inputLabel: 'Selecionar ficha financeira anual em PDF',
-    idle: 'Acompanhe o ano mês a mês, separe extras e 13º, salve os meses no histórico e leve os totais ao Imposto de Renda.',
+    idle: 'Veja os proventos classificados por mês e leve os totais ao Imposto de Renda.',
   },
 };
 

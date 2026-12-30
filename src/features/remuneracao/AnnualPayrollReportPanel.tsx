@@ -2,7 +2,7 @@ import { useId, useState } from 'react';
 import { annualMonths, type AnnualPayroll } from './parseRhnetAnnual';
 import { annualPayrollPdf } from './annualPayrollPdf';
 import { annualPayrollCsv, annualPayrollReport, formatPayrollReportMoney } from './annualPayrollReport';
-import { earningTypeLabels, earningTypes, type EarningChoices, type EarningType } from './annualEarningsComposition';
+import { proventoLabel, earningTypeLabels, earningTypes, type EarningChoices, type EarningType } from './annualEarningsComposition';
 import { moduleCard, moduleSecondaryButton } from '../../shared/components/ui/ModuleLayout';
 
 export default function AnnualPayrollReportPanel({ payroll, choices = {}, present }: {
@@ -19,7 +19,7 @@ export default function AnnualPayrollReportPanel({ payroll, choices = {}, presen
   const filters = { month, nature, search, type };
   const { rows, gross, discounts, net, byType } = annualPayrollReport(payroll, filters, choices);
   const showsEarnings = rows.some(row => row.type !== null);
-  const classified = Object.keys(choices).length > 0;
+  const hasPending = rows.some(row => row.type === 'pending');
   const control = 'mt-1 block w-full rounded border border-quantum-fgMuted/50 bg-transparent px-2 py-2 text-sm';
   const period = month === null ? payroll.year : `${annualMonths[month]} / ${payroll.year}`;
   function download(extension: 'csv' | 'pdf') {
@@ -91,18 +91,18 @@ export default function AnnualPayrollReportPanel({ payroll, choices = {}, presen
         <div><dt>Descontos do recorte</dt><dd className="font-semibold tabular-nums">{formatPayrollReportMoney(discounts)}</dd></div>
         <div><dt>Diferença do recorte</dt><dd className="font-semibold tabular-nums">{formatPayrollReportMoney(net)}</dd></div>
       </dl>
-      {showsEarnings && <dl aria-label="Proventos do recorte por tipo" className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
+      {showsEarnings && <dl aria-label="Proventos do recorte por tipo" className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-3 lg:grid-cols-6">
         {earningTypes.map(option => <div key={option}>
           <dt>{earningTypeLabels[option]}</dt><dd className="font-semibold tabular-nums">{formatPayrollReportMoney(byType[option])}</dd>
         </div>)}
       </dl>}
-      {showsEarnings && !classified && <p className="text-sm text-quantum-fgMuted">Para separar salário regular, extras e 13º, classifique os proventos em Composição dos proventos.</p>}
+      {hasPending && <p className="text-sm text-quantum-fgMuted">Revise as rubricas sem categoria em Composição dos proventos.</p>}
       <div className="overflow-x-auto">
         <table className="w-full text-left text-sm">
           <caption className="text-left font-medium">{period} · {rows.length} {rows.length === 1 ? 'rubrica' : 'rubricas'}</caption>
           <thead><tr><th scope="col">Código</th><th scope="col">Rubrica</th><th scope="col">Natureza</th><th scope="col">Tipo</th><th scope="col">Valor</th></tr></thead>
           <tbody>{rows.map((row, index) => <tr key={`${row.nature}:${row.code}:${index}`} className="border-t border-quantum-fgMuted/20">
-            <td className="pr-2 tabular-nums">{row.code}</td><th scope="row" className="py-1 pr-2 font-normal">{row.description}</th>
+            <td className="pr-2 tabular-nums">{row.code}</td><th scope="row" className="py-1 pr-2 font-normal">{proventoLabel(row)}</th>
             <td className="pr-2">{row.nature}</td><td className="pr-2">{row.type ? earningTypeLabels[row.type] : '—'}</td><td className="whitespace-nowrap tabular-nums">{formatPayrollReportMoney(BigInt(row.cents))}</td>
           </tr>)}</tbody>
         </table>

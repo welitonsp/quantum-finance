@@ -38,6 +38,16 @@ function year(count = 12, description = 'Serviço extraordinário AC-4') {
   }))).payroll;
 }
 
+it('separa o vale da remuneração fixa sem mudar a análise fiscal pelo nome', () => {
+  const sheet = year(6);
+  sheet.rubrics[3]!.code = '100667';
+  sheet.rubrics[3]!.description = 'INDENIZACAO AUX. ALIM. - AC5';
+  const next = analyzeGoPayroll(sheet, empty);
+  expect(next.earnings.choices[3]).toBe('benefit');
+  expect(next.income.choices[3]).toBe('exempt');
+  expect(prepare(sheet).forecastHistory?.[0]?.regularCents).toBe(600000);
+});
+
 function prepare(payroll = year()) {
   const { earnings, tax, income } = analyzeGoPayroll(payroll, empty);
   const summary = annualTaxSummary(payroll, earnings.choices, tax.choices, income.choices)!;
@@ -63,7 +73,7 @@ describe('Modelo de Goiás', () => {
     const prefill = prepare(sheet);
     expect(sheet).toEqual(before);
     expect(prefill.missingData).toEqual([]);
-    expect(analyzeGoPayroll(sheet, empty).earnings.choices[3]).toBe('extra');
+    expect(analyzeGoPayroll(sheet, empty).earnings.choices[3]).toBe('benefit');
     expect(prefill.input).toMatchObject({ taxableIncomeCents: 7200000, otherIncomeCents: 840000,
       healthCents: 60000, withholdingCents: 360000, officialPensionCents: 720000,
       exclusive: { decimoCents: 600000, decimoWithholdingCents: 30000 } });
@@ -133,7 +143,7 @@ describe('Modelo de Goiás', () => {
   it('classifica proventos e descontos juntos apenas quando solicitado', () => {
     const payroll = year();
     function Panel() {
-      const { summary } = useAnnualReview();
+      const { summary } = useAnnualReview(payroll);
       return <AnnualTaxSummaryPanel payroll={payroll} {...summary} />;
     }
     render(<Panel />);

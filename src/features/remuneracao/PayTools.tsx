@@ -73,7 +73,7 @@ export function HistoryInsights({ current, prior }: { current: RhnetPreview; pri
           {next.regular.map(l => <p key={l.id}>{l.item.description} · {l.item.nature} · {brl(l.typical)}</p>)}
         </>}
         {error !== null && <p>O líquido atual ficou {signed(error)} em relação à estimativa feita com os meses anteriores.</p>}
-        <p>Usamos a mediana de cada rubrica presente em pelo menos dois terços das folhas. Excluímos 13º e proventos identificados como extras. A mudança deve alcançar o maior entre R$ 10, 10% e três desvios absolutos medianos. Também indicamos descontos novos e rubricas recorrentes ausentes.</p>
+        <p>Usamos a mediana de cada rubrica presente em pelo menos dois terços das folhas. Benefícios seguem a mesma frequência mínima. Excluímos valores variáveis, eventuais e 13º. A mudança deve alcançar o maior entre R$ 10, 10% e três desvios absolutos medianos. Também indicamos descontos novos e rubricas recorrentes ausentes.</p>
       </div>
     </details>
   </>;

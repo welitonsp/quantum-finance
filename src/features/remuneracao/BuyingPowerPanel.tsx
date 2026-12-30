@@ -19,7 +19,7 @@ export default function BuyingPowerPanel({ rows, year }: { rows: Months; year: s
       {options.map(r => <option value={r.month} key={r.month}>{annualMonths[r.month]} · {formatBRL(Number(r.totals!.regular))}</option>)}
     </select></label>;
   return <>
-    <p>Compare o bruto regular de {year}, sem extras ou 13º. Confira as classificações e evite meses com pagamento parcial.</p>
+    <p>Compare somente a remuneração fixa bruta de {year}. Confira as classificações e evite meses com pagamento parcial.</p>
     <div className="grid gap-3 sm:grid-cols-2">
       {select('Mês inicial', first.month, setFrom)}
       {select('Mês final', last.month, setTo)}

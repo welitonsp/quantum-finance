@@ -8,7 +8,7 @@ import type { AnnualPayroll } from './parseRhnetAnnual';
 
 type Row = AnnualPayroll['rubrics'][number];
 
-export function rubricHint(row: Pick<Row, 'nature' | 'description'>) {
+export function rubricHint(row: Pick<Row, 'nature' | 'description'> & { code?: string }) {
   const name = foldRubric(row.description);
   if (row.nature === 'Desconto') {
     const kind = suggestTaxDeductionType(name) ?? 'pending';
@@ -18,7 +18,7 @@ export function rubricHint(row: Pick<Row, 'nature' | 'description'>) {
   }
   if (isAc4(name)) return { label: 'AC4 · serviço extraordinário. Confira o enquadramento no informe da fonte. Em Goiás, compare com as diárias e ajudas de custo do quadro 4, item 3.', basis: null };
   const kind = suggestIncomeTaxType(name) ?? 'pending';
-  const earning = suggestEarningType(name);
+  const earning = suggestEarningType(name, row.code);
   return { label: (earning ? earningTypeLabels[earning] + ' · ' : '') + incomeTaxLabels[kind], basis: incomeBasis(name, kind) };
 }
 

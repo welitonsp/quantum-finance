@@ -27,6 +27,13 @@ describe('Análise local da folha', () => {
     const months = prior.map(s => ({ ...s, items: [...s.items, ...['AC4', '13º'].map(description => ({ ...s.items[0]!, description }))] }));
     expect(inspectPay(sheet('2026-04'), months, 6).next?.gross).toBe(500000);
   });
+  it('considera o vale recorrente sem repetir férias ou retroativos', () => {
+    const months = prior.map(s => ({ ...s, items: [...s.items,
+      { ...s.items[0]!, code: '100667', description: 'AC5', cents: 50000 as Centavos },
+      { ...s.items[0]!, code: '123456', description: 'Retroativo de férias' },
+    ] }));
+    expect(inspectPay(sheet('2026-04'), months, 6).next?.gross).toBe(550000);
+  });
   it('trata substituição de desconto e identifica ausências', () => {
     const current = sheet('2026-04');
     current.items[1]!.description = 'Associação';

@@ -38,8 +38,8 @@ function baseline(history: Sheet[]) {
     const typical = median(values);
     const spread = median(values.map(v => Math.abs(v - typical)));
     const item = lines[0]!.item;
-    const category = suggestEarningType(item.description);
-    const exceptional = category === 'decimo' || (item.nature === 'Provento' && category === 'extra');
+    const category = suggestEarningType(item.description, item.code);
+    const exceptional = category === 'decimo' || (item.nature === 'Provento' && (category === 'extra' || category === 'occasional'));
     return { id, item, typical, spread, recurring: !exceptional && values.length * 3 >= history.length * 2 };
   });
 }

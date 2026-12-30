@@ -1,12 +1,12 @@
 import { analyzeGoPayroll } from './goPayroll';
 import type { AnnualPayroll } from './parseRhnetAnnual';
 import { useState } from 'react';
-import { emptyEarningClassification } from './annualEarningsComposition';
+import { emptyEarningClassification, suggestEarningClassification } from './annualEarningsComposition';
 import { emptyIncomeTaxClassification, emptyTaxClassification } from './annualTaxSummary';
 
 /** Uma instância por ficha. Relatório e IR usam as mesmas escolhas de proventos. */
-export function useAnnualReview() {
-  const [earnings, setEarnings] = useState(emptyEarningClassification);
+export function useAnnualReview(sheet: AnnualPayroll) {
+  const [earnings, setEarnings] = useState(() => suggestEarningClassification(sheet, emptyEarningClassification));
   const [tax, setTax] = useState(emptyTaxClassification);
   const [income, setIncome] = useState(emptyIncomeTaxClassification);
 

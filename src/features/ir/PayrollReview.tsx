@@ -9,13 +9,13 @@ export default function PayrollReview({ payroll, onApply }: {
   payroll: AnnualPayroll;
   onApply: (prefill: PayrollTaxPrefill) => void;
 }) {
-  const { composition, summary: taxProps } = useAnnualReview();
+  const { composition, summary: taxProps } = useAnnualReview(payroll);
   const [error, setError] = useState(false);
   return (
     <>
       <h2 className="text-lg font-semibold">Confira a ficha de {payroll.year}</h2>
       <p className="text-sm text-quantum-fgMuted">
-        Separe o 13º e confira os rendimentos e descontos. Ao aplicar, você inicia uma nova simulação com os valores da ficha e substitui os dados digitados.
+        Confira os proventos pendentes, a tributação e os descontos. Ao aplicar, você inicia uma nova simulação com os valores da ficha e substitui os dados digitados.
       </p>
       <AnnualEarningsCompositionPanel payroll={payroll} {...composition} />
       <AnnualTaxSummaryPanel payroll={payroll} {...taxProps}

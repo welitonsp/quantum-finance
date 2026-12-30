@@ -43,15 +43,15 @@ export function annualPayrollPdf(
       label(224, 689, 11, formatPayrollReportMoney(discounts), true),
       label(388, 689, 11, formatPayrollReportMoney(net), true),
       ...(hasEarnings ? earningTypes.flatMap((type, i) => [
-        label(60 + i * 124, 662, 8, `${earningTypeLabels[type]} no recorte`),
-        label(60 + i * 124, 651, 9, formatPayrollReportMoney(byType[type]), true),
+        label(60 + (i % 3) * 164, 662 - Math.floor(i / 3) * 24, 8, `${earningTypeLabels[type]} no recorte`),
+        label(60 + (i % 3) * 164, 651 - Math.floor(i / 3) * 24, 9, formatPayrollReportMoney(byType[type]), true),
       ]) : []),
-      label(60, 634, 10, 'Código da rubrica', true),
-      label(170, 634, 10, 'Natureza', true),
-      label(260, 634, 10, 'Tipo de provento', true),
-      label(400, 634, 10, 'Valor na ficha (BRL)', true),
+      label(60, 610, 10, 'Código da rubrica', true),
+      label(170, 610, 10, 'Natureza', true),
+      label(260, 610, 10, 'Tipo de provento', true),
+      label(400, 610, 10, 'Valor na ficha (BRL)', true),
       ...rows.slice(page * rowsPerPage, (page + 1) * rowsPerPage).flatMap((row, i) => {
-        const y = 612 - i * 17;
+        const y = 588 - i * 16;
         return [
           '0.92 0.94 0.96 RG',
           `48 ${y - 6} m 547 ${y - 6} l S`,
