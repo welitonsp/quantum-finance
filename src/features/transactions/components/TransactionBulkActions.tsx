@@ -9,6 +9,7 @@ import {
   Trash2, CheckSquare, Tag, X, Check,
   ShieldAlert, AlertTriangle,
 } from 'lucide-react';
+import { directionLabel, type Direction } from '../../../utils/categoryDirection';
 import type { Transaction } from '../../../shared/types/transaction';
 
 /** Quem usa teclado ou leitor de tela cai direto na pergunta, na opção segura. */
@@ -18,12 +19,14 @@ interface TransactionBulkActionsProps {
   selected: Set<string>;
   transactions: Transaction[];
   filtered: Transaction[];
-  /** Só as categorias que servem para o tipo dos lançamentos selecionados. */
+  /** Categorias que servem para pelo menos um dos lançamentos selecionados. */
   categoryOptions: string[];
   /** Categorias da pessoa, para separar as opções por grupo. */
   categoryGroups?: ReadonlyArray<GroupedCategoryLike>;
-  /** A seleção tem entradas e saídas: só aparecem categorias que valem para as duas. */
-  mixedDirections?: boolean;
+  /** Quantos dos selecionados são do tipo da categoria escolhida e vão recebê-la. */
+  targetCount: number;
+  /** Lado que recebe a categoria, quando ela não serve para a seleção inteira. */
+  targetDirection: Direction | null;
   allFilteredSelected: boolean;
   allTransactionsSelected: boolean;
   canExpandSelection: boolean;
@@ -48,7 +51,8 @@ export function TransactionBulkActions({
   filtered,
   categoryOptions,
   categoryGroups,
-  mixedDirections = false,
+  targetCount,
+  targetDirection,
   allFilteredSelected,
   allTransactionsSelected,
   canExpandSelection,
@@ -71,6 +75,10 @@ export function TransactionBulkActions({
     () => (selected.size > 0 ? totalsText(transactions.filter(tx => selected.has(tx.id))) : ''),
     [transactions, selected],
   );
+  const partial = targetDirection !== null;
+  const countOf = (count: number, direction: Direction) =>
+    `${count === 1 ? 'a' : `as ${count}`} ${direction === 'entrada' ? 'entrada' : 'saída'}${count === 1 ? '' : 's'}`;
+  const leftCount = selected.size - targetCount;
   return (
     <AnimatePresence>
       {selected.size > 0 && (
@@ -217,7 +225,7 @@ export function TransactionBulkActions({
                 >
                   <Tag className="w-4 h-4 text-quantum-gold shrink-0" />
                   <span className="text-xs text-quantum-fg">
-                    Mover <strong>{selected.size}</strong> transações para:
+                    Mover <strong>{targetCount}</strong>{partial ? ` de ${selected.size}` : ''} transações para:
                   </span>
                   <select
                     value={newCat}
@@ -227,9 +235,9 @@ export function TransactionBulkActions({
                   >
                     <CategoryOptions names={categoryOptions} categories={categoryGroups} />
                   </select>
-                  {mixedDirections && (
+                  {targetDirection !== null && (
                     <p role="status" className="basis-full text-xs text-quantum-fgMuted">
-                      A seleção tem entradas e saídas, então só aparecem categorias que valem para as duas. Para usar uma categoria de receita ou de despesa, selecione só um tipo.
+                      «{newCat}» é categoria de {directionLabel(targetDirection)}: vai só para {countOf(targetCount, targetDirection)}. {leftCount === 1 ? 'O outro lançamento continua' : `Os outros ${leftCount} lançamentos continuam`} como {leftCount === 1 ? 'está' : 'estão'} e {leftCount === 1 ? 'segue selecionado' : 'seguem selecionados'}.
                     </p>
                   )}
                   <div className="flex gap-2 shrink-0">
@@ -243,7 +251,7 @@ export function TransactionBulkActions({
                     >
                       {(isBulkUpdating || isUndoing)
                         ? <><span className="w-3.5 h-3.5 border-2 border-quantum-bg/40 border-t-quantum-bg rounded-full animate-spin inline-block" /> Processando...</>
-                        : <><Check className="w-3.5 h-3.5" /> Aplicar</>
+                        : <><Check className="w-3.5 h-3.5" /> {partial ? `Aplicar em ${targetCount}` : 'Aplicar'}</>
                       }
                     </button>
                   </div>
