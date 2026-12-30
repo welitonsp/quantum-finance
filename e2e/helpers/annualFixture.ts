@@ -1,4 +1,4 @@
-export function annualFixture(inconsistent = false, partial = false, full2026 = false) {
+export function annualFixture(inconsistent = false, partial = false, full2026 = false, model: 'generic' | 'goias' = 'generic') {
   const cells: [number, number, string][] = [
     [300, 545, 'FICHA FINANCEIRA ANUAL'], [630, 525, 'Referencia:'], [700, 525, partial || full2026 ? '2026' : '2031'],
     [36, 505, 'Nome: Cadastro Ficticio Nao Exibir'], [36, 480, 'Codigo'], [80, 480, 'Prov/Desc'],
@@ -31,11 +31,11 @@ export function annualFixture(inconsistent = false, partial = false, full2026 = 
       cells.push([267 + i * 40 - amount.length * 4.8, y, amount]);
     }
   }
-  row('900001 Base de exemplo', 460, base);
-  row('900002 Extra de exemplo', 440, extra);
+  row(model === 'goias' ? '900001 Subsidio' : '900001 Base de exemplo', 460, base);
+  row(model === 'goias' ? '900002 AC4 servico extraordinario' : '900002 Extra de exemplo', 440, extra);
   cells.push([80, 430, 'em folha']);
   row('TOTAL PROVENTOS', 410, gross);
-  row('900003 Desconto de exemplo', 390, discounts);
+  row(model === 'goias' ? '900003 IRRF' : '900003 Desconto de exemplo', 390, discounts);
   row('TOTAL DESCONTOS', 370, discounts);
   row('TOTAL LIQUIDO', 350, net, inconsistent);
   const contents = cells.map(([x, y, value]) => `BT /F1 8 Tf 1 0 0 1 ${x} ${y} Tm (${value}) Tj ET`).join('\n') + '\n';

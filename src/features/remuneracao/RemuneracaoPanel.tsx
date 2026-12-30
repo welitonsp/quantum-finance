@@ -60,6 +60,7 @@ function Reader({ uid, mode, onOpenInIR, onSwitchMode }: {
   const inputId = useId();
   const input = useRef<HTMLInputElement>(null);
   const importButton = useRef<HTMLButtonElement>(null);
+  const [toolbar, setToolbar] = useState<HTMLDivElement | null>(null);
   const [historyVersion, setHistoryVersion] = useState(0);
   const { state, read, clear } = useRhnetReader();
   // Vários contracheques de uma vez: cada PDF tem a própria prévia e confirmação.
@@ -88,19 +89,20 @@ function Reader({ uid, mode, onOpenInIR, onSwitchMode }: {
   return <>
     <div className={browsing ? '' : `space-y-3 ${moduleCard} p-4 sm:p-5`}>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        {browsing ? <div className="min-w-0 flex-1 basis-64 space-y-1">
-          <h3 className="text-2xl font-semibold tracking-tight lg:text-3xl">{mode === 'annual' ? 'Ficha anual' : 'Contracheque'}</h3>
-          <p className="text-sm text-quantum-fgMuted">Folhas salvas · {mode === 'annual'
-            ? 'Confira os meses por fonte pagadora e importe o PDF anual para completar a ficha.'
-            : 'Salve o contracheque para atualizar a ficha anual e preparar o IR.'}</p>
+        {browsing ? <div className="min-w-0 flex-1 basis-36 space-y-1">
+          <h3 className="text-xl font-semibold tracking-tight sm:text-2xl">{mode === 'annual' ? 'Ficha anual' : 'Contracheque'}</h3>
+          <p className="sr-only">Folhas salvas · {mode === 'annual'
+            ? 'Veja o ano por fonte pagadora.'
+            : 'Cada mês salvo atualiza sua ficha anual.'}</p>
         </div> : <div className="space-y-1">
           <h3 className="text-sm font-semibold">{copy.title}</h3>
           <p className="text-sm text-quantum-fgMuted">{copy.hint}</p>
           {PAYROLL_SAVE_ENABLED && <p className="text-xs text-quantum-fgMuted">A prévia do PDF é local. Salvar ou lançar valores exige sua confirmação.</p>}
         </div>}
+        {browsing && <div ref={setToolbar} className="order-last min-w-0 basis-full empty:hidden lg:order-none lg:basis-auto lg:max-w-[65%]" />}
         <button ref={importButton} type="button" onClick={() => input.current?.click()}
           aria-busy={state.type === 'loading'} disabled={state.type === 'loading'}
-          className={`${modulePrimaryButton} min-h-11 w-full sm:w-auto`}>
+          className={`${modulePrimaryButton} min-h-11 ${browsing ? 'shrink-0' : 'w-full sm:w-auto'}`}>
           <Upload aria-hidden="true" className="h-4 w-4" />
           {state.type === 'loading' ? 'Lendo PDF…' : state.type === 'ready' ? 'Importar outro PDF' : 'Importar PDF'}
         </button>
@@ -124,7 +126,7 @@ function Reader({ uid, mode, onOpenInIR, onSwitchMode }: {
         {PAYROLL_SAVE_ENABLED ? 'Voltar às folhas salvas' : 'Limpar conferência'}
       </button>}
     </div>
-    {browsing && <SavedPayrollView uid={uid} mode={mode} onOpenInIR={onOpenInIR} />}
+    {browsing && <SavedPayrollView toolbar={toolbar} uid={uid} mode={mode} onOpenInIR={onOpenInIR} />}
     {batch && <PayrollBatchImport key={batch.id} uid={uid} files={batch.files} format={format} canSave={PAYROLL_SAVE_ENABLED}
       onSaved={() => setHistoryVersion(v => v + 1)} onOpenInIR={onOpenInIR} />}
     {!browsing && idle && <article className={moduleCard}>

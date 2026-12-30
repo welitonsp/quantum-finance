@@ -1,8 +1,16 @@
-.ir-annual { container-type: inline-size; }
-.ir-summary { display: contents; }
-.ir-summary > :last-child { order: 2; }
-.ir-primary { container-type: inline-size; }
-.ir-primary > details { container-type: inline-size; }
+.ir-annual, .ir-primary > details { container-type: inline-size; }
+/* Saldo antes dos campos. Orientações e comprovantes seguem a entrada de dados. */
+.ir-start {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .75rem 1.25rem;
+}
+.ir-start > div:first-of-type { flex: 1 1 14rem; }
+.ir-balance, .ir-start {
+  background: radial-gradient(ellipse at 8% 0%, #16634e, transparent 62%), #0b382f;
+}
+.ir-balance > div > div { overflow-wrap: anywhere; }
 @container (min-width: 18rem) {
   .ir-primary .ir-amount {
     display: grid;
@@ -12,23 +20,36 @@
   }
   .ir-primary .ir-amount input { margin-top: 0; }
 }
-@container (min-width: 55rem) {
-  .ir-layout { grid-template-columns: minmax(0, 1fr) minmax(19rem, 28%); }
-  .ir-summary { display: grid; grid-column: 2; grid-row: 1; }
-  .ir-fields { grid-column: 1; grid-row: 1; }
+@container (min-width: 44rem) {
+  .ir-balance > div {
+    grid-template-columns: minmax(0, 1.2fr) repeat(2, minmax(0, 1fr));
+  }
+  .ir-balance > div > div:first-child {
+    grid-column: auto;
+    padding-bottom: 0;
+    border: 0;
+  }
+  .ir-balance > div > div + div {
+    padding-left: 1rem;
+    border-left: 1px solid #ffffff30;
+  }
 }
-@container (min-width: 62rem) {
-  .ir-primary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@container (min-width: 51rem) {
+  .ir-primary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+  }
+  .ir-summary { grid-column: 1 / -1; }
+  .ir-primary:has(details details[open], > details:not([open]), .ir-statements > section) {
+    align-items: start;
+  }
 }
 
-/* Alinha as bases na abertura, sem esticar os vizinhos ao expandir uma revisão. */
-@container (min-width: 55rem) {
-  .ir-layout:has(.ir-start):not(:has(details details[open], .ir-fields > details[open], .ir-primary > details:not([open]))) {
-    align-items: stretch;
-  }
-  .ir-summary { grid-template-rows: auto 1fr; }
-  .ir-fields { grid-template-rows: 1fr; }
-  .ir-primary:not(:has(details details[open], > details:not([open]))) {
-    align-items: stretch;
-  }
+@container (min-width: 78rem) {
+  .ir-primary { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ir-summary { grid-column: auto; }
 }
+.ir-statements {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+}
+.ir-statements th[scope="row"] { min-width: 7rem; }

@@ -200,6 +200,18 @@ test('abre a ficha anual local, mantém meses em branco e recusa total divergent
   await expect(extraCells.nth(0)).toContainText('Sem valor na ficha');
   await expect(extraCells.nth(1)).toHaveText('100,00');
   await expect(extraCells.nth(3)).toHaveText('0,00');
+  await page.setViewportSize({ width: 390, height: 844 });
+  const graph = panel.getByRole('region', { name: 'Evolução do líquido' });
+  await graph.getByRole('button', { name: /Destacar Dez/ }).click();
+  await expect(graph.getByText('Dez/2031', { exact: true })).toBeVisible();
+  await expect(table.getByRole('button', { name: 'Dez', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  const viewport = panel.getByRole('region', { name: 'Tabela anual de rubricas' });
+  await expect.poll(() => viewport.evaluate(el => {
+    const cells = el.querySelectorAll('thead th');
+    const column = cells[12]!.getBoundingClientRect();
+    return column.left >= cells[0]!.getBoundingClientRect().right - 1 && column.right <= el.getBoundingClientRect().right + 1;
+  })).toBe(true);
+  await page.setViewportSize({ width: 1280, height: 900 });
   await table.getByRole('button', { name: 'Fev', exact: true }).click();
   await expect(table.getByRole('button', { name: 'Fev', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(panel.getByText('Fev/2031', { exact: true })).toBeVisible();

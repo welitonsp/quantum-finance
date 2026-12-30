@@ -1,7 +1,8 @@
+import AnnualTrend from './AnnualTrend';
 import RubricGuide from './RubricGuide';
 import PayrollSummary from './PayrollSummary';
 import { groupAnnualRubrics } from './annualRubrics';
-import { useId, useMemo, useState } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
 import { fromCentavos, type Centavos } from '../../shared/types/money';
 import AnnualEarningsCompositionPanel from './AnnualEarningsCompositionPanel';
 import AnnualPayrollComparison from './AnnualPayrollComparison';
@@ -57,6 +58,21 @@ export function AnnualOverview({ payroll, format, present }: {
   const [hideEmpty, setHideEmpty] = useState(true);
   const [highlight, setHighlight] = useState<Highlight>(null);
   const month = highlight && 'month' in highlight ? highlight.month : null;
+  const viewport = useRef<HTMLDivElement>(null);
+  function selectMonth(i: number) {
+    setHighlight(month === i ? null : { month: i });
+    const region = viewport.current;
+    if (!region || month === i) return;
+    // Mova apenas a tabela, sem deslocar a página nem o foco do gráfico.
+    const cells = region.querySelector('thead tr')?.querySelectorAll('th');
+    const sticky = cells?.[0]?.getBoundingClientRect();
+    const target = cells?.[i + 1]?.getBoundingClientRect();
+    if (!sticky || !target) return;
+    const right = region.getBoundingClientRect().left + region.clientWidth;
+    if (target.left < sticky.right || target.right > right) {
+      region.scrollLeft += target.left - sticky.right;
+    }
+  }
   const selected = highlight && 'row' in highlight ? highlight.row : null;
   const { gross, discounts, net } = payroll.totals;
   const groups = useMemo(() => groupAnnualRubrics(payroll.rubrics, query, hideEmpty), [payroll.rubrics, query, hideEmpty]);
@@ -71,7 +87,7 @@ export function AnnualOverview({ payroll, format, present }: {
       <th scope="col" className="sticky left-0 top-0 z-30 min-w-[132px] bg-quantum-card px-3 py-2 text-left font-normal sm:min-w-[200px]">Rubrica</th>
       {annualMonths.map((label, i) => <th key={label} scope="col"
         className={`sticky top-0 z-20 bg-quantum-card p-0 text-right font-normal ${month === i ? 'text-quantum-fg shadow-[inset_0_-2px_0_rgb(var(--q-accent-rgb))]' : ''}`}>
-        <button type="button" aria-pressed={month === i} onClick={() => setHighlight(month === i ? null : { month: i })}
+        <button type="button" aria-pressed={month === i} onClick={() => selectMonth(i)}
           className="min-h-11 w-full px-3 text-right hover:text-quantum-fg">{label}</button>
       </th>)}
       <th scope="col" className="sticky top-0 z-20 border-l border-quantum-border bg-quantum-card px-3 py-2 text-right font-normal">Total</th>
@@ -86,7 +102,7 @@ export function AnnualOverview({ payroll, format, present }: {
         <button type="button" aria-pressed={on} onClick={() => setHighlight(on ? null : { row: key })}
           className="min-h-11 w-full px-3 py-2 text-left hover:text-quantum-accent">
           <span className="block text-xs tabular-nums text-quantum-fgMuted">{r.code}</span>
-          <span className="block whitespace-normal">{r.description}</span>
+          <span className="block max-w-[9rem] whitespace-normal [overflow-wrap:anywhere] sm:max-w-xs">{r.description}</span>
         </button>
       </th>
       {r.months.map((v, i) => <td key={annualMonths[i]}
@@ -117,11 +133,11 @@ export function AnnualOverview({ payroll, format, present }: {
   const max = picked ? Math.max(1, ...picked.months.map(v => Math.abs(v ?? 0))) : 1;
   const hasNegative = picked ? picked.months.some(v => (v ?? 0) < 0) : false;
 
-  return <section aria-labelledby={titleId} className="space-y-4">
+  return <section aria-labelledby={titleId} className="space-y-3 sm:space-y-4">
     <div className="space-y-1">
-      <h3 id={titleId} className="text-xl font-semibold tracking-tight">Visão anual · {payroll.year}</h3>
+      <h3 id={titleId} className={present ? 'sr-only' : 'text-xl font-semibold tracking-tight'}>Visão anual · {payroll.year}</h3>
       {present ? <p role="status" className="text-sm text-quantum-fgMuted">
-        {present.size} de 12 meses salvos. {present.size < 12 && 'Totais parciais. Meses sem registro aparecem com traço.'}
+        {present.size} de 12 meses salvos. {present.size < 12 && 'Traço = sem folha.'}
       </p> : <>
         <p role="status" className="text-sm">12 competências e total anual conferidos até o centavo.</p>
         <p className="text-sm text-quantum-fgMuted">Estes são valores da ficha, não depósitos confirmados. A prévia não salva dados nem altera o saldo.</p>
@@ -131,6 +147,7 @@ export function AnnualOverview({ payroll, format, present }: {
       percentage={gross > 0 ? percent.format(discounts / gross) : 'Não se aplica'}
       partial={!!present && present.size < 12} />
 
+    <AnnualTrend payroll={payroll} format={format} present={present} month={month} select={selectMonth} />
     <div className={`overflow-hidden ${moduleCard}`}>
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-quantum-border px-4 py-3">
         <div role="group" aria-label="Filtrar rubricas" className="flex flex-wrap gap-2">
@@ -145,7 +162,7 @@ export function AnnualOverview({ payroll, format, present }: {
         </div>
       </div>
       {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- A tabela tem rolagem própria e precisa receber foco para rolar pelo teclado. */}
-      <div role="region" aria-label="Tabela anual de rubricas" tabIndex={0} className="relative max-h-[70vh] overflow-auto focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-quantum-accent">
+      <div ref={viewport} role="region" aria-label="Tabela anual de rubricas" tabIndex={0} className="relative max-h-[70vh] overflow-auto focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-quantum-accent">
         <table aria-label={`Ficha ${payroll.year} por rubrica e mês, valores em R$`} className="w-full border-separate border-spacing-0 text-sm lg:text-[14px]">
           {header}
           <tbody>
@@ -177,14 +194,9 @@ export function AnnualOverview({ payroll, format, present }: {
           {hasNegative && <p className="text-xs text-quantum-fgMuted">Barras abaixo da linha são valores negativos na ficha, como estornos.</p>}
           <div aria-hidden="true" className="flex gap-0 text-xs sm:gap-1 text-quantum-fgMuted">{annualMonths.map(m => <span key={m} className="min-w-0 flex-1 text-center">{m}</span>)}</div>
           <button type="button" onClick={() => setHighlight(null)} className="min-h-11 rounded-[10px] border border-quantum-border px-3">Limpar destaque</button>
-        </> : month !== null ? <>
-          <p className="font-semibold">{annualMonths[month]}/{payroll.year}</p>
-          {!hasMonth(month) ? <p>Sem folha salva para este mês.</p> : <>
-            <p className="tabular-nums">Bruto {format(payroll.months[month]!.gross)} · Descontos <span className="text-quantum-red">{format(payroll.months[month]!.discounts)}</span> · Líquido <span className="text-quantum-accent">{format(payroll.months[month]!.net)}</span></p>
-            {!present && <p className="text-quantum-fgMuted">Situação na ficha: {payroll.months[month]!.payment ?? 'não identificada'}.</p>}
-          </>}
+        </> : month !== null ?
           <button type="button" onClick={() => setHighlight(null)} className="min-h-11 rounded-[10px] border border-quantum-border px-3">Limpar destaque</button>
-        </> : <p className="text-quantum-fgMuted">Toque num mês para destacar a coluna ou numa rubrica para ver a evolução no ano.</p>}
+          : <p className="text-quantum-fgMuted">Toque num mês para destacar a coluna ou numa rubrica para ver a evolução no ano.</p>}
       </div>
     </div>
   </section>;

@@ -1,3 +1,5 @@
+import { analyzeGoPayroll } from './goPayroll';
+import type { AnnualPayroll } from './parseRhnetAnnual';
 import { useState } from 'react';
 import { emptyEarningClassification } from './annualEarningsComposition';
 import { emptyIncomeTaxClassification, emptyTaxClassification } from './annualTaxSummary';
@@ -11,6 +13,12 @@ export function useAnnualReview() {
   return {
     composition: { classification: earnings, onClassificationChange: setEarnings },
     summary: {
+      onAnalyzeGo(payroll: AnnualPayroll) {
+        const next = analyzeGoPayroll(payroll, { earnings, income, tax });
+        setEarnings(next.earnings);
+        setIncome(next.income);
+        setTax(next.tax);
+      },
       earnings: earnings.choices,
       classification: tax,
       onClassificationChange: setTax,

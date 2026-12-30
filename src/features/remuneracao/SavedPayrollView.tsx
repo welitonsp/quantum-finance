@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { HistoryInsights } from './PayTools';
 import type { RhnetPreview } from './readRhnetPayslip';
 import { monthLabel } from './payrollDisplay';
@@ -16,6 +17,7 @@ import { useAnnualReview } from './useAnnualReview';
 import type { AnnualTaxSummary } from './annualTaxSummary';
 
 type Props = {
+  toolbar?: HTMLDivElement | null;
   uid: string;
   mode: 'annual' | 'monthly';
   onOpenInIR?: ((summary: AnnualTaxSummary) => void) | undefined;
@@ -80,13 +82,20 @@ function Pending({ status, retry }: { status: 'loading' | 'error'; retry: () => 
     </div>;
 }
 
-function SavedInsights({ uid, current, prior }: { uid: string; current: RhnetPreview; prior: SavedMonth[] }) {
+/** Uma leitura por histórico alimenta comparação e previsão. Falhas não ocultam a folha atual. */
+function SavedMonthOverview({ uid, current, record, prior }: {
+  uid: string; current: RhnetPreview; record: SavedMonth; prior: SavedMonth[];
+}) {
   const { result, retry } = useRequest(signal => prior.length ? loadSavedMonths(uid, prior, signal) : Promise.resolve([]));
-  if (result.status !== 'ready') return <Pending status={result.status} retry={retry} />;
-  return <HistoryInsights current={current} prior={result.value} />;
+  return <PayslipOverview preview={current} format={formatBRL}
+      comparison={result.status === 'ready' && <SavedPayrollChange current={current} record={record}
+        previous={prior[0]} sheet={result.value[0]} />}
+      history={result.status === 'ready'
+        ? <HistoryInsights current={current} prior={result.value} />
+        : <Pending status={result.status} retry={retry} />} />;
 }
 
-function SavedDetails({ uid, records, mode, sources, previous, prior = [], onOpenInIR }: Props & { prior?: SavedMonth[]; records: SavedMonth[]; sources: number; previous?: SavedMonth | undefined }) {
+function SavedDetails({ uid, records, mode, sources, prior = [], linked = false, onOpenInIR }: Props & { linked?: boolean; prior?: SavedMonth[]; records: SavedMonth[]; sources: number }) {
   const { result, retry } = useRequest(async signal => {
     const sheets = await loadSavedMonths(uid, records, signal);
     return mode === 'annual' ? savedYear(sheets) : sheets[0]!;
@@ -95,33 +104,22 @@ function SavedDetails({ uid, records, mode, sources, previous, prior = [], onOpe
   const data = result.value;
   return 'payroll' in data
     ? <>
-      <section className="rounded-2xl border border-quantum-border bg-quantum-card p-4">
-      <p className="text-sm">
+      <p className={linked ? 'text-sm text-quantum-fgMuted' : 'sr-only'}>
         {data.present.size} de 12 competências salvas em {data.payroll.year} · {records[0]?.label}.
         {data.present.size < 12 && ' Meses sem folha: ' + ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
           .filter((_, i) => !data.present.has(i)).join(', ') + '.'}
       </p>
-      <div aria-hidden="true" className="mt-3 grid grid-cols-6 gap-2 text-center text-xs sm:grid-cols-12">
-        {['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'].map((name, i) =>
-          <div key={name} className={data.present.has(i) ? 'font-semibold text-quantum-accent' : 'text-quantum-fgMuted'}>
-            <span className={'mb-1 block h-2 rounded-full ' + (data.present.has(i) ? 'bg-quantum-accent' : 'border border-dashed border-quantum-fgMuted')} />
-            {name}
-          </div>)}
-      </div>
-      </section>
       <AnnualOverview payroll={data.payroll} present={data.present} format={formatBRL} />
       <SavedYearReview data={data} sources={sources} open={onOpenInIR} />
     </>
     : <>
-      <PayslipOverview preview={data} format={formatBRL}
-        history={<SavedInsights key={prior.map(r => r.id).join(':')} uid={uid} current={data} prior={prior} />} />
-      {records[0] && <SavedPayrollChange uid={uid} current={data} record={records[0]} previous={previous} />}
+      {records[0] && <SavedMonthOverview key={prior.map(r => r.id).join(':')} uid={uid} current={data} record={records[0]} prior={prior} />}
       {records[0] && <SavedAnnualLink uid={uid} recordId={records[0].id} reference={records[0].reference} onOpenInIR={onOpenInIR} />}
     </>;
 }
 
-const selectClass = 'mt-1 block min-h-11 w-full min-w-0 rounded-xl border border-quantum-border bg-quantum-card px-3 text-base font-semibold text-quantum-fg';
-function Periods({ uid, mode, rows, onOpenInIR }: Props & { rows: SavedMonth[] }) {
+const selectClass = 'block min-h-11 max-w-full min-w-0 rounded-xl border border-quantum-border bg-quantum-card px-3 text-base font-semibold text-quantum-fg';
+function Periods({ uid, mode, rows, onOpenInIR, toolbar }: Props & { rows: SavedMonth[] }) {
   const annual = mode === 'annual';
   const periodOf = (row: SavedMonth) => annual ? row.reference.slice(0, 4) : row.reference;
   const periods = [...new Set(rows.map(periodOf))];
@@ -132,9 +130,9 @@ function Periods({ uid, mode, rows, onOpenInIR }: Props & { rows: SavedMonth[] }
   const records = matches.filter(row => row.source === source);
   // O índice vem do mais novo para o mais antigo.
   const prior = annual ? [] : rows.filter(row => row.source === source && row.reference < period).slice(0, 12);
-  return <div className="space-y-4">
-    <div className="flex flex-wrap items-end gap-3 border-t border-quantum-border pt-3">
-      <label className="min-w-36 max-sm:flex-1 text-sm text-quantum-fgMuted">{annual ? 'Ano de análise' : 'Competência'}
+  const controls = (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <label className="flex min-w-0 flex-wrap items-center gap-2 text-sm text-quantum-fgMuted">{annual ? 'Ano de análise' : 'Competência'}
         <select className={selectClass} value={period} onChange={event => {
           const next = event.currentTarget.value;
           const available = rows.filter(row => periodOf(row) === next);
@@ -144,13 +142,16 @@ function Periods({ uid, mode, rows, onOpenInIR }: Props & { rows: SavedMonth[] }
           {periods.map(p => <option key={p} value={p}>{monthLabel(p)}</option>)}
         </select>
       </label>
-      {sources.size > 1 ? <label className="min-w-0 max-w-full max-sm:w-full text-sm text-quantum-fgMuted">Fonte pagadora
+      {sources.size > 1 ? <label className="flex min-w-0 max-w-full flex-wrap items-center gap-2 text-sm text-quantum-fgMuted">Fonte pagadora
         <select className={selectClass} value={source} onChange={e => setSource(e.currentTarget.value)}>
           {[...sources].map(([id, name]) => <option key={id} value={id}>{name}</option>)}
         </select>
-      </label> : <p className="min-w-0 break-words pb-3 text-sm text-quantum-fgMuted">{sources.get(source)}</p>}
+      </label> : <p className="min-w-0 break-words text-sm text-quantum-fgMuted">{sources.get(source)}</p>}
     </div>
-    <SavedDetails key={records.map(row => row.id).join(':')} uid={uid} mode={mode} records={records} prior={prior} previous={prior[0]} sources={sources.size} onOpenInIR={onOpenInIR} />
+  );
+  return <div className="space-y-4">
+    {toolbar ? createPortal(controls, toolbar) : controls}
+    <SavedDetails key={records.map(row => row.id).join(':')} uid={uid} mode={mode} records={records} prior={prior} sources={sources.size} onOpenInIR={onOpenInIR} />
   </div>;
 }
 
@@ -179,7 +180,7 @@ function LinkedYear({ uid, recordId, reference, onOpenInIR }: AnnualLinkProps) {
   if (!selected) return <p role="alert">Esta versão não está no histórico atual. Reabra a ficha anual para conferir.</p>;
   const year = result.value.filter(row => row.reference.slice(0, 4) === reference.slice(0, 4));
   const records = year.filter(row => row.source === selected.source);
-  return <SavedDetails uid={uid} records={records} mode="annual" sources={new Set(year.map(row => row.source)).size} onOpenInIR={onOpenInIR} />;
+  return <SavedDetails linked uid={uid} records={records} mode="annual" sources={new Set(year.map(row => row.source)).size} onOpenInIR={onOpenInIR} />;
 }
 
 export function SavedAnnualLink(props: AnnualLinkProps) {

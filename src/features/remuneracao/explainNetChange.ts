@@ -3,7 +3,7 @@
  * Puro: sem I/O. Centavos inteiros. Os tipos de provento são reconhecidos pelo nome.
  */
 import { addCentavos, type Centavos } from '../../shared/types/money';
-import { suggestEarningType } from './annualEarningsComposition';
+import { foldRubric, suggestEarningType } from './annualEarningsComposition';
 import { comparePayrollSnapshots } from './compareRhnetPayslips';
 import type { RhnetPreview } from './readRhnetPayslip';
 
@@ -21,6 +21,8 @@ export type NetChange = {
   groups: { kind: GroupKind; label: string; impact: Centavos }[];
   /** Descontos da folha anterior que não aparecem na nova. */
   goneDeductions: string[];
+  /** Mesmo nome com outro código. Não implica que os contratos sejam os mesmos. */
+  similarDeductions: string[];
   /** Distância em meses entre as competências (1 = meses seguidos). */
   gap: number;
 };
@@ -36,10 +38,19 @@ export function explainNetChange(older: RhnetPreview, newer: RhnetPreview): NetC
     const impact = addCentavos(...result.impacts.filter(item => kindOf(item) === kind).map(item => item.impact));
     return impact === 0 ? [] : [{ kind, label, impact }];
   });
-  const kept = new Set(newer.items.filter(item => item.nature === 'Desconto').map(item => item.code));
-  const gone = new Map(older.items.filter(item => item.nature === 'Desconto' && !kept.has(item.code)).map(item => [item.code, item.description]));
+  const deductions = newer.items.filter(item => item.nature === 'Desconto');
+  const kept = new Set(deductions.map(item => item.code));
+  const descriptions = new Set(deductions.map(item => foldRubric(item.description)));
+  const gone = new Set<string>();
+  const similar = new Set<string>();
+  for (const item of older.items) {
+    if (item.nature !== 'Desconto' || kept.has(item.code)) continue;
+    if (descriptions.has(foldRubric(item.description))) similar.add(item.description);
+    else gone.add(item.description);
+  }
   return {
-    delta: result.delta, impacts: result.impacts, groups, goneDeductions: [...gone.values()],
+    delta: result.delta, impacts: result.impacts, groups,
+    goneDeductions: [...gone], similarDeductions: [...similar],
     gap: monthNumber(newer.reference) - monthNumber(older.reference),
   };
 }

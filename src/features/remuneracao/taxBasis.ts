@@ -7,6 +7,7 @@
  * Nunca muda a classificação; é só informação para a pessoa conferir.
  */
 
+import { isAc4 } from './annualEarningsComposition';
 import type { IncomeTaxType, TaxDeductionType } from './annualTaxSummary';
 
 export type TaxBasis = { norm: string; provision: string; url: string };
@@ -38,6 +39,10 @@ export function incomeBasis(description: string, type: IncomeTaxType): TaxBasis 
   if (type === 'taxable') return { norm: 'Lei 7.713/1988', provision: 'art. 3º, § 4º (tributável qualquer que seja o nome)', url: L7713 };
   if (type !== 'exempt') return null;
   const name = fold(description);
+  if (isAc4(name)) return {
+    norm: 'PGE-GO', provision: 'Despacho 914/2020, item 9 (AC4 de Goiás)',
+    url: 'https://goias.gov.br/procuradoria/wp-content/uploads/sites/41/2018/05/Despacho914-7e1.pdf',
+  };
   if (/DIARIA/.test(name)) return { norm: 'Lei 7.713/1988', provision: 'art. 6º, II (diárias de serviço eventual fora da sede)', url: L7713 };
   if (/AJUDA DE CUSTO/.test(name)) return { norm: 'Lei 7.713/1988', provision: 'art. 6º, XX (ajuda de custo de remoção)', url: L7713 };
   return null;

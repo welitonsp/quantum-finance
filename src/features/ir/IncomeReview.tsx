@@ -1,15 +1,21 @@
+import type { DocumentReview } from './tax/reconcileIncome';
 import DocumentComparison from './DocumentComparison';
 import { useState } from 'react';
 import { formatBRL } from '../../shared/types/money';
 import { AmbiguousIncomeSignError, parseIncomeFiles } from './tax/goIncome';
 import type { PayrollTaxPrefill } from './tax/fromPayrollSummary';
 
-export default function IncomeReview({ payroll }: { payroll: PayrollTaxPrefill | undefined }) {
+export default function IncomeReview({ payroll, onReview, revision }: {
+  payroll: PayrollTaxPrefill | undefined;
+  onReview?: (review: DocumentReview | null) => void;
+  revision?: number;
+}) {
   const [rows, setRows] = useState<ReturnType<typeof parseIncomeFiles>>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   async function read(files: File[]) {
     if (!files.length || busy) return;
+    onReview?.(null);
     setRows([]);
     setError('');
     if (files.length > 5 || files.some(file => file.size > 2 * 1024 * 1024)) {
@@ -37,10 +43,10 @@ export default function IncomeReview({ payroll }: { payroll: PayrollTaxPrefill |
   }
 
   return (
-    <details className="rounded-xl border border-quantum-border px-4 text-sm text-quantum-fg">
+    <details id="go-income-review" className="scroll-mt-24 rounded-xl border border-quantum-border px-4 text-sm text-quantum-fg">
       <summary className="cursor-pointer py-4 font-medium">Conferir informes de rendimentos de Goiás</summary>
       <div className="space-y-3 pb-4">
-        <p>Até cinco PDFs do mesmo titular e fonte, um por ano. Leitura local e temporária. Os valores não alteram a simulação.</p>
+        <p>Até cinco PDFs do mesmo titular e fonte, um por ano. Leitura local e temporária. A conferência avisa o consultor sobre diferenças sem substituir valores na simulação.</p>
         <label className="block">Selecionar informes
           <input className="mt-1 block min-h-11 w-full text-sm" type="file" multiple accept="application/pdf,.pdf"
             disabled={busy} onChange={e => {
@@ -51,7 +57,7 @@ export default function IncomeReview({ payroll }: { payroll: PayrollTaxPrefill |
         </label>
         {busy && <p role="status">Lendo informes no dispositivo…</p>}
         {error && <p role="alert">{error}</p>}
-        {rows.length > 0 && <button type="button" className="min-h-11 text-quantum-accent" onClick={() => setRows([])}>Limpar conferência</button>}
+        {rows.length > 0 && <button type="button" className="min-h-11 text-quantum-accent" onClick={() => { setRows([]); onReview?.(null); }}>Limpar conferência</button>}
         {rows.map(row => {
           const figures: [string, number][] = [
             ['Tributáveis com férias', row.taxable],
@@ -74,7 +80,7 @@ export default function IncomeReview({ payroll }: { payroll: PayrollTaxPrefill |
                   quanto você pagou e quanto o patrocinador pagou, mesmo que o total coincida com a ficha.
                 </p>
               )}
-              <DocumentComparison row={row} payroll={payroll} />
+              <DocumentComparison key={revision} row={row} payroll={payroll} onReview={onReview} />
               <div className="space-y-2 py-3">
                 {figures.map(([label, value]) => (
                   <div key={label}>

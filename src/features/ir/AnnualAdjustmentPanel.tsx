@@ -1,3 +1,4 @@
+import type { DocumentReview } from './tax/reconcileIncome';
 import PayrollImpact from './PayrollImpact';
 import './annualLayout.css';
 import PayrollScenario from './PayrollScenario';
@@ -59,6 +60,7 @@ function initialFields(prefill?: PayrollTaxPrefill): Record<MoneyField, string> 
 interface AnnualProps {
   history?: AllTransactionsState;
   prefill?: PayrollTaxPrefill;
+  review?: DocumentReview | null;
   uid?: string;
   syncDependents?: boolean;
   onReport?: () => void;
@@ -74,7 +76,7 @@ export default function AnnualAdjustmentPanel(props: AnnualProps) {
     {...(prefill && sheetYear === year ? { prefill } : {})} />;
 }
 
-function AnnualForm({ history, prefill, onReport, onImport, uid = '', syncDependents = false, calendarYear, sheetYear, onYearChange }: AnnualProps & {
+function AnnualForm({ history, prefill, review, onReport, onImport, uid = '', syncDependents = false, calendarYear, sheetYear, onYearChange }: AnnualProps & {
   calendarYear: number; sheetYear: number | undefined; onYearChange: (year: number) => void;
 }) {
   const title = useId();
@@ -193,7 +195,9 @@ function AnnualForm({ history, prefill, onReport, onImport, uid = '', syncDepend
   const result = parsed.input.taxableIncomeCents > 0 || hasOtherReview || computed?.status === 'blocked' ? computed : null;
   // A ficha traz uma fonte só: as outras contam quando a pessoa informa os valores delas.
   const filledExtras = extraPayers.filter(p => p.taxable.trim() !== '').length;
+  const comparison = prefill && review?.year === calendarYear ? review : null;
   const sheetMissing = [
+    ...(comparison?.partial ? ['A conferência com o informe de Goiás tem pendências. Revise os documentos originais antes de usar o saldo.'] : []),
     ...(prefill?.missingData ?? []),
     ...((prefill?.otherSources ?? 0) > filledExtras
       ? ['Somente a fonte selecionada na ficha foi incluída. Adicione as demais fontes no passo 1, pelos informes (0,00 se não houver tributáveis).'] : []),
@@ -205,10 +209,17 @@ function AnnualForm({ history, prefill, onReport, onImport, uid = '', syncDepend
   const hasBankExpenses = Boolean(bank?.count);
   useEffect(() => {
     const snapshot = result ? snapshotFromResult(result) : null;
-    rememberTaxSimulation(uid, snapshot ? { ...snapshot, status: prefillMissing ? 'partial' : snapshot.status, missingCount: snapshot.missingCount + prefillMissing } : null);
+    rememberTaxSimulation(uid, snapshot ? {
+      ...snapshot,
+      ...(comparison ? { comparison } : {}),
+      ...(prefill?.incompleteYear ? { incompleteYear: true } : {}),
+      ...(prefill?.exemptBreakdown ? { payrollExempt: prefill.exemptBreakdown } : {}),
+      status: prefillMissing ? 'partial' : snapshot.status,
+      missingCount: snapshot.missingCount + prefillMissing,
+    } : null);
     // O chat não pode usar a seleção temporária depois que a tela for fechada.
     return hasBankExpenses ? () => rememberTaxSimulation(uid, null) : undefined;
-  }, [uid, result, prefillMissing, hasBankExpenses]);
+  }, [uid, result, prefillMissing, hasBankExpenses, comparison, prefill]);
   // Os campos ficam à vista enquanto a soma passar do limite, também depois de calculado.
   // Campos preenchidos ainda podem gerar pendências após reduzir a renda.
   const showHighIncome = minimumLimit !== null && (parsed.totalIncome > minimumLimit || highIncomeChecked ||
@@ -226,6 +237,18 @@ function AnnualForm({ history, prefill, onReport, onImport, uid = '', syncDepend
   const visibleErrors = parsed.errors.filter(label => label !== 'Número de dependentes');
   const depCount = parsed.input.dependents ?? 0;
 
+  const start = hasRules && !result && !prefill && !visibleErrors.length && !showHighIncome;
+  const importControl = onImport && <label className={'flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl px-3 text-sm font-semibold focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 ' +
+    (start ? 'bg-[#b2f6d3] text-[#103f33] focus-within:outline-white' : 'bg-quantum-accent text-[var(--q-on-accent)] focus-within:outline-quantum-accent')}>
+    <Upload size={17} aria-hidden="true" /> Importar ficha anual
+    <input type="file" className="sr-only" accept=".pdf,application/pdf"
+      aria-label="Importar ficha anual do RHNet em PDF" onChange={event => {
+        const file = event.target.files?.[0];
+        event.target.value = '';
+        if (file) onImport(file, calendarYear);
+      }} />
+  </label>;
+
   const input = 'mt-1 block w-full min-h-11 rounded-lg border border-[var(--q-input-border)] bg-quantum-card px-3 py-2 text-base text-quantum-fg focus:ring-2 focus:ring-quantum-accent focus:outline-none';
   const moneyInput = (field: MoneyField) => (
     <label key={field} className="ir-amount flex min-w-0 flex-col justify-end text-sm font-medium text-quantum-fg">
@@ -240,7 +263,7 @@ function AnnualForm({ history, prefill, onReport, onImport, uid = '', syncDepend
   return (
     <section aria-labelledby={title} className="ir-annual min-w-0 space-y-3 text-quantum-fg sm:space-y-5">
       <header className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-        <span aria-hidden="true" className="hidden text-3xl font-semibold tracking-tight lg:block">Simulação anual</span>
+        <span aria-hidden="true" className="hidden font-semibold tracking-tight sm:block sm:text-2xl">Simulação anual</span>
         <h2 id={title} className="sr-only">Ajuste anual {calendarYear} (declaração de {calendarYear + 1})</h2>
         <label className="relative mr-auto flex min-h-11 min-w-0 items-center gap-2 lg:ml-5">
           <CalendarDays aria-hidden="true" size={18} className="pointer-events-none absolute left-0 text-quantum-accent" />
@@ -258,19 +281,26 @@ function AnnualForm({ history, prefill, onReport, onImport, uid = '', syncDepend
             <FileText size={16} aria-hidden="true" /> Informe<span className="hidden sm:inline"> de movimentações</span>
           </button>
         )}
-        {onImport && <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl bg-quantum-accent px-3 text-sm font-semibold text-[var(--q-on-accent)] focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-quantum-accent">
-          <Upload size={17} aria-hidden="true" /> Importar ficha anual
-          <input type="file" className="sr-only" accept=".pdf,application/pdf"
-            aria-label="Importar ficha anual do RHNet em PDF" onChange={event => {
-              const file = event.target.files?.[0];
-              event.target.value = '';
-              if (file) onImport(file, calendarYear);
-            }} />
-        </label>}
+        {!start && importControl}
         <p id={`${title}-ano`} className={prefill || Object.values(fields).some(Boolean) || extraPayers.length || education.some(Boolean) || hasBankExpenses
           ? 'w-full text-xs text-quantum-fgMuted' : 'sr-only'}>Trocar o ano começa uma simulação nova.</p>
       </header>
-      {prefill && <p className="text-sm text-quantum-accent">Confira os valores preenchidos pela ficha anual.</p>}
+      {prefill && <div className="space-y-1 text-sm">
+        <p className="text-quantum-accent">Confira os valores preenchidos pela ficha anual.</p>
+        {comparison && <p role="status">
+          Ficha original e informe de Goiás · {comparison.differences} {comparison.differences === 1 ? 'diferença' : 'diferenças'}
+          {' · '}{comparison.unavailable} {comparison.unavailable === 1 ? 'item sem comparação' : 'itens sem comparação'}.
+          {' '}{comparison.actions[0]}
+        </p>}
+        <button type="button" className="min-h-11 font-semibold text-quantum-accent" onClick={() => {
+          const details = document.getElementById('go-income-review');
+          if (details instanceof HTMLDetailsElement) {
+            details.open = true;
+            details.querySelector('summary')?.focus();
+            details.scrollIntoView?.({ block: 'start' });
+          }
+        }}>Comparar ficha com o informe de Goiás</button>
+      </div>}
 
       {visibleErrors.length > 0 && (
         <p role="alert" className="text-sm text-[var(--q-badge-danger-fg)]">
@@ -345,19 +375,19 @@ function AnnualForm({ history, prefill, onReport, onImport, uid = '', syncDepend
           current={parsed.input} inputClass={input} />}
 
       <div className="ir-layout grid items-start gap-4">
-        <div className="ir-summary min-w-0 gap-4">
-          {hasRules && !result && !prefill && !visibleErrors.length && !showHighIncome && (
+          {start && (
             <div className="ir-start relative isolate overflow-hidden rounded-2xl bg-[#103f33] p-4 text-white sm:p-6">
               <svg aria-hidden="true" viewBox="0 0 200 180" className="pointer-events-none absolute -right-4 top-0 -z-10 h-full text-[#78d9ac]/20" fill="none" stroke="currentColor">
                 {[36, 49, 62, 75, 88, 101, 114, 127, 140, 153].map(r => <circle key={r} cx="186" cy="16" r={r} />)}
               </svg>
               <div>
-                <Calculator aria-hidden="true" className="mb-4 hidden rounded-xl bg-white/10 p-2 text-[#b2f6d3] lg:block" size={44} />
+                <Calculator aria-hidden="true" className="float-left mr-4 hidden rounded-xl bg-white/10 p-2 text-[#b2f6d3] lg:block" size={44} />
                 <h3 className="text-xl font-semibold tracking-tight sm:text-2xl">Vou pagar ou receber?</h3>
-                <p className="mt-1 text-sm text-[#d0e8dc]">Importe a ficha anual ou informe a renda e o imposto retido.</p>
+                <p className="mt-1 text-sm text-[#d0e8dc]">Use a renda e o imposto retido do ano para estimar o saldo.</p>
               </div>
-              <div className="mt-1 flex">
-                <button type="button" className="flex min-h-11 items-center gap-1.5 text-sm font-semibold" onClick={() => {
+              <div className="flex flex-wrap items-center gap-2">
+                {importControl}
+                <button type="button" className="flex min-h-11 items-center gap-2 rounded-xl border border-white/40 px-3 text-sm font-semibold text-white hover:bg-white/10" onClick={() => {
                   const field = document.getElementById(`${title}-taxable`);
                   const step = field?.closest('details');
                   if (step) step.open = true;
@@ -370,7 +400,7 @@ function AnnualForm({ history, prefill, onReport, onImport, uid = '', syncDepend
           )}
 
           {result && result.best && result.complete && result.simplified && (
-            <div id={`${title}-saldo`} tabIndex={-1} aria-live="polite" className="scroll-mt-24 rounded-2xl bg-[#103f33] p-4 text-white sm:p-6">
+            <div id={`${title}-saldo`} tabIndex={-1} aria-live="polite" className="ir-balance scroll-mt-24 rounded-2xl bg-[#103f33] p-4 text-white sm:p-6">
               {prefill?.incompleteYear ? (
                 <p className="text-sm font-medium">Ficha incompleta. Confira os meses pendentes antes de estimar quanto vai pagar ou receber. Os meses ausentes não foram projetados.</p>
               ) : (
@@ -386,31 +416,8 @@ function AnnualForm({ history, prefill, onReport, onImport, uid = '', syncDepend
             </div>
           )}
 
-          <div className="min-w-0 rounded-2xl border border-quantum-border bg-quantum-card">
-            <TaxNextSteps
-              key={expensePending > 0 ? 'despesas-pendentes' : 'despesas-conferidas'}
-              year={calendarYear}
-              hasRules={hasRules}
-              result={result}
-              input={parsed.input}
-              missingCount={new Set(missing).size}
-              detailsId={`${title}-pendencias`}
-              expensePending={expensePending}
-              expenseReviewId={`${title}-despesas`}
-              pending={partial || Boolean(prefill?.incompleteYear) || visibleErrors.length > 0}
-            />
-            <details className="border-t border-quantum-border px-4 text-sm">
-              <summary className="min-h-11 cursor-pointer py-3 font-medium">Como funciona</summary>
-              <p className="max-w-prose pb-4 leading-relaxed text-quantum-fgMuted">
-                {hasRules && `Comparamos a declaração completa e a simplificada pelas regras de ${calendarYear}. `}
-                Confira o resultado com o informe e o programa da Receita. A simulação não cria lançamentos.
-                Só a quantidade de dependentes pode ser salva na conta. As marcações do extrato valem só nesta tela. Confira data, beneficiário, comprovante e reembolsos.
-              </p>
-            </details>
-          </div>
-        </div>
         <div className="ir-fields grid min-w-0 gap-4">
-          <div className="ir-primary grid min-w-0 items-start gap-4">
+          <div className="ir-primary grid min-w-0 items-start gap-3">
             <Step number={1} title="Renda e imposto já pago" hint="Totais do informe em reais, sem o 13º" open>
               <div className="grid grid-cols-1 gap-3">
                 {(['taxable', 'withholding', 'official'] as const).map(moneyInput)}
@@ -434,6 +441,28 @@ function AnnualForm({ history, prefill, onReport, onImport, uid = '', syncDepend
               {history && <FamilyReview key={reviewScope} history={history} uid={uid} year={calendarYear}
                 dependents={depCount} onPending={reportExpenseReview} payrollHealth={prefill?.input.healthCents ?? 0} {...(hasRules ? { onConfirmed: applyBankReview } : {})} />}
             </Step>
+            <div className="ir-summary min-w-0 rounded-2xl border border-quantum-border bg-quantum-card">
+              <TaxNextSteps
+                key={expensePending > 0 ? 'despesas-pendentes' : 'despesas-conferidas'}
+                year={calendarYear}
+                hasRules={hasRules}
+                result={result}
+                input={parsed.input}
+                missingCount={new Set(missing).size}
+                detailsId={`${title}-pendencias`}
+                expensePending={expensePending}
+                expenseReviewId={`${title}-despesas`}
+                pending={partial || Boolean(prefill?.incompleteYear) || visibleErrors.length > 0}
+              />
+              <details className="border-t border-quantum-border px-4 text-sm">
+                <summary className="min-h-11 cursor-pointer py-3 font-medium">Como funciona</summary>
+                <p className="max-w-prose pb-4 leading-relaxed text-quantum-fgMuted">
+                  {hasRules && `Comparamos a declaração completa e a simplificada pelas regras de ${calendarYear}. `}
+                  Confira o resultado com o informe e o programa da Receita. A simulação não cria lançamentos.
+                  Só a quantidade de dependentes pode ser salva na conta. As marcações do extrato valem só nesta tela. Confira data, beneficiário, comprovante e reembolsos.
+                </p>
+              </details>
+            </div>
           </div>
           <Step number={3} title="Outras deduções, 13º e pagamentos antecipados" hint="Previdência complementar, pensão, educação e isenção aos 65 anos" open={optionalOpen}>
             <p className="mt-2 text-sm text-quantum-fgMuted">{calendarYear >= 2026 ? 'Outros rendimentos e o 13º só contam para a tributação mínima de altas rendas, acima de R$ 600.000,00 no ano.' : 'Outros rendimentos e o 13º não mudam o ajuste anual.'} Não repita valores incluídos nos tributáveis.{extraPayers.length > 0 && ' O 13º abaixo é só da Fonte 1.'}</p>
@@ -486,7 +515,7 @@ function AnnualForm({ history, prefill, onReport, onImport, uid = '', syncDepend
           </Step>
 
           {result?.best && result.complete && result.simplified && (
-            <button type="button" onClick={() => document.getElementById(`${title}-saldo`)?.focus()} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-quantum-accent px-4 text-sm font-semibold text-[var(--q-on-accent)] xl:hidden">
+            <button type="button" onClick={() => document.getElementById(`${title}-saldo`)?.focus()} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-quantum-accent px-4 text-sm font-semibold text-[var(--q-on-accent)]">
               <ChevronUp aria-hidden="true" size={18} /> Voltar ao resumo
             </button>
           )}

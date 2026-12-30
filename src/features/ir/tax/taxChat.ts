@@ -9,6 +9,8 @@
  * (localStorage/sessionStorage), banco ou logs.
  */
 import { formatBRL } from '../../../shared/types/money';
+import type { PayrollTaxPrefill } from './fromPayrollSummary';
+import type { DocumentReview } from './reconcileIncome';
 import type { AnnualResult } from './taxEngine';
 
 export interface TaxSimulationSnapshot {
@@ -21,6 +23,9 @@ export interface TaxSimulationSnapshot {
   refundCents: number;
   dueCents: number;
   missingCount: number;
+  comparison?: DocumentReview;
+  incompleteYear?: boolean;
+  payrollExempt?: PayrollTaxPrefill['exemptBreakdown'];
 }
 
 let last: { uid: string; snapshot: TaxSimulationSnapshot } | null = null;
@@ -58,7 +63,7 @@ export function forgetTaxSimulations(): void {
 }
 
 const TAX_QUESTION =
-  /\b(imposto\s+de\s+renda|irpf|restitui[çc][ãa]o|declara[çc][ãa]o\s+(?:do\s+|de\s+)?(?:ir|imposto)|ajuste\s+anual|le[ãa]o|imposto\s+a\s+pagar|imposto\s+retido|dedu[çc][ãa]o|dedu[çc][õo]es|dedut[íi]ve(?:l|is))\b/i;
+  /\b(informe de rendimentos|imposto\s+de\s+renda|irpf|restitui[çc][ãa]o|declara[çc][ãa]o\s+(?:do\s+|de\s+)?(?:ir|imposto)|ajuste\s+anual|le[ãa]o|imposto\s+a\s+pagar|imposto\s+retido|dedu[çc][ãa]o|dedu[çc][õo]es|dedut[íi]ve(?:l|is))\b/i;
 
 /** Pergunta sobre imposto de renda da pessoa física (não sobre ganho de capital ou DARF de ações). */
 export function isTaxQuestion(text: string): boolean {
@@ -77,10 +82,27 @@ export function buildTaxChatAnswer(snapshot: TaxSimulationSnapshot | null): stri
   const year = snapshot.fiscalYear ? ` (declaração de ${snapshot.fiscalYear})` : '';
   const lines = [
     `Pela sua última simulação na aba Imposto de Renda para ${snapshot.calendarYear}${year}:`,
+  ];
+  const exempt = snapshot.payrollExempt;
+  if (exempt && exempt.allowances > 0) {
+    lines.push(`- Diárias e ajudas de custo na ficha original: ${formatBRL(exempt.allowances)}.`);
+    if (exempt.ac4 > 0) lines.push(`- A AC4 de ${formatBRL(exempt.ac4)} já está nesse total, fora dos tributáveis do ajuste anual.`);
+  }
+  const check = snapshot.comparison;
+  if (check && check.year === snapshot.calendarYear) {
+    lines.push(`- Ficha original e informe de Goiás: ${check.differences} ${check.differences === 1 ? 'diferença' : 'diferenças'} e ${check.unavailable} ${check.unavailable === 1 ? 'item' : 'itens'} sem comparação.`);
+    for (const action of check.actions.slice(0, 3)) lines.push('- ' + action);
+    if (check.partial) lines.push('Confira os documentos antes de usar a estimativa. As diferenças não são imposto a pagar ou receber.');
+  }
+  if (snapshot.incompleteYear) {
+    lines.push('A ficha não cobre o ano completo. Confira os meses ausentes ou não liberados antes de estimar o saldo anual.');
+    return lines.join('\n');
+  }
+  lines.push(
     `- Melhor modalidade: **${MODEL_LABEL[snapshot.model]}**`,
     `- Imposto devido no ano: ${formatBRL(snapshot.assessedTaxCents)}`,
     `- Já pago (retido na fonte e antecipações): ${formatBRL(snapshot.paidCents)}`,
-  ];
+  );
   if (snapshot.refundCents > 0) lines.push(`- Restituição prevista: **${formatBRL(snapshot.refundCents)}**`);
   else if (snapshot.dueCents > 0) lines.push(`- Imposto a pagar previsto: **${formatBRL(snapshot.dueCents)}**`);
   else lines.push('- Sem restituição e sem imposto a pagar.');

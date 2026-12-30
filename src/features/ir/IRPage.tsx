@@ -1,3 +1,4 @@
+import type { DocumentReview } from './tax/reconcileIncome';
 import SourceReadings from './SourceReadings';
 import HousingLoanReview from './HousingLoanReview';
 import IncomeReview from './IncomeReview';
@@ -25,6 +26,7 @@ function IRSession({ uid }: Props) {
   // Adia o informe até a primeira consulta e conserva os filtros ao voltar.
   const [report, setReport] = useState<'unopened' | 'open' | 'hidden'>('unopened');
   const { sheet, importSheet, clear } = useAnnualSheet();
+  const [review, setReview] = useState<DocumentReview | null>(null);
   const [revision, setRevision] = useState(0);
   const top = useRef<HTMLDivElement>(null);
 
@@ -52,6 +54,7 @@ function IRSession({ uid }: Props) {
           {sheet.type === 'review' && (
             <Suspense fallback={<p role="status">Preparando a conferência…</p>}>
               <PayrollReview payroll={sheet.payroll} onApply={next => {
+                setReview(null);
                 setPayrollPrefill(next);
                 setRevision(n => n + 1);
                 returnToForm();
@@ -61,13 +64,13 @@ function IRSession({ uid }: Props) {
         </section>
       )}
       <div id="ir-planning" className="space-y-4" hidden={report === 'open' || !!sheet}>
-        <AnnualAdjustmentPanel key={revision}
+        <AnnualAdjustmentPanel key={revision} review={review}
           syncDependents history={history} uid={uid}
           onReport={() => setReport('open')} onImport={importSheet}
           {...(payrollPrefill ? { prefill: payrollPrefill } : {})} />
         <section aria-label="Conferências complementares" className="space-y-2 pt-2">
           <h2 className="text-base font-semibold text-quantum-fg">Conferências complementares</h2>
-          <IncomeReview payroll={payrollPrefill ?? undefined} />
+          <IncomeReview payroll={payrollPrefill ?? undefined} revision={revision} onReview={setReview} />
           <HousingLoanReview />
           <SourceReadings />
         </section>

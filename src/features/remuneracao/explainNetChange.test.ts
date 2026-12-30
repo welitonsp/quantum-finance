@@ -29,3 +29,19 @@ it('recusa ordem trocada, mês igual e folha que não fecha', () => {
   expect(explainNetChange(a, { ...b, net: c(1) })).toBeNull();
   expect(explainNetChange(a, b)).toMatchObject({ delta: 0, groups: [], impacts: [] });
 });
+
+it('distingue outro código com o mesmo nome de uma ausência sem juntar os valores', () => {
+  const older = sheet('2030-12', [['1', 'VENCIMENTO', 5000], ['9', 'Previdência', 500, 'Desconto']]);
+  const newer = sheet('2031-01', [['1', 'VENCIMENTO', 5000], ['8', ' PREVIDENCIA ', 400, 'Desconto']]);
+  const change = explainNetChange(older, newer)!;
+  expect(change.similarDeductions).toEqual(['Previdência']);
+  expect(change.goneDeductions).toEqual([]);
+  expect(change.impacts).toHaveLength(2);
+  expect(change.delta).toBe(100);
+});
+
+it('um provento de mesmo nome não representa continuidade do desconto', () => {
+  const older = sheet('2030-12', [['1', 'VENCIMENTO', 5000], ['9', 'Ajuste', 500, 'Desconto']]);
+  const newer = sheet('2031-01', [['1', 'VENCIMENTO', 5000], ['8', 'Ajuste', 400]]);
+  expect(explainNetChange(older, newer)?.goneDeductions).toEqual(['Ajuste']);
+});

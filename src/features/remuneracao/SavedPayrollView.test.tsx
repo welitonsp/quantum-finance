@@ -158,12 +158,13 @@ it('não abre uma versão diferente se a competência recebeu uma revisão mais 
 
 describe('por que o líquido mudou, pelo histórico salvo', () => {
   it('compara com a folha anterior da mesma fonte e avisa dos meses que faltam', async () => {
-    mockDb();
+    const selected = mockDb();
     render(<SavedPayrollView uid="u" mode="monthly" />);
     const change = await screen.findByRole('region', { name: 'Por que o líquido mudou' });
     await waitFor(() => expect(change).toHaveTextContent(/11\/2024 para 02\/2026: o líquido subiu R\$\s776,55/));
     expect(change).toHaveTextContent('Há 14 meses sem folha salva entre as duas');
     expect(change).toHaveTextContent('02/2026 versão 2');
+    expect(selected.filter(ids => ids.includes('prior'))).toHaveLength(1);
     fireEvent.change(screen.getByRole('combobox', { name: 'Competência' }), { target: { value: '2024-11' } });
     expect(await screen.findByText(/Não há folha anterior salva desta fonte/)).toBeTruthy();
   });
@@ -189,4 +190,21 @@ it('consulta o relatório do ano salvo com a mesma classificação e só os mese
   expect(within(report).getByRole('table')).toHaveTextContent('Base new');
   expect(within(report).getByRole('table')).not.toHaveTextContent('Retenção');
   expect(within(report).getByRole('button', { name: 'Baixar CSV do recorte' })).toBeEnabled();
+});
+
+it('sincroniza o gráfico anual com a coluna sem tratar meses ausentes como zero', async () => {
+  mockDb();
+  render(<SavedPayrollView uid="u" mode="annual" />);
+  const graph = await screen.findByRole('region', { name: 'Evolução do líquido' });
+  const jan = within(graph).getByRole('button', { name: 'Destacar Jan · Sem registro' });
+  expect(within(graph).getAllByRole('button')).toHaveLength(12);
+  fireEvent.click(jan);
+  expect(graph).toHaveTextContent('Sem folha salva para este mês');
+  expect(graph.querySelector('dl')).toBeNull();
+  expect(screen.getByRole('button', { name: 'Jan' })).toHaveAttribute('aria-pressed', 'true');
+  fireEvent.click(screen.getByRole('button', { name: 'Fev' }));
+  expect(graph).toHaveTextContent('Fev/2026');
+  expect(graph.querySelector('dl')).toHaveTextContent(/Líquido.*899,00.*Bruto.*900,00.*Descontos.*1,00/);
+  expect(jan).toHaveAttribute('aria-pressed', 'false');
+  expect(within(graph).getByRole('button', { name: /Destacar Fev/ })).toHaveAttribute('aria-pressed', 'true');
 });
