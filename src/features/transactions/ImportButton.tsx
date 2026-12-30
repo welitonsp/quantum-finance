@@ -20,7 +20,10 @@ import { isSmsPurchase } from '../../utils/transactionUtils';
 import { findImportCandidateTransactions } from './importCandidateSearch';
 import { useAccounts } from '../../hooks/useAccounts';
 import { useCreditCards } from '../../hooks/useCreditCards';
-import { detectInvoicePayments, listImportInvoiceTargets, applyConfirmedInvoiceTarget, type ImportInvoiceTarget } from './import/invoicePaymentMatch';
+import {
+  detectInvoicePayments, listImportInvoiceTargets, applyConfirmedInvoiceTarget, autoInvoiceLink,
+  type AutoInvoiceLink, type ImportInvoiceTarget,
+} from './import/invoicePaymentMatch';
 import { todayLocalISO } from '../../shared/lib/txDate';
 import { formatBRL } from '../../shared/types/money';
 import { applyStatementBalanceSupabase } from '../../shared/services/supabase/reconciliationSupabase';
@@ -192,6 +195,23 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
     }
     return byDate;
   }, [preview, cards, existingTransactions, invoiceSuggestions]);
+  // Valor igual ao da fatura (ou cartão certo e uma fatura fechada só): já vem
+  // ligado. A escolha da pessoa na tela vale sobre a automática ("" = não ligar).
+  const autoInvoiceLinks = useMemo(() => {
+    const out: Record<string, AutoInvoiceLink> = {};
+    for (const suggestion of invoiceSuggestions) {
+      const tx = preview.find(row => row.id === suggestion.txId);
+      if (!tx) continue;
+      const auto = autoInvoiceLink(tx, suggestion, invoiceTargetsByDate.get(String(tx.date).slice(0, 10)) ?? []);
+      if (auto) out[suggestion.txId] = auto;
+    }
+    return out;
+  }, [invoiceSuggestions, preview, invoiceTargetsByDate]);
+  const effectiveInvoiceLinks = useMemo(() => {
+    const out: Record<string, string> = {};
+    for (const [txId, auto] of Object.entries(autoInvoiceLinks)) out[txId] = auto.key;
+    return { ...out, ...invoiceLinks };
+  }, [autoInvoiceLinks, invoiceLinks]);
 
   const categorizeRows = async (rows: readonly ParsedTransaction[]) => {
     // Parcela nova segue a categoria da anterior, que está na fatura do mês passado.
@@ -557,7 +577,7 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
       try {
         linked = selectedTxs.map(tx => applyConfirmedInvoiceTarget(
           tx,
-          invoiceLinks[tx.id] ?? '',
+          effectiveInvoiceLinks[tx.id] ?? '',
           invoiceTargetsByDate.get(String(tx.date).slice(0, 10)) ?? [],
         ));
       } catch {
@@ -565,6 +585,8 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
         setStatus('preview');
         return;
       }
+      const paidInvoices = linked.filter((tx, i) => tx.paidInvoiceMonth !== undefined
+        && selectedTxs[i]?.paidInvoiceMonth === undefined);
       const accountId = await resolveTargetAccount();
       const txs = accountId ? linked.map(tx => ({ ...tx, accountId })) : linked;
       const { added, reconciledCount, invalidCount, duplicates } =
@@ -578,6 +600,13 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
 
       if (invalidCount > 0) {
         toast.error(`${invalidCount} transação(ões) inválida(s) ignorada(s).`);
+      }
+      const savedPaidInvoices = paidInvoices.length > 0 && invalidCount === 0 && added + reconciledCount === selectedTxs.length;
+      if (savedPaidInvoices) {
+        const cardName = paidInvoices.length === 1 ? cards.find(card => card.id === paidInvoices[0]!.cardId)?.name : undefined;
+        toast.success(cardName
+          ? `Fatura do ${cardName} dada como paga pelo extrato.`
+          : `${paidInvoices.length} faturas dadas como pagas pelo extrato.`);
       }
 
       setStats(prev => ({
@@ -600,7 +629,7 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
       setErrorMessage(getUserFriendlyErrorMessage(rawErr, 'import_reconcile'));
       setStatus('error');
     }
-  }, [uid, onImportTransactions, existingTransactions, resolveTargetAccount, applyBalance, invoiceTargetsByDate, invoiceLinks, accountHistory, preview.length, canOfferBalance, confirmBalance, navigation]);
+  }, [uid, onImportTransactions, existingTransactions, resolveTargetAccount, applyBalance, invoiceTargetsByDate, effectiveInvoiceLinks, cards, accountHistory, preview.length, canOfferBalance, confirmBalance, navigation]);
 
   const handleApplyMapping = useCallback((mapping: { dateIdx: number; descIdx: number; valueIdx: number }) => {
     if (colMapState?.file) void processFile(colMapState.file, mapping);
@@ -792,7 +821,9 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
                             rows={preview}
                             cards={cards}
                             targetsByDate={invoiceTargetsByDate}
-                            links={invoiceLinks}
+                            links={effectiveInvoiceLinks}
+                            auto={autoInvoiceLinks}
+                            touched={invoiceLinks}
                             onLinkChange={(txId, key) => setInvoiceLinks(prev => ({ ...prev, [txId]: key }))}
                           />
                         )}
