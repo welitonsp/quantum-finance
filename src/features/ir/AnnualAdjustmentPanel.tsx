@@ -60,6 +60,8 @@ function initialFields(prefill?: PayrollTaxPrefill): Record<MoneyField, string> 
 interface AnnualProps {
   history?: AllTransactionsState;
   prefill?: PayrollTaxPrefill;
+  origin?: ReactNode;
+  noSavedPayroll?: boolean;
   review?: DocumentReview | null;
   uid?: string;
   syncDependents?: boolean;
@@ -76,7 +78,7 @@ export default function AnnualAdjustmentPanel(props: AnnualProps) {
     {...(prefill && sheetYear === year ? { prefill } : {})} />;
 }
 
-function AnnualForm({ history, prefill, review, onReport, onImport, uid = '', syncDependents = false, calendarYear, sheetYear, onYearChange }: AnnualProps & {
+export function AnnualForm({ history, prefill, origin, noSavedPayroll, review, onReport, onImport, uid = '', syncDependents = false, calendarYear, sheetYear, onYearChange }: AnnualProps & {
   calendarYear: number; sheetYear: number | undefined; onYearChange: (year: number) => void;
 }) {
   const title = useId();
@@ -286,7 +288,7 @@ function AnnualForm({ history, prefill, review, onReport, onImport, uid = '', sy
           ? 'w-full text-xs text-quantum-fgMuted' : 'sr-only'}>Trocar o ano começa uma simulação nova.</p>
       </header>
       {prefill && <div className="space-y-1 text-sm">
-        <p className="text-quantum-accent">Confira os valores preenchidos pela ficha anual.</p>
+        {origin ?? <p className="text-quantum-accent">Confira os valores preenchidos pela ficha anual.</p>}
         {comparison && <p role="status">
           Ficha original e informe de Goiás · {comparison.differences} {comparison.differences === 1 ? 'diferença' : 'diferenças'}
           {' · '}{comparison.unavailable} {comparison.unavailable === 1 ? 'item sem comparação' : 'itens sem comparação'}.
@@ -383,7 +385,9 @@ function AnnualForm({ history, prefill, review, onReport, onImport, uid = '', sy
               <div>
                 <Calculator aria-hidden="true" className="float-left mr-4 hidden rounded-xl bg-white/10 p-2 text-[#b2f6d3] lg:block" size={44} />
                 <h3 className="text-xl font-semibold tracking-tight sm:text-2xl">Vou pagar ou receber?</h3>
-                <p className="mt-1 text-sm text-[#d0e8dc]">Use a renda e o imposto retido do ano para estimar o saldo.</p>
+                <p className="mt-1 text-sm text-[#d0e8dc]">{noSavedPayroll
+                  ? `Salve os contracheques de ${calendarYear} para preencher estes campos automaticamente.`
+                  : 'Use a renda e o imposto retido do ano para estimar o saldo.'}</p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 {importControl}
