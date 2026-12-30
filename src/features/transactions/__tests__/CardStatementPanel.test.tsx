@@ -80,10 +80,9 @@ describe('CardStatementPanel', () => {
 });
 
 describe('CardStatementPanel — gráficos', () => {
-  it('mostra os gráficos das faturas com resumo em texto e estados vazios honestos', () => {
+  it('mostra o gráfico das faturas com resumo em texto', () => {
     render(<CardStatementPanel card={card} transactions={transactions} todayISO="2026-12-19" onClose={vi.fn()} />);
     expect(screen.getByRole('img', { name: /^Fatura x valor pago/ })).toHaveAccessibleName(/dez\/26: compras R\$\s?100,00, pago R\$\s?100,00/);
-    expect(screen.getByRole('img', { name: /^Parcelas futuras/ })).toHaveAccessibleName(/Nenhuma parcela futura/);
   });
 });
 

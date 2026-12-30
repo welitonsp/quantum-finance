@@ -98,7 +98,7 @@ describe('Cartões com histórico de lançamentos', () => {
       ...card, metrics: { ...card.metrics, faturaCents: 0, invoicePaymentOptions: [] },
     }], payInvoice });
     render(<CreditCardManager uid="teste" historyCoverage="complete" />);
-    expect(screen.getByText(/R\$\s*0,00/)).toBeVisible();
+    expect(screen.getByTestId('fatura-atual')).toHaveTextContent(/R\$\s*0,00/);
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Pagar fatura' })).not.toBeInTheDocument();
   });
@@ -119,7 +119,7 @@ describe('Cartões com histórico de lançamentos', () => {
     expect(screen.queryByText(/Nenhuma compra lançada/)).not.toBeInTheDocument();
     rerender(<CreditCardManager uid="teste" historyCoverage="complete" transactions={[]} />);
     expect(screen.getByText(/Nenhuma compra lançada neste cartão/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('tab', { name: 'Cartões e faturas' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Painel' }));
     fireEvent.click(screen.getByRole('button', { name: /Ver gastos/ }));
     expect(screen.getByRole('tab', { name: 'Gastos' })).toHaveAttribute('aria-selected', 'true');
   });

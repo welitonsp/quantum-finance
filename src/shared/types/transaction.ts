@@ -189,13 +189,15 @@ export interface CardMetrics {
   daysUntilDue: number;
   isOverLimit: boolean;
   alertLevel: 'safe' | 'warning' | 'critical';
-  /** Total comprometido em parcelas/faturas futuras em centavos inteiros (FASE C). */
+  /** Parcelas previstas para a fatura aberta, ainda sem lançamento (lib/cardInstallments.ts). */
+  plannedCurrentCents?: Centavos;
+  /** Total comprometido em faturas futuras (lançado + parcelas previstas), em centavos inteiros. */
   committedFutureCents: Centavos;
   /** Fatura fechada que ainda vai vencer, líquida dos pagamentos, em centavos (0 fora da janela). */
   closedInvoiceCents?: Centavos;
   /** Vencimento da fatura fechada (YYYY-MM-DD) quando há saldo a pagar; senão null. */
   closedDueDateISO?: string | null;
-  /** Total em aberto = fatura fechada a pagar + fatura atual + comprometido futuro, em centavos. */
+  /** Total em aberto = fatura fechada a pagar + fatura atual + parcelas previstas nela + comprometido futuro, em centavos. */
   openTotalCents: Centavos;
   /** Limite EFETIVO = max(0, limite − total em aberto), em centavos (FASE C). */
   effectiveAvailableCents: Centavos;

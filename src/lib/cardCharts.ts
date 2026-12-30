@@ -53,16 +53,6 @@ export function invoiceHistory(
     }));
 }
 
-export interface FutureInstallmentPoint { competencia: string; label: string; cents: Centavos }
-
-/** Quanto já está comprometido em cada fatura futura, da mais próxima para a mais distante. */
-export function futureCommitments(invoices: readonly CardStatementInvoice[]): FutureInstallmentPoint[] {
-  return invoices
-    .filter(inv => inv.status === 'futura' && inv.netCents > 0)
-    .reverse()
-    .map(inv => ({ competencia: inv.competencia, label: invoiceMonthLabel(inv), cents: inv.netCents }));
-}
-
 /** Linhas de valor de um gráfico em centavos: de zero até cobrir o maior, em passos redondos (2 a 4 passos). */
 export function valueTicks(maxCents: number): number[] {
   if (maxCents <= 0) return [0, 10_000];
