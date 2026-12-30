@@ -32,6 +32,8 @@ export interface Debt {
   amortization?: DebtAmortization;
   /** Seguro e taxas cobrados junto da parcela, que não abatem a dívida. */
   monthlyFeeCents?: Centavos;
+  /** Valor combinado por mês, em dívida sem juros. O número de parcelas sai do saldo. */
+  fixedPaymentCents?: Centavos | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -101,9 +103,13 @@ export interface DebtInstallment {
   feeCents: Centavos;
 }
 
-export type DebtInstallmentTerms = Pick<Debt, 'remainingCents' | 'interestRate' | 'installments' | 'paidInstallments' | 'amortization' | 'monthlyFeeCents'>;
+export type DebtInstallmentTerms = Pick<Debt, 'remainingCents' | 'interestRate' | 'installments' | 'paidInstallments' | 'amortization' | 'monthlyFeeCents' | 'fixedPaymentCents'>;
 
 const roundCents = (value: Decimal): number => value.toDecimalPlaces(0, Decimal.ROUND_HALF_UP).toNumber();
+
+/** Parcelas que faltam numa dívida de valor fixo: a última leva o que sobrar. Igual a debt_fixed_installments no banco. */
+export const fixedInstallmentsLeft = (remainingCents: number, fixedPaymentCents: number): number =>
+  new Decimal(remainingCents).dividedBy(fixedPaymentCents).ceil().toNumber();
 
 /**
  * Próxima parcela da dívida, separada em amortização, juros e taxas.
@@ -117,6 +123,10 @@ export function debtInstallment(debt: DebtInstallmentTerms): DebtInstallment {
     return { totalCents: zero, principalCents: zero, interestCents: zero, feeCents: zero };
   }
   const feeCents = debt.monthlyFeeCents ?? (0 as Centavos);
+  if (debt.fixedPaymentCents) {
+    const principalCents = Math.min(debt.fixedPaymentCents, debt.remainingCents) as Centavos;
+    return { totalCents: (principalCents + feeCents) as Centavos, principalCents, interestCents: 0 as Centavos, feeCents };
+  }
   const interestCents = roundCents(new Decimal(debt.remainingCents).times(debt.interestRate.toString())) as Centavos;
   if (debt.amortization === 'sac') {
     const principalCents = roundCents(new Decimal(debt.remainingCents).dividedBy(left)) as Centavos;

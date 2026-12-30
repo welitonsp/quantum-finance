@@ -450,3 +450,41 @@ describe('Controle de Dívidas — financiamento com parcela que diminui', () =>
     })));
   });
 });
+
+describe('Controle de Dívidas — valor combinado, sem juros', () => {
+  const fulana = () => debt({
+    id: 'f', name: 'Empréstimo Fulana', totalCents: 1_120_000 as Centavos, remainingCents: 420_000 as Centavos,
+    interestRate: 0, installments: 45, paidInstallments: 28, fixedPaymentCents: 25_000 as Centavos,
+  });
+
+  it('cadastra só com total, já pago e valor por mês, e mostra quantas faltam', async () => {
+    render(<DebtModule uid="u1" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Adicionar Dívida' }));
+    const fill = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    fill('Como é a parcela', 'fixo');
+    expect(screen.queryByLabelText('Taxa de juros a.m. (%)')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Nº de parcelas')).not.toBeInTheDocument();
+    fill('Nome da dívida', 'Empréstimo Fulana'); fill('Credor', 'Fulana'); fill('Valor total (R$)', '11.200,00');
+    fill('Valor já pago (R$)', '7.000,00'); fill('Parcelas já pagas', '28'); fill('Dia do vencimento', '30');
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    expect(await screen.findByText('Informe o valor combinado por mês')).toBeInTheDocument();
+    fill('Valor combinado por mês (R$)', '250,00');
+    expect(screen.getByText(money('Faltam 17 parcelas: 16 de R$ 250,00 e a última de R$ 200,00'))).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    await waitFor(() => expect(hook.state.addDebt).toHaveBeenCalledWith(expect.objectContaining({
+      totalCents: 1_120_000, remainingCents: 420_000, fixedPaymentCents: 25_000, interestRate: 0, amortization: 'price', installments: 45, paidInstallments: 28,
+    })));
+  });
+
+  it('mostra o valor combinado e acerta o saldo sem pedir parcelas', async () => {
+    hook.state.debts = [fulana()];
+    render(<DebtModule uid="u1" />);
+    expect(within(card('Pagamento Mensal Estimado')).getByText(money('R$ 250,00'))).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Atualizar saldo' }));
+    const dialog = screen.getByRole('dialog', { name: 'Atualizar saldo' });
+    expect(within(dialog).queryByLabelText('Parcelas que faltam')).not.toBeInTheDocument();
+    fireEvent.change(within(dialog).getByLabelText('Saldo devedor (R$)'), { target: { value: '3.950,00' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Atualizar' }));
+    await waitFor(() => expect(hook.state.updateDebt).toHaveBeenCalledWith('f', { remainingCents: 395_000, paidInstallments: 28 }));
+  });
+});

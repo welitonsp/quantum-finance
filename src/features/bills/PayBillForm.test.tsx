@@ -44,7 +44,7 @@ describe('PayBillForm', () => {
     fireEvent.click(await screen.findByLabelText(/PIX PROPRIO, 10\/12, R\$\s1\.240,00/));
     fireEvent.click(await confirm());
     await waitFor(() => expect(onPay).toHaveBeenCalledWith(expect.objectContaining({ transactionId: 'tx1', valueCents: 124_000 })));
-    expect(find).toHaveBeenCalledWith(123_456, '2026-12-20', true);
+    expect(find).toHaveBeenCalledWith(123_456, '2026-12-20', 't1');
   });
 
   it('avisa quando não deu para conferir o extrato e quando o pagamento falha', async () => {

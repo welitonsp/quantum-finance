@@ -8,7 +8,7 @@ export type DebtBalanceUpdate = Required<Pick<DebtUpdateDTO, 'remainingCents' | 
 const plain = (cents: Centavos) => formatBRL(cents).replace(/[^\d.,]/g, '');
 
 /** Confere o que foi digitado contra os limites da dívida. Texto = erro para mostrar. */
-export function parseDebtBalance(debt: Pick<Debt, 'totalCents' | 'installments'>, balance: string, left: string): DebtBalanceUpdate | string {
+export function parseDebtBalance(debt: Pick<Debt, 'totalCents' | 'installments' | 'paidInstallments' | 'fixedPaymentCents'>, balance: string, left: string): DebtBalanceUpdate | string {
   let remainingCents: Centavos;
   try {
     remainingCents = toCentavos(balance);
@@ -17,6 +17,8 @@ export function parseDebtBalance(debt: Pick<Debt, 'totalCents' | 'installments'>
   }
   if (remainingCents <= 0) return 'O saldo deve ser maior que zero';
   if (remainingCents > debt.totalCents) return `O saldo não pode passar do valor total de ${formatBRL(debt.totalCents)}`;
+  // Valor fixo: o banco recalcula as parcelas que faltam pelo saldo.
+  if (debt.fixedPaymentCents) return { remainingCents, paidInstallments: debt.paidInstallments };
   if (!/^\d{1,3}$/.test(left.trim())) return 'Informe quantas parcelas faltam';
   const remaining = Number(left);
   if (remaining < 1 || remaining > debt.installments) return `As parcelas que faltam vão de 1 a ${debt.installments}`;
@@ -61,17 +63,17 @@ export default function DebtBalanceModal({ debt, onClose, onConfirm }: {
       <div className="bg-quantum-card w-full max-w-sm rounded-xl p-6 border border-quantum-border space-y-4">
         <div>
           <h2 className="text-lg font-semibold text-quantum-fg">Atualizar saldo</h2>
-          <p className="text-xs text-quantum-fgMuted">{debt.name}. Use os números que o banco mostra hoje. Isso não registra pagamento.</p>
+          <p className="text-xs text-quantum-fgMuted">{debt.name}. {debt.fixedPaymentCents ? 'Informe quanto ainda falta pagar hoje.' : 'Use os números que o banco mostra hoje.'} Isso não registra pagamento.</p>
         </div>
         <form onSubmit={(e) => { void handleSubmit(e); }} noValidate className="space-y-4">
           <div>
             <label htmlFor="debt-balance" className={labelClass}>Saldo devedor (R$)</label>
             <input id="debt-balance" inputMode="decimal" value={balance} onChange={e => setBalance(e.target.value)} className={inputClass} />
           </div>
-          <div>
+          {!debt.fixedPaymentCents && <div>
             <label htmlFor="debt-left" className={labelClass}>Parcelas que faltam</label>
             <input id="debt-left" inputMode="numeric" value={left} onChange={e => setLeft(e.target.value)} className={inputClass} />
-          </div>
+          </div>}
           {error && <p role="alert" className="text-xs text-red-400">{error}</p>}
           <div className="flex justify-end gap-3">
             <button type="button" onClick={onClose} className="px-4 py-2 rounded-xl text-sm font-semibold text-quantum-fgMuted hover:text-quantum-fg">

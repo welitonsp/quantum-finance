@@ -169,7 +169,7 @@ export function buildMonthlyDebts(input: MonthlyDebtInput): MonthlyDebts {
     const next = () => {
       const part = debtInstallment(state);
       const left = state.installments - state.paidInstallments;
-      const remaining = state.amortization === 'sac'
+      const remaining = state.amortization === 'sac' || state.fixedPaymentCents
         ? Math.max(0, state.remainingCents - part.principalCents)
         : calcRemainingAfterPaymentCents(state.remainingCents, state.interestRate, left);
       state = { ...state, remainingCents: remaining as Centavos, paidInstallments: state.paidInstallments + 1 };

@@ -325,5 +325,50 @@ begin
 end $$;
 reset role;
 
+-- valor combinado, sem juros: a parcela é o combinado, qualquer valor pago abate inteiro e as parcelas saem do saldo
+insert into public.debts (id, user_id, name, total_cents, remaining_cents, interest_rate, installments, paid_installments, due_day_of_month, start_date, category, fixed_payment_cents)
+select '00000000-0000-0000-0000-0000000b15e1', '00000000-0000-0000-0000-0000000b1101', 'Fulana', 1120000, 420000, 0, 28, 28, extract(day from h.d)::int, h.d, 'emprestimo', 25000 from hoje h;
+set local role authenticated;
+do $$
+declare
+  d date := (select h.d from hoje h);
+  m text := to_char((select h.d from hoje h), 'YYYY-MM');
+  fulana constant uuid := '00000000-0000-0000-0000-0000000b15e1';
+  r jsonb;
+begin
+  if (select installments from public.debts where id = fulana) is distinct from 45 then raise exception 'FALHA: parcelas pelo saldo'; end if;
+  if (select (b ->> 'amount_cents')::bigint from public.my_bills() b where b ->> 'ref_id' = fulana::text and b ->> 'month' = m) is distinct from 25000 then
+    raise exception 'FALHA: parcela combinada';
+  end if;
+  -- o dobro num mês: abate tudo e termina antes
+  perform public.pay_debt_bill(fulana, m, 50000, d);
+  if (select remaining_cents || ':' || paid_installments || ':' || installments from public.debts where id = fulana) is distinct from '370000:29:44' then
+    raise exception 'FALHA: pagamento em dobro';
+  end if;
+  perform public.undo_debt_bill(fulana, m);
+  if (select remaining_cents || ':' || paid_installments || ':' || installments from public.debts where id = fulana) is distinct from '420000:28:45' then
+    raise exception 'FALHA: desfazer o dobro';
+  end if;
+  -- na última, pagar menos deixa o resto; quitar e desfazer reabre
+  update public.debts set remaining_cents = 20000 where id = fulana;
+  if (select (b ->> 'amount_cents')::bigint from public.my_bills() b where b ->> 'ref_id' = fulana::text and b ->> 'month' = m) is distinct from 20000 then
+    raise exception 'FALHA: última parcela';
+  end if;
+  perform public.pay_debt_bill(fulana, m, 15000, d);
+  if (select remaining_cents || ':' || active || ':' || (installments - paid_installments) from public.debts where id = fulana) is distinct from '5000:true:1' then
+    raise exception 'FALHA: última parcela menor';
+  end if;
+  r := public.register_debt_payment(fulana, 5000, false, d, 'manual', null, '');
+  if (select active from public.debts where id = fulana) then raise exception 'FALHA: não quitou'; end if;
+  perform public.undo_debt_payment((r ->> 'payment_id')::uuid);
+  if not (select active from public.debts where id = fulana) then raise exception 'FALHA: não reabriu'; end if;
+  begin
+    update public.debts set interest_rate = 0.01 where id = fulana;
+    raise exception 'FALHA: valor combinado com juros';
+  exception when check_violation then null;
+  end;
+end $$;
+reset role;
+
 rollback;
 \echo 'OK: contas a pagar e lembrete'

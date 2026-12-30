@@ -2,8 +2,8 @@ import { useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
-import { type DebtAmortization, type DebtCategory, type DebtCreateDTO } from '../../hooks/useDebts';
-import { toCentavos } from '../../shared/types/money';
+import { fixedInstallmentsLeft, type DebtAmortization, type DebtCategory, type DebtCreateDTO } from '../../hooks/useDebts';
+import { formatBRL, toCentavos } from '../../shared/types/money';
 import type { Centavos } from '../../shared/types/money';
 import { logSanitizedFirebaseError } from '../../shared/lib/firebaseErrorHandling';
 import { todayLocalISO } from '../../shared/lib/txDate';
@@ -29,10 +29,24 @@ const EMPTY_FORM = {
   installments:     '',
   dueDayOfMonth:    '',
   category:         'emprestimo' as DebtCategory,
-  amortization:     'price' as DebtAmortization,
+  amortization:     'price' as DebtAmortization | 'fixo',
+  fixedCents:       '',   // valor combinado por mês, sem juros
   balanceCents:     '',   // saldo devedor de hoje (SAC)
   feeCents:         '',   // seguro e taxas por mês (opcional)
 };
+
+/** Saldo, parcelas que faltam e valor da última. Nulo enquanto falta algum valor. */
+function fixedPlan(form: Pick<typeof EMPTY_FORM, 'totalCents' | 'paidCents' | 'fixedCents'>) {
+  try {
+    const balance = toCentavos(form.totalCents) - (form.paidCents.trim() === '' ? 0 : toCentavos(form.paidCents));
+    const payment = toCentavos(form.fixedCents);
+    if (balance <= 0 || payment <= 0) return null;
+    const left = fixedInstallmentsLeft(balance, payment);
+    return { payment, left, last: (balance - payment * (left - 1)) as Centavos };
+  } catch {
+    return null;
+  }
+}
 
 export function AddDebtModal({ onClose, onSave }: AddDebtModalProps) {
   const [form,     setForm]     = useState(() => ({ ...EMPTY_FORM, startDate: todayLocalISO() }));
@@ -41,6 +55,9 @@ export function AddDebtModal({ onClose, onSave }: AddDebtModalProps) {
 
   // No SAC o saldo tem correção: total menos o já pago não dá o saldo do contrato.
   const sac = form.amortization === 'sac';
+  // Combinado entre pessoas: valor redondo por mês, sem juros, até acabar.
+  const fixed = form.amortization === 'fixo';
+  const plan = fixed ? fixedPlan(form) : null;
 
   const validate = (): boolean => {
     const errs: Record<string, string> = {};
@@ -64,7 +81,7 @@ export function AddDebtModal({ onClose, onSave }: AddDebtModalProps) {
         errs['balanceCents'] = 'Informe o saldo devedor de hoje';
       }
     }
-    if (form.feeCents.trim() !== '') {
+    if (!fixed && form.feeCents.trim() !== '') {
       try {
         if (toCentavos(form.feeCents) < 0) errs['feeCents'] = 'Valor não pode ser negativo';
       } catch {
@@ -80,16 +97,23 @@ export function AddDebtModal({ onClose, onSave }: AddDebtModalProps) {
         errs['paidCents'] = 'Valor inválido';
       }
     }
-    const rateText = form.interestRate.trim();
+    const rateText = fixed ? '0' : form.interestRate.trim();
     const rate = Number(rateText.replace(',', '.'));
     // Taxa mensal em %: o banco guarda a fração (< 1) com 6 casas. Acima de 99,9999%
     // o arredondamento chega a 1,000000 e o banco recusa, então esse é o teto.
     // Em branco não vira 0% sozinho: uma dívida sem juros precisa ser dita (0).
     if (rateText === '') errs['interestRate'] = 'Informe a taxa (use 0 se não houver juros)';
     else if (isNaN(rate) || rate < 0 || rate > MAX_RATE_PERCENT) errs['interestRate'] = 'Taxa entre 0 e 99,99% ao mês';
-    const inst = parseInt(form.installments);
-    if (!inst || inst <= 0 || inst > 600) errs['installments'] = 'Número de parcelas entre 1 e 600';
     const paidInstText = form.paidInstallments.trim();
+    const inst = fixed ? (plan ? plan.left + Number(paidInstText || 0) : 0) : parseInt(form.installments);
+    if (fixed) {
+      try {
+        if (toCentavos(form.fixedCents) <= 0) errs['fixedCents'] = 'Informe o valor combinado por mês';
+        else if (inst > 600) errs['fixedCents'] = 'Com esse valor passariam de 600 parcelas';
+      } catch {
+        errs['fixedCents'] = 'Informe o valor combinado por mês';
+      }
+    } else if (!inst || inst <= 0 || inst > 600) errs['installments'] = 'Número de parcelas entre 1 e 600';
     if (paidInstText !== '') {
       const paidInst = Number(paidInstText);
       if (!Number.isInteger(paidInst) || paidInst < 0) errs['paidInstallments'] = 'Número inválido';
@@ -115,15 +139,16 @@ export function AddDebtModal({ onClose, onSave }: AddDebtModalProps) {
         creditor:         form.creditor.trim(),
         totalCents,
         remainingCents:   sac ? toCentavos(form.balanceCents) : (totalCents - paidCents) as Centavos,   // total menos o já pago
-        interestRate:     Number(form.interestRate.replace(',', '.')) / 100, // percent → rate
-        installments:     parseInt(form.installments),
+        interestRate:     fixed ? 0 : Number(form.interestRate.replace(',', '.')) / 100, // percent → rate
+        installments:     plan ? plan.left + Number(form.paidInstallments.trim() || 0) : parseInt(form.installments),
         paidInstallments: form.paidInstallments.trim() === '' ? 0 : Number(form.paidInstallments),
         dueDayOfMonth:    parseInt(form.dueDayOfMonth),
         startDate:        form.startDate,
         category:         form.category,
         active:           true,
-        amortization:     form.amortization,
-        monthlyFeeCents:  form.feeCents.trim() === '' ? 0 as Centavos : toCentavos(form.feeCents),
+        amortization:     sac ? 'sac' : 'price',
+        ...(plan ? { fixedPaymentCents: plan.payment } : {}),
+        monthlyFeeCents:  fixed || form.feeCents.trim() === '' ? 0 as Centavos : toCentavos(form.feeCents),
       });
       toast.success('Dívida adicionada com sucesso.');
       onClose();
@@ -169,20 +194,29 @@ export function AddDebtModal({ onClose, onSave }: AddDebtModalProps) {
             <select
               id="amortization"
               value={form.amortization}
-              onChange={e => setForm(f => ({ ...f, amortization: e.target.value as DebtAmortization }))}
+              onChange={e => setForm(f => ({ ...f, amortization: e.target.value as DebtAmortization | 'fixo' }))}
               className="w-full bg-quantum-bg border border-quantum-border rounded-xl px-3 py-2 text-sm text-quantum-fg focus:outline-none focus:border-quantum-accent/50"
             >
               <option value="price">Igual todo mês (Price)</option>
+              <option value="fixo">Valor combinado, sem juros (família, amigos)</option>
               <option value="sac">Diminui todo mês (SAC, comum em imóveis)</option>
             </select>
           </div>
           {sac
             ? field('balanceCents', 'Saldo devedor hoje (R$)', '0,00')
             : field('paidCents',    'Valor já pago (R$)',   '0,00')}
-          {field('interestRate',  'Taxa de juros a.m. (%)', '1.85')}
+          {fixed ? field('fixedCents', 'Valor combinado por mês (R$)', '0,00') : field('interestRate', 'Taxa de juros a.m. (%)', '1.85')}
+          {plan && (
+            <p className="text-xs text-quantum-fgMuted">
+              {plan.left === 1 ? `Falta 1 parcela de ${formatBRL(plan.last)}.`
+                : plan.last === plan.payment ? `Faltam ${plan.left} parcelas de ${formatBRL(plan.payment)}.`
+                  : `Faltam ${plan.left} parcelas: ${plan.left - 1} de ${formatBRL(plan.payment)} e a última de ${formatBRL(plan.last)}.`}
+              {' '}Se pagar a mais num mês, termina antes.
+            </p>
+          )}
           {sac && <p className="text-xs text-quantum-fgMuted">Se o contrato mostra a taxa ao ano, divida por 12: 6% ao ano vira 0,5.</p>}
-          {field('feeCents',      'Seguro e taxas por mês (R$)', '0,00')}
-          {field('installments',  'Nº de parcelas',      '12', 'number')}
+          {!fixed && field('feeCents', 'Seguro e taxas por mês (R$)', '0,00')}
+          {!fixed && field('installments', 'Nº de parcelas', '12', 'number')}
           {field('paidInstallments', 'Parcelas já pagas', '0', 'number')}
           {field('dueDayOfMonth', 'Dia do vencimento',   '10', 'number')}
           {field('startDate',     'Data de início',      '', 'date')}
