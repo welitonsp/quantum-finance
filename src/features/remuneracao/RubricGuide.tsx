@@ -1,6 +1,6 @@
 import Decimal from 'decimal.js';
 import { formatBRL } from '../../shared/types/money';
-import { suggestEarningType, earningTypeLabels, foldRubric } from './annualEarningsComposition';
+import { suggestEarningType, earningTypeLabels, foldRubric, isAc4 } from './annualEarningsComposition';
 import { suggestIncomeTaxType, suggestTaxDeductionType, incomeTaxLabels, taxDeductionLabels } from './annualTaxSummary';
 import { deductionBasis, incomeBasis } from './taxBasis';
 import type { AnnualPayroll } from './parseRhnetAnnual';
@@ -15,7 +15,7 @@ export function rubricHint(row: Pick<Row, 'nature' | 'description'>) {
     return { label: special ? 'Proteção social militar · confira a discriminação no informe' : taxDeductionLabels[kind],
       basis: special ? null : deductionBasis(kind) };
   }
-  if (/\bAC-? ?4\b/.test(name)) return { label: 'AC4 · serviço extraordinário. Confira o enquadramento no informe da fonte.', basis: null };
+  if (isAc4(name)) return { label: 'AC4 · serviço extraordinário. Confira o enquadramento no informe da fonte. Em Goiás, compare com as diárias e ajudas de custo do quadro 4, item 3.', basis: null };
   const kind = suggestIncomeTaxType(name) ?? 'pending';
   const earning = suggestEarningType(name);
   return { label: (earning ? earningTypeLabels[earning] + ' · ' : '') + incomeTaxLabels[kind], basis: incomeBasis(name, kind) };

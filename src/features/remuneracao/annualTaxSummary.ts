@@ -1,5 +1,5 @@
 import type { AnnualPayroll } from './parseRhnetAnnual';
-import { annualEarningsComposition, decimoNames as decimo, earningTypeOf, type EarningChoices } from './annualEarningsComposition';
+import { annualEarningsComposition, decimoNames as decimo, earningTypeOf, isAc4, type EarningChoices } from './annualEarningsComposition';
 import { formatPayrollReportMoney } from './annualPayrollReport';
 
 export const taxDeductionTypes = [
@@ -61,7 +61,8 @@ const taxableIncome = /VENCIMENTO|SUBSIDIO|\bSOLDO\b|\bSALARIO\b|ANUENIO|QUINQUE
 export function suggestIncomeTaxType(description: string): Exclude<IncomeTaxType, 'pending'> | null {
   const name = fold(description);
   // 13º fica sem sugestão: ele é separado em "Composição dos proventos" (tributação exclusiva).
-  if (decimo.test(name)) return null;
+  // O nome "serviço extraordinário" não resolve a tributação da AC4 fora do perfil de Goiás.
+  if (decimo.test(name) || isAc4(name)) return null;
   if (exemptIncome.test(name)) return 'exempt';
   if (taxableIncome.test(name)) return 'taxable';
   return null;

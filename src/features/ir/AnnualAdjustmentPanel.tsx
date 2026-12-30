@@ -1,3 +1,4 @@
+import type { DocumentReview } from './tax/reconcileIncome';
 import PayrollImpact from './PayrollImpact';
 import './annualLayout.css';
 import PayrollScenario from './PayrollScenario';
@@ -59,6 +60,7 @@ function initialFields(prefill?: PayrollTaxPrefill): Record<MoneyField, string> 
 interface AnnualProps {
   history?: AllTransactionsState;
   prefill?: PayrollTaxPrefill;
+  review?: DocumentReview | null;
   uid?: string;
   syncDependents?: boolean;
   onReport?: () => void;
@@ -74,7 +76,7 @@ export default function AnnualAdjustmentPanel(props: AnnualProps) {
     {...(prefill && sheetYear === year ? { prefill } : {})} />;
 }
 
-function AnnualForm({ history, prefill, onReport, onImport, uid = '', syncDependents = false, calendarYear, sheetYear, onYearChange }: AnnualProps & {
+function AnnualForm({ history, prefill, review, onReport, onImport, uid = '', syncDependents = false, calendarYear, sheetYear, onYearChange }: AnnualProps & {
   calendarYear: number; sheetYear: number | undefined; onYearChange: (year: number) => void;
 }) {
   const title = useId();
@@ -193,7 +195,9 @@ function AnnualForm({ history, prefill, onReport, onImport, uid = '', syncDepend
   const result = parsed.input.taxableIncomeCents > 0 || hasOtherReview || computed?.status === 'blocked' ? computed : null;
   // A ficha traz uma fonte só: as outras contam quando a pessoa informa os valores delas.
   const filledExtras = extraPayers.filter(p => p.taxable.trim() !== '').length;
+  const comparison = prefill && review?.year === calendarYear ? review : null;
   const sheetMissing = [
+    ...(comparison?.partial ? ['A conferência com o informe de Goiás tem pendências. Revise os documentos originais antes de usar o saldo.'] : []),
     ...(prefill?.missingData ?? []),
     ...((prefill?.otherSources ?? 0) > filledExtras
       ? ['Somente a fonte selecionada na ficha foi incluída. Adicione as demais fontes no passo 1, pelos informes (0,00 se não houver tributáveis).'] : []),
@@ -205,10 +209,17 @@ function AnnualForm({ history, prefill, onReport, onImport, uid = '', syncDepend
   const hasBankExpenses = Boolean(bank?.count);
   useEffect(() => {
     const snapshot = result ? snapshotFromResult(result) : null;
-    rememberTaxSimulation(uid, snapshot ? { ...snapshot, status: prefillMissing ? 'partial' : snapshot.status, missingCount: snapshot.missingCount + prefillMissing } : null);
+    rememberTaxSimulation(uid, snapshot ? {
+      ...snapshot,
+      ...(comparison ? { comparison } : {}),
+      ...(prefill?.incompleteYear ? { incompleteYear: true } : {}),
+      ...(prefill?.exemptBreakdown ? { payrollExempt: prefill.exemptBreakdown } : {}),
+      status: prefillMissing ? 'partial' : snapshot.status,
+      missingCount: snapshot.missingCount + prefillMissing,
+    } : null);
     // O chat não pode usar a seleção temporária depois que a tela for fechada.
     return hasBankExpenses ? () => rememberTaxSimulation(uid, null) : undefined;
-  }, [uid, result, prefillMissing, hasBankExpenses]);
+  }, [uid, result, prefillMissing, hasBankExpenses, comparison, prefill]);
   // Os campos ficam à vista enquanto a soma passar do limite, também depois de calculado.
   // Campos preenchidos ainda podem gerar pendências após reduzir a renda.
   const showHighIncome = minimumLimit !== null && (parsed.totalIncome > minimumLimit || highIncomeChecked ||
@@ -274,7 +285,21 @@ function AnnualForm({ history, prefill, onReport, onImport, uid = '', syncDepend
         <p id={`${title}-ano`} className={prefill || Object.values(fields).some(Boolean) || extraPayers.length || education.some(Boolean) || hasBankExpenses
           ? 'w-full text-xs text-quantum-fgMuted' : 'sr-only'}>Trocar o ano começa uma simulação nova.</p>
       </header>
-      {prefill && <p className="text-sm text-quantum-accent">Confira os valores preenchidos pela ficha anual.</p>}
+      {prefill && <div className="space-y-1 text-sm">
+        <p className="text-quantum-accent">Confira os valores preenchidos pela ficha anual.</p>
+        {comparison && <p role="status">
+          Ficha original e informe de Goiás · {comparison.differences} diferenças · {comparison.unavailable} itens sem comparação.
+          {' '}{comparison.actions[0]}
+        </p>}
+        <button type="button" className="min-h-11 font-semibold text-quantum-accent" onClick={() => {
+          const details = document.getElementById('go-income-review');
+          if (details instanceof HTMLDetailsElement) {
+            details.open = true;
+            details.querySelector('summary')?.focus();
+            details.scrollIntoView?.({ block: 'start' });
+          }
+        }}>Comparar ficha com o informe de Goiás</button>
+      </div>}
 
       {visibleErrors.length > 0 && (
         <p role="alert" className="text-sm text-[var(--q-badge-danger-fg)]">

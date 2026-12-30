@@ -1,3 +1,4 @@
+import { splitExempt } from './goPayroll';
 import { useId, useState } from 'react';
 import type { AnnualPayroll } from './parseRhnetAnnual';
 import type { EarningChoices } from './annualEarningsComposition';
@@ -12,7 +13,7 @@ import { deductionBasis, incomeBasis, type TaxBasis } from './taxBasis';
 import { moduleCard, modulePrimaryButton, moduleSecondaryButton } from '../../shared/components/ui/ModuleLayout';
 
 export default function AnnualTaxSummaryPanel({
-  payroll, earnings, classification, onClassificationChange, income, onIncomeChange, onOpenInIR, actionLabel,
+  payroll, earnings, classification, onClassificationChange, income, onIncomeChange, onOpenInIR, actionLabel, onAnalyzeGo,
 }: {
   payroll: AnnualPayroll;
   earnings: EarningChoices;
@@ -23,6 +24,7 @@ export default function AnnualTaxSummaryPanel({
   /** Leva o resumo à aba Imposto de Renda para simular o ajuste anual (só em memória). */
   onOpenInIR?: (summary: AnnualTaxSummary) => void;
   actionLabel?: string;
+  onAnalyzeGo?: (payroll: AnnualPayroll) => void;
 }) {
   const title = useId();
   const [suggestionCount, setSuggestionCount] = useState<number | null>(null);
@@ -30,6 +32,8 @@ export default function AnnualTaxSummaryPanel({
   const [downloadError, setDownloadError] = useState(false);
   const { choices, suggested } = classification;
   const summary = annualTaxSummary(payroll, earnings, choices, income.choices);
+  const exempt = summary && splitExempt(summary);
+  const [analyzed, setAnalyzed] = useState(false);
   const classified = Object.keys(choices).length > 0;
   const incomeClassified = Object.keys(income.choices).length > 0;
   function suggestIncome() {
@@ -65,8 +69,18 @@ export default function AnnualTaxSummaryPanel({
   }
   return <section aria-labelledby={title} className={`space-y-3 ${moduleCard} p-4`}>
     <h3 id={title} className="font-semibold">Resumo para o Imposto de Renda</h3>
-    <p className="text-sm text-quantum-fgMuted">Ano-calendário {payroll.year}, pelos valores da ficha. Serve para conferir o informe de rendimentos da fonte pagadora, que é o documento que vale na declaração. Quais proventos são isentos é escolha sua: confira no informe antes de declarar.</p>
+    <p className="text-sm text-quantum-fgMuted">Ano-calendário {payroll.year} · Confira as sugestões com o informe da fonte pagadora. A ficha não substitui o informe.</p>
     {!summary ? <p role="alert" className="text-sm">Os proventos ou descontos não fecham com os totais da ficha. Não foi possível montar o resumo.</p> : <>
+      {onAnalyzeGo && <div className="flex flex-wrap items-center gap-3 rounded-xl bg-quantum-accentDim p-3 text-sm">
+        <button type="button" className={modulePrimaryButton} onClick={() => {
+          onAnalyzeGo(payroll);
+          setAnalyzed(true);
+          setIncomeSuggestionCount(null);
+          setSuggestionCount(null);
+        }}>Analisar pelo modelo de Goiás</button>
+        <p className="min-w-0 flex-1 basis-60">Sugere os tipos de proventos e descontos em uma etapa. A AC4 de Goiás entra como extra isento. Suas escolhas são mantidas.</p>
+      </div>}
+      {analyzed && <p role="status" className="text-sm">Confira os valores abaixo. Rubricas sem identificação segura ficam para revisão.</p>}
       <dl aria-label="Rendimentos do ano" className="grid gap-2 text-sm sm:grid-cols-2">
         <div><dt>Rendimentos sem o 13º</dt><dd className="font-semibold tabular-nums">{formatPayrollReportMoney(summary.earnings.withoutDecimo)}</dd></div>
         {incomeTaxTypes.map(type => <div key={type}>
@@ -74,6 +88,10 @@ export default function AnnualTaxSummaryPanel({
         </div>)}
         <div><dt>13º salário</dt><dd className="font-semibold tabular-nums">{formatPayrollReportMoney(summary.earnings.decimo)}</dd></div>
       </dl>
+      {exempt && exempt.allowances > 0 && <p className="text-sm">
+        Dos isentos, <strong>{formatPayrollReportMoney(BigInt(exempt.allowances))}</strong> correspondem a diárias e ajudas de custo (quadro 4, item 3).
+        {exempt.ac4 > 0 && <> A AC4 de {formatPayrollReportMoney(BigInt(exempt.ac4))} já está incluída nesse valor.</>}
+      </p>}
       {summary.earnings.unclassified !== 0n && <p className="text-sm">Há {formatPayrollReportMoney(summary.earnings.unclassified)} em proventos sem tipo. Se parte for 13º, marque em Composição dos proventos para que ele saia dos rendimentos e entre na linha do 13º.</p>}
       <div className="flex flex-wrap gap-2">
         <button type="button" onClick={suggestIncome} className={moduleSecondaryButton}>Sugerir tributação dos proventos pelo nome</button>

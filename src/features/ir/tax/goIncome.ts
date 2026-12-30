@@ -41,7 +41,14 @@ function parse(raw: string) {
   const holder = uniqueId(section(2), /\d{3}\.\d{3}\.\d{3}-\d{2}/g);
   const ordinary = values(section(3), 5);
   const exempt = values(section(4), 9);
-  check(section(4).includes('3. diarias e ajudas de custo'));
+  // Não confundir o item 4.3 com o vizinho se o layout do PDF mudar.
+  const parts = section(4).split('3. diarias e ajudas de custo');
+  check(parts.length === 2);
+  // Uma coluna inteira zerada não muda de sentido se o leitor agrupou todos os valores.
+  if (exempt.some(v => v !== 0)) {
+    values(parts[0]!, 2);
+    check(/^\s*\*+\s*\d/.test(parts[1]!));
+  }
   const exclusive = values(section(5), 2);
   const rra = values(section(6), 6);
   const extra = section(7);

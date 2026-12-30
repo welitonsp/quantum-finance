@@ -11,6 +11,7 @@
  * - "Outros descontos" (consignado, associação…) não são dedutíveis e são ignorados.
  */
 
+import { splitExempt } from '../../remuneracao/goPayroll';
 import { canSimulatePayroll, type AnnualTaxSummary } from '../../remuneracao/annualTaxSummary';
 import type { AnnualInput } from './taxEngine';
 
@@ -22,6 +23,8 @@ export interface PayrollTaxPrefill {
   /** Outras fontes salvas no mesmo ano, que não entraram nestes valores. */
   otherSources?: number;
   ipasgoCents?: number;
+  /** Apenas a decomposição dos isentos, em centavos. Total já incluído em otherIncomeCents. */
+  exemptBreakdown?: ReturnType<typeof splitExempt>;
   monthsToCheck?: number[];
 }
 
@@ -69,6 +72,8 @@ export function prefillFromPayrollSummary(summary: AnnualTaxSummary): PayrollTax
       },
     },
     missingData, monthsToCheck,
+    exemptBreakdown: summary.pendingIncome || summary.income.pending !== 0n || summary.earnings.unclassified !== 0n
+      ? null : splitExempt(summary),
     ...(summary.forecastHistory && (!coverage || (coverage.sources === 1 && coverage.months === summary.forecastHistory.length))
       ? { forecastHistory: summary.forecastHistory } : {}),
     incompleteYear: (coverage?.months ?? 12) < 12 || monthsToCheck.length > 0,
