@@ -10,6 +10,7 @@ vi.mock('./readRhnetPayslip', () => {
 });
 vi.mock('./savePayrollPreview', () => ({ savePayrollPreview: h.save }));
 vi.mock('./PayrollLoansSync', () => ({ default: () => null }));
+vi.mock('../../hooks/useDebts', () => ({ useDebts: () => ({ debts: [], loading: false }) }));
 import PayrollBatchImport, { MAX_BATCH_FILES } from './PayrollBatchImport';
 
 const c = (n: number) => n as Centavos;
@@ -59,4 +60,15 @@ it('lê até o limite e diz quantos ficaram de fora', async () => {
   expect(screen.getByText(/Importe os outros 2 depois/)).toBeInTheDocument();
   expect(await screen.findByText(`${MAX_BATCH_FILES} de ${MAX_BATCH_FILES} arquivos lidos.`)).toBeInTheDocument();
   expect(h.read).toHaveBeenCalledTimes(MAX_BATCH_FILES);
+});
+
+it('avisa na fila quando o contracheque traz um empréstimo que não está em Dívidas', async () => {
+  h.read.mockImplementation(async (file: File) => {
+    const document = monthly(file.name.slice(0, 7), 1000);
+    document.preview.items.push({ code: '900010', description: 'Consignado fictício', quantity: '3 de 48' as never, cents: c(100), nature: 'Desconto' });
+    return document;
+  });
+  open(files('2090-08.pdf', '2001-08.pdf'));
+  // O antigo não avisa: a contagem dele já ficou para trás.
+  expect(await screen.findAllByText(/Empréstimo novo encontrado neste contracheque/)).toHaveLength(1);
 });

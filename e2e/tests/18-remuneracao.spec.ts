@@ -512,3 +512,41 @@ test('HT11 · da ficha de janeiro a junho ao saldo de dezembro sem repetir o ext
   expect(report).toContain('Separado do ajuste • 13º informado');
   expect(report).not.toMatch(/Cenário de dezembro|Restituição estimada|Imposto a pagar estimado|Saldo estimado zero/);
 });
+
+test('empréstimo novo no contracheque entra em Dívidas com um toque e não se repete', async ({ page, account }) => {
+  const shot = async (name: string, target: Locator) => {
+    if (process.env.QF_SHOTS) await target.screenshot({ path: `${process.env.QF_SHOTS}/${name}.png` });
+  };
+  await account.seedAccount('Conta Teste');
+  await page.goto('/#/remuneracao');
+  await dismissOnboardingIfPresent(page);
+  const input = page.getByLabel('Selecionar contracheque mensal em PDF');
+  await input.setInputFiles({ name: 'novo.pdf', mimeType: 'application/pdf', buffer: fixture() });
+  const loans = page.getByRole('region', { name: 'Consignados em Dívidas' });
+  await expect(loans).toContainText('2 de 6');
+  for (const [name, width] of [['celular', 390], ['notebook', 1366], ['computador', 1920]] as const) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await loans.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
+    await shot(`emprestimo-novo-${name}`, loans);
+  }
+  await loans.getByRole('button', { name: 'Cadastrar em Dívidas' }).click();
+  await expect(loans).toContainText('cadastrado em Dívidas');
+  // 4 parcelas de 500,08 que faltam.
+  expect(await account.rows('debts')).toMatchObject([{ name: 'Desconto de teste (rubrica 200001)', remaining_cents: 200_032, installments: 6, paid_installments: 2 }]);
+
+  await page.reload();
+  await input.setInputFiles({ name: 'novo.pdf', mimeType: 'application/pdf', buffer: fixture() });
+  await expect(loans).toContainText('já estão em Dívidas');
+  await expect(loans.getByRole('button', { name: 'Cadastrar em Dívidas' })).toHaveCount(0);
+
+  await page.goto('/#/debts');
+  await page.getByRole('button', { name: 'Adicionar Dívida' }).first().click();
+  const dialog = page.getByRole('dialog', { name: 'Adicionar dívida' });
+  await dialog.getByLabel('Valor da parcela (R$)').fill('500,00');
+  await dialog.getByLabel('Nº de parcelas').fill('48');
+  await dialog.getByLabel('Vem descontado no contracheque').check();
+  for (const [name, width] of [['celular', 390], ['notebook', 1366], ['computador', 1920]] as const) {
+    await page.setViewportSize({ width, height: 900 });
+    if (process.env.QF_SHOTS) await page.screenshot({ path: `${process.env.QF_SHOTS}/cadastro-${name}.png` });
+  }
+});

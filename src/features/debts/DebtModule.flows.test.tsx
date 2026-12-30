@@ -123,8 +123,9 @@ describe('Controle de Dívidas — leitura', () => {
 });
 
 describe('Controle de Dívidas — cadastro', () => {
-  const open = () => fireEvent.click(screen.getByRole('button', { name: 'Adicionar Dívida' }));
   const fill = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  const openBank = () => fireEvent.click(screen.getByRole('button', { name: 'Adicionar Dívida' }));
+  const open = () => { openBank(); fill('Como é a parcela', 'price'); };
   const save = () => fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
 
   it('mostra cada erro e não grava nada com o formulário vazio', async () => {
@@ -138,6 +139,51 @@ describe('Controle de Dívidas — cadastro', () => {
     expect(screen.getByText('Dia inválido (1-31)')).toBeInTheDocument();
     expect(screen.getByText('Informe a taxa (use 0 se não houver juros)')).toBeInTheDocument();
     expect(hook.state.addDebt).not.toHaveBeenCalled();
+  });
+
+  it('empréstimo de banco: basta a parcela, quantas são e quantas pagou', async () => {
+    render(<DebtModule uid="u1" />);
+    openBank();
+    save();
+    expect(await screen.findByText('Informe o valor da parcela')).toBeInTheDocument();
+    fill('Nome da dívida', 'Empréstimo fictício');
+    fill('Credor', 'Banco fictício');
+    fill('Valor da parcela (R$)', '500,00');
+    fill('Nº de parcelas', '48');
+    fill('Parcelas já pagas', '6');
+    fill('Dia do vencimento', '5');
+    expect(screen.getByText(money('Faltam 42 parcelas, R$ 21.000,00 a pagar.'))).toBeInTheDocument();
+    fill('Saldo para quitar no banco (R$, opcional)', '99.000,00');
+    save();
+    expect(await screen.findByText(/não combina com as parcelas/)).toBeInTheDocument();
+    expect(hook.state.addDebt).not.toHaveBeenCalled();
+    fill('Saldo para quitar no banco (R$, opcional)', '');
+    save();
+    await waitFor(() => expect(hook.state.addDebt).toHaveBeenCalledTimes(1));
+    expect(hook.state.addDebt).toHaveBeenCalledWith(expect.objectContaining({
+      name: 'Empréstimo fictício', totalCents: 2_400_000, remainingCents: 2_100_000, interestRate: 0,
+      installments: 48, paidInstallments: 6, dueDayOfMonth: 5, amortization: 'price', category: 'emprestimo',
+    }));
+  });
+
+  it('descontado no contracheque: grava o código no nome, para ligar com a folha', async () => {
+    render(<DebtModule uid="u1" />);
+    openBank();
+    fill('Nome da dívida', 'Consignado fictício');
+    fill('Credor', 'Banco fictício');
+    fill('Valor da parcela (R$)', '500,00');
+    fill('Nº de parcelas', '48');
+    fireEvent.click(screen.getByLabelText('Vem descontado no contracheque'));
+    expect(screen.queryByLabelText('Dia do vencimento')).not.toBeInTheDocument();
+    fill('Código do desconto no contracheque', '12');
+    save();
+    expect(await screen.findByText('O código tem 6 números')).toBeInTheDocument();
+    fill('Código do desconto no contracheque', '900010');
+    save();
+    await waitFor(() => expect(hook.state.addDebt).toHaveBeenCalledTimes(1));
+    expect(hook.state.addDebt).toHaveBeenCalledWith(expect.objectContaining({
+      name: 'Consignado fictício (rubrica 900010)', category: 'emprestimo', dueDayOfMonth: 1,
+    }));
   });
 
   it('não trata taxa em branco como 0%: pede o número, e aceita 0 dito de propósito', async () => {
@@ -309,6 +355,7 @@ describe('Controle de Dívidas — lote B: já pago e abater à mão', () => {
   it('cadastra com valor já pago e parcelas já pagas: o saldo começa no restante', async () => {
     render(<DebtModule uid="u1" />);
     fireEvent.click(screen.getByRole('button', { name: 'Adicionar Dívida' }));
+    fill('Como é a parcela', 'price');
     fill('Nome da dívida', 'Financiamento fictício');
     fill('Credor', 'Banco fictício');
     fill('Valor total (R$)', '1.000,00');
@@ -325,6 +372,7 @@ describe('Controle de Dívidas — lote B: já pago e abater à mão', () => {
   it('recusa já pago maior ou igual ao total, e parcelas pagas além do prazo', async () => {
     render(<DebtModule uid="u1" />);
     fireEvent.click(screen.getByRole('button', { name: 'Adicionar Dívida' }));
+    fill('Como é a parcela', 'price');
     fill('Nome da dívida', 'X');
     fill('Credor', 'Y');
     fill('Valor total (R$)', '100,00');
