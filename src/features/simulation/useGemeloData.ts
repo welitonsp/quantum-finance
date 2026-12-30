@@ -12,6 +12,7 @@ import type {
 import type { Debt } from '../../hooks/useDebts';
 import { debtInstallment } from '../../hooks/useDebts';
 import { projectCardInvoices, futureInvoiceDueMonth, invoiceCompetenciaForDate } from '../../lib/cardProjection';
+import { isPayrollLoanDebt } from '../remuneracao/payrollLoans';
 import { isIncome } from '../../utils/transactionUtils';
 import type { DebtPaymentTerm, CardInvoicePayment } from './workers/monteCarloWorker';
 
@@ -111,7 +112,8 @@ export function useGemeloData({
       .map(([month, paymentCents]) => ({ month, paymentCents }));
     const cardTransactions = transactions;
 
-    const activeDebts = debts.filter(d => d.active);
+    // Consignado fica fora: a renda daqui é a que cai na conta, já sem a parcela.
+    const activeDebts = debts.filter(d => d.active && !isPayrollLoanDebt(d));
     const debtPaymentTerms: DebtPaymentTerm[] = [];
     for (const d of activeDebts) {
       const remainingMonths = Math.max(0, d.installments - d.paidInstallments);

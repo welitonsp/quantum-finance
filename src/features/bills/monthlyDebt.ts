@@ -18,6 +18,7 @@ import type { Centavos } from '../../shared/types/money';
 import type { CreditCard, RecurringTask, Transaction } from '../../shared/types/transaction';
 import { getTransactionAbsCentavos, isExpense } from '../../utils/transactionUtils';
 import { detectRecurringBills, isBillTracked } from '../recurring/detectedBills';
+import { isPayrollLoanDebt } from '../remuneracao/payrollLoans';
 import { scheduledDueDate } from '../simulation/recurringDueDate';
 import type { Bill, BillStatus } from './bills';
 
@@ -90,9 +91,6 @@ const lastDayOf = (month: string) => new Date(Date.UTC(+month.slice(0, 4), +mont
 /** Mesma conta de `debt_due` no banco: sem o dia no mês, vale o dia 28. */
 const debtDue = (day: number, month: string) => `${month}-${pad(day <= lastDayOf(month) ? day : 28)}`;
 
-/** Consignado já vem descontado no contracheque: `bills_of` também o deixa de fora. */
-const isPayrollLoan = (debt: Debt) => debt.category === 'emprestimo' && /\(rubrica [0-9]{6}\)$/.test(debt.name);
-
 export function debtFocusMonth(today: string): string {
   const month = today.slice(0, 7);
   return Number(today.slice(8, 10)) >= NEXT_MONTH_FROM_DAY ? addMonths(month, 1) : month;
@@ -105,7 +103,7 @@ export function buildMonthlyDebts(input: MonthlyDebtInput): MonthlyDebts {
   const thisMonth = today.slice(0, 7);
   const months = Array.from({ length: DEBT_MONTHS }, (_, i) => addMonths(thisMonth, i));
   const horizon = addDays(today, BANK_DAYS);
-  const debts = input.debts.filter(d => d.active && d.remainingCents > 0 && !isPayrollLoan(d));
+  const debts = input.debts.filter(d => d.active && d.remainingCents > 0 && !isPayrollLoanDebt(d));
   const items: MonthDebtItem[] = [];
   let uncheckedBefore = 0;
 

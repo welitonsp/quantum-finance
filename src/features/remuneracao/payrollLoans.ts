@@ -59,6 +59,11 @@ export function rubricOf(debtName: string): string | null {
   return MARK.exec(debtName)?.[1] ?? null;
 }
 
+/** Consignado: a parcela já vem descontada do salário, então nunca é outra saída de caixa. `bills_of` usa a mesma regra. */
+export function isPayrollLoanDebt(debt: { name: string; category: string }): boolean {
+  return debt.category === 'emprestimo' && rubricOf(debt.name) !== null;
+}
+
 /** "YYYY-MM" mais `delta` meses, como "YYYY-MM-01". */
 export function shiftMonth(reference: string, delta: number): string {
   const m = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(reference);

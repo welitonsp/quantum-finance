@@ -78,6 +78,16 @@ describe('Controle de Dívidas — leitura', () => {
     expect(screen.queryByText('Plano de Quitação')).not.toBeInTheDocument();
   });
 
+  it('avisa quanto da parcela mensal já vem descontado do salário', () => {
+    hook.state.debts = [
+      debt({ id: 'a', name: 'Empréstimo A', remainingCents: 120000 as Centavos, installments: 12 }),
+      debt({ id: 'f', name: 'Consignado fictício (rubrica 900010)', category: 'emprestimo', remainingCents: 30000 as Centavos, installments: 6 }),
+    ];
+    render(<DebtModule uid="u1" />);
+    expect(within(card('Pagamento Mensal Estimado')).getByText(money('R$ 150,00'))).toBeInTheDocument();
+    expect(within(card('Pagamento Mensal Estimado')).getByText(money('R$ 50,00 já vêm descontados do salário'))).toBeInTheDocument();
+  });
+
   it('soma só as dívidas ativas e separa as quitadas', () => {
     hook.state.debts = [
       debt({ id: 'a', name: 'Empréstimo A', remainingCents: 120000 as Centavos, installments: 12 }),
