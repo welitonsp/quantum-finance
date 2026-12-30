@@ -1,47 +1,31 @@
-// src/features/transactions/components/TransactionSummaryBar.tsx
-// Barra de resumo persistente (total, entradas, saídas, saldo) + controles de seleção
+// src/features/transactions/components/TransactionSelectionBar.tsx
+// Controles de seleção da lista. Os totais ficam em TransactionSummary.
 import { CheckSquare, Square, MinusSquare } from 'lucide-react';
-import { formatCurrency } from '../../../utils/formatters';
 import type { Transaction } from '../../../shared/types/transaction';
 
-interface Stats {
-  count: number;
-  totalInCents: number;
-  totalOutCents: number;
-  investedCents?: number;
-  netCents: number;
-}
-
-interface TransactionSummaryBarProps {
-  stats: Stats;
+interface TransactionSelectionBarProps {
   filtered: Transaction[];
   selected: Set<string>;
   allFilteredSelected: boolean;
   someSelected: boolean;
   filterCat: string;
-  loadedCount?: number | undefined;
-  /** Sem filtro, os totais repetem o resumo do período logo acima (some no celular). */
-  isFiltered?: boolean;
   onSelectAll: () => void;
   onClearSelected: () => void;
   onSelectByType: (type: 'entrada' | 'saida') => void;
   onSelectByCategory: (cat: string) => void;
 }
 
-export function TransactionSummaryBar({
-  stats,
+export function TransactionSelectionBar({
   filtered,
   selected,
   allFilteredSelected,
   someSelected,
   filterCat,
-  loadedCount,
-  isFiltered = true,
   onSelectAll,
   onClearSelected,
   onSelectByType,
   onSelectByCategory,
-}: TransactionSummaryBarProps) {
+}: TransactionSelectionBarProps) {
   return (
     <div className="flex items-center gap-3 px-4 md:px-5 py-3 bg-quantum-bg/20 border-b border-quantum-border text-xs flex-wrap gap-y-1.5">
       <button
@@ -71,37 +55,6 @@ export function TransactionSummaryBar({
           {allFilteredSelected ? selected.size : filtered.length}
         </span>
       </button>
-
-      <span className="text-quantum-fgMuted shrink-0">
-        <span className="font-semibold text-quantum-fg">{stats.count}</span> {stats.count === 1 ? 'lançamento na lista' : 'lançamentos na lista'}
-      </span>
-      {loadedCount !== undefined && (
-        <>
-              <span className="text-quantum-fgMuted shrink-0">
-            Carregadas: <span className="font-semibold text-quantum-fg">{loadedCount}</span>
-          </span>
-        </>
-      )}
-      <div className={`${isFiltered ? 'flex' : 'hidden sm:flex'} flex-wrap items-center gap-x-3 gap-y-1`}>
-      <span className="text-quantum-fgMuted shrink-0">
-        Entradas: <span className="font-semibold text-quantum-accent">{formatCurrency(stats.totalInCents, { cents: true })}</span>
-      </span>
-      <span className="text-quantum-fgMuted shrink-0">
-        Saídas: <span className="font-semibold text-quantum-red">{formatCurrency(stats.totalOutCents, { cents: true })}</span>
-      </span>
-      {(stats.investedCents ?? 0) !== 0 && (
-        <>
-              <span className="text-quantum-fgMuted shrink-0" title="Aplicações menos resgates: não contam como entrada nem saída">
-            Investido: <span className="font-semibold text-quantum-fg">{formatCurrency(stats.investedCents ?? 0, { cents: true })}</span>
-          </span>
-        </>
-      )}
-      <span className="text-quantum-fgMuted shrink-0">
-        Saldo: <span className={`font-semibold ${stats.netCents >= 0 ? 'text-quantum-accent' : 'text-quantum-red'}`}>
-          {stats.netCents >= 0 ? '+' : ''}{formatCurrency(stats.netCents, { cents: true })}
-        </span>
-      </span>
-      </div>
 
       <div className="ml-auto hidden items-center gap-1.5 shrink-0 sm:flex">
         <span className="text-quantum-fgMuted hidden md:inline">Selecionar:</span>
