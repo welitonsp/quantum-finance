@@ -1,8 +1,9 @@
 // src/features/transactions/components/TransactionBulkActions.tsx
 // Barra de ações em lote: seleção múltipla, bulk update (re-categorizar), confirmação de exclusão
-import { useRef } from 'react';
+import { useMemo, useRef } from 'react';
 import CategoryOptions from '../../../shared/components/CategoryOptions';
 import type { GroupedCategoryLike } from '../../../shared/data/categoryCatalog';
+import { totalsText } from './TransactionSummary';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Trash2, CheckSquare, Tag, X, Check,
@@ -66,6 +67,10 @@ export function TransactionBulkActions({
   onApplyRecategorize,
 }: TransactionBulkActionsProps) {
   const deleteRef = useRef<HTMLButtonElement>(null);
+  const selectedTotals = useMemo(
+    () => (selected.size > 0 ? totalsText(transactions.filter(tx => selected.has(tx.id))) : ''),
+    [transactions, selected],
+  );
   return (
     <AnimatePresence>
       {selected.size > 0 && (
@@ -119,6 +124,8 @@ export function TransactionBulkActions({
                 </button>
               </div>
             </div>
+
+            <p className="text-sm font-medium text-quantum-fg">{selectedTotals}</p>
 
             {/* Select all banner */}
             <AnimatePresence>

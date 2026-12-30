@@ -7,6 +7,7 @@ import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'reac
 import type { Transaction } from '../../../shared/types/transaction';
 import { formatCurrency } from '../../../utils/formatters';
 import { getTransactionCentavos } from '../../../utils/transactionUtils';
+import { totalsText } from './TransactionSummary';
 import { amountKind, amountTone } from './amountTone';
 
 export const FULL_HISTORY_SHOWN = 50;
@@ -103,6 +104,9 @@ export function FullHistorySearch({ ref, loadAll, applyFilter, onEdit, loadedCou
               ? 'Em todo o histórico: 1 lançamento com este filtro.'
               : `Em todo o histórico: ${results.length} lançamentos com este filtro.`}
         </p>
+        {results.length > 0 && (
+          <p className="order-last basis-full text-sm font-medium text-quantum-fg">{totalsText(results)}</p>
+        )}
         <button
           type="button"
           onClick={() => setState({ status: 'idle' })}

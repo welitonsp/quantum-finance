@@ -647,6 +647,7 @@ export function TransactionToolbar({
                     className="input-quantum pl-9 py-2 text-xs appearance-none"
                   >
                     <option value="date">Agrupar por Data</option>
+                    <option value="month">Agrupar por Mês</option>
                     <option value="category">Agrupar por Categoria</option>
                     <option value="none">Sem Agrupamento</option>
                   </select>
