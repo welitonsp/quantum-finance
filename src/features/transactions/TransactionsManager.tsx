@@ -32,7 +32,8 @@ import { useTransactionSelection } from './hooks/useTransactionSelection';
 import { TransactionToolbar } from './components/TransactionToolbar';
 import { FullHistorySearch, type FullHistorySearchHandle } from './components/FullHistorySearch';
 import { MAX_SAVED_FILTERS, SavedFilters, type SavedFilter } from './components/SavedFilters';
-import { TransactionSummaryBar } from './components/TransactionSummaryBar';
+import { TransactionSelectionBar } from './components/TransactionSelectionBar';
+import { TransactionSummary, totalsText } from './components/TransactionSummary';
 import { TransactionBulkActions } from './components/TransactionBulkActions';
 import { TransactionList } from './components/TransactionList';
 
@@ -207,12 +208,13 @@ export default function TransactionsManager({
 
   // O filtro da lista só olha o período da tela. Quando ele não acha nada ali
   // (ou acha pouco), conta quantos lançamentos de fora do período ele acharia.
-  const outsideMatches = useMemo(
+  const outsideResults = useMemo(
     () => (outsidePeriod && activeFilters.length > 0
-      ? filterTransactions(outsidePeriod.transactions).length
-      : 0),
+      ? filterTransactions(outsidePeriod.transactions)
+      : []),
     [outsidePeriod, activeFilters.length, filterTransactions],
   );
+  const outsideMatches = outsideResults.length;
 
   // ── Seleção e ações em lote (hook extraído) ───────────────────────────────
   const {
@@ -404,9 +406,19 @@ export default function TransactionsManager({
         {selected.size > 0
           ? `${selected.size} ${selected.size === 1 ? 'selecionada' : 'selecionadas'}`
           : activeFilters.length > 0 && !invalid && filtered.length > 0
-            ? `${filtered.length} ${filtered.length === 1 ? 'lançamento encontrado' : 'lançamentos encontrados'}`
+            ? `${filtered.length} ${filtered.length === 1 ? 'lançamento encontrado' : 'lançamentos encontrados'}. ${totalsText(filtered)}`
             : ''}
       </p>
+
+      {/* ═══ TOTAIS DO PERÍODO OU DO FILTRO ══════════════════════════════════ */}
+      {/* Acima da busca: abaixo dela cairiam fora da tela no celular e no notebook. */}
+      {!invalid && <TransactionSummary
+        filtered={filtered}
+        totals={stats}
+        periodTransactions={transactions}
+        isFiltered={activeFilters.length > 0}
+        partial={hasMoreTransactions}
+      />}
 
       {/* ═══ BARRA DE FILTROS ═══════════════════════════════════════════════ */}
       <TransactionToolbar
@@ -487,6 +499,7 @@ export default function TransactionsManager({
             {outsideMatches === 1
               ? 'Há 1 lançamento com este filtro em outros meses.'
               : `Há ${outsideMatches} lançamentos com este filtro em outros meses.`}
+            <span className="block text-sm font-medium text-quantum-fg">{totalsText(outsideResults)}</span>
           </p>
           <button
             type="button"
@@ -532,16 +545,13 @@ export default function TransactionsManager({
         </div>
       )}
 
-      {/* ═══ STATS BAR ══════════════════════════════════════════════════════ */}
-      <TransactionSummaryBar
-        stats={stats}
+      {/* ═══ SELEÇÃO ════════════════════════════════════════════════════════ */}
+      <TransactionSelectionBar
         filtered={filtered}
         selected={selected}
         allFilteredSelected={allFilteredSelected}
         someSelected={someSelected}
         filterCat={filterCat}
-        loadedCount={loadedCount}
-        isFiltered={activeFilters.length > 0}
         onSelectAll={selectAll}
         onClearSelected={clearSelected}
         onSelectByType={selectByType}

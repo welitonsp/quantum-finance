@@ -18,14 +18,14 @@ import {
   calculateTransactionTotalsCents,
   buildTransactionGroup,
   getDateLabel,
-
+  getMonthLabel,
   type Group,
 } from '../transactionGroupUtils';
 
 // ─── Tipos públicos ───────────────────────────────────────────────────────────
 
 export type SortBy                  = 'date_desc' | 'date_asc' | 'value_desc' | 'value_asc' | 'cat';
-export type GroupByOption           = 'date' | 'category' | 'none';
+export type GroupByOption           = 'date' | 'month' | 'category' | 'none';
 export type FilterType              = 'all' | 'entrada' | 'saida' | 'transferencia';
 export type ReconciliationStatusFilter = 'all' | 'reconciled' | 'unreconciled';
 export type RiskFilter = 'all' | 'elevated' | 'anomalous';
@@ -246,6 +246,8 @@ export function useTransactionFilters(
     filtered.forEach(tx => {
       const key = groupBy === 'date'
         ? (tx.date ?? 'sem-data')
+        : groupBy === 'month'
+        ? ((tx.date ?? '').slice(0, 7) || 'sem-data')
         : (tx.category ?? 'Outros');
       if (!map.has(key)) map.set(key, []);
       map.get(key)!.push(tx);
@@ -255,7 +257,7 @@ export function useTransactionFilters(
     const keys = [...map.keys()];
     return keys.map(k => buildTransactionGroup(
       k,
-      groupBy === 'date' ? getDateLabel(k) : k,
+      groupBy === 'date' ? getDateLabel(k) : groupBy === 'month' ? getMonthLabel(k) : k,
       map.get(k)!,
     ));
   }, [filtered, groupBy]);

@@ -9,6 +9,7 @@ import {
   isCardPixBridge,
   isCardRefund,
   isInvestmentMovement,
+  isTransfer,
 } from '../../utils/transactionUtils';
 
 // ─── Tipos exportados ─────────────────────────────────────────────────────────
@@ -61,6 +62,27 @@ export function calculateTransactionTotalsCents(transactions: TransactionTotalSo
   return { totalInCents, totalOutCents, investedCents, netCents: totalInCents - totalOutCents - investedCents };
 }
 
+/**
+ * O que aparece na lista e os totais ignoram de propósito: transferência entre
+ * contas próprias e o par do Pix pago com o cartão. A tela avisa, para a conta
+ * de quem soma a lista à mão fechar.
+ */
+export function notSummed(transactions: TransactionTotalSource[]) {
+  const transfers = { count: 0, cents: 0 };
+  const cardPix = { count: 0 };
+  transactions.forEach(tx => {
+    // Mesma ordem de calculateTransactionTotalsCents: investimento já tem linha própria.
+    if (isTransfer(tx.type)) {
+      transfers.count += 1;
+      transfers.cents += getTransactionAbsCentavos(tx);
+    } else if (
+      !isInvestmentMovement({ type: tx.type, category: tx.category ?? '', description: tx.description ?? '' })
+      && isCardPixBridge(tx)
+    ) cardPix.count += 1;
+  });
+  return { transfers, cardPix };
+}
+
 export function calculateTransactionTotals(transactions: TransactionTotalSource[]) {
   const totals = calculateTransactionTotalsCents(transactions);
 
@@ -92,6 +114,12 @@ export function getDateLabel(dateStr: string): string {
   if (diff ===  1) return 'Ontem';
   if (diff === -1) return 'Amanhã';
   return d.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' });
+}
+
+/** «2026-11» → «novembro de 2026». */
+export function getMonthLabel(month: string): string {
+  if (!/^\d{4}-\d{2}$/.test(month)) return 'Sem Data';
+  return new Date(`${month}-15T12:00:00`).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
 }
 
 export function formatDateShort(dateStr: string | undefined): string {

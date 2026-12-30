@@ -54,9 +54,9 @@ async function typeValue(field: 'Valor mínimo' | 'Valor máximo', value: string
 }
 
 // Linhas que saem da lista ficam um instante no DOM (animação de saída); o
-// contador da lista é a referência de quantos o filtro achou.
-const resultCount = (n: number) => screen.getByText((_, el) =>
-  el?.tagName === 'SPAN' && el.textContent === `${n} ${n === 1 ? 'lançamento' : 'lançamentos'} na lista`);
+// contador dos totais é a referência de quantos o filtro achou.
+const resultCount = (n: number) => within(screen.getByRole('region', { name: /^(Resumo do período|Resultado do filtro)$/ })).getByText((_, el) =>
+  el?.tagName === 'SPAN' && el.textContent === `${n} ${n === 1 ? 'lançamento' : 'lançamentos'}`);
 const shownIds = () => all.map(t => t.id).filter(id => screen.queryByText(`Lançamento ${id}`));
 
 beforeEach(() => {

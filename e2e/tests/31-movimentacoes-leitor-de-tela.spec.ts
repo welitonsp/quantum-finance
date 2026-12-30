@@ -31,10 +31,12 @@ test('percorre a lista, busca, edita, vê o histórico e apaga só com o teclado
   await expect(row).toContainText('Saída de');
   await expect(main.getByRole('listitem').filter({ hasText: 'Salário fictício' })).toContainText('Entrada de');
 
-  // Busca: o total encontrado é anunciado.
+  // Busca: a quantidade encontrada e os totais são anunciados.
   await page.keyboard.press('Alt+f');
   await page.keyboard.type('padaria');
-  await expect(main.getByText('1 lançamento encontrado', { exact: true })).toBeAttached();
+  await expect(main.locator('[aria-live="polite"]').filter({
+    hasText: /^1 lançamento encontrado\. Entradas R\$\s0,00 · Saídas R\$\s12,50 · Saldo -R\$\s12,50$/,
+  })).toHaveCount(1);
 
   // Histórico: abre com foco dentro, Tab não escapa, Esc devolve o foco.
   const history = row.getByRole('button', { name: 'Ver histórico da movimentação Padaria fictícia' });
