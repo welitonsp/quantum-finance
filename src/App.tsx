@@ -25,6 +25,7 @@ import { todayLocalISO } from './shared/lib/txDate';
 import { useDebts } from './hooks/useDebts';
 import { sumAssetsCents, useAssets } from './hooks/useAssets';
 import { getAccountsLiabilitiesCoverage } from './features/transactions/accountsNetWorth';
+import type { DebtSources } from './features/bills/useMonthlyDebts';
 import type { CardDebtsStatus } from './features/debts/CardDebtsSection';
 import { cardsWithConfirmedPayments } from './features/debts/cardDebts';
 import { useAiConsent } from './hooks/useAiConsent';
@@ -211,6 +212,14 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
   const { displayedTransactions, moduleBalances, categoryData, topExpensesData, allTransactions } =
     useFinancialData(transactions, activeModule, currentMonth, currentYear, accounts, categories,
       (totalFaturaCents + debtsRemainingCents) as Centavos, serverTotals, unassignedCashCents);
+  // Quanto já deve em cada mês (Hoje e Contas a pagar): só soma com tudo confirmado.
+  const [billsView, setBillsView] = useState<'mes' | 'meses'>('mes');
+  const debtSources = useMemo((): DebtSources => ({
+    status: historyCoverage === 'loading' || recurringLoading || debtsLoading || creditCardsLoading ? 'loading'
+      : historyCoverage === 'complete' && !recurringError && recurringReady === true && !debtsError && debtsReady === true && creditCardsReady ? 'ready' : 'unavailable',
+    tasks: recurringTasks, debts, cards: creditCards, transactions: allTransactions,
+  }), [historyCoverage, recurringLoading, recurringError, recurringReady, debtsLoading, debtsError, debtsReady,
+    creditCardsLoading, creditCardsReady, recurringTasks, debts, creditCards, allTransactions]);
   const overallBalance = moduleBalances?.geral?.saldo;
   const simulationStartingBalanceCents =
     typeof overallBalance === 'number' && Number.isFinite(overallBalance)
@@ -449,6 +458,8 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                     historyLoadingMore={isLoadingMore}
                     onBatchImport={handleImport}
                     userRules={userCategoryRules}
+                    debtSources={debtSources}
+                    onOpenMonthlyDebt={() => setBillsView('meses')}
                     onLoadMoreHistory={loadMoreTransactions}
                     monthlyTotalsStatus={
                       (activeModule !== 'geral' || !serverTotals)
@@ -485,7 +496,8 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                       />
                     )}
                     {renderedPage === 'contas-a-pagar' && (
-                      <BillsPage uid={safeUID} accounts={accounts} creditCards={creditCards} transactions={allTransactions} onOpenCards={() => setCurrentPage('cards')} />
+                      <BillsPage uid={safeUID} accounts={accounts} creditCards={creditCards} transactions={allTransactions} onOpenCards={() => setCurrentPage('cards')}
+                        debtSources={debtSources} initialView={billsView} onLeave={() => setBillsView('mes')} />
                     )}
                     {renderedPage === 'history'   && (
                       <HistoryPage

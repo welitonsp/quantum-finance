@@ -61,7 +61,7 @@ vi.mock('../hooks/useFinancialMetrics', () => ({
 }));
 
 // Avisos que leem o banco direto têm testes próprios.
-vi.mock('../features/bills/OverdueBillsNotice', () => ({ OverdueBillsNotice: () => null }));
+vi.mock('../features/bills/HomeBills', () => ({ HomeBills: () => null }));
 vi.mock('../features/home/MonthCloseNotice', () => ({ MonthCloseNotice: () => null }));
 vi.mock('../hooks/useScoreHistory', () => ({
   useScoreHistory: (...args: unknown[]) => mockScoreHistory(...args),

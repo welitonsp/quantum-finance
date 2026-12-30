@@ -1,10 +1,9 @@
 import { AlertTriangle, ChevronRight } from 'lucide-react';
-import { countLabel, groupBills, sumBills } from './bills';
-import { useBills } from './useBills';
+import { countLabel, groupBills, sumBills, type Bill } from './bills';
 
 /** Aviso na tela Hoje, só quando há conta atrasada. */
-export function OverdueBillsNotice({ uid, onOpen }: { uid: string; onOpen: () => void }) {
-  const { late } = groupBills(useBills(uid).bills);
+export function OverdueBillsNotice({ bills, onOpen }: { bills: readonly Bill[]; onOpen: () => void }) {
+  const { late } = groupBills(bills);
   if (late.length === 0) return null;
   return (
     <button type="button" onClick={onOpen}
