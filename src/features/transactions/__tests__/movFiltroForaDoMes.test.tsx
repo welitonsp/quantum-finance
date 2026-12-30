@@ -174,3 +174,20 @@ describe('Movimentações — busca por valor na caixa de pesquisa', () => {
     expect(input).toHaveAccessibleDescription(/valor exato como 250,00/);
   });
 });
+
+describe('Movimentações — quem usou o cartão em qualquer período', () => {
+  it('a compra do SMS mantém o nome quando a fatura que o informa está fora do período', async () => {
+    const fatura = tx('fatura', '2025-11-10', 1_000, { cardId: 'c1', cardFinal: '1111', cardHolder: 'FULANA DE TAL' });
+    const sms = tx('sms', '2026-12-02', 2_000, { cardId: 'c1', cardFinal: '1111' });
+    render(
+      <HistoryPage
+        transactions={[sms]} allTransactions={[sms, tx('outra', '2026-12-03', 3_000), fatura]} currentMonth={12} currentYear={2026}
+        loading={false} onEdit={vi.fn()} onDeleteRequest={vi.fn()} onBatchDelete={vi.fn().mockResolvedValue(undefined)} categories={[]}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Ano inteiro' }));
+    await waitFor(() => expect(resultCount(2)).toBeInTheDocument());
+    fireEvent.change(screen.getByLabelText('Quem usou o cartão'), { target: { value: 'fulana de tal' } });
+    await waitFor(() => expect(resultCount(1)).toBeInTheDocument());
+  });
+});

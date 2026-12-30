@@ -1,6 +1,6 @@
 import { SOURCE_VALUES, transactionCreateSchema, type FinancialSource } from '../schemas/financialSchemas';
 import { absCentavos, toCentavos, type Centavos, type MoneyInput } from '../types/money';
-import type { Transaction } from '../types/transaction';
+import type { CardChannel, Transaction } from '../types/transaction';
 import { canonicalizeTransactionType } from '../../utils/transactionUtils';
 
 export interface ImportOccurrence {
@@ -20,6 +20,9 @@ export interface LedgerImportInput extends ImportOccurrence {
   account?: string;
   accountId?: string;
   cardId?: string;
+  cardFinal?: string;
+  cardHolder?: string;
+  cardChannel?: CardChannel;
   tags?: string[];
   isRecurring?: boolean;
 }
@@ -37,6 +40,9 @@ export interface NormalizedLedgerTransaction {
   account?: string;
   accountId?: string;
   cardId?: string;
+  cardFinal?: string;
+  cardHolder?: string;
+  cardChannel?: CardChannel;
   tags: string[];
   isRecurring: boolean;
 }
@@ -141,6 +147,10 @@ export function normalizeImportTransaction(input: LedgerImportInput): Normalized
   if (input.account) payload.account = input.account;
   if (input.accountId) payload.accountId = input.accountId;
   if (input.cardId) payload.cardId = input.cardId;
+  // Quem comprou e como: fora da identidade da importação (reimportar não duplica).
+  if (input.cardFinal) payload.cardFinal = input.cardFinal;
+  if (input.cardHolder) payload.cardHolder = input.cardHolder;
+  if (input.cardChannel) payload.cardChannel = input.cardChannel;
 
   const result = transactionCreateSchema.safeParse(payload);
   return result.success ? payload : null;
@@ -162,6 +172,9 @@ export function transactionToLedgerInput(tx: Partial<Transaction> & ImportOccurr
   if (tx.account !== undefined) input.account = tx.account;
   if (tx.accountId !== undefined) input.accountId = tx.accountId;
   if (tx.cardId !== undefined) input.cardId = tx.cardId;
+  if (tx.cardFinal !== undefined) input.cardFinal = tx.cardFinal;
+  if (tx.cardHolder !== undefined) input.cardHolder = tx.cardHolder;
+  if (tx.cardChannel !== undefined) input.cardChannel = tx.cardChannel;
   if (tx.tags !== undefined) input.tags = tx.tags;
   if (tx.isRecurring !== undefined) input.isRecurring = tx.isRecurring;
   return input;

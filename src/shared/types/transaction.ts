@@ -11,6 +11,9 @@ export type TransactionType = CanonicalTransactionType | LegacyTransactionType;
 export type ReconciliationStatus = 'reconciled';
 export type ReconciliationSource = 'import';
 
+/** Como a compra foi paga, pelo símbolo impresso na fatura do cartão. */
+export type CardChannel = 'carteira_digital' | 'virtual' | 'cartao_senha';
+
 export interface Transaction {
   id: string;
   description: string;
@@ -25,6 +28,12 @@ export interface Transaction {
   account?: string;
   accountId?: string;
   cardId?: string;
+  /** Final do cartão (físico, virtual ou adicional) que fez a compra, como na fatura. */
+  cardFinal?: string;
+  /** Nome impresso na fatura para esse final: quem usou o cartão. */
+  cardHolder?: string;
+  /** Ausente quando a fatura não traz símbolo ao lado da compra. */
+  cardChannel?: CardChannel;
   /** Conta de origem em transferências. Ausente em transações normais. */
   fromAccountId?: string;
   /** Conta de destino em transferências (accountId de conta ou id de cartão). */

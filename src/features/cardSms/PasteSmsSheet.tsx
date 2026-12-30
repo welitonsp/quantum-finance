@@ -112,6 +112,7 @@ export function PasteSmsSheet({ uid, cards, transactions, onClose }: Props) {
         source: 'manual',
         fitId: purchase.fitId,
         cardId: card.id,
+        ...(purchase.cardFinal ? { cardFinal: purchase.cardFinal } : {}),
       })));
       const left = selected.length - result.added;
       if (result.added > 0) toast.success(`${plural(result.added)} no cartão ${card.name}.`);

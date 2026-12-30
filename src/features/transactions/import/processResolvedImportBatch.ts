@@ -67,6 +67,9 @@ export async function processResolvedImportBatch(
     if (parsedData.account     !== undefined) validData.account     = parsedData.account;
     if (parsedData.accountId   !== undefined) validData.accountId   = parsedData.accountId;
     if (parsedData.cardId      !== undefined) validData.cardId      = parsedData.cardId;
+    if (parsedData.cardFinal   !== undefined) validData.cardFinal   = parsedData.cardFinal;
+    if (parsedData.cardHolder  !== undefined) validData.cardHolder  = parsedData.cardHolder;
+    if (parsedData.cardChannel !== undefined) validData.cardChannel = parsedData.cardChannel;
     if (parsedData.paidInvoiceMonth !== undefined) validData.paidInvoiceMonth = parsedData.paidInvoiceMonth;
     if (parsedData.fitId       !== undefined) validData.fitId       = parsedData.fitId;
     if (parsedData.tags        !== undefined) validData.tags        = parsedData.tags;

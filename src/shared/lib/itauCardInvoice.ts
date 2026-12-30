@@ -11,6 +11,8 @@
 
 import type { AllowedCategory } from '../schemas/financialSchemas';
 import type { Centavos } from '../types/money';
+import type { CardChannel } from '../types/transaction';
+import { takePurchaseMark } from './itauPurchaseMarks';
 
 export interface PdfTextItem { str: string; x: number; y: number }
 export interface PdfTextPage { items: readonly PdfTextItem[] }
@@ -30,6 +32,10 @@ export interface ItauInvoiceRow {
   bankCategory: AllowedCategory | null;
   /** Final do cartão (físico, virtual ou adicional) que fez a compra. */
   cardFinal: string | null;
+  /** Nome impresso no bloco desse final. */
+  cardHolder: string | null;
+  /** Símbolo ao lado da data; null quando a fatura não traz nenhum. */
+  cardChannel: CardChannel | null;
 }
 
 export interface ItauInvoiceMeta {
@@ -130,7 +136,7 @@ const TX = /^(\d{2})\/(\d{2})\s+(.+?)\s+(-\s*)?(\d{1,3}(?:\.\d{3})*,\d{2})(?:\s+
 const CATEGORY_LINE = /^([A-ZÀ-Ý][A-ZÀ-Ý ]*?)\s*\.(.*)$/;
 const INSTALLMENT_TAIL = /\s*(\d{2}\/\d{2})$/;
 const SUBTOTAL = /^Lançamentos no cartão \(final (\d{4})\)/i;
-const HOLDER = /\(final (\d{4})\)\s*$/i;
+const HOLDER = /^(.*?)\s*\(final (\d{4})\)\s*$/i;
 
 function iso(day: string, month: string, due: string | null): string | null {
   const d = Number(day), m = Number(month);
@@ -169,11 +175,13 @@ export function parseItauCardInvoice(pages: readonly PdfTextPage[]): ItauInvoice
   const rows: ItauInvoiceRow[] = [];
   let section: 'compras' | 'servicos' | 'internacional' | 'futuras' | null = null;
   let card: string | null = null;
+  let person: string | null = null;
   let pending: ItauInvoiceRow | null = null;
   let futureInstallmentsSkipped = 0;
 
   for (const page of pages) {
-    for (const line of itauPageLines(page)) {
+    for (const marked of itauPageLines(page)) {
+      const { channel, text: line } = takePurchaseMark(marked);
       const low = line.toLowerCase();
       if (low.startsWith(HEADER)) { section = 'compras'; pending = null; continue; }
       if (low.startsWith('lançamentos: produtos e serviços')) { section = 'servicos'; pending = null; continue; }
@@ -185,7 +193,7 @@ export function parseItauCardInvoice(pages: readonly PdfTextPage[]): ItauInvoice
 
       if (SUBTOTAL.test(line) || /^lançamentos produtos e serviços/i.test(line)) { pending = null; continue; }
       const holder = HOLDER.exec(line);
-      if (holder && !TX.test(line)) { card = holder[1] ?? null; pending = null; continue; }
+      if (holder && !TX.test(line)) { person = holder[1] || null; card = holder[2] ?? null; pending = null; continue; }
 
       if (section === 'internacional') {
         const iof = /^Repasse de IOF em R\$\s*([\d.]+,\d{2})$/i.exec(line);
@@ -194,6 +202,7 @@ export function parseItauCardInvoice(pages: readonly PdfTextPage[]): ItauInvoice
           rows.push({
             date: last.date, description: 'IOF COMPRA INTERNACIONAL', cents: brlToCents(iof[1]),
             kind: 'iof', installment: null, bankCategory: 'Tarifas Bancárias', cardFinal: last.cardFinal,
+            cardHolder: last.cardHolder, cardChannel: last.cardChannel,
           });
           continue;
         }
@@ -218,6 +227,8 @@ export function parseItauCardInvoice(pages: readonly PdfTextPage[]): ItauInvoice
           installment,
           bankCategory: null,
           cardFinal: section === 'servicos' ? null : card,
+          cardHolder: section === 'servicos' ? null : person,
+          cardChannel: section === 'servicos' ? null : channel,
         };
         rows.push(row);
         pending = section === 'compras' || section === 'internacional' ? row : null;
@@ -271,6 +282,9 @@ export interface ItauParsedRow {
   source: 'pdf';
   /** Categoria do banco, usada depois das regras e do dicionário do app. */
   _bankCategory?: string;
+  cardFinal?: string;
+  cardHolder?: string;
+  cardChannel?: CardChannel;
 }
 
 const CREDIT_WORD = /\b(ESTORNO|CASHBACK|REEMBOLSO|DEVOLUCAO)\b/;
@@ -297,6 +311,9 @@ export function itauInvoiceToParsedRows(invoice: ItauInvoice, source: 'pdf' = 'p
       source,
     };
     if (r.bankCategory) row._bankCategory = r.bankCategory;
+    if (r.cardFinal) row.cardFinal = r.cardFinal;
+    if (r.cardHolder) row.cardHolder = r.cardHolder.slice(0, 80);
+    if (r.cardChannel) row.cardChannel = r.cardChannel;
     return row;
   });
 }

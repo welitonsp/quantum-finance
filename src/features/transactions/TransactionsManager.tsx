@@ -27,7 +27,8 @@ import {
   useTransactionFilters, whereAccount, whereCard,
 } from './hooks/useTransactionFilters';
 import type { WhereOption } from './components/TransactionToolbar';
-import { TransactionNamesContext } from './components/TransactionRow';
+import { cardPeople } from '../../lib/cardPeople';
+import { CardPeopleContext, TransactionNamesContext } from './components/TransactionRow';
 import { useTransactionSelection } from './hooks/useTransactionSelection';
 import { TransactionToolbar } from './components/TransactionToolbar';
 import { FullHistorySearch, type FullHistorySearchHandle } from './components/FullHistorySearch';
@@ -71,6 +72,8 @@ interface Props {
    * avisa quantos deles o mesmo filtro encontraria e oferece ver todo o período.
    */
   outsidePeriod?: { label: string; transactions: Transaction[]; onShowAll: () => void };
+  /** Tudo o que já foi carregado, em qualquer período: é daqui que sai o nome de cada final de cartão. */
+  loadedTransactions?: Transaction[];
   // ── Recorrentes (para alertas de assinaturas) ────────────────────────────
   recurringTasks?: import('../../shared/types/transaction').RecurringTask[];
   /** Cartões do usuário: nomes para o filtro "Onde" e o selo de cada linha. */
@@ -104,6 +107,7 @@ export default function TransactionsManager({
   recurringTasks = [],
   fullHistoryScope,
   outsidePeriod,
+  loadedTransactions,
   cards = NO_CARDS,
 }: Props) {
   const effectiveUid = uid ?? '';
@@ -141,6 +145,8 @@ export default function TransactionsManager({
 
   const isServerCategoryActive = serverCategoryFilter.trim().length > 0;
 
+  const allPeople = useMemo(() => cardPeople(loadedTransactions ?? transactions), [loadedTransactions, transactions]);
+
   // ── Filtros e dados derivados (hook extraído) ─────────────────────────────
   const {
     search,    setSearch,
@@ -156,6 +162,7 @@ export default function TransactionsManager({
     filterReconciliationStatus, setFilterReconciliationStatus,
     filterRisk, setFilterRisk,
     filterWhere, setFilterWhere,
+    people, filterPerson, setFilterPerson, filterPayWay, setFilterPayWay,
     categoryOptions,
     filtered,
     groups,
@@ -170,7 +177,7 @@ export default function TransactionsManager({
     invalid,
     snapshot,
     applySnapshot,
-  } = useTransactionFilters(transactions, categories, searchNames);
+  } = useTransactionFilters(transactions, categories, searchNames, undefined, allPeople);
 
   // MOV01: exportação completa = histórico inteiro com o mesmo filtro da tela,
   // inclusive a categoria aplicada no servidor (nunca itens de outro filtro).
@@ -295,7 +302,7 @@ export default function TransactionsManager({
   useEffect(() => {
     setSelected(new Set());
     setBatchAction(null);
-  }, [search, filterType, filterCat, dateFrom, dateTo, valueMin, valueMax, filterOrigin, filterReconciliationStatus, filterRisk, filterWhere]);
+  }, [search, filterType, filterCat, dateFrom, dateTo, valueMin, valueMax, filterOrigin, filterReconciliationStatus, filterRisk, filterWhere, filterPerson, filterPayWay]);
 
   // eslint-disable-next-line react-hooks/incompatible-library
   const rowVirtualizer = useVirtualizer({
@@ -454,6 +461,11 @@ export default function TransactionsManager({
         filterWhere={filterWhere}
         setFilterWhere={setFilterWhere}
         whereOptions={whereOptions}
+        people={people.people}
+        filterPerson={filterPerson}
+        setFilterPerson={setFilterPerson}
+        filterPayWay={filterPayWay}
+        setFilterPayWay={setFilterPayWay}
         serverCategoryFilter={serverCategoryFilter}
         onServerCategoryFilter={onServerCategoryFilter}
         activeFilters={activeFilters}
@@ -626,6 +638,7 @@ export default function TransactionsManager({
 
       {/* ═══ LISTA DE TRANSAÇÕES ════════════════════════════════════════════ */}
       <TransactionNamesContext.Provider value={searchNames}>
+      <CardPeopleContext.Provider value={people}>
       <TransactionList
         filtered={filtered}
         groups={groups}
@@ -647,6 +660,7 @@ export default function TransactionsManager({
         onLoadMore={loadMoreTransactions ?? (() => Promise.resolve())}
         {...(canSearchFullHistory ? { onSearchFullHistory: () => fullHistorySearch.current?.run() } : {})}
       />
+      </CardPeopleContext.Provider>
       </TransactionNamesContext.Provider>
     </div>
   );
