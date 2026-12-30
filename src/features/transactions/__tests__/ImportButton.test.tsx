@@ -225,7 +225,7 @@ describe('ImportButton — acessibilidade da drop zone', () => {
 });
 
 describe('ImportButton — confirmação do pagamento de fatura', () => {
-  it.each([false, true])('só grava o vínculo com confirmação explícita (%s)', async (confirm) => {
+  it.each([false, true])('sem valor igual ao de uma fatura, só liga com escolha explícita (%s)', async (confirm) => {
     const card = { id: 'c1', name: 'Cartão teste', closingDay: 5, dueDay: 12, limit: 50000, active: true };
     cardsMock.mockReturnValue([card]);
     const row = { id: 'pagamento', description: 'PAGTO FATURA', value_cents: 5000, type: 'saida', category: 'Outros', date: '2026-12-29', source: 'csv' };
@@ -257,6 +257,49 @@ describe('ImportButton — confirmação do pagamento de fatura', () => {
       expect(saved).not.toHaveProperty('paidInvoiceMonth');
       expect(saved).not.toHaveProperty('cardId');
     }
+  });
+});
+
+describe('ImportButton — baixa da fatura pelo extrato', () => {
+  const card = { id: 'c-pers', name: 'PERSONALITE', closingDay: 29, dueDay: 5, limit: 11889700, active: true };
+  const row = { id: 'pagamento', description: 'FATURA PAGA Personnalite', value_cents: 606042, type: 'saida', category: 'Outros', date: '2026-12-30', source: 'ofx' };
+  const compras = [
+    { ...row, id: 'c1', description: 'Mercado', value_cents: 400000, date: '2026-12-01', cardId: 'c-pers' },
+    { ...row, id: 'c2', description: 'Posto', value_cents: 206042, date: '2026-12-20', cardId: 'c-pers' },
+  ] as Transaction[];
+
+  async function openPreview(onImport: ReturnType<typeof vi.fn<() => Promise<{ added: number; duplicates: number }>>>) {
+    cardsMock.mockReturnValue([card]);
+    parseMock.mockResolvedValue([{ ...row }]);
+    render(<ImportButton uid="uid-test" existingTransactions={compras} onImportTransactions={onImport} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Importar arquivo de extrato' }));
+    fireEvent.drop(screen.getByRole('button', { name: 'Importar arquivo de extrato bancário' }), {
+      dataTransfer: { files: [new File(['relatório fictício'], 'ficticio.csv', { type: 'text/csv' })] },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Conferir extrato' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Revisar vínculos' }));
+  }
+
+  it('valor igual ao da fatura: já vem ligado e grava a baixa', async () => {
+    const onImport = vi.fn().mockResolvedValue({ added: 1, duplicates: 0 });
+    await openPreview(onImport);
+    expect(screen.getByRole('combobox', { name: /FATURA PAGA/ })).not.toHaveValue('');
+    expect(screen.getByText(/Reconhecido pelo valor/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Importar 1 transação' }));
+    await waitFor(() => expect(onImport).toHaveBeenCalledOnce());
+    expect(onImport.mock.calls[0]?.[0]?.[0]).toMatchObject({ cardId: 'c-pers', paidInvoiceMonth: '2026-11', value_cents: 606042 });
+  });
+
+  it('"Não ligar a uma fatura" desfaz a escolha automática', async () => {
+    const onImport = vi.fn().mockResolvedValue({ added: 1, duplicates: 0 });
+    await openPreview(onImport);
+    fireEvent.change(screen.getByRole('combobox', { name: /FATURA PAGA/ }), { target: { value: '' } });
+    expect(screen.getByText(/Sem vínculo: entra como um gasto comum/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Importar 1 transação' }));
+    await waitFor(() => expect(onImport).toHaveBeenCalledOnce());
+    const saved = onImport.mock.calls[0]?.[0]?.[0];
+    expect(saved).not.toHaveProperty('paidInvoiceMonth');
+    expect(saved).not.toHaveProperty('cardId');
   });
 });
 
