@@ -50,10 +50,7 @@ export function categoryFitsType(
   return transactionType === undefined || fitsDirection(lookup(category), directionOf(transactionType));
 }
 
-/**
- * Categorias ativas que servem para todos os lados pedidos. Uma seleção com
- * entradas e saídas só aceita as categorias que valem para os dois lados.
- */
+/** Categorias ativas que servem para todos os lados pedidos. */
 export function categoriesForDirections<T extends TypedCategory>(
   categories: readonly T[],
   directions: Iterable<Direction>,
@@ -61,6 +58,19 @@ export function categoriesForDirections<T extends TypedCategory>(
   const wanted = [...new Set(directions)];
   return categories.filter(category =>
     category.isActive !== false && wanted.every(direction => fitsDirection(category.type, direction)));
+}
+
+/**
+ * Categorias ativas que servem para pelo menos um dos lados pedidos. É a lista da
+ * seleção com entradas e saídas: quem grava aplica cada uma só ao lado dela.
+ */
+export function categoriesForAnyDirection<T extends TypedCategory>(
+  categories: readonly T[],
+  directions: Iterable<Direction>,
+): T[] {
+  const wanted = [...new Set(directions)];
+  return categories.filter(category =>
+    category.isActive !== false && wanted.some(direction => fitsDirection(category.type, direction)));
 }
 
 /** "despesa" ou "receita", para as mensagens. */
