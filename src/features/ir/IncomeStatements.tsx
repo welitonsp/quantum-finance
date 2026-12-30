@@ -95,7 +95,7 @@ export default function IncomeStatements({ year, payers, canAdd, onUse }: {
           <p className="text-xs text-quantum-fgMuted">Leitura neste aparelho, sem envio e sem gravar. Nada muda na simulação até você usar os valores. Retirar o informe mantém os valores já aplicados.</p>
         </div>
       )}
-      <div className="grid gap-3 xl:grid-cols-2">
+      <div className="ir-statements grid min-w-0 gap-3">
         {comparisons.map(({ statement, target, rows, differences, different, equal, shared }, index) => {
           const setTarget = (value: number) => setItems(list => list.map((entry, i) => i === index ? { ...entry, target: value } : entry));
           return (

@@ -345,7 +345,6 @@ function AnnualForm({ history, prefill, onReport, onImport, uid = '', syncDepend
           current={parsed.input} inputClass={input} />}
 
       <div className="ir-layout grid items-start gap-4">
-        <div className="ir-summary min-w-0 gap-4">
           {hasRules && !result && !prefill && !visibleErrors.length && !showHighIncome && (
             <div className="ir-start relative isolate overflow-hidden rounded-2xl bg-[#103f33] p-4 text-white sm:p-6">
               <svg aria-hidden="true" viewBox="0 0 200 180" className="pointer-events-none absolute -right-4 top-0 -z-10 h-full text-[#78d9ac]/20" fill="none" stroke="currentColor">
@@ -386,29 +385,6 @@ function AnnualForm({ history, prefill, onReport, onImport, uid = '', syncDepend
             </div>
           )}
 
-          <div className="min-w-0 rounded-2xl border border-quantum-border bg-quantum-card">
-            <TaxNextSteps
-              key={expensePending > 0 ? 'despesas-pendentes' : 'despesas-conferidas'}
-              year={calendarYear}
-              hasRules={hasRules}
-              result={result}
-              input={parsed.input}
-              missingCount={new Set(missing).size}
-              detailsId={`${title}-pendencias`}
-              expensePending={expensePending}
-              expenseReviewId={`${title}-despesas`}
-              pending={partial || Boolean(prefill?.incompleteYear) || visibleErrors.length > 0}
-            />
-            <details className="border-t border-quantum-border px-4 text-sm">
-              <summary className="min-h-11 cursor-pointer py-3 font-medium">Como funciona</summary>
-              <p className="max-w-prose pb-4 leading-relaxed text-quantum-fgMuted">
-                {hasRules && `Comparamos a declaração completa e a simplificada pelas regras de ${calendarYear}. `}
-                Confira o resultado com o informe e o programa da Receita. A simulação não cria lançamentos.
-                Só a quantidade de dependentes pode ser salva na conta. As marcações do extrato valem só nesta tela. Confira data, beneficiário, comprovante e reembolsos.
-              </p>
-            </details>
-          </div>
-        </div>
         <div className="ir-fields grid min-w-0 gap-4">
           <div className="ir-primary grid min-w-0 items-start gap-3">
             <Step number={1} title="Renda e imposto já pago" hint="Totais do informe em reais, sem o 13º" open>
@@ -434,6 +410,28 @@ function AnnualForm({ history, prefill, onReport, onImport, uid = '', syncDepend
               {history && <FamilyReview key={reviewScope} history={history} uid={uid} year={calendarYear}
                 dependents={depCount} onPending={reportExpenseReview} payrollHealth={prefill?.input.healthCents ?? 0} {...(hasRules ? { onConfirmed: applyBankReview } : {})} />}
             </Step>
+            <div className="ir-summary min-w-0 rounded-2xl border border-quantum-border bg-quantum-card">
+              <TaxNextSteps
+                key={expensePending > 0 ? 'despesas-pendentes' : 'despesas-conferidas'}
+                year={calendarYear}
+                hasRules={hasRules}
+                result={result}
+                input={parsed.input}
+                missingCount={new Set(missing).size}
+                detailsId={`${title}-pendencias`}
+                expensePending={expensePending}
+                expenseReviewId={`${title}-despesas`}
+                pending={partial || Boolean(prefill?.incompleteYear) || visibleErrors.length > 0}
+              />
+              <details className="border-t border-quantum-border px-4 text-sm">
+                <summary className="min-h-11 cursor-pointer py-3 font-medium">Como funciona</summary>
+                <p className="max-w-prose pb-4 leading-relaxed text-quantum-fgMuted">
+                  {hasRules && `Comparamos a declaração completa e a simplificada pelas regras de ${calendarYear}. `}
+                  Confira o resultado com o informe e o programa da Receita. A simulação não cria lançamentos.
+                  Só a quantidade de dependentes pode ser salva na conta. As marcações do extrato valem só nesta tela. Confira data, beneficiário, comprovante e reembolsos.
+                </p>
+              </details>
+            </div>
           </div>
           <Step number={3} title="Outras deduções, 13º e pagamentos antecipados" hint="Previdência complementar, pensão, educação e isenção aos 65 anos" open={optionalOpen}>
             <p className="mt-2 text-sm text-quantum-fgMuted">{calendarYear >= 2026 ? 'Outros rendimentos e o 13º só contam para a tributação mínima de altas rendas, acima de R$ 600.000,00 no ano.' : 'Outros rendimentos e o 13º não mudam o ajuste anual.'} Não repita valores incluídos nos tributáveis.{extraPayers.length > 0 && ' O 13º abaixo é só da Fonte 1.'}</p>

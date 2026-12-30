@@ -121,9 +121,9 @@ export function AnnualOverview({ payroll, format, present }: {
 
   return <section aria-labelledby={titleId} className="space-y-4">
     <div className="space-y-1">
-      <h3 id={titleId} className="text-xl font-semibold tracking-tight">Visão anual · {payroll.year}</h3>
+      <h3 id={titleId} className={present ? 'sr-only' : 'text-xl font-semibold tracking-tight'}>Visão anual · {payroll.year}</h3>
       {present ? <p role="status" className="text-sm text-quantum-fgMuted">
-        {present.size} de 12 meses salvos. {present.size < 12 && 'Totais parciais. Meses sem registro aparecem com traço.'}
+        {present.size} de 12 meses salvos. {present.size < 12 && 'Traços indicam meses sem registro.'}
       </p> : <>
         <p role="status" className="text-sm">12 competências e total anual conferidos até o centavo.</p>
         <p className="text-sm text-quantum-fgMuted">Estes são valores da ficha, não depósitos confirmados. A prévia não salva dados nem altera o saldo.</p>

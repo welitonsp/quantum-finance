@@ -90,7 +90,7 @@ function Reader({ uid, mode, onOpenInIR, onSwitchMode }: {
       <div className="flex flex-wrap items-center justify-between gap-3">
         {browsing ? <div className="min-w-0 flex-1 basis-36 space-y-1">
           <h3 className="text-xl font-semibold tracking-tight sm:text-2xl">{mode === 'annual' ? 'Ficha anual' : 'Contracheque'}</h3>
-          <p className="text-sm text-quantum-fgMuted">Folhas salvas · {mode === 'annual'
+          <p className="sr-only">Folhas salvas · {mode === 'annual'
             ? 'Veja o ano por fonte pagadora.'
             : 'Cada mês salvo atualiza sua ficha anual.'}</p>
         </div> : <div className="space-y-1">

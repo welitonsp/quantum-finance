@@ -93,7 +93,7 @@ function SavedMonthOverview({ uid, current, record, prior }: {
         : <Pending status={result.status} retry={retry} />} />;
 }
 
-function SavedDetails({ uid, records, mode, sources, prior = [], onOpenInIR }: Props & { prior?: SavedMonth[]; records: SavedMonth[]; sources: number }) {
+function SavedDetails({ uid, records, mode, sources, prior = [], linked = false, onOpenInIR }: Props & { linked?: boolean; prior?: SavedMonth[]; records: SavedMonth[]; sources: number }) {
   const { result, retry } = useRequest(async signal => {
     const sheets = await loadSavedMonths(uid, records, signal);
     return mode === 'annual' ? savedYear(sheets) : sheets[0]!;
@@ -102,7 +102,7 @@ function SavedDetails({ uid, records, mode, sources, prior = [], onOpenInIR }: P
   const data = result.value;
   return 'payroll' in data
     ? <>
-      <p className="text-sm text-quantum-fgMuted">
+      <p className={linked ? 'text-sm text-quantum-fgMuted' : 'sr-only'}>
         {data.present.size} de 12 competências salvas em {data.payroll.year} · {records[0]?.label}.
         {data.present.size < 12 && ' Meses sem folha: ' + ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
           .filter((_, i) => !data.present.has(i)).join(', ') + '.'}
@@ -175,7 +175,7 @@ function LinkedYear({ uid, recordId, reference, onOpenInIR }: AnnualLinkProps) {
   if (!selected) return <p role="alert">Esta versão não está no histórico atual. Reabra a ficha anual para conferir.</p>;
   const year = result.value.filter(row => row.reference.slice(0, 4) === reference.slice(0, 4));
   const records = year.filter(row => row.source === selected.source);
-  return <SavedDetails uid={uid} records={records} mode="annual" sources={new Set(year.map(row => row.source)).size} onOpenInIR={onOpenInIR} />;
+  return <SavedDetails linked uid={uid} records={records} mode="annual" sources={new Set(year.map(row => row.source)).size} onOpenInIR={onOpenInIR} />;
 }
 
 export function SavedAnnualLink(props: AnnualLinkProps) {
