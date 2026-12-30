@@ -167,7 +167,7 @@ export function useCreditCards(uid: string, transactions: Transaction[] = []): U
   const unlinkInvoicePayment = useCallback(async (payment: Transaction): Promise<void> => {
     if (!uid) throw new Error('Usuário não autenticado.');
     if (!payment.accountId || payment.paidInvoiceMonth === undefined) throw new Error('Este pagamento não saiu de uma conta.');
-    await transactionRepo.updateTransactionWithHistory(uid, payment.id, { cardId: '', paidInvoiceMonth: null }, {
+    await transactionRepo.updateTransactionWithHistory(uid, payment.id, { cardId: null, paidInvoiceMonth: null }, {
       before: { cardId: payment.cardId },
       after: {},
       changedFields: ['cardId', 'paidInvoiceMonth'],

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Centavos } from '../shared/types/money';
 import type { Transaction } from '../shared/types/transaction';
 import { normalizeUpdatePayload } from '../shared/services/firestoreCore';
+import { toTransactionColumns } from '../shared/services/supabase/transactionRepoSupabase';
 import { linkableInvoicePayments } from './invoicePaymentLink';
 
 const invoice = { netCents: 50_000 as Centavos, dueDateISO: '2026-07-05', closingDateISO: '2026-06-29', status: 'sem-pagamento' as const };
@@ -38,5 +39,11 @@ describe('gravação do vínculo', () => {
   it('a atualização leva o cartão e a fatura', () => {
     expect(normalizeUpdatePayload({ cardId: 'c1', paidInvoiceMonth: '2026-05' })).toEqual({ cardId: 'c1', paidInvoiceMonth: '2026-05' });
     expect(() => normalizeUpdatePayload({ paidInvoiceMonth: 'maio' })).toThrow(/Atualização inválida/);
+  });
+
+  it('desfazer o vínculo leva cartão e fatura nulos até as colunas', () => {
+    const payload = normalizeUpdatePayload({ cardId: null, paidInvoiceMonth: null });
+    expect(payload).toEqual({ cardId: null, paidInvoiceMonth: null });
+    expect(toTransactionColumns(payload)).toEqual({ card_id: null, paid_invoice_month: null });
   });
 });

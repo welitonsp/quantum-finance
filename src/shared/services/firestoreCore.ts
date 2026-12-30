@@ -68,6 +68,9 @@ export const transactionWriteUpdateSchema = transactionWriteCreateSchema.partial
   .extend({
     isDeleted: z.boolean().optional(),
     deletedAt: z.unknown().optional(),
+    // null desfaz o vínculo do pagamento com a fatura (volta a ser só saída da conta).
+    cardId: z.string().trim().min(1).max(120).nullable().optional(),
+    paidInvoiceMonth: z.string().regex(/^\d{4}-\d{2}$/).nullable().optional(),
   })
   .refine(value => Object.keys(value).length > 0, 'Atualização vazia.');
 
@@ -113,7 +116,8 @@ export interface TransactionUpdateDTO {
   date?: string;
   account?: string;
   accountId?: string;
-  cardId?: string;
+  /** null tira o lançamento do cartão. */
+  cardId?: string | null;
   cardFinal?: string;
   cardHolder?: string;
   cardChannel?: CardChannel;
