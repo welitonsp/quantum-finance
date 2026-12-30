@@ -92,6 +92,14 @@ function nameTokens(name: string): string[] {
     .filter(t => t.length >= 3 && !['CARTAO', 'CARD', 'CREDITO', 'BANCO', 'VISA', 'MASTER'].includes(t));
 }
 
+/** "PERSONNALITE" e "PERSONALITE" são o mesmo nome: letra repetida não decide. */
+const collapseRepeats = (text: string) => text.replace(/([A-Z])\1+/g, '$1');
+
+export function mentionsCard(description: string, cardName: string): boolean {
+  const desc = collapseRepeats(normalize(description));
+  return nameTokens(cardName).some(t => desc.includes(collapseRepeats(t)));
+}
+
 /**
  * Para cada saída do extrato que parece pagamento de fatura, sugere o cartão.
  * Critérios, nesta ordem: valor igual ao da fatura fechada no dia do pagamento

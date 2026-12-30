@@ -49,13 +49,18 @@ export function paymentForImportedInvoice(input: {
   /** Linhas da fatura que acabaram de ser gravadas. */
   imported: readonly Transaction[];
   todayISO: string;
+  /**
+   * A descrição diz que é pagamento deste cartão? Valor e data sozinhos não
+   * bastam para ligar sem a pessoa (um aluguel pode ter o mesmo valor).
+   */
+  paysThisCard: (description: string) => boolean;
 }): Transaction | null {
-  const { cardId, closingDay, dueDay, competencia, existing, imported, todayISO } = input;
+  const { cardId, closingDay, dueDay, competencia, existing, imported, todayISO, paysThisCard } = input;
   const invoice = buildCardStatement({
     cardId, closingDay, ...(dueDay !== undefined ? { dueDay } : {}),
     transactions: [...existing, ...imported], todayISO,
   }).find(inv => inv.competencia === competencia);
   if (!invoice) return null;
-  const found = linkableInvoicePayments(invoice, existing);
+  const found = linkableInvoicePayments(invoice, existing).filter(tx => paysThisCard(tx.description ?? ''));
   return found.length === 1 ? found[0]! : null;
 }
