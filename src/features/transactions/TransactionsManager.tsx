@@ -14,7 +14,7 @@ import AuditTimeline from '../../components/AuditTimeline';
 import TransactionHistoryDrawer from '../../components/TransactionHistoryDrawer';
 import InstallmentGroupDrawer from './components/InstallmentGroupDrawer';
 import type { UserCategory } from '../../shared/schemas/categorySchemas';
-import { categoriesForDirections, directionOf, type Direction } from '../../utils/categoryDirection';
+import { categoriesForAnyDirection, categoryFitsType, categoryTypeLookup, directionOf, type Direction } from '../../utils/categoryDirection';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import {
   getUserFriendlyErrorMessage,
@@ -234,16 +234,30 @@ export default function TransactionsManager({
   );
 
   // Trava por tipo no lote: entradas só recebem categoria de receita, saídas só de
-  // despesa. Seleção com os dois lados só aceita as que valem para ambos.
+  // despesa. Seleção com os dois lados mostra todas, e a escolhida só entra nos
+  // lançamentos do tipo dela (`bulkTargetIds`).
   const bulkDirections = useMemo(() => {
     const directions = new Set<Direction>();
     for (const tx of transactions) if (selected.has(tx.id)) directions.add(directionOf(tx.type));
     return directions;
   }, [transactions, selected]);
   const bulkCategoryOptions = useMemo(
-    () => categoriesForDirections(categories, bulkDirections).map(category => category.name),
+    () => categoriesForAnyDirection(categories, bulkDirections).map(category => category.name),
     [categories, bulkDirections],
   );
+  /** Os que recebem a categoria e os que ficam de fora por serem do outro tipo. */
+  const { bulkTargetIds, bulkSkippedIds, bulkTargetDirection } = useMemo(() => {
+    const typeOf = categoryTypeLookup(categories);
+    const skipped = new Set(transactions
+      .filter(tx => selected.has(tx.id) && !categoryFitsType(newCat, tx.type, typeOf))
+      .map(tx => tx.id));
+    const categoryType = typeOf(newCat);
+    return {
+      bulkTargetIds: Array.from(selected).filter(id => !skipped.has(id)),
+      bulkSkippedIds: skipped,
+      bulkTargetDirection: skipped.size > 0 && categoryType !== undefined && categoryType !== 'ambos' ? categoryType : null,
+    };
+  }, [transactions, selected, categories, newCat]);
   const allTransactionsSelected = !searching && allLoadedSelected;
   const someSelected = selected.size > 0 && !allFilteredSelected;
   const handleSearchChange = (value: string) => {
@@ -319,7 +333,7 @@ export default function TransactionsManager({
   }, [selected, onBatchDelete, clearSelected]);
 
   const handleBatchRecategorize = useCallback(async () => {
-    const ids = Array.from(selected);
+    const ids = bulkTargetIds;
     if (!ids.length || !newCat || !onBulkUpdate) return;
     if (!bulkCategoryOptions.includes(newCat)) return;
     const loadingId = toast.loading(`A re-categorizar ${ids.length} transações...`);
@@ -375,13 +389,18 @@ export default function TransactionsManager({
         undoTimerRef.current = null;
       }, 10_000);
 
-      clearSelected();
-      setBatchAction(null);
+      // O que não é do tipo da categoria continua selecionado, para receber a dele.
+      if (bulkSkippedIds.size > 0) {
+        setSelected(new Set(bulkSkippedIds));
+      } else {
+        clearSelected();
+        setBatchAction(null);
+      }
     } catch (error) {
       logSanitizedFirebaseError('transaction_bulk_update', error);
       toast.error(getUserFriendlyErrorMessage(error, 'transaction_bulk_update'), { id: loadingId });
     }
-  }, [selected, newCat, bulkCategoryOptions, onBulkUpdate, undoLastBulkUpdate, clearBulkSnapshot, clearSelected]);
+  }, [bulkTargetIds, bulkSkippedIds, newCat, bulkCategoryOptions, onBulkUpdate, undoLastBulkUpdate, clearBulkSnapshot, clearSelected, setSelected, setBatchAction]);
 
   // MOV03: com filtro ativo e mais histórico no servidor, a lista vazia também
   // oferece a busca no histórico completo (mesma busca do aviso acima).
@@ -565,7 +584,8 @@ export default function TransactionsManager({
         filtered={filtered}
         categoryOptions={bulkCategoryOptions}
         categoryGroups={categories}
-        mixedDirections={bulkDirections.size > 1}
+        targetCount={bulkTargetIds.length}
+        targetDirection={bulkTargetDirection}
         allFilteredSelected={allFilteredSelected}
         allTransactionsSelected={allTransactionsSelected}
         canExpandSelection={!searching}
