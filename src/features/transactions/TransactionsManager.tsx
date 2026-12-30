@@ -72,6 +72,8 @@ interface Props {
    * avisa quantos deles o mesmo filtro encontraria e oferece ver todo o período.
    */
   outsidePeriod?: { label: string; transactions: Transaction[]; onShowAll: () => void };
+  /** Tudo o que já foi carregado, em qualquer período: é daqui que sai o nome de cada final de cartão. */
+  loadedTransactions?: Transaction[];
   // ── Recorrentes (para alertas de assinaturas) ────────────────────────────
   recurringTasks?: import('../../shared/types/transaction').RecurringTask[];
   /** Cartões do usuário: nomes para o filtro "Onde" e o selo de cada linha. */
@@ -105,6 +107,7 @@ export default function TransactionsManager({
   recurringTasks = [],
   fullHistoryScope,
   outsidePeriod,
+  loadedTransactions,
   cards = NO_CARDS,
 }: Props) {
   const effectiveUid = uid ?? '';
@@ -142,11 +145,7 @@ export default function TransactionsManager({
 
   const isServerCategoryActive = serverCategoryFilter.trim().length > 0;
 
-  const outsideTransactions = outsidePeriod?.transactions;
-  const allPeople = useMemo(
-    () => cardPeople(outsideTransactions ? [...transactions, ...outsideTransactions] : transactions),
-    [transactions, outsideTransactions],
-  );
+  const allPeople = useMemo(() => cardPeople(loadedTransactions ?? transactions), [loadedTransactions, transactions]);
 
   // ── Filtros e dados derivados (hook extraído) ─────────────────────────────
   const {
