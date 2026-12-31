@@ -10,6 +10,7 @@ import type {
   CreditCardWithMetrics,
 } from '../../shared/types/transaction';
 import type { Debt } from '../../hooks/useDebts';
+import { detectRecurringBills, trackedBills } from '../recurring/detectedBills';
 import { isOneOff } from '../../lib/recurringSummary';
 import { debtInstallment } from '../../lib/debtMath';
 import { projectCardInvoices, futureInvoiceDueMonth, invoiceCompetenciaForDate } from '../../lib/cardProjection';
@@ -195,14 +196,17 @@ export function gemeloData({
       fixedIncomeCents - fixedExpensesCents - debtPaymentsCents - cardCommittedCents
     ) as Centavos;
 
-    // A que acaba neste mês está na média histórica, mas não é gasto variável do futuro.
-    const endingCents = recurringTasks
-      .filter(t => t.active && !isIncome(t.type ?? '') && t.frequency !== 'anual' && !isOneOff(t) && !monthly.has(t) && scheduledDueDate(now, t))
+    // Só sai da média histórica a conta que já está nela: a em vigor (mesmo a que acaba neste
+    // mês) e a cadastrada para começar depois que já aparece no extrato. A nova soma ao gasto.
+    const seen = new Set(trackedBills(detectRecurringBills(transactions, today).bills, recurringTasks).values());
+    const historicalFixedCents = recurringTasks
+      .filter(t => t.active && !isIncome(t.type ?? '') && t.frequency !== 'anual' && !isOneOff(t)
+        && (scheduledDueDate(now, t) || (monthly.has(t) && ((t.startDate ?? '') <= today || seen.has(t)))))
       .reduce((sum, t) => sum + (t.value_cents ?? toCentavos(t.value)), 0);
 
     const discretionaryCents = Math.max(
       0,
-      historicalExpenseCents - fixedExpensesCents - endingCents - debtPaymentsCents - cardCommittedCents,
+      historicalExpenseCents - historicalFixedCents - debtPaymentsCents - cardCommittedCents,
     ) as Centavos;
 
     return {

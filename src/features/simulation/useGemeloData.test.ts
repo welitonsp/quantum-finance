@@ -2,7 +2,7 @@ import { renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { useGemeloData } from './useGemeloData';
-import type { RecurringTask } from '../../shared/types/transaction';
+import type { RecurringTask, Transaction } from '../../shared/types/transaction';
 import type { Debt } from '../../hooks/useDebts';
 import type { CreditCardWithMetrics } from '../../shared/types/transaction';
 import type { Centavos } from '../../shared/types/money';
@@ -64,6 +64,21 @@ describe('useGemeloData', () => {
     expect(result.current.fixedIncomeCents).toBe(500_000);
     expect(result.current.fixedExpensesCents).toBe(100_000);
     expect(result.current.netMonthlyCents).toBe(400_000);
+  });
+
+  it('conta nova soma ao gasto; a que já aparece no extrato só troca de lugar', () => {
+    vi.useFakeTimers({ now: new Date(2026, 11, 30, 12) });
+    const run = (transactions: Transaction[]) => renderHook(() =>
+      useGemeloData({
+        recurringTasks: [recurringTask({ description: 'Aluguel Aurora', category: 'Moradia', value_cents: cents(50_000), value: 500, startDate: '2027-01-05' })],
+        debts: [], creditCards: [], transactions,
+        historicalIncomeCents: cents(0), historicalExpenseCents: cents(100_000),
+      })).result.current;
+    const paid = ['08', '09', '10', '11', '12'].map(month => ({
+      id: month, description: 'ALUGUEL AURORA', category: 'Moradia', type: 'saida', source: 'csv', value: 500, value_cents: cents(50_000), date: `2026-${month}-05`,
+    }) as Transaction);
+    expect([run([]).fixedExpensesCents, run([]).discretionaryCents]).toEqual([50_000, 100_000]);
+    expect([run(paid).fixedExpensesCents, run(paid).discretionaryCents]).toEqual([50_000, 50_000]);
   });
 
   it('deixa de fora o consignado, que já vem descontado do salário', () => {
