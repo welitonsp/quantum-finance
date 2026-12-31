@@ -1,0 +1,10 @@
+{
+  "date": "2026-12-31",
+  "by": ["Claude"],
+  "title": "Pergunta para cadastrar contas do extrato",
+  "changes": [
+    "Hoje e Contas a pagar perguntam se você quer cadastrar uma conta que se repete todo mês no extrato.",
+    "Dá para cadastrar com um toque, mudar antes, deixar para depois ou dizer que não é conta.",
+    "Uma conta de valor parecido com a parcela de uma dívida não some mais de «Quanto já devo»."
+  ]
+}
