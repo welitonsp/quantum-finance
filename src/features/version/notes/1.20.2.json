@@ -1,12 +1,6 @@
 {
   "date": "2026-12-31",
-  "by": ["Claude"],
-  "title": "Compras: contas certas na lista, no orçamento e na escolha da loja",
-  "changes": [
-    "Ao marcar um item, você informa o preço por kg ou por unidade e o app calcula o total da quantidade.",
-    "Marcar sem preço não aparece mais como economia. Desmarcar reabre a lista, e remover um item refaz os totais.",
-    "«Onde comprar» só compara preços na mesma unidade e considera apenas o que falta comprar.",
-    "O preço estimado de uma lista não conta mais como compra feita nas sugestões e no histórico.",
-    "Cada lista entra no orçamento do mês em que está marcada, na tela e no chat. As de outros meses aparecem à parte."
-  ]
+  "by": ["ChatGPT"],
+  "title": "Hoje: alertas do mês e margem de gastos mais claros",
+  "changes": ["Vencimentos de hoje têm prioridade sobre alertas de orçamento, que agora se referem ao mês atual.", "O painel diferencia saldo sem margem de dinheiro insuficiente e não atribui toda falta de caixa aos gastos fixos."]
 }

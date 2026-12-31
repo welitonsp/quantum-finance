@@ -8,12 +8,14 @@ import { formatCurrency, formatPercent } from '../utils/formatters';
 import type { RecurringTask, CreditCardWithMetrics } from '../shared/types/transaction';
 import { nextCardMonthlyDate } from '../lib/cardCalendar';
 import { nextPendingRecurringDueDate } from '../features/simulation/recurringDueDate';
+import { todayLocalISO } from '../shared/lib/txDate';
 import type { DashboardBudgetAlert } from '../utils/dashboardUtils';
 
 type SourceStatus = 'loading' | 'unavailable' | 'ready';
 
 interface Props {
   budgetAlerts: DashboardBudgetAlert[];
+  todayISO?: string;
   budgetCoverageNotice?: string | null;
   recurringTasks: RecurringTask[];
   recurringStatus: SourceStatus;
@@ -39,15 +41,15 @@ interface ActionItem {
   descricao: string;
   urgencia: 'critica' | 'alta' | 'media';
   navTarget?: string;
+  daysUntil?: number;
+  month?: string;
   /** Presentes apenas em itens de orçamento (tipo 'orcamento') para a barra de progresso. */
   percentUsed?: number;
   spentCents?: number;
   limitCents?: number;
 }
 
-function diasParaRecorrente(task: RecurringTask): number | null {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
+function diasParaRecorrente(task: RecurringTask, today: Date): number | null {
   const next = nextPendingRecurringDueDate(today, task);
   return next ? Math.round((next.getTime() - today.getTime()) / 86_400_000) : null;
 }
@@ -56,7 +58,7 @@ function diasParaRecorrente(task: RecurringTask): number | null {
 const FIRST_ALERTS = 3;
 
 export default function CentroComandoWidget({
-  budgetAlerts, budgetCoverageNotice, recurringTasks, recurringStatus, cards, cardsStatus, invoiceHistoryReady, cardsWithUnconfirmedPayment, loading = false, otherWarning = null,
+  budgetAlerts, todayISO = todayLocalISO(), budgetCoverageNotice, recurringTasks, recurringStatus, cards, cardsStatus, invoiceHistoryReady, cardsWithUnconfirmedPayment, loading = false, otherWarning = null,
 }: Props) {
   const { setCurrentPage } = useNavigation();
   const [showAll, setShowAll] = useState(false);
@@ -77,16 +79,17 @@ export default function CentroComandoWidget({
     const items: ActionItem[] = [];
 
     // 1. Orçamentos — críticos (>100%, urgência crítica) e em atenção (≥80%, urgência média)
-    for (const alert of budgetAlerts) {
+    for (const alert of budgetAlerts.filter(a => a.month === todayISO.slice(0, 7))) {
       if (alert.status === 'critical') {
         items.push({
           id:          `budget-${alert.id}`,
           tipo:        'orcamento',
-          titulo:      `Orçamento estourado: ${alert.category}`,
+          titulo:      `Orçamento ${alert.percentUsed === 100 ? "atingido" : "estourado"}: ${alert.category}`,
           nome:        alert.category,
           descricao:   `${formatPercent(alert.percentUsed, 0)} do limite atingido em ${alert.month}`,
           urgencia:    'critica',
           navTarget:   'reports',
+          month:       alert.month,
           percentUsed: alert.percentUsed,
           spentCents:  alert.spentCents,
           limitCents:  alert.limitCents,
@@ -100,6 +103,7 @@ export default function CentroComandoWidget({
           descricao:   `${formatPercent(alert.percentUsed, 0)} do limite usado em ${alert.month}`,
           urgencia:    'media',
           navTarget:   'reports',
+          month:       alert.month,
           percentUsed: alert.percentUsed,
           spentCents:  alert.spentCents,
           limitCents:  alert.limitCents,
@@ -108,8 +112,7 @@ export default function CentroComandoWidget({
     }
 
     // 2. Faturas de cartão fechando em ≤7 dias
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
+    const today = new Date(`${todayISO}T00:00:00`);
     for (const card of cardsStatus === 'ready' && invoiceHistoryReady ? cards : []) {
       if (!card.active || cardsWithUnconfirmedPayment.has(card.id) || !(card.metrics.faturaCents > 0)) continue;
       const closingDate = nextCardMonthlyDate(today, card.closingDay);
@@ -122,6 +125,7 @@ export default function CentroComandoWidget({
           descricao: `Fechamento: ${String(closingDate.getDate()).padStart(2, '0')}/${String(closingDate.getMonth() + 1).padStart(2, '0')}`,
           urgencia:  dias <= 2 ? 'critica' : dias <= 4 ? 'alta' : 'media',
           navTarget: 'cards',
+          daysUntil: dias,
         });
       }
     }
@@ -129,7 +133,7 @@ export default function CentroComandoWidget({
     // 3. Recorrentes vencendo em ≤5 dias (receita fixa não é chamada de despesa)
     const ativas = recurringStatus === 'ready' ? recurringTasks.filter(t => t.active) : [];
     for (const task of ativas) {
-      const dias = diasParaRecorrente(task);
+      const dias = diasParaRecorrente(task, today);
       if (dias !== null && dias <= 5) {
         items.push({
           id:        `rec-${task.id}`,
@@ -140,14 +144,19 @@ export default function CentroComandoWidget({
             : task.value !== null && task.value !== undefined ? formatBRL(toCentavos(task.value)) : task.description,
           urgencia:  dias === 0 ? 'critica' : dias <= 2 ? 'alta' : 'media',
           navTarget: 'contas-a-pagar',
+          daysUntil: dias,
         });
       }
     }
 
-    // Ordena: crítica > alta > media
+    // Vencimentos de hoje antes de alertas de orçamento; depois urgência, data e ID.
     const order = { critica: 0, alta: 1, media: 2 };
-    return items.sort((a, b) => order[a.urgencia] - order[b.urgencia]);
-  }, [budgetAlerts, recurringTasks, recurringStatus, cards, cardsStatus, invoiceHistoryReady, cardsWithUnconfirmedPayment]);
+    return items.sort((a, b) =>
+      Number(b.tipo === 'recorrente' && b.daysUntil === 0) - Number(a.tipo === 'recorrente' && a.daysUntil === 0)
+      || order[a.urgencia] - order[b.urgencia]
+      || (a.daysUntil ?? 999) - (b.daysUntil ?? 999)
+      || a.id.localeCompare(b.id));
+  }, [budgetAlerts, todayISO, recurringTasks, recurringStatus, cards, cardsStatus, invoiceHistoryReady, cardsWithUnconfirmedPayment]);
 
   if (loading) {
     return (
@@ -260,7 +269,7 @@ export default function CentroComandoWidget({
                   )}
                   <span className="mt-1 block truncate text-xs tabular-nums text-quantum-fgMuted">
                     {isBudget
-                      ? `${formatCurrency(item.spentCents, { cents: true })} de ${formatCurrency(item.limitCents, { cents: true })} no orçamento`
+                      ? `${formatCurrency(item.spentCents, { cents: true })} de ${formatCurrency(item.limitCents, { cents: true })} no orçamento · ${item.month}`
                       : item.descricao}
                   </span>
                 </span>
