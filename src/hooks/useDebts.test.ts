@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
-  calcMonthlyPaymentCents, calcRemainingAfterPaymentCents, debtInstallment, nextDueDateStr, daysUntilDue,
+  calcMonthlyPaymentCents, calcRemainingAfterPaymentCents, debtInstallment, fixedInstallmentsLeft, nextDueDateStr, daysUntilDue,
 } from './useDebts';
 import type { Centavos } from '../shared/types/money';
 
@@ -44,6 +44,15 @@ describe('debtInstallment', () => {
     const { totalCents, principalCents } = debtInstallment({ remainingCents: 1_000_000 as Centavos, interestRate: 0.05, installments: 12, paidInstallments: 0 });
     expect([totalCents, principalCents]).toEqual([112_825, 62_825]);
     expect(debtInstallment({ ...base, paidInstallments: 200 }).totalCents).toBe(0);
+  });
+});
+
+describe('valor combinado, sem juros', () => {
+  const loan = { interestRate: 0, installments: 45, paidInstallments: 28, fixedPaymentCents: 25_000 as Centavos };
+  it('a parcela é o valor combinado e a última leva o que sobrar', () => {
+    expect(debtInstallment({ ...loan, remainingCents: 420_000 as Centavos }).totalCents).toBe(25_000);
+    expect(debtInstallment({ ...loan, paidInstallments: 44, remainingCents: 20_000 as Centavos }).totalCents).toBe(20_000);
+    expect([fixedInstallmentsLeft(420_000, 25_000), fixedInstallmentsLeft(400_000, 25_000), fixedInstallmentsLeft(1, 25_000)]).toEqual([17, 16, 1]);
   });
 });
 

@@ -76,25 +76,45 @@ describe('useBills', () => {
 describe('findPaymentCandidates', () => {
   const answers = (tables: Record<string, { data: unknown; error: unknown }>) => from.mockImplementation((table: string) => {
     const query: Record<string, unknown> = { then: (ok: (value: unknown) => unknown) => Promise.resolve(tables[table]).then(ok) };
-    for (const step of ['select', 'eq', 'gte', 'lte', 'is', 'in', 'order', 'limit']) query[step] = () => query;
+    for (const step of ['select', 'eq', 'gte', 'lte', 'is', 'in', 'order', 'limit', 'or', 'maybeSingle']) query[step] = () => query;
     return query;
   });
   const tx = (id: string, value_cents: number, date = '2026-12-19') => ({ id, description: id, date, value_cents });
   const none = { data: [], error: null };
+  const semValorFixo = { data: { name: 'Dívida', creditor: '', remaining_cents: 90_000, fixed_payment_cents: null }, error: null };
 
   it('deixa de fora o que já paga outra conta ou dívida e põe o valor mais próximo primeiro', async () => {
     answers({
       transactions: { data: [tx('perto', 50_100), tx('igual', 50_000), tx('usado', 50_000), tx('da-divida', 50_000)], error: null },
       recurring_execution_links: { data: [{ origin_transaction_id: 'usado' }], error: null },
-      debt_payments: { data: [{ transaction_id: 'da-divida' }], error: null },
+      debt_payments: { data: [{ transaction_id: 'da-divida' }], error: null }, debts: semValorFixo,
     });
-    const found = await findPaymentCandidates(50_000 as Centavos, '2026-12-20', true);
+    const found = await findPaymentCandidates(50_000 as Centavos, '2026-12-20', 'divida-1');
     expect(found.map(row => row.id)).toEqual(['igual', 'perto']);
   });
 
   it('valor parecido muito depois do vencimento não é sugerido', async () => {
-    answers({ transactions: { data: [tx('tarde', 50_100, '2027-01-15')], error: null }, recurring_execution_links: none, debt_payments: none });
-    expect(await findPaymentCandidates(50_000 as Centavos, '2026-12-20', true)).toEqual([]);
+    answers({ transactions: { data: [tx('tarde', 50_100, '2027-01-15')], error: null }, recurring_execution_links: none, debt_payments: none, debts: semValorFixo });
+    expect(await findPaymentCandidates(50_000 as Centavos, '2026-12-20', 'divida-1')).toEqual([]);
+  });
+
+  it('no valor combinado, o Pix com o nome da dívida aparece com qualquer valor, com ou sem acento', async () => {
+    let lists = 0;
+    const tables: Record<string, unknown> = {
+      recurring_execution_links: none, debt_payments: none,
+      debts: { data: { name: 'Empréstimo João', creditor: 'João', remaining_cents: 420_000, fixed_payment_cents: 25_000 }, error: null },
+    };
+    const or = vi.fn();
+    from.mockImplementation((table: string) => {
+      const value = table === 'transactions' ? { data: lists++ === 0 ? [] : [{ ...tx('dobro', 50_000), description: 'PIX João' }, { ...tx('outro', 30_000), description: 'PIX Jairo' }], error: null } : tables[table];
+      const query: Record<string, unknown> = { then: (ok: (v: unknown) => unknown) => Promise.resolve(value).then(ok) };
+      for (const step of ['select', 'eq', 'gte', 'lte', 'is', 'in', 'order', 'limit', 'maybeSingle']) query[step] = () => query;
+      query['or'] = (filter: string) => { or(filter); return query; };
+      return query;
+    });
+    const found = await findPaymentCandidates(25_000 as Centavos, '2026-12-20', 'divida-1');
+    expect(found).toEqual([{ id: 'dobro', description: 'PIX João', date: '2026-12-19', valueCents: 50_000 }]);
+    expect(or).toHaveBeenCalledWith('description.ilike.*J___*');
   });
 
   it('sem conseguir conferir, é erro: confirmar às cegas duplicaria o gasto', async () => {

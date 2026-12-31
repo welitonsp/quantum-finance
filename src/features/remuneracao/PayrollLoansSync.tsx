@@ -1,16 +1,18 @@
 import { useMemo, useState } from 'react';
-import Decimal from 'decimal.js';
-import { toCentavos, multiplyCentavos, type Centavos } from '../../shared/types/money';
+import { toCentavos, type Centavos } from '../../shared/types/money';
 import { useDebts } from '../../hooks/useDebts';
 import { logSanitizedFirebaseError } from '../../shared/lib/firebaseErrorHandling';
 import type { RhnetPreview } from './readRhnetPayslip';
 import { DebtPaymentError, registerPayrollInstallment } from '../debts/debtPayments';
+import { bankLoanTerms, leftToPayCents, type BankLoanTerms } from '../debts/loanTerms';
+import { todayLocalISO } from '../../shared/lib/txDate';
 import {
-  extractPayrollLoans, installmentPaidOn, loanAmortizationCents, loanDebtName, planLoanSync, type LoanPlan, type PayrollLoan,
+  extractPayrollLoans, installmentPaidOn, isNewLoan, isRecentPayslip, loanAmortizationCents, loanCreditor, loanDebtName, planLoanSync, shiftMonth, type LoanPlan,
 } from './payrollLoans';
 import { moduleCard, modulePrimaryButton, moduleSecondaryButton } from '../../shared/components/ui/ModuleLayout';
 
 type LoanUpdate = Extract<LoanPlan, { kind: 'update' }>;
+type NewLoan = Extract<LoanPlan, { kind: 'propose' | 'renewed' }>;
 
 function competenceLabel(reference: string): string {
   const [year, month] = reference.split('-');
@@ -19,9 +21,10 @@ function competenceLabel(reference: string): string {
 
 /**
  * P15 · R10 (D3): consignados do contracheque em Dívidas.
- * Propõe criar (saldo devedor pedido à pessoa), propõe atualizar parcelas pagas e
+ * Propõe criar com um toque (ou ligar a uma dívida já cadastrada), propõe atualizar parcelas pagas e
  * alerta quando um consignado some. Nada muda em Dívidas sem um toque da pessoa:
- * abrir o contracheque só mostra a proposta. Nunca dá baixa nem apaga dívida.
+ * abrir o contracheque só mostra a proposta. Só encerra contrato quando a
+ * pessoa confirma que outro o substituiu; nunca apaga dívida.
  */
 export default function PayrollLoansSync({ uid, preview, format }: {
   uid: string; preview: Pick<RhnetPreview, 'reference' | 'items'>; format: (value: Centavos) => string;
@@ -92,8 +95,28 @@ export default function PayrollLoansSync({ uid, preview, format }: {
     setApplying(false);
   }
 
-  if (!loans.length && !plan.some(p => p.kind === 'missing')) return null;
-  const proposals = plan.filter((p): p is Extract<LoanPlan, { kind: 'propose' }> => p.kind === 'propose');
+  async function createLoan(item: NewLoan, terms: BankLoanTerms) {
+    // Primeiro encerra o antigo: se a criação falhar, o contracheque volta a propor o novo.
+    if (item.kind === 'renewed') await updateDebt(item.debtId, { active: false });
+    await addDebt({
+      name: loanDebtName(item.loan), creditor: loanCreditor(item.loan), ...terms,
+      installments: item.loan.total, paidInstallments: item.loan.paid, dueDayOfMonth: 1, startDate: item.startDate,
+      category: 'emprestimo', active: true,
+    });
+    setUpdated(list => [...list, `${item.loan.description}: cadastrado em Dívidas. A parcela já vem descontada do salário e não entra em Contas a pagar.`]);
+  }
+
+  async function linkLoan(item: NewLoan) {
+    if (item.kind !== 'propose' || !item.similar) return;
+    await updateDebt(item.similar.debtId, { name: loanDebtName({ ...item.loan, description: item.similar.name }), startDate: item.startDate });
+    setUpdated(list => [...list, `${item.loan.description}: ligado à dívida que já existia.`]);
+  }
+
+  if (!loans.length && !plan.some(p => p.kind === 'missing') && !updated.length) return null;
+  const recent = isRecentPayslip(preview.reference, todayLocalISO());
+  const newLoans = plan.filter(isNewLoan);
+  const proposals = recent ? newLoans : [];
+  const finished = plan.filter((p): p is Extract<LoanPlan, { kind: 'finished' }> => p.kind === 'finished');
   const reviews = plan.filter((p): p is Extract<LoanPlan, { kind: 'review' }> => p.kind === 'review');
   const missing = plan.filter((p): p is Extract<LoanPlan, { kind: 'missing' }> => p.kind === 'missing');
 
@@ -122,66 +145,86 @@ export default function PayrollLoansSync({ uid, preview, format }: {
     {missing.map(m => <p key={m.debtId} role="alert">
       {m.name} não aparece neste contracheque ({m.paid} de {m.total} parcelas pagas). Confira se foi quitado ou renegociado; a dívida não foi alterada.
     </p>)}
-    {proposals.map(p => <LoanProposal key={p.loan.code} loan={p.loan} startDate={p.startDate} format={format}
-      onCreate={data => addDebt(data).then(() => undefined)} />)}
-    {!loading && !proposals.length && !missing.length && !reviews.length && !updated.length && !pendingUpdates.length && <p className="text-quantum-fgMuted">Consignados deste contracheque já estão em Dívidas.</p>}
+    {proposals.map(p => <LoanProposal key={p.loan.code} plan={p} format={format}
+      onCreate={terms => createLoan(p, terms)} onLink={() => linkLoan(p)} />)}
+    {!recent && newLoans.length > 0 && <p>{newLoans.length === 1 ? 'Há um empréstimo que não está' : `Há ${newLoans.length} empréstimos que não estão`} em Dívidas, mas este contracheque é antigo. Importe o mais recente para cadastrar com a contagem certa.</p>}
+    {finished.map(f => <p key={f.loan.code}>{f.loan.description}: última parcela neste contracheque. Não há mais nada a cadastrar.</p>)}
+    {!loading && !newLoans.length && !finished.length && !missing.length && !reviews.length && !updated.length && !pendingUpdates.length && <p className="text-quantum-fgMuted">Consignados deste contracheque já estão em Dívidas.</p>}
   </section>;
 }
 
-function LoanProposal({ loan, startDate, format, onCreate }: {
-  loan: PayrollLoan; startDate: string; format: (value: Centavos) => string;
-  onCreate: (data: Parameters<ReturnType<typeof useDebts>['addDebt']>[0]) => Promise<void>;
+function LoanProposal({ plan, format, onCreate, onLink }: {
+  plan: NewLoan; format: (value: Centavos) => string;
+  onCreate: (terms: BankLoanTerms) => Promise<void>; onLink: () => Promise<void>;
 }) {
-  const [remaining, setRemaining] = useState('');
-  const [rate, setRate] = useState('');
-  const [state, setState] = useState<'form' | 'saving' | 'done' | 'skipped' | { error: string }>('form');
-  const totalCents = multiplyCentavos(loan.installmentCents, loan.total);
+  const { loan } = plan;
+  const [balance, setBalance] = useState('');
+  const [state, setState] = useState<'form' | 'saving' | 'skipped' | { error: string }>('form');
+  const contract = { installmentCents: loan.installmentCents, installments: loan.total, paidInstallments: loan.paid };
+  const left = loan.total - loan.paid;
+  const similar = plan.kind === 'propose' ? plan.similar : undefined;
+  const saving = state === 'saving';
 
-  if (state === 'done') return <p role="status">{loan.description} criado em Dívidas.</p>;
   if (state === 'skipped') return null;
 
-  async function submit() {
-    let remainingCents: Centavos; let interestRate = 0;
-    try {
-      remainingCents = toCentavos(remaining.trim());
-      if (rate.trim()) interestRate = new Decimal(rate.trim().replace(',', '.')).div(100).toNumber();
-    } catch { setState({ error: 'Informe o saldo devedor em reais (ex.: 12.345,67).' }); return; }
-    if (remainingCents <= 0 || remainingCents > totalCents) { setState({ error: `O saldo devedor precisa ser maior que zero e até ${format(totalCents)}.` }); return; }
-    if (!(interestRate >= 0 && interestRate < 1)) { setState({ error: 'Taxa de juros inválida.' }); return; }
+  async function run(action: () => Promise<void>, failure: string) {
     setState('saving');
     try {
-      await onCreate({
-        name: loanDebtName(loan), creditor: '', totalCents, remainingCents, interestRate,
-        installments: loan.total, paidInstallments: loan.paid, dueDayOfMonth: 1, startDate,
-        category: 'emprestimo', active: true,
-      });
-      setState('done');
+      await action();
+      setState('form');
     } catch (error) {
       logSanitizedFirebaseError('debt_add', error);
-      setState({ error: 'Não foi possível criar a dívida. Tente de novo.' });
+      setState({ error: failure });
     }
   }
 
-  return <form className="space-y-2 rounded-lg border border-quantum-border p-3" onSubmit={e => { e.preventDefault(); void submit(); }}
-    aria-label={`Criar dívida ${loan.description}`}>
-    <p><strong>{loan.description}</strong> · parcela {format(loan.installmentCents)} · {loan.paid} de {loan.total} pagas</p>
-    <p className="text-quantum-fgMuted">Novo consignado. Criar em Dívidas? O contracheque não traz o saldo devedor: informe o do extrato do banco.</p>
-    <div className="flex flex-wrap gap-2">
-      <label className="flex flex-col text-xs">Saldo devedor (R$)
-        <input inputMode="decimal" value={remaining} onChange={e => setRemaining(e.target.value)} required
-          className="rounded-lg border border-quantum-border px-2 py-2 text-base" />
-      </label>
-      <label className="flex flex-col text-xs">Juros % ao mês (opcional)
-        <input inputMode="decimal" value={rate} onChange={e => setRate(e.target.value)}
-          className="rounded-lg border border-quantum-border px-2 py-2 text-base" />
-      </label>
+  async function submit() {
+    let balanceCents: Centavos | null = null;
+    if (balance.trim()) {
+      try { balanceCents = toCentavos(balance.trim()); } catch { setState({ error: 'Informe o saldo em reais (ex.: 12.345,67) ou deixe em branco.' }); return; }
+    }
+    const terms = bankLoanTerms({ ...contract, balanceCents });
+    if (!terms) {
+      setState({ error: `Esse saldo não combina com ${left} ${left === 1 ? 'parcela' : 'parcelas'} de ${format(loan.installmentCents)}. Confira no banco ou deixe em branco.` });
+      return;
+    }
+    await run(() => onCreate(terms), 'Não foi possível cadastrar o empréstimo. Tente de novo.');
+  }
+
+  return <form className="space-y-3 rounded-lg border border-quantum-border p-3" onSubmit={e => { e.preventDefault(); void submit(); }}
+    aria-label={`Cadastrar empréstimo ${loan.description}`}>
+    <div>
+      <p className="text-quantum-fgMuted">{plan.kind === 'renewed' ? 'Contrato novo na mesma rubrica' : 'Empréstimo novo no contracheque'}</p>
+      <p className="break-words font-semibold">{loan.description}</p>
     </div>
+    <dl className="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-4">
+      {([
+        ['Parcela', format(loan.installmentCents)],
+        ['Pagas', `${loan.paid} de ${loan.total}`],
+        ['Ainda será descontado', format(leftToPayCents(contract))],
+        ['Última parcela', competenceLabel(shiftMonth(plan.startDate.slice(0, 7), loan.total - 1).slice(0, 7))],
+      ] as const).map(([label, value]) => <div key={label}>
+        <dt className="text-xs text-quantum-fgMuted">{label}</dt><dd className="font-semibold tabular-nums">{value}</dd>
+      </div>)}
+    </dl>
+    {plan.kind === 'renewed' && <p>O contrato cadastrado ({plan.paid} de {plan.total} parcelas pagas) começou antes deste. Ao cadastrar o novo, o antigo é encerrado e continua no seu histórico.</p>}
+    {similar && <p>Você já tem «{similar.name}» em Dívidas, com o mesmo número de parcelas. Se for este empréstimo, ligue os dois para não contar duas vezes.</p>}
+    <details>
+      <summary className="cursor-pointer py-2">Tenho o saldo para quitar no banco (opcional)</summary>
+      <label className="flex max-w-xs flex-col gap-1 text-xs">Saldo devedor (R$)
+        <input inputMode="decimal" value={balance} onChange={e => setBalance(e.target.value)}
+          className="rounded-lg border border-quantum-border bg-transparent px-2 py-2 text-base" />
+      </label>
+      <p className="mt-1 text-xs text-quantum-fgMuted">Com ele, o app calcula os juros do contrato. Sem ele, vale a soma das parcelas que faltam.</p>
+    </details>
     {typeof state === 'object' && <p role="alert">{state.error}</p>}
     <div className="flex flex-wrap gap-2">
-      <button type="submit" disabled={state === 'saving'} className={modulePrimaryButton}>
-        {state === 'saving' ? 'Criando…' : 'Criar dívida'}
+      {similar && <button type="button" disabled={saving} className={modulePrimaryButton}
+        onClick={() => void run(onLink, 'Não foi possível ligar o empréstimo. Tente de novo.')}>É o mesmo, ligar</button>}
+      <button type="submit" disabled={saving} className={similar ? moduleSecondaryButton : modulePrimaryButton}>
+        {saving ? 'Salvando…' : plan.kind === 'renewed' ? 'Encerrar o antigo e cadastrar o novo' : similar ? 'É outro, cadastrar' : 'Cadastrar em Dívidas'}
       </button>
-      <button type="button" onClick={() => setState('skipped')} className={moduleSecondaryButton}>Agora não</button>
+      <button type="button" disabled={saving} onClick={() => setState('skipped')} className={moduleSecondaryButton}>Agora não</button>
     </div>
   </form>;
 }
