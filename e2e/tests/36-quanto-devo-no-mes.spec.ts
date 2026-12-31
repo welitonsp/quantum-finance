@@ -27,8 +27,9 @@ test('Hoje e Mês a mês somam cartão, financiamento, conta cadastrada e escola
   await dismissOnboardingIfPresent(page);
 
   const home = page.getByTestId('divida-do-mes');
-  await expect(home).toContainText(/devendo|você deve em/, { timeout: 15_000 });
-  await expect(home).toContainText(/1\.500,00 previstos/);
+  await expect(home).toContainText(/Falta pagar em/, { timeout: 15_000 });
+  await expect(home.getByRole('group', { name: 'Previsão' })).toContainText(/1\.500,00/);
+  await expect(home.getByRole('group', { name: 'Contas certas' })).toContainText('Financiamentos e dívidas');
   if (SHOTS) for (const [name, width, height] of [['celular', 390, 844], ['notebook', 1366, 768], ['computador', 1920, 1080]] as const) {
     await page.setViewportSize({ width, height });
     await home.scrollIntoViewIfNeeded();

@@ -1,11 +1,10 @@
 {
   "date": "2026-12-31",
   "by": ["Claude"],
-  "title": "Movimentações: lotes, Desfazer e filtros salvos mais seguros",
+  "title": "Hoje mostra o que falta pagar",
   "changes": [
-    "Se uma exclusão ou mudança de categoria com muitos lançamentos parar no meio, o app diz quantos entraram e deixa na lista só os que faltaram.",
-    "Depois de desfazer uma categoria que também abateu uma dívida, o app avisa que o pagamento continua abatido e oferece «Desfazer na dívida».",
-    "Se o Desfazer falhar, aparece «Tentar de novo», que repete só o que faltou.",
-    "Filtros salvos por tipo, categoria, data, conta ou cartão continuam lá quando você reabre o app, neste aparelho. Os que têm texto, valor ou nome de pessoa valem só até fechar o app, por privacidade."
+    "Em Hoje, o número grande passa a ser o que falta pagar no mês. O total e o que já foi pago ficam logo abaixo.",
+    "As contas certas aparecem separadas das previsões feitas pelo que se repete no extrato.",
+    "Saiu o «0» solto que aparecia em «Posso gastar hoje?» no último dia do mês."
   ]
 }
