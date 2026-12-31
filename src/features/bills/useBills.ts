@@ -4,7 +4,7 @@ import { subscribeSharedChannel } from '../../shared/api/supabase/sharedChannel'
 import { notifyLocalChange, reloadWhenVisible, tableChannelName } from '../../hooks/supabase/useSupabaseTable';
 import { logSanitizedFirebaseError } from '../../shared/lib/firebaseErrorHandling';
 import { centsFromBigint } from '../../hooks/supabase/useAccountsSupabase';
-import { installmentTolerance } from '../../hooks/useDebts';
+import { installmentTolerance } from '../../lib/debtMath';
 import { debtKeywords, normalizeText } from '../debts/debtPaymentMatch';
 import type { Centavos } from '../../shared/types/money';
 import { FinalInstallmentError, mapBill, type Bill } from './bills';

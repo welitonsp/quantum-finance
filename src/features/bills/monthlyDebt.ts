@@ -9,7 +9,8 @@
  * - a conta achada no extrato fica fora se já está cadastrada, se é fatura, se sai no
  *   cartão ou se tem o valor da parcela de uma dívida (o Pix que paga o financiamento).
  */
-import { calcRemainingAfterPaymentCents, debtInstallment, installmentTolerance, type Debt } from '../../hooks/useDebts';
+import type { Debt } from '../../hooks/useDebts';
+import { calcRemainingAfterPaymentCents, debtInstallment, installmentTolerance } from '../../lib/debtMath';
 import { upcomingInvoices } from '../../lib/cardInstallments';
 import { invoiceCompetenciaForDate, invoiceDueDateISO } from '../../lib/cardProjection';
 import { isRecurringIncome, recurringCents } from '../../lib/recurringSummary';

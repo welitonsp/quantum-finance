@@ -2,7 +2,8 @@ import { useState, useMemo } from 'react';
 import { TrendingDown, Target } from 'lucide-react';
 import { ModuleSection } from '../../shared/components/ui/ModuleLayout';
 
-import { debtInstallment, type Debt } from '../../hooks/useDebts';
+import type { Debt } from '../../hooks/useDebts';
+import { debtInstallment } from '../../lib/debtMath';
 import { formatBRL, toCentavos } from '../../shared/types/money';
 import type { Centavos } from '../../shared/types/money';
 import {

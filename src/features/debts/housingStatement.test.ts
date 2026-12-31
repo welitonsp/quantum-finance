@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { debtInstallment, type Debt } from '../../hooks/useDebts';
+import type { Debt } from '../../hooks/useDebts';
+import { debtInstallment } from '../../lib/debtMath';
 import type { Centavos } from '../../shared/types/money';
 import { fakeHousing } from './housingStatement.fixture';
 import { compareHousing, debtsForHousing, isHousingStatement, parseHousingStatement } from './housingStatement';

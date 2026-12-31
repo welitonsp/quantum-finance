@@ -10,7 +10,8 @@
 //
 // Motor puro, sem I/O. Centavos inteiros.
 import Decimal from 'decimal.js';
-import { debtInstallment, installmentTolerance, type Debt, type DebtInstallmentTerms } from '../../hooks/useDebts';
+import type { Debt } from '../../hooks/useDebts';
+import { debtInstallment, installmentTolerance, type DebtInstallmentTerms } from '../../lib/debtMath';
 import { parseTxDate, todayLocalISO } from '../../shared/lib/txDate';
 import type { Transaction } from '../../shared/types/transaction';
 import type { Centavos } from '../../shared/types/money';

@@ -23,7 +23,7 @@
   - `src/lib/cashflowTimeline.ts` — projeção de fluxo
   - `src/lib/insightsEngine.ts` — insights agregados
   - `src/lib/irEngine.ts`, `antiTarifaEngine.ts`, `sharedSplitEngine.ts`
-  - `src/hooks/useDebts.ts` (`calcMonthlyPaymentCents`) e o futuro `debtStrategy.ts`
+  - `src/lib/debtMath.ts` (`calcMonthlyPaymentCents`) e o futuro `debtStrategy.ts`
   - `useCreditCards`, `useFinancialKPIs`, `useFinancialMetrics`, `useForecast`
 - É **proibido** o LLM calcular diretamente: saldo, limite, juros, parcelas, fatura,
   orçamento, patrimônio líquido, comprometimento de renda ou economia de juros.

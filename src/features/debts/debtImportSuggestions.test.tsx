@@ -26,7 +26,8 @@ vi.mock('react-hot-toast', () => ({ default: toast }));
 vi.mock('../../shared/lib/firebaseErrorHandling', () => ({ logSanitizedFirebaseError: vi.fn() }));
 
 import { debtKeywords, findDebtPaymentCandidates, importAmortizationCents, importPaymentPlan, scoreMatch } from './debtPaymentMatch';
-import DebtImportSuggestions, { listLinkedTransactionIds } from './DebtImportSuggestions';
+import DebtImportSuggestions from './DebtImportSuggestions';
+import { listLinkedTransactionIds } from './debtPayments';
 
 function debt(over: Partial<Debt> & Pick<Debt, 'id' | 'name'>): Debt {
   return {

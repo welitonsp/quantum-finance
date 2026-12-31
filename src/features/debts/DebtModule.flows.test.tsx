@@ -10,6 +10,8 @@ const hook = vi.hoisted(() => ({
   state: {
     debts: [] as Debt[],
     loading: false,
+    error: null as Error | null,
+    refresh: vi.fn(),
     addDebt: vi.fn(),
     updateDebt: vi.fn(),
     deleteDebt: vi.fn(),
@@ -28,9 +30,10 @@ vi.mock('react-hot-toast', () => ({ default: toast }));
 vi.mock('../../shared/lib/firebaseErrorHandling', () => ({ logSanitizedFirebaseError: logError }));
 
 // O banco abate o saldo e guarda o histórico; aqui interessa o que a tela pede a ele.
-vi.mock('./debtPayments', () => ({ DebtPaymentHistory: () => null, registerDebtPayment: register }));
+vi.mock('./debtPayments', async (importOriginal) => ({ ...await importOriginal<typeof import('./debtPayments')>(), registerDebtPayment: register }));
+vi.mock('./DebtPaymentHistory', () => ({ DebtPaymentHistory: () => null }));
 
-import { applyDebtPayment } from './DebtPaymentModal';
+import { DebtPaymentError } from './debtPayments';
 import DebtModule from './DebtModule';
 
 function debt(over: Partial<Debt> & Pick<Debt, 'id' | 'name'>): Debt {
@@ -57,6 +60,7 @@ const card = (label: string) => screen.getByText(label, { selector: 'p' }).paren
 beforeEach(() => {
   hook.state.debts = [];
   hook.state.loading = false;
+  hook.state.error = null;
   hook.state.addDebt = vi.fn().mockResolvedValue(undefined);
   hook.state.updateDebt = vi.fn().mockResolvedValue(undefined);
   hook.state.deleteDebt = vi.fn().mockResolvedValue(undefined);
@@ -452,17 +456,6 @@ describe('Controle de Dívidas — lote B: já pago e abater à mão', () => {
   });
 });
 
-describe('applyDebtPayment', () => {
-  it('nunca deixa saldo negativo nem passa do número de parcelas', () => {
-    expect(applyDebtPayment({ remainingCents: 500 as Centavos, installments: 2, paidInstallments: 2 }, 900 as Centavos, true))
-      .toEqual({ remainingCents: 0, paidInstallments: 2, active: false });
-    expect(() => applyDebtPayment({ remainingCents: 500 as Centavos, installments: 2, paidInstallments: 0 }, 0 as Centavos, true)).toThrow();
-    expect(() => applyDebtPayment({ remainingCents: 500 as Centavos, installments: 2, paidInstallments: 1 }, 100 as Centavos, true)).toThrow();
-    expect(applyDebtPayment({ remainingCents: 500 as Centavos, installments: 2, paidInstallments: 1 }, 500 as Centavos, true))
-      .toEqual({ remainingCents: 0, paidInstallments: 2, active: false });
-  });
-});
-
 describe('Controle de Dívidas — financiamento com parcela que diminui', () => {
   const imovel = () => debt({
     id: 'casa', name: 'Imóvel fictício', category: 'financiamento', totalCents: 20_000_000 as Centavos, remainingCents: 12_000_000 as Centavos,
@@ -544,5 +537,69 @@ describe('Controle de Dívidas — valor combinado, sem juros', () => {
     fireEvent.change(within(dialog).getByLabelText('Saldo devedor (R$)'), { target: { value: '3.950,00' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Atualizar' }));
     await waitFor(() => expect(hook.state.updateDebt).toHaveBeenCalledWith('f', { remainingCents: 395_000, paidInstallments: 28 }));
+  });
+});
+
+describe('Controle de Dívidas — quando algo falha ou já acabou', () => {
+  it('falha ao carregar não vira "nenhuma dívida" nem total zero, e dá para tentar de novo', () => {
+    hook.state.error = new Error('fixture');
+    render(<DebtModule uid="u1" />);
+    expect(screen.getByRole('alert')).toHaveTextContent('Não foi possível carregar suas dívidas');
+    expect(screen.queryByText('Nenhuma dívida ativa')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('dividas-resumo')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Adicionar Dívida' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+    expect(hook.state.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('falha numa releitura mantém os valores e avisa que são da última leitura', () => {
+    hook.state.error = new Error('fixture');
+    hook.state.debts = [debt({ id: 'a', name: 'Empréstimo A' })];
+    render(<DebtModule uid="u1" />);
+    expect(screen.getByRole('alert')).toHaveTextContent('são da última leitura');
+    expect(within(card('Dívida Total Restante')).getByText(money('R$ 1.200,00'))).toBeInTheDocument();
+  });
+
+  it('«Paguei a parcela» mostra o motivo que o banco deu, sem registrar o erro de novo', async () => {
+    register.mockRejectedValue(new DebtPaymentError('closed', 'Essa dívida já está quitada.'));
+    hook.state.debts = [debt({ id: 'a', name: 'Empréstimo A' })];
+    render(<DebtModule uid="u1" />);
+    fireEvent.click(screen.getByTitle('Registrar pagamento'));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Essa dívida já está quitada.'));
+    expect(logError).not.toHaveBeenCalled();
+  });
+
+  it('dívida quitada pelo saldo não mostra vencimento nem parcela', () => {
+    hook.state.debts = [debt({ id: 'a', name: 'Empréstimo A', remainingCents: 0 as Centavos, installments: 5, paidInstallments: 1, active: false })];
+    render(<DebtModule uid="u1" />);
+    expect(screen.queryByText(/Vence/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Parcela:/)).not.toBeInTheDocument();
+  });
+
+  it('consignado diz que sai no contracheque, em vez de um vencimento', () => {
+    hook.state.debts = [debt({ id: 'f', name: 'Consignado fictício (rubrica 900010)', dueDayOfMonth: 1 })];
+    render(<DebtModule uid="u1" />);
+    expect(screen.getByText('Descontado no contracheque')).toBeInTheDocument();
+    expect(screen.queryByText(/Vence/)).not.toBeInTheDocument();
+  });
+});
+
+describe('Controle de Dívidas — janelas', () => {
+  it.each([
+    ['Adicionar Dívida', 'Adicionar dívida'],
+    ['Ler contrato', 'Ler contrato do banco'],
+    ['Abater pagamento', 'Abater pagamento'],
+    ['Atualizar saldo', 'Atualizar saldo'],
+    ['Excluir dívida Empréstimo A', 'Confirmar exclusão da dívida'],
+  ])('%s: Esc fecha e o foco volta ao botão', (button, name) => {
+    hook.state.debts = [debt({ id: 'a', name: 'Empréstimo A' })];
+    render(<DebtModule uid="u1" />);
+    const opener = screen.getByRole('button', { name: button });
+    opener.focus();
+    fireEvent.click(opener);
+    expect(screen.getByRole('dialog', { name })).toHaveFocus();
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(opener).toHaveFocus();
   });
 });
