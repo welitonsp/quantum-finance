@@ -1,3 +1,4 @@
+import { Reminder } from '../../planning/Prevention';
 import { useMemo, useState } from 'react';
 import { ChevronDown, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -120,7 +121,7 @@ function Nota({ nota, termo, onExcluir }: { nota: NfceNota; termo: string; onExc
             <p className="text-xs text-quantum-muted">Mostrando {itens.length} de {nota.itens.length} itens, os que combinam com a busca.</p>
           )}
           <ul className="grid gap-x-8 md:grid-cols-2 2xl:grid-cols-3">
-            {itens.map((item, i) => <Item key={i} item={item} />)}
+            {itens.map((item, i) => <Item key={`${i}-${item.descricao}`} purchase={nota.emitido_em} store={nota.emitente} item={item} />)}
           </ul>
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-quantum-muted">
             <span className="min-w-0 break-all">Leitura: {ORIGEM[nota.origem]}. Chave {nota.chave_acesso}</span>
@@ -139,7 +140,7 @@ function Valor({ nome, valor }: { nome: string; valor: string }) {
   return <div><dt className="text-quantum-muted">{nome}</dt><dd className="font-mono text-quantum-fg">{valor}</dd></div>;
 }
 
-function Item({ item }: { item: NfceNotaItemRow }) {
+function Item({ item, purchase, store }: { purchase: string; store: string; item: NfceNotaItemRow }) {
   const partes = [
     item.quantidade && `${item.quantidade.replace('.', ',')} ${item.unidade ?? ''}`.trim(),
     item.desconto_cents > 0 && `de ${money(item.bruto_cents)}, desconto ${money(item.desconto_cents)}`,
@@ -153,6 +154,7 @@ function Item({ item }: { item: NfceNotaItemRow }) {
       <div className="min-w-0">
         <p className="break-words text-quantum-fg">{item.descricao}</p>
         <p className="text-xs text-quantum-muted">{partes.join(' · ')}</p>
+        <Reminder label={`Garantia de ${item.descricao} · ${store} · compra ${purchase}`} min={purchase} />
       </div>
       <span className="shrink-0 font-mono text-quantum-fg">{money(liquidoDoItem(item))}</span>
     </li>

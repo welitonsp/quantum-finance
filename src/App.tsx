@@ -537,6 +537,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                   <>
                     {renderedPage === 'copilot' ? (
                       <CopilotPage
+                        reviewTasks={recurringReady ? recurringTasks : []}
                         localData={{
                           transactions,
                           loading,
@@ -601,7 +602,13 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                 )}
                 {(['planning', 'debts', 'simulation', 'gemelo', 'purchase-simulator'] as const).some(t => t === renderedPage) && (
                   <>
-                    {renderedPage === 'planning'           && <PlanningPage uid={safeUID} />}
+                    {renderedPage === 'planning'           && <PlanningPage
+                      uid={safeUID}
+                      assets={assetsStatus === 'ready' ? assets : []}
+                      tasks={recurringReady ? recurringTasks : []}
+                      available={spendingPowerConfirmed ? spendingPower.availableCents : null}
+                      privateMode={isPrivacyMode}
+                    />}
                     {renderedPage === 'debts'              && (
                       <DebtModule
                         uid={safeUID}
