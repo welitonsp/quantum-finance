@@ -14,6 +14,7 @@ import {
 import toast from 'react-hot-toast';
 
 import { useDebts, debtInstallment, type Debt, type DebtCreateDTO } from '../../hooks/useDebts';
+import { isPayrollLoanDebt } from '../remuneracao/payrollLoans';
 import { formatBRL } from '../../shared/types/money';
 import type { Centavos } from '../../shared/types/money';
 import { logSanitizedFirebaseError } from '../../shared/lib/firebaseErrorHandling';
@@ -76,6 +77,11 @@ export default function DebtModule({ uid, cards, cardsStatus, transactions }: Pr
       return (sum + debtInstallment(d).totalCents) as Centavos;
     }, 0 as Centavos);
   }, [activeDebts]);
+
+  const payrollMonthlyCents = useMemo<Centavos>(
+    () => activeDebts.filter(isPayrollLoanDebt).reduce((sum, d) => (sum + debtInstallment(d).totalCents) as Centavos, 0 as Centavos),
+    [activeDebts],
+  );
 
   const handleMarkPaid = useCallback(async (debt: Debt) => {
     const remaining = debt.installments - debt.paidInstallments;
@@ -170,7 +176,7 @@ export default function DebtModule({ uid, cards, cardsStatus, transactions }: Pr
         <SummaryTile
           label="Pagamento Mensal Estimado"
           value={formatBRL(totalMonthlyPaymentCents)}
-          hint="Já com os juros de cada dívida"
+          hint={payrollMonthlyCents > 0 ? `${formatBRL(payrollMonthlyCents)} já vêm descontados do salário` : 'Já com os juros de cada dívida'}
           mono
         />
         <SummaryTile
