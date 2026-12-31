@@ -1,6 +1,6 @@
 # Quantum Finance — Pendências
 
-**Este é o único documento com o que falta.** Atualizado em 25/12/2026, conferido contra o código, os PRs até o #1161 e o banco de produção (só leitura). Item concluído sai daqui no mesmo PR e o registro vai para o [histórico](HISTORICO-PENDENCIAS.md). Os outros documentos do repositório explicam regras e critérios, mas não mantêm lista própria.
+**Este é o único documento com o que falta.** Atualizado em 31/12/2026, conferido contra o código, os PRs até o #1288 e o banco de produção (só leitura). Item concluído sai daqui no mesmo PR e o registro vai para o [histórico](HISTORICO-PENDENCIAS.md). Os outros documentos do repositório explicam regras e critérios, mas não mantêm lista própria.
 
 ## 1. Com o dono
 
@@ -32,9 +32,8 @@ Nada aqui impede o uso. A ordem é a sugerida.
   - **IT-040–045** — conferir a cobertura das fontes e os indicadores de completude, conciliação e precisão. Separar os [cortes sintéticos](https://github.com/welitonsp/quantum-finance/pull/1220) de fechamentos independentes e identificar amostra, data de corte e versão fiscal.
   - **IT-050–054** — anexar à homologação HT01–HT15 o SHA publicado, resultado por cenário, fluxo autenticado HT14 e aparelho físico HT15. [94 testes do motor](https://github.com/welitonsp/quantum-finance/actions/runs/52087244234/job/161057431729) e [133 E2E emulados](https://github.com/welitonsp/quantum-finance/actions/runs/52087244234/job/161060786350) passaram na main. Concluir o aceite antes de ampliar regimes.
 - [ ] **Rotinas automáticas ainda sem prova:**
-  - Monitor das fontes do Imposto de Renda: a única execução agendada, em 21/12, falhou. A correção foi publicada; a próxima é em 28/12.
-  - Aviso de extrato atrasado: primeira execução em 25/12.
-  - Lançamento automático de contas fixas: roda todo dia sem erro, mas não há conta fixa cadastrada para comprovar.
+  - Monitor das fontes do Imposto de Renda: em 28/12 leu as páginas da Receita, mas as quatro leis do Planalto falharam. Com a correção de 31/12, a execução manual leu as sete fontes. Falta uma execução agendada verde (segundas, 08:00 de Brasília).
+  - Lançamento automático de contas fixas: roda todo dia sem erro, mas nenhuma conta cadastrada está marcada para lançar sozinha (conferido em 31/12).
 
 ## 3. Depende de plano pago ou de decisão nova
 
