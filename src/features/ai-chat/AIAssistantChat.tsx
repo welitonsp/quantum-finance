@@ -23,6 +23,7 @@ import { useAgentAction, type AgentActionResult } from '../../hooks/useAgentActi
 import type { ActionProposal, AgentIntent } from '../../shared/schemas/agentSchemas';
 import { INTENT_REGISTRY, type AgentTool } from '../ai-agent/intentRegistry';
 import { useSpeechRecognition } from '../../shared/hooks/useSpeechRecognition';
+import { detectTopic, unavailable, type DecisionContext } from '../intelligence/decisions';
 import { buildTaxChatAnswer, isTaxQuestion, lastTaxSimulation } from '../ir/tax/taxChat';
 
 // ─── Types ─────────────────────────────────────────────────────────────────────
@@ -62,6 +63,7 @@ interface Props {
   accounts?:       AccountRef[];
   /** Tarefas recorrentes — enriquece o contexto enviado ao Gemini. */
   recurringTasks?: RecurringTask[];
+  decisionContext?: DecisionContext | undefined;
   spendingPower?: SpendingPowerSnapshot | null;
   isOpen:       boolean;
   onClose:      () => void;
@@ -87,7 +89,7 @@ function agentLog(event: string, data?: Record<string, unknown>): void {
 
 // ─── Main component ───────────────────────────────────────────────────────────
 
-export const AIAssistantChat = ({ uid = '', transactions, balances, historyCoverage, loadingMore = false, onLoadMore, period, accounts = [], recurringTasks = [], spendingPower, isOpen, onClose, onActionExecuted, onRegisterPurchase }: Props) => {
+export const AIAssistantChat = ({ uid = '', transactions, balances, historyCoverage, loadingMore = false, onLoadMore, period, accounts = [], recurringTasks = [], decisionContext, spendingPower, isOpen, onClose, onActionExecuted, onRegisterPurchase }: Props) => {
   const memory = useMemo(() => new ConversationMemory(uid), [uid]);
 
   const [messages, setMessages] = useState<Message[]>([
@@ -106,20 +108,26 @@ export const AIAssistantChat = ({ uid = '', transactions, balances, historyCover
   );
   const [isLoading,    setIsLoading]    = useState(false);
   const requestScope = useRef(0);
+  const reading = useRef<AbortController | null>(null);
   const localSpendingFollowUp = useRef(false);
   // Limpa o estado antes de pintar o novo recorte, e invalida respostas em
   // trânsito ao fechar/desmontar o chat, trocar de conta ou perder cobertura.
   useLayoutEffect(() => {
     setIsLoading(false);
-    return () => { requestScope.current++; };
+    return () => { requestScope.current++; reading.current?.abort(); };
   }, [uid, period?.month, period?.year, historyCoverage, isOpen]);
 
   // Uma estimativa antiga não deve permanecer visível após mudança de fonte/escopo.
   useLayoutEffect(() => {
+    if (reading.current) {
+      reading.current.abort();
+      reading.current = null;
+      setIsLoading(false);
+    }
     localSpendingFollowUp.current = false;
     setMessages(prev => prev.some(m => m.localSpending) ? prev.filter(m => !m.localSpending) : prev);
   }, [uid, period?.month, period?.year, historyCoverage, isOpen, spendingPower?.availableCents,
-    spendingPower?.saldoCents, spendingPower?.pendingCommitmentsCents, spendingPower?.cardInvoiceCents]);
+    decisionContext, spendingPower?.saldoCents, spendingPower?.pendingCommitmentsCents, spendingPower?.cardInvoiceCents]);
 
   const [callCount,    setCallCount]    = useState(0);
 
@@ -178,8 +186,12 @@ export const AIAssistantChat = ({ uid = '', transactions, balances, historyCover
   }, [messages]);
 
   const suggestedQuestions = useMemo(
-    () => historyCoverage === 'complete' ? getSuggestedQuestions(transactions, balances) : [],
-    [transactions, balances, historyCoverage]
+    () => {
+      if (historyCoverage !== 'complete') return [];
+      const suggestions = getSuggestedQuestions(transactions, balances);
+      return decisionContext ? ['O que preciso revisar hoje?', ...suggestions.slice(0, 3)] : suggestions;
+    },
+    [decisionContext, transactions, balances, historyCoverage]
   );
 
   /**
@@ -279,8 +291,11 @@ export const AIAssistantChat = ({ uid = '', transactions, balances, historyCover
 
     const spendingKind = spendingQuestionKind(userText, localSpendingFollowUp.current);
     // Folha salva: valores pessoais ficam no aparelho, fora da memória enviada à IA.
-    const payrollQuestion = PAYROLL_SAVE_ENABLED && isPayrollQuestion(userText);
-    const staysLocal = spendingKind !== null || payrollQuestion;
+    const candidate = decisionContext ? detectTopic(userText) : null;
+    const payrollQuestion = candidate !== 'payday' && PAYROLL_SAVE_ENABLED && isPayrollQuestion(userText);
+    const taxQuestion = isTaxQuestion(userText);
+    const topic = !taxQuestion && !payrollQuestion ? candidate : null;
+    const staysLocal = spendingKind !== null || payrollQuestion || taxQuestion || topic !== null;
     localSpendingFollowUp.current = false;
     setInputMessage('');
     const newMessages: Message[] = [...messages, { role: 'user', text: userText, ...(staysLocal ? { localSpending: true } : {}) }];
@@ -380,8 +395,34 @@ export const AIAssistantChat = ({ uid = '', transactions, balances, historyCover
     // ── (2b) Imposto de renda: resposta local do motor de regras ────────────────
     // A IA não calcula imposto. A resposta vem da última simulação da aba Imposto
     // de Renda, montada no dispositivo, e não entra na memória enviada ao provedor.
-    if (isTaxQuestion(userText)) {
-      setMessages(prev => [...prev, { role: 'ai', text: buildTaxChatAnswer(lastTaxSimulation(uid)) }]);
+    if (taxQuestion) {
+      setMessages(prev => [...prev, { role: 'ai', localSpending: true, text: buildTaxChatAnswer(lastTaxSimulation(uid)) }]);
+      setIsLoading(false);
+      return;
+    }
+
+    if (topic && decisionContext) {
+      const controller = new AbortController();
+      reading.current = controller;
+      let response = unavailable;
+      try {
+        if (historyCoverage !== 'complete') response = HISTORY_NOTICES[historyNoticeKey(historyCoverage, loadingMore)];
+        else {
+          const { answer } = await import('../intelligence/answer');
+          if (!controller.signal.aborted && isCurrent()) {
+            response = await answer({
+              uid, topic, text: userText, context: decisionContext, power: spendingPower, signal: controller.signal,
+              period: period ? String(period.year) + '-' + String(period.month).padStart(2, '0') : decisionContext.today.slice(0,7),
+            });
+          }
+        }
+      } catch { response = unavailable; }
+      if (controller.signal.aborted || reading.current !== controller) return;
+      reading.current = null;
+      if (isCurrent()) {
+        localSpendingFollowUp.current = topic === 'purchase';
+        setMessages(prev => [...prev, { role: 'ai', localSpending: true, text: response }]);
+      }
       setIsLoading(false);
       return;
     }

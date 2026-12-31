@@ -1,0 +1,104 @@
+import { expect, it, vi } from 'vitest';
+import { answer, type Question } from './answer';
+import { detectTopic, priority, unavailable, type DecisionContext } from './decisions';
+import { records, type Sources } from './records';
+import { mapBill } from '../bills/bills';
+import { savePayrollPref } from '../remuneracao/payrollPayDay';
+import { toCentavos as cents } from '../../shared/types/money';
+import type { CreditCardWithMetrics, Transaction } from '../../shared/types/transaction';
+import { pickCitations } from '../ai-chat/chatContext';
+
+const today = '2026-12-15';
+const tx = (date:string, value:number, description='Internet'): Transaction => ({
+  id: date, type:'saida', category:'Alimentação', value_cents:cents(value), date, description,
+});
+const card = { active:true, name:'Aurora', closingDay:10, dueDay:18, id:'c', metrics:{ effectiveAvailableCents:cents(500) } } as CreditCardWithMetrics;
+const base: DecisionContext = { today, transactions:[tx('2026-12-04',130),tx('2026-11-04',100)], accounts:[], cards:[card],
+  tasks:[{id:'a',active:true,description:'Internet',dueDay:4,category:'Casa',value:130}],
+  debts:[], invoices:cents(150), assetsCents:cents(1500),cash:cents(1000) };
+const bill = mapBill({ ref_id:'a',month:'2026-12',description:'Conta',amount_cents:20000,due_date:'2026-12-17',status:'a_vencer' });
+function ask(text:string, data:Partial<DecisionContext>={}, sources:Partial<Sources>={}, options:Partial<Question>={}) {
+  const topic = detectTopic(text);
+  if (!topic) throw Error('unexpected route '+text);
+  return answer({ uid:'u', text, topic, context:{...base,...data}, period:'2026-12', signal:new AbortController().signal,
+    power:{ availableCents:cents(650), saldoCents:cents(1000),pendingCommitmentsCents:cents(200),cardInvoiceCents:cents(150) },
+    ...options },{ ...records('',new AbortController().signal), bills:async()=>[bill], ...sources });
+}
+it('faz a conta à vista só uma vez e não despacha para registro',async()=>{
+  const bills = vi.fn();
+  expect(await ask('Posso gastar R$ 500 numa compra?',{},{bills})).toContain('150,00');
+  expect(await ask('Posso comprar um notebook de 4 mil?')).toContain('3.350,00');
+  expect(await ask('Posso comprar por R$ 650,01 no pix?')).toContain('0,01');
+  expect(bills).not.toHaveBeenCalled();
+  expect(detectTopic('Registre uma compra de R$ 20 no MEI')).toBeNull();
+  expect(detectTopic('Quanto posso gastar hoje?')).toBeNull();
+});
+it('recusa hipóteses ambíguas e base parcial',async()=>{
+  expect(await ask('Posso comprar por 10 em 12x de 30?')).toContain('único valor');
+  expect(await ask('Posso comprar por 1.500 com entrada de 300?')).toContain('financiamento');
+  expect(await ask('Posso comprar por 10?',{},{},{power:null})).toBe(unavailable);
+  expect(await ask('Posso comprar por 10 em 3x?',{cards:[card,{...card,id:'2',name:'Beta'}]})).toContain('nome do cartão');
+});
+it('combina vencimento após fechamento, limite, diferença de centavos e mês mais pesado',async()=>{
+  const result=await ask('Posso comprar no Aurora por R$ 1.000 em 3x sem juros?');
+  expect(result).toContain('333,34');
+  expect(result).toContain('18/01/2027');
+  expect(result).toContain('500,00');
+  expect(result).toContain('Maior compromisso');
+});
+it('separa a previsão de salário das baixas de caixa',async()=>{
+  savePayrollPref('u','Empresa','a',20);
+  const payroll = async()=>[{label:'Empresa',reference:'2026-11',source:'1',net:cents(5000)}];
+  const result=await ask('Quanto sobra até o próximo salário?',{},{payroll});
+  expect(result).toContain('20/12/2026');
+  expect(result).toContain('800,00');
+  expect(result).not.toContain('5.800');
+  expect(await ask('Quanto sobra até o próximo salário?',{},{payroll:async()=>[]})).toContain('folha recente');
+});
+it('prioriza o mesmo reajuste no resumo e na análise local',async()=>{
+  const decision=priority(base.tasks!,base.transactions,today);
+  expect(decision?.detail).toContain('360,00');
+  expect(await ask('O que preciso revisar hoje?')).toContain(decision!.detail);
+  expect(await ask('Meus contratos')).toContain('360,00');
+  expect(await ask('Quais meus vencimentos?')).toContain('17/12/2026');
+  expect(await ask('Minhas faturas')).toContain('150,00');
+  expect(await ask('Meu patrimônio líquido')).toContain('1.350,00');
+  expect(await ask('Meu patrimônio líquido',{assetsCents:null})).toBe(unavailable);
+  expect(await ask('Minhas dívidas')).toContain('Nenhuma');
+  expect(await ask('Vai faltar dinheiro?',{transactions:[]})).toContain('insuficiente');
+});
+it('separa gastos, notas, etiquetas, metas e cotas compartilhadas',async()=>{
+  expect(await ask('Por que meus gastos aumentaram?')).toContain('30,00');
+  expect(await ask('Resumo do MEI',{transactions:[{...tx(today,130),tags:['mei']}]})).toContain('-R$');
+  expect(await ask('Minhas notas fiscais',{},{notes:async()=>[cents(70)]})).toContain('70,00');
+  expect(await ask('Minhas cotas',{},{shares:async()=>[cents(21)]})).toContain('21,00');
+  expect(await ask('Minhas metas',{},{goals:async()=>[{id:'g',name:'IPVA',deadline:'2027-02-01',targetCents:cents(500),currentCents:cents(100)}]})).toContain('450,00');
+  expect(await ask('Meus investimentos')).toContain('Não há');
+  expect(await ask('Provisões')).toContain('seis meses');
+  expect(await ask('Histórico de alterações',{},{audit:async()=>null})).toContain('Nenhum');
+});
+it('cruza o limite do mercado com listas em aberto e o consumo registrado',async()=>{
+  const budgets: Sources['budgets'] = async()=>[{ id:'b',category:'Alimentação',period:'monthly',month:'2026-12',
+    targetAmount:200,targetAmountCents:cents(200),createdAt:0 }];
+  expect(await ask('Meu orçamento',{},{budgets})).toContain('70,00');
+  const lists = vi.fn().mockResolvedValue([{status:'open',items:[{estimatedTotalCents:4000}]}]);
+  expect(await ask('Quanto posso gastar no mercado?',{},{budgets,lists})).toContain('30,00');
+});
+it('ordena as fontes pela relevância antes da data',()=>{
+  const rows = [tx(today,2,'Casa'),tx('2026-10-01',1,'Internet'),tx('2026-11-10',3,'Internet')];
+  expect(pickCitations('internet',rows).map(t=>t.date)).toEqual(['2026-11-10','2026-10-01',today]);
+});
+it('não toma o modelo, a parcela ou uma medida pelo preço',async()=>{
+  for(const item of ['um iPhone 15','em 6x de R$ 100','um pacote de 5 kg','por 10k']) {
+    expect(await ask('Posso comprar '+item+'?')).toContain('único valor');
+  }
+  expect(await ask('Posso comprar por R$ 300 no Outro em 3x?')).toContain('nome do cartão');
+  expect(await ask('Maiores gastos de novembro de 2026?')).toContain('100,00');
+  expect(await ask('Maiores gastos de 2025?')).toContain('um mês');
+  expect(detectTopic('Quanto devo poupar?')).toBeNull();
+});
+it('cruza só a simulação visível com o disponível',async()=>{
+  const question = 'Como isso afeta meu saldo?';
+  expect(await ask(question)).toContain('simulação aberta');
+  expect(await ask(question,{scenario:{label:'Veículo',monthly:70000}})).toMatch(/faltam.*50,00/);
+});

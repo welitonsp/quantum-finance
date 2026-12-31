@@ -41,7 +41,7 @@ export function pickCitations(
   });
 
   const sorted = scored
-    .sort((a, b) => b.score - a.score || (a.tx.date ?? '') < (b.tx.date ?? '') ? 1 : -1)
+    .sort((a, b) => b.score - a.score || (b.tx.date ?? '').localeCompare(a.tx.date ?? ''))
     .slice(0, limit)
     .map(({ tx }) => ({
       id:          tx.id ?? '',

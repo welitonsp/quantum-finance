@@ -20,12 +20,13 @@ const cents = (value: unknown): Centavos => {
 };
 
 /** Mais recentes primeiro. Lança em falha: quem chama não pode supor "nada informado". */
-export async function loadInformedValues(): Promise<InformedRow[]> {
-  const { data, error } = await getSupabase()
+export async function loadInformedValues(strict = false): Promise<InformedRow[]> {
+  const { data, error, count } = await getSupabase()
     .from('account_reconciliations')
-    .select('account_id, reference_date, statement_cents')
+    .select('account_id, reference_date, statement_cents', strict ? { count: 'exact' } : {})
     .order('reference_date', { ascending: false });
   if (error) throw error;
+  if (strict && (!data || count !== data.length)) throw Error('incomplete');
   return ((data ?? []) as Array<Record<string, unknown>>).map(row => ({
     accountId: String(row['account_id']), date: String(row['reference_date']), cents: cents(row['statement_cents']),
   }));

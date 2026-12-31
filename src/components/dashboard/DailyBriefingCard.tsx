@@ -8,7 +8,8 @@ import {
   type InsightContext,
 } from '../../lib/insightsEngine';
 import { formatBRL, type Centavos } from '../../shared/types/money';
-import type { Transaction, Account } from '../../shared/types/transaction';
+import { priority } from '../../features/intelligence/decisions';
+import type { Transaction, Account, RecurringTask } from '../../shared/types/transaction';
 import type { ActionProposal } from '../../shared/schemas/agentSchemas';
 import type { ActionSummaryRow } from '../../features/ai-agent/ActionConfirmationSheet';
 import type { Budget } from '../../hooks/useBudgets';
@@ -21,6 +22,7 @@ export interface BudgetProposalPresentation {
 }
 
 interface Props {
+  tasks?: RecurringTask[];
   transactions: Transaction[];
   accounts: Account[];
   cardOpenInvoicesCents: Centavos;
@@ -59,6 +61,7 @@ function localDateKey(date = new Date()): string {
 }
 
 export function DailyBriefingCard({
+  tasks,
   transactions,
   accounts,
   cardOpenInvoicesCents,
@@ -169,8 +172,17 @@ export function DailyBriefingCard({
       });
     }
 
+    // Uma revisão pode substituir um indicador verde, nunca um alerta.
+    const review = tasks && priority(tasks, transactions, today);
+    if (review) {
+      const item: BriefingItem = { id:'review', Icon: CalendarDays, title:review.title, value:review.detail,
+        severity:'warn', navTarget:review.destination };
+      const green = built.findIndex(i => i.severity === 'ok');
+      if (green >= 0) built.splice(green,built.length >= 3 ? 1 : 0,item);
+      else if (built.length < 3) built.push(item);
+    }
     return { items: built.slice(0, 3), forecast: fc, forecastNotice };
-  }, [transactions, accounts, cardOpenInvoicesCents, currentMonth, budgets, forecastStatus, pendingRecurringIncomeCents]);
+  }, [tasks, transactions, accounts, cardOpenInvoicesCents, currentMonth, budgets, forecastStatus, pendingRecurringIncomeCents]);
 
   if (items.length === 0 && !forecastNotice) return null;
 

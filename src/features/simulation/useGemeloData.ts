@@ -59,17 +59,22 @@ function localDateKey(date = new Date()): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
 
-export function useGemeloData({
+export function useGemeloData(input: Props): GemeloDNA {
+  const today = localDateKey();
+  const { recurringTasks, debts, creditCards, transactions, historicalIncomeCents, historicalExpenseCents, confirmedCashBasis = false } = input;
+  return useMemo(() => gemeloData({
+    recurringTasks, debts, creditCards, transactions, historicalIncomeCents, historicalExpenseCents, confirmedCashBasis,
+  }, today), [recurringTasks, debts, creditCards, transactions, historicalIncomeCents, historicalExpenseCents, confirmedCashBasis, today]);
+}
+
+export function gemeloData({
   recurringTasks,
   debts,
   creditCards,
   transactions,
-  historicalIncomeCents,
   historicalExpenseCents,
   confirmedCashBasis = false,
-}: Props): GemeloDNA {
-  const today = localDateKey();
-  return useMemo(() => {
+}: Props, today: string): GemeloDNA {
     const currentTasks = recurringTasks.filter(t => scheduledDueDate(parseTxDate(today), t));
     const fixedIncomeCents = currentTasks
       .filter(t => t.active && isIncome(t.type ?? '') && t.frequency !== 'anual')
@@ -208,5 +213,4 @@ export function useGemeloData({
         cardCount: creditCards.length,
       },
     };
-  }, [recurringTasks, debts, creditCards, transactions, historicalIncomeCents, historicalExpenseCents, confirmedCashBasis, today]);
 }
