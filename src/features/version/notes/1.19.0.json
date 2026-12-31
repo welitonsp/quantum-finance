@@ -1,0 +1,10 @@
+{
+  "date": "2026-12-31",
+  "by": ["Claude"],
+  "title": "Hoje mostra o que falta pagar",
+  "changes": [
+    "Em Hoje, o número grande passa a ser o que falta pagar no mês. O total e o que já foi pago ficam logo abaixo.",
+    "As contas certas aparecem separadas das previsões feitas pelo que se repete no extrato.",
+    "Saiu o «0» solto que aparecia em «Posso gastar hoje?» no último dia do mês."
+  ]
+}
