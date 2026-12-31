@@ -145,6 +145,19 @@ describe('linkPaymentsAndNotify', () => {
     await waitFor(() => expect(m.undo.mock.calls.map(c => c[1])).toEqual(['p-b', 'p-a']));
   });
 
+  it('o recibo só desfaz quando pedido, uma vez, e aceita o que já foi desfeito em Dívidas', async () => {
+    const receipt = await linkPaymentsAndNotify('u1', debt(), [pay('a', '2026-07-10'), pay('b', '2026-08-10')]);
+    expect(m.undo).not.toHaveBeenCalled();
+    expect(receipt?.isOpen()).toBe(true);
+    m.undo.mockRejectedValueOnce(new DebtPaymentError('already_undone', 'já')).mockRejectedValueOnce(new DebtPaymentError('unknown', 'Falhou.'));
+    await receipt!.undo();
+    expect(m.toast.error).toHaveBeenCalledWith(expect.stringContaining('Falhou.'), expect.anything());
+    expect(receipt?.isOpen()).toBe(true);
+    await Promise.all([receipt!.undo(), receipt!.undo()]);
+    expect(m.undo.mock.calls.map(c => c[1])).toEqual(['p-b', 'p-a', 'p-a']);
+    expect(receipt?.isOpen()).toBe(false);
+  });
+
   it('nada serve: não grava nem avisa de novo; tudo já usado: diz que a dívida não mudou', async () => {
     await linkPaymentsAndNotify('u1', debt(), [pay('a', '2026-01-10')]);
     expect(m.toast.error).not.toHaveBeenCalled();

@@ -30,6 +30,7 @@ const client = {
 vi.mock('../../api/supabase/client', () => ({ getSupabase: () => client }));
 vi.mock('../../lib/firebaseErrorHandling', () => ({ logSanitizedFirebaseError: vi.fn() }));
 
+import { savedIdsOf } from '../../lib/partialBatch';
 import {
   escapeLike,
   mapSupabaseErrorCode,
@@ -199,6 +200,38 @@ describe('transactionRepoSupabase', () => {
     await repo.updateTransactionWithHistory('u1', 't1', { category: 'Saúde' });
     expect(calls.find(c => c.op === 'rpc')).toBeUndefined();
     expect(calls).toContainEqual({ op: 'update', args: [{ category: 'Saúde' }] });
+  });
+
+  it('exclusão grande que falha no segundo bloco diz quais já saíram e manda recarregar', async () => {
+    const onNext = vi.fn();
+    const stop = gateway.subscribeWindow('u1', {}, onNext, vi.fn());
+    await vi.waitFor(() => expect(onNext).toHaveBeenCalledTimes(1));
+    results = [{ data: null, error: null }, { data: null, error: { message: 'timeout' } }];
+    const ids = Array.from({ length: 450 }, (_, i) => `id-${i}`);
+    const error = await repo.deleteBatchTransactionsWithHistory('u1', ids.map(id => ({ id }) as never)).catch((e: unknown) => e);
+    expect(savedIdsOf(error)).toEqual(ids.slice(0, 200));
+    expect(calls.filter(c => c.op === 'update')).toHaveLength(2);
+    await vi.waitFor(() => expect(onNext).toHaveBeenCalledTimes(2));
+    stop();
+  });
+
+  it('até 500 lançamentos a mudança de categoria é uma gravação só', async () => {
+    const items = Array.from({ length: 501 }, (_, i) => ({ id: `id-${i}`, oldCategory: 'Outros' }));
+    await repo.batchUpdateTransactionsWithHistory('u1', items.slice(0, 500), { category: 'Lazer' });
+    expect(calls.filter(c => c.op === 'rpc')).toHaveLength(1);
+    results = [{ data: 500, error: null }, { data: null, error: { message: 'timeout' } }];
+    const error = await repo.batchUpdateTransactionsWithHistory('u1', items, { category: 'Lazer' }).catch((e: unknown) => e);
+    expect(savedIdsOf(error)).toHaveLength(500);
+  });
+
+  it('desfazer que para no meio diz o que já voltou; falha no primeiro bloco não tem parte gravada', async () => {
+    const items = [{ id: 'a', oldCategory: 'Lazer' }, { id: 'b', oldCategory: 'Saúde' }];
+    results = [{ data: 1, error: null }, { data: null, error: { message: 'timeout' } }];
+    expect(savedIdsOf(await repo.batchUndoBulkUpdateTransactionsWithHistory('u1', items).catch((e: unknown) => e))).toEqual(['a']);
+    results = [{ data: null, error: { message: 'timeout' } }];
+    const error = await repo.batchUndoBulkUpdateTransactionsWithHistory('u1', items).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(Error);
+    expect(savedIdsOf(error)).toEqual([]);
   });
 
   it('patch fora da RPC (exclusão lógica) cai no UPDATE direto mesmo com origem', async () => {

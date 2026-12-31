@@ -12,6 +12,8 @@ import { generateSafeOperationId } from '../shared/lib/operationTrace';
 import { outboxPut, outboxDelete, outboxList } from '../shared/lib/offlineOutbox';
 import { todayLocalISO } from '../shared/lib/txDate';
 import toast from 'react-hot-toast';
+import { savedIdsOf } from '../shared/lib/partialBatch';
+import { dismissBulkUndoToast } from './bulkUndoToast';
 import {
   normalizeTransaction,
   normalizeWriteData,
@@ -176,6 +178,10 @@ export function useTransactions(
           .map(tx => normalizeTransaction(tx))
           .filter(tx => tx.isDeleted !== true && !tx.deletedAt);
 
+        // Exclusão ainda na fila (ou esperando nova tentativa): a linha não volta à tela.
+        const deleting = new Set(queueRef.current.flatMap(op =>
+          (op.type === 'delete' ? [op.itemId] : op.type === 'deleteBatch' ? op.ids : [])));
+
         setTransactions(prev => {
           // Índice do estado local para O(1) lookup
           const localById = new Map(prev.map(tx => [tx.id, tx]));
@@ -207,7 +213,7 @@ export function useTransactions(
             olderPagesRef.current,
           ).slice([...stillPending, ...merged].length);
 
-          return [...stillPending, ...merged, ...uniqueOlder];
+          return [...stillPending, ...merged, ...uniqueOlder].filter(tx => !deleting.has(tx.id));
         });
 
         setLoading(false);
@@ -342,6 +348,15 @@ export function useTransactions(
         const operation = operationFromQueueOp(op.type);
         logSanitizedFirebaseError(operation, err);
 
+        // Parte do lote já saiu no banco: só o resto é repetido ou volta à lista.
+        if (op.type === 'deleteBatch') {
+          const saved = new Set(savedIdsOf(err));
+          op.ids = op.ids.filter(id => !saved.has(id));
+          op.previousBatch = op.previousBatch.filter(tx => !saved.has(tx.id));
+          op.savedCount += saved.size;
+          saved.forEach(id => pendingIds.current.delete(id));
+        }
+
         if (op.retries >= MAX_RETRIES || !shouldRetrySyncError(err)) {
           console.warn('[SyncQueue] operação descartada após tentativas', { operation });
           const dlqEntry: DeadLetterOp = { type: op.type, operation, failedAt: Date.now() };
@@ -349,7 +364,9 @@ export function useTransactions(
           setDeadLetterOps([...dlqRef.current]);
           const finalError = userFacingSyncError(err, operation);
           const hasAwaiter = op.type === 'add' && pendingAddResolvers.current.has(op.tempId);
-          if (!hasAwaiter) toast.error(finalError.message);
+          if (op.type === 'deleteBatch' && op.savedCount > 0) {
+            toast.error(`${op.savedCount} de ${op.savedCount + op.ids.length} lançamentos foram excluídos. ${op.ids.length === 1 ? 'O que faltou continua' : `Os outros ${op.ids.length} continuam`} na lista: tente de novo.`);
+          } else if (!hasAwaiter) toast.error(finalError.message);
 
           // Rollback + limpa pendingIds
           if (op.type === 'add') {
@@ -377,7 +394,10 @@ export function useTransactions(
             op.ids.forEach(id => pendingIds.current.delete(id));
             if (op.previousBatch.length > 0) {
               const restoredBatch = op.previousBatch;
-              setTransactions(prev => [...restoredBatch, ...prev]);
+              setTransactions(prev => {
+                const listed = new Set(prev.map(tx => tx.id));
+                return [...restoredBatch.filter(tx => !listed.has(tx.id)), ...prev];
+              });
             }
           }
 
@@ -692,7 +712,7 @@ export function useTransactions(
     });
 
     if (realIds.length > 0) {
-      enqueue({ type: 'deleteBatch', ids: realIds, previousBatch, onSaved, retries: 0, nextRetryAt: 0 });
+      enqueue({ type: 'deleteBatch', ids: realIds, previousBatch, savedCount: 0, onSaved, retries: 0, nextRetryAt: 0 });
     } else {
       onSaved?.();
     }
@@ -730,16 +750,17 @@ export function useTransactions(
 
     snapshotRef.current = snap;
     setHasUndoSnapshot(snap.length > 0);
+    dismissBulkUndoToast();
 
     isBulkUpdatingRef.current = true;
     setIsBulkUpdating(true);
+    let fullSnap: BulkSnapshot = [...snap];
     try {
       const bulkCorrId = generateSafeOperationId('bulk');
 
       // Modelo A: always use WithHistory. Fetch orphan docs not in memory snap.
       const snapIds = new Set(snap.map(s => s.id));
       const orphanIds = ids.filter(id => !snapIds.has(id));
-      let fullSnap: BulkSnapshot = [...snap];
       if (orphanIds.length > 0) {
         const fetched = await Promise.all(
           orphanIds.map(async id => {
@@ -758,11 +779,15 @@ export function useTransactions(
       if (fullSnap.length > 0) {
         await FirestoreService.batchUpdateTransactionsWithHistory(uid, fullSnap, updates, bulkCorrId);
       }
+      snapshotRef.current = fullSnap;
+      setHasUndoSnapshot(fullSnap.length > 0);
 
     } catch (err) {
-      // Update falhou — snapshot inválido, descarta
-      snapshotRef.current = null;
-      setHasUndoSnapshot(false);
+      // Só o que o banco confirmou pode ser desfeito; sem nada confirmado, descarta.
+      const saved = new Set(savedIdsOf(err));
+      const changed = fullSnap.filter(item => saved.has(item.id));
+      snapshotRef.current = changed.length > 0 ? changed : null;
+      setHasUndoSnapshot(changed.length > 0);
       throw err;
     } finally {
       isBulkUpdatingRef.current = false;
@@ -788,6 +813,11 @@ export function useTransactions(
 
       snapshotRef.current = null;
       setHasUndoSnapshot(false);
+    } catch (err) {
+      // Tentar de novo desfaz só o que ainda falta.
+      const saved = new Set(savedIdsOf(err));
+      if (saved.size > 0) snapshotRef.current = snap.filter(item => !saved.has(item.id));
+      throw err;
     } finally {
       isUndoingRef.current = false;
       setIsUndoing(false);

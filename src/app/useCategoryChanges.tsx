@@ -1,5 +1,7 @@
 import { useCallback, useState } from 'react';
 import toast from 'react-hot-toast';
+import { trackBulkUndoToast } from '../hooks/bulkUndoToast';
+import { savedIdsOf } from '../shared/lib/partialBatch';
 import type { CategoryChange } from '../features/transactions/cards/ChangeCategorySheet';
 import type { RuleFromEditChoice } from '../features/transactions/RuleFromEditPrompt';
 import { ruleOfferFromEdit, type RuleOffer } from '../features/transactions/ruleFromEdit';
@@ -37,6 +39,8 @@ export function useCategoryChanges({
         await bulkUpdateTransactions(choice.applyToIds, { category: choice.category });
       } catch (error) {
         logSanitizedFirebaseError('transaction_bulk_update', error);
+        const saved = savedIdsOf(error).length;
+        if (saved > 0) throw new Error(`A regra foi criada, mas só ${saved} de ${choice.applyToIds.length} lançamentos antigos mudaram. Tente de novo pela seleção em lote.`);
         throw new Error('A regra foi criada, mas não deu para mudar os lançamentos antigos. Tente de novo pela seleção em lote.');
       }
       toast.success(choice.applyToIds.length === 1
@@ -60,7 +64,7 @@ export function useCategoryChanges({
       logSanitizedFirebaseError('transaction_bulk_update', error);
       throw error;
     }
-    toast(t => (
+    trackBulkUndoToast(toast(t => (
       <span className="flex items-center gap-3 text-sm">
         {ids.length === 1 ? 'Compra' : `${ids.length} compras`} em {category}.{always ? ' Vale para as próximas.' : ''}
         <button type="button" className="min-h-11 font-semibold text-quantum-accent" onClick={() => {
@@ -73,7 +77,7 @@ export function useCategoryChanges({
             });
         }}>Desfazer</button>
       </span>
-    ), { duration: 10_000 });
+    ), { duration: 10_000 }));
   }, [bulkUpdateTransactions, undoLastBulkUpdate, categoryRules, addRule, removeRule]);
 
   return { ruleOffer, setRuleOffer, saveTransaction, confirmRuleFromEdit, changeCardCategory };

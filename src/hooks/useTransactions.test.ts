@@ -73,9 +73,11 @@ vi.mock('../services/AICategorizationService', () => ({
 }));
 
 vi.mock('react-hot-toast', () => ({
-  default: { error: vi.fn() },
+  default: { error: vi.fn(), dismiss: vi.fn() },
 }));
 
+import toast from 'react-hot-toast';
+import { PartialBatchError } from '../shared/lib/partialBatch';
 import { sanitizeForHistory, useTransactions } from './useTransactions';
 
 describe('useTransactions - criação manual', () => {
@@ -771,6 +773,40 @@ describe('useTransactions - removeBatch com batch + history', () => {
       await result.current.removeBatch(['tx-a', 'tx-b']);
     });
 
+    expect(result.current.transactions.map(tx => tx.id).sort()).toEqual(['tx-a', 'tx-b']);
+    unmount();
+  });
+
+  it('parou no meio sem volta: só o que faltou volta à lista, com os números certos', async () => {
+    const onSaved = vi.fn();
+    mockDeleteBatchTransactionsWithHistory.mockRejectedValueOnce(new PartialBatchError('invalid operation', ['tx-a']));
+    const { result, unmount } = renderHook(() => useTransactions('uid-1'));
+    await waitFor(() => expect(result.current.transactions).toHaveLength(2));
+    await act(async () => { await result.current.removeBatch(['tx-a', 'tx-b'], onSaved); });
+    expect(result.current.transactions.map(tx => tx.id)).toEqual(['tx-b']);
+    expect(toast.error).toHaveBeenCalledWith('1 de 2 lançamentos foram excluídos. O que faltou continua na lista: tente de novo.');
+    expect(onSaved).not.toHaveBeenCalled();
+    unmount();
+  });
+
+  it('parou no meio por queda de rede: repete só o que faltou e a recarga não traz a linha de volta', async () => {
+    const onSaved = vi.fn();
+    let reload = () => {};
+    const docs = [{ id: 'tx-a', data: () => transactionA }, { id: 'tx-b', data: () => transactionB }];
+    mockOnSnapshot.mockImplementation((_q: unknown, onNext: (snap: { docs: unknown[] }) => void) => {
+      reload = () => onNext({ docs: docs.slice(1) });
+      onNext({ docs });
+      return vi.fn();
+    });
+    mockDeleteBatchTransactionsWithHistory.mockRejectedValueOnce(new PartialBatchError('timeout', ['tx-a']));
+    const { result, unmount } = renderHook(() => useTransactions('uid-1'));
+    await waitFor(() => expect(result.current.transactions).toHaveLength(2));
+    await act(async () => { await result.current.removeBatch(['tx-a', 'tx-b'], onSaved); });
+    act(() => reload());
+    expect(result.current.transactions).toHaveLength(0);
+    await act(async () => { window.dispatchEvent(new Event('online')); });
+    expect(mockDeleteBatchTransactionsWithHistory).toHaveBeenLastCalledWith('uid-1', [expect.objectContaining({ id: 'tx-b' })]);
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
     unmount();
   });
 });
@@ -1024,6 +1060,33 @@ describe('useTransactions - bulkUpdateTransactions com batch + history', () => {
     expect(mockBatchUndoBulkUpdateTransactionsWithHistory).toHaveBeenCalledTimes(2);
     expect(result.current.hasUndoSnapshot).toBe(false);
 
+    unmount();
+  });
+
+  it('mudança que para no meio: desfazer age só no que o banco confirmou', async () => {
+    mockGetDoc.mockResolvedValue({ exists: () => true, id: 'tx-z', data: () => ({ ...transactionA, id: 'tx-z', category: 'Saúde' }) });
+    mockBatchUpdateTransactionsWithHistory.mockRejectedValueOnce(new PartialBatchError('timeout', ['tx-a']));
+    const { result, unmount } = renderHook(() => useTransactions('uid-1'));
+    await waitFor(() => expect(result.current.transactions).toHaveLength(1));
+    await act(async () => {
+      await expect(result.current.bulkUpdateTransactions(['tx-a', 'tx-z'], { category: 'Alimentação' })).rejects.toThrow('timeout');
+    });
+    await act(async () => { await result.current.undoLastBulkUpdate(); });
+    const undone = mockBatchUndoBulkUpdateTransactionsWithHistory.mock.lastCall![1] as { id: string }[];
+    expect(undone.map(item => item.id)).toEqual(['tx-a']);
+    unmount();
+  });
+
+  it('desfazer que para no meio repete só o que falta', async () => {
+    mockGetDoc.mockResolvedValue({ exists: () => true, id: 'tx-z', data: () => ({ ...transactionA, id: 'tx-z', category: 'Saúde' }) });
+    const { result, unmount } = renderHook(() => useTransactions('uid-1'));
+    await waitFor(() => expect(result.current.transactions).toHaveLength(1));
+    await act(async () => { await result.current.bulkUpdateTransactions(['tx-a', 'tx-z'], { category: 'Alimentação' }); });
+    mockBatchUndoBulkUpdateTransactionsWithHistory.mockRejectedValueOnce(new PartialBatchError('timeout', ['tx-a']));
+    await act(async () => { await expect(result.current.undoLastBulkUpdate()).rejects.toThrow('timeout'); });
+    await act(async () => { await result.current.undoLastBulkUpdate(); });
+    const undone = mockBatchUndoBulkUpdateTransactionsWithHistory.mock.lastCall![1] as { id: string; oldCategory: string }[];
+    expect(undone.map(item => [item.id, item.oldCategory])).toEqual([['tx-z', 'Saúde']]);
     unmount();
   });
 

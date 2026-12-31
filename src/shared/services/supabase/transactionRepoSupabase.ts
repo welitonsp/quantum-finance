@@ -10,6 +10,7 @@
  * - Exclusão é sempre lógica (deleted_at).
  */
 import { getSupabase } from '../../api/supabase/client';
+import { PartialBatchError } from '../../lib/partialBatch';
 import { logSanitizedFirebaseError } from '../../lib/firebaseErrorHandling';
 import { fromCentavos } from '../../types/money';
 import type { CardChannel, ImportResult, Transaction } from '../../types/transaction';
@@ -208,10 +209,13 @@ export function mapSupabaseErrorCode(error: unknown): string | undefined {
   return undefined;
 }
 
-function fail(op: Parameters<typeof logSanitizedFirebaseError>[0], error: unknown, message: string): never {
+type ErrorOperation = Parameters<typeof logSanitizedFirebaseError>[0];
+
+function fail(op: ErrorOperation, error: unknown, message: string, savedIds: readonly string[] = []): never {
   logSanitizedFirebaseError(op, error);
   const code = mapSupabaseErrorCode(error);
-  throw code ? Object.assign(new Error(message), { code }) : new Error(message);
+  const failure = savedIds.length > 0 ? new PartialBatchError(message, savedIds) : new Error(message);
+  throw code ? Object.assign(failure, { code }) : failure;
 }
 
 type BulkSnapshotItem = {
@@ -221,7 +225,10 @@ type BulkSnapshotItem = {
   before?: Record<string, unknown>;
 };
 
+/** Ids por bloco quando eles vão no endereço da requisição. */
 const CHUNK = 200;
+/** Limite de `update_transactions_with_origin`: até aqui a mudança é uma só, tudo ou nada. */
+const RPC_CHUNK = 500;
 
 type WriteOrigin = 'manual' | 'ai' | 'reconcile' | 'bulk' | 'bulk_undo';
 
@@ -330,6 +337,34 @@ function notifyLocalWrite(): void {
   localWriteListeners.forEach(listener => listener());
 }
 
+function blocksOf(ids: readonly string[], size: number): string[][] {
+  const blocks: string[][] = [];
+  for (let i = 0; i < ids.length; i += size) blocks.push(ids.slice(i, i + size));
+  return blocks;
+}
+
+/**
+ * Grava bloco a bloco. Se um falha, o erro leva os ids que o banco já confirmou, e
+ * a lista recarrega: até numa queda de rede o bloco pode ter entrado.
+ */
+async function writeInBlocks(
+  op: ErrorOperation,
+  message: string,
+  blocks: readonly string[][],
+  write: (ids: string[]) => PromiseLike<{ error: unknown }>,
+): Promise<void> {
+  const saved: string[] = [];
+  for (const ids of blocks) {
+    const { error } = await write(ids);
+    if (error) {
+      notifyLocalWrite();
+      fail(op, error, message, saved);
+    }
+    saved.push(...ids);
+  }
+  notifyLocalWrite();
+}
+
 /** Só a origem é aproveitada; o gatilho do banco grava o antes e o depois. */
 interface WriteHistoryInput {
   origin?: 'manual' | 'ai' | 'reconcile';
@@ -424,20 +459,12 @@ export const transactionRepoSupabase = {
   async deleteBatchTransactionsWithHistory(uid: string, transactions: Transaction[]): Promise<void> {
     if (!uid || !transactions.length) return;
     const now = new Date().toISOString();
-    for (let i = 0; i < transactions.length; i += CHUNK) {
-      const ids = transactions.slice(i, i + CHUNK).map(tx => tx.id);
-      const { error } = await getSupabase()
+    await writeInBlocks('transaction_delete_batch', 'Não foi possível excluir as transações.',
+      blocksOf(transactions.map(tx => tx.id), CHUNK), ids => getSupabase()
         .from('transactions')
         .update({ deleted_at: now })
         .in('id', ids)
-        .is('deleted_at', null);
-      if (error) {
-        // Os blocos anteriores já entraram: a lista recarrega o que está no banco.
-        if (i > 0) notifyLocalWrite();
-        fail('transaction_delete_batch', error, 'Não foi possível excluir as transações.');
-      }
-    }
-    notifyLocalWrite();
+        .is('deleted_at', null));
   },
 
   async batchUpdateTransactionsWithHistory(
@@ -449,16 +476,8 @@ export const transactionRepoSupabase = {
     if (!uid || !snapshot.length) return;
     const cols = toTransactionColumns(normalizeUpdatePayload(updates));
     if (Object.keys(cols).length === 0) return;
-    for (let i = 0; i < snapshot.length; i += CHUNK) {
-      const ids = snapshot.slice(i, i + CHUNK).map(item => item.id);
-      const { error } = await updateWithOrigin(ids, cols, 'bulk');
-      if (error) {
-        // Os blocos anteriores já entraram: a lista recarrega o que está no banco.
-        if (i > 0) notifyLocalWrite();
-        fail('transaction_bulk_update', error, 'Não foi possível atualizar as transações.');
-      }
-    }
-    notifyLocalWrite();
+    await writeInBlocks('transaction_bulk_update', 'Não foi possível atualizar as transações.',
+      blocksOf(snapshot.map(item => item.id), RPC_CHUNK), ids => updateWithOrigin(ids, cols, 'bulk'));
   },
 
   /** Desfaz uma edição em lote: cada transação volta para a categoria anterior. */
@@ -476,13 +495,12 @@ export const transactionRepoSupabase = {
       const category = String(normalizeUpdatePayload({ category: item.oldCategory })['category']);
       byCategory.set(category, [...(byCategory.get(category) ?? []), item.id]);
     }
+    const categoryOf = new Map<string[], string>();
     for (const [category, ids] of byCategory) {
-      for (let i = 0; i < ids.length; i += CHUNK) {
-        const { error } = await updateWithOrigin(ids.slice(i, i + CHUNK), { category }, 'bulk_undo');
-        if (error) fail('transaction_bulk_undo', error, 'Não foi possível desfazer a edição em lote.');
-      }
+      for (const block of blocksOf(ids, RPC_CHUNK)) categoryOf.set(block, category);
     }
-    notifyLocalWrite();
+    await writeInBlocks('transaction_bulk_undo', 'Não foi possível desfazer a edição em lote.',
+      [...categoryOf.keys()], ids => updateWithOrigin(ids, { category: categoryOf.get(ids) }, 'bulk_undo'));
   },
 
   /**

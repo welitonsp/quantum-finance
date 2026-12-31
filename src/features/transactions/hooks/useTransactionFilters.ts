@@ -38,7 +38,7 @@ export type VirtualRowEntry =
 
 export interface ActiveFilter { id: string; label: string; clear: () => void }
 
-/** MOV03 lote 3: o que um filtro salvo guarda (só na memória da sessão). */
+/** O que um filtro salvo guarda. Campo novo entra também em `savedFiltersStore.ts`. */
 export interface FilterSnapshot {
   search: string;
   filterType: FilterType;
@@ -102,6 +102,32 @@ export function whereLabel(where: string, names: Names): string {
   if (where.startsWith('card:')) return `Cartão ${names.cards?.get(where.slice(5)) ?? ''}`.trim();
   if (where.startsWith('account:')) return `Conta ${names.accounts?.get(where.slice(8)) ?? ''}`.trim();
   return where;
+}
+
+type FilterId =
+  | 'where' | 'person' | 'pay-way' | 'type' | 'cat' | 'search' | 'date-from' | 'date-to'
+  | 'value-min' | 'value-max' | 'origin' | 'reconciliation' | 'risk';
+
+/** O filtro em palavras, na ordem dos chips: vale para os chips e para os filtros salvos. */
+export function describeFilters(f: FilterSnapshot, names: Names, people: CardPeople): { id: FilterId; label: string }[] {
+  const items: { id: FilterId; label: string }[] = [];
+  const add = (id: FilterId, label: string) => { items.push({ id, label }); };
+  const min = readAmount(f.valueMin);
+  const max = readAmount(f.valueMax);
+  if (f.filterWhere) add('where', whereLabel(f.filterWhere, names));
+  if (f.filterPerson) add('person', `Compras de ${people.people.find(p => p.id === f.filterPerson)?.label ?? 'outra pessoa'}`);
+  if (f.filterPayWay) add('pay-way', `Como pagou: ${PAY_WAYS[f.filterPayWay].label}`);
+  if (f.filterType !== 'all') add('type', f.filterType === 'entrada' ? '↑ Entradas' : f.filterType === 'saida' ? '↓ Saídas' : '↔ Transferências');
+  if (f.filterCat) add('cat', f.filterCat);
+  if (f.search.trim()) add('search', `"${f.search.trim()}"`);
+  if (f.dateFrom) add('date-from', `A partir de ${fmtDateBR(f.dateFrom)}`);
+  if (f.dateTo) add('date-to', `Até ${fmtDateBR(f.dateTo)}`);
+  if (min !== null) add('value-min', `Mínimo ${formatCurrency(fromCentavos(min))}`);
+  if (max !== null) add('value-max', `Máximo ${formatCurrency(fromCentavos(max))}`);
+  if (f.filterOrigin) add('origin', `Origem: ${SOURCE_LABELS[f.filterOrigin] ?? f.filterOrigin}`);
+  if (f.filterReconciliationStatus !== 'all') add('reconciliation', `Conciliação: ${RECONCILIATION_FILTER_LABELS[f.filterReconciliationStatus]}`);
+  if (f.filterRisk !== 'all') add('risk', f.filterRisk === 'anomalous' ? '🔴 Anômalas' : '🟡 Elevadas+');
+  return items;
 }
 
 // ─── Filtro puro (mesma regra para a tela e para a exportação completa) ───────
@@ -335,61 +361,32 @@ export function useTransactionFilters(
     (dateTo   ? dateTo   > loadedDateRange.max : false)
   );
 
-  // ── Chips de filtros activos ──────────────────────────────────────────────
-  const activeFilters = useMemo<ActiveFilter[]>(() => (
-    [
-      filterWhere
-        ? { id: 'where', label: whereLabel(filterWhere, names), clear: () => setFilterWhere('') }
-        : null,
-      filterPerson
-        ? { id: 'person', label: `Compras de ${people.people.find(p => p.id === filterPerson)?.label ?? 'outra pessoa'}`, clear: () => setFilterPerson('') }
-        : null,
-      filterPayWay
-        ? { id: 'pay-way', label: `Como pagou: ${PAY_WAYS[filterPayWay].label}`, clear: () => setFilterPayWay('') }
-        : null,
-      filterType !== 'all'
-        ? { id: 'type',   label: filterType === 'entrada' ? '↑ Entradas' : filterType === 'saida' ? '↓ Saídas' : '↔ Transferências', clear: () => setFilterType('all') }
-        : null,
-      filterCat
-        ? { id: 'cat',   label: filterCat, clear: () => setFilterCat('') }
-        : null,
-      search.trim()
-        ? { id: 'search', label: `"${search.trim()}"`, clear: () => setSearch('') }
-        : null,
-      dateFrom
-        ? { id: 'date-from', label: `A partir de ${fmtDateBR(dateFrom)}`, clear: () => setDateFrom('') }
-        : null,
-      dateTo
-        ? { id: 'date-to', label: `Até ${fmtDateBR(dateTo)}`, clear: () => setDateTo('') }
-        : null,
-      minCents !== null
-        ? { id: 'value-min', label: `Mínimo ${formatCurrency(fromCentavos(minCents))}`, clear: () => setValueMin('') }
-        : null,
-      maxCents !== null
-        ? { id: 'value-max', label: `Máximo ${formatCurrency(fromCentavos(maxCents))}`, clear: () => setValueMax('') }
-        : null,
-      filterOrigin
-        ? { id: 'origin', label: `Origem: ${SOURCE_LABELS[filterOrigin] ?? filterOrigin}`, clear: () => setFilterOrigin('') }
-        : null,
-      filterReconciliationStatus !== 'all'
-        ? { id: 'reconciliation', label: `Conciliação: ${RECONCILIATION_FILTER_LABELS[filterReconciliationStatus]}`, clear: () => setFilterReconciliationStatus('all') }
-        : null,
-      filterRisk !== 'all'
-        ? { id: 'risk', label: filterRisk === 'anomalous' ? '🔴 Anômalas' : '🟡 Elevadas+', clear: () => setFilterRisk('all') }
-        : null,
-    ] as (ActiveFilter | null)[]
-  ).filter((f): f is ActiveFilter => f !== null), [
-    setSearch, filterType, filterCat, search, dateFrom, dateTo,
-    minCents, maxCents, filterOrigin, filterReconciliationStatus, filterRisk,
-    filterWhere, names, people, filterPerson, filterPayWay,
-  ]);
-
   const snapshot = useMemo<FilterSnapshot>(() => ({
     search: search.trim(), filterType, filterCat, dateFrom, dateTo,
     valueMin: valueMin.trim(), valueMax: valueMax.trim(),
     filterOrigin, filterReconciliationStatus, filterRisk, filterWhere, filterPerson, filterPayWay,
   }), [search, filterType, filterCat, dateFrom, dateTo, valueMin, valueMax,
     filterOrigin, filterReconciliationStatus, filterRisk, filterWhere, filterPerson, filterPayWay]);
+
+  // ── Chips de filtros activos ──────────────────────────────────────────────
+  const activeFilters = useMemo<ActiveFilter[]>(() => {
+    const clear: Record<FilterId, () => void> = {
+      where: () => setFilterWhere(''),
+      person: () => setFilterPerson(''),
+      'pay-way': () => setFilterPayWay(''),
+      type: () => setFilterType('all'),
+      cat: () => setFilterCat(''),
+      search: () => setSearch(''),
+      'date-from': () => setDateFrom(''),
+      'date-to': () => setDateTo(''),
+      'value-min': () => setValueMin(''),
+      'value-max': () => setValueMax(''),
+      origin: () => setFilterOrigin(''),
+      reconciliation: () => setFilterReconciliationStatus('all'),
+      risk: () => setFilterRisk('all'),
+    };
+    return describeFilters(snapshot, names, people).map(item => ({ ...item, clear: clear[item.id] }));
+  }, [snapshot, names, people, setSearch]);
 
   const applySnapshot = useCallback((f: FilterSnapshot) => {
     setSearch(f.search);
