@@ -129,7 +129,7 @@ export function BudgetCard({ insight, onRemove, onToggleCarry }: BudgetCardProps
         <div className="flex items-center gap-1 text-xs text-quantum-fgMuted mt-1.5">
           <TrendingUp className="w-3 h-3 shrink-0" />
           <span>
-            Projeção fim do mês:{' '}
+            {insight.projectionWins ? 'Projeção pelo histórico' : 'Projeção fim do mês:'}{' '}
             <span className={`font-semibold ${insight.projectedSpend > insight.limitAmount ? 'text-red-400' : 'text-amber-400'}`}>
               {formatCurrency(insight.projectedSpend)}
             </span>
