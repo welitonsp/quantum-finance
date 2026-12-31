@@ -36,7 +36,6 @@ it('atualiza a simulação ao selecionar e desmarcar a meta', () => {
 });
 it('apaga o resultado anterior quando um campo muda', () => {
   render(<LifePlan assets={[]} transactions={[]} complete available={null} essential={undefined} navigate={vi.fn()} />);
-  fireEvent.click(screen.getByText('Planejamento familiar e profissional'));
   fireEvent.click(screen.getByText('Veículos e imóveis'));
   const cost = screen.getByLabelText(/Combustível/);
   fireEvent.change(cost, { target: { value: '600,00' } });
@@ -48,8 +47,7 @@ it('apaga o resultado anterior quando um campo muda', () => {
 });
 it('compara cobertura com reposição sem somar franquia ao prêmio', () => {
   render(<LifePlan assets={[]} transactions={[]} complete available={null} essential={undefined} navigate={vi.fn()} />);
-  fireEvent.click(screen.getByText('Planejamento familiar e profissional'));
-  fireEvent.click(screen.getByText('Seguros e coberturas'));
+  fireEvent.click(screen.getByText('Seguros'));
   for (const [name, value] of Object.entries({
     'Bem segurado': 'Casa', 'Fim da vigência': '2030-01-01', 'Prêmio anual': '1200',
     'Franquia': '500', 'Limite da cobertura': '50000', 'Valor de reposição': '60000',
@@ -65,4 +63,17 @@ it('ignora o crédito e o débito transitórios do Pix no cartão e conta só a 
     { ...tx, id: 'c', type: 'saida', description: 'PIX CARTAO' },
     { ...tx, id: 'd', type: 'saida', cardId: 'card', description: 'Compra' }],
     '2026-12', '2026-12-31')).toEqual({ income: 0, costs: 10000, benefits: 0, ambiguous: 0 });
+});
+it('abre só o cenário escolhido, preserva o rascunho e devolve o foco', async () => {
+  render(<LifePlan assets={[]} transactions={[]} complete available={null} essential={undefined} navigate={vi.fn()} />);
+  const open = screen.getByRole('button', { name: /Projetar renda/ });
+  fireEvent.click(open);
+  const desired = screen.getByRole('textbox', { name: /Renda mensal desejada/ });
+  fireEvent.change(desired, { target: { value: '5000' } });
+  fireEvent.blur(desired);
+  expect(screen.queryByRole('button', { name: /Calcular custo/ })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: /Todas as opções/ }));
+  await vi.waitFor(() => expect(open).toHaveFocus());
+  fireEvent.click(open);
+  expect(screen.getByRole('textbox', { name: /Renda mensal desejada/ })).toHaveValue('5.000,00');
 });
