@@ -526,6 +526,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                         loadMoreTransactions={loadMoreTransactions}
                         onAddNew={() => setIsFormOpen(true)}
                         cards={creditCards}
+                        debts={debts}
                         categoryRules={categoryRules}
                         onAddRule={addRule}
                         onRemoveRule={removeRule}
@@ -775,6 +776,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
           keyboardSuspended={isCommandPaletteOpen}
           onCancelEdit={handleCloseForm}
           creditCards={creditCards}
+          debts={debts}
         />
       )}
       {ruleOffer && (

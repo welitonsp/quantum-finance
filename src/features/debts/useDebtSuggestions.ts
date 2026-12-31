@@ -3,8 +3,8 @@ import toast from 'react-hot-toast';
 import type { Debt } from '../../hooks/useDebts';
 import { todayLocalISO } from '../../shared/lib/txDate';
 import type { Transaction } from '../../shared/types/transaction';
-import { formatBRL } from '../../shared/types/money';
 import { findDebtPaymentCandidates, importPaymentPlan, type DebtPaymentCandidate } from './debtPaymentMatch';
+import { transactionPayment } from './debtLinks';
 import { DebtPaymentError, listLinkedTransactionIds, registerDebtPayment } from './debtPayments';
 
 const MAX_DISMISSED = 500;
@@ -130,20 +130,11 @@ export function useDebtSuggestions(uid: string, debts: readonly Debt[], transact
     }];
   });
 
-  const abate = async ({ candidate: c, debt, plan, canAbate }: DebtSuggestion) => {
+  const abate = async ({ candidate: c, debt, canAbate }: DebtSuggestion) => {
     if (!canAbate) return;
-    const { abatedCents, countsInstallment } = plan;
     setSavingId(c.transactionId);
     try {
-      const result = await registerDebtPayment(uid, {
-        debtId: debt.id,
-        amountCents: abatedCents,
-        countsInstallment,
-        paidOn: c.dateISO,
-        source: c.source,
-        transactionId: c.transactionId,
-        note: abatedCents === c.amountCents ? '' : `Parcela paga de ${formatBRL(c.amountCents)}; abate só a parte que amortiza`,
-      });
+      const result = await registerDebtPayment(uid, transactionPayment(debt, { id: c.transactionId, date: c.dateISO, valueCents: c.amountCents }));
       setAwaitingBalance(prev => ({ ...prev, [debt.id]: result.remainingCents }));
       setLinked(prev => new Set(prev ?? []).add(c.transactionId));
       toast.success(result.active ? `Abatido de ${debt.name}.` : `${debt.name} quitada!`);

@@ -31,6 +31,10 @@ vi.mock('../../shared/lib/firebaseErrorHandling', () => ({ logSanitizedFirebaseE
 
 // O banco abate o saldo e guarda o histórico; aqui interessa o que a tela pede a ele.
 vi.mock('./debtPayments', async (importOriginal) => ({ ...await importOriginal<typeof import('./debtPayments')>(), registerDebtPayment: register }));
+const statement = vi.hoisted(() => vi.fn());
+vi.mock('../statementMatch/statementSearch', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../statementMatch/statementSearch')>(), searchStatement: statement,
+}));
 vi.mock('./DebtPaymentHistory', () => ({ DebtPaymentHistory: () => null }));
 
 import { DebtPaymentError } from './debtPayments';
@@ -66,7 +70,16 @@ beforeEach(() => {
   hook.state.deleteDebt = vi.fn().mockResolvedValue(undefined);
   vi.clearAllMocks();
   register.mockReset().mockResolvedValue({ active: true });
+  statement.mockReset().mockResolvedValue([]);
 });
+
+/** «Paguei a parcela» sem nada no extrato. */
+const payInstallment = async () => {
+  fireEvent.click(screen.getByTitle('Registrar pagamento'));
+  const button = await screen.findByRole('button', { name: 'Registrar parcela' });
+  await waitFor(() => expect(button).toBeEnabled());
+  fireEvent.click(button);
+};
 
 const payment = (debtId: string, amountCents: number, countsInstallment = true) =>
   ({ debtId, amountCents, countsInstallment, paidOn: todayLocalISO(), source: 'manual' });
@@ -280,7 +293,7 @@ describe('Controle de Dívidas — pagamento de parcela', () => {
   it('registra uma parcela: soma uma paga e abate o saldo', async () => {
     hook.state.debts = [debt({ id: 'a', name: 'Empréstimo A', remainingCents: 20000 as Centavos, installments: 3, paidInstallments: 1 })];
     render(<DebtModule uid="u1" />);
-    fireEvent.click(screen.getByTitle('Registrar pagamento'));
+    await payInstallment();
     await waitFor(() => expect(register).toHaveBeenCalledWith('u1', payment('a', 10000)));
     expect(toast.success).toHaveBeenCalledWith('Pagamento registrado.');
   });
@@ -289,7 +302,7 @@ describe('Controle de Dívidas — pagamento de parcela', () => {
     register.mockResolvedValue({ active: false });
     hook.state.debts = [debt({ id: 'a', name: 'Empréstimo A', remainingCents: 10000 as Centavos, installments: 3, paidInstallments: 2 })];
     render(<DebtModule uid="u1" />);
-    fireEvent.click(screen.getByTitle('Registrar pagamento'));
+    await payInstallment();
     await waitFor(() => expect(register).toHaveBeenCalledWith('u1', payment('a', 10000)));
     expect(toast.success).toHaveBeenCalledWith('Dívida quitada!');
   });
@@ -298,7 +311,7 @@ describe('Controle de Dívidas — pagamento de parcela', () => {
     // 100.000 a 2% em 2 parcelas: juro 2.000; parcela Price = 51.505; abate 51.505 − 2.000 = 49.505.
     hook.state.debts = [debt({ id: 'a', name: 'Empréstimo A', remainingCents: 100000 as Centavos, interestRate: 0.02, installments: 2 })];
     render(<DebtModule uid="u1" />);
-    fireEvent.click(screen.getByTitle('Registrar pagamento'));
+    await payInstallment();
     await waitFor(() => expect(register).toHaveBeenCalledTimes(1));
     expect(register).toHaveBeenCalledWith('u1', payment('a', 49505));
   });
@@ -307,10 +320,71 @@ describe('Controle de Dívidas — pagamento de parcela', () => {
     register.mockRejectedValue(new Error('fixture'));
     hook.state.debts = [debt({ id: 'a', name: 'Empréstimo A' })];
     render(<DebtModule uid="u1" />);
-    fireEvent.click(screen.getByTitle('Registrar pagamento'));
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Erro ao registrar pagamento.'));
+    await payInstallment();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível abater o pagamento');
     expect(logError).toHaveBeenCalledWith('debt_update', expect.any(Error));
     expect(screen.getByTitle('Registrar pagamento')).not.toBeDisabled();
+  });
+});
+
+describe('Controle de Dívidas — pagamento escolhido no extrato', () => {
+  const emprestimo = () => debt({ id: 'a', name: 'Empréstimo Fulana', remainingCents: 100_000 as Centavos, interestRate: 0.02, installments: 2, createdAt: '2020-01-01T12:00:00Z' });
+  const pix = (id: string, valueCents: number, description = 'PIX TRANSF FULANA') => ({ id, description, date: todayLocalISO(), valueCents });
+
+  it('mostra o que combina, liga o lançamento e abate só a parte que não é juro', async () => {
+    hook.state.debts = [emprestimo()];
+    statement.mockResolvedValue([pix('mercado', 9_000, 'MERCADO'), pix('tx1', 51_505)]);
+    render(<DebtModule uid="u1" />);
+    fireEvent.click(screen.getByTitle('Registrar pagamento'));
+    fireEvent.click(await screen.findByLabelText(/PIX TRANSF FULANA/));
+    expect(screen.queryByLabelText(/MERCADO/)).not.toBeInTheDocument();
+    expect(screen.getByText(money('Abate R$ 495,05 do saldo de R$ 1.000,00 e conta como parcela paga'))).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Registrar parcela' }));
+    await waitFor(() => expect(register).toHaveBeenCalledWith('u1', expect.objectContaining({
+      debtId: 'a', amountCents: 49_505, countsInstallment: true, source: 'extrato', transactionId: 'tx1',
+    })));
+  });
+
+  it('com sugestão na tela, pede a escolha; fora do extrato, segue à mão', async () => {
+    hook.state.debts = [emprestimo()];
+    statement.mockResolvedValue([pix('tx1', 51_505)]);
+    render(<DebtModule uid="u1" />);
+    fireEvent.click(screen.getByTitle('Registrar pagamento'));
+    await screen.findByLabelText(/PIX TRANSF FULANA/);
+    fireEvent.click(screen.getByRole('button', { name: 'Registrar parcela' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Escolha o lançamento do extrato');
+    expect(register).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByLabelText('Não está no extrato: registrar à mão'));
+    fireEvent.click(screen.getByRole('button', { name: 'Registrar parcela' }));
+    await waitFor(() => expect(register).toHaveBeenCalledWith('u1', payment('a', 49_505)));
+  });
+
+  it('valor menor que a parcela de uma dívida com juros não é abatido às cegas', async () => {
+    hook.state.debts = [emprestimo()];
+    statement.mockResolvedValue([pix('tx1', 10_000)]);
+    render(<DebtModule uid="u1" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Abater pagamento' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Procurar no extrato' }));
+    fireEvent.click(await screen.findByLabelText(/PIX TRANSF FULANA/));
+    expect(screen.getByText(/É menos que a parcela de uma dívida com juros/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Abater' })).toBeDisabled();
+  });
+
+  it('sem conseguir ler o extrato, avisa e deixa registrar à mão', async () => {
+    hook.state.debts = [emprestimo()];
+    statement.mockRejectedValue(new Error('rede'));
+    render(<DebtModule uid="u1" />);
+    await payInstallment();
+    expect(screen.getByText(/Não deu para conferir o extrato/)).toBeInTheDocument();
+    await waitFor(() => expect(register).toHaveBeenCalledWith('u1', payment('a', 49_505)));
+  });
+
+  it('consignado continua em um toque: a parcela sai no contracheque', async () => {
+    hook.state.debts = [debt({ id: 'f', name: 'Consignado fictício (rubrica 900010)', remainingCents: 20_000 as Centavos, installments: 2 })];
+    render(<DebtModule uid="u1" />);
+    fireEvent.click(screen.getByTitle('Registrar pagamento'));
+    await waitFor(() => expect(register).toHaveBeenCalledWith('u1', payment('f', 10_000)));
+    expect(statement).not.toHaveBeenCalled();
   });
 });
 
@@ -467,7 +541,7 @@ describe('Controle de Dívidas — financiamento com parcela que diminui', () =>
     render(<DebtModule uid="u1" />);
     expect(within(card('Pagamento Mensal Estimado')).getByText(money('R$ 1.615,00'))).toBeInTheDocument();
     expect(screen.getByText(money('R$ 1.000,00 abatem a dívida e R$ 600,00 são juros, mais R$ 15,00 de seguro e taxas'))).toBeInTheDocument();
-    fireEvent.click(screen.getByTitle('Registrar pagamento'));
+    await payInstallment();
     await waitFor(() => expect(register).toHaveBeenCalledWith('u1', payment('casa', 100_000)));
   });
 
@@ -564,8 +638,8 @@ describe('Controle de Dívidas — quando algo falha ou já acabou', () => {
     register.mockRejectedValue(new DebtPaymentError('closed', 'Essa dívida já está quitada.'));
     hook.state.debts = [debt({ id: 'a', name: 'Empréstimo A' })];
     render(<DebtModule uid="u1" />);
-    fireEvent.click(screen.getByTitle('Registrar pagamento'));
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Essa dívida já está quitada.'));
+    await payInstallment();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Essa dívida já está quitada.');
     expect(logError).not.toHaveBeenCalled();
   });
 

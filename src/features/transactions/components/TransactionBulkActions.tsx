@@ -1,6 +1,6 @@
 // src/features/transactions/components/TransactionBulkActions.tsx
 // Barra de ações em lote: seleção múltipla, bulk update (re-categorizar), confirmação de exclusão
-import { useMemo, useRef } from 'react';
+import { useId, useMemo, useRef } from 'react';
 import CategoryOptions from '../../../shared/components/CategoryOptions';
 import type { GroupedCategoryLike } from '../../../shared/data/categoryCatalog';
 import { totalsText } from './TransactionSummary';
@@ -10,6 +10,9 @@ import {
   ShieldAlert, AlertTriangle,
 } from 'lucide-react';
 import { directionLabel, type Direction } from '../../../utils/categoryDirection';
+import type { Debt } from '../../../hooks/useDebts';
+import { DebtSelect } from '../../debts/DebtLinkField';
+import { linkBlocker, linkableDebts, type LinkablePayment } from '../../debts/debtLinks';
 import type { Transaction } from '../../../shared/types/transaction';
 
 /** Quem usa teclado ou leitor de tela cai direto na pergunta, na opção segura. */
@@ -36,6 +39,11 @@ interface TransactionBulkActionsProps {
   setConfirmDelete: (v: boolean) => void;
   newCat: string;
   setNewCat: (v: string) => void;
+  /** Dívidas da pessoa e as saídas selecionadas que podem abater uma delas. */
+  debts?: readonly Debt[];
+  payments: readonly LinkablePayment[];
+  debtId: string;
+  setDebtId: (id: string) => void;
   isBulkUpdating: boolean;
   isUndoing: boolean;
   hasOnBulkUpdate: boolean;
@@ -62,6 +70,10 @@ export function TransactionBulkActions({
   setConfirmDelete,
   newCat,
   setNewCat,
+  debts = [],
+  payments,
+  debtId,
+  setDebtId,
   isBulkUpdating,
   isUndoing,
   hasOnBulkUpdate,
@@ -70,6 +82,7 @@ export function TransactionBulkActions({
   onSelectAllTransactions,
   onApplyRecategorize,
 }: TransactionBulkActionsProps) {
+  const debtFieldId = useId();
   const deleteRef = useRef<HTMLButtonElement>(null);
   const selectedTotals = useMemo(
     () => (selected.size > 0 ? totalsText(transactions.filter(tx => selected.has(tx.id))) : ''),
@@ -78,6 +91,9 @@ export function TransactionBulkActions({
   const partial = targetDirection !== null;
   const countOf = (count: number, direction: Direction) =>
     `${count === 1 ? 'a' : `as ${count}`} ${direction === 'entrada' ? 'entrada' : 'saída'}${count === 1 ? '' : 's'}`;
+  const debtOptions = linkableDebts(debts);
+  const debt = debtOptions.find(d => d.id === debtId);
+  const abates = debt ? payments.filter(p => linkBlocker(debt, p) === null).length : 0;
   const leftCount = selected.size - targetCount;
   return (
     <AnimatePresence>
@@ -239,6 +255,20 @@ export function TransactionBulkActions({
                     <p role="status" className="basis-full text-xs text-quantum-fgMuted">
                       «{newCat}» é categoria de {directionLabel(targetDirection)}: vai só para {countOf(targetCount, targetDirection)}. {leftCount === 1 ? 'O outro lançamento continua' : `Os outros ${leftCount} lançamentos continuam`} como {leftCount === 1 ? 'está' : 'estão'} e {leftCount === 1 ? 'segue selecionado' : 'seguem selecionados'}.
                     </p>
+                  )}
+                  {payments.length > 0 && debtOptions.length > 0 && (
+                    <div className="basis-full space-y-1.5">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                        <label htmlFor={debtFieldId} className="text-xs text-quantum-fg">É pagamento de financiamento ou empréstimo?</label>
+                        <DebtSelect id={debtFieldId} debts={debtOptions} value={debt ? debtId : ''} onChange={setDebtId} className="input-quantum min-w-[160px] flex-1 py-1.5 text-xs" />
+                      </div>
+                      {debt && (
+                        <p role="status" className="text-xs text-quantum-fgMuted">
+                          {abates === 0 ? `Nenhum dos selecionados abate ${debt.name}: são de antes do cadastro da dívida ou menores que a parcela. Só a categoria muda.`
+                            : `${abates === selected.size ? (abates === 1 ? 'O lançamento abate' : `Os ${abates} lançamentos abatem`) : `${abates} de ${selected.size} ${abates === 1 ? 'abate' : 'abatem'}`} o saldo de ${debt.name}, se ainda não ${abates === 1 ? 'pagou' : 'pagaram'} outra conta ou dívida.`}
+                        </p>
+                      )}
+                    </div>
                   )}
                   <div className="flex gap-2 shrink-0">
                     <button onClick={() => setBatchAction(null)} className="px-3 py-1.5 bg-quantum-bgSecondary border border-quantum-border rounded-lg text-xs text-quantum-fgMuted font-semibold hover:text-quantum-fg">

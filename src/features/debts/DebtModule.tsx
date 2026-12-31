@@ -16,6 +16,7 @@ import {
 
 import { useDebts, type Debt } from '../../hooks/useDebts';
 import { formatBRL, type Centavos } from '../../shared/types/money';
+import { isPayrollLoanDebt } from '../remuneracao/payrollLoans';
 import type { CreditCardWithMetrics, Transaction } from '../../shared/types/transaction';
 import { AddDebtModal } from './AddDebtModal';
 import { buildCardDebts, sumCardDebts } from './cardDebts';
@@ -41,11 +42,11 @@ interface Props {
 }
 
 /** A janela aberta. As que mexem numa dívida guardam só o id: os dados são sempre os atuais. */
-type OpenDialog = { kind: 'add' | 'contract' } | { kind: 'pay' | 'balance' | 'delete'; debtId: string };
+type OpenDialog = { kind: 'add' | 'contract' } | { kind: 'pay' | 'installment' | 'balance' | 'delete'; debtId: string };
 
 export default function DebtModule({ uid, cards, cardsStatus, transactions }: Props) {
   const { debts, loading, error, refresh, addDebt, updateDebt, deleteDebt } = useDebts(uid);
-  const { processingId, markPaid, abate, updateBalance, remove } = useDebtActions(uid, { updateDebt, deleteDebt });
+  const { processingId, markPaid, abate, payInstallment, updateBalance, remove } = useDebtActions(uid, { updateDebt, deleteDebt });
   const [dialog, setDialog] = useState<OpenDialog | null>(null);
   const close = useCallback(() => setDialog(null), []);
 
@@ -65,7 +66,7 @@ export default function DebtModule({ uid, cards, cardsStatus, transactions }: Pr
     <DebtRow
       key={debt.id}
       debt={debt}
-      onMarkPaid={d => { void markPaid(d); }}
+      onMarkPaid={d => { if (isPayrollLoanDebt(d)) void markPaid(d); else setDialog({ kind: 'installment', debtId: d.id }); }}
       {...(debt.active ? {
         onAbate: (d: Debt) => setDialog({ kind: 'pay', debtId: d.id }),
         onUpdateBalance: (d: Debt) => setDialog({ kind: 'balance', debtId: d.id }),
@@ -157,8 +158,9 @@ export default function DebtModule({ uid, cards, cardsStatus, transactions }: Pr
       {dialog?.kind === 'contract' && (
         <LoanContractModal debts={debts} onClose={close} onUpdate={updateDebt} onCreate={async data => { await addDebt(data); }} />
       )}
-      {dialog?.kind === 'pay' && target && target.active && target.remainingCents > 0 && (
-        <DebtPaymentModal debt={target} onClose={close} onConfirm={abate} />
+      {(dialog?.kind === 'pay' || dialog?.kind === 'installment') && target && target.active && target.remainingCents > 0 && (
+        <DebtPaymentModal debt={target} installment={dialog.kind === 'installment'} onClose={close}
+          onConfirm={dialog.kind === 'installment' ? payInstallment : abate} />
       )}
       {dialog?.kind === 'balance' && target && <DebtBalanceModal debt={target} onClose={close} onConfirm={updateBalance} />}
       {dialog?.kind === 'delete' && target && (
