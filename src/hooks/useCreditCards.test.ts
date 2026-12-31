@@ -216,8 +216,8 @@ describe('registrar pagamento com fatura escolhida', () => {
       expect.objectContaining({ status: 'open', dueDateISO: '2027-03-31', netCents: 5000 }),
       expect.objectContaining({ status: 'closed', dueDateISO: '2027-02-28', netCents: 20000 }),
     ]);
-    // A aberta vence daqui a 31 dias, fora da janela. A fechada tem contrato separado.
-    expect(buildForecastEvents([], result.current.cards)).toEqual([]);
+    // A aberta vence daqui a 31 dias, fora da janela. A fechada vence hoje e ainda vai sair da conta.
+    expect(buildForecastEvents([], result.current.cards)).toEqual([{ day: 0, amount: -200 }]);
   });
 
   it('não exibe vencimento de fatura quando não há saldo a pagar', () => {

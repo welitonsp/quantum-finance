@@ -1,7 +1,7 @@
 // ─── Pure Monte Carlo engine — no Worker / DOM / Firebase dependencies ────────
 // Importável em testes Node puros e no Web Worker sem alteração.
 import { fromCentavos } from '../../shared/types/money';
-import { scheduledDueDate } from './recurringDueDate';
+import { occurrenceRegistered, scheduledDueDate } from './recurringDueDate';
 import { todayLocalISO } from '../../shared/lib/txDate';
 import type { BusinessDayRule, CardInvoicePaymentOption } from '../../shared/types/transaction';
 
@@ -151,8 +151,8 @@ function ym(d: Date): string {
 
 /**
  * Próximos 30 dias: cada recorrente ativa ainda não lançada no mês (o lançamento
- * já entra no saldo de hoje quando acontece) e a fatura aberta de cada cartão no
- * vencimento. Valores em reais com sinal. Dia 31 vira o último dia do mês;
+ * já entra no saldo de hoje quando acontece) e, de cada cartão, a fatura fechada
+ * que ainda não venceu e a aberta, no vencimento de cada uma. Valores em reais com sinal. Dia 31 vira o último dia do mês;
  * a regra de dia útil mantém a mesma competência, como no agendador.
  */
 export function buildForecastEvents(
@@ -173,7 +173,7 @@ export function buildForecastEvents(
     for (let offset = 0; offset <= lastMonthOffset; offset++) {
       const monthStart = new Date(start.getFullYear(), start.getMonth() + offset, 1);
       if (task.frequency === 'anual' && task.dueMonth !== monthStart.getMonth() + 1) continue;
-      if (task.lastExecutedMonth && task.lastExecutedMonth >= ym(monthStart)) continue;
+      if (occurrenceRegistered(task, ym(monthStart))) continue;
       const due = scheduledDueDate(monthStart, task);
       if (!due) continue;
       let day = Math.round((due.getTime() - start.getTime()) / 86_400_000);
@@ -187,15 +187,19 @@ export function buildForecastEvents(
   // Subtrair datas civis em UTC preserva o número de dias mesmo na troca de horário.
   const startCivilMs = Date.parse(`${todayLocalISO(today)}T00:00:00Z`);
   for (const card of cards) {
-    const invoice = card.metrics.invoicePaymentOptions.find(option => option.status === 'open');
-    const due = invoice?.dueDateISO;
-    if (!invoice || !Number.isSafeInteger(invoice.netCents) || invoice.netCents <= 0 ||
-        !due || !/^\d{4}-\d{2}-\d{2}$/.test(due)) continue;
-    const dueMs = Date.parse(`${due}T00:00:00Z`);
-    if (!Number.isFinite(dueMs) || new Date(dueMs).toISOString().slice(0, 10) !== due) continue;
-    const day = (dueMs - startCivilMs) / 86_400_000;
-    if (day >= 0 && day < SIM_DAYS) {
-      events.push({ day, amount: -fromCentavos(invoice.netCents) });
+    // Entre o fechamento e o vencimento, a maior conta do mês é a fatura fechada.
+    // A vencida fica fora: o pagamento pode só não estar ligado a ela.
+    for (const invoice of card.metrics.invoicePaymentOptions) {
+      if (invoice.status !== 'open' && invoice.status !== 'closed') continue;
+      const due = invoice.dueDateISO;
+      if (!Number.isSafeInteger(invoice.netCents) || invoice.netCents <= 0 ||
+          !due || !/^\d{4}-\d{2}-\d{2}$/.test(due)) continue;
+      const dueMs = Date.parse(`${due}T00:00:00Z`);
+      if (!Number.isFinite(dueMs) || new Date(dueMs).toISOString().slice(0, 10) !== due) continue;
+      const day = (dueMs - startCivilMs) / 86_400_000;
+      if (day >= 0 && day < SIM_DAYS) {
+        events.push({ day, amount: -fromCentavos(invoice.netCents) });
+      }
     }
   }
 

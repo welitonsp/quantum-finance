@@ -34,6 +34,20 @@ export function isRecurringIncome(task: Pick<RecurringTask, 'type'>): boolean {
   return task.type === 'entrada';
 }
 
+/** Conta de uma vez só: começa e termina no próprio vencimento. */
+export function isOneOff(task: Pick<RecurringTask, 'startDate' | 'endDate'>): boolean {
+  return !!task.endDate && task.startDate === task.endDate;
+}
+
+/**
+ * As que se repetem, com as que ainda vão começar e sem as encerradas ou de uma vez só.
+ * Sai a vigência para o custo por mês não ser zero enquanto a primeira não chega.
+ */
+export function repeatingTasks(tasks: readonly RecurringTask[], today: string): RecurringTask[] {
+  return tasks.filter(t => !isOneOff(t) && !(t.endDate && t.endDate < today))
+    .map(({ startDate: _start, endDate: _end, ...t }) => t);
+}
+
 export function summarizeRecurring(tasks: readonly RecurringTask[] | null | undefined, today = new Date()): RecurringSummary {
   let despesaMensal = 0;
   let despesaAnual = 0;

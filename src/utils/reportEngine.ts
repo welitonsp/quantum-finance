@@ -1,5 +1,6 @@
 import type { Transaction, Account } from '../shared/types/transaction';
-import { budgetFlowDirection, isCardRefund, isExpense, isIncome, isInvoicePayment } from './transactionUtils';
+import { budgetFlowDirection, isCardRefund, isExpense, isIncome } from './transactionUtils';
+import { accountMove } from '../lib/accountStatement';
 import { fromCentavos, toCentavos } from '../shared/types/money';
 
 export interface ParetoEntry {
@@ -102,6 +103,19 @@ const PT_MONTHS = [
   'Dez',
 ];
 
+/** Quanto o lançamento mudou o saldo somado das contas, em centavos com sinal. */
+function balanceDelta(tx: Transaction, accounts: readonly Account[]): number {
+  if (tx.accountId || tx.type === 'transferencia') {
+    return accounts.reduce((sum, account) =>
+      account.openingDate && String(tx.date).slice(0, 10) <= account.openingDate
+        ? sum : sum + (accountMove(tx, account.id)?.deltaCents ?? 0), 0);
+  }
+  // Lançamento antigo, sem conta ligada: só a compra e o estorno no cartão ficam fora.
+  if (tx.isDeleted || tx.deletedAt || (tx.cardId && tx.paidInvoiceMonth === undefined)) return 0;
+  const value = getReportTransactionAbsCentavos(tx);
+  return isIncome(tx.type) ? value : isExpense(tx.type) ? -value : 0;
+}
+
 /**
  * Evolução patrimonial determinística dos últimos 6 meses.
  *
@@ -110,6 +124,8 @@ const PT_MONTHS = [
  * - referenceDate é obrigatório para determinismo em testes.
  * - accounts.balance vem em centavos após normalização.
  * - Conversão para reais ocorre somente na saída final.
+ * - Volta o saldo pelo que mexeu nas contas (mesma regra do extrato da conta): a compra no
+ *   cartão não saiu da conta, e o pagamento da fatura saiu.
  */
 export function calcPatrimonyEvolution(
   transactions: Transaction[],
@@ -151,14 +167,7 @@ export function calcPatrimonyEvolution(
 
       if (!sameMonth) continue;
 
-      const valueCentavos = getReportTransactionAbsCentavos(tx);
-      if (valueCentavos <= 0) continue;
-
-      if (isIncome(tx.type)) {
-        balanceCentavos -= valueCentavos;
-      } else if (isExpense(tx.type) && !isInvoicePayment(tx)) {
-        balanceCentavos += valueCentavos;
-      }
+      balanceCentavos -= balanceDelta(tx, accounts);
     }
 
     cursor.setUTCMonth(cursor.getUTCMonth() - 1);

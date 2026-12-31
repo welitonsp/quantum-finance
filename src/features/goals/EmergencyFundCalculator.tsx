@@ -89,7 +89,7 @@ export default function EmergencyFundCalculator({
 
     const target      = monthly.times(targetMonths).toDecimalPlaces(0, Decimal.ROUND_CEIL);
     const shortfall   = Decimal.max(target.minus(savings), 0).toDecimalPlaces(0, Decimal.ROUND_CEIL);
-    const coverage    = savings.div(monthly).toDecimalPlaces(2, Decimal.ROUND_FLOOR).toNumber();
+    const coverage    = savings.div(monthly).toDecimalPlaces(1, Decimal.ROUND_FLOOR).toNumber();
     const prog        = Math.min(savings.div(target).toNumber(), 1);
     const st          = coverageStatus(coverage);
 

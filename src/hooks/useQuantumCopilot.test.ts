@@ -142,7 +142,7 @@ describe('mês observado pelo Copilot', () => {
     const baseline = computeCopilotInsights(used, [], 2000);
     expect(baseline).toEqual(expect.arrayContaining([
       expect.objectContaining({ id: 'burn-rate', metric: '20d restantes' }),
-      expect.objectContaining({ id: 'spike-Outros', metric: '+520% vs média' }),
+      expect.objectContaining({ id: 'spike-Outros', metric: expect.stringMatching(/^R\$\s1\.000,00 acima da média$/) }),
       expect.objectContaining({ id: 'savings-rate', metric: '50% de sobra' }),
     ]));
     expect(computeCopilotInsights([...used, ...upcoming], [], 2000)).toEqual(baseline);

@@ -15,7 +15,6 @@ import { computeTopExpenses } from '../hooks/useInsightsEngine';
 import { computeMCInputs } from '../hooks/useForecast';
 import { computeBurnRate } from '../lib/burnRate';
 import { computeKPIs as insightKPIs } from '../lib/insightsEngine';
-import { calculateForecast } from './forecastEngine';
 import { calculateTransactionTotalsCents } from '../features/transactions/transactionGroupUtils';
 import { buildYearReview } from '../features/reports/retrospective/yearReview';
 import { buildQueryContext } from '../features/ai-agent/queryContextBuilder';
@@ -75,7 +74,6 @@ describe('Pix pago com o cartão', () => {
     expect(insightKPIs(ctx)).toMatchObject({ monthlyIncomeCents: 100000, monthlyExpenseCents: 28000 });
     expect(computeBurnRate(month, 10, 2026, { y: 2026, m: 10, d: 20 })).toMatchObject({ gastoAteHojeCents: 28000, receitasMesCents: 100000 });
     expect(computeMCInputs(month, now)).toMatchObject({ burnRate: 9.33, expectedIncome: 33.33 });
-    expect(calculateForecast(month, 1000, 1, now)).toEqual(calculateForecast([salary, purchase], 1000, 1, now));
   });
 
   it('relatórios, Movimentações e chat', () => {

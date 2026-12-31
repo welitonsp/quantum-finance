@@ -110,6 +110,18 @@ describe('quanto já deve em cada mês', () => {
     expect(result.uncheckedBefore).toBe(1);
   });
 
+  it('a conta de janeiro paga em dezembro não conta também em dezembro', () => {
+    const school = [...monthly('PIX ESCOLA MAR', 150_000, '28'), tx({ description: 'PIX ESCOLA MAR', value_cents: 150_000, date: '2026-12-28' } as Partial<Transaction>)];
+    const tasks = [task({ id: 't9', description: 'Mensalidade', category: 'Educação', value_cents: 150_000 as NonNullable<RecurringTask['value_cents']>, startDate: '2027-01-10', lastExecutedMonth: '2027-01' })];
+    const paid = (over: Record<string, unknown>) => bill({ ref_id: 't9', amount_cents: 150_000, status: 'paga', paid_on: '2026-12-28', ...over });
+    const result = build({ transactions: school, tasks, bills: [paid({})] });
+    expect([of(result, '2026-12').totalCents, of(result, '2027-01').paidCents]).toEqual([0, 150_000]);
+    // Outra conta, paga no mesmo dia e pelo mesmo valor, não tira a escola de dezembro.
+    expect(of(build({ transactions: school, tasks, bills: [paid({ ref_id: 'outra' })] }), '2026-12').paidCents).toBe(150_000);
+    // Outro pagamento, em outra data, é outro dinheiro: dezembro continua com o dele.
+    expect(of(build({ transactions: school, tasks, bills: [paid({ paid_on: '2026-12-29' })] }), '2026-12').paidCents).toBe(150_000);
+  });
+
   it('conta fixa no cartão cai no vencimento da fatura', () => {
     const result = build({ cards: [card], tasks: [task({ cardId: 'c1', dueDay: 10 })] });
     // 10/01 entra na fatura que fecha em 28/01 e vence em 05/02.

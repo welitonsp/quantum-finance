@@ -19,7 +19,7 @@ import { SummaryTile, SummaryTiles } from '../../shared/components/ui/ModuleLayo
 
 interface Props {
   uid: string;
-  /** Faturas a pagar de todos os cartões, já calculadas com os lançamentos. */
+  /** Tudo o que já foi comprado nos cartões: faturas a pagar e parcelas das próximas. */
   cardInvoiceCents: Centavos;
   /** Só com 'complete' as faturas, as dívidas e os bens estão confirmados. */
   liabilitiesCoverage: AccountsLiabilitiesCoverage;
@@ -88,7 +88,7 @@ export default function PatrimonioPage({ uid, cardInvoiceCents, liabilitiesCover
       bg:          'bg-blue-500/10',
       border:      'border-blue-500/20',
       summary:     `${cards.length} ${cards.length === 1 ? 'cartão' : 'cartões'}`,
-      detail:      confirmed ? `Faturas a pagar: ${formatBRL(cardInvoiceCents)}` : pendingHint,
+      detail:      confirmed ? `Faturas e parcelas a vencer: ${formatBRL(cardInvoiceCents)}` : pendingHint,
     },
     {
       id:          'debts',

@@ -18,6 +18,8 @@ import { useBudgets } from '../hooks/useBudgets';
 import { pendingRecurringIncomeCents } from '../lib/recurringIncome';
 import type { Transaction, ModuleBalances, CategoryDataPoint, Account, RecurringTask } from '../shared/types/transaction';
 import { fromCentavos, toCentavos, type Centavos } from '../shared/types/money';
+import { computeCashflowTimeline } from '../lib/cashflowTimeline';
+import { registeredBillPayments } from '../features/recurring/detectedBills';
 import { getTransactionAbsCentavos, isExpense, isIncome, isInvestmentMovement } from '../utils/transactionUtils';
 import { useFinancialMetrics } from '../hooks/useFinancialMetrics';
 import type { CreditCardWithMetrics } from '../shared/types/transaction';
@@ -93,6 +95,8 @@ interface Props {
   /** Levantado em App.tsx (única fonte do listener onSnapshot de creditCards). */
   creditCards: CreditCardWithMetrics[];
   totalFaturaCents: Centavos;
+  /** Faturas a pagar mais as parcelas já compradas das próximas: passivo do patrimônio. */
+  cardOwedCents?: Centavos;
   /** Saldo restante das dívidas ativas (módulo Dívidas), em centavos. */
   debtsRemainingCents?: Centavos;
   assetsCents?: Centavos;
@@ -141,6 +145,7 @@ export default function DashboardContent({
   categories = [],
   creditCards,
   totalFaturaCents,
+  cardOwedCents = totalFaturaCents,
   debtsRemainingCents,
   assetsCents,
   saldoIsCash = false,
@@ -224,9 +229,9 @@ export default function DashboardContent({
         limitCents: card.metrics.limitCents, transactions: txSet,
         referenceDateISO: todayISO, paymentCutoff: 'reference-date',
       });
-      const before = buildForecastEvents([], [card], referenceDay)[0];
-      const after = buildForecastEvents([], [{ metrics: confirmed }], referenceDay)[0];
-      return before?.amount !== after?.amount || before?.day !== after?.day;
+      const events = (metrics: typeof confirmed | typeof card.metrics) =>
+        JSON.stringify(buildForecastEvents([], [{ metrics }], referenceDay));
+      return events(card.metrics) !== events(confirmed);
     });
   }, [briefingAllowed, saldoIsCash, cashForecastBalanceReady, spendingCommitmentsStatus, cardsWithUnconfirmedPayment,
     creditCards, todayISO, txSet]);
@@ -241,7 +246,21 @@ export default function DashboardContent({
 
   // No saldo de caixa, omitir compromissos não confirmados não equivale a zero.
   const briefingForecastAvailable = historyCoverage === 'complete' && cashForecastBalanceReady && !briefingNeedsCommitments;
-  const forecast = useForecast(txSet, saldo, 30, forecastEvents, briefingAllowed && briefingForecastAvailable);
+  const isRegisteredBill = useMemo(
+    () => registeredBillPayments(txSet, recurringTasks, todayISO),
+    [txSet, recurringTasks, todayISO],
+  );
+  // Mesma conta da Linha do Tempo, para as duas telas mostrarem o mesmo saldo em 30 dias.
+  const cashTimeline = useMemo(() => cashForecastNotice !== null || !Number.isFinite(saldo) ? [] : computeCashflowTimeline({
+    currentBalanceCents: toCentavos(saldo),
+    transactions: txSet,
+    recurringTasks,
+    today: todayISO,
+    historyComplete: historyReady,
+    daysAhead: 30,
+    ...(forecastEvents ? { cards: creditCards } : {}),
+  }), [cashForecastNotice, saldo, txSet, recurringTasks, todayISO, historyReady, forecastEvents, creditCards]);
+  const forecast = useForecast(txSet, saldo, cashTimeline, forecastEvents, briefingAllowed && briefingForecastAvailable, isRegisteredBill);
 
   // Budget insights — lifted here so ProactiveBriefing and BudgetWidget share one subscription
   const { budgets, insights: budgetInsights, loading: budgetsLoading } = useBudgets(user?.uid ?? '', txSet, { historyComplete: historyReady });
@@ -308,9 +327,10 @@ export default function DashboardContent({
     accounts,
     currentMonth,
     currentYear,
-    totalFaturaCents,
+    cardOwedCents,
     debtsRemainingCents,
     assetsCents,
+    categories,
   );
 
   const canonicalScore = metrics ? computeHealthScore(metrics) : score;
@@ -603,7 +623,7 @@ export default function DashboardContent({
                 <DailyBriefingCard
                   transactions={txSet}
                   accounts={accounts}
-                  cardOpenInvoicesCents={totalFaturaCents}
+                  cardOpenInvoicesCents={cardOwedCents}
                   currentMonth={todayYYYYMM}
                   budgets={budgets}
                   {...(briefingAllowed && recurringStatus === 'ready' && historyReady && !viewingOtherMonth ? { tasks: recurringTasks } : {})}
@@ -692,6 +712,7 @@ export default function DashboardContent({
           transactions={transactions}
           history={txSet}
           balance={saldo}
+          forecastInput={{ timeline: cashTimeline, events: forecastEvents, isRegisteredBill }}
           cashForecastNotice={cashForecastNotice}
           weeklyCashflow={{ weeks: cashflowWeeks, futureEvents, historyNotice: weeklyHistoryNotice, recurringNotice: weeklyRecurringNotice }}
           budgetSummary={{ notice: budgetCoverageNotice, loading: budgetsLoading, count: monthBudgetCount, alertCount: monthBudgetAlertCount }}

@@ -1,4 +1,4 @@
-import { nextScheduledAfter, scheduledDueDate } from './recurringDueDate';
+import { nextScheduledAfter, occurrenceRegistered, scheduledDueDate } from './recurringDueDate';
 import { parseTxDate } from '../../shared/lib/txDate';
 import { useMemo } from 'react';
 import Decimal from 'decimal.js';
@@ -10,6 +10,8 @@ import type {
   CreditCardWithMetrics,
 } from '../../shared/types/transaction';
 import type { Debt } from '../../hooks/useDebts';
+import { detectRecurringBills, trackedBills } from '../recurring/detectedBills';
+import { isOneOff } from '../../lib/recurringSummary';
 import { debtInstallment } from '../../lib/debtMath';
 import { projectCardInvoices, futureInvoiceDueMonth, invoiceCompetenciaForDate } from '../../lib/cardProjection';
 import { isPayrollLoanDebt } from '../remuneracao/payrollLoans';
@@ -75,7 +77,11 @@ export function gemeloData({
   historicalExpenseCents,
   confirmedCashBasis = false,
 }: Props, today: string): GemeloDNA {
-    const currentTasks = recurringTasks.filter(t => scheduledDueDate(parseTxDate(today), t));
+    // A série começa no mês que vem: vale o que estará em vigor nele. Conta que começa em
+    // janeiro entra na simulação feita em dezembro; a de uma vez só não vira gasto mensal.
+    const now = parseTxDate(today);
+    const nextMonth = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+    const currentTasks = recurringTasks.filter(t => !isOneOff(t) && scheduledDueDate(nextMonth, t));
     const fixedIncomeCents = currentTasks
       .filter(t => t.active && isIncome(t.type ?? '') && t.frequency !== 'anual')
       .reduce((sum, t) => sum + (t.value_cents ?? toCentavos(t.value)), 0) as Centavos;
@@ -95,15 +101,17 @@ export function gemeloData({
     const cardRecurringByMonth = new Map<number, number>();
     let fixedCashExpensesCents = fixedExpensesCents as number;
     const yesterdayISO = localDateKey(new Date(Number(today.slice(0, 4)), Number(today.slice(5, 7)) - 1, Number(today.slice(8, 10)) - 1));
-    for (const t of currentTasks) {
+    const monthly = new Set(currentTasks);
+    // Todas as cadastradas: a última cobrança da que acaba neste mês ainda cai numa fatura futura.
+    for (const t of recurringTasks) {
       if (!t.active || !t.cardId || isIncome(t.type ?? '') || t.frequency === 'anual') continue;
       const cc = cardById.get(t.cardId);
       if (!cc) continue; // cartão sem datas conhecidas: continua como fixa comum
       const amount = t.value_cents ?? toCentavos(t.value);
-      fixedCashExpensesCents -= amount;
+      if (monthly.has(t)) fixedCashExpensesCents -= amount;
       // Primeira ocorrência ainda não lançada (a de hoje conta se o mês não foi gerado).
       let occurrence = nextScheduledAfter(t, yesterdayISO);
-      if (occurrence && t.lastExecutedMonth === occurrence.slice(0, 7)) occurrence = nextScheduledAfter(t, occurrence);
+      if (occurrence && occurrenceRegistered(t, occurrence.slice(0, 7))) occurrence = nextScheduledAfter(t, occurrence);
       for (let guard = 0; occurrence && guard < GEMELO_MAX_MONTHS + 2; guard++) {
         const competencia = invoiceCompetenciaForDate(occurrence, cc.closingDay);
         const month = Math.max(1, monthIndex(futureInvoiceDueMonth(competencia, cc.closingDay, cc.dueDay)));
@@ -188,9 +196,17 @@ export function gemeloData({
       fixedIncomeCents - fixedExpensesCents - debtPaymentsCents - cardCommittedCents
     ) as Centavos;
 
+    // Só sai da média histórica a conta que já está nela: a em vigor (mesmo a que acaba neste
+    // mês) e a cadastrada para começar depois que já aparece no extrato. A nova soma ao gasto.
+    const seen = new Set(trackedBills(detectRecurringBills(transactions, today).bills, recurringTasks).values());
+    const historicalFixedCents = recurringTasks
+      .filter(t => t.active && !isIncome(t.type ?? '') && t.frequency !== 'anual' && !isOneOff(t)
+        && (scheduledDueDate(now, t) || (monthly.has(t) && ((t.startDate ?? '') <= today || seen.has(t)))))
+      .reduce((sum, t) => sum + (t.value_cents ?? toCentavos(t.value)), 0);
+
     const discretionaryCents = Math.max(
       0,
-      historicalExpenseCents - fixedExpensesCents - debtPaymentsCents - cardCommittedCents,
+      historicalExpenseCents - historicalFixedCents - debtPaymentsCents - cardCommittedCents,
     ) as Centavos;
 
     return {

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { CalendarCheck, Pause, Play, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { isRecurringIncome, recurringCents, summarizeRecurring } from '../../lib/recurringSummary';
+import { isOneOff, isRecurringIncome, recurringCents, repeatingTasks, summarizeRecurring } from '../../lib/recurringSummary';
 import { ModuleEmpty, ModuleLoading, SummaryTile, SummaryTiles, moduleCard } from '../../shared/components/ui/ModuleLayout';
 import { todayLocalISO } from '../../shared/lib/txDate';
 import { formatBRL } from '../../shared/types/money';
@@ -27,11 +27,6 @@ const RULE_LABEL = { nenhum: '', postergar: 'próximo dia útil', antecipar: 'di
 const iconButton = 'grid h-11 w-11 shrink-0 place-items-center rounded-xl text-quantum-fgMuted hover:bg-quantum-bgSecondary hover:text-quantum-fg focus-visible:outline focus-visible:outline-2 focus-visible:outline-quantum-accent disabled:opacity-50';
 const fullDate = (iso: string) => `${shortDate(iso)}/${iso.slice(0, 4)}`;
 
-/** Conta de uma vez só: começa e termina no próprio vencimento. */
-export function isOneOff(task: Pick<RecurringTask, 'startDate' | 'endDate'>): boolean {
-  return !!task.endDate && task.startDate === task.endDate;
-}
-
 export function taskSchedule(task: RecurringTask): string {
   if (isOneOff(task)) return `Uma vez, em ${fullDate(task.startDate!)}`;
   const when = task.frequency === 'anual'
@@ -55,7 +50,7 @@ export function RegisteredBills({ tasks, loading, failed, accounts, cards, trans
       bills: listed.filter(t => !isRecurringIncome(t)),
       incomes: listed.filter(isRecurringIncome),
       // Conta que ainda vai começar já entra no custo por mês; a encerrada, não.
-      monthlyCents: summarizeRecurring(repeating.map(({ startDate: _start, endDate: _end, ...t }) => t)).despesaMensalCents,
+      monthlyCents: summarizeRecurring(repeatingTasks(tasks, today)).despesaMensalCents,
       yearlyCents: summarizeRecurring(repeating).despesaAnualCents,
     };
   }, [tasks, today]);

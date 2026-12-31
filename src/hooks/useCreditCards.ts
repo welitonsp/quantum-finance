@@ -63,6 +63,8 @@ interface UseCreditCardsReturn {
   cards: CreditCardWithMetrics[];
   /** Soma das faturas a pagar (fechada ainda não vencida + aberta), líquidas, de todos os cartões, em centavos. */
   totalFaturaCents: import('../shared/types/money').Centavos;
+  /** Faturas a pagar mais as parcelas já compradas das próximas faturas. */
+  totalOwedCents: import('../shared/types/money').Centavos;
   loading: boolean;
   readyForEstimates: boolean;
   addCard: (data: CreditCardWriteInput) => Promise<string>;
@@ -184,5 +186,12 @@ export function useCreditCards(uid: string, transactions: Transaction[] = []): U
     [cardsWithMetrics],
   );
 
-  return { cards: cardsWithMetrics, totalFaturaCents, loading, readyForEstimates, addCard, updateCard, removeCard, payInvoice, linkInvoicePayment, unlinkInvoicePayment };
+  // Tudo o que já foi comprado no cartão, com as parcelas das próximas faturas. É o que
+  // se deve de verdade, e por isso é o passivo do patrimônio (a mesma soma de Dívidas).
+  const totalOwedCents = useMemo(
+    () => cardsWithMetrics.reduce((sum, c) => sum + Math.max(0, c.metrics.openTotalCents), 0) as import('../shared/types/money').Centavos,
+    [cardsWithMetrics],
+  );
+
+  return { cards: cardsWithMetrics, totalFaturaCents, totalOwedCents, loading, readyForEstimates, addCard, updateCard, removeCard, payInvoice, linkInvoicePayment, unlinkInvoicePayment };
 }

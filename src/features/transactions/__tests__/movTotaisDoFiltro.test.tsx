@@ -9,7 +9,7 @@ vi.mock('../../../components/AuditTimeline', () => ({ default: () => null }));
 vi.mock('../../../components/TransactionHistoryDrawer', () => ({ default: () => null }));
 
 import TransactionsManager from '../TransactionsManager';
-import { getMonthLabel, notSummed } from '../transactionGroupUtils';
+import { calculateTransactionTotalsCents, getMonthLabel, notSummed } from '../transactionGroupUtils';
 
 const tx = (id: string, type: string, value_cents: number, extra: Partial<Transaction> = {}) => ({
   id, type, value_cents, schemaVersion: 2, description: id, category: 'Outros', date: '2026-11-10', ...extra,
@@ -68,11 +68,25 @@ describe('Movimentações: totais do que foi filtrado', () => {
       tx('PIX CARTAO LOJA', 'saida', 5_000, { source: 'ofx' }),
       tx('Mercado', 'saida', 1_000),
     ];
-    expect(notSummed(extra)).toEqual({ transfers: { count: 1, cents: 30_000 }, cardPix: { count: 1 } });
+    expect(notSummed(extra)).toEqual({ transfers: { count: 1, cents: 30_000 }, cardPix: { count: 1 }, invoices: { count: 0, cents: 0 } });
     renderManager(extra);
     const summary = text(region('Resumo do período'));
     expect(summary).toContain('SaídasR$ 10,00');
     expect(summary).toContain('Fora da soma: 1 transferência entre suas contas (R$ 300,00) e 1 linha de Pix pago com o cartão, que já está na fatura.');
+  });
+
+  it('ao lado das compras do cartão, o pagamento da fatura não é somado de novo', () => {
+    const card = [
+      tx('Livro', 'saida', 4_000, { cardId: 'c1' }),
+      tx('Pagamento cartão', 'saida', 9_000, { cardId: 'c1', paidInvoiceMonth: '2026-10' }),
+      tx('Padaria', 'saida', 1_000),
+    ];
+    renderManager(card);
+    const summary = text(region('Resumo do período'));
+    expect(summary).toContain('SaídasR$ 50,00');
+    expect(summary).toContain('1 pagamento de fatura (R$ 90,00), porque as compras do cartão já estão na lista');
+    // Só com a conta, o pagamento é a saída que houve.
+    expect(calculateTransactionTotalsCents(card.slice(1)).totalOutCents).toBe(10_000);
   });
 
   it('avisa quando ainda há histórico para carregar', () => {

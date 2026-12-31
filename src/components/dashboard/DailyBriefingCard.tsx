@@ -1,5 +1,5 @@
 import { useMemo, type ComponentType, type JSX } from 'react';
-import { TrendingUp, TrendingDown, PiggyBank, CalendarDays, Sparkles, ChevronRight } from 'lucide-react';
+import { TrendingUp, PiggyBank, CalendarDays, Sparkles, ChevronRight } from 'lucide-react';
 
 import {
   computeAnomalies,
@@ -119,8 +119,8 @@ export function DailyBriefingCard({
 
       const anomalyItem: BriefingItem = {
         id: 'anomaly-0',
-        Icon: topAnomaly.deltaPct > 0 ? TrendingUp : TrendingDown,
-        title: `${topAnomaly.category} ${topAnomaly.deltaPct > 0 ? '+' : ''}${topAnomaly.deltaPct}% vs. média`,
+        Icon: TrendingUp,
+        title: `${topAnomaly.category}: ${formatBRL((topAnomaly.currentCents - topAnomaly.avgCents) as Centavos)} acima da média`,
         value: formatBRL(Math.abs(topAnomaly.currentCents) as Centavos),
         severity: topAnomaly.severity === 'high' ? 'critical' : 'warn',
         navTarget: 'history',

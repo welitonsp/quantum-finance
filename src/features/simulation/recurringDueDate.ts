@@ -84,11 +84,20 @@ export function nextScheduledAfter(task: RecurringTask, after: string): string |
   return null;
 }
 
+/**
+ * A conta deste mês (YYYY-MM) já foi registrada. Quem paga adiantado registra um mês
+ * à frente (a de janeiro em 30/12): os meses até ali também estão resolvidos, e não só
+ * o mês exatamente igual.
+ */
+export function occurrenceRegistered(task: { lastExecutedMonth?: string | undefined }, yyyymm: string): boolean {
+  return Boolean(task.lastExecutedMonth) && task.lastExecutedMonth! >= yyyymm;
+}
+
 /** Mesma ocorrência civil em Alertas e Próximos 7 dias; não repete mês registrado. */
 export function nextPendingRecurringDueDate(today: Date, task: RecurringTask): Date | null {
   const yesterday = todayLocalISO(addDays(today, -1));
   const iso = nextScheduledAfter(task, yesterday);
-  if (!iso || task.lastExecutedMonth === iso.slice(0, 7)) return null;
+  if (!iso || occurrenceRegistered(task, iso.slice(0, 7))) return null;
   const next = parseTxDate(iso);
   next.setHours(0, 0, 0, 0);
   return Number.isFinite(next.getTime()) ? next : null;

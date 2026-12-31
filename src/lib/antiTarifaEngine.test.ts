@@ -129,8 +129,7 @@ describe('detectarTarifas — cálculos financeiros', () => {
     expect(r.tarifas[0]!.totalCobradoCents).toBe(5300);
   });
 
-  it('calcula projecaoAnualCents como valorMedio × 12', () => {
-    // 3 meses, total 5300 → média 1766.67 → arredondado 1767 → anual 21204
+  it('o custo por ano é o que foi cobrado de verdade em 12 meses, não a média × 12', () => {
     const txs = [
       makeTx({ value_cents: 1500 as Centavos, date: '2025-03-01' }),
       makeTx({ value_cents: 2000 as Centavos, date: '2025-04-01' }),
@@ -138,8 +137,9 @@ describe('detectarTarifas — cálculos financeiros', () => {
     ];
     const r = detectarTarifas(txs);
     const t = r.tarifas[0]!;
-    const mediaCents = Math.round(5300 / 3);
-    expect(t.projecaoAnualCents).toBe(mediaCents * 12);
+    expect(t.projecaoAnualCents).toBe(5300);
+    // Em 3 meses de análise, o cobrado no período é levado a 12 meses.
+    expect(detectarTarifas(txs.map(t => ({ ...t, date: t.date.replace('-03-', '-06-') })), 3).tarifas[0]!.projecaoAnualCents).toBe(5300 * 4);
   });
 
   it('soma totalEstimadoAnualCents de todas as tarifas', () => {
@@ -285,14 +285,20 @@ describe('detectarTarifas — extrato real', () => {
 
   it('custo anual soma só alto e médio risco', () => {
     const r = detectarTarifas(extrato());
-    // (4590 + 12000) × 12
-    expect(r.totalEstimadoAnualCents).toBe(199080);
+    // (4590 + 12000) × os 5 meses em que foram cobradas
+    expect(r.totalEstimadoAnualCents).toBe(82950);
+  });
+
+  it('compra ou Pix que se repete não é tarifa; "moradia" não é "mora"', () => {
+    const txs = meses.flatMap(ym => ['PIX TRANSF MARIA', 'AJUDA MORADIA', 'STREAMING VIDEO'].map(description =>
+      makeTx({ description, value_cents: 5000 as Centavos, date: `${ym}-10`, category: 'Diversos' })));
+    expect(detectarTarifas(txs).tarifas).toEqual([]);
   });
 
   it('"tar" só casa como palavra inteira', () => {
     const txs = meses.slice(0, 3).map((ym) =>
       makeTx({ description: 'GUITARRA AULA', value_cents: 5000 as Centavos, date: `${ym}-10`, category: 'Diversos' }));
     const r = detectarTarifas(txs);
-    expect(r.tarifas.every((t) => t.risco !== 'alto')).toBe(true);
+    expect(r.tarifas).toEqual([]);
   });
 });

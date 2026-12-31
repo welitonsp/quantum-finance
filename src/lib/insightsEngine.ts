@@ -12,7 +12,7 @@
 
 import type { Transaction, Account } from '../shared/types/transaction';
 import { type Centavos, fromCentavos } from '../shared/types/money';
-import { budgetFlowCents, isCardPixBridge, isCardRefund, isInvoicePayment } from '../utils/transactionUtils';
+import { budgetFlowCents, isCardPixBridge, isCardRefund, isInvestmentMovement, isInvoicePayment } from '../utils/transactionUtils';
 import Decimal from 'decimal.js';
 
 // ─── Context ──────────────────────────────────────────────────────────────────
@@ -54,15 +54,6 @@ export interface AnomalyResult {
   severity:     'low' | 'medium' | 'high';
 }
 
-export interface HealthScore {
-  total:         number;   // 0-100
-  pillarSavings: number;   // 0-25
-  pillarDebt:    number;   // 0-25
-  pillarReserve: number;   // 0-25
-  pillarBudget:  number;   // 0-25
-  details:       string[];
-}
-
 export interface ForecastResult {
   projectedBalanceCents:  Centavos;
   projectedIncomeCents:   Centavos;
@@ -84,12 +75,12 @@ function isExpenseTx(tx: Transaction): boolean {
 }
 
 function isIncomeTx(tx: Transaction): boolean {
-  return (tx.type === 'entrada' || tx.type === 'receita') && !isCardRefund(tx) && !isCardPixBridge(tx);
+  return (tx.type === 'entrada' || tx.type === 'receita') && !isCardRefund(tx) && !isCardPixBridge(tx) && !isInvestmentMovement(tx);
 }
 
-/** Consumo, com o estorno de cartão abatendo (some com budgetFlowCents). */
+/** Consumo, sem aplicação nem resgate, com o estorno de cartão abatendo (some com budgetFlowCents). */
 function isConsumptionExpenseTx(tx: Transaction): boolean {
-  return isCardRefund(tx) || (isExpenseTx(tx) && !isInvoicePayment(tx) && !isCardPixBridge(tx));
+  return isCardRefund(tx) || (isExpenseTx(tx) && !isInvoicePayment(tx) && !isCardPixBridge(tx) && !isInvestmentMovement(tx));
 }
 
 /** Parse YYYY-MM-DD sem usar new Date(string) para evitar timezone bugs */
@@ -119,10 +110,13 @@ function daysInMonth(year: number, month: number): number {
 }
 
 // ─── computeAnomalies ─────────────────────────────────────────────────────────
-// Extração fiel de GeminiService.detectAnomalies (threshold 25%)
-// Mantém centavos canônicos internamente; converte para display só no retorno.
+// Conta única de «gasto acima do normal»: Hoje, Saúde, Metas, Copiloto e Quantum AI
+// leem daqui. Antes cada tela tinha a sua média, e a mesma categoria aparecia com três
+// percentuais diferentes.
 
 const ANOMALY_THRESHOLD_PCT = 25;
+/** Diferença menor que R$ 30 não é alerta, por maior que seja o percentual. */
+const ANOMALY_MIN_DIFF_CENTS = 3000;
 /** Meses anteriores ao atual usados na média de anomalias. */
 const ANOMALY_WINDOW_MONTHS = 6;
 
@@ -130,8 +124,8 @@ const ANOMALY_WINDOW_MONTHS = 6;
  * Detecta categorias com gasto no mês corrente acima do limiar em relação
  * à média dos meses históricos.
  *
- * Algoritmo: idêntico ao GeminiService.detectAnomalies, porém com centavos
- * canônicos no resultado (sem fromCentavos interno).
+ * Vem primeiro a maior diferença em dinheiro: 6.000% sobre uma média de R$ 4 não
+ * pode passar na frente de R$ 900 a mais no mercado.
  */
 export function computeAnomalies(ctx: InsightContext): AnomalyResult[] {
   const { transactions, currentMonth, today } = ctx;
@@ -154,7 +148,7 @@ export function computeAnomalies(ctx: InsightContext): AnomalyResult[] {
     }
   }
 
-  if (historicalTxs.length < 5) return [];
+  if (historicalTxs.filter(isConsumptionExpenseTx).length < 5) return [];
 
   // Janela: os últimos 6 meses antes do atual em que houve algum lançamento.
   // Mês ativo sem gasto numa categoria conta como ZERO na média dela (antes a
@@ -206,7 +200,7 @@ export function computeAnomalies(ctx: InsightContext): AnomalyResult[] {
     const avg = avgByCat[cat] ?? (0 as Centavos);
     if (avg <= 0) continue;
     const deltaPct = Math.round(((currentRaw - avg) / avg) * 100);
-    if (Math.abs(deltaPct) < ANOMALY_THRESHOLD_PCT) continue;
+    if (Math.abs(deltaPct) < ANOMALY_THRESHOLD_PCT || Math.abs(currentRaw - avg) < ANOMALY_MIN_DIFF_CENTS) continue;
 
     const absDelta = Math.abs(deltaPct);
     const severity: AnomalyResult['severity'] =
@@ -223,139 +217,7 @@ export function computeAnomalies(ctx: InsightContext): AnomalyResult[] {
     });
   }
 
-  return results.sort((a, b) => Math.abs(b.deltaPct) - Math.abs(a.deltaPct));
-}
-
-// ─── computeHealthScore ───────────────────────────────────────────────────────
-// Extração fiel de FinancialHealthScore.computePillars + useFinancialMetrics
-
-const FIXED_CATEGORIES = new Set([
-  'moradia', 'assinaturas', 'educação', 'impostos',
-  'impostos/taxas', 'saúde',
-]);
-
-/**
- * Calcula o score de saúde financeira (0-100) com decomposição por 4 pilares.
- *
- * Algoritmo: idêntico ao computePillars de FinancialHealthScore.tsx, usando
- * métricas derivadas de computeFinancialMetrics.
- */
-export function computeHealthScore(ctx: InsightContext): HealthScore {
-  const { transactions, accounts, currentMonth } = ctx;
-  const [curY, curM] = currentMonth.split('-').map(Number) as [number, number];
-
-  // ── Receitas, despesas e custo fixo do mês corrente ──────────────────────────
-  let receita         = new Decimal(0);
-  let despesa         = new Decimal(0);
-  let custoFixoMensal = new Decimal(0);
-
-  for (const tx of transactions) {
-    if (!tx.date) continue;
-    const parts = parseDateParts(tx.date);
-    if (!parts) continue;
-    // Filtrar mês corrente para KPIs transacionais
-    if (parts.y !== curY || parts.m !== curM) continue;
-
-    const abs = new Decimal(budgetFlowCents(tx));
-    if (isIncomeTx(tx)) {
-      receita = receita.plus(abs);
-    } else if (isConsumptionExpenseTx(tx)) {
-      despesa = despesa.plus(abs);
-      if (tx.category && FIXED_CATEGORIES.has(tx.category.toLowerCase())) {
-        custoFixoMensal = custoFixoMensal.plus(abs);
-      }
-    }
-  }
-
-  // ── Ativos e passivos das contas ──────────────────────────────────────────────
-  let ativos   = new Decimal(0);
-  let passivos = new Decimal(0);
-
-  if (accounts.length > 0) {
-    for (const acc of accounts) {
-      const val = new Decimal(acc.balance ?? 0);
-      if (['corrente', 'poupanca', 'investimento'].includes(acc.type)) {
-        ativos = ativos.plus(val);
-      } else if (['cartao', 'divida'].includes(acc.type)) {
-        passivos = passivos.plus(val.abs());
-      }
-    }
-  } else {
-    ativos   = receita;
-    passivos = despesa;
-  }
-
-  // ── Métricas derivadas (em %) ─────────────────────────────────────────────────
-  const taxaPoupanca = receita.greaterThan(0)
-    ? receita.minus(despesa).dividedBy(receita).times(100).toDecimalPlaces(2).toNumber()
-    : 0;
-
-  const totalCapital = ativos.plus(passivos);
-  const endividamento = totalCapital.greaterThan(0)
-    ? passivos.dividedBy(totalCapital).times(100).toDecimalPlaces(2).toNumber()
-    : 0;
-
-  const comprometimento = receita.greaterThan(0)
-    ? custoFixoMensal.dividedBy(receita).times(100).toDecimalPlaces(2).toNumber()
-    : 0;
-
-  const reservaMeses = custoFixoMensal.greaterThan(0)
-    ? ativos.dividedBy(custoFixoMensal).toDecimalPlaces(1).toNumber()
-    : 0;
-
-  // ── Scores por pilar (idênticos a computePillars) ─────────────────────────────
-  const pillarSavings: number =
-    taxaPoupanca >= 30 ? 25 :
-    taxaPoupanca >= 20 ? 20 :
-    taxaPoupanca >= 10 ? 12 :
-    taxaPoupanca >= 5  ? 6  : 0;
-
-  const pillarDebt: number =
-    endividamento <= 10 ? 25 :
-    endividamento <= 30 ? 20 :
-    endividamento <= 50 ? 12 :
-    endividamento <= 70 ? 6  : 0;
-
-  const pillarReserve: number =
-    reservaMeses >= 6 ? 25 :
-    reservaMeses >= 3 ? 18 :
-    reservaMeses >= 1 ? 8  : 0;
-
-  const pillarBudget: number =
-    comprometimento <= 20 ? 25 :
-    comprometimento <= 35 ? 18 :
-    comprometimento <= 50 ? 8  : 0;
-
-  const total = pillarSavings + pillarDebt + pillarReserve + pillarBudget;
-
-  // ── Dicas por pilar ────────────────────────────────────────────────────────────
-  const details: string[] = [
-    taxaPoupanca >= 20
-      ? 'Excelente! Manter acima de 20% é o padrão das finanças saudáveis.'
-      : taxaPoupanca >= 10
-      ? 'Razoável, mas tente chegar a 20% para construir patrimônio mais rápido.'
-      : 'Crítico: quase nada está sendo guardado. Revise suas despesas variáveis.',
-
-    endividamento <= 20
-      ? 'Dívida controlada. Seu patrimônio está saudável.'
-      : endividamento <= 40
-      ? 'Dívida moderada. Evite assumir novos compromissos.'
-      : 'Endividamento alto. Priorize a quitação das dívidas antes de investir.',
-
-    reservaMeses >= 6
-      ? 'Reserva sólida! Você tem 6+ meses de sobrevivência acumulados.'
-      : reservaMeses >= 3
-      ? 'Reserva parcial. Meta: chegar a 6 meses de custo de vida.'
-      : 'Reserva insuficiente. Em caso de imprevisto, você ficaria vulnerável.',
-
-    comprometimento <= 25
-      ? 'Ótimo! Menos de 1/4 da renda está presa em despesas fixas.'
-      : comprometimento <= 40
-      ? 'Moderate. Considere revisar assinaturas e contratos fixos.'
-      : 'Sua renda está muito comprometida. Cancele o que não é essencial.',
-  ];
-
-  return { total, pillarSavings, pillarDebt, pillarReserve, pillarBudget, details };
+  return results.sort((a, b) => Math.abs(b.currentCents - b.avgCents) - Math.abs(a.currentCents - a.avgCents));
 }
 
 // ─── computeForecast ──────────────────────────────────────────────────────────

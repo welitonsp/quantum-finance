@@ -303,3 +303,19 @@ export function billToTask(bill: DetectedBill, today: string): Omit<RecurringTas
     active: true,
   };
 }
+
+/**
+ * Pagamentos antigos, no extrato, das contas que a pessoa cadastrou. Toda estimativa que
+ * soma «média do que costuma sair» com as contas cadastradas precisa tirar estes da média,
+ * ou cobra a mesma conta duas vezes.
+ */
+export function registeredBillPayments(
+  transactions: readonly Transaction[],
+  tasks: readonly RecurringTask[],
+  today: string,
+): (tx: Pick<Transaction, 'description' | 'type'>) => boolean {
+  const expenses = tasks.filter(task => task.active !== false && task.type !== 'entrada' && task.type !== 'receita');
+  if (expenses.length === 0) return () => false;
+  const keys = trackedBills(detectRecurringBills(transactions, today).bills, expenses);
+  return tx => keys.size > 0 && isExpense(tx.type) && keys.has(normalizeCategoryText(tx.description ?? ''));
+}

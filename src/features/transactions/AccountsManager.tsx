@@ -297,7 +297,7 @@ export default function AccountsManager({
             value={showNetWorth ? formatCurrency(totalPassivos) : '—'}
             mono
             {...(showNetWorth && passivosExtrasCents > 0
-              ? { hint: `Inclui ${formatCurrency(fromCentavos(cardInvoiceCents))} em faturas e ${formatCurrency(fromCentavos(debtsRemainingCents))} em dívidas` }
+              ? { hint: `Inclui ${formatCurrency(fromCentavos(cardInvoiceCents))} em cartões (faturas e parcelas a vencer) e ${formatCurrency(fromCentavos(debtsRemainingCents))} em dívidas` }
               : {})}
           />
         </SummaryTiles>

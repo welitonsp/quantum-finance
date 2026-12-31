@@ -31,6 +31,7 @@ function group(sheet: Sheet) {
 // Ausência de folha não é zero. Rubricas repetidas na competência são somadas.
 function baseline(history: Sheet[]) {
   const months = history.map(group);
+  const recentFirst = [...history].sort((a, b) => b.reference.localeCompare(a.reference)).map(group);
   const keys = new Set(months.flatMap(m => [...m.keys()]));
   return [...keys].map(id => {
     const lines = months.flatMap(m => m.has(id) ? [m.get(id)!] : []);
@@ -40,14 +41,31 @@ function baseline(history: Sheet[]) {
     const item = lines[0]!.item;
     const category = suggestEarningType(item.description, item.code);
     const exceptional = category === 'decimo' || (item.nature === 'Provento' && (category === 'extra' || category === 'occasional'));
-    return { id, item, typical, spread, recurring: !exceptional && values.length * 3 >= history.length * 2 };
+    // Reajuste ou contrato novo: dois meses seguidos com o mesmo valor já são o novo padrão.
+    // A mediana de seis meses ainda traria o salário de antes do aumento.
+    const [latest, before] = recentFirst.slice(0, 2).map(m => m.get(id)?.value);
+    const expected = latest !== undefined && latest === before ? latest : typical;
+    return { id, item, typical, expected, spread, exceptional, recurring: !exceptional && values.length * 3 >= history.length * 2 };
   });
+}
+
+/**
+ * Desconto que só devolve um provento de mesmo nome e valor (o abono fardamento entra e
+ * sai na mesma folha). Só vale contra provento: o IRRF do 13º tem o nome e o valor do IRRF do
+ * salário e não o anula. O provento fica fora da previsão, e o desconto dele também precisa ficar.
+ */
+function isOffset(line: { item: Item; expected: number }, all: { item: Item; expected: number; exceptional: boolean }[]) {
+  if (line.item.nature !== 'Desconto') return false;
+  const name = foldRubric(line.item.description);
+  return all.some(other => other.item.nature === 'Provento' && other.exceptional && other.expected === line.expected
+    && foldRubric(other.item.description).includes(name));
 }
 
 function forecast(history: Sheet[]) {
   if (history.length < 3) return null;
-  const regular = baseline(history).filter(line => line.recurring);
-  const sum = (kind: Item['nature']) => regular.reduce((n, line) => n + (line.item.nature === kind ? line.typical : 0), 0);
+  const lines = baseline(history);
+  const regular = lines.filter(line => line.recurring && !isOffset(line, lines));
+  const sum = (kind: Item['nature']) => regular.reduce((n, line) => n + (line.item.nature === kind ? line.expected : 0), 0);
   const gross = sum('Provento');
   const discounts = sum('Desconto');
   if (!gross || discounts > gross || !Number.isSafeInteger(gross)) return null;

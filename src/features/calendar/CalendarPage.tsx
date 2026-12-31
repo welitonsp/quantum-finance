@@ -1,4 +1,4 @@
-import { nextPendingRecurringDueDate, scheduledDueDate } from '../simulation/recurringDueDate';
+import { nextPendingRecurringDueDate, occurrenceRegistered, scheduledDueDate } from '../simulation/recurringDueDate';
 import { PageHeader } from '../../shared/components/ui/PageHeader';
 import { useState, useMemo } from 'react';
 import { ChevronLeft, ChevronRight, CalendarDays, Repeat, CreditCard, Target, Banknote, Landmark } from 'lucide-react';
@@ -11,11 +11,19 @@ import { hasPayrollPref, readPayrollPref } from '../remuneracao/payrollPayDay';
 import { hasSalaryRecurring, payrollLoanEnds, payrollPaymentIn } from '../remuneracao/payrollReference';
 import { MoneyDisplay } from '../../shared/components/ui';
 import type { Centavos } from '../../shared/types/money';
+import type { Transaction } from '../../shared/types/transaction';
+import { invoiceDueInMonth } from '../../lib/cardProjection';
 import type { LucideIcon } from 'lucide-react';
 import { moduleCard } from '../../shared/components/ui/ModuleLayout';
 import { parseTxDate, todayLocalISO } from '../../shared/lib/txDate';
 
-interface Props { uid: string }
+interface Props {
+  uid: string;
+  /** Histórico de lançamentos: diz qual fatura já foi paga. */
+  transactions?: Transaction[];
+}
+
+const NO_TRANSACTIONS: Transaction[] = [];
 
 type EventKind = 'expense' | 'income' | 'bill-due' | 'bill-closing' | 'goal' | 'payroll' | 'loan-end';
 
@@ -56,7 +64,7 @@ function dayInMonth(year: number, month: number, day: number): Date {
   return new Date(year, month, Math.min(day, new Date(year, month + 1, 0).getDate()));
 }
 
-export default function CalendarPage({ uid }: Props) {
+export default function CalendarPage({ uid, transactions = NO_TRANSACTIONS }: Props) {
   const today = new Date();
   // null = a pessoa ainda não navegou: a tela segue o próximo vencimento.
   const [picked, setPicked] = useState<{ year: number; month: number; day: number | null } | null>(null);
@@ -80,14 +88,17 @@ export default function CalendarPage({ uid }: Props) {
     }
     for (const card of cards) {
       if (!card.active) continue;
-      const thisMonth = dayInMonth(start.getFullYear(), start.getMonth(), card.dueDay);
-      dues.push({
-        date: thisMonth >= start ? thisMonth : dayInMonth(start.getFullYear(), start.getMonth() + 1, card.dueDay),
-        label: `Fatura ${card.name}`,
-      });
+      // Fatura já paga não é mais um vencimento: vale a do mês seguinte.
+      for (let step = 0; step < 4; step++) {
+        const date = dayInMonth(start.getFullYear(), start.getMonth() + step, card.dueDay);
+        if (date < start) continue;
+        if (invoiceDueInMonth(card, todayLocalISO(date).slice(0, 7), transactions, todayKey).paid) continue;
+        dues.push({ date, label: `Fatura ${card.name}` });
+        break;
+      }
     }
     return dues.sort((a, b) => a.date.getTime() - b.date.getTime())[0] ?? null;
-  }, [recurringTasks, cards, todayKey]);
+  }, [recurringTasks, cards, transactions, todayKey]);
 
   const focus = nextDue?.date ?? today;
   const { year, month, day: selectedDay } = picked
@@ -101,6 +112,7 @@ export default function CalendarPage({ uid }: Props) {
 
   const dayEvents = useMemo<DayEvents>(() => {
     const map = new Map<number, CalEvent[]>();
+    const monthKey = `${year}-${String(month + 1).padStart(2, '0')}`;
 
     const push = (day: number, evt: CalEvent) => {
       if (day < 1 || day > daysInMonth) return;
@@ -119,7 +131,7 @@ export default function CalendarPage({ uid }: Props) {
       push(due.getDate(), {
         id:          `rec-${task.id}`,
         kind:        (task.type === 'entrada' || task.type === 'receita') ? 'income' : 'expense',
-        label:       task.description,
+        label:       occurrenceRegistered(task, monthKey) ? `${task.description} (já registrada)` : task.description,
         amountCents: task.value_cents ?? (0 as Centavos),
       });
     }
@@ -129,7 +141,7 @@ export default function CalendarPage({ uid }: Props) {
       push(Math.min(card.dueDay, daysInMonth), {
         id:          `bill-${card.id}`,
         kind:        'bill-due',
-        label:       `Fatura ${card.name}`,
+        label:       `Fatura ${card.name}${invoiceDueInMonth(card, monthKey, transactions, todayKey).paid ? ' (paga)' : ''}`,
         amountCents: 0 as Centavos,
       });
       push(Math.min(card.closingDay, daysInMonth), {
@@ -154,7 +166,6 @@ export default function CalendarPage({ uid }: Props) {
       }
     }
 
-    const monthKey = `${year}-${String(month + 1).padStart(2, '0')}`;
     if (payroll.status === 'ready') {
       for (const source of payroll.payrolls) {
         const payment = payrollPaymentIn(monthKey, source, readPayrollPref(uid, source.label).day);
@@ -175,7 +186,7 @@ export default function CalendarPage({ uid }: Props) {
     }
 
     return map;
-  }, [uid, year, month, daysInMonth, recurringTasks, cards, goals, debts, payroll]);
+  }, [uid, year, month, daysInMonth, recurringTasks, cards, goals, debts, payroll, transactions, todayKey]);
 
   const goToMonth = (step: number) => {
     const target = new Date(year, month + step, 1);

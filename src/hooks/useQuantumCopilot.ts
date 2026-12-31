@@ -7,6 +7,7 @@ import { budgetFlowDirection, getTransactionCentavos, isCardPixBridge, isCardRef
 import type { TimeRange } from './useFinancialData';
 import { parseTxDate, todayLocalISO } from '../shared/lib/txDate';
 import { recurringCents } from '../lib/recurringSummary';
+import { computeAnomalies } from '../lib/insightsEngine';
 
 export type InsightSeverity = 'critical' | 'warning' | 'info' | 'positive';
 
@@ -42,15 +43,6 @@ function isExpense(tx: Transaction): boolean {
 }
 function isIncome(tx: Transaction): boolean {
   return (tx.type === 'entrada' || tx.type === 'receita') && !isCardRefund(tx) && !isCardPixBridge(tx);
-}
-
-function groupByCat(txs: Transaction[]): Record<string, number> {
-  const map: Record<string, number> = {};
-  for (const tx of txs) {
-    const c = tx.category ?? 'Outros';
-    map[c] = (map[c] ?? 0) + txCents(tx);
-  }
-  return map;
 }
 
 function closedWeekBoundaries(now: Date) {
@@ -122,48 +114,25 @@ export function computeCopilotInsights(
     }
   }
 
-  // ── 2. Spike de categoria (vs. média dos 3 meses anteriores) ───────────────
+  // ── 2. Categoria acima do normal ─────────────────────────────────────────────
   // Use the same classification as the budget charts, not the cash estimate.
   const budgetExpenses = transactions.filter(tx => budgetFlowDirection(tx) === 'expense');
   const currentBudgetExpenses = budgetExpenses.filter(inObservedMonth);
-  const prevMonthsTxs = budgetExpenses.filter(tx => {
-    const d = parseTxDate(tx.date ?? '');
-    const age = (curYear - d.getFullYear()) * 12 + (curMonth - d.getMonth());
-    return age >= 1 && age <= 3;
-  });
-
-  if (prevMonthsTxs.length >= 5) {
-    const prevByCat   = groupByCat(prevMonthsTxs);
-    const thisByCat   = groupByCat(currentBudgetExpenses);
-    const adjustedDay = Math.max(dayOfMonth, 1);
-
-    let topCat   = '';
-    let topDelta = 0;
-
-    for (const [cat, thisCents] of Object.entries(thisByCat)) {
-      const prev = prevByCat[cat] ?? 0;
-      if (prev < 100) continue; // ignore insignificant categories
-      const months = 3;
-      const avgMonthly = prev / months;
-      const thisProjected = (thisCents / adjustedDay) * daysInMonth;
-      const delta = avgMonthly > 0 ? ((thisProjected - avgMonthly) / avgMonthly) * 100 : 0;
-
-      if (delta > topDelta) {
-        topDelta = delta;
-        topCat   = cat;
-      }
-    }
-
-    if (topCat && topDelta >= 20) {
-      insights.push({
-        id:       `spike-${topCat}`,
-        severity: topDelta >= 60 ? 'warning' : 'info',
-        emoji:    '📈',
-        title:    `Pico em ${topCat}`,
-        body:     `Projeção de gasto em ${topCat} este mês está ${Math.round(topDelta)}% acima da sua média.`,
-        metric:   `+${Math.round(topDelta)}% vs média`,
-      });
-    }
+  // Compara o gasto que já aconteceu, sem projetar o mês: uma compra no dia 2 virava
+  // «+1.400%» ao ser multiplicada pelos dias que faltam.
+  const todayISO = todayLocalISO(now);
+  const spike = computeAnomalies({ transactions, accounts: [], today: todayISO, currentMonth: todayISO.slice(0, 7) })
+    .find(anomaly => anomaly.deltaPct > 0);
+  if (spike) {
+    const above = formatBRL((spike.currentCents - spike.avgCents) as Centavos);
+    insights.push({
+      id:       `spike-${spike.category}`,
+      severity: spike.deltaPct >= 60 ? 'warning' : 'info',
+      emoji:    '📈',
+      title:    `Pico em ${spike.category}`,
+      body:     `Você já gastou ${formatBRL(spike.currentCents)} em ${spike.category} neste mês. A média dos meses anteriores é ${formatBRL(spike.avgCents)}.`,
+      metric:   `${above} acima da média`,
+    });
   }
 
   // ── 3. Assinaturas ativas ───────────────────────────────────────────────────

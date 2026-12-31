@@ -18,6 +18,7 @@ import { ALLOWED_CATEGORIES } from '../../../shared/schemas/financialSchemas';
 import {
   calculateTransactionTotalsCents,
   buildTransactionGroup,
+  hasCardPurchases,
   getDateLabel,
   getMonthLabel,
   type Group,
@@ -270,10 +271,13 @@ export function useTransactionFilters(
 
     // Map preserva a ordem do primeiro lançamento já ordenado de cada grupo.
     const keys = [...map.keys()];
+    // A regra vale para a lista inteira: a soma dos grupos fecha com o total do topo.
+    const skipInvoicePayments = hasCardPurchases(filtered);
     return keys.map(k => buildTransactionGroup(
       k,
       groupBy === 'date' ? getDateLabel(k) : groupBy === 'month' ? getMonthLabel(k) : k,
       map.get(k)!,
+      skipInvoicePayments,
     ));
   }, [filtered, groupBy]);
 

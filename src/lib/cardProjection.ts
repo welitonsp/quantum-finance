@@ -156,6 +156,27 @@ export function invoiceDueDateISO(competencia: string, closingDay: number, dueDa
   return closedInvoiceDueDate(shiftMonth(competencia, 1), closingDay, dueDay);
 }
 
+/**
+ * A fatura que vence no mês `dueMonth` (YYYY-MM) e se ela já está paga. Só conta como
+ * paga com pagamento ligado a ela e sem nada a pagar; sem ligação, continua a vencer.
+ */
+export function invoiceDueInMonth(
+  card: { id: string; closingDay: number; dueDay: number },
+  dueMonth: string,
+  transactions: Transaction[],
+  todayISO: string,
+): { competencia: string; dueDateISO: string; paid: boolean } {
+  const closingMonth = card.dueDay > card.closingDay ? dueMonth : shiftMonth(dueMonth, -1);
+  const competencia = shiftMonth(closingMonth, -1);
+  const hasPayment = transactions.some(tx => tx.cardId === card.id && tx.paidInvoiceMonth === competencia
+    && isActive(tx) && hasPaymentDateThrough(tx.date, todayISO));
+  const paid = hasPayment && !projectCardInvoices({
+    cardId: card.id, closingDay: card.closingDay, dueDay: card.dueDay, limitCents: 0 as Centavos,
+    transactions, referenceDateISO: todayISO, paymentCutoff: 'reference-date',
+  }).invoicePaymentOptions.some(option => option.competencia === competencia);
+  return { competencia, dueDateISO: clampedDate(dueMonth, card.dueDay), paid };
+}
+
 function txDateYMD(tx: Transaction): string {
   return String(tx.date || tx.createdAt || '').slice(0, 10);
 }

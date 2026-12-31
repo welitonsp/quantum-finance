@@ -1,5 +1,5 @@
 import type { Transaction } from '../shared/types/transaction';
-import { budgetFlowCents, isCardPixBridge, isCardRefund, isConsumptionExpense, isIncome } from '../utils/transactionUtils';
+import { budgetFlowCents, budgetFlowDirection } from '../utils/transactionUtils';
 
 /**
  * Ritmo de gasto do mês e projeção até o fim do mês (centavos inteiros).
@@ -9,7 +9,7 @@ import { budgetFlowCents, isCardPixBridge, isCardRefund, isConsumptionExpense, i
  *   UTC, que no Brasil ainda é dia 30/11 — o lançamento do dia 1º caía no mês
  *   anterior.
  * - Só gasto de consumo: pagamento de fatura não conta (a compra no cartão já
- *   contou) e transferência também não.
+ *   contou), e transferência, aplicação e resgate também não.
  * - Lançamento com data futura (parcela agendada) não entra no "gasto até hoje".
  * - Mês passado usa o total real; mês futuro não projeta.
  * - Nos primeiros dias do mês (menos de MIN_DAYS), extrapolar 2 dias por 31
@@ -59,14 +59,15 @@ export function computeBurnRate(
 
   for (const tx of transactions) {
     const p = ym(tx.date as string | undefined);
-    if (!p || isCardPixBridge(tx)) continue;
+    const direction = budgetFlowDirection(tx);
+    if (!p || !direction) continue;
     const idx = monthIndex(p.y, p.m);
     const cents = budgetFlowCents(tx);
-    const spending = isConsumptionExpense(tx) || isCardRefund(tx);
+    const spending = direction === 'expense';
     if (idx === target) {
       if (target === now && p.d > today.d) continue; // agendado, ainda não aconteceu
       if (spending) gasto += cents;
-      else if (isIncome(tx.type)) receitas += cents;
+      else receitas += cents;
     } else if (idx < target && idx >= target - 3 && spending) {
       hist += cents;
       histMonths.add(idx);

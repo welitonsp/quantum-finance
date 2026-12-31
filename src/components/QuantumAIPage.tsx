@@ -7,12 +7,13 @@ import {
 } from 'lucide-react';
 import { FINANCIAL_CONTEXT_MAX_ROWS, GeminiService } from '../features/ai-chat/GeminiService';
 import type { Transaction, ModuleBalances, RecurringTask } from '../shared/types/transaction';
-import { getTransactionAbsCentavos, isExpense, isInvoicePayment } from '../utils/transactionUtils';
-import { fromCentavos } from '../shared/types/money';
+import { budgetFlowCents, budgetFlowDirection, isExpense } from '../utils/transactionUtils';
+import { computeAnomalies, type AnomalyResult } from '../lib/insightsEngine';
+import { formatBRL, fromCentavos, type Centavos } from '../shared/types/money';
 import { computeBurnRate, localToday, type BurnRate } from '../lib/burnRate';
 import { formatCurrency, formatPercent } from '../utils/formatters';
-import { parseTxDate } from '../shared/lib/txDate';
-import { summarizeRecurring } from '../lib/recurringSummary';
+import { parseTxDate, todayLocalISO } from '../shared/lib/txDate';
+import { repeatingTasks, summarizeRecurring } from '../lib/recurringSummary';
 
 const COVERAGE_NOTICES = {
   loading: 'Carregando histórico financeiro. As análises ainda não estão disponíveis.',
@@ -47,11 +48,6 @@ interface BurnMetrics {
   percentualMes: number;
   base: BurnRate['base'];
 }
-interface Anomaly { cat: string; totalAtual: number; mediaHist: number; desvio: number }
-
-function txAmountReais(tx: Transaction): number {
-  return fromCentavos(getTransactionAbsCentavos(tx));
-}
 
 /**
  * Gastos por categoria, do maior para o menor. Lançamentos com data depois de
@@ -61,12 +57,14 @@ export function groupByCategory(transactions: Transaction[], now: Date = new Dat
   const fimDeHoje = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime();
   const map: Record<string, number> = {};
   transactions.forEach(tx => {
-    if (!isExpense(tx.type) || isInvoicePayment(tx)) return;
+    if (budgetFlowDirection(tx) !== 'expense') return;
     if (parseTxDate(tx.date).getTime() >= fimDeHoje) return;
     const cat = tx.category ?? 'Outros';
-    map[cat] = (map[cat] ?? 0) + txAmountReais(tx);
+    // Em centavos, com o estorno do cartão abatendo.
+    map[cat] = (map[cat] ?? 0) + budgetFlowCents(tx);
   });
-  return Object.entries(map).sort((a, b) => b[1] - a[1]).map(([cat, total]) => ({ cat, total }));
+  return Object.entries(map).filter(([, cents]) => cents > 0).sort((a, b) => b[1] - a[1])
+    .map(([cat, cents]) => ({ cat, total: fromCentavos(cents) }));
 }
 
 function calcBurnMetrics(transactions: Transaction[], currentMonth: number, currentYear: number): BurnMetrics {
@@ -127,55 +125,18 @@ function KpiCard({ icon: Icon, label, value, sub, color, glow }: KpiCardProps) {
 interface AnomaliesPanelProps { transactions: Transaction[]; currentMonth: number; currentYear: number }
 
 function AnomaliesPanel({ transactions, currentMonth, currentYear }: AnomaliesPanelProps) {
-  const anomalies = useMemo<Anomaly[] | null>(() => {
-    const now = new Date();
-    const endOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime();
-    const mesesAnteriores: { month: number; year: number }[] = [];
-    for (let i = 1; i <= 3; i++) {
-      const d = new Date(currentYear, currentMonth - 1 - i, 1);
-      mesesAnteriores.push({ month: d.getMonth() + 1, year: d.getFullYear() });
-    }
-
-    const catAtual: Record<string, number> = {};
-    transactions.forEach(tx => {
-      if (!isExpense(tx.type) || isInvoicePayment(tx)) return;
-      const d = parseTxDate((tx.date ?? tx.createdAt) as string);
-      if (d.getTime() >= endOfToday) return;
-      if (d.getMonth() + 1 !== currentMonth || d.getFullYear() !== currentYear) return;
-      const cat = tx.category ?? 'Outros';
-      catAtual[cat] = (catAtual[cat] ?? 0) + txAmountReais(tx);
-    });
-
-    const catMedia: Record<string, number> = {};
-    let monthsWithExpenses = 0;
-    mesesAnteriores.forEach(({ month, year }) => {
-      let hasExpenses = false;
-      transactions.forEach(tx => {
-        if (!isExpense(tx.type) || isInvoicePayment(tx)) return;
-        const d = parseTxDate((tx.date ?? tx.createdAt) as string);
-        if (d.getTime() >= endOfToday || d.getMonth() + 1 !== month || d.getFullYear() !== year) return;
-        if (txAmountReais(tx) <= 0) return;
-        hasExpenses = true;
-        const cat = tx.category ?? 'Outros';
-        catMedia[cat] = (catMedia[cat] ?? 0) + txAmountReais(tx);
-      });
-      if (hasExpenses) monthsWithExpenses++;
-    });
-    if (monthsWithExpenses < 3 || !Object.keys(catAtual).some(cat => (catMedia[cat] ?? 0) > 0)) return null;
-
-    const alerts: Anomaly[] = [];
-    Object.entries(catAtual).forEach(([cat, totalAtual]) => {
-      const mediaHist = catMedia[cat] ? catMedia[cat] / 3 : 0;
-      if (mediaHist > 0) {
-        const desvio = ((totalAtual - mediaHist) / mediaHist) * 100;
-        if (desvio > 20) alerts.push({ cat, totalAtual, mediaHist, desvio: Math.round(desvio) });
-      }
-    });
-    return alerts.sort((a, b) => b.desvio - a.desvio);
+  const anomalies = useMemo<AnomalyResult[] | null>(() => {
+    const yyyymm = `${currentYear}-${String(currentMonth).padStart(2, '0')}`;
+    const today = todayLocalISO();
+    const spentIn = (month: string) => transactions.some(tx =>
+      tx.date?.startsWith(month) && tx.date.slice(0, 10) <= today && budgetFlowDirection(tx) === 'expense');
+    const previous = [1, 2, 3].map(i => todayLocalISO(new Date(currentYear, currentMonth - 1 - i, 1)).slice(0, 7));
+    if (!spentIn(yyyymm) || !previous.every(spentIn)) return null;
+    return computeAnomalies({ transactions, accounts: [], today, currentMonth: yyyymm }).filter(a => a.deltaPct > 0);
   }, [transactions, currentMonth, currentYear]);
 
   if (anomalies === null) {
-    return <p className="text-sm text-quantum-fgMuted">Sem base suficiente: a comparação precisa de despesas no mês selecionado e nos três meses anteriores, com ao menos uma categoria em comum.</p>;
+    return <p className="text-sm text-quantum-fgMuted">Sem base suficiente: a comparação precisa de despesas no mês selecionado e nos três meses anteriores.</p>;
   }
   if (anomalies.length === 0) {
     return (
@@ -189,18 +150,18 @@ function AnomaliesPanel({ transactions, currentMonth, currentYear }: AnomaliesPa
   return (
     <div className="space-y-2">
       {anomalies.map((a, i) => (
-        <motion.div key={a.cat} initial={{ opacity: 0, x: -12 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * 0.06 }}
+        <motion.div key={a.category} initial={{ opacity: 0, x: -12 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * 0.06 }}
           className="flex items-center justify-between p-3.5 bg-quantum-redDim border border-quantum-red/20 rounded-xl">
           <div className="flex items-center gap-3">
             <AlertTriangle className="w-4 h-4 text-quantum-red shrink-0" />
             <div>
-              <p className="text-sm font-semibold text-quantum-fg">{a.cat}</p>
-              <p className="text-xs text-quantum-fgMuted">Média 3 meses: {formatCurrency(a.mediaHist)}</p>
+              <p className="text-sm font-semibold text-quantum-fg">{a.category}</p>
+              <p className="text-xs text-quantum-fgMuted">Média: {formatBRL(a.avgCents)}</p>
             </div>
           </div>
           <div className="text-right">
-            <p className="text-sm font-semibold text-quantum-red">{formatCurrency(a.totalAtual)}</p>
-            <p className="text-xs text-quantum-red font-mono">+{a.desvio}%</p>
+            <p className="text-sm font-semibold text-quantum-red">{formatBRL(a.currentCents)}</p>
+            <p className="text-xs text-quantum-red font-mono">+{formatBRL((a.currentCents - a.avgCents) as Centavos)}</p>
           </div>
         </motion.div>
       ))}
@@ -216,7 +177,7 @@ type FixedExpensesRiskProps = Pick<Props, 'recurringTasks' | 'recurringCoverage'
 function FixedExpensesRisk({ recurringTasks, recurringCoverage, reportedIncome }: FixedExpensesRiskProps) {
   const summary = recurringCoverage === 'complete' && recurringTasks
     // Recorrências novas e legadas do Firebase podem não ter tipo.
-    ? summarizeRecurring(recurringTasks.filter(task => isExpense(task.type ?? 'saida')))
+    ? summarizeRecurring(repeatingTasks(recurringTasks.filter(task => isExpense(task.type ?? 'saida')), todayLocalISO()))
     : null;
   const fixed = summary ? fromCentavos(summary.despesaMensalCents) : null;
   const riskPct = fixed !== null && summary?.despesasAtivas && Number.isFinite(reportedIncome) && reportedIncome > 0
@@ -419,7 +380,7 @@ function QuantumAIAnalysis({
           <div className="flex items-center gap-2 mb-4">
             <Zap className="w-5 h-5 text-quantum-red" />
             <h3 className="text-sm font-semibold text-quantum-fg">Anomalias Detectadas</h3>
-            <span className="text-xs text-quantum-fgMuted ml-auto">vs. média 3 meses</span>
+            <span className="text-xs text-quantum-fgMuted ml-auto">vs. média dos últimos meses</span>
           </div>
           <AnomaliesPanel transactions={allTransactions} currentMonth={month} currentYear={year} />
         </div>

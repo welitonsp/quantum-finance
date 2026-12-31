@@ -134,9 +134,8 @@ describe('useWeeklyCashflow — recorrentes e previsão', () => {
     ]);
     expect(r.weeks[3]?.expenseCents).toBe(10000);
     expect(r.weeks[4]?.expenseCents).toBe(0);
-    expect(r.futureEvents).toContainEqual({
-      date: '2026-06-25', description: 'Conta registrada', amountCents: -10000,
-    });
+    // Já foi lançada: não é mais um evento a vir.
+    expect(r.futureEvents.some(e => e.date === '2026-06-25')).toBe(false);
   });
 
   it('projeta a próxima competência mesmo quando a anterior já foi registrada', () => {

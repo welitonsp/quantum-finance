@@ -10,9 +10,7 @@ import {
 } from '../../shared/lib/firebaseErrorHandling';
 import type { Transaction } from '../../shared/types/transaction';
 import type { RecurringTask } from '../../shared/types/transaction';
-import { getTransactionAbsCentavos } from '../../utils/transactionUtils';
-import { fromCentavos, toCentavos } from '../../shared/types/money';
-import { parseTxDate } from '../../shared/lib/txDate';
+import { toCentavos } from '../../shared/types/money';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 interface FinancialContext {
@@ -28,13 +26,6 @@ interface FinancialContext {
 interface CategorizeResult {
   id:       string;
   category?: string;
-}
-
-interface AnomalyResult {
-  cat:     string;
-  current: number;
-  avg:     number;
-  delta:   number;
 }
 
 // ─── Mensagem de erro da IA ──────────────────────────────────────────────────
@@ -226,61 +217,6 @@ export class GeminiService {
     } catch (error) {
       logSanitizedFirebaseError('callable_ai_briefing', error);
       throw new Error(aiErrorMessage(error, 'callable_ai_briefing'));
-    }
-  }
-
-  // ── MOTOR 5 — Detecção Local de Anomalias (100% cliente) ──────────────────
-  static detectAnomalies(
-    currentMonthTxs: Transaction[] = [],
-    historicalTxs:   Transaction[] = [],
-    threshold        = 25
-  ): AnomalyResult[] {
-    try {
-      const byMonth: Record<string, Record<string, number>> = {};
-      historicalTxs.forEach(tx => {
-        if (tx.type !== 'saida' && tx.type !== 'despesa') return;
-        const d   = parseTxDate(tx.date ?? '');
-        const key = `${d.getFullYear()}-${d.getMonth()}`;
-        if (!byMonth[key]) byMonth[key] = {};
-        const cat = tx.category ?? 'Outros';
-        byMonth[key]![cat] = (byMonth[key]![cat] ?? 0) + fromCentavos(getTransactionAbsCentavos(tx));
-      });
-
-      const months = Object.values(byMonth);
-      if (!months.length) return [];
-
-      const avgByCat: Record<string, number | number[]> = {};
-      months.forEach(m => {
-        Object.entries(m).forEach(([cat, val]) => {
-          if (!avgByCat[cat]) avgByCat[cat] = [];
-          (avgByCat[cat] as number[]).push(val);
-        });
-      });
-      Object.keys(avgByCat).forEach(cat => {
-        const vals = avgByCat[cat] as number[];
-        avgByCat[cat] = vals.reduce((a, b) => a + b, 0) / vals.length;
-      });
-
-      const currentByCat: Record<string, number> = {};
-      currentMonthTxs.forEach(tx => {
-        if (tx.type !== 'saida' && tx.type !== 'despesa') return;
-        const cat = tx.category ?? 'Outros';
-        currentByCat[cat] = (currentByCat[cat] ?? 0) + fromCentavos(getTransactionAbsCentavos(tx));
-      });
-
-      return Object.entries(currentByCat)
-        .map(([cat, current]) => {
-          const avg   = avgByCat[cat] as number | undefined ?? 0;
-          if (avg === 0) return null;
-          const delta = ((current - avg) / avg) * 100;
-          if (Math.abs(delta) < threshold) return null;
-          return { cat, current, avg, delta: Math.round(delta) };
-        })
-        .filter((x): x is AnomalyResult => x !== null)
-        .sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta));
-    } catch (error) {
-      logSanitizedFirebaseError('unknown_operation', error);
-      return [];
     }
   }
 }

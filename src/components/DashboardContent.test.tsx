@@ -470,7 +470,7 @@ describe('DashboardContent budget alerts', () => {
       await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Aba Saúde' })); });
       expect(await screen.findByTestId('proactive-briefing', undefined, { timeout: 3500 })).toHaveAttribute('data-projection', 'false');
       expect(screen.getByText(/Projeção do Briefing IA pausada/)).toBeInTheDocument();
-      expect(mockUseForecast).toHaveBeenLastCalledWith(expect.any(Array), expect.any(Number), 30, undefined, false);
+      expect(mockUseForecast).toHaveBeenLastCalledWith(expect.any(Array), expect.any(Number), expect.any(Array), undefined, false, expect.any(Function));
     },
   );
 
@@ -489,7 +489,7 @@ describe('DashboardContent budget alerts', () => {
     rerender(dashboardElement(txs, confirmed));
     expect(screen.getByTestId('proactive-briefing')).toHaveAttribute('data-projection', 'true');
     expect(screen.queryByText(/Projeção do Briefing IA pausada/)).not.toBeInTheDocument();
-    expect(mockUseForecast).toHaveBeenLastCalledWith(expect.any(Array), expect.any(Number), 30, expect.anything(), true);
+    expect(mockUseForecast).toHaveBeenLastCalledWith(expect.any(Array), expect.any(Number), expect.any(Array), expect.anything(), true, expect.any(Function));
   });
 
   it.each([
@@ -528,14 +528,14 @@ describe('DashboardContent budget alerts', () => {
       expect(previous).toHaveAttribute('data-projection', 'true');
 
       rerender(dashboardElement(unconfirmed.transactions, unconfirmed.props));
-      expect(mockUseForecast).toHaveBeenLastCalledWith(expect.any(Array), expect.any(Number), 30, undefined, false);
+      expect(mockUseForecast).toHaveBeenLastCalledWith(expect.any(Array), expect.any(Number), expect.any(Array), undefined, false, expect.any(Function));
       expect(screen.getByTestId('proactive-briefing')).toHaveAttribute('data-projection', 'false');
       expect(previous).not.toBeInTheDocument();
       expect(screen.getByText(/Confira a data de pagamento da fatura/)).toBeInTheDocument();
 
       rerender(dashboardElement(confirmed.transactions, confirmed.props));
       expect(screen.getByTestId('proactive-briefing')).toHaveAttribute('data-projection', 'true');
-      expect(mockUseForecast).toHaveBeenLastCalledWith(expect.any(Array), expect.any(Number), 30, unsafeEvents, true);
+      expect(mockUseForecast).toHaveBeenLastCalledWith(expect.any(Array), expect.any(Number), expect.any(Array), unsafeEvents, true, expect.any(Function));
     } finally {
       vi.useRealTimers();
     }
@@ -561,7 +561,7 @@ describe('DashboardContent budget alerts', () => {
         briefingAllowed: true, saldoIsCash: true, cashForecastBalanceReady: true, spendingCommitmentsStatus: 'ready',
         creditCards: [{ ...card, metrics: { ...card.metrics, invoicePaymentOptions: projection.invoicePaymentOptions } }],
       });
-      expect(mockUseForecast).toHaveBeenLastCalledWith(expect.any(Array), expect.any(Number), 30, events, true);
+      expect(mockUseForecast).toHaveBeenLastCalledWith(expect.any(Array), expect.any(Number), expect.any(Array), events, true, expect.any(Function));
     } finally {
       vi.useRealTimers();
     }
@@ -574,7 +574,7 @@ describe('DashboardContent budget alerts', () => {
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Aba Saúde' })); });
     expect(await screen.findByTestId('proactive-briefing', undefined, { timeout: 3500 })).toHaveAttribute('data-projection', 'true');
     expect(screen.queryByText(/Projeção do Briefing IA pausada/)).not.toBeInTheDocument();
-    expect(mockUseForecast).toHaveBeenLastCalledWith(expect.any(Array), expect.any(Number), 30, undefined, true);
+    expect(mockUseForecast).toHaveBeenLastCalledWith(expect.any(Array), expect.any(Number), expect.any(Array), undefined, true, expect.any(Function));
   });
 
   it.each([

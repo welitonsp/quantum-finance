@@ -4,7 +4,6 @@
 import { describe, it, expect } from 'vitest';
 import {
   computeAnomalies,
-  computeHealthScore,
   computeForecast,
   computeKPIs,
   type InsightContext,
@@ -131,102 +130,6 @@ describe('computeAnomalies', () => {
 });
 
 // ─── computeHealthScore ───────────────────────────────────────────────────────
-
-describe('computeHealthScore', () => {
-  it('total score is within 0-100', () => {
-    const c = ctx({
-      transactions: [
-        tx({ value_cents: 500000 as Centavos, date: '2026-06-01', type: 'entrada', category: 'salário' }),
-        tx({ value_cents: 100000 as Centavos, date: '2026-06-05', type: 'saida',   category: 'alimentação' }),
-      ],
-      accounts: [
-        acc({ type: 'corrente',    balance: 1200000 as Centavos }),
-        acc({ type: 'poupanca',    balance: 600000  as Centavos }),
-        acc({ type: 'investimento',balance: 200000  as Centavos }),
-      ],
-    });
-    const result = computeHealthScore(c);
-    expect(result.total).toBeGreaterThanOrEqual(0);
-    expect(result.total).toBeLessThanOrEqual(100);
-  });
-
-  it('total = sum of 4 pillars', () => {
-    const c = ctx({
-      transactions: [
-        tx({ value_cents: 500000 as Centavos, date: '2026-06-01', type: 'entrada', category: 'salário' }),
-        tx({ value_cents: 200000 as Centavos, date: '2026-06-05', type: 'saida',   category: 'moradia' }),
-      ],
-      accounts: [
-        acc({ type: 'corrente', balance: 3000000 as Centavos }),
-        acc({ type: 'divida',   balance: 100000  as Centavos }),
-      ],
-    });
-    const r = computeHealthScore(c);
-    expect(r.total).toBe(r.pillarSavings + r.pillarDebt + r.pillarReserve + r.pillarBudget);
-  });
-
-  it('each pillar is 0-25', () => {
-    const c = ctx({ transactions: [], accounts: [] });
-    const r = computeHealthScore(c);
-    for (const p of [r.pillarSavings, r.pillarDebt, r.pillarReserve, r.pillarBudget]) {
-      expect(p).toBeGreaterThanOrEqual(0);
-      expect(p).toBeLessThanOrEqual(25);
-    }
-  });
-
-  it('details has 4 entries', () => {
-    const r = computeHealthScore(ctx({}));
-    expect(r.details).toHaveLength(4);
-  });
-
-  it('ignora tx sem data / de outro mês / pagamento de fatura e soma custo fixo', () => {
-    const c = ctx({
-      currentMonth: '2026-06',
-      transactions: [
-        tx({ value_cents: 1000000 as Centavos, date: '2026-06-01', type: 'entrada', category: 'salário' }),
-        // Custo fixo (categoria fixa) do mês corrente
-        tx({ value_cents: 200000 as Centavos, date: '2026-06-05', type: 'saida', category: 'moradia' }),
-        // Pagamento de fatura: não é despesa de consumo
-        tx({ value_cents: 50000 as Centavos, date: '2026-06-07', type: 'saida', category: 'Cartão', paidInvoiceMonth: '2026-05' }),
-        // Mês anterior: excluída
-        tx({ value_cents: 999999 as Centavos, date: '2026-05-20', type: 'saida', category: 'moradia' }),
-        // Sem data: excluída
-        tx({ value_cents: 888888 as Centavos, date: '', type: 'saida', category: 'moradia' }),
-      ],
-      accounts: [
-        acc({ type: 'corrente', balance: 5000000 as Centavos }),
-        acc({ type: 'cartao',   balance: -100000 as Centavos }),
-        acc({ type: 'outro' as Account['type'], balance: 777777 as Centavos }),
-      ],
-    });
-    const r = computeHealthScore(c);
-    expect(r.total).toBe(r.pillarSavings + r.pillarDebt + r.pillarReserve + r.pillarBudget);
-    // taxaPoupança = (1M − 200k)/1M = 80% → pilar máximo
-    expect(r.pillarSavings).toBe(25);
-  });
-
-  it('returns max score for excellent finances', () => {
-    const c = ctx({
-      transactions: [
-        // 40% savings rate: income 1M, expense 600k
-        tx({ value_cents: 1000000 as Centavos, date: '2026-06-01', type: 'entrada', category: 'salário' }),
-        tx({ value_cents: 600000  as Centavos, date: '2026-06-05', type: 'saida',   category: 'alimentação' }),
-      ],
-      accounts: [
-        // Large reserves, no debt
-        acc({ type: 'poupanca',    balance: 60000000 as Centavos }),  // 600k → 100 months
-        acc({ type: 'investimento',balance: 10000000 as Centavos }),
-      ],
-    });
-    const r = computeHealthScore(c);
-    // Savings >= 30 → pillarSavings = 25
-    expect(r.pillarSavings).toBe(25);
-    // No debt → endividamento = 0 → pillarDebt = 25
-    expect(r.pillarDebt).toBe(25);
-  });
-});
-
-// ─── computeForecast ──────────────────────────────────────────────────────────
 
 describe('computeForecast', () => {
   it.each([

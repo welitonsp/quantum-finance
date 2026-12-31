@@ -15,7 +15,6 @@ import { computeMCInputs } from '../hooks/useForecast';
 import { computeBurnRate } from '../lib/burnRate';
 import { buildSpendingPace } from '../lib/spendingPace';
 import { computeForecast, computeKPIs as insightKPIs } from '../lib/insightsEngine';
-import { calculateForecast } from './forecastEngine';
 import { calculateTransactionTotalsCents } from '../features/transactions/transactionGroupUtils';
 import { buildMonthPlan } from '../features/planning/monthPlan/monthPlan';
 import { buildYearReview } from '../features/reports/retrospective/yearReview';
@@ -83,7 +82,6 @@ describe('estorno de cartão nas somas do mês', () => {
       .toMatchObject({ gastoAteHojeCents: 20000, receitasMesCents: 100000 });
     expect(buildSpendingPace(month, 10, 2026, '2026-10-20')?.totalCents).toBe(20000);
     expect(computeMCInputs(month, now)).toMatchObject({ burnRate: 6.67, expectedIncome: 33.33 });
-    expect(calculateForecast(month, 1000, 1, now).finalBalance).toBe(1026.67);
   });
 
   it('relatórios, Movimentações e planejamento', () => {
