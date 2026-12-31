@@ -44,7 +44,7 @@
       "undici": "7.30.5"
     },
     "workbox-build": {
-      "glob": "15.0.0"
+      "glob": "15.0.20"
     }
   },
   "devDependencies": {
