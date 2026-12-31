@@ -137,5 +137,5 @@ export function useDebtsSupabase(uid: string): UseDebtsReturn {
     await refresh();
   }, [uid, refresh]);
 
-  return { debts: items, loading, error, readyForEstimates, addDebt, updateDebt, deleteDebt };
+  return { debts: items, loading, error, readyForEstimates, refresh, addDebt, updateDebt, deleteDebt };
 }

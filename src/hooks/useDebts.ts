@@ -45,6 +45,8 @@ export interface UseDebtsReturn {
   loading:     boolean;
   error:       Error | null;
   readyForEstimates?: boolean;
+  /** Lê de novo, para o botão "Tentar de novo" depois de uma falha. */
+  refresh:     () => Promise<void>;
   addDebt:     (data: DebtCreateDTO) => Promise<string>;
   updateDebt:  (id: string, data: DebtUpdateDTO) => Promise<void>;
   deleteDebt:  (id: string) => Promise<void>;

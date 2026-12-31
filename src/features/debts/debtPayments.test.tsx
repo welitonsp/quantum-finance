@@ -41,7 +41,6 @@ vi.mock('../../shared/lib/firebaseErrorHandling', () => ({ logSanitizedFirebaseE
 
 import {
   DebtPaymentError,
-  DebtPaymentHistory,
   listDebtPayments,
   debtPaymentErrorFrom,
   mapDebtPaymentRow,
@@ -51,6 +50,7 @@ import {
   undoDebtPayment,
   type DebtPaymentRow,
 } from './debtPayments';
+import { DebtPaymentHistory } from './DebtPaymentHistory';
 import DebtModule from './DebtModule';
 
 function row(over: Partial<DebtPaymentRow> = {}): DebtPaymentRow {
