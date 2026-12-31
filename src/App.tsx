@@ -601,7 +601,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                 )}
                 {(['planning', 'debts', 'simulation', 'gemelo', 'purchase-simulator'] as const).some(t => t === renderedPage) && (
                   <>
-                    {renderedPage === 'planning'           && <PlanningPage uid={safeUID} />}
+                    {renderedPage === 'planning'           && <PlanningPage uid={safeUID} tasks={recurringTasks} available={spendingPowerConfirmed ? spendingPower.availableCents : null} privateMode={isPrivacyMode} />}
                     {renderedPage === 'debts'              && (
                       <DebtModule
                         uid={safeUID}

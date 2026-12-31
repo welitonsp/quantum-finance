@@ -1,3 +1,5 @@
+import { Contracts } from './Prevention';
+import type { RecurringTask } from '../../shared/types/transaction';
 import { PageHeader } from '../../shared/components/ui/PageHeader';
 import { useMemo } from 'react';
 import { Target, BookMarked, Banknote, ChevronRight } from 'lucide-react';
@@ -21,10 +23,13 @@ import { toCentavos } from '../../shared/types/money';
 import type { Centavos } from '../../shared/types/money';
 
 interface Props {
+  tasks?: RecurringTask[];
+  available?: number | null;
+  privateMode?: boolean;
   uid: string;
 }
 
-export default function PlanningPage({ uid }: Props) {
+export default function PlanningPage({ uid, tasks = [], available = null, privateMode = false }: Props) {
   const {
     transactions: rawTransactions, loading, error, hasMoreTransactions, isLoadingMore, loadMoreTransactions,
   } = useTransactions(uid);
@@ -77,6 +82,7 @@ export default function PlanningPage({ uid }: Props) {
 
       {/* Gastos de época: picos acima do normal e quanto separar por mês */}
       <NonMonthlyCard transactions={transactions} todayISO={todayLocalISO()} />
+      {!privateMode && historyComplete && <Contracts tasks={tasks} transactions={transactions} />}
 
       {/* Atalho para a renda conferida (D1 da P15: módulo próprio, com atalho aqui) */}
       <button
@@ -114,6 +120,7 @@ export default function PlanningPage({ uid }: Props) {
           </h2>
         </div>
         <GoalsPanel
+          scenario={{ available, privateMode }}
           uid={uid}
           {...(metrics?.ativosCents !== undefined ? { ativosCents: metrics.ativosCents } : {})}
           {...(monthlyExpensesCents !== undefined ? { monthlyExpensesCents } : {})}

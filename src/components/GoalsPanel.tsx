@@ -1,3 +1,4 @@
+import { Provisions } from '../features/planning/Prevention';
 // src/components/GoalsPanel.tsx
 // Painel de metas de poupança: listagem, criação e progresso.
 import { useState, useCallback, useRef } from 'react';
@@ -13,6 +14,7 @@ import { formatPercent } from '../utils/formatters';
 import { formatReferenceIpca } from '../lib/inflation';
 
 interface Props {
+  scenario?: { available: number | null; privateMode: boolean };
   uid: string;
   /** Ativos totais em centavos (de useFinancialMetrics), usado como base de progresso. */
   ativosCents?: number;
@@ -249,7 +251,7 @@ function NewGoalForm({ onSave, onCancel }: NewGoalFormProps) {
   );
 }
 
-export default function GoalsPanel({ uid, ativosCents, monthlyExpensesCents }: Props) {
+export default function GoalsPanel({ uid, scenario, ativosCents, monthlyExpensesCents }: Props) {
   const { goals, loading, addGoal, removeGoal, setProgress } = useGoals(uid);
   const [adding, setAdding] = useState(false);
 
@@ -322,6 +324,7 @@ export default function GoalsPanel({ uid, ativosCents, monthlyExpensesCents }: P
         )}
       </AnimatePresence>
 
+      {scenario && !scenario.privateMode && !loading && <Provisions key={uid} goals={goals} available={scenario.available} />}
       {loading ? (
         <div className="py-8 text-center text-quantum-fgMuted text-sm">Carregando metas…</div>
       ) : goals.length === 0 && !adding ? (
