@@ -135,3 +135,11 @@ it('explica a mesma projeção do orçamento sem somar a lista ao histórico',as
   expect(market).toContain('700,00');
   expect(market).not.toContain('740,00');
 });
+
+it('explica o dia do primeiro saldo negativo com a mesma distribuição da Timeline',async()=>{
+  const transactions = Array.from({length:12}, (_,i) =>
+    tx(new Date(Date.UTC(2026,11,9 - 7*i)).toISOString().slice(0,10),70,'Mercado'));
+  const result = await ask('Vai faltar dinheiro?', {transactions,tasks:[],cards:[],cash:cents(40),invoices:cents(0)});
+  expect(result).toContain('16/12/2026');
+  expect(result).toContain('dia da semana');
+});

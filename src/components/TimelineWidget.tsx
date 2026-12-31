@@ -11,7 +11,7 @@ import {
 } from 'recharts';
 import { AlertTriangle, TrendingDown, TrendingUp, Calendar } from 'lucide-react';
 import { useTheme } from '../contexts/ThemeContext';
-import { computeCashflowTimeline, firstNegativeDate } from '../lib/cashflowTimeline';
+import { computeCashflowTimeline, firstNegativeDate, usesWeeklyCash, type DailyBalance } from '../lib/cashflowTimeline';
 import type { TimelineCard } from '../lib/cashflowTimeline';
 import type { IncomeScenario } from '../lib/cashflowTimeline';
 import { fromCentavos } from '../shared/types/money';
@@ -23,6 +23,7 @@ interface Props {
   transactions: Transaction[];
   recurringTasks: RecurringTask[];
   currentBalanceCents: Centavos;
+  baseTimeline?: DailyBalance[];
   today?: string; // YYYY-MM-DD, defaults to actual today
   /** Com caixa confirmado: compras no cartão entram no vencimento da fatura. */
   cards?: readonly TimelineCard[];
@@ -88,6 +89,7 @@ export default function TimelineWidget({
   recurringTasks,
   currentBalanceCents,
   today,
+  baseTimeline,
   cards,
 }: Props) {
   const { theme } = useTheme();
@@ -104,7 +106,12 @@ export default function TimelineWidget({
       optimistic:  [],
     };
     for (const s of scenarios) {
+      if (s === 'median' && baseTimeline) {
+        result[s] = baseTimeline;
+        continue;
+      }
       result[s] = computeCashflowTimeline({
+        historyComplete: !!baseTimeline,
         currentBalanceCents,
         transactions,
         recurringTasks,
@@ -115,7 +122,7 @@ export default function TimelineWidget({
       });
     }
     return result;
-  }, [currentBalanceCents, transactions, recurringTasks, todayStr, cards]);
+  }, [currentBalanceCents, transactions, recurringTasks, todayStr, cards, baseTimeline]);
 
   const activeTimeline = timelines[scenario];
 
@@ -158,7 +165,9 @@ export default function TimelineWidget({
           </div>
           <div>
             <h2 className="text-sm font-semibold text-quantum-fg">Saldo nos próximos 90 dias</h2>
-            <p className="text-xs text-quantum-fgMuted">Despesas fixas, parcelas e a sua média diária</p>
+            <p className="text-xs text-quantum-fgMuted">{usesWeeklyCash(activeTimeline)
+              ? 'Despesas fixas, parcelas e gastos variáveis por dia da semana'
+              : 'Despesas fixas, parcelas e a sua média diária'}</p>
           </div>
         </div>
 

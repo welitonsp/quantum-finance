@@ -1,0 +1,10 @@
+{
+  "date": "2026-12-31",
+  "by": ["ChatGPT"],
+  "title": "Previsão de caixa por dia da semana",
+  "changes": [
+    "A Timeline e o chat usam o mesmo histórico para estimar quando o saldo pode ficar negativo.",
+    "A previsão considera os dias em que você costuma gastar mais quando esse padrão melhora as estimativas nas semanas anteriores.",
+    "Contas e faturas que vencem no último dia da previsão agora entram no cálculo."
+  ]
+}

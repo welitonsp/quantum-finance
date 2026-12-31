@@ -558,3 +558,51 @@ describe('computeCashflowTimeline — cartão na data do pagamento da fatura (lo
     expect(timeline.flatMap(d => d.events).some(e => e.type === 'invoice')).toBe(false);
   });
 });
+
+describe('ritmo semanal do caixa', () => {
+  // Hoje é quinta. Todas as sextas anteriores têm saída de R$ 70,01.
+  const fridays = Array.from({length:12}, (_,i) => tx({
+    date: new Date(Date.UTC(2026,6,9 - 6 - 7*i)).toISOString().slice(0,10),
+    value_cents:7001,
+  }));
+  const base = { today:TODAY, currentBalanceCents:cents(4000), transactions:fridays, recurringTasks:[],
+    daysAhead:90, cards:[], historyComplete:true };
+  it('antecipa o aperto para sexta sem mudar os fechamentos semanais ou o total em 90 dias',()=>{
+    for (const incomeScenario of ['median','optimistic','pessimistic'] as const) {
+      const adapted = computeCashflowTimeline({...base,incomeScenario});
+      const flat = computeCashflowTimeline({...base,incomeScenario,historyComplete:false});
+      expect(firstNegativeDate(adapted)).toBe('2026-07-10');
+      expect(firstNegativeDate(flat)! > '2026-07-10').toBe(true);
+      expect(adapted[0]!.events[0]?.weekly).toBe(true);
+      for (let i=6;i<90;i+=7) expect(adapted[i]!.balanceCents).toBe(flat[i]!.balanceCents);
+      expect(adapted[89]!.balanceCents).toBe(flat[89]!.balanceCents);
+    }
+  });
+  it('mantém a média sem caixa apto, semana ausente ou padrão estável',()=>{
+    const irregular = fridays.map((t,i)=>i<4 ? {...t,date:new Date(Date.UTC(2026,6,8 - 7*i)).toISOString().slice(0,10)} : t);
+    const flat = computeCashflowTimeline({...base,historyComplete:false});
+    const withoutCards = {today:TODAY,currentBalanceCents:base.currentBalanceCents,transactions:fridays,recurringTasks:[],historyComplete:true};
+    expect(computeCashflowTimeline(withoutCards)).toEqual(flat);
+    for (const transactions of [fridays.slice(1),irregular,fridays.map(t=>({...t,isRecurring:true})),
+      fridays.map(t=>({...t,cardId:'unknown'}))]) {
+      expect(computeCashflowTimeline({...base,transactions}).some(d=>d.events.some(e=>e.weekly))).toBe(false);
+    }
+  });
+  it('ignora o par bancário de Pix no cartão e lançamentos futuros no aprendizado',()=>{
+    const extras = [
+      tx({source:'ofx',type:'entrada',description:'CRÉDITO LIBERADO PIX',value_cents:99900}),
+      tx({source:'ofx',type:'saida',description:'PIX CARTAO',value_cents:99900}),
+      tx({date:'2026-07-11',value_cents:700000}),
+      tx({isDeleted:true,value_cents:700000}),
+    ];
+    expect(computeCashflowTimeline({...base,transactions:[...fridays,...extras]})).toEqual(computeCashflowTimeline(base));
+  });
+  it('inclui recorrência e fatura na última data, sem avançar o horizonte',()=>{
+    const result = computeCashflowTimeline({...base, daysAhead:27,
+      cards:[{id:'c',closingDay:29,dueDay:5}],
+      transactions:[tx({date:'2026-07-02',cardId:'c',value_cents:20000,installmentGroupId:'g'})],
+      recurringTasks:[recurringTask({dueDay:5}),recurringTask({dueDay:6})]});
+    expect(result[result.length - 1]?.date).toBe('2026-08-05');
+    expect(result[result.length - 1]?.events.map(e=>e.type)).toEqual(['recurring','invoice']);
+  });
+});

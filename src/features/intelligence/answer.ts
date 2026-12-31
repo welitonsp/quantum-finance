@@ -1,7 +1,7 @@
 import { categorySpend, budgetProjection } from '../../lib/budgetProjection';
 import type { Continuation, PurchaseReference } from './continuity';
 import { formatBRL as brl, type Centavos } from '../../shared/types/money';
-import { computeCashflowTimeline, firstNegativeDate } from '../../lib/cashflowTimeline';
+import { computeCashflowTimeline, firstNegativeDate, usesWeeklyCash } from '../../lib/cashflowTimeline';
 import { detectarTarifas } from '../../lib/antiTarifaEngine';
 import { withCarryOver } from '../../lib/budgetCarryOver';
 import { budgetSpentCents } from '../../utils/transactionUtils';
@@ -146,10 +146,11 @@ export async function answer(q: Question, sources: Sources = records(q.uid,q.sig
       const dna = gemeloData({ recurringTasks: tasks, creditCards: cards, debts, transactions, confirmedCashBasis:true,
         historicalIncomeCents: history.stats.receitaTotalCents as Centavos, historicalExpenseCents: history.stats.despesaTotalCents as Centavos },today);
       if (dna.hasUnverifiedClosedInvoices || dna.hasUnverifiedPaymentDates) return unavailable;
-      const timeline = computeCashflowTimeline({ currentBalanceCents: cash, transactions, recurringTasks: tasks, cards, today, daysAhead:90, incomeScenario:'median' });
+      const timeline = computeCashflowTimeline({ currentBalanceCents: cash, transactions, recurringTasks: tasks, cards, today, historyComplete:true, daysAhead:90, incomeScenario:'median' });
       const risk = firstNegativeDate(timeline);
       return join(risk ? 'A Timeline estima caixa negativo em ' + dateBR(risk) + '. Confira os pagamentos anteriores a essa data.'
         : 'A Timeline não sinaliza caixa negativo nos próximos 90 dias no cenário mediano.',
+        usesWeeklyCash(timeline) ? 'Distribuí os gastos variáveis de caixa pelo dia da semana. O padrão teve erro acumulado menor em pelo menos 3 das 4 semanas testadas. O total semanal foi mantido.' : undefined,
         'Gêmeo Financeiro · parcelas mensais de dívidas de ' + brl(dna.debtPaymentsCents) + '. A Timeline pode não incluir dívidas sem lançamento. Não somei os dois cenários nem usei o saldo livre como caixa inicial.');
     }
     case 'business': {

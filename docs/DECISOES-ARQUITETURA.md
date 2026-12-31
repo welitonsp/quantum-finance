@@ -27,6 +27,14 @@ Para escolher a estimativa, reconstituímos os três últimos meses encerrados. 
 
 A projeção pode alterar a prioridade de revisão do orçamento. Limites, saldos, gastos realizados e alertas de consumo real continuam independentes da estimativa. A seleção é recalculada localmente, sem gravar perfil ou consultar o provedor de IA.
 
+### Distribuição semanal do caixa
+
+A Timeline usa o mesmo histórico completo do chat, com despesas fixas e cartões carregados pela aplicação. O gráfico reutiliza o cenário base da lista. O último dia do horizonte inclui os vencimentos desse dia.
+
+Quando há caixa confirmado e doze semanas consecutivas de gastos variáveis em conta, o cálculo compara a distribuição por dia da semana com a média uniforme. Em cada uma das quatro últimas semanas encerradas, os dois métodos recebem o mesmo total estimado pelas oito semanas anteriores. O erro de cada semana é a soma dos desvios absolutos entre o gasto acumulado previsto e o observado ao final de cada dia. Só adotamos a distribuição semanal quando ela reduz o erro total e vence pelo menos três das quatro comparações.
+
+A distribuição altera apenas as datas dos gastos variáveis de caixa nas semanas completas. A fração final da janela mantém a média diária. Renda, parcelas, recorrências e compras com vencimento de fatura ficam fora desse aprendizado. O histórico é reconstruído a partir dos registros atuais e pode incluir correções posteriores.
+
 ### Limites e evolução
 
 - O contexto financeiro integrado é local. Consultas ao Supabase usam a sessão do titular sob demanda. Uma página truncada, uma falha ou uma fonte indisponível não pode ser interpretada como zero.
