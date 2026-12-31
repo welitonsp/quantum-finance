@@ -1,0 +1,11 @@
+{
+  "date": "2026-12-31",
+  "by": ["Claude"],
+  "title": "Movimentações: o app só confirma o que o banco gravou",
+  "changes": [
+    "Se um lançamento já tinha sido excluído em outro aparelho, a mudança em lote, a edição e a conciliação avisam, em vez de dizer que deu certo.",
+    "«Desfazer» não passa mais por cima de uma categoria que você mudou depois: o app diz quais ficaram como estão.",
+    "Quando a conexão falha ao carregar o histórico, o app espera, tenta de novo aos poucos e retoma sozinho quando a internet volta.",
+    "No celular, os detalhes abertos continuam no lançamento certo quando a lista muda."
+  ]
+}

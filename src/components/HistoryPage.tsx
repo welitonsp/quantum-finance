@@ -45,9 +45,9 @@ interface Props {
   onBatchDelete: (ids: string[]) => Promise<void>;
   onBatchImport?: (txs: Partial<Transaction>[]) => Promise<ImportResult | undefined>;
   importRules?: import('../hooks/useCategoryRules').UserCategoryRule[];
-  onBulkUpdate?: (ids: string[], updates: BulkUpdate) => Promise<void>;
+  onBulkUpdate?: (ids: string[], updates: BulkUpdate) => Promise<readonly string[] | void>;
   isBulkUpdating?: boolean;
-  undoLastBulkUpdate?: () => Promise<void>;
+  undoLastBulkUpdate?: () => Promise<readonly string[] | void>;
   isUndoing?: boolean;
   hasUndoSnapshot?: boolean;
   clearBulkSnapshot?: () => void;
@@ -182,14 +182,17 @@ export default function HistoryPage({
   }, [onBulkUpdate, onAddRule, categoryRules]);
 
   // Desfazer volta os mesmos lançamentos para Diversos (não depende da última
-  // ação em lote da lista) e tira a regra que a fila criou.
+  // ação em lote da lista) e tira a regra que a fila criou. O que recebeu outra
+  // categoria depois fica como está.
   const undoDiversos = useCallback(async (group: DiversosGroup, category: string, ruleCreated: boolean) => {
     if (!onBulkUpdate) return;
-    await onBulkUpdate(group.ids, { category: FALLBACK_CATEGORY });
+    const still = new Set((allTransactions ?? monthTransactions).filter(tx => tx.category === category).map(tx => tx.id));
+    const ids = group.ids.filter(id => still.has(id));
+    if (ids.length > 0) await onBulkUpdate(ids, { category: FALLBACK_CATEGORY });
     if (!ruleCreated || !onRemoveRule) return;
     const rule = categoryRules.find(r => r.category === category && sameRuleKeyword(r.keyword, group.keyword));
     if (rule) await onRemoveRule(rule.id);
-  }, [onBulkUpdate, onRemoveRule, categoryRules]);
+  }, [onBulkUpdate, onRemoveRule, categoryRules, allTransactions, monthTransactions]);
 
   return (
     <div className="space-y-3 animate-in fade-in duration-500 relative z-10 min-w-0">

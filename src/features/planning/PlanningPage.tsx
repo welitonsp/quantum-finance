@@ -37,11 +37,11 @@ interface Props {
 
 export default function PlanningPage({ uid, assets = [], tasks = [], available = null, privateMode = false, categories }: Props) {
   const {
-    transactions: rawTransactions, loading, error, hasMoreTransactions, isLoadingMore, loadMoreTransactions,
+    transactions: rawTransactions, loading, error, hasMoreTransactions, isLoadingMore, loadMoreFailures, loadMoreTransactions,
   } = useTransactions(uid);
   // Médias, gasto do mês e sobra do mês passado precisam do histórico inteiro.
   useAutoLoadFullHistory({
-    uid, enabled: !loading && !error, hasMore: hasMoreTransactions, isLoadingMore, loadMore: loadMoreTransactions,
+    uid, enabled: !loading && !error, hasMore: hasMoreTransactions, isLoadingMore, failures: loadMoreFailures, loadMore: loadMoreTransactions,
   });
   const historyComplete = !loading && !error && !hasMoreTransactions;
   const { cards } = useCreditCards(uid, rawTransactions);

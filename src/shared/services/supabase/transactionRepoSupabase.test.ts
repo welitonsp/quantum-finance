@@ -4,15 +4,23 @@ type Result = { data: unknown; error: unknown };
 const calls: Array<{ op: string; args: unknown[] }> = [];
 /** Respostas consumidas em ordem, uma por consulta concluída. */
 let results: Array<Result | Promise<Result>> = [];
-const next = (): Promise<Result> => Promise.resolve(results.shift() ?? { data: [], error: null });
+const next = (fallback: unknown = []): Promise<Result> => Promise.resolve(results.shift() ?? { data: fallback, error: null });
 
 function builder() {
   const b: Record<string, unknown> = {};
-  const record = (op: string) => (...args: unknown[]) => { calls.push({ op, args }); return b; };
+  // Sem resposta combinada, o UPDATE devolve as linhas pedidas, como o banco.
+  let updating = false;
+  let updated: unknown[] = [];
+  const record = (op: string) => (...args: unknown[]) => {
+    calls.push({ op, args });
+    if (op === 'update') updating = true;
+    if (updating && op === 'in' && args[0] === 'id') updated = (args[1] as string[]).map(id => ({ id }));
+    return b;
+  };
   for (const op of ['select', 'insert', 'update', 'eq', 'in', 'is', 'order', 'ilike', 'gte', 'lte', 'lt', 'gt', 'limit', 'range', 'abortSignal']) b[op] = record(op);
   b['single'] = () => next();
   b['maybeSingle'] = () => next();
-  b['then'] = (res: (v: unknown) => unknown, rej?: (e: unknown) => unknown) => next().then(res, rej);
+  b['then'] = (res: (v: unknown) => unknown, rej?: (e: unknown) => unknown) => next(updated).then(res, rej);
   return b;
 }
 
@@ -23,7 +31,7 @@ const channel: { on: ReturnType<typeof vi.fn>; subscribe: ReturnType<typeof vi.f
 const client = {
   from: vi.fn((table: string) => { calls.push({ op: 'from', args: [table] }); return builder(); }),
   channel: vi.fn(() => channel),
-  rpc: vi.fn((fn: string, args: unknown) => { calls.push({ op: 'rpc', args: [fn, args] }); return next(); }),
+  rpc: vi.fn((fn: string, args: unknown) => { calls.push({ op: 'rpc', args: [fn, args] }); return next((args as { p_ids?: string[] } | undefined)?.p_ids?.length); }),
   removeChannel: vi.fn(() => Promise.resolve()),
 };
 
@@ -179,6 +187,7 @@ describe('transactionRepoSupabase', () => {
   });
 
   it('desfazer lote agrupa por categoria anterior e grava UNDO pela RPC', async () => {
+    results = [{ data: ['a', 'b', 'c'].map(id => ({ id, category: 'Casa' })), error: null }];
     await repo.batchUndoBulkUpdateTransactionsWithHistory('u1', [
       { id: 'a', oldCategory: 'Lazer' }, { id: 'b', oldCategory: 'Lazer' }, { id: 'c', oldCategory: 'Saúde' },
     ]);
@@ -226,12 +235,45 @@ describe('transactionRepoSupabase', () => {
 
   it('desfazer que para no meio diz o que já voltou; falha no primeiro bloco não tem parte gravada', async () => {
     const items = [{ id: 'a', oldCategory: 'Lazer' }, { id: 'b', oldCategory: 'Saúde' }];
-    results = [{ data: 1, error: null }, { data: null, error: { message: 'timeout' } }];
+    const active = { data: items.map(({ id }) => ({ id, category: 'Casa' })), error: null };
+    results = [active, { data: 1, error: null }, { data: null, error: { message: 'timeout' } }];
     expect(savedIdsOf(await repo.batchUndoBulkUpdateTransactionsWithHistory('u1', items).catch((e: unknown) => e))).toEqual(['a']);
-    results = [{ data: null, error: { message: 'timeout' } }];
+    results = [active, { data: null, error: { message: 'timeout' } }];
     const error = await repo.batchUndoBulkUpdateTransactionsWithHistory('u1', items).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(Error);
     expect(savedIdsOf(error)).toEqual([]);
+  });
+
+  it('o banco mudou menos do que foi pedido: devolve quem ficou de fora, sem contar como salvo', async () => {
+    const items = ['a', 'b', 'c'].map(id => ({ id, oldCategory: 'Outros' }));
+    results = [{ data: 2, error: null }, { data: [{ id: 'a', category: 'Lazer' }, { id: 'c', category: 'Lazer' }], error: null }];
+    await expect(repo.batchUpdateTransactionsWithHistory('u1', items, { category: 'Lazer' })).resolves.toEqual(['b']);
+  });
+
+  it('499 de 500 e o bloco seguinte falha: só os 499 contam', async () => {
+    const items = Array.from({ length: 501 }, (_, i) => ({ id: `id-${i}`, oldCategory: 'Outros' }));
+    const active = items.slice(1, 500).map(({ id }) => ({ id, category: 'Lazer' }));
+    results = [{ data: 499, error: null }, { data: active.slice(0, 199), error: null }, { data: active.slice(199, 399), error: null },
+      { data: active.slice(399), error: null }, { data: null, error: { message: 'timeout' } }];
+    const error = await repo.batchUpdateTransactionsWithHistory('u1', items, { category: 'Lazer' }).catch((e: unknown) => e);
+    expect(savedIdsOf(error)).toEqual(active.map(row => row.id));
+  });
+
+  it('nenhuma linha mudou: lote, conciliação e edição avisam em vez de dar certo', async () => {
+    const gone = { code: 'failed-precondition' };
+    results = [{ data: 0, error: null }];
+    await expect(repo.batchUpdateTransactionsWithHistory('u1', [{ id: 'a', oldCategory: 'Outros' }], { category: 'Lazer' })).rejects.toMatchObject(gone);
+    results = [{ data: 0, error: null }];
+    await expect(repo.updateTransactionWithHistory('u1', 'a', { category: 'Lazer' }, { origin: 'reconcile' })).rejects.toMatchObject(gone);
+    results = [{ data: [], error: null }];
+    await expect(repo.updateTransactionWithHistory('u1', 'a', { category: 'Lazer' })).rejects.toMatchObject(gone);
+  });
+
+  it('desfazer deixa como está o que mudou depois do lote ou foi excluído', async () => {
+    const items = ['a', 'b', 'c'].map(id => ({ id, oldCategory: 'Casa', newCategory: 'Lazer' }));
+    results = [{ data: [{ id: 'a', category: 'Lazer' }, { id: 'b', category: 'Saúde' }], error: null }];
+    await expect(repo.batchUndoBulkUpdateTransactionsWithHistory('u1', items)).resolves.toEqual(['b', 'c']);
+    expect(calls.filter(c => c.op === 'rpc').map(c => (c.args[1] as { p_ids: string[] }).p_ids)).toEqual([['a']]);
   });
 
   it('patch fora da RPC (exclusão lógica) cai no UPDATE direto mesmo com origem', async () => {

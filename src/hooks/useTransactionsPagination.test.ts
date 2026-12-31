@@ -183,6 +183,10 @@ describe('useTransactionsPagination — loadMoreTransactions com cursor', () => 
     });
 
     expect((toastMock.error as ReturnType<typeof vi.fn>).mock.calls.length).toBeGreaterThan(0);
+    expect(result.current.loadMoreFailures).toBe(1);
+    mockGetDocs.mockResolvedValueOnce(makeSnap([]));
+    await act(async () => { await result.current.loadMoreTransactions(); });
+    expect(result.current.loadMoreFailures).toBe(0);
   });
 
   it('não loga dados sensíveis no erro — usa logSanitizedFirebaseError', async () => {

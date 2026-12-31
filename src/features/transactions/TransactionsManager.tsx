@@ -52,9 +52,9 @@ interface Props {
   onEdit: (tx: Transaction) => void;
   onDeleteRequest: (tx: Transaction) => void;
   onBatchDelete: (ids: string[]) => Promise<void>;
-  onBulkUpdate?: ((ids: string[], updates: BulkUpdate) => Promise<void>) | undefined;
+  onBulkUpdate?: ((ids: string[], updates: BulkUpdate) => Promise<readonly string[] | void>) | undefined;
   isBulkUpdating?: boolean | undefined;
-  undoLastBulkUpdate?: (() => Promise<void>) | undefined;
+  undoLastBulkUpdate?: (() => Promise<readonly string[] | void>) | undefined;
   isUndoing?: boolean | undefined;
   hasUndoSnapshot?: boolean | undefined;
   clearBulkSnapshot?: (() => void) | undefined;
@@ -337,12 +337,20 @@ export default function TransactionsManager({
     clearSelected();
   }, [clearSelected, scopeKey, effectiveUid, serverCategoryFilter, search, filterType, filterCat, dateFrom, dateTo, valueMin, valueMax, filterOrigin, filterReconciliationStatus, filterRisk, filterWhere, filterPerson, filterPayWay]);
 
+  // Cada linha tem a chave do lançamento, não a da posição: ao filtrar ou excluir, a
+  // altura medida e os detalhes abertos continuam no lançamento certo.
+  const getItemKey = useCallback((i: number) => {
+    const entry = virtualRowEntries[i];
+    if (!entry) return i;
+    return entry.kind === 'row' ? `tx:${entry.tx.id}` : `group:${groupBy}:${entry.group.key}`;
+  }, [virtualRowEntries, groupBy]);
   // eslint-disable-next-line react-hooks/incompatible-library
   const rowVirtualizer = useVirtualizer({
     count: virtualRowEntries.length,
     getScrollElement: () => listRef.current,
     estimateSize: (i) => (virtualRowEntries[i]?.kind === 'header' ? 48 : 80),
     overscan: 10,
+    getItemKey,
   });
 
   const handleBatchDelete = useCallback(async () => {
@@ -373,8 +381,9 @@ export default function TransactionsManager({
     if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
     undoTimerRef.current = null;
     const undoId = toast.loading('A desfazer alterações...');
+    let kept = 0;
     try {
-      await undoLastBulkUpdate();
+      kept = (await undoLastBulkUpdate())?.length ?? 0;
     } catch (error) {
       logSanitizedFirebaseError('transaction_bulk_undo', error);
       const undone = savedIdsOf(error).length;
@@ -393,9 +402,13 @@ export default function TransactionsManager({
       keepUndoFor(UNDO_MS);
       return;
     }
+    const back = total - kept;
+    const keptText = kept === 0 ? ''
+      : kept === 1 ? ' 1 mudou depois ou foi excluído e ficou como está.' : ` ${kept} mudaram depois ou foram excluídos e ficaram como estão.`;
     const receipt = await linking;
     if (!receipt?.isOpen()) {
-      toast.success('Alterações desfeitas.', { id: undoId });
+      if (back <= 0) toast('Nada foi desfeito: os lançamentos mudaram depois ou foram excluídos.', { id: undoId });
+      else toast.success(kept === 0 ? 'Alterações desfeitas.' : `A categoria voltou em ${back} de ${total} lançamentos.${keptText}`, { id: undoId });
       return;
     }
     receipt.dismissNotice();
@@ -403,7 +416,9 @@ export default function TransactionsManager({
     toast(t => (
       <ToastWithAction
         warning
-        text={`A categoria voltou. O pagamento continua abatido em ${receipt.debtName}.`}
+        text={kept === 0
+          ? `A categoria voltou. O pagamento continua abatido em ${receipt.debtName}.`
+          : `A categoria voltou em ${Math.max(back, 0)} de ${total} lançamentos.${keptText} O pagamento continua abatido em ${receipt.debtName}.`}
         action="Desfazer na dívida"
         onAction={() => { toast.dismiss(t.id); void receipt.undo(); }}
       />
@@ -434,11 +449,17 @@ export default function TransactionsManager({
     const debt = debts?.find(d => d.id === bulkDebtId);
     const paidDebt = !!debt && bulkPayments.length > 0;
     try {
-      await onBulkUpdate(ids, { category: newCat });
+      // Excluídos em outro lugar: o banco não mudou, então não contam nem abatem dívida.
+      const gone = new Set(await onBulkUpdate(ids, { category: newCat }) ?? []);
+      const changed = ids.length - gone.size;
+      const payments = bulkPayments.filter(p => !gone.has(p.id));
       toast.dismiss(loadingId);
-      const linking = debt && paidDebt ? linkPaymentsAndNotify(effectiveUid, debt, bulkPayments) : null;
+      const linking = debt && payments.length > 0 ? linkPaymentsAndNotify(effectiveUid, debt, payments) : null;
       setBulkDebtId('');
-      offerUndo(<><strong>{ids.length}</strong> transações → <strong>{newCat}</strong></>, ids.length, linking);
+      offerUndo(
+        <><strong>{changed}</strong> transações → <strong>{newCat}</strong>{gone.size > 0 && ` · ${gone.size === 1 ? '1 já tinha sido excluída' : `${gone.size} já tinham sido excluídas`}`}</>,
+        changed, linking, gone.size > 0,
+      );
 
       // O que não é do tipo da categoria continua selecionado, para receber a dele.
       if (bulkSkippedIds.size > 0) {

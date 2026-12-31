@@ -35,7 +35,8 @@ const lastNotice = () => {
   const content = m.toast.mock.lastCall![0] as (t: { id: string }) => React.ReactElement;
   return render(content({ id: 'aviso' }));
 };
-async function apply(onBulkUpdate: () => Promise<void>, undo: () => Promise<void>, withDebt: boolean) {
+type Bulk = () => Promise<readonly string[] | void>;
+async function apply(onBulkUpdate: Bulk, undo: Bulk, withDebt: boolean) {
   render(<TransactionsManager uid="u" transactions={ROWS} loading={false} onEdit={vi.fn()} onDeleteRequest={vi.fn()} onBatchDelete={vi.fn()}
     onBulkUpdate={onBulkUpdate} undoLastBulkUpdate={undo} categories={CATEGORIES} debts={[DEBT]} />);
   fireEvent.change(screen.getByRole('textbox', { name: 'Pesquisar descrição ou categoria' }), { target: { value: 'pix' } });
@@ -79,6 +80,22 @@ describe('mudança em lote', () => {
     lastNotice();
     expect(screen.getByText(/entrou em 1 de 2 lançamentos\. Os que faltaram seguem marcados\. A dívida não mudou/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Apagar 1' })).toBeInTheDocument();
+  });
+
+  it('lançamento já excluído em outro lugar não conta nem abate dívida', async () => {
+    m.link.mockResolvedValue(null);
+    await apply(vi.fn().mockResolvedValue(['a']), vi.fn(), true);
+    expect(m.link.mock.lastCall![2]).toEqual([expect.objectContaining({ id: 'b' })]);
+    lastNotice();
+    expect(screen.getByText(/1 já tinha sido excluída/)).toHaveTextContent('1 transações → Energia · 1 já tinha sido excluída');
+  });
+
+  it('desfazer diz o que ficou como está porque mudou depois', async () => {
+    await apply(vi.fn().mockResolvedValue([]), vi.fn().mockResolvedValue(['a']), false);
+    lastNotice();
+    fireEvent.click(screen.getByRole('button', { name: 'DESFAZER' }));
+    await waitFor(() => expect(m.toast.success).toHaveBeenCalledWith(
+      'A categoria voltou em 1 de 2 lançamentos. 1 mudou depois ou foi excluído e ficou como está.', { id: 'carregando' }));
   });
 
   it('desfazer falhou: oferece tentar de novo', async () => {

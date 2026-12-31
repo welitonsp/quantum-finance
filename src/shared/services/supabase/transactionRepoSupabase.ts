@@ -239,24 +239,46 @@ const RPC_PATCH_COLUMNS = new Set([
   'card_final', 'card_holder', 'card_channel',
 ]);
 
+/** Categoria de hoje de cada lançamento que ainda existe; o excluído fica fora do mapa. */
+async function activeCategories(ids: readonly string[]): Promise<Map<string, string>> {
+  const found = new Map<string, string>();
+  for (const block of blocksOf(ids, CHUNK)) {
+    const { data, error } = await getSupabase().from('transactions').select('id, category')
+      .in('id', block).is('deleted_at', null);
+    if (error) throw error;
+    for (const row of (data ?? []) as { id: string; category: string }[]) found.set(row.id, row.category);
+  }
+  return found;
+}
+
 /**
- * Atualiza linhas gravando a origem certa no histórico (RPC da migração 0009).
+ * Atualiza linhas gravando a origem certa no histórico (RPC da migração 0009) e devolve
+ * os ids que o banco mudou: um lançamento excluído em outro aparelho não dá erro, só não muda.
  * Origem 'manual' ou patch com coluna fora da RPC: UPDATE direto (histórico 'manual').
  */
 async function updateWithOrigin(
   ids: string[],
   cols: Record<string, unknown>,
   origin: WriteOrigin,
-): Promise<{ error: unknown }> {
+): Promise<{ error: unknown; changed: string[] }> {
   const viaRpc = origin !== 'manual' && Object.keys(cols).every(c => RPC_PATCH_COLUMNS.has(c));
   if (viaRpc) {
-    const { error } = await getSupabase().rpc('update_transactions_with_origin', {
+    const { data, error } = await getSupabase().rpc('update_transactions_with_origin', {
       p_ids: ids, p_patch: cols, p_origin: origin,
     });
-    return { error };
+    if (error) return { error, changed: [] };
+    if (data === ids.length) return { error: null, changed: ids };
+    if (data === 0) return { error: null, changed: [] };
+    // A função devolve só a quantidade: os que faltam são os que não existem mais.
+    try {
+      const active = await activeCategories(ids);
+      return { error: null, changed: ids.filter(id => active.has(id)) };
+    } catch (readError) {
+      return { error: readError, changed: [] };
+    }
   }
-  const { error } = await getSupabase().from('transactions').update(cols).in('id', ids);
-  return { error };
+  const { data, error } = await getSupabase().from('transactions').update(cols).in('id', ids).select('id');
+  return { error, changed: ((data ?? []) as { id: string }[]).map(row => row.id) };
 }
 
 /** Linhas por bloco ao ler o histórico completo (= max-rows padrão do Supabase). */
@@ -344,26 +366,38 @@ function blocksOf(ids: readonly string[], size: number): string[][] {
 }
 
 /**
- * Grava bloco a bloco. Se um falha, o erro leva os ids que o banco já confirmou, e
- * a lista recarrega: até numa queda de rede o bloco pode ter entrado.
+ * Grava bloco a bloco e devolve os ids que o banco confirmou. Se um bloco falha, o erro
+ * leva esses ids, e a lista recarrega: até numa queda de rede o bloco pode ter entrado.
+ * `write` que não informa `changed` confirma o bloco inteiro.
  */
 async function writeInBlocks(
   op: ErrorOperation,
   message: string,
   blocks: readonly string[][],
-  write: (ids: string[]) => PromiseLike<{ error: unknown }>,
-): Promise<void> {
+  write: (ids: string[]) => PromiseLike<{ error: unknown; changed?: string[] }>,
+): Promise<string[]> {
   const saved: string[] = [];
   for (const ids of blocks) {
-    const { error } = await write(ids);
+    const { error, changed } = await write(ids);
     if (error) {
       notifyLocalWrite();
       fail(op, error, message, saved);
     }
-    saved.push(...ids);
+    saved.push(...(changed ?? ids));
   }
   notifyLocalWrite();
+  return saved;
 }
+
+/** Nada mudou no banco porque o lançamento não existe mais: repetir não resolve. */
+function failGone(message: string): never {
+  throw Object.assign(new Error(message), { code: 'failed-precondition' });
+}
+
+const leftOutOf = (ids: readonly string[], saved: readonly string[]): string[] => {
+  const done = new Set(saved);
+  return ids.filter(id => !done.has(id));
+};
 
 /** Só a origem é aproveitada; o gatilho do banco grava o antes e o depois. */
 interface WriteHistoryInput {
@@ -440,9 +474,10 @@ export const transactionRepoSupabase = {
     if (!uid || !id) throw new Error('Usuário ou transação ausente.');
     const cols = toTransactionColumns(normalizeUpdatePayload(data));
     if (Object.keys(cols).length === 0) return;
-    const { error } = await updateWithOrigin([id], cols, historyEvent?.origin ?? 'manual');
+    const { error, changed } = await updateWithOrigin([id], cols, historyEvent?.origin ?? 'manual');
     if (error) fail('transaction_update', error, 'Não foi possível atualizar a transação.');
     notifyLocalWrite();
+    if (changed.length === 0) failGone('Este lançamento não existe mais.');
   },
 
   async softDeleteTransactionWithHistory(uid: string, id: string, _historyEvent?: unknown): Promise<void> {
@@ -467,31 +502,43 @@ export const transactionRepoSupabase = {
         .is('deleted_at', null));
   },
 
+  /** Devolve os que ficaram de fora porque não existem mais. */
   async batchUpdateTransactionsWithHistory(
     uid: string,
     snapshot: BulkSnapshotItem[],
     updates: TransactionUpdateDTO,
     _correlationId?: string,
-  ): Promise<void> {
-    if (!uid || !snapshot.length) return;
+  ): Promise<string[]> {
+    if (!uid || !snapshot.length) return [];
     const cols = toTransactionColumns(normalizeUpdatePayload(updates));
-    if (Object.keys(cols).length === 0) return;
-    await writeInBlocks('transaction_bulk_update', 'Não foi possível atualizar as transações.',
-      blocksOf(snapshot.map(item => item.id), RPC_CHUNK), ids => updateWithOrigin(ids, cols, 'bulk'));
+    if (Object.keys(cols).length === 0) return [];
+    const ids = [...new Set(snapshot.map(item => item.id))];
+    const saved = await writeInBlocks('transaction_bulk_update', 'Não foi possível atualizar as transações.',
+      blocksOf(ids, RPC_CHUNK), block => updateWithOrigin(block, cols, 'bulk'));
+    if (saved.length === 0) failGone('Os lançamentos não existem mais.');
+    return leftOutOf(ids, saved);
   },
 
-  /** Desfaz uma edição em lote: cada transação volta para a categoria anterior. */
+  /**
+   * Desfaz uma edição em lote: cada transação volta para a categoria anterior. A que
+   * recebeu outra categoria depois do lote, ou foi excluída, fica como está e é devolvida.
+   */
   async batchUndoBulkUpdateTransactionsWithHistory(
     uid: string,
     snapshot: BulkSnapshotItem[],
     _correlationId?: string,
-  ): Promise<void> {
+  ): Promise<string[]> {
     if (!uid) throw new Error('Usuário não autenticado.');
-    if (!snapshot.length) return;
+    if (!snapshot.length) return [];
+    if (snapshot.some(item => !item.id)) throw new Error('Transação sem identificador.');
+    const current = await activeCategories(snapshot.map(item => item.id))
+      .catch((error: unknown) => fail('transaction_bulk_undo', error, 'Não foi possível desfazer a edição em lote.'));
     // Agrupa por categoria de destino: um UPDATE por categoria.
     const byCategory = new Map<string, string[]>();
     for (const item of snapshot) {
-      if (!item.id) throw new Error('Transação sem identificador.');
+      const now = current.get(item.id);
+      if (now === undefined) continue;
+      if (item.newCategory !== undefined && now !== normalizeUpdatePayload({ category: item.newCategory })['category']) continue;
       const category = String(normalizeUpdatePayload({ category: item.oldCategory })['category']);
       byCategory.set(category, [...(byCategory.get(category) ?? []), item.id]);
     }
@@ -499,8 +546,9 @@ export const transactionRepoSupabase = {
     for (const [category, ids] of byCategory) {
       for (const block of blocksOf(ids, RPC_CHUNK)) categoryOf.set(block, category);
     }
-    await writeInBlocks('transaction_bulk_undo', 'Não foi possível desfazer a edição em lote.',
+    const saved = await writeInBlocks('transaction_bulk_undo', 'Não foi possível desfazer a edição em lote.',
       [...categoryOf.keys()], ids => updateWithOrigin(ids, { category: categoryOf.get(ids) }, 'bulk_undo'));
+    return leftOutOf(snapshot.map(item => item.id), saved);
   },
 
   /**

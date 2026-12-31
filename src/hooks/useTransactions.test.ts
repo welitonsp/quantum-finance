@@ -27,8 +27,8 @@ const {
     mockOnSnapshot:            vi.fn(),
     mockSoftDeleteTransactionWithHistory: vi.fn().mockResolvedValue(undefined),
     mockUpdateTransactionWithHistory: vi.fn().mockResolvedValue(undefined),
-    mockBatchUpdateTransactionsWithHistory: vi.fn().mockResolvedValue(undefined),
-    mockBatchUndoBulkUpdateTransactionsWithHistory: vi.fn().mockResolvedValue(undefined),
+    mockBatchUpdateTransactionsWithHistory: vi.fn().mockResolvedValue([]),
+    mockBatchUndoBulkUpdateTransactionsWithHistory: vi.fn().mockResolvedValue([]),
   };
 });
 
@@ -828,8 +828,8 @@ describe('useTransactions - bulkUpdateTransactions com batch + history', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    mockBatchUpdateTransactionsWithHistory.mockResolvedValue(undefined);
-    mockBatchUndoBulkUpdateTransactionsWithHistory.mockResolvedValue(undefined);
+    mockBatchUpdateTransactionsWithHistory.mockResolvedValue([]);
+    mockBatchUndoBulkUpdateTransactionsWithHistory.mockResolvedValue([]);
     mockOnSnapshot.mockImplementation((_queryArg: unknown, onNext: (snap: { docs: unknown[] }) => void) => {
       onNext({ docs: [{ id: 'tx-a', data: () => transactionA }] });
       return vi.fn();
@@ -1052,7 +1052,7 @@ describe('useTransactions - bulkUpdateTransactions com batch + history', () => {
     expect(result.current.hasUndoSnapshot).toBe(true);
     expect(result.current.isUndoing).toBe(false);
 
-    mockBatchUndoBulkUpdateTransactionsWithHistory.mockResolvedValueOnce(undefined);
+    mockBatchUndoBulkUpdateTransactionsWithHistory.mockResolvedValueOnce([]);
     await act(async () => {
       await result.current.undoLastBulkUpdate();
     });
@@ -1090,10 +1090,25 @@ describe('useTransactions - bulkUpdateTransactions com batch + history', () => {
     unmount();
   });
 
+  it('o que o banco não mudou é devolvido e fica fora do desfazer', async () => {
+    mockBatchUpdateTransactionsWithHistory.mockResolvedValueOnce(['tx-a']);
+    mockGetDoc.mockResolvedValueOnce({ exists: () => false, data: () => undefined });
+    const { result, unmount } = renderHook(() => useTransactions('uid-1'));
+    await waitFor(() => expect(result.current.transactions).toHaveLength(1));
+    let leftOut: readonly string[] = [];
+    await act(async () => { leftOut = await result.current.bulkUpdateTransactions(['tx-a', 'tx-sumiu'], { category: 'Alimentação' }); });
+    expect([...leftOut].sort()).toEqual(['tx-a', 'tx-sumiu']);
+    expect(result.current.hasUndoSnapshot).toBe(false);
+    await act(async () => { await result.current.undoLastBulkUpdate(); });
+    expect(mockBatchUndoBulkUpdateTransactionsWithHistory).not.toHaveBeenCalled();
+    unmount();
+  });
+
   it('ignora uma segunda chamada enquanto o undo está em execução', async () => {
-    const undoRef: { current?: () => Promise<void> } = {};
+    const undoRef: { current?: () => Promise<readonly string[]> } = {};
     mockBatchUndoBulkUpdateTransactionsWithHistory.mockImplementationOnce(async () => {
       await undoRef.current?.();
+      return [];
     });
 
     const { result, unmount } = renderHook(() => useTransactions('uid-1'));

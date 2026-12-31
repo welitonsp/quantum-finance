@@ -97,3 +97,42 @@ for (const [device, width, height] of SIZES) {
     if (SHOTS) { await page.waitForTimeout(400); await page.screenshot({ path: `${SHOTS}/filtros-${device}.png` }); }
   });
 }
+
+test('desfazer não passa por cima de outro aparelho, e o lote só conta o que mudou', async ({ page, account }) => {
+  await account.seedTransactions(['A', 'B', 'C'].map(name => ({ description: `COMPRA ${name}`, value_cents: 1_000, date: monthDate(1), category: 'Diversos' })));
+  // Sem tempo real a tela não sabe do outro aparelho: é o intervalo em que o erro acontecia.
+  await page.routeWebSocket(/\/realtime\//, () => undefined);
+  await page.goto('/#/history');
+  await dismissOnboardingIfPresent(page);
+  const main = page.getByRole('main');
+  await main.getByRole('textbox', { name: 'Pesquisar descrição ou categoria' }).fill('COMPRA');
+  await main.getByRole('button', { name: 'Marcar todos os resultados' }).click();
+  await main.getByRole('button', { name: 'Re-categorizar' }).click();
+  await main.getByRole('combobox', { name: 'Selecionar nova categoria' }).selectOption('Lazer');
+  await account.updateTransaction('COMPRA A', { deleted_at: new Date().toISOString() });
+  await main.getByRole('button', { name: 'Aplicar', exact: true }).click();
+  await expect(page.getByText('2 transações → Lazer · 1 já tinha sido excluída')).toBeVisible();
+  await account.updateTransaction('COMPRA B', { category: 'Saúde' });
+  await page.getByRole('button', { name: 'DESFAZER', exact: true }).click();
+  await expect(page.getByText('A categoria voltou em 1 de 2 lançamentos. 1 mudou depois ou foi excluído e ficou como está.')).toBeVisible();
+  const after = Object.fromEntries((await account.rows('transactions')).map(r => [r.description, r.category]));
+  expect(after).toMatchObject({ 'COMPRA B': 'Saúde', 'COMPRA C': 'Diversos' });
+});
+
+test('detalhes abertos no celular não passam para outro lançamento quando a lista muda', async ({ page, account }) => {
+  await account.seedTransactions(Array.from({ length: 240 }, (_, i) => ({
+    description: `${i % 2 ? 'PADARIA' : 'MERCADO'} ${String(i).padStart(3, '0')}`, value_cents: 100, date: monthDate(1),
+  })));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/#/history');
+  await dismissOnboardingIfPresent(page);
+  const main = page.getByRole('main');
+  const search = main.getByRole('textbox', { name: 'Pesquisar descrição ou categoria' });
+  await search.fill('MERCADO');
+  await expect(main.getByRole('button', { name: /^Mostrar detalhes de PADARIA/ })).toHaveCount(0);
+  await main.getByRole('button', { name: /^Mostrar detalhes de MERCADO/ }).first().click();
+  await expect(main.getByRole('button', { name: /^Ocultar detalhes/ })).toHaveCount(1);
+  await search.fill('PADARIA');
+  await expect(main.getByRole('button', { name: /^Mostrar detalhes de PADARIA/ }).first()).toBeVisible();
+  await expect(main.getByRole('button', { name: /^Ocultar detalhes/ })).toHaveCount(0);
+});

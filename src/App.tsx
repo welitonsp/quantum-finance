@@ -145,7 +145,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
     transactions: rawTransactions, loading, error: transactionsError, add, remove, removeBatch, update,
     bulkUpdateTransactions, isBulkUpdating,
     undoLastBulkUpdate, isUndoing, hasUndoSnapshot, clearBulkSnapshot,
-    hasMoreTransactions, isLoadingMore, loadedCount, loadMoreTransactions,
+    hasMoreTransactions, isLoadingMore, loadMoreFailures, loadedCount, loadMoreTransactions,
   } = useTransactions(safeUID, userCategoryRules);
   const { accounts, loadingAccounts, accountsLoadFailed, unassignedCashCents, cashPositionReady } =
     useAccounts(safeUID, true);
@@ -159,6 +159,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
     enabled: !loading && !transactionsError && !isAutoLoadPausedForE2E(),
     hasMore: hasMoreTransactions,
     isLoadingMore,
+    failures: loadMoreFailures,
     loadMore: loadMoreTransactions,
   });
   const { recurringTasks, loading: recurringLoading, error: recurringError, readyForEstimates: recurringReady } = useRecurring(safeUID);
@@ -743,7 +744,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
               initialSection={settingsSection}
               onNavigate={(page) => { closeSettings(); setCurrentPage(page); }}
               transactions={transactions}
-              onRecategorize={(ids, category) => bulkUpdateTransactions(ids, { category })}
+              onRecategorize={async (ids, category) => { await bulkUpdateTransactions(ids, { category }); }}
             />
           </Suspense>
         </ErrorBoundary>

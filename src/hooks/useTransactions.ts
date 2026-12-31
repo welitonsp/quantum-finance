@@ -76,6 +76,7 @@ export function useTransactions(
   const {
     hasMoreTransactions,
     isLoadingMore,
+    loadMoreFailures,
     loadMoreTransactions,
     lastPageDocRef,
     olderPagesRef,
@@ -217,6 +218,8 @@ export function useTransactions(
         });
 
         setLoading(false);
+        // A lista voltou a ser lida: a falha de uma recarga anterior não vale mais.
+        setError(null);
       },
       err => {
         logSanitizedFirebaseError('transaction_snapshot', err);
@@ -729,8 +732,8 @@ export function useTransactions(
   const bulkUpdateTransactions = useCallback(async (
     ids: string[],
     updates: BulkUpdate
-  ): Promise<void> => {
-    if (!uid || !ids.length) return;
+  ): Promise<readonly string[]> => {
+    if (!uid || !ids.length) return [];
 
     // Captura snapshot ANTES do update (lê ref síncrono para evitar stale closure)
     // newCategory registada para permitir log replayable no undo (from → to)
@@ -776,11 +779,17 @@ export function useTransactions(
         );
         fullSnap = [...fullSnap, ...(fetched.filter(Boolean) as BulkSnapshot)];
       }
+      const requested = new Set(fullSnap.map(item => item.id));
+      const leftOut = new Set(ids.filter(id => !requested.has(id)));
       if (fullSnap.length > 0) {
-        await FirestoreService.batchUpdateTransactionsWithHistory(uid, fullSnap, updates, bulkCorrId);
+        const gone = await FirestoreService.batchUpdateTransactionsWithHistory(uid, fullSnap, updates, bulkCorrId);
+        gone.forEach(id => leftOut.add(id));
       }
-      snapshotRef.current = fullSnap;
-      setHasUndoSnapshot(fullSnap.length > 0);
+      // Só o que o banco mudou pode ser desfeito.
+      const changed = fullSnap.filter(item => !leftOut.has(item.id));
+      snapshotRef.current = changed.length > 0 ? changed : null;
+      setHasUndoSnapshot(changed.length > 0);
+      return [...leftOut];
 
     } catch (err) {
       // Só o que o banco confirmou pode ser desfeito; sem nada confirmado, descarta.
@@ -796,10 +805,10 @@ export function useTransactions(
   }, [uid]);
 
   // ── UNDO — Reverte categorias via snapshot em memória ─────────────────────
-  const undoLastBulkUpdate = useCallback(async (): Promise<void> => {
+  const undoLastBulkUpdate = useCallback(async (): Promise<readonly string[]> => {
     // Guards via refs (sem recriação de callback)
-    if (!snapshotRef.current || isBulkUpdatingRef.current || isUndoingRef.current) return;
-    if (!uid) return;
+    if (!snapshotRef.current || isBulkUpdatingRef.current || isUndoingRef.current) return [];
+    if (!uid) return [];
 
     const snap = snapshotRef.current;
 
@@ -808,11 +817,10 @@ export function useTransactions(
 
     try {
       const undoCorrId = generateSafeOperationId('undo');
-      await FirestoreService.batchUndoBulkUpdateTransactionsWithHistory(uid, snap, undoCorrId);
-
-
+      const kept = await FirestoreService.batchUndoBulkUpdateTransactionsWithHistory(uid, snap, undoCorrId);
       snapshotRef.current = null;
       setHasUndoSnapshot(false);
+      return kept;
     } catch (err) {
       // Tentar de novo desfaz só o que ainda falta.
       const saved = new Set(savedIdsOf(err));
@@ -836,6 +844,7 @@ export function useTransactions(
     // Block loadMore to prevent invalid cross-index cursor reads.
     hasMoreTransactions: snapshotWindow ? false : hasMoreTransactions,
     isLoadingMore: snapshotWindow ? false : isLoadingMore,
+    loadMoreFailures: snapshotWindow ? 0 : loadMoreFailures,
     loadedCount: transactions.filter(tx => !isTemp(tx.id)).length,
     loadMoreTransactions: snapshotWindow ? (async () => Promise.resolve()) : loadMoreTransactions,
     add,

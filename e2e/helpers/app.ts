@@ -109,6 +109,11 @@ export class TestAccount {
     return must(await admin.from(table).select('*').eq('user_id', this.id), `ler ${table}`) as Row[];
   }
 
+  /** Muda um lançamento direto no banco, como faria outro aparelho. */
+  async updateTransaction(description: string, change: Row): Promise<void> {
+    must(await admin.from('transactions').update(change).eq('user_id', this.id).eq('description', description).select('id').single(), 'mudar lançamento');
+  }
+
   async deleteRows(table: string): Promise<void> {
     must(await admin.from(table).delete().eq('user_id', this.id).select('user_id'), `limpar ${table}`);
   }
