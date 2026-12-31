@@ -12,6 +12,7 @@ const SECTIONS: readonly [label: string, marker: RegExp][] = [
   ['Segurança', /Verificação em duas etapas/],
   ['Privacidade e IA', /Consentimentos/],
   ['Seus dados', /Meus Dados \(LGPD\)/],
+  ['Versão e novidades', /Versão aberta neste aparelho/],
 ];
 
 async function shot(page: Page, testInfo: TestInfo, name: string) {

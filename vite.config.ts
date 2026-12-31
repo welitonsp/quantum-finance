@@ -3,7 +3,10 @@ import { defineConfig, loadEnv, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import path from 'node:path';
-import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { readdirSync, readFileSync } from 'node:fs';
+import { latestVersion } from './src/features/version/versionNumber';
+
 function normalizePath(id: string): string {
   return id.replace(/\\/g, '/');
 }
@@ -67,8 +70,44 @@ function receiptOcrAssets(): Plugin {
   };
 }
 
+// Versão do app: o número da nota mais nova. O commit distingue duas publicações com a mesma nota.
+const APP_VERSION = latestVersion(
+  readdirSync(path.resolve(__dirname, 'src/features/version/notes')).map(file => file.replace(/\.json$/, '')),
+);
+
+function currentCommit(): string {
+  const fromVercel = process.env.VERCEL_GIT_COMMIT_SHA;
+  if (fromVercel) return fromVercel.slice(0, 7);
+  try {
+    return execFileSync('git', ['rev-parse', '--short=7', 'HEAD'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  } catch {
+    return '';
+  }
+}
+const APP_COMMIT = currentCommit();
+
+// O que está publicado, para o app aberto comparar com a própria versão. Fora do precache.
+function versionFile(): Plugin {
+  const source = JSON.stringify({ version: APP_VERSION, commit: APP_COMMIT });
+  return {
+    name: 'version-file',
+    generateBundle() { this.emitFile({ type: 'asset', fileName: 'version.json', source }); },
+    configureServer(server) {
+      server.middlewares.use('/version.json', (_req, res) => {
+        res.setHeader('Content-Type', 'application/json');
+        res.end(source);
+      });
+    },
+  };
+}
+
 export default defineConfig({
+  define: {
+    __APP_VERSION__: JSON.stringify(APP_VERSION),
+    __APP_COMMIT__: JSON.stringify(APP_COMMIT),
+  },
   plugins: [
+    versionFile(),
     receiptOcrAssets(),
     supabaseKeyGuard(),
     react(),

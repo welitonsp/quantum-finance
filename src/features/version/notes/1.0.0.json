@@ -1,0 +1,11 @@
+{
+  "date": "2026-11-21",
+  "by": [
+    "Claude"
+  ],
+  "title": "Banco novo e gratuito",
+  "changes": [
+    "O app saiu do Firebase e passou a usar Supabase e Vercel.",
+    "Login com e-mail e senha ou Google, com autenticador obrigatório."
+  ]
+}
