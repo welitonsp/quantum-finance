@@ -5,6 +5,7 @@
   ],
   "title": "IA ligada aos módulos",
   "changes": [
-    "O chat, o Copiloto e a tela Hoje usam os mesmos cálculos das outras telas."
+    "O chat, o Copiloto e a tela Hoje usam os mesmos cálculos das outras telas.",
+    "A projeção do orçamento considera o histórico de cada categoria."
   ]
 }
