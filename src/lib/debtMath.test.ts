@@ -1,8 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import {
-  calcMonthlyPaymentCents, calcRemainingAfterPaymentCents, debtInstallment, fixedInstallmentsLeft, nextDueDateStr, daysUntilDue,
-} from './useDebts';
+import { calcMonthlyPaymentCents, calcRemainingAfterPaymentCents, debtInstallment, fixedInstallmentsLeft, nextDueDateStr, daysUntilDue } from './debtMath';
 import type { Centavos } from '../shared/types/money';
 
 describe('calcMonthlyPaymentCents', () => {

@@ -3,7 +3,8 @@
  * financiamento da casa (SAC). Puro, centavos inteiros. Só passa se os números combinarem entre si.
  */
 import Decimal from 'decimal.js';
-import { debtInstallment, type Debt, type DebtUpdateDTO } from '../../hooks/useDebts';
+import type { Debt, DebtUpdateDTO } from '../../hooks/useDebts';
+import { debtInstallment } from '../../lib/debtMath';
 import { parseImportedMoneyToCentavos } from '../../shared/lib/importMoneyParser';
 import type { Centavos } from '../../shared/types/money';
 import { folded, LoanContractError, type PdfCell } from './loanContract';

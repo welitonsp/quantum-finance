@@ -3,7 +3,8 @@
  * Puro, centavos inteiros. O documento inteiro só passa se as contas dele fecharem.
  */
 import Decimal from 'decimal.js';
-import { debtInstallment, type Debt, type DebtCreateDTO, type DebtUpdateDTO } from '../../hooks/useDebts';
+import type { Debt, DebtCreateDTO, DebtUpdateDTO } from '../../hooks/useDebts';
+import { debtInstallment } from '../../lib/debtMath';
 import { parseImportedMoneyToCentavos } from '../../shared/lib/importMoneyParser';
 import type { Centavos } from '../../shared/types/money';
 import { isPayrollLoanDebt, shiftMonth } from '../remuneracao/payrollLoans';

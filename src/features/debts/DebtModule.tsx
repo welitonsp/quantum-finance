@@ -14,7 +14,8 @@ import {
 } from '../../shared/components/ui/ModuleLayout';
 import toast from 'react-hot-toast';
 
-import { useDebts, debtInstallment, type Debt, type DebtCreateDTO } from '../../hooks/useDebts';
+import { useDebts, type Debt, type DebtCreateDTO } from '../../hooks/useDebts';
+import { debtInstallment } from '../../lib/debtMath';
 import { isPayrollLoanDebt } from '../remuneracao/payrollLoans';
 import { formatBRL } from '../../shared/types/money';
 import type { Centavos } from '../../shared/types/money';

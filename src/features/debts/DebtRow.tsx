@@ -1,6 +1,7 @@
 import { Trash2, CheckCircle2, MinusCircle, RefreshCw } from 'lucide-react';
 
-import { debtInstallment, daysUntilDue, type Debt } from '../../hooks/useDebts';
+import type { Debt } from '../../hooks/useDebts';
+import { debtInstallment, daysUntilDue } from '../../lib/debtMath';
 import { formatBRL } from '../../shared/types/money';
 import { formatPercent } from '../../utils/formatters';
 import { DebtPaymentHistory } from './debtPayments';

@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
-import { fixedInstallmentsLeft, type DebtAmortization, type DebtCategory, type DebtCreateDTO } from '../../hooks/useDebts';
+import type { DebtAmortization, DebtCategory, DebtCreateDTO } from '../../hooks/useDebts';
+import { fixedInstallmentsLeft } from '../../lib/debtMath';
 import { formatBRL, toCentavos } from '../../shared/types/money';
 import type { Centavos } from '../../shared/types/money';
 import { logSanitizedFirebaseError } from '../../shared/lib/firebaseErrorHandling';
