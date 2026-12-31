@@ -63,8 +63,16 @@ function matchesDocument(id, text) {
   return !!heading && id === 'L' + heading[1] + heading[2] && /\bART\.?\s*1(?!\d)/.test(normalized);
 }
 
+// O Planalto derruba a conexão (ECONNRESET) de clientes sem cara de navegador vindos de
+// servidores de fora; os mesmos cabeçalhos de um navegador comum passam.
+const REQUEST_HEADERS = Object.freeze({
+  'user-agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 quantum-finance-tax-monitor',
+  accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.8',
+  'accept-language': 'pt-BR,pt;q=0.9',
+});
+
 async function fetchOnce(url, id) {
-  const res = await fetch(url, { signal: AbortSignal.timeout(30_000), headers: { 'user-agent': 'quantum-finance-tax-monitor' } });
+  const res = await fetch(url, { signal: AbortSignal.timeout(30_000), headers: REQUEST_HEADERS });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const text = pageText(await res.text());
   if (!text) throw new Error('página sem texto');
@@ -72,15 +80,19 @@ async function fetchOnce(url, id) {
   return text;
 }
 
-async function fetchText(url, read, wait = () => new Promise(resolve => setTimeout(resolve, 1500))) {
-  try {
-    return await read(url);
-  } catch (error) {
-    const transient = ['HTTP 502', 'HTTP 503', 'HTTP 504', 'timeout', 'EAI_AGAIN',
-      'ECONNRESET', 'ETIMEDOUT', 'UND_ERR_CONNECT_TIMEOUT', 'UND_ERR_SOCKET'];
-    if (!transient.includes(failureReason(error))) throw error;
-    await wait();
-    return read(url);
+const TRANSIENT = ['HTTP 502', 'HTTP 503', 'HTTP 504', 'timeout', 'EAI_AGAIN',
+  'ECONNRESET', 'ETIMEDOUT', 'UND_ERR_CONNECT_TIMEOUT', 'UND_ERR_SOCKET'];
+// Espera crescente entre as tentativas: 2 s e depois 8 s.
+const RETRY_WAITS_MS = [2_000, 8_000];
+
+async function fetchText(url, read, wait = ms => new Promise(resolve => setTimeout(resolve, ms))) {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      return await read(url);
+    } catch (error) {
+      if (!TRANSIENT.includes(failureReason(error)) || attempt >= RETRY_WAITS_MS.length) throw error;
+      await wait(RETRY_WAITS_MS[attempt]);
+    }
   }
 }
 
@@ -175,6 +187,12 @@ async function selfTest() {
   const retry = () => ++attempts === 1 ? fail() : 'ok';
   assert.equal(await fetchText('A', retry, () => {}), 'ok');
   assert.equal(attempts, 2);
+  attempts = 0;
+  const waits = [];
+  await assert.rejects(fetchText('A', () => { attempts += 1; return fail(); }, ms => { waits.push(ms); }), /HTTP 503/);
+  assert.equal(attempts, 3);
+  assert.deepEqual(waits, [2_000, 8_000]);
+  assert.match(REQUEST_HEADERS['user-agent'], /^Mozilla\/5\.0 /);
   await assert.rejects(fetchText('A', () => { throw new Error('HTTP 403'); }, () => assert.fail()), /HTTP 403/);
   const law = pageText('<b>Lei nº 15.270</b> Art. 1º Altera a Lei nº 9.250.');
   assert.equal(matchesDocument('L15270', law), true);
