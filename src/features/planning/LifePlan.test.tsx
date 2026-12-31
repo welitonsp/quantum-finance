@@ -1,3 +1,4 @@
+import { ScenarioSink } from '../intelligence/scenario';
 import { expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { toCentavos } from '../../shared/types/money';
@@ -35,14 +36,17 @@ it('atualiza a simulação ao selecionar e desmarcar a meta', () => {
   expect(screen.getByText(/150,00/)).toBeInTheDocument();
 });
 it('apaga o resultado anterior quando um campo muda', () => {
-  render(<LifePlan assets={[]} transactions={[]} complete available={null} essential={undefined} navigate={vi.fn()} />);
+  const publish = vi.fn();
+  render(<ScenarioSink.Provider value={publish}><LifePlan assets={[]} transactions={[]} complete available={null} essential={undefined} navigate={vi.fn()} /></ScenarioSink.Provider>);
   fireEvent.click(screen.getByText('Veículos e imóveis'));
   const cost = screen.getByLabelText(/Combustível/);
   fireEvent.change(cost, { target: { value: '600,00' } });
   fireEvent.change(screen.getByLabelText(/IPVA anual/), { target: { value: '1200' } });
   fireEvent.click(screen.getByText('Calcular custo'));
   expect(screen.getByText(/Desembolso mensal/)).toHaveTextContent('700,00');
+  expect(publish).toHaveBeenLastCalledWith({ label:'Veículo',monthly:70000 });
   fireEvent.change(cost, { target: { value: '650' } });
+  expect(publish).toHaveBeenLastCalledWith(null);
   expect(screen.queryByText(/Desembolso mensal/)).toBeNull();
 });
 it('compara cobertura com reposição sem somar franquia ao prêmio', () => {

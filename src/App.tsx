@@ -1,3 +1,4 @@
+import { ScenarioSink, type Scenario } from './features/intelligence/scenario';
 import { useEffect, useLayoutEffect, useRef, useState, lazy, Suspense, useCallback, useMemo } from 'react';
 import { groupOfCategory } from './shared/data/categoryCatalog';
 import type { AppUser } from './shared/auth/appUser';
@@ -6,6 +7,7 @@ import toast, { Toaster } from 'react-hot-toast';
 
 import { useTheme } from './contexts/ThemeContext';
 import { PrivateMoneyWorkspace, privateMoneyWorkspaceTitle } from './components/PrivateMoneyWorkspace';
+import type { DecisionContext } from './features/intelligence/decisions';
 import { usePrivacy } from './contexts/PrivacyContext';
 import { NavigationProvider, useNavigation } from './contexts/NavigationContext';
 import { useTransactions } from './hooks/useTransactions';
@@ -263,6 +265,26 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
     transactionToEdit, setTransactionToEdit, transactionToDelete, setTransactionToDelete,
     handleImport, handleSaveTransaction, confirmDelete, handleBatchDelete,
   } = useAppLogic(user, update, add, remove, removeBatch);
+  // Somente para os motores locais. O provedor continua limitado ao recorte visível.
+  const [scenario, setScenario] = useState<Scenario | null>(null);
+  const decisionContext = useMemo<DecisionContext | undefined>(() => {
+    if (!isAIChatOpen || isPrivacyMode || !aiConsentGranted || aiConsentLoading) return undefined;
+    const confirmed = historyCoverage === 'complete' && creditCardsReady && !creditCardsLoading
+      && !hasUnconfirmedCurrentInvoiceTotal(creditCards, allTransactions, invoiceReferenceDate);
+    return {
+      today: invoiceReferenceDate, transactions: allTransactions, scenario,
+      accounts: !loadingAccounts && !accountsLoadFailed && cashPositionReady ? accounts : null,
+      tasks: recurringReady && !recurringLoading && !recurringError ? recurringTasks : null,
+      cards: confirmed ? creditCards : null, invoices: confirmed ? totalFaturaCents : null,
+      debts: debtsReady && !debtsLoading && !debtsError ? debts : null,
+      assetsCents: assetsStatus === 'ready' ? assetsCents : null,
+      cash: spendingCashBasis && !accountsLoadFailed ? simulationStartingBalanceCents : null,
+    };
+  }, [scenario, isAIChatOpen, isPrivacyMode, aiConsentGranted, aiConsentLoading, historyCoverage, creditCardsReady,
+    creditCardsLoading, creditCards, allTransactions, invoiceReferenceDate, loadingAccounts, accountsLoadFailed,
+    cashPositionReady, accounts, recurringReady, recurringLoading, recurringError, recurringTasks, totalFaturaCents,
+    debtsReady, debtsLoading, debtsError, debts, assetsStatus, assetsCents, spendingCashBasis, simulationStartingBalanceCents]);
+
   // Submódulo de Configurações a abrir (Governança leva direto a Categorias).
   const [settingsSection, setSettingsSection] = useState<SettingsSectionId | undefined>(undefined);
   const closeSettings = () => { setIsSettingsOpen(false); setSettingsSection(undefined); };
@@ -538,7 +560,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                   <>
                     {renderedPage === 'copilot' ? (
                       <CopilotPage
-                        reviewTasks={recurringReady ? recurringTasks : []}
+                        reviewTasks={recurringReady && !recurringLoading && !recurringError ? recurringTasks : undefined}
                         localData={{
                           transactions,
                           loading,
@@ -603,13 +625,13 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                 )}
                 {(['planning', 'debts', 'simulation', 'gemelo', 'purchase-simulator'] as const).some(t => t === renderedPage) && (
                   <>
-                    {renderedPage === 'planning'           && <PlanningPage
+                    {renderedPage === 'planning'           && <ScenarioSink.Provider value={isAIChatOpen && aiConsentGranted && !aiConsentLoading && !isPrivacyMode ? setScenario : null}><PlanningPage
                       uid={safeUID}
                       assets={assetsStatus === 'ready' ? assets : []}
                       tasks={recurringReady ? recurringTasks : []}
                       available={spendingPowerConfirmed ? spendingPower.availableCents : null}
                       privateMode={isPrivacyMode}
-                    />}
+                    /></ScenarioSink.Provider>}
                     {renderedPage === 'debts'              && (
                       <DebtModule
                         uid={safeUID}
@@ -742,6 +764,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
               period={{ month: currentMonth, year: currentYear }}
               accounts={accounts}
               recurringTasks={recurringTasks}
+              decisionContext={decisionContext}
               spendingPower={spendingPowerConfirmed ? spendingPower : null}
               isOpen={isAIChatOpen && !aiConsentLoading}
               onClose={closeChat}

@@ -1,3 +1,4 @@
+import { useActiveScenario } from '../intelligence/scenario';
 import { ArrowLeft, ArrowRight, ArrowUpRight, Info } from 'lucide-react';
 import { PlanArt } from './PlanArt';
 import './lifePlan.css';
@@ -40,8 +41,9 @@ function Impact({ amount, available }: { amount: number; available: number | nul
     ? 'sobram ' + formatBRL(available - amount) : 'faltam ' + formatBRL(amount - available)} no saldo livre de hoje.</p>;
 }
 
-function AssetCost({ vehicle, available }: { vehicle: boolean; available: number | null }) {
+function AssetCost({ active, vehicle, available }: { active: boolean; vehicle: boolean; available: number | null }) {
   const [result, setResult] = useState<ReturnType<typeof ownership>>();
+  useActiveScenario(active, vehicle ? 'Veículo' : 'Imóvel', result?.cash);
   return <form className="plan-form" onChange={() => setResult(undefined)} onSubmit={e => {
     const read = reader(e);
     setResult(ownership(read('payment'), read('running'), read('tax'), read('insurance'),
@@ -69,8 +71,9 @@ function AssetCost({ vehicle, available }: { vehicle: boolean; available: number
   </form>;
 }
 
-function Retirement({ essential, available }: { essential: number | undefined; available: number | null }) {
+function Retirement({ active, essential, available }: { active: boolean; essential: number | undefined; available: number | null }) {
   const [result, setResult] = useState<ReturnType<typeof retirement>>();
+  useActiveScenario(active, 'Aporte para aposentadoria', result?.deposit);
   return <form className="plan-form" onChange={() => setResult(undefined)} onSubmit={e => {
     const read = reader(e);
     const data = new FormData(e.currentTarget);
@@ -98,8 +101,9 @@ function Retirement({ essential, available }: { essential: number | undefined; a
   </form>;
 }
 
-function Insurance() {
+function Insurance({ active }: { active: boolean }) {
   const [quote, setQuote] = useState<{ annual: number; deductible: number; cover: number; value: number; end: string; name: string }>();
+  useActiveScenario(active, 'Reserva para o seguro', quote && Math.ceil(quote.annual / 12));
   return <form className="plan-form" onChange={() => setQuote(undefined)} onSubmit={e => {
     const read = reader(e);
     const data = new FormData(e.currentTarget);
@@ -196,10 +200,10 @@ export default function LifePlan({ assets, transactions, complete, essential, av
           <button className="plan-link" onClick={() => navigate('patrimonio')}>Atualizar patrimônio <ArrowUpRight size={16} /></button>
         </div>
         {asset && <p>Valor em {asset.valuedOn.split('-').reverse().join('/')} · {formatBRL(asset.valueCents)}</p>}
-        <AssetCost key={selected} vehicle={asset ? asset.kind === 'veiculo' : selected === 'vehicle'} available={available} />
+        <AssetCost active={active === 0} key={selected} vehicle={asset ? asset.kind === 'veiculo' : selected === 'vehicle'} available={available} />
       </div>
-      <div hidden={active !== 1}><Insurance /></div>
-      <div hidden={active !== 2}><Retirement essential={essential} available={available} /></div>
+      <div hidden={active !== 1}><Insurance active={active === 1} /></div>
+      <div hidden={active !== 2}><Retirement active={active === 2} essential={essential} available={available} /></div>
       <div hidden={active !== 3}>
         <label className="plan-period">Mês dos lançamentos<input type="month" className={input} value={period} max={today.slice(0, 7)} onChange={e => setPeriod(e.target.value)} /></label>
         {flow ? <div role="status">

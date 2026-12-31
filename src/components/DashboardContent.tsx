@@ -606,6 +606,7 @@ export default function DashboardContent({
                   cardOpenInvoicesCents={totalFaturaCents}
                   currentMonth={todayYYYYMM}
                   budgets={budgets}
+                  {...(briefingAllowed && recurringStatus === 'ready' && historyReady && !viewingOtherMonth ? { tasks: recurringTasks } : {})}
                   forecastStatus={recurringStatus}
                   pendingRecurringIncomeCents={pendingIncomeCents}
                   onNavigate={setCurrentPage}
