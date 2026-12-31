@@ -36,12 +36,14 @@ describe('useGemeloData', () => {
         creditCards: [{ id: 'c1', name: 'Cartão', closingDay: 28, dueDay: 5, active: true } as CreditCardWithMetrics],
         transactions: [],
         historicalIncomeCents: cents(0),
-        historicalExpenseCents: cents(0),
+        historicalExpenseCents: cents(25_000),
       }),
     );
     expect(result.current.fixedExpensesCents).toBe(0);
     expect(result.current.fixedCashExpensesCents).toBe(0);
     expect(result.current.cardRecurringPayments).toEqual([{ month: 2, paymentCents: 10_000 }]);
+    // Ela sai da média histórica, para não continuar sendo cobrada todo mês.
+    expect(result.current.discretionaryCents).toBe(15_000);
   });
 
   it('classifies legacy receita recurring tasks as fixed income', () => {

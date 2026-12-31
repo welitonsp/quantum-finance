@@ -195,9 +195,14 @@ export function gemeloData({
       fixedIncomeCents - fixedExpensesCents - debtPaymentsCents - cardCommittedCents
     ) as Centavos;
 
+    // A que acaba neste mês está na média histórica, mas não é gasto variável do futuro.
+    const endingCents = recurringTasks
+      .filter(t => t.active && !isIncome(t.type ?? '') && t.frequency !== 'anual' && !isOneOff(t) && !monthly.has(t) && scheduledDueDate(now, t))
+      .reduce((sum, t) => sum + (t.value_cents ?? toCentavos(t.value)), 0);
+
     const discretionaryCents = Math.max(
       0,
-      historicalExpenseCents - fixedExpensesCents - debtPaymentsCents - cardCommittedCents,
+      historicalExpenseCents - fixedExpensesCents - endingCents - debtPaymentsCents - cardCommittedCents,
     ) as Centavos;
 
     return {
