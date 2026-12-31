@@ -31,8 +31,10 @@ export function unregisteredBills({ today, tasks, debts, transactions, hiddenKey
   const hidden = new Set(hiddenKeys);
   const found = detectRecurringBills(transactions.filter(tx => !tx.cardId && !tx.installmentGroupId), today).bills
     .filter(bill => !bill.cardInvoice);
-  const tracked = trackedBills(found, tasks);
-  const bills = found.filter(bill => !hidden.has(bill.key) && !tracked.has(bill.key));
+  const visible = found.filter(bill => !hidden.has(bill.key));
+  // As visíveis primeiro: uma oculta de mesmo valor não toma o cadastro que é de outra.
+  const tracked = trackedBills([...visible, ...found.filter(bill => hidden.has(bill.key))], tasks);
+  const bills = visible.filter(bill => !tracked.has(bill.key));
   // Cada dívida fica só com o pagamento de valor mais próximo da parcela: uma conta
   // de R$ 240 não some por causa de uma parcela de R$ 250.
   const paidDebts = new Map<string, Debt>();

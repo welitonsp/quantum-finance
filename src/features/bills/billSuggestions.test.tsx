@@ -86,6 +86,14 @@ describe('conta já cadastrada com outro nome', () => {
     expect(left([task({ ...same, description: 'Escola' })])).toHaveLength(1);
     expect(left([task({ ...same, id: 'a', description: 'Escola A' }), task({ ...same, id: 'b', description: 'Escola B' })])).toEqual([]);
   });
+  it('a conta oculta não toma o cadastro da outra de mesmo valor', () => {
+    const later = monthly('PIX QRS SICRANO', 'Mensalidade escolar', every(29, 90_000));
+    const tasks = [task({ description: 'Escola', category: 'Mensalidade escolar', value: 900 })];
+    for (const label of ['PIX QRS FULANO', 'PIX QRS SICRANO']) {
+      const { key } = detectRecurringBills([...school, ...later], TODAY).bills.find(b => b.label === label)!;
+      expect(ask({ transactions: [...school, ...later], tasks, hiddenKeys: [key] })).toEqual([]);
+    }
+  });
   it('conta anual, avulsa, encerrada ou pausada não cobre a mensal', () => {
     const same = { description: 'Escola', category: 'Mensalidade escolar', value: 900 };
     expect(isBillTracked(pay!, [task({ ...same, frequency: 'anual' })])).toBe(false);
