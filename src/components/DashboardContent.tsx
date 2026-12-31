@@ -209,6 +209,7 @@ export default function DashboardContent({
       .map(c => ({ kind: 'card' as const, id: c.id, name: c.name })),
   ], [accounts, creditCards]);
   const todayISO = todayLocalISO();
+  const todayYYYYMM = todayISO.slice(0, 7);
   const cardsWithUnconfirmedPayment = useMemo(
     () => historyReady ? cardsWithUnconfirmedInvoicePayments(txSet, todayISO) : new Set<string>(),
     [historyReady, txSet, todayISO],
@@ -267,8 +268,9 @@ export default function DashboardContent({
   const dailyBriefingNotice = dailyBriefingNoticeFor(historyCoverage);
   const budgetCoverageNotice = budgetCoverageNoticeFor(historyCoverage);
   const budgetAlerts = useMemo(
-    () => budgetCoverageNotice === null ? calculateBudgetAlerts(budgets, txSet) : [],
-    [budgets, txSet, budgetCoverageNotice],
+    () => budgetCoverageNotice === null && !budgetsLoading
+      ? calculateBudgetAlerts(budgets.filter(b => b.month === todayYYYYMM), txSet) : [],
+    [budgets, txSet, budgetCoverageNotice, budgetsLoading, todayYYYYMM],
   );
 
   const patrimonio = moduleBalances?.geral?.patrimonio ?? saldo;
@@ -284,11 +286,10 @@ export default function DashboardContent({
 
   const currentYYYYMM = `${currentYear}-${String(currentMonth).padStart(2, '0')}`;
   const today = new Date();
-  const todayYYYYMM = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
   // QF-06: cada card diz a que período se refere. Saldo, alertas, "Posso gastar
   // hoje?" e os próximos 7 dias são sempre de hoje; o resumo e o score seguem o mês do topo.
   const monthBudgetCount = budgets.filter(b => b.month === todayYYYYMM).length;
-  const monthBudgetAlertCount = budgetAlerts.filter(a => a.month === todayYYYYMM).length;
+  const monthBudgetAlertCount = budgetAlerts.length;
   const viewingOtherMonth = currentYYYYMM !== todayYYYYMM;
   const periodLabel = PERIOD_FORMATTER.format(new Date(currentYear, currentMonth - 1, 1));
   const todayShortLabel = TODAY_FORMATTER.format(today);
@@ -353,8 +354,10 @@ export default function DashboardContent({
   const heroScoreShown = hasFinancialData && heroDiagnosisReady;
   const spendingPowerShown = hasFinancialData && spendingPowerNotice === null;
   const foldWarning: string | null =
-    spendingPowerShown && spendingPower.zone === 'danger'
-      ? `O saldo ${spendingPower.reservedCents ? 'da conta corrente' : 'de hoje'} não cobre as faturas e despesas fixas do mês. Veja "Posso gastar hoje?".`
+    spendingPowerShown && spendingPower.availableCents === 0
+      ? 'Os compromissos considerados consomem todo o saldo. Veja "Posso gastar hoje?".'
+      : spendingPowerShown && spendingPower.zone === 'danger'
+        ? `O saldo ${spendingPower.reservedCents ? 'da conta corrente' : 'de hoje'} não cobre os compromissos considerados. Veja "Posso gastar hoje?".`
       : spendingPowerShown && spendingPower.zone === 'caution'
         ? 'Sobra pouco do saldo depois das faturas e despesas fixas. Veja "Posso gastar hoje?".'
         : !viewingOtherMonth && heroScoreShown && !monthlyTotalsStatus && despesas > receitas
@@ -519,6 +522,7 @@ export default function DashboardContent({
       <motion.div variants={itemVariants}>
         <CentroComandoWidget
           budgetAlerts={budgetAlerts}
+          todayISO={todayISO}
           budgetCoverageNotice={budgetCoverageNotice}
           recurringTasks={recurringTasks}
           recurringStatus={recurringStatus}

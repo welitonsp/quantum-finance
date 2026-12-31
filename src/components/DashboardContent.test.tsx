@@ -404,6 +404,54 @@ describe('DashboardContent budget alerts', () => {
     }
   });
 
+  it('H3: alertas usam só o mês civil e vencimento de hoje vem antes de orçamento', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date(2026, 11, 15, 12));
+      const months = ['2026-09', '2026-10', '2026-11', '2026-12'];
+      mockUseBudgets.mockReturnValue({
+        budgets: months.map(month => budget({ id: month, month })),
+        insights: [], loading: false,
+      });
+      const txs = months.map(month => transaction({ id: month, date: month + '-10', category: 'Alimentação', value_cents: cents(12000) }));
+      renderDashboard(txs, { recurringTasks: [{
+        id: 'aluguel', description: 'Aluguel', category: 'Moradia', value: 500, value_cents: cents(50000),
+        dueDay: 15, active: true, type: 'saida', frequency: 'mensal',
+      }] });
+      const alerts = within(screen.getByRole('region', { name: 'Alertas e ações urgentes' }));
+      const actions = alerts.getAllByRole('button');
+      expect(actions).toHaveLength(2);
+      expect(actions[0]).toHaveAccessibleName('Despesa fixa em hoje: Aluguel');
+      expect(actions[1]).toHaveAccessibleName('Orçamento estourado: Alimentação');
+      expect(actions[1]).toHaveTextContent('2026-12');
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('H4: falta de caixa causada por fatura não é atribuída a gastos fixos', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date(2026, 4, 10, 12));
+      renderDashboard([transaction({})], { saldoIsCash: true, totalFaturaCents: cents(120000) });
+      expect(screen.getByText(/Compromissos considerados superam o saldo em/)).toBeInTheDocument();
+      expect(screen.queryByText(/Gastos fixos superam/)).not.toBeInTheDocument();
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('H7: saldo exatamente suficiente informa margem zero, não falta de caixa', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date(2026, 4, 10, 12));
+      renderDashboard([transaction({})], { recurringTasks: [{
+        id: 'fixed', description: 'Aluguel', category: 'Moradia', value: 1000, value_cents: cents(100000),
+        dueDay: 25, active: true, type: 'saida', frequency: 'mensal',
+      }] });
+      const alerts = within(screen.getByRole('region', { name: 'Alertas e ações urgentes' }));
+      expect(alerts.getByRole('status')).toHaveTextContent('Os compromissos considerados consomem todo o saldo');
+      expect(screen.getByText(/Sem margem para novos gastos/)).toBeInTheDocument();
+      expect(screen.queryByText(/não cobre os compromissos/)).not.toBeInTheDocument();
+    } finally { vi.useRealTimers(); }
+  });
+
   it('renderiza budget em atencao no Dashboard', () => {
     mockUseBudgets.mockReturnValue({
       budgets: [budget({})],
@@ -414,13 +462,16 @@ describe('DashboardContent budget alerts', () => {
       updateBudget: vi.fn(),
     });
 
-    renderDashboard([
-      transaction({ category: 'Alimentação', value_cents: cents(8500), date: '2026-05-10' }),
-    ]);
-
-    expect(screen.getByRole('button', { name: 'Orçamento em atenção: Alimentação' })).toBeInTheDocument();
-    expect(screen.getByText('Alertas')).toBeInTheDocument();
-    expect(screen.getByText(/85%/)).toBeInTheDocument();
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date(2026, 4, 10, 12));
+      renderDashboard([
+        transaction({ category: 'Alimentação', value_cents: cents(8500), date: '2026-05-10' }),
+      ]);
+      expect(screen.getByRole('button', { name: 'Orçamento em atenção: Alimentação' })).toBeInTheDocument();
+      expect(screen.getByText('Alertas')).toBeInTheDocument();
+      expect(screen.getByText(/85%/)).toBeInTheDocument();
+    } finally { vi.useRealTimers(); }
   });
 
   it.each([
@@ -922,7 +973,7 @@ describe('DashboardContent budget alerts', () => {
       const alerts = within(screen.getByRole('region', { name: 'Alertas e ações urgentes' }));
       expect(screen.queryByText('Alertas — Tudo sob controle')).not.toBeInTheDocument();
       expect(alerts.getByText('Nenhum orçamento estourado, fatura próxima ou despesa fixa vencendo.')).toBeInTheDocument();
-      expect(alerts.getByRole('status')).toHaveTextContent('O saldo de hoje não cobre as faturas e despesas fixas do mês.');
+      expect(alerts.getByRole('status')).toHaveTextContent('O saldo de hoje não cobre os compromissos considerados.');
     } finally {
       vi.useRealTimers();
     }
