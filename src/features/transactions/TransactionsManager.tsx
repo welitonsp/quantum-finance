@@ -77,6 +77,8 @@ interface Props {
   outsidePeriod?: { label: string; transactions: Transaction[]; onShowAll: () => void };
   /** Tudo o que já foi carregado, em qualquer período: é daqui que sai o nome de cada final de cartão. */
   loadedTransactions?: Transaction[];
+  /** Identifica o período da tela. Quando muda, a seleção é descartada. */
+  scopeKey?: string;
   // ── Recorrentes (para alertas de assinaturas) ────────────────────────────
   /** Dívidas que os lançamentos selecionados podem abater. */
   debts?: readonly Debt[];
@@ -114,6 +116,7 @@ export default function TransactionsManager({
   fullHistoryScope,
   outsidePeriod,
   loadedTransactions,
+  scopeKey = '',
   cards = NO_CARDS,
 }: Props) {
   const effectiveUid = uid ?? '';
@@ -241,9 +244,11 @@ export default function TransactionsManager({
   } = useTransactionSelection(transactions, filtered, categoryOptions);
 
   const searching = search.trim().length > 0;
+  // Só vale o que está no conjunto da tela. Um lançamento de outro mês, ou que
+  // saiu da lista numa recarga, nunca chega a apagar ou re-categorizar.
   const selected = useMemo(
-    () => searching ? new Set(filtered.filter(tx => selectedIds.has(tx.id)).map(tx => tx.id)) : selectedIds,
-    [filtered, searching, selectedIds],
+    () => new Set((searching ? filtered : transactions).filter(tx => selectedIds.has(tx.id)).map(tx => tx.id)),
+    [filtered, transactions, searching, selectedIds],
   );
 
   // Trava por tipo no lote: entradas só recebem categoria de receita, saídas só de
@@ -327,11 +332,10 @@ export default function TransactionsManager({
     }
   }, [bulkCategoryOptions, newCat, setNewCat]);
 
-  // Limpa seleção ao mudar filtros — evita batch actions sobre itens obsoletos
+  // Mudou o filtro, o período ou a conta: a seleção e a confirmação aberta caem juntas.
   useEffect(() => {
-    setSelected(new Set());
-    setBatchAction(null);
-  }, [search, filterType, filterCat, dateFrom, dateTo, valueMin, valueMax, filterOrigin, filterReconciliationStatus, filterRisk, filterWhere, filterPerson, filterPayWay]);
+    clearSelected();
+  }, [clearSelected, scopeKey, effectiveUid, serverCategoryFilter, search, filterType, filterCat, dateFrom, dateTo, valueMin, valueMax, filterOrigin, filterReconciliationStatus, filterRisk, filterWhere, filterPerson, filterPayWay]);
 
   // eslint-disable-next-line react-hooks/incompatible-library
   const rowVirtualizer = useVirtualizer({
@@ -363,7 +367,8 @@ export default function TransactionsManager({
       await onBulkUpdate(ids, { category: newCat });
       toast.dismiss(loadingId);
       const debt = debts?.find(d => d.id === bulkDebtId);
-      if (debt && bulkPayments.length > 0) void linkPaymentsAndNotify(effectiveUid, debt, bulkPayments);
+      const paidDebt = !!debt && bulkPayments.length > 0;
+      if (debt && paidDebt) void linkPaymentsAndNotify(effectiveUid, debt, bulkPayments);
       setBulkDebtId('');
 
       // Limpa timer anterior se houver (nova operação sobrepõe a anterior)
@@ -392,7 +397,9 @@ export default function TransactionsManager({
                   }
                   const undoId = toast.loading('A desfazer alterações...');
                   undoLastBulkUpdate()
-                    .then(() => toast.success('Alterações desfeitas.', { id: undoId }))
+                    .then(() => toast.success(paidDebt
+                      ? 'A categoria voltou. O abatimento na dívida não muda por aqui: confira em «Ver pagamentos», em Dívidas.'
+                      : 'Alterações desfeitas.', { id: undoId }))
                     .catch((error: unknown) => {
                       logSanitizedFirebaseError('transaction_bulk_undo', error);
                       toast.error(getUserFriendlyErrorMessage(error, 'transaction_bulk_undo'), { id: undoId });

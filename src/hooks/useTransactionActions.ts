@@ -12,8 +12,9 @@ interface UseTransactionActionsParams {
   user: AppUser | null;
   update: (id: string, data: Partial<Transaction>) => Promise<void>;
   add: (data: Partial<Transaction>) => Promise<string>;
-  remove: (id: string) => Promise<void>;
-  removeBatch: (ids: string[]) => Promise<void>;
+  /** `onSaved` só é chamado quando o banco confirma a exclusão. */
+  remove: (id: string, onSaved?: () => void) => Promise<void>;
+  removeBatch: (ids: string[], onSaved?: () => void) => Promise<void>;
   transactionToEdit: Transaction | null;
   setTransactionToEdit: (tx: Transaction | null) => void;
   setIsFormOpen: (v: boolean) => void;
@@ -79,6 +80,13 @@ export function buildEditPayload(previous: Transaction, data: Partial<Transactio
   return payload;
 }
 
+/** Sem internet a exclusão fica na fila e se perde se o app for fechado. */
+function warnIfOffline(): void {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    toast('Sem internet: a exclusão espera a conexão. Mantenha o app aberto.');
+  }
+}
+
 export function useTransactionActions({
   user,
   update,
@@ -124,8 +132,8 @@ export function useTransactionActions({
     const idToDelete = transactionToDelete.id;
     setTransactionToDelete(null);
     try {
-      await remove(idToDelete);
-      toast.success('Registro excluído permanentemente.');
+      await remove(idToDelete, () => toast.success('Lançamento excluído.'));
+      warnIfOffline();
     } catch (error) {
       logSanitizedFirebaseError('transaction_delete', error);
       toast.error(getUserFriendlyErrorMessage(error, 'transaction_delete'));
@@ -135,8 +143,8 @@ export function useTransactionActions({
   const handleBatchDelete = useCallback(async (ids: string[]) => {
     if (!ids || ids.length === 0) return;
     try {
-      await removeBatch(ids);
-      toast.success(`${ids.length} movimentações eliminadas.`);
+      await removeBatch(ids, () => toast.success(ids.length === 1 ? '1 lançamento excluído.' : `${ids.length} lançamentos excluídos.`));
+      warnIfOffline();
     } catch (error) {
       logSanitizedFirebaseError('transaction_delete_batch', error);
       toast.error(getUserFriendlyErrorMessage(error, 'transaction_delete_batch'));

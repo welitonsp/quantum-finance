@@ -6,6 +6,34 @@ import type { ParsedTransaction, ImportResult } from './importTypes';
 import { buildReconciliationHistoryDelta } from './importHelpers';
 import { logSanitizedFirebaseError } from '../../../shared/lib/firebaseErrorHandling';
 
+/** O lançamento já gravado traz campos do banco (datas de criação, parcela, notas) que
+ *  o cadastro de um novo recusa. Para conferir, ficam só os que a importação conhece. */
+const IMPORT_FIELDS = new Set(
+  Object.keys(transactionCreateSchema.shape)
+    .filter(key => !['id', 'uid', 'createdAt', 'updatedAt'].includes(key) && !key.startsWith('reconcil')),
+);
+const importFields = (tx: object): Record<string, unknown> =>
+  Object.fromEntries(Object.entries(tx).filter(([key]) => IMPORT_FIELDS.has(key)));
+
+const sameValue = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
+
+/** Só o que mudou: conciliar não regrava por cima o que já está no lançamento. */
+function changedOnly(data: Partial<Transaction>, before: Transaction | undefined): Partial<Transaction> {
+  if (!before) return data;
+  return Object.fromEntries(
+    Object.entries(data).filter(([key, value]) => key !== 'schemaVersion' && !sameValue(value, before[key as keyof Transaction])),
+  );
+}
+
+const isReconciledRow = (tx: ParsedTransaction): boolean =>
+  tx._reconciled === true && !!tx.id && !tx.id.startsWith('__temp_');
+
+/** Duas linhas do arquivo conciliadas com o mesmo lançamento: uma delas sumiria. */
+export function hasRepeatedReconciliation(rows: readonly ParsedTransaction[]): boolean {
+  const ids = rows.filter(isReconciledRow).map(tx => tx.id);
+  return new Set(ids).size !== ids.length;
+}
+
 export async function processResolvedImportBatch(
   uid: string | undefined,
   selectedTxs: ParsedTransaction[],
@@ -22,6 +50,9 @@ export async function processResolvedImportBatch(
   const toUpdate: Array<{ id: string; data: Partial<Transaction>; before: Transaction | undefined }> = [];
   const existingTransactionById = new Map(existingTransactions.map(tx => [tx.id, tx]));
   let invalidCount = 0;
+  if (uid && hasRepeatedReconciliation(selectedTxs)) {
+    throw new Error('Duas linhas do arquivo foram conciliadas com o mesmo lançamento.');
+  }
 
   for (const tx of selectedTxs) {
     const {
@@ -35,13 +66,15 @@ export async function processResolvedImportBatch(
       _mergedWith,
       ...rawTx
     } = tx;
+    void _reconciled;
     void _selected;
     void _aiCategorized;
     void _bankCategory;
     void _mergedWith;
 
+    const reconciles = !!uid && isReconciledRow(tx);
     const cleanTx = {
-      ...rawTx,
+      ...(reconciles ? importFields(rawTx) : rawTx),
       value_cents:   rawTx.value_cents ?? toCentavos(legacyValue ?? 0),
       schemaVersion: 2,
       source:        rawTx.source ?? 'csv',
@@ -75,18 +108,19 @@ export async function processResolvedImportBatch(
     if (parsedData.tags        !== undefined) validData.tags        = parsedData.tags;
     if (parsedData.isRecurring !== undefined) validData.isRecurring = parsedData.isRecurring;
 
-    // Reconciled against an existing Firestore doc: update in place so no duplicate is created at the hash path
-    if (_reconciled === true && !!previewId && !previewId.startsWith('__temp_') && !!uid) {
+    // Conciliado com um lançamento já gravado: atualiza no lugar, sem criar outro.
+    if (reconciles) {
+      const before = existingTransactionById.get(previewId);
       toUpdate.push({
         id: previewId,
         data: {
-          ...validData,
+          ...changedOnly(validData, before),
           reconciliationStatus: 'reconciled',
           reconciliationSource: 'import',
           reconciledAt: new Date().toISOString(),
           reconciledBy: uid,
         },
-        before: existingTransactionById.get(previewId),
+        before,
       });
     } else {
       toImport.push(_importOccurrence === undefined ? validData : { ...validData, _importOccurrence });

@@ -1,0 +1,11 @@
+{
+  "date": "2026-12-31",
+  "by": ["Claude"],
+  "title": "Conciliar e excluir com segurança em Movimentações",
+  "changes": [
+    "Ao importar um extrato, Conciliar volta a marcar o lançamento que já existia, em vez de recusar a linha.",
+    "A sugestão de correspondência não mistura mais entrada com saída e prefere o valor exato. Se houver mais de um parecido, dá para ver os outros.",
+    "Trocar de mês ou de período limpa a seleção: só dá para excluir ou re-categorizar o que está na tela.",
+    "A mensagem de exclusão só aparece depois que o banco confirma, e a importação avisa quando alguma linha não foi gravada."
+  ]
+}

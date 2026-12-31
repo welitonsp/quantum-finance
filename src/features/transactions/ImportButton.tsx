@@ -39,7 +39,7 @@ import {
   buildImportStats, buildImportDedupeFingerprint, scopeImportHistory,
 } from './import/importConstants';
 import { hasConflictingOFXHistory, prepareStatementRows, reviewStatementWithDeleted } from './import/prepareStatementRows';
-import { processResolvedImportBatch } from './import/processResolvedImportBatch';
+import { hasRepeatedReconciliation, processResolvedImportBatch } from './import/processResolvedImportBatch';
 import {
   cardIdFromTarget, cardTarget, competenciaForDueDate, guessInvoiceCompetencia, invoiceOptions, looksLikeCardStatement,
   prepareCardStatementRows, type CardStatementPrepared,
@@ -578,6 +578,11 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
         setStatus('preview');
         return;
       }
+      if (hasRepeatedReconciliation(selectedTxs)) {
+        toast.error('Duas linhas foram conciliadas com o mesmo lançamento. Refaça a importação.');
+        setStatus('preview');
+        return;
+      }
       let linked: ParsedTransaction[];
       try {
         linked = selectedTxs.map(tx => applyConfirmedInvoiceTarget(
@@ -604,7 +609,7 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
       }
 
       if (invalidCount > 0) {
-        toast.error(`${invalidCount} transação(ões) inválida(s) ignorada(s).`);
+        toast.error(invalidCount === 1 ? '1 linha não foi gravada: os dados não passaram na conferência.' : `${invalidCount} linhas não foram gravadas: os dados não passaram na conferência.`);
       }
       const savedPaidInvoices = paidInvoices.length > 0 && invalidCount === 0 && added + reconciledCount === selectedTxs.length;
       if (savedPaidInvoices) {
@@ -658,7 +663,8 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
           row.kind && !row.reversal && !row.duplicate && row.amount !== null));
       setShowTaxReview(hasSuggestedExpenses);
       setStatus('success');
-      if (!hasSuggestedExpenses) setTimeout(() => closeModal(), 3000);
+      // Com linha que não entrou, a tela espera a pessoa ler e fechar.
+      if (!hasSuggestedExpenses && invalidCount === 0) setTimeout(() => closeModal(), 3000);
     } catch (rawErr) {
       logSanitizedFirebaseError('import_reconcile', rawErr);
       setErrorMessage(getUserFriendlyErrorMessage(rawErr, 'import_reconcile'));

@@ -111,7 +111,7 @@ describe('useTransactionActions', () => {
     });
 
     expect(setTransactionToDelete).toHaveBeenCalledWith(null);
-    expect(remove).toHaveBeenCalledWith('tx-1');
+    expect(remove).toHaveBeenCalledWith('tx-1', expect.any(Function));
   });
 
   it('confirmDelete com transactionToDelete null retorna sem chamar remove', async () => {
@@ -152,8 +152,11 @@ describe('useTransactionActions', () => {
       await result.current.handleBatchDelete(['tx-1', 'tx-2']);
     });
 
-    expect(removeBatch).toHaveBeenCalledWith(['tx-1', 'tx-2']);
-    expect(mockToastSuccess).toHaveBeenCalledWith('2 movimentações eliminadas.');
+    expect(removeBatch).toHaveBeenCalledWith(['tx-1', 'tx-2'], expect.any(Function));
+    // Ainda na fila: nada de dizer que excluiu antes de o banco confirmar.
+    expect(mockToastSuccess).not.toHaveBeenCalled();
+    removeBatch.mock.calls[0]![1]!();
+    expect(mockToastSuccess).toHaveBeenCalledWith('2 lançamentos excluídos.');
   });
 
   it('handleBatchDelete propaga erro com toast.error quando removeBatch rejeita', async () => {

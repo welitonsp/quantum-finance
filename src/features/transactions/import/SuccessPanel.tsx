@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion';
-import { CheckCircle2 } from 'lucide-react';
+import { AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { formatCurrency } from '../../../utils/formatters';
 import { formatPeriodDate } from './importConstants';
 import type { ImportStats } from './importTypes';
@@ -9,6 +9,9 @@ export function SuccessPanel({ stats }: { stats: ImportStats }) {
     ? `${formatPeriodDate(stats.periodStart)} - ${formatPeriodDate(stats.periodEnd)}`
     : 'N/D';
   const netLabel = `${stats.netCents >= 0 ? '+' : ''}${formatCurrency(stats.netCents, { cents: true })}`;
+
+  const incomplete = stats.invalid > 0;
+  const nothingSaved = incomplete && stats.added + stats.reconciled === 0;
 
   return (
     <motion.div
@@ -20,12 +23,18 @@ export function SuccessPanel({ stats }: { stats: ImportStats }) {
     >
       <div className="relative">
         <div className="hidden absolute inset-0 bg-quantum-accent/20 rounded-full blur-2xl" />
-        <CheckCircle2 className="w-16 h-16 text-quantum-accent relative z-10" />
+        {incomplete
+          ? <AlertTriangle className="w-16 h-16 text-quantum-gold relative z-10" />
+          : <CheckCircle2 className="w-16 h-16 text-quantum-accent relative z-10" />}
       </div>
       <div>
-        <h4 className="text-lg font-semibold text-quantum-fg mb-1">Ingestão Concluída</h4>
+        <h4 className="text-lg font-semibold text-quantum-fg mb-1">
+          {nothingSaved ? 'Nada foi gravado' : incomplete ? 'Importação incompleta' : 'Ingestão Concluída'}
+        </h4>
         <p className="text-xs text-quantum-fgMuted">
-          {stats.overlaps > 0
+          {incomplete
+            ? `${stats.invalid} ${stats.invalid === 1 ? 'linha não foi gravada' : 'linhas não foram gravadas'}. Confira o arquivo e importe de novo.`
+            : stats.overlaps > 0
             ? `${stats.overlaps} ${stats.overlaps === 1 ? 'linha ficou' : 'linhas ficaram'} sem importar por semelhança com o histórico.`
             : 'O cofre foi atualizado com sucesso.'}
         </p>

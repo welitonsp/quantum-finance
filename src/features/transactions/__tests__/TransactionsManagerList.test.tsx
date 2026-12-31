@@ -84,6 +84,27 @@ describe('TransactionsManager: lista, busca e conciliação', () => {
     await waitFor(() => expect(screen.queryByRole('button', { name: /^Apagar 1$/ })).not.toBeInTheDocument());
   });
 
+  it('trocar o período descarta a seleção: nada fora da tela pode ser excluído', async () => {
+    const onBatchDelete = vi.fn().mockResolvedValue(undefined);
+    const ui = (transactions: Transaction[], scopeKey: string) => (
+      <TransactionsManager uid="uid-test" transactions={transactions} loading={false} scopeKey={scopeKey}
+        onEdit={vi.fn()} onDeleteRequest={vi.fn()} onBatchDelete={onBatchDelete} categories={[]} />
+    );
+    const may = tx({ id: 'may', description: 'Compra de maio' });
+    const june = tx({ id: 'june', description: 'Compra de junho', date: '2026-06-01' });
+    const { rerender } = render(ui([may], '2026-5'));
+    fireEvent.click(screen.getByRole('button', { name: 'Selecionar movimentação Compra de maio' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Apagar 1' }));
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+
+    rerender(ui([june], '2026-6'));
+    await waitFor(() => expect(screen.queryByRole('button', { name: /^Apagar/ })).not.toBeInTheDocument());
+    // De volta a maio, a escolha e a pergunta também não reaparecem.
+    rerender(ui([may], '2026-5'));
+    expect(screen.queryByRole('button', { name: /^Apagar/ })).not.toBeInTheDocument();
+    expect(onBatchDelete).not.toHaveBeenCalled();
+  });
+
   it('oferece carregar mais páginas quando a busca não acha nada nos registros carregados', () => {
     const loadMore = vi.fn().mockResolvedValue(undefined);
     renderManager([tx({ description: 'Mercado fictício' })], {

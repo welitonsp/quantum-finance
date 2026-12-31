@@ -26,7 +26,7 @@ export function useAppLogic(
   update:     (id: string, data: Partial<Transaction>) => Promise<void>,
   add:        (data: Partial<Transaction>) => Promise<string>,
   remove:     (id: string) => Promise<void>,
-  removeBatch: (ids: string[]) => Promise<void>
+  removeBatch: (ids: string[], onSaved?: () => void) => Promise<void>
 ): UseAppLogicReturn {
   const modalState = useModalState();
 

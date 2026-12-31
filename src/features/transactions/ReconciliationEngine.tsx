@@ -9,7 +9,7 @@ import {
   Zap, ShieldCheck, ChevronRight, Sparkles,
 } from 'lucide-react';
 import type { Transaction } from '../../shared/types/transaction';
-import { getTransactionAbsCentavos, isIncome as checkIncome } from '../../utils/transactionUtils';
+import { getTransactionAbsCentavos, isIncome as checkIncome, isExpense as checkExpense } from '../../utils/transactionUtils';
 import { fromCentavos } from '../../shared/types/money';
 import { getCategoryBadgeClass, MUTED_CATEGORY_BADGE_CLASS } from '../../shared/lib/categoryStyles';
 
@@ -68,13 +68,27 @@ function parseISODate(raw: string | undefined): Date | null {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
-export function findMergeCandidate(tx: Transaction, existing: Transaction[]): MergeCandidateInfo {
-  if (!existing?.length) return null;
+/** Entrada nunca é a mesma coisa que saída, mesmo com valor e data iguais. */
+const isOpposite = (a: Transaction, b: Transaction): boolean =>
+  (checkIncome(a.type) && checkExpense(b.type)) || (checkExpense(a.type) && checkIncome(b.type));
+
+/**
+ * Lançamentos já gravados que podem ser esta linha do extrato, do mais provável
+ * para o menos: valor exato, mesmo tipo, data mais próxima e valor mais próximo.
+ * `taken` são os que outra linha do mesmo arquivo já conciliou.
+ */
+export function rankMergeCandidates(
+  tx: Transaction, existing: Transaction[], taken: ReadonlySet<string> = new Set(),
+): NonNullable<MergeCandidateInfo>[] {
+  if (!existing?.length) return [];
   const txDate  = parseISODate(tx.date);
   const txValue = getTransactionAbsCentavos(tx);
-  if (!txDate || !txValue) return null;
+  if (!txDate || !txValue) return [];
 
+  const found: NonNullable<MergeCandidateInfo>[] = [];
+  const seen = new Set<string>();
   for (const ex of existing) {
+    if (taken.has(ex.id) || seen.has(ex.id) || isOpposite(tx, ex)) continue;
     const exDate  = parseISODate(ex.date);
     if (!exDate) continue;
     const exValue = getTransactionAbsCentavos(ex);
@@ -89,10 +103,23 @@ export function findMergeCandidate(tx: Transaction, existing: Transaction[]): Me
       const confidenceLabel: 'Exato' | 'Alto' | 'Médio' =
         dayDiff === 0 && pctDiff === 0 ? 'Exato' :
         dayDiff <= 1                   ? 'Alto'  : 'Médio';
-      return { transaction: ex, dayDiff, pctDiff, confidenceLabel, reasons };
+      seen.add(ex.id);
+      found.push({ transaction: ex, dayDiff, pctDiff, confidenceLabel, reasons });
     }
   }
-  return null;
+  const sameType = (c: NonNullable<MergeCandidateInfo>) => (c.transaction.type === tx.type ? 0 : 1);
+  return found.sort((a, b) =>
+    Number(a.pctDiff !== 0) - Number(b.pctDiff !== 0)
+    || sameType(a) - sameType(b)
+    || a.dayDiff - b.dayDiff
+    || a.pctDiff - b.pctDiff
+    || a.transaction.id.localeCompare(b.transaction.id));
+}
+
+export function findMergeCandidate(
+  tx: Transaction, existing: Transaction[], taken?: ReadonlySet<string>,
+): MergeCandidateInfo {
+  return rankMergeCandidates(tx, existing, taken)[0] ?? null;
 }
 
 // ─── Animation variants ───────────────────────────────────────────────────────
@@ -216,13 +243,17 @@ export default function ReconciliationEngine({
     setIsDone(true);
   }, [queue]);
 
-  const mergeCandidate = useMemo(
-    () => {
-      const tx = queue[0] ?? null;
-      return tx ? findMergeCandidate(tx, existingTransactions) : null;
-    },
-    [queue, existingTransactions],
-  );
+  // Um lançamento já gravado responde por uma linha só: duas compras iguais no
+  // extrato são duas compras, e a segunda não pode sumir dentro da primeira.
+  const candidates = useMemo(() => {
+    const tx = queue[0] ?? null;
+    const taken = new Set(resolved.filter(r => r._reconciled).map(r => r.id));
+    return tx ? rankMergeCandidates(tx, existingTransactions, taken) : [];
+  }, [queue, existingTransactions, resolved]);
+  // Vale só para a linha em que foi escolhida; a próxima volta ao mais provável.
+  const [choice, setChoice] = useState<{ rowId: string; index: number }>({ rowId: '', index: 0 });
+  const choiceIndex = choice.rowId === queue[0]?.id ? choice.index : 0;
+  const mergeCandidate = candidates[choiceIndex] ?? null;
 
   const handleMerge = useCallback(() => {
     const tx = queue[0];
@@ -443,6 +474,18 @@ export default function ReconciliationEngine({
                         </span>
                       ))}
                     </div>
+                    {candidates.length > 1 && (
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs text-quantum-fgMuted">
+                        <span role="status">{`Há ${candidates.length} lançamentos parecidos. Este é o ${choiceIndex + 1}º.`}</span>
+                        <button
+                          type="button"
+                          onClick={() => setChoice({ rowId: card.id, index: (choiceIndex + 1) % candidates.length })}
+                          className="min-h-11 rounded-lg px-2 font-semibold text-quantum-accent hover:bg-quantum-accent/10"
+                        >
+                          Ver outro
+                        </button>
+                      </div>
+                    )}
                   </div>
                 ) : (
                   <div

@@ -304,6 +304,7 @@ export default function HistoryPage({
           {...(fullHistoryScope ? { fullHistoryScope } : {})}
           {...(outsidePeriod ? { outsidePeriod } : {})}
           {...(allTransactions ? { loadedTransactions: allTransactions } : {})}
+          scopeKey={`${JSON.stringify(period)}|${currentYear}-${currentMonth ?? ''}|${activeModule ?? ''}`}
           {...(cards ? { cards } : {})}
           {...(debts ? { debts } : {})}
         />

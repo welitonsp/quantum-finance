@@ -431,7 +431,11 @@ export const transactionRepoSupabase = {
         .update({ deleted_at: now })
         .in('id', ids)
         .is('deleted_at', null);
-      if (error) fail('transaction_delete_batch', error, 'Não foi possível excluir as transações.');
+      if (error) {
+        // Os blocos anteriores já entraram: a lista recarrega o que está no banco.
+        if (i > 0) notifyLocalWrite();
+        fail('transaction_delete_batch', error, 'Não foi possível excluir as transações.');
+      }
     }
     notifyLocalWrite();
   },
@@ -448,7 +452,11 @@ export const transactionRepoSupabase = {
     for (let i = 0; i < snapshot.length; i += CHUNK) {
       const ids = snapshot.slice(i, i + CHUNK).map(item => item.id);
       const { error } = await updateWithOrigin(ids, cols, 'bulk');
-      if (error) fail('transaction_bulk_update', error, 'Não foi possível atualizar as transações.');
+      if (error) {
+        // Os blocos anteriores já entraram: a lista recarrega o que está no banco.
+        if (i > 0) notifyLocalWrite();
+        fail('transaction_bulk_update', error, 'Não foi possível atualizar as transações.');
+      }
     }
     notifyLocalWrite();
   },

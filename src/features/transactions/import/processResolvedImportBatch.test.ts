@@ -14,6 +14,7 @@ vi.mock('../../../shared/lib/firebaseErrorHandling', () => ({
 }));
 
 import { processResolvedImportBatch } from './processResolvedImportBatch';
+import { mapTransactionRow } from '../../../shared/services/supabase/transactionRepoSupabase';
 import type { ParsedTransaction, ImportResult } from './importTypes';
 import type { Transaction } from '../../../shared/types/transaction';
 import type { Centavos } from '../../../shared/types/money';
@@ -316,4 +317,31 @@ it('conciliar com um lançamento já registrado grava a data sem depender do Fir
   const data = mockUpdateTxWithHistory.mock.calls[0]?.[2] as Partial<Transaction>;
   expect(data.reconciliationStatus).toBe('reconciled');
   expect(new Date(data.reconciledAt as string).toISOString()).toBe(data.reconciledAt);
+});
+
+describe('conciliar com o lançamento como ele vem do banco', () => {
+  const row = {
+    id: 'real-tx-1', user_id: 'u1', description: 'Compra Mercado', value_cents: 1500, type: 'saida', category: 'Outros',
+    date: '2026-01-10', account_id: 'conta-1', card_id: null, fit_id: null, source: 'manual', tags: [], is_recurring: false,
+    installment_group_id: null, installment_index: null, installment_count: null, installment_total_cents: null,
+    created_at: '2026-01-10T12:00:00Z', updated_at: '2026-01-10T12:00:00Z', deleted_at: null, notes: 'lembrete',
+  };
+  const saved = mapTransactionRow(row as unknown as Parameters<typeof mapTransactionRow>[0]);
+
+  it('grava a conciliação e só o que mudou, sem tratar a linha como inválida', async () => {
+    const result = await processResolvedImportBatch(
+      'u1', [{ ...saved, category: 'Lazer', _reconciled: true, _mergedWith: '__temp_1' } as unknown as ParsedTransaction], vi.fn(), [saved],
+    );
+
+    expect(result).toMatchObject({ reconciledCount: 1, invalidCount: 0 });
+    const data = mockUpdateTxWithHistory.mock.calls[0]![2] as Record<string, unknown>;
+    expect(Object.keys(data).sort()).toEqual(['category', 'reconciledAt', 'reconciledBy', 'reconciliationSource', 'reconciliationStatus']);
+  });
+
+  it('duas linhas no mesmo lançamento são recusadas antes de gravar', async () => {
+    const twice = { ...saved, _reconciled: true } as unknown as ParsedTransaction;
+
+    await expect(processResolvedImportBatch('u1', [twice, twice], vi.fn(), [saved])).rejects.toThrow('mesmo lançamento');
+    expect(mockUpdateTxWithHistory).not.toHaveBeenCalled();
+  });
 });

@@ -314,6 +314,7 @@ export function useTransactions(
               }
             }
             pendingIds.current.delete(op.itemId);
+            op.onSaved?.();
             break;
           case 'deleteBatch': {
             // Modelo A: always use WithHistory. Fetch orphan docs not in previousBatch.
@@ -330,6 +331,7 @@ export function useTransactions(
               await FirestoreService.deleteBatchTransactionsWithHistory(uid, allTx);
             }
             op.ids.forEach(id => pendingIds.current.delete(id));
+            op.onSaved?.();
             break;
           }
         }
@@ -540,13 +542,14 @@ export function useTransactions(
   }, [uid, enqueue]);
 
   // ── REMOVE — Optimistic + enqueue ─────────────────────────────────────────
-  const remove = useCallback(async (id: string): Promise<void> => {
+  const remove = useCallback(async (id: string, onSaved?: () => void): Promise<void> => {
     if (!uid || !id) throw new Error('[useTransactions][remove] UID ou ID ausente.');
 
     if (isTemp(id)) {
       // Cancela add pendente sem enfileirar delete
       pendingAdds.current.delete(id);
       setTransactions(prev => prev.filter(tx => tx.id !== id));
+      onSaved?.();
       return;
     }
 
@@ -557,7 +560,7 @@ export function useTransactions(
       return prev.filter(tx => tx.id !== id);
     });
 
-    enqueue({ type: 'delete', itemId: id, previous, retries: 0, nextRetryAt: 0 });
+    enqueue({ type: 'delete', itemId: id, previous, onSaved, retries: 0, nextRetryAt: 0 });
   }, [uid, enqueue]);
 
   // ── ADD BATCH — Optimistic UI + enqueue (1 processQueue trigger) ──────────
@@ -669,7 +672,7 @@ export function useTransactions(
   }, [uid, add]);
 
   // ── REMOVE BATCH — Optimistic + enqueue ───────────────────────────────────
-  const removeBatch = useCallback(async (ids: string[]): Promise<void> => {
+  const removeBatch = useCallback(async (ids: string[], onSaved?: () => void): Promise<void> => {
     if (!uid || !ids.length) return;
 
     const idSet   = new Set(ids);
@@ -689,7 +692,9 @@ export function useTransactions(
     });
 
     if (realIds.length > 0) {
-      enqueue({ type: 'deleteBatch', ids: realIds, previousBatch, retries: 0, nextRetryAt: 0 });
+      enqueue({ type: 'deleteBatch', ids: realIds, previousBatch, onSaved, retries: 0, nextRetryAt: 0 });
+    } else {
+      onSaved?.();
     }
   }, [uid, enqueue]);
 
