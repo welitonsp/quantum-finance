@@ -1,10 +1,14 @@
-import type { PayrollAmounts } from './payrollForecast';
+import type { PayrollAmounts, PayrollChange } from './payrollForecast';
 import { formatBRL } from '../../../shared/types/money';
 import type { AnnualResult } from './taxEngine';
+
+const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto',
+  'setembro', 'outubro', 'novembro', 'dezembro'] as const;
 
 export type ForecastBasis = {
   months: number;
   variable?: PayrollAmounts;
+  change?: PayrollChange;
   taxableIncomeCents: number;
   withholdingCents: number;
   officialPensionCents: number;
@@ -26,7 +30,13 @@ export function annualMemory(result: AnnualResult, pending: readonly string[], f
     ...(forecast ? [
       'Cenário de dezembro • ' + forecast.months + ' meses da ficha e ' + (12 - forecast.months) + ' projetados',
       'Por mês previsto — salário tributável ' + formatBRL(forecast.taxableIncomeCents)
-        + ', IR retido ' + formatBRL(forecast.withholdingCents) + ', previdência oficial ' + formatBRL(forecast.officialPensionCents),
+        + ', IR retido ' + formatBRL(forecast.withholdingCents) + ', previdência oficial ' + formatBRL(forecast.officialPensionCents)
+        + (forecast.change && forecast.change.fromMonth - 1 > forecast.months ? ' (até ' + MONTHS[forecast.change.fromMonth - 2] + ')' : ''),
+      ...(forecast.change ? [
+        'A partir de ' + MONTHS[forecast.change.fromMonth - 1] + ' — salário tributável ' + formatBRL(forecast.change.taxableIncomeCents)
+          + ', IR retido ' + formatBRL(forecast.change.withholdingCents)
+          + ', previdência oficial ' + formatBRL(forecast.change.officialPensionCents),
+      ] : []),
       ...(forecast.variable ? [
         'Extras futuros somados uma vez — renda ' + formatBRL(forecast.variable.taxableIncomeCents)
           + ', IR retido ' + formatBRL(forecast.variable.withholdingCents)

@@ -220,3 +220,28 @@ it('HT11 · mede por mês o efeito de atualizar a retenção junto com o salári
     });
   }
 });
+
+it('HT11 · aplica a mudança de salário só a partir do mês informado', () => {
+  const fixed = { taxableIncomeCents: 800_000, withholdingCents: 90_000, officialPensionCents: 70_000 };
+  const raise = { fromMonth: 10, taxableIncomeCents: 900_000, withholdingCents: 110_000, officialPensionCents: 80_000 };
+  const rows = Array.from({ length: 6 }, (_, i) => ({ ...fixed, month: i + 1 }));
+  // Julho a setembro no valor atual, outubro a dezembro no novo.
+  expect(projectPayroll(6, rows, fixed, undefined, raise)?.future).toEqual({
+    taxableIncomeCents: 3 * 800_000 + 3 * 900_000,
+    withholdingCents: 3 * 90_000 + 3 * 110_000,
+    officialPensionCents: 3 * 70_000 + 3 * 80_000,
+  });
+  // A partir do mês seguinte ao corte, o valor atual não se repete.
+  expect(projectPayroll(6, rows, fixed, undefined, { ...raise, fromMonth: 7 })?.future.taxableIncomeCents).toBe(5_400_000);
+  // Com extra e mudança, o extra entra uma vez.
+  const extra = { taxableIncomeCents: 200_000, withholdingCents: 20_000, officialPensionCents: 10_000 };
+  expect(projectPayroll(6, rows, fixed, extra, raise)?.future.taxableIncomeCents).toBe(5_300_000);
+  for (const fromMonth of [6, 5, 13, 0, 9.5]) {
+    expect(projectPayroll(6, rows, fixed, undefined, { ...raise, fromMonth })).toBeNull();
+  }
+  for (const invalid of [-1, 0.5, Number.MAX_SAFE_INTEGER]) {
+    expect(projectPayroll(6, rows, fixed, undefined, { ...raise, withholdingCents: invalid })).toBeNull();
+  }
+  const year = Array.from({ length: 12 }, (_, i) => ({ ...fixed, month: i + 1 }));
+  expect(projectPayroll(12, year, fixed, undefined, { ...raise, fromMonth: 12 })).toBeNull();
+});
