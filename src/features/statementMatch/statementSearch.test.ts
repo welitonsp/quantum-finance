@@ -44,6 +44,9 @@ describe('searchStatement', () => {
     answers({ transactions: { data: [row('1', 'PIX JOÃO'), row('2', 'PIX JAIR')], error: null } });
     expect((await searchStatement({ ...period, text: 'joao' })).map(r => r.id)).toEqual(['1']);
     expect(calls).toContainEqual(['ilike', 'description', '%J___%']);
+    answers({ transactions: { data: [row('3', 'PIX - JOÃO'), row('4', 'PIX DA JOANA')], error: null } });
+    expect((await searchStatement({ ...period, text: 'pix joao' })).map(r => r.id)).toEqual(['3']);
+    expect(calls).toContainEqual(['ilike', 'description', '%P_X%J___%']);
     await searchStatement({ ...period, text: '500,00' });
     expect(calls).toContainEqual(['gte', 'value_cents', 50_000]);
     expect(calls).toContainEqual(['lte', 'value_cents', 50_000]);

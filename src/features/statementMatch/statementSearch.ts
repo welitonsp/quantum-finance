@@ -95,8 +95,9 @@ export async function searchStatement({ from, until, text = '', minCents }: { fr
     .gte('date', from).lte('date', until);
   if (minCents !== undefined) query = query.gte('value_cents', minCents);
   if (range) query = query.gte('value_cents', range[0]).lte('value_cents', range[1]);
-  // `ilike` diferencia acento: a letra que pode ter um vira `_`, e o filtro abaixo confere o nome.
-  else if (words) query = query.ilike('description', `%${words.replace(/[AEIOUCN ]/g, '_')}%`);
+  // `ilike` diferencia acento: a letra que pode ter um vira `_`, o espaço
+  // vira `%` («PIX - JOÃO»), e o filtro abaixo confere o nome.
+  else if (words) query = query.ilike('description', `%${words.replace(/[AEIOUCN]/g, '_').replace(/ /g, '%')}%`);
   const { data, error } = await query.order('date', { ascending: false }).limit(SEARCH_LIMIT);
   if (error) throw checkFailed(error);
   const rows = ((data ?? []) as { id: string; description: string; date: string; value_cents: number | string }[])
