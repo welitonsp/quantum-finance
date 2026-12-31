@@ -1,0 +1,31 @@
+import { expect, test } from '../helpers/app';
+import { dismissOnboardingIfPresent } from '../helpers/onboarding';
+
+const SHOTS = process.env.QF_SHOTS;
+
+const SIZES = [
+  { name: 'celular', width: 390, height: 844 },
+  { name: 'notebook', width: 1366, height: 768 },
+  { name: 'computador', width: 1920, height: 1080 },
+];
+
+for (const size of SIZES) {
+  test(`o menu mostra a versão e abre as novidades (${size.name})`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await page.goto('/');
+    await dismissOnboardingIfPresent(page);
+
+    const published = await (await page.request.get('/version.json')).json() as { version: string };
+    if (size.width < 1024) await page.getByRole('button', { name: 'Abrir menu mobile' }).click();
+    const button = page.getByRole('button', { name: `Versão ${published.version}, ver novidades` });
+    await expect(button).toBeInViewport();
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/menu-${size.name}.png` });
+    await button.click();
+
+    const dialog = page.getByRole('dialog', { name: 'Configurações' });
+    await expect(dialog.getByTestId('app-version')).toHaveText(published.version);
+    await expect(dialog.getByText('É a mais recente')).toBeVisible();
+    await expect.poll(() => dialog.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/novidades-${size.name}.png` });
+  });
+}
