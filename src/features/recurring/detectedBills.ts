@@ -215,7 +215,7 @@ export function detectRecurringBills(transactions: readonly BillInput[], today: 
 // ─── Levar para Contas a pagar ──────────────────────────────────────────────
 
 type TaskLike = Pick<RecurringTask, 'description'>
-  & Partial<Pick<RecurringTask, 'active' | 'type' | 'category' | 'frequency' | 'endDate' | 'value' | 'value_cents'>>;
+  & Partial<Pick<RecurringTask, 'active' | 'type' | 'category' | 'frequency' | 'startDate' | 'endDate' | 'value' | 'value_cents'>>;
 
 /** Palavras que o banco põe antes do nome: Pix, QR Code, débito automático. */
 const BANK_WORDS = new Set(['pix', 'qrs', 'qr', 'code', 'transf', 'da', 'deb', 'aut', 'debito', 'automatico', 'pag', 'pagto', 'pgto', 'pagamento', 'boleto', 'conta', 'fatura', 'int', 'enviado']);
@@ -231,9 +231,10 @@ export function billName(label: string): string {
 
 type TrackableBill = Pick<DetectedBill, 'key' | 'label'> & Partial<Pick<DetectedBill, 'category' | 'typicalCents' | 'lastCents' | 'lastDate'>>;
 
-/** Conta mensal de saída que ainda valia no último pagamento achado. */
+/** Conta mensal de saída que ainda valia no último pagamento achado (a que não repete começa e acaba no mesmo dia). */
 const isLiveMonthly = (bill: TrackableBill, task: TaskLike) =>
   task.type !== 'entrada' && task.type !== 'receita' && task.frequency !== 'anual'
+  && !(task.endDate && task.endDate === task.startDate)
   && !(task.endDate && bill.lastDate && task.endDate <= bill.lastDate);
 
 function sameName(bill: TrackableBill, task: TaskLike): boolean {

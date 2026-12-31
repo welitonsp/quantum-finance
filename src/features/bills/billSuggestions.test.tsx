@@ -85,9 +85,10 @@ describe('conta já cadastrada com outro nome', () => {
     expect(left([task({ ...same, description: 'Escola' })])).toHaveLength(1);
     expect(left([task({ ...same, id: 'a', description: 'Escola A' }), task({ ...same, id: 'b', description: 'Escola B' })])).toEqual([]);
   });
-  it('conta anual, encerrada ou pausada não cobre a mensal', () => {
+  it('conta anual, avulsa, encerrada ou pausada não cobre a mensal', () => {
     const same = { description: 'Escola', category: 'Mensalidade escolar', value: 900 };
     expect(isBillTracked(pay!, [task({ ...same, frequency: 'anual' })])).toBe(false);
+    expect(isBillTracked(pay!, [task({ ...same, startDate: '2027-01-15', endDate: '2027-01-15' })])).toBe(false);
     expect(isBillTracked(pay!, [task({ ...same, endDate: '2026-06-30' })])).toBe(false);
     expect(isBillTracked(pay!, [task({ ...same, active: false })])).toBe(false);
   });
