@@ -17,7 +17,7 @@ const ROW = {
 const PAY = { valueCents: 50_000 as Centavos, paidOn: '2026-12-21', accountId: 'cc' };
 
 beforeEach(() => {
-  rpc.mockReset().mockImplementation(async (name: string) => ({ data: name === 'my_bills' ? [ROW] : null, error: null }));
+  rpc.mockReset().mockImplementation(async (name: string) => ({ data: name === 'my_bills' ? [ROW] : null, count: name === 'my_bills' ? 1 : null, error: null }));
   from.mockReset();
 });
 
@@ -44,7 +44,7 @@ describe('useBills', () => {
   });
 
   it('parcela de dívida é paga e desfeita pelas funções da dívida', async () => {
-    rpc.mockImplementation(async (name: string) => ({ data: name === 'my_bills' ? [{ ...ROW, kind: 'divida', ref_id: 'divida-1' }] : null, error: null }));
+    rpc.mockImplementation(async (name: string) => ({ data: name === 'my_bills' ? [{ ...ROW, kind: 'divida', ref_id: 'divida-1' }] : null, count: name === 'my_bills' ? 1 : null, error: null }));
     const result = await open();
     const bill = result.current.bills[0]!;
     await act(() => result.current.pay(bill, PAY));
@@ -62,6 +62,39 @@ describe('useBills', () => {
     await expect(result.current.pay(bill, PAY)).rejects.toThrow('Não foi possível registrar o pagamento.');
     rpc.mockResolvedValueOnce({ data: null, error: { message: 'x' } });
     await expect(result.current.undo(bill)).rejects.toThrow('Não foi possível desfazer o pagamento.');
+  });
+
+  it('rejeita uma lista truncada sem apagar a última leitura', async () => {
+    const result = await open();
+    rpc.mockResolvedValue({ data: [], count: 2, error: null });
+    await act(() => result.current.refresh());
+    expect(result.current.failed).toBe(true);
+    expect(result.current.bills).toHaveLength(1);
+    expect(rpc).toHaveBeenCalledWith('my_bills', {}, { count: 'exact' });
+  });
+
+  it('suspende a confirmação durante recarga e aceita somente a resposta mais recente', async () => {
+    const result = await open();
+    let resolveOld!: (value: unknown) => void;
+    rpc.mockImplementationOnce(() => new Promise(resolve => { resolveOld = resolve; }));
+    let old!: Promise<void>;
+    await act(async () => { old = result.current.refresh(); });
+    expect(result.current.loading).toBe(true);
+    rpc.mockResolvedValueOnce({ data: [], count: 0, error: null });
+    await act(() => result.current.refresh());
+    expect(result.current.loading).toBe(false);
+    expect(result.current.bills).toEqual([]);
+    await act(async () => { resolveOld({ data: [ROW], count: 1, error: null }); await old; });
+    expect(result.current.bills).toEqual([]);
+  });
+
+  it('não aceita ocorrências repetidas nem uma contagem ausente', async () => {
+    const result = await open();
+    for (const count of [null, 2]) {
+      rpc.mockResolvedValueOnce({ data: count === null ? [ROW] : [ROW, ROW], count, error: null });
+      await act(() => result.current.refresh());
+      expect(result.current.failed).toBe(true);
+    }
   });
 
   it('falha ao reler mantém a última lista e avisa', async () => {
