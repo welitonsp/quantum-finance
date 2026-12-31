@@ -76,7 +76,7 @@ export function parseHousingStatement(pages: readonly (readonly PdfCell[])[]): H
   const overdue = openRows.filter(r => r.dueOn < asOf);
   const next = openRows.find(r => r.dueOn >= asOf) ?? fail();
 
-  const rate = new Decimal(beside('TAXA DE JUROS CONTRATUAL NOMINAL', /^\d{1,2}(?:,\d+)?%$/).replace('%', '').replace(',', '.')).div(1200);
+  const rate = new Decimal(beside('TAXA DE JUROS CONTRATUAL NOMINAL', /^\d{1,2}(?:,\d+)?%$/).slice(0, -1).replace(',', '.')).div(1200);
   const perMonth = new Decimal(balanceCents).div(left || 1);
   // A prestação tem de ser o saldo dividido pelas que faltam, mais os juros, com folga para a correção.
   const expected = perMonth.plus(rate.times(balanceCents)).plus(next.insuranceCents);
