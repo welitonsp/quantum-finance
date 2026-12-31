@@ -10,7 +10,7 @@ import { formatCurrency } from '../../utils/formatters';
 import { todayLocalISO } from '../../shared/lib/txDate';
 import { ModuleSection, modulePrimaryButton, moduleSecondaryButton } from '../../shared/components/ui/ModuleLayout';
 import { readHidden, writeHidden } from './hiddenBills';
-import { billToTask, daysInMonth, detectRecurringBills, trackingTask, type BillStatus, type DetectedBill } from './detectedBills';
+import { billToTask, daysInMonth, detectRecurringBills, trackedBills, type BillStatus, type DetectedBill } from './detectedBills';
 
 const WEEKDAYS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
 const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
@@ -48,6 +48,7 @@ interface Tracked { bill: DetectedBill; id?: string; undone: boolean }
 
 export default function DetectedBillsPanel({ transactions, today = todayLocalISO(), existingTasks = [], onTrack, onUntrack }: Props) {
   const result = useMemo(() => detectRecurringBills(transactions, today), [transactions, today]);
+  const trackedBy = useMemo(() => trackedBills(result.bills, existingTasks), [result, existingTasks]);
   const [hidden, setHidden] = useState<string[]>(readHidden);
   const [showHidden, setShowHidden] = useState(false);
   const [selectedDay, setSelectedDay] = useState<number | null>(null);
@@ -214,7 +215,7 @@ export default function DetectedBillsPanel({ transactions, today = todayLocalISO
       <ul className="divide-y divide-quantum-border rounded-lg border border-quantum-border bg-quantum-bg" data-testid="contas-detectadas-lista">
         {list.map(bill => {
           const isHidden = hidden.includes(bill.key);
-          const tracked = trackingTask(bill, existingTasks);
+          const tracked = trackedBy.get(bill.key);
           return (
             <li key={bill.key} className={`flex items-start gap-3 px-3 py-3 ${isHidden ? 'opacity-60' : ''}`}>
               <span className="mt-0.5 w-12 shrink-0 rounded-md border border-quantum-border bg-quantum-card py-1 text-center text-xs text-quantum-fgMuted">

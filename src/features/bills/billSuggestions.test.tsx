@@ -77,6 +77,14 @@ describe('conta já cadastrada com outro nome', () => {
     expect(isBillTracked(pay!, [task({ description: 'Escola', category: 'Mensalidade escolar', value: 800 })])).toBe(false);
     expect(isBillTracked(pay!, [task({ description: 'Escola', category: 'Educação', value: 900 })])).toBe(false);
   });
+  it('duas contas de mesmo valor e categoria não ficam cobertas por um cadastro só', () => {
+    const twin = monthly('PIX QRS SICRANO', 'Mensalidade escolar', every(27, 90_000));
+    const same = { category: 'Mensalidade escolar', value: 900 };
+    const left = (tasks: RecurringTask[]) => ask({ transactions: [...school, ...twin], tasks });
+    expect(left([task({ ...same, description: 'Escola do Fulano' })])).toEqual(['Sicrano']);
+    expect(left([task({ ...same, description: 'Escola' })])).toHaveLength(1);
+    expect(left([task({ ...same, id: 'a', description: 'Escola A' }), task({ ...same, id: 'b', description: 'Escola B' })])).toEqual([]);
+  });
   it('conta anual, encerrada ou pausada não cobre a mensal', () => {
     const same = { description: 'Escola', category: 'Mensalidade escolar', value: 900 };
     expect(isBillTracked(pay!, [task({ ...same, frequency: 'anual' })])).toBe(false);

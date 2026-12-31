@@ -6,7 +6,7 @@ import type { Debt } from '../../hooks/useDebts';
 import { debtInstallment, installmentTolerance } from '../../lib/debtMath';
 import { catalogCategory } from '../../shared/data/categoryCatalog';
 import type { RecurringTask, Transaction } from '../../shared/types/transaction';
-import { detectRecurringBills, isBillTracked, type DetectedBill } from '../recurring/detectedBills';
+import { detectRecurringBills, trackedBills, type DetectedBill } from '../recurring/detectedBills';
 
 export interface UnregisteredInput {
   today: string;
@@ -27,8 +27,10 @@ const FIXED_SLACK_CENTS = 100;
 
 export function unregisteredBills({ today, tasks, debts, transactions, hiddenKeys }: UnregisteredInput): UnregisteredBill[] {
   const hidden = new Set(hiddenKeys);
-  const bills = detectRecurringBills(transactions.filter(tx => !tx.cardId && !tx.installmentGroupId), today).bills
-    .filter(bill => !bill.cardInvoice && !hidden.has(bill.key) && !isBillTracked(bill, tasks));
+  const found = detectRecurringBills(transactions.filter(tx => !tx.cardId && !tx.installmentGroupId), today).bills
+    .filter(bill => !bill.cardInvoice);
+  const tracked = trackedBills(found, tasks);
+  const bills = found.filter(bill => !hidden.has(bill.key) && !tracked.has(bill.key));
   // Cada dívida fica só com o pagamento de valor mais próximo da parcela: uma conta
   // de R$ 240 não some por causa de uma parcela de R$ 250.
   const paidDebts = new Map<string, Debt>();

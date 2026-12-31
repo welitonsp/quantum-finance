@@ -229,35 +229,53 @@ export function billName(label: string): string {
   return parts.map(p => p.charAt(0).toUpperCase() + p.slice(1).toLowerCase()).join(' ');
 }
 
-/**
- * A conta ativa que já cobre a achada no extrato. Vale o nome igual ou, numa conta
- * mensal que não acabou, o nome achado dentro do cadastrado ("Claro" em "Combo Claro")
- * ou a mesma categoria com exatamente o mesmo valor ("Escola" paga a "PIX QRS FULANO").
- */
-export function trackingTask<T extends TaskLike>(
-  bill: Pick<DetectedBill, 'key' | 'label'> & Partial<Pick<DetectedBill, 'category' | 'typicalCents' | 'lastCents' | 'lastDate'>>,
-  tasks: readonly T[],
-): T | undefined {
-  const label = normalizeCategoryText(bill.label);
+type TrackableBill = Pick<DetectedBill, 'key' | 'label'> & Partial<Pick<DetectedBill, 'category' | 'typicalCents' | 'lastCents' | 'lastDate'>>;
+
+/** Conta mensal de saída que ainda valia no último pagamento achado. */
+const isLiveMonthly = (bill: TrackableBill, task: TaskLike) =>
+  task.type !== 'entrada' && task.type !== 'receita' && task.frequency !== 'anual'
+  && !(task.endDate && bill.lastDate && task.endDate <= bill.lastDate);
+
+function sameName(bill: TrackableBill, task: TaskLike): boolean {
+  const name = normalizeCategoryText(task.description ?? '');
+  if (name !== '' && (name === bill.key || name === normalizeCategoryText(bill.label))) return true;
   const nameWords = words(billName(bill.label));
-  return tasks.find(task => {
-    if (task.active === false) return false;
-    const name = normalizeCategoryText(task.description ?? '');
-    if (name !== '' && (name === bill.key || name === label)) return true;
-    if (task.type === 'entrada' || task.type === 'receita' || task.frequency === 'anual') return false;
-    if (task.endDate && bill.lastDate && task.endDate <= bill.lastDate) return false;
-    const taskWords = new Set(words(task.description ?? ''));
-    if (nameWords.join('').length >= 4 && nameWords.every(w => taskWords.has(w))) return true;
-    if (!bill.category || bill.category === 'Diversos' || task.category !== bill.category) return false;
-    if (task.value === undefined) return false;
-    const cents: number = recurringCents({ value: task.value, ...(task.value_cents !== undefined ? { value_cents: task.value_cents } : {}) });
-    return cents > 0 && (cents === bill.typicalCents || cents === bill.lastCents);
-  });
+  const taskWords = new Set(words(task.description ?? ''));
+  return isLiveMonthly(bill, task) && nameWords.join('').length >= 4 && nameWords.every(w => taskWords.has(w));
 }
 
-/** Já existe uma conta ou despesa fixa ativa para esta conta achada. */
-export const isBillTracked = (bill: Parameters<typeof trackingTask>[0], tasks: readonly TaskLike[]): boolean =>
-  trackingTask(bill, tasks) !== undefined;
+function sameCategoryAndValue(bill: TrackableBill, task: TaskLike): boolean {
+  if (!isLiveMonthly(bill, task) || !bill.category || bill.category === 'Diversos' || task.category !== bill.category) return false;
+  if (task.value === undefined) return false;
+  const cents: number = recurringCents({ value: task.value, ...(task.value_cents !== undefined ? { value_cents: task.value_cents } : {}) });
+  return cents > 0 && (cents === bill.typicalCents || cents === bill.lastCents);
+}
+
+/**
+ * A conta ativa que já cobre cada uma das achadas no extrato (chave da achada → conta).
+ * Vale o nome igual ou contido no cadastrado ("Claro" em "Combo Claro") e, para as que
+ * sobram, a mesma categoria com exatamente o mesmo valor ("Escola" paga a "PIX QRS
+ * FULANO"). Pelo valor, cada conta cadastrada cobre uma só: duas escolas de mesmo preço
+ * são duas contas.
+ */
+export function trackedBills<T extends TaskLike>(bills: readonly TrackableBill[], tasks: readonly T[]): Map<string, T> {
+  const active = tasks.filter(task => task.active !== false);
+  const found = new Map<string, T>();
+  for (const bill of bills) {
+    const task = active.find(t => sameName(bill, t));
+    if (task) found.set(bill.key, task);
+  }
+  const used = new Set(found.values());
+  for (const bill of bills) {
+    if (found.has(bill.key)) continue;
+    const task = active.find(t => !used.has(t) && sameCategoryAndValue(bill, t));
+    if (task) { found.set(bill.key, task); used.add(task); }
+  }
+  return found;
+}
+
+/** Já existe uma conta ou despesa fixa ativa para esta conta achada, vista sozinha. */
+export const isBillTracked = (bill: TrackableBill, tasks: readonly TaskLike[]): boolean => trackedBills([bill], tasks).has(bill.key);
 
 /**
  * Conta de Contas a pagar para uma conta achada: todo mês, no dia típico, com
