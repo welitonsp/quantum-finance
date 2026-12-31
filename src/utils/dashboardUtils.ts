@@ -1,6 +1,6 @@
 import type { Transaction } from '../shared/types/transaction';
-import { addCentavos, type Centavos } from '../shared/types/money';
-import { budgetSpentCents } from './transactionUtils';
+import type { Centavos } from '../shared/types/money';
+import { categorySpend } from '../lib/budgetProjection';
 
 export const MONO = "'JetBrains Mono','Fira Code','SF Mono',ui-monospace,monospace";
 
@@ -92,10 +92,6 @@ export interface DashboardBudgetAlert {
   status: BudgetAlertStatus;
 }
 
-function normalizeCategory(category: string | undefined): string {
-  return (category ?? '').trim().toLowerCase();
-}
-
 function safeCentavos(value: Centavos | number | undefined): Centavos {
   if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) {
     return 0 as Centavos;
@@ -111,16 +107,7 @@ export function calculateBudgetAlerts(
   return budgets
     .map(budget => {
       const limitCents = safeCentavos(budget.limitCents ?? budget.targetAmountCents);
-      const budgetMonth = budget.month;
-      const budgetCategory = normalizeCategory(budget.category);
-
-      const spentCents = transactions.reduce((sum, tx) => {
-        if (tx.isDeleted === true) return sum;
-        if ((tx.date ?? '').slice(0, 7) !== budgetMonth) return sum;
-        if (normalizeCategory(tx.category) !== budgetCategory) return sum;
-
-        return addCentavos(sum, budgetSpentCents(tx));
-      }, 0 as Centavos);
+      const spentCents = categorySpend(transactions,budget.category,budget.month);
 
       const percentUsed = limitCents > 0 ? (spentCents / limitCents) * 100 : 0;
       const status: BudgetAlertStatus | null =

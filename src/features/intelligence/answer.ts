@@ -1,3 +1,4 @@
+import { categorySpend, budgetProjection } from '../../lib/budgetProjection';
 import type { Continuation, PurchaseReference } from './continuity';
 import { formatBRL as brl, type Centavos } from '../../shared/types/money';
 import { computeCashflowTimeline, firstNegativeDate } from '../../lib/cashflowTimeline';
@@ -191,17 +192,32 @@ export async function answer(q: Question, sources: Sources = records(q.uid,q.sig
     case 'market': {
       const limits = withCarryOver(await sources.budgets(),transactions,{currentMonth:month,historyComplete:true});
       const rows = limits.filter(b => b.month === periodKey).map(b => {
-        const spent = sum(transactions.filter(t => t.date.startsWith(periodKey+'-') && fold(t.category) === fold(b.category) && !t.isDeleted).map(budgetSpentCents));
+        const spent = categorySpend(transactions,b.category,periodKey);
         return { ...b, spent, left: b.limitCents-spent };
       }).sort((a,b) => a.left-b.left);
-      if (topic === 'budget') return rows.length ? join('Orçamentos de ' + dateBR(periodKey) + ' com menor margem, incluindo sobras aplicáveis.',
-        ...rows.slice(0,3).map(r => r.category + ' · ' + balance(r.left) + ' do limite de ' + brl(r.limitCents) + '.')) : 'Sem orçamentos em ' + dateBR(periodKey) + '.';
+      const forecast = (row: typeof rows[number]) => {
+        if (periodKey !== month) return undefined;
+        const p = budgetProjection(transactions,row.category,today,row.spent,true);
+        if (!p.wins) return undefined;
+        return row.category + ' · projeção de ' + brl(p.cents) + ' no fechamento. Pelo histórico, ' +
+          balance(row.limitCents - p.cents) + ' no orçamento. A estimativa pelo histórico errou menos que a média diária em ' +
+          p.wins + ' dos 3 meses testados.';
+      };
+      if (topic === 'budget') {
+        if (!rows.length) return 'Sem orçamentos em ' + dateBR(periodKey) + '.';
+        const focus = rows.slice(0,3);
+        return join('Orçamentos de ' + dateBR(periodKey) + ' com menor margem, incluindo sobras aplicáveis.',
+          ...focus.map(r => r.category + ' · ' + balance(r.left) + ' do limite de ' + brl(r.limitCents) + '.'),
+          focus.map(forecast).find(Boolean));
+      }
       if (periodKey !== month) return 'As listas abertas representam o mês atual. Selecione esse período para comparar com Alimentação.';
       const market = rows.find(r => fold(r.category) === fold(MARKET_BUDGET_CATEGORY));
       if (!market) return 'Ainda não há orçamento de Alimentação para este mês.';
       const m = summarizeMarketMonth({targetCents:market.limitCents,spentCents:market.spent},await sources.lists());
-      return 'Alimentação · teto de ' + brl(m.targetCents) + ', gasto de ' + brl(m.spentCents) + '. Com ' + brl(m.openListsCents) +
-        ' nas listas abertas, ' + balance(m.afterListsCents) + ' no orçamento. As listas são uma previsão, não uma saída do caixa.';
+      const estimate = forecast(market);
+      return join('Alimentação · teto de ' + brl(m.targetCents) + ', gasto de ' + brl(m.spentCents) + '. Com ' + brl(m.openListsCents) +
+        ' nas listas abertas, ' + balance(m.afterListsCents) + ' no orçamento. As listas são uma previsão, não uma saída do caixa.',
+        estimate && estimate + ' As listas não foram somadas à projeção para evitar duplicidade.');
     }
     case 'notes': {
       if (periodKey > month) return unavailable;

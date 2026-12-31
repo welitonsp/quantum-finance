@@ -129,3 +129,14 @@ describe('useBudgets — guarda de value_cents', () => {
     expect(result.current.insights[0]!.prevMonthSpentCents).toBe(0);
   });
 });
+
+it('reavalia a projeção sem mudar consumo nem limite quando a cobertura fica completa',()=>{
+  withBudgets([{ id:'b', category:'Alimentação', targetCents:100000, month:'2026-06', createdAt:1 }]);
+  const rows = ['2025-12','2026-01','2026-02','2026-03','2026-04','2026-05'].flatMap(m=>[
+    tx({date:m+'-02',value_cents:60000}),tx({date:m+'-23',value_cents:10000}),
+  ]).concat(tx({date:'2026-06-02',value_cents:60000}));
+  const { result,rerender } = renderHook((complete:boolean)=>useBudgets('u1',rows,{historyComplete:complete}),{initialProps:false});
+  expect(result.current.insights[0]).toMatchObject({projectedSpendCents:120000,status:'danger'});
+  rerender(true);
+  expect(result.current.insights[0]).toMatchObject({projectedSpendCents:70000,spentCents:60000,remainingCents:40000,projectionWins:3,status:'success'});
+});

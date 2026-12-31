@@ -120,3 +120,18 @@ it('mantém preço e cartão na comparação e recalcula os vencimentos',async()
     expect(continuation(text,ref)).toBeNull();
   expect(continuation('E em 6x?',null)).toBeNull();
 });
+
+it('explica a mesma projeção do orçamento sem somar a lista ao histórico',async()=>{
+  const transactions = ['06','07','08','09','10','11'].flatMap(m=>[
+    tx('2026-'+m+'-01',600),tx('2026-'+m+'-20',100),
+  ]).concat(tx('2026-12-01',600));
+  const budgets: Sources['budgets'] = async()=>[{id:'b',category:'Alimentação',period:'monthly',month:'2026-12',
+    targetAmount:1000,targetAmountCents:cents(1000),createdAt:0}];
+  const lists = vi.fn().mockResolvedValue([{status:'open',items:[{estimatedTotalCents:4000}]}]);
+  const answer = await ask('Meu orçamento',{transactions},{budgets});
+  expect(answer).toMatch(/700,00.*300,00.*3 dos 3/);
+  const market = await ask('Quanto posso gastar no mercado?',{transactions},{budgets,lists});
+  expect(market).toContain('360,00');
+  expect(market).toContain('700,00');
+  expect(market).not.toContain('740,00');
+});

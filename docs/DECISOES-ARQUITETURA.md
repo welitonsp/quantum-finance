@@ -19,6 +19,14 @@ A pergunta do usuário define quais fontes consultar. Hoje, Copiloto e conversa 
 | Avaliar patrimônio | Contas, bens, dívidas e faturas | Distinguir patrimônio de dinheiro disponível. Separar aportes do rendimento. |
 | Analisar renda | Folha, simulação de IR e etiquetas do extrato | Manter previsão tributária fora do caixa e distinguir MEI de benefícios pessoais. |
 
+### Projeção do orçamento por categoria
+
+O gasto real de Hoje, Orçamentos e chat usa a mesma função em `src/lib/budgetProjection.ts`. O módulo de Orçamentos e a consulta local comparam o ritmo diário com outra estimativa, que soma ao gasto registrado a mediana do que foi gasto após o mesmo dia nos três meses anteriores. Uma devolução futura nunca é presumida.
+
+Para escolher a estimativa, reconstituímos os três últimos meses encerrados. Cada teste usa o gasto até o dia de corte e os três meses anteriores àquele mês. A alternativa precisa ter erro absoluto menor em pelo menos dois testes e na soma dos três. Com histórico incompleto, seis meses sem cobertura contínua de consumo, datas incompatíveis ou lançamentos futuros na categoria, mantém-se o ritmo diário. Os testes usam os lançamentos disponíveis hoje, inclusive correções posteriores. O resultado retrospectivo não garante o próximo fechamento.
+
+A projeção pode alterar a prioridade de revisão do orçamento. Limites, saldos, gastos realizados e alertas de consumo real continuam independentes da estimativa. A seleção é recalculada localmente, sem gravar perfil ou consultar o provedor de IA.
+
 ### Limites e evolução
 
 - O contexto financeiro integrado é local. Consultas ao Supabase usam a sessão do titular sob demanda. Uma página truncada, uma falha ou uma fonte indisponível não pode ser interpretada como zero.
