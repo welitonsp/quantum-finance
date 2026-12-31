@@ -97,5 +97,7 @@ export function installUpdateCheck(doc: Document = document, sw: ServiceWorkerCo
     void sw.getRegistration().then(registration => registration?.update()).catch(() => undefined);
   };
   doc.addEventListener('visibilitychange', check);
+  // No computador, trocar de janela não muda a visibilidade: só o foco avisa a volta.
+  doc.defaultView?.addEventListener('focus', check);
   setInterval(check, UPDATE_CHECK_MS);
 }

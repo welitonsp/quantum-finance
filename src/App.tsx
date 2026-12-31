@@ -11,6 +11,7 @@ import type { DecisionContext } from './features/intelligence/decisions';
 import { usePrivacy } from './contexts/PrivacyContext';
 import { NavigationProvider, useNavigation } from './contexts/NavigationContext';
 import { useTransactions } from './hooks/useTransactions';
+import { useVersionNews } from './features/version/useVersionNews';
 import { useAutoLoadFullHistory, isAutoLoadPausedForE2E } from './hooks/useAutoLoadFullHistory';
 import { onlyReserveAccounts, reserveCents, useSpendingPower } from './hooks/useSpendingPower';
 import { useFinancialData } from './hooks/useFinancialData';
@@ -87,6 +88,7 @@ const PatrimonioPage    = lazy(() => import('./features/patrimonio/PatrimonioPag
 const InvestmentsPage   = lazy(() => import('./features/investments/InvestmentsPage'));
 const CopilotPage       = lazy(() => import('./features/copilot/CopilotPage'));
 const GovernancePage    = lazy(() => import('./features/governance/GovernancePage'));
+const VersionNewsCard   = lazy(() => import('./features/version/VersionNewsCard'));
 const CalendarPage      = lazy(() => import('./features/calendar/CalendarPage'));
 
 // ─── Quantum Loader ──────────────────────────────────────────────────────────
@@ -287,6 +289,8 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
 
   // Submódulo de Configurações a abrir (Governança leva direto a Categorias).
   const [settingsSection, setSettingsSection] = useState<SettingsSectionId | undefined>(undefined);
+  const { news: versionNews, markSeen: markVersionSeen } = useVersionNews();
+  const openVersionPanel = () => { markVersionSeen(); setSettingsSection('versao'); setIsSettingsOpen(true); };
   const closeSettings = () => { setIsSettingsOpen(false); setSettingsSection(undefined); };
 
   const { ruleOffer, setRuleOffer, saveTransaction, confirmRuleFromEdit, changeCardCategory } = useCategoryChanges({
@@ -399,7 +403,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
             setIsSettingsOpen={setIsSettingsOpen}
             handleLogout={handleLogout}
             onOpenCommandPalette={() => setIsCommandPaletteOpen(true)}
-            onOpenVersion={() => { setSettingsSection('versao'); setIsSettingsOpen(true); }}
+            onOpenVersion={openVersionPanel}
           />
         }
         header={
@@ -440,6 +444,11 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
           />
         }
       >
+        {versionNews && (
+          <Suspense fallback={null}>
+            <VersionNewsCard since={versionNews.since} onOpen={openVersionPanel} onDismiss={markVersionSeen} />
+          </Suspense>
+        )}
         {pageTabs && <TopTabs tabs={pageTabs} activeTab={tabPage} onTabChange={setCurrentPage} />}
         {tabPage === 'gemelo' && !privateWorkspaceTitle && <ProjectionSwitch page={currentPage} onChange={setCurrentPage} />}
         <ErrorBoundary label={pageGroupLabel(currentPage)} resetKey={currentPage}>
