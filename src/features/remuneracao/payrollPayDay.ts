@@ -27,11 +27,12 @@ function parsePref(text: string | null): PayrollPref {
   } catch { return {}; }
 }
 
-export function readPayrollPref(uid: string, label: string): PayrollPref {
+export function readPayrollPref(uid: string, label: string, migrateLegacy = true): PayrollPref {
   try {
     const key = payrollPrefKey(uid, label);
     const current = localStorage.getItem(key);
     if (current !== null) return parsePref(current);
+    if (!migrateLegacy) return {};
     // Chave antiga (nome da fonte em claro): move para a nova e apaga.
     const legacyKey = `${LEGACY_PREFIX}${label.toLowerCase()}`;
     const legacy = localStorage.getItem(legacyKey);

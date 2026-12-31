@@ -1,7 +1,7 @@
 import { ArrowUpRight, BrainCircuit, Cpu, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { usePrivacy } from '../../contexts/PrivacyContext';
-import { contracts } from '../planning/preventionEngine';
+import { priority } from '../intelligence/decisions';
 import { todayLocalISO } from '../../shared/lib/txDate';
 import type { RecurringTask, Transaction } from '../../shared/types/transaction';
 import { useInsightsEngine, type InsightsResult } from '../../hooks/useInsightsEngine';
@@ -127,8 +127,8 @@ function LeadFinding({ transactions, loading, error }: LocalData) {
   return text && <p className="mt-3 max-w-2xl text-lg font-semibold text-quantum-fg">{text}</p>;
 }
 
-export default function CopilotPage({ reviewTasks = [], localData, aiGranted, aiLoading, onOpenChat }: {
-  reviewTasks?: RecurringTask[];
+export default function CopilotPage({ reviewTasks, localData, aiGranted, aiLoading, onOpenChat }: {
+  reviewTasks?: RecurringTask[] | undefined;
   localData: LocalData;
   aiGranted: boolean;
   aiLoading: boolean;
@@ -137,8 +137,8 @@ export default function CopilotPage({ reviewTasks = [], localData, aiGranted, ai
   const { setCurrentPage } = useNavigation();
   const { isPrivacyMode } = usePrivacy();
   const today = todayLocalISO();
-  const review = !isPrivacyMode && reviewTasks.length && !localData.hasMore && !localData.loading && !localData.filtered && !localData.error
-    ? contracts(reviewTasks, localData.transactions, today).find(row => row.rise || (row.task.endDate && Date.parse(row.task.endDate) - Date.parse(today) <= 30 * 86400000))
+  const review = !isPrivacyMode && reviewTasks !== undefined && !localData.hasMore && !localData.loading && !localData.filtered && !localData.error
+    ? priority(reviewTasks, localData.transactions, today)
     : undefined;
 
   return (
@@ -174,10 +174,8 @@ export default function CopilotPage({ reviewTasks = [], localData, aiGranted, ai
         </p>
         {review && <button type="button" onClick={() => setCurrentPage('planning')}
           className="block w-full break-words rounded-xl border border-quantum-border p-4 text-left text-sm">
-          <strong>{review.task.description}</strong> · {review.rise
-            ? 'Possível aumento de ' + formatBRL(review.rise.now - review.rise.before) + ' entre cobranças mensais.'
-            : 'Vigência termina nos próximos 30 dias.'}
-          <span className="block text-quantum-accent">Conferir contrato no Planejamento</span>
+          <strong>{review.title}</strong> · {review.detail}
+          <span className="block text-quantum-accent">{review.destination === 'recurring' ? 'Conferir contrato no Planejamento' : 'Conferir gastos no Planejamento'}</span>
         </button>}
         <LocalInsights {...localData} />
       </section>

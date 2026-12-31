@@ -649,3 +649,23 @@ describe('AIAssistantChat — perguntas sobre contracheque ficam no aparelho', (
     expect(JSON.stringify({ ...localStorage, ...sessionStorage })).not.toMatch(/salário caiu|Líquido fictício/);
   });
 });
+
+it('cruza saldo e simulação na conversa sem enviar a pergunta nem propor lançamento', async () => {
+  vi.stubEnv('VITE_ENABLE_AGENT_ROUTER','true');
+  const power = { saldoCents:100000 as Centavos, pendingCommitmentsCents:20000 as Centavos, cardInvoiceCents:15000 as Centavos, availableCents:65000 as Centavos };
+  const context = { today:'2026-12-15',transactions:[],accounts:[],tasks:[],cards:[],debts:[],assetsCents:null,invoices:null,cash:null };
+  const props = { uid:'test-local',transactions:[],balances:null,spendingPower:power,decisionContext:context,isOpen:true,onClose:vi.fn() };
+  const { container,rerender } = render(<AIAssistantChat {...props} historyCoverage="complete" />);
+  sendMessage(container,'Posso comprar por R$ 500 à vista?');
+  expect(await screen.findByText(/sobrariam.*150,00/, {}, { timeout: 4000 })).toBeVisible();
+  sendMessage(container,'E se eu parcelar em 6x?');
+  expect(await screen.findByText(/Não há cartão ativo/)).toBeVisible();
+  rerender(<AIAssistantChat {...props} historyCoverage="partial" />);
+  expect(screen.queryByText(/sobrariam/)).toBeNull();
+  sendMessage(container,'Posso comprar por R$ 500 à vista?');
+  expect(screen.queryByText(/sobrariam/)).toBeNull();
+  expect(h.adviceMock).not.toHaveBeenCalled();
+  expect(h.classifyMock).not.toHaveBeenCalled();
+  expect(h.runActionMock).not.toHaveBeenCalled();
+  expect(new ConversationMemory('test-local').getHistory()).toEqual([]);
+});

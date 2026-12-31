@@ -140,3 +140,17 @@ describe('DailyBriefingCard — resultado do mês', () => {
     expect(screen.queryByText('Briefing de Hoje')).not.toBeInTheDocument();
   });
 });
+
+it('prioriza a revisão do contrato sem ocultar o déficit nem criar uma quarta linha', () => {
+  vi.useFakeTimers({toFake:['Date']});
+  try {
+    vi.setSystemTime(new Date(2026,11,15,12));
+    const {container} = render(<DailyBriefingCard currentMonth="2026-12" forecastStatus="ready"
+      transactions={[tx('a','entrada',500,'2026-12-01'),tx('b','saida',2000,'2026-12-02')]}
+      accounts={[]} budgets={[]} cardOpenInvoicesCents={0 as Centavos}
+      tasks={[{id:'a',active:true,description:'Seguro',dueDay:4,category:'Casa',value:130,endDate:'2026-12-25'}]} />);
+    expect(screen.getByText('Revisar Seguro')).toBeVisible();
+    expect(screen.getByText('Gasto acima da receita do mês')).toBeVisible();
+    expect(container.querySelectorAll('.border-l-2').length).toBeLessThanOrEqual(3);
+  } finally { vi.useRealTimers(); }
+});
