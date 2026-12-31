@@ -33,7 +33,7 @@ export interface TarifaDetectada {
   ultimoValorCents: Centavos;
   /** Total cobrado no período analisado */
   totalCobradoCents: Centavos;
-  /** Projeção anual com base na frequência e valor médio */
+  /** O que foi cobrado no período, levado a 12 meses. */
   projecaoAnualCents: Centavos;
   /** Nível de risco: alto = tarifa quase certa, medio = suspeito, baixo = possível */
   risco: TarifaRisco;
@@ -58,7 +58,7 @@ const KEYWORDS_ALTO_RISCO = [
   'seguro prestamista', 'seguro saldo', 'seguro cartao',
   'cobrança bancária', 'cobranca bancaria',
   'taxa adm', 'taxa administração', 'taxa administracao',
-  'iof', 'juros', 'encargo', 'mora', 'cheque especial', 'limite da conta',
+  'iof', 'juros', 'encargo', 'mora ', 'cheque especial', 'limite da conta',
   'rotativo', 'cpmf', 'ted banco',
 ];
 
@@ -67,7 +67,7 @@ const KEYWORDS_ALTO_RISCO = [
  * R$ 300 é exatamente o que o usuário mais precisa ver. Para esses, o teto de
  * valor não vale.
  */
-const KEYWORDS_SEM_TETO = ['iof', 'juros', 'encargo', 'mora', 'cheque especial', 'limite da conta', 'rotativo'];
+const KEYWORDS_SEM_TETO = ['iof', 'juros', 'encargo', 'mora ', 'cheque especial', 'limite da conta', 'rotativo'];
 
 const KEYWORDS_MEDIO_RISCO = [
   'seguro', 'proteção', 'protecao', 'cobertura',
@@ -128,9 +128,11 @@ function canonicalCents(tx: Transaction): Centavos {
 }
 
 function contemKeyword(desc: string, keywords: string[]): boolean {
-  // espaço nas pontas: "tar " casa com "TAR PACOTE" mas não com "guitarra"
+  // Começo de palavra: "tar" casa com "TAR PACOTE" e não com "guitarra", "mora" não casa
+  // com "amora", e "encargo" ainda casa com "encargos". "tar " e "mora " pedem a palavra
+  // inteira ("mora" não é "moradia").
   const padded = ` ${desc} `;
-  return keywords.some((kw) => padded.includes(kw.startsWith(' ') || kw.endsWith(' ') ? ` ${kw.trim()} ` : kw));
+  return keywords.some((kw) => padded.includes(` ${kw.trimStart()}`));
 }
 
 function categoriaNorm(tx: Transaction): string {
@@ -204,7 +206,8 @@ export function detectarTarifas(
     (tx) =>
       !tx.isDeleted &&
       (tx.type === 'saida' || tx.type === 'despesa') &&
-      getYearMonth(tx.date) >= limite,
+      // o mês de hoje conta: 12 meses são este e os 11 anteriores
+      getYearMonth(tx.date) > limite,
   );
 
   // Agrupa por descrição normalizada
@@ -249,21 +252,21 @@ export function detectarTarifas(
     if (!norm) continue;
 
     const termoForte = contemKeyword(norm, KEYWORDS_ALTO_RISCO);
-    // padaria, Uber, iFood: consumo repetido não é tarifa
-    if (grupo.soConsumo && !termoForte && !grupo.categoriaTarifa) continue;
+    // Repetir todo mês não faz de uma compra uma tarifa: sem termo de cobrança bancária
+    // nem a categoria, fica fora. No consumo (padaria, Uber) só vale o termo forte.
+    const termoSuspeito = !grupo.soConsumo && contemKeyword(norm, KEYWORDS_MEDIO_RISCO);
+    if (!grupo.categoriaTarifa && !termoForte && !termoSuspeito) continue;
     // acima de R$ 80 só entram juros/IOF/encargos ou o que já está na categoria
     const semTeto = grupo.categoriaTarifa || contemKeyword(norm, KEYWORDS_SEM_TETO);
     if (grupo.ultimoValorCents > LIMIAR_TARIFA_CENTS && !semTeto) continue;
 
     const { risco, razoes } = classificarRisco(norm, frequencia, grupo.ultimoValorCents, grupo.categoriaTarifa);
 
-    // Projeção anual: valor médio × 12 meses
-    const valorMedioCents = new Decimal(grupo.totalCents)
-      .dividedBy(frequencia)
-      .toDecimalPlaces(0, Decimal.ROUND_HALF_UP)
-      .toNumber() as Centavos;
-    const projecaoAnualCents = new Decimal(valorMedioCents)
+    // Custo por ano = o que foi cobrado de verdade no período, levado a 12 meses. Média
+    // por mês em que apareceu × 12 cobraria todo mês o que só veio duas vezes no ano.
+    const projecaoAnualCents = new Decimal(grupo.totalCents)
       .times(12)
+      .dividedBy(janelaMeses)
       .toDecimalPlaces(0, Decimal.ROUND_HALF_UP)
       .toNumber() as Centavos;
 

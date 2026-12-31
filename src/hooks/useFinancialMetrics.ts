@@ -12,6 +12,8 @@ import type { Transaction, Account } from '../shared/types/transaction';
 import { fromCentavos, type Centavos } from '../shared/types/money';
 import { getTransactionCentavos, isCardPixBridge, isCardRefund, isInvoicePayment, isInvestmentMovement } from '../utils/transactionUtils';
 import { parseTxDate } from '../shared/lib/txDate';
+import { isEssentialCost, isFixedCost, type GroupLookup } from '../lib/costNature';
+import { categoryGroupLookup, type GroupedCategoryLike } from '../shared/data/categoryCatalog';
 
 // ─── Public types ─────────────────────────────────────────────────────────────
 
@@ -45,28 +47,8 @@ interface UseFinancialMetricsReturn {
 
 // ─── Pure helpers ─────────────────────────────────────────────────────────────
 
-const FIXED_CATEGORIES = new Set([
-  'moradia', 'assinaturas', 'educação', 'impostos',
-  'impostos/taxas', 'saúde',
-]);
-
-/**
- * Custo de vida essencial para a reserva de emergência: o que continua sendo
- * pago se a renda parar. Inclui o dia a dia (alimentação, transporte), não só
- * os contratos fixos.
- */
-const ESSENTIAL_CATEGORIES = new Set([
-  'moradia', 'alimentação', 'mercado', 'transporte', 'saúde', 'educação',
-  'impostos', 'impostos/taxas', 'contas da casa', 'contas',
-]);
-
 /** Meses completos antes do mês de referência usados na média do custo essencial. */
 const ESSENTIAL_WINDOW_MONTHS = 3;
-
-function isEssentialCategory(category: string | undefined): boolean {
-  if (!category) return false;
-  return ESSENTIAL_CATEGORIES.has(category.toLowerCase());
-}
 
 /** Chave YYYY-MM de uma transação (null se a data for inválida). */
 function txMonthKey(tx: Transaction): string | null {
@@ -104,6 +86,7 @@ export function computeEssentialMonthlyCents(
   transactions: Transaction[],
   currentMonth?: number,
   currentYear?: number,
+  groupOf?: GroupLookup,
 ): Decimal {
   const essentialByMonth = new Map<string, Decimal>();
   const activeMonths = new Set<string>();
@@ -112,7 +95,7 @@ export function computeEssentialMonthlyCents(
     if (!key) continue;
     activeMonths.add(key);
     const refund = isCardRefund(tx);
-    if ((!refund && !isExpense(tx.type)) || isInvoicePayment(tx) || isCardPixBridge(tx) || !isEssentialCategory(tx.category)) continue;
+    if ((!refund && !isExpense(tx.type)) || isInvoicePayment(tx) || isCardPixBridge(tx) || !isEssentialCost(tx.category, groupOf)) continue;
     const cents = Number(getTxCentavos(tx));
     if (!Number.isFinite(cents)) continue;
     essentialByMonth.set(key, (essentialByMonth.get(key) ?? new Decimal(0)).plus(refund ? -Math.abs(cents) : Math.abs(cents)));
@@ -134,11 +117,6 @@ export function computeEssentialMonthlyCents(
   let total = new Decimal(0);
   for (const k of window) total = total.plus(essentialByMonth.get(k) ?? 0);
   return total.dividedBy(window.length);
-}
-
-function isFixedCategory(category: string | undefined): boolean {
-  if (!category) return false;
-  return FIXED_CATEGORIES.has(category.toLowerCase());
 }
 
 function isIncome(type: string | undefined): boolean {
@@ -200,6 +178,8 @@ export function computeFinancialMetrics(
    * nunca na reserva nem em `ativosCents`, que são dinheiro disponível.
    */
   assetsCents = 0,
+  /** Grupo de cada categoria, com as criadas pela pessoa. Sem ele, só as padrão. */
+  groupOf?: GroupLookup,
 ): FinancialMetrics {
   // ── 1. Receitas, despesas e custos fixos das transações ────────────────
   let receita = new Decimal(0);
@@ -222,7 +202,7 @@ export function computeFinancialMetrics(
       receita = receita.plus(val);
     } else if (refund || (isExpense(tx.type) && !isInvoicePayment(tx))) {
       despesa = despesa.plus(val);
-      if (isFixedCategory(tx.category)) {
+      if (isFixedCost(tx.category, groupOf)) {
         custoFixoMensal = custoFixoMensal.plus(val);
       }
     }
@@ -296,6 +276,7 @@ export function computeFinancialMetrics(
     transactions,
     reserveReference?.month ?? currentMonth,
     reserveReference?.year ?? currentYear,
+    groupOf,
   );
   const reservaMeses = custoEssencial.greaterThan(0)
     ? Decimal.max(ativos, 0).dividedBy(custoEssencial)
@@ -313,7 +294,8 @@ export function computeFinancialMetrics(
     taxaPoupanca:      taxaPoupanca.toDecimalPlaces(2).toNumber(),
     endividamento:     endividamento.toDecimalPlaces(2).toNumber(),
     comprometimento:   comprometimento.toDecimalPlaces(2).toNumber(),
-    reservaMeses:      reservaMeses.toDecimalPlaces(1).toNumber(),
+    // Para baixo, como no simulador da reserva: 1,15 mês guardado não é 1,2.
+    reservaMeses:      reservaMeses.toDecimalPlaces(1, Decimal.ROUND_DOWN).toNumber(),
   };
 }
 
@@ -337,7 +319,9 @@ export function useFinancialMetrics(
   cardOpenInvoicesCents?: number,
   debtsRemainingCents?: number,
   assetsCents = 0,
+  categories?: ReadonlyArray<GroupedCategoryLike>,
 ): UseFinancialMetricsReturn {
+  const groupOf = useMemo(() => categoryGroupLookup(categories ?? []), [categories]);
   // Mês civil de hoje: base da reserva, que não muda com o mês visto no topo.
   const now = new Date();
   const todayMonth = now.getMonth() + 1;
@@ -354,12 +338,13 @@ export function useFinancialMetrics(
         transactions ?? [], accounts, currentMonth, currentYear, cardOpenInvoicesCents, debtsRemainingCents,
         { month: todayMonth, year: todayYear },
         assetsCents,
+        groupOf,
       );
     } catch (err) {
       logSanitizedFirebaseError('financial_metrics_compute', err);
       return null;
     }
-  }, [uid, transactions, accounts, currentMonth, currentYear, cardOpenInvoicesCents, debtsRemainingCents, todayMonth, todayYear, assetsCents]);
+  }, [uid, transactions, accounts, currentMonth, currentYear, cardOpenInvoicesCents, debtsRemainingCents, todayMonth, todayYear, assetsCents, groupOf]);
 
   return {
     metrics,

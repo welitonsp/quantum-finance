@@ -1,41 +1,22 @@
 // src/components/AnomalyAlerts.tsx
 import { useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { AlertTriangle, TrendingDown, TrendingUp } from 'lucide-react';
-import { GeminiService } from '../features/ai-chat/GeminiService';
+import { AlertTriangle, TrendingUp } from 'lucide-react';
+import { computeAnomalies } from '../lib/insightsEngine';
 import type { Transaction } from '../shared/types/transaction';
-import { formatBRL } from '../shared/types/money';
-import { parseTxDate } from '../shared/lib/txDate';
+import { formatBRL, type Centavos } from '../shared/types/money';
+import { todayLocalISO } from '../shared/lib/txDate';
 
 interface Props {
   transactions: Transaction[];
 }
 
-function getMonthRange(tx: Transaction[]): { current: Transaction[]; historical: Transaction[] } {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = now.getMonth();
-
-  const current    = tx.filter(t => {
-    const d = parseTxDate(t.date ?? '');
-    return d.getFullYear() === y && d.getMonth() === m;
-  });
-
-  const historical = tx.filter(t => {
-    const d = parseTxDate(t.date ?? '');
-    const tYear = d.getFullYear();
-    const tMonth = d.getMonth();
-    return tYear < y || (tYear === y && tMonth < m);
-  });
-
-  return { current, historical };
-}
-
 export default function AnomalyAlerts({ transactions }: Props) {
   const anomalies = useMemo(() => {
-    const { current, historical } = getMonthRange(transactions);
-    if (historical.length < 5) return [];
-    return GeminiService.detectAnomalies(current, historical, 25);
+    const today = todayLocalISO();
+    // Só o que subiu: no começo do mês toda categoria está «abaixo da média».
+    return computeAnomalies({ transactions, accounts: [], today, currentMonth: today.slice(0, 7) })
+      .filter(anomaly => anomaly.deltaPct > 0);
   }, [transactions]);
 
   if (anomalies.length === 0) return null;
@@ -54,49 +35,34 @@ export default function AnomalyAlerts({ transactions }: Props) {
         <div>
           <h3 className="text-sm font-semibold text-quantum-fg">Alertas de Anomalia</h3>
           <p className="text-xs text-quantum-fgMuted">
-            {anomalies.length} categoria{anomalies.length > 1 ? 's' : ''} com gasto atípico este mês
+            {anomalies.length} categoria{anomalies.length > 1 ? 's' : ''} acima da média dos meses anteriores
           </p>
         </div>
       </div>
 
       <div className="space-y-2">
         <AnimatePresence initial={false}>
-          {anomalies.map((a, i) => {
-            const isUp  = a.delta > 0;
-            const color = isUp ? 'text-red-400' : 'text-emerald-400';
-            const bg    = isUp ? 'bg-red-500/8 border-red-500/20' : 'bg-emerald-500/8 border-emerald-500/20';
-
-            return (
-              <motion.div
-                key={a.cat}
-                initial={{ opacity: 0, x: -12 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: i * 0.06 }}
-                className={`flex items-center justify-between rounded-xl border px-4 py-3 ${bg}`}
-              >
-                <div className="flex items-center gap-2 min-w-0">
-                  {isUp
-                    ? <TrendingUp  className="w-4 h-4 text-red-400 shrink-0" />
-                    : <TrendingDown className="w-4 h-4 text-emerald-400 shrink-0" />
-                  }
-                  <span className="text-sm font-semibold text-quantum-fg truncate">{a.cat}</span>
+          {anomalies.map((a, i) => (
+            <motion.div
+              key={a.category}
+              initial={{ opacity: 0, x: -12 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ delay: i * 0.06 }}
+              className="flex items-center justify-between gap-3 rounded-xl border border-red-500/20 bg-red-500/8 px-4 py-3"
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <TrendingUp className="w-4 h-4 text-red-400 shrink-0" />
+                <div className="min-w-0">
+                  <span className="block text-sm font-semibold text-quantum-fg truncate">{a.category}</span>
+                  <span className="block text-xs text-quantum-fgMuted">Média {formatBRL(a.avgCents)}</span>
                 </div>
-                <div className="flex items-center gap-4 shrink-0 ml-3">
-                  <div className="text-right hidden sm:block">
-                    <p className="text-xs text-quantum-fgMuted">Média</p>
-                    <p className="text-xs font-semibold text-quantum-fg">{formatBRL(a.avg)}</p>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-xs text-quantum-fgMuted">Este mês</p>
-                    <p className="text-xs font-semibold text-quantum-fg">{formatBRL(a.current)}</p>
-                  </div>
-                  <span className={`text-sm font-semibold w-16 text-right ${color}`}>
-                    {isUp ? '+' : ''}{a.delta}%
-                  </span>
-                </div>
-              </motion.div>
-            );
-          })}
+              </div>
+              <div className="shrink-0 text-right">
+                <p className="text-sm font-semibold text-quantum-fg">{formatBRL(a.currentCents)}</p>
+                <p className="text-xs font-semibold text-red-400">+{formatBRL((a.currentCents - a.avgCents) as Centavos)}</p>
+              </div>
+            </motion.div>
+          ))}
         </AnimatePresence>
       </div>
     </motion.div>

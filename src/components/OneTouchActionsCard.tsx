@@ -1,4 +1,4 @@
-import { scheduledDueDate } from '../features/simulation/recurringDueDate';
+import { occurrenceRegistered, scheduledDueDate } from '../features/simulation/recurringDueDate';
 import { todayLocalISO as localDate } from '../shared/lib/txDate';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { usePrivacy } from '../contexts/PrivacyContext';
@@ -77,13 +77,13 @@ function nextOneTouchOccurrence(task: RecurringTask, today = todayAtStartOfDay()
   if (task.frequency === 'anual') {
     const dueMonth = task.dueMonth ?? 1;
     const dueDate = new Date(today.getFullYear(), dueMonth - 1, Math.min(task.dueDay, daysInMonth(today.getFullYear(), dueMonth)));
-    if (task.lastExecutedMonth === monthKey(dueDate)) {
+    if (occurrenceRegistered(task, monthKey(dueDate))) {
       return new Date(today.getFullYear() + 1, dueMonth - 1, Math.min(task.dueDay, daysInMonth(today.getFullYear() + 1, dueMonth)));
     }
     return dueDate;
   }
   const dueDate = dueDateForMonth(today, task.dueDay);
-  if (task.lastExecutedMonth === monthKey(dueDate)) {
+  if (occurrenceRegistered(task, monthKey(dueDate))) {
     return dueDateForMonth(nextMonth(today), task.dueDay);
   }
   return dueDate;
@@ -132,7 +132,7 @@ function OneTouchActionsCard({ uid, recurringTasks }: Props) {
         if (!occurrence) return [];
         const occurrenceMonth = monthKey(occurrence);
         const daysUntilDue = daysUntil(occurrence);
-        if (task.lastExecutedMonth === occurrenceMonth || daysUntilDue > 7) return [];
+        if (occurrenceRegistered(task, occurrenceMonth) || daysUntilDue > 7) return [];
         return [{ task, daysUntilDue, occurrenceMonth }];
       })
       .sort((a, b) => a.daysUntilDue - b.daysUntilDue)

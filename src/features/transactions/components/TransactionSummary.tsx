@@ -62,13 +62,16 @@ export function TransactionSummary({ filtered, totals, periodTransactions, isFil
   // Filtro sem resultado mostra zeros: a caixa de busca não pula enquanto a pessoa digita.
   if (filtered.length === 0 && !isFiltered) return null;
   const period = isFiltered ? calculateTransactionTotalsCents(periodTransactions) : null;
-  const { transfers, cardPix } = notSummed(filtered);
+  const { transfers, cardPix, invoices } = notSummed(filtered);
   const outside = [
     ...(transfers.count > 0
       ? [`${transfers.count} ${transfers.count === 1 ? 'transferência entre suas contas' : 'transferências entre suas contas'} (${brl(transfers.cents)})`]
       : []),
     ...(cardPix.count > 0
       ? [`${cardPix.count} ${cardPix.count === 1 ? 'linha' : 'linhas'} de Pix pago com o cartão, que já está na fatura`]
+      : []),
+    ...(invoices.count > 0
+      ? [`${invoices.count} ${invoices.count === 1 ? 'pagamento' : 'pagamentos'} de fatura (${brl(invoices.cents)}), porque as compras do cartão já estão na lista`]
       : []),
   ];
   const hasInvested = totals.investedCents !== 0;

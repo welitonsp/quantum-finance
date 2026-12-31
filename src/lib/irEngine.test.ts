@@ -229,3 +229,15 @@ describe('gerarInformeIR — resgate de investimento', () => {
     expect(informe.totalExclusivaCents).toBe(12_000);
   });
 });
+
+describe('gerarInformeIR — estorno', () => {
+  it('estorno de compra devolve um gasto e não entra como rendimento', () => {
+    const informe = gerarInformeIR([
+      makeTx({ value_cents: c(500_000) }),
+      makeTx({ value_cents: c(9_000), category: 'Outros', description: 'ESTORNO LOJA', cardId: 'c1' }),
+      makeTx({ value_cents: c(7_000), category: 'Estorno de compra', description: 'PIX LOJA' }),
+    ], 2024);
+    expect(informe.totalTributavelCents).toBe(500_000);
+    expect(informe.totalIsentoCents).toBe(0);
+  });
+});

@@ -203,6 +203,9 @@ export function buildMonthlyDebts(input: MonthlyDebtInput): MonthlyDebts {
     for (const month of months) {
       if (coveredFrom && month >= coveredFrom) break;
       const paid = month === thisMonth && bill.status === 'paid';
+      // Pago neste mês, mas ligado à conta cadastrada de outro (a de janeiro paga em 30/12): já conta lá.
+      if (paid && bills.some(b => b.kind !== 'cartao' && b.status === 'paga' && b.dueDate.slice(0, 7) !== month
+        && b.paidOn === bill.paidDate && b.amountCents === bill.paidCents)) continue;
       items.push({
         key: `prevista:${bill.key}:${month}`, group: 'prevista', description: bill.label, hideKey: bill.key,
         detail: `${bill.category}, prevista pelo extrato`,

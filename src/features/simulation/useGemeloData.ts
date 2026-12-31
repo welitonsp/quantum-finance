@@ -1,4 +1,4 @@
-import { nextScheduledAfter, scheduledDueDate } from './recurringDueDate';
+import { nextScheduledAfter, occurrenceRegistered, scheduledDueDate } from './recurringDueDate';
 import { parseTxDate } from '../../shared/lib/txDate';
 import { useMemo } from 'react';
 import Decimal from 'decimal.js';
@@ -10,6 +10,7 @@ import type {
   CreditCardWithMetrics,
 } from '../../shared/types/transaction';
 import type { Debt } from '../../hooks/useDebts';
+import { isOneOff } from '../../lib/recurringSummary';
 import { debtInstallment } from '../../lib/debtMath';
 import { projectCardInvoices, futureInvoiceDueMonth, invoiceCompetenciaForDate } from '../../lib/cardProjection';
 import { isPayrollLoanDebt } from '../remuneracao/payrollLoans';
@@ -75,7 +76,11 @@ export function gemeloData({
   historicalExpenseCents,
   confirmedCashBasis = false,
 }: Props, today: string): GemeloDNA {
-    const currentTasks = recurringTasks.filter(t => scheduledDueDate(parseTxDate(today), t));
+    // A série começa no mês que vem: vale o que estará em vigor nele. Conta que começa em
+    // janeiro entra na simulação feita em dezembro; a de uma vez só não vira gasto mensal.
+    const now = parseTxDate(today);
+    const nextMonth = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+    const currentTasks = recurringTasks.filter(t => !isOneOff(t) && scheduledDueDate(nextMonth, t));
     const fixedIncomeCents = currentTasks
       .filter(t => t.active && isIncome(t.type ?? '') && t.frequency !== 'anual')
       .reduce((sum, t) => sum + (t.value_cents ?? toCentavos(t.value)), 0) as Centavos;
@@ -103,7 +108,7 @@ export function gemeloData({
       fixedCashExpensesCents -= amount;
       // Primeira ocorrência ainda não lançada (a de hoje conta se o mês não foi gerado).
       let occurrence = nextScheduledAfter(t, yesterdayISO);
-      if (occurrence && t.lastExecutedMonth === occurrence.slice(0, 7)) occurrence = nextScheduledAfter(t, occurrence);
+      if (occurrence && occurrenceRegistered(t, occurrence.slice(0, 7))) occurrence = nextScheduledAfter(t, occurrence);
       for (let guard = 0; occurrence && guard < GEMELO_MAX_MONTHS + 2; guard++) {
         const competencia = invoiceCompetenciaForDate(occurrence, cc.closingDay);
         const month = Math.max(1, monthIndex(futureInvoiceDueMonth(competencia, cc.closingDay, cc.dueDay)));

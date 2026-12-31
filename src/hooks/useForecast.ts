@@ -1,8 +1,8 @@
 import { useState, useEffect, useMemo } from 'react';
 import type { Transaction } from '../shared/types/transaction';
-import { calculateForecast } from '../utils/forecastEngine';
-import { isIncome as checkIncomeStr, isConsumptionExpense } from '../utils/transactionUtils';
-import { budgetFlowCents, isCardPixBridge, isCardRefund } from '../utils/transactionUtils';
+import { forecastFromTimeline } from '../utils/forecastEngine';
+import { budgetFlowCents, budgetFlowDirection } from '../utils/transactionUtils';
+import type { DailyBalance } from '../lib/cashflowTimeline';
 import { fromCentavos } from '../shared/types/money';
 import { todayLocalISO } from '../shared/lib/txDate';
 import type { ForecastResult, ForecastHealth, ForecastPoint } from '../utils/forecastEngine';
@@ -71,19 +71,16 @@ interface MCInputs {
   volatility:     number;
 }
 
-function isIncomeTx(tx: Transaction): boolean {
-  return checkIncomeStr(tx.type);
-}
-
 /**
  * Com `excludeScheduled`, a média diária fica só com o gasto variável: saem os
  * lançamentos de recorrentes, os pagamentos de fatura e as compras no cartão
- * (que só saem da conta na fatura). Esses entram como eventos datados.
+ * (que só saem da conta na fatura). Esses entram como eventos datados, assim como
+ * as contas cadastradas (`isRegisteredBill`, ver `registeredBillPayments`).
  */
 export function computeMCInputs(
   transactions: Transaction[],
   now: Date = new Date(),
-  opts: { excludeScheduled?: boolean } = {},
+  opts: { excludeScheduled?: boolean; isRegisteredBill?: ((tx: Transaction) => boolean) | undefined } = {},
 ): MCInputs {
   const today = todayLocalISO(now);
   // Use UTC only for arithmetic on civil dates, so clock changes do not skip a day.
@@ -92,7 +89,7 @@ export function computeMCInputs(
 
   const recent  = transactions.filter(tx =>
     tx.date && tx.date > cutoff && tx.date <= today &&
-    !(opts.excludeScheduled && (tx.isRecurring === true || Boolean(tx.cardId) || Boolean(tx.paidInvoiceMonth))),
+    !(opts.excludeScheduled && (tx.isRecurring === true || Boolean(tx.cardId) || Boolean(tx.paidInvoiceMonth) || opts.isRegisteredBill?.(tx))),
   );
 
   const dailyExp = new Map<string, number>();
@@ -100,13 +97,14 @@ export function computeMCInputs(
 
   for (const tx of recent) {
     if (!tx.date) continue;
-    if (tx.value_cents === undefined || isCardPixBridge(tx)) continue;
+    if (tx.value_cents === undefined) continue;
     const v = budgetFlowCents(tx);
     // Transferência entre contas próprias não é gasto nem renda; pagamento de
     // fatura quita compras que já entraram como despesa (não contar duas vezes).
-    // Estorno de cartão abate o gasto do dia.
-    if (isCardRefund(tx) || isConsumptionExpense(tx)) dailyExp.set(tx.date, (dailyExp.get(tx.date) ?? 0) + v);
-    else if (isIncomeTx(tx)) dailyInc.set(tx.date, (dailyInc.get(tx.date) ?? 0) + v);
+    // Estorno de cartão abate o gasto do dia. Aplicar ou resgatar só muda o dinheiro de lugar.
+    const direction = budgetFlowDirection(tx);
+    if (direction === 'expense') dailyExp.set(tx.date, (dailyExp.get(tx.date) ?? 0) + v);
+    else if (direction === 'income') dailyInc.set(tx.date, (dailyInc.get(tx.date) ?? 0) + v);
   }
 
   // Build 30-point daily expense vector (0 for empty days)
@@ -203,7 +201,8 @@ interface WorkerResponse {
 // ─── Hook ─────────────────────────────────────────────────────────────────────
 
 /**
- * Combines a synchronous deterministic forecast (for the line chart) with an
+ * Combines the dated cash projection (`computeCashflowTimeline`, the same engine as
+ * the Timeline page, so both screens show the same balance) with an
  * async Monte Carlo simulation (1 000 paths × 30 days) running in a Web Worker.
  *
  * Only changed simulation inputs restart the debounced Worker. Cancel obsolete
@@ -212,20 +211,22 @@ interface WorkerResponse {
 export function useForecast(
   transactions: Transaction[],
   currentBalance: number,
-  days = 30,
+  /** Próximos 30 dias, de `computeCashflowTimeline`. */
+  timeline: readonly DailyBalance[],
   /** Eventos datados (recorrentes, faturas). Presentes → a média diária fica só com o variável. */
   events?: ForecastEvent[],
   enabled = true,
+  isRegisteredBill?: (tx: Transaction) => boolean,
 ): UseForecastResult {
   const deterministic = useMemo(
-    () => calculateForecast(enabled ? transactions : [], enabled ? currentBalance : 0, days),
-    [transactions, currentBalance, days, enabled],
+    () => forecastFromTimeline(enabled ? timeline : [], enabled ? currentBalance : 0),
+    [timeline, currentBalance, enabled],
   );
 
   const hasEvents = events !== undefined;
   const { burnRate, expectedIncome, volatility } = useMemo(
-    () => computeMCInputs(enabled ? transactions : [], new Date(), { excludeScheduled: hasEvents }),
-    [transactions, hasEvents, enabled],
+    () => computeMCInputs(enabled ? transactions : [], new Date(), { excludeScheduled: hasEvents, isRegisteredBill }),
+    [transactions, hasEvents, enabled, isRegisteredBill],
   );
   // Compare only the data sent to the Worker, not arrays recreated by callers.
   const eventsKey = events ? JSON.stringify(events.map(({ day, amount }) => ({ day, amount }))) : '';

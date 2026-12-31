@@ -14,6 +14,8 @@ export interface DecisionContext {
   debts: Debt[] | null;
   assetsCents: Centavos | null;
   invoices: Centavos | null;
+  /** Faturas a pagar mais as parcelas das próximas (passivo do patrimônio). */
+  cardOwed?: Centavos | null;
   cash: Centavos | null;
 }
 

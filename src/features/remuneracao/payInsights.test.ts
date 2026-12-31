@@ -34,6 +34,28 @@ describe('Análise local da folha', () => {
     ] }));
     expect(inspectPay(sheet('2026-04'), months, 6).next?.gross).toBe(550000);
   });
+  it('usa o valor novo quando ele já se repetiu, em vez da mediana de antes do aumento', () => {
+    const raised = (ref: string) => { const s = sheet(ref, 12000); s.items[0]!.cents = 600000 as Centavos; return s; };
+    const next = inspectPay(raised('2026-05'), [...prior, raised('2026-04')], 6).next;
+    expect(next).toMatchObject({ gross: 600000, discounts: 12000, net: 588000 });
+    // Um mês só diferente ainda pode ser exceção: vale a mediana.
+    expect(inspectPay(raised('2026-04'), prior, 6).next?.gross).toBe(500000);
+  });
+  it('deixa fora o desconto que só devolve um provento eventual de mesmo nome e valor', () => {
+    const withUniform = (s: ReturnType<typeof sheet>) => ({ ...s, items: [...s.items,
+      { ...s.items[0]!, code: '200041', description: 'ABONO FARDAMENTO', cents: 4000 as Centavos },
+      { ...s.items[1]!, code: '200042', description: 'FARDAMENTO', cents: 4000 as Centavos },
+    ] });
+    expect(inspectPay(withUniform(sheet('2026-04')), prior.map(withUniform), 6).next?.net).toBe(490000);
+  });
+  it('mantém o imposto do salário na previsão quando o do 13º tem o mesmo valor', () => {
+    const december = sheet('2026-04', 12000);
+    december.items[1]!.description = 'IRRF';
+    december.items.push({ ...december.items[1]!, code: '800005', description: 'IRRF - 13 SAL.' });
+    const months = prior.map((m, i) => ({ ...m, items: m.items.map((item, n) => n === 1
+      ? { ...item, description: 'IRRF', cents: (i === prior.length - 1 ? 12000 : item.cents) as Centavos } : item) }));
+    expect(inspectPay(december, months, 6).next).toMatchObject({ gross: 500000, discounts: 12000, net: 488000 });
+  });
   it('trata substituição de desconto e identifica ausências', () => {
     const current = sheet('2026-04');
     current.items[1]!.description = 'Associação';

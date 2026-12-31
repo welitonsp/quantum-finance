@@ -135,7 +135,7 @@ export async function answer(q: Question, sources: Sources = records(q.uid,q.sig
     case 'worth': {
       if (!accounts || !debts || invoices === null || assetsCents === null) return unavailable;
       const total = sum([...accounts.map(a => a.balance),assetsCents]);
-      const liabilities = sum([...debts.filter(d => d.active).map(d => d.remainingCents),invoices]);
+      const liabilities = sum([...debts.filter(d => d.active).map(d => d.remainingCents),context.cardOwed ?? invoices]);
       return 'Patrimônio líquido de ' + brl(total-liabilities) + '. Contas e bens somam ' + brl(total) + ', dos quais ' + brl(assetsCents) +
         ' são bens. Faturas e dívidas ativas somam ' + brl(liabilities) + '. Bens não entram no saldo livre.';
     }

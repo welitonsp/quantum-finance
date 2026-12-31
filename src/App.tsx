@@ -164,8 +164,9 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
   const { recurringTasks, loading: recurringLoading, error: recurringError, readyForEstimates: recurringReady } = useRecurring(safeUID);
   // Espelho realtime do consentimento de IA (gate real é server-trusted, fail-closed).
   const { aiGranted: aiConsentGranted, loading: aiConsentLoading } = useAiConsent(safeUID);
-  // totalFaturaCents: faturas abertas de cartões — passivo corrente para o net worth
-  const { totalFaturaCents, cards: creditCards, loading: creditCardsLoading, readyForEstimates: creditCardsReady } =
+  // totalFaturaCents: o que sai da conta nas faturas de agora. totalOwedCents: isso mais as
+  // parcelas já compradas das próximas faturas, o passivo do patrimônio.
+  const { totalFaturaCents, totalOwedCents: cardOwedCents, cards: creditCards, loading: creditCardsLoading, readyForEstimates: creditCardsReady } =
     useCreditCards(safeUID, rawTransactions);
   // Regra "fatura sem detalhe": pagamento de fatura sem nenhuma compra lançada
   // continua contando como gasto (mesma regra do dashboard_totals no banco).
@@ -215,7 +216,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
   const serverTotals = useDashboardTotals(safeUID, currentMonth, currentYear, transactions);
   const { displayedTransactions, moduleBalances, categoryData, topExpensesData, allTransactions } =
     useFinancialData(transactions, activeModule, currentMonth, currentYear, accounts, categories,
-      (totalFaturaCents + debtsRemainingCents) as Centavos, serverTotals, unassignedCashCents);
+      (cardOwedCents + debtsRemainingCents) as Centavos, serverTotals, unassignedCashCents);
   // Quanto já deve em cada mês (Hoje e Contas a pagar): só soma com tudo confirmado.
   const [billsView, setBillsView] = useState<'mes' | 'meses'>('mes');
   const debtSources = useMemo((): DebtSources => ({
@@ -277,14 +278,14 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
       today: invoiceReferenceDate, transactions: allTransactions, scenario,
       accounts: !loadingAccounts && !accountsLoadFailed && cashPositionReady ? accounts : null,
       tasks: recurringReady && !recurringLoading && !recurringError ? recurringTasks : null,
-      cards: confirmed ? creditCards : null, invoices: confirmed ? totalFaturaCents : null,
+      cards: confirmed ? creditCards : null, invoices: confirmed ? totalFaturaCents : null, cardOwed: confirmed ? cardOwedCents : null,
       debts: debtsReady && !debtsLoading && !debtsError ? debts : null,
       assetsCents: assetsStatus === 'ready' ? assetsCents : null,
       cash: spendingCashBasis && !accountsLoadFailed ? simulationStartingBalanceCents : null,
     };
   }, [scenario, isAIChatOpen, isPrivacyMode, aiConsentGranted, aiConsentLoading, historyCoverage, creditCardsReady,
     creditCardsLoading, creditCards, allTransactions, invoiceReferenceDate, loadingAccounts, accountsLoadFailed,
-    cashPositionReady, accounts, recurringReady, recurringLoading, recurringError, recurringTasks, totalFaturaCents,
+    cashPositionReady, accounts, recurringReady, recurringLoading, recurringError, recurringTasks, totalFaturaCents, cardOwedCents,
     debtsReady, debtsLoading, debtsError, debts, assetsStatus, assetsCents, spendingCashBasis, simulationStartingBalanceCents]);
 
   // Submódulo de Configurações a abrir (Governança leva direto a Categorias).
@@ -480,6 +481,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                     creditCards={creditCards}
                     creditCardScheduleStatus={creditCardsLoading ? 'loading' : creditCardsReady ? 'ready' : 'unavailable'}
                     totalFaturaCents={totalFaturaCents}
+                    cardOwedCents={cardOwedCents}
                     debtsRemainingCents={debtsRemainingCents}
                     assetsCents={assetsCents}
                     saldoIsCash={unassignedCashCents !== undefined}
@@ -507,7 +509,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                       <AccountsManager
                         uid={safeUID}
                         liabilitiesCoverage={accountsLiabilitiesCoverage}
-                        cardInvoiceCents={totalFaturaCents}
+                        cardInvoiceCents={cardOwedCents}
                         debtsRemainingCents={debtsRemainingCents}
                         assetsCents={assetsCents}
                         transactions={allTransactions}
@@ -637,7 +639,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                             ? 'unavailable' : 'ready'}
                       />
                     )}
-                    {renderedPage === 'calendar' && <CalendarPage uid={safeUID} />}
+                    {renderedPage === 'calendar' && <CalendarPage uid={safeUID} transactions={allTransactions} />}
                   </>
                 )}
                 {(['planning', 'debts', 'simulation', 'gemelo', 'purchase-simulator'] as const).some(t => t === renderedPage) && (
@@ -648,6 +650,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                       tasks={recurringReady ? recurringTasks : []}
                       available={spendingPowerConfirmed ? spendingPower.availableCents : null}
                       privateMode={isPrivacyMode}
+                      categories={categories}
                     /></ScenarioSink.Provider>}
                     {renderedPage === 'debts'              && (
                       <DebtModule
@@ -701,7 +704,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                 {renderedPage === 'remuneracao' && <RemuneracaoPage uid={safeUID} mode="monthly" />}
                 {renderedPage === 'remuneracao-anual' && <RemuneracaoPage uid={safeUID} mode="annual" />}
                 {renderedPage === 'ir'          && <IRPage key={safeUID} uid={safeUID} />}
-                {renderedPage === 'patrimonio' && <PatrimonioPage uid={safeUID} cardInvoiceCents={totalFaturaCents} liabilitiesCoverage={accountsLiabilitiesCoverage} />}
+                {renderedPage === 'patrimonio' && <PatrimonioPage uid={safeUID} cardInvoiceCents={cardOwedCents} liabilitiesCoverage={accountsLiabilitiesCoverage} />}
                 {renderedPage === 'investimentos' && (
                   <InvestmentsPage uid={safeUID} transactions={allTransactions} historyCoverage={historyCoverage} onAddTransaction={add} />
                 )}

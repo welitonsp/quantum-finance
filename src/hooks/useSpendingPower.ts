@@ -1,4 +1,4 @@
-import { scheduledDueDate } from '../features/simulation/recurringDueDate';
+import { occurrenceRegistered, scheduledDueDate } from '../features/simulation/recurringDueDate';
 import { parseTxDate } from '../shared/lib/txDate';
 import { useMemo } from 'react';
 import { toCentavos } from '../shared/types/money';
@@ -81,7 +81,7 @@ export function useSpendingPower({
         !isIncome(t.type ?? '') &&
         // anual só pesa no mês do vencimento (IPVA, IPTU, seguro do carro)
         (t.frequency !== 'anual' || t.dueMonth === Number(currentYYYYMM.slice(5, 7))) &&
-        t.lastExecutedMonth !== currentYYYYMM,
+        !occurrenceRegistered(t, currentYYYYMM),
       )
       .map(t => ({ id: t.id, label: t.description, amountCents: t.value_cents ?? toCentavos(t.value) }));
     const pendingCommitmentsCents = pendingCommitments.reduce((sum, t) => sum + t.amountCents, 0) as Centavos;

@@ -122,9 +122,10 @@ export default function AntiTarifaPage({ uid }: Props) {
         <p className="pb-2">
           Analisadas <strong>{relatorio.transacoesAnalisadas}</strong> transações de saída nos últimos{' '}
           <strong>{relatorio.periodoAnalisadoMeses} meses</strong>.
-          Ficam de fora cobranças que aparecem em apenas 1 mês, compras de consumo (mercado, transporte, restaurante)
+          Entram as cobranças com nome de tarifa, juros ou seguro e o que está na categoria Tarifas Bancárias.
+          Ficam de fora as que aparecem em apenas 1 mês, compras de consumo (mercado, transporte, restaurante)
           e valores acima de R$ 80,00, exceto juros, IOF, encargos e o que está na categoria Tarifas Bancárias.
-          O custo por ano soma o que está para cancelar e para conferir.
+          O custo por ano é o que foi cobrado no período, levado a 12 meses.
         </p>
       </details>
       </>
@@ -227,7 +228,7 @@ function TarifaCard({
               <p className="font-semibold text-quantum-fg mt-0.5">{formatBRL(tarifa.totalCobradoCents)}</p>
             </div>
             <div>
-              <p className="text-xs text-quantum-fgMuted">Projeção anual</p>
+              <p className="text-xs text-quantum-fgMuted">Custo por ano</p>
               <p className="font-semibold text-orange-600 dark:text-orange-400 mt-0.5 flex items-center gap-1">
                 <TrendingDown className="w-3.5 h-3.5" />
                 {formatBRL(tarifa.projecaoAnualCents)}

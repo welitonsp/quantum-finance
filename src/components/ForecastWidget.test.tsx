@@ -4,6 +4,8 @@ import { render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { UseForecastResult } from '../hooks/useForecast';
+import type { DailyBalance } from '../lib/cashflowTimeline';
+import type { ForecastEvent } from '../features/simulation/forecastMonteCarlo';
 import type { Transaction } from '../shared/types/transaction';
 
 const forecast = vi.hoisted(() => ({ value: {} as UseForecastResult, calls: [] as unknown[][] }));
@@ -47,6 +49,10 @@ function base(over: Partial<UseForecastResult> = {}): UseForecastResult {
 }
 
 const txs: Transaction[] = [];
+const timeline: DailyBalance[] = [];
+const events: ForecastEvent[] = [];
+const isRegisteredBill = () => false;
+const inputs = { transactions: txs, timeline, events, isRegisteredBill };
 const norm = (s: string | null) => (s ?? '').replace(/\s/g, ' ');
 
 beforeEach(() => {
@@ -56,8 +62,8 @@ beforeEach(() => {
 
 describe('ForecastWidget', () => {
   it('mostra o saldo em 30 dias, a variação, a saúde e os cenários da simulação', () => {
-    render(<ForecastWidget transactions={txs} currentBalance={1000} />);
-    expect(forecast.calls[0]).toEqual([txs, 1000]);
+    render(<ForecastWidget {...inputs} currentBalance={1000} />);
+    expect(forecast.calls[0]).toEqual([txs, 1000, timeline, events, true, isRegisteredBill]);
     const body = norm(document.body.textContent);
     expect(body).toContain('Saldo em 30 dias');
     expect(body).toContain('R$ 1.200,00');
@@ -75,7 +81,7 @@ describe('ForecastWidget', () => {
 
   it('com queda e saldo mínimo negativo, mostra o alerta e a variação sem sinal de mais', () => {
     forecast.value = base({ finalBalance: -150, minBalance: -320.5, health: 'danger', riskLevel: 'critical', survivalRate: 12 });
-    render(<ForecastWidget transactions={txs} currentBalance={500} />);
+    render(<ForecastWidget {...inputs} currentBalance={500} />);
     expect(screen.getByText('Risco')).toBeInTheDocument();
     const body = norm(document.body.textContent);
     expect(body).toMatch(/-\s?R\$ 650,00/);
@@ -86,24 +92,24 @@ describe('ForecastWidget', () => {
 
   it('marca atenção quando a saúde é intermediária', () => {
     forecast.value = base({ health: 'warning', riskLevel: 'attention' });
-    render(<ForecastWidget transactions={txs} currentBalance={1000} />);
+    render(<ForecastWidget {...inputs} currentBalance={1000} />);
     expect(screen.getByText('Atenção')).toBeInTheDocument();
   });
 
   it('variação zero conta como estável, com sinal de mais', () => {
     forecast.value = base({ finalBalance: 1000 });
-    render(<ForecastWidget transactions={txs} currentBalance={1000} />);
+    render(<ForecastWidget {...inputs} currentBalance={1000} />);
     expect(norm(document.body.textContent)).toContain('+R$ 0,00');
   });
 
   it('enquanto a simulação roda não mostra os cenários; se falhar, avisa sem quebrar o card', () => {
     forecast.value = base({ mcLoading: true });
-    const { rerender } = render(<ForecastWidget transactions={txs} currentBalance={1000} />);
+    const { rerender } = render(<ForecastWidget {...inputs} currentBalance={1000} />);
     expect(screen.queryByText(/P50/)).not.toBeInTheDocument();
     expect(screen.queryByText('Simulação probabilística indisponível.')).not.toBeInTheDocument();
 
     forecast.value = base({ mcError: true });
-    rerender(<ForecastWidget transactions={txs} currentBalance={1000} />);
+    rerender(<ForecastWidget {...inputs} currentBalance={1000} />);
     expect(screen.getByRole('status')).toHaveTextContent('Simulação probabilística indisponível.');
     expect(screen.queryByText(/P50/)).not.toBeInTheDocument();
     expect(screen.getByText('Saldo mínimo projetado')).toBeInTheDocument();
@@ -111,7 +117,7 @@ describe('ForecastWidget', () => {
 
   it('sem dados para projetar, mostra o aviso e esconde gráfico, simulação e mínimo', () => {
     forecast.value = base({ points: [], finalBalance: 1000, minBalance: 1000 });
-    render(<ForecastWidget transactions={txs} currentBalance={1000} />);
+    render(<ForecastWidget {...inputs} currentBalance={1000} />);
     expect(screen.getByText('Dados insuficientes para projeção.')).toBeInTheDocument();
     expect(screen.queryByTestId('grafico')).not.toBeInTheDocument();
     expect(screen.queryByText(/P50/)).not.toBeInTheDocument();

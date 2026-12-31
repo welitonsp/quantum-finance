@@ -1,9 +1,9 @@
 import { useMemo } from 'react';
 import type { Transaction, RecurringTask } from '../shared/types/transaction';
 import { todayLocalISO } from '../shared/lib/txDate';
-import { scheduledDueDate } from '../features/simulation/recurringDueDate';
-import { getTransactionCentavos } from '../utils/transactionUtils';
-import { isIncome as checkIncome, isExpense as checkExpense, isCardPixBridge, isCardRefund, isInvoicePayment } from '../utils/transactionUtils';
+import { occurrenceRegistered, scheduledDueDate } from '../features/simulation/recurringDueDate';
+import { registeredBillPayments } from '../features/recurring/detectedBills';
+import { budgetFlowCents, budgetFlowDirection, isIncome as checkIncome } from '../utils/transactionUtils';
 
 export interface WeekBucket {
   label:        string; // e.g. "Sem 1", "Semana 23/06"
@@ -86,17 +86,24 @@ export function useWeeklyCashflow(
     }
 
     // ── Accumulate real transactions into historical buckets ──
+    // `estimated*`: só o que a previsão estima pela média. As contas cadastradas entram
+    // pela data de vencimento; ficar também na média cobraria cada uma duas vezes.
+    const isRegisteredBill = registeredBillPayments(transactions, recurringTasks, todayKey);
+    const estimated = weeks.map(() => ({ income: 0, expense: 0 }));
     for (const tx of transactions) {
       const txDay = transactionCivilDay(tx.date);
-      if (!txDay || txDay > todayKey || isCardPixBridge(tx)) continue;
-      for (const bucket of weeks) {
-        if (txDay >= bucket.startDate && txDay <= bucket.endDate) {
-          const cents = Math.abs(getTransactionCentavos(tx) ?? 0);
-          if (isCardRefund(tx)) bucket.expenseCents -= cents;
-          else if (checkIncome(tx.type)) bucket.incomeCents += cents;
-          if (checkExpense(tx.type) && !isInvoicePayment(tx)) bucket.expenseCents += cents;
-          break;
-        }
+      const direction = txDay && txDay <= todayKey ? budgetFlowDirection(tx) : null;
+      if (!txDay || !direction) continue;
+      const i = weeks.findIndex(w => txDay >= w.startDate && txDay <= w.endDate);
+      if (i < 0) continue;
+      const cents = budgetFlowCents(tx);
+      const scheduled = tx.isRecurring === true || isRegisteredBill(tx);
+      if (direction === 'income') {
+        weeks[i]!.incomeCents += cents;
+        if (!scheduled) estimated[i]!.income += cents;
+      } else {
+        weeks[i]!.expenseCents += cents;
+        if (!scheduled) estimated[i]!.expense += cents;
       }
     }
 
@@ -112,10 +119,10 @@ export function useWeeklyCashflow(
     const fw2End   = addDays(fw2Start, 6);
 
     // Average historical income/expense per week (last 3 complete weeks as base)
-    const historicalComplete = weeks.filter(w => w.endDate < todayKey);
-    const histCount = historicalComplete.length || 1;
-    const avgIncome  = historicalComplete.reduce((s, w) => s + w.incomeCents,  0) / histCount;
-    const avgExpense = historicalComplete.reduce((s, w) => s + w.expenseCents, 0) / histCount;
+    const complete = estimated.filter((_, i) => weeks[i]!.endDate < todayKey);
+    const histCount = complete.length || 1;
+    const avgIncome  = Math.round(complete.reduce((s, w) => s + w.income, 0) / histCount);
+    const avgExpense = Math.max(0, Math.round(complete.reduce((s, w) => s + w.expense, 0) / histCount));
 
     const forecastBuckets: WeekBucket[] = [
       {
@@ -152,6 +159,9 @@ export function useWeeklyCashflow(
         // Only care about future dates (from today onward)
         if (dueDateStr < todayKey) continue;
 
+        // Já registrada (inclusive paga adiantada): não vence de novo, nem entra na previsão.
+        if (occurrenceRegistered(task, dueDateStr.slice(0, 7))) continue;
+
         const isIncome = checkIncome(task.type ?? '');
         const signed   = isIncome ? Number(valueCents) : -Number(valueCents);
 
@@ -160,9 +170,6 @@ export function useWeeklyCashflow(
           description: task.description,
           amountCents: signed,
         });
-
-        // A agenda mostra a data cadastrada; a previsão não repete uma ocorrência registrada.
-        if (task.lastExecutedMonth === dueDateStr.slice(0, 7)) continue;
 
         // Add into forecast bucket
         for (const fb of forecastBuckets) {

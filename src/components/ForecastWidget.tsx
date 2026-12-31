@@ -6,23 +6,28 @@ import { useTheme } from '../contexts/ThemeContext';
 import { formatCompactCurrency, formatCurrency } from '../utils/formatters';
 import { useForecast } from '../hooks/useForecast';
 import { EmptyState, Skeleton } from '../shared/components/ui';
+import type { DailyBalance } from '../lib/cashflowTimeline';
+import type { ForecastEvent } from '../features/simulation/forecastMonteCarlo';
 import type { Transaction } from '../shared/types/transaction';
 
 interface Props {
   transactions: Transaction[];
   currentBalance: number;
+  timeline: readonly DailyBalance[];
+  events: ForecastEvent[] | undefined;
+  isRegisteredBill: (tx: Transaction) => boolean;
 }
 
 function getCssVar(name: string): string {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 }
 
-export default function ForecastWidget({ transactions, currentBalance }: Props) {
+export default function ForecastWidget({ transactions, currentBalance, timeline, events, isRegisteredBill }: Props) {
   const { theme } = useTheme();
   const {
     points, finalBalance, minBalance, health,
     p10, p50, p90, survivalRate, riskLevel, mcLoading, mcError,
-  } = useForecast(transactions, currentBalance);
+  } = useForecast(transactions, currentBalance, timeline, events, true, isRegisteredBill);
 
   const colors = useMemo(() => ({
     success: getCssVar('--q-success') || '#2F7A55',

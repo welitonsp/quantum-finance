@@ -37,6 +37,7 @@ interface Props {
   /** Todo o histórico carregado. */
   history: Transaction[];
   balance: number;
+  forecastInput: Pick<ComponentProps<typeof ForecastWidget>, 'timeline' | 'events' | 'isRegisteredBill'>;
   cashForecastNotice: string | null;
   weeklyCashflow: ComponentProps<typeof WeeklyCashflowWidget>;
   budgetSummary: { notice: string | null; loading: boolean; count: number; alertCount: number };
@@ -50,7 +51,7 @@ interface Props {
 
 /** Aba Projeções: previsão de caixa e evolução do período. */
 export function DashboardProjections({
-  part, onPartChange, historyCoverage, historyLoadingMore, onLoadMoreHistory, transactions, history, balance,
+  part, onPartChange, historyCoverage, historyLoadingMore, onLoadMoreHistory, transactions, history, balance, forecastInput,
   cashForecastNotice, weeklyCashflow, budgetSummary, pendingIncomeCents, isCurrentMonth, currentMonth, currentYear,
   dashboard: { kpis, timelineData, categoryData, groupData, timeRange, setTimeRange, loading }, onNavigate,
 }: Props) {
@@ -107,7 +108,7 @@ export function DashboardProjections({
                 <p role="status" className="text-sm text-quantum-fgMuted">{cashForecastNotice}</p>
               ) : (
                 <div className="bg-quantum-card rounded-xl p-4 border border-quantum-border min-h-[320px]">
-                  <ForecastWidget transactions={history} currentBalance={balance} />
+                  <ForecastWidget transactions={history} currentBalance={balance} {...forecastInput} />
                 </div>
               )}
               <button type="button" className={PAGE_LINK} onClick={() => onNavigate('timeline')}>

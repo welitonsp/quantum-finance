@@ -1,6 +1,7 @@
 import { CASH_DAYS, weeklyCash } from './weeklyCash';
-import { isCardPixBridge } from '../utils/transactionUtils';
-import { nextScheduledAfter } from '../features/simulation/recurringDueDate';
+import { isCardPixBridge, isInvestmentMovement } from '../utils/transactionUtils';
+import { registeredBillPayments } from '../features/recurring/detectedBills';
+import { nextScheduledAfter, occurrenceRegistered, scheduledDueDate } from '../features/simulation/recurringDueDate';
 import { invoiceCompetenciaForDate, invoiceDueDateISO, projectCardInvoices } from './cardProjection';
 import type { Transaction, RecurringTask } from '../shared/types/transaction';
 import type { Centavos } from '../shared/types/money';
@@ -74,7 +75,9 @@ const normDesc = (d: string | undefined) => (d ?? '').toLowerCase().trim();
  *
  * Fica de fora o que a projeção já lança como evento datado, para não contar
  * duas vezes: lançamentos gerados por recorrentes (isRecurring ou descrição
- * igual à de uma recorrente ativa) e parcelas. Transferências e pagamentos de
+ * igual à de uma recorrente ativa), pagamentos das contas cadastradas vistos no
+ * extrato (`isRegisteredBill`) e parcelas. Aplicação e resgate de investimento só
+ * mudam o dinheiro de lugar. Transferências e pagamentos de
  * fatura não são receita nem despesa (a compra no cartão já conta como gasto).
  * Com menos de 90 dias de histórico, divide pelos dias que existem (mínimo 30).
  */
@@ -85,6 +88,7 @@ function computeAvgDailyFlowsCents(
   scenario: IncomeScenario,
   cardIds: ReadonlySet<string>,
   learn: boolean,
+  isRegisteredBill: (tx: Transaction) => boolean,
 ) {
   const cutoff = addDays(today, -WINDOW_DAYS);
 
@@ -99,13 +103,13 @@ function computeAvgDailyFlowsCents(
   for (const tx of transactions) {
     if (!tx.date || tx.date <= cutoff || tx.date > today) continue;
     if (tx.isDeleted || tx.deletedAt) continue;
-    if (tx.type === 'transferencia' || isCardPixBridge(tx)) continue;
+    if (tx.type === 'transferencia' || isCardPixBridge(tx) || isInvestmentMovement(tx)) continue;
     if (earliest === null || tx.date < earliest) earliest = tx.date;
     // Pagamento de fatura só fica fora quando as compras da fatura estão lançadas
     // (regra "fatura sem detalhe", lib/invoiceDetail.ts).
     if (tx.paidInvoiceMonth !== undefined && tx.invoiceWithoutDetail !== true) continue;
     if (tx.installmentGroupId) continue;
-    if (tx.isRecurring === true || recurringDescriptions.has(normDesc(tx.description))) continue;
+    if (tx.isRecurring === true || recurringDescriptions.has(normDesc(tx.description)) || isRegisteredBill(tx)) continue;
     const v = Math.abs(tx.value_cents ?? 0);
     const isIn = tx.type === 'entrada' || tx.type === 'receita';
     const isOut = tx.type === 'saida' || tx.type === 'despesa';
@@ -250,7 +254,7 @@ export function computeCashflowTimeline(params: {
       // Despesa fixa no cartão: a compra já lançada está na fatura em aberto;
       // as próximas saem da conta no vencimento da fatura delas.
       let occurrence = nextScheduledAfter(task, addDays(today, -1));
-      if (occurrence && task.lastExecutedMonth === occurrence.slice(0, 7)) occurrence = nextScheduledAfter(task, occurrence);
+      if (occurrence && occurrenceRegistered(task, occurrence.slice(0, 7))) occurrence = nextScheduledAfter(task, occurrence);
       for (let iter = 0; occurrence && occurrence < endDate && iter < 15; iter++) {
         const due = dueDateFor(card, occurrence);
         if (due > today && due < endDate) {
@@ -268,10 +272,25 @@ export function computeCashflowTimeline(params: {
       continue;
     }
     let cursor = today;
+    // Conta que espera o «Paguei», venceu neste mês (ou vence hoje) e ainda não foi
+    // registrada: continua devida e sai no primeiro dia da projeção.
+    if (task.autoPost === false && !isIn && !occurrenceRegistered(task, today.slice(0, 7))) {
+      const [y, m] = parseDateParts(today);
+      const due = task.frequency === 'anual' && task.dueMonth !== m ? null : scheduledDueDate(new Date(y, m - 1, 1), task);
+      if (due && formatDate(due.getFullYear(), due.getMonth() + 1, due.getDate()) <= today) {
+        const first = addDays(today, 1);
+        const events = recurringEventsByDate.get(first) ?? [];
+        events.push({ type: 'recurring', description: task.description, amountCents: (task.value_cents ?? 0) as Centavos, direction: 'out' });
+        recurringEventsByDate.set(first, events);
+      }
+    }
     // Find all occurrences within window
     for (let iter = 0; iter < 15; iter++) { // max 15 occurrences per task (safety)
       const nextDate = nextScheduledAfter(task, cursor);
       if (!nextDate || nextDate >= endDate) break;
+      cursor = nextDate;
+      // Paga adiantada: já saiu da conta, não sai de novo no vencimento.
+      if (occurrenceRegistered(task, nextDate.slice(0, 7))) continue;
 
       const amountCents = (task.value_cents ?? 0) as Centavos;
 
@@ -283,8 +302,6 @@ export function computeCashflowTimeline(params: {
         direction:   isIn ? 'in' : 'out',
       });
       recurringEventsByDate.set(nextDate, events);
-
-      cursor = nextDate;
     }
   }
 
@@ -294,7 +311,8 @@ export function computeCashflowTimeline(params: {
   );
   const { incomeCents: dailyIncomeCents, expenseCents: dailyExpenseCents, cardExpenseCents, weekly } =
     computeAvgDailyFlowsCents(transactions, today, recurringDescriptions, incomeScenario, new Set(cardById.keys()),
-      params.historyComplete === true && params.cards !== undefined && cardById.size === cards.length);
+      params.historyComplete === true && params.cards !== undefined && cardById.size === cards.length,
+      registeredBillPayments(transactions, recurringTasks, today));
 
   // Faturas em aberto (fechada a vencer, atual e futuras com parcelas),
   // líquidas de pagamentos e estornos, no dia em que vencem.

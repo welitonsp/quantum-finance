@@ -77,7 +77,7 @@ describe('DailyBriefingCard — lançamentos realizados até hoje', () => {
       tx('despesa-hoje', 'saida', 10000, '2026-01-10'),
       tx('despesa-amanha', 'saida', 15000, '2026-01-11'),
     ]);
-    expect(screen.queryByText(/Diversos .* vs. média/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Diversos.* acima da média/)).not.toBeInTheDocument();
   });
 });
 

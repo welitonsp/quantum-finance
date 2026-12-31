@@ -23,6 +23,7 @@ import { PAYROLL_SAVE_ENABLED } from '../remuneracao/payrollSaveEnabled';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { toCentavos } from '../../shared/types/money';
 import type { Centavos } from '../../shared/types/money';
+import type { GroupedCategoryLike } from '../../shared/data/categoryCatalog';
 
 interface Props {
   assets?: Asset[];
@@ -30,9 +31,11 @@ interface Props {
   available?: number | null;
   privateMode?: boolean;
   uid: string;
+  /** Categorias da pessoa: dizem o grupo das que ela criou (Energia, Escola…). */
+  categories?: ReadonlyArray<GroupedCategoryLike>;
 }
 
-export default function PlanningPage({ uid, assets = [], tasks = [], available = null, privateMode = false }: Props) {
+export default function PlanningPage({ uid, assets = [], tasks = [], available = null, privateMode = false, categories }: Props) {
   const {
     transactions: rawTransactions, loading, error, hasMoreTransactions, isLoadingMore, loadMoreTransactions,
   } = useTransactions(uid);
@@ -51,7 +54,7 @@ export default function PlanningPage({ uid, assets = [], tasks = [], available =
   const hoje = new Date();
   // Mês corrente + contas: sem isso as métricas somavam o histórico inteiro
   // como "despesa mensal" e as receitas como "dinheiro guardado".
-  const { metrics } = useFinancialMetrics(uid, transactions, accounts, hoje.getMonth() + 1, hoje.getFullYear());
+  const { metrics } = useFinancialMetrics(uid, transactions, accounts, hoje.getMonth() + 1, hoje.getFullYear(), undefined, undefined, 0, categories);
 
   // Reserva de emergência: custo de vida ESSENCIAL médio dos últimos meses
   // fechados (mesma base do Score), não o gasto do mês até hoje.

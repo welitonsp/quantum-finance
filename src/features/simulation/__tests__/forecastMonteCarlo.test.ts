@@ -281,12 +281,23 @@ describe('buildForecastEvents', () => {
     expect(ev).toEqual([{ day: 0, amount: -120.03 }, { day: 12, amount: -800.01 }, { day: 29, amount: -120.01 }]);
   });
 
-  it('não inventa vencimento nem toma um ciclo fechado pelo aberto', () => {
+  it('inclui a fatura fechada que ainda não venceu, e não a que já passou do vencimento', () => {
+    expect(buildForecastEvents([], [
+      cardInvoice(5000, '2026-02-25', 'closed'),
+      cardInvoice(5000, '2026-02-25', 'past-due-date'),
+    ], today)).toEqual([expect.objectContaining({ amount: -50 })]);
+  });
+
+  it('conta registrada um mês à frente não é cobrada de novo', () => {
+    const base = { id: 'r1', description: 'Escola', type: 'saida', dueDay: 25, active: true, frequency: 'mensal', value_cents: 5000 };
+    expect(buildForecastEvents([{ ...base, lastExecutedMonth: '2026-04' }] as never, [], today)).toEqual([]);
+    expect(buildForecastEvents([base] as never, [], today)).toHaveLength(1);
+  });
+
+  it('não inventa vencimento', () => {
     const ev = buildForecastEvents([], [
       cardInvoice(5000, '2026-02-30'),
       cardInvoice(5000, null),
-      cardInvoice(5000, '2026-02-25', 'closed'),
-      cardInvoice(5000, '2026-02-25', 'past-due-date'),
     ], today);
     expect(ev).toEqual([]);
   });

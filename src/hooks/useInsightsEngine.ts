@@ -241,7 +241,7 @@ export function buildSuggestions(
     suggestions.push({
       id: `anomaly_${top.transactionId}`,
       priority: 'medium',
-      message: `"${top.description || top.category}" é ${top.multiplier}× acima da média da categoria.`,
+      message: `"${top.description || top.category}" é ${top.multiplier}× a média da categoria.`,
     });
   }
   if (topExpenses[0] && topExpenses[0].share > 0.4) {

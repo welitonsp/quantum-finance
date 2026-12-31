@@ -130,24 +130,32 @@ describe('computeMCInputs', () => {
   });
 });
 
+const NO_DAYS: [] = [];
+
 describe('useForecast (hook)', () => {
+  it('o saldo final e o mínimo são os da projeção diária recebida', () => {
+    const days = [{ date: '2026-07-01', balanceCents: 4000, events: [] }, { date: '2026-07-02', balanceCents: 9000, events: [] }] as never;
+    const { result } = renderHook(() => useForecast([], 100, days));
+    expect(result.current).toMatchObject({ finalBalance: 90, minBalance: 40, health: 'warning' });
+  });
+
   it('expõe os inputs Monte Carlo e o forecast determinístico sem lançar', () => {
     const txs = [
       tx({ date: '2026-06-15', type: 'saida', value_cents: 3000 }),
       tx({ date: '2026-06-10', type: 'entrada', value_cents: 9000 }),
     ];
-    const { result } = renderHook(() => useForecast(txs, 100000, 30));
+    const { result } = renderHook(() => useForecast(txs, 100000, []));
     expect(typeof result.current.burnRate).toBe('number');
     expect(typeof result.current.expectedIncome).toBe('number');
     expect(typeof result.current.volatility).toBe('number');
     expect(typeof result.current.mcLoading).toBe('boolean');
-    // Passthrough do forecast determinístico (calculateForecast)
+    // Junto com o resumo da projeção diária
     expect(result.current).toHaveProperty('survivalRate');
     expect(result.current).toHaveProperty('riskLevel');
   });
 
   it('lida com lista vazia de transações', () => {
-    const { result } = renderHook(() => useForecast([], 0, 30));
+    const { result } = renderHook(() => useForecast([], 0, []));
     expect(result.current.burnRate).toBe(0);
     expect(result.current.expectedIncome).toBe(0);
   });
@@ -184,13 +192,11 @@ describe('useForecast após edição', () => {
   it('reclassifica uma saída em entrada sem mudar id, data ou valor', () => {
     const expense = tx({ date: '2026-06-15', value_cents: 3000 });
     const { result, rerender } = renderHook(
-      ({ entry }) => useForecast([entry], 100),
+      ({ entry }) => useForecast([entry], 100, NO_DAYS),
       { initialProps: { entry: expense } },
     );
-    expect(result.current.finalBalance).toBe(70);
     expect(result.current.burnRate).toBe(1);
     rerender({ entry: { ...expense, type: 'entrada' } });
-    expect(result.current.finalBalance).toBe(130);
     expect(result.current.burnRate).toBe(0);
     expect(result.current.expectedIncome).toBe(1);
   });
@@ -198,17 +204,16 @@ describe('useForecast após edição', () => {
   it('tira do consumo o lançamento vinculado a uma fatura', () => {
     const expense = tx({ date: '2026-06-15', value_cents: 3000 });
     const { result, rerender } = renderHook(
-      ({ entry }) => useForecast([entry], 100),
+      ({ entry }) => useForecast([entry], 100, NO_DAYS),
       { initialProps: { entry: expense } },
     );
     expect(result.current.burnRate).toBe(1);
     rerender({ entry: { ...expense, paidInvoiceMonth: '2026-05' } });
-    expect(result.current.finalBalance).toBe(100);
     expect(result.current.burnRate).toBe(0);
   });
 
   it('expõe falha do worker sem tratar fallback como resultado válido', () => {
-    const { result, rerender } = renderHook(({ balance }) => useForecast([], balance), { initialProps: { balance: 100 } });
+    const { result, rerender } = renderHook(({ balance }) => useForecast([], balance, NO_DAYS), { initialProps: { balance: 100 } });
     act(() => { vi.advanceTimersByTime(400); });
     const first = FakeWorker.instances[0]!;
     act(() => { first.onerror?.(); });
@@ -225,7 +230,7 @@ describe('useForecast após edição', () => {
   });
 
   it('rejeita uma resposta com percentis não finitos', () => {
-    const { result } = renderHook(() => useForecast([], 100));
+    const { result } = renderHook(() => useForecast([], 100, NO_DAYS));
     act(() => { vi.advanceTimersByTime(400); });
     act(() => { FakeWorker.instances[0]!.complete(Number.NaN); });
     expect(result.current.mcError).toBe(true);
@@ -235,7 +240,7 @@ describe('useForecast após edição', () => {
   it('cancela cálculo em execução e ignora resposta atrasada; entradas iguais não agendam de novo', () => {
     const expense = tx({ date: '2026-06-15', value_cents: 3000 });
     const { result, rerender } = renderHook(
-      ({ entry }) => useForecast([entry], 100, 30, [{ day: 3, amount: -2 }]),
+      ({ entry }) => useForecast([entry], 100, NO_DAYS, [{ day: 3, amount: -2 }]),
       { initialProps: { entry: expense } },
     );
     act(() => { vi.advanceTimersByTime(400); });

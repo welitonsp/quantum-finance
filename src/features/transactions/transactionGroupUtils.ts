@@ -9,13 +9,14 @@ import {
   isCardPixBridge,
   isCardRefund,
   isInvestmentMovement,
+  isInvoicePayment,
   isTransfer,
 } from '../../utils/transactionUtils';
 
 // ─── Tipos exportados ─────────────────────────────────────────────────────────
 
 export type TransactionTotalSource = Pick<Transaction, 'type' | 'value_cents' | 'value' | 'schemaVersion'>
-  & Partial<Pick<Transaction, 'category' | 'description' | 'cardId' | 'paidInvoiceMonth' | 'source'>>;
+  & Partial<Pick<Transaction, 'category' | 'description' | 'cardId' | 'paidInvoiceMonth' | 'source' | 'invoiceWithoutDetail'>>;
 
 export interface Group {
   key:           string;
@@ -31,7 +32,19 @@ export interface Group {
 
 // ─── Totais ───────────────────────────────────────────────────────────────────
 
-export function calculateTransactionTotalsCents(transactions: TransactionTotalSource[]) {
+/**
+ * A lista traz compras do cartão? Então o pagamento da fatura fica fora das saídas:
+ * somar os dois contaria a mesma compra duas vezes (mesma regra do painel Hoje).
+ * Numa lista só com a conta, o pagamento continua sendo a saída que de fato houve.
+ */
+export function hasCardPurchases(transactions: TransactionTotalSource[]): boolean {
+  return transactions.some(tx => !!tx.cardId && checkExpense(tx.type) && !isInvoicePayment(tx));
+}
+
+export function calculateTransactionTotalsCents(
+  transactions: TransactionTotalSource[],
+  skipInvoicePayments = hasCardPurchases(transactions),
+) {
   let totalInCents  = 0;
   let totalOutCents = 0;
   let investedCents = 0;
@@ -47,6 +60,7 @@ export function calculateTransactionTotalsCents(transactions: TransactionTotalSo
     }
     // Pix pago com o cartão: a compra está na fatura e o par da conta se anula.
     if (isCardPixBridge(tx)) return;
+    if (skipInvoicePayments && isInvoicePayment(tx)) return;
     // Estorno de cartão abate as saídas; transferência entre contas próprias não é nenhum dos dois.
     if (isCardRefund(tx))           totalOutCents -= cents;
     else if (checkIncome(tx.type))       totalInCents  += cents;
@@ -64,23 +78,30 @@ export function calculateTransactionTotalsCents(transactions: TransactionTotalSo
 
 /**
  * O que aparece na lista e os totais ignoram de propósito: transferência entre
- * contas próprias e o par do Pix pago com o cartão. A tela avisa, para a conta
+ * contas próprias, o par do Pix pago com o cartão e, ao lado das compras do cartão,
+ * o pagamento da fatura. A tela avisa, para a conta
  * de quem soma a lista à mão fechar.
  */
 export function notSummed(transactions: TransactionTotalSource[]) {
   const transfers = { count: 0, cents: 0 };
   const cardPix = { count: 0 };
+  const invoices = { count: 0, cents: 0 };
+  const skipInvoicePayments = hasCardPurchases(transactions);
   transactions.forEach(tx => {
     // Mesma ordem de calculateTransactionTotalsCents: investimento já tem linha própria.
     if (isTransfer(tx.type)) {
       transfers.count += 1;
       transfers.cents += getTransactionAbsCentavos(tx);
-    } else if (
-      !isInvestmentMovement({ type: tx.type, category: tx.category ?? '', description: tx.description ?? '' })
-      && isCardPixBridge(tx)
-    ) cardPix.count += 1;
+    } else if (isInvestmentMovement({ type: tx.type, category: tx.category ?? '', description: tx.description ?? '' })) {
+      return;
+    } else if (isCardPixBridge(tx)) {
+      cardPix.count += 1;
+    } else if (skipInvoicePayments && isInvoicePayment(tx)) {
+      invoices.count += 1;
+      invoices.cents += getTransactionAbsCentavos(tx);
+    }
   });
-  return { transfers, cardPix };
+  return { transfers, cardPix, invoices };
 }
 
 export function calculateTransactionTotals(transactions: TransactionTotalSource[]) {
@@ -93,13 +114,13 @@ export function calculateTransactionTotals(transactions: TransactionTotalSource[
   };
 }
 
-export function buildTransactionGroup(key: string, label: string, items: Transaction[]): Group {
+export function buildTransactionGroup(key: string, label: string, items: Transaction[], skipInvoicePayments = hasCardPurchases(items)): Group {
   return {
     key,
     label,
     items,
     count: items.length,
-    ...calculateTransactionTotalsCents(items),
+    ...calculateTransactionTotalsCents(items, skipInvoicePayments),
   };
 }
 

@@ -48,7 +48,7 @@ export function HistoryInsights({ current, prior }: { current: RhnetPreview; pri
         {[3, 6, 12].map(n => <option key={n} value={n}>{n} meses</option>)}
       </select>
     </div>
-    {next ? <p className="text-xs text-quantum-fgMuted">Base de {sample} folhas. Sem recalcular impostos ou antecipar o fim de parcelas.</p>
+    {next ? <p className="text-xs text-quantum-fgMuted">Base de {sample} folhas. Não inclui AC4, 13º, férias e outros extras: some-os em «Extras». Sem recalcular impostos ou antecipar o fim de parcelas.</p>
       : <p className="text-quantum-fgMuted">{sample < 3
         ? `${sample} de 3 folhas necessárias para estimar o próximo pagamento.`
         : 'Não foi possível estimar o líquido com as rubricas recorrentes deste período.'}</p>}

@@ -1,0 +1,17 @@
+{
+  "date": "2026-12-31",
+  "by": [
+    "Claude"
+  ],
+  "title": "Cálculos revisados em todas as telas",
+  "changes": [
+    "A projeção de saldo de Hoje e a da Timeline agora usam a mesma conta. Conta cadastrada não é mais cobrada duas vezes, e conta paga adiantada não volta a ser descontada.",
+    "Uma conta paga em dezembro, mas referente a janeiro, aparece só em janeiro em «Quanto já devo».",
+    "Os alertas de gasto acima da média mostram o valor certo e a mesma média em todas as telas.",
+    "A nota de saúde passa a reconhecer todas as despesas fixas e essenciais. Por isso a nota, o comprometimento da renda e a reserva mudam.",
+    "O patrimônio desconta as parcelas do cartão que ainda vão vencer, como em Dívidas, e a evolução dos saldos em Relatórios segue o extrato.",
+    "Em Movimentações, o pagamento da fatura não soma de novo quando as compras do cartão já estão na lista.",
+    "As tarifas consideram só cobranças do banco, sem compras comuns, e o custo por ano parte do que foi mesmo cobrado.",
+    "O calendário não anuncia mais uma fatura já paga, e o Gêmeo reconhece as contas cadastradas."
+  ]
+}

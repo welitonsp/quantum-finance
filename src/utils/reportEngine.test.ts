@@ -126,6 +126,24 @@ describe('calcPatrimonyEvolution - precisao financeira em centavos', () => {
   });
 });
 
+describe('calcPatrimonyEvolution - mesma regra do extrato da conta', () => {
+  it('compra no cartão não mexe na conta, o pagamento da fatura mexe, e a transferência só troca de conta', () => {
+    const accounts: Account[] = [
+      { id: 'a1', name: 'C', type: 'corrente', balance: c(100_000), openingDate: '2026-04-05' },
+      { id: 'a2', name: 'P', type: 'poupanca', balance: c(50_000) },
+    ];
+    const tx = (over: Record<string, unknown>) => ({ id: 'x', description: 'x', type: 'saida', category: 'Outros', date: '2026-04-15', accountId: 'a1', ...over }) as Transaction;
+    const result = calcPatrimonyEvolution([
+      tx({ value_cents: c(7_000), accountId: null, cardId: 'k1' }),
+      tx({ value_cents: c(20_000), cardId: 'k1', paidInvoiceMonth: '2026-02' }),
+      tx({ value_cents: c(9_000), type: 'transferencia', fromAccountId: 'a1', toAccountId: 'a2', accountId: null }),
+      // Antes da abertura já está dentro do saldo de abertura.
+      tx({ value_cents: c(500_000), type: 'entrada', date: '2026-04-05' }),
+    ], accounts, new Date('2026-04-26T12:00:00Z'));
+    expect(result[4]!.patrimonio).toBe(1700);
+  });
+});
+
 describe('calcPareto - despesas por categoria', () => {
   it('retorna array vazio sem despesas', () => {
     expect(calcPareto([])).toEqual([]);
