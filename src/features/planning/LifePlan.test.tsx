@@ -58,3 +58,11 @@ it('compara cobertura com reposição sem somar franquia ao prêmio', () => {
   expect(screen.getByText(/Reserva mensal de/)).toHaveTextContent('100,00');
   expect(screen.getByText(/Limite abaixo/)).toHaveTextContent('10.000,00');
 });
+it('ignora o crédito e o débito transitórios do Pix no cartão e conta só a compra', () => {
+  const tx: Transaction = { id: 'a', date: '2026-12-01', description: 'CRÉDITO LIBERADO PIX',
+    type: 'entrada', source: 'ofx', value_cents: toCentavos(100), category: 'Serviços', tags: ['mei'] };
+  expect(taggedFlow([tx, { ...tx, id: 'b', tags: ['benefício'] },
+    { ...tx, id: 'c', type: 'saida', description: 'PIX CARTAO' },
+    { ...tx, id: 'd', type: 'saida', cardId: 'card', description: 'Compra' }],
+    '2026-12', '2026-12-31')).toEqual({ income: 0, costs: 10000, benefits: 0, ambiguous: 0 });
+});

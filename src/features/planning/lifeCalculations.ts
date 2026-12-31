@@ -1,6 +1,6 @@
 import Decimal from 'decimal.js';
 import type { Transaction } from '../../shared/types/transaction';
-import { budgetSpentCents, isCardRefund, isIncome, isInvestmentMovement } from '../../utils/transactionUtils';
+import { budgetSpentCents, budgetFlowDirection } from '../../utils/transactionUtils';
 
 export function ownership(payment: number, running: number, tax: number, insurance: number,
   maintenance: number, interest: number, loss: number, km: number) {
@@ -26,13 +26,14 @@ export function retirement(target: number, pension: number, saved: number, years
 export function taggedFlow(transactions: Transaction[], period: string, today: string) {
   let income = 0, costs = 0, benefits = 0, ambiguous = 0;
   for (const tx of transactions) {
-    if (tx.isDeleted || !tx.date.startsWith(period + '-') || tx.date > today || tx.paidInvoiceMonth
-      || tx.type === 'transferencia' || isInvestmentMovement(tx)) continue;
+    if (tx.isDeleted || !tx.date.startsWith(period + '-') || tx.date > today) continue;
+    const direction = budgetFlowDirection(tx);
+    if (!direction) continue;
     const mei = tx.tags?.includes('mei');
     const benefit = tx.tags?.some(t => t === 'beneficio' || t === 'benefício');
     if (!mei && !benefit) continue;
     if ((mei && benefit) || tx.value_cents === undefined) { ambiguous++; continue; }
-    if (isIncome(tx.type) && !isCardRefund(tx)) {
+    if (direction === 'income') {
       if (mei) income += Math.abs(tx.value_cents);
       else benefits += Math.abs(tx.value_cents);
     } else if (mei) costs += budgetSpentCents(tx);
