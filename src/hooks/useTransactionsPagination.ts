@@ -12,6 +12,8 @@ import toast from 'react-hot-toast';
 export type PaginationResult = {
   hasMoreTransactions:    boolean;
   isLoadingMore:          boolean;
+  /** Quantas buscas de página falharam seguidas; volta a zero quando uma dá certo. */
+  loadMoreFailures:       number;
   loadMoreTransactions:   () => Promise<void>;
   /** Cursor ref — shared with the onSnapshot effect in useTransactions. */
   /** Cursor opaco do backend (documento no Firebase, created_at no Supabase). */
@@ -47,6 +49,8 @@ export function useTransactionsPagination(
   const [hasMoreTransactions, setHasMoreTransactions] = useState(false);
   const [isLoadingMore,       setIsLoadingMore]        = useState(false);
 
+  const [loadMoreFailures,      setLoadMoreFailures]       = useState(0);
+
   const resetPagination = useCallback((): void => {
     windowVersion.current++;
     olderPagesRef.current    = [];
@@ -54,6 +58,7 @@ export function useTransactionsPagination(
     isLoadingMoreRef.current = false;
     setHasMoreTransactions(false);
     setIsLoadingMore(false);
+    setLoadMoreFailures(0);
   }, []);
 
   const loadMoreTransactions = useCallback(async (): Promise<void> => {
@@ -80,6 +85,7 @@ export function useTransactionsPagination(
       olderPagesRef.current = [...olderPagesRef.current, ...uniqueNew];
 
       setHasMoreTransactions(hasMorePages(PAGE_SIZE, page.rawCount));
+      setLoadMoreFailures(0);
 
       if (uniqueNew.length > 0) {
         setTransactions(prev => {
@@ -92,7 +98,9 @@ export function useTransactionsPagination(
     } catch (err) {
       if (version !== windowVersion.current) return;
       logSanitizedFirebaseError('transaction_load_more', err);
-      toast.error(getUserFriendlyErrorMessage(err, 'transaction_load_more'));
+      setLoadMoreFailures(n => n + 1);
+      // Um aviso só: a nova tentativa troca este em vez de empilhar outro.
+      toast.error(getUserFriendlyErrorMessage(err, 'transaction_load_more'), { id: 'transaction-load-more' });
     } finally {
       if (version === windowVersion.current) {
         isLoadingMoreRef.current = false;
@@ -104,6 +112,7 @@ export function useTransactionsPagination(
   return {
     hasMoreTransactions,
     isLoadingMore,
+    loadMoreFailures,
     loadMoreTransactions,
     lastPageDocRef,
     olderPagesRef,

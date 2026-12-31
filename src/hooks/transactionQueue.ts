@@ -117,6 +117,8 @@ export interface UseTransactionsReturn {
   // ── Paginação ────────────────────────────────────────────────────────────
   hasMoreTransactions:    boolean;
   isLoadingMore:          boolean;
+  /** Quantas buscas de página falharam seguidas. */
+  loadMoreFailures:       number;
   loadedCount:            number;
   loadMoreTransactions:   () => Promise<void>;
   // ── Operações ────────────────────────────────────────────────────────────
@@ -126,8 +128,10 @@ export interface UseTransactionsReturn {
   remove:                 (id: string, onSaved?: () => void) => Promise<void>;
   removeBatch:            (ids: string[], onSaved?: () => void) => Promise<void>;
   update:                 (id: string, data: Partial<Transaction>) => Promise<void>;
-  bulkUpdateTransactions: (ids: string[], updates: BulkUpdate) => Promise<void>;
-  undoLastBulkUpdate:     () => Promise<void>;
+  /** Devolve os ids que não mudaram: já tinham sido excluídos em outro lugar. */
+  bulkUpdateTransactions: (ids: string[], updates: BulkUpdate) => Promise<readonly string[]>;
+  /** Devolve os ids que ficaram como estão: mudaram de categoria depois do lote ou foram excluídos. */
+  undoLastBulkUpdate:     () => Promise<readonly string[]>;
   clearBulkSnapshot:      () => void;
   deadLetterOps:          DeadLetterOp[];
 }

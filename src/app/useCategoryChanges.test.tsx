@@ -19,6 +19,8 @@ beforeEach(() => {
   for (const fn of [deps.handleSaveTransaction, deps.addRule, deps.removeRule, deps.bulkUpdateTransactions, deps.undoLastBulkUpdate]) {
     fn.mockReset().mockResolvedValue(undefined);
   }
+  deps.bulkUpdateTransactions.mockResolvedValue([]);
+  deps.undoLastBulkUpdate.mockResolvedValue([]);
 });
 
 describe('useCategoryChanges', () => {

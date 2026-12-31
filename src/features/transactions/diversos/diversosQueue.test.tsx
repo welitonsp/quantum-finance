@@ -197,13 +197,15 @@ describe('HistoryPage — Revisar Diversos', () => {
     expect(screen.getByRole('status')).toHaveTextContent('para Família.');
   });
 
-  it('desfazer volta os mesmos lançamentos para Diversos e tira a regra criada', async () => {
+  it('desfazer volta para Diversos só o que não mudou depois, e tira a regra criada', async () => {
     const { onBulkUpdate, onRemoveRule, rerender } = renderPage();
     await applyFamilia();
+    // O segundo recebeu outra categoria depois: fica como está.
+    const after = list.map((tx, i) => ({ ...tx, category: i === 0 ? 'Família' : i === 1 ? 'Lazer' : tx.category }));
     rerender(
       <HistoryPage
-        transactions={list}
-        allTransactions={list}
+        transactions={after}
+        allTransactions={after}
         loading={false}
         onEdit={vi.fn()}
         onDeleteRequest={vi.fn()}
@@ -217,6 +219,6 @@ describe('HistoryPage — Revisar Diversos', () => {
     );
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Desfazer/ })); });
     await waitFor(() => expect(onRemoveRule).toHaveBeenCalledWith('r9'));
-    expect(onBulkUpdate).toHaveBeenLastCalledWith([list[0]!.id, list[1]!.id], { category: 'Diversos' });
+    expect(onBulkUpdate).toHaveBeenLastCalledWith([list[0]!.id], { category: 'Diversos' });
   });
 });
