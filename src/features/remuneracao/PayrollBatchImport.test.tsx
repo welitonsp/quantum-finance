@@ -3,14 +3,14 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { beforeEach, expect, it, vi } from 'vitest';
 import { formatBRL, type Centavos } from '../../shared/types/money';
 
-const h = vi.hoisted(() => ({ read: vi.fn(), save: vi.fn() }));
+const h = vi.hoisted(() => ({ read: vi.fn(), save: vi.fn(), debts: [] as unknown[] }));
 vi.mock('./readRhnetPayslip', () => {
   class RhnetReadError extends Error {}
   return { RhnetReadError, readRhnetDocument: (file: File) => h.read(file, RhnetReadError) };
 });
 vi.mock('./savePayrollPreview', () => ({ savePayrollPreview: h.save }));
 vi.mock('./PayrollLoansSync', () => ({ default: () => null }));
-vi.mock('../../hooks/useDebts', () => ({ useDebts: () => ({ debts: [], loading: false }) }));
+vi.mock('../../hooks/useDebts', () => ({ useDebts: () => ({ debts: h.debts, loading: false }) }));
 import PayrollBatchImport, { MAX_BATCH_FILES } from './PayrollBatchImport';
 
 const c = (n: number) => n as Centavos;
@@ -19,6 +19,7 @@ const monthly = (reference: string, net: number) => ({ kind: 'monthly', preview:
 const files = (...names: string[]) => names.map(name => new File(['x'], name, { type: 'application/pdf' }));
 
 beforeEach(() => {
+  h.debts = [];
   h.save.mockReset().mockResolvedValue({ status: 'saved', revision: 1, recordId: 'r' });
   h.read.mockReset().mockImplementation(async (file: File, ReadError: new (m: string) => Error) => {
     if (file.name === 'ruim.pdf') throw new ReadError('Este PDF não é um contracheque do RHNet.');
@@ -71,4 +72,21 @@ it('avisa na fila quando o contracheque traz um empréstimo que não está em D�
   open(files('2090-08.pdf', '2001-08.pdf'));
   // O antigo não avisa: a contagem dele já ficou para trás.
   expect(await screen.findAllByText(/Empréstimo novo encontrado neste contracheque/)).toHaveLength(1);
+});
+
+it('avisa na fila que há parcela a baixar, e não avisa de novo depois da baixa', async () => {
+  const debt = { id: 'd', name: 'Consignado (rubrica 900010)', category: 'emprestimo', active: true, installments: 48, paidInstallments: 2, startDate: '2090-06-01' };
+  h.debts = [debt];
+  h.read.mockImplementation(async () => {
+    const document = monthly('2090-08', 1000);
+    document.preview.items.push({ code: '900010', description: 'Consignado fictício', quantity: '3 de 48' as never, cents: c(100), nature: 'Desconto' });
+    return document;
+  });
+  const { unmount } = render(<PayrollBatchImport uid="u" files={files('2090-08.pdf')} canSave format={formatBRL} onSaved={vi.fn()} />);
+  expect(await screen.findByText(/pagou parcela de 1 empréstimo/)).toBeInTheDocument();
+  unmount();
+  h.debts = [{ ...debt, paidInstallments: 3 }];
+  render(<PayrollBatchImport uid="u" files={files('2090-08.pdf')} canSave format={formatBRL} onSaved={vi.fn()} />);
+  expect(await screen.findByText(/^1 de 1 arquivo/)).toBeInTheDocument();
+  expect(screen.queryByText(/pagou parcela/)).toBeNull();
 });

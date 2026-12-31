@@ -7,6 +7,9 @@ import { useDialogFocus } from '../../shared/lib/useDialogFocus';
 import { formatBRL, type Centavos } from '../../shared/types/money';
 import { formatPercent } from '../../utils/formatters';
 import { isPayrollLoanDebt } from '../remuneracao/payrollLoans';
+import { ContractTiles, day, DebtChoice, plural } from './contractParts';
+import HousingReview from './HousingReview';
+import { debtsForHousing, isHousingStatement, parseHousingStatement, type HousingStatement } from './housingStatement';
 import {
   compareContract, debtFromContract, debtsForContract, LoanContractError, openTotalCents, parseLoanContract,
   type LoanContract,
@@ -15,12 +18,10 @@ import {
 /** Documento mais velho que isso já perdeu parcelas: comparar levaria a dívida para trás. */
 const MAX_AGE_DAYS = 45;
 
-const day = (iso: string) => iso.split('-').reverse().join('/');
-const plural = (n: number, one = 'parcela', many = 'parcelas') => `${n} ${n === 1 ? one : many}`;
 const ageInDays = (iso: string) => Math.round((Date.parse(todayLocalISO()) - Date.parse(iso)) / 86_400_000);
 
 /**
- * Lê a «Planilha de Evolução do Contrato» da Caixa no aparelho, separa o saldo de hoje do total
+ * Lê a «Planilha de Evolução do Contrato» ou o demonstrativo do financiamento da casa no aparelho, separa o saldo de hoje do total
  * com juros e aponta diferenças com a dívida cadastrada. Só grava com um toque; o PDF não é guardado.
  */
 export default function LoanContractModal({ debts, onClose, onUpdate, onCreate }: {
@@ -32,6 +33,7 @@ export default function LoanContractModal({ debts, onClose, onUpdate, onCreate }
   const panel = useRef<HTMLDivElement>(null);
   useDialogFocus(panel);
   const [contract, setContract] = useState<LoanContract | null>(null);
+  const [housing, setHousing] = useState<HousingStatement | null>(null);
   const [debtId, setDebtId] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -46,12 +48,19 @@ export default function LoanContractModal({ debts, onClose, onUpdate, onCreate }
 
   async function read(file: File | undefined) {
     if (!file || busy) return;
-    setContract(null); setError(''); setDone(''); setBusy(true);
+    setContract(null); setHousing(null); setError(''); setDone(''); setBusy(true);
     try {
       const { readRhnetCells } = await import('../remuneracao/readRhnetPayslip');
-      const parsed = parseLoanContract(await readRhnetCells(file));
-      const matches = debtsForContract(parsed, debts);
-      setDebtId(matches.length === 1 ? matches[0]!.id : '');
+      const pages = await readRhnetCells(file);
+      const only = (matches: Debt[]) => setDebtId(matches.length === 1 ? matches[0]!.id : '');
+      if (isHousingStatement(pages)) {
+        const parsed = parseHousingStatement(pages);
+        only(debtsForHousing(parsed, debts));
+        setHousing(parsed);
+        return;
+      }
+      const parsed = parseLoanContract(pages);
+      only(debtsForContract(parsed, debts));
       setContract(parsed);
     } catch (e) {
       setError(e instanceof LoanContractError ? e.message
@@ -82,13 +91,16 @@ export default function LoanContractModal({ debts, onClose, onUpdate, onCreate }
           <h2 className="text-lg font-semibold">Ler contrato do banco</h2>
           <button type="button" onClick={onClose} className={moduleSecondaryButton}>Fechar</button>
         </div>
-        <label className="block">PDF «Planilha de Evolução do Contrato» da Caixa
+        <label className="block">PDF da Caixa: «Planilha de Evolução do Contrato» ou «Demonstrativo de Evolução - Habitação»
           <input className="mt-1 block min-h-11 w-full text-sm" type="file" accept="application/pdf,.pdf" disabled={busy}
             onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; void read(file); }} />
         </label>
         <p className="text-xs text-quantum-fgMuted">A leitura acontece no aparelho e o PDF não é guardado.</p>
-        {busy && <p role="status">{contract ? 'Gravando…' : 'Lendo o contrato…'}</p>}
+        {busy && <p role="status">{contract || housing ? 'Gravando…' : 'Lendo o contrato…'}</p>}
         {error && <p role="alert">{error}</p>}
+        {housing && <HousingReview statement={housing} matches={debtsForHousing(housing, debts)} debtId={debtId} onSelect={setDebtId} busy={busy}
+          done={done} outdated={ageInDays(housing.asOf) > MAX_AGE_DAYS}
+          onUpdate={(id, data) => void save(() => onUpdate(id, data), 'Financiamento atualizado com os números do banco.')} />}
         {contract && <>
           <ContractNumbers contract={contract} />
           {done ? <p role="status">{done}</p>
@@ -114,11 +126,7 @@ function ContractNumbers({ contract }: { contract: LoanContract }) {
     ['Em aberto no banco', plural(contract.open.length)],
     ['Última parcela', last ? day(last.dueOn) : 'Contrato quitado'],
   ];
-  return <dl aria-label="Números do contrato" className="grid grid-cols-2 gap-3 lg:grid-cols-3">
-    {items.map(([label, value]) => <div key={label} className="rounded-lg border border-quantum-border p-3">
-      <dt className="text-xs text-quantum-fgMuted">{label}</dt><dd className="mt-1 font-semibold tabular-nums">{value}</dd>
-    </div>)}
-  </dl>;
+  return <ContractTiles items={items} />;
 }
 
 function Comparison({ contract, debts, debtId, onSelect, busy, onUpdate, onCreate }: {
@@ -139,13 +147,7 @@ function Comparison({ contract, debts, debtId, onSelect, busy, onUpdate, onCreat
       : <p>Este empréstimo é descontado em folha e ainda não está em Dívidas. Importe primeiro o contracheque mais recente em Remuneração: ele cadastra o empréstimo com a contagem da folha. Depois, leia este contrato de novo.</p>;
   }
   return <div className="space-y-3">
-    {matches.length > 1 && <label className="block">Qual dívida é este contrato?
-      <select value={debtId} onChange={e => onSelect(e.target.value)}
-        className="mt-1 min-h-11 w-full rounded-lg border border-quantum-border bg-quantum-bg px-3">
-        <option value="">Escolha</option>
-        {matches.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
-      </select>
-    </label>}
+    <DebtChoice matches={matches} debtId={debtId} onSelect={onSelect} />
     {debt && <DebtComparison contract={contract} debt={debt} busy={busy} onUpdate={onUpdate} />}
   </div>;
 }
