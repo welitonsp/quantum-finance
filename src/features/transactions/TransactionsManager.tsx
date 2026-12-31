@@ -14,7 +14,7 @@ import AuditTimeline from '../../components/AuditTimeline';
 import TransactionHistoryDrawer from '../../components/TransactionHistoryDrawer';
 import InstallmentGroupDrawer from './components/InstallmentGroupDrawer';
 import type { UserCategory } from '../../shared/schemas/categorySchemas';
-import { categoriesForDirections, directionOf, type Direction } from '../../utils/categoryDirection';
+import { categoriesForAnyDirection, categoryFitsType, categoryTypeLookup, directionOf, type Direction } from '../../utils/categoryDirection';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import {
   getUserFriendlyErrorMessage,
@@ -27,12 +27,14 @@ import {
   useTransactionFilters, whereAccount, whereCard,
 } from './hooks/useTransactionFilters';
 import type { WhereOption } from './components/TransactionToolbar';
-import { TransactionNamesContext } from './components/TransactionRow';
+import { cardPeople } from '../../lib/cardPeople';
+import { CardPeopleContext, TransactionNamesContext } from './components/TransactionRow';
 import { useTransactionSelection } from './hooks/useTransactionSelection';
 import { TransactionToolbar } from './components/TransactionToolbar';
 import { FullHistorySearch, type FullHistorySearchHandle } from './components/FullHistorySearch';
 import { MAX_SAVED_FILTERS, SavedFilters, type SavedFilter } from './components/SavedFilters';
-import { TransactionSummaryBar } from './components/TransactionSummaryBar';
+import { TransactionSelectionBar } from './components/TransactionSelectionBar';
+import { TransactionSummary, totalsText } from './components/TransactionSummary';
 import { TransactionBulkActions } from './components/TransactionBulkActions';
 import { TransactionList } from './components/TransactionList';
 
@@ -70,6 +72,8 @@ interface Props {
    * avisa quantos deles o mesmo filtro encontraria e oferece ver todo o período.
    */
   outsidePeriod?: { label: string; transactions: Transaction[]; onShowAll: () => void };
+  /** Tudo o que já foi carregado, em qualquer período: é daqui que sai o nome de cada final de cartão. */
+  loadedTransactions?: Transaction[];
   // ── Recorrentes (para alertas de assinaturas) ────────────────────────────
   recurringTasks?: import('../../shared/types/transaction').RecurringTask[];
   /** Cartões do usuário: nomes para o filtro "Onde" e o selo de cada linha. */
@@ -103,6 +107,7 @@ export default function TransactionsManager({
   recurringTasks = [],
   fullHistoryScope,
   outsidePeriod,
+  loadedTransactions,
   cards = NO_CARDS,
 }: Props) {
   const effectiveUid = uid ?? '';
@@ -140,6 +145,8 @@ export default function TransactionsManager({
 
   const isServerCategoryActive = serverCategoryFilter.trim().length > 0;
 
+  const allPeople = useMemo(() => cardPeople(loadedTransactions ?? transactions), [loadedTransactions, transactions]);
+
   // ── Filtros e dados derivados (hook extraído) ─────────────────────────────
   const {
     search,    setSearch,
@@ -155,6 +162,7 @@ export default function TransactionsManager({
     filterReconciliationStatus, setFilterReconciliationStatus,
     filterRisk, setFilterRisk,
     filterWhere, setFilterWhere,
+    people, filterPerson, setFilterPerson, filterPayWay, setFilterPayWay,
     categoryOptions,
     filtered,
     groups,
@@ -169,7 +177,7 @@ export default function TransactionsManager({
     invalid,
     snapshot,
     applySnapshot,
-  } = useTransactionFilters(transactions, categories, searchNames);
+  } = useTransactionFilters(transactions, categories, searchNames, undefined, allPeople);
 
   // MOV01: exportação completa = histórico inteiro com o mesmo filtro da tela,
   // inclusive a categoria aplicada no servidor (nunca itens de outro filtro).
@@ -207,12 +215,13 @@ export default function TransactionsManager({
 
   // O filtro da lista só olha o período da tela. Quando ele não acha nada ali
   // (ou acha pouco), conta quantos lançamentos de fora do período ele acharia.
-  const outsideMatches = useMemo(
+  const outsideResults = useMemo(
     () => (outsidePeriod && activeFilters.length > 0
-      ? filterTransactions(outsidePeriod.transactions).length
-      : 0),
+      ? filterTransactions(outsidePeriod.transactions)
+      : []),
     [outsidePeriod, activeFilters.length, filterTransactions],
   );
+  const outsideMatches = outsideResults.length;
 
   // ── Seleção e ações em lote (hook extraído) ───────────────────────────────
   const {
@@ -232,16 +241,30 @@ export default function TransactionsManager({
   );
 
   // Trava por tipo no lote: entradas só recebem categoria de receita, saídas só de
-  // despesa. Seleção com os dois lados só aceita as que valem para ambos.
+  // despesa. Seleção com os dois lados mostra todas, e a escolhida só entra nos
+  // lançamentos do tipo dela (`bulkTargetIds`).
   const bulkDirections = useMemo(() => {
     const directions = new Set<Direction>();
     for (const tx of transactions) if (selected.has(tx.id)) directions.add(directionOf(tx.type));
     return directions;
   }, [transactions, selected]);
   const bulkCategoryOptions = useMemo(
-    () => categoriesForDirections(categories, bulkDirections).map(category => category.name),
+    () => categoriesForAnyDirection(categories, bulkDirections).map(category => category.name),
     [categories, bulkDirections],
   );
+  /** Os que recebem a categoria e os que ficam de fora por serem do outro tipo. */
+  const { bulkTargetIds, bulkSkippedIds, bulkTargetDirection } = useMemo(() => {
+    const typeOf = categoryTypeLookup(categories);
+    const skipped = new Set(transactions
+      .filter(tx => selected.has(tx.id) && !categoryFitsType(newCat, tx.type, typeOf))
+      .map(tx => tx.id));
+    const categoryType = typeOf(newCat);
+    return {
+      bulkTargetIds: Array.from(selected).filter(id => !skipped.has(id)),
+      bulkSkippedIds: skipped,
+      bulkTargetDirection: skipped.size > 0 && categoryType !== undefined && categoryType !== 'ambos' ? categoryType : null,
+    };
+  }, [transactions, selected, categories, newCat]);
   const allTransactionsSelected = !searching && allLoadedSelected;
   const someSelected = selected.size > 0 && !allFilteredSelected;
   const handleSearchChange = (value: string) => {
@@ -293,7 +316,7 @@ export default function TransactionsManager({
   useEffect(() => {
     setSelected(new Set());
     setBatchAction(null);
-  }, [search, filterType, filterCat, dateFrom, dateTo, valueMin, valueMax, filterOrigin, filterReconciliationStatus, filterRisk, filterWhere]);
+  }, [search, filterType, filterCat, dateFrom, dateTo, valueMin, valueMax, filterOrigin, filterReconciliationStatus, filterRisk, filterWhere, filterPerson, filterPayWay]);
 
   // eslint-disable-next-line react-hooks/incompatible-library
   const rowVirtualizer = useVirtualizer({
@@ -317,7 +340,7 @@ export default function TransactionsManager({
   }, [selected, onBatchDelete, clearSelected]);
 
   const handleBatchRecategorize = useCallback(async () => {
-    const ids = Array.from(selected);
+    const ids = bulkTargetIds;
     if (!ids.length || !newCat || !onBulkUpdate) return;
     if (!bulkCategoryOptions.includes(newCat)) return;
     const loadingId = toast.loading(`A re-categorizar ${ids.length} transações...`);
@@ -373,13 +396,18 @@ export default function TransactionsManager({
         undoTimerRef.current = null;
       }, 10_000);
 
-      clearSelected();
-      setBatchAction(null);
+      // O que não é do tipo da categoria continua selecionado, para receber a dele.
+      if (bulkSkippedIds.size > 0) {
+        setSelected(new Set(bulkSkippedIds));
+      } else {
+        clearSelected();
+        setBatchAction(null);
+      }
     } catch (error) {
       logSanitizedFirebaseError('transaction_bulk_update', error);
       toast.error(getUserFriendlyErrorMessage(error, 'transaction_bulk_update'), { id: loadingId });
     }
-  }, [selected, newCat, bulkCategoryOptions, onBulkUpdate, undoLastBulkUpdate, clearBulkSnapshot, clearSelected]);
+  }, [bulkTargetIds, bulkSkippedIds, newCat, bulkCategoryOptions, onBulkUpdate, undoLastBulkUpdate, clearBulkSnapshot, clearSelected, setSelected, setBatchAction]);
 
   // MOV03: com filtro ativo e mais histórico no servidor, a lista vazia também
   // oferece a busca no histórico completo (mesma busca do aviso acima).
@@ -404,9 +432,19 @@ export default function TransactionsManager({
         {selected.size > 0
           ? `${selected.size} ${selected.size === 1 ? 'selecionada' : 'selecionadas'}`
           : activeFilters.length > 0 && !invalid && filtered.length > 0
-            ? `${filtered.length} ${filtered.length === 1 ? 'lançamento encontrado' : 'lançamentos encontrados'}`
+            ? `${filtered.length} ${filtered.length === 1 ? 'lançamento encontrado' : 'lançamentos encontrados'}. ${totalsText(filtered)}`
             : ''}
       </p>
+
+      {/* ═══ TOTAIS DO PERÍODO OU DO FILTRO ══════════════════════════════════ */}
+      {/* Acima da busca: abaixo dela cairiam fora da tela no celular e no notebook. */}
+      {!invalid && <TransactionSummary
+        filtered={filtered}
+        totals={stats}
+        periodTransactions={transactions}
+        isFiltered={activeFilters.length > 0}
+        partial={hasMoreTransactions}
+      />}
 
       {/* ═══ BARRA DE FILTROS ═══════════════════════════════════════════════ */}
       <TransactionToolbar
@@ -442,6 +480,11 @@ export default function TransactionsManager({
         filterWhere={filterWhere}
         setFilterWhere={setFilterWhere}
         whereOptions={whereOptions}
+        people={people.people}
+        filterPerson={filterPerson}
+        setFilterPerson={setFilterPerson}
+        filterPayWay={filterPayWay}
+        setFilterPayWay={setFilterPayWay}
         serverCategoryFilter={serverCategoryFilter}
         onServerCategoryFilter={onServerCategoryFilter}
         activeFilters={activeFilters}
@@ -487,6 +530,7 @@ export default function TransactionsManager({
             {outsideMatches === 1
               ? 'Há 1 lançamento com este filtro em outros meses.'
               : `Há ${outsideMatches} lançamentos com este filtro em outros meses.`}
+            <span className="block text-sm font-medium text-quantum-fg">{totalsText(outsideResults)}</span>
           </p>
           <button
             type="button"
@@ -532,16 +576,13 @@ export default function TransactionsManager({
         </div>
       )}
 
-      {/* ═══ STATS BAR ══════════════════════════════════════════════════════ */}
-      <TransactionSummaryBar
-        stats={stats}
+      {/* ═══ SELEÇÃO ════════════════════════════════════════════════════════ */}
+      <TransactionSelectionBar
         filtered={filtered}
         selected={selected}
         allFilteredSelected={allFilteredSelected}
         someSelected={someSelected}
         filterCat={filterCat}
-        loadedCount={loadedCount}
-        isFiltered={activeFilters.length > 0}
         onSelectAll={selectAll}
         onClearSelected={clearSelected}
         onSelectByType={selectByType}
@@ -555,7 +596,8 @@ export default function TransactionsManager({
         filtered={filtered}
         categoryOptions={bulkCategoryOptions}
         categoryGroups={categories}
-        mixedDirections={bulkDirections.size > 1}
+        targetCount={bulkTargetIds.length}
+        targetDirection={bulkTargetDirection}
         allFilteredSelected={allFilteredSelected}
         allTransactionsSelected={allTransactionsSelected}
         canExpandSelection={!searching}
@@ -616,6 +658,7 @@ export default function TransactionsManager({
 
       {/* ═══ LISTA DE TRANSAÇÕES ════════════════════════════════════════════ */}
       <TransactionNamesContext.Provider value={searchNames}>
+      <CardPeopleContext.Provider value={people}>
       <TransactionList
         filtered={filtered}
         groups={groups}
@@ -637,6 +680,7 @@ export default function TransactionsManager({
         onLoadMore={loadMoreTransactions ?? (() => Promise.resolve())}
         {...(canSearchFullHistory ? { onSearchFullHistory: () => fullHistorySearch.current?.run() } : {})}
       />
+      </CardPeopleContext.Provider>
       </TransactionNamesContext.Provider>
     </div>
   );

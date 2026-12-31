@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Transaction } from '../shared/types/transaction';
 import type { Centavos } from '../shared/types/money';
 import { buildCardStatement } from './cardStatement';
-import { futureCommitments, invoiceHistory, invoiceMonthLabel, valueTicks } from './cardCharts';
+import { invoiceHistory, invoiceMonthLabel, valueTicks } from './cardCharts';
 
 const tx = (id: string, over: Partial<Transaction>): Transaction => ({
   id, description: `Compra ${id}`, value_cents: 10_000 as Centavos, schemaVersion: 2,
@@ -48,14 +48,6 @@ describe('cardCharts', () => {
     expect(invoiceHistory(invoices, '2026-11')).toEqual([
       expect.objectContaining({ competencia: '2026-11', chargesCents: 0, purchaseCount: 2 }),
     ]);
-  });
-
-  it('comprometido futuro vem das parcelas, da fatura mais próxima à mais distante', () => {
-    const invoices = build([
-      tx('p2', { date: '2027-01-05', value_cents: 7_000 as Centavos }),
-      tx('p3', { date: '2027-02-05', value_cents: 7_000 as Centavos }),
-    ]);
-    expect(futureCommitments(invoices).map(p => [p.label, p.cents])).toEqual([['fev/27', 7_000], ['mar/27', 7_000]]);
   });
 });
 

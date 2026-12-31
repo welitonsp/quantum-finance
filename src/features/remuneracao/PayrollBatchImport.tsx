@@ -3,6 +3,9 @@ import { useEffect, useId, useMemo, useState } from 'react';
 import type { Centavos } from '../../shared/types/money';
 import { moduleCard, moduleSecondaryButton } from '../../shared/components/ui/ModuleLayout';
 import type { AnnualTaxSummary } from './annualTaxSummary';
+import { useDebts } from '../../hooks/useDebts';
+import { todayLocalISO } from '../../shared/lib/txDate';
+import { extractPayrollLoans, isNewLoan, isRecentPayslip, planLoanSync } from './payrollLoans';
 import PayrollLoansSync from './PayrollLoansSync';
 import PayrollSavePanel from './PayrollSavePanel';
 import PayslipOverview from './PayslipOverview';
@@ -17,8 +20,8 @@ type Item =
   | { status: 'ready'; preview: RhnetPreview };
 
 
-function BatchItem({ uid, name, item, repeated, canSave, format, onSaved, onOpenInIR }: {
-  uid: string; name: string; item: Extract<Item, { status: 'ready' }>; repeated: boolean; canSave: boolean;
+function BatchItem({ uid, name, item, repeated, loans, canSave, format, onSaved, onOpenInIR }: {
+  uid: string; name: string; item: Extract<Item, { status: 'ready' }>; repeated: boolean; loans: { fresh: number; toSettle: number }; canSave: boolean;
   format: (value: Centavos) => string; onSaved: () => void;
   onOpenInIR?: ((summary: AnnualTaxSummary) => void) | undefined;
 }) {
@@ -41,6 +44,8 @@ function BatchItem({ uid, name, item, repeated, canSave, format, onSaved, onOpen
       </button>
     </div>
     {repeated && <p role="note" className="text-quantum-fgMuted">Há outro arquivo desta lista com a mesma competência. Confira qual é a folha mensal antes de salvar.</p>}
+    {loans.fresh > 0 && <p role="note">{loans.fresh === 1 ? 'Empréstimo novo encontrado' : `${loans.fresh} empréstimos novos encontrados`} neste contracheque. Abra a conferência para cadastrar em Dívidas.</p>}
+    {loans.toSettle > 0 && <p role="note">Este contracheque pagou {loans.toSettle === 1 ? 'parcela de 1 empréstimo' : `parcelas de ${loans.toSettle} empréstimos`}. Abra a conferência para dar baixa em Dívidas.</p>}
     <div id={panel} hidden={!open} className="space-y-4">
       {visited && <>
         <PayslipOverview preview={preview} format={format} />
@@ -57,6 +62,14 @@ export default function PayrollBatchImport({ uid, files, canSave, format, onSave
   onOpenInIR?: ((summary: AnnualTaxSummary) => void) | undefined;
 }) {
   const title = useId();
+  const { debts, loading: debtsLoading } = useDebts(canSave ? uid : '');
+  const loansIn = (preview: RhnetPreview) => {
+    const plan = !canSave || debtsLoading ? [] : planLoanSync(preview.reference, extractPayrollLoans(preview.items), debts);
+    return {
+      fresh: isRecentPayslip(preview.reference, todayLocalISO()) ? plan.filter(isNewLoan).length : 0,
+      toSettle: plan.filter(p => p.kind === 'update').length,
+    };
+  };
   const accepted = useMemo(() => files.slice(0, MAX_BATCH_FILES), [files]);
   const [items, setItems] = useState<Item[]>(() => accepted.map(() => ({ status: 'waiting' })));
   useEffect(() => {
@@ -103,7 +116,7 @@ export default function PayrollBatchImport({ uid, files, canSave, format, onSave
         const name = accepted[position]!.name;
         return <li key={position} className="space-y-2 py-3">
           {item.status === 'ready' ? <BatchItem uid={uid} name={name} item={item} canSave={canSave} format={format}
-            repeated={(count.get(item.preview.reference) ?? 0) > 1} onSaved={onSaved} onOpenInIR={onOpenInIR} />
+            loans={loansIn(item.preview)} repeated={(count.get(item.preview.reference) ?? 0) > 1} onSaved={onSaved} onOpenInIR={onOpenInIR} />
             : <>
               <p className="break-words font-medium">{name}</p>
               {item.status === 'waiting' ? <p className="text-quantum-fgMuted">Na fila</p> : <p role="alert">{item.message}</p>}

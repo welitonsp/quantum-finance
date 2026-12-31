@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { Centavos } from '../../shared/types/money';
 import {
-  estimatedStartDate, extractPayrollLoans, installmentPaidOn, loanAmortizationCents, loanDebtName, planLoanSync, rubricOf,
+  estimatedStartDate, extractPayrollLoans, installmentPaidOn, isRecentPayslip, loanAmortizationCents, loanCreditor, loanDebtName, planLoanSync, rubricOf,
   type LoanDebt, type PayslipItem,
 } from './payrollLoans';
 
@@ -110,5 +110,39 @@ describe('abate do contracheque no saldo', () => {
   it('data de cada parcela recua pela competência', () => {
     expect(installmentPaidOn('2027-02', 5, 5)).toBe('2027-02-01');
     expect(installmentPaidOn('2027-02', 5, 3)).toBe('2026-12-01');
+  });
+});
+
+describe('empréstimo novo no contracheque', () => {
+  const plan = (quantity: string, debts: LoanDebt[] = []) => planLoanSync('2026-11', extractPayrollLoans([item({ quantity })]), debts);
+
+  it('contrato que começou depois na mesma rubrica: propõe trocar, sem duplicar', () => {
+    expect(plan('2 de 60', [debt({})])).toEqual([expect.objectContaining({ kind: 'renewed', debtId: 'd1', startDate: '2026-10-01', paid: 71, total: 95 })]);
+    // depois de encerrar o antigo, o novo continua proposto
+    expect(plan('2 de 60', [debt({ active: false })])[0]?.kind).toBe('propose');
+    // e com o novo cadastrado não sobra proposta
+    expect(plan('2 de 60', [debt({ active: false }), debt({ id: 'd2', installments: 60, paidInstallments: 2, startDate: '2026-10-01' })])[0]?.kind).toBe('current');
+    // mesmo início com outro prazo é dado divergente, não contrato novo
+    expect(plan('72 de 96', [debt({})])[0]?.kind).toBe('review');
+  });
+
+  it('dívida parecida cadastrada à mão: oferece ligar; com duas parecidas não escolhe', () => {
+    const manual = debt({ id: 'm1', name: 'Empréstimo do banco', startDate: '2024-01-01' });
+    expect(plan('72 de 95', [manual])).toEqual([expect.objectContaining({ kind: 'propose', similar: { debtId: 'm1', name: 'Empréstimo do banco' } })]);
+    expect(plan('72 de 95', [manual, { ...manual, id: 'm2' }])[0]).not.toHaveProperty('similar');
+    expect(plan('72 de 95', [{ ...manual, installments: 48 }])[0]).not.toHaveProperty('similar');
+    expect(plan('72 de 95', [{ ...manual, active: false }])[0]).not.toHaveProperty('similar');
+  });
+
+  it('última parcela de um empréstimo não cadastrado não pede cadastro', () => {
+    expect(plan('95 de 95')[0]?.kind).toBe('finished');
+  });
+
+  it('credor sai da descrição e contracheque antigo não cadastra', () => {
+    expect(loanCreditor({ description: 'BANCO FICTICIO - EMPRESTIMO 02' })).toBe('BANCO FICTICIO');
+    expect(loanCreditor({ description: 'EMPRESTIMO' })).toBe('');
+    expect(isRecentPayslip('2026-10', '2026-12-30')).toBe(true);
+    expect(isRecentPayslip('2026-09', '2026-12-30')).toBe(false);
+    expect(isRecentPayslip('2026-12', '2027-01-05')).toBe(true);
   });
 });

@@ -13,7 +13,7 @@ import {
 } from '../schemas/financialSchemas';
 import { type Centavos, type MoneyInput } from '../types/money';
 import { computeCompetencia } from '../lib/competencia';
-import type { ReconciliationSource, ReconciliationStatus, Transaction } from '../types/transaction';
+import type { CardChannel, ReconciliationSource, ReconciliationStatus, Transaction } from '../types/transaction';
 import {
 canonicalizeTransactionType
 } from '../../utils/transactionUtils';
@@ -42,6 +42,9 @@ export const transactionWriteCreateSchema = z.object({
   account: z.string().trim().min(1).max(120).optional(),
   accountId: z.string().trim().min(1).max(120).optional(),
   cardId:        z.string().trim().min(1).max(120).optional(),
+  cardFinal: z.string().regex(/^\d{4}$/).optional(),
+  cardHolder: z.string().trim().min(1).max(80).optional(),
+  cardChannel: z.enum(['carteira_digital', 'virtual', 'cartao_senha']).optional(),
   fromAccountId: z.string().trim().min(1).max(128).optional(),
   toAccountId:   z.string().trim().min(1).max(128).optional(),
   fitId: z.string().trim().min(1).max(160).nullable().optional(),
@@ -65,6 +68,9 @@ export const transactionWriteUpdateSchema = transactionWriteCreateSchema.partial
   .extend({
     isDeleted: z.boolean().optional(),
     deletedAt: z.unknown().optional(),
+    // null desfaz o vínculo do pagamento com a fatura (volta a ser só saída da conta).
+    cardId: z.string().trim().min(1).max(120).nullable().optional(),
+    paidInvoiceMonth: z.string().regex(/^\d{4}-\d{2}$/).nullable().optional(),
   })
   .refine(value => Object.keys(value).length > 0, 'Atualização vazia.');
 
@@ -110,8 +116,13 @@ export interface TransactionUpdateDTO {
   date?: string;
   account?: string;
   accountId?: string;
-  cardId?: string;
-  paidInvoiceMonth?: string;
+  /** null tira o lançamento do cartão. */
+  cardId?: string | null;
+  cardFinal?: string;
+  cardHolder?: string;
+  cardChannel?: CardChannel;
+  /** null tira o pagamento da fatura (desfaz o vínculo). */
+  paidInvoiceMonth?: string | null;
   isRecurring?: boolean;
   tags?: string[];
   notes?: string;
@@ -258,6 +269,9 @@ export function normalizeUpdatePayload(data: TransactionUpdateDTO): Record<strin
   if (data.account !== undefined) payload['account'] = data.account;
   if (data.accountId !== undefined) payload['accountId'] = data.accountId;
   if (data.cardId !== undefined) payload['cardId'] = data.cardId;
+  if (data.cardFinal !== undefined) payload['cardFinal'] = data.cardFinal;
+  if (data.cardHolder !== undefined) payload['cardHolder'] = data.cardHolder;
+  if (data.cardChannel !== undefined) payload['cardChannel'] = data.cardChannel;
   if (data.paidInvoiceMonth !== undefined) payload['paidInvoiceMonth'] = data.paidInvoiceMonth;
   if (data.fitId !== undefined) payload['fitId'] = data.fitId;
   if (data.tags !== undefined) payload['tags'] = data.tags;

@@ -9,6 +9,7 @@ import { formatCurrency } from '../../../utils/formatters';
 import { getTransactionAbsCentavos, isIncome } from '../../../utils/transactionUtils';
 import { buildCardStatement, defaultInvoice, type CardInvoiceStatus, type CardStatementInvoice } from '../../../lib/cardStatement';
 import { moduleCard } from '../../../shared/components/ui/ModuleLayout';
+import { cardPeople, whoAndHow } from '../../../lib/cardPeople';
 import CardCharts from './CardCharts';
 import CardLimitStrip from './CardLimitStrip';
 import { invoiceCompetenciaForDate } from '../../../lib/cardProjection';
@@ -53,14 +54,20 @@ interface Props {
   onPay?: (competencia: string) => void;
   /** Liga um pagamento já gravado na conta à fatura escolhida (YYYY-MM). */
   onLinkPayment?: (payment: Transaction, competencia: string) => Promise<void>;
+  /** Tira da fatura um pagamento que veio do extrato da conta (desfaz o vínculo). */
+  onUnlinkPayment?: (payment: Transaction) => Promise<void>;
   /** Abre a aba Gastos neste cartão. */
   onOpenSpending?: () => void;
 }
 
-export default function CardStatementPanel({ card, transactions, todayISO, onClose, onPay, onLinkPayment, onOpenSpending }: Props) {
+/** Pagamento que saiu de uma conta pelo extrato: pode ser desligado sem apagar nada. */
+const cameFromStatement = (tx: Transaction) => Boolean(tx.accountId) && tx.source !== 'manual';
+
+export default function CardStatementPanel({ card, transactions, todayISO, onClose, onPay, onLinkPayment, onUnlinkPayment, onOpenSpending }: Props) {
   const invoices = useMemo(() => buildCardStatement({
     cardId: card.id, closingDay: card.closingDay, dueDay: card.dueDay, transactions, todayISO,
   }), [card.id, card.closingDay, card.dueDay, transactions, todayISO]);
+  const people = useMemo(() => cardPeople(transactions.filter(tx => tx.cardId === card.id)), [card.id, transactions]);
   const [chosen, setChosen] = useState<string | null>(null);
   const selected = invoices.find(i => i.competencia === chosen) ?? defaultInvoice(invoices);
   const [linking, setLinking] = useState(false);
@@ -72,6 +79,11 @@ export default function CardStatementPanel({ card, transactions, todayISO, onClo
     if (!onLinkPayment || linking) return;
     setLinking(true);
     try { await onLinkPayment(payment, competencia); } finally { setLinking(false); }
+  };
+  const unlink = async (payment: Transaction) => {
+    if (!onUnlinkPayment || linking) return;
+    setLinking(true);
+    try { await onUnlinkPayment(payment); } finally { setLinking(false); }
   };
   const payable = new Set(card.metrics.invoicePaymentOptions.map(o => o.competencia));
 
@@ -212,6 +224,7 @@ export default function CardStatementPanel({ card, transactions, todayISO, onClo
                 <ul aria-label="Compras desta fatura" className="divide-y divide-quantum-border rounded-xl border border-quantum-border">
                   {selected.purchases.map(tx => {
                     const credit = isIncome(tx.type);
+                    const who = whoAndHow(tx, people);
                     return (
                       <li key={tx.id} className="flex items-center justify-between gap-3 px-3 py-2 text-xs">
                         <div className="min-w-0">
@@ -220,6 +233,7 @@ export default function CardStatementPanel({ card, transactions, todayISO, onClo
                             {diaMes(String(tx.date))} · {tx.category ?? 'Diversos'}
                             {tx.installmentIndex && tx.installmentCount ? ` · parcela ${tx.installmentIndex}/${tx.installmentCount}` : ''}
                           </p>
+                          {who && <p className="text-quantum-fgMuted" title={who.title}>{who.label}{tx.cardFinal ? ` · final ${tx.cardFinal}` : ''}</p>}
                         </div>
                         <span className={`shrink-0 font-mono font-semibold ${credit ? 'text-emerald-400' : 'text-quantum-fg'}`}>
                           {credit ? '−' : ''}{brl(getTransactionAbsCentavos(tx))}
@@ -241,9 +255,23 @@ export default function CardStatementPanel({ card, transactions, todayISO, onClo
                 <h4 className="mb-1.5 text-xs font-semibold text-quantum-fg">Pagamentos desta fatura</h4>
                 <ul aria-label="Pagamentos desta fatura" className="divide-y divide-quantum-border rounded-xl border border-quantum-border">
                   {selected.payments.map(tx => (
-                    <li key={tx.id} className="flex items-center justify-between gap-3 px-3 py-2 text-xs">
-                      <span className="min-w-0 truncate text-quantum-fgMuted">{dataBR(String(tx.date))} · {tx.description}</span>
+                    <li key={tx.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 py-2 text-xs">
+                      <span className="min-w-0 flex-1 truncate text-quantum-fgMuted">
+                        {dataBR(String(tx.date))} · {tx.description}
+                        {cameFromStatement(tx) && <span className="text-quantum-fgMuted"> · pelo extrato da conta</span>}
+                      </span>
                       <span className="shrink-0 font-mono font-semibold text-emerald-400">{brl(getTransactionAbsCentavos(tx))}</span>
+                      {onUnlinkPayment && cameFromStatement(tx) && (
+                        <button
+                          type="button"
+                          disabled={linking}
+                          onClick={() => void unlink(tx)}
+                          aria-label={`Tirar o pagamento ${tx.description} de ${dataBR(String(tx.date))} desta fatura`}
+                          className="min-h-11 shrink-0 rounded-xl px-2 font-semibold text-quantum-fgMuted underline-offset-2 hover:text-quantum-fg hover:underline disabled:opacity-50"
+                        >
+                          Não é desta fatura
+                        </button>
+                      )}
                     </li>
                   ))}
                 </ul>

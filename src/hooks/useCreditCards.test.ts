@@ -171,7 +171,7 @@ describe('useCreditCards - limite em centavos', () => {
 });
 
 describe('registrar pagamento com fatura escolhida', () => {
-  const current = { id: 'dez', cardId: 'c1', type: 'saida', value_cents: 5000, date: '2026-12-07' } as Transaction;
+  const current = { id: 'dez', description: 'Loja fictícia', cardId: 'c1', type: 'saida', value_cents: 5000, date: '2026-12-07' } as Transaction;
   const previous = { ...current, id: 'nov', value_cents: 20000, date: '2026-11-20' } as Transaction;
   const account = { id: 'a1', type: 'corrente', name: 'Conta teste' } as Account;
 
@@ -196,12 +196,12 @@ describe('registrar pagamento com fatura escolhida', () => {
     const props = { uid: 'uid-1', historyCoverage: 'complete' as const, transactions, accounts: [account] };
     const { rerender } = render(createElement(CreditCardManager, props));
 
-    expect(screen.getByTestId('fatura-fechada')).toHaveTextContent(`Fatura fechada · vence ${day}/02`);
-    expect(screen.getByText('Fatura aberta · vence 31/03')).toBeInTheDocument();
+    expect(screen.getByTestId('fatura-fechada')).toHaveTextContent(new RegExp(`Fatura fechada.*vence ${day}/02`));
+    expect(screen.getByTestId('fatura-atual')).toHaveTextContent('aberta, vence 31/03');
     expect(screen.queryByText(/^Vence em /)).not.toBeInTheDocument();
 
     rerender(createElement(CreditCardManager, { ...props, historyCoverage: 'partial' }));
-    expect(screen.queryByText('Fatura aberta · vence 31/03')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('fatura-atual')).not.toBeInTheDocument();
     expect(screen.queryByTestId('fatura-fechada')).not.toBeInTheDocument();
   });
 
@@ -224,7 +224,7 @@ describe('registrar pagamento com fatura escolhida', () => {
     render(createElement(CreditCardManager, {
       uid: 'uid-1', historyCoverage: 'complete', transactions: [], accounts: [account],
     }));
-    expect(screen.queryByText(/vence /i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/vence \d/i)).not.toBeInTheDocument();
   });
 
   it.each(['2026-12-21', '2026-12-32', ''])(
@@ -240,23 +240,26 @@ describe('registrar pagamento com fatura escolhida', () => {
         { ...current, cardId: 'c2', value_cents: 8000 as Centavos },
       ];
       const { rerender } = render(createElement(CreditCardManager, { ...props, transactions: purchases }));
-      const [pay] = screen.getAllByRole('button', { name: 'Pagar fatura' });
-      if (!pay) throw new Error('Cartão 1 sem botão');
-      fireEvent.click(pay);
+      fireEvent.click(screen.getByRole('button', { name: 'Pagar fatura' }));
       expect(screen.getByRole('dialog', { name: 'Pagar fatura' })).toBeInTheDocument();
 
       const payment = { ...current, id: 'pg', date, paidInvoiceMonth: '2026-12', value_cents: 2000 as Centavos };
       rerender(createElement(CreditCardManager, { ...props, transactions: [...purchases, payment] }));
       expect(screen.getByText(/pagamento agendado ou com data inválida/i)).toBeInTheDocument();
       expect(screen.queryByRole('dialog', { name: 'Pagar fatura' })).not.toBeInTheDocument();
-      expect(screen.getAllByRole('button', { name: 'Pagar fatura' })).toHaveLength(1);
-      expect(screen.getAllByText(/920,00/)).toHaveLength(1);
+      expect(screen.queryByRole('button', { name: 'Pagar fatura' })).not.toBeInTheDocument();
       expect(screen.queryByText(/820,00/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/Somando os/)).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Cartão 2' }));
+      expect(screen.getByRole('button', { name: 'Pagar fatura' })).toBeInTheDocument();
+      expect(screen.getAllByText(/920,00/)).toHaveLength(1);
+      fireEvent.click(screen.getByRole('button', { name: 'Cartão 1' }));
 
       rerender(createElement(CreditCardManager, { ...props, transactions: [...purchases, { ...payment, date: '2026-12-20' }] }));
       expect(screen.queryByText(/pagamento agendado ou com data inválida/i)).not.toBeInTheDocument();
       expect(screen.queryByRole('dialog', { name: 'Pagar fatura' })).not.toBeInTheDocument();
-      expect(screen.getAllByRole('button', { name: 'Pagar fatura' })).toHaveLength(2);
+      expect(screen.getByRole('button', { name: 'Pagar fatura' })).toBeInTheDocument();
+      expect(screen.getByText(/Somando os 2 cartões/)).toHaveTextContent('260,00');
       expect(screen.getAllByText(/820,00/)).toHaveLength(1);
       expect(mockRegisterTransaction).not.toHaveBeenCalled();
     },
@@ -283,7 +286,7 @@ describe('registrar pagamento com fatura escolhida', () => {
       accounts: [account],
     }));
     expect(screen.queryByText('Saldo a conferir em faturas fechadas')).not.toBeInTheDocument();
-    expect(screen.getAllByText('Limite estimado')).toHaveLength(1);
+    expect(screen.getAllByText('Limite livre estimado')).toHaveLength(1);
     expect(screen.getAllByText(/950,00/)).toHaveLength(1);
     expect(mockRegisterTransaction).not.toHaveBeenCalled();
   });

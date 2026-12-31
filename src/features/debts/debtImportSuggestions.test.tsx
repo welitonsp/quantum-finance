@@ -21,7 +21,7 @@ vi.mock('../../hooks/supabase/useSupabaseTable', () => ({
   notifyLocalChange: vi.fn(),
   tableChannelName: (table: string, uid: string) => `${table}:${uid}`,
 }));
-vi.mock('../../shared/lib/txDate', () => ({ todayLocalISO: () => '2026-12-18' }));
+vi.mock('../../shared/lib/txDate', () => ({ parseTxDate: (iso: string) => new Date(iso), todayLocalISO: (at?: Date) => at?.toISOString().slice(0, 10) ?? '2026-12-18' }));
 vi.mock('react-hot-toast', () => ({ default: toast }));
 vi.mock('../../shared/lib/firebaseErrorHandling', () => ({ logSanitizedFirebaseError: vi.fn() }));
 
@@ -109,6 +109,24 @@ describe('Dívidas · lote D — lançamento dividido', () => {
     // sem divisão, o mesmo pagamento é sugerido
     expect(findDebtPaymentCandidates({ ...base, transactions: [tx({ id: 'inteiro', description: 'PARC EMPRESTIMO CAIXA 06/24' })] })
       .map(c => c.transactionId)).toEqual(['inteiro']);
+  });
+});
+
+describe('Dívidas · valor combinado entre pessoas', () => {
+  const fulana = debt({ id: 'f', name: 'Empréstimo Fulana', creditor: 'Fulana', remainingCents: 420_000 as Centavos, fixedPaymentCents: 25_000 as Centavos, createdAt: '2026-12-05T15:00:00Z' });
+  const pix = (id: string, cents: number, date = '2026-12-10') => tx({ id, description: 'PIX TRANSF FULANA 10 12', value_cents: cents as Centavos, date });
+
+  it('sugere o Pix de qualquer valor pelo nome, mas não o que é de antes do cadastro', () => {
+    const found = findDebtPaymentCandidates({ ...base, debts: [fulana], transactions: [
+      pix('dobro', 50_000), pix('menos', 13_700), pix('passa', 500_000), pix('antigo', 25_000, '2026-11-30'), tx({ id: 'outro', description: 'PIX BELTRANO', value_cents: 13_700 as Centavos }),
+    ] });
+    expect(found.map(c => c.transactionId).sort()).toEqual(['dobro', 'menos']);
+  });
+
+  it('todo pagamento conta e abate o que foi pago', () => {
+    expect(importPaymentPlan(50_000, fulana)).toEqual({ abatedCents: 50_000, countsInstallment: true, needsManual: false });
+    expect(importPaymentPlan(13_700, fulana)).toEqual({ abatedCents: 13_700, countsInstallment: true, needsManual: false });
+    expect(importPaymentPlan(5_000, { ...fulana, remainingCents: 20_000 as Centavos, installments: 5, paidInstallments: 4 }).countsInstallment).toBe(true);
   });
 });
 

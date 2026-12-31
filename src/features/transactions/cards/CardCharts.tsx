@@ -1,14 +1,14 @@
 // src/features/transactions/cards/CardCharts.tsx
-// Gráficos das faturas: fatura x valor pago e parcelas futuras. O gasto por
-// categoria e por loja fica na aba Gastos (CardSpendingPanel).
+// Gráfico das faturas: fatura x valor pago. As parcelas futuras ficam no painel do
+// cartão (CardInstallments) e o gasto, na aba Gastos (CardSpendingPanel).
 // Só leitura; os números vêm de cardCharts.ts (mesmas faturas da lista).
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { BarChart3, CalendarClock } from 'lucide-react';
+import { BarChart3 } from 'lucide-react';
 import { ChartCard } from '../../../shared/components/ui/ChartCard';
 import { fromCentavos } from '../../../shared/schemas/financialSchemas';
 import { formatCompactCurrency, formatCurrency } from '../../../utils/formatters';
 import type { CardStatementInvoice } from '../../../lib/cardStatement';
-import { futureCommitments, invoiceHistory } from '../../../lib/cardCharts';
+import { invoiceHistory } from '../../../lib/cardCharts';
 
 const chargesColor = 'var(--q-badge-danger-fg)';
 const paidColor = 'var(--q-badge-success-fg)';
@@ -50,7 +50,6 @@ interface Props {
 
 export default function CardCharts({ invoices, currentCompetencia }: Props) {
   const history = invoiceHistory(invoices, currentCompetencia);
-  const future = futureCommitments(invoices);
   const historyData = history.map(p => ({
     label: p.label, compras: fromCentavos(p.chargesCents), pago: fromCentavos(p.paymentsCents),
   }));
@@ -59,7 +58,7 @@ export default function CardCharts({ invoices, currentCompetencia }: Props) {
   const hasHistory = hasPurchaseHistory || history.some(p => p.paymentsCents > 0);
 
   return (
-    <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+    <div>
       <ChartCard
         title="Fatura x valor pago"
         subtitle="Compras e pagamentos ligados a cada fatura"
@@ -79,28 +78,6 @@ export default function CardCharts({ invoices, currentCompetencia }: Props) {
               <Legend wrapperStyle={{ fontSize: 11 }} />
               <Bar dataKey="compras" name="Compras" fill={chargesColor} radius={[4, 4, 0, 0]} isAnimationActive={false} />
               <Bar dataKey="pago" name="Pago" fill={paidColor} radius={[4, 4, 0, 0]} isAnimationActive={false} />
-            </BarChart>
-          </ResponsiveContainer>
-        )}
-      </ChartCard>
-
-      <ChartCard
-        title="Parcelas futuras"
-        subtitle="Quanto já está comprometido nas próximas faturas"
-        icon={CalendarClock}
-        summary={future.length > 0 ? future.map(p => `${p.label} ${brl(p.cents)}`).join('; ') : 'Nenhuma parcela futura.'}
-        details={future.length > 0 && (
-          <ValuesTable caption="Parcelas por fatura futura" head={['Fatura', 'Valor']} rows={future.map(p => [p.label, brl(p.cents)])} />
-        )}
-      >
-        {future.length === 0 ? <Empty text="Nenhuma parcela futura." /> : (
-          <ResponsiveContainer width="100%" height={220} minWidth={1}>
-            <BarChart data={future.map(p => ({ label: p.label, valor: fromCentavos(p.cents) }))} margin={{ left: 4, right: 8 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="var(--q-border)" vertical={false} />
-              <XAxis dataKey="label" tick={axisTick} />
-              <YAxis tick={axisTick} tickFormatter={v => formatCompactCurrency(Number(v))} width={56} />
-              <Tooltip contentStyle={tooltipStyle} formatter={money} />
-              <Bar dataKey="valor" name="Comprometido" fill="#7c3aed" radius={[4, 4, 0, 0]} isAnimationActive={false} />
             </BarChart>
           </ResponsiveContainer>
         )}

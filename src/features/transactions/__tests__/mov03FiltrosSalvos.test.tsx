@@ -28,8 +28,8 @@ async function typeSearch(value: string) {
   await act(async () => { await vi.advanceTimersByTimeAsync(400); });
 }
 const salvar = () => screen.queryByRole('button', { name: 'Salvar este filtro' });
-const contador = (n: number) => screen.getByText((_, el) =>
-  el?.tagName === 'SPAN' && el.textContent === `${n} ${n === 1 ? 'lançamento' : 'lançamentos'} na lista`);
+const contador = (n: number) => within(screen.getByRole('region', { name: /^(Resumo do período|Resultado do filtro)$/ })).getByText((_, el) =>
+  el?.tagName === 'SPAN' && el.textContent === `${n} ${n === 1 ? 'lançamento' : 'lançamentos'}`);
 
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });

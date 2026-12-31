@@ -50,7 +50,8 @@ export default function DebtPaymentModal({ debt, onClose, onConfirm }: {
     }
     if (cents <= 0) { setError('Valor deve ser positivo'); return; }
     if (cents > debt.remainingCents) { setError(`Valor maior que o saldo de ${formatBRL(debt.remainingCents)}`); return; }
-    if (countsInstallment && debt.paidInstallments + 1 >= debt.installments && cents < debt.remainingCents) {
+    // Valor combinado: pagar menos na última só deixa o resto para o mês seguinte.
+    if (countsInstallment && !debt.fixedPaymentCents && debt.paidInstallments + 1 >= debt.installments && cents < debt.remainingCents) {
       setError(`A última parcela precisa quitar o saldo de ${formatBRL(debt.remainingCents)}. Para um pagamento parcial, desmarque "Contar como parcela paga".`);
       return;
     }

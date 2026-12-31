@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  detectInvoicePayments, looksLikeInvoicePayment, listImportInvoiceTargets, applyConfirmedInvoiceTarget,
+  detectInvoicePayments, looksLikeInvoicePayment, listImportInvoiceTargets, applyConfirmedInvoiceTarget, autoInvoiceLink,
 } from './invoicePaymentMatch';
 import type { Transaction } from '../../../shared/types/transaction';
 import type { Centavos } from '../../../shared/types/money';
@@ -96,5 +96,82 @@ describe('detectInvoicePayments', () => {
       linha('2', 'Mercado', '2026-03-12', 100),
     ], [itau], existentes);
     expect(r).toEqual([]);
+  });
+});
+
+describe('autoInvoiceLink — baixa da fatura pelo extrato', () => {
+  // Personnalité: fecha 29, vence 5. Fatura que fechou em 29/12 = competência 2026-11.
+  const personalite = { id: 'c-pers', name: 'PERSONALITE', closingDay: 29, dueDay: 5, limit: 11889700, active: true };
+  const compras = [
+    compra(personalite.id, '2026-12-01', 400000),
+    compra(personalite.id, '2026-12-20', 206042),
+  ];
+  const pagamento: ReturnType<typeof linha> & Pick<Transaction, 'cardId' | 'paidInvoiceMonth'> =
+    linha('pag', 'FATURA PAGA Personnalite', '2026-12-30', 606042);
+  const targets = listImportInvoiceTargets(pagamento.date, [personalite], compras);
+
+  it('reconhece o nome com letra dobrada e liga sozinho quando o valor bate', () => {
+    const [sug] = detectInvoicePayments([pagamento], [personalite, itau], compras);
+    expect(sug).toEqual({ txId: 'pag', cardId: 'c-pers' });
+    const auto = autoInvoiceLink(pagamento, sug!, targets, [personalite, itau]);
+    expect(auto?.kind).toBe('exact');
+    const linked = applyConfirmedInvoiceTarget(pagamento, auto!.key, targets);
+    expect(linked).toMatchObject({ cardId: 'c-pers', paidInvoiceMonth: '2026-11' });
+  });
+
+  it('pagamento parcial liga à fatura fechada e mostra a diferença', () => {
+    const parcial = linha('pag', 'FATURA PAGA Personnalite', '2026-12-30', 300000);
+    const auto = autoInvoiceLink(parcial, { txId: 'pag', cardId: 'c-pers' }, targets, [personalite]);
+    expect(auto).toMatchObject({ kind: 'different', invoiceCents: 606042 });
+  });
+
+  it('valor diferente sem o nome do cartão não liga (conta de luz com "FATURA")', () => {
+    const luz = linha('pag', 'PAGAMENTO FATURA ENERGIA', '2026-12-30', 30000);
+    expect(autoInvoiceLink(luz, { txId: 'pag', cardId: 'c-pers' }, targets, [personalite])).toBeNull();
+  });
+
+  it('não liga ao cartão do valor quando a descrição nomeia outro cartão', () => {
+    const nuCompra = [compra(nubank.id, '2026-11-20', 20000), compra(itau.id, '2026-11-10', 10000)];
+    const pag = linha('p', 'PGTO CARTAO NUBANK', '2026-12-08', 10000);
+    const t = listImportInvoiceTargets(pag.date, [itau, nubank], nuCompra);
+    const [sug] = detectInvoicePayments([pag], [itau, nubank], nuCompra);
+    expect(autoInvoiceLink(pag, sug!, t, [itau, nubank])).toBeNull();
+  });
+
+  it('sem cartão certo e valor que não bate, não liga', () => {
+    const parcial = linha('pag', 'PAGAMENTO FATURA', '2026-12-30', 300000);
+    expect(autoInvoiceLink(parcial, { txId: 'pag', cardId: null }, targets)).toBeNull();
+  });
+
+  it('duas faturas com o mesmo valor: deixa a pessoa escolher', () => {
+    const iguais = [compra(itau.id, '2026-11-15', 5000), compra(itau.id, '2026-12-07', 5000)];
+    const pag = linha('p', 'PAGTO FATURA', '2026-12-08', 5000);
+    const t = listImportInvoiceTargets(pag.date, [itau], iguais);
+    expect(t.filter(x => x.netCents === 5000).length).toBeGreaterThan(1);
+    expect(autoInvoiceLink(pag, { txId: 'p', cardId: itau.id }, t)).toBeNull();
+  });
+
+  it('não liga a fatura antiga só porque o valor coincide', () => {
+    const antiga = [compra(personalite.id, '2026-06-10', 606042)];
+    const t = listImportInvoiceTargets(pagamento.date, [personalite], antiga);
+    expect(t).toHaveLength(1);
+    expect(autoInvoiceLink(pagamento, { txId: 'pag', cardId: 'c-pers' }, t)).toBeNull();
+  });
+});
+
+describe('autoInvoiceLink — dúvidas entre cartões', () => {
+  it('pagamento genérico com valor igual em dois cartões não liga', () => {
+    const compras = [compra(itau.id, '2026-11-10', 10000), compra(nubank.id, '2026-12-01', 10000)];
+    const pag = linha('p', 'PAGAMENTO FATURA', '2026-12-08', 10000);
+    const t = listImportInvoiceTargets(pag.date, [itau, nubank], compras);
+    expect(autoInvoiceLink(pag, { txId: 'p', cardId: itau.id }, t, [itau, nubank])).toBeNull();
+  });
+
+  it('nome que cabe em dois cartões (Itaú Black e Itaú Platinum) não liga', () => {
+    const black = { id: 'c-black', name: 'Itaú Black', closingDay: 5, dueDay: 12, limit: 500000, active: true };
+    const compras = [compra(itau.id, '2026-11-10', 10000)];
+    const pag = linha('p', 'FATURA ITAU BLACK', '2026-12-08', 10000);
+    const t = listImportInvoiceTargets(pag.date, [itau, black], compras);
+    expect(autoInvoiceLink(pag, { txId: 'p', cardId: itau.id }, t, [itau, black])).toBeNull();
   });
 });

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { useGemeloData } from './useGemeloData';
 import type { RecurringTask } from '../../shared/types/transaction';
+import type { Debt } from '../../hooks/useDebts';
 import type { Centavos } from '../../shared/types/money';
 
 const cents = (value: number): Centavos => value as Centavos;
@@ -41,5 +42,27 @@ describe('useGemeloData', () => {
     expect(result.current.fixedIncomeCents).toBe(500_000);
     expect(result.current.fixedExpensesCents).toBe(100_000);
     expect(result.current.netMonthlyCents).toBe(400_000);
+  });
+
+  it('deixa de fora o consignado, que já vem descontado do salário', () => {
+    const debt = {
+      id: 'd1', uid: 'u1', name: 'Empréstimo pessoal', creditor: 'Banco fictício', totalCents: cents(100_000),
+      remainingCents: cents(100_000), interestRate: 0, installments: 10, paidInstallments: 0,
+      dueDayOfMonth: 5, startDate: '2030-01-01', category: 'emprestimo', active: true,
+    } as Debt;
+    const { result } = renderHook(() =>
+      useGemeloData({
+        recurringTasks: [],
+        debts: [debt, { ...debt, id: 'd2', name: 'Consignado fictício (rubrica 900010)', remainingCents: cents(50_000) }],
+        creditCards: [],
+        transactions: [],
+        historicalIncomeCents: cents(0),
+        historicalExpenseCents: cents(0),
+      }),
+    );
+
+    expect(result.current.debtPaymentsCents).toBe(10_000);
+    expect(result.current.debtPaymentTerms).toEqual([{ paymentCents: 10_000, remainingMonths: 10 }]);
+    expect(result.current.sources.activeDebtCount).toBe(1);
   });
 });

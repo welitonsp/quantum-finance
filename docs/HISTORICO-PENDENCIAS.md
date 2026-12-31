@@ -17,6 +17,10 @@
 - **PS05 Menor privilégio e PS03 Sessões, parte do servidor:** com autorização do dono, a migration `20261225020000` foi aplicada em produção em 25/12. Objeto novo do banco nasce fechado, as tabelas ficam só com o que o app usa e o código do autenticador tem prazo também no servidor. Conferido: permissões, leitura com a conta liberada e lançamentos iguais antes e depois. O teste `rls_permissoes_minimas.sql` reprova o CI se um objeto nascer aberto ([#1174](https://github.com/welitonsp/quantum-finance/pull/1174)).
 - **PS08 Interfaces em uso:** a migration `20261225010000` foi aplicada pelo dono em 25/12 e conferida.
 
+**Quem usou o cartão, 30/12.** Pedido do dono: saber de quem é cada compra do cartão e se foi paga no celular, com o cartão virtual ou com senha. O app passa a ler da fatura do Itaú o nome, o final e o símbolo ao lado de cada compra, e mostra em Movimentações (selo e dois filtros) e na aba Gastos de Cartões («Quem comprou» e «Como foi pago»). Compra sem símbolo aparece como «Fatura não informa». Migration `20261230230000` (três colunas em `transactions`), a aplicar antes do deploy. Testes: Vitest `itauPurchaseMarks` e `cardPeople`, SQL `rls_quem_usou_o_cartao.sql` e E2E `37-quem-usou-o-cartao`.
+
+**Quanto já devo no mês, 30/12.** Pedido do dono: a tela Hoje mostra com quanto a pessoa começa o mês devendo, e Contas a pagar ganhou «Mês a mês», com os próximos 12 meses separados em cartões, financiamentos, contas cadastradas e contas previstas pelo extrato. Só leitura, sem migration. Testes: Vitest `monthlyDebt.test.ts` e E2E `36-quanto-devo-no-mes`.
+
 **Melhorias de código de 25/12.** Lista autorizada pelo dono; o que falta está em [Pendências](PENDENCIAS.md).
 
 - **Componentes grandes divididos:** importação, tela Hoje, estrutura do app, dívidas, chat da IA, orçamento, cartões e a fila de lançamentos viraram peças menores, sem mudar cálculo nem tela.

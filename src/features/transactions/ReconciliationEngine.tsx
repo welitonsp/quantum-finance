@@ -234,6 +234,10 @@ export default function ReconciliationEngine({
         ...candidate.transaction,
         description: candidate.transaction.description || tx.description,
         category:    candidate.transaction.category    || tx.category,
+        // Quem comprou e como pagou só a fatura sabe: vão para o lançamento que já existia.
+        ...(tx.cardFinal   ? { cardFinal:   tx.cardFinal }   : {}),
+        ...(tx.cardHolder  ? { cardHolder:  tx.cardHolder }  : {}),
+        ...(tx.cardChannel ? { cardChannel: tx.cardChannel } : {}),
         _reconciled: true,
         _mergedWith: tx.id,
       };

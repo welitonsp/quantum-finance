@@ -3,12 +3,13 @@
  *
  * Não grava nada: lê as métricas que `useCreditCards` já calcula
  * (`projectCardInvoices`): fatura fechada a pagar + fatura atual + parcelas
- * futuras. O saldo cai sozinho quando um pagamento de fatura é lançado ou
+ * futuras (gravadas ou previstas pela fatura importada). O saldo cai sozinho quando um pagamento de fatura é lançado ou
  * importado com o vínculo ao cartão. Puro, sem I/O. Centavos inteiros.
  */
 import type { Centavos } from '../../shared/types/money';
 import type { CreditCardWithMetrics, Transaction } from '../../shared/types/transaction';
 import { cardsWithUnconfirmedInvoicePayments, futureInvoiceDueMonth, projectCardInvoices } from '../../lib/cardProjection';
+import { cardCommitment, openInstallments } from '../../lib/cardInstallments';
 
 export interface CardDebt {
   cardId: string;
@@ -17,9 +18,9 @@ export interface CardDebt {
   closedCents: Centavos;
   /** Vencimento da fatura fechada (YYYY-MM-DD), quando há saldo. */
   closedDueDateISO: string | null;
-  /** Fatura atual (aberta). */
+  /** Fatura atual (aberta), com as parcelas que ainda vão entrar nela. */
   currentCents: Centavos;
-  /** Parcelas já lançadas para as próximas faturas. */
+  /** Parcelas das próximas faturas. */
   futureCents: Centavos;
   /** Quantas faturas futuras têm parcela. */
   futureMonths: number;
@@ -55,7 +56,7 @@ export function cardsWithConfirmedPayments(
         faturaCents: p.currentInvoiceCents,
         closedInvoiceCents: p.closedInvoiceCents,
         closedDueDateISO: p.closedDueDateISO,
-        futureInvoices: p.futureInvoices,
+        ...cardCommitment(p, card.metrics.limitCents, openInstallments({ cardId: card.id, closingDay: card.closingDay, transactions, todayISO })),
       },
     };
   });
@@ -68,7 +69,7 @@ export function buildCardDebts(cards: readonly CreditCardWithMetrics[]): CardDeb
     if (card.active === false) continue;
     const m = card.metrics;
     const closedCents = safeCents(m.closedInvoiceCents);
-    const currentCents = safeCents(m.faturaCents);
+    const currentCents = (safeCents(m.faturaCents) + safeCents(m.plannedCurrentCents)) as Centavos;
     const future = (m.futureInvoices ?? []).filter(f => safeCents(f.netCents) > 0);
     const futureCents = future.reduce((sum, f) => sum + safeCents(f.netCents), 0) as Centavos;
     const totalCents = (closedCents + currentCents + futureCents) as Centavos;

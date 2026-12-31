@@ -11,6 +11,7 @@
 // Motor puro, sem I/O. Centavos inteiros.
 import Decimal from 'decimal.js';
 import { debtInstallment, installmentTolerance, type Debt, type DebtInstallmentTerms } from '../../hooks/useDebts';
+import { parseTxDate, todayLocalISO } from '../../shared/lib/txDate';
 import type { Transaction } from '../../shared/types/transaction';
 import type { Centavos } from '../../shared/types/money';
 import { getTransactionAbsCentavos, isExpenseTx, isInvoicePayment } from '../../utils/transactionUtils';
@@ -85,7 +86,10 @@ export function scoreMatch(description: string, amountCents: number, debt: Debt)
   const nameHit = keywords.length > 0 && keywords.some(k => new RegExp(`\\b${k}\\b`).test(desc));
   const wordHit = DEBT_WORDS.test(desc);
   const expected = expectedInstallmentCents(debt);
-  const amountHit = expected !== null && amountClose(amountCents, expected);
+  // Valor combinado entre pessoas: num mês vai o dobro, noutro a metade. O nome
+  // de quem recebe já basta para sugerir; quem confirma é a pessoa.
+  const freeAmount = nameHit && !!debt.fixedPaymentCents && amountCents <= debt.remainingCents;
+  const amountHit = freeAmount || (expected !== null && amountClose(amountCents, expected));
   const score = (nameHit ? 2 : 0) + (wordHit ? 1 : 0) + (amountHit ? 2 : 0);
   // Um sinal só (só o valor, só o nome) não basta.
   return score >= 3 ? score : 0;
@@ -116,6 +120,8 @@ export function findDebtPaymentCandidates(input: FindDebtPaymentsInput): DebtPay
     let ids: string[] = [];
     for (const debt of openDebts) {
       if (debt.startDate && dateISO < debt.startDate) continue;
+      // O saldo informado no cadastro já desconta o que foi pago antes dele.
+      if (debt.createdAt && dateISO < todayLocalISO(parseTxDate(debt.createdAt))) continue;
       const s = scoreMatch(tx.description ?? '', amountCents, debt);
       if (s === 0) continue;
       if (s > best) { best = s; ids = [debt.id]; } else if (s === best) ids.push(debt.id);
@@ -173,9 +179,10 @@ export function importPaymentPlan(
   const abatedCents = debt.amortization === 'sac' && coversInstallment
     ? debtInstallment(debt).principalCents
     : importAmortizationCents(amountCents, debt);
-  const countsInstallment = isLast
+  // Valor combinado: todo pagamento conta, também na última; o resto fica para o mês seguinte.
+  const countsInstallment = !!debt.fixedPaymentCents || (isLast
     ? abatedCents >= debt.remainingCents
-    : expected === null || coversInstallment;
+    : expected === null || coversInstallment);
   // Parcial numa dívida com juros: não dá para saber quanto dos juros do mês
   // já foi pago por outra parte. Fica para a pessoa abater à mão.
   const needsManual = !countsInstallment && debt.interestRate > 0;

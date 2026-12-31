@@ -1,5 +1,5 @@
 import { useState, useMemo, useCallback } from 'react';
-import { Plus, CheckCircle2, TrendingDown, AlertCircle, CreditCard } from 'lucide-react';
+import { Plus, FileText, CheckCircle2, TrendingDown, AlertCircle, CreditCard } from 'lucide-react';
 import { LoadingPage } from '../../shared/components/ui';
 import {
   ModuleEmpty,
@@ -10,10 +10,12 @@ import {
   SummaryTiles,
   moduleEmptyButton,
   modulePrimaryButton,
+  moduleSecondaryButton,
 } from '../../shared/components/ui/ModuleLayout';
 import toast from 'react-hot-toast';
 
 import { useDebts, debtInstallment, type Debt, type DebtCreateDTO } from '../../hooks/useDebts';
+import { isPayrollLoanDebt } from '../remuneracao/payrollLoans';
 import { formatBRL } from '../../shared/types/money';
 import type { Centavos } from '../../shared/types/money';
 import { logSanitizedFirebaseError } from '../../shared/lib/firebaseErrorHandling';
@@ -22,6 +24,7 @@ import type { CreditCardWithMetrics, Transaction } from '../../shared/types/tran
 import { buildCardDebts, sumCardDebts } from './cardDebts';
 import CardDebtsSection, { type CardDebtsStatus } from './CardDebtsSection';
 import DebtBalanceModal, { type DebtBalanceUpdate } from './DebtBalanceModal';
+import LoanContractModal from './LoanContractModal';
 import DebtPaymentModal, { type DebtPaymentInput } from './DebtPaymentModal';
 import { registerDebtPayment } from './debtPayments';
 import { AddDebtModal } from './AddDebtModal';
@@ -44,6 +47,8 @@ interface Props {
 export default function DebtModule({ uid, cards, cardsStatus, transactions }: Props) {
   const { debts, loading, addDebt, updateDebt, deleteDebt } = useDebts(uid);
   const [isAddOpen,     setIsAddOpen]     = useState(false);
+  const [isContractOpen, setIsContractOpen] = useState(false);
+  const closeContract = useCallback(() => setIsContractOpen(false), []);
   const [processingId,  setProcessingId]  = useState<string | null>(null);
   // Excluir apaga a dívida e o histórico de parcelas: sempre pede confirmação.
   const [debtToDelete,  setDebtToDelete]  = useState<Debt | null>(null);
@@ -76,6 +81,11 @@ export default function DebtModule({ uid, cards, cardsStatus, transactions }: Pr
       return (sum + debtInstallment(d).totalCents) as Centavos;
     }, 0 as Centavos);
   }, [activeDebts]);
+
+  const payrollMonthlyCents = useMemo<Centavos>(
+    () => activeDebts.filter(isPayrollLoanDebt).reduce((sum, d) => (sum + debtInstallment(d).totalCents) as Centavos, 0 as Centavos),
+    [activeDebts],
+  );
 
   const handleMarkPaid = useCallback(async (debt: Debt) => {
     const remaining = debt.installments - debt.paidInstallments;
@@ -153,11 +163,14 @@ export default function DebtModule({ uid, cards, cardsStatus, transactions }: Pr
         icon={TrendingDown}
         title="Dívidas"
         subtitle="Gerencie e acompanhe todas as suas dívidas"
-        actions={(
+        actions={(<>
+          <button type="button" onClick={() => setIsContractOpen(true)} className={moduleSecondaryButton}>
+            <FileText size={16} aria-hidden="true" /> Ler contrato
+          </button>
           <button type="button" onClick={() => setIsAddOpen(true)} className={modulePrimaryButton}>
             <Plus size={16} aria-hidden="true" /> Adicionar Dívida
           </button>
-        )}
+        </>)}
       />
 
       <SummaryTiles testId="dividas-resumo">
@@ -170,7 +183,7 @@ export default function DebtModule({ uid, cards, cardsStatus, transactions }: Pr
         <SummaryTile
           label="Pagamento Mensal Estimado"
           value={formatBRL(totalMonthlyPaymentCents)}
-          hint="Já com os juros de cada dívida"
+          hint={payrollMonthlyCents > 0 ? `${formatBRL(payrollMonthlyCents)} já vêm descontados do salário` : 'Já com os juros de cada dívida'}
           mono
         />
         <SummaryTile
@@ -286,6 +299,9 @@ export default function DebtModule({ uid, cards, cardsStatus, transactions }: Pr
 
       {isAddOpen && (
         <AddDebtModal onClose={() => setIsAddOpen(false)} onSave={handleSave} />
+      )}
+      {isContractOpen && (
+        <LoanContractModal debts={debts} onClose={closeContract} onUpdate={updateDebt} onCreate={handleSave} />
       )}
       {debtToAbate && (
         <DebtPaymentModal debt={debtToAbate} onClose={() => setAbateId(null)} onConfirm={handleAbate} />

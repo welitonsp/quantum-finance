@@ -80,7 +80,7 @@ for (const { width, theme } of [{ width: 320, theme: 'dark' }, { width: 1440, th
     const pending = main.getByText('Saldo a conferir em faturas fechadas', { exact: true });
     await expect(pending).toBeVisible();
     await expect(pending.locator('..')).toContainText('200,03');
-    await expect(main.getByRole('button', { name: /Ver gastos/ })).toContainText('200,03');
+    await expect(main.getByRole('region', { name: 'Onde você mais gasta' })).toContainText('200,03');
     await expect(main.getByText('Não confirmado', { exact: true })).toHaveCount(1);
     await expect(main.getByText('Margem Segura', { exact: true })).toHaveCount(0);
     const newCard = main.getByRole('button', { name: 'Novo Cartão' });

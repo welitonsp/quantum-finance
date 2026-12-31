@@ -8,7 +8,7 @@
 // gastos de até R$ 30 (Itaú). Ritmo dia a dia (Copilot), compras em dobro
 // (Rocket Money) e trocar a categoria no próprio lançamento (Itaú, Monarch).
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDownRight, ArrowLeft, ArrowUpRight, ChevronLeft, ChevronRight, CircleHelp, Coffee, Layers, Pencil, Store, TriangleAlert } from 'lucide-react';
+import { ArrowDownRight, ArrowLeft, ArrowUpRight, ChevronLeft, ChevronRight, CircleHelp, Coffee, CreditCard, Globe, Layers, Pencil, Smartphone, Store, TriangleAlert, User } from 'lucide-react';
 import type { CreditCardWithMetrics, Transaction } from '../../../shared/types/transaction';
 import { fromCentavos } from '../../../shared/schemas/financialSchemas';
 import { ModuleColumn, ModuleColumns, moduleCard } from '../../../shared/components/ui/ModuleLayout';
@@ -23,6 +23,7 @@ import {
   aboveUsual, biggestChanges, cardSpending, groupResolver, invoicePace, isInstallmentPurchase, LANCHES, MERCADO,
   OUTROS_ALIMENTACAO, purchasesToCheck, SEM_CATEGORIA, spendByInvoice, spentInvoices, usualByGroup,
 } from '../../../lib/cardSpending';
+import { cardPeople, PAY_WAYS, payWayOf, whoAndHow, type CardPeople, type PayWay } from '../../../lib/cardPeople';
 import { PaceChart } from '../../../shared/components/ui/PaceChart';
 import CardBudget from './CardBudget';
 import CardSubscriptions from './CardSubscriptions';
@@ -38,7 +39,10 @@ type Period = 'fatura' | 6 | 12;
 const PERIODS: { id: Period; label: string }[] = [
   { id: 'fatura', label: 'Fatura' }, { id: 6, label: '6 meses' }, { id: 12, label: '12 meses' },
 ];
-type Drill = { kind: 'categoria' | 'loja'; id: string; name: string };
+type Drill = { kind: 'categoria' | 'loja' | 'pessoa' | 'forma'; id: string; name: string };
+/** Compras sem dono na fatura: serviços do banco e lançamentos feitos à mão. */
+const NO_PERSON = 'sem-nome';
+const WAY_ICON: Record<PayWay, typeof User> = { carteira_digital: Smartphone, virtual: Globe, cartao_senha: CreditCard, sem_simbolo: CircleHelp };
 const MAX_SLICES = 6;
 const FIRST_ROWS = 7;
 const FIRST_PURCHASES = 10;
@@ -79,8 +83,8 @@ function Change({ value, base, label }: { value: number; base: number; label: st
   );
 }
 
-function PurchaseList({ purchases, label, onEdit }: {
-  purchases: readonly Transaction[]; label: string; onEdit: ((tx: Transaction) => void) | undefined;
+function PurchaseList({ purchases, label, people, onEdit }: {
+  purchases: readonly Transaction[]; label: string; people: CardPeople; onEdit: ((tx: Transaction) => void) | undefined;
 }) {
   const [all, setAll] = useState(false);
   const shown = all ? purchases : purchases.slice(0, FIRST_PURCHASES);
@@ -89,11 +93,13 @@ function PurchaseList({ purchases, label, onEdit }: {
       <ul aria-label={label} className="divide-y divide-quantum-border">
         {shown.map(tx => {
           const credit = isIncome(tx.type);
+          const who = whoAndHow(tx, people);
           const body = (
             <>
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-medium text-quantum-fg">{tx.description}</span>
                 <span className="block text-xs text-quantum-fgMuted">{diaMes(String(tx.date))} · {tx.category ?? 'Diversos'}</span>
+                {who && <span className="block text-xs text-quantum-fgMuted" title={who.title}>{who.label}{tx.cardFinal ? ` · final ${tx.cardFinal}` : ''}</span>}
               </span>
               <span className={`shrink-0 font-semibold tabular-nums ${credit ? 'text-emerald-400' : 'text-quantum-fg'}`}>
                 {credit ? '−' : ''}{brl(getTransactionAbsCentavos(tx))}
@@ -187,9 +193,10 @@ export default function CardSpendingPanel({ card, transactions, todayISO, catego
     const latest = invoices[0];
     const year = latest ? invoicesInPeriod(invoices, latest.competencia, 12) : [];
     const groupOf = groupResolver(statement);
-    return { statement, invoices, latest, year, groupOf, colorOf: spendColors(cardSpending(year, groupOf).lines.map(l => l.name)) };
+    const people = cardPeople(transactions.filter(tx => tx.cardId === card.id));
+    return { statement, invoices, latest, year, groupOf, people, colorOf: spendColors(cardSpending(year, groupOf).lines.map(l => l.name)) };
   }, [card.id, card.closingDay, card.dueDay, transactions, todayISO]);
-  const { invoices, latest, year, groupOf, colorOf } = base;
+  const { invoices, latest, year, groupOf, colorOf, people } = base;
 
   if (!latest) {
     return (
@@ -210,6 +217,10 @@ export default function CardSpendingPanel({ card, transactions, todayISO, catego
   const previous = single && !open && older && invoicesInPeriod(invoices, selected.competencia, 2).includes(older) ? older : null;
   const spending = cardSpending(inPeriod, groupOf, previous);
   const shops = topMerchants(inPeriod, Infinity);
+  const personKey = (tx: Transaction) => people.personOf(tx)?.id ?? NO_PERSON;
+  const wayKey = (tx: Transaction) => payWayOf(tx) ?? 'sem_simbolo';
+  const byPerson = cardSpending(inPeriod, personKey, previous).lines;
+  const byWay = cardSpending(inPeriod, wayKey, previous).lines;
   const previousLabel = previous ? invoiceMonthLabel(previous) : '';
   const periodLabel = single ? `Fatura de ${invoiceMonthLabel(selected)}` : `Últimas ${inPeriod.length} faturas`;
   const active = new Set(inPeriod.map(i => i.competencia));
@@ -250,13 +261,17 @@ export default function CardSpendingPanel({ card, transactions, todayISO, catego
   );
 
   if (drill) {
-    const matches = (tx: Transaction) => (drill.kind === 'categoria' ? groupOf(tx) === drill.id : merchantKey(tx.description) === drill.id);
+    const keys: Record<Drill['kind'], (tx: Transaction) => string> = {
+      categoria: groupOf, loja: tx => merchantKey(tx.description), pessoa: personKey, forma: wayKey,
+    };
+    const matches = (tx: Transaction) => keys[drill.kind](tx) === drill.id;
     const keyOf = (tx: Transaction) => (matches(tx) ? drill.id : '');
     const line = cardSpending(inPeriod, keyOf, previous).lines.find(l => l.name === drill.id);
     const cents = line?.cents ?? 0;
-    const pct = drill.kind === 'categoria'
-      ? spending.lines.find(l => l.name === drill.id)?.sharePct ?? 0
-      : shops.top.find(s => s.key === drill.id)?.sharePct ?? null;
+    const lines = { categoria: spending.lines, pessoa: byPerson, forma: byWay };
+    const pct = drill.kind === 'loja'
+      ? shops.top.find(s => s.key === drill.id)?.sharePct ?? null
+      : lines[drill.kind].find(l => l.name === drill.id)?.sharePct ?? 0;
     const drillShops = topMerchants(inPeriod.map(i => ({ ...i, purchases: i.purchases.filter(matches) })), 5);
     const color = drill.kind === 'categoria' ? colorOf(drill.id) : 'var(--q-accent)';
     const splitFood = drill.kind === 'categoria' && [MERCADO, LANCHES, OUTROS_ALIMENTACAO].includes(drill.id);
@@ -283,9 +298,9 @@ export default function CardSpendingPanel({ card, transactions, todayISO, catego
                 <p className="text-xs text-quantum-fgMuted">Alimentação é separada aqui pelo nome da loja. A categoria gravada em cada compra não muda.</p>
               )}
             </div>
-            {drill.kind === 'categoria' && drillShops.top.length > 1 && (
+            {drill.kind !== 'loja' && drillShops.top.length > 1 && (
               <div className={`${moduleCard} p-4`}>
-                <h3 className="mb-1 text-sm font-semibold text-quantum-fg">Onde você gastou</h3>
+                <h3 className="mb-1 text-sm font-semibold text-quantum-fg">{drill.kind === 'pessoa' ? 'Onde comprou' : 'Onde você gastou'}</h3>
                 <ol aria-label={`Lojas de ${drill.name}`}>
                   {drillShops.top.map(s => (
                     <li key={s.key} className="flex items-baseline justify-between gap-3 py-2 text-sm">
@@ -300,7 +315,7 @@ export default function CardSpendingPanel({ card, transactions, todayISO, catego
           <ModuleColumn>
             <div className={`${moduleCard} p-4`}>
               <h3 className="mb-1 text-sm font-semibold text-quantum-fg">Lançamentos</h3>
-              {line ? <PurchaseList key={`${drill.id}-${periodLabel}`} purchases={line.purchases} onEdit={onEdit} label={`Lançamentos de ${drill.name}`} />
+              {line ? <PurchaseList key={`${drill.id}-${periodLabel}`} purchases={line.purchases} people={people} onEdit={onEdit} label={`Lançamentos de ${drill.name}`} />
                 : <p className="py-2 text-sm text-quantum-fgMuted">Nada em {drill.name} neste período.</p>}
             </div>
           </ModuleColumn>
@@ -421,8 +436,45 @@ export default function CardSpendingPanel({ card, transactions, todayISO, catego
               </div>
             )}
           </div>
+
+          {people.people.length > 0 && (
+            <section aria-label="Como foi pago" className={`${moduleCard} p-4`}>
+              <h2 className="text-base font-semibold text-quantum-fg">Como foi pago</h2>
+              <ol aria-label="Gastos por forma de pagamento">
+                {byWay.map(l => {
+                  const way = l.name as PayWay;
+                  const Icon = WAY_ICON[way];
+                  return (
+                    <SpendRow key={way} name={PAY_WAYS[way].label} cents={l.cents} pct={l.sharePct} color="var(--q-chart-1)" max={byWay[0]?.cents ?? 0}
+                      icon={<Icon className="h-5 w-5" />} hint={l.count > 0 ? compras(l.count) : 'estornos'}
+                      onOpen={() => openDrill({ kind: 'forma', id: way, name: PAY_WAYS[way].label })} />
+                  );
+                })}
+              </ol>
+              <p className="pt-1 text-xs text-quantum-fgMuted">Sai do símbolo ao lado de cada compra na fatura. O cartão virtual é o usado em compras online.</p>
+            </section>
+          )}
         </ModuleColumn>
         <ModuleColumn>
+          {people.people.length > 0 && (
+            <section aria-label="Quem comprou" className={`${moduleCard} p-4`}>
+              <h2 className="text-base font-semibold text-quantum-fg">Quem comprou</h2>
+              <ol aria-label="Gastos por pessoa">
+                {byPerson.map(l => {
+                  const person = people.people.find(p => p.id === l.name);
+                  const name = person?.label ?? 'Sem nome na fatura';
+                  const finals = [...new Set(l.purchases.flatMap(tx => (tx.cardFinal ? [tx.cardFinal] : [])))].sort();
+                  return (
+                    <SpendRow key={l.name} name={name} cents={l.cents} pct={l.sharePct} color="var(--q-accent)" max={byPerson[0]?.cents ?? 0}
+                      icon={<User className="h-5 w-5" />} onOpen={() => openDrill({ kind: 'pessoa', id: l.name, name })}
+                      hint={`${l.count > 0 ? compras(l.count) : 'estornos'}${finals.length > 0 ? ` · ${finals.length === 1 ? 'final' : 'finais'} ${finals.join(', ')}` : ''}`} />
+                  );
+                })}
+              </ol>
+              <p className="pt-1 text-xs text-quantum-fgMuted">Nome e final saem da fatura importada.</p>
+            </section>
+          )}
+
           {single && pace.length > 1 && (
             <section aria-label="Ritmo da fatura" className={`${moduleCard} flex !grow-[3] flex-col p-4`}>
               <h2 className="text-base font-semibold text-quantum-fg">Ritmo da fatura</h2>

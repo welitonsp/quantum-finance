@@ -2,7 +2,9 @@
  * P15 · R10 — consignados do contracheque em Dívidas (decisão D3, 17/12/2026).
  *
  * - 1º contracheque com o consignado: propõe criar a dívida (category 'emprestimo',
- *   parcelas e parcelas pagas do "x de y"); o saldo devedor é pedido à pessoa.
+ *   parcelas e parcelas pagas do "x de y"); o saldo do banco é opcional (`loanTerms.ts`).
+ *   Se já houver dívida parecida cadastrada à mão, oferece ligar em vez de criar outra.
+ * - Mesma rubrica com contrato que começou depois: propõe encerrar o antigo e criar o novo.
  * - Meses seguintes: atualiza só `paidInstallments`, e só para frente.
  * - Consignado que some do contracheque: alerta; nunca dá baixa automática.
  *
@@ -21,7 +23,9 @@ export type LoanDebt = {
 };
 
 export type LoanPlan =
-  | { kind: 'propose'; loan: PayrollLoan; startDate: string }
+  | { kind: 'propose'; loan: PayrollLoan; startDate: string; similar?: { debtId: string; name: string } }
+  | { kind: 'renewed'; loan: PayrollLoan; startDate: string; debtId: string; paid: number; total: number }
+  | { kind: 'finished'; loan: PayrollLoan }
   | { kind: 'update'; loan: PayrollLoan; debtId: string; from: number }
   | { kind: 'current'; loan: PayrollLoan; debtId: string }
   | { kind: 'review'; loan: PayrollLoan; reason: 'rubric_repeated' | 'contract_divergent' | 'multiple_debts' }
@@ -50,13 +54,33 @@ export function extractPayrollLoans(items: readonly PayslipItem[]): PayrollLoan[
 }
 
 /** Nome da dívida com o marcador do vínculo (cabe nos 80 caracteres do banco). */
-export function loanDebtName(loan: PayrollLoan): string {
+export function loanDebtName(loan: Pick<PayrollLoan, 'code' | 'description'>): string {
   const mark = ` (rubrica ${loan.code})`;
   return `${(loan.description || 'Consignado').slice(0, 80 - mark.length).trim()}${mark}`;
 }
 
+/** Banco do consignado, quando a descrição o traz antes do traço ("BANCO X - EMPRESTIMO 02"). */
+export function loanCreditor(loan: Pick<PayrollLoan, 'description'>): string {
+  const cut = loan.description.indexOf(' - ');
+  return cut > 0 ? loan.description.slice(0, cut).trim().slice(0, 80) : '';
+}
+
+/** Contracheque antigo não cadastra empréstimo: a contagem dele já ficou para trás. */
+export function isRecentPayslip(reference: string, todayISO: string): boolean {
+  return shiftMonth(reference, 2) >= `${todayISO.slice(0, 7)}-01`;
+}
+
+/** O que pede cadastro: contrato novo ou renovado. */
+export const isNewLoan = (plan: LoanPlan): plan is Extract<LoanPlan, { kind: 'propose' | 'renewed' }> =>
+  plan.kind === 'propose' || plan.kind === 'renewed';
+
 export function rubricOf(debtName: string): string | null {
   return MARK.exec(debtName)?.[1] ?? null;
+}
+
+/** Consignado: a parcela já vem descontada do salário, então nunca é outra saída de caixa. `bills_of` usa a mesma regra. */
+export function isPayrollLoanDebt(debt: { name: string; category: string }): boolean {
+  return debt.category === 'emprestimo' && rubricOf(debt.name) !== null;
 }
 
 /** "YYYY-MM" mais `delta` meses, como "YYYY-MM-01". */
@@ -106,6 +130,14 @@ export function estimatedStartDate(reference: string, paid: number): string {
   return shiftMonth(reference, -(paid - 1));
 }
 
+/** Dívida cadastrada à mão, sem rubrica, que parece ser este mesmo contrato. */
+function similarDebt(loan: PayrollLoan, startDate: string, debts: readonly LoanDebt[]): { debtId: string; name: string } | null {
+  const start = monthIndex(startDate) ?? Number.NaN;
+  const found = debts.filter(d => d.active && d.category === 'emprestimo' && !rubricOf(d.name) && d.installments === loan.total
+    && (Math.abs(d.paidInstallments - loan.paid) <= 1 || Math.abs((monthIndex(d.startDate) ?? Number.NaN) - start) <= 1));
+  return found.length === 1 ? { debtId: found[0]!.id, name: found[0]!.name } : null;
+}
+
 /**
  * Compara os consignados do contracheque com as dívidas vinculadas.
  * `reference` é a competência do contracheque ("YYYY-MM").
@@ -136,6 +168,13 @@ export function planLoanSync(reference: string, loans: readonly PayrollLoan[], d
     const expectedStart = monthIndex(estimatedStartDate(reference, loan.paid));
     if (debt && (debt.installments !== loan.total || expectedStart === null
       || !(Math.abs((monthIndex(debt.startDate) ?? Number.NaN) - expectedStart) <= 1))) {
+      // Começou depois do contrato cadastrado: renovação ou empréstimo novo na mesma rubrica.
+      const registered = monthIndex(debt.startDate);
+      if (expectedStart !== null && registered !== null && expectedStart > registered + 1 && loan.paid < loan.total) {
+        plan.push({ kind: 'renewed', loan, startDate: estimatedStartDate(reference, loan.paid),
+          debtId: debt.id, paid: debt.paidInstallments, total: debt.installments });
+        continue;
+      }
       plan.push({ kind: 'review', loan, reason: 'contract_divergent' });
       continue;
     }
@@ -146,7 +185,12 @@ export function planLoanSync(reference: string, loans: readonly PayrollLoan[], d
       const done = settled.get(loan.code)?.find(d => d.installments === loan.total
         && start !== null && Math.abs((monthIndex(d.startDate) ?? Number.NaN) - start) <= 1);
       if (done) plan.push({ kind: 'current', loan, debtId: done.id });
-      else plan.push({ kind: 'propose', loan, startDate: estimatedStartDate(reference, loan.paid) });
+      else if (loan.paid === loan.total) plan.push({ kind: 'finished', loan });
+      else {
+        const startDate = estimatedStartDate(reference, loan.paid);
+        const similar = similarDebt(loan, startDate, debts);
+        plan.push({ kind: 'propose', loan, startDate, ...(similar ? { similar } : {}) });
+      }
     }
     else if (loan.paid > debt.paidInstallments && loan.paid <= debt.installments) {
       plan.push({ kind: 'update', loan, debtId: debt.id, from: debt.paidInstallments });

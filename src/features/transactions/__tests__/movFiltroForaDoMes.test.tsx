@@ -54,9 +54,9 @@ async function typeValue(field: 'Valor mínimo' | 'Valor máximo', value: string
 }
 
 // Linhas que saem da lista ficam um instante no DOM (animação de saída); o
-// contador da lista é a referência de quantos o filtro achou.
-const resultCount = (n: number) => screen.getByText((_, el) =>
-  el?.tagName === 'SPAN' && el.textContent === `${n} ${n === 1 ? 'lançamento' : 'lançamentos'} na lista`);
+// contador dos totais é a referência de quantos o filtro achou.
+const resultCount = (n: number) => within(screen.getByRole('region', { name: /^(Resumo do período|Resultado do filtro)$/ })).getByText((_, el) =>
+  el?.tagName === 'SPAN' && el.textContent === `${n} ${n === 1 ? 'lançamento' : 'lançamentos'}`);
 const shownIds = () => all.map(t => t.id).filter(id => screen.queryByText(`Lançamento ${id}`));
 
 beforeEach(() => {
@@ -172,5 +172,22 @@ describe('Movimentações — busca por valor na caixa de pesquisa', () => {
     renderPage();
     const input = screen.getByRole('textbox', { name: 'Pesquisar descrição ou categoria' });
     expect(input).toHaveAccessibleDescription(/valor exato como 250,00/);
+  });
+});
+
+describe('Movimentações — quem usou o cartão em qualquer período', () => {
+  it('a compra do SMS mantém o nome quando a fatura que o informa está fora do período', async () => {
+    const fatura = tx('fatura', '2025-11-10', 1_000, { cardId: 'c1', cardFinal: '1111', cardHolder: 'FULANA DE TAL' });
+    const sms = tx('sms', '2026-12-02', 2_000, { cardId: 'c1', cardFinal: '1111' });
+    render(
+      <HistoryPage
+        transactions={[sms]} allTransactions={[sms, tx('outra', '2026-12-03', 3_000), fatura]} currentMonth={12} currentYear={2026}
+        loading={false} onEdit={vi.fn()} onDeleteRequest={vi.fn()} onBatchDelete={vi.fn().mockResolvedValue(undefined)} categories={[]}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Ano inteiro' }));
+    await waitFor(() => expect(resultCount(2)).toBeInTheDocument());
+    fireEvent.change(screen.getByLabelText('Quem usou o cartão'), { target: { value: 'fulana de tal' } });
+    await waitFor(() => expect(resultCount(1)).toBeInTheDocument());
   });
 });

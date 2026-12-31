@@ -1,13 +1,11 @@
 import ImportButton from '../features/transactions/ImportButton';
 import { useCallback, useId, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
-import { ListChecks, TrendingUp, TrendingDown, Scale, CalendarRange, PiggyBank, type LucideIcon } from 'lucide-react';
+import { ListChecks, CalendarRange } from 'lucide-react';
 import { FinanceWorkspaceHeader } from '../features/transactions/components/FinanceWorkspaceHeader';
 import TransactionsManager from '../features/transactions/TransactionsManager';
 import type { ImportResult, Transaction } from '../shared/types/transaction';
 import type { BulkUpdate } from '../hooks/useTransactions';
-import { calculateTransactionTotalsCents } from '../features/transactions/transactionGroupUtils';
-import { fromCentavos } from '../shared/types/money';
 import type { UserCategory } from '../shared/schemas/categorySchemas';
 import { filterTransactionsByPeriod, periodBounds, type HistoryPeriod } from '../features/transactions/historyPeriod';
 import { isInDisplayedMonth } from '../hooks/useFinancialData';
@@ -30,35 +28,6 @@ const PERIOD_OPTIONS: Array<{ kind: PeriodKind; label: string }> = [
   { kind: 'range', label: 'De / até' },
   { kind: 'all',   label: 'Tudo' },
 ];
-
-interface StatPillProps {
-  icon: LucideIcon;
-  label: string;
-  value: string;
-  colorClass: string;
-}
-
-function StatPill({ icon: Icon, label, value, colorClass }: StatPillProps) {
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      className={`flex min-w-0 flex-col items-start gap-1 rounded-xl border bg-quantum-card px-3 py-2.5 sm:p-4 ${colorClass}`}
-    >
-      <div className="flex items-center gap-2">
-        <Icon aria-hidden="true" className="w-4 h-4 shrink-0" />
-        <p className="text-xs font-medium text-quantum-fgMuted">{label}</p>
-      </div>
-      <div className="min-w-0 w-full">
-        <p className="break-words text-base min-[360px]:text-lg sm:text-xl font-semibold font-mono text-quantum-fg">{value}</p>
-      </div>
-    </motion.div>
-  );
-}
-
-function fmt(n: number): string {
-  return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(n);
-}
 
 interface Props {
   /** Lançamentos do mês escolhido no topo. */
@@ -195,20 +164,6 @@ export default function HistoryPage({
 
   const selectCls = 'min-h-11 min-w-0 max-w-full px-3 py-1.5 rounded-lg bg-quantum-bgSecondary border border-quantum-border text-quantum-fg text-sm focus:outline-none focus:ring-1 focus:ring-quantum-accent';
 
-  // Soma em centavos; transferência entre contas próprias fica fora de entradas e saídas.
-  const stats = useMemo(() => {
-    const t = calculateTransactionTotalsCents(transactions);
-    return {
-      count:    transactions.length,
-      totalIn:  fromCentavos(t.totalInCents),
-      totalOut: fromCentavos(t.totalOutCents),
-      invested: fromCentavos(t.investedCents),
-      net:      fromCentavos(t.netCents),
-    };
-  }, [transactions]);
-
-  const netPositive = stats.net >= 0;
-
   // Revisar Diversos: muda os lançamentos do pagador e cria a regra para os próximos.
   const applyDiversos = useCallback(async (group: DiversosGroup, category: string): Promise<DiversosApplyResult> => {
     if (!onBulkUpdate) throw new Error('Sem atualização em lote.');
@@ -268,32 +223,6 @@ export default function HistoryPage({
           onApply={applyDiversos}
           onUndo={undoDiversos}
         />
-      )}
-
-      {!loading && stats.count > 0 && (
-        <section aria-label="Resumo do período" className="min-w-0 space-y-2">
-          <h2 className="text-sm font-semibold text-quantum-fg">Resumo do período</h2>
-          <p className="text-xs text-quantum-fgMuted">Considera os lançamentos carregados do período, antes dos filtros da lista.</p>
-          <motion.div
-            className={`grid grid-cols-2 gap-2 sm:gap-3 ${stats.invested !== 0 ? 'md:grid-cols-3 xl:grid-cols-5' : 'md:grid-cols-4'}`}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 0.1 }}
-          >
-            <StatPill icon={ListChecks} label="Total" value={`${stats.count} ${stats.count === 1 ? 'lançamento' : 'lançamentos'}`} colorClass="border-quantum-border" />
-            <StatPill icon={TrendingUp} label="Entradas" value={fmt(stats.totalIn)}                         colorClass="border-quantum-border text-quantum-accent" />
-            <StatPill icon={TrendingDown} label="Saídas" value={fmt(stats.totalOut)}                        colorClass="border-quantum-border text-quantum-red" />
-            {stats.invested !== 0 && (
-              <StatPill icon={PiggyBank} label="Investido" value={fmt(stats.invested)} colorClass="border-quantum-border" />
-            )}
-            <StatPill
-              icon={Scale}
-              label="Saldo"
-              value={`${netPositive ? '+' : ''}${fmt(stats.net)}`}
-              colorClass={netPositive ? 'border-quantum-accent/40 text-quantum-accent' : 'border-quantum-red/40 text-quantum-red'}
-            />
-          </motion.div>
-        </section>
       )}
 
       {allTransactions && (
@@ -370,6 +299,7 @@ export default function HistoryPage({
           {...(onAddNew ? { onAddNew } : {})}
           {...(fullHistoryScope ? { fullHistoryScope } : {})}
           {...(outsidePeriod ? { outsidePeriod } : {})}
+          {...(allTransactions ? { loadedTransactions: allTransactions } : {})}
           {...(cards ? { cards } : {})}
         />
       </motion.div>

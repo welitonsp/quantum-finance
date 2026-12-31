@@ -2,6 +2,7 @@ import { useCallback, useMemo } from 'react';
 import { fromCentavos } from '../shared/schemas/financialSchemas';
 import { transactionRepo } from '../shared/services/transactionRepo';
 import { projectCardInvoices } from '../lib/cardProjection';
+import { cardCommitment, openInstallments } from '../lib/cardInstallments';
 
 import type { CreditCard, CreditCardWithMetrics, CardMetrics, Transaction } from '../shared/types/transaction';
 import type { MoneyInput, Centavos } from '../shared/types/money';
@@ -23,6 +24,9 @@ function calcCardMetrics(card: CreditCard, transactions: Transaction[]): CardMet
     referenceDateISO: localYMD(hoje),
     dueDay: card.dueDay,
   });
+  const commitment = cardCommitment(projection, limitCents, openInstallments({
+    cardId: card.id, closingDay: card.closingDay, transactions, todayISO: localYMD(hoje),
+  }));
   const faturaCents = projection.currentInvoiceCents;
   const faturaAtual = fromCentavos(faturaCents);
 
@@ -48,13 +52,10 @@ function calcCardMetrics(card: CreditCard, transactions: Transaction[]): CardMet
     daysUntilDue,
     isOverLimit: faturaAtual > limitVal,
     alertLevel:  compromisso >= 90 ? 'critical' : compromisso >= 70 ? 'warning' : 'safe',
-    committedFutureCents: projection.committedFutureCents,
-    openTotalCents: projection.openTotalCents,
-    effectiveAvailableCents: projection.effectiveAvailableCents,
+    ...commitment,
     closedInvoiceCents: projection.closedInvoiceCents,
     closedDueDateISO: projection.closedInvoiceCents > 0 ? projection.closedDueDateISO : null,
     invoicePaymentOptions: projection.invoicePaymentOptions,
-    futureInvoices: projection.futureInvoices.map(f => ({ competencia: f.competencia, netCents: f.netCents })),
   };
 }
 
@@ -70,6 +71,7 @@ interface UseCreditCardsReturn {
   /** Registra o pagamento da fatura de um cartão a partir de uma conta bancária. */
   payInvoice: (cardId: string, amountCents: Centavos, fromAccountId: string, invoiceMonth: string) => Promise<void>;
   linkInvoicePayment: (cardId: string, payment: Transaction, invoiceMonth: string) => Promise<void>;
+  unlinkInvoicePayment: (payment: Transaction) => Promise<void>;
 }
 
 export type CreditCardWriteInput = Omit<CreditCard, 'id' | 'limit'> & {
@@ -160,6 +162,19 @@ export function useCreditCards(uid: string, transactions: Transaction[] = []): U
     });
   }, [uid, cards]);
 
+  // Desfaz o vínculo: o lançamento volta a ser só uma saída da conta (valor,
+  // data e conta iguais), e a fatura volta a aparecer sem esse pagamento.
+  const unlinkInvoicePayment = useCallback(async (payment: Transaction): Promise<void> => {
+    if (!uid) throw new Error('Usuário não autenticado.');
+    if (!payment.accountId || payment.paidInvoiceMonth === undefined) throw new Error('Este pagamento não saiu de uma conta.');
+    await transactionRepo.updateTransactionWithHistory(uid, payment.id, { cardId: null, paidInvoiceMonth: null }, {
+      before: { cardId: payment.cardId },
+      after: {},
+      changedFields: ['cardId', 'paidInvoiceMonth'],
+      origin: 'manual',
+    });
+  }, [uid]);
+
   const totalFaturaCents = useMemo(
     () => cardsWithMetrics.reduce(
       // fatura fechada a pagar + fatura aberta: tudo o que ainda vai sair da conta
@@ -169,5 +184,5 @@ export function useCreditCards(uid: string, transactions: Transaction[] = []): U
     [cardsWithMetrics],
   );
 
-  return { cards: cardsWithMetrics, totalFaturaCents, loading, readyForEstimates, addCard, updateCard, removeCard, payInvoice, linkInvoicePayment };
+  return { cards: cardsWithMetrics, totalFaturaCents, loading, readyForEstimates, addCard, updateCard, removeCard, payInvoice, linkInvoicePayment, unlinkInvoicePayment };
 }

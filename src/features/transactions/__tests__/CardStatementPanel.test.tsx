@@ -80,10 +80,9 @@ describe('CardStatementPanel', () => {
 });
 
 describe('CardStatementPanel — gráficos', () => {
-  it('mostra os gráficos das faturas com resumo em texto e estados vazios honestos', () => {
+  it('mostra o gráfico das faturas com resumo em texto', () => {
     render(<CardStatementPanel card={card} transactions={transactions} todayISO="2026-12-19" onClose={vi.fn()} />);
     expect(screen.getByRole('img', { name: /^Fatura x valor pago/ })).toHaveAccessibleName(/dez\/26: compras R\$\s?100,00, pago R\$\s?100,00/);
-    expect(screen.getByRole('img', { name: /^Parcelas futuras/ })).toHaveAccessibleName(/Nenhuma parcela futura/);
   });
 });
 
@@ -138,5 +137,25 @@ describe('Ligar pagamento já gravado', () => {
     render(<CardStatementPanel card={card} transactions={soltos} todayISO="2026-12-19" onClose={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: /Fatura de nov\/2026/ }));
     expect(screen.queryByRole('button', { name: /Ligar o pagamento/ })).not.toBeInTheDocument();
+  });
+});
+
+describe('Tirar pagamento da fatura', () => {
+  it('pagamento do extrato da conta pode ser tirado da fatura com um toque', async () => {
+    const onUnlinkPayment = vi.fn(async () => undefined);
+    const doExtrato = transactions.map(t => (t.id === 'pagamento' ? { ...t, source: 'ofx' } as Transaction : t));
+    render(<CardStatementPanel card={card} transactions={doExtrato} todayISO="2026-12-19" onClose={vi.fn()} onUnlinkPayment={onUnlinkPayment} />);
+    fireEvent.click(screen.getByRole('button', { name: /Fatura de dez\/2026/ }));
+    const pagamentos = screen.getByRole('list', { name: 'Pagamentos desta fatura' });
+    expect(within(pagamentos).getByText(/pelo extrato da conta/)).toBeInTheDocument();
+    fireEvent.click(within(pagamentos).getByRole('button', { name: /Tirar o pagamento FATURA PAGA de 01\/12\/2026/ }));
+    await waitFor(() => expect(onUnlinkPayment).toHaveBeenCalledWith(expect.objectContaining({ id: 'pagamento' })));
+  });
+
+  it('pagamento registrado no app não oferece tirar (é excluído pelo lançamento)', () => {
+    const manual = transactions.map(t => (t.id === 'pagamento' ? { ...t, source: 'manual' } as Transaction : t));
+    render(<CardStatementPanel card={card} transactions={manual} todayISO="2026-12-19" onClose={vi.fn()} onUnlinkPayment={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: /Fatura de dez\/2026/ }));
+    expect(screen.queryByRole('button', { name: /Tirar o pagamento/ })).not.toBeInTheDocument();
   });
 });

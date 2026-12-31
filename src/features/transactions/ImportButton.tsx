@@ -20,7 +20,10 @@ import { isSmsPurchase } from '../../utils/transactionUtils';
 import { findImportCandidateTransactions } from './importCandidateSearch';
 import { useAccounts } from '../../hooks/useAccounts';
 import { useCreditCards } from '../../hooks/useCreditCards';
-import { detectInvoicePayments, listImportInvoiceTargets, applyConfirmedInvoiceTarget, type ImportInvoiceTarget } from './import/invoicePaymentMatch';
+import {
+  detectInvoicePayments, listImportInvoiceTargets, applyConfirmedInvoiceTarget, autoInvoiceLink,
+  looksLikeInvoicePayment, mentionsCard, type AutoInvoiceLink, type ImportInvoiceTarget,
+} from './import/invoicePaymentMatch';
 import { todayLocalISO } from '../../shared/lib/txDate';
 import { formatBRL } from '../../shared/types/money';
 import { applyStatementBalanceSupabase } from '../../shared/services/supabase/reconciliationSupabase';
@@ -42,6 +45,7 @@ import {
   prepareCardStatementRows, type CardStatementPrepared,
 } from './import/cardStatementImport';
 import { invoiceCompetenciaForDate } from '../../lib/cardProjection';
+import { paymentForImportedInvoice } from '../../lib/invoicePaymentLink';
 import { calculatePreviewTotals } from './import/importHelpers';
 import { StepBar } from './import/StepBar';
 import { DropZone } from './import/DropZone';
@@ -56,6 +60,7 @@ import { TargetSummary } from './import/TargetSummary';
 import { StatementOverlaps } from './import/StatementOverlaps';
 import { InvoicePaymentLinks } from './import/InvoicePaymentLinks';
 import { categorizeImportRows } from './import/categorizeImportRows';
+import { earlierInstallmentPeriod } from './import/installmentCategory';
 import { blockedFileMessage } from './import/parseErrorMessage';
 import { BatchInvoicePanel } from './import/BatchInvoicePanel';
 import { historyPeriod } from './import/batchInvoices';
@@ -151,7 +156,7 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
 
   // Pagamento de fatura no extrato: liga ao cartão para não contar o gasto
   // duas vezes. A sugestão não grava vínculo; a pessoa escolhe cartão e ciclo.
-  const { cards } = useCreditCards(uid ?? '', existingTransactions);
+  const { cards, linkInvoicePayment } = useCreditCards(uid ?? '', existingTransactions);
   const activeCards = useMemo(() => cards.filter(card => card.active !== false), [cards]);
   const targetCard = targetCardId ? activeCards.find(card => card.id === targetCardId) : undefined;
   // Fatura importada no cartão não tem pagamento de fatura a ligar.
@@ -191,11 +196,41 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
     }
     return byDate;
   }, [preview, cards, existingTransactions, invoiceSuggestions]);
+  // Valor igual ao da fatura (ou cartão certo e uma fatura fechada só): já vem
+  // ligado. A escolha da pessoa na tela vale sobre a automática ("" = não ligar).
+  const autoInvoiceLinks = useMemo(() => {
+    const out: Record<string, AutoInvoiceLink> = {};
+    for (const suggestion of invoiceSuggestions) {
+      const tx = preview.find(row => row.id === suggestion.txId);
+      if (!tx) continue;
+      const auto = autoInvoiceLink(tx, suggestion, invoiceTargetsByDate.get(String(tx.date).slice(0, 10)) ?? [], activeCards);
+      if (auto) out[suggestion.txId] = auto;
+    }
+    // Dois pagamentos do mesmo extrato disputando a mesma fatura: nenhum liga sozinho.
+    const uses = new Map<string, number>();
+    for (const auto of Object.values(out)) uses.set(auto.key, (uses.get(auto.key) ?? 0) + 1);
+    for (const [txId, auto] of Object.entries(out)) if ((uses.get(auto.key) ?? 0) > 1) delete out[txId];
+    return out;
+  }, [invoiceSuggestions, preview, invoiceTargetsByDate, activeCards]);
+  const effectiveInvoiceLinks = useMemo(() => {
+    const out: Record<string, string> = {};
+    for (const [txId, auto] of Object.entries(autoInvoiceLinks)) out[txId] = auto.key;
+    return { ...out, ...invoiceLinks };
+  }, [autoInvoiceLinks, invoiceLinks]);
 
-  const categorizeRows = (rows: readonly ParsedTransaction[]) => categorizeImportRows(
-    rows, userRules ?? [], userCategories.filter(c => c.isActive).map(c => c.name),
-    categoryTypeLookup(userCategories),
-  );
+  const categorizeRows = async (rows: readonly ParsedTransaction[]) => {
+    // Parcela nova segue a categoria da anterior, que está na fatura do mês passado.
+    // Sem o histórico do banco, vale o que já está na tela.
+    const period = uid ? earlierInstallmentPeriod(rows) : null;
+    const earlier = period
+      ? await listTransactionsInPeriodForDedupe(period.start, period.end, null, period.cardId)
+      : null;
+    await categorizeImportRows(
+      rows, userRules ?? [], userCategories.filter(c => c.isActive).map(c => c.name),
+      categoryTypeLookup(userCategories),
+      earlier?.status === 'complete' ? earlier.rows : existingTransactions,
+    );
+  };
 
   const loadCardHistory = async (cardId: string, rows: readonly ParsedTransaction[]): Promise<Transaction[] | null> => {
     const period = historyPeriod(rows);
@@ -547,7 +582,7 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
       try {
         linked = selectedTxs.map(tx => applyConfirmedInvoiceTarget(
           tx,
-          invoiceLinks[tx.id] ?? '',
+          effectiveInvoiceLinks[tx.id] ?? '',
           invoiceTargetsByDate.get(String(tx.date).slice(0, 10)) ?? [],
         ));
       } catch {
@@ -555,6 +590,8 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
         setStatus('preview');
         return;
       }
+      const paidInvoices = linked.filter((tx, i) => tx.paidInvoiceMonth !== undefined
+        && selectedTxs[i]?.paidInvoiceMonth === undefined);
       const accountId = await resolveTargetAccount();
       const txs = accountId ? linked.map(tx => ({ ...tx, accountId })) : linked;
       const { added, reconciledCount, invalidCount, duplicates } =
@@ -568,6 +605,43 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
 
       if (invalidCount > 0) {
         toast.error(`${invalidCount} transação(ões) inválida(s) ignorada(s).`);
+      }
+      const savedPaidInvoices = paidInvoices.length > 0 && invalidCount === 0 && added + reconciledCount === selectedTxs.length;
+      if (savedPaidInvoices) {
+        // "Paga" só quando o pagamento cobre o que faltava; senão, o valor foi abatido.
+        const settles = (tx: ParsedTransaction) => {
+          const target = (invoiceTargetsByDate.get(String(tx.date).slice(0, 10)) ?? [])
+            .find(option => option.key === effectiveInvoiceLinks[tx.id]);
+          return target !== undefined && Math.abs(tx.value_cents ?? 0) >= target.netCents;
+        };
+        const cardName = paidInvoices.length === 1 ? cards.find(card => card.id === paidInvoices[0]!.cardId)?.name : undefined;
+        const allSettled = paidInvoices.every(settles);
+        toast.success(cardName
+          ? (allSettled ? `Fatura do ${cardName} dada como paga pelo extrato.` : `Pagamento abatido da fatura do ${cardName}; ainda falta uma parte.`)
+          : (allSettled ? `${paidInvoices.length} faturas dadas como pagas pelo extrato.` : `${paidInvoices.length} pagamentos abatidos das faturas do cartão.`));
+      }
+      // Fatura importada depois do extrato: o pagamento dela já está na conta.
+      // Com o valor exato e um candidato só, dá baixa na fatura sozinho.
+      if (targetCard && selectedTxs.length === preview.length && invalidCount === 0 && reconciledCount === 0 && !duplicates && added === txs.length) {
+        const payment = paymentForImportedInvoice({
+          cardId: targetCard.id, closingDay: targetCard.closingDay, dueDay: targetCard.dueDay,
+          competencia: cardInvoice, existing: existingTransactions, imported: txs as Transaction[],
+          todayISO: todayLocalISO(),
+          // Só "FATURA…"/"PAGTO CARTAO…", e nunca uma que também caiba em outro cartão.
+          // Com mais de um cartão, a descrição tem de nomear este (um "PAGAMENTO FATURA"
+          // genérico pode ser de outro cartão com o mesmo valor).
+          paysThisCard: description => looksLikeInvoicePayment(description)
+            && (activeCards.length === 1 || mentionsCard(description, targetCard.name))
+            && !activeCards.some(card => card.id !== targetCard.id && mentionsCard(description, card.name)),
+        });
+        if (payment) {
+          try {
+            await linkInvoicePayment(targetCard.id, payment, cardInvoice);
+            toast.success(`Fatura do ${targetCard.name} dada como paga: o pagamento de ${String(payment.date).slice(0, 10).split('-').reverse().join('/')} no extrato da conta tem o mesmo valor.`);
+          } catch (linkErr) {
+            logSanitizedFirebaseError('transaction_update', linkErr);
+          }
+        }
       }
 
       setStats(prev => ({
@@ -590,7 +664,7 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
       setErrorMessage(getUserFriendlyErrorMessage(rawErr, 'import_reconcile'));
       setStatus('error');
     }
-  }, [uid, onImportTransactions, existingTransactions, resolveTargetAccount, applyBalance, invoiceTargetsByDate, invoiceLinks, accountHistory, preview.length, canOfferBalance, confirmBalance, navigation]);
+  }, [uid, onImportTransactions, existingTransactions, resolveTargetAccount, applyBalance, invoiceTargetsByDate, effectiveInvoiceLinks, cards, targetCard, cardInvoice, linkInvoicePayment, activeCards, accountHistory, preview.length, canOfferBalance, confirmBalance, navigation]);
 
   const handleApplyMapping = useCallback((mapping: { dateIdx: number; descIdx: number; valueIdx: number }) => {
     if (colMapState?.file) void processFile(colMapState.file, mapping);
@@ -782,7 +856,9 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
                             rows={preview}
                             cards={cards}
                             targetsByDate={invoiceTargetsByDate}
-                            links={invoiceLinks}
+                            links={effectiveInvoiceLinks}
+                            auto={autoInvoiceLinks}
+                            touched={invoiceLinks}
                             onLinkChange={(txId, key) => setInvoiceLinks(prev => ({ ...prev, [txId]: key }))}
                           />
                         )}

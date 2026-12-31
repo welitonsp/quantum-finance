@@ -114,6 +114,34 @@ test('financiamento SAC: o Pix de valor redondo é ligado à parcela e abate só
   await expect.poll(async () => (await account.rows('debts'))[0]?.remaining_cents).toBe(11_950_000);
 });
 
+test('valor combinado: o Pix em dobro aparece pelo nome, abate inteiro e a dívida termina antes', async ({ page, account }) => {
+  const due = isoDaysFromToday(5);
+  await account.seed('debts', [{
+    name: 'Empréstimo Fulana', creditor: 'Fulana', total_cents: 1_120_000, remaining_cents: 420_000, interest_rate: 0, installments: 45,
+    paid_installments: 28, due_day_of_month: Number(due.slice(8)), start_date: isoDaysFromToday(-400), category: 'emprestimo', fixed_payment_cents: 25_000,
+  }]);
+  await account.seedTransactions([{ description: 'PIX TRANSF FULANA', value_cents: 50_000, date: isoDaysFromToday(0) }]);
+  await openBills(page);
+  const upcoming = page.getByTestId('contas-a-vencer');
+  await expect(upcoming).toContainText('250,00');
+  await upcoming.getByRole('button', { name: /Paguei Empréstimo Fulana/ }).first().click();
+  const sheet = page.getByRole('dialog');
+  await sheet.getByLabel(/PIX TRANSF FULANA.*500,00/).check();
+  await sheet.getByRole('button', { name: 'Confirmar pagamento' }).click();
+  await expect(page.getByTestId('contas-pagas')).toContainText('Empréstimo Fulana');
+  expect(await account.rows('debts')).toMatchObject([{ remaining_cents: 370_000, paid_installments: 29, installments: 44 }]);
+  expect(await account.countTransactions()).toBe(1);
+  await page.goto('/#/debts');
+  await expect(page.getByText('29/44 parcelas pagas')).toBeVisible();
+  for (const [name, width, height] of [['celular', 390, 844], ['notebook', 1366, 768], ['computador', 1920, 1080]] as const) {
+    if (!process.env.QF_SHOT) break;
+    await page.setViewportSize({ width, height });
+    await page.getByText('29/44 parcelas pagas').scrollIntoViewIfNeeded();
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `${process.env.QF_SHOT}/dividas-${name}.png` });
+  }
+});
+
 test('endereço antigo de Despesas Fixas abre a tela única; cadastra no cartão, pausa e exclui', async ({ page, account }) => {
   await account.seed('credit_cards', [{ name: 'Cartão Teste', closing_day: 5, due_day: 15 }]);
   await page.goto('/#/recurring');

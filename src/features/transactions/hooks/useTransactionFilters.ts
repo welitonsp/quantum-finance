@@ -12,20 +12,21 @@ import {
   isExpense as checkExpense,
   isImportedUnreconciledTransaction,
 } from '../../../utils/transactionUtils';
+import { cardPeople, payWayOf, PAY_WAYS, type CardPeople, type PayWay } from '../../../lib/cardPeople';
 import { formatCurrency }    from '../../../utils/formatters';
 import { ALLOWED_CATEGORIES } from '../../../shared/schemas/financialSchemas';
 import {
   calculateTransactionTotalsCents,
   buildTransactionGroup,
   getDateLabel,
-
+  getMonthLabel,
   type Group,
 } from '../transactionGroupUtils';
 
 // ─── Tipos públicos ───────────────────────────────────────────────────────────
 
 export type SortBy                  = 'date_desc' | 'date_asc' | 'value_desc' | 'value_asc' | 'cat';
-export type GroupByOption           = 'date' | 'category' | 'none';
+export type GroupByOption           = 'date' | 'month' | 'category' | 'none';
 export type FilterType              = 'all' | 'entrada' | 'saida' | 'transferencia';
 export type ReconciliationStatusFilter = 'all' | 'reconciled' | 'unreconciled';
 export type RiskFilter = 'all' | 'elevated' | 'anomalous';
@@ -50,6 +51,9 @@ export interface FilterSnapshot {
   filterRisk: RiskFilter;
   /** "Onde": '' (tudo), `account:<id>` ou `card:<id>`. Opcional em filtros salvos antigos. */
   filterWhere?: string;
+  /** Quem usou o cartão (id da pessoa) e como pagou. Opcionais em filtros salvos antigos. */
+  filterPerson?: string;
+  filterPayWay?: PayWay | '';
 }
 
 export const SOURCE_LABELS: Record<string, string> = {
@@ -116,6 +120,9 @@ export interface TransactionFilterCriteria {
   filterRisk: RiskFilter;
   /** "Onde": '' (tudo), `account:<id>` ou `card:<id>`. */
   filterWhere?: string;
+  people?: CardPeople;
+  filterPerson?: string;
+  filterPayWay?: PayWay | '';
   sortBy: SortBy;
 }
 
@@ -148,6 +155,8 @@ export function applyTransactionFilters(annotatedList: Transaction[], c: Transac
     const where = c.filterWhere;
     list = list.filter(tx => matchesWhere(tx, where));
   }
+  if (c.filterPerson)      list = list.filter(tx => c.people?.personOf(tx)?.id === c.filterPerson);
+  if (c.filterPayWay)      list = list.filter(tx => payWayOf(tx) === c.filterPayWay);
   if (c.filterReconciliationStatus === 'reconciled') {
     list = list.filter(tx => tx.reconciliationStatus === 'reconciled');
   }
@@ -177,6 +186,8 @@ export function useTransactionFilters(
   categories:   UserCategory[],
   names: Names = NO_NAMES,
   control?: { text: string; change: (s: string) => void; query: Query },
+  /** Pessoas dos cartões em todos os períodos: a escolha não some ao trocar o mês. */
+  providedPeople?: CardPeople,
 ) {
   // ── Estado de filtros ──────────────────────────────────────────────────────
   const [local, setLocal] = useState('');
@@ -196,9 +207,13 @@ export function useTransactionFilters(
     useState<ReconciliationStatusFilter>('all');
   const [filterRisk, setFilterRisk] = useState<RiskFilter>('all');
   const [filterWhere, setFilterWhere] = useState('');
+  const [filterPerson, setFilterPerson] = useState('');
+  const [filterPayWay, setFilterPayWay] = useState<PayWay | ''>('');
 
   // ── Annotate risk scores on full list (once per transactions change) ───────
   const annotated = useMemo(() => annotateRiskScores(transactions), [transactions]);
+
+  const people = useMemo(() => providedPeople ?? cardPeople(transactions), [providedPeople, transactions]);
 
   // ── Derivados simples ──────────────────────────────────────────────────────
   const minCents = readAmount(valueMin);
@@ -223,10 +238,10 @@ export function useTransactionFilters(
   // ── Lista filtrada + ordenada ──────────────────────────────────────────────
   const criteria = useMemo<TransactionFilterCriteria>(() => ({
     query, names, invalid, search, filterType, filterCat, dateFrom, dateTo, minCents, maxCents,
-    filterOrigin, filterReconciliationStatus, filterRisk, filterWhere, sortBy,
+    filterOrigin, filterReconciliationStatus, filterRisk, filterWhere, people, filterPerson, filterPayWay, sortBy,
   }), [
     query, names, invalid, search, filterType, filterCat, dateFrom, dateTo, minCents, maxCents,
-    filterOrigin, filterReconciliationStatus, filterRisk, filterWhere, sortBy,
+    filterOrigin, filterReconciliationStatus, filterRisk, filterWhere, people, filterPerson, filterPayWay, sortBy,
   ]);
   const filtered = useMemo<Transaction[]>(
     () => applyTransactionFilters(annotated, criteria),
@@ -246,6 +261,8 @@ export function useTransactionFilters(
     filtered.forEach(tx => {
       const key = groupBy === 'date'
         ? (tx.date ?? 'sem-data')
+        : groupBy === 'month'
+        ? ((tx.date ?? '').slice(0, 7) || 'sem-data')
         : (tx.category ?? 'Outros');
       if (!map.has(key)) map.set(key, []);
       map.get(key)!.push(tx);
@@ -255,7 +272,7 @@ export function useTransactionFilters(
     const keys = [...map.keys()];
     return keys.map(k => buildTransactionGroup(
       k,
-      groupBy === 'date' ? getDateLabel(k) : k,
+      groupBy === 'date' ? getDateLabel(k) : groupBy === 'month' ? getMonthLabel(k) : k,
       map.get(k)!,
     ));
   }, [filtered, groupBy]);
@@ -320,6 +337,12 @@ export function useTransactionFilters(
       filterWhere
         ? { id: 'where', label: whereLabel(filterWhere, names), clear: () => setFilterWhere('') }
         : null,
+      filterPerson
+        ? { id: 'person', label: `Compras de ${people.people.find(p => p.id === filterPerson)?.label ?? 'outra pessoa'}`, clear: () => setFilterPerson('') }
+        : null,
+      filterPayWay
+        ? { id: 'pay-way', label: `Como pagou: ${PAY_WAYS[filterPayWay].label}`, clear: () => setFilterPayWay('') }
+        : null,
       filterType !== 'all'
         ? { id: 'type',   label: filterType === 'entrada' ? '↑ Entradas' : filterType === 'saida' ? '↓ Saídas' : '↔ Transferências', clear: () => setFilterType('all') }
         : null,
@@ -354,15 +377,15 @@ export function useTransactionFilters(
   ).filter((f): f is ActiveFilter => f !== null), [
     setSearch, filterType, filterCat, search, dateFrom, dateTo,
     minCents, maxCents, filterOrigin, filterReconciliationStatus, filterRisk,
-    filterWhere, names,
+    filterWhere, names, people, filterPerson, filterPayWay,
   ]);
 
   const snapshot = useMemo<FilterSnapshot>(() => ({
     search: search.trim(), filterType, filterCat, dateFrom, dateTo,
     valueMin: valueMin.trim(), valueMax: valueMax.trim(),
-    filterOrigin, filterReconciliationStatus, filterRisk, filterWhere,
+    filterOrigin, filterReconciliationStatus, filterRisk, filterWhere, filterPerson, filterPayWay,
   }), [search, filterType, filterCat, dateFrom, dateTo, valueMin, valueMax,
-    filterOrigin, filterReconciliationStatus, filterRisk, filterWhere]);
+    filterOrigin, filterReconciliationStatus, filterRisk, filterWhere, filterPerson, filterPayWay]);
 
   const applySnapshot = useCallback((f: FilterSnapshot) => {
     setSearch(f.search);
@@ -376,6 +399,8 @@ export function useTransactionFilters(
     setFilterReconciliationStatus(f.filterReconciliationStatus);
     setFilterRisk(f.filterRisk);
     setFilterWhere(f.filterWhere ?? '');
+    setFilterPerson(f.filterPerson ?? '');
+    setFilterPayWay(f.filterPayWay ?? '');
   }, [setSearch]);
 
   const clearAllFilters = useCallback(() => {
@@ -390,6 +415,8 @@ export function useTransactionFilters(
     setFilterReconciliationStatus('all');
     setFilterRisk('all');
     setFilterWhere('');
+    setFilterPerson('');
+    setFilterPayWay('');
   }, [setSearch]);
 
   return {
@@ -408,6 +435,7 @@ export function useTransactionFilters(
     filterReconciliationStatus, setFilterReconciliationStatus,
     filterRisk, setFilterRisk,
     filterWhere, setFilterWhere,
+    people, filterPerson, setFilterPerson, filterPayWay, setFilterPayWay,
     // Valores derivados
     minCents,
     maxCents,

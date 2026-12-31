@@ -43,7 +43,8 @@ import { RecentTransactionsCard } from './dashboard/RecentTransactionsCard';
 import { buildSpendingPace } from '../lib/spendingPace';
 import { usePayrollPayments } from '../features/remuneracao/usePayrollReference';
 import { UpcomingEventsStrip } from './dashboard/UpcomingEventsStrip';
-import { OverdueBillsNotice } from '../features/bills/OverdueBillsNotice';
+import { HomeBills } from '../features/bills/HomeBills';
+import type { DebtSources } from '../features/bills/useMonthlyDebts';
 import { MonthCloseNotice } from '../features/home/MonthCloseNotice';
 import { StaleStatementsNotice } from '../features/home/StaleStatementsNotice';
 import type { StatementSource } from '../features/home/model/staleStatements';
@@ -110,6 +111,10 @@ interface Props {
   /** Importa o extrato (mesmo fluxo de Movimentações); liga o botão do aviso de extrato atrasado. */
   onBatchImport?: ComponentProps<typeof ImportButton>['onImportTransactions'];
   userRules?: UserCategoryRule[];
+  /** Contas, dívidas e cartões para o total que a pessoa já deve no mês. */
+  debtSources?: DebtSources;
+  /** Abre Contas a pagar já na parte Mês a mês. */
+  onOpenMonthlyDebt?: () => void;
 }
 
 const PERIOD_FORMATTER = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' });
@@ -151,6 +156,8 @@ export default function DashboardContent({
   onLoadMoreHistory,
   onBatchImport,
   userRules,
+  debtSources,
+  onOpenMonthlyDebt,
 }: Props) {
   const { currentMonth, currentYear, setCurrentPage, setCurrentMonth, setCurrentYear } = useNavigation();
   const payrollPayments = usePayrollPayments(user?.uid ?? '', recurringTasks, view === 'resumo');
@@ -505,7 +512,9 @@ export default function DashboardContent({
       </motion.div>
 
       {user?.uid && (
-        <OverdueBillsNotice uid={user.uid} onOpen={() => setCurrentPage('contas-a-pagar')} />
+        <HomeBills uid={user.uid} {...(debtSources ? { sources: debtSources } : {})}
+          onOpen={() => setCurrentPage('contas-a-pagar')}
+          onOpenMonths={() => { onOpenMonthlyDebt?.(); setCurrentPage('contas-a-pagar'); }} />
       )}
 
       {/* Extrato atrasado: conta ou cartão há mais de 7 dias sem lançamento novo */}
