@@ -235,7 +235,7 @@ type TrackableBill = Pick<DetectedBill, 'key' | 'label'> & Partial<Pick<Detected
 const isLiveMonthly = (bill: TrackableBill, task: TaskLike) =>
   task.type !== 'entrada' && task.type !== 'receita' && task.frequency !== 'anual'
   && !(task.endDate && task.endDate === task.startDate)
-  && !(task.endDate && bill.lastDate && task.endDate <= bill.lastDate);
+  && !(task.endDate && bill.lastDate && task.endDate < bill.lastDate);
 
 function sameName(bill: TrackableBill, task: TaskLike): boolean {
   const name = normalizeCategoryText(task.description ?? '');

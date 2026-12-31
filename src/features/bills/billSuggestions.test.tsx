@@ -99,6 +99,9 @@ describe('conta já cadastrada com outro nome', () => {
     expect(isBillTracked(pay!, [task({ ...same, frequency: 'anual' })])).toBe(false);
     expect(isBillTracked(pay!, [task({ ...same, startDate: '2027-01-15', endDate: '2027-01-15' })])).toBe(false);
     expect(isBillTracked(pay!, [task({ ...same, endDate: '2026-06-30' })])).toBe(false);
+    expect(isBillTracked(pay!, [task({ ...same, endDate: '2026-12-27' })])).toBe(false);
+    // Paga no último dia do cadastro: a conta acabou, não volta para a pergunta.
+    expect(isBillTracked(pay!, [task({ ...same, endDate: '2026-12-28' })])).toBe(true);
     expect(isBillTracked(pay!, [task({ ...same, active: false })])).toBe(false);
   });
 });
