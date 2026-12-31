@@ -1,10 +1,10 @@
 {
   "date": "2026-12-31",
-  "by": ["Claude"],
-  "title": "Pergunta para cadastrar contas do extrato",
+  "by": ["ChatGPT"],
+  "title": "Previsão de caixa por dia da semana",
   "changes": [
-    "Hoje e Contas a pagar perguntam se você quer cadastrar uma conta que se repete todo mês no extrato.",
-    "Dá para cadastrar com um toque, mudar antes, deixar para depois ou dizer que não é conta.",
-    "Uma conta de valor parecido com a parcela de uma dívida não some mais de «Quanto já devo»."
+    "A Timeline e o chat usam o mesmo histórico para estimar quando o saldo pode ficar negativo.",
+    "A previsão considera os dias em que você costuma gastar mais quando esse padrão melhora as estimativas nas semanas anteriores.",
+    "Contas e faturas que vencem no último dia da previsão agora entram no cálculo."
   ]
 }

@@ -615,10 +615,17 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                     )}
                     {renderedPage === 'timeline' && (
                       <TimelinePage
-                        uid={safeUID}
+                        today={invoiceReferenceDate}
+                        transactions={allTransactions}
+                        recurringTasks={recurringTasks}
                         currentBalanceCents={toBalanceCents(moduleBalances?.geral?.saldo ?? 0) as Centavos}
-                        cashBasis={activeModule === 'geral'
-                          && cashPositionReady === true && unassignedCashCents !== undefined}
+                        cards={activeModule === 'geral' && cashPositionReady && spendingCashBasis ? creditCards : undefined}
+                        status={historyCoverage !== 'complete' ? historyCoverage
+                          : recurringLoading || creditCardsLoading ? 'loading'
+                          : !recurringReady || recurringError || !creditCardsReady || accountsLoadFailed
+                            || !Number.isFinite(moduleBalances?.geral?.saldo)
+                            || (spendingCashBasis && (!cashPositionReady || hasUnconfirmedCurrentInvoiceTotal(creditCards, allTransactions, invoiceReferenceDate)))
+                            ? 'unavailable' : 'ready'}
                       />
                     )}
                     {renderedPage === 'calendar' && <CalendarPage uid={safeUID} />}
