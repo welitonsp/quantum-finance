@@ -1,0 +1,10 @@
+{
+  "date": "2026-12-31",
+  "by": ["Claude"],
+  "title": "Imposto de Renda: simulação até dezembro mais completa",
+  "changes": [
+    "A simulação até dezembro já vem com o IR retido e a previdência do último mês da ficha, quando esse mês não teve extra.",
+    "Dá para informar um aumento ou uma redução de salário a partir de um mês, com o IR e a previdência novos.",
+    "A mudança de salário aparece na comparação de cenários e no arquivo do cenário."
+  ]
+}
