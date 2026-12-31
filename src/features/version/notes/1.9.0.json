@@ -1,0 +1,12 @@
+{
+  "date": "2026-12-30",
+  "by": [
+    "Claude"
+  ],
+  "title": "Empréstimos e baixa da fatura",
+  "changes": [
+    "O pagamento da fatura encontrado no extrato dá baixa no cartão.",
+    "Empréstimo novo no contracheque é sugerido em Dívidas.",
+    "Dívidas lê o contrato da Caixa e o demonstrativo do financiamento da casa."
+  ]
+}

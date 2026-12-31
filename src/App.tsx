@@ -399,6 +399,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
             setIsSettingsOpen={setIsSettingsOpen}
             handleLogout={handleLogout}
             onOpenCommandPalette={() => setIsCommandPaletteOpen(true)}
+            onOpenVersion={() => { setSettingsSection('versao'); setIsSettingsOpen(true); }}
           />
         }
         header={

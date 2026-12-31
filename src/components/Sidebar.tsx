@@ -27,6 +27,7 @@ interface Props {
   setIsSettingsOpen: (open: boolean) => void;
   handleLogout: () => void;
   onOpenCommandPalette?: () => void;
+  onOpenVersion?: () => void;
 }
 
 const SIDEBAR_GROUPS_STORAGE_KEY = 'quantum_sidebar_groups';
@@ -58,6 +59,7 @@ export default function Sidebar({
   setIsSettingsOpen,
   handleLogout,
   onOpenCommandPalette,
+  onOpenVersion,
 }: Props) {
   const { currentPage, setCurrentPage } = useNavigation();
   const sidebarRef = useRef<HTMLDivElement>(null);
@@ -284,6 +286,17 @@ export default function Sidebar({
             <LogOut strokeWidth={1.5} className={`w-[18px] h-[18px] flex-shrink-0 ${compact ? '' : 'mr-2.5'}`} />
             {!compact && <span className="font-medium text-sm">Sair</span>}
           </button>
+
+          {onOpenVersion && (
+            <button
+              type="button"
+              onClick={() => { setIsMobileMenuOpen(false); onOpenVersion(); }}
+              aria-label={`Versão ${__APP_VERSION__}, ver novidades`}
+              className={`w-full ${compact ? 'px-0 text-center' : 'px-4 text-left'} min-h-11 rounded-lg text-xs tabular-nums text-quantum-fgMuted transition-colors hover:bg-quantum-cardHover hover:text-quantum-fg ${navControl}`}
+            >
+              {compact ? __APP_VERSION__ : `Versão ${__APP_VERSION__}`}
+            </button>
+          )}
         </div>
       </div>
     </>

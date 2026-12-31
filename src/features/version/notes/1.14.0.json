@@ -1,0 +1,12 @@
+{
+  "date": "2026-12-31",
+  "by": [
+    "Claude"
+  ],
+  "title": "Número da versão e novidades",
+  "changes": [
+    "O menu mostra a versão aberta neste aparelho.",
+    "Configurações ganhou Versão e novidades, com o que mudou e qual IA fez.",
+    "O app confere se há versão mais nova publicada e atualiza com um toque."
+  ]
+}

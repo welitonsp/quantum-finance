@@ -1,0 +1,14 @@
+{
+  "date": "2026-12-16",
+  "by": [
+    "Claude",
+    "ChatGPT"
+  ],
+  "title": "Remuneração e notas fiscais",
+  "changes": [
+    "Remuneração: leitura do contracheque e da ficha anual, com a folha salva no app.",
+    "Compras: leitura da nota fiscal (NFC-e) por QR Code, imagem ou PDF.",
+    "Movimentações: busca por valor, mês e data, em todo o histórico.",
+    "Categorias: criar, renomear e excluir."
+  ]
+}
