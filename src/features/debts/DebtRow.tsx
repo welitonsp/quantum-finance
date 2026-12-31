@@ -132,6 +132,7 @@ export function DebtRow({ debt, onMarkPaid, onAbate, onUpdateBalance, onDelete, 
         </span>
         <span>
           Parcela: <span className="text-quantum-fg font-semibold">{formatBRL(installment.totalCents)}</span>
+          {!isPaid && !!debt.fixedPaymentCents && ' (valor combinado)'}
         </span>
         <span>
           Juros: <span className="text-quantum-fg font-semibold">{isSac ? `${formatPercent(debt.interestRate * 1200, 2)} a.a.` : `${formatPercent(debt.interestRate * 100, 2)} a.m.`}</span>

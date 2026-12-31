@@ -99,4 +99,60 @@ describe('contracheque abate consignado em Dívidas', () => {
     expect(payments.register).toHaveBeenCalledTimes(1);
     expect(debts.update).not.toHaveBeenCalled();
   });
+
+  describe('empréstimo que ainda não está em Dívidas', () => {
+    const show = (over = {}) => render(<PayrollLoansSync uid="sintetico" preview={{ ...preview, ...over }} format={v => String(v)} />);
+    beforeEach(() => { debts.list = []; debts.add.mockReset().mockResolvedValue('novo'); });
+
+    it('cadastra com um toque, sem pedir saldo nem juros', async () => {
+      show();
+      expect(screen.getByText('1890000')).toBeTruthy(); // 42 × 45.000
+      expect(screen.getByText('11/2034')).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Cadastrar em Dívidas' }));
+      await waitFor(() => expect(debts.add).toHaveBeenCalledWith(expect.objectContaining({
+        name: 'Consignado fictício (rubrica 900010)', totalCents: 2_160_000, remainingCents: 1_890_000, interestRate: 0,
+        installments: 48, paidInstallments: 6, startDate: '2030-12-01', category: 'emprestimo', active: true,
+      })));
+      expect(await screen.findByText(/cadastrado em Dívidas/)).toBeTruthy();
+      expect(debts.update).not.toHaveBeenCalled();
+    });
+
+    it('com o saldo do banco calcula os juros; saldo impossível não grava', async () => {
+      show();
+      const balance = screen.getByLabelText('Saldo devedor (R$)');
+      fireEvent.change(balance, { target: { value: '99.999,00' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Cadastrar em Dívidas' }));
+      expect(await screen.findByRole('alert')).toHaveTextContent(/não combina/);
+      expect(debts.add).not.toHaveBeenCalled();
+      fireEvent.change(balance, { target: { value: '14.000,00' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Cadastrar em Dívidas' }));
+      await waitFor(() => expect(debts.add).toHaveBeenCalledTimes(1));
+      expect(debts.add.mock.calls[0]![0].remainingCents).toBe(1_400_000);
+      expect(debts.add.mock.calls[0]![0].interestRate).toBeGreaterThan(0.01);
+    });
+
+    it('já cadastrado à mão: liga em vez de criar outro', async () => {
+      debts.list = [{ ...debt, name: 'Empréstimo do banco', paidInstallments: 6 }];
+      show();
+      fireEvent.click(screen.getByRole('button', { name: 'É o mesmo, ligar' }));
+      await waitFor(() => expect(debts.update).toHaveBeenCalledWith('d1', { name: 'Empréstimo do banco (rubrica 900010)', startDate: '2030-12-01' }));
+      expect(debts.add).not.toHaveBeenCalled();
+    });
+
+    it('contrato renovado: encerra o antigo e depois cria o novo', async () => {
+      debts.list = [{ ...debt, startDate: '2029-01-01', paidInstallments: 22 }];
+      show();
+      expect(debts.update).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: 'Encerrar o antigo e cadastrar o novo' }));
+      await waitFor(() => expect(debts.add).toHaveBeenCalledTimes(1));
+      expect(debts.update).toHaveBeenCalledWith('d1', { active: false });
+      expect(debts.update.mock.invocationCallOrder[0]!).toBeLessThan(debts.add.mock.invocationCallOrder[0]!);
+    });
+
+    it('contracheque antigo pede o mais recente', () => {
+      show({ reference: '2001-05' });
+      expect(screen.getByText(/Importe o mais recente/)).toBeTruthy();
+      expect(screen.queryByRole('button', { name: /Cadastrar/ })).toBeNull();
+    });
+  });
 });

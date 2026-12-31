@@ -1,7 +1,9 @@
 import type { Locator, Page } from '@playwright/test';
+import { fakeContract } from '../../src/features/debts/loanContract.fixture';
 import { annualFixture } from '../helpers/annualFixture';
 import { expect, test } from '../helpers/app';
 import { dismissOnboardingIfPresent } from '../helpers/onboarding';
+import { textPdf } from '../helpers/textPdf';
 
 async function checkPayrollLayout(page: Page, scope: Locator) {
   const summary = scope.locator('.payroll-summary');
@@ -511,4 +513,75 @@ test('HT11 · da ficha de janeiro a junho ao saldo de dezembro sem repetir o ext
   expect(report).toContain('Não apura regimes separados em bolsa ou ganho de capital');
   expect(report).toContain('Separado do ajuste • 13º informado');
   expect(report).not.toMatch(/Cenário de dezembro|Restituição estimada|Imposto a pagar estimado|Saldo estimado zero/);
+});
+
+test('empréstimo novo no contracheque entra em Dívidas com um toque e não se repete', async ({ page, account }) => {
+  const shot = async (name: string, target: Locator) => {
+    if (process.env.QF_SHOTS) await target.screenshot({ path: `${process.env.QF_SHOTS}/${name}.png` });
+  };
+  await account.seedAccount('Conta Teste');
+  await page.goto('/#/remuneracao');
+  await dismissOnboardingIfPresent(page);
+  const input = page.getByLabel('Selecionar contracheque mensal em PDF');
+  await input.setInputFiles({ name: 'novo.pdf', mimeType: 'application/pdf', buffer: fixture() });
+  const loans = page.getByRole('region', { name: 'Consignados em Dívidas' });
+  await expect(loans).toContainText('2 de 6');
+  for (const [name, width] of [['celular', 390], ['notebook', 1366], ['computador', 1920]] as const) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await loans.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
+    await shot(`emprestimo-novo-${name}`, loans);
+  }
+  await loans.getByRole('button', { name: 'Cadastrar em Dívidas' }).click();
+  await expect(loans).toContainText('cadastrado em Dívidas');
+  // 4 parcelas de 500,08 que faltam.
+  expect(await account.rows('debts')).toMatchObject([{ name: 'Desconto de teste (rubrica 200001)', remaining_cents: 200_032, installments: 6, paid_installments: 2 }]);
+
+  await page.reload();
+  await input.setInputFiles({ name: 'novo.pdf', mimeType: 'application/pdf', buffer: fixture() });
+  await expect(loans).toContainText('já estão em Dívidas');
+  await expect(loans.getByRole('button', { name: 'Cadastrar em Dívidas' })).toHaveCount(0);
+
+  await page.goto('/#/debts');
+  await page.getByRole('button', { name: 'Adicionar Dívida' }).first().click();
+  const dialog = page.getByRole('dialog', { name: 'Adicionar dívida' });
+  await dialog.getByLabel('Valor da parcela (R$)').fill('500,00');
+  await dialog.getByLabel('Nº de parcelas').fill('48');
+  await dialog.getByLabel('Vem descontado no contracheque').check();
+  for (const [name, width] of [['celular', 390], ['notebook', 1366], ['computador', 1920]] as const) {
+    await page.setViewportSize({ width, height: 900 });
+    if (process.env.QF_SHOTS) await page.screenshot({ path: `${process.env.QF_SHOTS}/cadastro-${name}.png` });
+  }
+});
+
+test('contrato do banco em PDF vira dívida com o saldo sem juros futuros', async ({ page, account }) => {
+  await account.seedAccount('Conta Teste');
+  await page.goto('/#/debts');
+  await dismissOnboardingIfPresent(page);
+  const today = new Date().toISOString().slice(0, 10);
+  const read = async () => {
+    await page.getByRole('button', { name: 'Ler contrato' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Ler contrato do banco' });
+    await dialog.getByLabel(/Planilha de Evolução/).setInputFiles({
+      name: 'contrato.pdf', mimeType: 'application/pdf', buffer: textPdf(fakeContract({ payment: 'Débito em conta', asOf: today, postponed: 3 })),
+    });
+    await expect(dialog).toContainText('400,00');
+    return dialog;
+  };
+  const dialog = await read();
+  await dialog.getByRole('button', { name: 'Cadastrar em Dívidas' }).click();
+  await expect(dialog).toContainText('Empréstimo cadastrado');
+  const [debt] = await account.rows('debts');
+  expect(debt).toMatchObject({ total_cents: 106_000, installments: 12, paid_installments: 8 });
+  expect(debt!.remaining_cents).toBe(38_077);
+
+  // Ler de novo reconhece a dívida em vez de cadastrar outra.
+  await dialog.getByRole('button', { name: 'Fechar' }).click();
+  const again = await read();
+  await expect(again).toContainText('já está com os números deste contrato');
+  await expect(again.getByRole('button', { name: 'Cadastrar em Dívidas' })).toHaveCount(0);
+  for (const [name, width] of [['celular', 390], ['notebook', 1366], ['computador', 1920]] as const) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await again.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
+    if (process.env.QF_SHOTS) await page.screenshot({ path: `${process.env.QF_SHOTS}/contrato-${name}.png` });
+  }
 });
