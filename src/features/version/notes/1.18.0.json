@@ -1,0 +1,12 @@
+{
+  "date": "2026-12-31",
+  "by": ["Claude"],
+  "title": "Movimentações mais enxuta, com a lista logo no começo",
+  "changes": [
+    "Período, Revisar Diversos e importação agora ficam em uma faixa só, e os lançamentos aparecem sem rolar a tela no celular, no notebook e no computador.",
+    "Revisar Diversos começa recolhido e abre com um toque.",
+    "No celular, o botão Filtros também reúne o tipo de lançamento, o histórico, a exportação e o relatório.",
+    "Histórico, editar e excluir ficam sempre à vista em cada linha no computador, e o selo Conciliada aparece também no celular.",
+    "O total que se chamava Saldo agora é Resultado: entradas menos saídas, sem confundir com o saldo da conta."
+  ]
+}

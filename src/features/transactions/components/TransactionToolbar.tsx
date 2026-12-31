@@ -136,12 +136,6 @@ const TYPE_TABS: { v: FilterType; label: string; short?: string; icon: React.Com
   { v: 'transferencia', label: 'Transferências',  short: 'Transf.', icon: ArrowRightLeft },
 ];
 
-const QUICK_RECON_FILTERS = [
-  { v: 'all'          as const, label: 'Todas',                      icon: Minus         },
-  { v: 'reconciled'   as const, label: 'Conciliadas',                icon: Check         },
-  { v: 'unreconciled' as const, label: 'Importadas não conciliadas', icon: AlertTriangle },
-];
-
 /** Ícone com nome embaixo no celular; ícone e nome lado a lado em telas maiores. */
 const toolButton = 'flex min-h-11 min-w-11 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1.5 text-xs font-semibold transition-colors sm:flex-row sm:gap-1.5 sm:px-2.5';
 
@@ -289,10 +283,10 @@ export function TransactionToolbar({
     filtersOpen || !!filterCat || !!dateFrom || !!dateTo || !!valueMin || !!valueMax || !!filterOrigin || filterReconciliationStatus !== 'all';
 
   return (
-    <div className="p-3 sm:p-4 md:p-5 border-b border-quantum-border bg-quantum-bg/40 space-y-4">
+    <div className="p-3 md:px-5 border-b border-quantum-border bg-quantum-bg/40 space-y-3">
       <div className="flex flex-wrap gap-2 items-center">
         {/* Search */}
-        <div className="relative min-w-0 basis-full sm:flex-1 sm:basis-56">
+        <div className="relative min-w-0 flex-1 basis-0 sm:basis-56">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-quantum-fgMuted" />
           <input
             ref={searchRef}
@@ -318,8 +312,24 @@ export function TransactionToolbar({
           )}
         </div>
 
+        {/* No celular, abre também o tipo, Histórico, Exportar e Relatório. */}
+        <button
+          onClick={() => setFiltersOpen(o => !o)}
+          aria-label="Filtros avançados"
+          aria-expanded={filtersOpen}
+          className={`${toolButton} shrink-0 border ${
+            hasAdvancedFilter
+              ? 'bg-quantum-accentDim border-quantum-accent/30 text-quantum-accent'
+              : 'bg-quantum-bgSecondary border-quantum-border text-quantum-fgMuted hover:text-quantum-fg'
+          }`}
+          title="Filtros avançados"
+        >
+          <SlidersHorizontal className="w-4 h-4" aria-hidden="true" />
+          <span>Filtros</span>
+        </button>
+
         {/* Type tabs */}
-        <div role="group" aria-label="Tipo de movimentação" className="grid w-full min-w-0 grid-cols-4 gap-1 rounded-xl border border-quantum-border bg-quantum-bgSecondary p-1 sm:flex sm:w-auto sm:flex-wrap">
+        <div role="group" aria-label="Tipo de movimentação" className={`${filtersOpen || filterType !== 'all' ? 'grid' : 'hidden'} w-full min-w-0 grid-cols-4 gap-1 rounded-xl border border-quantum-border bg-quantum-bgSecondary p-1 sm:flex sm:w-auto sm:flex-wrap`}>
           {TYPE_TABS.map(({ v, label, short, icon: Icon }) => (
             <button
               key={v}
@@ -336,7 +346,7 @@ export function TransactionToolbar({
                   : 'text-quantum-fgMuted hover:text-quantum-fg'
               }`}
             >
-              <Icon className="w-3 h-3 max-sm:hidden" aria-hidden="true" />
+              <Icon className="w-3 h-3 hidden 2xl:block" aria-hidden="true" />
               {short && <span className="sm:hidden">{short}</span>}
               <span className={short ? 'max-sm:hidden' : undefined}>{label}</span>
             </button>
@@ -396,47 +406,8 @@ export function TransactionToolbar({
           </div>
         )}
 
-        {/* Reconciliation quick-filter (no celular, em Filtros há a mesma escolha) */}
-        <div role="group" aria-label="Conciliação" className="hidden sm:flex min-w-0 flex-wrap gap-1 rounded-xl border border-quantum-border bg-quantum-bgSecondary p-1">
-          {QUICK_RECON_FILTERS.map(({ v, label, icon: Icon }) => (
-            <button
-              key={v}
-              type="button"
-              onClick={() => setFilterReconciliationStatus(v)}
-              aria-pressed={filterReconciliationStatus === v}
-              aria-label={label}
-              className={`flex min-h-11 min-w-0 items-center gap-1.5 rounded-lg px-2 py-1.5 text-left text-xs font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-quantum-accent ${
-                filterReconciliationStatus === v
-                  ? v === 'reconciled'   ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
-                  : v === 'unreconciled' ? 'bg-amber-500/10   text-amber-400   border border-amber-500/20'
-                  :                        'bg-quantum-cardHover text-quantum-fg       border border-quantum-border'
-                  : 'text-quantum-fgMuted hover:text-quantum-fg'
-              }`}
-              title={label}
-            >
-              <Icon className="w-3 h-3" aria-hidden="true" />
-              <span className="break-words">{label}</span>
-            </button>
-          ))}
-        </div>
-
         {/* Action buttons */}
-        <div className="relative grid w-full min-w-0 grid-cols-4 gap-1.5 sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:gap-2">
-          <button
-            onClick={() => setFiltersOpen(o => !o)}
-            aria-label="Filtros avançados"
-            aria-expanded={filtersOpen}
-            className={`${toolButton} border ${
-              hasAdvancedFilter
-                ? 'bg-quantum-accentDim border-quantum-accent/30 text-quantum-accent'
-                : 'bg-quantum-bgSecondary border-quantum-border text-quantum-fgMuted hover:text-quantum-fg'
-            }`}
-            title="Filtros avançados"
-          >
-            <SlidersHorizontal className="w-4 h-4" aria-hidden="true" />
-            <span className="sm:hidden">Filtros</span>
-          </button>
-
+        <div className={`${filtersOpen || reportPickerOpen || exportScopeOpen ? 'grid' : 'hidden'} relative w-full min-w-0 grid-cols-3 gap-1.5 sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:gap-2`}>
           <button
             onClick={onOpenAudit}
             aria-label="Histórico de ações"

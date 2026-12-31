@@ -3,7 +3,7 @@ import type { LucideIcon } from 'lucide-react';
 
 interface Props {
   title: string;
-  subtitle?: string;
+  subtitle?: ReactNode;
   icon?: LucideIcon;
   /** Ações à direita (botões, filtros) */
   actions?: ReactNode;

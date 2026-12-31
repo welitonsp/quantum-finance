@@ -685,7 +685,7 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
     <>
       <button ref={triggerRef} onClick={() => setIsOpen(true)} aria-label="Importar arquivo de extrato" className="btn-quantum-secondary flex items-center gap-2">
         <FileUp className="w-4 h-4" aria-hidden="true" />
-        <span className={showLabel ? undefined : 'hidden sm:inline'}>Importar Arquivo</span>
+        <span className={showLabel ? undefined : 'hidden sm:inline'}>Importar<span className="max-sm:sr-only"> Arquivo</span></span>
       </button>
 
       {typeof document !== 'undefined' && createPortal(

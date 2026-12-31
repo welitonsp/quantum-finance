@@ -38,14 +38,16 @@ for (const { width, theme } of [{ width: 320, theme: 'dark' }, { width: 1440, th
 
     const title = main.getByRole('heading', { name: 'Movimentações', level: 1, exact: true });
     await expect(title).toBeVisible();
-    // No celular o nome visível da tela é o do topo; o h1 fica só para leitores de tela.
-    const visibleTitle = width < 640 ? page.getByRole('banner').getByRole('heading', { name: 'Movimentações', exact: true }) : title;
+    // O nome visível da tela é o do topo; o h1 fica só para leitores de tela.
+    const visibleTitle = page.getByRole('banner').getByRole('heading', { name: 'Movimentações', exact: true });
     await expect(visibleTitle).toBeVisible();
     await expect.poll(() => visibleTitle.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
     const summary = main.getByRole('region', { name: 'Resumo do período' });
     await expect(summary.getByText('1 lançamento', { exact: true })).toBeVisible();
     await expect(summary.getByText(/432,10/).first()).toBeVisible();
     await expect.poll(() => summary.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    // No celular o tipo e o relatório ficam em Filtros.
+    if (width < 640) await main.getByRole('button', { name: 'Filtros avançados' }).click();
     const type = main.getByRole('group', { name: 'Tipo de movimentação' });
     await checkTarget(type.getByRole('button', { name: 'Transferências' }));
     await type.getByRole('button', { name: 'Saídas' }).click();

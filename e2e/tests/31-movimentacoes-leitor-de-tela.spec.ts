@@ -35,7 +35,7 @@ test('percorre a lista, busca, edita, vê o histórico e apaga só com o teclado
   await page.keyboard.press('Alt+f');
   await page.keyboard.type('padaria');
   await expect(main.locator('[aria-live="polite"]').filter({
-    hasText: /^1 lançamento encontrado\. Entradas R\$\s0,00 · Saídas R\$\s12,50 · Saldo -R\$\s12,50$/,
+    hasText: /^1 lançamento encontrado\. Entradas R\$\s0,00 · Saídas R\$\s12,50 · Resultado -R\$\s12,50$/,
   })).toHaveCount(1);
 
   // Histórico: abre com foco dentro, Tab não escapa, Esc devolve o foco.

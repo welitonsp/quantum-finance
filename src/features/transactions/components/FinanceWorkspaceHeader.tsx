@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 export function FinanceWorkspaceHeader({ icon: Icon, title, description, action }: {
   icon: LucideIcon;
   title: string;
-  description: string;
+  description: ReactNode;
   action?: ReactNode;
 }) {
   return <PageHeader icon={Icon} title={title} subtitle={description} actions={action} />;

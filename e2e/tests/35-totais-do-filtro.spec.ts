@@ -36,7 +36,7 @@ for (const [device, width, height] of [['celular', 390, 844], ['notebook', 1366,
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/filtro-${device}.png`, animations: 'disabled' });
 
     await main.getByRole('button', { name: 'Marcar todos os resultados' }).click();
-    await expect(main.getByText(/^Entradas R\$\s140,00 · Saídas R\$\s5\.835,00 · Saldo -R\$\s5\.695,00$/)).toBeVisible();
+    await expect(main.getByText(/^Entradas R\$\s140,00 · Saídas R\$\s5\.835,00 · Resultado -R\$\s5\.695,00$/)).toBeVisible();
     const report = await measureWidth(page);
     expect(report.overflow).toBeLessThanOrEqual(1);
     expect(report.gaps).toEqual([]);

@@ -48,7 +48,7 @@ describe('Movimentações: totais do que foi filtrado', () => {
     expect(result).toContain('2,7% das entradas do período');
     expect(result).toContain('SaídasR$ 350,00');
     expect(result).toContain('14,9% das saídas do período');
-    expect(result).toContain('Saldo-R$ 210,00');
+    expect(result).toContain('Resultadoentradas menos saídas-R$ 210,00');
 
     search('');
     expect(region('Resumo do período')).toBeInTheDocument();
@@ -59,7 +59,7 @@ describe('Movimentações: totais do que foi filtrado', () => {
     search('LIA');
     fireEvent.click(screen.getByRole('button', { name: 'Selecionar saídas' }));
     const bar = screen.getByText('2 selecionadas', { selector: 'span' }).closest('.border-b') as HTMLElement;
-    expect(text(bar)).toContain('Entradas R$ 0,00 · Saídas R$ 350,00 · Saldo -R$ 350,00');
+    expect(text(bar)).toContain('Entradas R$ 0,00 · Saídas R$ 350,00 · Resultado -R$ 350,00');
   });
 
   it('diz o que a lista mostra e a soma ignora', () => {

@@ -13,11 +13,11 @@ test.describe('Filtros de tipo em Movimentações', () => {
     await dismissOnboardingIfPresent(page);
     await page.getByText('Movimentações').first().click();
     // Aguarda o painel de transações
-    await expect(page.getByRole('button', { name: 'Todas' }).first()).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByRole('button', { name: 'Todos', exact: true }).first()).toBeVisible({ timeout: 10_000 });
   });
 
-  test('tab "Todas" está ativa por padrão', async ({ page }) => {
-    await expect(page.getByRole('button', { name: 'Todas' }).first()).toBeVisible();
+  test('tab "Todos" está ativa por padrão', async ({ page }) => {
+    await expect(page.getByRole('button', { name: 'Todos', exact: true }).first()).toBeVisible();
   });
 
   test('clicar em "Entradas" altera o filtro ativo', async ({ page }) => {
@@ -41,10 +41,10 @@ test.describe('Filtros de tipo em Movimentações', () => {
     await expect(transferBtn).toBeVisible();
   });
 
-  test('clicar em "Todas" volta ao estado inicial', async ({ page }) => {
+  test('clicar em "Todos" volta ao estado inicial', async ({ page }) => {
     await page.getByRole('button', { name: /Entradas/i }).first().click();
-    await page.getByRole('button', { name: 'Todas' }).first().click();
-    await expect(page.getByRole('button', { name: 'Todas' }).first()).toBeVisible();
+    await page.getByRole('button', { name: 'Todos', exact: true }).first().click();
+    await expect(page.getByRole('button', { name: 'Todos', exact: true }).first()).toBeVisible();
   });
 });
 

@@ -1,8 +1,7 @@
 import ImportButton from '../features/transactions/ImportButton';
 import { useCallback, useId, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
-import { ListChecks, CalendarRange } from 'lucide-react';
-import { FinanceWorkspaceHeader } from '../features/transactions/components/FinanceWorkspaceHeader';
+import { CalendarRange } from 'lucide-react';
 import TransactionsManager from '../features/transactions/TransactionsManager';
 import type { ImportResult, Transaction } from '../shared/types/transaction';
 import type { BulkUpdate } from '../hooks/useTransactions';
@@ -193,86 +192,80 @@ export default function HistoryPage({
   }, [onBulkUpdate, onRemoveRule, categoryRules]);
 
   return (
-    <div className="space-y-5 animate-in fade-in duration-500 relative z-10 min-w-0">
+    <div className="space-y-3 animate-in fade-in duration-500 relative z-10 min-w-0">
 
-      <FinanceWorkspaceHeader
-        title="Movimentações"
-        icon={ListChecks}
-        description="Revise seus lançamentos, filtre o histórico e exporte os resultados."
-      />
+      {/* O nome da tela já está no topo, no menu e na aba: aqui fica só para leitores de tela. */}
+      <h1 className="sr-only">Movimentações</h1>
 
-      {onBatchImport && uid && (
-        <section aria-label="Conferência mensal" className={`flex flex-wrap items-center justify-between gap-3 ${moduleCard} px-4 py-2 sm:py-4`}>
-          <div className="min-w-0 max-w-prose">
-            <h2 className="text-sm font-semibold text-quantum-fg">Conferência mensal</h2>
-            <p className="mt-1 text-xs leading-relaxed text-quantum-fgMuted max-sm:hidden">
-              Importe o extrato e revise os lançamentos. Depois, na aba Contas, compare com o saldo do banco usando “Fechar o mês”, se disponível na conta.
-            </p>
+      {/* Período, Diversos e importação em uma faixa só: a lista fica mais perto do topo. */}
+      <div className="flex flex-wrap items-stretch gap-2 sm:gap-3">
+        {allTransactions && (
+          <div className="flex min-w-0 grow flex-wrap items-center gap-1 max-sm:basis-full rounded-xl border border-quantum-border bg-quantum-card p-1.5 sm:gap-2" role="group" aria-label="Período">
+            <CalendarRange className="w-4 h-4 text-quantum-fgMuted max-sm:hidden" aria-hidden="true" />
+            {PERIOD_OPTIONS.map(opt => (
+              <button
+                key={opt.kind}
+                type="button"
+                aria-pressed={periodKind === opt.kind}
+                onClick={() => setPeriodKind(opt.kind)}
+                className={`min-h-11 px-1 py-1.5 max-sm:flex-1 sm:px-3 rounded-lg text-xs sm:text-sm font-medium border transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-quantum-accent ${
+                  periodKind === opt.kind
+                    ? 'bg-quantum-accent/15 border-quantum-accent/40 text-quantum-fg'
+                    : 'border-quantum-border text-quantum-fgMuted hover:bg-quantum-bgSecondary'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+            {periodKind === 'year' && (
+              <>
+                <label htmlFor={yearId} className="sr-only">Ano</label>
+                <select id={yearId} value={periodYear} onChange={e => setPeriodYear(Number(e.target.value))} className={selectCls}>
+                  {years.map(y => <option key={y} value={y}>{y}</option>)}
+                </select>
+              </>
+            )}
+            {periodKind === 'range' && (
+              <>
+                <label htmlFor={fromId} className="text-sm text-quantum-fgMuted">De</label>
+                <input id={fromId} type="date" value={rangeFrom} onChange={e => setRangeFrom(e.target.value)} className={selectCls} />
+                <label htmlFor={toId} className="text-sm text-quantum-fgMuted">Até</label>
+                <input id={toId} type="date" value={rangeTo} onChange={e => setRangeTo(e.target.value)} className={selectCls} />
+              </>
+            )}
+            {invalidRange && (
+              <p role="alert" className="w-full text-sm text-quantum-red">A data inicial precisa ser antes da final.</p>
+            )}
+            {periodKind !== 'month' && hasMoreTransactions && (
+              <p className="w-full text-xs text-quantum-fgMuted">
+                Mostrando os lançamentos já carregados. Use "Carregar mais" no fim da lista para trazer os mais antigos.
+              </p>
+            )}
           </div>
-          <ImportButton
-            uid={uid}
-            existingTransactions={allTransactions ?? monthTransactions}
-            userRules={importRules}
-            onImportTransactions={onBatchImport}
-            showLabel
+        )}
+
+        {!loading && onBulkUpdate && (
+          <DiversosReviewQueue
+            transactions={allTransactions ?? monthTransactions}
+            categories={categories}
+            {...(importRules ? { userRules: importRules } : {})}
+            onApply={applyDiversos}
+            onUndo={undoDiversos}
           />
-        </section>
-      )}
+        )}
 
-      {!loading && onBulkUpdate && (
-        <DiversosReviewQueue
-          transactions={allTransactions ?? monthTransactions}
-          categories={categories}
-          {...(importRules ? { userRules: importRules } : {})}
-          onApply={applyDiversos}
-          onUndo={undoDiversos}
-        />
-      )}
-
-      {allTransactions && (
-        <div className="flex flex-wrap items-center gap-1 rounded-xl border border-quantum-border bg-quantum-card p-1.5 sm:gap-2 sm:p-2" role="group" aria-label="Período">
-          <CalendarRange className="w-4 h-4 text-quantum-fgMuted max-sm:hidden" aria-hidden="true" />
-          {PERIOD_OPTIONS.map(opt => (
-            <button
-              key={opt.kind}
-              type="button"
-              aria-pressed={periodKind === opt.kind}
-              onClick={() => setPeriodKind(opt.kind)}
-              className={`min-h-11 px-1 py-1.5 max-sm:flex-1 sm:px-3 rounded-lg text-xs sm:text-sm font-medium border transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-quantum-accent ${
-                periodKind === opt.kind
-                  ? 'bg-quantum-accent/15 border-quantum-accent/40 text-quantum-fg'
-                  : 'border-quantum-border text-quantum-fgMuted hover:bg-quantum-bgSecondary'
-              }`}
-            >
-              {opt.label}
-            </button>
-          ))}
-          {periodKind === 'year' && (
-            <>
-              <label htmlFor={yearId} className="sr-only">Ano</label>
-              <select id={yearId} value={periodYear} onChange={e => setPeriodYear(Number(e.target.value))} className={selectCls}>
-                {years.map(y => <option key={y} value={y}>{y}</option>)}
-              </select>
-            </>
-          )}
-          {periodKind === 'range' && (
-            <>
-              <label htmlFor={fromId} className="text-sm text-quantum-fgMuted">De</label>
-              <input id={fromId} type="date" value={rangeFrom} onChange={e => setRangeFrom(e.target.value)} className={selectCls} />
-              <label htmlFor={toId} className="text-sm text-quantum-fgMuted">Até</label>
-              <input id={toId} type="date" value={rangeTo} onChange={e => setRangeTo(e.target.value)} className={selectCls} />
-            </>
-          )}
-          {invalidRange && (
-            <p role="alert" className="w-full text-sm text-quantum-red">A data inicial precisa ser antes da final.</p>
-          )}
-          {periodKind !== 'month' && hasMoreTransactions && (
-            <p className="w-full text-xs text-quantum-fgMuted">
-              Mostrando os lançamentos já carregados. Use "Carregar mais" no fim da lista para trazer os mais antigos.
-            </p>
-          )}
-        </div>
-      )}
+        {onBatchImport && uid && (
+          <section aria-label="Importar extrato" className="flex shrink-0 [&>*]:grow">
+            <ImportButton
+              uid={uid}
+              existingTransactions={allTransactions ?? monthTransactions}
+              userRules={importRules}
+              onImportTransactions={onBatchImport}
+              showLabel
+            />
+          </section>
+        )}
+      </div>
 
       <motion.div
         className={`min-w-0 ${moduleCard} overflow-hidden`}

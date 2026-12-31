@@ -4,7 +4,7 @@ import toast from 'react-hot-toast';
 import { motion } from 'framer-motion';
 import {
   CheckSquare, Square, ArrowUpRight, ArrowDownRight, ArrowRightLeft,
-  Edit3, Trash2, History, AlertTriangle, Check, ShieldAlert, CreditCard, Landmark, User,
+  Edit3, Trash2, History, Download, Check, ShieldAlert, CreditCard, Landmark, User,
 } from 'lucide-react';
 import type { Transaction } from '../../../shared/types/transaction';
 import { fromCentavos } from '../../../shared/types/money';
@@ -200,6 +200,17 @@ export const TransactionRow = React.memo(function TransactionRow({
             </span>
           )}
 
+          {/* Conferido com o extrato: aparece também na linha fechada do celular. */}
+          {isReconciledTransaction(tx) && (
+            <span
+              className="inline-flex shrink-0 items-center gap-1 px-1.5 py-0.5 rounded-md bg-emerald-500/10 border border-emerald-500/25 text-emerald-400 text-xs font-semibold"
+              title="Transação conciliada com extrato"
+            >
+              <Check className="w-2.5 h-2.5" />
+              Conciliada
+            </span>
+          )}
+
           <div className={`${expanded ? 'flex' : 'hidden md:flex'} flex-wrap items-center gap-1.5 md:flex-nowrap md:border-l border-quantum-border md:pl-2`}>
             {isTransfer && (
               <span
@@ -223,22 +234,12 @@ export const TransactionRow = React.memo(function TransactionRow({
               </button>
             )}
 
-            {isReconciledTransaction(tx) && (
-              <span
-                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-emerald-500/10 border border-emerald-500/25 text-emerald-400 text-xs font-semibold"
-                title="Transação conciliada com extrato"
-              >
-                <Check className="w-2.5 h-2.5" />
-                Conciliada
-              </span>
-            )}
-
             {isImportedUnreconciledTransaction(tx) && (
               <span
-                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-amber-500/10 border border-amber-500/25 text-amber-400 text-xs font-semibold"
+                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-quantum-bgSecondary border border-quantum-border text-quantum-fgMuted text-xs font-semibold"
                 title="Importada do extrato bancário (não conciliada)"
               >
-                <AlertTriangle className="w-2.5 h-2.5" />
+                <Download className="w-2.5 h-2.5" aria-hidden="true" />
                 Importada
               </span>
             )}
@@ -292,7 +293,7 @@ export const TransactionRow = React.memo(function TransactionRow({
         </p>
       </div>
 
-      <div id={detailsId} className={`${expanded ? 'flex' : 'hidden'} relative mt-3 w-full justify-between sm:justify-end gap-1 border-t border-quantum-border pt-2 md:mt-0 md:flex md:w-auto md:border-0 md:pt-0 items-center md:gap-1 md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100 md:has-[:focus-visible]:opacity-100 transition-opacity shrink-0`}>
+      <div id={detailsId} className={`${expanded ? 'flex' : 'hidden'} relative mt-3 w-full justify-between sm:justify-end gap-1 border-t border-quantum-border pt-2 md:mt-0 md:flex md:w-auto md:border-0 md:pt-0 items-center md:gap-1 shrink-0`}>
         <button
           onClick={e => { e.stopPropagation(); onHistory(tx); }}
           className="inline-flex min-h-11 items-center gap-1.5 px-1 text-xs min-[360px]:px-2 min-[360px]:text-sm md:min-h-0 md:p-1.5 text-quantum-fgMuted hover:text-quantum-accent hover:bg-quantum-accentDim rounded-lg transition-colors"
