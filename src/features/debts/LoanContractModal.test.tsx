@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Debt } from '../../hooks/useDebts';
 import type { Centavos } from '../../shared/types/money';
+import { fakeHousing } from './housingStatement.fixture';
 import { fakeContract } from './loanContract.fixture';
 import LoanContractModal from './LoanContractModal';
 
@@ -19,8 +20,8 @@ const loan = (patch: Partial<Debt> = {}): Debt => ({
 });
 const onUpdate = vi.fn(); const onCreate = vi.fn(); const onClose = vi.fn();
 
-async function open(debts: Debt[], contract: Parameters<typeof fakeContract>[0] = {}) {
-  read.mockResolvedValue(fakeContract(contract));
+async function open(debts: Debt[], contract: Parameters<typeof fakeContract>[0] = {}, pages = fakeContract(contract)) {
+  read.mockResolvedValue(pages);
   render(<LoanContractModal debts={debts} onClose={onClose} onUpdate={onUpdate} onCreate={onCreate} />);
   fireEvent.change(screen.getByLabelText(/Planilha de Evolução/), { target: { files: [new File(['x'], 'c.pdf')] } });
   await waitFor(() => expect(screen.queryByText('Lendo o contrato…')).toBeNull());
@@ -77,5 +78,36 @@ describe('LoanContractModal', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/não é a/);
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(onClose).toHaveBeenCalled();
+  });
+
+  describe('financiamento da casa', () => {
+    const house = loan({
+      name: 'Casa', category: 'financiamento', amortization: 'sac', installments: 100, paidInstallments: 40, interestRate: 0.005,
+      totalCents: 10000000 as Centavos, remainingCents: 6003000 as Centavos, monthlyFeeCents: 1950 as Centavos,
+    });
+
+    it('não oferece mudança quando só a correção do mês separa os saldos', async () => {
+      await open([house], {}, fakeHousing());
+      expect(screen.getByText('40 de 100')).toBeInTheDocument();
+      expect(screen.getByText(/dentro da correção de um mês/)).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Atualizar com os números do banco' })).toBeNull();
+    });
+
+    it('aponta a contagem diferente e atualiza com o toque', async () => {
+      await open([{ ...house, paidInstallments: 39 }], {}, fakeHousing({ overdue: true }));
+      expect(screen.getByText(/1 parcela em atraso/)).toBeInTheDocument();
+      expect(screen.getByText('O app conta 1 parcela a mais que o banco.')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Atualizar com os números do banco' }));
+      expect(await screen.findByText('Financiamento atualizado com os números do banco.')).toBeInTheDocument();
+      expect(onUpdate).toHaveBeenCalledWith('d1', expect.objectContaining({ paidInstallments: 40, remainingCents: 6000000 }));
+    });
+
+    it('explica o que fazer sem financiamento cadastrado ou com documento antigo', async () => {
+      await open([], {}, fakeHousing());
+      expect(screen.getByText(/Nenhum financiamento em Dívidas tem 100 parcelas/)).toBeInTheDocument();
+      read.mockResolvedValue(fakeHousing({ asOf: '2029-06-20' }));
+      fireEvent.change(screen.getByLabelText(/Planilha de Evolução/), { target: { files: [new File(['x'], 'c.pdf')] } });
+      expect(await screen.findByText(/Baixe um atual/)).toBeInTheDocument();
+    });
   });
 });
