@@ -1,3 +1,4 @@
+import { proventoLabel } from './annualEarningsComposition';
 import AnnualTrend from './AnnualTrend';
 import RubricGuide from './RubricGuide';
 import PayrollSummary from './PayrollSummary';
@@ -102,7 +103,7 @@ export function AnnualOverview({ payroll, format, present }: {
         <button type="button" aria-pressed={on} onClick={() => setHighlight(on ? null : { row: key })}
           className="min-h-11 w-full px-3 py-2 text-left hover:text-quantum-accent">
           <span className="block text-xs tabular-nums text-quantum-fgMuted">{r.code}</span>
-          <span className="block max-w-[9rem] whitespace-normal [overflow-wrap:anywhere] sm:max-w-xs">{r.description}</span>
+          <span className="block max-w-[9rem] whitespace-normal [overflow-wrap:anywhere] sm:max-w-xs">{proventoLabel(r)}</span>
         </button>
       </th>
       {r.months.map((v, i) => <td key={annualMonths[i]}
@@ -176,7 +177,7 @@ export function AnnualOverview({ payroll, format, present }: {
       </div>
       <div aria-live="polite" className="space-y-3 border-t border-quantum-border px-4 py-4 text-sm">
         {picked ? <>
-          <p className="font-semibold">{picked.description} <span className="font-normal text-quantum-fgMuted">· {picked.code} · total {format(picked.total)}</span></p>
+          <p className="font-semibold">{proventoLabel(picked)} <span className="font-normal text-quantum-fgMuted">· {picked.code} · total {format(picked.total)}</span></p>
           <RubricGuide row={picked} />
           <div aria-hidden="true" className={`flex gap-0.5 sm:gap-1 ${hasNegative ? 'h-24' : 'h-16'}`}>
             {picked.months.map((v, i) => {

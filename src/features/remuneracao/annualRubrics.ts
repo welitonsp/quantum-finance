@@ -1,3 +1,4 @@
+import { proventoLabel } from './annualEarningsComposition';
 import type { AnnualPayroll } from './parseRhnetAnnual';
 
 type Rubric = AnnualPayroll['rubrics'][number];
@@ -9,7 +10,7 @@ export function groupAnnualRubrics(rows: AnnualPayroll['rubrics'], query: string
   const groups: Record<Rubric['nature'], Row[]> = { Provento: [], Desconto: [] };
   rows.forEach((r, index) => {
     if (hideEmpty && r.months.every(value => value === null || value === undefined)) return;
-    if (needle && !r.code.includes(needle) && !r.description.toLocaleLowerCase('pt-BR').includes(needle)) return;
+    if (needle && !r.code.includes(needle) && !proventoLabel(r).toLocaleLowerCase('pt-BR').includes(needle)) return;
     groups[r.nature].push({ r, key: `${r.nature}:${r.code}:${index}` });
   });
   return groups;

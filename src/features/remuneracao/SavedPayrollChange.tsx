@@ -43,7 +43,7 @@ function Explanation({ change, record, previous }: { change: NetChange; record: 
           <span className="min-w-0 break-words">{item.description} · {item.code} ({item.nature.toLowerCase()})</span><span className="tabular-nums">{signed(item.impact)}</span>
         </li>)}
       </ul>
-      {change.groups.some(group => group.kind !== 'deductions') && <p className="text-xs text-quantum-fgMuted">Regular, extra e 13º são reconhecidos pelo nome da rubrica.</p>}
+      {change.groups.some(group => group.kind !== 'deductions') && <p className="text-xs text-quantum-fgMuted">Os proventos são agrupados pelo código e pelo nome da rubrica.</p>}
     </details> : <p>Nenhuma rubrica mudou de valor.</p>}
     {change.goneDeductions.length > 0 && <p>
       Deixou de ser descontado: {change.goneDeductions.join(', ')}. Isso não confirma quitação. Se for um empréstimo, confira o contrato.

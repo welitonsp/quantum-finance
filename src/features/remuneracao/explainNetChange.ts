@@ -8,7 +8,8 @@ import { comparePayrollSnapshots } from './compareRhnetPayslips';
 import type { RhnetPreview } from './readRhnetPayslip';
 
 const GROUPS = [
-  ['regular', 'Salário regular'], ['extra', 'Extras'], ['decimo', '13º salário'],
+  ['regular', 'Remuneração fixa'], ['benefit', 'Benefícios recorrentes'],
+  ['extra', 'Rendimentos variáveis'], ['occasional', 'Pagamentos eventuais'], ['decimo', '13º salário'],
   ['other', 'Outros proventos'], ['deductions', 'Descontos'],
 ] as const;
 type GroupKind = (typeof GROUPS)[number][0];
@@ -33,7 +34,7 @@ export function explainNetChange(older: RhnetPreview, newer: RhnetPreview): NetC
   const result = comparePayrollSnapshots(older, newer);
   if (result.status !== 'ready' || result.older !== older.reference) return null;
   const kindOf = (item: Ready['impacts'][number]): GroupKind =>
-    item.nature === 'Desconto' ? 'deductions' : suggestEarningType(item.description) ?? 'other';
+    item.nature === 'Desconto' ? 'deductions' : suggestEarningType(item.description, item.code) ?? 'other';
   const groups = GROUPS.flatMap(([kind, label]) => {
     const impact = addCentavos(...result.impacts.filter(item => kindOf(item) === kind).map(item => item.impact));
     return impact === 0 ? [] : [{ kind, label, impact }];

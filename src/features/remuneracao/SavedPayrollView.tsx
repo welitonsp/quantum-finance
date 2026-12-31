@@ -29,7 +29,7 @@ type Props = {
 function SavedYearReview({ data, sources, open }: {
   data: ReturnType<typeof savedYear>; sources: number; open?: ((summary: AnnualTaxSummary) => void) | undefined;
 }) {
-  const { composition, summary: taxProps } = useAnnualReview();
+  const { composition, summary: taxProps } = useAnnualReview(data.payroll);
   const [report, setReport] = useState(false);
   const { payroll, present } = data;
   return <div className="space-y-3">
@@ -42,7 +42,7 @@ function SavedYearReview({ data, sources, open }: {
       <summary className="cursor-pointer py-3 font-semibold text-quantum-accent">
         Preparar Imposto de Renda · {payroll.year}
       </summary>
-      <p className="text-sm">Confira os tipos de provento em Composição dos proventos, a tributação e os descontos antes de simular.
+      <p className="text-sm">Revise as rubricas pendentes, a tributação e os descontos antes de simular.
         {' '}A consulta considera apenas a fonte selecionada e os {present.size} meses salvos.
         {sources > 1 && ' Há outras fontes neste ano. Elas não foram somadas.'}</p>
       <AnnualTaxSummaryPanel payroll={payroll} {...taxProps}

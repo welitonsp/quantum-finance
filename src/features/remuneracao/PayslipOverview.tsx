@@ -1,3 +1,4 @@
+import { proventoLabel } from './annualEarningsComposition';
 import PayFlow from './PayFlow';
 import type { ReactNode } from 'react';
 import PayTools from './PayTools';
@@ -55,7 +56,7 @@ function RubricTable({ title, rows, total, tone, format }: {
       <tbody>
         {rows.length ? rows.map(({ item, index }) => <tr key={`${item.code}-${index}`} className="border-t border-quantum-border">
           <td className="hidden px-5 py-2.5 align-top text-xs tabular-nums text-quantum-fgMuted sm:table-cell">{item.code}</td>
-          <td className="[overflow-wrap:anywhere] px-4 py-2.5 align-top sm:px-0 lg:py-3">{item.description}{item.quantity
+          <td className="[overflow-wrap:anywhere] px-4 py-2.5 align-top sm:px-0 lg:py-3">{proventoLabel(item)}{item.quantity
             ? <span className="text-quantum-fgMuted"> · {item.quantity}</span> : null}</td>
           <td className="whitespace-nowrap px-4 py-2.5 text-right align-top tabular-nums sm:px-5">{format(item.cents)}</td>
         </tr>) : <tr className="border-t border-quantum-border">
