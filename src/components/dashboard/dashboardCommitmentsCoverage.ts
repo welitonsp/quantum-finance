@@ -29,10 +29,11 @@ export function getDashboardCommitmentsCoverage({
       : source.error || (requiresFullCount && source.readyForEstimates !== true) ? 'unavailable'
         : 'ready';
   const recurringStatus = status(recurring);
+  const healthDebtStatus = status(debts);
   return {
-    healthDebtStatus: status(debts),
+    healthDebtStatus,
     recurringStatus,
-    spendingCommitmentsStatus: cards.loading || recurringStatus === 'loading' ? 'loading'
-      : !cards.readyForEstimates || recurringStatus === 'unavailable' ? 'unavailable' : 'ready',
+    spendingCommitmentsStatus: cards.loading || recurringStatus === 'loading' || healthDebtStatus === 'loading' ? 'loading'
+      : !cards.readyForEstimates || recurringStatus === 'unavailable' || healthDebtStatus === 'unavailable' ? 'unavailable' : 'ready',
   };
 }

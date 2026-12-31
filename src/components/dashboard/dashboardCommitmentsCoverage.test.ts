@@ -5,14 +5,18 @@ const ready = { loading: false, error: false, readyForEstimates: true };
 const allReady = { requiresFullCount: true, debts: ready, recurring: ready, cards: ready };
 
 describe('Cobertura dos compromissos em Hoje', () => {
-  it.each([false, undefined])('pausa Saúde Financeira se a lista de dívidas não foi confirmada (%s)', readyForEstimates => {
+  it.each([false, undefined])('H5: pausa Saúde e gastos se a lista de dívidas não foi confirmada (%s)', readyForEstimates => {
     const status = getDashboardCommitmentsCoverage({ ...allReady, debts: { ...ready, readyForEstimates } });
-    expect(status).toEqual({ healthDebtStatus: 'unavailable', recurringStatus: 'ready', spendingCommitmentsStatus: 'ready' });
+    expect(status).toEqual({ healthDebtStatus: 'unavailable', recurringStatus: 'ready', spendingCommitmentsStatus: 'unavailable' });
   });
 
   it.each([false, undefined])('pausa a estimativa de recorrências e gastos sem lista confirmada (%s)', readyForEstimates => {
     const status = getDashboardCommitmentsCoverage({ ...allReady, recurring: { ...ready, readyForEstimates } });
     expect(status).toEqual({ healthDebtStatus: 'ready', recurringStatus: 'unavailable', spendingCommitmentsStatus: 'unavailable' });
+  });
+
+  it('H5: aguarda dívidas em carregamento mesmo com cartões e recorrências prontos', () => {
+    expect(getDashboardCommitmentsCoverage({ ...allReady, debts: { ...ready, loading: true } }).spendingCommitmentsStatus).toBe('loading');
   });
 
   it('preserva dados confirmados e diferencia carregamento e falha', () => {
