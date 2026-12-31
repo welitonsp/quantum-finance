@@ -15,6 +15,7 @@ import { buildPriceCatalog } from './priceIntelligence';
 /** Um produto que subiu de preço na loja da observação mais recente. */
 export interface PriceRiseAlert {
   productKey: string;
+  unit: string;
   displayName: string;
   store: string;
   fromCents: Centavos;
@@ -27,6 +28,7 @@ export interface PriceRiseAlert {
 /** Um produto cujo último preço numa loja é maior que noutra loja conhecida. */
 export interface SavingsOpportunity {
   productKey: string;
+  unit: string;
   displayName: string;
   cheapestStore: string;
   cheapestCents: Centavos;
@@ -84,6 +86,7 @@ export function buildShoppingRadar(
       if (toCents !== undefined) {
         alerts.push({
           productKey: profile.productKey,
+          unit: profile.unit,
           displayName: profile.displayName,
           store: profile.latestStore,
           fromCents: (toCents - profile.trendDeltaCents) as Centavos,
@@ -102,6 +105,7 @@ export function buildShoppingRadar(
       if (savings >= minSavingsCents) {
         opportunities.push({
           productKey: profile.productKey,
+          unit: profile.unit,
           displayName: profile.displayName,
           cheapestStore: cheapest.store,
           cheapestCents: cheapest.lastUnitPriceCents,

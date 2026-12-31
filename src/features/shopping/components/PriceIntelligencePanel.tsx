@@ -8,7 +8,6 @@ import { formatBRL } from '../../../shared/types/money';
 import type { PriceObservation, ShoppingList } from '../../../shared/types/shopping';
 import {
   buildPriceCatalog,
-  basketFromItems,
   compareBasketAcrossStores,
 } from '../lib/priceIntelligence';
 
@@ -32,9 +31,12 @@ export default function PriceIntelligencePanel({ observations, activeList, onSho
   const catalog = useMemo(() => buildPriceCatalog(observations), [observations]);
 
   const basketComparison = useMemo(() => {
-    if (!activeList || activeList.items.length === 0) return null;
-    const result = compareBasketAcrossStores(basketFromItems(activeList.items), observations);
-    return result.quotes.length > 0 ? result : null;
+    // Só o que falta comprar: item já marcado não pesa na escolha da loja.
+    const pending = activeList?.items.filter((it) => !it.checked) ?? [];
+    if (pending.length === 0) return null;
+    const result = compareBasketAcrossStores(pending, observations);
+    const quotes = result.quotes.filter((q) => q.coveredItems > 0);
+    return quotes.length > 0 ? { ...result, quotes } : null;
   }, [activeList, observations]);
 
   const movers = useMemo(
@@ -88,7 +90,7 @@ export default function PriceIntelligencePanel({ observations, activeList, onSho
             </p>
           )}
           {basketComparison.quotes.some((q) => q.coveredItems < q.totalItems) && (
-            <p className="text-xs text-quantum-muted">* total parcial — loja sem preço conhecido para todos os itens.</p>
+            <p className="text-xs text-quantum-muted">* total parcial — loja sem preço na mesma unidade para todos os itens.</p>
           )}
         </div>
       )}
@@ -102,7 +104,7 @@ export default function PriceIntelligencePanel({ observations, activeList, onSho
               const rising = product.trendBps! > 0;
               return (
                 <button
-                  key={product.productKey}
+                  key={`${product.productKey}|${product.unit}`}
                   onClick={() => onShowPriceHistory(product.displayName)}
                   className="w-full flex items-center justify-between rounded-lg px-3 py-2 hover:bg-quantum-bg transition-colors text-left"
                 >

@@ -37,51 +37,31 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-function createShoppingList(scheduledDate?: string, store = 'Loja fictícia') {
+function createShoppingList(scheduledDate: string) {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date(2026, 11, 10, 22, 30));
   createList.mockResolvedValue('lista-ficticia');
   addItem.mockResolvedValue('item-ficticio');
-  addObservation.mockResolvedValue('observacao-ficticia');
 
   render(<ShoppingPage uid="pessoa-ficticia" />);
   fireEvent.click(screen.getByRole('button', { name: 'Nova lista' }));
   fireEvent.change(screen.getByPlaceholderText('Ex: Mercado semanal'), { target: { value: 'Lista fictícia' } });
-  if (scheduledDate) {
-    fireEvent.change(screen.getByLabelText('Data planejada'), { target: { value: scheduledDate } });
-  }
+  fireEvent.change(screen.getByLabelText('Data planejada'), { target: { value: scheduledDate } });
   fireEvent.change(screen.getByPlaceholderText('Nome do produto *'), { target: { value: 'Produto fictício' } });
-  fireEvent.change(screen.getByPlaceholderText('Loja'), { target: { value: store } });
+  fireEvent.change(screen.getByPlaceholderText('Loja'), { target: { value: 'Loja fictícia' } });
   fireEvent.change(screen.getByPlaceholderText('R$ unit.'), { target: { value: '12,34' } });
   fireEvent.click(screen.getByRole('button', { name: 'Adicionar à lista' }));
   fireEvent.click(screen.getByRole('button', { name: 'Criar lista' }));
 }
 
-describe('data civil da observação de preço da lista', () => {
-  it('envia o dia local, o valor e a lista de origem quando não há agendamento', async () => {
-    createShoppingList();
-    await waitFor(() => expect(addObservation).toHaveBeenCalledWith(expect.objectContaining({
-      observedAt: '2026-12-10',
-      unitPriceCents: 1234,
-      sourceListId: 'lista-ficticia',
-    })));
-    expect(createList).toHaveBeenCalledWith('Lista fictícia', undefined);
-  });
-
-  it('preserva a data agendada explicitamente', async () => {
+describe('preço estimado da lista', () => {
+  it('fica só na lista e não vira preço pago, com ou sem data e loja', async () => {
     createShoppingList('2026-12-18');
-    await waitFor(() => expect(addObservation).toHaveBeenCalledWith(expect.objectContaining({
-      observedAt: '2026-12-18',
-      unitPriceCents: 1234,
-      sourceListId: 'lista-ficticia',
-    })));
-    expect(createList).toHaveBeenCalledWith('Lista fictícia', '2026-12-18');
-  });
-
-  it('não registra uma observação de preço para um item sem loja', async () => {
-    createShoppingList(undefined, '');
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Criar lista' })).toBeNull());
-    expect(addItem).toHaveBeenCalledTimes(1);
+    expect(createList).toHaveBeenCalledWith('Lista fictícia', '2026-12-18');
+    expect(addItem).toHaveBeenCalledWith('lista-ficticia', expect.objectContaining({
+      store: 'Loja fictícia', estimatedUnitPriceCents: 1234,
+    }));
     expect(addObservation).not.toHaveBeenCalled();
   });
 });

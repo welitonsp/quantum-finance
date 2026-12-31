@@ -12,7 +12,8 @@ interface Props {
 export default function PriceHistoryPanel({ productName, observations, onClose }: Props) {
   const sorted = [...observations].sort((a, b) => b.observedAt.localeCompare(a.observedAt));
   const latest = sorted[0]?.unitPriceCents;
-  const previous = sorted[1]?.unitPriceCents;
+  // Só compara com o preço anterior na mesma unidade: kg com un não é alta nem queda.
+  const previous = sorted.slice(1).find((o) => o.unit === sorted[0]?.unit)?.unitPriceCents;
 
   const diff = latest !== undefined && previous !== undefined ? latest - previous : null;
   const pct = diff !== null && previous ? ((diff / previous) * 100).toFixed(1) : null;
@@ -55,7 +56,7 @@ export default function PriceHistoryPanel({ productName, observations, onClose }
                 {sorted.map((obs) => (
                   <div key={obs.id} className="flex items-center justify-between py-2 border-b border-quantum-border/50 last:border-0">
                     <div>
-                      <p className="text-sm text-quantum-fg font-mono font-medium">{formatBRL(obs.unitPriceCents)}/un</p>
+                      <p className="text-sm text-quantum-fg font-mono font-medium">{formatBRL(obs.unitPriceCents)}/{obs.unit}</p>
                       <p className="text-xs text-quantum-muted">
                         {new Date(obs.observedAt + 'T12:00:00').toLocaleDateString('pt-BR')}
                         {obs.store ? ` · ${obs.store}` : ''}

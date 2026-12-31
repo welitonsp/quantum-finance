@@ -214,10 +214,12 @@ export async function answer(q: Question, sources: Sources = records(q.uid,q.sig
       if (periodKey !== month) return 'As listas abertas representam o mês atual. Selecione esse período para comparar com Alimentação.';
       const market = rows.find(r => fold(r.category) === fold(MARKET_BUDGET_CATEGORY));
       if (!market) return 'Ainda não há orçamento de Alimentação para este mês.';
-      const m = summarizeMarketMonth({targetCents:market.limitCents,spentCents:market.spent},await sources.lists());
+      const m = summarizeMarketMonth({targetCents:market.limitCents,spentCents:market.spent},await sources.lists(),month);
       const estimate = forecast(market);
       return join('Alimentação · teto de ' + brl(m.targetCents) + ', gasto de ' + brl(m.spentCents) + '. Com ' + brl(m.openListsCents) +
-        ' nas listas abertas, ' + balance(m.afterListsCents) + ' no orçamento. As listas são uma previsão, não uma saída do caixa.',
+        ' nas listas deste mês, ' + balance(m.afterListsCents) + ' no orçamento. As listas são uma previsão, não uma saída do caixa.',
+        m.overdueListsCents === 0 ? undefined : 'Fora da conta: ' + brl(m.overdueListsCents) + ' em listas de meses anteriores ainda abertas.',
+        m.laterListsCents === 0 ? undefined : 'Fora da conta: ' + brl(m.laterListsCents) + ' em listas dos próximos meses.',
         estimate && estimate + ' As listas não foram somadas à projeção para evitar duplicidade.');
     }
     case 'notes': {

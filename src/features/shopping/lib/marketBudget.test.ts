@@ -13,8 +13,8 @@ function item(estimated: number, checked = false, actual?: number): ShoppingList
   } as ShoppingListItem;
 }
 
-function list(items: ShoppingListItem[], status: ShoppingList['status'] = 'open'): Pick<ShoppingList, 'items' | 'status'> {
-  return { items, status };
+function list(items: ShoppingListItem[], status: ShoppingList['status'] = 'open', scheduledDate?: string): Pick<ShoppingList, 'items' | 'status' | 'scheduledDate'> {
+  return { items, status, ...(scheduledDate ? { scheduledDate } : {}) };
 }
 
 describe('listProjectedCents', () => {
@@ -37,6 +37,7 @@ describe('summarizeMarketMonth', () => {
     const summary = summarizeMarketMonth(
       { targetCents: 1000_00, spentCents: 600_00 },
       [list([item(250_00)]), list([item(100_00)]), list([item(999_00)], 'done')],
+      '2026-12',
     );
     expect(summary).toMatchObject({
       remainingCents: 400_00, openListsCents: 350_00, afterListsCents: 50_00, level: 'perto',
@@ -44,21 +45,42 @@ describe('summarizeMarketMonth', () => {
   });
 
   it('marca estourado quando o gasto já passou do teto', () => {
-    const summary = summarizeMarketMonth({ targetCents: 500_00, spentCents: 520_00 }, []);
+    const summary = summarizeMarketMonth({ targetCents: 500_00, spentCents: 520_00 }, [], '2026-12');
     expect(summary.remainingCents).toBe(-20_00);
     expect(summary.level).toBe('estourado');
+  });
+
+  it('cada lista conta só no próprio mês, com atrasadas e futuras à parte', () => {
+    const lists = [
+      list([item(250_00)], 'open', '2027-01-10'),
+      list([item(30_00)], 'open', '2026-11-28'),
+      list([item(40_00)], 'open', '2026-12-31'),
+    ];
+    const budget = { targetCents: 1000_00, spentCents: 800_00 };
+    expect(summarizeMarketMonth(budget, lists, '2026-12')).toMatchObject({
+      openListsCents: 40_00, afterListsCents: 160_00, overdueListsCents: 30_00, laterListsCents: 250_00,
+    });
+    expect(summarizeMarketMonth(budget, lists, '2027-01')).toMatchObject({
+      openListsCents: 250_00, overdueListsCents: 70_00, laterListsCents: 0,
+    });
   });
 });
 
 describe('checkListAgainstBudget', () => {
   it('avisa quanto passa do teto com a lista', () => {
-    const check = checkListAgainstBudget(list([item(300_00), item(100_00, true, 150_00)]), { targetCents: 800_00, spentCents: 400_00 });
+    const check = checkListAgainstBudget(list([item(300_00), item(100_00, true, 150_00)]), { targetCents: 800_00, spentCents: 400_00 }, '2026-12');
     expect(check).toEqual({ projectedCents: 450_00, leftAfterCents: -50_00, level: 'estourado' });
   });
 
+  it('lista dos próximos meses não é comparada com o teto deste', () => {
+    const budget = { targetCents: 1000_00, spentCents: 800_00 };
+    expect(checkListAgainstBudget(list([item(250_00)], 'open', '2027-01-10'), budget, '2026-12')).toBeNull();
+    expect(checkListAgainstBudget(list([item(250_00)], 'open', '2026-11-10'), budget, '2026-12')?.level).toBe('estourado');
+  });
+
   it('não avisa nada sem teto ou com lista concluída', () => {
-    expect(checkListAgainstBudget(list([item(1)]), { targetCents: 0, spentCents: 0 })).toBeNull();
-    expect(checkListAgainstBudget(list([item(1)], 'done'), { targetCents: 100, spentCents: 0 })).toBeNull();
+    expect(checkListAgainstBudget(list([item(1)]), { targetCents: 0, spentCents: 0 }, '2026-12')).toBeNull();
+    expect(checkListAgainstBudget(list([item(1)], 'done'), { targetCents: 100, spentCents: 0 }, '2026-12')).toBeNull();
   });
 });
 

@@ -141,7 +141,30 @@ describe('useShoppingListsSupabase', () => {
   it('remove item e recalcula o total', async () => {
     const { result } = await renderReady();
     await act(async () => { await result.current.removeItem('l1', 'i1'); });
-    expect(lastUpdate()).toEqual({ items: [], estimated_total_cents: 0 });
+    expect(lastUpdate()).toEqual({ items: [], estimated_total_cents: 0, actual_total_cents: null, status: 'open' });
+  });
+
+  it('remover o item já pago refaz o total real e a situação', async () => {
+    const paid = { ...ITEM, id: 'i2', checked: true, actualTotalCents: 2000 as Centavos };
+    readResult = { data: { items: [ITEM, paid] }, error: null };
+    const { result } = await renderReady();
+    await act(async () => { await result.current.removeItem('l1', 'i2'); });
+    expect(lastUpdate()).toEqual({ items: [ITEM], estimated_total_cents: 2000, actual_total_cents: null, status: 'open' });
+    await act(async () => { await result.current.removeItem('l1', 'i1'); });
+    expect(lastUpdate()).toMatchObject({ items: [paid], actual_total_cents: 2000, status: 'done' });
+  });
+
+  it('desmarcar reabre a lista concluída e apaga o preço pago', async () => {
+    readResult = { data: { items: [{ ...ITEM, checked: true, actualTotalCents: 1900 as Centavos }], status: 'done' }, error: null };
+    const { result } = await renderReady();
+    await act(async () => { await result.current.checkItem('l1', 'i1', { checked: false }); });
+    expect(lastUpdate()).toMatchObject({ items: [ITEM], actual_total_cents: null, status: 'open' });
+  });
+
+  it('marcar sem preço conclui a lista com total real desconhecido, não zero', async () => {
+    const { result } = await renderReady();
+    await act(async () => { await result.current.checkItem('l1', 'i1', { checked: true }); });
+    expect(lastUpdate()).toMatchObject({ actual_total_cents: null, status: 'done' });
   });
 
   it('lista inexistente recusa a alteração', async () => {

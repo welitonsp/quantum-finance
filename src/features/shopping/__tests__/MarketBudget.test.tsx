@@ -40,7 +40,7 @@ function obs(productName: string, store: string, cents: number): PriceObservatio
 function view(props: Partial<Parameters<typeof ShoppingListView>[0]> & { list: ShoppingList }) {
   return render(
     <ShoppingListView
-      onBack={vi.fn()} onCheckItem={vi.fn()} onRemoveItem={vi.fn()} onFinish={vi.fn()} onShowPriceHistory={vi.fn()}
+      month="2026-12" onBack={vi.fn()} onCheckItem={vi.fn()} onRemoveItem={vi.fn()} onFinish={vi.fn()} onShowPriceHistory={vi.fn()}
       {...props}
     />,
   );
@@ -49,7 +49,7 @@ function view(props: Partial<Parameters<typeof ShoppingListView>[0]> & { list: S
 describe('MarketBudgetCard', () => {
   it('sem orçamento, pede o teto e salva em reais', async () => {
     const onSave = vi.fn().mockResolvedValue(undefined);
-    render(<MarketBudgetCard summary={null} monthLabel="dezembro" onSave={onSave} />);
+    render(<MarketBudgetCard summary={null} monthLabel="dezembro" historyComplete onSave={onSave} />);
     fireEvent.change(screen.getByLabelText('Teto do mercado no mês'), { target: { value: '1.200,50' } });
     fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
     await waitFor(() => expect(onSave).toHaveBeenCalledWith(1200.5));
@@ -57,7 +57,7 @@ describe('MarketBudgetCard', () => {
 
   it('não salva valor vazio ou zero', () => {
     const onSave = vi.fn();
-    render(<MarketBudgetCard summary={null} monthLabel="dezembro" onSave={onSave} />);
+    render(<MarketBudgetCard summary={null} monthLabel="dezembro" historyComplete onSave={onSave} />);
     fireEvent.change(screen.getByLabelText('Teto do mercado no mês'), { target: { value: '0' } });
     fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
     expect(onSave).not.toHaveBeenCalled();
@@ -67,16 +67,34 @@ describe('MarketBudgetCard', () => {
     render(
       <MarketBudgetCard
         monthLabel="dezembro"
+        historyComplete
         onSave={vi.fn()}
         summary={{
           targetCents: c(1000_00), spentCents: c(700_00), remainingCents: c(300_00),
           openListsCents: c(350_00), afterListsCents: c(-50_00), level: 'estourado',
+          overdueListsCents: c(20_00), laterListsCents: c(90_00),
         }}
       />,
     );
-    expect(screen.getByText(/Gasto R\$\s*700,00 de R\$\s*1\.000,00/)).toBeInTheDocument();
+    expect(screen.getByText(/^Gasto R\$\s*700,00 de R\$\s*1\.000,00/)).toBeInTheDocument();
     expect(screen.getByText(/Sobram R\$\s*300,00/)).toBeInTheDocument();
-    expect(screen.getByTestId('orcamento-listas')).toHaveTextContent(/listas abertas somam R\$\s*350,00; com elas, passa R\$\s*50,00/);
+    expect(screen.getByTestId('orcamento-listas')).toHaveTextContent(/listas deste mês somam R\$\s*350,00; com elas, passa R\$\s*50,00/);
+    expect(screen.getByTestId('orcamento-listas-fora')).toHaveTextContent(/R\$\s*20,00 em listas de meses anteriores ainda abertas e R\$\s*90,00 em listas dos próximos meses/);
+  });
+
+  it('com lançamentos ainda carregando, não promete sobra', () => {
+    render(
+      <MarketBudgetCard
+        monthLabel="dezembro" historyComplete={false} onSave={vi.fn()}
+        summary={{
+          targetCents: c(1000_00), spentCents: c(100_00), remainingCents: c(900_00), openListsCents: c(50_00),
+          afterListsCents: c(850_00), level: 'ok', overdueListsCents: c(0), laterListsCents: c(0),
+        }}
+      />,
+    );
+    expect(screen.getByText(/Gasto já carregado/)).toBeInTheDocument();
+    expect(screen.queryByText(/Sobram/)).not.toBeInTheDocument();
+    expect(screen.queryByTestId('orcamento-listas')).not.toBeInTheDocument();
   });
 });
 
@@ -104,11 +122,54 @@ describe('ShoppingListView — orçamento e onde comprar', () => {
     // Tudo na Loja A: 2×20,00 + 9,00 = 49,00; dividido: 40,00 + 8,00 = 48,00
     expect(advice).toHaveTextContent(/Tudo em Loja A: R\$\s*49,00/);
     expect(screen.getByTestId('onde-comprar-dividido')).toHaveTextContent(/Loja A e Loja B: R\$\s*48,00.*economia de R\$\s*1,00/);
-    expect(screen.getByText(/Mais barato que você pagou: R\$\s*8,00 em Loja B \(14\/12\)/)).toBeInTheDocument();
+    expect(screen.getByText(/Mais barato que você pagou: R\$\s*8,00\/un em Loja B \(14\/12\)/)).toBeInTheDocument();
   });
 
   it('explica quando ainda não há preço para os itens', () => {
     view({ list: list([item('s', 'sabão', 1000)]), observations: [obs('arroz', 'Loja A', 2000)] });
     expect(screen.getByTestId('onde-comprar')).toHaveTextContent(/Ainda não há preço registrado/);
+  });
+});
+
+describe('ShoppingListView — preço pago', () => {
+  const kg: ShoppingListItem = { ...item('b', 'Banana', 1500, '3'), unit: 'kg', estimatedUnitPriceCents: c(500) };
+
+  it('preço por kg vira o total da linha', async () => {
+    const onCheckItem = vi.fn().mockResolvedValue(undefined);
+    view({ list: list([kg]), onCheckItem });
+    expect(screen.getByText(/estimado: R\$\s*5,00\/kg/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Preço por kg'), { target: { value: '5,00' } });
+    expect(screen.getByText(/total R\$\s*15,00/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Comprado: Banana' }));
+    await waitFor(() => expect(onCheckItem).toHaveBeenCalledWith('b', { checked: true, actualUnitPriceCents: 500, actualTotalCents: 1500 }));
+  });
+
+  it('item em gramas pede o total pago', async () => {
+    const onCheckItem = vi.fn().mockResolvedValue(undefined);
+    view({ list: list([{ ...kg, quantity: '500', unit: 'g' }]), onCheckItem });
+    fireEvent.change(screen.getByLabelText('Total pago'), { target: { value: '12,90' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Comprado: Banana' }));
+    await waitFor(() => expect(onCheckItem).toHaveBeenCalledWith('b', { checked: true, actualTotalCents: 1290 }));
+  });
+
+  it('texto que não é preço não marca o item; vazio marca sem preço', async () => {
+    const onCheckItem = vi.fn().mockResolvedValue(undefined);
+    view({ list: list([kg]), onCheckItem });
+    const mark = screen.getByRole('button', { name: 'Comprado: Banana' });
+    fireEvent.change(screen.getByLabelText('Preço por kg'), { target: { value: '5 reais' } });
+    fireEvent.click(mark);
+    expect(screen.getByText('valor inválido')).toBeInTheDocument();
+    expect(onCheckItem).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText('Preço por kg'), { target: { value: '' } });
+    fireEvent.click(mark);
+    await waitFor(() => expect(onCheckItem).toHaveBeenCalledWith('b', { checked: true }));
+  });
+
+  it('marcar sem preço não aparece como economia, e a comparação diz quantos têm preço', () => {
+    const { unmount } = view({ list: list([{ ...kg, checked: true }]) });
+    expect(screen.queryByText(/vs estimado/)).not.toBeInTheDocument();
+    unmount();
+    view({ list: list([{ ...kg, checked: true }, { ...item('a', 'Arroz', 2000), checked: true, actualTotalCents: c(1800) }]) });
+    expect(screen.getByText(/vs estimado \(1 de 2 comprados com preço\)/).parentElement).toHaveTextContent(/−R\$\s*2,00/);
   });
 });

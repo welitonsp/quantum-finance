@@ -61,29 +61,55 @@ export function computeActualTotal(items: ShoppingListItem[]): Centavos {
 
 type ParsedCheck = z.infer<typeof shoppingListItemCheckSchema>;
 
-/** Marca/desmarca um item e devolve os itens, o total real e o novo status da lista. */
-export function applyCheck(
-  current: Pick<ShoppingList, 'items' | 'status'>,
-  itemId: string,
-  parsed: ParsedCheck,
-): { items: ShoppingListItem[]; actualTotalCents: Centavos; status: ShoppingList['status'] } {
-  const items: ShoppingListItem[] = (current.items ?? []).map((it) => {
+export interface DerivedList {
+  items: ShoppingListItem[];
+  estimatedTotalCents: Centavos;
+  /** Null quando nenhum item marcado tem preço informado: é "não sei", não zero. */
+  actualTotalCents: Centavos | null;
+  status: ShoppingList['status'];
+}
+
+/** Totais e situação da lista saem sempre dos itens; nada é aproveitado do estado anterior. */
+export function deriveList(items: ShoppingListItem[]): DerivedList {
+  const marked = items.filter((it) => it.checked);
+  return {
+    items,
+    estimatedTotalCents: computeEstimatedTotal(items),
+    actualTotalCents: marked.some((it) => it.actualTotalCents !== undefined) ? computeActualTotal(items) : null,
+    status: marked.length === 0 ? 'open' : marked.length === items.length ? 'done' : 'in_progress',
+  };
+}
+
+export interface KnownPriceComparison {
+  /** Estimado menos pago, só dos itens com preço informado (positivo = pagou menos). */
+  differenceCents: number;
+  priced: number;
+  marked: number;
+}
+
+/** Compara estimado e pago apenas nos itens marcados que têm preço; null sem nenhum. */
+export function compareKnownPrices(items: readonly ShoppingListItem[]): KnownPriceComparison | null {
+  const marked = items.filter((it) => it.checked);
+  const priced = marked.filter((it) => it.actualTotalCents !== undefined);
+  if (priced.length === 0) return null;
+  return {
+    differenceCents: priced.reduce((acc, it) => acc + it.estimatedTotalCents - it.actualTotalCents!, 0),
+    priced: priced.length,
+    marked: marked.length,
+  };
+}
+
+/** Marca/desmarca um item e devolve a lista com totais e situação refeitos. */
+export function applyCheck(current: Pick<ShoppingList, 'items'>, itemId: string, parsed: ParsedCheck): DerivedList {
+  return deriveList((current.items ?? []).map((it) => {
     if (it.id !== itemId) return it;
-    const base = { ...it, checked: parsed.checked };
-    if (!parsed.checked) {
-      const { checkedAt: _c, actualUnitPriceCents: _u, actualTotalCents: _t, ...rest } = base;
-      return rest as ShoppingListItem;
-    }
+    const { checkedAt: _c, actualUnitPriceCents: _u, actualTotalCents: _t, ...rest } = it;
+    const base: ShoppingListItem = { ...rest, checked: parsed.checked };
+    if (!parsed.checked) return base;
     const updated: ShoppingListItem = { ...base, checkedAt: new Date().toISOString() };
     if (parsed.actualUnitPriceCents !== undefined) updated.actualUnitPriceCents = parsed.actualUnitPriceCents as Centavos;
     if (parsed.actualTotalCents !== undefined) updated.actualTotalCents = parsed.actualTotalCents as Centavos;
     if (parsed.store !== undefined) updated.store = parsed.store;
     return updated;
-  });
-  const allChecked = items.length > 0 && items.every((it) => it.checked);
-  return {
-    items,
-    actualTotalCents: computeActualTotal(items),
-    status: allChecked ? 'done' : current.status === 'open' ? 'in_progress' : current.status,
-  };
+  }));
 }

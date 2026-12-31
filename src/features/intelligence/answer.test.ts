@@ -84,6 +84,10 @@ it('cruza o limite do mercado com listas em aberto e o consumo registrado',async
   expect(await ask('Meu orçamento',{},{budgets})).toContain('70,00');
   const lists = vi.fn().mockResolvedValue([{status:'open',items:[{estimatedTotalCents:4000}]}]);
   expect(await ask('Quanto posso gastar no mercado?',{},{budgets,lists})).toContain('30,00');
+  lists.mockResolvedValue([{status:'open',scheduledDate:'2027-01-10',items:[{estimatedTotalCents:4000}]}]);
+  const later = await ask('Quanto posso gastar no mercado?',{},{budgets,lists});
+  expect(later).toMatch(/sobram R\$\s*70,00/);
+  expect(later).toContain('em listas dos próximos meses');
 });
 it('ordena as fontes pela relevância antes da data',()=>{
   const rows = [tx(today,2,'Casa'),tx('2026-10-01',1,'Internet'),tx('2026-11-10',3,'Internet')];
