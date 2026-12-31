@@ -198,7 +198,7 @@ export default function DetectedBillsPanel({ transactions, today = todayLocalISO
             <span className="min-w-0 break-words">
               {last.undone
                 ? `Desfeito: ${last.bill.label} saiu das contas cadastradas.`
-                : `${last.bill.label} está cadastrada: todo mês no dia ${last.bill.typicalDay}, ${brl(last.bill.typicalCents)}. Não lança sozinha; você confirma cada pagamento.`}
+                : `${last.bill.label} está cadastrada: todo mês no dia ${billToTask(last.bill, today).dueDay}, ${brl(last.bill.typicalCents)}. Não lança sozinha; você confirma cada pagamento.`}
             </span>
           </p>
           {!last.undone && last.id && onUntrack && (

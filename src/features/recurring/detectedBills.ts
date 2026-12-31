@@ -293,7 +293,9 @@ export function billToTask(bill: DetectedBill, today: string): Omit<RecurringTas
     category: bill.category,
     type: 'saida',
     frequency: 'mensal',
-    dueDay: Math.max(1, Math.min(31, bill.typicalDay)),
+    // O banco exige o mesmo dia no começo e no vencimento (`recurring_valid_period`):
+    // dia 31 que começa em fevereiro vira dia 28, antes do vencimento e nunca depois.
+    dueDay: day,
     startDate: `${month}-${String(day).padStart(2, '0')}`,
     accountId: bill.accountId ?? null,
     cardId: null,
