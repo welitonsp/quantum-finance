@@ -1,0 +1,121 @@
+.life-plan {
+  container: life / inline-size;
+  color: var(--q-fg);
+  font-size: 14px;
+  line-height: 1.5;
+  --plan-ink: var(--q-accent);
+  --plan-wash: rgb(var(--q-accent-dim-rgb));
+  --plan-mid: #85c6a5;
+}
+.life-plan [data-tone="1"] { --plan-ink: #345ba1; --plan-wash: #edf3ff; --plan-mid: #a9c3fc; }
+.life-plan [data-tone="2"] { --plan-ink: #95531a; --plan-wash: #fff3d9; --plan-mid: #f8c678; }
+.life-plan [data-tone="3"] { --plan-ink: #6a4b9b; --plan-wash: #f3edff; --plan-mid: #c5afea; }
+.dark .life-plan { --plan-mid: #367256; }
+.dark .life-plan [data-tone="1"] { --plan-ink: #aecaff; --plan-wash: #1d2e47; --plan-mid: #426198; }
+.dark .life-plan [data-tone="2"] { --plan-ink: #ffd18a; --plan-wash: #382f20; --plan-mid: #986029; }
+.dark .life-plan [data-tone="3"] { --plan-ink: #d3baff; --plan-wash: #30263f; --plan-mid: #695193; }
+.life-plan [hidden] { display: none; }
+.life-plan h2 { font-size: clamp(20px, 2.4cqi, 24px); letter-spacing: -.035em; line-height: 1.23; font-weight: 650; text-wrap: balance; }
+.life-plan p, .plan-description, .plan-metrics dt { color: var(--q-fg-muted); }
+.plan-sub { margin-top: 6px; text-wrap: pretty; }
+.plan-options, .plan-metrics { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:16px; margin-top:22px; }
+.plan-option, .plan-work {
+  background: var(--q-card);
+  border: 1px solid var(--q-border);
+  box-shadow: var(--q-glass-shadow);
+  border-radius: 20px;
+}
+.plan-option {
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  transition: box-shadow .18s, border-color .18s;
+}
+.plan-art { width: 104px; height: auto; flex: none; }
+.plan-option .plan-art { margin: 0 0 19px -5px; }
+.plan-name { font-weight: 650; font-size: 17px; letter-spacing: -.027em; line-height: 1.3; }
+.plan-description { margin: 7px 0 22px; text-wrap: pretty; }
+.plan-link, .plan-go, .plan-action, .plan-note { display: inline-flex; align-items: center; gap: 8px; }
+.plan-go, .plan-link { color: var(--q-accent); font-size: 14px; font-weight: 600; }
+.plan-go { margin-top: auto; }
+.plan-link { min-height: 44px; text-align: left; }
+.plan-link:hover { text-decoration: underline; }
+.plan-go svg { transition: transform .18s; }
+@media (hover:hover) {
+  .plan-option:hover { border-color: var(--q-accent); box-shadow: 0 5px 16px rgb(12 55 34 / .08); }
+  .plan-option:hover .plan-go svg { transform: translateX(4px); }
+}
+.plan-option:active { background: var(--q-card-hover); }
+.plan-work { padding: 12px clamp(16px, 3cqi, 32px) 24px; }
+.plan-head, .plan-assets { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
+.plan-head { padding: 8px 0 20px; border-bottom: 1px solid var(--q-border); }
+.plan-head h2:focus { outline: none; }
+.plan-grid, .plan-assets { display:grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap:18px 24px; align-items: end; }
+.plan-assets .plan-link { justify-self: end; }
+.plan-form { display: grid; gap: 20px; margin-top: 16px; }
+.plan-form .plan-action { justify-content: center; justify-self: start; min-height: 46px; gap: 14px; }
+.plan-work label { display: block; font-size: 13px; font-weight: 550; min-width: 0; }
+.plan-input {
+  display:block; width:100%; min-width:0; max-width:100%; height:46px; padding:0 12px;
+  border:1px solid var(--q-input-border); border-radius:10px; color:var(--q-fg);
+  background:var(--q-input-bg); margin-top:6px; font-weight:450; font-size:16px;
+  font-variant-numeric: tabular-nums;
+}
+.plan-input:focus { outline: 3px solid rgb(var(--q-accent-rgb) / .16); border-color: var(--q-accent); }
+.plan-money { display: block; position:relative; }
+.plan-money span { position:absolute; inset:0 auto 0 13px; display:flex; align-items:center; color:var(--q-fg-muted); font-weight:500; }
+.plan-money input { padding-left:42px; }
+.plan-note { font-size: 13px; margin-top: 16px; }
+.plan-note svg { flex:none; }
+.plan-period { max-width: 280px; }
+.plan-result, .plan-metrics { padding: 20px; background: var(--q-card-hover); border-radius: 14px; font-variant-numeric: tabular-nums; }
+.plan-result > p + p { margin-top: 8px; }
+.plan-result strong, .plan-metrics dd { display:block; font-weight:650; color:var(--q-accent); letter-spacing:-.03em; overflow-wrap:anywhere; }
+.plan-result strong { font-size: clamp(23px, 4.5cqi, 32px); }
+.plan-metrics { margin-bottom: 20px; }
+.plan-metrics dd { font-size: 18px; }
+@container life (max-width: 899px) {
+  .plan-options, .plan-metrics { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px; }
+  .plan-option { padding: 18px; }
+  .plan-option .plan-art { width: 90px; margin-bottom: 14px; }
+}
+@container life (min-width: 580px) and (max-width: 899px) {
+  .plan-option { display:grid; grid-template-columns:1fr 74px; align-items:center; gap: 0 10px; }
+  .plan-option .plan-art { grid-column:2; grid-row:1 / 4; width: 76px; margin:0; }
+  .plan-description { margin: 5px 0 12px; }
+}
+@container life (max-width: 579px) {
+  .plan-grid, .plan-assets { grid-template-columns:minmax(0,1fr); gap:12px; }
+  .plan-assets { gap: 0; margin:0; }
+  .plan-assets .plan-link { justify-self: start; }
+  .plan-form { margin-top:10px; }
+  .plan-form .plan-action { justify-self: stretch; }
+  .plan-head .plan-art { width: 66px; }
+  .plan-metrics, .plan-result { padding: 14px; }
+  .plan-metrics dd { font-size:16px; }
+  .plan-options { margin-top:16px; gap:10px; }
+  .plan-option { padding: 14px; border-radius: 16px; }
+  .plan-name { font-size: 16px; }
+  .plan-description { font-size: 13px; margin:6px 0 16px; }
+  .plan-option .plan-art { width: 78px; }
+  .plan-go { font-size: 13px; gap:5px; }
+}
+@container life (max-width: 319px) {
+  .plan-options, .plan-metrics { grid-template-columns:1fr; }
+  .plan-head .plan-art { display:none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .plan-option, .plan-go svg { transition:none; }
+  .plan-option:hover .plan-go svg { transform:none; }
+}
+.plan-cost > p:nth-child(3) { padding-top: 12px; border-top: 1px solid var(--q-border); }
+@container life (min-width: 580px) {
+  .plan-cost { display:grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px 24px; }
+  .plan-cost > p:nth-child(n+3) { grid-column:1/-1; }
+  .plan-cost > p + p { margin-top:0; }
+}
+@container life (min-width: 320px) and (max-width: 379px) {
+  .plan-name { font-size: 15px; }
+}
