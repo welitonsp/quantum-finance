@@ -4,7 +4,7 @@ import { formatBRL, type Centavos } from '../../shared/types/money';
 import type { Account } from '../../shared/types/transaction';
 import { modulePrimaryButton } from '../../shared/components/ui/ModuleLayout';
 import { FinalInstallmentError, shortDate, type Bill } from './bills';
-import { fieldClass, labelClass, parseAmount } from './BillForm';
+import { fieldClass, labelClass, parseAmount, plainAmount } from './BillForm';
 import { installmentTolerance } from '../../lib/debtMath';
 import { StatementPicker, type StatementChoice } from '../statementMatch/StatementPicker';
 import { shiftDays, type PaymentCandidate } from '../statementMatch/statementSearch';
@@ -19,11 +19,10 @@ interface Props {
   onPay: (input: PayInput) => Promise<void>;
 }
 
-const plain = (cents: Centavos) => formatBRL(cents).replace(/[^\d.,]/g, '');
 
 export function PayBillForm({ bill, accounts, onPay }: Props) {
   const today = todayLocalISO();
-  const [value, setValue] = useState(plain(bill.amountCents));
+  const [value, setValue] = useState(plainAmount(bill.amountCents));
   const [paidOn, setPaidOn] = useState(today);
   const [accountId, setAccountId] = useState(
     accounts.some(a => a.id === bill.accountId) ? bill.accountId ?? '' : accounts.length === 1 ? accounts[0]!.id : '');

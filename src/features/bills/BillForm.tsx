@@ -2,8 +2,9 @@ import { useId, useState, type FormEvent } from 'react';
 import CategoryOptions from '../../shared/components/CategoryOptions';
 import type { GroupedCategoryLike } from '../../shared/data/categoryCatalog';
 import toast from 'react-hot-toast';
+import { recurringCents } from '../../lib/recurringSummary';
 import { todayLocalISO } from '../../shared/lib/txDate';
-import { fromCentavos, toCentavos, type Centavos } from '../../shared/types/money';
+import { formatBRL, fromCentavos, toCentavos, type Centavos } from '../../shared/types/money';
 import type { Account, BusinessDayRule, CreditCard, RecurringTask } from '../../shared/types/transaction';
 import { modulePrimaryButton } from '../../shared/components/ui/ModuleLayout';
 
@@ -13,6 +14,8 @@ interface Props {
   categoryGroups?: ReadonlyArray<GroupedCategoryLike>;
   accounts: Account[];
   cards: CreditCard[];
+  /** Valores já preenchidos: a conta achada no extrato. */
+  initial?: Omit<RecurringTask, 'id'>;
   onSave: (task: Omit<RecurringTask, 'id'>) => Promise<unknown>;
   onDone: () => void;
 }
@@ -20,6 +23,8 @@ interface Props {
 export const fieldClass =
   'mt-1 w-full min-w-0 min-h-11 rounded-xl border border-quantum-border bg-quantum-bg px-3 py-2.5 text-base sm:text-sm text-quantum-fg focus:outline-none focus-visible:border-quantum-accent';
 export const labelClass = 'block min-w-0 text-sm font-medium text-quantum-fg';
+
+export const plainAmount = (cents: Centavos) => formatBRL(cents).replace(/[^\d.,]/g, '');
 
 /** Valor digitado → centavos positivos; null quando não é dinheiro. */
 export function parseAmount(value: string): Centavos | null {
@@ -40,14 +45,14 @@ const METHOD_HINT: Record<Method, string> = {
   cartao: 'O app lança sozinho na fatura do cartão escolhido.',
 };
 
-export function BillForm({ categories, categoryGroups, accounts, cards, onSave, onDone }: Props) {
+export function BillForm({ categories, categoryGroups, accounts, cards, initial, onSave, onDone }: Props) {
   const id = useId();
-  const [description, setDescription] = useState('');
-  const [value, setValue] = useState('');
-  const [due, setDue] = useState(todayLocalISO());
+  const [description, setDescription] = useState(initial?.description ?? '');
+  const [value, setValue] = useState(initial ? plainAmount(recurringCents(initial)) : '');
+  const [due, setDue] = useState(initial?.startDate ?? todayLocalISO());
   const [repeat, setRepeat] = useState<Repeat>('mensal');
-  const [category, setCategory] = useState(categories.includes('Moradia') ? 'Moradia' : categories[0] ?? '');
-  const [accountId, setAccountId] = useState('');
+  const [category, setCategory] = useState(initial?.category ?? (categories.includes('Moradia') ? 'Moradia' : categories[0] ?? ''));
+  const [accountId, setAccountId] = useState(accounts.some(a => a.id === initial?.accountId) ? initial?.accountId ?? '' : '');
   const [method, setMethod] = useState<Method>('eu');
   const [cardId, setCardId] = useState(cards[0]?.id ?? '');
   const [until, setUntil] = useState('');

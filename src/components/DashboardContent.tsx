@@ -512,7 +512,7 @@ export default function DashboardContent({
       </motion.div>
 
       {user?.uid && (
-        <HomeBills uid={user.uid} {...(debtSources ? { sources: debtSources } : {})}
+        <HomeBills uid={user.uid} accounts={accounts} onOpenDebts={() => setCurrentPage('debts')} {...(debtSources ? { sources: debtSources } : {})}
           onOpen={() => setCurrentPage('contas-a-pagar')}
           onOpenMonths={() => { onOpenMonthlyDebt?.(); setCurrentPage('contas-a-pagar'); }} />
       )}

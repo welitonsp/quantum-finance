@@ -10,7 +10,7 @@ import { formatCurrency } from '../../utils/formatters';
 import { todayLocalISO } from '../../shared/lib/txDate';
 import { ModuleSection, modulePrimaryButton, moduleSecondaryButton } from '../../shared/components/ui/ModuleLayout';
 import { readHidden, writeHidden } from './hiddenBills';
-import { billToTask, daysInMonth, detectRecurringBills, isBillTracked, type BillStatus, type DetectedBill } from './detectedBills';
+import { billToTask, daysInMonth, detectRecurringBills, trackedBills, type BillStatus, type DetectedBill } from './detectedBills';
 
 const WEEKDAYS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
 const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
@@ -37,7 +37,7 @@ interface Props {
   /** Data de hoje (AAAA-MM-DD); nos testes vem fixa. */
   today?: string;
   /** Contas e despesas fixas que já existem: a conta achada não aparece de novo para levar. */
-  existingTasks?: ReadonlyArray<Pick<RecurringTask, 'description' | 'active'>>;
+  existingTasks?: ReadonlyArray<Pick<RecurringTask, 'description' | 'active'> & Partial<RecurringTask>>;
   /** Grava a conta em Contas a pagar (sem lançar sozinha) e devolve o id. */
   onTrack?: (task: Omit<RecurringTask, 'id'>) => Promise<string | undefined>;
   /** Desfaz a última conta levada. */
@@ -48,6 +48,7 @@ interface Tracked { bill: DetectedBill; id?: string; undone: boolean }
 
 export default function DetectedBillsPanel({ transactions, today = todayLocalISO(), existingTasks = [], onTrack, onUntrack }: Props) {
   const result = useMemo(() => detectRecurringBills(transactions, today), [transactions, today]);
+  const trackedBy = useMemo(() => trackedBills(result.bills, existingTasks), [result, existingTasks]);
   const [hidden, setHidden] = useState<string[]>(readHidden);
   const [showHidden, setShowHidden] = useState(false);
   const [selectedDay, setSelectedDay] = useState<number | null>(null);
@@ -197,7 +198,7 @@ export default function DetectedBillsPanel({ transactions, today = todayLocalISO
             <span className="min-w-0 break-words">
               {last.undone
                 ? `Desfeito: ${last.bill.label} saiu das contas cadastradas.`
-                : `${last.bill.label} está cadastrada: todo mês no dia ${last.bill.typicalDay}, ${brl(last.bill.typicalCents)}. Não lança sozinha; você confirma cada pagamento.`}
+                : `${last.bill.label} está cadastrada: todo mês no dia ${billToTask(last.bill, today).dueDay}, ${brl(last.bill.typicalCents)}. Não lança sozinha; você confirma cada pagamento.`}
             </span>
           </p>
           {!last.undone && last.id && onUntrack && (
@@ -214,6 +215,7 @@ export default function DetectedBillsPanel({ transactions, today = todayLocalISO
       <ul className="divide-y divide-quantum-border rounded-lg border border-quantum-border bg-quantum-bg" data-testid="contas-detectadas-lista">
         {list.map(bill => {
           const isHidden = hidden.includes(bill.key);
+          const tracked = trackedBy.get(bill.key);
           return (
             <li key={bill.key} className={`flex items-start gap-3 px-3 py-3 ${isHidden ? 'opacity-60' : ''}`}>
               <span className="mt-0.5 w-12 shrink-0 rounded-md border border-quantum-border bg-quantum-card py-1 text-center text-xs text-quantum-fgMuted">
@@ -231,9 +233,10 @@ export default function DetectedBillsPanel({ transactions, today = todayLocalISO
                 {onTrack && !isHidden && bill.cardInvoice && (
                   <p className="mt-1 text-xs text-quantum-fgMuted">Fatura do cartão: já aparece sozinha em Este mês.</p>
                 )}
-                {onTrack && !isHidden && !bill.cardInvoice && (isBillTracked(bill, existingTasks) ? (
+                {onTrack && !isHidden && !bill.cardInvoice && (tracked ? (
                   <p className="mt-1 flex items-center gap-1 text-xs text-green-400">
-                    <Check aria-hidden="true" className="h-3.5 w-3.5" /> Já cadastrada
+                    <Check aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+                    {tracked.description === bill.label ? 'Já cadastrada' : `Já cadastrada como ${tracked.description}`}
                   </p>
                 ) : (
                   <button

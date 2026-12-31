@@ -89,6 +89,10 @@ describe('quanto já deve em cada mês', () => {
     const total = (over: Partial<MonthlyDebtInput>) => of(build({ transactions: school, ...over }), '2027-02').groupCents.prevista;
     expect(total({})).toBe(150_000);
     expect(total({ tasks: [task({ description: 'Escola Mar' })] })).toBe(0);
+    // Cadastrada para começar em março: até lá continua prevista, e depois não conta em dobro.
+    const later = build({ transactions: school, tasks: [task({ description: 'Escola Mar', startDate: '2027-03-28', dueDay: 28 })] });
+    expect(of(later, '2027-02').groupCents.prevista).toBe(150_000);
+    expect(of(later, '2027-03').groupCents.prevista).toBe(0);
     expect(total({ hiddenKeys: [of(build({ transactions: school }), '2027-02').items[0]!.hideKey!] })).toBe(0);
     expect(total({ transactions: school.map(t => ({ ...t, cardId: 'c1' })) })).toBe(0);
   });
