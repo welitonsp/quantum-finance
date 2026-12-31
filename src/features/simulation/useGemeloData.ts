@@ -10,7 +10,7 @@ import type {
   CreditCardWithMetrics,
 } from '../../shared/types/transaction';
 import type { Debt } from '../../hooks/useDebts';
-import { debtInstallment } from '../../hooks/useDebts';
+import { debtInstallment } from '../../lib/debtMath';
 import { projectCardInvoices, futureInvoiceDueMonth, invoiceCompetenciaForDate } from '../../lib/cardProjection';
 import { isPayrollLoanDebt } from '../remuneracao/payrollLoans';
 import { isIncome } from '../../utils/transactionUtils';

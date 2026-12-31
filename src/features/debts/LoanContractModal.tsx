@@ -1,13 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import type { Debt, DebtCreateDTO, DebtUpdateDTO } from '../../hooks/useDebts';
 import { moduleCard, modulePrimaryButton, moduleSecondaryButton } from '../../shared/components/ui/ModuleLayout';
 import { logSanitizedFirebaseError } from '../../shared/lib/firebaseErrorHandling';
 import { todayLocalISO } from '../../shared/lib/txDate';
-import { useDialogFocus } from '../../shared/lib/useDialogFocus';
 import { formatBRL, type Centavos } from '../../shared/types/money';
 import { formatPercent } from '../../utils/formatters';
 import { isPayrollLoanDebt } from '../remuneracao/payrollLoans';
 import { ContractTiles, day, DebtChoice, plural } from './contractParts';
+import { DebtDialog } from './DebtDialog';
 import HousingReview from './HousingReview';
 import { debtsForHousing, isHousingStatement, parseHousingStatement, type HousingStatement } from './housingStatement';
 import {
@@ -30,21 +30,12 @@ export default function LoanContractModal({ debts, onClose, onUpdate, onCreate }
   onUpdate: (id: string, data: DebtUpdateDTO) => Promise<void>;
   onCreate: (data: DebtCreateDTO) => Promise<void>;
 }) {
-  const panel = useRef<HTMLDivElement>(null);
-  useDialogFocus(panel);
   const [contract, setContract] = useState<LoanContract | null>(null);
   const [housing, setHousing] = useState<HousingStatement | null>(null);
   const [debtId, setDebtId] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [done, setDone] = useState('');
-
-  useEffect(() => {
-    panel.current?.focus();
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
 
   async function read(file: File | undefined) {
     if (!file || busy) return;
@@ -84,34 +75,31 @@ export default function LoanContractModal({ debts, onClose, onUpdate, onCreate }
   }
 
   return (
-    <div ref={panel} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Ler contrato do banco"
-      className="fixed inset-0 z-[100] !m-0 flex items-center justify-center bg-quantum-bg/80 p-3 backdrop-blur-sm outline-none sm:p-6">
-      <div className="max-h-[92vh] w-full max-w-5xl space-y-4 overflow-y-auto rounded-xl border border-quantum-border bg-quantum-card p-4 text-sm text-quantum-fg sm:p-6">
-        <div className="flex items-start justify-between gap-3">
-          <h2 className="text-lg font-semibold">Ler contrato do banco</h2>
-          <button type="button" onClick={onClose} className={moduleSecondaryButton}>Fechar</button>
-        </div>
-        <label className="block">PDF da Caixa: «Planilha de Evolução do Contrato» ou «Demonstrativo de Evolução - Habitação»
-          <input className="mt-1 block min-h-11 w-full text-sm" type="file" accept="application/pdf,.pdf" disabled={busy}
-            onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; void read(file); }} />
-        </label>
-        <p className="text-xs text-quantum-fgMuted">A leitura acontece no aparelho e o PDF não é guardado.</p>
-        {busy && <p role="status">{contract || housing ? 'Gravando…' : 'Lendo o contrato…'}</p>}
-        {error && <p role="alert">{error}</p>}
-        {housing && <HousingReview statement={housing} matches={debtsForHousing(housing, debts)} debtId={debtId} onSelect={setDebtId} busy={busy}
-          done={done} outdated={ageInDays(housing.asOf) > MAX_AGE_DAYS}
-          onUpdate={(id, data) => void save(() => onUpdate(id, data), 'Financiamento atualizado com os números do banco.')} />}
-        {contract && <>
-          <ContractNumbers contract={contract} />
-          {done ? <p role="status">{done}</p>
-            : ageInDays(contract.asOf) > MAX_AGE_DAYS
-              ? <p role="alert">Esta planilha é de {day(contract.asOf)}. Baixe uma atual no banco para comparar com Dívidas.</p>
-              : <Comparison contract={contract} debts={debts} debtId={debtId} onSelect={setDebtId} busy={busy}
-                onUpdate={(id, data) => void save(() => onUpdate(id, data), 'Dívida atualizada com os números do banco.')}
-                onCreate={data => void save(() => onCreate(data), 'Empréstimo cadastrado em Dívidas.')} />}
-        </>}
+    <DebtDialog label="Ler contrato do banco" size="wide" busy={busy} onClose={onClose}>
+      <div className="flex items-start justify-between gap-3">
+        <h2 className="text-lg font-semibold">Ler contrato do banco</h2>
+        <button type="button" onClick={onClose} className={moduleSecondaryButton}>Fechar</button>
       </div>
-    </div>
+      <label className="block">PDF da Caixa: «Planilha de Evolução do Contrato» ou «Demonstrativo de Evolução - Habitação»
+        <input className="mt-1 block min-h-11 w-full text-sm" type="file" accept="application/pdf,.pdf" disabled={busy}
+          onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; void read(file); }} />
+      </label>
+      <p className="text-xs text-quantum-fgMuted">A leitura acontece no aparelho e o PDF não é guardado.</p>
+      {busy && <p role="status">{contract || housing ? 'Gravando…' : 'Lendo o contrato…'}</p>}
+      {error && <p role="alert">{error}</p>}
+      {housing && <HousingReview statement={housing} matches={debtsForHousing(housing, debts)} debtId={debtId} onSelect={setDebtId} busy={busy}
+        done={done} outdated={ageInDays(housing.asOf) > MAX_AGE_DAYS}
+        onUpdate={(id, data) => void save(() => onUpdate(id, data), 'Financiamento atualizado com os números do banco.')} />}
+      {contract && <>
+        <ContractNumbers contract={contract} />
+        {done ? <p role="status">{done}</p>
+          : ageInDays(contract.asOf) > MAX_AGE_DAYS
+            ? <p role="alert">Esta planilha é de {day(contract.asOf)}. Baixe uma atual no banco para comparar com Dívidas.</p>
+            : <Comparison contract={contract} debts={debts} debtId={debtId} onSelect={setDebtId} busy={busy}
+              onUpdate={(id, data) => void save(() => onUpdate(id, data), 'Dívida atualizada com os números do banco.')}
+              onCreate={data => void save(() => onCreate(data), 'Empréstimo cadastrado em Dívidas.')} />}
+      </>}
+    </DebtDialog>
   );
 }
 

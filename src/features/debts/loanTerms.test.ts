@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { debtInstallment } from '../../hooks/useDebts';
+import { debtInstallment } from '../../lib/debtMath';
 import type { Centavos } from '../../shared/types/money';
 import { bankLoanTerms, impliedMonthlyRate } from './loanTerms';
 

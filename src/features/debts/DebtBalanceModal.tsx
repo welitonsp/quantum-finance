@@ -1,7 +1,7 @@
-import { useState } from 'react';
-import { Loader2 } from 'lucide-react';
+import { useState, type FormEvent } from 'react';
 import type { Debt, DebtUpdateDTO } from '../../hooks/useDebts';
 import { formatBRL, toCentavos, type Centavos } from '../../shared/types/money';
+import { DebtDialog, DebtField, DialogActions } from './DebtDialog';
 
 export type DebtBalanceUpdate = Required<Pick<DebtUpdateDTO, 'remainingCents' | 'paidInstallments'>>;
 
@@ -39,7 +39,7 @@ export default function DebtBalanceModal({ debt, onClose, onConfirm }: {
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     const update = parseDebtBalance(debt, balance, left);
     if (typeof update === 'string') { setError(update); return; }
@@ -54,38 +54,20 @@ export default function DebtBalanceModal({ debt, onClose, onConfirm }: {
     }
   };
 
-  const inputClass = 'w-full bg-quantum-bg border border-quantum-border rounded-xl px-3 py-2 text-sm text-quantum-fg focus:outline-none focus:border-quantum-accent/50';
-  const labelClass = 'block text-xs font-semibold text-quantum-fgMuted mb-1';
-
   return (
-    <div role="dialog" aria-modal="true" aria-label="Atualizar saldo"
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-quantum-bg/80 backdrop-blur-sm p-4">
-      <div className="bg-quantum-card w-full max-w-sm rounded-xl p-6 border border-quantum-border space-y-4">
-        <div>
-          <h2 className="text-lg font-semibold text-quantum-fg">Atualizar saldo</h2>
-          <p className="text-xs text-quantum-fgMuted">{debt.name}. {debt.fixedPaymentCents ? 'Informe quanto ainda falta pagar hoje.' : 'Use os números que o banco mostra hoje.'} Isso não registra pagamento.</p>
-        </div>
-        <form onSubmit={(e) => { void handleSubmit(e); }} noValidate className="space-y-4">
-          <div>
-            <label htmlFor="debt-balance" className={labelClass}>Saldo devedor (R$)</label>
-            <input id="debt-balance" inputMode="decimal" value={balance} onChange={e => setBalance(e.target.value)} className={inputClass} />
-          </div>
-          {!debt.fixedPaymentCents && <div>
-            <label htmlFor="debt-left" className={labelClass}>Parcelas que faltam</label>
-            <input id="debt-left" inputMode="numeric" value={left} onChange={e => setLeft(e.target.value)} className={inputClass} />
-          </div>}
-          {error && <p role="alert" className="text-xs text-red-400">{error}</p>}
-          <div className="flex justify-end gap-3">
-            <button type="button" onClick={onClose} className="px-4 py-2 rounded-xl text-sm font-semibold text-quantum-fgMuted hover:text-quantum-fg">
-              Cancelar
-            </button>
-            <button type="submit" disabled={saving} className="px-4 py-2 rounded-xl text-sm font-semibold bg-quantum-accent hover:bg-quantum-accent/90 text-[var(--q-on-accent)] disabled:opacity-50 flex items-center gap-2">
-              {saving && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
-              Atualizar
-            </button>
-          </div>
-        </form>
+    <DebtDialog label="Atualizar saldo" busy={saving} onClose={onClose}>
+      <div>
+        <h2 className="text-lg font-semibold">Atualizar saldo</h2>
+        <p className="text-xs text-quantum-fgMuted">{debt.name}. {debt.fixedPaymentCents ? 'Informe quanto ainda falta pagar hoje.' : 'Use os números que o banco mostra hoje.'} Isso não registra pagamento.</p>
       </div>
-    </div>
+      <form onSubmit={e => { void handleSubmit(e); }} noValidate className="space-y-4">
+        <DebtField id="debt-balance" label="Saldo devedor (R$)" inputMode="decimal" value={balance} onChange={e => setBalance(e.target.value)} />
+        {!debt.fixedPaymentCents && (
+          <DebtField id="debt-left" label="Parcelas que faltam" inputMode="numeric" value={left} onChange={e => setLeft(e.target.value)} />
+        )}
+        {error && <p role="alert" className="text-xs text-red-400">{error}</p>}
+        <DialogActions onCancel={onClose} submitLabel="Atualizar" saving={saving} />
+      </form>
+    </DebtDialog>
   );
 }
