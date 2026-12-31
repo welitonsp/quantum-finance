@@ -53,6 +53,8 @@ export interface MonthDebt {
   /** Parte do total que é estimativa pelo extrato. */
   estimatedCents: Centavos;
   groupCents: Record<DebtGroup, Centavos>;
+  /** O que falta pagar, por tipo: soma `openCents`. */
+  openGroupCents: Record<DebtGroup, Centavos>;
 }
 
 export interface MonthlyDebts {
@@ -231,12 +233,13 @@ export function buildMonthlyDebts(input: MonthlyDebtInput): MonthlyDebts {
     months: months.map(month => {
       const list = byMonth.get(month)!.sort((a, b) => a.dueDate.localeCompare(b.dueDate) || b.cents - a.cents);
       const paid = list.filter(i => i.status === 'paga');
-      const groupCents = Object.fromEntries(DEBT_GROUPS.map(g => [g, sum(list.filter(i => i.group === g))])) as Record<DebtGroup, Centavos>;
+      const byGroup = (of: readonly MonthDebtItem[]) => Object.fromEntries(DEBT_GROUPS.map(g => [g, sum(of.filter(i => i.group === g))])) as Record<DebtGroup, Centavos>;
+      const groupCents = byGroup(list);
       const totalCents = sum(list);
       const paidCents = sum(paid);
       return {
         month, items: list, totalCents, paidCents, openCents: (totalCents - paidCents) as Centavos,
-        estimatedCents: groupCents.prevista, groupCents,
+        estimatedCents: groupCents.prevista, groupCents, openGroupCents: byGroup(list.filter(i => i.status !== 'paga')),
       };
     }),
   };

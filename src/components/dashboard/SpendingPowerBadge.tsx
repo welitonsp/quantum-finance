@@ -36,7 +36,7 @@ export function SpendingPowerBadge({ power, remainingDays, onOpenSource, onOpenF
         {isNegative && <span className="mr-0.5">−</span>}
         {formatBRL(absCents)}
       </p>
-      {remainingDays && remainingDays > 0 && power.availableCents > 0 && (
+      {remainingDays !== undefined && remainingDays > 0 && power.availableCents > 0 && (
         <p className="mt-1 text-[13px] text-quantum-fgMuted [overflow-wrap:anywhere]">
           {formatBRL(Math.floor(power.availableCents / remainingDays) as Centavos)}/dia por {remainingDays} {remainingDays === 1 ? 'dia restante' : 'dias restantes'}
         </p>
