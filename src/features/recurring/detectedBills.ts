@@ -4,6 +4,7 @@
 // do app lançam sozinhas todo mês; como os extratos importados já trazem estas
 // contas, criar uma despesa fixa para elas lançaria cada conta em dobro.
 import type { RecurringTask, Transaction } from '../../shared/types/transaction';
+import { recurringCents } from '../../lib/recurringSummary';
 import { fromCentavos, type Centavos } from '../../shared/types/money';
 import { normalizeCategoryText } from '../../utils/aiCategorize';
 import { getTransactionAbsCentavos, isExpense, isInvoicePayment, isTransfer } from '../../utils/transactionUtils';
@@ -33,6 +34,10 @@ export interface DetectedBill {
   increasePct?: number;
   /** Pagamento de fatura de cartão: Contas a pagar já mostra a fatura sozinha. */
   cardInvoice: boolean;
+  /** Valor parecido nos últimos pagamentos: cara de conta, não de gasto que varia. */
+  steady: boolean;
+  /** Conta de onde saiu o último pagamento. */
+  accountId?: string;
 }
 
 export interface DetectedBillsMonth {
@@ -48,7 +53,7 @@ export interface DetectedBillsMonth {
 }
 
 type BillInput = Pick<Transaction, 'id' | 'description' | 'category' | 'type' | 'date' | 'value_cents' | 'value' | 'schemaVersion'> &
-  Partial<Pick<Transaction, 'isDeleted' | 'deletedAt' | 'fromAccountId' | 'toAccountId' | 'installmentCount' | 'paidInvoiceMonth'>>;
+  Partial<Pick<Transaction, 'isDeleted' | 'deletedAt' | 'accountId' | 'fromAccountId' | 'toAccountId' | 'installmentCount' | 'paidInvoiceMonth'>>;
 
 /** Mínimo de meses com pagamento nos últimos 12. */
 const MIN_MONTHS = 4;
@@ -63,6 +68,8 @@ const LATE_AFTER_DAYS = 5;
 const INCREASE_THRESHOLD = 0.10;
 /** Conta sai mais ou menos no mesmo dia: desvio mediano de até 5 dias. */
 const MAX_DAY_SPREAD = 5;
+/** Desvio mediano dos três últimos pagamentos, sobre o valor típico: um mês fora da curva não conta. */
+const STEADY_SPREAD = 0.15;
 /** "10/12" no fim da descrição é parcela de compra, que acaba: não é conta. */
 const INSTALLMENT_MARK = /\b\d{1,2}\/\d{1,2}\s*$/;
 
@@ -148,8 +155,10 @@ export function detectRecurringBills(transactions: readonly BillInput[], today: 
     const recent = past.slice(-3);
     const typicalCents = median(recent.map(x => x.cents));
     const days = past.map(x => x.day);
-    const typicalDay = median(days);
-    if (months < PROVEN_MONTHS && median(days.map(d => Math.abs(d - typicalDay))) > MAX_DAY_SPREAD) continue;
+    const middleDay = median(days);
+    if (months < PROVEN_MONTHS && median(days.map(d => Math.abs(d - middleDay))) > MAX_DAY_SPREAD) continue;
+    // O vencimento pode ter mudado durante o ano: vale o dos últimos meses, como o valor.
+    const typicalDay = median(recent.map(x => x.day));
     const paid = monthly.find(x => x.m === month);
     const lastCents = getTransactionAbsCentavos(last) as number;
 
@@ -160,6 +169,9 @@ export function detectRecurringBills(transactions: readonly BillInput[], today: 
     const previous = past.slice(-4, -1);
     const base = previous.length >= 2 ? median(previous.map(x => x.cents)) : 0;
     const newest = paid ?? past[past.length - 1]!;
+    const latest = monthly.slice(-3).map(x => x.cents);
+    const latestMiddle = median(latest);
+    const steady = median(latest.map(c => Math.abs(c - latestMiddle))) <= latestMiddle * STEADY_SPREAD;
     const increase = base > 0 ? (newest.cents - base) / base : 0;
 
     bills.push({
@@ -167,6 +179,8 @@ export function detectRecurringBills(transactions: readonly BillInput[], today: 
       name: (last.description ?? '').trim(),
       label: billLabel(last.description ?? ''),
       cardInvoice: isInvoicePayment(last),
+      steady,
+      ...(last.accountId ? { accountId: last.accountId } : {}),
       category: (last.category ?? '').trim() || 'Diversos',
       typicalDay,
       typicalCents,
@@ -200,17 +214,50 @@ export function detectRecurringBills(transactions: readonly BillInput[], today: 
 
 // ─── Levar para Contas a pagar ──────────────────────────────────────────────
 
-type TaskLike = Pick<RecurringTask, 'description'> & Partial<Pick<RecurringTask, 'active'>>;
+type TaskLike = Pick<RecurringTask, 'description'>
+  & Partial<Pick<RecurringTask, 'active' | 'type' | 'category' | 'frequency' | 'endDate' | 'value' | 'value_cents'>>;
 
-/** Já existe uma conta ou despesa fixa ativa com o mesmo nome (sem os números). */
-export function isBillTracked(bill: Pick<DetectedBill, 'key' | 'label'>, tasks: readonly TaskLike[]): boolean {
+/** Palavras que o banco põe antes do nome: Pix, QR Code, débito automático. */
+const BANK_WORDS = new Set(['pix', 'qrs', 'qr', 'code', 'transf', 'da', 'deb', 'aut', 'debito', 'automatico', 'pag', 'pagto', 'pgto', 'pagamento', 'boleto', 'conta', 'fatura', 'int', 'enviado']);
+
+const words = (text: string) => normalizeCategoryText(text.normalize('NFD').replace(/[\u0300-\u036f]/g, '')).split(/\s+/).filter(Boolean);
+
+/** Nome para a pessoa ler: "PIX QRS CLARO02 12" vira "Claro". */
+export function billName(label: string): string {
+  const parts = label.trim().split(/\s+/);
+  while (parts.length > 1 && BANK_WORDS.has(words(parts[0]!)[0] ?? '')) parts.shift();
+  return parts.map(p => p.charAt(0).toUpperCase() + p.slice(1).toLowerCase()).join(' ');
+}
+
+/**
+ * A conta ativa que já cobre a achada no extrato. Vale o nome igual ou, numa conta
+ * mensal que não acabou, o nome achado dentro do cadastrado ("Claro" em "Combo Claro")
+ * ou a mesma categoria com exatamente o mesmo valor ("Escola" paga a "PIX QRS FULANO").
+ */
+export function trackingTask<T extends TaskLike>(
+  bill: Pick<DetectedBill, 'key' | 'label'> & Partial<Pick<DetectedBill, 'category' | 'typicalCents' | 'lastCents' | 'lastDate'>>,
+  tasks: readonly T[],
+): T | undefined {
   const label = normalizeCategoryText(bill.label);
-  return tasks.some(task => {
+  const nameWords = words(billName(bill.label));
+  return tasks.find(task => {
     if (task.active === false) return false;
     const name = normalizeCategoryText(task.description ?? '');
-    return name !== '' && (name === bill.key || name === label);
+    if (name !== '' && (name === bill.key || name === label)) return true;
+    if (task.type === 'entrada' || task.type === 'receita' || task.frequency === 'anual') return false;
+    if (task.endDate && bill.lastDate && task.endDate <= bill.lastDate) return false;
+    const taskWords = new Set(words(task.description ?? ''));
+    if (nameWords.join('').length >= 4 && nameWords.every(w => taskWords.has(w))) return true;
+    if (!bill.category || bill.category === 'Diversos' || task.category !== bill.category) return false;
+    if (task.value === undefined) return false;
+    const cents: number = recurringCents({ value: task.value, ...(task.value_cents !== undefined ? { value_cents: task.value_cents } : {}) });
+    return cents > 0 && (cents === bill.typicalCents || cents === bill.lastCents);
   });
 }
+
+/** Já existe uma conta ou despesa fixa ativa para esta conta achada. */
+export const isBillTracked = (bill: Parameters<typeof trackingTask>[0], tasks: readonly TaskLike[]): boolean =>
+  trackingTask(bill, tasks) !== undefined;
 
 /**
  * Conta de Contas a pagar para uma conta achada: todo mês, no dia típico, com
@@ -229,7 +276,7 @@ export function billToTask(bill: DetectedBill, today: string): Omit<RecurringTas
     frequency: 'mensal',
     dueDay: Math.max(1, Math.min(31, bill.typicalDay)),
     startDate: `${month}-${String(day).padStart(2, '0')}`,
-    accountId: null,
+    accountId: bill.accountId ?? null,
     cardId: null,
     autoPost: false,
     active: true,

@@ -16,6 +16,8 @@ import { PayBillForm } from './PayBillForm';
 import { isOneOff, RegisteredBills } from './RegisteredBills';
 import { MonthlyDebtView } from './MonthlyDebtView';
 import { ReminderCard } from './ReminderCard';
+import { BillSuggestions } from './BillSuggestions';
+import { readHidden } from '../recurring/hiddenBills';
 import { billDetail, billSituation, countLabel, groupBills, shortDate, sumBills, type Bill } from './bills';
 import { useBills } from './useBills';
 import type { DebtSources } from './useMonthlyDebts';
@@ -27,6 +29,7 @@ interface Props {
   /** Histórico para achar as contas que se repetem (só leitura). */
   transactions?: Transaction[];
   onOpenCards: () => void;
+  onOpenDebts: () => void;
   debtSources: DebtSources;
   initialView?: 'mes' | 'meses';
   onLeave?: () => void;
@@ -50,7 +53,7 @@ const TONE: Record<Bill['status'], string> = {
 const PAYING_ACCOUNTS: ReadonlySet<Account['type']> = new Set(['corrente', 'poupanca', 'investimento']);
 const iconButton = 'grid h-11 w-11 shrink-0 place-items-center rounded-xl text-quantum-fgMuted hover:bg-quantum-bgSecondary hover:text-quantum-fg focus-visible:outline focus-visible:outline-2 focus-visible:outline-quantum-accent';
 
-export default function BillsPage({ uid, accounts, creditCards, transactions, onOpenCards, debtSources, initialView = 'mes', onLeave }: Props) {
+export default function BillsPage({ uid, accounts, creditCards, transactions, onOpenCards, onOpenDebts, debtSources, initialView = 'mes', onLeave }: Props) {
   const { bills, loading, failed, refresh, pay, undo } = useBills(uid);
   const { recurringTasks, loading: tasksLoading, error: tasksError, addRecurring, updateRecurring, removeRecurring } = useRecurring(uid);
   const [view, setView] = useState<View>(initialView);
@@ -59,6 +62,7 @@ export default function BillsPage({ uid, accounts, creditCards, transactions, on
   const { categories } = useCategories(uid);
   const [sheet, setSheet] = useState<Sheet>(null);
   const [busy, setBusy] = useState('');
+  const [hidden, setHidden] = useState<string[]>(readHidden);
   const today = todayLocalISO();
   const groups = useMemo(() => groupBills(bills), [bills]);
   const payingAccounts = useMemo(() => accounts.filter(a => PAYING_ACCOUNTS.has(a.type)), [accounts]);
@@ -66,6 +70,9 @@ export default function BillsPage({ uid, accounts, creditCards, transactions, on
     () => categories.filter(c => c.isActive && c.type !== 'entrada').map(c => c.name), [categories]);
   const activeCards = useMemo(() => creditCards.filter(c => c.active), [creditCards]);
   const close = () => setSheet(null);
+
+  // As outras partes da tela também ocultam contas: relê ao voltar para Este mês.
+  useEffect(() => { if (view === 'mes') setHidden(readHidden()); }, [view]);
 
   const run = async (key: string, action: () => Promise<void>, done: string) => {
     setBusy(key);
@@ -168,6 +175,11 @@ export default function BillsPage({ uid, accounts, creditCards, transactions, on
           <span>Não foi possível atualizar as contas. A lista pode estar incompleta.</span>
           <button type="button" onClick={() => { void refresh(); }} className={moduleSecondaryButton}>Tentar de novo</button>
         </div>
+      )}
+
+      {view === 'mes' && (
+        <BillSuggestions uid={uid} sources={debtSources} accounts={accounts} hidden={hidden} onHidden={setHidden}
+          onChanged={refresh} onOpenDebts={onOpenDebts} />
       )}
 
       {view === 'mes' && (loading ? <ModuleLoading label="Carregando contas" /> : (

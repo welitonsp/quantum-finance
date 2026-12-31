@@ -1,0 +1,60 @@
+/**
+ * Contas que se repetem no extrato e ninguém cadastrou. Puro e só leitura: quem
+ * cadastra é a pessoa, pela pergunta em Hoje e em Contas a pagar.
+ */
+import type { Debt } from '../../hooks/useDebts';
+import { debtInstallment, installmentTolerance } from '../../lib/debtMath';
+import { catalogCategory } from '../../shared/data/categoryCatalog';
+import type { RecurringTask, Transaction } from '../../shared/types/transaction';
+import { detectRecurringBills, isBillTracked, type DetectedBill } from '../recurring/detectedBills';
+
+export interface UnregisteredInput {
+  today: string;
+  tasks: readonly RecurringTask[];
+  /** Dívidas ativas com saldo. */
+  debts: readonly Debt[];
+  transactions: readonly Transaction[];
+  hiddenKeys: readonly string[];
+}
+
+export interface UnregisteredBill {
+  bill: DetectedBill;
+  /** Dívida cuja parcela tem este valor: o pagamento já está em Dívidas. */
+  paidDebt: Debt | undefined;
+}
+
+const FIXED_SLACK_CENTS = 100;
+
+export function unregisteredBills({ today, tasks, debts, transactions, hiddenKeys }: UnregisteredInput): UnregisteredBill[] {
+  const hidden = new Set(hiddenKeys);
+  const bills = detectRecurringBills(transactions.filter(tx => !tx.cardId && !tx.installmentGroupId), today).bills
+    .filter(bill => !bill.cardInvoice && !hidden.has(bill.key) && !isBillTracked(bill, tasks));
+  // Cada dívida fica só com o pagamento de valor mais próximo da parcela: uma conta
+  // de R$ 240 não some por causa de uma parcela de R$ 250.
+  const paidDebts = new Map<string, Debt>();
+  for (const debt of debts) {
+    const expected = debtInstallment(debt).totalCents;
+    if (expected <= 0) continue;
+    // Valor combinado não varia; as outras parcelas mudam com juros, seguro e correção.
+    const slack = debt.fixedPaymentCents ? FIXED_SLACK_CENTS : installmentTolerance(expected);
+    const gap = (bill: DetectedBill) => Math.abs(expected - bill.typicalCents);
+    const [closest] = bills.filter(b => !paidDebts.has(b.key) && gap(b) <= slack).sort((a, b) => gap(a) - gap(b));
+    if (closest) paidDebts.set(closest.key, debt);
+  }
+  return bills.map(bill => ({ bill, paidDebt: paidDebts.get(bill.key) }));
+}
+
+/** Pagamento de fatura (inclusive de cartão que não está no app) não vira conta. */
+const isInvoiceCategory = (category: string) => /^fatura\b/i.test(category) || catalogCategory(category)?.group === 'cartao';
+
+/**
+ * As que valem uma pergunta: valor parecido todo mês, fora parcelas de dívida,
+ * faturas e as que a pessoa adiou. As maiores primeiro.
+ */
+export function billsToAsk(input: UnregisteredInput, askLater: Readonly<Record<string, string>>): DetectedBill[] {
+  return unregisteredBills(input)
+    .filter(({ bill, paidDebt }) => !paidDebt && bill.steady && !isInvoiceCategory(bill.category)
+      && !((askLater[bill.key] ?? '') > input.today))
+    .map(({ bill }) => bill)
+    .sort((a, b) => b.typicalCents - a.typicalCents || a.key.localeCompare(b.key));
+}

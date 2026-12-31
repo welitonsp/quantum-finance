@@ -5,18 +5,22 @@ import { DebtBar, debtBasis, DebtLegend, monthName } from './DebtBreakdown';
 import { OverdueBillsNotice } from './OverdueBillsNotice';
 import { useBills } from './useBills';
 import { useMonthlyDebts, type DebtSources } from './useMonthlyDebts';
+import { BillSuggestions } from './BillSuggestions';
+import type { Account } from '../../shared/types/transaction';
 
 interface Props {
   uid: string;
   sources?: DebtSources;
+  accounts: Account[];
   onOpen: () => void;
   onOpenMonths: () => void;
+  onOpenDebts: () => void;
 }
 
 /** Tela Hoje: contas atrasadas e quanto a pessoa já deve no mês. */
-export function HomeBills({ uid, sources, onOpen, onOpenMonths }: Props) {
-  const { bills, loading, failed } = useBills(uid);
-  const [hidden] = useState(readHidden);
+export function HomeBills({ uid, sources, accounts, onOpen, onOpenMonths, onOpenDebts }: Props) {
+  const { bills, loading, failed, refresh } = useBills(uid);
+  const [hidden, setHidden] = useState(readHidden);
   const { status, debts } = useMonthlyDebts(bills, loading, failed, sources, hidden);
   const month = debts?.months.find(m => m.month === debts.focusMonth);
   const current = debts?.months[0];
@@ -25,6 +29,10 @@ export function HomeBills({ uid, sources, onOpen, onOpenMonths }: Props) {
   return (
     <>
       <OverdueBillsNotice bills={bills} onOpen={onOpen} />
+      {sources && (
+        <BillSuggestions uid={uid} sources={sources} accounts={accounts} hidden={hidden} onHidden={setHidden}
+          onChanged={refresh} onOpenDebts={onOpenDebts} />
+      )}
       {status === 'unavailable' && (
         <p role="status" className="rounded-xl border border-quantum-border bg-quantum-card p-4 text-sm text-quantum-fgMuted">
           Não foi possível somar quanto você deve no mês, porque parte dos dados não carregou.

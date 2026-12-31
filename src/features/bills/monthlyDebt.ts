@@ -10,7 +10,7 @@
  *   cartão ou se tem o valor da parcela de uma dívida (o Pix que paga o financiamento).
  */
 import type { Debt } from '../../hooks/useDebts';
-import { calcRemainingAfterPaymentCents, debtInstallment, installmentTolerance } from '../../lib/debtMath';
+import { calcRemainingAfterPaymentCents, debtInstallment } from '../../lib/debtMath';
 import { upcomingInvoices } from '../../lib/cardInstallments';
 import { invoiceCompetenciaForDate, invoiceDueDateISO } from '../../lib/cardProjection';
 import { isRecurringIncome, recurringCents } from '../../lib/recurringSummary';
@@ -18,10 +18,10 @@ import { todayLocalISO } from '../../shared/lib/txDate';
 import type { Centavos } from '../../shared/types/money';
 import type { CreditCard, RecurringTask, Transaction } from '../../shared/types/transaction';
 import { getTransactionAbsCentavos, isExpense } from '../../utils/transactionUtils';
-import { detectRecurringBills, isBillTracked } from '../recurring/detectedBills';
 import { isPayrollLoanDebt } from '../remuneracao/payrollLoans';
 import { scheduledDueDate } from '../simulation/recurringDueDate';
 import type { Bill, BillStatus } from './bills';
+import { unregisteredBills } from './billSuggestions';
 
 /** 'prevista' = achada no extrato, ainda não cadastrada: é estimativa. */
 export type DebtGroup = 'cartao' | 'divida' | 'fixa' | 'prevista';
@@ -198,14 +198,7 @@ export function buildMonthlyDebts(input: MonthlyDebtInput): MonthlyDebts {
 
   // 6. O que se repete no extrato e ninguém cadastrou: escola, energia, água.
   const sameAsDebt: MonthlyDebts['sameAsDebt'] = [];
-  const hidden = new Set(input.hiddenKeys ?? []);
-  const detected = detectRecurringBills(transactions.filter(tx => !tx.cardId && !tx.installmentGroupId), today);
-  for (const bill of detected.bills) {
-    if (bill.cardInvoice || hidden.has(bill.key) || isBillTracked(bill, tasks)) continue;
-    const paidDebt = debts.find(d => {
-      const expected = debtInstallment(d).totalCents;
-      return expected > 0 && Math.abs(expected - bill.typicalCents) <= installmentTolerance(expected);
-    });
+  for (const { bill, paidDebt } of unregisteredBills({ today, tasks, debts, transactions, hiddenKeys: input.hiddenKeys ?? [] })) {
     if (paidDebt) { sameAsDebt.push({ label: bill.label, debtName: paidDebt.name }); continue; }
     for (const month of months) {
       const paid = month === thisMonth && bill.status === 'paid';
