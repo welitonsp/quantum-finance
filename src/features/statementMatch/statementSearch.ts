@@ -51,18 +51,49 @@ export function amountRange(text: string): [number, number] | null {
   }
 }
 
+/** Esperas entre as conferências de `areSaved`: cerca de 10 segundos ao todo. */
+const SAVED_RETRY_MS = [300, 700, 1_500, 3_000, 5_000];
+
+/**
+ * Os lançamentos estão no banco com esta data e este valor? A edição na tela vai
+ * para uma fila e pode falhar ou voltar atrás; quem abate dívida espera por aqui.
+ */
+export async function areSaved(payments: readonly Pick<PaymentCandidate, 'id' | 'date' | 'valueCents'>[]): Promise<boolean> {
+  let waiting = [...payments];
+  for (let attempt = 0; ; attempt += 1) {
+    const saved = new Set<string>();
+    for (let from = 0; from < waiting.length; from += SEARCH_LIMIT) {
+      const page = waiting.slice(from, from + SEARCH_LIMIT);
+      const { data, error } = await getSupabase().from('transactions').select('id, date, value_cents')
+        .in('id', page.map(p => p.id)).eq('type', 'saida').is('deleted_at', null);
+      if (error) throw checkFailed(error);
+      const rows = new Map(((data ?? []) as { id: string; date: string; value_cents: number | string }[]).map(r => [r.id, r]));
+      for (const p of page) {
+        const row = rows.get(p.id);
+        if (row && row.date === p.date && centsFromBigint(row.value_cents) === p.valueCents) saved.add(p.id);
+      }
+    }
+    waiting = waiting.filter(p => !saved.has(p.id));
+    const wait = SAVED_RETRY_MS[attempt];
+    if (waiting.length === 0) return true;
+    if (wait === undefined) return false;
+    await new Promise(resolve => { setTimeout(resolve, wait); });
+  }
+}
+
 /**
  * Saídas entre duas datas que ainda não pagaram nada, as mais recentes primeiro.
  * `text` filtra por nome ou por valor. Compra no cartão fica de fora: quem paga é
- * a fatura. Só lê; quem escolhe é a pessoa.
+ * a fatura. `minCents` deixa só as de valor igual ou maior. Só lê; quem escolhe é a pessoa.
  */
-export async function searchStatement({ from, until, text = '' }: { from: string; until: string; text?: string }): Promise<PaymentCandidate[]> {
+export async function searchStatement({ from, until, text = '', minCents }: { from: string; until: string; text?: string; minCents?: number }): Promise<PaymentCandidate[]> {
   const words = normalizeText(text);
   const range = amountRange(text.trim());
   let query = getSupabase().from('transactions')
     .select('id, description, date, value_cents')
     .eq('type', 'saida').is('deleted_at', null).is('card_id', null).is('paid_invoice_month', null).is('split_group_id', null)
     .gte('date', from).lte('date', until);
+  if (minCents !== undefined) query = query.gte('value_cents', minCents);
   if (range) query = query.gte('value_cents', range[0]).lte('value_cents', range[1]);
   // `ilike` diferencia acento: a letra que pode ter um vira `_`, e o filtro abaixo confere o nome.
   else if (words) query = query.ilike('description', `%${words.replace(/[AEIOUCN ]/g, '_')}%`);

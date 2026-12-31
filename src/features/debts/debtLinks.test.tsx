@@ -5,9 +5,11 @@ import type { Debt } from '../../hooks/useDebts';
 import type { Centavos } from '../../shared/types/money';
 import type { Transaction } from '../../shared/types/transaction';
 
-const m = vi.hoisted(() => ({ register: vi.fn(), undo: vi.fn(), used: vi.fn(), from: vi.fn(), toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn(), loading: vi.fn(), dismiss: vi.fn() }) }));
+const m = vi.hoisted(() => ({ register: vi.fn(), undo: vi.fn(), used: vi.fn(), saved: vi.fn(), search: vi.fn(), from: vi.fn(), toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn(), loading: vi.fn(), dismiss: vi.fn() }) }));
 vi.mock('./debtPayments', async (importOriginal) => ({ ...await importOriginal<typeof import('./debtPayments')>(), registerDebtPayment: m.register, undoDebtPayment: m.undo }));
-vi.mock('../statementMatch/statementSearch', () => ({ usedTransactionIds: m.used }));
+vi.mock('../statementMatch/statementSearch', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../statementMatch/statementSearch')>(), usedTransactionIds: m.used, areSaved: m.saved, searchStatement: m.search,
+}));
 vi.mock('../../shared/api/supabase/client', () => ({ getSupabase: () => ({ from: m.from }) }));
 vi.mock('../../shared/lib/firebaseErrorHandling', () => ({ logSanitizedFirebaseError: vi.fn() }));
 vi.mock('react-hot-toast', () => ({ default: m.toast }));
@@ -15,6 +17,9 @@ vi.mock('react-hot-toast', () => ({ default: m.toast }));
 import { DebtLinkField, linkPaymentsAndNotify } from './DebtLinkField';
 import { asDebtPayment, linkBlocker, linkableDebts, linkPaymentsToDebt } from './debtLinks';
 import { DebtPaymentError } from './debtPayments';
+import { saveDismissed } from './dismissedPayments';
+import { shiftDays } from '../statementMatch/statementSearch';
+import { todayLocalISO } from '../../shared/lib/txDate';
 
 const debt = (over: Partial<Debt> = {}): Debt => ({
   id: 'd1', uid: 'u1', name: 'Empréstimo Fulana', creditor: 'Fulana', totalCents: 100_000 as Centavos, remainingCents: 100_000 as Centavos,
@@ -34,6 +39,9 @@ const links = (debtRows: unknown[], billRows: unknown[] = []) => m.from.mockImpl
 beforeEach(() => {
   vi.clearAllMocks();
   m.used.mockReset().mockResolvedValue(new Set());
+  m.saved.mockReset().mockResolvedValue(true);
+  m.search.mockReset().mockResolvedValue([]);
+  localStorage.clear();
   m.undo.mockReset().mockResolvedValue({});
   let left = 100_000;
   let paid = 0;
@@ -89,6 +97,41 @@ describe('linkPaymentsToDebt', () => {
       .mockRejectedValueOnce(new DebtPaymentError('duplicate', 'Esse lançamento já abateu uma dívida.'));
     const outcome = await linkPaymentsToDebt('u1', debt(), [pay('a', '2026-07-10'), pay('b', '2026-08-10')]);
     expect(outcome).toMatchObject({ paymentIds: ['p1'], error: 'Esse lançamento já abateu uma dívida.' });
+  });
+});
+
+describe('antes de abater', () => {
+  const comJuros = debt({ interestRate: 0.02, installments: 4, fixedPaymentCents: null, createdAt: '2020-01-01T12:00:00Z', startDate: '2020-01-01' });
+  const day = (ago: number) => shiftDays(todayLocalISO(), -ago);
+  const antigo = { ...pay('antigo', day(40), 26_262), description: 'EMPRESTIMO FULANA' };
+
+  it('edição que não chegou ao banco não abate nada', async () => {
+    m.saved.mockResolvedValue(false);
+    const outcome = await linkPaymentsToDebt('u1', debt(), [pay('a', '2026-07-10')]);
+    expect(m.register).not.toHaveBeenCalled();
+    expect(outcome).toMatchObject({ paymentIds: [], error: expect.stringContaining('ainda não chegou ao banco') });
+  });
+
+  it('com juros, espera o pagamento mais antigo que ficou de fora', async () => {
+    m.search.mockResolvedValue([antigo]);
+    const outcome = await linkPaymentsToDebt('u1', comJuros, [pay('novo', day(10), 26_262)]);
+    expect(m.register).not.toHaveBeenCalled();
+    expect(outcome.error).toContain('EMPRESTIMO FULANA');
+  });
+
+  it('escolhido junto, entra primeiro; ignorado ou de outra dívida não segura', async () => {
+    m.search.mockResolvedValue([antigo]);
+    expect((await linkPaymentsToDebt('u1', comJuros, [pay('novo', day(10), 26_262), antigo])).paymentIds).toEqual(['p-antigo', 'p-novo']);
+    m.search.mockResolvedValue([{ ...antigo, description: 'MERCADO' }]);
+    expect((await linkPaymentsToDebt('u1', comJuros, [pay('n2', day(10), 26_262)])).error).toBeNull();
+    m.search.mockResolvedValue([antigo]);
+    saveDismissed('u1', new Set(['antigo']));
+    expect((await linkPaymentsToDebt('u1', comJuros, [pay('n3', day(10), 26_262)])).error).toBeNull();
+  });
+
+  it('sem juros a ordem não muda o saldo: nem procura', async () => {
+    await linkPaymentsToDebt('u1', debt(), [pay('a', '2026-07-10')]);
+    expect(m.search).not.toHaveBeenCalled();
   });
 });
 

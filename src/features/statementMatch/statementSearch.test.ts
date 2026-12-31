@@ -1,10 +1,11 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { from } = vi.hoisted(() => ({ from: vi.fn() }));
 vi.mock('../../shared/api/supabase/client', () => ({ getSupabase: () => ({ from }) }));
 vi.mock('../../shared/lib/firebaseErrorHandling', () => ({ logSanitizedFirebaseError: vi.fn() }));
 
-import { amountRange, searchStatement } from './statementSearch';
+import type { Centavos } from '../../shared/types/money';
+import { amountRange, areSaved, searchStatement } from './statementSearch';
 
 const calls: [string, ...unknown[]][] = [];
 function answers(tables: Record<string, { data: unknown; error: unknown }>) {
@@ -51,5 +52,32 @@ describe('searchStatement', () => {
   it('falha de leitura é erro, nunca lista vazia', async () => {
     answers({ transactions: { data: null, error: { message: 'x' } } });
     await expect(searchStatement(period)).rejects.toThrow('Não foi possível conferir');
+  });
+});
+
+describe('areSaved', () => {
+  const payment = { id: 'a', date: '2026-12-19', valueCents: 50_000 as Centavos };
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); });
+
+  it('espera a edição chegar ao banco', async () => {
+    answers({ transactions: { data: [row('a', 'PIX', 40_000)], error: null } });
+    const result = areSaved([payment]);
+    await vi.advanceTimersByTimeAsync(300);
+    answers({ transactions: { data: [row('a', 'PIX')], error: null } });
+    await vi.advanceTimersByTimeAsync(700);
+    expect(await result).toBe(true);
+  });
+
+  it('valor diferente até o fim, ou lançamento apagado, é não', async () => {
+    answers({ transactions: { data: [], error: null } });
+    const result = areSaved([payment]);
+    await vi.advanceTimersByTimeAsync(11_000);
+    expect(await result).toBe(false);
+  });
+
+  it('falha de leitura é erro', async () => {
+    answers({ transactions: { data: null, error: { message: 'x' } } });
+    await expect(areSaved([payment])).rejects.toThrow('Não foi possível conferir');
   });
 });

@@ -3,16 +3,20 @@
 // sugestão automática (importPaymentPlan); aqui nada é gravado sem um toque.
 import type { Debt } from '../../hooks/useDebts';
 import { getSupabase } from '../../shared/api/supabase/client';
-import { fixedInstallmentsLeft } from '../../lib/debtMath';
+import { fixedInstallmentsLeft, installmentTolerance } from '../../lib/debtMath';
 import { logSanitizedFirebaseError } from '../../shared/lib/firebaseErrorHandling';
 import { todayLocalISO } from '../../shared/lib/txDate';
 import { formatBRL, type Centavos } from '../../shared/types/money';
 import type { Transaction } from '../../shared/types/transaction';
 import { getTransactionAbsCentavos, isExpenseTx, isInvoicePayment } from '../../utils/transactionUtils';
 import { isPayrollLoanDebt } from '../remuneracao/payrollLoans';
-import { usedTransactionIds, type PaymentCandidate } from '../statementMatch/statementSearch';
-import { debtRegisteredOn, importPaymentPlan } from './debtPaymentMatch';
+import { areSaved, searchStatement, shiftDays, usedTransactionIds, type PaymentCandidate } from '../statementMatch/statementSearch';
+import { debtRegisteredOn, expectedInstallmentCents, importPaymentPlan, scoreMatch } from './debtPaymentMatch';
+import { readDismissed } from './dismissedPayments';
 import { DebtPaymentError, paidOnLabel, registerDebtPayment, type DebtPaymentResult, type RegisterDebtPaymentInput } from './debtPayments';
+
+/** Quantos dias para trás se procura pagamento no extrato: o mesmo das sugestões. */
+export const SEARCH_DAYS = 90;
 
 export type LinkablePayment = Pick<PaymentCandidate, 'id' | 'date' | 'valueCents'>;
 
@@ -63,6 +67,29 @@ export function transactionPayment(debt: Debt, payment: LinkablePayment): Regist
   };
 }
 
+/**
+ * Parcelas desta dívida que estão no extrato até `until` e ainda não abateram nada.
+ * Com juros, os de cada mês saem do saldo daquele mês: o mais antigo entra antes.
+ * Sem juros a ordem não muda o saldo. O que a pessoa mandou ignorar não conta.
+ */
+export async function pendingPayments(uid: string, debt: Debt, until: string): Promise<PaymentCandidate[]> {
+  const expected = expectedInstallmentCents(debt);
+  if (!(debt.interestRate > 0) || expected === null) return [];
+  const oldest = shiftDays(todayLocalISO(), -SEARCH_DAYS);
+  const since = [debtRegisteredOn(debt), debt.startDate, oldest].reduce((a, b) => (b > a ? b : a));
+  if (since > until) return [];
+  // Menos que a parcela só entra à mão, então não segura os outros.
+  const rows = await searchStatement({ from: since, until, minCents: expected - installmentTolerance(expected) });
+  const dismissed = readDismissed(uid);
+  return rows.filter(r => !dismissed.has(r.id) && scoreMatch(r.description, r.valueCents, debt) > 0);
+}
+
+/** Por que este pagamento precisa esperar um mais antigo; null quando é a vez dele. */
+export function waitsOlder(pending: readonly PaymentCandidate[], payment: LinkablePayment): string | null {
+  const older = pending.filter(p => p.id !== payment.id && p.date < payment.date).sort((a, b) => a.date.localeCompare(b.date))[0];
+  return older ? `Abata antes o pagamento mais antigo desta dívida: ${older.description}, de ${paidOnLabel(older.date)}. Os juros seguem a ordem dos meses. Se ele não é desta dívida, toque em Ignorar na sugestão em Dívidas.` : null;
+}
+
 /** A dívida depois do pagamento, com o que o banco devolveu: o próximo abate parte daqui. */
 function afterPayment(debt: Debt, result: DebtPaymentResult): Debt {
   return {
@@ -92,9 +119,19 @@ export async function linkPaymentsToDebt(uid: string, debt: Debt, payments: read
   const outcome: LinkOutcome = { paymentIds: [], abatedCents: 0 as Centavos, skipped: 0, settled: false, error: null };
   let current = debt;
   try {
-    const used = await usedTransactionIds(payments.map(p => p.id));
-    for (const payment of [...payments].sort((a, b) => a.date.localeCompare(b.date))) {
+    if (!await areSaved(payments)) {
+      outcome.error = 'A mudança no lançamento ainda não chegou ao banco. Confira o lançamento e escolha a dívida de novo.';
+      return outcome;
+    }
+    const ordered = [...payments].sort((a, b) => a.date.localeCompare(b.date));
+    const used = await usedTransactionIds(ordered.map(p => p.id));
+    const last = ordered[ordered.length - 1];
+    const chosen = new Set(ordered.map(p => p.id));
+    const pending = last ? (await pendingPayments(uid, debt, last.date)).filter(p => !chosen.has(p.id)) : [];
+    for (const payment of ordered) {
       if (used.has(payment.id) || !current.active || current.remainingCents <= 0 || linkBlocker(current, payment)) { outcome.skipped += 1; continue; }
+      const wait = waitsOlder(pending, payment);
+      if (wait) { outcome.error = wait; break; }
       const result = await registerDebtPayment(uid, transactionPayment(current, payment));
       outcome.paymentIds.push(result.paymentId);
       outcome.abatedCents = (outcome.abatedCents + result.appliedCents) as Centavos;

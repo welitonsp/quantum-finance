@@ -6,12 +6,9 @@ import { DebtDialog, DebtField, DialogActions } from './DebtDialog';
 import { debtInstallment } from '../../lib/debtMath';
 import { StatementPicker, type StatementChoice } from '../statementMatch/StatementPicker';
 import { searchStatement, shiftDays, type PaymentCandidate } from '../statementMatch/statementSearch';
-import { linkBlocker, linkEffect, transactionPayment } from './debtLinks';
+import { SEARCH_DAYS, linkBlocker, linkEffect, pendingPayments, transactionPayment, waitsOlder } from './debtLinks';
 import { debtRegisteredOn, suggestForDebt } from './debtPaymentMatch';
 import { DebtPaymentError, paidOnLabel, type RegisterDebtPaymentInput } from './debtPayments';
-
-/** Quantos dias para trás a janela procura no extrato. */
-const SEARCH_DAYS = 90;
 
 /** O que a pessoa confirmou no modal. */
 export interface DebtPaymentInput {
@@ -95,6 +92,8 @@ export default function DebtPaymentModal({ debt, installment = false, onClose, o
     setError('');
     setSaving(true);
     try {
+      const wait = picked && waitsOlder(await pendingPayments(debt.uid, debt, picked.date), picked);
+      if (wait) { setError(wait); return; }
       await onConfirm(debt, payment);
       onClose();
     } catch (err) {

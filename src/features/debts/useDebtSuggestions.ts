@@ -5,32 +5,8 @@ import { todayLocalISO } from '../../shared/lib/txDate';
 import type { Transaction } from '../../shared/types/transaction';
 import { findDebtPaymentCandidates, importPaymentPlan, type DebtPaymentCandidate } from './debtPaymentMatch';
 import { transactionPayment } from './debtLinks';
+import { readDismissed, saveDismissed } from './dismissedPayments';
 import { DebtPaymentError, listLinkedTransactionIds, registerDebtPayment } from './debtPayments';
-
-const MAX_DISMISSED = 500;
-
-function dismissedKey(uid: string): string {
-  return `qf:dividas:sugestoes-ignoradas:${uid}`;
-}
-
-function readDismissed(uid: string): Set<string> {
-  try {
-    const raw = window.localStorage.getItem(dismissedKey(uid));
-    const list: unknown = raw ? JSON.parse(raw) : [];
-    return new Set(Array.isArray(list) ? list.filter((v): v is string => typeof v === 'string') : []);
-  } catch {
-    return new Set();
-  }
-}
-
-function saveDismissed(uid: string, ids: Set<string>): void {
-  try {
-    const list = Array.from(ids).slice(-MAX_DISMISSED);
-    window.localStorage.setItem(dismissedKey(uid), JSON.stringify(list));
-  } catch {
-    // sem armazenamento local: a sugestão volta na próxima visita, sem perda de dados
-  }
-}
 
 /** Uma sugestão pronta para a tela: a dívida escolhida e o que o toque faria. */
 export interface DebtSuggestion {

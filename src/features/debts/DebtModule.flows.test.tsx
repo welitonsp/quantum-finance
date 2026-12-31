@@ -359,6 +359,18 @@ describe('Controle de Dívidas — pagamento escolhido no extrato', () => {
     await waitFor(() => expect(register).toHaveBeenCalledWith('u1', payment('a', 49_505)));
   });
 
+  it('com juros, o pagamento mais antigo do extrato entra antes do mais novo', async () => {
+    hook.state.debts = [emprestimo()];
+    statement.mockResolvedValue([pix('tx1', 51_505)]);
+    render(<DebtModule uid="u1" />);
+    fireEvent.click(screen.getByTitle('Registrar pagamento'));
+    fireEvent.click(await screen.findByLabelText(/PIX TRANSF FULANA/));
+    statement.mockResolvedValue([{ ...pix('velho', 51_505, 'EMPRESTIMO FULANA'), date: '2000-01-10' }]);
+    fireEvent.click(screen.getByRole('button', { name: 'Registrar parcela' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Abata antes o pagamento mais antigo desta dívida: EMPRESTIMO FULANA');
+    expect(register).not.toHaveBeenCalled();
+  });
+
   it('valor menor que a parcela de uma dívida com juros não é abatido às cegas', async () => {
     hook.state.debts = [emprestimo()];
     statement.mockResolvedValue([pix('tx1', 10_000)]);
