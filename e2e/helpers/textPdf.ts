@@ -1,7 +1,7 @@
-/** PDF mínimo com textos em posições dadas (Helvetica, acentos em WinAnsi). */
+/** PDF mínimo com textos em posições dadas (Helvetica 6, para colunas próximas não se juntarem; acentos em WinAnsi). */
 export function textPdf(pages: readonly (readonly { text: string; x: number; y: number }[])[]): Buffer {
   const content = (cells: (typeof pages)[number]) => cells
-    .map(({ text, x, y }) => `BT /F1 8 Tf 1 0 0 1 ${x} ${y} Tm (${text.replace(/[\\()]/g, '\\$&')}) Tj ET`).join('\n') + '\n';
+    .map(({ text, x, y }) => `BT /F1 6 Tf 1 0 0 1 ${x} ${y} Tm (${text.replace(/[\\()]/g, '\\$&')}) Tj ET`).join('\n') + '\n';
   const kids = pages.map((_, i) => `${4 + i * 2} 0 R`).join(' ');
   const objects = [
     '<< /Type /Catalog /Pages 2 0 R >>',

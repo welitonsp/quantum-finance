@@ -42,7 +42,7 @@ const SAME = 3;
 const fail = (message = 'Não consegui conferir as contas deste documento. Use o PDF original da «Planilha de Evolução do Contrato», baixado do banco.'): never => {
   throw new LoanContractError(message);
 };
-const folded = (text: string) => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toUpperCase().replace(/\s+/g, ' ').trim();
+export const folded = (text: string) => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toUpperCase().replace(/\s+/g, ' ').trim();
 
 function isoDate(text: string | undefined): string {
   const m = DATE.exec(text ?? '');
@@ -67,7 +67,7 @@ function below(cells: readonly PdfCell[], label: string, pattern: RegExp): strin
 export function parseLoanContract(pages: readonly (readonly PdfCell[])[]): LoanContract {
   const [first = []] = pages;
   if (!first.some(c => folded(c.text) === 'PLANILHA DE EVOLUCAO DO CONTRATO')) {
-    fail('Este PDF não é a «Planilha de Evolução do Contrato» da Caixa.');
+    fail('Este PDF não é a «Planilha de Evolução do Contrato» nem o «Demonstrativo de Evolução - Habitação» da Caixa.');
   }
   if (!/PRICE/i.test(below(first, 'SISTEMA DE AMORTIZACAO', /\p{L}{3}/u))) {
     fail('Por enquanto só leio contratos com parcela fixa (tabela Price).');

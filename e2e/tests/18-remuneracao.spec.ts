@@ -1,4 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
+import { fakeHousing } from '../../src/features/debts/housingStatement.fixture';
 import { fakeContract } from '../../src/features/debts/loanContract.fixture';
 import { annualFixture } from '../helpers/annualFixture';
 import { expect, test } from '../helpers/app';
@@ -583,5 +584,24 @@ test('contrato do banco em PDF vira dívida com o saldo sem juros futuros', asyn
     await page.setViewportSize({ width, height: 900 });
     expect(await again.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
     if (process.env.QF_SHOTS) await page.screenshot({ path: `${process.env.QF_SHOTS}/contrato-${name}.png` });
+  }
+});
+
+test('demonstrativo da casa mostra os números do banco e pede o cadastro quando falta', async ({ page, account }) => {
+  await account.seedAccount('Conta Teste');
+  await page.goto('/#/debts');
+  await dismissOnboardingIfPresent(page);
+  await page.getByRole('button', { name: 'Ler contrato' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Ler contrato do banco' });
+  await dialog.getByLabel(/Demonstrativo de Evolução/).setInputFiles({
+    name: 'casa.pdf', mimeType: 'application/pdf', buffer: textPdf(fakeHousing({ asOf: new Date().toISOString().slice(0, 10) })),
+  });
+  await expect(dialog).toContainText('60.000,00');
+  await expect(dialog).toContainText('40 de 100');
+  await expect(dialog).toContainText('Nenhum financiamento em Dívidas tem 100 parcelas');
+  for (const [name, width] of [['celular', 390], ['notebook', 1366], ['computador', 1920]] as const) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await dialog.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
+    if (process.env.QF_SHOTS) await page.screenshot({ path: `${process.env.QF_SHOTS}/casa-${name}.png` });
   }
 });
