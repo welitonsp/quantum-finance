@@ -71,7 +71,7 @@ export function TransactionList({
   onSearchFullHistory,
 }: TransactionListProps) {
   return (
-    <div ref={listRef} className="flex-1 overflow-y-auto p-4 md:p-5 space-y-3 custom-scrollbar">
+    <div ref={listRef} className="flex-1 overflow-y-auto px-4 pb-4 pt-1 md:px-5 md:pb-5 space-y-2 custom-scrollbar">
       <h2 className="sr-only">Lançamentos</h2>
       {filtered.length === 0 ? (
         <div role="status" className="flex flex-col items-center justify-center py-20 gap-4 text-center">

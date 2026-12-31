@@ -608,6 +608,7 @@ export default function TransactionsManager({
         allFilteredSelected={allFilteredSelected}
         someSelected={someSelected}
         filterCat={filterCat}
+        filterActive={activeFilters.length > 0}
         onSelectAll={selectAll}
         onClearSelected={clearSelected}
         onSelectByType={selectByType}

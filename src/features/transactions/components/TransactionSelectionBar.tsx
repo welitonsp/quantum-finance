@@ -9,6 +9,8 @@ interface TransactionSelectionBarProps {
   allFilteredSelected: boolean;
   someSelected: boolean;
   filterCat: string;
+  /** No celular, sem filtro e sem nada marcado, a barra sai para a lista subir. */
+  filterActive: boolean;
   onSelectAll: () => void;
   onClearSelected: () => void;
   onSelectByType: (type: 'entrada' | 'saida') => void;
@@ -21,13 +23,14 @@ export function TransactionSelectionBar({
   allFilteredSelected,
   someSelected,
   filterCat,
+  filterActive,
   onSelectAll,
   onClearSelected,
   onSelectByType,
   onSelectByCategory,
 }: TransactionSelectionBarProps) {
   return (
-    <div className="flex items-center gap-3 px-4 md:px-5 py-3 bg-quantum-bg/20 border-b border-quantum-border text-xs flex-wrap gap-y-1.5">
+    <div className={`${filterActive || someSelected || allFilteredSelected ? '' : 'max-sm:hidden '}flex items-center gap-3 px-4 md:px-5 py-1.5 bg-quantum-bg/20 border-b border-quantum-border text-xs flex-wrap gap-y-1.5`}>
       <button
         onClick={allFilteredSelected ? onClearSelected : onSelectAll}
         aria-label={allFilteredSelected ? 'Desmarcar resultados' : 'Marcar todos os resultados'}

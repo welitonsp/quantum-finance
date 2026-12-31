@@ -2,7 +2,7 @@
 // para o menor. Escolher a categoria muda todos os lançamentos daquele pagador
 // que estão em Diversos e cria a regra para os próximos (Monarch e Copilot
 // fazem a revisão assim). Desfazer volta as categorias e tira a regra criada.
-import { useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Check, Tags, Undo2 } from 'lucide-react';
 import type { Transaction } from '../../../shared/types/transaction';
 import type { UserCategoryRule } from '../../../hooks/useCategoryRules';
@@ -12,7 +12,7 @@ import { fitsType } from '../../../utils/userCategoryRules';
 import { categoryTypeLookup } from '../../../utils/categoryDirection';
 import type { CategoryType } from '../../../shared/schemas/categorySchemas';
 import { FALLBACK_CATEGORY } from '../../../utils/aiCategorize';
-import { ModuleSection, modulePrimaryButton, moduleSecondaryButton } from '../../../shared/components/ui/ModuleLayout';
+import { ModuleSection, moduleCard, modulePrimaryButton, moduleSecondaryButton } from '../../../shared/components/ui/ModuleLayout';
 import { diversosQueue, type DiversosGroup } from './diversosQueue';
 
 const FIRST_ROWS = 3;
@@ -67,13 +67,20 @@ export default function DiversosReviewQueue({ transactions, categories, userRule
   );
 
   const [choices, setChoices] = useState<Record<string, string>>({});
+  // Recolhida ao entrar: a lista de lançamentos fica à vista e a fila abre com um toque.
+  const [open, setOpen] = useState(false);
+  // O botão troca de lugar: o foco do teclado vai junto.
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const toggled = useRef(false);
+  const toggle = (next: boolean) => { toggled.current = true; setOpen(next); };
+  useEffect(() => { if (toggled.current) toggleRef.current?.focus(); }, [open]);
   const [visible, setVisible] = useState(FIRST_ROWS);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [undoing, setUndoing] = useState(false);
   const [last, setLast] = useState<LastChange | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  if (queue.groups.length === 0 && !last) return null;
+  if (queue.groups.length === 0 && !(open && last)) return null;
 
   const rows = queue.groups.slice(0, visible);
   const hidden = queue.groups.length - rows.length;
@@ -109,14 +116,40 @@ export default function DiversosReviewQueue({ transactions, categories, userRule
 
   const count = last?.group.ids.length ?? 0;
 
+  if (!open) {
+    return (
+      <section
+        data-testid="diversos-review-queue"
+        aria-label="Revisar Diversos"
+        className={`${moduleCard} flex min-w-0 flex-1 basis-0 items-center gap-2 py-1.5 pl-3 pr-1.5 sm:basis-80 sm:gap-3 sm:pl-4`}
+      >
+        <Tags aria-hidden="true" className="h-4 w-4 shrink-0 text-blue-400 max-sm:hidden" />
+        <p className="min-w-0 flex-1 text-xs text-quantum-fgMuted sm:text-sm">
+          <span className="font-semibold text-quantum-fg"><span className="max-sm:sr-only">Revisar </span>Diversos</span>
+          {' · '}{queue.count}<span className="max-sm:sr-only"> {queue.count === 1 ? 'lançamento' : 'lançamentos'}</span>
+          <span className="hidden xl:inline"> de {plural(queue.groups.length, 'pagador', 'pagadores')}, {brl(queue.outCents)} em saídas</span>
+        </p>
+        <button type="button" aria-expanded={false} aria-label="Abrir Revisar Diversos" ref={toggleRef} onClick={() => toggle(true)} className={`${moduleSecondaryButton} min-h-11 shrink-0 px-3 text-sm`}>
+          Revisar
+        </button>
+      </section>
+    );
+  }
+
   return (
     <ModuleSection
       testId="diversos-review-queue"
+      className="order-last min-w-0 basis-full"
       icon={Tags}
       title={<span id={titleId}>Revisar Diversos</span>}
       description={queue.groups.length > 0
         ? `${plural(queue.groups.length, 'pagador', 'pagadores')} com ${plural(queue.count, 'lançamento', 'lançamentos')} em Diversos, ${brl(queue.outCents)} em saídas. A categoria vale para todos do pagador e para os próximos.`
         : 'Nada mais em Diversos.'}
+      actions={(
+        <button type="button" aria-expanded aria-label="Recolher Revisar Diversos" ref={toggleRef} onClick={() => toggle(false)} className={`${moduleSecondaryButton} min-h-11 px-3 text-sm`}>
+          Recolher
+        </button>
+      )}
     >
       {last && (
         <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-quantum-border bg-quantum-bg px-3 py-2 text-sm">

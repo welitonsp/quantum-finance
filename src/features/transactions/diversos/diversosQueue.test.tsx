@@ -77,6 +77,8 @@ describe('diversosQueue', () => {
   });
 });
 
+const openQueue = () => fireEvent.click(screen.getByRole('button', { name: 'Abrir Revisar Diversos' }));
+
 describe('DiversosReviewQueue', () => {
   it('não aparece quando nada está em Diversos', () => {
     render(<DiversosReviewQueue transactions={[tx('MERCADO', 100, { category: 'Alimentação' })]} categories={categories} onApply={vi.fn()} />);
@@ -88,6 +90,7 @@ describe('DiversosReviewQueue', () => {
     const onApply = vi.fn().mockResolvedValue({ ruleCreated: true });
     const onUndo = vi.fn().mockResolvedValue(undefined);
     render(<DiversosReviewQueue transactions={list} categories={categories} onApply={onApply} onUndo={onUndo} />);
+    openQueue();
 
     const [first] = screen.getAllByTestId('diversos-group');
     expect(within(first!).getByText('2 lançamentos · último em 10/03/2026')).toBeInTheDocument();
@@ -115,6 +118,7 @@ describe('DiversosReviewQueue', () => {
         onApply={vi.fn()}
       />,
     );
+    openQueue();
     const options = within(screen.getByLabelText(/Categoria para/)).getAllByRole('option').map(o => o.textContent);
     expect(options).toEqual(['Escolha a categoria', 'Salário']);
   });
@@ -122,14 +126,26 @@ describe('DiversosReviewQueue', () => {
   it('mostra um aviso quando a mudança falha', async () => {
     const onApply = vi.fn().mockRejectedValue(new Error('rede'));
     render(<DiversosReviewQueue transactions={[tx('LOJA FALHA', 100)]} categories={categories} onApply={onApply} />);
+    openQueue();
     fireEvent.change(screen.getByLabelText(/Categoria para/), { target: { value: 'Alimentação' } });
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Aplicar/ })); });
     expect(screen.getByRole('alert')).toHaveTextContent('Nada foi alterado');
   });
 
+  it('entra recolhida, com a quantidade, e abre e fecha com um toque', () => {
+    render(<DiversosReviewQueue transactions={[tx('LOJA ABACATE', 1_000)]} categories={categories} onApply={vi.fn()} />);
+    expect(screen.getByRole('region', { name: 'Revisar Diversos' })).toHaveTextContent('1 lançamento de 1 pagador');
+    expect(screen.queryByTestId('diversos-group')).not.toBeInTheDocument();
+    openQueue();
+    expect(screen.getByTestId('diversos-group')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Recolher Revisar Diversos' }));
+    expect(screen.queryByTestId('diversos-group')).not.toBeInTheDocument();
+  });
+
   it('mostra 3 pagadores e carrega mais sob pedido', () => {
     const list = Array.from({ length: 6 }, (_, i) => tx(`LOJA NUMERO ${'ABCDEF'[i]}`, 1_000 * (i + 1)));
     render(<DiversosReviewQueue transactions={list} categories={categories} onApply={vi.fn()} />);
+    openQueue();
     expect(screen.getAllByTestId('diversos-group')).toHaveLength(3);
     fireEvent.click(screen.getByRole('button', { name: 'Mostrar mais 3 de 3 pagadores' }));
     expect(screen.getAllByTestId('diversos-group')).toHaveLength(6);
@@ -158,6 +174,7 @@ describe('HistoryPage — Revisar Diversos', () => {
         {...extra}
       />,
     );
+    openQueue();
     return { ...utils, onBulkUpdate, onAddRule, onRemoveRule };
   }
 

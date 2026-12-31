@@ -52,7 +52,7 @@ test('no celular, recusa OFX misto e não duplica o CSV reimportado', async ({ p
   await page.getByRole('navigation', { name: 'Navegação principal' })
     .getByRole('button', { name: 'Movimentações', exact: true }).click();
   const main = page.getByRole('main');
-  const start = main.getByRole('region', { name: 'Conferência mensal' })
+  const start = main.getByRole('region', { name: 'Importar extrato' })
     .getByRole('button', { name: 'Importar arquivo de extrato', exact: true });
   const importDialog = page.getByRole('dialog', { name: 'Importar extrato' });
   const now = new Date();
@@ -111,7 +111,7 @@ test('confirma duas compras iguais sem FITID e separa extrato sobreposto sem gra
   await dismissOnboardingIfPresent(page);
   await page.getByRole('navigation', { name: 'Navegação principal' })
     .getByRole('button', { name: 'Movimentações', exact: true }).click();
-  const start = page.getByRole('main').getByRole('region', { name: 'Conferência mensal' })
+  const start = page.getByRole('main').getByRole('region', { name: 'Importar extrato' })
     .getByRole('button', { name: 'Importar arquivo de extrato', exact: true });
   const dialog = page.getByRole('dialog', { name: 'Importar extrato' });
   const now = new Date();

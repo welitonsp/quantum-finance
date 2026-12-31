@@ -51,6 +51,12 @@ function renderManager(transactions: Transaction[], pagination: { hasMoreTransac
   );
 }
 
+/** O filtro de conciliação fica no painel Filtros. */
+function filterUnreconciled() {
+  fireEvent.click(screen.getByRole('button', { name: 'Filtros avançados' }));
+  fireEvent.change(screen.getByLabelText('Filtrar por status de conciliação'), { target: { value: 'unreconciled' } });
+}
+
 describe('TransactionsManager: lista, busca e conciliação', () => {
   it('não mostra acumulado parcial, que se confunde com o saldo da conta', () => {
     renderManager([
@@ -138,7 +144,7 @@ describe('TransactionsManager: lista, busca e conciliação', () => {
       }),
     ]);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Importadas não conciliadas' }));
+    filterUnreconciled();
 
     expect(screen.getByText('CSV pendente')).toBeInTheDocument();
     expect(screen.queryByText('Manual pendente')).not.toBeInTheDocument();
@@ -149,7 +155,7 @@ describe('TransactionsManager: lista, busca e conciliação', () => {
   it('filtro Importadas nao conciliadas mantem base vazia estavel', () => {
     const { container } = renderManager([]);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Importadas não conciliadas' }));
+    filterUnreconciled();
 
     expect(screen.getByRole('status')).toBeInTheDocument();
     expect(container.textContent).not.toMatch(/NaN|Infinity/);
