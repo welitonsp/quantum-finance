@@ -1,3 +1,4 @@
+import type { Continuation, PurchaseReference } from './continuity';
 import { formatBRL as brl, type Centavos } from '../../shared/types/money';
 import { computeCashflowTimeline, firstNegativeDate } from '../../lib/cashflowTimeline';
 import { detectarTarifas } from '../../lib/antiTarifaEngine';
@@ -24,6 +25,8 @@ import type { SpendingPowerSnapshot } from '../ai-chat/spendingPowerAnswer';
 export interface Question {
   uid: string;
   topic: Topic;
+  follow?: Continuation | null;
+  onPurchase?: (reference: PurchaseReference) => void;
   text: string;
   period: string;
   context: DecisionContext;
@@ -65,7 +68,7 @@ export async function answer(q: Question, sources: Sources = records(q.uid,q.sig
         'Se esse valor for adicional e sair hoje, ' + balance(power.availableCents - scenario.monthly) +
         ' dos ' + brl(power.availableCents) + ' livres. Confira se algum custo já está nas contas do mês. O resultado de hoje não garante os meses seguintes.');
     }
-    case 'purchase': return purchaseAnswer(text,context,power,obligations);
+    case 'purchase': return purchaseAnswer(text,context,power,obligations,q.follow,q.onPurchase);
     case 'overview': {
       const lines: string[] = [];
       if (validPower(power)) lines.push('Hoje · ' + (power.availableCents < 0

@@ -3,6 +3,30 @@
 > Registra o **porquê** de escolhas técnicas relevantes. Regras ativas derivadas dessas decisões estão em `CLAUDE.md`. Cronologia de implementação em `docs/HISTORICO-FASES.md`.
 
 ---
+## Inteligência financeira compartilhada — 31/12/2026
+
+A pergunta do usuário define quais fontes consultar. Hoje, Copiloto e conversa compartilham o critério de prioridade de `src/features/intelligence/decisions.ts`. A conversa usa regras locais para as intenções reconhecidas e mantém o fluxo existente para as demais. Cada módulo continua responsável pelos seus cálculos.
+
+| Decisão | Fonte que prevalece | Como evitar um resultado enganoso |
+| --- | --- | --- |
+| Gastar hoje | Disponível do painel Hoje | Conferir saldo menos compromissos e fatura. Subtrair uma nova compra só uma vez. |
+| Chegar ao salário | Saldo de referência, Contas a pagar, data de Remuneração | Usar apenas vencimentos anteriores ao pagamento. Suspender se faltam baixas. |
+| Comparar parcelas | Simulador, fechamento do cartão, limites e vencimentos | Separar limite de renda. Só comparar o pico com cobertura de todos os meses. |
+| Reservar para metas ou simulação familiar | Planejamento e saldo disponível | Explicitar a hipótese de valor adicional. Nunca lançar uma simulação. |
+| Organizar o mercado | Orçamento, consumo líquido e listas abertas | Separar estimativa de gasto realizado. Manter notas fiscais fora da soma do extrato. |
+| Revisar o mês | Recorrências, movimentos e histórico sazonal | Manter alertas críticos no Hoje e um máximo de três itens. |
+| Projetar caixa | Timeline e Gêmeo Financeiro | Informar escopo e possíveis lacunas de dívidas. Nunca somar cenários sobrepostos. |
+| Avaliar patrimônio | Contas, bens, dívidas e faturas | Distinguir patrimônio de dinheiro disponível. Separar aportes do rendimento. |
+| Analisar renda | Folha, simulação de IR e etiquetas do extrato | Manter previsão tributária fora do caixa e distinguir MEI de benefícios pessoais. |
+
+### Limites e evolução
+
+- O contexto financeiro integrado é local. Consultas ao Supabase usam a sessão do titular sob demanda. Uma página truncada, uma falha ou uma fonte indisponível não pode ser interpretada como zero.
+- A simulação familiar fornece apenas o rótulo e o impacto mensal enquanto o resultado está visível e o chat aberto. Uma comparação de compra pode reter preço em centavos e referência do cartão para a próxima pergunta. Recalcular com as fontes atuais. Descartar ao mudar de escopo, fechar, limpar a memória ou trocar de assunto.
+- A interpretação local usa padrões em português. Novas perguntas devem ter testes de ambiguidade, de dados ausentes e de consistência com a origem. Para uma decisão que exija dados de vários módulos, testar pelo menos um caso de sobreposição de valores.
+- Uma sugestão precisa melhorar uma decisão concreta no fluxo existente. Quando os dados não sustentarem uma conclusão, explicar o que falta. Preservar a confirmação humana de qualquer alteração segundo o [fluxo de ações](AI_AGENT_CONFIRMED_MUTATION_FLOW.md).
+- As consultas locais dispensam geração de texto pelo provedor. Para respostas mediadas por modelo, seguir o [contrato de resposta](AI_RESPONSE_CONTRACT.md). O modelo não é fonte de valores financeiros.
+
 
 ## CI — Firebase Hosting Preview: por que CLI em vez de `action-hosting-deploy`
 

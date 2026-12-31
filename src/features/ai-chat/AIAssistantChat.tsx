@@ -1,3 +1,4 @@
+import { continuation, type PurchaseReference } from '../intelligence/continuity';
 import { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback } from 'react';
 import { X, Send, BrainCircuit, User, AlertTriangle, Mic, MicOff } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -109,6 +110,7 @@ export const AIAssistantChat = ({ uid = '', transactions, balances, historyCover
   const [isLoading,    setIsLoading]    = useState(false);
   const requestScope = useRef(0);
   const reading = useRef<AbortController | null>(null);
+  const lastPurchase = useRef<{ reference: PurchaseReference; version: number } | null>(null);
   const localSpendingFollowUp = useRef(false);
   // Limpa o estado antes de pintar o novo recorte, e invalida respostas em
   // trânsito ao fechar/desmontar o chat, trocar de conta ou perder cobertura.
@@ -124,6 +126,7 @@ export const AIAssistantChat = ({ uid = '', transactions, balances, historyCover
       reading.current = null;
       setIsLoading(false);
     }
+    lastPurchase.current = null;
     localSpendingFollowUp.current = false;
     setMessages(prev => prev.some(m => m.localSpending) ? prev.filter(m => !m.localSpending) : prev);
   }, [uid, period?.month, period?.year, historyCoverage, isOpen, spendingPower?.availableCents,
@@ -291,11 +294,14 @@ export const AIAssistantChat = ({ uid = '', transactions, balances, historyCover
 
     const spendingKind = spendingQuestionKind(userText, localSpendingFollowUp.current);
     // Folha salva: valores pessoais ficam no aparelho, fora da memória enviada à IA.
-    const candidate = decisionContext ? detectTopic(userText) : null;
+    const prior = lastPurchase.current;
+    const follow = decisionContext && prior?.version === purgeVersion ? continuation(userText,prior.reference) : null;
+    const candidate = follow ? 'purchase' : decisionContext ? detectTopic(userText) : null;
     const payrollQuestion = candidate !== 'payday' && PAYROLL_SAVE_ENABLED && isPayrollQuestion(userText);
     const taxQuestion = isTaxQuestion(userText);
     const topic = !taxQuestion && !payrollQuestion ? candidate : null;
     const staysLocal = spendingKind !== null || payrollQuestion || taxQuestion || topic !== null;
+    lastPurchase.current = null;
     localSpendingFollowUp.current = false;
     setInputMessage('');
     const newMessages: Message[] = [...messages, { role: 'user', text: userText, ...(staysLocal ? { localSpending: true } : {}) }];
@@ -404,6 +410,7 @@ export const AIAssistantChat = ({ uid = '', transactions, balances, historyCover
     if (topic && decisionContext) {
       const controller = new AbortController();
       reading.current = controller;
+      let reference: PurchaseReference | null = null;
       let response = unavailable;
       try {
         if (historyCoverage !== 'complete') response = HISTORY_NOTICES[historyNoticeKey(historyCoverage, loadingMore)];
@@ -411,6 +418,7 @@ export const AIAssistantChat = ({ uid = '', transactions, balances, historyCover
           const { answer } = await import('../intelligence/answer');
           if (!controller.signal.aborted && isCurrent()) {
             response = await answer({
+              follow, onPurchase: value => { reference = value; },
               uid, topic, text: userText, context: decisionContext, power: spendingPower, signal: controller.signal,
               period: period ? String(period.year) + '-' + String(period.month).padStart(2, '0') : decisionContext.today.slice(0,7),
             });
@@ -420,6 +428,7 @@ export const AIAssistantChat = ({ uid = '', transactions, balances, historyCover
       if (controller.signal.aborted || reading.current !== controller) return;
       reading.current = null;
       if (isCurrent()) {
+        if (reference) lastPurchase.current = { reference, version:purgeVersion };
         localSpendingFollowUp.current = topic === 'purchase';
         setMessages(prev => [...prev, { role: 'ai', localSpending: true, text: response }]);
       }

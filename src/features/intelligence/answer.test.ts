@@ -1,3 +1,4 @@
+import { continuation, type PurchaseReference } from './continuity';
 import { expect, it, vi } from 'vitest';
 import { answer, type Question } from './answer';
 import { detectTopic, priority, unavailable, type DecisionContext } from './decisions';
@@ -101,4 +102,21 @@ it('cruza só a simulação visível com o disponível',async()=>{
   const question = 'Como isso afeta meu saldo?';
   expect(await ask(question)).toContain('simulação aberta');
   expect(await ask(question,{scenario:{label:'Veículo',monthly:70000}})).toMatch(/faltam.*50,00/);
+});
+it('mantém preço e cartão na comparação e recalcula os vencimentos',async()=>{
+  const refs: PurchaseReference[] = [];
+  const onPurchase = (r:PurchaseReference) => { refs.push(r); };
+  const data = { cards:[card,{...card,id:'2',name:'Beta'}] };
+  await ask('Posso comprar por R$ 600 no Aurora em 3x?',data,{},{onPurchase});
+  expect(refs).toEqual([{amount:60000,cardId:'c'}]);
+  const ref = refs[0]!;
+  const again = (text:string) => answer({ uid:'u',topic:'purchase', text, follow:continuation(text,ref),
+    context:{...base,...data}, period:'2026-12', signal:new AbortController().signal,
+    power:{availableCents:cents(650),saldoCents:cents(650),pendingCommitmentsCents:cents(0),cardInvoiceCents:cents(0)} },
+    {...records('',new AbortController().signal),bills:async()=>[]});
+  expect(await again('E se eu parcelar em 6x?')).toMatch(/Aurora.*600,00.*6x.*100,00/);
+  expect(await again('E à vista?')).toMatch(/sobrariam.*50,00/);
+  for (const text of ['E em 6x de R$ 200?', 'registre em 6x','E em 6x com juros?','E se eu pagar R$ 450?'])
+    expect(continuation(text,ref)).toBeNull();
+  expect(continuation('E em 6x?',null)).toBeNull();
 });

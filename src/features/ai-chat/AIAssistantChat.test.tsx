@@ -658,6 +658,8 @@ it('cruza saldo e simulação na conversa sem enviar a pergunta nem propor lanç
   const { container,rerender } = render(<AIAssistantChat {...props} historyCoverage="complete" />);
   sendMessage(container,'Posso comprar por R$ 500 à vista?');
   expect(await screen.findByText(/sobrariam.*150,00/, {}, { timeout: 4000 })).toBeVisible();
+  sendMessage(container,'E se eu parcelar em 6x?');
+  expect(await screen.findByText(/Não há cartão ativo/)).toBeVisible();
   rerender(<AIAssistantChat {...props} historyCoverage="partial" />);
   expect(screen.queryByText(/sobrariam/)).toBeNull();
   sendMessage(container,'Posso comprar por R$ 500 à vista?');
