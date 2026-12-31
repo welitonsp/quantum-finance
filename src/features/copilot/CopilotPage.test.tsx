@@ -39,6 +39,20 @@ describe('Quantum Intelligence', () => {
     state.data.mockReset().mockReturnValue({ transactions: sample(), loading: false, error: null, hasMore: false, filtered: false });
   });
 
+  it('leva o aumento ao planejamento apenas com histórico completo e valores visíveis', async () => {
+    const reviewTasks = [{ id: '1', description: 'Despesa fictícia', category: 'Casa', active: true, value: 123, dueDay: 1 }];
+    const page = (hasMore: boolean) => <CopilotPage reviewTasks={reviewTasks} localData={{ ...state.data(), hasMore }}
+      onOpenChat={vi.fn()} aiGranted={false} aiLoading={false} />;
+    const { rerender } = render(page(true));
+    expect(screen.queryByText(/Conferir contrato/)).toBeNull();
+    rerender(page(false));
+    await userEvent.setup().click(screen.getByText(/Conferir contrato/));
+    expect(state.navigate).toHaveBeenCalledWith('planning');
+    state.privacy = true;
+    rerender(page(false));
+    expect(screen.queryByText(/Conferir contrato/)).toBeNull();
+  });
+
   it('renderiza a análise local sem consentimento e identifica a fonte comparável', async () => {
     const user = userEvent.setup();
     render(view());

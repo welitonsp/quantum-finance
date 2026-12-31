@@ -1,3 +1,5 @@
+import LifePlan from './LifePlan';
+import type { Asset } from '../../hooks/useAssets';
 import { Contracts } from './Prevention';
 import type { RecurringTask } from '../../shared/types/transaction';
 import { PageHeader } from '../../shared/components/ui/PageHeader';
@@ -23,13 +25,14 @@ import { toCentavos } from '../../shared/types/money';
 import type { Centavos } from '../../shared/types/money';
 
 interface Props {
+  assets?: Asset[];
   tasks?: RecurringTask[];
   available?: number | null;
   privateMode?: boolean;
   uid: string;
 }
 
-export default function PlanningPage({ uid, tasks = [], available = null, privateMode = false }: Props) {
+export default function PlanningPage({ uid, assets = [], tasks = [], available = null, privateMode = false }: Props) {
   const {
     transactions: rawTransactions, loading, error, hasMoreTransactions, isLoadingMore, loadMoreTransactions,
   } = useTransactions(uid);
@@ -83,6 +86,8 @@ export default function PlanningPage({ uid, tasks = [], available = null, privat
       {/* Gastos de época: picos acima do normal e quanto separar por mês */}
       <NonMonthlyCard transactions={transactions} todayISO={todayLocalISO()} />
       {!privateMode && historyComplete && <Contracts tasks={tasks} transactions={transactions} />}
+      {!privateMode && <LifePlan key={uid} assets={assets} available={available} essential={monthlyExpensesCents}
+        navigate={setCurrentPage} transactions={transactions} complete={historyComplete} />}
 
       {/* Atalho para a renda conferida (D1 da P15: módulo próprio, com atalho aqui) */}
       <button
