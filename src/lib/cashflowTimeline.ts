@@ -1,9 +1,12 @@
+import { CASH_DAYS, weeklyCash } from './weeklyCash';
+import { isCardPixBridge } from '../utils/transactionUtils';
 import { nextScheduledAfter } from '../features/simulation/recurringDueDate';
 import { invoiceCompetenciaForDate, invoiceDueDateISO, projectCardInvoices } from './cardProjection';
 import type { Transaction, RecurringTask } from '../shared/types/transaction';
 import type { Centavos } from '../shared/types/money';
 
 export interface TimelineEvent {
+  weekly?: boolean;
   /** 'invoice': fatura de cartão, na data em que o pagamento sai da conta. */
   type: 'recurring' | 'installment' | 'projection' | 'invoice';
   description: string;
@@ -80,10 +83,13 @@ function computeAvgDailyFlowsCents(
   today: string,
   recurringDescriptions: ReadonlySet<string>,
   scenario: IncomeScenario,
-  cardIds: ReadonlySet<string> = new Set(),
-): { incomeCents: number; expenseCents: number; cardExpenseCents: Map<string, number> } {
+  cardIds: ReadonlySet<string>,
+  learn: boolean,
+) {
   const cutoff = addDays(today, -WINDOW_DAYS);
 
+  const cash = Array<number>(CASH_DAYS).fill(0);
+  let eligible = learn;
   let income = 0;
   let expense = 0;
   // Com as datas do cartão conhecidas, as compras no cartão saem da conta só no
@@ -93,7 +99,7 @@ function computeAvgDailyFlowsCents(
   for (const tx of transactions) {
     if (!tx.date || tx.date <= cutoff || tx.date > today) continue;
     if (tx.isDeleted || tx.deletedAt) continue;
-    if (tx.type === 'transferencia') continue;
+    if (tx.type === 'transferencia' || isCardPixBridge(tx)) continue;
     if (earliest === null || tx.date < earliest) earliest = tx.date;
     // Pagamento de fatura só fica fora quando as compras da fatura estão lançadas
     // (regra "fatura sem detalhe", lib/invoiceDetail.ts).
@@ -109,9 +115,18 @@ function computeAvgDailyFlowsCents(
       continue;
     }
     if (isIn) income += v;
-    else if (isOut) expense += v;
+    else if (isOut) {
+      expense += v;
+      if (!eligible) continue;
+      if (tx.cardId || tx.paidInvoiceMonth !== undefined || !Number.isSafeInteger(tx.value_cents)) {
+        eligible = false;
+        continue;
+      }
+      const i = CASH_DAYS - daysBetween(tx.date,today);
+      if (i >= 0 && i < CASH_DAYS) cash[i] = cash[i]! + v;
+    }
   }
-  if (earliest === null) return { incomeCents: 0, expenseCents: 0, cardExpenseCents: new Map() };
+  if (earliest === null) return { incomeCents: 0, expenseCents: 0, weekly:null, cardExpenseCents: new Map<string,number>() };
 
   const span = Math.min(WINDOW_DAYS, Math.max(30, daysBetween(earliest, today) + 1));
   const incomeMultiplier: Record<IncomeScenario, number> = { pessimistic: 0.75, median: 1, optimistic: 1.25 };
@@ -120,9 +135,11 @@ function computeAvgDailyFlowsCents(
   for (const [id, net] of cardNet) {
     if (net > 0) cardExpenseCents.set(id, Math.round((net / span) * expenseMultiplier[scenario]));
   }
+  const expenseCents = Math.round((expense / span) * expenseMultiplier[scenario]);
   return {
+    weekly: eligible ? weeklyCash(cash,expenseCents) : null,
     incomeCents: Math.round((income / span) * incomeMultiplier[scenario]),
-    expenseCents: Math.round((expense / span) * expenseMultiplier[scenario]),
+    expenseCents,
     cardExpenseCents,
   };
 }
@@ -156,6 +173,7 @@ export function computeCashflowTimeline(params: {
   transactions: Transaction[];
   recurringTasks: RecurringTask[];
   today: string;
+  historyComplete?: boolean;
   daysAhead?: number;
   incomeScenario?: IncomeScenario;
   /**
@@ -181,7 +199,7 @@ export function computeCashflowTimeline(params: {
   const cardLabel = (c: TimelineCard) => `Fatura ${c.name?.trim() || 'do cartão'}`;
   const dueDateFor = (c: TimelineCard, dateISO: string) =>
     invoiceDueDateISO(invoiceCompetenciaForDate(dateISO, c.closingDay), c.closingDay, c.dueDay);
-  const endDate = addDays(today, daysAhead);
+  const endDate = addDays(today, daysAhead + 1); // limite exclusivo, inclui o último dia
   // Saída da fatura por dia de vencimento: uma linha por cartão e por dia.
   const invoiceOutByDate = new Map<string, Map<string, number>>();
   const addInvoiceOut = (c: TimelineCard, date: string, cents: number) => {
@@ -274,8 +292,9 @@ export function computeCashflowTimeline(params: {
   const recurringDescriptions = new Set(
     recurringTasks.filter(t => t.active !== false).map(t => normDesc(t.description)),
   );
-  const { incomeCents: dailyIncomeCents, expenseCents: dailyExpenseCents, cardExpenseCents } =
-    computeAvgDailyFlowsCents(transactions, today, recurringDescriptions, incomeScenario, new Set(cardById.keys()));
+  const { incomeCents: dailyIncomeCents, expenseCents: dailyExpenseCents, cardExpenseCents, weekly } =
+    computeAvgDailyFlowsCents(transactions, today, recurringDescriptions, incomeScenario, new Set(cardById.keys()),
+      params.historyComplete === true && params.cards !== undefined && cardById.size === cards.length);
 
   // Faturas em aberto (fechada a vencer, atual e futuras com parcelas),
   // líquidas de pagamentos e estornos, no dia em que vencem.
@@ -340,11 +359,15 @@ export function computeCashflowTimeline(params: {
       });
     }
 
-    if (dailyExpenseCents > 0) {
+    // Só redistribui semanas inteiras. A fração final mantém a média original.
+    const adapt = weekly && i <= daysAhead - daysAhead % 7;
+    const expense = adapt ? weekly[(i-1)%7]! : dailyExpenseCents;
+    if (expense > 0) {
       dayEvents.push({
         type:        'projection',
-        description: 'Gastos do dia a dia (média)',
-        amountCents: dailyExpenseCents as Centavos,
+        ...(adapt ? { weekly:true } : {}),
+        description: adapt ? 'Gastos variáveis pelo dia da semana' : 'Gastos do dia a dia (média)',
+        amountCents: expense as Centavos,
         direction:   'out',
       });
     }
@@ -379,4 +402,8 @@ export function firstNegativeDate(timeline: DailyBalance[]): string | null {
     if (day.balanceCents < 0) return day.date;
   }
   return null;
+}
+
+export function usesWeeklyCash(timeline: DailyBalance[]): boolean {
+  return timeline.some(day => day.events.some(event => event.weekly));
 }

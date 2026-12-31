@@ -4,25 +4,22 @@ import {
   CalendarRange, TrendingUp, TrendingDown, Clock, Repeat, CreditCard,
   ChevronDown, ChevronUp, ArrowDown, ArrowUp,
 } from 'lucide-react';
-import { useTransactions } from '../../hooks/useTransactions';
-import { useCreditCards } from '../../hooks/useCreditCards';
-import { markInvoicesWithoutDetail } from '../../lib/invoiceDetail';
-import { useRecurring } from '../../hooks/useRecurring';
+import type { RecurringTask, Transaction } from '../../shared/types/transaction';
+import type { TimelineCard } from '../../lib/cashflowTimeline';
 import TimelineWidget from '../../components/TimelineWidget';
 import { LoadingPage, EmptyState, Badge } from '../../shared/components/ui';
-import { computeCashflowTimeline } from '../../lib/cashflowTimeline';
+import { computeCashflowTimeline, usesWeeklyCash } from '../../lib/cashflowTimeline';
 import { formatBRL } from '../../shared/types/money';
 import type { Centavos } from '../../shared/types/money';
 import type { DailyBalance, TimelineEvent } from '../../lib/cashflowTimeline';
 
 interface Props {
-  uid: string;
+  transactions: Transaction[];
+  recurringTasks: RecurringTask[];
   currentBalanceCents: Centavos;
-  /**
-   * Saldo de caixa confirmado (compras no cartão ainda não saíram dele). Só aí
-   * as compras no cartão entram na data do pagamento da fatura.
-   */
-  cashBasis?: boolean;
+  today: string;
+  cards?: readonly TimelineCard[] | undefined;
+  status: 'ready' | 'loading' | 'partial' | 'unavailable';
 }
 
 /** Dias com evento mostrados de início; o resto abre sob demanda. */
@@ -52,11 +49,6 @@ const EVENT_BADGE: Record<TimelineEvent['type'], { label: string; variant: 'warn
   projection:  { label: 'Projeção', variant: 'muted' },
 };
 
-function todayISO(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
-
 function formatDisplayDate(isoDate: string): string {
   const [, m, d] = isoDate.split('-').map(Number);
   const weekdays = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
@@ -85,7 +77,7 @@ function EventRow({ event }: { event: TimelineEvent }) {
 function DayRow({ day, isToday }: { day: DailyBalance; isToday: boolean }) {
   const [open, setOpen] = useState(isToday);
   const hasEvents = day.events.length > 0;
-  // A média diária existe em todo dia futuro: só conta quando é o que está na tela.
+  // A projeção não conta como um compromisso datado.
   const dated = day.events.filter(ev => ev.type !== 'projection').length;
   const isNeg = day.balanceCents < 0;
 
@@ -112,7 +104,7 @@ function DayRow({ day, isToday }: { day: DailyBalance; isToday: boolean }) {
           <span className="text-xs font-semibold text-quantum-fgMuted">{formatDisplayDate(day.date)}</span>
           {hasEvents && (
             <span className="text-xs text-quantum-fgMuted">
-              {dated > 0 ? `${dated} evento${dated > 1 ? 's' : ''}` : 'Média do dia'}
+              {dated > 0 ? `${dated} evento${dated > 1 ? 's' : ''}` : day.events.some(e => e.weekly) ? 'Projeção do dia' : 'Média do dia'}
             </span>
           )}
         </div>
@@ -136,25 +128,14 @@ function DayRow({ day, isToday }: { day: DailyBalance; isToday: boolean }) {
   );
 }
 
-export default function TimelinePage({ uid, currentBalanceCents, cashBasis = false }: Props) {
-  const { transactions: rawTransactions, loading: loadingTx } = useTransactions(uid);
-  const { cards, readyForEstimates } = useCreditCards(uid, rawTransactions);
-  // Sem caixa confirmado o saldo pode já descontar compras no cartão: mantém a
-  // projeção antiga para não tirar a mesma compra duas vezes.
-  const timelineCards = useMemo(
-    () => (cashBasis && readyForEstimates !== false ? cards : undefined),
-    [cashBasis, readyForEstimates, cards],
-  );
-  const transactions = useMemo(() => markInvoicesWithoutDetail(rawTransactions, cards), [rawTransactions, cards]);
-  const { recurringTasks, loading: loadingRec } = useRecurring(uid);
+export default function TimelinePage({ transactions, recurringTasks, currentBalanceCents, today, cards:timelineCards, status }: Props) {
   const [eventFilter, setEventFilter] = useState<EventFilter>('todos');
   const [showPast, setShowPast] = useState(false);
   const [showAll, setShowAll] = useState(false);
 
-  const today = todayISO();
-
   const timeline = useMemo(() =>
-    computeCashflowTimeline({
+    status !== 'ready' ? [] : computeCashflowTimeline({
+      historyComplete: true,
       currentBalanceCents,
       transactions,
       recurringTasks,
@@ -163,12 +144,12 @@ export default function TimelinePage({ uid, currentBalanceCents, cashBasis = fal
       incomeScenario: 'median',
       ...(timelineCards ? { cards: timelineCards } : {}),
     }),
-    [currentBalanceCents, transactions, recurringTasks, today, timelineCards],
+    [currentBalanceCents, transactions, recurringTasks, today, timelineCards, status],
   );
 
   const filteredTimeline = useMemo((): DailyBalance[] => {
     const base = showPast ? timeline : timeline.filter(d => d.date >= today);
-    // Todo dia futuro tem uma projeção diária igual. Na lista geral ficam só os dias
+    // Na lista geral ficam só os dias
     // com conta ou parcela; a projeção dia a dia continua no gráfico e no filtro dela.
     if (eventFilter === 'todos') {
       return base.filter(d => d.date <= today || d.events.some(ev => ev.type !== 'projection'));
@@ -206,7 +187,13 @@ export default function TimelinePage({ uid, currentBalanceCents, cashBasis = fal
     .filter(d => d.date >= today)
     .reduce((acc, d) => acc + d.events.filter(ev => ev.type !== 'projection').length, 0);
 
-  if (loadingTx || loadingRec) return <LoadingPage label="Carregando timeline..." />;
+  if (status === 'loading') return <LoadingPage label="Carregando timeline..." />;
+
+  if (status !== 'ready') return <p role="status" className="text-sm text-quantum-fgMuted">
+    {status === 'partial' ? 'Previsão pausada até completar o histórico de movimentações.'
+      : 'Previsão pausada. Confira o saldo, as contas cadastradas e as faturas.'}
+  </p>;
+  const weekly = usesWeeklyCash(timeline);
 
   return (
     <div className="space-y-6">
@@ -243,6 +230,8 @@ export default function TimelinePage({ uid, currentBalanceCents, cashBasis = fal
 
       {/* Gráfico */}
       <TimelineWidget
+        today={today}
+        baseTimeline={timeline}
         transactions={transactions}
         recurringTasks={recurringTasks}
         currentBalanceCents={currentBalanceCents}
@@ -262,7 +251,7 @@ export default function TimelinePage({ uid, currentBalanceCents, cashBasis = fal
                   : 'text-quantum-fgMuted hover:text-quantum-fg'
               }`}
             >
-              {lbl}
+              {key === 'projecao' && weekly ? 'Projeção diária' : lbl}
             </button>
           ))}
         </div>
