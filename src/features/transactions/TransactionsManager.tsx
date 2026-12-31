@@ -4,7 +4,7 @@
 import { useState, useCallback, useEffect, useRef, useMemo } from 'react';
 import { formatPercent } from '../../utils/formatters';
 import toast from 'react-hot-toast';
-import { Check, AlertTriangle } from 'lucide-react';
+import { AlertTriangle } from 'lucide-react';
 import type { Transaction } from '../../shared/types/transaction';
 import type { BulkUpdate } from '../../hooks/useTransactions';
 import { useCategories } from '../../hooks/useCategories';
@@ -24,7 +24,7 @@ import {
 export { calculateTransactionTotals } from './transactionGroupUtils';
 import { useSubscriptionAlerts } from '../../hooks/useSubscriptionAlerts';
 import {
-  useTransactionFilters, whereAccount, whereCard,
+  describeFilters, useTransactionFilters, whereAccount, whereCard,
 } from './hooks/useTransactionFilters';
 import type { WhereOption } from './components/TransactionToolbar';
 import { cardPeople } from '../../lib/cardPeople';
@@ -32,12 +32,16 @@ import { CardPeopleContext, TransactionNamesContext } from './components/Transac
 import { useTransactionSelection } from './hooks/useTransactionSelection';
 import { TransactionToolbar } from './components/TransactionToolbar';
 import { FullHistorySearch, type FullHistorySearchHandle } from './components/FullHistorySearch';
-import { MAX_SAVED_FILTERS, SavedFilters, type SavedFilter } from './components/SavedFilters';
+import { SavedFilters } from './components/SavedFilters';
+import { ToastWithAction } from './components/ToastWithAction';
+import { useSavedFilters } from './savedFiltersStore';
+import { savedIdsOf } from '../../shared/lib/partialBatch';
+import { trackBulkUndoToast } from '../../hooks/bulkUndoToast';
 import { TransactionSelectionBar } from './components/TransactionSelectionBar';
 import { TransactionSummary, totalsText } from './components/TransactionSummary';
 import { TransactionBulkActions } from './components/TransactionBulkActions';
 import type { Debt } from '../../hooks/useDebts';
-import { linkPaymentsAndNotify } from '../debts/DebtLinkField';
+import { linkPaymentsAndNotify, type DebtLinkReceipt } from '../debts/DebtLinkField';
 import { asDebtPayment } from '../debts/debtLinks';
 import { TransactionList } from './components/TransactionList';
 
@@ -89,6 +93,9 @@ interface Props {
 
 // Lista fixa: um `[]` novo a cada render refaria os nomes sem necessidade.
 const NO_CARDS: ReadonlyArray<{ id: string; name: string }> = [];
+
+/** Prazo do «Desfazer» de uma mudança em lote. */
+const UNDO_MS = 10_000;
 
 // ─── Componente Principal ─────────────────────────────────────────────────────
 export default function TransactionsManager({
@@ -196,20 +203,13 @@ export default function TransactionsManager({
     return filterTransactions(category ? inPeriod.filter(tx => tx.category === category) : inPeriod);
   }, [filterTransactions, serverCategoryFilter, fullHistoryScope]);
 
-  // MOV03 lote 3: filtros salvos só na memória, por conta (trocar de conta
-  // esconde a lista da conta anterior e ela é descartada no próximo salvamento).
-  const [savedFilters, setSavedFilters] = useState<{ uid: string; items: SavedFilter[] }>({ uid: '', items: [] });
-  const savedForUser = savedFilters.uid === effectiveUid ? savedFilters.items : [];
+  const { saved: savedFilters, save: saveFilter, remove: removeSavedFilter } = useSavedFilters(effectiveUid);
+  const savedWithLabels = savedFilters.map(item => ({
+    ...item, label: describeFilters(item.filters, searchNames, people).map(f => f.label).join(' · '),
+  }));
   const currentFilter = activeFilters.length > 0 && !invalid
     ? { label: activeFilters.map(f => f.label).join(' · '), filters: snapshot }
     : null;
-  const saveCurrentFilter = () => {
-    if (!currentFilter) return;
-    const item: SavedFilter = { id: `${Date.now()}-${savedForUser.length}`, ...currentFilter };
-    setSavedFilters({ uid: effectiveUid, items: [...savedForUser, item].slice(-MAX_SAVED_FILTERS) });
-  };
-  const removeSavedFilter = (id: string) =>
-    setSavedFilters({ uid: effectiveUid, items: savedForUser.filter(f => f.id !== id) });
 
   // MOV03 lote 2: busca no histórico inteiro sob demanda — mesmo filtro, sem o
   // período da tela, com a categoria aplicada no servidor quando houver.
@@ -358,68 +358,87 @@ export default function TransactionsManager({
     }
   }, [selected, onBatchDelete, clearSelected]);
 
+  /** Depois do prazo do aviso, a última mudança em lote deixa de poder ser desfeita. */
+  const keepUndoFor = useCallback((ms: number) => {
+    if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
+    undoTimerRef.current = setTimeout(() => {
+      clearBulkSnapshot?.();
+      undoTimerRef.current = null;
+    }, ms);
+  }, [clearBulkSnapshot]);
+
+  /** Desfaz a categoria. O abatimento na dívida é outra gravação e só volta se a pessoa pedir. */
+  const undoRecategorize = useCallback(async (total: number, linking: Promise<DebtLinkReceipt | null> | null) => {
+    if (!undoLastBulkUpdate) return;
+    if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
+    undoTimerRef.current = null;
+    const undoId = toast.loading('A desfazer alterações...');
+    try {
+      await undoLastBulkUpdate();
+    } catch (error) {
+      logSanitizedFirebaseError('transaction_bulk_undo', error);
+      const undone = savedIdsOf(error).length;
+      const left = total - undone;
+      toast.dismiss(undoId);
+      trackBulkUndoToast(toast(t => (
+        <ToastWithAction
+          warning
+          text={undone > 0
+            ? `A categoria voltou em ${undone} de ${total} lançamentos.`
+            : 'Não foi possível desfazer agora. Os lançamentos continuam com a categoria nova.'}
+          action="Tentar de novo"
+          onAction={() => { toast.dismiss(t.id); void undoRecategorizeRef.current(left, linking); }}
+        />
+      ), { duration: UNDO_MS }));
+      keepUndoFor(UNDO_MS);
+      return;
+    }
+    const receipt = await linking;
+    if (!receipt?.isOpen()) {
+      toast.success('Alterações desfeitas.', { id: undoId });
+      return;
+    }
+    receipt.dismissNotice();
+    toast.dismiss(undoId);
+    toast(t => (
+      <ToastWithAction
+        warning
+        text={`A categoria voltou. O pagamento continua abatido em ${receipt.debtName}.`}
+        action="Desfazer na dívida"
+        onAction={() => { toast.dismiss(t.id); void receipt.undo(); }}
+      />
+    ), { duration: 15_000 });
+  }, [undoLastBulkUpdate, keepUndoFor]);
+  const undoRecategorizeRef = useRef(undoRecategorize);
+  useEffect(() => { undoRecategorizeRef.current = undoRecategorize; }, [undoRecategorize]);
+
+  const offerUndo = useCallback((text: React.ReactNode, total: number, linking: Promise<DebtLinkReceipt | null> | null, warning = false) => {
+    trackBulkUndoToast(toast(t => (
+      <ToastWithAction
+        warning={warning}
+        text={text}
+        {...(undoLastBulkUpdate ? { action: 'DESFAZER', onAction: () => { toast.dismiss(t.id); void undoRecategorize(total, linking); } } : {})}
+      />
+    ), { duration: UNDO_MS }));
+    keepUndoFor(UNDO_MS);
+  }, [undoLastBulkUpdate, undoRecategorize, keepUndoFor]);
+
   const handleBatchRecategorize = useCallback(async () => {
     const ids = bulkTargetIds;
     if (!ids.length || !newCat || !onBulkUpdate) return;
     if (!bulkCategoryOptions.includes(newCat)) return;
+    // O prazo de desfazer da mudança anterior não pode apagar o desta.
+    if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
+    undoTimerRef.current = null;
     const loadingId = toast.loading(`A re-categorizar ${ids.length} transações...`);
+    const debt = debts?.find(d => d.id === bulkDebtId);
+    const paidDebt = !!debt && bulkPayments.length > 0;
     try {
       await onBulkUpdate(ids, { category: newCat });
       toast.dismiss(loadingId);
-      const debt = debts?.find(d => d.id === bulkDebtId);
-      const paidDebt = !!debt && bulkPayments.length > 0;
-      if (debt && paidDebt) void linkPaymentsAndNotify(effectiveUid, debt, bulkPayments);
+      const linking = debt && paidDebt ? linkPaymentsAndNotify(effectiveUid, debt, bulkPayments) : null;
       setBulkDebtId('');
-
-      // Limpa timer anterior se houver (nova operação sobrepõe a anterior)
-      if (undoTimerRef.current) {
-        clearTimeout(undoTimerRef.current);
-        undoTimerRef.current = null;
-      }
-
-      // Toast customizado com botão DESFAZER (10 s)
-      const capturedCount = ids.length;
-      const capturedCat   = newCat;
-      toast(
-        (t) => (
-          <div className="flex items-center gap-3 min-w-0">
-            <Check className="w-4 h-4 text-quantum-accent shrink-0" />
-            <span className="text-sm text-quantum-fg flex-1 min-w-0 truncate">
-              <strong>{capturedCount}</strong> transações → <strong>{capturedCat}</strong>
-            </span>
-            {undoLastBulkUpdate && (
-              <button
-                onClick={() => {
-                  toast.dismiss(t.id);
-                  if (undoTimerRef.current) {
-                    clearTimeout(undoTimerRef.current);
-                    undoTimerRef.current = null;
-                  }
-                  const undoId = toast.loading('A desfazer alterações...');
-                  undoLastBulkUpdate()
-                    .then(() => toast.success(paidDebt
-                      ? 'A categoria voltou. O abatimento na dívida não muda por aqui: confira em «Ver pagamentos», em Dívidas.'
-                      : 'Alterações desfeitas.', { id: undoId }))
-                    .catch((error: unknown) => {
-                      logSanitizedFirebaseError('transaction_bulk_undo', error);
-                      toast.error(getUserFriendlyErrorMessage(error, 'transaction_bulk_undo'), { id: undoId });
-                    });
-                }}
-                className="shrink-0 px-2.5 py-1 bg-quantum-accent/15 border border-quantum-accent/30 text-quantum-accent rounded-lg text-xs font-semibold hover:bg-quantum-accent/25 transition-colors"
-              >
-                DESFAZER
-              </button>
-            )}
-          </div>
-        ),
-        { duration: 10_000 }
-      );
-
-      // Após 10 s o toast expira → descarta snapshot (undo já não é possível)
-      undoTimerRef.current = setTimeout(() => {
-        clearBulkSnapshot?.();
-        undoTimerRef.current = null;
-      }, 10_000);
+      offerUndo(<><strong>{ids.length}</strong> transações → <strong>{newCat}</strong></>, ids.length, linking);
 
       // O que não é do tipo da categoria continua selecionado, para receber a dele.
       if (bulkSkippedIds.size > 0) {
@@ -430,9 +449,21 @@ export default function TransactionsManager({
       }
     } catch (error) {
       logSanitizedFirebaseError('transaction_bulk_update', error);
-      toast.error(getUserFriendlyErrorMessage(error, 'transaction_bulk_update'), { id: loadingId });
+      const saved = new Set(savedIdsOf(error));
+      if (saved.size === 0) {
+        toast.error(getUserFriendlyErrorMessage(error, 'transaction_bulk_update'), { id: loadingId });
+        return;
+      }
+      // Parou no meio: o que faltou segue marcado, e a dívida só muda com o lote inteiro.
+      toast.dismiss(loadingId);
+      offerUndo(
+        `${newCat} entrou em ${saved.size} de ${ids.length} lançamentos. Os que faltaram seguem marcados.${paidDebt ? ' A dívida não mudou: ligue os pagamentos em Dívidas.' : ''}`,
+        saved.size, null, true,
+      );
+      setBulkDebtId('');
+      setSelected(new Set([...ids.filter(id => !saved.has(id)), ...bulkSkippedIds]));
     }
-  }, [debts, bulkDebtId, bulkPayments, effectiveUid, bulkTargetIds, bulkSkippedIds, newCat, bulkCategoryOptions, onBulkUpdate, undoLastBulkUpdate, clearBulkSnapshot, clearSelected, setSelected, setBatchAction]);
+  }, [debts, bulkDebtId, bulkPayments, effectiveUid, bulkTargetIds, bulkSkippedIds, newCat, bulkCategoryOptions, onBulkUpdate, offerUndo, clearSelected, setSelected, setBatchAction]);
 
   // MOV03: com filtro ativo e mais histórico no servidor, a lista vazia também
   // oferece a busca no histórico completo (mesma busca do aviso acima).
@@ -533,9 +564,9 @@ export default function TransactionsManager({
       />
 
       <SavedFilters
-        saved={savedForUser}
+        saved={savedWithLabels}
         current={currentFilter}
-        onSave={saveCurrentFilter}
+        onSave={() => { if (currentFilter) saveFilter(currentFilter.filters); }}
         onApply={f => applySnapshot(f.filters)}
         onRemove={removeSavedFilter}
       />

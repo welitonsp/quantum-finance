@@ -1,4 +1,4 @@
-// MOV03 lote 3: filtros salvos da sessão — só na memória, por conta. Dados fictícios.
+// Filtros salvos, por conta: os sem texto, valor ou pessoa ficam no aparelho. Dados fictícios.
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Transaction } from '../../../shared/types/transaction';
@@ -11,6 +11,7 @@ vi.mock('../../../shared/services/transactionRepo', () => ({ transactionRepo: { 
 vi.mock('react-hot-toast', () => ({ default: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }) }));
 
 import TransactionsManager from '../TransactionsManager';
+import { readSavedFilters } from '../savedFiltersStore';
 
 const tx = (id: string, cents: number, over: Partial<Transaction> = {}): Transaction => ({
   id, date: '2026-12-05', description: `Lançamento ${id}`, value_cents: cents as Centavos, schemaVersion: 2,
@@ -27,7 +28,7 @@ async function typeSearch(value: string) {
   fireEvent.change(screen.getByRole('textbox', { name: 'Pesquisar descrição ou categoria' }), { target: { value } });
   await act(async () => { await vi.advanceTimersByTimeAsync(400); });
 }
-const salvar = () => screen.queryByRole('button', { name: 'Salvar este filtro' });
+const salvar = () => screen.queryByRole('button', { name: /^Salvar este filtro/ });
 const contador = (n: number) => within(screen.getByRole('region', { name: /^(Resumo do período|Resultado do filtro)$/ })).getByText((_, el) =>
   el?.tagName === 'SPAN' && el.textContent === `${n} ${n === 1 ? 'lançamento' : 'lançamentos'}`);
 
@@ -38,7 +39,7 @@ beforeEach(() => {
 });
 afterEach(() => { vi.useRealTimers(); });
 
-describe('Movimentações — filtros salvos da sessão', () => {
+describe('Movimentações — filtros salvos', () => {
   it('sem filtro não oferece salvar', () => {
     render(<TransactionsManager {...props('u1')} />);
     expect(salvar()).not.toBeInTheDocument();
@@ -94,9 +95,40 @@ describe('Movimentações — filtros salvos da sessão', () => {
     expect(screen.getByRole('button', { name: 'Usar filtro salvo: "6,00"' })).toBeInTheDocument();
   });
 
-  it('não grava nada no navegador', async () => {
+  const entradas = () => fireEvent.click(within(screen.getByRole('group', { name: 'Tipo de movimentação' })).getByRole('button', { name: /Entradas/ }));
+
+  it('reabrir o app traz o filtro de volta, e outra conta não o vê', async () => {
+    const first = render(<TransactionsManager {...props('u1')} />);
+    entradas();
+    expect(salvar()).toHaveTextContent('Salvar este filtro');
+    expect(salvar()).not.toHaveTextContent('até fechar');
+    fireEvent.click(salvar()!);
+    first.unmount();
+    const other = render(<TransactionsManager {...props('u2')} />);
+    expect(screen.queryByRole('list', { name: 'Filtros salvos' })).not.toBeInTheDocument();
+    other.unmount();
+    render(<TransactionsManager {...props('u1')} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Usar filtro salvo: ↑ Entradas' }));
+    expect(contador(1)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Remover filtro salvo: ↑ Entradas' }));
+    expect(localStorage.length).toBe(0);
+  });
+
+  it('gravação adulterada ou com texto é ignorada na leitura', () => {
+    const base = { search: '', filterType: 'entrada', filterCat: '', dateFrom: '', dateTo: '', valueMin: '', valueMax: '', filterOrigin: '',
+      filterReconciliationStatus: 'all', filterRisk: 'all', filterWhere: '', filterPerson: '', filterPayWay: '' };
+    localStorage.setItem('qf:movimentacoes:filtros:u1', JSON.stringify([
+      { id: '1', filters: { ...base, search: 'loja' } }, { id: '2', filters: { ...base, filterType: 'x' } }, { id: '3', filters: base },
+    ]));
+    expect(readSavedFilters('u1').map(f => f.id)).toEqual(['3']);
+    localStorage.setItem('qf:movimentacoes:filtros:u1', '{quebrado');
+    expect(readSavedFilters('u1')).toEqual([]);
+  });
+
+  it('filtro com texto ou valor avisa que é só da sessão e não grava nada no navegador', async () => {
     render(<TransactionsManager {...props('u1')} />);
     await typeSearch('250,00');
+    expect(salvar()).toHaveTextContent('Salvar este filtro até fechar o app');
     fireEvent.click(salvar()!);
     expect(localStorage.length).toBe(0);
     expect(sessionStorage.length).toBe(0);

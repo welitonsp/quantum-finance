@@ -1,15 +1,11 @@
-// MOV03 lote 3: filtros salvos da sessão.
-// Guardados só na memória enquanto o app está aberto: nada vai para o
-// navegador nem para o banco, e trocar de conta apaga a lista.
+// Filtros salvos de Movimentações. O que fica no aparelho e o que vale só com o
+// app aberto é decidido em `savedFiltersStore.ts`.
 import { Bookmark, X } from 'lucide-react';
 import type { FilterSnapshot } from '../hooks/useTransactionFilters';
-
-export const MAX_SAVED_FILTERS = 5;
-
-export interface SavedFilter { id: string; label: string; filters: FilterSnapshot }
+import { MAX_SAVED_FILTERS, canKeepFilter, type SavedFilter } from '../savedFiltersStore';
 
 interface Props {
-  saved: SavedFilter[];
+  saved: (SavedFilter & { label: string })[];
   /** Filtro atual, quando pode ser salvo (há filtro e ele é válido). */
   current: { label: string; filters: FilterSnapshot } | null;
   onSave: () => void;
@@ -56,13 +52,12 @@ export function SavedFilters({ saved, current, onSave, onApply, onRemove }: Prop
           className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2.5 text-quantum-fgMuted hover:text-quantum-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-quantum-accent"
         >
           <Bookmark className="h-3.5 w-3.5" aria-hidden="true" />
-          Salvar este filtro
+          {canKeepFilter(current.filters) ? 'Salvar este filtro' : 'Salvar este filtro até fechar o app'}
         </button>
       )}
       {current && !alreadySaved && saved.length >= MAX_SAVED_FILTERS && (
         <span className="text-quantum-fgMuted">Até {MAX_SAVED_FILTERS}; o mais antigo sai.</span>
       )}
-      <span className="sr-only">Os filtros salvos ficam só enquanto o app estiver aberto.</span>
     </div>
   );
 }

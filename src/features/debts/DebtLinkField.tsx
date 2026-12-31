@@ -88,34 +88,58 @@ export function DebtLinkField({ debts, transaction, value, onChange }: {
 
 const pagamentos = (count: number) => (count === 1 ? '1 pagamento' : `${count} pagamentos`);
 
-async function undoAll(uid: string, paymentIds: readonly string[]): Promise<void> {
+/** O abatimento que acabou de entrar. Só sai com um toque da pessoa em `undo`. */
+export interface DebtLinkReceipt {
+  debtName: string;
+  /** Ainda há pagamento abatido para desfazer. */
+  isOpen: () => boolean;
+  /** Tira o aviso com Desfazer, quando outro aviso assume a pergunta. */
+  dismissNotice: () => void;
+  undo: () => Promise<void>;
+}
+
+async function undoAll(uid: string, open: string[]): Promise<void> {
   const id = toast.loading('Desfazendo...');
   try {
     // Do último para o primeiro: cada um devolve o que tirou do saldo.
-    for (const paymentId of [...paymentIds].reverse()) await undoDebtPayment(uid, paymentId);
+    for (let paymentId = open.pop(); paymentId !== undefined; paymentId = open.pop()) {
+      try {
+        await undoDebtPayment(uid, paymentId);
+      } catch (err) {
+        // Já desfeito em «Ver pagamentos»: segue para o próximo.
+        if (err instanceof DebtPaymentError && err.code === 'already_undone') continue;
+        open.push(paymentId);
+        throw err;
+      }
+    }
     toast.success('A dívida voltou ao saldo anterior.', { id });
   } catch (err) {
     toast.error(`${err instanceof DebtPaymentError ? err.message : 'Não foi possível desfazer tudo.'} Confira em «Ver pagamentos», em Dívidas.`, { id });
   }
 }
 
-/** Abate a dívida e conta o resultado, com Desfazer. A categoria já foi salva antes. */
-export async function linkPaymentsAndNotify(uid: string, debt: Debt, payments: readonly LinkablePayment[]): Promise<void> {
+/** Abate a dívida e conta o resultado, com Desfazer. A categoria já foi salva antes. Devolve null quando a dívida não mudou. */
+export async function linkPaymentsAndNotify(uid: string, debt: Debt, payments: readonly LinkablePayment[]): Promise<DebtLinkReceipt | null> {
   // Nenhum serve: a tela já disse que a dívida não muda.
-  if (payments.every(p => linkBlocker(debt, p) !== null)) return;
+  if (payments.every(p => linkBlocker(debt, p) !== null)) return null;
   const { paymentIds, abatedCents, skipped, settled, error } = await linkPaymentsToDebt(uid, debt, payments);
   const left = skipped > 0 ? ` ${pagamentos(skipped)} ${skipped === 1 ? 'ficou' : 'ficaram'} de fora: já ${skipped === 1 ? 'pagava' : 'pagavam'} outra coisa ou não ${skipped === 1 ? 'abate' : 'abatem'} esta dívida.` : '';
   if (paymentIds.length === 0) {
     toast.error(`${debt.name} não mudou. ${error ?? left.trim()}`);
-    return;
+    return null;
   }
-  toast(t => (
+  const open = [...paymentIds];
+  let running: Promise<void> | null = null;
+  // Dois avisos podem oferecer o mesmo Desfazer: o segundo toque espera o primeiro.
+  const undo = () => (running ??= undoAll(uid, open).finally(() => { running = null; }));
+  const noticeId = toast(t => (
     <span className="flex items-center gap-3 text-sm">
       <span>
         {settled ? `${debt.name} quitada!` : `${pagamentos(paymentIds.length)} em ${debt.name}: ${formatBRL(abatedCents)} a menos no saldo.`}{left}
         {error && ` Parou no meio: ${error}`}
       </span>
-      <button type="button" className="min-h-11 shrink-0 font-semibold text-quantum-accent" onClick={() => { toast.dismiss(t.id); void undoAll(uid, paymentIds); }}>Desfazer</button>
+      <button type="button" className="min-h-11 shrink-0 font-semibold text-quantum-accent" onClick={() => { toast.dismiss(t.id); void undo(); }}>Desfazer</button>
     </span>
   ), { duration: 10_000 });
+  return { debtName: debt.name, isOpen: () => open.length > 0 && running === null, dismissNotice: () => toast.dismiss(noticeId), undo };
 }

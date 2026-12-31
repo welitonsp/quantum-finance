@@ -92,6 +92,8 @@ export interface DeleteBatchOp {
   type:          'deleteBatch';
   ids:           string[];
   previousBatch: Transaction[];
+  /** Quantos o banco já confirmou em tentativas que pararam no meio. */
+  savedCount:    number;
   onSaved?:      (() => void) | undefined;
   retries:       number;
   nextRetryAt:   number;

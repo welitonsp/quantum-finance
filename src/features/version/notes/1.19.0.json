@@ -1,0 +1,11 @@
+{
+  "date": "2026-12-31",
+  "by": ["Claude"],
+  "title": "Movimentações: lotes, Desfazer e filtros salvos mais seguros",
+  "changes": [
+    "Se uma exclusão ou mudança de categoria com muitos lançamentos parar no meio, o app diz quantos entraram e deixa na lista só os que faltaram.",
+    "Depois de desfazer uma categoria que também abateu uma dívida, o app avisa que o pagamento continua abatido e oferece «Desfazer na dívida».",
+    "Se o Desfazer falhar, aparece «Tentar de novo», que repete só o que faltou.",
+    "Filtros salvos por tipo, categoria, data, conta ou cartão continuam lá quando você reabre o app, neste aparelho. Os que têm texto, valor ou nome de pessoa valem só até fechar o app, por privacidade."
+  ]
+}
