@@ -31,8 +31,8 @@ export function CrisisModeCard({ availableCents, onNavigate }: Props): JSX.Eleme
           </p>
           <p className="text-xs text-quantum-fgMuted">
             {isNegative
-              ? `Gastos fixos superam o saldo em ${formatBRL(Math.abs(availableCents) as Centavos)}`
-              : 'Disponível abaixo do limite seguro — tome uma ação agora'}
+              ? `Compromissos considerados superam o saldo em ${formatBRL(Math.abs(availableCents) as Centavos)}`
+              : 'Sem margem para novos gastos. Os compromissos considerados consomem todo o saldo.'}
           </p>
         </div>
       </div>
