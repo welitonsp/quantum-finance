@@ -23,6 +23,8 @@ export interface UnregisteredBill {
   paidDebt: Debt | undefined;
   /** Já cadastrada, mas só a partir deste mês (AAAA-MM): antes dele ainda é previsão. */
   coveredFrom?: string;
+  /** A conta cadastrada que a cobre a partir de `coveredFrom`. */
+  taskId?: string | undefined;
 }
 
 const FIXED_SLACK_CENTS = 100;
@@ -48,8 +50,9 @@ export function unregisteredBills({ today, tasks, debts, transactions, hiddenKey
     if (closest) paidDebts.set(closest.key, debt);
   }
   const startingLater = found.flatMap((bill): UnregisteredBill[] => {
-    const start = tracked.get(bill.key)?.startDate?.slice(0, 7);
-    return start && start > today.slice(0, 7) && !hidden.has(bill.key) ? [{ bill, paidDebt: undefined, coveredFrom: start }] : [];
+    const task = tracked.get(bill.key);
+    const start = task?.startDate?.slice(0, 7);
+    return start && start > today.slice(0, 7) && !hidden.has(bill.key) ? [{ bill, paidDebt: undefined, coveredFrom: start, taskId: task?.id }] : [];
   });
   return [...bills.map(bill => ({ bill, paidDebt: paidDebts.get(bill.key) })), ...startingLater];
 }

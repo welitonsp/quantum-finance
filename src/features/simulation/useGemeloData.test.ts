@@ -1,9 +1,10 @@
 import { renderHook } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { useGemeloData } from './useGemeloData';
 import type { RecurringTask } from '../../shared/types/transaction';
 import type { Debt } from '../../hooks/useDebts';
+import type { CreditCardWithMetrics } from '../../shared/types/transaction';
 import type { Centavos } from '../../shared/types/money';
 
 const cents = (value: number): Centavos => value as Centavos;
@@ -24,6 +25,25 @@ function recurringTask(overrides: Partial<RecurringTask>): RecurringTask {
 }
 
 describe('useGemeloData', () => {
+  afterEach(() => { vi.useRealTimers(); });
+
+  it('a última cobrança de uma assinatura no cartão entra na fatura futura, sem virar gasto mensal', () => {
+    vi.useFakeTimers({ now: new Date(2026, 11, 30, 12) });
+    const { result } = renderHook(() =>
+      useGemeloData({
+        recurringTasks: [recurringTask({ cardId: 'c1', dueDay: 31, startDate: '2026-01-31', endDate: '2026-12-31' })],
+        debts: [],
+        creditCards: [{ id: 'c1', name: 'Cartão', closingDay: 28, dueDay: 5, active: true } as CreditCardWithMetrics],
+        transactions: [],
+        historicalIncomeCents: cents(0),
+        historicalExpenseCents: cents(0),
+      }),
+    );
+    expect(result.current.fixedExpensesCents).toBe(0);
+    expect(result.current.fixedCashExpensesCents).toBe(0);
+    expect(result.current.cardRecurringPayments).toEqual([{ month: 2, paymentCents: 10_000 }]);
+  });
+
   it('classifies legacy receita recurring tasks as fixed income', () => {
     const { result } = renderHook(() =>
       useGemeloData({

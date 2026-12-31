@@ -100,12 +100,14 @@ export function gemeloData({
     const cardRecurringByMonth = new Map<number, number>();
     let fixedCashExpensesCents = fixedExpensesCents as number;
     const yesterdayISO = localDateKey(new Date(Number(today.slice(0, 4)), Number(today.slice(5, 7)) - 1, Number(today.slice(8, 10)) - 1));
-    for (const t of currentTasks) {
+    const monthly = new Set(currentTasks);
+    // Todas as cadastradas: a última cobrança da que acaba neste mês ainda cai numa fatura futura.
+    for (const t of recurringTasks) {
       if (!t.active || !t.cardId || isIncome(t.type ?? '') || t.frequency === 'anual') continue;
       const cc = cardById.get(t.cardId);
       if (!cc) continue; // cartão sem datas conhecidas: continua como fixa comum
       const amount = t.value_cents ?? toCentavos(t.value);
-      fixedCashExpensesCents -= amount;
+      if (monthly.has(t)) fixedCashExpensesCents -= amount;
       // Primeira ocorrência ainda não lançada (a de hoje conta se o mês não foi gerado).
       let occurrence = nextScheduledAfter(t, yesterdayISO);
       if (occurrence && occurrenceRegistered(t, occurrence.slice(0, 7))) occurrence = nextScheduledAfter(t, occurrence);
