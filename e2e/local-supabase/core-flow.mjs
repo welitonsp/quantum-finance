@@ -56,7 +56,7 @@ const statement = {
 };
 const dialog = page.getByRole('dialog', { name: 'Importar extrato' });
 const openReview = async () => {
-  await page.getByRole('main').getByRole('region', { name: 'Conferência mensal' })
+  await page.getByRole('main').getByRole('region', { name: 'Importar extrato' })
     .getByRole('button', { name: 'Importar arquivo de extrato', exact: true }).click();
   await dialog.locator('input[type="file"]').setInputFiles(statement);
   await dialog.getByRole('button', { name: 'Conferir extrato' }).click();
