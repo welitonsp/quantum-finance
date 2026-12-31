@@ -64,7 +64,7 @@ test('menu mobile entrega o foco, fecha com Escape e acompanha a navegação', a
   const close = drawer.getByRole('button', { name: 'Fechar menu', exact: true });
   await expect(close).toBeFocused();
   await page.keyboard.press('Shift+Tab');
-  await expect(drawer.getByRole('button', { name: 'Sair do sistema', exact: true })).toBeFocused();
+  await expect(drawer.getByRole('button', { name: /^Versão .*, ver novidades$/ })).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(close).toBeFocused();
   await testInfo.attach('menu-mobile-aberto', {

@@ -15,6 +15,10 @@
 
 Antes de abrir ou retomar um PR, leia [as pendências](docs/PENDENCIAS.md), a única lista do que falta. Ela tem prioridade sobre os resumos históricos abaixo; o registro das entregas antigas está em [docs/HISTORICO-PENDENCIAS.md](docs/HISTORICO-PENDENCIAS.md). Não abra lista de pendências em outro arquivo. Para a Home, siga a [especificação P14](docs/product/P14-HOME-HOJE.md).
 
+## Nota de versão em todo PR que muda o app
+
+Cada PR traz um arquivo novo em `src/features/version/notes/`, com o número seguinte ao da `main`, o que mudou e qual IA fez. O dono usa Claude e ChatGPT e acompanha por esse número. O CI reprova sem a nota. Passo a passo em [AGENTS.md](AGENTS.md).
+
 ## Quantum Intelligence (P6)
 
 - A aba IA separa análises locais de ferramentas com consentimento. Os cartões usam lançamentos disponíveis no dispositivo, identificam período e fontes, e não enviam informações ao provedor de IA. Com os valores escondidos, os cartões ficam e só o dinheiro vira «••••».

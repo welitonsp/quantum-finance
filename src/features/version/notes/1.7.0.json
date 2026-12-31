@@ -1,0 +1,12 @@
+{
+  "date": "2026-12-30",
+  "by": [
+    "ChatGPT"
+  ],
+  "title": "Contracheques no Imposto de Renda",
+  "changes": [
+    "A simulação anual é preenchida com os contracheques salvos.",
+    "Previdência da folha e pagamentos de Movimentações entram na simulação.",
+    "Correção da previdência na rubrica Pensão e Inatividade."
+  ]
+}

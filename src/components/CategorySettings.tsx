@@ -1,8 +1,8 @@
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import CategoryOptions from '../shared/components/CategoryOptions';
 import {
   X, Plus, Trash2, Settings, Tag, Search, Loader2, ArrowRight, Lightbulb, ChevronLeft, ChevronRight,
-  LayoutGrid, Wand2, Palette, Bell, ShieldCheck, Lock, Database, Wallet, CreditCard, CalendarClock, Landmark,
+  LayoutGrid, Wand2, Palette, Bell, ShieldCheck, Lock, Database, Wallet, CreditCard, CalendarClock, Landmark, Sparkles,
   type LucideIcon,
 } from 'lucide-react';
 import { logSanitizedFirebaseError } from '../shared/lib/firebaseErrorHandling';
@@ -22,12 +22,13 @@ import { similarTransactions } from '../features/transactions/ruleFromEdit';
 import { ModuleSection, moduleCard, modulePrimaryButton } from '../shared/components/ui/ModuleLayout';
 
 const MfaPanel = MfaPanelSupabase;
+const VersionPanel = lazy(() => import('../features/version/VersionPanel'));
 
 /** Marca o salvamento em lote; nenhuma palavra-chave de regra tem este formato. */
 const ALL_SUGGESTIONS = '*todas*';
 
 export type SettingsSectionId =
-  | 'overview' | 'categorias' | 'regras' | 'aparencia' | 'notificacoes' | 'seguranca' | 'privacidade' | 'dados';
+  | 'overview' | 'categorias' | 'regras' | 'aparencia' | 'notificacoes' | 'seguranca' | 'privacidade' | 'dados' | 'versao';
 
 interface SectionDef {
   id: SettingsSectionId;
@@ -57,6 +58,8 @@ const SECTIONS: readonly SectionDef[] = [
     icon: Lock, tone: 'bg-sky-500/15 text-sky-400', keywords: 'lgpd consentimento inteligencia artificial historico' },
   { id: 'dados', label: 'Seus dados', description: 'Baixe uma cópia, restaure, apague lançamentos ou exclua a conta.',
     icon: Database, tone: 'bg-orange-500/15 text-orange-400', keywords: 'exportar baixar backup copia restaurar excluir conta apagar' },
+  { id: 'versao', label: 'Versão e novidades', description: 'A versão aberta neste aparelho e o que mudou em cada uma.',
+    icon: Sparkles, tone: 'bg-teal-500/15 text-teal-400', keywords: 'versao novidades atualizar notas mudancas' },
 ];
 
 const NAV_GROUPS: readonly { title?: string; ids: readonly SettingsSectionId[] }[] = [
@@ -64,6 +67,7 @@ const NAV_GROUPS: readonly { title?: string; ids: readonly SettingsSectionId[] }
   { title: 'Organização', ids: ['categorias', 'regras'] },
   { title: 'Preferências', ids: ['aparencia', 'notificacoes'] },
   { title: 'Conta', ids: ['seguranca', 'privacidade', 'dados'] },
+  { title: 'Sobre o app', ids: ['versao'] },
 ];
 
 const sectionById = (id: SettingsSectionId): SectionDef => SECTIONS.find(s => s.id === id) ?? SECTIONS[0]!;
@@ -327,6 +331,7 @@ export default function CategorySettings({
       case 'seguranca': return 'Duas etapas e outros aparelhos';
       case 'privacidade': return 'Consentimentos e histórico';
       case 'dados': return 'Baixar, restaurar ou apagar';
+      case 'versao': return `Versão ${__APP_VERSION__}`;
       default: return '';
     }
   };
@@ -620,6 +625,12 @@ export default function CategorySettings({
         return <DataPrivacyPanel uid={uid} part="privacy" />;
       case 'dados':
         return <DataPrivacyPanel uid={uid} part="data" />;
+      case 'versao':
+        return (
+          <Suspense fallback={<p role="status" className="text-sm text-quantum-fgMuted">Carregando…</p>}>
+            <VersionPanel />
+          </Suspense>
+        );
       default:
         return renderOverview();
     }
