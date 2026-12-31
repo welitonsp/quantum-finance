@@ -115,6 +115,15 @@ describe('installServiceWorkerUpdateReload', () => {
 });
 
 describe('installUpdateCheck', () => {
+  it('procura versão nova ao voltar o foco para a janela', async () => {
+    const update = vi.fn().mockResolvedValue(undefined);
+    const view = new EventTarget();
+    const doc = Object.assign(new EventTarget(), { visibilityState: 'visible', defaultView: view });
+    installUpdateCheck(doc as never, { getRegistration: () => Promise.resolve({ update }) } as never);
+    view.dispatchEvent(new Event('focus'));
+    await vi.waitFor(() => expect(update).toHaveBeenCalledTimes(1));
+  });
+
   it('procura versão nova ao voltar para o app e a cada 30 minutos', async () => {
     vi.useFakeTimers();
     const update = vi.fn().mockResolvedValue(undefined);

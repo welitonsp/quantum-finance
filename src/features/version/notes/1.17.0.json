@@ -1,0 +1,9 @@
+{
+  "date": "2026-12-31",
+  "by": ["Claude"],
+  "title": "Aviso quando o app muda de versão",
+  "changes": [
+    "Depois de uma atualização, um aviso no alto da tela mostra o que mudou e abre as novidades com um toque.",
+    "O app também procura versão nova quando você volta para a janela dele no computador."
+  ]
+}
