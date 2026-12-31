@@ -73,6 +73,11 @@ describe('quanto já deve em cada mês', () => {
     expect([of(result, '2027-02').totalCents, of(result, '2027-03').totalCents]).toEqual([20_000, 19_900]);
   });
 
+  it('no valor combinado repete o mesmo valor e termina com o que sobrar', () => {
+    const loan = { ...debt, interestRate: 0, installments: 4, paidInstallments: 0, remainingCents: 95_000, fixedPaymentCents: 30_000 } as Debt;
+    expect(build({ debts: [loan] }).months.map(m => m.groupCents.divida).filter(Boolean)).toEqual([30_000, 30_000, 30_000, 5_000]);
+  });
+
   it('o Pix que paga a parcela não conta de novo', () => {
     const result = build({ debts: [debt], transactions: monthly('PIX TRANSF PROPRIO', 40_500, '11') });
     expect(result.sameAsDebt).toEqual([{ label: 'PIX TRANSF PROPRIO', debtName: 'Financiamento' }]);

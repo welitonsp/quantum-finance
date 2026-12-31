@@ -27,6 +27,7 @@ export interface DebtRow {
   active: boolean | null;
   amortization?: string | null;
   monthly_fee_cents?: number | string | null;
+  fixed_payment_cents?: number | string | null;
   created_at: string | null;
   updated_at: string | null;
 }
@@ -56,6 +57,7 @@ export function mapDebtRow(row: DebtRow): Debt {
     active: row.active !== false,
     amortization: row.amortization === 'sac' ? 'sac' : 'price',
     monthlyFeeCents: centsFromBigint(row.monthly_fee_cents ?? 0),
+    fixedPaymentCents: row.fixed_payment_cents ? centsFromBigint(row.fixed_payment_cents) : null,
     createdAt: row.created_at ?? '',
     updatedAt: row.updated_at ?? '',
   };
@@ -74,6 +76,7 @@ const FIELD_TO_COLUMN: Record<string, string> = {
   active: 'active',
   amortization: 'amortization',
   monthlyFeeCents: 'monthly_fee_cents',
+  fixedPaymentCents: 'fixed_payment_cents',
 };
 
 /** DTO do app → colunas. A taxa vai como string decimal (numeric exato no banco). */
@@ -89,7 +92,7 @@ export function toDebtColumns(data: DebtUpdateDTO): Record<string, unknown> {
 
 const DEBT_OPTIONS = {
   table: 'debts',
-  columns: 'id, user_id, name, creditor, total_cents, remaining_cents, interest_rate, installments, paid_installments, due_day_of_month, start_date, category, active, amortization, monthly_fee_cents, created_at, updated_at',
+  columns: 'id, user_id, name, creditor, total_cents, remaining_cents, interest_rate, installments, paid_installments, due_day_of_month, start_date, category, active, amortization, monthly_fee_cents, fixed_payment_cents, created_at, updated_at',
   orderBy: 'created_at',
   verifyFullCount: true,
   ascending: false,

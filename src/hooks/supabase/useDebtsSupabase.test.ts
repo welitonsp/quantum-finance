@@ -61,10 +61,11 @@ describe('mapDebtRow / toDebtColumns', () => {
     expect(mapDebtRow(row)).toEqual({
       id: 'd1', uid: 'u1', name: 'Carro', creditor: 'Banco', totalCents: 5000000, remainingCents: 4200000,
       interestRate: 0.0185, installments: 48, paidInstallments: 6, dueDayOfMonth: 10,
-      startDate: '2026-05-10', category: 'financiamento', active: true, amortization: 'price', monthlyFeeCents: 0,
+      startDate: '2026-05-10', category: 'financiamento', active: true, amortization: 'price', monthlyFeeCents: 0, fixedPaymentCents: null,
       createdAt: '2026-05-10T00:00:00Z', updatedAt: '2026-11-20T00:00:00Z',
     });
     expect(mapDebtRow({ ...row, amortization: 'sac', monthly_fee_cents: '1500' })).toMatchObject({ amortization: 'sac', monthlyFeeCents: 1500 });
+    expect(mapDebtRow({ ...row, fixed_payment_cents: '25000' }).fixedPaymentCents).toBe(25000);
   });
 
   it('categoria desconhecida vira outro', () => {

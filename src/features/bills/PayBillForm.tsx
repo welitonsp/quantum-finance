@@ -32,13 +32,13 @@ export function PayBillForm({ bill, accounts, onPay }: Props) {
     if (cents === null) return;
     let active = true;
     const timer = setTimeout(() => {
-      (bill.kind === 'divida' ? findPaymentCandidates(cents, bill.dueDate, true) : findPaymentCandidates(cents, bill.dueDate)).then(
+      (bill.kind === 'divida' ? findPaymentCandidates(cents, bill.dueDate, bill.refId) : findPaymentCandidates(cents, bill.dueDate)).then(
         items => { if (active) setFound({ cents, items, failed: false }); },
         () => { if (active) setFound({ cents, items: [], failed: true }); },
       );
     }, 250);
     return () => { active = false; clearTimeout(timer); };
-  }, [cents, bill.dueDate, bill.kind]);
+  }, [cents, bill.dueDate, bill.kind, bill.refId]);
 
   const search = found && found.cents === cents ? found : null;
   const candidates = search?.items ?? [];

@@ -5,6 +5,7 @@ import { notifyLocalChange, reloadWhenVisible, tableChannelName } from '../../ho
 import { logSanitizedFirebaseError } from '../../shared/lib/firebaseErrorHandling';
 import { centsFromBigint } from '../../hooks/supabase/useAccountsSupabase';
 import { installmentTolerance } from '../../hooks/useDebts';
+import { debtKeywords, normalizeText } from '../debts/debtPaymentMatch';
 import type { Centavos } from '../../shared/types/money';
 import { FinalInstallmentError, mapBill, type Bill } from './bills';
 
@@ -109,6 +110,31 @@ function shiftDays(iso: string, days: number): string {
   return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
 }
 
+type CandidateRow = { id: string; description: string; date: string; value_cents: number | string };
+
+/** Pix com o nome da dívida, de qualquer valor. Só para dívida de valor combinado. */
+async function findByDebtName(debtId: string, from: string, until: string): Promise<CandidateRow[]> {
+  const db = getSupabase();
+  const debt = await db.from('debts').select('name, creditor, remaining_cents, fixed_payment_cents').eq('id', debtId).maybeSingle();
+  const row = debt.data as { name: string; creditor: string; remaining_cents: number | string; fixed_payment_cents: number | string | null } | null;
+  const words = row?.fixed_payment_cents ? debtKeywords(row) : [];
+  if (!debt.error && words.length === 0) return [];
+  const found = debt.error ? debt : await db.from('transactions')
+    .select('id, description, date, value_cents')
+    .eq('type', 'saida').is('deleted_at', null).is('card_id', null).is('paid_invoice_month', null)
+    .lte('value_cents', centsFromBigint(row!.remaining_cents))
+    .gte('date', from).lte('date', until)
+    // `ilike` diferencia acento: a letra que pode ter um vira `_`, e o filtro abaixo confere o nome.
+    .or(words.map(w => `description.ilike.*${w.replace(/[AEIOUCN]/g, '_')}*`).join(','))
+    .order('date', { ascending: false }).limit(200);
+  if (found.error) {
+    logSanitizedFirebaseError('bills_load', found.error);
+    throw new Error('Não foi possível conferir os lançamentos.');
+  }
+  return ((found.data ?? []) as CandidateRow[])
+    .filter(r => words.some(w => normalizeText(r.description).includes(w)));
+}
+
 /**
  * Saídas do mesmo valor perto do vencimento que podem ser este pagamento (vieram
  * do extrato). Só sugere: quem decide é a pessoa. Falha de leitura é erro, porque
@@ -116,10 +142,12 @@ function shiftDays(iso: string, days: number): string {
  *
  * `similar` (parcela de dívida): aceita também valor até 5% diferente, feito de
  * 20 dias antes a 10 dias depois do vencimento. É o caso de quem manda um valor
- * redondo para a conta onde o banco debita a parcela.
+ * redondo para a conta onde o banco debita a parcela. Na dívida de valor
+ * combinado, entra também o Pix de qualquer valor com o nome dela.
  */
-export async function findPaymentCandidates(valueCents: Centavos, dueDate: string, similar = false): Promise<PaymentCandidate[]> {
+export async function findPaymentCandidates(valueCents: Centavos, dueDate: string, debtId?: string): Promise<PaymentCandidate[]> {
   const db = getSupabase();
+  const similar = debtId !== undefined;
   const slack = similar ? installmentTolerance(valueCents) : 0;
   const { data, error } = await db.from('transactions')
     .select('id, description, date, value_cents')
@@ -132,7 +160,9 @@ export async function findPaymentCandidates(valueCents: Centavos, dueDate: strin
     throw new Error('Não foi possível conferir os lançamentos.');
   }
   const similarUntil = shiftDays(dueDate, 10);
-  const rows = ((data ?? []) as { id: string; description: string; date: string; value_cents: number | string }[])
+  const named = debtId ? await findByDebtName(debtId, shiftDays(dueDate, -20), similarUntil) : [];
+  const seen = new Set(named.map(r => r.id));
+  const rows = ([...named, ...((data ?? []) as CandidateRow[]).filter(r => !seen.has(r.id))])
     .map((r): PaymentCandidate => ({ id: r.id, description: r.description, date: r.date, valueCents: centsFromBigint(r.value_cents) }))
     .filter(r => r.valueCents === valueCents || r.date <= similarUntil)
     // sort estável: entre valores igualmente próximos, vale o mais recente
