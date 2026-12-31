@@ -1,8 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
-const { find } = vi.hoisted(() => ({ find: vi.fn() }));
+const { find, searchAll } = vi.hoisted(() => ({ find: vi.fn(), searchAll: vi.fn() }));
 vi.mock('./useBills', () => ({ findPaymentCandidates: find }));
+
+vi.mock('../statementMatch/statementSearch', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../statementMatch/statementSearch')>(), searchStatement: searchAll,
+}));
 
 import { PayBillForm } from './PayBillForm';
 import { FinalInstallmentError, mapBill } from './bills';
@@ -30,7 +34,7 @@ describe('PayBillForm', () => {
     const onPay = vi.fn().mockResolvedValue(undefined);
     render(<PayBillForm bill={bill} accounts={[]} onPay={onPay} />);
     fireEvent.click(await confirm());
-    expect(screen.getByRole('alert')).toHaveTextContent('já está nos lançamentos');
+    expect(screen.getByRole('alert')).toHaveTextContent('Escolha o lançamento do extrato');
     expect(onPay).not.toHaveBeenCalled();
     fireEvent.click(screen.getByLabelText(/BOLETO COND/));
     fireEvent.click(await confirm());
@@ -41,10 +45,23 @@ describe('PayBillForm', () => {
     find.mockResolvedValue([{ id: 'tx1', description: 'PIX PROPRIO', date: '2026-12-10', valueCents: 124_000 }]);
     const onPay = vi.fn().mockResolvedValue(undefined);
     render(<PayBillForm bill={{ ...bill, kind: 'divida' }} accounts={[]} onPay={onPay} />);
-    fireEvent.click(await screen.findByLabelText(/PIX PROPRIO, 10\/12, R\$\s1\.240,00/));
+    fireEvent.click(await screen.findByLabelText(/PIX PROPRIO.*10\/12.*R\$\s1\.240,00/));
     fireEvent.click(await confirm());
     await waitFor(() => expect(onPay).toHaveBeenCalledWith(expect.objectContaining({ transactionId: 'tx1', valueCents: 124_000 })));
     expect(find).toHaveBeenCalledWith(123_456, '2026-12-20', 't1');
+  });
+
+  it('sem nada parecido, a pessoa procura no extrato e o valor do lançamento vale', async () => {
+    searchAll.mockResolvedValue([{ id: 'tx7', description: 'PIX SINDICO', date: '2026-12-18', valueCents: 90_000 }]);
+    const onPay = vi.fn().mockResolvedValue(undefined);
+    render(<PayBillForm bill={{ ...bill, kind: 'divida' }} accounts={[]} onPay={onPay} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Procurar no extrato' }));
+    fireEvent.change(screen.getByLabelText('Procurar no extrato por nome ou valor'), { target: { value: 'sindico' } });
+    fireEvent.click(await screen.findByLabelText(/PIX SINDICO/));
+    expect(searchAll).toHaveBeenLastCalledWith(expect.objectContaining({ text: 'sindico' }));
+    expect(screen.getByText(/É menos que a parcela/)).toBeInTheDocument();
+    fireEvent.click(await confirm());
+    await waitFor(() => expect(onPay).toHaveBeenCalledWith(expect.objectContaining({ transactionId: 'tx7', valueCents: 90_000, paidOn: '2026-12-18' })));
   });
 
   it('avisa quando não deu para conferir o extrato e quando o pagamento falha', async () => {

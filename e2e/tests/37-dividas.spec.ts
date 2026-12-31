@@ -31,6 +31,7 @@ test('cadastra, paga a parcela, desfaz, acerta o saldo e exclui', async ({ page,
   await expect(page.getByText('4/10 parcelas pagas')).toBeVisible();
 
   await page.getByRole('button', { name: 'Paguei a parcela' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Registrar parcela' }).click();
   await expect(page.getByText('5/10 parcelas pagas')).toBeVisible();
   expect(await account.rows('debts')).toEqual([expect.objectContaining({ remaining_cents: 250_000, paid_installments: 5 })]);
 

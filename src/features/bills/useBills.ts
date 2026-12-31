@@ -7,9 +7,8 @@ import { centsFromBigint } from '../../hooks/supabase/useAccountsSupabase';
 import { installmentTolerance } from '../../lib/debtMath';
 import { debtKeywords, normalizeText } from '../debts/debtPaymentMatch';
 import type { Centavos } from '../../shared/types/money';
+import { shiftDays, usedTransactionIds, type PaymentCandidate } from '../statementMatch/statementSearch';
 import { FinalInstallmentError, mapBill, type Bill } from './bills';
-
-export interface PaymentCandidate { id: string; description: string; date: string; valueCents: Centavos }
 
 export interface PayInput {
   valueCents: Centavos;
@@ -105,11 +104,6 @@ export function useBills(uid: string): UseBills {
   return { bills: current?.bills ?? [], loading: !!uid && !current, failed: current?.failed ?? false, refresh, pay, undo };
 }
 
-function shiftDays(iso: string, days: number): string {
-  const [y = 0, m = 1, d = 1] = iso.split('-').map(Number);
-  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
-}
-
 type CandidateRow = { id: string; description: string; date: string; value_cents: number | string };
 
 /** Pix com o nome da dívida, de qualquer valor. Só para dívida de valor combinado. */
@@ -167,20 +161,6 @@ export async function findPaymentCandidates(valueCents: Centavos, dueDate: strin
     .filter(r => r.valueCents === valueCents || r.date <= similarUntil)
     // sort estável: entre valores igualmente próximos, vale o mais recente
     .sort((a, b) => Math.abs(a.valueCents - valueCents) - Math.abs(b.valueCents - valueCents));
-  if (rows.length === 0) return [];
-  const ids = rows.map(r => r.id);
-  const [recurring, debts] = await Promise.all([
-    db.from('recurring_execution_links').select('origin_transaction_id').in('origin_transaction_id', ids),
-    db.from('debt_payments').select('transaction_id').in('transaction_id', ids).is('undone_at', null),
-  ]);
-  const linkError = recurring.error ?? debts.error;
-  if (linkError) {
-    logSanitizedFirebaseError('bills_load', linkError);
-    throw new Error('Não foi possível conferir os lançamentos.');
-  }
-  const used = new Set([
-    ...(recurring.data ?? []).map(l => (l as { origin_transaction_id: string }).origin_transaction_id),
-    ...(debts.data ?? []).map(l => (l as { transaction_id: string }).transaction_id),
-  ]);
+  const used = await usedTransactionIds(rows.map(r => r.id));
   return rows.filter(r => !used.has(r.id)).slice(0, 3);
 }

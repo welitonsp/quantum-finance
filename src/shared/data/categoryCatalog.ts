@@ -133,6 +133,8 @@ export const DEFAULT_CATEGORY_CATALOG: readonly CatalogCategory[] = [
   // Igreja e doações
   { name: 'Presentes/Doações',   group: 'igreja', type: 'saida', icon: '🎁' },
   // Financeiro
+  { name: 'Financiamentos',      group: 'financeiro', type: 'saida', icon: '🏘️', hint: 'parcela da casa ou do carro' },
+  { name: 'Empréstimos',         group: 'financeiro', type: 'saida', icon: '🤝' },
   { name: 'Tarifas Bancárias',   group: 'financeiro', type: 'saida', icon: '🏦', hint: 'tarifas, juros e IOF' },
   { name: 'Impostos/Taxas',      group: 'financeiro', type: 'saida', icon: '📋' },
   { name: 'Seguros',             group: 'financeiro', type: 'saida', icon: '🛡️' },
