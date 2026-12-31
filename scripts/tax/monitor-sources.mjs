@@ -40,7 +40,7 @@ export function compare(previous, current) {
 // Nunca registrar mensagens arbitrárias, URLs de redirecionamento ou conteúdo remoto.
 function failureReason(error) {
   if (error?.name === 'TimeoutError') return 'timeout';
-  if (/^HTTP [1-5][0-9]{2}$/.test(error?.message) || ['página sem texto', 'documento inesperado'].includes(error?.message)) return error.message;
+  if (/^HTTP [1-5][0-9]{2}$/.test(error?.message) || ['página sem texto', 'documento inesperado', 'fonte fora da lista'].includes(error?.message)) return error.message;
   const code = error?.cause?.code;
   if (['EAI_AGAIN', 'ECONNRESET', 'ETIMEDOUT', 'ENOTFOUND', 'ECONNREFUSED',
     'UND_ERR_CONNECT_TIMEOUT', 'UND_ERR_SOCKET', 'CERT_HAS_EXPIRED',
@@ -71,8 +71,24 @@ const REQUEST_HEADERS = Object.freeze({
   'accept-language': 'pt-BR,pt;q=0.9',
 });
 
+// Só os sites oficiais. Um catálogo alterado não pode levar o monitor a outro endereço.
+const OFFICIAL_HOSTS = new Set(['www.planalto.gov.br', 'www.gov.br']);
+
+export function officialUrl(url) {
+  let target;
+  try {
+    target = new URL(url);
+  } catch {
+    throw new Error('fonte fora da lista');
+  }
+  if (target.protocol !== 'https:' || !OFFICIAL_HOSTS.has(target.hostname) || target.username || target.password || target.port) {
+    throw new Error('fonte fora da lista');
+  }
+  return `https://${target.hostname}${target.pathname}${target.search}`;
+}
+
 async function fetchOnce(url, id) {
-  const res = await fetch(url, { signal: AbortSignal.timeout(30_000), headers: REQUEST_HEADERS });
+  const res = await fetch(officialUrl(url), { signal: AbortSignal.timeout(30_000), headers: REQUEST_HEADERS });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const text = pageText(await res.text());
   if (!text) throw new Error('página sem texto');
@@ -193,6 +209,12 @@ async function selfTest() {
   assert.equal(attempts, 3);
   assert.deepEqual(waits, [2_000, 8_000]);
   assert.match(REQUEST_HEADERS['user-agent'], /^Mozilla\/5\.0 /);
+  for (const s of catalog.sources) assert.equal(officialUrl(s.url), s.url, s.id);
+  for (const bad of ['http://www.gov.br/x', 'https://exemplo.com/x', 'https://www.gov.br.exemplo.com/x',
+    'https://user@www.gov.br/x', 'https://www.gov.br:8443/x', 'não é endereço']) {
+    assert.throws(() => officialUrl(bad), /fonte fora da lista/, bad);
+  }
+  assert.equal(failureReason(new Error('fonte fora da lista')), 'fonte fora da lista');
   await assert.rejects(fetchText('A', () => { throw new Error('HTTP 403'); }, () => assert.fail()), /HTTP 403/);
   const law = pageText('<b>Lei nº 15.270</b> Art. 1º Altera a Lei nº 9.250.');
   assert.equal(matchesDocument('L15270', law), true);
