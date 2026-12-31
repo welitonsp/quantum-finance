@@ -29,7 +29,8 @@ jobs:
   monitor:
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # 7 fontes × até 3 tentativas de 30 s + esperas de 2 s e 8 s = 700 s no pior caso.
+    timeout-minutes: 15
     permissions:
       contents: read
       issues: write
