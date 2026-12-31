@@ -80,7 +80,8 @@ export function BillForm({ categories, categoryGroups, accounts, cards, initial,
         category: chosenCategory,
         type: 'saida',
         frequency: repeat === 'anual' ? 'anual' : 'mensal',
-        dueDay: Number(due.slice(8)),
+        // Dia 31 sugerido num mês curto aparece como 28: sem trocar a data, vale o dia do mês todo.
+        dueDay: initial?.dueDay && due === initial.startDate ? initial.dueDay : Number(due.slice(8)),
         ...(repeat === 'anual' ? { dueMonth: Number(due.slice(5, 7)) } : {}),
         startDate: due,
         // Uma vez = começa e termina no próprio vencimento.

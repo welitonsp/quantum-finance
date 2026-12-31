@@ -21,6 +21,8 @@ export interface UnregisteredBill {
   bill: DetectedBill;
   /** Dívida cuja parcela tem este valor: o pagamento já está em Dívidas. */
   paidDebt: Debt | undefined;
+  /** Já cadastrada, mas só a partir deste mês (AAAA-MM): antes dele ainda é previsão. */
+  coveredFrom?: string;
 }
 
 const FIXED_SLACK_CENTS = 100;
@@ -43,7 +45,11 @@ export function unregisteredBills({ today, tasks, debts, transactions, hiddenKey
     const [closest] = bills.filter(b => !paidDebts.has(b.key) && gap(b) <= slack).sort((a, b) => gap(a) - gap(b));
     if (closest) paidDebts.set(closest.key, debt);
   }
-  return bills.map(bill => ({ bill, paidDebt: paidDebts.get(bill.key) }));
+  const startingLater = found.flatMap((bill): UnregisteredBill[] => {
+    const start = tracked.get(bill.key)?.startDate?.slice(0, 7);
+    return start && start > today.slice(0, 7) && !hidden.has(bill.key) ? [{ bill, paidDebt: undefined, coveredFrom: start }] : [];
+  });
+  return [...bills.map(bill => ({ bill, paidDebt: paidDebts.get(bill.key) })), ...startingLater];
 }
 
 /** Pagamento de fatura (inclusive de cartão que não está no app) não vira conta. */
@@ -55,7 +61,7 @@ const isInvoiceCategory = (category: string) => /^fatura\b/i.test(category) || c
  */
 export function billsToAsk(input: UnregisteredInput, askLater: Readonly<Record<string, string>>): DetectedBill[] {
   return unregisteredBills(input)
-    .filter(({ bill, paidDebt }) => !paidDebt && bill.steady && !isInvoiceCategory(bill.category)
+    .filter(({ bill, paidDebt, coveredFrom }) => !paidDebt && !coveredFrom && bill.steady && !isInvoiceCategory(bill.category)
       && !((askLater[bill.key] ?? '') > input.today))
     .map(({ bill }) => bill)
     .sort((a, b) => b.typicalCents - a.typicalCents || a.key.localeCompare(b.key));

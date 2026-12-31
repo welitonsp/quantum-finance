@@ -198,9 +198,10 @@ export function buildMonthlyDebts(input: MonthlyDebtInput): MonthlyDebts {
 
   // 6. O que se repete no extrato e ninguém cadastrou: escola, energia, água.
   const sameAsDebt: MonthlyDebts['sameAsDebt'] = [];
-  for (const { bill, paidDebt } of unregisteredBills({ today, tasks, debts, transactions, hiddenKeys: input.hiddenKeys ?? [] })) {
+  for (const { bill, paidDebt, coveredFrom } of unregisteredBills({ today, tasks, debts, transactions, hiddenKeys: input.hiddenKeys ?? [] })) {
     if (paidDebt) { sameAsDebt.push({ label: bill.label, debtName: paidDebt.name }); continue; }
     for (const month of months) {
+      if (coveredFrom && month >= coveredFrom) break;
       const paid = month === thisMonth && bill.status === 'paid';
       items.push({
         key: `prevista:${bill.key}:${month}`, group: 'prevista', description: bill.label, hideKey: bill.key,

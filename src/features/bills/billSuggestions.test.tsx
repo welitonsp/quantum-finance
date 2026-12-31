@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Debt } from '../../hooks/useDebts';
 import type { RecurringTask, Transaction } from '../../shared/types/transaction';
 import { billName, detectRecurringBills, isBillTracked } from '../recurring/detectedBills';
+import { BillForm } from './BillForm';
 import { BillSuggestions } from './BillSuggestions';
 import { billsToAsk } from './billSuggestions';
 
@@ -91,6 +92,20 @@ describe('conta já cadastrada com outro nome', () => {
     expect(isBillTracked(pay!, [task({ ...same, startDate: '2027-01-15', endDate: '2027-01-15' })])).toBe(false);
     expect(isBillTracked(pay!, [task({ ...same, endDate: '2026-06-30' })])).toBe(false);
     expect(isBillTracked(pay!, [task({ ...same, active: false })])).toBe(false);
+  });
+});
+
+describe('Mudar antes', () => {
+  it('trocar só o nome mantém o dia 31 num mês curto', async () => {
+    const onSave = vi.fn().mockResolvedValue('id');
+    render(<BillForm categories={['Outros']} accounts={[]} cards={[]} onDone={vi.fn()} onSave={onSave}
+      initial={{ description: 'Vivaz', value: 240, category: 'Outros', type: 'saida', frequency: 'mensal', dueDay: 31, startDate: '2027-02-28', active: true }} />);
+    fireEvent.change(screen.getByLabelText('Nome da conta'), { target: { value: 'Combo Vivaz' } });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Salvar conta' })); });
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ description: 'Combo Vivaz', dueDay: 31, startDate: '2027-02-28' }));
+    fireEvent.change(screen.getByLabelText('Primeiro vencimento'), { target: { value: '2027-02-10' } });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Salvar conta' })); });
+    expect(onSave).toHaveBeenLastCalledWith(expect.objectContaining({ dueDay: 10 }));
   });
 });
 
