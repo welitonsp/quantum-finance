@@ -52,7 +52,7 @@ interface Props {
 export default function CreditCardManager({
   uid, transactions, accounts, historyCoverage, historyLoadingMore = false, onLoadMoreHistory, categories = [], onChangeCategory,
 }: Props) {
-  const { cards, loading, readyForEstimates, addCard, updateCard, removeCard, payInvoice, linkInvoicePayment } =
+  const { cards, loading, readyForEstimates, addCard, updateCard, removeCard, payInvoice, linkInvoicePayment, unlinkInvoicePayment } =
     useCreditCards(uid, transactions ?? []);
   const { budgets, addBudget } = useBudgets(uid, transactions ?? [], { historyComplete: historyCoverage === 'complete' });
   const [pastingSms,  setPastingSms]  = useState(false);
@@ -338,6 +338,15 @@ export default function CreditCardManager({
             } catch (err) {
               logSanitizedFirebaseError('transaction_update', err);
               toast.error('Não foi possível ligar o pagamento. Tente de novo.');
+            }
+          }}
+          onUnlinkPayment={async payment => {
+            try {
+              await unlinkInvoicePayment(payment);
+              toast.success('Pagamento tirado da fatura. Ele volta a contar como saída da conta.');
+            } catch (err) {
+              logSanitizedFirebaseError('transaction_update', err);
+              toast.error('Não foi possível tirar o pagamento da fatura. Tente de novo.');
             }
           }}
         />
