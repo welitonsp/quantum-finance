@@ -60,11 +60,11 @@ export function DebtSelect({ id, label, children, ...select }: { id: string; lab
   );
 }
 
-export function DialogActions({ onCancel, submitLabel, saving }: { onCancel: () => void; submitLabel: string; saving: boolean }) {
+export function DialogActions({ onCancel, submitLabel, saving, disabled = false }: { onCancel: () => void; submitLabel: string; saving: boolean; disabled?: boolean }) {
   return (
     <div className="flex justify-end gap-3 pt-2">
       <button type="button" onClick={onCancel} disabled={saving} className={moduleSecondaryButton}>Cancelar</button>
-      <button type="submit" disabled={saving} className={modulePrimaryButton}>
+      <button type="submit" disabled={saving || disabled} className={modulePrimaryButton}>
         {saving && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
         {submitLabel}
       </button>

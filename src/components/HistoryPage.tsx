@@ -6,6 +6,7 @@ import { FinanceWorkspaceHeader } from '../features/transactions/components/Fina
 import TransactionsManager from '../features/transactions/TransactionsManager';
 import type { ImportResult, Transaction } from '../shared/types/transaction';
 import type { BulkUpdate } from '../hooks/useTransactions';
+import type { Debt } from '../hooks/useDebts';
 import type { UserCategory } from '../shared/schemas/categorySchemas';
 import { filterTransactionsByPeriod, periodBounds, type HistoryPeriod } from '../features/transactions/historyPeriod';
 import { isInDisplayedMonth } from '../hooks/useFinancialData';
@@ -54,6 +55,8 @@ interface Props {
   uid?: string;
   /** Cartões do usuário: nomes para o filtro "Onde" e o selo de cada linha. */
   cards?: ReadonlyArray<{ id: string; name: string }>;
+  /** Dívidas, para dizer de qual delas são os pagamentos ao re-categorizar. */
+  debts?: readonly Debt[];
   categories?: UserCategory[];
   // ── Paginação ────────────────────────────────────────────────────────────
   hasMoreTransactions?: boolean;
@@ -99,6 +102,7 @@ export default function HistoryPage({
   onServerCategoryFilter,
   onAddNew,
   cards,
+  debts,
   categoryRules = [],
   onAddRule,
   onRemoveRule,
@@ -301,6 +305,7 @@ export default function HistoryPage({
           {...(outsidePeriod ? { outsidePeriod } : {})}
           {...(allTransactions ? { loadedTransactions: allTransactions } : {})}
           {...(cards ? { cards } : {})}
+          {...(debts ? { debts } : {})}
         />
       </motion.div>
     </div>

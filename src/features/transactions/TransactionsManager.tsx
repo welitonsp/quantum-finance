@@ -36,6 +36,9 @@ import { MAX_SAVED_FILTERS, SavedFilters, type SavedFilter } from './components/
 import { TransactionSelectionBar } from './components/TransactionSelectionBar';
 import { TransactionSummary, totalsText } from './components/TransactionSummary';
 import { TransactionBulkActions } from './components/TransactionBulkActions';
+import type { Debt } from '../../hooks/useDebts';
+import { linkPaymentsAndNotify } from '../debts/DebtLinkField';
+import { asDebtPayment } from '../debts/debtLinks';
 import { TransactionList } from './components/TransactionList';
 
 
@@ -75,6 +78,8 @@ interface Props {
   /** Tudo o que já foi carregado, em qualquer período: é daqui que sai o nome de cada final de cartão. */
   loadedTransactions?: Transaction[];
   // ── Recorrentes (para alertas de assinaturas) ────────────────────────────
+  /** Dívidas que os lançamentos selecionados podem abater. */
+  debts?: readonly Debt[];
   recurringTasks?: import('../../shared/types/transaction').RecurringTask[];
   /** Cartões do usuário: nomes para o filtro "Onde" e o selo de cada linha. */
   cards?: ReadonlyArray<{ id: string; name: string }>;
@@ -91,6 +96,7 @@ export default function TransactionsManager({
   onDeleteRequest,
   onBatchDelete,
   onBulkUpdate,
+  debts,
   isBulkUpdating = false,
   undoLastBulkUpdate,
   isUndoing = false,
@@ -265,6 +271,15 @@ export default function TransactionsManager({
       bulkTargetDirection: skipped.size > 0 && categoryType !== undefined && categoryType !== 'ambos' ? categoryType : null,
     };
   }, [transactions, selected, categories, newCat]);
+  // Ao re-categorizar, a pessoa pode dizer que as saídas pagaram uma dívida.
+  const [bulkDebtId, setBulkDebtId] = useState('');
+  // Fechou o painel: a próxima seleção não herda a dívida escolhida.
+  useEffect(() => { if (batchAction !== 'recategorize') setBulkDebtId(''); }, [batchAction]);
+  const bulkPayments = useMemo(() => {
+    if (!debts?.length || batchAction !== 'recategorize') return [];
+    const ids = new Set(bulkTargetIds);
+    return transactions.flatMap(tx => (ids.has(tx.id) ? asDebtPayment(tx) ?? [] : []));
+  }, [debts, batchAction, bulkTargetIds, transactions]);
   const allTransactionsSelected = !searching && allLoadedSelected;
   const someSelected = selected.size > 0 && !allFilteredSelected;
   const handleSearchChange = (value: string) => {
@@ -347,6 +362,9 @@ export default function TransactionsManager({
     try {
       await onBulkUpdate(ids, { category: newCat });
       toast.dismiss(loadingId);
+      const debt = debts?.find(d => d.id === bulkDebtId);
+      if (debt && bulkPayments.length > 0) void linkPaymentsAndNotify(effectiveUid, debt, bulkPayments);
+      setBulkDebtId('');
 
       // Limpa timer anterior se houver (nova operação sobrepõe a anterior)
       if (undoTimerRef.current) {
@@ -407,7 +425,7 @@ export default function TransactionsManager({
       logSanitizedFirebaseError('transaction_bulk_update', error);
       toast.error(getUserFriendlyErrorMessage(error, 'transaction_bulk_update'), { id: loadingId });
     }
-  }, [bulkTargetIds, bulkSkippedIds, newCat, bulkCategoryOptions, onBulkUpdate, undoLastBulkUpdate, clearBulkSnapshot, clearSelected, setSelected, setBatchAction]);
+  }, [debts, bulkDebtId, bulkPayments, effectiveUid, bulkTargetIds, bulkSkippedIds, newCat, bulkCategoryOptions, onBulkUpdate, undoLastBulkUpdate, clearBulkSnapshot, clearSelected, setSelected, setBatchAction]);
 
   // MOV03: com filtro ativo e mais histórico no servidor, a lista vazia também
   // oferece a busca no histórico completo (mesma busca do aviso acima).
@@ -607,6 +625,10 @@ export default function TransactionsManager({
         setConfirmDelete={setConfirmDelete}
         newCat={newCat}
         setNewCat={setNewCat}
+        {...(debts ? { debts } : {})}
+        payments={bulkPayments}
+        debtId={bulkDebtId}
+        setDebtId={setBulkDebtId}
         isBulkUpdating={isBulkUpdating}
         isUndoing={isUndoing}
         hasOnBulkUpdate={!!onBulkUpdate}

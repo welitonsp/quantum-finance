@@ -21,6 +21,10 @@ import { SplitTransactionDialog } from './SplitTransactionDialog';
 import { canSplitTransaction } from './splitPlan';
 import TagInput from './TagInput';
 import { removeReceipt, uploadReceipt } from '../../shared/services/supabase/receiptStorage';
+import type { Debt } from '../../hooks/useDebts';
+import { DebtLinkField, linkPaymentsAndNotify } from '../debts/DebtLinkField';
+import { asDebtPayment } from '../debts/debtLinks';
+import { DEBT_CATEGORY_NAMES } from '../debts/debtCategories';
 import NotesReceiptField, { commitReceiptDraft, type ReceiptDraft } from './NotesReceiptField';
 
 // Observação e comprovante só existem no banco Supabase (colunas e armazenamento grátis).
@@ -43,6 +47,9 @@ function formatFormMoney(value: number | undefined): string {
 
 /** Categoria que vale para receita e despesa: destino ao trocar o tipo. */
 const NEUTRAL_CATEGORY = 'Diversos';
+
+/** Categorias que não dizem o que é o gasto. */
+const UNCLASSIFIED = new Set([NEUTRAL_CATEGORY, 'Outros']);
 
 const backdropVariants = { hidden: { opacity: 0 }, visible: { opacity: 1 } };
 const panelVariants = {
@@ -185,9 +192,11 @@ interface Props {
   keyboardSuspended?: boolean;
   onCancelEdit: () => void;
   creditCards?: CreditCardType[];
+  /** Dívidas da pessoa, para dizer de qual delas é o pagamento. */
+  debts?: readonly Debt[];
 }
 
-export default function TransactionForm({ uid, onSave, editingTransaction, onCancelEdit, creditCards, keyboardSuspended = false }: Props) {
+export default function TransactionForm({ uid, onSave, editingTransaction, onCancelEdit, creditCards, debts, keyboardSuspended = false }: Props) {
   const isEditing = Boolean(editingTransaction);
   const fieldId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
@@ -223,6 +232,7 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
   const [installmentMode,  setInstallmentMode]  = useState(false);
   const [installmentCount, setInstallmentCount] = useState(2);
   const descRef = useRef<HTMLInputElement>(null);
+  const [debtId, setDebtId] = useState('');
   const [splitOpen, setSplitOpen] = useState(false);
   const splittable = canSplitTransaction(editingTransaction);
   const splitCategoryNames = useMemo(() => {
@@ -435,6 +445,10 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
         // só na fila, e apagá-lo antes da confirmação perderia o arquivo.
         setReceipt({ existingPath: receiptCommit.receiptPath || undefined, removed: false });
         setLoadedForm(formData);
+        // Só depois de salvar: a dívida é abatida com o valor e a data que ficaram.
+        const debt = debts?.find(d => d.id === debtId);
+        const payment = draft && asDebtPayment(draft);
+        if (debt && payment) void linkPaymentsAndNotify(uid, debt, [payment]);
       }
       setSaved(true);
       setTimeout(() => setSaved(false), 1200);
@@ -443,6 +457,23 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
     } finally {
       setIsSubmitting(false);
     }
+  };
+
+  /** O lançamento em edição com o que está digitado agora: é o que vai abater a dívida. */
+  const draft = useMemo<Transaction | null>(() => {
+    if (!editingTransaction?.id) return null;
+    try {
+      return { ...editingTransaction, type: formData.type, date: formData.date, description: formData.description, value_cents: toCentavos(formData.value) };
+    } catch {
+      return null;
+    }
+  }, [editingTransaction, formData.type, formData.date, formData.description, formData.value]);
+  const chooseDebt = (id: string) => {
+    setDebtId(id);
+    // Ainda sem categoria de verdade: já sugere a da dívida, à vista na lista acima.
+    const debt = debts?.find(d => d.id === id);
+    const name = debt && DEBT_CATEGORY_NAMES[debt.category];
+    if (name && UNCLASSIFIED.has(formData.category)) setField('category', name);
   };
 
   const isReceita     = formData.type === 'entrada';
@@ -691,6 +722,8 @@ export default function TransactionForm({ uid, onSave, editingTransaction, onCan
               )}
             </AnimatePresence>
           </div>
+
+          {draft && debts && <DebtLinkField debts={debts} transaction={draft} value={debtId} onChange={chooseDebt} />}
 
           {!(installmentMode && !isEditing && formData.type === 'saida') && (
             <TagInput

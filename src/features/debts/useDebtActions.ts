@@ -21,7 +21,7 @@ export function useDebtActions(uid: string, { updateDebt, deleteDebt }: Pick<Use
   const register = useCallback(async (debt: Debt, payment: DebtPaymentInput, doneMessage: string) => {
     setProcessingId(debt.id);
     try {
-      const result = await registerDebtPayment(uid, { debtId: debt.id, ...payment, source: 'manual' });
+      const result = await registerDebtPayment(uid, { source: 'manual', ...payment, debtId: debt.id });
       toast.success(result.active ? doneMessage : 'Dívida quitada!');
     } catch (err) {
       logUnexpected(err);
@@ -31,7 +31,7 @@ export function useDebtActions(uid: string, { updateDebt, deleteDebt }: Pick<Use
     }
   }, [uid]);
 
-  /** Um toque: a parcela do mês, abatendo só a parte que não é juro nem taxa. */
+  /** Consignado: um toque, porque a parcela sai no contracheque e nunca aparece no extrato. */
   const markPaid = useCallback(async (debt: Debt) => {
     if (isDebtPaid(debt)) return;
     const { principalCents } = debtInstallment(debt);
@@ -42,9 +42,13 @@ export function useDebtActions(uid: string, { updateDebt, deleteDebt }: Pick<Use
     }
   }, [register]);
 
-  /** Valor digitado: o erro volta para a janela mostrar. */
+  /** Escolhido no extrato ou digitado: o erro volta para a janela mostrar. */
   const abate = useCallback(
     (debt: Debt, payment: DebtPaymentInput) => register(debt, payment, 'Pagamento abatido.'),
+    [register],
+  );
+  const payInstallment = useCallback(
+    (debt: Debt, payment: DebtPaymentInput) => register(debt, payment, 'Pagamento registrado.'),
     [register],
   );
 
@@ -69,5 +73,5 @@ export function useDebtActions(uid: string, { updateDebt, deleteDebt }: Pick<Use
     }
   }, [deleteDebt]);
 
-  return { processingId, markPaid, abate, updateBalance, remove };
+  return { processingId, markPaid, abate, payInstallment, updateBalance, remove };
 }

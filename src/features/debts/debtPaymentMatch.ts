@@ -80,6 +80,10 @@ function addDaysISO(iso: string, days: number): string {
   return d.toISOString().slice(0, 10);
 }
 
+/** Dia em que a dívida entrou no app: o saldo informado já desconta o que foi pago antes. */
+export const debtRegisteredOn = (debt: Pick<Debt, 'createdAt'>): string =>
+  debt.createdAt ? todayLocalISO(parseTxDate(debt.createdAt)) : '';
+
 /** Pontos de acerto entre um lançamento e uma dívida (0 = nada a ver). */
 export function scoreMatch(description: string, amountCents: number, debt: Debt): number {
   const desc = normalizeText(description);
@@ -94,6 +98,18 @@ export function scoreMatch(description: string, amountCents: number, debt: Debt)
   const score = (nameHit ? 2 : 0) + (wordHit ? 1 : 0) + (amountHit ? 2 : 0);
   // Um sinal só (só o valor, só o nome) não basta.
   return score >= 3 ? score : 0;
+}
+
+/** As saídas do extrato que mais parecem pagar esta dívida, a mais provável primeiro. Só o valor já basta para mostrar. */
+export function suggestForDebt<T extends { description: string; valueCents: Centavos }>(rows: readonly T[], debt: Debt): T[] {
+  const expected = expectedInstallmentCents(debt);
+  const distance = (row: T) => Math.abs(row.valueCents - (expected ?? 0));
+  return rows
+    .map(row => ({ row, points: scoreMatch(row.description, row.valueCents, debt) || (expected !== null && amountClose(row.valueCents, expected) ? 1 : 0) }))
+    .filter(({ points }) => points > 0)
+    .sort((a, b) => b.points - a.points || distance(a.row) - distance(b.row))
+    .slice(0, 3)
+    .map(({ row }) => row);
 }
 
 export function findDebtPaymentCandidates(input: FindDebtPaymentsInput): DebtPaymentCandidate[] {
@@ -122,7 +138,7 @@ export function findDebtPaymentCandidates(input: FindDebtPaymentsInput): DebtPay
     for (const debt of openDebts) {
       if (debt.startDate && dateISO < debt.startDate) continue;
       // O saldo informado no cadastro já desconta o que foi pago antes dele.
-      if (debt.createdAt && dateISO < todayLocalISO(parseTxDate(debt.createdAt))) continue;
+      if (dateISO < debtRegisteredOn(debt)) continue;
       const s = scoreMatch(tx.description ?? '', amountCents, debt);
       if (s === 0) continue;
       if (s > best) { best = s; ids = [debt.id]; } else if (s === best) ids.push(debt.id);
