@@ -51,14 +51,29 @@ describe('findMergeCandidate — lógica de match da conciliação', () => {
     expect(match?.pctDiff).toBe(0.01);
   });
 
-  it('preserva a escolha do primeiro candidato válido na ordem do array', () => {
+  it('o valor exato passa à frente do parecido, em qualquer ordem', () => {
     const imported = makeTransaction({ date: '2024-03-15', value_cents: cents(10_000) });
     const firstValid = makeTransaction({ id: 'first-valid', date: '2024-03-17', value_cents: cents(10_050) });
     const exactLater = makeTransaction({ id: 'exact-later', date: '2024-03-15', value_cents: cents(10_000) });
 
     const match = findMergeCandidate(imported, [firstValid, exactLater]);
 
-    expect(match?.transaction.id).toBe('first-valid');
+    expect(match?.transaction.id).toBe('exact-later');
+  });
+
+  it('uma saída nunca recebe uma entrada como correspondência', () => {
+    const imported = makeTransaction({ type: 'saida' });
+    const income = makeTransaction({ id: 'income', type: 'entrada' });
+    const expense = makeTransaction({ id: 'expense', type: 'saida', date: '2024-03-16' });
+
+    expect(findMergeCandidate(imported, [income])).toBeNull();
+    expect(findMergeCandidate(imported, [income, expense])?.transaction.id).toBe('expense');
+  });
+
+  it('o lançamento já conciliado com outra linha do arquivo não é oferecido de novo', () => {
+    const existing = makeTransaction({ id: 'only-one' });
+
+    expect(findMergeCandidate(makeTransaction(), [existing], new Set(['only-one']))).toBeNull();
   });
 
   it('confidenceLabel é "Exato" quando data e valor são exatos', () => {

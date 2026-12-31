@@ -83,6 +83,8 @@ export interface DeleteOp {
   type:        'delete';
   itemId:      string;
   previous:    Transaction | undefined;
+  /** Chamado quando o banco confirma. */
+  onSaved?:    (() => void) | undefined;
   retries:     number;
   nextRetryAt: number;
 }
@@ -90,6 +92,7 @@ export interface DeleteBatchOp {
   type:          'deleteBatch';
   ids:           string[];
   previousBatch: Transaction[];
+  onSaved?:      (() => void) | undefined;
   retries:       number;
   nextRetryAt:   number;
 }
@@ -118,8 +121,8 @@ export interface UseTransactionsReturn {
   add:                    (data: Partial<Transaction>) => Promise<string>;
   addBatch:               (items: Partial<Transaction>[]) => Promise<string[]>;
   addBatchStreamed:        (items: Partial<Transaction>[], onProgress?: (done: number, total: number) => void) => Promise<StreamedBatchResult>;
-  remove:                 (id: string) => Promise<void>;
-  removeBatch:            (ids: string[]) => Promise<void>;
+  remove:                 (id: string, onSaved?: () => void) => Promise<void>;
+  removeBatch:            (ids: string[], onSaved?: () => void) => Promise<void>;
   update:                 (id: string, data: Partial<Transaction>) => Promise<void>;
   bulkUpdateTransactions: (ids: string[], updates: BulkUpdate) => Promise<void>;
   undoLastBulkUpdate:     () => Promise<void>;

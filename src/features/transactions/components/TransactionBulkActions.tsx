@@ -88,6 +88,8 @@ export function TransactionBulkActions({
     () => (selected.size > 0 ? totalsText(transactions.filter(tx => selected.has(tx.id))) : ''),
     [transactions, selected],
   );
+  // Um lançamento só não é «tudo», mesmo que o período tenha apenas ele.
+  const everything = allTransactionsSelected && selected.size > 1;
   const partial = targetDirection !== null;
   const countOf = (count: number, direction: Direction) =>
     `${count === 1 ? 'a' : `as ${count}`} ${direction === 'entrada' ? 'entrada' : 'saída'}${count === 1 ? '' : 's'}`;
@@ -187,21 +189,21 @@ export function TransactionBulkActions({
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -8 }}
                   className={`p-3 border rounded-xl space-y-2.5 ${
-                    allTransactionsSelected
+                    everything
                       ? 'bg-red-950/40 border-red-500/50'
                       : 'bg-quantum-redDim border-quantum-red/30'
                   }`}
                 >
                   <div className="flex items-start gap-3">
-                    <AlertTriangle className={`w-4 h-4 shrink-0 mt-0.5 ${allTransactionsSelected ? 'text-red-400' : 'text-quantum-red'}`} />
+                    <AlertTriangle className={`w-4 h-4 shrink-0 mt-0.5 ${everything ? 'text-red-400' : 'text-quantum-red'}`} />
                     <div className="flex-1 min-w-0">
-                      {allTransactionsSelected ? (
+                      {everything ? (
                         <p className="text-xs text-red-300 font-semibold leading-relaxed">
-                          ⚠️ Atenção! Vai apagar <strong className="text-red-200">TODOS os {selected.size} lançamentos</strong> da sua conta permanentemente.
+                          Atenção: vai excluir <strong className="text-red-200">TODOS os {selected.size} lançamentos deste período</strong>. Eles saem da lista e dos totais, e não dá para desfazer por aqui.
                         </p>
                       ) : (
                         <p className="text-xs text-quantum-fg leading-relaxed">
-                          Tem a certeza? Vai apagar <strong>{selected.size} movimentações</strong> permanentemente.
+                          Excluir <strong>{selected.size} {selected.size === 1 ? 'lançamento' : 'lançamentos'}</strong>? {selected.size === 1 ? 'Ele sai' : 'Eles saem'} da lista e dos totais, e não dá para desfazer por aqui.
                         </p>
                       )}
                     </div>
@@ -217,13 +219,13 @@ export function TransactionBulkActions({
                     <button
                       onClick={() => void onBatchDelete()}
                       className={`flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-                        allTransactionsSelected
+                        everything
                           ? 'bg-red-600 hover:bg-red-500 text-white'
                           : 'bg-quantum-red hover:bg-red-600 text-white'
                       }`}
                     >
                       <Trash2 className="w-3.5 h-3.5" />
-                      {allTransactionsSelected ? 'Apagar TUDO' : `Confirmar Apagar ${selected.size}`}
+                      {everything ? 'Apagar TUDO' : `Confirmar Apagar ${selected.size}`}
                     </button>
                   </div>
                 </motion.div>
