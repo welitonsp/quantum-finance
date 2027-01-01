@@ -34,6 +34,21 @@ it('faz a conta à vista só uma vez e não despacha para registro',async()=>{
   expect(detectTopic('Registre uma compra de R$ 20 no MEI')).toBeNull();
   expect(detectTopic('Quanto posso gastar hoje?')).toBeNull();
 });
+it('a conversa reaproveita a leitura confirmada do painel; lista inacessível não vira zero', async () => {
+  const bills = vi.fn(async () => { throw Error('não deve consultar'); });
+  const result = await ask('Quanto já devo?', { bills: [bill] }, { bills });
+  expect(result).toContain('200,00');
+  expect(bills).not.toHaveBeenCalled();
+  expect(await ask('Quanto já devo?', { bills: null }, { bills })).toBe(unavailable);
+  expect(bills).not.toHaveBeenCalled();
+});
+
+it('não recomenda compra se a margem recebida está marcada para conferência', async () => {
+  expect(await ask('Posso comprar por R$ 400 à vista?',{}, {}, {
+    power: { availableCents: cents(1000), saldoCents: cents(1000), pendingCommitmentsCents: cents(0), cardInvoiceCents: cents(0), commitmentsIssue: 'review' },
+  })).toBe(unavailable);
+});
+
 it('recusa hipóteses ambíguas e base parcial',async()=>{
   expect(await ask('Posso comprar por 10 em 12x de 30?')).toContain('único valor');
   expect(await ask('Posso comprar por 1.500 com entrada de 300?')).toContain('financiamento');
@@ -146,4 +161,14 @@ it('explica o dia do primeiro saldo negativo com a mesma distribuição da Timel
   const result = await ask('Vai faltar dinheiro?', {transactions,tasks:[],cards:[],cash:cents(40),invoices:cents(0)});
   expect(result).toContain('16/12/2026');
   expect(result).toContain('dia da semana');
+});
+
+it('pausa data de risco quando a receita de hoje ainda não entrou no caixa', async () => {
+  const transactions = Array.from({length:12}, (_,i) =>
+    tx(new Date(Date.UTC(2026,11,9 - 7*i)).toISOString().slice(0,10),70,'Mercado'));
+  const income = {id:'income',active:true,type:'entrada' as const,description:'Receita',dueDay:15,category:'Salário',value:100};
+  const data = {transactions,cards:[],bills:[],cash:cents(40),invoices:cents(0)};
+  expect(await ask('Vai faltar dinheiro?', {...data,tasks:[income]})).toContain('projeção está pausada');
+  expect(await ask('Vai faltar dinheiro?', {...data,tasks:[{...income,lastExecutedMonth:'2026-12'}]})).toContain('Timeline');
+  expect(await ask('Vai faltar dinheiro?', {...data,tasks:[{...income,dueDay:16}]})).toContain('Timeline');
 });

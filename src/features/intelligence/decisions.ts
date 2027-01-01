@@ -1,3 +1,4 @@
+import type { Bill } from '../bills/bills';
 import type { Debt } from '../../hooks/useDebts';
 import type { Account, CreditCardWithMetrics, RecurringTask, Transaction } from '../../shared/types/transaction';
 import { formatBRL, type Centavos } from '../../shared/types/money';
@@ -12,6 +13,8 @@ export interface DecisionContext {
   tasks: RecurringTask[] | null;
   cards: CreditCardWithMetrics[] | null;
   debts: Debt[] | null;
+  /** Leitura compartilhada do painel; null = sem confirmação. Omitida apenas em chamadores legados. */
+  bills?: readonly Bill[] | null;
   assetsCents: Centavos | null;
   invoices: Centavos | null;
   /** Faturas a pagar mais as parcelas das próximas (passivo do patrimônio). */
