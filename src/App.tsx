@@ -29,6 +29,8 @@ import { useDebts } from './hooks/useDebts';
 import { sumAssetsCents, useAssets } from './hooks/useAssets';
 import { getAccountsLiabilitiesCoverage } from './features/transactions/accountsNetWorth';
 import type { DebtSources } from './features/bills/useMonthlyDebts';
+import { useBills } from './features/bills/useBills';
+import type { BillsRead } from './hooks/useSpendingPower';
 import type { CardDebtsStatus } from './features/debts/CardDebtsSection';
 import { cardsWithConfirmedPayments } from './features/debts/cardDebts';
 import { useAiConsent } from './hooks/useAiConsent';
@@ -237,21 +239,29 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
   // Usa o histórico inteiro, jamais o mês selecionado ou uma amostra enviada à IA.
   const spendingTxs = allTransactions.length > 0 ? allTransactions : displayedTransactions;
   const spendingCashBasis = unassignedCashCents !== undefined;
-  const spendingPowerConfirmed = !isPrivacyMode
-    && (accounts.length > 0 || spendingTxs.length > 0)
+  // Uma leitura de my_bills alimenta o Resumo e a resposta do chat.
+  const billsState = useBills(safeUID);
+  const billsRead = useMemo<BillsRead>(() => ({
+    status: billsState.failed || debtSources.status === 'unavailable' ? 'unavailable'
+      : billsState.loading || debtSources.status === 'loading' ? 'loading' : 'ready',
+    bills: billsState.bills, today: invoiceReferenceDate,
+  }), [billsState.failed, billsState.loading, billsState.bills, debtSources.status, invoiceReferenceDate]);
+  const spendingBasisConfirmed = (accounts.length > 0 || spendingTxs.length > 0)
     && historyCoverage === 'complete'
     && simulationStartingBalanceCents !== null
     && dashboardCommitmentsCoverage.spendingCommitmentsStatus === 'ready'
     && (!spendingCashBasis || (!onlyReserveAccounts(accounts)
       && !hasUnconfirmedCurrentInvoiceTotal(creditCards, spendingTxs, invoiceReferenceDate)));
   const spendingPower = useSpendingPower({
-    saldo: spendingPowerConfirmed && typeof overallBalance === 'number' ? overallBalance : 0,
-    recurringTasks: spendingPowerConfirmed ? recurringTasks : [],
-    cardInvoiceCents: spendingPowerConfirmed ? totalFaturaCents : 0 as Centavos,
+    saldo: spendingBasisConfirmed && typeof overallBalance === 'number' ? overallBalance : 0,
+    recurringTasks: spendingBasisConfirmed ? recurringTasks : [],
+    cardInvoiceCents: spendingBasisConfirmed ? totalFaturaCents : 0 as Centavos,
     currentYYYYMM: invoiceReferenceDate.slice(0, 7),
     subtractCardInvoice: spendingCashBasis,
-    reservedCents: spendingPowerConfirmed && spendingCashBasis ? reserveCents(accounts) : 0 as Centavos,
+    reservedCents: spendingBasisConfirmed && spendingCashBasis ? reserveCents(accounts) : 0 as Centavos,
+    billsRead,
   });
+  const spendingPowerConfirmed = !isPrivacyMode && spendingBasisConfirmed && !spendingPower.commitmentsIssue;
 
   // Onboarding — condição sempre derivada do estado real (nunca um "passo" artificial):
   // some sozinho assim que o usuário tiver 1+ conta ou 1+ transação. "Pular" só evita
@@ -494,6 +504,8 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                     onBatchImport={handleImport}
                     userRules={userCategoryRules}
                     debtSources={debtSources}
+                    billsState={billsState}
+                    sharedSpendingPower={spendingPower}
                     onOpenMonthlyDebt={() => setBillsView('meses')}
                     onLoadMoreHistory={loadMoreTransactions}
                     monthlyTotalsStatus={

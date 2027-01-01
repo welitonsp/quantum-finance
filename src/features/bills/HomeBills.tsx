@@ -3,7 +3,7 @@ import { formatBRL } from '../../shared/types/money';
 import { readHidden } from '../recurring/hiddenBills';
 import { DebtBar, monthName, OpenDebtSplit } from './DebtBreakdown';
 import { OverdueBillsNotice } from './OverdueBillsNotice';
-import { useBills } from './useBills';
+import { useBills, type UseBills } from './useBills';
 import { useMonthlyDebts, type DebtSources } from './useMonthlyDebts';
 import { BillSuggestions } from './BillSuggestions';
 import type { Account } from '../../shared/types/transaction';
@@ -11,6 +11,7 @@ import type { Account } from '../../shared/types/transaction';
 interface Props {
   uid: string;
   sources?: DebtSources;
+  billsState?: UseBills;
   accounts: Account[];
   onOpen: () => void;
   onOpenMonths: () => void;
@@ -18,8 +19,9 @@ interface Props {
 }
 
 /** Tela Hoje: contas atrasadas e quanto falta pagar no mês, com o certo separado da previsão. */
-export function HomeBills({ uid, sources, accounts, onOpen, onOpenMonths, onOpenDebts }: Props) {
-  const { bills, loading, failed, refresh } = useBills(uid);
+export function HomeBills({ uid, sources, billsState, accounts, onOpen, onOpenMonths, onOpenDebts }: Props) {
+  const ownRead = useBills(billsState ? '' : uid);
+  const { bills, loading, failed, refresh } = billsState ?? ownRead;
   const [hidden, setHidden] = useState(readHidden);
   const { status, debts } = useMonthlyDebts(bills, loading, failed, sources, hidden);
   const month = debts?.months.find(m => m.month === debts.focusMonth);
@@ -28,7 +30,7 @@ export function HomeBills({ uid, sources, accounts, onOpen, onOpenMonths, onOpen
 
   return (
     <>
-      <OverdueBillsNotice bills={bills} onOpen={onOpen} />
+      {!loading && !failed && <OverdueBillsNotice bills={bills} onOpen={onOpen} />}
       {sources && (
         <BillSuggestions uid={uid} sources={sources} accounts={accounts} hidden={hidden} onHidden={setHidden}
           onChanged={refresh} onOpenDebts={onOpenDebts} />
