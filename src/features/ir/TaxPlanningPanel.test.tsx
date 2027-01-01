@@ -38,7 +38,7 @@ describe('TaxPlanningPanel', () => {
   });
 
   it('PGBL sem previdência oficial pede o dado', () => {
-    render(<TaxPlanningPanel input={{ ...base, officialPensionCents: 0, contributesToOfficialPension: false }} />);
+    render(<TaxPlanningPanel input={{ ...base, officialPensionCents: 0, contributesToOfficialPension: false }} asOf={new Date('2026-12-31T23:59:00-03:00')} />);
     const item = screen.getByText('Aporte em PGBL').closest('li') as HTMLElement;
     expect(within(item).getByText('Falta dado')).toBeInTheDocument();
   });
