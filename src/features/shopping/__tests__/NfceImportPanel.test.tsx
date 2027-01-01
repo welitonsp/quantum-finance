@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 import type { Centavos } from '../../../shared/types/money';
 import type { PriceObservation } from '../../../shared/types/shopping';
+import { batchOf } from './priceBatch';
 import NfceImportPanel from '../components/NfceImportPanel';
 
 vi.mock('react-hot-toast', () => ({
@@ -63,7 +64,7 @@ const PRICE_HISTORY: PriceObservation[] = [
 
 function setup(onRecord = vi.fn().mockResolvedValue('obs-id')) {
   const onClose = vi.fn();
-  render(<NfceImportPanel onClose={onClose} onRecordObservation={onRecord} />);
+  render(<NfceImportPanel onClose={onClose} onRecordObservations={batchOf(onRecord)} />);
   return { onClose, onRecord };
 }
 
@@ -103,6 +104,27 @@ describe('NfceImportPanel', () => {
     expect(onRecord).not.toHaveBeenCalled();
   });
 
+  it('a nota vai numa chamada só; o que passou do limite espera e volta com o mesmo id', async () => {
+    const onClose = vi.fn();
+    const record = vi.fn().mockResolvedValueOnce(['gravado', 'limite']).mockRejectedValueOnce(new Error('sem rede')).mockResolvedValueOnce(['ja_gravado']);
+    render(<NfceImportPanel onClose={onClose} onRecordObservations={record} />);
+    await pasteAndAnalyze(XML_FIXTURE);
+    const toast = (await import('react-hot-toast')).default;
+    const confirm = async () => userEvent.click(await screen.findByRole('button', { name: /registrar [12] preço/i }));
+    await confirm();
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/^1 preço não coube agora/)));
+    expect(onClose).not.toHaveBeenCalled();
+    await confirm();
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/1 item.*falharam/)));
+    await confirm();
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    const sent = record.mock.calls.map(([batch]) => batch.map((sentRow: { id: string }) => sentRow.id) as string[]);
+    expect(sent.map(ids => ids.length)).toEqual([2, 1, 1]);
+    expect(new Set(sent[0]).size).toBe(2);
+    expect(sent[1]).toEqual(sent[0]!.slice(1));
+    expect(sent[2]).toEqual(sent[1]);
+  });
+
   it('na mesma revisão NFC-e, o reenvio não repete preço nem tributo cujo sucesso foi confirmado', async () => {
     const onRecordObservation = vi.fn()
       .mockResolvedValueOnce('arroz-1')
@@ -110,7 +132,7 @@ describe('NfceImportPanel', () => {
       .mockResolvedValue('tomate-1');
     const onRecordTributos = vi.fn().mockResolvedValue('salvo');
     const onClose = vi.fn();
-    render(<NfceImportPanel onClose={onClose} onRecordObservation={onRecordObservation} onRecordTributos={onRecordTributos} />);
+    render(<NfceImportPanel onClose={onClose} onRecordObservations={batchOf(onRecordObservation)} onRecordTributos={onRecordTributos} />);
     const xml = XML_FIXTURE.replace('<vNF>49.62</vNF>', '<vNF>49.62</vNF><vTotTrib>1.00</vTotTrib>');
     await pasteAndAnalyze(xml);
     await userEvent.click(screen.getByRole('button', { name: /registrar 2 preços/i }));
@@ -126,7 +148,7 @@ describe('NfceImportPanel', () => {
     const onRecordObservation = vi.fn().mockResolvedValue('observação fictícia');
     const onRecordTributos = vi.fn().mockRejectedValueOnce(new Error('falha fictícia')).mockResolvedValue(retryResult);
     const onClose = vi.fn();
-    render(<NfceImportPanel onClose={onClose} onRecordObservation={onRecordObservation} onRecordTributos={onRecordTributos} />);
+    render(<NfceImportPanel onClose={onClose} onRecordObservations={batchOf(onRecordObservation)} onRecordTributos={onRecordTributos} />);
     const withTax = CLIPBOARD_HTML.replace(
       '<div id="totalNota">',
       '<div id="totalNota"><div id="linhaTotal"><label>Tributos</label><span class="totalNumb">1,00</span></div>',
@@ -150,7 +172,7 @@ describe('NfceImportPanel', () => {
     const onRecordObservation = vi.fn().mockResolvedValue('observação fictícia');
     const onRecordTributos = vi.fn().mockResolvedValue('indisponivel');
     const onClose = vi.fn();
-    render(<NfceImportPanel onClose={onClose} onRecordObservation={onRecordObservation} onRecordTributos={onRecordTributos} />);
+    render(<NfceImportPanel onClose={onClose} onRecordObservations={batchOf(onRecordObservation)} onRecordTributos={onRecordTributos} />);
     const xml = XML_FIXTURE.replace('<vNF>49.62</vNF>', '<vNF>49.62</vNF><vTotTrib>1.00</vTotTrib>');
     await pasteAndAnalyze(xml);
     await userEvent.click(screen.getByRole('button', { name: /registrar 2 preços/i }));
@@ -305,7 +327,7 @@ describe('NfceImportPanel', () => {
   it('aplica memória confirmada na revisão sem registrar nota, preço ou alias automaticamente', () => {
     const record = vi.fn().mockResolvedValue(undefined);
     const onRecord = vi.fn().mockResolvedValue('obs-id');
-    render(<NfceImportPanel onClose={vi.fn()} onRecordObservation={onRecord} aliasMemory={{
+    render(<NfceImportPanel onClose={vi.fn()} onRecordObservations={batchOf(onRecord)} aliasMemory={{
       enabled: true, ready: true, loading: false, record, refresh: vi.fn().mockResolvedValue(true),
       aliases: [{
         id: 'alias-ficticio', scope: 'description', source_description: 'ARRZ FICTÍCIO',
@@ -362,7 +384,7 @@ describe('NfceImportPanel', () => {
         return 'salvo';
       });
       const onRecordObservation = vi.fn().mockResolvedValue('obs-id');
-      render(<NfceImportPanel onClose={vi.fn()} onRecordObservation={onRecordObservation} onRecordTributos={onRecordTributos} />);
+      render(<NfceImportPanel onClose={vi.fn()} onRecordObservations={batchOf(onRecordObservation)} onRecordTributos={onRecordTributos} />);
       const withTax = CLIPBOARD_HTML.replace(
         '<div id="totalNota">',
         '<div id="totalNota"><div id="linhaTotal"><label>Tributos</label><span class="totalNumb">1,00</span></div>',
@@ -383,7 +405,7 @@ describe('NfceImportPanel', () => {
   it('mostra somente uma referência anterior comparável, sem alterar o preço da nota', async () => {
     const onRecord = vi.fn().mockResolvedValue('obs-id');
     const previous = PRICE_HISTORY[0]!;
-    render(<NfceImportPanel onClose={vi.fn()} onRecordObservation={onRecord} referenceHistory={[
+    render(<NfceImportPanel onClose={vi.fn()} onRecordObservations={batchOf(onRecord)} referenceHistory={[
       previous, { ...previous, id: 'future', observedAt: '2026-07-05', unitPriceCents: 9999 as Centavos },
       { ...previous, id: 'store', store: 'outra loja', unitPriceCents: 8888 as Centavos },
     ]} />);
@@ -397,13 +419,13 @@ describe('NfceImportPanel', () => {
   });
 
   it('não compara o preço se a unidade original não for reconhecida', async () => {
-    render(<NfceImportPanel onClose={vi.fn()} onRecordObservation={vi.fn()} referenceHistory={PRICE_HISTORY} />);
+    render(<NfceImportPanel onClose={vi.fn()} onRecordObservations={batchOf(vi.fn())} referenceHistory={PRICE_HISTORY} />);
     await pasteAndAnalyze(XML_FIXTURE.replace('<uCom>UN</uCom>', '<uCom>M2</uCom>'));
     expect(screen.queryByText(/referência no histórico carregado/i)).not.toBeInTheDocument();
   });
 
   it('não mostra referência baseada na data de confirmação se falta emissão', () => {
-    render(<NfceImportPanel onClose={vi.fn()} onRecordObservation={vi.fn()} referenceHistory={PRICE_HISTORY.map(obs => ({ ...obs, productName: 'ARROZ FICTÍCIO', store: 'LOJA FICTÍCIA LTDA' }))} />);
+    render(<NfceImportPanel onClose={vi.fn()} onRecordObservations={batchOf(vi.fn())} referenceHistory={PRICE_HISTORY.map(obs => ({ ...obs, productName: 'ARROZ FICTÍCIO', store: 'LOJA FICTÍCIA LTDA' }))} />);
     pasteFormattedReceipt(CLIPBOARD_HTML);
     expect(screen.getByText('ARROZ FICTÍCIO')).toBeInTheDocument();
     expect(screen.queryByText(/referência no histórico carregado/i)).not.toBeInTheDocument();
@@ -690,7 +712,7 @@ describe('NfceImportPanel', () => {
       id: productName, uid: 'ficticio', productName, store: 'supermercado exemplo ltda', observedAt: '2026-07-04',
       createdAt: '2026-07-04T12:00:00Z', unitPriceCents: unitPriceCents as Centavos, quantity, unit, schemaVersion: 1,
     });
-    render(<NfceImportPanel onClose={onClose} onRecordObservation={onRecordObservation} onRecordTributos={onRecordTributos}
+    render(<NfceImportPanel onClose={onClose} onRecordObservations={batchOf(onRecordObservation)} onRecordTributos={onRecordTributos}
       referenceHistory={[recorded('arroz tipo 1 5kg', 'un', 2145, '2'), recorded('tomate kg', 'kg', 899, '0,748')]} />);
     await pasteAndAnalyze(XML_FIXTURE.replace('<vNF>49.62</vNF>', '<vNF>49.62</vNF><vTotTrib>1.00</vTotTrib>'));
 
@@ -704,7 +726,7 @@ describe('NfceImportPanel', () => {
   it('nota repetida em parte: grava só o item novo e não oferece imposto sem tributos', async () => {
     const onRecordObservation = vi.fn().mockResolvedValue('obs');
     const onRecordTributos = vi.fn().mockResolvedValue('salvo');
-    render(<NfceImportPanel onClose={vi.fn()} onRecordObservation={onRecordObservation} onRecordTributos={onRecordTributos}
+    render(<NfceImportPanel onClose={vi.fn()} onRecordObservations={batchOf(onRecordObservation)} onRecordTributos={onRecordTributos}
       referenceHistory={[{ id: 'a', uid: 'ficticio', productName: 'ARROZ TIPO 1 5KG', store: 'SUPERMERCADO EXEMPLO LTDA',
         observedAt: '2026-07-04', createdAt: '2026-07-04T12:00:00Z', unitPriceCents: 2145 as Centavos, quantity: '2', unit: 'un', schemaVersion: 1 }]} />);
     await pasteAndAnalyze(XML_FIXTURE);
@@ -716,7 +738,7 @@ describe('NfceImportPanel', () => {
   });
 
   it('mesmo produto com outro preço ou outra data não é tratado como repetido', async () => {
-    render(<NfceImportPanel onClose={vi.fn()} onRecordObservation={vi.fn()} referenceHistory={[
+    render(<NfceImportPanel onClose={vi.fn()} onRecordObservations={batchOf(vi.fn())} referenceHistory={[
       { id: 'a', uid: 'ficticio', productName: 'arroz tipo 1 5kg', store: 'supermercado exemplo ltda', observedAt: '2026-07-04',
         createdAt: '2026-07-04T12:00:00Z', unitPriceCents: 2000 as Centavos, quantity: '1', unit: 'un', schemaVersion: 1 },
       { id: 'b', uid: 'ficticio', productName: 'tomate kg', store: 'supermercado exemplo ltda', observedAt: '2026-07-03',
@@ -729,7 +751,7 @@ describe('NfceImportPanel', () => {
 
   it.each([['quantidade diferente', XML_FIXTURE, '1'], ['unidade desconhecida', XML_FIXTURE.replace('<uCom>UN</uCom>', '<uCom>M2</uCom>'), '2']])('não desmarca %s com preço idêntico', async (_case, xml, quantity) => {
     const recorded = { ...PRICE_HISTORY[0]!, observedAt: '2026-07-04', unitPriceCents: 2145 as Centavos, quantity };
-    render(<NfceImportPanel onClose={vi.fn()} onRecordObservation={vi.fn()} referenceHistory={[recorded]} />);
+    render(<NfceImportPanel onClose={vi.fn()} onRecordObservations={batchOf(vi.fn())} referenceHistory={[recorded]} />);
     await pasteAndAnalyze(xml);
     expect(screen.queryByTestId('nfce-ja-registrada')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /registrar 2 preços/i })).toBeEnabled();

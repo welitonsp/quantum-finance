@@ -2,12 +2,20 @@
 import type { PriceObservation } from '../../../shared/types/shopping';
 import type { PriceObservationCreateInput } from '../../../shared/schemas/shoppingSchemas';
 
+/** `id` nasce no aparelho: mandar o mesmo preço de novo não duplica. */
+export type PriceBatchItem = { id: string; payload: PriceObservationCreateInput };
+
+export const PRICE_BATCH_STATUSES = ['gravado', 'ja_gravado', 'limite', 'invalido'] as const;
+/** `limite`: passou de 240 preços na última hora e pode ser enviado depois. */
+export type PriceBatchStatus = typeof PRICE_BATCH_STATUSES[number];
+
 export interface UsePriceObservationsReturn {
   observations: PriceObservation[];
   loading: boolean;
   /** O histórico carregado pertence à sessão atual e não falhou. */
   referenceReady?: boolean;
-  addObservation: (payload: PriceObservationCreateInput) => Promise<string>;
+  /** Grava os preços de uma vez e diz o que houve com cada um, na mesma ordem. */
+  recordObservations: (batch: readonly PriceBatchItem[]) => Promise<PriceBatchStatus[]>;
   forProduct: (productName: string) => PriceObservation[];
 }
 

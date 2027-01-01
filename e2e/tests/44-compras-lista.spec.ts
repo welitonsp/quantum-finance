@@ -90,3 +90,39 @@ test('preço estimado com loja fica na lista e não vira preço pago', async ({ 
   await expect.poll(async () => (await account.rows('shopping_lists'))[0]?.estimated_total_cents).toBe(500);
   expect(await account.rows('price_observations')).toEqual([]);
 });
+
+test('dois aparelhos na mesma lista: nenhuma marca apaga a outra', async ({ page, browser, account }) => {
+  await account.seedTransactions([{ description: 'MERCADO FICTICIO', value_cents: 1000, date: monthDate(1) }]);
+  await insert('shopping_lists', [{
+    user_id: account.id, name: 'Feira', estimated_total_cents: 3500, status: 'open',
+    items: [item('banana', 'Banana', 'un', '3', 500, 1500), item('arroz', 'Arroz', 'un', '1', 2000, 2000)],
+  }]);
+  const other = await (await browser.newContext({ storageState: await account.storageState() })).newPage();
+  for (const device of [page, other]) {
+    await device.goto('/#/shopping');
+    await dismissOnboardingIfPresent(device);
+    await device.getByRole('button', { name: 'Abrir lista Feira' }).click();
+  }
+
+  // A gravação do primeiro aparelho fica presa no caminho até o segundo terminar a dele.
+  let release = () => {};
+  const held = new Promise<void>(resolve => { release = resolve; });
+  let writes = 0;
+  await page.route('**/rest/v1/shopping_lists*', async route => {
+    if (route.request().method() === 'PATCH' && ++writes === 1) await held;
+    await route.continue();
+  });
+  const banana = page.getByRole('button', { name: 'Comprado: Banana' });
+  await page.getByLabel('Preço por un').first().fill('4,00');
+  await banana.click();
+  await expect.poll(() => writes).toBe(1);
+  await other.getByLabel('Preço por un').last().fill('19,00');
+  await other.getByRole('button', { name: 'Comprado: Arroz' }).click();
+  await expect.poll(async () => (await account.rows('shopping_lists'))[0]?.actual_total_cents).toBe(1900);
+  release();
+
+  await expect.poll(async () => (await account.rows('shopping_lists'))[0]).toMatchObject({ status: 'done', actual_total_cents: 3100 });
+  expect(writes).toBe(2);
+  for (const device of [page, other]) await expect(device.getByText('Concluída', { exact: true })).toBeVisible();
+  await other.context().close();
+});

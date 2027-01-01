@@ -11,7 +11,7 @@ import {
 import ListStoreAdvice from './ListStoreAdvice';
 import { lineTotalCents } from '../lib/lineTotal';
 import { pricePerBaseUnit } from '../lib/unitPrice';
-import { compareKnownPrices } from '../hooks/shoppingListItems';
+import { compareKnownPrices, ListConflictError } from '../hooks/shoppingListItems';
 import type { CheckItemPayload } from '../hooks/useShoppingLists';
 
 interface Props {
@@ -113,8 +113,8 @@ export default function ShoppingListView({
       } else {
         await onCheckItem(item.id, { checked: false });
       }
-    } catch {
-      toast.error('Erro ao atualizar item.');
+    } catch (error) {
+      toast.error(error instanceof ListConflictError ? error.message : 'Erro ao atualizar item.');
     } finally {
       setCheckingId(null);
     }
@@ -124,8 +124,8 @@ export default function ShoppingListView({
     try {
       await onRemoveItem(itemId);
       toast.success(`"${productName}" removido da lista`);
-    } catch {
-      toast.error('Erro ao remover item.');
+    } catch (error) {
+      toast.error(error instanceof ListConflictError ? error.message : 'Erro ao remover item.');
     }
   }
 
@@ -133,8 +133,8 @@ export default function ShoppingListView({
     try {
       await onFinish();
       toast.success('Lista marcada como concluída!');
-    } catch {
-      toast.error('Erro ao concluir lista.');
+    } catch (error) {
+      toast.error(error instanceof ListConflictError ? error.message : 'Erro ao concluir lista.');
     }
   }
 

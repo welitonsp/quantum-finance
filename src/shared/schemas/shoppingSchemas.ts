@@ -35,6 +35,9 @@ export const shoppingListItemCreateSchema = z
   })
   .strict();
 
+/** O mesmo teto da tabela no banco. */
+export const MAX_LIST_ITEMS = 200;
+
 export const shoppingListCreateSchema = z
   .object({
     name: z.string().min(1, 'Nome da lista obrigatório').max(80),
@@ -44,7 +47,7 @@ export const shoppingListCreateSchema = z
       .optional(),
     estimatedTotalCents: safeCentsSchema('Total estimado'),
     status: z.enum(['open', 'in_progress', 'done']).default('open'),
-    items: z.array(shoppingListItemCreateSchema).max(200),
+    items: z.array(shoppingListItemCreateSchema).max(MAX_LIST_ITEMS),
   })
   .strict();
 

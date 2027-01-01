@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { batchOf } from './priceBatch';
 import NfceImportPanel from '../components/NfceImportPanel';
 
 vi.mock('react-hot-toast', () => ({ default: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }) }));
@@ -13,7 +14,7 @@ const XML = `<nfeProc><NFe><infNFe Id="NFe${CHAVE}"><ide><mod>65</mod><dhEmi>202
 function setup(onRecordNota = vi.fn().mockResolvedValue('guardada'), notasGuardadas?: ReadonlySet<string>) {
   const onRecord = vi.fn().mockResolvedValue('id');
   const onClose = vi.fn();
-  render(<NfceImportPanel onClose={onClose} onRecordObservation={onRecord} onRecordNota={onRecordNota} {...(notasGuardadas ? { notasGuardadas } : {})} />);
+  render(<NfceImportPanel onClose={onClose} onRecordObservations={batchOf(onRecord)} onRecordNota={onRecordNota} {...(notasGuardadas ? { notasGuardadas } : {})} />);
   fireEvent.change(screen.getByLabelText('Conteúdo da NFC-e'), { target: { value: XML } });
   fireEvent.click(screen.getByRole('button', { name: 'Analisar' }));
   return { onRecordNota, onRecord, onClose };

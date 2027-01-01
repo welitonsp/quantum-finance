@@ -3,12 +3,12 @@ import { useCallback } from 'react';
 import { getSupabase } from '../../../shared/api/supabase/client';
 import { logSanitizedFirebaseError, type FirebaseErrorOperation } from '../../../shared/lib/firebaseErrorHandling';
 import type { ShoppingList, ShoppingListItem } from '../../../shared/types/shopping';
-import { shoppingListCreateSchema, shoppingListItemCreateSchema, shoppingListItemCheckSchema } from '../../../shared/schemas/shoppingSchemas';
+import { shoppingListCreateSchema, shoppingListItemCheckSchema } from '../../../shared/schemas/shoppingSchemas';
 import { centsFromBigint } from '../../../hooks/supabase/useAccountsSupabase';
 import { useSupabaseTable } from '../../../hooks/supabase/useSupabaseTable';
 import {
-  applyCheck, buildItem, deriveList,
-  type AddItemPayload, type CheckItemPayload, type DerivedList, type NewItemFields, type UseShoppingListsReturn,
+  applyCheck, applyRemove, buildItem, deriveList, ListConflictError,
+  type CheckItemPayload, type DerivedList, type NewItemFields, type NewListInput, type UseShoppingListsReturn,
 } from './shoppingListItems';
 
 export interface ShoppingListRow {
@@ -34,6 +34,10 @@ function derivedColumns(list: DerivedList): Record<string, unknown> {
     status: list.status,
   };
 }
+
+/** Cada volta perdida é outra gravação que entrou; oito já é muita gente na mesma lista. */
+const MAX_ATTEMPTS = 8;
+const UNIQUE_VIOLATION = '23505';
 
 const STATUSES: ReadonlySet<string> = new Set(['open', 'in_progress', 'done']);
 
@@ -74,45 +78,63 @@ function fail(op: FirebaseErrorOperation, error: unknown, message: string): neve
 export function useShoppingListsSupabase(uid: string): UseShoppingListsReturn {
   const { items: lists, loading, refresh } = useSupabaseTable<ShoppingListRow, ShoppingList>(uid, SHOPPING_OPTIONS);
 
-  /** Lê os itens atuais da lista (a RLS só devolve listas do próprio usuário). */
-  const readList = useCallback(async (listId: string): Promise<Pick<ShoppingList, 'items'>> => {
-    const { data, error } = await getSupabase()
-      .from('shopping_lists').select('items').eq('id', listId).maybeSingle();
-    if (error) fail('shopping_list_update', error, 'Não foi possível atualizar a lista.');
-    if (!data) throw new Error('Lista não encontrada');
-    const row = data as Pick<ShoppingListRow, 'items'>;
-    return { items: Array.isArray(row.items) ? (row.items as ShoppingListItem[]) : [] };
-  }, []);
-
   const updateList = useCallback(async (listId: string, cols: Record<string, unknown>): Promise<void> => {
     const { error } = await getSupabase().from('shopping_lists').update(cols).eq('id', listId);
     if (error) fail('shopping_list_update', error, 'Não foi possível atualizar a lista.');
     await refresh();
   }, [refresh]);
 
-  const createList = useCallback(async (name: string, scheduledDate?: string): Promise<string> => {
+  /**
+   * Muda os itens só se a lista ainda for a que foi lida (`updated_at` é a versão, trocada
+   * pelo banco a cada gravação). Se outro toque ou outro aparelho gravou antes, lê de novo e
+   * refaz o mesmo pedido sobre a lista atual: nenhum dos dois se perde.
+   */
+  const changeItems = useCallback(async (listId: string, change: (items: ShoppingListItem[]) => DerivedList): Promise<void> => {
+    try {
+      for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
+        const { data, error } = await getSupabase()
+          .from('shopping_lists').select('items, updated_at').eq('id', listId).maybeSingle();
+        if (error) fail('shopping_list_update', error, 'Não foi possível atualizar a lista.');
+        if (!data) throw new ListConflictError('Esta lista foi excluída.');
+        const row = data as Pick<ShoppingListRow, 'items' | 'updated_at'>;
+        const next = change(Array.isArray(row.items) ? (row.items as ShoppingListItem[]) : []);
+        const saved = await getSupabase().from('shopping_lists').update(derivedColumns(next))
+          .eq('id', listId).eq('updated_at', row.updated_at ?? '').select('id').maybeSingle();
+        if (saved.error) fail('shopping_list_update', saved.error, 'Não foi possível atualizar a lista.');
+        if (saved.data) return;
+      }
+      throw new ListConflictError('A lista está mudando em outro aparelho. Tente de novo.');
+    } finally {
+      // Também no conflito: a tela precisa mostrar o que o outro aparelho gravou.
+      await refresh();
+    }
+  }, [refresh]);
+
+  const createList = useCallback(async ({ id, name, scheduledDate, items }: NewListInput): Promise<string> => {
     if (!uid) throw new Error('Usuário não autenticado.');
+    // A lista inteira é conferida antes de gravar: entra completa ou não entra.
     const parsed = shoppingListCreateSchema.parse({
       name: name.trim(),
       scheduledDate,
       estimatedTotalCents: 0,
       status: 'open',
-      items: [],
+      items,
     });
-    const { data, error } = await getSupabase()
-      .from('shopping_lists')
-      .insert({
-        name: parsed.name,
-        scheduled_date: parsed.scheduledDate ?? null,
-        estimated_total_cents: parsed.estimatedTotalCents,
-        status: parsed.status,
-        items: parsed.items,
-      })
-      .select('id')
-      .single();
-    if (error || !data) fail('shopping_list_create', error, 'Não foi possível criar a lista.');
+    const cols = {
+      name: parsed.name,
+      scheduled_date: parsed.scheduledDate ?? null,
+      ...derivedColumns(deriveList(parsed.items.map((item) => buildItem(item as NewItemFields)))),
+    };
+    const { error } = await getSupabase().from('shopping_lists').insert({ id, ...cols });
+    if (error && error.code !== UNIQUE_VIOLATION) fail('shopping_list_create', error, 'Não foi possível criar a lista.');
+    if (error) {
+      // A tentativa anterior gravou e só a resposta se perdeu: vale o que está no formulário
+      // agora, a não ser que alguém já tenha marcado itens.
+      const retry = await getSupabase().from('shopping_lists').update(cols).eq('id', id).eq('status', 'open');
+      if (retry.error) fail('shopping_list_create', retry.error, 'Não foi possível criar a lista.');
+    }
     await refresh();
-    return (data as { id: string }).id;
+    return id;
   }, [uid, refresh]);
 
   const deleteList = useCallback(async (listId: string): Promise<void> => {
@@ -121,32 +143,27 @@ export function useShoppingListsSupabase(uid: string): UseShoppingListsReturn {
     await refresh();
   }, [refresh]);
 
-  const addItem = useCallback(async (listId: string, payload: AddItemPayload): Promise<void> => {
-    const parsed = shoppingListItemCreateSchema.parse({ ...payload, checked: payload.checked ?? false });
-    const item = buildItem(parsed as NewItemFields);
-    const current = await readList(listId);
-    await updateList(listId, derivedColumns(deriveList([...current.items, item])));
-  }, [readList, updateList]);
-
   const checkItem = useCallback(async (listId: string, itemId: string, payload: CheckItemPayload): Promise<void> => {
     const parsed = shoppingListItemCheckSchema.parse(payload);
-    await updateList(listId, derivedColumns(applyCheck(await readList(listId), itemId, parsed)));
-  }, [readList, updateList]);
+    await changeItems(listId, (items) => applyCheck({ items }, itemId, parsed));
+  }, [changeItems]);
 
   const removeItem = useCallback(async (listId: string, itemId: string): Promise<void> => {
-    const current = await readList(listId);
-    await updateList(listId, derivedColumns(deriveList(current.items.filter((it) => it.id !== itemId))));
-  }, [readList, updateList]);
+    const seen = lists.find((l) => l.id === listId)?.items.find((it) => it.id === itemId);
+    await changeItems(listId, (items) => applyRemove({ items }, itemId, seen?.checked ?? false));
+  }, [lists, changeItems]);
 
-  const finishList = useCallback(
-    (listId: string) => updateList(listId, { status: 'done' }),
-    [updateList],
-  );
+  /** Só para listas antigas: hoje a situação já sai dos itens a cada marcação. */
+  const finishList = useCallback((listId: string) => changeItems(listId, (items) => {
+    const next = deriveList(items);
+    if (next.status !== 'done') throw new ListConflictError('Ainda há item por comprar nesta lista.');
+    return next;
+  }), [changeItems]);
 
   const linkTransaction = useCallback(
     (listId: string, transactionId: string) => updateList(listId, { linked_transaction_id: transactionId }),
     [updateList],
   );
 
-  return { lists, loading, createList, deleteList, addItem, checkItem, removeItem, finishList, linkTransaction };
+  return { lists, loading, createList, deleteList, checkItem, removeItem, finishList, linkTransaction };
 }
