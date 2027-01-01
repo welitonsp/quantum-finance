@@ -13,7 +13,7 @@ import { NavigationProvider, useNavigation } from './contexts/NavigationContext'
 import { useTransactions } from './hooks/useTransactions';
 import { useVersionNews } from './features/version/useVersionNews';
 import { useAutoLoadFullHistory, isAutoLoadPausedForE2E } from './hooks/useAutoLoadFullHistory';
-import { onlyReserveAccounts, reserveCents, useSpendingPower } from './hooks/useSpendingPower';
+import { onlyReserveAccounts, reserveCents, useConfirmedBillPayments, useSpendingPower } from './hooks/useSpendingPower';
 import { useFinancialData } from './hooks/useFinancialData';
 import { useDashboardTotals } from './hooks/supabase/useDashboardTotalsSupabase';
 import { useAccounts } from './hooks/useAccounts';
@@ -241,11 +241,12 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
   const spendingCashBasis = unassignedCashCents !== undefined;
   // Uma leitura de my_bills alimenta o Resumo e a resposta do chat.
   const billsState = useBills(safeUID);
-  const billsRead = useMemo<BillsRead>(() => ({
+  const rawBillsRead = useMemo<BillsRead>(() => ({
     status: billsState.failed || debtSources.status === 'unavailable' ? 'unavailable'
       : billsState.loading || debtSources.status === 'loading' ? 'loading' : 'ready',
-    bills: billsState.bills, today: invoiceReferenceDate,
-  }), [billsState.failed, billsState.loading, billsState.bills, debtSources.status, invoiceReferenceDate]);
+    bills: billsState.bills, today: invoiceReferenceDate, transactions: spendingTxs,
+  }), [billsState.failed, billsState.loading, billsState.bills, debtSources.status, invoiceReferenceDate, spendingTxs]);
+  const billsRead = useConfirmedBillPayments(safeUID, rawBillsRead);
   const spendingBasisConfirmed = (accounts.length > 0 || spendingTxs.length > 0)
     && historyCoverage === 'complete'
     && simulationStartingBalanceCents !== null
