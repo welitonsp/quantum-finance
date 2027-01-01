@@ -273,6 +273,10 @@ export default function CalendarPage({ uid, transactions = NO_TRANSACTIONS }: Pr
                   onClick={() => isValid && setPicked({ year, month, day: selectedDay === day ? null : day })}
                   disabled={!isValid}
                   aria-hidden={!isValid || undefined}
+                  aria-pressed={isValid ? isSelected : undefined}
+                  aria-current={todayDay ? 'date' : undefined}
+                  aria-label={isValid ? `${day} de ${MESES[month]!.toLowerCase()} de ${year}, ${events.length === 0
+                    ? 'nenhum evento' : `${events.length} evento${events.length === 1 ? '' : 's'}`}` : undefined}
                   className={[
                     'relative min-h-[72px] p-1.5 border-b border-r border-quantum-border/30 flex flex-col items-start transition-colors',
                     !isValid    ? 'cursor-default' : 'cursor-pointer hover:bg-quantum-bgSecondary/50',
