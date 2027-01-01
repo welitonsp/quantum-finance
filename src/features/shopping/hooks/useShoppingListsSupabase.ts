@@ -129,9 +129,15 @@ export function useShoppingListsSupabase(uid: string): UseShoppingListsReturn {
     if (error && error.code !== UNIQUE_VIOLATION) fail('shopping_list_create', error, 'Não foi possível criar a lista.');
     if (error) {
       // A tentativa anterior gravou e só a resposta se perdeu: vale o que está no formulário
-      // agora, a não ser que alguém já tenha marcado itens.
-      const retry = await getSupabase().from('shopping_lists').update(cols).eq('id', id).eq('status', 'open');
-      if (retry.error) fail('shopping_list_create', retry.error, 'Não foi possível criar a lista.');
+      // agora, mas só se ninguém mexeu na lista desde que ela nasceu (marcou, tirou item).
+      const { data, error: readError } = await getSupabase()
+        .from('shopping_lists').select('created_at, updated_at').eq('id', id).maybeSingle();
+      if (readError) fail('shopping_list_create', readError, 'Não foi possível criar a lista.');
+      const saved = data as Pick<ShoppingListRow, 'created_at' | 'updated_at'> | null;
+      if (saved?.updated_at && saved.updated_at === saved.created_at) {
+        const retry = await getSupabase().from('shopping_lists').update(cols).eq('id', id).eq('updated_at', saved.updated_at);
+        if (retry.error) fail('shopping_list_create', retry.error, 'Não foi possível criar a lista.');
+      }
     }
     await refresh();
     return id;

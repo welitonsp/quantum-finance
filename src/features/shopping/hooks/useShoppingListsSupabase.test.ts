@@ -34,7 +34,8 @@ function builder() {
     if (writeError) return { data: null, error: writeError };
     if (op === 'insert') {
       if (table.some((r) => r['id'] === payload['id'])) return { data: null, error: { code: '23505' } };
-      table.push({ ...row(), ...payload, updated_at: stamp() });
+      const now = stamp();
+      table.push({ ...row(), ...payload, created_at: now, updated_at: now });
       return { data: null, error: null };
     }
     const matched = table.filter((r) => filters.every(([c, v]) => r[c] === v));
@@ -158,10 +159,25 @@ describe('useShoppingListsSupabase', () => {
     await act(async () => { await result.current.createList(NEW_LIST); });
     await act(async () => { await result.current.createList({ ...NEW_LIST, name: 'Feira grande' }); });
     expect(table.map((r) => r['name'])).toEqual(['Mercado', 'Feira grande']);
-    // se alguém já marcou itens nela, a repetição não apaga as marcas
-    table[1]!['status'] = 'in_progress';
+  });
+
+  it('a repetição não desfaz o que outro aparelho mudou na lista', async () => {
+    const { result } = renderHook(() => useShoppingListsSupabase('u1'));
     await act(async () => { await result.current.createList(NEW_LIST); });
-    expect(table[1]!['name']).toBe('Feira grande');
+    // tirar um item por comprar deixa a lista como «open»
+    const change = () => { table[1]!['items'] = (table[1]!['items'] as unknown[]).slice(1); table[1]!['updated_at'] = stamp(); };
+    change();
+    const kept = structuredClone(table[1]!['items']);
+    await act(async () => { await result.current.createList(NEW_LIST); });
+    expect(table[1]!['items']).toEqual(kept);
+  });
+
+  it('a mudança que chega entre a leitura e a repetição também fica', async () => {
+    const { result } = renderHook(() => useShoppingListsSupabase('u1'));
+    await act(async () => { await result.current.createList(NEW_LIST); });
+    betweenReadAndWrite = () => { betweenReadAndWrite = null; table[1]!['items'] = []; table[1]!['updated_at'] = stamp(); };
+    await act(async () => { await result.current.createList(NEW_LIST); });
+    expect(table[1]!['items']).toEqual([]);
   });
 
   it('marcar o único item conclui a lista e grava o total real', async () => {
