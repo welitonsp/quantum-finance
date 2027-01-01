@@ -327,7 +327,7 @@ export default function DashboardContent({
       : billsState.loading || debtSources?.status !== 'ready' ? 'loading' : 'ready',
     bills: billsState.bills, today: todayISO,
   }), [billsState, debtSources?.status, todayISO]);
-  const localSpendingPower = useSpendingPower({
+  const spendingPower = useSpendingPower({
     saldo,
     recurringTasks,
     cardInvoiceCents: totalFaturaCents,
@@ -335,8 +335,7 @@ export default function DashboardContent({
     subtractCardInvoice: saldoIsCash,
     reservedCents: saldoIsCash ? reserveCents(accounts) : 0 as Centavos,
     ...(localBillsRead ? { billsRead: localBillsRead } : {}),
-  });
-  const spendingPower = sharedSpendingPower ?? localSpendingPower;
+  }, sharedSpendingPower);
   // Preserve o aviso da fonte primária indisponível antes das ocorrências de contas.
   const spendingPowerNotice = baseSpendingPowerNotice ?? (spendingPower.commitmentsIssue === 'review'
     ? 'Confira as contas e parcelas sem pagamento confirmado em Contas a pagar antes de calcular a margem.'
@@ -405,12 +404,16 @@ export default function DashboardContent({
       : null;
   const cashRisk = riskDate ? { date: riskDate, closesPositive: closingCents !== null && closingCents > 0 } : undefined;
   const riskCoverageWarning = billsState && hasFinancialData
-    ? missingDatedCommitment && missingDatedIncome
-      ? 'Data de risco pausada: há compromissos ainda não incorporados à projeção e receita recorrente vencida sem registro.'
-      : missingDatedCommitment
-        ? 'Data de risco pausada: há compromissos ainda não incorporados à projeção.'
-        : missingDatedIncome
-          ? 'Data de risco pausada: há receita recorrente vencida sem registro.' : null
+    ? billsState.failed || debtSources?.status === 'unavailable'
+      ? 'Projeção pausada: contas e parcelas não confirmadas.'
+      : billsState.loading || debtSources?.status !== 'ready'
+        ? 'Projeção pausada enquanto contas e parcelas carregam.'
+        : (missingDatedCommitment || spendingPower.commitmentsIssue === 'review') && missingDatedIncome
+          ? 'Data de risco pausada: há compromissos ainda não incorporados à projeção e receita recorrente vencida sem registro.'
+          : missingDatedCommitment || spendingPower.commitmentsIssue === 'review'
+            ? 'Data de risco pausada: há compromissos ainda não incorporados à projeção.'
+            : missingDatedIncome
+              ? 'Data de risco pausada: há receita recorrente vencida sem registro.' : null
     : null;
   const billWarning = billsState
     ? billsState.failed || billsState.loading

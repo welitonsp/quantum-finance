@@ -445,6 +445,16 @@ describe('DashboardContent budget alerts', () => {
     } finally { vi.useRealTimers(); }
   });
 
+  it('H6: leitura de contas indisponível pausa a previsão em vez de exibir uma série incompleta', async () => {
+    const transactions = [transaction({ date: '2026-12-15' })];
+    const billsState = { bills: [], failed: true, loading: false, refresh: vi.fn(), pay: vi.fn(), undo: vi.fn() };
+    renderDashboard(transactions, { billsState, saldoIsCash: true,
+      debtSources: { status: 'ready', tasks: [], debts: [], cards: [], transactions } });
+    fireEvent.click(screen.getByRole('button', { name: 'Aba Projeções' }));
+    expect(await screen.findByText(/Projeção pausada: contas e parcelas não confirmadas/)).toBeInTheDocument();
+    expect(screen.queryByTestId('forecast-widget')).not.toBeInTheDocument();
+  });
+
   it('H6: avisa a primeira falta temporária mesmo quando a projeção fecha o mês positiva', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     try {

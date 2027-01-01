@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, waitFor, act } from '@testing-library/react';
 
 const calls: Array<{ op: string; args: unknown[] }> = [];
-let selectResult: { data: unknown; error: unknown } = { data: [], error: null };
+let selectResult: { data: unknown; error: unknown; count?: number | null } = { data: [], error: null, count: 0 };
 let writeResult: { data: unknown; error: unknown } = { data: { id: 'new-id' }, error: null };
 
 function builder() {
@@ -34,7 +34,7 @@ import { BudgetUserError, useBudgetStoreSupabase, mapBudgetRow, toBudgetColumns 
 
 beforeEach(() => {
   calls.length = 0;
-  selectResult = { data: [], error: null };
+  selectResult = { data: [], error: null, count: 0 };
   writeResult = { data: { id: 'new-id' }, error: null };
   vi.clearAllMocks();
 });
@@ -60,6 +60,20 @@ describe('useBudgetStoreSupabase', () => {
     await waitFor(() => expect(result.current.loading).toBe(false));
     expect(calls).toContainEqual({ op: 'order', args: ['created_at', { ascending: false }] });
     expect(client.channel).toHaveBeenCalledWith('budgets:u1');
+  });
+
+  it('confirma a cobertura só quando a contagem exata bate com a lista', async () => {
+    selectResult = { data: [], error: null, count: 1 };
+    const { result } = renderHook(() => useBudgetStoreSupabase('u1'));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.coverage).toBe('unavailable');
+    expect(calls.some(c => c.op === 'select' && (c.args[1] as { count?: string } | undefined)?.count === 'exact')).toBe(true);
+  });
+
+  it('distingue leitura vazia confirmada de falha', async () => {
+    const { result } = renderHook(() => useBudgetStoreSupabase('u1'));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.coverage).toBe('ready');
   });
 
   it('orçamento duplicado no mês mostra mensagem clara', async () => {
