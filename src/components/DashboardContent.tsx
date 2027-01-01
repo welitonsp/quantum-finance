@@ -793,7 +793,7 @@ export default function DashboardContent({
           history={txSet}
           balance={saldo}
           forecastInput={{ timeline: cashTimeline, events: forecastEvents, isRegisteredBill }}
-          cashForecastNotice={riskCoverageWarning ?? cashForecastNotice}
+          cashForecastNotice={cashForecastNotice ?? riskCoverageWarning}
           weeklyCashflow={{ weeks: cashflowWeeks, futureEvents, historyNotice: weeklyHistoryNotice, recurringNotice: weeklyRecurringNotice }}
           budgetSummary={{ notice: budgetCoverageNotice, loading: budgetsLoading, count: monthBudgetCount, alertCount: monthBudgetAlertCount }}
           pendingIncomeCents={pendingIncomeCents}
