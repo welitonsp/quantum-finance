@@ -1,11 +1,14 @@
 import { useState } from 'react';
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CreditCardWithMetrics, Transaction, ModuleBalances } from '../shared/types/transaction';
 import type { Challenge } from '../hooks/useChallenges';
 import type { Budget } from '../hooks/useBudgets';
 import type { FinancialMetrics } from '../hooks/useFinancialMetrics';
 import type { Centavos } from '../shared/types/money';
+import { useSpendingPower } from '../hooks/useSpendingPower';
+import { mapBill } from '../features/bills/bills';
+import { purchaseAnswer } from '../features/intelligence/purchase';
 import { PrivacyProvider } from '../contexts/PrivacyContext';
 
 const mockUseBudgets = vi.fn();
@@ -61,7 +64,8 @@ vi.mock('../hooks/useFinancialMetrics', () => ({
 }));
 
 // Avisos que leem o banco direto têm testes próprios.
-vi.mock('../features/bills/HomeBills', () => ({ HomeBills: () => null }));
+vi.mock('../features/bills/useBills', () => ({ useBills: () => ({ bills: [], loading: false, failed: false, refresh: vi.fn() }) }));
+vi.mock('../features/bills/BillSuggestions', () => ({ BillSuggestions: () => null }));
 vi.mock('../features/home/MonthCloseNotice', () => ({ MonthCloseNotice: () => null }));
 vi.mock('../hooks/useScoreHistory', () => ({
   useScoreHistory: (...args: unknown[]) => mockScoreHistory(...args),
@@ -152,7 +156,7 @@ function DashboardPages(props: Parameters<typeof DashboardContent>[0]) {
 
 function dashboardElement(
   transactions: Transaction[] = [],
-  briefing: Partial<Pick<Parameters<typeof DashboardContent>[0], 'briefingAllowed' | 'historyCoverage' | 'historyLoadingMore' | 'onLoadMoreHistory' | 'cashForecastBalanceReady' | 'spendingCommitmentsStatus' | 'saldoIsCash' | 'monthlyTotalsStatus' | 'healthDebtStatus' | 'recurringStatus' | 'accounts' | 'recurringTasks' | 'creditCards' | 'creditCardScheduleStatus' | 'totalFaturaCents'>> = {},
+  briefing: Partial<Pick<Parameters<typeof DashboardContent>[0], 'briefingAllowed' | 'historyCoverage' | 'historyLoadingMore' | 'onLoadMoreHistory' | 'cashForecastBalanceReady' | 'spendingCommitmentsStatus' | 'saldoIsCash' | 'monthlyTotalsStatus' | 'healthDebtStatus' | 'recurringStatus' | 'accounts' | 'recurringTasks' | 'creditCards' | 'creditCardScheduleStatus' | 'totalFaturaCents' | 'billsState' | 'debtSources' | 'sharedSpendingPower'>> = {},
 ) {
   const moduleBalances: ModuleBalances = {
     geral: {
@@ -402,6 +406,43 @@ describe('DashboardContent budget alerts', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('H1/H2/H8: parcela em atraso, margem e simulação à vista usam os mesmos compromissos', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date(2026, 11, 15, 12));
+      const bills = [mapBill({ kind: 'divida', ref_id: 'loan', month: '2026-12', description: 'Parcela fictícia',
+        amount_cents: 80000, due_date: '2026-12-14', status: 'atrasada' })];
+      const billsState = { bills, loading: false, failed: false, refresh: vi.fn(), pay: vi.fn(), undo: vi.fn() };
+      const transactions = [transaction({ date: '2026-12-10' })];
+      const debtSources = { status: 'ready' as const, tasks: [], debts: [], cards: [], transactions };
+      const power = renderHook(() => useSpendingPower({ saldo: 1000, recurringTasks: [], cardInvoiceCents: cents(0),
+        currentYYYYMM: '2026-12', billsRead: { status: 'ready', bills, today: '2026-12-15' } })).result.current;
+      const { rerender } = renderDashboard(transactions, { billsState, debtSources, saldoIsCash: true, sharedSpendingPower: power });
+      const spending = () => within(screen.getByRole('region', { name: 'Posso gastar hoje?' }));
+      expect(spending().getByText(/^R\$\s200,00$/)).toBeInTheDocument();
+      expect(screen.getByText('Conta atrasada:')).toBeInTheDocument();
+      expect(screen.queryByText('Alertas — Tudo sob controle')).not.toBeInTheDocument();
+      // O comando de compra usa a mesma margem de 200. Nenhuma consulta extra.
+      const obligations = vi.fn();
+      const context = { today: '2026-12-15', transactions, accounts: [], tasks: [], cards: [], debts: [],
+        assetsCents: null, invoices: cents(0), cash: cents(100000) };
+      expect(await purchaseAnswer('Posso comprar por R$ 400 à vista?', context, power, obligations)).toMatch(/faltariam R\$\s200,00/);
+      expect(obligations).not.toHaveBeenCalled();
+      rerender(dashboardElement(transactions, { debtSources, saldoIsCash: true, billsState: { ...billsState,
+        bills: [{ ...bills[0]!, status: 'a_conferir' }] } }));
+      expect(spending().getByRole('status')).toHaveTextContent('Confira as contas e parcelas');
+      expect(spending().queryByText(/^R\$\s200,00$/)).not.toBeInTheDocument();
+      expect(screen.queryByText('Alertas — Tudo sob controle')).not.toBeInTheDocument();
+      rerender(dashboardElement(transactions, { debtSources, saldoIsCash: true, billsState: { ...billsState, failed: true } }));
+      expect(spending().getByRole('status')).toHaveTextContent('Não foi possível conferir as contas');
+      expect(screen.queryByText('Conta atrasada:')).not.toBeInTheDocument();
+      rerender(dashboardElement(transactions, { debtSources, saldoIsCash: true, spendingCommitmentsStatus: 'unavailable',
+        billsState: { ...billsState, failed: true } }));
+      expect(spending().getByRole('status')).toHaveTextContent('Não foi possível conferir faturas ou despesas fixas');
+      expect(spending().queryByText(/^R\$\s200,00$/)).not.toBeInTheDocument();
+    } finally { vi.useRealTimers(); }
   });
 
   it('H3: alertas usam só o mês civil e vencimento de hoje vem antes de orçamento', () => {

@@ -33,7 +33,7 @@ import { todayLocalISO } from '../shared/lib/txDate';
 import { DashboardSection, Spinner } from '../shared/components/ui';
 import type { UserCategory } from '../shared/schemas/categorySchemas';
 import { DashboardHero } from './dashboard/DashboardHero';
-import { onlyReserveAccounts, reserveCents, useSpendingPower } from '../hooks/useSpendingPower';
+import { onlyReserveAccounts, reserveCents, useSpendingPower, type SpendingPower, type BillsRead } from '../hooks/useSpendingPower';
 import { buildForecastEvents } from '../features/simulation/forecastMonteCarlo';
 import { SpendingPowerBadge } from './dashboard/SpendingPowerBadge';
 import { DailyBriefingCard, type BudgetProposalPresentation } from './dashboard/DailyBriefingCard';
@@ -46,6 +46,7 @@ import { buildSpendingPace } from '../lib/spendingPace';
 import { usePayrollPayments } from '../features/remuneracao/usePayrollReference';
 import { UpcomingEventsStrip } from './dashboard/UpcomingEventsStrip';
 import { HomeBills } from '../features/bills/HomeBills';
+import type { UseBills } from '../features/bills/useBills';
 import type { DebtSources } from '../features/bills/useMonthlyDebts';
 import { MonthCloseNotice } from '../features/home/MonthCloseNotice';
 import { StaleStatementsNotice } from '../features/home/StaleStatementsNotice';
@@ -117,6 +118,9 @@ interface Props {
   userRules?: UserCategoryRule[];
   /** Contas, dívidas e cartões para o total que a pessoa já deve no mês. */
   debtSources?: DebtSources;
+  billsState?: UseBills;
+  /** A mesma estimativa que o App fornece ao chat local. */
+  sharedSpendingPower?: SpendingPower;
   /** Abre Contas a pagar já na parte Mês a mês. */
   onOpenMonthlyDebt?: () => void;
 }
@@ -162,6 +166,8 @@ export default function DashboardContent({
   onBatchImport,
   userRules,
   debtSources,
+  billsState,
+  sharedSpendingPower,
   onOpenMonthlyDebt,
 }: Props) {
   const { currentMonth, currentYear, setCurrentPage, setCurrentMonth, setCurrentYear } = useNavigation();
@@ -306,21 +312,36 @@ export default function DashboardContent({
   const daysInMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
   const remainingDays = Math.max(0, daysInMonth - today.getDate());
 
-  const spendingPowerNotice = spendingPowerNoticeFor(historyCoverage, {
+  const baseSpendingPowerNotice = spendingPowerNoticeFor(historyCoverage, {
     balanceReady: cashForecastBalanceReady,
     commitments: spendingCommitmentsStatus,
     balanceIsCash: saldoIsCash,
     invoiceUnconfirmed: currentInvoiceTotalUnconfirmed,
     onlyReserve: onlyReserveAccounts(accounts),
   });
-  const spendingPower = useSpendingPower({
+  const localBillsRead = useMemo<BillsRead | undefined>(() => !billsState ? undefined : ({
+    status: billsState.failed || debtSources?.status === 'unavailable' ? 'unavailable'
+      : billsState.loading || debtSources?.status !== 'ready' ? 'loading' : 'ready',
+    bills: billsState.bills, today: todayISO,
+  }), [billsState, debtSources?.status, todayISO]);
+  const localSpendingPower = useSpendingPower({
     saldo,
     recurringTasks,
     cardInvoiceCents: totalFaturaCents,
     currentYYYYMM: todayYYYYMM,
     subtractCardInvoice: saldoIsCash,
     reservedCents: saldoIsCash ? reserveCents(accounts) : 0 as Centavos,
+    ...(localBillsRead ? { billsRead: localBillsRead } : {}),
   });
+  const spendingPower = sharedSpendingPower ?? localSpendingPower;
+  // Preserve o aviso da fonte primária indisponível antes das ocorrências de contas.
+  const spendingPowerNotice = baseSpendingPowerNotice ?? (spendingPower.commitmentsIssue === 'review'
+    ? 'Confira as contas e parcelas sem pagamento confirmado em Contas a pagar antes de calcular a margem.'
+    : spendingPower.commitmentsIssue === 'unavailable'
+      ? 'Não foi possível conferir as contas e parcelas. A estimativa está pausada.'
+      : spendingPower.commitmentsIssue === 'loading'
+        ? 'Carregando contas e parcelas para confirmar a estimativa…'
+        : null);
 
   const { metrics, loadingMetrics } = useFinancialMetrics(
     user?.uid ?? '',
@@ -353,8 +374,18 @@ export default function DashboardContent({
   // o painel de Alertas não pode dizer "tudo sob controle" ao lado dele.
   const heroScoreShown = hasFinancialData && heroDiagnosisReady;
   const spendingPowerShown = hasFinancialData && spendingPowerNotice === null;
-  const foldWarning: string | null =
-    spendingPowerShown && spendingPower.availableCents === 0
+  const billWarning = billsState
+    ? billsState.failed || billsState.loading
+      ? 'A situação atual das contas precisa ser confirmada.'
+      : billsState.bills.some(b => b.status === 'atrasada')
+        ? 'Há contas atrasadas. Confira Contas a pagar.'
+        : billsState.bills.some(b => b.status === 'a_conferir' && b.dueDate <= todayISO)
+          ? 'Há vencimentos sem pagamento confirmado. Confira Contas a pagar.'
+          : null
+    : null;
+  const foldWarning: string | null = billWarning
+    ?? (billsState && hasFinancialData && spendingPowerNotice ? spendingPowerNotice : null)
+    ?? (spendingPowerShown && spendingPower.availableCents === 0
       ? 'Os compromissos considerados consomem todo o saldo. Veja "Posso gastar hoje?".'
       : spendingPowerShown && spendingPower.zone === 'danger'
         ? `O saldo ${spendingPower.reservedCents ? 'da conta corrente' : 'de hoje'} não cobre os compromissos considerados. Veja "Posso gastar hoje?".`
@@ -364,7 +395,7 @@ export default function DashboardContent({
           ? 'Neste mês saiu mais dinheiro do que entrou. Veja o resumo do mês.'
           : !viewingOtherMonth && heroScoreShown && (status === 'ATENÇÃO' || status === 'CRÍTICO')
             ? 'A saúde financeira do mês pede atenção.'
-            : null;
+            : null);
 
   const badgeColor = ({
     emerald: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
@@ -536,7 +567,7 @@ export default function DashboardContent({
       </motion.div>
 
       {user?.uid && (
-        <HomeBills uid={user.uid} accounts={accounts} onOpenDebts={() => setCurrentPage('debts')} {...(debtSources ? { sources: debtSources } : {})}
+        <HomeBills uid={user.uid} {...(billsState ? { billsState } : {})} accounts={accounts} onOpenDebts={() => setCurrentPage('debts')} {...(debtSources ? { sources: debtSources } : {})}
           onOpen={() => setCurrentPage('contas-a-pagar')}
           onOpenMonths={() => { onOpenMonthlyDebt?.(); setCurrentPage('contas-a-pagar'); }} />
       )}
