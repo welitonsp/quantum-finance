@@ -156,7 +156,7 @@ function DashboardPages(props: Parameters<typeof DashboardContent>[0]) {
 
 function dashboardElement(
   transactions: Transaction[] = [],
-  briefing: Partial<Pick<Parameters<typeof DashboardContent>[0], 'briefingAllowed' | 'historyCoverage' | 'historyLoadingMore' | 'onLoadMoreHistory' | 'cashForecastBalanceReady' | 'spendingCommitmentsStatus' | 'saldoIsCash' | 'monthlyTotalsStatus' | 'healthDebtStatus' | 'recurringStatus' | 'accounts' | 'recurringTasks' | 'creditCards' | 'creditCardScheduleStatus' | 'totalFaturaCents' | 'billsState' | 'debtSources' | 'sharedSpendingPower'>> = {},
+  briefing: Partial<Pick<Parameters<typeof DashboardContent>[0], 'briefingAllowed' | 'historyCoverage' | 'historyLoadingMore' | 'onLoadMoreHistory' | 'cashForecastBalanceReady' | 'spendingCommitmentsStatus' | 'saldoIsCash' | 'monthlyTotalsStatus' | 'healthDebtStatus' | 'recurringStatus' | 'accounts' | 'recurringTasks' | 'creditCards' | 'creditCardScheduleStatus' | 'totalFaturaCents' | 'billsState' | 'debtSources' | 'sharedSpendingPower' | 'moduleBalances'>> = {},
 ) {
   const moduleBalances: ModuleBalances = {
     geral: {
@@ -442,6 +442,36 @@ describe('DashboardContent budget alerts', () => {
         billsState: { ...billsState, failed: true } }));
       expect(spending().getByRole('status')).toHaveTextContent('Não foi possível conferir faturas ou despesas fixas');
       expect(spending().queryByText(/^R\$\s200,00$/)).not.toBeInTheDocument();
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('H6: avisa a primeira falta temporária mesmo quando a projeção fecha o mês positiva', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date(2026, 11, 15, 12));
+      const transactions = [transaction({ date: '2026-12-15' })];
+      const recurringTasks = [
+        { id: 'r1', description: 'Aluguel', type: 'saida' as const, category: 'Moradia', active: true, frequency: 'mensal' as const, dueDay: 17, value: 700, value_cents: cents(70000) },
+        { id: 'income', description: 'Receita', type: 'entrada' as const, category: 'Outros', active: true, frequency: 'mensal' as const, dueDay: 22, value: 1000, value_cents: cents(100000) },
+      ];
+      const bills = [mapBill({ kind: 'conta', ref_id: 'r1', month: '2026-12', description: 'Aluguel',
+        amount_cents: 70000, due_date: '2026-12-17', status: 'a_vencer' })];
+      const billsState = { bills, loading: false, failed: false, refresh: vi.fn(), pay: vi.fn(), undo: vi.fn() };
+      const debtSources = { status: 'ready' as const, tasks: recurringTasks, debts: [], cards: [], transactions };
+      const params = { billsState, debtSources, recurringTasks, saldoIsCash: true,
+        moduleBalances: { geral: { saldo: 500, receitas: 1000, despesas: 700, patrimonio: 500, dividas: 0 } } as ModuleBalances };
+      const { rerender } = renderDashboard(transactions, params);
+      const risk = screen.getByRole('button', { name: /Risco de falta de caixa em 17\/12/ });
+      expect(risk).toHaveTextContent('Mesmo com fechamento estimado positivo');
+      fireEvent.click(risk);
+      expect(setCurrentPageMock).toHaveBeenCalledWith('hoje-projecoes');
+      // Com parcela não contemplada na série, não mostrar uma data falsamente precisa.
+      rerender(dashboardElement(transactions, { ...params, billsState: { ...billsState, bills: [
+        ...bills, mapBill({ kind: 'divida', ref_id: 'loan', month: '2026-12', description: 'Parcela',
+          amount_cents: 8000, due_date: '2026-12-16', status: 'a_vencer' }),
+      ] } }));
+      expect(screen.queryByRole('button', { name: /Risco de falta de caixa/ })).not.toBeInTheDocument();
+      expect(screen.getByText(/Data de risco pausada/)).toBeInTheDocument();
     } finally { vi.useRealTimers(); }
   });
 
