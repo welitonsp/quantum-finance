@@ -20,7 +20,7 @@ import { ReminderCard } from './ReminderCard';
 import { BillSuggestions } from './BillSuggestions';
 import { readHidden } from '../recurring/hiddenBills';
 import { billDetail, billSituation, countLabel, groupBills, shortDate, sumBills, type Bill } from './bills';
-import { useBills } from './useBills';
+import { useBills, type UseBills } from './useBills';
 import type { DebtSources } from './useMonthlyDebts';
 
 interface Props {
@@ -32,6 +32,7 @@ interface Props {
   onOpenCards: () => void;
   onOpenDebts: () => void;
   debtSources: DebtSources;
+  billsState?: UseBills;
   initialView?: 'mes' | 'meses';
   onLeave?: () => void;
 }
@@ -54,8 +55,9 @@ const TONE: Record<Bill['status'], string> = {
 const PAYING_ACCOUNTS: ReadonlySet<Account['type']> = new Set(['corrente', 'poupanca', 'investimento']);
 const iconButton = 'grid h-11 w-11 shrink-0 place-items-center rounded-xl text-quantum-fgMuted hover:bg-quantum-bgSecondary hover:text-quantum-fg focus-visible:outline focus-visible:outline-2 focus-visible:outline-quantum-accent';
 
-export default function BillsPage({ uid, accounts, creditCards, transactions, onOpenCards, onOpenDebts, debtSources, initialView = 'mes', onLeave }: Props) {
-  const { bills, loading, failed, refresh, pay, undo } = useBills(uid);
+export default function BillsPage({ uid, accounts, creditCards, transactions, onOpenCards, onOpenDebts, debtSources, billsState, initialView = 'mes', onLeave }: Props) {
+  const ownRead = useBills(billsState ? '' : uid);
+  const { bills, loading, failed, refresh, pay, undo } = billsState ?? ownRead;
   const { recurringTasks, loading: tasksLoading, error: tasksError, addRecurring, updateRecurring, removeRecurring } = useRecurring(uid);
   const [view, setView] = useState<View>(initialView);
   // A escolha feita em Hoje vale só para esta visita.
