@@ -1,0 +1,6 @@
+{
+  "date": "2026-12-31",
+  "by": ["ChatGPT"],
+  "title": "Hoje: preparo da margem com parcelas confirmadas",
+  "changes": ["O cálculo foi preparado para descontar cada conta e parcela confirmada uma vez e bloquear a estimativa quando houver pendências de conferência."]
+}

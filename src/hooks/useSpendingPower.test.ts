@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 
 import { onlyReserveAccounts, reserveCents, useSpendingPower } from './useSpendingPower';
 import type { Centavos } from '../shared/types/money';
+import { mapBill } from '../features/bills/bills';
+import { spendingPowerAnswer } from '../features/ai-chat/spendingPowerAnswer';
 import type { Account, RecurringTask } from '../shared/types/transaction';
 
 /** Constrói uma RecurringTask com defaults sensatos, sobrescrevíveis por caso. */
@@ -233,5 +235,52 @@ describe('useSpendingPower — reserva fora da conta', () => {
     expect(onlyReserveAccounts([account('poupanca', 100)])).toBe(true);
     expect(onlyReserveAccounts(accounts)).toBe(false);
     expect(onlyReserveAccounts([])).toBe(false);
+  });
+});
+
+
+describe('H1: compromissos do mês civil, uma ocorrência por origem', () => {
+  const bill = (over: Record<string, unknown> = {}) => mapBill({
+    kind: 'divida', ref_id: 'loan', month: '2026-12', description: 'Parcela fictícia',
+    amount_cents: 80000, due_date: '2026-12-20', status: 'a_vencer', frequency: 'mensal', ...over,
+  });
+  const input = { saldo: 1000, recurringTasks: [], cardInvoiceCents: 0 as Centavos, currentYYYYMM: '2026-12' };
+  const read = (bills: ReturnType<typeof bill>[], status: 'ready' | 'loading' | 'unavailable' = 'ready') =>
+    ({ bills, status, today: '2026-12-26' } as const);
+  it('abate parcela distinta em dezembro mesmo quando janeiro é o mês de destaque', () => {
+    const { result } = renderHook(() => useSpendingPower({ ...input, billsRead: read([
+      bill({ status: 'atrasada' }), bill({ month: '2027-01', due_date: '2027-01-20' }),
+    ]) }));
+    expect(result.current.availableCents).toBe(20000);
+    expect(result.current.debtCommitmentsCents).toBe(80000);
+    expect(result.current.commitmentsIssue).toBeUndefined();
+    expect(spendingPowerAnswer(result.current)).toMatch(/Parcelas de dívidas descontadas: R\$\s800,00/);
+  });
+
+  it('paga antecipadamente não desconta de novo; uma conta fixa da fonte e do cadastro entra apenas uma vez', () => {
+    const { result } = renderHook(() => useSpendingPower({ ...input, recurringTasks: [task({ value_cents: 30000 as Centavos })], billsRead: read([
+      bill({ status: 'paga', paid_on: '2026-12-15' }),
+      bill({ kind: 'conta', ref_id: 'r1', description: 'Aluguel', amount_cents: 30000, status: 'atrasada' }),
+    ]) }));
+    expect(result.current.availableCents).toBe(70000);
+    expect(result.current.pendingCommitmentsCents).toBe(30000);
+    expect(result.current.debtCommitmentsCents).toBe(0);
+  });
+
+  it.each(['loading','unavailable'] as const)('suspende quando a leitura está %s', status => {
+    const { result } = renderHook(() => useSpendingPower({ ...input, billsRead: read([bill()], status) }));
+    expect(result.current.commitmentsIssue).toBe(status);
+  });
+
+  it.each([
+    { bills: [bill({ status: 'a_conferir' })] },
+    { bills: [bill({ status: 'a_conferir', month: '2026-11', due_date: '2026-11-20' })] },
+    { bills: [bill(), bill()] },
+    { bills: [bill({ status: 'paga', paid_on: '2026-12-28' })] },
+    { bills: [bill({ amount_cents: 0 })] },
+    { bills: [bill(), bill({ kind: 'conta', ref_id: 'r1', description: 'Parcela fictícia' })] },
+  ])('suspende com parcela ambígua, anterior, duplicada ou inválida %#', ({ bills }) => {
+    const { result } = renderHook(() => useSpendingPower({ ...input, billsRead: read(bills) }));
+    expect(result.current.commitmentsIssue).toBe('review');
   });
 });
