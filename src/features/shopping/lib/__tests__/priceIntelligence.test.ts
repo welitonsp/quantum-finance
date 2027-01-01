@@ -104,6 +104,16 @@ describe('buildPriceCatalog', () => {
   });
 });
 
+describe('unidade no catálogo', () => {
+  it('separa o mesmo nome vendido por kg e por unidade, sem tendência entre eles', () => {
+    const catalog = buildPriceCatalog([
+      obs({ productName: 'banana', store: 'Loja A', unitPriceCents: 120, unit: 'un', observedAt: '2026-07-01' }),
+      obs({ productName: 'banana', store: 'Loja A', unitPriceCents: 500, unit: 'kg', observedAt: '2026-07-08' }),
+    ]);
+    expect(catalog.map((p) => [p.unit, p.bestStore.lastUnitPriceCents, p.trendBps])).toEqual([['kg', 500, null], ['un', 120, null]]);
+  });
+});
+
 describe('compareBasketAcrossStores', () => {
   const observations = [
     obs({ productName: 'arroz', store: 'Loja A', unitPriceCents: 2000, observedAt: '2026-07-01' }),
@@ -116,8 +126,8 @@ describe('compareBasketAcrossStores', () => {
   it('cota a cesta por loja e aponta a melhor cobertura total', () => {
     const result = compareBasketAcrossStores(
       [
-        { productName: 'Arroz', quantityTimes100: 200 },   // 2×
-        { productName: 'FEIJÃO', quantityTimes100: 100 },  // 1×
+        { productName: 'Arroz', quantity: '2', unit: 'un' },   // 2×
+        { productName: 'FEIJÃO', quantity: '1', unit: 'un' },  // 1×
       ],
       observations,
     );
@@ -134,8 +144,8 @@ describe('compareBasketAcrossStores', () => {
   it('loja sem cobertura total lista os produtos faltantes', () => {
     const result = compareBasketAcrossStores(
       [
-        { productName: 'arroz', quantityTimes100: 100 },
-        { productName: 'azeite', quantityTimes100: 100 },
+        { productName: 'arroz', quantity: '1', unit: 'un' },
+        { productName: 'azeite', quantity: '1', unit: 'un' },
       ],
       observations,
     );
@@ -149,7 +159,7 @@ describe('compareBasketAcrossStores', () => {
 
   it('quantidade fracionária: 0,5× de item por kg', () => {
     const result = compareBasketAcrossStores(
-      [{ productName: 'arroz', quantityTimes100: 50 }],
+      [{ productName: 'arroz', quantity: '0,5', unit: 'un' }],
       observations,
     );
     const lojaA = result.quotes.find((q) => q.store === 'Loja A')!;
@@ -159,16 +169,23 @@ describe('compareBasketAcrossStores', () => {
   it('cesta vazia e sem observações não explode', () => {
     expect(compareBasketAcrossStores([], []).quotes).toEqual([]);
     expect(compareBasketAcrossStores([], []).bestFullCoverage).toBeNull();
-    const semObs = compareBasketAcrossStores([{ productName: 'x', quantityTimes100: 100 }], []);
+    const semObs = compareBasketAcrossStores([{ productName: 'x', quantity: '1', unit: 'un' }], []);
     expect(semObs.quotes).toEqual([]);
     expect(semObs.bestFullCoverage).toBeNull();
   });
 
-  it('quantidade inválida cai para 1× (fail-safe de estimativa)', () => {
-    const result = compareBasketAcrossStores(
-      [{ productName: 'arroz', quantityTimes100: -5 }],
-      observations,
-    );
-    expect(result.quotes.find((q) => q.store === 'Loja A')!.totalCents).toBe(2000);
+  it('quantidade ilegível fica sem conta, em vez de virar 1×', () => {
+    const result = compareBasketAcrossStores([{ productName: 'arroz', quantity: 'abc', unit: 'un' }], observations);
+    expect(result.quotes.find((q) => q.store === 'Loja A')).toMatchObject({ coveredItems: 0, totalCents: 0 });
+    expect(result.bestFullCoverage).toBeNull();
+  });
+
+  it('preço por unidade não concorre com pedido em kg', () => {
+    const result = compareBasketAcrossStores([{ productName: 'banana', quantity: '3', unit: 'kg' }], [
+      obs({ productName: 'banana', store: 'Loja A', unitPriceCents: 500, unit: 'kg', observedAt: '2026-07-01' }),
+      obs({ productName: 'banana', store: 'Loja B', unitPriceCents: 120, unit: 'un', observedAt: '2026-07-01' }),
+    ]);
+    expect(result.bestFullCoverage).toMatchObject({ store: 'Loja A', totalCents: 1500 });
+    expect(result.savingsCents).toBe(0);
   });
 });

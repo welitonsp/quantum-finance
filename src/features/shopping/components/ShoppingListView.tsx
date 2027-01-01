@@ -3,13 +3,15 @@ import { CheckCircle2, Circle, Trash2, ChevronLeft, Link, TrendingUp } from 'luc
 import toast from 'react-hot-toast';
 import { formatBRL, toCentavos } from '../../../shared/types/money';
 import type { Centavos } from '../../../shared/types/money';
-import type { PriceObservation, ShoppingList } from '../../../shared/types/shopping';
+import type { PriceObservation, ShoppingList, ShoppingListItem } from '../../../shared/types/shopping';
 import { checkListAgainstBudget, type MarketBudgetInput } from '../lib/marketBudget';
 import {
-  basketFromItems, canonicalProductKey, cheapestSplitBasket, compareBasketAcrossStores,
+  cheapestSplitBasket, compareBasketAcrossStores, productUnitKey,
 } from '../lib/priceIntelligence';
 import ListStoreAdvice from './ListStoreAdvice';
+import { lineTotalCents } from '../lib/lineTotal';
 import { pricePerBaseUnit } from '../lib/unitPrice';
+import { compareKnownPrices } from '../hooks/shoppingListItems';
 import type { CheckItemPayload } from '../hooks/useShoppingLists';
 
 interface Props {
@@ -21,6 +23,8 @@ interface Props {
   onShowPriceHistory: (productName: string) => void;
   /** Teto e gasto do mercado no mês; null quando não há orçamento definido. */
   marketBudget?: MarketBudgetInput | null;
+  /** Mês do teto e do gasto, em aaaa-mm. */
+  month: string;
   /** Preços já registrados, para sugerir onde comprar. */
   observations?: PriceObservation[];
 }
@@ -42,49 +46,72 @@ function shortDate(iso: string): string {
   return d && m ? `${d}/${m}` : iso;
 }
 
+/** Em g e mL ninguém sabe o preço de um grama: ali a pessoa informa o total da linha. */
+function asksLineTotal(unit: string): boolean {
+  return unit === 'g' || unit === 'mL';
+}
+
+type RealPrice =
+  | { kind: 'empty' }
+  | { kind: 'invalid' }
+  | { kind: 'ok'; totalCents: Centavos; unitCents?: Centavos };
+
+/** Campo vazio é "sem preço"; texto que não vira valor é erro, nunca silêncio. */
+function readRealPrice(item: ShoppingListItem, raw: string): RealPrice {
+  const text = raw.trim();
+  if (text === '') return { kind: 'empty' };
+  try {
+    const cents = toCentavos(text);
+    if (cents <= 0) return { kind: 'invalid' };
+    if (asksLineTotal(item.unit)) return { kind: 'ok', totalCents: cents };
+    const totalCents = lineTotalCents(item.quantity, cents);
+    return totalCents === null ? { kind: 'invalid' } : { kind: 'ok', totalCents, unitCents: cents };
+  } catch {
+    return { kind: 'invalid' };
+  }
+}
+
 export default function ShoppingListView({
-  list, onBack, onCheckItem, onRemoveItem, onFinish, onShowPriceHistory, marketBudget = null, observations = [],
+  list, onBack, onCheckItem, onRemoveItem, onFinish, onShowPriceHistory, marketBudget = null, month, observations = [],
 }: Props) {
   const [checkingId, setCheckingId] = useState<string | null>(null);
   const [actualPrices, setActualPrices] = useState<Record<string, string>>({});
 
   const checkedCount = list.items.filter((it) => it.checked).length;
-  const budgetCheck = marketBudget ? checkListAgainstBudget(list, marketBudget) : null;
+  const budgetCheck = marketBudget ? checkListAgainstBudget(list, marketBudget, month) : null;
 
   const storeAdvice = useMemo(() => {
     if (list.status === 'done' || list.items.length === 0 || observations.length === 0) return null;
     const pending = list.items.filter((it) => !it.checked);
     if (pending.length === 0) return null;
-    const basket = basketFromItems(pending);
-    const split = cheapestSplitBasket(basket, observations);
-    return { comparison: compareBasketAcrossStores(basket, observations), split };
+    const split = cheapestSplitBasket(pending, observations);
+    return { comparison: compareBasketAcrossStores(pending, observations), split };
   }, [list, observations]);
 
   const cheapestByKey = useMemo(
-    () => new Map((storeAdvice?.split.items ?? []).map((it) => [it.productKey, it])),
+    () => new Map((storeAdvice?.split.items ?? []).map((it) => [productUnitKey(it.productKey, it.unit), it])),
     [storeAdvice],
   );
   const totalItems = list.items.length;
 
-  async function handleToggleItem(itemId: string, currentlyChecked: boolean) {
-    setCheckingId(itemId);
+  async function handleToggleItem(item: ShoppingListItem) {
+    const price: RealPrice = item.checked ? { kind: 'empty' } : readRealPrice(item, actualPrices[item.id] ?? '');
+    if (price.kind === 'invalid') {
+      toast.error('Preço inválido. Use um valor como 12,50 ou deixe o campo vazio.');
+      return;
+    }
+    setCheckingId(item.id);
     try {
-      if (!currentlyChecked) {
-        const priceStr = actualPrices[itemId];
-        let actualCents: Centavos | undefined;
-        if (priceStr && parseFloat(priceStr.replace(',', '.')) > 0) {
-          try { actualCents = toCentavos(priceStr); } catch { /* keep undefined */ }
-        }
+      if (!item.checked) {
         const checkPayload: CheckItemPayload = { checked: true };
-        if (actualCents !== undefined) {
-          checkPayload.actualUnitPriceCents = actualCents;
-          checkPayload.actualTotalCents = actualCents;
+        if (price.kind === 'ok') {
+          checkPayload.actualTotalCents = price.totalCents;
+          if (price.unitCents !== undefined) checkPayload.actualUnitPriceCents = price.unitCents;
         }
-        await onCheckItem(itemId, checkPayload);
-        const item = list.items.find((it) => it.id === itemId);
-        toast.success(`"${item?.productName}" marcado como comprado`);
+        await onCheckItem(item.id, checkPayload);
+        toast.success(`"${item.productName}" marcado como comprado`);
       } else {
-        await onCheckItem(itemId, { checked: false });
+        await onCheckItem(item.id, { checked: false });
       }
     } catch {
       toast.error('Erro ao atualizar item.');
@@ -111,13 +138,7 @@ export default function ShoppingListView({
     }
   }
 
-  const savingsVsEstimated = (() => {
-    if (list.actualTotalCents === undefined || !list.items.some((it) => it.checked)) return null;
-    const estimatedChecked = list.items
-      .filter((it) => it.checked)
-      .reduce((acc, it) => acc + it.estimatedTotalCents, 0);
-    return estimatedChecked - (list.actualTotalCents ?? 0);
-  })();
+  const known = compareKnownPrices(list.items);
 
   return (
     <div className="space-y-4">
@@ -173,11 +194,11 @@ export default function ShoppingListView({
               <span className="text-quantum-fg font-mono font-medium">{formatBRL(list.actualTotalCents)}</span>
             </div>
           )}
-          {savingsVsEstimated !== null && (
+          {known && (
             <div className="flex justify-between mt-1 text-xs">
-              <span className="text-quantum-muted">vs estimado (itens comprados)</span>
-              <span className={savingsVsEstimated >= 0 ? 'text-green-400' : 'text-red-400'}>
-                {savingsVsEstimated >= 0 ? '−' : '+'}{formatBRL(Math.abs(savingsVsEstimated) as Centavos)}
+              <span className="text-quantum-muted">vs estimado ({known.priced} de {known.marked} {known.marked === 1 ? 'comprado' : 'comprados'} com preço)</span>
+              <span className={known.differenceCents > 0 ? 'text-green-400' : known.differenceCents < 0 ? 'text-red-400' : 'text-quantum-muted'}>
+                {known.differenceCents > 0 ? '−' : known.differenceCents < 0 ? '+' : ''}{formatBRL(Math.abs(known.differenceCents) as Centavos)}
               </span>
             </div>
           )}
@@ -220,7 +241,10 @@ export default function ShoppingListView({
           >
             <div className="flex items-start gap-3">
               <button
-                onClick={() => handleToggleItem(item.id, item.checked)}
+                type="button"
+                onClick={() => handleToggleItem(item)}
+                aria-label={`Comprado: ${item.productName}`}
+                aria-pressed={item.checked}
                 disabled={checkingId === item.id}
                 className="mt-0.5 text-quantum-muted hover:text-green-400 transition-colors shrink-0"
               >
@@ -245,11 +269,13 @@ export default function ShoppingListView({
                       onClick={() => onShowPriceHistory(item.productName)}
                       className="text-quantum-muted hover:text-blue-400 transition-colors"
                       title="Ver histórico de preços"
+                      aria-label={`Ver histórico de preços de ${item.productName}`}
                     >
                       <TrendingUp size={13} />
                     </button>
                     <button
                       onClick={() => handleRemove(item.id, item.productName)}
+                      aria-label={`Remover ${item.productName}`}
                       className="text-quantum-muted hover:text-red-400 transition-colors"
                     >
                       <Trash2 size={13} />
@@ -259,31 +285,43 @@ export default function ShoppingListView({
                 <p className="text-xs text-quantum-muted mt-0.5">
                   {item.quantity} {item.unit}
                   {item.store ? ` · ${item.store}` : ''}
-                  {' · '}estimado: {formatBRL(item.estimatedUnitPriceCents)}/un
+                  {' · '}estimado: {formatBRL(item.estimatedUnitPriceCents)}/{item.unit}
                 </p>
                 {!item.checked && (() => {
-                  const cheapest = cheapestByKey.get(canonicalProductKey(item.productName));
+                  const cheapest = cheapestByKey.get(productUnitKey(item.productName, item.unit));
                   if (!cheapest) return null;
                   const perBase = pricePerBaseUnit(item.productName, cheapest.unitPriceCents, cheapest.unit);
                   return (
                     <p className="text-xs text-emerald-400 mt-0.5">
-                      Mais barato que você pagou: {formatBRL(cheapest.unitPriceCents)} em {cheapest.store} ({shortDate(cheapest.lastObservedAt)})
-                      {perBase && <span className="text-quantum-muted"> · {formatBRL(perBase.cents)}/{perBase.per}</span>}
+                      Mais barato que você pagou: {formatBRL(cheapest.unitPriceCents)}/{cheapest.unit} em {cheapest.store} ({shortDate(cheapest.lastObservedAt)})
+                      {perBase && perBase.per !== cheapest.unit && <span className="text-quantum-muted"> · {formatBRL(perBase.cents)}/{perBase.per}</span>}
                     </p>
                   );
                 })()}
                 {/* Campo para digitar preço real antes de marcar */}
-                {!item.checked && (
-                  <div className="mt-1.5 flex items-center gap-2">
-                    <input
-                      className="bg-quantum-bg border border-quantum-border rounded px-2 py-1 text-xs text-quantum-fg w-24 focus:outline-none focus:ring-1 focus:ring-blue-500/50"
-                      placeholder="Preço real"
-                      value={actualPrices[item.id] ?? ''}
-                      onChange={(e) => setActualPrices((p) => ({ ...p, [item.id]: e.target.value }))}
-                    />
-                    <span className="text-xs text-quantum-muted">(opcional)</span>
-                  </div>
-                )}
+                {!item.checked && (() => {
+                  const label = asksLineTotal(item.unit) ? 'Total pago' : `Preço por ${item.unit}`;
+                  const price = readRealPrice(item, actualPrices[item.id] ?? '');
+                  return (
+                    <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                      <label className="flex items-center gap-2 text-xs text-quantum-muted">
+                        {label}
+                        <input
+                          className="bg-quantum-bg border border-quantum-border rounded px-2 py-1 text-xs text-quantum-fg w-24 focus:outline-none focus:ring-1 focus:ring-blue-500/50"
+                          inputMode="decimal"
+                          placeholder="0,00"
+                          aria-invalid={price.kind === 'invalid'}
+                          value={actualPrices[item.id] ?? ''}
+                          onChange={(e) => setActualPrices((p) => ({ ...p, [item.id]: e.target.value }))}
+                        />
+                      </label>
+                      <span className={`text-xs ${price.kind === 'invalid' ? 'text-rose-400' : 'text-quantum-muted'}`}>
+                        {price.kind === 'ok' ? `total ${formatBRL(price.totalCents)}`
+                          : price.kind === 'invalid' ? 'valor inválido' : '(opcional)'}
+                      </span>
+                    </div>
+                  );
+                })()}
               </div>
             </div>
           </div>

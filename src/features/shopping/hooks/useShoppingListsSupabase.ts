@@ -7,8 +7,8 @@ import { shoppingListCreateSchema, shoppingListItemCreateSchema, shoppingListIte
 import { centsFromBigint } from '../../../hooks/supabase/useAccountsSupabase';
 import { useSupabaseTable } from '../../../hooks/supabase/useSupabaseTable';
 import {
-  applyCheck, buildItem, computeEstimatedTotal,
-  type AddItemPayload, type CheckItemPayload, type NewItemFields, type UseShoppingListsReturn,
+  applyCheck, buildItem, deriveList,
+  type AddItemPayload, type CheckItemPayload, type DerivedList, type NewItemFields, type UseShoppingListsReturn,
 } from './shoppingListItems';
 
 export interface ShoppingListRow {
@@ -23,6 +23,16 @@ export interface ShoppingListRow {
   items: unknown;
   created_at: string | null;
   updated_at: string | null;
+}
+
+/** Toda edição de itens grava juntos os itens, os dois totais e a situação. */
+function derivedColumns(list: DerivedList): Record<string, unknown> {
+  return {
+    items: list.items,
+    estimated_total_cents: list.estimatedTotalCents,
+    actual_total_cents: list.actualTotalCents,
+    status: list.status,
+  };
 }
 
 const STATUSES: ReadonlySet<string> = new Set(['open', 'in_progress', 'done']);
@@ -64,17 +74,14 @@ function fail(op: FirebaseErrorOperation, error: unknown, message: string): neve
 export function useShoppingListsSupabase(uid: string): UseShoppingListsReturn {
   const { items: lists, loading, refresh } = useSupabaseTable<ShoppingListRow, ShoppingList>(uid, SHOPPING_OPTIONS);
 
-  /** Lê itens e status atuais da lista (a RLS só devolve listas do próprio usuário). */
-  const readList = useCallback(async (listId: string): Promise<Pick<ShoppingList, 'items' | 'status'>> => {
+  /** Lê os itens atuais da lista (a RLS só devolve listas do próprio usuário). */
+  const readList = useCallback(async (listId: string): Promise<Pick<ShoppingList, 'items'>> => {
     const { data, error } = await getSupabase()
-      .from('shopping_lists').select('items, status').eq('id', listId).maybeSingle();
+      .from('shopping_lists').select('items').eq('id', listId).maybeSingle();
     if (error) fail('shopping_list_update', error, 'Não foi possível atualizar a lista.');
     if (!data) throw new Error('Lista não encontrada');
-    const row = data as Pick<ShoppingListRow, 'items' | 'status'>;
-    return {
-      items: Array.isArray(row.items) ? (row.items as ShoppingListItem[]) : [],
-      status: row.status && STATUSES.has(row.status) ? (row.status as ShoppingList['status']) : 'open',
-    };
+    const row = data as Pick<ShoppingListRow, 'items'>;
+    return { items: Array.isArray(row.items) ? (row.items as ShoppingListItem[]) : [] };
   }, []);
 
   const updateList = useCallback(async (listId: string, cols: Record<string, unknown>): Promise<void> => {
@@ -118,24 +125,17 @@ export function useShoppingListsSupabase(uid: string): UseShoppingListsReturn {
     const parsed = shoppingListItemCreateSchema.parse({ ...payload, checked: payload.checked ?? false });
     const item = buildItem(parsed as NewItemFields);
     const current = await readList(listId);
-    const items = [...current.items, item];
-    await updateList(listId, { items, estimated_total_cents: computeEstimatedTotal(items) });
+    await updateList(listId, derivedColumns(deriveList([...current.items, item])));
   }, [readList, updateList]);
 
   const checkItem = useCallback(async (listId: string, itemId: string, payload: CheckItemPayload): Promise<void> => {
     const parsed = shoppingListItemCheckSchema.parse(payload);
-    const next = applyCheck(await readList(listId), itemId, parsed);
-    await updateList(listId, {
-      items: next.items,
-      actual_total_cents: next.actualTotalCents,
-      status: next.status,
-    });
+    await updateList(listId, derivedColumns(applyCheck(await readList(listId), itemId, parsed)));
   }, [readList, updateList]);
 
   const removeItem = useCallback(async (listId: string, itemId: string): Promise<void> => {
     const current = await readList(listId);
-    const items = current.items.filter((it) => it.id !== itemId);
-    await updateList(listId, { items, estimated_total_cents: computeEstimatedTotal(items) });
+    await updateList(listId, derivedColumns(deriveList(current.items.filter((it) => it.id !== itemId))));
   }, [readList, updateList]);
 
   const finishList = useCallback(

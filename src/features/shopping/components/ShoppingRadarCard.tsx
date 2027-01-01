@@ -60,7 +60,7 @@ export default function ShoppingRadarCard({ observations, onShowPriceHistory }: 
       {radar.opportunities.length > 0 && (
         <ul className="space-y-1.5">
           {radar.opportunities.map((o) => (
-            <li key={o.productKey}>
+            <li key={`${o.productKey}|${o.unit}`}>
               <button
                 onClick={() => onShowPriceHistory(o.displayName)}
                 className="w-full flex items-center justify-between rounded-lg px-3 py-2 hover:bg-quantum-bg transition-colors text-left"
@@ -89,7 +89,7 @@ export default function ShoppingRadarCard({ observations, onShowPriceHistory }: 
           </p>
           {radar.alerts.map((a) => (
             <button
-              key={a.productKey}
+              key={`${a.productKey}|${a.unit}`}
               onClick={() => onShowPriceHistory(a.displayName)}
               className="w-full flex items-center justify-between rounded-lg px-3 py-1.5 hover:bg-quantum-bg transition-colors text-left"
             >

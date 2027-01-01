@@ -14,6 +14,15 @@ export interface UsePriceObservationsReturn {
 /** Teto de observações carregadas (as mais recentes). */
 export const PRICE_OBSERVATIONS_LIMIT = 500;
 
+/**
+ * Preços que servem de base para comparar e prever: os que vieram de nota fiscal.
+ * Preço com `sourceListId` é a estimativa digitada ao criar uma lista (o app sempre
+ * gravou assim) e nunca prova uma compra; data futura também não.
+ */
+export function paidObservations(observations: readonly PriceObservation[], today: string): PriceObservation[] {
+  return observations.filter((o) => !o.sourceListId && o.observedAt <= today);
+}
+
 export function normalizeProductName(name: string): string {
   return name.trim().toLowerCase().replace(/\s+/g, ' ');
 }

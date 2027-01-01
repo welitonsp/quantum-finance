@@ -4,9 +4,9 @@
 // percentuais em BASIS POINTS inteiros (1% = 100 bps) calculados com
 // aritmética inteira — nunca parseFloat/Math.round sobre reais.
 
-import Decimal from 'decimal.js';
 import type { Centavos } from '../../../shared/types/money';
 import type { PriceObservation } from '../../../shared/types/shopping';
+import { lineTotalCents } from './lineTotal';
 
 /** Chave canônica de produto: lowercase, espaços colapsados, sem acentos. */
 export function canonicalProductKey(name: string): string {
@@ -18,13 +18,16 @@ export function canonicalProductKey(name: string): string {
     .replace(/\s+/g, ' ');
 }
 
+/** Produto + unidade: preço por kg e preço por unidade do mesmo nome não se comparam. */
+export function productUnitKey(productName: string, unit: string): string {
+  return JSON.stringify([canonicalProductKey(productName), unit]);
+}
+
 export interface StorePriceSnapshot {
   store: string;
   /** Última observação (mais recente por observedAt, desempate por createdAt). */
   lastUnitPriceCents: Centavos;
   lastObservedAt: string;
-  /** Unidade do último preço (un, kg, dz…). */
-  lastUnit: string;
   observationCount: number;
   minUnitPriceCents: Centavos;
   maxUnitPriceCents: Centavos;
@@ -32,6 +35,8 @@ export interface StorePriceSnapshot {
 
 export interface ProductPriceProfile {
   productKey: string;
+  /** Unidade de todos os preços deste perfil. */
+  unit: string;
   /** Nome de exibição: o da observação mais recente. */
   displayName: string;
   stores: StorePriceSnapshot[];
@@ -65,22 +70,22 @@ export function deltaBps(fromCents: number, toCents: number): number | null {
 }
 
 /**
- * Constrói o catálogo de perfis de preço por produto canônico a partir das
+ * Constrói o catálogo de perfis de preço por produto canônico e unidade a partir das
  * observações. Observações com centavos inválidos são ignoradas (fail-closed).
  */
 export function buildPriceCatalog(observations: readonly PriceObservation[]): ProductPriceProfile[] {
   const byProduct = new Map<string, PriceObservation[]>();
   for (const obs of observations) {
     if (!Number.isSafeInteger(obs.unitPriceCents) || obs.unitPriceCents <= 0) continue;
-    const key = canonicalProductKey(obs.productName);
-    if (key === '') continue;
+    if (canonicalProductKey(obs.productName) === '') continue;
+    const key = productUnitKey(obs.productName, obs.unit);
     const list = byProduct.get(key);
     if (list) list.push(obs);
     else byProduct.set(key, [obs]);
   }
 
   const profiles: ProductPriceProfile[] = [];
-  for (const [productKey, obsList] of byProduct) {
+  for (const obsList of byProduct.values()) {
     obsList.sort(chronological);
     const latest = obsList[obsList.length - 1]!;
 
@@ -105,7 +110,6 @@ export function buildPriceCatalog(observations: readonly PriceObservation[]): Pr
         store,
         lastUnitPriceCents: last.unitPriceCents,
         lastObservedAt: last.observedAt,
-        lastUnit: last.unit,
         observationCount: storeObs.length,
         minUnitPriceCents: min,
         maxUnitPriceCents: max,
@@ -124,7 +128,8 @@ export function buildPriceCatalog(observations: readonly PriceObservation[]): Pr
     }
 
     profiles.push({
-      productKey,
+      productKey: canonicalProductKey(latest.productName),
+      unit: latest.unit,
       displayName: latest.productName,
       stores,
       bestStore: stores[0]!,
@@ -134,40 +139,34 @@ export function buildPriceCatalog(observations: readonly PriceObservation[]): Pr
     });
   }
 
-  profiles.sort((a, b) => (a.productKey < b.productKey ? -1 : a.productKey > b.productKey ? 1 : 0));
+  profiles.sort((a, b) => (a.productKey < b.productKey ? -1 : a.productKey > b.productKey ? 1
+    : a.unit < b.unit ? -1 : a.unit > b.unit ? 1 : 0));
   return profiles;
 }
 
 // ── Comparação de cesta por loja ─────────────────────────────────────────────
 
-/** "1.5" (string decimal validada) → 150; inválida → 100 (1×). */
-export function quantityTimes100(quantity: string): number {
-  try {
-    const q = new Decimal(quantity.trim().replace(',', '.')).times(100);
-    if (q.isInteger() && q.greaterThan(0) && q.lessThanOrEqualTo(1_000_000)) {
-      return q.toNumber();
-    }
-    const truncated = q.trunc();
-    if (truncated.greaterThan(0) && truncated.lessThanOrEqualTo(1_000_000)) return truncated.toNumber();
-  } catch { /* fallback abaixo */ }
-  return 100;
-}
-
-/** Itens de uma lista → cesta para as comparações por loja. */
-export function basketFromItems(
-  items: readonly { productName: string; quantity: string }[],
-): BasketItemInput[] {
-  return items.map((item) => ({
-    productName: item.productName,
-    quantityTimes100: quantityTimes100(item.quantity),
-  }));
-}
-
 export interface BasketItemInput {
   productName: string;
-  /** Quantidade multiplicadora — inteiro de "unidades de compra"; para itens
-   *  fracionários (kg), o chamador passa 1 e o preço já é por unidade típica. */
-  quantityTimes100: number;
+  /** Quantidade decimal como a pessoa digitou: "3", "0,255". */
+  quantity: string;
+  unit: string;
+}
+
+interface BasketLine { key: string; productKey: string; quantity: string }
+
+function basketLines(basket: readonly BasketItemInput[]): BasketLine[] {
+  return basket
+    .map((item) => ({
+      key: productUnitKey(item.productName, item.unit),
+      productKey: canonicalProductKey(item.productName),
+      quantity: item.quantity,
+    }))
+    .filter((line) => line.productKey !== '');
+}
+
+function profilesByKey(catalog: readonly ProductPriceProfile[]): Map<string, ProductPriceProfile> {
+  return new Map(catalog.map((p) => [productUnitKey(p.productKey, p.unit), p]));
 }
 
 export interface StoreBasketQuote {
@@ -175,9 +174,9 @@ export interface StoreBasketQuote {
   /** Itens da cesta com preço conhecido nesta loja. */
   coveredItems: number;
   totalItems: number;
-  /** Custo total dos itens cobertos (preço × qty/100), em centavos. */
+  /** Custo total dos itens cobertos (preço × quantidade), em centavos. */
   totalCents: Centavos;
-  /** Produtos sem preço conhecido nesta loja (chaves canônicas). */
+  /** Produtos sem preço na mesma unidade nesta loja (chaves canônicas). */
   missingProducts: string[];
 }
 
@@ -191,27 +190,17 @@ export interface BasketComparison {
 
 /**
  * Compara o custo da cesta em cada loja conhecida, usando o ÚLTIMO preço
- * observado por loja. Multiplicação inteira: total = Σ preço × qty100 / 100,
- * com resto validado (qty100 é inteiro; produto sempre inteiro em centavos
- * quando preço×qty100 é múltiplo de 100 — caso contrário arredonda para o
- * centavo via divisão inteira com resto descartado documentadamente, pois é
- * uma ESTIMATIVA de comparação, não um lançamento financeiro).
+ * observado por loja NA MESMA UNIDADE do item pedido. Cada linha é arredondada
+ * ao centavo por lineTotalCents. Preço em outra unidade ou quantidade ilegível
+ * contam como "sem preço": a conta não é adivinhada.
  */
 export function compareBasketAcrossStores(
   basket: readonly BasketItemInput[],
   observations: readonly PriceObservation[],
 ): BasketComparison {
   const catalog = buildPriceCatalog(observations);
-  const profileByKey = new Map(catalog.map((p) => [p.productKey, p]));
-
-  const validBasket = basket
-    .map((item) => ({
-      key: canonicalProductKey(item.productName),
-      qty100: Number.isSafeInteger(item.quantityTimes100) && item.quantityTimes100 > 0
-        ? item.quantityTimes100
-        : 100,
-    }))
-    .filter((item) => item.key !== '');
+  const profileByKey = profilesByKey(catalog);
+  const validBasket = basketLines(basket);
 
   const allStores = new Set<string>();
   for (const profile of catalog) {
@@ -225,13 +214,13 @@ export function compareBasketAcrossStores(
     const missing: string[] = [];
     for (const item of validBasket) {
       const snapshot = profileByKey.get(item.key)?.stores.find((s) => s.store === store);
-      if (!snapshot) {
-        missing.push(item.key);
+      const lineCents = snapshot ? lineTotalCents(item.quantity, snapshot.lastUnitPriceCents) : null;
+      if (lineCents === null) {
+        missing.push(item.productKey);
         continue;
       }
       covered += 1;
-      const raw = snapshot.lastUnitPriceCents * item.qty100;
-      totalCents += (raw - (raw % 100)) / 100;
+      totalCents += lineCents;
     }
     quotes.push({
       store,
@@ -273,11 +262,11 @@ export interface SplitBasketItem {
 export interface SplitBasketQuote {
   /** Itens com preço conhecido em alguma loja, cada um na sua loja mais barata. */
   items: SplitBasketItem[];
-  /** Soma dos itens cobertos (preço × qty/100, truncado no centavo). */
+  /** Soma dos itens cobertos (preço × quantidade). */
   totalCents: Centavos;
   /** Lojas usadas, da que leva mais itens para a que leva menos. */
   stores: string[];
-  /** Produtos sem nenhum preço conhecido (chaves canônicas). */
+  /** Produtos sem nenhum preço na mesma unidade (chaves canônicas). */
   missingProducts: string[];
   totalItems: number;
 }
@@ -293,16 +282,8 @@ export function cheapestSplitBasket(
   observations: readonly PriceObservation[],
 ): SplitBasketQuote {
   const catalog = buildPriceCatalog(observations);
-  const profileByKey = new Map(catalog.map((p) => [p.productKey, p]));
-
-  const validBasket = basket
-    .map((item) => ({
-      key: canonicalProductKey(item.productName),
-      qty100: Number.isSafeInteger(item.quantityTimes100) && item.quantityTimes100 > 0
-        ? item.quantityTimes100
-        : 100,
-    }))
-    .filter((item) => item.key !== '');
+  const profileByKey = profilesByKey(catalog);
+  const validBasket = basketLines(basket);
 
   // Quantos itens da cesta cada loja tem preço — usado só para desempate.
   const coverage = new Map<string, number>();
@@ -317,24 +298,23 @@ export function cheapestSplitBasket(
   let totalCents = 0;
   for (const item of validBasket) {
     const stores = profileByKey.get(item.key)?.stores ?? [];
-    if (stores.length === 0) {
-      missing.push(item.key);
-      continue;
-    }
     const best = [...stores].sort((a, b) =>
       a.lastUnitPriceCents - b.lastUnitPriceCents
       || (coverage.get(b.store) ?? 0) - (coverage.get(a.store) ?? 0)
-      || (a.store < b.store ? -1 : a.store > b.store ? 1 : 0))[0]!;
-    const raw = best.lastUnitPriceCents * item.qty100;
-    const lineCents = (raw - (raw % 100)) / 100;
+      || (a.store < b.store ? -1 : a.store > b.store ? 1 : 0))[0];
+    const lineCents = best ? lineTotalCents(item.quantity, best.lastUnitPriceCents) : null;
+    if (!best || lineCents === null) {
+      missing.push(item.productKey);
+      continue;
+    }
     totalCents += lineCents;
     items.push({
-      productKey: item.key,
+      productKey: item.productKey,
       store: best.store,
       unitPriceCents: best.lastUnitPriceCents,
-      totalCents: lineCents as Centavos,
+      totalCents: lineCents,
       lastObservedAt: best.lastObservedAt,
-      unit: best.lastUnit,
+      unit: profileByKey.get(item.key)!.unit,
     });
   }
 

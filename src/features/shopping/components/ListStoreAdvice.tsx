@@ -17,7 +17,7 @@ export default function ListStoreAdvice({ comparison, split }: Props) {
           <Store size={16} className="text-blue-400" /> Onde comprar
         </h3>
         <p className="text-xs text-quantum-muted mt-2">
-          Ainda não há preço registrado para os itens desta lista. Importe uma nota do mercado para comparar.
+          Ainda não há preço registrado na mesma unidade (kg, un…) para os itens desta lista. Importe uma nota do mercado para comparar.
         </p>
       </section>
     );
@@ -55,7 +55,7 @@ export default function ListStoreAdvice({ comparison, split }: Props) {
       )}
       {split.missingProducts.length > 0 && (
         <p className="text-xs text-quantum-muted">
-          {split.missingProducts.length} de {split.totalItems} itens ainda sem preço registrado em nenhuma loja.
+          {split.missingProducts.length} de {split.totalItems} itens ainda sem preço registrado na mesma unidade em nenhuma loja.
         </p>
       )}
       <p className="text-xs text-quantum-muted">Pelos últimos preços que você pagou em cada loja.</p>
