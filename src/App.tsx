@@ -544,7 +544,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                     )}
                     {renderedPage === 'contas-a-pagar' && (
                       <BillsPage uid={safeUID} accounts={accounts} creditCards={creditCards} transactions={allTransactions} onOpenCards={() => setCurrentPage('cards')}
-                        onOpenDebts={() => setCurrentPage('debts')} debtSources={debtSources} initialView={billsView} onLeave={() => setBillsView('mes')} />
+                        onOpenDebts={() => setCurrentPage('debts')} debtSources={debtSources} billsState={billsState} initialView={billsView} onLeave={() => setBillsView('mes')} />
                     )}
                     {renderedPage === 'history'   && (
                       <HistoryPage

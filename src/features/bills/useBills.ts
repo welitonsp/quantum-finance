@@ -1,13 +1,14 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getSupabase } from '../../shared/api/supabase/client';
 import { subscribeSharedChannel } from '../../shared/api/supabase/sharedChannel';
-import { notifyLocalChange, reloadWhenVisible, tableChannelName } from '../../hooks/supabase/useSupabaseTable';
+import { listenLocalChanges, notifyLocalChange, reloadWhenVisible, tableChannelName } from '../../hooks/supabase/useSupabaseTable';
 import { logSanitizedFirebaseError } from '../../shared/lib/firebaseErrorHandling';
 import { centsFromBigint } from '../../hooks/supabase/useAccountsSupabase';
 import { installmentTolerance } from '../../lib/debtMath';
 import { debtKeywords, normalizeText } from '../debts/debtPaymentMatch';
 import type { Centavos } from '../../shared/types/money';
 import { shiftDays, usedTransactionIds, type PaymentCandidate } from '../statementMatch/statementSearch';
+import { todayLocalISO } from '../../shared/lib/txDate';
 import { FinalInstallmentError, mapBill, type Bill } from './bills';
 
 export interface PayInput {
@@ -34,6 +35,7 @@ export function useBills(uid: string): UseBills {
   const latest = useRef(0);
   const activeUid = useRef(uid);
   activeUid.current = uid;
+  const notifying = useRef(false);
 
   const refresh = useCallback(async (): Promise<void> => {
     if (!uid || activeUid.current !== uid) return;
@@ -58,7 +60,8 @@ export function useBills(uid: string): UseBills {
   }, [uid]);
 
   useEffect(() => {
-    if (!uid) return;
+    if (!uid) { setState(null); return; }
+    activeUid.current = uid;
     void refresh();
     const filter = `user_id=eq.${uid}`;
     const leave = subscribeSharedChannel(
@@ -67,16 +70,34 @@ export function useBills(uid: string): UseBills {
       () => { void refresh(); },
       () => { void refresh(); },
     );
-    const stopVisible = reloadWhenVisible(() => { void refresh(); });
-    return () => { latest.current += 1; stopVisible(); leave(); };
+    let date = todayLocalISO();
+    const refreshNow = () => { date = todayLocalISO(); void refresh(); };
+    const stopVisible = reloadWhenVisible(refreshNow);
+    const checkDate = () => { if (todayLocalISO() !== date) refreshNow(); };
+    // O dia civil pode virar com a aba aberta ou com o computador suspenso.
+    const timer = window.setInterval(checkDate, 60_000);
+    window.addEventListener('focus', checkDate);
+    const stopLocal = ['recurring_tasks', 'debts', 'credit_cards', 'transactions'].map(table =>
+      listenLocalChanges(tableChannelName(table, uid), () => { if (!notifying.current) refreshNow(); }));
+    return () => {
+      latest.current += 1;
+      if (activeUid.current === uid) activeUid.current = '';
+      stopVisible(); leave(); stopLocal.forEach(stop => stop());
+      window.clearInterval(timer);
+      window.removeEventListener('focus', checkDate);
+    };
   }, [uid, refresh]);
 
   const afterChange = useCallback(async (bill: Bill) => {
-    notifyLocalChange(tableChannelName(bill.kind === 'divida' ? 'debts' : 'recurring_tasks', uid));
+    if (activeUid.current !== uid) return;
+    notifying.current = true;
+    try { notifyLocalChange(tableChannelName(bill.kind === 'divida' ? 'debts' : 'recurring_tasks', uid)); }
+    finally { notifying.current = false; }
     await refresh();
   }, [uid, refresh]);
 
   const pay = useCallback(async (bill: Bill, input: PayInput) => {
+    if (!uid || activeUid.current !== uid) throw new Error('Sessão alterada. Confira novamente a conta.');
     const payment = {
       p_month: bill.month,
       p_value_cents: input.valueCents,
@@ -94,9 +115,10 @@ export function useBills(uid: string): UseBills {
       throw new Error('Não foi possível registrar o pagamento.');
     }
     await afterChange(bill);
-  }, [afterChange]);
+  }, [afterChange, uid]);
 
   const undo = useCallback(async (bill: Bill) => {
+    if (!uid || activeUid.current !== uid) throw new Error('Sessão alterada. Confira novamente a conta.');
     const { error } = bill.kind === 'divida'
       ? await getSupabase().rpc('undo_debt_bill', { p_debt_id: bill.refId, p_month: bill.month })
       : await getSupabase().rpc('undo_bill_payment', { p_task_id: bill.refId, p_month: bill.month });
@@ -105,10 +127,11 @@ export function useBills(uid: string): UseBills {
       throw new Error('Não foi possível desfazer o pagamento.');
     }
     await afterChange(bill);
-  }, [afterChange]);
+  }, [afterChange, uid]);
 
   const current = state?.uid === uid ? state : null;
-  return { bills: current?.bills ?? [], loading: !!uid && (!current || current.loading), failed: current?.failed ?? false, refresh, pay, undo };
+  return useMemo(() => ({ bills: current?.bills ?? [], loading: !!uid && (!current || current.loading),
+    failed: current?.failed ?? false, refresh, pay, undo }), [current, uid, refresh, pay, undo]);
 }
 
 type CandidateRow = { id: string; description: string; date: string; value_cents: number | string };

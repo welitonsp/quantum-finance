@@ -6,6 +6,7 @@ vi.mock('../../shared/api/supabase/client', () => ({ getSupabase: () => ({ rpc, 
 vi.mock('../../shared/api/supabase/sharedChannel', () => ({ subscribeSharedChannel: () => () => {} }));
 vi.mock('../../shared/lib/firebaseErrorHandling', () => ({ logSanitizedFirebaseError: vi.fn() }));
 
+import { notifyLocalChange, tableChannelName } from '../../hooks/supabase/useSupabaseTable';
 import type { Centavos } from '../../shared/types/money';
 import { FinalInstallmentError } from './bills';
 import { findPaymentCandidates, useBills } from './useBills';
@@ -95,6 +96,38 @@ describe('useBills', () => {
       await act(() => result.current.refresh());
       expect(result.current.failed).toBe(true);
     }
+  });
+
+  it('invalida a leitura na virada de mês ao recuperar o foco', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date(2026, 11, 31, 23, 59));
+      const result = await open();
+      rpc.mockResolvedValue({ data: [], count: 0, error: null });
+      vi.setSystemTime(new Date(2027, 0, 1, 0, 1));
+      await act(async () => { window.dispatchEvent(new Event('focus')); });
+      expect(result.current.bills).toEqual([]);
+      expect(rpc.mock.calls.filter(call => call[0] === 'my_bills')).toHaveLength(2);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('relê após mudança local de dívida sem depender da rede em tempo real', async () => {
+    const result = await open();
+    rpc.mockResolvedValue({ data: [], count: 0, error: null });
+    await act(async () => { notifyLocalChange(tableChannelName('debts', 'u1')); });
+    expect(result.current.bills).toEqual([]);
+  });
+
+  it('rejeita callback de pagamento da conta anterior depois de trocar o titular', async () => {
+    const { result, rerender } = renderHook(({ uid }) => useBills(uid), { initialProps: { uid: 'u1' } });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    const oldPay = result.current.pay;
+    const oldBill = result.current.bills[0]!;
+    rpc.mockResolvedValue({ data: [], count: 0, error: null });
+    rerender({ uid: 'u2' });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    await expect(oldPay(oldBill, PAY)).rejects.toThrow('Sessão alterada');
+    expect(rpc.mock.calls.some(call => call[0] === 'pay_bill')).toBe(false);
   });
 
   it('falha ao reler mantém a última lista e avisa', async () => {
