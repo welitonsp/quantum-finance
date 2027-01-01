@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { CreditCardWithMetrics, Transaction, ModuleBalances } from '../shared/types/transaction';
 import type { Challenge } from '../hooks/useChallenges';
 import type { Budget } from '../hooks/useBudgets';
@@ -757,6 +757,10 @@ describe('DashboardContent budget alerts', () => {
   });
 
   it('preserva vencimentos cadastrados mas não mostra gráfico ou estimativa de histórico parcial', () => {
+    // Data fixa: o vencimento do dia 1 precisa cair dentro das próximas semanas.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 20, 12));
+    onTestFinished(() => { vi.useRealTimers(); });
     renderDashboard([], {
       historyCoverage: 'partial',
       recurringTasks: [{ id: 'internet', description: 'Internet sintética', type: 'saida', active: true,
