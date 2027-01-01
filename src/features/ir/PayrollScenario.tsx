@@ -14,15 +14,25 @@ export default function PayrollScenario({ rows, current, inputClass }: {
   inputClass: string;
 }) {
   const last = rows[rows.length - 1]!;
+  // Sem extras no último mês, o IR e a previdência dele servem de ponto de partida.
+  // Com extras, a retenção mistura o salário e o extra: a pessoa informa.
+  const prefilled = last.taxableIncomeCents === last.regularCents;
   const [salary, setSalary] = useState(toField(last.regularCents));
-  const [tax, setTax] = useState('');
-  const [pension, setPension] = useState('');
+  const [tax, setTax] = useState(prefilled ? toField(last.withholdingCents) : '');
+  const [pension, setPension] = useState(prefilled ? toField(last.officialPensionCents) : '');
   const [confirmed, setConfirmed] = useState(false);
   const [extras, setExtras] = useState(false);
   const [incomeExtra, setIncomeExtra] = useState('');
   const [taxExtra, setTaxExtra] = useState('');
   const [pensionExtra, setPensionExtra] = useState('');
+  const [changes, setChanges] = useState(false);
+  const [changeMonth, setChangeMonth] = useState(String(Math.min(rows.length + 2, 12)));
+  const [changeSalary, setChangeSalary] = useState('');
+  const [changeTax, setChangeTax] = useState('');
+  const [changePension, setChangePension] = useState('');
   const [saved, setSaved] = useState<ScenarioPoint[]>([]);
+  // A mudança precisa deixar ao menos um mês com o salário atual; senão, basta editar o salário acima.
+  const changeMonths = Array.from({ length: Math.max(0, 11 - rows.length) }, (_, i) => rows.length + 2 + i);
   const recurring = {
     taxableIncomeCents: parseBRLToCents(salary) ?? -1,
     withholdingCents: parseBRLToCents(tax) ?? -1,
@@ -33,9 +43,15 @@ export default function PayrollScenario({ rows, current, inputClass }: {
     withholdingCents: parseBRLToCents(taxExtra) ?? -1,
     officialPensionCents: parseBRLToCents(pensionExtra) ?? -1,
   } : undefined;
-  const projection = variable && variable.taxableIncomeCents <= 0
-    ? null : projectPayroll(rows.length, rows, recurring, variable);
-  const assumptions = { ...recurring, ...(variable ? { variable } : {}) };
+  const change = changes ? {
+    fromMonth: Number(changeMonth),
+    taxableIncomeCents: parseBRLToCents(changeSalary) ?? -1,
+    withholdingCents: parseBRLToCents(changeTax) ?? -1,
+    officialPensionCents: parseBRLToCents(changePension) ?? -1,
+  } : undefined;
+  const projection = (variable && variable.taxableIncomeCents <= 0) || (change && change.taxableIncomeCents <= 0)
+    ? null : projectPayroll(rows.length, rows, recurring, variable, change);
+  const assumptions = { ...recurring, ...(variable ? { variable } : {}), ...(change ? { change } : {}) };
   const matches = projection && projection.actual.taxableIncomeCents === current.taxableIncomeCents &&
     projection.actual.withholdingCents === current.withholdingCents &&
     projection.actual.officialPensionCents === current.officialPensionCents;
@@ -51,7 +67,11 @@ export default function PayrollScenario({ rows, current, inputClass }: {
     item.withholdingCents === point.withholdingCents && item.officialPensionCents === point.officialPensionCents &&
     item.variable?.taxableIncomeCents === point.variable?.taxableIncomeCents &&
     item.variable?.withholdingCents === point.variable?.withholdingCents &&
-    item.variable?.officialPensionCents === point.variable?.officialPensionCents);
+    item.variable?.officialPensionCents === point.variable?.officialPensionCents &&
+    item.change?.fromMonth === point.change?.fromMonth &&
+    item.change?.taxableIncomeCents === point.change?.taxableIncomeCents &&
+    item.change?.withholdingCents === point.change?.withholdingCents &&
+    item.change?.officialPensionCents === point.change?.officialPensionCents);
   const comparison = point && !duplicate ? [...saved, point] : saved;
   const balances = comparison.map(item => item.balance);
   const low = Math.min(...balances);
@@ -67,7 +87,8 @@ export default function PayrollScenario({ rows, current, inputClass }: {
   return (
     <details className="rounded-xl border border-quantum-border p-3 text-sm">
       <summary className="cursor-pointer font-medium">Simular até dezembro de {current.calendarYear}</summary>
-      <p className="my-2">A ficha cobre {rows.length} de 12 meses. Simule apenas se os meses restantes ainda não tiverem sido pagos. Confira o salário regular do último mês e informe os descontos mensais previstos para os {12 - rows.length} meses restantes. Use 0 quando não houver desconto.</p>
+      <p className="my-2">A ficha cobre {rows.length} de 12 meses. Simule apenas se os meses restantes ainda não tiverem sido pagos. Confira o salário regular do último mês e os descontos mensais previstos para os {12 - rows.length} meses restantes. Use 0 quando não houver desconto.</p>
+      {prefilled && <p className="mb-2">O IR retido e a previdência vêm do último mês da ficha. Se o salário mudar, mude também os descontos.</p>}
       <p>Sem repetir extras ou 13º. As outras deduções e antecipações mantêm os valores da tela. Nada será gravado.</p>
       <div className="my-3 grid gap-3 sm:grid-cols-3">
         {field('Salário tributável fixo por mês', salary, setSalary)}
@@ -81,6 +102,30 @@ export default function PayrollScenario({ rows, current, inputClass }: {
         }} />
         Incluir extras tributáveis previstos até dezembro
       </label>
+      {changeMonths.length > 0 && <label className="flex min-h-11 items-center gap-2">
+        <input type="checkbox" checked={changes} onChange={event => {
+          setConfirmed(false);
+          setChanges(event.target.checked);
+        }} />
+        O salário muda antes de dezembro (aumento ou redução)
+      </label>}
+      {changes && <fieldset className="my-2 space-y-2">
+        <legend className="font-medium">Novo valor mensal</legend>
+        <p>Até o mês anterior vale o salário acima. A partir do mês escolhido até dezembro, valem os valores abaixo. Informe 0 nos descontos se não houver.</p>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <label className="block min-w-0">A partir de
+            <select className={inputClass} value={changeMonth} onChange={e => {
+              setConfirmed(false);
+              setChangeMonth(e.target.value);
+            }}>
+              {changeMonths.map(m => <option key={m} value={m}>{MONTHS[m - 1]}</option>)}
+            </select>
+          </label>
+          {field('Novo salário tributável por mês', changeSalary, setChangeSalary)}
+          {field('Novo IR retido por mês', changeTax, setChangeTax)}
+          {field('Nova previdência oficial por mês', changePension, setChangePension)}
+        </div>
+      </fieldset>}
       {extras && <fieldset className="my-2 space-y-2">
         <legend className="font-medium">Total futuro, contado uma vez</legend>
         <p>Some só os extras ainda não recebidos desta fonte. Exclua o 13º e valores já incluídos no salário mensal. Informe 0 nos descontos se não houver.</p>
@@ -90,7 +135,7 @@ export default function PayrollScenario({ rows, current, inputClass }: {
           {field('Previdência oficial sobre os extras', pensionExtra, setPensionExtra)}
         </div>
       </fieldset>}
-      {!projection ? <p>Preencha os valores em reais, sem sinal negativo.{extras && ' O total de extras deve ser positivo.'}</p>
+      {!projection ? <p>Preencha os valores em reais, sem sinal negativo.{extras && ' O total de extras deve ser positivo.'}{changes && ' O novo salário deve ser positivo.'}</p>
         : !matches ? <p>Os valores da tela divergem da ficha. Confira renda, retenção e previdência antes de projetar.</p>
         : <>
           <p>Renda tributável da ficha {formatBRL(projection.actual.taxableIncomeCents)} + previsão {formatBRL(projection.future.taxableIncomeCents)} = {formatBRL(projection.annual.taxableIncomeCents)}.</p>
@@ -130,6 +175,7 @@ export default function PayrollScenario({ rows, current, inputClass }: {
               <p>Salário {formatBRL(item.taxableIncomeCents)}</p>
               <p>IR retido {formatBRL(item.withholdingCents)}</p>
               <p>Previdência {formatBRL(item.officialPensionCents)}</p>
+              {item.change && <p>A partir de {MONTHS[item.change.fromMonth - 1]}: salário {formatBRL(item.change.taxableIncomeCents)} · IR {formatBRL(item.change.withholdingCents)} · previdência {formatBRL(item.change.officialPensionCents)}</p>}
               {item.variable && <p>Extras no período {formatBRL(item.variable.taxableIncomeCents)} · IR {formatBRL(item.variable.withholdingCents)} · previdência {formatBRL(item.variable.officialPensionCents)}</p>}
               <p className="mt-1 font-medium">{scenarioBalance(item.balance)}</p>
               {i < saved.length && <button type="button" className="min-h-11 underline"
@@ -153,8 +199,12 @@ export default function PayrollScenario({ rows, current, inputClass }: {
   );
 }
 
+const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto',
+  'setembro', 'outubro', 'novembro', 'dezembro'] as const;
+
 type ScenarioPoint = {
   variable?: ForecastBasis['variable'];
+  change?: ForecastBasis['change'];
   taxableIncomeCents: number;
   withholdingCents: number;
   officialPensionCents: number;

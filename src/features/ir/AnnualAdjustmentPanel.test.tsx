@@ -489,9 +489,66 @@ it('HT11 · projeta só após conferência e retira o saldo quando muda a hipót
   expect(screen.queryByLabelText('Comparação de cenários')).toBeNull();
 });
 
+it('HT11 · traz o IR e a previdência do último mês e aplica um aumento a partir de outubro', () => {
+  const p = prefillFromPayrollSummary(summary())!;
+  p.incompleteYear = true;
+  p.forecastHistory = Array.from({ length: 6 }, (_, i) => ({
+    month: i + 1, taxableIncomeCents: 800000, regularCents: 800000, withholdingCents: 90000, officialPensionCents: 0,
+  }));
+  p.input.taxableIncomeCents = 4800000;
+  p.input.withholdingCents = 540000;
+  render(<AnnualAdjustmentPanel prefill={p} />);
+  fireEvent.click(screen.getByText(/Simular até dezembro/));
+  expect(screen.getByLabelText('IR retido previsto por mês')).toHaveValue('900,00');
+  expect(screen.getByLabelText('Previdência oficial prevista por mês')).toHaveValue('0,00');
+  expect(screen.getByText(/vêm do último mês da ficha/)).toBeVisible();
+  fireEvent.click(screen.getByLabelText(/O salário muda antes de dezembro/));
+  const month = screen.getByLabelText('A partir de');
+  expect([...month.querySelectorAll('option')].map(o => o.textContent)).toEqual(
+    ['agosto', 'setembro', 'outubro', 'novembro', 'dezembro']);
+  fireEvent.change(month, { target: { value: '10' } });
+  type('Novo salário tributável por mês', '10.000,00');
+  type('Novo IR retido por mês', '1.500,00');
+  type('Nova previdência oficial por mês', '0');
+  // Julho a setembro a R$ 8.000 e outubro a dezembro a R$ 10.000: renda de R$ 102.000.
+  expect(screen.getByText(/Renda tributável da ficha/)).toHaveTextContent('= R$ 102.000,00');
+  fireEvent.click(screen.getByLabelText(/Conferi a ficha e os valores/));
+  // Referência: (102.000 - 17.640) × 27,5% - 10.904,66 = 12.294,34; retido 12.600,00.
+  expect(screen.getByText(/Restituição no cenário/)).toHaveTextContent('305,66');
+  fireEvent.click(screen.getByRole('button', { name: 'Manter cenário para comparar' }));
+  fireEvent.click(screen.getByLabelText(/O salário muda antes de dezembro/));
+  fireEvent.click(screen.getByLabelText(/Conferi a ficha e os valores/));
+  expect(screen.getByText(/Saldos simulados entre/)).toHaveTextContent(/305,66 a restituir.*155,66 a restituir/);
+  expect(screen.getByText(/A partir de outubro: salário/)).toHaveTextContent('10.000,00');
+});
+
+it('HT11 · deixa o IR em branco quando o último mês teve extra', () => {
+  const p = prefillFromPayrollSummary(summary())!;
+  p.incompleteYear = true;
+  p.forecastHistory = Array.from({ length: 6 }, (_, i) => ({
+    month: i + 1, taxableIncomeCents: i === 5 ? 1000000 : 800000, regularCents: 800000,
+    withholdingCents: i === 5 ? 140000 : 90000, officialPensionCents: 0,
+  }));
+  p.input.taxableIncomeCents = 5000000;
+  p.input.withholdingCents = 590000;
+  render(<AnnualAdjustmentPanel prefill={p} />);
+  fireEvent.click(screen.getByText(/Simular até dezembro/));
+  expect(screen.getByLabelText('IR retido previsto por mês')).toHaveValue('');
+  expect(screen.queryByText(/vêm do último mês da ficha/)).toBeNull();
+});
+
 describe('Memória local do ajuste anual', () => {
   const input = { calendarYear: 2026, taxableIncomeCents: 9_610_000, withholdingCents: 1_080_000 };
   const result = computeAnnualAdjustment(input);
+
+  it('HT11 · registra no TXT do cenário a mudança de salário e o mês em que começa', () => {
+    const memory = annualMemory(result, [], {
+      months: 6, taxableIncomeCents: 800_000, withholdingCents: 90_000, officialPensionCents: 0,
+      change: { fromMonth: 10, taxableIncomeCents: 1_000_000, withholdingCents: 150_000, officialPensionCents: 0 },
+    })!;
+    expect(memory).toMatch(/Por mês previsto — salário tributável R\$\s8\.000,00.*\(até setembro\)/);
+    expect(memory).toMatch(/A partir de outubro — salário tributável R\$\s10\.000,00, IR retido R\$\s1\.500,00/);
+  });
 
   it('inclui os dois modelos, a versão, a origem e o saldo do ajuste', () => {
     const memory = annualMemory(result, []);
